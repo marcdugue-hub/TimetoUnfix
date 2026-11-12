@@ -43,6 +43,12 @@ export function webHost(): HostAdapter {
 		setDocumentLanguage: () => {},
 		// A browser has no application menu: no command ever comes.
 		onCommand: () => () => {},
+		setFullScreen: () => {
+			throw new Error('not implemented')
+		},
+		onFullScreenLeft: () => {
+			throw new Error('not implemented')
+		},
 	}
 }
 

@@ -16,6 +16,8 @@ const CHANNELS = {
 	setDocumentModified: 'ttufx:set-document-modified',
 	setDocumentLanguage: 'ttufx:set-document-language',
 	command: 'ttufx:command',
+	setFullScreen: 'ttufx:set-full-screen',
+	fullScreenLeft: 'ttufx:full-screen-left',
 }
 
 /**
@@ -71,6 +73,13 @@ contextBridge.exposeInMainWorld(
 			return () => {
 				ipcRenderer.removeListener(CHANNELS.command, handler)
 			}
+		},
+		// Stub (change `presentation-mode`, design D11).
+		setFullScreen: (_on: unknown): Promise<unknown> => {
+			throw new Error('not implemented')
+		},
+		onFullScreenLeft: (_listener: unknown): (() => void) => {
+			throw new Error('not implemented')
 		},
 	}),
 )

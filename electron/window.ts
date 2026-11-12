@@ -66,3 +66,14 @@ export function cascade(
 		y + size.height <= work.y + work.height
 	return inside ? { x, y } : { x: work.x, y: work.y }
 }
+
+/** Stub (change `presentation-mode`, design D11). */
+export interface RelayWindow {
+	on(event: 'leave-full-screen', listener: () => void): unknown
+	isDestroyed(): boolean
+	webContents: { send(channel: string, ...args: unknown[]): void }
+}
+
+export function relayFullScreenLeft(_window: RelayWindow): void {
+	throw new Error('not implemented')
+}

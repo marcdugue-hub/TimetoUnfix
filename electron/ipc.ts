@@ -17,6 +17,8 @@ export const CHANNELS = {
 	setDocumentModified: 'ttufx:set-document-modified',
 	setDocumentLanguage: 'ttufx:set-document-language',
 	command: 'ttufx:command',
+	setFullScreen: 'ttufx:set-full-screen',
+	fullScreenLeft: 'ttufx:full-screen-left',
 }
 
 /** The largest file that crosses the bridge, either way. IPC copies it, so the limit is a bound. */
@@ -224,4 +226,17 @@ export function parseExports(
 		files.push({ name: parsed.name, bytes: parsed.bytes })
 	}
 	return { files, format: rawFormat }
+}
+
+/** Stub (change `presentation-mode`, design D11). */
+export interface FullScreenWindow {
+	isFullScreen(): boolean
+	setFullScreen(on: boolean): void
+}
+
+export function applyFullScreen(
+	_window: FullScreenWindow | null | undefined,
+	_raw: unknown,
+): boolean | undefined {
+	throw new Error('not implemented')
 }

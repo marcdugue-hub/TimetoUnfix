@@ -43,6 +43,7 @@ describe('A menu command with no key reaches the page through a typed command ch
 			'initialFile',
 			'newWindow',
 			'onCommand',
+			'onFullScreenLeft',
 			'openExternal',
 			'openFile',
 			'openImages',
@@ -53,6 +54,7 @@ describe('A menu command with no key reaches the page through a typed command ch
 			'setDocumentLanguage',
 			'setDocumentModified',
 			'setDocumentTitle',
+			'setFullScreen',
 		])
 	})
 
@@ -103,5 +105,37 @@ describe('Exporting all pages uses the native folder chooser of the shell', () =
 		const files = [{ name: 'Plan-A.svg', bytes: new Uint8Array([1]) }]
 		await saveExports(files, 'svg')
 		expect(ipcRenderer.invoke).toHaveBeenLastCalledWith('ttufx:save-exports', files, 'svg')
+	})
+})
+
+describe('The window goes full screen for a presentation', () => {
+	beforeAll(async () => {
+		await import('./preload')
+	})
+
+	it('The preload exposes the full screen functions', async () => {
+		const setFullScreen = fake.exposed.setFullScreen as (on: unknown) => Promise<unknown>
+		const onFullScreenLeft = fake.exposed.onFullScreenLeft as (listener: unknown) => () => void
+		expect(typeof setFullScreen).toBe('function')
+		expect(typeof onFullScreenLeft).toBe('function')
+		await setFullScreen(true)
+		expect(ipcRenderer.invoke).toHaveBeenLastCalledWith('ttufx:set-full-screen', true)
+		const before = fake.on.length
+		const listener = vi.fn()
+		const remove = onFullScreenLeft(listener)
+		const registered = fake.on[before]
+		expect(registered?.channel).toBe('ttufx:full-screen-left')
+		registered?.handler({ sender: { id: 1 } }, 'payload')
+		expect(listener).toHaveBeenCalledExactlyOnceWith()
+		remove()
+		expect(
+			fake.removed.some(
+				(r) => r.channel === 'ttufx:full-screen-left' && r.handler === registered?.handler,
+			),
+		).toBe(true)
+		// A listener that is not a function registers nothing.
+		const count = fake.on.length
+		expect(() => onFullScreenLeft('no')()).not.toThrow()
+		expect(fake.on.length).toBe(count)
 	})
 })

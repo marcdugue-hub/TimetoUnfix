@@ -170,4 +170,8 @@ export interface HostAdapter {
 	 * delivery. The web build has no menu and never calls it.
 	 */
 	onCommand(listener: (command: HostCommand) => void): () => void
+	/** Stub (change `presentation-mode`, design D11). */
+	setFullScreen(on: boolean): Promise<boolean>
+	/** Stub (change `presentation-mode`, design D11). */
+	onFullScreenLeft(listener: () => void): () => void
 }
