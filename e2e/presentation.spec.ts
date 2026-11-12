@@ -6,6 +6,8 @@ import {
 	cardsButton,
 	cardsDialog,
 	click,
+	currentPage,
+	drag,
 	editingId,
 	frame,
 	frameNameCenter,
@@ -23,11 +25,13 @@ import {
 	readShape,
 	readShapes,
 	readSlides,
+	saveFile,
 	seed,
 	selectedIds,
 	setCamera,
 	slideList,
 	slideNames,
+	slideRow,
 	slideRows,
 	undo,
 } from './helpers'
@@ -199,5 +203,118 @@ test.describe('The panel lists the slides', () => {
 		expect(panel.y + panel.height).toBeLessThanOrEqual(800)
 		await expect(presentationClose(page)).toBeInViewport({ ratio: 1 })
 		await expect(page.getByRole('heading', { name: 'Presentation' })).toBeInViewport({ ratio: 1 })
+	})
+})
+
+/** The first page holds the frame "Intro", the second page the frame "Plan" of 1280 by 720 at (3000, 2000), and the first page a Crew bar. */
+function introAndPlan(): Document {
+	return {
+		nextId: 100,
+		settings: FREE,
+		shapes: [
+			frame({ id: 'A', x: 100, y: 100, name: 'Intro' }),
+			bar('K', undefined, 200, 600, 300, 44),
+		],
+		pages: [
+			{ id: 'page-0', name: 'Page 1', shapes: [] },
+			{
+				id: 'page-5',
+				name: 'Page 2',
+				shapes: [frame({ id: 'C', x: 3000, y: 2000, name: 'Plan' })],
+			},
+		],
+	}
+}
+
+/**
+ * The part of the board that stays visible beside the palette, the top bar, the panel and the zoom
+ * controls, in client pixels (design D7).
+ */
+async function visiblePart(page: import('@playwright/test').Page) {
+	const box = async (id: string) => {
+		const b = await page.getByTestId(id).boundingBox()
+		if (!b) throw new Error(`${id} is not shown`)
+		return b
+	}
+	const palette = await box('palette')
+	const bar = await box('toolbar')
+	const panel = await box('presentation-panel')
+	const zoom = await box('zoom-controls')
+	const left = palette.x + palette.width + 12
+	const top = bar.y + bar.height + 12
+	const right = panel.x - 12
+	const bottom = zoom.y - 12
+	return { x: left, y: top, w: right - left, h: bottom - top }
+}
+
+/** The drawn rectangle of a frame, in client pixels. */
+async function drawnFrame(page: import('@playwright/test').Page, id: string) {
+	const b = await page.locator(`[data-part="frame"][data-shape="${id}"] rect`).first().boundingBox()
+	if (!b) throw new Error(`the frame ${id} is not drawn`)
+	return b
+}
+
+test.describe('A click on a slide goes to it', () => {
+	test('Clicking a slide switches page and frames it', async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height: 800 })
+		await seed(page, introAndPlan())
+		await setCamera(page, { x: 0, y: 0, zoom: 1 })
+		await openPanel(page)
+		await slideRow(page, 'Plan').click()
+		await expect.poll(() => currentPage(page)).toBe('page-5')
+		await expect(presentationPanel(page)).toBeVisible()
+		const visible = await visiblePart(page)
+		const drawn = await drawnFrame(page, 'C')
+		expect(drawn.x).toBeGreaterThanOrEqual(visible.x - 1)
+		expect(drawn.y).toBeGreaterThanOrEqual(visible.y - 1)
+		expect(drawn.x + drawn.width).toBeLessThanOrEqual(visible.x + visible.w + 1)
+		expect(drawn.y + drawn.height).toBeLessThanOrEqual(visible.y + visible.h + 1)
+		expect(Math.abs(drawn.x + drawn.width / 2 - (visible.x + visible.w / 2))).toBeLessThanOrEqual(1)
+		expect(Math.abs(drawn.y + drawn.height / 2 - (visible.y + visible.h / 2))).toBeLessThanOrEqual(
+			1,
+		)
+		const fillsWidth = Math.abs(drawn.width - (visible.w - 48)) <= 1
+		const fillsHeight = Math.abs(drawn.height - (visible.h - 48)) <= 1
+		expect(fillsWidth || fillsHeight).toBe(true)
+	})
+
+	test('Going to a slide is not an undo step', async ({ page }) => {
+		await seed(page, introAndPlan())
+		await setCamera(page, { x: 0, y: 0, zoom: 1 })
+		await drag(page, { x: 250, y: 620 }, { x: 350, y: 620 })
+		expect((await readShape(page, 'K')).x).toBe(300)
+		await saveFile(page)
+		expect(await page.title()).toBe('TimeToUnfix')
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await openPanel(page)
+		await slideRow(page, 'Plan').click()
+		await expect.poll(() => currentPage(page)).toBe('page-5')
+		expect(await page.title()).toBe('TimeToUnfix')
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		await expect.poll(() => currentPage(page)).toBe('page-0')
+		expect((await readShape(page, 'K')).x).toBe(200)
+	})
+
+	test('A slide is reached with the keyboard', async ({ page }) => {
+		await seed(page, introAndPlan())
+		await setCamera(page, { x: 0, y: 0, zoom: 1 })
+		await openPanel(page)
+		await expect(slideRow(page, 'Intro')).toBeFocused()
+		const second = slideRow(page, 'Plan')
+		for (let i = 0; i < 10; i++) {
+			if (await second.evaluate((node) => node === document.activeElement)) break
+			await page.keyboard.press('Tab')
+		}
+		await expect(second).toBeFocused()
+		await page.keyboard.press('Enter')
+		await expect.poll(() => currentPage(page)).toBe('page-5')
+		const visible = await visiblePart(page)
+		const drawn = await drawnFrame(page, 'C')
+		expect(Math.abs(drawn.x + drawn.width / 2 - (visible.x + visible.w / 2))).toBeLessThanOrEqual(1)
+		expect(Math.abs(drawn.y + drawn.height / 2 - (visible.y + visible.h / 2))).toBeLessThanOrEqual(
+			1,
+		)
+		await expect(second).toBeFocused()
 	})
 })
