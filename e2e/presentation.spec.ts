@@ -356,10 +356,11 @@ test.describe('Move up and Move down reorder the sequence', () => {
 		await expect(down).toHaveAttribute('aria-disabled', 'true')
 		await up.hover()
 		await expect(tooltip(page)).toHaveText('Already the first slide')
-		await up.click()
+		// A disabled button is still pressed: Playwright waits for an enabled one unless forced.
+		await up.click({ force: true })
 		await down.hover()
 		await expect(tooltip(page)).toHaveText('Already the last slide')
-		await down.click()
+		await down.click({ force: true })
 		expect(await sequenceNames(page)).toEqual(['A', 'B', 'C'])
 		expect(await readHistory(page)).toEqual(before)
 		await expect(slideButton(page, 'B', 'up')).not.toHaveAttribute('aria-disabled', 'true')
