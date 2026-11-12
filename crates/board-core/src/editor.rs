@@ -282,6 +282,11 @@ pub struct Editor {
     /// drag of it runs (shape-style, design D3). Session state: the commit records one entry from
     /// them, and any other input finalises them first.
     style_preview: Option<Vec<Shape>>,
+    /// The sequence of the slides as the history last left it, and the counts of the history
+    /// (recorded entries, undos and redos) when it was taken (presentation, design D2): a change of
+    /// the sequence made by an input that recorded a step is added to that step. Session state.
+    slides_committed: Vec<ShapeId>,
+    slides_seen: (u64, u64),
 }
 
 pub(crate) fn shape_polygon(s: &Shape) -> Poly {
@@ -459,9 +464,12 @@ impl Editor {
         // The height of every frame follows the ratio of the document, whatever the file wrote
         // (frames, design D3): derived data, so the open marks nothing modified.
         self.settle_frames();
+        // The sequence of the slides is built or cleaned once, with no step (presentation, D2).
         self.reconcile_slides();
+        self.slides_committed = self.doc.presentation.clone();
         self.assets = assets;
         self.history.clear();
+        self.slides_seen = (self.history.recorded(), self.history.travels());
         self.style_preview = None;
         self.saved = self.snapshot_saved();
         self.selection.clear();
@@ -883,6 +891,7 @@ impl Editor {
         self.settle_frames();
         // The sequence of the slides follows the frames of every page (presentation, design D2).
         self.reconcile_slides();
+        self.commit_slides();
         let reset = std::mem::take(&mut self.reset);
         let dirty = std::mem::take(&mut self.dirty);
         // Computed here, not at the deletion, so that a shape deleted and restored within one

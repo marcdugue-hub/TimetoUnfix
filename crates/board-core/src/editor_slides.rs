@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 use board_model::{Shape, ShapeId, definition};
 
 use super::Editor;
+use crate::history::Op;
 
 /// True for a shape whose definition has the `frame` part: a slide of the presentation.
 pub(super) fn is_frame(s: &Shape) -> bool {
@@ -53,5 +54,27 @@ impl Editor {
         if next != self.doc.presentation {
             self.doc.presentation = next;
         }
+    }
+
+    /// Ties the change of the sequence to the history (design D2): when the input recorded a step
+    /// and the sequence differs from the one the history last left, the change is added to that
+    /// step as one `Op::Slides`, so that a frame and its slide come and go together. An undo and a
+    /// redo, which give the sequence back by their own operation, only take it as the new state;
+    /// they never amend a step. A change made during a gesture that has recorded nothing yet (the
+    /// copies of an Alt drag) waits for the step of its release.
+    pub(super) fn commit_slides(&mut self) {
+        let seen = (self.history.recorded(), self.history.travels());
+        if seen.0 != self.slides_seen.0 {
+            if self.doc.presentation != self.slides_committed {
+                self.history.amend_last(Op::Slides {
+                    before: std::mem::take(&mut self.slides_committed),
+                    after: self.doc.presentation.clone(),
+                });
+            }
+            self.slides_committed = self.doc.presentation.clone();
+        } else if seen.1 != self.slides_seen.1 {
+            self.slides_committed = self.doc.presentation.clone();
+        }
+        self.slides_seen = seen;
     }
 }
