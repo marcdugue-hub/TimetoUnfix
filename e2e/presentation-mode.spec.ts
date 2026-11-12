@@ -6,6 +6,7 @@ import {
 	bar,
 	click,
 	currentPage,
+	drag,
 	editingId,
 	expectShown,
 	frame,
@@ -20,8 +21,10 @@ import {
 	paged,
 	pixelAt,
 	postIt,
+	presentationIndicator,
 	presentationNumber,
 	presentationProgress,
+	presentationStrokes,
 	presentButton,
 	presentShortcut,
 	pressedTools,
@@ -30,6 +33,8 @@ import {
 	readHistory,
 	readPresentation,
 	readShape,
+	readTtufx,
+	saveFile,
 	seed,
 	selectedIds,
 	setCamera,
@@ -38,6 +43,7 @@ import {
 	startPresentation,
 	switchPage,
 	toScreen,
+	undo,
 } from './helpers'
 
 /**
@@ -767,5 +773,166 @@ test.describe('The window goes full screen for a presentation', () => {
 		expect((await readPresentation(page)).running).toBe(false)
 		await expectInterface(page)
 		expect(await fullScreenCalls(page)).toEqual([true])
+	})
+})
+
+/** Draws with the pointer from `from` to `to`, in client pixels, in ten steps. */
+async function stroke(
+	page: Page,
+	from: { x: number; y: number },
+	to: { x: number; y: number },
+): Promise<void> {
+	await page.mouse.move(from.x, from.y)
+	await page.mouse.down()
+	await page.mouse.move(to.x, to.y, { steps: 10 })
+	await page.mouse.up()
+}
+
+/** The paths of the strokes drawn now. */
+const strokePaths = (page: Page) => presentationStrokes(page).locator('path')
+
+test.describe('The highlighter draws over the slides until the end', () => {
+	test.beforeEach(async ({ page }) => {
+		await openWithHost(page)
+	})
+
+	test('H turns the highlighter on and off', async ({ page }) => {
+		await seed(page, oneDeck(['A', 'B']))
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		await expect(presentationIndicator(page)).toHaveCount(0)
+		await page.keyboard.press('h')
+		await expect(presentationIndicator(page)).toBeVisible()
+		expect((await readPresentation(page)).highlighter).toBe(true)
+		await page.keyboard.press('h')
+		await expect(presentationIndicator(page)).toHaveCount(0)
+		expect((await readPresentation(page)).highlighter).toBe(false)
+		expect(await shownSlide(page)).toBe('A')
+	})
+
+	test('A drag draws a yellow stroke', async ({ page }) => {
+		await seed(page, oneDeck(['A', 'B']))
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		await page.keyboard.press('h')
+		await expect(presentationIndicator(page)).toBeVisible()
+		await stroke(page, { x: 400, y: 360 }, { x: 600, y: 360 })
+		expect(await shownSlide(page)).toBe('A')
+		expect((await readPresentation(page)).strokes).toBe(1)
+		await expect(strokePaths(page)).toHaveCount(1)
+		await expect(presentationStrokes(page)).toHaveAttribute('opacity', '0.45')
+		const zoom = (await readPresentation(page)).view?.zoom ?? 0
+		const path = await strokePaths(page)
+			.first()
+			.evaluate((n) => ({
+				stroke: n.getAttribute('stroke'),
+				width: Number(n.getAttribute('stroke-width')),
+				cap: n.getAttribute('stroke-linecap'),
+				join: n.getAttribute('stroke-linejoin'),
+				fill: n.getAttribute('fill'),
+			}))
+		expect(path).toEqual({
+			stroke: '#ffe14d',
+			width: 18 / zoom,
+			cap: 'round',
+			join: 'round',
+			fill: 'none',
+		})
+		const box = await strokePaths(page).first().boundingBox()
+		expect(Math.round(box?.width ?? 0)).toBe(200 + 18)
+		expect(
+			await page.getByTestId('presentation-view').evaluate((n) => getComputedStyle(n).cursor),
+		).toBe('crosshair')
+	})
+
+	test('Overlapping strokes do not darken', async ({ page }) => {
+		await seed(page, oneDeck(['A']))
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		await page.keyboard.press('h')
+		await expect(presentationIndicator(page)).toBeVisible()
+		await stroke(page, { x: 300, y: 360 }, { x: 700, y: 360 })
+		await stroke(page, { x: 500, y: 200 }, { x: 500, y: 520 })
+		const alone = await pixelAt(page, { x: 350, y: 360 })
+		expect(alone).not.toEqual(BOARD)
+		expect(await pixelAt(page, { x: 500, y: 360 })).toEqual(alone)
+	})
+
+	test('A stroke stays with its slide', async ({ page }) => {
+		await seed(page, oneDeck(['A', 'B']))
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		await page.keyboard.press('h')
+		await expect(presentationIndicator(page)).toBeVisible()
+		await stroke(page, { x: 400, y: 360 }, { x: 600, y: 400 })
+		const drawn = await strokePaths(page).first().boundingBox()
+		await page.keyboard.press('ArrowRight')
+		await expectShown(page, 'B')
+		await page.keyboard.press('ArrowLeft')
+		await expectShown(page, 'A')
+		await expect(strokePaths(page)).toHaveCount(1)
+		expect(await strokePaths(page).first().boundingBox()).toEqual(drawn)
+	})
+
+	test('E erases every stroke', async ({ page }) => {
+		await seed(page, oneDeck(['A', 'B']))
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		await page.keyboard.press('h')
+		await expect(presentationIndicator(page)).toBeVisible()
+		await stroke(page, { x: 400, y: 360 }, { x: 600, y: 360 })
+		await page.keyboard.press('ArrowRight')
+		await expectShown(page, 'B')
+		await stroke(page, { x: 400, y: 300 }, { x: 600, y: 300 })
+		expect((await readPresentation(page)).strokes).toBe(2)
+		await page.keyboard.press('e')
+		expect((await readPresentation(page)).strokes).toBe(0)
+		await expect(strokePaths(page)).toHaveCount(0)
+		await page.keyboard.press('ArrowLeft')
+		await expectShown(page, 'A')
+		await expect(strokePaths(page)).toHaveCount(0)
+		expect((await readPresentation(page)).running).toBe(true)
+	})
+
+	test('The strokes go with the presentation', async ({ page }) => {
+		await seed(page, oneDeck(['A', 'B']))
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		await page.keyboard.press('h')
+		await expect(presentationIndicator(page)).toBeVisible()
+		await stroke(page, { x: 400, y: 360 }, { x: 600, y: 360 })
+		await expect(strokePaths(page)).toHaveCount(1)
+		await page.keyboard.press('Escape')
+		expect((await readPresentation(page)).running).toBe(false)
+		await expect(strokePaths(page)).toHaveCount(0)
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		expect((await readPresentation(page)).strokes).toBe(0)
+		await expect(strokePaths(page)).toHaveCount(0)
+	})
+})
+
+test.describe('The highlighter draws over the slides until the end (saved file)', () => {
+	test('The strokes are never saved', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, oneDeck(['A'], 'cut', [bar('K', undefined, 100, 300, 300, 44)]))
+		await setCamera(page, { x: 0, y: 0, zoom: 1 })
+		await drag(page, { x: 250, y: 322 }, { x: 250, y: 422 })
+		const moved = await readShape(page, 'K')
+		expect(moved.y).toBe(400)
+		const before = await readDocument(page)
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		await page.keyboard.press('h')
+		await expect(presentationIndicator(page)).toBeVisible()
+		await stroke(page, { x: 400, y: 360 }, { x: 600, y: 360 })
+		expect((await readPresentation(page)).strokes).toBe(1)
+		await page.keyboard.press('Escape')
+		expect((await readPresentation(page)).running).toBe(false)
+		const saved = readTtufx((await saveFile(page)).bytes)
+		expect(saved.document.shapes).toEqual(before.shapes)
+		expect(JSON.stringify(saved.document)).not.toContain('ffe14d')
+		await undo(page)
+		expect((await readShape(page, 'K')).y).toBe(300)
 	})
 })
