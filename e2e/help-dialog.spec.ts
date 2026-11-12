@@ -375,6 +375,16 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 			],
 			'help-group-camera': ['pan', 'zoom'],
 			'help-group-pages': ['previous-page', 'next-page'],
+			'help-group-presentation': [
+				'present',
+				'next-slide',
+				'previous-slide',
+				'first-slide',
+				'last-slide',
+				'highlighter',
+				'erase-highlights',
+				'end-presentation',
+			],
 			'help-group-history': ['undo', 'redo'],
 			'help-group-clipboard': ['cut', 'copy', 'paste', 'duplicate'],
 			'help-group-move': ['move-one-step', 'move-ten-steps'],
@@ -412,7 +422,7 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 				)
 			expect(ids, group).toEqual(rows)
 		}
-		expect(await shortcutsPanel(page).locator('[data-testid^="help-shortcut-"]').count()).toBe(44)
+		expect(await shortcutsPanel(page).locator('[data-testid^="help-shortcut-"]').count()).toBe(52)
 	})
 
 	test('Every row shows a label and its keys', async ({ page }) => {
