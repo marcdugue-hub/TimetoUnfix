@@ -64,6 +64,7 @@ import type { ExportAnswer } from '../export/ExportDialog'
 import { exportFileName, exportFileNames } from '../export/name'
 import { checkSize, pixelSize } from '../export/size'
 import { stepTarget } from '../pages/navigation'
+import { type Box, slideCamera } from '../presentation/fit'
 import { starterFrame } from '../starter'
 import { loadFonts } from '../text/fonts'
 import { type TextCodec, TextLayout } from '../text/layout'
@@ -1821,6 +1822,31 @@ export class BoardGateway {
 	switchPage(id: string): void {
 		this.endEdit()
 		this.send({ type: 'switchPage', id, t: performance.now() })
+	}
+
+	/**
+	 * Goes to a slide (change `presentation-sequence`, design D7): its page becomes current and the
+	 * camera frames its frame in `visible`, the part of the board the panels leave, in client
+	 * pixels. Two inputs of session state, never a step. A text still being typed ends first.
+	 */
+	goToSlide(slide: SlideInfo, visible: Box): void {
+		this.endEdit()
+		if (slide.page !== this.currentPage()) {
+			this.send({ type: 'switchPage', id: slide.page, t: performance.now() })
+		}
+		const r = this.root.getBoundingClientRect()
+		const camera = slideCamera(
+			slide,
+			{ w: r.width, h: r.height },
+			{ x: visible.x - r.left, y: visible.y - r.top, w: visible.w, h: visible.h },
+		)
+		this.send({
+			type: 'setCamera',
+			...camera,
+			width: r.width,
+			height: r.height,
+			t: performance.now(),
+		})
 	}
 
 	/**

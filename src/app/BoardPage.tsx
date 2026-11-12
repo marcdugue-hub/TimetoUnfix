@@ -130,6 +130,20 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 		setCardsOpen(false)
 		setPresentationOpen((open) => !open)
 	}, [])
+	// Going to a slide frames it in the part of the board the palette, the top bar, the panel and
+	// the zoom controls leave, 12 pixels from each (design D7).
+	const goToSlide = useCallback((slide: SlideInfo) => {
+		const box = (selector: string) => document.querySelector(selector)?.getBoundingClientRect()
+		const palette = box('[data-testid="palette"]')
+		const bar = box('[data-testid="toolbar"]')
+		const panel = box('[data-testid="presentation-panel"]')
+		const zoom = box('[data-testid="zoom-controls"]')
+		const left = (palette?.right ?? 0) + 12
+		const top = (bar?.bottom ?? 0) + 12
+		const right = (panel?.left ?? window.innerWidth) - 12
+		const bottom = (zoom?.top ?? window.innerHeight) - 12
+		gateway.current?.goToSlide(slide, { x: left, y: top, w: right - left, h: bottom - top })
+	}, [])
 	// Closing by the close button or by Escape gives the focus back to the Presentation button.
 	const closePresentation = useCallback(() => {
 		setPresentationOpen(false)
@@ -671,6 +685,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				open={presentationOpen}
 				t={t}
 				slides={slides}
+				onGo={goToSlide}
 				onClose={closePresentation}
 			/>
 			<CardsDialog

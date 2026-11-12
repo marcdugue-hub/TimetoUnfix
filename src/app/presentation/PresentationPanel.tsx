@@ -11,6 +11,8 @@ export interface PresentationPanelProps {
 	t: (key: Key) => string
 	/** The slides of the presentation, in order (design D6). */
 	slides: readonly SlideInfo[]
+	/** Goes to a slide: its page and its frame in the view (design D7). */
+	onGo: (slide: SlideInfo) => void
 	/** Closes the panel: by its close button or Escape inside it, which focus the Presentation button. */
 	onClose: () => void
 }
@@ -22,13 +24,16 @@ export interface PresentationPanelProps {
  * pointer, its keys and its clipboard while it is open. A modal dialog of the page makes it inert
  * with the rest of the page and leaves it open.
  */
-export function PresentationPanel({ id, open, t, slides, onClose }: PresentationPanelProps) {
+export function PresentationPanel({ id, open, t, slides, onGo, onClose }: PresentationPanelProps) {
 	const headingId = useId()
 	const closeButton = useRef<HTMLButtonElement>(null)
+	const list = useRef<HTMLOListElement>(null)
 
-	// Opening puts the focus in the panel (design D8).
+	// Opening puts the focus on the first slide, or on the close button when there is none (D8).
 	useLayoutEffect(() => {
-		if (open) closeButton.current?.focus()
+		if (!open) return
+		const first = list.current?.querySelector<HTMLElement>('[data-testid="slide-row"]')
+		;(first ?? closeButton.current)?.focus()
 	}, [open])
 
 	/** Escape with the focus inside the panel closes it and is not seen by the board (design D9). */
@@ -68,9 +73,14 @@ export function PresentationPanel({ id, open, t, slides, onClose }: Presentation
 					{t('presentation.empty')}
 				</p>
 			) : (
-				<ol className="slide-list" data-testid="slide-list" aria-label={t('presentation.slides')}>
+				<ol
+					ref={list}
+					className="slide-list"
+					data-testid="slide-list"
+					aria-label={t('presentation.slides')}
+				>
 					{slides.map((slide, i) => (
-						<SlideRow key={slide.id} slide={slide} number={i + 1} />
+						<SlideRow key={slide.id} slide={slide} number={i + 1} onGo={onGo} />
 					))}
 				</ol>
 			)}
