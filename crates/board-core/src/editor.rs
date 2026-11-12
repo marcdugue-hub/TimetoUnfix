@@ -638,7 +638,7 @@ impl Editor {
             Input::SetFrameRatio { ratio, .. } => self.set_frame_ratio(&ratio),
             Input::RenameFrame { id, name, .. } => self.rename_frame(&id, &name),
             Input::ReorderSlide { id, index, .. } => self.reorder_slide(&id, index),
-            Input::SetTransition { .. } => {}
+            Input::SetTransition { transition, .. } => self.set_transition(&transition),
             Input::SetDocumentProperties {
                 title,
                 author,

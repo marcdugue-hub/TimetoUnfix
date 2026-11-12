@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use board_model::{Shape, ShapeId, definition};
+use board_model::{Shape, ShapeId, Transition, definition};
 
 use super::{Editor, Gesture};
 use crate::history::{Entry, Op};
@@ -101,5 +101,15 @@ impl Editor {
                 after: self.doc.presentation.clone(),
             }],
         });
+    }
+
+    /// The transition of the presentation (design D5): a setting like the frame ratio, never an
+    /// undo step; a value that is not one of the two is ignored.
+    pub(super) fn set_transition(&mut self, value: &str) {
+        self.doc.settings.transition = match value {
+            "animated" => Transition::Animated,
+            "cut" => Transition::Cut,
+            _ => return,
+        };
     }
 }

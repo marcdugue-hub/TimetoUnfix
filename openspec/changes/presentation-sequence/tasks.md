@@ -33,8 +33,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 7. The transition setting in the core (presentation: "The transition is a setting of the document"; undo-redo: "The document knows whether it has changed since it was saved")
 
-- [ ] 7.1 Write the failing Rust tests in `crates/board-core/tests/presentation.rs`: `set_transition_sets_the_transition`, `the_transition_is_not_an_undo_step` (undo and redo stacks kept), `a_change_of_the_transition_marks_the_document`, `the_transition_back_to_its_saved_value_leaves_no_marker`, `an_unknown_transition_is_ignored`. Stub in the same Red commit: `Input::SetTransition { transition, t }` accepted and ignored (design D5). Run `cargo test -p board-core --test presentation -- transition`; expected failure: the transition stays animated (assertion).
-- [ ] 7.2 Implement design D5. Run `npm run build:core`. Verify the command of 7.1, `npm run test:core`.
+- [x] 7.1 Write the failing Rust tests in `crates/board-core/tests/presentation.rs`: `set_transition_sets_the_transition`, `the_transition_is_not_an_undo_step` (undo and redo stacks kept), `a_change_of_the_transition_marks_the_document`, `the_transition_back_to_its_saved_value_leaves_no_marker`, `an_unknown_transition_is_ignored`. Stub in the same Red commit: `Input::SetTransition { transition, t }` accepted and ignored (design D5). Run `cargo test -p board-core --test presentation -- transition`; expected failure: the transition stays animated (assertion).
+- [x] 7.2 Implement design D5. Run `npm run build:core`. Verify the command of 7.1, `npm run test:core`.
 
 ## 8. The slides and the transition in the delta (design D6)
 
