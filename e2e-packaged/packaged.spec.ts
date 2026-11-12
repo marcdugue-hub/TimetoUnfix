@@ -412,6 +412,9 @@ test.describe('The packaged app writes a PDF', () => {
 			expect(pdf.pages).toHaveLength(2)
 			expect(requests.filter((u) => !u.startsWith('app://ttufx/'))).toEqual([])
 		} finally {
+			// The document is modified: closing asks Save, Don't Save or Cancel, and the stubbed
+			// message box waits for its answer. Don't Save (button 1).
+			await dialogs.answerMessageBox(1)
 			await app.close()
 			await dialogs.dispose()
 		}
