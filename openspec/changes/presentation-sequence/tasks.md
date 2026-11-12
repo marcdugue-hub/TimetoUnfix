@@ -134,5 +134,5 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 - [ ] 26.1 Run `npm run test:unit` and the full `npm run test:e2e` (on a free port); a test that fails because a spec of this change changed it (a count of buttons of the top bar, a Tab path, a one-row width) is edited with the same intention in a test commit that names the spec; any other failure is fixed or, when it comes from the machine and fails the same way on the merge base, recorded in design "Choices made during apply".
 - [ ] 26.2 Run the desktop gate: `npm run build && npm run build:electron && npm run test:desktop` (the top bar and its keyboard path in the desktop app); record the result.
-- [ ] 26.3 Write the decision record of design D17, `docs/decisions/NNNN-presentation-sequence.md` (next free number), and its row in `docs/decisions/README.md`.
+- [x] 26.3 Write the decision record of design D17, `docs/decisions/NNNN-presentation-sequence.md` (next free number), and its row in `docs/decisions/README.md`.
 - [ ] 26.4 Final checks: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `openspec validate presentation-sequence --strict`, and the TDD history (`.agents/skills/opencode-batch/scripts/tdd-check.sh`) are green; write the results under "Choices made during apply".
