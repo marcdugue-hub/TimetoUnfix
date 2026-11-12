@@ -20,11 +20,13 @@ import {
 	presentationEmpty,
 	presentationLive,
 	presentationPanel,
+	presentButton,
 	pressedTools,
 	readCamera,
 	readDocument,
 	readFrames,
 	readHistory,
+	readSequence,
 	readShape,
 	readShapes,
 	readSlides,
@@ -212,6 +214,7 @@ test.describe('The panel lists the slides', () => {
 		await expect(presentationClose(page)).toBeInViewport({ ratio: 1 })
 		await expect(page.getByRole('heading', { name: 'Presentation' })).toBeInViewport({ ratio: 1 })
 		await expect(page.getByRole('radiogroup', { name: 'Transition' })).toBeInViewport({ ratio: 1 })
+		await expect(presentButton(page)).toBeInViewport({ ratio: 1 })
 	})
 })
 
@@ -662,5 +665,61 @@ test.describe('The transition is a setting of the document', () => {
 		await expect(radio(page, 'Cut')).toBeChecked()
 		await expect(radio(page, 'Cut')).toBeFocused()
 		expect((await readDocument(page)).settings?.transition).toBe('cut')
+	})
+})
+
+test.describe('The Present button starts the presentation', () => {
+	test('The Present button is disabled without frames', async ({ page }) => {
+		await openPanel(page)
+		await expect(presentButton(page)).toHaveText('Present')
+		await expect(presentButton(page)).toHaveAttribute('aria-disabled', 'true')
+		await presentButton(page).hover()
+		await expect(tooltip(page)).toHaveText('Add a frame to present')
+		const before = { doc: await readDocument(page), history: await readHistory(page) }
+		await presentButton(page).click({ force: true })
+		expect(await readDocument(page)).toEqual(before.doc)
+		expect(await readHistory(page)).toEqual(before.history)
+	})
+
+	test('The Present button is enabled with a frame', async ({ page }) => {
+		await seed(page, {
+			nextId: 100,
+			settings: FREE,
+			shapes: [],
+			pages: [
+				{ id: 'page-0', name: 'Page 1', shapes: [] },
+				{ id: 'page-5', name: 'Page 2', shapes: [slide('C', 100, 100, 'Plan')] },
+			],
+		})
+		await openPanel(page)
+		await expect(presentButton(page)).not.toHaveAttribute('aria-disabled', 'true')
+		await slideRow(page, 'Plan').click()
+		await expect.poll(() => currentPage(page)).toBe('page-5')
+		const drawn = await drawnFrame(page, 'C')
+		await page.mouse.click(drawn.x + 1, drawn.y + drawn.height / 2)
+		expect(await selectedIds(page)).toEqual(['C'])
+		await page.keyboard.press('Delete')
+		expect(await readSequence(page)).toEqual([])
+		await expect(presentButton(page)).toHaveAttribute('aria-disabled', 'true')
+	})
+
+	test('Present changes nothing in the document yet', async ({ page }) => {
+		await seed(page, { nextId: 100, settings: FREE, shapes: [slide('F', 100, 100, 'Intro')] })
+		await setCamera(page, { x: 0, y: 0, zoom: 1 })
+		await click(page, { x: 100, y: 190 })
+		await openPanel(page)
+		const before = {
+			doc: await readDocument(page),
+			selection: await selectedIds(page),
+			camera: await readCamera(page),
+			page: await currentPage(page),
+			history: await readHistory(page),
+		}
+		await presentButton(page).click()
+		expect(await readDocument(page)).toEqual(before.doc)
+		expect(await selectedIds(page)).toEqual(before.selection)
+		expect(await readCamera(page)).toEqual(before.camera)
+		expect(await currentPage(page)).toBe(before.page)
+		expect(await readHistory(page)).toEqual(before.history)
 	})
 })
