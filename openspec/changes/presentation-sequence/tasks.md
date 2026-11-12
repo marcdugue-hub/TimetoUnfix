@@ -28,8 +28,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 6. The slides and the operations on the pages (pages: "The slides follow the operations on the pages"; undo-redo)
 
-- [ ] 6.1 Write the failing Rust tests in `crates/board-core/tests/pages_duplicate.rs` and `crates/board-core/tests/presentation.rs`: `duplicating_a_page_puts_its_slides_after_the_slides_of_the_page`, `the_copies_follow_the_order_of_the_slides_not_the_paint_order`, `deleting_a_page_removes_its_slides`, `undoing_the_deletion_of_a_page_gives_back_its_slides_at_their_places`, `undoing_the_duplicate_of_a_page_takes_its_slides_away`, `reordering_the_pages_leaves_the_order_of_the_slides`. Run `cargo test -p board-core --test pages_duplicate --test presentation -- page`; expected failure: the copies of a duplicated page land at the end of the sequence (assertion); the deletion, its undo and the reorder of pages pass already from groups 3 and 4 (guards, say so).
-- [ ] 6.2 Implement design D4 in `duplicate_page`. Run `npm run build:core`. Verify the command of 6.1, `npm run test:core`.
+- [x] 6.1 Write the failing Rust tests in `crates/board-core/tests/pages_duplicate.rs` and `crates/board-core/tests/presentation.rs`: `duplicating_a_page_puts_its_slides_after_the_slides_of_the_page`, `the_copies_follow_the_order_of_the_slides_not_the_paint_order`, `deleting_a_page_removes_its_slides`, `undoing_the_deletion_of_a_page_gives_back_its_slides_at_their_places`, `undoing_the_duplicate_of_a_page_takes_its_slides_away`, `reordering_the_pages_leaves_the_order_of_the_slides`. Run `cargo test -p board-core --test pages_duplicate --test presentation -- page`; expected failure: the copies of a duplicated page land at the end of the sequence (assertion); the deletion, its undo and the reorder of pages pass already from groups 3 and 4 (guards, say so).
+- [x] 6.2 Implement design D4 in `duplicate_page`. Run `npm run build:core`. Verify the command of 6.1, `npm run test:core`.
 
 ## 7. The transition setting in the core (presentation: "The transition is a setting of the document"; undo-redo: "The document knows whether it has changed since it was saved")
 

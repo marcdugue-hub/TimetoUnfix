@@ -174,11 +174,42 @@ impl Editor {
             name: clean_page_name(&wanted, index + 2),
             ..self.copy_of(&original)
         };
-        self.record_page_step(Op::PageCreate {
+        // The copies of the frames take their slides right after the last slide of the page they
+        // copy, in the order of the slides of their originals (presentation, design D4).
+        let slides = self.slides_after_duplicate(&original, &copy);
+        let mut ops = vec![Op::PageCreate {
             page: copy.clone(),
             index: index + 1,
-        });
+        }];
+        if let Some(after) = slides {
+            ops.push(Op::Slides {
+                before: std::mem::replace(&mut self.doc.presentation, after.clone()),
+                after,
+            });
+        }
+        self.history.record(Entry { ops });
         self.insert_page(index + 1, copy);
+    }
+
+    /// The sequence of the slides once `copy` duplicates `original` (presentation, design D4): the
+    /// copies of the frames of the original page, ordered as their originals are in the sequence,
+    /// inserted right after the last slide of the original page. `None` when the page holds no
+    /// slide. The shapes of a copy are in the order of the shapes of the original.
+    fn slides_after_duplicate(&self, original: &Page, copy: &Page) -> Option<Vec<ShapeId>> {
+        let copies: BTreeMap<&ShapeId, &ShapeId> = original
+            .shapes
+            .iter()
+            .zip(copy.shapes.iter())
+            .map(|(o, c)| (&o.id, &c.id))
+            .collect();
+        let sequence = &self.doc.presentation;
+        let last = sequence.iter().rposition(|id| copies.contains_key(id))?;
+        let mut after = sequence.clone();
+        let inserted = sequence
+            .iter()
+            .filter_map(|id| copies.get(id).map(|c| (*c).clone()));
+        after.splice(last + 1..last + 1, inserted.collect::<Vec<_>>());
+        Some(after)
     }
 
     /// The page at `index` with its content, read from the flat fields when it is current.
