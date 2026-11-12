@@ -54,8 +54,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 11. The number and the progress bar (presentation: "The slide number and the progress bar show the position")
 
-- [ ] 11.1 Write the failing Playwright tests in `e2e/presentation-mode.spec.ts`: `The slide number and the progress bar show the position › The number and the bar show the position`, `› The number and the bar follow the navigation`, `› The number and the bar stay visible` (`page.clock.runFor(10_000)`). Run `npx playwright test e2e/presentation-mode.spec.ts --project=chromium -g "slide number and the progress bar"`; expected failure: no `presentation-number` (a missing element).
-- [ ] 11.2 Implement design D7 (number, bar, styles, contrast). Verify the command of 11.1.
+- [x] 11.1 Write the failing Playwright tests in `e2e/presentation-mode.spec.ts`: `The slide number and the progress bar show the position › The number and the bar show the position`, `› The number and the bar follow the navigation`, `› The number and the bar stay visible` (`page.clock.runFor(10_000)`). Run `npx playwright test e2e/presentation-mode.spec.ts --project=chromium -g "slide number and the progress bar"`; expected failure: no `presentation-number` (a missing element).
+- [x] 11.2 Implement design D7 (number, bar, styles, contrast). Verify the command of 11.1.
 
 ## 12. Ending the presentation (presentation: "Escape ends the presentation and gives the session back"; desktop-shell: "The window goes full screen for a presentation")
 

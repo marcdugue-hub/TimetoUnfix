@@ -157,6 +157,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const presentation = useRef<PresentationMode | null>(null)
 	// While it runs the interface is hidden, not closed (design D4): `data-presenting` on the page.
 	const [presenting, setPresenting] = useState(false)
+	// The slide shown and the number of slides, published by the controller on every move.
+	const [slidePosition, setSlidePosition] = useState({ index: 0, total: 0 })
 	const present = useCallback((from: PresentFrom) => {
 		if (modalDialogOpen()) return
 		presentation.current?.start(from)
@@ -448,7 +450,10 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					leaveLaserRef.current()
 					setPresenting(true)
 				},
-				onChange: () => {},
+				onChange: () => {
+					const state = presentation.current?.read()
+					if (state) setSlidePosition({ index: state.index, total: state.total })
+				},
 			})
 			c.setPresentOpener(present)
 			c.setContextMenu({ open: openContextMenu, isOpen: () => contextMenuOpen.current })
@@ -808,7 +813,13 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					onClose={closeContextMenu}
 				/>
 			)}
-			{presenting && presentation.current && <PresentationView mode={presentation.current} />}
+			{presenting && presentation.current && (
+				<PresentationView
+					mode={presentation.current}
+					index={slidePosition.index}
+					total={slidePosition.total}
+				/>
+			)}
 			{textCodec && (
 				<PropertiesDialog
 					open={propertiesOpen}
