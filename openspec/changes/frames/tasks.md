@@ -105,9 +105,9 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 20. The whole suites
 
-- [ ] 20.1 Run `npm run test:e2e` and `npm run test:unit`; for every failure, decide whether a spec of this change legitimately changed its expectation (the counts of the table and of the palette, the order of the Facilitation tools group, a press near the line of a frame, the first row of the table): if so, edit it with the same intention and name the spec change in its commit; otherwise it is a regression: fix the code, not the test. Verify both suites green.
+- [x] 20.1 Run `npm run test:e2e` and `npm run test:unit`; for every failure, decide whether a spec of this change legitimately changed its expectation (the counts of the table and of the palette, the order of the Facilitation tools group, a press near the line of a frame, the first row of the table): if so, edit it with the same intention and name the spec change in its commit; otherwise it is a regression: fix the code, not the test. Verify both suites green.
 
 ## 21. Docs and final checks
 
 - [x] 21.1 Write `docs/decisions/0080-frames.md` (next free number; design D18) and its row in `docs/decisions/README.md`. Fill "Choices made during apply" in `design.md`. No edit under `unfix/`. Verify `npm run lint` and the decisions index lists 0080.
-- [ ] 21.2 Final checks: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npm run test:e2e`, `TTUFX_PORT=5191 npx playwright test e2e/fluidity.spec.ts --project=chromium-fluidity --no-deps`, `npm run build && npm run build:electron && npm run test:desktop` (the gate runs with `--desktop`), `openspec validate frames --strict`. Verify all green and the history passes `tdd-check.sh`.
+- [x] 21.2 Final checks: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npm run test:e2e`, `TTUFX_PORT=5191 npx playwright test e2e/fluidity.spec.ts --project=chromium-fluidity --no-deps`, `npm run build && npm run build:electron && npm run test:desktop` (the gate runs with `--desktop`), `openspec validate frames --strict`. Verify all green and the history passes `tdd-check.sh`.
