@@ -1298,6 +1298,14 @@ export class BoardGateway {
 		return this.board.selection()
 	}
 
+	/**
+	 * The view of a running presentation, or null to give the board back to the camera of the core
+	 * (change `presentation-mode`, design D1): no input, nothing recorded.
+	 */
+	setViewOverride(view: Camera | null): void {
+		this.scene.setViewOverride(view)
+	}
+
 	/** The part of the document the editor camera shows on the board, in document units. */
 	visibleBox(): Box {
 		const c = this.board.camera()

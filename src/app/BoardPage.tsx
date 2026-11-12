@@ -49,6 +49,7 @@ import { PostItToolbar } from './PostItToolbar'
 import { PageControl } from './pages/PageControl'
 import { PresentationMode, type PresentFrom } from './presentation/mode'
 import { PresentationPanel } from './presentation/PresentationPanel'
+import { PresentationView } from './presentation/PresentationView'
 import { PropertiesDialog } from './properties/PropertiesDialog'
 import { ShapeStyleToolbar } from './ShapeStyleToolbar'
 import { ShapeToolbar } from './ShapeToolbar'
@@ -154,6 +155,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	// once the gateway is ready. The Present button, the shortcut and the View menu start it; a
 	// modal dialog owns the window, so nothing starts under one.
 	const presentation = useRef<PresentationMode | null>(null)
+	// While it runs the interface is hidden, not closed (design D4): `data-presenting` on the page.
+	const [presenting, setPresenting] = useState(false)
 	const present = useCallback((from: PresentFrom) => {
 		if (modalDialogOpen()) return
 		presentation.current?.start(from)
@@ -435,11 +438,15 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					selection: () => c.selection(),
 					visible: () => c.visibleBox(),
 					endEdit: () => c.endEdit(),
+					setView: (view) => c.setViewOverride(view),
 				},
 				host,
 				screen: () => ({ w: window.innerWidth, h: window.innerHeight }),
 				// Starting turns the laser pointer mode off (spec `laser-pointer`).
-				onStart: () => leaveLaserRef.current(),
+				onStart: () => {
+					leaveLaserRef.current()
+					setPresenting(true)
+				},
 				onChange: () => {},
 			})
 			c.setPresentOpener(present)
@@ -474,6 +481,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 		<div
 			ref={pageRef}
 			data-testid="board-page"
+			data-presenting={presenting ? '' : undefined}
 			style={{ position: 'fixed', inset: 0, background: PAGE_BACKGROUND }}
 		>
 			{/* The bar comes first, so that the keyboard path follows the reading order of the page:
@@ -537,7 +545,14 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			<div
 				ref={areaRef}
 				data-testid="board-area"
-				style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: PALETTE_COLUMN }}
+				style={{
+					position: 'absolute',
+					top: 0,
+					right: 0,
+					bottom: 0,
+					// A presentation covers the whole window (change `presentation-mode`, design D4).
+					left: presenting ? 0 : PALETTE_COLUMN,
+				}}
 			>
 				{/* The page control comes first in the area, so that the keyboard path goes from the
 				    Display group to it (change `pages-ui`, design D1). */}
@@ -792,6 +807,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					onClose={closeContextMenu}
 				/>
 			)}
+			{presenting && presentation.current && <PresentationView mode={presentation.current} />}
 			{textCodec && (
 				<PropertiesDialog
 					open={propertiesOpen}

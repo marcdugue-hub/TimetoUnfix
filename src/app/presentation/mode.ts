@@ -22,6 +22,8 @@ export interface PresentationBoard {
 	visible(): Box
 	/** Ends a shape open for editing, as a press on a control of the page does. */
 	endEdit(): void
+	/** Draws the board under the view of the presentation, or under the editor camera (null). */
+	setView(view: View | null): void
 }
 
 export type PresentFrom = 'first' | 'here'
@@ -55,8 +57,16 @@ export class PresentationMode {
 	private slides: readonly SlideInfo[] = []
 	private index = 0
 	private view: View | null = null
+	/** The cover of the outside of the frame (design D4), given by the view once it is mounted. */
+	private cover: SVGPathElement | null = null
 
 	constructor(private readonly o: PresentationOptions) {}
+
+	/** The cover path of the view, or null when the view unmounts. */
+	attachCover(cover: SVGPathElement | null): void {
+		this.cover = cover
+		this.paint()
+	}
 
 	/** True while the presentation runs. */
 	isRunning(): boolean {
@@ -77,6 +87,7 @@ export class PresentationMode {
 		this.o.onStart()
 		this.running = true
 		this.slides = [...slides]
+		window.addEventListener('resize', this.refit)
 		this.show(index)
 		void this.o.host.setFullScreen(true)
 		this.o.onChange()
@@ -89,6 +100,32 @@ export class PresentationMode {
 		this.index = index
 		if (slide.page !== this.o.board.currentPage()) this.o.board.switchPage(slide.page)
 		this.view = fitSlide(slide, this.o.screen())
+		this.paint()
+	}
+
+	/** The window changed size: the slide is fitted again at once (design D4). */
+	private readonly refit = (): void => {
+		const slide = this.slides[this.index]
+		if (!this.running || !slide) return
+		this.view = fitSlide(slide, this.o.screen())
+		this.paint()
+	}
+
+	/**
+	 * Draws the board under the view and the cover around the frame: the screen with a hole where
+	 * the frame lies, filled with the board background (design D4).
+	 */
+	private paint(): void {
+		const slide = this.slides[this.index]
+		const view = this.view
+		if (!this.running || !view || !slide) return
+		this.o.board.setView(view)
+		const { w, h } = this.o.screen()
+		const left = (slide.x - view.x) * view.zoom
+		const top = (slide.y - view.y) * view.zoom
+		const fw = slide.w * view.zoom
+		const fh = slide.h * view.zoom
+		this.cover?.setAttribute('d', `M0 0H${w}V${h}H0Z M${left} ${top}h${fw}v${fh}h${-fw}Z`)
 	}
 
 	read(): PresentationReadout {

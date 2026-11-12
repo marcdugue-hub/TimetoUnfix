@@ -280,6 +280,14 @@ export class Scene {
 	private readonly measuredNames = new Map<string, string>()
 	private readonly outlines = new Map<string, Outlined>()
 	private cameraSignature = ''
+	/** The camera of the last delta, drawn again when the view of a presentation is cleared. */
+	private lastCamera: Camera | null = null
+	/**
+	 * The view of a running presentation (change `presentation-mode`, design D4): while it is set,
+	 * the camera group follows it instead of the camera of the core, and the layers of the editor
+	 * (grid, frames, outlines, brush, handles, guides) are not shown.
+	 */
+	private viewOverride: Camera | null = null
 	private handlesSignature = ''
 	private endHandlesSignature = ''
 
@@ -470,7 +478,8 @@ export class Scene {
 		this.drawOutlines(delta.selection)
 		this.drawGrid(delta.grid, delta.camera)
 		this.drawGroupOutlines(delta.groupOutlines, delta.camera)
-		this.drawCamera(delta.camera)
+		this.lastCamera = delta.camera
+		this.drawCamera(this.viewOverride ?? delta.camera)
 		this.drawFrames(delta.camera)
 		this.drawGuides(delta.guides, delta.sizeGuides)
 		this.drawBrush(delta.brush, delta.camera)
@@ -1638,6 +1647,30 @@ export class Scene {
 			return group
 		})
 		this.frameLayer.replaceChildren(...nodes)
+	}
+
+	/**
+	 * Sets or clears the view of a presentation (change `presentation-mode`, design D4). Nothing of
+	 * the document changes: the camera of the core is untouched and comes back when it is cleared.
+	 */
+	setViewOverride(view: Camera | null): void {
+		this.viewOverride = view
+		const display = view ? 'none' : ''
+		for (const layer of [
+			this.gridLayer,
+			this.frameLayer,
+			this.groupOutlines,
+			this.brush,
+			this.handles,
+			this.endHandles,
+			this.connectionHandles,
+			this.textBoxLayer,
+			this.guidesLayer,
+			this.overlay,
+		])
+			layer.style.display = display
+		const camera = view ?? this.lastCamera
+		if (camera) this.drawCamera(camera)
 	}
 
 	private drawCamera(c: Camera): void {
