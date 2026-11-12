@@ -52,6 +52,8 @@ export interface PresentationOptions {
 	screen: () => { w: number; h: number }
 	/** Called when the presentation starts, before anything is shown. */
 	onStart: () => void
+	/** Called when the presentation ends, before the focus is given back: the interface returns. */
+	onEnd: () => void
 	/** Called whenever what the view shows changes. */
 	onChange: () => void
 }
@@ -66,6 +68,11 @@ export class PresentationMode {
 	/** The running transition, or null (design D5). */
 	private glide: Glide | null = null
 	private frame = 0
+	/** The page and the focus when the presentation started, given back at its end (design D10). */
+	private snapshot: { page: string; focus: Element | null } = { page: '', focus: null }
+	/** The window was full screen before the presentation: it stays so at the end. */
+	private wasFullScreen = false
+	private stopLeave: (() => void) | null = null
 	/** The cover of the outside of the frame (design D4), given by the view once it is mounted. */
 	private cover: SVGPathElement | null = null
 
@@ -93,13 +100,48 @@ export class PresentationMode {
 		const index = startSlide(slides, from, board.currentPage(), board.selection(), board.visible())
 		if (index === null) return
 		board.endEdit()
+		this.snapshot = { page: board.currentPage(), focus: document.activeElement }
 		this.o.onStart()
 		this.running = true
 		this.slides = [...slides]
+		this.wasFullScreen = false
 		window.addEventListener('resize', this.refit)
 		this.listen()
 		this.show(index, false)
-		void this.o.host.setFullScreen(true)
+		// A window that leaves full screen, by the system or the browser, ends the presentation.
+		this.stopLeave = this.o.host.onFullScreenLeft(() => this.end(true))
+		void this.o.host.setFullScreen(true).then((was) => {
+			this.wasFullScreen = was
+		})
+		this.o.onChange()
+	}
+
+	/**
+	 * Ends the presentation at once, even during a transition, and gives the session back (design
+	 * D10): the page that was current (the core gives back its camera and its selection), the
+	 * interface, the focus, and the window state. `left` says that the window already left full
+	 * screen, so the host is not asked again.
+	 */
+	end(left = false): void {
+		if (!this.running) return
+		cancelAnimationFrame(this.frame)
+		this.glide = null
+		this.running = false
+		this.unlisten()
+		window.removeEventListener('resize', this.refit)
+		this.stopLeave?.()
+		this.stopLeave = null
+		const { board } = this.o
+		board.setView(null)
+		if (board.currentPage() !== this.snapshot.page) board.switchPage(this.snapshot.page)
+		this.view = null
+		this.box = null
+		this.o.onEnd()
+		const focus = this.snapshot.focus
+		if (focus instanceof HTMLElement && focus.isConnected) focus.focus()
+		else document.querySelector<SVGElement>('[data-board]')?.focus()
+		this.snapshot = { page: '', focus: null }
+		if (!left && !this.wasFullScreen) void this.o.host.setFullScreen(false)
 		this.o.onChange()
 	}
 
@@ -126,6 +168,14 @@ export class PresentationMode {
 		window.addEventListener('keyup', this.consume, true)
 		window.addEventListener('pointerdown', this.pointerdown, true)
 		window.addEventListener('pointerup', this.pointerup, true)
+	}
+
+	private unlisten(): void {
+		window.removeEventListener('keydown', this.keydown, true)
+		window.removeEventListener('keyup', this.consume, true)
+		window.removeEventListener('pointerdown', this.pointerdown, true)
+		window.removeEventListener('pointerup', this.pointerup, true)
+		this.pressed = false
 	}
 
 	private readonly consume = (e: Event): void => {
@@ -155,6 +205,9 @@ export class PresentationMode {
 				return
 			case 'last':
 				this.go(this.slides.length - 1)
+				return
+			case 'exit':
+				this.end()
 				return
 			default:
 				return

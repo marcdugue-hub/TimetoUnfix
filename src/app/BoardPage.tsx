@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import type {
 	DocumentProperties,
 	FrameRatio,
@@ -450,6 +451,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					leaveLaserRef.current()
 					setPresenting(true)
 				},
+				// The interface comes back before the focus is given back to the element that had it.
+				onEnd: () => flushSync(() => setPresenting(false)),
 				onChange: () => {
 					const state = presentation.current?.read()
 					if (state) setSlidePosition({ index: state.index, total: state.total })
