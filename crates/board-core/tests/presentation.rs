@@ -1,0 +1,256 @@
+//! Spec `presentation` (change `presentation-sequence`): the one ordered sequence of the slides of a
+//! document, one slide per frame of any page, kept by the core. Each test names its requirement in
+//! its doc comment.
+
+mod common;
+
+use std::collections::BTreeMap;
+
+use board_core::{Document, Editor, Input, Mods, Settings, Shape, ShapeId};
+use common::*;
+
+/// A frame of 320 by 180 at `(x, y)`, named `name`.
+fn frame(id: &str, x: f64, y: f64, name: &str) -> Shape {
+    let mut s = shape(id, "frame", None, (x, y, 320.0, 180.0));
+    s.name = (!name.is_empty()).then(|| name.to_owned());
+    s
+}
+
+/// The ids of the sequence, in order.
+fn seq(e: &Editor) -> Vec<String> {
+    e.document()
+        .presentation
+        .iter()
+        .map(|id| id.0.clone())
+        .collect()
+}
+
+/// The names of the frames of the sequence, in order, read on every page.
+fn seq_names(e: &Editor) -> Vec<String> {
+    let d = e.document();
+    d.presentation
+        .iter()
+        .map(|id| {
+            d.all_shapes()
+                .find(|s| &s.id == id)
+                .unwrap_or_else(|| panic!("{} is a shape of the document", id.0))
+                .name
+                .clone()
+                .unwrap_or_default()
+        })
+        .collect()
+}
+
+/// Selects a frame by a click on its left edge (its line), at the middle of its height.
+fn select_frame(e: &mut Editor, id: &str) {
+    let f = get(e, id).clone();
+    click(e, f.x, f.y + f.h / 2.0);
+    assert_eq!(sel(e), [id], "the click on the line selects the frame");
+}
+
+/// The frames "A", "B" and "C" in a row on one page, created in that order.
+fn abc() -> Editor {
+    editor(vec![
+        frame("A", 100.0, 100.0, "A"),
+        frame("B", 600.0, 100.0, "B"),
+        frame("C", 1100.0, 100.0, "C"),
+    ])
+}
+
+/// The frames "A" and "B" in a row on one page.
+fn ab() -> Editor {
+    editor(vec![
+        frame("A", 100.0, 100.0, "A"),
+        frame("B", 600.0, 100.0, "B"),
+    ])
+}
+
+fn alt() -> Mods {
+    Mods {
+        alt: true,
+        ..Mods::default()
+    }
+}
+
+/// The document of a file of two pages whose first page holds the frames "A" and "B" (in that
+/// paint order) and a Crew bar "K", and whose second page holds the frame "C"; it records the
+/// sequence `presentation`.
+fn two_page_file(presentation: &[&str]) -> Document {
+    Document {
+        shapes: vec![
+            frame("A", 100.0, 100.0, "A"),
+            frame("B", 600.0, 100.0, "B"),
+            shape("K", "crewBar", None, (100.0, 600.0, 300.0, 44.0)),
+        ],
+        pages: vec![
+            page("page-0", "Page 1", Vec::new()),
+            page("page-5", "Page 2", vec![frame("C", 100.0, 100.0, "C")]),
+        ],
+        next_id: 6,
+        settings: Settings::default(),
+        presentation: presentation.iter().map(|id| ShapeId::new(id)).collect(),
+        ..Document::default()
+    }
+}
+
+// ------------------------------------------------ The document holds one ordered sequence of slides
+
+/// The document holds one ordered sequence of slides › The default order runs across two pages.
+#[test]
+fn the_default_order_runs_across_two_pages() {
+    let e = paged_editor(
+        vec![frame("A", 100.0, 100.0, "A"), frame("B", 600.0, 100.0, "B")],
+        vec![page(
+            "page-5",
+            "Page 2",
+            vec![frame("C", 100.0, 100.0, "C")],
+        )],
+        6,
+    );
+    assert_eq!(seq(&e), ["A", "B", "C"]);
+}
+
+/// The document holds one ordered sequence of slides › A new frame joins the end.
+#[test]
+fn a_new_frame_joins_the_end() {
+    let mut e = paged_editor(
+        vec![frame("A", 100.0, 100.0, "A")],
+        vec![page(
+            "page-5",
+            "Page 2",
+            vec![frame("B", 100.0, 100.0, "B")],
+        )],
+        6,
+    );
+    switch(&mut e, "page-5");
+    switch(&mut e, "page-0");
+    create(&mut e, "frame", 2000.0, 1000.0);
+    let s = seq(&e);
+    assert_eq!(s.len(), 3, "{s:?}");
+    assert_eq!(s[..2], ["A", "B"]);
+    assert_eq!(seq_names(&e), ["A", "B", "Frame 1"]);
+}
+
+/// The document holds one ordered sequence of slides › Deleting a frame removes its slide.
+#[test]
+fn deleting_a_frame_removes_its_slide() {
+    let mut e = abc();
+    assert_eq!(seq(&e), ["A", "B", "C"]);
+    select_frame(&mut e, "B");
+    e.handle(Input::DeleteSelection { t: 0.0 });
+    assert_eq!(seq(&e), ["A", "C"]);
+}
+
+/// The document holds one ordered sequence of slides › A pasted frame joins the end.
+#[test]
+fn a_pasted_frame_joins_the_end() {
+    let mut e = ab();
+    select_frame(&mut e, "A");
+    let fragment = e.copy_fragment().expect("a copy");
+    e.handle(Input::Paste {
+        fragment,
+        x: 900.0,
+        y: 900.0,
+        t: 0.0,
+    });
+    assert_eq!(seq(&e).len(), 3);
+    assert_eq!(seq(&e)[..2], ["A", "B"]);
+    assert_eq!(seq_names(&e), ["A", "B", "A"]);
+}
+
+/// The document holds one ordered sequence of slides › A duplicated frame joins the end.
+#[test]
+fn a_duplicated_frame_joins_the_end() {
+    let mut e = ab();
+    select_frame(&mut e, "A");
+    key(&mut e, "d", accel());
+    assert_eq!(seq(&e).len(), 3);
+    assert_eq!(seq(&e)[..2], ["A", "B"]);
+    assert_eq!(seq_names(&e), ["A", "B", "A"]);
+}
+
+/// The document holds one ordered sequence of slides › A frame copied by a drag with Alt joins
+/// the end.
+#[test]
+fn a_frame_copied_by_a_drag_with_alt_joins_the_end() {
+    let mut e = ab();
+    let press = (100.0, 190.0);
+    e.handle(Input::PointerDown {
+        x: press.0,
+        y: press.1,
+        button: 0,
+        mods: alt(),
+        t: 0.0,
+    });
+    for i in 1..=10 {
+        e.handle(Input::PointerMove {
+            x: press.0 + 30.0 * f64::from(i),
+            y: press.1 + 60.0 * f64::from(i),
+            mods: alt(),
+            t: 0.0,
+        });
+    }
+    e.handle(Input::PointerUp {
+        x: press.0 + 300.0,
+        y: press.1 + 600.0,
+        button: 0,
+        mods: alt(),
+        t: 0.0,
+    });
+    assert_eq!(e.document().shapes.len(), 3, "the drag copied the frame");
+    assert_eq!(seq(&e).len(), 3);
+    assert_eq!(seq(&e)[..2], ["A", "B"]);
+    assert_eq!(seq_names(&e), ["A", "B", "A"]);
+}
+
+/// The document holds one ordered sequence of slides › A cut frame leaves the sequence.
+#[test]
+fn a_cut_frame_leaves_the_sequence() {
+    let mut e = abc();
+    select_frame(&mut e, "A");
+    let _ = e.copy_fragment().expect("a copy");
+    e.handle(Input::DeleteSelection { t: 0.0 });
+    assert_eq!(seq(&e), ["B", "C"]);
+}
+
+/// The document holds one ordered sequence of slides › Moving and renaming keep the order.
+#[test]
+fn moving_and_renaming_keep_the_order() {
+    let mut e = ab();
+    drag(&mut e, (100.0, 190.0), (100.0, 590.0));
+    assert_eq!(pos(&e, "A"), (100.0, 500.0), "the drag moved the frame");
+    e.handle(Input::RenameFrame {
+        id: "A".to_owned(),
+        name: "Intro".to_owned(),
+        t: 0.0,
+    });
+    e.handle(Input::SetFrameRatio {
+        ratio: "4:3".to_owned(),
+        t: 0.0,
+    });
+    assert_eq!(seq(&e), ["A", "B"]);
+    assert_eq!(seq_names(&e), ["Intro", "B"]);
+}
+
+/// The document holds one ordered sequence of slides › Opening builds the order without a step
+/// (spec `document-file`, "A file without the order opens in the default order").
+#[test]
+fn opening_builds_the_order_without_a_step() {
+    let mut e = Editor::new();
+    e.open(two_page_file(&[]), BTreeMap::new());
+    assert_eq!(seq(&e), ["A", "B", "C"]);
+    assert_eq!(e.undo_count(), 0);
+    assert!(!e.modified());
+}
+
+/// The document holds one ordered sequence of slides › An order that names unknown ids is cleaned
+/// (spec `document-file`): the ids of no shape, of a shape that is not a frame and the repeats
+/// are dropped, the frames it does not name are appended in the default order.
+#[test]
+fn an_order_that_names_unknown_ids_is_cleaned() {
+    let mut e = Editor::new();
+    e.open(two_page_file(&["B", "zz", "K", "B"]), BTreeMap::new());
+    assert_eq!(seq(&e), ["B", "A", "C"]);
+    assert_eq!(e.undo_count(), 0);
+    assert!(!e.modified());
+}

@@ -459,6 +459,7 @@ impl Editor {
         // The height of every frame follows the ratio of the document, whatever the file wrote
         // (frames, design D3): derived data, so the open marks nothing modified.
         self.settle_frames();
+        self.reconcile_slides();
         self.assets = assets;
         self.history.clear();
         self.style_preview = None;
@@ -880,6 +881,8 @@ impl Editor {
         self.settle_legend();
         // The height of every frame follows the frame ratio of the document (frames, design D3).
         self.settle_frames();
+        // The sequence of the slides follows the frames of every page (presentation, design D2).
+        self.reconcile_slides();
         let reset = std::mem::take(&mut self.reset);
         let dirty = std::mem::take(&mut self.dirty);
         // Computed here, not at the deletion, so that a shape deleted and restored within one
@@ -1967,6 +1970,9 @@ pub(crate) mod connectors_edit;
 
 #[path = "editor_frames.rs"]
 pub(crate) mod frames_edit;
+
+#[path = "editor_slides.rs"]
+mod slides_edit;
 
 #[cfg(test)]
 #[path = "editor_tests.rs"]
