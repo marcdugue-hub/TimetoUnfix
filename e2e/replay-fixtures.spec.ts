@@ -510,13 +510,15 @@ const PRESENTATION: Session = {
 		await page.keyboard.type('Intro')
 		await page.keyboard.press('Enter')
 		await page.getByRole('radio', { name: 'Cut', exact: true }).click()
-		// The frame "B" deleted on the board, selected by its line.
+		// The frame "B" deleted on the board: the panel goes to it, then its line selects it.
+		await slideRow(page, 'B').click()
 		const line = await page
 			.locator('[data-part="frame"][data-shape="B"] rect')
 			.first()
 			.boundingBox()
 		if (!line) throw new Error('the frame B is not drawn')
 		await page.mouse.click(line.x + 1, line.y + line.height / 2)
+		expect(await selectedIds(page)).toEqual(['B'])
 		await page.keyboard.press('Delete')
 		// The page "Target" duplicated, then the copy deleted.
 		await pageAction(page, 'Target', 'duplicate')
