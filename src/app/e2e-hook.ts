@@ -1,6 +1,7 @@
 import type { Camera, Document, HistoryCounts, Input, Pt, ShapeDef } from '../core-pkg/board'
 import type { BoardGateway, PerfStats } from './board/gateway'
 import type { LaserReadout } from './laser/LaserPointer'
+import type { PresentationReadout } from './presentation/mode'
 
 /**
  * Test-only hook. It exists only when the page is opened with `?e2e=1`. It has no dependency on
@@ -63,18 +64,11 @@ export interface E2EHook {
 	duplicatePage(id: string, name?: string): void
 	reorderPage(id: string, index: number): void
 	switchPage(id: string): void
-	/** Stub (change `presentation-mode`, design D18). */
-	presentation(): {
-		running: boolean
-		index: number
-		slideId: string | null
-		total: number
-		view: { x: number; y: number; zoom: number } | null
-		transitioning: boolean
-		highlighter: boolean
-		strokes: number
-		strokesOnPage: number
-	}
+	/**
+	 * The running presentation (change `presentation-mode`, design D18): its state, the slide shown,
+	 * the view of the screen (not the camera of the editor) and the counts of the highlighter.
+	 */
+	presentation(): PresentationReadout
 }
 
 declare global {
@@ -101,7 +95,11 @@ export function isStarterRequested(): boolean {
 	return starterRequested(window.location.search)
 }
 
-export function exposeE2E(c: BoardGateway, laser: () => LaserReadout): void {
+export function exposeE2E(
+	c: BoardGateway,
+	laser: () => LaserReadout,
+	presentation: () => PresentationReadout,
+): void {
 	if (!isE2E()) return
 	window.__e2e = {
 		ready: true,
@@ -140,8 +138,6 @@ export function exposeE2E(c: BoardGateway, laser: () => LaserReadout): void {
 		duplicatePage: (id, name) => c.duplicatePage(id, name),
 		reorderPage: (id, index) => c.reorderPage(id, index),
 		switchPage: (id) => c.switchPage(id),
-		presentation: () => {
-			throw new Error('not implemented')
-		},
+		presentation,
 	}
 }

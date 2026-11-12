@@ -47,6 +47,7 @@ import { ContextMenu } from './menu/ContextMenu'
 import { Palette } from './Palette'
 import { PostItToolbar } from './PostItToolbar'
 import { PageControl } from './pages/PageControl'
+import { PresentationMode, type PresentFrom } from './presentation/mode'
 import { PresentationPanel } from './presentation/PresentationPanel'
 import { PropertiesDialog } from './properties/PropertiesDialog'
 import { ShapeStyleToolbar } from './ShapeStyleToolbar'
@@ -149,9 +150,30 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const reorderSlide = useCallback((id: string, index: number) => {
 		gateway.current?.reorderSlide(id, index)
 	}, [])
-	// The Present button (design D12): the presentation of `presentation-mode` starts here. Until
-	// that change it changes nothing: no input is sent.
-	const present = useCallback(() => {}, [])
+	// The presentation (change `presentation-mode`, design D1): one controller per page, created
+	// once the gateway is ready. The Present button, the shortcut and the View menu start it; a
+	// modal dialog owns the window, so nothing starts under one.
+	const presentation = useRef<PresentationMode | null>(null)
+	const present = useCallback((from: PresentFrom) => {
+		if (modalDialogOpen()) return
+		presentation.current?.start(from)
+	}, [])
+	const presentFirst = useCallback(() => present('first'), [present])
+	const readPresentation = useCallback(
+		() =>
+			presentation.current?.read() ?? {
+				running: false,
+				index: 0,
+				slideId: null,
+				total: 0,
+				view: null,
+				transitioning: false,
+				highlighter: false,
+				strokes: 0,
+				strokesOnPage: 0,
+			},
+		[],
+	)
 	const chooseTransition = useCallback((value: Transition) => {
 		gateway.current?.setTransition(value)
 	}, [])
@@ -218,6 +240,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 		laserOn.current = false
 		setLaser(false)
 	}, [])
+	const leaveLaserRef = useRef(leaveLaser)
 	const registerLaserPointer = useCallback((pointer: LaserPointer | null) => {
 		laserPointer.current = pointer
 	}, [])
@@ -404,6 +427,22 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			})
 			detach = c.attach()
 			c.setExportOpener(openExport)
+			presentation.current = new PresentationMode({
+				board: {
+					slides: () => c.presentationSlides(),
+					currentPage: () => c.currentPage(),
+					switchPage: (id) => c.switchPage(id),
+					selection: () => c.selection(),
+					visible: () => c.visibleBox(),
+					endEdit: () => c.endEdit(),
+				},
+				host,
+				screen: () => ({ w: window.innerWidth, h: window.innerHeight }),
+				// Starting turns the laser pointer mode off (spec `laser-pointer`).
+				onStart: () => leaveLaserRef.current(),
+				onChange: () => {},
+			})
+			c.setPresentOpener(present)
 			c.setContextMenu({ open: openContextMenu, isOpen: () => contextMenuOpen.current })
 			// A window opened for a document starts on it; a window without a file starts on the
 			// starting board (one Base, framed once), except the test hook alone, which stays empty.
@@ -417,14 +456,14 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					c.startBoard(base.defaultSize)
 				}
 			}
-			exposeE2E(c, readLaser)
+			exposeE2E(c, readLaser, readPresentation)
 		})
 		return () => {
 			cancelled = true
 			detach?.()
 			unsubscribe?.()
 		}
-	}, [host, readLaser, openExport, openContextMenu])
+	}, [host, readLaser, readPresentation, openExport, openContextMenu, present])
 
 	// The menu commands that have no key (spec `desktop-shell`, "A menu command with no key reaches
 	// the page through a typed command channel"): the host delivers them already checked, and the
@@ -705,7 +744,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				onRenameSlide={renameSlide}
 				transition={transition}
 				onTransition={chooseTransition}
-				onPresent={present}
+				onPresent={presentFirst}
 				onClose={closePresentation}
 			/>
 			<CardsDialog
