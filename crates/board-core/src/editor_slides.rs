@@ -1,11 +1,12 @@
 //! The sequence of the slides of the presentation (spec `presentation`, change
 //! `presentation-sequence`, design D2): one slide per frame of any page, kept in order by the core.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use board_model::{Shape, ShapeId, Transition, definition};
 
 use super::{Editor, Gesture};
+use crate::delta::SlideInfo;
 use crate::history::{Entry, Op};
 
 /// True for a shape whose definition has the `frame` part: a slide of the presentation.
@@ -111,5 +112,49 @@ impl Editor {
             "cut" => Transition::Cut,
             _ => return,
         };
+    }
+
+    /// The slides as the panel lists them, in the order of the sequence (design D6).
+    fn slide_infos(&self) -> Vec<SlideInfo> {
+        let current = self.doc.current_page;
+        let mut frames: BTreeMap<&ShapeId, (&Shape, usize)> = BTreeMap::new();
+        for (i, p) in self.doc.pages.iter().enumerate() {
+            let shapes = if i == current {
+                &self.doc.shapes
+            } else {
+                &p.shapes
+            };
+            for s in shapes.iter().filter(|s| is_frame(s)) {
+                frames.insert(&s.id, (s, i));
+            }
+        }
+        self.doc
+            .presentation
+            .iter()
+            .filter_map(|id| frames.get(id))
+            .map(|(s, i)| {
+                let page = &self.doc.pages[*i];
+                SlideInfo {
+                    id: s.id.0.clone(),
+                    name: s.name.clone().unwrap_or_default(),
+                    page: page.id.0.clone(),
+                    page_name: page.name.clone(),
+                    x: s.x,
+                    y: s.y,
+                    w: s.w,
+                    h: s.h,
+                }
+            })
+            .collect()
+    }
+
+    /// The slides for the delta: sent when they differ from the ones sent last, and on a reset.
+    pub(super) fn slides_to_send(&mut self, reset: bool) -> Option<Vec<SlideInfo>> {
+        let slides = self.slide_infos();
+        if !reset && slides == self.slides_sent {
+            return None;
+        }
+        self.slides_sent.clone_from(&slides);
+        Some(slides)
     }
 }

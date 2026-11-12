@@ -304,10 +304,10 @@ pub struct Delta {
     /// The connection handles to draw (connectors-draw, design D6): the four of the only selected
     /// connectable shape when idle, those of the lit elements while a connector end is dragged.
     pub connection_handles: Vec<ConnectionHandle>,
-    /// The slides of the presentation in their order (presentation, design D6). Stub
-    /// (presentation-sequence, task 8.1): never sent.
+    /// The slides of the presentation in their order (presentation, design D6), sent when they
+    /// differ from the ones sent last (as `order`) and on every reset.
     pub slides: Option<Vec<SlideInfo>>,
-    /// The transition of the presentation, `"animated"` or `"cut"`, on every delta. Stub (task
-    /// 8.1): always `"animated"`.
+    /// The transition of the presentation, `"animated"` or `"cut"`, on every delta, like the
+    /// switches.
     pub transition: String,
 }

@@ -38,8 +38,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 8. The slides and the transition in the delta (design D6)
 
-- [ ] 8.1 Write the failing Rust tests in `crates/board-core/tests/presentation.rs`: `the_delta_lists_the_slides_with_their_pages` (name, page id, page name, box, in the order of the sequence, frames of a parked page included), `the_delta_sends_the_slides_only_when_they_change` (a drag of a Crew bar sends none), `the_delta_relays_the_transition`. Stubs in the same Red commit: `Delta.slides: Option<Vec<SlideInfo>>` always `None`, `Delta.transition` always `"animated"`. Run `cargo test -p board-core --test presentation -- delta`; expected failure: `slides` is `None` after a frame is created (assertion).
-- [ ] 8.2 Implement design D6. Run `npm run build:core`. Verify the command of 8.1, `npm run test:core`, `npm run typecheck` (the generated types).
+- [x] 8.1 Write the failing Rust tests in `crates/board-core/tests/presentation.rs`: `the_delta_lists_the_slides_with_their_pages` (name, page id, page name, box, in the order of the sequence, frames of a parked page included), `the_delta_sends_the_slides_only_when_they_change` (a drag of a Crew bar sends none), `the_delta_relays_the_transition`. Stubs in the same Red commit: `Delta.slides: Option<Vec<SlideInfo>>` always `None`, `Delta.transition` always `"animated"`. Run `cargo test -p board-core --test presentation -- delta`; expected failure: `slides` is `None` after a frame is created (assertion).
+- [x] 8.2 Implement design D6. Run `npm run build:core`. Verify the command of 8.1, `npm run test:core`, `npm run typecheck` (the generated types).
 
 ## 9. The presentation in the archive (document-file)
 
