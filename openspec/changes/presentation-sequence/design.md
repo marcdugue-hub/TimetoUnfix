@@ -118,7 +118,7 @@ A thumbnail of a slide of another page would need the shapes of that page, which
 
 | Case (p95 move ms / p95 draw ms / median frame ms / idle ms) | Before | After |
 |---|---|---|
-| Free drag at baseline size | – | – |
+| Free drag at baseline size | 0.8 / 0.3 / 16.7 / 16.7 | – |
 | Dragging a shape with the panel open on many slides (new) | – | – |
 
 ### D16. Shell and HostAdapter
@@ -144,4 +144,4 @@ No migration: two optional fields with defaults, the format version unchanged; a
 
 ## Choices made during apply
 
-(Filled during apply.)
+- **Fluidity before** (task 1.1, `TTUFX_PORT=5191 npx playwright test e2e/fluidity.spec.ts --project=chromium-fluidity --no-deps -g "Free drag at baseline size"`, three runs on the branch before any implementation; p95 move / p95 draw / median frame / idle, in ms): run 1 0.7 / 0.3 / 16.7 / 16.7, run 2 0.8 / 0.3 / 16.7 / 16.7, run 3 0.8 / 0.3 / 16.7 / 16.7.
