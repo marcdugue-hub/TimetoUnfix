@@ -64,6 +64,7 @@ fn sample() -> Document {
             snap: false,
             guides: true,
             frame_ratio: Default::default(),
+            transition: Default::default(),
         },
         next_id: 2,
         ..Document::default()

@@ -687,6 +687,37 @@ pub struct Settings {
         deserialize_with = "frame_ratio"
     )]
     pub frame_ratio: FrameRatio,
+    /// The transition of the presentation (spec `presentation`, design D1): animated by default.
+    #[serde(default, deserialize_with = "transition")]
+    pub transition: Transition,
+}
+
+/// The transition between two slides of the presentation (presentation-sequence, design D1).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "lowercase")]
+pub enum Transition {
+    /// The default.
+    #[default]
+    Animated,
+    /// A cut, with no animation.
+    Cut,
+}
+
+impl Transition {
+    /// The default, written as no field.
+    pub fn is_animated(&self) -> bool {
+        *self == Transition::Animated
+    }
+}
+
+/// Stub (presentation-sequence, task 2.1): every value reads as animated.
+fn transition<'de, D>(deserializer: D) -> Result<Transition, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    serde::de::IgnoredAny::deserialize(deserializer)?;
+    Ok(Transition::Animated)
 }
 
 /// The frame ratio of a document (frames, design D2).
@@ -776,6 +807,7 @@ impl Default for Settings {
             snap: false,
             guides: true,
             frame_ratio: FrameRatio::Wide,
+            transition: Transition::Animated,
         }
     }
 }
@@ -927,6 +959,11 @@ pub struct Document {
     )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub stack: Option<u32>,
+    /// The sequence of the slides of the presentation: the ids of the frames of every page, in
+    /// order (spec `presentation`, design D1).
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub presentation: Vec<ShapeId>,
     /// Written to and read from the manifest of the file, never the document JSON.
     #[serde(skip)]
     pub meta: Meta,
@@ -1036,6 +1073,7 @@ impl Default for Document {
             pages: default_pages(),
             current_page: 0,
             stack: None,
+            presentation: Vec::new(),
             meta: Meta::default(),
         }
     }
@@ -2257,5 +2295,100 @@ mod tests {
         assert_eq!(frame_word(Some("en")), "Frame");
         assert_eq!(frame_word(None), "Frame");
         assert_eq!(frame_word(Some("de")), "Frame");
+    }
+
+    // Spec `document-file` changed by `presentation-sequence`: "The order of the slides and the
+    // transition travel in the file".
+
+    #[test]
+    fn a_presentation_is_written_as_a_list_of_ids_at_the_top_level() {
+        let doc = Document {
+            shapes: vec![shape("C", "frame", None), shape("A", "frame", None)],
+            presentation: vec![ShapeId::new("C"), ShapeId::new("A")],
+            ..Document::default()
+        };
+        let value = serde_json::to_value(&doc).unwrap();
+        assert_eq!(
+            value["presentation"],
+            serde_json::json!(["C", "A"]),
+            "{value}"
+        );
+        let back: Document = serde_json::from_value(value).unwrap();
+        assert_eq!(back.presentation, [ShapeId::new("C"), ShapeId::new("A")]);
+    }
+
+    #[test]
+    fn a_document_without_slides_writes_no_presentation() {
+        let value = serde_json::to_value(Document::default()).unwrap();
+        assert!(value.get("presentation").is_none(), "{value}");
+        let doc: Document = serde_json::from_str(r#"{"shapes":[]}"#).unwrap();
+        assert!(doc.presentation.is_empty());
+    }
+
+    #[test]
+    fn a_presentation_that_is_not_a_list_reads_as_empty() {
+        for value in [
+            "12",
+            "true",
+            r#""A""#,
+            r#"{"a":1}"#,
+            "null",
+            "[1,2]",
+            r#"["A",3]"#,
+        ] {
+            let json = format!(r#"{{"shapes":[],"presentation":{value}}}"#);
+            let doc: Document =
+                serde_json::from_str(&json).unwrap_or_else(|e| panic!("{value}: {e}"));
+            assert!(doc.presentation.is_empty(), "{value}");
+        }
+        let doc: Document =
+            serde_json::from_str(r#"{"shapes":[],"presentation":["B","A","B"]}"#).unwrap();
+        assert_eq!(
+            doc.presentation,
+            [ShapeId::new("B"), ShapeId::new("A"), ShapeId::new("B")],
+            "the model keeps the list as written; the core cleans it"
+        );
+    }
+
+    #[test]
+    fn a_cut_transition_is_written_and_read() {
+        let settings = Settings {
+            transition: Transition::Cut,
+            ..Settings::default()
+        };
+        let json = serde_json::to_string(&settings).unwrap();
+        assert!(json.contains(r#""transition":"cut""#), "{json}");
+        let back: Settings = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.transition, Transition::Cut);
+    }
+
+    #[test]
+    fn an_animated_document_writes_no_transition() {
+        let json = serde_json::to_string(&Settings::default()).unwrap();
+        assert!(!json.contains("transition"), "{json}");
+        let doc: Document = serde_json::from_str(r#"{"shapes":[]}"#).unwrap();
+        assert_eq!(doc.settings.transition, Transition::Animated);
+    }
+
+    #[test]
+    fn an_unknown_transition_reads_as_animated() {
+        for value in [
+            r#""fade""#,
+            r#""animated""#,
+            r#""Cut""#,
+            "12",
+            "null",
+            r#"{"a":1}"#,
+        ] {
+            let json =
+                format!(r#"{{"shapes":[],"settings":{{"nonOverlap":true,"transition":{value}}}}}"#);
+            let doc: Document = serde_json::from_str(&json).unwrap();
+            assert_eq!(doc.settings.transition, Transition::Animated, "{value}");
+        }
+        let doc: Document = serde_json::from_str(
+            r#"{"shapes":[],"settings":{"nonOverlap":true,"transition":"cut"}}"#,
+        )
+        .unwrap();
+        assert_eq!(doc.settings.transition, Transition::Cut);
     }
 }
