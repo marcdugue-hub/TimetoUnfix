@@ -39,6 +39,8 @@ export interface PresentationReadout {
 	running: boolean
 	index: number
 	slideId: string | null
+	/** The name of the frame of the slide shown, empty when it has none. */
+	slideName: string
 	total: number
 	view: View | null
 	transitioning: boolean
@@ -458,6 +460,7 @@ export class PresentationMode {
 			running: this.running,
 			index: this.index,
 			slideId: slide?.id ?? null,
+			slideName: slide?.name ?? '',
 			total: this.running ? this.slides.length : 0,
 			view: this.running ? this.viewNow() : null,
 			transitioning: glide !== null && performance.now() - glide.start < TRANSITION_MS,

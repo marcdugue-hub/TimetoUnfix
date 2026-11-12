@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import type { Key } from '../../i18n'
 import { UiIcon } from '../IconButton'
 import { LaserPointer } from '../laser/LaserPointer'
 import type { PresentationMode } from './mode'
@@ -11,6 +12,9 @@ interface Props {
 	/** The index of the slide shown, from 0, and the number of slides. */
 	index: number
 	total: number
+	/** The name of the frame of the slide shown. */
+	name: string
+	t: (key: Key) => string
 	/** The highlighter is on: its indicator is shown and the pointer is a crosshair. */
 	highlighter: boolean
 }
@@ -20,12 +24,18 @@ interface Props {
  * cover that hides the outside of the frame, the number of the slide and the progress bar. It
  * exists only while the presentation runs.
  */
-export function PresentationView({ mode, index, total, highlighter }: Props) {
+export function PresentationView({ mode, index, total, name, t, highlighter }: Props) {
 	const position = total > 0 ? (index + 1) / total : 0
+	// Each slide is announced when it is reached, the first one included (design D7).
+	const announce = t('presentation.announce')
+		.replace('{n}', String(index + 1))
+		.replace('{total}', String(total))
+		.replace('{name}', name)
+		.trim()
 	const cover = useRef<SVGPathElement>(null)
 	const camera = useRef<SVGGElement>(null)
 	const strokes = useRef<SVGGElement>(null)
-	const root = useRef<HTMLDivElement>(null)
+	const root = useRef<HTMLElement>(null)
 	const laser = useRef<HTMLCanvasElement>(null)
 
 	// The laser is drawn by the presentation, with no input of its own (design D9).
@@ -51,10 +61,11 @@ export function PresentationView({ mode, index, total, highlighter }: Props) {
 	}, [mode])
 
 	return (
-		<div
+		<section
 			ref={root}
 			className="presentation-view"
 			data-testid="presentation-view"
+			aria-label={t('presentation.region')}
 			// The laser dot replaces the system cursor; the highlighter shows a crosshair.
 			style={{ cursor: highlighter ? 'crosshair' : 'none' }}
 		>
@@ -73,7 +84,12 @@ export function PresentationView({ mode, index, total, highlighter }: Props) {
 			/>
 			<div className="presentation-status">
 				{highlighter && (
-					<span className="presentation-indicator" data-testid="presentation-highlighter">
+					<span
+						className="presentation-indicator"
+						data-testid="presentation-highlighter"
+						role="img"
+						aria-label={t('presentation.highlighter')}
+					>
 						<UiIcon name="ui-highlighter" size={16} />
 					</span>
 				)}
@@ -81,6 +97,9 @@ export function PresentationView({ mode, index, total, highlighter }: Props) {
 					{`${index + 1} / ${total}`}
 				</span>
 			</div>
-		</div>
+			<div className="visually-hidden" data-testid="presentation-announce" aria-live="polite">
+				{announce}
+			</div>
+		</section>
 	)
 }

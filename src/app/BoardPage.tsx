@@ -159,7 +159,12 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	// While it runs the interface is hidden, not closed (design D4): `data-presenting` on the page.
 	const [presenting, setPresenting] = useState(false)
 	// The slide shown and the number of slides, published by the controller on every move.
-	const [slidePosition, setSlidePosition] = useState({ index: 0, total: 0, highlighter: false })
+	const [slidePosition, setSlidePosition] = useState({
+		index: 0,
+		total: 0,
+		name: '',
+		highlighter: false,
+	})
 	const present = useCallback((from: PresentFrom) => {
 		if (modalDialogOpen()) return
 		presentation.current?.start(from)
@@ -171,6 +176,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				running: false,
 				index: 0,
 				slideId: null,
+				slideName: '',
 				total: 0,
 				view: null,
 				transitioning: false,
@@ -462,6 +468,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						setSlidePosition({
 							index: state.index,
 							total: state.total,
+							name: state.slideName,
 							highlighter: state.highlighter,
 						})
 				},
@@ -829,7 +836,9 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					mode={presentation.current}
 					index={slidePosition.index}
 					total={slidePosition.total}
+					name={slidePosition.name}
 					highlighter={slidePosition.highlighter}
+					t={t}
 				/>
 			)}
 			{textCodec && (
