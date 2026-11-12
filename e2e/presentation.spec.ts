@@ -7,19 +7,29 @@ import {
 	cardsDialog,
 	click,
 	editingId,
+	frame,
+	frameNameCenter,
 	make,
 	openCards,
 	openEditor,
 	openPanel,
 	presentationButton,
+	presentationClose,
+	presentationEmpty,
 	presentationPanel,
 	pressedTools,
 	readCamera,
 	readHistory,
 	readShape,
 	readShapes,
+	readSlides,
 	seed,
 	selectedIds,
+	setCamera,
+	slideList,
+	slideNames,
+	slideRows,
+	undo,
 } from './helpers'
 
 /**
@@ -106,5 +116,88 @@ test.describe('The Presentation button opens the Presentation panel', () => {
 		expect(await editingId(page)).toBeNull()
 		expect((await readShape(page, id)).text).toContain('Plan')
 		await expect(presentationPanel(page)).toBeVisible()
+	})
+})
+
+/** A frame of 320 by 180 at (x, y), named `name`. */
+function slide(id: string, x: number, y: number, name: string) {
+	return frame({ id, x, y, w: 320, h: 180, name })
+}
+
+/**
+ * The first page "Today" holds the frames "Intro" and "Detail", the second page "Target" holds the
+ * frame "Plan" (spec `presentation`, "The panel lists the slides across the pages").
+ */
+function todayAndTarget(): Document {
+	return {
+		nextId: 100,
+		shapes: [slide('A', 100, 100, 'Intro'), slide('B', 600, 100, 'Detail')],
+		pages: [
+			{ id: 'page-0', name: 'Today', shapes: [] },
+			{ id: 'page-5', name: 'Target', shapes: [slide('C', 100, 100, 'Plan')] },
+		],
+	}
+}
+
+test.describe('The panel lists the slides', () => {
+	test('The panel lists the slides across the pages', async ({ page }) => {
+		await seed(page, todayAndTarget())
+		await openPanel(page)
+		expect(await readSlides(page)).toEqual([
+			{ number: '1', name: 'Intro', page: 'Today' },
+			{ number: '2', name: 'Detail', page: 'Today' },
+			{ number: '3', name: 'Plan', page: 'Target' },
+		])
+	})
+
+	test('The panel follows the document', async ({ page }) => {
+		await seed(page, {
+			shapes: [slide('A', 100, 100, 'Intro'), slide('B', 500, 100, 'Detail')],
+			settings: FREE,
+		})
+		await setCamera(page, { x: 0, y: 0, zoom: 1 })
+		await openPanel(page)
+		expect(await slideNames(page)).toEqual(['Intro', 'Detail'])
+		const at = await frameNameCenter(page, 'B')
+		await page.mouse.dblclick(at.x, at.y)
+		await page.keyboard.type('Plan')
+		await page.keyboard.press('Enter')
+		await expect.poll(() => slideNames(page)).toEqual(['Intro', 'Plan'])
+		await armTool(page, 'frame')
+		await click(page, { x: 300, y: 500 })
+		await expect.poll(() => slideNames(page)).toEqual(['Intro', 'Plan', 'Frame 1'])
+		expect((await readSlides(page)).map((s) => s.number)).toEqual(['1', '2', '3'])
+		await undo(page)
+		await expect.poll(() => slideNames(page)).toEqual(['Intro', 'Plan'])
+	})
+
+	test('An empty presentation says how to add a slide', async ({ page }) => {
+		await openPanel(page)
+		await expect(slideRows(page)).toHaveCount(0)
+		await expect(presentationEmpty(page)).toHaveText(
+			'No slide yet. Add a frame with the Frame tile of the palette.',
+		)
+	})
+
+	test('A long list scrolls inside the panel', async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height: 800 })
+		const shapes = Array.from({ length: 30 }, (_, i) =>
+			slide(`F${i + 1}`, (i % 6) * 400, Math.floor(i / 6) * 300, `Slide ${i + 1}`),
+		)
+		await seed(page, { shapes })
+		await openPanel(page)
+		await expect(slideRows(page)).toHaveCount(30)
+		await slideList(page).evaluate((list) => {
+			list.scrollTop = list.scrollHeight
+		})
+		const last = slideRows(page).nth(29)
+		await expect(last).toBeInViewport({ ratio: 1 })
+		const panel = await presentationPanel(page).boundingBox()
+		const row = await last.boundingBox()
+		if (!panel || !row) throw new Error('not shown')
+		expect(row.y + row.height).toBeLessThanOrEqual(panel.y + panel.height)
+		expect(panel.y + panel.height).toBeLessThanOrEqual(800)
+		await expect(presentationClose(page)).toBeInViewport({ ratio: 1 })
+		await expect(page.getByRole('heading', { name: 'Presentation' })).toBeInViewport({ ratio: 1 })
 	})
 })

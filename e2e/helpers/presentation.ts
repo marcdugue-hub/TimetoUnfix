@@ -50,7 +50,7 @@ export async function slideNames(page: Page): Promise<string[]> {
 /** The row of the slide whose frame is named `name`. */
 export function slideRow(page: Page, name: string): Locator {
 	return slideRows(page).filter({
-		has: page.locator('[data-part="slide-name"]', { hasText: new RegExp(`^${escape(name)}$`) }),
+		has: page.locator('[data-part="slide-name"]', { hasText: new RegExp(`^${literal(name)}$`) }),
 	})
 }
 
@@ -59,7 +59,7 @@ export function slideButton(page: Page, name: string, action: 'rename' | 'up' | 
 	return slideRow(page, name).getByTestId(`slide-${action}`)
 }
 
-function escape(text: string): string {
+function literal(text: string): string {
 	return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
