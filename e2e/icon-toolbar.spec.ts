@@ -438,10 +438,10 @@ test.describe('The top bar holds a File group and a Display group', () => {
 		// button at the far right (the scenario keeps its name).
 		const buttons = displayGroup(page).getByRole('button')
 		await expect(buttons).toHaveCount(2)
-		expect((await buttonsOf(displayGroup(page))).map((b) => b.id)).toEqual([
-			'presentation-button',
-			'behavior-button',
-		])
+		const shown = await buttons.evaluateAll((nodes) =>
+			nodes.map((n) => n.getAttribute('data-testid')),
+		)
+		expect(shown).toEqual(['presentation-button', 'behavior-button'])
 		await expect(page.getByRole('switch')).toHaveCount(0)
 		for (const id of [
 			'non-overlap-switch',
