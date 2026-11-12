@@ -22,6 +22,8 @@ import {
 	presentationPanel,
 	pressedTools,
 	readCamera,
+	readDocument,
+	readFrames,
 	readHistory,
 	readShape,
 	readShapes,
@@ -29,11 +31,13 @@ import {
 	redo,
 	saveFile,
 	seed,
+	selectAllShortcut,
 	selectedIds,
 	sequenceNames,
 	setCamera,
 	slideButton,
 	slideList,
+	slideNameField,
 	slideNames,
 	slideRow,
 	slideRows,
@@ -489,5 +493,128 @@ test.describe('A reorder is announced', () => {
 		await dragRow(page, 'A', (await rowEdges(page, 'C')).bottom - 2)
 		expect(await sequenceNames(page)).toEqual(['B', 'C', 'A'])
 		await expect(presentationLive(page)).toHaveText('\u201cA\u201d is now at position 3 of 3')
+	})
+})
+
+/** The frame "Frame 1" on the current page, at the zoom 100 %. */
+async function oneFrame(page: import('@playwright/test').Page): Promise<void> {
+	await seed(page, { nextId: 100, settings: FREE, shapes: [slide('F', 100, 100, 'Frame 1')] })
+	await setCamera(page, { x: 0, y: 0, zoom: 1 })
+}
+
+/** The name of the frame `id`, read from the document of every page. */
+async function frameName(page: import('@playwright/test').Page, id: string) {
+	const doc = await readDocument(page)
+	const shapes = [...doc.shapes, ...(doc.pages ?? []).flatMap((p) => p.shapes ?? [])]
+	return shapes.find((s) => s.id === id)?.name
+}
+
+/** Opens the rename field of the slide `name` with its Rename button. */
+async function openRename(page: import('@playwright/test').Page, name: string): Promise<void> {
+	await slideButton(page, name, 'rename').click()
+	await expect(slideNameField(page)).toBeFocused()
+}
+
+test.describe('Renaming a slide in the panel', () => {
+	test('Rename a slide by a double click', async ({ page }) => {
+		await oneFrame(page)
+		await openPanel(page)
+		const before = await readHistory(page)
+		await slideRow(page, 'Frame 1').locator('[data-part="slide-name"]').dblclick()
+		await expect(slideNameField(page)).toBeFocused()
+		await page.keyboard.type('Intro')
+		await page.keyboard.press('Enter')
+		await expect(slideNameField(page)).toHaveCount(0)
+		expect(await frameName(page, 'F')).toBe('Intro')
+		await expect.poll(() => slideNames(page)).toEqual(['Intro'])
+		expect((await readFrames(page))[0]?.name).toBe('Intro')
+		expect(await readHistory(page)).toEqual({ undo: before.undo + 1, redo: 0 })
+		await expect(slideRow(page, 'Intro')).toBeFocused()
+	})
+
+	test('Rename a slide with the Rename button', async ({ page }) => {
+		await seed(page, {
+			nextId: 100,
+			shapes: [],
+			pages: [
+				{ id: 'page-0', name: 'Page 1', shapes: [] },
+				{ id: 'page-5', name: 'Page 2', shapes: [slide('F', 100, 100, 'Frame 1')] },
+			],
+		})
+		await openPanel(page)
+		await openRename(page, 'Frame 1')
+		await expect.poll(() => currentPage(page)).toBe('page-5')
+		await expect(slideNameField(page)).toHaveValue('Frame 1')
+		await expect(slideNameField(page)).toHaveAccessibleName('Slide name')
+		const selected = await slideNameField(page).evaluate((n) => {
+			const input = n as HTMLInputElement
+			return (input.selectionEnd ?? 0) - (input.selectionStart ?? 0)
+		})
+		expect(selected).toBe('Frame 1'.length)
+		await page.keyboard.type('Plan')
+		await page.keyboard.press('Enter')
+		expect(await frameName(page, 'F')).toBe('Plan')
+	})
+
+	test('Escape cancels a rename in the panel', async ({ page }) => {
+		await oneFrame(page)
+		await openPanel(page)
+		const before = await readHistory(page)
+		await openRename(page, 'Frame 1')
+		await page.keyboard.type('Other')
+		await page.keyboard.press('Escape')
+		await expect(slideNameField(page)).toHaveCount(0)
+		expect(await frameName(page, 'F')).toBe('Frame 1')
+		expect(await readHistory(page)).toEqual(before)
+		await expect(presentationPanel(page)).toBeVisible()
+		await expect(slideRow(page, 'Frame 1')).toBeFocused()
+	})
+
+	test('A rename in the panel is trimmed and an empty name is refused', async ({ page }) => {
+		await oneFrame(page)
+		await openPanel(page)
+		await openRename(page, 'Frame 1')
+		await page.keyboard.type('  Intro  ')
+		await page.keyboard.press('Enter')
+		expect(await frameName(page, 'F')).toBe('Intro')
+		const before = await readHistory(page)
+		await openRename(page, 'Intro')
+		await page.keyboard.type('   ')
+		await page.keyboard.press('Enter')
+		expect(await frameName(page, 'F')).toBe('Intro')
+		expect(await readHistory(page)).toEqual(before)
+		await expect.poll(() => slideNames(page)).toEqual(['Intro'])
+	})
+
+	test('The keys of the slide field stay in the field', async ({ page }) => {
+		await oneFrame(page)
+		await click(page, { x: 100, y: 190 })
+		expect(await selectedIds(page)).toEqual(['F'])
+		await openPanel(page)
+		await openRename(page, 'Frame 1')
+		await page.keyboard.press('Backspace')
+		await page.keyboard.press('Delete')
+		await selectAllShortcut(page)
+		await page.keyboard.press('ArrowLeft')
+		await page.keyboard.type('X')
+		await expect(slideNameField(page)).toHaveValue('X')
+		const f = await readShape(page, 'F')
+		expect({ x: f.x, y: f.y }).toEqual({ x: 100, y: 100 })
+		expect(await selectedIds(page)).toEqual(['F'])
+	})
+
+	test('A rename in the panel is one undo step', async ({ page }) => {
+		await oneFrame(page)
+		await openPanel(page)
+		await openRename(page, 'Frame 1')
+		await page.keyboard.type('Intro')
+		await page.keyboard.press('Enter')
+		await expect.poll(() => slideNames(page)).toEqual(['Intro'])
+		await undo(page)
+		expect(await frameName(page, 'F')).toBe('Frame 1')
+		await expect.poll(() => slideNames(page)).toEqual(['Frame 1'])
+		await redo(page)
+		expect(await frameName(page, 'F')).toBe('Intro')
+		await expect.poll(() => slideNames(page)).toEqual(['Intro'])
 	})
 })
