@@ -12,6 +12,7 @@ import { externalAddress } from './external'
 import { EXTENSION, withExportExtension, withExtension, writeAtomic } from './files'
 import { IMAGE_EXTENSIONS, readImages } from './images'
 import {
+	applyFullScreen,
 	CHANNELS,
 	isOwnPage,
 	MAX_FILE_BYTES,
@@ -319,4 +320,10 @@ export function registerIpc(shellState: Shell): void {
 		windows.setLanguage(event.sender, language)
 		shellState.refreshMenu()
 	})
+
+	// Full screen for a presentation (change `presentation-mode`, design D11): the window of the
+	// page that asked, and only with a boolean.
+	handle(CHANNELS.setFullScreen, (event, rawOn) =>
+		applyFullScreen(BrowserWindow.fromWebContents(event.sender), rawOn),
+	)
 }

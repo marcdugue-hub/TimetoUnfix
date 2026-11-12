@@ -170,8 +170,15 @@ export interface HostAdapter {
 	 * delivery. The web build has no menu and never calls it.
 	 */
 	onCommand(listener: (command: HostCommand) => void): () => void
-	/** Stub (change `presentation-mode`, design D11). */
+	/**
+	 * Puts the window full screen, or takes it out of full screen, for a presentation (spec
+	 * `desktop-shell`, "The window goes full screen for a presentation"). Answers whether the window
+	 * was full screen before the call, and never rejects: a browser that refuses answers too.
+	 */
 	setFullScreen(on: boolean): Promise<boolean>
-	/** Stub (change `presentation-mode`, design D11). */
+	/**
+	 * Tells the page that the window left full screen, whatever made it leave (the system, the
+	 * browser or the page itself); the returned function stops the listening.
+	 */
 	onFullScreenLeft(listener: () => void): () => void
 }

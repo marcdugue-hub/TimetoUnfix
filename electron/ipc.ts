@@ -228,15 +228,23 @@ export function parseExports(
 	return { files, format: rawFormat }
 }
 
-/** Stub (change `presentation-mode`, design D11). */
+/** What `applyFullScreen` needs of a window: a test double is enough. */
 export interface FullScreenWindow {
 	isFullScreen(): boolean
 	setFullScreen(on: boolean): void
 }
 
+/**
+ * The full screen call of a page (spec `desktop-shell`, "The window goes full screen for a
+ * presentation"): with a boolean, answers whether the window was full screen and puts it in or out
+ * of full screen; anything else, or no window, is ignored and answers `undefined`.
+ */
 export function applyFullScreen(
-	_window: FullScreenWindow | null | undefined,
-	_raw: unknown,
+	window: FullScreenWindow | null | undefined,
+	raw: unknown,
 ): boolean | undefined {
-	throw new Error('not implemented')
+	if (typeof raw !== 'boolean' || !window) return undefined
+	const was = window.isFullScreen()
+	window.setFullScreen(raw)
+	return was
 }

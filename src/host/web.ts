@@ -43,13 +43,30 @@ export function webHost(): HostAdapter {
 		setDocumentLanguage: () => {},
 		// A browser has no application menu: no command ever comes.
 		onCommand: () => () => {},
-		setFullScreen: () => {
-			throw new Error('not implemented')
-		},
-		onFullScreenLeft: () => {
-			throw new Error('not implemented')
+		setFullScreen,
+		onFullScreenLeft: (listener) => {
+			const change = () => {
+				if (document.fullscreenElement === null) listener()
+			}
+			document.addEventListener('fullscreenchange', change)
+			return () => document.removeEventListener('fullscreenchange', change)
 		},
 	}
+}
+
+/**
+ * The Fullscreen API, best effort (change `presentation-mode`, design D11): the browser may refuse
+ * (no user activation, a policy, a frame), and the refusal is swallowed, with no message.
+ */
+async function setFullScreen(on: boolean): Promise<boolean> {
+	const was = document.fullscreenElement !== null
+	try {
+		if (on) await document.documentElement.requestFullscreen()
+		else if (was) await document.exitFullscreen()
+	} catch {
+		// Refused: the presentation runs in the window.
+	}
+	return was
 }
 
 /**

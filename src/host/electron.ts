@@ -87,11 +87,8 @@ export function electronHost(api: TtufxApi | undefined = window.ttufx): HostAdap
 				const command = parseHostCommand(payload)
 				if (command) listener(command)
 			}),
-		setFullScreen: () => {
-			throw new Error('not implemented')
-		},
-		onFullScreenLeft: () => {
-			throw new Error('not implemented')
-		},
+		setFullScreen: async (on) => (await api.setFullScreen(on)) === true,
+		// The listener hears nothing of what the shell sends: leaving is the whole message.
+		onFullScreenLeft: (listener) => api.onFullScreenLeft(() => listener()),
 	}
 }
