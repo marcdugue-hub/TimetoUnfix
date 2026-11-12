@@ -30,6 +30,7 @@ export const UI_ICON_KEYS = [
 	'ui-guides-off',
 	'ui-help',
 	'ui-behavior-settings',
+	'ui-presentation',
 	'note',
 	'star',
 	'ui-badge-minus',

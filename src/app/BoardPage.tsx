@@ -60,6 +60,9 @@ import { ZoomControls } from './ZoomControls'
 const PAGE_BACKGROUND = '#f2f2f2'
 const PALETTE_COLUMN = 128
 
+/** The id of the Presentation panel, which the Presentation button controls (`aria-controls`). */
+const PRESENTATION_PANEL_ID = 'presentation-panel'
+
 /** `host` is what the shell around the page gives (`main.tsx`): the desktop shell, or a plain browser. */
 export function BoardPage({ host }: { host: HostAdapter }) {
 	const svgRef = useRef<SVGSVGElement>(null)
@@ -113,6 +116,15 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	// The cards dialog (spec `unfix-cards`): page state like the Help dialog.
 	const cardsButtonRef = useRef<HTMLButtonElement>(null)
 	const [cardsOpen, setCardsOpen] = useState(false)
+	// The Presentation panel (change `presentation-sequence`, design D9): page state like the cards
+	// dialog, never in the document or the history.
+	const presentationButtonRef = useRef<HTMLButtonElement>(null)
+	const [presentationOpen, setPresentationOpen] = useState(false)
+	const togglePresentation = useCallback(() => {
+		if (modalDialogOpen()) return
+		gateway.current?.endEdit()
+		setPresentationOpen((open) => !open)
+	}, [])
 	// The Properties dialog (spec `document-properties`, design D4): page state like the Help
 	// dialog. Its fields start from the properties the gateway holds, read once when it opens.
 	const propertiesButtonRef = useRef<HTMLButtonElement>(null)
@@ -433,6 +445,10 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				onGuides={(enabled) => gateway.current?.setGuides(enabled)}
 				onHelp={openHelp}
 				helpButtonRef={helpButtonRef}
+				presentationOpen={presentationOpen}
+				onPresentation={togglePresentation}
+				presentationPanelId={PRESENTATION_PANEL_ID}
+				presentationButtonRef={presentationButtonRef}
 			/>
 			{/* The board has its own area, to the right of the palette column: the text editor and its
 			    toolbar are placed in it, so that they follow the board and not the page. */}

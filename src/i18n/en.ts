@@ -27,6 +27,7 @@ export const en = {
 	'toolbar.guides': 'Alignment guides',
 	'toolbar.help': 'Help',
 	'toolbar.behavior': 'Behavior settings',
+	'toolbar.presentation': 'Presentation',
 	'palette.family.baseTurf': 'Base and Turf',
 	'palette.family.forum': 'Forums',
 	'palette.family.crew': 'Crews',

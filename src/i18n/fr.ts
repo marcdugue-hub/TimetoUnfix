@@ -29,6 +29,7 @@ export const fr: Record<Key, string> = {
 	'toolbar.guides': "Repères d'alignement",
 	'toolbar.help': 'Aide',
 	'toolbar.behavior': 'Réglages du comportement',
+	'toolbar.presentation': 'Présentation',
 	'palette.family.baseTurf': 'Base et Turf',
 	'palette.family.forum': 'Forums',
 	'palette.family.crew': 'Crews',

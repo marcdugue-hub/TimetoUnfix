@@ -104,7 +104,17 @@ export const BEHAVIOR_SWITCHES: readonly BehaviorSwitch[] = [
 	},
 ]
 
-/** The only button of the Display group (change `top-bar-tidy`, design D1). */
+/**
+ * The Presentation button of the Display group, before the settings button (change
+ * `presentation-sequence`, design D10): it opens and closes the Presentation panel.
+ */
+export const PRESENTATION_BUTTON: BehaviorButton = {
+	id: 'presentation-button',
+	label: 'toolbar.presentation',
+	icon: 'ui-presentation',
+}
+
+/** The settings button of the Display group (change `top-bar-tidy`, design D1). */
 export const BEHAVIOR_BUTTON: BehaviorButton = {
 	id: 'behavior-button',
 	label: 'toolbar.behavior',

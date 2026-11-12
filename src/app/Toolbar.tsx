@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 import type { Key } from '../i18n'
 import { BehaviorMenu } from './BehaviorMenu'
 import { IconButton, UiIcon } from './IconButton'
-import { FILE_COMMANDS } from './topBar'
+import { FILE_COMMANDS, PRESENTATION_BUTTON } from './topBar'
 
 export interface ToolbarProps {
 	t: (key: Key) => string
@@ -42,6 +42,14 @@ export interface ToolbarProps {
 	onHelp: () => void
 	/** The Help button, which the page focuses again when the dialog closes. */
 	helpButtonRef?: React.Ref<HTMLButtonElement>
+	/** The Presentation panel is open (change `presentation-sequence`, design D9). */
+	presentationOpen: boolean
+	/** Opens the Presentation panel when it is closed, closes it when it is open. */
+	onPresentation: () => void
+	/** The id of the Presentation panel, which the button controls. */
+	presentationPanelId: string
+	/** The Presentation button, which the page focuses again when the panel closes. */
+	presentationButtonRef?: React.Ref<HTMLButtonElement>
 	/** The container of the two groups, measured by the page to place the palette under it. */
 	ref?: React.Ref<HTMLDivElement>
 }
@@ -113,6 +121,10 @@ export function Toolbar({
 	onGuides,
 	onHelp,
 	helpButtonRef,
+	presentationOpen,
+	onPresentation,
+	presentationPanelId,
+	presentationButtonRef,
 	ref,
 }: ToolbarProps) {
 	// What a command of the File group does, by its test id: a later command adds its entry here.
@@ -198,6 +210,17 @@ export function Toolbar({
 				data-testid="display-group"
 				style={BAR}
 			>
+				{/* A toggle that is never shown as pressed: `aria-expanded` tells the state. */}
+				<IconButton
+					ref={presentationButtonRef}
+					label={t(PRESENTATION_BUTTON.label)}
+					testId={PRESENTATION_BUTTON.id}
+					aria-expanded={presentationOpen}
+					aria-controls={presentationPanelId}
+					onClick={onPresentation}
+				>
+					<UiIcon name={PRESENTATION_BUTTON.icon} />
+				</IconButton>
 				<BehaviorMenu t={t} switches={switches} />
 			</div>
 		</div>
