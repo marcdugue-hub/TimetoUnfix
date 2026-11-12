@@ -930,7 +930,10 @@ test.describe('The highlighter draws over the slides until the end (saved file)'
 		await page.keyboard.press('Escape')
 		expect((await readPresentation(page)).running).toBe(false)
 		const saved = readTtufx((await saveFile(page)).bytes)
-		expect(saved.document.shapes).toEqual(before.shapes)
+		// The file writes an absent parent as null, the page reads it as undefined: both are none.
+		const plain = (shapes: Shape[]) =>
+			shapes.map(({ parent, ...rest }) => ({ ...rest, parent: parent ?? null }))
+		expect(plain(saved.document.shapes)).toEqual(plain(before.shapes))
 		expect(JSON.stringify(saved.document)).not.toContain('ffe14d')
 		await undo(page)
 		expect((await readShape(page, 'K')).y).toBe(300)
