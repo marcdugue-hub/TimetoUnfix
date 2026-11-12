@@ -897,3 +897,136 @@ test.describe('The panel leaves the board usable', () => {
 		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
 	})
 })
+
+/** The focus indicator of an element as its computed style draws it. */
+const ring = (locator: import('@playwright/test').Locator) =>
+	locator.evaluate((el) => {
+		const s = getComputedStyle(el)
+		return `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor} | ${s.boxShadow}`
+	})
+
+test.describe('The Presentation panel is accessible', () => {
+	test('The roles and the names of the panel are exposed', async ({ page }) => {
+		await seed(page, {
+			nextId: 100,
+			shapes: [slide('A', 100, 100, 'Intro')],
+			pages: [{ id: 'page-0', name: 'Today', shapes: [] }],
+		})
+		await openPanel(page)
+		const region = page.getByRole('region', { name: 'Presentation', exact: true })
+		await expect(region).toBeVisible()
+		await expect(region.getByRole('heading', { name: 'Presentation' })).toBeVisible()
+		const list = region.getByRole('list', { name: 'Slides' })
+		await expect(list).toBeVisible()
+		await expect(list.getByRole('listitem')).toHaveCount(1)
+		await expect(
+			list.getByRole('listitem', { name: 'Slide 1: Intro, Today', exact: true }),
+		).toBeVisible()
+		for (const name of ['Rename Intro', 'Move up Intro', 'Move down Intro']) {
+			await expect(region.getByRole('button', { name, exact: true })).toBeVisible()
+		}
+		await expect(region.getByRole('radiogroup', { name: 'Transition' })).toBeVisible()
+		await expect(region.locator('[aria-live="polite"]')).toHaveCount(1)
+	})
+
+	test('The focus is visible in the panel', async ({ page }) => {
+		await seed(page, abc())
+		await presentationButton(page).focus()
+		await page.keyboard.press('Enter')
+		const row = slideRow(page, 'A')
+		await expect(row).toBeFocused()
+		const radio = page.getByRole('radio', { name: 'Animated', exact: true })
+		const targets = {
+			row,
+			radio,
+			present: presentButton(page),
+			close: presentationClose(page),
+		}
+		const hidden: Record<string, string> = {}
+		for (const [name, locator] of Object.entries(targets)) hidden[name] = await ring(locator)
+		const shown: Record<string, string> = {}
+		shown.row = await ring(row)
+		await page.keyboard.press('Shift+Tab')
+		await expect(radio).toBeFocused()
+		shown.radio = await ring(radio)
+		hidden.row = await ring(row)
+		await page.keyboard.press('Shift+Tab')
+		await expect(presentButton(page)).toBeFocused()
+		shown.present = await ring(presentButton(page))
+		await page.keyboard.press('Shift+Tab')
+		await expect(presentationClose(page)).toBeFocused()
+		shown.close = await ring(presentationClose(page))
+		for (let i = 0; i < 3; i++) await page.keyboard.press('Tab')
+		await expect(row).toBeFocused()
+		const rename = slideButton(page, 'A', 'rename')
+		const down = slideButton(page, 'A', 'down')
+		hidden.rename = await ring(rename)
+		hidden.down = await ring(down)
+		await page.keyboard.press('Tab')
+		await expect(rename).toBeFocused()
+		shown.rename = await ring(rename)
+		await page.keyboard.press('Tab')
+		await page.keyboard.press('Tab')
+		await expect(down).toBeFocused()
+		shown.down = await ring(down)
+		for (const name of ['row', 'radio', 'present', 'close', 'rename', 'down']) {
+			expect(shown[name], name).not.toBe(hidden[name])
+			expect(shown[name], name).not.toMatch(/^none /)
+		}
+	})
+
+	test('The colors of the panel meet WCAG AA', async ({ page }) => {
+		await seed(page, {
+			nextId: 100,
+			shapes: [slide('A', 100, 100, 'Intro'), slide('B', 500, 100, 'Detail')],
+		})
+		await presentationButton(page).focus()
+		await page.keyboard.press('Enter')
+		await slideRow(page, 'Intro').focus()
+		await page.keyboard.press('Tab')
+		await page.keyboard.press('Tab')
+		await page.keyboard.press('Tab')
+		await page.keyboard.press('Tab')
+		await expect(slideRow(page, 'Detail')).toBeFocused()
+		const ratios = await page.evaluate(() => {
+			const rgb = (c: string) => (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number)
+			const lum = (c: string) => {
+				const [r = 0, g = 0, b = 0] = rgb(c).map((v) => {
+					const s = v / 255
+					return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+				})
+				return 0.2126 * r + 0.7152 * g + 0.0722 * b
+			}
+			const ratio = (a: string, b: string) => {
+				const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x) as [number, number]
+				return (hi + 0.05) / (lo + 0.05)
+			}
+			/** The first opaque background of an element or of its ancestors. */
+			const background = (el: Element | null): string => {
+				for (let e = el; e; e = e.parentElement) {
+					const c = getComputedStyle(e).backgroundColor
+					if (!/rgba\([^)]*,\s*0\)$/.test(c) && c !== 'transparent') return c
+				}
+				return 'rgb(255, 255, 255)'
+			}
+			const text = (el: Element) => ratio(getComputedStyle(el).color, background(el))
+			const panel = document.querySelector('[data-testid="presentation-panel"]') as Element
+			const q = (s: string) => [...panel.querySelectorAll(s)]
+			const focused = document.activeElement as Element
+			return {
+				texts: q(
+					'h2, [data-part="slide-number"], [data-part="slide-name"], [data-part="slide-page"], .presentation-label, .presentation-radio',
+				).map(text),
+				buttons: q('button:not([aria-disabled="true"])').map(text),
+				ring: ratio(getComputedStyle(focused).outlineColor, background(panel)),
+				ringStyle: getComputedStyle(focused).outlineStyle,
+			}
+		})
+		expect(ratios.texts.length).toBeGreaterThanOrEqual(9)
+		for (const r of ratios.texts) expect(r).toBeGreaterThanOrEqual(4.5)
+		expect(ratios.buttons.length).toBeGreaterThanOrEqual(5)
+		for (const r of ratios.buttons) expect(r).toBeGreaterThanOrEqual(4.5)
+		expect(ratios.ringStyle).not.toBe('none')
+		expect(ratios.ring).toBeGreaterThanOrEqual(3)
+	})
+})
