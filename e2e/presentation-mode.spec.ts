@@ -1,15 +1,22 @@
 import { expect, type Page, test } from '@playwright/test'
 import type { Document, Shape } from '../src/core-pkg/board'
 import {
+	BOARD,
+	bar,
+	click,
 	currentPage,
 	editingId,
 	frame,
 	frameNameCenter,
+	frameOnScreen,
 	installHostCommands,
+	openCards,
 	openEditor,
 	paged,
+	pixelAt,
 	postIt,
 	presentShortcut,
+	readCamera,
 	readHistory,
 	readPresentation,
 	readShape,
@@ -177,5 +184,148 @@ test.describe('The presentation starts from the panel, the keyboard and the menu
 		expect((await readPresentation(page)).running).toBe(false)
 		await expect(page.getByTestId('help-dialog')).toBeVisible()
 		expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
+	})
+})
+
+/** The box a shape is drawn in, in client pixels. */
+async function drawnBox(page: Page, id: string) {
+	const box = await page.getByTestId(`shape-${id}`).boundingBox()
+	if (!box) throw new Error(`${id} is not drawn`)
+	return box
+}
+
+/** Expects a box within `tolerance` pixels of the expected one. */
+function expectBox(
+	actual: { x: number; y: number; width: number; height: number },
+	expected: { x: number; y: number; w: number; h: number },
+	tolerance = 1,
+): void {
+	expect(Math.abs(actual.x - expected.x), 'left').toBeLessThanOrEqual(tolerance)
+	expect(Math.abs(actual.y - expected.y), 'top').toBeLessThanOrEqual(tolerance)
+	expect(Math.abs(actual.width - expected.w), 'width').toBeLessThanOrEqual(tolerance)
+	expect(Math.abs(actual.height - expected.h), 'height').toBeLessThanOrEqual(tolerance)
+}
+
+/** The frame box under the presentation view, as `{ x, y, width, height }`. */
+async function frameDrawn(page: Page, id: string) {
+	const f = await frameOnScreen(page, id)
+	return { x: f.left, y: f.top, width: f.w, height: f.h }
+}
+
+test.describe('The presentation shows the slide alone, full screen', () => {
+	test.use({ viewport: { width: 1280, height: 800 } })
+
+	test.beforeEach(async ({ page }) => {
+		await openWithHost(page)
+	})
+
+	test('No interface element is visible', async ({ page }) => {
+		await seed(page, {
+			nextId: 100,
+			settings: { ...FREE, grid: true, transition: 'cut' },
+			shapes: [slide('A', 0), bar('K', undefined, 200, 300, 300, 44)],
+		})
+		await setCamera(page, { x: 0, y: 0, zoom: 0.5 })
+		await click(page, { x: 350, y: 322 })
+		expect(await selectedIds(page)).toEqual(['K'])
+		await expect(page.getByTestId('grid-layer')).toBeVisible()
+		await openCards(page)
+		await presentShortcut(page)
+		await expect.poll(() => shownSlide(page)).toBe('A')
+		for (const id of [
+			'palette',
+			'toolbar',
+			'page-control',
+			'presentation-panel',
+			'cards-dialog',
+			'zoom-controls',
+		])
+			await expect(page.getByTestId(id), id).toBeHidden()
+		await expect(page.locator('[data-outline-for]')).toBeHidden()
+		for (const handle of await page.locator('[data-testid^="handle-"]').all())
+			await expect(handle).toBeHidden()
+		await expect(page.getByTestId('grid-layer')).toBeHidden()
+		await expect(page.locator('[data-part="frame"]')).toBeHidden()
+		await expect(page.getByTestId('shape-K')).toBeVisible()
+	})
+
+	test('The slide fills the screen', async ({ page }) => {
+		await seed(page, oneDeck(['A'], 'cut', [bar('K', undefined, 100, 100, 300, 44)]))
+		await presentShortcut(page)
+		await expect.poll(() => shownSlide(page)).toBe('A')
+		expectBox(await frameDrawn(page, 'A'), { x: 0, y: 40, w: 1280, h: 720 })
+		// The shapes are drawn under that view: the bar at (100, 100) of the frame.
+		expectBox(await drawnBox(page, 'K'), { x: 100, y: 140, w: 300, h: 44 }, 2)
+	})
+
+	test('The outside of the frame is hidden', async ({ page }) => {
+		// "A" fills the screen at 100 %, from y 40 to y 760. "K1" lies below it, at y 770 to 790
+		// of the screen; "K2" crosses its bottom edge, from y 740 to y 780.
+		await seed(
+			page,
+			oneDeck(['A'], 'cut', [
+				bar('K1', undefined, 100, 730, 300, 20),
+				bar('K2', undefined, 600, 700, 300, 40),
+			]),
+		)
+		await presentShortcut(page)
+		await expect.poll(() => shownSlide(page)).toBe('A')
+		const k1 = await drawnBox(page, 'K1')
+		expectBox(k1, { x: 100, y: 770, w: 300, h: 20 }, 2)
+		expect(await pixelAt(page, { x: 250, y: 780 })).toEqual(BOARD)
+		expect(await pixelAt(page, { x: 750, y: 750 })).not.toEqual(BOARD)
+		expect(await pixelAt(page, { x: 750, y: 770 })).toEqual(BOARD)
+	})
+
+	test('The zoom of a slide is not bound by the editor', async ({ page }) => {
+		await seed(page, {
+			nextId: 100,
+			settings: { ...FREE, transition: 'cut' },
+			shapes: [slide('A', 500, 300, 80, 45), bar('K', undefined, 510, 310, 20, 5)],
+		})
+		await presentShortcut(page)
+		await expect.poll(() => shownSlide(page)).toBe('A')
+		expect((await readPresentation(page)).view?.zoom).toBeCloseTo(16, 6)
+		expectBox(await frameDrawn(page, 'A'), { x: 0, y: 40, w: 1280, h: 720 })
+		expectBox(await drawnBox(page, 'K'), { x: 160, y: 200, w: 320, h: 80 }, 2)
+	})
+
+	test('The slide follows a resize of the window', async ({ page }) => {
+		await seed(page, oneDeck(['A'], 'cut', [bar('K', undefined, 0, 0, 640, 360)]))
+		await presentShortcut(page)
+		await expect.poll(() => shownSlide(page)).toBe('A')
+		await page.setViewportSize({ width: 1000, height: 800 })
+		// 1000 / 1280 = 0.78125: the frame is 562.5 high, from y 118.75.
+		await expect.poll(async () => Math.round((await frameDrawn(page, 'A')).width)).toBe(1000)
+		expectBox(await frameDrawn(page, 'A'), { x: 0, y: 118.75, w: 1000, h: 562.5 })
+		expectBox(await drawnBox(page, 'K'), { x: 0, y: 118.75, w: 500, h: 281.25 }, 2)
+	})
+
+	test('Presenting leaves the camera of the editor as it was', async ({ page }) => {
+		await seed(page, oneDeck(['A'], 'cut', [bar('K', undefined, 100, 100, 300, 44)]))
+		await setCamera(page, { x: 10, y: 20, zoom: 0.5 })
+		await presentShortcut(page)
+		await expect.poll(() => shownSlide(page)).toBe('A')
+		expect(await readCamera(page)).toEqual({ x: 10, y: 20, zoom: 0.5 })
+		expect((await readPresentation(page)).view?.zoom).toBeCloseTo(1, 6)
+		expectBox(await drawnBox(page, 'K'), { x: 100, y: 140, w: 300, h: 44 }, 2)
+	})
+})
+
+test.describe('The presentation shows the slide alone, full screen (web build)', () => {
+	test.use({ viewport: { width: 1280, height: 800 } })
+
+	test('A refused full screen leaves the presentation running', async ({ page }) => {
+		await page.addInitScript(() => {
+			Element.prototype.requestFullscreen = () =>
+				Promise.reject(new TypeError('Permissions check failed'))
+		})
+		await openEditor(page)
+		await seed(page, oneDeck(['A'], 'cut', [bar('K', undefined, 100, 100, 300, 44)]))
+		await presentShortcut(page)
+		await expect.poll(() => shownSlide(page)).toBe('A')
+		expectBox(await frameDrawn(page, 'A'), { x: 0, y: 40, w: 1280, h: 720 })
+		expectBox(await drawnBox(page, 'K'), { x: 100, y: 140, w: 300, h: 44 }, 2)
+		await expect(page.getByRole('alert')).toHaveCount(0)
 	})
 })
