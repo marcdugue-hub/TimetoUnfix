@@ -1,4 +1,5 @@
 import type { ExportFormat } from '../../core-pkg/board'
+import type { DialogFormat } from './choices'
 
 /** The characters a file name cannot hold on the three systems, and the control characters. */
 // biome-ignore lint/suspicious/noControlCharactersInRegex: the control characters are the point
@@ -9,6 +10,8 @@ const MAX_BASE = 120
 
 /** The name used when the document has neither a title nor a saved file. */
 export const DEFAULT_NAME = 'TimeToUnfix'
+
+export const PRESENTATION_PART = ''
 
 /** What a suggested name is made of. */
 export interface NameSources {
@@ -36,7 +39,7 @@ function withoutExtension(file: string): string {
  * `-<extra>` when there is an extra part (cleaned the same way, not counted in the 120), and the
  * extension of the format.
  */
-export function exportFileName({ title, file, extra }: NameSources, format: ExportFormat): string {
+export function exportFileName({ title, file, extra }: NameSources, format: DialogFormat): string {
 	const candidates = [title ?? '', withoutExtension(file ?? '')]
 	let base = DEFAULT_NAME
 	for (const candidate of candidates) {

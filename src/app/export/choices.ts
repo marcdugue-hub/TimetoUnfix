@@ -1,7 +1,13 @@
-import type { ExportSettings } from '../../core-pkg/board'
+import type { ExportFormat, ExportSettings } from '../../core-pkg/board'
 
 /** The four choices of the Export dialog; the document records the same four. */
 export type Choices = ExportSettings
+
+/** A format of the dialog: a recorded one, or PDF, which the document never records (design D7). */
+export type DialogFormat = ExportFormat | 'pdf'
+
+/** The four choices as the dialog holds them, PDF included. */
+export type DialogChoices = Omit<Choices, 'format'> & { format: DialogFormat }
 
 /** What a document with no recorded choice starts from, but for the grid (design D9). */
 export const DEFAULT_CHOICES: Choices = {
@@ -27,4 +33,8 @@ export function shouldRecord(start: Choices, chosen: Choices): boolean {
 		start.background !== chosen.background ||
 		start.grid !== chosen.grid
 	)
+}
+
+export function recordedChoices(_started: Choices, _chosen: DialogChoices): Choices {
+	throw new Error('not implemented')
 }
