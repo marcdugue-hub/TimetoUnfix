@@ -7,7 +7,7 @@ Defines how the user resizes a shape with eight handles: which shapes can be res
 
 ### Requirement: Eight handles on a selected resizable shape
 
-The system SHALL show eight handles around a shape when it is the only selected shape and its definition says it can be resized (see `shape-definitions`): one at each corner and one in the middle of each edge. The handles SHALL sit on the corners and on the middle of the edges of the shape in its own frame: a shape that carries an angle (see `rotation`) SHALL show them on the corners and the edges of its turned outline, at the same screen size, and a press SHALL hit them there; a shape of a kind that does not rotate SHALL show them on its box, as before. A handle SHALL be a square of 8 screen pixels whatever the zoom and SHALL be hit within 6 screen pixels of its center; a corner SHALL win over an edge when both are hit. The pointer over a handle SHALL show the resize cursor of its direction. No handle SHALL be shown for a shape that cannot be resized, for several selected shapes, for a shape that is open for editing, or during a drag. The rotation handle of a Post-it or a free text SHALL be shown next to them when its kind rotates (see "The rotation handle of a selected note" in `rotation`), and a press on it SHALL start a rotation and not a resize.
+The system SHALL show eight handles around a shape when it is the only selected shape and its definition says it can be resized (see `shape-definitions`): one at each corner and one in the middle of each edge, except a frame (see `frames`), which SHALL show its four corner handles only, since its ratio is the frame ratio of the document and a corner keeps it. The handles SHALL sit on the corners and on the middle of the edges of the shape in its own frame: a shape that carries an angle (see `rotation`) SHALL show them on the corners and the edges of its turned outline, at the same screen size, and a press SHALL hit them there; a shape of a kind that does not rotate SHALL show them on its box, as before. A handle SHALL be a square of 8 screen pixels whatever the zoom and SHALL be hit within 6 screen pixels of its center; a corner SHALL win over an edge when both are hit. The pointer over a handle SHALL show the resize cursor of its direction. No handle SHALL be shown for a shape that cannot be resized, for several selected shapes, for a shape that is open for editing, or during a drag. The rotation handle of a Post-it or a free text SHALL be shown next to them when its kind rotates (see "The rotation handle of a selected note" in `rotation`), and a press on it SHALL start a rotation and not a resize.
 
 #### Scenario: A selected post-it shows eight handles
 - **WHEN** the user selects a post-it
@@ -52,6 +52,10 @@ The system SHALL show eight handles around a shape when it is the only selected 
 #### Scenario: A turned post-it shows its handles on its turned corners
 - **WHEN** a Post-it carries the angle 45 and is the only selected shape
 - **THEN** each of the eight handles sits on a corner or on the middle of an edge of the turned outline, at 8 screen pixels wide, and the rotation handle is shown outside its turned bottom-left corner
+
+#### Scenario: A frame shows its four corners only
+- **WHEN** the user selects a frame by its border
+- **THEN** four handles are shown, at the corners, each 8 screen pixels wide, and a press in the middle of an edge of the frame starts no resize
 
 ### Requirement: Dragging a handle resizes the shape
 

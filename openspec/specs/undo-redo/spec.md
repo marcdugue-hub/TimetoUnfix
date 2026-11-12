@@ -617,7 +617,7 @@ it SHALL NOT be steps.
 The system SHALL record whether the document is modified since it was last saved or opened. The
 document SHALL be modified once a history step has been recorded, once a setting of the document has
 changed — the seven switches of `base-non-overlap`, `shape-resize`, `shape-shadows`, `grid-snap` and
-`alignment-guides`, and the language of `i18n` — and once one of the three properties of
+`alignment-guides`, the frame ratio of `frames` and `document-properties`, and the language of `i18n` — and once one of the three properties of
 `document-properties` has changed; a change that gives a setting or a property the value it already
 has SHALL NOT modify it. The document SHALL stop being modified when it returns to the state it had
 at its last save or open: a Save, a Save As and an Open SHALL mark the state they leave, and an undo
@@ -674,6 +674,10 @@ interface.
 #### Scenario: A change of the properties marks the document
 - **WHEN** the user sets the Title of a document that is not modified in the Properties dialog and presses Apply
 - **THEN** the document is modified, and it is unmodified again once the Title is erased and applied
+
+#### Scenario: A change of the frame ratio marks the document
+- **WHEN** the user applies the frame ratio 4:3 in the Properties dialog of a document that is not modified, and then applies 16:9 again
+- **THEN** the document is modified after the first Apply and unmodified after the second
 
 ### Requirement: Resizing a Base across the threshold is one undo step
 
