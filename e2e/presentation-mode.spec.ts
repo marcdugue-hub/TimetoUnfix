@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 import type { Document, Shape } from '../src/core-pkg/board'
 import {
+	armTool,
 	BOARD,
 	bar,
 	click,
@@ -10,7 +11,9 @@ import {
 	frame,
 	frameNameCenter,
 	frameOnScreen,
+	fullScreenCalls,
 	installHostCommands,
+	leaveFullScreen,
 	modifier,
 	openCards,
 	openEditor,
@@ -19,7 +22,9 @@ import {
 	postIt,
 	presentationNumber,
 	presentationProgress,
+	presentButton,
 	presentShortcut,
+	pressedTools,
 	readCamera,
 	readDocument,
 	readHistory,
@@ -28,6 +33,7 @@ import {
 	seed,
 	selectedIds,
 	setCamera,
+	setWasFullScreen,
 	shownSlide,
 	startPresentation,
 	switchPage,
@@ -627,5 +633,139 @@ test.describe('The slide number and the progress bar show the position', () => {
 		await page.clock.runFor(10_000)
 		await expect(presentationNumber(page)).toBeVisible()
 		await expect(presentationProgress(page)).toBeVisible()
+	})
+})
+
+/** The interface of the editor is shown: the palette, the top bar and the zoom controls. */
+async function expectInterface(page: Page): Promise<void> {
+	for (const id of ['palette', 'toolbar', 'zoom-controls'])
+		await expect(page.getByTestId(id), id).toBeVisible()
+	await expect(page.getByTestId('board-page')).not.toHaveAttribute('data-presenting', /.*/)
+}
+
+test.describe('Escape ends the presentation and gives the session back', () => {
+	test.beforeEach(async ({ page }) => {
+		await openWithHost(page)
+	})
+
+	test('Escape gives back the camera, the selection and the tool', async ({ page }) => {
+		await seed(page, oneDeck(['A', 'B', 'C'], 'cut', [bar('K', undefined, 100, 100, 300, 44)]))
+		await setCamera(page, { x: 10, y: -200, zoom: 0.5 })
+		await click(page, { x: 250, y: 122 })
+		expect(await selectedIds(page)).toEqual(['K'])
+		await armTool(page, 'crewBar')
+		const before = { camera: await readCamera(page), history: await readHistory(page) }
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		await page.keyboard.press('ArrowRight')
+		await page.keyboard.press('ArrowRight')
+		await expectShown(page, 'C')
+		await page.keyboard.press('Escape')
+		expect((await readPresentation(page)).running).toBe(false)
+		expect(await readCamera(page)).toEqual(before.camera)
+		expect(await selectedIds(page)).toEqual(['K'])
+		expect(await pressedTools(page)).toEqual(['crewBar'])
+		expect(await readHistory(page)).toEqual(before.history)
+		// The board is drawn under the camera of the editor again.
+		const k = await toScreen(page, { x: 100, y: 100 })
+		expectBox(await drawnBox(page, 'K'), { x: k.x, y: k.y, w: 150, h: 22 }, 2)
+	})
+
+	test('Escape gives back the page', async ({ page }) => {
+		await seed(
+			page,
+			paged(
+				[slide('A', 0), bar('K', undefined, 100, 1000, 300, 44)],
+				[{ id: 'page-5', name: 'Page 2', shapes: [slide('B', 0)] }],
+				{ settings: { ...FREE, transition: 'cut' } },
+			),
+		)
+		await setCamera(page, { x: 10, y: 600, zoom: 0.5 })
+		await click(page, { x: 250, y: 1022 })
+		expect(await selectedIds(page)).toEqual(['K'])
+		const camera = await readCamera(page)
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		await page.keyboard.press('ArrowRight')
+		await expectShown(page, 'B')
+		expect(await currentPage(page)).toBe('page-5')
+		await page.keyboard.press('Escape')
+		expect(await currentPage(page)).toBe('page-0')
+		expect(await readCamera(page)).toEqual(camera)
+		expect(await selectedIds(page)).toEqual(['K'])
+	})
+
+	test('Escape gives back the interface', async ({ page }) => {
+		await seed(page, oneDeck(['A', 'B']))
+		await startPresentation(page, 'button')
+		await expectShown(page, 'A')
+		await page.keyboard.press('Escape')
+		expect((await readPresentation(page)).running).toBe(false)
+		await expectInterface(page)
+		await expect(page.getByTestId('presentation-panel')).toBeVisible()
+		await expect(presentButton(page)).toBeFocused()
+	})
+
+	test('Escape during a transition ends at once', async ({ page }) => {
+		await page.clock.install()
+		await seed(page, oneDeck(['A', 'B'], 'animated', [bar('K', undefined, 100, 100, 300, 44)]))
+		await setCamera(page, { x: 10, y: 20, zoom: 0.5 })
+		const now = await page.evaluate(() => Date.now())
+		await page.clock.pauseAt(now + 1000)
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		await page.keyboard.press('ArrowRight')
+		await page.clock.runFor(200)
+		expect((await readPresentation(page)).transitioning).toBe(true)
+		await page.keyboard.press('Escape')
+		expect((await readPresentation(page)).running).toBe(false)
+		await page.clock.runFor(700)
+		const k = await toScreen(page, { x: 100, y: 100 })
+		expectBox(await drawnBox(page, 'K'), { x: k.x, y: k.y, w: 150, h: 22 }, 2)
+		expect(await readCamera(page)).toEqual({ x: 10, y: 20, zoom: 0.5 })
+	})
+
+	test('Leaving full screen ends the presentation', async ({ page }) => {
+		await seed(page, oneDeck(['A', 'B']))
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		await leaveFullScreen(page)
+		expect((await readPresentation(page)).running).toBe(false)
+		await expectInterface(page)
+	})
+})
+
+test.describe('The window goes full screen for a presentation', () => {
+	test.beforeEach(async ({ page }) => {
+		await openWithHost(page)
+	})
+
+	test('Presenting asks the host for full screen and Escape gives it back', async ({ page }) => {
+		await seed(page, oneDeck(['A']))
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		expect(await fullScreenCalls(page)).toEqual([true])
+		await page.keyboard.press('Escape')
+		await expect.poll(() => fullScreenCalls(page)).toEqual([true, false])
+	})
+
+	test('A window already full screen stays full screen', async ({ page }) => {
+		await setWasFullScreen(page, true)
+		await seed(page, oneDeck(['A']))
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		await page.keyboard.press('Escape')
+		expect((await readPresentation(page)).running).toBe(false)
+		expect(await fullScreenCalls(page)).toEqual([true])
+	})
+
+	test('The host tells the page that the window left full screen', async ({ page }) => {
+		await seed(page, oneDeck(['A']))
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		await leaveFullScreen(page)
+		expect((await readPresentation(page)).running).toBe(false)
+		await expectInterface(page)
+		expect(await fullScreenCalls(page)).toEqual([true])
 	})
 })

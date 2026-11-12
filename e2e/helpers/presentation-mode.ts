@@ -98,12 +98,14 @@ export async function setWasFullScreen(page: Page, value: boolean): Promise<void
 	}, value)
 }
 
-/** Tells the page, as the shell does, that the window left full screen. */
+/**
+ * Tells the page, as the shell does, that the window left full screen: the listener the page gave
+ * the stub host of `installHostCommands`, when it gave one (a page that does not listen hears
+ * nothing).
+ */
 export async function leaveFullScreen(page: Page): Promise<void> {
 	await page.evaluate(() => {
-		const leave = (window as unknown as { __leaveFullScreen?: () => void }).__leaveFullScreen
-		if (!leave) throw new Error('call installHostCommands before openEditor')
-		leave()
+		;(window as unknown as { __leaveFullScreen?: () => void }).__leaveFullScreen?.()
 	})
 }
 
