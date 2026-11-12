@@ -262,10 +262,38 @@ export interface ParsedPdfExport {
 	name: string
 }
 
+/** The largest side of a page of a PDF, in points (spec `export`, 200 inches). */
+export const MAX_PDF_POINTS = 14_400
+
+const isPageSide = (value: unknown): value is number =>
+	typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= MAX_PDF_POINTS
+
+/**
+ * A PDF export as the page gives it, checked (spec `desktop-shell`, "A PDF is printed by the shell
+ * from the pages the page built"): a list of 1 to 1 000 pages, each an SVG as text with a width and
+ * a height in (0, 14 400] points, the SVG texts within 512 MiB in all (UTF-8), and a suggested name
+ * that is a file name alone ending with `.pdf`. Anything else about a page is dropped; `null`
+ * refuses the whole call.
+ */
 export function parsePdfExport(
-	_rawPages: unknown,
-	_rawName: unknown,
-	_maxBytes: number = MAX_EXPORT_BYTES,
+	rawPages: unknown,
+	rawName: unknown,
+	maxBytes: number = MAX_EXPORT_BYTES,
 ): ParsedPdfExport | null {
-	throw new Error('not implemented')
+	if (typeof rawName !== 'string' || rawName.length === 0 || rawName.length > MAX_NAME_LENGTH)
+		return null
+	if (/[\\/\0]/.test(rawName) || !rawName.toLowerCase().endsWith('.pdf')) return null
+	if (!Array.isArray(rawPages) || rawPages.length === 0 || rawPages.length > MAX_EXPORT_FILES)
+		return null
+	const pages: PdfPage[] = []
+	let bytes = 0
+	for (const raw of rawPages) {
+		if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null
+		const { svg, width, height } = raw as Record<string, unknown>
+		if (typeof svg !== 'string' || !isPageSide(width) || !isPageSide(height)) return null
+		bytes += Buffer.byteLength(svg, 'utf8')
+		if (bytes > maxBytes) return null
+		pages.push({ svg, width, height })
+	}
+	return { pages, name: rawName }
 }

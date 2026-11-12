@@ -64,9 +64,7 @@ export function electronHost(api: TtufxApi | undefined = window.ttufx): HostAdap
 		saveFile: (file, mode) => api.saveFile(file, mode),
 		saveExport: (file, format) => api.saveExport(file, format),
 		saveExports: (files, format) => api.saveExports(files, format),
-		exportPdf: () => {
-			throw new Error('not implemented')
-		},
+		exportPdf: (pages, name) => api.exportPdf(pages, name),
 		openInNewWindow: (file) => api.openInNewWindow(file),
 		newWindow: () => api.newWindow(),
 		initialFile: () => {

@@ -40,9 +40,10 @@ contextBridge.exposeInMainWorld(
 			ipcRenderer.invoke(CHANNELS.saveExport, file, format),
 		saveExports: (files: unknown, format: unknown): Promise<unknown> =>
 			ipcRenderer.invoke(CHANNELS.saveExports, files, format),
-		exportPdf: (_pages: unknown, _name: unknown): Promise<unknown> => {
-			throw new Error('not implemented')
-		},
+		// A PDF export (spec `desktop-shell`, "A PDF is printed by the shell from the pages the page
+		// built"): the pages and the suggested name as they come; the shell checks them.
+		exportPdf: (pages: unknown, name: unknown): Promise<unknown> =>
+			ipcRenderer.invoke(CHANNELS.exportPdf, pages, name),
 		openInNewWindow: (file: unknown): Promise<unknown> =>
 			ipcRenderer.invoke(CHANNELS.openInNewWindow, file),
 		newWindow: (): Promise<unknown> => ipcRenderer.invoke(CHANNELS.newWindow),
