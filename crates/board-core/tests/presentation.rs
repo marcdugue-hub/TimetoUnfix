@@ -689,6 +689,9 @@ fn today_target() -> Editor {
     e
 }
 
+/// A slide of the delta as a tuple: id, name, page, page name and box.
+type Row = (String, String, String, String, f64, f64, f64, f64);
+
 /// The delta lists the slides in the order of the sequence, each with the name of its frame, the
 /// id and the name of its page and the box of its frame (design D6).
 #[test]
@@ -696,7 +699,7 @@ fn the_delta_lists_the_slides_with_their_pages() {
     let mut e = today_target();
     reorder(&mut e, "C", 1);
     let slides = e.full_delta().slides.expect("the slides on a reset");
-    let rows: Vec<(String, String, String, String, f64, f64, f64, f64)> = slides
+    let rows: Vec<Row> = slides
         .iter()
         .map(|s| {
             (
