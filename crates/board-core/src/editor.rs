@@ -637,7 +637,7 @@ impl Editor {
             Input::SetGuides { enabled, .. } => self.doc.settings.guides = enabled,
             Input::SetFrameRatio { ratio, .. } => self.set_frame_ratio(&ratio),
             Input::RenameFrame { id, name, .. } => self.rename_frame(&id, &name),
-            Input::ReorderSlide { .. } => {}
+            Input::ReorderSlide { id, index, .. } => self.reorder_slide(&id, index),
             Input::SetDocumentProperties {
                 title,
                 author,

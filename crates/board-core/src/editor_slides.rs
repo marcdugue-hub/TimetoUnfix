@@ -5,8 +5,8 @@ use std::collections::BTreeSet;
 
 use board_model::{Shape, ShapeId, definition};
 
-use super::Editor;
-use crate::history::Op;
+use super::{Editor, Gesture};
+use crate::history::{Entry, Op};
 
 /// True for a shape whose definition has the `frame` part: a slide of the presentation.
 pub(super) fn is_frame(s: &Shape) -> bool {
@@ -76,5 +76,30 @@ impl Editor {
             self.slides_committed = self.doc.presentation.clone();
         }
         self.slides_seen = seen;
+    }
+
+    /// `reorderSlide` (design D3): the slide `id` moves to `index` of the sequence, clamped to the
+    /// last place, as one step of one `Op::Slides`. An id that names no slide and a move that
+    /// leaves the slide in place record nothing. Ignored during a gesture.
+    pub(super) fn reorder_slide(&mut self, id: &str, index: usize) {
+        if !matches!(self.gesture, Gesture::Idle) {
+            return;
+        }
+        let Some(from) = self.doc.presentation.iter().position(|s| s.0 == id) else {
+            return;
+        };
+        let to = index.min(self.doc.presentation.len() - 1);
+        if from == to {
+            return;
+        }
+        let before = self.doc.presentation.clone();
+        let slide = self.doc.presentation.remove(from);
+        self.doc.presentation.insert(to, slide);
+        self.history.record(Entry {
+            ops: vec![Op::Slides {
+                before,
+                after: self.doc.presentation.clone(),
+            }],
+        });
     }
 }

@@ -491,8 +491,9 @@ pub enum Input {
     #[serde(rename_all = "camelCase")]
     SetFrameRatio { ratio: String, t: f64 },
     /// Moves the slide `id` to the position `index` of the sequence of the presentation, 0 for the
-    /// first, clamped to the last (spec `presentation`, design D3). Stub (presentation-sequence,
-    /// task 5.1): ignored.
+    /// first, clamped to the last (spec `presentation`, design D3). One undo step that belongs to no
+    /// page; nothing for an id that names no slide or a move that leaves the slide in place.
+    /// Ignored during a gesture.
     #[serde(rename_all = "camelCase")]
     ReorderSlide { id: String, index: usize, t: f64 },
     /// The page measured the drawn name of a frame: `width` by `height` screen pixels (spec

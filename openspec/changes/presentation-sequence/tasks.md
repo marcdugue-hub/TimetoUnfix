@@ -23,8 +23,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 5. Reordering the slides in the core (presentation: "Dragging a slide reorders the sequence", "Move up and Move down reorder the sequence"; undo-redo)
 
-- [ ] 5.1 Write the failing Rust tests in `crates/board-core/tests/presentation.rs`: `reorder_slide_moves_a_slide_to_the_front`, `reorder_slide_clamps_beyond_the_end`, `a_reorder_to_the_same_place_records_nothing`, `an_unknown_slide_is_ignored`, `a_reorder_is_one_undo_step`, `undoing_a_reorder_of_the_slides_does_not_switch_the_page`, `a_reorder_changes_no_frame_page_selection_or_camera`. Stub in the same Red commit: `Input::ReorderSlide { id, index, t }` accepted and ignored (design D3). Run `cargo test -p board-core --test presentation -- reorder`; expected failure: the order is unchanged and no step is recorded (assertions).
-- [ ] 5.2 Implement design D3. Run `npm run build:core`. Verify the command of 5.1, `npm run test:core`.
+- [x] 5.1 Write the failing Rust tests in `crates/board-core/tests/presentation.rs`: `reorder_slide_moves_a_slide_to_the_front`, `reorder_slide_clamps_beyond_the_end`, `a_reorder_to_the_same_place_records_nothing`, `an_unknown_slide_is_ignored`, `a_reorder_is_one_undo_step`, `undoing_a_reorder_of_the_slides_does_not_switch_the_page`, `a_reorder_changes_no_frame_page_selection_or_camera`. Stub in the same Red commit: `Input::ReorderSlide { id, index, t }` accepted and ignored (design D3). Run `cargo test -p board-core --test presentation -- reorder`; expected failure: the order is unchanged and no step is recorded (assertions).
+- [x] 5.2 Implement design D3. Run `npm run build:core`. Verify the command of 5.1, `npm run test:core`.
 
 ## 6. The slides and the operations on the pages (pages: "The slides follow the operations on the pages"; undo-redo)
 
