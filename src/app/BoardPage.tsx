@@ -45,6 +45,7 @@ import { ContextMenu } from './menu/ContextMenu'
 import { Palette } from './Palette'
 import { PostItToolbar } from './PostItToolbar'
 import { PageControl } from './pages/PageControl'
+import { PresentationPanel } from './presentation/PresentationPanel'
 import { PropertiesDialog } from './properties/PropertiesDialog'
 import { ShapeStyleToolbar } from './ShapeStyleToolbar'
 import { ShapeToolbar } from './ShapeToolbar'
@@ -120,10 +121,17 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	// dialog, never in the document or the history.
 	const presentationButtonRef = useRef<HTMLButtonElement>(null)
 	const [presentationOpen, setPresentationOpen] = useState(false)
+	// The panel and the cards dialog are docked on the same edge: opening one closes the other.
 	const togglePresentation = useCallback(() => {
 		if (modalDialogOpen()) return
 		gateway.current?.endEdit()
+		setCardsOpen(false)
 		setPresentationOpen((open) => !open)
+	}, [])
+	// Closing by the close button or by Escape gives the focus back to the Presentation button.
+	const closePresentation = useCallback(() => {
+		setPresentationOpen(false)
+		requestAnimationFrame(() => presentationButtonRef.current?.focus())
 	}, [])
 	// The Properties dialog (spec `document-properties`, design D4): page state like the Help
 	// dialog. Its fields start from the properties the gateway holds, read once when it opens.
@@ -239,12 +247,15 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const toggleCards = useCallback(() => {
 		if (modalDialogOpen()) return
 		gateway.current?.endEdit()
+		setPresentationOpen(false)
 		setCardsOpen((open) => !open)
 	}, [])
 	const closeCards = useCallback(() => {
 		setCardsOpen(false)
+		// The Presentation panel that replaced the dialog keeps the focus it took.
 		requestAnimationFrame(() => {
-			if (!modalDialogOpen()) cardsButtonRef.current?.focus()
+			if (modalDialogOpen() || document.activeElement?.closest('.presentation-panel')) return
+			cardsButtonRef.current?.focus()
 		})
 	}, [])
 
@@ -651,6 +662,12 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				onCards={toggleCards}
 				onImportImage={() => void gateway.current?.importImages()}
 				cardsButtonRef={cardsButtonRef}
+			/>
+			<PresentationPanel
+				id={PRESENTATION_PANEL_ID}
+				open={presentationOpen}
+				t={t}
+				onClose={closePresentation}
 			/>
 			<CardsDialog
 				open={cardsOpen}

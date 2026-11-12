@@ -28,6 +28,8 @@ export const en = {
 	'toolbar.help': 'Help',
 	'toolbar.behavior': 'Behavior settings',
 	'toolbar.presentation': 'Presentation',
+	'presentation.title': 'Presentation',
+	'presentation.close': 'Close',
 	'palette.family.baseTurf': 'Base and Turf',
 	'palette.family.forum': 'Forums',
 	'palette.family.crew': 'Crews',
