@@ -127,8 +127,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 25. Fluidity (presentation: "The panel keeps the board fluid")
 
-- [ ] 25.1 Write the failing Playwright test in `e2e/fluidity.spec.ts`: `The panel keeps the board fluid › Dragging a shape with the panel open on many slides` (`framesBaseline()` and the panel open). Run `TTUFX_PORT=5191 npx playwright test e2e/fluidity.spec.ts --project=chromium-fluidity --no-deps -g "panel open on many slides"`; expected failure: the 95th percentile over 8 ms if the panel re-renders on every move (assertion); if it passes at once it is a guard (say so).
-- [ ] 25.2 Implement what 25.1 needs (rows memoized by id, `slides` sent only when changed); run the whole `e2e/fluidity.spec.ts` three times on its own port and write the "After" numbers in the table of design D15 and the runs under "Choices made during apply". Verify the command of 25.1.
+- [x] 25.1 Write the failing Playwright test in `e2e/fluidity.spec.ts`: `The panel keeps the board fluid › Dragging a shape with the panel open on many slides` (`framesBaseline()` and the panel open). Run `TTUFX_PORT=5191 npx playwright test e2e/fluidity.spec.ts --project=chromium-fluidity --no-deps -g "panel open on many slides"`; expected failure: the 95th percentile over 8 ms if the panel re-renders on every move (assertion); if it passes at once it is a guard (say so).
+- [x] 25.2 Implement what 25.1 needs (rows memoized by id, `slides` sent only when changed); run the whole `e2e/fluidity.spec.ts` three times on its own port and write the "After" numbers in the table of design D15 and the runs under "Choices made during apply". Verify the command of 25.1.
 
 ## 26. Whole suites, desktop gate and decision record
 

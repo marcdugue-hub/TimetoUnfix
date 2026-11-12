@@ -118,8 +118,8 @@ A thumbnail of a slide of another page would need the shapes of that page, which
 
 | Case (p95 move ms / p95 draw ms / median frame ms / idle ms) | Before | After |
 |---|---|---|
-| Free drag at baseline size | 0.8 / 0.3 / 16.7 / 16.7 | – |
-| Dragging a shape with the panel open on many slides (new) | – | – |
+| Free drag at baseline size | 0.8 / 0.3 / 16.7 / 16.7 | 0.7 / 0.3 / 16.7 / 16.7 |
+| Dragging a shape with the panel open on many slides (new) | – | 0.8 / 0.3 / 16.7 / 16.7 |
 
 ### D16. Shell and HostAdapter
 
@@ -148,3 +148,7 @@ No migration: two optional fields with defaults, the format version unchanged; a
 - **The archive writes the presentation** (task 9.2): the codec builds `document.json` from its own `FileDocument` struct, not from the serde of `Document`, so the list was not written by group 2 as the tasks expected; `FileDocument` gained `presentation` (skipped when empty, before `stack`), and the README line names it.
 - **The sequence and the history** (D2, apply): the editor keeps the sequence as the history last left it and the counts of the history (recorded entries, undos and redos). After an input that recorded a step, a sequence that differs is added to that step as one `Op::Slides` (merged into an `Op::Slides` the step already holds, as a reorder or a page duplicate do); after an undo or a redo it is only taken as the new state; a change made during a gesture that recorded nothing yet (the copies of an Alt drag) waits for the step of its release. This covers the frame drawn by a drag and the Alt drag, which insert the frame before the step exists.
 - **One-row width of the top bar** (D10, measured): 12 + 262 + 8 + 82 + 12 = 376 pixels (the Display group is 82 pixels with its two buttons); at 374 pixels the Display group wraps. The scenarios use 400 (one row) and 360 (wrapped).
+- **Fluidity after** (task 25.2, the whole `e2e/fluidity.spec.ts` three times on port 5191, 13 passed each time; p95 move / p95 draw / median frame / idle, in ms): free drag 0.7 / 0.3 / 16.7 / 16.7, 0.8 / 0.3 / 16.7 / 16.7, 0.7 / 0.3 / 16.7 / 16.7; the panel open on 40 slides 0.8 / 0.3 / 16.7 / 16.7 three times. The new case passed at once (a guard): nothing was needed beyond the memoized rows and the slides sent only when they change.
+- **Groups 21, 22 and 23** passed at once: the rules were in the core (groups 3 to 9) and the words were added with the group that needed them, so their commits carry `Red: n/a` with the reason.
+- **The replay session** goes to the slide "B" from the panel before it deletes the frame by a click on its line: the first recording missed the line, out of the visible part after the Rename button had framed "A".
+
