@@ -58,8 +58,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 12. The list of slides (presentation: "The panel lists the slides"; frames: "Double clicking the name renames the frame")
 
-- [ ] 12.1 Write the failing Playwright tests in `e2e/presentation.spec.ts`: `The panel lists the slides › The panel lists the slides across the pages`, `› The panel follows the document`, `› An empty presentation says how to add a slide`, `› A long list scrolls inside the panel`; in `e2e/frames.spec.ts` the new `Double clicking the name renames the frame › A rename on the board is shown in the panel`. Run `npm run build:core && npx playwright test e2e/presentation.spec.ts e2e/frames.spec.ts --project=chromium -g "lists the slides|shown in the panel"`; expected failure: the panel holds no row (a missing element).
-- [ ] 12.2 Implement design D8 (the list, the rows with number, name and page, the empty message, the scroll) and the relay of `slides` and `transition` in `gateway.ts`. Verify the command of 12.1, `npx playwright test e2e/frames.spec.ts --project=chromium`, `npm run typecheck`, `npm run lint`.
+- [x] 12.1 Write the failing Playwright tests in `e2e/presentation.spec.ts`: `The panel lists the slides › The panel lists the slides across the pages`, `› The panel follows the document`, `› An empty presentation says how to add a slide`, `› A long list scrolls inside the panel`; in `e2e/frames.spec.ts` the new `Double clicking the name renames the frame › A rename on the board is shown in the panel`. Run `npm run build:core && npx playwright test e2e/presentation.spec.ts e2e/frames.spec.ts --project=chromium -g "lists the slides|shown in the panel"`; expected failure: the panel holds no row (a missing element).
+- [x] 12.2 Implement design D8 (the list, the rows with number, name and page, the empty message, the scroll) and the relay of `slides` and `transition` in `gateway.ts`. Verify the command of 12.1, `npx playwright test e2e/frames.spec.ts --project=chromium`, `npm run typecheck`, `npm run lint`.
 
 ## 13. Going to a slide (presentation: "A click on a slide goes to it")
 

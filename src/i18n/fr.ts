@@ -32,6 +32,9 @@ export const fr: Record<Key, string> = {
 	'toolbar.presentation': 'Présentation',
 	'presentation.title': 'Présentation',
 	'presentation.close': 'Fermer',
+	'presentation.slides': 'Diapositives',
+	'presentation.empty':
+		"Aucune diapositive pour l'instant. Ajoutez un cadre avec la tuile Cadre de la palette.",
 	'palette.family.baseTurf': 'Base et Turf',
 	'palette.family.forum': 'Forums',
 	'palette.family.crew': 'Crews',

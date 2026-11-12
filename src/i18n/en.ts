@@ -30,6 +30,8 @@ export const en = {
 	'toolbar.presentation': 'Presentation',
 	'presentation.title': 'Presentation',
 	'presentation.close': 'Close',
+	'presentation.slides': 'Slides',
+	'presentation.empty': 'No slide yet. Add a frame with the Frame tile of the palette.',
 	'palette.family.baseTurf': 'Base and Turf',
 	'palette.family.forum': 'Forums',
 	'palette.family.crew': 'Crews',

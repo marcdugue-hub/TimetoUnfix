@@ -20,6 +20,7 @@ import type {
 	Shape,
 	ShapeDef,
 	Size,
+	SlideInfo,
 	StackCommand,
 	StackCommands,
 	Stage,
@@ -382,6 +383,11 @@ export interface UiState {
 	/** The pages of the document, in order, and the id of the current one (change `pages-ui`). */
 	pages: readonly PageInfo[]
 	currentPage: string
+	/**
+	 * The slides of the presentation, in order, with their pages (change `presentation-sequence`,
+	 * design D6): the list the core sent last, the same array until it sends another one.
+	 */
+	slides: readonly SlideInfo[]
 }
 
 /**
@@ -1845,7 +1851,11 @@ export class BoardGateway {
 		return () => this.listeners.delete(listener)
 	}
 
+	/** The slides the core sent last (design D6): it sends them only when they change. */
+	private slides: readonly SlideInfo[] = []
+
 	private emit(delta: Delta): void {
+		if (delta.slides) this.slides = delta.slides
 		this.lastDelta = delta
 		this.modified = delta.modified
 		this.reportModified()
@@ -2545,6 +2555,7 @@ export class BoardGateway {
 			imageRefusals: this.refusals,
 			pages: delta.pages,
 			currentPage: delta.page,
+			slides: this.slides,
 		}
 		for (const l of this.listeners) l(state)
 	}

@@ -4,6 +4,7 @@ import type {
 	FrameRatio,
 	PageInfo,
 	ShapeDef,
+	SlideInfo,
 	StackCommand,
 	StackCommands,
 	Stage,
@@ -121,6 +122,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	// dialog, never in the document or the history.
 	const presentationButtonRef = useRef<HTMLButtonElement>(null)
 	const [presentationOpen, setPresentationOpen] = useState(false)
+	const [slides, setSlides] = useState<readonly SlideInfo[]>([])
 	// The panel and the cards dialog are docked on the same edge: opening one closes the other.
 	const togglePresentation = useCallback(() => {
 		if (modalDialogOpen()) return
@@ -369,6 +371,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				setLanguage(s.language)
 				setPages(s.pages)
 				setCurrentPage(s.currentPage)
+				setSlides(s.slides)
 			})
 			detach = c.attach()
 			c.setExportOpener(openExport)
@@ -667,6 +670,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				id={PRESENTATION_PANEL_ID}
 				open={presentationOpen}
 				t={t}
+				slides={slides}
 				onClose={closePresentation}
 			/>
 			<CardsDialog

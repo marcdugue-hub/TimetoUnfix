@@ -1,5 +1,7 @@
 import { type KeyboardEvent as ReactKeyboardEvent, useId, useLayoutEffect, useRef } from 'react'
+import type { SlideInfo } from '../../core-pkg/board'
 import type { Key } from '../../i18n'
+import { SlideRow } from './SlideRow'
 
 export interface PresentationPanelProps {
 	/** The id the Presentation button names in `aria-controls`. */
@@ -7,6 +9,8 @@ export interface PresentationPanelProps {
 	/** The panel is shown while the page says so (design D9). */
 	open: boolean
 	t: (key: Key) => string
+	/** The slides of the presentation, in order (design D6). */
+	slides: readonly SlideInfo[]
 	/** Closes the panel: by its close button or Escape inside it, which focus the Presentation button. */
 	onClose: () => void
 }
@@ -18,7 +22,7 @@ export interface PresentationPanelProps {
  * pointer, its keys and its clipboard while it is open. A modal dialog of the page makes it inert
  * with the rest of the page and leaves it open.
  */
-export function PresentationPanel({ id, open, t, onClose }: PresentationPanelProps) {
+export function PresentationPanel({ id, open, t, slides, onClose }: PresentationPanelProps) {
 	const headingId = useId()
 	const closeButton = useRef<HTMLButtonElement>(null)
 
@@ -59,6 +63,17 @@ export function PresentationPanel({ id, open, t, onClose }: PresentationPanelPro
 					×
 				</button>
 			</header>
+			{slides.length === 0 ? (
+				<p className="presentation-empty" data-testid="presentation-empty">
+					{t('presentation.empty')}
+				</p>
+			) : (
+				<ol className="slide-list" data-testid="slide-list" aria-label={t('presentation.slides')}>
+					{slides.map((slide, i) => (
+						<SlideRow key={slide.id} slide={slide} number={i + 1} />
+					))}
+				</ol>
+			)}
 		</section>
 	)
 }
