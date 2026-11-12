@@ -1,5 +1,6 @@
 import {
 	type KeyboardEvent as ReactKeyboardEvent,
+	type PointerEvent as ReactPointerEvent,
 	useCallback,
 	useId,
 	useLayoutEffect,
@@ -8,7 +9,21 @@ import {
 } from 'react'
 import type { SlideInfo } from '../../core-pkg/board'
 import type { Key } from '../../i18n'
+import { dropIndex } from './drag'
 import { type SlidePart, SlideRow } from './SlideRow'
+
+/** The distance a pressed row must move vertically before it is dragged, in pixels (as pages). */
+const DRAG_THRESHOLD = 4
+
+/** A press on a row that may become a drag (design D8). */
+interface Drag {
+	id: string
+	from: number
+	startY: number
+	pointerId: number
+	phase: 'pressed' | 'dragging' | 'cancelled'
+	index: number
+}
 
 export interface PresentationPanelProps {
 	/** The id the Presentation button names in `aria-controls`. */
@@ -50,6 +65,19 @@ export function PresentationPanel({
 	const moved = useRef<{ id: string; part: SlidePart } | null>(null)
 	const [announcement, setAnnouncement] = useState('')
 
+	// The drag of a row: the press in a ref, the drop line in state. A drag swallows the click
+	// that follows, so that it never goes to the slide.
+	const drag = useRef<Drag | null>(null)
+	const [dropLine, setDropLine] = useState<number | null>(null)
+	const swallowClick = useRef(false)
+
+	const go = useCallback(
+		(slide: SlideInfo) => {
+			if (!swallowClick.current) onGo(slide)
+		},
+		[onGo],
+	)
+
 	const move = useCallback(
 		(slide: SlideInfo, index: number, part: SlidePart) => {
 			moved.current = { id: slide.id, part }
@@ -87,11 +115,96 @@ export function PresentationPanel({
 		;(first ?? closeButton.current)?.focus()
 	}, [open])
 
-	/** Escape with the focus inside the panel closes it and is not seen by the board (design D9). */
+	/** The rows of the list, in order. */
+	const rows = () => [
+		...(list.current?.querySelectorAll<HTMLElement>('[data-testid="slide-row"]') ?? []),
+	]
+
+	/** Ends a drag; a drag that started swallows the click that follows. */
+	const endDrag = (cancelled: boolean) => {
+		const current = drag.current
+		if (!current) return
+		if (current.phase !== 'pressed') {
+			swallowClick.current = true
+			window.setTimeout(() => {
+				swallowClick.current = false
+			}, 0)
+		}
+		if (cancelled && current.phase === 'dragging') {
+			drag.current = { ...current, phase: 'cancelled' }
+			list.current?.releasePointerCapture?.(current.pointerId)
+		} else drag.current = null
+		setDropLine(null)
+	}
+
+	/** Where the drop line is drawn for the index `index`, in pixels from the top of the list. */
+	const lineAt = (from: number, index: number): number => {
+		const element = list.current
+		if (!element) return 0
+		const others = rows().filter((_, i) => i !== from)
+		const top = element.getBoundingClientRect().top - element.scrollTop
+		const before = others[index]
+		const box =
+			before?.getBoundingClientRect() ?? others[others.length - 1]?.getBoundingClientRect()
+		if (!box) return 0
+		return (before ? box.top : box.bottom) - top
+	}
+
+	const onPointerDown = (event: ReactPointerEvent<HTMLOListElement>) => {
+		if (event.button !== 0) return
+		const target = event.target as Element
+		if (target.closest('button, input')) return
+		const row = target.closest<HTMLElement>('[data-testid="slide-row"]')
+		const from = row ? rows().indexOf(row) : -1
+		const slide = slides[from]
+		if (!slide) return
+		drag.current = {
+			id: slide.id,
+			from,
+			startY: event.clientY,
+			pointerId: event.pointerId,
+			phase: 'pressed',
+			index: from,
+		}
+	}
+
+	const onPointerMove = (event: ReactPointerEvent<HTMLOListElement>) => {
+		const current = drag.current
+		if (!current || current.phase === 'cancelled') return
+		if (current.phase === 'pressed') {
+			if (Math.abs(event.clientY - current.startY) <= DRAG_THRESHOLD) return
+			current.phase = 'dragging'
+			event.currentTarget.setPointerCapture(event.pointerId)
+		}
+		const middles = rows().map((row) => {
+			const box = row.getBoundingClientRect()
+			return box.top + box.height / 2
+		})
+		current.index = dropIndex(middles, event.clientY, current.from)
+		setDropLine(lineAt(current.from, current.index))
+	}
+
+	const onPointerUp = () => {
+		const current = drag.current
+		if (current?.phase === 'dragging' && current.index !== current.from) {
+			const slide = slides[current.from]
+			if (slide) move(slide, current.index, 'row')
+		}
+		endDrag(false)
+	}
+
+	/**
+	 * Escape cancels a running drag; otherwise, with the focus inside the panel, it closes the
+	 * panel. Either way the board does not see it (design D9).
+	 */
 	const onKey = (event: ReactKeyboardEvent<HTMLElement>) => {
 		if (event.key !== 'Escape') return
 		event.preventDefault()
 		event.stopPropagation()
+		if (drag.current?.phase === 'dragging') {
+			endDrag(true)
+			return
+		}
 		onClose()
 	}
 
@@ -129,6 +242,10 @@ export function PresentationPanel({
 					className="slide-list"
 					data-testid="slide-list"
 					aria-label={t('presentation.slides')}
+					onPointerDown={onPointerDown}
+					onPointerMove={onPointerMove}
+					onPointerUp={onPointerUp}
+					onPointerCancel={() => endDrag(false)}
 				>
 					{slides.map((slide, i) => (
 						<SlideRow
@@ -137,10 +254,18 @@ export function PresentationPanel({
 							number={i + 1}
 							count={slides.length}
 							t={t}
-							onGo={onGo}
+							onGo={go}
 							onMove={move}
 						/>
 					))}
+					{dropLine !== null && (
+						<li
+							aria-hidden="true"
+							className="slide-drop-line"
+							data-testid="slide-drop-line"
+							style={{ top: dropLine - 1 }}
+						/>
+					)}
 				</ol>
 			)}
 			<div className="visually-hidden" data-testid="presentation-live" aria-live="polite">

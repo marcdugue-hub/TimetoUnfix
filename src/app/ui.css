@@ -1455,3 +1455,17 @@
 	white-space: nowrap;
 	border: 0;
 }
+
+/* The drop line of a dragged slide (design D8): the blue of the focus ring, over the rows. */
+.slide-list {
+	position: relative;
+}
+
+.slide-drop-line {
+	position: absolute;
+	right: 4px;
+	left: 4px;
+	height: 2px;
+	background: #2f80ed;
+	pointer-events: none;
+}
