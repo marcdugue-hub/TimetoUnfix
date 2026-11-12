@@ -454,3 +454,111 @@ test.describe('The keys and the click move through the slides', () => {
 		expect(await selectedIds(page)).toEqual(['K'])
 	})
 })
+
+/** The view that fits a frame to a screen, centred (spec "The slide fills the screen"). */
+function fitted(f: { x: number; y: number; w: number; h: number }, screen = { w: 1280, h: 720 }) {
+	const zoom = Math.min(screen.w / f.w, screen.h / f.h)
+	return {
+		x: f.x + f.w / 2 - screen.w / 2 / zoom,
+		y: f.y + f.h / 2 - screen.h / 2 / zoom,
+		zoom,
+	}
+}
+
+/** Expects the view of the presentation to be `expected`, within a hundredth of a unit. */
+async function expectView(
+	page: Page,
+	expected: { x: number; y: number; zoom: number },
+): Promise<void> {
+	const view = (await readPresentation(page)).view
+	expect(view?.x).toBeCloseTo(expected.x, 2)
+	expect(view?.y).toBeCloseTo(expected.y, 2)
+	expect(view?.zoom).toBeCloseTo(expected.zoom, 4)
+}
+
+test.describe('The transition follows the setting of the document', () => {
+	test.beforeEach(async ({ page }) => {
+		await page.clock.install()
+		await openWithHost(page)
+	})
+
+	test('An animated transition glides to the next frame', async ({ page }) => {
+		await seed(page, oneDeck(['A', 'B'], 'animated'))
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		const a = fitted({ x: 0, y: 0, w: 1280, h: 720 })
+		const b = fitted({ x: 2000, y: 0, w: 1280, h: 720 })
+		await expectView(page, a)
+		await page.keyboard.press('ArrowRight')
+		await page.clock.runFor(350)
+		const middle = (await readPresentation(page)).view
+		expect(middle?.x).toBeGreaterThan(a.x + 1)
+		expect(middle?.x).toBeLessThan(b.x - 1)
+		expect((await readPresentation(page)).transitioning).toBe(true)
+		await page.clock.runFor(400)
+		await expectView(page, b)
+		expect((await readPresentation(page)).transitioning).toBe(false)
+	})
+
+	test('The zoom of a transition is even', async ({ page }) => {
+		await seed(page, {
+			nextId: 100,
+			settings: { ...FREE, transition: 'animated' },
+			shapes: [slide('A', 0), slide('B', 2000, 0, 320, 180)],
+		})
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		expect((await readPresentation(page)).view?.zoom).toBeCloseTo(1, 6)
+		await page.keyboard.press('ArrowRight')
+		await page.clock.runFor(350)
+		const zoom = (await readPresentation(page)).view?.zoom ?? 0
+		expect(Math.abs(zoom - 2) / 2).toBeLessThan(0.01)
+	})
+
+	test('A key during a transition jumps to its end', async ({ page }) => {
+		await seed(page, oneDeck(['A', 'B', 'C'], 'animated'))
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		await page.keyboard.press('ArrowRight')
+		await page.clock.runFor(200)
+		await page.keyboard.press('ArrowRight')
+		await expectView(page, fitted({ x: 2000, y: 0, w: 1280, h: 720 }))
+		expect(await shownSlide(page)).toBe('C')
+		await page.clock.runFor(750)
+		await expectView(page, fitted({ x: 4000, y: 0, w: 1280, h: 720 }))
+	})
+
+	test('A cut transition is immediate', async ({ page }) => {
+		await seed(page, oneDeck(['A', 'B'], 'cut'))
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		await page.keyboard.press('ArrowRight')
+		await expectView(page, fitted({ x: 2000, y: 0, w: 1280, h: 720 }))
+		expect((await readPresentation(page)).transitioning).toBe(false)
+	})
+
+	test('Reduced motion cuts', async ({ page }) => {
+		await page.emulateMedia({ reducedMotion: 'reduce' })
+		await seed(page, oneDeck(['A', 'B'], 'animated'))
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		await page.keyboard.press('ArrowRight')
+		await expectView(page, fitted({ x: 2000, y: 0, w: 1280, h: 720 }))
+		expect((await readPresentation(page)).transitioning).toBe(false)
+	})
+
+	test('Another page is reached with a cut', async ({ page }) => {
+		await seed(
+			page,
+			paged([slide('A', 0)], [{ id: 'page-5', name: 'Page 2', shapes: [slide('B', 3000, 500)] }], {
+				settings: { ...FREE, transition: 'animated' },
+			}),
+		)
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		await page.keyboard.press('ArrowRight')
+		expect(await currentPage(page)).toBe('page-5')
+		await expectView(page, fitted({ x: 3000, y: 500, w: 1280, h: 720 }))
+		expect((await readPresentation(page)).transitioning).toBe(false)
+	})
+})
