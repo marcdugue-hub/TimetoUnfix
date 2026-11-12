@@ -39,7 +39,7 @@ import init, {
 	read_text,
 	write_text,
 } from '../../core-pkg/board'
-import type { HostAdapter, HostCommand, HostFile, HostImage, SaveMode } from '../../host'
+import type { HostAdapter, HostCommand, HostFile, HostImage, PdfPage, SaveMode } from '../../host'
 import type { ExportInfo, ExportScope } from '../export/ExportDialog'
 import { frameBox, frameParts, partsOfIds, type ScopeShape, selectionIds } from '../export/scope'
 import type { FrameNameSession } from '../frames/FrameNameField'
@@ -67,7 +67,7 @@ import {
 	shouldRecord,
 } from '../export/choices'
 import type { ExportAnswer } from '../export/ExportDialog'
-import { exportFileName, exportFileNames } from '../export/name'
+import { exportFileName, exportFileNames, PRESENTATION_PART } from '../export/name'
 import { boxPageSize, framePageSize } from '../export/pdf'
 import { checkSize, pixelSize } from '../export/size'
 import { stepTarget } from '../pages/navigation'
@@ -1445,29 +1445,75 @@ export class BoardGateway {
 			scope.type === 'frame'
 				? this.scene.framesInOrder().find((f) => f.id === scope.frameId)?.name
 				: undefined
+		// The presentation adds a fixed part, the same in every language (design D8).
+		const extra = scope.type === 'presentation' ? PRESENTATION_PART : frameName
 		const name = exportFileName(
-			{
-				title: this.props.title,
-				file: this.fileName ?? undefined,
-				...(frameName ? { extra: frameName } : {}),
-			},
+			{ title: this.props.title, file: this.fileName ?? undefined, ...(extra ? { extra } : {}) },
 			'pdf',
 		)
 		let saved: { name: string } | null
 		try {
 			const exportPdf = this.host.exportPdf?.bind(this.host)
-			const source = this.scopedSource(scope)
-			const snapshot = source ? snapshotExport(source, 'svg') : null
-			if (!exportPdf || !snapshot) throw new Error('There is nothing to export')
-			const svg = new TextDecoder().decode(await buildFromSnapshot(snapshot, svgChoices))
-			const size =
-				scope.type === 'frame' ? framePageSize(this.frameRatio()) : boxPageSize(snapshot.box)
-			saved = await exportPdf([{ svg, ...size }], name)
+			// Every snapshot is taken before anything is built (design D5).
+			const snapshots =
+				scope.type === 'presentation' ? this.snapshotSlides() : this.snapshotScope(scope)
+			if (!exportPdf || snapshots.length === 0) throw new Error('There is nothing to export')
+			const framed = scope.type === 'frame' || scope.type === 'presentation'
+			const pages: PdfPage[] = []
+			for (const snapshot of snapshots) {
+				const svg = new TextDecoder().decode(await buildFromSnapshot(snapshot, svgChoices))
+				const size = framed ? framePageSize(this.frameRatio()) : boxPageSize(snapshot.box)
+				pages.push({ svg, ...size })
+			}
+			saved = await exportPdf(pages, name)
 		} catch {
 			return this.exportFailed(name)
 		}
 		if (!saved) return 'canceled'
 		return this.exportWritten(started, recordedChoices(started, choices))
+	}
+
+	/** The SVG snapshot of one scope, or none when it holds nothing. */
+	private snapshotScope(scope: ExportScope): ExportSnapshot[] {
+		const source = this.scopedSource(scope)
+		const snapshot = source ? snapshotExport(source, 'svg') : null
+		return snapshot ? [snapshot] : []
+	}
+
+	/**
+	 * The SVG snapshot of every slide of the sequence, in its order, across the pages (spec `export`,
+	 * "The Presentation scope gives one page per slide"; design D5): in one task with no `await`,
+	 * the page of each slide is entered through the normal `switchPage`, the frame is read as the
+	 * Frame scope reads it, and the page that was current is entered again at the end, as
+	 * `snapshotPages` does. A frame that meets no shape gives a snapshot of its rectangle alone, so
+	 * that its page holds the background and the grid.
+	 */
+	private snapshotSlides(): ExportSnapshot[] {
+		const original = this.currentPage()
+		const snapshots: ExportSnapshot[] = []
+		for (const slide of [...this.slides]) {
+			if (slide.page !== this.currentPage()) {
+				this.send({ type: 'switchPage', id: slide.page, t: performance.now() })
+			}
+			// The rectangle of the slide, as the sequence gives it: the frame may be outside the view,
+			// where the board does not draw it.
+			const rect = { x: slide.x, y: slide.y, w: slide.w, h: slide.h }
+			const source = this.exportSource()
+			const parts = frameParts(source.parts, rect)
+			const snapshot = snapshotExport({ ...source, parts, box: rect, clip: rect }, 'svg')
+			snapshots.push(
+				snapshot ?? {
+					box: rect,
+					clip: rect,
+					shadowFilter: undefined,
+					layers: [{ type: 'svg', groups: [], fontKeys: [], shadow: false }],
+				},
+			)
+		}
+		if (this.currentPage() !== original) {
+			this.send({ type: 'switchPage', id: original, t: performance.now() })
+		}
+		return snapshots
 	}
 
 	/** An export that could not be written: the alert names the file (spec `export`). */

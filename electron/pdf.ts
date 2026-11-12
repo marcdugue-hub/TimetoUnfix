@@ -29,9 +29,27 @@ export const PRINT_OPTIONS = {
 /** The XML declaration of an SVG file, which an HTML document cannot hold. */
 const XML_DECLARATION = /^\s*<\?xml[^?]*\?>\s*/
 
+/**
+ * The SVG with every id it declares prefixed by the page, and every reference to one of them
+ * (`url(#…)`, `href="#…"`) following: the pages share one print document, where the clip of the
+ * second page would otherwise resolve to the clip of the first (the export names them alike).
+ */
+function ownIds(svg: string, prefix: string): string {
+	const ids = new Set([...svg.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1] ?? ''))
+	if (ids.size === 0) return svg
+	const own = (id: string) => (ids.has(id) ? `${prefix}${id}` : id)
+	return svg
+		.replace(/(\sid=")([^"]+)(")/g, (_, a, id, b) => `${a}${own(id)}${b}`)
+		.replace(
+			/url\((&quot;|['"]?)#([^)'"&]+)\1\)/g,
+			(_, quote, id) => `url(${quote}#${own(id)}${quote})`,
+		)
+		.replace(/(href=")#([^"]+)(")/g, (_, a, id, b) => `${a}#${own(id)}${b}`)
+}
+
 /** The root `<svg …>` tag of an SVG text, with its own width and height replaced by 100 %. */
-function fitted(svg: string): string {
-	const body = svg.replace(XML_DECLARATION, '')
+function fitted(svg: string, index: number): string {
+	const body = ownIds(svg.replace(XML_DECLARATION, ''), `p${index}-`)
 	return body.replace(/<svg\b[^>]*>/, (tag) =>
 		tag
 			.replace(/\s(width|height)="[^"]*"/g, '')
@@ -54,10 +72,10 @@ export function printHtml(pages: readonly PrintPage[]): string {
 		.map(([size, name]) => `@page ${name} { size: ${size}; margin: 0 }`)
 		.join('\n')
 	const sections = pages
-		.map((page) => {
+		.map((page, index) => {
 			const name = names.get(`${page.width}pt ${page.height}pt`)
 			const style = `page: ${name}; width: ${page.width}pt; height: ${page.height}pt; overflow: hidden; break-after: page`
-			return `<section style="${style}">${fitted(page.svg)}</section>`
+			return `<section style="${style}">${fitted(page.svg, index)}</section>`
 		})
 		.join('\n')
 	return `<!doctype html>
