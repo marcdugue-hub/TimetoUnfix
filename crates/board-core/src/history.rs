@@ -46,6 +46,13 @@ pub enum Op {
     },
     /// A page moved in the list from `from` to `to`.
     PageMove { id: PageId, from: usize, to: usize },
+    /// The sequence of the slides of the presentation changed from `before` to `after` (spec
+    /// `presentation`, design D2): a document-level list like `Groups`, applied last on redo and
+    /// first on undo.
+    Slides {
+        before: Vec<ShapeId>,
+        after: Vec<ShapeId>,
+    },
 }
 
 impl Op {
@@ -55,6 +62,7 @@ impl Op {
             Op::Modify { after, .. } => Some(&after.id),
             Op::Reorder { id, .. } => Some(id),
             Op::Groups { .. }
+            | Op::Slides { .. }
             | Op::PageCreate { .. }
             | Op::PageDelete { .. }
             | Op::PageRename { .. }
@@ -99,6 +107,9 @@ impl Op {
             }
             (Op::Groups { before, after }, forward) => {
                 doc.groups = if forward { after } else { before }.clone();
+            }
+            (Op::Slides { before, after }, forward) => {
+                doc.presentation = if forward { after } else { before }.clone();
             }
             // The operations on the pages need the session (the current page, the views): the
             // editor applies them (`editor_pages.rs`).
@@ -188,6 +199,10 @@ pub struct History {
     /// The current page, told by the editor, which every recorded entry that edits shapes or groups
     /// belongs to (design D5).
     page: Option<PageId>,
+    /// The count of recorded entries and the count of undos and redos (design D2 of
+    /// `presentation-sequence`).
+    recorded: u64,
+    travels: u64,
 }
 
 impl History {
@@ -202,14 +217,49 @@ impl History {
         if self.saved > self.undos.len() {
             self.saved = usize::MAX;
         }
+        // The sequence of the slides belongs to no page: an entry of `Op::Slides` alone, a reorder
+        // of the slides, switches no page when it is undone (presentation, design D2).
         let page = entry
             .ops
             .iter()
-            .any(|op| !op.is_page_op())
+            .any(|op| !op.is_page_op() && !matches!(op, Op::Slides { .. }))
             .then(|| self.page.clone())
             .flatten();
         self.undos.push(Stamped { entry, page });
         self.redos.clear();
+        self.recorded += 1;
+    }
+
+    /// Adds the change of the sequence of the slides that an input made beside the entry it
+    /// recorded (spec `presentation`, design D2), so that the two are one step: an entry that
+    /// already holds an `Op::Slides` keeps its `before` and takes the new `after`; any other entry
+    /// gets the operation last, so that it applies first on undo. The page of the entry is kept.
+    pub fn amend_last(&mut self, op: Op) {
+        let Some(last) = self.undos.last_mut() else {
+            return;
+        };
+        if let Op::Slides { after: new, .. } = &op
+            && let Some(Op::Slides { after, .. }) = last
+                .entry
+                .ops
+                .iter_mut()
+                .find(|o| matches!(o, Op::Slides { .. }))
+        {
+            after.clone_from(new);
+            return;
+        }
+        last.entry.ops.push(op);
+    }
+
+    /// The number of entries recorded since the history was made: it only goes up, so that the
+    /// editor knows whether an input recorded a step (design D2).
+    pub fn recorded(&self) -> u64 {
+        self.recorded
+    }
+
+    /// The number of undos and redos applied since the history was made (design D2).
+    pub fn travels(&self) -> u64 {
+        self.travels
     }
 
     /// Tells the history the current page (design D5): the page of the entries recorded next.
@@ -222,6 +272,7 @@ impl History {
         let stamped = self.undos.pop()?;
         let ids = stamped.entry.apply(doc, false);
         self.redos.push(stamped);
+        self.travels += 1;
         Some(ids)
     }
 
@@ -229,6 +280,7 @@ impl History {
         let stamped = self.redos.pop()?;
         let ids = stamped.entry.apply(doc, true);
         self.undos.push(stamped);
+        self.travels += 1;
         Some(ids)
     }
 

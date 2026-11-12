@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Cursor, Read, Write};
 
 use board_model::{
-    AssetRef, Document, ExportSettings, Meta, Page, STACK_FORMAT, Settings, definition,
+    AssetRef, Document, ExportSettings, Meta, Page, STACK_FORMAT, Settings, ShapeId, definition,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -47,7 +47,8 @@ It is a plain ZIP archive; you can open it with any archive tool.
   names the group it belongs to, a group may belong to another one of its page); then, once
   for the whole document, the settings, the counter that issues the ids of shapes, groups
   and pages, the list of assets, and the description, the language and the export choices
-  when they are set.
+  when they are set, and the `presentation`, the ids of the frames of every page in the
+  order of the slides, when the document holds a frame.
 - `assets/`: the images and SVG files of the document, each stored once under the SHA-256 of
   its content.
 
@@ -107,6 +108,10 @@ struct FileDocument<'a> {
     language: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     export: Option<&'a ExportSettings>,
+    /// The sequence of the slides (spec `presentation`, design D1), written when the document
+    /// holds a frame.
+    #[serde(skip_serializing_if = "<[ShapeId]>::is_empty")]
+    presentation: &'a [ShapeId],
     /// The marker of a file whose order is the order of a free stack (`stacking-order`, design
     /// D9): every save writes the value of this version, whatever the document held, last so that
     /// the other fields keep their bytes.
@@ -123,6 +128,7 @@ impl<'a> FileDocument<'a> {
             description: document.description.as_deref(),
             language: document.language.as_deref(),
             export: document.export.as_ref(),
+            presentation: &document.presentation,
             stack: STACK_FORMAT,
         }
     }

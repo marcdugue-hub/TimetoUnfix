@@ -4,6 +4,7 @@ import type {
 	FrameRatio,
 	PageInfo,
 	ShapeDef,
+	SlideInfo,
 	StackCommand,
 	StackCommands,
 	Stage,
@@ -27,6 +28,7 @@ import {
 	type StarSession,
 	type TeamSession,
 	type TextSession,
+	type Transition,
 } from './board/gateway'
 import { type ImageRefusal, refusalKey, refusalLine } from './board/image'
 import { modalDialogOpen } from './board/modal-dialog'
@@ -45,6 +47,7 @@ import { ContextMenu } from './menu/ContextMenu'
 import { Palette } from './Palette'
 import { PostItToolbar } from './PostItToolbar'
 import { PageControl } from './pages/PageControl'
+import { PresentationPanel } from './presentation/PresentationPanel'
 import { PropertiesDialog } from './properties/PropertiesDialog'
 import { ShapeStyleToolbar } from './ShapeStyleToolbar'
 import { ShapeToolbar } from './ShapeToolbar'
@@ -59,6 +62,9 @@ import { ZoomControls } from './ZoomControls'
 /** The board background (V1) and the width of the column on its left that the palette takes. */
 const PAGE_BACKGROUND = '#f2f2f2'
 const PALETTE_COLUMN = 128
+
+/** The id of the Presentation panel, which the Presentation button controls (`aria-controls`). */
+const PRESENTATION_PANEL_ID = 'presentation-panel'
 
 /** `host` is what the shell around the page gives (`main.tsx`): the desktop shell, or a plain browser. */
 export function BoardPage({ host }: { host: HostAdapter }) {
@@ -113,6 +119,50 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	// The cards dialog (spec `unfix-cards`): page state like the Help dialog.
 	const cardsButtonRef = useRef<HTMLButtonElement>(null)
 	const [cardsOpen, setCardsOpen] = useState(false)
+	// The Presentation panel (change `presentation-sequence`, design D9): page state like the cards
+	// dialog, never in the document or the history.
+	const presentationButtonRef = useRef<HTMLButtonElement>(null)
+	const [presentationOpen, setPresentationOpen] = useState(false)
+	const [slides, setSlides] = useState<readonly SlideInfo[]>([])
+	const [transition, setTransition] = useState<Transition>('animated')
+	// The panel and the cards dialog are docked on the same edge: opening one closes the other.
+	const togglePresentation = useCallback(() => {
+		if (modalDialogOpen()) return
+		gateway.current?.endEdit()
+		setCardsOpen(false)
+		setPresentationOpen((open) => !open)
+	}, [])
+	// Going to a slide frames it in the part of the board the palette, the top bar, the panel and
+	// the zoom controls leave, 12 pixels from each (design D7).
+	const goToSlide = useCallback((slide: SlideInfo) => {
+		const box = (selector: string) => document.querySelector(selector)?.getBoundingClientRect()
+		const palette = box('[data-testid="palette"]')
+		const bar = box('[data-testid="toolbar"]')
+		const panel = box('[data-testid="presentation-panel"]')
+		const zoom = box('[data-testid="zoom-controls"]')
+		const left = (palette?.right ?? 0) + 12
+		const top = (bar?.bottom ?? 0) + 12
+		const right = (panel?.left ?? window.innerWidth) - 12
+		const bottom = (zoom?.top ?? window.innerHeight) - 12
+		gateway.current?.goToSlide(slide, { x: left, y: top, w: right - left, h: bottom - top })
+	}, [])
+	const reorderSlide = useCallback((id: string, index: number) => {
+		gateway.current?.reorderSlide(id, index)
+	}, [])
+	// The Present button (design D12): the presentation of `presentation-mode` starts here. Until
+	// that change it changes nothing: no input is sent.
+	const present = useCallback(() => {}, [])
+	const chooseTransition = useCallback((value: Transition) => {
+		gateway.current?.setTransition(value)
+	}, [])
+	const renameSlide = useCallback((id: string, name: string) => {
+		gateway.current?.renameSlide(id, name)
+	}, [])
+	// Closing by the close button or by Escape gives the focus back to the Presentation button.
+	const closePresentation = useCallback(() => {
+		setPresentationOpen(false)
+		requestAnimationFrame(() => presentationButtonRef.current?.focus())
+	}, [])
 	// The Properties dialog (spec `document-properties`, design D4): page state like the Help
 	// dialog. Its fields start from the properties the gateway holds, read once when it opens.
 	const propertiesButtonRef = useRef<HTMLButtonElement>(null)
@@ -227,12 +277,15 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const toggleCards = useCallback(() => {
 		if (modalDialogOpen()) return
 		gateway.current?.endEdit()
+		setPresentationOpen(false)
 		setCardsOpen((open) => !open)
 	}, [])
 	const closeCards = useCallback(() => {
 		setCardsOpen(false)
+		// The Presentation panel that replaced the dialog keeps the focus it took.
 		requestAnimationFrame(() => {
-			if (!modalDialogOpen()) cardsButtonRef.current?.focus()
+			if (modalDialogOpen() || document.activeElement?.closest('.presentation-panel')) return
+			cardsButtonRef.current?.focus()
 		})
 	}, [])
 
@@ -346,6 +399,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				setLanguage(s.language)
 				setPages(s.pages)
 				setCurrentPage(s.currentPage)
+				setSlides(s.slides)
+				setTransition(s.transition)
 			})
 			detach = c.attach()
 			c.setExportOpener(openExport)
@@ -433,6 +488,10 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				onGuides={(enabled) => gateway.current?.setGuides(enabled)}
 				onHelp={openHelp}
 				helpButtonRef={helpButtonRef}
+				presentationOpen={presentationOpen}
+				onPresentation={togglePresentation}
+				presentationPanelId={PRESENTATION_PANEL_ID}
+				presentationButtonRef={presentationButtonRef}
 			/>
 			{/* The board has its own area, to the right of the palette column: the text editor and its
 			    toolbar are placed in it, so that they follow the board and not the page. */}
@@ -635,6 +694,19 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				onCards={toggleCards}
 				onImportImage={() => void gateway.current?.importImages()}
 				cardsButtonRef={cardsButtonRef}
+			/>
+			<PresentationPanel
+				id={PRESENTATION_PANEL_ID}
+				open={presentationOpen}
+				t={t}
+				slides={slides}
+				onGo={goToSlide}
+				onReorder={reorderSlide}
+				onRenameSlide={renameSlide}
+				transition={transition}
+				onTransition={chooseTransition}
+				onPresent={present}
+				onClose={closePresentation}
 			/>
 			<CardsDialog
 				open={cardsOpen}

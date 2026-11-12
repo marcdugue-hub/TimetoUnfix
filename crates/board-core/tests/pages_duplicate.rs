@@ -233,3 +233,98 @@ fn duplicating_a_page_copies_its_frames() {
     let originals: Vec<&str> = first.iter().map(|s| s.id.0.as_str()).collect();
     assert_eq!(originals, ["F", "G", "C"]);
 }
+
+// ------------------------------------------- The slides follow the operations on the pages
+// (spec `pages` changed by `presentation-sequence`, design D4)
+
+/// A frame named `id`, at `x`.
+fn slide(id: &str, x: f64) -> Shape {
+    let mut s = shape(id, "frame", None, (x, 0.0, 320.0, 180.0));
+    s.name = Some(id.to_owned());
+    s
+}
+
+/// The page "Today" (`page-0`, current) holds the frames `A` and `B` in that paint order, the page
+/// "Target" (`page-5`) the frame `C`; the sequence is `order`.
+fn today_and_target(order: &[&str]) -> Editor {
+    let mut e = Editor::new();
+    e.seed(board_core::Document {
+        shapes: vec![slide("A", 0.0), slide("B", 500.0)],
+        pages: vec![
+            page("page-0", "Today", Vec::new()),
+            page("page-5", "Target", vec![slide("C", 0.0)]),
+        ],
+        next_id: 6,
+        presentation: order
+            .iter()
+            .map(|id| board_core::ShapeId::new(id))
+            .collect(),
+        ..board_core::Document::default()
+    });
+    e
+}
+
+/// The names of the slides with the name of the page that holds each frame.
+fn slides_with_pages(e: &Editor) -> Vec<(String, String)> {
+    let d = e.document();
+    let pages = d.pages_view();
+    d.presentation
+        .iter()
+        .map(|id| {
+            let page = pages
+                .iter()
+                .find(|p| p.shapes.iter().any(|s| &s.id == id))
+                .expect("a frame of a page");
+            let name = page
+                .shapes
+                .iter()
+                .find(|s| &s.id == id)
+                .and_then(|s| s.name.clone())
+                .unwrap_or_default();
+            (name, page.name.clone())
+        })
+        .collect()
+}
+
+fn pairs(list: &[(&str, &str)]) -> Vec<(String, String)> {
+    list.iter()
+        .map(|(a, b)| ((*a).to_owned(), (*b).to_owned()))
+        .collect()
+}
+
+/// The slides follow the operations on the pages › Duplicating a page puts its slides after the
+/// slides of the page.
+#[test]
+fn duplicating_a_page_puts_its_slides_after_the_slides_of_the_page() {
+    let mut e = today_and_target(&[]);
+    duplicate_page(&mut e, "page-0", None);
+    assert_eq!(
+        slides_with_pages(&e),
+        pairs(&[
+            ("A", "Today"),
+            ("B", "Today"),
+            ("A", "Today copy"),
+            ("B", "Today copy"),
+            ("C", "Target"),
+        ])
+    );
+    assert_eq!(e.undo_count(), 1, "one step");
+}
+
+/// The slides follow the operations on the pages › The copies follow the order of the slides, not
+/// the paint order.
+#[test]
+fn the_copies_follow_the_order_of_the_slides_not_the_paint_order() {
+    let mut e = today_and_target(&["B", "C", "A"]);
+    duplicate_page(&mut e, "page-0", None);
+    assert_eq!(
+        slides_with_pages(&e),
+        pairs(&[
+            ("B", "Today"),
+            ("C", "Target"),
+            ("A", "Today"),
+            ("B", "Today copy"),
+            ("A", "Today copy"),
+        ])
+    );
+}

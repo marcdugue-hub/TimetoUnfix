@@ -20,6 +20,7 @@ import type {
 	Shape,
 	ShapeDef,
 	Size,
+	SlideInfo,
 	StackCommand,
 	StackCommands,
 	Stage,
@@ -63,6 +64,7 @@ import type { ExportAnswer } from '../export/ExportDialog'
 import { exportFileName, exportFileNames } from '../export/name'
 import { checkSize, pixelSize } from '../export/size'
 import { stepTarget } from '../pages/navigation'
+import { type Box, slideCamera } from '../presentation/fit'
 import { starterFrame } from '../starter'
 import { loadFonts } from '../text/fonts'
 import { type TextCodec, TextLayout } from '../text/layout'
@@ -382,7 +384,17 @@ export interface UiState {
 	/** The pages of the document, in order, and the id of the current one (change `pages-ui`). */
 	pages: readonly PageInfo[]
 	currentPage: string
+	/**
+	 * The slides of the presentation, in order, with their pages (change `presentation-sequence`,
+	 * design D6): the list the core sent last, the same array until it sends another one.
+	 */
+	slides: readonly SlideInfo[]
+	/** The transition of the presentation (design D5), relayed from every delta. */
+	transition: Transition
 }
+
+/** The transition of the presentation: animated (the default) or cut (spec `presentation`). */
+export type Transition = 'animated' | 'cut'
 
 /**
  * The anchor of a toolbar or of the composition palette: the axis-aligned bounding box of the
@@ -1818,6 +1830,58 @@ export class BoardGateway {
 	}
 
 	/**
+	 * Moves the slide `id` to `index` of the sequence (change `presentation-sequence`, design D3):
+	 * one input, one undo step that belongs to no page. A text still being typed ends first.
+	 */
+	reorderSlide(id: string, index: number): void {
+		this.endEdit()
+		this.send({ type: 'reorderSlide', id, index, t: performance.now() })
+	}
+
+	/**
+	 * Sets the transition of the presentation (design D5): a setting of the document like the
+	 * frame ratio, never an undo step.
+	 */
+	setTransition(transition: Transition): void {
+		this.send({ type: 'setTransition', transition, t: performance.now() })
+	}
+
+	/**
+	 * Renames the frame of a slide from the panel (change `presentation-sequence`, design D8): the
+	 * `renameFrame` input of the frames, with its rules (trim, 80 characters, an empty name kept).
+	 * The panel went to the slide first, so the frame is on the current page.
+	 */
+	renameSlide(id: string, name: string): void {
+		this.endEdit()
+		this.send({ type: 'renameFrame', id, name, t: performance.now() })
+	}
+
+	/**
+	 * Goes to a slide (change `presentation-sequence`, design D7): its page becomes current and the
+	 * camera frames its frame in `visible`, the part of the board the panels leave, in client
+	 * pixels. Two inputs of session state, never a step. A text still being typed ends first.
+	 */
+	goToSlide(slide: SlideInfo, visible: Box): void {
+		this.endEdit()
+		if (slide.page !== this.currentPage()) {
+			this.send({ type: 'switchPage', id: slide.page, t: performance.now() })
+		}
+		const r = this.root.getBoundingClientRect()
+		const camera = slideCamera(
+			slide,
+			{ w: r.width, h: r.height },
+			{ x: visible.x - r.left, y: visible.y - r.top, w: visible.w, h: visible.h },
+		)
+		this.send({
+			type: 'setCamera',
+			...camera,
+			width: r.width,
+			height: r.height,
+			t: performance.now(),
+		})
+	}
+
+	/**
 	 * Switches to the page before or after the current one, as Page Up and Page Down and the View
 	 * menu do (change `pages-ui`, design D6): nothing at the ends, no wrap.
 	 */
@@ -1845,7 +1909,11 @@ export class BoardGateway {
 		return () => this.listeners.delete(listener)
 	}
 
+	/** The slides the core sent last (design D6): it sends them only when they change. */
+	private slides: readonly SlideInfo[] = []
+
 	private emit(delta: Delta): void {
+		if (delta.slides) this.slides = delta.slides
 		this.lastDelta = delta
 		this.modified = delta.modified
 		this.reportModified()
@@ -2545,6 +2613,8 @@ export class BoardGateway {
 			imageRefusals: this.refusals,
 			pages: delta.pages,
 			currentPage: delta.page,
+			slides: this.slides,
+			transition: delta.transition === 'cut' ? 'cut' : 'animated',
 		}
 		for (const l of this.listeners) l(state)
 	}
@@ -2636,9 +2706,13 @@ export class BoardGateway {
 			this.openLinkAt(e)
 			e.preventDefault()
 			// The press does not move the focus (it is prevented above): a button that had it
-			// gives it back, so that Enter and Space go to the board again and not to the button.
+			// gives it back, so that Enter and Space go to the board again and not to the button. So
+			// does a row of the Presentation panel, so that Escape keeps its role on the board.
 			const active = document.activeElement
-			if (active instanceof HTMLElement && active.closest('button, [role="menuitemradio"]'))
+			if (
+				active instanceof HTMLElement &&
+				active.closest('button, [role="menuitemradio"], .presentation-panel')
+			)
 				active.blur()
 			this.pressed = true
 			root.setPointerCapture(e.pointerId)

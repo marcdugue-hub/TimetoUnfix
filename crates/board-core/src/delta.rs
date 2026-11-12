@@ -200,6 +200,23 @@ pub struct PageInfo {
     pub name: String,
 }
 
+/// A slide of the presentation as the panel lists it (spec `presentation`, design D6): the id and
+/// the name of its frame (empty when none), the id and the name of the page that holds it, and the
+/// box of the frame in document units.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct SlideInfo {
+    pub id: String,
+    pub name: String,
+    pub page: String,
+    pub page_name: String,
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
@@ -287,4 +304,10 @@ pub struct Delta {
     /// The connection handles to draw (connectors-draw, design D6): the four of the only selected
     /// connectable shape when idle, those of the lit elements while a connector end is dragged.
     pub connection_handles: Vec<ConnectionHandle>,
+    /// The slides of the presentation in their order (presentation, design D6), sent when they
+    /// differ from the ones sent last (as `order`) and on every reset.
+    pub slides: Option<Vec<SlideInfo>>,
+    /// The transition of the presentation, `"animated"` or `"cut"`, on every delta, like the
+    /// switches.
+    pub transition: String,
 }

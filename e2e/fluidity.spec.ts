@@ -9,6 +9,7 @@ import {
 	leftOf,
 	moveTo,
 	openEditor,
+	openPanel,
 	type Pt,
 	postIt,
 	press,
@@ -22,6 +23,7 @@ import {
 	selectedIds,
 	setCamera,
 	sha256,
+	slideRows,
 	wheel,
 	words,
 } from './helpers'
@@ -559,6 +561,30 @@ test.describe('Frames keep the board fluid', () => {
 		const stats = await stopPerf(page)
 		await report('drawing a frame on many frames', idle, stats, testInfo)
 		expect(await frameCount(page)).toBe(41)
+		expect(stats.moves.length).toBeGreaterThanOrEqual(MOVES)
+		expect(percentile(stats.moves, 0.95)).toBeLessThanOrEqual(MOVE_P95_MS)
+		expect(median(stats.frames)).toBeLessThanOrEqual(idle * FRAME_TOLERANCE)
+	})
+})
+
+test.describe('The panel keeps the board fluid', () => {
+	test('Dragging a shape with the panel open on many slides', async ({ page }, testInfo) => {
+		await prepare(page, framesBaseline())
+		await openPanel(page)
+		await expect(slideRows(page)).toHaveCount(40)
+		const idle = await idleFrame(page)
+		const start = leftOf(await readShape(page, 'D'))
+		await startPerf(page)
+		await press(page, start)
+		for (let i = 1; i <= MOVES; i++) {
+			const a = (i / MOVES) * Math.PI * 2
+			const to: Pt = { x: start.x + 40 * Math.sin(a), y: start.y + 40 * (1 - Math.cos(a)) }
+			await moveTo(page, to, 1)
+		}
+		await release(page)
+		const stats = await stopPerf(page)
+		await report('dragging a shape with the panel open on many slides', idle, stats, testInfo)
+		await expect(slideRows(page)).toHaveCount(40)
 		expect(stats.moves.length).toBeGreaterThanOrEqual(MOVES)
 		expect(percentile(stats.moves, 0.95)).toBeLessThanOrEqual(MOVE_P95_MS)
 		expect(median(stats.frames)).toBeLessThanOrEqual(idle * FRAME_TOLERANCE)

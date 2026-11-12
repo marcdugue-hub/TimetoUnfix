@@ -30,6 +30,8 @@ import {
 	letterBox,
 	moveTo,
 	openEditor,
+	openPanel,
+	pageAction,
 	pageList,
 	pasteShortcut,
 	postIt,
@@ -48,6 +50,8 @@ import {
 	rotateTo,
 	seed,
 	selectedIds,
+	slideButton,
+	slideRow,
 	switchPage,
 	toScreen,
 	undo,
@@ -459,6 +463,75 @@ const FRAMES: Session = {
 	},
 }
 
+/** A frame of 320 by 180 at (x, y), named after its id. */
+const slideFrame = (id: string, x: number, y: number): Shape =>
+	({ id, kind: 'frame', x, y, w: 320, h: 180, name: id }) as Shape
+
+/** Drags the row of a slide in the panel to the client height `toY`, in steps. */
+async function dragSlideRow(page: Page, name: string, toY: number): Promise<void> {
+	const box = await slideRow(page, name).boundingBox()
+	if (!box) throw new Error(`no row ${name}`)
+	const x = box.x + 16
+	const y = box.y + box.height / 2
+	await page.mouse.move(x, y)
+	await page.mouse.down()
+	for (let i = 1; i <= 8; i++) await page.mouse.move(x, y + ((toY - y) * i) / 8)
+	await page.mouse.up()
+}
+
+/**
+ * A session with slides (spec `presentation`, "A session with slides replays without a browser"):
+ * frames on two pages, a reorder by a drag and by Move up, a rename from the panel, the transition
+ * set to cut, a frame deleted, a page duplicated and deleted, undo and redo. Going to a slide sends
+ * a page switch and a camera, data of the log like every input.
+ */
+const PRESENTATION: Session = {
+	name: 'presentation',
+	document: {
+		nextId: 100,
+		shapes: [slideFrame('A', 100, 100), slideFrame('B', 500, 100)],
+		pages: [
+			{ id: 'page-0', name: 'Today', shapes: [] },
+			{ id: 'p2', name: 'Target', shapes: [slideFrame('C', 100, 100)] },
+		],
+		settings: { nonOverlap: false, guides: false },
+		language: 'en',
+	} as Document,
+	async play(page) {
+		await openPanel(page)
+		// A drag of "C" above "A": C, A, B.
+		const first = await slideRow(page, 'A').boundingBox()
+		if (!first) throw new Error('no row A')
+		await dragSlideRow(page, 'C', first.y + 2)
+		// Move up on "B": C, B, A.
+		await slideButton(page, 'B', 'up').click()
+		// Renamed from the panel: the Rename button goes to the slide first.
+		await slideButton(page, 'A', 'rename').click()
+		await page.keyboard.type('Intro')
+		await page.keyboard.press('Enter')
+		await page.getByRole('radio', { name: 'Cut', exact: true }).click()
+		// The frame "B" deleted on the board: the panel goes to it, then its line selects it.
+		await slideRow(page, 'B').click()
+		const line = await page
+			.locator('[data-part="frame"][data-shape="B"] rect')
+			.first()
+			.boundingBox()
+		if (!line) throw new Error('the frame B is not drawn')
+		await page.mouse.click(line.x + 1, line.y + line.height / 2)
+		expect(await selectedIds(page)).toEqual(['B'])
+		await page.keyboard.press('Delete')
+		// The page "Target" duplicated, then the copy deleted.
+		await pageAction(page, 'Target', 'duplicate')
+		await page.keyboard.press('Escape')
+		await pageAction(page, 'Target copy', 'delete')
+		await page.getByTestId('delete-page-confirm').click()
+		await page.keyboard.press('Escape')
+		await undo(page)
+		await undo(page)
+		await redo(page)
+	},
+}
+
 function sameWithin(a: unknown, b: unknown, tolerance: number, path = 'state'): string[] {
 	if (typeof a === 'number' && typeof b === 'number') {
 		return Math.abs(a - b) <= tolerance ? [] : [`${path}: ${a} vs ${b}`]
@@ -838,6 +911,35 @@ test.describe('A session with frames replays without a browser', () => {
 		const committed = JSON.parse(readFileSync(file, 'utf8'))
 		const log = committed.log as { type: string }[]
 		for (const type of ['nameExtent', 'renameFrame', 'setFrameRatio'])
+			expect(
+				log.some((e) => e.type === type),
+				type,
+			).toBe(true)
+	})
+})
+
+test.describe('A session with slides replays without a browser', () => {
+	const file = `${DIR}${PRESENTATION.name}.json`
+
+	test('Replay reproduces a session with slides', async ({ page }) => {
+		if (!UPDATE) expect(existsSync(file), 'the presentation fixture is recorded').toBe(true)
+		await verify(page, PRESENTATION)
+		const doc = await readDocument(page)
+		expect(doc.settings?.transition).toBe('cut')
+		expect(doc.presentation?.length).toBeGreaterThanOrEqual(3)
+	})
+
+	test('Replay of a slides session needs no browser', async () => {
+		expect(existsSync(file), 'the presentation fixture is recorded').toBe(true)
+		const committed = JSON.parse(readFileSync(file, 'utf8'))
+		const log = committed.log as { type: string }[]
+		for (const type of [
+			'reorderSlide',
+			'renameFrame',
+			'setTransition',
+			'duplicatePage',
+			'deletePage',
+		])
 			expect(
 				log.some((e) => e.type === type),
 				type,

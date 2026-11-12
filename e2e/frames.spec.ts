@@ -17,6 +17,7 @@ import {
 	framesOf,
 	moveTo,
 	openEditor,
+	openPanel,
 	pagesNamed,
 	pasteShortcut,
 	postIt,
@@ -35,6 +36,7 @@ import {
 	selectAllShortcut,
 	selectedIds,
 	setCamera,
+	slideNames,
 	switchPage,
 	toScreen,
 	undo,
@@ -630,6 +632,19 @@ test.describe('Double clicking the name renames the frame', () => {
 		expect(await nameOfF(page)).toBe('Frame 1')
 		await redo(page)
 		expect(await nameOfF(page)).toBe('Intro')
+	})
+
+	test('A rename on the board is shown in the panel', async ({ page }) => {
+		await seed(page, { shapes: [frame({ id: 'F', x: 0, y: 0, name: 'Frame 1' })] })
+		await at100(page)
+		await openPanel(page)
+		expect(await slideNames(page)).toEqual(['Frame 1'])
+		const at = await frameNameCenter(page, 'F')
+		await page.mouse.dblclick(at.x, at.y)
+		await expect(field(page)).toBeVisible()
+		await page.keyboard.type('Intro')
+		await page.keyboard.press('Enter')
+		await expect.poll(() => slideNames(page)).toEqual(['Intro'])
 	})
 })
 

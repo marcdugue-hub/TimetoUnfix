@@ -282,6 +282,13 @@ pub struct Editor {
     /// drag of it runs (shape-style, design D3). Session state: the commit records one entry from
     /// them, and any other input finalises them first.
     style_preview: Option<Vec<Shape>>,
+    /// The sequence of the slides as the history last left it, and the counts of the history
+    /// (recorded entries, undos and redos) when it was taken (presentation, design D2): a change of
+    /// the sequence made by an input that recorded a step is added to that step. Session state.
+    slides_committed: Vec<ShapeId>,
+    slides_seen: (u64, u64),
+    /// The slides the last delta sent (design D6 of `presentation-sequence`). Session view.
+    slides_sent: Vec<crate::delta::SlideInfo>,
 }
 
 pub(crate) fn shape_polygon(s: &Shape) -> Poly {
@@ -459,8 +466,12 @@ impl Editor {
         // The height of every frame follows the ratio of the document, whatever the file wrote
         // (frames, design D3): derived data, so the open marks nothing modified.
         self.settle_frames();
+        // The sequence of the slides is built or cleaned once, with no step (presentation, D2).
+        self.reconcile_slides();
+        self.slides_committed = self.doc.presentation.clone();
         self.assets = assets;
         self.history.clear();
+        self.slides_seen = (self.history.recorded(), self.history.travels());
         self.style_preview = None;
         self.saved = self.snapshot_saved();
         self.selection.clear();
@@ -628,6 +639,8 @@ impl Editor {
             Input::SetGuides { enabled, .. } => self.doc.settings.guides = enabled,
             Input::SetFrameRatio { ratio, .. } => self.set_frame_ratio(&ratio),
             Input::RenameFrame { id, name, .. } => self.rename_frame(&id, &name),
+            Input::ReorderSlide { id, index, .. } => self.reorder_slide(&id, index),
+            Input::SetTransition { transition, .. } => self.set_transition(&transition),
             Input::SetDocumentProperties {
                 title,
                 author,
@@ -880,6 +893,9 @@ impl Editor {
         self.settle_legend();
         // The height of every frame follows the frame ratio of the document (frames, design D3).
         self.settle_frames();
+        // The sequence of the slides follows the frames of every page (presentation, design D2).
+        self.reconcile_slides();
+        self.commit_slides();
         let reset = std::mem::take(&mut self.reset);
         let dirty = std::mem::take(&mut self.dirty);
         // Computed here, not at the deletion, so that a shape deleted and restored within one
@@ -935,6 +951,8 @@ impl Editor {
             .collect();
         // The guides are view data of the running gesture: never stored, so undo and redo never
         // restore or clear them (`alignment-guides`, design D2 and D7).
+        // The slides, sent when they differ from the ones sent last and on every reset (design D6).
+        let slides = self.slides_to_send(reset);
         let (guides, size_guides) = match &self.gesture {
             Gesture::Translating(t) => (t.guides.clone(), Vec::new()),
             Gesture::Resizing(r) => (r.guides.clone(), r.size_guides.clone()),
@@ -984,6 +1002,12 @@ impl Editor {
             page: self.current_page_id().0,
             context_menu: std::mem::take(&mut self.context_menu),
             connection_handles: self.connection_handles(),
+            slides,
+            transition: match self.doc.settings.transition {
+                board_model::Transition::Animated => "animated",
+                board_model::Transition::Cut => "cut",
+            }
+            .to_owned(),
         }
     }
 
@@ -1967,6 +1991,9 @@ pub(crate) mod connectors_edit;
 
 #[path = "editor_frames.rs"]
 pub(crate) mod frames_edit;
+
+#[path = "editor_slides.rs"]
+mod slides_edit;
 
 #[cfg(test)]
 #[path = "editor_tests.rs"]

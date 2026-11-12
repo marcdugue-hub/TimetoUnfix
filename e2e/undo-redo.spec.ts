@@ -30,6 +30,7 @@ import {
 	editorSelection,
 	editorText,
 	fontFamilyOf,
+	frame,
 	jpeg300x200,
 	labelGaps,
 	make,
@@ -38,8 +39,10 @@ import {
 	moveTo,
 	openEditor,
 	openFile,
+	openPanel,
 	openProperties,
 	outlineOf,
+	pageAction,
 	paged,
 	pageIds,
 	pageList,
@@ -61,6 +64,7 @@ import {
 	readDocument,
 	readGuides,
 	readHistory,
+	readSequence,
 	readShape,
 	readShapes,
 	redo,
@@ -74,7 +78,9 @@ import {
 	seed,
 	selectAllShortcut,
 	selectedIds,
+	setCamera,
 	setProperties,
+	slideButton,
 	switchPage,
 	textColorOf,
 	textFile,
@@ -2265,6 +2271,18 @@ test.describe('The document knows whether it has changed since it was saved', ()
 		expect(await readHistory(page)).toEqual(history)
 	})
 
+	test('A change of the transition marks the document', async ({ page }) => {
+		await saveFile(page)
+		expect(await page.title()).toBe(CLEAR)
+		const history = await readHistory(page)
+		await openPanel(page)
+		await page.getByRole('radio', { name: 'Cut', exact: true }).check()
+		expect(await page.title()).toBe(MODIFIED)
+		await page.getByRole('radio', { name: 'Animated', exact: true }).check()
+		expect(await page.title()).toBe(CLEAR)
+		expect(await readHistory(page)).toEqual(history)
+	})
+
 	test('Saving clears the modified state', async ({ page }) => {
 		await drag(page, A_OUTLINE, { x: 130, y: 200 })
 		expect(await page.title()).toBe(MODIFIED)
@@ -3479,5 +3497,103 @@ test.describe('Changing the stacking order is one undo step', () => {
 		expect(await page.title()).toBe('• TimeToUnfix')
 		await undo(page)
 		expect(await page.title()).toBe('TimeToUnfix')
+	})
+})
+
+test.describe('The order of the slides follows undo and redo', () => {
+	/** A frame of 320 by 180 at (x, 100), named `name`. */
+	const slide = (id: string, x: number, name: string) =>
+		frame({ id, x, y: 100, w: 320, h: 180, name })
+
+	/** Selects a frame of the current page by a click on its left line (zoom 100 %). */
+	async function selectFrame(page: Page, id: string): Promise<void> {
+		const f = await readShape(page, id)
+		await click(page, { x: f.x + 1, y: f.y + f.h / 2 })
+		expect(await selectedIds(page)).toEqual([id])
+	}
+
+	test('Undoing the deletion of a frame gives back its place', async ({ page }) => {
+		await seed(page, {
+			nextId: 100,
+			shapes: [slide('A', 100, 'A'), slide('B', 500, 'B'), slide('C', 900, 'C')],
+		})
+		await setCamera(page, { x: 0, y: 0, zoom: 1 })
+		await selectFrame(page, 'B')
+		await page.keyboard.press('Delete')
+		expect(await readSequence(page)).toEqual(['A', 'C'])
+		await undo(page)
+		expect(await readSequence(page)).toEqual(['A', 'B', 'C'])
+		await redo(page)
+		expect(await readSequence(page)).toEqual(['A', 'C'])
+	})
+
+	test('Undoing the creation of a frame takes its slide away', async ({ page }) => {
+		await seed(page, { nextId: 100, shapes: [slide('A', 100, 'A'), slide('B', 500, 'B')] })
+		await setCamera(page, { x: 0, y: 0, zoom: 1 })
+		await armTool(page, 'frame')
+		await click(page, { x: 300, y: 500 })
+		const created = await readSequence(page)
+		expect(created).toHaveLength(3)
+		await undo(page)
+		expect(await readSequence(page)).toEqual(['A', 'B'])
+		await redo(page)
+		expect(await readSequence(page)).toEqual(created)
+	})
+
+	test('Undoing the deletion of a page gives back its slides at their places', async ({ page }) => {
+		await seed(page, {
+			nextId: 100,
+			shapes: [slide('A', 100, 'A'), slide('B', 500, 'B')],
+			pages: [
+				{ id: 'page-0', name: 'Page 1', shapes: [] },
+				{ id: 'p2', name: 'Page 2', shapes: [slide('C', 100, 'C')] },
+			],
+			presentation: ['A', 'C', 'B'],
+		})
+		await pageAction(page, 'Page 2', 'delete')
+		await page.getByTestId('delete-page-confirm').click()
+		await expect.poll(() => readSequence(page)).toEqual(['A', 'B'])
+		await page.keyboard.press('Escape')
+		await undo(page)
+		expect((await readDocument(page)).pages?.map((p) => p.id)).toEqual(['page-0', 'p2'])
+		expect(await readSequence(page)).toEqual(['A', 'C', 'B'])
+	})
+
+	test('Undoing the duplicate of a page takes its slides away', async ({ page }) => {
+		await seed(page, {
+			nextId: 100,
+			shapes: [slide('A', 100, 'A')],
+			pages: [
+				{ id: 'page-0', name: 'Today', shapes: [] },
+				{ id: 'p2', name: 'Page 2', shapes: [slide('C', 100, 'C')] },
+			],
+		})
+		await pageAction(page, 'Today', 'duplicate')
+		await expect.poll(async () => (await readSequence(page)).length).toBe(3)
+		await page.keyboard.press('Escape')
+		await undo(page)
+		expect((await readDocument(page)).pages?.map((p) => p.id)).toEqual(['page-0', 'p2'])
+		expect(await readSequence(page)).toEqual(['A', 'C'])
+	})
+
+	test('Undoing a reorder of the slides does not switch the page', async ({ page }) => {
+		await seed(page, {
+			nextId: 100,
+			shapes: [slide('A', 100, 'A')],
+			pages: [
+				{ id: 'page-0', name: 'Page 1', shapes: [] },
+				{ id: 'p2', name: 'Page 2', shapes: [slide('C', 100, 'C')] },
+			],
+		})
+		await switchPage(page, 'p2')
+		await openPanel(page)
+		await slideButton(page, 'C', 'up').click()
+		expect(await readSequence(page)).toEqual(['C', 'A'])
+		await switchPage(page, 'page-0')
+		const camera = await readCamera(page)
+		await undo(page)
+		expect(await readSequence(page)).toEqual(['A', 'C'])
+		expect(await currentPage(page)).toBe('page-0')
+		expect(await readCamera(page)).toEqual(camera)
 	})
 })

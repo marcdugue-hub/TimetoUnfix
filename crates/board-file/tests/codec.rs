@@ -64,6 +64,7 @@ fn sample() -> Document {
             snap: false,
             guides: true,
             frame_ratio: Default::default(),
+            transition: Default::default(),
         },
         next_id: 2,
         ..Document::default()
@@ -1758,4 +1759,84 @@ fn saving_frames_is_repeatable() {
     };
     doc.settings.frame_ratio = board_model::FrameRatio::Standard;
     assert_eq!(save(&doc), save(&doc));
+}
+
+// ---------------------------------------------------------------- the presentation
+//
+// Spec `document-file` changed by `presentation-sequence`: "The order of the slides and the
+// transition travel in the file".
+
+/// The frames "A" and "B" on the first page, "C" on the second, the sequence "C", "A", "B" and
+/// the transition cut.
+fn with_slides() -> Document {
+    let mut c = a_frame("C", Some("C"));
+    c.x = 2000.0;
+    let mut doc = Document {
+        shapes: vec![a_frame("A", Some("A")), a_frame("B", Some("B"))],
+        pages: vec![
+            board_model::Page {
+                id: board_model::PageId::new("page-0"),
+                name: "Page 1".to_owned(),
+                shapes: Vec::new(),
+                groups: Vec::new(),
+            },
+            board_model::Page {
+                id: board_model::PageId::new("page-5"),
+                name: "Page 2".to_owned(),
+                shapes: vec![c],
+                groups: Vec::new(),
+            },
+        ],
+        next_id: 6,
+        presentation: ["C", "A", "B"].map(ShapeId::new).to_vec(),
+        ..Document::default()
+    };
+    doc.settings.transition = board_model::Transition::Cut;
+    doc
+}
+
+/// The order of the slides and the transition travel in the file › The order is written as a list
+/// of frame ids: at the top level of `document.json`, and in no page.
+#[test]
+fn the_presentation_is_written_at_the_top_level_and_in_no_page() {
+    let bytes = save(&with_slides());
+    let json = document_value(&bytes);
+    assert_eq!(
+        json["presentation"],
+        serde_json::json!(["C", "A", "B"]),
+        "{json}"
+    );
+    assert_eq!(json["settings"]["transition"], "cut", "{json}");
+    for page in json["pages"].as_array().expect("pages") {
+        assert!(page.get("presentation").is_none(), "{page}");
+    }
+    let opened = decode(&bytes).expect("opens");
+    assert_eq!(
+        opened.document.presentation,
+        ["C", "A", "B"].map(ShapeId::new)
+    );
+    assert_eq!(
+        opened.document.settings.transition,
+        board_model::Transition::Cut
+    );
+}
+
+/// The order of the slides and the transition travel in the file › Saving the presentation is
+/// repeatable, whatever the current page.
+#[test]
+fn saving_the_presentation_is_repeatable_whatever_the_current_page() {
+    let first = with_slides();
+    let mut second = first.clone();
+    second.switch_to(1);
+    assert_eq!(second.current_page, 1);
+    assert_eq!(save(&first), save(&first));
+    assert_eq!(save(&first), save(&second));
+}
+
+/// The order of the slides and the transition travel in the file: the `README.md` of the archive
+/// names the `presentation` member.
+#[test]
+fn the_readme_names_the_presentation() {
+    let readme = String::from_utf8(entry(&save(&with_slides()), "README.md")).unwrap();
+    assert!(readme.contains("`presentation`"), "{readme}");
 }

@@ -114,3 +114,22 @@ describe('Page Up and Page Down change the page', () => {
 		expect(pageKeyOwner(inside('[data-page-list]'))).toBe(false)
 	})
 })
+
+describe('The panel leaves the board usable', () => {
+	it('The keys of the board work with the focus in the panel', () => {
+		// A button of the Presentation panel (Rename, Move up, Move down, Present, close) leaves the
+		// arrows and Cmd/Ctrl+A to the board, as a thumbnail of the cards dialog does.
+		const button = within('button', '.presentation-panel')
+		for (const key of ARROWS) {
+			expect(boardOwnsKeyEvent(button, key, false), key).toBe(true)
+		}
+		expect(boardOwnsKeyEvent(button, 'a', true)).toBe(true)
+		expect(boardOwnsKeyEvent(button, 'Enter', false)).toBe(false)
+		// The radios of the Transition choice keep their arrows: they are inputs.
+		const radio: KeyTarget = {
+			tagName: 'INPUT',
+			closest: (s) => (s === '.presentation-panel' ? {} : null),
+		}
+		for (const key of ARROWS) expect(boardOwnsKeyEvent(radio, key, false), key).toBe(false)
+	})
+})

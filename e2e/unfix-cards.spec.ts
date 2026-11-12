@@ -53,6 +53,8 @@ import {
 	pixelsOfShape,
 	pixelsOfShapes,
 	postIt,
+	presentationButton,
+	presentationPanel,
 	press,
 	pressCard,
 	pressDeck,
@@ -440,6 +442,17 @@ test.describe('The cards dialog is docked and leaves the board usable', () => {
 		await openDeck(page, 'base-types')
 		await closeCards(page)
 		await undo(page)
+		expect(await readShapes(page)).toEqual(before.shapes)
+		expect(await readHistory(page)).toEqual(before.history)
+	})
+
+	test('The Presentation panel replaces the cards dialog', async ({ page }) => {
+		await seed(page, { shapes: [bar('C', undefined, 100, 100, 300, 44)], settings: FREE })
+		const before = { shapes: await readShapes(page), history: await readHistory(page) }
+		await openCards(page)
+		await presentationButton(page).click()
+		await expect(presentationPanel(page)).toBeVisible()
+		await expect(cardsDialog(page)).toBeHidden()
 		expect(await readShapes(page)).toEqual(before.shapes)
 		expect(await readHistory(page)).toEqual(before.history)
 	})

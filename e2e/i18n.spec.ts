@@ -50,6 +50,7 @@ import {
 	openFileRefused,
 	openFileUnanswered,
 	openPageList,
+	openPanel,
 	openProperties,
 	outlineOf,
 	pageAction,
@@ -62,6 +63,9 @@ import {
 	pageRow,
 	pagesNamed,
 	postIt,
+	presentationEmpty,
+	presentationLive,
+	presentButton,
 	pressEscape,
 	pressedTools,
 	propertiesAuthor,
@@ -82,6 +86,7 @@ import {
 	setCamera,
 	setExportChoices,
 	setProperties,
+	slideButton,
 	thumb,
 	valignButton,
 	valignGroup,
@@ -2759,5 +2764,68 @@ test.describe('The frames and the export scope are named in both languages', () 
 			expect(dictionaries.fr[key], key).toBeTruthy()
 			expect(dictionaries.en[key], key).toBeTruthy()
 		}
+	})
+})
+
+test.describe('The Presentation panel is named in both languages', () => {
+	test.use({ locale: 'en-US' })
+
+	test('The panel follows the language', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, {
+			nextId: 100,
+			shapes: [frame({ id: 'A', x: 100, y: 100, w: 320, h: 180, name: 'Intro' })],
+			pages: [{ id: 'page-0', name: 'Today', shapes: [] }],
+		})
+		await openPanel(page)
+		await expect(page.getByRole('region', { name: 'Presentation', exact: true })).toBeVisible()
+		await chooseLanguage(page, 'fr')
+		const region = page.getByRole('region', { name: 'Présentation', exact: true })
+		await expect(region).toBeVisible()
+		const list = region.getByRole('list', { name: 'Diapositives' })
+		await expect(list).toBeVisible()
+		await expect(
+			list.getByRole('listitem', { name: 'Diapositive 1 : Intro, Today', exact: true }),
+		).toBeVisible()
+		await expect(presentButton(page)).toHaveText('Présenter')
+		await expect(page.getByRole('radio', { name: 'Animée', exact: true })).toBeVisible()
+		await expect(page.getByRole('radio', { name: 'Coupe franche', exact: true })).toBeVisible()
+		await expect(page.getByTestId('presentation-button')).toHaveAttribute(
+			'aria-label',
+			'Présentation',
+		)
+	})
+
+	test('The empty presentation is written in both languages', async ({ page }) => {
+		await openEditor(page)
+		await openPanel(page)
+		await expect(presentationEmpty(page)).toHaveText(
+			'No slide yet. Add a frame with the Frame tile of the palette.',
+		)
+		await presentButton(page).hover()
+		await expect(page.getByRole('tooltip')).toHaveText('Add a frame to present')
+		await chooseLanguage(page, 'fr')
+		await expect(presentationEmpty(page)).toHaveText(
+			"Aucune diapositive pour l'instant. Ajoutez un cadre avec la tuile Cadre de la palette.",
+		)
+		await page.mouse.move(0, 0)
+		await presentButton(page).hover()
+		await expect(page.getByRole('tooltip')).toHaveText('Ajoutez un cadre pour présenter')
+	})
+
+	test('A reorder is announced in French', async ({ page }) => {
+		await openEditorInFrench(page)
+		await seed(page, {
+			nextId: 100,
+			language: 'fr',
+			shapes: ['A', 'B', 'C'].map((id, i) =>
+				frame({ id, x: 100 + 400 * i, y: 100, w: 320, h: 180, name: id }),
+			),
+		})
+		await openPanel(page)
+		await slideButton(page, 'C', 'up').click()
+		await expect(presentationLive(page)).toHaveText(
+			'\u00ab C \u00bb est maintenant en position 2 sur 3',
+		)
 	})
 })

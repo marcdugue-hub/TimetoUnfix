@@ -29,6 +29,9 @@ export const KEY_CONTROLS = [
 /** The cards dialog, which no longer silences the board (spec `unfix-cards`): its controls other
  * than the tabs leave the arrows and Cmd/Ctrl+A to the board. */
 const CARDS_DIALOG = '.cards-dialog'
+/** The Presentation panel, which leaves the board usable as the cards dialog does (change
+ * `presentation-sequence`, design D8): its buttons leave the arrows and Cmd/Ctrl+A to the board. */
+const PRESENTATION_PANEL = '.presentation-panel'
 /** The tabs of the cards dialog keep the arrows. */
 const TAB = '[role="tab"]'
 
@@ -58,6 +61,9 @@ export function boardOwnsKeyEvent(target: KeyTarget | null, key: string, accel: 
 	// A thumbnail, the deck button or the close button of the cards dialog is transparent for
 	// these two families; a tab keeps the arrows.
 	if (inside(CARDS_DIALOG) && !inside(TAB)) return true
+	// A button or a row of the Presentation panel is transparent for them too; its radios and its
+	// rename field are inputs, which keep them (above).
+	if (inside(PRESENTATION_PANEL)) return true
 	return !KEY_CONTROLS.some(inside)
 }
 

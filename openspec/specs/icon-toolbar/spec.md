@@ -7,7 +7,7 @@ Defines the toolbar made of icons instead of text, and the side palette that hol
 
 ### Requirement: The toolbar shows icons, not text
 
-The system SHALL show every command of the top bar as an icon button — the seven commands of the File group and the settings button of the Display group, with the seven switches that its panel holds (see "The top bar holds a File group and a Display group") — every tile and every button of the palette, and the laser pointer toggle of the zoom cluster (see `zoom-controls`): New, Open, Save, Save As, Properties, Export, the settings button, the Base non-overlap switch, the member resize switch and the member scaling switch (see `base-non-overlap` and `shape-resize`), the shadows switch (see `shape-shadows`), the grid switch and the snap switch (see `grid-snap`), the guides switch (see `alignment-guides`) and the Help button (see `help-dialog`), the laser pointer toggle, which is not a tile, and the Legend button, the Cards button and the Import image button of the palette, which are buttons and not tiles (see "The palette is a side panel of tiles grouped by family"). The New button SHALL sit immediately before the Open button, the Save As button SHALL sit immediately after the Save button, the Export button SHALL sit immediately after the Properties button, and the Help button SHALL sit immediately after the Export button. The pictograms of the New, the Save As, the Properties, the Import image, the Export, the Help and the settings buttons SHALL come from the open-license set of `assets/pictos/`, recorded in the table of `assets/pictos/README.md`, like the other pictograms of the interface. No button SHALL show a visible word. Each button SHALL have an accessible name and a tooltip in the language of the interface, which name the command or the kind, and SHALL be reachable and operable with the keyboard (Tab, then Enter or Space). The tooltip SHALL appear when the pointer rests on the button or when it has the keyboard focus. The alert for a refused file is a message, not a command, and SHALL stay written.
+The system SHALL show every command of the top bar as an icon button — the seven commands of the File group and the Presentation button and the settings button of the Display group, with the seven switches that the panel of the settings button holds (see "The top bar holds a File group and a Display group") — every tile and every button of the palette, and the laser pointer toggle of the zoom cluster (see `zoom-controls`): New, Open, Save, Save As, Properties, Export, the Presentation button (see `presentation`), the settings button, the Base non-overlap switch, the member resize switch and the member scaling switch (see `base-non-overlap` and `shape-resize`), the shadows switch (see `shape-shadows`), the grid switch and the snap switch (see `grid-snap`), the guides switch (see `alignment-guides`) and the Help button (see `help-dialog`), the laser pointer toggle, which is not a tile, and the Legend button, the Cards button and the Import image button of the palette, which are buttons and not tiles (see "The palette is a side panel of tiles grouped by family"). The New button SHALL sit immediately before the Open button, the Save As button SHALL sit immediately after the Save button, the Export button SHALL sit immediately after the Properties button, and the Help button SHALL sit immediately after the Export button. The Presentation button SHALL sit immediately before the settings button. The pictograms of the New, the Save As, the Properties, the Import image, the Export, the Help, the Presentation and the settings buttons SHALL come from the open-license set of `assets/pictos/`, recorded in the table of `assets/pictos/README.md`, like the other pictograms of the interface. No button SHALL show a visible word. Each button SHALL have an accessible name and a tooltip in the language of the interface, which name the command or the kind, and SHALL be reachable and operable with the keyboard (Tab, then Enter or Space). The tooltip SHALL appear when the pointer rests on the button or when it has the keyboard focus. The alert for a refused file is a message, not a command, and SHALL stay written.
 
 #### Scenario: No button shows text
 - **WHEN** the board is opened
@@ -15,11 +15,11 @@ The system SHALL show every command of the top bar as an icon button — the sev
 
 #### Scenario: Every button has a name
 - **WHEN** the board is opened in English
-- **THEN** each button of the two groups of the top bar and of the palette has an accessible name, the names of the New, Open, Save, Save As, Properties and Export buttons are "New", "Open", "Save", "Save As", "Properties" and "Export", the name of the Import image button of the palette is "Import image", the Help button is named "Help", the settings button is named "Behavior settings", and the seven switches of the unfolded settings panel have different names
+- **THEN** each button of the two groups of the top bar and of the palette has an accessible name, the names of the New, Open, Save, Save As, Properties and Export buttons are "New", "Open", "Save", "Save As", "Properties" and "Export", the name of the Import image button of the palette is "Import image", the Help button is named "Help", the Presentation button is named "Presentation", the settings button is named "Behavior settings", and the seven switches of the unfolded settings panel have different names
 
 #### Scenario: The names follow the language
 - **WHEN** the interface is in French and the user switches to English
-- **THEN** the accessible names and the tooltips of the New, Open, Save, Save As, Properties and Export buttons, of the Import image button of the palette, of the settings button, of the seven switches of the unfolded panel and of the Help button change to English at once
+- **THEN** the accessible names and the tooltips of the New, Open, Save, Save As, Properties and Export buttons, of the Import image button of the palette, of the Presentation button, of the settings button, of the seven switches of the unfolded panel and of the Help button change to English at once
 
 #### Scenario: A tooltip shows on rest
 - **WHEN** the pointer rests on the Save button
@@ -363,9 +363,9 @@ The system SHALL split the top bar into two groups that keep the look of the bar
 
 A **File group** SHALL sit at the top left of the page, 12 screen pixels from its left and top edges, and SHALL hold the commands that act on the document and the Help command: exactly New, Open, Save, Save As, Properties, Export and Help, in that order, from left to right, with Help at the far right of the group and no other command today (see `document-file`, "Saving under another name", for the Save As command, `document-properties` for the Properties command, `export` for the Export command and `help-dialog` for the Help command). The Import image command is not in this group: it is a button of the Facilitation tools group of the palette (see "The palette is a side panel of tiles grouped by family" and `image-import`). The group SHALL be built from one ordered list of commands rather than a fixed row, so that the commands of later changes join it between Export and Help without changing the group.
 
-A **Display group** SHALL sit at the top right of the page, 12 screen pixels from its right and top edges, and SHALL hold exactly one button, the settings button, which unfolds a panel holding the seven document switches (see "The Display group is one button that unfolds a panel of the behavior settings"). The group SHALL hold no Help command, no switch outside that panel and no language control: the language of the document is chosen in the View menu of the desktop app and in the Properties dialog, and nowhere else (see `i18n`).
+A **Display group** SHALL sit at the top right of the page, 12 screen pixels from its right and top edges, and SHALL hold exactly two buttons, from left to right: the Presentation button, which opens and closes the Presentation panel (see "The Presentation button opens the Presentation panel" in `presentation`), and the settings button, which unfolds a panel holding the seven document switches (see "The Display group is one button that unfolds a panel of the behavior settings"), the settings button staying at the far right of the group. The group SHALL hold no Help command, no switch outside that panel and no language control: the language of the document is chosen in the View menu of the desktop app and in the Properties dialog, and nowhere else (see `i18n`).
 
-The two groups SHALL NOT overlap each other, SHALL NOT be moved by a pan or a zoom of the board, and SHALL NOT sit over the palette. Each group SHALL be a toolbar with an accessible name in the language of the interface: "File" and "Display" in English, "Fichier" and "Affichage" in French. A window SHALL show both groups whole at every width: when one row cannot hold them side by side, the Display group SHALL wrap under the File group and the palette SHALL start below the bar, so that no button of either group is cut, hidden, scrolled out of reach or drawn over a tile of the palette. The keyboard path SHALL cross the two groups in the reading order of the page: Tab SHALL go through the seven buttons of the File group in their order, the Help button last, and then to the settings button, and the alert of a refused file, when it is shown, SHALL come between the File group and the Display group in that path.
+The two groups SHALL NOT overlap each other, SHALL NOT be moved by a pan or a zoom of the board, and SHALL NOT sit over the palette. Each group SHALL be a toolbar with an accessible name in the language of the interface: "File" and "Display" in English, "Fichier" and "Affichage" in French. A window SHALL show both groups whole at every width: when one row cannot hold them side by side, the Display group SHALL wrap under the File group and the palette SHALL start below the bar, so that no button of either group is cut, hidden, scrolled out of reach or drawn over a tile of the palette. The keyboard path SHALL cross the two groups in the reading order of the page: Tab SHALL go through the seven buttons of the File group in their order, the Help button last, then to the Presentation button and then to the settings button, and the alert of a refused file, when it is shown, SHALL come between the File group and the Display group in that path.
 
 #### Scenario: The File group holds its seven commands in order
 - **WHEN** the board is opened
@@ -377,18 +377,18 @@ The two groups SHALL NOT overlap each other, SHALL NOT be moved by a pan or a zo
 
 #### Scenario: The Display group is one button
 - **WHEN** the board is opened
-- **THEN** the group at the top right holds exactly one button, the settings button, no switch is visible in the page, and the group holds no Help button
+- **THEN** the group at the top right holds exactly two buttons, the Presentation button and then the settings button at the far right, no switch is visible in the page, and the group holds no Help button (the scenario keeps its name, which the validator requires)
 
 #### Scenario: The two groups sit in the top corners
 - **WHEN** the board is opened
 - **THEN** the left and top edges of the File group are 12 screen pixels from the left and top edges of the page, the right and top edges of the Display group are 12 screen pixels from the right and top edges of the page, the two groups do not overlap, and neither covers the palette
 
 #### Scenario: Both groups stay visible in a narrow window
-- **WHEN** the window is 360 by 360 and the board is opened (the bar fits on one row from 340 pixels, measured, see design D7)
+- **WHEN** the window is 400 by 360 and the board is opened (with the Presentation button the bar fits on one row from about 380 pixels, the exact width measured at apply, see design D10 of `presentation-sequence`)
 - **THEN** both groups are whole inside the page, side by side on one row, and every button of them is visible
 
 #### Scenario: The Display group wraps under the File group
-- **WHEN** the window is 320 by 360 and the board is opened (20 pixels under the one-row width of 340, see design D7)
+- **WHEN** the window is 360 by 360 and the board is opened (under the one-row width measured at apply, see design D10 of `presentation-sequence`)
 - **THEN** the Display group is under the File group, both are whole inside the page with no button cut or hidden, and the palette starts below both groups with no tile covered
 
 #### Scenario: The unfolded panel stays whole in a narrow window
@@ -396,8 +396,8 @@ The two groups SHALL NOT overlap each other, SHALL NOT be moved by a pan or a zo
 - **THEN** the panel is whole inside the page, none of its seven switches is cut or hidden, and the layout of the bar and the position of the palette are as they were with the panel folded
 
 #### Scenario: The keyboard path crosses both groups
-- **WHEN** the focus is on the Save button and the user presses Tab, and then Tab again four times
-- **THEN** the focus reaches the Save As button first, then the Properties button, then the Export button, then the Help button, then the settings button, with no other control between the Save button and the Save As button, between the Save As button and the Properties button, between the Properties button and the Export button, between the Export button and the Help button, or between the Help button and the settings button
+- **WHEN** the focus is on the Save button and the user presses Tab, and then Tab again five times
+- **THEN** the focus reaches the Save As button first, then the Properties button, then the Export button, then the Help button, then the Presentation button, then the settings button, with no other control between the Save button and the Save As button, between the Save As button and the Properties button, between the Properties button and the Export button, between the Export button and the Help button, between the Help button and the Presentation button, or between the Presentation button and the settings button
 
 #### Scenario: The two groups are named in the language
 - **WHEN** the board is opened in French and the user switches to English
@@ -406,6 +406,10 @@ The two groups SHALL NOT overlap each other, SHALL NOT be moved by a pan or a zo
 #### Scenario: The top bar has no language control
 - **WHEN** the board is opened
 - **THEN** no button, menu or option named for a language is in the File group or in the Display group, and the page holds no element with the test id `language-button`
+
+#### Scenario: The Presentation button sits before the settings button
+- **WHEN** the board is opened in English and then in French
+- **THEN** the Presentation button is the button immediately to the left of the settings button in the Display group, it shows no visible text, its name and its tooltip are "Presentation" and then "Présentation", and it carries `aria-expanded="false"`
 
 ### Requirement: The Display group is one button that unfolds a panel of the behavior settings
 

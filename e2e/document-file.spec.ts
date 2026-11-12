@@ -55,6 +55,7 @@ import {
 	openFileUnanswered,
 	openFillPalette,
 	openFile as openOf,
+	openPanel,
 	openPostItColorPalette,
 	openProperties,
 	outlineOf,
@@ -81,6 +82,7 @@ import {
 	readGrid,
 	readGuides,
 	readHistory,
+	readSequence,
 	readShape,
 	readShapes,
 	readTtufx,
@@ -104,6 +106,8 @@ import {
 	sha256,
 	readShape as shapeOf,
 	readShapes as shapesOf,
+	slideButton,
+	slideNames,
 	star,
 	switchPage,
 	team,
@@ -3836,6 +3840,137 @@ test.describe('The frames and the frame ratio travel in the file', () => {
 			settings: { nonOverlap: true, frameRatio: '4:3' },
 		})
 		const first = (await saveFile(page)).bytes
+		const second = (await saveFile(page)).bytes
+		expect(Buffer.from(first).equals(Buffer.from(second))).toBe(true)
+	})
+})
+
+test.describe('The order of the slides and the transition travel in the file', () => {
+	/** A frame of 320 by 180 at (x, 100), named after its id. */
+	const slide = (id: string, x: number) => frame({ id, x, y: 100, w: 320, h: 180, name: id })
+
+	/** "A" and "B" on the first page, "C" on the second. */
+	const PAGES = [
+		{ id: 'page-0', name: 'Page 1', shapes: [slide('A', 100), slide('B', 500)] },
+		{ id: 'p2', name: 'Page 2', shapes: [slide('C', 100)] },
+	]
+
+	/** The same document, seeded: the first page current. */
+	const seeded = (rest: Partial<Document> = {}): Document => ({
+		nextId: 100,
+		shapes: PAGES[0]?.shapes ?? [],
+		pages: [
+			{ id: 'page-0', name: 'Page 1', shapes: [] },
+			{ id: 'p2', name: 'Page 2', shapes: PAGES[1]?.shapes ?? [] },
+		],
+		...rest,
+	})
+
+	const radio = (page: Page, name: 'Animated' | 'Cut') =>
+		page.getByRole('radio', { name, exact: true })
+
+	test('Save and open keep the order of the slides', async ({ page }) => {
+		await fresh(page)
+		await seed(page, seeded())
+		await openPanel(page)
+		await slideButton(page, 'C', 'up').click()
+		await slideButton(page, 'C', 'up').click()
+		expect(await slideNames(page)).toEqual(['C', 'A', 'B'])
+		const saved = await saveFile(page)
+		const opened = await openFile(page, saved.bytes)
+		await openPanel(opened)
+		expect(await slideNames(opened)).toEqual(['C', 'A', 'B'])
+	})
+
+	test('The order is written as a list of frame ids', async ({ page }) => {
+		await fresh(page)
+		await seed(page, seeded({ presentation: ['C', 'A', 'B'] }))
+		const json = readTtufx((await saveFile(page)).bytes).document as unknown as Record<
+			string,
+			unknown
+		>
+		expect(json.presentation).toEqual(['C', 'A', 'B'])
+		for (const p of json.pages as Record<string, unknown>[]) {
+			expect(p).not.toHaveProperty('presentation')
+		}
+	})
+
+	test('A document without a frame writes no presentation', async ({ page }) => {
+		await fresh(page)
+		await createShape(page, 'crewBar', { x: 500, y: 400 })
+		const json = readTtufx((await saveFile(page)).bytes).document as unknown as Record<
+			string,
+			unknown
+		>
+		expect(json).not.toHaveProperty('presentation')
+		expect(json.settings).not.toHaveProperty('transition')
+	})
+
+	test('A file without the order opens in the default order', async ({ page }) => {
+		await fresh(page)
+		const opened = await openFile(page, buildTtufxV2(PAGES, { nextId: 100 }))
+		await openPanel(opened)
+		expect(await slideNames(opened)).toEqual(['A', 'B', 'C'])
+		expect(await readHistory(opened)).toEqual({ undo: 0, redo: 0 })
+		expect(await opened.title()).toBe('TimeToUnfix')
+	})
+
+	test('An order that names unknown ids is cleaned', async ({ page }) => {
+		await fresh(page)
+		const file = buildTtufxV2(
+			[
+				{
+					id: 'page-0',
+					name: 'Page 1',
+					shapes: [slide('A', 100), slide('B', 500), bar('K', undefined, 100, 400, 300, 44)],
+				},
+			],
+			{ nextId: 100, presentation: ['B', 'zz', 'K', 'B'] },
+		)
+		const opened = await openFile(page, file)
+		await expect(alert(opened)).toHaveCount(0)
+		await openPanel(opened)
+		expect(await slideNames(opened)).toEqual(['B', 'A'])
+		expect(await readSequence(opened)).toEqual(['B', 'A'])
+		expect(await opened.title()).toBe('TimeToUnfix')
+	})
+
+	test('The cut transition survives a save and an open', async ({ page }) => {
+		await fresh(page)
+		await seed(page, seeded())
+		await openPanel(page)
+		await radio(page, 'Cut').click()
+		const saved = await saveFile(page)
+		const json = readTtufx(saved.bytes).document as unknown as Record<string, unknown>
+		expect((json.settings as Record<string, unknown>).transition).toBe('cut')
+		const opened = await openFile(page, saved.bytes)
+		await openPanel(opened)
+		await expect(radio(opened, 'Cut')).toBeChecked()
+	})
+
+	test('An unknown transition reads as animated', async ({ page }) => {
+		await fresh(page)
+		const file = buildTtufxV2(PAGES, {
+			nextId: 100,
+			settings: { nonOverlap: true, transition: 'fade' },
+		})
+		const opened = await openFile(page, file)
+		await expect(alert(opened)).toHaveCount(0)
+		await openPanel(opened)
+		await expect(radio(opened, 'Animated')).toBeChecked()
+		const json = readTtufx((await saveFile(opened)).bytes).document as unknown as Record<
+			string,
+			unknown
+		>
+		expect(json.settings).not.toHaveProperty('transition')
+	})
+
+	test('Saving the presentation is repeatable', async ({ page }) => {
+		await fresh(page)
+		await seed(page, seeded({ settings: { nonOverlap: true, transition: 'cut' } }))
+		const first = (await saveFile(page)).bytes
+		await switchPage(page, 'p2')
+		expect(await currentPage(page)).toBe('p2')
 		const second = (await saveFile(page)).bytes
 		expect(Buffer.from(first).equals(Buffer.from(second))).toBe(true)
 	})
