@@ -280,3 +280,50 @@ fn replay_of_a_frames_session_needs_no_browser() {
     assert_eq!(frames, 2, "the two frames of the session");
     assert_replays(f);
 }
+
+/// `presentation` / A session with slides replays without a browser / Replay reproduces a session
+/// with slides: the sequence and the transition of the recorded session are reproduced bit for bit
+/// (change `presentation-sequence`).
+#[test]
+fn replay_reproduces_a_session_with_slides() {
+    let f = fixtures()
+        .into_iter()
+        .find(|f| f.name == "presentation")
+        .expect("the presentation fixture, recorded by e2e/replay-fixtures.spec.ts");
+    assert!(
+        f.expected.document.presentation.len() >= 3,
+        "the session ends with slides"
+    );
+    assert_eq!(
+        f.expected.document.settings.transition,
+        board_model::Transition::Cut
+    );
+    assert_replays(f);
+}
+
+/// `presentation` / A session with slides replays without a browser / Replay of a slides session
+/// needs no browser: the log holds the reorders, the rename, the transition and the operations on
+/// the pages.
+#[test]
+fn replay_of_a_slides_session_needs_no_browser() {
+    let f = fixtures()
+        .into_iter()
+        .find(|f| f.name == "presentation")
+        .expect("the presentation fixture, recorded by e2e/replay-fixtures.spec.ts");
+    let has = |pred: fn(&Input) -> bool| f.log.iter().any(pred);
+    assert!(
+        has(|i| matches!(i, Input::ReorderSlide { .. })),
+        "a reorder"
+    );
+    assert!(has(|i| matches!(i, Input::RenameFrame { .. })), "a rename");
+    assert!(
+        has(|i| matches!(i, Input::SetTransition { .. })),
+        "the transition"
+    );
+    assert!(
+        has(|i| matches!(i, Input::DuplicatePage { .. })),
+        "a duplicate"
+    );
+    assert!(has(|i| matches!(i, Input::DeletePage { .. })), "a deletion");
+    assert_replays(f);
+}
