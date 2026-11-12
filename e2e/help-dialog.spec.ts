@@ -243,6 +243,7 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 			'help-group-selection',
 			'help-group-camera',
 			'help-group-pages',
+			'help-group-presentation',
 			'help-group-history',
 			'help-group-clipboard',
 			'help-group-move',
@@ -254,6 +255,7 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 			'Selection',
 			'Camera',
 			'Pages',
+			'Presentation',
 			'History',
 			'Clipboard',
 			'Move',
@@ -261,7 +263,7 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 			'Text',
 			'Files',
 		])
-		expect(groups.map((group) => group.rows)).toEqual([10, 2, 2, 2, 4, 2, 5, 12, 5])
+		expect(groups.map((group) => group.rows)).toEqual([10, 2, 2, 8, 2, 4, 2, 5, 12, 5])
 	})
 
 	test('The Files group has a row for export', async ({ page }) => {
@@ -299,6 +301,35 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 		expect(rows).toEqual([
 			{ id: 'previous-page', label: 'Previous page', keys: 'Page Up' },
 			{ id: 'next-page', label: 'Next page', keys: 'Page Down' },
+		])
+	})
+
+	test('The Presentation group lists the presentation keys', async ({ page }) => {
+		await openHelp(page)
+		const ids = await shortcutsPanel(page)
+			.locator('section')
+			.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-testid') ?? ''))
+		expect(ids.indexOf('help-group-presentation')).toBe(ids.indexOf('help-group-pages') + 1)
+		const rows = await page
+			.getByTestId('help-group-presentation')
+			.locator('[data-testid^="help-shortcut-"]')
+			.evaluateAll((nodes) =>
+				nodes.map((node) => ({
+					id: (node.getAttribute('data-testid') ?? '').replace('help-shortcut-', ''),
+					label: node.querySelector('dt')?.textContent?.trim() ?? '',
+					keys: node.querySelector('dd')?.textContent?.trim() ?? '',
+				})),
+			)
+		const accelerator = (await isMac(page)) ? 'Cmd' : 'Ctrl'
+		expect(rows).toEqual([
+			{ id: 'present', label: 'Start the presentation', keys: `${accelerator}+Enter` },
+			{ id: 'next-slide', label: 'Next slide', keys: 'Right, Down, Page Down, Space, Click' },
+			{ id: 'previous-slide', label: 'Previous slide', keys: 'Left, Up, Page Up, Backspace' },
+			{ id: 'first-slide', label: 'First slide', keys: 'Home' },
+			{ id: 'last-slide', label: 'Last slide', keys: 'End' },
+			{ id: 'highlighter', label: 'Highlighter', keys: 'H' },
+			{ id: 'erase-highlights', label: 'Erase the highlights', keys: 'E' },
+			{ id: 'end-presentation', label: 'End the presentation', keys: 'Escape' },
 		])
 	})
 
@@ -441,6 +472,21 @@ test.describe('The shortcut keys are the ones of the platform', () => {
 			await expect(keys).not.toContainText('Cmd')
 			await expect(keys).not.toContainText('Ctrl')
 		}
+	})
+
+	test('The presentation keys keep their names', async ({ page }) => {
+		// The platform of the session (the unit test of `shortcuts.ts` renders both platforms).
+		await openHelp(page)
+		const keys = (id: string) => page.getByTestId(`help-shortcut-${id}`).locator('dd')
+		await expect(keys('next-slide')).toContainText('Space')
+		await expect(keys('first-slide')).toHaveText('Home')
+		await expect(keys('last-slide')).toHaveText('End')
+		for (const id of ['next-slide', 'first-slide', 'last-slide']) {
+			await expect(keys(id)).not.toContainText('Cmd')
+			await expect(keys(id)).not.toContainText('Ctrl')
+		}
+		const accelerator = (await isMac(page)) ? 'Cmd' : 'Ctrl'
+		await expect(keys('present')).toHaveText(`${accelerator}+Enter`)
 	})
 
 	test('The stacking keys keep their names', async ({ page }) => {
