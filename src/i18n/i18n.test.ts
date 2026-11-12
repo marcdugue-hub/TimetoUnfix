@@ -980,8 +980,10 @@ describe('The Presentation panel is named in both languages', () => {
 		const keys = en.filter((k) => k.startsWith('presentation.') || k === 'toolbar.presentation')
 		// The button, the heading, the close button, Present and its tooltip, the transition and its
 		// two choices, the list, a row, the three buttons with their names and tooltips, the two
-		// disabled tooltips, the field, the empty message and the announcement.
-		expect(keys).toHaveLength(21)
+		// disabled tooltips, the field, the empty message and the announcement; and the three words
+		// of the running presentation (change `presentation-mode`): its region, the announcement of
+		// a slide and the highlighter.
+		expect(keys).toHaveLength(24)
 		for (const key of keys) {
 			expect(dictionaries.en[key as Key].trim(), key).not.toBe('')
 			expect(dictionaries.fr[key as Key].trim(), key).not.toBe('')
