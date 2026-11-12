@@ -503,3 +503,78 @@ fn a_reorder_changes_no_frame_page_selection_or_camera() {
     assert_eq!(e.camera(), camera);
     assert!(d.changed.is_empty() && d.removed.is_empty() && d.order.is_none());
 }
+
+// ------------------------------------------------ The slides follow the operations on the pages
+
+/// The first page holds "A" and "B", the second page (`page-5`) holds "C"; the sequence is "A",
+/// "C", "B".
+fn a_c_b() -> Editor {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![frame("A", 100.0, 100.0, "A"), frame("B", 600.0, 100.0, "B")],
+        pages: vec![
+            page("page-0", "Page 1", Vec::new()),
+            page("page-5", "Page 2", vec![frame("C", 100.0, 100.0, "C")]),
+        ],
+        next_id: 6,
+        presentation: vec![ShapeId::new("A"), ShapeId::new("C"), ShapeId::new("B")],
+        ..Document::default()
+    });
+    e
+}
+
+/// The slides follow the operations on the pages › Deleting a page removes its slides.
+#[test]
+fn deleting_a_page_removes_its_slides() {
+    let mut e = a_c_b();
+    delete_page(&mut e, "page-5");
+    assert_eq!(seq(&e), ["A", "B"]);
+    assert_eq!(e.undo_count(), 1);
+}
+
+/// The order of the slides follows undo and redo › Undoing the deletion of a page gives back its
+/// slides at their places.
+#[test]
+fn undoing_the_deletion_of_a_page_gives_back_its_slides_at_their_places() {
+    let mut e = a_c_b();
+    delete_page(&mut e, "page-5");
+    undo(&mut e);
+    assert_eq!(e.document().pages.len(), 2);
+    assert_eq!(seq(&e), ["A", "C", "B"]);
+    redo(&mut e);
+    assert_eq!(seq(&e), ["A", "B"]);
+}
+
+/// The order of the slides follows undo and redo › Undoing the duplicate of a page takes its slides
+/// away.
+#[test]
+fn undoing_the_duplicate_of_a_page_takes_its_slides_away() {
+    let mut e = a_c_b();
+    duplicate_page(&mut e, "page-5", None);
+    let duplicated = seq(&e);
+    assert_eq!(duplicated.len(), 4);
+    assert_eq!(
+        duplicated[..2],
+        ["A", "C"],
+        "the copy follows the slide of its page"
+    );
+    assert_eq!(duplicated[3], "B");
+    undo(&mut e);
+    assert_eq!(e.document().pages.len(), 2, "the copy of the page is gone");
+    assert_eq!(seq(&e), ["A", "C", "B"]);
+    redo(&mut e);
+    assert_eq!(seq(&e), duplicated);
+}
+
+/// The slides follow the operations on the pages › Reordering the pages leaves the order of the
+/// slides.
+#[test]
+fn reordering_the_pages_leaves_the_order_of_the_slides() {
+    let mut e = a_c_b();
+    reorder_page(&mut e, "page-5", 0);
+    assert_eq!(seq(&e), ["A", "C", "B"]);
+    rename_page(&mut e, "page-5", "Target");
+    create_page(&mut e, None);
+    switch(&mut e, "page-0");
+    assert_eq!(seq(&e), ["A", "C", "B"]);
+}
