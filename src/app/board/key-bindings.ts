@@ -103,6 +103,10 @@ export const KEY_BINDINGS: readonly CommandBinding[] = [
 	{ command: 'bringToFront', keys: [{ key: ']', typed: true }] },
 	{ command: 'sendToBack', keys: [{ key: '[', typed: true }] },
 	{ command: 'contextMenu', keys: [{ key: 'f10', shift: true }, { key: 'contextmenu' }] },
+	// The presentation (change `presentation-mode`, design D2): Cmd+Enter on macOS, Ctrl+Enter
+	// elsewhere, with no Shift and no Alt. The gateway matches it before the core, which would open
+	// the selected shape on Enter whatever the modifiers.
+	{ command: 'present', keys: [{ key: 'enter', accel: true }] },
 ]
 
 /**
@@ -144,7 +148,10 @@ export function platformNow(): Platform {
 	return /Mac/i.test(navigator.platform) ? 'darwin' : 'other'
 }
 
-/** Stub (change `presentation-mode`, design D6): the actions of the keys of a presentation. */
+/**
+ * What a key does while a presentation runs (change `presentation-mode`, design D6): move through
+ * the slides, turn the highlighter on or off, erase its strokes, or end the presentation.
+ */
 export type PresentationAction =
 	| 'next'
 	| 'previous'
@@ -154,13 +161,45 @@ export type PresentationAction =
 	| 'erase'
 	| 'exit'
 
+/**
+ * The keys of an action. `key` is the token the Help dialog names (`KeyboardEvent.key` lowercased,
+ * `space` for the space bar); `code`, when present, is the physical key matched instead, so that
+ * every layout gives the letter.
+ */
 export interface PresentationKeys {
 	action: PresentationAction
 	keys: readonly { key: string; code?: string }[]
 }
 
-export const PRESENTATION_KEYS: readonly PresentationKeys[] = []
+/**
+ * The one table of the keys of a presentation, read by the presentation and by the Help dialog
+ * (design D13), in the order of the Help rows. Every key is pressed with no modifier.
+ */
+export const PRESENTATION_KEYS: readonly PresentationKeys[] = [
+	{
+		action: 'next',
+		keys: [{ key: 'arrowright' }, { key: 'arrowdown' }, { key: 'pagedown' }, { key: 'space' }],
+	},
+	{
+		action: 'previous',
+		keys: [{ key: 'arrowleft' }, { key: 'arrowup' }, { key: 'pageup' }, { key: 'backspace' }],
+	},
+	{ action: 'first', keys: [{ key: 'home' }] },
+	{ action: 'last', keys: [{ key: 'end' }] },
+	{ action: 'highlighter', keys: [{ key: 'h', code: 'keyh' }] },
+	{ action: 'erase', keys: [{ key: 'e', code: 'keye' }] },
+	{ action: 'exit', keys: [{ key: 'escape' }] },
+]
 
-export function presentationAction(_press: KeyPress): PresentationAction | null {
-	throw new Error('not implemented')
+/** The action of a key press during a presentation, or `null` for a key that has none. */
+export function presentationAction(press: KeyPress): PresentationAction | null {
+	if (press.accel || press.shift || press.alt || press.ctrl) return null
+	const key = press.key === ' ' ? 'space' : press.key.toLowerCase()
+	const code = (press.code ?? '').toLowerCase()
+	for (const { action, keys } of PRESENTATION_KEYS) {
+		for (const binding of keys) {
+			if (binding.code !== undefined ? binding.code === code : binding.key === key) return action
+		}
+	}
+	return null
 }
