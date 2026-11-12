@@ -22,9 +22,9 @@ export const PRINT_CSP =
 export const PRINT_OPTIONS = {
 	preferCSSPageSize: true,
 	printBackground: true,
-	margins: { marginType: 'none' },
+	margins: { top: 0, bottom: 0, left: 0, right: 0 },
 	displayHeaderFooter: false,
-} as const
+}
 
 /** The XML declaration of an SVG file, which an HTML document cannot hold. */
 const XML_DECLARATION = /^\s*<\?xml[^?]*\?>\s*/

@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { readFile, stat } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import {
@@ -5,6 +6,8 @@ import {
 	dialog,
 	type IpcMainInvokeEvent,
 	ipcMain,
+	type Session,
+	session,
 	shell,
 	type WebContents,
 } from 'electron'
@@ -22,10 +25,12 @@ import {
 	parseLanguage,
 	parseMode,
 	parseModified,
+	parsePdfExport,
 	parseTitle,
 	parseUrl,
 } from './ipc'
 import { LABELS, menuLanguage } from './labels'
+import { PRINT_OPTIONS, type PrintPage, printHtml } from './pdf'
 import type { Tokens, Windows } from './registry'
 import { bringToFront } from './window'
 
@@ -72,6 +77,74 @@ function liveHolder(
 	if (!holder || holder === except) return undefined
 	const win = BrowserWindow.fromWebContents(holder as WebContents)
 	return win && !win.isDestroyed() ? win : undefined
+}
+
+/** The in-memory session of the print windows: never `persist:`, shared with no window of the app. */
+const PRINT_PARTITION = 'ttufx-print'
+/** The origin the print documents are served from, by the print session alone. */
+const PRINT_ORIGIN = 'app://print/'
+
+/** The documents being printed, by their one-time name, served from memory. */
+const printDocuments = new Map<string, string>()
+let printSession: Session | undefined
+
+/**
+ * The session of the print windows, set up once: its own `app` handler answers the documents being
+ * printed and nothing else (a `data:` URL is limited to 2 MB, and a temporary file would make the
+ * window read a file), and every request that is not one of them or a `data:` address is canceled.
+ */
+function printSessionOf(): Session {
+	if (printSession) return printSession
+	const ses = session.fromPartition(PRINT_PARTITION)
+	ses.protocol.handle('app', (request) => {
+		const html = request.url.startsWith(PRINT_ORIGIN)
+			? printDocuments.get(request.url.slice(PRINT_ORIGIN.length))
+			: undefined
+		if (html === undefined) return new Response('Not found', { status: 404 })
+		return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } })
+	})
+	ses.webRequest.onBeforeRequest((details, callback) => {
+		const allowed = details.url.startsWith(PRINT_ORIGIN) || details.url.startsWith('data:')
+		callback({ cancel: !allowed })
+	})
+	ses.setPermissionRequestHandler((_wc, _permission, callback) => callback(false))
+	ses.setPermissionCheckHandler(() => false)
+	printSession = ses
+	return ses
+}
+
+/**
+ * Prints the pages into one PDF (design D3): a hidden window on the print session, which runs no
+ * script of its document (its policy), cannot navigate or open a window, prints once its fonts are
+ * loaded, and is destroyed whatever happens.
+ */
+async function printPdf(pages: readonly PrintPage[]): Promise<Uint8Array> {
+	const ses = printSessionOf()
+	const id = `${randomBytes(16).toString('hex')}.html`
+	printDocuments.set(id, printHtml(pages))
+	const win = new BrowserWindow({
+		show: false,
+		webPreferences: {
+			session: ses,
+			sandbox: true,
+			contextIsolation: true,
+			nodeIntegration: false,
+			spellcheck: false,
+		},
+	})
+	try {
+		const contents = win.webContents
+		contents.setWindowOpenHandler(() => ({ action: 'deny' }))
+		contents.on('will-navigate', (navigation) => navigation.preventDefault())
+		await win.loadURL(`${PRINT_ORIGIN}${id}`)
+		// A call of the main process, not a script of the document: the fonts of the `@font-face`
+		// rules of the SVG are loaded before the print, so that every text has its own font.
+		await contents.executeJavaScript('document.fonts.ready.then(() => true)')
+		return new Uint8Array(await contents.printToPDF(PRINT_OPTIONS))
+	} finally {
+		printDocuments.delete(id)
+		if (!win.isDestroyed()) win.destroy()
+	}
 }
 
 function handle(
@@ -214,8 +287,29 @@ export function registerIpc(shellState: Shell): void {
 		return { name: basename(target) }
 	})
 
-	handle(CHANNELS.exportPdf, () => {
-		throw new Error('not implemented')
+	// A PDF export (change `presentation-pdf`, design D3): the page built the SVG of every page and
+	// its size; the shell asks where to write, in the native dialog of the window that asked, then
+	// prints the pages in a hidden window and writes the bytes. A canceled dialog prints nothing. It
+	// is not a save, and the page gets the file name alone.
+	handle(CHANNELS.exportPdf, async (event, rawPages, rawName) => {
+		const parsed = parsePdfExport(rawPages, rawName)
+		if (!parsed) refuse()
+		const win = BrowserWindow.fromWebContents(event.sender)
+		const labels = LABELS[menuLanguage(windows.languageOf(event.sender))]
+		const current = windows.pathOf(event.sender)
+		const options = {
+			title: labels.export,
+			defaultPath: current ? join(dirname(current), parsed.name) : parsed.name,
+			filters: [{ name: labels.pdfDocument, extensions: ['pdf'] }],
+		}
+		const answer = win
+			? await dialog.showSaveDialog(win, options)
+			: await dialog.showSaveDialog(options)
+		if (answer.canceled || !answer.filePath) return null
+		const target = withExportExtension(answer.filePath, 'pdf')
+		const bytes = await printPdf(parsed.pages)
+		await writeAtomic(target, bytes)
+		return { name: basename(target) }
 	})
 
 	// The export of all pages (change `pages-export`, design D3): the folder chooser of the system,
