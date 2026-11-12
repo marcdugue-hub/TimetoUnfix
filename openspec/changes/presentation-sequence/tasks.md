@@ -117,8 +117,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 23. The words in both languages (i18n: "The Presentation panel is named in both languages")
 
-- [ ] 23.1 Write the failing tests: `e2e/i18n.spec.ts` `The Presentation panel is named in both languages › The panel follows the language`, `› The empty presentation is written in both languages`, `› A reorder is announced in French`; a Vitest test in `src/i18n/` (beside the existing dictionary tests) `The Presentation panel is named in both languages › The presentation words are in both dictionaries` (every `presentation.*` key and `toolbar.presentation` in both, non-empty). Run `npx playwright test e2e/i18n.spec.ts --project=chromium -g "Presentation panel is named"` and `npm run test:unit`; expected failure: a French word missing or equal to the English one (assertion); the tests that pass because the keys were added with their groups are guards (say so).
-- [ ] 23.2 Implement the missing keys or texts. Verify the commands of 23.1.
+- [x] 23.1 Write the failing tests: `e2e/i18n.spec.ts` `The Presentation panel is named in both languages › The panel follows the language`, `› The empty presentation is written in both languages`, `› A reorder is announced in French`; a Vitest test in `src/i18n/` (beside the existing dictionary tests) `The Presentation panel is named in both languages › The presentation words are in both dictionaries` (every `presentation.*` key and `toolbar.presentation` in both, non-empty). Run `npx playwright test e2e/i18n.spec.ts --project=chromium -g "Presentation panel is named"` and `npm run test:unit`; expected failure: a French word missing or equal to the English one (assertion); the tests that pass because the keys were added with their groups are guards (say so).
+- [x] 23.2 Implement the missing keys or texts. Verify the commands of 23.1.
 
 ## 24. Replay (presentation: "A session with slides replays without a browser")
 
