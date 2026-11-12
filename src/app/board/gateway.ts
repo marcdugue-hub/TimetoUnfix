@@ -59,7 +59,7 @@ import {
 	snapshotExport,
 	TooLargeError,
 } from '../export/build'
-import { type Choices, initialChoices, shouldRecord } from '../export/choices'
+import { type Choices, type DialogChoices, initialChoices, shouldRecord } from '../export/choices'
 import type { ExportAnswer } from '../export/ExportDialog'
 import { exportFileName, exportFileNames } from '../export/name'
 import { checkSize, pixelSize } from '../export/size'
@@ -1344,6 +1344,8 @@ export class BoardGateway {
 			selectedFrame,
 			scope: frameId !== undefined && frames.some((f) => f.id === frameId) ? 'frame' : 'page',
 			frameId: frameId ?? null,
+			slides: this.slides.length,
+			pdf: this.host.exportPdf !== undefined,
 		}
 	}
 
@@ -1381,11 +1383,14 @@ export class BoardGateway {
 	 * dialog or a failed write leaves the document as it was. Answers what happened.
 	 */
 	async exportFile(
-		choices: Choices,
+		dialogChoices: DialogChoices,
 		started: Choices,
 		allPages = false,
 		scope: ExportScope = { type: 'page' },
 	): Promise<ExportAnswer> {
+		// The PDF export comes with group 5 of the tasks of `presentation-pdf`.
+		if (dialogChoices.format === 'pdf') throw new Error('not implemented')
+		const choices: Choices = { ...dialogChoices, format: dialogChoices.format }
 		if (allPages && scope.type === 'page') return this.exportAllPages(choices, started)
 		// The file of a frame is named after the document and the frame (design D12).
 		const frameName =

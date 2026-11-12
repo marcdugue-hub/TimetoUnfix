@@ -5,9 +5,9 @@ import {
 	useRef,
 	useState,
 } from 'react'
-import type { ExportFormat } from '../../core-pkg/board'
 import type { Key } from '../../i18n'
-import type { Choices } from './choices'
+import { useTooltip } from '../Tooltip'
+import type { Choices, DialogChoices, DialogFormat } from './choices'
 import { checkSize, pixelSize, SCALES } from './size'
 
 /**
@@ -21,6 +21,7 @@ export type ExportScope =
 	| { type: 'page' }
 	| { type: 'selection' }
 	| { type: 'frame'; frameId: string }
+	| { type: 'presentation' }
 
 /** What the dialog reads from the board when it opens. */
 export interface ExportInfo {
@@ -36,6 +37,10 @@ export interface ExportInfo {
 	/** The scope it opens on: the whole drawing, or a frame from its selection bar. */
 	scope: 'page' | 'frame'
 	frameId: string | null
+	/** How many slides the presentation holds, on every page (change `presentation-pdf`). */
+	slides: number
+	/** Whether the host can write a PDF: only the desktop app can (design D2, D6). */
+	pdf: boolean
 }
 
 export interface ExportDialogProps {
@@ -53,7 +58,7 @@ export interface ExportDialogProps {
 	 * written it or the user canceled its dialog; the dialog then closes. Rejects never.
 	 */
 	onConfirm: (
-		choices: Choices,
+		choices: DialogChoices,
 		started: Choices,
 		allPages: boolean,
 		scope: ExportScope,
@@ -65,15 +70,19 @@ export interface ExportDialogProps {
 /** The controls of the dialog, in the tab order. */
 const FOCUSABLE = 'input, button, select'
 
-const SCOPES: readonly { scope: 'page' | 'selection' | 'frame'; label: Key }[] = [
+type DialogScope = 'page' | 'selection' | 'frame' | 'presentation'
+
+const SCOPES: readonly { scope: DialogScope; label: Key }[] = [
 	{ scope: 'page', label: 'export.scopePage' },
 	{ scope: 'selection', label: 'export.scopeSelection' },
 	{ scope: 'frame', label: 'export.scopeFrame' },
+	{ scope: 'presentation', label: 'export.scopePresentation' },
 ]
 
-const FORMATS: readonly { format: ExportFormat; label: Key }[] = [
+const FORMATS: readonly { format: DialogFormat; label: Key }[] = [
 	{ format: 'svg', label: 'export.formatSvg' },
 	{ format: 'png', label: 'export.formatPng' },
+	{ format: 'pdf', label: 'export.formatPdf' },
 ]
 
 const SCALE_LABELS = { 1: 'export.scale1', 2: 'export.scale2', 4: 'export.scale4' } as const
@@ -99,7 +108,7 @@ export function ExportDialog({
 	onClose,
 }: ExportDialogProps) {
 	const dialog = useRef<HTMLDialogElement>(null)
-	const [choices, setChoices] = useState<Choices>(initial)
+	const [choices, setChoices] = useState<DialogChoices>(initial)
 	const [busy, setBusy] = useState(false)
 	// Which pages are exported, not how: never one of the choices the document records (change
 	// `pages-export`, design D5), unchecked every time the dialog opens.
@@ -108,7 +117,7 @@ export function ExportDialog({
 	// user pressed Export; cleared by a change of the format, the scale or the checkbox.
 	const [pageTooLarge, setPageTooLarge] = useState<string | null>(null)
 	// The scope and the frame chosen: never recorded (design D12 of `frames`).
-	const [scope, setScope] = useState<'page' | 'selection' | 'frame'>('page')
+	const [scope, setScope] = useState<DialogScope>('page')
 	const [frameId, setFrameId] = useState<string | null>(null)
 	const started = useRef<Choices>(initial)
 	const busyRef = useRef(false)
@@ -158,7 +167,7 @@ export function ExportDialog({
 				? chosenFrame.box
 				: box
 	const size = pixelSize(scopeBox, choices.scale)
-	const chooseScope = (next: 'page' | 'selection' | 'frame') => {
+	const chooseScope = (next: DialogScope) => {
 		setPageTooLarge(null)
 		setScope(next)
 		if (next !== 'page') setAllPages(false)
@@ -167,10 +176,18 @@ export function ExportDialog({
 	}
 	const tooLarge = choices.format === 'png' && checkSize(size) === 'tooLarge'
 
-	const change = (patch: Partial<Choices>) => {
+	const change = (patch: Partial<DialogChoices>) => {
 		if (patch.format !== undefined || patch.scale !== undefined) setPageTooLarge(null)
+		// A PDF exports one file of its scope: never every page (change `presentation-pdf`, D6).
+		if (patch.format === 'pdf') setAllPages(false)
+		// The Presentation scope is a PDF's alone: another format goes back to the whole drawing.
+		if (patch.format !== undefined && patch.format !== 'pdf' && scope === 'presentation')
+			setScope('page')
 		setChoices((c) => ({ ...c, ...patch }))
 	}
+	// The PDF format is shown disabled where the host cannot print one, with a tooltip on its label
+	// (a disabled input takes no pointer event).
+	const pdfTip = useTooltip(t('export.pdfNeedsDesktop'))
 	const close = () => dialog.current?.close()
 
 	const confirm = async () => {
@@ -181,8 +198,11 @@ export function ExportDialog({
 				? { type: 'frame', frameId: chosenFrame.id }
 				: scope === 'selection'
 					? { type: 'selection' }
-					: { type: 'page' }
-		const answer = await onConfirm(choices, started.current, allPages && scope === 'page', chosen)
+					: scope === 'presentation'
+						? { type: 'presentation' }
+						: { type: 'page' }
+		const every = allPages && scope === 'page' && choices.format !== 'pdf'
+		const answer = await onConfirm(choices, started.current, every, chosen)
 		busyRef.current = false
 		setBusy(false)
 		if (typeof answer === 'object') setPageTooLarge(answer.tooLargePage)
@@ -259,7 +279,8 @@ export function ExportDialog({
 									checked={scope === value}
 									disabled={
 										(value === 'selection' && info.selectionBox === null) ||
-										(value === 'frame' && info.frames.length === 0)
+										(value === 'frame' && info.frames.length === 0) ||
+										(value === 'presentation' && (choices.format !== 'pdf' || info.slides === 0))
 									}
 									data-testid={`export-scope-${value}`}
 									onChange={() => chooseScope(value)}
@@ -289,19 +310,28 @@ export function ExportDialog({
 				<fieldset className="export-field" disabled={busy} data-testid="export-format">
 					<legend className="export-label">{t('export.format')}</legend>
 					<div className="export-options" role="radiogroup" aria-label={t('export.format')}>
-						{FORMATS.map(({ format, label }) => (
-							<label key={format} className="export-option">
-								<input
-									type="radio"
-									name="export-format"
-									value={format}
-									checked={choices.format === format}
-									data-testid={`export-format-${format}`}
-									onChange={() => change({ format })}
-								/>
-								{t(label)}
-							</label>
-						))}
+						{FORMATS.map(({ format, label }) => {
+							const unavailable = format === 'pdf' && !info.pdf
+							return (
+								<label
+									key={format}
+									className="export-option"
+									{...(unavailable ? pdfTip.handlers : {})}
+								>
+									<input
+										type="radio"
+										name="export-format"
+										value={format}
+										checked={choices.format === format}
+										disabled={unavailable}
+										data-testid={`export-format-${format}`}
+										onChange={() => change({ format })}
+									/>
+									{t(label)}
+								</label>
+							)
+						})}
+						{!info.pdf && pdfTip.tooltip}
 					</div>
 				</fieldset>
 				{choices.format === 'png' && (
@@ -332,7 +362,7 @@ export function ExportDialog({
 						type="checkbox"
 						checked={allPages}
 						data-testid="export-all-pages"
-						disabled={busy || scope !== 'page'}
+						disabled={busy || scope !== 'page' || choices.format === 'pdf'}
 						onChange={(event) => {
 							setPageTooLarge(null)
 							setAllPages(event.target.checked)
