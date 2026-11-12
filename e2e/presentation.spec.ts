@@ -18,6 +18,7 @@ import {
 	presentationButton,
 	presentationClose,
 	presentationEmpty,
+	presentationLive,
 	presentationPanel,
 	pressedTools,
 	readCamera,
@@ -25,10 +26,13 @@ import {
 	readShape,
 	readShapes,
 	readSlides,
+	redo,
 	saveFile,
 	seed,
 	selectedIds,
+	sequenceNames,
 	setCamera,
+	slideButton,
 	slideList,
 	slideNames,
 	slideRow,
@@ -316,5 +320,82 @@ test.describe('A click on a slide goes to it', () => {
 			1,
 		)
 		await expect(second).toBeFocused()
+	})
+})
+
+/** The frames "A", "B" and "C" on one page, in that order. */
+function abc(): Document {
+	return {
+		nextId: 100,
+		settings: FREE,
+		shapes: [slide('A', 100, 100, 'A'), slide('B', 500, 100, 'B'), slide('C', 900, 100, 'C')],
+	}
+}
+
+const tooltip = (page: import('@playwright/test').Page) => page.getByRole('tooltip')
+
+test.describe('Move up and Move down reorder the sequence', () => {
+	test('Move up and Move down', async ({ page }) => {
+		await seed(page, abc())
+		await openPanel(page)
+		await slideButton(page, 'C', 'up').click()
+		expect(await sequenceNames(page)).toEqual(['A', 'C', 'B'])
+		await expect.poll(() => slideNames(page)).toEqual(['A', 'C', 'B'])
+		await slideButton(page, 'A', 'down').click()
+		expect(await sequenceNames(page)).toEqual(['C', 'A', 'B'])
+		await expect.poll(() => slideNames(page)).toEqual(['C', 'A', 'B'])
+	})
+
+	test('Move up and Move down are disabled at the ends of the sequence', async ({ page }) => {
+		await seed(page, abc())
+		await openPanel(page)
+		const before = await readHistory(page)
+		const up = slideButton(page, 'A', 'up')
+		const down = slideButton(page, 'C', 'down')
+		await expect(up).toHaveAttribute('aria-disabled', 'true')
+		await expect(down).toHaveAttribute('aria-disabled', 'true')
+		await up.hover()
+		await expect(tooltip(page)).toHaveText('Already the first slide')
+		await up.click()
+		await down.hover()
+		await expect(tooltip(page)).toHaveText('Already the last slide')
+		await down.click()
+		expect(await sequenceNames(page)).toEqual(['A', 'B', 'C'])
+		expect(await readHistory(page)).toEqual(before)
+		await expect(slideButton(page, 'B', 'up')).not.toHaveAttribute('aria-disabled', 'true')
+	})
+
+	test('A reorder by the buttons is one undo step', async ({ page }) => {
+		await seed(page, abc())
+		await openPanel(page)
+		await slideButton(page, 'C', 'up').click()
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect(await sequenceNames(page)).toEqual(['A', 'B', 'C'])
+		await expect.poll(() => slideNames(page)).toEqual(['A', 'B', 'C'])
+		await redo(page)
+		expect(await sequenceNames(page)).toEqual(['A', 'C', 'B'])
+		await expect.poll(() => slideNames(page)).toEqual(['A', 'C', 'B'])
+	})
+
+	test('The focus follows the moved slide', async ({ page }) => {
+		await seed(page, abc())
+		await openPanel(page)
+		await slideButton(page, 'C', 'up').focus()
+		await page.keyboard.press('Enter')
+		await page.keyboard.press('Enter')
+		expect(await sequenceNames(page)).toEqual(['C', 'A', 'B'])
+		await expect(slideButton(page, 'C', 'up')).toBeFocused()
+		await expect(slideButton(page, 'C', 'up')).toHaveAttribute('aria-disabled', 'true')
+	})
+})
+
+test.describe('A reorder is announced', () => {
+	test('A reorder is announced', async ({ page }) => {
+		await seed(page, abc())
+		await openPanel(page)
+		await expect(presentationLive(page)).toHaveAttribute('aria-live', 'polite')
+		await slideButton(page, 'C', 'up').click()
+		await expect(presentationLive(page)).toHaveText('\u201cC\u201d is now at position 2 of 3')
 	})
 })
