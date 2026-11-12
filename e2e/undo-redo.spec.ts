@@ -54,6 +54,7 @@ import {
 	pasteText,
 	png200x100,
 	postIt,
+	presentShortcut,
 	press,
 	pressBehaviorSwitch,
 	pressEscape,
@@ -64,6 +65,7 @@ import {
 	readDocument,
 	readGuides,
 	readHistory,
+	readPresentation,
 	readSequence,
 	readShape,
 	readShapes,
@@ -3595,5 +3597,92 @@ test.describe('The order of the slides follows undo and redo', () => {
 		expect(await readSequence(page)).toEqual(['A', 'C'])
 		expect(await currentPage(page)).toBe('page-0')
 		expect(await readCamera(page)).toEqual(camera)
+	})
+})
+
+/** A frame "A" of 1280 by 720 at the origin and a Crew bar "K" inside it, the transition cut. */
+function slideAndBar(): Document {
+	return {
+		nextId: 100,
+		settings: { nonOverlap: true, guides: false, transition: 'cut' },
+		shapes: [frame({ id: 'A', x: 0, y: 0, name: 'A' }), bar('K', undefined, 100, 300, 300, 44)],
+	}
+}
+
+/** Moves the Crew bar "K" down by 100 with a drag: one undo step. */
+async function moveBar(page: Page): Promise<void> {
+	await setCamera(page, { x: 0, y: 0, zoom: 1 })
+	await drag(page, { x: 250, y: 322 }, { x: 250, y: 422 })
+	expect((await readShape(page, 'K')).y).toBe(400)
+}
+
+/** Starts the presentation with its shortcut and waits until it runs. */
+async function present(page: Page): Promise<void> {
+	await presentShortcut(page)
+	await expect.poll(async () => (await readPresentation(page)).running).toBe(true)
+}
+
+test.describe('A presentation leaves the history alone', () => {
+	test('Undo is disabled during a presentation', async ({ page }) => {
+		await seed(page, slideAndBar())
+		await moveBar(page)
+		const history = await readHistory(page)
+		await present(page)
+		await undo(page)
+		expect((await readPresentation(page)).running).toBe(true)
+		await page.keyboard.press('Escape')
+		expect((await readShape(page, 'K')).y).toBe(400)
+		expect(await readHistory(page)).toEqual(history)
+	})
+
+	test('Redo is disabled during a presentation', async ({ page }) => {
+		await seed(page, slideAndBar())
+		await moveBar(page)
+		await undo(page)
+		expect((await readShape(page, 'K')).y).toBe(300)
+		const history = await readHistory(page)
+		await present(page)
+		await redo(page)
+		await redoCtrlY(page)
+		await page.keyboard.press('Escape')
+		expect((await readShape(page, 'K')).y).toBe(300)
+		expect(await readHistory(page)).toEqual(history)
+	})
+
+	test('A presentation adds no step and marks nothing', async ({ page }) => {
+		await seed(
+			page,
+			paged(
+				[frame({ id: 'A', x: 0, y: 0, name: 'A' }), bar('K', undefined, 100, 300, 300, 44)],
+				[{ id: 'page-5', name: 'Page 2', shapes: [frame({ id: 'B', x: 0, y: 0, name: 'B' })] }],
+				{ settings: { nonOverlap: true, guides: false, transition: 'cut' } },
+			),
+		)
+		await moveBar(page)
+		await saveFile(page)
+		expect(await page.title()).toBe('TimeToUnfix')
+		const history = await readHistory(page)
+		await present(page)
+		await page.keyboard.press('End')
+		await expect.poll(async () => (await readPresentation(page)).slideId).toBe('B')
+		await page.keyboard.press('h')
+		await page.mouse.move(400, 300)
+		await page.mouse.down()
+		await page.mouse.move(600, 300, { steps: 5 })
+		await page.mouse.up()
+		expect((await readPresentation(page)).strokes).toBe(1)
+		await page.keyboard.press('e')
+		await page.keyboard.press('Escape')
+		expect(await readHistory(page)).toEqual(history)
+		expect(await page.title()).toBe('TimeToUnfix')
+	})
+
+	test('Undo works again after a presentation', async ({ page }) => {
+		await seed(page, slideAndBar())
+		await moveBar(page)
+		await present(page)
+		await page.keyboard.press('Escape')
+		await undo(page)
+		expect((await readShape(page, 'K')).y).toBe(300)
 	})
 })
