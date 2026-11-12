@@ -214,6 +214,10 @@ export function registerIpc(shellState: Shell): void {
 		return { name: basename(target) }
 	})
 
+	handle(CHANNELS.exportPdf, () => {
+		throw new Error('not implemented')
+	})
+
 	// The export of all pages (change `pages-export`, design D3): the folder chooser of the system,
 	// attached to the window, then every file written into the chosen folder, in order, replacing a
 	// file of the same name. A failed write stops there and is answered by its name. The page gets

@@ -8,6 +8,8 @@ import { stubOpenExternal } from './helpers/external'
 
 /** The functions the preload hands the page (`window.ttufx`): those of the host adapter, nothing else. */
 const API = [
+	// The PDF export (change `presentation-pdf`, design D2).
+	'exportPdf',
 	'initialFile',
 	'newWindow',
 	// The menu commands that have no key (change `language-menu`, design D1).
