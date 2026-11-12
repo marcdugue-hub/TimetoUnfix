@@ -2706,9 +2706,13 @@ export class BoardGateway {
 			this.openLinkAt(e)
 			e.preventDefault()
 			// The press does not move the focus (it is prevented above): a button that had it
-			// gives it back, so that Enter and Space go to the board again and not to the button.
+			// gives it back, so that Enter and Space go to the board again and not to the button. So
+			// does a row of the Presentation panel, so that Escape keeps its role on the board.
 			const active = document.activeElement
-			if (active instanceof HTMLElement && active.closest('button, [role="menuitemradio"]'))
+			if (
+				active instanceof HTMLElement &&
+				active.closest('button, [role="menuitemradio"], .presentation-panel')
+			)
 				active.blur()
 			this.pressed = true
 			root.setPointerCapture(e.pointerId)
