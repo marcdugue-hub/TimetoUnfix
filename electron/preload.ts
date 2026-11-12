@@ -18,6 +18,7 @@ const CHANNELS = {
 	command: 'ttufx:command',
 	setFullScreen: 'ttufx:set-full-screen',
 	fullScreenLeft: 'ttufx:full-screen-left',
+	exportPdf: 'ttufx:export-pdf',
 }
 
 /**
@@ -39,6 +40,9 @@ contextBridge.exposeInMainWorld(
 			ipcRenderer.invoke(CHANNELS.saveExport, file, format),
 		saveExports: (files: unknown, format: unknown): Promise<unknown> =>
 			ipcRenderer.invoke(CHANNELS.saveExports, files, format),
+		exportPdf: (_pages: unknown, _name: unknown): Promise<unknown> => {
+			throw new Error('not implemented')
+		},
 		openInNewWindow: (file: unknown): Promise<unknown> =>
 			ipcRenderer.invoke(CHANNELS.openInNewWindow, file),
 		newWindow: (): Promise<unknown> => ipcRenderer.invoke(CHANNELS.newWindow),

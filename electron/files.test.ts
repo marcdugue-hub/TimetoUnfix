@@ -159,3 +159,10 @@ describe('writeAtomic on the real file system', () => {
 		expect(readdirSync(dir)).toEqual(['plan.ttufx'])
 	})
 })
+
+describe('A PDF is printed by the shell from the pages the page built', () => {
+	it('Desktop: a PDF name without the extension gets it', () => {
+		expect(withExportExtension('/home/me/slides', 'pdf')).toBe('/home/me/slides.pdf')
+		expect(withExportExtension('/home/me/slides.PDF', 'pdf')).toBe('/home/me/slides.PDF')
+	})
+})

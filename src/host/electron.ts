@@ -4,6 +4,7 @@ import {
 	type HostAdapter,
 	type HostFile,
 	type HostImage,
+	type PdfPage,
 	parseHostCommand,
 	type SavedFile,
 	type SaveMode,
@@ -37,6 +38,7 @@ export interface TtufxApi {
 	onCommand(listener: (payload: unknown) => void): () => void
 	setFullScreen(on: boolean): Promise<boolean>
 	onFullScreenLeft(listener: (...args: unknown[]) => void): () => void
+	exportPdf(pages: PdfPage[], name: string): Promise<SavedFile | null>
 }
 
 declare global {
@@ -62,6 +64,9 @@ export function electronHost(api: TtufxApi | undefined = window.ttufx): HostAdap
 		saveFile: (file, mode) => api.saveFile(file, mode),
 		saveExport: (file, format) => api.saveExport(file, format),
 		saveExports: (files, format) => api.saveExports(files, format),
+		exportPdf: () => {
+			throw new Error('not implemented')
+		},
 		openInNewWindow: (file) => api.openInNewWindow(file),
 		newWindow: () => api.newWindow(),
 		initialFile: () => {

@@ -40,6 +40,7 @@ describe('A menu command with no key reaches the page through a typed command ch
 		expect(Object.isFrozen(fake.exposed)).toBe(true)
 		expect(typeof fake.exposed.onCommand).toBe('function')
 		expect(Object.keys(fake.exposed).sort()).toEqual([
+			'exportPdf',
 			'initialFile',
 			'newWindow',
 			'onCommand',
@@ -137,5 +138,20 @@ describe('The window goes full screen for a presentation', () => {
 		const count = fake.on.length
 		expect(() => onFullScreenLeft('no')()).not.toThrow()
 		expect(fake.on.length).toBe(count)
+	})
+})
+
+describe('A PDF is printed by the shell from the pages the page built', () => {
+	beforeAll(async () => {
+		await import('./preload')
+	})
+
+	it('The sender of a PDF export is checked', async () => {
+		// The preload forwards the call as it comes; the shell checks the sender and the arguments.
+		const exportPdf = fake.exposed.exportPdf as (pages: unknown, name: unknown) => unknown
+		expect(typeof exportPdf).toBe('function')
+		const pages = [{ svg: '<svg/>', width: 960, height: 540 }]
+		await exportPdf(pages, 'Plan.pdf')
+		expect(ipcRenderer.invoke).toHaveBeenLastCalledWith('ttufx:export-pdf', pages, 'Plan.pdf')
 	})
 })

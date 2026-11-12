@@ -23,6 +23,7 @@ function fakeApi(overrides: Partial<TtufxApi> = {}): TtufxApi {
 		onCommand: vi.fn(() => () => undefined),
 		setFullScreen: vi.fn(async () => false),
 		onFullScreenLeft: vi.fn(() => () => undefined),
+		exportPdf: vi.fn(async (_pages, name: string) => ({ name })),
 		...overrides,
 	}
 }
@@ -301,6 +302,22 @@ describe('Electron host', () => {
 			expect(listener).toHaveBeenCalledExactlyOnceWith()
 			stop()
 			expect(remove).toHaveBeenCalledOnce()
+		})
+	})
+
+	describe('A PDF is printed by the shell from the pages the page built', () => {
+		it('Desktop: the shell prints one page per page given', async () => {
+			const pages = [
+				{ svg: '<svg>First</svg>', width: 960, height: 540 },
+				{ svg: '<svg>Second</svg>', width: 960, height: 540 },
+			]
+			const api = fakeApi()
+			expect(await electronHost(api).exportPdf?.(pages, 'Plan.pdf')).toEqual({ name: 'Plan.pdf' })
+			expect(api.exportPdf).toHaveBeenCalledExactlyOnceWith(pages, 'Plan.pdf')
+			const canceled = fakeApi({ exportPdf: vi.fn(async () => null) })
+			expect(await electronHost(canceled).exportPdf?.(pages, 'Plan.pdf')).toBeNull()
+			const failed = fakeApi({ exportPdf: vi.fn(async () => Promise.reject(new Error('disk'))) })
+			await expect(electronHost(failed).exportPdf?.(pages, 'Plan.pdf')).rejects.toThrow('disk')
 		})
 	})
 })

@@ -19,6 +19,7 @@ export const CHANNELS = {
 	command: 'ttufx:command',
 	setFullScreen: 'ttufx:set-full-screen',
 	fullScreenLeft: 'ttufx:full-screen-left',
+	exportPdf: 'ttufx:export-pdf',
 }
 
 /** The largest file that crosses the bridge, either way. IPC copies it, so the limit is a bound. */
@@ -247,4 +248,24 @@ export function applyFullScreen(
 	const was = window.isFullScreen()
 	window.setFullScreen(raw)
 	return was
+}
+
+/** A page of a PDF as the page gives it: an SVG document as text and its size in points. */
+export interface PdfPage {
+	svg: string
+	width: number
+	height: number
+}
+
+export interface ParsedPdfExport {
+	pages: PdfPage[]
+	name: string
+}
+
+export function parsePdfExport(
+	_rawPages: unknown,
+	_rawName: unknown,
+	_maxBytes: number = MAX_EXPORT_BYTES,
+): ParsedPdfExport | null {
+	throw new Error('not implemented')
 }

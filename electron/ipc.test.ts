@@ -16,6 +16,7 @@ import {
 	parseLanguage,
 	parseMode,
 	parseModified,
+	parsePdfExport,
 	parseRef,
 	parseTitle,
 	parseUrl,
@@ -326,6 +327,10 @@ describe('The channels of the preload and of the shell', () => {
 		expect(CHANNELS.saveExport).toBe('ttufx:save-export')
 	})
 
+	it('has a channel for the PDF export', () => {
+		expect(CHANNELS.exportPdf).toBe('ttufx:export-pdf')
+	})
+
 	it('has a channel for the export of all pages', () => {
 		expect(CHANNELS.saveExports).toBe('ttufx:save-exports')
 	})
@@ -533,5 +538,55 @@ describe('sendCommand', () => {
 		expect(() => sendCommand(null, { name: 'setLanguage', language: 'en' })).not.toThrow()
 		expect(() => sendCommand(undefined, { name: 'setLanguage', language: 'en' })).not.toThrow()
 		expect(send).not.toHaveBeenCalled()
+	})
+})
+
+describe('A PDF is printed by the shell from the pages the page built', () => {
+	const page = (svg: unknown = '<svg/>', width: unknown = 960, height: unknown = 540) => ({
+		svg,
+		width,
+		height,
+	})
+
+	it('A malformed PDF export is refused', () => {
+		// Two pages of 960 by 540 and a PDF name: accepted, with anything else about a page dropped.
+		expect(
+			parsePdfExport([{ ...page('<svg>1</svg>'), path: '/etc' }, page('<svg>2</svg>')], 'Plan.pdf'),
+		).toEqual({
+			pages: [
+				{ svg: '<svg>1</svg>', width: 960, height: 540 },
+				{ svg: '<svg>2</svg>', width: 960, height: 540 },
+			],
+			name: 'Plan.pdf',
+		})
+		expect(parsePdfExport([page('<svg/>', 14_400, 0.5)], 'a.PDF')).not.toBeNull()
+		// The list: empty, not a list, more than 1 000 pages.
+		expect(parsePdfExport([], 'Plan.pdf')).toBeNull()
+		for (const v of [null, undefined, 'x', 5, {}, page()]) {
+			expect(parsePdfExport(v, 'Plan.pdf'), String(v)).toBeNull()
+		}
+		const many = (n: number) => Array.from({ length: n }, () => page())
+		expect(parsePdfExport(many(1000), 'Plan.pdf')?.pages).toHaveLength(1000)
+		expect(parsePdfExport(many(1001), 'Plan.pdf')).toBeNull()
+		// A page: not an object, an SVG that is not a text, a size that is not in (0, 14 400].
+		for (const bad of [null, 'svg', 5, [page()]]) {
+			expect(parsePdfExport([bad], 'Plan.pdf'), String(bad)).toBeNull()
+		}
+		for (const svg of [5, null, undefined, new Uint8Array([1])]) {
+			expect(parsePdfExport([page(svg)], 'Plan.pdf'), String(svg)).toBeNull()
+		}
+		for (const size of [0, -5, 20_000, 14_400.5, Number.NaN, Number.POSITIVE_INFINITY, '960']) {
+			expect(parsePdfExport([page('<svg/>', size, 540)], 'Plan.pdf'), String(size)).toBeNull()
+			expect(parsePdfExport([page('<svg/>', 960, size)], 'Plan.pdf'), String(size)).toBeNull()
+		}
+		// The name: a file name alone that ends with .pdf.
+		for (const name of ['x/Plan.pdf', 'x\\Plan.pdf', 'a\0.pdf', 'Plan.svg', 'Plan', '', 5, null]) {
+			expect(parsePdfExport([page()], name), String(name)).toBeNull()
+		}
+		expect(parsePdfExport([page()], `${'a'.repeat(252)}.pdf`)).toBeNull()
+		// The SVG texts: at most the byte limit in all, counted in UTF-8.
+		expect(parsePdfExport([page('12345678')], 'a.pdf', 8)).not.toBeNull()
+		expect(parsePdfExport([page('1234'), page('12345')], 'a.pdf', 8)).toBeNull()
+		expect(parsePdfExport([page('ééééé')], 'a.pdf', 8)).toBeNull()
 	})
 })
