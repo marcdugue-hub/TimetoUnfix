@@ -91,8 +91,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 18. The command channel in the page (desktop-shell: "A menu command with no key reaches the page through a typed command channel")
 
-- [ ] 18.1 Write the failing Playwright tests in `e2e/pages-ui.spec.ts`, under the existing `test.describe('A menu command with no key reaches the page through a typed command channel')` that uses the stub host: `› A valid present command is applied`, `› The channel is silent during a presentation`, and the edited `› An unknown command is ignored` (adds the present command with `last`, a number, nothing and an extra field; edited with the same intention: the spec added a command). Run `npx playwright test e2e/pages-ui.spec.ts --project=chromium -g "typed command channel"`; expected failure: the step-page command switches the page during the presentation (assertion); the valid present command passes from group 7 (a guard, say so).
-- [ ] 18.2 Implement the drop of every command while the presentation runs (design D6). Verify the command of 18.1.
+- [x] 18.1 Write the failing Playwright tests in `e2e/pages-ui.spec.ts`, under the existing `test.describe('A menu command with no key reaches the page through a typed command channel')` that uses the stub host: `› A valid present command is applied`, `› The channel is silent during a presentation`, and the edited `› An unknown command is ignored` (adds the present command with `last`, a number, nothing and an extra field; edited with the same intention: the spec added a command). Run `npx playwright test e2e/pages-ui.spec.ts --project=chromium -g "typed command channel"`; expected failure: the step-page command switches the page during the presentation (assertion); the valid present command passes from group 7 (a guard, say so).
+- [x] 18.2 Implement the drop of every command while the presentation runs (design D6). Verify the command of 18.1.
 
 ## 19. The View menu and the desktop app (desktop-shell: "The View menu starts the presentation", "The window goes full screen for a presentation"; undo-redo)
 
