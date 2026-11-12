@@ -342,7 +342,7 @@ test.describe('The presentation shows the slide alone, full screen (web build)',
 
 /** Selects the frame `id` with a press on its name, and starts the presentation from here. */
 async function presentFrom(page: Page, id: string): Promise<void> {
-	await setCamera(page, { x: 0, y: -400, zoom: 0.25 })
+	await setCamera(page, { x: 0, y: -2000, zoom: 0.1 })
 	const name = await frameNameCenter(page, id)
 	await page.mouse.click(name.x, name.y)
 	expect(await selectedIds(page)).toEqual([id])
