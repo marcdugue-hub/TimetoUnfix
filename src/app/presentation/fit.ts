@@ -1,3 +1,5 @@
+import { ZOOM_MAX, ZOOM_MIN } from '../zoom'
+
 /**
  * The camera that frames a slide in the visible part of the board (change `presentation-sequence`,
  * design D7). A pure function, so that the arithmetic is tested without a browser.
@@ -18,15 +20,29 @@ export interface SlideCamera {
 	zoom: number
 }
 
+/** The margin around a framed slide, in screen pixels; the zoom keeps its bounds (`zoom.ts`). */
+const MARGIN = 24
+
 /**
- * Stub (presentation-sequence, task 13.1): the camera of a slide, not computed yet.
- * `frame` is in document units, `board` the size of the board and `visible` the part of it that
- * the palette, the top bar, the panel and the zoom controls leave, in screen pixels of the board.
+ * The camera of a slide (design D7): the frame centred in the visible part of the board, at the
+ * largest zoom at which it fits there with 24 screen pixels on each side, within the bounds of the
+ * zoom. `frame` is in document units, `board` the size of the board and `visible` the part of it
+ * that the palette, the top bar, the panel and the zoom controls leave, in screen pixels of the
+ * board. The document point it gives is the one at the centre of the board.
  */
 export function slideCamera(
-	_frame: Box,
-	_board: { w: number; h: number },
-	_visible: Box,
+	frame: Box,
+	board: { w: number; h: number },
+	visible: Box,
 ): SlideCamera {
-	return { centerX: 0, centerY: 0, zoom: 1 }
+	const fit = Math.min((visible.w - 2 * MARGIN) / frame.w, (visible.h - 2 * MARGIN) / frame.h)
+	const zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, fit))
+	// The centre of the visible part is this far from the centre of the board, in screen pixels.
+	const dx = visible.x + visible.w / 2 - board.w / 2
+	const dy = visible.y + visible.h / 2 - board.h / 2
+	return {
+		centerX: frame.x + frame.w / 2 - dx / zoom,
+		centerY: frame.y + frame.h / 2 - dy / zoom,
+		zoom,
+	}
 }

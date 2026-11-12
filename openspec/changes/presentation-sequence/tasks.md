@@ -63,8 +63,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 13. Going to a slide (presentation: "A click on a slide goes to it")
 
-- [ ] 13.1 Write the failing Vitest tests in a new `src/app/presentation/fit.test.ts`: `A click on a slide goes to it › The frame is centred in the visible part`, `› The frame fills the visible part less the margin on one axis`, `› The zoom stays within its bounds`. Stub in the same Red commit: `slideCamera()` in `src/app/presentation/fit.ts` returning the camera unchanged (design D7). Run `npx vitest run src/app/presentation/fit.test.ts`; expected failure: the returned centre and zoom are not the expected ones (assertions).
-- [ ] 13.2 Implement `slideCamera` of design D7. Verify the command of 13.1, `npm run test:unit`.
+- [x] 13.1 Write the failing Vitest tests in a new `src/app/presentation/fit.test.ts`: `A click on a slide goes to it › The frame is centred in the visible part`, `› The frame fills the visible part less the margin on one axis`, `› The zoom stays within its bounds`. Stub in the same Red commit: `slideCamera()` in `src/app/presentation/fit.ts` returning the camera unchanged (design D7). Run `npx vitest run src/app/presentation/fit.test.ts`; expected failure: the returned centre and zoom are not the expected ones (assertions).
+- [x] 13.2 Implement `slideCamera` of design D7. Verify the command of 13.1, `npm run test:unit`.
 - [ ] 13.3 Write the failing Playwright tests in `e2e/presentation.spec.ts`: `A click on a slide goes to it › Clicking a slide switches page and frames it`, `› Going to a slide is not an undo step`, `› A slide is reached with the keyboard`. Run `npx playwright test e2e/presentation.spec.ts --project=chromium -g "goes to it"`; expected failure: the current page does not change on a click (assertion).
 - [ ] 13.4 Implement the go-to of design D7 and D8 (click, Enter, Space on a row; the measure of the visible part; `SwitchPage` then `SetCamera` through the gateway). Verify the command of 13.3, `npx playwright test e2e/pages.spec.ts e2e/zoom-controls.spec.ts --project=chromium`.
 
