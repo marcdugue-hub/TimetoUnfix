@@ -21,7 +21,7 @@
     {
       "type": "setTool",
       "kind": "frame",
-      "t": 9458.5
+      "t": 6035.200000047684
     },
     {
       "type": "pointerDown",
@@ -35,7 +35,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 9554.800000011921
+      "t": 6094.200000047684
     },
     {
       "type": "pointerMove",
@@ -48,7 +48,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 9572.90000000596
+      "t": 6111.200000047684
     },
     {
       "type": "nameExtent",
@@ -56,7 +56,7 @@
       "name": "Frame 1",
       "width": 44.296875,
       "height": 15,
-      "t": 9576.700000017881
+      "t": 6124.200000047684
     },
     {
       "type": "pointerMove",
@@ -69,7 +69,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 9651.800000011921
+      "t": 6136.100000023842
     },
     {
       "type": "pointerMove",
@@ -82,7 +82,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 9664.800000011921
+      "t": 6147.200000047684
     },
     {
       "type": "pointerMove",
@@ -95,7 +95,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 9681.09999999404
+      "t": 6167.700000047684
     },
     {
       "type": "pointerMove",
@@ -108,7 +108,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 9694
+      "t": 6182.800000011921
     },
     {
       "type": "pointerMove",
@@ -121,7 +121,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 9708.200000017881
+      "t": 6200.800000011921
     },
     {
       "type": "pointerMove",
@@ -134,7 +134,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 9716
+      "t": 6210.900000035763
     },
     {
       "type": "pointerMove",
@@ -147,7 +147,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 9729.300000011921
+      "t": 6225.800000011921
     },
     {
       "type": "pointerMove",
@@ -160,7 +160,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 9746.200000017881
+      "t": 6242.800000011921
     },
     {
       "type": "pointerMove",
@@ -173,7 +173,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 9762.40000000596
+      "t": 6259.100000023842
     },
     {
       "type": "pointerMove",
@@ -186,7 +186,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 9779.09999999404
+      "t": 6274.700000047684
     },
     {
       "type": "pointerMove",
@@ -199,7 +199,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 9796.300000011921
+      "t": 6291.5
     },
     {
       "type": "pointerUp",
@@ -213,12 +213,12 @@
         "meta": false,
         "accel": false
       },
-      "t": 9815.09999999404
+      "t": 6311.600000023842
     },
     {
       "type": "setTool",
       "kind": "frame",
-      "t": 9861.5
+      "t": 6356.900000035763
     },
     {
       "type": "pointerDown",
@@ -232,7 +232,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 9893.5
+      "t": 6374.900000035763
     },
     {
       "type": "pointerMove",
@@ -245,7 +245,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 9903.40000000596
+      "t": 6381.800000011921
     },
     {
       "type": "nameExtent",
@@ -253,7 +253,7 @@
       "name": "Frame 2",
       "width": 45.984375,
       "height": 15,
-      "t": 9907.59999999404
+      "t": 6387.200000047684
     },
     {
       "type": "pointerMove",
@@ -266,7 +266,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 9920.700000017881
+      "t": 6391.600000023842
     },
     {
       "type": "pointerMove",
@@ -279,7 +279,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 9927.90000000596
+      "t": 6407.200000047684
     },
     {
       "type": "pointerMove",
@@ -292,7 +292,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 9945.300000011921
+      "t": 6424
     },
     {
       "type": "pointerMove",
@@ -305,7 +305,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 9961.200000017881
+      "t": 6441.600000023842
     },
     {
       "type": "pointerMove",
@@ -318,7 +318,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 9977.200000017881
+      "t": 6457
     },
     {
       "type": "pointerMove",
@@ -331,7 +331,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 9994.300000011921
+      "t": 6474.900000035763
     },
     {
       "type": "pointerMove",
@@ -344,7 +344,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 10014.200000017881
+      "t": 6490.5
     },
     {
       "type": "pointerMove",
@@ -357,7 +357,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 10028.59999999404
+      "t": 6508.900000035763
     },
     {
       "type": "pointerMove",
@@ -370,7 +370,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 10044.90000000596
+      "t": 6524.300000011921
     },
     {
       "type": "pointerMove",
@@ -383,7 +383,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 10063.200000017881
+      "t": 6542.600000023842
     },
     {
       "type": "pointerMove",
@@ -396,7 +396,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 10080.09999999404
+      "t": 6559.5
     },
     {
       "type": "pointerUp",
@@ -410,7 +410,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 10100.09999999404
+      "t": 6577
     },
     {
       "type": "pointerDown",
@@ -424,7 +424,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 10718.700000017881
+      "t": 7206.300000011921
     },
     {
       "type": "pointerUp",
@@ -438,7 +438,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 10718.700000017881
+      "t": 7206.5
     },
     {
       "type": "pointerDown",
@@ -452,7 +452,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 10767.200000017881
+      "t": 7274.400000035763
     },
     {
       "type": "pointerMove",
@@ -465,7 +465,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 10789.200000017881
+      "t": 7293.100000023842
     },
     {
       "type": "pointerMove",
@@ -478,7 +478,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 10802.200000017881
+      "t": 7316.100000023842
     },
     {
       "type": "pointerMove",
@@ -491,7 +491,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 10821.700000017881
+      "t": 7334
     },
     {
       "type": "pointerMove",
@@ -504,7 +504,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 10836.300000011921
+      "t": 7348.5
     },
     {
       "type": "pointerMove",
@@ -517,7 +517,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 10854.40000000596
+      "t": 7367.5
     },
     {
       "type": "pointerMove",
@@ -530,7 +530,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 10870.300000011921
+      "t": 7384
     },
     {
       "type": "pointerMove",
@@ -543,7 +543,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 10887.09999999404
+      "t": 7400.200000047684
     },
     {
       "type": "pointerMove",
@@ -556,7 +556,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 10896.700000017881
+      "t": 7411.5
     },
     {
       "type": "pointerMove",
@@ -569,7 +569,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 10910.800000011921
+      "t": 7425
     },
     {
       "type": "pointerMove",
@@ -582,7 +582,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 10928.200000017881
+      "t": 7441.200000047684
     },
     {
       "type": "pointerMove",
@@ -595,7 +595,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 10948.90000000596
+      "t": 7460.700000047684
     },
     {
       "type": "pointerMove",
@@ -608,7 +608,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 10962.59999999404
+      "t": 7476.100000023842
     },
     {
       "type": "pointerUp",
@@ -622,7 +622,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 10982.700000017881
+      "t": 7494.600000023842
     },
     {
       "type": "pointerDown",
@@ -636,7 +636,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 11612.800000011921
+      "t": 8136.800000011921
     },
     {
       "type": "pointerUp",
@@ -650,7 +650,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 11612.800000011921
+      "t": 8136.800000011921
     },
     {
       "type": "pointerDown",
@@ -664,7 +664,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 11637
+      "t": 8165.700000047684
     },
     {
       "type": "pointerMove",
@@ -677,7 +677,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 11648.59999999404
+      "t": 8174.400000035763
     },
     {
       "type": "pointerMove",
@@ -690,7 +690,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 11663.200000017881
+      "t": 8192.300000011921
     },
     {
       "type": "pointerMove",
@@ -703,7 +703,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 11677
+      "t": 8209.300000011921
     },
     {
       "type": "pointerMove",
@@ -716,7 +716,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 11695.200000017881
+      "t": 8235.400000035763
     },
     {
       "type": "pointerMove",
@@ -729,7 +729,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 11711.700000017881
+      "t": 8250
     },
     {
       "type": "pointerMove",
@@ -742,7 +742,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 11737.200000017881
+      "t": 8267.400000035763
     },
     {
       "type": "pointerMove",
@@ -755,7 +755,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 11753.800000011921
+      "t": 8284
     },
     {
       "type": "pointerMove",
@@ -768,7 +768,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 11770.40000000596
+      "t": 8301.600000023842
     },
     {
       "type": "pointerMove",
@@ -781,7 +781,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 11789.09999999404
+      "t": 8316.400000035763
     },
     {
       "type": "pointerMove",
@@ -794,7 +794,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 11804.800000011921
+      "t": 8332.400000035763
     },
     {
       "type": "pointerMove",
@@ -807,7 +807,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 11817.700000017881
+      "t": 8349.900000035763
     },
     {
       "type": "pointerMove",
@@ -820,7 +820,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 11835.700000017881
+      "t": 8365.300000011921
     },
     {
       "type": "pointerUp",
@@ -834,7 +834,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 11855.700000017881
+      "t": 8380.400000035763
     },
     {
       "type": "pointerDown",
@@ -848,7 +848,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 12498.300000011921
+      "t": 9002.200000047684
     },
     {
       "type": "pointerUp",
@@ -862,7 +862,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 12498.40000000596
+      "t": 9002.5
     },
     {
       "type": "pointerDown",
@@ -876,7 +876,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 12498.5
+      "t": 9002.5
     },
     {
       "type": "pointerUp",
@@ -890,13 +890,13 @@
         "meta": false,
         "accel": false
       },
-      "t": 12498.59999999404
+      "t": 9002.600000023842
     },
     {
       "type": "renameFrame",
       "id": "frame-1",
       "name": "Intro",
-      "t": 12543.200000017881
+      "t": 9039.400000035763
     },
     {
       "type": "nameExtent",
@@ -904,7 +904,7 @@
       "name": "Intro",
       "width": 26.0625,
       "height": 15,
-      "t": 12544.09999999404
+      "t": 9040.300000011921
     },
     {
       "type": "keyUp",
@@ -916,16 +916,16 @@
         "meta": false,
         "accel": false
       },
-      "t": 12548
+      "t": 9045.5
     },
     {
       "type": "setDocumentProperties",
-      "t": 12730.59999999404
+      "t": 9174.5
     },
     {
       "type": "setFrameRatio",
       "ratio": "4:3",
-      "t": 12731
+      "t": 9174.700000047684
     },
     {
       "type": "pointerDown",
@@ -939,7 +939,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 13394.59999999404
+      "t": 9812.300000011921
     },
     {
       "type": "pointerUp",
@@ -953,7 +953,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 13394.700000017881
+      "t": 9812.400000035763
     },
     {
       "type": "keyDown",
@@ -965,7 +965,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 13439.59999999404
+      "t": 9868.400000035763
     },
     {
       "type": "keyDown",
@@ -977,7 +977,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 13456.200000017881
+      "t": 9882.600000023842
     },
     {
       "type": "nameExtent",
@@ -985,7 +985,7 @@
       "name": "Frame 1",
       "width": 44.296875,
       "height": 15,
-      "t": 13459.300000011921
+      "t": 9884.900000035763
     },
     {
       "type": "keyUp",
@@ -997,7 +997,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 13473.59999999404
+      "t": 9897.300000011921
     },
     {
       "type": "keyUp",
@@ -1009,7 +1009,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 13487
+      "t": 9910.300000011921
     },
     {
       "type": "keyDown",
@@ -1021,7 +1021,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 13505.40000000596
+      "t": 9924.600000023842
     },
     {
       "type": "keyUp",
@@ -1033,7 +1033,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 13519.09999999404
+      "t": 9936.400000035763
     },
     {
       "type": "keyDown",
@@ -1045,7 +1045,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 13531.700000017881
+      "t": 9954.200000047684
     },
     {
       "type": "keyDown",
@@ -1057,7 +1057,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 13535.09999999404
+      "t": 9965.400000035763
     },
     {
       "type": "nameExtent",
@@ -1065,7 +1065,7 @@
       "name": "Frame 1",
       "width": 44.296875,
       "height": 15,
-      "t": 13536
+      "t": 9966.100000023842
     },
     {
       "type": "keyUp",
@@ -1077,7 +1077,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 13539.09999999404
+      "t": 9970.700000047684
     },
     {
       "type": "keyUp",
@@ -1089,7 +1089,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 13542.5
+      "t": 9973.400000035763
     },
     {
       "type": "keyDown",
@@ -1101,7 +1101,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 13554
+      "t": 9981.100000023842
     },
     {
       "type": "keyDown",
@@ -1113,7 +1113,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 13557
+      "t": 9984
     },
     {
       "type": "keyDown",
@@ -1125,7 +1125,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 13560.09999999404
+      "t": 9986.600000023842
     },
     {
       "type": "keyUp",
@@ -1137,7 +1137,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 13563.300000011921
+      "t": 9989.100000023842
     },
     {
       "type": "keyUp",
@@ -1149,7 +1149,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 13567
+      "t": 9991.5
     },
     {
       "type": "keyUp",
@@ -1161,7 +1161,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 13569.90000000596
+      "t": 9994.300000011921
     }
   ],
   "expected": {
@@ -1206,7 +1206,11 @@
       },
       "nextId": 3,
       "assets": [],
-      "language": "en"
+      "language": "en",
+      "presentation": [
+        "frame-0",
+        "frame-1"
+      ]
     },
     "history": {
       "undo": 7,
