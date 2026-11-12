@@ -104,6 +104,7 @@ test.describe('The Cards button opens the cards dialog', () => {
 		expect(ids).toEqual([
 			'palette-postIt',
 			'palette-text',
+			'palette-frame',
 			'palette-legend',
 			'palette-cards',
 			'palette-import-image',
@@ -112,8 +113,8 @@ test.describe('The Cards button opens the cards dialog', () => {
 		const shapeTiles = palette(page).locator(
 			'button[data-testid^="palette-"]:not([data-testid="palette-legend"]):not([data-testid="palette-cards"]):not([data-testid="palette-import-image"])',
 		)
-		// 32 shape tiles since `shapes-core` (spec `icon-toolbar` changed).
-		await expect(shapeTiles).toHaveCount(32)
+		// 33 shape tiles since `frames` (spec `icon-toolbar` changed: the Frame tile).
+		await expect(shapeTiles).toHaveCount(33)
 	})
 
 	test('The button opens the dialog', async ({ page }) => {
