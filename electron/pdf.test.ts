@@ -55,7 +55,8 @@ describe(REQ, () => {
 		expect(PRINT_OPTIONS).toEqual({
 			preferCSSPageSize: true,
 			printBackground: true,
-			margins: { marginType: 'none' },
+			// Electron 45 takes the margins in inches (`marginType` is gone): all four are 0.
+			margins: { top: 0, bottom: 0, left: 0, right: 0 },
 			displayHeaderFooter: false,
 		})
 	})
