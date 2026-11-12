@@ -43,8 +43,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 9. The presentation in the archive (document-file)
 
-- [ ] 9.1 Write the failing Rust tests in `crates/board-file/tests/codec.rs`: `the_presentation_is_written_at_the_top_level_and_in_no_page`, `saving_the_presentation_is_repeatable_whatever_the_current_page`, `the_readme_names_the_presentation`. Run `cargo test -p board-file --test codec -- presentation`; expected failure: the README does not name `presentation` (assertion); the two others pass from groups 2 and 3 (guards, say so).
-- [ ] 9.2 Implement: the line of the README of the archive. Verify the command of 9.1, `npm run test:core`.
+- [x] 9.1 Write the failing Rust tests in `crates/board-file/tests/codec.rs`: `the_presentation_is_written_at_the_top_level_and_in_no_page`, `saving_the_presentation_is_repeatable_whatever_the_current_page`, `the_readme_names_the_presentation`. Run `cargo test -p board-file --test codec -- presentation`; expected failure: the README does not name `presentation` (assertion); the two others pass from groups 2 and 3 (guards, say so).
+- [x] 9.2 Implement: the line of the README of the archive. Verify the command of 9.1, `npm run test:core`.
 
 ## 10. The Presentation button in the top bar (icon-toolbar: "The toolbar shows icons, not text", "The top bar holds a File group and a Display group")
 
