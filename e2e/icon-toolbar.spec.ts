@@ -741,7 +741,9 @@ test.describe('The Display group is one button that unfolds a panel of the behav
 	})
 
 	test('Keyboard focus unfolds the panel', async ({ page }) => {
-		await page.getByTestId('help-button').focus()
+		// Change `presentation-sequence`: the Presentation button now sits between Help and the
+		// settings button, so the Tab starts from it (design D10).
+		await presentationButton(page).focus()
 		await expect(behaviorPanel(page)).toBeHidden()
 		await page.keyboard.press('Tab')
 		await expect(behaviorButton(page)).toBeFocused()
