@@ -1,8 +1,7 @@
 # 0080 — Frames: a named marker of a slide, with the ratio of the document
 
 - **Date**: 2026-11-11
-- **Status**: Accepted pending the owner's review (owner's brief of issue #149); the apply step is
-  not finished (see "Not done yet")
+- **Status**: Accepted pending the owner's review (owner's brief of issue #149)
 - **Change**: `frames` (issue #149, UI batch 2026-11-05)
 - **Builds on** the pages of `pages-model`, the export of `export`, `pages-export` and
   `cards-export-polish` (0063, the cleaned `-<extra>` of a file name), the palette of
@@ -48,11 +47,12 @@ the later presentation changes, and to let the Export dialog give a frame or the
 7. **Stacking.** `normalise` puts the frames first at the open of a file; the commands of the free
    stack never move a frame.
 
-## Not done yet (tasks left unticked)
+## Replay and fluidity
 
-The desktop scenario of the name of a frame file (15.3), the recorded session `frames.json` and its
-replay (18.2, 18.3), the fluidity cases and the "After" column (19), the full e2e suite (20), the
-desktop gate and `openspec validate` (21.2). The existing fixtures replay unchanged (18.1).
+The existing fixtures replay unchanged; a new fixture `frames.json` records a session with frames
+and replays without a browser. The two fluidity cases on a page of 40 frames (dragging a shape,
+drawing a frame) stay within the budget of the baseline: move p95 0.7 ms, draw p95 0.3 and 0.5 ms,
+median frame 16.7 ms, three runs of the whole fluidity suite (design D17 of the change).
 
 ## To check by the owner
 

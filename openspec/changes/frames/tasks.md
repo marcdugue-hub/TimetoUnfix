@@ -109,5 +109,5 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 21. Docs and final checks
 
-- [ ] 21.1 Write `docs/decisions/0080-frames.md` (next free number; design D18) and its row in `docs/decisions/README.md`. Fill "Choices made during apply" in `design.md`. No edit under `unfix/`. Verify `npm run lint` and the decisions index lists 0080.
+- [x] 21.1 Write `docs/decisions/0080-frames.md` (next free number; design D18) and its row in `docs/decisions/README.md`. Fill "Choices made during apply" in `design.md`. No edit under `unfix/`. Verify `npm run lint` and the decisions index lists 0080.
 - [ ] 21.2 Final checks: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npm run test:e2e`, `TTUFX_PORT=5191 npx playwright test e2e/fluidity.spec.ts --project=chromium-fluidity --no-deps`, `npm run build && npm run build:electron && npm run test:desktop` (the gate runs with `--desktop`), `openspec validate frames --strict`. Verify all green and the history passes `tdd-check.sh`.
