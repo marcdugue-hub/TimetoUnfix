@@ -7,19 +7,24 @@ import {
 	click,
 	drag,
 	editingId,
+	frame,
+	installHostCommands,
 	modifier,
 	openEditor,
 	part,
 	postIt,
+	presentShortcut,
 	pressBehaviorSwitch,
 	pressedTools,
 	readCamera,
 	readDocument,
 	readHistory,
+	readPresentation,
 	readShape,
 	readShapes,
 	seed,
 	selectedIds,
+	sendHostPayload,
 	toScreen,
 	wheel,
 } from './helpers'
@@ -160,6 +165,20 @@ test.describe('The laser pointer is a page mode', () => {
 		expect(await laser(page)).toEqual({ on: false, trailPoints: 0, rings: 0 })
 		await expect(laserTile(page)).toHaveAttribute('aria-pressed', 'false')
 		await expect(hint(page)).toHaveCount(0)
+	})
+
+	test('Starting a presentation turns the mode off', async ({ page }) => {
+		await installHostCommands(page)
+		await openEditor(page)
+		await seed(page, deck(['A', 'B']))
+		await turnOn(page)
+		await sendHostPayload(page, { name: 'present', from: 'first' })
+		await expect.poll(async () => (await readPresentation(page)).running).toBe(true)
+		await page.keyboard.press('Escape')
+		expect((await readPresentation(page)).running).toBe(false)
+		expect((await laser(page)).on).toBe(false)
+		await expect(laserTile(page)).toHaveAttribute('aria-pressed', 'false')
+		await expect(page.getByTestId('laser-hint')).toHaveCount(0)
 	})
 })
 
@@ -633,5 +652,92 @@ test.describe('The hint says how to leave', () => {
 			await turnOn(page)
 			await expect(hint(page)).toHaveText('Press Esc to exit the laser pointer')
 		})
+	})
+})
+
+/** Frames of 1280 by 720 side by side, the transition cut. */
+function deck(ids: string[]) {
+	return {
+		nextId: 100,
+		settings: { nonOverlap: true, guides: false, transition: 'cut' as const },
+		shapes: ids.map((id, i) => frame({ id, x: i * 2000, y: 0, name: id })),
+	}
+}
+
+/** Starts the presentation with its shortcut and waits until it shows the first slide. */
+async function present(page: Page): Promise<void> {
+	await presentShortcut(page)
+	await expect.poll(async () => (await readPresentation(page)).slideId).toBe('A')
+}
+
+/** Moves the pointer over the screen, one event per point, in client pixels. */
+async function screenMoves(page: Page, points: { x: number; y: number }[]): Promise<void> {
+	for (const p of points) await page.mouse.move(p.x, p.y)
+}
+
+const presentationView = (page: Page) => page.getByTestId('presentation-view')
+
+test.describe('The laser is drawn during a presentation', () => {
+	test('The laser follows the pointer in a presentation', async ({ page }) => {
+		await seed(page, deck(['A', 'B']))
+		await present(page)
+		await screenMoves(page, [
+			{ x: 300, y: 300 },
+			{ x: 340, y: 310 },
+			{ x: 380, y: 320 },
+			{ x: 420, y: 330 },
+		])
+		await oneFrame(page)
+		const state = await laser(page)
+		expect(state.on).toBe(true)
+		expect(state.dotOpacity ?? 0).toBeGreaterThan(0)
+		expect(state.trailPoints).toBeGreaterThanOrEqual(2)
+		expect(await presentationView(page).evaluate((n) => getComputedStyle(n).cursor)).toBe('none')
+	})
+
+	test('A press makes a ring in a presentation', async ({ page }) => {
+		await seed(page, deck(['A', 'B']))
+		await present(page)
+		await page.mouse.click(500, 300)
+		expect((await laser(page)).rings).toBe(1)
+		expect((await readPresentation(page)).slideId).toBe('B')
+	})
+
+	test('The highlighter hides the laser', async ({ page }) => {
+		await seed(page, deck(['A', 'B']))
+		await present(page)
+		await page.keyboard.press('h')
+		await expect(page.getByTestId('presentation-highlighter')).toBeVisible()
+		await screenMoves(page, [
+			{ x: 300, y: 300 },
+			{ x: 340, y: 310 },
+			{ x: 380, y: 320 },
+		])
+		await oneFrame(page)
+		const moved = await laser(page)
+		expect(moved.dotOpacity ?? 0).toBe(0)
+		expect(moved.trailPoints).toBe(0)
+		await page.mouse.down()
+		await page.mouse.move(500, 320, { steps: 5 })
+		await page.mouse.up()
+		expect((await readPresentation(page)).strokes).toBe(1)
+		expect((await laser(page)).rings).toBe(0)
+	})
+
+	test('The laser goes with the presentation', async ({ page }) => {
+		await seed(page, deck(['A', 'B']))
+		await present(page)
+		await screenMoves(page, [
+			{ x: 300, y: 300 },
+			{ x: 340, y: 310 },
+			{ x: 380, y: 320 },
+		])
+		await oneFrame(page)
+		expect((await laser(page)).trailPoints).toBeGreaterThan(0)
+		await page.keyboard.press('Escape')
+		expect((await readPresentation(page)).running).toBe(false)
+		const state = await laser(page)
+		expect(state).toMatchObject({ on: false, trailPoints: 0, rings: 0 })
+		expect(await board(page).evaluate((n) => getComputedStyle(n).cursor)).not.toBe('none')
 	})
 })
