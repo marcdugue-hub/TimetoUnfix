@@ -9,8 +9,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 2. The transition (presentation: "The transition follows the setting of the document")
 
-- [ ] 2.1 Write the failing Vitest tests in a new `src/app/presentation/transition.test.ts`: `The transition follows the setting of the document › An animated transition glides to the next frame` (at 0 ms the first view, at 350 ms between, at 700 ms and after the second view), `› The zoom of a transition is even` (100 % to 400 %: 200 % at 350 ms within 1 %), and `› A key during a transition jumps to its end` (the helper `jumpToEnd` gives the target view). Stubs in the same Red commit: `ease(t)`, `transitionView(from, to, elapsed)` returning `from`, `jumpToEnd(transition)` returning `from`, `TRANSITION_MS = 700` (design D5). Run `npx vitest run src/app/presentation/transition.test.ts`; expected failure: the view at 700 ms is still the first one (assertion).
-- [ ] 2.2 Implement design D5 (ease-in-out cubic, the centre with the eased progress, the zoom in log space, the frame box for the cover). Verify the command of 2.1.
+- [x] 2.1 Write the failing Vitest tests in a new `src/app/presentation/transition.test.ts`: `The transition follows the setting of the document › An animated transition glides to the next frame` (at 0 ms the first view, at 350 ms between, at 700 ms and after the second view), `› The zoom of a transition is even` (100 % to 400 %: 200 % at 350 ms within 1 %), and `› A key during a transition jumps to its end` (the helper `jumpToEnd` gives the target view). Stubs in the same Red commit: `ease(t)`, `transitionView(from, to, elapsed)` returning `from`, `jumpToEnd(transition)` returning `from`, `TRANSITION_MS = 700` (design D5). Run `npx vitest run src/app/presentation/transition.test.ts`; expected failure: the view at 700 ms is still the first one (assertion).
+- [x] 2.2 Implement design D5 (ease-in-out cubic, the centre with the eased progress, the zoom in log space, the frame box for the cover). Verify the command of 2.1.
 
 ## 3. Where the presentation starts (presentation: "The presentation starts from the panel, the keyboard and the menu")
 
