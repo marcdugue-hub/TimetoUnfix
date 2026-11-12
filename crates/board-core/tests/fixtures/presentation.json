@@ -1,0 +1,580 @@
+{
+  "name": "presentation",
+  "document": {
+    "nextId": 100,
+    "shapes": [
+      {
+        "id": "A",
+        "kind": "frame",
+        "x": 100,
+        "y": 100,
+        "w": 320,
+        "h": 180,
+        "name": "A"
+      },
+      {
+        "id": "B",
+        "kind": "frame",
+        "x": 500,
+        "y": 100,
+        "w": 320,
+        "h": 180,
+        "name": "B"
+      }
+    ],
+    "pages": [
+      {
+        "id": "page-0",
+        "name": "Today",
+        "shapes": []
+      },
+      {
+        "id": "p2",
+        "name": "Target",
+        "shapes": [
+          {
+            "id": "C",
+            "kind": "frame",
+            "x": 100,
+            "y": 100,
+            "w": 320,
+            "h": 180,
+            "name": "C"
+          }
+        ]
+      }
+    ],
+    "settings": {
+      "nonOverlap": false,
+      "guides": false
+    },
+    "language": "en"
+  },
+  "log": [
+    {
+      "type": "nameExtent",
+      "id": "A",
+      "name": "A",
+      "width": 8.09375,
+      "height": 15,
+      "t": 434.69999998807907
+    },
+    {
+      "type": "nameExtent",
+      "id": "B",
+      "name": "B",
+      "width": 7.890625,
+      "height": 15,
+      "t": 435.69999998807907
+    },
+    {
+      "type": "reorderSlide",
+      "id": "C",
+      "index": 0,
+      "t": 745.7999999523163
+    },
+    {
+      "type": "reorderSlide",
+      "id": "B",
+      "index": 1,
+      "t": 794.5
+    },
+    {
+      "type": "setCamera",
+      "centerX": 320.8,
+      "centerY": 189.2,
+      "zoom": 2.5,
+      "width": 1152,
+      "height": 720,
+      "t": 843.3999999761581
+    },
+    {
+      "type": "keyUp",
+      "key": "I",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 869
+    },
+    {
+      "type": "keyUp",
+      "key": "n",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 884.8999999761581
+    },
+    {
+      "type": "keyUp",
+      "key": "t",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 892.3999999761581
+    },
+    {
+      "type": "keyUp",
+      "key": "r",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 896.6999999880791
+    },
+    {
+      "type": "keyUp",
+      "key": "o",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 900.5
+    },
+    {
+      "type": "renameFrame",
+      "id": "A",
+      "name": "Intro",
+      "t": 907.0999999642372
+    },
+    {
+      "type": "nameExtent",
+      "id": "A",
+      "name": "Intro",
+      "width": 26.0625,
+      "height": 15,
+      "t": 907.6999999880791
+    },
+    {
+      "type": "keyUp",
+      "key": "Enter",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 910.8999999761581
+    },
+    {
+      "type": "setTransition",
+      "transition": "cut",
+      "t": 944.7999999523163
+    },
+    {
+      "type": "setCamera",
+      "centerX": 720.8,
+      "centerY": 189.2,
+      "zoom": 2.5,
+      "width": 1152,
+      "height": 720,
+      "t": 976.7999999523163
+    },
+    {
+      "type": "pointerDown",
+      "x": 24.5,
+      "y": 362,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 993
+    },
+    {
+      "type": "pointerUp",
+      "x": 24.5,
+      "y": 362,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 993
+    },
+    {
+      "type": "keyDown",
+      "key": "Delete",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1009.8999999761581
+    },
+    {
+      "type": "keyUp",
+      "key": "Delete",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1024.699999988079
+    },
+    {
+      "type": "duplicatePage",
+      "id": "p2",
+      "name": "Target copy",
+      "t": 1127.5
+    },
+    {
+      "type": "nameExtent",
+      "id": "frame-100",
+      "name": "C",
+      "width": 8.59375,
+      "height": 15,
+      "t": 1128.8999999761581
+    },
+    {
+      "type": "keyDown",
+      "key": "Escape",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1149.7999999523163
+    },
+    {
+      "type": "keyUp",
+      "key": "Escape",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1164.199999988079
+    },
+    {
+      "type": "deletePage",
+      "id": "page-101",
+      "t": 1310.699999988079
+    },
+    {
+      "type": "nameExtent",
+      "id": "C",
+      "name": "C",
+      "width": 8.59375,
+      "height": 15,
+      "t": 1311.199999988079
+    },
+    {
+      "type": "keyUp",
+      "key": "Escape",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1335.8999999761581
+    },
+    {
+      "type": "keyDown",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1359.0999999642372
+    },
+    {
+      "type": "keyDown",
+      "key": "z",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1366.5999999642372
+    },
+    {
+      "type": "nameExtent",
+      "id": "frame-100",
+      "name": "C",
+      "width": 8.59375,
+      "height": 15,
+      "t": 1367.199999988079
+    },
+    {
+      "type": "keyUp",
+      "key": "z",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1370.2999999523163
+    },
+    {
+      "type": "keyUp",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1374.0999999642372
+    },
+    {
+      "type": "keyDown",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1383.0999999642372
+    },
+    {
+      "type": "keyDown",
+      "key": "z",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1386.5
+    },
+    {
+      "type": "nameExtent",
+      "id": "C",
+      "name": "C",
+      "width": 8.59375,
+      "height": 15,
+      "t": 1386.7999999523163
+    },
+    {
+      "type": "keyUp",
+      "key": "z",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1389.8999999761581
+    },
+    {
+      "type": "keyUp",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1393.5
+    },
+    {
+      "type": "keyDown",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1401.699999988079
+    },
+    {
+      "type": "keyDown",
+      "key": "Shift",
+      "mods": {
+        "shift": true,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1404.5
+    },
+    {
+      "type": "keyDown",
+      "key": "z",
+      "mods": {
+        "shift": true,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1406.8999999761581
+    },
+    {
+      "type": "nameExtent",
+      "id": "frame-100",
+      "name": "C",
+      "width": 8.59375,
+      "height": 15,
+      "t": 1407.199999988079
+    },
+    {
+      "type": "keyUp",
+      "key": "z",
+      "mods": {
+        "shift": true,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1409.8999999761581
+    },
+    {
+      "type": "keyUp",
+      "key": "Shift",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1412.699999988079
+    },
+    {
+      "type": "keyUp",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1418.699999988079
+    }
+  ],
+  "expected": {
+    "document": {
+      "shapes": [
+        {
+          "id": "frame-100",
+          "kind": "frame",
+          "x": 100,
+          "y": 100,
+          "w": 320,
+          "h": 180,
+          "name": "C"
+        }
+      ],
+      "settings": {
+        "nonOverlap": false,
+        "memberNonOverlap": true,
+        "scaleMembers": true,
+        "shadows": true,
+        "grid": false,
+        "snap": false,
+        "guides": false,
+        "transition": "cut"
+      },
+      "nextId": 102,
+      "assets": [],
+      "language": "en",
+      "pages": [
+        {
+          "id": "page-0",
+          "name": "Today",
+          "shapes": [
+            {
+              "id": "A",
+              "kind": "frame",
+              "x": 100,
+              "y": 100,
+              "w": 320,
+              "h": 180,
+              "name": "Intro"
+            }
+          ]
+        },
+        {
+          "id": "p2",
+          "name": "Target",
+          "shapes": [
+            {
+              "id": "C",
+              "kind": "frame",
+              "x": 100,
+              "y": 100,
+              "w": 320,
+              "h": 180,
+              "name": "C"
+            }
+          ]
+        },
+        {
+          "id": "page-101",
+          "name": "Target copy",
+          "shapes": []
+        }
+      ],
+      "currentPage": 2,
+      "presentation": [
+        "C",
+        "frame-100",
+        "A"
+      ]
+    },
+    "history": {
+      "undo": 5,
+      "redo": 1
+    },
+    "selection": [],
+    "camera": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  }
+}
