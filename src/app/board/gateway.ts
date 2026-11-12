@@ -389,7 +389,12 @@ export interface UiState {
 	 * design D6): the list the core sent last, the same array until it sends another one.
 	 */
 	slides: readonly SlideInfo[]
+	/** The transition of the presentation (design D5), relayed from every delta. */
+	transition: Transition
 }
+
+/** The transition of the presentation: animated (the default) or cut (spec `presentation`). */
+export type Transition = 'animated' | 'cut'
 
 /**
  * The anchor of a toolbar or of the composition palette: the axis-aligned bounding box of the
@@ -1834,6 +1839,14 @@ export class BoardGateway {
 	}
 
 	/**
+	 * Sets the transition of the presentation (design D5): a setting of the document like the
+	 * frame ratio, never an undo step.
+	 */
+	setTransition(transition: Transition): void {
+		this.send({ type: 'setTransition', transition, t: performance.now() })
+	}
+
+	/**
 	 * Renames the frame of a slide from the panel (change `presentation-sequence`, design D8): the
 	 * `renameFrame` input of the frames, with its rules (trim, 80 characters, an empty name kept).
 	 * The panel went to the slide first, so the frame is on the current page.
@@ -2601,6 +2614,7 @@ export class BoardGateway {
 			pages: delta.pages,
 			currentPage: delta.page,
 			slides: this.slides,
+			transition: delta.transition === 'cut' ? 'cut' : 'animated',
 		}
 		for (const l of this.listeners) l(state)
 	}

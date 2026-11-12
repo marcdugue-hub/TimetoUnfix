@@ -28,6 +28,7 @@ import {
 	type StarSession,
 	type TeamSession,
 	type TextSession,
+	type Transition,
 } from './board/gateway'
 import { type ImageRefusal, refusalKey, refusalLine } from './board/image'
 import { modalDialogOpen } from './board/modal-dialog'
@@ -123,6 +124,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const presentationButtonRef = useRef<HTMLButtonElement>(null)
 	const [presentationOpen, setPresentationOpen] = useState(false)
 	const [slides, setSlides] = useState<readonly SlideInfo[]>([])
+	const [transition, setTransition] = useState<Transition>('animated')
 	// The panel and the cards dialog are docked on the same edge: opening one closes the other.
 	const togglePresentation = useCallback(() => {
 		if (modalDialogOpen()) return
@@ -146,6 +148,9 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	}, [])
 	const reorderSlide = useCallback((id: string, index: number) => {
 		gateway.current?.reorderSlide(id, index)
+	}, [])
+	const chooseTransition = useCallback((value: Transition) => {
+		gateway.current?.setTransition(value)
 	}, [])
 	const renameSlide = useCallback((id: string, name: string) => {
 		gateway.current?.renameSlide(id, name)
@@ -392,6 +397,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				setPages(s.pages)
 				setCurrentPage(s.currentPage)
 				setSlides(s.slides)
+				setTransition(s.transition)
 			})
 			detach = c.attach()
 			c.setExportOpener(openExport)
@@ -694,6 +700,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				onGo={goToSlide}
 				onReorder={reorderSlide}
 				onRenameSlide={renameSlide}
+				transition={transition}
+				onTransition={chooseTransition}
 				onClose={closePresentation}
 			/>
 			<CardsDialog

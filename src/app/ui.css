@@ -1477,3 +1477,30 @@
 	border-radius: 4px;
 	font: inherit;
 }
+
+.presentation-controls {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 8px 12px;
+	border-bottom: 1px solid #e0e0e0;
+}
+
+.presentation-transition {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 12px;
+}
+
+.presentation-label {
+	color: #1f1f1f;
+	font-weight: 600;
+}
+
+.presentation-radio {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	cursor: pointer;
+}

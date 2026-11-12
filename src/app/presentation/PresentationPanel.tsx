@@ -9,6 +9,7 @@ import {
 } from 'react'
 import type { SlideInfo } from '../../core-pkg/board'
 import type { Key } from '../../i18n'
+import type { Transition } from '../board/gateway'
 import { dropIndex } from './drag'
 import { type SlidePart, SlideRow } from './SlideRow'
 
@@ -39,6 +40,9 @@ export interface PresentationPanelProps {
 	onReorder: (id: string, index: number) => void
 	/** Renames the frame of the slide `id` (design D8). */
 	onRenameSlide: (id: string, name: string) => void
+	/** The transition of the document, and its choice (design D5). */
+	transition: Transition
+	onTransition: (transition: Transition) => void
 	/** Closes the panel: by its close button or Escape inside it, which focus the Presentation button. */
 	onClose: () => void
 }
@@ -58,9 +62,12 @@ export function PresentationPanel({
 	onGo,
 	onReorder,
 	onRenameSlide,
+	transition,
+	onTransition,
 	onClose,
 }: PresentationPanelProps) {
 	const headingId = useId()
+	const transitionId = useId()
 	const closeButton = useRef<HTMLButtonElement>(null)
 	const list = useRef<HTMLOListElement>(null)
 	// After a reorder sent from the panel: the slide that moved and the control that keeps the
@@ -265,6 +272,32 @@ export function PresentationPanel({
 					×
 				</button>
 			</header>
+			<div className="presentation-controls">
+				{/* Two native radios: the arrows move between them and check, as a radio group does. */}
+				<div
+					role="radiogroup"
+					aria-labelledby={transitionId}
+					className="presentation-transition"
+					data-testid="presentation-transition"
+				>
+					<span id={transitionId} className="presentation-label">
+						{t('presentation.transition')}
+					</span>
+					{(['animated', 'cut'] as const).map((value) => (
+						<label key={value} className="presentation-radio">
+							<input
+								type="radio"
+								name={transitionId}
+								value={value}
+								data-testid={`transition-${value}`}
+								checked={transition === value}
+								onChange={() => onTransition(value)}
+							/>
+							{t(value === 'cut' ? 'presentation.cut' : 'presentation.animated')}
+						</label>
+					))}
+				</div>
+			</div>
 			{slides.length === 0 ? (
 				<p className="presentation-empty" data-testid="presentation-empty">
 					{t('presentation.empty')}

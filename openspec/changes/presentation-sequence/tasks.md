@@ -87,8 +87,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 17. The transition in the panel (presentation: "The transition is a setting of the document"; undo-redo)
 
-- [ ] 17.1 Write the failing Playwright tests: `e2e/presentation.spec.ts` `The transition is a setting of the document › A new document is animated`, `› Choosing Cut sets the transition`, `› The transition is not an undo step`, `› The transition is chosen with the keyboard`; `e2e/undo-redo.spec.ts` `The document knows whether it has changed since it was saved › A change of the transition marks the document`. Run `npx playwright test e2e/presentation.spec.ts e2e/undo-redo.spec.ts --project=chromium -g "transition"`; expected failure: no radio group named "Transition" (a missing element).
-- [ ] 17.2 Implement the radio group of design D8 and `gateway.setTransition`. Verify the command of 17.1.
+- [x] 17.1 Write the failing Playwright tests: `e2e/presentation.spec.ts` `The transition is a setting of the document › A new document is animated`, `› Choosing Cut sets the transition`, `› The transition is not an undo step`, `› The transition is chosen with the keyboard`; `e2e/undo-redo.spec.ts` `The document knows whether it has changed since it was saved › A change of the transition marks the document`. Run `npx playwright test e2e/presentation.spec.ts e2e/undo-redo.spec.ts --project=chromium -g "transition"`; expected failure: no radio group named "Transition" (a missing element).
+- [x] 17.2 Implement the radio group of design D8 and `gateway.setTransition`. Verify the command of 17.1.
 
 ## 18. The Present button (presentation: "The Present button starts the presentation")
 
