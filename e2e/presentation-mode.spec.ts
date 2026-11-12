@@ -480,6 +480,10 @@ test.describe('The transition follows the setting of the document', () => {
 	test.beforeEach(async ({ page }) => {
 		await page.clock.install()
 		await openWithHost(page)
+		// The time stands still between two steps of a test, so that "350 milliseconds later" is
+		// exactly that, whatever the machine takes to send a key.
+		const now = await page.evaluate(() => Date.now())
+		await page.clock.pauseAt(now + 1000)
 	})
 
 	test('An animated transition glides to the next frame', async ({ page }) => {
