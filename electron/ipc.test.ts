@@ -434,6 +434,39 @@ describe('A menu command with no key reaches the page through a typed command ch
 	})
 })
 
+describe('A menu command with no key reaches the page through a typed command channel', () => {
+	it('A valid present command is applied', () => {
+		expect(parseHostCommand({ name: 'present', from: 'first' })).toEqual({
+			name: 'present',
+			from: 'first',
+		})
+		expect(parseHostCommand({ name: 'present', from: 'here' })).toEqual({
+			name: 'present',
+			from: 'here',
+		})
+		const send = vi.fn()
+		sendCommand(
+			{ isDestroyed: () => false, webContents: { send } },
+			{ name: 'present', from: 'here' },
+		)
+		expect(send).toHaveBeenCalledExactlyOnceWith('ttufx:command', { name: 'present', from: 'here' })
+	})
+
+	it('An unknown command is ignored', () => {
+		for (const v of [
+			{ name: 'present' },
+			{ name: 'present', from: 'last' },
+			{ name: 'present', from: 'FIRST' },
+			{ name: 'present', from: 1 },
+			{ name: 'present', from: null },
+			{ name: 'present', direction: 'next' },
+			{ name: 'present', from: 'first', path: '/etc/passwd' },
+			{ name: 'stepPage', from: 'first' },
+		])
+			expect(parseHostCommand(v), JSON.stringify(v)).toBeUndefined()
+	})
+})
+
 describe('sendCommand', () => {
 	const windowFake = (destroyed = false) => {
 		const send = vi.fn()

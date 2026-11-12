@@ -59,6 +59,7 @@ export interface ExportSetResult {
 export type HostCommand =
 	| { name: 'setLanguage'; language: Language }
 	| { name: 'stepPage'; direction: 'previous' | 'next' }
+	| { name: 'present'; from: 'first' | 'here' }
 
 /**
  * A command checked: a name of the closed list with exactly its keys and an argument of the

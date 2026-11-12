@@ -234,6 +234,34 @@ describe('Electron host', () => {
 			expect(listener).not.toHaveBeenCalled()
 		})
 
+		it('A valid present command is applied', () => {
+			const { api, send } = commandApi()
+			const listener = vi.fn()
+			electronHost(api).onCommand(listener)
+			send({ name: 'present', from: 'first' })
+			send({ name: 'present', from: 'here' })
+			expect(listener.mock.calls).toEqual([
+				[{ name: 'present', from: 'first' }],
+				[{ name: 'present', from: 'here' }],
+			])
+		})
+
+		it('An unknown command is ignored', () => {
+			const { api, send } = commandApi()
+			const listener = vi.fn()
+			electronHost(api).onCommand(listener)
+			for (const payload of [
+				{ name: 'present' },
+				{ name: 'present', from: 'last' },
+				{ name: 'present', from: 1 },
+				{ name: 'present', from: null },
+				{ name: 'present', from: 'first', extra: true },
+				{ name: 'present', direction: 'next' },
+			])
+				send(payload)
+			expect(listener).not.toHaveBeenCalled()
+		})
+
 		it('› A valid command is applied: the listener hears it once and the remover stops delivery', () => {
 			const { api, remove, send } = commandApi()
 			const listener = vi.fn()
