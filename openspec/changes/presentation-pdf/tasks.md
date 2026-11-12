@@ -36,4 +36,4 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 ## 7. The decision record and the gate
 
 - [x] 7.1 Write `docs/decisions/0083-presentation-pdf.md` (the next free number) from design D1, D2, D3 and D7, and its row in `docs/decisions/README.md`. Verify the file and the row exist and `npm run lint` passes.
-- [ ] 7.2 Run the gate: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npm run test:e2e`, `npm run build && npm run test:desktop`, and the whole packaged smoke of 6.1 (the change is touchy: `--pkg`). Every command green.
+- [x] 7.2 Run the gate: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npm run test:e2e`, `npm run build && npm run test:desktop`, and the whole packaged smoke of 6.1 (the change is touchy: `--pkg`). Every command green.
