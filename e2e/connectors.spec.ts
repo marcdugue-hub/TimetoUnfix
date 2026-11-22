@@ -979,7 +979,7 @@ test.describe('Every change of a connector is one undo step', () => {
 	})
 })
 
-test.describe('A selected connector shows a handle on each end', () => {
+test.describe('A selected connector shows its two end handles', () => {
 	test.beforeEach(async ({ page }) => {
 		await openEditor(page)
 		await seed(page, free([connector('k', { x: 300, y: 300 }, { x: 500, y: 400 })]))
@@ -1012,7 +1012,7 @@ test.describe('A selected connector shows a handle on each end', () => {
 			expect(d ?? '').toBe('')
 	})
 
-	test('A connector opens no text', async ({ page }) => {
+	test('Enter opens the empty label of a connector', async ({ page }) => {
 		// Spec `connectors` changed by `connector-label` (design D1): the scenario keeps its name;
 		// a click on the line then Enter opens the empty label of the connector.
 		await click(page, { x: 400, y: 300 })
