@@ -95,3 +95,10 @@ All the fixes are test-only. Each is a `test(e2e-desktop): …` commit holding o
 - [Between the page applying the language and the shell learning it, the shell side of a later dialog could still lag] → in tests 1 and 2 an `openThrough` and a window close (several round trips) lie between the poll and the chosen recent entry; the 20 repeats cover it. If one ever fails there, also wait on the menu's knowledge (`checkedLanguage` or the French menu) where it is observable.
 - [`launchctl managername` or `lsappinfo` output may change again in a later macOS] → the parser accepts both known formats, and the detection only skips when the session is not `Aqua`; in a graphical session a new format makes the test fail loudly (empty name), not skip.
 - [The non-graphical case was not observed directly] → the skip depends only on the session kind, documented here; a graphical session keeps the full check.
+
+## Apply notes (2026-11-22)
+
+- 1.1 reproduction on the unchanged code: `npx playwright test -c playwright.desktop.config.ts e2e-desktop/locale.spec.ts -g "reported in the language of the window" --repeat-each 20` -> 3 failed, 37 passed, each at the read after `chooseMenuItem(s.app, 'language-en')` (`Expected: "en"`, `Received: undefined`). After the fix: 40 passed. No poll timed out: no product race (D1), no product line written.
+- 2.1: the French folder chooser was not seen failing (20 passed before, 20 after); 2.3: `locale.spec.ts` 16 passed before. The final audit found no occurrence beyond D2's list.
+- 3.1: `launchctl managername` -> `Aqua`, `lsappinfo front` -> `ASN:0x0-0x1001:`; `lsappinfo info -only name` on the launched app prints the `"TimeToUnfix" ASN:…` header and no `LSDisplayName` line, as in Context. The test failed (`Received: ""`) before D3 and passed 5 times in 5 after.
+- D4's skip was exercised with a fake `launchctl` printing `Background` first in `PATH` (not committed): the test is reported skipped with the reason. A real non-graphical shell was not available.
