@@ -25,5 +25,5 @@ Desktop commands below assume the page and the shell are built once: `npm run bu
 ## 4. Decision record and gate
 
 - [x] 4.1 Write `docs/decisions/0084-flaky-desktop-tests.md` (the race and its fix, the audit list, the `lsappinfo` finding and the skip reason, the commit form of D5) and add its row to `docs/decisions/README.md`; verify that the guard check of documentation passes (`npm run lint`), commit as `docs(decisions): …`
-- [ ] 4.2 Run the full gate and verify each command passes: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npm run test:e2e`, `npm run build`, `npm run test:desktop` (all green, the system-name test run, not skipped, in the graphical session)
-- [ ] 4.3 Write in the final report the exact `--repeat-each 20` commands of 1.2 and 2.2 and their results, the reproduction results of 1.1, 2.1 and 3.1, and whether a product race was found (1.3)
+- [x] 4.2 Run the full gate and verify each command passes: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npm run test:e2e`, `npm run build`, `npm run test:desktop` (all green, the system-name test run, not skipped, in the graphical session)
+- [x] 4.3 Write in the final report the exact `--repeat-each 20` commands of 1.2 and 2.2 and their results, the reproduction results of 1.1, 2.1 and 3.1, and whether a product race was found (1.3)
