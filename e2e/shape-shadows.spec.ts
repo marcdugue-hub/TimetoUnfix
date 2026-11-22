@@ -320,7 +320,8 @@ test.describe('The shadow keeps its direction when the element turns', () => {
 		const left = await pixelAt(page, { x: b.x - 6, y: mid.y })
 		const right = await pixelAt(page, { x: b.x + b.w + 6, y: mid.y })
 		expect(below.r, JSON.stringify({ below, above })).toBeLessThan(above.r)
-		expect(Math.abs(left.r - right.r), JSON.stringify({ left, right })).toBeLessThanOrEqual(2)
+		// Down and to the right: the board right of the turned paper is darker than left of it.
+		expectRightDarker('P', { left, right })
 	})
 
 	test('The shadow of an image keeps its direction while it turns', async ({ page }) => {
@@ -334,6 +335,8 @@ test.describe('The shadow keeps its direction when the element turns', () => {
 		const below = await pixelAt(page, { x: mid, y: b.y + b.h + 6 })
 		const above = await pixelAt(page, { x: mid, y: b.y - 6 })
 		expect(below.r, JSON.stringify({ below, above })).toBeLessThan(above.r)
+		// And to the right, as for an upright image.
+		expectRightDarker(image.id, await besideSides(page, image.id))
 		// The element that carries the shadow is not turned on the screen.
 		const matrix = await surface(page, image.id).evaluate((node) => {
 			const m = (node as SVGGraphicsElement).getScreenCTM()
