@@ -1,6 +1,10 @@
 // Gives the Electron bundle of node_modules the product name on macOS, so that the Dock, the menu
 // bar, the application switcher and Activity Monitor say TimeToUnfix in the development launch
-// (`npm run dev:desktop`), where they would say "Electron" (design D3 of the change app-name).
+// (`npm run dev:desktop`, `npm run test:desktop`), where they would say "Electron". The menu bar
+// and the switcher read the bundle name (`CFBundleName`, design D3 of the change app-name); the
+// Dock reads the file name of the bundle the app was started from, so the step also makes
+// `TimeToUnfix.app`, a relative link to `Electron.app`, and the launch goes through it
+// (`devExecutable`, used by scripts/start-desktop.ts and the desktop smoke; decision 0085).
 //   node scripts/name-electron.ts
 // Pure text first (`patchPlist`), a small file step (`nameElectron`), a CLI entry below.
 import { execFileSync } from 'node:child_process'
