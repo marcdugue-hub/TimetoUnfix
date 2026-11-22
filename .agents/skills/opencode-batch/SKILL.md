@@ -1,6 +1,6 @@
 ---
 name: opencode-batch
-description: Coordinate a batch of OpenSpec changes that Claude subagents (Opus 5.5 since 2026-11-08, launched with the Agent tool from the coordinator session) implement in a dedicated Orca worktree, tracked by GitHub issues (an epic plus one issue per change), one pull request per change. Use to resume or continue a UI batch (the current one: "UI batch 2026-11-05", epic #153, 27 changes; the previous ones are finished), or any batch tracked the same way. Also use when the user says "relève le batch", "continue le batch", "opencode-batch" (the skill keeps its historical name: the agents were OpenCode agents until 2026-10-27, they are Claude subagents since).
+description: Coordinate a batch of OpenSpec changes that Claude subagents (Opus 5.5 since 2026-11-08, launched with the Agent tool from the coordinator session) implement in a dedicated Orca worktree, tracked by GitHub issues (an epic plus one issue per change), one pull request per change. Use to resume or continue a UI batch (the current one: "Batch 2026-11-22", epic #203, 14 changes; the previous ones are finished), or any batch tracked the same way. Also use when the user says "relève le batch", "continue le batch", "opencode-batch" (the skill keeps its historical name: the agents were OpenCode agents until 2026-10-27, they are Claude subagents since).
 ---
 
 # Batch coordinator
@@ -313,6 +313,22 @@ All of the above is `scripts/gate.sh [--desktop] [--pkg] "<spec files>"` (run it
     merged, what is next, every "doubt" of the agents that needs the owner) and update this paragraph.
   - At the very end of the batch remind the owner of the manual checks (a Mac, the new gestures, each irritant noted)
     and run the full `npm run test:e2e` on `main`.
+
+- **Batch 2026-11-22** (epic #203, milestone "Batch 2026-11-22", 14 changes in four blocks): block 1, the open issues
+  reused as batch items: flaky-desktop-tests #178, dock-name #168, shadow-direction #176, export-empty-page #177; block 2:
+  document-colors #193, page-background #194; block 3: text-size #195, text-size-defaults #196; block 4, agents:
+  agent-commands #197, agent-commands-board #198, agent-cli #199, agent-render #200, agent-skill #201, agent-mcp #202.
+  All briefs were written together on 2026-11-22 after a design interview with the owner (decisions in the issue bodies).
+  Agents: Opus 5.5. Actions are still disabled: use the local gate. Decision numbers start at 0084.
+  - **Riskiest** (review closely, red-check ALL the test commits, two attempts then stop): `document-colors` #193,
+    `text-size` #195, `agent-commands` #197, `agent-mcp` #202.
+  - **Touchy** (`gate.sh --desktop`): #178, #168, #177, #194, #199, #200, #201, #202; `--pkg` for #168, #199, #200, #201, #202.
+    The agent block adds a native crate (`crates/board-cli`, binary `ttufx`) that the packaging workflows must build per
+    target: check the `--pkg` gate of #199 closely.
+  - `flaky-desktop-tests` runs first so that the desktop suite reads clean for the rest of the batch (until it is merged,
+    `locale.spec:341` and `product-name` are the two known failures).
+  - Not started yet: the run window, the worktree branch and the report file are set at the start of the first run.
+  - At the very end remind the owner of the manual checks listed in the epic and run the full `npm run test:e2e` on `main`.
 
 To run another batch, create an epic and one issue per change (body = brief, ending with the
 `## Progress` checklist), set `EPIC`, `MILESTONE`, `WORKTREE` and `REPORT` in `scripts/env.sh`, then follow
