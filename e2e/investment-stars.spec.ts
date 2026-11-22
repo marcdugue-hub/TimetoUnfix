@@ -90,7 +90,7 @@ test.beforeEach(async ({ page }) => {
 	await openEditor(page)
 })
 
-test.describe('The four Investment Horizon stars are four kinds of one table', () => {
+test.describe('The four Investment Horizon stars are four rows of one table', () => {
 	test('The table holds the four star kinds', async ({ page }) => {
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
 		const stars = kinds.filter((d) => d.family === 'annotation' && !d.numbered)
@@ -149,7 +149,7 @@ test.describe('The four Investment Horizon stars are four kinds of one table', (
 		await expect(page.getByTestId('text-editor-input')).toHaveCount(0)
 	})
 
-	test('A star casts no shadow and does not rotate', async ({ page }) => {
+	test('A star casts the shadow and does not rotate', async ({ page }) => {
 		// The shadows switch is on by default.
 		await seed(page, { shapes: [star('S', 'starMaintenance', 400, 300)] })
 		await click(page, { x: 414, y: 314 })
