@@ -93,7 +93,7 @@ test.describe('The menu follows the language of the document of the focused wind
 		const windows = s.app.windows().length
 		await expectMenu(s.app, ENGLISH)
 		await chooseMenuLanguage(s.app, 'fr')
-		expect((await readDocument(s.page)).language).toBe('fr')
+		await expect.poll(async () => (await readDocument(s.page)).language).toBe('fr')
 		await expectMenu(s.app, FRENCH)
 		await expect(s.page.getByTestId('open-button')).toHaveAttribute('aria-label', 'Ouvrir')
 		await expect(s.page.locator('html')).toHaveAttribute('lang', 'fr')
@@ -124,7 +124,7 @@ test.describe('The menu follows the language of the document of the focused wind
 		await expectMenu(s.app, ENGLISH)
 		// Choosing French records it and the menu follows; the host never made it French.
 		await chooseMenuLanguage(s.app, 'fr')
-		expect((await readDocument(s.page)).language).toBe('fr')
+		await expect.poll(async () => (await readDocument(s.page)).language).toBe('fr')
 		await expectMenu(s.app, FRENCH)
 	})
 
@@ -302,7 +302,7 @@ test.describe('The Open Recent menu speaks the language of the window', () => {
 		await chooseMenuItem(s.app, 'language-fr')
 
 		await expect.poll(() => recentWords(s.app)).toEqual(RECENT_FRENCH)
-		expect((await readDocument(s.page)).language).toBe('fr')
+		await expect.poll(async () => (await readDocument(s.page)).language).toBe('fr')
 		expect(s.app.windows()).toHaveLength(windows)
 		expect(
 			await s.page.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload),
