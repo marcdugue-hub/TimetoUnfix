@@ -2531,11 +2531,12 @@ mod tests {
         }
     }
 
-    /// Spec `shape-definitions`, "Every kind has a definition › Only four definitions rotate"
-    /// (the requirement of `rotation` was "Only a Post-it and a free text rotate"; since
-    /// `image-shadow-rotation` the image and the card rotate too).
+    /// Spec `shape-definitions`, "Every kind has one definition in the table › Only the Post-it,
+    /// the free text, the image, the card and the free shapes rotate" (the requirement of
+    /// `rotation` was "Only a Post-it and a free text rotate"; since `image-shadow-rotation` the
+    /// image and the card rotate too).
     #[test]
-    fn only_four_definitions_rotate() {
+    fn only_the_post_it_the_free_text_the_image_the_card_and_the_free_shapes_rotate() {
         // The norm carries meaning in orientation (V6, `unfix/02-lire-le-schema.md`): a Base, a
         // Turf, a Crew, a Forum and an avatar never turn. The two note kinds of the editor, the
         // image and the card do.
@@ -3629,12 +3630,11 @@ mod tests {
         }
     }
 
-    /// Spec `shape-definitions`, "Every kind has a definition › Every definition casts the
-    /// shadow": every row says that its kind casts the shadow, with no condition on a fill (the
-    /// scene reads the flag alone). The spec still says 44 rows; the table holds 45 since the
-    /// robot avatar (see `the_table_holds_every_kind`).
+    /// Spec `shape-definitions`, "Every kind has one definition in the table › Every definition but
+    /// the connector and the frame casts the shadow": every such row says that its kind casts the
+    /// shadow, with no condition on a fill (the scene reads the flag alone).
     #[test]
-    fn every_definition_casts_the_shadow() {
+    fn every_definition_but_the_connector_and_the_frame_casts_the_shadow_with_no_fill_condition() {
         // Spec `shape-definitions` changed by `connectors-model`: every row but the connector,
         // and by `frames`: every row but the connector and the frame.
         for d in DEFINITIONS {
@@ -3905,8 +3905,8 @@ mod tests {
         assert_eq!(size("shapeTriangle"), (120.0, 104.0));
     }
 
-    /// Spec `shape-definitions`, "Every kind has a definition › The four free shapes are drawn by a
-    /// drag with their proportion".
+    /// Spec `shape-definitions`, "Every kind has one definition in the table › The four free shapes
+    /// are drawn by a drag with their proportion".
     #[test]
     fn the_four_free_shapes_are_drawn_by_a_drag_with_their_proportion() {
         let draw = |key: &str| get(key).draw.expect(key);
@@ -3924,8 +3924,8 @@ mod tests {
         }
     }
 
-    /// Spec `shape-definitions`, "Every kind has a definition › A free shape is a contained free
-    /// element that contains nothing".
+    /// Spec `shape-definitions`, "Every kind has one definition in the table › A free shape is a
+    /// contained free element that contains nothing".
     #[test]
     fn a_free_shape_is_a_contained_free_element_that_contains_nothing() {
         for key in SHAPES {
@@ -3946,8 +3946,8 @@ mod tests {
         }
     }
 
-    /// Spec `shape-definitions`, "Every kind has a definition › A free shape keeps its default
-    /// style in its definition".
+    /// Spec `shape-definitions`, "Every kind has one definition in the table › A free shape keeps
+    /// its default style in its definition".
     #[test]
     fn a_free_shape_keeps_its_default_style_in_its_definition() {
         for key in SHAPES {
@@ -4065,8 +4065,8 @@ mod tests {
         }
     }
 
-    /// Spec `shape-definitions`, "Every kind has a definition › The connector is a free element hit
-    /// on its line that is never contained".
+    /// Spec `shape-definitions`, "Every kind has one definition in the table › The connector is a
+    /// free element hit on its line that is never contained".
     #[test]
     fn the_connector_is_a_free_element_hit_on_its_line_that_is_never_contained() {
         let d = get("connector");
@@ -4120,8 +4120,8 @@ mod tests {
         assert!(get("connector").text.is_some_and(|t| t.short_toolbar));
     }
 
-    /// Spec `shape-definitions`, "Every kind has a definition › The connectable kinds are the
-    /// elements and not the markers": the rows of the brief and no other.
+    /// Spec `shape-definitions`, "Every kind has one definition in the table › The connectable
+    /// kinds are the elements and not the markers": the rows of the brief and no other.
     #[test]
     fn the_connectable_kinds_are_the_elements_and_not_the_markers() {
         let connectable: Vec<&str> = DEFINITIONS
@@ -4151,7 +4151,7 @@ mod tests {
         assert!(definition(&KindId::new("nope")).is_none());
     }
 
-    // Spec `shape-definitions` changed by `frames`: "Every kind has a definition".
+    // Spec `shape-definitions` changed by `frames`: "Every kind has one definition in the table".
 
     #[test]
     fn the_table_holds_51_kinds_33_shown() {
@@ -4204,7 +4204,7 @@ mod tests {
         );
     }
 
-    /// "Every definition casts the shadow": every row but the connector and the frame.
+    /// "Every definition but the connector and the frame casts the shadow".
     #[test]
     fn every_definition_but_the_connector_and_the_frame_casts_the_shadow() {
         assert!(!get("frame").style.shadow);
