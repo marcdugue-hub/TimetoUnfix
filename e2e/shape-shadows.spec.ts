@@ -66,13 +66,55 @@ const isBoard = (c: { r: number; g: number; b: number }) =>
 const isDarker = (c: { r: number; g: number; b: number }) =>
 	c.r < BOARD.r - 2 || c.g < BOARD.g - 2 || c.b < BOARD.b - 2
 
+/**
+ * The middles of the two sides of the outline of a shape that face left and right on the screen,
+ * in client pixels: the four sides of its box turned by its angle about its origin (the point a
+ * shape turns about), of which the one whose middle lies furthest right and the one furthest left.
+ * For an upright shape, the middles of the left and right sides of its box. Each body of the five
+ * of "Every element casts its shadow down and to the right" is point-symmetric about its centre, so
+ * with no horizontal offset the board reads as dark beside one as beside the other.
+ */
+async function sideMiddles(page: Page, id: string) {
+	const s = await readShape(page, id)
+	const t = ((s.angle ?? 0) * Math.PI) / 180
+	const turn = (u: number, v: number) => ({
+		x: s.x + u * Math.cos(t) - v * Math.sin(t),
+		y: s.y + u * Math.sin(t) + v * Math.cos(t),
+	})
+	const middles = [turn(0, s.h / 2), turn(s.w, s.h / 2), turn(s.w / 2, 0), turn(s.w / 2, s.h)].sort(
+		(a, b) => a.x - b.x,
+	)
+	return {
+		left: await toScreen(page, middles[0] as { x: number; y: number }),
+		right: await toScreen(page, middles[3] as { x: number; y: number }),
+	}
+}
+
+/** The board 6 screen pixels left of the left side of a shape and 6 right of its right side. */
+async function besideSides(page: Page, id: string) {
+	const { left, right } = await sideMiddles(page, id)
+	return {
+		left: await pixelAt(page, { x: left.x - 6, y: left.y }),
+		right: await pixelAt(page, { x: right.x + 6, y: right.y }),
+	}
+}
+
+/**
+ * The shadow falls to the right: the board beside the right side is darker than beside the left
+ * one, by more than the two levels of rounding that a symmetric shadow can show.
+ */
+function expectRightDarker(id: string, at: { left: { r: number }; right: { r: number } }) {
+	expect(at.right.r, `${id} ${JSON.stringify(at)}`).toBeLessThan(at.left.r - 2)
+}
+
 test.describe('Every element casts the same soft shadow, lit from the top left', () => {
 	test('The shadow is black at 15 % and offset down and to the right', async ({ page }) => {
 		await seed(page, { shapes: [postIt('P', 400, 200)] })
 		const drop = filter(page).locator('feDropShadow')
 		await expect(drop).toHaveCount(1)
-		await expect(drop).toHaveAttribute('dx', '0')
-		await expect(drop).toHaveAttribute('dy', '3')
+		// 4 to the right and 4 down: the light comes from the top left (change `shadow-direction`).
+		await expect(drop).toHaveAttribute('dx', '4')
+		await expect(drop).toHaveAttribute('dy', '4')
 		await expect(drop).toHaveAttribute('stdDeviation', '5')
 		await expect(drop).toHaveAttribute('flood-color', '#000')
 		await expect(drop).toHaveAttribute('flood-opacity', '0.15')
@@ -244,6 +286,25 @@ test.describe('Every element casts the same soft shadow, lit from the top left',
 		// the right centre) and away from its outline.
 		const end = await pixelAt(page, await toScreen(page, { x: 480, y: 322 }))
 		expect(end).toEqual({ r: 0x5a, g: 0xbd, b: 0xfa })
+	})
+
+	test('Every element casts its shadow down and to the right', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 80, 200, 200),
+				{ id: 'C', kind: 'crewGovernance', x: 100, y: 460, w: 300, h: 44 },
+				postIt('P', 900, 60, 160, 160),
+				{ ...postIt('Q', 900, 400, 160, 160), angle: 30 },
+			],
+		})
+		// The imported image lands in the middle of the view, apart from the four others.
+		await importImages(page, [png200x100()])
+		const image = (await images(page))[0] as Shape
+		await click(page, { x: 600, y: 650 })
+		expect(await selectedIds(page)).toEqual([])
+		expect((await readShape(page, 'A')).fill).toBeUndefined()
+		for (const id of ['A', 'C', 'P', 'Q', image.id])
+			expectRightDarker(id, await besideSides(page, id))
 	})
 })
 
