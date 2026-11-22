@@ -34,7 +34,7 @@ terminal. Every test is named `<Requirement> › <Scenario>` with the Requiremen
 ## 5. Documentation and decision record
 
 - [x] 5.1 Update `AGENTS.md` (the `dev:desktop`, `test:desktop` and `name:electron` lines: the step also makes `node_modules/electron/dist/TimeToUnfix.app`, the launch goes through it on macOS) and the header comment of `scripts/name-electron.ts`; verify with `npm run lint` -> passed, commit as `docs: …`
-- [ ] 5.2 Write `docs/decisions/0085-dock-name.md` (next free number; check `docs/decisions/`): the observation table and the verdict on the hypotheses of design Context, decisions D1 and D2, the manual check for the owner; add its row to `docs/decisions/README.md`; verify with `npm run lint` -> passed, commit as `docs(decisions): …`
+- [x] 5.2 Write `docs/decisions/0085-dock-name.md` (next free number; check `docs/decisions/`): the observation table and the verdict on the hypotheses of design Context, decisions D1 and D2, the manual check for the owner; add its row to `docs/decisions/README.md`; verify with `npm run lint` -> passed, commit as `docs(decisions): …`
 
 ## 6. Gate
 
