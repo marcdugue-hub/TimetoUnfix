@@ -4,6 +4,8 @@ import {
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
+	readlinkSync,
+	statSync,
 	writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -153,6 +155,44 @@ describe('The naming step changes only the name and can be repeated', () => {
 			['-replace', 'CFBundleName', '-string', NAME, file],
 			['-replace', 'CFBundleDisplayName', '-string', NAME, file],
 		])
+	})
+})
+
+const DIST = ['node_modules', 'electron', 'dist']
+const PATH_TXT = 'Electron.app/Contents/MacOS/Electron'
+
+/** A repository whose Electron package holds the bundle and the file that points at its binary. */
+function packageWith(plist: string): { root: string; dist: string; pathTxt: string } {
+	const { root } = repoWith(plist)
+	const pathTxt = join(root, 'node_modules', 'electron', 'path.txt')
+	writeFileSync(pathTxt, PATH_TXT)
+	return { root, dist: join(root, ...DIST), pathTxt }
+}
+
+describe('The application is called TimeToUnfix', () => {
+	it('The naming step gives the development bundle a path named TimeToUnfix', () => {
+		const { root, dist, pathTxt } = packageWith(PLIST)
+		const link = join(dist, 'TimeToUnfix.app')
+		const first = nameElectron({ root, platform: 'darwin', install: never, plutil: never })
+		expect(first.changed).toBe(true)
+		expect(existsSync(link)).toBe(true)
+		expect(readlinkSync(link)).toBe('Electron.app')
+		expect(statSync(join(dist, 'Electron.app')).isDirectory()).toBe(true)
+		expect(readFileSync(join(link, 'Contents', 'Info.plist'), 'utf8')).toBe(
+			readFileSync(join(dist, 'Electron.app', 'Contents', 'Info.plist'), 'utf8'),
+		)
+		expect(readFileSync(pathTxt, 'utf8')).toBe(PATH_TXT)
+		const second = nameElectron({ root, platform: 'darwin', install: never, plutil: never })
+		expect(second.changed).toBe(false)
+		expect(readlinkSync(link)).toBe('Electron.app')
+		expect(readFileSync(pathTxt, 'utf8')).toBe(PATH_TXT)
+	})
+
+	it('The naming step gives the development bundle a path named TimeToUnfix, when the plist is already named', () => {
+		const { root, dist } = packageWith(patchPlist(PLIST, NAME))
+		const result = nameElectron({ root, platform: 'darwin', install: never, plutil: never })
+		expect(result.changed).toBe(true)
+		expect(readlinkSync(join(dist, 'TimeToUnfix.app'))).toBe('Electron.app')
 	})
 })
 
