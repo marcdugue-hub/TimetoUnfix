@@ -154,7 +154,10 @@ package name `timetounfix`, the application id `io.github.marcdugue-hub.timetoun
 extension `.ttufx` SHALL stay as they are. The workflows and the scripts that name a packaged file
 (`package.yml`, `package-smoke.yml`, `package-linux.yml`, the checksum line, the gate of the
 batch) SHALL use the new names, and the checksum file of a release SHALL still list every
-installer and no other file.
+installer and no other file. On macOS the running packaged app SHALL be registered by the system
+from its bundle `TimeToUnfix.app` under the name `TimeToUnfix`, so that the Dock (which labels a
+running application by the file name of its bundle), the menu bar and the application switcher
+all say TimeToUnfix.
 
 #### Scenario: The executable has the product name
 - **WHEN** the unpacked package of macOS, Windows or Linux is listed
@@ -171,6 +174,10 @@ installer and no other file.
 #### Scenario: The document type carries the product name
 - **WHEN** the packaged macOS app is read as a bundle
 - **THEN** its `Info.plist` names the document type `TimeToUnfix document` and the bundle `TimeToUnfix`
+
+#### Scenario: macOS: the system names the packaged app TimeToUnfix
+- **WHEN** the packaged app is started on macOS in a graphical login session (outside one the system registers no running application, and the check is reported as skipped with that reason, never as passed)
+- **THEN** the bundle path that the system reports for the running application ends with `/TimeToUnfix.app`, and the name it reports for it is `TimeToUnfix`
 
 ### Requirement: The old product name does not come back
 

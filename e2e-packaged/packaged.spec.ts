@@ -7,6 +7,12 @@ import { fileURLToPath } from 'node:url'
 import { expect, type Page, test } from '@playwright/test'
 import { readTtufx } from '../e2e/helpers/files'
 import { stubDialogs } from '../e2e-desktop/helpers/dialogs'
+import {
+	graphicalSession,
+	NO_GRAPHICAL_SESSION_REASON,
+	systemBundlePath,
+	systemName,
+} from '../e2e-desktop/helpers/os'
 import { readPdf } from '../e2e-desktop/helpers/pdf'
 import pkg from '../package.json' with { type: 'json' }
 import { editorReady, launchPackaged, packagedExecutable } from './helpers/app'
@@ -106,6 +112,21 @@ test.describe('The package carries the product name', () => {
 		if (isAppImage) expect(file.startsWith('TimeToUnfix-')).toBe(true)
 		else expect(file.replace(/\.exe$/, '')).toBe('TimeToUnfix')
 		expect(file.toLowerCase()).not.toContain(OLD_NAME)
+	})
+
+	test('macOS: the system names the packaged app TimeToUnfix', async () => {
+		test.skip(process.platform !== 'darwin', 'the system names a bundle on macOS only')
+		test.skip(!graphicalSession(), NO_GRAPHICAL_SESSION_REASON)
+		const { app } = await launchPackaged()
+		try {
+			const pid = app.process().pid as number
+			await expect
+				.poll(() => systemBundlePath(pid), { timeout: 10_000 })
+				.toMatch(/\/TimeToUnfix\.app$/)
+			await expect.poll(() => systemName(pid), { timeout: 10_000 }).toBe('TimeToUnfix')
+		} finally {
+			await app.close()
+		}
 	})
 })
 

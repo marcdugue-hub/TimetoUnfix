@@ -4,12 +4,14 @@ import {
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
+	readlinkSync,
+	statSync,
 	writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { nameElectron, patchPlist } from './name-electron'
+import { devExecutable, launchArgs, nameElectron, patchPlist } from './name-electron'
 
 const NAME = 'TimeToUnfix'
 
@@ -156,6 +158,61 @@ describe('The naming step changes only the name and can be repeated', () => {
 	})
 })
 
+const DIST = ['node_modules', 'electron', 'dist']
+const PATH_TXT = 'Electron.app/Contents/MacOS/Electron'
+
+/** A repository whose Electron package holds the bundle and the file that points at its binary. */
+function packageWith(plist: string): { root: string; dist: string; pathTxt: string } {
+	const { root } = repoWith(plist)
+	const pathTxt = join(root, 'node_modules', 'electron', 'path.txt')
+	writeFileSync(pathTxt, PATH_TXT)
+	return { root, dist: join(root, ...DIST), pathTxt }
+}
+
+describe('The application is called TimeToUnfix', () => {
+	it('The naming step gives the development bundle a path named TimeToUnfix', () => {
+		const { root, dist, pathTxt } = packageWith(PLIST)
+		const link = join(dist, 'TimeToUnfix.app')
+		const first = nameElectron({ root, platform: 'darwin', install: never, plutil: never })
+		expect(first.changed).toBe(true)
+		expect(existsSync(link)).toBe(true)
+		expect(readlinkSync(link)).toBe('Electron.app')
+		expect(statSync(join(dist, 'Electron.app')).isDirectory()).toBe(true)
+		expect(readFileSync(join(link, 'Contents', 'Info.plist'), 'utf8')).toBe(
+			readFileSync(join(dist, 'Electron.app', 'Contents', 'Info.plist'), 'utf8'),
+		)
+		expect(readFileSync(pathTxt, 'utf8')).toBe(PATH_TXT)
+		const second = nameElectron({ root, platform: 'darwin', install: never, plutil: never })
+		expect(second.changed).toBe(false)
+		expect(readlinkSync(link)).toBe('Electron.app')
+		expect(readFileSync(pathTxt, 'utf8')).toBe(PATH_TXT)
+	})
+
+	it('The naming step gives the development bundle a path named TimeToUnfix, when the plist is already named', () => {
+		const { root, dist } = packageWith(patchPlist(PLIST, NAME))
+		const result = nameElectron({ root, platform: 'darwin', install: never, plutil: never })
+		expect(result.changed).toBe(true)
+		expect(readlinkSync(join(dist, 'TimeToUnfix.app'))).toBe('Electron.app')
+	})
+
+	it('The development launch starts through the named bundle', () => {
+		const electronPath = '/elsewhere/Electron.app/Contents/MacOS/Electron'
+		const { root, dist } = packageWith(PLIST)
+		// On macOS without the named path: the executable the Electron package gives.
+		expect(devExecutable({ root, platform: 'darwin', electronPath })).toBe(electronPath)
+		nameElectron({ root, platform: 'darwin', install: never, plutil: never })
+		const named = join(dist, 'TimeToUnfix.app', 'Contents', 'MacOS', 'Electron')
+		mkdirSync(join(dist, 'Electron.app', 'Contents', 'MacOS'), { recursive: true })
+		writeFileSync(join(dist, 'Electron.app', 'Contents', 'MacOS', 'Electron'), '')
+		expect(devExecutable({ root, platform: 'darwin', electronPath })).toBe(named)
+		for (const platform of ['win32', 'linux'] as const) {
+			expect(devExecutable({ root, platform, electronPath })).toBe(electronPath)
+		}
+		expect(launchArgs(['--foo', 'x'])).toEqual(['.', '--foo', 'x'])
+		expect(launchArgs([])).toEqual(['.'])
+	})
+})
+
 describe('The naming step touches nothing off macOS', () => {
 	for (const platform of ['win32', 'linux'] as const) {
 		it(`does nothing on ${platform}`, () => {
@@ -163,6 +220,14 @@ describe('The naming step touches nothing off macOS', () => {
 			const result = nameElectron({ root, platform, install: never, plutil: never })
 			expect(result.changed).toBe(false)
 			expect(readFileSync(file, 'utf8')).toBe(PLIST)
+		})
+
+		it(`creates no TimeToUnfix.app on ${platform} with a bundle present`, () => {
+			const { root, dist, pathTxt } = packageWith(PLIST)
+			const result = nameElectron({ root, platform, install: never, plutil: never })
+			expect(result.changed).toBe(false)
+			expect(readdirSync(dist)).toEqual(['Electron.app'])
+			expect(readFileSync(pathTxt, 'utf8')).toBe(PATH_TXT)
 		})
 
 		it(`creates no file on ${platform} when there is no bundle`, () => {

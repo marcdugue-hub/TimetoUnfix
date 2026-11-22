@@ -65,3 +65,48 @@ export function graphicalSession(): boolean {
 
 export const NO_GRAPHICAL_SESSION_REASON =
 	'The system registers applications only in a graphical login session (launchctl managername is not Aqua, or lsappinfo reaches no application): there is no system name to read from this shell'
+
+/**
+ * The name in the output of `lsappinfo info -only name`, in the two formats seen so far: a
+ * `"LSDisplayName"="X"` line (the macOS on which decision 0056 checked the test), else the leading
+ * quoted value of the header, `"X" ASN:…` (macOS 27.2), which is the value of the requested key
+ * (`[ NULL ]` there means no name). Empty when neither gives one.
+ */
+function nameInInfo(info: string): string {
+	const line = /"LSDisplayName"="([^"]*)"/.exec(info)
+	if (line) return line[1] ?? ''
+	return /^\s*"([^"]*)"\s+ASN:/.exec(info)?.[1] ?? ''
+}
+
+/**
+ * The name LaunchServices knows the running application by: the one the menu bar and the
+ * application switcher show (the Dock labels it by its bundle path, see `systemBundlePath`). Empty
+ * while the application is not registered yet.
+ */
+export function systemName(pid: number): string {
+	try {
+		const asn = execFileSync('lsappinfo', ['find', `pid=${pid}`], { encoding: 'utf8' }).trim()
+		if (!asn) return ''
+		const info = execFileSync('lsappinfo', ['info', '-only', 'name', asn], { encoding: 'utf8' })
+		return nameInInfo(info)
+	} catch {
+		return ''
+	}
+}
+
+/**
+ * The bundle path LaunchServices registered the running application from, read in the output of
+ * `lsappinfo info -only bundlepath` (`bundle path="<path>"`). Empty while it is not registered.
+ */
+export function systemBundlePath(pid: number): string {
+	try {
+		const asn = execFileSync('lsappinfo', ['find', `pid=${pid}`], { encoding: 'utf8' }).trim()
+		if (!asn) return ''
+		const info = execFileSync('lsappinfo', ['info', '-only', 'bundlepath', asn], {
+			encoding: 'utf8',
+		})
+		return /bundle path="([^"]*)"/.exec(info)?.[1] ?? ''
+	} catch {
+		return ''
+	}
+}
