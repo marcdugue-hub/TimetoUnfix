@@ -471,7 +471,7 @@ test.describe('The ten Forum types are white cards with a double outline', () =>
 	})
 })
 
-test.describe('Layer ranks follow the layering of the norm', () => {
+test.describe('Each kind takes the layer rank of the norm', () => {
 	test('A Forum is drawn behind a Turf', async ({ page }) => {
 		await seed(page, { shapes: [turf('T', 800, 100, 300, 112)] })
 		const id = await make(page, 'forumRegional', HERE)
@@ -667,7 +667,7 @@ test.describe('Layer ranks follow the layering of the norm', () => {
 		}
 	})
 
-	test('A Post-it created later stays behind a free text', async ({ page }) => {
+	test('A Post-it sent to the back goes behind a free text', async ({ page }) => {
 		const text = await make(page, 'text', HERE)
 		await pressEscape(page)
 		const note = await make(page, 'postIt', { x: 300, y: 560 })
