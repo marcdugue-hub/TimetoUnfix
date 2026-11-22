@@ -26,9 +26,10 @@ const kind = (key: string): ShapeDef => {
 
 describe('Every element casts the same soft shadow, lit from the top left', () => {
 	it('The shadow is black at 15 % and offset down and to the right', () => {
+		// 4 to the right and 4 down: the light comes from the top left (change `shadow-direction`).
 		expect(SHADOW).toEqual({
-			dx: 0,
-			dy: 3,
+			dx: 4,
+			dy: 4,
 			stdDeviation: 5,
 			'flood-color': '#000',
 			'flood-opacity': 0.15,
