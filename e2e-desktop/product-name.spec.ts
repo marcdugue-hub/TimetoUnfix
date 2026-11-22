@@ -5,56 +5,14 @@ import {
 	NO_GRAPHICAL_SESSION_REASON,
 	OS_KEYS,
 	OS_KEYS_REASON,
+	systemBundlePath,
+	systemName,
 } from './helpers/os'
 import { closeWindow, expect, test, titleOf } from './helpers/session'
 
 /** The label of the first menu of the application menu. */
 function firstMenuLabel(app: ElectronApplication): Promise<string | undefined> {
 	return app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.items[0]?.label)
-}
-
-/**
- * The name in the output of `lsappinfo info -only name`, in the two formats seen so far: a
- * `"LSDisplayName"="X"` line (the macOS on which decision 0056 checked the test), else the leading
- * quoted value of the header, `"X" ASN:…` (macOS 27.2), which is the value of the requested key
- * (`[ NULL ]` there means no name). Empty when neither gives one.
- */
-function nameInInfo(info: string): string {
-	const line = /"LSDisplayName"="([^"]*)"/.exec(info)
-	if (line) return line[1] ?? ''
-	return /^\s*"([^"]*)"\s+ASN:/.exec(info)?.[1] ?? ''
-}
-
-/**
- * The name LaunchServices knows the running application by: the one the Dock, the application
- * switcher and Activity Monitor show. Empty while the application is not registered yet.
- */
-function systemName(pid: number): string {
-	try {
-		const asn = execFileSync('lsappinfo', ['find', `pid=${pid}`], { encoding: 'utf8' }).trim()
-		if (!asn) return ''
-		const info = execFileSync('lsappinfo', ['info', '-only', 'name', asn], { encoding: 'utf8' })
-		return nameInInfo(info)
-	} catch {
-		return ''
-	}
-}
-
-/**
- * The bundle path LaunchServices registered the running application from, read in the output of
- * `lsappinfo info -only bundlepath` (`bundle path="<path>"`). Empty while it is not registered.
- */
-function systemBundlePath(pid: number): string {
-	try {
-		const asn = execFileSync('lsappinfo', ['find', `pid=${pid}`], { encoding: 'utf8' }).trim()
-		if (!asn) return ''
-		const info = execFileSync('lsappinfo', ['info', '-only', 'bundlepath', asn], {
-			encoding: 'utf8',
-		})
-		return /bundle path="([^"]*)"/.exec(info)?.[1] ?? ''
-	} catch {
-		return ''
-	}
 }
 
 /** The labels of the Dock tiles, read through System Events (needs the Accessibility permission). */
