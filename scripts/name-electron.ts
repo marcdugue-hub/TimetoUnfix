@@ -124,13 +124,24 @@ export interface DevExecutableOptions {
 }
 
 /** The Electron executable the development launch starts (design D2 of the change dock-name). */
-export function devExecutable(_options: DevExecutableOptions): string {
-	throw new Error('not implemented')
+export function devExecutable(options: DevExecutableOptions): string {
+	if (options.platform !== 'darwin') return options.electronPath
+	const named = join(
+		options.root,
+		'node_modules',
+		'electron',
+		'dist',
+		NAMED_BUNDLE,
+		'Contents',
+		'MacOS',
+		'Electron',
+	)
+	return existsSync(named) ? named : options.electronPath
 }
 
 /** The arguments of the development launch: the application folder, then the given ones. */
-export function launchArgs(_args: string[]): string[] {
-	throw new Error('not implemented')
+export function launchArgs(args: string[]): string[] {
+	return ['.', ...args]
 }
 
 function main(): number {
