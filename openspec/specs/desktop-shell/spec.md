@@ -822,8 +822,8 @@ id. The word "unFIX" SHALL stay in every place where it names the organization m
 - **THEN** the first menu is labeled `TimeToUnfix` both times
 
 #### Scenario: macOS: the system names the development launch TimeToUnfix
-- **WHEN** the desktop app is started on macOS from the development launch
-- **THEN** the name that the system reports for the running application (the name of its bundle as LaunchServices knows it, the one the Dock, the application switcher and Activity Monitor show) is `TimeToUnfix`, and not `Electron`
+- **WHEN** the desktop app is started on macOS from the development launch, in a graphical login session (the only kind of session in which the system registers a running application and reports its name; outside one there is no name to read, and the check is reported as skipped with that reason, never as passed)
+- **THEN** the name that the system reports for the running application (the name of its bundle as LaunchServices knows it, the one the Dock, the application switcher and Activity Monitor show) is `TimeToUnfix`, and not `Electron`, whatever the format in which the system tool of the running macOS version writes it
 
 #### Scenario: The naming step changes only the name and can be repeated
 - **WHEN** the naming step runs twice on the information file of a macOS Electron bundle, and on a folder with no Electron binary
