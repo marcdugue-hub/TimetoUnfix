@@ -8,7 +8,7 @@ Defines the soft shadow that separates a filled shape from the board behind it: 
 
 ### Requirement: One filter draws every shadow, in document units
 
-The system SHALL draw every shadow of the board with one shared filter, whatever the number of shapes, so that the drawing holds one shadow definition and every shape refers to it. The shadow SHALL be drawn in document units, so that it follows the zoom like the shape it belongs to: its blur and its downward offset grow with the zoom and its direction stays straight down. A shape drawn in front of a shadowed shape SHALL be drawn over the shadow, so that the shadow never darkens a shape that the paint order puts in front of it.
+The system SHALL draw every shadow of the board with one shared filter, whatever the number of shapes, so that the drawing holds one shadow definition and every shape refers to it. The shadow SHALL be drawn in document units, so that it follows the zoom like the shape it belongs to: its blur and its offset grow with the zoom and its direction stays down and to the right. A shape drawn in front of a shadowed shape SHALL be drawn over the shadow, so that the shadow never darkens a shape that the paint order puts in front of it.
 
 #### Scenario: Every shadowed shape shares one filter
 - **WHEN** a document of 200 shapes, ten Bases with no fill and nineteen Crew bars in each, is shown
@@ -16,7 +16,7 @@ The system SHALL draw every shadow of the board with one shared filter, whatever
 
 #### Scenario: The shadow follows the zoom
 - **WHEN** the user zooms from 100 % to 200 % on a post-it
-- **THEN** the post-it and its shadow are twice as large on the screen, the shadow still falls straight down, and the distance it reaches under the shape doubles
+- **THEN** the post-it and its shadow are twice as large on the screen, the shadow still falls down and to the right, and the distance it reaches under the shape doubles
 
 #### Scenario: The shadow falls on what is behind the shape
 - **WHEN** a Crew lies behind a post-it that covers the lower edge of the Crew
@@ -42,9 +42,25 @@ The system SHALL offer a switch for the shadows in the settings panel of the Dis
 - **WHEN** a shape is selected, a tool is armed and the user presses the shadows switch
 - **THEN** the shape is at its position and size, still selected, the tool is still armed, and the document differs only in its shadows setting
 
-### Requirement: Every element casts the same soft shadow
+### Requirement: The shadows keep the board fluid
 
-The system SHALL draw the same soft shadow under every shape of the board, whatever its kind: the Bases of the four types, with or without a fill, drawn as a Base or as a marker (see `base-marker`), the Turfs, the Crews, the Forums, the avatars, the stars, the lifecycle badges, the teaming options, the Post-its, the free texts, the images, the cards, the legend and the four free shapes of `shapes`, the oval, the rectangle, the diamond and the triangle. A kind that a later change adds SHALL cast it too unless its definition says otherwise (see `shape-definitions`). There SHALL be one shadow definition for every element, with no setting other than the switch of "The shadows switch turns every shadow off": black at 15 % opacity, blurred with a standard deviation of 5 document units (about 10 screen pixels at 100 % zoom), offset 0 horizontally and 3 document units downwards. A shape SHALL cast the shadow of what it paints as its body and of nothing else: the filled surface of a Crew, a Forum, a Turf, a Post-it, a filled Base, the disc and the rings of an avatar, the star of an Investment Horizon, the disc of a lifecycle badge; the outline alone of a Base with no fill (a thin soft shadow around its stroke, the inside of its ellipse staying the colour of what lies behind it) and the ring of a Base drawn as a marker; the circle, the dots and the arrows of a teaming option; the glyphs of the text of a free text; the picture of an image; the picture and the banner of a card; the card of the legend; the filled figure and the outline of a free shape, in its own fill, stroke, width and dash, so that the shadow of an oval, a diamond or a triangle follows its figure and not its box. The pictogram of a shape, its disc, its label, the face of an avatar, the name below an avatar or a marker and the miniatures and names of the legend SHALL cast no shadow of their own, and the shadow under the body SHALL NOT follow their outline. The shadow SHALL be drawn under the body of the shape, so that the paint order makes it fall on whatever is drawn behind the shape and never on a shape drawn in front of it: the members of a container, drawn after it, stay drawn in their own colours over the shadow of the container. The shadow SHALL NOT be part of the document, SHALL NOT be selectable, and SHALL NOT change the size, the position, the hit area or the paint order of a shape. The selection outline, the handles, the alignment guides and the board itself SHALL cast no shadow. The shadow is a choice of the editor and not an unFIX fact: V3 in `unfix/02-lire-le-schema.md` describes a Crew with no shadow, and the owner decided to depart from it.
+The system SHALL keep the budget of "Interaction stays fluid at baseline size" (see `board-core`) with every shadow drawn: a pointer move event SHALL be handled, from the browser event to the updated drawing, in at most 8 ms at the 95th percentile, and the median frame interval SHALL stay within 10 % of the refresh interval of an idle page, on a document of 10 Bases and 200 shapes in which every kind of the table casts its shadow, with the shadows switch on. The budget SHALL hold with the shadow of "Every element casts the same soft shadow, lit from the top left" as it is drawn, not with the shadows turned off or simplified during the gesture.
+
+#### Scenario: Free drag with every shadow at baseline size
+- **WHEN** the shadows switch is on, the document holds 10 Bases and 200 shapes among which every kind of the table appears (Bases with and without a fill, Turfs, Crews, Forums, avatars, stars, badges, teaming options, Post-its, free texts, images, cards and a legend), and the user drags a Base with 19 members through free area with 120 pointer moves
+- **THEN** the 95th percentile of the move handling time is at most 8 ms and the median frame interval is within 10 % of the idle refresh interval
+
+### Requirement: A connector casts no shadow
+
+The system SHALL draw no shadow under a connector (see `connectors`), the shadows switch being on or off, as its definition says (see `shape-definitions`): a connector is a line of annotation and not a body. Every other shape SHALL keep the shadow of "Every element casts the same soft shadow, lit from the top left", and the shadow of a shape SHALL fall on a connector drawn behind it as it falls on any shape behind it.
+
+#### Scenario: A connector has no shadow on the board
+- **WHEN** the shadows switch is on and a page holds two rectangles joined by a connector
+- **THEN** the drawn group of each rectangle holds a body that refers to the shadow filter, and the drawn group of the connector refers to no filter
+
+### Requirement: Every element casts the same soft shadow, lit from the top left
+
+The system SHALL draw the same soft shadow under every shape of the board, whatever its kind: the Bases of the four types, with or without a fill, drawn as a Base or as a marker (see `base-marker`), the Turfs, the Crews, the Forums, the avatars, the stars, the lifecycle badges, the teaming options, the Post-its, the free texts, the images, the cards, the legend and the four free shapes of `shapes`, the oval, the rectangle, the diamond and the triangle. A kind that a later change adds SHALL cast it too unless its definition says otherwise (see `shape-definitions`). There SHALL be one shadow definition for every element, with no setting other than the switch of "The shadows switch turns every shadow off": black at 15 % opacity, blurred with a standard deviation of 5 document units (about 10 screen pixels at 100 % zoom), offset 4 document units to the right and 4 document units downwards, so that the light seems to come from the top left of the board. A shape SHALL cast the shadow of what it paints as its body and of nothing else: the filled surface of a Crew, a Forum, a Turf, a Post-it, a filled Base, the disc and the rings of an avatar, the star of an Investment Horizon, the disc of a lifecycle badge; the outline alone of a Base with no fill (a thin soft shadow around its stroke, the inside of its ellipse staying the colour of what lies behind it) and the ring of a Base drawn as a marker; the circle, the dots and the arrows of a teaming option; the glyphs of the text of a free text; the picture of an image; the picture and the banner of a card; the card of the legend; the filled figure and the outline of a free shape, in its own fill, stroke, width and dash, so that the shadow of an oval, a diamond or a triangle follows its figure and not its box. The pictogram of a shape, its disc, its label, the face of an avatar, the name below an avatar or a marker and the miniatures and names of the legend SHALL cast no shadow of their own, and the shadow under the body SHALL NOT follow their outline. The shadow SHALL be drawn under the body of the shape, so that the paint order makes it fall on whatever is drawn behind the shape and never on a shape drawn in front of it: the members of a container, drawn after it, stay drawn in their own colours over the shadow of the container. The shadow SHALL NOT be part of the document, SHALL NOT be selectable, and SHALL NOT change the size, the position, the hit area or the paint order of a shape. The selection outline, the handles, the alignment guides and the board itself SHALL cast no shadow. The shadow is a choice of the editor and not an unFIX fact: V3 in `unfix/02-lire-le-schema.md` describes a Crew with no shadow, and the owner decided to depart from it.
 
 #### Scenario: Every kind of the palette casts the shadow
 - **WHEN** the user creates one shape of each of the 32 kinds of the palette
@@ -54,9 +70,9 @@ The system SHALL draw the same soft shadow under every shape of the board, whate
 - **WHEN** the user imports a PNG, adds a card and presses the Legend button
 - **THEN** the image, the card and the legend are each drawn with a soft shadow under their body, from the same shadow filter as a Crew
 
-#### Scenario: The shadow is black at 15 % and offset downwards
+#### Scenario: The shadow is black at 15 % and offset down and to the right
 - **WHEN** a shape is drawn
-- **THEN** its shadow is black at 15 % opacity, blurred with a standard deviation of 5 document units, with no horizontal offset and a downward offset of 3 document units
+- **THEN** its shadow is black at 15 % opacity, blurred with a standard deviation of 5 document units, with an offset of 4 document units to the right and 4 document units downwards
 
 #### Scenario: A Base with no fill casts the shadow of its outline
 - **WHEN** the user creates a Base and leaves it with no fill
@@ -98,30 +114,18 @@ The system SHALL draw the same soft shadow under every shape of the board, whate
 - **WHEN** a rectangle holds "Plan"
 - **THEN** the figure of the rectangle is inside the shadowed body and its label is drawn outside it, with no shadow of its own
 
-### Requirement: The shadow does not turn with the element
+#### Scenario: Every element casts its shadow down and to the right
+- **WHEN** a Base with no fill, a Crew bar, a Post-it, an image and a Post-it turned by 30 degrees lie apart from one another on an empty board at 100 % zoom
+- **THEN** for each of the five, the board 6 screen pixels right of the middle of the right side of its outline box is darker than the board 6 screen pixels left of the middle of its left side
 
-The system SHALL draw the shadow of a turned shape (see `rotation`) as if the light did not move: the offset of the shadow SHALL stay 0 horizontally and 3 document units downwards on the board, whatever the angle of the shape, and its blur and its opacity SHALL be those of an upright shape, so that the shadow of a Post-it, a free text, an image or a card turned by any angle falls in the same screen direction as the shadow of the shapes around it. The body that casts the shadow SHALL turn with the shape: only the direction of the offset is fixed. The same SHALL hold during a rotation gesture, after it, after an undo or a redo, at every zoom, and in an exported file (see `export`).
+### Requirement: The shadow keeps its direction when the element turns
 
-#### Scenario: The shadow of a turned Post-it falls downwards
+The system SHALL draw the shadow of a turned shape (see `rotation`) as if the light did not move: the offset of the shadow SHALL stay 4 document units to the right and 4 document units downwards on the board, whatever the angle of the shape, and its blur and its opacity SHALL be those of an upright shape, so that the shadow of a Post-it, a free text, an image or a card turned by any angle falls in the same screen direction as the shadow of the shapes around it. The body that casts the shadow SHALL turn with the shape: only the direction of the offset is fixed. The same SHALL hold during a rotation gesture, after it, after an undo or a redo, at every zoom, and in an exported file (see `export`).
+
+#### Scenario: The shadow of a turned Post-it falls down and to the right
 - **WHEN** a 200 by 200 Post-it carries the angle 90 on an empty board
-- **THEN** the board 6 screen pixels below the bottom edge of its turned outline is darker than the board 6 screen pixels above its top edge, and the board 6 screen pixels left of its left edge and 6 screen pixels right of its right edge are equally dark, within 2 levels
+- **THEN** the board 6 screen pixels below the bottom edge of its turned outline is darker than the board 6 screen pixels above its top edge, and the board 6 screen pixels right of the middle of its right edge is darker than the board 6 screen pixels left of the middle of its left edge
 
 #### Scenario: The shadow of an image keeps its direction while it turns
 - **WHEN** the user imports a PNG and drags its rotation handle half a turn around its centre
-- **THEN** the image carries the angle 180, the board 6 screen pixels below the bottom edge of its outline is darker than the board 6 screen pixels above its top edge, and the element that carries the shadow is not turned on the screen
-
-### Requirement: The shadows keep the board fluid
-
-The system SHALL keep the budget of "Interaction stays fluid at baseline size" (see `board-core`) with every shadow drawn: a pointer move event SHALL be handled, from the browser event to the updated drawing, in at most 8 ms at the 95th percentile, and the median frame interval SHALL stay within 10 % of the refresh interval of an idle page, on a document of 10 Bases and 200 shapes in which every kind of the table casts its shadow, with the shadows switch on. The budget SHALL hold with the shadow of "Every element casts the same soft shadow" as it is drawn, not with the shadows turned off or simplified during the gesture.
-
-#### Scenario: Free drag with every shadow at baseline size
-- **WHEN** the shadows switch is on, the document holds 10 Bases and 200 shapes among which every kind of the table appears (Bases with and without a fill, Turfs, Crews, Forums, avatars, stars, badges, teaming options, Post-its, free texts, images, cards and a legend), and the user drags a Base with 19 members through free area with 120 pointer moves
-- **THEN** the 95th percentile of the move handling time is at most 8 ms and the median frame interval is within 10 % of the idle refresh interval
-
-### Requirement: A connector casts no shadow
-
-The system SHALL draw no shadow under a connector (see `connectors`), the shadows switch being on or off, as its definition says (see `shape-definitions`): a connector is a line of annotation and not a body. Every other shape SHALL keep the shadow of "Every element casts the same soft shadow", and the shadow of a shape SHALL fall on a connector drawn behind it as it falls on any shape behind it.
-
-#### Scenario: A connector has no shadow on the board
-- **WHEN** the shadows switch is on and a page holds two rectangles joined by a connector
-- **THEN** the drawn group of each rectangle holds a body that refers to the shadow filter, and the drawn group of the connector refers to no filter
+- **THEN** the image carries the angle 180, the board 6 screen pixels below the bottom edge of its outline is darker than the board 6 screen pixels above its top edge, the board 6 screen pixels right of the middle of its right edge is darker than the board 6 screen pixels left of the middle of its left edge, and the element that carries the shadow is not turned on the screen
