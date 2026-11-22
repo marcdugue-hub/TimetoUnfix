@@ -314,7 +314,8 @@ test.describe('The Open Recent menu speaks the language of the window', () => {
 		const s = await start({ lang: 'en-US' })
 		// The window that stays records French, and holds no file of its own.
 		await chooseMenuItem(s.app, 'language-fr')
-		expect((await readDocument(s.page)).language).toBe('fr')
+		// The command reaches the page by an asynchronous message: wait for its effect.
+		await expect.poll(async () => (await readDocument(s.page)).language).toBe('fr')
 		const french = await writeDoc(s.dialogs.dir, 'french.ttufx', {
 			document: { shapes: [base('A', 100, 100)] },
 		})
@@ -344,7 +345,8 @@ test.describe('The Open Recent menu speaks the language of the window', () => {
 		// A French host, so that the English words can only come from the document of the window.
 		const s = await start({ lang: 'fr' })
 		await chooseMenuItem(s.app, 'language-en')
-		expect((await readDocument(s.page)).language).toBe('en')
+		// The command reaches the page by an asynchronous message: wait for its effect.
+		await expect.poll(async () => (await readDocument(s.page)).language).toBe('en')
 		const english = await writeDoc(s.dialogs.dir, 'english.ttufx', {
 			document: { shapes: [base('A', 100, 100)] },
 		})
