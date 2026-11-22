@@ -45,3 +45,23 @@ export function osMenu(app: ElectronApplication, menu: string, item: string): vo
 		`tell application "System Events" to tell (first process whose unix id is ${pid}) to click menu item "${item}" of menu "${menu}" of menu bar 1`,
 	)
 }
+
+/**
+ * Whether this shell runs in a graphical login session of macOS, the only kind of session in which
+ * the system registers running applications with LaunchServices and reports their names:
+ * `launchctl managername` prints `Aqua` and `lsappinfo front` prints an application (`ASN:`).
+ * It depends on the session only, never on the app under test (design of `flaky-desktop-tests`, D4).
+ */
+export function graphicalSession(): boolean {
+	try {
+		const manager = execFileSync('launchctl', ['managername'], { encoding: 'utf8' }).trim()
+		if (manager !== 'Aqua') return false
+		const front = execFileSync('lsappinfo', ['front'], { encoding: 'utf8' })
+		return front.includes('ASN:')
+	} catch {
+		return false
+	}
+}
+
+export const NO_GRAPHICAL_SESSION_REASON =
+	'The system registers applications only in a graphical login session (launchctl managername is not Aqua, or lsappinfo reaches no application): there is no system name to read from this shell'

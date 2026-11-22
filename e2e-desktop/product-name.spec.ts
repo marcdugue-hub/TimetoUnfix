@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import type { ElectronApplication } from '@playwright/test'
+import { graphicalSession, NO_GRAPHICAL_SESSION_REASON } from './helpers/os'
 import { closeWindow, expect, test, titleOf } from './helpers/session'
 
 /** The label of the first menu of the application menu. */
@@ -59,6 +60,7 @@ test.describe('The application is called TimeToUnfix', () => {
 
 	test('macOS: the system names the development launch TimeToUnfix', async ({ start }) => {
 		test.skip(process.platform !== 'darwin', 'the system names a bundle on macOS only')
+		test.skip(!graphicalSession(), NO_GRAPHICAL_SESSION_REASON)
 		const s = await start()
 		const pid = s.app.process().pid as number
 		await expect.poll(() => systemName(pid), { timeout: 10_000 }).toBe('TimeToUnfix')
