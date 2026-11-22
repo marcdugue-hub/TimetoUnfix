@@ -8,6 +8,18 @@ function firstMenuLabel(app: ElectronApplication): Promise<string | undefined> {
 }
 
 /**
+ * The name in the output of `lsappinfo info -only name`, in the two formats seen so far: a
+ * `"LSDisplayName"="X"` line (the macOS on which decision 0056 checked the test), else the leading
+ * quoted value of the header, `"X" ASN:…` (macOS 27.2), which is the value of the requested key
+ * (`[ NULL ]` there means no name). Empty when neither gives one.
+ */
+function nameInInfo(info: string): string {
+	const line = /"LSDisplayName"="([^"]*)"/.exec(info)
+	if (line) return line[1] ?? ''
+	return /^\s*"([^"]*)"\s+ASN:/.exec(info)?.[1] ?? ''
+}
+
+/**
  * The name LaunchServices knows the running application by: the one the Dock, the application
  * switcher and Activity Monitor show. Empty while the application is not registered yet.
  */
@@ -16,7 +28,7 @@ function systemName(pid: number): string {
 		const asn = execFileSync('lsappinfo', ['find', `pid=${pid}`], { encoding: 'utf8' }).trim()
 		if (!asn) return ''
 		const info = execFileSync('lsappinfo', ['info', '-only', 'name', asn], { encoding: 'utf8' })
-		return /"LSDisplayName"="([^"]*)"/.exec(info)?.[1] ?? ''
+		return nameInInfo(info)
 	} catch {
 		return ''
 	}
