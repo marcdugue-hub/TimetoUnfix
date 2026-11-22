@@ -38,5 +38,5 @@ terminal. Every test is named `<Requirement> › <Scenario>` with the Requiremen
 
 ## 6. Gate
 
-- [ ] 6.1 Run the gate and verify each command passes: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npm run test:e2e`, `npm run build`, `npm run test:desktop` (the bundle-path test run, not skipped, in the graphical session), `TTUFX_OS_KEYS=1 npm run test:desktop -- e2e-desktop/product-name.spec.ts` (the Dock test run), and the packaged smoke of 4.1
-- [ ] 6.2 Write in the final report the manual check for the owner (design, "Manual check for the owner"): Dock tooltip, menu bar, application switcher and Activity Monitor, for `npm run dev:desktop` and for the packaged app
+- [x] 6.1 Run the gate and verify each command passes: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npm run test:e2e`, `npm run build`, `npm run test:desktop` (the bundle-path test run, not skipped, in the graphical session), `TTUFX_OS_KEYS=1 npm run test:desktop -- e2e-desktop/product-name.spec.ts` (the Dock test run), and the packaged smoke of 4.1
+- [x] 6.2 Write in the final report the manual check for the owner (design, "Manual check for the owner"): Dock tooltip, menu bar, application switcher and Activity Monitor, for `npm run dev:desktop` and for the packaged app
