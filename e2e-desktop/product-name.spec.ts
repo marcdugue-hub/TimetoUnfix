@@ -1,6 +1,11 @@
 import { execFileSync } from 'node:child_process'
 import type { ElectronApplication } from '@playwright/test'
-import { graphicalSession, NO_GRAPHICAL_SESSION_REASON } from './helpers/os'
+import {
+	graphicalSession,
+	NO_GRAPHICAL_SESSION_REASON,
+	OS_KEYS,
+	OS_KEYS_REASON,
+} from './helpers/os'
 import { closeWindow, expect, test, titleOf } from './helpers/session'
 
 /** The label of the first menu of the application menu. */
@@ -35,6 +40,40 @@ function systemName(pid: number): string {
 	}
 }
 
+/**
+ * The bundle path LaunchServices registered the running application from, read in the output of
+ * `lsappinfo info -only bundlepath` (`bundle path="<path>"`). Empty while it is not registered.
+ */
+function systemBundlePath(pid: number): string {
+	try {
+		const asn = execFileSync('lsappinfo', ['find', `pid=${pid}`], { encoding: 'utf8' }).trim()
+		if (!asn) return ''
+		const info = execFileSync('lsappinfo', ['info', '-only', 'bundlepath', asn], {
+			encoding: 'utf8',
+		})
+		return /bundle path="([^"]*)"/.exec(info)?.[1] ?? ''
+	} catch {
+		return ''
+	}
+}
+
+/** The labels of the Dock tiles, read through System Events (needs the Accessibility permission). */
+function dockLabels(): string[] {
+	const out = execFileSync(
+		'osascript',
+		[
+			'-e',
+			'tell application "System Events" to tell process "Dock" to get name of every UI element of list 1',
+		],
+		{ encoding: 'utf8', timeout: 10_000 },
+	)
+	return out.trim().split(', ')
+}
+
+function count(labels: string[], label: string): number {
+	return labels.filter((l) => l === label).length
+}
+
 test.describe('The application is called TimeToUnfix', () => {
 	test('The application reports its name', async ({ start }) => {
 		const s = await start()
@@ -64,5 +103,36 @@ test.describe('The application is called TimeToUnfix', () => {
 		const s = await start()
 		const pid = s.app.process().pid as number
 		await expect.poll(() => systemName(pid), { timeout: 10_000 }).toBe('TimeToUnfix')
+	})
+
+	test('macOS: the development launch starts from a bundle named TimeToUnfix', async ({
+		start,
+	}) => {
+		test.skip(process.platform !== 'darwin', 'the system names a bundle on macOS only')
+		test.skip(!graphicalSession(), NO_GRAPHICAL_SESSION_REASON)
+		const s = await start()
+		const pid = s.app.process().pid as number
+		await expect
+			.poll(() => systemBundlePath(pid), { timeout: 10_000 })
+			.toMatch(/\/TimeToUnfix\.app$/)
+	})
+
+	test('macOS: the Dock names the development launch TimeToUnfix', async ({ start }) => {
+		test.skip(!OS_KEYS, OS_KEYS_REASON)
+		// Counted against the Dock before the start: other instances of the owner may be running.
+		const before = dockLabels()
+		await start()
+		await expect
+			.poll(
+				() => {
+					const now = dockLabels()
+					return {
+						timeToUnfix: count(now, 'TimeToUnfix'),
+						moreElectron: count(now, 'Electron') > count(before, 'Electron'),
+					}
+				},
+				{ timeout: 10_000 },
+			)
+			.toEqual({ timeToUnfix: count(before, 'TimeToUnfix') + 1, moreElectron: false })
 	})
 })
