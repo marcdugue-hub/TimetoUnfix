@@ -4,11 +4,20 @@
 //   node scripts/name-electron.ts
 // Pure text first (`patchPlist`), a small file step (`nameElectron`), a CLI entry below.
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import {
+	existsSync,
+	lstatSync,
+	readFileSync,
+	symlinkSync,
+	utimesSync,
+	writeFileSync,
+} from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const PRODUCT_NAME = 'TimeToUnfix'
+/** The second path of the bundle: the Dock labels an app by the bundle it was started from. */
+const NAMED_BUNDLE = `${PRODUCT_NAME}.app`
 /** The two entries the Dock, the menu bar and Activity Monitor read the name from. */
 const NAME_KEYS = ['CFBundleName', 'CFBundleDisplayName'] as const
 
@@ -71,6 +80,7 @@ export function nameElectron(options: NameElectronOptions): NameResult {
 			message: 'Electron is not downloaded yet: the name is applied at the next run.',
 		}
 	}
+	const linked = linkNamedBundle(bundle)
 	const bytes = readFileSync(plist)
 	if (bytes.subarray(0, 6).toString('latin1') === 'bplist') {
 		for (const key of NAME_KEYS) options.plutil(['-replace', key, '-string', name, plist])
@@ -78,7 +88,9 @@ export function nameElectron(options: NameElectronOptions): NameResult {
 		const text = bytes.toString('utf8')
 		const patched = patchPlist(text, name)
 		if (patched === text) {
-			return { changed: false, message: `The Electron bundle is already named ${name}.` }
+			return linked
+				? { changed: true, message: `The Electron bundle now has the path ${NAMED_BUNDLE}.` }
+				: { changed: false, message: `The Electron bundle is already named ${name}.` }
 		}
 		writeFileSync(plist, patched)
 	}
@@ -86,6 +98,21 @@ export function nameElectron(options: NameElectronOptions): NameResult {
 	const now = new Date()
 	utimesSync(bundle, now, now)
 	return { changed: true, message: `The Electron bundle is now named ${name}.` }
+}
+
+/**
+ * Makes `TimeToUnfix.app`, a relative link to `Electron.app`, beside the bundle (design D1 of the
+ * change dock-name). An entry that already has that name is left as it is. True when it was made.
+ */
+function linkNamedBundle(bundle: string): boolean {
+	const link = join(dirname(bundle), NAMED_BUNDLE)
+	try {
+		lstatSync(link)
+		return false
+	} catch {
+		symlinkSync(basename(bundle), link)
+		return true
+	}
 }
 
 function main(): number {
