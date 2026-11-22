@@ -139,3 +139,12 @@ During apply, the decision record `docs/decisions/NNNN-shadow-direction.md` take
 ## Migration Plan
 
 None. No document field and no format version change: the shadow is not stored. A file opens unchanged and draws the new offset.
+
+## Apply notes
+
+Choices made during apply, with no one to ask (the simplest reading of the brief and the specs):
+
+- **"The middle of the right side of its outline box" of a turned shape.** For the Post-it turned by 30 degrees, the middle of the right side of its axis-aligned bounding box is 17 units away from the paper (the turned square touches its bounding box at its corners, away from the middle), out of reach of any shadow, so the comparison could never pass. The tests read the sides of the turned outline instead: of the four sides of the box turned by the angle about the origin of the shape, the one whose middle lies furthest right and the one furthest left. For an upright shape these are the middles of the left and right sides of its box, as the spec says. The turned outline is still point-symmetric, so with no horizontal offset the two points read alike up to the vertical offset projected on the side; its right side faces partly down, so the old offset already darkens it by about 3 levels, and the four upright shapes are the ones that drive the scenario.
+- **"Darker than".** A symmetric shadow reads up to 2 levels apart on the two sides through rounding, so "darker" is read as more than 2 levels darker, like `isDarker` of `e2e/shape-shadows.spec.ts`.
+- **The picture of an image in the PNG.** "The PNG shows every shadow down and to the right" includes an image. The PNG draws the picture of an image or a card from its blob URL with `drawImage` (design D4 of `export`: the policy of the desktop page refuses a `data:` image inside an SVG drawn as an image), outside the SVG filter, so no picture ever cast its shadow in a PNG. The requirement "Every shadow of the board is in the file" already said that the PNG shows the same shadows as the SVG. The picture layer now carries the shadow flag of its part, and the canvas draws its shadow from the same constant (`rgba(0, 0, 0, 0.15)`, offset `dx` and `dy` times the scale, blur `2σ` times the scale, since a canvas blur of `2σ` is a Gaussian of deviation `σ`). Nothing changes in the SVG.
+- **Grep of the Red commands.** Playwright joins the titles of a test with spaces, so a `-g` filter written with `›` finds nothing; the Red commands use spaces.
