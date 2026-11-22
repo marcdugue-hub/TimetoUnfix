@@ -1,3 +1,4 @@
+import { SHADOW } from '../board/shadow'
 import type { Rect } from './box'
 import type { PixelSize } from './size'
 
@@ -11,7 +12,24 @@ import type { PixelSize } from './size'
  * its shapes: the same box, the same fonts and the same drawing, with the text as SVG text (see
  * `text.ts`).
  */
-export type Layer = { type: 'svg'; svg: string } | { type: 'picture'; url: string; rect: Rect }
+export type Layer =
+	| { type: 'svg'; svg: string }
+	| { type: 'picture'; url: string; rect: Rect; shadow: boolean }
+
+/**
+ * Casts the one shadow of the board under what the context draws next, at the scale of the file:
+ * the picture of an image is drawn from its blob URL and not through the SVG filter, so it casts
+ * the shadow of the filter with the shadow of the canvas, from the same constant (spec `export`,
+ * "Every shadow of the board is in the file"). The canvas does not scale its shadow with a
+ * transform: the offset and the blur are given in pixels, and a blur of `2σ` is a Gaussian of
+ * standard deviation `σ`, as `feDropShadow` draws.
+ */
+function castShadow(context: CanvasRenderingContext2D, sx: number, sy: number): void {
+	context.shadowColor = `rgba(0, 0, 0, ${SHADOW['flood-opacity']})`
+	context.shadowBlur = 2 * SHADOW.stdDeviation * Math.min(sx, sy)
+	context.shadowOffsetX = SHADOW.dx * sx
+	context.shadowOffsetY = SHADOW.dy * sy
+}
 
 /** Waits for the next paint, so that a font that came with an image is ready. */
 function nextFrame(): Promise<void> {
@@ -57,6 +75,8 @@ export async function rasterize(
 					context.drawImage(image, 0, 0, size.w, size.h)
 				} else {
 					const { rect } = layer
+					context.save()
+					if (layer.shadow) castShadow(context, sx, sy)
 					context.drawImage(
 						image,
 						(rect.x - box.x) * sx,
@@ -64,6 +84,7 @@ export async function rasterize(
 						rect.w * sx,
 						rect.h * sy,
 					)
+					context.restore()
 				}
 			})
 		}
