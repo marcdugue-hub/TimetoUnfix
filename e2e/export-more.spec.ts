@@ -571,9 +571,10 @@ test.describe('Every shadow of the board is in the file', () => {
 			number,
 		]
 		const file = await exportAs(page, { format: 'png', scale: 2, background: true })
-		// The bottom tip of the star is the middle of the bottom of its box (414, 328).
+		// The bottom tip of the star is the middle of the bottom of its box (414, 328); the shadow
+		// is offset 4 to the right and 4 down, so its tip lies at (418, 332).
 		const [under, corner] = await pixelsOf(page, file.bytes, [
-			{ x: Math.round((414 - x0) * 2), y: Math.round((328 + 4 - y0) * 2) },
+			{ x: Math.round((414 + 4 - x0) * 2), y: Math.round((328 + 4 - y0) * 2) },
 			{ x: 0, y: 0 },
 		])
 		expect((under?.r ?? 255) < 0xf2 - 2, JSON.stringify(under)).toBe(true)
@@ -618,6 +619,79 @@ test.describe('Every shadow of the board is in the file', () => {
 		const text = svgText(await exportAs(opened, { format: 'svg' }))
 		expect(await svgQuery(opened, text, 'filter')).toEqual([])
 		expect(await svgQuery(opened, text, '[filter]')).toEqual([])
+	})
+
+	test('The SVG writes the shadow down and to the right', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewGovernance', x: 100, y: 100, w: 300, h: 44 }],
+		})
+		const text = svgText(await exportAs(page, { format: 'svg' }))
+		expect(await svgQuery(page, text, 'filter')).toHaveLength(1)
+		const drops = await svgQuery(page, text, 'filter feDropShadow')
+		expect(drops).toHaveLength(1)
+		expect(drops[0]?.attrs).toMatchObject({
+			dx: '4',
+			dy: '4',
+			stdDeviation: '5',
+			'flood-color': '#000',
+			'flood-opacity': '0.15',
+		})
+	})
+
+	test('The PNG shows every shadow down and to the right', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 80, 200, 200),
+				{ id: 'C', kind: 'crewGovernance', x: 100, y: 460, w: 300, h: 44 },
+				postIt('P', 900, 60, 160, 160),
+				{ ...postIt('Q', 900, 400, 160, 160), angle: 30 },
+			],
+		})
+		// The imported image lands in the middle of the view, apart from the four others.
+		await importImages(page, [png200x100()])
+		const [x0, y0] = (await viewBoxOf(page, await exportAs(page, { format: 'svg' }))) as [
+			number,
+			number,
+		]
+		const file = await exportAs(page, { format: 'png', scale: 1, background: true })
+		const shapes = await readShapes(page)
+		expect(shapes.map((s) => s.kind).sort()).toEqual(
+			['base', 'crewGovernance', 'image', 'postIt', 'postIt'].sort(),
+		)
+		for (const s of shapes) {
+			// The middles of the sides of its outline (turned by its angle about its origin) that
+			// face left and right; 6 units beyond each, in the pixels of the file at x1.
+			const t = ((s.angle ?? 0) * Math.PI) / 180
+			const turn = (u: number, v: number) => ({
+				x: s.x + u * Math.cos(t) - v * Math.sin(t),
+				y: s.y + u * Math.sin(t) + v * Math.cos(t),
+			})
+			const middles = [
+				turn(0, s.h / 2),
+				turn(s.w, s.h / 2),
+				turn(s.w / 2, 0),
+				turn(s.w / 2, s.h),
+			].sort((a, b) => a.x - b.x)
+			const l = middles[0] as { x: number; y: number }
+			const r = middles[3] as { x: number; y: number }
+			const [left, right] = await pixelsOf(page, file.bytes, [
+				{ x: Math.round(l.x - 6 - x0), y: Math.round(l.y - y0) },
+				{ x: Math.round(r.x + 6 - x0), y: Math.round(r.y - y0) },
+			])
+			expect(right?.r ?? 255, `${s.id} ${JSON.stringify({ left, right })}`).toBeLessThan(
+				(left?.r ?? 0) - 2,
+			)
+		}
+		// No shadow reaches the edge of the file: its outer rows and columns are the background.
+		const { w, h, data } = await decodePng(page, file.bytes)
+		const off: string[] = []
+		for (let x = 0; x < w; x++)
+			for (let y = 0; y < h; y++) {
+				if (x !== 0 && y !== 0 && x !== w - 1 && y !== h - 1) continue
+				const i = (y * w + x) * 4
+				if (data[i] !== 0xf2 || data[i + 1] !== 0xf2 || data[i + 2] !== 0xf2) off.push(`${x},${y}`)
+			}
+		expect(off).toEqual([])
 	})
 })
 
