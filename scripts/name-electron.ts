@@ -115,6 +115,24 @@ function linkNamedBundle(bundle: string): boolean {
 	}
 }
 
+export interface DevExecutableOptions {
+	/** The repository root. */
+	root: string
+	platform: NodeJS.Platform
+	/** The executable the Electron package gives (`require('electron')`). */
+	electronPath: string
+}
+
+/** The Electron executable the development launch starts (design D2 of the change dock-name). */
+export function devExecutable(_options: DevExecutableOptions): string {
+	throw new Error('not implemented')
+}
+
+/** The arguments of the development launch: the application folder, then the given ones. */
+export function launchArgs(_args: string[]): string[] {
+	throw new Error('not implemented')
+}
+
 function main(): number {
 	const root = fileURLToPath(new URL('..', import.meta.url))
 	try {

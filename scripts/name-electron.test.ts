@@ -11,7 +11,7 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { nameElectron, patchPlist } from './name-electron'
+import { devExecutable, launchArgs, nameElectron, patchPlist } from './name-electron'
 
 const NAME = 'TimeToUnfix'
 
@@ -193,6 +193,23 @@ describe('The application is called TimeToUnfix', () => {
 		const result = nameElectron({ root, platform: 'darwin', install: never, plutil: never })
 		expect(result.changed).toBe(true)
 		expect(readlinkSync(join(dist, 'TimeToUnfix.app'))).toBe('Electron.app')
+	})
+
+	it('The development launch starts through the named bundle', () => {
+		const electronPath = '/elsewhere/Electron.app/Contents/MacOS/Electron'
+		const { root, dist } = packageWith(PLIST)
+		// On macOS without the named path: the executable the Electron package gives.
+		expect(devExecutable({ root, platform: 'darwin', electronPath })).toBe(electronPath)
+		nameElectron({ root, platform: 'darwin', install: never, plutil: never })
+		const named = join(dist, 'TimeToUnfix.app', 'Contents', 'MacOS', 'Electron')
+		mkdirSync(join(dist, 'Electron.app', 'Contents', 'MacOS'), { recursive: true })
+		writeFileSync(join(dist, 'Electron.app', 'Contents', 'MacOS', 'Electron'), '')
+		expect(devExecutable({ root, platform: 'darwin', electronPath })).toBe(named)
+		for (const platform of ['win32', 'linux'] as const) {
+			expect(devExecutable({ root, platform, electronPath })).toBe(electronPath)
+		}
+		expect(launchArgs(['--foo', 'x'])).toEqual(['.', '--foo', 'x'])
+		expect(launchArgs([])).toEqual(['.'])
 	})
 })
 
