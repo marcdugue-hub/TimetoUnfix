@@ -370,12 +370,13 @@ test.describe('One filter draws every shadow, in document units', () => {
 		const at200 = await shadowBandUnder(page, await screenBox(page, 'P'))
 		// Twice as large on the screen, so the shadow reaches twice as far under the shape.
 		expect(Math.abs(at200 - 2 * at100)).toBeLessThanOrEqual(3)
-		// It still falls straight down: at the same distance from the edge, the shadow is much
-		// darker under the shape than above it.
+		// It still falls down and to the right: at the same distance from the edge, the shadow is
+		// much darker under the shape than above it, and right of it than left of it.
 		const box = await screenBox(page, 'P')
 		const below = await pixelAt(page, { x: box.x + box.w / 2, y: box.y + box.h + 6 })
 		const above = await pixelAt(page, { x: box.x + box.w / 2, y: box.y - 6 })
 		expect(below.r).toBeLessThan(above.r)
+		expectRightDarker('P', await besideSides(page, 'P'))
 	})
 
 	test('The shadow falls on what is behind the shape', async ({ page }) => {
