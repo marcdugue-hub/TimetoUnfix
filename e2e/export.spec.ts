@@ -62,8 +62,10 @@ test.beforeEach(async ({ page }) => {
 	await openEditor(page)
 })
 
-test.describe('The Export button opens the Export dialog', () => {
-	test('The Export button is the last of the File group and opens the dialog', async ({ page }) => {
+test.describe('The Export button and its shortcut open the Export dialog', () => {
+	test('The Export button sits between Properties and Help and opens the dialog', async ({
+		page,
+	}) => {
 		await seed(page, { shapes: [bar('A', undefined, 100, 200, 300, 44)] })
 		const before = await readDocument(page)
 		const history = await readHistory(page)
