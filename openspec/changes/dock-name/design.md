@@ -148,6 +148,25 @@ on Windows and Linux.
   permission, like the other OS-level specs); without it, the bundle-path test covers the cause.
 - Activity Monitor is not checked automatically (no scriptable reading); it stays a manual check.
 
+### D5. Choices made during apply
+
+- The launch helper of the desktop smoke (`e2e-desktop/helpers/app.ts`) is changed in the
+  implementation commit of task 3.2: it is the implementation of "the desktop smoke starts Electron
+  through that path", although `tdd-check.sh` classifies every `e2e-desktop/` file as a test file
+  (that commit changes no test).
+- Task 3.3 (moving the `lsappinfo` readers to `e2e-desktop/helpers/os.ts`) is done in the test
+  commit of task 4.1, which needs them: a `refactor` commit may not touch test files, and every
+  `e2e-desktop/` file is one.
+- The naming step also reports a change when only the link was made on a plist already named (a
+  second Vitest case of "The naming step gives the development bundle a path named TimeToUnfix").
+- `dev:desktop` keeps the single-instance behavior of the shell: when another development instance
+  runs on the default user data folder (for example the owner's instance started from another
+  checkout), the new launch hands its arguments to it and quits at once; the manual start of task
+  2.3 was therefore made with its own `--user-data-dir`.
+- Starting an app bundle from the agent's sandboxed shell prints a harmless
+  `sandbox_extension_issue_file_to_process failed` line for `TimeToUnfix.app`; the GUI checks ran
+  outside that sandbox.
+
 ## Risks / Trade-offs
 
 - [The Dock rule is observed, not documented by Apple] -> the bundle-path test and the Dock test
