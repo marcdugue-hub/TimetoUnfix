@@ -66,8 +66,8 @@ const isBoard = (c: { r: number; g: number; b: number }) =>
 const isDarker = (c: { r: number; g: number; b: number }) =>
 	c.r < BOARD.r - 2 || c.g < BOARD.g - 2 || c.b < BOARD.b - 2
 
-test.describe('Every element casts the same soft shadow', () => {
-	test('The shadow is black at 15 % and offset downwards', async ({ page }) => {
+test.describe('Every element casts the same soft shadow, lit from the top left', () => {
+	test('The shadow is black at 15 % and offset down and to the right', async ({ page }) => {
 		await seed(page, { shapes: [postIt('P', 400, 200)] })
 		const drop = filter(page).locator('feDropShadow')
 		await expect(drop).toHaveCount(1)
@@ -247,8 +247,8 @@ test.describe('Every element casts the same soft shadow', () => {
 	})
 })
 
-test.describe('The shadow does not turn with the element', () => {
-	test('The shadow of a turned Post-it falls downwards', async ({ page }) => {
+test.describe('The shadow keeps its direction when the element turns', () => {
+	test('The shadow of a turned Post-it falls down and to the right', async ({ page }) => {
 		// A 200 by 200 Post-it turned by 90 degrees about (400, 300): its turned outline is the
 		// square from (300, 200) to (500, 400).
 		await seed(page, { shapes: [{ ...postIt('P', 500, 200, 200, 200), angle: 90 }] })
@@ -380,7 +380,7 @@ test.describe('The shadows switch turns every shadow off', () => {
 	})
 })
 
-test.describe('Every element casts the same soft shadow', () => {
+test.describe('Every element casts the same soft shadow, lit from the top left', () => {
 	test('A free shape casts the shadow of its figure', async ({ page }) => {
 		await armTool(page, 'shapeDiamond')
 		await click(page, { x: 370, y: 350 })
