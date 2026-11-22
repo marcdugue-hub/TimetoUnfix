@@ -579,6 +579,8 @@ test.describe('Exporting all pages uses the native folder chooser of the shell',
 		const s = await start()
 		await seedPlan(s)
 		await chooseMenuItem(s.app, 'language-fr')
+		// The command reaches the page by an asynchronous message: wait for its effect.
+		await expect.poll(async () => (await readDocument(s.page)).language).toBe('fr')
 		await focusWindow(s.app, s.page)
 		await exportAllThrough(s, s.page, 'svg', null)
 		const [call] = await s.dialogs.openCalls()
