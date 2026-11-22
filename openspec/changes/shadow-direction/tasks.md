@@ -36,8 +36,8 @@ No user gesture is added, so there is no undo/redo task. Test names are `<Requir
 
 ## 4. The export box holds the horizontal offset
 
-- [ ] 4.1 Write the failing Vitest "the box of the export › holds a horizontal shadow offset" in `src/app/export/box.test.ts`: `shadowExtent({ ...SHADOW, dx: 10, dy: 0 })` is `3 * 5 + 10` = 25, and `exportBox` widens by `shadowExtent()`. To compile, give `shadowExtent` an unused optional parameter (`shadow = SHADOW`) in the same commit, declared with a `Stub:` line (protocol, the empty minimum to compile). Run `npx vitest run src/app/export/box.test.ts -t "horizontal shadow offset"`. Expected failure: expected 25, received 19. Commit alone.
-- [ ] 4.2 Implement: `shadowExtent(shadow = SHADOW)` returns `3 * shadow.stdDeviation + Math.max(Math.abs(shadow.dx), Math.abs(shadow.dy))`, and its comment says so (design D2). Verify that `npx vitest run src/app/export/box.test.ts` passes. Commit alone with its `Green:` line.
+- [x] 4.1 Write the failing Vitest "the box of the export › holds a horizontal shadow offset" in `src/app/export/box.test.ts`: `shadowExtent({ ...SHADOW, dx: 10, dy: 0 })` is `3 * 5 + 10` = 25, and `exportBox` widens by `shadowExtent()`. To compile, give `shadowExtent` an unused optional parameter (`shadow = SHADOW`) in the same commit, declared with a `Stub:` line (protocol, the empty minimum to compile). Run `npx vitest run src/app/export/box.test.ts -t "horizontal shadow offset"`. Expected failure: expected 25, received 19. Commit alone.
+- [x] 4.2 Implement: `shadowExtent(shadow = SHADOW)` returns `3 * shadow.stdDeviation + Math.max(Math.abs(shadow.dx), Math.abs(shadow.dy))`, and its comment says so (design D2). Verify that `npx vitest run src/app/export/box.test.ts` passes. Commit alone with its `Green:` line.
 
 ## 5. Checks on the whole board
 
