@@ -407,7 +407,7 @@ test.describe('The bundled fonts used are embedded', () => {
 	})
 })
 
-test.describe('The legend is part of the export', () => {
+test.describe('The legend is exported like the other shapes', () => {
 	test('The exported legend lists the symbols used', async ({ page }) => {
 		await seed(page, {
 			shapes: [
@@ -446,7 +446,7 @@ test.describe('The legend is part of the export', () => {
 		expect(text).not.toContain('>Legend<')
 	})
 
-	test('The exported legend has no shadow', async ({ page }) => {
+	test('The exported legend casts the shadow under its card', async ({ page }) => {
 		await seed(page, {
 			shapes: [{ id: 'G', kind: 'crewGovernance', x: 200, y: 100, w: 303, h: 44 }],
 		})

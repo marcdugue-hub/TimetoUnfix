@@ -479,7 +479,7 @@ test.describe('The legend is named in the language of the document, English by d
 
 // ------------------------------------------------------------- the drawing
 
-test.describe('The legend is drawn from its rows with the figures of the shapes', () => {
+test.describe('The legend draws its rows with the figures of the shapes', () => {
 	test('A Crew miniature is the Crew drawing', async ({ page }) => {
 		await seedShapes(page, [{ id: 'G', kind: 'crewGovernance', x: 300, y: 300, w: 452, h: 44 }])
 		await pressLegend(page)
@@ -673,7 +673,7 @@ test.describe('The legend is drawn from its rows with the figures of the shapes'
 		expect(legend.w).toBe(300)
 	})
 
-	test('The legend casts no shadow', async ({ page }) => {
+	test('The legend casts the shadow under its card', async ({ page }) => {
 		await seed(page, {
 			shapes: [bar('C', undefined, 300, 300, 452, 44)],
 			settings: { ...FREE, shadows: true },
