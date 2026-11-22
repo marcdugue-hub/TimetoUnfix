@@ -205,6 +205,14 @@ describe('The naming step touches nothing off macOS', () => {
 			expect(readFileSync(file, 'utf8')).toBe(PLIST)
 		})
 
+		it(`creates no TimeToUnfix.app on ${platform} with a bundle present`, () => {
+			const { root, dist, pathTxt } = packageWith(PLIST)
+			const result = nameElectron({ root, platform, install: never, plutil: never })
+			expect(result.changed).toBe(false)
+			expect(readdirSync(dist)).toEqual(['Electron.app'])
+			expect(readFileSync(pathTxt, 'utf8')).toBe(PATH_TXT)
+		})
+
 		it(`creates no file on ${platform} when there is no bundle`, () => {
 			const { root } = repoWith(null)
 			const result = nameElectron({ root, platform, install: never, plutil: never })
