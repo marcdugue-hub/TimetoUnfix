@@ -5,11 +5,20 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { type ElectronApplication, _electron as electron, type Page } from '@playwright/test'
+import { devExecutable } from '../../scripts/name-electron'
 
 export const MAIN = fileURLToPath(new URL('../../electron/dist/main.js', import.meta.url))
 
-/** The Electron binary of the project: what a second launch of the application runs. */
-const ELECTRON = createRequire(import.meta.url)('electron') as unknown as string
+/**
+ * The Electron binary the smoke starts, the first launch and a second one alike: on macOS the one
+ * inside `node_modules/electron/dist/TimeToUnfix.app` when the naming step made it, so that the
+ * system registers the app from a bundle named TimeToUnfix (design D2 of the change dock-name).
+ */
+const ELECTRON = devExecutable({
+	root: fileURLToPath(new URL('../..', import.meta.url)),
+	platform: process.platform,
+	electronPath: createRequire(import.meta.url)('electron') as unknown as string,
+})
 
 export interface Desktop {
 	app: ElectronApplication
@@ -59,7 +68,7 @@ export async function launch(opts: LaunchOptions = {}): Promise<Desktop> {
 		`--user-data-dir=${userData}`,
 		...(opts.args ?? []),
 	]
-	const app = await electron.launch({ args, env })
+	const app = await electron.launch({ executablePath: ELECTRON, args, env })
 	// Closing or quitting a modified window asks Save, Don't Save or Cancel (spec `desktop-shell`).
 	// A test that does not look at that question must not leave a real native dialog open until
 	// the timeout: by default the question is answered "Don't Save" (button 1). `stubDialogs`
