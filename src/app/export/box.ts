@@ -31,7 +31,7 @@ export const MARGIN = 32
  * sides, which also covers a turned shape (its shadow keeps falling straight down, design D3 of
  * change `image-shadow-rotation`).
  */
-export function shadowExtent(): number {
+export function shadowExtent(_shadow = SHADOW): number {
 	return 3 * SHADOW.stdDeviation + Math.abs(SHADOW.dy)
 }
 

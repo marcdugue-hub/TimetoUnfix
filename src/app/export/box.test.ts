@@ -36,6 +36,16 @@ describe('the box of the export', () => {
 		})
 	})
 
+	it('holds a horizontal shadow offset', () => {
+		// The shadow falls to the right too (change `shadow-direction`, design D2): the extent takes
+		// the larger of the two offsets, so a horizontal offset alone widens the box.
+		expect(shadowExtent({ ...SHADOW, dx: 10, dy: 0 })).toBe(3 * 5 + 10)
+		expect(shadowExtent({ ...SHADOW, dx: 0, dy: 10 })).toBe(3 * 5 + 10)
+		const e = shadowExtent()
+		const box = exportBox([{ rect: { x: 0, y: 0, w: 10, h: 10 }, shadow: true }])
+		expect(box).toEqual({ x: -e - 32, y: -e - 32, w: 10 + 2 * e + 64, h: 10 + 2 * e + 64 })
+	})
+
 	it('widens only for the shapes that cast a shadow', () => {
 		const box = exportBox([
 			{ rect: { x: 0, y: 0, w: 10, h: 10 }, shadow: true },
