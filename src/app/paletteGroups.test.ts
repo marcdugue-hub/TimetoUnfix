@@ -102,7 +102,7 @@ describe('The palette groups', () => {
 	})
 })
 
-describe('The palette is a side panel of tiles grouped by family', () => {
+describe('The palette is a side panel of tiles in family groups', () => {
 	it('The Shapes group closes the palette', () => {
 		const groups = paletteGroups(kinds)
 		expect(groups).toHaveLength(7)

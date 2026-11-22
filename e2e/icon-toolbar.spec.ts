@@ -385,7 +385,7 @@ test.describe('The toolbar shows icons, not text', () => {
 	})
 })
 
-test.describe('The top bar holds a File group and a Display group', () => {
+test.describe('The top bar is split into a File group and a Display group', () => {
 	test('The File group holds its seven commands in order', async ({ page }) => {
 		// Change `export`: Export joins the File group after Import image. Change `top-bar-tidy`: Help
 		// closes the group, so it holds seven buttons.
@@ -432,7 +432,9 @@ test.describe('The top bar holds a File group and a Display group', () => {
 		await expect(fileGroup(page).getByTestId('help-button')).toBeFocused()
 	})
 
-	test('The Display group is one button', async ({ page }) => {
+	test('The Display group holds the Presentation button and the settings button', async ({
+		page,
+	}) => {
 		// Only the controls that are shown count: the folded panel is hidden. Change
 		// `presentation-sequence`: the group holds the Presentation button and then the settings
 		// button at the far right (the scenario keeps its name).
@@ -928,7 +930,7 @@ test.describe('The Display group is one button that unfolds a panel of the behav
 	})
 })
 
-test.describe('The palette is a side panel of tiles grouped by family', () => {
+test.describe('The palette is a side panel of tiles in family groups', () => {
 	test('The palette lists every kind in groups', async ({ page }) => {
 		const keys = await tiles(page).evaluateAll((nodes) =>
 			nodes.map((n) => n.getAttribute('data-testid')?.replace('palette-', '')),
@@ -945,7 +947,7 @@ test.describe('The palette is a side panel of tiles grouped by family', () => {
 		expect(groups).toEqual(GROUPS.map(([id]) => id))
 	})
 
-	test('The palette shows the five groups in order', async ({ page }) => {
+	test('The palette names its groups in order', async ({ page }) => {
 		// The name of the scenario is historic: the palette shows seven groups since `shapes-core`.
 		const groups = await page
 			.getByTestId('palette')
@@ -1534,7 +1536,7 @@ test.describe('The remaining toolbar commands keep their behavior', () => {
 	})
 })
 
-test.describe('The grid and the magnet are two switches in the settings panel', () => {
+test.describe('The grid and the magnet each have a switch in the settings panel', () => {
 	// The switches are in the settings panel, which the user unfolds first (change `top-bar-tidy`).
 	test.beforeEach(async ({ page }) => {
 		await openBehaviorPanel(page)
@@ -1568,7 +1570,7 @@ test.describe('The grid and the magnet are two switches in the settings panel', 
 		expect(((await snapToggle(page).textContent()) ?? '').trim()).toBe('')
 	})
 
-	test('The six switches are six different controls', async ({ page }) => {
+	test('Every switch of the panel is a different control', async ({ page }) => {
 		const switches = [
 			baseSwitch(page),
 			memberSwitch(page),
