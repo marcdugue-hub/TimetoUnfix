@@ -327,7 +327,28 @@ All of the above is `scripts/gate.sh [--desktop] [--pkg] "<spec files>"` (run it
     target: check the `--pkg` gate of #199 closely.
   - `flaky-desktop-tests` runs first so that the desktop suite reads clean for the rest of the batch (until it is merged,
     `locale.spec:341` and `product-name` are the two known failures).
-  - Not started yet: the run window, the worktree branch and the report file are set at the start of the first run.
+  - **Run of 2026-11-22 20:00 to 07:30 on 2026-11-23 (owner, Opus 5.5 agents, watchdog cron at :07, :27, :47; report
+    `_Marc/20261122_batch5_change_report.md`)**. Progress (updated after every merge): `flaky-desktop-tests` #178 merged
+    (PR #205, 2026-11-22 21:22; decision 0084, next free 0085; test-only; the product-name failure came from the
+    `lsappinfo` output format of macOS 27.2, not the environment; desktop suite now 273 passed, 0 failed). Known
+    failure on this Mac only: `e2e/text-style.spec.ts:731` (Caveat installed in `~/Library/Fonts`).
+    `dock-name` #168 merged (PR #206, 2026-11-22 22:58; decision 0085, next free 0086; the Dock labels an app by the
+    file name of the bundle it was launched through: the dev launch now goes through a `TimeToUnfix.app` symlink;
+    tdd-check flagged `e2e-desktop/helpers/app.ts` as a test file, a false positive accepted; owner's eye check pending).
+    `shadow-direction` #176 merged (PR #207, 2026-11-23 01:05; decision 0086, next free 0087; offset (4, 4); 19 scenario
+    names fixed; bonus fix: PNG export now draws image and card shadows; follow-ups: a turned image is drawn unturned in
+    a PNG export, the Display group requirement name is stale).
+    `export-empty-page` #177 merged (PR #208, 2026-11-23 02:50; decision 0087, next free 0088; core `exportable` flag;
+    also fixes the export of an empty frame). Block 1 complete (4 of 4).
+    `document-colors` #193 merged (PR #209, 2026-11-23 05:40; decision 0088, next free 0089; apply 2 h, 50 commits, Red
+    replay 21/21; owner to confirm D4: the document colors are the one undoable part of the dialog's Apply).
+    `page-background` #194 is PROPOSED (commit 44b105e7 on `change/page-background`, worktree on that branch, reviewed
+    OK); apply not started at 05:55 (could not end by 07:30). **Next: apply of `page-background` (touchy:
+    `gate.sh --desktop`)**, then block 3 (`text-size` #195, riskiest; `text-size-defaults` #196), then block 4.
+    **End of the run of 2026-11-22/23 (07:31)**: 5 changes merged (flaky-desktop-tests #205, dock-name #206,
+    shadow-direction #207, export-empty-page #208, document-colors #209); block 1 complete, block 2 at 1 of 2. Follow-ups
+    for the owner: D4/D5 of document-colors, the Dock eye check, a turned image drawn unturned in the PNG export, the stale
+    Display group requirement name, the `openspec/config.yaml` format warnings (`rules.tasks`, `operations.apply.guidance`).
   - At the very end remind the owner of the manual checks listed in the epic and run the full `npm run test:e2e` on `main`.
 
 To run another batch, create an epic and one issue per change (body = brief, ending with the
