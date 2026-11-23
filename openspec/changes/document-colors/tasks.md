@@ -78,8 +78,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 11. Undo and redo (undo-redo)
 
-- [ ] 11.1 Write the failing Playwright tests in `e2e/undo-redo.spec.ts`, `Choosing and changing document colors are undo steps › Undo and redo of a document color choice`, `› Undo of an Apply restores slots and elements together`, `› Undo of an Apply does not switch page`, `› The document color controls add no step`. Run `npx playwright test e2e/undo-redo.spec.ts --project=chromium -g "document colors are undo steps"`; expected: the choice and the Apply scenarios pass after groups 4 and 7 to 9 (guards, say so in the commit); a failure, such as the page switch on undo, is fixed in 11.2.
-- [ ] 11.2 Implement whatever 11.1 shows missing (the page relays a step of no page without switching). Verify the command of 11.1.
+- [x] 11.1 Write the failing Playwright tests in `e2e/undo-redo.spec.ts`, `Choosing and changing document colors are undo steps › Undo and redo of a document color choice`, `› Undo of an Apply restores slots and elements together`, `› Undo of an Apply does not switch page`, `› The document color controls add no step`. Run `npx playwright test e2e/undo-redo.spec.ts --project=chromium -g "document colors are undo steps"`; expected: the choice and the Apply scenarios pass after groups 4 and 7 to 9 (guards, say so in the commit); a failure, such as the page switch on undo, is fixed in 11.2.
+- [x] 11.2 Implement whatever 11.1 shows missing (the page relays a step of no page without switching). Verify the command of 11.1.
 
 ## 12. i18n (i18n)
 
