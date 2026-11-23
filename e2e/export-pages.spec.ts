@@ -22,6 +22,7 @@ import {
 	openFile,
 	PNG_SIGNATURE,
 	pageControl,
+	pageIds,
 	paged,
 	pagesNamed,
 	pixelsOf,
@@ -535,7 +536,7 @@ test.describe('The Export dialog opened on an empty page exports the other pages
 		expect(await readHistory(page)).toEqual(history)
 		expect(await currentPage(page)).toBe(second)
 		await undo(page)
-		expect((await readDocument(page)).pages?.map((p) => p.id)).toEqual([first])
+		expect(await pageIds(page)).toEqual([first])
 		expect(await currentPage(page)).toBe(first)
 		expect(await readShapes(page)).toHaveLength(1)
 		await undo(page)
