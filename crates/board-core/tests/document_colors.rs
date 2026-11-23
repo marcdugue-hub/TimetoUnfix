@@ -31,6 +31,17 @@ fn colored(shapes: Vec<Shape>, colors: Vec<DocumentColor>) -> Editor {
     e
 }
 
+/// The shape open for editing, read from the delta of an input the core never acts on.
+fn editing(e: &mut Editor) -> Option<String> {
+    e.handle(Input::KeyUp {
+        key: "Shift".to_owned(),
+        mods: mods(),
+        t: 0.0,
+    })
+    .editing
+    .map(|id| id.0)
+}
+
 fn refs(e: &Editor, id: &str) -> ColorRefs {
     get(e, id).color_refs.unwrap_or_default()
 }
@@ -133,4 +144,76 @@ fn a_document_color_that_equals_the_default_is_kept() {
     assert_eq!(get(&e, "T").icon_fill.as_deref(), Some("#ffffff"));
     assert_eq!(refs(&e, "T").icon_fill, Some(1));
     assert_eq!(e.undo_count(), steps + 1);
+}
+
+// ------------------------------------------------------------------ the text color (text-style)
+
+fn post_it() -> Shape {
+    let mut s = shape("P", "postIt", None, (600.0, 100.0, 160.0, 160.0));
+    s.text = Some("Plan".to_owned());
+    s
+}
+
+fn text_color(e: &mut Editor, color: Option<&str>, slot: Option<u8>) {
+    e.handle(Input::SetTextColor {
+        color: color.map(str::to_owned),
+        slot,
+        t: 0.0,
+    });
+}
+
+/// The text color can be a document color › Choosing a document color colors the text.
+#[test]
+fn choosing_a_document_color_colors_the_text() {
+    let mut e = colored(vec![post_it()], vec![slot(2, "#336699")]);
+    select_at(&mut e, 680.0, 180.0, "P");
+    let steps = e.undo_count();
+    text_color(&mut e, Some("#000000"), Some(2));
+    assert_eq!(get(&e, "P").text_color.as_deref(), Some("#336699"));
+    assert_eq!(refs(&e, "P").text_color, Some(2));
+    assert_eq!(e.undo_count(), steps + 1);
+}
+
+/// The text color can be a document color › Choosing a document color for the text is one undo step.
+#[test]
+fn choosing_a_document_color_for_the_text_is_one_undo_step() {
+    let mut e = colored(vec![post_it()], vec![slot(2, "#336699")]);
+    select_at(&mut e, 680.0, 180.0, "P");
+    text_color(&mut e, None, Some(2));
+    undo(&mut e);
+    assert_eq!(get(&e, "P").text_color, None);
+    assert_eq!(get(&e, "P").color_refs, None);
+    redo(&mut e);
+    assert_eq!(get(&e, "P").text_color.as_deref(), Some("#336699"));
+    assert_eq!(refs(&e, "P").text_color, Some(2));
+}
+
+/// The text color can be a document color › Automatic drops the reference of the text color.
+#[test]
+fn automatic_drops_the_reference_of_the_text_color() {
+    let mut e = colored(vec![post_it()], vec![slot(2, "#336699")]);
+    select_at(&mut e, 680.0, 180.0, "P");
+    text_color(&mut e, None, Some(2));
+    assert_eq!(refs(&e, "P").text_color, Some(2));
+    text_color(&mut e, None, None);
+    assert_eq!(get(&e, "P").text_color, None);
+    assert_eq!(get(&e, "P").color_refs, None);
+    // A palette swatch drops it too.
+    text_color(&mut e, None, Some(2));
+    text_color(&mut e, Some("#227901"), None);
+    assert_eq!(get(&e, "P").text_color.as_deref(), Some("#227901"));
+    assert_eq!(get(&e, "P").color_refs, None);
+}
+
+/// The text color can be a document color › A document color chosen while editing shows at once.
+#[test]
+fn a_document_color_chosen_while_editing_shows_at_once() {
+    let mut e = colored(vec![post_it()], vec![slot(2, "#336699")]);
+    select_at(&mut e, 680.0, 180.0, "P");
+    e.handle(Input::EditSelection { t: 0.0 });
+    assert_eq!(editing(&mut e).as_deref(), Some("P"));
+    text_color(&mut e, None, Some(2));
+    assert_eq!(get(&e, "P").text_color.as_deref(), Some("#336699"));
+    assert_eq!(refs(&e, "P").text_color, Some(2));
+    assert_eq!(editing(&mut e).as_deref(), Some("P"));
 }
