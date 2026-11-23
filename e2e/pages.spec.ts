@@ -8,6 +8,7 @@ import {
 	base,
 	behaviorSwitch,
 	boardBackground,
+	chooseBackground,
 	click,
 	confirmExportAll,
 	connector,
@@ -27,6 +28,7 @@ import {
 	openProperties,
 	pageAction,
 	pageBackgrounds,
+	pageCreateRow,
 	paged,
 	pagedWithBackgrounds,
 	pageIds,
@@ -954,6 +956,28 @@ test.describe('Each page has a background color', () => {
 		await expect.poll(() => boardBackground(page)).toBe('#f2f2f2')
 		await switchPage(page, 'page-0')
 		await expect.poll(() => boardBackground(page)).toBe('#ffe2df')
+	})
+
+	test('A created page takes the background of the current page', async ({ page }) => {
+		await chooseBackground(page, 'Page 1', 'Light blue')
+		await pageCreateRow(page).click()
+		await expect.poll(() => pageNames(page)).toEqual(['Page 1', 'Page 2'])
+		const [first, second] = await pageIds(page)
+		expect(await currentPage(page)).toBe(second)
+		await expect.poll(() => boardBackground(page)).toBe('#d6edfe')
+		expect((await pageBackgrounds(page))[first ?? '']).toEqual({ background: '#d6edfe' })
+	})
+
+	test('A duplicated page keeps its own background', async ({ page }) => {
+		await seed(page, pagesNamed(['Today', 'Target']))
+		await chooseBackground(page, 'Today', 'Light red')
+		await chooseBackground(page, 'Target', 'Light violet')
+		await pageAction(page, 'Target', 'duplicate')
+		await expect.poll(() => pageNames(page)).toEqual(['Today', 'Target', 'Target copy'])
+		const [, , copy] = await pageIds(page)
+		await expect.poll(() => currentPage(page)).toBe(copy)
+		await expect.poll(() => boardBackground(page)).toBe('#ece5fe')
+		expect((await pageBackgrounds(page)).p1).toEqual({ background: '#ffe2df' })
 	})
 
 	test('A background changes no text color', async ({ page }) => {
