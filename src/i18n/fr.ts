@@ -414,4 +414,10 @@ export const fr: Record<Key, string> = {
 	'pages.deleteConfirm': 'Supprimer',
 	'pages.deleteCancel': 'Annuler',
 	'pages.copyName': '{name} (copie)',
+	'pages.background': 'Couleur de fond…',
+	'pages.backgroundTitle': 'Couleur de fond de la page « {name} »',
+	'pages.backgroundDefault': 'Par défaut',
+	'pages.backgroundCustom': 'Couleur personnalisée',
+	'pages.backgroundHex': 'Code hexadécimal',
+	'pages.backgroundClose': 'Fermer',
 }
