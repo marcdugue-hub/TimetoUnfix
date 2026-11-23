@@ -109,3 +109,18 @@ The apply step writes `docs/decisions/NNNN-page-background.md` (the next free nu
 ## Migration Plan
 
 No migration: an older file has no `background`, which is the default; a file written by this version opens in an older version with the default grey on every page (the two members are ignored and dropped by its next save). Rollback is a revert of the change.
+
+## Choices made during apply
+
+- **Seeding in e2e tests.** Pages with a background are seeded through the hook (`seed`), which
+  passes the document through the same serde reader as a file, rather than through a built file
+  and `openFile`; the file path has its own tests in `e2e/document-file.spec.ts`.
+- **The focus of the dialog when no swatch is pressed** (a free colour not in the palette, or a
+  reference to a slot that is gone): the hex field takes it.
+- **The layout of the swatches.** The dialog shows the three neutrals on a row and the twelve light
+  tones in the five columns below them; there is no row of strong tones to align them under.
+- **The content of the dialog exists only while it is open**, so that its swatches (`color-*`,
+  `doc-color-*`) never meet those of a colour picker of the page in a test locator.
+- **The decision record** is `docs/decisions/0089-page-background.md`.
+- **One more test edited by the six actions** (design D10): `The page control and its list are
+  accessible › The colors meet WCAG AA` counts six enabled actions.
