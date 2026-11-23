@@ -13,7 +13,7 @@ rules:
     - Give each requirement and scenario a stable, unique name; tests reuse it as "<Requirement> › <Scenario>".
     - Cite unFIX facts by path under unfix/ instead of restating them.
   tasks:
-    - Strict TDD order: for each scenario (or small group of scenarios of one requirement), a task 'write the failing test, with the command to run and the expected failure', then a task 'implement it', then, if needed, a 'refactor' task. Never an implementation task without its test task before it.
+    - "Strict TDD order: for each scenario (or small group of scenarios of one requirement), a task 'write the failing test, with the command to run and the expected failure', then a task 'implement it', then, if needed, a 'refactor' task. Never an implementation task without its test task before it."
     - Behavior that does not need a browser gets a Vitest test first.
     - Undo/redo impact is a task of its own whenever the change adds a user gesture.
   design:
@@ -22,6 +22,6 @@ rules:
 operations:
   apply:
     guidance:
-      - Strict TDD (AGENTS.md, Workflow): write the test, run it, see it fail for the right reason, commit it alone with a 'Red:' line; only then write the minimum implementation and commit it alone with a 'Green:' line. Never write implementation code first.
+      - "Strict TDD (AGENTS.md, Workflow): write the test, run it, see it fail for the right reason, commit it alone with a 'Red:' line; only then write the minimum implementation and commit it alone with a 'Green:' line. Never write implementation code first."
       - Never skip, weaken or delete a test to get to green.
       - Work on the branch change/<change-name> and tell the user when creating or switching it.
