@@ -74,8 +74,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 12. Presentation (presentation: "A slide shows the background color of its page")
 
-- [ ] 12.1 Write the Playwright tests in `e2e/presentation-mode.spec.ts`, `A slide shows the background color of its page › The slide is drawn on the color of its page`, `› The cover around the slide stays the board grey`, `› Each slide takes the color of its own page`, `› Escape gives back the board on the color of its page` (pixels read from a screenshot of the window, as the existing "The outside of the frame is hidden"). Run `npx playwright test e2e/presentation-mode.spec.ts --project=chromium -g "color of its page|board grey|its own page"`; expected: they pass after group 8 (the board behind the cover is the page of the slide, design D7): commit as guards with `Red: n/a (...)`; a failure is fixed in 12.2.
-- [ ] 12.2 Implement whatever 12.1 shows missing (`COVER` stays `#f2f2f2`, design D7). Verify the command of 12.1, `npx playwright test e2e/presentation-mode.spec.ts e2e/presentation.spec.ts --project=chromium`.
+- [x] 12.1 Write the Playwright tests in `e2e/presentation-mode.spec.ts`, `A slide shows the background color of its page › The slide is drawn on the color of its page`, `› The cover around the slide stays the board grey`, `› Each slide takes the color of its own page`, `› Escape gives back the board on the color of its page` (pixels read from a screenshot of the window, as the existing "The outside of the frame is hidden"). Run `npx playwright test e2e/presentation-mode.spec.ts --project=chromium -g "color of its page|board grey|its own page"`; expected: they pass after group 8 (the board behind the cover is the page of the slide, design D7): commit as guards with `Red: n/a (...)`; a failure is fixed in 12.2.
+- [x] 12.2 Implement whatever 12.1 shows missing (`COVER` stays `#f2f2f2`, design D7). Verify the command of 12.1, `npx playwright test e2e/presentation-mode.spec.ts e2e/presentation.spec.ts --project=chromium`.
 
 ## 13. File through the UI (document-file)
 
