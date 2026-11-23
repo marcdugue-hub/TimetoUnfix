@@ -158,7 +158,13 @@ export function pageActionsMenu(page: Page): Locator {
 	return page.getByTestId('page-actions-menu')
 }
 
-export type PageActionName = 'rename' | 'duplicate' | 'delete' | 'moveUp' | 'moveDown'
+export type PageActionName =
+	| 'rename'
+	| 'duplicate'
+	| 'background'
+	| 'delete'
+	| 'moveUp'
+	| 'moveDown'
 
 /** One action of the open menu of actions. */
 export function pageActionItem(page: Page, action: PageActionName): Locator {
@@ -244,4 +250,24 @@ export function pagedWithBackgrounds(
 			backgrounds[i] === undefined ? p : { ...p, background: backgrounds[i] },
 		),
 	}
+}
+
+/** The background dialog of a page (change `page-background`). */
+export function backgroundDialog(page: Page): Locator {
+	return page.getByTestId('page-background-dialog')
+}
+
+/** Opens the background dialog of a page from the menu of actions of its row. */
+export async function openBackgroundDialog(page: Page, name: string): Promise<Locator> {
+	await pageAction(page, name, 'background')
+	const dialog = backgroundDialog(page)
+	await expect(dialog).toBeVisible()
+	return dialog
+}
+
+/** Sets the background of a page with a swatch of its background dialog, by the swatch's name. */
+export async function chooseBackground(page: Page, name: string, swatch: string): Promise<void> {
+	const dialog = await openBackgroundDialog(page, name)
+	await dialog.getByRole('button', { name: swatch, exact: true }).click()
+	await expect(dialog).toBeHidden()
 }

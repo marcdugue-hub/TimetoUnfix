@@ -1,22 +1,28 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import {
+	backgroundDialog,
 	bar,
 	base,
+	boardBackground,
 	click,
 	currentPage,
+	drag,
 	editingId,
 	installHostCommands,
 	modifier,
+	openBackgroundDialog,
 	openEditor,
 	openPageList,
 	pageAction,
 	pageActionItem,
 	pageActions,
 	pageActionsMenu,
+	pageBackgrounds,
 	pageControl,
 	pageCreateRow,
 	paged,
+	pagedWithBackgrounds,
 	pageIds,
 	pageLine,
 	pageListMenu,
@@ -30,6 +36,7 @@ import {
 	readCamera,
 	readDocument,
 	readHistory,
+	readShape,
 	readShapes,
 	redo,
 	seed,
@@ -1315,5 +1322,245 @@ test.describe('The page control and its list are accessible', () => {
 			const [hi, lo] = [lum(fg), lum(bg)].sort((x, y) => y - x) as [number, number]
 			expect((hi + 0.05) / (lo + 0.05)).toBeGreaterThanOrEqual(4.5)
 		}
+	})
+})
+
+test.describe('Setting the background color of a page from its menu', () => {
+	/** The swatches of the palette in the dialog: the neutrals and the light tones. */
+	const paletteSwatches = (dialog: Locator) => dialog.locator('[data-testid^="color-"]')
+
+	test('The background dialog opens from the menu of actions', async ({ page }) => {
+		const dialog = await openBackgroundDialog(page, 'Page 1')
+		await expect(
+			page.getByRole('dialog', { name: 'Background color of the page “Page 1”' }),
+		).toBeVisible()
+		const defaultSwatch = dialog.getByTestId('page-background-default')
+		await expect(defaultSwatch).toHaveAccessibleName('Default')
+		const names = await paletteSwatches(dialog).evaluateAll((nodes) =>
+			nodes.map((n) => n.getAttribute('aria-label')),
+		)
+		expect(names).toEqual([
+			'Black',
+			'Grey',
+			'White',
+			'Light red',
+			'Light orange',
+			'Light ochre',
+			'Light olive',
+			'Light green',
+			'Light emerald',
+			'Light turquoise',
+			'Light blue',
+			'Light indigo',
+			'Light violet',
+			'Light magenta',
+			'Light pink',
+		])
+		await expect(dialog.getByRole('group', { name: 'Document colors' })).toHaveCount(0)
+		await expect(dialog.getByTestId('page-background-custom')).toBeVisible()
+		await expect(dialog.getByTestId('page-background-hex')).toHaveValue('#f2f2f2')
+		await expect(dialog.getByRole('button', { name: 'Close' })).toBeVisible()
+		await expect(defaultSwatch).toHaveAttribute('aria-pressed', 'true')
+		await expect(defaultSwatch).toBeFocused()
+		await expect(pageActionsMenu(page)).toBeHidden()
+	})
+
+	test('Choosing a light tone colors the board', async ({ page }) => {
+		const before = await readHistory(page)
+		const dialog = await openBackgroundDialog(page, 'Page 1')
+		await dialog.getByRole('button', { name: 'Light blue', exact: true }).click()
+		await expect(dialog).toBeHidden()
+		await expect.poll(() => boardBackground(page)).toBe('#d6edfe')
+		await expect(pageListMenu(page)).toBeVisible()
+		await expect(pageRow(page, 'Page 1')).toBeFocused()
+		expect((await readHistory(page)).undo).toBe(before.undo + 1)
+	})
+
+	test('Default gives back the board grey', async ({ page }) => {
+		await seed(page, pagedWithBackgrounds([], [], ['#d6edfe']))
+		await expect.poll(() => boardBackground(page)).toBe('#d6edfe')
+		const dialog = await openBackgroundDialog(page, 'Page 1')
+		await dialog.getByTestId('page-background-default').click()
+		await expect(dialog).toBeHidden()
+		await expect.poll(() => boardBackground(page)).toBe('#f2f2f2')
+		expect(await pageBackgrounds(page)).toEqual({ 'page-0': {} })
+	})
+
+	test('The current background is pressed', async ({ page }) => {
+		await seed(page, pagedWithBackgrounds([], [], ['#ece5fe']))
+		const dialog = await openBackgroundDialog(page, 'Page 1')
+		const violet = dialog.getByRole('button', { name: 'Light violet', exact: true })
+		await expect(violet).toHaveAttribute('aria-pressed', 'true')
+		await expect(violet).toBeFocused()
+		await expect(dialog.locator('[aria-pressed="true"]')).toHaveCount(1)
+		await expect(dialog.getByTestId('page-background-hex')).toHaveValue('#ece5fe')
+	})
+
+	test('A free hex is applied', async ({ page }) => {
+		const before = await readHistory(page)
+		const dialog = await openBackgroundDialog(page, 'Page 1')
+		await dialog.getByTestId('page-background-hex').fill(' #1F2A44 ')
+		await dialog.getByTestId('page-background-hex').press('Enter')
+		await expect(dialog).toBeHidden()
+		await expect.poll(() => boardBackground(page)).toBe('#1f2a44')
+		expect((await readHistory(page)).undo).toBe(before.undo + 1)
+	})
+
+	test('An invalid hex is refused', async ({ page }) => {
+		const before = await readHistory(page)
+		const dialog = await openBackgroundDialog(page, 'Page 1')
+		const field = dialog.getByTestId('page-background-hex')
+		await field.fill('#12345')
+		await field.press('Enter')
+		const message = dialog.getByText('Enter a color as #rrggbb.')
+		await expect(message).toBeVisible()
+		await expect(field).toHaveAttribute('aria-invalid', 'true')
+		const messageId = await message.getAttribute('id')
+		expect(messageId).toBeTruthy()
+		await expect(field).toHaveAttribute('aria-describedby', messageId ?? '')
+		await expect(dialog).toBeVisible()
+		expect(await boardBackground(page)).toBe('#f2f2f2')
+		expect(await readHistory(page)).toEqual(before)
+	})
+
+	test('Editing the hex removes the message', async ({ page }) => {
+		const dialog = await openBackgroundDialog(page, 'Page 1')
+		const field = dialog.getByTestId('page-background-hex')
+		await field.fill('#zzz')
+		await field.press('Enter')
+		await expect(dialog.getByText('Enter a color as #rrggbb.')).toBeVisible()
+		await field.press('a')
+		await expect(dialog.getByText('Enter a color as #rrggbb.')).toHaveCount(0)
+		await expect(field).not.toHaveAttribute('aria-invalid', 'true')
+	})
+
+	test('The color chooser applies its color', async ({ page }) => {
+		const before = await readHistory(page)
+		const dialog = await openBackgroundDialog(page, 'Page 1')
+		await dialog.getByTestId('page-background-custom').fill('#336699')
+		await expect(dialog).toBeHidden()
+		await expect.poll(() => boardBackground(page)).toBe('#336699')
+		expect((await readHistory(page)).undo).toBe(before.undo + 1)
+	})
+
+	test('The background of another page is set without switching', async ({ page }) => {
+		await seed(page, pagesNamed(['Page 1', 'Page 2']))
+		const dialog = await openBackgroundDialog(page, 'Page 2')
+		await dialog.getByRole('button', { name: 'Light red', exact: true }).click()
+		await expect(dialog).toBeHidden()
+		expect(await currentPage(page)).toBe('p1')
+		expect(await boardBackground(page)).toBe('#f2f2f2')
+		await expect
+			.poll(() => pageBackgrounds(page))
+			.toEqual({ p1: {}, p2: { background: '#ffe2df' } })
+		await switchPage(page, 'p2')
+		await expect.poll(() => boardBackground(page)).toBe('#ffe2df')
+	})
+
+	test('Escape closes the background dialog without a change', async ({ page }) => {
+		const before = await readHistory(page)
+		let dialog = await openBackgroundDialog(page, 'Page 1')
+		await page.keyboard.press('Escape')
+		await expect(dialog).toBeHidden()
+		await expect(pageListMenu(page)).toBeVisible()
+		await expect(pageRow(page, 'Page 1')).toBeFocused()
+		dialog = await openBackgroundDialog(page, 'Page 1')
+		await dialog.getByRole('button', { name: 'Close' }).click()
+		await expect(dialog).toBeHidden()
+		await expect(pageListMenu(page)).toBeVisible()
+		await expect(pageRow(page, 'Page 1')).toBeFocused()
+		expect(await boardBackground(page)).toBe('#f2f2f2')
+		expect(await readHistory(page)).toEqual(before)
+	})
+
+	test('Choosing the current background adds no step', async ({ page }) => {
+		await seed(page, pagedWithBackgrounds([base('B', 300, 300, 300, 300)], [], ['#d6edfe']))
+		await drag(page, { x: 450, y: 450 }, { x: 500, y: 450 })
+		await expect.poll(async () => (await readShape(page, 'B')).x).toBe(350)
+		await undo(page)
+		await expect.poll(async () => (await readShape(page, 'B')).x).toBe(300)
+		const dialog = await openBackgroundDialog(page, 'Page 1')
+		await dialog.getByRole('button', { name: 'Light blue', exact: true }).click()
+		await expect(dialog).toBeHidden()
+		expect((await readHistory(page)).redo).toBe(1)
+		await page.keyboard.press('Escape')
+		await expect(pageListMenu(page)).toBeHidden()
+		await redo(page)
+		await expect.poll(async () => (await readShape(page, 'B')).x).toBe(350)
+		expect(await boardBackground(page)).toBe('#d6edfe')
+	})
+
+	test('The background dialog works with the keyboard', async ({ page }) => {
+		await pageControl(page).focus()
+		await page.keyboard.press('Enter')
+		await expect(pageRow(page, 'Page 1')).toBeFocused()
+		await page.keyboard.press('ArrowRight')
+		await page.keyboard.press('Enter')
+		await expect(pageActionItem(page, 'rename')).toBeFocused()
+		await page.keyboard.press('ArrowDown')
+		await page.keyboard.press('ArrowDown')
+		await expect(pageActionItem(page, 'background')).toBeFocused()
+		await page.keyboard.press('Enter')
+		const dialog = backgroundDialog(page)
+		await expect(dialog.getByTestId('page-background-default')).toBeFocused()
+		const green = dialog.getByRole('button', { name: 'Light green', exact: true })
+		for (let i = 0; i < 20; i++) {
+			if (await green.evaluate((el) => el === document.activeElement)) break
+			await page.keyboard.press('Tab')
+		}
+		await expect(green).toBeFocused()
+		await page.keyboard.press('Enter')
+		await expect(dialog).toBeHidden()
+		await expect.poll(() => boardBackground(page)).toBe('#d9f2d3')
+		await expect(pageRow(page, 'Page 1')).toBeFocused()
+	})
+
+	test('The background dialog shows the document colors', async ({ page }) => {
+		await seed(
+			page,
+			paged([], [], {
+				documentColors: [
+					{ slot: 1, hex: '#0a7f5c', name: 'Brand' },
+					{ slot: 4, hex: '#c0392b' },
+				],
+			}),
+		)
+		const dialog = await openBackgroundDialog(page, 'Page 1')
+		const group = dialog.getByRole('group', { name: 'Document colors' })
+		await expect(group).toBeVisible()
+		expect(
+			await group
+				.getByRole('button')
+				.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label'))),
+		).toEqual(['Brand', '#c0392b'])
+		// After the light tones, in the order of the dialog.
+		const after = await dialog.evaluate((root) => {
+			const pink = root.querySelector('[aria-label="Light pink"]')
+			const group = root.querySelector('[role="group"]')
+			return !!pink && !!group && !!(pink.compareDocumentPosition(group) & 4)
+		})
+		expect(after).toBe(true)
+	})
+
+	test('The background dialog exposes its roles and names', async ({ page }) => {
+		await seed(page, pagesNamed(['Target'], [[base('B', 100, 100, 300, 300)]]))
+		const dialog = await openBackgroundDialog(page, 'Target')
+		await expect(
+			page.getByRole('dialog', { name: 'Background color of the page “Target”' }),
+		).toBeVisible()
+		const swatches = dialog.locator(
+			'[data-testid^="color-"], [data-testid="page-background-default"]',
+		)
+		expect(await swatches.count()).toBe(16)
+		for (const pressed of await swatches.evaluateAll((nodes) =>
+			nodes.map((n) => [n.tagName, n.getAttribute('aria-pressed')]),
+		)) {
+			expect(pressed[0]).toBe('BUTTON')
+			expect(['true', 'false']).toContain(pressed[1])
+		}
+		await expect(dialog.getByRole('textbox', { name: 'Hex code' })).toBeVisible()
+		const at = await toScreen(page, { x: 110, y: 390 })
+		await page.mouse.click(at.x, at.y)
+		expect(await selectedIds(page)).toEqual([])
 	})
 })
