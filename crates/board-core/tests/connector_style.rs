@@ -18,7 +18,11 @@ fn line(id: &str, y: f64) -> Shape {
 
 /// Sends one choice of the connector style bar.
 fn style(e: &mut Editor, change: ConnectorStyleChange) {
-    e.handle(Input::SetConnectorStyle { change, t: 0.0 });
+    e.handle(Input::SetConnectorStyle {
+        change,
+        slot: None,
+        t: 0.0,
+    });
 }
 
 fn stroke(value: &str) -> ConnectorStyleChange {

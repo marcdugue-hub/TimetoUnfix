@@ -121,3 +121,98 @@ describe('The shape toolbar and the palette colors are named in both languages',
 		}
 	})
 })
+
+/** The markup of an open palette with the given extra props, rendered on the server. */
+function palette(
+	props: Partial<Parameters<typeof ColorPalette>[0]>,
+	language: Language = 'en',
+): string {
+	return renderToStaticMarkup(
+		createElement(ColorPalette, {
+			value: undefined,
+			label: 'Icon color',
+			paletteLabel: 'Icon colors',
+			t: (key: Key) => translate(language, key),
+			open: true,
+			onToggle: () => {},
+			onClose: () => {},
+			onChoose: () => {},
+			...props,
+		}),
+	)
+}
+
+/** Every button of the markup: its test id, its name and whether it is pressed, in order. */
+function buttons(markup: string): { id: string; name: string; pressed: boolean }[] {
+	return [...markup.matchAll(/<button\b[^>]*>/g)].map((m) => ({
+		id: /data-testid="([^"]*)"/.exec(m[0])?.[1] ?? '',
+		name: /aria-label="([^"]*)"/.exec(m[0])?.[1] ?? '',
+		pressed: /aria-pressed="true"/.test(m[0]),
+	}))
+}
+
+const BRAND_AND_RED = [
+	{ slot: 1, hex: '#0a7f5c', name: 'Brand' },
+	{ slot: 4, hex: '#c0392b' },
+]
+
+describe('Every color picker of the shared palette shows the document colors', () => {
+	it('A new document shows no Document colors row', () => {
+		for (const documentColors of [undefined, []]) {
+			const markup = palette({ documentColors })
+			expect(markup).not.toContain('Document colors')
+			expect(markup).not.toContain('doc-color-')
+		}
+	})
+
+	it('Two filled slots show two swatches in slot order', () => {
+		const markup = palette({ documentColors: BRAND_AND_RED })
+		expect(markup).toMatch(/role="group"[^>]*aria-label="Document colors"/)
+		const all = buttons(markup)
+		const documentRow = all.filter((b) => b.id.startsWith('doc-color-'))
+		expect(documentRow).toEqual([
+			{ id: 'doc-color-1', name: 'Brand', pressed: false },
+			{ id: 'doc-color-4', name: '#c0392b', pressed: false },
+		])
+		// After the fifteen swatches.
+		const first = all.findIndex((b) => b.id === 'doc-color-1')
+		expect(all.slice(0, first).filter((b) => b.id.startsWith('color-'))).toHaveLength(15)
+		expect(markup).toContain('data-color="#0a7f5c"')
+		expect(markup).toContain('data-color="#c0392b"')
+		// The French name of the group.
+		expect(palette({ documentColors: BRAND_AND_RED }, 'fr')).toMatch(
+			/role="group"[^>]*aria-label="Couleurs du document"/,
+		)
+	})
+
+	it('The row is in every picker of the shared palette', () => {
+		const all = buttons(palette({ documentColors: [{ slot: 1, hex: '#0a7f5c' }], light: true }))
+		const at = all.findIndex((b) => b.id === 'doc-color-1')
+		expect(at).toBeGreaterThan(-1)
+		expect(all.slice(0, at).filter((b) => b.id.startsWith('color-'))).toHaveLength(27)
+	})
+})
+
+describe('A document color picked for an element follows its slot', () => {
+	it('A matching hex without a reference presses no document swatch', () => {
+		const all = buttons(
+			palette({ value: '#6c3faf', documentColors: [{ slot: 2, hex: '#6c3faf' }] }),
+		)
+		expect(all.find((b) => b.id === 'color-6c3faf')?.pressed).toBe(true)
+		expect(all.find((b) => b.id === 'doc-color-2')?.pressed).toBe(false)
+	})
+})
+
+describe('The text color can be a document color', () => {
+	it('The referenced text color is marked', () => {
+		const all = buttons(
+			palette({
+				value: '#336699',
+				documentColors: [{ slot: 2, hex: '#336699' }],
+				markedSlot: 2,
+				automatic: { label: 'Automatic', current: false, onChoose: () => {} },
+			}),
+		)
+		expect(all.filter((b) => b.pressed).map((b) => b.id)).toEqual(['doc-color-2'])
+	})
+})

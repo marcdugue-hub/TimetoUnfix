@@ -32,6 +32,7 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, b: (f64, f64, f64, f64)) ->
         number: None,
         asset: None,
         text_fit: false,
+        color_refs: None,
         name: None,
         group: None,
     }
@@ -4088,6 +4089,7 @@ fn the_guides_switch_off_stops_the_snap() {
 fn set_icon_fill(e: &mut Editor, fill: Option<&str>) {
     e.handle(Input::SetIconFill {
         fill: fill.map(str::to_owned),
+        slot: None,
         t: 0.0,
     });
 }
@@ -4215,6 +4217,7 @@ fn set_font(e: &mut Editor, font: Option<&str>, min_height: f64) {
 fn set_text_color(e: &mut Editor, color: Option<&str>) {
     e.handle(Input::SetTextColor {
         color: color.map(str::to_owned),
+        slot: None,
         t: 0.0,
     });
 }
@@ -4437,6 +4440,7 @@ fn a_font_change_lists_a_named_avatar_for_a_new_measure() {
     // A text colour never changes an extent.
     let delta = e.handle(Input::SetTextColor {
         color: Some("#7a487c".to_owned()),
+        slot: None,
         t: 0.0,
     });
     assert!(delta.measure.is_empty());

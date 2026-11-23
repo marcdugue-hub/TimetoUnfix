@@ -2831,3 +2831,79 @@ test.describe('The Presentation panel is named in both languages', () => {
 		)
 	})
 })
+
+test.describe('The document colors are named in both languages', () => {
+	test('The Document colors section follows the language', async ({ page }) => {
+		await openEditorInFrench(page)
+		await openProperties(page)
+		const section = page.getByTestId('properties-document-colors')
+		await expect(section).toHaveAccessibleName('Couleurs du document')
+		await expect(page.getByTestId('properties-color-1')).toHaveAccessibleName(
+			'Choisir la couleur 1',
+		)
+		await expect(page.getByTestId('properties-color-hex-1')).toHaveAccessibleName(
+			'Code hexadécimal de la couleur 1',
+		)
+		await expect(page.getByTestId('properties-color-name-1')).toHaveAccessibleName(
+			'Nom de la couleur 1',
+		)
+		await expect(page.getByTestId('properties-color-clear-1')).toHaveAccessibleName(
+			'Effacer la couleur 1',
+		)
+		await pressEscape(page)
+		await chooseLanguage(page, 'en')
+		await openProperties(page)
+		await expect(section).toHaveAccessibleName('Document colors')
+		await expect(page.getByTestId('properties-color-1')).toHaveAccessibleName('Choose color 1')
+		await expect(page.getByTestId('properties-color-hex-1')).toHaveAccessibleName(
+			'Hex code of color 1',
+		)
+		await expect(page.getByTestId('properties-color-name-1')).toHaveAccessibleName(
+			'Name of color 1',
+		)
+		await expect(page.getByTestId('properties-color-clear-1')).toHaveAccessibleName('Clear color 1')
+	})
+
+	test('The swatch tooltips are the names in both languages', async ({ page }) => {
+		await installHostCommands(page)
+		await openEditor(page)
+		await sendLanguageCommand(page, 'fr')
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44 }],
+			documentColors: [
+				{ slot: 1, hex: '#0a7f5c', name: 'Marque' },
+				{ slot: 4, hex: '#c0392b' },
+			],
+			language: 'fr',
+		})
+		await click(page, { x: 450, y: 222 })
+		expect(await selectedIds(page)).toEqual(['C'])
+		await page.getByTestId('shape-icon-color').click()
+		const palette = page.getByTestId('color-palette')
+		await expect(palette.getByRole('group', { name: 'Couleurs du document' })).toBeVisible()
+		for (const language of ['fr', 'en'] as const) {
+			if (language === 'en') await sendLanguageCommand(page, 'en')
+			await expect(palette).toBeVisible()
+			if (language === 'en') {
+				await expect(palette.getByRole('group', { name: 'Document colors' })).toBeVisible()
+			}
+			await expect(page.getByTestId('doc-color-1')).toHaveAccessibleName('Marque')
+			await expect(page.getByTestId('doc-color-4')).toHaveAccessibleName('#c0392b')
+			await page.getByTestId('doc-color-1').hover()
+			await expect(page.getByRole('tooltip', { name: 'Marque' })).toBeVisible()
+			await page.getByTestId('doc-color-4').hover()
+			await expect(page.getByRole('tooltip', { name: '#c0392b' })).toBeVisible()
+		}
+		expect(await selectedIds(page)).toEqual(['C'])
+	})
+
+	test('The invalid hex message follows the language', async ({ page }) => {
+		await openEditorInFrench(page)
+		await openProperties(page)
+		await page.getByTestId('properties-color-hex-1').fill('#zzz')
+		await page.keyboard.press('Tab')
+		await expect(page.getByTestId('properties-color-message-1')).toHaveText(
+			'Saisissez une couleur au format #rrggbb.',
+		)
+	})
+})

@@ -5,8 +5,8 @@ pub mod file;
 
 use board_core::stacking::StackCommands;
 use board_core::{
-    Camera, Connector, Definitions, Delta, Document, DocumentProperties, Editor, ExportSettings,
-    Fragment, HistoryCounts, Input, LegendRow, Pt, RichText, richtext,
+    Camera, Connector, Definitions, Delta, Document, DocumentColor, DocumentProperties, Editor,
+    ExportSettings, Fragment, HistoryCounts, Input, LegendRow, Pt, RichText, richtext,
 };
 use board_file::OpenError;
 use board_file::image::{self, ImageError};
@@ -15,6 +15,12 @@ use tsify::{Ts, Tsify};
 use wasm_bindgen::prelude::*;
 
 /// Why a file was refused, for the page to show an alert in the language of the interface.
+/// The filled slots of the document colours, in slot order (change `document-colors`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Tsify)]
+pub struct DocumentColors {
+    pub colors: Vec<DocumentColor>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Tsify)]
 #[serde(rename_all = "camelCase")]
 pub enum OpenCode {
@@ -323,6 +329,15 @@ impl Board {
     /// kept: the page reads them when it opens the dialog.
     pub fn properties(&self) -> Result<Ts<DocumentProperties>, JsError> {
         Ok(self.editor.document().properties().into_ts()?)
+    }
+
+    /// The filled slots of the document colours (change `document-colors`, design D7): the page
+    /// reads them for the pickers and the Properties dialog. No copy kept.
+    pub fn document_colors(&self) -> Result<Ts<DocumentColors>, JsError> {
+        Ok(DocumentColors {
+            colors: self.editor.document().document_colors.clone(),
+        }
+        .into_ts()?)
     }
 
     /// The host confirmed the write of the document: the revision is now the saved one (spec

@@ -6,6 +6,7 @@ import type {
 	ConnectorStyleChange,
 	Delta,
 	Document,
+	DocumentColor,
 	DocumentProperties,
 	FrameRatio,
 	ImageCode,
@@ -141,6 +142,8 @@ export interface EditSession {
 	font: string | undefined
 	/** The text colour of the shape, or `undefined` for Automatic, the colour of its kind. */
 	textColor: string | undefined
+	/** The slot of the document colours the text colour references, if any (`document-colors`). */
+	textColorSlot: number | undefined
 	/** The colour Automatic draws: the `text.color` of the kind. */
 	automaticColor: string
 	/** The effective vertical alignment of the label, or `undefined` for a text that offers none. */
@@ -156,6 +159,8 @@ export interface AvatarSession {
 	lead: boolean
 	font: string | undefined
 	textColor: string | undefined
+	/** The slot of the document colours the text colour references, if any (`document-colors`). */
+	textColorSlot: number | undefined
 	automaticColor: string
 	/** The avatar carries a text box: its toolbar offers the reset button (spec `text-box`). */
 	textBox: boolean
@@ -173,8 +178,12 @@ export interface BaseSession {
 	kind: string
 	fill: string | undefined
 	iconFill: string | undefined
+	/** The slot of the document colours the disc references, if any (change `document-colors`). */
+	iconFillSlot: number | undefined
 	font: string | undefined
 	textColor: string | undefined
+	/** The slot of the document colours the text colour references, if any (`document-colors`). */
+	textColorSlot: number | undefined
 	automaticColor: string
 	/** The Base carries a text box: its toolbar offers the reset button (spec `text-box`). */
 	textBox: boolean
@@ -224,8 +233,12 @@ export interface ShapeSession {
 	id: string
 	kind: string
 	iconFill: string | undefined
+	/** The slot of the document colours the disc references, if any (change `document-colors`). */
+	iconFillSlot: number | undefined
 	font: string | undefined
 	textColor: string | undefined
+	/** The slot of the document colours the text colour references, if any (`document-colors`). */
+	textColorSlot: number | undefined
 	automaticColor: string
 	/** The shape carries a text box: its toolbar offers the reset button (spec `text-box`). */
 	textBox: boolean
@@ -242,6 +255,8 @@ export interface TextSession {
 	id: string
 	font: string | undefined
 	textColor: string | undefined
+	/** The slot of the document colours the text colour references, if any (`document-colors`). */
+	textColorSlot: number | undefined
 	automaticColor: string
 	/** The fill the shape holds, or `undefined` for the default colour of its kind. */
 	fill: string | undefined
@@ -401,6 +416,11 @@ export interface UiState {
 	slides: readonly SlideInfo[]
 	/** The transition of the presentation (design D5), relayed from every delta. */
 	transition: Transition
+	/**
+	 * The filled slots of the document colours, in slot order (change `document-colors`): the row
+	 * of every colour picker. The same array while they do not change.
+	 */
+	documentColors: readonly DocumentColor[]
 }
 
 /** The transition of the presentation: animated (the default) or cut (spec `presentation`). */
@@ -1654,6 +1674,20 @@ export class BoardGateway {
 		this.readProperties()
 	}
 
+	/** The filled slots of the document colours, in slot order (change `document-colors`). */
+	documentColors(): DocumentColor[] {
+		return this.board.document_colors().colors
+	}
+
+	/**
+	 * Writes the six slots of the document colours as the Properties dialog leaves them (change
+	 * `document-colors`, design D3): one input, one undo step in the core with every shape of every
+	 * page that follows a changed slot; none when nothing changed.
+	 */
+	setDocumentColors(colors: DocumentColor[]): void {
+		this.send({ type: 'setDocumentColors', colors, t: performance.now() })
+	}
+
 	/**
 	 * The codec of a text: the three functions of the core the editor of a description reads and
 	 * writes with. The page's text modules get them from here and import types only (layering).
@@ -1809,8 +1843,8 @@ export class BoardGateway {
 	 * The disc colour of the only selected shape whose kind has a pictogram: the sub-menu of the
 	 * Base toolbar and of the shape toolbar send it. `undefined` is the default white.
 	 */
-	setIconFill(fill: string | undefined): void {
-		this.send({ type: 'setIconFill', fill, t: performance.now() })
+	setIconFill(fill: string | undefined, slot?: number): void {
+		this.send({ type: 'setIconFill', fill, slot, t: performance.now() })
 	}
 
 	/**
@@ -1831,8 +1865,8 @@ export class BoardGateway {
 	 * The text colour of the only selected shape whose kind carries text: `undefined` is Automatic,
 	 * the colour of its kind. A colour never changes a height.
 	 */
-	setTextColor(color: string | undefined): void {
-		this.send({ type: 'setTextColor', color, t: performance.now() })
+	setTextColor(color: string | undefined, slot?: number): void {
+		this.send({ type: 'setTextColor', color, slot, t: performance.now() })
 	}
 
 	/**
@@ -1896,8 +1930,8 @@ export class BoardGateway {
 	 * field. A `preview` is a value of the corner radius slider while it is dragged: drawn at once
 	 * with no entry, the commit at the release making the one entry of the drag (design D3).
 	 */
-	setShapeStyle(change: StyleChange, preview = false): void {
-		this.send({ type: 'setShapeStyle', change, preview, t: performance.now() })
+	setShapeStyle(change: StyleChange, preview = false, slot?: number): void {
+		this.send({ type: 'setShapeStyle', change, preview, slot, t: performance.now() })
 	}
 
 	/**
@@ -1905,8 +1939,8 @@ export class BoardGateway {
 	 * connector-style design D4): the core applies it as one history entry, the default removing
 	 * the field, and routes the connector again for a path.
 	 */
-	setConnectorStyle(change: ConnectorStyleChange): void {
-		this.send({ type: 'setConnectorStyle', change, t: performance.now() })
+	setConnectorStyle(change: ConnectorStyleChange, slot?: number): void {
+		this.send({ type: 'setConnectorStyle', change, slot, t: performance.now() })
 	}
 
 	/** The Group command: Cmd+G / Ctrl+G and the Group button. One input, one history entry. */
@@ -2182,6 +2216,7 @@ export class BoardGateway {
 		const short = def?.text?.shortToolbar === true
 		const font = data?.font
 		const textColor = data?.textColor
+		const textColorSlot = data?.colorRefs?.textColor ?? undefined
 		const automaticColor = def?.text?.color ?? '#1f1f1f'
 		// The control is offered for a label of a kind that offers it, never for a plain name.
 		const verticalAlign = this.overlay.plain
@@ -2199,6 +2234,7 @@ export class BoardGateway {
 			last.short === short &&
 			last.font === font &&
 			last.textColor === textColor &&
+			last.textColorSlot === textColorSlot &&
 			last.automaticColor === automaticColor &&
 			last.verticalAlign === verticalAlign
 		)
@@ -2210,6 +2246,7 @@ export class BoardGateway {
 			short,
 			font,
 			textColor,
+			textColorSlot,
 			automaticColor,
 			verticalAlign,
 			linkAddress: link_address,
@@ -2236,6 +2273,7 @@ export class BoardGateway {
 		const lead = data?.avatar?.lead === true
 		const font = data?.font
 		const textColor = data?.textColor
+		const textColorSlot = data?.colorRefs?.textColor ?? undefined
 		const textBox = data?.textBox !== undefined
 		const automaticColor = this.definitions.find((d) => d.key === o.kind)?.text?.color ?? '#000000'
 		const anchor = screenAnchor(o, c)
@@ -2247,6 +2285,7 @@ export class BoardGateway {
 			last.lead === lead &&
 			last.font === font &&
 			last.textColor === textColor &&
+			last.textColorSlot === textColorSlot &&
 			last.textBox === textBox &&
 			last.automaticColor === automaticColor &&
 			last.anchor.x === anchor.x &&
@@ -2261,6 +2300,7 @@ export class BoardGateway {
 			lead,
 			font,
 			textColor,
+			textColorSlot,
 			textBox,
 			automaticColor,
 			anchor,
@@ -2294,8 +2334,10 @@ export class BoardGateway {
 		const data = this.scene.dataOf(o.id)
 		const fill = data?.fill
 		const iconFill = data?.iconFill
+		const iconFillSlot = data?.colorRefs?.iconFill ?? undefined
 		const font = data?.font
 		const textColor = data?.textColor
+		const textColorSlot = data?.colorRefs?.textColor ?? undefined
 		const marker = data !== undefined && isMarker(def, data.w, data.h)
 		// A marker does not draw its text box: it offers no reset button (spec `text-box`).
 		const textBox = data?.textBox !== undefined && !marker
@@ -2309,8 +2351,10 @@ export class BoardGateway {
 			last.kind === kind &&
 			last.fill === fill &&
 			last.iconFill === iconFill &&
+			last.iconFillSlot === iconFillSlot &&
 			last.font === font &&
 			last.textColor === textColor &&
+			last.textColorSlot === textColorSlot &&
 			last.textBox === textBox &&
 			last.marker === marker &&
 			last.markerCommand === markerCommand &&
@@ -2326,8 +2370,10 @@ export class BoardGateway {
 			kind,
 			fill,
 			iconFill,
+			iconFillSlot,
 			font,
 			textColor,
+			textColorSlot,
 			textBox,
 			marker,
 			markerCommand,
@@ -2477,8 +2523,10 @@ export class BoardGateway {
 		const kind = o.kind
 		const data = this.scene.dataOf(o.id)
 		const iconFill = data?.iconFill
+		const iconFillSlot = data?.colorRefs?.iconFill ?? undefined
 		const font = data?.font
 		const textColor = data?.textColor
+		const textColorSlot = data?.colorRefs?.textColor ?? undefined
 		const textBox = data?.textBox !== undefined
 		const automaticColor = def?.text?.color ?? '#000000'
 		const anchor = screenAnchor(o, c)
@@ -2488,8 +2536,10 @@ export class BoardGateway {
 			last.id === o.id &&
 			last.kind === kind &&
 			last.iconFill === iconFill &&
+			last.iconFillSlot === iconFillSlot &&
 			last.font === font &&
 			last.textColor === textColor &&
+			last.textColorSlot === textColorSlot &&
 			last.textBox === textBox &&
 			last.automaticColor === automaticColor &&
 			last.anchor.x === anchor.x &&
@@ -2502,8 +2552,10 @@ export class BoardGateway {
 			id: o.id,
 			kind,
 			iconFill,
+			iconFillSlot,
 			font,
 			textColor,
+			textColorSlot,
 			textBox,
 			automaticColor,
 			anchor,
@@ -2538,6 +2590,7 @@ export class BoardGateway {
 		const data = this.scene.dataOf(o.id)
 		const font = data?.font
 		const textColor = data?.textColor
+		const textColorSlot = data?.colorRefs?.textColor ?? undefined
 		const automaticColor = def.text?.color ?? '#1f1f1f'
 		// The fill of a Post-it is a choice of the shape over the colour of its kind; a free text
 		// has no fill at all, so it shows no Color button (postit-colors, design D6).
@@ -2552,6 +2605,7 @@ export class BoardGateway {
 			last.id === o.id &&
 			last.font === font &&
 			last.textColor === textColor &&
+			last.textColorSlot === textColorSlot &&
 			last.automaticColor === automaticColor &&
 			last.fill === fill &&
 			last.defaultFill === defaultFill &&
@@ -2566,6 +2620,7 @@ export class BoardGateway {
 			id: o.id,
 			font,
 			textColor,
+			textColorSlot,
 			automaticColor,
 			fill,
 			defaultFill,
@@ -2738,6 +2793,15 @@ export class BoardGateway {
 		return next
 	}
 
+	private lastColors: readonly DocumentColor[] = []
+
+	/** The document colours, the same array while they do not change (change `document-colors`). */
+	private readDocumentColors(): readonly DocumentColor[] {
+		const colors = this.documentColors()
+		if (JSON.stringify(colors) !== JSON.stringify(this.lastColors)) this.lastColors = colors
+		return this.lastColors
+	}
+
 	private publish(): void {
 		const delta = this.lastDelta
 		if (!delta) return
@@ -2775,6 +2839,7 @@ export class BoardGateway {
 			currentPage: delta.page,
 			slides: this.slides,
 			transition: delta.transition === 'cut' ? 'cut' : 'animated',
+			documentColors: this.readDocumentColors(),
 		}
 		for (const l of this.listeners) l(state)
 	}

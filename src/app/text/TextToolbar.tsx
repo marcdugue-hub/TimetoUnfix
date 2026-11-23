@@ -9,7 +9,7 @@ import {
 } from 'react'
 import type { VerticalAlign } from '../../core-pkg/board'
 import type { Key } from '../../i18n'
-import { ColorPalette } from '../ColorPalette'
+import { ColorPalette, type DocumentSwatch, NO_DOCUMENT_COLORS } from '../ColorPalette'
 import { FontPalette } from '../FontPalette'
 import { clearOfZoomCluster } from '../zoom'
 import { FormattingRow } from './FormattingRow'
@@ -29,6 +29,8 @@ export interface ToolbarSession {
 	font: string | undefined
 	/** The text colour of the shape, or `undefined` for Automatic. */
 	textColor: string | undefined
+	/** The slot of the document colours the text colour references, if any (`document-colors`). */
+	textColorSlot: number | undefined
 	/** The colour Automatic draws: the colour of the kind. */
 	automaticColor: string
 	/** The effective vertical alignment of the label, or `undefined` for a text that offers none. */
@@ -39,9 +41,11 @@ export interface ToolbarSession {
 
 interface Props {
 	session: ToolbarSession
+	/** The filled slots of the document colours, for the row of every colour picker. */
+	documentColors?: readonly DocumentSwatch[]
 	t: (key: Key) => string
 	onFont: (font: string | undefined) => void
-	onTextColor: (color: string | undefined) => void
+	onTextColor: (color: string | undefined, slot?: number) => void
 	onVerticalAlign: (value: VerticalAlign) => void
 }
 
@@ -76,7 +80,14 @@ const ROW: CSSProperties = { display: 'flex', alignItems: 'center', gap: 2 }
  * shape come before them. It decides no rule of the format: every button is a command of the
  * editor.
  */
-export function TextToolbar({ session, t, onFont, onTextColor, onVerticalAlign }: Props) {
+export function TextToolbar({
+	session,
+	t,
+	documentColors = NO_DOCUMENT_COLORS,
+	onFont,
+	onTextColor,
+	onVerticalAlign,
+}: Props) {
 	const { editor, anchor } = session
 	const ref = useRef<HTMLDivElement>(null)
 	// One open sub-menu at a time: opening one closes the other without an undo step (D2).
@@ -132,8 +143,8 @@ export function TextToolbar({ session, t, onFont, onTextColor, onVerticalAlign }
 		onFont(font)
 		editor.view.focus()
 	}
-	const chooseTextColor = (color: string | undefined) => {
-		onTextColor(color)
+	const chooseTextColor = (color: string | undefined, slot?: number) => {
+		onTextColor(color, slot)
 		editor.view.focus()
 	}
 
@@ -151,6 +162,7 @@ export function TextToolbar({ session, t, onFont, onTextColor, onVerticalAlign }
 	)
 	const color = (
 		<ColorPalette
+			documentColors={documentColors}
 			value={session.textColor}
 			defaultColor={session.automaticColor}
 			testId="text-color"
@@ -160,7 +172,9 @@ export function TextToolbar({ session, t, onFont, onTextColor, onVerticalAlign }
 			open={palette === 'text'}
 			onToggle={toggle('text')}
 			onClose={close}
-			onChoose={chooseTextColor}
+			onChoose={(hex) => chooseTextColor(hex)}
+			markedSlot={session.textColorSlot}
+			onChooseSlot={(slot, hex) => chooseTextColor(hex, slot)}
 			automatic={{
 				label: t('color.automatic'),
 				current: session.textColor === undefined,

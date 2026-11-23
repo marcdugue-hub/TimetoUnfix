@@ -10,7 +10,7 @@ import type { ShapeDef } from '../core-pkg/board'
 import type { Key } from '../i18n'
 import { figure, pictogram, svg } from './board/figure'
 import type { ShapeSession } from './board/gateway'
-import { ColorPalette } from './ColorPalette'
+import { ColorPalette, type DocumentSwatch, NO_DOCUMENT_COLORS } from './ColorPalette'
 import { WHITE } from './colors'
 import { FontPalette } from './FontPalette'
 import { IconButton, UiIcon } from './IconButton'
@@ -20,11 +20,15 @@ interface Props {
 	session: ShapeSession
 	/** The defined kinds: the Turf toolbar draws one button per Turf type (palette-reorg D6). */
 	definitions: readonly ShapeDef[]
+	/** The filled slots of the document colours, for the row of every colour picker. */
+	documentColors?: readonly DocumentSwatch[]
 	t: (key: Key) => string
 	onKind: (kind: string) => void
-	onIconFill: (fill: string | undefined) => void
+	/** The disc colour, with the slot of the document colours it was chosen from. */
+	onIconFill: (fill: string | undefined, slot?: number) => void
 	onFont: (font: string | undefined) => void
-	onTextColor: (color: string | undefined) => void
+	/** The text colour, with the slot of the document colours it was chosen from. */
+	onTextColor: (color: string | undefined, slot?: number) => void
 	onResetTextBox: () => void
 }
 
@@ -125,6 +129,7 @@ export function ShapeToolbar({
 	session,
 	definitions,
 	t,
+	documentColors = NO_DOCUMENT_COLORS,
 	onKind,
 	onIconFill,
 	onFont,
@@ -210,6 +215,7 @@ export function ShapeToolbar({
 				</>
 			)}
 			<ColorPalette
+				documentColors={documentColors}
 				value={session.iconFill}
 				label={t('shape.iconColor')}
 				paletteLabel={t('shape.iconColors')}
@@ -218,6 +224,8 @@ export function ShapeToolbar({
 				onToggle={toggle('icon')}
 				onClose={close}
 				onChoose={(hex) => onIconFill(hex === WHITE ? undefined : hex)}
+				markedSlot={session.iconFillSlot}
+				onChooseSlot={(slot, hex) => onIconFill(hex, slot)}
 			/>
 			<span aria-hidden="true" style={DIVIDER} />
 			<FontPalette
@@ -231,6 +239,7 @@ export function ShapeToolbar({
 				onChoose={onFont}
 			/>
 			<ColorPalette
+				documentColors={documentColors}
 				value={session.textColor}
 				defaultColor={session.automaticColor}
 				testId="text-color"
@@ -240,7 +249,9 @@ export function ShapeToolbar({
 				open={palette === 'text'}
 				onToggle={toggle('text')}
 				onClose={close}
-				onChoose={onTextColor}
+				onChoose={(hex) => onTextColor(hex)}
+				markedSlot={session.textColorSlot}
+				onChooseSlot={(slot, hex) => onTextColor(hex, slot)}
 				automatic={{
 					label: t('color.automatic'),
 					current: session.textColor === undefined,

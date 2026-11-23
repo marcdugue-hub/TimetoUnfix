@@ -29,6 +29,7 @@ fn diamond() -> Shape {
 fn style(e: &mut Editor, change: StyleChange) {
     e.handle(Input::SetShapeStyle {
         change,
+        slot: None,
         preview: false,
         t: 0.0,
     });
@@ -222,6 +223,7 @@ fn a_negative_width_or_radius_is_ignored() {
 fn preview(e: &mut Editor, radius: f64) -> board_core::Delta {
     e.handle(Input::SetShapeStyle {
         change: StyleChange::Radius(radius),
+        slot: None,
         preview: true,
         t: 0.0,
     })

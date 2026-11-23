@@ -24,15 +24,18 @@ import {
 	readHistory,
 	readShape,
 	readTtufx,
+	redo,
 	saveFile,
 	seed,
 	selectedIds,
 	textColorOf,
 	textColorOfEditor,
 	turf,
+	undo,
 	valignButton,
 	words,
 } from './helpers'
+import { setDocumentColors } from './helpers/document-colors'
 
 /** The four bundled fonts and their families, in the order of the menu. */
 const FONTS = [
@@ -971,5 +974,100 @@ test.describe('The vertical alignment belongs to the shape and not to its text',
 		await opened.keyboard.press('Enter')
 		await expect(opened.getByTestId('text-toolbar')).toBeVisible()
 		await expect(opened.getByTestId('text-valign')).toHaveCount(0)
+	})
+})
+
+test.describe('The text color can be a document color', () => {
+	const SKY = [{ slot: 2, hex: '#336699' }]
+	const docSwatch = (page: Page) => page.getByTestId('doc-color-2')
+
+	test('Choosing a document color colors the text', async ({ page }) => {
+		await seed(page, {
+			shapes: [postIt('P', 200, 200, 300, 250, 'One\n\nTwo\n\nThree')],
+			documentColors: SKY,
+		})
+		await select(page, 'P')
+		await openTextColorMenu(page)
+		await docSwatch(page).click()
+		await expect(colorMenu(page)).toHaveCount(0)
+		await expect.poll(() => textColorOf(page, 'P')).toBe(rgb('#336699'))
+		expect(await readShape(page, 'P')).toMatchObject({
+			textColor: '#336699',
+			colorRefs: { textColor: 2 },
+		})
+	})
+
+	test('Choosing a document color for the text is one undo step', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'G', kind: 'crewGovernance', x: 200, y: 300, w: 452, h: 44, text: 'Ops' }],
+			documentColors: SKY,
+		})
+		const automatic = await textColorOf(page, 'G')
+		await select(page, 'G')
+		await openTextColorMenu(page)
+		await docSwatch(page).click()
+		await expect.poll(() => textColorOf(page, 'G')).toBe(rgb('#336699'))
+		await undo(page)
+		await expect.poll(() => textColorOf(page, 'G')).toBe(automatic)
+		const undone = await readShape(page, 'G')
+		expect(undone).not.toHaveProperty('textColor')
+		expect(undone).not.toHaveProperty('colorRefs')
+		await redo(page)
+		await expect.poll(() => textColorOf(page, 'G')).toBe(rgb('#336699'))
+		expect(await readShape(page, 'G')).toMatchObject({ colorRefs: { textColor: 2 } })
+	})
+
+	test('Automatic drops the reference of the text color', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{
+					...postIt('P', 200, 200, 300, 250, 'Plan'),
+					textColor: '#336699',
+					colorRefs: { textColor: 2 },
+				},
+			],
+			documentColors: SKY,
+		})
+		await select(page, 'P')
+		await chooseTextColor(page, 'automatic')
+		await expect.poll(() => textColorOf(page, 'P')).toBe(rgb('#1f1f1f'))
+		await setDocumentColors(page, [{ slot: 2, hex: '#aa3300' }])
+		await expect.poll(() => textColorOf(page, 'P')).toBe(rgb('#1f1f1f'))
+		const shape = await readShape(page, 'P')
+		expect(shape).not.toHaveProperty('textColor')
+		expect(shape).not.toHaveProperty('colorRefs')
+	})
+
+	test('The referenced text color is marked', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{
+					...freeText('X', 300, 200, { text: 'Note' }),
+					textColor: '#336699',
+					colorRefs: { textColor: 2 },
+				},
+			],
+			documentColors: SKY,
+		})
+		await select(page, 'X')
+		await openTextColorMenu(page)
+		expect(await pressed(page, 'color')).toEqual(['doc-color-2'])
+	})
+
+	test('A document color chosen while editing shows at once', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 200, 200, 300, 250)], documentColors: SKY })
+		await openText(page, 'P')
+		await page.keyboard.type('Plan')
+		await openTextColorMenu(page)
+		await docSwatch(page).click()
+		await expect.poll(() => textColorOfEditor(page)).toBe(rgb('#336699'))
+		await expect(page.getByTestId('text-editor-input')).toBeVisible()
+		await page.keyboard.press('Escape')
+		await expect(page.getByTestId('text-editor-input')).toHaveCount(0)
+		expect(await readShape(page, 'P')).toMatchObject({
+			text: 'Plan',
+			textColor: '#336699',
+			colorRefs: { textColor: 2 },
+		})
 	})
 })

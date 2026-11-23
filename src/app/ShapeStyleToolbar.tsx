@@ -10,7 +10,7 @@ import {
 import type { Key } from '../i18n'
 import type { ShapeStyleSession } from './board/gateway'
 import { dashArray, type StrokeStyle } from './board/strokes'
-import { ColorPalette } from './ColorPalette'
+import { ColorPalette, type DocumentSwatch, NO_DOCUMENT_COLORS } from './ColorPalette'
 import { IconButton, UiIcon } from './IconButton'
 import { SubPalette } from './SubPalette'
 import { placeStyleBar } from './styleBarPlacement'
@@ -19,9 +19,12 @@ import { clearOfZoomCluster } from './zoom'
 
 interface Props {
 	session: ShapeStyleSession
+	/** The filled slots of the document colours, for the row of every colour picker. */
+	documentColors?: readonly DocumentSwatch[]
 	t: (key: Key) => string
-	onStroke: (stroke: string) => void
-	onFill: (fill: string) => void
+	/** A stroke or a fill, with the slot of the document colours it was chosen from. */
+	onStroke: (stroke: string, slot?: number) => void
+	onFill: (fill: string, slot?: number) => void
 	onNoFill: (on: boolean) => void
 	onWidth: (width: number) => void
 	onDash: (dash: StrokeStyle) => void
@@ -227,6 +230,7 @@ function RadiusSlider({
 export function ShapeStyleToolbar({
 	session,
 	t,
+	documentColors = NO_DOCUMENT_COLORS,
 	onStroke,
 	onFill,
 	onNoFill,
@@ -283,6 +287,7 @@ export function ShapeStyleToolbar({
 			style={BAR}
 		>
 			<ColorPalette
+				documentColors={documentColors}
 				value={values.strokeShown}
 				marked={values.stroke === 'mixed' ? null : values.stroke}
 				testId="shape-stroke"
@@ -292,9 +297,12 @@ export function ShapeStyleToolbar({
 				open={palette === 'stroke'}
 				onToggle={toggle('stroke')}
 				onClose={close}
-				onChoose={onStroke}
+				onChoose={(hex) => onStroke(hex)}
+				markedSlot={values.strokeSlot}
+				onChooseSlot={(slot, hex) => onStroke(hex, slot)}
 			/>
 			<ColorPalette
+				documentColors={documentColors}
 				value={values.fillShown}
 				marked={values.fill === 'mixed' ? null : values.fill}
 				testId="shape-fill"
@@ -304,7 +312,9 @@ export function ShapeStyleToolbar({
 				open={palette === 'fill'}
 				onToggle={toggle('fill')}
 				onClose={close}
-				onChoose={onFill}
+				onChoose={(hex) => onFill(hex)}
+				markedSlot={values.fillSlot}
+				onChooseSlot={(slot, hex) => onFill(hex, slot)}
 				light
 			/>
 			<IconButton

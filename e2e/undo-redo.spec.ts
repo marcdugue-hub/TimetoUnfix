@@ -96,6 +96,7 @@ import {
 	watchClipboard,
 	wheel,
 } from './helpers'
+import { readDocumentColors, setDocumentColors } from './helpers/document-colors'
 
 /** A group of the fixture, and the same shape in a group. */
 function group(id: string, parent?: string): Group {
@@ -3684,5 +3685,104 @@ test.describe('A presentation leaves the history alone', () => {
 		await page.keyboard.press('Escape')
 		await undo(page)
 		expect((await readShape(page, 'K')).y).toBe(300)
+	})
+})
+
+test.describe('Choosing and changing document colors are undo steps', () => {
+	const SKY = [{ slot: 2, hex: '#336699' }]
+	const rgb = (hex: string) => {
+		const v = hex.replace('#', '')
+		const [r, g, b] = [0, 2, 4].map((i) => Number.parseInt(v.slice(i, i + 2), 16))
+		return `rgb(${r}, ${g}, ${b})`
+	}
+
+	test('Undo and redo of a document color choice', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 300, 300, 200, 200, 'Plan')], documentColors: SKY })
+		await click(page, { x: 400, y: 400 })
+		await page.getByTestId('text-color').click()
+		await page.getByTestId('doc-color-2').click()
+		await expect.poll(() => textColorOf(page, 'P')).toBe(rgb('#336699'))
+		await undo(page)
+		await expect.poll(() => textColorOf(page, 'P')).toBe(rgb('#1f1f1f'))
+		expect(await readShape(page, 'P')).not.toHaveProperty('colorRefs')
+		await redo(page)
+		await expect.poll(() => textColorOf(page, 'P')).toBe(rgb('#336699'))
+		expect(await readShape(page, 'P')).toMatchObject({ colorRefs: { textColor: 2 } })
+	})
+
+	test('Undo of an Apply restores slots and elements together', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{
+					id: 'R',
+					kind: 'shapeRect',
+					x: 300,
+					y: 300,
+					w: 160,
+					h: 100,
+					stroke: '#336699',
+					colorRefs: { stroke: 2 },
+				},
+			],
+			documentColors: SKY,
+		})
+		const before = (await readHistory(page)).undo
+		await setDocumentColors(page, [{ slot: 2, hex: '#aa3300' }])
+		expect((await readHistory(page)).undo).toBe(before + 1)
+		await expect(part(page, 'R', 'body')).toHaveAttribute('stroke', '#aa3300')
+		await undo(page)
+		expect(await readDocumentColors(page)).toEqual(SKY)
+		await expect(part(page, 'R', 'body')).toHaveAttribute('stroke', '#336699')
+		await redo(page)
+		expect(await readDocumentColors(page)).toEqual([{ slot: 2, hex: '#aa3300' }])
+		await expect(part(page, 'R', 'body')).toHaveAttribute('stroke', '#aa3300')
+	})
+
+	test('Undo of an Apply does not switch page', async ({ page }) => {
+		await seed(
+			page,
+			paged(
+				[
+					{
+						id: 'R',
+						kind: 'shapeRect',
+						x: 300,
+						y: 300,
+						w: 160,
+						h: 100,
+						stroke: '#336699',
+						colorRefs: { stroke: 2 },
+					},
+				],
+				[{ id: 'page-1', name: 'Page 2', shapes: [] }],
+				{ documentColors: SKY },
+			),
+		)
+		await switchPage(page, 'page-1')
+		expect(await currentPage(page)).toBe('page-1')
+		await setDocumentColors(page, [{ slot: 2, hex: '#aa3300' }])
+		expect((await pageShapes(page, 'page-0'))[0]?.stroke).toBe('#aa3300')
+		await undo(page)
+		expect(await currentPage(page)).toBe('page-1')
+		expect((await pageShapes(page, 'page-0'))[0]?.stroke).toBe('#336699')
+	})
+
+	test('The document color controls add no step', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await createShape(page, 'shapeRect', { x: 400, y: 300 })
+		const [id] = await selectedIds(page)
+		expect(id).toBeTruthy()
+		await openProperties(page)
+		await page.getByTestId('properties-color-hex-1').fill('#12345g')
+		await page.keyboard.press('Tab')
+		await pressEscape(page)
+		await expect(page.getByTestId('properties-dialog')).toBeHidden()
+		await click(page, { x: 400, y: 300 })
+		await page.getByTestId('shape-stroke').click()
+		await expect(page.getByTestId('color-palette')).toBeVisible()
+		await pressEscape(page)
+		await expect(page.getByTestId('color-palette')).toHaveCount(0)
+		await undo(page)
+		expect(await readShapes(page)).toEqual([])
 	})
 })

@@ -270,6 +270,7 @@ mod tests {
             number: None,
             asset: None,
             text_fit: false,
+            color_refs: None,
             name: None,
             group: None,
         }

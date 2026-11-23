@@ -195,6 +195,7 @@ impl Editor {
                 no_fill: None,
                 connector: None,
                 text_fit: false,
+                color_refs: None,
                 name: None,
                 group: None,
                 number: None,
@@ -402,6 +403,9 @@ impl Editor {
             if board_model::definition(&copy.kind).is_some_and(|d| d.rotatable) {
                 copy.angle = crate::rotation::normalized(copy.angle.unwrap_or(0.0));
             }
+            // A reference is kept only when the slot of this document holds the hex of its field,
+            // so that a paste never recolours (change `document-colors`, design D8).
+            crate::document_colors::settle_refs(copy, &self.doc.document_colors);
         }
 
         // 2. Where the anchor puts the group.

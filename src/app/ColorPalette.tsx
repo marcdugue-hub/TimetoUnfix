@@ -50,6 +50,28 @@ interface Props {
 	 * colour is the marked one.
 	 */
 	marked?: string | null
+	/**
+	 * The filled slots of the document colours, in slot order (change `document-colors`, design
+	 * D7): a row of their own after the other rows, shown only when one is filled.
+	 */
+	documentColors?: readonly DocumentSwatch[]
+	/**
+	 * The slot the field of every element the picker sets references, or `null`/absent for none:
+	 * that swatch of the row is the only pressed one, and no swatch of the palette is pressed.
+	 */
+	markedSlot?: number | null
+	/** Called with the slot of a chosen document colour; the caller sends it with its hex. */
+	onChooseSlot?: (slot: number, hex: string) => void
+}
+
+/** No document colour: the default of a toolbar that is given none. */
+export const NO_DOCUMENT_COLORS: readonly DocumentSwatch[] = []
+
+/** A filled slot of the document colours as a picker shows it. */
+export interface DocumentSwatch {
+	slot: number
+	hex: string
+	name?: string
 }
 
 /** Side of a swatch and of the trigger's disc, in screen pixels. */
@@ -119,7 +141,12 @@ export function ColorPalette({
 	automatic,
 	light = false,
 	marked,
+	documentColors = [],
+	markedSlot,
+	onChooseSlot,
 }: Props) {
+	// A field that references a slot marks that swatch only (design D7).
+	const referenced = markedSlot !== undefined && markedSlot !== null
 	const trigger = useRef<HTMLButtonElement>(null)
 	const keepFocus = (e: { preventDefault(): void }) => e.preventDefault()
 	const current = value ?? defaultColor
@@ -136,9 +163,10 @@ export function ColorPalette({
 			// With an Automatic swatch a held colour is the only pressed one: a shape with no colour
 			// marks Automatic, whatever the colour of its kind (spec `text-style`, design D6).
 			pressed={
-				automatic
+				!referenced &&
+				(automatic
 					? value !== undefined && swatch.hex === value
-					: swatch.hex === (marked === undefined ? current : marked)
+					: swatch.hex === (marked === undefined ? current : marked))
 			}
 			onMouseDown={keepFocus}
 			onClick={() => choose(swatch.hex)}
@@ -176,7 +204,7 @@ export function ColorPalette({
 						<IconButton
 							label={automatic.label}
 							testId="color-automatic"
-							pressed={automatic.current}
+							pressed={!referenced && automatic.current}
 							onMouseDown={keepFocus}
 							onClick={() => {
 								onClose()
@@ -195,6 +223,31 @@ export function ColorPalette({
 							{LIGHT_COLORS.map((swatch, i) =>
 								swatchButton(swatch, i === 0 ? { gridColumnStart: FIRST_LIGHT_COLUMN } : undefined),
 							)}
+						</div>
+					</>
+				)}
+				{documentColors.length > 0 && (
+					// The document colours come last, after a thin line, in the same five columns; the
+					// group is named for assistive technology and draws no word (design D7).
+					<>
+						<div aria-hidden="true" style={DIVIDER} />
+						{/* biome-ignore lint/a11y/useSemanticElements: a row of the grid like the rows above it; a fieldset would bring a border, a padding and a min-width of its own */}
+						<div role="group" aria-label={t('color.documentColors')} style={GRID}>
+							{documentColors.map((swatch) => (
+								<IconButton
+									key={swatch.slot}
+									label={swatch.name || swatch.hex}
+									testId={`doc-color-${swatch.slot}`}
+									pressed={swatch.slot === markedSlot}
+									onMouseDown={keepFocus}
+									onClick={() => {
+										onClose()
+										onChooseSlot?.(swatch.slot, swatch.hex)
+									}}
+								>
+									<ColorDisc color={swatch.hex} size={SWATCH_SIZE} />
+								</IconButton>
+							))}
 						</div>
 					</>
 				)}

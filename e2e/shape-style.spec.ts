@@ -28,6 +28,7 @@ import {
 	toScreen,
 	undo,
 } from './helpers'
+import { setDocumentColors } from './helpers/document-colors'
 
 /**
  * Spec `shapes` (change `shape-style`): the shape style bar of the free shapes, its controls, the
@@ -1001,5 +1002,138 @@ test.describe('The style bar applies to every free shape of the selection', () =
 		// The undo reverts the step before the choice: both ovals are solid again.
 		expect(await readShape(page, 'O')).not.toHaveProperty('dash')
 		expect(await readShape(page, 'P')).not.toHaveProperty('dash')
+	})
+})
+
+test.describe('The stroke and the fill of a free shape can be document colors', () => {
+	const SKY = [{ slot: 2, hex: '#336699' }]
+	const palette = (page: Page) => page.getByTestId('color-palette')
+	const pressedIn = (page: Page) =>
+		palette(page)
+			.locator('button[aria-pressed="true"]')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+
+	test('Choosing a document color for the stroke colors the outline', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				free('R', 'shapeRect', 100, 300, 160, 100),
+				free('O', 'shapeOval', 400, 300, 160, 100),
+			],
+			documentColors: SKY,
+		})
+		await click(page, { x: 180, y: 350 })
+		await click(page, { x: 480, y: 350 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['R', 'O'])
+		await page.getByTestId('shape-stroke').click()
+		await page.getByTestId('doc-color-2').click()
+		for (const id of ['R', 'O']) {
+			await expect(part(page, id, 'body')).toHaveAttribute('stroke', '#336699')
+			expect(await readShape(page, id)).toMatchObject({
+				stroke: '#336699',
+				colorRefs: { stroke: 2 },
+			})
+		}
+		expect(await selectedIds(page)).toEqual(['R', 'O'])
+	})
+
+	test('Choosing a document color for the fill fills the shape', async ({ page }) => {
+		await seed(page, {
+			shapes: [free('D', 'shapeDiamond', 300, 300, 140, 100, { noFill: true })],
+			documentColors: SKY,
+		})
+		await click(page, { x: 300, y: 350 })
+		expect(await selectedIds(page)).toEqual(['D'])
+		await page.getByTestId('shape-fill').click()
+		await page.getByTestId('doc-color-2').click()
+		await expect(part(page, 'D', 'body')).toHaveAttribute('fill', '#336699')
+		await expect(page.getByTestId('shape-no-fill')).toHaveAttribute('aria-checked', 'false')
+		const shape = await readShape(page, 'D')
+		expect(shape).toMatchObject({ fill: '#336699', colorRefs: { fill: 2 } })
+		expect(shape).not.toHaveProperty('noFill')
+	})
+
+	test('Choosing a document color for the fill is one undo step', async ({ page }) => {
+		await seed(page, {
+			shapes: [free('T', 'shapeTriangle', 300, 300, 120, 104)],
+			documentColors: SKY,
+		})
+		await click(page, { x: 360, y: 370 })
+		await page.getByTestId('shape-fill').click()
+		await page.getByTestId('doc-color-2').click()
+		await expect(part(page, 'T', 'body')).toHaveAttribute('fill', '#336699')
+		await undo(page)
+		await expect(part(page, 'T', 'body')).toHaveAttribute('fill', '#ffffff')
+		const undone = await readShape(page, 'T')
+		expect(undone).not.toHaveProperty('fill')
+		expect(undone).not.toHaveProperty('colorRefs')
+		await redo(page)
+		await expect(part(page, 'T', 'body')).toHaveAttribute('fill', '#336699')
+		expect(await readShape(page, 'T')).toMatchObject({ colorRefs: { fill: 2 } })
+	})
+
+	test('Black drops the reference of the stroke', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				free('R', 'shapeRect', 300, 300, 160, 100, {
+					stroke: '#336699',
+					colorRefs: { stroke: 2 },
+				}),
+			],
+			documentColors: SKY,
+		})
+		await click(page, { x: 380, y: 350 })
+		await page.getByTestId('shape-stroke').click()
+		await page.getByTestId('color-000000').click()
+		await expect(part(page, 'R', 'body')).toHaveAttribute('stroke', '#000000')
+		await setDocumentColors(page, [{ slot: 2, hex: '#aa3300' }])
+		await expect(part(page, 'R', 'body')).toHaveAttribute('stroke', '#000000')
+		const shape = await readShape(page, 'R')
+		expect(shape).not.toHaveProperty('stroke')
+		expect(shape).not.toHaveProperty('colorRefs')
+	})
+
+	test('Mixed references press no document swatch', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				free('O', 'shapeOval', 100, 300, 160, 100, {
+					stroke: '#0a7f5c',
+					colorRefs: { stroke: 1 },
+				}),
+				free('T', 'shapeTriangle', 400, 300, 120, 104, {
+					stroke: '#336699',
+					colorRefs: { stroke: 2 },
+				}),
+			],
+			documentColors: [{ slot: 1, hex: '#0a7f5c' }, ...SKY],
+		})
+		await click(page, { x: 180, y: 350 })
+		await click(page, { x: 460, y: 370 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['O', 'T'])
+		await page.getByTestId('shape-stroke').click()
+		await expect(palette(page)).toBeVisible()
+		await expect(page.getByTestId('doc-color-1')).toBeVisible()
+		expect(await pressedIn(page)).toEqual([])
+		// With both on slot 2, doc-color-2 is the one pressed.
+		await page.getByTestId('doc-color-2').click()
+		await page.getByTestId('shape-stroke').click()
+		expect(await pressedIn(page)).toEqual(['doc-color-2'])
+	})
+
+	test('No fill keeps the reference of the fill', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				free('R', 'shapeRect', 300, 300, 160, 100, { fill: '#336699', colorRefs: { fill: 2 } }),
+			],
+			documentColors: SKY,
+		})
+		await click(page, { x: 380, y: 350 })
+		await page.getByTestId('shape-no-fill').click()
+		await expect(page.getByTestId('shape-no-fill')).toHaveAttribute('aria-checked', 'true')
+		await setDocumentColors(page, [{ slot: 2, hex: '#aa3300' }])
+		await click(page, { x: 300, y: 350 })
+		expect(await selectedIds(page)).toEqual(['R'])
+		await page.getByTestId('shape-no-fill').click()
+		await expect(part(page, 'R', 'body')).toHaveAttribute('fill', '#aa3300')
+		expect(await readShape(page, 'R')).toMatchObject({ fill: '#aa3300', colorRefs: { fill: 2 } })
 	})
 })

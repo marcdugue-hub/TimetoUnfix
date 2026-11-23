@@ -26,6 +26,26 @@ export interface ShapeStyleValues {
 	fillShown: string
 	/** The radius of the first selected rectangle, or none when the selection holds none. */
 	radius: number | undefined
+	/**
+	 * The slot of the document colours every selected stroke references, or none when they
+	 * reference different slots or some none (change `document-colors`, design D7).
+	 */
+	strokeSlot?: number
+	/** The slot every selected fill references, under the same rule. */
+	fillSlot?: number
+}
+
+/**
+ * The slot of the document colours that every shape references for one field, or none when they
+ * reference different slots or some none (change `document-colors`, design D7).
+ */
+export function commonSlot(
+	shapes: readonly Shape[],
+	field: 'textColor' | 'iconFill' | 'stroke' | 'fill',
+): number | undefined {
+	const first = shapes[0]?.colorRefs?.[field] ?? undefined
+	if (first === undefined) return undefined
+	return shapes.every((s) => s.colorRefs?.[field] === first) ? first : undefined
 }
 
 function shared<T>(values: readonly T[]): Shared<T> {
@@ -58,6 +78,8 @@ export function shapeStyleValues(
 		strokeShown: first?.stroke ?? '#000000',
 		fillShown: first?.fill ?? '#ffffff',
 		radius: resolved.find((r) => r.radius !== undefined)?.radius,
+		strokeSlot: commonSlot(shapes, 'stroke'),
+		fillSlot: commonSlot(shapes, 'fill'),
 	}
 }
 
@@ -74,6 +96,8 @@ export interface ConnectorStyleValues {
 	endHead: Shared<HeadKind>
 	route: Shared<Route>
 	strokeShown: string
+	/** The slot every selected line references, under the rule of `strokeSlot`. */
+	lineSlot?: number
 }
 
 export function connectorStyleValues(
@@ -97,5 +121,6 @@ export function connectorStyleValues(
 		endHead: shared<HeadKind>(resolved.map((r) => r.endHead)),
 		route: shared<Route>(resolved.map((r) => r.route)),
 		strokeShown: resolved[0]?.stroke ?? '#000000',
+		lineSlot: commonSlot(shapes, 'stroke'),
 	}
 }

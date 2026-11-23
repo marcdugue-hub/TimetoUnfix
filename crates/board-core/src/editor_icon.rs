@@ -7,6 +7,7 @@
 use board_model::definition;
 
 use super::{Editor, Gesture};
+use crate::document_colors::{ColorField, chosen_hex};
 use crate::history::{Entry, Op};
 
 /// The white the disc defaults to: a pick of white clears the field, as an empty colour does.
@@ -17,8 +18,18 @@ impl Editor {
     /// with white, none or an empty string. One history entry; nothing when the selection is not
     /// one such shape, when a gesture runs, or when the change leaves the shape as it was. That
     /// last case is what makes a press on the current colour add no step, with no special case.
-    pub(super) fn set_icon_fill(&mut self, fill: Option<String>) {
-        let fill = fill.filter(|colour| !colour.is_empty() && colour != WHITE);
+    ///
+    /// With a `slot` of the document colours (change `document-colors`, design D2) the colour is
+    /// the hex of that slot, kept even when it is white, with a reference to the slot; an empty
+    /// slot changes nothing. Without one, the reference of the disc is removed.
+    pub(super) fn set_icon_fill(&mut self, fill: Option<String>, slot: Option<u8>) {
+        let fill = match slot {
+            Some(n) => match chosen_hex(&self.doc, n) {
+                Some(hex) => Some(hex),
+                None => return,
+            },
+            None => fill.filter(|colour| !colour.is_empty() && colour != WHITE),
+        };
         if !matches!(self.gesture, Gesture::Idle) {
             return;
         }
@@ -34,6 +45,7 @@ impl Editor {
         }
         let mut after = before.clone();
         after.icon_fill = fill;
+        ColorField::IconFill.set_reference(&mut after, slot);
         if after == before {
             return;
         }

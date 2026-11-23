@@ -4,7 +4,7 @@ import type { Key } from '../i18n'
 import { type HeadKind, headAt } from './board/arrowheads'
 import type { ConnectorStyleSession } from './board/gateway'
 import type { StrokeStyle } from './board/strokes'
-import { ColorPalette } from './ColorPalette'
+import { ColorPalette, type DocumentSwatch, NO_DOCUMENT_COLORS } from './ColorPalette'
 import { IconButton } from './IconButton'
 import { BAR, DASHES, DIVIDER, ENTRIES, LineSample, ListPalette } from './ShapeStyleToolbar'
 import { placeStyleBar } from './styleBarPlacement'
@@ -12,8 +12,11 @@ import { clearOfZoomCluster } from './zoom'
 
 interface Props {
 	session: ConnectorStyleSession
+	/** The filled slots of the document colours, for the row of every colour picker. */
+	documentColors?: readonly DocumentSwatch[]
 	t: (key: Key) => string
-	onStroke: (stroke: string) => void
+	/** A line colour, with the slot of the document colours it was chosen from. */
+	onStroke: (stroke: string, slot?: number) => void
 	onDash: (dash: StrokeStyle) => void
 	onHead: (end: 'start' | 'end', head: HeadKind) => void
 	onRoute: (route: Route) => void
@@ -97,7 +100,15 @@ export function RouteSample({ route }: { route: Route }) {
  * and the path. No thickness control: the width of a connector stays 2. It decides no rule: a
  * choice sends one command to the gateway and the core makes the one history entry.
  */
-export function ConnectorStyleToolbar({ session, t, onStroke, onDash, onHead, onRoute }: Props) {
+export function ConnectorStyleToolbar({
+	session,
+	t,
+	documentColors = NO_DOCUMENT_COLORS,
+	onStroke,
+	onDash,
+	onHead,
+	onRoute,
+}: Props) {
 	const { anchor, values } = session
 	const ref = useRef<HTMLDivElement>(null)
 	const [palette, setPalette] = useState<OpenPalette>(null)
@@ -169,6 +180,7 @@ export function ConnectorStyleToolbar({ session, t, onStroke, onDash, onHead, on
 			style={BAR}
 		>
 			<ColorPalette
+				documentColors={documentColors}
 				value={values.strokeShown}
 				marked={values.stroke === 'mixed' ? null : values.stroke}
 				testId="connector-stroke"
@@ -178,7 +190,9 @@ export function ConnectorStyleToolbar({ session, t, onStroke, onDash, onHead, on
 				open={palette === 'stroke'}
 				onToggle={toggle('stroke')}
 				onClose={close}
-				onChoose={onStroke}
+				onChoose={(hex) => onStroke(hex)}
+				markedSlot={values.lineSlot}
+				onChooseSlot={(slot, hex) => onStroke(hex, slot)}
 			/>
 			<ListPalette
 				label={t('shapeStyle.dash')}

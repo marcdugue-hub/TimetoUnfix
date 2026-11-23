@@ -31,6 +31,7 @@ import {
 	undo,
 	watchClipboard,
 } from './helpers'
+import { setDocumentColors } from './helpers/document-colors'
 
 /**
  * Spec `connectors` (change `connector-style`): the connector style bar of the selected connectors,
@@ -815,5 +816,57 @@ test.describe('The style of a connector is copied, saved and opened with it', ()
 		expect((await path.getAttribute('d')) ?? '').toContain(' C ')
 		expect((await readHead(opened, 'k', 'start'))?.kind).toBe('arrow')
 		expect(await readHead(opened, 'k', 'end')).toBeNull()
+	})
+})
+
+test.describe('The line color of a connector can be a document color', () => {
+	const SKY = [{ slot: 2, hex: '#336699' }]
+	const withColors = (shapes: Shape[]): Document => ({ ...free(shapes), documentColors: SKY })
+
+	test('Choosing a document color colors the line and its heads', async ({ page }) => {
+		await seed(page, withColors([line('k', 300)]))
+		await click(page, { x: 400, y: 300 })
+		await choose(page, 'connector-stroke', 'doc-color-2')
+		await expect(lineOf(page, 'k')).toHaveAttribute('stroke', '#336699')
+		expect(await readHead(page, 'k', 'end')).toMatchObject({ kind: 'arrow', stroke: '#336699' })
+		expect(await readShape(page, 'k')).toMatchObject({
+			stroke: '#336699',
+			colorRefs: { stroke: 2 },
+		})
+		await expect(colorPalette(page)).toHaveCount(0)
+		await page.getByTestId('connector-stroke').click()
+		expect(await pressedEntries(colorPalette(page))).toEqual(['doc-color-2'])
+	})
+
+	test('Choosing a document color for a line is one undo step', async ({ page }) => {
+		await seed(
+			page,
+			withColors([line('a', 300, { stroke: '#bf3a39' }), line('b', 400, { stroke: '#0470a5' })]),
+		)
+		await click(page, { x: 400, y: 300 })
+		await click(page, { x: 400, y: 400 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['a', 'b'])
+		await choose(page, 'connector-stroke', 'doc-color-2')
+		await expect(lineOf(page, 'a')).toHaveAttribute('stroke', '#336699')
+		await expect(lineOf(page, 'b')).toHaveAttribute('stroke', '#336699')
+		await undo(page)
+		await expect(lineOf(page, 'a')).toHaveAttribute('stroke', '#bf3a39')
+		await expect(lineOf(page, 'b')).toHaveAttribute('stroke', '#0470a5')
+		for (const id of ['a', 'b']) expect(await readShape(page, id)).not.toHaveProperty('colorRefs')
+		await redo(page)
+		for (const id of ['a', 'b']) {
+			await expect(lineOf(page, id)).toHaveAttribute('stroke', '#336699')
+			expect(await readShape(page, id)).toMatchObject({ colorRefs: { stroke: 2 } })
+		}
+	})
+
+	test('A palette line color drops the reference', async ({ page }) => {
+		await seed(page, withColors([line('k', 300, { stroke: '#336699', colorRefs: { stroke: 2 } })]))
+		await click(page, { x: 400, y: 300 })
+		await choose(page, 'connector-stroke', 'color-227901')
+		await expect(lineOf(page, 'k')).toHaveAttribute('stroke', '#227901')
+		await setDocumentColors(page, [{ slot: 2, hex: '#aa3300' }])
+		await expect(lineOf(page, 'k')).toHaveAttribute('stroke', '#227901')
+		expect(await readShape(page, 'k')).not.toHaveProperty('colorRefs')
 	})
 })

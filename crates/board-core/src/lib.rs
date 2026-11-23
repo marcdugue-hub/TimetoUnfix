@@ -10,6 +10,7 @@ pub mod brush;
 pub mod compose;
 pub mod connectors;
 pub mod delta;
+pub mod document_colors;
 pub mod drawing;
 pub mod editor;
 pub mod geometry;
@@ -31,9 +32,10 @@ pub mod stacking;
 pub mod textbox;
 
 pub use board_model::{
-    Anchor, AssetRef, Avatar, Connector, Definitions, Document, DocumentProperties, End,
-    ExportFormat, ExportSettings, Fragment, FrameRatio, Group, GroupId, Head, HitArea, KindId,
-    Primitive, Role, Route, Settings, Shape, ShapeDef, ShapeId, TextBox, definition,
+    Anchor, AssetRef, Avatar, ColorRefs, Connector, Definitions, Document, DocumentColor,
+    DocumentProperties, End, ExportFormat, ExportSettings, Fragment, FrameRatio, Group, GroupId,
+    Head, HitArea, KindId, Primitive, Role, Route, Settings, Shape, ShapeDef, ShapeId, TextBox,
+    definition,
 };
 pub use delta::{
     Brush, Camera, Composition, ConnectionHandle, Delta, GroupOutline, Outline, PageInfo, SlideInfo,

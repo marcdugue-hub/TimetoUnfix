@@ -446,6 +446,16 @@ impl Editor {
             doc.pages[index].name = crate::pages::clean_page_name(name, index + 1);
         }
         doc.switch_to(0);
+        // Every reference is settled once against the slots, in memory, with no step (change
+        // `document-colors`, design D9).
+        let colors = doc.document_colors.clone();
+        for shape in doc
+            .shapes
+            .iter_mut()
+            .chain(doc.pages.iter_mut().flat_map(|p| p.shapes.iter_mut()))
+        {
+            crate::document_colors::settle_refs(shape, &colors);
+        }
         doc.stack = Some(board_model::STACK_FORMAT);
         self.replace_session(doc, assets);
         self.camera = Camera::default();
@@ -651,6 +661,7 @@ impl Editor {
                 self.doc.meta.author = author;
                 self.doc.description = description;
             }
+            Input::SetDocumentColors { colors, .. } => self.set_document_colors(colors),
             Input::SetDocumentLanguage { language, .. } => {
                 // A setting of the document and never a step of its history (spec `undo-redo`):
                 // the arm only writes the field, so the stacks, the shapes and the session stay as
@@ -698,11 +709,11 @@ impl Editor {
             Input::SetTeamKind { kind, .. } => self.set_team_kind(kind),
             Input::SetBadgeNumber { id, number, .. } => self.set_badge_number(&id, number),
             Input::SetFill { fill, .. } => self.set_fill(fill),
-            Input::SetIconFill { fill, .. } => self.set_icon_fill(fill),
+            Input::SetIconFill { fill, slot, .. } => self.set_icon_fill(fill, slot),
             Input::SetFont {
                 font, min_height, ..
             } => self.set_font(font, min_height),
-            Input::SetTextColor { color, .. } => self.set_text_color(color),
+            Input::SetTextColor { color, slot, .. } => self.set_text_color(color, slot),
             Input::SetVerticalAlign { value, .. } => self.set_vertical_align(value),
             Input::EditSelection { .. } => {
                 if matches!(self.gesture, Gesture::Idle) {
@@ -718,9 +729,14 @@ impl Editor {
             Input::EnlargeBase { .. } => self.enlarge_base(),
             Input::ResetTextBox { .. } => self.reset_text_box(),
             Input::SetShapeStyle {
-                change, preview, ..
-            } => self.set_shape_style(change, preview),
-            Input::SetConnectorStyle { change, .. } => self.set_connector_style(change),
+                change,
+                preview,
+                slot,
+                ..
+            } => self.set_shape_style(change, preview, slot),
+            Input::SetConnectorStyle { change, slot, .. } => {
+                self.set_connector_style(change, slot);
+            }
             Input::Paste { fragment, x, y, .. } => {
                 if matches!(self.gesture, Gesture::Idle) {
                     self.paste_fragment(&fragment, pt(x, y));
@@ -1995,6 +2011,9 @@ pub(crate) mod frames_edit;
 
 #[path = "editor_slides.rs"]
 mod slides_edit;
+
+#[path = "editor_document_colors.rs"]
+mod document_colors_edit;
 
 #[cfg(test)]
 #[path = "editor_tests.rs"]
