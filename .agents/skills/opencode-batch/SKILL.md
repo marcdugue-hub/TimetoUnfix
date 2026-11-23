@@ -357,6 +357,12 @@ the loop above. Trust GitHub over any list written here.
 
 ## Lessons
 
+From the OpenSpec 2 upgrade (2026-11-23): the CLI is 2.1.1 (`npm install -g @fission-ai/openspec@2.1.1`, then
+`openspec update` in the repo). `openspec validate --strict` now fails on every spec because of the >500-character
+requirement warning (an INFO note in 1.x): validate without `--strict`. Two items of `openspec/config.yaml` had an
+unquoted `: ` and were read as YAML maps, so OpenSpec ignored the `tasks` rules and the `apply` guidance until then;
+keep every item quoted when it holds `: `.
+
 From batch 1: read the propose artifacts against the brief before apply; run the review gate after apply
 and check scenario names against the tests with a script; read the part of the agent's report that says
 whether it wrote the tests first.
