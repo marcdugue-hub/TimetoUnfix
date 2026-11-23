@@ -8,6 +8,8 @@ import {
 	BASES_ONLY,
 	bar,
 	base,
+	boardBackground,
+	chooseBackground,
 	chooseFill,
 	chooseFrameRatio,
 	chooseLanguage,
@@ -37,13 +39,17 @@ import {
 	markerOf,
 	modifier,
 	moveTo,
+	openBackgroundDialog,
 	openEditor,
 	openFile,
+	openPageList,
 	openPanel,
 	openProperties,
 	outlineOf,
 	pageAction,
+	pageCreateRow,
 	paged,
+	pagedWithBackgrounds,
 	pageIds,
 	pageList,
 	pageNames,
@@ -3784,5 +3790,96 @@ test.describe('Choosing and changing document colors are undo steps', () => {
 		await expect(page.getByTestId('color-palette')).toHaveCount(0)
 		await undo(page)
 		expect(await readShapes(page)).toEqual([])
+	})
+})
+
+test.describe('Changing the background color of a page is one undo step', () => {
+	test('Undo and redo of a background', async ({ page }) => {
+		const before = await readHistory(page)
+		await chooseBackground(page, 'Page 1', 'Light blue')
+		await pressEscape(page)
+		expect((await readHistory(page)).undo).toBe(before.undo + 1)
+		await expect.poll(() => boardBackground(page)).toBe('#d6edfe')
+		await undo(page)
+		await expect.poll(() => boardBackground(page)).toBe('#f2f2f2')
+		await redo(page)
+		await expect.poll(() => boardBackground(page)).toBe('#d6edfe')
+	})
+
+	test('Undo of a background of another page makes that page current', async ({ page }) => {
+		await seed(page, WORLD_AND_P2)
+		await chooseBackground(page, 'Page 2', 'Light red')
+		await pressEscape(page)
+		expect(await currentPage(page)).toBe('page-0')
+		await undo(page)
+		await expect.poll(() => currentPage(page)).toBe('p2')
+		await expect.poll(() => boardBackground(page)).toBe('#f2f2f2')
+		await redo(page)
+		await expect.poll(() => boardBackground(page)).toBe('#ffe2df')
+		expect(await currentPage(page)).toBe('p2')
+	})
+
+	test('The background dialog adds no step', async ({ page }) => {
+		const count = (await readShapes(page)).length
+		await createShape(page, 'shapeRect', { x: 900, y: 500 })
+		await expect.poll(async () => (await readShapes(page)).length).toBe(count + 1)
+		await pressEscape(page)
+		let dialog = await openBackgroundDialog(page, 'Page 1')
+		await dialog.getByTestId('page-background-hex').fill('#zz')
+		await dialog.getByTestId('page-background-hex').press('Enter')
+		await expect(dialog.getByText('Enter a color as #rrggbb.')).toBeVisible()
+		await page.keyboard.press('Escape')
+		await expect(dialog).toBeHidden()
+		dialog = await openBackgroundDialog(page, 'Page 1')
+		await dialog.getByRole('button', { name: 'Close' }).click()
+		await expect(dialog).toBeHidden()
+		await pressEscape(page)
+		await undo(page)
+		await expect.poll(async () => (await readShapes(page)).length).toBe(count)
+		expect(await boardBackground(page)).toBe('#f2f2f2')
+	})
+
+	test('Changing a background marks the document', async ({ page }) => {
+		await saveFile(page)
+		expect(await page.title()).toBe(PAGE_CLEAR)
+		await chooseBackground(page, 'Page 1', 'Light green')
+		await pressEscape(page)
+		await expect.poll(() => page.title()).toBe(PAGE_MODIFIED)
+		await undo(page)
+		await expect.poll(() => page.title()).toBe(PAGE_CLEAR)
+	})
+
+	test('Undo of an Apply gives back the backgrounds that follow the slot', async ({ page }) => {
+		await seed(page, WORLD_AND_P2)
+		await setDocumentColors(page, [{ slot: 2, hex: '#336699' }])
+		const dialog = await openBackgroundDialog(page, 'Page 1')
+		await dialog.getByTestId('doc-color-2').click()
+		await expect(dialog).toBeHidden()
+		await pressEscape(page)
+		await switchPage(page, 'p2')
+		await setDocumentColors(page, [{ slot: 2, hex: '#aa3300' }])
+		await undo(page)
+		await expect
+			.poll(async () => (await readDocument(page)).documentColors?.[0]?.hex)
+			.toBe('#336699')
+		expect(await currentPage(page)).toBe('p2')
+		await switchPage(page, 'page-0')
+		await expect.poll(() => boardBackground(page)).toBe('#336699')
+	})
+
+	test('Undo of a created page removes its inherited background', async ({ page }) => {
+		await seed(page, pagedWithBackgrounds(WORLD.shapes, [], ['#d6edfe']))
+		await openPageList(page)
+		await pageCreateRow(page).click()
+		await expect.poll(async () => (await pageIds(page)).length).toBe(2)
+		await pressEscape(page)
+		await undo(page)
+		await expect.poll(async () => (await pageIds(page)).length).toBe(1)
+		await expect.poll(() => boardBackground(page)).toBe('#d6edfe')
+		await redo(page)
+		await expect.poll(async () => (await pageIds(page)).length).toBe(2)
+		const [, second] = await pageIds(page)
+		expect(await currentPage(page)).toBe(second)
+		await expect.poll(() => boardBackground(page)).toBe('#d6edfe')
 	})
 })

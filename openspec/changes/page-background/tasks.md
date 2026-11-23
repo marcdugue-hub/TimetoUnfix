@@ -84,8 +84,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 14. Undo and redo (undo-redo)
 
-- [ ] 14.1 Write the Playwright tests in `e2e/undo-redo.spec.ts`, `Changing the background color of a page is one undo step › Undo and redo of a background`, `› Undo of a background of another page makes that page current`, `› The background dialog adds no step`, `› Changing a background marks the document`, `› Undo of an Apply gives back the backgrounds that follow the slot`, `› Undo of a created page removes its inherited background`. Run `npx playwright test e2e/undo-redo.spec.ts --project=chromium -g "background color of a page is one undo step"`; expected: they pass after groups 3 to 9 (guards of the UI path, say so); a failure, such as the page relaying no switch on undo, is fixed in 14.2.
-- [ ] 14.2 Implement whatever 14.1 shows missing. Verify the command of 14.1.
+- [x] 14.1 Write the Playwright tests in `e2e/undo-redo.spec.ts`, `Changing the background color of a page is one undo step › Undo and redo of a background`, `› Undo of a background of another page makes that page current`, `› The background dialog adds no step`, `› Changing a background marks the document`, `› Undo of an Apply gives back the backgrounds that follow the slot`, `› Undo of a created page removes its inherited background`. Run `npx playwright test e2e/undo-redo.spec.ts --project=chromium -g "background color of a page is one undo step"`; expected: they pass after groups 3 to 9 (guards of the UI path, say so); a failure, such as the page relaying no switch on undo, is fixed in 14.2.
+- [x] 14.2 Implement whatever 14.1 shows missing. Verify the command of 14.1.
 
 ## 15. i18n (i18n)
 
