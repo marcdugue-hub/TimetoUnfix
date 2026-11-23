@@ -57,8 +57,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 - [x] 9.7 Write the Playwright tests in `e2e/pages.spec.ts`, `Each page has a background color › A created page takes the background of the current page`, `› A duplicated page keeps its own background` (backgrounds set through the dialog). Run `npx playwright test e2e/pages.spec.ts --project=chromium -g "created page takes|duplicated page keeps"`; expected: they pass after groups 4 and 9 (guards of the UI path, say so on the `Red:` line); a failure is fixed in 9.8.
 - [x] 9.8 Implement whatever 9.7 shows missing. Verify the command of 9.7.
 
-- [ ] 9.9 Write the Playwright tests in `e2e/grid-snap.spec.ts`, `The color of the dots follows the background of the page › A black background gives lighter dots` (the hex field of the background dialog), `› A white background gives darker dots` (the White swatch). Run `npx playwright test e2e/grid-snap.spec.ts --project=chromium -g "lighter dots|darker dots"`; expected: they pass after groups 7 to 9 (guards of the UI path, say so on the `Red:` line); a failure is fixed in 9.10.
-- [ ] 9.10 Implement whatever 9.9 shows missing. Verify the command of 9.9.
+- [x] 9.9 Write the Playwright tests in `e2e/grid-snap.spec.ts`, `The color of the dots follows the background of the page › A black background gives lighter dots` (the hex field of the background dialog), `› A white background gives darker dots` (the White swatch). Run `npx playwright test e2e/grid-snap.spec.ts --project=chromium -g "lighter dots|darker dots"`; expected: they pass after groups 7 to 9 (guards of the UI path, say so on the `Red:` line); a failure is fixed in 9.10.
+- [x] 9.10 Implement whatever 9.9 shows missing. Verify the command of 9.9.
 
 ## 10. Document colors (pages: "A background chosen among the document colors follows its slot")
 

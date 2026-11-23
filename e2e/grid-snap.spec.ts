@@ -5,12 +5,14 @@ import {
 	base,
 	boardBackground,
 	boardChildren,
+	chooseBackground,
 	click,
 	copyShortcut,
 	drag,
 	duplicateShortcut,
 	gridIsBeforeShapes,
 	moveTo,
+	openBackgroundDialog,
 	openEditor,
 	pagedWithBackgrounds,
 	pasteShortcut,
@@ -392,6 +394,23 @@ test.describe('The color of the dots follows the background of the page', () => 
 		)
 		await expect.poll(() => boardBackground(page)).toBe('#1f1f1f')
 		await expect.poll(async () => (await readGrid(page)).fill).toBe('#3f3f3f')
+	})
+
+	test('A black background gives lighter dots', async ({ page }) => {
+		await pressBehaviorSwitch(page, 'grid-toggle')
+		const dialog = await openBackgroundDialog(page, 'Page 1')
+		await dialog.getByTestId('page-background-hex').fill('#000000')
+		await dialog.getByTestId('page-background-hex').press('Enter')
+		await expect(dialog).toBeHidden()
+		await expect.poll(() => boardBackground(page)).toBe('#000000')
+		await expect.poll(async () => (await readGrid(page)).fill).toBe('#2f2f2f')
+	})
+
+	test('A white background gives darker dots', async ({ page }) => {
+		await pressBehaviorSwitch(page, 'grid-toggle')
+		await chooseBackground(page, 'Page 1', 'White')
+		await expect.poll(() => boardBackground(page)).toBe('#ffffff')
+		await expect.poll(async () => (await readGrid(page)).fill).toBe('#cfcfcf')
 	})
 
 	test('The dots follow a switch of page', async ({ page }) => {
