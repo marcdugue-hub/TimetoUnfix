@@ -3,6 +3,7 @@ import { basename, dirname, join } from 'node:path'
 import {
 	allPagesCheckbox,
 	bar,
+	currentPage,
 	decodePng,
 	exportButton,
 	exportConfirm,
@@ -24,6 +25,7 @@ import {
 	setExportChoices,
 	setProperties,
 	svgFacts,
+	switchPage,
 	toScreen,
 } from '../e2e/helpers'
 import { chooseMenuItem, chooseMenuLanguage, focusWindow, menuItems } from './helpers/menu'
@@ -429,6 +431,22 @@ test.describe('The File menu opens the Export dialog', () => {
 		await expect(exportDialog(s.page)).toHaveCount(0)
 		expect(s.app.windows()).toHaveLength(1)
 		await expect(exportButton(s.page)).toBeVisible()
+	})
+
+	test('The menu entry on an empty page opens the dialog', async ({ start }) => {
+		const s = await start()
+		await seed(s.page, pagesNamed(['A', 'B'], [[bar('A1', undefined, 100, 200, 300, 44)], []]))
+		await switchPage(s.page, 'p2')
+		expect(await currentPage(s.page)).toBe('p2')
+		await focusWindow(s.app, s.page)
+		const before = { doc: await readDocument(s.page), history: await readHistory(s.page) }
+		await chooseMenuItem(s.app, 'export')
+		await expect(exportDialog(s.page)).toBeVisible()
+		await expect(s.page.getByTestId('export-empty-message')).toHaveText('Nothing to export')
+		expect(await currentPage(s.page)).toBe('p2')
+		expect(s.app.windows()).toHaveLength(1)
+		expect(await readDocument(s.page)).toEqual(before.doc)
+		expect(await readHistory(s.page)).toEqual(before.history)
 	})
 })
 

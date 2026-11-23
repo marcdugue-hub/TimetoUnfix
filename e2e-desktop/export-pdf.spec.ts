@@ -842,6 +842,26 @@ test.describe(EMPTY_PAGE, () => {
 	/** The message the dialog shows while its choices give no file (change `export-empty-page`). */
 	const emptyMessage = (page: Page) => page.getByTestId('export-empty-message')
 
+	test('Desktop: a PDF of the empty page exports nothing', async ({ start }) => {
+		const s = await start()
+		await seed(s.page, pagesNamed(['A', 'B'], [[bar('C', undefined, 100, 200, 300, 44)], []]))
+		await switchPage(s.page, 'p2')
+		expect(await currentPage(s.page)).toBe('p2')
+		await s.dialogs.answerSave(join(s.dialogs.dir, 'out.pdf'))
+		await openExportDialog(s.page)
+		await pdfOption(s.page).check()
+		await expect(allPages(s.page)).not.toBeChecked()
+		await expect(allPages(s.page)).toBeDisabled()
+		await expect(presentationOption(s.page)).toBeDisabled()
+		await expect(emptyMessage(s.page)).toHaveText('Nothing to export')
+		await expect(s.page.getByTestId('export-confirm')).toBeDisabled()
+		await s.page.getByTestId('export-confirm').click({ force: true })
+		await s.page.waitForTimeout(500)
+		expect(await s.dialogs.saveCalls()).toEqual([])
+		expect(await readdir(s.dialogs.dir)).toEqual([])
+		await expect(s.page.getByTestId('export-dialog')).toBeVisible()
+	})
+
 	test('Desktop: the presentation is exported from an empty page', async ({ start }) => {
 		const s = await start()
 		await seed(
