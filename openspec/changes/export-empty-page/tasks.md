@@ -59,7 +59,7 @@ Before the first Red command, run `npm run build:core`. A Playwright command tha
 
 ## 5. The dialog on an empty page says there is nothing to export
 
-- [ ] 5.1 Write the failing tests in `e2e/export-pages.spec.ts`, describe "The Export dialog opened on an empty page exports the other pages":
+- [x] 5.1 Write the failing tests in `e2e/export-pages.spec.ts`, describe "The Export dialog opened on an empty page exports the other pages":
   - "The dialog opens on an empty page and says there is nothing to export";
   - "Unchecking All pages brings the message back";
   - "The empty page message follows the language";
@@ -72,7 +72,7 @@ Before the first Red command, run `npm run build:core`. A Playwright command tha
 
   Run `npm run build && npm run build:electron && npx playwright test -c playwright.desktop.config.ts e2e-desktop/export-pdf.spec.ts e2e-desktop/export.spec.ts -g "PDF of the empty page exports nothing|menu entry on an empty page"`. Expected failure: a timeout waiting for `getByTestId('export-empty-message')`. Commit alone.
 - [x] 5.3 Before implementing, verify the touchy menu path. Run the 5.2 command and check that the menu test reaches the dialog and fails on the message only, not on the dialog: that shows that the shell needs no code (design D5). If the dialog does not open from the menu, stop and record the cause in design.md before any shell change.
-- [ ] 5.4 Implement it in `ExportDialog.tsx` (design D3, D4):
+- [x] 5.4 Implement it in `ExportDialog.tsx` (design D3, D4):
   - the message `p.export-message` with `role="alert"` and `data-testid="export-empty-message"`, text `t('toolbar.exportEmpty')`, shown while `givesNoFile` holds;
   - the Export button of the dialog disabled on the same condition;
   - `confirm()` returns early on the same condition.
