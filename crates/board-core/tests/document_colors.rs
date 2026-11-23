@@ -432,3 +432,224 @@ fn a_palette_line_color_drops_the_reference() {
     assert_eq!(get(&e, "L").stroke.as_deref(), Some("#227901"));
     assert_eq!(get(&e, "L").color_refs, None);
 }
+
+// ------------------------------------------------------------------ applying the slots
+// (document-properties, undo-redo)
+
+mod apply {
+    use super::*;
+
+    fn named(n: u8, hex: &str, name: &str) -> DocumentColor {
+        DocumentColor {
+            name: Some(name.to_owned()),
+            ..slot(n, hex)
+        }
+    }
+
+    fn with_ref(mut s: Shape, field: &str, hex: &str, n: u8) -> Shape {
+        let mut r = s.color_refs.unwrap_or_default();
+        match field {
+            "text" => {
+                s.text_color = Some(hex.to_owned());
+                r.text_color = Some(n);
+            }
+            "icon" => {
+                s.icon_fill = Some(hex.to_owned());
+                r.icon_fill = Some(n);
+            }
+            "stroke" => {
+                s.stroke = Some(hex.to_owned());
+                r.stroke = Some(n);
+            }
+            _ => {
+                s.fill = Some(hex.to_owned());
+                r.fill = Some(n);
+            }
+        }
+        s.color_refs = Some(r);
+        s
+    }
+
+    /// Two pages: the first (current) holds a Post-it whose text and a rectangle whose stroke
+    /// reference slot 2, the second a connector whose line references slot 2; slot 2 is `#336699`.
+    #[allow(clippy::needless_update)]
+    fn two_pages() -> Editor {
+        let mut e = Editor::new();
+        e.seed(Document {
+            shapes: vec![
+                with_ref(post_it(), "text", "#336699", 2),
+                with_ref(rectangle(), "stroke", "#336699", 2),
+            ],
+            pages: vec![
+                page("page-0", "Page 1", Vec::new()),
+                page(
+                    "page-1",
+                    "Page 2",
+                    vec![with_ref(line("L", 100.0, None), "stroke", "#336699", 2)],
+                ),
+            ],
+            next_id: 10,
+            settings: Settings::default(),
+            document_colors: vec![slot(2, "#336699")],
+            ..Document::default()
+        });
+        e
+    }
+
+    fn set_colors(e: &mut Editor, colors: Vec<DocumentColor>) {
+        e.handle(Input::SetDocumentColors { colors, t: 0.0 });
+    }
+
+    /// A shape of any page, current or parked.
+    fn anywhere(e: &Editor, id: &str) -> Shape {
+        e.document()
+            .all_shapes()
+            .find(|s| s.id.0 == id)
+            .cloned()
+            .unwrap_or_else(|| panic!("no shape {id}"))
+    }
+
+    /// Applying the document colors is one undo step that recolors the elements › Changing a slot
+    /// recolors every referencing element on every page.
+    #[test]
+    fn changing_a_slot_recolors_every_referencing_element_on_every_page() {
+        let mut e = two_pages();
+        let steps = e.undo_count();
+        set_colors(&mut e, vec![slot(2, "#aa3300")]);
+        assert_eq!(e.document().document_colors, vec![slot(2, "#aa3300")]);
+        assert_eq!(anywhere(&e, "P").text_color.as_deref(), Some("#aa3300"));
+        assert_eq!(anywhere(&e, "R").stroke.as_deref(), Some("#aa3300"));
+        assert_eq!(anywhere(&e, "L").stroke.as_deref(), Some("#aa3300"));
+        assert_eq!(anywhere(&e, "P").color_refs.unwrap().text_color, Some(2));
+        assert_eq!(anywhere(&e, "L").color_refs.unwrap().stroke, Some(2));
+        assert_eq!(e.undo_count(), steps + 1);
+        assert_eq!(current(&e), "page-0");
+    }
+
+    /// Applying the document colors is one undo step that recolors the elements › One undo gives back
+    /// the slot and the elements.
+    #[test]
+    fn one_undo_gives_back_the_slot_and_the_elements() {
+        let mut e = two_pages();
+        set_colors(&mut e, vec![slot(2, "#aa3300")]);
+        undo(&mut e);
+        assert_eq!(e.document().document_colors, vec![slot(2, "#336699")]);
+        for id in ["P", "R", "L"] {
+            let s = anywhere(&e, id);
+            let hex = s.text_color.or(s.stroke);
+            assert_eq!(hex.as_deref(), Some("#336699"), "{id}");
+        }
+        assert_eq!(current(&e), "page-0");
+        redo(&mut e);
+        assert_eq!(e.document().document_colors, vec![slot(2, "#aa3300")]);
+        assert_eq!(anywhere(&e, "L").stroke.as_deref(), Some("#aa3300"));
+        assert_eq!(anywhere(&e, "P").text_color.as_deref(), Some("#aa3300"));
+        assert_eq!(current(&e), "page-0");
+    }
+
+    /// Applying the document colors is one undo step that recolors the elements › An element with
+    /// the same hex but no reference is left alone.
+    #[test]
+    fn an_element_with_the_same_hex_but_no_reference_is_left_alone() {
+        let mut plain = rectangle();
+        plain.stroke = Some("#336699".to_owned());
+        let mut e = colored(vec![plain], vec![slot(2, "#336699")]);
+        set_colors(&mut e, vec![slot(2, "#aa3300")]);
+        assert_eq!(get(&e, "R").stroke.as_deref(), Some("#336699"));
+        assert_eq!(e.document().document_colors, vec![slot(2, "#aa3300")]);
+    }
+
+    /// Applying the document colors is one undo step that recolors the elements › Clearing a slot
+    /// keeps the colors and drops the references.
+    #[test]
+    fn clearing_a_slot_keeps_the_colors_and_drops_the_references() {
+        let mut e = colored(
+            vec![with_ref(turf(), "icon", "#336699", 2)],
+            vec![slot(2, "#336699")],
+        );
+        set_colors(&mut e, Vec::new());
+        assert_eq!(get(&e, "T").icon_fill.as_deref(), Some("#336699"));
+        assert_eq!(get(&e, "T").color_refs, None);
+        assert!(e.document().document_colors.is_empty());
+        set_colors(&mut e, vec![slot(2, "#aa3300")]);
+        assert_eq!(get(&e, "T").icon_fill.as_deref(), Some("#336699"));
+    }
+
+    /// Applying the document colors is one undo step that recolors the elements › Renaming a slot
+    /// changes no element.
+    #[test]
+    fn renaming_a_slot_changes_no_element() {
+        let mut e = colored(
+            vec![with_ref(post_it(), "text", "#336699", 2)],
+            vec![named(2, "#336699", "Sky")],
+        );
+        let before = get(&e, "P").clone();
+        let steps = e.undo_count();
+        set_colors(&mut e, vec![named(2, "#336699", "Ocean")]);
+        assert_eq!(e.undo_count(), steps + 1);
+        assert_eq!(*get(&e, "P"), before);
+        undo(&mut e);
+        assert_eq!(
+            e.document().document_colors,
+            vec![named(2, "#336699", "Sky")]
+        );
+    }
+
+    /// Applying the document colors is one undo step that recolors the elements › Apply with
+    /// unchanged colors adds no step.
+    #[test]
+    fn apply_with_unchanged_colors_adds_no_step() {
+        let mut e = colored(vec![post_it()], vec![named(2, "#336699", "Sky")]);
+        select_at(&mut e, 680.0, 180.0, "P");
+        text_color(&mut e, Some("#227901"), None);
+        undo(&mut e);
+        assert_eq!(e.redo_count(), 1);
+        let steps = e.undo_count();
+        set_colors(&mut e, vec![named(2, "#336699", "Sky")]);
+        assert_eq!(e.undo_count(), steps);
+        assert_eq!(e.redo_count(), 1);
+    }
+
+    /// An invalid hex code is refused › An invalid hex is not applied (an entry of slot 9 or of the
+    /// hex `blue` sent by a log is never written).
+    #[test]
+    fn an_invalid_entry_is_never_written() {
+        let mut e = colored(vec![post_it()], vec![slot(1, "#336699")]);
+        let steps = e.undo_count();
+        set_colors(
+            &mut e,
+            vec![slot(1, "#336699"), slot(9, "#112233"), slot(3, "blue")],
+        );
+        assert_eq!(e.document().document_colors, vec![slot(1, "#336699")]);
+        assert_eq!(e.undo_count(), steps);
+    }
+
+    /// Choosing and changing document colors are undo steps › Undo of an Apply does not switch page.
+    #[test]
+    fn undo_of_an_apply_does_not_switch_page() {
+        let mut e = two_pages();
+        switch(&mut e, "page-1");
+        set_colors(&mut e, vec![slot(2, "#aa3300")]);
+        assert_eq!(anywhere(&e, "R").stroke.as_deref(), Some("#aa3300"));
+        undo(&mut e);
+        assert_eq!(current(&e), "page-1");
+        assert_eq!(anywhere(&e, "R").stroke.as_deref(), Some("#336699"));
+        assert_eq!(anywhere(&e, "L").stroke.as_deref(), Some("#336699"));
+        redo(&mut e);
+        assert_eq!(current(&e), "page-1");
+        assert_eq!(anywhere(&e, "R").stroke.as_deref(), Some("#aa3300"));
+    }
+
+    /// Applying the document colors is one undo step that recolors the elements › Applying document
+    /// colors marks the document.
+    #[test]
+    fn applying_document_colors_marks_the_document() {
+        let mut e = colored(vec![post_it()], Vec::new());
+        assert!(!e.modified());
+        set_colors(&mut e, vec![slot(1, "#336699")]);
+        assert!(e.modified());
+        undo(&mut e);
+        assert!(!e.modified());
+        assert!(e.document().document_colors.is_empty());
+    }
+}

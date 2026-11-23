@@ -2,7 +2,9 @@
 //!
 //! Timestamps are data: the core never reads a clock, so a recorded log replays identically.
 
-use board_model::{Dash, ExportSettings, Fragment, Head, Route, ShapeId, VerticalAlign};
+use board_model::{
+    Dash, DocumentColor, ExportSettings, Fragment, Head, Route, ShapeId, VerticalAlign,
+};
 
 use crate::geometry::Pt;
 use serde::{Deserialize, Serialize};
@@ -416,6 +418,10 @@ pub enum Input {
         slot: Option<u8>,
         t: f64,
     },
+    /// The six slots of the document colours as the Properties dialog leaves them, written on Apply
+    /// (change `document-colors`, design D3).
+    #[serde(rename_all = "camelCase")]
+    SetDocumentColors { colors: Vec<DocumentColor>, t: f64 },
     /// One choice of the connector style bar (connector-style, design D4).
     #[serde(rename_all = "camelCase")]
     SetConnectorStyle {

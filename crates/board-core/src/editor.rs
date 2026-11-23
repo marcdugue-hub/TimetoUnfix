@@ -651,6 +651,7 @@ impl Editor {
                 self.doc.meta.author = author;
                 self.doc.description = description;
             }
+            Input::SetDocumentColors { colors, .. } => self.set_document_colors(colors),
             Input::SetDocumentLanguage { language, .. } => {
                 // A setting of the document and never a step of its history (spec `undo-redo`):
                 // the arm only writes the field, so the stacks, the shapes and the session stay as
@@ -2000,6 +2001,9 @@ pub(crate) mod frames_edit;
 
 #[path = "editor_slides.rs"]
 mod slides_edit;
+
+#[path = "editor_document_colors.rs"]
+mod document_colors_edit;
 
 #[cfg(test)]
 #[path = "editor_tests.rs"]
