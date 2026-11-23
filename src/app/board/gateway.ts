@@ -6,6 +6,7 @@ import type {
 	ConnectorStyleChange,
 	Delta,
 	Document,
+	DocumentColor,
 	DocumentProperties,
 	FrameRatio,
 	ImageCode,
@@ -1652,6 +1653,20 @@ export class BoardGateway {
 			t: performance.now(),
 		})
 		this.readProperties()
+	}
+
+	/** The filled slots of the document colours, in slot order (change `document-colors`). */
+	documentColors(): DocumentColor[] {
+		return this.board.document_colors().colors
+	}
+
+	/**
+	 * Writes the six slots of the document colours as the Properties dialog leaves them (change
+	 * `document-colors`, design D3): one input, one undo step in the core with every shape of every
+	 * page that follows a changed slot; none when nothing changed.
+	 */
+	setDocumentColors(colors: DocumentColor[]): void {
+		this.send({ type: 'setDocumentColors', colors, t: performance.now() })
 	}
 
 	/**

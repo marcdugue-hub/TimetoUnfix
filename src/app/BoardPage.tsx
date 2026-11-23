@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type {
+	DocumentColor,
 	DocumentProperties,
 	FrameRatio,
 	PageInfo,
@@ -204,6 +205,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	// The frame ratio of the document when the Properties dialog opened (change `frames`).
 	const [frameRatio, setFrameRatio] = useState<FrameRatio>('16:9')
 	const [properties, setProperties] = useState<DocumentProperties>({})
+	const [documentColors, setDocumentColors] = useState<readonly DocumentColor[]>([])
 	const [textCodec, setTextCodec] = useState<TextCodec | null>(null)
 	// The Export dialog (spec `export`): page state like the Help dialog. It starts from what the
 	// gateway reads when it opens (the box and the choices), and the Export key opens it too.
@@ -333,6 +335,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 		setCardsOpen(false)
 		setProperties(gateway.current?.properties() ?? {})
 		setFrameRatio(gateway.current?.frameRatio() ?? '16:9')
+		setDocumentColors(gateway.current?.documentColors() ?? [])
 		setPropertiesOpen(true)
 	}, [])
 
@@ -367,9 +370,11 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			description?: string
 			language?: Language
 			frameRatio?: FrameRatio
+			documentColors?: DocumentColor[]
 		}) => {
-			const { language: chosen, frameRatio: ratio, ...properties } = values
+			const { language: chosen, frameRatio: ratio, documentColors: colors, ...properties } = values
 			gateway.current?.setProperties(properties)
+			if (colors) gateway.current?.setDocumentColors(colors)
 			if (chosen) gateway.current?.setLanguage(chosen)
 			if (ratio) gateway.current?.setFrameRatio(ratio)
 		},
@@ -857,6 +862,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					textCodec={textCodec}
 					language={language}
 					frameRatio={frameRatio}
+					documentColors={documentColors}
 					t={t}
 					onApply={applyProperties}
 					onClose={closeProperties}

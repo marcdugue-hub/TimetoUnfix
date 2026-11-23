@@ -6,12 +6,13 @@ import {
 	useRef,
 	useState,
 } from 'react'
-import type { DocumentProperties, FrameRatio } from '../../core-pkg/board'
+import type { DocumentColor, DocumentProperties, FrameRatio } from '../../core-pkg/board'
 import { type Key, LANGUAGES, type Language } from '../../i18n'
 import { fromDoc, toDoc } from '../text/convert'
 import { textExtensions } from '../text/extensions'
 import { FormattingRow } from '../text/FormattingRow'
 import type { TextCodec } from '../text/layout'
+import { colorsOf, DocumentColorsSection, draftsOf, type SlotDraft } from './DocumentColorsSection'
 
 export interface PropertiesDialogProps {
 	/** The dialog is open while the page says so (spec `document-properties`, design D4). */
@@ -24,6 +25,8 @@ export interface PropertiesDialogProps {
 	language: Language
 	/** The frame ratio of the document: what the Frame ratio selector shows at opening (frames). */
 	frameRatio: FrameRatio
+	/** The document colours of the document when the dialog opened (change `document-colors`). */
+	documentColors: readonly DocumentColor[]
 	t: (key: Key) => string
 	/** Apply: the page writes the three fields as one input and closes the dialog. */
 	onApply: (properties: {
@@ -34,6 +37,8 @@ export interface PropertiesDialogProps {
 		language?: Language
 		/** Only when the selector differs from the ratio it showed at opening (frames, D11). */
 		frameRatio?: FrameRatio
+		/** Only when the six slots differ from those the dialog opened with (document-colors, D4). */
+		documentColors?: DocumentColor[]
 	}) => void
 	/** Called from the dialog's own `close` event, whichever way it was closed. */
 	onClose: () => void
@@ -59,6 +64,7 @@ export function PropertiesDialog({
 	textCodec,
 	language,
 	frameRatio,
+	documentColors,
 	t,
 	onApply,
 	onClose,
@@ -74,6 +80,9 @@ export function PropertiesDialog({
 	const [chosenRatio, setChosenRatio] = useState<FrameRatio>(frameRatio)
 	// The ratio shown at opening: Apply writes a ratio only when the selector moved away from it.
 	const openedRatio = useRef<FrameRatio>(frameRatio)
+	const [drafts, setDrafts] = useState<SlotDraft[]>(() => draftsOf(documentColors))
+	// The slots shown at opening: Apply writes the colours only when they moved away from them.
+	const openedColors = useRef<DocumentColor[]>([])
 	const [editor, setEditor] = useState<Editor | null>(null)
 	const initialDescription = values.description ?? ''
 	// The name of the description field, read when the dialog opens: the language cannot change
@@ -93,12 +102,14 @@ export function PropertiesDialog({
 			openedLanguage.current = language
 			setChosenRatio(frameRatio)
 			openedRatio.current = frameRatio
+			setDrafts(draftsOf(documentColors))
+			openedColors.current = colorsOf(draftsOf(documentColors))
 			element.showModal()
 			titleField.current?.focus()
 		} else if (!open && element.open) {
 			element.close()
 		}
-	}, [open, values, language, frameRatio])
+	}, [open, values, language, frameRatio, documentColors])
 
 	// The state is cleared from the element's own event only, so that Escape, Cancel and Apply
 	// cannot disagree.
@@ -180,12 +191,15 @@ export function PropertiesDialog({
 	const apply = () => {
 		const description = editor ? textCodec.write(fromDoc(editor.getJSON())) : ''
 		const trimmed = description.trim()
+		const colors = colorsOf(drafts)
 		onApply({
 			title: title.trim() === '' ? undefined : title.trim(),
 			author: author.trim() === '' ? undefined : author.trim(),
 			description: trimmed === '' ? undefined : description,
 			language: chosenLanguage === openedLanguage.current ? undefined : chosenLanguage,
 			frameRatio: chosenRatio === openedRatio.current ? undefined : chosenRatio,
+			documentColors:
+				JSON.stringify(colors) === JSON.stringify(openedColors.current) ? undefined : colors,
 		})
 		close()
 	}
@@ -279,6 +293,13 @@ export function PropertiesDialog({
 						</select>
 					</label>
 				</section>
+				<DocumentColorsSection
+					drafts={drafts}
+					t={t}
+					onChange={(slot, draft) =>
+						setDrafts((was) => was.map((d, i) => (i === slot - 1 ? draft : d)))
+					}
+				/>
 			</div>
 			<div className="properties-actions">
 				<button

@@ -1584,3 +1584,52 @@
 	opacity: 0.6;
 	pointer-events: none;
 }
+
+/*
+ * The Document colors section of the Properties dialog (change document-colors): one row per slot,
+ * its number, the native color input as a swatch, the hex field, the name field and the clear
+ * button. An empty slot shows a checkered swatch.
+ */
+.properties-color-row {
+	display: grid;
+	grid-template-columns: 14px 30px 96px 1fr 30px;
+	align-items: center;
+	gap: 6px;
+	margin-top: 4px;
+}
+
+.properties-color-number {
+	color: #6b6b6b;
+	text-align: right;
+}
+
+.properties-color-swatch {
+	box-sizing: border-box;
+	width: 30px;
+	height: 30px;
+	padding: 2px;
+	border: 1px solid #b0b0b0;
+	border-radius: 4px;
+	background: #fff;
+	cursor: pointer;
+}
+
+.properties-color-swatch:focus-visible {
+	outline: 2px solid #2f80ed;
+	outline-offset: 1px;
+}
+
+.properties-color-empty::-webkit-color-swatch {
+	background: repeating-conic-gradient(#d0d0d0 0% 25%, #fff 0% 50%) 0 0 / 8px 8px;
+}
+
+.properties-color-clear {
+	padding: 0;
+}
+
+.properties-color-message {
+	grid-column: 3 / -1;
+	margin: 0;
+	color: #b3261e;
+	font-size: 12px;
+}
