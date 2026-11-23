@@ -10,7 +10,7 @@ import type { ShapeDef } from '../core-pkg/board'
 import type { Key } from '../i18n'
 import { figure, svg } from './board/figure'
 import type { BaseSession } from './board/gateway'
-import { ColorPalette } from './ColorPalette'
+import { ColorPalette, type DocumentSwatch, NO_DOCUMENT_COLORS } from './ColorPalette'
 import { WHITE as DISC_WHITE } from './colors'
 import { FillPalette } from './FillPalette'
 import { FontPalette } from './FontPalette'
@@ -20,10 +20,13 @@ import { clearOfZoomCluster } from './zoom'
 interface Props {
 	session: BaseSession
 	definitions: readonly ShapeDef[]
+	/** The filled slots of the document colours, for the row of every colour picker. */
+	documentColors?: readonly DocumentSwatch[]
 	t: (key: Key) => string
 	onKind: (kind: string) => void
 	onFill: (fill: string | undefined) => void
-	onIconFill: (fill: string | undefined) => void
+	/** The disc colour, with the slot of the document colours it was chosen from. */
+	onIconFill: (fill: string | undefined, slot?: number) => void
 	onFont: (font: string | undefined) => void
 	onTextColor: (color: string | undefined) => void
 	onMarker: () => void
@@ -114,6 +117,7 @@ export function BaseToolbar({
 	session,
 	definitions,
 	t,
+	documentColors = NO_DOCUMENT_COLORS,
 	onKind,
 	onFill,
 	onIconFill,
@@ -207,6 +211,7 @@ export function BaseToolbar({
 			/>
 			<span aria-hidden="true" style={DIVIDER} />
 			<ColorPalette
+				documentColors={documentColors}
 				value={session.iconFill}
 				label={t('shape.iconColor')}
 				paletteLabel={t('shape.iconColors')}
@@ -215,6 +220,7 @@ export function BaseToolbar({
 				onToggle={toggle('icon')}
 				onClose={close}
 				onChoose={(hex) => onIconFill(hex === DISC_WHITE ? undefined : hex)}
+				onChooseSlot={(slot, hex) => onIconFill(hex, slot)}
 			/>
 			<span aria-hidden="true" style={DIVIDER} />
 			<FontPalette
@@ -228,6 +234,7 @@ export function BaseToolbar({
 				onChoose={onFont}
 			/>
 			<ColorPalette
+				documentColors={documentColors}
 				value={session.textColor}
 				defaultColor={session.automaticColor}
 				testId="text-color"

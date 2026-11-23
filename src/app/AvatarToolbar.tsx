@@ -9,7 +9,7 @@ import {
 import type { Key, Language } from '../i18n'
 import { faceName } from '../i18n/faces'
 import type { AvatarSession } from './board/gateway'
-import { ColorPalette } from './ColorPalette'
+import { ColorPalette, type DocumentSwatch, NO_DOCUMENT_COLORS } from './ColorPalette'
 import { FontPalette } from './FontPalette'
 import { IconButton, UiIcon } from './IconButton'
 import { AI_FACES, faceGroup, faceNode, PEOPLE_FACES } from './icons/faces'
@@ -19,6 +19,8 @@ import { clearOfZoomCluster } from './zoom'
 interface Props {
 	session: AvatarSession
 	language: Language
+	/** The filled slots of the document colours, for the row of every colour picker. */
+	documentColors?: readonly DocumentSwatch[]
 	t: (key: Key) => string
 	onFace: (face: string) => void
 	onRole: (lead: boolean) => void
@@ -104,6 +106,7 @@ export function AvatarToolbar({
 	session,
 	language,
 	t,
+	documentColors = NO_DOCUMENT_COLORS,
 	onFace,
 	onRole,
 	onName,
@@ -266,6 +269,7 @@ export function AvatarToolbar({
 					onChoose={onFont}
 				/>
 				<ColorPalette
+					documentColors={documentColors}
 					value={session.textColor}
 					defaultColor={session.automaticColor}
 					testId="text-color"

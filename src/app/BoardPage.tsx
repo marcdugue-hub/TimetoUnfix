@@ -129,6 +129,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const [presentationOpen, setPresentationOpen] = useState(false)
 	const [slides, setSlides] = useState<readonly SlideInfo[]>([])
 	const [transition, setTransition] = useState<Transition>('animated')
+	// The document colours for the row of every colour picker, published by the gateway.
+	const [paletteColors, setPaletteColors] = useState<readonly DocumentColor[]>([])
 	// The panel and the cards dialog are docked on the same edge: opening one closes the other.
 	const togglePresentation = useCallback(() => {
 		if (modalDialogOpen()) return
@@ -444,6 +446,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				setCurrentPage(s.currentPage)
 				setSlides(s.slides)
 				setTransition(s.transition)
+				setPaletteColors(s.documentColors)
 			})
 			detach = c.attach()
 			c.setExportOpener(openExport)
@@ -628,6 +631,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				{session && (
 					<TextToolbar
 						session={session}
+						documentColors={paletteColors}
 						t={t}
 						onFont={(font) => gateway.current?.setFont(font)}
 						onTextColor={(color) => gateway.current?.setTextColor(color)}
@@ -638,6 +642,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					<PostItToolbar
 						key={textToolbar.id}
 						session={textToolbar}
+						documentColors={paletteColors}
 						t={t}
 						onFill={(fill) => gateway.current?.setFill(fill)}
 						onFont={(font) => gateway.current?.setFont(font)}
@@ -649,6 +654,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						key={avatar.id}
 						session={avatar}
 						language={language}
+						documentColors={paletteColors}
 						t={t}
 						onFace={(face) => gateway.current?.setAvatarFace(face)}
 						onRole={(lead) => gateway.current?.setAvatarLead(lead)}
@@ -672,6 +678,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					<ConnectorStyleToolbar
 						key={connectorStyle.ids.join(',')}
 						session={connectorStyle}
+						documentColors={paletteColors}
 						t={t}
 						onStroke={(value) => gateway.current?.setConnectorStyle({ field: 'stroke', value })}
 						onDash={(value) => gateway.current?.setConnectorStyle({ field: 'dash', value })}
@@ -689,10 +696,11 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						key={base.id}
 						session={base}
 						definitions={definitions}
+						documentColors={paletteColors}
 						t={t}
 						onKind={(kind) => gateway.current?.setBaseKind(kind)}
 						onFill={(fill) => gateway.current?.setFill(fill)}
-						onIconFill={(fill) => gateway.current?.setIconFill(fill)}
+						onIconFill={(fill, slot) => gateway.current?.setIconFill(fill, slot)}
 						onFont={(font) => gateway.current?.setFont(font)}
 						onTextColor={(color) => gateway.current?.setTextColor(color)}
 						onMarker={() =>
@@ -734,9 +742,10 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						key={shapeToolbar.id}
 						session={shapeToolbar}
 						definitions={definitions}
+						documentColors={paletteColors}
 						t={t}
 						onKind={(kind) => gateway.current?.setTurfKind(kind)}
-						onIconFill={(fill) => gateway.current?.setIconFill(fill)}
+						onIconFill={(fill, slot) => gateway.current?.setIconFill(fill, slot)}
 						onFont={(font) => gateway.current?.setFont(font)}
 						onTextColor={(color) => gateway.current?.setTextColor(color)}
 						onResetTextBox={() => gateway.current?.resetTextBox()}
@@ -756,6 +765,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					<ShapeStyleToolbar
 						key={shapeStyle.ids.join(',')}
 						session={shapeStyle}
+						documentColors={paletteColors}
 						t={t}
 						onStroke={(value) => gateway.current?.setShapeStyle({ field: 'stroke', value })}
 						onFill={(value) => gateway.current?.setShapeStyle({ field: 'fill', value })}

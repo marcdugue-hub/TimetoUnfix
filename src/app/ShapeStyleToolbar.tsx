@@ -10,7 +10,7 @@ import {
 import type { Key } from '../i18n'
 import type { ShapeStyleSession } from './board/gateway'
 import { dashArray, type StrokeStyle } from './board/strokes'
-import { ColorPalette } from './ColorPalette'
+import { ColorPalette, type DocumentSwatch, NO_DOCUMENT_COLORS } from './ColorPalette'
 import { IconButton, UiIcon } from './IconButton'
 import { SubPalette } from './SubPalette'
 import { placeStyleBar } from './styleBarPlacement'
@@ -19,6 +19,8 @@ import { clearOfZoomCluster } from './zoom'
 
 interface Props {
 	session: ShapeStyleSession
+	/** The filled slots of the document colours, for the row of every colour picker. */
+	documentColors?: readonly DocumentSwatch[]
 	t: (key: Key) => string
 	onStroke: (stroke: string) => void
 	onFill: (fill: string) => void
@@ -227,6 +229,7 @@ function RadiusSlider({
 export function ShapeStyleToolbar({
 	session,
 	t,
+	documentColors = NO_DOCUMENT_COLORS,
 	onStroke,
 	onFill,
 	onNoFill,
@@ -283,6 +286,7 @@ export function ShapeStyleToolbar({
 			style={BAR}
 		>
 			<ColorPalette
+				documentColors={documentColors}
 				value={values.strokeShown}
 				marked={values.stroke === 'mixed' ? null : values.stroke}
 				testId="shape-stroke"
@@ -295,6 +299,7 @@ export function ShapeStyleToolbar({
 				onChoose={onStroke}
 			/>
 			<ColorPalette
+				documentColors={documentColors}
 				value={values.fillShown}
 				marked={values.fill === 'mixed' ? null : values.fill}
 				testId="shape-fill"

@@ -402,6 +402,11 @@ export interface UiState {
 	slides: readonly SlideInfo[]
 	/** The transition of the presentation (design D5), relayed from every delta. */
 	transition: Transition
+	/**
+	 * The filled slots of the document colours, in slot order (change `document-colors`): the row
+	 * of every colour picker. The same array while they do not change.
+	 */
+	documentColors: readonly DocumentColor[]
 }
 
 /** The transition of the presentation: animated (the default) or cut (spec `presentation`). */
@@ -1824,8 +1829,8 @@ export class BoardGateway {
 	 * The disc colour of the only selected shape whose kind has a pictogram: the sub-menu of the
 	 * Base toolbar and of the shape toolbar send it. `undefined` is the default white.
 	 */
-	setIconFill(fill: string | undefined): void {
-		this.send({ type: 'setIconFill', fill, t: performance.now() })
+	setIconFill(fill: string | undefined, slot?: number): void {
+		this.send({ type: 'setIconFill', fill, slot, t: performance.now() })
 	}
 
 	/**
@@ -2753,6 +2758,15 @@ export class BoardGateway {
 		return next
 	}
 
+	private lastColors: readonly DocumentColor[] = []
+
+	/** The document colours, the same array while they do not change (change `document-colors`). */
+	private readDocumentColors(): readonly DocumentColor[] {
+		const colors = this.documentColors()
+		if (JSON.stringify(colors) !== JSON.stringify(this.lastColors)) this.lastColors = colors
+		return this.lastColors
+	}
+
 	private publish(): void {
 		const delta = this.lastDelta
 		if (!delta) return
@@ -2790,6 +2804,7 @@ export class BoardGateway {
 			currentPage: delta.page,
 			slides: this.slides,
 			transition: delta.transition === 'cut' ? 'cut' : 'animated',
+			documentColors: this.readDocumentColors(),
 		}
 		for (const l of this.listeners) l(state)
 	}

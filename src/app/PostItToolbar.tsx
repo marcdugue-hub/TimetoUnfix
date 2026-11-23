@@ -8,13 +8,15 @@ import {
 } from 'react'
 import type { Key } from '../i18n'
 import type { TextSession } from './board/gateway'
-import { ColorPalette } from './ColorPalette'
+import { ColorPalette, type DocumentSwatch, NO_DOCUMENT_COLORS } from './ColorPalette'
 import { FontPalette } from './FontPalette'
 import { PostItColorPalette } from './PostItColorPalette'
 import { clearOfZoomCluster } from './zoom'
 
 interface Props {
 	session: TextSession
+	/** The filled slots of the document colours, for the row of every colour picker. */
+	documentColors?: readonly DocumentSwatch[]
 	t: (key: Key) => string
 	onFill: (fill: string | undefined) => void
 	onFont: (font: string | undefined) => void
@@ -57,7 +59,14 @@ const BAR: CSSProperties = {
  * `sub-palettes`. It decides no rule: a choice sends one command to the gateway and the core makes
  * the one history entry.
  */
-export function PostItToolbar({ session, t, onFill, onFont, onTextColor }: Props) {
+export function PostItToolbar({
+	session,
+	t,
+	documentColors = NO_DOCUMENT_COLORS,
+	onFill,
+	onFont,
+	onTextColor,
+}: Props) {
 	const { anchor } = session
 	const ref = useRef<HTMLDivElement>(null)
 	const [palette, setPalette] = useState<OpenPalette>(null)
@@ -135,6 +144,7 @@ export function PostItToolbar({ session, t, onFill, onFont, onTextColor }: Props
 				onChoose={onFont}
 			/>
 			<ColorPalette
+				documentColors={documentColors}
 				value={session.textColor}
 				defaultColor={session.automaticColor}
 				testId="text-color"

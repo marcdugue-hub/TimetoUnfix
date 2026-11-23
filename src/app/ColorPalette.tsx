@@ -64,6 +64,9 @@ interface Props {
 	onChooseSlot?: (slot: number, hex: string) => void
 }
 
+/** No document colour: the default of a toolbar that is given none. */
+export const NO_DOCUMENT_COLORS: readonly DocumentSwatch[] = []
+
 /** A filled slot of the document colours as a picker shows it. */
 export interface DocumentSwatch {
 	slot: number
