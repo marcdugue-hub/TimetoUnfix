@@ -3,10 +3,12 @@
 
 use super::{Editor, Gesture};
 use crate::delta::{Camera, PageInfo};
-use crate::history::{Entry, Op};
+use crate::history::{Entry, Op, PageBackground};
 use crate::ids::{issue_group_id, issue_id, issue_page_id};
 use crate::pages::clean_page_name;
-use board_model::{Group, GroupId, Page, PageId, Shape, ShapeId};
+use board_model::{
+    DEFAULT_PAGE_BACKGROUND, Group, GroupId, Page, PageId, Shape, ShapeId, normalized_hex,
+};
 use std::collections::BTreeMap;
 
 /// What a page remembers for the session when it is left (design D4): its camera and its
@@ -31,8 +33,8 @@ impl Editor {
             .map(|p| PageInfo {
                 id: p.id.0.clone(),
                 name: p.name.clone(),
-                background: None,
-                background_slot: None,
+                background: p.background.clone(),
+                background_slot: p.background_ref,
             })
             .collect()
     }
@@ -90,13 +92,48 @@ impl Editor {
     }
 
     /// `setPageBackground` (spec `pages`, change `page-background`, design D2).
+    /// The color is a hex `#rrggbb` (read in lower case) or none for the default; the board grey
+    /// without a slot is the default. An unknown page, an invalid hex and the background the page
+    /// already has change nothing. One step that belongs to the page it changes (design D3).
+    /// Ignored during a gesture.
     pub(super) fn set_page_background(
         &mut self,
-        _page: &str,
-        _color: Option<&str>,
+        page: &str,
+        color: Option<&str>,
         _slot: Option<u8>,
     ) {
-        todo!()
+        if !matches!(self.gesture, Gesture::Idle) {
+            return;
+        }
+        let Some(index) = self.page_index(page) else {
+            return;
+        };
+        let color = match color {
+            None => None,
+            Some(value) => match normalized_hex(value) {
+                Some(hex) => (hex != DEFAULT_PAGE_BACKGROUND).then_some(hex),
+                None => return,
+            },
+        };
+        let after = PageBackground { color, slot: None };
+        let target = &mut self.doc.pages[index];
+        let before = PageBackground::of(target);
+        if before == after {
+            return;
+        }
+        target.background.clone_from(&after.color);
+        target.background_ref = after.slot;
+        let id = target.id.clone();
+        self.history.record_on(
+            Entry {
+                ops: vec![Op::PageBackground {
+                    id: id.clone(),
+                    before,
+                    after,
+                }],
+            },
+            id,
+        );
     }
 
     /// Records one operation on the pages as one undo step (spec `undo-redo`, design D5).

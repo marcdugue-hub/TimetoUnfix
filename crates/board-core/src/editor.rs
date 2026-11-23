@@ -601,6 +601,7 @@ impl Editor {
                     | Input::ReorderPage { .. }
                     | Input::DeletePage { .. }
                     | Input::DuplicatePage { .. }
+                    | Input::SetPageBackground { .. }
             )
         {
             return self.take_delta();
