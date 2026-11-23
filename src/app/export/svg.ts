@@ -30,6 +30,9 @@ export interface SvgInput {
 	/** The box of the export: the view box. */
 	box: Rect
 	background: boolean
+	/** The background color of the page of the export (change `page-background`); the board grey
+	 * when absent. */
+	backgroundColor?: string
 	grid: boolean
 	/** The text of the one `<style>` (font faces and rules of the text), or empty for none. */
 	css: string
