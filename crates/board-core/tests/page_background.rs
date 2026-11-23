@@ -312,3 +312,56 @@ fn undo_of_a_created_page_removes_its_inherited_background() {
     assert_eq!(current(&e), created);
     assert_eq!(bg(&e, &created), hex("#d6edfe"));
 }
+
+// ---------------------------------------------------------------- the Apply of the document colors
+
+/// Two pages whose backgrounds reference slot 2 (`#336699`), the first current, the history empty.
+fn following_slot() -> Editor {
+    let mut e = with_slot();
+    set_bg(&mut e, "page-0", None, Some(2));
+    set_bg(&mut e, "page-5", None, Some(2));
+    let doc = e.document().clone();
+    e.seed(doc);
+    e
+}
+
+/// A background chosen among the document colors follows its slot › Changing the slot recolors
+/// the background of every page that references it.
+#[test]
+fn changing_the_slot_recolors_the_background_of_every_page_that_references_it() {
+    let mut e = following_slot();
+    set_colors(&mut e, vec![slot(2, "#aa3300")]);
+    assert_eq!(current(&e), "page-0");
+    assert_eq!(bg(&e, "page-0"), (Some("#aa3300".to_owned()), Some(2)));
+    assert_eq!(bg(&e, "page-5"), (Some("#aa3300".to_owned()), Some(2)));
+    assert_eq!(e.undo_count(), 1, "one entry with the slots");
+}
+
+/// A background chosen among the document colors follows its slot › Clearing the slot keeps the
+/// background.
+#[test]
+fn clearing_the_slot_keeps_the_background() {
+    let mut e = following_slot();
+    set_colors(&mut e, Vec::new());
+    assert_eq!(bg(&e, "page-0"), hex("#336699"));
+    set_colors(&mut e, vec![slot(2, "#aa3300")]);
+    assert_eq!(bg(&e, "page-0"), hex("#336699"));
+    assert_eq!(bg(&e, "page-5"), hex("#336699"));
+}
+
+/// Changing the background color of a page is one undo step › Undo of an Apply gives back the
+/// backgrounds that follow the slot.
+#[test]
+fn undo_of_an_apply_gives_back_the_backgrounds_that_follow_the_slot() {
+    let mut e = following_slot();
+    switch(&mut e, "page-5");
+    set_colors(&mut e, vec![slot(2, "#aa3300")]);
+    assert_eq!(bg(&e, "page-0"), (Some("#aa3300".to_owned()), Some(2)));
+    undo(&mut e);
+    assert_eq!(current(&e), "page-5");
+    assert_eq!(bg(&e, "page-0"), (Some("#336699".to_owned()), Some(2)));
+    assert_eq!(bg(&e, "page-5"), (Some("#336699".to_owned()), Some(2)));
+    redo(&mut e);
+    assert_eq!(current(&e), "page-5");
+    assert_eq!(bg(&e, "page-0"), (Some("#aa3300".to_owned()), Some(2)));
+}
