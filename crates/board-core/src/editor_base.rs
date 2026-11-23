@@ -79,7 +79,12 @@ impl Editor {
         let fill = fill.filter(|f| !f.is_empty());
         self.change_shape(
             |def| def.style.fill_source != FillSource::Kind,
-            |shape| shape.fill = fill,
+            |shape| {
+                shape.fill = fill;
+                // No document colour is offered here: the reference of the fill goes (change
+                // `document-colors`, design D2).
+                crate::document_colors::ColorField::Fill.set_reference(shape, None);
+            },
         );
     }
 
