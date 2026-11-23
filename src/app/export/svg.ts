@@ -1,3 +1,4 @@
+import { gridDotColor } from '../board/grid-color'
 import type { Rect } from './box'
 
 /**
@@ -12,7 +13,6 @@ export const BOARD_COLOR = '#f2f2f2'
 /** The grid of the board: a dot every 20 document units, a disc of 1.2 units (spec `grid-snap`). */
 export const GRID_DOT_SPACING = 20
 const GRID_DOT_RADIUS = 1.2
-const GRID_DOT_COLOR = '#c4c4c4'
 export const GRID_PATTERN_ID = 'export-grid'
 
 export const SVG_NS = 'http://www.w3.org/2000/svg'
@@ -53,9 +53,10 @@ export function assembleSvg(input: SvgInput): string {
 	const [x, y, w, h] = [box.x, box.y, box.w, box.h].map(numberText)
 	const frame = `x="${x}" y="${y}" width="${w}" height="${h}"`
 	const style = input.css === '' ? '' : `<style>${input.css}</style>`
+	const color = input.backgroundColor ?? BOARD_COLOR
 	const half = GRID_DOT_SPACING / 2
 	const pattern = input.grid
-		? `<pattern id="${GRID_PATTERN_ID}" x="${-half}" y="${-half}" width="${GRID_DOT_SPACING}" height="${GRID_DOT_SPACING}" patternUnits="userSpaceOnUse"><circle cx="${half}" cy="${half}" r="${GRID_DOT_RADIUS}" fill="${GRID_DOT_COLOR}"/></pattern>`
+		? `<pattern id="${GRID_PATTERN_ID}" x="${-half}" y="${-half}" width="${GRID_DOT_SPACING}" height="${GRID_DOT_SPACING}" patternUnits="userSpaceOnUse"><circle cx="${half}" cy="${half}" r="${GRID_DOT_RADIUS}" fill="${gridDotColor(color)}"/></pattern>`
 		: ''
 	// A Frame export clips the shapes at the edge of the frame, with a clip defined in the file.
 	const clip = input.clip
@@ -67,7 +68,7 @@ export function assembleSvg(input: SvgInput): string {
 			: `<defs>${input.defs}${pattern}${clip}</defs>`
 	const body = input.clip ? `<g clip-path="url(#${CLIP_ID})">${input.body}</g>` : input.body
 	const background = input.background
-		? `<rect data-part="export-background" ${frame} fill="${BOARD_COLOR}"/>`
+		? `<rect data-part="export-background" ${frame} fill="${color}"/>`
 		: ''
 	const dots = input.grid
 		? `<rect data-part="export-grid" ${frame} fill="url(#${GRID_PATTERN_ID})"/>`
