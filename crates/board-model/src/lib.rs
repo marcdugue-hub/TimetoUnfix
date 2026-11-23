@@ -390,39 +390,194 @@ pub struct Shape {
     )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub name: Option<String>,
-    /// The references of the colour fields of the shape to the slots of the document colours.
-    #[serde(default)]
+    /// The references of the colour fields of the shape to the slots of the document colours
+    /// (spec `document-file`, change `document-colors`, design D1), written as `colorRefs` only
+    /// when one field holds a reference, so that a shape with none is written exactly as before
+    /// and the format version does not change. The colour fields keep the hex: they stay what a
+    /// reader draws. Read leniently (`lenient_refs`): a value that is not an object, a member of
+    /// another name and a number that is not 1 to 6 are ignored. Data only: the rules that match a
+    /// reference with its slot live in `board-core`.
+    #[serde(
+        default,
+        skip_serializing_if = "no_refs",
+        deserialize_with = "lenient_refs"
+    )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub color_refs: Option<ColorRefs>,
 }
 
-/// The slot each colour field of a shape refers to, by number from 1 to 6.
+/// The number of slots of the document colours (spec `document-properties`).
+pub const DOCUMENT_COLOR_SLOTS: u8 = 6;
+
+/// A colour as the document colours hold it: `#` and six hexadecimal digits, in lower case, from
+/// a value with or without its upper case letters and its surrounding spaces; `None` for anything
+/// else (spec `document-file`, `document-properties`).
+pub fn normalized_hex(value: &str) -> Option<String> {
+    let value = value.trim();
+    let digits = value.strip_prefix('#')?;
+    (digits.len() == 6 && digits.chars().all(|c| c.is_ascii_hexdigit()))
+        .then(|| value.to_ascii_lowercase())
+}
+
+fn no_refs(refs: &Option<ColorRefs>) -> bool {
+    refs.is_none_or(|r| r.is_empty())
+}
+
+/// A reference to a slot: a whole number from 1 to 6, anything else read as none.
+fn slot_ref<'de, D>(deserializer: D) -> Result<Option<u8>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Lenient {
+        Number(u8),
+        Other(serde::de::IgnoredAny),
+    }
+    Ok(match Option::<Lenient>::deserialize(deserializer)? {
+        Some(Lenient::Number(n)) if (1..=DOCUMENT_COLOR_SLOTS).contains(&n) => Some(n),
+        _ => None,
+    })
+}
+
+/// The references of a shape, or none for a value that is not an object or that holds none.
+fn lenient_refs<'de, D>(deserializer: D) -> Result<Option<ColorRefs>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Lenient {
+        Refs(ColorRefs),
+        Other(serde::de::IgnoredAny),
+    }
+    Ok(match Option::<Lenient>::deserialize(deserializer)? {
+        Some(Lenient::Refs(refs)) if !refs.is_empty() => Some(refs),
+        _ => None,
+    })
+}
+
+/// The slot each colour field of a shape refers to, by number from 1 to 6 (change
+/// `document-colors`, design D1). The members are named after the fields of the shape they belong
+/// to, so that a reader sees which field a number is for; each is written only when set.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
 pub struct ColorRefs {
-    #[serde(default)]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "slot_ref"
+    )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub text_color: Option<u8>,
-    #[serde(default)]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "slot_ref"
+    )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub icon_fill: Option<u8>,
-    #[serde(default)]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "slot_ref"
+    )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub stroke: Option<u8>,
-    #[serde(default)]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "slot_ref"
+    )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub fill: Option<u8>,
 }
 
-/// One filled slot of the document colours.
+impl ColorRefs {
+    /// True when no field holds a reference.
+    pub fn is_empty(&self) -> bool {
+        *self == ColorRefs::default()
+    }
+}
+
+/// One filled slot of the document colours (spec `document-properties`, design D1): its number
+/// from 1 to 6, its colour `#rrggbb` in lower case, and its optional name, which is content.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]
 pub struct DocumentColor {
     pub slot: u8,
     pub hex: String,
-    #[serde(default)]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "lenient_name"
+    )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub name: Option<String>,
+}
+
+/// The document colours in slot order, one per slot, each valid, the first entry of a slot kept
+/// (spec `document-file`): the one rule that reading and writing share.
+pub fn clean_document_colors(colors: &[DocumentColor]) -> Vec<DocumentColor> {
+    let mut clean: Vec<DocumentColor> = Vec::new();
+    for color in colors {
+        if !(1..=DOCUMENT_COLOR_SLOTS).contains(&color.slot)
+            || clean.iter().any(|c| c.slot == color.slot)
+        {
+            continue;
+        }
+        if let Some(hex) = normalized_hex(&color.hex) {
+            clean.push(DocumentColor {
+                slot: color.slot,
+                hex,
+                name: color.name.clone(),
+            });
+        }
+    }
+    clean.sort_by_key(|c| c.slot);
+    clean
+}
+
+/// Writes the filled slots in slot order, whatever order the list holds.
+fn sorted_colors<S: serde::Serializer>(
+    colors: &[DocumentColor],
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    let mut sorted = colors.to_vec();
+    sorted.sort_by_key(|c| c.slot);
+    sorted.serialize(serializer)
+}
+
+/// Reads the document colours leniently (spec `document-file`): a value that is not a list reads
+/// as no colour, an entry that cannot be read is dropped, and the rest is cleaned.
+fn lenient_colors<'de, D>(deserializer: D) -> Result<Vec<DocumentColor>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Item {
+        Color(DocumentColor),
+        Other(serde::de::IgnoredAny),
+    }
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum List {
+        Items(Vec<Item>),
+        Other(serde::de::IgnoredAny),
+    }
+    let read: Vec<DocumentColor> = match Option::<List>::deserialize(deserializer)? {
+        Some(List::Items(items)) => items
+            .into_iter()
+            .filter_map(|item| match item {
+                Item::Color(color) => Some(color),
+                Item::Other(_) => None,
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    Ok(clean_document_colors(&read))
 }
 
 /// An anchor of a connectable shape: the middle of a side of its box, turned with the shape
@@ -1032,8 +1187,16 @@ pub struct Document {
     )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub presentation: Vec<ShapeId>,
-    /// The filled slots of the document colours.
-    #[serde(default)]
+    /// The filled slots of the document colours (spec `document-file`, change `document-colors`,
+    /// design D1), written as `documentColors` in slot order and only when a slot is filled, so
+    /// that a document with none is written exactly as before and the format version does not
+    /// change. Read leniently (`lenient_colors`).
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        serialize_with = "sorted_colors",
+        deserialize_with = "lenient_colors"
+    )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub document_colors: Vec<DocumentColor>,
     /// Written to and read from the manifest of the file, never the document JSON.
