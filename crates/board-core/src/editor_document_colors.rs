@@ -6,7 +6,7 @@ use board_model::{DocumentColor, Shape, clean_document_colors};
 
 use super::{Editor, Gesture};
 use crate::document_colors::{ColorField, slot_hex};
-use crate::history::{Entry, Op};
+use crate::history::{Entry, Op, PageBackground};
 
 impl Editor {
     /// Writes the slots of the document colours as the dialog leaves them. An invalid entry is
@@ -46,6 +46,32 @@ impl Editor {
                     });
                 }
             }
+        }
+        // The backgrounds that follow a slot (change `page-background`, design D4): the new hex,
+        // or the reference dropped and the colour kept for a slot that became empty.
+        for page in &mut self.doc.pages {
+            let Some(slot) = page.background_ref else {
+                continue;
+            };
+            let next = match slot_hex(&after, slot) {
+                None => PageBackground {
+                    color: page.background.clone(),
+                    slot: None,
+                },
+                Some(hex) if slot_hex(&before, slot) != Some(hex) => PageBackground {
+                    color: Some(hex.to_owned()),
+                    slot: Some(slot),
+                },
+                Some(_) => continue,
+            };
+            let previous = PageBackground::of(page);
+            page.background.clone_from(&next.color);
+            page.background_ref = next.slot;
+            ops.push(Op::PageBackground {
+                id: page.id.clone(),
+                before: previous,
+                after: next,
+            });
         }
         self.doc.document_colors = after.clone();
         ops.push(Op::DocumentColors { before, after });
