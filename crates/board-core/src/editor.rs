@@ -723,7 +723,9 @@ impl Editor {
                 slot,
                 ..
             } => self.set_shape_style(change, preview, slot),
-            Input::SetConnectorStyle { change, .. } => self.set_connector_style(change),
+            Input::SetConnectorStyle { change, slot, .. } => {
+                self.set_connector_style(change, slot);
+            }
             Input::Paste { fragment, x, y, .. } => {
                 if matches!(self.gesture, Gesture::Idle) {
                     self.paste_fragment(&fragment, pt(x, y));

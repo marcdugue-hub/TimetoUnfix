@@ -9,6 +9,7 @@ use board_model::{Connector, Dash, Head, Shape, definition};
 
 use super::connectors_edit::{is_line, settled};
 use super::{Editor, Gesture};
+use crate::document_colors::{ColorField, chosen_hex};
 use crate::history::{Entry, Op};
 use crate::input::ConnectorStyleChange;
 
@@ -17,10 +18,26 @@ impl Editor {
     /// entry. Nothing when the selection is empty, holds a shape that is not a connector, a gesture
     /// runs, or no connector changes. A path routes each connector again at once,
     /// so that the entry holds its new points and its box.
-    pub(super) fn set_connector_style(&mut self, change: ConnectorStyleChange) {
+    ///
+    /// A `slot` of the document colours, read for the line colour only (change `document-colors`,
+    /// design D2), gives every selected connector the hex of that slot, kept even when it is Black,
+    /// with a reference to it; an empty slot changes nothing. A line colour without one removes the
+    /// reference.
+    pub(super) fn set_connector_style(&mut self, change: ConnectorStyleChange, slot: Option<u8>) {
         if !matches!(self.gesture, Gesture::Idle) || self.selection.is_empty() {
             return;
         }
+        let slot = match change {
+            ConnectorStyleChange::Stroke(_) => slot,
+            _ => None,
+        };
+        let change = match slot {
+            Some(n) => match chosen_hex(&self.doc, n) {
+                Some(hex) => ConnectorStyleChange::Stroke(Some(hex)),
+                None => return,
+            },
+            None => change,
+        };
         let mut targets = Vec::new();
         for id in &self.selection {
             match self.doc.find(id) {
@@ -33,7 +50,7 @@ impl Editor {
         let mut ops = Vec::new();
         for before in targets {
             let mut after = before.clone();
-            apply(&mut after, &change);
+            apply(&mut after, &change, slot);
             if matches!(change, ConnectorStyleChange::Route(_))
                 && let Some(next) = settled(&self.doc.shapes, &after)
             {
@@ -59,12 +76,16 @@ fn unless_default<T: PartialEq>(value: T, default: T) -> Option<T> {
     (value != default).then_some(value)
 }
 
-/// One choice applied to one connector, a value equal to the default removing the field.
-fn apply(shape: &mut Shape, change: &ConnectorStyleChange) {
+/// One choice applied to one connector, a value equal to the default removing the field, unless
+/// it comes from a slot of the document colours, whose reference needs the field.
+fn apply(shape: &mut Shape, change: &ConnectorStyleChange, slot: Option<u8>) {
     let stroke = definition(&shape.kind).map_or("#000000", |d| d.style.stroke);
     match change {
         ConnectorStyleChange::Stroke(value) => {
-            shape.stroke = value.clone().filter(|s| !s.is_empty() && s != stroke);
+            shape.stroke = value
+                .clone()
+                .filter(|s| !s.is_empty() && (slot.is_some() || s != stroke));
+            ColorField::Stroke.set_reference(shape, slot);
         }
         ConnectorStyleChange::Dash(dash) => shape.dash = unless_default(*dash, Dash::Solid),
         ConnectorStyleChange::StartHead(head) => {
