@@ -67,6 +67,7 @@ import {
 	WORLD,
 	watchClipboard,
 } from './helpers'
+import { setDocumentColors } from './helpers/document-colors'
 
 const SYSTEM_FIRST = SYSTEM_STACK
 const A_OUTLINE = { x: 100, y: 200 }
@@ -2828,5 +2829,113 @@ test.describe('A copied connector keeps the attachments it can', () => {
 		expect(e.to.y - e.from.y).toBe(100)
 		expect([pasted.x, pasted.y]).toEqual([e.from.x, e.from.y])
 		expect(await fileAlert(page)).toBeNull()
+	})
+})
+
+test.describe('A copy keeps the document color references it can', () => {
+	const SKY = [{ slot: 2, hex: '#336699' }]
+	const skyPostIt = (): Shape => ({
+		...postIt('P', 300, 300, 200, 200, 'Plan'),
+		textColor: '#336699',
+		colorRefs: { textColor: 2 },
+	})
+
+	test('The copy holds the references', async ({ page }) => {
+		await seed(page, { shapes: [skyPostIt()], documentColors: SKY })
+		await click(page, { x: 400, y: 400 })
+		await copyShortcut(page)
+		const fragment = await copiedFragment(page)
+		expect(fragment?.shapes[0]).toMatchObject({
+			textColor: '#336699',
+			colorRefs: { textColor: 2 },
+		})
+		expect(await copiedText(page)).not.toContain('documentColors')
+	})
+
+	test('Paste within the document keeps the reference', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ ...rect('R', 300, 300), stroke: '#336699', colorRefs: { stroke: 2 } }],
+			documentColors: SKY,
+		})
+		await click(page, { x: 380, y: 350 })
+		await copyShortcut(page)
+		await hover(page, { x: 700, y: 500 })
+		await pasteShortcut(page)
+		const [copy] = await selectedIds(page)
+		expect(copy).not.toBe('R')
+		await setDocumentColors(page, [{ slot: 2, hex: '#aa3300' }])
+		await expect(part(page, 'R', 'body')).toHaveAttribute('stroke', '#aa3300')
+		await expect(part(page, copy ?? '', 'body')).toHaveAttribute('stroke', '#aa3300')
+	})
+
+	test('Duplicate keeps the reference', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ ...turf('T', 300, 200, 393, 112), iconFill: '#336699', colorRefs: { iconFill: 2 } },
+			],
+			documentColors: SKY,
+		})
+		await click(page, { x: 500, y: 250 })
+		expect(await selectedIds(page)).toEqual(['T'])
+		await duplicateShortcut(page)
+		const [copy] = await selectedIds(page)
+		expect(copy).not.toBe('T')
+		expect(await readShape(page, copy ?? '')).toMatchObject({
+			iconFill: '#336699',
+			colorRefs: { iconFill: 2 },
+		})
+	})
+
+	test('Paste into a document whose slot differs drops the reference', async ({ page }) => {
+		await seed(page, { shapes: [skyPostIt()], documentColors: SKY })
+		await click(page, { x: 400, y: 400 })
+		await copyShortcut(page)
+		const other = {
+			...postIt('Q', 100, 100, 200, 200, 'Other'),
+			textColor: '#aa3300',
+			colorRefs: { textColor: 2 },
+		}
+		const opened = await openFile(
+			page,
+			buildTtufx({ document: { shapes: [other], documentColors: [{ slot: 2, hex: '#aa3300' }] } }),
+		)
+		await hover(opened, { x: 700, y: 500 })
+		await pasteShortcut(opened)
+		const [copy] = await selectedIds(opened)
+		const pasted = await readShape(opened, copy ?? '')
+		expect(pasted.textColor).toBe('#336699')
+		expect(pasted).not.toHaveProperty('colorRefs')
+		await expect.poll(() => textColorOf(opened, copy ?? '')).toBe('rgb(51, 102, 153)')
+		expect(await readShape(opened, 'Q')).toMatchObject({
+			textColor: '#aa3300',
+			colorRefs: { textColor: 2 },
+		})
+	})
+
+	test('Paste into a document with the same slot keeps the reference', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{
+					...connector('L', { x: 300, y: 300 }, { x: 600, y: 300 }),
+					stroke: '#336699',
+					colorRefs: { stroke: 2 },
+				},
+			],
+			documentColors: SKY,
+		})
+		await click(page, { x: 450, y: 300 })
+		expect(await selectedIds(page)).toEqual(['L'])
+		await copyShortcut(page)
+		const opened = await openFile(
+			page,
+			buildTtufx({ document: { shapes: [], documentColors: SKY } }),
+		)
+		await hover(opened, { x: 700, y: 500 })
+		await pasteShortcut(opened)
+		const [copy] = await selectedIds(opened)
+		expect(await readShape(opened, copy ?? '')).toMatchObject({
+			stroke: '#336699',
+			colorRefs: { stroke: 2 },
+		})
 	})
 })
