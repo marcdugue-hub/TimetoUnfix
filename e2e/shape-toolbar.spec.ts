@@ -1592,3 +1592,105 @@ test.describe('Every color picker of the shared palette shows the document color
 		expect(await selectedIds(page)).toEqual(['C'])
 	})
 })
+
+test.describe('A document color picked for an element follows its slot', () => {
+	const SKY = [{ slot: 2, hex: '#336699' }]
+	const disc = (page: Page, id: string) => page.getByTestId(`shape-${id}`)
+
+	test('Choosing a document color colors the disc', async ({ page }) => {
+		await seed(page, { shapes: [turf('T', 300, 200, 393, 112)], documentColors: SKY })
+		await select(page, 'T')
+		await openPalette(page)
+		await docColor(page, 2).click()
+		await expect(disc(page, 'T')).toHaveAttribute('data-icon-fill', '#336699')
+		await expect(part(page, 'T', 'icon-disc')).toHaveAttribute('fill', '#336699')
+		expect(await readShape(page, 'T')).toMatchObject({
+			iconFill: '#336699',
+			colorRefs: { iconFill: 2 },
+		})
+		await openPalette(page)
+		expect(await pressedSwatches(page)).toEqual(['doc-color-2'])
+	})
+
+	test('Choosing a document color for the disc is one undo step', async ({ page }) => {
+		await seed(page, { shapes: [turf('T', 300, 200, 393, 112)], documentColors: SKY })
+		await select(page, 'T')
+		await openPalette(page)
+		await docColor(page, 2).click()
+		await expect(disc(page, 'T')).toHaveAttribute('data-icon-fill', '#336699')
+		await undo(page)
+		await expect(disc(page, 'T')).toHaveAttribute('data-icon-fill', '#ffffff')
+		const undone = await readShape(page, 'T')
+		expect(undone).not.toHaveProperty('iconFill')
+		expect(undone).not.toHaveProperty('colorRefs')
+		await redo(page)
+		await expect(disc(page, 'T')).toHaveAttribute('data-icon-fill', '#336699')
+		expect(await readShape(page, 'T')).toMatchObject({ colorRefs: { iconFill: 2 } })
+	})
+
+	test('Picking a palette color drops the reference', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ ...turf('T', 300, 200, 393, 112), iconFill: '#336699', colorRefs: { iconFill: 2 } },
+			],
+			documentColors: SKY,
+		})
+		await select(page, 'T')
+		await openPalette(page)
+		await button(page, '6c3faf').click()
+		await expect(disc(page, 'T')).toHaveAttribute('data-icon-fill', '#6c3faf')
+		expect(await readShape(page, 'T')).not.toHaveProperty('colorRefs')
+		await setDocumentColors(page, [{ slot: 2, hex: '#aa3300' }])
+		await expect(disc(page, 'T')).toHaveAttribute('data-icon-fill', '#6c3faf')
+		expect(await readShape(page, 'T')).not.toHaveProperty('colorRefs')
+	})
+
+	test('A matching hex without a reference presses no document swatch', async ({ page }) => {
+		await seed(page, {
+			shapes: [turf('T', 300, 200, 393, 112)],
+			documentColors: [{ slot: 2, hex: '#6c3faf' }],
+		})
+		await select(page, 'T')
+		await openPalette(page)
+		await button(page, '6c3faf').click()
+		await openPalette(page)
+		expect(await pressedSwatches(page)).toEqual(['color-6c3faf'])
+	})
+
+	test('Choosing the referenced slot again adds no step', async ({ page }) => {
+		await seed(page, { shapes: [turf('T', 300, 200, 393, 112)], documentColors: SKY })
+		await select(page, 'T')
+		await openPalette(page)
+		await docColor(page, 2).click()
+		await expect(disc(page, 'T')).toHaveAttribute('data-icon-fill', '#336699')
+		const steps = (await readHistory(page)).undo
+		await openPalette(page)
+		await docColor(page, 2).click()
+		expect((await readHistory(page)).undo).toBe(steps)
+		await undo(page)
+		await expect(disc(page, 'T')).toHaveAttribute('data-icon-fill', '#ffffff')
+	})
+
+	test('A document color that equals the default is kept', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44 }],
+			documentColors: [{ slot: 1, hex: '#ffffff' }],
+		})
+		await select(page, 'C')
+		await openPalette(page)
+		await docColor(page, 1).click()
+		expect(await readShape(page, 'C')).toMatchObject({
+			iconFill: '#ffffff',
+			colorRefs: { iconFill: 1 },
+		})
+		const opened = await openFile(page, (await saveFile(page)).bytes)
+		await expect(disc(opened, 'C')).toHaveAttribute('data-icon-fill', '#ffffff')
+		expect(await readShape(opened, 'C')).toMatchObject({
+			iconFill: '#ffffff',
+			colorRefs: { iconFill: 1 },
+		})
+		await select(opened, 'C')
+		await openPalette(opened)
+		expect(await pressedSwatches(opened)).toEqual(['doc-color-1'])
+	})
+})
