@@ -63,6 +63,8 @@ fn page(id: &str, name: &str, shapes: Vec<Shape>) -> Page {
         name: name.to_owned(),
         shapes,
         groups: Vec::new(),
+        background: None,
+        background_ref: None,
     }
 }
 

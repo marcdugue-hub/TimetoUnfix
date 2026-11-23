@@ -1078,6 +1078,10 @@ pub struct Page {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub groups: Vec<Group>,
+    #[serde(default)]
+    pub background: Option<String>,
+    #[serde(default)]
+    pub background_ref: Option<u8>,
 }
 
 /// The id of the page of a document that never used a page, and of the page a version 1 file is
@@ -1100,6 +1104,8 @@ pub fn default_pages() -> Vec<Page> {
         name: default_page_name(1),
         shapes: Vec::new(),
         groups: Vec::new(),
+        background: None,
+        background_ref: None,
     }]
 }
 

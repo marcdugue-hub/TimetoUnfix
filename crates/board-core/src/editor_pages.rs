@@ -77,6 +77,8 @@ impl Editor {
             name: clean_page_name(name.unwrap_or_default(), index + 1),
             shapes: Vec::new(),
             groups: Vec::new(),
+            background: None,
+            background_ref: None,
         };
         self.record_page_step(Op::PageCreate {
             page: page.clone(),
@@ -274,6 +276,8 @@ impl Editor {
                     parent: g.parent.as_ref().and_then(|p| groups.get(p)).cloned(),
                 })
                 .collect(),
+            background: None,
+            background_ref: None,
         }
     }
 
