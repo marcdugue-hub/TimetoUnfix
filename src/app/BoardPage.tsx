@@ -210,7 +210,6 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const exportButtonRef = useRef<HTMLButtonElement>(null)
 	const [exportOpen, setExportOpen] = useState(false)
 	const [exportInfo, setExportInfo] = useState<ExportInfo | null>(null)
-	const [shapeCount, setShapeCount] = useState(0)
 	const [exportable, setExportable] = useState(false)
 	const [alertName, setAlertName] = useState<string | null>(null)
 	// The context menu of the board (change `stacking-order`, design D8): page state, opened by the
@@ -418,7 +417,6 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				setTool(s.tool)
 				setAlertCode(s.alert)
 				setAlertName(s.alertName)
-				setShapeCount(s.shapeCount)
 				setExportable(s.exportable)
 				setImageRefusals(s.imageRefusals)
 				setBlockedWindow(s.blockedWindow)

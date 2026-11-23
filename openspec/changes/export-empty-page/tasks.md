@@ -55,7 +55,7 @@ Before the first Red command, run `npm run build:core`. A Playwright command tha
   - `ExportDialog.tsx` accepts the null box and shows no PNG size for it. Nothing more: the message and the disabled Export button come in 5.4.
 
   Verify that the commands of 4.1, 4.2 and 4.3 pass, and that `npx playwright test e2e/export.spec.ts e2e/export-pages.spec.ts --project=chromium` and `npm run typecheck` pass. Commit alone with its `Green:` line.
-- [ ] 4.5 Refactor: if `shapeCount` is no longer read anywhere, remove it from the UI state and from `Scene` in a `refactor(export)` commit, with its `Green:` line (`npm run typecheck` and `npx playwright test e2e/export.spec.ts --project=chromium` pass). If something else reads it, tick the task with that note.
+- [x] 4.5 Refactor: if `shapeCount` is no longer read anywhere, remove it from the UI state and from `Scene` in a `refactor(export)` commit, with its `Green:` line (`npm run typecheck` and `npx playwright test e2e/export.spec.ts --project=chromium` pass). If something else reads it, tick the task with that note.
 
 ## 5. The dialog on an empty page says there is nothing to export
 

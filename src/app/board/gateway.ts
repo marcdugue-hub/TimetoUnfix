@@ -378,8 +378,6 @@ export interface UiState {
 	alert: Alert | null
 	/** The name of the file an export could not write: content, written before the message of the alert. */
 	alertName: string | null
-	/** How many shapes the document holds: the Export command is disabled at none (spec `export`). */
-	shapeCount: number
 	/**
 	 * Some page of the document holds a shape other than frames (change `export-empty-page`, design
 	 * D1): the Export button, its key and the menu entry are enabled with it.
@@ -2770,7 +2768,6 @@ export class BoardGateway {
 			zoom: delta.camera.zoom,
 			alert: this.alert,
 			alertName: this.alert === 'exportFailed' ? this.failedExport : null,
-			shapeCount: this.scene.shapeCount(),
 			exportable: delta.exportable,
 			blockedWindow: this.blocked ? ('document' in this.blocked ? 'document' : 'blank') : null,
 			imageRefusals: this.refusals,
