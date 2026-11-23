@@ -456,6 +456,9 @@ impl Editor {
         {
             crate::document_colors::settle_refs(shape, &colors);
         }
+        for page in &mut doc.pages {
+            crate::document_colors::settle_background(page, &colors);
+        }
         doc.stack = Some(board_model::STACK_FORMAT);
         self.replace_session(doc, assets);
         self.camera = Camera::default();

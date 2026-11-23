@@ -31,8 +31,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 6. Core: open normalizes the backgrounds (document-file)
 
-- [ ] 6.1 Write the failing Rust tests in `crates/board-core/tests/page_background.rs` (doc: spec `document-file`): `a_background_reference_that_does_not_match_its_slot_is_dropped_on_open` (a different hex, an empty slot: reference dropped, colour kept, no entry, not modified), `unreadable_backgrounds_read_as_the_default` (a page `#f2f2f2` with no reference reads as `None` at open), `a_background_that_references_a_grey_slot_is_kept` (slot 1 `#f2f2f2`, the page `#f2f2f2` with reference 1: kept). Run `cargo test -p board-core --test page_background open`; expected failure: the mismatching reference kept, `#f2f2f2` kept as `Some` (assertion).
-- [ ] 6.2 Implement design D4 (open) in the open normalization of the core (the pass of `document-colors` D9). Verify the command of 6.1, `npm run test:core`, `cargo test -p board-core --test pages_open`, `npm run lint:rust`, `npm run build:core`.
+- [x] 6.1 Write the failing Rust tests in `crates/board-core/tests/page_background.rs` (doc: spec `document-file`): `a_background_reference_that_does_not_match_its_slot_is_dropped_on_open` (a different hex, an empty slot: reference dropped, colour kept, no entry, not modified), `unreadable_backgrounds_read_as_the_default` (a page `#f2f2f2` with no reference reads as `None` at open), `a_background_that_references_a_grey_slot_is_kept` (slot 1 `#f2f2f2`, the page `#f2f2f2` with reference 1: kept). Run `cargo test -p board-core --test page_background open`; expected failure: the mismatching reference kept, `#f2f2f2` kept as `Some` (assertion).
+- [x] 6.2 Implement design D4 (open) in the open normalization of the core (the pass of `document-colors` D9). Verify the command of 6.1, `npm run test:core`, `cargo test -p board-core --test pages_open`, `npm run lint:rust`, `npm run build:core`.
 
 ## 7. Page: pure parts (Vitest)
 
