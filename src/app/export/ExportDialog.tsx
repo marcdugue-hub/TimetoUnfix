@@ -8,6 +8,7 @@ import {
 import type { Key } from '../../i18n'
 import { useTooltip } from '../Tooltip'
 import type { Choices, DialogChoices, DialogFormat } from './choices'
+import { givesNoFile } from './scope'
 import { checkSize, pixelSize, SCALES } from './size'
 
 /**
@@ -178,6 +179,8 @@ export function ExportDialog({
 			setFrameId(info.selectedFrame ?? info.frames[0]?.id ?? null)
 	}
 	const tooLarge = choices.format === 'png' && size !== null && checkSize(size) === 'tooLarge'
+	// The whole drawing of an empty page alone gives no file (change `export-empty-page`, D3).
+	const noFile = givesNoFile({ box, scope, allPages, format: choices.format })
 
 	const change = (patch: Partial<DialogChoices>) => {
 		if (patch.format !== undefined || patch.scale !== undefined) setPageTooLarge(null)
@@ -194,7 +197,7 @@ export function ExportDialog({
 	const close = () => dialog.current?.close()
 
 	const confirm = async () => {
-		if (busy || tooLarge || pageTooLarge !== null) return
+		if (busy || noFile || tooLarge || pageTooLarge !== null) return
 		setBusy(true)
 		const chosen: ExportScope =
 			scope === 'frame' && chosenFrame
@@ -377,6 +380,11 @@ export function ExportDialog({
 						{sizeText(t('export.size'), size.w, size.h)}
 					</p>
 				)}
+				{noFile && (
+					<p className="export-message" role="alert" data-testid="export-empty-message">
+						{t('toolbar.exportEmpty')}
+					</p>
+				)}
 				{tooLarge && (
 					<p className="export-message" role="alert" data-testid="export-message">
 						{t('export.tooLarge')}
@@ -402,7 +410,7 @@ export function ExportDialog({
 					type="button"
 					className="export-action export-confirm"
 					data-testid="export-confirm"
-					disabled={busy || tooLarge || pageTooLarge !== null}
+					disabled={busy || noFile || tooLarge || pageTooLarge !== null}
 					onClick={() => void confirm()}
 				>
 					{t('export.confirm')}

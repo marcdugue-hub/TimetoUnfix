@@ -66,12 +66,12 @@ Before the first Red command, run `npm run build:core`. A Playwright command tha
   - "A page of frames only exports one of its frames".
 
   Run `npx playwright test e2e/export-pages.spec.ts --project=chromium -g "The dialog opens on an empty page|Unchecking All pages brings the message back|The empty page message follows the language|A page of frames only exports one of its frames"`. Expected failure: a timeout waiting for `getByTestId('export-empty-message')`, which does not exist yet. Commit alone.
-- [ ] 5.2 Write the failing tests for the desktop app:
+- [x] 5.2 Write the failing tests for the desktop app:
   - in `e2e-desktop/export-pdf.spec.ts`, describe "The Export dialog opened on an empty page exports the other pages": "Desktop: a PDF of the empty page exports nothing";
   - in `e2e-desktop/export.spec.ts`, describe "The File menu opens the Export dialog": "The menu entry on an empty page opens the dialog".
 
   Run `npm run build && npm run build:electron && npx playwright test -c playwright.desktop.config.ts e2e-desktop/export-pdf.spec.ts e2e-desktop/export.spec.ts -g "PDF of the empty page exports nothing|menu entry on an empty page"`. Expected failure: a timeout waiting for `getByTestId('export-empty-message')`. Commit alone.
-- [ ] 5.3 Before implementing, verify the touchy menu path. Run the 5.2 command and check that the menu test reaches the dialog and fails on the message only, not on the dialog: that shows that the shell needs no code (design D5). If the dialog does not open from the menu, stop and record the cause in design.md before any shell change.
+- [x] 5.3 Before implementing, verify the touchy menu path. Run the 5.2 command and check that the menu test reaches the dialog and fails on the message only, not on the dialog: that shows that the shell needs no code (design D5). If the dialog does not open from the menu, stop and record the cause in design.md before any shell change.
 - [ ] 5.4 Implement it in `ExportDialog.tsx` (design D3, D4):
   - the message `p.export-message` with `role="alert"` and `data-testid="export-empty-message"`, text `t('toolbar.exportEmpty')`, shown while `givesNoFile` holds;
   - the Export button of the dialog disabled on the same condition;
