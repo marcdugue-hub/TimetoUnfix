@@ -12,6 +12,7 @@ import {
 	createShape,
 	currentPage,
 	decodePng,
+	deletePage,
 	editingId,
 	exportAs,
 	exportButton,
@@ -32,6 +33,7 @@ import {
 	openEditor,
 	openExport,
 	openFile,
+	paged,
 	pagesNamed,
 	postIt,
 	pressBehaviorSwitch,
@@ -40,6 +42,7 @@ import {
 	readDocument,
 	readHistory,
 	readShapes,
+	redo,
 	scaleGroup,
 	scaleOption,
 	scopeOption,
@@ -62,7 +65,7 @@ test.beforeEach(async ({ page }) => {
 	await openEditor(page)
 })
 
-test.describe('The Export button and its shortcut open the Export dialog', () => {
+test.describe('The Export button and its shortcut open the Export dialog from any page', () => {
 	test('The Export button sits between Properties and Help and opens the dialog', async ({
 		page,
 	}) => {
@@ -111,20 +114,6 @@ test.describe('The Export button and its shortcut open the Export dialog', () =>
 		await expect(exportDialog(page)).toHaveCount(0)
 	})
 
-	test('A page of frames only disables the button', async ({ page }) => {
-		await seed(page, {
-			shapes: [
-				frame({ id: 'F1', x: 0, y: 0, name: 'Intro' }),
-				frame({ id: 'F2', x: 2000, y: 0, name: 'Detail' }),
-			],
-		})
-		await expect(exportButton(page)).toBeDisabled()
-		await exportButton(page).hover()
-		await expect(page.getByRole('tooltip')).toHaveText('Nothing to export')
-		await exportShortcut(page)
-		await expect(exportDialog(page)).toHaveCount(0)
-	})
-
 	test('The button is enabled with the first shape', async ({ page }) => {
 		await expect(exportButton(page)).toBeDisabled()
 		await createShape(page, 'crewBar', { x: 400, y: 300 })
@@ -133,19 +122,62 @@ test.describe('The Export button and its shortcut open the Export dialog', () =>
 		await expect(exportButton(page)).toBeDisabled()
 	})
 
-	test('An empty page disables the button', async ({ page }) => {
+	test('An empty page keeps the button enabled', async ({ page }) => {
 		await seed(page, { shapes: [bar('A', undefined, 100, 200, 300, 44)] })
 		await expect(exportButton(page)).toBeEnabled()
 		const first = await currentPage(page)
 		await createPage(page)
-		expect(await currentPage(page)).not.toBe(first)
-		await expect(exportButton(page)).toBeDisabled()
-		await exportButton(page).hover()
-		await expect(page.getByRole('tooltip')).toHaveText('Nothing to export')
-		await exportShortcut(page)
-		await expect(exportDialog(page)).toHaveCount(0)
-		await switchPage(page, first)
+		const second = await currentPage(page)
+		expect(second).not.toBe(first)
+		expect(await readShapes(page)).toEqual([])
 		await expect(exportButton(page)).toBeEnabled()
+		await exportButton(page).hover()
+		await expect(page.getByRole('tooltip')).toBeVisible()
+		await expect(page.getByRole('tooltip')).not.toHaveText('Nothing to export')
+		await exportShortcut(page)
+		await expect(exportDialog(page)).toBeVisible()
+		expect(await currentPage(page)).toBe(second)
+	})
+
+	test('Every page empty disables the button', async ({ page }) => {
+		await seed(
+			page,
+			paged(
+				[
+					frame({ id: 'F1', x: 0, y: 0, name: 'Intro' }),
+					frame({ id: 'F2', x: 2000, y: 0, name: 'Detail' }),
+				],
+				[{ id: 'p2', name: 'Page 2', shapes: [] }],
+			),
+		)
+		await switchPage(page, 'p2')
+		for (const id of ['p2', 'page-0']) {
+			await switchPage(page, id)
+			expect(await currentPage(page)).toBe(id)
+			await expect(exportButton(page)).toBeDisabled()
+			await exportButton(page).hover()
+			await expect(page.getByRole('tooltip')).toHaveText('Nothing to export')
+			await exportShortcut(page)
+			await expect(exportDialog(page)).toHaveCount(0)
+			// Move the pointer away so that the tooltip of the next page is shown afresh.
+			await page.mouse.move(600, 500)
+		}
+	})
+
+	test('Deleting the last page that holds a shape disables the button', async ({ page }) => {
+		await seed(page, pagesNamed(['A', 'B'], [[bar('A1', undefined, 100, 200, 300, 44)], []]))
+		await switchPage(page, 'p2')
+		expect(await currentPage(page)).toBe('p2')
+		await expect(exportButton(page)).toBeEnabled()
+		await deletePage(page, 'p1')
+		expect((await readDocument(page)).pages?.map((p) => p.id)).toEqual(['p2'])
+		await expect(exportButton(page)).toBeDisabled()
+		await undo(page)
+		expect((await readDocument(page)).pages?.map((p) => p.id)).toEqual(['p1', 'p2'])
+		await expect(exportButton(page)).toBeEnabled()
+		await redo(page)
+		expect((await readDocument(page)).pages?.map((p) => p.id)).toEqual(['p2'])
+		await expect(exportButton(page)).toBeDisabled()
 	})
 
 	test('Escape closes the dialog and writes nothing', async ({ page }) => {

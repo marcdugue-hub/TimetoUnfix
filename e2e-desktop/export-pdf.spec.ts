@@ -7,6 +7,7 @@ import {
 	bar,
 	chooseFrameRatio,
 	click,
+	currentPage,
 	fixture,
 	frame,
 	freeText,
@@ -832,5 +833,68 @@ test.describe(SEQUENCE, () => {
 			.toEqual(['A', 'B', 'C'])
 		const pdf = await exportedPdf(s, { scope: 'presentation' })
 		expect(wordsOfPages(pdf, ['One', 'Two', 'Three'])).toEqual([['One'], ['Two'], ['Three']])
+	})
+})
+
+const EMPTY_PAGE = 'The Export dialog opened on an empty page exports the other pages'
+
+test.describe(EMPTY_PAGE, () => {
+	/** The message the dialog shows while its choices give no file (change `export-empty-page`). */
+	const emptyMessage = (page: Page) => page.getByTestId('export-empty-message')
+
+	test('Desktop: a PDF of the empty page exports nothing', async ({ start }) => {
+		const s = await start()
+		await seed(s.page, pagesNamed(['A', 'B'], [[bar('C', undefined, 100, 200, 300, 44)], []]))
+		await switchPage(s.page, 'p2')
+		expect(await currentPage(s.page)).toBe('p2')
+		await s.dialogs.answerSave(join(s.dialogs.dir, 'out.pdf'))
+		await openExportDialog(s.page)
+		await pdfOption(s.page).check()
+		await expect(allPages(s.page)).not.toBeChecked()
+		await expect(allPages(s.page)).toBeDisabled()
+		await expect(presentationOption(s.page)).toBeDisabled()
+		await expect(emptyMessage(s.page)).toHaveText('Nothing to export')
+		await expect(s.page.getByTestId('export-confirm')).toBeDisabled()
+		await s.page.getByTestId('export-confirm').click({ force: true })
+		await s.page.waitForTimeout(500)
+		expect(await s.dialogs.saveCalls()).toEqual([])
+		expect(await readdir(s.dialogs.dir)).toEqual([])
+		await expect(s.page.getByTestId('export-dialog')).toBeVisible()
+	})
+
+	test('Desktop: the presentation is exported from an empty page', async ({ start }) => {
+		const s = await start()
+		await seed(
+			s.page,
+			pagesNamed(
+				['One', 'Two'],
+				[
+					[
+						frame({ id: 'A', x: 0, y: 0, name: 'A' }),
+						frame({ id: 'B', x: 2000, y: 0, name: 'B' }),
+						postIt('P1', 100, 100, 200, 200, 'One'),
+						postIt('P2', 2100, 100, 200, 200, 'Two'),
+					],
+					[],
+				],
+			),
+		)
+		await switchPage(s.page, 'p2')
+		expect(await currentPage(s.page)).toBe('p2')
+		const path = join(s.dialogs.dir, 'out.pdf')
+		await s.dialogs.answerSave(path)
+		await openExportDialog(s.page)
+		await pdfOption(s.page).check()
+		await presentationOption(s.page).check()
+		await expect(emptyMessage(s.page)).toHaveCount(0)
+		await expect(s.page.getByTestId('export-confirm')).toBeEnabled()
+		await s.page.getByTestId('export-confirm').click()
+		await s.page.getByTestId('export-dialog').waitFor({ state: 'hidden' })
+		await expect.poll(async () => (await readdir(s.dialogs.dir)).includes('out.pdf')).toBe(true)
+		const pdf = await pdfAt(path)
+		expect(pdf.pages).toHaveLength(2)
+		for (const page of pdf.pages) expectSize(page, 960, 540)
+		expect(wordsOfPages(pdf, ['One', 'Two'])).toEqual([['One'], ['Two']])
+		expect(await currentPage(s.page)).toBe('p2')
 	})
 })

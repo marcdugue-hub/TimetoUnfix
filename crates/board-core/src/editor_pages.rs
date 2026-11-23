@@ -35,6 +35,15 @@ impl Editor {
             .collect()
     }
 
+    /// Some page holds a shape other than frames, the current page or a parked one
+    /// (`export-empty-page`, design D1): the rule of the Export button. An unknown kind counts as a
+    /// shape, as it is kept in the document. The scan stops at the first such shape.
+    pub(super) fn exportable(&self) -> bool {
+        self.doc
+            .all_shapes()
+            .any(|s| board_model::definition(&s.kind).is_none_or(|d| d.frame.is_none()))
+    }
+
     /// The id of the current page.
     pub(super) fn current_page_id(&self) -> PageId {
         self.doc.pages[self.doc.current_page].id.clone()

@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import type { Document } from '../src/core-pkg/board'
 import {
 	allPagesCheckbox,
 	bar,
@@ -6,21 +7,27 @@ import {
 	buildTtufxV2,
 	click,
 	confirmExportAll,
+	createPage,
 	createShape,
 	currentPage,
 	drawnOrder,
 	type ExportChoices,
+	exportButton,
+	exportCancel,
 	exportConfirm,
 	exportDialog,
 	exportMessage,
+	exportSize,
 	formatOption,
 	frame,
 	NO_SHADOWS,
 	openEditor,
 	openExport,
 	openFile,
+	PNG_SIGNATURE,
 	pageControl,
 	paged,
+	pageIds,
 	pagesNamed,
 	pixelsOf,
 	pngSize,
@@ -30,6 +37,7 @@ import {
 	readShapes,
 	redo,
 	scaleOption,
+	scopeOption,
 	seed,
 	selectedIds,
 	setExportChoices,
@@ -457,5 +465,172 @@ test.describe('A page too large for a PNG stops the export of all pages', () => 
 		await expect(page.getByRole('alert')).toHaveCount(0)
 		const files = await confirmExportAll(page, 2)
 		expect(files.map((f) => f.name)).toEqual(['TimeToUnfix-Small.svg', 'TimeToUnfix-Wide.svg'])
+	})
+})
+
+test.describe('The Export dialog opened on an empty page exports the other pages', () => {
+	/** The message the dialog shows while its choices give no file (change `export-empty-page`). */
+	const emptyMessage = (page: Page) => page.getByTestId('export-empty-message')
+
+	/** The pages "A" with a Crew bar and "B" with no shape, "B" current. */
+	const onEmptyPage = async (page: Page, rest: Partial<Document> = {}) => {
+		await seed(page, { ...pagesNamed(['A', 'B'], [[crewBar('A1', 100, 200)], []]), ...rest })
+		await switchPage(page, 'p2')
+		expect(await readShapes(page)).toEqual([])
+	}
+
+	test('The dialog opens on an empty page and says there is nothing to export', async ({
+		page,
+	}) => {
+		await onEmptyPage(page)
+		const downloads: string[] = []
+		page.on('download', (d) => downloads.push(d.suggestedFilename()))
+		await exportButton(page).click()
+		await expect(exportDialog(page)).toBeVisible()
+		await expect(scopeOption(page, 'page')).toBeChecked()
+		await expect(allPagesCheckbox(page)).not.toBeChecked()
+		await expect(allPagesCheckbox(page)).toBeEnabled()
+		await expect(emptyMessage(page)).toHaveText('Nothing to export')
+		await expect(emptyMessage(page)).toHaveAttribute('role', 'alert')
+		await expect(exportConfirm(page)).toBeDisabled()
+		await exportConfirm(page).click({ force: true })
+		await page.keyboard.press('Enter')
+		await page.waitForTimeout(500)
+		expect(downloads).toEqual([])
+		await expect(exportDialog(page)).toBeVisible()
+		await formatOption(page, 'png').check()
+		await expect(exportSize(page)).toHaveCount(0)
+		await expect(emptyMessage(page)).toHaveText('Nothing to export')
+		await expect(exportConfirm(page)).toBeDisabled()
+		expect(await currentPage(page)).toBe('p2')
+	})
+
+	test('Unchecking All pages brings the message back', async ({ page }) => {
+		await onEmptyPage(page)
+		await openExport(page)
+		await expect(emptyMessage(page)).toBeVisible()
+		await allPagesCheckbox(page).check()
+		await expect(emptyMessage(page)).toHaveCount(0)
+		await expect(exportConfirm(page)).toBeEnabled()
+		await allPagesCheckbox(page).uncheck()
+		await expect(emptyMessage(page)).toHaveText('Nothing to export')
+		await expect(exportConfirm(page)).toBeDisabled()
+	})
+
+	test('The empty page message follows the language', async ({ page }) => {
+		await onEmptyPage(page, { language: 'fr' })
+		await exportButton(page).click()
+		await expect(emptyMessage(page)).toHaveText('Rien à exporter')
+		await exportCancel(page).click()
+		await expect(exportDialog(page)).toBeHidden()
+		await onEmptyPage(page, { language: 'en' })
+		await exportButton(page).click()
+		await expect(emptyMessage(page)).toHaveText('Nothing to export')
+	})
+
+	test('A page of frames only exports one of its frames', async ({ page }) => {
+		await seed(
+			page,
+			pagesNamed(
+				['A', 'B'],
+				[
+					[crewBar('A1', 100, 200)],
+					[frame({ id: 'F', x: 0, y: 0, w: 1280, h: 720, name: 'Intro' })],
+				],
+			),
+		)
+		await setProperties(page, { title: 'Plan' })
+		await switchPage(page, 'p2')
+		await openExport(page)
+		await expect(emptyMessage(page)).toHaveText('Nothing to export')
+		await expect(exportConfirm(page)).toBeDisabled()
+		await scopeOption(page, 'frame').check()
+		await expect(emptyMessage(page)).toHaveCount(0)
+		await expect(exportConfirm(page)).toBeEnabled()
+		await setExportChoices(page, { format: 'svg' })
+		const files = await confirmExportAll(page, 1)
+		expect(files.map((f) => f.name)).toEqual(['Plan-Intro.svg'])
+		const text = textOf(files, 0)
+		expect((await svgFacts(page, text)).viewBox).toBe('0 0 1280 720')
+		expect(await svgQuery(page, text, '[data-shape-id]')).toHaveLength(0)
+		expect(text).not.toContain('stroke-dasharray="6 4"')
+		expect(text).not.toContain('Intro')
+	})
+
+	test('All pages from an empty page gives the files of the other pages', async ({ page }) => {
+		await seed(
+			page,
+			pagesNamed(
+				['A', 'B', 'C'],
+				[
+					[{ id: 'G', kind: 'crewGovernance', x: 0, y: 0, w: 452, h: 44 }],
+					[],
+					[{ id: 'F', kind: 'forumMarket', x: 0, y: 0, w: 300, h: 300 }],
+				],
+			),
+		)
+		await setProperties(page, { title: 'Plan' })
+		await switchPage(page, 'p2')
+		expect(await readShapes(page)).toEqual([])
+		await openExport(page)
+		await setExportChoices(page, { format: 'svg' })
+		await allPagesCheckbox(page).check()
+		await expect(emptyMessage(page)).toHaveCount(0)
+		await expect(exportConfirm(page)).toBeEnabled()
+		const files = await confirmExportAll(page, 2)
+		expect(files.map((f) => f.name)).toEqual(['Plan-A.svg', 'Plan-C.svg'])
+		const first = textOf(files, 0)
+		const second = textOf(files, 1)
+		expect(await svgQuery(page, first, '[data-shape-id="G"] [fill="#5abdfa"]')).not.toHaveLength(0)
+		expect(await svgQuery(page, first, '[data-kind="forumMarket"]')).toHaveLength(0)
+		expect(
+			await svgQuery(page, second, '[data-shape-id="F"][data-kind="forumMarket"]'),
+		).toHaveLength(1)
+		expect(await svgQuery(page, second, '[data-kind="crewGovernance"]')).toHaveLength(0)
+		expect(await currentPage(page)).toBe('p2')
+		await expect(pageControl(page)).toContainText('B')
+	})
+
+	test('All pages as PNG from an empty page', async ({ page }) => {
+		await seed(page, {
+			...pagesNamed(['A', 'B', 'C'], [[crewBar('A1', 100, 200)], [crewBar('B1', 0, 0)], []]),
+			settings: NO_SHADOWS,
+		})
+		await setProperties(page, { title: 'Plan' })
+		await switchPage(page, 'p3')
+		expect(await readShapes(page)).toEqual([])
+		await openExport(page)
+		await allPagesCheckbox(page).check()
+		await setExportChoices(page, { format: 'png', scale: 2 })
+		const files = await confirmExportAll(page, 2)
+		expect(files.map((f) => f.name)).toEqual(['Plan-A.png', 'Plan-B.png'])
+		for (const file of files) {
+			expect([...file.bytes.slice(0, 8)]).toEqual(PNG_SIGNATURE)
+			// The box of each page is its Crew bar of 300 by 44 with the margin of 32: 364 by 108.
+			expect(pngSize(file.bytes)).toEqual({ w: 728, h: 216 })
+		}
+		expect(await currentPage(page)).toBe('p3')
+	})
+
+	test('Exporting from an empty page is not an undo step', async ({ page }) => {
+		await createShape(page, 'crewBar', { x: 500, y: 400 })
+		expect(await readShapes(page)).toHaveLength(1)
+		const first = await currentPage(page)
+		await createPage(page)
+		const second = await currentPage(page)
+		expect(second).not.toBe(first)
+		expect(await readShapes(page)).toEqual([])
+		const history = await readHistory(page)
+		const files = await exportAllPages(page, { format: 'svg' }, 1)
+		expect(files.map((f) => f.name)).toEqual(['TimeToUnfix-Page 1.svg'])
+		expect(await readHistory(page)).toEqual(history)
+		expect(await currentPage(page)).toBe(second)
+		await undo(page)
+		expect(await pageIds(page)).toEqual([first])
+		expect(await currentPage(page)).toBe(first)
+		expect(await readShapes(page)).toHaveLength(1)
+		await undo(page)
+		expect(await readShapes(page)).toEqual([])
+		expect(await readHistory(page)).toMatchObject({ undo: 0, redo: 2 })
 	})
 })

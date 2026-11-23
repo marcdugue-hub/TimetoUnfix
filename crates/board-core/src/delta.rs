@@ -310,4 +310,8 @@ pub struct Delta {
     /// The transition of the presentation, `"animated"` or `"cut"`, on every delta, like the
     /// switches.
     pub transition: String,
+    /// Some page of the document holds a shape other than frames, the current page or a parked
+    /// one (`export-empty-page`, design D1): the page enables the Export button, its key and the
+    /// menu entry with it. On every delta, like `pages`.
+    pub exportable: bool,
 }

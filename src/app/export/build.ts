@@ -95,7 +95,9 @@ function runOf(
  * when there is nothing to export (design D1). The bytes are built later by `buildFromSnapshot`.
  */
 export function snapshotExport(source: ExportSource, format: ExportFormat): ExportSnapshot | null {
-	const box = source.parts.length === 0 ? null : (source.box ?? exportBox(source.parts))
+	// A scope that sets its box (a frame) is exported even when it meets no shape: the background
+	// and the grid alone (change `export-empty-page`), as an empty slide is.
+	const box = source.box ?? (source.parts.length === 0 ? null : exportBox(source.parts))
 	if (!box) return null
 	const { assets } = source
 	const clip = source.clip ? { clip: source.clip } : {}

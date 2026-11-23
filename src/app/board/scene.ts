@@ -952,11 +952,6 @@ export class Scene {
 		return isMarker(this.definitions.get(s.kind), s.w, s.h) ? undefined : s.textBox
 	}
 
-	/** How many shapes are drawn: the document has no other (the export is disabled at none). */
-	shapeCount(): number {
-		return this.drawn.size
-	}
-
 	/**
 	 * The shapes as the export reads them (spec `export`, design D1 and D2): in paint order, the
 	 * box of what each group draws in document coordinates (a turned shape by its turned outline,

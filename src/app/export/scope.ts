@@ -1,4 +1,5 @@
 import { exportBox, MARGIN, type Rect } from './box'
+import type { DialogFormat } from './choices'
 
 /**
  * The scopes of an export (spec `export`, change `frames`, design D12): which drawn parts a file
@@ -74,4 +75,22 @@ export function frameParts<T extends ScopePart>(parts: readonly T[], frame: Rect
 /** The box of a Frame export: the rectangle of the frame, with no margin. */
 export function frameBox(frame: Rect): Rect {
 	return { x: frame.x, y: frame.y, w: frame.w, h: frame.h }
+}
+
+/** What the dialog chooses, as the rule of an empty page reads it. */
+export interface FileChoice {
+	/** The box of the whole drawing of the displayed page, null when it holds no shape but frames. */
+	box: { w: number; h: number } | null
+	scope: 'page' | 'selection' | 'frame' | 'presentation'
+	allPages: boolean
+	format: DialogFormat
+}
+
+/**
+ * Whether the choices of the dialog give no file (change `export-empty-page`, design D3): the
+ * whole drawing of an empty page, alone.
+ */
+export function givesNoFile({ box, scope, allPages, format }: FileChoice): boolean {
+	const every = allPages && format !== 'pdf'
+	return scope === 'page' && box === null && !every
 }
