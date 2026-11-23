@@ -3,6 +3,7 @@
 
 use super::{Editor, Gesture};
 use crate::delta::{Camera, PageInfo};
+use crate::document_colors::chosen_hex;
 use crate::history::{Entry, Op, PageBackground};
 use crate::ids::{issue_group_id, issue_id, issue_page_id};
 use crate::pages::clean_page_name;
@@ -92,15 +93,16 @@ impl Editor {
     }
 
     /// `setPageBackground` (spec `pages`, change `page-background`, design D2).
-    /// The color is a hex `#rrggbb` (read in lower case) or none for the default; the board grey
-    /// without a slot is the default. An unknown page, an invalid hex and the background the page
+    /// With a slot, the hex of that slot and a reference to it; otherwise the color is a hex
+    /// `#rrggbb` (read in lower case) or none for the default, and the board grey without a slot
+    /// is the default. An empty slot changes nothing. An unknown page, an invalid hex and the background the page
     /// already has change nothing. One step that belongs to the page it changes (design D3).
     /// Ignored during a gesture.
     pub(super) fn set_page_background(
         &mut self,
         page: &str,
         color: Option<&str>,
-        _slot: Option<u8>,
+        slot: Option<u8>,
     ) {
         if !matches!(self.gesture, Gesture::Idle) {
             return;
@@ -108,14 +110,26 @@ impl Editor {
         let Some(index) = self.page_index(page) else {
             return;
         };
-        let color = match color {
-            None => None,
-            Some(value) => match normalized_hex(value) {
-                Some(hex) => (hex != DEFAULT_PAGE_BACKGROUND).then_some(hex),
-                None => return,
-            },
+        // A slot gives its hex and its reference, kept even for the board grey; an empty slot
+        // changes nothing.
+        let after = if let Some(slot) = slot {
+            let Some(hex) = chosen_hex(&self.doc, slot) else {
+                return;
+            };
+            PageBackground {
+                color: Some(hex),
+                slot: Some(slot),
+            }
+        } else {
+            let color = match color {
+                None => None,
+                Some(value) => match normalized_hex(value) {
+                    Some(hex) => (hex != DEFAULT_PAGE_BACKGROUND).then_some(hex),
+                    None => return,
+                },
+            };
+            PageBackground { color, slot: None }
         };
-        let after = PageBackground { color, slot: None };
         let target = &mut self.doc.pages[index];
         let before = PageBackground::of(target);
         if before == after {
