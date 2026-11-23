@@ -101,3 +101,20 @@ pub fn keep_matching_refs(shape: &mut Shape, colors: &[DocumentColor]) {
         }
     }
 }
+
+/// The white the disc defaults to, which the reader of a shape reads as no colour.
+const WHITE: &str = "#ffffff";
+
+/// The references of a shape read from a file or a clipboard, settled against the slots of the
+/// document (design D9): a disc that references a white slot gets its white back, since the reader
+/// of the field reads a stored white as the default; then every reference its slot does not match
+/// is dropped, the colours kept.
+pub fn settle_refs(shape: &mut Shape, colors: &[DocumentColor]) {
+    if let Some(slot) = ColorField::IconFill.reference(shape)
+        && shape.icon_fill.is_none()
+        && slot_hex(colors, slot) == Some(WHITE)
+    {
+        shape.icon_fill = Some(WHITE.to_owned());
+    }
+    keep_matching_refs(shape, colors);
+}

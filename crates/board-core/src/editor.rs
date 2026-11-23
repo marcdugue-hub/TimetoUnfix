@@ -446,6 +446,16 @@ impl Editor {
             doc.pages[index].name = crate::pages::clean_page_name(name, index + 1);
         }
         doc.switch_to(0);
+        // Every reference is settled once against the slots, in memory, with no step (change
+        // `document-colors`, design D9).
+        let colors = doc.document_colors.clone();
+        for shape in doc
+            .shapes
+            .iter_mut()
+            .chain(doc.pages.iter_mut().flat_map(|p| p.shapes.iter_mut()))
+        {
+            crate::document_colors::settle_refs(shape, &colors);
+        }
         doc.stack = Some(board_model::STACK_FORMAT);
         self.replace_session(doc, assets);
         self.camera = Camera::default();
