@@ -45,7 +45,9 @@ It is a plain ZIP archive; you can open it with any archive tool.
   when they are known.
 - `document.json`: the `pages` of the document in order, each with its id, its name, its
   shapes in paint order (first is drawn first) and its groups when it has any (each shape
-  names the group it belongs to, a group may belong to another one of its page); then, once
+  names the group it belongs to, a group may belong to another one of its page), and its
+  `background` colour when it is not the default `#f2f2f2`, with `backgroundRef`, the slot
+  of the document colours it follows, when it follows one; then, once
   for the whole document, the settings, the counter that issues the ids of shapes, groups
   and pages, the list of assets, and the description, the language and the export choices
   when they are set, and the `presentation`, the ids of the frames of every page in the

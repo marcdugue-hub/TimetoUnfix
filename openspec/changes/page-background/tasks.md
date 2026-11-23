@@ -9,8 +9,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 2. Codec (document-file)
 
-- [ ] 2.1 Write the codec tests in `crates/board-file/tests/codec.rs` (doc: "The background color of a page travels in the file"): `the_background_is_written_in_the_page` (encode a document of two pages, one `#d6edfe`, one `#336699` referencing slot 2, then read `document.json` of the archive), `an_older_file_opens_with_the_default_background` (decode an archive whose pages hold neither member: every page `None`), `saving_backgrounds_is_repeatable` (two encodes at a fixed time, byte for byte). Run `cargo test -p board-file --test codec background`; expected: they pass after 1.2 (the codec writes the pages through serde): commit as guards with `Red: n/a (the model of 1.2 carries the members; guard of the codec path)`; a failure is fixed in 2.2.
-- [ ] 2.2 Implement whatever 2.1 shows missing in `crates/board-file` (expected: nothing; the `README.md` of the archive names the two members of a page). Verify the command of 2.1.
+- [x] 2.1 Write the codec tests in `crates/board-file/tests/codec.rs` (doc: "The background color of a page travels in the file"): `the_background_is_written_in_the_page` (encode a document of two pages, one `#d6edfe`, one `#336699` referencing slot 2, then read `document.json` of the archive), `an_older_file_opens_with_the_default_background` (decode an archive whose pages hold neither member: every page `None`), `saving_backgrounds_is_repeatable` (two encodes at a fixed time, byte for byte). Run `cargo test -p board-file --test codec background`; expected: they pass after 1.2 (the codec writes the pages through serde): commit as guards with `Red: n/a (the model of 1.2 carries the members; guard of the codec path)`; a failure is fixed in 2.2.
+- [x] 2.2 Implement whatever 2.1 shows missing in `crates/board-file` (expected: nothing; the `README.md` of the archive names the two members of a page). Verify the command of 2.1.
 
 ## 3. Core: setting a background is one step (pages: "Setting the background color of a page from its menu"; undo-redo)
 
