@@ -89,4 +89,4 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 ## 13. Decision record and full checks
 
 - [x] 13.1 Write `docs/decisions/NNNN-document-colors.md` (the next free number, 0084 at the start of the batch: check `docs/decisions/README.md`) with design D1 to D9 and the doubt of D4, add its row to `docs/decisions/README.md`. Verify `npm run test:unit` (the doc guards) and that the README row links the file.
-- [ ] 13.2 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit` and the full `npm run test:e2e`, all green; `git status` shows no regenerated fixture under `crates/board-core/tests/fixtures/`. Desktop suite not required (the change is not touchy).
+- [x] 13.2 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit` and the full `npm run test:e2e`, all green; `git status` shows no regenerated fixture under `crates/board-core/tests/fixtures/`. Desktop suite not required (the change is not touchy).
