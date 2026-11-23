@@ -405,7 +405,7 @@ impl Editor {
             }
             // A reference is kept only when the slot of this document holds the hex of its field,
             // so that a paste never recolours (change `document-colors`, design D8).
-            crate::document_colors::keep_matching_refs(copy, &self.doc.document_colors);
+            crate::document_colors::settle_refs(copy, &self.doc.document_colors);
         }
 
         // 2. Where the anchor puts the group.
