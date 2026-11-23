@@ -127,6 +127,7 @@ import {
 	wheel,
 	words,
 } from './helpers'
+import { expectSlots, setDocumentColors } from './helpers/document-colors'
 
 const LATER = '2026-04-02T11:30:00Z'
 /** How the page writes a time: ISO 8601, UTC, with milliseconds. */
@@ -3973,5 +3974,173 @@ test.describe('The order of the slides and the transition travel in the file', (
 		expect(await currentPage(page)).toBe('p2')
 		const second = (await saveFile(page)).bytes
 		expect(Buffer.from(first).equals(Buffer.from(second))).toBe(true)
+	})
+})
+
+test.describe('The document colors and their references travel in the file', () => {
+	test.beforeEach(async ({ page }) => {
+		await fresh(page)
+	})
+
+	/** Selects the shape `id` by a press on its centre. */
+	async function selectShape(page: Page, id: string): Promise<void> {
+		const s = await readShape(page, id)
+		await click(page, { x: s.x + s.w / 2, y: s.y + s.h / 2 })
+		expect(await selectedIds(page)).toEqual([id])
+	}
+
+	/** Opens the picker `trigger` of the selection and presses the swatch of `slot`. */
+	async function chooseSlot(page: Page, trigger: string, slot: number): Promise<void> {
+		await page.getByTestId(trigger).click()
+		await page.getByTestId(`doc-color-${slot}`).click()
+		await expect(page.getByTestId('color-palette')).toHaveCount(0)
+	}
+
+	const rgb = (hex: string) => {
+		const v = hex.replace('#', '')
+		const [r, g, b] = [0, 2, 4].map((i) => Number.parseInt(v.slice(i, i + 2), 16))
+		return `rgb(${r}, ${g}, ${b})`
+	}
+
+	test('Save and open keep the slots and the references', async ({ page }) => {
+		await seed(page, {
+			shapes: [postIt('P', 100, 100, 200, 200, 'Plan'), box160('R', 500, 100)],
+		})
+		await setDocumentColors(page, [
+			{ slot: 1, hex: '#0a7f5c', name: 'Brand' },
+			{ slot: 4, hex: '#c0392b' },
+		])
+		await selectShape(page, 'P')
+		await chooseSlot(page, 'text-color', 1)
+		await selectShape(page, 'R')
+		await chooseSlot(page, 'shape-stroke', 4)
+		const opened = await openFile(page, (await saveFile(page)).bytes)
+		await openProperties(opened)
+		await expectSlots(opened, { 1: { hex: '#0a7f5c', name: 'Brand' }, 4: { hex: '#c0392b' } })
+		await pressEscape(opened)
+		await expect.poll(() => textColorOf(opened, 'P')).toBe(rgb('#0a7f5c'))
+		await expect(part(opened, 'R', 'body')).toHaveAttribute('stroke', '#c0392b')
+		await setDocumentColors(opened, [{ slot: 1, hex: '#aa3300' }])
+		await expect.poll(() => textColorOf(opened, 'P')).toBe(rgb('#aa3300'))
+	})
+
+	test('The slots and the references are written in document.json', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200, 'Plan')] })
+		await setDocumentColors(page, [
+			{ slot: 4, hex: '#c0392b' },
+			{ slot: 1, hex: '#0a7f5c', name: 'Brand' },
+		])
+		await selectShape(page, 'P')
+		await chooseSlot(page, 'text-color', 1)
+		const { document } = readTtufx((await saveFile(page)).bytes)
+		expect(document.documentColors).toEqual([
+			{ slot: 1, hex: '#0a7f5c', name: 'Brand' },
+			{ slot: 4, hex: '#c0392b' },
+		])
+		const note = document.shapes.find((s) => s.id === 'P')
+		expect(note).toMatchObject({ textColor: '#0a7f5c', colorRefs: { textColor: 1 } })
+	})
+
+	test('A document with no document color writes no field', async ({ page }) => {
+		await seed(page, { shapes: [box160('R', 500, 100)] })
+		await selectShape(page, 'R')
+		await page.getByTestId('shape-stroke').click()
+		await page.getByTestId('color-bf3a39').click()
+		const { document } = readTtufx((await saveFile(page)).bytes)
+		expect(document).not.toHaveProperty('documentColors')
+		expect(document.shapes[0]).toMatchObject({ stroke: '#bf3a39' })
+		expect(document.shapes[0]).not.toHaveProperty('colorRefs')
+	})
+
+	test('An older file opens with empty slots', async ({ page }) => {
+		const opened = await openFile(
+			page,
+			buildTtufx({ document: { shapes: [postIt('P', 100, 100, 200, 200, 'Plan')] } }),
+		)
+		await openProperties(opened)
+		await expectSlots(opened, {})
+		await pressEscape(opened)
+		await selectShape(opened, 'P')
+		await opened.getByTestId('text-color').click()
+		await expect(opened.getByTestId('color-palette')).toBeVisible()
+		await expect(opened.locator('[data-testid^="doc-color-"]')).toHaveCount(0)
+		await pressEscape(opened)
+		const { document } = readTtufx((await saveFile(opened)).bytes)
+		expect(document).not.toHaveProperty('documentColors')
+	})
+
+	test('Unreadable document colors are dropped', async ({ page }) => {
+		const opened = await openFile(
+			page,
+			buildTtufx({
+				document: JSON.stringify({
+					shapes: [
+						{
+							...postIt('P', 100, 100, 200, 200, 'Plan'),
+							textColor: '#abcdef',
+							colorRefs: { textColor: 9 },
+						},
+					],
+					documentColors: [
+						{ slot: 7, hex: '#112233' },
+						{ slot: 2, hex: 'blue' },
+						{ slot: 3, hex: '#ABCDEF' },
+						{ slot: 3, hex: '#000000' },
+					],
+				}),
+			}),
+		)
+		await expect(alert(opened)).toHaveCount(0)
+		await openProperties(opened)
+		await expectSlots(opened, { 3: { hex: '#abcdef' } })
+		await pressEscape(opened)
+		expect(await readShape(opened, 'P')).not.toHaveProperty('colorRefs')
+		expect(await opened.title()).toBe('TimeToUnfix')
+	})
+
+	test('A reference that does not match its slot is dropped on open', async ({ page }) => {
+		const opened = await openFile(
+			page,
+			buildTtufx({
+				document: {
+					shapes: [
+						{
+							...postIt('P', 100, 100, 200, 200, 'Plan'),
+							textColor: '#aa3300',
+							colorRefs: { textColor: 2 },
+						},
+						{ ...box160('R', 500, 100), stroke: '#336699', colorRefs: { stroke: 5 } },
+					],
+					documentColors: [{ slot: 2, hex: '#336699' }],
+				},
+			}),
+		)
+		await expect.poll(() => textColorOf(opened, 'P')).toBe(rgb('#aa3300'))
+		expect((await readHistory(opened)).undo).toBe(0)
+		expect(await opened.title()).toBe('TimeToUnfix')
+		const { document } = readTtufx((await saveFile(opened)).bytes)
+		for (const s of document.shapes) expect(s, s.id).not.toHaveProperty('colorRefs')
+	})
+
+	test('Saving document colors is repeatable', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{
+					...postIt('P', 100, 100, 200, 200, 'Plan'),
+					textColor: '#0a7f5c',
+					colorRefs: { textColor: 1 },
+				},
+				{ ...box160('R', 500, 100), stroke: '#c0392b', colorRefs: { stroke: 4 } },
+				{ ...turf('T', 100, 500, 393, 112), iconFill: '#0a7f5c', colorRefs: { iconFill: 1 } },
+			],
+			documentColors: [
+				{ slot: 1, hex: '#0a7f5c', name: 'Brand' },
+				{ slot: 4, hex: '#c0392b' },
+			],
+		})
+		const first = await saveFile(page)
+		const second = await saveFile(page)
+		expect(Buffer.from(first.bytes).equals(Buffer.from(second.bytes))).toBe(true)
+		expect(readTtufx(first.bytes).document.documentColors).toHaveLength(2)
 	})
 })
