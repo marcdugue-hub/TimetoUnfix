@@ -1,11 +1,13 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import {
+	applyProperties,
 	backgroundDialog,
 	bar,
 	base,
 	boardBackground,
 	click,
+	colorClear,
 	currentPage,
 	drag,
 	editingId,
@@ -14,6 +16,7 @@ import {
 	openBackgroundDialog,
 	openEditor,
 	openPageList,
+	openProperties,
 	pageAction,
 	pageActionItem,
 	pageActions,
@@ -35,6 +38,7 @@ import {
 	postIt,
 	readCamera,
 	readDocument,
+	readDocumentColors,
 	readHistory,
 	readShape,
 	readShapes,
@@ -43,6 +47,7 @@ import {
 	selectedIds,
 	sendHostPayload,
 	sendStepPageCommand,
+	setDocumentColors,
 	switchPage,
 	toScreen,
 	undo,
@@ -1562,5 +1567,77 @@ test.describe('Setting the background color of a page from its menu', () => {
 		const at = await toScreen(page, { x: 110, y: 390 })
 		await page.mouse.click(at.x, at.y)
 		expect(await selectedIds(page)).toEqual([])
+	})
+})
+
+test.describe('A background chosen among the document colors follows its slot', () => {
+	test('Choosing a document color references its slot', async ({ page }) => {
+		await setDocumentColors(page, [{ slot: 2, hex: '#336699' }])
+		const dialog = await openBackgroundDialog(page, 'Page 1')
+		await dialog.getByTestId('doc-color-2').click()
+		await expect(dialog).toBeHidden()
+		await expect.poll(() => boardBackground(page)).toBe('#336699')
+		await openBackgroundDialog(page, 'Page 1')
+		await expect(dialog.getByTestId('doc-color-2')).toHaveAttribute('aria-pressed', 'true')
+		await expect(dialog.locator('[aria-pressed="true"]')).toHaveCount(1)
+	})
+
+	test('Changing the slot recolors the background of every page that references it', async ({
+		page,
+	}) => {
+		await seed(page, pagesNamed(['Page 1', 'Page 2']))
+		await setDocumentColors(page, [{ slot: 2, hex: '#336699' }])
+		for (const name of ['Page 1', 'Page 2']) {
+			const dialog = await openBackgroundDialog(page, name)
+			await dialog.getByTestId('doc-color-2').click()
+			await expect(dialog).toBeHidden()
+		}
+		await page.keyboard.press('Escape')
+		await setDocumentColors(page, [{ slot: 2, hex: '#aa3300' }])
+		await expect.poll(() => boardBackground(page)).toBe('#aa3300')
+		expect(await currentPage(page)).toBe('p1')
+		await switchPage(page, 'p2')
+		await expect.poll(() => boardBackground(page)).toBe('#aa3300')
+	})
+
+	test('Clearing the slot keeps the background', async ({ page }) => {
+		await setDocumentColors(page, [{ slot: 2, hex: '#336699' }])
+		const dialog = await openBackgroundDialog(page, 'Page 1')
+		await dialog.getByTestId('doc-color-2').click()
+		await expect(dialog).toBeHidden()
+		await page.keyboard.press('Escape')
+		await openProperties(page)
+		await colorClear(page, 2).click()
+		await applyProperties(page)
+		await expect.poll(() => boardBackground(page)).toBe('#336699')
+		await setDocumentColors(page, [{ slot: 2, hex: '#aa3300' }])
+		await expect.poll(async () => (await readDocumentColors(page)).length).toBe(1)
+		expect(await boardBackground(page)).toBe('#336699')
+	})
+
+	test('Another choice drops the reference', async ({ page }) => {
+		await setDocumentColors(page, [{ slot: 2, hex: '#336699' }])
+		let dialog = await openBackgroundDialog(page, 'Page 1')
+		await dialog.getByTestId('doc-color-2').click()
+		await expect(dialog).toBeHidden()
+		dialog = await openBackgroundDialog(page, 'Page 1')
+		await dialog.getByRole('button', { name: 'Light red', exact: true }).click()
+		await expect(dialog).toBeHidden()
+		await page.keyboard.press('Escape')
+		await setDocumentColors(page, [{ slot: 2, hex: '#aa3300' }])
+		await expect.poll(async () => (await readDocumentColors(page))[0]?.hex).toBe('#aa3300')
+		expect(await boardBackground(page)).toBe('#ffe2df')
+	})
+
+	test('A matching hex without a reference does not follow the slot', async ({ page }) => {
+		await setDocumentColors(page, [{ slot: 2, hex: '#336699' }])
+		const dialog = await openBackgroundDialog(page, 'Page 1')
+		await dialog.getByTestId('page-background-hex').fill('#336699')
+		await dialog.getByTestId('page-background-hex').press('Enter')
+		await expect(dialog).toBeHidden()
+		await page.keyboard.press('Escape')
+		await setDocumentColors(page, [{ slot: 2, hex: '#aa3300' }])
+		await expect.poll(async () => (await readDocumentColors(page))[0]?.hex).toBe('#aa3300')
+		expect(await boardBackground(page)).toBe('#336699')
 	})
 })

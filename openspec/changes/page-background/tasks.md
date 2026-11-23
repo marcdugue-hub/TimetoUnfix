@@ -62,8 +62,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 10. Document colors (pages: "A background chosen among the document colors follows its slot")
 
-- [ ] 10.1 Write the Playwright tests in `e2e/pages-ui.spec.ts`, `A background chosen among the document colors follows its slot › Choosing a document color references its slot`, `› Changing the slot recolors the background of every page that references it`, `› Clearing the slot keeps the background`, `› Another choice drops the reference`, `› A matching hex without a reference does not follow the slot` (slots filled in the Properties dialog). Run `npx playwright test e2e/pages-ui.spec.ts --project=chromium -g "follows its slot"`; expected failure: the swatch of slot 2 not pressed when the dialog reopens, if 9.3 left `markedSlot` out (assertion); the scenarios that the core of groups 3 and 5 already drives may pass (say which on the `Red:` line).
-- [ ] 10.2 Implement whatever 10.1 shows missing (the pressed swatch of the slot from `PageInfo.backgroundSlot`, the slot sent with the choice). Verify the command of 10.1.
+- [x] 10.1 Write the Playwright tests in `e2e/pages-ui.spec.ts`, `A background chosen among the document colors follows its slot › Choosing a document color references its slot`, `› Changing the slot recolors the background of every page that references it`, `› Clearing the slot keeps the background`, `› Another choice drops the reference`, `› A matching hex without a reference does not follow the slot` (slots filled in the Properties dialog). Run `npx playwright test e2e/pages-ui.spec.ts --project=chromium -g "follows its slot"`; expected failure: the swatch of slot 2 not pressed when the dialog reopens, if 9.3 left `markedSlot` out (assertion); the scenarios that the core of groups 3 and 5 already drives may pass (say which on the `Red:` line).
+- [x] 10.2 Implement whatever 10.1 shows missing (the pressed swatch of the slot from `PageInfo.backgroundSlot`, the slot sent with the choice). Verify the command of 10.1.
 
 ## 11. Export (export: "The Background of a file is the background color of its page")
 
