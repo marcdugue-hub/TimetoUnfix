@@ -202,6 +202,7 @@ export const fr: Record<Key, string> = {
 	'font.lora': 'Lora',
 	'font.caveat': 'Caveat',
 	'font.jetBrainsMono': 'JetBrains Mono',
+	'color.documentColors': 'Couleurs du document',
 	'color.automatic': 'Automatique',
 	'color.black': 'Noir',
 	'color.grey': 'Gris',

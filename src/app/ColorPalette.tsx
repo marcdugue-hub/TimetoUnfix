@@ -50,6 +50,12 @@ interface Props {
 	 * colour is the marked one.
 	 */
 	marked?: string | null
+	/** The filled slots of the document colours (stub). */
+	documentColors?: readonly { slot: number; hex: string; name?: string }[]
+	/** The slot the field references (stub). */
+	markedSlot?: number | null
+	/** Called with the slot of a chosen document colour (stub). */
+	onChooseSlot?: (slot: number) => void
 }
 
 /** Side of a swatch and of the trigger's disc, in screen pixels. */

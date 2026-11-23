@@ -199,6 +199,7 @@ export const en = {
 	'font.lora': 'Lora',
 	'font.caveat': 'Caveat',
 	'font.jetBrainsMono': 'JetBrains Mono',
+	'color.documentColors': 'Document colors',
 	'color.automatic': 'Automatic',
 	'color.black': 'Black',
 	'color.grey': 'Grey',
