@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import {
 	bar,
 	base,
+	boardBackground,
 	boardChildren,
 	click,
 	copyShortcut,
@@ -11,6 +12,7 @@ import {
 	gridIsBeforeShapes,
 	moveTo,
 	openEditor,
+	pagedWithBackgrounds,
 	pasteShortcut,
 	pixelAt,
 	postIt,
@@ -27,6 +29,7 @@ import {
 	seed,
 	selectedIds,
 	setCamera,
+	switchPage,
 	toScreen,
 	turf,
 	turnedBounds,
@@ -372,5 +375,34 @@ test.describe('The magnet gives the arrow keys their step', () => {
 		await click(page, { x: 150, y: 120 })
 		await page.keyboard.press('ArrowRight')
 		expect(await readShape(page, 'f')).toMatchObject({ x: 120, y: 100 })
+	})
+})
+
+test.describe('The color of the dots follows the background of the page', () => {
+	test('The default background gives the grey of the grid', async ({ page }) => {
+		await pressBehaviorSwitch(page, 'grid-toggle')
+		expect(await boardBackground(page)).toBe('#f2f2f2')
+		expect((await readGrid(page)).fill).toBe('#c4c4c4')
+	})
+
+	test('A dark background keeps the dots discreet', async ({ page }) => {
+		await seed(
+			page,
+			pagedWithBackgrounds([], [], ['#1f1f1f'], { settings: { nonOverlap: false, grid: true } }),
+		)
+		await expect.poll(() => boardBackground(page)).toBe('#1f1f1f')
+		await expect.poll(async () => (await readGrid(page)).fill).toBe('#3f3f3f')
+	})
+
+	test('The dots follow a switch of page', async ({ page }) => {
+		await seed(
+			page,
+			pagedWithBackgrounds([], [{ id: 'page-5', name: 'Page 2', shapes: [] }], ['#000000'], {
+				settings: { nonOverlap: false, grid: true },
+			}),
+		)
+		await expect.poll(async () => (await readGrid(page)).fill).toBe('#2f2f2f')
+		await switchPage(page, 'page-5')
+		await expect.poll(async () => (await readGrid(page)).fill).toBe('#c4c4c4')
 	})
 })

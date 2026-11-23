@@ -8,7 +8,7 @@ import { readDocument } from './editor'
  * real.
  */
 export interface PageList {
-	pages: { id: string; name: string }[]
+	pages: { id: string; name: string; background?: string; backgroundSlot?: number }[]
 	current: string
 }
 
@@ -199,5 +199,49 @@ export function pagesNamed(names: string[], content: Shape[][] = []): Document {
 			shapes: i === 0 ? [] : (content[i] ?? []),
 			groups: [],
 		})),
+	}
+}
+
+/**
+ * The color the board is drawn on, as `#rrggbb` (change `page-background`): the computed
+ * background of the board.
+ */
+export async function boardBackground(page: Page): Promise<string> {
+	const rgb = await page.getByTestId('board').evaluate((el) => getComputedStyle(el).backgroundColor)
+	const [r, g, b] = (rgb.match(/\d+/g) ?? []).map(Number)
+	return `#${[r, g, b].map((v) => (v ?? 0).toString(16).padStart(2, '0')).join('')}`
+}
+
+/**
+ * The background and the slot of every page, as the core lists the pages, by page id: none for
+ * the default background.
+ */
+export async function pageBackgrounds(
+	page: Page,
+): Promise<Record<string, { background?: string; backgroundSlot?: number }>> {
+	return Object.fromEntries(
+		(await pageList(page)).pages.map((p) => [
+			p.id,
+			{
+				...(p.background ? { background: p.background } : {}),
+				...(p.backgroundSlot ? { backgroundSlot: p.backgroundSlot } : {}),
+			},
+		]),
+	)
+}
+
+/** `paged` with backgrounds: `backgrounds[i]` is the background of the page `i` (0 is current). */
+export function pagedWithBackgrounds(
+	first: Shape[],
+	others: SeedPage[],
+	backgrounds: (string | undefined)[],
+	rest: Partial<Document> = {},
+): Document {
+	const doc = paged(first, others, rest)
+	return {
+		...doc,
+		pages: (doc.pages ?? []).map((p, i) =>
+			backgrounds[i] === undefined ? p : { ...p, background: backgrounds[i] },
+		),
 	}
 }

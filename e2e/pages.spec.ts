@@ -7,6 +7,7 @@ import {
 	bar,
 	base,
 	behaviorSwitch,
+	boardBackground,
 	click,
 	confirmExportAll,
 	connector,
@@ -25,7 +26,9 @@ import {
 	openFile,
 	openProperties,
 	pageAction,
+	pageBackgrounds,
 	paged,
+	pagedWithBackgrounds,
 	pageIds,
 	pageList,
 	pageNames,
@@ -54,6 +57,7 @@ import {
 	selectedIds,
 	svgText,
 	switchPage,
+	textColorOf,
 	toScreen,
 	undo,
 	wheel,
@@ -931,5 +935,34 @@ test.describe('The slides follow the operations on the pages', () => {
 		await pageAction(page, 'Target', 'moveUp')
 		await expect.poll(() => pageNames(page)).toEqual(['Target', 'Today'])
 		expect(await readSequence(page)).toEqual(['A', 'C'])
+	})
+})
+
+test.describe('Each page has a background color', () => {
+	test('A new document has the default background', async ({ page }) => {
+		expect(await boardBackground(page)).toBe('#f2f2f2')
+		expect(await pageBackgrounds(page)).toEqual({ 'page-0': {} })
+	})
+
+	test('Switching page shows its background', async ({ page }) => {
+		await seed(
+			page,
+			pagedWithBackgrounds([], [{ id: 'page-5', name: 'Page 2', shapes: [] }], ['#ffe2df']),
+		)
+		await expect.poll(() => boardBackground(page)).toBe('#ffe2df')
+		await switchPage(page, 'page-5')
+		await expect.poll(() => boardBackground(page)).toBe('#f2f2f2')
+		await switchPage(page, 'page-0')
+		await expect.poll(() => boardBackground(page)).toBe('#ffe2df')
+	})
+
+	test('A background changes no text color', async ({ page }) => {
+		const note = postIt('P', 100, 100, 200, 200, 'Plan')
+		await seed(page, paged([note], []))
+		const before = await textColorOf(page, 'P')
+		expect(before).not.toBeNull()
+		await seed(page, pagedWithBackgrounds([note], [], ['#000000']))
+		await expect.poll(() => boardBackground(page)).toBe('#000000')
+		expect(await textColorOf(page, 'P')).toBe(before)
 	})
 })
