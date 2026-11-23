@@ -634,7 +634,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						documentColors={paletteColors}
 						t={t}
 						onFont={(font) => gateway.current?.setFont(font)}
-						onTextColor={(color) => gateway.current?.setTextColor(color)}
+						onTextColor={(color, slot) => gateway.current?.setTextColor(color, slot)}
 						onVerticalAlign={(value) => gateway.current?.setVerticalAlign(value)}
 					/>
 				)}
@@ -646,7 +646,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						t={t}
 						onFill={(fill) => gateway.current?.setFill(fill)}
 						onFont={(font) => gateway.current?.setFont(font)}
-						onTextColor={(color) => gateway.current?.setTextColor(color)}
+						onTextColor={(color, slot) => gateway.current?.setTextColor(color, slot)}
 					/>
 				)}
 				{avatar && (
@@ -661,7 +661,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onName={() => gateway.current?.editSelection()}
 						onDelete={() => gateway.current?.deleteSelection()}
 						onFont={(font) => gateway.current?.setFont(font)}
-						onTextColor={(color) => gateway.current?.setTextColor(color)}
+						onTextColor={(color, slot) => gateway.current?.setTextColor(color, slot)}
 						onResetTextBox={() => gateway.current?.resetTextBox()}
 					/>
 				)}
@@ -702,7 +702,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onFill={(fill) => gateway.current?.setFill(fill)}
 						onIconFill={(fill, slot) => gateway.current?.setIconFill(fill, slot)}
 						onFont={(font) => gateway.current?.setFont(font)}
-						onTextColor={(color) => gateway.current?.setTextColor(color)}
+						onTextColor={(color, slot) => gateway.current?.setTextColor(color, slot)}
 						onMarker={() =>
 							base.markerCommand === 'enlarge'
 								? gateway.current?.enlargeBase()
@@ -747,7 +747,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onKind={(kind) => gateway.current?.setTurfKind(kind)}
 						onIconFill={(fill, slot) => gateway.current?.setIconFill(fill, slot)}
 						onFont={(font) => gateway.current?.setFont(font)}
-						onTextColor={(color) => gateway.current?.setTextColor(color)}
+						onTextColor={(color, slot) => gateway.current?.setTextColor(color, slot)}
 						onResetTextBox={() => gateway.current?.resetTextBox()}
 					/>
 				)}

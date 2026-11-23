@@ -142,6 +142,8 @@ export interface EditSession {
 	font: string | undefined
 	/** The text colour of the shape, or `undefined` for Automatic, the colour of its kind. */
 	textColor: string | undefined
+	/** The slot of the document colours the text colour references, if any (`document-colors`). */
+	textColorSlot: number | undefined
 	/** The colour Automatic draws: the `text.color` of the kind. */
 	automaticColor: string
 	/** The effective vertical alignment of the label, or `undefined` for a text that offers none. */
@@ -157,6 +159,8 @@ export interface AvatarSession {
 	lead: boolean
 	font: string | undefined
 	textColor: string | undefined
+	/** The slot of the document colours the text colour references, if any (`document-colors`). */
+	textColorSlot: number | undefined
 	automaticColor: string
 	/** The avatar carries a text box: its toolbar offers the reset button (spec `text-box`). */
 	textBox: boolean
@@ -178,6 +182,8 @@ export interface BaseSession {
 	iconFillSlot: number | undefined
 	font: string | undefined
 	textColor: string | undefined
+	/** The slot of the document colours the text colour references, if any (`document-colors`). */
+	textColorSlot: number | undefined
 	automaticColor: string
 	/** The Base carries a text box: its toolbar offers the reset button (spec `text-box`). */
 	textBox: boolean
@@ -231,6 +237,8 @@ export interface ShapeSession {
 	iconFillSlot: number | undefined
 	font: string | undefined
 	textColor: string | undefined
+	/** The slot of the document colours the text colour references, if any (`document-colors`). */
+	textColorSlot: number | undefined
 	automaticColor: string
 	/** The shape carries a text box: its toolbar offers the reset button (spec `text-box`). */
 	textBox: boolean
@@ -247,6 +255,8 @@ export interface TextSession {
 	id: string
 	font: string | undefined
 	textColor: string | undefined
+	/** The slot of the document colours the text colour references, if any (`document-colors`). */
+	textColorSlot: number | undefined
 	automaticColor: string
 	/** The fill the shape holds, or `undefined` for the default colour of its kind. */
 	fill: string | undefined
@@ -1855,8 +1865,8 @@ export class BoardGateway {
 	 * The text colour of the only selected shape whose kind carries text: `undefined` is Automatic,
 	 * the colour of its kind. A colour never changes a height.
 	 */
-	setTextColor(color: string | undefined): void {
-		this.send({ type: 'setTextColor', color, t: performance.now() })
+	setTextColor(color: string | undefined, slot?: number): void {
+		this.send({ type: 'setTextColor', color, slot, t: performance.now() })
 	}
 
 	/**
@@ -2206,6 +2216,7 @@ export class BoardGateway {
 		const short = def?.text?.shortToolbar === true
 		const font = data?.font
 		const textColor = data?.textColor
+		const textColorSlot = data?.colorRefs?.textColor ?? undefined
 		const automaticColor = def?.text?.color ?? '#1f1f1f'
 		// The control is offered for a label of a kind that offers it, never for a plain name.
 		const verticalAlign = this.overlay.plain
@@ -2223,6 +2234,7 @@ export class BoardGateway {
 			last.short === short &&
 			last.font === font &&
 			last.textColor === textColor &&
+			last.textColorSlot === textColorSlot &&
 			last.automaticColor === automaticColor &&
 			last.verticalAlign === verticalAlign
 		)
@@ -2234,6 +2246,7 @@ export class BoardGateway {
 			short,
 			font,
 			textColor,
+			textColorSlot,
 			automaticColor,
 			verticalAlign,
 			linkAddress: link_address,
@@ -2260,6 +2273,7 @@ export class BoardGateway {
 		const lead = data?.avatar?.lead === true
 		const font = data?.font
 		const textColor = data?.textColor
+		const textColorSlot = data?.colorRefs?.textColor ?? undefined
 		const textBox = data?.textBox !== undefined
 		const automaticColor = this.definitions.find((d) => d.key === o.kind)?.text?.color ?? '#000000'
 		const anchor = screenAnchor(o, c)
@@ -2271,6 +2285,7 @@ export class BoardGateway {
 			last.lead === lead &&
 			last.font === font &&
 			last.textColor === textColor &&
+			last.textColorSlot === textColorSlot &&
 			last.textBox === textBox &&
 			last.automaticColor === automaticColor &&
 			last.anchor.x === anchor.x &&
@@ -2285,6 +2300,7 @@ export class BoardGateway {
 			lead,
 			font,
 			textColor,
+			textColorSlot,
 			textBox,
 			automaticColor,
 			anchor,
@@ -2321,6 +2337,7 @@ export class BoardGateway {
 		const iconFillSlot = data?.colorRefs?.iconFill ?? undefined
 		const font = data?.font
 		const textColor = data?.textColor
+		const textColorSlot = data?.colorRefs?.textColor ?? undefined
 		const marker = data !== undefined && isMarker(def, data.w, data.h)
 		// A marker does not draw its text box: it offers no reset button (spec `text-box`).
 		const textBox = data?.textBox !== undefined && !marker
@@ -2337,6 +2354,7 @@ export class BoardGateway {
 			last.iconFillSlot === iconFillSlot &&
 			last.font === font &&
 			last.textColor === textColor &&
+			last.textColorSlot === textColorSlot &&
 			last.textBox === textBox &&
 			last.marker === marker &&
 			last.markerCommand === markerCommand &&
@@ -2355,6 +2373,7 @@ export class BoardGateway {
 			iconFillSlot,
 			font,
 			textColor,
+			textColorSlot,
 			textBox,
 			marker,
 			markerCommand,
@@ -2507,6 +2526,7 @@ export class BoardGateway {
 		const iconFillSlot = data?.colorRefs?.iconFill ?? undefined
 		const font = data?.font
 		const textColor = data?.textColor
+		const textColorSlot = data?.colorRefs?.textColor ?? undefined
 		const textBox = data?.textBox !== undefined
 		const automaticColor = def?.text?.color ?? '#000000'
 		const anchor = screenAnchor(o, c)
@@ -2519,6 +2539,7 @@ export class BoardGateway {
 			last.iconFillSlot === iconFillSlot &&
 			last.font === font &&
 			last.textColor === textColor &&
+			last.textColorSlot === textColorSlot &&
 			last.textBox === textBox &&
 			last.automaticColor === automaticColor &&
 			last.anchor.x === anchor.x &&
@@ -2534,6 +2555,7 @@ export class BoardGateway {
 			iconFillSlot,
 			font,
 			textColor,
+			textColorSlot,
 			textBox,
 			automaticColor,
 			anchor,
@@ -2568,6 +2590,7 @@ export class BoardGateway {
 		const data = this.scene.dataOf(o.id)
 		const font = data?.font
 		const textColor = data?.textColor
+		const textColorSlot = data?.colorRefs?.textColor ?? undefined
 		const automaticColor = def.text?.color ?? '#1f1f1f'
 		// The fill of a Post-it is a choice of the shape over the colour of its kind; a free text
 		// has no fill at all, so it shows no Color button (postit-colors, design D6).
@@ -2582,6 +2605,7 @@ export class BoardGateway {
 			last.id === o.id &&
 			last.font === font &&
 			last.textColor === textColor &&
+			last.textColorSlot === textColorSlot &&
 			last.automaticColor === automaticColor &&
 			last.fill === fill &&
 			last.defaultFill === defaultFill &&
@@ -2596,6 +2620,7 @@ export class BoardGateway {
 			id: o.id,
 			font,
 			textColor,
+			textColorSlot,
 			automaticColor,
 			fill,
 			defaultFill,

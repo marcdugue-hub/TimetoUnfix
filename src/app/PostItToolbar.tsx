@@ -20,7 +20,8 @@ interface Props {
 	t: (key: Key) => string
 	onFill: (fill: string | undefined) => void
 	onFont: (font: string | undefined) => void
-	onTextColor: (color: string | undefined) => void
+	/** The text colour, with the slot of the document colours it was chosen from. */
+	onTextColor: (color: string | undefined, slot?: number) => void
 }
 
 /** The sub-menus of the bar: at most one of them is open (`sub-palettes`, design D2). */
@@ -154,7 +155,9 @@ export function PostItToolbar({
 				open={palette === 'text'}
 				onToggle={toggle('text')}
 				onClose={close}
-				onChoose={onTextColor}
+				onChoose={(hex) => onTextColor(hex)}
+				markedSlot={session.textColorSlot}
+				onChooseSlot={(slot, hex) => onTextColor(hex, slot)}
 				automatic={{
 					label: t('color.automatic'),
 					current: session.textColor === undefined,

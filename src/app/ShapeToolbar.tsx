@@ -27,7 +27,8 @@ interface Props {
 	/** The disc colour, with the slot of the document colours it was chosen from. */
 	onIconFill: (fill: string | undefined, slot?: number) => void
 	onFont: (font: string | undefined) => void
-	onTextColor: (color: string | undefined) => void
+	/** The text colour, with the slot of the document colours it was chosen from. */
+	onTextColor: (color: string | undefined, slot?: number) => void
 	onResetTextBox: () => void
 }
 
@@ -248,7 +249,9 @@ export function ShapeToolbar({
 				open={palette === 'text'}
 				onToggle={toggle('text')}
 				onClose={close}
-				onChoose={onTextColor}
+				onChoose={(hex) => onTextColor(hex)}
+				markedSlot={session.textColorSlot}
+				onChooseSlot={(slot, hex) => onTextColor(hex, slot)}
 				automatic={{
 					label: t('color.automatic'),
 					current: session.textColor === undefined,

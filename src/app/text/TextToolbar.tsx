@@ -29,6 +29,8 @@ export interface ToolbarSession {
 	font: string | undefined
 	/** The text colour of the shape, or `undefined` for Automatic. */
 	textColor: string | undefined
+	/** The slot of the document colours the text colour references, if any (`document-colors`). */
+	textColorSlot: number | undefined
 	/** The colour Automatic draws: the colour of the kind. */
 	automaticColor: string
 	/** The effective vertical alignment of the label, or `undefined` for a text that offers none. */
@@ -43,7 +45,7 @@ interface Props {
 	documentColors?: readonly DocumentSwatch[]
 	t: (key: Key) => string
 	onFont: (font: string | undefined) => void
-	onTextColor: (color: string | undefined) => void
+	onTextColor: (color: string | undefined, slot?: number) => void
 	onVerticalAlign: (value: VerticalAlign) => void
 }
 
@@ -141,8 +143,8 @@ export function TextToolbar({
 		onFont(font)
 		editor.view.focus()
 	}
-	const chooseTextColor = (color: string | undefined) => {
-		onTextColor(color)
+	const chooseTextColor = (color: string | undefined, slot?: number) => {
+		onTextColor(color, slot)
 		editor.view.focus()
 	}
 
@@ -170,7 +172,9 @@ export function TextToolbar({
 			open={palette === 'text'}
 			onToggle={toggle('text')}
 			onClose={close}
-			onChoose={chooseTextColor}
+			onChoose={(hex) => chooseTextColor(hex)}
+			markedSlot={session.textColorSlot}
+			onChooseSlot={(slot, hex) => chooseTextColor(hex, slot)}
 			automatic={{
 				label: t('color.automatic'),
 				current: session.textColor === undefined,
