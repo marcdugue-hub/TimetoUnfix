@@ -26,6 +26,10 @@ export interface ShapeStyleValues {
 	fillShown: string
 	/** The radius of the first selected rectangle, or none when the selection holds none. */
 	radius: number | undefined
+	/** The slot every selected stroke references (stub). */
+	strokeSlot?: number
+	/** The slot every selected fill references (stub). */
+	fillSlot?: number
 }
 
 function shared<T>(values: readonly T[]): Shared<T> {
@@ -74,6 +78,8 @@ export interface ConnectorStyleValues {
 	endHead: Shared<HeadKind>
 	route: Shared<Route>
 	strokeShown: string
+	/** The slot every selected line references (stub). */
+	lineSlot?: number
 }
 
 export function connectorStyleValues(

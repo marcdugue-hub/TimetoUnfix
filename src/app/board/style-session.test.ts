@@ -138,3 +138,34 @@ describe('The connector style bar applies to every connector of the selection', 
 		expect(routes.route).toBe('mixed')
 	})
 })
+
+describe('The stroke and the fill of a free shape can be document colors', () => {
+	it('Mixed references press no document swatch', () => {
+		const ref = (stroke: number | undefined, fill?: number): Partial<Shape> => ({
+			colorRefs: { stroke, fill },
+		})
+		const same = shapeStyleValues(
+			[free('O', 'shapeOval', ref(2, 1)), free('T', 'shapeTriangle', ref(2, 1))],
+			kinds,
+		)
+		expect(same.strokeSlot).toBe(2)
+		expect(same.fillSlot).toBe(1)
+		const mixed = shapeStyleValues(
+			[free('O', 'shapeOval', ref(1)), free('T', 'shapeTriangle', ref(2))],
+			kinds,
+		)
+		expect(mixed.strokeSlot).toBeUndefined()
+		const partly = shapeStyleValues(
+			[free('O', 'shapeOval', ref(2)), free('T', 'shapeTriangle')],
+			kinds,
+		)
+		expect(partly.strokeSlot).toBeUndefined()
+		expect(partly.fillSlot).toBeUndefined()
+		// The same marking for the line of the connectors.
+		expect(connectorStyleValues([line('a', ref(3)), line('b', ref(3))], kinds).lineSlot).toBe(3)
+		expect(
+			connectorStyleValues([line('a', ref(3)), line('b', ref(4))], kinds).lineSlot,
+		).toBeUndefined()
+		expect(connectorStyleValues([line('a', ref(3)), line('b')], kinds).lineSlot).toBeUndefined()
+	})
+})
