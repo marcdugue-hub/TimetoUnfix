@@ -11,7 +11,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Cursor, Read, Write};
 
 use board_model::{
-    AssetRef, Document, ExportSettings, Meta, Page, STACK_FORMAT, Settings, ShapeId, definition,
+    AssetRef, Document, DocumentColor, ExportSettings, Meta, Page, STACK_FORMAT, Settings, ShapeId,
+    definition,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -112,6 +113,10 @@ struct FileDocument<'a> {
     /// holds a frame.
     #[serde(skip_serializing_if = "<[ShapeId]>::is_empty")]
     presentation: &'a [ShapeId],
+    /// The filled slots of the document colours, in slot order (change `document-colors`, design
+    /// D1), written when one is filled.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    document_colors: Vec<DocumentColor>,
     /// The marker of a file whose order is the order of a free stack (`stacking-order`, design
     /// D9): every save writes the value of this version, whatever the document held, last so that
     /// the other fields keep their bytes.
@@ -129,6 +134,7 @@ impl<'a> FileDocument<'a> {
             language: document.language.as_deref(),
             export: document.export.as_ref(),
             presentation: &document.presentation,
+            document_colors: board_model::clean_document_colors(&document.document_colors),
             stack: STACK_FORMAT,
         }
     }
