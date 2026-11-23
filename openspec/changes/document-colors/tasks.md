@@ -83,8 +83,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 12. i18n (i18n)
 
-- [ ] 12.1 Write the failing Playwright tests in `e2e/i18n.spec.ts`, `The document colors are named in both languages › The Document colors section follows the language`, `› The swatch tooltips are the names in both languages`, `› The invalid hex message follows the language`. Run `npx playwright test e2e/i18n.spec.ts --project=chromium -g "document colors are named"`; expected: they pass after groups 6 to 8 (the keys exist; guards, say so); a failure (a name that does not follow a switch of language while the palette is open) is fixed in 12.2.
-- [ ] 12.2 Implement whatever 12.1 shows missing. Verify the command of 12.1.
+- [x] 12.1 Write the failing Playwright tests in `e2e/i18n.spec.ts`, `The document colors are named in both languages › The Document colors section follows the language`, `› The swatch tooltips are the names in both languages`, `› The invalid hex message follows the language`. Run `npx playwright test e2e/i18n.spec.ts --project=chromium -g "document colors are named"`; expected: they pass after groups 6 to 8 (the keys exist; guards, say so); a failure (a name that does not follow a switch of language while the palette is open) is fixed in 12.2.
+- [x] 12.2 Implement whatever 12.1 shows missing. Verify the command of 12.1.
 
 ## 13. Decision record and full checks
 
