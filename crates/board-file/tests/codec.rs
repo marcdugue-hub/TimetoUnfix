@@ -1841,3 +1841,122 @@ fn the_readme_names_the_presentation() {
     let readme = String::from_utf8(entry(&save(&with_slides()), "README.md")).unwrap();
     assert!(readme.contains("`presentation`"), "{readme}");
 }
+
+// ---------------------------------------------------------------- document colors
+//
+// Spec `document-file`, "The document colors and their references travel in the file" (change
+// `document-colors`, design D1).
+
+/// Slots 1 "Brand" `#0a7f5c` and 4 `#c0392b`, a Post-it whose text color references slot 1 and a
+/// connector whose line references slot 4.
+fn with_document_colors() -> Document {
+    let mut doc = with_connector();
+    doc.document_colors = vec![
+        board_model::DocumentColor {
+            slot: 4,
+            hex: "#c0392b".to_owned(),
+            name: None,
+        },
+        board_model::DocumentColor {
+            slot: 1,
+            hex: "#0a7f5c".to_owned(),
+            name: Some("Brand".to_owned()),
+        },
+    ];
+    let mut note = post_it("postIt-3", Some("Plan"));
+    note.text_color = Some("#0a7f5c".to_owned());
+    note.color_refs = Some(board_model::ColorRefs {
+        text_color: Some(1),
+        ..Default::default()
+    });
+    doc.shapes.push(note);
+    let line = doc
+        .shapes
+        .iter_mut()
+        .find(|s| s.connector.is_some())
+        .unwrap();
+    line.stroke = Some("#c0392b".to_owned());
+    line.color_refs = Some(board_model::ColorRefs {
+        stroke: Some(4),
+        ..Default::default()
+    });
+    doc.next_id = 4;
+    doc
+}
+
+/// The document colors and their references travel in the file › The slots and the references are
+/// written in document.json.
+#[test]
+fn document_colors_the_slots_and_the_references_are_written_in_document_json() {
+    let bytes = save(&with_document_colors());
+    let json = document_value(&bytes);
+    assert_eq!(
+        json["documentColors"],
+        serde_json::json!([
+            {"slot": 1, "hex": "#0a7f5c", "name": "Brand"},
+            {"slot": 4, "hex": "#c0392b"}
+        ]),
+        "{json}"
+    );
+    let shapes = json["pages"][0]["shapes"].as_array().expect("shapes");
+    let note = shapes.iter().find(|s| s["id"] == "postIt-3").unwrap();
+    assert_eq!(note["textColor"], "#0a7f5c");
+    assert_eq!(note["colorRefs"], serde_json::json!({"textColor": 1}));
+    let opened = decode(&bytes).expect("opens");
+    assert_eq!(opened.document.document_colors.len(), 2);
+    assert_eq!(opened.document.document_colors[0].slot, 1);
+    let line = opened
+        .document
+        .shapes
+        .iter()
+        .find(|s| s.connector.is_some())
+        .unwrap();
+    assert_eq!(line.color_refs.and_then(|r| r.stroke), Some(4));
+}
+
+/// The document colors and their references travel in the file › A reader that ignores the new
+/// fields draws the same colors.
+#[test]
+fn document_colors_a_reader_that_ignores_the_new_fields_draws_the_same_colors() {
+    let bytes = save(&with_document_colors());
+    let mut json = document_value(&bytes);
+    assert!(json.get("documentColors").is_some(), "{json}");
+    json.as_object_mut().unwrap().remove("documentColors");
+    for page in json["pages"].as_array_mut().unwrap() {
+        for shape in page["shapes"].as_array_mut().unwrap() {
+            shape.as_object_mut().unwrap().remove("colorRefs");
+        }
+    }
+    let older = archive(&[
+        ("manifest.json", &entry(&bytes, "manifest.json")),
+        ("document.json", &serde_json::to_vec(&json).unwrap()),
+    ]);
+    let opened = decode(&older).expect("opens with no error");
+    let note = opened
+        .document
+        .shapes
+        .iter()
+        .find(|s| s.id.0 == "postIt-3")
+        .unwrap();
+    assert_eq!(note.text_color.as_deref(), Some("#0a7f5c"));
+    let line = opened
+        .document
+        .shapes
+        .iter()
+        .find(|s| s.connector.is_some())
+        .unwrap();
+    assert_eq!(line.stroke.as_deref(), Some("#c0392b"));
+    assert!(opened.document.all_shapes().all(|s| s.color_refs.is_none()));
+    assert!(opened.document.document_colors.is_empty());
+}
+
+/// The document colors and their references travel in the file › Saving document colors is
+/// repeatable.
+#[test]
+fn document_colors_saving_document_colors_is_repeatable() {
+    let doc = with_document_colors();
+    assert_eq!(save(&doc), save(&doc));
+    let mut reordered = doc.clone();
+    reordered.document_colors.reverse();
+    assert_eq!(save(&doc), save(&reordered));
+}
