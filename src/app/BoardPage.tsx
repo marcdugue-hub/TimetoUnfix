@@ -767,8 +767,12 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						session={shapeStyle}
 						documentColors={paletteColors}
 						t={t}
-						onStroke={(value) => gateway.current?.setShapeStyle({ field: 'stroke', value })}
-						onFill={(value) => gateway.current?.setShapeStyle({ field: 'fill', value })}
+						onStroke={(value, slot) =>
+							gateway.current?.setShapeStyle({ field: 'stroke', value }, false, slot)
+						}
+						onFill={(value, slot) =>
+							gateway.current?.setShapeStyle({ field: 'fill', value }, false, slot)
+						}
 						onNoFill={(value) => gateway.current?.setShapeStyle({ field: 'noFill', value })}
 						onWidth={(value) => gateway.current?.setShapeStyle({ field: 'width', value })}
 						onDash={(value) => gateway.current?.setShapeStyle({ field: 'dash', value })}

@@ -22,8 +22,9 @@ interface Props {
 	/** The filled slots of the document colours, for the row of every colour picker. */
 	documentColors?: readonly DocumentSwatch[]
 	t: (key: Key) => string
-	onStroke: (stroke: string) => void
-	onFill: (fill: string) => void
+	/** A stroke or a fill, with the slot of the document colours it was chosen from. */
+	onStroke: (stroke: string, slot?: number) => void
+	onFill: (fill: string, slot?: number) => void
 	onNoFill: (on: boolean) => void
 	onWidth: (width: number) => void
 	onDash: (dash: StrokeStyle) => void
@@ -296,7 +297,9 @@ export function ShapeStyleToolbar({
 				open={palette === 'stroke'}
 				onToggle={toggle('stroke')}
 				onClose={close}
-				onChoose={onStroke}
+				onChoose={(hex) => onStroke(hex)}
+				markedSlot={values.strokeSlot}
+				onChooseSlot={(slot, hex) => onStroke(hex, slot)}
 			/>
 			<ColorPalette
 				documentColors={documentColors}
@@ -309,7 +312,9 @@ export function ShapeStyleToolbar({
 				open={palette === 'fill'}
 				onToggle={toggle('fill')}
 				onClose={close}
-				onChoose={onFill}
+				onChoose={(hex) => onFill(hex)}
+				markedSlot={values.fillSlot}
+				onChooseSlot={(slot, hex) => onFill(hex, slot)}
 				light
 			/>
 			<IconButton

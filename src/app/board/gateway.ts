@@ -1930,8 +1930,8 @@ export class BoardGateway {
 	 * field. A `preview` is a value of the corner radius slider while it is dragged: drawn at once
 	 * with no entry, the commit at the release making the one entry of the drag (design D3).
 	 */
-	setShapeStyle(change: StyleChange, preview = false): void {
-		this.send({ type: 'setShapeStyle', change, preview, t: performance.now() })
+	setShapeStyle(change: StyleChange, preview = false, slot?: number): void {
+		this.send({ type: 'setShapeStyle', change, preview, slot, t: performance.now() })
 	}
 
 	/**
