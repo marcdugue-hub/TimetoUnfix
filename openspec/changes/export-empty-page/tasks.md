@@ -90,7 +90,7 @@ Before the first Red command, run `npm run build:core`. A Playwright command tha
 
   Add its row to `docs/decisions/README.md`. Verify that the file and the row exist.
 - [x] 6.2 Verify that no old name is left outside `openspec/changes/` and the archive: `grep -rn -F -e "An empty page disables the button" -e "A page of frames only disables the button" e2e e2e-desktop src crates electron` returns nothing.
-- [ ] 6.3 Run the gates and verify that each passes:
+- [x] 6.3 Run the gates and verify that each passes:
   - `npm run lint`, `npm run lint:rust`, `npm run typecheck`;
   - `npm run test:core`, `npm run test:unit`, the full `npm run test:e2e`;
   - `npm run build && npm run test:desktop` (touchy: the menu entry, `gate.sh --desktop`);
