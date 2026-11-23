@@ -72,14 +72,14 @@ describe('The keyboard of the page list', () => {
 		expect(openFocus('Enter', pages, 'zz')).toEqual(row(0))
 	})
 
-	it('moves among the five actions, wrapping', () => {
-		expect(ACTIONS).toEqual(['rename', 'duplicate', 'delete', 'moveUp', 'moveDown'])
+	it('moves among the six actions, wrapping', () => {
+		expect(ACTIONS).toEqual(['rename', 'duplicate', 'background', 'delete', 'moveUp', 'moveDown'])
 		expect(actionKey(0, 'ArrowDown')).toBe(1)
-		expect(actionKey(4, 'ArrowDown')).toBe(0)
-		expect(actionKey(0, 'ArrowUp')).toBe(4)
+		expect(actionKey(5, 'ArrowDown')).toBe(0)
+		expect(actionKey(0, 'ArrowUp')).toBe(5)
 		expect(actionKey(3, 'ArrowUp')).toBe(2)
 		expect(actionKey(3, 'Home')).toBe(0)
-		expect(actionKey(1, 'End')).toBe(4)
+		expect(actionKey(1, 'End')).toBe(5)
 		expect(actionKey(2, 'x')).toBeNull()
 	})
 })
