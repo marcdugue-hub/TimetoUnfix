@@ -89,8 +89,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 15. i18n (i18n)
 
-- [ ] 15.1 Write the Playwright tests in `e2e/i18n.spec.ts`, `The background dialog of a page is named in both languages › The background dialog follows the language`, `› The invalid hex message of the background follows the language`. Run `npx playwright test e2e/i18n.spec.ts --project=chromium -g "background dialog of a page is named"`; expected: they pass after groups 7 and 9 (the keys exist; guards, say so); a failure is fixed in 15.2.
-- [ ] 15.2 Implement whatever 15.1 shows missing. Verify the command of 15.1.
+- [x] 15.1 Write the Playwright tests in `e2e/i18n.spec.ts`, `The background dialog of a page is named in both languages › The background dialog follows the language`, `› The invalid hex message of the background follows the language`. Run `npx playwright test e2e/i18n.spec.ts --project=chromium -g "background dialog of a page is named"`; expected: they pass after groups 7 and 9 (the keys exist; guards, say so); a failure is fixed in 15.2.
+- [x] 15.2 Implement whatever 15.1 shows missing. Verify the command of 15.1.
 
 ## 16. Decision record and full checks
 
