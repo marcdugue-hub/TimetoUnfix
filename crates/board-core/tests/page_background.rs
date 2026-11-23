@@ -186,3 +186,80 @@ fn changing_a_background_marks_the_document() {
     undo(&mut e);
     assert!(!e.modified());
 }
+
+// ---------------------------------------------------------------- document colors
+
+fn slot(n: u8, hex: &str) -> board_model::DocumentColor {
+    board_model::DocumentColor {
+        slot: n,
+        hex: hex.to_owned(),
+        name: None,
+    }
+}
+
+fn set_colors(e: &mut Editor, colors: Vec<board_model::DocumentColor>) {
+    e.handle(Input::SetDocumentColors { colors, t: 0.0 });
+}
+
+/// Two pages, slot 2 holding `#336699`, the history empty.
+fn with_slot() -> Editor {
+    let mut e = two_pages();
+    let mut doc = e.document().clone();
+    doc.document_colors = vec![slot(2, "#336699")];
+    e.seed(doc);
+    e
+}
+
+/// A background chosen among the document colors follows its slot › Choosing a document color
+/// references its slot.
+#[test]
+fn choosing_a_document_color_references_its_slot() {
+    let mut e = with_slot();
+    let d = set_bg(&mut e, "page-0", None, Some(2));
+    assert_eq!(bg(&e, "page-0"), (Some("#336699".to_owned()), Some(2)));
+    assert_eq!(e.undo_count(), 1);
+    assert_eq!(d.pages[0].background_slot, Some(2));
+    set_bg(&mut e, "page-0", None, Some(3));
+    set_bg(&mut e, "page-0", None, Some(9));
+    assert_eq!(bg(&e, "page-0"), (Some("#336699".to_owned()), Some(2)));
+    assert_eq!(e.undo_count(), 1, "an empty slot changes nothing");
+    set_bg(&mut e, "page-0", None, Some(2));
+    assert_eq!(e.undo_count(), 1, "the same reference adds no step");
+}
+
+/// A background chosen among the document colors follows its slot › Another choice drops the
+/// reference.
+#[test]
+fn another_choice_drops_the_reference() {
+    let mut e = with_slot();
+    set_bg(&mut e, "page-0", None, Some(2));
+    set_bg(&mut e, "page-0", Some("#ffe2df"), None);
+    assert_eq!(bg(&e, "page-0"), hex("#ffe2df"));
+    set_bg(&mut e, "page-0", None, Some(2));
+    set_bg(&mut e, "page-0", Some("#336699"), None);
+    assert_eq!(
+        bg(&e, "page-0"),
+        hex("#336699"),
+        "the same hex drops the reference"
+    );
+    assert_eq!(e.undo_count(), 4);
+}
+
+/// A background chosen among the document colors follows its slot › A matching hex without a
+/// reference does not follow the slot.
+#[test]
+fn a_matching_hex_without_a_reference_does_not_follow_the_slot() {
+    let mut e = with_slot();
+    set_bg(&mut e, "page-0", Some("#336699"), None);
+    assert_eq!(bg(&e, "page-0"), hex("#336699"));
+}
+
+/// The background color of a page travels in the file › A background that references a grey slot
+/// is kept: chosen by its slot, the board grey keeps its color and its reference.
+#[test]
+fn a_grey_slot_chosen_by_slot_keeps_its_reference() {
+    let mut e = two_pages();
+    set_colors(&mut e, vec![slot(1, "#f2f2f2")]);
+    set_bg(&mut e, "page-0", None, Some(1));
+    assert_eq!(bg(&e, "page-0"), (Some("#f2f2f2".to_owned()), Some(1)));
+}
