@@ -48,6 +48,17 @@ import {
 	wheel,
 	withoutLanguage,
 } from './helpers'
+import {
+	colorClear,
+	colorHex,
+	colorName,
+	colorSwatch,
+	documentColorsSection,
+	expectSlots,
+	fillDocumentColors,
+	readDocumentColors,
+	SLOTS,
+} from './helpers/document-colors'
 
 /** A file that carries the three properties: title and author in the manifest, description in the document. */
 const NAMED = {
@@ -674,5 +685,154 @@ test.describe('The Properties dialog sets the frame ratio of the document', () =
 		await expect(propertiesFrameRatio(page)).toHaveValue('4:3')
 		await propertiesApply(page).click()
 		expect((await readDocument(page)).settings?.frameRatio).toBe('4:3')
+	})
+})
+
+test.describe('The Properties dialog edits six document colors', () => {
+	test('A new document shows six empty slots', async ({ page }) => {
+		await openProperties(page)
+		const section = documentColorsSection(page)
+		await expect(section).toBeVisible()
+		await expect(section).toHaveAccessibleName('Document colors')
+		await expect(section.getByRole('heading', { name: 'Document colors' })).toBeVisible()
+		// After the Presentation section, before the buttons.
+		const after = await propertiesPresentation(page).evaluate(
+			(presentation, colors) =>
+				colors !== null &&
+				(presentation.compareDocumentPosition(colors) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+			await section.elementHandle(),
+		)
+		expect(after).toBe(true)
+		for (const n of SLOTS) {
+			await expect(colorSwatch(page, n)).toBeVisible()
+			await expect(colorClear(page, n)).toBeVisible()
+		}
+		await expectSlots(page, {})
+	})
+
+	test('The dialog shows the colors of the document', async ({ page }) => {
+		const opened = await openFile(
+			page,
+			buildTtufx({
+				document: {
+					shapes: [],
+					documentColors: [
+						{ slot: 1, hex: '#0a7f5c', name: 'Brand' },
+						{ slot: 4, hex: '#c0392b' },
+					],
+				},
+			}),
+		)
+		await openProperties(opened)
+		await expect(colorSwatch(opened, 1)).toHaveAttribute('data-color', '#0a7f5c')
+		await expect(colorSwatch(opened, 4)).toHaveAttribute('data-color', '#c0392b')
+		await expect(colorSwatch(opened, 2)).toHaveAttribute('data-color', '')
+		await expectSlots(opened, { 1: { hex: '#0a7f5c', name: 'Brand' }, 4: { hex: '#c0392b' } })
+	})
+
+	test('Apply fills two slots', async ({ page }) => {
+		await openProperties(page)
+		await fillDocumentColors(page, [
+			{ slot: 1, hex: '#0A7F5C', name: 'Brand' },
+			{ slot: 4, hex: '#c0392b' },
+		])
+		await applyProperties(page)
+		expect(await readDocumentColors(page)).toEqual([
+			{ slot: 1, hex: '#0a7f5c', name: 'Brand' },
+			{ slot: 4, hex: '#c0392b' },
+		])
+		await openProperties(page)
+		await expectSlots(page, { 1: { hex: '#0a7f5c', name: 'Brand' }, 4: { hex: '#c0392b' } })
+	})
+
+	test('The color chooser fills the hex field', async ({ page }) => {
+		await openProperties(page)
+		// Playwright sets the value of the native input as the chooser of the system does (design D6).
+		await colorSwatch(page, 2).fill('#336699')
+		await expect(colorHex(page, 2)).toHaveValue('#336699')
+		await expect(colorSwatch(page, 2)).toHaveAttribute('data-color', '#336699')
+		expect(await readDocumentColors(page)).toEqual([])
+	})
+
+	test('The clear button empties a slot', async ({ page }) => {
+		await seed(page, { shapes: [], documentColors: [{ slot: 3, hex: '#336699', name: 'Sky' }] })
+		await openProperties(page)
+		await expectSlots(page, { 3: { hex: '#336699', name: 'Sky' } })
+		await colorClear(page, 3).click()
+		await expectSlots(page, {})
+		await applyProperties(page)
+		expect(await readDocumentColors(page)).toEqual([])
+		await openProperties(page)
+		await expectSlots(page, {})
+	})
+
+	test('A name without a hex is dropped', async ({ page }) => {
+		await openProperties(page)
+		await colorName(page, 5).fill('Orphan')
+		await applyProperties(page)
+		expect(await readDocumentColors(page)).toEqual([])
+		await openProperties(page)
+		await expectSlots(page, {})
+	})
+
+	test('Cancel writes no document color', async ({ page }) => {
+		const before = await readHistory(page)
+		await openProperties(page)
+		await fillDocumentColors(page, [{ slot: 2, hex: '#336699' }])
+		await expect(colorHex(page, 2)).toHaveValue('#336699')
+		await propertiesCancel(page).click()
+		await expect(propertiesDialog(page)).toBeHidden()
+		expect(await readDocumentColors(page)).toEqual([])
+		expect(await readHistory(page)).toEqual(before)
+		await openProperties(page)
+		await expectSlots(page, {})
+	})
+
+	test('Escape writes no document color', async ({ page }) => {
+		const before = await readHistory(page)
+		await openProperties(page)
+		await fillDocumentColors(page, [{ slot: 2, hex: '#336699' }])
+		await expect(colorHex(page, 2)).toHaveValue('#336699')
+		await pressEscape(page)
+		await expect(propertiesDialog(page)).toBeHidden()
+		expect(await readDocumentColors(page)).toEqual([])
+		expect(await readHistory(page)).toEqual(before)
+		await openProperties(page)
+		await expectSlots(page, {})
+	})
+
+	test('The document color controls work with the keyboard', async ({ page }) => {
+		await openProperties(page)
+		const focused = () =>
+			page.evaluate(() => ({
+				id: document.activeElement?.getAttribute('data-testid') ?? '',
+				name: document.activeElement?.getAttribute('aria-label') ?? '',
+			}))
+		// One full turn of Tab reaches every control of the six slots, each named for its slot.
+		const reached = new Map<string, string>()
+		for (let i = 0; i < 60; i++) {
+			await page.keyboard.press('Tab')
+			const { id, name } = await focused()
+			if (/^properties-color-/.test(id)) reached.set(id, name)
+		}
+		for (const n of SLOTS) {
+			expect(reached.get(`properties-color-${n}`)).toBe(`Choose color ${n}`)
+			expect(reached.get(`properties-color-hex-${n}`)).toBe(`Hex code of color ${n}`)
+			expect(reached.get(`properties-color-name-${n}`)).toBe(`Name of color ${n}`)
+			expect(reached.get(`properties-color-clear-${n}`)).toBe(`Clear color ${n}`)
+		}
+		// Tab to the hex field of slot 1, type, Tab to Apply and press Enter.
+		for (let i = 0; i < 60 && (await focused()).id !== 'properties-color-hex-1'; i++) {
+			await page.keyboard.press('Tab')
+		}
+		await expect(colorHex(page, 1)).toBeFocused()
+		await page.keyboard.type('#336699')
+		for (let i = 0; i < 60 && (await focused()).id !== 'properties-apply'; i++) {
+			await page.keyboard.press('Tab')
+		}
+		await expect(propertiesApply(page)).toBeFocused()
+		await page.keyboard.press('Enter')
+		await expect(propertiesDialog(page)).toBeHidden()
+		expect(await readDocumentColors(page)).toEqual([{ slot: 1, hex: '#336699' }])
 	})
 })
