@@ -81,7 +81,7 @@ Before the first Red command, run `npm run build:core`. A Playwright command tha
 
 ## 6. Record and gates
 
-- [ ] 6.1 Write `docs/decisions/NNNN-export-empty-page.md` (next free number in `docs/decisions/README.md`, 0087 when this was planned). It records:
+- [x] 6.1 Write `docs/decisions/NNNN-export-empty-page.md` (next free number in `docs/decisions/README.md`, 0087 when this was planned). It records:
   - the rule of the button (any page);
   - the message on an empty page and the reuse of the text;
   - the `exportable` delta field;
@@ -89,7 +89,7 @@ Before the first Red command, run `npm run build:core`. A Playwright command tha
   - the requirement replaced under a new name.
 
   Add its row to `docs/decisions/README.md`. Verify that the file and the row exist.
-- [ ] 6.2 Verify that no old name is left outside `openspec/changes/` and the archive: `grep -rn -F -e "An empty page disables the button" -e "A page of frames only disables the button" e2e e2e-desktop src crates electron` returns nothing.
+- [x] 6.2 Verify that no old name is left outside `openspec/changes/` and the archive: `grep -rn -F -e "An empty page disables the button" -e "A page of frames only disables the button" e2e e2e-desktop src crates electron` returns nothing.
 - [ ] 6.3 Run the gates and verify that each passes:
   - `npm run lint`, `npm run lint:rust`, `npm run typecheck`;
   - `npm run test:core`, `npm run test:unit`, the full `npm run test:e2e`;
