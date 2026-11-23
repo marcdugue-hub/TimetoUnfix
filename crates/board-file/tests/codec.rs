@@ -1964,3 +1964,83 @@ fn document_colors_saving_document_colors_is_repeatable() {
     reordered.document_colors.reverse();
     assert_eq!(save(&doc), save(&reordered));
 }
+
+// ---------------------------------------------------------------- page backgrounds
+//
+// Spec `document-file`, "The background color of a page travels in the file" (change
+// `page-background`, design D1).
+
+/// A document of three pages: `#d6edfe`, `#336699` following slot 2, and the default.
+fn with_backgrounds() -> Document {
+    let page = |id: &str, name: &str, background: Option<&str>, background_ref: Option<u8>| {
+        board_model::Page {
+            id: board_model::PageId::new(id),
+            name: name.to_owned(),
+            shapes: Vec::new(),
+            groups: Vec::new(),
+            background: background.map(str::to_owned),
+            background_ref,
+        }
+    };
+    Document {
+        pages: vec![
+            page("page-0", "Page 1", Some("#d6edfe"), None),
+            page("page-1", "Page 2", Some("#336699"), Some(2)),
+            page("page-2", "Page 3", None, None),
+        ],
+        next_id: 3,
+        document_colors: vec![board_model::DocumentColor {
+            slot: 2,
+            hex: "#336699".to_owned(),
+            name: None,
+        }],
+        ..Document::default()
+    }
+}
+
+/// The background color of a page travels in the file › The background is written in the page.
+#[test]
+fn the_background_is_written_in_the_page() {
+    let json = document_value(&save(&with_backgrounds()));
+    let pages = json["pages"].as_array().unwrap();
+    assert_eq!(pages[0]["background"], "#d6edfe");
+    assert!(pages[0].get("backgroundRef").is_none(), "{json}");
+    assert_eq!(pages[1]["background"], "#336699");
+    assert_eq!(pages[1]["backgroundRef"], 2);
+    assert!(pages[2].get("background").is_none(), "{json}");
+    assert!(pages[2].get("backgroundRef").is_none(), "{json}");
+    assert!(json.get("background").is_none(), "{json}");
+    let opened = decode(&save(&with_backgrounds())).unwrap().document;
+    assert_eq!(opened.pages, with_backgrounds().pages);
+}
+
+/// The background color of a page travels in the file › An older file opens with the default
+/// background.
+#[test]
+fn an_older_file_opens_with_the_default_background() {
+    let doc = with_backgrounds();
+    let mut json = document_value(&save(&doc));
+    for page in json["pages"].as_array_mut().unwrap() {
+        let page = page.as_object_mut().unwrap();
+        page.remove("background");
+        page.remove("backgroundRef");
+    }
+    let older = archive(&[
+        ("manifest.json", &entry(&save(&doc), "manifest.json")),
+        ("document.json", &serde_json::to_vec(&json).unwrap()),
+    ]);
+    let opened = decode(&older).expect("opens with no error").document;
+    assert!(
+        opened
+            .pages
+            .iter()
+            .all(|p| p.background.is_none() && p.background_ref.is_none())
+    );
+}
+
+/// The background color of a page travels in the file › Saving backgrounds is repeatable.
+#[test]
+fn saving_backgrounds_is_repeatable() {
+    let doc = with_backgrounds();
+    assert_eq!(save(&doc), save(&doc.clone()));
+}
