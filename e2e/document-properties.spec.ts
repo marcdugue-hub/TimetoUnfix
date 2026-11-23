@@ -51,6 +51,7 @@ import {
 import {
 	colorClear,
 	colorHex,
+	colorMessage,
 	colorName,
 	colorSwatch,
 	documentColorsSection,
@@ -834,5 +835,54 @@ test.describe('The Properties dialog edits six document colors', () => {
 		await page.keyboard.press('Enter')
 		await expect(propertiesDialog(page)).toBeHidden()
 		expect(await readDocumentColors(page)).toEqual([{ slot: 1, hex: '#336699' }])
+	})
+})
+
+test.describe('An invalid hex code is refused', () => {
+	test('An invalid hex shows a message', async ({ page }) => {
+		await openProperties(page)
+		await colorHex(page, 1).fill('#12345g')
+		await page.keyboard.press('Tab')
+		await expect(colorHex(page, 1)).toHaveAttribute('aria-invalid', 'true')
+		await expect(colorMessage(page, 1)).toHaveText('Enter a color as #rrggbb.')
+		await expect(colorHex(page, 1)).toHaveAccessibleDescription('Enter a color as #rrggbb.')
+		await expect(colorSwatch(page, 1)).toHaveAttribute('data-color', '')
+	})
+
+	test('A short hex is refused', async ({ page }) => {
+		await openProperties(page)
+		await colorHex(page, 2).fill('#fff')
+		await page.keyboard.press('Tab')
+		await expect(colorHex(page, 2)).toHaveAttribute('aria-invalid', 'true')
+		await expect(colorMessage(page, 2)).toHaveText('Enter a color as #rrggbb.')
+		await expect(colorMessage(page, 1)).toHaveCount(0)
+	})
+
+	test('An invalid hex is not applied', async ({ page }) => {
+		await seed(page, { shapes: [], documentColors: [{ slot: 1, hex: '#336699' }] })
+		const before = await readHistory(page)
+		await openProperties(page)
+		await colorHex(page, 1).fill('blue')
+		await page.keyboard.press('Tab')
+		// The swatch keeps the color the slot had before the edit.
+		await expect(colorSwatch(page, 1)).toHaveAttribute('data-color', '#336699')
+		await propertiesTitle(page).fill('Plan')
+		await applyProperties(page)
+		expect(await readDocumentColors(page)).toEqual([{ slot: 1, hex: '#336699' }])
+		expect(await readHistory(page)).toEqual(before)
+		await openProperties(page)
+		await expectSlots(page, { 1: { hex: '#336699' } })
+		await expect(propertiesTitle(page)).toHaveValue('Plan')
+	})
+
+	test('Fixing the hex removes the message', async ({ page }) => {
+		await openProperties(page)
+		await colorHex(page, 1).fill('#12345g')
+		await page.keyboard.press('Tab')
+		await expect(colorMessage(page, 1)).toBeVisible()
+		await colorHex(page, 1).fill('#336699')
+		await page.keyboard.press('Tab')
+		await expect(colorHex(page, 1)).not.toHaveAttribute('aria-invalid', 'true')
+		await expect(colorMessage(page, 1)).toHaveCount(0)
 	})
 })

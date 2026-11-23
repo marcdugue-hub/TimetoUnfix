@@ -18,6 +18,9 @@ export const documentColorsSection = (page: Page) => page.getByTestId('propertie
 export const colorSwatch = (page: Page, n: Slot) => page.getByTestId(`properties-color-${n}`)
 export const colorHex = (page: Page, n: Slot) => page.getByTestId(`properties-color-hex-${n}`)
 export const colorName = (page: Page, n: Slot) => page.getByTestId(`properties-color-name-${n}`)
+/** The message beside a slot whose hex field is invalid. */
+export const colorMessage = (page: Page, n: Slot) =>
+	page.getByTestId(`properties-color-message-${n}`)
 export const colorClear = (page: Page, n: Slot) => page.getByTestId(`properties-color-clear-${n}`)
 /** A swatch of the Document colors row of the open picker. */
 export const docColor = (page: Page, n: Slot) => page.getByTestId(`doc-color-${n}`)
