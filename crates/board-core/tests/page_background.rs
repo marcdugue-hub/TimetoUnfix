@@ -365,3 +365,78 @@ fn undo_of_an_apply_gives_back_the_backgrounds_that_follow_the_slot() {
     assert_eq!(current(&e), "page-5");
     assert_eq!(bg(&e, "page-0"), (Some("#aa3300".to_owned()), Some(2)));
 }
+
+// ---------------------------------------------------------------- open
+
+/// Opens a document of three pages with the backgrounds given and the slots given.
+fn opened(
+    backgrounds: [(Option<&str>, Option<u8>); 3],
+    colors: Vec<board_model::DocumentColor>,
+) -> Editor {
+    let mut pages: Vec<board_model::Page> = ["page-0", "page-5", "page-6"]
+        .iter()
+        .enumerate()
+        .map(|(i, id)| page(id, &format!("Page {}", i + 1), Vec::new()))
+        .collect();
+    for (p, (color, slot)) in pages.iter_mut().zip(backgrounds) {
+        p.background = color.map(str::to_owned);
+        p.background_ref = slot;
+    }
+    let doc = board_model::Document {
+        pages,
+        next_id: 7,
+        document_colors: colors,
+        ..board_model::Document::default()
+    };
+    let mut e = Editor::new();
+    e.open(doc, std::collections::BTreeMap::new());
+    e
+}
+
+/// The background color of a page travels in the file › A background reference that does not
+/// match its slot is dropped on open.
+#[test]
+fn a_background_reference_that_does_not_match_its_slot_is_dropped_on_open() {
+    let e = opened(
+        [
+            (Some("#aa3300"), Some(2)),
+            (Some("#d6edfe"), Some(5)),
+            (Some("#336699"), Some(2)),
+        ],
+        vec![slot(2, "#336699")],
+    );
+    assert_eq!(bg(&e, "page-0"), hex("#aa3300"));
+    assert_eq!(bg(&e, "page-5"), hex("#d6edfe"));
+    assert_eq!(bg(&e, "page-6"), (Some("#336699".to_owned()), Some(2)));
+    assert_eq!(e.undo_count(), 0);
+    assert!(!e.modified());
+}
+
+/// The background color of a page travels in the file › Unreadable backgrounds read as the
+/// default: the board grey with no valid reference, and a reference with no background.
+#[test]
+fn unreadable_backgrounds_read_as_the_default_on_open() {
+    let e = opened(
+        [
+            (Some("#f2f2f2"), None),
+            (None, Some(2)),
+            (Some("#F2F2F2"), Some(4)),
+        ],
+        vec![slot(2, "#336699")],
+    );
+    assert_eq!(bg(&e, "page-0"), DEFAULT);
+    assert_eq!(bg(&e, "page-5"), DEFAULT);
+    assert_eq!(bg(&e, "page-6"), DEFAULT);
+    assert!(!e.modified());
+}
+
+/// The background color of a page travels in the file › A background that references a grey slot
+/// is kept.
+#[test]
+fn a_background_that_references_a_grey_slot_is_kept() {
+    let e = opened(
+        [(Some("#f2f2f2"), Some(1)), (None, None), (None, None)],
+        vec![slot(1, "#F2F2F2")],
+    );
+    assert_eq!(bg(&e, "page-0"), (Some("#f2f2f2".to_owned()), Some(1)));
+}
