@@ -174,6 +174,8 @@ export interface BaseSession {
 	kind: string
 	fill: string | undefined
 	iconFill: string | undefined
+	/** The slot of the document colours the disc references, if any (change `document-colors`). */
+	iconFillSlot: number | undefined
 	font: string | undefined
 	textColor: string | undefined
 	automaticColor: string
@@ -225,6 +227,8 @@ export interface ShapeSession {
 	id: string
 	kind: string
 	iconFill: string | undefined
+	/** The slot of the document colours the disc references, if any (change `document-colors`). */
+	iconFillSlot: number | undefined
 	font: string | undefined
 	textColor: string | undefined
 	automaticColor: string
@@ -2314,6 +2318,7 @@ export class BoardGateway {
 		const data = this.scene.dataOf(o.id)
 		const fill = data?.fill
 		const iconFill = data?.iconFill
+		const iconFillSlot = data?.colorRefs?.iconFill ?? undefined
 		const font = data?.font
 		const textColor = data?.textColor
 		const marker = data !== undefined && isMarker(def, data.w, data.h)
@@ -2329,6 +2334,7 @@ export class BoardGateway {
 			last.kind === kind &&
 			last.fill === fill &&
 			last.iconFill === iconFill &&
+			last.iconFillSlot === iconFillSlot &&
 			last.font === font &&
 			last.textColor === textColor &&
 			last.textBox === textBox &&
@@ -2346,6 +2352,7 @@ export class BoardGateway {
 			kind,
 			fill,
 			iconFill,
+			iconFillSlot,
 			font,
 			textColor,
 			textBox,
@@ -2497,6 +2504,7 @@ export class BoardGateway {
 		const kind = o.kind
 		const data = this.scene.dataOf(o.id)
 		const iconFill = data?.iconFill
+		const iconFillSlot = data?.colorRefs?.iconFill ?? undefined
 		const font = data?.font
 		const textColor = data?.textColor
 		const textBox = data?.textBox !== undefined
@@ -2508,6 +2516,7 @@ export class BoardGateway {
 			last.id === o.id &&
 			last.kind === kind &&
 			last.iconFill === iconFill &&
+			last.iconFillSlot === iconFillSlot &&
 			last.font === font &&
 			last.textColor === textColor &&
 			last.textBox === textBox &&
@@ -2522,6 +2531,7 @@ export class BoardGateway {
 			id: o.id,
 			kind,
 			iconFill,
+			iconFillSlot,
 			font,
 			textColor,
 			textBox,

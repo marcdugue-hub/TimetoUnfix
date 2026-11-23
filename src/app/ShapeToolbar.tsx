@@ -223,6 +223,7 @@ export function ShapeToolbar({
 				onToggle={toggle('icon')}
 				onClose={close}
 				onChoose={(hex) => onIconFill(hex === WHITE ? undefined : hex)}
+				markedSlot={session.iconFillSlot}
 				onChooseSlot={(slot, hex) => onIconFill(hex, slot)}
 			/>
 			<span aria-hidden="true" style={DIVIDER} />

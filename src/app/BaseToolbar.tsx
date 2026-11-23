@@ -220,6 +220,7 @@ export function BaseToolbar({
 				onToggle={toggle('icon')}
 				onClose={close}
 				onChoose={(hex) => onIconFill(hex === DISC_WHITE ? undefined : hex)}
+				markedSlot={session.iconFillSlot}
 				onChooseSlot={(slot, hex) => onIconFill(hex, slot)}
 			/>
 			<span aria-hidden="true" style={DIVIDER} />
