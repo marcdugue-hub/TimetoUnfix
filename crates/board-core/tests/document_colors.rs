@@ -358,3 +358,77 @@ fn a_post_it_color_drops_the_reference_of_the_fill() {
     // The reference of the other field is kept.
     assert_eq!(refs(&e, "P").text_color, Some(2));
 }
+
+// ------------------------------------------------------------------ the line color (connectors)
+
+fn line(id: &str, y: f64, stroke: Option<&str>) -> Shape {
+    let mut c = elbow(id, at(100.0, y), at(400.0, y));
+    c.stroke = stroke.map(str::to_owned);
+    c
+}
+
+fn connector_style(e: &mut Editor, change: board_core::ConnectorStyleChange, slot: Option<u8>) {
+    e.handle(Input::SetConnectorStyle {
+        change,
+        slot,
+        t: 0.0,
+    });
+}
+
+fn line_stroke(hex: Option<&str>) -> board_core::ConnectorStyleChange {
+    board_core::ConnectorStyleChange::Stroke(hex.map(str::to_owned))
+}
+
+/// The line color of a connector can be a document color › Choosing a document color colors the
+/// line and its heads.
+#[test]
+fn choosing_a_document_color_colors_the_line_and_its_heads() {
+    let mut e = colored(vec![line("L", 100.0, None)], vec![slot(2, "#336699")]);
+    select_at(&mut e, 250.0, 100.0, "L");
+    let steps = e.undo_count();
+    connector_style(&mut e, line_stroke(Some("#000000")), Some(2));
+    assert_eq!(get(&e, "L").stroke.as_deref(), Some("#336699"));
+    assert_eq!(refs(&e, "L").stroke, Some(2));
+    assert_eq!(e.undo_count(), steps + 1);
+}
+
+/// The line color of a connector can be a document color › Choosing a document color for a line is
+/// one undo step.
+#[test]
+fn choosing_a_document_color_for_a_line_is_one_undo_step() {
+    let mut e = colored(
+        vec![
+            line("A", 100.0, Some("#bf3a39")),
+            line("B", 300.0, Some("#0470a5")),
+        ],
+        vec![slot(2, "#336699")],
+    );
+    click(&mut e, 250.0, 100.0);
+    shift_click(&mut e, 250.0, 300.0);
+    assert_eq!(sel(&e), vec!["A", "B"]);
+    let steps = e.undo_count();
+    connector_style(&mut e, line_stroke(None), Some(2));
+    assert_eq!(e.undo_count(), steps + 1);
+    undo(&mut e);
+    assert_eq!(get(&e, "A").stroke.as_deref(), Some("#bf3a39"));
+    assert_eq!(get(&e, "B").stroke.as_deref(), Some("#0470a5"));
+    assert!(get(&e, "A").color_refs.is_none() && get(&e, "B").color_refs.is_none());
+    redo(&mut e);
+    for id in ["A", "B"] {
+        assert_eq!(get(&e, id).stroke.as_deref(), Some("#336699"), "{id}");
+        assert_eq!(refs(&e, id).stroke, Some(2), "{id}");
+    }
+}
+
+/// The line color of a connector can be a document color › A palette line color drops the
+/// reference.
+#[test]
+fn a_palette_line_color_drops_the_reference() {
+    let mut e = colored(vec![line("L", 100.0, None)], vec![slot(2, "#336699")]);
+    select_at(&mut e, 250.0, 100.0, "L");
+    connector_style(&mut e, line_stroke(None), Some(2));
+    assert_eq!(refs(&e, "L").stroke, Some(2));
+    connector_style(&mut e, line_stroke(Some("#227901")), None);
+    assert_eq!(get(&e, "L").stroke.as_deref(), Some("#227901"));
+    assert_eq!(get(&e, "L").color_refs, None);
+}
