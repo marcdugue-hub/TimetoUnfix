@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { frameBox, frameParts, partsOfIds, type ScopeShape, selectionIds } from './scope'
+import {
+	frameBox,
+	frameParts,
+	givesNoFile,
+	partsOfIds,
+	type ScopeShape,
+	selectionIds,
+} from './scope'
 
 const SELECTION = 'The Selection scope exports the selected elements'
 const FRAME = 'The Frame scope exports the rectangle of a frame, clipped at its edge'
+const EMPTY_PAGE = 'The Export dialog opened on an empty page exports the other pages'
 
 /** A Base B holding a Crew C holding an avatar A, a Post-it P, and a frame F. */
 const SHAPES: ScopeShape[] = [
@@ -57,5 +65,40 @@ describe(FRAME, () => {
 	it('The box is the rectangle with no margin', () => {
 		expect(frameBox(frame)).toEqual(frame)
 		expect(frameBox({ x: -40, y: 25, w: 960, h: 720 })).toEqual({ x: -40, y: 25, w: 960, h: 720 })
+	})
+})
+
+describe(EMPTY_PAGE, () => {
+	const FORMATS = ['svg', 'png', 'pdf'] as const
+
+	it('The whole drawing of an empty page gives no file, in every format', () => {
+		for (const format of FORMATS) {
+			expect(givesNoFile({ box: null, scope: 'page', allPages: false, format })).toBe(true)
+		}
+	})
+
+	it('All pages checked gives the files of the other pages', () => {
+		expect(givesNoFile({ box: null, scope: 'page', allPages: true, format: 'svg' })).toBe(false)
+		expect(givesNoFile({ box: null, scope: 'page', allPages: true, format: 'png' })).toBe(false)
+		// A PDF never exports every page (change `presentation-pdf`, D6): the checkbox does not count.
+		expect(givesNoFile({ box: null, scope: 'page', allPages: true, format: 'pdf' })).toBe(true)
+	})
+
+	it('The Frame and Presentation scopes give a file', () => {
+		for (const format of FORMATS) {
+			expect(givesNoFile({ box: null, scope: 'frame', allPages: false, format })).toBe(false)
+		}
+		expect(givesNoFile({ box: null, scope: 'presentation', allPages: false, format: 'pdf' })).toBe(
+			false,
+		)
+	})
+
+	it('A page with a box gives a file', () => {
+		for (const format of FORMATS) {
+			for (const allPages of [false, true]) {
+				const box = { w: 300, h: 44 }
+				expect(givesNoFile({ box, scope: 'page', allPages, format })).toBe(false)
+			}
+		}
 	})
 })
