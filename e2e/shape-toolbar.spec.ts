@@ -34,6 +34,7 @@ import {
 	turfTypeButtons,
 	undo,
 } from './helpers'
+import { docColor, setDocumentColors } from './helpers/document-colors'
 
 const HERE = { x: 640, y: 360 }
 
@@ -1440,5 +1441,154 @@ test.describe('Every sub-menu of a toolbar opens in a secondary palette', () => 
 		const after = await toolbarBox(page)
 		expect(Math.abs(moved.y + moved.height - (after.y - 8))).toBeLessThanOrEqual(1)
 		await expect(palette(page)).toBeVisible()
+	})
+})
+
+/** The test ids of the buttons of the open palette, in order. */
+async function paletteIds(page: Page): Promise<string[]> {
+	return palette(page)
+		.locator('button')
+		.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid') ?? ''))
+}
+
+/** Asserts that the open palette shows `doc-color-1` after the `swatches` colour swatches. */
+async function expectRowAfter(page: Page, swatches: number): Promise<void> {
+	await expect(palette(page)).toBeVisible()
+	const ids = await paletteIds(page)
+	const at = ids.indexOf('doc-color-1')
+	expect(at, ids.join(',')).toBeGreaterThan(-1)
+	expect(ids.slice(0, at).filter((id) => /^color-[0-9a-f]{6}$/.test(id))).toHaveLength(swatches)
+}
+
+const ONE_SLOT = [{ slot: 1, hex: '#0a7f5c', name: 'Brand' }]
+
+test.describe('Every color picker of the shared palette shows the document colors', () => {
+	test('A new document shows no Document colors row', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44 }],
+		})
+		await select(page, 'C')
+		await openPalette(page)
+		await expect(palette(page).getByRole('group', { name: 'Document colors' })).toHaveCount(0)
+		await expect(palette(page).locator('[data-testid^="doc-color-"]')).toHaveCount(0)
+		await page.getByTestId('text-color').click()
+		await expect(palette(page)).toBeVisible()
+		await expect(palette(page).getByRole('group', { name: 'Document colors' })).toHaveCount(0)
+		await expect(palette(page).locator('[data-testid^="doc-color-"]')).toHaveCount(0)
+	})
+
+	test('Two filled slots show two swatches in slot order', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44 }],
+		})
+		await setDocumentColors(page, [
+			{ slot: 4, hex: '#c0392b' },
+			{ slot: 1, hex: '#0a7f5c', name: 'Brand' },
+		])
+		await select(page, 'C')
+		await openPalette(page)
+		const row = palette(page).getByRole('group', { name: 'Document colors' })
+		await expect(row).toBeVisible()
+		expect(
+			await row
+				.locator('button')
+				.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid'))),
+		).toEqual(['doc-color-1', 'doc-color-4'])
+		await expect(docColor(page, 1)).toHaveAccessibleName('Brand')
+		await expect(docColor(page, 4)).toHaveAccessibleName('#c0392b')
+		await expect(docColor(page, 1).locator('[data-part="color-disc"]')).toHaveAttribute(
+			'data-color',
+			'#0a7f5c',
+		)
+		await expect(docColor(page, 4).locator('[data-part="color-disc"]')).toHaveAttribute(
+			'data-color',
+			'#c0392b',
+		)
+		await expectRowAfter(page, 15)
+		await docColor(page, 4).hover()
+		await expect(page.getByRole('tooltip')).toHaveText('#c0392b')
+	})
+
+	test('The row is in every picker of the shared palette', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				turf('T', 100, 100, 393, 112),
+				{ id: 'P', kind: 'postIt', x: 600, y: 100, w: 160, h: 160, text: 'Plan' },
+				{ id: 'R', kind: 'shapeRect', x: 100, y: 400, w: 160, h: 100 },
+				{
+					id: 'L',
+					kind: 'connector',
+					x: 500,
+					y: 450,
+					w: 300,
+					h: 0,
+					connector: {
+						from: { x: 500, y: 450 },
+						to: { x: 800, y: 450 },
+						route: 'elbow',
+						points: [],
+					},
+				},
+			],
+			documentColors: ONE_SLOT,
+		})
+		await select(page, 'T', { x: 300, y: 150 })
+		await openPalette(page)
+		await expectRowAfter(page, 15)
+		await pressEscape(page)
+		await select(page, 'P')
+		await page.getByTestId('text-color').click()
+		await expectRowAfter(page, 15)
+		await pressEscape(page)
+		await select(page, 'R')
+		await page.getByTestId('shape-stroke').click()
+		await expectRowAfter(page, 15)
+		await pressEscape(page)
+		await page.getByTestId('shape-fill').click()
+		await expectRowAfter(page, 27)
+		await pressEscape(page)
+		await click(page, { x: 650, y: 450 })
+		expect(await selectedIds(page)).toEqual(['L'])
+		await page.getByTestId('connector-stroke').click()
+		await expectRowAfter(page, 15)
+	})
+
+	test('The Post-it colors and the Base fills show no document colors', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'P', kind: 'postIt', x: 600, y: 100, w: 160, h: 160 }, base('B', 100, 300)],
+			documentColors: ONE_SLOT,
+		})
+		await select(page, 'P')
+		await page.getByTestId('post-it-color').click()
+		await expect(page.getByTestId('post-it-color-palette')).toBeVisible()
+		await expect(
+			page.getByTestId('post-it-color-palette').locator('[data-testid^="doc-color-"]'),
+		).toHaveCount(0)
+		await pressEscape(page)
+		await select(page, 'B', outlineOf(await readShape(page, 'B')))
+		await page.getByTestId('base-fill').click()
+		await expect(page.getByTestId('base-fill-palette')).toBeVisible()
+		await expect(
+			page.getByTestId('base-fill-palette').locator('[data-testid^="doc-color-"]'),
+		).toHaveCount(0)
+	})
+
+	test('A document color swatch is chosen with the keyboard', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44 }],
+			documentColors: ONE_SLOT,
+		})
+		await select(page, 'C')
+		await openPalette(page)
+		for (let i = 0; i < 30; i++) {
+			const id = await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))
+			if (id === 'doc-color-1') break
+			await page.keyboard.press('Tab')
+		}
+		await expect(docColor(page, 1)).toBeFocused()
+		await page.keyboard.press('Enter')
+		await expect(page.getByTestId('shape-C')).toHaveAttribute('data-icon-fill', '#0a7f5c')
+		await expect(palette(page)).toHaveCount(0)
+		expect(await selectedIds(page)).toEqual(['C'])
 	})
 })
