@@ -882,3 +882,25 @@ mod open {
         assert_eq!(get(&e, "T").color_refs, None);
     }
 }
+
+/// A copy keeps the document color references it can (a white disc that references a white slot
+/// keeps its white and its reference when pasted into a document whose slot is white: the reader
+/// of the clipboard reads a stored white as the default, design D9).
+#[test]
+fn paste_keeps_a_referenced_white_disc() {
+    let fragment: board_core::Fragment = serde_json::from_str(
+        r##"{"shapes":[{"id":"c0","kind":"turfHouse","x":0,"y":0,"w":400,"h":300,
+            "iconFill":"#ffffff","colorRefs":{"iconFill":1}}]}"##,
+    )
+    .unwrap();
+    let mut e = colored(Vec::new(), vec![slot(1, "#ffffff")]);
+    e.handle(Input::Paste {
+        fragment,
+        x: 400.0,
+        y: 300.0,
+        t: 0.0,
+    });
+    let id = sel(&e).pop().expect("the pasted Turf");
+    assert_eq!(get(&e, &id).icon_fill.as_deref(), Some("#ffffff"));
+    assert_eq!(refs(&e, &id).icon_fill, Some(1));
+}
