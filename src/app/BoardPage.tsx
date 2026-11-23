@@ -611,6 +611,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					onDelete={(id) => gateway.current?.deletePage(id)}
 					holdsShapes={(id) => gateway.current?.pageHoldsShapes(id) ?? false}
 					onReorder={(id, index) => gateway.current?.reorderPage(id, index)}
+					documentColors={paletteColors}
+					onBackground={(id, choice) => gateway.current?.setPageBackground(id, choice)}
 				/>
 				<svg
 					ref={svgRef}

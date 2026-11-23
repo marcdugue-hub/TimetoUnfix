@@ -1633,3 +1633,105 @@
 	color: #b3261e;
 	font-size: 12px;
 }
+
+/* The background dialog of a page (change `page-background`, design D9). */
+.page-background-dialog {
+	width: min(240px, calc(100vw - 48px));
+	box-sizing: border-box;
+	padding: 16px;
+	border: 1px solid #d0d0d0;
+	border-radius: 8px;
+	background: var(--page-background);
+	color: var(--page-text);
+	font:
+		14px / 1.4 system-ui,
+		-apple-system,
+		"Segoe UI",
+		Roboto,
+		sans-serif;
+}
+
+.page-background-dialog::backdrop {
+	background: rgb(0 0 0 / 0.2);
+}
+
+.page-background-title {
+	margin: 0 0 8px;
+	font-size: 15px;
+	overflow-wrap: anywhere;
+}
+
+.page-background-default-row {
+	display: flex;
+	margin-bottom: 2px;
+}
+
+.page-background-grid {
+	display: grid;
+	grid-template-columns: repeat(5, 32px);
+	gap: 2px;
+	margin-bottom: 6px;
+}
+
+.page-background-free {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-top: 4px;
+}
+
+.page-background-custom {
+	width: 32px;
+	height: 28px;
+	padding: 0;
+	border: 1px solid #b0b0b0;
+	border-radius: 6px;
+	background: none;
+	cursor: pointer;
+}
+
+.page-background-hex {
+	width: 96px;
+	height: 28px;
+	box-sizing: border-box;
+	padding: 0 6px;
+	border: 1px solid #8a8a8a;
+	border-radius: 6px;
+	font: inherit;
+	color: var(--page-text);
+	background: var(--page-background);
+}
+
+.page-background-hex[aria-invalid="true"] {
+	border-color: #b3261e;
+}
+
+.page-background-custom:focus-visible,
+.page-background-hex:focus-visible,
+.page-background-buttons button:focus-visible {
+	outline: 2px solid var(--page-focus);
+	outline-offset: 1px;
+}
+
+.page-background-message {
+	margin: 6px 0 0;
+	color: #b3261e;
+	font-size: 13px;
+}
+
+.page-background-buttons {
+	display: flex;
+	justify-content: flex-end;
+	margin-top: 12px;
+}
+
+.page-background-buttons button {
+	height: 32px;
+	padding: 0 14px;
+	border: 1px solid #d0d0d0;
+	border-radius: 6px;
+	background: var(--page-background);
+	color: var(--page-text);
+	font: inherit;
+	cursor: pointer;
+}

@@ -8,11 +8,12 @@ import {
 	useRef,
 	useState,
 } from 'react'
-import type { PageInfo } from '../../core-pkg/board'
+import type { DocumentColor, PageInfo } from '../../core-pkg/board'
 import type { Key } from '../../i18n'
 import { UiIcon } from '../IconButton'
 import { useTooltip } from '../Tooltip'
 import { ActionsMenu } from './ActionsMenu'
+import { type BackgroundChoice, BackgroundDialog } from './BackgroundDialog'
 import { PAGE_COLORS } from './colors'
 import { DeletePageDialog } from './DeletePageDialog'
 import {
@@ -47,6 +48,10 @@ interface Props {
 	holdsShapes: (id: string) => boolean
 	/** Moves a page to an index of the list (one undo step). */
 	onReorder: (id: string, index: number) => void
+	/** The filled slots of the document colors, which the background dialog offers. */
+	documentColors: readonly DocumentColor[]
+	/** Sets the background of a page (one undo step, none when it already has it). */
+	onBackground: (id: string, choice: BackgroundChoice) => void
 }
 
 /** The distance a pressed row must move vertically before it is dragged, in pixels. */
@@ -105,6 +110,8 @@ export function PageControl({
 	onDelete,
 	holdsShapes,
 	onReorder,
+	documentColors,
+	onBackground,
 }: Props) {
 	const name = pages.find((p) => p.id === currentPage)?.name ?? ''
 	const { handlers, tooltip } = useTooltip(name)
@@ -160,6 +167,8 @@ export function PageControl({
 
 	// The page whose deletion waits for a confirmation.
 	const [confirming, setConfirming] = useState<string | null>(null)
+	// The page whose background dialog is open (change `page-background`).
+	const [background, setBackground] = useState<string | null>(null)
 
 	// The focus the list takes once it is rendered: the row of the current page, or the create row.
 	const openingFocus = useRef<ListFocus | null>(null)
@@ -296,6 +305,7 @@ export function PageControl({
 		const page = pages.find((p) => p.id === id)
 		if (!page) return
 		if (action === 'rename') setRenaming(id)
+		else if (action === 'background') setBackground(id)
 		else if (action === 'duplicate')
 			onDuplicate(id, t('pages.copyName').replace('{name}', page.name))
 		else if (action === 'moveUp' && canMoveUp(pages, id)) {
@@ -312,6 +322,13 @@ export function PageControl({
 			}
 		}
 	}
+
+	const backgroundPage = background ? (pages.find((p) => p.id === background) ?? null) : null
+	const endBackground = useCallback(() => {
+		// After the dialog the focus is on the row of its page, the list still open.
+		focusAfter.current = background
+		setBackground(null)
+	}, [background])
 
 	const confirmingName = confirming ? (pages.find((p) => p.id === confirming)?.name ?? null) : null
 	const endConfirm = useCallback(() => {
@@ -528,6 +545,15 @@ export function PageControl({
 					)}
 				</div>
 			)}
+			<BackgroundDialog
+				t={t}
+				page={backgroundPage}
+				documentColors={documentColors}
+				onChoose={(choice) => {
+					if (background) onBackground(background, choice)
+				}}
+				onClose={endBackground}
+			/>
 			<DeletePageDialog
 				t={t}
 				name={confirmingName}
