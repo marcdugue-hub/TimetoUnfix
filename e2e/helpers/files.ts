@@ -65,6 +65,9 @@ export interface TtufxPage {
 	name: string
 	shapes: Document['shapes']
 	groups?: Document['groups']
+	/** The background of the page, any value a file may hold (change `page-background`). */
+	background?: unknown
+	backgroundRef?: unknown
 }
 
 /**

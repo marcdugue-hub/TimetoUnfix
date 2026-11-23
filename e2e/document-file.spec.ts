@@ -8,10 +8,12 @@ import {
 	badge,
 	bar,
 	base,
+	boardBackground,
 	rect as box160,
 	boxOf,
 	buildTtufx,
 	buildTtufxV2,
+	chooseBackground,
 	chooseFill,
 	chooseFrameRatio,
 	chooseLanguage,
@@ -47,6 +49,7 @@ import {
 	modifier,
 	moveTo,
 	NOW,
+	openBackgroundDialog,
 	openEditor,
 	openExport,
 	openFile,
@@ -59,12 +62,16 @@ import {
 	openPostItColorPalette,
 	openProperties,
 	outlineOf,
+	pageBackgrounds,
+	pageCreateRow,
 	paged,
+	pagedWithBackgrounds,
 	pageGroups,
 	pageIds,
 	pageList,
 	pageNames,
 	pageShapes,
+	pagesNamed,
 	part,
 	postIt,
 	press,
@@ -4142,5 +4149,177 @@ test.describe('The document colors and their references travel in the file', () 
 		const second = await saveFile(page)
 		expect(Buffer.from(first.bytes).equals(Buffer.from(second.bytes))).toBe(true)
 		expect(readTtufx(first.bytes).document.documentColors).toHaveLength(2)
+	})
+})
+
+test.describe('The background color of a page travels in the file', () => {
+	test.beforeEach(async ({ page }) => {
+		await fresh(page)
+	})
+
+	test('Save and open keep the backgrounds of the pages', async ({ page }) => {
+		await setDocumentColors(page, [{ slot: 2, hex: '#336699' }])
+		await chooseBackground(page, 'Page 1', 'Light red')
+		await pageCreateRow(page).click()
+		await expect.poll(() => pageNames(page)).toEqual(['Page 1', 'Page 2'])
+		let dialog = await openBackgroundDialog(page, 'Page 2')
+		await dialog.getByTestId('doc-color-2').click()
+		await expect(dialog).toBeHidden()
+		await pageCreateRow(page).click()
+		await expect.poll(() => pageNames(page)).toEqual(['Page 1', 'Page 2', 'Page 3'])
+		dialog = await openBackgroundDialog(page, 'Page 3')
+		await dialog.getByTestId('page-background-default').click()
+		await expect(dialog).toBeHidden()
+		await pressEscape(page)
+		const [first, second, third] = await pageIds(page)
+		await switchPage(page, first ?? '')
+		const saved = await saveFile(page)
+		const opened = await openFile(page, saved.bytes, saved.name)
+		await expect.poll(() => boardBackground(opened)).toBe('#ffe2df')
+		await switchPage(opened, second ?? '')
+		await expect.poll(() => boardBackground(opened)).toBe('#336699')
+		dialog = await openBackgroundDialog(opened, 'Page 2')
+		await expect(dialog.getByTestId('doc-color-2')).toHaveAttribute('aria-pressed', 'true')
+		await pressEscape(opened)
+		await pressEscape(opened)
+		await switchPage(opened, third ?? '')
+		await expect.poll(() => boardBackground(opened)).toBe('#f2f2f2')
+	})
+
+	test('The background is written in the page', async ({ page }) => {
+		await seed(page, pagesNamed(['Page 1', 'Page 2']))
+		await setDocumentColors(page, [{ slot: 2, hex: '#336699' }])
+		let dialog = await openBackgroundDialog(page, 'Page 1')
+		await dialog.getByTestId('page-background-hex').fill('#d6edfe')
+		await dialog.getByTestId('page-background-hex').press('Enter')
+		await expect(dialog).toBeHidden()
+		dialog = await openBackgroundDialog(page, 'Page 2')
+		await dialog.getByTestId('doc-color-2').click()
+		await expect(dialog).toBeHidden()
+		await pressEscape(page)
+		const json = readTtufx((await saveFile(page)).bytes).document as unknown as {
+			pages: Record<string, unknown>[]
+		} & Record<string, unknown>
+		expect(json.pages[0]?.background).toBe('#d6edfe')
+		expect(json.pages[0]).not.toHaveProperty('backgroundRef')
+		expect(json.pages[1]?.background).toBe('#336699')
+		expect(json.pages[1]?.backgroundRef).toBe(2)
+		expect(json).not.toHaveProperty('background')
+		expect(json).not.toHaveProperty('backgroundRef')
+	})
+
+	test('The default background writes nothing', async ({ page }) => {
+		await seed(page, pagesNamed(['Page 1', 'Page 2']))
+		let dialog = await openBackgroundDialog(page, 'Page 1')
+		await dialog.getByTestId('page-background-hex').fill('#d6edfe')
+		await dialog.getByTestId('page-background-hex').press('Enter')
+		await expect(dialog).toBeHidden()
+		dialog = await openBackgroundDialog(page, 'Page 1')
+		await dialog.getByTestId('page-background-default').click()
+		await expect(dialog).toBeHidden()
+		await pressEscape(page)
+		const text = JSON.stringify(readTtufx((await saveFile(page)).bytes).document)
+		expect(text).not.toContain('"background"')
+		expect(text).not.toContain('backgroundRef')
+	})
+
+	test('An older file opens with the default background', async ({ page }) => {
+		const opened = await openFile(
+			page,
+			buildTtufxV2([
+				{ id: 'p1', name: 'Page 1', shapes: [base('A', 100, 100)] },
+				{ id: 'p2', name: 'Page 2', shapes: [] },
+			]),
+		)
+		await expect.poll(() => boardBackground(opened)).toBe('#f2f2f2')
+		await switchPage(opened, 'p2')
+		await expect.poll(() => boardBackground(opened)).toBe('#f2f2f2')
+		expect(await opened.title()).toBe('TimeToUnfix')
+		const text = JSON.stringify(readTtufx((await saveFile(opened)).bytes).document)
+		expect(text).not.toContain('"background"')
+	})
+
+	test('Unreadable backgrounds read as the default', async ({ page }) => {
+		const opened = await openFile(
+			page,
+			buildTtufxV2([
+				{ id: 'p1', name: 'Page 1', shapes: [], background: 'blue' },
+				{ id: 'p2', name: 'Page 2', shapes: [], background: 5 },
+				{ id: 'p3', name: 'Page 3', shapes: [], background: '#D6EDFE', backgroundRef: 9 },
+				{ id: 'p4', name: 'Page 4', shapes: [], background: '#f2f2f2' },
+			]),
+		)
+		await expect(alert(opened)).toHaveCount(0)
+		expect(await pageBackgrounds(opened)).toEqual({
+			p1: {},
+			p2: {},
+			p3: { background: '#d6edfe' },
+			p4: {},
+		})
+		await expect.poll(() => boardBackground(opened)).toBe('#f2f2f2')
+		await switchPage(opened, 'p3')
+		await expect.poll(() => boardBackground(opened)).toBe('#d6edfe')
+		expect(await opened.title()).toBe('TimeToUnfix')
+	})
+
+	test('A background reference that does not match its slot is dropped on open', async ({
+		page,
+	}) => {
+		const opened = await openFile(
+			page,
+			buildTtufxV2(
+				[
+					{ id: 'p1', name: 'Page 1', shapes: [], background: '#aa3300', backgroundRef: 2 },
+					{ id: 'p2', name: 'Page 2', shapes: [], background: '#d6edfe', backgroundRef: 5 },
+				],
+				{ documentColors: [{ slot: 2, hex: '#336699' }] },
+			),
+		)
+		await expect.poll(() => boardBackground(opened)).toBe('#aa3300')
+		await switchPage(opened, 'p2')
+		await expect.poll(() => boardBackground(opened)).toBe('#d6edfe')
+		expect((await readHistory(opened)).undo).toBe(0)
+		expect(await opened.title()).toBe('TimeToUnfix')
+		const text = JSON.stringify(readTtufx((await saveFile(opened)).bytes).document)
+		expect(text).not.toContain('backgroundRef')
+	})
+
+	test('A background that references a grey slot is kept', async ({ page }) => {
+		await setDocumentColors(page, [{ slot: 1, hex: '#f2f2f2' }])
+		let dialog = await openBackgroundDialog(page, 'Page 1')
+		await dialog.getByTestId('doc-color-1').click()
+		await expect(dialog).toBeHidden()
+		await pressEscape(page)
+		const saved = await saveFile(page)
+		const json = readTtufx(saved.bytes).document as unknown as { pages: Record<string, unknown>[] }
+		expect(json.pages[0]?.background).toBe('#f2f2f2')
+		expect(json.pages[0]?.backgroundRef).toBe(1)
+		const opened = await openFile(page, saved.bytes, saved.name)
+		dialog = await openBackgroundDialog(opened, 'Page 1')
+		await expect(dialog.getByTestId('doc-color-1')).toHaveAttribute('aria-pressed', 'true')
+	})
+
+	test('Saving backgrounds is repeatable', async ({ page }) => {
+		await seed(
+			page,
+			pagedWithBackgrounds(
+				[base('A', 100, 100)],
+				[
+					{ id: 'p2', name: 'Page 2', shapes: [] },
+					{ id: 'p3', name: 'Page 3', shapes: [] },
+				],
+				['#d6edfe', '#336699', '#ffe2df'],
+				{ documentColors: [{ slot: 2, hex: '#336699' }] },
+			),
+		)
+		const seeded = await readDocument(page)
+		await seed(page, {
+			...seeded,
+			pages: (seeded.pages ?? []).map((p) => (p.id === 'p2' ? { ...p, backgroundRef: 2 } : p)),
+		})
+		const first = await saveFile(page)
+		const second = await saveFile(page)
+		expect(Buffer.from(first.bytes).equals(Buffer.from(second.bytes))).toBe(true)
+		expect(readTtufx(first.bytes).document.pages?.[1]?.backgroundRef).toBe(2)
 	})
 })

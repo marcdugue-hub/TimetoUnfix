@@ -79,8 +79,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 13. File through the UI (document-file)
 
-- [ ] 13.1 Write the Playwright tests in `e2e/document-file.spec.ts`, `The background color of a page travels in the file › Save and open keep the backgrounds of the pages`, `› The background is written in the page`, `› The default background writes nothing`, `› An older file opens with the default background`, `› Unreadable backgrounds read as the default`, `› A background reference that does not match its slot is dropped on open`, `› A background that references a grey slot is kept`, `› Saving backgrounds is repeatable` (files read and built with `e2e/helpers/files.ts`, `page.clock.setFixedTime`). Run `npx playwright test e2e/document-file.spec.ts --project=chromium -g "background color of a page travels"`; expected: they pass after groups 1 to 9 (guards of the UI path, say so); a failure is fixed in 13.2.
-- [ ] 13.2 Implement whatever 13.1 shows missing. Verify the command of 13.1.
+- [x] 13.1 Write the Playwright tests in `e2e/document-file.spec.ts`, `The background color of a page travels in the file › Save and open keep the backgrounds of the pages`, `› The background is written in the page`, `› The default background writes nothing`, `› An older file opens with the default background`, `› Unreadable backgrounds read as the default`, `› A background reference that does not match its slot is dropped on open`, `› A background that references a grey slot is kept`, `› Saving backgrounds is repeatable` (files read and built with `e2e/helpers/files.ts`, `page.clock.setFixedTime`). Run `npx playwright test e2e/document-file.spec.ts --project=chromium -g "background color of a page travels"`; expected: they pass after groups 1 to 9 (guards of the UI path, say so); a failure is fixed in 13.2.
+- [x] 13.2 Implement whatever 13.1 shows missing. Verify the command of 13.1.
 
 ## 14. Undo and redo (undo-redo)
 
