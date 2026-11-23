@@ -6,7 +6,7 @@
 //! runs in gestures only, never here. Selection, camera, the armed tool and settings are not
 //! records, so they can never become steps.
 
-use board_model::{Document, Group, Page, PageId, Shape, ShapeId};
+use board_model::{Document, DocumentColor, Group, Page, PageId, Shape, ShapeId};
 
 /// One change to the document.
 // The two states of a modification are kept by value: an entry is a small list of them, and the
@@ -53,6 +53,20 @@ pub enum Op {
         before: Vec<ShapeId>,
         after: Vec<ShapeId>,
     },
+    /// The slots of the document colours changed from `before` to `after` (change
+    /// `document-colors`, design D3): a document-level list like `Slides`. An entry that holds it
+    /// belongs to no page.
+    DocumentColors {
+        before: Vec<DocumentColor>,
+        after: Vec<DocumentColor>,
+    },
+    /// A shape of the page `page` changed from `before` to `after` (design D3): applied to that
+    /// page whether it is current or parked, so that the entry needs no switch of page.
+    PageShape {
+        page: PageId,
+        before: Shape,
+        after: Shape,
+    },
 }
 
 impl Op {
@@ -63,6 +77,8 @@ impl Op {
             Op::Reorder { id, .. } => Some(id),
             Op::Groups { .. }
             | Op::Slides { .. }
+            | Op::DocumentColors { .. }
+            | Op::PageShape { .. }
             | Op::PageCreate { .. }
             | Op::PageDelete { .. }
             | Op::PageRename { .. }
@@ -110,6 +126,31 @@ impl Op {
             }
             (Op::Slides { before, after }, forward) => {
                 doc.presentation = if forward { after } else { before }.clone();
+            }
+            (Op::DocumentColors { before, after }, forward) => {
+                doc.document_colors = if forward { after } else { before }.clone();
+            }
+            (
+                Op::PageShape {
+                    page,
+                    before,
+                    after,
+                },
+                forward,
+            ) => {
+                let state = if forward { after } else { before };
+                let current = doc.pages.get(doc.current_page).map(|p| &p.id) == Some(page);
+                let shapes = if current {
+                    Some(&mut doc.shapes)
+                } else {
+                    doc.pages
+                        .iter_mut()
+                        .find(|p| &p.id == page)
+                        .map(|p| &mut p.shapes)
+                };
+                if let Some(slot) = shapes.and_then(|s| s.iter_mut().find(|s| s.id == state.id)) {
+                    *slot = state.clone();
+                }
             }
             // The operations on the pages need the session (the current page, the views): the
             // editor applies them (`editor_pages.rs`).
@@ -176,7 +217,18 @@ impl Entry {
                 op.apply(doc, false);
             }
         }
-        self.ops.iter().filter_map(|op| op.id().cloned()).collect()
+        // A shape of the current page changed by a page-addressed operation is redrawn; one of a
+        // parked page is drawn when its page is entered.
+        let current = doc.pages.get(doc.current_page).map(|p| p.id.clone());
+        self.ops
+            .iter()
+            .filter_map(|op| match op {
+                Op::PageShape { page, after, .. } if Some(page) == current.as_ref() => {
+                    Some(after.id.clone())
+                }
+                op => op.id().cloned(),
+            })
+            .collect()
     }
 }
 
@@ -219,12 +271,19 @@ impl History {
         }
         // The sequence of the slides belongs to no page: an entry of `Op::Slides` alone, a reorder
         // of the slides, switches no page when it is undone (presentation, design D2).
-        let page = entry
+        // The Apply of the document colours belongs to no page either: it edits the shapes of every
+        // page by page-addressed operations (document-colors, design D3).
+        let colors = entry
             .ops
             .iter()
-            .any(|op| !op.is_page_op() && !matches!(op, Op::Slides { .. }))
-            .then(|| self.page.clone())
-            .flatten();
+            .any(|op| matches!(op, Op::DocumentColors { .. }));
+        let page = (!colors
+            && entry
+                .ops
+                .iter()
+                .any(|op| !op.is_page_op() && !matches!(op, Op::Slides { .. })))
+        .then(|| self.page.clone())
+        .flatten();
         self.undos.push(Stamped { entry, page });
         self.redos.clear();
         self.recorded += 1;
