@@ -5,29 +5,47 @@ import { parseHex } from './hex'
 /** The number of slots of the document colours (spec `document-properties`). */
 export const SLOT_COUNT = 6
 
-/** One slot as the dialog edits it: the text of its hex field and of its name field. */
+/**
+ * One slot as the dialog edits it: the text of its hex field and of its name field, the last valid
+ * colour its swatch shows (`''` for an empty slot), and whether the hex field was left invalid
+ * (design D5).
+ */
 export interface SlotDraft {
 	hex: string
 	name: string
+	shown: string
+	invalid: boolean
+}
+
+/** The draft after the hex field changed: the swatch follows a valid hex, an invalid one keeps it. */
+function withHex(draft: SlotDraft, hex: string): SlotDraft {
+	const value = parseHex(hex)
+	return value === null ? { ...draft, hex } : { ...draft, hex, shown: value, invalid: false }
 }
 
 /** The six slots of the dialog for the document colours a document holds, the empty ones blank. */
 export function draftsOf(colors: readonly DocumentColor[]): SlotDraft[] {
 	return Array.from({ length: SLOT_COUNT }, (_, i) => {
 		const color = colors.find((c) => c.slot === i + 1)
-		return { hex: color?.hex ?? '', name: color?.name ?? '' }
+		const hex = color?.hex ?? ''
+		return { hex, name: color?.name ?? '', shown: hex, invalid: false }
 	})
 }
 
 /**
- * The document colours the six slots of the dialog hold (change `document-colors`): a slot whose
- * hex field is empty is empty and loses its name.
+ * The document colours the six slots of the dialog hold (change `document-colors`, design D5): a
+ * slot whose hex field is empty is empty and loses its name; a slot whose hex field cannot be read
+ * keeps the colour and the name it held at opening (`opened`), so an invalid hex is never written.
  */
-export function colorsOf(drafts: readonly SlotDraft[]): DocumentColor[] {
+export function colorsOf(
+	drafts: readonly SlotDraft[],
+	opened: readonly SlotDraft[] = drafts,
+): DocumentColor[] {
 	const colors: DocumentColor[] = []
-	drafts.forEach((draft, i) => {
-		const value = parseHex(draft.hex)
-		if (!value) return
+	drafts.forEach((edited, i) => {
+		const draft = parseHex(edited.hex) === null ? opened[i] : edited
+		const value = draft ? parseHex(draft.hex) : null
+		if (!draft || !value) return
 		const name = draft.name.trim()
 		colors.push(name === '' ? { slot: i + 1, hex: value } : { slot: i + 1, hex: value, name })
 	})
@@ -59,7 +77,8 @@ export function DocumentColorsSection({ drafts, t, onChange }: Props) {
 			</h3>
 			{drafts.map((draft, i) => {
 				const n = i + 1
-				const shown = parseHex(draft.hex) || ''
+				const shown = draft.shown
+				const message = `properties-color-message-${n}`
 				return (
 					<div key={n} className="properties-color-row">
 						<span className="properties-color-number" aria-hidden="true">
@@ -72,7 +91,7 @@ export function DocumentColorsSection({ drafts, t, onChange }: Props) {
 							data-color={shown}
 							aria-label={named('properties.colorChoose', n)}
 							value={shown === '' ? '#000000' : shown}
-							onChange={(event) => onChange(n, { ...draft, hex: event.target.value.toLowerCase() })}
+							onChange={(event) => onChange(n, withHex(draft, event.target.value.toLowerCase()))}
 						/>
 						<input
 							className="properties-input properties-color-hex"
@@ -81,7 +100,11 @@ export function DocumentColorsSection({ drafts, t, onChange }: Props) {
 							placeholder="#rrggbb"
 							spellCheck={false}
 							value={draft.hex}
-							onChange={(event) => onChange(n, { ...draft, hex: event.target.value })}
+							aria-invalid={draft.invalid || undefined}
+							aria-describedby={draft.invalid ? message : undefined}
+							onChange={(event) => onChange(n, withHex(draft, event.target.value))}
+							// Checked when the field is left: an invalid hex is marked and explained.
+							onBlur={() => onChange(n, { ...draft, invalid: parseHex(draft.hex) === null })}
 						/>
 						<input
 							className="properties-input properties-color-name"
@@ -95,10 +118,15 @@ export function DocumentColorsSection({ drafts, t, onChange }: Props) {
 							className="properties-action properties-color-clear"
 							data-testid={`properties-color-clear-${n}`}
 							aria-label={named('properties.colorClear', n)}
-							onClick={() => onChange(n, { hex: '', name: '' })}
+							onClick={() => onChange(n, { hex: '', name: '', shown: '', invalid: false })}
 						>
 							<span aria-hidden="true">×</span>
 						</button>
+						{draft.invalid && (
+							<p id={message} className="properties-color-message" data-testid={message}>
+								{t('properties.colorInvalid')}
+							</p>
+						)}
 					</div>
 				)
 			})}

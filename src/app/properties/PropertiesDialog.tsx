@@ -83,6 +83,7 @@ export function PropertiesDialog({
 	const [drafts, setDrafts] = useState<SlotDraft[]>(() => draftsOf(documentColors))
 	// The slots shown at opening: Apply writes the colours only when they moved away from them.
 	const openedColors = useRef<DocumentColor[]>([])
+	const openedDrafts = useRef<SlotDraft[]>([])
 	const [editor, setEditor] = useState<Editor | null>(null)
 	const initialDescription = values.description ?? ''
 	// The name of the description field, read when the dialog opens: the language cannot change
@@ -103,7 +104,8 @@ export function PropertiesDialog({
 			setChosenRatio(frameRatio)
 			openedRatio.current = frameRatio
 			setDrafts(draftsOf(documentColors))
-			openedColors.current = colorsOf(draftsOf(documentColors))
+			openedDrafts.current = draftsOf(documentColors)
+			openedColors.current = colorsOf(openedDrafts.current)
 			element.showModal()
 			titleField.current?.focus()
 		} else if (!open && element.open) {
@@ -191,7 +193,7 @@ export function PropertiesDialog({
 	const apply = () => {
 		const description = editor ? textCodec.write(fromDoc(editor.getJSON())) : ''
 		const trimmed = description.trim()
-		const colors = colorsOf(drafts)
+		const colors = colorsOf(drafts, openedDrafts.current)
 		onApply({
 			title: title.trim() === '' ? undefined : title.trim(),
 			author: author.trim() === '' ? undefined : author.trim(),
