@@ -7,6 +7,7 @@ import {
 	frame,
 	NO_SHADOWS,
 	openEditor,
+	pagedWithBackgrounds,
 	pixelsOf,
 	pngSize,
 	postIt,
@@ -311,5 +312,28 @@ test.describe('The file of a frame is named after the document and the frame', (
 		expect((await exportScoped(page, 'frame', { format: 'svg' })).name).toBe(
 			'TimeToUnfix-Frame 1.svg',
 		)
+	})
+})
+
+test.describe('The Background of a file is the background color of its page', () => {
+	test('A frame export takes the color of its page', async ({ page }) => {
+		await seed(
+			page,
+			pagedWithBackgrounds(
+				[frame({ id: 'F', x: 0, y: 0, name: 'Intro' }), postIt('P', 540, 260, 200, 200)],
+				[],
+				['#ece5fe'],
+				{ settings: NO_SHADOWS },
+			),
+		)
+		const file = await exportScoped(page, 'frame', {
+			format: 'png',
+			scale: 1,
+			background: true,
+			grid: false,
+		})
+		expect(pngSize(file.bytes)).toEqual({ w: 1280, h: 720 })
+		const [corner] = await pixelsOf(page, file.bytes, [{ x: 0, y: 0 }])
+		expect(corner).toEqual({ r: 0xec, g: 0xe5, b: 0xfe, a: 255 })
 	})
 })
