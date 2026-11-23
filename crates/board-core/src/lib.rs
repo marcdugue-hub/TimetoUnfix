@@ -10,6 +10,7 @@ pub mod brush;
 pub mod compose;
 pub mod connectors;
 pub mod delta;
+pub mod document_colors;
 pub mod drawing;
 pub mod editor;
 pub mod geometry;

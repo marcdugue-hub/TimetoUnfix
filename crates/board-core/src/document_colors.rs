@@ -1,0 +1,82 @@
+//! The document colours, core side (change `document-colors`, design D2, D3, D8 and D9): the slot a
+//! colour field of a shape refers to, read and written by field, and the rules that match a
+//! reference with the slots of a document. No rule names a key or a colour of the palette: the
+//! colour fields hold strings, and a reference is a slot number beside one of them.
+
+use board_model::{Document, DocumentColor, Shape};
+
+/// A colour field of a shape that a reference can belong to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ColorField {
+    TextColor,
+    IconFill,
+    Stroke,
+    Fill,
+}
+
+impl ColorField {
+    pub const ALL: [ColorField; 4] = [
+        ColorField::TextColor,
+        ColorField::IconFill,
+        ColorField::Stroke,
+        ColorField::Fill,
+    ];
+
+    /// The colour the field of `shape` holds.
+    pub fn value(self, shape: &Shape) -> Option<&str> {
+        match self {
+            ColorField::TextColor => shape.text_color.as_deref(),
+            ColorField::IconFill => shape.icon_fill.as_deref(),
+            ColorField::Stroke => shape.stroke.as_deref(),
+            ColorField::Fill => shape.fill.as_deref(),
+        }
+    }
+
+    /// Sets the colour of the field of `shape`.
+    pub fn set_value(self, shape: &mut Shape, value: Option<String>) {
+        match self {
+            ColorField::TextColor => shape.text_color = value,
+            ColorField::IconFill => shape.icon_fill = value,
+            ColorField::Stroke => shape.stroke = value,
+            ColorField::Fill => shape.fill = value,
+        }
+    }
+
+    /// The slot the field of `shape` refers to.
+    pub fn reference(self, shape: &Shape) -> Option<u8> {
+        let refs = shape.color_refs?;
+        match self {
+            ColorField::TextColor => refs.text_color,
+            ColorField::IconFill => refs.icon_fill,
+            ColorField::Stroke => refs.stroke,
+            ColorField::Fill => refs.fill,
+        }
+    }
+
+    /// Sets or removes the reference of the field of `shape`; a shape left with no reference holds
+    /// none at all, so that it is written as before.
+    pub fn set_reference(self, shape: &mut Shape, slot: Option<u8>) {
+        let mut refs = shape.color_refs.unwrap_or_default();
+        match self {
+            ColorField::TextColor => refs.text_color = slot,
+            ColorField::IconFill => refs.icon_fill = slot,
+            ColorField::Stroke => refs.stroke = slot,
+            ColorField::Fill => refs.fill = slot,
+        }
+        shape.color_refs = (!refs.is_empty()).then_some(refs);
+    }
+}
+
+/// The hex of the filled slot `slot` of the document, or none for an empty slot.
+pub fn slot_hex(colors: &[DocumentColor], slot: u8) -> Option<&str> {
+    colors
+        .iter()
+        .find(|c| c.slot == slot)
+        .map(|c| c.hex.as_str())
+}
+
+/// The hex a setter writes for a choice made with `slot`: the hex of that slot of the document,
+/// or none for an empty slot (design D2).
+pub fn chosen_hex(doc: &Document, slot: u8) -> Option<String> {
+    slot_hex(&doc.document_colors, slot).map(str::to_owned)
+}

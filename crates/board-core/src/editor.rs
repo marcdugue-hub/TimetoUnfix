@@ -698,7 +698,7 @@ impl Editor {
             Input::SetTeamKind { kind, .. } => self.set_team_kind(kind),
             Input::SetBadgeNumber { id, number, .. } => self.set_badge_number(&id, number),
             Input::SetFill { fill, .. } => self.set_fill(fill),
-            Input::SetIconFill { fill, .. } => self.set_icon_fill(fill),
+            Input::SetIconFill { fill, slot, .. } => self.set_icon_fill(fill, slot),
             Input::SetFont {
                 font, min_height, ..
             } => self.set_font(font, min_height),
