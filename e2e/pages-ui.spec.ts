@@ -345,8 +345,8 @@ test.describe('The page control shows the current page', () => {
 	})
 })
 
-test.describe('Each page row has a menu of its actions', () => {
-	test('The menu of actions lists five actions', async ({ page }) => {
+test.describe('Each page row has a menu of six actions', () => {
+	test('The menu of actions lists six actions', async ({ page }) => {
 		await seed(page, pagesNamed(['Today', 'Target', 'Detail']))
 		await openPageList(page)
 		await pageActions(page, 'Target').click()
@@ -362,6 +362,7 @@ test.describe('Each page row has a menu of its actions', () => {
 		expect(items).toEqual([
 			['Rename', 'false'],
 			['Duplicate', 'false'],
+			['Background color…', 'false'],
 			['Delete', 'false'],
 			['Move up', 'false'],
 			['Move down', 'false'],
@@ -886,7 +887,7 @@ test.describe('The page list works with the keyboard', () => {
 			await page.keyboard.press('ArrowRight')
 			await page.keyboard.press('Enter')
 			await expect(pageActionItem(page, 'rename')).toBeFocused()
-			await down(page, 3)
+			await down(page, 4)
 			await expect(pageActionItem(page, 'moveUp')).toBeFocused()
 			await page.keyboard.press('Enter')
 			await expect.poll(() => pageNames(page)).toEqual(order)
@@ -1241,7 +1242,7 @@ test.describe('The page control and its list are accessible', () => {
 		await actions.click()
 		await expect(actions).toHaveAttribute('aria-expanded', 'true')
 		const menu = page.getByRole('menu', { name: 'Actions for Target' })
-		await expect(menu.getByRole('menuitem')).toHaveCount(5)
+		await expect(menu.getByRole('menuitem')).toHaveCount(6)
 		await menu.getByRole('menuitem', { name: 'Rename' }).click()
 		await expect(page.getByRole('textbox', { name: 'Page name' })).toBeFocused()
 	})
