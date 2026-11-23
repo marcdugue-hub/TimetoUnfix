@@ -2,15 +2,17 @@ import type { ShapeDef } from '../../core-pkg/board'
 
 /**
  * The one filter that draws every shadow of the board (`shape-shadows`, design D4): black at 15 %,
- * blurred with a standard deviation of 5 document units and offset 3 document units down. The
- * primitives are in the user space of the shape, so the shadow follows the zoom; the region is
- * generous enough that a thin bar does not clip its own blur.
+ * blurred with a standard deviation of 5 document units and offset 4 document units to the right
+ * and 4 down, the light from the top left (`shape-shadows`, "Every element casts the same soft
+ * shadow, lit from the top left"; change `shadow-direction`). The primitives are in the user
+ * space of the shape, so the shadow follows the zoom; the region is generous enough that a thin bar
+ * does not clip its own blur.
  */
 export const SHADOW_ID = 'shape-shadow'
 export const SHADOW_FILTER = `url(#${SHADOW_ID})`
 export const SHADOW = {
-	dx: 0,
-	dy: 3,
+	dx: 4,
+	dy: 4,
 	stdDeviation: 5,
 	'flood-color': '#000',
 	'flood-opacity': 0.15,
@@ -41,13 +43,13 @@ export function bodyOf(def: ShapeDef, marker: boolean): Body {
 }
 
 /**
- * The transforms that keep the shadow of a shape turned by `angle` degrees falling downwards
- * (`shape-shadows`, "The shadow does not turn with the element"; design D3 of change
- * `image-shadow-rotation`). A filter works in the user space of the element that refers to it, and
- * the group of a shape is turned: the group that carries the filter is turned back by the angle
- * (`outer`), so that its offset is straight down on the board, and holds the body turned by it again
- * (`inner`), so that the body is drawn where it was. An upright shape gets none, and its drawing is
- * the one it had before.
+ * The transforms that keep the shadow of a shape turned by `angle` degrees falling down and to the
+ * right (`shape-shadows`, "The shadow keeps its direction when the element turns"; design D3 of
+ * change `image-shadow-rotation`). A filter works in the user space of the element that refers to
+ * it, and the group of a shape is turned: the group that carries the filter is turned back by the
+ * angle (`outer`), so that its offset is down and to the right on the board, and holds the body
+ * turned by it again (`inner`), so that the body is drawn where it was. An upright shape gets none,
+ * and its drawing is the one it had before.
  */
 export function shadowTransforms(angle: number): { outer: string; inner: string } | undefined {
 	if (angle === 0) return undefined

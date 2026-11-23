@@ -1,6 +1,6 @@
-//! `shape-definitions` / Every kind has a definition: the rules read the role of a kind, not its
-//! name. The Post-it is the only free kind of this change: hit on its surface, no parent, no
-//! members; the Turf contains and is contained (nested-containment, design D1).
+//! `shape-definitions` / Every kind has one definition in the table: the rules read the role of
+//! a kind, not its name. The Post-it is the only free kind of this change: hit on its surface, no
+//! parent, no members; the Turf contains and is contained (nested-containment, design D1).
 
 mod common;
 

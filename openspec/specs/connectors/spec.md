@@ -189,22 +189,6 @@ The system SHALL move a selected connector, by a drag, by the arrow keys or with
 - **WHEN** the guides are on, the magnet is off, a connector with two free ends runs from (300, 300) to (500, 400), and the user drags a Crew bar so that its top edge passes within 2 screen pixels of the height 300, away from every other shape
 - **THEN** no alignment guide is drawn and the Crew bar follows the pointer exactly
 
-### Requirement: A selected connector shows a handle on each end
-
-The system SHALL draw a selected connector with a handle on each of its two ends, at the points where its route starts and ends, drawn in screen pixels so that their size does not follow the zoom, in place of the box outline, the eight resize handles and the rotation handle that a selected shape shows; it SHALL show none of these for a connector. A press within 7 screen pixels of the centre of an end handle SHALL start the drag of that end (see "Dragging an end of a selected connector detaches and attaches it") and SHALL win over the line, over the label and over every shape under it; a press elsewhere on the line SHALL select and drag the connector as before. A connector SHALL show neither the shape toolbar of `shape-toolbar` nor the shape style bar of `shapes`: a selection of connectors shows the connector style bar of "Selecting connectors shows the connector style bar", and the end handles stay drawn while it is shown. A double click on a connector, and Enter while it is the only selected shape, SHALL open its label for editing (see "A double click on a connector opens its label").
-
-#### Scenario: A selected connector shows two end handles
-- **WHEN** the user clicks the line of a connector from (300, 300) to (500, 400)
-- **THEN** a handle is drawn at (300, 300) and one at (500, 400), and no resize handle, no rotation handle and no box outline is drawn for it
-
-#### Scenario: A connector opens no text
-- **WHEN** the user clicks the line of a connector that carries no label and then presses Enter
-- **THEN** the label of the connector is open for editing, empty, and the connector is still the only selected shape (the scenario keeps its name, which the validator requires; since `connector-label` a double click and Enter open the label of a connector)
-
-#### Scenario: A selected connector shows no shape toolbar
-- **WHEN** the user clicks the line of a connector
-- **THEN** no element with the test id `shape-toolbar` or `shape-style-toolbar` is shown, the connector style bar is shown, and the two end handles are drawn
-
 ### Requirement: Every change of a connector is one undo step
 
 The system SHALL make every change of a connector by a user gesture part of exactly one undo step, the step of the gesture: its creation from a connection handle (see "Dragging a connection handle draws a connector"); the move of one of its ends by its end handle (see "Dragging an end of a selected connector detaches and attaches it"); the re-routing that follows a move, a resize, a turn or a composition command of its shapes; its own move; its deletion alone or with its shapes (see "Deleting an element deletes the connectors attached to it" in `shape-lifecycle`); its copy by a paste, a duplicate or a drag with Alt (see "A copied connector keeps the attachments it can" in `clipboard`); its grouping and ungrouping (see `groups`); its place in the free stack (see `stacking-order`); each choice of the connector style bar, a line color, a dash style, an arrowhead or a path, with the route it computes again (see "Every connector style choice is one undo step"); and each edit session of its label and each slide of its label along its line (see "Editing and sliding the label of a connector are one undo step each"). An undo SHALL give back the connector, its ends, its style, its route, its label and the place of its label as they were before the step, and a redo as they were after it. Opening a document SHALL compute the routes of its connectors and turn its dangling attachments into free ends (see "A connector travels in the file" in `document-file`) without adding a step and without marking the document as modified.
@@ -355,7 +339,7 @@ The system SHALL, while an end of a connector is dragged — the end of a connec
 
 ### Requirement: Dragging an end of a selected connector detaches and attaches it
 
-The system SHALL start the drag of one end of a selected connector when the user presses its end handle (see "A selected connector shows a handle on each end") and moves the pointer 4 screen pixels or more. During the drag that end SHALL leave its anchor or its point and follow the pointer, free at the point of the pointer or attached by the rule of "An end snaps to the connection handle of an element", with the route computed again at each move; the other end SHALL NOT change. At the release the end SHALL stay as the last position of the pointer gives it: attached to the anchor of the target handle, or free at the pointer. The selection SHALL NOT change, the connector SHALL keep its place in the free stack, and no shape other than the connector SHALL change: the non-overlap rules of `base-non-overlap`, the magnet and the guides SHALL NOT apply, and moving an end SHALL never move or resize an element. A press on an end handle released before 4 screen pixels of movement SHALL change nothing and SHALL add no undo step. Escape during the drag SHALL give back the end and the route of the press, SHALL add no undo step, and SHALL ignore the rest of the gesture, including the release.
+The system SHALL start the drag of one end of a selected connector when the user presses its end handle (see "A selected connector shows its two end handles") and moves the pointer 4 screen pixels or more. During the drag that end SHALL leave its anchor or its point and follow the pointer, free at the point of the pointer or attached by the rule of "An end snaps to the connection handle of an element", with the route computed again at each move; the other end SHALL NOT change. At the release the end SHALL stay as the last position of the pointer gives it: attached to the anchor of the target handle, or free at the pointer. The selection SHALL NOT change, the connector SHALL keep its place in the free stack, and no shape other than the connector SHALL change: the non-overlap rules of `base-non-overlap`, the magnet and the guides SHALL NOT apply, and moving an end SHALL never move or resize an element. A press on an end handle released before 4 screen pixels of movement SHALL change nothing and SHALL add no undo step. Escape during the drag SHALL give back the end and the route of the press, SHALL add no undo step, and SHALL ignore the rest of the gesture, including the release.
 
 #### Scenario: Dragging an attached end leaves it free
 - **WHEN** rectangles A at (100, 100) and B at (400, 100), both 160 by 100, are joined by an elbow connector from the right anchor of A to the left anchor of B, the connector is selected at 100 % zoom, and the user drags its end handle at (400, 150) to (500, 400), away from every shape, and releases
@@ -832,3 +816,19 @@ The system SHALL keep the label of a connector — its text, its text color and 
 #### Scenario: A duplicate of joined elements keeps the label on the new connector
 - **WHEN** two rectangles and the connector that joins them, which carries the label "Yes", are selected and the user presses the duplicate shortcut
 - **THEN** the new connector joins the two new rectangles and carries the label "Yes" at the same fraction, centred on the middle of its own route
+
+### Requirement: A selected connector shows its two end handles
+
+The system SHALL draw a selected connector with a handle on each of its two ends, at the points where its route starts and ends, drawn in screen pixels so that their size does not follow the zoom, in place of the box outline, the eight resize handles and the rotation handle that a selected shape shows; it SHALL show none of these for a connector. A press within 7 screen pixels of the centre of an end handle SHALL start the drag of that end (see "Dragging an end of a selected connector detaches and attaches it") and SHALL win over the line, over the label and over every shape under it; a press elsewhere on the line SHALL select and drag the connector as before. A connector SHALL show neither the shape toolbar of `shape-toolbar` nor the shape style bar of `shapes`: a selection of connectors shows the connector style bar of "Selecting connectors shows the connector style bar", and the end handles stay drawn while it is shown. A double click on a connector, and Enter while it is the only selected shape, SHALL open its label for editing (see "A double click on a connector opens its label").
+
+#### Scenario: A selected connector shows two end handles
+- **WHEN** the user clicks the line of a connector from (300, 300) to (500, 400)
+- **THEN** a handle is drawn at (300, 300) and one at (500, 400), and no resize handle, no rotation handle and no box outline is drawn for it
+
+#### Scenario: Enter opens the empty label of a connector
+- **WHEN** the user clicks the line of a connector that carries no label and then presses Enter
+- **THEN** the label of the connector is open for editing, empty, and the connector is still the only selected shape
+
+#### Scenario: A selected connector shows no shape toolbar
+- **WHEN** the user clicks the line of a connector
+- **THEN** no element with the test id `shape-toolbar` or `shape-style-toolbar` is shown, the connector style bar is shown, and the two end handles are drawn

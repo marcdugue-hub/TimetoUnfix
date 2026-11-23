@@ -24,11 +24,12 @@ const kind = (key: string): ShapeDef => {
 	return def
 }
 
-describe('Every element casts the same soft shadow', () => {
-	it('The shadow is black at 15 % and offset downwards', () => {
+describe('Every element casts the same soft shadow, lit from the top left', () => {
+	it('The shadow is black at 15 % and offset down and to the right', () => {
+		// 4 to the right and 4 down: the light comes from the top left (change `shadow-direction`).
 		expect(SHADOW).toEqual({
-			dx: 0,
-			dy: 3,
+			dx: 4,
+			dy: 4,
 			stdDeviation: 5,
 			'flood-color': '#000',
 			'flood-opacity': 0.15,
@@ -74,8 +75,8 @@ describe('Every element casts the same soft shadow', () => {
 	})
 })
 
-describe('The shadow does not turn with the element', () => {
-	it('The shadow of a turned Post-it falls downwards', () => {
+describe('The shadow keeps its direction when the element turns', () => {
+	it('The shadow of a turned Post-it falls down and to the right', () => {
 		// The body turns with the shape; the group that carries the filter is turned back, so the
 		// offset of the shadow is in the unturned frame of the board (design D3).
 		expect(shadowTransforms(90)).toEqual({ outer: 'rotate(-90)', inner: 'rotate(90)' })

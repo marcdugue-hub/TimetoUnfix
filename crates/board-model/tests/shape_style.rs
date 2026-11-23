@@ -1,6 +1,6 @@
-//! Spec `shape-definitions`, requirement "Every kind has a definition", and spec `document-file`,
-//! requirement "The style of a free shape travels in the file" (change `shape-style`, design D4
-//! and D6).
+//! Spec `shape-definitions`, requirement "Every kind has one definition in the table", and spec
+//! `document-file`, requirement "The style of a free shape travels in the file" (change
+//! `shape-style`, design D4 and D6).
 
 use board_model::{KindId, Shape, ShapeId, definition};
 
@@ -11,7 +11,7 @@ fn free_rect() -> Shape {
         .expect("a free rectangle reads")
 }
 
-/// Every kind has a definition › A free shape keeps its default style in its definition.
+/// Every kind has one definition in the table › A free shape keeps its default style in its definition.
 #[test]
 fn a_free_shape_keeps_its_default_style_in_its_definition() {
     for key in SHAPES {

@@ -670,7 +670,7 @@ test.describe('An image keeps the ratio of its picture when it is resized', () =
 
 // ---------------------------------------------------------------- shape-definitions
 
-test.describe('Every kind has a definition (images)', () => {
+test.describe('Every kind has one definition in the table (images)', () => {
 	test('The image is the only kind that shows an asset', async ({ page }) => {
 		const defs = await page.evaluate(() => window.__e2e?.definitions() ?? [])
 		// 51 kinds since `frames` (spec `shape-definitions` changed).
@@ -713,7 +713,7 @@ test.describe('Every kind has a definition (images)', () => {
 		expect((await readShapes(page)).filter((s) => s.parent === image.id)).toEqual([])
 	})
 
-	test('The image has no text, no shadow and no rotation', async ({ page }) => {
+	test('The image has no text, casts the shadow and rotates', async ({ page }) => {
 		await importImages(page, [png200x100()])
 		const image = await theImage(page)
 		await page.mouse.dblclick(...(await xy(page, { x: image.x + 100, y: image.y + 50 })))

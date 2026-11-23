@@ -127,7 +127,7 @@ test.beforeEach(async ({ page }) => {
 	await openEditor(page)
 })
 
-test.describe('The lifecycle badge is one kind that carries a number', () => {
+test.describe('The lifecycle badge is one row that carries a number', () => {
 	test('The table holds the lifecycle badge kind', async ({ page }) => {
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
 		const numbered = kinds.filter((d) => d.numbered)
@@ -183,7 +183,7 @@ test.describe('The lifecycle badge is one kind that carries a number', () => {
 		await expect(page.getByTestId('text-editor-input')).toHaveCount(0)
 	})
 
-	test('A badge casts no shadow and does not rotate', async ({ page }) => {
+	test('A badge casts the shadow and does not rotate', async ({ page }) => {
 		await seed(page, { shapes: [badge('S', 400, 300, { number: 1 })] })
 		await click(page, { x: 414, y: 314 })
 		expect(await selectedIds(page)).toEqual(['S'])

@@ -35,12 +35,12 @@ import {
 	viewCenter,
 } from './helpers'
 
-test.describe('Every kind has a definition', () => {
+test.describe('Every kind has one definition in the table', () => {
 	test.beforeEach(async ({ page }) => {
 		await openEditor(page)
 	})
 
-	test('Every definition casts the shadow', async ({ page }) => {
+	test('Every definition but the connector and the frame casts the shadow', async ({ page }) => {
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
 		expect(kinds.length).toBeGreaterThan(0)
 		// Every one but the connector since `connectors-model`, and but the frame since `frames`
@@ -53,7 +53,9 @@ test.describe('Every kind has a definition', () => {
 		).toEqual(['connector', 'frame'])
 	})
 
-	test('Only four definitions rotate', async ({ page }) => {
+	test('Only the Post-it, the free text, the image, the card and the free shapes rotate', async ({
+		page,
+	}) => {
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
 		// The name is historic: eight definitions rotate since `shapes-core` (spec changed).
 		expect(kinds.filter((d) => d.rotatable).map((d) => d.key)).toEqual(
@@ -74,7 +76,7 @@ test.describe('Every kind has a definition', () => {
 		expect(kinds.find((d) => d.key === 'frame')?.rotatable).toBe(false)
 	})
 
-	test('The table holds 32 kinds', async ({ page }) => {
+	test('The table holds the shown and the hidden kinds', async ({ page }) => {
 		// The name of the scenario is historic: the table holds 51 kinds since `frames`.
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
 		expect(kinds).toHaveLength(51)
@@ -605,7 +607,7 @@ test.describe('Every kind has a definition', () => {
 	})
 })
 
-test.describe('Every kind has a definition', () => {
+test.describe('Every kind has one definition in the table', () => {
 	test.beforeEach(async ({ page }) => {
 		await openEditor(page)
 	})
@@ -1140,7 +1142,7 @@ test.describe('A definition says whether a kind is a Crew or a Forum for the car
 	})
 })
 
-test.describe('Every kind has a definition (cards)', () => {
+test.describe('Every kind has one definition in the table (cards)', () => {
 	test.beforeEach(async ({ page }) => {
 		await openEditor(page)
 	})
@@ -1172,7 +1174,7 @@ test.describe('Every kind has a definition (cards)', () => {
 		expect((await readShapes(page)).filter((s) => s.parent === card.id)).toEqual([])
 	})
 
-	test('The card has no text, no shadow and no rotation', async ({ page }) => {
+	test('The card has no text, casts the shadow and rotates', async ({ page }) => {
 		const card = await addCard(page)
 		const at = await toScreen(page, { x: card.x + 100, y: card.y + 100 })
 		await page.mouse.dblclick(at.x, at.y)

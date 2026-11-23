@@ -211,10 +211,10 @@ fn a_double_click_on_the_line_opens_an_empty_label_in_the_middle() {
     assert_eq!(connector_of(&e, "k").label_at(), 0.5);
 }
 
-/// A selected connector shows a handle on each end › A connector opens no text (the scenario
-/// keeps its name: since `connector-label` a click then Enter opens the empty label).
+/// A selected connector shows its two end handles › Enter opens the empty label of a connector
+/// (since `connector-label` a click then Enter opens the empty label).
 #[test]
-fn a_connector_opens_no_text() {
+fn enter_opens_the_empty_label_of_a_connector() {
     let mut e = joined(None, None);
     click(&mut e, 290.0, 150.0);
     key(&mut e, "Enter", mods());

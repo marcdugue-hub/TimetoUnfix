@@ -69,7 +69,7 @@ function text(
  * stands for, so the legend cannot show a symbol drawn differently from the board. A kind keeps
  * the ratio of its default size and is centred in the cell; the Lead row is the disc and the
  * double ring of a Lead with no face, and the Base marker row the ring and the house of a marker
- * with no name (spec `legend`, "The legend is drawn from its rows with the figures of the shapes").
+ * with no name (spec `legend`, "The legend draws its rows with the figures of the shapes").
  */
 function miniature(row: LegendRow, input: LegendInput): SVGElement[] {
 	const { definitions, stages, layout } = input

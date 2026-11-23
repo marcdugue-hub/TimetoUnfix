@@ -56,7 +56,9 @@ export interface SnapshotRun {
 }
 
 /** A layer of a snapshot: a run of copied groups, or a picture drawn from its blob URL (PNG). */
-export type SnapshotLayer = SnapshotRun | { type: 'picture'; url: string; rect: Rect }
+export type SnapshotLayer =
+	| SnapshotRun
+	| { type: 'picture'; url: string; rect: Rect; shadow: boolean }
 
 /**
  * What an export needs of the board, read in one synchronous pass (change `pages-export`, design
@@ -139,10 +141,15 @@ export function snapshotExport(source: ExportSource, format: ExportFormat): Expo
 			)
 			const stripHeight = Number(banner.getAttribute('height'))
 			const share = pictureHeight / (pictureHeight + stripHeight)
-			layers.push({ type: 'picture', url, rect: { ...part.rect, h: part.rect.h * share } })
+			layers.push({
+				type: 'picture',
+				url,
+				rect: { ...part.rect, h: part.rect.h * share },
+				shadow: part.shadow,
+			})
 			run.push({ ...part, node: rest })
 		} else {
-			layers.push({ type: 'picture', url, rect: part.rect })
+			layers.push({ type: 'picture', url, rect: part.rect, shadow: part.shadow })
 		}
 	}
 	flush()

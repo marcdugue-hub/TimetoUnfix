@@ -94,7 +94,7 @@ test.beforeEach(async ({ page }) => {
 	await openEditor(page)
 })
 
-test.describe('The four Teaming Options are four kinds of one table', () => {
+test.describe('The four Teaming Options are four rows of one table', () => {
 	test('The table holds the four team kinds', async ({ page }) => {
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
 		const teams = kinds.filter((d) => d.family === 'teaming')
@@ -176,7 +176,7 @@ test.describe('The four Teaming Options are four kinds of one table', () => {
 		await expect(page.getByTestId('text-editor-input')).toHaveCount(0)
 	})
 
-	test('A team stamp casts no shadow and does not rotate', async ({ page }) => {
+	test('A team stamp casts the shadow and does not rotate', async ({ page }) => {
 		// The shadows switch is on by default.
 		await seed(page, { shapes: [team('T', 'teamSteady', 400, 300)] })
 		await click(page, { x: 428, y: 314 })

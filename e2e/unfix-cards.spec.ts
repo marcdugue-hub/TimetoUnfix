@@ -662,7 +662,7 @@ async function bannerFacts(page: Page, id: string) {
 	}, id)
 }
 
-test.describe('A card is an image with a banner', () => {
+test.describe('A card is an image of an asset with a banner', () => {
 	test('The card shows its picture', async ({ page }) => {
 		const card = await addCard(page)
 		const picture = cardPicture(page, card.id)
@@ -729,7 +729,7 @@ test.describe('A card is an image with a banner', () => {
 		expect(after.h).toBeCloseTo(25.68, 2)
 	})
 
-	test('A card has no rotation handle and no shadow', async ({ page }) => {
+	test('A card has a rotation handle and casts the shadow', async ({ page }) => {
 		const card = await addCard(page)
 		expect((await readDocument(page)).settings?.shadows).not.toBe(false)
 		expect(await selectedIds(page)).toEqual([card.id])
