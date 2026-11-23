@@ -1310,7 +1310,7 @@ test.describe('The page control and its list are accessible', () => {
 					getComputedStyle(el.parentElement as Element).backgroundColor,
 				]),
 			)
-		expect(actions).toHaveLength(5)
+		expect(actions).toHaveLength(6)
 		const lum = (c: string) => {
 			const [r = 0, g = 0, b = 0] = (c.match(/[\d.]+/g) ?? []).slice(0, 3).map((v) => {
 				const s = Number(v) / 255
