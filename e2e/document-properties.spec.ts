@@ -7,14 +7,19 @@ import {
 	chooseFrameRatio,
 	chooseLanguage,
 	click,
+	currentPage,
 	drag,
 	fillProperties,
 	frame,
 	isMac,
+	connector as line,
 	manifestOf,
 	openEditor,
 	openFile,
 	openProperties,
+	paged,
+	pageShapes,
+	part,
 	postIt,
 	pressEscape,
 	pressedTools,
@@ -37,11 +42,15 @@ import {
 	readShape,
 	readShapes,
 	readTtufx,
+	rect,
+	redo,
 	saveFile,
 	seed,
 	selectedIds,
 	setCamera,
 	setProperties,
+	textColorOf,
+	turf,
 	typeDescription,
 	undo,
 	WORLD,
@@ -59,6 +68,7 @@ import {
 	fillDocumentColors,
 	readDocumentColors,
 	SLOTS,
+	setDocumentColors,
 } from './helpers/document-colors'
 
 /** A file that carries the three properties: title and author in the manifest, description in the document. */
@@ -884,5 +894,157 @@ test.describe('An invalid hex code is refused', () => {
 		await page.keyboard.press('Tab')
 		await expect(colorHex(page, 1)).not.toHaveAttribute('aria-invalid', 'true')
 		await expect(colorMessage(page, 1)).toHaveCount(0)
+	})
+})
+
+/** `#rrggbb` to the `rgb()` form the computed style reports. */
+function rgb(hex: string): string {
+	const value = hex.replace('#', '')
+	const [r, g, b] = [0, 2, 4].map((i) => Number.parseInt(value.slice(i, i + 2), 16))
+	return `rgb(${r}, ${g}, ${b})`
+}
+
+test.describe('Applying the document colors is one undo step that recolors the elements', () => {
+	const SKY = { slot: 2, hex: '#336699' }
+
+	/** The first page holds a Post-it whose text and a rectangle whose stroke reference slot 2, the
+	 * second page a connector whose line references slot 2. */
+	const twoPages = () =>
+		paged(
+			[
+				{
+					...postIt('P', 100, 100, 200, 200, 'Plan'),
+					textColor: '#336699',
+					colorRefs: { textColor: 2 },
+				},
+				{ ...rect('R', 400, 100), stroke: '#336699', colorRefs: { stroke: 2 } },
+			],
+			[
+				{
+					id: 'page-1',
+					name: 'Page 2',
+					shapes: [
+						{
+							...line('L', { x: 100, y: 100 }, { x: 400, y: 100 }),
+							stroke: '#336699',
+							colorRefs: { stroke: 2 },
+						},
+					],
+				},
+			],
+			{ documentColors: [SKY] },
+		)
+
+	test('Changing a slot recolors every referencing element on every page', async ({ page }) => {
+		await seed(page, twoPages())
+		await setDocumentColors(page, [{ slot: 2, hex: '#aa3300' }])
+		await expect.poll(() => textColorOf(page, 'P')).toBe(rgb('#aa3300'))
+		await expect(part(page, 'R', 'body')).toHaveAttribute('stroke', '#aa3300')
+		const [connector] = await pageShapes(page, 'page-1')
+		expect(connector).toMatchObject({ stroke: '#aa3300', colorRefs: { stroke: 2 } })
+		expect(await readShape(page, 'P')).toMatchObject({ colorRefs: { textColor: 2 } })
+		expect(await readShape(page, 'R')).toMatchObject({ colorRefs: { stroke: 2 } })
+	})
+
+	test('One undo gives back the slot and the elements', async ({ page }) => {
+		await seed(page, twoPages())
+		await setDocumentColors(page, [{ slot: 2, hex: '#aa3300' }])
+		await expect(part(page, 'R', 'body')).toHaveAttribute('stroke', '#aa3300')
+		await undo(page)
+		expect(await readDocumentColors(page)).toEqual([SKY])
+		await expect.poll(() => textColorOf(page, 'P')).toBe(rgb('#336699'))
+		await expect(part(page, 'R', 'body')).toHaveAttribute('stroke', '#336699')
+		expect((await pageShapes(page, 'page-1'))[0]?.stroke).toBe('#336699')
+		expect(await currentPage(page)).toBe('page-0')
+		await redo(page)
+		expect(await readDocumentColors(page)).toEqual([{ slot: 2, hex: '#aa3300' }])
+		await expect.poll(() => textColorOf(page, 'P')).toBe(rgb('#aa3300'))
+		await expect(part(page, 'R', 'body')).toHaveAttribute('stroke', '#aa3300')
+		expect((await pageShapes(page, 'page-1'))[0]?.stroke).toBe('#aa3300')
+		expect(await currentPage(page)).toBe('page-0')
+	})
+
+	test('An element with the same hex but no reference is left alone', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ ...rect('R', 400, 100), stroke: '#336699' }],
+			documentColors: [SKY],
+		})
+		await setDocumentColors(page, [{ slot: 2, hex: '#aa3300' }])
+		expect(await readDocumentColors(page)).toEqual([{ slot: 2, hex: '#aa3300' }])
+		await expect(part(page, 'R', 'body')).toHaveAttribute('stroke', '#336699')
+	})
+
+	test('Clearing a slot keeps the colors and drops the references', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ ...turf('T', 300, 200, 393, 112), iconFill: '#336699', colorRefs: { iconFill: 2 } },
+			],
+			documentColors: [SKY],
+		})
+		await openProperties(page)
+		await colorClear(page, 2).click()
+		await applyProperties(page)
+		await expect(page.getByTestId('shape-T')).toHaveAttribute('data-icon-fill', '#336699')
+		expect(await readShape(page, 'T')).not.toHaveProperty('colorRefs')
+		await setDocumentColors(page, [{ slot: 2, hex: '#aa3300' }])
+		await expect(page.getByTestId('shape-T')).toHaveAttribute('data-icon-fill', '#336699')
+	})
+
+	test('Renaming a slot changes no element', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{
+					...postIt('P', 100, 100, 200, 200, 'Plan'),
+					textColor: '#336699',
+					colorRefs: { textColor: 2 },
+				},
+			],
+			documentColors: [{ ...SKY, name: 'Sky' }],
+		})
+		const before = await readHistory(page)
+		await setDocumentColors(page, [{ slot: 2, name: 'Ocean' }])
+		expect((await readHistory(page)).undo).toBe(before.undo + 1)
+		expect(await readDocumentColors(page)).toEqual([{ ...SKY, name: 'Ocean' }])
+		await expect.poll(() => textColorOf(page, 'P')).toBe(rgb('#336699'))
+		await undo(page)
+		expect(await readDocumentColors(page)).toEqual([{ ...SKY, name: 'Sky' }])
+		await expect.poll(() => textColorOf(page, 'P')).toBe(rgb('#336699'))
+	})
+
+	test('Apply with unchanged colors adds no step', async ({ page }) => {
+		await seed(page, {
+			shapes: [base('B', 100, 100)],
+			settings: { nonOverlap: true, guides: false },
+			documentColors: [SKY],
+		})
+		await setCamera(page, { x: -200, y: -50, zoom: 1 })
+		await drag(page, { x: 200, y: 200 }, { x: 300, y: 200 })
+		expect((await readShapes(page))[0]).toMatchObject({ x: 200 })
+		await undo(page)
+		expect((await readShapes(page))[0]).toMatchObject({ x: 100 })
+		await setProperties(page, { title: 'Plan' })
+		await redo(page)
+		expect((await readShapes(page))[0]).toMatchObject({ x: 200 })
+	})
+
+	test('The colors are undone and the title is kept', async ({ page }) => {
+		await openProperties(page)
+		await propertiesTitle(page).fill('Plan')
+		await fillDocumentColors(page, [{ slot: 1, hex: '#336699' }])
+		await applyProperties(page)
+		expect(await readDocumentColors(page)).toEqual([{ slot: 1, hex: '#336699' }])
+		await undo(page)
+		expect(await readDocumentColors(page)).toEqual([])
+		await openProperties(page)
+		await expectSlots(page, {})
+		await expect(propertiesTitle(page)).toHaveValue('Plan')
+	})
+
+	test('Applying document colors marks the document', async ({ page }) => {
+		expect(await page.title()).toBe('TimeToUnfix')
+		await setDocumentColors(page, [{ slot: 1, hex: '#336699' }])
+		await expect.poll(() => page.title()).toBe('• TimeToUnfix')
+		await undo(page)
+		await expect.poll(() => page.title()).toBe('TimeToUnfix')
 	})
 })
