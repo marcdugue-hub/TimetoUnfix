@@ -14,6 +14,7 @@ import {
 	images,
 	make,
 	NO_SHADOWS,
+	pagedWithBackgrounds,
 	pagesNamed,
 	postIt,
 	readCamera,
@@ -896,5 +897,51 @@ test.describe(EMPTY_PAGE, () => {
 		for (const page of pdf.pages) expectSize(page, 960, 540)
 		expect(wordsOfPages(pdf, ['One', 'Two'])).toEqual([['One'], ['Two']])
 		expect(await currentPage(s.page)).toBe('p2')
+	})
+})
+
+const PAGE_COLOR = 'The Background of a file is the background color of its page'
+
+test.describe(PAGE_COLOR, () => {
+	test('Desktop: a PDF is filled with the color of its page', async ({ start }) => {
+		const s = await start()
+		await seed(
+			s.page,
+			pagedWithBackgrounds([bar('C', undefined, 100, 200, 300, 44)], [], ['#d6edfe'], {
+				settings: NO_SHADOWS,
+			}),
+		)
+		const pdf = await exportedPdf(s)
+		const fills = pdf.pages[0]?.fills ?? []
+		// The page colour is the first fill, before the Crew bar draws in its own colours.
+		expect(fills.length).toBeGreaterThan(1)
+		expect(isFill(fills[0] ?? [0, 0, 0], '#d6edfe'), JSON.stringify(fills)).toBe(true)
+		expect(fills.some((fill) => isFill(fill, '#f2f2f2'))).toBe(false)
+	})
+
+	test('Desktop: each slide of the presentation PDF takes the color of its page', async ({
+		start,
+	}) => {
+		const s = await start()
+		const doc = pagesNamed(
+			['First', 'Second'],
+			[
+				[frame({ id: 'A', x: 0, y: 0, name: 'A' }), postIt('P1', 100, 100, 200, 200, 'One')],
+				[frame({ id: 'B', x: 0, y: 0, name: 'B' }), postIt('P2', 100, 100, 200, 200, 'Two')],
+			],
+		)
+		await seed(s.page, {
+			...doc,
+			pages: (doc.pages ?? []).map((p, i) => (i === 0 ? { ...p, background: '#ffe2df' } : p)),
+			presentation: ['B', 'A'],
+			settings: NO_SHADOWS,
+		})
+		const pdf = await exportedPdf(s, { scope: 'presentation' })
+		expect(pdf.pages).toHaveLength(2)
+		expect(wordsOfPages(pdf, ['One', 'Two'])).toEqual([['Two'], ['One']])
+		const first = pdf.pages[0]?.fills ?? []
+		const second = pdf.pages[1]?.fills ?? []
+		expect(isFill(first[0] ?? [0, 0, 0], '#f2f2f2'), JSON.stringify(first)).toBe(true)
+		expect(isFill(second[0] ?? [0, 0, 0], '#ffe2df'), JSON.stringify(second)).toBe(true)
 	})
 })
