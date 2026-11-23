@@ -217,3 +217,120 @@ fn a_document_color_chosen_while_editing_shows_at_once() {
     assert_eq!(refs(&e, "P").text_color, Some(2));
     assert_eq!(editing(&mut e).as_deref(), Some("P"));
 }
+
+// ------------------------------------------------------------------ the stroke and the fill (shapes)
+
+fn rectangle() -> Shape {
+    shape("R", "shapeRect", None, (100.0, 100.0, 160.0, 100.0))
+}
+
+fn oval() -> Shape {
+    shape("O", "shapeOval", None, (400.0, 100.0, 160.0, 100.0))
+}
+
+fn shape_style(e: &mut Editor, change: board_core::StyleChange, slot: Option<u8>) {
+    e.handle(Input::SetShapeStyle {
+        change,
+        slot,
+        preview: false,
+        t: 0.0,
+    });
+}
+
+fn stroke(hex: Option<&str>) -> board_core::StyleChange {
+    board_core::StyleChange::Stroke(hex.map(str::to_owned))
+}
+
+fn fill(hex: Option<&str>) -> board_core::StyleChange {
+    board_core::StyleChange::Fill(hex.map(str::to_owned))
+}
+
+/// The stroke and the fill of a free shape can be document colors › Choosing a document color for
+/// the stroke colors the outline.
+#[test]
+fn choosing_a_document_color_for_the_stroke_colors_the_outline() {
+    let mut fill_first = rectangle();
+    fill_first.fill = Some("#d6edfe".to_owned());
+    let mut e = colored(vec![fill_first, oval()], vec![slot(2, "#336699")]);
+    click(&mut e, 180.0, 150.0);
+    shift_click(&mut e, 480.0, 150.0);
+    assert_eq!(sel(&e), vec!["R", "O"]);
+    let steps = e.undo_count();
+    shape_style(&mut e, stroke(Some("#000000")), Some(2));
+    for id in ["R", "O"] {
+        assert_eq!(get(&e, id).stroke.as_deref(), Some("#336699"), "{id}");
+        assert_eq!(refs(&e, id).stroke, Some(2), "{id}");
+    }
+    assert_eq!(e.undo_count(), steps + 1);
+    assert_eq!(sel(&e), vec!["R", "O"]);
+    // The fill and its (absent) reference are untouched by the stroke choice.
+    assert_eq!(get(&e, "R").fill.as_deref(), Some("#d6edfe"));
+    assert_eq!(refs(&e, "R").fill, None);
+}
+
+/// The stroke and the fill of a free shape can be document colors › Choosing a document color for
+/// the fill fills the shape.
+#[test]
+fn choosing_a_document_color_for_the_fill_fills_the_shape() {
+    let mut hollow = rectangle();
+    hollow.no_fill = Some(true);
+    let mut e = colored(vec![hollow], vec![slot(2, "#336699")]);
+    click(&mut e, 100.0, 150.0);
+    assert_eq!(sel(&e), vec!["R"]);
+    let steps = e.undo_count();
+    shape_style(&mut e, fill(Some("#000000")), Some(2));
+    assert_eq!(get(&e, "R").fill.as_deref(), Some("#336699"));
+    assert_eq!(get(&e, "R").no_fill, None);
+    assert_eq!(refs(&e, "R").fill, Some(2));
+    assert_eq!(e.undo_count(), steps + 1);
+}
+
+/// The stroke and the fill of a free shape can be document colors › Choosing a document color for
+/// the fill is one undo step.
+#[test]
+fn choosing_a_document_color_for_the_fill_is_one_undo_step() {
+    let mut e = colored(vec![rectangle()], vec![slot(2, "#336699")]);
+    click(&mut e, 180.0, 150.0);
+    shape_style(&mut e, fill(None), Some(2));
+    assert_eq!(refs(&e, "R").fill, Some(2));
+    undo(&mut e);
+    assert_eq!(get(&e, "R").fill, None);
+    assert_eq!(get(&e, "R").color_refs, None);
+    redo(&mut e);
+    assert_eq!(get(&e, "R").fill.as_deref(), Some("#336699"));
+    assert_eq!(refs(&e, "R").fill, Some(2));
+}
+
+/// The stroke and the fill of a free shape can be document colors › Black drops the reference of
+/// the stroke.
+#[test]
+fn black_drops_the_reference_of_the_stroke() {
+    let mut e = colored(vec![rectangle()], vec![slot(2, "#336699")]);
+    click(&mut e, 180.0, 150.0);
+    shape_style(&mut e, stroke(None), Some(2));
+    assert_eq!(refs(&e, "R").stroke, Some(2));
+    shape_style(&mut e, stroke(Some("#000000")), None);
+    assert_eq!(get(&e, "R").stroke, None);
+    assert_eq!(get(&e, "R").color_refs, None);
+    // A document color equal to the default of the stroke is kept with its reference.
+    let mut e = colored(vec![rectangle()], vec![slot(1, "#000000")]);
+    click(&mut e, 180.0, 150.0);
+    shape_style(&mut e, stroke(None), Some(1));
+    assert_eq!(get(&e, "R").stroke.as_deref(), Some("#000000"));
+    assert_eq!(refs(&e, "R").stroke, Some(1));
+}
+
+/// The stroke and the fill of a free shape can be document colors › No fill keeps the reference of
+/// the fill.
+#[test]
+fn no_fill_keeps_the_reference_of_the_fill() {
+    let mut e = colored(vec![rectangle()], vec![slot(2, "#336699")]);
+    click(&mut e, 180.0, 150.0);
+    shape_style(&mut e, fill(None), Some(2));
+    shape_style(&mut e, board_core::StyleChange::NoFill(true), None);
+    assert_eq!(get(&e, "R").no_fill, Some(true));
+    assert_eq!(get(&e, "R").fill.as_deref(), Some("#336699"));
+    assert_eq!(refs(&e, "R").fill, Some(2));
+    shape_style(&mut e, board_core::StyleChange::NoFill(false), None);
+    assert_eq!(refs(&e, "R").fill, Some(2));
+}
