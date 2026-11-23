@@ -1531,6 +1531,7 @@ export class BoardGateway {
 						clip: rect,
 						shadowFilter: undefined,
 						layers: [{ type: 'svg', groups: [], fontKeys: [], shadow: false }],
+						...this.pageBackground(),
 					}
 				)
 			},
@@ -1647,7 +1648,16 @@ export class BoardGateway {
 				return bytes ? { bytes, mime: sniffMime(bytes) } : undefined
 			},
 			pictureUrl: (id) => this.imageUrls.url(id),
+			// The background of the page on display, which each pass of the export has entered
+			// (change `page-background`, design D8).
+			...this.pageBackground(),
 		}
+	}
+
+	/** The background color of the current page, absent for the default. */
+	private pageBackground(): { backgroundColor?: string } {
+		const color = this.pages().find((p) => p.id === this.currentPage())?.background
+		return color ? { backgroundColor: color } : {}
 	}
 
 	// ---------------------------------------------------------------- the properties of the document

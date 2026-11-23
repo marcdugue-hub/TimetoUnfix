@@ -30,6 +30,8 @@ export interface ExportSource {
 	assets: AssetLookup
 	/** The blob URL of the picture of an asset, which a PNG draws pictures from (design D4). */
 	pictureUrl: (assetId: string) => string | undefined
+	/** The background color of the page the parts belong to (change `page-background`, D8). */
+	backgroundColor?: string
 }
 
 /** The box of the export for these parts, or `null` when there is none (nothing to export). */
@@ -74,6 +76,8 @@ export interface ExportSnapshot {
 	clip?: Rect
 	shadowFilter: SVGElement | undefined
 	layers: SnapshotLayer[]
+	/** The background color of the page of the snapshot; the board grey when absent. */
+	backgroundColor?: string
 }
 
 /** A run of copies of these parts. */
@@ -100,7 +104,10 @@ export function snapshotExport(source: ExportSource, format: ExportFormat): Expo
 	const box = source.box ?? (source.parts.length === 0 ? null : exportBox(source.parts))
 	if (!box) return null
 	const { assets } = source
-	const clip = source.clip ? { clip: source.clip } : {}
+	const clip = {
+		...(source.clip ? { clip: source.clip } : {}),
+		...(source.backgroundColor ? { backgroundColor: source.backgroundColor } : {}),
+	}
 	if (format === 'svg') {
 		return {
 			box,
@@ -165,6 +172,7 @@ async function svgOfRun(
 	shadowFilter: SVGElement | undefined,
 	choices: Pick<Choices, 'background' | 'grid'>,
 	clip?: Rect,
+	backgroundColor?: string,
 ): Promise<string> {
 	const families = familiesUsed(run.fontKeys)
 	const css = [await fontFaceCss(families), richTextCss(pageRules())]
@@ -178,6 +186,7 @@ async function svgOfRun(
 		defs: defsMarkup(shadowFilter, run.shadow),
 		body: run.groups.map(groupMarkup).join(''),
 		...(clip ? { clip } : {}),
+		...(backgroundColor ? { backgroundColor } : {}),
 	})
 }
 
@@ -190,7 +199,8 @@ export async function buildFromSnapshot(
 	if (choices.format === 'svg') {
 		const run = snapshot.layers[0] as SnapshotRun
 		return new TextEncoder().encode(
-			DECLARATION + (await svgOfRun(run, box, shadowFilter, choices, snapshot.clip)),
+			DECLARATION +
+				(await svgOfRun(run, box, shadowFilter, choices, snapshot.clip, snapshot.backgroundColor)),
 		)
 	}
 	const size = pixelSize(box, choices.scale)
@@ -205,7 +215,9 @@ export async function buildFromSnapshot(
 		const drawn = first ? choices : { background: false, grid: false }
 		layers.push({
 			type: 'svg',
-			svg: DECLARATION + (await svgOfRun(layer, box, shadowFilter, drawn, snapshot.clip)),
+			svg:
+				DECLARATION +
+				(await svgOfRun(layer, box, shadowFilter, drawn, snapshot.clip, snapshot.backgroundColor)),
 		})
 	}
 	return rasterize(layers, box, size)
