@@ -15,13 +15,13 @@ Before the first Red command, run `npm run build:core`. A Playwright command tha
 
 ## 2. The core tells whether the document has something to export
 
-- [ ] 2.1 Write the failing test: a new `crates/board-core/tests/export_button.rs`, whose doc comment names the requirement "The Export button and its shortcut open the Export dialog from any page". It reads `delta.exportable` after inputs. Each test checks one state where it must be false and one where it must be true, so that a constant stub fails all of them:
+- [x] 2.1 Write the failing test: a new `crates/board-core/tests/export_button.rs`, whose doc comment names the requirement "The Export button and its shortcut open the Export dialog from any page". It reads `delta.exportable` after inputs. Each test checks one state where it must be false and one where it must be true, so that a constant stub fails all of them:
   - `an_empty_page_keeps_the_button_enabled`: false on an empty document; true after a Crew bar is created and then `createPage` makes an empty page current.
   - `every_page_empty_disables_the_button`: false on a page of two frames and on an empty page, after `switchPage` too; true once a Crew bar is created on one of them.
   - `deleting_the_last_page_that_holds_a_shape_disables_the_button`: pages "A" with a Crew bar and "B" empty, "B" current. True before, false after `deletePage` of "A", true after undo, false after redo.
 
   To compile, add the field `exportable: bool` to `Delta` in `crates/board-core/src/delta.rs`, always `false`, in the same commit, declared with a `Stub:` line. Run `npm run test:core -- --test export_button`. Expected failure: `assertion failed` on the states that expect true, in all three tests. Commit alone.
-- [ ] 2.2 Implement it: an `Editor` method (in `editor_pages.rs`) returns true at the first shape of the current page or of a parked page whose definition is not a frame (design D1). Set it in the delta built in `editor.rs`. Verify that `npm run test:core -- --test export_button`, `npm run test:core` and `npm run lint:rust` pass. Commit alone with its `Green:` line.
+- [x] 2.2 Implement it: an `Editor` method (in `editor_pages.rs`) returns true at the first shape of the current page or of a parked page whose definition is not a frame (design D1). Set it in the delta built in `editor.rs`. Verify that `npm run test:core -- --test export_button`, `npm run test:core` and `npm run lint:rust` pass. Commit alone with its `Green:` line.
 
 ## 3. The pure rule of the dialog (Vitest)
 
