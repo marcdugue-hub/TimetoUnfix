@@ -69,7 +69,8 @@ impl Editor {
     }
 
     /// `createPage` (spec `pages`, "Creating a page", design D6): an empty page appended, named
-    /// with the name given or "Page N" by its position, current with the default view. Ignored
+    /// with the name given or "Page N" by its position, current with the default view, on the
+    /// background of the current page (change `page-background`, design D4). Ignored
     /// during a gesture.
     pub(super) fn create_page(&mut self, name: Option<&str>) {
         if !matches!(self.gesture, Gesture::Idle) {
@@ -82,8 +83,9 @@ impl Editor {
             name: clean_page_name(name.unwrap_or_default(), index + 1),
             shapes: Vec::new(),
             groups: Vec::new(),
-            background: None,
-            background_ref: None,
+            // The new page takes the background of the page it is created from (design D4).
+            background: self.doc.pages[self.doc.current_page].background.clone(),
+            background_ref: self.doc.pages[self.doc.current_page].background_ref,
         };
         self.record_page_step(Op::PageCreate {
             page: page.clone(),
@@ -339,8 +341,8 @@ impl Editor {
                     parent: g.parent.as_ref().and_then(|p| groups.get(p)).cloned(),
                 })
                 .collect(),
-            background: None,
-            background_ref: None,
+            background: original.background.clone(),
+            background_ref: original.background_ref,
         }
     }
 
