@@ -80,3 +80,24 @@ pub fn slot_hex(colors: &[DocumentColor], slot: u8) -> Option<&str> {
 pub fn chosen_hex(doc: &Document, slot: u8) -> Option<String> {
     slot_hex(&doc.document_colors, slot).map(str::to_owned)
 }
+
+/// Keeps every reference of `shape` that its slot of `colors` still matches: the slot is filled,
+/// the field holds a colour, and that colour is the hex of the slot, without regard to case
+/// (design D8 and D9). The colours are kept as they are.
+pub fn keep_matching_refs(shape: &mut Shape, colors: &[DocumentColor]) {
+    if shape.color_refs.is_none() {
+        return;
+    }
+    for field in ColorField::ALL {
+        let Some(slot) = field.reference(shape) else {
+            continue;
+        };
+        let matches = match (slot_hex(colors, slot), field.value(shape)) {
+            (Some(hex), Some(value)) => hex.eq_ignore_ascii_case(value),
+            _ => false,
+        };
+        if !matches {
+            field.set_reference(shape, None);
+        }
+    }
+}
