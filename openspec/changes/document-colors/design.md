@@ -90,6 +90,24 @@ At open, the core drops every reference whose slot is empty, whose field is empt
 
 The apply step writes `docs/decisions/NNNN-document-colors.md` (the next free number; 0084 at the start of the batch) and its row in `docs/decisions/README.md`.
 
+### D11. Choices made during apply
+
+- **The codec writes the slots itself.** `board-file` writes `document.json` from its own
+  `FileDocument` (format version 2), not from `Document`: task 2.2 adds `documentColors` there,
+  before the stack marker. The references travel with the shapes of the pages through serde.
+- **The white disc rule stays in the field reader (D9 adjusted).** Moving it out of the `iconFill`
+  deserializer would change the model test "a white icon fill reads as the default". The reader
+  keeps reading a stored white as none, and the core's settle pass (open and paste) gives a disc
+  that references a white slot its `#ffffff` back before it matches the references. A referenced
+  white disc is kept as written; an unreferenced one reads as the default, as before.
+- **No common slot is `undefined`, not `null`.** `commonSlot` (`style-session.ts`) gives the slot
+  every selected shape references, or `undefined`; the existing `toEqual` tests of the connector
+  style values read an `undefined` member as absent, a `null` would change them.
+- **`SetFill` drops the reference of the fill with a test of its own** (task 3.6 planned none).
+- **The gateway reads the slots on every publish** through `Board.document_colors` (a small
+  struct of `board-wasm`), keeping the same array while they do not change, so that Apply, undo,
+  redo and open reach the pickers with no extra relay.
+
 ## Risks / Trade-offs
 
 - [Every color setter of the core changes] → a Rust test per setter for "another choice drops the reference" and "slot from the document"; the existing setter tests stay as they are and must keep passing; the coordinator red-checks every test commit.
