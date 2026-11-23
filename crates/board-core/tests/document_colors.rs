@@ -653,3 +653,128 @@ mod apply {
         assert!(e.document().document_colors.is_empty());
     }
 }
+
+// ------------------------------------------------------------------ copy and paste (clipboard)
+
+mod paste {
+    use super::*;
+    use board_core::Fragment;
+
+    fn copy(e: &Editor) -> Fragment {
+        e.copy_fragment().expect("a copy")
+    }
+
+    fn paste_at(e: &mut Editor, fragment: &Fragment, x: f64, y: f64) {
+        e.handle(Input::Paste {
+            fragment: fragment.clone(),
+            x,
+            y,
+            t: 0.0,
+        });
+    }
+
+    /// The shape added last, by paste or duplicate: the one selected after it.
+    fn pasted(e: &Editor) -> Shape {
+        let id = sel(e).pop().expect("a selected copy");
+        get(e, &id).clone()
+    }
+
+    fn referenced_post_it(hex: &str) -> Shape {
+        let mut note = post_it();
+        note.text_color = Some(hex.to_owned());
+        note.color_refs = Some(ColorRefs {
+            text_color: Some(2),
+            ..ColorRefs::default()
+        });
+        note
+    }
+
+    /// A copy keeps the document color references it can › The copy holds the references.
+    #[test]
+    fn the_copy_holds_the_references() {
+        let mut e = colored(
+            vec![referenced_post_it("#336699")],
+            vec![slot(2, "#336699")],
+        );
+        select_at(&mut e, 680.0, 180.0, "P");
+        let text = serde_json::to_string(&copy(&e)).unwrap();
+        assert!(text.contains(r##""textColor":"#336699""##), "{text}");
+        assert!(text.contains(r#""colorRefs":{"textColor":2}"#), "{text}");
+        assert!(!text.contains("documentColors"), "{text}");
+    }
+
+    /// A copy keeps the document color references it can › Paste within the document keeps the
+    /// reference.
+    #[test]
+    fn paste_within_the_document_keeps_the_reference() {
+        let mut stroked = rectangle();
+        stroked.stroke = Some("#336699".to_owned());
+        stroked.color_refs = Some(ColorRefs {
+            stroke: Some(2),
+            ..ColorRefs::default()
+        });
+        let mut e = colored(vec![stroked], vec![slot(2, "#336699")]);
+        click(&mut e, 180.0, 150.0);
+        let fragment = copy(&e);
+        paste_at(&mut e, &fragment, 700.0, 500.0);
+        let copy = pasted(&e);
+        assert_ne!(copy.id.0, "R");
+        assert_eq!(copy.color_refs.and_then(|r| r.stroke), Some(2));
+    }
+
+    /// A copy keeps the document color references it can › Duplicate keeps the reference.
+    #[test]
+    fn duplicate_keeps_the_reference() {
+        let mut disc = turf();
+        disc.icon_fill = Some("#336699".to_owned());
+        disc.color_refs = Some(ColorRefs {
+            icon_fill: Some(2),
+            ..ColorRefs::default()
+        });
+        let mut e = colored(vec![disc], vec![slot(2, "#336699")]);
+        select_at(&mut e, 300.0, 250.0, "T");
+        key(&mut e, "d", accel());
+        let copy = pasted(&e);
+        assert_ne!(copy.id.0, "T");
+        assert_eq!(copy.icon_fill.as_deref(), Some("#336699"));
+        assert_eq!(copy.color_refs.and_then(|r| r.icon_fill), Some(2));
+    }
+
+    /// A copy keeps the document color references it can › Paste into a document whose slot differs
+    /// drops the reference.
+    #[test]
+    fn paste_into_a_document_whose_slot_differs_drops_the_reference() {
+        let mut first = colored(
+            vec![referenced_post_it("#336699")],
+            vec![slot(2, "#336699")],
+        );
+        select_at(&mut first, 680.0, 180.0, "P");
+        let fragment = copy(&first);
+        let mut second = colored(Vec::new(), vec![slot(2, "#aa3300")]);
+        paste_at(&mut second, &fragment, 300.0, 300.0);
+        let copy = pasted(&second);
+        assert_eq!(copy.text_color.as_deref(), Some("#336699"));
+        assert_eq!(copy.color_refs, None);
+        // A reference to an empty slot is dropped too.
+        let mut third = colored(Vec::new(), Vec::new());
+        paste_at(&mut third, &fragment, 300.0, 300.0);
+        assert_eq!(pasted(&third).color_refs, None);
+    }
+
+    /// A copy keeps the document color references it can › Paste into a document with the same slot
+    /// keeps the reference.
+    #[test]
+    fn paste_into_a_document_with_the_same_slot_keeps_the_reference() {
+        let mut first = colored(
+            vec![referenced_post_it("#336699")],
+            vec![slot(2, "#336699")],
+        );
+        select_at(&mut first, 680.0, 180.0, "P");
+        let fragment = copy(&first);
+        let mut second = colored(Vec::new(), vec![slot(2, "#336699")]);
+        paste_at(&mut second, &fragment, 300.0, 300.0);
+        let copy = pasted(&second);
+        assert_eq!(copy.text_color.as_deref(), Some("#336699"));
+        assert_eq!(copy.color_refs.and_then(|r| r.text_color), Some(2));
+    }
+}
