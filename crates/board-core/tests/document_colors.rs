@@ -778,3 +778,107 @@ mod paste {
         assert_eq!(copy.color_refs.and_then(|r| r.text_color), Some(2));
     }
 }
+
+// ------------------------------------------------------------------ open (document-file)
+
+mod open {
+    use super::*;
+    use std::collections::BTreeMap;
+
+    fn opened(doc: Document) -> Editor {
+        let mut e = Editor::new();
+        e.open(doc, BTreeMap::new());
+        e
+    }
+
+    fn read(json: &str) -> Document {
+        serde_json::from_str(json).expect("the document reads")
+    }
+
+    /// The document colors and their references travel in the file › A reference that does not
+    /// match its slot is dropped on open.
+    #[test]
+    fn a_reference_that_does_not_match_its_slot_is_dropped_on_open() {
+        let doc = read(
+            r##"{"shapes":[
+                {"id":"P","kind":"postIt","x":600,"y":100,"w":160,"h":160,
+                 "textColor":"#aa3300","colorRefs":{"textColor":2}},
+                {"id":"R","kind":"shapeRect","x":100,"y":100,"w":160,"h":100,
+                 "stroke":"#336699","colorRefs":{"stroke":5}},
+                {"id":"O","kind":"shapeOval","x":400,"y":100,"w":160,"h":100,
+                 "colorRefs":{"fill":2}},
+                {"id":"K","kind":"shapeRect","x":100,"y":400,"w":160,"h":100,
+                 "stroke":"#336699","fill":"#336699","colorRefs":{"stroke":2,"fill":5}}
+            ],"documentColors":[{"slot":2,"hex":"#336699"}]}"##,
+        );
+        let e = opened(doc);
+        assert_eq!(get(&e, "P").text_color.as_deref(), Some("#aa3300"));
+        assert_eq!(get(&e, "P").color_refs, None);
+        assert_eq!(get(&e, "R").stroke.as_deref(), Some("#336699"));
+        assert_eq!(get(&e, "R").color_refs, None);
+        assert_eq!(get(&e, "O").color_refs, None);
+        // A matching reference is kept beside one that is dropped.
+        assert_eq!(
+            get(&e, "K").color_refs,
+            Some(ColorRefs {
+                stroke: Some(2),
+                ..ColorRefs::default()
+            })
+        );
+        assert_eq!(get(&e, "K").fill.as_deref(), Some("#336699"));
+        assert_eq!(e.undo_count(), 0);
+        assert!(!e.modified());
+    }
+
+    /// The document colors and their references travel in the file › A reference that does not
+    /// match its slot is dropped on open (on a parked page too).
+    #[test]
+    fn a_reference_on_a_parked_page_is_checked_on_open() {
+        let mut stale = post_it();
+        stale.text_color = Some("#aa3300".to_owned());
+        stale.color_refs = Some(ColorRefs {
+            text_color: Some(2),
+            ..ColorRefs::default()
+        });
+        let doc = Document {
+            pages: vec![
+                page("page-0", "Page 1", Vec::new()),
+                page("page-1", "Page 2", vec![stale]),
+            ],
+            document_colors: vec![slot(2, "#336699")],
+            ..Document::default()
+        };
+        let e = opened(doc);
+        let parked = e.document().all_shapes().find(|s| s.id.0 == "P").unwrap();
+        assert_eq!(parked.color_refs, None);
+        assert_eq!(parked.text_color.as_deref(), Some("#aa3300"));
+    }
+
+    /// A document color picked for an element follows its slot › A document color that equals the
+    /// default is kept (open keeps a white disc that references a white slot).
+    #[test]
+    fn a_white_disc_that_references_a_slot_is_kept() {
+        let doc = read(
+            r##"{"shapes":[{"id":"T","kind":"turfHouse","x":100,"y":100,"w":400,"h":300,
+                "iconFill":"#ffffff","colorRefs":{"iconFill":1}}],
+                "documentColors":[{"slot":1,"hex":"#ffffff"}]}"##,
+        );
+        let e = opened(doc);
+        assert_eq!(get(&e, "T").icon_fill.as_deref(), Some("#ffffff"));
+        assert_eq!(refs(&e, "T").icon_fill, Some(1));
+        assert!(!e.modified());
+    }
+
+    /// The disc color of a shape travels in the file › A white read from a file is the default
+    /// (guard of the existing rule beside the references, design D9).
+    #[test]
+    fn a_white_disc_without_reference_reads_as_the_default() {
+        let doc = read(
+            r##"{"shapes":[{"id":"T","kind":"turfHouse","x":100,"y":100,"w":400,"h":300,
+                "iconFill":"#ffffff"}],"documentColors":[{"slot":1,"hex":"#ffffff"}]}"##,
+        );
+        let e = opened(doc);
+        assert_eq!(get(&e, "T").icon_fill, None);
+        assert_eq!(get(&e, "T").color_refs, None);
+    }
+}
