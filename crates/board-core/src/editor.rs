@@ -702,7 +702,7 @@ impl Editor {
             Input::SetFont {
                 font, min_height, ..
             } => self.set_font(font, min_height),
-            Input::SetTextColor { color, .. } => self.set_text_color(color),
+            Input::SetTextColor { color, slot, .. } => self.set_text_color(color, slot),
             Input::SetVerticalAlign { value, .. } => self.set_vertical_align(value),
             Input::EditSelection { .. } => {
                 if matches!(self.gesture, Gesture::Idle) {

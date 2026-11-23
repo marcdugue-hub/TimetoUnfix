@@ -7,6 +7,7 @@ use board_model::{VerticalAlign, definition};
 
 use super::text_edit::{exact_text, one_line, text_grows};
 use super::{Editor, Gesture};
+use crate::document_colors::{ColorField, chosen_hex};
 use crate::history::{Entry, Op};
 use crate::textbox;
 
@@ -31,9 +32,21 @@ impl Editor {
     /// Gives the only selected shape whose kind carries text a text colour (`None` is Automatic,
     /// the colour of the kind). One history entry; nothing for another selection, for a gesture in
     /// progress, or when the shape already has that colour. A colour never changes a height.
-    pub(super) fn set_text_color(&mut self, color: Option<String>) {
+    ///
+    /// With a `slot` of the document colours (change `document-colors`, design D2) the colour is
+    /// the hex of that slot with a reference to it; an empty slot changes nothing. Without one,
+    /// the reference of the text colour is removed.
+    pub(super) fn set_text_color(&mut self, color: Option<String>, slot: Option<u8>) {
+        let color = match slot {
+            Some(n) => match chosen_hex(&self.doc, n) {
+                Some(hex) => Some(hex),
+                None => return,
+            },
+            None => color.filter(|colour| !colour.is_empty()),
+        };
         self.change_text_style(|after, _| {
-            after.text_color = color.filter(|colour| !colour.is_empty());
+            after.text_color = color;
+            ColorField::TextColor.set_reference(after, slot);
         });
     }
 
