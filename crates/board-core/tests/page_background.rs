@@ -263,3 +263,52 @@ fn a_grey_slot_chosen_by_slot_keeps_its_reference() {
     set_bg(&mut e, "page-0", None, Some(1));
     assert_eq!(bg(&e, "page-0"), (Some("#f2f2f2".to_owned()), Some(1)));
 }
+
+// ---------------------------------------------------------------- create and duplicate
+
+/// Each page has a background color › A created page takes the background of the current page.
+#[test]
+fn a_created_page_takes_the_background_of_the_current_page() {
+    let mut e = with_slot();
+    set_bg(&mut e, "page-0", Some("#d6edfe"), None);
+    create_page(&mut e, None);
+    let created = current(&e);
+    assert_ne!(created, "page-0");
+    assert_eq!(bg(&e, &created), hex("#d6edfe"));
+    assert_eq!(bg(&e, "page-0"), hex("#d6edfe"));
+    // With its reference too.
+    set_bg(&mut e, &created, None, Some(2));
+    create_page(&mut e, None);
+    let third = current(&e);
+    assert_eq!(bg(&e, &third), (Some("#336699".to_owned()), Some(2)));
+}
+
+/// Each page has a background color › A duplicated page keeps its own background.
+#[test]
+fn a_duplicated_page_keeps_its_own_background() {
+    let mut e = two_pages();
+    set_bg(&mut e, "page-0", Some("#ffe2df"), None);
+    set_bg(&mut e, "page-5", Some("#ece5fe"), None);
+    duplicate_page(&mut e, "page-5", Some("Page 2 copy"));
+    let copy = current(&e);
+    assert_ne!(copy, "page-5");
+    assert_eq!(bg(&e, &copy), hex("#ece5fe"));
+    assert_eq!(bg(&e, "page-0"), hex("#ffe2df"));
+}
+
+/// Changing the background color of a page is one undo step › Undo of a created page removes its
+/// inherited background.
+#[test]
+fn undo_of_a_created_page_removes_its_inherited_background() {
+    let mut e = two_pages();
+    set_bg(&mut e, "page-0", Some("#d6edfe"), None);
+    create_page(&mut e, None);
+    let created = current(&e);
+    let steps = e.undo_count();
+    undo(&mut e);
+    assert_eq!(page_list(&e), ["page-0", "page-5"]);
+    assert_eq!(e.undo_count(), steps - 1);
+    redo(&mut e);
+    assert_eq!(current(&e), created);
+    assert_eq!(bg(&e, &created), hex("#d6edfe"));
+}
