@@ -1047,3 +1047,28 @@ describe('The PDF format needs the desktop application', () => {
 		)
 	})
 })
+
+describe('The document colors are named in both languages', () => {
+	it('The document color words are in both dictionaries', () => {
+		const word = (language: Language, key: string, n?: number) =>
+			(dictionaries[language] as Record<string, string>)[key]?.replace('{n}', String(n))
+		const expected: [string, number | undefined, string, string][] = [
+			['properties.documentColors', undefined, 'Document colors', 'Couleurs du document'],
+			['color.documentColors', undefined, 'Document colors', 'Couleurs du document'],
+			['properties.colorChoose', 1, 'Choose color 1', 'Choisir la couleur 1'],
+			['properties.colorHex', 2, 'Hex code of color 2', 'Code hexadécimal de la couleur 2'],
+			['properties.colorName', 3, 'Name of color 3', 'Nom de la couleur 3'],
+			['properties.colorClear', 4, 'Clear color 4', 'Effacer la couleur 4'],
+			[
+				'properties.colorInvalid',
+				undefined,
+				'Enter a color as #rrggbb.',
+				'Saisissez une couleur au format #rrggbb.',
+			],
+		]
+		for (const [key, n, en, fr] of expected) {
+			expect(word('en', key, n), key).toBe(en)
+			expect(word('fr', key, n), key).toBe(fr)
+		}
+	})
+})
