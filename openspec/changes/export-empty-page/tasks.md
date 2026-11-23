@@ -25,14 +25,14 @@ Before the first Red command, run `npm run build:core`. A Playwright command tha
 
 ## 3. The pure rule of the dialog (Vitest)
 
-- [ ] 3.1 Write the failing test: in `src/app/export/scope.test.ts`, a describe block "The Export dialog opened on an empty page exports the other pages". It checks the helper of design D3, `givesNoFile`:
+- [x] 3.1 Write the failing test: in `src/app/export/scope.test.ts`, a describe block "The Export dialog opened on an empty page exports the other pages". It checks the helper of design D3, `givesNoFile`:
   - true for the Scope page, All pages unchecked and a null box, in SVG, PNG and PDF;
   - false with All pages checked;
   - false for the Scopes frame and presentation;
   - false for any box that is not null.
 
   To compile, export `givesNoFile` from `src/app/export/scope.ts` with a body that throws `not implemented`, declared with a `Stub:` line. Run `npx vitest run src/app/export/scope.test.ts -t "empty page"`. Expected failure: `Error: not implemented`. Commit alone.
-- [ ] 3.2 Implement it: `givesNoFile` in `src/app/export/scope.ts`. Verify that `npx vitest run src/app/export/scope.test.ts` passes. Commit alone with its `Green:` line.
+- [x] 3.2 Implement it: `givesNoFile` in `src/app/export/scope.ts`. Verify that `npx vitest run src/app/export/scope.test.ts` passes. Commit alone with its `Green:` line.
 
 ## 4. The button follows every page and the dialog opens on an empty page
 

@@ -90,6 +90,7 @@ export interface FileChoice {
  * Whether the choices of the dialog give no file (change `export-empty-page`, design D3): the
  * whole drawing of an empty page, alone.
  */
-export function givesNoFile(_choice: FileChoice): boolean {
-	throw new Error('not implemented')
+export function givesNoFile({ box, scope, allPages, format }: FileChoice): boolean {
+	const every = allPages && format !== 'pdf'
+	return scope === 'page' && box === null && !every
 }
