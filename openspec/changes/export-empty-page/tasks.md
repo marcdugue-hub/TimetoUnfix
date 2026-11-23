@@ -36,20 +36,20 @@ Before the first Red command, run `npm run build:core`. A Playwright command tha
 
 ## 4. The button follows every page and the dialog opens on an empty page
 
-- [ ] 4.1 Write the failing tests in `e2e/export.spec.ts`, describe "The Export button and its shortcut open the Export dialog from any page". Replace the tests "An empty page disables the button" and "A page of frames only disables the button": the spec removed their scenarios, and the commit body says so. The new tests are:
+- [x] 4.1 Write the failing tests in `e2e/export.spec.ts`, describe "The Export button and its shortcut open the Export dialog from any page". Replace the tests "An empty page disables the button" and "A page of frames only disables the button": the spec removed their scenarios, and the commit body says so. The new tests are:
   - "An empty page keeps the button enabled";
   - "Every page empty disables the button";
   - "Deleting the last page that holds a shape disables the button".
 
   Run `npx playwright test e2e/export.spec.ts --project=chromium -g "An empty page keeps the button enabled|Every page empty disables the button|Deleting the last page that holds a shape"`. Expected failures: the first and the third fail on `toBeEnabled` (the button is disabled on the empty current page). "Every page empty disables the button" passes today: the commit body says it is a regression check of a rule that is kept (the protocol's justification of a first-run pass). Commit alone.
-- [ ] 4.2 Write the failing tests in `e2e/export-pages.spec.ts`, a new describe "The Export dialog opened on an empty page exports the other pages":
+- [x] 4.2 Write the failing tests in `e2e/export-pages.spec.ts`, a new describe "The Export dialog opened on an empty page exports the other pages":
   - "All pages from an empty page gives the files of the other pages";
   - "All pages as PNG from an empty page";
   - "Exporting from an empty page is not an undo step".
 
   Run `npx playwright test e2e/export-pages.spec.ts --project=chromium -g "All pages from an empty page|All pages as PNG from an empty page|Exporting from an empty page is not an undo step"`. Expected failure: a timeout waiting for the Export dialog, which does not open while the current page is empty. Commit alone.
-- [ ] 4.3 Write the failing test in `e2e-desktop/export-pdf.spec.ts`, a new describe "The Export dialog opened on an empty page exports the other pages": "Desktop: the presentation is exported from an empty page". Run `npm run build && npm run build:electron && npx playwright test -c playwright.desktop.config.ts e2e-desktop/export-pdf.spec.ts -g "presentation is exported from an empty page"`. Expected failure: a timeout waiting for the Export dialog. Commit alone.
-- [ ] 4.4 Implement it:
+- [x] 4.3 Write the failing test in `e2e-desktop/export-pdf.spec.ts`, a new describe "The Export dialog opened on an empty page exports the other pages": "Desktop: the presentation is exported from an empty page". Run `npm run build && npm run build:electron && npx playwright test -c playwright.desktop.config.ts e2e-desktop/export-pdf.spec.ts -g "presentation is exported from an empty page"`. Expected failure: a timeout waiting for the Export dialog. Commit alone.
+- [x] 4.4 Implement it:
   - relay `exportable` in the UI state of `src/app/board/gateway.ts`, and pass `canExport={exportable}` in `src/app/BoardPage.tsx`;
   - `exportInfo` returns `null` only when `exportable` is false, and returns `box: null` for an empty current page (`ExportInfo.box` becomes nullable, design D2);
   - `ExportDialog.tsx` accepts the null box and shows no PNG size for it. Nothing more: the message and the disabled Export button come in 5.4.

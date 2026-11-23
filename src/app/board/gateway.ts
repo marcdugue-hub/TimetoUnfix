@@ -380,6 +380,11 @@ export interface UiState {
 	alertName: string | null
 	/** How many shapes the document holds: the Export command is disabled at none (spec `export`). */
 	shapeCount: number
+	/**
+	 * Some page of the document holds a shape other than frames (change `export-empty-page`, design
+	 * D1): the Export button, its key and the menu entry are enabled with it.
+	 */
+	exportable: boolean
 	/** The kind of window the browser blocked, which the link of the alert opens. */
 	blockedWindow: 'document' | 'blank' | null
 	/**
@@ -1333,9 +1338,11 @@ export class BoardGateway {
 	 */
 	exportInfo(frameId?: string): ExportInfo | null {
 		this.endEdit()
+		// Nothing to export on any page: no dialog. An empty current page opens it with no box, so
+		// that the other pages can be exported (change `export-empty-page`, design D2).
+		if (!this.lastDelta?.exportable) return null
 		const parts = this.scene.exportParts()
 		const box = boxOfParts(parts)
-		if (!box) return null
 		const recorded = this.board.export_settings()
 		const frames = this.scene
 			.framesInOrder()
@@ -2764,6 +2771,7 @@ export class BoardGateway {
 			alert: this.alert,
 			alertName: this.alert === 'exportFailed' ? this.failedExport : null,
 			shapeCount: this.scene.shapeCount(),
+			exportable: delta.exportable,
 			blockedWindow: this.blocked ? ('document' in this.blocked ? 'document' : 'blank') : null,
 			imageRefusals: this.refusals,
 			pages: delta.pages,
