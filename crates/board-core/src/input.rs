@@ -343,6 +343,10 @@ pub enum Input {
     SetIconFill {
         #[serde(default)]
         fill: Option<String>,
+        /// A slot of the document colours (change `document-colors`, design D2), ignored for now.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        slot: Option<u8>,
         t: f64,
     },
     /// The font of the only selected shape whose kind carries text (spec `text-style`, design D2):
@@ -366,6 +370,10 @@ pub enum Input {
     SetTextColor {
         #[serde(default)]
         color: Option<String>,
+        /// A slot of the document colours (change `document-colors`, design D2), ignored for now.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        slot: Option<u8>,
         t: f64,
     },
     /// The vertical alignment of the label of the only selected shape whose kind offers one (spec
@@ -402,12 +410,20 @@ pub enum Input {
         change: StyleChange,
         #[serde(default)]
         preview: bool,
+        /// A slot of the document colours (change `document-colors`, design D2), ignored for now.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        slot: Option<u8>,
         t: f64,
     },
     /// One choice of the connector style bar (connector-style, design D4).
     #[serde(rename_all = "camelCase")]
     SetConnectorStyle {
         change: ConnectorStyleChange,
+        /// A slot of the document colours (change `document-colors`, design D2), ignored for now.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        slot: Option<u8>,
         t: f64,
     },
     /// One composition command of the palette (`selection-composition`, design D2): align or give
