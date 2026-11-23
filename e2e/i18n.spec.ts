@@ -2434,14 +2434,28 @@ test.describe('The page control and its menus are named in both languages', () =
 		const words = () => pageActionsMenu(page).getByRole('menuitem').allTextContents()
 		await openPageList(page)
 		await pageActions(page, 'Page 1').click()
-		expect(await words()).toEqual(['Renommer', 'Dupliquer', 'Supprimer', 'Monter', 'Descendre'])
+		expect(await words()).toEqual([
+			'Renommer',
+			'Dupliquer',
+			'Couleur de fond…',
+			'Supprimer',
+			'Monter',
+			'Descendre',
+		])
 		await page.keyboard.press('Escape')
 		await page.keyboard.press('Escape')
 		await expect(pageListMenu(page)).toBeHidden()
 		await chooseLanguage(page, 'en')
 		await openPageList(page)
 		await pageActions(page, 'Page 1').click()
-		expect(await words()).toEqual(['Rename', 'Duplicate', 'Delete', 'Move up', 'Move down'])
+		expect(await words()).toEqual([
+			'Rename',
+			'Duplicate',
+			'Background color…',
+			'Delete',
+			'Move up',
+			'Move down',
+		])
 	})
 
 	test('The confirmation is written in both languages', async ({ page }) => {
