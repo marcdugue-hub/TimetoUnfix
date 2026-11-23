@@ -78,6 +78,8 @@ export function BackgroundDialog({ t, page, documentColors, onChoose, onClose }:
 	}
 
 	// The system chooser applies once a color is confirmed: its `change` event, not each `input`.
+	// The owner passes a new `onChoose` on each render, so the listener follows the input, which
+	// exists only while the dialog is open.
 	useEffect(() => {
 		const input = custom.current
 		if (!input) return
@@ -90,7 +92,7 @@ export function BackgroundDialog({ t, page, documentColors, onChoose, onClose }:
 		}
 		input.addEventListener('change', confirmed)
 		return () => input.removeEventListener('change', confirmed)
-	}, [onChoose, page])
+	}, [onChoose])
 
 	const swatch = (s: ColorSwatch) => (
 		<IconButton
