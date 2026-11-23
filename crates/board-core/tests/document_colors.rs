@@ -334,3 +334,27 @@ fn no_fill_keeps_the_reference_of_the_fill() {
     shape_style(&mut e, board_core::StyleChange::NoFill(false), None);
     assert_eq!(refs(&e, "R").fill, Some(2));
 }
+
+/// A document color picked for an element follows its slot (choosing any other value for the same
+/// field, a color of a Post-it, removes the reference of that field).
+#[test]
+fn a_post_it_color_drops_the_reference_of_the_fill() {
+    let mut note = post_it();
+    note.fill = Some("#336699".to_owned());
+    note.text_color = Some("#336699".to_owned());
+    note.color_refs = Some(ColorRefs {
+        fill: Some(2),
+        text_color: Some(2),
+        ..ColorRefs::default()
+    });
+    let mut e = colored(vec![note], vec![slot(2, "#336699")]);
+    select_at(&mut e, 680.0, 180.0, "P");
+    e.handle(Input::SetFill {
+        fill: Some("#ffd1dc".to_owned()),
+        t: 0.0,
+    });
+    assert_eq!(get(&e, "P").fill.as_deref(), Some("#ffd1dc"));
+    assert_eq!(refs(&e, "P").fill, None);
+    // The reference of the other field is kept.
+    assert_eq!(refs(&e, "P").text_color, Some(2));
+}
