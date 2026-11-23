@@ -15,7 +15,8 @@ interface Props {
 	/** The filled slots of the document colours, for the row of every colour picker. */
 	documentColors?: readonly DocumentSwatch[]
 	t: (key: Key) => string
-	onStroke: (stroke: string) => void
+	/** A line colour, with the slot of the document colours it was chosen from. */
+	onStroke: (stroke: string, slot?: number) => void
 	onDash: (dash: StrokeStyle) => void
 	onHead: (end: 'start' | 'end', head: HeadKind) => void
 	onRoute: (route: Route) => void
@@ -189,7 +190,9 @@ export function ConnectorStyleToolbar({
 				open={palette === 'stroke'}
 				onToggle={toggle('stroke')}
 				onClose={close}
-				onChoose={onStroke}
+				onChoose={(hex) => onStroke(hex)}
+				markedSlot={values.lineSlot}
+				onChooseSlot={(slot, hex) => onStroke(hex, slot)}
 			/>
 			<ListPalette
 				label={t('shapeStyle.dash')}

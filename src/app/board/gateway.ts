@@ -1939,8 +1939,8 @@ export class BoardGateway {
 	 * connector-style design D4): the core applies it as one history entry, the default removing
 	 * the field, and routes the connector again for a path.
 	 */
-	setConnectorStyle(change: ConnectorStyleChange): void {
-		this.send({ type: 'setConnectorStyle', change, t: performance.now() })
+	setConnectorStyle(change: ConnectorStyleChange, slot?: number): void {
+		this.send({ type: 'setConnectorStyle', change, slot, t: performance.now() })
 	}
 
 	/** The Group command: Cmd+G / Ctrl+G and the Group button. One input, one history entry. */
