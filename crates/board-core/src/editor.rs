@@ -1008,6 +1008,7 @@ impl Editor {
                 board_model::Transition::Cut => "cut",
             }
             .to_owned(),
+            exportable: false,
         }
     }
 
