@@ -62,7 +62,7 @@ test.beforeEach(async ({ page }) => {
 	await openEditor(page)
 })
 
-test.describe('The Export button and its shortcut open the Export dialog', () => {
+test.describe('The Export button and its shortcut open the Export dialog from any page', () => {
 	test('The Export button sits between Properties and Help and opens the dialog', async ({
 		page,
 	}) => {

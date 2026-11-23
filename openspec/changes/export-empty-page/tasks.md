@@ -11,7 +11,7 @@ Before the first Red command, run `npm run build:core`. A Playwright command tha
 
 ## 1. Rename after the specs (tests only, no assertion change)
 
-- [ ] 1.1 In `e2e/export.spec.ts`, rename the describe block "The Export button and its shortcut open the Export dialog" to "The Export button and its shortcut open the Export dialog from any page", with no assertion change. Commit it as `test(export): ...` with the line `Red: n/a (rename after the specs of export-empty-page, no assertion changed)`. Verify that `npx playwright test e2e/export.spec.ts --project=chromium -g "from any page"` passes (the two tests the spec removed are replaced in 4.1).
+- [x] 1.1 In `e2e/export.spec.ts`, rename the describe block "The Export button and its shortcut open the Export dialog" to "The Export button and its shortcut open the Export dialog from any page", with no assertion change. Commit it as `test(export): ...` with the line `Red: n/a (rename after the specs of export-empty-page, no assertion changed)`. Verify that `npx playwright test e2e/export.spec.ts --project=chromium -g "from any page"` passes (the two tests the spec removed are replaced in 4.1).
 
 ## 2. The core tells whether the document has something to export
 
