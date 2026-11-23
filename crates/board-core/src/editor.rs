@@ -718,8 +718,11 @@ impl Editor {
             Input::EnlargeBase { .. } => self.enlarge_base(),
             Input::ResetTextBox { .. } => self.reset_text_box(),
             Input::SetShapeStyle {
-                change, preview, ..
-            } => self.set_shape_style(change, preview),
+                change,
+                preview,
+                slot,
+                ..
+            } => self.set_shape_style(change, preview, slot),
             Input::SetConnectorStyle { change, .. } => self.set_connector_style(change),
             Input::Paste { fragment, x, y, .. } => {
                 if matches!(self.gesture, Gesture::Idle) {

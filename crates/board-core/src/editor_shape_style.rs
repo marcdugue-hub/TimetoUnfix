@@ -6,6 +6,7 @@
 use board_model::{Dash, Shape, ShapeDef, definition};
 
 use super::{Editor, Gesture};
+use crate::document_colors::{ColorField, chosen_hex};
 use crate::history::{Entry, Op};
 use crate::input::StyleChange;
 
@@ -15,10 +16,30 @@ impl Editor {
     /// shape that is not a free shape, a gesture runs, or no shape changes. A `preview` (a value of
     /// the slider while it is dragged) changes the document with no entry and keeps the shapes as
     /// they were before the first one; the commit records one entry from them (design D3).
-    pub(super) fn set_shape_style(&mut self, change: StyleChange, preview: bool) {
+    ///
+    /// A `slot` of the document colours, read for a stroke or a fill only (change
+    /// `document-colors`, design D2), gives the field the hex of that slot, kept even when it is
+    /// the default of the kind, with a reference to it; an empty slot changes nothing. A stroke or
+    /// a fill without one removes the reference of that field.
+    pub(super) fn set_shape_style(&mut self, change: StyleChange, preview: bool, slot: Option<u8>) {
         if !matches!(self.gesture, Gesture::Idle) || self.selection.is_empty() {
             return;
         }
+        let slot = match change {
+            StyleChange::Stroke(_) | StyleChange::Fill(_) => slot,
+            _ => None,
+        };
+        let change = match (slot, change) {
+            (Some(n), StyleChange::Stroke(_)) => match chosen_hex(&self.doc, n) {
+                Some(hex) => StyleChange::Stroke(Some(hex)),
+                None => return,
+            },
+            (Some(n), StyleChange::Fill(_)) => match chosen_hex(&self.doc, n) {
+                Some(hex) => StyleChange::Fill(Some(hex)),
+                None => return,
+            },
+            (_, change) => change,
+        };
         // A width or a radius that is not a number of 0 or more is not a choice.
         if let StyleChange::Width(n) | StyleChange::Radius(n) = change
             && !(n.is_finite() && n >= 0.0)
@@ -40,7 +61,7 @@ impl Editor {
         }
         for (before, def) in &targets {
             let mut after = before.clone();
-            apply(&mut after, def, &change);
+            apply(&mut after, def, &change, slot);
             if after != *before {
                 if let Some(slot) = self.doc.find_mut(&after.id) {
                     *slot = after.clone();
@@ -97,19 +118,21 @@ fn unless_default<T: PartialEq>(value: T, default: T) -> Option<T> {
 }
 
 /// One choice applied to one free shape, a value equal to the default of its row removing the
-/// field.
-fn apply(shape: &mut Shape, def: &ShapeDef, change: &StyleChange) {
+/// field, unless it comes from a slot of the document colours, whose reference needs the field.
+fn apply(shape: &mut Shape, def: &ShapeDef, change: &StyleChange, slot: Option<u8>) {
     let draw = def.draw.expect("a free shape");
     match change {
         StyleChange::Stroke(stroke) => {
             shape.stroke = stroke
                 .clone()
-                .filter(|s| !s.is_empty() && s != def.style.stroke);
+                .filter(|s| !s.is_empty() && (slot.is_some() || s != def.style.stroke));
+            ColorField::Stroke.set_reference(shape, slot);
         }
         StyleChange::Fill(fill) => {
-            shape.fill = fill
-                .clone()
-                .filter(|f| !f.is_empty() && Some(f.as_str()) != def.style.fill);
+            shape.fill = fill.clone().filter(|f| {
+                !f.is_empty() && (slot.is_some() || Some(f.as_str()) != def.style.fill)
+            });
+            ColorField::Fill.set_reference(shape, slot);
             // A user who picks a fill wants to see it (design D10).
             shape.no_fill = None;
         }
