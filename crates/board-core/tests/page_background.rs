@@ -1,0 +1,188 @@
+//! Spec `pages`, requirements "Each page has a background color", "Setting the background color
+//! of a page from its menu" and "A background chosen among the document colors follows its slot";
+//! spec `undo-redo`, "Changing the background color of a page is one undo step"; spec
+//! `document-file`, "The background color of a page travels in the file" (change
+//! `page-background`, design D2 to D4).
+
+mod common;
+
+use board_core::{Delta, Editor, Input};
+use common::*;
+
+/// Sets the background of the page `page`, as the background dialog sends it.
+fn set_bg(e: &mut Editor, page: &str, color: Option<&str>, slot: Option<u8>) -> Delta {
+    e.handle(Input::SetPageBackground {
+        page: page.to_owned(),
+        color: color.map(str::to_owned),
+        slot,
+        t: 0.0,
+    })
+}
+
+/// The background and the slot of the page `id`, as the document holds them.
+fn bg(e: &Editor, id: &str) -> (Option<String>, Option<u8>) {
+    let page = e
+        .document()
+        .pages
+        .iter()
+        .find(|p| p.id.0 == id)
+        .unwrap_or_else(|| panic!("no page {id}"));
+    (page.background.clone(), page.background_ref)
+}
+
+fn hex(value: &str) -> (Option<String>, Option<u8>) {
+    (Some(value.to_owned()), None)
+}
+
+const DEFAULT: (Option<String>, Option<u8>) = (None, None);
+
+/// Setting the background color of a page from its menu › Choosing a light tone colors the board.
+#[test]
+fn choosing_a_light_tone_colors_the_board() {
+    let mut e = two_pages();
+    let d = set_bg(&mut e, "page-0", Some("#d6edfe"), None);
+    assert_eq!(bg(&e, "page-0"), hex("#d6edfe"));
+    assert_eq!(e.undo_count(), 1);
+    assert_eq!(d.pages[0].background.as_deref(), Some("#d6edfe"));
+    assert_eq!(d.pages[0].background_slot, None);
+    assert_eq!(d.pages[1].background, None);
+}
+
+/// Setting the background color of a page from its menu › Default gives back the board grey.
+#[test]
+fn default_gives_back_the_board_grey() {
+    let mut e = two_pages();
+    set_bg(&mut e, "page-0", Some("#d6edfe"), None);
+    set_bg(&mut e, "page-0", None, None);
+    assert_eq!(bg(&e, "page-0"), DEFAULT);
+    assert_eq!(e.undo_count(), 2);
+}
+
+/// Setting the background color of a page from its menu › A free hex is applied.
+#[test]
+fn a_free_hex_is_applied() {
+    let mut e = two_pages();
+    set_bg(&mut e, "page-0", Some("#1f2a44"), None);
+    assert_eq!(bg(&e, "page-0"), hex("#1f2a44"));
+    assert_eq!(e.undo_count(), 1);
+}
+
+/// Setting the background color of a page from its menu › An invalid hex is refused.
+#[test]
+fn an_invalid_hex_is_refused() {
+    let mut e = two_pages();
+    set_bg(&mut e, "page-0", Some("#12345"), None);
+    set_bg(&mut e, "page-0", Some("blue"), None);
+    set_bg(&mut e, "page-77", Some("#d6edfe"), None);
+    assert_eq!(bg(&e, "page-0"), DEFAULT);
+    assert_eq!(e.undo_count(), 0);
+    set_bg(&mut e, "page-0", Some("#d6edfe"), None);
+    assert_eq!(bg(&e, "page-0"), hex("#d6edfe"));
+}
+
+/// Setting the background color of a page from its menu › The background of another page is set
+/// without switching.
+#[test]
+fn the_background_of_another_page_is_set_without_switching() {
+    let mut e = two_pages();
+    set_bg(&mut e, "page-5", Some("#ffe2df"), None);
+    assert_eq!(current(&e), "page-0");
+    assert_eq!(bg(&e, "page-0"), DEFAULT);
+    assert_eq!(bg(&e, "page-5"), hex("#ffe2df"));
+    switch(&mut e, "page-5");
+    assert_eq!(bg(&e, "page-5"), hex("#ffe2df"));
+}
+
+/// Setting the background color of a page from its menu › Choosing the current background adds no
+/// step.
+#[test]
+fn choosing_the_current_background_adds_no_step() {
+    let mut e = two_pages();
+    set_bg(&mut e, "page-0", Some("#d6edfe"), None);
+    set_bg(&mut e, "page-5", Some("#d6edfe"), None);
+    undo(&mut e);
+    switch(&mut e, "page-0");
+    assert_eq!(e.redo_count(), 1);
+    set_bg(&mut e, "page-0", Some("#d6edfe"), None);
+    assert_eq!(e.undo_count(), 1);
+    assert_eq!(e.redo_count(), 1, "the redo stack is kept");
+    set_bg(&mut e, "page-5", None, None);
+    assert_eq!(e.redo_count(), 1, "Default on a default page adds no step");
+}
+
+/// Each page has a background color › A new document has the default background.
+#[test]
+fn a_new_document_has_the_default_background() {
+    let mut e = Editor::new();
+    let d = switch(&mut e, "page-0");
+    assert!(
+        e.document()
+            .pages
+            .iter()
+            .all(|p| p.background.is_none() && p.background_ref.is_none())
+    );
+    assert_eq!(d.pages[0].background, None);
+    assert_eq!(d.pages[0].background_slot, None);
+}
+
+/// Each page has a background color › A new document has the default background: a color equal
+/// to `#f2f2f2` without a slot is the default.
+#[test]
+fn the_default_grey_without_a_slot_is_stored_as_the_default() {
+    let mut e = two_pages();
+    set_bg(&mut e, "page-0", Some("#f2f2f2"), None);
+    assert_eq!(e.undo_count(), 0, "the page already has the default");
+    set_bg(&mut e, "page-0", Some("#d6edfe"), None);
+    set_bg(&mut e, "page-0", Some("#F2F2F2"), None);
+    assert_eq!(bg(&e, "page-0"), DEFAULT);
+    assert_eq!(e.undo_count(), 2);
+}
+
+/// Changing the background color of a page is one undo step › Undo and redo of a background.
+#[test]
+fn undo_and_redo_of_a_background() {
+    let mut e = two_pages();
+    set_bg(&mut e, "page-0", Some("#d6edfe"), None);
+    let d = undo(&mut e);
+    assert_eq!(bg(&e, "page-0"), DEFAULT);
+    assert_eq!(d.pages[0].background, None);
+    let d = redo(&mut e);
+    assert_eq!(bg(&e, "page-0"), hex("#d6edfe"));
+    assert_eq!(d.pages[0].background.as_deref(), Some("#d6edfe"));
+}
+
+/// Changing the background color of a page is one undo step › Undo of a background of another
+/// page makes that page current.
+#[test]
+fn undo_of_a_background_of_another_page_makes_that_page_current() {
+    let mut e = two_pages();
+    set_bg(&mut e, "page-5", Some("#ffe2df"), None);
+    assert_eq!(current(&e), "page-0");
+    let d = undo(&mut e);
+    assert_eq!(current(&e), "page-5");
+    assert_eq!(d.page, "page-5");
+    assert_eq!(bg(&e, "page-5"), DEFAULT);
+    let d = redo(&mut e);
+    assert_eq!(current(&e), "page-5");
+    assert_eq!(bg(&e, "page-5"), hex("#ffe2df"));
+    assert_eq!(d.page, "page-5");
+    // A redo from the first page switches to the page of the step too.
+    undo(&mut e);
+    switch(&mut e, "page-0");
+    redo(&mut e);
+    assert_eq!(current(&e), "page-5");
+    assert_eq!(e.document().page_invariants(), Ok(()));
+}
+
+/// Changing the background color of a page is one undo step › Changing a background marks the
+/// document.
+#[test]
+fn changing_a_background_marks_the_document() {
+    let mut e = two_pages();
+    e.mark_saved();
+    assert!(!e.modified());
+    set_bg(&mut e, "page-0", Some("#d9f2d3"), None);
+    assert!(e.modified());
+    undo(&mut e);
+    assert!(!e.modified());
+}

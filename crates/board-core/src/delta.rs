@@ -198,6 +198,14 @@ pub struct TextBoxView {
 pub struct PageInfo {
     pub id: String,
     pub name: String,
+    /// The background color of the page, none for the default (change `page-background`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub background: Option<String>,
+    /// The slot of the document colors the background follows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub background_slot: Option<u8>,
 }
 
 /// A slide of the presentation as the panel lists it (spec `presentation`, design D6): the id and

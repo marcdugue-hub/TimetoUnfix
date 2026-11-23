@@ -31,6 +31,8 @@ impl Editor {
             .map(|p| PageInfo {
                 id: p.id.0.clone(),
                 name: p.name.clone(),
+                background: None,
+                background_slot: None,
             })
             .collect()
     }
@@ -85,6 +87,16 @@ impl Editor {
             index,
         });
         self.insert_page(index, page);
+    }
+
+    /// `setPageBackground` (spec `pages`, change `page-background`, design D2).
+    pub(super) fn set_page_background(
+        &mut self,
+        _page: &str,
+        _color: Option<&str>,
+        _slot: Option<u8>,
+    ) {
+        todo!()
     }
 
     /// Records one operation on the pages as one undo step (spec `undo-redo`, design D5).

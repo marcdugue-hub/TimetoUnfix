@@ -573,4 +573,21 @@ pub enum Input {
         name: Option<String>,
         t: f64,
     },
+    /// Sets the background color of the page `page` (spec `pages`, "Setting the background color
+    /// of a page from its menu", change `page-background`, design D2): the hex of the document
+    /// color `slot`, with a reference to it, when a slot is given; otherwise `color`, a hex, or
+    /// the default when none. One undo step that belongs to that page; nothing for an unknown
+    /// page, an invalid hex, an empty slot or the background the page already has. Ignored during
+    /// a gesture or with a text open.
+    #[serde(rename_all = "camelCase")]
+    SetPageBackground {
+        page: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        color: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        slot: Option<u8>,
+        t: f64,
+    },
 }
