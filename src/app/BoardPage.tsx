@@ -63,8 +63,9 @@ import type { TextCodec } from './text/layout'
 import { TextToolbar } from './text/TextToolbar'
 import { ZoomControls } from './ZoomControls'
 
-/** The board background (V1) and the width of the column on its left that the palette takes. */
-const PAGE_BACKGROUND = '#f2f2f2'
+/** The default board background (V1) and the width of the column on its left that the palette
+ * takes. */
+const DEFAULT_BACKGROUND = '#f2f2f2'
 const PALETTE_COLUMN = 128
 
 /** The id of the Presentation panel, which the Presentation button controls (`aria-controls`). */
@@ -112,6 +113,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	// The pages of the document and the current one, published by the gateway (change `pages-ui`).
 	const [pages, setPages] = useState<readonly PageInfo[]>([])
 	const [currentPage, setCurrentPage] = useState('')
+	// The board is drawn on the background of the current page (change `page-background`, D5).
+	const background = pages.find((p) => p.id === currentPage)?.background ?? DEFAULT_BACKGROUND
 	// The language of the window is published by the gateway (spec `i18n`, design D3): it follows
 	// the document, and is English for a document that records none. The initial value is English,
 	// because the page renders before the board is loaded.
@@ -523,7 +526,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			ref={pageRef}
 			data-testid="board-page"
 			data-presenting={presenting ? '' : undefined}
-			style={{ position: 'fixed', inset: 0, background: PAGE_BACKGROUND }}
+			style={{ position: 'fixed', inset: 0, background: background }}
 		>
 			{/* The bar comes first, so that the keyboard path follows the reading order of the page:
 			    the File group, the Display group, then the board and the palette (design D4). */}
@@ -619,7 +622,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						display: 'block',
 						width: '100%',
 						height: '100%',
-						background: PAGE_BACKGROUND,
+						background: background,
 						touchAction: 'none',
 						// Over the drawing area the mode replaces the system cursor with its dot.
 						cursor: laser ? 'none' : undefined,

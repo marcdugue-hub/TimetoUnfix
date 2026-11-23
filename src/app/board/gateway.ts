@@ -2018,6 +2018,21 @@ export class BoardGateway {
 		this.send({ type: 'reorderPage', id, index, t: performance.now() })
 	}
 
+	/**
+	 * Sets the background of the page `id` from its background dialog (change `page-background`,
+	 * design D2): a slot of the document colors, a hex already checked by the page, or the default.
+	 * One undo step in the core; none when the page already has it.
+	 */
+	setPageBackground(id: string, choice: { slot: number } | { color: string } | 'default'): void {
+		this.endEdit()
+		this.send({
+			type: 'setPageBackground',
+			page: id,
+			...(choice === 'default' ? {} : choice),
+			t: performance.now(),
+		})
+	}
+
 	switchPage(id: string): void {
 		this.endEdit()
 		this.send({ type: 'switchPage', id, t: performance.now() })

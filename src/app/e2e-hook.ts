@@ -57,7 +57,10 @@ export interface E2EHook {
 	 * The pages of the document, in order, and the current page (change `pages-model`). The six
 	 * operations below are the recorded inputs of the gateway: the controls belong to `pages-ui`.
 	 */
-	pages(): { pages: { id: string; name: string }[]; current: string }
+	pages(): {
+		pages: { id: string; name: string; background?: string; backgroundSlot?: number }[]
+		current: string
+	}
 	createPage(name?: string): void
 	renamePage(id: string, name: string): void
 	deletePage(id: string): void
@@ -129,7 +132,12 @@ export function exposeE2E(
 		replay: (log) => c.replay(log),
 		perf: { start: () => c.startPerf(), stop: () => c.stopPerf() },
 		pages: () => ({
-			pages: c.pages().map((p) => ({ id: p.id, name: p.name })),
+			pages: c.pages().map((p) => ({
+				id: p.id,
+				name: p.name,
+				...(p.background ? { background: p.background } : {}),
+				...(p.backgroundSlot ? { backgroundSlot: p.backgroundSlot } : {}),
+			})),
 			current: c.currentPage(),
 		}),
 		createPage: (name) => c.createPage(name),
