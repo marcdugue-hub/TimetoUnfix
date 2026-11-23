@@ -124,6 +124,7 @@ impl Editor {
                 no_fill: None,
                 connector: None,
                 text_fit: false,
+                color_refs: None,
                 name: None,
                 group: None,
                 number: None,

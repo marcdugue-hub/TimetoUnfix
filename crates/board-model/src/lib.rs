@@ -390,6 +390,39 @@ pub struct Shape {
     )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub name: Option<String>,
+    /// The references of the colour fields of the shape to the slots of the document colours.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub color_refs: Option<ColorRefs>,
+}
+
+/// The slot each colour field of a shape refers to, by number from 1 to 6.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+pub struct ColorRefs {
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub text_color: Option<u8>,
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub icon_fill: Option<u8>,
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub stroke: Option<u8>,
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub fill: Option<u8>,
+}
+
+/// One filled slot of the document colours.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+pub struct DocumentColor {
+    pub slot: u8,
+    pub hex: String,
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub name: Option<String>,
 }
 
 /// An anchor of a connectable shape: the middle of a side of its box, turned with the shape
@@ -999,6 +1032,10 @@ pub struct Document {
     )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub presentation: Vec<ShapeId>,
+    /// The filled slots of the document colours.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub document_colors: Vec<DocumentColor>,
     /// Written to and read from the manifest of the file, never the document JSON.
     #[serde(skip)]
     pub meta: Meta,
@@ -1109,6 +1146,7 @@ impl Default for Document {
             current_page: 0,
             stack: None,
             presentation: Vec::new(),
+            document_colors: Vec::new(),
             meta: Meta::default(),
         }
     }
@@ -1256,6 +1294,7 @@ mod tests {
             number: None,
             asset: None,
             text_fit: false,
+            color_refs: None,
             name: None,
             group: None,
         }
