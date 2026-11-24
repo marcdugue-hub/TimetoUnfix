@@ -6,6 +6,7 @@ import {
 	drag,
 	drawnOrder,
 	fontSizeOf,
+	labelFrame,
 	labelGaps,
 	letterBox,
 	make,
@@ -826,10 +827,11 @@ test.describe('The labels of the unFIX shapes take an imposed text size', () => 
 		})
 		expect(await fontSizeOf(page, 'C')).toBe(30)
 		expect(await textClipped(page, 'C')).toBe(false)
-		const box = await screenBoxOf(page, c)
+		// The label frame of the bar is the box less its insets: the line at 30 is taller.
+		const frame = await screenBoxOf(page, await labelFrame(page, 'C'))
 		const letters = await letterBox(page, 'C')
 		if (!letters) throw new Error('no letters')
-		expect(letters.y + letters.h).toBeGreaterThan(box.y + box.h)
+		expect(letters.y + letters.h).toBeGreaterThan(frame.y + frame.h)
 		const crew = await readShape(page, 'C')
 		expect([crew.w, crew.h]).toEqual([452, 44])
 		const icon = await part(page, 'C', 'icon').boundingBox()

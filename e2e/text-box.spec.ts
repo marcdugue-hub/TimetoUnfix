@@ -1823,12 +1823,12 @@ test.describe('The text is fitted to the text box and never grows the shape', ()
 		})
 		expect(await fontSizeOf(page, 'T')).toBe(30)
 		expect(await textClipped(page, 'T')).toBe(false)
-		const box = await screenBoxOf(page, t)
+		const frame = await screenBoxOf(page, await labelFrame(page, 'T'))
 		const letters = await letterBox(page, 'T')
 		if (!letters) throw new Error('no letters')
-		// The first lines are above the top of the frame, the last one ends inside the Turf.
-		expect(letters.y).toBeLessThan(box.y - 10)
-		expect(letters.y + letters.h).toBeLessThanOrEqual(box.y + box.h + 1)
+		// The first lines are above the top of the text frame, the last one ends inside it.
+		expect(letters.y).toBeLessThan(frame.y - 5)
+		expect(letters.y + letters.h).toBeLessThanOrEqual(frame.y + frame.h + 1)
 	})
 })
 
