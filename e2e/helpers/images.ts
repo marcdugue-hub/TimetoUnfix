@@ -91,6 +91,31 @@ export function pngOf(w: number, h: number, extra: Buffer[] = [], rgb = [200, 30
 	])
 }
 
+/**
+ * A valid PNG of `w` by `h` whose left half is one colour and right half another, red and blue
+ * unless said (change `png-turned-image`): a test reads on which side a turned picture lands.
+ */
+export function pngOfHalves(
+	w: number,
+	h: number,
+	left: number[] = [255, 0, 0],
+	right: number[] = [0, 0, 255],
+): Buffer {
+	const header = Buffer.alloc(13)
+	header.writeUInt32BE(w, 0)
+	header.writeUInt32BE(h, 4)
+	header.set([8, 2, 0, 0, 0], 8)
+	const row = Buffer.alloc(1 + w * 3)
+	for (let x = 0; x < w; x++) row.set(x < w / 2 ? left : right, 1 + x * 3)
+	const raw = Buffer.concat(Array.from({ length: h }, () => row))
+	return Buffer.concat([
+		PNG_SIGNATURE,
+		pngChunk('IHDR', header),
+		pngChunk('IDAT', deflateSync(raw)),
+		pngChunk('IEND', Buffer.alloc(0)),
+	])
+}
+
 /** The text, Exif and time chunks that the import drops. */
 export const PNG_METADATA = {
 	text: () => pngChunk('tEXt', Buffer.from('Author\0Ada Lovelace GPS-48.8566')),

@@ -216,6 +216,43 @@ export async function decodePng(
 	}, Array.from(bytes))
 }
 
+/** A decoded PNG, as `decodePng` gives it. */
+export interface DecodedPng {
+	w: number
+	h: number
+	data: number[]
+}
+
+/**
+ * A reader of the pixel of a decoded PNG at a point given in document units (change
+ * `png-turned-image`): `box` is the box of the file in document units (its view box, or the frame
+ * of a Frame export), and the scale is the width of the file over the width of the box.
+ */
+export function pixelReader(
+	image: DecodedPng,
+	box: { x: number; y: number; w: number; h: number },
+): (p: { x: number; y: number }) => { r: number; g: number; b: number } {
+	const sx = image.w / box.w
+	const sy = image.h / box.h
+	return (p) => {
+		const x = Math.floor((p.x - box.x) * sx)
+		const y = Math.floor((p.y - box.y) * sy)
+		const i = (y * image.w + x) * 4
+		return { r: image.data[i] ?? -1, g: image.data[i + 1] ?? -1, b: image.data[i + 2] ?? -1 }
+	}
+}
+
+/** The view box of an exported SVG file, as a rectangle in document units. */
+export async function viewBoxOfFile(
+	page: Page,
+	file: SavedFile,
+): Promise<{ x: number; y: number; w: number; h: number }> {
+	const [x = 0, y = 0, w = 0, h = 0] = ((await svgFacts(page, svgText(file))).viewBox ?? '')
+		.split(' ')
+		.map(Number)
+	return { x, y, w, h }
+}
+
 /** The Scope choices of the Export dialog (spec `export`, change `frames`). */
 export type ExportScope = 'page' | 'selection' | 'frame'
 export const scopeOption = (page: Page, scope: ExportScope) =>
