@@ -1469,3 +1469,54 @@ fn a_shape_with_the_default_copies_as_the_default() {
     let new = added(&before, &ids(&e));
     assert_eq!(get(&e, &new[0]).vertical_align, None);
 }
+
+// ---------------------------------------------------------------- the text size (change `text-size`)
+
+fn sized_scene() -> Editor {
+    let mut note = shape("P", "postIt", None, (1200.0, 100.0, 200.0, 200.0));
+    note.text = Some("Plan".to_owned());
+    note.font_size = Some(24);
+    let mut crew = shape("C", "crewGovernance", None, (1200.0, 500.0, 300.0, 44.0));
+    crew.font_size = Some(20);
+    let plain = shape("N", "postIt", None, (1600.0, 100.0, 200.0, 200.0));
+    editor_free(vec![note, crew, plain])
+}
+
+/// The text size travels with its element › Copy and paste keep the size.
+#[test]
+fn copy_and_paste_keep_the_size() {
+    let mut e = sized_scene();
+    select(&mut e, &[(1300.0, 200.0)]);
+    let fragment = e.copy_fragment().expect("a fragment");
+    let before = ids(&e);
+    paste(&mut e, &fragment, 1300.0, 900.0);
+    let new = added(&before, &ids(&e));
+    assert_eq!(new.len(), 1);
+    assert_eq!(get(&e, &new[0]).font_size, Some(24));
+}
+
+/// The text size travels with its element › Duplicate keeps the size.
+#[test]
+fn duplicate_keeps_the_size() {
+    let mut e = sized_scene();
+    select(&mut e, &[(1350.0, 520.0)]);
+    assert_eq!(sel(&e), ["C"]);
+    let before = ids(&e);
+    duplicate(&mut e);
+    let new = added(&before, &ids(&e));
+    assert_eq!(new.len(), 1);
+    assert_eq!(get(&e, &new[0]).font_size, Some(20));
+}
+
+/// The text size travels with its element › A pasted element with no size holds none.
+#[test]
+fn a_pasted_element_with_no_size_holds_none() {
+    let mut e = sized_scene();
+    select(&mut e, &[(1700.0, 200.0)]);
+    let fragment = e.copy_fragment().expect("a fragment");
+    let before = ids(&e);
+    paste(&mut e, &fragment, 1700.0, 900.0);
+    let new = added(&before, &ids(&e));
+    assert_eq!(new.len(), 1);
+    assert_eq!(get(&e, &new[0]).font_size, None);
+}

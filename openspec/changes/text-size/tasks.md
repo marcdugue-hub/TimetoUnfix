@@ -29,8 +29,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 6. Core: copy, paste and duplicate keep the size (text-style: "The text size travels with its element")
 
-- [ ] 6.1 Write the Rust tests in `crates/board-core/tests/clipboard.rs` (doc: "The text size travels with its element"): `copy_and_paste_keep_the_size`, `duplicate_keeps_the_size`, `a_pasted_element_with_no_size_holds_none`. Run `cargo test -p board-core --test clipboard size`; expected: they pass (whole shapes are copied, design D8): commit as guards with `Red: n/a (whole shapes copied; guard)`; a failure is fixed in 6.2.
-- [ ] 6.2 Implement whatever 6.1 shows missing. Verify the command of 6.1.
+- [x] 6.1 Write the Rust tests in `crates/board-core/tests/clipboard.rs` (doc: "The text size travels with its element"): `copy_and_paste_keep_the_size`, `duplicate_keeps_the_size`, `a_pasted_element_with_no_size_holds_none`. Run `cargo test -p board-core --test clipboard size`; expected: they pass (whole shapes are copied, design D8): commit as guards with `Red: n/a (whole shapes copied; guard)`; a failure is fixed in 6.2.
+- [x] 6.2 Implement whatever 6.1 shows missing. Verify the command of 6.1.
 
 ## 7. Page: pure parts (Vitest)
 
