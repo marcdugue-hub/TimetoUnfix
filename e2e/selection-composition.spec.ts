@@ -255,7 +255,7 @@ test.describe('The composition palette serves the selection', () => {
 		])
 		expect(
 			await buttons.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label'))),
-		).toEqual([...NAMES_EN, 'Group', 'Smaller text', 'Larger text', 'Automatic size'])
+		).toEqual([...NAMES_EN, 'Group', 'Decrease text size', 'Increase text size', 'Automatic size'])
 		for (let i = 0; i < 12; i++) {
 			expect(((await buttons.nth(i).innerText()) ?? '').trim()).toBe('')
 		}

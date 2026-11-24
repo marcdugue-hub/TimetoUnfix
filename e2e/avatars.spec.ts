@@ -1452,8 +1452,8 @@ test.describe('The avatar controls and the face names are translated', () => {
 			'Supprimer',
 			'Police',
 			'Couleur du texte',
-			'Réduire le texte',
-			'Agrandir le texte',
+			'Réduire la taille du texte',
+			'Augmenter la taille du texte',
 			'Taille automatique',
 		])
 		await chooseLanguage(page, 'en')
@@ -1464,8 +1464,8 @@ test.describe('The avatar controls and the face names are translated', () => {
 			'Delete',
 			'Font',
 			'Text color',
-			'Smaller text',
-			'Larger text',
+			'Decrease text size',
+			'Increase text size',
 			'Automatic size',
 		])
 		expect(await selectedIds(page)).toHaveLength(1)

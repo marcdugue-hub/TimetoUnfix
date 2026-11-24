@@ -483,6 +483,10 @@ describe('The text controls', () => {
 		// The text size control is named in both languages (change `text-size`).
 		expect(dictionaries.fr['text.size']).toBe('Taille du texte')
 		expect(dictionaries.en['text.size']).toBe('Text size')
+		expect(dictionaries.fr['text.sizeDown']).toBe('Réduire la taille du texte')
+		expect(dictionaries.fr['text.sizeUp']).toBe('Augmenter la taille du texte')
+		expect(dictionaries.en['text.sizeDown']).toBe('Decrease text size')
+		expect(dictionaries.en['text.sizeUp']).toBe('Increase text size')
 		expect(dictionaries.fr['text.sizeAuto']).toBe('Taille automatique')
 		expect(dictionaries.en['text.sizeAuto']).toBe('Automatic size')
 	})
