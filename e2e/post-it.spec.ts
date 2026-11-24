@@ -626,7 +626,14 @@ test.describe('Selecting one Post-it shows its text toolbar', () => {
 		const ids = await textToolbar(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids).toEqual(['post-it-color', 'text-font', 'text-color'])
+		expect(ids).toEqual([
+			'post-it-color',
+			'text-font',
+			'text-color',
+			'text-size-minus',
+			'text-size-plus',
+			'text-size-auto',
+		])
 		expect(await selectedIds(page)).toEqual(['P'])
 		await expectAbove(page, 'P')
 	})
@@ -668,8 +675,9 @@ test.describe('Selecting one Post-it shows its text toolbar', () => {
 		await click(page, { x: 400, y: 400 })
 		await expect(textToolbar(page)).toBeVisible()
 		const buttons = textToolbar(page).locator('button')
-		await expect(buttons).toHaveCount(3)
-		for (let i = 0; i < 3; i++) {
+		// Color, font and text color, then minus, plus and Auto of the text size control.
+		await expect(buttons).toHaveCount(6)
+		for (let i = 0; i < 6; i++) {
 			const button = buttons.nth(i)
 			expect(((await button.getAttribute('aria-label')) ?? '').trim()).not.toBe('')
 			expect(((await button.innerText()) ?? '').trim()).toBe('')
