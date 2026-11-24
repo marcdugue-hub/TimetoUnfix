@@ -91,3 +91,22 @@ None: an older file reads with no size and draws as before; the format version s
 ## Open Questions
 
 None.
+
+## Apply notes (choices made during the apply step)
+
+- Sizes are seeded in the e2e tests through the e2e hook (`seed`), which the core reads with the
+  same lenient reader as a file; the file path itself is tested in `e2e/document-file.spec.ts`.
+- `documentFamilySize()` takes no argument yet: the next change gives it the document and the
+  definition it needs.
+- The Base toolbar places the size control right after the text color, before the marker button
+  (the marker stays last, spec `base-marker`).
+- The minus, plus and Auto buttons use the Lucide pictograms `minus`, `plus` and `a-large-small`
+  (`assets/pictos/ui-text-size-*.svg`).
+- The element without text of "An element without text is left alone" is a star of the
+  Investment Horizon in the e2e test (no text part, like an image, and no asset to seed).
+- Existing tests edited for the wider toolbars (design D10): post-it, free-text, shape-toolbar,
+  base-toolbar, avatars, rich-text, connector-label and selection-composition tests that list,
+  count or name the buttons of a toolbar; two selection-composition tests whose click point on the
+  outline of a Base is now under the wider toolbar of the selected Crew click the bottom of the
+  outline instead.
+- A changed size redraws the shape: the size is part of the content key of the scene.

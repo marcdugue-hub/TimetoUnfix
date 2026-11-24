@@ -93,5 +93,5 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 18. Decision record and full checks
 
-- [ ] 18.1 Write `docs/decisions/NNNN-text-size.md` (the next free number, 0091 at the time of the proposal: check `docs/decisions/README.md`) with design D1, D2, D4 and D7, add its row to `docs/decisions/README.md`. Verify `npm run test:unit` (the doc guards) and that the README row links the file.
+- [x] 18.1 Write `docs/decisions/NNNN-text-size.md` (the next free number, 0091 at the time of the proposal: check `docs/decisions/README.md`) with design D1, D2, D4 and D7, add its row to `docs/decisions/README.md`. Verify `npm run test:unit` (the doc guards) and that the README row links the file.
 - [ ] 18.2 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit` and the full `npm run test:e2e`, all green, the unchanged scenarios of the MODIFIED requirements passing with their existing tests untouched except those of design D10; `git status` shows no regenerated fixture under `crates/board-core/tests/fixtures/`.
