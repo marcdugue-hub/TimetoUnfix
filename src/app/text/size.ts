@@ -29,31 +29,86 @@ export interface TextSizeItem {
 	effective: number | undefined
 }
 
+/**
+ * The size the text of an element is drawn and measured at: its imposed size, else the size the
+ * document gives its family, else `undefined`, the behaviour of its kind (a fixed size or a fit).
+ */
 export function effectiveTextSize(
-	_shape: { fontSize?: number },
-	_familySize: number | undefined,
+	shape: { fontSize?: number },
+	familySize: number | undefined,
 ): number | undefined {
-	throw new Error('not implemented')
+	return shape.fontSize ?? familySize
 }
 
-export function parseTextSize(_text: string): number | undefined {
-	throw new Error('not implemented')
+/**
+ * The size the document gives to the family of an element: the hook of the next change
+ * (`text-size-defaults`). No document gives one yet.
+ */
+export function documentFamilySize(): number | undefined {
+	return undefined
 }
 
-export function stepTextSize(_current: number, _delta: number): number {
-	throw new Error('not implemented')
+function clamp(size: number): number {
+	return Math.min(TEXT_SIZE_MAX, Math.max(TEXT_SIZE_MIN, Math.round(size)))
 }
 
+/** A typed size, rounded and brought back within the bounds; `undefined` for a text that is not a number. */
+export function parseTextSize(text: string): number | undefined {
+	const trimmed = text.trim()
+	if (trimmed === '' || !/^[-+]?(\d+\.?\d*|\.\d+)$/.test(trimmed)) return undefined
+	const n = Number(trimmed)
+	return Number.isFinite(n) ? clamp(n) : undefined
+}
+
+/** One press on minus or plus, kept within the bounds. */
+export function stepTextSize(current: number, delta: number): number {
+	return clamp(current + delta)
+}
+
+/**
+ * What the control shows for the selected elements: the size they share, or an empty field with
+ * their shared effective size, or a dash, as its placeholder; whether Auto is pressed (no element
+ * holds a size); minus and plus enabled while one element can still move.
+ */
 export function shownTextSize(
-	_values: (number | undefined)[],
-	_effectives: (number | undefined)[],
+	values: (number | undefined)[],
+	effectives: (number | undefined)[],
 ): ShownTextSize {
-	throw new Error('not implemented')
+	const first = values[0]
+	const shared = first !== undefined && values.every((v) => v === first)
+	const auto = values.every((v) => v === undefined)
+	const firstEffective = effectives[0]
+	const sameEffective =
+		firstEffective !== undefined && effectives.every((v) => v === firstEffective)
+	const placeholder = shared ? '' : auto && sameEffective ? String(firstEffective) : '—'
+	const currents = values.map((v, i) => v ?? effectives[i])
+	return {
+		value: shared ? first : undefined,
+		placeholder,
+		auto,
+		canMinus: currents.some((c) => c === undefined || c > TEXT_SIZE_MIN),
+		canPlus: currents.some((c) => c === undefined || c < TEXT_SIZE_MAX),
+	}
 }
 
+/** The size each element takes for a gesture: the typed value, its own size stepped, or none. */
 export function textSizeTargets(
-	_items: TextSizeItem[],
-	_gesture: TextSizeGesture,
+	items: TextSizeItem[],
+	gesture: TextSizeGesture,
 ): { id: string; size: number | undefined }[] {
-	throw new Error('not implemented')
+	return items.map(({ id, value, effective }) => {
+		switch (gesture.kind) {
+			case 'set':
+				return { id, size: clamp(gesture.value) }
+			case 'auto':
+				return { id, size: undefined }
+			case 'step': {
+				const current = value ?? effective
+				return {
+					id,
+					size: current === undefined ? undefined : stepTextSize(current, gesture.delta),
+				}
+			}
+		}
+	})
 }

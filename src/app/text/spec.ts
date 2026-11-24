@@ -1,6 +1,7 @@
 import type { Shape, ShapeDef } from '../../core-pkg/board'
 import { isMarker, markerTextSpec } from '../board/marker'
 import type { TextSpec } from './fit'
+import { documentFamilySize, effectiveTextSize } from './size'
 
 /**
  * The text part a shape is drawn and measured with (free-text, design D4). A kind whose definition
@@ -18,14 +19,28 @@ export function textSpecOf(def: ShapeDef | undefined, fitted: boolean): TextSpec
 	return { ...spec, minFont: auto, maxFont: auto }
 }
 
-/** The same, for a shape of the document: the name below the ring of a marker, or the label. */
+/**
+ * A text part drawn at an imposed size (change `text-size`, design D4): the range of the kind is
+ * that one size, `imposed` says it is never fitted nor clipped, and `exact` keeps the growth of the
+ * mode it replaces (a Post-it still only grows, an auto free text still takes its exact height).
+ */
+export type DrawnTextSpec = TextSpec & { imposed?: true; exact?: boolean }
+
+/**
+ * The same, for a shape of the document: the name below the ring of a marker, or the label, at the
+ * effective size of the shape when it has one (`size.ts`).
+ */
 export function textSpecFor(
 	def: ShapeDef | undefined,
-	shape: Pick<Shape, 'textFit' | 'w' | 'h'> | undefined,
-): TextSpec | undefined {
+	shape: (Pick<Shape, 'textFit' | 'w' | 'h'> & { fontSize?: number }) | undefined,
+): DrawnTextSpec | undefined {
 	if (!def || !shape) return undefined
-	if (isMarker(def, shape.w, shape.h)) return markerTextSpec(def)
-	return textSpecOf(def, shape.textFit === true)
+	const spec = isMarker(def, shape.w, shape.h)
+		? markerTextSpec(def)
+		: textSpecOf(def, shape.textFit === true)
+	const size = effectiveTextSize(shape, documentFamilySize())
+	if (!spec || size === undefined) return spec
+	return { ...spec, minFont: size, maxFont: size, imposed: true, exact: exactText(spec) }
 }
 
 /**
@@ -33,6 +48,7 @@ export function textSpecFor(
  * free text): the font is fixed and the text still grows its shape. A fitted text, and the
  * Post-it, only ever raise their height.
  */
-export function exactText(spec: TextSpec | undefined): boolean {
+export function exactText(spec: DrawnTextSpec | undefined): boolean {
+	if (spec?.exact !== undefined) return spec.exact
 	return spec?.grow === true && spec.minFont === spec.maxFont
 }
