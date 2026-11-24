@@ -18,6 +18,7 @@ import {
 	rect,
 	seed,
 	selectedIds,
+	star,
 	toScreen,
 } from './helpers'
 
@@ -452,5 +453,122 @@ test.describe('The text size is chosen with minus, a field, plus and Auto', () =
 		await expect.poll(() => editingId(page)).toBeNull()
 		expect((await readShape(page, 'P')).text).toBe('Plans')
 		expect((await readShape(page, 'P')).fontSize).toBe(before + 1)
+	})
+})
+
+const palette = (page: Page) => page.getByTestId('composition-palette')
+
+/** Two Post-its P at (100, 300) and Q at (400, 300), with the sizes given, both selected. */
+async function twoPostIts(page: Page, a?: number, b?: number): Promise<void> {
+	const p = postIt('P', 100, 300, 200, 200, 'One')
+	const q = postIt('Q', 400, 300, 200, 200, 'Two')
+	await seed(page, {
+		shapes: [
+			a === undefined ? p : { ...p, fontSize: a },
+			b === undefined ? q : { ...q, fontSize: b },
+		],
+	})
+	await click(page, { x: 200, y: 400 })
+	await click(page, { x: 500, y: 400 }, { shift: true })
+	expect(await selectedIds(page)).toEqual(['P', 'Q'])
+	await expect(palette(page)).toBeVisible()
+}
+
+/** A Post-it P and the Governance Crew C of `crewWorld`, both selected. */
+async function noteAndCrew(page: Page, a?: number, c?: number): Promise<void> {
+	const p = postIt('P', 300, 600, 200, 200, 'Plan')
+	const crew = crewWorld('Ops', c === undefined ? {} : { fontSize: c })
+	await seed(page, { shapes: [...crew, a === undefined ? p : { ...p, fontSize: a }] })
+	await click(page, { x: 400, y: 700 })
+	await click(page, { x: 300, y: 222 }, { shift: true })
+	expect(await selectedIds(page)).toEqual(['P', 'C'])
+	await expect(palette(page)).toBeVisible()
+}
+
+async function typePaletteSize(page: Page, value: string): Promise<void> {
+	const input = palette(page).getByTestId('text-size-input')
+	await input.fill(value)
+	await input.press('Enter')
+}
+
+test.describe('The text size applies to every selected element that carries text', () => {
+	test('A typed size applies to every selected element', async ({ page }) => {
+		await noteAndCrew(page)
+		await typePaletteSize(page, '20')
+		await expect.poll(() => sizeOf(page, 'P')).toBe(20)
+		expect(await sizeOf(page, 'C')).toBe(20)
+		expect(await fontSizeOf(page, 'P')).toBe(20)
+		expect(await fontSizeOf(page, 'C')).toBe(20)
+	})
+
+	test('Different sizes show a dash', async ({ page }) => {
+		await twoPostIts(page, 20, 30)
+		const input = palette(page).getByTestId('text-size-input')
+		await expect(input).toHaveValue('')
+		await expect(input).toHaveAttribute('placeholder', '—')
+	})
+
+	test('A shared size is shown', async ({ page }) => {
+		await twoPostIts(page, 20, 20)
+		await expect(palette(page).getByTestId('text-size-input')).toHaveValue('20')
+	})
+
+	test('Plus steps each element from its own size', async ({ page }) => {
+		await twoPostIts(page, 20, 30)
+		await palette(page).getByTestId('text-size-plus').click()
+		await expect.poll(() => sizeOf(page, 'P')).toBe(21)
+		expect(await sizeOf(page, 'Q')).toBe(31)
+	})
+
+	test('Auto clears every selected element', async ({ page }) => {
+		await noteAndCrew(page, 20, 30)
+		await palette(page).getByTestId('text-size-auto').click()
+		await expect.poll(() => sizeOf(page, 'P')).toBeUndefined()
+		expect(await sizeOf(page, 'C')).toBeUndefined()
+		expect(await fontSizeOf(page, 'C')).toBe(14)
+		expect(await fontSizeOf(page, 'P')).toBeGreaterThan(30)
+	})
+
+	test('An element without text is left alone', async ({ page }) => {
+		// A star of the Investment Horizon carries no text, like an image.
+		await seed(page, {
+			shapes: [postIt('P', 100, 300, 200, 200, 'Plan'), star('S', 'starMaintenance', 500, 380)],
+		})
+		await click(page, { x: 200, y: 400 })
+		await click(page, { x: 514, y: 394 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['P', 'S'])
+		const before = await readShape(page, 'S')
+		await typePaletteSize(page, '20')
+		await expect.poll(() => sizeOf(page, 'P')).toBe(20)
+		expect(await readShape(page, 'S')).toEqual(before)
+	})
+
+	test('No control for a selection without text', async ({ page }) => {
+		await seed(page, {
+			shapes: [star('S', 'starMaintenance', 300, 380), star('T', 'starImprovement', 500, 380)],
+		})
+		await click(page, { x: 314, y: 394 })
+		await click(page, { x: 514, y: 394 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['S', 'T'])
+		await expect(palette(page)).toBeVisible()
+		await expect(palette(page).getByTestId('text-size')).toHaveCount(0)
+	})
+
+	test('The members of a selected group take the size', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ ...postIt('P', 100, 300, 200, 200, 'One'), group: 'g' },
+				{ ...postIt('Q', 400, 300, 200, 200, 'Two'), group: 'g' },
+				postIt('R', 700, 300, 200, 200, 'Three'),
+			],
+			groups: [{ id: 'g' }],
+		})
+		await click(page, { x: 200, y: 400 })
+		await click(page, { x: 800, y: 400 }, { shift: true })
+		expect((await selectedIds(page)).sort()).toEqual(['P', 'Q', 'R'])
+		await typePaletteSize(page, '18')
+		await expect.poll(() => sizeOf(page, 'P')).toBe(18)
+		expect(await sizeOf(page, 'Q')).toBe(18)
+		expect(await sizeOf(page, 'R')).toBe(18)
 	})
 })

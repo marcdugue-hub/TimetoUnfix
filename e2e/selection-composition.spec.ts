@@ -225,7 +225,9 @@ test.describe('The composition palette serves the selection', () => {
 		await seed(page, TWO_BARS)
 		await selectBoth(page)
 		await expect(palette(page)).toBeVisible()
-		await expect(palette(page).locator('button')).toHaveCount(9)
+		// The eight commands, Group, and minus, plus and Auto of the text size control: a Crew bar
+		// carries text (change text-size).
+		await expect(palette(page).locator('button')).toHaveCount(12)
 		await expectAbove(page, ['A', 'B'])
 	})
 
@@ -1176,5 +1178,41 @@ test.describe('The connection handles are for one element alone', () => {
 			n.map((el) => `${el.getAttribute('data-shape')}:${el.getAttribute('data-anchor')}`),
 		)
 		expect(anchors).toEqual(['A:top', 'A:right', 'A:bottom', 'A:left'])
+	})
+})
+
+test.describe('The composition palette serves the selection', () => {
+	test('The palette holds the text size control for texts', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				postIt('P', 300, 500, 200, 200, 'Plan'),
+				{ id: 'C', kind: 'crewGovernance', x: 600, y: 500, w: 303, h: 44, text: 'Ops' },
+			],
+		})
+		await click(page, { x: 400, y: 600 })
+		await click(page, { x: 750, y: 522 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['P', 'C'])
+		const ids = await palette(page).evaluate((el) =>
+			Array.from(el.querySelectorAll('button[data-testid], [data-testid="text-size"]'))
+				.map((n) => n.getAttribute('data-testid') ?? '')
+				.filter((id) => !id.startsWith('text-size-')),
+		)
+		expect(ids.slice(8)).toEqual(['compose-group', 'text-size'])
+		expect(ids).toHaveLength(10)
+	})
+
+	test('The palette holds no text size control for one group', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ ...postIt('P', 100, 500, 200, 200, 'One'), group: 'g' },
+				{ ...postIt('Q', 400, 500, 200, 200, 'Two'), group: 'g' },
+				{ ...postIt('R', 700, 500, 200, 200, 'Three'), group: 'g' },
+			],
+			groups: [{ id: 'g' }],
+		})
+		await click(page, { x: 200, y: 600 })
+		await expect(palette(page)).toBeVisible()
+		await expect(palette(page).getByTestId('compose-ungroup')).toBeVisible()
+		await expect(palette(page).getByTestId('text-size')).toHaveCount(0)
 	})
 })
