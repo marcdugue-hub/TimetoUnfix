@@ -60,7 +60,7 @@ export interface SnapshotRun {
 /** A layer of a snapshot: a run of copied groups, or a picture drawn from its blob URL (PNG). */
 export type SnapshotLayer =
 	| SnapshotRun
-	| { type: 'picture'; url: string; rect: Rect; shadow: boolean }
+	| { type: 'picture'; url: string; rect: Rect; angle: number; shadow: boolean }
 
 /**
  * What an export needs of the board, read in one synchronous pass (change `pages-export`, design
@@ -141,25 +141,16 @@ export function snapshotExport(source: ExportSource, format: ExportFormat): Expo
 		// A card holds a banner under its picture (`unfix-cards`): the picture is drawn from its
 		// blob URL in the top of the box, and the rest of the group, the banner, is drawn as SVG
 		// in the run that follows, so the PNG shows the strip as the SVG file does.
+		const picture = part.node.querySelector('image[data-part="picture"]')
+		const rect = {
+			...part.origin,
+			w: Number(picture?.getAttribute('width')),
+			h: Number(picture?.getAttribute('height')),
+		}
+		layers.push({ type: 'picture', url, rect, angle: part.angle, shadow: part.shadow })
 		const rest = part.node.cloneNode(true) as SVGGElement
 		rest.querySelector('image[data-part="picture"]')?.remove()
-		const banner = rest.querySelector('[data-part="card-banner"]')
-		if (banner) {
-			const pictureHeight = Number(
-				part.node.querySelector('image[data-part="picture"]')?.getAttribute('height'),
-			)
-			const stripHeight = Number(banner.getAttribute('height'))
-			const share = pictureHeight / (pictureHeight + stripHeight)
-			layers.push({
-				type: 'picture',
-				url,
-				rect: { ...part.rect, h: part.rect.h * share },
-				shadow: part.shadow,
-			})
-			run.push({ ...part, node: rest })
-		} else {
-			layers.push({ type: 'picture', url, rect: part.rect, shadow: part.shadow })
-		}
+		if (rest.querySelector('[data-part="card-banner"]')) run.push({ ...part, node: rest })
 	}
 	flush()
 	return { box, ...clip, shadowFilter: source.shadowFilter, layers }

@@ -128,6 +128,10 @@ export interface ExportPart {
 	node: SVGGElement
 	/** The box of what the group draws, in document coordinates. */
 	rect: { x: number; y: number; w: number; h: number }
+	/** The origin of the shape, which its group is turned about (`placement`). */
+	origin: { x: number; y: number }
+	/** The angle the group is drawn with, in degrees (0 for a kind that does not rotate). */
+	angle: number
 	shadow: boolean
 	/** The width of the line of a connector. */
 	line?: number
@@ -1001,6 +1005,8 @@ export class Scene {
 					w: Math.max(...xs) + half - left,
 					h: Math.max(...ys) + half - top,
 				},
+				origin: { x: shape.x, y: shape.y },
+				angle,
 				shadow: node.querySelector('[data-part="surface"][filter]') !== null,
 				...(def?.primitive.type === 'connector'
 					? { line: shape.strokeWidth ?? def.style.strokeWidth }

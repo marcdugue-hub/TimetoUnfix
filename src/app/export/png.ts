@@ -14,7 +14,7 @@ import type { PixelSize } from './size'
  */
 export type Layer =
 	| { type: 'svg'; svg: string }
-	| { type: 'picture'; url: string; rect: Rect; shadow: boolean }
+	| { type: 'picture'; url: string; rect: Rect; angle: number; shadow: boolean }
 
 /**
  * Casts the one shadow of the board under what the context draws next, at the scale of the file:
@@ -74,16 +74,23 @@ export async function rasterize(
 				if (layer.type === 'svg') {
 					context.drawImage(image, 0, 0, size.w, size.h)
 				} else {
-					const { rect } = layer
+					const { rect, angle } = layer
 					context.save()
 					if (layer.shadow) castShadow(context, sx, sy)
-					context.drawImage(
-						image,
-						(rect.x - box.x) * sx,
-						(rect.y - box.y) * sy,
-						rect.w * sx,
-						rect.h * sy,
-					)
+					if (angle === 0) {
+						context.drawImage(
+							image,
+							(rect.x - box.x) * sx,
+							(rect.y - box.y) * sy,
+							rect.w * sx,
+							rect.h * sy,
+						)
+					} else {
+						context.translate((rect.x - box.x) * sx, (rect.y - box.y) * sy)
+						context.scale(sx, sy)
+						context.rotate((angle * Math.PI) / 180)
+						context.drawImage(image, 0, 0, rect.w, rect.h)
+					}
 					context.restore()
 				}
 			})
