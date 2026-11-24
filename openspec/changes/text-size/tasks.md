@@ -9,8 +9,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 2. Codec (document-file)
 
-- [ ] 2.1 Write the codec tests in `crates/board-file/tests/codec.rs` (doc: "The text size of an element travels in the file"): `a_text_size_survives_a_save_and_an_open` (encode then decode a document with a Post-it 24, a Crew 30, an avatar 12), `saving_a_text_size_is_repeatable` (two encodes at a fixed time, byte for byte), `an_older_file_opens_with_no_size`. Run `cargo test -p board-file --test codec text_size`; expected: they pass after 1.2 (the codec writes the shapes through serde): commit as guards with `Red: n/a (the model of 1.2 carries the field; guard of the codec path)`; a failure is fixed in 2.2.
-- [ ] 2.2 Implement whatever 2.1 shows missing in `crates/board-file` (expected: nothing; the `README.md` of the archive names the `fontSize` member of a shape). Verify the command of 2.1.
+- [x] 2.1 Write the codec tests in `crates/board-file/tests/codec.rs` (doc: "The text size of an element travels in the file"): `a_text_size_survives_a_save_and_an_open` (encode then decode a document with a Post-it 24, a Crew 30, an avatar 12), `saving_a_text_size_is_repeatable` (two encodes at a fixed time, byte for byte), `an_older_file_opens_with_no_size`. Run `cargo test -p board-file --test codec text_size`; expected: they pass after 1.2 (the codec writes the shapes through serde): commit as guards with `Red: n/a (the model of 1.2 carries the field; guard of the codec path)`; a failure is fixed in 2.2.
+- [x] 2.2 Implement whatever 2.1 shows missing in `crates/board-file` (expected: nothing; the `README.md` of the archive names the `fontSize` member of a shape). Verify the command of 2.1.
 
 ## 3. Core: `SetTextSize` on one element (text-style: "The text of an element may hold an imposed size", "The text size is chosen with minus, a field, plus and Auto"; undo-redo)
 
