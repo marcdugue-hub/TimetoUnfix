@@ -798,8 +798,15 @@ test.describe('A formatting toolbar while editing', () => {
 		const ids = await toolbar(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid') ?? '').filter(Boolean))
-		expect(ids.slice(0, 2)).toEqual(['text-font', 'text-color'])
-		expect(ids[2]).toBe('toolbar-bold')
+		// Then the text size control, before the marks (change text-size).
+		expect(ids.slice(0, 5)).toEqual([
+			'text-font',
+			'text-color',
+			'text-size-minus',
+			'text-size-plus',
+			'text-size-auto',
+		])
+		expect(ids[5]).toBe('toolbar-bold')
 	})
 
 	test('The formatting toolbar keeps its size when a palette opens', async ({ page }) => {
