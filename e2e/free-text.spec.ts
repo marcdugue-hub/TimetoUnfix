@@ -700,7 +700,14 @@ test.describe('Selecting one free text shows its text toolbar', () => {
 		const ids = await textToolbar(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids).toEqual(['text-font', 'text-color'])
+		// Font and text color, then minus, plus and Auto of the text size control.
+		expect(ids).toEqual([
+			'text-font',
+			'text-color',
+			'text-size-minus',
+			'text-size-plus',
+			'text-size-auto',
+		])
 		expect(await selectedIds(page)).toEqual(['T'])
 		await expectAbove(page, 'T')
 	})
