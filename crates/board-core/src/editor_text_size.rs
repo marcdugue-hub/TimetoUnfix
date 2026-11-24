@@ -11,7 +11,7 @@ use crate::history::{Entry, Op};
 use crate::input::TextSizeChange;
 
 impl Editor {
-    /// Gives the selected element that carries text its imposed size (`None` is Auto), with the
+    /// Gives every selected element that carries text its imposed size (`None` is Auto), with the
     /// height the page measured at that size for a kind whose text grows its shape. One
     /// history entry; nothing during a gesture, for an id that is not selected, for a kind with
     /// no text, for a size that is not a finite number, or when nothing changes.
@@ -21,12 +21,12 @@ impl Editor {
         }
         let mut ops = Vec::new();
         for change in changes {
-            let [id] = self.selection.as_slice() else {
-                return;
-            };
-            if *id != change.id {
+            // The selection holds every member of a selected group (`groups`), so a member is
+            // selected like any shape.
+            if !self.selection.contains(&change.id) {
                 continue;
             }
+            let id = &change.id;
             let size = match change.size {
                 Some(size) => match clamp_text_size(size) {
                     Some(size) => Some(size),
