@@ -32,10 +32,12 @@ import {
 	release,
 	saveFile,
 	screenBox,
+	screenBoxOf,
 	seed,
 	selectedIds,
 	setCamera,
 	textBoxOf,
+	textClipped,
 	textColorOf,
 	toScreen,
 	undo,
@@ -1633,5 +1635,34 @@ test.describe('The face and the role of an avatar travel in the file', () => {
 		const first = await saveFile(page)
 		const second = await saveFile(page)
 		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
+	})
+})
+
+test.describe('An avatar has an optional name under its disc', () => {
+	test('A long name at an imposed size is drawn whole beyond its field', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{
+					id: 'V',
+					kind: 'avatar',
+					x: 400,
+					y: 300,
+					w: 20,
+					h: 20,
+					text: 'Alexandra Martin de la Fontaine',
+					avatar: { face: 'grinning-face' },
+					fontSize: 12,
+				},
+			],
+		})
+		expect(await fontSizeOf(page, 'V')).toBe(12)
+		expect(await textClipped(page, 'V')).toBe(false)
+		// The field of a name is 96 wide, centred under the disc.
+		const field = await screenBoxOf(page, { x: 362, y: 324, w: 96, h: 10.4 })
+		const letters = await letterBox(page, 'V')
+		if (!letters) throw new Error('no letters')
+		expect(letters.w).toBeGreaterThan(field.w)
+		expect(letters.x).toBeLessThan(field.x)
+		expect(letters.x + letters.w).toBeGreaterThan(field.x + field.w)
 	})
 })

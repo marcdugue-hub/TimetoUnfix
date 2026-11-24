@@ -15,6 +15,7 @@ import {
 	fontSizeOf,
 	labelFrame,
 	labelGaps,
+	letterBox,
 	lettersOf,
 	moveTo,
 	openEditor,
@@ -34,10 +35,12 @@ import {
 	redo,
 	release,
 	saveFile,
+	screenBoxOf,
 	seed,
 	selectedIds,
 	setCamera,
 	textBoxOf,
+	textClipped,
 	textColorOf,
 	textPoint,
 	toScreen,
@@ -1045,5 +1048,20 @@ test.describe('A free shape is copied, pasted, duplicated, saved and opened whol
 		await opened.keyboard.press('Escape')
 		await opened.getByTestId('shape-dash').click()
 		await expect(opened.getByTestId('dash-dashed')).toHaveAttribute('aria-pressed', 'true')
+	})
+})
+
+test.describe('The label of a free shape takes an imposed text size', () => {
+	test('A free shape label overflows its figure and is not clipped', async ({ page }) => {
+		const d = { id: 'D', kind: 'shapeDiamond', x: 300, y: 300, w: 140, h: 100 }
+		await seed(page, { shapes: [{ ...d, text: words(12), fontSize: 30 }] })
+		expect(await fontSizeOf(page, 'D')).toBe(30)
+		expect(await textClipped(page, 'D')).toBe(false)
+		const box = await screenBoxOf(page, d)
+		const letters = await letterBox(page, 'D')
+		if (!letters) throw new Error('no letters')
+		expect(letters.y + letters.h).toBeGreaterThan(box.y + box.h)
+		const diamond = await readShape(page, 'D')
+		expect([diamond.w, diamond.h]).toEqual([140, 100])
 	})
 })
