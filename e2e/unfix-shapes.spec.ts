@@ -5,7 +5,10 @@ import {
 	click,
 	drag,
 	drawnOrder,
+	fontSizeOf,
+	labelFrame,
 	labelGaps,
+	letterBox,
 	make,
 	makeBase,
 	makeTurf,
@@ -19,8 +22,10 @@ import {
 	readShape,
 	readShapes,
 	redo,
+	screenBoxOf,
 	seed,
 	selectedIds,
+	textClipped,
 	turf,
 	undo,
 } from './helpers'
@@ -808,5 +813,57 @@ test.describe('The labels of the unFIX shapes can be aligned vertically, top by 
 			const iconTop = shape.y + Number(await icon.getAttribute('y'))
 			expect(gaps.letters.y + gaps.letters.h, id).toBeLessThanOrEqual(iconTop)
 		}
+	})
+})
+
+test.describe('The labels of the unFIX shapes take an imposed text size', () => {
+	test('A Crew label at 30 overflows its box visibly and is not clipped', async ({ page }) => {
+		const c = { id: 'C', kind: 'crewBar', parent: 'A', x: 150, y: 200, w: 452, h: 44 }
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 700, 400, { kind: 'baseStronglyAligned' }),
+				{ ...c, text: 'Payments and invoicing', fontSize: 30 },
+			],
+		})
+		expect(await fontSizeOf(page, 'C')).toBe(30)
+		expect(await textClipped(page, 'C')).toBe(false)
+		// The label frame of the bar is the box less its insets: the line at 30 is taller.
+		const frame = await screenBoxOf(page, await labelFrame(page, 'C'))
+		const letters = await letterBox(page, 'C')
+		if (!letters) throw new Error('no letters')
+		expect(letters.y + letters.h).toBeGreaterThan(frame.y + frame.h)
+		const crew = await readShape(page, 'C')
+		expect([crew.w, crew.h]).toEqual([452, 44])
+		const icon = await part(page, 'C', 'icon').boundingBox()
+		expect(icon).not.toBeNull()
+	})
+
+	test('A Forum label at an imposed size keeps the double outline', async ({ page }) => {
+		const f = { id: 'F', kind: 'forumRegional', x: 200, y: 200, w: 200, h: 120 }
+		await seed(page, { shapes: [{ ...f, text: 'Europe', fontSize: 40 }] })
+		expect(await fontSizeOf(page, 'F')).toBe(40)
+		expect(await textClipped(page, 'F')).toBe(false)
+		const forum = await readShape(page, 'F')
+		expect([forum.w, forum.h]).toEqual([f.w, f.h])
+	})
+
+	test('The name of a Base marker takes an imposed size', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{
+					...base('K', 300, 300, 64, 64, { kind: 'baseStronglyAligned' }),
+					text: 'Sales',
+					fontSize: 12,
+				},
+			],
+		})
+		expect(await fontSizeOf(page, 'K')).toBe(12)
+		expect(await textClipped(page, 'K')).toBe(false)
+		const ring = await screenBoxOf(page, { x: 300, y: 300, w: 64, h: 64 })
+		const letters = await letterBox(page, 'K')
+		if (!letters) throw new Error('no letters')
+		expect(letters.y).toBeGreaterThanOrEqual(ring.y + ring.h)
+		const marker = await readShape(page, 'K')
+		expect([marker.w, marker.h]).toEqual([64, 64])
 	})
 })

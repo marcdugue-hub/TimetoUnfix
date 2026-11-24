@@ -146,6 +146,34 @@ where
     })
 }
 
+/// Brings a text size back to a whole number within `TEXT_SIZE_MIN..=TEXT_SIZE_MAX`, or `None`
+/// when it is not a finite number (spec `text-style`, change `text-size`, design D1).
+pub fn clamp_text_size(size: f64) -> Option<u16> {
+    size.is_finite().then(|| {
+        size.round()
+            .clamp(f64::from(TEXT_SIZE_MIN), f64::from(TEXT_SIZE_MAX)) as u16
+    })
+}
+
+/// Reads the imposed text size of a shape leniently (change `text-size`, design D1): a number is
+/// rounded and brought back within the bounds, anything else reads as none, and the file is never
+/// refused.
+fn font_size<'de, D>(deserializer: D) -> Result<Option<u16>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Lenient {
+        Number(f64),
+        Other(serde::de::IgnoredAny),
+    }
+    Ok(match Option::<Lenient>::deserialize(deserializer)? {
+        Some(Lenient::Number(n)) => clamp_text_size(n),
+        _ => None,
+    })
+}
+
 /// A number of 0 or more, or `None` for anything else, so that a wrong value in a file opens
 /// without error and is not written back (spec `document-file`, shapes-core design D4).
 fn non_negative<'de, D>(deserializer: D) -> Result<Option<f64>, D::Error>
@@ -404,7 +432,24 @@ pub struct Shape {
     )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub color_refs: Option<ColorRefs>,
+    /// The imposed text size of the shape (spec `text-style`, change `text-size`, design D1): a
+    /// whole number of document units from `TEXT_SIZE_MIN` to `TEXT_SIZE_MAX`, written as
+    /// `fontSize` only when set, so that a shape with no size is written exactly as before and the
+    /// format version stays 1. Read leniently (`font_size`): a number is rounded and brought back
+    /// within the bounds, anything else reads as none.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "font_size"
+    )]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub font_size: Option<u16>,
 }
+
+/// The smallest imposed text size (spec `text-style`, change `text-size`).
+pub const TEXT_SIZE_MIN: u16 = 6;
+/// The largest imposed text size (spec `text-style`, change `text-size`).
+pub const TEXT_SIZE_MAX: u16 = 200;
 
 /// The number of slots of the document colours (spec `document-properties`).
 pub const DOCUMENT_COLOR_SLOTS: u8 = 6;
@@ -1499,6 +1544,7 @@ mod tests {
             asset: None,
             text_fit: false,
             color_refs: None,
+            font_size: None,
             name: None,
             group: None,
         }

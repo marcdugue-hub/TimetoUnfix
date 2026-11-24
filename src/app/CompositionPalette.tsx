@@ -4,6 +4,8 @@ import type { Key } from '../i18n'
 import type { CompositionSession } from './board/gateway'
 import { groupButton } from './composition'
 import { IconButton, UiIcon } from './IconButton'
+import type { TextSizeGesture } from './text/size'
+import { TextSizeControl } from './text/TextSizeControl'
 import { clearOfZoomCluster } from './zoom'
 
 interface Props {
@@ -12,6 +14,8 @@ interface Props {
 	onCommand: (command: ComposeCommand) => void
 	onGroup: () => void
 	onUngroup: () => void
+	/** A gesture of the text size control (change `text-size`). */
+	onTextSize: (gesture: TextSizeGesture) => void
 }
 
 const MARGIN = 8
@@ -47,6 +51,14 @@ const BAR: CSSProperties = {
 	userSelect: 'none',
 }
 
+/** The thin line between the composition commands and the text size control. */
+const DIVIDER: CSSProperties = {
+	width: 1,
+	alignSelf: 'stretch',
+	margin: '2px 4px',
+	background: '#d0d0d0',
+}
+
 /**
  * The composition palette (selection-composition, design D8; `groups`, design D6): eight icon
  * buttons above the bounding box of the selection, or below it when there is no room, in screen
@@ -57,7 +69,14 @@ const BAR: CSSProperties = {
  * to the gateway and the core makes the one history entry. A press on a button keeps the focus on
  * the board, so that the keys of the board still work.
  */
-export function CompositionPalette({ session, t, onCommand, onGroup, onUngroup }: Props) {
+export function CompositionPalette({
+	session,
+	t,
+	onCommand,
+	onGroup,
+	onUngroup,
+	onTextSize,
+}: Props) {
 	const { anchor } = session
 	const ref = useRef<HTMLDivElement>(null)
 	const state = groupButton(session.units, session.groups)
@@ -129,6 +148,12 @@ export function CompositionPalette({ session, t, onCommand, onGroup, onUngroup }
 			>
 				<UiIcon name={`ui-compose-${state}`} />
 			</IconButton>
+			{session.textSize !== null && (
+				<>
+					<span aria-hidden="true" style={DIVIDER} />
+					<TextSizeControl shown={session.textSize} t={t} onChange={onTextSize} />
+				</>
+			)}
 		</div>
 	)
 }

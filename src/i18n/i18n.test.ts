@@ -463,6 +463,11 @@ describe('The text controls', () => {
 			'valignTop',
 			'valignMiddle',
 			'valignBottom',
+			// The text size control (`text-size`).
+			'size',
+			'sizeDown',
+			'sizeUp',
+			'sizeAuto',
 		].map((name) => `text.${name}`)
 		expect([...keys].sort()).toEqual(expected.sort())
 	})
@@ -472,6 +477,18 @@ describe('The text controls', () => {
 			expect(dictionaries.fr[key], key).toBeTruthy()
 			expect(dictionaries.fr[key], key).not.toBe(dictionaries.en[key])
 		}
+	})
+
+	it('names the text size control in both languages', () => {
+		// The text size control is named in both languages (change `text-size`).
+		expect(dictionaries.fr['text.size']).toBe('Taille du texte')
+		expect(dictionaries.en['text.size']).toBe('Text size')
+		expect(dictionaries.fr['text.sizeDown']).toBe('Réduire la taille du texte')
+		expect(dictionaries.fr['text.sizeUp']).toBe('Augmenter la taille du texte')
+		expect(dictionaries.en['text.sizeDown']).toBe('Decrease text size')
+		expect(dictionaries.en['text.sizeUp']).toBe('Increase text size')
+		expect(dictionaries.fr['text.sizeAuto']).toBe('Taille automatique')
+		expect(dictionaries.en['text.sizeAuto']).toBe('Automatic size')
 	})
 
 	it('names the Post-it the same in both languages', () => {

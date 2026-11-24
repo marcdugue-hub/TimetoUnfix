@@ -24,6 +24,7 @@ import {
 	readHistory,
 	readShape,
 	readShapes,
+	redo,
 	release,
 	rotateTo,
 	screenBox,
@@ -626,7 +627,14 @@ test.describe('Selecting one Post-it shows its text toolbar', () => {
 		const ids = await textToolbar(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids).toEqual(['post-it-color', 'text-font', 'text-color'])
+		expect(ids).toEqual([
+			'post-it-color',
+			'text-font',
+			'text-color',
+			'text-size-minus',
+			'text-size-plus',
+			'text-size-auto',
+		])
 		expect(await selectedIds(page)).toEqual(['P'])
 		await expectAbove(page, 'P')
 	})
@@ -668,8 +676,9 @@ test.describe('Selecting one Post-it shows its text toolbar', () => {
 		await click(page, { x: 400, y: 400 })
 		await expect(textToolbar(page)).toBeVisible()
 		const buttons = textToolbar(page).locator('button')
-		await expect(buttons).toHaveCount(3)
-		for (let i = 0; i < 3; i++) {
+		// Color, font and text color, then minus, plus and Auto of the text size control.
+		await expect(buttons).toHaveCount(6)
+		for (let i = 0; i < 6; i++) {
 			const button = buttons.nth(i)
 			expect(((await button.getAttribute('aria-label')) ?? '').trim()).not.toBe('')
 			expect(((await button.innerText()) ?? '').trim()).toBe('')
@@ -1019,5 +1028,132 @@ test.describe('A post-it is a free shape', () => {
 		expect((await readShapes(page)).map((s) => s.id)).toEqual(['K', 'P', 'I'])
 		await click(page, { x: 200, y: 200 })
 		expect(await selectedIds(page)).toEqual(['I'])
+	})
+})
+
+test.describe('The Post-it toolbar holds the text size control', () => {
+	const selectNote = async (page: Page) => {
+		await seed(page, { shapes: [postIt('P', 300, 200, 200, 200, 'Plan')] })
+		await click(page, { x: 400, y: 300 })
+		expect(await selectedIds(page)).toEqual(['P'])
+	}
+
+	test('The Post-it toolbar holds the size control', async ({ page }) => {
+		await selectNote(page)
+		const bar = page.getByTestId('post-it-toolbar')
+		await expect(bar.getByTestId('text-size')).toBeVisible()
+		// Right after the text color button.
+		const order = await bar.evaluate((el) =>
+			Array.from(el.querySelectorAll('[data-testid="text-color"], [data-testid="text-size"]')).map(
+				(n) => n.getAttribute('data-testid'),
+			),
+		)
+		expect(order).toEqual(['text-color', 'text-size'])
+		const ids = await bar
+			.getByTestId('text-size')
+			.locator('[data-testid]')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+		expect(ids).toEqual(['text-size-minus', 'text-size-input', 'text-size-plus', 'text-size-auto'])
+	})
+
+	test('The size control of the Post-it toolbar works with the keyboard', async ({ page }) => {
+		await selectNote(page)
+		await page.getByTestId('text-size-input').fill('30')
+		await page.keyboard.press('Tab')
+		await expect.poll(async () => (await readShape(page, 'P')).fontSize).toBe(30)
+		await expect(page.getByTestId('text-size-plus')).toBeFocused()
+		await page.keyboard.press('Enter')
+		await expect.poll(async () => (await readShape(page, 'P')).fontSize).toBe(31)
+		await page.keyboard.press('Space')
+		await expect.poll(async () => (await readShape(page, 'P')).fontSize).toBe(32)
+	})
+})
+
+/** Types a size in the size field of the shown toolbar and presses Enter. */
+async function typeTextSize(page: Page, value: string): Promise<void> {
+	const field = page.getByTestId('text-size-input')
+	await field.fill(value)
+	await field.press('Enter')
+}
+
+const heightOf = async (page: Page, id = 'P') => (await readShape(page, id)).h
+
+test.describe('An imposed text size replaces the fit of a Post-it', () => {
+	const selectLong = async (page: Page) => {
+		await seed(page, { shapes: [postIt('P', 300, 200, 200, 200, words(40))] })
+		await click(page, { x: 400, y: 300 })
+		expect(await selectedIds(page)).toEqual(['P'])
+	}
+
+	test('Typing 24 on a Post-it imposes 24 and the Post-it grows', async ({ page }) => {
+		await selectLong(page)
+		await typeTextSize(page, '24')
+		await expect.poll(() => fontSizeOf(page, 'P')).toBe(24)
+		expect((await readShape(page, 'P')).fontSize).toBe(24)
+		expect(await heightOf(page)).toBeGreaterThan(200)
+		expect((await readShape(page, 'P')).y).toBe(200)
+	})
+
+	test('A short text at an imposed size leaves room', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 300, 200, 200, 200, 'Plan')] })
+		await click(page, { x: 400, y: 300 })
+		await typeTextSize(page, '24')
+		await expect.poll(() => fontSizeOf(page, 'P')).toBe(24)
+		expect(await heightOf(page)).toBe(200)
+	})
+
+	test('A smaller size does not shrink the Post-it', async ({ page }) => {
+		await selectLong(page)
+		await typeTextSize(page, '24')
+		await expect.poll(() => heightOf(page)).toBeGreaterThan(200)
+		const grown = await heightOf(page)
+		await typeTextSize(page, '10')
+		await expect.poll(() => fontSizeOf(page, 'P')).toBe(10)
+		expect(await heightOf(page)).toBe(grown)
+	})
+
+	test('Undo of a size gives back the height', async ({ page }) => {
+		await selectLong(page)
+		await typeTextSize(page, '24')
+		await expect.poll(() => heightOf(page)).toBeGreaterThan(200)
+		const grown = await heightOf(page)
+		// The shortcut goes to the board once the field has let the focus go.
+		await page.getByTestId('text-size-input').blur()
+		await undo(page)
+		await expect.poll(() => heightOf(page)).toBe(200)
+		expect((await readShape(page, 'P')).fontSize).toBeUndefined()
+		await redo(page)
+		await expect.poll(() => heightOf(page)).toBe(grown)
+		expect((await readShape(page, 'P')).fontSize).toBe(24)
+	})
+
+	test('Auto fits a Post-it again and keeps its height', async ({ page }) => {
+		await selectLong(page)
+		await typeTextSize(page, '24')
+		await expect.poll(() => heightOf(page)).toBeGreaterThan(200)
+		const grown = await heightOf(page)
+		await page.getByTestId('text-size-auto').click()
+		await expect.poll(async () => (await readShape(page, 'P')).fontSize).toBeUndefined()
+		expect(await heightOf(page)).toBe(grown)
+		const expected = await fitFor(page, words(40), 200, grown)
+		expect(await fontSizeOf(page, 'P')).toBe(expected)
+	})
+})
+
+test.describe('A post-it never gets smaller than its text at the smallest size', () => {
+	test('The height stops at the text at its imposed size', async ({ page }) => {
+		await seed(page, { shapes: [{ ...postIt('P', 100, 100, 200, 600, words(20)), fontSize: 20 }] })
+		await click(page, { x: 200, y: 300 })
+		await drag(page, { x: 200, y: 700 }, { x: 200, y: 150 })
+		const stopped = await readShape(page, 'P')
+		expect(stopped.y).toBe(100)
+		expect(stopped.h).toBeLessThan(600)
+		expect(await fontSizeOf(page, 'P')).toBe(20)
+		// The text at 20 is inside the box: the limit is the text at its imposed size, not at 8.
+		const box = await screenBox(page, 'P')
+		const text = await textBox(page, 'P')
+		expect((text?.y ?? 0) + (text?.h ?? 0)).toBeLessThanOrEqual(box.y + box.h + 1)
+		const at8 = await fitFor(page, words(20), 200, stopped.h)
+		expect(at8).toBeGreaterThan(8)
 	})
 })

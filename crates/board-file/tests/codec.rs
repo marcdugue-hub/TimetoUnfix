@@ -45,6 +45,7 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, x: f64, y: f64) -> Shape {
         asset: None,
         text_fit: false,
         color_refs: None,
+        font_size: None,
         name: None,
         group: None,
     }
@@ -2043,4 +2044,51 @@ fn an_older_file_opens_with_the_default_background() {
 fn saving_backgrounds_is_repeatable() {
     let doc = with_backgrounds();
     assert_eq!(save(&doc), save(&doc.clone()));
+}
+
+fn sized() -> Document {
+    let mut doc = sample();
+    let mut post_it = shape("postIt-2", "postIt", None, 300.0, 0.0);
+    post_it.font_size = Some(24);
+    let mut crew = shape("crewGovernance-3", "crewGovernance", None, 500.0, 0.0);
+    crew.font_size = Some(30);
+    let mut avatar = shape("avatar-4", "avatar", None, 700.0, 0.0);
+    avatar.font_size = Some(12);
+    doc.shapes.extend([post_it, crew, avatar]);
+    doc.next_id = 5;
+    doc
+}
+
+/// The text size of an element travels in the file › A text size survives a save and an open.
+#[test]
+fn a_text_size_survives_a_save_and_an_open() {
+    let doc = sized();
+    let opened = decode(&save(&doc)).unwrap();
+    let sizes: Vec<Option<u16>> = opened.document.shapes.iter().map(|s| s.font_size).collect();
+    assert_eq!(sizes, [None, None, Some(24), Some(30), Some(12)]);
+    let json = String::from_utf8(entry(&save(&doc), "document.json")).unwrap();
+    assert!(json.contains(r#""fontSize": 24"#), "{json}");
+}
+
+/// The text size of an element travels in the file › Saving a text size is repeatable.
+#[test]
+fn saving_a_text_size_is_repeatable() {
+    let doc = sized();
+    assert_eq!(save(&doc), save(&doc.clone()));
+    let opened = decode(&save(&doc)).unwrap();
+    assert_eq!(save(&opened.document), save(&doc));
+}
+
+/// The text size of an element travels in the file › An older file opens with no size.
+#[test]
+fn an_older_file_opens_with_no_size_in_the_archive() {
+    let doc = sample();
+    let file = archive(&[
+        ("manifest.json", &manifest_json(1)),
+        ("document.json", &document_json(&doc)),
+    ]);
+    let opened = decode(&file).unwrap();
+    assert!(opened.document.shapes.iter().all(|s| s.font_size.is_none()));
+    let json = String::from_utf8(entry(&save(&opened.document), "document.json")).unwrap();
+    assert!(!json.contains("fontSize"), "{json}");
 }

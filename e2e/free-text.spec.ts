@@ -700,7 +700,14 @@ test.describe('Selecting one free text shows its text toolbar', () => {
 		const ids = await textToolbar(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids).toEqual(['text-font', 'text-color'])
+		// Font and text color, then minus, plus and Auto of the text size control.
+		expect(ids).toEqual([
+			'text-font',
+			'text-color',
+			'text-size-minus',
+			'text-size-plus',
+			'text-size-auto',
+		])
 		expect(await selectedIds(page)).toEqual(['T'])
 		await expectAbove(page, 'T')
 	})
@@ -935,5 +942,86 @@ test.describe('A free text can be created by pasting a text', () => {
 	test('A pasted free Text outside every container has no parent', async ({ page }) => {
 		const pasted = await pasteAt(page, 'Plan')
 		expect(pasted.parent).toBeUndefined()
+	})
+})
+
+test.describe('The free text toolbar holds the text size control', () => {
+	test('The free text toolbar holds the size control', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 300, 300, { text: 'Plan' })] })
+		await click(page, { x: 400, y: 310 })
+		const bar = page.getByTestId('post-it-toolbar')
+		await expect(bar.getByTestId('text-size')).toBeVisible()
+		await expect(bar.getByTestId('text-size-input')).toHaveAttribute('placeholder', '16')
+		const order = await bar.evaluate((el) =>
+			Array.from(
+				el.querySelectorAll(
+					'[data-testid="text-font"], [data-testid="text-color"], [data-testid="text-size"]',
+				),
+			).map((n) => n.getAttribute('data-testid')),
+		)
+		expect(order).toEqual(['text-font', 'text-color', 'text-size'])
+	})
+})
+
+/** Types a size in the size field of the shown toolbar and presses Enter. */
+async function typeTextSize(page: Page, value: string): Promise<void> {
+	const field = page.getByTestId('text-size-input')
+	await field.fill(value)
+	await field.press('Enter')
+}
+
+const heightOfT = async (page: Page) => (await readShape(page, 'T')).h
+
+test.describe('An imposed text size replaces the size of both modes of a free text', () => {
+	test('An auto free text at an imposed size follows its text', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 300, 300, { text: 'Plan' })] })
+		await click(page, { x: 400, y: 310 })
+		await typeTextSize(page, '30')
+		await expect.poll(() => fontSizeOf(page, 'T')).toBe(30)
+		// One line of 30 at the line height of 1.3.
+		await expect.poll(() => heightOfT(page)).toBeCloseTo(39, 0)
+	})
+
+	test('An auto free text grows and shrinks with its imposed size', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 300, 300, { text: 'Plan' })] })
+		await click(page, { x: 400, y: 310 })
+		await typeTextSize(page, '40')
+		await expect.poll(() => heightOfT(page)).toBeCloseTo(52, 0)
+		await typeTextSize(page, '10')
+		await expect.poll(() => heightOfT(page)).toBeCloseTo(13, 0)
+	})
+
+	test('A fitted free text grows when its imposed size does not fit', async ({ page }) => {
+		await seed(page, {
+			shapes: [freeText('T', 300, 300, { w: 200, h: 60, text: words(20), fit: true })],
+		})
+		await click(page, { x: 400, y: 330 })
+		await typeTextSize(page, '30')
+		await expect.poll(() => fontSizeOf(page, 'T')).toBe(30)
+		await expect.poll(() => heightOfT(page)).toBeGreaterThan(60)
+		expect((await readShape(page, 'T')).y).toBe(300)
+	})
+
+	test('A fitted free text does not shrink with a smaller size', async ({ page }) => {
+		await seed(page, {
+			shapes: [freeText('T', 300, 300, { w: 200, h: 60, text: words(20), fit: true })],
+		})
+		await click(page, { x: 400, y: 330 })
+		await typeTextSize(page, '30')
+		await expect.poll(() => heightOfT(page)).toBeGreaterThan(60)
+		const grown = await heightOfT(page)
+		await typeTextSize(page, '8')
+		await expect.poll(() => fontSizeOf(page, 'T')).toBe(8)
+		expect(await heightOfT(page)).toBe(grown)
+	})
+
+	test('Auto gives an auto free text its 16 back', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 300, 300, { text: 'Plan' })] })
+		await click(page, { x: 400, y: 310 })
+		await typeTextSize(page, '30')
+		await expect.poll(() => heightOfT(page)).toBeCloseTo(39, 0)
+		await page.getByTestId('text-size-auto').click()
+		await expect.poll(() => fontSizeOf(page, 'T')).toBe(16)
+		await expect.poll(() => heightOfT(page)).toBeCloseTo(20.8, 1)
 	})
 })

@@ -78,6 +78,12 @@ import { loadFonts } from '../text/fonts'
 import { type TextCodec, TextLayout } from '../text/layout'
 import { TextOverlay } from '../text/overlay'
 import { pastedStructure } from '../text/paste'
+import {
+	type ShownTextSize,
+	shownTextSize,
+	type TextSizeGesture,
+	textSizeTargets,
+} from '../text/size'
 import { textSpecFor } from '../text/spec'
 import { effectiveVerticalAlign } from '../text/valign'
 import { badgeNumber } from './badge'
@@ -148,6 +154,8 @@ export interface EditSession {
 	automaticColor: string
 	/** The effective vertical alignment of the label, or `undefined` for a text that offers none. */
 	verticalAlign: VerticalAlign | undefined
+	/** What the text size control shows for the open text (change `text-size`). */
+	textSize: ShownTextSize
 	/** The address a link gets from what the user typed, or nothing when its scheme is not accepted. */
 	linkAddress(input: string): string | undefined
 }
@@ -164,6 +172,8 @@ export interface AvatarSession {
 	automaticColor: string
 	/** The avatar carries a text box: its toolbar offers the reset button (spec `text-box`). */
 	textBox: boolean
+	/** What the text size control shows (change `text-size`). */
+	textSize: ShownTextSize
 	anchor: { x: number; y: number; w: number; h: number }
 }
 
@@ -191,6 +201,8 @@ export interface BaseSession {
 	marker: boolean
 	/** The command the marker button offers, or nothing when it is not shown (design D6). */
 	markerCommand: BaseMarkerCommand | undefined
+	/** What the text size control shows (change `text-size`). */
+	textSize: ShownTextSize
 	anchor: { x: number; y: number; w: number; h: number }
 }
 
@@ -242,6 +254,8 @@ export interface ShapeSession {
 	automaticColor: string
 	/** The shape carries a text box: its toolbar offers the reset button (spec `text-box`). */
 	textBox: boolean
+	/** What the text size control shows (change `text-size`). */
+	textSize: ShownTextSize
 	anchor: { x: number; y: number; w: number; h: number }
 }
 
@@ -264,6 +278,8 @@ export interface TextSession {
 	defaultFill: string | undefined
 	/** True when the kind takes a fill from its shape: only a Post-it shows the Color sub-menu. */
 	fillable: boolean
+	/** What the text size control shows (change `text-size`). */
+	textSize: ShownTextSize
 	anchor: { x: number; y: number; w: number; h: number }
 }
 
@@ -304,6 +320,12 @@ export interface CompositionSession {
 	anchor: { x: number; y: number; w: number; h: number }
 	units: number
 	groups: number
+	/**
+	 * What the text size control shows for the selected elements that carry text, or `null` when
+	 * the palette holds no control: fewer than two units, or no element with text (change
+	 * `text-size`).
+	 */
+	textSize: ShownTextSize | null
 }
 
 /**
@@ -1192,13 +1214,15 @@ export class BoardGateway {
 				effectiveVerticalAlign(spec, data?.verticalAlign),
 			)
 		} else if (outline) {
-			// A font or a colour chosen in the text toolbar shows in the open editor at once.
+			// A font, a colour or a size chosen in the text toolbar shows in the open editor at once.
 			const data = this.scene.dataOf(outline.id)
 			const shapeDef = this.definitions.find((d) => d.key === outline.kind)
+			const spec = textSpecFor(shapeDef, data)
 			this.overlay.restyle(
 				data?.font,
 				data?.textColor,
-				effectiveVerticalAlign(textSpecFor(shapeDef, data), data?.verticalAlign),
+				effectiveVerticalAlign(spec, data?.verticalAlign),
+				spec,
 			)
 			this.overlay.place(
 				{
@@ -1872,6 +1896,45 @@ export class BoardGateway {
 	}
 
 	/**
+	 * The text size of the selected elements that carry text (spec `text-style`, change
+	 * `text-size`, design D6): the target of each element from its own size or the size it is
+	 * drawn at, and the height its text needs at that size, measured here because the core has no
+	 * layout. While a text is open the editor owns the live height, so nothing is measured. One
+	 * command; the core makes the one history entry, none when nothing changes.
+	 */
+	setTextSize(gesture: TextSizeGesture): void {
+		const editing = this.editing()
+		const outlines = this.lastDelta?.selection ?? []
+		const ids = editing !== null ? [editing] : outlines.map((o) => o.id)
+		const items = this.textSizeItems(ids)
+		if (items.length === 0) return
+		const changes = textSizeTargets(items, gesture).map(({ id, size }) => {
+			const width = outlines.find((o) => o.id === id)?.w ?? this.scene.dataOf(id)?.w ?? 0
+			const minHeight = editing === null ? (this.scene.neededHeightAt(id, width, size) ?? 0) : 0
+			return { id, size, minHeight }
+		})
+		this.send({ type: 'setTextSize', changes, t: performance.now() })
+	}
+
+	/** The elements among `ids` that carry text, with their own size and the size they are drawn at. */
+	private textSizeItems(ids: readonly string[]) {
+		return ids.flatMap((id) => {
+			const effective = this.scene.textSizeOf(id)
+			if (effective === undefined) return []
+			return [{ id, value: this.scene.dataOf(id)?.fontSize, effective }]
+		})
+	}
+
+	/** What the text size control shows for the elements among `ids` that carry text. */
+	textSizeShown(ids: readonly string[]): ShownTextSize {
+		const items = this.textSizeItems(ids)
+		return shownTextSize(
+			items.map((i) => i.value),
+			items.map((i) => i.effective),
+		)
+	}
+
+	/**
 	 * The text colour of the only selected shape whose kind carries text: `undefined` is Automatic,
 	 * the colour of its kind. A colour never changes a height.
 	 */
@@ -2247,10 +2310,12 @@ export class BoardGateway {
 		const verticalAlign = this.overlay.plain
 			? undefined
 			: effectiveVerticalAlign(textSpecFor(def, data), data?.verticalAlign)
+		const textSize = this.textSizeShown([o.id])
 		const last = this.lastSession
 		if (
 			last &&
 			last.editor === editor &&
+			sameShownSize(last.textSize, textSize) &&
 			last.anchor.x === anchor.x &&
 			last.anchor.y === anchor.y &&
 			last.anchor.w === anchor.w &&
@@ -2274,6 +2339,7 @@ export class BoardGateway {
 			textColorSlot,
 			automaticColor,
 			verticalAlign,
+			textSize,
 			linkAddress: link_address,
 		}
 		return this.lastSession
@@ -2302,10 +2368,12 @@ export class BoardGateway {
 		const textBox = data?.textBox !== undefined
 		const automaticColor = this.definitions.find((d) => d.key === o.kind)?.text?.color ?? '#000000'
 		const anchor = screenAnchor(o, c)
+		const textSize = this.textSizeShown([o.id])
 		const last = this.lastAvatar
 		if (
 			last &&
 			last.id === o.id &&
+			sameShownSize(last.textSize, textSize) &&
 			last.face === face &&
 			last.lead === lead &&
 			last.font === font &&
@@ -2321,6 +2389,7 @@ export class BoardGateway {
 			return last
 		this.lastAvatar = {
 			id: o.id,
+			textSize,
 			face,
 			lead,
 			font,
@@ -2369,10 +2438,12 @@ export class BoardGateway {
 		const markerCommand = delta.baseMarker
 		const automaticColor = def?.text?.color ?? '#000000'
 		const anchor = screenAnchor(o, c)
+		const textSize = this.textSizeShown([o.id])
 		const last = this.lastBase
 		if (
 			last &&
 			last.id === o.id &&
+			sameShownSize(last.textSize, textSize) &&
 			last.kind === kind &&
 			last.fill === fill &&
 			last.iconFill === iconFill &&
@@ -2392,6 +2463,7 @@ export class BoardGateway {
 			return last
 		this.lastBase = {
 			id: o.id,
+			textSize,
 			kind,
 			fill,
 			iconFill,
@@ -2555,10 +2627,12 @@ export class BoardGateway {
 		const textBox = data?.textBox !== undefined
 		const automaticColor = def?.text?.color ?? '#000000'
 		const anchor = screenAnchor(o, c)
+		const textSize = this.textSizeShown([o.id])
 		const last = this.lastShape
 		if (
 			last &&
 			last.id === o.id &&
+			sameShownSize(last.textSize, textSize) &&
 			last.kind === kind &&
 			last.iconFill === iconFill &&
 			last.iconFillSlot === iconFillSlot &&
@@ -2575,6 +2649,7 @@ export class BoardGateway {
 			return last
 		this.lastShape = {
 			id: o.id,
+			textSize,
 			kind,
 			iconFill,
 			iconFillSlot,
@@ -2624,10 +2699,12 @@ export class BoardGateway {
 		const defaultFill =
 			def.style.fillSource === 'shapeOrKind' ? (def.style.fill ?? undefined) : undefined
 		const anchor = screenAnchor(o, c)
+		const textSize = this.textSizeShown([o.id])
 		const last = this.lastText
 		if (
 			last &&
 			last.id === o.id &&
+			sameShownSize(last.textSize, textSize) &&
 			last.font === font &&
 			last.textColor === textColor &&
 			last.textColorSlot === textColorSlot &&
@@ -2643,6 +2720,7 @@ export class BoardGateway {
 			return last
 		this.lastText = {
 			id: o.id,
+			textSize,
 			font,
 			textColor,
 			textColorSlot,
@@ -2695,9 +2773,15 @@ export class BoardGateway {
 			w: (right - left) * c.zoom,
 			h: (bottom - top) * c.zoom,
 		}
+		const ids = selection.map((o) => o.id)
+		const textSize =
+			units >= 2 && this.textSizeItems(ids).length > 0 ? this.textSizeShown(ids) : null
 		const last = this.lastComposition
 		if (
 			last &&
+			(last.textSize === null
+				? textSize === null
+				: textSize !== null && sameShownSize(last.textSize, textSize)) &&
 			last.anchor.x === anchor.x &&
 			last.anchor.y === anchor.y &&
 			last.anchor.w === anchor.w &&
@@ -2706,7 +2790,7 @@ export class BoardGateway {
 			last.groups === groups
 		)
 			return last
-		this.lastComposition = { anchor, units, groups }
+		this.lastComposition = { anchor, units, groups, textSize }
 		return this.lastComposition
 	}
 
@@ -3255,4 +3339,15 @@ export class BoardGateway {
 			window.removeEventListener('keyup', keyup)
 		}
 	}
+}
+
+/** True when the text size control shows the same thing for both. */
+function sameShownSize(a: ShownTextSize, b: ShownTextSize): boolean {
+	return (
+		a.value === b.value &&
+		a.placeholder === b.placeholder &&
+		a.auto === b.auto &&
+		a.canMinus === b.canMinus &&
+		a.canPlus === b.canPlus
+	)
 }

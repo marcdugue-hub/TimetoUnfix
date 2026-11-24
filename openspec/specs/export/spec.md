@@ -990,3 +990,19 @@ The system SHALL draw, in a PNG file, the picture of an image or of a card that 
 #### Scenario: Every file of all pages draws a turned picture turned
 - **WHEN** the shadows switch is off, a document titled "Plan" holds the page "A" with a Crew bar and the page "B" with only an image of 200 by 100 whose picture has a red left half and a blue right half, turned by 90 degrees, and the user exports all pages as PNG at x1 with the Background on
 - **THEN** the host receives `Plan-A.png` and `Plan-B.png`, and in the decoded `Plan-B.png`, measured from the centre of the image, the pixel 50 units above and 25 units right is red and the pixel 50 units below and 25 units left is blue
+
+### Requirement: An imposed text size is exported as drawn
+
+The system SHALL draw every text of an element that holds an imposed text size (see `text-style`) in an SVG, a PNG and a PDF file at that size, with the same line breaks as on the board, through the one drawing path of the board (see "The file holds the whole drawing and nothing else"). A text drawn beyond its box on the board (see "An imposed text size is fixed and never fitted" in `text-style`) SHALL be drawn beyond its box in the file too, **never clipped by its box or by its shape**; the box of the file SHALL be computed as before, from the elements, and the Frame scope SHALL still cut the drawing at the edge of the frame (see "The Frame scope exports the rectangle of a frame, clipped at its edge"). An element with no size SHALL be exported as before.
+
+#### Scenario: A Crew label at 30 overflows its box in the SVG export
+- **WHEN** a Value Stream Crew of 452 by 44 holds the label "Payments and invoicing" at the size 30, and the user exports the page as SVG
+- **THEN** the label is drawn at 30 in the file, with the same line breaks as on the board, and the text below the bottom edge of the Crew is in the file and not clipped
+
+#### Scenario: A Post-it at an imposed size is exported at that size
+- **WHEN** a Post-it holding "Plan" has the size 24 and the user exports the page as PNG at the scale 1
+- **THEN** "Plan" is drawn in the PNG with the same height of letters as on the board at 100 % zoom
+
+#### Scenario: A document with no size exports as before
+- **WHEN** a document with no imposed size is exported as SVG
+- **THEN** every text of the file has the font size it had before this change

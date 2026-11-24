@@ -25,12 +25,15 @@ import {
 	readShape,
 	redo,
 	release,
+	screenBoxOf,
 	seed,
 	selectedIds,
 	textBoxHandle,
 	textBoxOf,
+	textClipped,
 	textPoint,
 	toScreen,
+	turf,
 	undo,
 	VALIGNS,
 	valignButton,
@@ -664,8 +667,9 @@ test.describe('A click on the text of a single selected shape selects its text b
 			.getByTestId('base-toolbar')
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		// The nine buttons of an empty Base (spec `base-toolbar`, `base-marker`).
-		expect(ids.length).toBe(9)
+		// The nine buttons of an empty Base (spec `base-toolbar`, `base-marker`) and the three of the
+		// text size control (change text-size).
+		expect(ids.length).toBe(12)
 		expect(
 			await page.getByTestId('base-toolbar').locator('[data-testid^="text-box-handle"]').count(),
 		).toBe(0)
@@ -1795,5 +1799,72 @@ test.describe('The text sits at the top, the middle or the bottom of its text fr
 		const bottom = await labelGaps(page, 'O')
 		expect(bottom.bottom).toBeLessThan(12)
 		expect(bottom.top).toBeGreaterThan(bottom.bottom + 20)
+	})
+})
+
+test.describe('The text is fitted to the text box and never grows the shape', () => {
+	test('A label at an imposed size overflows its box and is not cut', async ({ page }) => {
+		const textBox = { x: 4 / 452, y: 2 / 44, w: 120 / 452, h: 40 / 44 }
+		await seed(page, { shapes: [{ ...crew(), text: words(20), textBox, fontSize: 20 }] })
+		expect(await fontSizeOf(page, 'C')).toBe(20)
+		expect(await textClipped(page, 'C')).toBe(false)
+		const shape = await readShape(page, 'C')
+		const box = await screenBoxOf(page, shape)
+		const letters = await letterBox(page, 'C')
+		if (!letters) throw new Error('no letters')
+		expect(letters.y + letters.h).toBeGreaterThan(box.y + box.h + 20)
+		expect([shape.w, shape.h]).toEqual([452, 44])
+		expect(shape.textBox).toEqual(textBox)
+	})
+
+	test('A bottom aligned label overflows upwards', async ({ page }) => {
+		const t = { ...turf('T', 100, 300, 594, 112), kind: 'turfTeamOfTeams' }
+		await seed(page, {
+			shapes: [{ ...t, text: words(20), verticalAlign: 'bottom', fontSize: 30 }],
+		})
+		expect(await fontSizeOf(page, 'T')).toBe(30)
+		expect(await textClipped(page, 'T')).toBe(false)
+		const frame = await screenBoxOf(page, await labelFrame(page, 'T'))
+		const letters = await letterBox(page, 'T')
+		if (!letters) throw new Error('no letters')
+		// The first lines are above the top of the text frame, the last one ends inside it.
+		expect(letters.y).toBeLessThan(frame.y - 5)
+		expect(letters.y + letters.h).toBeLessThanOrEqual(frame.y + frame.h + 1)
+	})
+})
+
+test.describe('The name of an avatar has a text box under its disc', () => {
+	test('A name at an imposed size overflows its box and is not cut', async ({ page }) => {
+		const textBox = { x: -5, y: 24, w: 30, h: 10.4 }
+		await seed(page, {
+			shapes: [
+				{
+					id: 'V',
+					kind: 'avatar',
+					x: 400,
+					y: 300,
+					w: 20,
+					h: 20,
+					text: 'Alexandra Martin',
+					avatar: { face: 'grinning-face' },
+					textBox,
+					fontSize: 12,
+				},
+			],
+		})
+		expect(await fontSizeOf(page, 'V')).toBe(12)
+		expect(await textClipped(page, 'V')).toBe(false)
+		const field = await screenBoxOf(page, { x: 395, y: 324, w: 30, h: 10.4 })
+		const letters = await letterBox(page, 'V')
+		if (!letters) throw new Error('no letters')
+		// One line, centred on the box: beyond both of its sides.
+		expect(letters.h).toBeLessThan(12 * 1.3 * 1.5)
+		expect(letters.x).toBeLessThan(field.x - 5)
+		expect(letters.x + letters.w).toBeGreaterThan(field.x + field.w + 5)
+		const left = field.x - letters.x
+		const right = letters.x + letters.w - (field.x + field.w)
+		expect(Math.abs(left - right)).toBeLessThan(4)
+		const v = await readShape(page, 'V')
+		expect([v.w, v.h]).toEqual([20, 20])
 	})
 })

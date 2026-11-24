@@ -7,6 +7,7 @@ import {
 	dragShapeBy,
 	editingId,
 	fontFamilyOf,
+	fontSizeOf,
 	make,
 	makeBase,
 	moveTo,
@@ -141,6 +142,9 @@ test.describe('Selecting one Base shows its toolbar', () => {
 			'shape-icon-color',
 			'text-font',
 			'text-color',
+			'text-size-minus',
+			'text-size-plus',
+			'text-size-auto',
 			'base-marker',
 		])
 		await expectAbove(page, 'A')
@@ -204,9 +208,10 @@ test.describe('Selecting one Base shows its toolbar', () => {
 	test('The toolbar has no visible text', async ({ page }) => {
 		await seed(page, { shapes: [shaped('A', 100, 100, 416, 400)] })
 		await selectBase(page)
+		// Nine buttons and the three of the text size control (change text-size).
 		const buttons = toolbar(page).locator('button')
-		await expect(buttons).toHaveCount(9)
-		for (let i = 0; i < 9; i++) {
+		await expect(buttons).toHaveCount(12)
+		for (let i = 0; i < 12; i++) {
 			const button = buttons.nth(i)
 			const label = (await button.getAttribute('aria-label'))?.trim()
 			expect(label).not.toBe('')
@@ -224,11 +229,12 @@ test.describe('Selecting one Base shows its toolbar', () => {
 			shapes: [{ id: 'A', kind: 'base', x: 100, y: 100, w: 416, h: 400, text: 'Payments' }],
 		})
 		await selectBase(page)
-		await expect(toolbar(page).locator('button')).toHaveCount(9)
+		// Nine buttons and the three of the text size control (change text-size).
+		await expect(toolbar(page).locator('button')).toHaveCount(12)
 		await expect(page.getByTestId('reset-text-box')).toHaveCount(0)
 		await click(page, await textPoint(page, 'A'))
 		await expect(page.getByTestId('board').locator('[data-text-box]')).toHaveCount(1)
-		await expect(toolbar(page).locator('button')).toHaveCount(9)
+		await expect(toolbar(page).locator('button')).toHaveCount(12)
 		await expect(page.getByTestId('reset-text-box')).toHaveCount(0)
 	})
 
@@ -344,10 +350,12 @@ test.describe('Selecting one Base shows its toolbar', () => {
 		const ids = await toolbar(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids).toHaveLength(9)
+		// After the text color and the text size control that follows it (change text-size).
+		expect(ids).toHaveLength(12)
 		expect(ids.at(-1)).toBe('base-marker')
-		expect(ids.at(-2)).toBe('text-color')
-		expect(ids.at(-3)).toBe('text-font')
+		expect(ids.slice(-4, -1)).toEqual(['text-size-minus', 'text-size-plus', 'text-size-auto'])
+		expect(ids.at(-5)).toBe('text-color')
+		expect(ids.at(-6)).toBe('text-font')
 		await expect(page.getByTestId('base-marker')).toHaveAccessibleName('Reduce to marker')
 	})
 
@@ -360,7 +368,8 @@ test.describe('Selecting one Base shows its toolbar', () => {
 		})
 		await selectBase(page)
 		await expect(toolbar(page)).toBeVisible()
-		await expect(toolbar(page).locator('button')).toHaveCount(8)
+		// Eight buttons and the three of the text size control (change text-size).
+		await expect(toolbar(page).locator('button')).toHaveCount(11)
 		await expect(page.getByTestId('base-marker')).toHaveCount(0)
 	})
 
@@ -698,10 +707,18 @@ test.describe('The Base toolbar holds the icon color sub-menu', () => {
 		const ids = await toolbar(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids).toHaveLength(9)
-		// The two text sub-menus come after the icon colour (`text-style`), and the marker button
-		// last (spec `base-marker`).
-		expect(ids.slice(-4)).toEqual(['shape-icon-color', 'text-font', 'text-color', 'base-marker'])
+		expect(ids).toHaveLength(12)
+		// The two text sub-menus come after the icon colour (`text-style`), then the three buttons of
+		// the text size control (`text-size`), and the marker button last (spec `base-marker`).
+		expect(ids.slice(-7)).toEqual([
+			'shape-icon-color',
+			'text-font',
+			'text-color',
+			'text-size-minus',
+			'text-size-plus',
+			'text-size-auto',
+			'base-marker',
+		])
 		expect(ids.indexOf('shape-icon-color')).toBeGreaterThan(ids.indexOf('base-fill'))
 	})
 
@@ -808,8 +825,16 @@ test.describe('The Base toolbar holds the font and the text color sub-menus', ()
 		const ids = await toolbar(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids.slice(-3)).toEqual(['text-font', 'text-color', 'base-marker'])
-		expect(ids.at(-4)).toBe('shape-icon-color')
+		// The text size control follows the text color (spec base-toolbar, change text-size).
+		expect(ids.slice(-6)).toEqual([
+			'text-font',
+			'text-color',
+			'text-size-minus',
+			'text-size-plus',
+			'text-size-auto',
+			'base-marker',
+		])
+		expect(ids.at(-7)).toBe('shape-icon-color')
 	})
 
 	test('Choosing a font changes the label of the Base', async ({ page }) => {
@@ -848,5 +873,29 @@ test.describe('The Base toolbar holds the font and the text color sub-menus', ()
 		expect(after.kind).toBe(before.kind)
 		expect(after.iconFill).toBe(before.iconFill)
 		expect(after.id).toBe(before.id)
+	})
+})
+
+test.describe('The Base toolbar holds the font and the text color sub-menus', () => {
+	test('Choosing a text size changes the label of the Base', async ({ page }) => {
+		await seed(page, {
+			shapes: [shaped('A', 100, 100, 416, 400, { text: 'Payments', fill: '#e8f3ff' })],
+		})
+		await selectBase(page)
+		const field = toolbar(page).getByTestId('text-size-input')
+		await field.fill('24')
+		await field.press('Enter')
+		await expect.poll(() => fontSizeOf(page, 'A')).toBe(24)
+		const a = await readShape(page, 'A')
+		expect([a.kind, a.fill, a.x, a.y, a.w, a.h, a.fontSize]).toEqual([
+			'base',
+			'#e8f3ff',
+			100,
+			100,
+			416,
+			400,
+			24,
+		])
+		expect(await selectedIds(page)).toEqual(['A'])
 	})
 })

@@ -778,3 +778,33 @@ export async function rotationHandle(page: Page): Promise<RotationHandleReadout 
 export async function handleBox(page: Page, name: string) {
 	return page.getByTestId(`handle-${name}`).boundingBox()
 }
+
+/**
+ * True when the drawn text of a shape is cut (change `text-size`, design D5): `overflow: hidden` on
+ * its element or on an ancestor inside the drawing of the shape, or a clip path on one of them.
+ */
+export async function textClipped(page: Page, id: string): Promise<boolean> {
+	return page.evaluate((shapeId) => {
+		const root = document.querySelector(`[data-testid="text-${shapeId}"]`)
+		if (!root) throw new Error(`no drawn text for ${shapeId}`)
+		const stop = document.querySelector(`[data-testid="shape-${shapeId}"]`)
+		for (let node: Element | null = root; node && node !== stop; node = node.parentElement) {
+			const style = getComputedStyle(node)
+			if (style.overflow.includes('hidden') || style.overflow.includes('clip')) return true
+			if (node.getAttribute('clip-path') || (style.clipPath && style.clipPath !== 'none'))
+				return true
+			if (style.visibility === 'hidden') return true
+		}
+		return false
+	}, id)
+}
+
+/** The box of a shape on the screen, in client pixels, from its document box. */
+export async function screenBoxOf(
+	page: Page,
+	s: { x: number; y: number; w: number; h: number },
+): Promise<Rect> {
+	const a = await toScreen(page, { x: s.x, y: s.y })
+	const b = await toScreen(page, { x: s.x + s.w, y: s.y + s.h })
+	return { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y }
+}

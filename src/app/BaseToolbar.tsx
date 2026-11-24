@@ -15,6 +15,8 @@ import { WHITE as DISC_WHITE } from './colors'
 import { FillPalette } from './FillPalette'
 import { FontPalette } from './FontPalette'
 import { IconButton, UiIcon } from './IconButton'
+import type { TextSizeGesture } from './text/size'
+import { TextSizeControl } from './text/TextSizeControl'
 import { clearOfZoomCluster } from './zoom'
 
 interface Props {
@@ -30,6 +32,8 @@ interface Props {
 	onFont: (font: string | undefined) => void
 	/** The text colour, with the slot of the document colours it was chosen from. */
 	onTextColor: (color: string | undefined, slot?: number) => void
+	/** A gesture of the text size control (change `text-size`). */
+	onTextSize: (gesture: TextSizeGesture) => void
 	onMarker: () => void
 	onResetTextBox: () => void
 }
@@ -124,6 +128,7 @@ export function BaseToolbar({
 	onIconFill,
 	onFont,
 	onTextColor,
+	onTextSize,
 	onMarker,
 	onResetTextBox,
 }: Props) {
@@ -256,6 +261,7 @@ export function BaseToolbar({
 					onChoose: () => onTextColor(undefined),
 				}}
 			/>
+			<TextSizeControl shown={session.textSize} t={t} onChange={onTextSize} />
 			{session.markerCommand !== undefined && (
 				<>
 					<span aria-hidden="true" style={DIVIDER} />

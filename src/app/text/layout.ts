@@ -167,6 +167,12 @@ export class TextLayout {
 	): number {
 		if (align === undefined || align === 'top' || text === '') return spec.padding
 		const block = this.block(spec, text, area.w, area.h, font)
+		// At an imposed size the text is never cut: a block taller than its frame overflows on
+		// both sides (middle) or above it (bottom) (change `text-size`, design D5).
+		if ('imposed' in spec && spec.imposed === true) {
+			const free = area.h - block
+			return spec.padding + (align === 'middle' ? free / 2 : free)
+		}
 		return spec.padding + verticalOffset(align, area.h, block)
 	}
 

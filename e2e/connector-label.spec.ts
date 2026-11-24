@@ -9,6 +9,7 @@ import {
 	drawFrom,
 	duplicateShortcut,
 	editingId,
+	fontSizeOf,
 	lettersOf,
 	moveTo,
 	openEditor,
@@ -31,6 +32,7 @@ import {
 	toScreen,
 	undo,
 	watchClipboard,
+	words,
 } from './helpers'
 
 /**
@@ -772,8 +774,12 @@ test.describe('The label of a connector has a short formatting toolbar', () => {
 		const ids = await toolbar(page)
 			.locator('button[data-testid]')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+		// The text size control follows the text color (change text-size).
 		expect(ids).toEqual([
 			'text-color',
+			'text-size-minus',
+			'text-size-plus',
+			'text-size-auto',
 			'toolbar-bold',
 			'toolbar-italic',
 			'toolbar-underline',
@@ -973,5 +979,54 @@ test.describe('The label of a connector is copied with it', () => {
 			x: a.x + 0.25 * (b.x - a.x),
 			y: a.y + 0.25 * (b.y - a.y),
 		})
+	})
+})
+
+test.describe('The label of a connector wraps at 200 units', () => {
+	test('A label at an imposed size grows its field', async ({ page }) => {
+		const doc = joined('Yes')
+		const plain = joined('Yes')
+		await seed(page, plain)
+		const before = await fieldOf(page)
+		const sized = {
+			...doc,
+			shapes: doc.shapes.map((s) => (s.id === 'k' ? { ...s, fontSize: 40 } : s)),
+		}
+		await seed(page, sized)
+		expect(await fontSizeOf(page, 'k')).toBe(40)
+		const field = await fieldOf(page)
+		expect(field.h).toBeGreaterThan(before.h * 2)
+		expect(field.h).toBeGreaterThanOrEqual(40)
+		expectCentredOn(field, { x: 330, y: 150 }, 1)
+	})
+
+	test('A label at an imposed size still wraps at 200', async ({ page }) => {
+		const doc = joined(words(20))
+		await seed(page, {
+			...doc,
+			shapes: doc.shapes.map((s) => (s.id === 'k' ? { ...s, fontSize: 24 } : s)),
+		})
+		expect(await fontSizeOf(page, 'k')).toBe(24)
+		const field = await fieldOf(page)
+		expect(field.w).toBeLessThanOrEqual(200.5)
+		expect(field.h).toBeGreaterThan(2 * 24)
+	})
+})
+
+test.describe('The label of a connector has a short formatting toolbar', () => {
+	test('A size is given to the label', async ({ page }) => {
+		await seed(page, joined())
+		await dblclick(page, { x: 290, y: 150 })
+		expect(await editingId(page)).toBe('k')
+		await page.keyboard.type('Yes')
+		const input = page.getByTestId('text-toolbar').getByTestId('text-size-input')
+		await input.fill('20')
+		await input.press('Enter')
+		await expect.poll(async () => (await readShape(page, 'k')).fontSize).toBe(20)
+		await page.getByTestId('text-editor-input').focus()
+		await page.keyboard.press('Escape')
+		await expect.poll(() => editingId(page)).toBeNull()
+		expect((await readShape(page, 'k')).fontSize).toBe(20)
+		expect(await fontSizeOf(page, 'k')).toBe(20)
 	})
 })

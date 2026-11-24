@@ -2939,3 +2939,53 @@ test.describe('A copy keeps the document color references it can', () => {
 		})
 	})
 })
+
+test.describe('The text size travels with its element', () => {
+	test('Copy and paste keep the size', async ({ page }) => {
+		await seed(page, { shapes: [{ ...postIt('P', 300, 300, 200, 200, 'Plan'), fontSize: 24 }] })
+		await click(page, { x: 400, y: 400 })
+		const before = await readShapes(page)
+		await copyShortcut(page)
+		await hover(page, { x: 900, y: 500 })
+		await pasteShortcut(page)
+		const [copy] = await addedSince(page, before)
+		if (!copy) throw new Error('no copy was pasted')
+		expect(copy.fontSize).toBe(24)
+		expect(await fontSizeOf(page, copy.id)).toBe(24)
+	})
+
+	test('Duplicate keeps the size', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{
+					id: 'C',
+					kind: 'crewGovernance',
+					x: 300,
+					y: 300,
+					w: 303,
+					h: 44,
+					text: 'Ops',
+					fontSize: 20,
+				},
+			],
+		})
+		await click(page, { x: 450, y: 322 })
+		const before = await readShapes(page)
+		await duplicateShortcut(page)
+		const [copy] = await addedSince(page, before)
+		if (!copy) throw new Error('no duplicate')
+		expect(copy.fontSize).toBe(20)
+	})
+
+	test('A pasted element with no size holds none', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 300, 300, 200, 200, 'Plan')] })
+		await click(page, { x: 400, y: 400 })
+		const before = await readShapes(page)
+		await copyShortcut(page)
+		await hover(page, { x: 900, y: 500 })
+		await pasteShortcut(page)
+		const [copy] = await addedSince(page, before)
+		if (!copy) throw new Error('no copy was pasted')
+		expect(copy.fontSize).toBeUndefined()
+	})
+})

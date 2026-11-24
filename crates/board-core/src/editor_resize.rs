@@ -488,7 +488,7 @@ impl Editor {
         // An auto free text takes the exact height of its wrapped text, as when it is upright.
         let fitted = self.doc.find(&r.snapshot.id).is_some_and(|s| s.text_fit);
         if exact_text(&r.snapshot.kind, fitted) && r.text_min > 0.0 {
-            next.h = r.text_min.max(one_line(&r.snapshot.kind));
+            next.h = r.text_min.max(one_line(&r.snapshot));
         }
         let origin = frame.anchor(local_start, next, handle, alt);
         if let Some(shape) = self.doc.find_mut(&r.snapshot.id)
@@ -627,7 +627,7 @@ impl Editor {
         // only raise their minimum, which `limits` already did.
         let fitted = self.doc.find(&r.snapshot.id).is_some_and(|s| s.text_fit);
         if exact_text(&r.snapshot.kind, fitted) && r.text_min > 0.0 {
-            next.h = r.text_min.max(one_line(&r.snapshot.kind));
+            next.h = r.text_min.max(one_line(&r.snapshot));
         }
         if let Some(shape) = self.doc.find_mut(&r.snapshot.id)
             && (shape.x, shape.y, shape.w, shape.h) != (next.x, next.y, next.w, next.h)

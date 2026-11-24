@@ -4,6 +4,7 @@ import {
 	allPagesCheckbox,
 	backgroundToggle,
 	bar,
+	base,
 	rect as box160,
 	buildTtufx,
 	chooseLanguage,
@@ -1541,5 +1542,136 @@ test.describe('The Background of a file is the background color of its page', ()
 		expect(background?.attrs.fill).toBe('#000000')
 		const [dot] = await svgQuery(page, text, 'pattern circle')
 		expect(dot?.attrs.fill).toBe('#2f2f2f')
+	})
+})
+
+test.describe('An imposed text size is exported as drawn', () => {
+	/**
+	 * What the file says of the label of a shape, read the way a browser draws it: the file is
+	 * mounted off screen; the font size of its text, whether the text or an ancestor in the shape
+	 * cuts it, its number of lines, and how far its letters reach below the body of the shape.
+	 */
+	async function fileLabel(page: Page, source: string, id: string) {
+		return page.evaluate(
+			([text, shapeId]) => {
+				const host = document.createElement('div')
+				host.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden'
+				host.innerHTML = text as string
+				document.body.append(host)
+				try {
+					const group = host.querySelector(`[data-shape-id="${shapeId}"]`)
+					const rich = group?.querySelector('.rich-text') as HTMLElement | null
+					const body = group?.querySelector('[data-part="body"]')
+					if (!group || !rich || !body) throw new Error(`no label in the file for ${shapeId}`)
+					let clipped = false
+					for (let n: Element | null = rich; n && n !== group; n = n.parentElement) {
+						const style = getComputedStyle(n)
+						if (style.overflow.includes('hidden') || n.getAttribute('clip-path')) clipped = true
+					}
+					const range = document.createRange()
+					range.selectNodeContents(rich)
+					const rects = [...range.getClientRects()]
+					const lines = new Set(rects.map((r) => Math.round(r.top))).size
+					const bottom = Math.max(...rects.map((r) => r.bottom))
+					return {
+						fontSize: Number.parseFloat(getComputedStyle(rich).fontSize),
+						clipped,
+						lines,
+						below: bottom - body.getBoundingClientRect().bottom,
+					}
+				} finally {
+					host.remove()
+				}
+			},
+			[source, id] as const,
+		)
+	}
+
+	/** The rows of a PNG that hold a dark pixel (the black letters on a light Post-it). */
+	function darkRows(image: { w: number; h: number; data: number[] }): number {
+		let rows = 0
+		for (let y = 0; y < image.h; y++) {
+			for (let x = 0; x < image.w; x++) {
+				const i = (y * image.w + x) * 4
+				if (
+					(image.data[i] ?? 255) < 80 &&
+					(image.data[i + 1] ?? 255) < 80 &&
+					(image.data[i + 2] ?? 255) < 80
+				) {
+					rows++
+					break
+				}
+			}
+		}
+		return rows
+	}
+
+	test('A Crew label at 30 overflows its box in the SVG export', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 700, 400),
+				{
+					id: 'C',
+					kind: 'crewBar',
+					parent: 'A',
+					x: 150,
+					y: 200,
+					w: 452,
+					h: 44,
+					text: 'Payments and invoicing for every customer of the region',
+					fontSize: 30,
+				},
+			],
+			settings: NO_SHADOWS,
+		})
+		const label = await fileLabel(page, svgText(await exportAs(page, { format: 'svg' })), 'C')
+		expect(label.fontSize).toBe(30)
+		expect(label.clipped).toBe(false)
+		expect(label.lines).toBeGreaterThan(1)
+		expect(label.below).toBeGreaterThan(10)
+	})
+
+	test('A Post-it at an imposed size is exported at that size', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ ...postIt('P', 100, 100, 200, 200, 'Plan'), fontSize: 24 }],
+			settings: NO_SHADOWS,
+		})
+		const image = await decodePng(page, (await exportAs(page, { format: 'png', scale: 1 })).bytes)
+		// The letters of "Plan" at 24: about one line of 24, far less than the fit of the Post-it.
+		const rows = darkRows(image)
+		expect(rows).toBeGreaterThan(10)
+		expect(rows).toBeLessThan(32)
+	})
+
+	test('A document with no size exports as before', async ({ page }) => {
+		await seed(page, {
+			shapes: [postIt('P', 100, 100, 200, 200, 'Plan')],
+			settings: NO_SHADOWS,
+		})
+		const image = await decodePng(page, (await exportAs(page, { format: 'png', scale: 1 })).bytes)
+		// The fit of a Post-it draws "Plan" much larger than 24.
+		expect(darkRows(image)).toBeGreaterThan(40)
+		const svg = svgText(await exportAs(page, { format: 'svg' }))
+		expect(svg).not.toContain('font-size:24px')
+	})
+})
+
+test.describe('The effective text size of an element follows one rule', () => {
+	test('The board, the editor and the export draw the same size', async ({ page }) => {
+		await seed(page, { shapes: [{ ...postIt('P', 100, 100, 200, 200, 'Plan'), fontSize: 24 }] })
+		const svg = svgText(await exportAs(page, { format: 'svg' }))
+		const size = await page.evaluate((source) => {
+			const host = document.createElement('div')
+			host.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden'
+			host.innerHTML = source
+			document.body.append(host)
+			try {
+				const rich = host.querySelector('[data-shape-id="P"] .rich-text')
+				return rich ? Number.parseFloat(getComputedStyle(rich).fontSize) : 0
+			} finally {
+				host.remove()
+			}
+		}, svg)
+		expect(size).toBe(24)
 	})
 })

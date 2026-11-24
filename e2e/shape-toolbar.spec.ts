@@ -7,6 +7,7 @@ import {
 	drag,
 	editingId,
 	fontFamilyOf,
+	fontSizeOf,
 	make,
 	makeTurf,
 	moveTo,
@@ -112,7 +113,14 @@ test.describe('Selecting one Crew, Forum or Turf shows its toolbar', () => {
 		const ids = await toolbar(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids).toEqual(['shape-icon-color', 'text-font', 'text-color'])
+		expect(ids).toEqual([
+			'shape-icon-color',
+			'text-font',
+			'text-color',
+			'text-size-minus',
+			'text-size-plus',
+			'text-size-auto',
+		])
 		await expectAbove(page, 'C')
 	})
 
@@ -146,6 +154,9 @@ test.describe('Selecting one Crew, Forum or Turf shows its toolbar', () => {
 			'shape-icon-color',
 			'text-font',
 			'text-color',
+			'text-size-minus',
+			'text-size-plus',
+			'text-size-auto',
 		])
 		await expectAbove(page, 'T')
 	})
@@ -194,8 +205,9 @@ test.describe('Selecting one Crew, Forum or Turf shows its toolbar', () => {
 			shapes: [{ id: 'C', kind: 'crewPlatform', x: 300, y: 300, w: 452, h: 44 }],
 		})
 		await select(page, 'C')
+		// The three sub-menus and the three buttons of the text size control (change text-size).
 		const buttons = toolbar(page).locator('button')
-		await expect(buttons).toHaveCount(3)
+		await expect(buttons).toHaveCount(6)
 		for (let i = 0; i < (await buttons.count()); i++) {
 			const one = buttons.nth(i)
 			const label = (await one.getAttribute('aria-label'))?.trim()
@@ -974,7 +986,15 @@ test.describe('The shape toolbar holds the font and the text color sub-menus', (
 		const ids = await toolbar(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids).toEqual(['shape-icon-color', 'text-font', 'text-color'])
+		// Then the three buttons of the text size control (change text-size).
+		expect(ids).toEqual([
+			'shape-icon-color',
+			'text-font',
+			'text-color',
+			'text-size-minus',
+			'text-size-plus',
+			'text-size-auto',
+		])
 	})
 
 	test('Choosing a font changes the label', async ({ page }) => {
@@ -1066,7 +1086,16 @@ test.describe('The shape toolbar holds the reset text position button', () => {
 		const ids = await toolbar(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids).toEqual(['shape-icon-color', 'text-font', 'text-color', 'reset-text-box'])
+		// The reset button follows the text color and the text size control (change text-size).
+		expect(ids).toEqual([
+			'shape-icon-color',
+			'text-font',
+			'text-color',
+			'text-size-minus',
+			'text-size-plus',
+			'text-size-auto',
+			'reset-text-box',
+		])
 	})
 
 	test('The reset button is shown only with a text box', async ({ page }) => {
@@ -1692,5 +1721,62 @@ test.describe('A document color picked for an element follows its slot', () => {
 		await select(opened, 'C')
 		await openPalette(opened)
 		expect(await pressedSwatches(opened)).toEqual(['doc-color-1'])
+	})
+})
+
+test.describe('The shape toolbar holds the text size control', () => {
+	test('The shape toolbar holds the size control after the text color', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewPlatform', x: 200, y: 300, w: 452, h: 44, text: 'Ops' }],
+		})
+		await selectShape(page, 'C')
+		const ids = await toolbar(page).evaluate((el) =>
+			Array.from(el.querySelectorAll('[data-testid]'))
+				.map((n) => n.getAttribute('data-testid'))
+				.filter((id) =>
+					['shape-icon-color', 'text-font', 'text-color', 'text-size'].includes(id ?? ''),
+				),
+		)
+		expect(ids).toEqual(['shape-icon-color', 'text-font', 'text-color', 'text-size'])
+	})
+
+	test('The placeholder of a Crew shows its fitted size', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewGovernance', x: 200, y: 300, w: 452, h: 44, text: 'Ops' }],
+		})
+		await selectShape(page, 'C')
+		const field = toolbar(page).getByTestId('text-size-input')
+		await expect(field).toHaveValue('')
+		await expect(field).toHaveAttribute('placeholder', '14')
+	})
+
+	test('Choosing a size keeps the other choices of a Turf', async ({ page }) => {
+		const t = {
+			id: 'T',
+			kind: 'turfProductArea',
+			x: 200,
+			y: 300,
+			w: 594,
+			h: 112,
+			text: 'Core',
+			font: 'caveat',
+			textColor: '#bf3a39',
+		}
+		await seed(page, { shapes: [t] })
+		await selectShape(page, 'T')
+		const before = await fontSizeOf(page, 'T')
+		await toolbar(page).getByTestId('text-size-plus').click()
+		await expect.poll(() => fontSizeOf(page, 'T')).toBe((before ?? 0) + 1)
+		const after = await readShape(page, 'T')
+		expect(after.fontSize).toBe((before ?? 0) + 1)
+		expect([after.kind, after.w, after.h, after.font, after.textColor]).toEqual([
+			t.kind,
+			t.w,
+			t.h,
+			'caveat',
+			'#bf3a39',
+		])
+		expect(firstFamily(await fontFamilyOf(page, 'T'))).toBe('Caveat')
+		expect(await textColorOf(page, 'T')).toBe(rgb('bf3a39'))
 	})
 })

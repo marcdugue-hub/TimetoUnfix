@@ -2959,3 +2959,56 @@ test.describe('The background dialog of a page is named in both languages', () =
 		await expect(dialog.getByText('Saisissez une couleur au format #rrggbb.')).toBeVisible()
 	})
 })
+
+test.describe('The text size control is named in both languages', () => {
+	/** The accessible names of the field and of the three buttons, and the tooltip of each button. */
+	async function namesOf(page: Page): Promise<{ names: string[]; tips: string[] }> {
+		const control = page.getByTestId('text-size')
+		const names: string[] = []
+		for (const id of ['text-size-input', 'text-size-minus', 'text-size-plus', 'text-size-auto']) {
+			names.push((await control.getByTestId(id).getAttribute('aria-label')) ?? '')
+		}
+		const tips: string[] = []
+		for (const id of ['text-size-minus', 'text-size-plus', 'text-size-auto']) {
+			await control.getByTestId(id).hover()
+			tips.push((await page.getByRole('tooltip').textContent()) ?? '')
+			await page.mouse.move(5, 5)
+		}
+		return { names, tips }
+	}
+
+	test('The size control is named in French', async ({ page }) => {
+		await openEditorInFrench(page)
+		await seed(page, { shapes: [postIt('P', 300, 200, 200, 200, 'Plan')] })
+		await click(page, { x: 400, y: 300 })
+		expect(await selectedIds(page)).toEqual(['P'])
+		const { names, tips } = await namesOf(page)
+		expect(names).toEqual([
+			'Taille du texte',
+			'Réduire la taille du texte',
+			'Augmenter la taille du texte',
+			'Taille automatique',
+		])
+		expect(tips).toEqual(names.slice(1))
+	})
+
+	test('The size control follows the language', async ({ page }) => {
+		await openEditorInFrench(page)
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewGovernance', x: 200, y: 300, w: 452, h: 44, text: 'Ops' }],
+		})
+		await click(page, { x: 400, y: 322 })
+		expect(await selectedIds(page)).toEqual(['C'])
+		const before = (await readDocument(page)).shapes
+		await chooseLanguage(page, 'en')
+		await expect(page.getByTestId('text-size-input')).toHaveAccessibleName('Text size')
+		const { names } = await namesOf(page)
+		expect(names).toEqual([
+			'Text size',
+			'Decrease text size',
+			'Increase text size',
+			'Automatic size',
+		])
+		expect((await readDocument(page)).shapes).toEqual(before)
+	})
+})

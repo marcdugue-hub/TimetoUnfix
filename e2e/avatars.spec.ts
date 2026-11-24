@@ -32,10 +32,12 @@ import {
 	release,
 	saveFile,
 	screenBox,
+	screenBoxOf,
 	seed,
 	selectedIds,
 	setCamera,
 	textBoxOf,
+	textClipped,
 	textColorOf,
 	toScreen,
 	undo,
@@ -705,7 +707,8 @@ test.describe('An avatar has an optional name under its disc', () => {
 			await bar
 				.locator('button')
 				.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid'))),
-		).toEqual(['text-font', 'text-color'])
+		).toEqual(['text-font', 'text-color', 'text-size-minus', 'text-size-plus', 'text-size-auto'])
+		await page.getByTestId('text-editor-input').focus()
 		await page.keyboard.type('ab')
 		await page.keyboard.press('ControlOrMeta+a')
 		for (const shortcut of ['ControlOrMeta+b', 'ControlOrMeta+i', 'ControlOrMeta+u']) {
@@ -875,6 +878,10 @@ test.describe('Selecting one avatar shows its toolbar', () => {
 		'avatar-delete',
 		'text-font',
 		'text-color',
+		// The text size control (change text-size).
+		'text-size-minus',
+		'text-size-plus',
+		'text-size-auto',
 	]
 
 	test('The toolbar appears on selection', async ({ page }) => {
@@ -936,7 +943,8 @@ test.describe('Selecting one avatar shows its toolbar', () => {
 	test('The toolbar has no visible text', async ({ page }) => {
 		await makeAvatar(page)
 		const buttons = toolbar(page).locator('button')
-		await expect(buttons).toHaveCount(6)
+		// Face, Role, Name, Delete, font, text color, then minus, plus and Auto (change text-size).
+		await expect(buttons).toHaveCount(9)
 		const named = await buttons.evaluateAll((nodes) =>
 			nodes.map((n) => [n.getAttribute('aria-label'), n.textContent?.trim()]),
 		)
@@ -1444,9 +1452,22 @@ test.describe('The avatar controls and the face names are translated', () => {
 			'Supprimer',
 			'Police',
 			'Couleur du texte',
+			'Réduire la taille du texte',
+			'Augmenter la taille du texte',
+			'Taille automatique',
 		])
 		await chooseLanguage(page, 'en')
-		expect(await labels(page)).toEqual(['Face', 'Lead', 'Name', 'Delete', 'Font', 'Text color'])
+		expect(await labels(page)).toEqual([
+			'Face',
+			'Lead',
+			'Name',
+			'Delete',
+			'Font',
+			'Text color',
+			'Decrease text size',
+			'Increase text size',
+			'Automatic size',
+		])
 		expect(await selectedIds(page)).toHaveLength(1)
 		await page.context().close()
 	})
@@ -1633,5 +1654,78 @@ test.describe('The face and the role of an avatar travel in the file', () => {
 		const first = await saveFile(page)
 		const second = await saveFile(page)
 		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
+	})
+})
+
+test.describe('An avatar has an optional name under its disc', () => {
+	test('A long name at an imposed size is drawn whole beyond its field', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{
+					id: 'V',
+					kind: 'avatar',
+					x: 400,
+					y: 300,
+					w: 20,
+					h: 20,
+					text: 'Alexandra Martin de la Fontaine',
+					avatar: { face: 'grinning-face' },
+					fontSize: 12,
+				},
+			],
+		})
+		expect(await fontSizeOf(page, 'V')).toBe(12)
+		expect(await textClipped(page, 'V')).toBe(false)
+		// The field of a name is 96 wide, centred under the disc.
+		const field = await screenBoxOf(page, { x: 362, y: 324, w: 96, h: 10.4 })
+		const letters = await letterBox(page, 'V')
+		if (!letters) throw new Error('no letters')
+		expect(letters.w).toBeGreaterThan(field.w)
+		expect(letters.x).toBeLessThan(field.x)
+		expect(letters.x + letters.w).toBeGreaterThan(field.x + field.w)
+	})
+})
+
+test.describe('Selecting one avatar shows its toolbar', () => {
+	test('The toolbar holds the text size control', async ({ page }) => {
+		await seedAvatars(page, avatar('V', 400, 300, { text: 'Alice' }))
+		await selectByClick(page, 'V')
+		const bar = page.getByTestId('avatar-toolbar')
+		await expect(bar.getByTestId('text-size')).toBeVisible()
+		const order = await bar.evaluate((el) =>
+			Array.from(el.querySelectorAll('[data-testid="text-color"], [data-testid="text-size"]')).map(
+				(n) => n.getAttribute('data-testid'),
+			),
+		)
+		expect(order).toEqual(['text-color', 'text-size'])
+		await expect(bar.getByTestId('text-size-input')).toHaveValue('')
+		await expect(bar.getByTestId('text-size-input')).toHaveAttribute('placeholder', '8')
+	})
+})
+
+test.describe('An avatar has an optional name under its disc', () => {
+	test('An avatar name at 12 is drawn at 12 under the avatar', async ({ page }) => {
+		await seedAvatars(page, avatar('V', 400, 300, { text: 'Alice' }))
+		await selectByClick(page, 'V')
+		const field = page.getByTestId('avatar-toolbar').getByTestId('text-size-input')
+		await field.fill('12')
+		await field.press('Enter')
+		await expect.poll(() => fontSizeOf(page, 'V')).toBe(12)
+		// The avatar keeps the size it was seeded with.
+		const v = await readShape(page, 'V')
+		const seeded = avatar('V', 400, 300, { text: 'Alice' })
+		expect([v.fontSize, v.w, v.h]).toEqual([12, seeded.w, seeded.h])
+		// One line, centred under the disc.
+		const letters = await letterBox(page, 'V')
+		const disc = await screenBox(page, 'V')
+		if (!letters) throw new Error('no name drawn')
+		expect(letters.h).toBeLessThan(12 * 1.3 * 1.5)
+		expect(letters.y).toBeGreaterThanOrEqual(disc.y + disc.h)
+		expect(Math.abs(letters.x + letters.w / 2 - (disc.x + disc.w / 2))).toBeLessThan(2)
+		// A press on the name selects the avatar.
+		await click(page, { x: 100, y: 100 })
+		expect(await selectedIds(page)).toEqual([])
+		await page.mouse.click(letters.x + letters.w / 2, letters.y + letters.h / 2)
+		expect(await selectedIds(page)).toEqual(['V'])
 	})
 })
