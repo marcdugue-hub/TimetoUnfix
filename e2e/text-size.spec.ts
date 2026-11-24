@@ -341,6 +341,9 @@ test.describe('The text size is chosen with minus, a field, plus and Auto', () =
 			await expect(page.getByRole('tooltip')).toHaveText(label)
 		}
 		expect((await field(page).getAttribute('aria-label')) ?? '').not.toBe('')
+		// Once the pointer has left the buttons, no tooltip is shown and the control draws no word.
+		await page.mouse.move(5, 5)
+		await expect(page.getByRole('tooltip')).toHaveCount(0)
 		expect(((await control(page).textContent()) ?? '').trim()).toBe('')
 	})
 })
