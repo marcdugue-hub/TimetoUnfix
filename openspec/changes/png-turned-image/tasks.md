@@ -28,8 +28,8 @@ If port 5173 is used by another checkout, run every Playwright command below wit
 ## 4. Decision record and checks
 
 - [x] 4.1 Write `docs/decisions/NNNN-png-turned-image.md` (the next free number of `docs/decisions/README.md`, 0090 if no other change took it) with the decisions D1 to D9, the choices made without the owner (D6 no presentation PNG, D7 cards rotate, D8 x4), and a "To check by the owner" section (open the PNG of a page with an image and a card turned by 30 degrees beside the board); add its row to `docs/decisions/README.md`. Verify the link of the row resolves (`ls docs/decisions/NNNN-png-turned-image.md`). Commit as `docs(decisions)`.
-- [ ] 4.2 Run the checks of the brief and verify each passes: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npx playwright test e2e/export-turned-picture.spec.ts e2e/export.spec.ts e2e/export-more.spec.ts e2e/export-scope.spec.ts e2e/export-pages.spec.ts e2e/rotation.spec.ts e2e/unfix-cards.spec.ts --project=chromium`, then the full `npm run test:e2e` (run in the background and polled). The change is not touchy: `npm run test:desktop` is not required.
-- [ ] 4.3 Run `bash .agents/skills/opencode-batch/scripts/tdd-check.sh` on the branch and verify that every test commit precedes its implementation and no commit mixes tests and implementation.
+- [x] 4.2 Run the checks of the brief and verify each passes: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npx playwright test e2e/export-turned-picture.spec.ts e2e/export.spec.ts e2e/export-more.spec.ts e2e/export-scope.spec.ts e2e/export-pages.spec.ts e2e/rotation.spec.ts e2e/unfix-cards.spec.ts --project=chromium`, then the full `npm run test:e2e` (run in the background and polled). The change is not touchy: `npm run test:desktop` is not required.
+- [x] 4.3 Run `bash .agents/skills/opencode-batch/scripts/tdd-check.sh` on the branch and verify that every test commit precedes its implementation and no commit mixes tests and implementation.
 
 ## Workflow follow-up
 
