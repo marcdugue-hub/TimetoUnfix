@@ -7,10 +7,16 @@ import type { PixelSize } from './size'
  * D4). The drawing comes as layers in paint order: a run of shapes is one SVG file, and a picture is
  * drawn from its blob URL between two of them. A picture is not drawn through the SVG because the
  * policy of the desktop page lets an image load no `data:` address, which an SVG image would need
- * for the picture embedded in it; the blob URL is the one source the policy allows. A picture is
- * never turned, so the layering is exact. Each SVG layer is the file the SVG export would give for
- * its shapes: the same box, the same fonts and the same drawing, with the text as SVG text (see
- * `text.ts`).
+ * for the picture embedded in it; the blob URL is the one source the policy allows. Each SVG layer
+ * is the file the SVG export would give for its shapes: the same box, the same fonts and the same
+ * drawing, with the text as SVG text (see `text.ts`).
+ *
+ * A picture layer holds the picture in the frame of its shape: `rect` starts at the origin of the
+ * shape and has the size of the picture, and `angle` is the angle the board turns the shape by
+ * about that origin (change `png-turned-image`, design D1). The canvas draws it as the SVG group
+ * is drawn, `translate(x y) rotate(angle)` under the scale of the file, so a turned picture keeps
+ * its size and ratio; the shadow is set before the transform, and the canvas keeps its offset in
+ * the axes of the page (design D2, D4). An unturned picture is drawn by the one call of before.
  */
 export type Layer =
 	| { type: 'svg'; svg: string }

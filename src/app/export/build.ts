@@ -138,9 +138,11 @@ export function snapshotExport(source: ExportSource, format: ExportFormat): Expo
 			continue
 		}
 		flush()
-		// A card holds a banner under its picture (`unfix-cards`): the picture is drawn from its
-		// blob URL in the top of the box, and the rest of the group, the banner, is drawn as SVG
-		// in the run that follows, so the PNG shows the strip as the SVG file does.
+		// The picture is drawn from its blob URL in the frame of its shape, turned about its
+		// origin by the angle of the shape, as the board draws it (change `png-turned-image`). A
+		// card holds a banner under its picture (`unfix-cards`): the picture fills the top of its
+		// frame, and the rest of the group, the banner, is drawn as SVG in the run that follows,
+		// turned with its group, so the PNG shows the strip as the SVG file does.
 		const picture = part.node.querySelector('image[data-part="picture"]')
 		const rect = {
 			...part.origin,
