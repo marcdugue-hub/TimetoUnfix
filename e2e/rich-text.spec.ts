@@ -1143,3 +1143,48 @@ test.describe('The formatting toolbar offers the vertical alignment of a label',
 		await expect(page.getByTestId('properties-left')).toBeVisible()
 	})
 })
+
+/** The computed font size of the open editor, in pixels. */
+async function editorFontSize(page: Page): Promise<number> {
+	return page
+		.getByTestId('text-editor-input')
+		.evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize))
+}
+
+test.describe('A formatting toolbar while editing', () => {
+	test('The text toolbar holds the size control after the text color', async ({ page }) => {
+		await openWith(page, 'Plan')
+		await expect(toolbar(page)).toBeVisible()
+		const order = await toolbar(page).evaluate((el) =>
+			Array.from(
+				el.querySelectorAll(
+					'[data-testid="text-font"], [data-testid="text-color"], [data-testid="text-size"], [data-testid="toolbar-bold"]',
+				),
+			).map((n) => n.getAttribute('data-testid')),
+		)
+		expect(order).toEqual(['text-font', 'text-color', 'text-size', 'toolbar-bold'])
+	})
+
+	test('Enter in the size field keeps the text open', async ({ page }) => {
+		await openWith(page, 'Plan')
+		await selectBack(page, 4)
+		const input = toolbar(page).getByTestId('text-size-input')
+		await input.fill('30')
+		await input.press('Enter')
+		await expect.poll(() => editorFontSize(page)).toBe(30)
+		expect(await editingId(page)).toBe('P')
+		expect(await selectedText(page)).toBe('Plan')
+		expect(await editorText(page)).toBe('Plan')
+		expect((await readShape(page, 'P')).fontSize).toBe(30)
+	})
+
+	test('Escape in the size field keeps the text open', async ({ page }) => {
+		await openWith(page, 'Plan')
+		const input = toolbar(page).getByTestId('text-size-input')
+		await input.fill('30')
+		await input.press('Escape')
+		expect(await editingId(page)).toBe('P')
+		expect((await readShape(page, 'P')).fontSize).toBeUndefined()
+		expect(await editorText(page)).toBe('Plan')
+	})
+})

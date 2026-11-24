@@ -32,6 +32,7 @@ import {
 	readShape,
 	readShapes,
 	readTtufx,
+	rect,
 	redo,
 	release,
 	saveFile,
@@ -1063,5 +1064,22 @@ test.describe('The label of a free shape takes an imposed text size', () => {
 		expect(letters.y + letters.h).toBeGreaterThan(box.y + box.h)
 		const diamond = await readShape(page, 'D')
 		expect([diamond.w, diamond.h]).toEqual([140, 100])
+	})
+})
+
+test.describe('The label of a free shape takes an imposed text size', () => {
+	test('A free shape label is drawn at its imposed size', async ({ page }) => {
+		await seed(page, { shapes: [{ ...rect('R', 300, 300), text: 'Go' }] })
+		const at = await toScreen(page, { x: 380, y: 350 })
+		await page.mouse.dblclick(at.x, at.y)
+		await expect.poll(() => editingId(page)).toBe('R')
+		const input = page.getByTestId('text-toolbar').getByTestId('text-size-input')
+		await input.fill('40')
+		await input.press('Enter')
+		await expect.poll(async () => (await readShape(page, 'R')).fontSize).toBe(40)
+		await page.getByTestId('text-editor-input').focus()
+		await page.keyboard.press('Escape')
+		await expect.poll(() => editingId(page)).toBeNull()
+		expect(await fontSizeOf(page, 'R')).toBe(40)
 	})
 })

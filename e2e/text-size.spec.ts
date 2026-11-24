@@ -12,6 +12,7 @@ import {
 	freeText,
 	openEditor,
 	postIt,
+	readDocument,
 	readHistory,
 	readShape,
 	rect,
@@ -370,5 +371,86 @@ test.describe('The text size is chosen with minus, a field, plus and Auto', () =
 		await expect.poll(async () => (await readShape(page, 'C')).fontSize).toBe(15)
 		expect(await selectedIds(page)).toEqual(['C'])
 		await expect(page.getByTestId('shape-toolbar')).toBeVisible()
+	})
+})
+
+test.describe('The text of an element may hold an imposed size', () => {
+	test('The size applies to the whole text', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 300, 200, 300, 300, 'One\nTwo words\nThree')] })
+		await openText(page, 'P')
+		// A word of the second paragraph is selected.
+		await page.keyboard.press('ControlOrMeta+Home')
+		await page.keyboard.press('ArrowDown')
+		await page.keyboard.press('Shift+End')
+		const input = page.getByTestId('text-toolbar').getByTestId('text-size-input')
+		await input.fill('20')
+		await input.press('Enter')
+		await expect.poll(async () => (await readShape(page, 'P')).fontSize).toBe(20)
+		await page.getByTestId('text-editor-input').focus()
+		await page.keyboard.press('Escape')
+		await expect.poll(() => editingId(page)).toBeNull()
+		const sizes = await page
+			.getByTestId('text-P')
+			.evaluate((el) =>
+				Array.from(el.querySelectorAll('p')).map((p) =>
+					Number.parseFloat(getComputedStyle(p).fontSize),
+				),
+			)
+		expect(sizes).toEqual([20, 20, 20])
+	})
+
+	test('The size is not in the text', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 300, 200, 200, 200, '**Plan**')] })
+		await click(page, { x: 400, y: 300 })
+		const input = page.getByTestId('text-size-input')
+		await input.fill('24')
+		await input.press('Enter')
+		await expect.poll(async () => (await readShape(page, 'P')).fontSize).toBe(24)
+		expect((await readShape(page, 'P')).text).toBe('**Plan**')
+	})
+
+	test('A size keeps the other fields of the element', async ({ page }) => {
+		const crew = crewWorld('Ops', { font: 'lora', textColor: '#6c3faf', verticalAlign: 'bottom' })
+		await seed(page, { shapes: crew })
+		const before = await readShape(page, 'C')
+		await click(page, { x: 300, y: 222 })
+		const input = page.getByTestId('shape-toolbar').getByTestId('text-size-input')
+		await input.fill('20')
+		await input.press('Enter')
+		await expect.poll(async () => (await readShape(page, 'C')).fontSize).toBe(20)
+		expect(await readShape(page, 'C')).toEqual({ ...before, fontSize: 20 })
+	})
+
+	test('A new element holds no imposed size', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				postIt('P', 100, 100),
+				...crewWorld('Ops'),
+				{ ...rect('R', 800, 100), text: 'Go' },
+				freeText('X', 800, 400, { text: 'Plan' }),
+				avatar('V', 1000, 500, { text: 'Alice' }),
+				{ ...connector('k', { x: 200, y: 600 }, { x: 460, y: 600 }, 'straight'), text: 'Yes' },
+			],
+		})
+		const shapes = (await readDocument(page)).shapes
+		expect(shapes.length).toBe(7)
+		expect(shapes.filter((s) => s.fontSize !== undefined)).toEqual([])
+	})
+})
+
+test.describe('The text size is chosen with minus, a field, plus and Auto', () => {
+	test('A size chosen while editing shows at once', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 300, 200, 200, 200, 'Plan')] })
+		await openText(page, 'P')
+		await page.keyboard.press('End')
+		const before = await editorFontSize(page)
+		await page.getByTestId('text-toolbar').getByTestId('text-size-plus').click()
+		await expect.poll(() => editorFontSize(page)).toBe(before + 1)
+		expect(await editingId(page)).toBe('P')
+		await page.keyboard.type('s')
+		await page.keyboard.press('Escape')
+		await expect.poll(() => editingId(page)).toBeNull()
+		expect((await readShape(page, 'P')).text).toBe('Plans')
+		expect((await readShape(page, 'P')).fontSize).toBe(before + 1)
 	})
 })

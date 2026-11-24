@@ -707,7 +707,8 @@ test.describe('An avatar has an optional name under its disc', () => {
 			await bar
 				.locator('button')
 				.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid'))),
-		).toEqual(['text-font', 'text-color'])
+		).toEqual(['text-font', 'text-color', 'text-size-minus', 'text-size-plus', 'text-size-auto'])
+		await page.getByTestId('text-editor-input').focus()
 		await page.keyboard.type('ab')
 		await page.keyboard.press('ControlOrMeta+a')
 		for (const shortcut of ['ControlOrMeta+b', 'ControlOrMeta+i', 'ControlOrMeta+u']) {
