@@ -36,6 +36,7 @@ fn world() -> Editor {
         crew,
         note,
         shape("Q", "postIt", None, (800.0, 600.0, 200.0, 200.0)),
+        shape("R", "postIt", None, (1100.0, 700.0, 200.0, 200.0)),
         shape("X", "text", None, (100.0, 100.0, 200.0, 20.8)),
         shape("I", "image", None, (100.0, 600.0, 100.0, 100.0)),
         fitted,
@@ -320,4 +321,139 @@ fn auto_gives_an_auto_free_text_its_16_back() {
     set(&mut e, vec![change("X", None, 20.8)]);
     assert_eq!(size(&e, "X"), None);
     assert_eq!(h(&e, "X"), 20.8);
+}
+
+// ---------------------------------------------------------------- a multi-selection
+
+/// The text size applies to every selected element that carries text › A typed size applies to
+/// every selected element.
+#[test]
+fn a_typed_size_applies_to_every_selected_element() {
+    let mut e = world();
+    select(&mut e, "P");
+    add(&mut e, "M");
+    assert_eq!(sel(&e).len(), 2);
+    let steps = e.undo_count();
+    set(
+        &mut e,
+        vec![change("P", Some(20.0), 0.0), change("M", Some(20.0), 0.0)],
+    );
+    assert_eq!(size(&e, "P"), Some(20));
+    assert_eq!(size(&e, "M"), Some(20));
+    assert_eq!(e.undo_count(), steps + 1);
+}
+
+/// The text size applies to every selected element that carries text › Plus steps each element
+/// from its own size.
+#[test]
+fn plus_steps_each_element_from_its_own_size() {
+    let mut e = world();
+    select(&mut e, "P");
+    set(&mut e, vec![change("P", Some(20.0), 0.0)]);
+    select(&mut e, "Q");
+    set(&mut e, vec![change("Q", Some(30.0), 0.0)]);
+    add(&mut e, "P");
+    set(
+        &mut e,
+        vec![change("P", Some(21.0), 0.0), change("Q", Some(31.0), 0.0)],
+    );
+    assert_eq!(size(&e, "P"), Some(21));
+    assert_eq!(size(&e, "Q"), Some(31));
+}
+
+/// The text size applies to every selected element that carries text › Auto clears every selected
+/// element.
+#[test]
+fn auto_clears_every_selected_element() {
+    let mut e = world();
+    select(&mut e, "P");
+    set(&mut e, vec![change("P", Some(20.0), 0.0)]);
+    select(&mut e, "M");
+    set(&mut e, vec![change("M", Some(30.0), 0.0)]);
+    add(&mut e, "P");
+    set(&mut e, vec![change("P", None, 0.0), change("M", None, 0.0)]);
+    assert_eq!(size(&e, "P"), None);
+    assert_eq!(size(&e, "M"), None);
+}
+
+/// The text size applies to every selected element that carries text › An element without text is
+/// left alone.
+#[test]
+fn an_element_without_text_is_left_alone() {
+    let mut e = world();
+    select(&mut e, "P");
+    add(&mut e, "I");
+    let image = get(&e, "I").clone();
+    set(
+        &mut e,
+        vec![change("P", Some(20.0), 0.0), change("I", Some(20.0), 0.0)],
+    );
+    assert_eq!(size(&e, "P"), Some(20));
+    assert_eq!(get(&e, "I"), &image);
+}
+
+/// The text size applies to every selected element that carries text › An element without text is
+/// left alone: an id that is not selected is ignored.
+#[test]
+fn an_id_that_is_not_selected_is_ignored() {
+    let mut e = world();
+    select(&mut e, "P");
+    add(&mut e, "M");
+    set(
+        &mut e,
+        vec![
+            change("P", Some(20.0), 0.0),
+            change("M", Some(20.0), 0.0),
+            change("Q", Some(20.0), 0.0),
+        ],
+    );
+    assert_eq!(size(&e, "P"), Some(20));
+    assert_eq!(size(&e, "Q"), None);
+}
+
+/// The text size applies to every selected element that carries text › The members of a selected
+/// group take the size.
+#[test]
+fn the_members_of_a_selected_group_take_the_size() {
+    let mut e = world();
+    select(&mut e, "P");
+    add(&mut e, "Q");
+    e.handle(Input::GroupUnits { t: 0.0 });
+    assert!(get(&e, "P").group.is_some());
+    select(&mut e, "X");
+    let (x, y) = center(&e, "P");
+    click(&mut e, x, y);
+    assert_eq!(sel(&e).len(), 2, "{:?}", sel(&e));
+    add(&mut e, "R");
+    assert_eq!(sel(&e).len(), 3, "{:?}", sel(&e));
+    set(
+        &mut e,
+        vec![
+            change("P", Some(18.0), 0.0),
+            change("Q", Some(18.0), 0.0),
+            change("R", Some(18.0), 0.0),
+        ],
+    );
+    for id in ["P", "Q", "R"] {
+        assert_eq!(size(&e, id), Some(18), "{id}");
+    }
+}
+
+/// Changing the text size is one undo step › Undo of a size on a multi-selection restores every
+/// element.
+#[test]
+fn undo_of_a_size_on_a_multi_selection_restores_every_element() {
+    let mut e = world();
+    select(&mut e, "P");
+    add(&mut e, "M");
+    set(
+        &mut e,
+        vec![change("P", Some(20.0), 0.0), change("M", Some(20.0), 0.0)],
+    );
+    undo(&mut e);
+    assert_eq!(size(&e, "P"), None);
+    assert_eq!(size(&e, "M"), None);
+    redo(&mut e);
+    assert_eq!(size(&e, "P"), Some(20));
+    assert_eq!(size(&e, "M"), Some(20));
 }
