@@ -942,7 +942,8 @@ test.describe('Selecting one avatar shows its toolbar', () => {
 	test('The toolbar has no visible text', async ({ page }) => {
 		await makeAvatar(page)
 		const buttons = toolbar(page).locator('button')
-		await expect(buttons).toHaveCount(6)
+		// Face, Role, Name, Delete, font, text color, then minus, plus and Auto (change text-size).
+		await expect(buttons).toHaveCount(9)
 		const named = await buttons.evaluateAll((nodes) =>
 			nodes.map((n) => [n.getAttribute('aria-label'), n.textContent?.trim()]),
 		)
@@ -1450,9 +1451,22 @@ test.describe('The avatar controls and the face names are translated', () => {
 			'Supprimer',
 			'Police',
 			'Couleur du texte',
+			'Réduire le texte',
+			'Agrandir le texte',
+			'Taille automatique',
 		])
 		await chooseLanguage(page, 'en')
-		expect(await labels(page)).toEqual(['Face', 'Lead', 'Name', 'Delete', 'Font', 'Text color'])
+		expect(await labels(page)).toEqual([
+			'Face',
+			'Lead',
+			'Name',
+			'Delete',
+			'Font',
+			'Text color',
+			'Smaller text',
+			'Larger text',
+			'Automatic size',
+		])
 		expect(await selectedIds(page)).toHaveLength(1)
 		await page.context().close()
 	})
@@ -1696,8 +1710,10 @@ test.describe('An avatar has an optional name under its disc', () => {
 		await field.fill('12')
 		await field.press('Enter')
 		await expect.poll(() => fontSizeOf(page, 'V')).toBe(12)
+		// The avatar keeps the size it was seeded with.
 		const v = await readShape(page, 'V')
-		expect([v.fontSize, v.w, v.h]).toEqual([12, 20, 20])
+		const seeded = avatar('V', 400, 300, { text: 'Alice' })
+		expect([v.fontSize, v.w, v.h]).toEqual([12, seeded.w, seeded.h])
 		// One line, centred under the disc.
 		const letters = await letterBox(page, 'V')
 		const disc = await screenBox(page, 'V')

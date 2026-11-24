@@ -113,7 +113,14 @@ test.describe('Selecting one Crew, Forum or Turf shows its toolbar', () => {
 		const ids = await toolbar(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids).toEqual(['shape-icon-color', 'text-font', 'text-color'])
+		expect(ids).toEqual([
+			'shape-icon-color',
+			'text-font',
+			'text-color',
+			'text-size-minus',
+			'text-size-plus',
+			'text-size-auto',
+		])
 		await expectAbove(page, 'C')
 	})
 
@@ -147,6 +154,9 @@ test.describe('Selecting one Crew, Forum or Turf shows its toolbar', () => {
 			'shape-icon-color',
 			'text-font',
 			'text-color',
+			'text-size-minus',
+			'text-size-plus',
+			'text-size-auto',
 		])
 		await expectAbove(page, 'T')
 	})
@@ -195,8 +205,9 @@ test.describe('Selecting one Crew, Forum or Turf shows its toolbar', () => {
 			shapes: [{ id: 'C', kind: 'crewPlatform', x: 300, y: 300, w: 452, h: 44 }],
 		})
 		await select(page, 'C')
+		// The three sub-menus and the three buttons of the text size control (change text-size).
 		const buttons = toolbar(page).locator('button')
-		await expect(buttons).toHaveCount(3)
+		await expect(buttons).toHaveCount(6)
 		for (let i = 0; i < (await buttons.count()); i++) {
 			const one = buttons.nth(i)
 			const label = (await one.getAttribute('aria-label'))?.trim()
@@ -1075,7 +1086,16 @@ test.describe('The shape toolbar holds the reset text position button', () => {
 		const ids = await toolbar(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids).toEqual(['shape-icon-color', 'text-font', 'text-color', 'reset-text-box'])
+		// The reset button follows the text color and the text size control (change text-size).
+		expect(ids).toEqual([
+			'shape-icon-color',
+			'text-font',
+			'text-color',
+			'text-size-minus',
+			'text-size-plus',
+			'text-size-auto',
+			'reset-text-box',
+		])
 	})
 
 	test('The reset button is shown only with a text box', async ({ page }) => {
