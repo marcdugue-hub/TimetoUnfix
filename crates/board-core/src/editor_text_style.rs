@@ -21,7 +21,7 @@ impl Editor {
             after.font = font.filter(|key| !key.is_empty());
             if min_height.is_finite() && min_height > 0.0 && text_grows(&before.kind) {
                 after.h = if exact_text(&before.kind, before.text_fit) {
-                    min_height.max(one_line(&before.kind))
+                    min_height.max(one_line(before))
                 } else {
                     before.h.max(min_height)
                 };

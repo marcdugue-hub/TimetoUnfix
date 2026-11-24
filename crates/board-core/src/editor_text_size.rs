@@ -5,12 +5,14 @@
 
 use board_model::{clamp_text_size, definition};
 
+use super::text_edit::{exact_text, one_line, text_grows};
 use super::{Editor, Gesture};
 use crate::history::{Entry, Op};
 use crate::input::TextSizeChange;
 
 impl Editor {
-    /// Gives the selected element that carries text its imposed size (`None` is Auto). One
+    /// Gives the selected element that carries text its imposed size (`None` is Auto), with the
+    /// height the page measured at that size for a kind whose text grows its shape. One
     /// history entry; nothing during a gesture, for an id that is not selected, for a kind with
     /// no text, for a size that is not a finite number, or when nothing changes.
     pub(super) fn set_text_size(&mut self, changes: &[TextSizeChange]) {
@@ -40,6 +42,18 @@ impl Editor {
             }
             let mut after = before.clone();
             after.font_size = size;
+            // The height rule of the font (design D3): an auto free text takes the height the
+            // page measured at the size, one line of that size at least; a Post-it and a fitted
+            // free text only grow.
+            let measured = change.min_height.is_finite() && change.min_height > 0.0;
+            if text_grows(&before.kind) {
+                if exact_text(&before.kind, before.text_fit) {
+                    let min = if measured { change.min_height } else { 0.0 };
+                    after.h = min.max(one_line(&after));
+                } else if measured {
+                    after.h = before.h.max(change.min_height);
+                }
+            }
             if after != before {
                 ops.push(Op::Modify { before, after });
             }
