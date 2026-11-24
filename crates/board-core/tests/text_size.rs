@@ -23,6 +23,9 @@ fn world() -> Editor {
     crew.vertical_align = Some(board_model::VerticalAlign::Bottom);
     let mut note = shape("P", "postIt", None, (800.0, 100.0, 200.0, 200.0));
     note.text = Some("**Plan**".to_owned());
+    let mut fitted = shape("F", "text", None, (100.0, 300.0, 200.0, 100.0));
+    fitted.text_fit = true;
+    fitted.text = Some("Plan".to_owned());
     editor_free(vec![
         shape(
             "A",
@@ -35,6 +38,7 @@ fn world() -> Editor {
         shape("Q", "postIt", None, (800.0, 600.0, 200.0, 200.0)),
         shape("X", "text", None, (100.0, 100.0, 200.0, 20.8)),
         shape("I", "image", None, (100.0, 600.0, 100.0, 100.0)),
+        fitted,
     ])
 }
 
@@ -209,4 +213,111 @@ fn the_current_size_is_no_step() {
     set(&mut e, vec![change("P", Some(24.2), 0.0)]);
     set(&mut e, vec![]);
     assert_eq!(e.undo_count(), steps);
+}
+
+// ---------------------------------------------------------------- the heights
+
+fn h(e: &Editor, id: &str) -> f64 {
+    get(e, id).h
+}
+
+/// An imposed text size replaces the fit of a Post-it › Typing 24 on a Post-it imposes 24 and the
+/// Post-it grows.
+#[test]
+fn typing_24_on_a_post_it_imposes_24_and_the_post_it_grows() {
+    let mut e = world();
+    select(&mut e, "P");
+    let steps = e.undo_count();
+    set(&mut e, vec![change("P", Some(24.0), 320.0)]);
+    assert_eq!(size(&e, "P"), Some(24));
+    assert_eq!(h(&e, "P"), 320.0);
+    assert_eq!(get(&e, "P").y, 100.0, "the top is kept");
+    assert_eq!(e.undo_count(), steps + 1);
+}
+
+/// An imposed text size replaces the fit of a Post-it › A smaller size does not shrink the
+/// Post-it.
+#[test]
+fn a_smaller_size_does_not_shrink_the_post_it() {
+    let mut e = world();
+    select(&mut e, "P");
+    set(&mut e, vec![change("P", Some(24.0), 320.0)]);
+    set(&mut e, vec![change("P", Some(10.0), 40.0)]);
+    assert_eq!(size(&e, "P"), Some(10));
+    assert_eq!(h(&e, "P"), 320.0);
+}
+
+/// An imposed text size replaces the fit of a Post-it › Undo of a size gives back the height.
+#[test]
+fn undo_of_a_size_gives_back_the_height() {
+    let mut e = world();
+    select(&mut e, "P");
+    set(&mut e, vec![change("P", Some(24.0), 320.0)]);
+    undo(&mut e);
+    assert_eq!(size(&e, "P"), None);
+    assert_eq!(h(&e, "P"), 200.0);
+    redo(&mut e);
+    assert_eq!(h(&e, "P"), 320.0);
+}
+
+/// An imposed text size replaces the size of both modes of a free text › An auto free text at an
+/// imposed size follows its text.
+#[test]
+fn an_auto_free_text_at_an_imposed_size_follows_its_text() {
+    let mut e = world();
+    select(&mut e, "X");
+    set(&mut e, vec![change("X", Some(30.0), 39.0)]);
+    assert_eq!(size(&e, "X"), Some(30));
+    assert_eq!(h(&e, "X"), 39.0);
+}
+
+/// An imposed text size replaces the size of both modes of a free text › An auto free text grows
+/// and shrinks with its imposed size.
+#[test]
+fn an_auto_free_text_grows_and_shrinks_with_its_imposed_size() {
+    let mut e = world();
+    select(&mut e, "X");
+    // With no measure, the floor is one line at the size: 1.3 times 10.
+    set(&mut e, vec![change("X", Some(10.0), 0.0)]);
+    assert!((h(&e, "X") - 13.0).abs() < 1e-9, "{}", h(&e, "X"));
+    set(&mut e, vec![change("X", Some(40.0), 52.0)]);
+    assert_eq!(h(&e, "X"), 52.0);
+    set(&mut e, vec![change("X", Some(10.0), 13.0)]);
+    assert!((h(&e, "X") - 13.0).abs() < 1e-9, "{}", h(&e, "X"));
+}
+
+/// An imposed text size replaces the size of both modes of a free text › A fitted free text grows
+/// when its imposed size does not fit.
+#[test]
+fn a_fitted_free_text_grows_when_its_imposed_size_does_not_fit() {
+    let mut e = world();
+    select(&mut e, "F");
+    set(&mut e, vec![change("F", Some(40.0), 150.0)]);
+    assert_eq!(h(&e, "F"), 150.0);
+    assert_eq!(get(&e, "F").y, 300.0, "the top is kept");
+}
+
+/// An imposed text size replaces the size of both modes of a free text › A fitted free text does
+/// not shrink with a smaller size.
+#[test]
+fn a_fitted_free_text_does_not_shrink_with_a_smaller_size() {
+    let mut e = world();
+    select(&mut e, "F");
+    set(&mut e, vec![change("F", Some(40.0), 150.0)]);
+    set(&mut e, vec![change("F", Some(8.0), 20.0)]);
+    assert_eq!(size(&e, "F"), Some(8));
+    assert_eq!(h(&e, "F"), 150.0);
+}
+
+/// An imposed text size replaces the size of both modes of a free text › Auto gives an auto free
+/// text its 16 back.
+#[test]
+fn auto_gives_an_auto_free_text_its_16_back() {
+    let mut e = world();
+    select(&mut e, "X");
+    set(&mut e, vec![change("X", Some(30.0), 39.0)]);
+    assert_eq!(h(&e, "X"), 39.0);
+    set(&mut e, vec![change("X", None, 20.8)]);
+    assert_eq!(size(&e, "X"), None);
+    assert_eq!(h(&e, "X"), 20.8);
 }
