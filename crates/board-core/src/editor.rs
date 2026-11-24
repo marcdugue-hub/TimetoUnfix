@@ -719,6 +719,7 @@ impl Editor {
             } => self.set_font(font, min_height),
             Input::SetTextColor { color, slot, .. } => self.set_text_color(color, slot),
             Input::SetVerticalAlign { value, .. } => self.set_vertical_align(value),
+            Input::SetTextSize { changes, .. } => self.set_text_size(&changes),
             Input::EditSelection { .. } => {
                 if matches!(self.gesture, Gesture::Idle) {
                     self.open_selected();
@@ -1979,6 +1980,9 @@ mod icon;
 
 #[path = "editor_text_style.rs"]
 mod text_style;
+
+#[path = "editor_text_size.rs"]
+mod text_size;
 
 #[path = "editor_text_box.rs"]
 mod text_box_edit;

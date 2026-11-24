@@ -91,6 +91,19 @@ pub struct TextMin {
     pub min_height: f64,
 }
 
+/// The text size one element takes (change `text-size`, design D2): the target size the page
+/// computed (`None` is Auto) and the height it measured for the text at that size.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct TextSizeChange {
+    pub id: ShapeId,
+    #[serde(default)]
+    pub size: Option<f64>,
+    #[serde(default)]
+    pub min_height: f64,
+}
+
 /// One picture to place (image-import, design D4): the asset it shows, already in the session, and
 /// the natural size of the picture in document units. The core reduces it to the longer side the
 /// definition of the image says.
@@ -384,6 +397,13 @@ pub enum Input {
     /// text is open, like `SetFont`.
     #[serde(rename_all = "camelCase")]
     SetVerticalAlign { value: VerticalAlign, t: f64 },
+    /// The imposed text size of the selected elements that carry text (spec `text-style`, change
+    /// `text-size`, design D2): one change per element. One history entry.
+    #[serde(rename_all = "camelCase")]
+    SetTextSize {
+        changes: Vec<TextSizeChange>,
+        t: f64,
+    },
     /// The marker button of the Base toolbar, first state (spec `base-marker`, design D6): sets the
     /// size of the only selected Base to 64 by 64 around its centre, where it is a marker. One
     /// history entry, with the place in the paint order and the parent it takes then; nothing for a

@@ -44,7 +44,7 @@ pub use editor::Editor;
 pub use geometry::Pt;
 pub use input::{
     ComposeCommand, ConnectorStyleChange, ImageItem, Input, Mods, StackCommand, StyleChange,
-    TextMin,
+    TextMin, TextSizeChange,
 };
 pub use legend::LegendRow;
 pub use richtext::RichText;
