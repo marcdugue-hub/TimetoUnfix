@@ -101,6 +101,7 @@ import {
 	WORLD,
 	watchClipboard,
 	wheel,
+	words,
 } from './helpers'
 import { readDocumentColors, setDocumentColors } from './helpers/document-colors'
 
@@ -3881,5 +3882,137 @@ test.describe('Changing the background color of a page is one undo step', () => 
 		const [, second] = await pageIds(page)
 		expect(await currentPage(page)).toBe(second)
 		await expect.poll(() => boardBackground(page)).toBe('#d6edfe')
+	})
+})
+
+test.describe('Changing the text size is one undo step', () => {
+	const sizeOf = async (page: import('@playwright/test').Page, id = 'P') =>
+		(await readShape(page, id)).fontSize
+	const field = (page: import('@playwright/test').Page) => page.getByTestId('text-size-input')
+
+	/** A Post-it P with a text and a size, selected. */
+	async function note(page: import('@playwright/test').Page, fontSize?: number, text = 'Plan') {
+		const p = postIt('P', 300, 200, 200, 200, text)
+		await seed(page, { shapes: [fontSize === undefined ? p : { ...p, fontSize }] })
+		await click(page, { x: 400, y: 300 })
+		expect(await selectedIds(page)).toEqual(['P'])
+	}
+
+	/** Types a size and presses Enter, then gives the focus back to the board. */
+	async function typeSize(page: import('@playwright/test').Page, value: string) {
+		await field(page).fill(value)
+		await field(page).press('Enter')
+		await field(page).blur()
+	}
+
+	test('Undo and redo of a typed size', async ({ page }) => {
+		await note(page)
+		const before = await readHistory(page)
+		await typeSize(page, '24')
+		await expect.poll(() => sizeOf(page)).toBe(24)
+		expect((await readHistory(page)).undo).toBe(before.undo + 1)
+		await undo(page)
+		await expect.poll(() => sizeOf(page)).toBeUndefined()
+		await redo(page)
+		await expect.poll(() => sizeOf(page)).toBe(24)
+	})
+
+	test('Each press on plus is one step', async ({ page }) => {
+		await note(page, 24)
+		const before = await readHistory(page)
+		await page.getByTestId('text-size-plus').click()
+		await page.getByTestId('text-size-plus').click()
+		await expect.poll(() => sizeOf(page)).toBe(26)
+		expect((await readHistory(page)).undo).toBe(before.undo + 2)
+		await undo(page)
+		await expect.poll(() => sizeOf(page)).toBe(25)
+		await undo(page)
+		await expect.poll(() => sizeOf(page)).toBe(24)
+	})
+
+	test('Undo and redo of minus', async ({ page }) => {
+		await note(page, 24)
+		await page.getByTestId('text-size-minus').click()
+		await expect.poll(() => sizeOf(page)).toBe(23)
+		await undo(page)
+		await expect.poll(() => sizeOf(page)).toBe(24)
+		await redo(page)
+		await expect.poll(() => sizeOf(page)).toBe(23)
+	})
+
+	test('Undo and redo of Auto', async ({ page }) => {
+		await note(page, 24)
+		await page.getByTestId('text-size-auto').click()
+		await expect.poll(() => sizeOf(page)).toBeUndefined()
+		await undo(page)
+		await expect.poll(() => sizeOf(page)).toBe(24)
+		await redo(page)
+		await expect.poll(() => sizeOf(page)).toBeUndefined()
+	})
+
+	test('Undo of a size on a multi-selection restores every element', async ({ page }) => {
+		await seed(page, {
+			shapes: [postIt('P', 100, 300, 200, 200, 'One'), postIt('Q', 400, 300, 200, 200, 'Two')],
+		})
+		await click(page, { x: 200, y: 400 })
+		await click(page, { x: 500, y: 400 }, { shift: true })
+		const palette = page.getByTestId('composition-palette')
+		await palette.getByTestId('text-size-input').fill('20')
+		await palette.getByTestId('text-size-input').press('Enter')
+		await palette.getByTestId('text-size-input').blur()
+		await expect.poll(() => sizeOf(page, 'Q')).toBe(20)
+		await undo(page)
+		await expect.poll(() => sizeOf(page, 'P')).toBeUndefined()
+		expect(await sizeOf(page, 'Q')).toBeUndefined()
+		await redo(page)
+		await expect.poll(() => sizeOf(page, 'P')).toBe(20)
+		expect(await sizeOf(page, 'Q')).toBe(20)
+	})
+
+	test('Undo of a size gives back the height of a grown Post-it', async ({ page }) => {
+		await note(page, undefined, words(40))
+		await typeSize(page, '24')
+		await expect.poll(async () => (await readShape(page, 'P')).h).toBeGreaterThan(200)
+		await undo(page)
+		await expect.poll(async () => (await readShape(page, 'P')).h).toBe(200)
+		expect(await sizeOf(page)).toBeUndefined()
+	})
+
+	test('The current size is no step', async ({ page }) => {
+		await note(page, 24)
+		const before = await readHistory(page)
+		await typeSize(page, '24')
+		expect(await sizeOf(page)).toBe(24)
+		expect(await readHistory(page)).toEqual(before)
+	})
+
+	test('Escape in the size field is no step', async ({ page }) => {
+		await note(page, 24)
+		const before = await readHistory(page)
+		await field(page).fill('40')
+		await field(page).press('Escape')
+		await field(page).blur()
+		expect(await sizeOf(page)).toBe(24)
+		expect(await readHistory(page)).toEqual(before)
+	})
+
+	test('A size change during an edit session is its own step', async ({ page }) => {
+		await note(page, 24)
+		const at = await toScreen(page, { x: 400, y: 300 })
+		await page.mouse.dblclick(at.x, at.y)
+		await expect.poll(() => editingId(page)).toBe('P')
+		await page.keyboard.press('End')
+		await page.keyboard.type('s')
+		await page.getByTestId('text-toolbar').getByTestId('text-size-plus').click()
+		await expect.poll(() => sizeOf(page)).toBe(25)
+		await page.keyboard.press('Escape')
+		await expect.poll(() => editingId(page)).toBeNull()
+		expect((await readShape(page, 'P')).text).toBe('Plans')
+		// The text of the session, then the size: two steps.
+		await undo(page)
+		await expect.poll(async () => (await readShape(page, 'P')).text).toBe('Plan')
+		expect(await sizeOf(page)).toBe(25)
+		await undo(page)
+		await expect.poll(() => sizeOf(page)).toBe(24)
 	})
 })
