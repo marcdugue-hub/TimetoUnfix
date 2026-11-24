@@ -770,6 +770,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onCommand={(command) => gateway.current?.compose(command)}
 						onGroup={() => gateway.current?.groupSelection()}
 						onUngroup={() => gateway.current?.ungroupSelection()}
+						onTextSize={(gesture) => gateway.current?.setTextSize(gesture)}
 					/>
 				)}
 				{shapeStyle && (

@@ -320,6 +320,12 @@ export interface CompositionSession {
 	anchor: { x: number; y: number; w: number; h: number }
 	units: number
 	groups: number
+	/**
+	 * What the text size control shows for the selected elements that carry text, or `null` when
+	 * the palette holds no control: fewer than two units, or no element with text (change
+	 * `text-size`).
+	 */
+	textSize: ShownTextSize | null
 }
 
 /**
@@ -2767,9 +2773,15 @@ export class BoardGateway {
 			w: (right - left) * c.zoom,
 			h: (bottom - top) * c.zoom,
 		}
+		const ids = selection.map((o) => o.id)
+		const textSize =
+			units >= 2 && this.textSizeItems(ids).length > 0 ? this.textSizeShown(ids) : null
 		const last = this.lastComposition
 		if (
 			last &&
+			(last.textSize === null
+				? textSize === null
+				: textSize !== null && sameShownSize(last.textSize, textSize)) &&
 			last.anchor.x === anchor.x &&
 			last.anchor.y === anchor.y &&
 			last.anchor.w === anchor.w &&
@@ -2778,7 +2790,7 @@ export class BoardGateway {
 			last.groups === groups
 		)
 			return last
-		this.lastComposition = { anchor, units, groups }
+		this.lastComposition = { anchor, units, groups, textSize }
 		return this.lastComposition
 	}
 
