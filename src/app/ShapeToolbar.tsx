@@ -14,6 +14,8 @@ import { ColorPalette, type DocumentSwatch, NO_DOCUMENT_COLORS } from './ColorPa
 import { WHITE } from './colors'
 import { FontPalette } from './FontPalette'
 import { IconButton, UiIcon } from './IconButton'
+import type { TextSizeGesture } from './text/size'
+import { TextSizeControl } from './text/TextSizeControl'
 import { clearOfZoomCluster } from './zoom'
 
 interface Props {
@@ -29,6 +31,8 @@ interface Props {
 	onFont: (font: string | undefined) => void
 	/** The text colour, with the slot of the document colours it was chosen from. */
 	onTextColor: (color: string | undefined, slot?: number) => void
+	/** A gesture of the text size control (change `text-size`). */
+	onTextSize: (gesture: TextSizeGesture) => void
 	onResetTextBox: () => void
 }
 
@@ -134,6 +138,7 @@ export function ShapeToolbar({
 	onIconFill,
 	onFont,
 	onTextColor,
+	onTextSize,
 	onResetTextBox,
 }: Props) {
 	const { anchor } = session
@@ -259,6 +264,7 @@ export function ShapeToolbar({
 					onChoose: () => onTextColor(undefined),
 				}}
 			/>
+			<TextSizeControl shown={session.textSize} t={t} onChange={onTextSize} />
 			{session.textBox && (
 				<>
 					<span aria-hidden="true" style={DIVIDER} />

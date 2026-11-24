@@ -170,6 +170,8 @@ export interface AvatarSession {
 	automaticColor: string
 	/** The avatar carries a text box: its toolbar offers the reset button (spec `text-box`). */
 	textBox: boolean
+	/** What the text size control shows (change `text-size`). */
+	textSize: ShownTextSize
 	anchor: { x: number; y: number; w: number; h: number }
 }
 
@@ -197,6 +199,8 @@ export interface BaseSession {
 	marker: boolean
 	/** The command the marker button offers, or nothing when it is not shown (design D6). */
 	markerCommand: BaseMarkerCommand | undefined
+	/** What the text size control shows (change `text-size`). */
+	textSize: ShownTextSize
 	anchor: { x: number; y: number; w: number; h: number }
 }
 
@@ -248,6 +252,8 @@ export interface ShapeSession {
 	automaticColor: string
 	/** The shape carries a text box: its toolbar offers the reset button (spec `text-box`). */
 	textBox: boolean
+	/** What the text size control shows (change `text-size`). */
+	textSize: ShownTextSize
 	anchor: { x: number; y: number; w: number; h: number }
 }
 
@@ -2349,10 +2355,12 @@ export class BoardGateway {
 		const textBox = data?.textBox !== undefined
 		const automaticColor = this.definitions.find((d) => d.key === o.kind)?.text?.color ?? '#000000'
 		const anchor = screenAnchor(o, c)
+		const textSize = this.textSizeShown([o.id])
 		const last = this.lastAvatar
 		if (
 			last &&
 			last.id === o.id &&
+			sameShownSize(last.textSize, textSize) &&
 			last.face === face &&
 			last.lead === lead &&
 			last.font === font &&
@@ -2368,6 +2376,7 @@ export class BoardGateway {
 			return last
 		this.lastAvatar = {
 			id: o.id,
+			textSize,
 			face,
 			lead,
 			font,
@@ -2416,10 +2425,12 @@ export class BoardGateway {
 		const markerCommand = delta.baseMarker
 		const automaticColor = def?.text?.color ?? '#000000'
 		const anchor = screenAnchor(o, c)
+		const textSize = this.textSizeShown([o.id])
 		const last = this.lastBase
 		if (
 			last &&
 			last.id === o.id &&
+			sameShownSize(last.textSize, textSize) &&
 			last.kind === kind &&
 			last.fill === fill &&
 			last.iconFill === iconFill &&
@@ -2439,6 +2450,7 @@ export class BoardGateway {
 			return last
 		this.lastBase = {
 			id: o.id,
+			textSize,
 			kind,
 			fill,
 			iconFill,
@@ -2602,10 +2614,12 @@ export class BoardGateway {
 		const textBox = data?.textBox !== undefined
 		const automaticColor = def?.text?.color ?? '#000000'
 		const anchor = screenAnchor(o, c)
+		const textSize = this.textSizeShown([o.id])
 		const last = this.lastShape
 		if (
 			last &&
 			last.id === o.id &&
+			sameShownSize(last.textSize, textSize) &&
 			last.kind === kind &&
 			last.iconFill === iconFill &&
 			last.iconFillSlot === iconFillSlot &&
@@ -2622,6 +2636,7 @@ export class BoardGateway {
 			return last
 		this.lastShape = {
 			id: o.id,
+			textSize,
 			kind,
 			iconFill,
 			iconFillSlot,

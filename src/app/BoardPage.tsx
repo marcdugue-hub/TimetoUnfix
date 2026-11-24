@@ -668,6 +668,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onDelete={() => gateway.current?.deleteSelection()}
 						onFont={(font) => gateway.current?.setFont(font)}
 						onTextColor={(color, slot) => gateway.current?.setTextColor(color, slot)}
+						onTextSize={(gesture) => gateway.current?.setTextSize(gesture)}
 						onResetTextBox={() => gateway.current?.resetTextBox()}
 					/>
 				)}
@@ -711,6 +712,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onIconFill={(fill, slot) => gateway.current?.setIconFill(fill, slot)}
 						onFont={(font) => gateway.current?.setFont(font)}
 						onTextColor={(color, slot) => gateway.current?.setTextColor(color, slot)}
+						onTextSize={(gesture) => gateway.current?.setTextSize(gesture)}
 						onMarker={() =>
 							base.markerCommand === 'enlarge'
 								? gateway.current?.enlargeBase()
@@ -756,6 +758,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onIconFill={(fill, slot) => gateway.current?.setIconFill(fill, slot)}
 						onFont={(font) => gateway.current?.setFont(font)}
 						onTextColor={(color, slot) => gateway.current?.setTextColor(color, slot)}
+						onTextSize={(gesture) => gateway.current?.setTextSize(gesture)}
 						onResetTextBox={() => gateway.current?.resetTextBox()}
 					/>
 				)}
