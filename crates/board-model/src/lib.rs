@@ -404,7 +404,15 @@ pub struct Shape {
     )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub color_refs: Option<ColorRefs>,
+    /// The imposed text size of the shape (spec `text-style`, change `text-size`, design D1).
+    #[serde(default)]
+    pub font_size: Option<u16>,
 }
+
+/// The smallest imposed text size (spec `text-style`, change `text-size`).
+pub const TEXT_SIZE_MIN: u16 = 6;
+/// The largest imposed text size (spec `text-style`, change `text-size`).
+pub const TEXT_SIZE_MAX: u16 = 200;
 
 /// The number of slots of the document colours (spec `document-properties`).
 pub const DOCUMENT_COLOR_SLOTS: u8 = 6;
@@ -1499,6 +1507,7 @@ mod tests {
             asset: None,
             text_fit: false,
             color_refs: None,
+            font_size: None,
             name: None,
             group: None,
         }
