@@ -4323,3 +4323,78 @@ test.describe('The background color of a page travels in the file', () => {
 		expect(readTtufx(first.bytes).document.pages?.[1]?.backgroundRef).toBe(2)
 	})
 })
+
+test.describe('The text size of an element travels in the file', () => {
+	test.beforeEach(async ({ page }) => {
+		await fresh(page)
+	})
+
+	test('A text size survives a save and an open', async ({ page }) => {
+		await seed(page, { shapes: [{ ...postIt('P', 100, 100, 200, 200, 'Plan'), fontSize: 24 }] })
+		const saved = await saveFile(page)
+		expect(readTtufx(saved.bytes).document.shapes[0]?.fontSize).toBe(24)
+		const opened = await openFile(page, saved.bytes)
+		expect((await readShape(opened, 'P')).fontSize).toBe(24)
+		expect(await fontSizeOf(opened, 'P')).toBe(24)
+	})
+
+	test('An element with no size writes no field', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200, 'Plan')] })
+		const saved = await saveFile(page)
+		const json = JSON.stringify(readTtufx(saved.bytes).document)
+		expect(json).not.toContain('fontSize')
+	})
+
+	test('Auto removes the size field', async ({ page }) => {
+		await seed(page, { shapes: [{ ...postIt('P', 100, 100, 200, 200, 'Plan'), fontSize: 24 }] })
+		await click(page, { x: 200, y: 200 })
+		await page.getByTestId('text-size-auto').click()
+		await expect.poll(async () => (await readShape(page, 'P')).fontSize).toBeUndefined()
+		const saved = await saveFile(page)
+		expect(JSON.stringify(readTtufx(saved.bytes).document)).not.toContain('fontSize')
+	})
+
+	test('A size out of the bounds is brought back on open', async ({ page }) => {
+		const file = buildTtufx({
+			document: {
+				shapes: [
+					{ ...postIt('P', 100, 100, 200, 200, 'Plan'), fontSize: 500 },
+					{ ...postIt('Q', 400, 100, 200, 200, 'Plan'), fontSize: 2 },
+					{ ...postIt('R', 700, 100, 200, 200, 'Plan'), fontSize: 12.6 },
+				],
+			},
+		})
+		const opened = await openFile(page, file)
+		expect((await readShape(opened, 'P')).fontSize).toBe(200)
+		expect((await readShape(opened, 'Q')).fontSize).toBe(6)
+		expect((await readShape(opened, 'R')).fontSize).toBe(13)
+	})
+
+	test('A size that is not a number is read as none', async ({ page }) => {
+		const file = buildTtufx({
+			document: {
+				shapes: [
+					{ ...postIt('P', 100, 100, 200, 200, 'Plan'), fontSize: 'big' as unknown as number },
+				],
+			},
+		})
+		const opened = await openFile(page, file)
+		expect((await readShape(opened, 'P')).fontSize).toBeUndefined()
+		expect((await readShape(opened, 'P')).text).toBe('Plan')
+	})
+
+	test('An older file opens with no size', async ({ page }) => {
+		const file = buildTtufx({ document: { shapes: [postIt('P', 100, 100, 200, 200, 'Plan')] } })
+		const opened = await openFile(page, file)
+		expect((await readShape(opened, 'P')).fontSize).toBeUndefined()
+		expect(await fontSizeOf(opened, 'P')).toBeGreaterThan(8)
+	})
+
+	test('Saving a text size is repeatable', async ({ page }) => {
+		await seed(page, { shapes: [{ ...postIt('P', 100, 100, 200, 200, 'Plan'), fontSize: 24 }] })
+		const first = await saveFile(page)
+		const second = await saveFile(page)
+		expect(readTtufx(second.bytes).document).toEqual(readTtufx(first.bytes).document)
+		expect(second.bytes).toEqual(first.bytes)
+	})
+})

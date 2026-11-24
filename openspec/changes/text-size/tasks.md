@@ -78,8 +78,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 15. File and clipboard through the UI (document-file, text-style)
 
-- [ ] 15.1 Write the Playwright tests: in `e2e/document-file.spec.ts`, `The text size of an element travels in the file › A text size survives a save and an open`, `› An element with no size writes no field`, `› Auto removes the size field`, `› A size out of the bounds is brought back on open`, `› A size that is not a number is read as none`, `› An older file opens with no size`, `› Saving a text size is repeatable` (`e2e/helpers/files.ts`); in `e2e/clipboard.spec.ts`, `The text size travels with its element › Copy and paste keep the size`, `› Duplicate keeps the size`, `› A pasted element with no size holds none`. Run `npx playwright test e2e/document-file.spec.ts e2e/clipboard.spec.ts --project=chromium -g "size"`; expected: they pass after groups 1 to 10 (`Red: n/a (...)`); a failure is fixed in 15.2.
-- [ ] 15.2 Implement whatever 15.1 shows missing. Verify the command of 15.1.
+- [x] 15.1 Write the Playwright tests: in `e2e/document-file.spec.ts`, `The text size of an element travels in the file › A text size survives a save and an open`, `› An element with no size writes no field`, `› Auto removes the size field`, `› A size out of the bounds is brought back on open`, `› A size that is not a number is read as none`, `› An older file opens with no size`, `› Saving a text size is repeatable` (`e2e/helpers/files.ts`); in `e2e/clipboard.spec.ts`, `The text size travels with its element › Copy and paste keep the size`, `› Duplicate keeps the size`, `› A pasted element with no size holds none`. Run `npx playwright test e2e/document-file.spec.ts e2e/clipboard.spec.ts --project=chromium -g "size"`; expected: they pass after groups 1 to 10 (`Red: n/a (...)`); a failure is fixed in 15.2.
+- [x] 15.2 Implement whatever 15.1 shows missing. Verify the command of 15.1.
 
 ## 16. Export (export: "An imposed text size is exported as drawn")
 
