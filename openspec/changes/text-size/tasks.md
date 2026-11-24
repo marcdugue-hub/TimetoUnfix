@@ -88,8 +88,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 17. i18n (i18n: "The text size control is named in both languages")
 
-- [ ] 17.1 Write the failing tests: Vitest in the dictionary tests of `src/i18n/` (the four keys in fr and en, the French "Taille du texte"); Playwright in `e2e/i18n.spec.ts`, `The text size control is named in both languages › The size control is named in French`, `› The size control follows the language`. Run `npx vitest run src/i18n && npx playwright test e2e/i18n.spec.ts --project=chromium -g "size control"`; expected failure: the missing keys (assertion), the English names under French.
-- [ ] 17.2 Implement the keys in `src/i18n/fr.ts` and `src/i18n/en.ts` and their use in `TextSizeControl`. Verify the command of 17.1.
+- [x] 17.1 Write the failing tests: Vitest in the dictionary tests of `src/i18n/` (the four keys in fr and en, the French "Taille du texte"); Playwright in `e2e/i18n.spec.ts`, `The text size control is named in both languages › The size control is named in French`, `› The size control follows the language`. Run `npx vitest run src/i18n && npx playwright test e2e/i18n.spec.ts --project=chromium -g "size control"`; expected failure: the missing keys (assertion), the English names under French.
+- [x] 17.2 Implement the keys in `src/i18n/fr.ts` and `src/i18n/en.ts` and their use in `TextSizeControl`. Verify the command of 17.1.
 
 ## 18. Decision record and full checks
 
