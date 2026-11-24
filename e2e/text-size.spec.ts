@@ -347,3 +347,28 @@ test.describe('The text size is chosen with minus, a field, plus and Auto', () =
 		expect(((await control(page).textContent()) ?? '').trim()).toBe('')
 	})
 })
+
+test.describe('The text size is chosen with minus, a field, plus and Auto', () => {
+	test('Typing a size imposes it', async ({ page }) => {
+		await seed(page, { shapes: crewWorld('Ops') })
+		await click(page, { x: 300, y: 222 })
+		expect(await selectedIds(page)).toEqual(['C'])
+		const input = page.getByTestId('shape-toolbar').getByTestId('text-size-input')
+		await input.fill('20')
+		await input.press('Enter')
+		await expect.poll(() => fontSizeOf(page, 'C')).toBe(20)
+		expect((await readShape(page, 'C')).fontSize).toBe(20)
+		expect(await selectedIds(page)).toEqual(['C'])
+		await expect(input).toHaveValue('20')
+	})
+
+	test('A press on the control keeps the selection', async ({ page }) => {
+		await seed(page, { shapes: crewWorld('Ops') })
+		await click(page, { x: 300, y: 222 })
+		expect(await selectedIds(page)).toEqual(['C'])
+		await page.getByTestId('shape-toolbar').getByTestId('text-size-plus').click()
+		await expect.poll(async () => (await readShape(page, 'C')).fontSize).toBe(15)
+		expect(await selectedIds(page)).toEqual(['C'])
+		await expect(page.getByTestId('shape-toolbar')).toBeVisible()
+	})
+})

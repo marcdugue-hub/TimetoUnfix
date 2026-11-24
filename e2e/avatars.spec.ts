@@ -877,6 +877,10 @@ test.describe('Selecting one avatar shows its toolbar', () => {
 		'avatar-delete',
 		'text-font',
 		'text-color',
+		// The text size control (change text-size).
+		'text-size-minus',
+		'text-size-plus',
+		'text-size-auto',
 	]
 
 	test('The toolbar appears on selection', async ({ page }) => {
@@ -1664,5 +1668,47 @@ test.describe('An avatar has an optional name under its disc', () => {
 		expect(letters.w).toBeGreaterThan(field.w)
 		expect(letters.x).toBeLessThan(field.x)
 		expect(letters.x + letters.w).toBeGreaterThan(field.x + field.w)
+	})
+})
+
+test.describe('Selecting one avatar shows its toolbar', () => {
+	test('The toolbar holds the text size control', async ({ page }) => {
+		await seedAvatars(page, avatar('V', 400, 300, { text: 'Alice' }))
+		await selectByClick(page, 'V')
+		const bar = page.getByTestId('avatar-toolbar')
+		await expect(bar.getByTestId('text-size')).toBeVisible()
+		const order = await bar.evaluate((el) =>
+			Array.from(el.querySelectorAll('[data-testid="text-color"], [data-testid="text-size"]')).map(
+				(n) => n.getAttribute('data-testid'),
+			),
+		)
+		expect(order).toEqual(['text-color', 'text-size'])
+		await expect(bar.getByTestId('text-size-input')).toHaveValue('')
+		await expect(bar.getByTestId('text-size-input')).toHaveAttribute('placeholder', '8')
+	})
+})
+
+test.describe('An avatar has an optional name under its disc', () => {
+	test('An avatar name at 12 is drawn at 12 under the avatar', async ({ page }) => {
+		await seedAvatars(page, avatar('V', 400, 300, { text: 'Alice' }))
+		await selectByClick(page, 'V')
+		const field = page.getByTestId('avatar-toolbar').getByTestId('text-size-input')
+		await field.fill('12')
+		await field.press('Enter')
+		await expect.poll(() => fontSizeOf(page, 'V')).toBe(12)
+		const v = await readShape(page, 'V')
+		expect([v.fontSize, v.w, v.h]).toEqual([12, 20, 20])
+		// One line, centred under the disc.
+		const letters = await letterBox(page, 'V')
+		const disc = await screenBox(page, 'V')
+		if (!letters) throw new Error('no name drawn')
+		expect(letters.h).toBeLessThan(12 * 1.3 * 1.5)
+		expect(letters.y).toBeGreaterThanOrEqual(disc.y + disc.h)
+		expect(Math.abs(letters.x + letters.w / 2 - (disc.x + disc.w / 2))).toBeLessThan(2)
+		// A press on the name selects the avatar.
+		await click(page, { x: 100, y: 100 })
+		expect(await selectedIds(page)).toEqual([])
+		await page.mouse.click(letters.x + letters.w / 2, letters.y + letters.h / 2)
+		expect(await selectedIds(page)).toEqual(['V'])
 	})
 })

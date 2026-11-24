@@ -7,6 +7,7 @@ import {
 	dragShapeBy,
 	editingId,
 	fontFamilyOf,
+	fontSizeOf,
 	make,
 	makeBase,
 	moveTo,
@@ -698,10 +699,18 @@ test.describe('The Base toolbar holds the icon color sub-menu', () => {
 		const ids = await toolbar(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids).toHaveLength(9)
-		// The two text sub-menus come after the icon colour (`text-style`), and the marker button
-		// last (spec `base-marker`).
-		expect(ids.slice(-4)).toEqual(['shape-icon-color', 'text-font', 'text-color', 'base-marker'])
+		expect(ids).toHaveLength(12)
+		// The two text sub-menus come after the icon colour (`text-style`), then the three buttons of
+		// the text size control (`text-size`), and the marker button last (spec `base-marker`).
+		expect(ids.slice(-7)).toEqual([
+			'shape-icon-color',
+			'text-font',
+			'text-color',
+			'text-size-minus',
+			'text-size-plus',
+			'text-size-auto',
+			'base-marker',
+		])
 		expect(ids.indexOf('shape-icon-color')).toBeGreaterThan(ids.indexOf('base-fill'))
 	})
 
@@ -808,8 +817,16 @@ test.describe('The Base toolbar holds the font and the text color sub-menus', ()
 		const ids = await toolbar(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids.slice(-3)).toEqual(['text-font', 'text-color', 'base-marker'])
-		expect(ids.at(-4)).toBe('shape-icon-color')
+		// The text size control follows the text color (spec base-toolbar, change text-size).
+		expect(ids.slice(-6)).toEqual([
+			'text-font',
+			'text-color',
+			'text-size-minus',
+			'text-size-plus',
+			'text-size-auto',
+			'base-marker',
+		])
+		expect(ids.at(-7)).toBe('shape-icon-color')
 	})
 
 	test('Choosing a font changes the label of the Base', async ({ page }) => {
@@ -848,5 +865,29 @@ test.describe('The Base toolbar holds the font and the text color sub-menus', ()
 		expect(after.kind).toBe(before.kind)
 		expect(after.iconFill).toBe(before.iconFill)
 		expect(after.id).toBe(before.id)
+	})
+})
+
+test.describe('The Base toolbar holds the font and the text color sub-menus', () => {
+	test('Choosing a text size changes the label of the Base', async ({ page }) => {
+		await seed(page, {
+			shapes: [shaped('A', 100, 100, 416, 400, { text: 'Payments', fill: '#e8f3ff' })],
+		})
+		await selectBase(page)
+		const field = toolbar(page).getByTestId('text-size-input')
+		await field.fill('24')
+		await field.press('Enter')
+		await expect.poll(() => fontSizeOf(page, 'A')).toBe(24)
+		const a = await readShape(page, 'A')
+		expect([a.kind, a.fill, a.x, a.y, a.w, a.h, a.fontSize]).toEqual([
+			'base',
+			'#e8f3ff',
+			100,
+			100,
+			416,
+			400,
+			24,
+		])
+		expect(await selectedIds(page)).toEqual(['A'])
 	})
 })

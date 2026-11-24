@@ -944,3 +944,21 @@ test.describe('A free text can be created by pasting a text', () => {
 		expect(pasted.parent).toBeUndefined()
 	})
 })
+
+test.describe('The free text toolbar holds the text size control', () => {
+	test('The free text toolbar holds the size control', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 300, 300, { text: 'Plan' })] })
+		await click(page, { x: 400, y: 310 })
+		const bar = page.getByTestId('post-it-toolbar')
+		await expect(bar.getByTestId('text-size')).toBeVisible()
+		await expect(bar.getByTestId('text-size-input')).toHaveAttribute('placeholder', '16')
+		const order = await bar.evaluate((el) =>
+			Array.from(
+				el.querySelectorAll(
+					'[data-testid="text-font"], [data-testid="text-color"], [data-testid="text-size"]',
+				),
+			).map((n) => n.getAttribute('data-testid')),
+		)
+		expect(order).toEqual(['text-font', 'text-color', 'text-size'])
+	})
+})
