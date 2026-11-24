@@ -857,15 +857,24 @@ export class Scene {
 		div.setAttribute('data-text-color', color)
 		// A label is cut at the edge of its area: the box is the area and nothing overflows it. A
 		// plain name (below its shape) is one line with the alignment of its kind, as the editor.
-		const clip = spec.grow ? '' : ';overflow:hidden'
-		const line = spec.plain ? `;white-space:nowrap;text-align:${spec.align}` : ''
+		// At an imposed size nothing is cut: the text is drawn beyond its box, and a plain name is
+		// centred on it, beyond both of its sides (change `text-size`, design D5).
+		const clip = spec.grow || spec.imposed ? '' : ';overflow:hidden'
+		const centred =
+			spec.imposed && spec.align === 'center'
+				? ';display:flex;flex-direction:column;align-items:center'
+				: ''
+		const line = spec.plain ? `;white-space:nowrap;text-align:${spec.align}${centred}` : ''
 		const family = fontFamily(s.font)
 		const face = family === undefined ? '' : `;font-family:${stack}`
 		// The block of lines sits at the top, the middle or the bottom of the area: the choice of
 		// the shape, or the default of the kind, moves the top padding (spec `text-box`, design D3).
 		const align = effectiveVerticalAlign(spec, s.verticalAlign)
 		const top = this.layout.paddingTop(spec, text, area, stack, align)
-		div.style.cssText = `box-sizing:border-box;width:${area.w}px;height:${area.h}px;padding:${top}px ${spec.padding}px ${spec.padding}px;font-size:${size}px;color:${color}${face}${clip}${line}${hidden ? ';visibility:hidden' : ''}`
+		// A padding is never negative: a block that overflows above its frame is moved up by a
+		// margin instead (change `text-size`, design D5).
+		const shift = top < 0 ? `;margin-top:${top}px` : ''
+		div.style.cssText = `box-sizing:border-box;width:${area.w}px;height:${area.h}px;padding:${Math.max(0, top)}px ${spec.padding}px ${spec.padding}px${shift};font-size:${size}px;color:${color}${face}${clip}${line}${hidden ? ';visibility:hidden' : ''}`
 		div.innerHTML = text === '' ? '<p><br></p>' : this.layout.htmlOf(text)
 		object.append(div)
 		return [object]
