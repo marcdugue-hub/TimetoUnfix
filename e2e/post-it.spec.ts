@@ -1021,3 +1021,41 @@ test.describe('A post-it is a free shape', () => {
 		expect(await selectedIds(page)).toEqual(['I'])
 	})
 })
+
+test.describe('The Post-it toolbar holds the text size control', () => {
+	const selectNote = async (page: Page) => {
+		await seed(page, { shapes: [postIt('P', 300, 200, 200, 200, 'Plan')] })
+		await click(page, { x: 400, y: 300 })
+		expect(await selectedIds(page)).toEqual(['P'])
+	}
+
+	test('The Post-it toolbar holds the size control', async ({ page }) => {
+		await selectNote(page)
+		const bar = page.getByTestId('post-it-toolbar')
+		await expect(bar.getByTestId('text-size')).toBeVisible()
+		// Right after the text color button.
+		const order = await bar.evaluate((el) =>
+			Array.from(el.querySelectorAll('[data-testid="text-color"], [data-testid="text-size"]')).map(
+				(n) => n.getAttribute('data-testid'),
+			),
+		)
+		expect(order).toEqual(['text-color', 'text-size'])
+		const ids = await bar
+			.getByTestId('text-size')
+			.locator('[data-testid]')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+		expect(ids).toEqual(['text-size-minus', 'text-size-input', 'text-size-plus', 'text-size-auto'])
+	})
+
+	test('The size control of the Post-it toolbar works with the keyboard', async ({ page }) => {
+		await selectNote(page)
+		await page.getByTestId('text-size-input').fill('30')
+		await page.keyboard.press('Tab')
+		await expect.poll(async () => (await readShape(page, 'P')).fontSize).toBe(30)
+		await expect(page.getByTestId('text-size-plus')).toBeFocused()
+		await page.keyboard.press('Enter')
+		await expect.poll(async () => (await readShape(page, 'P')).fontSize).toBe(31)
+		await page.keyboard.press('Space')
+		await expect.poll(async () => (await readShape(page, 'P')).fontSize).toBe(32)
+	})
+})

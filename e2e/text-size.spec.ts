@@ -12,6 +12,7 @@ import {
 	freeText,
 	openEditor,
 	postIt,
+	readHistory,
 	readShape,
 	rect,
 	seed,
@@ -188,5 +189,155 @@ test.describe('The effective text size of an element follows one rule', () => {
 		expect(await fontSizeOf(page, 'P')).toBe(24)
 		await click(page, { x: 900, y: 600 })
 		expect(await selectedIds(page)).toEqual([])
+	})
+})
+
+const control = (page: Page) => page.getByTestId('text-size')
+const field = (page: Page) => page.getByTestId('text-size-input')
+const minus = (page: Page) => page.getByTestId('text-size-minus')
+const plus = (page: Page) => page.getByTestId('text-size-plus')
+const auto = (page: Page) => page.getByTestId('text-size-auto')
+
+/** Seeds one Post-it P at (300, 200), 200 by 200, with a text and a size, and selects it. */
+async function selectedPostIt(page: Page, text?: string, fontSize?: number): Promise<void> {
+	const p = postIt('P', 300, 200, 200, 200, text)
+	await seed(page, { shapes: [fontSize === undefined ? p : { ...p, fontSize }] })
+	await click(page, { x: 400, y: 300 })
+	expect(await selectedIds(page)).toEqual(['P'])
+	await expect(field(page)).toBeVisible()
+}
+
+async function typeSize(page: Page, value: string, key = 'Enter'): Promise<void> {
+	await field(page).fill(value)
+	await field(page).press(key)
+}
+
+const sizeOf = async (page: Page, id = 'P') => (await readShape(page, id)).fontSize
+
+test.describe('The text size is chosen with minus, a field, plus and Auto', () => {
+	test('The field shows the imposed size', async ({ page }) => {
+		await selectedPostIt(page, 'Plan', 24)
+		await expect(field(page)).toHaveValue('24')
+		await expect(auto(page)).toHaveAttribute('aria-pressed', 'false')
+	})
+
+	test('The placeholder shows the effective size', async ({ page }) => {
+		await selectedPostIt(page)
+		await expect(field(page)).toHaveValue('')
+		await expect(field(page)).toHaveAttribute('placeholder', '72')
+		await expect(auto(page)).toHaveAttribute('aria-pressed', 'true')
+	})
+
+	test('A typed size is applied when the field loses the focus', async ({ page }) => {
+		await selectedPostIt(page, 'Plan')
+		await typeSize(page, '30', 'Tab')
+		await expect.poll(() => sizeOf(page)).toBe(30)
+	})
+
+	test('A typed size is brought back within the bounds', async ({ page }) => {
+		await selectedPostIt(page, 'Plan')
+		for (const [typed, held] of [
+			['300', 200],
+			['2', 6],
+			['12.6', 13],
+		] as const) {
+			await typeSize(page, typed)
+			await expect.poll(() => sizeOf(page)).toBe(held)
+			await expect(field(page)).toHaveValue(String(held))
+		}
+	})
+
+	test('A text that is not a number changes nothing', async ({ page }) => {
+		await selectedPostIt(page, 'Plan', 24)
+		const before = await readHistory(page)
+		await typeSize(page, '')
+		await expect(field(page)).toHaveValue('24')
+		await typeSize(page, 'abc')
+		await expect(field(page)).toHaveValue('24')
+		expect(await sizeOf(page)).toBe(24)
+		expect(await readHistory(page)).toEqual(before)
+	})
+
+	test('Escape cancels the typing', async ({ page }) => {
+		await selectedPostIt(page, 'Plan', 24)
+		const before = await readHistory(page)
+		await field(page).fill('40')
+		await field(page).press('Escape')
+		await expect(field(page)).toHaveValue('24')
+		expect(await sizeOf(page)).toBe(24)
+		expect(await selectedIds(page)).toEqual(['P'])
+		expect(await readHistory(page)).toEqual(before)
+	})
+
+	test('Plus and minus step by one', async ({ page }) => {
+		await selectedPostIt(page, 'Plan', 24)
+		await plus(page).click()
+		await expect(field(page)).toHaveValue('25')
+		await plus(page).click()
+		await expect(field(page)).toHaveValue('26')
+		expect(await sizeOf(page)).toBe(26)
+		await minus(page).click()
+		await expect(field(page)).toHaveValue('25')
+		expect(await sizeOf(page)).toBe(25)
+	})
+
+	test('Minus starts from the placeholder', async ({ page }) => {
+		await selectedPostIt(page)
+		await minus(page).click()
+		await expect.poll(() => sizeOf(page)).toBe(71)
+		await expect(field(page)).toHaveValue('71')
+	})
+
+	test('Plus stops at 200', async ({ page }) => {
+		await selectedPostIt(page, 'Plan', 199)
+		await plus(page).click()
+		await expect.poll(() => sizeOf(page)).toBe(200)
+		await expect(plus(page)).toBeDisabled()
+		const before = await readHistory(page)
+		await plus(page).click({ force: true })
+		expect(await sizeOf(page)).toBe(200)
+		expect(await readHistory(page)).toEqual(before)
+	})
+
+	test('Minus stops at 6', async ({ page }) => {
+		await selectedPostIt(page, 'Plan', 7)
+		await minus(page).click()
+		await expect.poll(() => sizeOf(page)).toBe(6)
+		await expect(minus(page)).toBeDisabled()
+		const before = await readHistory(page)
+		await minus(page).click({ force: true })
+		expect(await sizeOf(page)).toBe(6)
+		expect(await readHistory(page)).toEqual(before)
+	})
+
+	test('Auto goes back to the fit', async ({ page }) => {
+		await selectedPostIt(page, 'Plan', 24)
+		await auto(page).click()
+		await expect.poll(() => sizeOf(page)).toBeUndefined()
+		const fitted = await fontSizeOf(page, 'P')
+		expect(fitted).toBeGreaterThan(24)
+		await expect(field(page)).toHaveValue('')
+		await expect(field(page)).toHaveAttribute('placeholder', String(fitted))
+		await expect(auto(page)).toHaveAttribute('aria-pressed', 'true')
+	})
+
+	test('A key typed in the field does not reach the board', async ({ page }) => {
+		await selectedPostIt(page, 'Plan', 24)
+		await field(page).focus()
+		await page.keyboard.press('Backspace')
+		await page.keyboard.press('Backspace')
+		await page.keyboard.press('Escape')
+		expect(await sizeOf(page)).toBe(24)
+		expect(await selectedIds(page)).toEqual(['P'])
+	})
+
+	test('The control has no visible word', async ({ page }) => {
+		await selectedPostIt(page, 'Plan')
+		for (const button of [minus(page), plus(page), auto(page)]) {
+			expect((await button.getAttribute('aria-label')) ?? '').not.toBe('')
+			expect((await button.getAttribute('title')) ?? '').not.toBe('')
+		}
+		expect((await field(page).getAttribute('aria-label')) ?? '').not.toBe('')
+		expect(((await control(page).textContent()) ?? '').trim()).toBe('')
 	})
 })
