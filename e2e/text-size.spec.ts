@@ -334,8 +334,11 @@ test.describe('The text size is chosen with minus, a field, plus and Auto', () =
 	test('The control has no visible word', async ({ page }) => {
 		await selectedPostIt(page, 'Plan')
 		for (const button of [minus(page), plus(page), auto(page)]) {
-			expect((await button.getAttribute('aria-label')) ?? '').not.toBe('')
-			expect((await button.getAttribute('title')) ?? '').not.toBe('')
+			const label = (await button.getAttribute('aria-label')) ?? ''
+			expect(label).not.toBe('')
+			// The tooltip of the interface is its own element (IconButton), not a title.
+			await button.hover()
+			await expect(page.getByRole('tooltip')).toHaveText(label)
 		}
 		expect((await field(page).getAttribute('aria-label')) ?? '').not.toBe('')
 		expect(((await control(page).textContent()) ?? '').trim()).toBe('')
