@@ -36,6 +36,7 @@ import {
 	SELECTION_COLOR,
 	svg,
 } from './figure'
+import { gridDotColor } from './grid-color'
 import { drawImage } from './image-layer'
 import type { LegendLayout } from './legend'
 import { legendLayer } from './legend-layer'
@@ -149,7 +150,8 @@ interface Drawn {
 const GRID_SIZE = 20
 const GRID_PATTERN_ID = 'grid-pattern'
 const GRID_DOT_RADIUS = 1.2
-const GRID_DOT_COLOR = '#c4c4c4'
+/** The background of a page that holds none (V1 in `unfix/02-lire-le-schema.md`). */
+const DEFAULT_BACKGROUND = '#f2f2f2'
 const GRID_MIN_SPACING = 8
 
 /** A positive remainder, so that the pattern offsets stay inside one tile. */
@@ -349,7 +351,7 @@ export class Scene {
 			display: 'none',
 		})
 		this.gridLayer.setAttribute('data-testid', 'grid-layer')
-		this.gridDot = svg('circle', { r: GRID_DOT_RADIUS, fill: GRID_DOT_COLOR })
+		this.gridDot = svg('circle', { r: GRID_DOT_RADIUS, fill: gridDotColor(DEFAULT_BACKGROUND) })
 		this.gridPattern = svg('pattern', {
 			id: GRID_PATTERN_ID,
 			patternUnits: 'userSpaceOnUse',
@@ -476,7 +478,10 @@ export class Scene {
 			}
 		if (toggled) this.paintShadows()
 		this.drawOutlines(delta.selection)
-		this.drawGrid(delta.grid, delta.camera)
+		// The dots follow the background of the current page (change `page-background`, design D6).
+		const background =
+			delta.pages.find((p) => p.id === delta.page)?.background ?? DEFAULT_BACKGROUND
+		this.drawGrid(delta.grid, delta.camera, background)
 		this.drawGroupOutlines(delta.groupOutlines, delta.camera)
 		this.lastCamera = delta.camera
 		this.drawCamera(this.viewOverride ?? delta.camera)
@@ -1536,10 +1541,10 @@ export class Scene {
 	 * offsets; the layer is hidden when the setting is off or the spacing is under 8 pixels, and
 	 * the magnet keeps working then.
 	 */
-	private drawGrid(grid: boolean, c: Camera): void {
+	private drawGrid(grid: boolean, c: Camera, background: string): void {
 		const tile = GRID_SIZE * c.zoom
 		const visible = grid && tile >= GRID_MIN_SPACING
-		const signature = `${grid},${c.x},${c.y},${c.zoom}`
+		const signature = `${grid},${c.x},${c.y},${c.zoom},${background}`
 		if (signature === this.gridSignature) return
 		this.gridSignature = signature
 		this.gridLayer.setAttribute('display', visible ? 'inline' : 'none')
@@ -1554,7 +1559,7 @@ export class Scene {
 		this.gridDot.setAttribute('cx', String(half))
 		this.gridDot.setAttribute('cy', String(half))
 		this.gridDot.setAttribute('r', String(GRID_DOT_RADIUS))
-		this.gridDot.setAttribute('fill', GRID_DOT_COLOR)
+		this.gridDot.setAttribute('fill', gridDotColor(background))
 	}
 
 	/**

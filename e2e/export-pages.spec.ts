@@ -27,10 +27,12 @@ import {
 	PNG_SIGNATURE,
 	pageControl,
 	paged,
+	pagedWithBackgrounds,
 	pageIds,
 	pagesNamed,
 	pixelsOf,
 	pngSize,
+	postIt,
 	readCamera,
 	readDocument,
 	readHistory,
@@ -632,5 +634,26 @@ test.describe('The Export dialog opened on an empty page exports the other pages
 		await undo(page)
 		expect(await readShapes(page)).toEqual([])
 		expect(await readHistory(page)).toMatchObject({ undo: 0, redo: 2 })
+	})
+})
+
+test.describe('The Background of a file is the background color of its page', () => {
+	test('Every page of an export of all pages has its own color', async ({ page }) => {
+		await seed(
+			page,
+			pagedWithBackgrounds(
+				[crewBar('C', 100, 100)],
+				[{ id: 'p2', name: 'Page 2', shapes: [postIt('P', 100, 100, 200, 200)] }],
+				['#ffe2df'],
+				{ settings: NO_SHADOWS },
+			),
+		)
+		const files = await exportAllPages(page, { format: 'svg', background: true, grid: false }, 2)
+		const fills = []
+		for (const file of files) {
+			const [rect] = await svgQuery(page, svgText(file), '[data-part="export-background"]')
+			fills.push(rect?.attrs.fill)
+		}
+		expect(fills).toEqual(['#ffe2df', '#f2f2f2'])
 	})
 })

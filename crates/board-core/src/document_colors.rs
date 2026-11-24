@@ -118,3 +118,27 @@ pub fn settle_refs(shape: &mut Shape, colors: &[DocumentColor]) {
     }
     keep_matching_refs(shape, colors);
 }
+
+/// Settles the background of a page once at open (change `page-background`, design D4): the
+/// colour in lower case; a reference kept only when its slot is filled and holds the colour of the
+/// page, without regard to case; and the board grey with no reference read as the default.
+pub fn settle_background(page: &mut board_model::Page, colors: &[DocumentColor]) {
+    page.background = page
+        .background
+        .as_deref()
+        .and_then(board_model::normalized_hex);
+    let matches = match (page.background_ref, page.background.as_deref()) {
+        (Some(slot), Some(color)) => {
+            slot_hex(colors, slot).is_some_and(|hex| hex.eq_ignore_ascii_case(color))
+        }
+        _ => false,
+    };
+    if !matches {
+        page.background_ref = None;
+    }
+    if page.background_ref.is_none()
+        && page.background.as_deref() == Some(board_model::DEFAULT_PAGE_BACKGROUND)
+    {
+        page.background = None;
+    }
+}

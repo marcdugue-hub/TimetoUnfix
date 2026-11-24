@@ -456,6 +456,9 @@ impl Editor {
         {
             crate::document_colors::settle_refs(shape, &colors);
         }
+        for page in &mut doc.pages {
+            crate::document_colors::settle_background(page, &colors);
+        }
         doc.stack = Some(board_model::STACK_FORMAT);
         self.replace_session(doc, assets);
         self.camera = Camera::default();
@@ -601,6 +604,7 @@ impl Editor {
                     | Input::ReorderPage { .. }
                     | Input::DeletePage { .. }
                     | Input::DuplicatePage { .. }
+                    | Input::SetPageBackground { .. }
             )
         {
             return self.take_delta();
@@ -781,6 +785,9 @@ impl Editor {
             Input::ReorderPage { id, index, .. } => self.reorder_page(&id, index),
             Input::DeletePage { id, .. } => self.delete_page(&id),
             Input::DuplicatePage { id, name, .. } => self.duplicate_page(&id, name.as_deref()),
+            Input::SetPageBackground {
+                page, color, slot, ..
+            } => self.set_page_background(&page, color.as_deref(), slot),
             Input::Arrange { command, .. } => self.arrange(command),
             Input::ContextPress { x, y, .. } => self.context_press(pt(x, y)),
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}

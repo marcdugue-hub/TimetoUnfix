@@ -1078,6 +1078,45 @@ pub struct Page {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub groups: Vec<Group>,
+    /// The background color of the page as `#rrggbb` in lower case; none is the default
+    /// `DEFAULT_PAGE_BACKGROUND` (change `page-background`, design D1). Written only when set;
+    /// anything but a hex reads as none.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "lenient_hex"
+    )]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub background: Option<String>,
+    /// The slot of the document colors that the background follows, from 1 to 6.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "slot_ref"
+    )]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub background_ref: Option<u8>,
+}
+
+/// The background of a page that holds none: the board grey (V1, `unfix/02-lire-le-schema.md`).
+pub const DEFAULT_PAGE_BACKGROUND: &str = "#f2f2f2";
+
+/// A colour read leniently: a string `#rrggbb` in any case reads in lower case, anything else
+/// reads as none.
+fn lenient_hex<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Lenient {
+        Text(String),
+        Other(serde::de::IgnoredAny),
+    }
+    Ok(match Option::<Lenient>::deserialize(deserializer)? {
+        Some(Lenient::Text(text)) => normalized_hex(&text),
+        _ => None,
+    })
 }
 
 /// The id of the page of a document that never used a page, and of the page a version 1 file is
@@ -1100,6 +1139,8 @@ pub fn default_pages() -> Vec<Page> {
         name: default_page_name(1),
         shapes: Vec::new(),
         groups: Vec::new(),
+        background: None,
+        background_ref: None,
     }]
 }
 

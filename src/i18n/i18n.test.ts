@@ -759,6 +759,34 @@ describe('The page control and its menus are named in both languages', () => {
 	})
 })
 
+describe('The background dialog of a page is named in both languages', () => {
+	/** The words of the background action and dialog (change `page-background`), English then French. */
+	const WORDS: Record<string, [string, string]> = {
+		'pages.background': ['Background color…', 'Couleur de fond…'],
+		'pages.backgroundTitle': [
+			'Background color of the page “{name}”',
+			'Couleur de fond de la page « {name} »',
+		],
+		'pages.backgroundDefault': ['Default', 'Par défaut'],
+		'pages.backgroundCustom': ['Custom color', 'Couleur personnalisée'],
+		'pages.backgroundHex': ['Hex code', 'Code hexadécimal'],
+		'pages.backgroundClose': ['Close', 'Fermer'],
+		'properties.colorInvalid': [
+			'Enter a color as #rrggbb.',
+			'Saisissez une couleur au format #rrggbb.',
+		],
+	}
+
+	it('The background words are in both dictionaries', () => {
+		const en = dictionaries.en as Record<string, string>
+		const fr = dictionaries.fr as Record<string, string>
+		for (const [key, [english, french]] of Object.entries(WORDS)) {
+			expect(en[key], key).toBe(english)
+			expect(fr[key], key).toBe(french)
+		}
+	})
+})
+
 describe('The shape toolbar and the palette colors are named in both languages', () => {
 	const names: Record<Language, { picker: string[]; light: string[] }> = {
 		en: {

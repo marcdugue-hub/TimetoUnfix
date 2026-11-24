@@ -4,6 +4,7 @@ import {
 	armTool,
 	BOARD,
 	bar,
+	boardBackground,
 	chooseLanguage,
 	click,
 	currentPage,
@@ -20,6 +21,7 @@ import {
 	openCards,
 	openEditor,
 	paged,
+	pagedWithBackgrounds,
 	pixelAt,
 	postIt,
 	presentationAnnounce,
@@ -980,5 +982,92 @@ test.describe('The presentation is accessible and speaks both languages', () => 
 		await expect(page.getByRole('region', { name: 'Présentation', exact: true })).toBeVisible()
 		await expect(presentationAnnounce(page)).toHaveText('Diapositive 1 sur 2 : Intro')
 		await expect(page.getByRole('img', { name: 'Surligneur', exact: true })).toBeVisible()
+	})
+})
+
+test.describe('A slide shows the background color of its page', () => {
+	test.use({ viewport: { width: 1280, height: 800 } })
+
+	test.beforeEach(async ({ page }) => {
+		await openWithHost(page)
+	})
+
+	const rgb = (hex: string) => ({
+		r: Number.parseInt(hex.slice(1, 3), 16),
+		g: Number.parseInt(hex.slice(3, 5), 16),
+		b: Number.parseInt(hex.slice(5, 7), 16),
+	})
+
+	test('The slide is drawn on the color of its page', async ({ page }) => {
+		await seed(
+			page,
+			pagedWithBackgrounds(
+				[slide('A', 0), bar('K', undefined, 100, 300, 300, 44)],
+				[],
+				['#d6edfe'],
+				{
+					settings: { ...FREE, transition: 'cut' },
+				},
+			),
+		)
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		// "A" fills the screen at 100 %, from y 40 to y 760: the middle of its right half.
+		expect(await pixelAt(page, { x: 960, y: 400 })).toEqual(rgb('#d6edfe'))
+	})
+
+	test('The cover around the slide stays the board grey', async ({ page }) => {
+		await seed(
+			page,
+			pagedWithBackgrounds([slide('A', 0)], [], ['#000000'], {
+				settings: { ...FREE, transition: 'cut' },
+			}),
+		)
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		for (const at of [
+			{ x: 5, y: 5 },
+			{ x: 640, y: 20 },
+			{ x: 1275, y: 35 },
+		])
+			expect(await pixelAt(page, at)).toEqual(BOARD)
+		expect(await pixelAt(page, { x: 640, y: 400 })).toEqual(rgb('#000000'))
+	})
+
+	test('Each slide takes the color of its own page', async ({ page }) => {
+		await seed(
+			page,
+			pagedWithBackgrounds(
+				[slide('A', 0)],
+				[{ id: 'page-5', name: 'Page 2', shapes: [slide('B', 0)] }],
+				['#ffe2df'],
+				{ settings: { ...FREE, transition: 'cut' } },
+			),
+		)
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		expect(await pixelAt(page, { x: 640, y: 400 })).toEqual(rgb('#ffe2df'))
+		await page.keyboard.press('ArrowRight')
+		await expectShown(page, 'B')
+		await expect.poll(() => pixelAt(page, { x: 640, y: 400 })).toEqual(BOARD)
+	})
+
+	test('Escape gives back the board on the color of its page', async ({ page }) => {
+		await seed(
+			page,
+			pagedWithBackgrounds(
+				[bar('K', undefined, 100, 100, 300, 44)],
+				[{ id: 'page-5', name: 'Page 2', shapes: [slide('B', 0)] }],
+				['#ffe2df'],
+				{ settings: { ...FREE, transition: 'cut' } },
+			),
+		)
+		await focusBoard(page)
+		await presentShortcut(page)
+		await expectShown(page, 'B')
+		await page.keyboard.press('Escape')
+		expect((await readPresentation(page)).running).toBe(false)
+		await expect.poll(() => currentPage(page)).toBe('page-0')
+		await expect.poll(() => boardBackground(page)).toBe('#ffe2df')
 	})
 })

@@ -40,6 +40,7 @@ import {
 	installHostCommands,
 	isMac,
 	NO_SHADOWS,
+	openBackgroundDialog,
 	openBehaviorPanel,
 	openCards,
 	openEditor,
@@ -2434,14 +2435,28 @@ test.describe('The page control and its menus are named in both languages', () =
 		const words = () => pageActionsMenu(page).getByRole('menuitem').allTextContents()
 		await openPageList(page)
 		await pageActions(page, 'Page 1').click()
-		expect(await words()).toEqual(['Renommer', 'Dupliquer', 'Supprimer', 'Monter', 'Descendre'])
+		expect(await words()).toEqual([
+			'Renommer',
+			'Dupliquer',
+			'Couleur de fond…',
+			'Supprimer',
+			'Monter',
+			'Descendre',
+		])
 		await page.keyboard.press('Escape')
 		await page.keyboard.press('Escape')
 		await expect(pageListMenu(page)).toBeHidden()
 		await chooseLanguage(page, 'en')
 		await openPageList(page)
 		await pageActions(page, 'Page 1').click()
-		expect(await words()).toEqual(['Rename', 'Duplicate', 'Delete', 'Move up', 'Move down'])
+		expect(await words()).toEqual([
+			'Rename',
+			'Duplicate',
+			'Background color…',
+			'Delete',
+			'Move up',
+			'Move down',
+		])
 	})
 
 	test('The confirmation is written in both languages', async ({ page }) => {
@@ -2905,5 +2920,42 @@ test.describe('The document colors are named in both languages', () => {
 		await expect(page.getByTestId('properties-color-message-1')).toHaveText(
 			'Saisissez une couleur au format #rrggbb.',
 		)
+	})
+})
+
+test.describe('The background dialog of a page is named in both languages', () => {
+	test('The background dialog follows the language', async ({ page }) => {
+		await openEditorInFrench(page)
+		await seed(page, pagesNamed(['Cible']))
+		let dialog = await openBackgroundDialog(page, 'Cible')
+		await expect(
+			page.getByRole('dialog', { name: 'Couleur de fond de la page « Cible »' }),
+		).toBeVisible()
+		await expect(dialog.getByTestId('page-background-default')).toHaveAccessibleName('Par défaut')
+		await expect(dialog.getByRole('button', { name: 'Rouge clair', exact: true })).toBeVisible()
+		await expect(dialog.getByLabel('Couleur personnalisée')).toBeVisible()
+		await expect(dialog.getByRole('textbox', { name: 'Code hexadécimal' })).toBeVisible()
+		await dialog.getByRole('button', { name: 'Fermer' }).click()
+		await expect(dialog).toBeHidden()
+		await page.keyboard.press('Escape')
+		await expect(pageListMenu(page)).toBeHidden()
+		await chooseLanguage(page, 'en')
+		dialog = await openBackgroundDialog(page, 'Cible')
+		await expect(
+			page.getByRole('dialog', { name: 'Background color of the page “Cible”' }),
+		).toBeVisible()
+		await expect(dialog.getByTestId('page-background-default')).toHaveAccessibleName('Default')
+		await expect(dialog.getByRole('button', { name: 'Light red', exact: true })).toBeVisible()
+		await expect(dialog.getByLabel('Custom color')).toBeVisible()
+		await expect(dialog.getByRole('textbox', { name: 'Hex code' })).toBeVisible()
+		await expect(dialog.getByRole('button', { name: 'Close' })).toBeVisible()
+	})
+
+	test('The invalid hex message of the background follows the language', async ({ page }) => {
+		await openEditorInFrench(page)
+		const dialog = await openBackgroundDialog(page, 'Page 1')
+		await dialog.getByTestId('page-background-hex').fill('#zzz')
+		await dialog.getByTestId('page-background-hex').press('Enter')
+		await expect(dialog.getByText('Saisissez une couleur au format #rrggbb.')).toBeVisible()
 	})
 })

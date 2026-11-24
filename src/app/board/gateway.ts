@@ -1531,6 +1531,7 @@ export class BoardGateway {
 						clip: rect,
 						shadowFilter: undefined,
 						layers: [{ type: 'svg', groups: [], fontKeys: [], shadow: false }],
+						...this.pageBackground(),
 					}
 				)
 			},
@@ -1647,7 +1648,16 @@ export class BoardGateway {
 				return bytes ? { bytes, mime: sniffMime(bytes) } : undefined
 			},
 			pictureUrl: (id) => this.imageUrls.url(id),
+			// The background of the page on display, which each pass of the export has entered
+			// (change `page-background`, design D8).
+			...this.pageBackground(),
 		}
+	}
+
+	/** The background color of the current page, absent for the default. */
+	private pageBackground(): { backgroundColor?: string } {
+		const color = this.pages().find((p) => p.id === this.currentPage())?.background
+		return color ? { backgroundColor: color } : {}
 	}
 
 	// ---------------------------------------------------------------- the properties of the document
@@ -2016,6 +2026,21 @@ export class BoardGateway {
 	reorderPage(id: string, index: number): void {
 		this.endEdit()
 		this.send({ type: 'reorderPage', id, index, t: performance.now() })
+	}
+
+	/**
+	 * Sets the background of the page `id` from its background dialog (change `page-background`,
+	 * design D2): a slot of the document colors, a hex already checked by the page, or the default.
+	 * One undo step in the core; none when the page already has it.
+	 */
+	setPageBackground(id: string, choice: { slot: number } | { color: string } | 'default'): void {
+		this.endEdit()
+		this.send({
+			type: 'setPageBackground',
+			page: id,
+			...(choice === 'default' ? {} : choice),
+			t: performance.now(),
+		})
 	}
 
 	switchPage(id: string): void {

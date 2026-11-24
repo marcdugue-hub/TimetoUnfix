@@ -34,7 +34,9 @@ import {
 	openExport,
 	openFile,
 	paged,
+	pagedWithBackgrounds,
 	pagesNamed,
+	pixelsOf,
 	postIt,
 	pressBehaviorSwitch,
 	pressEscape,
@@ -1500,5 +1502,44 @@ test.describe('The marks of a text are exported as drawn', () => {
 		expect(found).toBeGreaterThan(20)
 		// The underline: a row of blue under the letters, as wide as the word.
 		expect(widest).toBeGreaterThan(0.9)
+	})
+})
+
+test.describe('The Background of a file is the background color of its page', () => {
+	const crew = () => bar('C', undefined, 100, 100, 300, 44)
+
+	test('An SVG is filled with the color of its page', async ({ page }) => {
+		await seed(page, pagedWithBackgrounds([crew()], [], ['#d6edfe'], { settings: NO_SHADOWS }))
+		const text = svgText(await exportAs(page, { format: 'svg', background: true, grid: false }))
+		const [first] = await svgQuery(page, text, 'svg > rect, svg > g')
+		expect(first?.tag).toBe('rect')
+		expect(first?.attrs.fill).toBe('#d6edfe')
+		expect(first?.attrs['data-part']).toBe('export-background')
+	})
+
+	test('A PNG is filled with the color of its page', async ({ page }) => {
+		await seed(page, pagedWithBackgrounds([crew()], [], ['#d6edfe'], { settings: NO_SHADOWS }))
+		const file = await exportAs(page, { format: 'png', scale: 1, background: true, grid: false })
+		const [corner] = await pixelsOf(page, file.bytes, [{ x: 0, y: 0 }])
+		expect(corner).toEqual({ r: 0xd6, g: 0xed, b: 0xfe, a: 255 })
+	})
+
+	test('A transparent export ignores the color of the page', async ({ page }) => {
+		await seed(page, pagedWithBackgrounds([crew()], [], ['#d6edfe'], { settings: NO_SHADOWS }))
+		const text = svgText(await exportAs(page, { format: 'svg', background: false, grid: false }))
+		expect(text).not.toContain('export-background')
+		expect(text).not.toContain('#d6edfe')
+		const file = await exportAs(page, { format: 'png', scale: 1, background: false, grid: false })
+		const [corner] = await pixelsOf(page, file.bytes, [{ x: 0, y: 0 }])
+		expect(corner?.a).toBe(0)
+	})
+
+	test('The grid of a file follows the color of its page', async ({ page }) => {
+		await seed(page, pagedWithBackgrounds([crew()], [], ['#000000'], { settings: NO_SHADOWS }))
+		const text = svgText(await exportAs(page, { format: 'svg', background: true, grid: true }))
+		const [background] = await svgQuery(page, text, '[data-part="export-background"]')
+		expect(background?.attrs.fill).toBe('#000000')
+		const [dot] = await svgQuery(page, text, 'pattern circle')
+		expect(dot?.attrs.fill).toBe('#2f2f2f')
 	})
 })

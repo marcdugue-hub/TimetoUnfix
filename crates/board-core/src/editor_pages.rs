@@ -3,10 +3,13 @@
 
 use super::{Editor, Gesture};
 use crate::delta::{Camera, PageInfo};
-use crate::history::{Entry, Op};
+use crate::document_colors::chosen_hex;
+use crate::history::{Entry, Op, PageBackground};
 use crate::ids::{issue_group_id, issue_id, issue_page_id};
 use crate::pages::clean_page_name;
-use board_model::{Group, GroupId, Page, PageId, Shape, ShapeId};
+use board_model::{
+    DEFAULT_PAGE_BACKGROUND, Group, GroupId, Page, PageId, Shape, ShapeId, normalized_hex,
+};
 use std::collections::BTreeMap;
 
 /// What a page remembers for the session when it is left (design D4): its camera and its
@@ -31,6 +34,8 @@ impl Editor {
             .map(|p| PageInfo {
                 id: p.id.0.clone(),
                 name: p.name.clone(),
+                background: p.background.clone(),
+                background_slot: p.background_ref,
             })
             .collect()
     }
@@ -64,7 +69,8 @@ impl Editor {
     }
 
     /// `createPage` (spec `pages`, "Creating a page", design D6): an empty page appended, named
-    /// with the name given or "Page N" by its position, current with the default view. Ignored
+    /// with the name given or "Page N" by its position, current with the default view, on the
+    /// background of the current page (change `page-background`, design D4). Ignored
     /// during a gesture.
     pub(super) fn create_page(&mut self, name: Option<&str>) {
         if !matches!(self.gesture, Gesture::Idle) {
@@ -77,12 +83,73 @@ impl Editor {
             name: clean_page_name(name.unwrap_or_default(), index + 1),
             shapes: Vec::new(),
             groups: Vec::new(),
+            // The new page takes the background of the page it is created from (design D4).
+            background: self.doc.pages[self.doc.current_page].background.clone(),
+            background_ref: self.doc.pages[self.doc.current_page].background_ref,
         };
         self.record_page_step(Op::PageCreate {
             page: page.clone(),
             index,
         });
         self.insert_page(index, page);
+    }
+
+    /// `setPageBackground` (spec `pages`, change `page-background`, design D2).
+    /// With a slot, the hex of that slot and a reference to it; otherwise the color is a hex
+    /// `#rrggbb` (read in lower case) or none for the default, and the board grey without a slot
+    /// is the default. An empty slot changes nothing. An unknown page, an invalid hex and the background the page
+    /// already has change nothing. One step that belongs to the page it changes (design D3).
+    /// Ignored during a gesture.
+    pub(super) fn set_page_background(
+        &mut self,
+        page: &str,
+        color: Option<&str>,
+        slot: Option<u8>,
+    ) {
+        if !matches!(self.gesture, Gesture::Idle) {
+            return;
+        }
+        let Some(index) = self.page_index(page) else {
+            return;
+        };
+        // A slot gives its hex and its reference, kept even for the board grey; an empty slot
+        // changes nothing.
+        let after = if let Some(slot) = slot {
+            let Some(hex) = chosen_hex(&self.doc, slot) else {
+                return;
+            };
+            PageBackground {
+                color: Some(hex),
+                slot: Some(slot),
+            }
+        } else {
+            let color = match color {
+                None => None,
+                Some(value) => match normalized_hex(value) {
+                    Some(hex) => (hex != DEFAULT_PAGE_BACKGROUND).then_some(hex),
+                    None => return,
+                },
+            };
+            PageBackground { color, slot: None }
+        };
+        let target = &mut self.doc.pages[index];
+        let before = PageBackground::of(target);
+        if before == after {
+            return;
+        }
+        target.background.clone_from(&after.color);
+        target.background_ref = after.slot;
+        let id = target.id.clone();
+        self.history.record_on(
+            Entry {
+                ops: vec![Op::PageBackground {
+                    id: id.clone(),
+                    before,
+                    after,
+                }],
+            },
+            id,
+        );
     }
 
     /// Records one operation on the pages as one undo step (spec `undo-redo`, design D5).
@@ -274,6 +341,8 @@ impl Editor {
                     parent: g.parent.as_ref().and_then(|p| groups.get(p)).cloned(),
                 })
                 .collect(),
+            background: original.background.clone(),
+            background_ref: original.background_ref,
         }
     }
 

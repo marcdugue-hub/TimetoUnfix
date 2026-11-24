@@ -231,6 +231,8 @@ pub fn page(id: &str, name: &str, shapes: Vec<Shape>) -> board_model::Page {
         name: name.to_owned(),
         shapes,
         groups: Vec::new(),
+        background: None,
+        background_ref: None,
     }
 }
 

@@ -411,6 +411,12 @@ export const en = {
 	'pages.deleteConfirm': 'Delete',
 	'pages.deleteCancel': 'Cancel',
 	'pages.copyName': '{name} copy',
+	'pages.background': 'Background color…',
+	'pages.backgroundTitle': 'Background color of the page “{name}”',
+	'pages.backgroundDefault': 'Default',
+	'pages.backgroundCustom': 'Custom color',
+	'pages.backgroundHex': 'Hex code',
+	'pages.backgroundClose': 'Close',
 } as const
 
 export type Key = keyof typeof en

@@ -99,7 +99,7 @@ const FIRST_LIGHT_COLUMN = 4
 const AUTOMATIC_ROW: CSSProperties = { display: 'flex', marginBottom: 2 }
 
 /** A disc of a colour, with a ring so that white reads on a white bar. */
-function ColorDisc({ color, size }: { color: string; size: number }) {
+export function ColorDisc({ color, size }: { color: string; size: number }) {
 	return (
 		<span
 			aria-hidden="true"

@@ -67,6 +67,31 @@ pub enum Op {
         before: Shape,
         after: Shape,
     },
+    /// The background of the page `id` changed from `before` to `after` (change
+    /// `page-background`, design D3): applied to that page whether it is current or parked.
+    PageBackground {
+        id: PageId,
+        before: PageBackground,
+        after: PageBackground,
+    },
+}
+
+/// The background of a page as an operation holds it: its color, none for the default, and the
+/// slot of the document colors it follows.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PageBackground {
+    pub color: Option<String>,
+    pub slot: Option<u8>,
+}
+
+impl PageBackground {
+    /// The background the page holds.
+    pub fn of(page: &Page) -> Self {
+        Self {
+            color: page.background.clone(),
+            slot: page.background_ref,
+        }
+    }
 }
 
 impl Op {
@@ -79,6 +104,7 @@ impl Op {
             | Op::Slides { .. }
             | Op::DocumentColors { .. }
             | Op::PageShape { .. }
+            | Op::PageBackground { .. }
             | Op::PageCreate { .. }
             | Op::PageDelete { .. }
             | Op::PageRename { .. }
@@ -150,6 +176,13 @@ impl Op {
                 };
                 if let Some(slot) = shapes.and_then(|s| s.iter_mut().find(|s| s.id == state.id)) {
                     *slot = state.clone();
+                }
+            }
+            (Op::PageBackground { id, before, after }, forward) => {
+                let state = if forward { after } else { before };
+                if let Some(page) = doc.pages.iter_mut().find(|p| &p.id == id) {
+                    page.background.clone_from(&state.color);
+                    page.background_ref = state.slot;
                 }
             }
             // The operations on the pages need the session (the current page, the views): the
@@ -264,11 +297,6 @@ impl History {
         if entry.is_empty() {
             return;
         }
-        // A step recorded after the user undid below the saved revision clears the redo stack: the
-        // saved state is then out of reach for good, and no later depth may claim to be it.
-        if self.saved > self.undos.len() {
-            self.saved = usize::MAX;
-        }
         // The sequence of the slides belongs to no page: an entry of `Op::Slides` alone, a reorder
         // of the slides, switches no page when it is undone (presentation, design D2).
         // The Apply of the document colours belongs to no page either: it edits the shapes of every
@@ -284,6 +312,24 @@ impl History {
                 .any(|op| !op.is_page_op() && !matches!(op, Op::Slides { .. })))
         .then(|| self.page.clone())
         .flatten();
+        self.push(entry, page);
+    }
+
+    /// Records an entry that belongs to the page `page`, whatever page is current (change
+    /// `page-background`, design D3): its undo and its redo make that page current.
+    pub fn record_on(&mut self, entry: Entry, page: PageId) {
+        if entry.is_empty() {
+            return;
+        }
+        self.push(entry, Some(page));
+    }
+
+    fn push(&mut self, entry: Entry, page: Option<PageId>) {
+        // A step recorded after the user undid below the saved revision clears the redo stack: the
+        // saved state is then out of reach for good, and no later depth may claim to be it.
+        if self.saved > self.undos.len() {
+            self.saved = usize::MAX;
+        }
         self.undos.push(Stamped { entry, page });
         self.redos.clear();
         self.recorded += 1;

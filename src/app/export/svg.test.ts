@@ -191,3 +191,19 @@ describe('The Frame scope exports the rectangle of a frame, clipped at its edge'
 		expect(assembleSvg(input)).not.toContain('clipPath')
 	})
 })
+
+describe('The Background of a file is the background color of its page', () => {
+	it('An SVG is filled with the color of its page', () => {
+		const svg = assembleSvg({ ...input, grid: false, backgroundColor: '#d6edfe' })
+		expect(svg).toMatch(
+			/<rect data-part="export-background" x="68" y="168" width="364" height="108" fill="#d6edfe"/,
+		)
+		expect(svg).not.toContain('#f2f2f2')
+	})
+
+	it('The grid of a file follows the color of its page', () => {
+		const svg = assembleSvg({ ...input, backgroundColor: '#000000' })
+		expect(svg).toMatch(/<circle cx="10" cy="10" r="1.2" fill="#2f2f2f"/)
+		expect(svg).toContain('fill="#000000"')
+	})
+})

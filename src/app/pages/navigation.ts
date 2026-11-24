@@ -13,11 +13,13 @@ export interface ListFocus {
 	part: 'row' | 'actions'
 }
 
-/** The five actions of a page row, in the brief's order. */
-export type PageAction = 'rename' | 'duplicate' | 'delete' | 'moveUp' | 'moveDown'
+/** The six actions of a page row, in the brief's order (Background color… since
+ * `page-background`, after Duplicate). */
+export type PageAction = 'rename' | 'duplicate' | 'background' | 'delete' | 'moveUp' | 'moveDown'
 export const ACTIONS: readonly PageAction[] = [
 	'rename',
 	'duplicate',
+	'background',
 	'delete',
 	'moveUp',
 	'moveDown',
