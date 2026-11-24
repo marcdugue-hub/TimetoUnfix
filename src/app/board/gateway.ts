@@ -154,6 +154,8 @@ export interface EditSession {
 	automaticColor: string
 	/** The effective vertical alignment of the label, or `undefined` for a text that offers none. */
 	verticalAlign: VerticalAlign | undefined
+	/** What the text size control shows for the open text (change `text-size`). */
+	textSize: ShownTextSize
 	/** The address a link gets from what the user typed, or nothing when its scheme is not accepted. */
 	linkAddress(input: string): string | undefined
 }
@@ -1206,13 +1208,15 @@ export class BoardGateway {
 				effectiveVerticalAlign(spec, data?.verticalAlign),
 			)
 		} else if (outline) {
-			// A font or a colour chosen in the text toolbar shows in the open editor at once.
+			// A font, a colour or a size chosen in the text toolbar shows in the open editor at once.
 			const data = this.scene.dataOf(outline.id)
 			const shapeDef = this.definitions.find((d) => d.key === outline.kind)
+			const spec = textSpecFor(shapeDef, data)
 			this.overlay.restyle(
 				data?.font,
 				data?.textColor,
-				effectiveVerticalAlign(textSpecFor(shapeDef, data), data?.verticalAlign),
+				effectiveVerticalAlign(spec, data?.verticalAlign),
+				spec,
 			)
 			this.overlay.place(
 				{
@@ -2300,10 +2304,12 @@ export class BoardGateway {
 		const verticalAlign = this.overlay.plain
 			? undefined
 			: effectiveVerticalAlign(textSpecFor(def, data), data?.verticalAlign)
+		const textSize = this.textSizeShown([o.id])
 		const last = this.lastSession
 		if (
 			last &&
 			last.editor === editor &&
+			sameShownSize(last.textSize, textSize) &&
 			last.anchor.x === anchor.x &&
 			last.anchor.y === anchor.y &&
 			last.anchor.w === anchor.w &&
@@ -2327,6 +2333,7 @@ export class BoardGateway {
 			textColorSlot,
 			automaticColor,
 			verticalAlign,
+			textSize,
 			linkAddress: link_address,
 		}
 		return this.lastSession

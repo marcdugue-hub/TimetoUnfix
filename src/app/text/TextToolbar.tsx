@@ -13,6 +13,8 @@ import { ColorPalette, type DocumentSwatch, NO_DOCUMENT_COLORS } from '../ColorP
 import { FontPalette } from '../FontPalette'
 import { clearOfZoomCluster } from '../zoom'
 import { FormattingRow } from './FormattingRow'
+import type { ShownTextSize, TextSizeGesture } from './size'
+import { TextSizeControl } from './TextSizeControl'
 
 /** The open text and where its shape is on the board, in screen pixels. */
 export interface ToolbarSession {
@@ -25,6 +27,8 @@ export interface ToolbarSession {
 	 * the text colour, the marks and the alignments, no font, no block and no link.
 	 */
 	short: boolean
+	/** What the text size control shows for the open text (change `text-size`). */
+	textSize: ShownTextSize
 	/** The font key of the shape, or `undefined` for the system font. */
 	font: string | undefined
 	/** The text colour of the shape, or `undefined` for Automatic. */
@@ -47,6 +51,8 @@ interface Props {
 	onFont: (font: string | undefined) => void
 	onTextColor: (color: string | undefined, slot?: number) => void
 	onVerticalAlign: (value: VerticalAlign) => void
+	/** A gesture of the text size control (change `text-size`). */
+	onTextSize: (gesture: TextSizeGesture) => void
 }
 
 const MARGIN = 8
@@ -86,6 +92,7 @@ export function TextToolbar({
 	documentColors = NO_DOCUMENT_COLORS,
 	onFont,
 	onTextColor,
+	onTextSize,
 	onVerticalAlign,
 }: Props) {
 	const { editor, anchor } = session
@@ -148,6 +155,14 @@ export function TextToolbar({
 		editor.view.focus()
 	}
 
+	// The text keeps its caret: a press on a button never takes the focus, and a size typed in
+	// the field gives it back to the text once applied (spec `rich-text`).
+	const chooseTextSize = (gesture: TextSizeGesture) => {
+		onTextSize(gesture)
+		editor.view.focus()
+	}
+	const size = <TextSizeControl shown={session.textSize} t={t} onChange={chooseTextSize} />
+
 	const font = (
 		<FontPalette
 			value={session.font}
@@ -197,6 +212,7 @@ export function TextToolbar({
 				<div style={ROW}>
 					{font}
 					{color}
+					{size}
 				</div>
 			) : (
 				<FormattingRow
@@ -212,11 +228,15 @@ export function TextToolbar({
 					short={session.short}
 					leading={
 						session.short ? (
-							color
+							<>
+								{color}
+								{size}
+							</>
 						) : (
 							<>
 								{font}
 								{color}
+								{size}
 							</>
 						)
 					}

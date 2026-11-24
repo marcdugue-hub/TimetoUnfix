@@ -205,11 +205,18 @@ export class TextOverlay {
 		font: string | undefined,
 		color: string | undefined,
 		align: VerticalAlign | undefined,
+		spec?: TextSpec,
 	): void {
-		if (this.font === font && this.color === color && this.align === align) return
+		// The range of the spec changes with an imposed size (change `text-size`).
+		const sized =
+			spec !== undefined &&
+			this.spec !== null &&
+			(spec.minFont !== this.spec.minFont || spec.maxFont !== this.spec.maxFont)
+		if (this.font === font && this.color === color && this.align === align && !sized) return
 		this.font = font
 		this.color = color
 		this.align = align
+		if (sized && spec) this.spec = spec
 		const { element } = this
 		if (!element) return
 		this.onChange?.(this.refit())
