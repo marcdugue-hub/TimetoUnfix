@@ -241,15 +241,22 @@ test.describe('The composition palette serves the selection', () => {
 	test('The eight buttons are in order and named in English', async ({ page }) => {
 		await seed(page, TWO_BARS)
 		await selectBoth(page)
+		// Two Crew bars carry text: the three buttons of the size control follow Group (text-size).
 		const buttons = palette(page).locator('button')
-		await expect(buttons).toHaveCount(9)
+		await expect(buttons).toHaveCount(12)
 		expect(
 			await buttons.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid'))),
-		).toEqual([...COMMANDS.map((c) => `compose-${c}`), 'compose-group'])
+		).toEqual([
+			...COMMANDS.map((c) => `compose-${c}`),
+			'compose-group',
+			'text-size-minus',
+			'text-size-plus',
+			'text-size-auto',
+		])
 		expect(
 			await buttons.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label'))),
-		).toEqual([...NAMES_EN, 'Group'])
-		for (let i = 0; i < 9; i++) {
+		).toEqual([...NAMES_EN, 'Group', 'Smaller text', 'Larger text', 'Automatic size'])
+		for (let i = 0; i < 12; i++) {
 			expect(((await buttons.nth(i).innerText()) ?? '').trim()).toBe('')
 		}
 	})
@@ -292,7 +299,14 @@ test.describe('The composition palette serves the selection', () => {
 		const ids = await palette(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids).toEqual([...COMMANDS.map((c) => `compose-${c}`), 'compose-group'])
+		// A Crew bar carries text: the size control follows Group (change text-size).
+		expect(ids).toEqual([
+			...COMMANDS.map((c) => `compose-${c}`),
+			'compose-group',
+			'text-size-minus',
+			'text-size-plus',
+			'text-size-auto',
+		])
 		await expect(palette(page).getByTestId('compose-ungroup')).toHaveCount(0)
 	})
 
@@ -306,7 +320,14 @@ test.describe('The composition palette serves the selection', () => {
 		const ids = await palette(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids).toEqual([...COMMANDS.map((c) => `compose-${c}`), 'compose-group'])
+		// A Crew bar carries text: the size control follows Group (change text-size).
+		expect(ids).toEqual([
+			...COMMANDS.map((c) => `compose-${c}`),
+			'compose-group',
+			'text-size-minus',
+			'text-size-plus',
+			'text-size-auto',
+		])
 		await expect(palette(page).getByTestId('compose-ungroup')).toHaveCount(0)
 		await expect(palette(page).getByTestId('compose-group')).toHaveAttribute('data-state', 'group')
 	})
@@ -323,7 +344,14 @@ test.describe('The composition palette serves the selection', () => {
 		const ids = await palette(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids).toEqual([...COMMANDS.map((c) => `compose-${c}`), 'compose-group'])
+		// A Crew bar carries text: the size control follows Group (change text-size).
+		expect(ids).toEqual([
+			...COMMANDS.map((c) => `compose-${c}`),
+			'compose-group',
+			'text-size-minus',
+			'text-size-plus',
+			'text-size-auto',
+		])
 		await expect(palette(page).getByTestId('compose-ungroup')).toHaveCount(0)
 	})
 
@@ -576,7 +604,9 @@ test.describe('The first selected shape is the reference', () => {
 		})
 		await click(page, { x: 400, y: 300 })
 		expect(await selectedIds(page)).toEqual(['M'])
-		await click(page, outlineOf(await readShape(page, 'A')), { shift: true })
+		// The bottom of the outline of A: the toolbar of M, wider with its text size control, covers the
+		// upper left of the outline.
+		await click(page, { x: 400, y: 400 }, { shift: true })
 		await click(page, { x: 760, y: 520 }, { shift: true })
 		expect(await selectedIds(page)).toEqual(['M', 'A', 'F'])
 		await compose(page, 'sameWidth')
@@ -813,7 +843,9 @@ test.describe('A Base selected with a member carries that member', () => {
 	test('A selected member of a selected Base is not aligned on its own', async ({ page }) => {
 		await seed(page, MEMBER)
 		await click(page, { x: 400, y: 300 })
-		await click(page, outlineOf(await readShape(page, 'A')), { shift: true })
+		// The bottom of the outline of A: the toolbar of M, wider with its text size control, covers the
+		// upper left of the outline.
+		await click(page, { x: 400, y: 400 }, { shift: true })
 		await click(page, { x: 760, y: 520 }, { shift: true })
 		expect(await selectedIds(page)).toEqual(['M', 'A', 'F'])
 		// The reference is A, not M: F takes the top edge of A, and M keeps its offset inside A.
