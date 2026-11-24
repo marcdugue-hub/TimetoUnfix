@@ -349,6 +349,16 @@ All of the above is `scripts/gate.sh [--desktop] [--pkg] "<spec files>"` (run it
     shadow-direction #207, export-empty-page #208, document-colors #209); block 1 complete, block 2 at 1 of 2. Follow-ups
     for the owner: D4/D5 of document-colors, the Dock eye check, a turned image drawn unturned in the PNG export, the stale
     Display group requirement name, the `openspec/config.yaml` format warnings (`rules.tasks`, `operations.apply.guidance`).
+  - **Run of 2026-11-23 23:30 to 07:30 on 2026-11-24 (owner, Opus 5.5 agents, medium effort asked in the prompt,
+    watchdog cron at :07, :27, :47)**: `page-background` #194 merged (PR #214, 2026-11-24 02:05; decision 0089, next
+    free 0090; apply 1 h 58, 40 commits, Red replay 5/5; desktop 279 passed). `png-turned-image` #211 merged (PR #215, 2026-11-24 03:15; decision 0090, next free 0091;
+    apply 55 min, Red replay 1/1; block 2 complete). `text-size` #195 merged (PR #216, 2026-11-24 06:27; decision 0091, next free 0092; apply
+    2 h 15, 40 commits, Red replay 11/11; desktop 279 passed; owner to check design D7 of the change). `text-size-defaults` #196 is PROPOSED (commit 5e34ba9c
+    on `change/text-size-defaults`, worktree on that branch, reviewed OK); apply not started at 06:36 (could not end by
+    07:30). **End of the run of 2026-11-23/24 (06:40)**: 3 changes merged (page-background #214, png-turned-image #215,
+    text-size #216); blocks 1 and 2 complete, block 3 at 1 of 2. **Next: apply of `text-size-defaults`** (not touchy per
+    its brief, but it changes the document properties dialog: run `gate.sh --desktop`), then block 4 (agents).
+    Lesson: a background command of an agent is cut at 30 minutes; tell apply agents to run the full e2e in groups.
   - At the very end remind the owner of the manual checks listed in the epic and run the full `npm run test:e2e` on `main`.
 
 To run another batch, create an epic and one issue per change (body = brief, ending with the
