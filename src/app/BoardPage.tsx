@@ -652,6 +652,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onFill={(fill) => gateway.current?.setFill(fill)}
 						onFont={(font) => gateway.current?.setFont(font)}
 						onTextColor={(color, slot) => gateway.current?.setTextColor(color, slot)}
+						onTextSize={(gesture) => gateway.current?.setTextSize(gesture)}
 					/>
 				)}
 				{avatar && (

@@ -641,7 +641,7 @@ export class Scene {
 			def?.primitive.type === 'connector'
 				? `${JSON.stringify(s.connector?.points ?? [])},${s.connector?.route ?? ''},${s.connector?.startHead ?? ''},${s.connector?.endHead ?? ''},${s.stroke ?? ''},${s.strokeWidth ?? ''},${s.dash ?? ''},${s.x},${s.y},${s.connector?.labelAt ?? ''},${this.labelEdit?.id === s.id ? `${this.labelEdit.w}x${this.labelEdit.h}` : ''}`
 				: ''
-		const content = `${line},${styleKey},${picture ?? ''},${s.asset ?? ''},${legend},${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''},${s.textFit === true},${this.shadows},${iconFill ?? ''},${s.font ?? ''},${s.textColor ?? ''},${s.verticalAlign ?? ''},${box},${marker},${s.number ?? ''},${this.language},${angle}`
+		const content = `${line},${styleKey},${picture ?? ''},${s.asset ?? ''},${legend},${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''},${s.textFit === true},${this.shadows},${iconFill ?? ''},${s.font ?? ''},${s.textColor ?? ''},${s.verticalAlign ?? ''},${box},${marker},${s.number ?? ''},${s.fontSize ?? ''},${this.language},${angle}`
 		if (entry.content !== content) {
 			entry.content = content
 			entry.node.setAttribute('data-kind', s.kind)
@@ -1068,6 +1068,34 @@ export class Scene {
 		const spec = this.specOf(id)
 		const shape = this.data.get(id)
 		return shape && spec?.grow
+			? this.layout.needed(spec, shape.text ?? '', width, fontStack(shape.font))
+			: undefined
+	}
+
+	/**
+	 * The size the paragraphs of the text of a drawn shape are drawn at: its imposed size, the
+	 * fixed size of its kind, or the size its text is fitted to (the placeholder of the text size
+	 * control, change `text-size`, design D7). `undefined` for a shape whose kind carries no text.
+	 */
+	textSizeOf(id: string): number | undefined {
+		const s = this.data.get(id)
+		const spec = this.specOf(id)
+		if (!s || !spec) return undefined
+		if (spec.minFont === spec.maxFont || spec.placement.type === 'onLine') return spec.maxFont
+		const area = textArea(spec, s.w, this.heightOf(id, s.h), this.storedBox(s))
+		return this.layout.fit(spec, s.text ?? '', area.w, area.h, fontStack(s.font))
+	}
+
+	/**
+	 * The height the text of a drawn shape needs in a box of the given width at a text size
+	 * (`undefined` is the size of its kind), or `undefined` for a shape whose text does not grow
+	 * it: what the text size control hands to the core (change `text-size`, design D6).
+	 */
+	neededHeightAt(id: string, width: number, size: number | undefined): number | undefined {
+		const shape = this.data.get(id)
+		if (!shape) return undefined
+		const spec = textSpecFor(this.definitions.get(shape.kind), { ...shape, fontSize: size })
+		return spec?.grow
 			? this.layout.needed(spec, shape.text ?? '', width, fontStack(shape.font))
 			: undefined
 	}

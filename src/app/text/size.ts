@@ -97,18 +97,9 @@ export function textSizeTargets(
 	gesture: TextSizeGesture,
 ): { id: string; size: number | undefined }[] {
 	return items.map(({ id, value, effective }) => {
-		switch (gesture.kind) {
-			case 'set':
-				return { id, size: clamp(gesture.value) }
-			case 'auto':
-				return { id, size: undefined }
-			case 'step': {
-				const current = value ?? effective
-				return {
-					id,
-					size: current === undefined ? undefined : stepTextSize(current, gesture.delta),
-				}
-			}
-		}
+		if (gesture.kind === 'set') return { id, size: clamp(gesture.value) }
+		if (gesture.kind === 'auto') return { id, size: undefined }
+		const current = value ?? effective
+		return { id, size: current === undefined ? undefined : stepTextSize(current, gesture.delta) }
 	})
 }

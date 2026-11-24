@@ -78,6 +78,12 @@ import { loadFonts } from '../text/fonts'
 import { type TextCodec, TextLayout } from '../text/layout'
 import { TextOverlay } from '../text/overlay'
 import { pastedStructure } from '../text/paste'
+import {
+	type ShownTextSize,
+	shownTextSize,
+	type TextSizeGesture,
+	textSizeTargets,
+} from '../text/size'
 import { textSpecFor } from '../text/spec'
 import { effectiveVerticalAlign } from '../text/valign'
 import { badgeNumber } from './badge'
@@ -264,6 +270,8 @@ export interface TextSession {
 	defaultFill: string | undefined
 	/** True when the kind takes a fill from its shape: only a Post-it shows the Color sub-menu. */
 	fillable: boolean
+	/** What the text size control shows (change `text-size`). */
+	textSize: ShownTextSize
 	anchor: { x: number; y: number; w: number; h: number }
 }
 
@@ -1872,6 +1880,45 @@ export class BoardGateway {
 	}
 
 	/**
+	 * The text size of the selected elements that carry text (spec `text-style`, change
+	 * `text-size`, design D6): the target of each element from its own size or the size it is
+	 * drawn at, and the height its text needs at that size, measured here because the core has no
+	 * layout. While a text is open the editor owns the live height, so nothing is measured. One
+	 * command; the core makes the one history entry, none when nothing changes.
+	 */
+	setTextSize(gesture: TextSizeGesture): void {
+		const editing = this.editing()
+		const outlines = this.lastDelta?.selection ?? []
+		const ids = editing !== null ? [editing] : outlines.map((o) => o.id)
+		const items = this.textSizeItems(ids)
+		if (items.length === 0) return
+		const changes = textSizeTargets(items, gesture).map(({ id, size }) => {
+			const width = outlines.find((o) => o.id === id)?.w ?? this.scene.dataOf(id)?.w ?? 0
+			const minHeight = editing === null ? (this.scene.neededHeightAt(id, width, size) ?? 0) : 0
+			return { id, size, minHeight }
+		})
+		this.send({ type: 'setTextSize', changes, t: performance.now() })
+	}
+
+	/** The elements among `ids` that carry text, with their own size and the size they are drawn at. */
+	private textSizeItems(ids: readonly string[]) {
+		return ids.flatMap((id) => {
+			const effective = this.scene.textSizeOf(id)
+			if (effective === undefined) return []
+			return [{ id, value: this.scene.dataOf(id)?.fontSize, effective }]
+		})
+	}
+
+	/** What the text size control shows for the elements among `ids` that carry text. */
+	textSizeShown(ids: readonly string[]): ShownTextSize {
+		const items = this.textSizeItems(ids)
+		return shownTextSize(
+			items.map((i) => i.value),
+			items.map((i) => i.effective),
+		)
+	}
+
+	/**
 	 * The text colour of the only selected shape whose kind carries text: `undefined` is Automatic,
 	 * the colour of its kind. A colour never changes a height.
 	 */
@@ -2624,10 +2671,12 @@ export class BoardGateway {
 		const defaultFill =
 			def.style.fillSource === 'shapeOrKind' ? (def.style.fill ?? undefined) : undefined
 		const anchor = screenAnchor(o, c)
+		const textSize = this.textSizeShown([o.id])
 		const last = this.lastText
 		if (
 			last &&
 			last.id === o.id &&
+			sameShownSize(last.textSize, textSize) &&
 			last.font === font &&
 			last.textColor === textColor &&
 			last.textColorSlot === textColorSlot &&
@@ -2643,6 +2692,7 @@ export class BoardGateway {
 			return last
 		this.lastText = {
 			id: o.id,
+			textSize,
 			font,
 			textColor,
 			textColorSlot,
@@ -3255,4 +3305,15 @@ export class BoardGateway {
 			window.removeEventListener('keyup', keyup)
 		}
 	}
+}
+
+/** True when the text size control shows the same thing for both. */
+function sameShownSize(a: ShownTextSize, b: ShownTextSize): boolean {
+	return (
+		a.value === b.value &&
+		a.placeholder === b.placeholder &&
+		a.auto === b.auto &&
+		a.canMinus === b.canMinus &&
+		a.canPlus === b.canPlus
+	)
 }

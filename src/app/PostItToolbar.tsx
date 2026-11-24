@@ -11,6 +11,8 @@ import type { TextSession } from './board/gateway'
 import { ColorPalette, type DocumentSwatch, NO_DOCUMENT_COLORS } from './ColorPalette'
 import { FontPalette } from './FontPalette'
 import { PostItColorPalette } from './PostItColorPalette'
+import type { TextSizeGesture } from './text/size'
+import { TextSizeControl } from './text/TextSizeControl'
 import { clearOfZoomCluster } from './zoom'
 
 interface Props {
@@ -22,6 +24,8 @@ interface Props {
 	onFont: (font: string | undefined) => void
 	/** The text colour, with the slot of the document colours it was chosen from. */
 	onTextColor: (color: string | undefined, slot?: number) => void
+	/** A gesture of the text size control (change `text-size`). */
+	onTextSize: (gesture: TextSizeGesture) => void
 }
 
 /** The sub-menus of the bar: at most one of them is open (`sub-palettes`, design D2). */
@@ -67,6 +71,7 @@ export function PostItToolbar({
 	onFill,
 	onFont,
 	onTextColor,
+	onTextSize,
 }: Props) {
 	const { anchor } = session
 	const ref = useRef<HTMLDivElement>(null)
@@ -165,6 +170,7 @@ export function PostItToolbar({
 					onChoose: () => onTextColor(undefined),
 				}}
 			/>
+			<TextSizeControl shown={session.textSize} t={t} onChange={onTextSize} />
 		</div>
 	)
 }
