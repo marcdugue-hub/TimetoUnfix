@@ -1039,7 +1039,7 @@ impl Editor {
             }
             .to_owned(),
             exportable: self.exportable(),
-            text_sizes: Default::default(),
+            text_sizes: self.doc.settings.text_sizes,
         }
     }
 
