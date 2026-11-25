@@ -1179,7 +1179,7 @@ export class BoardGateway {
 			const def = this.definitions.find((d) => d.key === outline.kind)
 			// The spec the shape is drawn with: the fixed font of an auto free text, or the range
 			// of a fitted one (free-text, design D4).
-			const spec = textSpecFor(def, this.scene.dataOf(id))
+			const spec = textSpecFor(def, this.scene.dataOf(id), this.scene.currentTextSizes())
 			if (!spec) return
 			this.overlayId = id
 			const text = this.scene.textOf(id)
@@ -1217,7 +1217,7 @@ export class BoardGateway {
 			// A font, a colour or a size chosen in the text toolbar shows in the open editor at once.
 			const data = this.scene.dataOf(outline.id)
 			const shapeDef = this.definitions.find((d) => d.key === outline.kind)
-			const spec = textSpecFor(shapeDef, data)
+			const spec = textSpecFor(shapeDef, data, this.scene.currentTextSizes())
 			this.overlay.restyle(
 				data?.font,
 				data?.textColor,
@@ -2309,7 +2309,10 @@ export class BoardGateway {
 		// The control is offered for a label of a kind that offers it, never for a plain name.
 		const verticalAlign = this.overlay.plain
 			? undefined
-			: effectiveVerticalAlign(textSpecFor(def, data), data?.verticalAlign)
+			: effectiveVerticalAlign(
+					textSpecFor(def, data, this.scene.currentTextSizes()),
+					data?.verticalAlign,
+				)
 		const textSize = this.textSizeShown([o.id])
 		const last = this.lastSession
 		if (
