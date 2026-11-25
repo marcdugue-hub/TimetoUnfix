@@ -929,8 +929,14 @@ pub struct Settings {
     )]
     pub transition: Transition,
     /// The text size the document gives to each family of elements (spec `text-style`, change
-    /// `text-size-defaults`, design D2).
-    #[serde(default)]
+    /// `text-size-defaults`, design D2). Written only when a family has a size, so that a document
+    /// with none is written exactly as before and the format version stays 1; a value that is not
+    /// an object reads as no size.
+    #[serde(
+        default,
+        skip_serializing_if = "TextSizes::is_empty",
+        deserialize_with = "text_sizes"
+    )]
     pub text_sizes: TextSizes,
 }
 
@@ -940,53 +946,138 @@ pub struct Settings {
 #[cfg_attr(feature = "ts", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
 pub struct TextSizes {
-    #[serde(default)]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "font_size"
+    )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub avatar_name: Option<u16>,
-    #[serde(default)]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "font_size"
+    )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub marker_name: Option<u16>,
-    #[serde(default)]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "font_size"
+    )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub base_title: Option<u16>,
-    #[serde(default)]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "font_size"
+    )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub crew_title: Option<u16>,
-    #[serde(default)]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "font_size"
+    )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub forum_title: Option<u16>,
-    #[serde(default)]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "font_size"
+    )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub post_it: Option<u16>,
-    #[serde(default)]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "font_size"
+    )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub free_text: Option<u16>,
-    #[serde(default)]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "font_size"
+    )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub shape_label: Option<u16>,
-    #[serde(default)]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "font_size"
+    )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub connector_label: Option<u16>,
-    #[serde(default)]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "font_size"
+    )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub frame_name: Option<u16>,
-    #[serde(default)]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "font_size"
+    )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub legend: Option<u16>,
 }
 
 impl TextSizes {
+    /// True when no family has a size: written as no member.
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+
     /// The size the document gives to `family`, if any.
     pub fn get(&self, family: TextFamily) -> Option<u16> {
-        let _ = family;
-        todo!()
+        let mut copy = *self;
+        *copy.slot(family)
     }
 
     /// Gives `family` the size `size` (none for `None`).
     pub fn set(&mut self, family: TextFamily, size: Option<u16>) {
-        let _ = (family, size);
-        todo!()
+        *self.slot(family) = size;
     }
+
+    /// The member of `family`: the one place that maps a family to its member.
+    fn slot(&mut self, family: TextFamily) -> &mut Option<u16> {
+        match family {
+            TextFamily::AvatarName => &mut self.avatar_name,
+            TextFamily::MarkerName => &mut self.marker_name,
+            TextFamily::BaseTitle => &mut self.base_title,
+            TextFamily::CrewTitle => &mut self.crew_title,
+            TextFamily::ForumTitle => &mut self.forum_title,
+            TextFamily::PostIt => &mut self.post_it,
+            TextFamily::FreeText => &mut self.free_text,
+            TextFamily::ShapeLabel => &mut self.shape_label,
+            TextFamily::ConnectorLabel => &mut self.connector_label,
+            TextFamily::FrameName => &mut self.frame_name,
+            TextFamily::Legend => &mut self.legend,
+        }
+    }
+}
+
+/// Reads the text sizes of the settings leniently (design D2): each member as `fontSize` is read,
+/// an unknown member ignored, and a value that is not an object as no size.
+fn text_sizes<'de, D>(deserializer: D) -> Result<TextSizes, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Lenient {
+        // Before `Sizes`: serde would read a list as the members in their order.
+        List(#[allow(dead_code)] Vec<serde::de::IgnoredAny>),
+        Sizes(TextSizes),
+        Other(serde::de::IgnoredAny),
+    }
+    Ok(match Option::<Lenient>::deserialize(deserializer)? {
+        Some(Lenient::Sizes(sizes)) => sizes,
+        _ => TextSizes::default(),
+    })
 }
 
 /// The transition between two slides of the presentation (presentation-sequence, design D1).
