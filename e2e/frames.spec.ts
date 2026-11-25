@@ -36,6 +36,8 @@ import {
 	selectAllShortcut,
 	selectedIds,
 	setCamera,
+	setTextSizes,
+	settingsWithSizes,
 	slideNames,
 	switchPage,
 	toScreen,
@@ -814,5 +816,44 @@ test.describe('The selection bar of a frame offers its export', () => {
 		await selectAllShortcut(page)
 		expect((await selectedIds(page)).sort()).toEqual(['F', 'P'])
 		await expect(exportFrame(page)).toHaveCount(0)
+	})
+})
+
+test.describe('The name of a frame follows the frame names size of the document', () => {
+	test('Frame names at 16 are drawn at 16 screen pixels at any zoom', async ({ page }) => {
+		await seed(page, { shapes: [frame({ id: 'F', x: 0, y: 0, w: 640, h: 360, name: 'Intro' })] })
+		await at100(page)
+		await setTextSizes(page, { frameName: 16 })
+		for (const zoom of [1, 2, 0.25]) {
+			await setCamera(page, { x: -100, y: -100, zoom })
+			await expect.poll(async () => (await readFrames(page))[0]?.fontSize, `${zoom}`).toBe(16)
+			const [drawn] = await readFrames(page)
+			expect(drawn?.nameY, `${zoom}`).toBe((drawn?.top ?? 0) - 4)
+			expect(drawn?.nameX, `${zoom}`).toBe(drawn?.left)
+		}
+	})
+
+	test('Without a frame names size the name keeps 12', async ({ page }) => {
+		await seed(page, { shapes: [frame({ id: 'F', x: 0, y: 0, name: 'Intro' })] })
+		await at100(page)
+		const [drawn] = await readFrames(page)
+		expect(drawn?.fontSize).toBe(12)
+	})
+
+	test('A larger name is hit on its whole width', async ({ page }) => {
+		await seed(page, {
+			shapes: [frame({ id: 'F', x: 0, y: 0, name: 'Introduction' })],
+			settings: settingsWithSizes({ frameName: 24 }),
+		})
+		await at100(page)
+		const [drawn] = await readFrames(page)
+		expect(drawn?.fontSize).toBe(24)
+		const box = await page
+			.locator('[data-part="frame"][data-shape="F"] [data-part="frame-name"]')
+			.boundingBox()
+		if (!box) throw new Error('the name is not drawn')
+		// The last letter: just inside the right end of the drawn name, at its middle.
+		await page.mouse.click(box.x + box.width - 3, box.y + box.height / 2)
+		expect(await selectedIds(page)).toEqual(['F'])
 	})
 })
