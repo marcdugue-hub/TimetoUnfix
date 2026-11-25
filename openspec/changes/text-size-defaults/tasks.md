@@ -81,5 +81,5 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 16. Decision record and full verification
 
-- [ ] 16.1 Write `docs/decisions/0092-text-size-defaults.md` (next free number, check first) recording design D1, D2, D3 and D10, and its row in `docs/decisions/README.md`; tick in the design the apply notes worth keeping.
+- [x] 16.1 Write `docs/decisions/0092-text-size-defaults.md` (next free number, check first) recording design D1, D2, D3 and D10, and its row in `docs/decisions/README.md`; tick in the design the apply notes worth keeping.
 - [ ] 16.2 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit` and the full `npm run test:e2e`; every suite passes, the parity fixtures unchanged.

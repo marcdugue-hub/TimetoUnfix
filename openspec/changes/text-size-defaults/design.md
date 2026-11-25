@@ -83,3 +83,19 @@ During apply, `docs/decisions/0092-text-size-defaults.md` (next free number; che
 ## Migration Plan
 
 None: an older file reads with no text size and draws as before; the format version stays 1. A file with `textSizes` opened by an older build ignores the unknown member (serde default) and draws at today's sizes.
+
+## Apply notes
+
+- The e2e tests seed the family sizes through the hook (`seed` with `settings.textSizes`, read as a
+  file reads them) rather than through a built file, until the dialog writes them; the dialog and
+  the file paths have their own scenarios.
+- The README of the archive is unchanged (D12): it names "the settings" without listing them, and a
+  new sentence would change the bytes of every file.
+- The Text sizes section is drawn only while the dialog is open: its controls carry the test ids of
+  the toolbar control (`text-size-input`…), which stays the only one on the page otherwise.
+- The field of a row is named "<row>, Text size"; minus, plus and Auto keep the names of the
+  toolbar control.
+- `FRAME_NAME_SIZE` and `LEGEND_NAME_SIZE` (12) live in `src/app/text/size.ts`, read by the scene,
+  the legend layer and the placeholders of the dialog.
+- The keyboard scenario of the section ("The text size controls work with the keyboard") was
+  written with the Apply scenarios (group 9), since it ends with the document holding the size.
