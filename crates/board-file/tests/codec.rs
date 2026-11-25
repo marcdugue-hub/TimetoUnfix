@@ -2093,3 +2093,48 @@ fn an_older_file_opens_with_no_size_in_the_archive() {
     let json = String::from_utf8(entry(&save(&opened.document), "document.json")).unwrap();
     assert!(!json.contains("fontSize"), "{json}");
 }
+
+fn with_text_sizes() -> Document {
+    let mut doc = sample();
+    doc.settings.text_sizes.avatar_name = Some(12);
+    doc.settings.text_sizes.post_it = Some(30);
+    doc.settings.text_sizes.frame_name = Some(16);
+    doc
+}
+
+/// The text sizes of the document travel in the file › The text sizes survive a save and an open.
+#[test]
+fn the_text_sizes_survive_a_save_and_an_open() {
+    let doc = with_text_sizes();
+    let opened = decode(&save(&doc)).unwrap().document;
+    assert_eq!(opened.settings.text_sizes, doc.settings.text_sizes);
+    let json: serde_json::Value =
+        serde_json::from_slice(&entry(&save(&doc), "document.json")).unwrap();
+    assert_eq!(
+        json["settings"]["textSizes"],
+        serde_json::json!({"avatarName": 12, "postIt": 30, "frameName": 16})
+    );
+}
+
+/// The text sizes of the document travel in the file › Saving text sizes is repeatable.
+#[test]
+fn saving_text_sizes_is_repeatable() {
+    let doc = with_text_sizes();
+    assert_eq!(save(&doc), save(&doc.clone()));
+    let opened = decode(&save(&doc)).unwrap();
+    assert_eq!(save(&opened.document), save(&doc));
+}
+
+/// The text sizes of the document travel in the file › An older file opens with empty text sizes.
+#[test]
+fn an_older_file_opens_with_empty_text_sizes() {
+    let doc = sample();
+    let file = archive(&[
+        ("manifest.json", &manifest_json(1)),
+        ("document.json", &document_json(&doc)),
+    ]);
+    let opened = decode(&file).unwrap();
+    assert!(opened.document.settings.text_sizes.is_empty());
+    let json = String::from_utf8(entry(&save(&opened.document), "document.json")).unwrap();
+    assert!(!json.contains("textSizes"), "{json}");
+}

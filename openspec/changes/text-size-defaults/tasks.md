@@ -15,8 +15,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 3. Codec (document-file)
 
-- [ ] 3.1 Write the codec tests in `crates/board-file/tests/codec.rs` (doc: "The text sizes of the document travel in the file"): `the_text_sizes_survive_a_save_and_an_open`, `saving_text_sizes_is_repeatable` (two encodes at a fixed time, byte for byte), `an_older_file_opens_with_empty_text_sizes`. Run `cargo test -p board-file --test codec text_sizes`; expected: they pass after 2.2 (serde writes the settings): commit as guards with `Red: n/a (the model of 2.2 carries the member; guard of the codec path)`; a failure is fixed in 3.2.
-- [ ] 3.2 Implement whatever 3.1 shows missing in `crates/board-file` (expected: the `README.md` of the archive names `settings.textSizes`). Verify the command of 3.1.
+- [x] 3.1 Write the codec tests in `crates/board-file/tests/codec.rs` (doc: "The text sizes of the document travel in the file"): `the_text_sizes_survive_a_save_and_an_open`, `saving_text_sizes_is_repeatable` (two encodes at a fixed time, byte for byte), `an_older_file_opens_with_empty_text_sizes`. Run `cargo test -p board-file --test codec text_sizes`; expected: they pass after 2.2 (serde writes the settings): commit as guards with `Red: n/a (the model of 2.2 carries the member; guard of the codec path)`; a failure is fixed in 3.2.
+- [x] 3.2 Implement whatever 3.1 shows missing in `crates/board-file` (expected: the `README.md` of the archive names `settings.textSizes`). Verify the command of 3.1.
 
 ## 4. Core: `ApplyDocumentStyle` and `Op::TextSizes` (document-properties: "Applying the text sizes is one undo step that every element of the family follows"; undo-redo)
 
