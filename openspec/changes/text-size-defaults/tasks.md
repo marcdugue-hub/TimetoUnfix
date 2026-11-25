@@ -56,8 +56,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 11. Frame names (frames)
 
-- [ ] 11.1 Write the failing Playwright tests in `e2e/frames.spec.ts`, `The name of a frame follows the frame names size of the document › Frame names at 16 are drawn at 16 screen pixels at any zoom`, `› Without a frame names size the name keeps 12` (guard), `› A larger name is hit on its whole width`. Run `npx playwright test e2e/frames.spec.ts --project=chromium -g "frame names size"`; expected failure: the name drawn at 12 (assertion on its computed font size).
-- [ ] 11.2 Implement design D7 in `src/app/board/scene.ts`. Verify the command of 11.1 and `npx playwright test e2e/frames.spec.ts --project=chromium`.
+- [x] 11.1 Write the failing Playwright tests in `e2e/frames.spec.ts`, `The name of a frame follows the frame names size of the document › Frame names at 16 are drawn at 16 screen pixels at any zoom`, `› Without a frame names size the name keeps 12` (guard), `› A larger name is hit on its whole width`. Run `npx playwright test e2e/frames.spec.ts --project=chromium -g "frame names size"`; expected failure: the name drawn at 12 (assertion on its computed font size).
+- [x] 11.2 Implement design D7 in `src/app/board/scene.ts`. Verify the command of 11.1 and `npx playwright test e2e/frames.spec.ts --project=chromium`.
 
 ## 12. Legend (legend)
 

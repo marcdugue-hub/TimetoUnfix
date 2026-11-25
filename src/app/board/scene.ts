@@ -17,7 +17,7 @@ import { type Key, type Language, translate } from '../../i18n'
 import { type StoredBox, textArea } from '../text/area'
 import { fontFamily, fontStack } from '../text/fonts'
 import type { TextLayout } from '../text/layout'
-import { documentFamilySize } from '../text/size'
+import { documentFamilySize, FRAME_NAME_SIZE } from '../text/size'
 import { exactText, textSpecFor, textSpecOf } from '../text/spec'
 import { effectiveVerticalAlign } from '../text/valign'
 import { badgeNumber } from './badge'
@@ -173,7 +173,6 @@ const HANDLE_COLOR = '#2f80ed'
 /** The blue of the interface, the line and the name of a frame (spec `frames`). */
 const FRAME_COLOR = SELECTION_COLOR
 /** The name of a frame: its size and its gap above the top edge, in screen pixels. */
-const FRAME_NAME_SIZE = 12
 const FRAME_NAME_GAP = 4
 /** The font of the interface. */
 const FRAME_FONT =
@@ -1652,7 +1651,9 @@ export class Scene {
 		)) {
 			const id = node.parentElement?.getAttribute('data-shape') ?? ''
 			const name = node.textContent ?? ''
-			if (!id || this.measuredNames.get(id) === name) continue
+			// A name is measured again when its text or its size changes.
+			const measured = `${name}\u0000${node.style.fontSize}`
+			if (!id || this.measuredNames.get(id) === measured) continue
 			let box: { width: number; height: number }
 			try {
 				box = node.getBBox()
@@ -1660,7 +1661,7 @@ export class Scene {
 				continue
 			}
 			if (!(box.width > 0 && box.height > 0)) continue
-			this.measuredNames.set(id, name)
+			this.measuredNames.set(id, measured)
 			out.push({ id, name, width: box.width, height: box.height })
 		}
 		return out
@@ -1685,7 +1686,10 @@ export class Scene {
 	 */
 	private drawFrames(c: Camera): void {
 		const frames = this.framesInOrder()
-		const signature = `${frames.map((f) => `${f.id},${f.x},${f.y},${f.w},${f.h},${f.name ?? ''}`).join('|')}#${c.x},${c.y},${c.zoom},${this.language}`
+		// The size of a name is a screen size: the document's frame names size, else 12 (change
+		// `text-size-defaults`, design D7).
+		const nameSize = this.textSizes.frameName ?? FRAME_NAME_SIZE
+		const signature = `${frames.map((f) => `${f.id},${f.x},${f.y},${f.w},${f.h},${f.name ?? ''}`).join('|')}#${c.x},${c.y},${c.zoom},${this.language},${nameSize}`
 		if (signature === this.frameSignature) return
 		this.frameSignature = signature
 		const nodes = frames.map((f) => {
@@ -1714,7 +1718,7 @@ export class Scene {
 					x,
 					y: y - FRAME_NAME_GAP,
 					fill: FRAME_COLOR,
-					style: `font-size:${FRAME_NAME_SIZE}px;font-family:${FRAME_FONT}`,
+					style: `font-size:${nameSize}px;font-family:${FRAME_FONT}`,
 				})
 				text.setAttribute('data-part', 'frame-name')
 				text.textContent = f.name
