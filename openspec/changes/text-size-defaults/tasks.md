@@ -71,8 +71,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 14. Undo and redo of the Apply (undo-redo)
 
-- [ ] 14.1 Write the Playwright tests in `e2e/undo-redo.spec.ts`, `Changing the text sizes of the document is one undo step › Undo and redo of a family size`, `› Undo of a family size does not switch page`, `› The controls of the Text sizes section add no step`; run the existing `Selection, camera and settings are not undo steps` unchanged. Run `npx playwright test e2e/undo-redo.spec.ts --project=chromium -g "text sizes of the document|Selection, camera"`; expected: a failure is an assertion (the undo of the Apply not giving 8 back, the page switched); scenarios already green after groups 4 and 9 are committed with `Red: n/a (<reason>)`.
-- [ ] 14.2 Implement whatever 14.1 shows missing (expected: the delta of an undo of `Op::TextSizes` redraws the family and the dialog reads the restored sizes). Verify the command of 14.1 and the full `e2e/undo-redo.spec.ts`.
+- [x] 14.1 Write the Playwright tests in `e2e/undo-redo.spec.ts`, `Changing the text sizes of the document is one undo step › Undo and redo of a family size`, `› Undo of a family size does not switch page`, `› The controls of the Text sizes section add no step`; run the existing `Selection, camera and settings are not undo steps` unchanged. Run `npx playwright test e2e/undo-redo.spec.ts --project=chromium -g "text sizes of the document|Selection, camera"`; expected: a failure is an assertion (the undo of the Apply not giving 8 back, the page switched); scenarios already green after groups 4 and 9 are committed with `Red: n/a (<reason>)`.
+- [x] 14.2 Implement whatever 14.1 shows missing (expected: the delta of an undo of `Op::TextSizes` redraws the family and the dialog reads the restored sizes). Verify the command of 14.1 and the full `e2e/undo-redo.spec.ts`.
 
 ## 15. Names in both languages (i18n)
 
