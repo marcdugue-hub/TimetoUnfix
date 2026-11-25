@@ -78,3 +78,15 @@ export async function expectRows(page: Page, sizes: TextSizes): Promise<void> {
 		)
 	}
 }
+
+/** Opens the Properties dialog, types the sizes it names in their rows and presses Apply. */
+export async function setTextSizes(page: Page, sizes: TextSizes): Promise<void> {
+	await page.getByTestId('properties-button').click()
+	await expect(page.getByTestId('properties-dialog')).toBeVisible()
+	for (const family of FAMILIES) {
+		const size = sizes[family]
+		if (size != null) await typeRowSize(page, family, String(size))
+	}
+	await page.getByTestId('properties-apply').click()
+	await expect(page.getByTestId('properties-dialog')).toBeHidden()
+}
