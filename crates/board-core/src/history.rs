@@ -160,7 +160,9 @@ impl Op {
             (Op::DocumentColors { before, after }, forward) => {
                 doc.document_colors = if forward { after } else { before }.clone();
             }
-            (Op::TextSizes { .. }, _) => todo!(),
+            (Op::TextSizes { before, after }, forward) => {
+                doc.settings.text_sizes = if forward { *after } else { *before };
+            }
             (
                 Op::PageShape {
                     page,
@@ -306,10 +308,11 @@ impl History {
         // of the slides, switches no page when it is undone (presentation, design D2).
         // The Apply of the document colours belongs to no page either: it edits the shapes of every
         // page by page-addressed operations (document-colors, design D3).
+        // The text sizes of the document too (change `text-size-defaults`, design D3).
         let colors = entry
             .ops
             .iter()
-            .any(|op| matches!(op, Op::DocumentColors { .. }));
+            .any(|op| matches!(op, Op::DocumentColors { .. } | Op::TextSizes { .. }));
         let page = (!colors
             && entry
                 .ops
