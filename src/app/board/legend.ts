@@ -111,6 +111,5 @@ export function rowName(row: Nameable, tr: (key: Key) => string): string {
 
 /** The size of the header of a legend whose names are drawn at `nameSize`: 14 for 12, rounded. */
 export function legendHeaderSize(nameSize: number): number {
-	void nameSize
-	throw new Error('not implemented')
+	return Math.round((nameSize * 14) / 12)
 }

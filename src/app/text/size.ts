@@ -4,6 +4,7 @@
  */
 
 import type { ShapeDef, TextSizes } from '../../core-pkg/board'
+import { isMarker } from '../board/marker'
 
 /** The bounds of an imposed size, the same as the core's (`board-model`). */
 export const TEXT_SIZE_MIN = 6
@@ -42,19 +43,25 @@ export function effectiveTextSize(
 	return shape.fontSize ?? familySize
 }
 
+/** The screen size of a frame name and the size of the names of a legend, with no family size. */
+export const FRAME_NAME_SIZE = 12
+export const LEGEND_NAME_SIZE = 12
+
 /**
- * The size the document gives to the family of an element: the hook of the next change
- * (`text-size-defaults`). No document gives one yet.
+ * The size the document gives to the family of an element (change `text-size-defaults`, design
+ * D5): the family of the marker part for a Base drawn as a marker, else the family of its kind;
+ * `undefined` for a family with no size, for a kind with no family, and for the frame names and
+ * the legend, which their own code draws.
  */
 export function documentFamilySize(
-	textSizes?: TextSizes,
-	def?: ShapeDef,
-	shape?: { w: number; h: number },
+	textSizes: TextSizes | undefined,
+	def: ShapeDef | undefined,
+	shape: { w: number; h: number } | undefined,
 ): number | undefined {
-	void textSizes
-	void def
-	void shape
-	return undefined
+	if (!textSizes || !def || !shape) return undefined
+	const family = isMarker(def, shape.w, shape.h) ? def.marker?.textFamily : def.textFamily
+	if (family === undefined || family === 'frameName' || family === 'legend') return undefined
+	return textSizes[family] ?? undefined
 }
 
 function clamp(size: number): number {

@@ -1,4 +1,5 @@
 import type { ShapeDef, TextFamily } from '../../core-pkg/board'
+import { FRAME_NAME_SIZE, LEGEND_NAME_SIZE, stepTextSize } from '../text/size'
 
 /**
  * The Text sizes section of the Properties dialog, pure part (change `text-size-defaults`, design
@@ -22,9 +23,15 @@ export const TEXT_FAMILIES: readonly TextFamily[] = [
 
 /** The size a short text of the family takes with no size: the placeholder of an empty row. */
 export function familyReferenceSize(family: TextFamily, definitions: readonly ShapeDef[]): number {
-	void family
-	void definitions
-	throw new Error('not implemented')
+	if (family === 'frameName') return FRAME_NAME_SIZE
+	if (family === 'legend') return LEGEND_NAME_SIZE
+	let size = 0
+	for (const d of definitions) {
+		const text =
+			d.marker?.textFamily === family ? d.marker.text : d.textFamily === family ? d.text : undefined
+		if (text) size = Math.max(size, text.autoFont ?? text.maxFont)
+	}
+	return size
 }
 
 /** One press on minus or plus in a row: from its value, or from its placeholder when it is empty. */
@@ -33,8 +40,5 @@ export function stepTextSizeRow(
 	delta: number,
 	placeholder: number,
 ): number {
-	void value
-	void delta
-	void placeholder
-	throw new Error('not implemented')
+	return stepTextSize(value ?? placeholder, delta)
 }
