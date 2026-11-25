@@ -3,6 +3,8 @@
  * the effective size, and the pure helpers of the text size control.
  */
 
+import type { ShapeDef, TextSizes } from '../../core-pkg/board'
+
 /** The bounds of an imposed size, the same as the core's (`board-model`). */
 export const TEXT_SIZE_MIN = 6
 export const TEXT_SIZE_MAX = 200
@@ -44,7 +46,14 @@ export function effectiveTextSize(
  * The size the document gives to the family of an element: the hook of the next change
  * (`text-size-defaults`). No document gives one yet.
  */
-export function documentFamilySize(): number | undefined {
+export function documentFamilySize(
+	textSizes?: TextSizes,
+	def?: ShapeDef,
+	shape?: { w: number; h: number },
+): number | undefined {
+	void textSizes
+	void def
+	void shape
 	return undefined
 }
 
