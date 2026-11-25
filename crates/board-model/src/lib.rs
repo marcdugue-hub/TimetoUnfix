@@ -14,7 +14,8 @@ pub mod stages;
 pub use definitions::{
     AvatarSpec, Definitions, DrawSpec, Family, FillSource, GridSpec, HitArea, IconAnchor, IconSpec,
     ImageSpec, Insets, LegendHeading, LegendLayout, MarkerSpec, Primitive, ResizeSpec, Role,
-    ShapeDef, Size, Style, TextAlign, TextPlacement, TextSpec, VerticalAlign, definition,
+    ShapeDef, Size, Style, TextAlign, TextFamily, TextPlacement, TextSpec, VerticalAlign,
+    definition,
 };
 pub use stages::{NEUTRAL, STAGES, Stage, stage};
 
@@ -927,6 +928,65 @@ pub struct Settings {
         deserialize_with = "transition"
     )]
     pub transition: Transition,
+    /// The text size the document gives to each family of elements (spec `text-style`, change
+    /// `text-size-defaults`, design D2).
+    #[serde(default)]
+    pub text_sizes: TextSizes,
+}
+
+/// The text sizes of the document, one optional size per text size family (change
+/// `text-size-defaults`, design D2).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct TextSizes {
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub avatar_name: Option<u16>,
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub marker_name: Option<u16>,
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub base_title: Option<u16>,
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub crew_title: Option<u16>,
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub forum_title: Option<u16>,
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub post_it: Option<u16>,
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub free_text: Option<u16>,
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub shape_label: Option<u16>,
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub connector_label: Option<u16>,
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub frame_name: Option<u16>,
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub legend: Option<u16>,
+}
+
+impl TextSizes {
+    /// The size the document gives to `family`, if any.
+    pub fn get(&self, family: TextFamily) -> Option<u16> {
+        let _ = family;
+        todo!()
+    }
+
+    /// Gives `family` the size `size` (none for `None`).
+    pub fn set(&mut self, family: TextFamily, size: Option<u16>) {
+        let _ = (family, size);
+        todo!()
+    }
 }
 
 /// The transition between two slides of the presentation (presentation-sequence, design D1).
@@ -1071,6 +1131,7 @@ impl Default for Settings {
             guides: true,
             frame_ratio: FrameRatio::Wide,
             transition: Transition::Animated,
+            text_sizes: TextSizes::default(),
         }
     }
 }
