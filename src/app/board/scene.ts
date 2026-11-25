@@ -17,7 +17,7 @@ import { type Key, type Language, translate } from '../../i18n'
 import { type StoredBox, textArea } from '../text/area'
 import { fontFamily, fontStack } from '../text/fonts'
 import type { TextLayout } from '../text/layout'
-import { documentFamilySize, FRAME_NAME_SIZE } from '../text/size'
+import { documentFamilySize, FRAME_NAME_SIZE, LEGEND_NAME_SIZE } from '../text/size'
 import { exactText, textSpecFor, textSpecOf } from '../text/spec'
 import { effectiveVerticalAlign } from '../text/valign'
 import { badgeNumber } from './badge'
@@ -635,7 +635,9 @@ export class Scene {
 		const casts = def?.style.shadow === true
 		const box = s.textBox ? `${s.textBox.x},${s.textBox.y},${s.textBox.w},${s.textBox.h}` : ''
 		// A legend is drawn from the rows the core derives: they are part of what it looks like.
-		const legend = def?.layout ? JSON.stringify(this.legendRows) : ''
+		const legend = def?.layout
+			? `${JSON.stringify(this.legendRows)},${this.textSizes.legend ?? ''}`
+			: ''
 		if (def?.layout) this.legendIds.add(s.id)
 		// An image is drawn from the blob URL of its asset: the URL is part of what it looks like.
 		const picture =
@@ -742,6 +744,7 @@ export class Scene {
 					w: s.w,
 					h,
 					tr: (key) => translate(this.language, key),
+					nameSize: this.textSizes.legend ?? LEGEND_NAME_SIZE,
 				})
 				// The legend casts the shadow of its card; the header and the rows lie on it.
 				skin = drawing.card

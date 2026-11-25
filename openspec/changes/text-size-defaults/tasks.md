@@ -61,8 +61,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 12. Legend (legend)
 
-- [ ] 12.1 Write the failing Playwright tests in `e2e/legend.spec.ts`, `The names of the legend follow the legend size of the document › Legend at 10 draws the names at 10 and the header at 12`, `› Without a legend size the legend keeps 12 and 14` (guard), `› The header is rounded`, `› The exported legend keeps its sizes`. Run `npx playwright test e2e/legend.spec.ts --project=chromium -g "legend size"`; expected failure: names at 12 and header at 14 (assertion).
-- [ ] 12.2 Implement design D8 in `src/app/board/legend-layer.ts`, the scene and the export path. Verify the command of 12.1 and `npx playwright test e2e/legend.spec.ts e2e/export.spec.ts --project=chromium`.
+- [x] 12.1 Write the failing Playwright tests in `e2e/legend.spec.ts`, `The names of the legend follow the legend size of the document › Legend at 10 draws the names at 10 and the header at 12`, `› Without a legend size the legend keeps 12 and 14` (guard), `› The header is rounded`, `› The exported legend keeps its sizes`. Run `npx playwright test e2e/legend.spec.ts --project=chromium -g "legend size"`; expected failure: names at 12 and header at 14 (assertion).
+- [x] 12.2 Implement design D8 in `src/app/board/legend-layer.ts`, the scene and the export path. Verify the command of 12.1 and `npx playwright test e2e/legend.spec.ts e2e/export.spec.ts --project=chromium`.
 
 ## 13. File (document-file)
 

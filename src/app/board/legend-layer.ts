@@ -7,6 +7,7 @@ import {
 	LEAD_ROW,
 	type LegendLayout,
 	legendGeometry,
+	legendHeaderSize,
 	rowName,
 } from './legend'
 
@@ -22,8 +23,6 @@ const LEGEND_CREW_RADIUS = 6
 const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif'
 /** The text colour of the interface, as the other drawings of the board write it. */
 const INK = '#1f1f1f'
-const HEADER_SIZE = 14
-const NAME_SIZE = 12
 
 export interface LegendInput {
 	/** The id of the legend shape: it names its clip path, so that two legends never share one. */
@@ -40,6 +39,11 @@ export interface LegendInput {
 	h: number
 	/** The interface text in the language of the document. */
 	tr: (key: Key) => string
+	/**
+	 * The size of the names of the rows: the legend size of the document, 12 with none (change
+	 * `text-size-defaults`, design D8). The header is drawn at that size times 14 / 12.
+	 */
+	nameSize: number
 }
 
 function text(
@@ -130,24 +134,32 @@ export interface LegendDrawing {
  * `image-shadow-rotation`, design D2).
  */
 export function legendLayer(input: LegendInput): LegendDrawing {
-	const { id, def, layout, rows, w, h, tr } = input
+	const { id, def, layout, rows, w, h, tr, nameSize } = input
 	const geometry = legendGeometry(layout, rows.length)
 	const card = figure(def, w, h, false)
 	const clipId = `legend-clip-${id}`
 	const clip = svg('clipPath', { id: clipId })
+	// The names are cut at the right edge only: a size taller than a row is drawn beyond it, above
+	// and below, and stays visible (design D8).
 	clip.append(
 		svg('rect', {
 			x: geometry.clip.x,
-			y: geometry.clip.y,
+			y: geometry.clip.y - nameSize,
 			width: geometry.clip.w,
-			height: h,
+			height: h + 2 * nameSize,
 		}),
 	)
 	clip.setAttribute('data-part', 'legend-clip')
-	const header = text(tr(def.nameKey as Key), geometry.header, HEADER_SIZE, 700, 'legend-header')
+	const header = text(
+		tr(def.nameKey as Key),
+		geometry.header,
+		legendHeaderSize(nameSize),
+		700,
+		'legend-header',
+	)
 	const nodes: SVGElement[] = [clip, header]
 	if (rows.length === 0) {
-		const empty = text(tr('legend.empty'), geometry.empty, NAME_SIZE, 400, 'legend-empty')
+		const empty = text(tr('legend.empty'), geometry.empty, nameSize, 400, 'legend-empty')
 		empty.setAttribute('clip-path', `url(#${clipId})`)
 		nodes.push(empty)
 		return { card, rest: nodes }
@@ -161,7 +173,7 @@ export function legendLayer(input: LegendInput): LegendDrawing {
 		const cell = svg('g', { transform: `translate(${place.cell.x} ${place.cell.y})` })
 		cell.setAttribute('data-part', 'legend-miniature')
 		cell.append(...miniature(row, input))
-		const name = text(rowName(row, tr), place.name, NAME_SIZE, 400, 'legend-name')
+		const name = text(rowName(row, tr), place.name, nameSize, 400, 'legend-name')
 		name.setAttribute('clip-path', `url(#${clipId})`)
 		line.append(cell, name)
 		nodes.push(line)
