@@ -51,8 +51,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 10. Avatars and Base markers (avatars, base-marker)
 
-- [ ] 10.1 Write the failing Playwright tests: in `e2e/avatars.spec.ts`, `The name of an avatar follows the avatar names size of the document › Avatar names at 12 are drawn at 12`, `› The open name is at the family size`, `› A long name at the family size is drawn whole`; in `e2e/base-marker.spec.ts`, `The name of a marker follows the Base marker names size of the document › Marker names at 12 are drawn at 12`, `› Enlarging a marker gives it the title size`. Run `npx playwright test e2e/avatars.spec.ts e2e/base-marker.spec.ts --project=chromium -g "names size"`; expected failure: the names drawn at 8, or the open field at 8 (assertion); a scenario already green after groups 7 and 9 is committed with `Red: n/a (<reason>)`.
-- [ ] 10.2 Implement whatever 10.1 shows missing (expected: the overlay of an open plain name at the family size, the marker lookup in the scene). Verify the command of 10.1 and the full files.
+- [x] 10.1 Write the failing Playwright tests: in `e2e/avatars.spec.ts`, `The name of an avatar follows the avatar names size of the document › Avatar names at 12 are drawn at 12`, `› The open name is at the family size`, `› A long name at the family size is drawn whole`; in `e2e/base-marker.spec.ts`, `The name of a marker follows the Base marker names size of the document › Marker names at 12 are drawn at 12`, `› Enlarging a marker gives it the title size`. Run `npx playwright test e2e/avatars.spec.ts e2e/base-marker.spec.ts --project=chromium -g "names size"`; expected failure: the names drawn at 8, or the open field at 8 (assertion); a scenario already green after groups 7 and 9 is committed with `Red: n/a (<reason>)`.
+- [x] 10.2 Implement whatever 10.1 shows missing (expected: the overlay of an open plain name at the family size, the marker lookup in the scene). Verify the command of 10.1 and the full files.
 
 ## 11. Frame names (frames)
 

@@ -12,6 +12,7 @@ import {
 	editingId,
 	editorText,
 	fontFamilyOf,
+	fontSizeOf,
 	lineStarts,
 	markerOf,
 	moveTo,
@@ -30,6 +31,8 @@ import {
 	saveFile,
 	seed,
 	selectedIds,
+	setTextSizes,
+	settingsWithSizes,
 	textColorOf,
 } from './helpers'
 
@@ -420,5 +423,28 @@ test.describe('A marker is always a circle of 64 by 64', () => {
 		const ry = Number(await ring.getAttribute('ry'))
 		expect(rx).toBe(32)
 		expect(ry).toBe(rx)
+	})
+})
+
+test.describe('The name of a marker follows the Base marker names size of the document', () => {
+	test('Marker names at 12 are drawn at 12', async ({ page }) => {
+		await seed(page, { shapes: [baseOf('A', 100, 100, 64, 64, { text: 'Sales' })] })
+		expect(await fontSizeOf(page, 'A')).toBe(8)
+		await setTextSizes(page, { markerName: 12, baseTitle: 20 })
+		await expect.poll(() => fontSizeOf(page, 'A')).toBe(12)
+		expect(await readShape(page, 'A')).toMatchObject({ w: 64, h: 64 })
+		expect(await markerOf(page, 'A')).toBe(true)
+	})
+
+	test('Enlarging a marker gives it the title size', async ({ page }) => {
+		await seed(page, {
+			shapes: [baseOf('A', 500, 300, 64, 64, { text: 'Sales' })],
+			settings: settingsWithSizes({ markerName: 12, baseTitle: 20 }),
+		})
+		expect(await fontSizeOf(page, 'A')).toBe(12)
+		await select(page, 'A')
+		await page.getByTestId('base-marker').click()
+		expect(await markerOf(page, 'A')).toBe(false)
+		await expect.poll(() => fontSizeOf(page, 'A')).toBe(20)
 	})
 })

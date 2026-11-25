@@ -36,6 +36,8 @@ import {
 	seed,
 	selectedIds,
 	setCamera,
+	setTextSizes,
+	settingsWithSizes,
 	textBoxOf,
 	textClipped,
 	textColorOf,
@@ -1727,5 +1729,50 @@ test.describe('An avatar has an optional name under its disc', () => {
 		expect(await selectedIds(page)).toEqual([])
 		await page.mouse.click(letters.x + letters.w / 2, letters.y + letters.h / 2)
 		expect(await selectedIds(page)).toEqual(['V'])
+	})
+})
+
+test.describe('The name of an avatar follows the avatar names size of the document', () => {
+	test('Avatar names at 12 are drawn at 12', async ({ page }) => {
+		await seedAvatars(page, avatar('V', 600, 300, { text: 'Alice' }))
+		expect(await fontSizeOf(page, 'V')).toBe(8)
+		await setTextSizes(page, { avatarName: 12 })
+		await expect.poll(() => fontSizeOf(page, 'V')).toBe(12)
+		const shape = await readShape(page, 'V')
+		expect([shape.w, shape.h]).toEqual([40, 40])
+		expect(shape.fontSize).toBeUndefined()
+	})
+
+	test('The open name is at the family size', async ({ page }) => {
+		await seed(page, {
+			shapes: [avatar('V', 600, 300, { text: 'Alice' })],
+			settings: settingsWithSizes({ avatarName: 12 }),
+		})
+		await waitForExtent(page, 'V')
+		const at = await nameCenter(page, 'V')
+		await page.mouse.dblclick(at.x, at.y)
+		await expect.poll(() => editingId(page)).toBe('V')
+		expect(await editorText(page)).toBe('Alice')
+		const size = await page
+			.getByTestId('text-editor-input')
+			.evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize))
+		expect(size).toBe(12)
+	})
+
+	test('A long name at the family size is drawn whole', async ({ page }) => {
+		await seed(page, {
+			shapes: [avatar('V', 600, 300, { text: 'Alexandra Montgomery' })],
+			settings: settingsWithSizes({ avatarName: 20 }),
+		})
+		expect(await fontSizeOf(page, 'V')).toBe(20)
+		expect(await textClipped(page, 'V')).toBe(false)
+		const disc = await screenBox(page, 'V')
+		const box = await letterBox(page, 'V')
+		if (!box) throw new Error('no name is drawn')
+		const zoom = (await readCamera(page)).zoom
+		// Wider than its field of 96, on one line, centred under the disc.
+		expect(box.w).toBeGreaterThan(96 * zoom)
+		expect(box.h).toBeLessThan(2 * 20 * zoom)
+		expect(Math.abs(box.x + box.w / 2 - (disc.x + disc.w / 2))).toBeLessThan(2)
 	})
 })
