@@ -66,8 +66,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 13. File (document-file)
 
-- [ ] 13.1 Write the Playwright tests in `e2e/document-file.spec.ts`, `The text sizes of the document travel in the file › The text sizes survive a save and an open`, `› A document without text sizes writes no member`, `› Only the families with a size are written`, `› An older file opens with empty text sizes`, `› Text sizes out of the bounds are brought back on open`, `› Saving text sizes is repeatable`. Run `npx playwright test e2e/document-file.spec.ts --project=chromium -g "text sizes"`; expected: a failure is an assertion; scenarios already green after groups 2 to 9 are committed with `Red: n/a (<reason>)`.
-- [ ] 13.2 Implement whatever 13.1 shows missing. Verify the command of 13.1.
+- [x] 13.1 Write the Playwright tests in `e2e/document-file.spec.ts`, `The text sizes of the document travel in the file › The text sizes survive a save and an open`, `› A document without text sizes writes no member`, `› Only the families with a size are written`, `› An older file opens with empty text sizes`, `› Text sizes out of the bounds are brought back on open`, `› Saving text sizes is repeatable`. Run `npx playwright test e2e/document-file.spec.ts --project=chromium -g "text sizes"`; expected: a failure is an assertion; scenarios already green after groups 2 to 9 are committed with `Red: n/a (<reason>)`.
+- [x] 13.2 Implement whatever 13.1 shows missing. Verify the command of 13.1.
 
 ## 14. Undo and redo of the Apply (undo-redo)
 
