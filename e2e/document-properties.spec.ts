@@ -831,9 +831,10 @@ test.describe('The Properties dialog edits six document colors', () => {
 				id: document.activeElement?.getAttribute('data-testid') ?? '',
 				name: document.activeElement?.getAttribute('aria-label') ?? '',
 			}))
-		// One full turn of Tab reaches every control of the six slots, each named for its slot.
+		// One full turn of Tab reaches every control of the six slots, each named for its slot. The
+		// turn holds the Text sizes section too since `text-size-defaults`: 120 presses, not 60.
 		const reached = new Map<string, string>()
-		for (let i = 0; i < 60; i++) {
+		for (let i = 0; i < 120; i++) {
 			await page.keyboard.press('Tab')
 			const { id, name } = await focused()
 			if (/^properties-color-/.test(id)) reached.set(id, name)
@@ -845,12 +846,12 @@ test.describe('The Properties dialog edits six document colors', () => {
 			expect(reached.get(`properties-color-clear-${n}`)).toBe(`Clear color ${n}`)
 		}
 		// Tab to the hex field of slot 1, type, Tab to Apply and press Enter.
-		for (let i = 0; i < 60 && (await focused()).id !== 'properties-color-hex-1'; i++) {
+		for (let i = 0; i < 120 && (await focused()).id !== 'properties-color-hex-1'; i++) {
 			await page.keyboard.press('Tab')
 		}
 		await expect(colorHex(page, 1)).toBeFocused()
 		await page.keyboard.type('#336699')
-		for (let i = 0; i < 60 && (await focused()).id !== 'properties-apply'; i++) {
+		for (let i = 0; i < 120 && (await focused()).id !== 'properties-apply'; i++) {
 			await page.keyboard.press('Tab')
 		}
 		await expect(propertiesApply(page)).toBeFocused()
