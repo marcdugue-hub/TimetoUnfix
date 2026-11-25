@@ -209,6 +209,52 @@ describe('Dictionaries', () => {
 		}
 	})
 
+	it('names the Text sizes section and its eleven rows in both languages', () => {
+		const families = [
+			'avatarName',
+			'markerName',
+			'baseTitle',
+			'crewTitle',
+			'forumTitle',
+			'postIt',
+			'freeText',
+			'shapeLabel',
+			'connectorLabel',
+			'frameName',
+			'legend',
+		]
+		const names = (language: Language) =>
+			families.map((f) => dictionaries[language][`properties.size.${f}` as Key])
+		expect(dictionaries.en['properties.textSizes' as Key]).toBe('Text sizes')
+		expect(dictionaries.fr['properties.textSizes' as Key]).toBe('Tailles de texte')
+		expect(names('en')).toEqual([
+			'Avatar names',
+			'Base marker names',
+			'Base and Turf titles',
+			'Crew titles',
+			'Forum titles',
+			'Post-its',
+			'Free texts',
+			'Free shapes',
+			'Connector labels',
+			'Frame names (on screen)',
+			'Legend',
+		])
+		expect(names('fr')).toEqual([
+			'Noms des avatars',
+			'Noms des marqueurs de Base',
+			'Titres des Bases et des Turfs',
+			'Titres des Crews',
+			'Titres des Forums',
+			'Post-its',
+			'Textes libres',
+			'Formes libres',
+			'Étiquettes des connecteurs',
+			"Noms des cadres (à l'écran)",
+			'Légende',
+		])
+	})
+
 	it('names the lifecycle badge and its ten stages, in both languages', () => {
 		expect(dictionaries.en['kind.lifecycleBadge']).toBe('Lifecycle badge')
 		expect(dictionaries.fr['kind.lifecycleBadge']).toBe('Badge de cycle de vie')
