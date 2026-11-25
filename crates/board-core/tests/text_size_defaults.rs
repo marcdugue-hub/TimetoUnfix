@@ -206,3 +206,154 @@ fn set_document_colors_is_unchanged() {
     assert_eq!(e.document().document_colors, vec![slot(1, "#336699")]);
     assert_eq!(sizes(&e), TextSizes::default());
 }
+
+// ------------------------------------------------------------------ heights (text-style)
+
+fn post_it(id: &str) -> Shape {
+    let mut s = shape(id, "postIt", None, (600.0, 100.0, 200.0, 200.0));
+    s.text = Some("one\n\ntwo".to_owned());
+    s
+}
+
+fn post_its(size: u16) -> TextSizes {
+    TextSizes {
+        post_it: Some(size),
+        ..TextSizes::default()
+    }
+}
+
+fn height(id: &str, min_height: f64) -> Vec<TextHeight> {
+    vec![TextHeight {
+        id: board_core::ShapeId::new(id),
+        min_height,
+    }]
+}
+
+/// A shape of any page, current or parked.
+fn anywhere(e: &Editor, id: &str) -> Shape {
+    e.document()
+        .all_shapes()
+        .find(|s| s.id.0 == id)
+        .cloned()
+        .unwrap_or_else(|| panic!("no shape {id}"))
+}
+
+/// The document gives a text size to each family of elements › Post-its at 30 grow: in the same
+/// step as the size, and the undo gives the former height back.
+#[test]
+fn post_its_at_30_grow() {
+    let mut e = editor(vec![post_it("P")]);
+    let steps = e.undo_count();
+    apply(&mut e, None, Some(post_its(30)), height("P", 320.0));
+    assert_eq!(get(&e, "P").h, 320.0);
+    assert_eq!(get(&e, "P").font_size, None);
+    assert_eq!(e.undo_count(), steps + 1);
+    undo(&mut e);
+    assert_eq!(get(&e, "P").h, 200.0);
+    assert_eq!(sizes(&e).post_it, None);
+    redo(&mut e);
+    assert_eq!(get(&e, "P").h, 320.0);
+}
+
+/// Applying the text sizes is one undo step that every element of the family follows › Post-its at
+/// 30 grow in the same step: a Post-it of a page that is not current grows too.
+#[test]
+fn post_its_at_30_grow_on_another_page() {
+    let mut e = paged_editor(
+        Vec::new(),
+        vec![page("page-1", "Page 2", vec![post_it("Q")])],
+        10,
+    );
+    apply(&mut e, None, Some(post_its(30)), height("Q", 320.0));
+    assert_eq!(anywhere(&e, "Q").h, 320.0);
+    assert_eq!(current(&e), "page-0");
+    undo(&mut e);
+    assert_eq!(anywhere(&e, "Q").h, 200.0);
+    assert_eq!(current(&e), "page-0");
+}
+
+/// The document gives a text size to each family of elements › Post-its at 30 grow: a Post-it only
+/// grows, a smaller size never shrinks it.
+#[test]
+fn a_smaller_family_size_does_not_shrink_a_post_it() {
+    let mut e = editor(vec![post_it("P")]);
+    apply(&mut e, None, Some(post_its(10)), height("P", 60.0));
+    assert_eq!(get(&e, "P").h, 200.0);
+    assert_eq!(sizes(&e).post_it, Some(10));
+}
+
+/// The document gives a text size to each family of elements › A free text takes its family size:
+/// an auto free text is one line of that size high.
+#[test]
+fn a_free_text_takes_its_family_size() {
+    let mut t = shape("T", "text", None, (100.0, 100.0, 200.0, 20.8));
+    t.text = Some("Plan".to_owned());
+    let mut e = editor(vec![t]);
+    let free_texts = TextSizes {
+        free_text: Some(30),
+        ..TextSizes::default()
+    };
+    apply(&mut e, None, Some(free_texts), height("T", 0.0));
+    assert!((get(&e, "T").h - 39.0).abs() < 1e-9, "{}", get(&e, "T").h);
+    undo(&mut e);
+    assert_eq!(get(&e, "T").h, 20.8);
+}
+
+/// The document gives a text size to each family of elements › An avatar with its own size keeps
+/// it: an element that holds a size of its own keeps its height too.
+#[test]
+fn an_element_with_its_own_size_keeps_its_height() {
+    let mut p = post_it("P");
+    p.font_size = Some(20);
+    let mut e = editor(vec![p]);
+    apply(&mut e, None, Some(post_its(30)), height("P", 320.0));
+    assert_eq!(get(&e, "P").h, 200.0);
+    assert_eq!(get(&e, "P").font_size, Some(20));
+}
+
+/// Applying the text sizes is one undo step that every element of the family follows › Post-its at
+/// 30 grow in the same step: a height of an element whose family did not change is ignored.
+#[test]
+fn a_height_of_an_unchanged_family_is_ignored() {
+    let mut e = editor(vec![post_it("P")]);
+    apply(&mut e, None, Some(avatar_names(12)), height("P", 320.0));
+    assert_eq!(get(&e, "P").h, 200.0);
+}
+
+/// The document gives a text size to each family of elements › Base and Turf titles at 20 impose
+/// 20: the family follows the mode of the shape, a Base drawn as a marker is a marker name.
+#[test]
+fn the_family_of_a_marker_is_the_marker_name() {
+    use board_core::text_family::text_family;
+    use board_model::TextFamily;
+    let base = shape("B", "baseStronglyAligned", None, (0.0, 0.0, 416.0, 400.0));
+    let marker = shape("M", "baseStronglyAligned", None, (0.0, 0.0, 64.0, 64.0));
+    assert_eq!(text_family(&base), Some(TextFamily::BaseTitle));
+    assert_eq!(text_family(&marker), Some(TextFamily::MarkerName));
+    assert_eq!(
+        text_family(&shape(
+            "C",
+            "crewCapability",
+            None,
+            (0.0, 0.0, 136.0, 128.0)
+        )),
+        Some(TextFamily::CrewTitle)
+    );
+    assert_eq!(
+        text_family(&shape("S", "starMaintenance", None, (0.0, 0.0, 28.0, 28.0))),
+        None
+    );
+}
+
+/// Applying the text sizes is one undo step that every element of the family follows › Avatar
+/// names at 12 draw every avatar name at 12: the delta carries the sizes, and the undo the former.
+#[test]
+fn the_delta_carries_the_text_sizes() {
+    let mut e = editor(vec![avatar("A", "Alice", 100.0)]);
+    let d = apply(&mut e, None, Some(avatar_names(12)), Vec::new());
+    assert_eq!(d.text_sizes.avatar_name, Some(12));
+    let d = undo(&mut e);
+    assert_eq!(d.text_sizes.avatar_name, None);
+    let d = redo(&mut e);
+    assert_eq!(d.text_sizes.avatar_name, Some(12));
+}

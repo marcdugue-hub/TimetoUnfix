@@ -29,6 +29,7 @@ pub mod resize;
 pub mod richtext;
 pub mod rotation;
 pub mod stacking;
+pub mod text_family;
 pub mod textbox;
 
 pub use board_model::{

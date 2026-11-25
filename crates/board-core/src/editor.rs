@@ -1039,6 +1039,7 @@ impl Editor {
             }
             .to_owned(),
             exportable: self.exportable(),
+            text_sizes: Default::default(),
         }
     }
 
