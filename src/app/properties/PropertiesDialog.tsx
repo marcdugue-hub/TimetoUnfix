@@ -6,13 +6,21 @@ import {
 	useRef,
 	useState,
 } from 'react'
-import type { DocumentColor, DocumentProperties, FrameRatio } from '../../core-pkg/board'
+import type {
+	DocumentColor,
+	DocumentProperties,
+	FrameRatio,
+	TextFamily,
+	TextSizes,
+} from '../../core-pkg/board'
 import { type Key, LANGUAGES, type Language } from '../../i18n'
 import { fromDoc, toDoc } from '../text/convert'
 import { textExtensions } from '../text/extensions'
 import { FormattingRow } from '../text/FormattingRow'
 import type { TextCodec } from '../text/layout'
 import { colorsOf, DocumentColorsSection, draftsOf, type SlotDraft } from './DocumentColorsSection'
+import { TextSizesSection } from './TextSizesSection'
+import { TEXT_FAMILIES } from './text-sizes'
 
 export interface PropertiesDialogProps {
 	/** The dialog is open while the page says so (spec `document-properties`, design D4). */
@@ -27,6 +35,10 @@ export interface PropertiesDialogProps {
 	frameRatio: FrameRatio
 	/** The document colours of the document when the dialog opened (change `document-colors`). */
 	documentColors: readonly DocumentColor[]
+	/** The text sizes of the document when the dialog opened (change `text-size-defaults`). */
+	textSizes: TextSizes
+	/** The placeholder of each row of the Text sizes section: the size of its family with none. */
+	textSizeReferences: Readonly<Record<TextFamily, number>>
 	t: (key: Key) => string
 	/** Apply: the page writes the three fields as one input and closes the dialog. */
 	onApply: (properties: {
@@ -39,6 +51,8 @@ export interface PropertiesDialogProps {
 		frameRatio?: FrameRatio
 		/** Only when the six slots differ from those the dialog opened with (document-colors, D4). */
 		documentColors?: DocumentColor[]
+		/** Only when a row differs from the size it showed at opening (text-size-defaults, D9). */
+		textSizes?: TextSizes
 	}) => void
 	/** Called from the dialog's own `close` event, whichever way it was closed. */
 	onClose: () => void
@@ -65,6 +79,8 @@ export function PropertiesDialog({
 	language,
 	frameRatio,
 	documentColors,
+	textSizes,
+	textSizeReferences,
 	t,
 	onApply,
 	onClose,
@@ -84,6 +100,9 @@ export function PropertiesDialog({
 	// The slots shown at opening: Apply writes the colours only when they moved away from them.
 	const openedColors = useRef<DocumentColor[]>([])
 	const openedDrafts = useRef<SlotDraft[]>([])
+	const [sizes, setSizes] = useState<TextSizes>(() => onlySizes(textSizes))
+	// The sizes shown at opening: Apply writes the sizes only when a row moved away from them.
+	const openedSizes = useRef<TextSizes>({})
 	const [editor, setEditor] = useState<Editor | null>(null)
 	const initialDescription = values.description ?? ''
 	// The name of the description field, read when the dialog opens: the language cannot change
@@ -106,12 +125,14 @@ export function PropertiesDialog({
 			setDrafts(draftsOf(documentColors))
 			openedDrafts.current = draftsOf(documentColors)
 			openedColors.current = colorsOf(openedDrafts.current)
+			setSizes(onlySizes(textSizes))
+			openedSizes.current = onlySizes(textSizes)
 			element.showModal()
 			titleField.current?.focus()
 		} else if (!open && element.open) {
 			element.close()
 		}
-	}, [open, values, language, frameRatio, documentColors])
+	}, [open, values, language, frameRatio, documentColors, textSizes])
 
 	// The state is cleared from the element's own event only, so that Escape, Cancel and Apply
 	// cannot disagree.
@@ -202,6 +223,7 @@ export function PropertiesDialog({
 			frameRatio: chosenRatio === openedRatio.current ? undefined : chosenRatio,
 			documentColors:
 				JSON.stringify(colors) === JSON.stringify(openedColors.current) ? undefined : colors,
+			textSizes: sameSizes(sizes, openedSizes.current) ? undefined : sizes,
 		})
 		close()
 	}
@@ -302,6 +324,16 @@ export function PropertiesDialog({
 						setDrafts((was) => was.map((d, i) => (i === slot - 1 ? draft : d)))
 					}
 				/>
+				{/* Drawn only while the dialog is open: its eleven controls carry the test ids of the
+				    control of the toolbars, which must stay the only ones on the page otherwise. */}
+				{open && (
+					<TextSizesSection
+						sizes={sizes}
+						references={textSizeReferences}
+						t={t}
+						onChange={(family, size) => setSizes((was) => onlySizes({ ...was, [family]: size }))}
+					/>
+				)}
 			</div>
 			<div className="properties-actions">
 				<button
@@ -323,4 +355,19 @@ export function PropertiesDialog({
 			</div>
 		</dialog>
 	)
+}
+
+/** The sizes of the families that have one, with no empty member. */
+function onlySizes(sizes: TextSizes): TextSizes {
+	const kept: TextSizes = {}
+	for (const family of TEXT_FAMILIES) {
+		const size = sizes[family]
+		if (size != null) kept[family] = size
+	}
+	return kept
+}
+
+/** True when two sets of sizes give every family the same size. */
+function sameSizes(a: TextSizes, b: TextSizes): boolean {
+	return TEXT_FAMILIES.every((family) => (a[family] ?? undefined) === (b[family] ?? undefined))
 }

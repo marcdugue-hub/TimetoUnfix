@@ -26,6 +26,7 @@ import type {
 	StackCommands,
 	Stage,
 	StyleChange,
+	TextSizes,
 	VerticalAlign,
 } from '../../core-pkg/board'
 import init, {
@@ -1706,6 +1707,11 @@ export class BoardGateway {
 			t: performance.now(),
 		})
 		this.readProperties()
+	}
+
+	/** The text sizes of the document (change `text-size-defaults`). */
+	textSizes(): TextSizes {
+		return this.scene.currentTextSizes()
 	}
 
 	/** The filled slots of the document colours, in slot order (change `document-colors`). */

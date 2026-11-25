@@ -8,6 +8,13 @@ interface Props {
 	shown: ShownTextSize
 	t: (key: Key) => string
 	onChange: (gesture: TextSizeGesture) => void
+	/** The name of what the control sizes, added to the name of its field (a row of a dialog). */
+	name?: string
+	/**
+	 * Escape drops the typing and also reaches the parent, so that a dialog closes (change
+	 * `text-size-defaults`, design D9). In a toolbar it stays in the field.
+	 */
+	passEscape?: boolean
 }
 
 /** A press on a button keeps the focus where it is: an open text keeps its caret. */
@@ -20,7 +27,7 @@ const keepFocus = (e: { preventDefault(): void }) => e.preventDefault()
  * field stays in the field. It decides no rule: a gesture goes to the gateway, which sends one
  * command, and the core makes the one history entry.
  */
-export function TextSizeControl({ shown, t, onChange }: Props) {
+export function TextSizeControl({ shown, t, onChange, name, passEscape = false }: Props) {
 	const [draft, setDraft] = useState<string | null>(null)
 	const current = shown.value === undefined ? '' : String(shown.value)
 
@@ -32,6 +39,10 @@ export function TextSizeControl({ shown, t, onChange }: Props) {
 	}
 
 	const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+		if (passEscape && e.key === 'Escape') {
+			setDraft(null)
+			return
+		}
 		e.stopPropagation()
 		if (e.key === 'Enter') {
 			e.preventDefault()
@@ -69,7 +80,7 @@ export function TextSizeControl({ shown, t, onChange }: Props) {
 				type="text"
 				inputMode="numeric"
 				data-testid="text-size-input"
-				aria-label={t('text.size')}
+				aria-label={name === undefined ? t('text.size') : `${name}, ${t('text.size')}`}
 				value={draft ?? current}
 				placeholder={shown.placeholder}
 				size={3}
