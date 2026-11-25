@@ -76,8 +76,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 15. Names in both languages (i18n)
 
-- [ ] 15.1 Write the failing Playwright tests in `e2e/i18n.spec.ts`, `The Text sizes section is named in both languages › The Text sizes section is named in French` and `› The Text sizes section is named in English`, and a Vitest check in the existing dictionary test that the eleven row keys and the heading exist in `fr` and `en`. Run `npx playwright test e2e/i18n.spec.ts --project=chromium -g "Text sizes section"` and `npm run test:unit`; expected failure: the stub keys of 8.1 hold placeholder text, not the names of the spec (assertion).
-- [ ] 15.2 Implement the dictionary entries in `src/i18n/en.ts` and `src/i18n/fr.ts`. Verify the commands of 15.1.
+- [x] 15.1 Write the failing Playwright tests in `e2e/i18n.spec.ts`, `The Text sizes section is named in both languages › The Text sizes section is named in French` and `› The Text sizes section is named in English`, and a Vitest check in the existing dictionary test that the eleven row keys and the heading exist in `fr` and `en`. Run `npx playwright test e2e/i18n.spec.ts --project=chromium -g "Text sizes section"` and `npm run test:unit`; expected failure: the stub keys of 8.1 hold placeholder text, not the names of the spec (assertion).
+- [x] 15.2 Implement the dictionary entries in `src/i18n/en.ts` and `src/i18n/fr.ts`. Verify the commands of 15.1.
 
 ## 16. Decision record and full verification
 
