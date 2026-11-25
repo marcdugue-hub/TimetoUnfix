@@ -1187,3 +1187,36 @@ test.describe('Every kind has one definition in the table (cards)', () => {
 		await expect(page.getByTestId('rotate-handle')).toHaveCount(1)
 	})
 })
+
+test.describe('A definition names the text size family of its kind', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('Every kind with text has a family', async ({ page }) => {
+		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
+		expect(kinds.length).toBe(51)
+		for (const d of kinds) {
+			const carries = d.text !== undefined || d.frame !== undefined || d.layout !== undefined
+			expect(d.textFamily !== undefined && d.textFamily !== null, d.key).toBe(carries)
+			if (d.marker) expect(d.marker.textFamily, d.key).toBe('markerName')
+		}
+		expect(kinds.filter((d) => d.textFamily).length).toBe(40)
+		for (const key of [
+			'base',
+			'baseStronglyAligned',
+			'baseLooselyAligned',
+			'baseFullySegregated',
+		]) {
+			expect(kinds.find((d) => d.key === key)?.marker?.textFamily, key).toBe('markerName')
+		}
+	})
+
+	test('The Capability Crew is a Crew title', async ({ page }) => {
+		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
+		const family = (key: string) => kinds.find((d) => d.key === key)?.textFamily
+		expect(family('crewCapability')).toBe('crewTitle')
+		expect(family('crewGovernance')).toBe('crewTitle')
+		expect(family('forumRegional')).toBe('forumTitle')
+	})
+})
