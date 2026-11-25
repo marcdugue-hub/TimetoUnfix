@@ -387,10 +387,18 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			language?: Language
 			frameRatio?: FrameRatio
 			documentColors?: DocumentColor[]
+			textSizes?: TextSizes
 		}) => {
-			const { language: chosen, frameRatio: ratio, documentColors: colors, ...properties } = values
+			const {
+				language: chosen,
+				frameRatio: ratio,
+				documentColors: colors,
+				textSizes: sizes,
+				...properties
+			} = values
 			gateway.current?.setProperties(properties)
-			if (colors) gateway.current?.setDocumentColors(colors)
+			// The colours and the text sizes of one Apply are one undo step (text-size-defaults, D3).
+			if (colors || sizes) gateway.current?.applyDocumentStyle({ colors, textSizes: sizes })
 			if (chosen) gateway.current?.setLanguage(chosen)
 			if (ratio) gateway.current?.setFrameRatio(ratio)
 		},

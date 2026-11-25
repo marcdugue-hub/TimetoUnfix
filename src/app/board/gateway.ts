@@ -80,6 +80,7 @@ import { type TextCodec, TextLayout } from '../text/layout'
 import { TextOverlay } from '../text/overlay'
 import { pastedStructure } from '../text/paste'
 import {
+	documentFamilySize,
 	type ShownTextSize,
 	shownTextSize,
 	type TextSizeGesture,
@@ -1726,6 +1727,37 @@ export class BoardGateway {
 	 */
 	setDocumentColors(colors: DocumentColor[]): void {
 		this.send({ type: 'setDocumentColors', colors, t: performance.now() })
+	}
+
+	/**
+	 * Writes the undoable part of an Apply of the Properties dialog (change `text-size-defaults`,
+	 * design D6): the document colours and the text sizes it changed, as one input and one undo step
+	 * in the core. Every Post-it and free text of every page whose family changes size and that holds
+	 * no size of its own is measured here at its new size, from the data of the document, because
+	 * the core has no layout. Nothing is sent when neither part changed.
+	 */
+	applyDocumentStyle(style: { colors?: DocumentColor[]; textSizes?: TextSizes }): void {
+		const { colors, textSizes } = style
+		if (colors === undefined && textSizes === undefined) return
+		const heights: { id: string; minHeight: number }[] = []
+		if (textSizes !== undefined) {
+			const before = this.scene.currentTextSizes()
+			const document = this.board.document()
+			const current = this.currentPage()
+			const shapes = [
+				...document.shapes,
+				...(document.pages ?? []).filter((p) => p.id !== current).flatMap((p) => p.shapes ?? []),
+			]
+			for (const shape of shapes) {
+				if (shape.fontSize != null) continue
+				const def = this.definitions.find((d) => d.key === shape.kind)
+				if (documentFamilySize(before, def, shape) === documentFamilySize(textSizes, def, shape))
+					continue
+				const minHeight = this.scene.neededHeightWith(shape, textSizes)
+				if (minHeight !== undefined) heights.push({ id: shape.id, minHeight })
+			}
+		}
+		this.send({ type: 'applyDocumentStyle', colors, textSizes, heights, t: performance.now() })
 	}
 
 	/**

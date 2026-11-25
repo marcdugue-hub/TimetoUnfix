@@ -1122,6 +1122,18 @@ export class Scene {
 	}
 
 	/**
+	 * The height the text of a shape of the document needs at the text sizes `textSizes`, drawn
+	 * or not (a shape of another page), or `undefined` for a shape whose text does not grow it:
+	 * what the Apply of the text sizes hands to the core (change `text-size-defaults`, design D6).
+	 */
+	neededHeightWith(shape: Shape, textSizes: TextSizes): number | undefined {
+		const spec = textSpecFor(this.definitions.get(shape.kind), shape, textSizes)
+		return spec?.grow
+			? this.layout.needed(spec, shape.text ?? '', shape.w, fontStack(shape.font))
+			: undefined
+	}
+
+	/**
 	 * The height that a text needs in a shape of this kind that does not exist yet, at the fixed
 	 * font of its auto mode: the measure of a pasted text, which the core stores as the height of
 	 * the new free text (spec `clipboard`, "Pasting what this application did not copy"). The
