@@ -369,9 +369,9 @@ fn saved(editor: &mut Editor, path: &str, args: &Args, io: &mut Io) -> Result<Ve
     })
 }
 
-/// Writes the bytes of a document file, or reports why it cannot (exit 3).
+/// Writes the bytes of a document file safely, or reports why it cannot (exit 3).
 fn write(path: &str, bytes: &[u8], args: &Args, io: &mut Io) -> Result<(), i32> {
-    std::fs::write(path, bytes).map_err(|e| {
+    write_safely(Path::new(path), bytes).map_err(|e| {
         io.fail(
             args,
             FILE_ERROR,
@@ -379,6 +379,38 @@ fn write(path: &str, bytes: &[u8], args: &Args, io: &mut Io) -> Result<(), i32> 
             &format!("cannot write {path}: {e}"),
         )
     })
+}
+
+/// Safe writes (design D9): the bytes go to a temporary file in the folder of the target, synced,
+/// then renamed over the target, so that the target is either the old file or the new one. On an
+/// error the temporary file is removed.
+fn write_safely(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let folder = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let name = path
+        .file_name()
+        .ok_or_else(|| std::io::Error::other("the path names no file"))?;
+    let temp = folder.join(format!(
+        ".{}.{}.tmp",
+        name.to_string_lossy(),
+        std::process::id()
+    ));
+    let result = (|| {
+        let mut file = std::fs::File::create_new(&temp)?;
+        file.write_all(bytes)?;
+        file.sync_all()?;
+        drop(file);
+        if let Ok(metadata) = std::fs::metadata(path) {
+            std::fs::set_permissions(&temp, metadata.permissions())?;
+        }
+        std::fs::rename(&temp, path)
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(&temp);
+    }
+    result
 }
 
 /// `ttufx new` (design D5): an empty document of one page, the properties of the options.

@@ -36,8 +36,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 7. Safe writes (agent-cli: "The command line writes a file safely")
 
-- [ ] 7.1 Write the failing Rust tests in a new `crates/board-cli/tests/write.rs`: `no_temporary_file_is_left_behind` (a successful and a failing `apply` on a file alone in its folder: the folder holds only it), `a_write_that_fails_leaves_the_file_as_it_was` (`#[cfg(unix)]`, folder set to `0o555` and restored at the end: exit 3, bytes unchanged, no other file). Run `bash scripts/cargo.sh test -p board-cli --test write`; expected failure: the plain write of 4.2 succeeds in a read-only folder (exit 0 instead of 3, bytes changed).
-- [ ] 7.2 Implement design D9 (temporary file in the same folder, `sync_all`, rename, removal on error, permissions copied, exit 3) for `new` and `apply`, and the note on a file open in the app in the help of `apply`. Verify the command of 7.1 and `bash scripts/cargo.sh test -p board-cli`.
+- [x] 7.1 Write the failing Rust tests in a new `crates/board-cli/tests/write.rs`: `no_temporary_file_is_left_behind` (a successful and a failing `apply` on a file alone in its folder: the folder holds only it), `a_write_that_fails_leaves_the_file_as_it_was` (`#[cfg(unix)]`, folder set to `0o555` and restored at the end: exit 3, bytes unchanged, no other file). Run `bash scripts/cargo.sh test -p board-cli --test write`; expected failure: the plain write of 4.2 succeeds in a read-only folder (exit 0 instead of 3, bytes changed).
+- [x] 7.2 Implement design D9 (temporary file in the same folder, `sync_all`, rename, removal on error, permissions copied, exit 3) for `new` and `apply`, and the note on a file open in the app in the help of `apply`. Verify the command of 7.1 and `bash scripts/cargo.sh test -p board-cli`.
 
 ## 8. Images by path (agent-cli: "Apply takes an image by its path or by its bytes")
 
