@@ -157,10 +157,9 @@ impl Editor {
     /// attached to them, the groups normalised, as the Delete key does.
     fn command_delete(&mut self, target: &str) -> Res<Vec<ShapeId>> {
         let id = resolve(&self.doc, target, "/target")?;
-        let mut doomed = closure(&self.doc, &BTreeSet::from([id]));
-        doomed.extend(super::connectors_edit::attached_to(&self.doc, &doomed));
-        self.doc.shapes.retain(|s| !doomed.contains(&s.id));
-        crate::groups::normalize(&mut self.doc);
+        let doomed = closure(&self.doc, &BTreeSet::from([id]));
+        // The step is the one of the whole command: the entry of the Delete key is not recorded.
+        let _ = self.delete_shapes(doomed);
         Ok(Vec::new())
     }
 
