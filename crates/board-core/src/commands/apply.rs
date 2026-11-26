@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use board_model::{Definitions, Document, KindId, Shape, ShapeDef, ShapeId, definition};
 
 use super::{Editor, shape_polygon, turned_bounds};
+use crate::commands::target::resolve;
 use crate::commands::{
     Candidate, ChildSpec, Command, CommandError, CommandOutcome, ErrorCode, MAX_SIDE, Point,
     TextFormat, creatable,
@@ -14,7 +15,7 @@ use crate::guides;
 use crate::history::{Entry, Op};
 use crate::ids::issue_id;
 use crate::input::Input;
-use crate::membership::{is_base, parent_for};
+use crate::membership::{closure, is_base, parent_for};
 use crate::placement::place;
 
 /// The space between the content of the page and an element created with no place (design D4).
@@ -55,7 +56,13 @@ impl Editor {
                 let mut created = Vec::new();
                 self.create_tree(&child, "", &mut created).map(|()| created)
             }
-            Command::Set { .. } | Command::Delete { .. } => todo!(),
+            Command::Set {
+                target,
+                label,
+                format,
+                ..
+            } => self.command_set(&target, label.as_deref(), format),
+            Command::Delete { target } => self.command_delete(&target),
             _ => Err(CommandError::new(
                 ErrorCode::InvalidCommand,
                 "This operation is not available.",
@@ -130,6 +137,31 @@ impl Editor {
             deleted,
             error: None,
         }
+    }
+
+    /// `set` (design D7).
+    fn command_set(
+        &mut self,
+        target: &str,
+        label: Option<&str>,
+        format: Option<TextFormat>,
+    ) -> Res<Vec<ShapeId>> {
+        let id = resolve(&self.doc, target, "/target")?;
+        if let (Some(text), Some(shape)) = (label, self.doc.find_mut(&id)) {
+            shape.text = stored_text(text, format);
+        }
+        Ok(Vec::new())
+    }
+
+    /// `delete` (design D7): the target, everything it holds at every depth and the connectors
+    /// attached to them, the groups normalised, as the Delete key does.
+    fn command_delete(&mut self, target: &str) -> Res<Vec<ShapeId>> {
+        let id = resolve(&self.doc, target, "/target")?;
+        let mut doomed = closure(&self.doc, &BTreeSet::from([id]));
+        doomed.extend(super::connectors_edit::attached_to(&self.doc, &doomed));
+        self.doc.shapes.retain(|s| !doomed.contains(&s.id));
+        crate::groups::normalize(&mut self.doc);
+        Ok(Vec::new())
     }
 
     /// Makes an element and its children, depth first, parents first in `created`.

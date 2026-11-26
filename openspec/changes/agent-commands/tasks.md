@@ -24,8 +24,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 5. Targeting (agent-commands: "An element is referenced by its id or its label")
 
-- [ ] 5.1 Write the failing Rust tests in a new `crates/board-core/tests/commands_targets.rs` (documents seeded with labelled shapes): `an_element_is_found_by_its_id`, `an_element_is_found_by_its_label_in_any_case`, `an_ambiguous_label_lists_the_candidates`, `a_path_resolves_an_ambiguous_label`, `a_label_that_matches_nothing_is_not_found`. Stub: `Delete` and `Set` (label only) dispatched to `todo!()`, `target.rs` `resolve` with `todo!()`. Run `cargo test -p board-core --test commands_targets`; expected failure: the panic of `todo!()`.
-- [ ] 5.2 Implement design D5 and the minimum of `delete` (D7, `delete_selection` on the resolved target) and of `set label` needed by these tests. Verify the command of 5.1 and `npm run lint:rust`.
+- [x] 5.1 Write the failing Rust tests in a new `crates/board-core/tests/commands_targets.rs` (documents seeded with labelled shapes): `an_element_is_found_by_its_id`, `an_element_is_found_by_its_label_in_any_case`, `an_ambiguous_label_lists_the_candidates`, `a_path_resolves_an_ambiguous_label`, `a_label_that_matches_nothing_is_not_found`. Stub: `Delete` and `Set` (label only) dispatched to `todo!()`, `target.rs` `resolve` with `todo!()`. Run `cargo test -p board-core --test commands_targets`; expected failure: the panic of `todo!()`.
+- [x] 5.2 Implement design D5 and the minimum of `delete` (D7, `delete_selection` on the resolved target) and of `set label` needed by these tests. Verify the command of 5.1 and `npm run lint:rust`.
 - [ ] 5.3 Refactor: extract the body of `delete_selection` into a function on a set of ids, shared by the Delete key and the command. Verify `cargo test -p board-core --test deletion --test commands_targets` and `npm run test:core`.
 
 ## 6. Inside a container (agent-commands: "Create puts an element inside a container")
