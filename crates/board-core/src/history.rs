@@ -77,6 +77,13 @@ pub enum Op {
         before: PageBackground,
         after: PageBackground,
     },
+    /// The whole list of shapes of the current page changed from `before` to `after`, in paint
+    /// order (change `agent-commands`, design D3): the step of a command, which undo and redo give
+    /// back as a whole, ids, parents and paint order included, with no rule applied again.
+    PageShapes {
+        before: Vec<Shape>,
+        after: Vec<Shape>,
+    },
 }
 
 /// The background of a page as an operation holds it: its color, none for the default, and the
@@ -109,6 +116,7 @@ impl Op {
             | Op::TextSizes { .. }
             | Op::PageShape { .. }
             | Op::PageBackground { .. }
+            | Op::PageShapes { .. }
             | Op::PageCreate { .. }
             | Op::PageDelete { .. }
             | Op::PageRename { .. }
@@ -192,6 +200,7 @@ impl Op {
                     page.background_ref = state.slot;
                 }
             }
+            (Op::PageShapes { .. }, _) => todo!(),
             // The operations on the pages need the session (the current page, the views): the
             // editor applies them (`editor_pages.rs`).
             (
