@@ -59,8 +59,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 11. Stacking (agent-commands: "Arrange changes the place of a free element in the free stack")
 
-- [ ] 11.1 Write the failing Rust tests in `crates/board-core/tests/commands_workshop.rs`: `a_post_it_is_brought_to_the_front`, `a_post_it_is_sent_backward`, `an_unfix_element_cannot_be_arranged`. Run `cargo test -p board-core --test commands_workshop arrange brought sent_backward`; expected failure: the panic of `todo!()` of the `Arrange` arm.
-- [ ] 11.2 Implement design D10 for `arrange` (`stacking::plan` on the target, `notFree`). Verify the command of 11.1 and `cargo test -p board-core --test stacking`.
+- [x] 11.1 Write the failing Rust tests in `crates/board-core/tests/commands_workshop.rs`: `a_post_it_is_brought_to_the_front`, `a_post_it_is_sent_backward`, `an_unfix_element_cannot_be_arranged`. Run `cargo test -p board-core --test commands_workshop arrange brought sent_backward`; expected failure: the panic of `todo!()` of the `Arrange` arm.
+- [x] 11.2 Implement design D10 for `arrange` (`stacking::plan` on the target, `notFree`). Verify the command of 11.1 and `cargo test -p board-core --test stacking`.
 
 ## 12. Page references and switching (agent-commands: "A page is referenced by its id or its name", "A command switches the current page"; undo-redo: "A command is one undo step")
 

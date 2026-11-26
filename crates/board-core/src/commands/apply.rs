@@ -10,16 +10,16 @@ use super::{Editor, shape_polygon, turned_bounds};
 use crate::commands::place::free_centre;
 use crate::commands::target::{candidate, path, resolve};
 use crate::commands::{
-    Candidate, ChildSpec, ColorValue, Command, CommandError, CommandOutcome, EndRef, ErrorCode,
-    FontSize, Layout, LayoutKind, MAX_SIDE, MemberSpec, Members, Offset, Picture, Point, Size,
-    SlotRef, TextFormat, creatable,
+    ArrangeTo, Candidate, ChildSpec, ColorValue, Command, CommandError, CommandOutcome, EndRef,
+    ErrorCode, FontSize, Layout, LayoutKind, MAX_SIDE, MemberSpec, Members, Offset, Picture, Point,
+    Size, SlotRef, TextFormat, creatable,
 };
 use crate::geometry::TranslateClamp;
 use crate::geometry::{Pt, pt};
 use crate::guides;
 use crate::history::{Entry, Op};
 use crate::ids::issue_id;
-use crate::input::{ConnectorStyleChange, Input, StyleChange, TextHeight};
+use crate::input::{ConnectorStyleChange, Input, StackCommand, StyleChange, TextHeight};
 use crate::membership::{
     carried_by, closure, contains, descendants_of, effective_layer, is_base, parent_for,
 };
@@ -110,8 +110,8 @@ impl Editor {
                 Vec::new()
             }),
             Command::Ungroup { target } => self.command_ungroup(&target),
-            Command::Arrange { .. }
-            | Command::CreatePage { .. }
+            Command::Arrange { target, to } => self.command_arrange(&target, to),
+            Command::CreatePage { .. }
             | Command::SetPage { .. }
             | Command::DuplicatePage { .. }
             | Command::DeletePage { .. }
@@ -856,6 +856,37 @@ impl Editor {
             ));
         };
         self.ungroup_of(&[group]);
+        Ok(Vec::new())
+    }
+
+    /// `arrange` (design D10): a free element moved in the free stack as the stacking commands
+    /// move a selection of it alone; an element that is not free is `notFree`.
+    fn command_arrange(&mut self, target: &str, to: ArrangeTo) -> Res<Vec<ShapeId>> {
+        let id = resolve(&self.doc, target, "/target")?;
+        let start = crate::stacking::free_start(&self.doc);
+        let index = self.doc.shapes.iter().position(|s| s.id == id).unwrap_or(0);
+        if index < start {
+            let shape = self.doc.find(&id).expect("a resolved id");
+            let mut error = CommandError::new(
+                ErrorCode::NotFree,
+                &format!(
+                    "{target} is a {}, whose place in the paint order the rules give: only a free element (a Post-it, a free text, a shape, a connector, an image, a card) is arranged.",
+                    kind_name(shape)
+                ),
+                "/target",
+            );
+            error.candidates = vec![candidate(&self.doc, shape)];
+            return Err(error);
+        }
+        let command = match to {
+            ArrangeTo::Front => StackCommand::BringToFront,
+            ArrangeTo::Back => StackCommand::SendToBack,
+            ArrangeTo::Forward => StackCommand::BringForward,
+            ArrangeTo::Backward => StackCommand::SendBackward,
+        };
+        if let Some(order) = crate::stacking::plan(&self.doc, &[id], command) {
+            let _ = self.move_into(start, &order);
+        }
         Ok(Vec::new())
     }
 
