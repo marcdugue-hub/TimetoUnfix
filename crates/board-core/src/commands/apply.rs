@@ -2,21 +2,24 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use board_model::{Definitions, Document, KindId, Shape, ShapeDef, ShapeId, definition};
+use board_model::{
+    Anchor, Definitions, Document, End, KindId, Shape, ShapeDef, ShapeId, definition,
+};
 
 use super::{Editor, shape_polygon, turned_bounds};
 use crate::commands::place::free_centre;
 use crate::commands::target::{candidate, path, resolve};
 use crate::commands::{
-    Candidate, ChildSpec, ColorValue, Command, CommandError, CommandOutcome, ErrorCode, FontSize,
-    MAX_SIDE, MemberSpec, Members, Offset, Picture, Point, Size, SlotRef, TextFormat, creatable,
+    Candidate, ChildSpec, ColorValue, Command, CommandError, CommandOutcome, EndRef, ErrorCode,
+    FontSize, MAX_SIDE, MemberSpec, Members, Offset, Picture, Point, Size, SlotRef, TextFormat,
+    creatable,
 };
 use crate::geometry::TranslateClamp;
 use crate::geometry::{Pt, pt};
 use crate::guides;
 use crate::history::{Entry, Op};
 use crate::ids::issue_id;
-use crate::input::{Input, StyleChange, TextHeight};
+use crate::input::{ConnectorStyleChange, Input, StyleChange, TextHeight};
 use crate::membership::{
     carried_by, closure, contains, descendants_of, effective_layer, is_base, parent_for,
 };
@@ -281,6 +284,9 @@ impl Editor {
             stroke_width,
             dash,
             radius,
+            start_head,
+            end_head,
+            route,
             ..
         } = set
         else {
@@ -378,9 +384,20 @@ impl Editor {
             dash,
             radius,
         };
-        let changes = self.style_changes(def, &style, "")?;
-        for (change, slot) in changes {
-            self.shape_style_of(&id, &change, slot);
+        let line = LineMembers {
+            start_head,
+            end_head,
+            route,
+        };
+        if def.primitive == board_model::Primitive::Connector {
+            for (change, slot) in self.connector_changes(def, &style, &line, "")? {
+                let _ = self.connector_style_of(&id, &change, slot);
+            }
+        } else {
+            line.refuse(def, "")?;
+            for (change, slot) in self.style_changes(def, &style, "")? {
+                self.shape_style_of(&id, &change, slot);
+            }
         }
         Ok(Vec::new())
     }
@@ -688,7 +705,7 @@ impl Editor {
     ) -> Res<ShapeId> {
         let def = creatable_def(&spec.kind, pointer)?;
         if def.primitive == board_model::Primitive::Connector {
-            todo!()
+            return self.create_connector_element(def, spec, pointer, container);
         }
         let kind = KindId::new(&spec.kind);
         self.check_unique(def, pointer)?;
@@ -775,6 +792,218 @@ impl Editor {
             self.shape_style_of(&id, &change, slot);
         }
         Ok(id)
+    }
+
+    /// A connector made by `create` (change `agent-commands-board`, design D6): its ends resolved
+    /// on the current page, attached at the anchors given or facing each other, built as the
+    /// connection gesture builds it, then its label and its style.
+    fn create_connector_element(
+        &mut self,
+        def: &ShapeDef,
+        spec: &ChildSpec,
+        pointer: &str,
+        container: Option<&ShapeId>,
+    ) -> Res<ShapeId> {
+        let misplaced = [
+            ("in", container.is_some()),
+            ("at", spec.at.is_some()),
+            ("size", spec.size.is_some()),
+            ("children", !spec.children.is_empty()),
+            ("members", spec.members.is_some()),
+        ];
+        if let Some((member, _)) = misplaced.iter().find(|(_, given)| *given) {
+            return Err(CommandError::new(
+                ErrorCode::InvalidValue,
+                &format!(
+                    "A connector lies between its ends: remove {member} and give from and to."
+                ),
+                &format!("{pointer}/{member}"),
+            ));
+        }
+        check_fields(def, spec, pointer)?;
+        let from = self.end_of(spec.from.as_ref(), spec.from_anchor, pointer, "from")?;
+        let to = self.end_of(spec.to.as_ref(), spec.to_anchor, pointer, "to")?;
+        let (from, to) = self.facing(from, to);
+        let style = StyleMembers {
+            stroke: spec.stroke.clone().map(Some),
+            no_fill: spec.no_fill,
+            stroke_width: spec.stroke_width,
+            dash: spec.dash,
+            radius: spec.radius,
+        };
+        let line = LineMembers {
+            start_head: spec.start_head,
+            end_head: spec.end_head,
+            route: spec.route,
+        };
+        let changes = self.connector_changes(def, &style, &line, pointer)?;
+        if spec.fill.is_some() {
+            return Err(lacks(def, "fill", pointer));
+        }
+        let id = self.insert_connector(from, to);
+        if let Some(text) = spec.label.as_ref().or(spec.text.as_ref())
+            && let Some(slot) = self.doc.find_mut(&id)
+        {
+            slot.text = stored_text(text, spec.format);
+        }
+        for (change, slot) in changes {
+            let _ = self.connector_style_of(&id, &change, slot);
+        }
+        self.settle_connectors();
+        Ok(id)
+    }
+
+    /// One end of a connector made by a command: a connectable element of the current page, or a
+    /// point; `anchor` only on an attached end. Its anchor is chosen by `facing` when not given.
+    fn end_of(
+        &self,
+        end: Option<&EndRef>,
+        anchor: Option<Anchor>,
+        pointer: &str,
+        member: &str,
+    ) -> Res<End> {
+        let at = format!("{pointer}/{member}");
+        match end {
+            None => Err(CommandError::new(
+                ErrorCode::InvalidValue,
+                &format!("A connector needs {member}: an element or a point."),
+                &at,
+            )),
+            Some(EndRef::Point(Point { x, y })) => {
+                if anchor.is_some() {
+                    return Err(CommandError::new(
+                        ErrorCode::InvalidValue,
+                        &format!("{member} is a point: its anchor means nothing; remove it."),
+                        &format!("{pointer}/{member}Anchor"),
+                    ));
+                }
+                Ok(End {
+                    x: *x,
+                    y: *y,
+                    shape: None,
+                    anchor: None,
+                })
+            }
+            Some(EndRef::Reference(reference)) => {
+                let id = resolve(&self.doc, reference, &at)?;
+                let shape = self.doc.find(&id).expect("a resolved id");
+                if !super::connect::attachable(shape) {
+                    let mut error = CommandError::new(
+                        ErrorCode::NotConnectable,
+                        &format!(
+                            "{reference} is a {} that no connector may join: name another element, or give a point.",
+                            kind_name(shape)
+                        ),
+                        &at,
+                    );
+                    error.candidates = vec![candidate(&self.doc, shape)];
+                    return Err(error);
+                }
+                Ok(End {
+                    x: 0.0,
+                    y: 0.0,
+                    shape: Some(id),
+                    anchor,
+                })
+            }
+        }
+    }
+
+    /// The ends with their anchors (design D6): the anchors given, otherwise for two attached ends
+    /// the pair whose points are nearest (ties in the order top, right, bottom, left of the start,
+    /// then of the end), for one attached end its anchor nearest to the other end. The point of
+    /// an attached end is the point of its anchor.
+    fn facing(&self, mut from: End, mut to: End) -> (End, End) {
+        let candidates = |end: &End| -> Vec<(Anchor, Pt)> {
+            let Some(shape) = end.shape.as_ref().and_then(|id| self.doc.find(id)) else {
+                return vec![];
+            };
+            let (primitive, b) = (
+                super::connect::primitive_of(shape),
+                super::connect::box_of(shape),
+            );
+            let anchors: Vec<Anchor> = match end.anchor {
+                Some(a) => vec![a],
+                None => crate::connectors::ANCHORS.to_vec(),
+            };
+            anchors
+                .into_iter()
+                .map(|a| (a, crate::connectors::anchor_point(primitive, &b, a)))
+                .collect()
+        };
+        let free = |end: &End| vec![(None, pt(end.x, end.y))];
+        let starts: Vec<EndPoint> = if from.shape.is_some() {
+            candidates(&from)
+                .into_iter()
+                .map(|(a, p)| (Some(a), p))
+                .collect()
+        } else {
+            free(&from)
+        };
+        let ends: Vec<EndPoint> = if to.shape.is_some() {
+            candidates(&to)
+                .into_iter()
+                .map(|(a, p)| (Some(a), p))
+                .collect()
+        } else {
+            free(&to)
+        };
+        let mut best: Option<(f64, EndPoint, EndPoint)> = None;
+        for s in &starts {
+            for e in &ends {
+                let d = libm::hypot(s.1.x - e.1.x, s.1.y - e.1.y);
+                if best.as_ref().is_none_or(|(b, _, _)| d < *b) {
+                    best = Some((d, *s, *e));
+                }
+            }
+        }
+        if let Some((_, s, e)) = best {
+            if from.shape.is_some() {
+                (from.anchor, from.x, from.y) = (s.0, s.1.x, s.1.y);
+            }
+            if to.shape.is_some() {
+                (to.anchor, to.x, to.y) = (e.0, e.1.x, e.1.y);
+            }
+        }
+        (from, to)
+    }
+
+    /// The choices of the connector style bar that the members of a command make (design D5):
+    /// stroke, dash, the heads and the route; the style members of a free shape are refused.
+    fn connector_changes(
+        &self,
+        def: &ShapeDef,
+        style: &StyleMembers,
+        line: &LineMembers,
+        pointer: &str,
+    ) -> Res<Vec<(ConnectorStyleChange, Option<u8>)>> {
+        for (member, given) in [
+            ("noFill", style.no_fill.is_some()),
+            ("strokeWidth", style.stroke_width.is_some()),
+            ("radius", style.radius.is_some()),
+        ] {
+            if given {
+                return Err(lacks(def, member, pointer));
+            }
+        }
+        let mut out = Vec::new();
+        if let Some(value) = &style.stroke {
+            let (hex, slot) = self.color_of(value.as_ref(), &format!("{pointer}/stroke"))?;
+            out.push((ConnectorStyleChange::Stroke(hex), slot));
+        }
+        if let Some(dash) = style.dash {
+            out.push((ConnectorStyleChange::Dash(dash), None));
+        }
+        if let Some(head) = line.start_head {
+            out.push((ConnectorStyleChange::StartHead(head), None));
+        }
+        if let Some(head) = line.end_head {
+            out.push((ConnectorStyleChange::EndHead(head), None));
+        }
+        if let Some(route) = line.route {
+            out.push((ConnectorStyleChange::Route(route), None));
+        }
+        Ok(out)
     }
 
     /// The choices of the shape style bar that the style members of a command make (change
@@ -1107,6 +1336,32 @@ struct StyleMembers {
     stroke_width: Option<f64>,
     dash: Option<board_model::Dash>,
     radius: Option<f64>,
+}
+
+/// A candidate point of an end of a connector and its anchor, none for a free end.
+type EndPoint = (Option<Anchor>, Pt);
+
+/// The members of a connector line (design D5).
+struct LineMembers {
+    start_head: Option<board_model::Head>,
+    end_head: Option<board_model::Head>,
+    route: Option<board_model::Route>,
+}
+
+impl LineMembers {
+    /// The line members on a kind that is not a connector: refused.
+    fn refuse(&self, def: &ShapeDef, pointer: &str) -> Res<()> {
+        for (member, given) in [
+            ("startHead", self.start_head.is_some()),
+            ("endHead", self.end_head.is_some()),
+            ("route", self.route.is_some()),
+        ] {
+            if given {
+                return Err(lacks(def, member, pointer));
+            }
+        }
+        Ok(())
+    }
 }
 
 /// The bounds of the width of an outline (design D5).
