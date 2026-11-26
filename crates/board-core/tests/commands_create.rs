@@ -299,3 +299,86 @@ fn a_crew_in_a_post_it_is_refused() {
     );
     assert_eq!(e.document(), &before);
 }
+
+// ------------------------------------------------------------ Create builds a subtree in one command
+
+/// Create builds a subtree in one command › A Crew is created with five members
+#[test]
+fn a_crew_is_created_with_five_members() {
+    let mut e = editor(vec![acme()]);
+    let o = apply(
+        &mut e,
+        r#"{"op":"create","kind":"crewPlatform","label":"Payments","in":"Acme","members":5}"#,
+    );
+    assert!(o.ok, "{o:?}");
+    assert_eq!(o.created.len(), 6, "{o:?}");
+    let crew = id(&o, 0);
+    assert_eq!(
+        get(&e, &crew).kind.as_str(),
+        "crewPlatform",
+        "the Crew first"
+    );
+    let avatars: Vec<String> = o.created[1..].iter().map(|i| i.0.clone()).collect();
+    for a in &avatars {
+        assert_eq!(
+            get(&e, a).parent.as_ref().map(|p| p.0.as_str()),
+            Some(crew.as_str())
+        );
+        assert!(get(&e, a).avatar.is_some(), "{a} is an avatar");
+    }
+    for (i, a) in avatars.iter().enumerate() {
+        for b in &avatars[i + 1..] {
+            assert!(!overlap(bounds(&e, a), bounds(&e, b)), "{a} overlaps {b}");
+        }
+    }
+}
+
+/// Create builds a subtree in one command › Members are created with their names and their lead
+#[test]
+fn members_are_created_with_their_names_and_their_lead() {
+    let mut e = editor(vec![acme()]);
+    let o = apply(
+        &mut e,
+        r#"{"op":"create","kind":"crewBar","label":"Checkout","in":"Acme","members":[{"label":"Ana","lead":true},{"label":"Bo"}]}"#,
+    );
+    assert!(o.ok, "{o:?}");
+    assert_eq!(o.created.len(), 3, "{o:?}");
+    let crew = id(&o, 0);
+    let people: Vec<(String, bool, String)> = o.created[1..]
+        .iter()
+        .map(|i| {
+            let s = get(&e, &i.0);
+            assert_eq!(s.parent.as_ref().map(|p| p.0.as_str()), Some(crew.as_str()));
+            (
+                common::commands::plain(&e, &i.0),
+                s.avatar.as_ref().is_some_and(|a| a.lead),
+                s.kind.0.clone(),
+            )
+        })
+        .collect();
+    assert!(
+        people.iter().any(|(n, lead, _)| n == "Ana" && *lead),
+        "{people:?}"
+    );
+    assert!(
+        people.iter().any(|(n, lead, _)| n == "Bo" && !*lead),
+        "{people:?}"
+    );
+}
+
+/// Create builds a subtree in one command › A Base is created with two Crews
+#[test]
+fn a_base_is_created_with_two_crews() {
+    let mut e = editor(Vec::new());
+    let o = apply(
+        &mut e,
+        r#"{"op":"create","kind":"base","label":"Acme","children":[{"kind":"crewBar","label":"Checkout"},{"kind":"crewPlatform","label":"Payments"}]}"#,
+    );
+    assert!(o.ok, "{o:?}");
+    assert_eq!(o.created.len(), 3);
+    let base = id(&o, 0);
+    assert_eq!(get(&e, &base).kind.as_str(), "base", "the Base first");
+    for crew in &o.created[1..] {
+        assert_eq!(get(&e, &crew.0).parent.as_ref(), Some(&o.created[0]));
+    }
+}
