@@ -8,8 +8,8 @@ use super::{Editor, shape_polygon, turned_bounds};
 use crate::commands::place::free_centre;
 use crate::commands::target::{candidate, path, resolve};
 use crate::commands::{
-    Candidate, ChildSpec, Command, CommandError, CommandOutcome, ErrorCode, MAX_SIDE, MemberSpec,
-    Members, Picture, Point, TextFormat, creatable,
+    Candidate, ChildSpec, ColorValue, Command, CommandError, CommandOutcome, ErrorCode, FontSize,
+    MAX_SIDE, MemberSpec, Members, Picture, Point, SlotRef, TextFormat, creatable,
 };
 use crate::geometry::{Pt, pt};
 use crate::guides;
@@ -61,12 +61,7 @@ impl Editor {
                     })
                     .map(|()| created)
             }
-            Command::Set {
-                target,
-                label,
-                format,
-                ..
-            } => self.command_set(&target, label.as_deref(), format),
+            set @ Command::Set { .. } => self.command_set(set),
             Command::Delete { target } => self.command_delete(&target),
             _ => Err(CommandError::new(
                 ErrorCode::InvalidCommand,
@@ -148,18 +143,194 @@ impl Editor {
         }
     }
 
-    /// `set` (design D7).
-    fn command_set(
-        &mut self,
-        target: &str,
-        label: Option<&str>,
-        format: Option<TextFormat>,
-    ) -> Res<Vec<ShapeId>> {
-        let id = resolve(&self.doc, target, "/target")?;
-        if let (Some(text), Some(shape)) = (label, self.doc.find_mut(&id)) {
-            shape.text = stored_text(text, format);
+    /// `set` (design D7): each member given changes the target by the rule of its toolbar; a member
+    /// the kind does not have, or a value out of its bounds, fails the whole command.
+    fn command_set(&mut self, set: Command) -> Res<Vec<ShapeId>> {
+        let Command::Set {
+            target,
+            label,
+            text,
+            format,
+            kind,
+            fill,
+            text_color,
+            icon_fill,
+            font_size,
+            lead,
+            face,
+            number,
+        } = set
+        else {
+            return Ok(Vec::new());
+        };
+        let id = resolve(&self.doc, &target, "/target")?;
+        let shape = self.doc.find(&id).cloned().expect("a resolved id");
+        let def = definition(&shape.kind).ok_or_else(|| {
+            CommandError::new(
+                ErrorCode::InvalidValue,
+                &format!("{target} has a kind this version does not know."),
+                "/target",
+            )
+        })?;
+        if label.is_some() && text.is_some() {
+            return Err(CommandError::new(
+                ErrorCode::InvalidValue,
+                "label and text are the same field: give one of them.",
+                "/text",
+            ));
+        }
+        if let Some(value) = label.as_ref().or(text.as_ref()) {
+            if def.text.is_none() {
+                return Err(lacks(
+                    def,
+                    if label.is_some() { "label" } else { "text" },
+                    "",
+                ));
+            }
+            if let Some(slot) = self.doc.find_mut(&id) {
+                slot.text = stored_text(value, format);
+            }
+        }
+        if let Some(wanted) = kind {
+            self.set_kind(&id, def, &wanted)?;
+        }
+        if let Some(value) = fill {
+            if def.style.fill_source == board_model::FillSource::Kind {
+                return Err(lacks(def, "fill", ""));
+            }
+            let (hex, slot) = self.color_of(value.as_ref(), "/fill")?;
+            let _ = self.fill_of(&id, hex, slot);
+        }
+        if let Some(value) = text_color {
+            if def.text.is_none() {
+                return Err(lacks(def, "textColor", ""));
+            }
+            let (hex, slot) = self.color_of(value.as_ref(), "/textColor")?;
+            let _ = self.text_color_of(&id, hex, slot);
+        }
+        if let Some(value) = icon_fill {
+            if def.icon.is_none() {
+                return Err(lacks(def, "iconFill", ""));
+            }
+            let (hex, slot) = self.color_of(value.as_ref(), "/iconFill")?;
+            let _ = self.icon_fill_of(&id, hex, slot);
+        }
+        if let Some(size) = font_size {
+            if def.text.is_none() {
+                return Err(lacks(def, "fontSize", ""));
+            }
+            let size = match size {
+                FontSize::Size(value) => Some(font_size_value(value)?),
+                FontSize::Auto(_) => None,
+            };
+            let _ = self.text_size_of(&id, size, 0.0);
+        }
+        if lead.is_some() || face.is_some() {
+            if def.avatar.is_none() {
+                return Err(lacks(def, if lead.is_some() { "lead" } else { "face" }, ""));
+            }
+            if let Some(face) = &face {
+                check_face(face, "/face")?;
+            }
+            let _ = self.change_avatar_of(&id, |a| {
+                if let Some(lead) = lead {
+                    a.lead = lead;
+                }
+                if let Some(face) = face {
+                    a.face = face;
+                }
+            });
+        }
+        if let Some(value) = number {
+            if !def.numbered {
+                return Err(lacks(def, "number", ""));
+            }
+            let n = badge_number(value, "/number")?;
+            let _ = self.badge_number_of(&id, n);
         }
         Ok(Vec::new())
+    }
+
+    /// A change of kind by `set` (design D7): another kind of the same family and figure, not a
+    /// legacy one, keeping id, box, parent and members, by the rule of the type toolbars.
+    fn set_kind(&mut self, id: &ShapeId, def: &ShapeDef, wanted: &str) -> Res<()> {
+        let Some(target) = definition(&KindId::new(wanted)) else {
+            let near = near_kinds(wanted);
+            let mut error = CommandError::new(
+                ErrorCode::UnknownKind,
+                &format!(
+                    "The kind {wanted} does not exist; did you mean {}?",
+                    near.join(", ")
+                ),
+                "/kind",
+            );
+            error.candidates = kind_candidates(near);
+            return Err(error);
+        };
+        let figure = |d: &ShapeDef| std::mem::discriminant(&d.primitive);
+        let compatible = |d: &ShapeDef| {
+            d.family == def.family && figure(d) == figure(def) && !d.legacy && !d.numbered
+        };
+        if target.key == def.key {
+            return Ok(());
+        }
+        if !compatible(target) {
+            let same: Vec<String> = Definitions::all()
+                .kinds
+                .iter()
+                .filter(|d| compatible(d))
+                .map(|d| d.key.to_owned())
+                .collect();
+            let mut error = CommandError::new(
+                ErrorCode::IncompatibleKind,
+                &format!(
+                    "A {} cannot become a {wanted}: its kind changes only to a kind of the same family and figure ({}).",
+                    def.key,
+                    same.join(", ")
+                ),
+                "/kind",
+            );
+            error.candidates = kind_candidates(same);
+            return Err(error);
+        }
+        let _ = self.change_kind_of(id, def.family, true, KindId::new(wanted));
+        Ok(())
+    }
+
+    /// The hex and the slot of a colour of a command: a hex `#rrggbb`, a filled slot of the
+    /// document colours, or none (design D6 and D7).
+    fn color_of(
+        &self,
+        value: Option<&ColorValue>,
+        pointer: &str,
+    ) -> Res<(Option<String>, Option<u8>)> {
+        match value {
+            None => Ok((None, None)),
+            Some(ColorValue::Hex(hex)) => board_model::normalized_hex(hex)
+                .map(|hex| (Some(hex), None))
+                .ok_or_else(|| {
+                    CommandError::new(
+                        ErrorCode::InvalidValue,
+                        &format!("{hex} is not a colour: give #rrggbb, {{\"slot\": n}} or null."),
+                        pointer,
+                    )
+                }),
+            Some(ColorValue::Slot(SlotRef { slot })) => {
+                match crate::document_colors::chosen_hex(&self.doc, *slot) {
+                    Some(hex) if (1..=board_model::DOCUMENT_COLOR_SLOTS).contains(slot) => {
+                        Ok((Some(hex), Some(*slot)))
+                    }
+                    _ => Err(CommandError::new(
+                        ErrorCode::InvalidValue,
+                        &format!(
+                            "Slot {slot} of the document colours is empty or does not exist: name a filled slot from 1 to {}.",
+                            board_model::DOCUMENT_COLOR_SLOTS
+                        ),
+                        &format!("{pointer}/slot"),
+                    )),
+                }
+            }
+        }
     }
 
     /// `delete` (design D7): the target, everything it holds at every depth and the connectors
@@ -551,6 +722,25 @@ fn accepted_kinds() -> Vec<String> {
         .filter(|d| creatable(d))
         .map(|d| d.key.to_owned())
         .collect()
+}
+
+/// An imposed font size: from 6 to 200 (design D6).
+fn font_size_value(value: f64) -> Res<f64> {
+    let (min, max) = (
+        f64::from(board_model::TEXT_SIZE_MIN),
+        f64::from(board_model::TEXT_SIZE_MAX),
+    );
+    if (min..=max).contains(&value) {
+        return Ok(value);
+    }
+    let mut error = CommandError::new(
+        ErrorCode::OutOfBounds,
+        &format!("A font size is from {min} to {max}: {value} is out of bounds."),
+        "/fontSize",
+    );
+    error.min = Some(min);
+    error.max = Some(max);
+    Err(error)
 }
 
 /// The largest number of a lifecycle badge (design D6).
