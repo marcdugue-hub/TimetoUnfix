@@ -114,3 +114,68 @@ fn a_crew_moves_into_another_base() {
         "its avatar follows"
     );
 }
+
+// ------------------------------------------------------------ Resize gives an element a size
+
+/// Resize gives an element a size › A Crew is resized
+#[test]
+fn a_crew_is_resized() {
+    let mut e = editor_with(two_bases(true), true, true);
+    let before = get(&e, "PA").clone();
+    let o = apply(
+        &mut e,
+        r#"{"op":"resize","target":"Payments","size":{"w":598,"h":44}}"#,
+    );
+    assert!(o.ok, "{o:?}");
+    let after = get(&e, "PA");
+    assert_eq!(
+        (after.x, after.y, after.w, after.h),
+        (before.x, before.y, 598.0, 44.0)
+    );
+}
+
+/// Resize gives an element a size › A Base resize scales its members when the rule is on
+#[test]
+fn a_base_resize_scales_its_members_when_the_rule_is_on() {
+    let seed = || {
+        vec![
+            labelled(shape("A", "base", None, (0.0, 0.0, 416.0, 400.0)), "Acme"),
+            labelled(
+                shape("PA", "crewPlatform", Some("A"), (20.0, 180.0, 376.0, 44.0)),
+                "Payments",
+            ),
+        ]
+    };
+    // A drag of the bottom-right handle of the selected Base to twice its width.
+    let mut dragged = editor(seed());
+    guides_off(&mut dragged);
+    click(&mut dragged, 208.0, 40.0);
+    assert_eq!(sel(&dragged), ["A"]);
+    drag(&mut dragged, (416.0, 400.0), (832.0, 400.0));
+    let by_handle = boxes(&dragged, &["A", "PA"]);
+    assert_eq!(by_handle[0].2, 832.0, "the handle doubled the width");
+    let mut e = editor(seed());
+    let o = apply(
+        &mut e,
+        r#"{"op":"resize","target":"Acme","size":{"w":832,"h":400}}"#,
+    );
+    assert!(o.ok, "{o:?}");
+    assert_eq!(boxes(&e, &["A", "PA"]), by_handle);
+}
+
+/// Resize gives an element a size › An avatar cannot be resized
+#[test]
+fn an_avatar_cannot_be_resized() {
+    let mut e = editor_with(two_bases(true), true, true);
+    let before = e.document().clone();
+    let o = apply(
+        &mut e,
+        r#"{"op":"resize","target":"Ana","size":{"w":40,"h":40}}"#,
+    );
+    assert!(!o.ok, "{o:?}");
+    assert_eq!(
+        o.error.map(|e| e.code),
+        Some(board_core::commands::ErrorCode::NotResizable)
+    );
+    assert_eq!(e.document(), &before);
+}
