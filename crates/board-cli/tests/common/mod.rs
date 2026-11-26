@@ -178,3 +178,15 @@ pub fn manifest(path: &Path) -> serde_json::Value {
     .expect("the manifest");
     serde_json::from_str(&text).expect("the manifest is JSON")
 }
+
+/// The names of the entries of a `.ttufx` archive.
+pub fn archive_names(path: &Path) -> Vec<String> {
+    let file = std::fs::File::open(path).expect("the archive");
+    let mut archive = zip::ZipArchive::new(file).expect("a ZIP archive");
+    (0..archive.len())
+        .map(|i| {
+            let entry = archive.by_index(i).expect("an entry");
+            entry.name().expect("a name").into_owned()
+        })
+        .collect()
+}
