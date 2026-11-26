@@ -559,7 +559,7 @@ impl Editor {
             start_head,
             end_head,
             route,
-            ..
+            fit,
         } = set
         else {
             return Ok(Vec::new());
@@ -662,6 +662,14 @@ impl Editor {
             }
             let n = badge_number(value, "/number")?;
             let _ = self.badge_number_of(&id, n);
+        }
+        if let Some(fit) = fit {
+            if !def.text.is_some_and(|t| t.auto_font.is_some()) {
+                return Err(lacks(def, "fit", ""));
+            }
+            if let Some(slot) = self.doc.find_mut(&id) {
+                slot.text_fit = fit;
+            }
         }
         let style = StyleMembers {
             stroke,
