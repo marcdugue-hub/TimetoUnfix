@@ -82,3 +82,38 @@ fn a_colour_name_on_a_kind_that_has_no_palette_is_refused() {
     assert_eq!(error.pointer, "/fill");
     assert!(e.document().shapes.is_empty());
 }
+
+// ------------------------------------------------------------ A free text is created in its auto mode or as a text box
+
+/// A free text is created in its auto mode or as a text box › A free text is created in its auto mode
+#[test]
+fn a_free_text_is_created_in_its_auto_mode() {
+    let mut e = editor(Vec::new());
+    let d = common::commands::delta(&mut e, r#"{"op":"create","kind":"text","text":"Note"}"#);
+    let o = d.command.clone().expect("an outcome");
+    assert!(o.ok, "{o:?}");
+    let created = id(&o, 0);
+    assert_eq!(plain(&e, &created), "Note");
+    let s = get(&e, &created);
+    assert_eq!(s.w, 200.0);
+    assert!(!s.text_fit, "not in its fit mode");
+    assert_eq!(
+        d.fit,
+        vec![board_core::ShapeId::new(&created)],
+        "measured by the page"
+    );
+}
+
+/// A free text is created in its auto mode or as a text box › A text box keeps its box
+#[test]
+fn a_text_box_keeps_its_box() {
+    let mut e = editor(Vec::new());
+    let o = apply(
+        &mut e,
+        r#"{"op":"create","kind":"text","text":"Agenda","fit":true,"size":{"w":300,"h":120}}"#,
+    );
+    assert!(o.ok, "{o:?}");
+    let s = get(&e, &id(&o, 0));
+    assert!(s.text_fit, "in its fit mode");
+    assert_eq!((s.w, s.h), (300.0, 120.0));
+}
