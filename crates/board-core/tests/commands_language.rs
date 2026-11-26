@@ -66,6 +66,90 @@ fn a_command_acts_on_the_current_page() {
     assert_eq!(current(&e), "page-5");
 }
 
+// ------------------------------------------------------------ A failed command changes nothing and says why
+
+/// The shape open for editing, read from the delta of an input the core never acts on.
+fn editing(e: &mut Editor) -> Option<String> {
+    e.handle(board_core::Input::KeyUp {
+        key: "Shift".to_owned(),
+        mods: mods(),
+        t: 0.0,
+    })
+    .editing
+    .map(|id| id.0)
+}
+
+/// A failed command changes nothing and says why › An unknown kind is refused with candidates
+#[test]
+fn an_unknown_kind_is_refused_with_candidates() {
+    let mut e = editor(Vec::new());
+    let o = apply(&mut e, r#"{"op":"create","kind":"crewPlatfrom"}"#);
+    assert!(!o.ok);
+    let error = o.error.expect("an error");
+    assert_eq!(error.code, ErrorCode::UnknownKind);
+    assert_eq!(error.pointer, "/kind");
+    assert!(
+        error.candidates.iter().any(|c| c.id == "crewPlatform"),
+        "{:?}",
+        error.candidates
+    );
+    assert!(e.document().shapes.is_empty());
+}
+
+/// A failed command changes nothing and says why › A failure inside a subtree changes nothing
+#[test]
+fn a_failure_inside_a_subtree_changes_nothing() {
+    let mut e = editor(vec![shape("A", "base", None, (0.0, 0.0, 416.0, 400.0))]);
+    let before = e.document().clone();
+    let o = apply(
+        &mut e,
+        r#"{"op":"create","kind":"base","label":"Acme","children":[{"kind":"crewPlatform","label":"Payments"},{"kind":"nothing"}]}"#,
+    );
+    assert!(!o.ok, "{o:?}");
+    let error = o.error.expect("an error");
+    assert_eq!(error.code, ErrorCode::UnknownKind);
+    assert_eq!(error.pointer, "/children/1/kind");
+    assert!(o.created.is_empty());
+    assert_eq!(ids(&e), vec!["A".to_owned()], "no new shape");
+    assert_eq!(e.document().next_id, before.next_id, "the counter of ids");
+    assert_eq!(e.document(), &before);
+}
+
+/// A failed command changes nothing and says why › A failed command keeps the redo stack
+#[test]
+fn a_failed_command_keeps_the_redo_stack() {
+    let mut e = editor(vec![shape("A", "base", None, (0.0, 0.0, 416.0, 400.0))]);
+    guides_off(&mut e);
+    drag(&mut e, (208.0, 200.0), (308.0, 200.0));
+    let moved = e.document().clone();
+    assert_eq!(pos(&e, "A"), (100.0, 0.0));
+    undo(&mut e);
+    assert!(e.can_redo());
+    let o = apply(
+        &mut e,
+        r#"{"op":"create","kind":"base","children":[{"kind":"nothing"}]}"#,
+    );
+    assert!(!o.ok, "{o:?}");
+    redo(&mut e);
+    assert_eq!(pos(&e, "A"), (100.0, 0.0), "the move is done again");
+    assert_eq!(e.document(), &moved);
+}
+
+/// A failed command changes nothing and says why › A command is refused while a text is open
+#[test]
+fn a_command_is_refused_while_a_text_is_open() {
+    let mut e = editor(vec![shape("P", "postIt", None, (0.0, 0.0, 200.0, 200.0))]);
+    click(&mut e, 100.0, 100.0);
+    click(&mut e, 100.0, 100.0);
+    assert_eq!(editing(&mut e).as_deref(), Some("P"));
+    let before = e.document().clone();
+    let o = apply(&mut e, r#"{"op":"create","kind":"base","label":"Acme"}"#);
+    assert!(!o.ok, "{o:?}");
+    assert_eq!(o.error.map(|e| e.code), Some(ErrorCode::Busy));
+    assert_eq!(editing(&mut e).as_deref(), Some("P"), "the text stays open");
+    assert_eq!(e.document(), &before);
+}
+
 // ------------------------------------------------------------ The language is described by a JSON Schema
 
 /// One sample of each operation. The match is exhaustive: a new operation without a sample, and so
