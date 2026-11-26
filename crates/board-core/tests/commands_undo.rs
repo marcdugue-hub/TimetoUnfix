@@ -285,3 +285,25 @@ fn a_text_fitted_never_shrinks() {
     fitted(&mut e, "P", 50.0);
     assert_eq!(get(&e, "P").h, 300.0);
 }
+
+/// A command is one undo step › A layout of many elements is one undo step
+#[test]
+fn a_layout_of_many_elements_is_one_undo_step() {
+    let mut f = shape("F", "frame", None, (0.0, 0.0, 1920.0, 1080.0));
+    f.name = Some("Ideas".to_owned());
+    let mut e = editor(vec![f]);
+    let json = format!(
+        r#"{{"op":"createMany","in":"Ideas","layout":{{"type":"grid","columns":4}},"items":[{}]}}"#,
+        vec![r#"{"kind":"postIt"}"#; 12].join(",")
+    );
+    let o = apply(&mut e, &json);
+    assert!(o.ok, "{o:?}");
+    let after = layout(&e);
+    assert_eq!(after.len(), 13);
+    assert_eq!(e.undo_count(), 1, "one step");
+    undo(&mut e);
+    assert_eq!(ids(&e), vec!["F".to_owned()], "the frame remains");
+    assert!(!e.can_undo(), "no other step");
+    redo(&mut e);
+    assert_eq!(layout(&e), after, "the same ids and places");
+}
