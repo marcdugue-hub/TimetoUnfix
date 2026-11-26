@@ -10,6 +10,9 @@ directories:
 # No native module: nothing to rebuild.
 npmRebuild: false
 asar: true
+# Fails the packaging when the command-line tool is missing from the packed app (change
+# `agent-cli`): a missing extra resource is only a warning in electron-builder.
+afterPack: scripts/after-pack.cjs
 # The document type of the application (spec `desktop-packaging`, "The package declares the
 # document type of its files"; decision 0043). One declaration for the three systems: electron-builder
 # writes the document types into the bundle's Info.plist on macOS, the association entries of the
@@ -60,6 +63,10 @@ mac:
       to: LICENSE.electron.txt
     - from: node_modules/electron/dist/LICENSES.chromium.html
       to: LICENSES.chromium.html
+    # The command-line tool `ttufx` of the architecture of the dmg (change `agent-cli`, design
+    # D11), built by `npm run build:cli -- --arch <arch>`.
+    - from: target/cli/mac-${arch}/ttufx
+      to: bin/ttufx
 # No auto-update (out of scope): no block map and no latest-*.yml next to the installers.
 dmg:
   sign: false
@@ -67,6 +74,10 @@ dmg:
 win:
   executableName: TimeToUnfix
   icon: build/icon.ico
+  # The command-line tool (change `agent-cli`), built by `npm run build:cli`.
+  extraResources:
+    - from: target/cli/win-${arch}/ttufx.exe
+      to: bin/ttufx.exe
   target:
     - target: nsis
       arch: [x64]
@@ -76,6 +87,10 @@ nsis:
   differentialPackage: false
 linux:
   executableName: TimeToUnfix
+  # The command-line tool (change `agent-cli`), built by `npm run build:cli`.
+  extraResources:
+    - from: target/cli/linux-${arch}/ttufx
+      to: bin/ttufx
   # A folder of <n>x<n>.png (16 to 1024), the form electron-builder documents for Linux.
   icon: build/icons
   target:

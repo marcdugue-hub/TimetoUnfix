@@ -2,7 +2,8 @@
 # cost 10x and Windows 2x on a private repository, so they run here and nowhere else.
 #
 # The page, the core and the shell are built once on Linux (package-linux.yml); the macOS and
-# Windows jobs only download that build and run electron-builder, with no Rust toolchain.
+# Windows jobs download that build, build the native command-line tool `ttufx` of their system
+# (change `agent-cli`) with the pinned Rust toolchain (no WASM tooling), and run electron-builder.
 #
 # A manual run (workflow_dispatch) is a full dry run: every system is packaged and smoke-tested
 # and the files are collected with their checksums, but nothing is published. A tag `v<version>`
@@ -67,6 +68,14 @@ jobs:
           name: app-build
           path: .
 
+      # The command-line tool of each dmg, built natively: arm64 on the runner, x64 cross-built.
+      - name: Build the command-line tool (arm64 and x64)
+        run: |
+          rustup toolchain install
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          npm run build:cli -- --arch arm64
+          npm run build:cli -- --arch x64
+
       # Two dmg files (x64 and arm64), ad-hoc signed. The runner is arm64: only that app is run.
       - name: Package (dmg)
         run: npm run package -- --mac
@@ -112,6 +121,12 @@ jobs:
         with:
           name: app-build
           path: .
+
+      - name: Build the command-line tool
+        shell: bash
+        run: |
+          rustup toolchain install
+          npm run build:cli
 
       - name: Package (NSIS)
         run: npm run package -- --win

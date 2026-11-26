@@ -26,6 +26,7 @@
 		"prebuild": "npm run build:core",
 		"pretypecheck": "npm run build:core",
 		"build:electron": "tsc -p electron/tsconfig.json",
+		"build:cli": "node scripts/build-cli.ts",
 		"name:electron": "node scripts/name-electron.ts",
 		"build:icon": "node scripts/build-icon.ts",
 		"dev:desktop": "npm run build && npm run build:electron && npm run name:electron && node scripts/start-desktop.ts",

@@ -31,6 +31,8 @@ on:
       - "package.json"
       - "package-lock.json"
       - "build/**"
+      - "crates/board-cli/**"
+      - "crates/board-io/**"
       - "electron/**"
       - "e2e-packaged/**"
       - "playwright.packaged.config.ts"

@@ -4,7 +4,7 @@
 # $STATE/gate-result.txt and ends it with GATE-DONE. Run it with run_in_background, then read the file.
 #   always:      typecheck, lint, test:unit, lint:rust, test:core, the given e2e specs + replay-fixtures, fluidity
 #   --desktop:   npm run build + npm run test:desktop (touchy changes only, see SKILL.md)
-#   --pkg:       the packaging step (build:electron, package --dir, test:packaged); implies --desktop
+#   --pkg:       the packaging step (build:electron, build:cli, package --dir, test:packaged); implies --desktop
 # The fluidity numbers are worth little when `sysctl -n vm.loadavg` is high (it is printed).
 . "$(dirname "$0")/env.sh"
 desktop=0; pkg=0
@@ -28,6 +28,7 @@ if [ "$desktop" = 1 ]; then
 fi
 if [ "$pkg" = 1 ]; then
   echo "== packaged"; npm run build:electron >/dev/null 2>&1 || echo "BUILD ELECTRON FAILED"
+  npm run build:cli >/dev/null 2>&1 || echo "BUILD CLI FAILED"
   npm run package -- --dir 2>&1 | tail -3
   TTUFX_APP="$PWD/release/mac-arm64/TimeToUnfix.app/Contents/MacOS/TimeToUnfix" npm run test:packaged 2>&1 | grep -E "^\s+[0-9]+ (passed|failed|flaky|skipped)|✘|error"
 fi
