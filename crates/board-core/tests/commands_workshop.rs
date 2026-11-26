@@ -456,3 +456,74 @@ fn an_element_in_no_group_cannot_be_ungrouped() {
     assert_eq!(error.pointer, "/target");
     assert_eq!(e.document(), &before);
 }
+
+// ------------------------------------------------------------ Arrange changes the place of a free element in the free stack
+
+/// The overlapping Post-its "A", "B" and "C", in that order in the free stack, above a Crew.
+fn stack() -> Editor {
+    editor(vec![
+        labelled(
+            shape("BA", "base", None, (1000.0, 0.0, 416.0, 400.0)),
+            "Acme",
+        ),
+        labelled(
+            shape(
+                "CR",
+                "crewPlatform",
+                Some("BA"),
+                (1020.0, 100.0, 376.0, 44.0),
+            ),
+            "Payments",
+        ),
+        labelled(shape("PA", "postIt", None, (0.0, 0.0, 200.0, 200.0)), "A"),
+        labelled(shape("PB", "postIt", None, (50.0, 50.0, 200.0, 200.0)), "B"),
+        labelled(
+            shape("PC", "postIt", None, (100.0, 100.0, 200.0, 200.0)),
+            "C",
+        ),
+    ])
+}
+
+/// The Post-its of the page in paint order.
+fn post_its(e: &Editor) -> Vec<String> {
+    e.document()
+        .shapes
+        .iter()
+        .filter(|s| s.kind.as_str() == "postIt")
+        .map(|s| s.id.0.clone())
+        .collect()
+}
+
+/// Arrange changes the place of a free element in the free stack › A Post-it is brought to the front
+#[test]
+fn a_post_it_is_brought_to_the_front() {
+    let mut e = stack();
+    let o = apply(&mut e, r#"{"op":"arrange","target":"A","to":"front"}"#);
+    assert!(o.ok, "{o:?}");
+    assert_eq!(post_its(&e), vec!["PB", "PC", "PA"]);
+}
+
+/// Arrange changes the place of a free element in the free stack › A Post-it is sent backward
+#[test]
+fn a_post_it_is_sent_backward() {
+    let mut e = stack();
+    let o = apply(&mut e, r#"{"op":"arrange","target":"C","to":"backward"}"#);
+    assert!(o.ok, "{o:?}");
+    assert_eq!(post_its(&e), vec!["PA", "PC", "PB"]);
+}
+
+/// Arrange changes the place of a free element in the free stack › An unFIX element cannot be arranged
+#[test]
+fn an_unfix_element_cannot_be_arranged() {
+    let mut e = stack();
+    let before = e.document().clone();
+    let o = apply(
+        &mut e,
+        r#"{"op":"arrange","target":"Payments","to":"front"}"#,
+    );
+    assert!(!o.ok, "{o:?}");
+    let error = o.error.expect("an error");
+    assert_eq!(error.code, ErrorCode::NotFree);
+    assert_eq!(error.pointer, "/target");
+    assert_eq!(e.document(), &before);
+}
