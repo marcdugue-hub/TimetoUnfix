@@ -71,8 +71,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 14. Describe (agent-commands: "Describe gives the document as a tree")
 
-- [ ] 14.1 Write the failing Rust tests in a new `crates/board-core/tests/commands_describe.rs`: `the_json_form_holds_the_tree`, `the_text_form_is_indented` (the whole expected text of a sample document as a literal), `describing_changes_nothing`. Stub: `Description` and `Element` types, `Editor::describe` and `Editor::describe_text` with `todo!()`. Run `cargo test -p board-core --test commands_describe`; expected failure: the panic of `todo!()`.
-- [ ] 14.2 Implement design D10 (the tree, every page, the attributes, the text form). Verify the command of 14.1.
+- [x] 14.1 Write the failing Rust tests in a new `crates/board-core/tests/commands_describe.rs`: `the_json_form_holds_the_tree`, `the_text_form_is_indented` (the whole expected text of a sample document as a literal), `describing_changes_nothing`. Stub: `Description` and `Element` types, `Editor::describe` and `Editor::describe_text` with `todo!()`. Run `cargo test -p board-core --test commands_describe`; expected failure: the panic of `todo!()`.
+- [x] 14.2 Implement design D10 (the tree, every page, the attributes, the text form). Verify the command of 14.1.
 
 ## 15. Warnings (agent-commands: "Describe warns about what breaks the unFIX norm")
 
