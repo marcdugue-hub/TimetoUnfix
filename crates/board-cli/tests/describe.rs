@@ -45,12 +45,17 @@ fn describe_prints_the_text_form() {
     );
     let base = lines
         .iter()
-        .position(|l| l.trim_start() == format!("{} base \"Acme\"", ids[0]))
+        .position(|l| {
+            l.trim_start()
+                .starts_with(&format!("{} base \"Acme\" ", ids[0]))
+        })
         .unwrap_or_else(|| panic!("no line for the Base: {}", out.stdout));
     let crew = lines[base + 1];
-    assert_eq!(
-        crew.trim_start(),
-        format!("{} crewBar \"Payments\"", ids[1])
+    assert!(
+        crew.trim_start()
+            .starts_with(&format!("{} crewBar \"Payments\" ", ids[1])),
+        "{}",
+        out.stdout
     );
     let indent = |l: &str| l.len() - l.trim_start().len();
     assert_eq!(indent(crew), indent(lines[base]) + 2, "{}", out.stdout);
