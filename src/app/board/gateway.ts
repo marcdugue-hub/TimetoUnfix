@@ -3046,6 +3046,22 @@ export class BoardGateway {
 			discard()
 			return refused
 		}
+		// The bytes of the images are taken in next (change `agent-commands-board`, design D9): the
+		// pipeline of `image-import` adds their assets, and the command carries their pictures, never
+		// their bytes, into the core and the log.
+		let prepared: ReturnType<Board['prepare_command']>
+		try {
+			prepared = this.board.prepare_command(command)
+		} catch (e) {
+			discard()
+			return invalidCommand(e)
+		}
+		if (prepared.outcome || !prepared.command) {
+			discard()
+			return prepared.outcome ?? invalidCommand('the images of the command were not taken in')
+		}
+		command = prepared.command
+		fresh.push(...prepared.fresh)
 		const input: Input = { type: 'command', command, t: performance.now() }
 		this.commandOutcome = undefined
 		try {
