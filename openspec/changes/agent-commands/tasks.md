@@ -45,8 +45,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 9. Texts (agent-commands: "The texts of a command accept Markdown")
 
-- [ ] 9.1 Write the failing Rust tests in `crates/board-core/tests/commands_create.rs`: `a_plain_label_is_stored_as_typed`, `a_markdown_text_is_formatted` (two paragraphs, the first bold, read back with `richtext::read`). Run `cargo test -p board-core --test commands_create label_is_stored markdown_text`; expected failure: the Markdown text stored as plain (assertion), or `text` ignored.
-- [ ] 9.2 Implement design D8 (`label`, `text`, `format`, `invalidValue` for both). Verify the command of 9.1.
+- [x] 9.1 Write the failing Rust tests in `crates/board-core/tests/commands_create.rs`: `a_plain_label_is_stored_as_typed`, `a_markdown_text_is_formatted` (two paragraphs, the first bold, read back with `richtext::read`). Run `cargo test -p board-core --test commands_create label_is_stored markdown_text`; expected failure: the Markdown text stored as plain (assertion), or `text` ignored.
+- [x] 9.2 Implement design D8 (`label`, `text`, `format`, `invalidValue` for both). Verify the command of 9.1.
 
 ## 10. Set (agent-commands: "Set changes an element"; undo-redo: "A command is one undo step")
 

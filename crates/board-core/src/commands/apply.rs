@@ -273,7 +273,7 @@ impl Editor {
         let mut shape = self.new_shape(&kind, def, id.clone(), 0.0, 0.0);
         (shape.w, shape.h) = (w, h);
         shape.asset = asset;
-        if let Some(text) = &spec.label {
+        if let Some(text) = spec.label.as_ref().or(spec.text.as_ref()) {
             shape.text = stored_text(text, spec.format);
         }
         if let Some(avatar) = shape.avatar.as_mut() {
@@ -686,7 +686,14 @@ fn kind_name(shape: &Shape) -> String {
     shape.kind.0.clone()
 }
 
-/// The text a label or a text of a command is stored as (design D8): plain text by default.
-fn stored_text(text: &str, _format: Option<TextFormat>) -> Option<String> {
+/// The text a label or a text of a command is stored as (design D8): plain text by default, one
+/// paragraph per line; with the format `markdown`, the reader of a pasted Markdown text, and plain
+/// text when it finds no construct. The stored text is canonical.
+fn stored_text(text: &str, format: Option<TextFormat>) -> Option<String> {
+    if format == Some(TextFormat::Markdown)
+        && let Some(rich) = crate::markdown::read_markdown(text)
+    {
+        return Some(crate::richtext::write(&rich)).filter(|t| !t.is_empty());
+    }
     crate::richtext::from_plain(text).map(|(text, _)| text)
 }
