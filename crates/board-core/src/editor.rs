@@ -797,6 +797,7 @@ impl Editor {
             } => self.set_page_background(&page, color.as_deref(), slot),
             Input::Arrange { command, .. } => self.arrange(command),
             Input::ContextPress { x, y, .. } => self.context_press(pt(x, y)),
+            Input::Command { .. } => todo!(),
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
         let delta = self.take_delta();
@@ -1040,6 +1041,7 @@ impl Editor {
             .to_owned(),
             exportable: self.exportable(),
             text_sizes: self.doc.settings.text_sizes,
+            command: None,
         }
     }
 
@@ -1957,6 +1959,9 @@ impl Editor {
 
 #[path = "editor_lifecycle.rs"]
 mod lifecycle;
+
+#[path = "commands/apply.rs"]
+mod commands_apply;
 
 #[path = "editor_legend.rs"]
 mod legend_edit;

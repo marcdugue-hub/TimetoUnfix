@@ -636,4 +636,11 @@ pub enum Input {
         slot: Option<u8>,
         t: f64,
     },
+    /// A command of the command language (change `agent-commands`, design D2): applied as one undo
+    /// step, or refused with no change. It travels in the log so that a replay reproduces it.
+    #[serde(rename_all = "camelCase")]
+    Command {
+        command: Box<crate::commands::Command>,
+        t: f64,
+    },
 }
