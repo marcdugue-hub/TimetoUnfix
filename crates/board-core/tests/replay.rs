@@ -327,3 +327,22 @@ fn replay_of_a_slides_session_needs_no_browser() {
     assert!(has(|i| matches!(i, Input::DeletePage { .. })), "a deletion");
     assert_replays(f);
 }
+
+/// `board-core` / Commands replay identically / Replay with commands needs no browser.
+#[test]
+fn replay_with_commands_needs_no_browser() {
+    let f = fixtures()
+        .into_iter()
+        .find(|f| f.name == "commands")
+        .expect("the commands fixture, recorded by e2e/replay-fixtures.spec.ts");
+    let commands = f
+        .log
+        .iter()
+        .filter(|i| matches!(i, Input::Command { .. }))
+        .count();
+    assert!(
+        commands >= 4,
+        "the session applies commands, a failed one included, found {commands}"
+    );
+    assert_replays(f);
+}

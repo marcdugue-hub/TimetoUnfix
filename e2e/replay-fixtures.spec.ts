@@ -58,6 +58,7 @@ import {
 	WORLD,
 	wheel,
 } from './helpers'
+import { command } from './helpers/agent'
 
 /**
  * Parity fixtures shared with `crates/board-core/tests/replay.rs`. A fixture is a real session
@@ -584,6 +585,31 @@ function withDefaults<T extends { document: Document }>(state: T): T {
 	}
 }
 
+/**
+ * A session with commands (spec `board-core`, "Commands replay identically"): a Base with two Crews
+ * and five members, a `set`, a `move`, a failed command, an undo and a redo, all through the hook.
+ */
+const COMMANDS: Session = {
+	name: 'commands',
+	document: { shapes: [], settings: { nonOverlap: true } },
+	async play(page) {
+		await command(page, {
+			op: 'create',
+			kind: 'base',
+			label: 'Acme',
+			children: [
+				{ kind: 'crewBar', label: 'Checkout', members: 2 },
+				{ kind: 'crewPlatform', label: 'Payments', members: 3 },
+			],
+		})
+		await command(page, { op: 'set', target: 'Checkout', label: 'Orders', kind: 'crewGovernance' })
+		await command(page, { op: 'move', target: 'Acme', by: { dx: 120, dy: 40 } })
+		await command(page, { op: 'create', kind: 'crewPlatfrom', in: 'Acme' })
+		await undo(page)
+		await redo(page)
+	},
+}
+
 async function endState(page: Page) {
 	return {
 		document: await readDocument(page),
@@ -944,5 +970,30 @@ test.describe('A session with slides replays without a browser', () => {
 				log.some((e) => e.type === type),
 				type,
 			).toBe(true)
+	})
+})
+
+test.describe('Commands replay identically', () => {
+	test('Replay reproduces a session with commands', async ({ page }) => {
+		await verify(page, COMMANDS)
+		const doc = await readDocument(page)
+		expect(doc.shapes.filter((s) => s.kind === 'avatar')).toHaveLength(5)
+		const committed = JSON.parse(readFileSync(`${DIR}${COMMANDS.name}.json`, 'utf8'))
+		const types = (committed.log as { type: string }[]).map((e) => e.type)
+		expect(types.filter((t) => t === 'command')).toHaveLength(4)
+	})
+
+	test('Replay of commands is repeatable', async ({ page }) => {
+		const committed = JSON.parse(readFileSync(`${DIR}${COMMANDS.name}.json`, 'utf8'))
+		const once = async () => {
+			await openEditor(page)
+			await seed(page, committed.document)
+			await page.evaluate((log) => window.__e2e?.replay(log), committed.log)
+			return endState(page)
+		}
+		const first = await once()
+		const second = await once()
+		expect(second).toEqual(first)
+		expect(first).toEqual(withDefaults(committed.expected))
 	})
 })
