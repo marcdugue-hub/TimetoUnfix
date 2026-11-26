@@ -271,3 +271,24 @@ fn a_frame_is_renamed() {
     assert_eq!(s.name.as_deref(), Some("Welcome"));
     assert_eq!((s.x, s.y, s.w, s.h), (0.0, 0.0, 1280.0, 720.0));
 }
+
+/// Set changes an element › A free text becomes a text box (the mode of a free text, `fit`)
+#[test]
+fn a_free_text_becomes_a_text_box() {
+    let mut e = editor(vec![labelled(
+        shape("T", "text", None, (0.0, 0.0, 200.0, 20.8)),
+        "Note",
+    )]);
+    let o = apply(&mut e, r#"{"op":"set","target":"Note","fit":true}"#);
+    assert!(o.ok, "{o:?}");
+    assert!(get(&e, "T").text_fit, "in its fit mode");
+    let o = apply(&mut e, r#"{"op":"set","target":"Note","fit":false}"#);
+    assert!(o.ok, "{o:?}");
+    assert!(!get(&e, "T").text_fit, "back in its auto mode");
+    let mut crew = diagram();
+    let o = apply(&mut crew, r#"{"op":"set","target":"Payments","fit":true}"#);
+    assert_eq!(
+        o.error.map(|e| (e.code, e.pointer)),
+        Some((ErrorCode::InvalidValue, "/fit".to_owned()))
+    );
+}
