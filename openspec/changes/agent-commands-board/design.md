@@ -157,6 +157,10 @@ As AC-D16: every scenario that does not name the board, the page or the hook get
 - `setPresentation` lists the frames to put first; the rest keep their order. The brief did not say whether `order` must be complete.
 - A `createMany` inside an area that does not hold it fails (`notInside`) rather than overflowing, so that a slide never silently loses an element.
 - A smaller text size set by a command does not shrink Post-its (AC-D15 grows only).
+- (apply) The undo scenario "A document command is one undo step" names the transition, which `setDocument` does not take (it belongs to `setPresentation`); its test uses the frame ratio, another setting, in its place.
+- (apply) A page command records its step on the page current before the command, so that its undo makes that page current again ("Undo of a page created by a command"); `History::record_unpaged` when that page no longer exists (a deleted current page).
+- (apply) `setDocument` runs, like the page commands, before the clone of `run_command`: the colours' body makes page-addressed operations, which a comparison of the current page would record twice. The Post-its and free texts of a family whose size it changes are not listed in `Delta.fit`.
+- (apply) The palette of a kind is read from its parts: a fill of its own or of its kind (`ShapeOrKind`) and no `draw` part (the free shapes share that fill source).
 - New error codes only where an agent needs to tell the cause apart (`invalidImage`, `notConnectable`, `notFree`, `lastPage`); the rest is `invalidValue` with a pointer.
 
 ## Risks / Trade-offs
