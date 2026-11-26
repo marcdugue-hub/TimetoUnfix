@@ -19,6 +19,7 @@ use crate::richtext;
 #[cfg_attr(feature = "ts", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
 pub struct Description {
+    pub document: DocumentDescription,
     pub pages: Vec<PageDescription>,
     pub warnings: Vec<Warning>,
 }
@@ -31,7 +32,62 @@ pub struct PageDescription {
     pub id: String,
     pub name: String,
     pub current: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub background: Option<ColorInfo>,
     pub elements: Vec<Element>,
+}
+
+/// The properties, settings, colours, text sizes and presentation of the document (change
+/// `agent-commands-board`, design D15).
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentDescription {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub author: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub language: Option<String>,
+    pub frame_ratio: String,
+    pub transition: String,
+    pub colors: Vec<DocumentColorInfo>,
+    pub text_sizes: BTreeMap<String, u16>,
+    pub presentation: Vec<String>,
+}
+
+/// A slot of the document colours.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentColorInfo {
+    pub slot: u8,
+    pub hex: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub name: Option<String>,
+}
+
+/// An end of a connector: the element and anchor it is attached to, and its point.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct EndInfo {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub anchor: Option<String>,
+    pub x: f64,
+    pub y: f64,
 }
 
 /// The two parts of the role of an element that the tree reads.
@@ -107,6 +163,48 @@ pub struct Element {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub number: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub group: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub stroke: Option<ColorInfo>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub stroke_width: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub dash: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub radius: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub asset: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub slide: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub from: Option<EndInfo>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub to: Option<EndInfo>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub route: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub start_head: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub end_head: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub no_fill: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub fit: bool,
     pub children: Vec<Element>,
 }
 
@@ -132,10 +230,12 @@ pub fn describe(doc: &Document) -> Description {
             id: page.id.0.clone(),
             name: page.name.clone(),
             current: index == doc.current_page,
+            background: None,
             elements: tree(&page.shapes),
         })
         .collect();
     Description {
+        document: DocumentDescription::default(),
         pages,
         warnings: crate::commands::warnings::warnings(doc),
     }
@@ -212,6 +312,20 @@ fn element<'a>(
         lead: s.avatar.as_ref().map(|a| a.lead),
         face: s.avatar.as_ref().map(|a| a.face.clone()),
         number: def.is_some_and(|d| d.numbered).then(|| s.number_or_first()),
+        group: None,
+        stroke: None,
+        stroke_width: None,
+        dash: None,
+        radius: None,
+        asset: None,
+        slide: None,
+        from: None,
+        to: None,
+        route: None,
+        start_head: None,
+        end_head: None,
+        no_fill: false,
+        fit: false,
         children: kids
             .into_iter()
             .map(|c| element(c, children, seen))
