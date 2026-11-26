@@ -650,10 +650,26 @@ export class BoardGateway {
 		// The core has no layout: after each step of a resize of a shape with text, the page says
 		// how tall the text needs the box to be at the new width, in the same task so that the
 		// intermediate state is never painted. A replay carries these inputs in its log.
+		// A text a command set, or a page entered after an open, that no page measured yet: the page
+		// measures it and the core grows its shape (change `agent-commands`, design D15).
+		if (record && (delta.fit?.length ?? 0) > 0) this.fitTexts(delta)
 		if (record && input.type === 'pointerMove' && delta.resizing) return this.measureResized(delta)
 		if (record && delta.measure.length > 0) return this.measureExtents(delta)
 		if (record) return this.measureFrameNames(delta)
 		return delta
+	}
+
+	/**
+	 * Measures the texts a delta lists in `fit` at the width of their shape and sends the heights
+	 * (design D15), in the same task, so that the log holds them and a replay needs no layout.
+	 */
+	private fitTexts(delta: Delta): void {
+		const heights = (delta.fit ?? []).flatMap((id) => {
+			const shape = delta.changed.find((s) => s.id === id)
+			const minHeight = shape ? this.scene.neededHeight(id, shape.w) : undefined
+			return minHeight === undefined ? [] : [{ id, minHeight }]
+		})
+		if (heights.length > 0) this.send({ type: 'textFitted', heights, t: performance.now() })
 	}
 
 	/**
@@ -1315,6 +1331,7 @@ export class BoardGateway {
 		this.syncEditor(result.ok)
 		this.readLanguage()
 		this.emit(result.ok)
+		if ((result.ok.fit?.length ?? 0) > 0) this.fitTexts(result.ok)
 		this.measureExtents(result.ok)
 		this.measureFrameNames(result.ok)
 		this.readProperties()

@@ -16,7 +16,7 @@ use crate::geometry::{Pt, pt};
 use crate::guides;
 use crate::history::{Entry, Op};
 use crate::ids::issue_id;
-use crate::input::Input;
+use crate::input::{Input, TextHeight};
 use crate::membership::{
     carried_by, closure, contains, descendants_of, effective_layer, is_base, parent_for,
 };
@@ -139,12 +139,111 @@ impl Editor {
         }
         let gone: BTreeSet<&ShapeId> = deleted.iter().collect();
         self.selection.retain(|id| !gone.contains(id));
+        // A text the command set on a kind whose text grows its shape waits for the page to
+        // measure it, inside the step of the command (design D15).
+        let origin = FitOrigin::Command {
+            recorded: self.history.recorded(),
+            travels: self.history.travels(),
+        };
+        let written: Vec<(ShapeId, String)> = self
+            .doc
+            .shapes
+            .iter()
+            .filter(|s| grows(s) && s.text.as_ref().is_some_and(|t| !t.is_empty()))
+            .filter(|s| old.get(&s.id).is_none_or(|b| b.text != s.text))
+            .map(|s| (s.id.clone(), s.text.clone().unwrap_or_default()))
+            .collect();
+        for (id, text) in written {
+            self.pending_fit.insert(
+                id,
+                PendingFit {
+                    origin,
+                    text,
+                    listed: false,
+                },
+            );
+        }
         CommandOutcome {
             ok: true,
             created,
             changed,
             deleted,
             error: None,
+        }
+    }
+
+    /// Every text of the document whose kind grows its shape waits for the page after an open
+    /// (design D15): the file may come from a program with no layout.
+    pub(super) fn fit_after_open(&mut self) {
+        let shapes: Vec<(ShapeId, String)> = self
+            .doc
+            .all_shapes()
+            .filter(|s| grows(s) && s.text.as_ref().is_some_and(|t| !t.is_empty()))
+            .map(|s| (s.id.clone(), s.text.clone().unwrap_or_default()))
+            .collect();
+        for (id, text) in shapes {
+            self.pending_fit.insert(
+                id,
+                PendingFit {
+                    origin: FitOrigin::Open,
+                    text,
+                    listed: false,
+                },
+            );
+        }
+    }
+
+    /// The shapes of the current page a delta lists for the page to measure, once each.
+    pub(super) fn take_fit(&mut self) -> Vec<ShapeId> {
+        let mut out = Vec::new();
+        for s in &self.doc.shapes {
+            if let Some(pending) = self.pending_fit.get_mut(&s.id)
+                && !pending.listed
+                && Some(&pending.text) == s.text.as_ref()
+            {
+                pending.listed = true;
+                out.push(s.id.clone());
+            }
+        }
+        out
+    }
+
+    /// The heights the page measured (design D15): each listed shape whose text is still the one it
+    /// was listed for rises to at least its height, never lower; after a command the growth joins
+    /// its step, after an open it is no step. Anything else is ignored.
+    pub(super) fn text_fitted(&mut self, heights: &[TextHeight]) {
+        for height in heights {
+            let Some(pending) = self.pending_fit.remove(&height.id) else {
+                continue;
+            };
+            let Some(before) = self.doc.find(&height.id).cloned() else {
+                continue;
+            };
+            if before.text.clone().unwrap_or_default() != pending.text
+                || !height.min_height.is_finite()
+                || height.min_height <= before.h
+            {
+                continue;
+            }
+            let mut after = before.clone();
+            after.h = height.min_height;
+            match pending.origin {
+                FitOrigin::Open => {}
+                FitOrigin::Command { recorded, travels } => {
+                    if self.history.recorded() != recorded || self.history.travels() != travels {
+                        continue;
+                    }
+                    self.history.amend_last(Op::PageShape {
+                        page: self.current_page_id(),
+                        before,
+                        after: after.clone(),
+                    });
+                }
+            }
+            if let Some(slot) = self.doc.find_mut(&height.id) {
+                *slot = after;
+            }
+            self.dirty.insert(height.id.clone());
         }
     }
 
@@ -979,6 +1078,30 @@ fn members_of(members: Option<&Members>, pointer: &str) -> Res<Vec<ChildSpec>> {
         Some(Members::List(list)) => list.iter().map(member).collect(),
         _ => (0..count).map(|_| member(&MemberSpec::default())).collect(),
     })
+}
+
+/// Where a text that waits for the page comes from (design D15).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FitOrigin {
+    /// A command, which recorded the step these counts of the history identify.
+    Command { recorded: u64, travels: u64 },
+    /// An open: the growth is derived data, no step.
+    Open,
+}
+
+/// A text that waits for the page to measure it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct PendingFit {
+    origin: FitOrigin,
+    text: String,
+    listed: bool,
+}
+
+/// True when the text of the kind grows its shape (the Post-it, the free text).
+fn grows(shape: &Shape) -> bool {
+    definition(&shape.kind)
+        .and_then(|d| d.text)
+        .is_some_and(|t| t.grow)
 }
 
 /// The key of the kind of a shape, as an error names it.
