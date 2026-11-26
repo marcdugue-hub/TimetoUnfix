@@ -61,8 +61,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 12. Resize (agent-commands: "Resize gives an element a size")
 
-- [ ] 12.1 Write the failing Rust tests in `crates/board-core/tests/commands_edit.rs`: `a_crew_is_resized`, `a_base_resize_scales_its_members_when_the_rule_is_on` (same boxes as a handle drag to that size through `Input`s), `an_avatar_cannot_be_resized`. Stub: `Resize` dispatched to `todo!()`. Run `cargo test -p board-core --test commands_edit resize`; expected failure: the panic of `todo!()`.
-- [ ] 12.2 Implement design D7 for `resize` through the rule of the bottom-right handle, `notResizable`, the minimum of the kind and of its members. Verify the command of 12.1 and `cargo test -p board-core --test resize`.
+- [x] 12.1 Write the failing Rust tests in `crates/board-core/tests/commands_edit.rs`: `a_crew_is_resized`, `a_base_resize_scales_its_members_when_the_rule_is_on` (same boxes as a handle drag to that size through `Input`s), `an_avatar_cannot_be_resized`. Stub: `Resize` dispatched to `todo!()`. Run `cargo test -p board-core --test commands_edit resize`; expected failure: the panic of `todo!()`.
+- [x] 12.2 Implement design D7 for `resize` through the rule of the bottom-right handle, `notResizable`, the minimum of the kind and of its members. Verify the command of 12.1 and `cargo test -p board-core --test resize`.
 
 ## 13. Delete (agent-commands: "Delete removes an element and what it holds")
 

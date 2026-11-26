@@ -764,6 +764,55 @@ impl Editor {
         if !r.started {
             return;
         }
+        let entry = self.settle_resize(r);
+        self.history.record(entry);
+    }
+
+    /// Gives `id` the box of a drag of its bottom-right handle to `w` by `h`, its top-left corner
+    /// kept, under the rules of a resize by a handle, with no magnet and no guide (change
+    /// `agent-commands`, design D7): the minimum of the kind and of its members, the scaling of the
+    /// members of a Base when the switch is on, the stop at another Base, the marker threshold.
+    /// Records nothing: the command records its own step.
+    pub(super) fn resize_to(&mut self, id: &ShapeId, w: f64, h: f64) {
+        let Some(snapshot) = self.doc.find(id).cloned() else {
+            return;
+        };
+        let subtree: Vec<Shape> = if contains(&snapshot) {
+            descendants_of(&self.doc, &snapshot.id).cloned().collect()
+        } else {
+            Vec::new()
+        };
+        let corner = pt(snapshot.x + snapshot.w, snapshot.y + snapshot.h);
+        let (sx, sy) = self.to_screen(corner.x, corner.y);
+        let (tx, ty) = self.to_screen(corner.x + w - snapshot.w, corner.y + h - snapshot.h);
+        let clamp = self.resize_clamp(&snapshot, &subtree);
+        let mut r = Resizing {
+            handle: Handle::Br,
+            snapshot,
+            subtree,
+            scale_members: self.doc.settings.scale_members,
+            press_screen: pt(sx, sy),
+            press_doc: corner,
+            started: true,
+            text_min: 0.0,
+            last: pt(tx, ty),
+            mods: Mods::default(),
+            clamp,
+            accepted: pt(0.0, 0.0),
+            guides: Vec::new(),
+            size_guides: Vec::new(),
+        };
+        // The coordinates of a command are exact: the magnet and the guides are off for it.
+        let (snap, guides) = (self.doc.settings.snap, self.doc.settings.guides);
+        (self.doc.settings.snap, self.doc.settings.guides) = (false, false);
+        self.apply_resize(&mut r);
+        (self.doc.settings.snap, self.doc.settings.guides) = (snap, guides);
+        let _ = self.settle_resize(&r);
+    }
+
+    /// The end of a resize: a Base left in marker mode takes its marker size, and the place and the
+    /// parent its mode gives, in the entry of the resize, which is returned.
+    fn settle_resize(&mut self, r: &Resizing) -> Entry {
         // A Base the gesture left in marker mode takes the size of its marker around the center of
         // the box it has at the release: the resized shape, and a member Base its container scaled.
         // It lands in the same entry as the size (spec `shape-resize`, "A Base that ends a resize as
@@ -803,7 +852,7 @@ impl Editor {
         if !entry.ops.is_empty() && mode_changed {
             self.order_dirty = true;
         }
-        self.history.record(entry);
+        entry
     }
 
     /// Escape: the container and everything it holds go back to what they were when the press

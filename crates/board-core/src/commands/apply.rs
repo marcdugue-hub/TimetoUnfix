@@ -9,7 +9,7 @@ use crate::commands::place::free_centre;
 use crate::commands::target::{candidate, path, resolve};
 use crate::commands::{
     Candidate, ChildSpec, ColorValue, Command, CommandError, CommandOutcome, ErrorCode, FontSize,
-    MAX_SIDE, MemberSpec, Members, Offset, Picture, Point, SlotRef, TextFormat, creatable,
+    MAX_SIDE, MemberSpec, Members, Offset, Picture, Point, Size, SlotRef, TextFormat, creatable,
 };
 use crate::geometry::TranslateClamp;
 use crate::geometry::{Pt, pt};
@@ -66,17 +66,13 @@ impl Editor {
             }
             set @ Command::Set { .. } => self.command_set(set),
             Command::Delete { target } => self.command_delete(&target),
+            Command::Resize { target, size } => self.command_resize(&target, size),
             Command::Move {
                 target,
                 to,
                 by,
                 inside,
             } => self.command_move(&target, to, by, inside.as_deref()),
-            _ => Err(CommandError::new(
-                ErrorCode::InvalidCommand,
-                "This operation is not available.",
-                "",
-            )),
         };
         let outcome = match result {
             Ok(_) => {
@@ -410,6 +406,40 @@ impl Editor {
         self.apply_offset(&t);
         self.settle_connectors();
         self.reparent_after_move(&t);
+    }
+
+    /// `resize` (design D7): the size within the bounds of the kind and of its members, applied by
+    /// the rule of a drag of the bottom-right handle; a size the rules stop is reported in the box,
+    /// not as an error.
+    fn command_resize(&mut self, target: &str, size: Size) -> Res<Vec<ShapeId>> {
+        let id = resolve(&self.doc, target, "/target")?;
+        let shape = self.doc.find(&id).cloned().expect("a resolved id");
+        let def = definition(&shape.kind);
+        if def.and_then(|d| d.resize).is_none() || def.is_some_and(|d| d.layout.is_some()) {
+            return Err(CommandError::new(
+                ErrorCode::NotResizable,
+                &format!("A {} cannot be resized: its size is fixed.", shape.kind.0),
+                "/target",
+            ));
+        }
+        let (min_w, min_h) = self.resize_minimum(&shape);
+        for (value, min, axis) in [(size.w, min_w, "w"), (size.h, min_h, "h")] {
+            if !(min..=MAX_SIDE).contains(&value) {
+                let mut error = CommandError::new(
+                    ErrorCode::OutOfBounds,
+                    &format!(
+                        "The {} of {target} must be from {min} to {MAX_SIDE}: {value} is out of bounds.",
+                        if axis == "w" { "width" } else { "height" }
+                    ),
+                    &format!("/size/{axis}"),
+                );
+                error.min = Some(min);
+                error.max = Some(MAX_SIDE);
+                return Err(error);
+            }
+        }
+        self.resize_to(&id, size.w, size.h);
+        Ok(Vec::new())
     }
 
     /// `delete` (design D7): the target, everything it holds at every depth and the connectors
