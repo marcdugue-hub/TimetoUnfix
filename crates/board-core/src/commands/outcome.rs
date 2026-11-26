@@ -75,7 +75,33 @@ impl CommandOutcome {
     /// The outcome of a text that is not a command: the channel that parses calls it with the
     /// message of its parser (design D11).
     pub fn invalid(message: &str) -> Self {
-        let _ = message;
-        todo!()
+        Self::failed(CommandError::new(
+            ErrorCode::InvalidCommand,
+            &format!("This is not a command: {message}."),
+            "",
+        ))
+    }
+
+    /// The outcome of a command that failed with `error`.
+    pub fn failed(error: CommandError) -> Self {
+        Self {
+            ok: false,
+            error: Some(error),
+            ..Self::default()
+        }
+    }
+}
+
+impl CommandError {
+    /// An error with no extra data.
+    pub fn new(code: ErrorCode, message: &str, pointer: &str) -> Self {
+        Self {
+            code,
+            message: message.to_owned(),
+            pointer: pointer.to_owned(),
+            candidates: Vec::new(),
+            min: None,
+            max: None,
+        }
     }
 }

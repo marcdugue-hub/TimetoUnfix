@@ -289,6 +289,9 @@ pub struct Editor {
     slides_seen: (u64, u64),
     /// The slides the last delta sent (design D6 of `presentation-sequence`). Session view.
     slides_sent: Vec<crate::delta::SlideInfo>,
+    /// The outcome of the command the current input applied, which its delta carries (change
+    /// `agent-commands`, design D2). Session state: taken by the next delta.
+    command_outcome: Option<crate::commands::CommandOutcome>,
 }
 
 pub(crate) fn shape_polygon(s: &Shape) -> Poly {
@@ -797,7 +800,7 @@ impl Editor {
             } => self.set_page_background(&page, color.as_deref(), slot),
             Input::Arrange { command, .. } => self.arrange(command),
             Input::ContextPress { x, y, .. } => self.context_press(pt(x, y)),
-            Input::Command { .. } => todo!(),
+            Input::Command { command, .. } => self.run_command(*command),
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
         let delta = self.take_delta();
@@ -1041,7 +1044,7 @@ impl Editor {
             .to_owned(),
             exportable: self.exportable(),
             text_sizes: self.doc.settings.text_sizes,
-            command: None,
+            command: self.command_outcome.take(),
         }
     }
 
