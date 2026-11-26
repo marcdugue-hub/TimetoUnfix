@@ -294,7 +294,7 @@ fn a_layout_of_many_elements_is_one_undo_step() {
     let mut e = editor(vec![f]);
     let json = format!(
         r#"{{"op":"createMany","in":"Ideas","layout":{{"type":"grid","columns":4}},"items":[{}]}}"#,
-        vec![r#"{"kind":"postIt"}"#; 12].join(",")
+        [r#"{"kind":"postIt"}"#; 12].join(",")
     );
     let o = apply(&mut e, &json);
     assert!(o.ok, "{o:?}");
