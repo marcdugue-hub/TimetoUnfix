@@ -81,8 +81,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 16. Kinds (agent-commands: "Kinds lists the vocabulary of the definitions table")
 
-- [ ] 16.1 Write the failing Rust tests in a new `crates/board-core/tests/commands_kinds.rs`: `kinds_lists_every_kind_of_the_table` (one entry per row of `Definitions::all()`, same order, every row has English and French names), `a_crew_lists_the_containers_it_may_be_created_in`. Stub: `KindInfo` and `commands::kinds()` with `todo!()`. Run `cargo test -p board-core --test commands_kinds`; expected failure: the panic of `todo!()`.
-- [ ] 16.2 Implement design D13 (`kinds()`, `names.rs` for every name key, `parents`, `creatable`, the extra members). Verify the command of 16.1.
+- [x] 16.1 Write the failing Rust tests in a new `crates/board-core/tests/commands_kinds.rs`: `kinds_lists_every_kind_of_the_table` (one entry per row of `Definitions::all()`, same order, every row has English and French names), `a_crew_lists_the_containers_it_may_be_created_in`. Stub: `KindInfo` and `commands::kinds()` with `todo!()`. Run `cargo test -p board-core --test commands_kinds`; expected failure: the panic of `todo!()`.
+- [x] 16.2 Implement design D13 (`kinds()`, `names.rs` for every name key, `parents`, `creatable`, the extra members). Verify the command of 16.1.
 - [ ] 16.3 Write the binding stubs and the failing Vitest test `src/app/board/agent-kinds.test.ts` (loads the WASM like `shapes.test.ts`): `describe('Kinds lists the vocabulary of the definitions table')`, `it('The names of a kind are those of the interface')` (every `names.en` equals `en[nameKey]`, every `names.fr` equals `fr[nameKey]`). Stub: the free function `kinds` of `crates/board-wasm` returning an empty list. Run `npm run build:core && npx vitest run src/app/board/agent-kinds.test.ts`; expected failure: the list is empty (assertion).
 - [ ] 16.4 Implement design D14 in `crates/board-wasm` (`kinds`, `command_schema`, `Board.describe`, `Board.describe_text`) and fix any name of `names.rs` the test shows wrong. Verify the command of 16.3 and `npm run typecheck`.
 

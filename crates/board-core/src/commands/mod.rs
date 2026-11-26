@@ -11,6 +11,7 @@ use tsify::Tsify;
 
 pub mod describe;
 pub mod kinds;
+pub mod names;
 pub mod outcome;
 pub mod place;
 pub mod target;

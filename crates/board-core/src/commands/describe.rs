@@ -234,7 +234,7 @@ fn formatted(text: &str) -> bool {
 }
 
 /// The name of a family as the table writes it.
-fn family_name(family: Family) -> &'static str {
+pub(crate) fn family_name(family: Family) -> &'static str {
     match family {
         Family::Base => "base",
         Family::Forum => "forum",
