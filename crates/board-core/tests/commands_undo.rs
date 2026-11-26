@@ -1,0 +1,287 @@
+//! One command is one undo step (change `agent-commands`, spec `undo-redo`, "A command is one undo
+//! step").
+
+mod common;
+
+use board_core::{Editor, Shape};
+use common::commands::apply;
+use common::*;
+
+/// Every shape of the current page with its box, its parent and its place in the paint order.
+fn layout(e: &Editor) -> Vec<Shape> {
+    e.document().shapes.clone()
+}
+
+const SUBTREE: &str = r#"{"op":"create","kind":"base","label":"Acme","children":[{"kind":"crewBar","label":"Checkout","members":3},{"kind":"crewPlatform","label":"Payments","members":3}]}"#;
+
+/// A command is one undo step › Undo removes a whole created subtree
+#[test]
+fn undo_removes_a_whole_created_subtree() {
+    let mut e = editor(Vec::new());
+    let o = apply(&mut e, SUBTREE);
+    assert!(o.ok, "{o:?}");
+    assert!(!e.document().shapes.is_empty());
+    undo(&mut e);
+    assert!(e.document().shapes.is_empty(), "{:?}", ids(&e));
+    assert!(!e.can_undo(), "the history holds no other step");
+}
+
+/// A command is one undo step › Redo gives back the same subtree
+#[test]
+fn redo_gives_back_the_same_subtree() {
+    let mut e = editor(Vec::new());
+    let o = apply(
+        &mut e,
+        r#"{"op":"create","kind":"base","label":"Acme","children":[{"kind":"crewBar","label":"Checkout"},{"kind":"crewPlatform","label":"Payments"}]}"#,
+    );
+    assert!(o.ok, "{o:?}");
+    let after = layout(&e);
+    undo(&mut e);
+    assert!(e.document().shapes.is_empty());
+    redo(&mut e);
+    assert_eq!(
+        layout(&e),
+        after,
+        "same ids, boxes, parents and paint order"
+    );
+}
+
+/// A command is one undo step › A failed command adds no step
+#[test]
+fn a_failed_command_adds_no_step() {
+    let mut e = editor(vec![shape("A", "base", None, (0.0, 0.0, 416.0, 400.0))]);
+    guides_off(&mut e);
+    let original = e.document().clone();
+    drag(&mut e, (208.0, 200.0), (308.0, 200.0));
+    assert_eq!(e.undo_count(), 1);
+    let o = apply(&mut e, r#"{"op":"create","kind":"nothing"}"#);
+    assert!(!o.ok);
+    assert_eq!(e.undo_count(), 1, "no step for the failed command");
+    undo(&mut e);
+    assert_eq!(
+        e.document(),
+        &original,
+        "the move is undone, and nothing else"
+    );
+    assert!(!e.can_undo());
+}
+
+/// A command is one undo step › A command marks the document as modified
+#[test]
+fn a_command_marks_the_document_as_modified() {
+    let mut e = editor(Vec::new());
+    assert!(!e.modified());
+    let o = apply(&mut e, r#"{"op":"create","kind":"base","label":"Acme"}"#);
+    assert!(o.ok, "{o:?}");
+    assert!(e.modified(), "the command marks the document as modified");
+    undo(&mut e);
+    assert!(!e.modified(), "one undo makes it unmodified again");
+}
+
+fn labelled(mut s: Shape, text: &str) -> Shape {
+    s.text = Some(text.to_owned());
+    s
+}
+
+/// The Base "Acme" holding the Value Stream Crew "Payments".
+fn acme_with_payments() -> Editor {
+    editor(vec![
+        labelled(shape("A", "base", None, (0.0, 0.0, 416.0, 400.0)), "Acme"),
+        labelled(
+            shape("PA", "crewBar", Some("A"), (20.0, 180.0, 376.0, 44.0)),
+            "Payments",
+        ),
+    ])
+}
+
+/// A command is one undo step › Undo of a set gives back the former kind and label
+#[test]
+fn undo_of_a_set_gives_back_the_former_kind_and_label() {
+    let mut e = acme_with_payments();
+    let before = get(&e, "PA").clone();
+    let o = apply(
+        &mut e,
+        r#"{"op":"set","target":"Payments","label":"Billing","kind":"crewPlatform"}"#,
+    );
+    assert!(o.ok, "{o:?}");
+    assert_eq!(get(&e, "PA").kind.as_str(), "crewPlatform");
+    assert_eq!(e.undo_count(), 1, "one step");
+    undo(&mut e);
+    assert_eq!(
+        get(&e, "PA"),
+        &before,
+        "former label and kind, same id and box"
+    );
+}
+
+/// A command is one undo step › A command that changes nothing adds no step
+#[test]
+fn a_command_that_changes_nothing_adds_no_step() {
+    let mut e = acme_with_payments();
+    guides_off(&mut e);
+    drag(&mut e, (208.0, 40.0), (308.0, 40.0));
+    let moved = e.document().clone();
+    undo(&mut e);
+    let o = apply(
+        &mut e,
+        r#"{"op":"set","target":"Payments","label":"Payments"}"#,
+    );
+    assert!(o.ok, "{o:?}");
+    assert!(o.changed.is_empty(), "{o:?}");
+    assert_eq!(e.undo_count(), 0, "no new step");
+    redo(&mut e);
+    assert_eq!(e.document(), &moved, "the move is done again");
+}
+
+/// A command is one undo step › Undo of a move gives back the members
+#[test]
+fn undo_of_a_move_gives_back_the_members() {
+    let mut e = editor(vec![
+        labelled(shape("A", "base", None, (0.0, 0.0, 416.0, 400.0)), "Acme"),
+        labelled(
+            shape("PA", "crewBar", Some("A"), (20.0, 180.0, 376.0, 44.0)),
+            "Payments",
+        ),
+        labelled(
+            shape("ana", "avatar", Some("PA"), (190.0, 192.0, 20.0, 20.0)),
+            "Ana",
+        ),
+    ]);
+    let before = layout(&e);
+    let o = apply(
+        &mut e,
+        r#"{"op":"move","target":"Acme","by":{"dx":150,"dy":30}}"#,
+    );
+    assert!(o.ok, "{o:?}");
+    assert_ne!(layout(&e), before);
+    undo(&mut e);
+    assert_eq!(
+        layout(&e),
+        before,
+        "the Base, the Crew and the avatar are back"
+    );
+}
+
+/// A command is one undo step › Undo of a delete gives back the tree
+#[test]
+fn undo_of_a_delete_gives_back_the_tree() {
+    let mut e = editor(vec![
+        labelled(shape("A", "base", None, (0.0, 0.0, 416.0, 400.0)), "Acme"),
+        labelled(
+            shape("PA", "crewBar", Some("A"), (20.0, 180.0, 376.0, 44.0)),
+            "Payments",
+        ),
+        labelled(
+            shape("ana", "avatar", Some("PA"), (190.0, 192.0, 20.0, 20.0)),
+            "Ana",
+        ),
+        labelled(
+            shape("bo", "avatar", Some("PA"), (220.0, 192.0, 20.0, 20.0)),
+            "Bo",
+        ),
+    ]);
+    let before = layout(&e);
+    let o = apply(&mut e, r#"{"op":"delete","target":"Acme"}"#);
+    assert!(o.ok, "{o:?}");
+    assert!(e.document().shapes.is_empty());
+    undo(&mut e);
+    assert_eq!(
+        layout(&e),
+        before,
+        "ids, parents and places in the paint order"
+    );
+}
+
+// ------------------------------------------------------------ texts that no page measured (design D15)
+
+/// Ten long lines.
+fn ten_lines() -> String {
+    (1..=10)
+        .map(|i| format!("Line {i} of a long note that wraps in the box of a Post-it"))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Applies a command the schema accepts and returns the whole delta.
+fn command_delta(e: &mut Editor, json: &str) -> board_core::Delta {
+    assert!(common::commands::schema_errors(json).is_empty(), "{json}");
+    let command = common::commands::parse(json).expect("a command");
+    e.handle(board_core::Input::Command {
+        command: Box::new(command),
+        t: 0.0,
+    })
+}
+
+fn fitted(e: &mut Editor, id: &str, height: f64) -> board_core::Delta {
+    e.handle(board_core::Input::TextFitted {
+        heights: vec![board_core::input::TextHeight {
+            id: board_core::ShapeId::new(id),
+            min_height: height,
+        }],
+        t: 0.0,
+    })
+}
+
+/// A text that no page measured is laid out by the page › A long text set by a command grows the
+/// Post-it in the same step (core side: the growth is amended into the step of the command)
+#[test]
+fn a_text_fitted_after_a_command_is_part_of_its_step() {
+    let mut e = editor(vec![labelled(
+        shape("P", "postIt", None, (0.0, 0.0, 200.0, 200.0)),
+        "Short",
+    )]);
+    let before = get(&e, "P").clone();
+    let json = serde_json::json!({"op": "set", "target": "P", "text": ten_lines()}).to_string();
+    let delta = command_delta(&mut e, &json);
+    assert!(
+        delta.command.as_ref().is_some_and(|o| o.ok),
+        "{:?}",
+        delta.command
+    );
+    assert_eq!(delta.fit, vec![board_core::ShapeId::new("P")]);
+    fitted(&mut e, "P", 420.0);
+    assert_eq!(get(&e, "P").h, 420.0);
+    assert_eq!(
+        e.undo_count(),
+        1,
+        "the growth is part of the step of the command"
+    );
+    undo(&mut e);
+    assert_eq!(get(&e, "P"), &before, "the former text and height");
+}
+
+/// A text that no page measured is laid out by the page › A file written without the page opens
+/// with its Post-it grown (core side: no step, not modified)
+#[test]
+fn a_text_fitted_after_an_open_is_no_step() {
+    let mut e = Editor::new();
+    let delta = e.open(
+        board_core::Document {
+            shapes: vec![labelled(
+                shape("P", "postIt", None, (0.0, 0.0, 200.0, 200.0)),
+                &ten_lines(),
+            )],
+            ..board_core::Document::default()
+        },
+        std::collections::BTreeMap::new(),
+    );
+    assert_eq!(delta.fit, vec![board_core::ShapeId::new("P")]);
+    fitted(&mut e, "P", 420.0);
+    assert_eq!(get(&e, "P").h, 420.0);
+    assert!(!e.can_undo(), "no step");
+    assert!(!e.modified(), "not modified");
+}
+
+/// A text that no page measured is laid out by the page › the growth never lowers a height
+#[test]
+fn a_text_fitted_never_shrinks() {
+    let mut e = editor(vec![labelled(
+        shape("P", "postIt", None, (0.0, 0.0, 200.0, 300.0)),
+        "Short",
+    )]);
+    let json = serde_json::json!({"op": "set", "target": "P", "text": "Two\nlines"}).to_string();
+    let delta = command_delta(&mut e, &json);
+    assert_eq!(delta.fit, vec![board_core::ShapeId::new("P")]);
+    fitted(&mut e, "P", 50.0);
+    assert_eq!(get(&e, "P").h, 300.0);
+}

@@ -1,0 +1,1122 @@
+//! The application of a command to the editor (change `agent-commands`, design D2 to D7).
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use board_model::{Definitions, Document, KindId, Shape, ShapeDef, ShapeId, definition};
+
+use super::{Editor, shape_polygon, turned_bounds};
+use crate::commands::place::free_centre;
+use crate::commands::target::{candidate, path, resolve};
+use crate::commands::{
+    Candidate, ChildSpec, ColorValue, Command, CommandError, CommandOutcome, ErrorCode, FontSize,
+    MAX_SIDE, MemberSpec, Members, Offset, Picture, Point, Size, SlotRef, TextFormat, creatable,
+};
+use crate::geometry::TranslateClamp;
+use crate::geometry::{Pt, pt};
+use crate::guides;
+use crate::history::{Entry, Op};
+use crate::ids::issue_id;
+use crate::input::{Input, TextHeight};
+use crate::membership::{
+    carried_by, closure, contains, descendants_of, effective_layer, is_base, parent_for,
+};
+use crate::placement::{fit_longer_side, place};
+
+/// The space between the content of the page and an element created with no place (design D4).
+const BESIDE_GAP: f64 = 40.0;
+
+type Res<T> = Result<T, CommandError>;
+
+impl Editor {
+    /// Applies one command to the current page as one undo step, or changes nothing and says why.
+    /// The native entry point of the command language; the page sends `Input::Command`.
+    pub fn apply_command(&mut self, command: Command) -> CommandOutcome {
+        self.handle(Input::Command {
+            command: Box::new(command),
+            t: 0.0,
+        })
+        .command
+        .unwrap_or_default()
+    }
+
+    /// The arm of `Input::Command`: applies the command and keeps its outcome for the delta.
+    /// A command is refused while a gesture runs or a text is open (design D2). A failed command
+    /// gives the document back exactly as it was, the counter of ids included (design D3).
+    pub(super) fn run_command(&mut self, command: Command) {
+        if !matches!(self.gesture, super::Gesture::Idle) || self.editing.is_some() {
+            self.command_outcome = Some(CommandOutcome::failed(CommandError::new(
+                ErrorCode::Busy,
+                "The board is busy: a gesture runs or a text is open. Close it and send the command again.",
+                "",
+            )));
+            return;
+        }
+        let before = self.doc.clone();
+        let dirty = self.dirty.clone();
+        let order_dirty = self.order_dirty;
+        let result = match command {
+            Command::Create(spec) => {
+                let (inside, child) = spec.split();
+                let mut created = Vec::new();
+                self.command_container(inside.as_deref(), "/in")
+                    .and_then(|container| {
+                        self.create_tree(&child, "", container.as_ref(), &mut created)
+                    })
+                    .map(|()| created)
+            }
+            set @ Command::Set { .. } => self.command_set(set),
+            Command::Delete { target } => self.command_delete(&target),
+            Command::Resize { target, size } => self.command_resize(&target, size),
+            Command::Move {
+                target,
+                to,
+                by,
+                inside,
+            } => self.command_move(&target, to, by, inside.as_deref()),
+        };
+        let outcome = match result {
+            Ok(_) => {
+                // The derived size of the legend belongs to the step (spec `legend`).
+                self.settle_legend();
+                self.record_command(&before)
+            }
+            Err(error) => {
+                self.doc = before;
+                self.dirty = dirty;
+                self.order_dirty = order_dirty;
+                CommandOutcome::failed(error)
+            }
+        };
+        self.command_outcome = Some(outcome);
+    }
+
+    /// Records the step of a command that succeeded (design D3): the whole shape list of the current
+    /// page before and after, and the groups when they changed. A command that changed nothing
+    /// records nothing and keeps the redo stack. The outcome lists what was created, changed and
+    /// deleted, in paint order.
+    fn record_command(&mut self, before: &Document) -> CommandOutcome {
+        let old: BTreeMap<&ShapeId, &Shape> = before.shapes.iter().map(|s| (&s.id, s)).collect();
+        let new: BTreeSet<&ShapeId> = self.doc.shapes.iter().map(|s| &s.id).collect();
+        let created: Vec<ShapeId> = self
+            .doc
+            .shapes
+            .iter()
+            .filter(|s| !old.contains_key(&s.id))
+            .map(|s| s.id.clone())
+            .collect();
+        let changed: Vec<ShapeId> = self
+            .doc
+            .shapes
+            .iter()
+            .filter(|s| old.get(&s.id).is_some_and(|b| **b != **s))
+            .map(|s| s.id.clone())
+            .collect();
+        let deleted: Vec<ShapeId> = before
+            .shapes
+            .iter()
+            .filter(|s| !new.contains(&s.id))
+            .map(|s| s.id.clone())
+            .collect();
+        let shapes_changed = before.shapes != self.doc.shapes;
+        let groups_changed = before.groups != self.doc.groups;
+        if shapes_changed || groups_changed {
+            let mut ops = vec![Op::PageShapes {
+                before: before.shapes.clone(),
+                after: self.doc.shapes.clone(),
+            }];
+            if groups_changed {
+                ops.push(Op::Groups {
+                    before: before.groups.clone(),
+                    after: self.doc.groups.clone(),
+                });
+            }
+            self.history.record(Entry { ops });
+            self.dirty
+                .extend(before.shapes.iter().map(|s| s.id.clone()));
+            self.dirty
+                .extend(self.doc.shapes.iter().map(|s| s.id.clone()));
+            self.order_dirty = true;
+        }
+        let gone: BTreeSet<&ShapeId> = deleted.iter().collect();
+        self.selection.retain(|id| !gone.contains(id));
+        // A text the command set on a kind whose text grows its shape waits for the page to
+        // measure it, inside the step of the command (design D15).
+        let origin = FitOrigin::Command {
+            recorded: self.history.recorded(),
+            travels: self.history.travels(),
+        };
+        let written: Vec<(ShapeId, String)> = self
+            .doc
+            .shapes
+            .iter()
+            .filter(|s| grows(s) && s.text.as_ref().is_some_and(|t| !t.is_empty()))
+            .filter(|s| old.get(&s.id).is_none_or(|b| b.text != s.text))
+            .map(|s| (s.id.clone(), s.text.clone().unwrap_or_default()))
+            .collect();
+        for (id, text) in written {
+            self.pending_fit.insert(
+                id,
+                PendingFit {
+                    origin,
+                    text,
+                    listed: false,
+                },
+            );
+        }
+        CommandOutcome {
+            ok: true,
+            created,
+            changed,
+            deleted,
+            error: None,
+        }
+    }
+
+    /// Every text of the document whose kind grows its shape waits for the page after an open
+    /// (design D15): the file may come from a program with no layout.
+    pub(super) fn fit_after_open(&mut self) {
+        let shapes: Vec<(ShapeId, String)> = self
+            .doc
+            .all_shapes()
+            .filter(|s| grows(s) && s.text.as_ref().is_some_and(|t| !t.is_empty()))
+            .map(|s| (s.id.clone(), s.text.clone().unwrap_or_default()))
+            .collect();
+        for (id, text) in shapes {
+            self.pending_fit.insert(
+                id,
+                PendingFit {
+                    origin: FitOrigin::Open,
+                    text,
+                    listed: false,
+                },
+            );
+        }
+    }
+
+    /// The shapes of the current page a delta lists for the page to measure, once each.
+    pub(super) fn take_fit(&mut self) -> Vec<ShapeId> {
+        let mut out = Vec::new();
+        for s in &self.doc.shapes {
+            if let Some(pending) = self.pending_fit.get_mut(&s.id)
+                && !pending.listed
+                && Some(&pending.text) == s.text.as_ref()
+            {
+                pending.listed = true;
+                out.push(s.id.clone());
+            }
+        }
+        out
+    }
+
+    /// The heights the page measured (design D15): each listed shape whose text is still the one it
+    /// was listed for rises to at least its height, never lower; after a command the growth joins
+    /// its step, after an open it is no step. Anything else is ignored.
+    pub(super) fn text_fitted(&mut self, heights: &[TextHeight]) {
+        for height in heights {
+            let Some(pending) = self.pending_fit.remove(&height.id) else {
+                continue;
+            };
+            let Some(before) = self.doc.find(&height.id).cloned() else {
+                continue;
+            };
+            if before.text.clone().unwrap_or_default() != pending.text
+                || !height.min_height.is_finite()
+                || height.min_height <= before.h
+            {
+                continue;
+            }
+            let mut after = before.clone();
+            after.h = height.min_height;
+            match pending.origin {
+                FitOrigin::Open => {}
+                FitOrigin::Command { recorded, travels } => {
+                    if self.history.recorded() != recorded || self.history.travels() != travels {
+                        continue;
+                    }
+                    self.history.amend_last(Op::PageShape {
+                        page: self.current_page_id(),
+                        before,
+                        after: after.clone(),
+                    });
+                }
+            }
+            if let Some(slot) = self.doc.find_mut(&height.id) {
+                *slot = after;
+            }
+            self.dirty.insert(height.id.clone());
+        }
+    }
+
+    /// `set` (design D7): each member given changes the target by the rule of its toolbar; a member
+    /// the kind does not have, or a value out of its bounds, fails the whole command.
+    fn command_set(&mut self, set: Command) -> Res<Vec<ShapeId>> {
+        let Command::Set {
+            target,
+            label,
+            text,
+            format,
+            kind,
+            fill,
+            text_color,
+            icon_fill,
+            font_size,
+            lead,
+            face,
+            number,
+        } = set
+        else {
+            return Ok(Vec::new());
+        };
+        let id = resolve(&self.doc, &target, "/target")?;
+        let shape = self.doc.find(&id).cloned().expect("a resolved id");
+        let def = definition(&shape.kind).ok_or_else(|| {
+            CommandError::new(
+                ErrorCode::InvalidValue,
+                &format!("{target} has a kind this version does not know."),
+                "/target",
+            )
+        })?;
+        if label.is_some() && text.is_some() {
+            return Err(CommandError::new(
+                ErrorCode::InvalidValue,
+                "label and text are the same field: give one of them.",
+                "/text",
+            ));
+        }
+        if let Some(value) = label.as_ref().or(text.as_ref()) {
+            if def.text.is_none() {
+                return Err(lacks(
+                    def,
+                    if label.is_some() { "label" } else { "text" },
+                    "",
+                ));
+            }
+            if let Some(slot) = self.doc.find_mut(&id) {
+                slot.text = stored_text(value, format);
+            }
+        }
+        if let Some(wanted) = kind {
+            self.set_kind(&id, def, &wanted)?;
+        }
+        if let Some(value) = fill {
+            if def.style.fill_source == board_model::FillSource::Kind {
+                return Err(lacks(def, "fill", ""));
+            }
+            let (hex, slot) = self.color_of(value.as_ref(), "/fill")?;
+            let _ = self.fill_of(&id, hex, slot);
+        }
+        if let Some(value) = text_color {
+            if def.text.is_none() {
+                return Err(lacks(def, "textColor", ""));
+            }
+            let (hex, slot) = self.color_of(value.as_ref(), "/textColor")?;
+            let _ = self.text_color_of(&id, hex, slot);
+        }
+        if let Some(value) = icon_fill {
+            if def.icon.is_none() {
+                return Err(lacks(def, "iconFill", ""));
+            }
+            let (hex, slot) = self.color_of(value.as_ref(), "/iconFill")?;
+            let _ = self.icon_fill_of(&id, hex, slot);
+        }
+        if let Some(size) = font_size {
+            if def.text.is_none() {
+                return Err(lacks(def, "fontSize", ""));
+            }
+            let size = match size {
+                FontSize::Size(value) => Some(font_size_value(value)?),
+                FontSize::Auto(_) => None,
+            };
+            let _ = self.text_size_of(&id, size, 0.0);
+        }
+        if lead.is_some() || face.is_some() {
+            if def.avatar.is_none() {
+                return Err(lacks(def, if lead.is_some() { "lead" } else { "face" }, ""));
+            }
+            if let Some(face) = &face {
+                check_face(face, "/face")?;
+            }
+            let _ = self.change_avatar_of(&id, |a| {
+                if let Some(lead) = lead {
+                    a.lead = lead;
+                }
+                if let Some(face) = face {
+                    a.face = face;
+                }
+            });
+        }
+        if let Some(value) = number {
+            if !def.numbered {
+                return Err(lacks(def, "number", ""));
+            }
+            let n = badge_number(value, "/number")?;
+            let _ = self.badge_number_of(&id, n);
+        }
+        Ok(Vec::new())
+    }
+
+    /// A change of kind by `set` (design D7): another kind of the same family and figure, not a
+    /// legacy one, keeping id, box, parent and members, by the rule of the type toolbars.
+    fn set_kind(&mut self, id: &ShapeId, def: &ShapeDef, wanted: &str) -> Res<()> {
+        let Some(target) = definition(&KindId::new(wanted)) else {
+            let near = near_kinds(wanted);
+            let mut error = CommandError::new(
+                ErrorCode::UnknownKind,
+                &format!(
+                    "The kind {wanted} does not exist; did you mean {}?",
+                    near.join(", ")
+                ),
+                "/kind",
+            );
+            error.candidates = kind_candidates(near);
+            return Err(error);
+        };
+        let figure = |d: &ShapeDef| std::mem::discriminant(&d.primitive);
+        let compatible = |d: &ShapeDef| {
+            d.family == def.family && figure(d) == figure(def) && !d.legacy && !d.numbered
+        };
+        if target.key == def.key {
+            return Ok(());
+        }
+        if !compatible(target) {
+            let same: Vec<String> = Definitions::all()
+                .kinds
+                .iter()
+                .filter(|d| compatible(d))
+                .map(|d| d.key.to_owned())
+                .collect();
+            let mut error = CommandError::new(
+                ErrorCode::IncompatibleKind,
+                &format!(
+                    "A {} cannot become a {wanted}: its kind changes only to a kind of the same family and figure ({}).",
+                    def.key,
+                    same.join(", ")
+                ),
+                "/kind",
+            );
+            error.candidates = kind_candidates(same);
+            return Err(error);
+        }
+        let _ = self.change_kind_of(id, def.family, true, KindId::new(wanted));
+        Ok(())
+    }
+
+    /// The hex and the slot of a colour of a command: a hex `#rrggbb`, a filled slot of the
+    /// document colours, or none (design D6 and D7).
+    fn color_of(
+        &self,
+        value: Option<&ColorValue>,
+        pointer: &str,
+    ) -> Res<(Option<String>, Option<u8>)> {
+        match value {
+            None => Ok((None, None)),
+            Some(ColorValue::Hex(hex)) => board_model::normalized_hex(hex)
+                .map(|hex| (Some(hex), None))
+                .ok_or_else(|| {
+                    CommandError::new(
+                        ErrorCode::InvalidValue,
+                        &format!("{hex} is not a colour: give #rrggbb, {{\"slot\": n}} or null."),
+                        pointer,
+                    )
+                }),
+            Some(ColorValue::Slot(SlotRef { slot })) => {
+                match crate::document_colors::chosen_hex(&self.doc, *slot) {
+                    Some(hex) if (1..=board_model::DOCUMENT_COLOR_SLOTS).contains(slot) => {
+                        Ok((Some(hex), Some(*slot)))
+                    }
+                    _ => Err(CommandError::new(
+                        ErrorCode::InvalidValue,
+                        &format!(
+                            "Slot {slot} of the document colours is empty or does not exist: name a filled slot from 1 to {}.",
+                            board_model::DOCUMENT_COLOR_SLOTS
+                        ),
+                        &format!("{pointer}/slot"),
+                    )),
+                }
+            }
+        }
+    }
+
+    /// `move` (design D7): `to` (a top-left corner, relative to the container `in` names when it
+    /// is given), `by` (an offset), or `in` alone (a place in that container, as a created element
+    /// takes). The target moves as one drag moves it.
+    fn command_move(
+        &mut self,
+        target: &str,
+        to: Option<Point>,
+        by: Option<Offset>,
+        inside: Option<&str>,
+    ) -> Res<Vec<ShapeId>> {
+        let id = resolve(&self.doc, target, "/target")?;
+        if by.is_some() && (to.is_some() || inside.is_some()) {
+            return Err(CommandError::new(
+                ErrorCode::InvalidValue,
+                "by is an offset: give it alone, or give to and in instead.",
+                "/by",
+            ));
+        }
+        let shape = self.doc.find(&id).cloned().expect("a resolved id");
+        let container = self.command_container(inside, "/in")?;
+        let offset = match (to, by, &container) {
+            (_, Some(Offset { dx, dy }), _) => pt(dx, dy),
+            (Some(Point { x, y }), None, None) => pt(x - shape.x, y - shape.y),
+            (at, None, Some(c)) => {
+                if *c == id || descendants_of(&self.doc, &id).any(|d| &d.id == c) {
+                    return Err(CommandError::new(
+                        ErrorCode::InvalidValue,
+                        "An element cannot move into itself or into an element it holds.",
+                        "/in",
+                    ));
+                }
+                let index = self.doc.shapes.iter().position(|s| s.id == id).unwrap_or(0);
+                let moving: Vec<ShapeId> = carried_by(&self.doc, &BTreeSet::from([id.clone()]))
+                    .into_iter()
+                    .collect();
+                let corner = self.corner_in(&shape, c, at, index, "", &moving)?;
+                pt(corner.x - shape.x, corner.y - shape.y)
+            }
+            (None, None, None) => {
+                return Err(CommandError::new(
+                    ErrorCode::InvalidValue,
+                    "move needs to, by or in.",
+                    "",
+                ));
+            }
+        };
+        // A place in a container is taken as a created element takes it; a move by an offset or to
+        // a point stops at the contact of another Base as a drag does.
+        self.translate_target(&id, offset, container.is_none());
+        Ok(Vec::new())
+    }
+
+    /// Moves `id` by `offset` as a drag of it alone does (design D7): what it carries moves with
+    /// it, the Crews and Forums it leaves stay, a Base stops at contact while the non-overlap rule
+    /// is on (`clamp`), and the parents are computed again as at a drop. No magnet, no guides.
+    fn translate_target(&mut self, id: &ShapeId, offset: Pt, clamp: bool) {
+        let selection = std::mem::replace(&mut self.selection, vec![id.clone()]);
+        let mut t = self.start_translating(pt(0.0, 0.0));
+        self.selection = selection;
+        let next = if clamp && self.doc.settings.non_overlap {
+            TranslateClamp::new(self.clamp_parts(&t.moving)).clamp(pt(0.0, 0.0), offset)
+        } else {
+            offset
+        };
+        t.accepted = next;
+        self.apply_offset(&t);
+        self.settle_connectors();
+        self.reparent_after_move(&t);
+    }
+
+    /// `resize` (design D7): the size within the bounds of the kind and of its members, applied by
+    /// the rule of a drag of the bottom-right handle; a size the rules stop is reported in the box,
+    /// not as an error.
+    fn command_resize(&mut self, target: &str, size: Size) -> Res<Vec<ShapeId>> {
+        let id = resolve(&self.doc, target, "/target")?;
+        let shape = self.doc.find(&id).cloned().expect("a resolved id");
+        let def = definition(&shape.kind);
+        if def.and_then(|d| d.resize).is_none() || def.is_some_and(|d| d.layout.is_some()) {
+            return Err(CommandError::new(
+                ErrorCode::NotResizable,
+                &format!("A {} cannot be resized: its size is fixed.", shape.kind.0),
+                "/target",
+            ));
+        }
+        let (min_w, min_h) = self.resize_minimum(&shape);
+        for (value, min, axis) in [(size.w, min_w, "w"), (size.h, min_h, "h")] {
+            if !(min..=MAX_SIDE).contains(&value) {
+                let mut error = CommandError::new(
+                    ErrorCode::OutOfBounds,
+                    &format!(
+                        "The {} of {target} must be from {min} to {MAX_SIDE}: {value} is out of bounds.",
+                        if axis == "w" { "width" } else { "height" }
+                    ),
+                    &format!("/size/{axis}"),
+                );
+                error.min = Some(min);
+                error.max = Some(MAX_SIDE);
+                return Err(error);
+            }
+        }
+        self.resize_to(&id, size.w, size.h);
+        Ok(Vec::new())
+    }
+
+    /// `delete` (design D7): the target, everything it holds at every depth and the connectors
+    /// attached to them, the groups normalised, as the Delete key does.
+    fn command_delete(&mut self, target: &str) -> Res<Vec<ShapeId>> {
+        let id = resolve(&self.doc, target, "/target")?;
+        let doomed = closure(&self.doc, &BTreeSet::from([id]));
+        // The step is the one of the whole command: the entry of the Delete key is not recorded.
+        let _ = self.delete_shapes(doomed);
+        Ok(Vec::new())
+    }
+
+    /// The container a reference names, or none for no reference; an element that contains
+    /// nothing is `notAContainer` (design D5).
+    fn command_container(&self, reference: Option<&str>, pointer: &str) -> Res<Option<ShapeId>> {
+        let Some(reference) = reference else {
+            return Ok(None);
+        };
+        let id = resolve(&self.doc, reference, pointer)?;
+        let shape = self
+            .doc
+            .find(&id)
+            .expect("a resolved id is in the document");
+        if !contains(shape) {
+            let mut error = CommandError::new(
+                ErrorCode::NotAContainer,
+                &format!(
+                    "{reference} is a {}, which contains nothing; name a Base, a Turf, a Crew or a Forum.",
+                    kind_name(shape)
+                ),
+                pointer,
+            );
+            error.candidates = vec![candidate(&self.doc, shape)];
+            return Err(error);
+        }
+        Ok(Some(id))
+    }
+
+    /// Makes an element and its children, depth first, parents first in `created`.
+    fn create_tree(
+        &mut self,
+        spec: &ChildSpec,
+        pointer: &str,
+        container: Option<&ShapeId>,
+        created: &mut Vec<ShapeId>,
+    ) -> Res<()> {
+        let id = self.create_element(spec, pointer, container)?;
+        created.push(id.clone());
+        for (i, child) in spec.children.iter().enumerate() {
+            self.create_tree(
+                child,
+                &format!("{pointer}/children/{i}"),
+                Some(&id),
+                created,
+            )?;
+        }
+        // The members come after the children, inside the element (design D4).
+        let listed = matches!(spec.members, Some(Members::List(_)));
+        for (i, member) in members_of(spec.members.as_ref(), pointer)?
+            .iter()
+            .enumerate()
+        {
+            let at = if listed {
+                format!("{pointer}/members/{i}")
+            } else {
+                format!("{pointer}/members")
+            };
+            self.create_tree(member, &at, Some(&id), created)?;
+        }
+        Ok(())
+    }
+
+    /// Makes one element (design D4), at the top level or inside `container`, and returns its id.
+    /// `pointer` is the JSON Pointer of the element in the command.
+    fn create_element(
+        &mut self,
+        spec: &ChildSpec,
+        pointer: &str,
+        container: Option<&ShapeId>,
+    ) -> Res<ShapeId> {
+        let def = creatable_def(&spec.kind, pointer)?;
+        let kind = KindId::new(&spec.kind);
+        self.check_unique(def, pointer)?;
+        check_fields(def, spec, pointer)?;
+        let (mut w, mut h) = self.command_size(def, spec, pointer)?;
+        // A Base made inside a container, or asked as one, is a Base marker (B4,
+        // `unfix/17-regles-implicites.md`).
+        if let Some(marker) = def.marker
+            && (container.is_some() || spec.marker == Some(true))
+        {
+            (w, h) = (marker.size, marker.size);
+        }
+        // A kind whose size is automatic takes the size of its rows (the legend).
+        if let Some(layout) = def.layout {
+            (w, h) = (
+                layout.width,
+                layout.height(crate::legend::rows(&self.doc).len()),
+            );
+        }
+        // A kind that shows a picture takes the fitted size of its picture (design D12).
+        let asset = match def.image {
+            Some(image) => {
+                let picture = self.command_picture(spec, pointer)?;
+                let (pw, ph) = fit_longer_side(picture.w, picture.h, image.max_side);
+                (w, h) = (pw, ph * (1.0 + image.strip));
+                Some(picture.asset.clone())
+            }
+            None => None,
+        };
+        let id = issue_id(&mut self.doc, &kind);
+        let mut shape = self.new_shape(&kind, def, id.clone(), 0.0, 0.0);
+        (shape.w, shape.h) = (w, h);
+        shape.asset = asset;
+        if let Some(text) = spec.label.as_ref().or(spec.text.as_ref()) {
+            shape.text = stored_text(text, spec.format);
+        }
+        if let Some(avatar) = shape.avatar.as_mut() {
+            if let Some(lead) = spec.lead {
+                avatar.lead = lead;
+            }
+            if let Some(face) = &spec.face {
+                avatar.face.clone_from(face);
+            }
+        }
+        if let Some(number) = spec.number {
+            shape.number = Some(badge_number(number, &format!("{pointer}/number"))?);
+        }
+        let index = self.paint_index(effective_layer(&shape));
+        let corner = match container {
+            Some(container) => self.corner_in(&shape, container, spec.at, index, pointer, &[])?,
+            None => self.corner_top_level(&shape, spec.at),
+        };
+        (shape.x, shape.y) = (corner.x, corner.y);
+        if def.role.contained {
+            shape.parent = parent_for(&self.doc, index, pt(corner.x + w / 2.0, corner.y + h / 2.0));
+        }
+        self.doc.shapes.insert(index, shape);
+        self.dirty.insert(id.clone());
+        self.order_dirty = true;
+        Ok(id)
+    }
+
+    /// A second element of a `unique` kind (the legend) is refused with the id of the first.
+    fn check_unique(&self, def: &ShapeDef, pointer: &str) -> Res<()> {
+        if !def.unique {
+            return Ok(());
+        }
+        let Some(existing) = self.doc.shapes.iter().find(|s| s.kind.as_str() == def.key) else {
+            return Ok(());
+        };
+        let mut error = CommandError::new(
+            ErrorCode::Unique,
+            &format!(
+                "The document already holds its {}, {}: a document holds one.",
+                def.key, existing.id.0
+            ),
+            &format!("{pointer}/kind"),
+        );
+        error.candidates = vec![candidate(&self.doc, existing)];
+        Err(error)
+    }
+
+    /// The picture of a kind that shows one: given, and held by the session (design D12).
+    fn command_picture<'a>(&self, spec: &'a ChildSpec, pointer: &str) -> Res<&'a Picture> {
+        let missing = |message: &str| {
+            Err(CommandError::new(
+                ErrorCode::MissingPicture,
+                message,
+                &format!("{pointer}/picture"),
+            ))
+        };
+        let Some(picture) = &spec.picture else {
+            return missing(&format!(
+                "A {} needs its picture: give picture (an asset of the session and its size), or card through the page.",
+                spec.kind
+            ));
+        };
+        if self.asset(&picture.asset).is_none() {
+            return missing(&format!(
+                "The session holds no asset {}: add the picture first.",
+                picture.asset
+            ));
+        }
+        if !(picture.w.is_finite() && picture.h.is_finite() && picture.w > 0.0 && picture.h > 0.0) {
+            return Err(CommandError::new(
+                ErrorCode::InvalidValue,
+                "The size of a picture is two positive numbers.",
+                &format!("{pointer}/picture"),
+            ));
+        }
+        Ok(picture)
+    }
+
+    /// The top-left corner of an element at the top level (design D4): `at`, or beside the content
+    /// of the page; a Base then takes the place a click at the centre of its box would give while
+    /// the non-overlap rule is on.
+    fn corner_top_level(&self, shape: &Shape, at: Option<Point>) -> Pt {
+        let (w, h) = (shape.w, shape.h);
+        let corner = match at {
+            Some(Point { x, y }) => pt(x, y),
+            None => self.beside_content(),
+        };
+        let placed = Shape {
+            x: corner.x,
+            y: corner.y,
+            ..shape.clone()
+        };
+        if !is_base(&placed) || !self.doc.settings.non_overlap {
+            return corner;
+        }
+        let centre = pt(corner.x + w / 2.0, corner.y + h / 2.0);
+        let at = place(
+            centre,
+            |c| {
+                vec![shape_polygon(&Shape {
+                    x: c.x - w / 2.0,
+                    y: c.y - h / 2.0,
+                    ..placed.clone()
+                })]
+            },
+            &self.footprints(),
+        );
+        pt(at.x - w / 2.0, at.y - h / 2.0)
+    }
+
+    /// The top-left corner of an element inside `container` (design D4): `at` relative to the
+    /// container, which must then hold the element, or the first free place of its family.
+    fn corner_in(
+        &self,
+        shape: &Shape,
+        container: &ShapeId,
+        at: Option<Point>,
+        index: usize,
+        pointer: &str,
+        skip: &[ShapeId],
+    ) -> Res<Pt> {
+        let c = self.doc.find(container).expect("a resolved container");
+        let (w, h) = (shape.w, shape.h);
+        let Some(Point { x, y }) = at else {
+            let family = definition(&shape.kind).map(|d| d.family);
+            let centre = free_centre(&self.doc, c, family, (w, h), index, skip);
+            return Ok(pt(centre.x - w / 2.0, centre.y - h / 2.0));
+        };
+        let corner = pt(c.x + x, c.y + y);
+        let parent = parent_for(&self.doc, index, pt(corner.x + w / 2.0, corner.y + h / 2.0));
+        let inside = parent.as_ref().is_some_and(|p| {
+            p == container || descendants_of(&self.doc, container).any(|d| &d.id == p)
+        });
+        if !inside {
+            return Err(CommandError::new(
+                ErrorCode::NotInside,
+                &format!(
+                    "at puts the element outside {}: give a point relative to the top-left corner of the container, inside it ({} by {}).",
+                    path(&self.doc, c),
+                    c.w,
+                    c.h
+                ),
+                &format!("{pointer}/at"),
+            ));
+        }
+        Ok(corner)
+    }
+
+    /// The size an element takes: the default size of its kind, or the size the command gives
+    /// within the bounds of the kind (design D6).
+    fn command_size(&self, def: &ShapeDef, spec: &ChildSpec, pointer: &str) -> Res<(f64, f64)> {
+        let Some(size) = spec.size else {
+            return Ok(self.default_size_of(def));
+        };
+        let Some(resize) = def.resize else {
+            return Err(CommandError::new(
+                ErrorCode::InvalidValue,
+                &format!("A {} has a fixed size: remove size.", def.key),
+                &format!("{pointer}/size"),
+            ));
+        };
+        for (value, min, axis) in [(size.w, resize.min_w, "w"), (size.h, resize.min_h, "h")] {
+            if !(min..=MAX_SIDE).contains(&value) {
+                let mut error = CommandError::new(
+                    ErrorCode::OutOfBounds,
+                    &format!(
+                        "The {} of a {} must be from {min} to {MAX_SIDE}: {value} is out of bounds.",
+                        if axis == "w" { "width" } else { "height" },
+                        def.key
+                    ),
+                    &format!("{pointer}/size/{axis}"),
+                );
+                error.min = Some(min);
+                error.max = Some(MAX_SIDE);
+                return Err(error);
+            }
+        }
+        Ok((size.w, size.h))
+    }
+
+    /// The top-left corner of an element created with no place: right of the content of the page,
+    /// aligned on its top, or the origin of an empty page (design D4).
+    fn beside_content(&self) -> Pt {
+        self.doc
+            .shapes
+            .iter()
+            .map(turned_bounds)
+            .reduce(guides::union)
+            .map_or(pt(0.0, 0.0), |b| pt(b.max_x + BESIDE_GAP, b.min_y))
+    }
+}
+
+/// The definition of a kind `create` accepts, or the error that says why it does not.
+fn creatable_def(key: &str, pointer: &str) -> Res<&'static ShapeDef> {
+    let Some(def) = definition(&KindId::new(key)) else {
+        let near = near_kinds(key);
+        let mut error = CommandError::new(
+            ErrorCode::UnknownKind,
+            &format!(
+                "The kind {key} does not exist; did you mean {}? The kinds query lists them all.",
+                near.join(", ")
+            ),
+            &format!("{pointer}/kind"),
+        );
+        error.candidates = kind_candidates(near);
+        return Err(error);
+    };
+    if !creatable(def) {
+        let accepted = accepted_kinds();
+        let mut error = CommandError::new(
+            ErrorCode::UnsupportedKind,
+            &format!(
+                "create does not accept the kind {key} in this version; it accepts {}.",
+                accepted.join(", ")
+            ),
+            &format!("{pointer}/kind"),
+        );
+        error.candidates = kind_candidates(accepted);
+        return Err(error);
+    }
+    Ok(def)
+}
+
+/// Kinds as candidates of an error: the key is both the id and the path.
+fn kind_candidates(keys: Vec<String>) -> Vec<Candidate> {
+    keys.into_iter()
+        .map(|k| Candidate {
+            id: k.clone(),
+            path: k,
+        })
+        .collect()
+}
+
+/// The lowercase words of a camelCase key: `crewPlatfrom` gives `crew` and `platfrom`.
+fn words(key: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for c in key.chars() {
+        if c.is_uppercase() || out.is_empty() {
+            out.push(String::new());
+        }
+        if let Some(last) = out.last_mut() {
+            last.extend(c.to_lowercase());
+        }
+    }
+    out.retain(|w| !w.is_empty());
+    out
+}
+
+/// The accepted kinds an unknown key may have meant (design D6): those sharing a word with it or
+/// its first four letters, or every accepted kind when none does.
+fn near_kinds(key: &str) -> Vec<String> {
+    let wanted = words(key);
+    let lower = key.to_lowercase();
+    let prefix: String = lower.chars().take(4).collect();
+    let near: Vec<String> = accepted_kinds()
+        .into_iter()
+        .filter(|k| {
+            let theirs = words(k);
+            wanted.iter().any(|w| w.len() > 2 && theirs.contains(w))
+                || (prefix.chars().count() == 4 && k.to_lowercase().starts_with(&prefix))
+        })
+        .collect();
+    if near.is_empty() {
+        accepted_kinds()
+    } else {
+        near
+    }
+}
+
+/// The keys of the kinds `create` accepts, in the order of the table.
+fn accepted_kinds() -> Vec<String> {
+    Definitions::all()
+        .kinds
+        .iter()
+        .filter(|d| creatable(d))
+        .map(|d| d.key.to_owned())
+        .collect()
+}
+
+/// An imposed font size: from 6 to 200 (design D6).
+fn font_size_value(value: f64) -> Res<f64> {
+    let (min, max) = (
+        f64::from(board_model::TEXT_SIZE_MIN),
+        f64::from(board_model::TEXT_SIZE_MAX),
+    );
+    if (min..=max).contains(&value) {
+        return Ok(value);
+    }
+    let mut error = CommandError::new(
+        ErrorCode::OutOfBounds,
+        &format!("A font size is from {min} to {max}: {value} is out of bounds."),
+        "/fontSize",
+    );
+    error.min = Some(min);
+    error.max = Some(max);
+    Err(error)
+}
+
+/// The largest number of a lifecycle badge (design D6).
+const MAX_BADGE: f64 = 999.0;
+/// The longest face of an avatar.
+const MAX_FACE: usize = 64;
+
+/// The error of a member the kind does not have.
+fn lacks(def: &ShapeDef, member: &str, pointer: &str) -> CommandError {
+    CommandError::new(
+        ErrorCode::InvalidValue,
+        &format!("A {} has no {member}: remove it.", def.key),
+        &format!("{pointer}/{member}"),
+    )
+}
+
+/// The members of a `create` that only some kinds have (design D6 and D7): `lead` and `face` on
+/// an avatar, `number` on a numbered kind, `marker` on a kind with a marker, `picture` on a kind
+/// that shows one; a face is lowercase letters, digits and `-`.
+fn check_fields(def: &ShapeDef, spec: &ChildSpec, pointer: &str) -> Res<()> {
+    if spec.label.is_some() && spec.text.is_some() {
+        return Err(CommandError::new(
+            ErrorCode::InvalidValue,
+            "label and text are the same field: give one of them.",
+            &format!("{pointer}/text"),
+        ));
+    }
+    if def.avatar.is_none() {
+        if spec.lead.is_some() {
+            return Err(lacks(def, "lead", pointer));
+        }
+        if spec.face.is_some() {
+            return Err(lacks(def, "face", pointer));
+        }
+    }
+    if let Some(face) = &spec.face {
+        check_face(face, &format!("{pointer}/face"))?;
+    }
+    if spec.number.is_some() && !def.numbered {
+        return Err(lacks(def, "number", pointer));
+    }
+    if spec.marker == Some(true) && def.marker.is_none() {
+        return Err(lacks(def, "marker", pointer));
+    }
+    if spec.picture.is_some() && def.image.is_none() {
+        return Err(lacks(def, "picture", pointer));
+    }
+    Ok(())
+}
+
+/// A face: non-empty, at most 64 characters of `a-z`, `0-9` and `-`.
+fn check_face(face: &str, pointer: &str) -> Res<()> {
+    let valid = !face.is_empty()
+        && face.len() <= MAX_FACE
+        && face
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
+    if valid {
+        Ok(())
+    } else {
+        Err(CommandError::new(
+            ErrorCode::InvalidValue,
+            &format!(
+                "The face {face:?} is not a face: lowercase letters, digits and '-', at most {MAX_FACE} characters (for example cowboy-hat-face)."
+            ),
+            pointer,
+        ))
+    }
+}
+
+/// The number of a lifecycle badge: a whole number from 1 to 999.
+fn badge_number(number: f64, pointer: &str) -> Res<u32> {
+    if !(1.0..=MAX_BADGE).contains(&number) {
+        let mut error = CommandError::new(
+            ErrorCode::OutOfBounds,
+            &format!("The number of a badge is from 1 to {MAX_BADGE}: {number} is out of bounds."),
+            pointer,
+        );
+        error.min = Some(1.0);
+        error.max = Some(MAX_BADGE);
+        return Err(error);
+    }
+    if number.fract() != 0.0 {
+        return Err(CommandError::new(
+            ErrorCode::InvalidValue,
+            &format!("The number of a badge is a whole number: {number} is not."),
+            pointer,
+        ));
+    }
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    Ok(number as u32)
+}
+
+/// The most member avatars one element may list (design D6).
+const MAX_MEMBERS: u32 = 50;
+
+/// One member avatar as an element to make: the kind `avatar` unless the member names another.
+fn member(m: &MemberSpec) -> ChildSpec {
+    ChildSpec {
+        kind: m.kind.clone().unwrap_or_else(|| "avatar".to_owned()),
+        label: m.label.clone(),
+        lead: m.lead,
+        face: m.face.clone(),
+        ..ChildSpec::default()
+    }
+}
+
+/// The member avatars of an element as elements to make: a number of plain members, or the list.
+fn members_of(members: Option<&Members>, pointer: &str) -> Res<Vec<ChildSpec>> {
+    let count = match members {
+        None => return Ok(Vec::new()),
+        Some(Members::Count(n)) => *n,
+        Some(Members::List(list)) => u32::try_from(list.len()).unwrap_or(u32::MAX),
+    };
+    if count > MAX_MEMBERS {
+        let mut error = CommandError::new(
+            ErrorCode::OutOfBounds,
+            &format!("An element holds at most {MAX_MEMBERS} members: {count} is too many."),
+            &format!("{pointer}/members"),
+        );
+        error.min = Some(0.0);
+        error.max = Some(f64::from(MAX_MEMBERS));
+        return Err(error);
+    }
+    Ok(match members {
+        Some(Members::List(list)) => list.iter().map(member).collect(),
+        _ => (0..count).map(|_| member(&MemberSpec::default())).collect(),
+    })
+}
+
+/// Where a text that waits for the page comes from (design D15).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FitOrigin {
+    /// A command, which recorded the step these counts of the history identify.
+    Command { recorded: u64, travels: u64 },
+    /// An open: the growth is derived data, no step.
+    Open,
+}
+
+/// A text that waits for the page to measure it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct PendingFit {
+    origin: FitOrigin,
+    text: String,
+    listed: bool,
+}
+
+/// True when the text of the kind grows its shape (the Post-it, the free text).
+fn grows(shape: &Shape) -> bool {
+    definition(&shape.kind)
+        .and_then(|d| d.text)
+        .is_some_and(|t| t.grow)
+}
+
+/// The key of the kind of a shape, as an error names it.
+fn kind_name(shape: &Shape) -> String {
+    shape.kind.0.clone()
+}
+
+/// The text a label or a text of a command is stored as (design D8): plain text by default, one
+/// paragraph per line; with the format `markdown`, the reader of a pasted Markdown text, and plain
+/// text when it finds no construct. The stored text is canonical.
+fn stored_text(text: &str, format: Option<TextFormat>) -> Option<String> {
+    if format == Some(TextFormat::Markdown)
+        && let Some(rich) = crate::markdown::read_markdown(text)
+    {
+        return Some(crate::richtext::write(&rich)).filter(|t| !t.is_empty());
+    }
+    crate::richtext::from_plain(text).map(|(text, _)| text)
+}

@@ -636,4 +636,16 @@ pub enum Input {
         slot: Option<u8>,
         t: f64,
     },
+    /// A command of the command language (change `agent-commands`, design D2): applied as one undo
+    /// step, or refused with no change. It travels in the log so that a replay reproduces it.
+    #[serde(rename_all = "camelCase")]
+    Command {
+        command: Box<crate::commands::Command>,
+        t: f64,
+    },
+    /// The heights the page measured for the texts a delta listed in `fit` (change
+    /// `agent-commands`, design D15): each listed shape grows to at least its height, in the step
+    /// of the command that set its text, or with no step after an open.
+    #[serde(rename_all = "camelCase")]
+    TextFitted { heights: Vec<TextHeight>, t: f64 },
 }

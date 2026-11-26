@@ -2,9 +2,12 @@ import type { Editor } from '@tiptap/core'
 import type {
 	BaseMarkerCommand,
 	Camera,
+	Command,
+	CommandOutcome,
 	ComposeCommand,
 	ConnectorStyleChange,
 	Delta,
+	Description,
 	Document,
 	DocumentColor,
 	DocumentProperties,
@@ -13,6 +16,7 @@ import type {
 	ImageItem,
 	ImageResult,
 	Input,
+	KindInfo,
 	Mods,
 	OpenCode,
 	OpenResult,
@@ -31,8 +35,10 @@ import type {
 } from '../../core-pkg/board'
 import init, {
 	Board,
+	command_schema,
 	connector_label_point,
 	is_marked_copy,
+	kinds,
 	link_address,
 	pasted_plain,
 	pasted_plain_structure,
@@ -53,6 +59,7 @@ const FRAME_FIELD_HEIGHT = 20
 import { readImageFiles } from '../../host/read-images'
 import { DEFAULT_LANGUAGE, isLanguage, type Language } from '../../i18n'
 import type { Card, Deck } from '../cards/catalog'
+import { cardLanguage, findCard } from '../cards/resolve'
 import {
 	boxOfParts,
 	buildFromSnapshot,
@@ -492,6 +499,8 @@ let coreReady: Promise<unknown> | undefined
  */
 export class BoardGateway {
 	private readonly log: Input[] = []
+	/** The outcome of the last command the core answered (change `agent-commands`, design D14). */
+	private commandOutcome: CommandOutcome | undefined
 	private listeners = new Set<(state: UiState) => void>()
 	private pressed = false
 	private perfOn = false
@@ -629,6 +638,7 @@ export class BoardGateway {
 		const timed = this.perfOn && input.type === 'pointerMove'
 		const t0 = timed ? performance.now() : 0
 		const delta = this.board.handle(input)
+		if (delta.command) this.commandOutcome = delta.command
 		const t1 = timed ? performance.now() : 0
 		this.scene.apply(delta)
 		this.syncEditor(delta)
@@ -640,10 +650,26 @@ export class BoardGateway {
 		// The core has no layout: after each step of a resize of a shape with text, the page says
 		// how tall the text needs the box to be at the new width, in the same task so that the
 		// intermediate state is never painted. A replay carries these inputs in its log.
+		// A text a command set, or a page entered after an open, that no page measured yet: the page
+		// measures it and the core grows its shape (change `agent-commands`, design D15).
+		if (record && (delta.fit?.length ?? 0) > 0) this.fitTexts(delta)
 		if (record && input.type === 'pointerMove' && delta.resizing) return this.measureResized(delta)
 		if (record && delta.measure.length > 0) return this.measureExtents(delta)
 		if (record) return this.measureFrameNames(delta)
 		return delta
+	}
+
+	/**
+	 * Measures the texts a delta lists in `fit` at the width of their shape and sends the heights
+	 * (design D15), in the same task, so that the log holds them and a replay needs no layout.
+	 */
+	private fitTexts(delta: Delta): void {
+		const heights = (delta.fit ?? []).flatMap((id) => {
+			const shape = delta.changed.find((s) => s.id === id)
+			const minHeight = shape ? this.scene.neededHeight(id, shape.w) : undefined
+			return minHeight === undefined ? [] : [{ id, minHeight }]
+		})
+		if (heights.length > 0) this.send({ type: 'textFitted', heights, t: performance.now() })
 	}
 
 	/**
@@ -1305,6 +1331,7 @@ export class BoardGateway {
 		this.syncEditor(result.ok)
 		this.readLanguage()
 		this.emit(result.ok)
+		if ((result.ok.fit?.length ?? 0) > 0) this.fitTexts(result.ok)
 		this.measureExtents(result.ok)
 		this.measureFrameNames(result.ok)
 		this.readProperties()
@@ -2994,6 +3021,116 @@ export class BoardGateway {
 		for (const l of this.listeners) l(state)
 	}
 
+	// ---------------------------------------------------------------- the command language
+
+	/**
+	 * Applies a command of the command language to the open board (change `agent-commands`, design
+	 * D11 and D14): a JSON text or an object, sent as one recorded input. A text that is not a
+	 * command is answered `invalidCommand` and records nothing.
+	 */
+	async applyCommand(json: string | object): Promise<CommandOutcome> {
+		let command: Command
+		try {
+			command = (typeof json === 'string' ? JSON.parse(json) : structuredClone(json)) as Command
+		} catch (e) {
+			return invalidCommand(e)
+		}
+		// The official cards are resolved first (design D12): the page loads their pictures into
+		// the session and writes them in the command, so that the core and the log see a picture.
+		const fresh: string[] = []
+		const refused = await this.resolveCards(command, fresh)
+		const discard = () => {
+			for (const id of fresh) this.board.discard_asset(id)
+		}
+		if (refused) {
+			discard()
+			return refused
+		}
+		const input: Input = { type: 'command', command, t: performance.now() }
+		this.commandOutcome = undefined
+		try {
+			this.send(input)
+		} catch (e) {
+			// The binding refused the input before the core saw it: it leaves the log.
+			if (this.log[this.log.length - 1] === input) this.log.pop()
+			discard()
+			return invalidCommand(e)
+		}
+		const outcome = this.commandOutcome ?? invalidCommand('the core gave no outcome')
+		if (!outcome.ok) discard()
+		return outcome
+	}
+
+	/**
+	 * Writes the `picture` of every element of the kind `card` that names an official card, from
+	 * the bundled file in the language the rule gives (design D12), and keeps the assets it took in
+	 * in `fresh`. Answers the failure of an unknown card or a file that cannot be read.
+	 */
+	private async resolveCards(command: Command, fresh: string[]): Promise<CommandOutcome | null> {
+		if (command.op !== 'create') return null
+		type Element = {
+			kind: string
+			card?: { deck: string; file: string }
+			language?: string
+			picture?: { asset: string; w: number; h: number }
+			children?: Element[]
+		}
+		const walk = async (element: Element, pointer: string): Promise<CommandOutcome | null> => {
+			if (element.kind === 'card' && element.card) {
+				const found = findCard(element.card.deck, element.card.file)
+				if ('error' in found) {
+					return failedCommand({ ...found.error, pointer: `${pointer}${found.error.pointer}` })
+				}
+				const { cardUrl } = await import('../cards/urls')
+				const language = cardLanguage(found.card, element.language, this.board.language())
+				const address = cardUrl(element.card.deck, found.card, language)
+				let bytes: Uint8Array | null = null
+				try {
+					const answer = address === undefined ? null : await fetch(address)
+					if (answer?.ok) bytes = new Uint8Array(await answer.arrayBuffer())
+				} catch {
+					bytes = null
+				}
+				const taken = bytes ? this.addImageAsset(bytes) : null
+				if (!taken || 'error' in taken) {
+					return failedCommand({
+						code: 'missingPicture',
+						message: `The picture of the card ${element.card.deck}/${element.card.file} could not be read.`,
+						pointer: `${pointer}/card`,
+					})
+				}
+				if (taken.fresh) fresh.push(taken.assetId)
+				element.picture = { asset: taken.assetId, w: taken.width, h: taken.height }
+			}
+			for (const [i, child] of (element.children ?? []).entries()) {
+				const refused = await walk(child, `${pointer}/children/${i}`)
+				if (refused) return refused
+			}
+			return null
+		}
+		return walk(command as unknown as Element, '')
+	}
+
+	/** The document as a tree an agent reads, with the warnings (design D10). */
+	describe(): Description {
+		return this.board.describe()
+	}
+
+	/** The document as a short indented text (design D10). */
+	describeText(): string {
+		return this.board.describe_text()
+	}
+
+	/** The vocabulary of the command language (design D13). */
+	kinds(): KindInfo[] {
+		return kinds().kinds
+	}
+
+	/** The JSON Schema of the commands (design D9). */
+	commandSchema(): string {
+		return command_schema()
+	}
+
 	// ---------------------------------------------------------------- recorder and measures
 
 	eventLog(): Input[] {
@@ -3391,4 +3528,21 @@ function sameShownSize(a: ShownTextSize, b: ShownTextSize): boolean {
 		a.canMinus === b.canMinus &&
 		a.canPlus === b.canPlus
 	)
+}
+
+/** The outcome of a command the page refused before the core saw it. */
+function failedCommand(error: CommandOutcome['error']): CommandOutcome {
+	return { ok: false, created: [], changed: [], deleted: [], error }
+}
+
+/** The outcome of a text that is not a command (design D11), with the message of the parser. */
+function invalidCommand(error: unknown): CommandOutcome {
+	const message = error instanceof Error ? error.message : String(error)
+	return {
+		ok: false,
+		created: [],
+		changed: [],
+		deleted: [],
+		error: { code: 'invalidCommand', message: `This is not a command: ${message}.`, pointer: '' },
+	}
 }

@@ -23,3 +23,6 @@ wasm-bindgen = { version = "=0.2.129", optional = true }
 
 [dev-dependencies]
 serde_json = { version = "1", features = ["float_roundtrip"] }
+# Validates the commands of the tests against the JSON Schema of the language (agent-commands, D9).
+# MIT; no network resolver.
+jsonschema = { version = "0.63", default-features = false }

@@ -101,6 +101,28 @@ pub struct LegendRows {
     pub rows: Vec<LegendRow>,
 }
 
+/// The vocabulary of the command language (change `agent-commands`, design D13).
+#[derive(Debug, Clone, PartialEq, Serialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct KindList {
+    pub kinds: Vec<board_core::commands::kinds::KindInfo>,
+}
+
+/// The kinds of the definitions table as the command language lists them (design D13).
+#[wasm_bindgen]
+pub fn kinds() -> Result<Ts<KindList>, JsError> {
+    Ok(KindList {
+        kinds: board_core::commands::kinds::kinds(),
+    }
+    .into_ts()?)
+}
+
+/// The JSON Schema of the commands (design D9).
+#[wasm_bindgen]
+pub fn command_schema() -> String {
+    board_core::commands::COMMAND_SCHEMA.to_owned()
+}
+
 /// The structure of a text string (rich-post-it, design D2). Reading never fails: every string is
 /// a text. The page never parses the format, it asks here.
 #[wasm_bindgen]
@@ -216,6 +238,17 @@ impl Board {
             rows: self.editor.legend_rows(),
         }
         .into_ts()?)
+    }
+
+    /// The document as a tree an agent reads, with the warnings (change `agent-commands`, design
+    /// D10). Changes nothing.
+    pub fn describe(&self) -> Result<Ts<board_core::commands::describe::Description>, JsError> {
+        Ok(self.editor.describe().into_ts()?)
+    }
+
+    /// The document as a short indented text (design D10). Changes nothing.
+    pub fn describe_text(&self) -> String {
+        self.editor.describe_text()
     }
 
     /// Replaces the document (fixtures, first paint) and returns the full delta.

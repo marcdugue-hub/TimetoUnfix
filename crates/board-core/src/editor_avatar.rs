@@ -7,9 +7,9 @@ use std::collections::BTreeSet;
 
 use board_model::{Avatar, Shape, ShapeId, TextAlign, TextBox, TextPlacement, definition};
 
-use super::{Editor, Gesture};
+use super::Editor;
 use crate::geometry::{BoxSpec, Poly, Pt, distance_to_outline, point_in_convex, rect_polygon};
-use crate::history::{Entry, Op};
+use crate::history::Op;
 use crate::textbox;
 
 /// The key of a text box in the measure bookkeeping: the four numbers, or none.
@@ -93,22 +93,22 @@ impl Editor {
     }
 
     /// One history entry for a change of the avatar data of the only selected shape, or none when
-    /// the selection is not one avatar or the data is as it was. A shape whose kind is an avatar
-    /// but that holds no data (a hand-written file) starts from a Member with the default face.
+    /// the selection is not one avatar or the data is as it was.
     fn change_avatar(&mut self, change: impl FnOnce(&mut Avatar)) {
-        if !matches!(self.gesture, Gesture::Idle) {
-            return;
-        }
-        let selection = self.selection.clone();
-        let [id] = selection.as_slice() else {
-            return;
-        };
-        let Some(before) = self.doc.find(id).cloned() else {
-            return;
-        };
-        let Some(spec) = definition(&before.kind).and_then(|d| d.avatar) else {
-            return;
-        };
+        self.on_selected(|editor, id| editor.change_avatar_of(id, change));
+    }
+
+    /// The change of the avatar data of one shape (change `agent-commands`, design D7): the
+    /// operation, or none for a shape that is not an avatar or data left as it was. A shape whose
+    /// kind is an avatar but that holds no data (a hand-written file) starts from a Member with the
+    /// default face.
+    pub(super) fn change_avatar_of(
+        &mut self,
+        id: &ShapeId,
+        change: impl FnOnce(&mut Avatar),
+    ) -> Option<Op> {
+        let before = self.doc.find(id).cloned()?;
+        let spec = definition(&before.kind).and_then(|d| d.avatar)?;
         let mut avatar = before.avatar.clone().unwrap_or_else(|| Avatar {
             face: spec.default_face.to_owned(),
             lead: false,
@@ -116,16 +116,7 @@ impl Editor {
         change(&mut avatar);
         let mut after = before.clone();
         after.avatar = Some(avatar);
-        if after == before {
-            return;
-        }
-        if let Some(slot) = self.doc.find_mut(id) {
-            *slot = after.clone();
-        }
-        self.history.record(Entry {
-            ops: vec![Op::Modify { before, after }],
-        });
-        self.dirty.insert(id.clone());
+        self.put_shape(before, after)
     }
 
     /// Keeps the reply of the page about the drawn text of a shape. It is ignored for a shape that

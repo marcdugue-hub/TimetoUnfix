@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use tsify::Tsify;
 
 pub mod brush;
+pub mod commands;
 pub mod compose;
 pub mod connectors;
 pub mod delta;

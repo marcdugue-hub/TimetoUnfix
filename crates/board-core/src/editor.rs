@@ -289,6 +289,13 @@ pub struct Editor {
     slides_seen: (u64, u64),
     /// The slides the last delta sent (design D6 of `presentation-sequence`). Session view.
     slides_sent: Vec<crate::delta::SlideInfo>,
+    /// The outcome of the command the current input applied, which its delta carries (change
+    /// `agent-commands`, design D2). Session state: taken by the next delta.
+    command_outcome: Option<crate::commands::CommandOutcome>,
+    /// The texts no page measured yet, by shape (change `agent-commands`, design D15): where they
+    /// come from, the text they were listed for, and whether a delta listed them already. Session
+    /// state, never a record.
+    pending_fit: BTreeMap<ShapeId, commands_apply::PendingFit>,
 }
 
 pub(crate) fn shape_polygon(s: &Shape) -> Poly {
@@ -462,6 +469,8 @@ impl Editor {
         doc.stack = Some(board_model::STACK_FORMAT);
         self.replace_session(doc, assets);
         self.camera = Camera::default();
+        // The texts of a file no page measured are laid out by the page once (design D15).
+        self.fit_after_open();
         self.take_delta()
     }
 
@@ -498,6 +507,7 @@ impl Editor {
         self.asked.clear();
         self.paste_repeat = None;
         self.views.clear();
+        self.pending_fit.clear();
         self.history.set_page(self.current_page_id());
         self.dirty = self.doc.shapes.iter().map(|s| s.id.clone()).collect();
         self.order_dirty = true;
@@ -797,6 +807,8 @@ impl Editor {
             } => self.set_page_background(&page, color.as_deref(), slot),
             Input::Arrange { command, .. } => self.arrange(command),
             Input::ContextPress { x, y, .. } => self.context_press(pt(x, y)),
+            Input::Command { command, .. } => self.run_command(*command),
+            Input::TextFitted { heights, .. } => self.text_fitted(&heights),
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
         let delta = self.take_delta();
@@ -1040,6 +1052,8 @@ impl Editor {
             .to_owned(),
             exportable: self.exportable(),
             text_sizes: self.doc.settings.text_sizes,
+            command: self.command_outcome.take(),
+            fit: self.take_fit(),
         }
     }
 
@@ -1957,6 +1971,9 @@ impl Editor {
 
 #[path = "editor_lifecycle.rs"]
 mod lifecycle;
+
+#[path = "commands/apply.rs"]
+mod commands_apply;
 
 #[path = "editor_legend.rs"]
 mod legend_edit;

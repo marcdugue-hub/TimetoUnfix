@@ -2,6 +2,8 @@
 //! it belongs to, and how a gesture is recorded as one undo step (foundations, design D5 and D7;
 //! nested-containment, design D3 and D4).
 
+use std::collections::BTreeSet;
+
 use board_model::Shape;
 use board_model::{Avatar, KindId, ShapeDef, ShapeId, definition};
 
@@ -235,13 +237,22 @@ impl Editor {
     }
 
     /// Deletes the selected shapes and everything they contain, at every depth, as one undo step.
-    /// The operations go from the highest index to the lowest, so that every recorded index is
-    /// valid when its undo runs (the lowest comes back first).
     pub(super) fn delete_selection(&mut self) {
-        let mut doomed = self.doomed_set();
+        let doomed = self.doomed_set();
         if doomed.is_empty() {
             return;
         }
+        let entry = self.delete_shapes(doomed);
+        self.history.record(entry);
+        self.selection.clear();
+    }
+
+    /// Deletes the shapes `doomed` (closed under descent by the caller) and the connectors attached
+    /// to them, and returns the entry that records it, for the Delete key and the `delete` command
+    /// (change `agent-commands`, design D7). The operations go from the highest index to the
+    /// lowest, so that every recorded index is valid when its undo runs (the lowest comes back
+    /// first).
+    pub(super) fn delete_shapes(&mut self, mut doomed: BTreeSet<ShapeId>) -> Entry {
         // The connectors attached to a deleted shape go with it, in the same step; a connector
         // selected with its shapes is in the set once (connectors-model, design D9).
         doomed.extend(super::connectors_edit::attached_to(&self.doc, &doomed));
@@ -275,9 +286,8 @@ impl Editor {
                 after: self.doc.groups.clone(),
             });
         }
-        self.history.record(Entry { ops });
-        self.selection.clear();
         self.order_dirty = true;
+        Entry { ops }
     }
 
     /// The footprint of every Base, in paint order: its outline and every shape that belongs to it,

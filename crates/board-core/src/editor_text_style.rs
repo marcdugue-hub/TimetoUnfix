@@ -3,12 +3,12 @@
 //! knows the catalogue. The choice is accepted while a text is open, so that a press in the text
 //! toolbar shows at once; the session's own entry is recorded later by `commit_text`.
 
-use board_model::{VerticalAlign, definition};
+use board_model::{ShapeId, VerticalAlign, definition};
 
+use super::Editor;
 use super::text_edit::{exact_text, one_line, text_grows};
-use super::{Editor, Gesture};
 use crate::document_colors::{ColorField, chosen_hex};
-use crate::history::{Entry, Op};
+use crate::history::Op;
 use crate::textbox;
 
 impl Editor {
@@ -38,17 +38,25 @@ impl Editor {
     /// the hex of that slot with a reference to it; an empty slot changes nothing. Without one,
     /// the reference of the text colour is removed.
     pub(super) fn set_text_color(&mut self, color: Option<String>, slot: Option<u8>) {
+        self.on_selected(|editor, id| editor.text_color_of(id, color, slot));
+    }
+
+    /// The rule of the text colour on one shape (change `agent-commands`, design D7): the
+    /// operation, or none for a kind with no text, an empty slot or no change.
+    pub(super) fn text_color_of(
+        &mut self,
+        id: &ShapeId,
+        color: Option<String>,
+        slot: Option<u8>,
+    ) -> Option<Op> {
         let color = match slot {
-            Some(n) => match chosen_hex(&self.doc, n) {
-                Some(hex) => Some(hex),
-                None => return,
-            },
+            Some(n) => Some(chosen_hex(&self.doc, n)?),
             None => color.filter(|colour| !colour.is_empty()),
         };
-        self.change_text_style(|after, _| {
+        self.change_text_style_of(id, |after, _| {
             after.text_color = color;
             ColorField::TextColor.set_reference(after, slot);
-        });
+        })
     }
 
     /// Gives the only selected shape whose label offers a vertical alignment that alignment (spec
@@ -74,30 +82,21 @@ impl Editor {
         &mut self,
         change: impl FnOnce(&mut board_model::Shape, &board_model::Shape),
     ) {
-        if !matches!(self.gesture, Gesture::Idle) {
-            return;
-        }
-        let selection = self.selection.clone();
-        let [id] = selection.as_slice() else {
-            return;
-        };
-        let Some(before) = self.doc.find(id).cloned() else {
-            return;
-        };
+        self.on_selected(|editor, id| editor.change_text_style_of(id, change));
+    }
+
+    /// The change of the text style of one shape whose definition has a text part.
+    fn change_text_style_of(
+        &mut self,
+        id: &ShapeId,
+        change: impl FnOnce(&mut board_model::Shape, &board_model::Shape),
+    ) -> Option<Op> {
+        let before = self.doc.find(id).cloned()?;
         if !definition(&before.kind).is_some_and(|d| d.text.is_some()) {
-            return;
+            return None;
         }
         let mut after = before.clone();
         change(&mut after, &before);
-        if after == before {
-            return;
-        }
-        if let Some(slot) = self.doc.find_mut(id) {
-            *slot = after.clone();
-        }
-        self.history.record(Entry {
-            ops: vec![Op::Modify { before, after }],
-        });
-        self.dirty.insert(id.clone());
+        self.put_shape(before, after)
     }
 }

@@ -325,4 +325,15 @@ pub struct Delta {
     /// The text sizes of the document (change `text-size-defaults`, design D5), on every delta,
     /// like the switches.
     pub text_sizes: TextSizes,
+    /// The outcome of the command this delta answers (change `agent-commands`, design D2), absent
+    /// for every other input.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub command: Option<crate::commands::CommandOutcome>,
+    /// The Post-its and free texts whose text a command or an open set with no page to measure it
+    /// (change `agent-commands`, design D15): the page measures each one and answers
+    /// `Input::TextFitted`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub fit: Vec<ShapeId>,
 }

@@ -77,6 +77,13 @@ pub enum Op {
         before: PageBackground,
         after: PageBackground,
     },
+    /// The whole list of shapes of the current page changed from `before` to `after`, in paint
+    /// order (change `agent-commands`, design D3): the step of a command, which undo and redo give
+    /// back as a whole, ids, parents and paint order included, with no rule applied again.
+    PageShapes {
+        before: Vec<Shape>,
+        after: Vec<Shape>,
+    },
 }
 
 /// The background of a page as an operation holds it: its color, none for the default, and the
@@ -109,6 +116,7 @@ impl Op {
             | Op::TextSizes { .. }
             | Op::PageShape { .. }
             | Op::PageBackground { .. }
+            | Op::PageShapes { .. }
             | Op::PageCreate { .. }
             | Op::PageDelete { .. }
             | Op::PageRename { .. }
@@ -192,6 +200,9 @@ impl Op {
                     page.background_ref = state.slot;
                 }
             }
+            (Op::PageShapes { before, after }, forward) => {
+                doc.shapes = if forward { after } else { before }.clone();
+            }
             // The operations on the pages need the session (the current page, the views): the
             // editor applies them (`editor_pages.rs`).
             (
@@ -262,11 +273,15 @@ impl Entry {
         let current = doc.pages.get(doc.current_page).map(|p| p.id.clone());
         self.ops
             .iter()
-            .filter_map(|op| match op {
+            .flat_map(|op| match op {
                 Op::PageShape { page, after, .. } if Some(page) == current.as_ref() => {
-                    Some(after.id.clone())
+                    vec![after.id.clone()]
                 }
-                op => op.id().cloned(),
+                // Every shape of the two lists of a command is redrawn or removed.
+                Op::PageShapes { before, after } => {
+                    before.iter().chain(after).map(|s| s.id.clone()).collect()
+                }
+                op => op.id().cloned().into_iter().collect(),
             })
             .collect()
     }

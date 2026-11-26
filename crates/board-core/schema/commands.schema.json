@@ -1,0 +1,270 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://timetounfix.app/schema/commands.schema.json",
+  "title": "TimeToUnfix command",
+  "description": "One command of the command language of TimeToUnfix. A command acts on the current page of the document, is one undo step, and either succeeds with the ids it created, changed and deleted, or fails and changes nothing. Coordinates and sizes are document units. Elements are referenced by id, by label (compared without case, runs of spaces read as one) or by a path of labels separated by '/' (each segment an ancestor of the next). The vocabulary of kinds is listed by the 'kinds' query.",
+  "type": "object",
+  "required": ["op"],
+  "properties": {
+    "op": {
+      "description": "The operation.",
+      "enum": ["create", "set", "move", "resize", "delete"]
+    }
+  },
+  "oneOf": [
+    { "$ref": "#/$defs/create" },
+    { "$ref": "#/$defs/set" },
+    { "$ref": "#/$defs/move" },
+    { "$ref": "#/$defs/resize" },
+    { "$ref": "#/$defs/delete" }
+  ],
+  "$defs": {
+    "create": {
+      "description": "Makes one element of 'kind', with the subtree its 'children' and 'members' describe. Without 'at' and 'in' it stands to the right of the content of the page (40 units away, aligned on its top), or at the origin of an empty page. With 'in' it is made inside that container, in the first place free of elements of its family. A Base made inside a container is a Base marker.",
+      "type": "object",
+      "required": ["op", "kind"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "create" },
+        "in": {
+          "$ref": "#/$defs/reference",
+          "description": "The container the element is made in: a Base, a Turf, a Crew or a Forum."
+        },
+        "kind": true,
+        "label": true,
+        "text": true,
+        "format": true,
+        "at": true,
+        "size": true,
+        "marker": true,
+        "lead": true,
+        "face": true,
+        "number": true,
+        "members": true,
+        "children": true,
+        "card": true,
+        "language": true,
+        "picture": true
+      },
+      "allOf": [{ "$ref": "#/$defs/element" }]
+    },
+    "child": {
+      "description": "An element made inside the element that lists it in 'children': the members of a 'create' but 'op' and 'in'.",
+      "type": "object",
+      "required": ["kind"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": true,
+        "label": true,
+        "text": true,
+        "format": true,
+        "at": true,
+        "size": true,
+        "marker": true,
+        "lead": true,
+        "face": true,
+        "number": true,
+        "members": true,
+        "children": true,
+        "card": true,
+        "language": true,
+        "picture": true
+      },
+      "allOf": [{ "$ref": "#/$defs/element" }]
+    },
+    "element": {
+      "description": "The members of an element to make, shared by 'create' and its 'children'.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "The key of the kind to make, for example 'base', 'crewPlatform', 'forumMarket', 'avatar', 'starDisruption', 'lifecycleBadge', 'teamLiquid', 'legend' or 'card'. The 'kinds' query lists them."
+        },
+        "label": {
+          "type": "string",
+          "description": "The name of the element: plain text, one paragraph per line, unless 'format' is 'markdown'. Not with 'text'."
+        },
+        "text": {
+          "type": "string",
+          "description": "The text of the element, for a longer body: the same field as 'label'. Not with 'label'."
+        },
+        "format": { "$ref": "#/$defs/format" },
+        "at": {
+          "$ref": "#/$defs/point",
+          "description": "The top-left corner: a point of the page at the top level, relative to the top-left corner of the container inside one. The rules of the core still apply (a Base is put beside the Bases it would overlap)."
+        },
+        "size": {
+          "$ref": "#/$defs/size",
+          "description": "The width and the height, within the bounds of the kind. The default size of the kind otherwise."
+        },
+        "marker": {
+          "type": "boolean",
+          "description": "A Base made as a Base marker (64 by 64) at the top level. A Base made inside a container is always a marker."
+        },
+        "lead": {
+          "type": "boolean",
+          "description": "An avatar made as a lead (true) or a member (false)."
+        },
+        "face": {
+          "type": "string",
+          "description": "The face of an avatar: lowercase letters, digits and '-', at most 64 characters (for example 'cowboy-hat-face')."
+        },
+        "number": {
+          "type": "number",
+          "description": "The number of a lifecycle badge, 1 to 999. The next free number by default."
+        },
+        "members": {
+          "description": "The member avatars made inside the element after its children: a number of members (at most 50), or a list of them.",
+          "oneOf": [
+            { "type": "integer", "minimum": 0 },
+            { "type": "array", "items": { "$ref": "#/$defs/member" } }
+          ]
+        },
+        "children": {
+          "type": "array",
+          "description": "The elements made inside this one, depth first, before its members.",
+          "items": { "$ref": "#/$defs/child" }
+        },
+        "card": { "$ref": "#/$defs/card" },
+        "language": {
+          "enum": ["en", "fr"],
+          "description": "The language of the picture of an official card: the language of the document by default, English for a card with no French picture."
+        },
+        "picture": { "$ref": "#/$defs/picture" }
+      }
+    },
+    "set": {
+      "description": "Changes the element named by 'target'. Its id, box, parent and members do not change. A member that is not given is left as it is.",
+      "type": "object",
+      "required": ["op", "target"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "set" },
+        "target": { "$ref": "#/$defs/reference" },
+        "label": { "type": "string", "description": "The new name, read as 'format' says. Not with 'text'." },
+        "text": { "type": "string", "description": "The new text, read as 'format' says. Not with 'label'." },
+        "format": { "$ref": "#/$defs/format" },
+        "kind": {
+          "type": "string",
+          "description": "Another kind of the same family and figure: another Base type, Turf type, Crew type of the same figure, Forum type, star, Teaming Option or avatar."
+        },
+        "fill": { "$ref": "#/$defs/color", "description": "The fill of a Base, a Post-it or a free shape." },
+        "textColor": { "$ref": "#/$defs/color", "description": "The colour of the text." },
+        "iconFill": { "$ref": "#/$defs/color", "description": "The colour of the disc behind the pictogram." },
+        "fontSize": { "$ref": "#/$defs/fontSize" },
+        "lead": { "type": "boolean", "description": "An avatar becomes a lead (true) or a member (false)." },
+        "face": { "type": "string", "description": "The face of an avatar." },
+        "number": { "type": "number", "description": "The number of a lifecycle badge, 1 to 999." }
+      }
+    },
+    "move": {
+      "description": "Moves the element named by 'target' as a drag does: the members it carries move with it, a Base stops at the contact of another Base while the non-overlap rule is on, and its parent is computed again at its new place. Give 'to' (a new top-left corner, relative to the container when 'in' is given), 'by' (an offset) or 'in' alone (a container, where it takes a place as a made element does).",
+      "type": "object",
+      "required": ["op", "target"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "move" },
+        "target": { "$ref": "#/$defs/reference" },
+        "to": { "$ref": "#/$defs/point" },
+        "by": { "$ref": "#/$defs/offset" },
+        "in": { "$ref": "#/$defs/reference", "description": "The container the element moves into." }
+      }
+    },
+    "resize": {
+      "description": "Gives the element named by 'target' the size 'size', its top-left corner kept, under the rules of a resize by a handle: the minimum of the kind and of its members, the scaling of the members of a Base when that switch is on, the stop at another Base.",
+      "type": "object",
+      "required": ["op", "target", "size"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "resize" },
+        "target": { "$ref": "#/$defs/reference" },
+        "size": { "$ref": "#/$defs/size" }
+      }
+    },
+    "delete": {
+      "description": "Removes the element named by 'target', every element it holds at every depth, and the connectors attached to them.",
+      "type": "object",
+      "required": ["op", "target"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "delete" },
+        "target": { "$ref": "#/$defs/reference" }
+      }
+    },
+    "reference": {
+      "type": "string",
+      "description": "An element of the current page: its id, its label (without case, runs of spaces read as one), or a path of labels separated by '/' such as 'Acme/Payments'."
+    },
+    "format": {
+      "enum": ["plain", "markdown"],
+      "description": "How 'label' and 'text' are read: 'plain' (the default, one paragraph per line, as typed) or 'markdown' (bold, italic, headings, bullets, links)."
+    },
+    "point": {
+      "type": "object",
+      "required": ["x", "y"],
+      "additionalProperties": false,
+      "properties": { "x": { "type": "number" }, "y": { "type": "number" } }
+    },
+    "offset": {
+      "type": "object",
+      "required": ["dx", "dy"],
+      "additionalProperties": false,
+      "properties": { "dx": { "type": "number" }, "dy": { "type": "number" } }
+    },
+    "size": {
+      "type": "object",
+      "required": ["w", "h"],
+      "additionalProperties": false,
+      "properties": { "w": { "type": "number" }, "h": { "type": "number" } }
+    },
+    "color": {
+      "description": "A colour: a hex '#rrggbb', a slot of the document colours ({\"slot\": 1} to 6), or null for none.",
+      "oneOf": [
+        { "type": "string" },
+        {
+          "type": "object",
+          "required": ["slot"],
+          "additionalProperties": false,
+          "properties": { "slot": { "type": "integer", "minimum": 0, "maximum": 255 } }
+        },
+        { "type": "null" }
+      ]
+    },
+    "fontSize": {
+      "description": "An imposed font size, 6 to 200 document units, or 'auto' to remove the imposed size.",
+      "oneOf": [{ "type": "number" }, { "const": "auto" }]
+    },
+    "member": {
+      "description": "One member avatar.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "label": { "type": "string", "description": "The name of the person." },
+        "lead": { "type": "boolean", "description": "A lead (true) or a member (false, the default)." },
+        "face": { "type": "string", "description": "The face of the avatar." },
+        "kind": { "type": "string", "description": "The kind of the avatar, 'avatar' by default." }
+      }
+    },
+    "card": {
+      "description": "An official unFIX card, by its deck and its file. The page loads its picture before the core applies the command.",
+      "type": "object",
+      "required": ["deck", "file"],
+      "additionalProperties": false,
+      "properties": {
+        "deck": { "type": "string", "description": "The deck, for example 'crew-types'." },
+        "file": { "type": "string", "description": "The file of the card in its deck." }
+      }
+    },
+    "picture": {
+      "description": "A picture already in the session and its natural size: what the page writes for a card or an image.",
+      "type": "object",
+      "required": ["asset", "w", "h"],
+      "additionalProperties": false,
+      "properties": {
+        "asset": { "type": "string", "description": "The identity of the asset." },
+        "w": { "type": "number" },
+        "h": { "type": "number" }
+      }
+    }
+  }
+}
