@@ -54,7 +54,7 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 ## 10. Groups (agent-commands: "Group and ungroup gather elements")
 
 - [ ] 10.1 Write the failing Rust tests in `crates/board-core/tests/commands_workshop.rs`: `two_post_its_are_grouped` (the outcome's `group`), `a_group_is_ungrouped`, `a_single_element_cannot_be_grouped`, `an_element_in_no_group_cannot_be_ungrouped`. Run `cargo test -p board-core --test commands_workshop grouped`; expected failure: the panic of `todo!()` of the `Group` and `Ungroup` arms.
-- [ ] 10.2 Refactor first, in its own commit: extract the bodies of `group_units` and `ungroup_units` into functions on units and groups. Verify `cargo test -p board-core --test selection` and the group tests of `npm run test:core` (unchanged).
+- [x] 10.2 Refactor first, in its own commit: extract the bodies of `group_units` and `ungroup_units` into functions on units and groups. Verify `cargo test -p board-core --test selection` and the group tests of `npm run test:core` (unchanged).
 - [ ] 10.3 Implement design D10 for `group` and `ungroup`. Verify the command of 10.1.
 
 ## 11. Stacking (agent-commands: "Arrange changes the place of a free element in the free stack")

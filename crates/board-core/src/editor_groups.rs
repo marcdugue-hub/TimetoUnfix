@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 
-use board_model::{Group, Shape, ShapeId};
+use board_model::{Group, GroupId, Shape, ShapeId};
 
 use super::{Editor, Gesture};
 use crate::groups::{Unit, normalize, remove_group, selected_groups, units};
@@ -24,6 +24,14 @@ impl Editor {
             return;
         }
         let (before_shapes, before_groups) = self.snapshot();
+        self.group_of(units);
+        self.record(&before_shapes, &before_groups);
+    }
+
+    /// The body of Group with no entry (shared with the command language, change
+    /// `agent-commands-board`, design D10): `units` become the direct children of one new group,
+    /// whose id is returned.
+    pub(super) fn group_of(&mut self, units: Vec<Unit>) -> GroupId {
         let new_id = issue_group_id(&mut self.doc);
         self.doc.groups.push(Group {
             id: new_id.clone(),
@@ -44,7 +52,7 @@ impl Editor {
             }
         }
         normalize(&mut self.doc);
-        self.record(&before_shapes, &before_groups);
+        new_id
     }
 
     /// Cmd+Shift+G / Ctrl+Shift+G and the Ungroup button: one level of every selected group,
@@ -59,11 +67,17 @@ impl Editor {
             return;
         }
         let (before_shapes, before_groups) = self.snapshot();
+        self.ungroup_of(&groups);
+        self.record(&before_shapes, &before_groups);
+    }
+
+    /// The body of Ungroup with no entry (shared with the command language, design D10): one
+    /// level of each group removed, its children taking its place.
+    pub(super) fn ungroup_of(&mut self, groups: &[GroupId]) {
         for group in groups {
-            remove_group(&mut self.doc, &group);
+            remove_group(&mut self.doc, group);
         }
         normalize(&mut self.doc);
-        self.record(&before_shapes, &before_groups);
     }
 
     /// Every shape a group command may touch, and the group list: the shapes that carry a group,
