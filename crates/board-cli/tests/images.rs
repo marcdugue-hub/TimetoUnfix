@@ -126,3 +126,35 @@ fn an_image_path_to_a_file_that_is_not_an_image_is_refused() {
     assert_eq!(error["pointer"], "/image/data", "{error}");
     assert_eq!(bytes(&dir.join("plan.ttufx")), before, "the file changed");
 }
+
+/// The command line refuses the official cards › A card is refused by the command line
+#[test]
+fn a_card_is_refused_by_the_command_line() {
+    let dir = planned("card");
+    let before = bytes(&dir.join("plan.ttufx"));
+    let out = apply(
+        &dir,
+        &[
+            json!({"op": "create", "kind": "base", "label": "Acme"}),
+            json!({
+                "op": "create",
+                "kind": "card",
+                "in": "Acme",
+                "card": {"deck": "crew-types", "file": "001-value-stream-crew.png"}
+            }),
+        ],
+    );
+    assert_eq!(out.code, 1, "{out:?}");
+    let output = out.json();
+    assert_eq!(output["failed"]["index"], 1, "{output}");
+    let error = &output["failed"]["error"];
+    assert_eq!(error["code"], "unsupportedKind", "{error}");
+    assert_eq!(error["pointer"], "/card", "{error}");
+    assert!(
+        error["message"].as_str().is_some_and(|m| m.contains("app")),
+        "{error}"
+    );
+    // Refused before any command is applied: no result.
+    assert_eq!(output["results"], json!([]), "{output}");
+    assert_eq!(bytes(&dir.join("plan.ttufx")), before, "the file changed");
+}
