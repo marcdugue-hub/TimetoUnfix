@@ -9,6 +9,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 #[cfg(feature = "ts")]
 use tsify::Tsify;
 
+pub mod describe;
 pub mod outcome;
 pub mod place;
 pub mod target;
