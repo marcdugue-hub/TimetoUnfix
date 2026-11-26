@@ -279,6 +279,8 @@ pub fn run(
                 "new" => new(spec, &args, &mut io),
                 "describe" => describe(&args, &mut io),
                 "apply" => apply(&args, &mut io),
+                "kinds" => kinds(&args, &mut io),
+                "schema" => schema(&mut io),
                 name => todo!("{name}"),
             }
         }
@@ -825,4 +827,62 @@ fn prepare_element(element: &mut Value, pointer: &str, folder: &Path) -> Result<
         }
     }
     Ok(())
+}
+
+/// `ttufx kinds` (design D10): one line per kind, or the list of the binding's `kinds()` in JSON.
+fn kinds(args: &Args, io: &mut Io) -> i32 {
+    let kinds = board_core::commands::kinds::kinds();
+    if args.json {
+        io.json(&serde_json::json!({ "kinds": kinds }));
+    } else {
+        for k in &kinds {
+            io.out(&format!(
+                "{}  {}  {}  {}x{}  create: {}",
+                k.kind,
+                k.family,
+                k.names.en,
+                k.default_size.w,
+                k.default_size.h,
+                if k.creatable { "yes" } else { "no" }
+            ));
+        }
+    }
+    OK
+}
+
+/// The pointer of the image bytes in the schema of the language (design D7).
+const IMAGE_BYTES: &str = "/$defs/imageBytes";
+
+/// The JSON Schema of the commands `ttufx apply` reads (design D7): the schema of the language,
+/// with the image by path of the command line.
+pub fn command_schema() -> Value {
+    let mut schema: Value =
+        serde_json::from_str(board_core::commands::COMMAND_SCHEMA).expect("the schema is JSON");
+    let bytes = schema
+        .pointer_mut(IMAGE_BYTES)
+        .unwrap_or_else(|| panic!("the schema of the language has no {IMAGE_BYTES}"));
+    let original = bytes.take();
+    *bytes = serde_json::json!({
+        "oneOf": [
+            original,
+            {
+                "description": "An image file read by the command line only (ttufx apply): its path, relative to the commands file (the working directory for the standard input), and its name, the file name by default.",
+                "type": "object",
+                "required": ["path"],
+                "additionalProperties": false,
+                "properties": {
+                    "path": { "type": "string", "description": "The path of a PNG, a JPEG or an SVG." },
+                    "name": { "type": "string", "description": "The name of the image, for the messages." }
+                }
+            }
+        ]
+    });
+    schema
+}
+
+/// `ttufx schema`: always JSON.
+fn schema(io: &mut Io) -> i32 {
+    let text = serde_json::to_string_pretty(&command_schema()).expect("the schema is JSON");
+    io.out(&text);
+    OK
 }
