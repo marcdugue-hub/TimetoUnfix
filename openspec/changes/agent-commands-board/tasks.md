@@ -64,8 +64,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 12. Page references and switching (agent-commands: "A page is referenced by its id or its name", "A command switches the current page"; undo-redo: "A command is one undo step")
 
-- [ ] 12.1 Write the failing Rust tests in a new `crates/board-core/tests/commands_pages.rs` (documents of several pages built with the page inputs): `a_page_is_found_by_its_name_in_any_case`, `an_unknown_page_is_refused_with_the_pages`, `two_pages_of_the_same_name_are_ambiguous`, `switching_the_page_by_a_command`; in `crates/board-core/tests/commands_undo.rs`: `switching_the_page_by_a_command_is_no_step`. Run `cargo test -p board-core --test commands_pages --test commands_undo page`; expected failure: the panic of `todo!()` of the page arms.
-- [ ] 12.2 Implement the page resolution of design D11 and `switchPage` (no entry, the outcome's `page`). Verify the command of 12.1.
+- [x] 12.1 Write the failing Rust tests in a new `crates/board-core/tests/commands_pages.rs` (documents of several pages built with the page inputs): `a_page_is_found_by_its_name_in_any_case`, `an_unknown_page_is_refused_with_the_pages`, `two_pages_of_the_same_name_are_ambiguous`, `switching_the_page_by_a_command`; in `crates/board-core/tests/commands_undo.rs`: `switching_the_page_by_a_command_is_no_step`. Run `cargo test -p board-core --test commands_pages --test commands_undo page`; expected failure: the panic of `todo!()` of the page arms.
+- [x] 12.2 Implement the page resolution of design D11 and `switchPage` (no entry, the outcome's `page`). Verify the command of 12.1.
 
 ## 13. Creating, duplicating and deleting pages (agent-commands: "Pages are created, duplicated and deleted by commands", "A command is a JSON object applied by the core": "A page command returns the id of its page"; undo-redo: "A command is one undo step")
 

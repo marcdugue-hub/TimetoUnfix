@@ -8,7 +8,7 @@ use board_model::{
 
 use super::{Editor, shape_polygon, turned_bounds};
 use crate::commands::place::free_centre;
-use crate::commands::target::{candidate, path, resolve};
+use crate::commands::target::{candidate, path, resolve, resolve_page};
 use crate::commands::{
     ArrangeTo, Candidate, ChildSpec, ColorValue, Command, CommandError, CommandOutcome, EndRef,
     ErrorCode, FontSize, Layout, LayoutKind, MAX_SIDE, MemberSpec, Members, Offset, Picture, Point,
@@ -73,6 +73,21 @@ impl Editor {
             )));
             return;
         }
+        // A switch changes no document and is no step (design D11).
+        if let Command::SwitchPage { page } = &command {
+            self.command_outcome = Some(match resolve_page(&self.doc, page, "/page") {
+                Ok(id) => {
+                    self.switch_page(&id);
+                    CommandOutcome {
+                        ok: true,
+                        page: Some(id),
+                        ..CommandOutcome::default()
+                    }
+                }
+                Err(error) => CommandOutcome::failed(error),
+            });
+            return;
+        }
         let before = self.doc.clone();
         let dirty = self.dirty.clone();
         let order_dirty = self.order_dirty;
@@ -111,10 +126,12 @@ impl Editor {
             }),
             Command::Ungroup { target } => self.command_ungroup(&target),
             Command::Arrange { target, to } => self.command_arrange(&target, to),
+            Command::DeletePage { page } => {
+                resolve_page(&self.doc, &page, "/page").and_then(|_| todo!())
+            }
             Command::CreatePage { .. }
             | Command::SetPage { .. }
             | Command::DuplicatePage { .. }
-            | Command::DeletePage { .. }
             | Command::SwitchPage { .. }
             | Command::SetPresentation { .. }
             | Command::SetDocument { .. } => todo!(),
