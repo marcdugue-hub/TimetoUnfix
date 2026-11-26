@@ -19,6 +19,7 @@ import {
 	undo,
 } from './helpers'
 import { command } from './helpers/agent'
+import { pictureOf, pngOf } from './helpers/images'
 
 /** The command of the scenarios: the Base "Acme" with two Crews. */
 const ACME = {
@@ -182,5 +183,22 @@ test.describe('A text that no page measured is laid out by the page', () => {
 		const back = (await readShapes(page))[0] as Shape
 		expect(back.text).toBe(before.text)
 		expect(back.h).toBe(before.h)
+	})
+})
+
+test.describe('An image is created from its bytes', () => {
+	test('An image command is drawn on the board', async ({ page }) => {
+		const data = pngOf(40, 20).toString('base64')
+		const outcome = await command(page, {
+			op: 'create',
+			kind: 'image',
+			image: { name: 'logo.png', data },
+		})
+		expect(outcome.ok, JSON.stringify(outcome)).toBe(true)
+		const id = outcome.created[0] as string
+		await expect(pictureOf(page, id)).toHaveAttribute('data-state', 'loaded')
+		await undo(page)
+		await expect(page.getByTestId(`shape-${id}`)).toHaveCount(0)
+		expect((await readShapes(page)).filter((s) => s.kind === 'image')).toHaveLength(0)
 	})
 })
