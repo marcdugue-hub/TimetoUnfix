@@ -161,3 +161,33 @@ fn undo_of_a_move_gives_back_the_members() {
         "the Base, the Crew and the avatar are back"
     );
 }
+
+/// A command is one undo step › Undo of a delete gives back the tree
+#[test]
+fn undo_of_a_delete_gives_back_the_tree() {
+    let mut e = editor(vec![
+        labelled(shape("A", "base", None, (0.0, 0.0, 416.0, 400.0)), "Acme"),
+        labelled(
+            shape("PA", "crewBar", Some("A"), (20.0, 180.0, 376.0, 44.0)),
+            "Payments",
+        ),
+        labelled(
+            shape("ana", "avatar", Some("PA"), (190.0, 192.0, 20.0, 20.0)),
+            "Ana",
+        ),
+        labelled(
+            shape("bo", "avatar", Some("PA"), (220.0, 192.0, 20.0, 20.0)),
+            "Bo",
+        ),
+    ]);
+    let before = layout(&e);
+    let o = apply(&mut e, r#"{"op":"delete","target":"Acme"}"#);
+    assert!(o.ok, "{o:?}");
+    assert!(e.document().shapes.is_empty());
+    undo(&mut e);
+    assert_eq!(
+        layout(&e),
+        before,
+        "ids, parents and places in the paint order"
+    );
+}

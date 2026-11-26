@@ -66,8 +66,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 13. Delete (agent-commands: "Delete removes an element and what it holds")
 
-- [ ] 13.1 Write the failing Rust tests in `crates/board-core/tests/commands_edit.rs`: `a_base_is_deleted_with_its_members` (four ids in `deleted`); in `crates/board-core/tests/commands_undo.rs`: `undo_of_a_delete_gives_back_the_tree`. Run `cargo test -p board-core --test commands_edit --test commands_undo delete`; expected failure: `deleted` lists the Base only, or is empty (assertion); if 5.2 and 4.2 already make them pass, commit as guards with `Red: n/a (delete of 5.2 and the step of 4.2 already cover it)`.
-- [ ] 13.2 Implement whatever 13.1 shows missing (expected: `deleted` holding the whole closure and the attached connectors). Verify the command of 13.1.
+- [x] 13.1 Write the failing Rust tests in `crates/board-core/tests/commands_edit.rs`: `a_base_is_deleted_with_its_members` (four ids in `deleted`); in `crates/board-core/tests/commands_undo.rs`: `undo_of_a_delete_gives_back_the_tree`. Run `cargo test -p board-core --test commands_edit --test commands_undo delete`; expected failure: `deleted` lists the Base only, or is empty (assertion); if 5.2 and 4.2 already make them pass, commit as guards with `Red: n/a (delete of 5.2 and the step of 4.2 already cover it)`.
+- [x] 13.2 Implement whatever 13.1 shows missing (expected: `deleted` holding the whole closure and the attached connectors). Verify the command of 13.1.
 
 ## 14. Describe (agent-commands: "Describe gives the document as a tree")
 

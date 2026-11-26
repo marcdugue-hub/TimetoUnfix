@@ -189,3 +189,22 @@ fn an_avatar_cannot_be_resized() {
     );
     assert_eq!(e.document(), &before);
 }
+
+// ------------------------------------------------------------ Delete removes an element and what it holds
+
+/// Delete removes an element and what it holds › A Base is deleted with its members
+#[test]
+fn a_base_is_deleted_with_its_members() {
+    let mut shapes = two_bases(true);
+    shapes.push(labelled(
+        shape("bo", "avatar", Some("PA"), (220.0, 192.0, 20.0, 20.0)),
+        "Bo",
+    ));
+    let mut e = editor_with(shapes, true, true);
+    let o = apply(&mut e, r#"{"op":"delete","target":"Acme"}"#);
+    assert!(o.ok, "{o:?}");
+    let mut deleted: Vec<&str> = o.deleted.iter().map(|i| i.0.as_str()).collect();
+    deleted.sort_unstable();
+    assert_eq!(deleted, ["A", "PA", "ana", "bo"]);
+    assert_eq!(ids(&e), ["B"]);
+}
