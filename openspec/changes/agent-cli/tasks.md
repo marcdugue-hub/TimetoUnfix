@@ -15,8 +15,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 3. Version (agent-cli: "The command line has the version of the app": "Version prints the version of package.json")
 
-- [ ] 3.1 Write the failing Rust test in a new `crates/board-cli/tests/version.rs`: `version_prints_the_version_of_package_json` (the test reads `version` from `../../package.json`; `version` prints it, `version --json` is `{"version": …}`). Run `bash scripts/cargo.sh test -p board-cli --test version`; expected failure: the panic of the `todo!()` of `version` (exit 101, assertion on the exit code).
-- [ ] 3.2 Implement design D4 (version part): `build.rs` that reads `package.json` with `rerun-if-changed`, `env!("TTUFX_VERSION")`, the `version` subcommand. Verify the command of 3.1.
+- [x] 3.1 Write the failing Rust test in a new `crates/board-cli/tests/version.rs`: `version_prints_the_version_of_package_json` (the test reads `version` from `../../package.json`; `version` prints it, `version --json` is `{"version": …}`). Run `bash scripts/cargo.sh test -p board-cli --test version`; expected failure: the panic of the `todo!()` of `version` (exit 101, assertion on the exit code).
+- [x] 3.2 Implement design D4 (version part): `build.rs` that reads `package.json` with `rerun-if-changed`, `env!("TTUFX_VERSION")`, the `version` subcommand. Verify the command of 3.1.
 
 ## 4. New (agent-cli: "New writes a new document"; "The command line has the version of the app": "A written file records the version")
 

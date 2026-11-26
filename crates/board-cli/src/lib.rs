@@ -93,7 +93,7 @@ Reads the file as the app opens it: reports why it cannot be opened (exit 3), or
 (exit 0, a warning never blocks). Reads only.
 ";
 
-const VERSION: &str = "\
+const VERSION_HELP: &str = "\
 Usage: ttufx version [--json]
 
 Prints the version of the app.
@@ -157,7 +157,7 @@ const SPECS: &[Spec] = &[
         required: 0,
         max: 0,
         valued: &[],
-        usage: VERSION,
+        usage: VERSION_HELP,
     },
 ];
 
@@ -261,8 +261,51 @@ pub fn run(
             USAGE
         }
         Ok(Parsed::Run(spec, args)) => {
-            let _ = (stdin, args.json, args.option("--lang"));
-            todo!("{}", spec.name)
+            let mut io = Io {
+                stdin,
+                stdout,
+                stderr,
+            };
+            match spec.name {
+                "version" => version(&args, &mut io),
+                name => {
+                    let _ = args.option("--lang");
+                    todo!("{name}")
+                }
+            }
         }
     }
+}
+
+/// The version of the app, the `version` of `package.json` (design D4).
+pub const VERSION: &str = env!("TTUFX_VERSION");
+
+/// The streams of a run.
+struct Io<'a> {
+    #[allow(dead_code)]
+    stdin: &'a mut dyn Read,
+    stdout: &'a mut dyn Write,
+    #[allow(dead_code)]
+    stderr: &'a mut dyn Write,
+}
+
+impl Io<'_> {
+    /// Prints one JSON value on the standard output.
+    fn json(&mut self, value: &serde_json::Value) {
+        let _ = writeln!(self.stdout, "{value}");
+    }
+
+    /// Prints a text on the standard output.
+    fn out(&mut self, text: &str) {
+        let _ = writeln!(self.stdout, "{text}");
+    }
+}
+
+fn version(args: &Args, io: &mut Io) -> i32 {
+    if args.json {
+        io.json(&serde_json::json!({ "version": VERSION }));
+    } else {
+        io.out(VERSION);
+    }
+    OK
 }
