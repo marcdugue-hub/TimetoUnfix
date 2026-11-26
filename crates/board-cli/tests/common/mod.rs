@@ -229,3 +229,38 @@ pub fn valid_lines(text: &str) -> &str {
     valid(&commands);
     text
 }
+
+/// Rewrites the manifest of a `.ttufx` archive with `edit`, the other entries unchanged.
+pub fn rewrite_manifest(path: &Path, edit: impl FnOnce(&mut serde_json::Value)) {
+    use std::io::Read;
+    let file = std::fs::File::open(path).expect("the archive");
+    let mut archive = zip::ZipArchive::new(file).expect("a ZIP archive");
+    let mut parts = Vec::new();
+    for i in 0..archive.len() {
+        let mut entry = archive.by_index(i).expect("an entry");
+        let mut bytes = Vec::new();
+        entry.read_to_end(&mut bytes).expect("the entry");
+        parts.push((entry.name().expect("a name").into_owned(), bytes));
+    }
+    let mut edit = Some(edit);
+    let mut out = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for (name, bytes) in parts {
+        let bytes = match (name == "manifest.json", edit.take()) {
+            (true, Some(edit)) => {
+                let mut manifest: serde_json::Value =
+                    serde_json::from_slice(&bytes).expect("the manifest is JSON");
+                edit(&mut manifest);
+                serde_json::to_vec(&manifest).expect("JSON")
+            }
+            (_, unused) => {
+                edit = edit.or(unused);
+                bytes
+            }
+        };
+        out.start_file(name, zip::write::SimpleFileOptions::default())
+            .expect("an entry");
+        out.write_all(&bytes).expect("the entry");
+    }
+    let bytes = out.finish().expect("the archive").into_inner();
+    std::fs::write(path, bytes).expect("the rewritten archive");
+}
