@@ -359,6 +359,22 @@ All of the above is `scripts/gate.sh [--desktop] [--pkg] "<spec files>"` (run it
     text-size #216); blocks 1 and 2 complete, block 3 at 1 of 2. **Next: apply of `text-size-defaults`** (not touchy per
     its brief, but it changes the document properties dialog: run `gate.sh --desktop`), then block 4 (agents).
     Lesson: a background command of an agent is cut at 30 minutes; tell apply agents to run the full e2e in groups.
+  - **Run of 2026-11-25 11:45 to 18:00**: apply of `text-size-defaults` ran (11:45 to 13:49, 31 commits) but the session
+    ended before it was logged. **Run of 2026-11-26 08:00 to 18:30 (owner, Opus 5.5 agents, watchdog cron at :07, :27,
+    :47)**: `text-size-defaults` #196 reviewed (Red replay 8/8), archived and merged (PR #218, 2026-11-26 09:05; decision
+    0092, next free 0093). Block 3 complete. `agent-commands` #197 merged (PR #219, 2026-11-26 14:00; decision 0093,
+    next free 0094; apply 3 h 30, 53 commits, Red replay 22/22; gate run with `--desktop` because the change grows
+    unmeasured texts at the open of a file and extracts the shared resize rule). `agent-commands-board` #198: PROPOSED
+    (0a36f28b), APPLIED (14:25 to 17:35, 53 commits, Red replay 20/20, 141/141 scenarios) and ARCHIVED (023bd8c3) on
+    `change/agent-commands-board`, not pushed; its gate (`--desktop`, 19 related e2e specs) was started at 18:10 and
+    its output is copied to `$STATE/runs/agent-commands-board-gate.txt`. **End of the run of 2026-11-26 (18:30)**: 2
+    changes merged (text-size-defaults #218, agent-commands #219). **Next: read that gate result (rerun it if `main`
+    moved or it is not green), push, PR, `finish.sh` for #198**, then `agent-cli` #199 (`--pkg`: native crate
+    `board-cli`; it must share or mirror `board_wasm::file::prepare_command_images`, the base64 image step). Owner's
+    doubts of #198: the setDocument undo scenario names the transition (taken by setPresentation; the test uses the
+    frame ratio); setDocument does not grow the Post-its of a family whose size changes (D13 not followed). Lessons: run `gate.sh` with `run_in_background` AND `timeout: 7200000`; with the default 30 minutes
+    it is killed during the e2e step. `review-gate.sh` now reads the Rust tests (doc comments `/// <Requirement> ›
+    <Scenario>`) in its scenario check; it reported 74 false "missing" before.
   - At the very end remind the owner of the manual checks listed in the epic and run the full `npm run test:e2e` on `main`.
 
 To run another batch, create an epic and one issue per change (body = brief, ending with the
