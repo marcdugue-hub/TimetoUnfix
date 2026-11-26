@@ -1,0 +1,221 @@
+//! Apply applies the commands in order and writes the file; Apply is all or nothing for one run;
+//! a missing file is a file error (spec `agent-cli`). The Crews of a Base: `unfix/03-crews.md`,
+//! `unfix/05-base-turf-gouvernance.md`.
+
+mod common;
+
+use std::path::PathBuf;
+
+use common::{TempDir, run_in};
+use serde_json::{Value, json};
+
+/// A folder holding a document written by `ttufx new`, `plan.ttufx`.
+fn planned(name: &str) -> (TempDir, PathBuf) {
+    let dir = TempDir::new(name);
+    let out = run_in(dir.path(), &["new", "plan.ttufx"], None);
+    assert_eq!(out.code, 0, "{out:?}");
+    let path = dir.join("plan.ttufx");
+    (dir, path)
+}
+
+/// The description of `plan.ttufx`, as JSON.
+fn described(dir: &TempDir) -> Value {
+    let out = run_in(dir.path(), &["describe", "plan.ttufx", "--json"], None);
+    assert_eq!(out.code, 0, "{out:?}");
+    out.json()
+}
+
+/// The root elements of the page named `name`.
+fn elements<'a>(description: &'a Value, name: &str) -> &'a Vec<Value> {
+    description["pages"]
+        .as_array()
+        .expect("pages")
+        .iter()
+        .find(|p| p["name"] == name)
+        .unwrap_or_else(|| panic!("no page {name}: {description}"))["elements"]
+        .as_array()
+        .expect("elements")
+}
+
+fn lines(commands: &[Value]) -> String {
+    commands
+        .iter()
+        .map(Value::to_string)
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn two_bases() -> Vec<Value> {
+    vec![
+        json!({"op": "create", "kind": "base", "label": "North"}),
+        json!({"op": "create", "kind": "base", "label": "South"}),
+    ]
+}
+
+fn count_bases(description: &Value) -> usize {
+    elements(description, "Page 1")
+        .iter()
+        .filter(|e| e["kind"] == "base")
+        .count()
+}
+
+/// Apply applies the commands in order and writes the file › Apply creates a Base with Crews and
+/// prints the ids
+#[test]
+fn apply_creates_a_base_with_crews_and_prints_the_ids() {
+    let (dir, _) = planned("apply-base");
+    let command = json!({
+        "op": "create",
+        "kind": "base",
+        "label": "Acme",
+        "children": [
+            {"kind": "crewPlatform", "label": "Platform"},
+            {"kind": "crewBar", "label": "Checkout"}
+        ]
+    });
+    dir.write("commands.json", &json!([command]).to_string());
+    let out = run_in(
+        dir.path(),
+        &["apply", "plan.ttufx", "commands.json", "--json"],
+        None,
+    );
+    assert_eq!(out.code, 0, "{out:?}");
+    let output = out.json();
+    assert_eq!(output["ok"], true, "{output}");
+    assert_eq!(output["written"], true, "{output}");
+    let results = output["results"].as_array().expect("results");
+    assert_eq!(results.len(), 1, "{output}");
+    assert_eq!(results[0]["index"], 0);
+    let created: Vec<&str> = results[0]["created"]
+        .as_array()
+        .expect("created")
+        .iter()
+        .map(|v| v.as_str().expect("an id"))
+        .collect();
+    assert_eq!(created.len(), 3, "{output}");
+
+    let description = described(&dir);
+    let roots = elements(&description, "Page 1");
+    assert_eq!(roots.len(), 1, "{description}");
+    let base = &roots[0];
+    assert_eq!(base["id"], created[0]);
+    assert_eq!(base["kind"], "base");
+    assert_eq!(base["label"], "Acme");
+    let mut children: Vec<(String, String)> = base["children"]
+        .as_array()
+        .expect("children")
+        .iter()
+        .map(|c| {
+            (
+                c["id"].as_str().expect("id").to_owned(),
+                c["kind"].as_str().expect("kind").to_owned(),
+            )
+        })
+        .collect();
+    children.sort();
+    let mut expected = vec![created[1], created[2]];
+    expected.sort_unstable();
+    assert_eq!(
+        children.iter().map(|c| c.0.as_str()).collect::<Vec<_>>(),
+        expected
+    );
+    let mut kinds: Vec<&str> = children.iter().map(|c| c.1.as_str()).collect();
+    kinds.sort_unstable();
+    assert_eq!(kinds, ["crewBar", "crewPlatform"]);
+}
+
+/// Apply applies the commands in order and writes the file › Commands are read as a JSON array
+#[test]
+fn commands_are_read_as_a_json_array() {
+    let (dir, _) = planned("apply-array");
+    dir.write("commands.json", &Value::Array(two_bases()).to_string());
+    let out = run_in(dir.path(), &["apply", "plan.ttufx", "commands.json"], None);
+    assert_eq!(out.code, 0, "{out:?}");
+    // The text output: one line per command, with its index.
+    let results: Vec<&str> = out.stdout.lines().filter(|l| l.starts_with('[')).collect();
+    assert_eq!(results.len(), 2, "{out:?}");
+    assert!(results[0].starts_with("[0] ok created: "), "{out:?}");
+    assert!(results[1].starts_with("[1] ok created: "), "{out:?}");
+    assert_eq!(count_bases(&described(&dir)), 2);
+}
+
+/// Apply applies the commands in order and writes the file › Commands are read as JSON Lines
+#[test]
+fn commands_are_read_as_json_lines() {
+    let (dir, _) = planned("apply-lines");
+    let bases = two_bases();
+    dir.write("commands.jsonl", &format!("{}\n\n{}\n", bases[0], bases[1]));
+    let out = run_in(
+        dir.path(),
+        &["apply", "plan.ttufx", "commands.jsonl", "--json"],
+        None,
+    );
+    assert_eq!(out.code, 0, "{out:?}");
+    let output = out.json();
+    let indexes: Vec<&Value> = output["results"]
+        .as_array()
+        .expect("results")
+        .iter()
+        .map(|r| &r["index"])
+        .collect();
+    assert_eq!(indexes, [&json!(0), &json!(1)], "{output}");
+    assert_eq!(count_bases(&described(&dir)), 2);
+}
+
+/// Apply applies the commands in order and writes the file › Commands are read from the standard
+/// input
+#[test]
+fn commands_are_read_from_the_standard_input() {
+    let (dir, _) = planned("apply-stdin");
+    let out = run_in(
+        dir.path(),
+        &["apply", "plan.ttufx", "-"],
+        Some(&lines(&two_bases())),
+    );
+    assert_eq!(out.code, 0, "{out:?}");
+    assert_eq!(count_bases(&described(&dir)), 2);
+}
+
+/// Apply applies the commands in order and writes the file › Commands act on the current page of
+/// the run
+#[test]
+fn commands_act_on_the_current_page_of_the_run() {
+    let (dir, _) = planned("apply-page");
+    let commands = [
+        json!({"op": "createPage", "name": "Ideas"}),
+        json!({"op": "create", "kind": "postIt", "text": "Idea"}),
+    ];
+    let out = run_in(
+        dir.path(),
+        &["apply", "plan.ttufx"],
+        Some(&lines(&commands)),
+    );
+    assert_eq!(out.code, 0, "{out:?}");
+    let description = described(&dir);
+    assert!(elements(&description, "Page 1").is_empty(), "{description}");
+    let ideas = elements(&description, "Ideas");
+    assert_eq!(ideas.len(), 1, "{description}");
+    assert_eq!(ideas[0]["kind"], "postIt");
+}
+
+/// The command line has documented exit codes and a JSON output › A missing file is a file error
+#[test]
+fn a_missing_file_is_a_file_error() {
+    let dir = TempDir::new("apply-missing");
+    dir.write("commands.json", &Value::Array(two_bases()).to_string());
+    let out = run_in(
+        dir.path(),
+        &["apply", "missing.ttufx", "commands.json", "--json"],
+        None,
+    );
+    assert_eq!(out.code, 3, "{out:?}");
+    let output = out.json();
+    assert_eq!(output["ok"], false, "{output}");
+    assert!(
+        output["error"]["message"]
+            .as_str()
+            .is_some_and(|m| m.contains("missing.ttufx")),
+        "{output}"
+    );
+    assert!(!dir.join("missing.ttufx").exists());
+}
