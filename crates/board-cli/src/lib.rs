@@ -466,15 +466,50 @@ fn version(args: &Args, io: &mut Io) -> i32 {
 }
 
 /// Reads the commands of a run (design D6, step 2): a JSON array when the first non-blank
-/// character is `[`, JSON Lines otherwise.
-fn parse_commands(text: &str) -> Result<Vec<Value>, String> {
+/// character is `[`, JSON Lines otherwise. A text that is not JSON gives the index of the faulty
+/// element (the array) or of the faulty non-blank line (JSON Lines), and the message of the parser.
+fn parse_commands(text: &str) -> Result<Vec<Value>, (usize, String)> {
     if text.trim_start().starts_with('[') {
-        return serde_json::from_str(text).map_err(|e| e.to_string());
+        return parse_array(text);
     }
     text.lines()
         .filter(|l| !l.trim().is_empty())
-        .map(|l| serde_json::from_str(l).map_err(|e| e.to_string()))
+        .enumerate()
+        .map(|(i, l)| serde_json::from_str(l).map_err(|e| (i, e.to_string())))
         .collect()
+}
+
+/// Reads a JSON array element by element, so that an error names the element it is in.
+fn parse_array(text: &str) -> Result<Vec<Value>, (usize, String)> {
+    use serde::Deserializer as _;
+    use serde::de::{SeqAccess, Visitor};
+    use std::cell::Cell;
+
+    struct Elements<'a>(&'a Cell<usize>);
+
+    impl<'de> Visitor<'de> for Elements<'_> {
+        type Value = Vec<Value>;
+
+        fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+            f.write_str("an array of commands")
+        }
+
+        fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Vec<Value>, A::Error> {
+            let mut out = Vec::new();
+            while let Some(value) = seq.next_element()? {
+                out.push(value);
+                self.0.set(out.len());
+            }
+            Ok(out)
+        }
+    }
+
+    let read = Cell::new(0);
+    let mut parser = serde_json::Deserializer::from_str(text);
+    parser
+        .deserialize_seq(Elements(&read))
+        .and_then(|values| parser.end().map(|()| values))
+        .map_err(|e| (read.get(), e.to_string()))
 }
 
 /// The text of a result: `[i] ok created: …; changed: …; deleted: …`, or the error.
@@ -566,23 +601,40 @@ fn apply(args: &Args, io: &mut Io) -> i32 {
             }
         }
     };
-    let values = match parse_commands(&text) {
-        Ok(values) => values,
-        Err(message) => {
-            return io.fail(args, COMMAND_ERROR, "invalidCommand", &message);
-        }
-    };
+    // Step 2 and 3: every command is read before any is applied.
+    let commands: Result<Vec<Command>, (usize, String)> =
+        parse_commands(&text).and_then(|values| {
+            values
+                .into_iter()
+                .enumerate()
+                .map(|(i, value)| {
+                    serde_json::from_value::<Command>(value).map_err(|e| (i, e.to_string()))
+                })
+                .collect()
+        });
+    // Step 4: in order, stopping at the first failure.
     let mut results = Vec::new();
-    for value in values {
-        let outcome = match serde_json::from_value::<Command>(value) {
-            Ok(mut command) => match board_io::prepare_command_images(&mut editor, &mut command) {
-                Ok(_) => editor.apply_command(command),
-                Err(outcome) => outcome,
-            },
-            Err(e) => CommandOutcome::invalid(&e.to_string()),
-        };
-        results.push(outcome);
+    let mut failed = None;
+    match commands {
+        Err((i, message)) => failed = Some((i, CommandOutcome::invalid(&message))),
+        Ok(commands) => {
+            for (i, mut command) in commands.into_iter().enumerate() {
+                let outcome = match board_io::prepare_command_images(&mut editor, &mut command) {
+                    Ok(_) => editor.apply_command(command),
+                    Err(outcome) => outcome,
+                };
+                if !outcome.ok {
+                    failed = Some((i, outcome));
+                    break;
+                }
+                results.push(outcome);
+            }
+        }
     }
+    if let Some((index, outcome)) = failed {
+        return report_failure(path, &results, index, &outcome, args, io);
+    }
+    // Step 5: one write, when there was at least one command.
     let written = !results.is_empty();
     if written {
         let bytes = match saved(&mut editor, path, args, io) {
@@ -594,16 +646,11 @@ fn apply(args: &Args, io: &mut Io) -> i32 {
         }
     }
     if args.json {
-        let results: Vec<Value> = results
-            .iter()
-            .enumerate()
-            .map(|(i, o)| result_json(i, o))
-            .collect();
         io.json(&serde_json::json!({
             "ok": true,
             "file": path,
             "written": written,
-            "results": results,
+            "results": results_json(&results),
         }));
     } else {
         for (i, outcome) in results.iter().enumerate() {
@@ -614,4 +661,57 @@ fn apply(args: &Args, io: &mut Io) -> i32 {
         }
     }
     OK
+}
+
+fn results_json(results: &[CommandOutcome]) -> Vec<Value> {
+    results
+        .iter()
+        .enumerate()
+        .map(|(i, o)| result_json(i, o))
+        .collect()
+}
+
+/// A run that failed at `index` (design D6): the results before it, then the error, and nothing
+/// written. Exit 1.
+fn report_failure(
+    path: &str,
+    results: &[CommandOutcome],
+    index: usize,
+    outcome: &CommandOutcome,
+    args: &Args,
+    io: &mut Io,
+) -> i32 {
+    if args.json {
+        io.json(&serde_json::json!({
+            "ok": false,
+            "file": path,
+            "written": false,
+            "results": results_json(results),
+            "failed": { "index": index, "error": outcome.error },
+        }));
+        return COMMAND_ERROR;
+    }
+    for (i, outcome) in results.iter().enumerate() {
+        io.out(&result_line(i, outcome));
+    }
+    let mut text = result_line(index, outcome);
+    if let Some(error) = &outcome.error {
+        for candidate in &error.candidates {
+            text.push_str(&format!(
+                "\n    candidate: {} ({})",
+                candidate.id, candidate.path
+            ));
+        }
+        if let Some(min) = error.min {
+            text.push_str(&format!("\n    min: {min}"));
+        }
+        if let Some(max) = error.max {
+            text.push_str(&format!("\n    max: {max}"));
+        }
+    }
+    let _ = writeln!(
+        io.stderr,
+        "{text}\nNothing was written; {path} is unchanged."
+    );
+    COMMAND_ERROR
 }
