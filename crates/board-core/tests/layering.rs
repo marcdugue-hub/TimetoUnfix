@@ -8,6 +8,8 @@
 //! | `board-file`  | `board-model`, `zip`, `flate2`, `sha2`, `quick-xml`, `serde`, `serde_json` |
 //! | `board-core`  | `board-model`, `serde`, `libm`; `tsify`, `wasm-bindgen` (types)    |
 //! | `board-wasm`  | the other `board-*` crates and the binding tools                   |
+//! | `board-io`    | `board-core`, `board-file`, `board-model` (the glue of the shells)  |
+//! | `board-cli`   | `board-core`, `board-file`, `board-model`, `board-io`, `serde`, `serde_json` |
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -46,10 +48,25 @@ const REQUIRED: &[(&str, &[&str])] = &[
             "board-core",
             "board-file",
             "board-model",
+            "board-io",
             // Derives for the types that only exist at the boundary.
             "serde",
             "tsify",
             "wasm-bindgen",
+        ],
+    ),
+    // The glue between the editor and the codec that the shells share (agent-cli, design D2).
+    ("board-io", &["board-core", "board-file", "board-model"]),
+    // The command line `ttufx` (agent-cli, design D1), a shell like the binding.
+    (
+        "board-cli",
+        &[
+            "board-core",
+            "board-file",
+            "board-model",
+            "board-io",
+            "serde",
+            "serde_json",
         ],
     ),
 ];
@@ -135,6 +152,7 @@ fn the_model_holds_no_behavior_of_the_other_layers() {
     }
 }
 
+/// The editor never reaches the file codec › The editor still cannot reach the codec
 #[test]
 fn the_editor_cannot_reach_the_file_libraries() {
     for (path, source) in sources(&crates_dir().join("board-core")) {
@@ -150,4 +168,62 @@ fn the_codec_cannot_reach_the_editor() {
     for (path, source) in sources(&dir) {
         assert!(!source.contains("board_core"), "{path} uses board_core");
     }
+}
+
+/// The crates of the workspace that `required` does not list.
+fn unlisted(members: &[&str], required: &[(&str, &[&str])]) -> Vec<String> {
+    members
+        .iter()
+        .filter(|m| !required.iter().any(|(name, _)| name == *m))
+        .map(|m| (*m).to_owned())
+        .collect()
+}
+
+/// The crate names of the `members` of the root `Cargo.toml` (`crates/<name>`).
+fn members() -> Vec<String> {
+    let root = read(&crates_dir().parent().expect("root").join("Cargo.toml"));
+    let start = root.find("members").expect("members of the workspace");
+    let list = &root[start..];
+    let list = &list[list.find('[').expect("[") + 1..list.find(']').expect("]")];
+    list.split(',')
+        .map(|m| m.trim().trim_matches('"'))
+        .filter(|m| !m.is_empty())
+        .map(|m| m.rsplit('/').next().unwrap_or(m).to_owned())
+        .collect()
+}
+
+/// The editor never reaches the file codec › The command line may use the editor and the codec
+#[test]
+fn the_command_line_may_use_the_editor_and_the_codec() {
+    let manifest = crates_dir().join("board-cli").join("Cargo.toml");
+    assert!(manifest.exists(), "{} does not exist", manifest.display());
+    let names = dependencies(&read(&manifest));
+    for dep in ["board-core", "board-file"] {
+        assert!(
+            names.iter().any(|n| n == dep),
+            "board-cli does not name `{dep}`"
+        );
+    }
+    let allowed = REQUIRED
+        .iter()
+        .find(|(name, _)| *name == "board-cli")
+        .map(|(_, allowed)| *allowed)
+        .expect("a row for board-cli");
+    check("board-cli", allowed);
+}
+
+/// The editor never reaches the file codec › A crate the test does not know is refused
+#[test]
+fn a_crate_the_test_does_not_know_is_refused() {
+    assert_eq!(
+        unlisted(&["board-model", "board-nothing"], REQUIRED),
+        vec!["board-nothing".to_owned()]
+    );
+    let members = members();
+    let members: Vec<&str> = members.iter().map(String::as_str).collect();
+    assert_eq!(
+        unlisted(&members, REQUIRED),
+        Vec::<String>::new(),
+        "the layering test does not list these crates of the workspace"
+    );
 }
