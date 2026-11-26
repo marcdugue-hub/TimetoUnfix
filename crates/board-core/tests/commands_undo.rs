@@ -325,3 +325,19 @@ fn switching_the_page_by_a_command_is_no_step() {
     assert_eq!(current(&e), "page-0");
     assert_eq!(pos(&e, "A"), (100.0, 100.0));
 }
+
+/// A command is one undo step › Undo of a page created by a command
+#[test]
+fn undo_of_a_page_created_by_a_command() {
+    let mut e = two_pages();
+    let o = apply(&mut e, r#"{"op":"createPage","name":"Ideas"}"#);
+    assert!(o.ok, "{o:?}");
+    assert_eq!(page_names(&e), vec!["Page 1", "Page 2", "Ideas"]);
+    undo(&mut e);
+    assert_eq!(page_list(&e), vec!["page-0", "page-5"]);
+    assert_eq!(
+        current(&e),
+        "page-0",
+        "the page current before is current again"
+    );
+}

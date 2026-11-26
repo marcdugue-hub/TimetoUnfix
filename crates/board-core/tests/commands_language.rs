@@ -301,3 +301,19 @@ fn the_schema_validates_every_command_of_the_tests() {
         );
     }
 }
+
+/// A command is a JSON object applied by the core › A page command returns the id of its page
+#[test]
+fn a_page_command_returns_the_id_of_its_page() {
+    let mut e = Editor::new();
+    let o = apply(&mut e, r#"{"op":"createPage","name":"Ideas"}"#);
+    assert!(o.ok, "{o:?}");
+    let page = e
+        .document()
+        .pages
+        .iter()
+        .find(|p| p.name == "Ideas")
+        .map(|p| p.id.0.clone());
+    assert_eq!(o.page, page);
+    assert!(o.page.is_some());
+}

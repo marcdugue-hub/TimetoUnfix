@@ -85,3 +85,114 @@ fn switching_the_page_by_a_command() {
     );
     assert_eq!(o.page.as_deref(), Some("page-5"));
 }
+
+// ------------------------------------------------------------ Pages are created, duplicated and deleted by commands
+
+/// The background of the page `id`.
+fn background(e: &Editor, id: &str) -> Option<String> {
+    e.document()
+        .pages
+        .iter()
+        .find(|p| p.id.0 == id)
+        .and_then(|p| p.background.clone())
+}
+
+/// Pages are created, duplicated and deleted by commands › A page is created and becomes current
+#[test]
+fn a_page_is_created_and_becomes_current() {
+    let mut e = paged_editor(Vec::new(), Vec::new(), 1);
+    let o = apply(
+        &mut e,
+        r##"{"op":"createPage","name":"Ideas","background":"#fff8e1"}"##,
+    );
+    assert!(o.ok, "{o:?}");
+    assert_eq!(page_names(&e), vec!["Page 1", "Ideas"]);
+    let second = page_list(&e)[1].clone();
+    assert_eq!(current(&e), second);
+    assert_eq!(background(&e, &second).as_deref(), Some("#fff8e1"));
+    let o = apply(&mut e, r#"{"op":"create","kind":"postIt"}"#);
+    assert!(o.ok, "{o:?}");
+    assert!(
+        page_ids(&e, &second).contains(&o.created[0].0),
+        "the Post-it is on it"
+    );
+}
+
+/// The page "Ideas" (`page-5`, current) on the background `#fff8e1` holding the Post-it `P`.
+fn ideas_with_a_post_it(language: Option<&str>, name: &str) -> Editor {
+    let mut ideas = page("page-5", name, Vec::new());
+    ideas.background = Some("#fff8e1".to_owned());
+    let mut e = Editor::new();
+    e.seed(board_core::Document {
+        pages: vec![page("page-0", "Page 1", Vec::new()), ideas],
+        current_page: 1,
+        shapes: vec![shape("P", "postIt", None, (10.0, 20.0, 200.0, 200.0))],
+        next_id: 6,
+        language: language.map(str::to_owned),
+        ..board_core::Document::default()
+    });
+    e
+}
+
+/// Pages are created, duplicated and deleted by commands › A page is duplicated with its background
+#[test]
+fn a_page_is_duplicated_with_its_background() {
+    let mut e = ideas_with_a_post_it(None, "Ideas");
+    let o = apply(&mut e, r#"{"op":"duplicatePage","page":"Ideas"}"#);
+    assert!(o.ok, "{o:?}");
+    assert_eq!(page_names(&e), vec!["Page 1", "Ideas", "Ideas copy"]);
+    let copy = page_list(&e)[2].clone();
+    assert_eq!(current(&e), copy);
+    assert_eq!(o.page.as_deref(), Some(copy.as_str()));
+    assert_eq!(background(&e, &copy).as_deref(), Some("#fff8e1"));
+    let copied = page_ids(&e, &copy);
+    assert_eq!(copied.len(), 1);
+    assert_ne!(copied[0], "P");
+    assert_eq!(pos(&e, &copied[0]), (10.0, 20.0));
+    assert_eq!(page_ids(&e, "page-5"), vec!["P"], "Ideas is unchanged");
+}
+
+/// Pages are created, duplicated and deleted by commands › The copy of a page of a French document is named in French
+#[test]
+fn the_copy_of_a_page_of_a_french_document_is_named_in_french() {
+    let mut e = ideas_with_a_post_it(Some("fr"), "Idées");
+    let o = apply(&mut e, r#"{"op":"duplicatePage","page":"Idées"}"#);
+    assert!(o.ok, "{o:?}");
+    assert_eq!(page_names(&e)[2], "Idées (copie)");
+}
+
+/// Pages are created, duplicated and deleted by commands › A page is deleted
+#[test]
+fn a_page_is_deleted() {
+    let mut e = Editor::new();
+    e.seed(board_core::Document {
+        pages: vec![
+            page("page-0", "Page 1", Vec::new()),
+            page("page-5", "Ideas", Vec::new()),
+        ],
+        current_page: 1,
+        shapes: vec![
+            shape("P1", "postIt", None, (0.0, 0.0, 200.0, 200.0)),
+            shape("P2", "postIt", None, (300.0, 0.0, 200.0, 200.0)),
+        ],
+        next_id: 6,
+        ..board_core::Document::default()
+    });
+    let o = apply(&mut e, r#"{"op":"deletePage","page":"Ideas"}"#);
+    assert!(o.ok, "{o:?}");
+    assert_eq!(page_list(&e), vec!["page-0"]);
+    assert_eq!(current(&e), "page-0");
+    let mut deleted: Vec<String> = o.deleted.iter().map(|d| d.0.clone()).collect();
+    deleted.sort();
+    assert_eq!(deleted, vec!["P1", "P2"]);
+}
+
+/// Pages are created, duplicated and deleted by commands › The last page cannot be deleted
+#[test]
+fn the_last_page_cannot_be_deleted() {
+    let mut e = paged_editor(Vec::new(), Vec::new(), 1);
+    let o = apply(&mut e, r#"{"op":"deletePage","page":"Page 1"}"#);
+    assert!(!o.ok, "{o:?}");
+    assert_eq!(o.error.map(|e| e.code), Some(ErrorCode::LastPage));
+    assert_eq!(page_list(&e), vec!["page-0"]);
+}
