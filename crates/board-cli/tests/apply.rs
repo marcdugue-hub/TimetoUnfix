@@ -6,7 +6,7 @@ mod common;
 
 use std::path::PathBuf;
 
-use common::{TempDir, run_in};
+use common::{TempDir, bytes, run_in};
 use serde_json::{Value, json};
 
 /// A folder holding a document written by `ttufx new`, `plan.ttufx`.
@@ -218,4 +218,96 @@ fn a_missing_file_is_a_file_error() {
         "{output}"
     );
     assert!(!dir.join("missing.ttufx").exists());
+}
+
+/// Apply is all or nothing for one run › A failing command at index 3 leaves the file
+/// byte-identical
+#[test]
+fn a_failing_command_at_index_3_leaves_the_file_byte_identical() {
+    let (dir, path) = planned("apply-index-3");
+    let commands = [
+        json!({"op": "create", "kind": "base", "label": "Acme"}),
+        json!({"op": "create", "kind": "crewBar", "label": "Checkout", "in": "Acme"}),
+        json!({"op": "create", "kind": "postIt", "text": "Note"}),
+        json!({"op": "create", "kind": "crewPlatform", "label": "Payments", "in": "Note"}),
+        json!({"op": "create", "kind": "base", "label": "Other"}),
+    ];
+    dir.write(
+        "commands.json",
+        &Value::Array(commands.to_vec()).to_string(),
+    );
+    let before = bytes(&path);
+    let out = run_in(
+        dir.path(),
+        &["apply", "plan.ttufx", "commands.json", "--json"],
+        None,
+    );
+    assert_eq!(out.code, 1, "{out:?}");
+    let output = out.json();
+    assert_eq!(output["ok"], false, "{output}");
+    assert_eq!(output["written"], false, "{output}");
+    assert_eq!(
+        output["results"].as_array().map(Vec::len),
+        Some(3),
+        "{output}"
+    );
+    assert_eq!(output["failed"]["index"], 3, "{output}");
+    assert_eq!(
+        output["failed"]["error"]["code"], "notAContainer",
+        "{output}"
+    );
+    assert_eq!(output["failed"]["error"]["pointer"], "/in", "{output}");
+    assert_eq!(bytes(&path), before, "the file changed");
+
+    // The text output names the index, the code and the pointer too.
+    let out = run_in(dir.path(), &["apply", "plan.ttufx", "commands.json"], None);
+    assert_eq!(out.code, 1, "{out:?}");
+    let all = format!("{}{}", out.stdout, out.stderr);
+    assert!(all.contains("[3] error notAContainer at /in"), "{out:?}");
+    assert!(all.contains("Nothing was written"), "{out:?}");
+    assert_eq!(bytes(&path), before, "the file changed");
+    assert!(elements(&described(&dir), "Page 1").is_empty());
+}
+
+/// Apply is all or nothing for one run › Unreadable commands change nothing
+#[test]
+fn unreadable_commands_change_nothing() {
+    let (dir, path) = planned("apply-unreadable");
+    dir.write(
+        "commands.jsonl",
+        "{\"op\":\"create\",\"kind\":\"base\",\"label\":\"Acme\"}\n{\"op\":\n",
+    );
+    let before = bytes(&path);
+    let out = run_in(
+        dir.path(),
+        &["apply", "plan.ttufx", "commands.jsonl", "--json"],
+        None,
+    );
+    assert_eq!(out.code, 1, "{out:?}");
+    let output = out.json();
+    assert_eq!(output["ok"], false, "{output}");
+    assert_eq!(output["failed"]["index"], 1, "{output}");
+    assert_eq!(
+        output["failed"]["error"]["code"], "invalidCommand",
+        "{output}"
+    );
+    assert_eq!(bytes(&path), before, "the file changed");
+}
+
+/// Apply is all or nothing for one run › An empty run writes nothing
+#[test]
+fn an_empty_run_writes_nothing() {
+    let (dir, path) = planned("apply-empty");
+    dir.write("commands.json", "[]");
+    let before = bytes(&path);
+    let out = run_in(
+        dir.path(),
+        &["apply", "plan.ttufx", "commands.json", "--json"],
+        None,
+    );
+    assert_eq!(out.code, 0, "{out:?}");
+    let output = out.json();
+    assert_eq!(output["results"], json!([]), "{output}");
+    assert_eq!(output["written"], false, "{output}");
+    assert_eq!(bytes(&path), before, "the file changed");
 }
