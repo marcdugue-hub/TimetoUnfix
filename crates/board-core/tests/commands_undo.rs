@@ -77,3 +77,58 @@ fn a_command_marks_the_document_as_modified() {
     undo(&mut e);
     assert!(!e.modified(), "one undo makes it unmodified again");
 }
+
+fn labelled(mut s: Shape, text: &str) -> Shape {
+    s.text = Some(text.to_owned());
+    s
+}
+
+/// The Base "Acme" holding the Value Stream Crew "Payments".
+fn acme_with_payments() -> Editor {
+    editor(vec![
+        labelled(shape("A", "base", None, (0.0, 0.0, 416.0, 400.0)), "Acme"),
+        labelled(
+            shape("PA", "crewBar", Some("A"), (20.0, 180.0, 376.0, 44.0)),
+            "Payments",
+        ),
+    ])
+}
+
+/// A command is one undo step › Undo of a set gives back the former kind and label
+#[test]
+fn undo_of_a_set_gives_back_the_former_kind_and_label() {
+    let mut e = acme_with_payments();
+    let before = get(&e, "PA").clone();
+    let o = apply(
+        &mut e,
+        r#"{"op":"set","target":"Payments","label":"Billing","kind":"crewPlatform"}"#,
+    );
+    assert!(o.ok, "{o:?}");
+    assert_eq!(get(&e, "PA").kind.as_str(), "crewPlatform");
+    assert_eq!(e.undo_count(), 1, "one step");
+    undo(&mut e);
+    assert_eq!(
+        get(&e, "PA"),
+        &before,
+        "former label and kind, same id and box"
+    );
+}
+
+/// A command is one undo step › A command that changes nothing adds no step
+#[test]
+fn a_command_that_changes_nothing_adds_no_step() {
+    let mut e = acme_with_payments();
+    guides_off(&mut e);
+    drag(&mut e, (208.0, 40.0), (308.0, 40.0));
+    let moved = e.document().clone();
+    undo(&mut e);
+    let o = apply(
+        &mut e,
+        r#"{"op":"set","target":"Payments","label":"Payments"}"#,
+    );
+    assert!(o.ok, "{o:?}");
+    assert!(o.changed.is_empty(), "{o:?}");
+    assert_eq!(e.undo_count(), 0, "no new step");
+    redo(&mut e);
+    assert_eq!(e.document(), &moved, "the move is done again");
+}
