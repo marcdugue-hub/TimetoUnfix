@@ -1,4 +1,14 @@
-import type { Camera, Document, HistoryCounts, Input, Pt, ShapeDef } from '../core-pkg/board'
+import type {
+	Camera,
+	CommandOutcome,
+	Description,
+	Document,
+	HistoryCounts,
+	Input,
+	KindInfo,
+	Pt,
+	ShapeDef,
+} from '../core-pkg/board'
 import type { BoardGateway, PerfStats } from './board/gateway'
 import type { LaserReadout } from './laser/LaserPointer'
 import type { PresentationReadout } from './presentation/mode'
@@ -72,6 +82,19 @@ export interface E2EHook {
 	 * the view of the screen (not the camera of the editor) and the counts of the highlighter.
 	 */
 	presentation(): PresentationReadout
+	/**
+	 * Applies a command of the command language through the gateway (change `agent-commands`,
+	 * design D14): a JSON text or an object, one recorded input and one undo step, or an error.
+	 */
+	command(json: string | object): Promise<CommandOutcome>
+	/** The document as a tree an agent reads, with the warnings. */
+	describe(): Description
+	/** The document as a short indented text. */
+	describeText(): string
+	/** The vocabulary of the command language. */
+	kinds(): KindInfo[]
+	/** The JSON Schema of the commands, as a text. */
+	commandSchema(): string
 }
 
 declare global {
@@ -147,5 +170,18 @@ export function exposeE2E(
 		reorderPage: (id, index) => c.reorderPage(id, index),
 		switchPage: (id) => c.switchPage(id),
 		presentation,
+		command: () => Promise.reject(new Error('not implemented')),
+		describe: () => {
+			throw new Error('not implemented')
+		},
+		describeText: () => {
+			throw new Error('not implemented')
+		},
+		kinds: () => {
+			throw new Error('not implemented')
+		},
+		commandSchema: () => {
+			throw new Error('not implemented')
+		},
 	}
 }
