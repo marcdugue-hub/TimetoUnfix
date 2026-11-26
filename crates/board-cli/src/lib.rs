@@ -1,7 +1,248 @@
 //! The command line `ttufx` (change `agent-cli`): its subcommands, so that `main` only maps the
-//! result to an exit code.
+//! result to an exit code. Arguments are parsed by hand (design D1): seven subcommands, three
+//! options and `--help`.
 
 use std::io::{Read, Write};
+
+/// The run succeeded.
+pub const OK: i32 = 0;
+/// A command, or the commands, could not be applied.
+pub const COMMAND_ERROR: i32 = 1;
+/// The arguments are not a valid use of `ttufx`.
+pub const USAGE: i32 = 2;
+/// A file could not be read, decoded or written.
+pub const FILE_ERROR: i32 = 3;
+
+/// The help of `ttufx` (`ttufx help`, `ttufx --help`).
+pub const HELP: &str = "\
+ttufx: create, read and change TimeToUnfix documents (.ttufx) with the command language of the
+app, without opening the app.
+
+Usage: ttufx <subcommand> [arguments] [options]
+
+Subcommands:
+  new <file> [--lang fr|en] [--title <t>]   Write a new document of one empty page.
+  apply <file> [<commands.json> | -]        Apply commands, a JSON array or JSON Lines, in order;
+                                            all or nothing: a failing command writes nothing.
+  describe <file>                           Print the document as a tree, with its warnings.
+  kinds                                     Print the kinds of elements of the language.
+  schema                                    Print the JSON Schema of the commands.
+  validate <file>                           Report why a file cannot be opened, or its warnings.
+  version                                   Print the version of the app.
+  help                                      Print this help; `ttufx <subcommand> --help` prints
+                                            the help of a subcommand.
+
+Options:
+  --json   Print exactly one JSON value on the standard output, errors included.
+
+Exit codes:
+  0  success
+  1  a command could not be applied (nothing was written)
+  2  usage error: an unknown subcommand or option, a missing argument
+  3  a file could not be read, decoded or written
+
+A file open in the app may be written: the app reads a file only when it opens it, so the
+window does not see the change until the file is opened again, and saving from that window
+replaces what ttufx wrote.
+";
+
+const NEW: &str = "\
+Usage: ttufx new <file> [--lang fr|en] [--title <t>] [--json]
+
+Writes a new document of one empty page, \"Page 1\", with the default settings of a new document
+of the app. --lang records the language of the document (fr or en), --title its title. An
+existing file is never overwritten (exit 3).
+";
+
+const APPLY: &str = "\
+Usage: ttufx apply <file> [<commands.json> | -] [--json]
+
+Applies the commands of <commands.json>, or of the standard input for - or when it is absent, to
+the document <file>, in order. The commands are a JSON array or JSON Lines (one command per
+non-blank line); `ttufx schema` gives their JSON Schema, and an image may be given by its path
+(`image: {\"path\": \"logo.png\"}`, relative to the commands file). The file is written once,
+when every command succeeded; at the first failing command nothing is written and the file is
+unchanged (exit 1). Each result has the index of its command, from 0, and the ids it created.
+
+A file open in the app may be written: the app does not see the change until the file is opened
+again, and saving from its window replaces what ttufx wrote.
+";
+
+const DESCRIBE: &str = "\
+Usage: ttufx describe <file> [--json]
+
+Prints the document as a tree, page by page, with the warnings on the unFIX norm. Reads only.
+";
+
+const KINDS: &str = "\
+Usage: ttufx kinds [--json]
+
+Prints the kinds of elements of the command language, one line per kind.
+";
+
+const SCHEMA: &str = "\
+Usage: ttufx schema [--json]
+
+Prints the JSON Schema of the commands that `ttufx apply` reads (always JSON).
+";
+
+const VALIDATE: &str = "\
+Usage: ttufx validate <file> [--json]
+
+Reads the file as the app opens it: reports why it cannot be opened (exit 3), or its warnings
+(exit 0, a warning never blocks). Reads only.
+";
+
+const VERSION: &str = "\
+Usage: ttufx version [--json]
+
+Prints the version of the app.
+";
+
+/// A subcommand: its name, its positional arguments (required, at most), the options that take a
+/// value, and its usage.
+struct Spec {
+    name: &'static str,
+    required: usize,
+    max: usize,
+    valued: &'static [&'static str],
+    usage: &'static str,
+}
+
+const SPECS: &[Spec] = &[
+    Spec {
+        name: "new",
+        required: 1,
+        max: 1,
+        valued: &["--lang", "--title"],
+        usage: NEW,
+    },
+    Spec {
+        name: "apply",
+        required: 1,
+        max: 2,
+        valued: &[],
+        usage: APPLY,
+    },
+    Spec {
+        name: "describe",
+        required: 1,
+        max: 1,
+        valued: &[],
+        usage: DESCRIBE,
+    },
+    Spec {
+        name: "kinds",
+        required: 0,
+        max: 0,
+        valued: &[],
+        usage: KINDS,
+    },
+    Spec {
+        name: "schema",
+        required: 0,
+        max: 0,
+        valued: &[],
+        usage: SCHEMA,
+    },
+    Spec {
+        name: "validate",
+        required: 1,
+        max: 1,
+        valued: &[],
+        usage: VALIDATE,
+    },
+    Spec {
+        name: "version",
+        required: 0,
+        max: 0,
+        valued: &[],
+        usage: VERSION,
+    },
+];
+
+/// The arguments of a subcommand, once parsed.
+struct Args {
+    positional: Vec<String>,
+    options: Vec<(&'static str, String)>,
+    json: bool,
+}
+
+impl Args {
+    fn option(&self, name: &str) -> Option<&str> {
+        self.options
+            .iter()
+            .find(|(n, _)| *n == name)
+            .map(|(_, v)| v.as_str())
+    }
+}
+
+/// What the parser found: the help to print, or a subcommand to run.
+enum Parsed {
+    Help(&'static str),
+    Run(&'static Spec, Args),
+}
+
+/// A usage error: its message and the usage to print after it.
+struct Usage {
+    message: String,
+    usage: &'static str,
+}
+
+fn parse(args: &[String]) -> Result<Parsed, Usage> {
+    let Some(first) = args.first() else {
+        return Err(Usage {
+            message: "a subcommand is missing".to_owned(),
+            usage: HELP,
+        });
+    };
+    if matches!(first.as_str(), "help" | "--help" | "-h") {
+        return Ok(Parsed::Help(HELP));
+    }
+    let Some(spec) = SPECS.iter().find(|s| s.name == first) else {
+        return Err(Usage {
+            message: format!("unknown subcommand `{first}`"),
+            usage: HELP,
+        });
+    };
+    let usage = |message: String| Usage {
+        message,
+        usage: spec.usage,
+    };
+    let mut parsed = Args {
+        positional: Vec::new(),
+        options: Vec::new(),
+        json: false,
+    };
+    let mut rest = args[1..].iter();
+    while let Some(arg) = rest.next() {
+        match arg.as_str() {
+            "--help" | "-h" => return Ok(Parsed::Help(spec.usage)),
+            "--json" => parsed.json = true,
+            "-" => parsed.positional.push(arg.clone()),
+            option if option.starts_with('-') => {
+                let Some(name) = spec.valued.iter().find(|n| **n == option) else {
+                    return Err(usage(format!("unknown option `{option}`")));
+                };
+                let Some(value) = rest.next() else {
+                    return Err(usage(format!("the option `{name}` needs a value")));
+                };
+                parsed.options.push((name, value.clone()));
+            }
+            _ => parsed.positional.push(arg.clone()),
+        }
+    }
+    if parsed.positional.len() < spec.required {
+        return Err(usage("the file argument is missing".to_owned()));
+    }
+    if parsed.positional.len() > spec.max {
+        return Err(usage(format!(
+            "unexpected argument `{}`",
+            parsed.positional[spec.max]
+        )));
+    }
+    Ok(Parsed::Run(spec, parsed))
+}
 
 /// Runs `ttufx` with `args` (without the program name) and returns the exit code.
 pub fn run(
@@ -10,6 +251,18 @@ pub fn run(
     stdout: &mut dyn Write,
     stderr: &mut dyn Write,
 ) -> i32 {
-    let _ = (args, stdin, stdout, stderr);
-    todo!()
+    match parse(args) {
+        Ok(Parsed::Help(text)) => {
+            let _ = stdout.write_all(text.as_bytes());
+            OK
+        }
+        Err(Usage { message, usage }) => {
+            let _ = writeln!(stderr, "ttufx: {message}\n\n{usage}");
+            USAGE
+        }
+        Ok(Parsed::Run(spec, args)) => {
+            let _ = (stdin, args.json, args.option("--lang"));
+            todo!("{}", spec.name)
+        }
+    }
 }
