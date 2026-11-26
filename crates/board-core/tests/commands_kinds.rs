@@ -1,0 +1,53 @@
+//! `kinds` (change `agent-commands`, spec `agent-commands`, "Kinds lists the vocabulary of the
+//! definitions table").
+
+use board_core::Definitions;
+use board_core::commands::kinds::kinds;
+
+/// Kinds lists the vocabulary of the definitions table › Kinds lists every kind of the table
+#[test]
+fn kinds_lists_every_kind_of_the_table() {
+    let table: Vec<&str> = Definitions::all().kinds.iter().map(|d| d.key).collect();
+    let listed = kinds();
+    let keys: Vec<&str> = listed.iter().map(|k| k.kind.as_str()).collect();
+    assert_eq!(keys, table, "one entry per row, in the order of the table");
+    for k in &listed {
+        assert!(
+            !k.names.en.is_empty() && !k.names.fr.is_empty(),
+            "{} has its names",
+            k.kind
+        );
+    }
+}
+
+/// Kinds lists the vocabulary of the definitions table › A Crew lists the containers it may be created in
+#[test]
+fn a_crew_lists_the_containers_it_may_be_created_in() {
+    let listed = kinds();
+    let crew = listed
+        .iter()
+        .find(|k| k.kind == "crewPlatform")
+        .expect("crewPlatform");
+    assert!(crew.creatable);
+    assert_eq!((crew.default_size.w, crew.default_size.h), (452.0, 44.0));
+    for parent in [
+        "base",
+        "baseLooselyAligned",
+        "turfHouse",
+        "crewBar",
+        "forumMarket",
+    ] {
+        assert!(
+            crew.parents.iter().any(|p| p == parent),
+            "{parent} in {:?}",
+            crew.parents
+        );
+    }
+    assert!(
+        !crew.parents.iter().any(|p| p == "postIt" || p == "turf"),
+        "{:?}",
+        crew.parents
+    );
+    let post_it = listed.iter().find(|k| k.kind == "postIt").expect("postIt");
+    assert!(!post_it.creatable);
+}

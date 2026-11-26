@@ -10,6 +10,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use tsify::Tsify;
 
 pub mod describe;
+pub mod kinds;
 pub mod outcome;
 pub mod place;
 pub mod target;
