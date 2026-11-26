@@ -393,3 +393,40 @@ fn a_presentation_command_is_one_undo_step() {
     assert_eq!(e.document().settings.transition, before.settings.transition);
     assert_eq!(current(&e), "page-0", "the current page is unchanged");
 }
+
+/// A command is one undo step › A document command is one undo step
+///
+/// The scenario names the transition, which `setDocument` does not take (it belongs to
+/// `setPresentation`): the frame ratio, another setting, stands for it (design.md).
+#[test]
+fn a_document_command_is_one_undo_step() {
+    let mut r = shape("R", "shapeRect", None, (0.0, 0.0, 160.0, 100.0));
+    r.stroke = Some("#336699".to_owned());
+    r.color_refs = Some(board_model::ColorRefs {
+        stroke: Some(2),
+        ..board_model::ColorRefs::default()
+    });
+    let mut e = editor(vec![r]);
+    e.handle(board_core::Input::SetDocumentColors {
+        colors: vec![board_core::DocumentColor {
+            slot: 2,
+            hex: "#336699".to_owned(),
+            name: None,
+        }],
+        t: 0.0,
+    });
+    let before = e.document().clone();
+    let o = apply(
+        &mut e,
+        r##"{"op":"setDocument","title":"Retail","frameRatio":"4:3","colors":[{"slot":2,"hex":"#aa3300"}]}"##,
+    );
+    assert!(o.ok, "{o:?}");
+    assert_eq!(get(&e, "R").stroke.as_deref(), Some("#aa3300"));
+    undo(&mut e);
+    let d = e.document();
+    assert_eq!(d.meta.title, before.meta.title);
+    assert_eq!(d.settings.frame_ratio, before.settings.frame_ratio);
+    assert_eq!(d.document_colors, before.document_colors);
+    assert_eq!(get(&e, "R").stroke.as_deref(), Some("#336699"));
+    assert_eq!(current(&e), "page-0", "the current page is unchanged");
+}
