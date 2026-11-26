@@ -347,6 +347,15 @@ impl History {
         self.push(entry, Some(page));
     }
 
+    /// Records an entry that belongs to no page, whatever it holds: the step of a page command of
+    /// the command language (change `agent-commands-board`, design D14).
+    pub fn record_unpaged(&mut self, entry: Entry) {
+        if entry.is_empty() {
+            return;
+        }
+        self.push(entry, None);
+    }
+
     fn push(&mut self, entry: Entry, page: Option<PageId>) {
         // A step recorded after the user undid below the saved revision clears the redo stack: the
         // saved state is then out of reach for good, and no later depth may claim to be it.

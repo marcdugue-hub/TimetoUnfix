@@ -88,6 +88,10 @@ impl Editor {
             });
             return;
         }
+        if let Some(outcome) = self.run_page_command(&command) {
+            self.command_outcome = Some(outcome);
+            return;
+        }
         let before = self.doc.clone();
         let dirty = self.dirty.clone();
         let order_dirty = self.order_dirty;
@@ -126,13 +130,12 @@ impl Editor {
             }),
             Command::Ungroup { target } => self.command_ungroup(&target),
             Command::Arrange { target, to } => self.command_arrange(&target, to),
-            Command::DeletePage { page } => {
-                resolve_page(&self.doc, &page, "/page").and_then(|_| todo!())
-            }
+            // Handled before the clone (switch and page commands, design D11).
             Command::CreatePage { .. }
-            | Command::SetPage { .. }
             | Command::DuplicatePage { .. }
-            | Command::SwitchPage { .. }
+            | Command::DeletePage { .. }
+            | Command::SwitchPage { .. } => Ok(Vec::new()),
+            Command::SetPage { .. }
             | Command::SetPresentation { .. }
             | Command::SetDocument { .. } => todo!(),
         };
@@ -153,6 +156,117 @@ impl Editor {
             }
         };
         self.command_outcome = Some(outcome);
+    }
+
+    /// The page commands that change the list of pages (change `agent-commands-board`, design
+    /// D11): every member checked before any change, so a failure changes nothing; the bodies of
+    /// the page operations applied, and their operations recorded as one step that belongs to no
+    /// page. `None` for any other command.
+    fn run_page_command(&mut self, command: &Command) -> Option<CommandOutcome> {
+        // The page current before the command, which its undo makes current again while it still
+        // exists (spec `undo-redo`, "Undo of a page created by a command").
+        let previous = self.current_page_id();
+        let result = match command {
+            Command::CreatePage { name, background } => {
+                self.command_create_page(name.as_deref(), background.as_ref())
+            }
+            Command::DuplicatePage { page, name } => {
+                self.command_duplicate_page(page, name.as_deref())
+            }
+            Command::DeletePage { page } => self.command_delete_page(page),
+            _ => return None,
+        };
+        Some(match result {
+            Ok((ops, outcome)) => {
+                if self.page_index(&previous.0).is_some() {
+                    self.history.record_on(Entry { ops }, previous);
+                } else {
+                    self.history.record_unpaged(Entry { ops });
+                }
+                outcome
+            }
+            Err(error) => CommandOutcome::failed(error),
+        })
+    }
+
+    /// `createPage` (design D11): the page appended and current, then its background.
+    fn command_create_page(
+        &mut self,
+        name: Option<&str>,
+        background: Option<&Option<ColorValue>>,
+    ) -> Res<(Vec<Op>, CommandOutcome)> {
+        let color = background
+            .map(|value| self.color_of(value.as_ref(), "/background"))
+            .transpose()?;
+        let mut ops = vec![self.create_page_body(name)];
+        let index = self.doc.current_page;
+        if let Some((hex, slot)) = color
+            && let Some(op) = self.page_background_body(index, hex.as_deref(), slot)
+        {
+            ops.push(op);
+        }
+        Ok((ops, self.page_outcome()))
+    }
+
+    /// `duplicatePage` (design D11): the copy after the page, named `name` or by the template of
+    /// the language of the document, current.
+    fn command_duplicate_page(
+        &mut self,
+        page: &str,
+        name: Option<&str>,
+    ) -> Res<(Vec<Op>, CommandOutcome)> {
+        let id = resolve_page(&self.doc, page, "/page")?;
+        let index = self.page_index(&id).expect("a resolved page");
+        let wanted = name.map_or_else(
+            || {
+                crate::commands::names::page_copy_name(
+                    &self.doc.pages[index].name,
+                    self.doc.language.as_deref(),
+                )
+            },
+            str::to_owned,
+        );
+        let ops = self.duplicate_page_body(index, Some(&wanted));
+        let mut outcome = self.page_outcome();
+        outcome.created = self.doc.shapes.iter().map(|s| s.id.clone()).collect();
+        Ok((ops, outcome))
+    }
+
+    /// `deletePage` (design D11): the page and its shapes; the last page is `lastPage`.
+    fn command_delete_page(&mut self, page: &str) -> Res<(Vec<Op>, CommandOutcome)> {
+        let id = resolve_page(&self.doc, page, "/page")?;
+        if self.doc.pages.len() < 2 {
+            return Err(CommandError::new(
+                ErrorCode::LastPage,
+                &format!("{page} is the only page of the document: a document keeps one page."),
+                "/page",
+            ));
+        }
+        let index = self.page_index(&id).expect("a resolved page");
+        let deleted: Vec<ShapeId> = self
+            .page_content(index)
+            .shapes
+            .iter()
+            .map(|s| s.id.clone())
+            .collect();
+        let ops = vec![self.delete_page_body(index)];
+        let mut outcome = CommandOutcome {
+            ok: true,
+            deleted,
+            page: Some(id),
+            ..CommandOutcome::default()
+        };
+        outcome.changed.clear();
+        Ok((ops, outcome))
+    }
+
+    /// The outcome of a page command that made a page current: that page.
+    fn page_outcome(&self) -> CommandOutcome {
+        CommandOutcome {
+            ok: true,
+            page: Some(self.current_page_id().0),
+            ..CommandOutcome::default()
+        }
     }
 
     /// Records the step of a command that succeeded (design D3): the whole shape list of the current
