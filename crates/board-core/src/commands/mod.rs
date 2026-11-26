@@ -13,6 +13,29 @@ pub mod outcome;
 
 pub use outcome::{Candidate, CommandError, CommandOutcome, ErrorCode};
 
+use board_model::{Family, ShapeDef};
+
+/// The largest width or height a command may give, in document units (design D6).
+pub const MAX_SIDE: f64 = 20_000.0;
+
+/// True when `create` accepts the kind in this version (design D13): not legacy, and of the unFIX
+/// families, or a kind whose size is automatic (the legend) or that shows a picture (the card, the
+/// image). The rule reads the family and the parts of the definition, never the key.
+pub fn creatable(def: &ShapeDef) -> bool {
+    !def.legacy
+        && (matches!(
+            def.family,
+            Family::Base
+                | Family::Turf
+                | Family::Crew
+                | Family::Forum
+                | Family::Person
+                | Family::Annotation
+                | Family::Teaming
+        ) || def.layout.is_some()
+            || def.image.is_some())
+}
+
 /// The JSON Schema of the commands (design D9): hand-written, checked by the tests against every
 /// command they apply.
 pub const COMMAND_SCHEMA: &str = include_str!("../../schema/commands.schema.json");
@@ -148,6 +171,30 @@ pub struct CreateSpec {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub picture: Option<Picture>,
+}
+
+impl CreateSpec {
+    /// The container the element is made in, and the element as a child of it.
+    pub fn split(self) -> (Option<String>, ChildSpec) {
+        let child = ChildSpec {
+            kind: self.kind,
+            label: self.label,
+            text: self.text,
+            format: self.format,
+            at: self.at,
+            size: self.size,
+            marker: self.marker,
+            lead: self.lead,
+            face: self.face,
+            number: self.number,
+            members: self.members,
+            children: self.children,
+            card: self.card,
+            language: self.language,
+            picture: self.picture,
+        };
+        (self.inside, child)
+    }
 }
 
 /// An element of the `children` of a `create`: the members of a `create` but `op` and `in`

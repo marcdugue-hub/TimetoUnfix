@@ -9,8 +9,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 2. Create at the top level (agent-commands: "Create places an element where the rules put it", "Create accepts coordinates and a size")
 
-- [ ] 2.1 Write the failing Rust tests in a new `crates/board-core/tests/commands_create.rs`: `a_base_is_created_at_the_default_size_of_its_kind`, `a_second_base_stands_to_the_right_of_the_first`, `a_kind_outside_the_vocabulary_of_this_version_is_refused`, `a_base_created_with_coordinates_is_where_they_say`, `a_base_created_onto_another_one_is_placed_beside_it` (same place as `create_shape` with that centre), `a_size_under_the_minimum_of_the_kind_is_refused`. Run `cargo test -p board-core --test commands_create`; expected failure: the second Base at the origin, `postIt` created, the size ignored (assertions).
-- [ ] 2.2 Implement design D4 (top level, with and without `at`, the Base placement, the bounds of D6) and `unsupportedKind` with the `creatable` rule of D13. Verify the command of 2.1 and `npm run lint:rust`.
+- [x] 2.1 Write the failing Rust tests in a new `crates/board-core/tests/commands_create.rs`: `a_base_is_created_at_the_default_size_of_its_kind`, `a_second_base_stands_to_the_right_of_the_first`, `a_kind_outside_the_vocabulary_of_this_version_is_refused`, `a_base_created_with_coordinates_is_where_they_say`, `a_base_created_onto_another_one_is_placed_beside_it` (same place as `create_shape` with that centre), `a_size_under_the_minimum_of_the_kind_is_refused`. Run `cargo test -p board-core --test commands_create`; expected failure: the second Base at the origin, `postIt` created, the size ignored (assertions).
+- [x] 2.2 Implement design D4 (top level, with and without `at`, the Base placement, the bounds of D6) and `unsupportedKind` with the `creatable` rule of D13. Verify the command of 2.1 and `npm run lint:rust`.
 
 ## 3. Failure and atomicity (agent-commands: "A failed command changes nothing and says why")
 
