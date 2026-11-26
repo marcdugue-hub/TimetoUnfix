@@ -8,8 +8,9 @@ use std::io::{Read, Write};
 use std::path::Path;
 
 use board_core::Editor;
-use board_core::commands::Command;
+use board_core::commands::{Command, CommandOutcome};
 use board_file::OpenError;
+use serde_json::Value;
 
 /// The run succeeded.
 pub const OK: i32 = 0;
@@ -277,6 +278,7 @@ pub fn run(
                 "version" => version(&args, &mut io),
                 "new" => new(spec, &args, &mut io),
                 "describe" => describe(&args, &mut io),
+                "apply" => apply(&args, &mut io),
                 name => todo!("{name}"),
             }
         }
@@ -288,7 +290,6 @@ pub const VERSION: &str = env!("TTUFX_VERSION");
 
 /// The streams of a run.
 struct Io<'a> {
-    #[allow(dead_code)]
     stdin: &'a mut dyn Read,
     stdout: &'a mut dyn Write,
     stderr: &'a mut dyn Write,
@@ -460,6 +461,157 @@ fn version(args: &Args, io: &mut Io) -> i32 {
         io.json(&serde_json::json!({ "version": VERSION }));
     } else {
         io.out(VERSION);
+    }
+    OK
+}
+
+/// Reads the commands of a run (design D6, step 2): a JSON array when the first non-blank
+/// character is `[`, JSON Lines otherwise.
+fn parse_commands(text: &str) -> Result<Vec<Value>, String> {
+    if text.trim_start().starts_with('[') {
+        return serde_json::from_str(text).map_err(|e| e.to_string());
+    }
+    text.lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| serde_json::from_str(l).map_err(|e| e.to_string()))
+        .collect()
+}
+
+/// The text of a result: `[i] ok created: …; changed: …; deleted: …`, or the error.
+fn result_line(index: usize, outcome: &CommandOutcome) -> String {
+    let ids = |ids: &[board_model::ShapeId]| {
+        ids.iter()
+            .map(|id| id.0.as_str())
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    if let Some(error) = &outcome.error {
+        let code = serde_json::to_value(error.code).expect("a code is JSON");
+        return format!(
+            "[{index}] error {} at {}: {}",
+            code.as_str().unwrap_or_default(),
+            if error.pointer.is_empty() {
+                "/"
+            } else {
+                error.pointer.as_str()
+            },
+            error.message
+        );
+    }
+    let mut parts = Vec::new();
+    for (name, list) in [
+        ("created", &outcome.created),
+        ("changed", &outcome.changed),
+        ("deleted", &outcome.deleted),
+    ] {
+        if !list.is_empty() {
+            parts.push(format!("{name}: {}", ids(list)));
+        }
+    }
+    if let Some(page) = &outcome.page {
+        parts.push(format!("page: {page}"));
+    }
+    if let Some(group) = &outcome.group {
+        parts.push(format!("group: {group}"));
+    }
+    if parts.is_empty() {
+        format!("[{index}] ok")
+    } else {
+        format!("[{index}] ok {}", parts.join("; "))
+    }
+}
+
+/// The JSON of a result: its index, then the outcome of `agent-commands`.
+fn result_json(index: usize, outcome: &CommandOutcome) -> Value {
+    let mut value = serde_json::json!({ "index": index });
+    if let (Some(object), Value::Object(fields)) = (
+        value.as_object_mut(),
+        serde_json::to_value(outcome).expect("an outcome is JSON"),
+    ) {
+        object.extend(fields);
+    }
+    value
+}
+
+/// `ttufx apply` (design D6): reads the file and the commands, applies them in order, writes the
+/// file once.
+fn apply(args: &Args, io: &mut Io) -> i32 {
+    let path = args.positional[0].as_str();
+    let mut editor = match open(path, args, io) {
+        Ok(editor) => editor,
+        Err(code) => return code,
+    };
+    let source = args.positional.get(1).map_or("-", String::as_str);
+    let text = if source == "-" {
+        let mut text = String::new();
+        if let Err(e) = io.stdin.read_to_string(&mut text) {
+            return io.fail(
+                args,
+                FILE_ERROR,
+                "unreadableFile",
+                &format!("cannot read the standard input: {e}"),
+            );
+        }
+        text
+    } else {
+        match std::fs::read_to_string(source) {
+            Ok(text) => text,
+            Err(e) => {
+                return io.fail(
+                    args,
+                    FILE_ERROR,
+                    "unreadableFile",
+                    &format!("cannot read {source}: {e}"),
+                );
+            }
+        }
+    };
+    let values = match parse_commands(&text) {
+        Ok(values) => values,
+        Err(message) => {
+            return io.fail(args, COMMAND_ERROR, "invalidCommand", &message);
+        }
+    };
+    let mut results = Vec::new();
+    for value in values {
+        let outcome = match serde_json::from_value::<Command>(value) {
+            Ok(mut command) => match board_io::prepare_command_images(&mut editor, &mut command) {
+                Ok(_) => editor.apply_command(command),
+                Err(outcome) => outcome,
+            },
+            Err(e) => CommandOutcome::invalid(&e.to_string()),
+        };
+        results.push(outcome);
+    }
+    let written = !results.is_empty();
+    if written {
+        let bytes = match saved(&mut editor, path, args, io) {
+            Ok(bytes) => bytes,
+            Err(code) => return code,
+        };
+        if let Err(code) = write(path, &bytes, args, io) {
+            return code;
+        }
+    }
+    if args.json {
+        let results: Vec<Value> = results
+            .iter()
+            .enumerate()
+            .map(|(i, o)| result_json(i, o))
+            .collect();
+        io.json(&serde_json::json!({
+            "ok": true,
+            "file": path,
+            "written": written,
+            "results": results,
+        }));
+    } else {
+        for (i, outcome) in results.iter().enumerate() {
+            io.out(&result_line(i, outcome));
+        }
+        if written {
+            io.out(&format!("Wrote {path}."));
+        }
     }
     OK
 }
