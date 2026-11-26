@@ -8,7 +8,7 @@ use std::io::{Read, Write};
 use std::path::Path;
 
 use board_core::Editor;
-use board_core::commands::{Command, CommandOutcome};
+use board_core::commands::{Command, CommandError, CommandOutcome, ErrorCode};
 use board_file::OpenError;
 use serde_json::Value;
 
@@ -633,34 +633,48 @@ fn apply(args: &Args, io: &mut Io) -> i32 {
             }
         }
     };
-    // Step 2 and 3: every command is read before any is applied.
-    let commands: Result<Vec<Command>, (usize, String)> =
-        parse_commands(&text).and_then(|values| {
-            values
-                .into_iter()
-                .enumerate()
-                .map(|(i, value)| {
-                    serde_json::from_value::<Command>(value).map_err(|e| (i, e.to_string()))
-                })
-                .collect()
-        });
-    // Step 4: in order, stopping at the first failure.
-    let mut results = Vec::new();
+    // Steps 2 and 3: every command is read and prepared before any is applied.
+    let folder = if source == "-" {
+        Path::new(".")
+    } else {
+        Path::new(source)
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new("."))
+    };
     let mut failed = None;
-    match commands {
+    let mut commands = Vec::new();
+    match parse_commands(&text) {
         Err((i, message)) => failed = Some((i, CommandOutcome::invalid(&message))),
-        Ok(commands) => {
-            for (i, mut command) in commands.into_iter().enumerate() {
-                let outcome = match board_io::prepare_command_images(&mut editor, &mut command) {
-                    Ok(_) => editor.apply_command(command),
-                    Err(outcome) => outcome,
-                };
-                if !outcome.ok {
-                    failed = Some((i, outcome));
+        Ok(values) => {
+            for (i, mut value) in values.into_iter().enumerate() {
+                if let Err(error) = read_image_paths(&mut value, folder) {
+                    failed = Some((i, CommandOutcome::failed(error)));
                     break;
                 }
-                results.push(outcome);
+                match serde_json::from_value::<Command>(value) {
+                    Ok(command) => commands.push(command),
+                    Err(e) => {
+                        failed = Some((i, CommandOutcome::invalid(&e.to_string())));
+                        break;
+                    }
+                }
             }
+        }
+    }
+    // Step 4: in order, stopping at the first failure.
+    let mut results = Vec::new();
+    if failed.is_none() {
+        for (i, mut command) in commands.into_iter().enumerate() {
+            let outcome = match board_io::prepare_command_images(&mut editor, &mut command) {
+                Ok(_) => editor.apply_command(command),
+                Err(outcome) => outcome,
+            };
+            if !outcome.ok {
+                failed = Some((i, outcome));
+                break;
+            }
+            results.push(outcome);
         }
     }
     if let Some((index, outcome)) = failed {
@@ -746,4 +760,59 @@ fn report_failure(
         "{text}\nNothing was written; {path} is unchanged."
     );
     COMMAND_ERROR
+}
+
+/// Images by path (design D7): in a `create` and its `children`, or in the `items` of a
+/// `createMany` and their `children`, an `image` that gives a `path` is read from `folder` (an
+/// absolute path as given) and rewritten as the `{name, data}` of the language, so that its bytes
+/// go through the shared step of the page. The name is the file name by default.
+fn read_image_paths(command: &mut Value, folder: &Path) -> Result<(), CommandError> {
+    match command.get("op").and_then(Value::as_str) {
+        Some("create") => read_element_paths(command, "", folder),
+        Some("createMany") => match command.get_mut("items").and_then(Value::as_array_mut) {
+            Some(items) => items
+                .iter_mut()
+                .enumerate()
+                .try_for_each(|(k, item)| read_element_paths(item, &format!("/items/{k}"), folder)),
+            None => Ok(()),
+        },
+        _ => Ok(()),
+    }
+}
+
+fn read_element_paths(
+    element: &mut Value,
+    pointer: &str,
+    folder: &Path,
+) -> Result<(), CommandError> {
+    if let Some(image) = element.get_mut("image").and_then(Value::as_object_mut)
+        && let Some(path) = image.get("path").and_then(Value::as_str).map(str::to_owned)
+    {
+        let file = folder.join(&path);
+        let bytes = std::fs::read(&file).map_err(|e| {
+            CommandError::new(
+                ErrorCode::InvalidValue,
+                &format!("Cannot read the image {path} ({}): {e}.", file.display()),
+                &format!("{pointer}/image/path"),
+            )
+        })?;
+        let name = match image.get("name").and_then(Value::as_str) {
+            Some(name) => name.to_owned(),
+            None => Path::new(&path)
+                .file_name()
+                .map_or_else(|| path.clone(), |n| n.to_string_lossy().into_owned()),
+        };
+        image.remove("path");
+        image.insert("name".to_owned(), Value::String(name));
+        image.insert(
+            "data".to_owned(),
+            Value::String(board_io::encode_base64(&bytes)),
+        );
+    }
+    if let Some(children) = element.get_mut("children").and_then(Value::as_array_mut) {
+        for (i, child) in children.iter_mut().enumerate() {
+            read_element_paths(child, &format!("{pointer}/children/{i}"), folder)?;
+        }
+    }
+    Ok(())
 }
