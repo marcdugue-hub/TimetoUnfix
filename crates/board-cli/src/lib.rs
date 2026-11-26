@@ -281,6 +281,7 @@ pub fn run(
                 "apply" => apply(&args, &mut io),
                 "kinds" => kinds(&args, &mut io),
                 "schema" => schema(&mut io),
+                "validate" => validate(&args, &mut io),
                 name => todo!("{name}"),
             }
         }
@@ -317,7 +318,7 @@ impl Io<'_> {
                 "error": { "code": code, "message": message }
             }));
         } else {
-            let _ = writeln!(self.stderr, "ttufx: {message}");
+            let _ = writeln!(self.stderr, "ttufx: {message} ({code})");
         }
         exit
     }
@@ -884,5 +885,24 @@ pub fn command_schema() -> Value {
 fn schema(io: &mut Io) -> i32 {
     let text = serde_json::to_string_pretty(&command_schema()).expect("the schema is JSON");
     io.out(&text);
+    OK
+}
+
+/// `ttufx validate` (design D10): the answer of the app's check, then the warnings. Reads only.
+fn validate(args: &Args, io: &mut Io) -> i32 {
+    let path = args.positional[0].as_str();
+    let editor = match open(path, args, io) {
+        Ok(editor) => editor,
+        Err(code) => return code,
+    };
+    let warnings = editor.describe().warnings;
+    if args.json {
+        io.json(&serde_json::json!({ "ok": true, "file": path, "warnings": warnings }));
+    } else {
+        io.out(&format!("ok: {path} opens in the app"));
+        for w in &warnings {
+            io.out(&format!("  {} {}: {}", w.code, w.ids.join(" "), w.message));
+        }
+    }
     OK
 }

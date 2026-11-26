@@ -64,8 +64,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 12. Validate (agent-cli: "Validate reports what is wrong with a file")
 
-- [ ] 12.1 Write the failing Rust tests in a new `crates/board-cli/tests/validate.rs`: `a_valid_file_is_reported_with_its_warnings` (exit 0, one `orphan`, bytes unchanged), `a_file_that_is_not_a_document_is_refused` (text in `notes.ttufx`: exit 3, `invalidFile`), `a_file_of_a_newer_format_is_refused` (the manifest rewritten with `formatVersion` one above the known one, with the `zip` dev-dependency: exit 3, `fileFormatTooNew`). Run `bash scripts/cargo.sh test -p board-cli --test validate`; expected failure: the panic of the `todo!()` of `validate`.
-- [ ] 12.2 Implement `validate` (design D10). Verify the command of 12.1.
+- [x] 12.1 Write the failing Rust tests in a new `crates/board-cli/tests/validate.rs`: `a_valid_file_is_reported_with_its_warnings` (exit 0, one `orphan`, bytes unchanged), `a_file_that_is_not_a_document_is_refused` (text in `notes.ttufx`: exit 3, `invalidFile`), `a_file_of_a_newer_format_is_refused` (the manifest rewritten with `formatVersion` one above the known one, with the `zip` dev-dependency: exit 3, `fileFormatTooNew`). Run `bash scripts/cargo.sh test -p board-cli --test validate`; expected failure: the panic of the `todo!()` of `validate`.
+- [x] 12.2 Implement `validate` (design D10). Verify the command of 12.1.
 
 ## 13. JSON outputs together (agent-cli: "The command line has documented exit codes and a JSON output": "Every JSON output parses")
 
