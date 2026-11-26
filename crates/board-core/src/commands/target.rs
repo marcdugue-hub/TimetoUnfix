@@ -13,7 +13,16 @@ const MAX_NEAR: usize = 10;
 /// concatenated and the paragraphs joined by one space, trimmed, every run of white space read as
 /// one space. `None` for a shape with no text.
 pub fn label(shape: &Shape) -> Option<String> {
-    let text = shape.text.as_deref()?;
+    // The label of a frame is its name (change `agent-commands-board`, design D15).
+    let Some(text) = shape.text.as_deref() else {
+        let name = shape
+            .name
+            .as_deref()?
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        return (!name.is_empty()).then_some(name);
+    };
     let plain = richtext::read(text)
         .paragraphs
         .iter()
@@ -140,6 +149,55 @@ pub fn resolve(doc: &Document, reference: &str, pointer: &str) -> Result<ShapeId
                 pointer,
             );
             error.candidates = candidates;
+            Err(error)
+        }
+    }
+}
+
+/// The page a page command names (change `agent-commands-board`, design D11): the page of that
+/// id, otherwise the pages whose name matches as a label does. None is `notFound` with every page
+/// as a candidate, several `ambiguous` with the matches. Returns the id of the page.
+pub fn resolve_page(
+    doc: &Document,
+    reference: &str,
+    pointer: &str,
+) -> Result<String, CommandError> {
+    if let Some(p) = doc.pages.iter().find(|p| p.id.0 == reference) {
+        return Ok(p.id.0.clone());
+    }
+    let wanted = key(reference);
+    let as_candidate = |p: &board_model::Page| Candidate {
+        id: p.id.0.clone(),
+        path: p.name.clone(),
+    };
+    let found: Vec<&board_model::Page> = doc
+        .pages
+        .iter()
+        .filter(|p| key(&p.name) == wanted)
+        .collect();
+    match found.as_slice() {
+        [one] => Ok(one.id.0.clone()),
+        [] => {
+            let mut error = CommandError::new(
+                ErrorCode::NotFound,
+                &format!(
+                    "{reference} matches no page; name a page by its id or its name (describe lists them)."
+                ),
+                pointer,
+            );
+            error.candidates = doc.pages.iter().map(as_candidate).collect();
+            Err(error)
+        }
+        several => {
+            let mut error = CommandError::new(
+                ErrorCode::Ambiguous,
+                &format!(
+                    "{reference} matches {} pages; name one by its id.",
+                    several.len()
+                ),
+                pointer,
+            );
+            error.candidates = several.iter().map(|p| as_candidate(p)).collect();
             Err(error)
         }
     }

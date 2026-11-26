@@ -28,15 +28,24 @@ impl Editor {
             None => Vec::new(),
         };
         if let Some(sizes) = text_sizes {
-            let after = clamped(sizes);
-            let before = self.doc.settings.text_sizes;
-            if after != before {
-                self.doc.settings.text_sizes = after;
-                ops.push(Op::TextSizes { before, after });
-                ops.extend(self.follow_heights(&before, &after, heights));
-            }
+            ops.extend(self.text_sizes_ops(sizes, heights));
         }
         self.history.record(Entry { ops });
+    }
+
+    /// The body of the text sizes of an Apply with no entry (shared with the command language,
+    /// change `agent-commands-board`, design D13): the sizes written, and their operation and
+    /// those of the heights that follow them; none when the sizes do not change.
+    pub(super) fn text_sizes_ops(&mut self, sizes: TextSizes, heights: &[TextHeight]) -> Vec<Op> {
+        let after = clamped(sizes);
+        let before = self.doc.settings.text_sizes;
+        if after == before {
+            return Vec::new();
+        }
+        self.doc.settings.text_sizes = after;
+        let mut ops = vec![Op::TextSizes { before, after }];
+        ops.extend(self.follow_heights(&before, &after, heights));
+        ops
     }
 
     /// The heights of the elements that follow a changed family, by the height rule of

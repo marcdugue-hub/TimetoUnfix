@@ -148,3 +148,14 @@ pub fn names(name_key: &str) -> Option<(&'static str, &'static str)> {
         .find(|(key, _, _)| *key == name_key)
         .map(|(_, en, fr)| (*en, *fr))
 }
+
+/// The name of the copy of a page, in the language of the document (change `agent-commands-board`,
+/// design D11): the template `pages.copyName` of the dictionaries, English when none is chosen.
+pub fn page_copy_name(name: &str, language: Option<&str>) -> String {
+    let template = if language == Some("fr") {
+        "{name} (copie)"
+    } else {
+        "{name} copy"
+    };
+    template.replace("{name}", name)
+}

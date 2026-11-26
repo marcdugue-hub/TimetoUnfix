@@ -74,6 +74,7 @@ fn the_json_form_holds_the_tree() {
 fn the_text_form_is_indented() {
     let e = editor(sample());
     let expected = "\
+Document ratio=16:9 transition=animated
 Page 1 \"Page 1\" (current)
   A base \"Acme\" 0,0 416x400
     PA crewPlatform \"Payments\" 20,180 376x44
@@ -199,5 +200,150 @@ fn a_diagram_that_keeps_the_norm_has_no_warning() {
         e.describe().warnings.is_empty(),
         "{:?}",
         e.describe().warnings
+    );
+}
+
+/// Describe gives the document as a tree › Frames are described with their slide number
+#[test]
+fn frames_are_described_with_their_slide_number() {
+    let frame = |id: &str, name: &str, x: f64| {
+        let mut f = shape(id, "frame", None, (x, 0.0, 1280.0, 720.0));
+        f.name = Some(name.to_owned());
+        f
+    };
+    let mut e = Editor::new();
+    e.seed(board_core::Document {
+        shapes: vec![frame("FA", "A", 0.0), frame("FB", "B", 1320.0)],
+        pages: vec![
+            page("page-0", "Page 1", Vec::new()),
+            page("page-5", "Page 2", vec![frame("FC", "C", 0.0)]),
+        ],
+        presentation: ["FC", "FA", "FB"]
+            .iter()
+            .map(|i| board_core::ShapeId::new(i))
+            .collect(),
+        next_id: 6,
+        ..board_core::Document::default()
+    });
+    let d = e.describe();
+    let slide = |page: usize, id: &str| {
+        d.pages[page]
+            .elements
+            .iter()
+            .find(|el| el.id == id)
+            .and_then(|el| el.slide)
+    };
+    assert_eq!(
+        (slide(0, "FA"), slide(0, "FB"), slide(1, "FC")),
+        (Some(2), Some(3), Some(1))
+    );
+    assert_eq!(d.document.presentation, vec!["FC", "FA", "FB"]);
+    let text = e.describe_text();
+    let line = text
+        .lines()
+        .find(|l| l.contains("FA frame"))
+        .expect("the line of A");
+    assert!(line.contains("\"A\"") && line.contains("slide=2"), "{line}");
+}
+
+/// Describe gives the document as a tree › Connectors are described with their ends
+#[test]
+fn connectors_are_described_with_their_ends() {
+    let mut e = editor(Vec::new());
+    let o = common::commands::apply(
+        &mut e,
+        r#"{"op":"create","kind":"base","label":"Acme","children":[{"kind":"crewBar","label":"Checkout"},{"kind":"crewPlatform","label":"Payments"}]}"#,
+    );
+    assert!(o.ok, "{o:?}");
+    let o = common::commands::apply(
+        &mut e,
+        r#"{"op":"create","kind":"connector","from":"Checkout","fromAnchor":"bottom","to":"Payments","toAnchor":"top","label":"pays"}"#,
+    );
+    assert!(o.ok, "{o:?}");
+    let id = o.created[0].0.clone();
+    let find = |kind: &str| {
+        e.document()
+            .shapes
+            .iter()
+            .find(|s| s.kind.as_str() == kind)
+            .map(|s| s.id.0.clone())
+            .expect(kind)
+    };
+    let (checkout, payments) = (find("crewBar"), find("crewPlatform"));
+    let d = e.describe();
+    let c = d.pages[0]
+        .elements
+        .iter()
+        .find(|el| el.id == id)
+        .expect("the connector");
+    assert_eq!(c.label.as_deref(), Some("pays"));
+    assert_eq!(c.route.as_deref(), Some("elbow"));
+    let from = c.from.as_ref().expect("from");
+    let to = c.to.as_ref().expect("to");
+    assert_eq!(
+        (from.id.as_deref(), from.anchor.as_deref()),
+        (Some(checkout.as_str()), Some("bottom"))
+    );
+    assert_eq!(
+        (to.id.as_deref(), to.anchor.as_deref()),
+        (Some(payments.as_str()), Some("top"))
+    );
+    assert!(from.x.is_finite() && to.y.is_finite());
+}
+
+/// Describe gives the document as a tree › Pages are described with their background
+#[test]
+fn pages_are_described_with_their_background() {
+    let mut second = page("page-5", "Page 2", Vec::new());
+    second.background = Some("#d6edfe".to_owned());
+    second.background_ref = Some(2);
+    let mut e = paged_editor(Vec::new(), vec![second], 6);
+    e.handle(board_core::Input::SetDocumentColors {
+        colors: vec![board_core::DocumentColor {
+            slot: 2,
+            hex: "#d6edfe".to_owned(),
+            name: None,
+        }],
+        t: 0.0,
+    });
+    let d = e.describe();
+    assert_eq!(d.pages[0].background, None);
+    let b = d.pages[1].background.as_ref().expect("a background");
+    assert_eq!((b.hex.as_str(), b.slot), ("#d6edfe", Some(2)));
+}
+
+/// Describe gives the document as a tree › The document is described with its properties
+#[test]
+fn the_document_is_described_with_its_properties() {
+    let mut e = editor(Vec::new());
+    let o = common::commands::apply(
+        &mut e,
+        r##"{"op":"setDocument","title":"Retail","author":"Ana","language":"fr","frameRatio":"4:3","colors":[{"slot":1,"hex":"#336699","name":"Brand"}],"textSizes":{"postIt":24}}"##,
+    );
+    assert!(o.ok, "{o:?}");
+    let o = common::commands::apply(&mut e, r#"{"op":"setPresentation","transition":"cut"}"#);
+    assert!(o.ok, "{o:?}");
+    let d = e.describe().document;
+    assert_eq!(d.title.as_deref(), Some("Retail"));
+    assert_eq!(d.author.as_deref(), Some("Ana"));
+    assert_eq!(d.language.as_deref(), Some("fr"));
+    assert_eq!(d.frame_ratio, "4:3");
+    assert_eq!(d.transition, "cut");
+    assert_eq!(d.colors.len(), 1);
+    assert_eq!(
+        (
+            d.colors[0].slot,
+            d.colors[0].hex.as_str(),
+            d.colors[0].name.as_deref()
+        ),
+        (1, "#336699", Some("Brand"))
+    );
+    assert_eq!(
+        d.text_sizes
+            .iter()
+            .map(|(k, v)| (k.as_str(), *v))
+            .collect::<Vec<_>>(),
+        vec![("postIt", 24)],
+        "the sizes of the other families are absent"
     );
 }

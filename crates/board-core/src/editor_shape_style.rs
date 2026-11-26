@@ -59,15 +59,8 @@ impl Editor {
         if preview && self.style_preview.is_none() {
             self.style_preview = Some(targets.iter().map(|(s, _)| s.clone()).collect());
         }
-        for (before, def) in &targets {
-            let mut after = before.clone();
-            apply(&mut after, def, &change, slot);
-            if after != *before {
-                if let Some(slot) = self.doc.find_mut(&after.id) {
-                    *slot = after.clone();
-                }
-                self.dirty.insert(after.id);
-            }
+        for (before, _) in &targets {
+            self.shape_style_of(&before.id, &change, slot);
         }
         if preview {
             return;
@@ -77,6 +70,31 @@ impl Editor {
             .take()
             .unwrap_or_else(|| targets.into_iter().map(|(s, _)| s).collect());
         self.record_style(before);
+    }
+
+    /// One choice of the bar applied to the free shape `id` with no entry: the body of the bar for
+    /// one shape, shared with the command language (change `agent-commands-board`, design D5).
+    /// Nothing for a shape that is not a free shape.
+    pub(super) fn shape_style_of(
+        &mut self,
+        id: &board_model::ShapeId,
+        change: &StyleChange,
+        slot: Option<u8>,
+    ) {
+        let Some(before) = self.doc.find(id).cloned() else {
+            return;
+        };
+        let Some(def) = definition(&before.kind).filter(|d| d.draw.is_some()) else {
+            return;
+        };
+        let mut after = before.clone();
+        apply(&mut after, def, change, slot);
+        if after != before {
+            if let Some(slot) = self.doc.find_mut(&after.id) {
+                *slot = after.clone();
+            }
+            self.dirty.insert(after.id);
+        }
     }
 
     /// Records the pending preview of the slider as one entry, if one runs.

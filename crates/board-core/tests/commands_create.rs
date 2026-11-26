@@ -50,7 +50,7 @@ fn a_second_base_stands_to_the_right_of_the_first() {
 #[test]
 fn a_kind_outside_the_vocabulary_of_this_version_is_refused() {
     let mut e = editor(Vec::new());
-    let o = apply(&mut e, r#"{"op":"create","kind":"postIt"}"#);
+    let o = apply(&mut e, r#"{"op":"create","kind":"turf"}"#);
     assert!(!o.ok);
     let error = o.error.expect("an error");
     assert_eq!(error.code, ErrorCode::UnsupportedKind);
@@ -61,6 +61,7 @@ fn a_kind_outside_the_vocabulary_of_this_version_is_refused() {
         "avatar",
         "legend",
         "card",
+        "postIt",
     ] {
         assert!(
             error.message.contains(accepted),

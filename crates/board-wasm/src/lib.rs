@@ -101,6 +101,21 @@ pub struct LegendRows {
     pub rows: Vec<LegendRow>,
 }
 
+/// A command whose images were taken in (change `agent-commands-board`, design D9): the command
+/// to send, with its pictures in place of its bytes, and the assets added fresh; or the outcome
+/// of a refusal, which added nothing.
+#[derive(Debug, Clone, PartialEq, Serialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct PreparedCommand {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub command: Option<board_core::commands::Command>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub outcome: Option<board_core::commands::CommandOutcome>,
+    pub fresh: Vec<String>,
+}
+
 /// The vocabulary of the command language (change `agent-commands`, design D13).
 #[derive(Debug, Clone, PartialEq, Serialize, Tsify)]
 #[serde(rename_all = "camelCase")]
@@ -317,6 +332,28 @@ impl Board {
             Err(e) => ImageResult::Error(e.into()),
         };
         Ok(result.into_ts()?)
+    }
+
+    /// Takes in the image bytes of a command before it is sent (change `agent-commands-board`,
+    /// design D9): see `file::prepare_command_images`.
+    pub fn prepare_command(
+        &mut self,
+        command: Ts<board_core::commands::Command>,
+    ) -> Result<Ts<PreparedCommand>, JsError> {
+        let mut command = command.to_rust()?;
+        let prepared = match file::prepare_command_images(&mut self.editor, &mut command) {
+            Ok(fresh) => PreparedCommand {
+                command: Some(command),
+                outcome: None,
+                fresh,
+            },
+            Err(outcome) => PreparedCommand {
+                command: None,
+                outcome: Some(outcome),
+                fresh: Vec::new(),
+            },
+        };
+        Ok(prepared.into_ts()?)
     }
 
     /// Forgets an asset that no shape uses (a refused image, see `prepare_image`). An asset a shape

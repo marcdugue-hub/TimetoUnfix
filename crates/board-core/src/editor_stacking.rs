@@ -56,7 +56,7 @@ impl Editor {
     /// Moves the shapes of `order` one at a time so that they follow one another from `start`,
     /// and returns one `Reorder` for each move, each valid at the moment it is applied, so that
     /// undo, which applies them in reverse, gives back the exact order.
-    fn move_into(&mut self, start: usize, order: &[ShapeId]) -> Vec<Op> {
+    pub(super) fn move_into(&mut self, start: usize, order: &[ShapeId]) -> Vec<Op> {
         let mut ops = Vec::new();
         for (k, id) in order.iter().enumerate() {
             let to = start + k;

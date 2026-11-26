@@ -63,6 +63,12 @@ pub enum Op {
     /// The text sizes of the document changed from `before` to `after` (change
     /// `text-size-defaults`, design D3). An entry that holds it belongs to no page.
     TextSizes { before: TextSizes, after: TextSizes },
+    /// The properties and the settings of the document a command set (change
+    /// `agent-commands-board`, design D13). An entry that holds it belongs to no page.
+    DocumentSettings {
+        before: Box<DocumentSettings>,
+        after: Box<DocumentSettings>,
+    },
     /// A shape of the page `page` changed from `before` to `after` (design D3): applied to that
     /// page whether it is current or parked, so that the entry needs no switch of page.
     PageShape {
@@ -114,6 +120,7 @@ impl Op {
             | Op::Slides { .. }
             | Op::DocumentColors { .. }
             | Op::TextSizes { .. }
+            | Op::DocumentSettings { .. }
             | Op::PageShape { .. }
             | Op::PageBackground { .. }
             | Op::PageShapes { .. }
@@ -168,6 +175,10 @@ impl Op {
             (Op::DocumentColors { before, after }, forward) => {
                 doc.document_colors = if forward { after } else { before }.clone();
             }
+            (Op::DocumentSettings { before, after }, forward) => {
+                let state = if forward { after } else { before };
+                state.write(doc);
+            }
             (Op::TextSizes { before, after }, forward) => {
                 doc.settings.text_sizes = if forward { *after } else { *before };
             }
@@ -213,6 +224,43 @@ impl Op {
                 _,
             ) => {}
         }
+    }
+}
+
+/// The properties and settings of a document that a `setDocument` or a `setPresentation` sets
+/// (change `agent-commands-board`, design D13): settings outside the history for the dialog, one
+/// step for a command.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct DocumentSettings {
+    pub title: Option<String>,
+    pub author: Option<String>,
+    pub description: Option<String>,
+    pub language: Option<String>,
+    pub frame_ratio: board_model::FrameRatio,
+    pub transition: board_model::Transition,
+}
+
+impl DocumentSettings {
+    /// The properties and settings `doc` holds.
+    pub fn of(doc: &Document) -> Self {
+        Self {
+            title: doc.meta.title.clone(),
+            author: doc.meta.author.clone(),
+            description: doc.description.clone(),
+            language: doc.language.clone(),
+            frame_ratio: doc.settings.frame_ratio,
+            transition: doc.settings.transition,
+        }
+    }
+
+    /// Writes them into `doc`.
+    pub fn write(&self, doc: &mut Document) {
+        doc.meta.title.clone_from(&self.title);
+        doc.meta.author.clone_from(&self.author);
+        doc.description.clone_from(&self.description);
+        doc.language.clone_from(&self.language);
+        doc.settings.frame_ratio = self.frame_ratio;
+        doc.settings.transition = self.transition;
     }
 }
 
@@ -324,10 +372,12 @@ impl History {
         // The Apply of the document colours belongs to no page either: it edits the shapes of every
         // page by page-addressed operations (document-colors, design D3).
         // The text sizes of the document too (change `text-size-defaults`, design D3).
-        let colors = entry
-            .ops
-            .iter()
-            .any(|op| matches!(op, Op::DocumentColors { .. } | Op::TextSizes { .. }));
+        let colors = entry.ops.iter().any(|op| {
+            matches!(
+                op,
+                Op::DocumentColors { .. } | Op::TextSizes { .. } | Op::DocumentSettings { .. }
+            )
+        });
         let page = (!colors
             && entry
                 .ops
@@ -345,6 +395,15 @@ impl History {
             return;
         }
         self.push(entry, Some(page));
+    }
+
+    /// Records an entry that belongs to no page, whatever it holds: the step of a page command of
+    /// the command language (change `agent-commands-board`, design D14).
+    pub fn record_unpaged(&mut self, entry: Entry) {
+        if entry.is_empty() {
+            return;
+        }
+        self.push(entry, None);
     }
 
     fn push(&mut self, entry: Entry, page: Option<PageId>) {

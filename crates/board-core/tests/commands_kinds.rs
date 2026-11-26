@@ -49,5 +49,55 @@ fn a_crew_lists_the_containers_it_may_be_created_in() {
         crew.parents
     );
     let post_it = listed.iter().find(|k| k.kind == "postIt").expect("postIt");
-    assert!(!post_it.creatable);
+    assert!(post_it.creatable);
+    let turf = listed.iter().find(|k| k.kind == "turf").expect("turf");
+    assert!(turf.legacy && !turf.creatable);
+}
+
+/// Kinds lists the vocabulary of the definitions table › Every kind that is not legacy is accepted
+#[test]
+fn every_kind_that_is_not_legacy_is_accepted() {
+    let listed = kinds();
+    for k in &listed {
+        assert_eq!(k.creatable, !k.legacy, "{}", k.kind);
+    }
+    let connector = listed
+        .iter()
+        .find(|k| k.kind == "connector")
+        .expect("connector");
+    for member in ["from", "to", "route", "startHead", "endHead"] {
+        assert!(
+            connector.members.iter().any(|m| m == member),
+            "{member} in {:?}",
+            connector.members
+        );
+    }
+}
+
+/// Kinds lists the vocabulary of the definitions table › The palette of the Post-it is that of the interface
+#[test]
+fn the_palette_of_the_post_it_is_that_of_the_interface() {
+    let listed = kinds();
+    let post_it = listed.iter().find(|k| k.kind == "postIt").expect("postIt");
+    let palette: Vec<(&str, Option<&str>)> = post_it
+        .palette
+        .iter()
+        .map(|c| (c.name.as_str(), c.hex.as_deref()))
+        .collect();
+    assert_eq!(
+        palette,
+        vec![
+            ("yellow", None),
+            ("pink", Some("#ffd1dc")),
+            ("green", Some("#c7e9b8")),
+            ("blue", Some("#bfdcf5")),
+            ("orange", Some("#ffd8a8")),
+            ("grey", Some("#dcdcdc")),
+        ]
+    );
+    let crew = listed
+        .iter()
+        .find(|k| k.kind == "crewPlatform")
+        .expect("crewPlatform");
+    assert!(crew.palette.is_empty(), "a Crew has no palette");
 }

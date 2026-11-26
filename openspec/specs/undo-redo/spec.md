@@ -123,8 +123,10 @@ not a change to its shapes: it SHALL leave the undo stack and the redo stack as 
 SHALL still revert the last change to the shapes whatever language the document now records. Writing
 the properties SHALL leave the undo stack and the redo stack as they are, so that undo still reverts
 the last change to the shapes whatever the dialog wrote. Undo SHALL revert the last change to the
-shapes, whatever the user selected, viewed or armed since.
-
+shapes, whatever the user selected, viewed or armed since. A command of `agent-commands` that sets a
+property, the language, the frame ratio or the transition of the document is the other exception: it
+is part of the one undo step of that command (see "A command is one undo step"), while the same
+change made with the controls of the interface stays outside the history.
 
 #### Scenario: Selection changes are skipped
 - **WHEN** the user drags a Base, then clicks another Base, then clicks empty canvas, and presses undo once
@@ -1245,7 +1247,7 @@ The system SHALL record one undo step for each Apply of the Properties dialog th
 
 ### Requirement: A command is one undo step
 
-The system SHALL record one undo step for each command of `agent-commands` that changed the document, whatever the number of elements it created, changed or deleted, the growth of its texts by the page included. Undo SHALL give back the exact document from before the command and redo the exact document from after it, with the same ids and places in the paint order, without applying any rule again. A command SHALL not change the selection, except that a deleted element leaves it.
+The system SHALL record one undo step for each command of `agent-commands` that changed the document, whatever the number of elements it created, changed or deleted, the growth of its texts by the page included: a `createMany` of any number of items, a page command, a presentation command and a document command alike, the properties, the language, the frame ratio, the transition, the document colours and the text sizes it sets included. Undo SHALL give back the exact document from before the command and redo the exact document from after it, with the same ids and places in the paint order, without applying any rule again. A command SHALL not change the selection, except that a deleted element leaves it. A step of a page command follows the rules of "Creating, renaming, deleting, duplicating and reordering a page are undo steps" and, for a background, of "Changing the background color of a page is one undo step"; a step of a presentation or document command belongs to no page and switches none. `switchPage` changes no document and SHALL be no step, as "Switching the current page is not an undo step" says.
 
 #### Scenario: Undo removes a whole created subtree
 - **WHEN** a command creates a Base with two Crews holding three avatars each, and undo is pressed once
@@ -1286,3 +1288,27 @@ The system SHALL record one undo step for each command of `agent-commands` that 
 #### Scenario: A command marks the document as modified
 - **WHEN** a command creates a Base in a document that is not modified
 - **THEN** the document is modified, and one undo makes it unmodified again
+
+#### Scenario: A layout of many elements is one undo step
+- **WHEN** a `createMany` creates twelve Post-its in a frame and undo is pressed once
+- **THEN** the twelve Post-its are gone, the frame remains, and the history holds no other step for the command
+
+#### Scenario: A page command is one undo step
+- **WHEN** the second page "Ideas" is renamed "Board", moved to the front and given a background by one `setPage`, and undo is pressed once
+- **THEN** the page is named "Ideas" again, is the second page and has its former background, and one redo gives back all three changes
+
+#### Scenario: Undo of a page created by a command
+- **WHEN** a `createPage` adds the page "Ideas", which becomes current, and undo is pressed once
+- **THEN** the document holds its former pages, and the page that was current before the command is current again
+
+#### Scenario: A document command is one undo step
+- **WHEN** a `setDocument` sets the title "Retail", the transition `cut` and slot 2 of the colours, which a rectangle's stroke refers to, and undo is pressed once
+- **THEN** the title, the transition, the slot and the stroke of the rectangle are all as they were before the command, and the current page is unchanged
+
+#### Scenario: A presentation command is one undo step
+- **WHEN** a `setPresentation` changes the order of three slides and the transition, and undo is pressed once
+- **THEN** the order and the transition are as they were before, and the current page is unchanged
+
+#### Scenario: Switching the page by a command is no step
+- **WHEN** a Base is moved on the first page, a `switchPage` makes the second page current, and undo is pressed once
+- **THEN** the first page is current again with the Base back at its former place, the switch having added no step

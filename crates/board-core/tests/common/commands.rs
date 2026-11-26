@@ -69,3 +69,15 @@ pub fn plain(e: &Editor, id: &str) -> String {
 pub fn id(outcome: &CommandOutcome, index: usize) -> String {
     outcome.created[index].0.clone()
 }
+
+/// Applies a command the schema accepts as the page does, through `Input::Command`, and returns
+/// the delta (its `command` outcome, its `fit` list).
+pub fn delta(e: &mut Editor, json: &str) -> board_core::Delta {
+    let errors = schema_errors(json);
+    assert!(errors.is_empty(), "the schema refuses {json}: {errors:?}");
+    let command = parse(json).unwrap_or_else(|o| panic!("not parsed: {o:?}"));
+    e.handle(board_core::Input::Command {
+        command: Box::new(command),
+        t: 0.0,
+    })
+}

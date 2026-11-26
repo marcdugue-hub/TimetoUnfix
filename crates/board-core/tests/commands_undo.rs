@@ -285,3 +285,148 @@ fn a_text_fitted_never_shrinks() {
     fitted(&mut e, "P", 50.0);
     assert_eq!(get(&e, "P").h, 300.0);
 }
+
+/// A command is one undo step › A layout of many elements is one undo step
+#[test]
+fn a_layout_of_many_elements_is_one_undo_step() {
+    let mut f = shape("F", "frame", None, (0.0, 0.0, 1920.0, 1080.0));
+    f.name = Some("Ideas".to_owned());
+    let mut e = editor(vec![f]);
+    let json = format!(
+        r#"{{"op":"createMany","in":"Ideas","layout":{{"type":"grid","columns":4}},"items":[{}]}}"#,
+        [r#"{"kind":"postIt"}"#; 12].join(",")
+    );
+    let o = apply(&mut e, &json);
+    assert!(o.ok, "{o:?}");
+    let after = layout(&e);
+    assert_eq!(after.len(), 13);
+    assert_eq!(e.undo_count(), 1, "one step");
+    undo(&mut e);
+    assert_eq!(ids(&e), vec!["F".to_owned()], "the frame remains");
+    assert!(!e.can_undo(), "no other step");
+    redo(&mut e);
+    assert_eq!(layout(&e), after, "the same ids and places");
+}
+
+/// A command is one undo step › Switching the page by a command is no step
+#[test]
+fn switching_the_page_by_a_command_is_no_step() {
+    let mut e = two_pages();
+    let o = apply(
+        &mut e,
+        r#"{"op":"move","target":"A","by":{"dx":10,"dy":0}}"#,
+    );
+    assert!(o.ok, "{o:?}");
+    let o = apply(&mut e, r#"{"op":"switchPage","page":"Page 2"}"#);
+    assert!(o.ok, "{o:?}");
+    assert_eq!(current(&e), "page-5");
+    assert_eq!(e.undo_count(), 1, "the switch added no step");
+    undo(&mut e);
+    assert_eq!(current(&e), "page-0");
+    assert_eq!(pos(&e, "A"), (100.0, 100.0));
+}
+
+/// A command is one undo step › Undo of a page created by a command
+#[test]
+fn undo_of_a_page_created_by_a_command() {
+    let mut e = two_pages();
+    let o = apply(&mut e, r#"{"op":"createPage","name":"Ideas"}"#);
+    assert!(o.ok, "{o:?}");
+    assert_eq!(page_names(&e), vec!["Page 1", "Page 2", "Ideas"]);
+    undo(&mut e);
+    assert_eq!(page_list(&e), vec!["page-0", "page-5"]);
+    assert_eq!(
+        current(&e),
+        "page-0",
+        "the page current before is current again"
+    );
+}
+
+/// A command is one undo step › A page command is one undo step
+#[test]
+fn a_page_command_is_one_undo_step() {
+    let mut e = two_pages();
+    let o = apply(
+        &mut e,
+        r##"{"op":"setPage","page":"Page 2","name":"Board","index":0,"background":"#fff8e1"}"##,
+    );
+    assert!(o.ok, "{o:?}");
+    let after = e.document().pages.clone();
+    undo(&mut e);
+    assert_eq!(page_list(&e), vec!["page-0", "page-5"]);
+    assert_eq!(page_names(&e), vec!["Page 1", "Page 2"]);
+    assert_eq!(e.document().pages[1].background, None);
+    redo(&mut e);
+    let names: Vec<(String, Option<String>)> = e
+        .document()
+        .pages
+        .iter()
+        .map(|p| (p.name.clone(), p.background.clone()))
+        .collect();
+    let wanted: Vec<(String, Option<String>)> = after
+        .iter()
+        .map(|p| (p.name.clone(), p.background.clone()))
+        .collect();
+    assert_eq!(names, wanted, "one redo gives back all three changes");
+}
+
+/// A command is one undo step › A presentation command is one undo step
+#[test]
+fn a_presentation_command_is_one_undo_step() {
+    let mut e = editor(Vec::new());
+    for name in ["A", "B", "C"] {
+        let o = apply(
+            &mut e,
+            &format!(r#"{{"op":"create","kind":"frame","label":"{name}"}}"#),
+        );
+        assert!(o.ok, "{o:?}");
+    }
+    let before = e.document().clone();
+    let o = apply(
+        &mut e,
+        r#"{"op":"setPresentation","order":["C","B","A"],"transition":"cut"}"#,
+    );
+    assert!(o.ok, "{o:?}");
+    assert_ne!(e.document().presentation, before.presentation);
+    undo(&mut e);
+    assert_eq!(e.document().presentation, before.presentation);
+    assert_eq!(e.document().settings.transition, before.settings.transition);
+    assert_eq!(current(&e), "page-0", "the current page is unchanged");
+}
+
+/// A command is one undo step › A document command is one undo step
+///
+/// The scenario names the transition, which `setDocument` does not take (it belongs to
+/// `setPresentation`): the frame ratio, another setting, stands for it (design.md).
+#[test]
+fn a_document_command_is_one_undo_step() {
+    let mut r = shape("R", "shapeRect", None, (0.0, 0.0, 160.0, 100.0));
+    r.stroke = Some("#336699".to_owned());
+    r.color_refs = Some(board_model::ColorRefs {
+        stroke: Some(2),
+        ..board_model::ColorRefs::default()
+    });
+    let mut e = editor(vec![r]);
+    e.handle(board_core::Input::SetDocumentColors {
+        colors: vec![board_core::DocumentColor {
+            slot: 2,
+            hex: "#336699".to_owned(),
+            name: None,
+        }],
+        t: 0.0,
+    });
+    let before = e.document().clone();
+    let o = apply(
+        &mut e,
+        r##"{"op":"setDocument","title":"Retail","frameRatio":"4:3","colors":[{"slot":2,"hex":"#aa3300"}]}"##,
+    );
+    assert!(o.ok, "{o:?}");
+    assert_eq!(get(&e, "R").stroke.as_deref(), Some("#aa3300"));
+    undo(&mut e);
+    let d = e.document();
+    assert_eq!(d.meta.title, before.meta.title);
+    assert_eq!(d.settings.frame_ratio, before.settings.frame_ratio);
+    assert_eq!(d.document_colors, before.document_colors);
+    assert_eq!(get(&e, "R").stroke.as_deref(), Some("#336699"));
+    assert_eq!(current(&e), "page-0", "the current page is unchanged");
+}

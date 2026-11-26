@@ -19,6 +19,7 @@ use crate::richtext;
 #[cfg_attr(feature = "ts", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
 pub struct Description {
+    pub document: DocumentDescription,
     pub pages: Vec<PageDescription>,
     pub warnings: Vec<Warning>,
 }
@@ -31,7 +32,62 @@ pub struct PageDescription {
     pub id: String,
     pub name: String,
     pub current: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub background: Option<ColorInfo>,
     pub elements: Vec<Element>,
+}
+
+/// The properties, settings, colours, text sizes and presentation of the document (change
+/// `agent-commands-board`, design D15).
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentDescription {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub author: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub language: Option<String>,
+    pub frame_ratio: String,
+    pub transition: String,
+    pub colors: Vec<DocumentColorInfo>,
+    pub text_sizes: BTreeMap<String, u16>,
+    pub presentation: Vec<String>,
+}
+
+/// A slot of the document colours.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentColorInfo {
+    pub slot: u8,
+    pub hex: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub name: Option<String>,
+}
+
+/// An end of a connector: the element and anchor it is attached to, and its point.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct EndInfo {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub anchor: Option<String>,
+    pub x: f64,
+    pub y: f64,
 }
 
 /// The two parts of the role of an element that the tree reads.
@@ -107,6 +163,48 @@ pub struct Element {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub number: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub group: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub stroke: Option<ColorInfo>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub stroke_width: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub dash: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub radius: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub asset: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub slide: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub from: Option<EndInfo>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub to: Option<EndInfo>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub route: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub start_head: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub end_head: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub no_fill: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub fit: bool,
     pub children: Vec<Element>,
 }
 
@@ -132,18 +230,119 @@ pub fn describe(doc: &Document) -> Description {
             id: page.id.0.clone(),
             name: page.name.clone(),
             current: index == doc.current_page,
-            elements: tree(&page.shapes),
+            background: page.background.as_ref().map(|hex| ColorInfo {
+                hex: hex.clone(),
+                slot: page.background_ref,
+            }),
+            elements: tree(&page.shapes, &doc.presentation),
         })
         .collect();
     Description {
+        document: document(doc),
         pages,
         warnings: crate::commands::warnings::warnings(doc),
     }
 }
 
+/// The properties, settings, colours, text sizes and presentation of a document (design D15).
+fn document(doc: &Document) -> DocumentDescription {
+    let s = &doc.settings.text_sizes;
+    let sizes = [
+        ("avatarName", s.avatar_name),
+        ("markerName", s.marker_name),
+        ("baseTitle", s.base_title),
+        ("crewTitle", s.crew_title),
+        ("forumTitle", s.forum_title),
+        ("postIt", s.post_it),
+        ("freeText", s.free_text),
+    ];
+    DocumentDescription {
+        title: doc.meta.title.clone(),
+        author: doc.meta.author.clone(),
+        description: doc.description.as_deref().map(richtext::canonical),
+        language: doc.language.clone(),
+        frame_ratio: match doc.settings.frame_ratio {
+            board_model::FrameRatio::Wide => "16:9",
+            board_model::FrameRatio::Standard => "4:3",
+        }
+        .to_owned(),
+        transition: match doc.settings.transition {
+            board_model::Transition::Animated => "animated",
+            board_model::Transition::Cut => "cut",
+        }
+        .to_owned(),
+        colors: doc
+            .document_colors
+            .iter()
+            .map(|c| DocumentColorInfo {
+                slot: c.slot,
+                hex: c.hex.clone(),
+                name: c.name.clone(),
+            })
+            .collect(),
+        text_sizes: sizes
+            .into_iter()
+            .filter_map(|(k, v)| v.map(|v| (k.to_owned(), v)))
+            .collect(),
+        presentation: doc.presentation.iter().map(|id| id.0.clone()).collect(),
+    }
+}
+
+/// A word of the model as the description writes it (its name in the file).
+trait Word {
+    fn word(&self) -> &'static str;
+}
+
+impl Word for board_model::Dash {
+    fn word(&self) -> &'static str {
+        match self {
+            board_model::Dash::Solid => "solid",
+            board_model::Dash::Dashed => "dashed",
+            board_model::Dash::Dotted => "dotted",
+        }
+    }
+}
+
+impl Word for board_model::Route {
+    fn word(&self) -> &'static str {
+        match self {
+            board_model::Route::Elbow => "elbow",
+            board_model::Route::Straight => "straight",
+            board_model::Route::Curve => "curve",
+        }
+    }
+}
+
+impl Word for board_model::Head {
+    fn word(&self) -> &'static str {
+        match self {
+            board_model::Head::None => "none",
+            board_model::Head::Arrow => "arrow",
+            board_model::Head::Triangle => "triangle",
+            board_model::Head::Circle => "circle",
+            board_model::Head::Diamond => "diamond",
+        }
+    }
+}
+
+impl Word for board_model::Anchor {
+    fn word(&self) -> &'static str {
+        match self {
+            board_model::Anchor::Top => "top",
+            board_model::Anchor::Right => "right",
+            board_model::Anchor::Bottom => "bottom",
+            board_model::Anchor::Left => "left",
+        }
+    }
+}
+
+fn word<T: Word>(value: &T) -> Option<String> {
+    Some(value.word().to_owned())
+}
+
 /// The elements of a page as a tree: the roots (no parent, or a parent the page does not hold)
 /// and under each the elements whose parent it is, in paint order.
-fn tree(shapes: &[Shape]) -> Vec<Element> {
+fn tree(shapes: &[Shape], slides: &[ShapeId]) -> Vec<Element> {
     let ids: BTreeSet<&ShapeId> = shapes.iter().map(|s| &s.id).collect();
     let mut children: BTreeMap<&ShapeId, Vec<&Shape>> = BTreeMap::new();
     let mut roots = Vec::new();
@@ -156,7 +355,7 @@ fn tree(shapes: &[Shape]) -> Vec<Element> {
     let mut seen = BTreeSet::new();
     roots
         .into_iter()
-        .map(|s| element(s, &children, &mut seen))
+        .map(|s| element(s, &children, &mut seen, slides))
         .collect()
 }
 
@@ -164,6 +363,7 @@ fn element<'a>(
     s: &'a Shape,
     children: &BTreeMap<&'a ShapeId, Vec<&'a Shape>>,
     seen: &mut BTreeSet<&'a ShapeId>,
+    slides: &[ShapeId],
 ) -> Element {
     seen.insert(&s.id);
     let def = definition(&s.kind);
@@ -212,10 +412,46 @@ fn element<'a>(
         lead: s.avatar.as_ref().map(|a| a.lead),
         face: s.avatar.as_ref().map(|a| a.face.clone()),
         number: def.is_some_and(|d| d.numbered).then(|| s.number_or_first()),
+        group: s.group.as_ref().map(|g| g.0.clone()),
+        stroke: color(ColorField::Stroke),
+        stroke_width: s.stroke_width,
+        dash: s.dash.as_ref().and_then(word),
+        radius: s.radius,
+        asset: s.asset.clone(),
+        slide: def
+            .is_some_and(|d| d.frame.is_some())
+            .then(|| slides.iter().position(|id| *id == s.id).map(|i| i + 1))
+            .flatten(),
+        from: s.connector.as_ref().map(|c| end_info(&c.from)),
+        to: s.connector.as_ref().map(|c| end_info(&c.to)),
+        route: s.connector.as_ref().and_then(|c| word(&c.route)),
+        start_head: s
+            .connector
+            .as_ref()
+            .and_then(|c| c.start_head.as_ref())
+            .and_then(word),
+        end_head: s
+            .connector
+            .as_ref()
+            .and_then(|c| c.end_head.as_ref())
+            .and_then(word),
+        no_fill: s.no_fill == Some(true),
+        fit: s.text_fit,
         children: kids
             .into_iter()
-            .map(|c| element(c, children, seen))
+            .map(|c| element(c, children, seen, slides))
             .collect(),
+    }
+}
+
+/// An end of a connector as the description writes it.
+fn end_info(end: &board_model::End) -> EndInfo {
+    let attached = end.attachment();
+    EndInfo {
+        id: attached.map(|(id, _)| id.0.clone()),
+        anchor: attached.and_then(|(_, a)| word(&a)),
+        x: end.x,
+        y: end.y,
     }
 }
 
@@ -264,12 +500,37 @@ fn number(value: f64) -> String {
 /// indented by two spaces per level, then the warnings.
 pub fn describe_text(doc: &Document) -> String {
     let d = describe(doc);
-    let mut out = String::new();
+    let mut out = String::from("Document");
+    let doc_line = &d.document;
+    if let Some(title) = &doc_line.title {
+        out.push_str(&format!(" \"{title}\""));
+    }
+    if let Some(author) = &doc_line.author {
+        out.push_str(&format!(" author=\"{author}\""));
+    }
+    if let Some(language) = &doc_line.language {
+        out.push_str(&format!(" language={language}"));
+    }
+    out.push_str(&format!(
+        " ratio={} transition={}",
+        doc_line.frame_ratio, doc_line.transition
+    ));
+    for c in &doc_line.colors {
+        out.push_str(&format!(" slot{}={}", c.slot, c.hex));
+    }
+    for (family, size) in &doc_line.text_sizes {
+        out.push_str(&format!(" {family}={size}"));
+    }
+    out.push('\n');
     for (index, page) in d.pages.iter().enumerate() {
         out.push_str(&format!(
-            "Page {} \"{}\"{}\n",
+            "Page {} \"{}\"{}{}\n",
             index + 1,
             page.name,
+            page.background
+                .as_ref()
+                .map(|b| format!(" background={}", b.hex))
+                .unwrap_or_default(),
             if page.current { " (current)" } else { "" }
         ));
         for e in &page.elements {
@@ -324,6 +585,28 @@ fn line(out: &mut String, e: &Element, depth: usize) {
     }
     if e.marker {
         text.push_str(" marker");
+    }
+    if let Some(slide) = e.slide {
+        text.push_str(&format!(" slide={slide}"));
+    }
+    if let Some(group) = &e.group {
+        text.push_str(&format!(" group={group}"));
+    }
+    if let Some(stroke) = &e.stroke {
+        text.push_str(&format!(" stroke={}", stroke.hex));
+    }
+    if let Some(dash) = &e.dash {
+        text.push_str(&format!(" dash={dash}"));
+    }
+    let end = |end: &EndInfo| match (&end.id, &end.anchor) {
+        (Some(id), Some(anchor)) => format!("{id}.{anchor}"),
+        _ => format!("{},{}", number(end.x), number(end.y)),
+    };
+    if let (Some(from), Some(to)) = (&e.from, &e.to) {
+        text.push_str(&format!(" from={} to={}", end(from), end(to)));
+    }
+    if let Some(route) = &e.route {
+        text.push_str(&format!(" route={route}"));
     }
     out.push_str(&text);
     out.push('\n');

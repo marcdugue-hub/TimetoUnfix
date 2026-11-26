@@ -2,6 +2,9 @@
 //! (`board-file`). The `Board` binding calls these and converts the results for the page, so the
 //! rules are testable natively, with no browser.
 
+use board_core::commands::{
+    ChildSpec, Command, CommandError, CommandOutcome, ErrorCode, ImageBytes, Picture,
+};
 use board_core::{Delta, Editor, Fragment, richtext};
 use board_file::image::{self, ImageError};
 use board_file::{EncodeError, OpenError, asset_id, clipboard, decode, encode};
@@ -39,6 +42,148 @@ pub fn prepare_image(editor: &mut Editor, bytes: &[u8]) -> Result<PreparedImage,
         width: prepared.width,
         height: prepared.height,
     })
+}
+
+/// Takes in the images of a command (change `agent-commands-board`, design D9): every element,
+/// child or item that carries `image` bytes has them decoded from base64 and taken in by the
+/// pipeline of `image-import` (`prepare_image`), and gets its `picture` in place of its bytes, so
+/// that the core and the log never see the bytes. Returns the assets it added fresh, which the
+/// caller discards when the command then fails. A refusal discards them itself.
+#[allow(clippy::result_large_err)]
+pub fn prepare_command_images(
+    editor: &mut Editor,
+    command: &mut Command,
+) -> Result<Vec<String>, CommandOutcome> {
+    let mut fresh = Vec::new();
+    let result = match command {
+        Command::Create(spec) => take_in(
+            editor,
+            &mut spec.image,
+            &mut spec.picture,
+            &mut spec.children,
+            "",
+            &mut fresh,
+        ),
+        Command::CreateMany { items, .. } => {
+            items.iter_mut().enumerate().try_for_each(|(k, item)| {
+                take_in_child(editor, item, &format!("/items/{k}"), &mut fresh)
+            })
+        }
+        _ => Ok(()),
+    };
+    match result {
+        Ok(()) => Ok(fresh),
+        Err(error) => {
+            for id in &fresh {
+                editor.discard_asset(id);
+            }
+            Err(CommandOutcome::failed(error))
+        }
+    }
+}
+
+fn take_in_child(
+    editor: &mut Editor,
+    spec: &mut ChildSpec,
+    pointer: &str,
+    fresh: &mut Vec<String>,
+) -> Result<(), CommandError> {
+    take_in(
+        editor,
+        &mut spec.image,
+        &mut spec.picture,
+        &mut spec.children,
+        pointer,
+        fresh,
+    )
+}
+
+fn take_in(
+    editor: &mut Editor,
+    image: &mut Option<ImageBytes>,
+    picture: &mut Option<Picture>,
+    children: &mut [ChildSpec],
+    pointer: &str,
+    fresh: &mut Vec<String>,
+) -> Result<(), CommandError> {
+    if let Some(bytes) = image.take() {
+        let at = format!("{pointer}/image/data");
+        let Some(data) = decode_base64(&bytes.data) else {
+            return Err(CommandError::new(
+                ErrorCode::InvalidValue,
+                &format!(
+                    "The data of {} is not base64: give its bytes as standard base64 with padding.",
+                    bytes.name
+                ),
+                &at,
+            ));
+        };
+        let prepared = prepare_image(editor, &data).map_err(|e| match e {
+            ImageError::TooLarge => {
+                let mut error = CommandError::new(
+                    ErrorCode::OutOfBounds,
+                    &format!("{} is larger than {} bytes.", bytes.name, image::MAX_BYTES),
+                    &at,
+                );
+                error.max = Some(image::MAX_BYTES as f64);
+                error
+            }
+            ImageError::Unsupported | ImageError::Unsafe => CommandError::new(
+                ErrorCode::InvalidImage,
+                &format!(
+                    "{} is not an image the board takes: give the bytes of a PNG, a JPEG or a safe SVG.",
+                    bytes.name
+                ),
+                &at,
+            ),
+        })?;
+        if prepared.fresh {
+            fresh.push(prepared.asset_id.clone());
+        }
+        *picture = Some(Picture {
+            asset: prepared.asset_id,
+            w: prepared.width,
+            h: prepared.height,
+        });
+    }
+    for (i, child) in children.iter_mut().enumerate() {
+        take_in_child(editor, child, &format!("{pointer}/children/{i}"), fresh)?;
+    }
+    Ok(())
+}
+
+/// Standard base64 with padding, white space ignored (design D9); none for any other text.
+fn decode_base64(text: &str) -> Option<Vec<u8>> {
+    let value = |c: u8| -> Option<u32> {
+        Some(u32::from(match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return None,
+        }))
+    };
+    let clean: Vec<u8> = text.bytes().filter(|c| !c.is_ascii_whitespace()).collect();
+    if clean.is_empty() || !clean.len().is_multiple_of(4) {
+        return None;
+    }
+    let mut out = Vec::with_capacity(clean.len() / 4 * 3);
+    let groups = clean.len() / 4;
+    for (g, quad) in clean.chunks(4).enumerate() {
+        let pad = quad.iter().rev().take_while(|c| **c == b'=').count();
+        if pad > 2 || (pad > 0 && g + 1 != groups) {
+            return None;
+        }
+        let mut n = 0u32;
+        for (i, c) in quad.iter().enumerate() {
+            let v = if i >= 4 - pad { 0 } else { value(*c)? };
+            n |= v << (18 - 6 * i);
+        }
+        let bytes = [(n >> 16) as u8, (n >> 8) as u8, n as u8];
+        out.extend_from_slice(&bytes[..3 - pad]);
+    }
+    Some(out)
 }
 
 /// The `.ttufx` bytes of the session. `now` comes from the host; the creation time is recorded

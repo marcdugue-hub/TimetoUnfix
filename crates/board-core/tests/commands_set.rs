@@ -173,3 +173,122 @@ fn an_avatar_becomes_a_lead() {
     assert!(o.ok, "{o:?}");
     assert!(get(&e, "bo").avatar.as_ref().is_some_and(|a| a.lead));
 }
+
+/// Set changes an element › A Post-it takes a colour of its palette by name
+#[test]
+fn a_post_it_takes_a_colour_of_its_palette_by_name() {
+    let mut e = editor(vec![labelled(
+        shape("P", "postIt", None, (0.0, 0.0, 200.0, 200.0)),
+        "Idea",
+    )]);
+    let o = apply(&mut e, r#"{"op":"set","target":"Idea","fill":"green"}"#);
+    assert!(o.ok, "{o:?}");
+    assert_eq!(get(&e, "P").fill.as_deref(), Some("#c7e9b8"));
+    let o = apply(&mut e, r#"{"op":"set","target":"Idea","fill":"yellow"}"#);
+    assert!(o.ok, "{o:?}");
+    assert_eq!(get(&e, "P").fill, None, "yellow is no fill");
+}
+
+/// Set changes an element › A free shape takes a dashed outline
+#[test]
+fn a_free_shape_takes_a_dashed_outline() {
+    let mut e = editor(vec![labelled(
+        shape("R", "shapeRect", None, (0.0, 0.0, 160.0, 100.0)),
+        "Start",
+    )]);
+    let o = apply(
+        &mut e,
+        r##"{"op":"set","target":"Start","stroke":"#d32f2f","dash":"dashed","strokeWidth":5,"noFill":true}"##,
+    );
+    assert!(o.ok, "{o:?}");
+    let s = get(&e, "R");
+    assert_eq!(s.stroke.as_deref(), Some("#d32f2f"));
+    assert_eq!(s.dash, Some(board_model::Dash::Dashed));
+    assert_eq!(s.stroke_width, Some(5.0));
+    assert_eq!(s.no_fill, Some(true));
+    assert_eq!(o.changed, vec![board_core::ShapeId::new("R")]);
+}
+
+/// Set changes an element › A style member on a Crew is refused
+#[test]
+fn a_style_member_on_a_crew_is_refused() {
+    let mut e = diagram();
+    let before = e.document().clone();
+    let o = apply(
+        &mut e,
+        r#"{"op":"set","target":"Payments","dash":"dashed"}"#,
+    );
+    assert!(!o.ok, "{o:?}");
+    let error = o.error.expect("an error");
+    assert_eq!(error.code, ErrorCode::InvalidValue);
+    assert_eq!(error.pointer, "/dash");
+    assert_eq!(e.document(), &before);
+}
+
+/// Set changes an element › A connector takes its style and its label
+#[test]
+fn a_connector_takes_its_style_and_its_label() {
+    let mut e = editor(vec![
+        rect("R1", 0.0, 0.0),
+        rect("R2", 400.0, 0.0),
+        elbow(
+            "K",
+            on("R1", board_core::Anchor::Right),
+            on("R2", board_core::Anchor::Left),
+        ),
+    ]);
+    let ends = {
+        let k = connector_of(&e, "K");
+        (k.from.clone(), k.to.clone())
+    };
+    let o = apply(
+        &mut e,
+        r#"{"op":"set","target":"K","label":"pays","route":"straight","startHead":"circle","endHead":"triangle","dash":"dotted"}"#,
+    );
+    assert!(o.ok, "{o:?}");
+    assert_eq!(plain(&e, "K"), "pays");
+    let k = connector_of(&e, "K");
+    assert_eq!(k.route, board_core::Route::Straight);
+    assert_eq!(k.start_head, Some(board_model::Head::Circle));
+    assert_eq!(k.end_head, Some(board_model::Head::Triangle));
+    assert_eq!(get(&e, "K").dash, Some(board_model::Dash::Dotted));
+    assert_eq!(
+        (k.from.shape, k.from.anchor, k.to.shape, k.to.anchor),
+        (ends.0.shape, ends.0.anchor, ends.1.shape, ends.1.anchor),
+        "its ends are unchanged"
+    );
+}
+
+/// Set changes an element › A frame is renamed
+#[test]
+fn a_frame_is_renamed() {
+    let mut f = shape("F", "frame", None, (0.0, 0.0, 1280.0, 720.0));
+    f.name = Some("Intro".to_owned());
+    let mut e = editor(vec![f]);
+    let o = apply(&mut e, r#"{"op":"set","target":"Intro","label":"Welcome"}"#);
+    assert!(o.ok, "{o:?}");
+    let s = get(&e, "F");
+    assert_eq!(s.name.as_deref(), Some("Welcome"));
+    assert_eq!((s.x, s.y, s.w, s.h), (0.0, 0.0, 1280.0, 720.0));
+}
+
+/// Set changes an element › A free text becomes a text box (the mode of a free text, `fit`)
+#[test]
+fn a_free_text_becomes_a_text_box() {
+    let mut e = editor(vec![labelled(
+        shape("T", "text", None, (0.0, 0.0, 200.0, 20.8)),
+        "Note",
+    )]);
+    let o = apply(&mut e, r#"{"op":"set","target":"Note","fit":true}"#);
+    assert!(o.ok, "{o:?}");
+    assert!(get(&e, "T").text_fit, "in its fit mode");
+    let o = apply(&mut e, r#"{"op":"set","target":"Note","fit":false}"#);
+    assert!(o.ok, "{o:?}");
+    assert!(!get(&e, "T").text_fit, "back in its auto mode");
+    let mut crew = diagram();
+    let o = apply(&mut crew, r#"{"op":"set","target":"Payments","fit":true}"#);
+    assert_eq!(
+        o.error.map(|e| (e.code, e.pointer)),
+        Some((ErrorCode::InvalidValue, "/fit".to_owned()))
+    );
+}
