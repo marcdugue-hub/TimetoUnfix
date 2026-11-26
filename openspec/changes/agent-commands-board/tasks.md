@@ -21,8 +21,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 4. Free texts (agent-commands: "A free text is created in its auto mode or as a text box")
 
-- [ ] 4.1 Write the failing Rust tests in `crates/board-core/tests/commands_workshop.rs`: `a_free_text_is_created_in_its_auto_mode` (`text_fit` false, width 200, the id in `Delta.fit`), `a_text_box_keeps_its_box` (`text_fit` true, 300 by 120). Run `cargo test -p board-core --test commands_workshop free_text text_box`; expected failure: `fit` ignored, the box not kept (assertions).
-- [ ] 4.2 Implement design D2 for the free text (`fit`, the width of `size` in the auto mode). Verify the command of 4.1.
+- [x] 4.1 Write the failing Rust tests in `crates/board-core/tests/commands_workshop.rs`: `a_free_text_is_created_in_its_auto_mode` (`text_fit` false, width 200, the id in `Delta.fit`), `a_text_box_keeps_its_box` (`text_fit` true, 300 by 120). Run `cargo test -p board-core --test commands_workshop free_text text_box`; expected failure: `fit` ignored, the box not kept (assertions).
+- [x] 4.2 Implement design D2 for the free text (`fit`, the width of `size` in the auto mode). Verify the command of 4.1.
 
 ## 5. Free shapes and their style (agent-commands: "A free shape is created with its style"; "Set changes an element": "A free shape takes a dashed outline", "A style member on a Crew is refused")
 

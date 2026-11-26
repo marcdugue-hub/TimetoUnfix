@@ -717,6 +717,13 @@ impl Editor {
         if let Some(number) = spec.number {
             shape.number = Some(badge_number(number, &format!("{pointer}/number"))?);
         }
+        if let Some(fit) = spec.fit {
+            if !def.text.is_some_and(|t| t.auto_font.is_some()) {
+                return Err(lacks(def, "fit", pointer));
+            }
+            // A text box keeps its box, as a free text drawn by a drag (design D2).
+            shape.text_fit = fit;
+        }
         if let Some(value) = &spec.fill {
             if def.style.fill_source == board_model::FillSource::Kind {
                 return Err(lacks(def, "fill", pointer));
