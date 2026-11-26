@@ -1,8 +1,13 @@
 import { expect, test } from '@playwright/test'
+import type { Shape } from '../src/core-pkg/board'
 import {
+	cardPicture,
 	editingId,
+	eventLog,
 	expectDrawnAsDocument,
+	officialPixels,
 	openEditor,
+	pixelsOfShape,
 	postIt,
 	readDocument,
 	readHistory,
@@ -96,5 +101,49 @@ test.describe('A failed command changes nothing and says why', () => {
 		expect(outcome.error?.code).toBe('busy')
 		expect(await editingId(page)).toBe('P')
 		expect(await readDocument(page)).toEqual(before)
+	})
+})
+
+test.describe('The board resolves the official cards of a command', () => {
+	/** A French document holding the Base "Acme". */
+	const frenchAcme = {
+		language: 'fr',
+		shapes: [{ id: 'A', kind: 'base', x: 0, y: 0, w: 416, h: 400, text: 'Acme' }],
+	}
+
+	test('A French card is placed in a French document', async ({ page }) => {
+		await seed(page, frenchAcme)
+		const file = '001-value-stream-crew.png'
+		const outcome = await command(page, {
+			op: 'create',
+			kind: 'card',
+			in: 'Acme',
+			card: { deck: 'crew-types', file },
+		})
+		expect(outcome.ok, JSON.stringify(outcome)).toBe(true)
+		const id = outcome.created[0] as string
+		const card = (await readShapes(page)).find((s) => s.id === id) as Shape
+		expect(card.kind).toBe('card')
+		expect(card.parent).toBe('A')
+		await expect(cardPicture(page, id)).toBeVisible()
+		expect(await pixelsOfShape(page, card)).toBe(officialPixels('fr', 'crew-types', file))
+		expect(await pixelsOfShape(page, card)).not.toBe(officialPixels('en', 'crew-types', file))
+	})
+
+	test('An unknown card is refused by the page', async ({ page }) => {
+		await seed(page, frenchAcme)
+		const before = await readDocument(page)
+		const log = await eventLog(page)
+		const outcome = await command(page, {
+			op: 'create',
+			kind: 'card',
+			in: 'Acme',
+			card: { deck: 'crew-types', file: '999-nothing.png' },
+		})
+		expect(outcome.ok).toBe(false)
+		expect(outcome.error?.code).toBe('notFound')
+		expect(outcome.error?.candidates?.map((c) => c.id)).toContain('001-value-stream-crew.png')
+		expect(await readDocument(page)).toEqual(before)
+		expect(await eventLog(page)).toEqual(log)
 	})
 })
