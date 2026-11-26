@@ -379,3 +379,80 @@ fn a_frame_inside_a_container_is_refused() {
     assert_eq!(error.pointer, "/in");
     assert_eq!(e.document(), &before);
 }
+
+// ------------------------------------------------------------ Group and ungroup gather elements
+
+/// The Post-its "A" and "B" side by side, in the group `g1` when `grouped`.
+fn two_post_its(grouped: bool) -> Editor {
+    let group = grouped.then(|| board_model::GroupId("g1".to_owned()));
+    let mut a = labelled(shape("PA", "postIt", None, (0.0, 0.0, 200.0, 200.0)), "A");
+    let mut b = labelled(shape("PB", "postIt", None, (300.0, 0.0, 200.0, 200.0)), "B");
+    a.group.clone_from(&group);
+    b.group.clone_from(&group);
+    let mut e = Editor::new();
+    e.seed(board_core::Document {
+        shapes: vec![a, b],
+        groups: group
+            .map(|id| vec![board_model::Group { id, parent: None }])
+            .unwrap_or_default(),
+        ..board_core::Document::default()
+    });
+    e
+}
+
+/// Group and ungroup gather elements › Two Post-its are grouped
+#[test]
+fn two_post_its_are_grouped() {
+    let mut e = two_post_its(false);
+    let o = apply(&mut e, r#"{"op":"group","targets":["A","B"]}"#);
+    assert!(o.ok, "{o:?}");
+    let group = o.group.clone().expect("the id of the group");
+    assert_eq!(e.document().groups.len(), 1);
+    assert_eq!(e.document().groups[0].id.0, group);
+    for id in ["PA", "PB"] {
+        assert_eq!(
+            get(&e, id).group.as_ref().map(|g| g.0.clone()),
+            Some(group.clone())
+        );
+    }
+    let mut changed: Vec<String> = o.changed.iter().map(|c| c.0.clone()).collect();
+    changed.sort();
+    assert_eq!(changed, vec!["PA".to_owned(), "PB".to_owned()]);
+}
+
+/// Group and ungroup gather elements › A group is ungrouped
+#[test]
+fn a_group_is_ungrouped() {
+    let mut e = two_post_its(true);
+    let o = apply(&mut e, r#"{"op":"ungroup","target":"A"}"#);
+    assert!(o.ok, "{o:?}");
+    assert!(e.document().groups.is_empty(), "no group");
+    assert_eq!(ids(&e), vec!["PA".to_owned(), "PB".to_owned()]);
+    assert_eq!(get(&e, "PA").group, None);
+}
+
+/// Group and ungroup gather elements › A single element cannot be grouped
+#[test]
+fn a_single_element_cannot_be_grouped() {
+    let mut e = two_post_its(false);
+    let before = e.document().clone();
+    let o = apply(&mut e, r#"{"op":"group","targets":["A"]}"#);
+    assert!(!o.ok, "{o:?}");
+    let error = o.error.expect("an error");
+    assert_eq!(error.code, ErrorCode::InvalidValue);
+    assert_eq!(error.pointer, "/targets");
+    assert_eq!(e.document(), &before);
+}
+
+/// Group and ungroup gather elements › An element in no group cannot be ungrouped
+#[test]
+fn an_element_in_no_group_cannot_be_ungrouped() {
+    let mut e = two_post_its(false);
+    let before = e.document().clone();
+    let o = apply(&mut e, r#"{"op":"ungroup","target":"A"}"#);
+    assert!(!o.ok, "{o:?}");
+    let error = o.error.expect("an error");
+    assert_eq!(error.code, ErrorCode::InvalidValue);
+    assert_eq!(error.pointer, "/target");
+    assert_eq!(e.document(), &before);
+}
