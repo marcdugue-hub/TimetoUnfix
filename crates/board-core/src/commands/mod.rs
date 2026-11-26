@@ -10,6 +10,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use tsify::Tsify;
 
 pub mod outcome;
+pub mod target;
 
 pub use outcome::{Candidate, CommandError, CommandOutcome, ErrorCode};
 

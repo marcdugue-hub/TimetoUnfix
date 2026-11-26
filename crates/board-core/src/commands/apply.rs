@@ -55,6 +55,7 @@ impl Editor {
                 let mut created = Vec::new();
                 self.create_tree(&child, "", &mut created).map(|()| created)
             }
+            Command::Set { .. } | Command::Delete { .. } => todo!(),
             _ => Err(CommandError::new(
                 ErrorCode::InvalidCommand,
                 "This operation is not available.",
