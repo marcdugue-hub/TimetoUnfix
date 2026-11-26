@@ -81,8 +81,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 15. Presentation (agent-commands: "The presentation is ordered and given its transition by a command"; undo-redo: "A command is one undo step", "Selection, camera and settings are not undo steps")
 
-- [ ] 15.1 Write the failing Rust tests in a new `crates/board-core/tests/commands_document.rs`: `three_frames_are_put_in_presentation_order_with_a_transition`, `an_element_that_is_not_a_frame_is_refused_in_the_order`, `a_frame_named_twice_is_refused_in_the_order`; in `crates/board-core/tests/commands_undo.rs`: `a_presentation_command_is_one_undo_step`. Stub: `Op::DocumentSettings { before, after }` with undo and redo arms `todo!()`. Run `cargo test -p board-core --test commands_document --test commands_undo presentation order`; expected failure: the panic of `todo!()` of the `SetPresentation` arm.
-- [ ] 15.2 Implement design D8 for `setPresentation`, `Op::DocumentSettings` and its place in `History::record` (no page), and the document-level part of design D14. Verify the command of 15.1 and `cargo test -p board-core --test presentation`.
+- [x] 15.1 Write the failing Rust tests in a new `crates/board-core/tests/commands_document.rs`: `three_frames_are_put_in_presentation_order_with_a_transition`, `an_element_that_is_not_a_frame_is_refused_in_the_order`, `a_frame_named_twice_is_refused_in_the_order`; in `crates/board-core/tests/commands_undo.rs`: `a_presentation_command_is_one_undo_step`. Stub: `Op::DocumentSettings { before, after }` with undo and redo arms `todo!()`. Run `cargo test -p board-core --test commands_document --test commands_undo presentation order`; expected failure: the panic of `todo!()` of the `SetPresentation` arm.
+- [x] 15.2 Implement design D8 for `setPresentation`, `Op::DocumentSettings` and its place in `History::record` (no page), and the document-level part of design D14. Verify the command of 15.1 and `cargo test -p board-core --test presentation`.
 
 ## 16. Document (agent-commands: "The document is set by a command"; undo-redo: "A command is one undo step", "Selection, camera and settings are not undo steps")
 

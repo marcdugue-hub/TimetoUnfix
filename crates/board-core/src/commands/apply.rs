@@ -136,7 +136,10 @@ impl Editor {
             | Command::DeletePage { .. }
             | Command::SwitchPage { .. }
             | Command::SetPage { .. } => Ok(Vec::new()),
-            Command::SetPresentation { .. } | Command::SetDocument { .. } => todo!(),
+            Command::SetPresentation { order, transition } => {
+                self.command_set_presentation(order.as_deref(), transition)
+            }
+            Command::SetDocument { .. } => todo!(),
         };
         let outcome = match result {
             Ok(_) => {
@@ -347,17 +350,38 @@ impl Editor {
             .collect();
         let shapes_changed = before.shapes != self.doc.shapes;
         let groups_changed = before.groups != self.doc.groups;
-        if shapes_changed || groups_changed {
-            let mut ops = vec![Op::PageShapes {
+        let mut ops = Vec::new();
+        if shapes_changed {
+            ops.push(Op::PageShapes {
                 before: before.shapes.clone(),
                 after: self.doc.shapes.clone(),
-            }];
-            if groups_changed {
-                ops.push(Op::Groups {
-                    before: before.groups.clone(),
-                    after: self.doc.groups.clone(),
-                });
-            }
+            });
+        }
+        if groups_changed {
+            ops.push(Op::Groups {
+                before: before.groups.clone(),
+                after: self.doc.groups.clone(),
+            });
+        }
+        // What a command changes beyond the current page (design D14): the presentation and the
+        // properties and settings of the document, each one operation of the same entry.
+        if before.presentation != self.doc.presentation {
+            ops.push(Op::Slides {
+                before: before.presentation.clone(),
+                after: self.doc.presentation.clone(),
+            });
+        }
+        let (settings_before, settings_after) = (
+            crate::history::DocumentSettings::of(before),
+            crate::history::DocumentSettings::of(&self.doc),
+        );
+        if settings_before != settings_after {
+            ops.push(Op::DocumentSettings {
+                before: Box::new(settings_before),
+                after: Box::new(settings_after),
+            });
+        }
+        if !ops.is_empty() {
             self.history.record(Entry { ops });
             self.dirty
                 .extend(before.shapes.iter().map(|s| s.id.clone()));
@@ -1000,6 +1024,61 @@ impl Editor {
                     }
                     error
                 })?;
+        }
+        Ok(Vec::new())
+    }
+
+    /// `setPresentation` (design D8): the frames of `order` first, in that order, the other slides
+    /// after them in their former order; then the transition.
+    fn command_set_presentation(
+        &mut self,
+        order: Option<&[String]>,
+        transition: Option<board_model::Transition>,
+    ) -> Res<Vec<ShapeId>> {
+        if let Some(order) = order {
+            let mut first: Vec<ShapeId> = Vec::new();
+            for (k, reference) in order.iter().enumerate() {
+                let pointer = format!("/order/{k}");
+                let id = match self.doc.all_shapes().find(|s| s.id.0 == *reference) {
+                    Some(s) => s.id.clone(),
+                    None => resolve(&self.doc, reference, &pointer)?,
+                };
+                let frame = self
+                    .doc
+                    .all_shapes()
+                    .find(|s| s.id == id)
+                    .and_then(|s| definition(&s.kind))
+                    .is_some_and(|d| d.frame.is_some());
+                if !frame {
+                    return Err(CommandError::new(
+                        ErrorCode::InvalidValue,
+                        &format!(
+                            "{reference} is not a frame: the presentation orders frames only."
+                        ),
+                        &pointer,
+                    ));
+                }
+                if first.contains(&id) {
+                    return Err(CommandError::new(
+                        ErrorCode::InvalidValue,
+                        &format!("{reference} is already in the order: name each frame once."),
+                        &pointer,
+                    ));
+                }
+                first.push(id);
+            }
+            let rest: Vec<ShapeId> = self
+                .doc
+                .presentation
+                .iter()
+                .filter(|id| !first.contains(id))
+                .cloned()
+                .collect();
+            first.extend(rest);
+            self.doc.presentation = first;
+        }
+        if let Some(transition) = transition {
+            self.doc.settings.transition = transition;
         }
         Ok(Vec::new())
     }
