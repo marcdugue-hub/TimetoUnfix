@@ -32,11 +32,25 @@ impl Editor {
     }
 
     /// The arm of `Input::Command`: applies the command and keeps its outcome for the delta.
+    /// A command is refused while a gesture runs or a text is open (design D2). A failed command
+    /// gives the document back exactly as it was, the counter of ids included (design D3).
     pub(super) fn run_command(&mut self, command: Command) {
+        if !matches!(self.gesture, super::Gesture::Idle) || self.editing.is_some() {
+            self.command_outcome = Some(CommandOutcome::failed(CommandError::new(
+                ErrorCode::Busy,
+                "The board is busy: a gesture runs or a text is open. Close it and send the command again.",
+                "",
+            )));
+            return;
+        }
+        let before = self.doc.clone();
+        let dirty = self.dirty.clone();
+        let order_dirty = self.order_dirty;
         let result = match command {
             Command::Create(spec) => {
                 let (_inside, child) = spec.split();
-                self.create_element(&child, "").map(|id| vec![id])
+                let mut created = Vec::new();
+                self.create_tree(&child, "", &mut created).map(|()| created)
             }
             _ => Err(CommandError::new(
                 ErrorCode::InvalidCommand,
@@ -50,9 +64,29 @@ impl Editor {
                 created,
                 ..CommandOutcome::default()
             },
-            Err(error) => CommandOutcome::failed(error),
+            Err(error) => {
+                self.doc = before;
+                self.dirty = dirty;
+                self.order_dirty = order_dirty;
+                CommandOutcome::failed(error)
+            }
         };
         self.command_outcome = Some(outcome);
+    }
+
+    /// Makes an element and its children, depth first, parents first in `created`.
+    fn create_tree(
+        &mut self,
+        spec: &ChildSpec,
+        pointer: &str,
+        created: &mut Vec<ShapeId>,
+    ) -> Res<()> {
+        let id = self.create_element(spec, pointer)?;
+        created.push(id);
+        for (i, child) in spec.children.iter().enumerate() {
+            self.create_tree(child, &format!("{pointer}/children/{i}"), created)?;
+        }
+        Ok(())
     }
 
     /// Makes one element at the top level of the page (design D4) and returns its id. `pointer`
@@ -149,11 +183,17 @@ impl Editor {
 /// The definition of a kind `create` accepts, or the error that says why it does not.
 fn creatable_def(key: &str, pointer: &str) -> Res<&'static ShapeDef> {
     let Some(def) = definition(&KindId::new(key)) else {
-        return Err(CommandError::new(
+        let near = near_kinds(key);
+        let mut error = CommandError::new(
             ErrorCode::UnknownKind,
-            &format!("The kind {key} does not exist."),
+            &format!(
+                "The kind {key} does not exist; did you mean {}? The kinds query lists them all.",
+                near.join(", ")
+            ),
             &format!("{pointer}/kind"),
-        ));
+        );
+        error.candidates = kind_candidates(near);
+        return Err(error);
     };
     if !creatable(def) {
         let accepted = accepted_kinds();
@@ -165,16 +205,56 @@ fn creatable_def(key: &str, pointer: &str) -> Res<&'static ShapeDef> {
             ),
             &format!("{pointer}/kind"),
         );
-        error.candidates = accepted
-            .into_iter()
-            .map(|k| Candidate {
-                id: k.clone(),
-                path: k,
-            })
-            .collect();
+        error.candidates = kind_candidates(accepted);
         return Err(error);
     }
     Ok(def)
+}
+
+/// Kinds as candidates of an error: the key is both the id and the path.
+fn kind_candidates(keys: Vec<String>) -> Vec<Candidate> {
+    keys.into_iter()
+        .map(|k| Candidate {
+            id: k.clone(),
+            path: k,
+        })
+        .collect()
+}
+
+/// The lowercase words of a camelCase key: `crewPlatfrom` gives `crew` and `platfrom`.
+fn words(key: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for c in key.chars() {
+        if c.is_uppercase() || out.is_empty() {
+            out.push(String::new());
+        }
+        if let Some(last) = out.last_mut() {
+            last.extend(c.to_lowercase());
+        }
+    }
+    out.retain(|w| !w.is_empty());
+    out
+}
+
+/// The accepted kinds an unknown key may have meant (design D6): those sharing a word with it or
+/// its first four letters, or every accepted kind when none does.
+fn near_kinds(key: &str) -> Vec<String> {
+    let wanted = words(key);
+    let lower = key.to_lowercase();
+    let prefix: String = lower.chars().take(4).collect();
+    let near: Vec<String> = accepted_kinds()
+        .into_iter()
+        .filter(|k| {
+            let theirs = words(k);
+            wanted.iter().any(|w| w.len() > 2 && theirs.contains(w))
+                || (prefix.chars().count() == 4 && k.to_lowercase().starts_with(&prefix))
+        })
+        .collect();
+    if near.is_empty() {
+        accepted_kinds()
+    } else {
+        near
+    }
 }
 
 /// The keys of the kinds `create` accepts, in the order of the table.
