@@ -73,7 +73,18 @@ fn a_moved_base_stops_at_contact() {
         r#"{"op":"move","target":"Acme","by":{"dx":400,"dy":0}}"#,
     );
     assert!(o.ok, "{o:?}");
-    assert_eq!(boxes(&e, &["A"])[0], by_drag);
+    // The clamp finds the contact by bisection: a drag reaches it through its pointer steps, the
+    // command in one segment, so the two agree within the precision of the bisection, not bit for
+    // bit.
+    let moved = boxes(&e, &["A"])[0];
+    assert!(
+        (moved.0 - by_drag.0).abs() < 1e-3,
+        "{moved:?} vs {by_drag:?}"
+    );
+    assert_eq!(
+        (moved.1, moved.2, moved.3),
+        (by_drag.1, by_drag.2, by_drag.3)
+    );
     assert!(o.changed.iter().any(|i| i.0 == "A"));
 }
 
