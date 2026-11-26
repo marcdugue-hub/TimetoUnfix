@@ -8,15 +8,43 @@
   "properties": {
     "op": {
       "description": "The operation.",
-      "enum": ["create", "set", "move", "resize", "delete"]
+      "enum": [
+        "create",
+        "createMany",
+        "set",
+        "move",
+        "resize",
+        "delete",
+        "group",
+        "ungroup",
+        "arrange",
+        "createPage",
+        "setPage",
+        "duplicatePage",
+        "deletePage",
+        "switchPage",
+        "setPresentation",
+        "setDocument"
+      ]
     }
   },
   "oneOf": [
     { "$ref": "#/$defs/create" },
+    { "$ref": "#/$defs/createMany" },
     { "$ref": "#/$defs/set" },
     { "$ref": "#/$defs/move" },
     { "$ref": "#/$defs/resize" },
-    { "$ref": "#/$defs/delete" }
+    { "$ref": "#/$defs/delete" },
+    { "$ref": "#/$defs/group" },
+    { "$ref": "#/$defs/ungroup" },
+    { "$ref": "#/$defs/arrange" },
+    { "$ref": "#/$defs/createPage" },
+    { "$ref": "#/$defs/setPage" },
+    { "$ref": "#/$defs/duplicatePage" },
+    { "$ref": "#/$defs/deletePage" },
+    { "$ref": "#/$defs/switchPage" },
+    { "$ref": "#/$defs/setPresentation" },
+    { "$ref": "#/$defs/setDocument" }
   ],
   "$defs": {
     "create": {
@@ -44,7 +72,22 @@
         "children": true,
         "card": true,
         "language": true,
-        "picture": true
+        "picture": true,
+        "fill": true,
+        "stroke": true,
+        "noFill": true,
+        "strokeWidth": true,
+        "dash": true,
+        "radius": true,
+        "fit": true,
+        "from": true,
+        "to": true,
+        "fromAnchor": true,
+        "toAnchor": true,
+        "startHead": true,
+        "endHead": true,
+        "route": true,
+        "image": true
       },
       "allOf": [{ "$ref": "#/$defs/element" }]
     },
@@ -68,7 +111,22 @@
         "children": true,
         "card": true,
         "language": true,
-        "picture": true
+        "picture": true,
+        "fill": true,
+        "stroke": true,
+        "noFill": true,
+        "strokeWidth": true,
+        "dash": true,
+        "radius": true,
+        "fit": true,
+        "from": true,
+        "to": true,
+        "fromAnchor": true,
+        "toAnchor": true,
+        "startHead": true,
+        "endHead": true,
+        "route": true,
+        "image": true
       },
       "allOf": [{ "$ref": "#/$defs/element" }]
     },
@@ -130,7 +188,28 @@
           "enum": ["en", "fr"],
           "description": "The language of the picture of an official card: the language of the document by default, English for a card with no French picture."
         },
-        "picture": { "$ref": "#/$defs/picture" }
+        "picture": { "$ref": "#/$defs/picture" },
+        "fill": {
+          "$ref": "#/$defs/color",
+          "description": "The fill of a Base, a Post-it or a free shape. On a Post-it, also a colour name of its palette ('kinds' lists it)."
+        },
+        "stroke": { "$ref": "#/$defs/color", "description": "The outline of a free shape, or the line of a connector." },
+        "noFill": { "type": "boolean", "description": "A free shape with no fill (true)." },
+        "strokeWidth": { "type": "number", "description": "The width of the outline of a free shape, 0.5 to 20." },
+        "dash": { "$ref": "#/$defs/dash" },
+        "radius": { "type": "number", "description": "The corner radius of a rectangle, 0 to 32." },
+        "fit": {
+          "type": "boolean",
+          "description": "A free text as a text box (true): its box kept and its font fitted to it. A free text grows with its text otherwise."
+        },
+        "from": { "$ref": "#/$defs/endRef", "description": "The start of a connector." },
+        "to": { "$ref": "#/$defs/endRef", "description": "The end of a connector." },
+        "fromAnchor": { "$ref": "#/$defs/anchor", "description": "The anchor of the start; the facing anchors by default." },
+        "toAnchor": { "$ref": "#/$defs/anchor", "description": "The anchor of the end; the facing anchors by default." },
+        "startHead": { "$ref": "#/$defs/head", "description": "The arrowhead of the start of a connector, none by default." },
+        "endHead": { "$ref": "#/$defs/head", "description": "The arrowhead of the end of a connector, an arrow by default." },
+        "route": { "$ref": "#/$defs/route" },
+        "image": { "$ref": "#/$defs/imageBytes" }
       }
     },
     "set": {
@@ -154,7 +233,16 @@
         "fontSize": { "$ref": "#/$defs/fontSize" },
         "lead": { "type": "boolean", "description": "An avatar becomes a lead (true) or a member (false)." },
         "face": { "type": "string", "description": "The face of an avatar." },
-        "number": { "type": "number", "description": "The number of a lifecycle badge, 1 to 999." }
+        "number": { "type": "number", "description": "The number of a lifecycle badge, 1 to 999." },
+        "stroke": { "$ref": "#/$defs/color", "description": "The outline of a free shape, or the line of a connector." },
+        "noFill": { "type": "boolean", "description": "A free shape with no fill (true), or filled again (false)." },
+        "strokeWidth": { "type": "number", "description": "The width of the outline of a free shape, 0.5 to 20." },
+        "dash": { "$ref": "#/$defs/dash" },
+        "radius": { "type": "number", "description": "The corner radius of a rectangle, 0 to 32." },
+        "fit": { "type": "boolean", "description": "A free text as a text box (true) or growing with its text (false)." },
+        "startHead": { "$ref": "#/$defs/head", "description": "The arrowhead of the start of a connector." },
+        "endHead": { "$ref": "#/$defs/head", "description": "The arrowhead of the end of a connector." },
+        "route": { "$ref": "#/$defs/route" }
       }
     },
     "move": {
@@ -191,6 +279,151 @@
         "target": { "$ref": "#/$defs/reference" }
       }
     },
+    "createMany": {
+      "description": "Makes several elements in one command (one undo step), in the order of 'items', laid out by 'layout': a row (tops aligned), a column (lefts aligned) or a grid (cells of the largest item). The block is placed inside 'in' (a frame or a container, from its top-left corner plus the gap, or plus 'at'), right of 'nextTo' (plus the gap, on its top), at 'at', or at the default place of a 'create'. An item that leaves the area of 'in' fails the whole command.",
+      "type": "object",
+      "required": ["op", "items"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "createMany" },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "description": "The elements to make, 1 to 200, each with the members of a 'create' but 'op' and 'in'.",
+          "items": { "$ref": "#/$defs/child" }
+        },
+        "layout": { "$ref": "#/$defs/layout" },
+        "in": { "$ref": "#/$defs/reference", "description": "The frame or the container the block is made in. Not with 'nextTo'." },
+        "nextTo": { "$ref": "#/$defs/reference", "description": "The element the block stands right of. Not with 'in'." },
+        "at": {
+          "$ref": "#/$defs/point",
+          "description": "The top-left corner of the block: a point of the page, or relative to the top-left corner of 'in'."
+        }
+      }
+    },
+    "group": {
+      "description": "Makes one group of the outermost units of 'targets', as the Group command does on a selection of them. The result gives the id of the group.",
+      "type": "object",
+      "required": ["op", "targets"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "group" },
+        "targets": { "type": "array", "items": { "$ref": "#/$defs/reference" }, "description": "At least two elements, or elements of at least two units." }
+      }
+    },
+    "ungroup": {
+      "description": "Removes the outermost group of 'target', one level, as the Ungroup command does.",
+      "type": "object",
+      "required": ["op", "target"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "ungroup" },
+        "target": { "$ref": "#/$defs/reference" }
+      }
+    },
+    "arrange": {
+      "description": "Moves a free element (a Post-it, a free text, a free shape, a connector, an image, a card) in the free stack: to the front, to the back, or forward or backward past the next overlapping free element.",
+      "type": "object",
+      "required": ["op", "target", "to"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "arrange" },
+        "target": { "$ref": "#/$defs/reference" },
+        "to": { "enum": ["front", "back", "forward", "backward"] }
+      }
+    },
+    "createPage": {
+      "description": "Adds a page at the end of the document and makes it current.",
+      "type": "object",
+      "required": ["op"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "createPage" },
+        "name": { "type": "string", "description": "The name of the page; 'Page N' by default." },
+        "background": { "$ref": "#/$defs/color", "description": "The background of the page; the default background otherwise." }
+      }
+    },
+    "setPage": {
+      "description": "Changes a page in one command: its name, its position and its background.",
+      "type": "object",
+      "required": ["op"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "setPage" },
+        "page": { "$ref": "#/$defs/pageRef", "description": "The page to change; the current page by default." },
+        "name": { "type": "string", "description": "The new name." },
+        "index": { "type": "integer", "minimum": 0, "description": "The new position, 0 for the first, clamped to the last." },
+        "background": { "$ref": "#/$defs/color", "description": "The new background; null for the default." }
+      }
+    },
+    "duplicatePage": {
+      "description": "Copies a page right after it, with new ids, and makes the copy current.",
+      "type": "object",
+      "required": ["op", "page"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "duplicatePage" },
+        "page": { "$ref": "#/$defs/pageRef" },
+        "name": { "type": "string", "description": "The name of the copy; '<name> copy' ('<name> (copie)' in a French document) by default." }
+      }
+    },
+    "deletePage": {
+      "description": "Removes a page and everything on it. The last page of a document cannot be removed.",
+      "type": "object",
+      "required": ["op", "page"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "deletePage" },
+        "page": { "$ref": "#/$defs/pageRef" }
+      }
+    },
+    "switchPage": {
+      "description": "Makes a page current. It changes no document and is no undo step.",
+      "type": "object",
+      "required": ["op", "page"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "switchPage" },
+        "page": { "$ref": "#/$defs/pageRef" }
+      }
+    },
+    "setPresentation": {
+      "description": "Puts the frames of 'order' first in the presentation, in that order, the other slides after them in their former order, and sets the transition.",
+      "type": "object",
+      "required": ["op"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "setPresentation" },
+        "order": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/reference" },
+          "description": "Frames: an id reaches a frame of any page, a label a frame of the current page."
+        },
+        "transition": { "enum": ["animated", "cut"], "description": "The transition between two slides." }
+      }
+    },
+    "setDocument": {
+      "description": "Sets the properties and settings of the document, as the Properties dialog does, in one undo step.",
+      "type": "object",
+      "required": ["op"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "setDocument" },
+        "title": { "type": "string", "description": "The title; an empty string removes it." },
+        "author": { "type": "string", "description": "The author; an empty string removes it." },
+        "description": { "type": "string", "description": "The description, read as 'format' says; an empty string removes it." },
+        "format": { "$ref": "#/$defs/format" },
+        "language": { "enum": ["en", "fr"], "description": "The language of the document." },
+        "frameRatio": { "enum": ["16:9", "4:3"], "description": "The ratio of the frames; every frame is re-fitted." },
+        "colors": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/documentColor" },
+          "description": "The document colours to change, by slot; the other slots are kept."
+        },
+        "textSizes": { "$ref": "#/$defs/textSizes" }
+      }
+    },
     "reference": {
       "type": "string",
       "description": "An element of the current page: its id, its label (without case, runs of spaces read as one), or a path of labels separated by '/' such as 'Acme/Payments'."
@@ -218,7 +451,7 @@
       "properties": { "w": { "type": "number" }, "h": { "type": "number" } }
     },
     "color": {
-      "description": "A colour: a hex '#rrggbb', a slot of the document colours ({\"slot\": 1} to 6), or null for none.",
+      "description": "A colour: a hex '#rrggbb', a slot of the document colours ({\"slot\": 1} to 6), or null for none. On the fill of a Post-it, also a colour name of its palette.",
       "oneOf": [
         { "type": "string" },
         {
@@ -265,6 +498,65 @@
         "w": { "type": "number" },
         "h": { "type": "number" }
       }
-    }
+    },
+    "dash": { "enum": ["solid", "dashed", "dotted"], "description": "The dash of an outline or a connector." },
+    "anchor": { "enum": ["top", "right", "bottom", "left"], "description": "An anchor of an element." },
+    "head": { "enum": ["none", "arrow", "triangle", "circle", "diamond"], "description": "An arrowhead." },
+    "route": { "enum": ["elbow", "straight", "curve"], "description": "The route of a connector, elbow by default." },
+    "endRef": {
+      "description": "An end of a connector: an element of the current page (a reference), or a point (a free end).",
+      "oneOf": [{ "$ref": "#/$defs/reference" }, { "$ref": "#/$defs/point" }]
+    },
+    "layout": {
+      "description": "How 'createMany' lays its items out: a grid by default.",
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "enum": ["row", "column", "grid"] },
+        "gap": { "type": "number", "minimum": 0, "maximum": 1000, "description": "The space between two items, 20 by default." },
+        "columns": { "type": "integer", "minimum": 1, "maximum": 200, "description": "The columns of a grid; as square as it can be by default." }
+      }
+    },
+    "imageBytes": {
+      "description": "The bytes of an image (PNG, JPEG, GIF, WebP or SVG, 20 MiB at most) and its name. The channel takes them in before the core applies the command.",
+      "type": "object",
+      "required": ["name", "data"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "description": "The name of the image, for the messages." },
+        "data": { "type": "string", "description": "The bytes, base64 with padding." }
+      }
+    },
+    "pageRef": {
+      "type": "string",
+      "description": "A page: its id, or its name (without case, runs of spaces read as one)."
+    },
+    "documentColor": {
+      "description": "One slot of the document colours: a hex, or null to empty it, and an optional name.",
+      "type": "object",
+      "required": ["slot", "hex"],
+      "additionalProperties": false,
+      "properties": {
+        "slot": { "type": "integer", "minimum": 0, "maximum": 255, "description": "The slot, 1 to 6." },
+        "hex": { "oneOf": [{ "type": "string" }, { "type": "null" }] },
+        "name": { "type": "string" }
+      }
+    },
+    "textSizes": {
+      "description": "Text sizes of the document by family (avatarName, markerName, baseTitle, crewTitle, forumTitle, postIt, freeText): a size from 6 to 200, or null to remove it.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "avatarName": { "$ref": "#/$defs/textSize" },
+        "markerName": { "$ref": "#/$defs/textSize" },
+        "baseTitle": { "$ref": "#/$defs/textSize" },
+        "crewTitle": { "$ref": "#/$defs/textSize" },
+        "forumTitle": { "$ref": "#/$defs/textSize" },
+        "postIt": { "$ref": "#/$defs/textSize" },
+        "freeText": { "$ref": "#/$defs/textSize" }
+      }
+    },
+    "textSize": { "oneOf": [{ "type": "number" }, { "type": "null" }] }
   }
 }

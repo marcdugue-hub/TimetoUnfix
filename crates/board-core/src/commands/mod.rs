@@ -53,6 +53,8 @@ pub const COMMAND_SCHEMA: &str = include_str!("../../schema/commands.schema.json
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]
 #[serde(tag = "op", rename_all = "camelCase", deny_unknown_fields)]
+// A command is parsed once and applied once: the size of its variants does not matter.
+#[allow(clippy::large_enum_variant)]
 pub enum Command {
     /// Makes one element, and the subtree its `children` and `members` describe.
     Create(CreateSpec),
