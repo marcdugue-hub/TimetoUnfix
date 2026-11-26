@@ -76,8 +76,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 15. Warnings (agent-commands: "Describe warns about what breaks the unFIX norm")
 
-- [ ] 15.1 Write the failing Rust tests in `crates/board-core/tests/commands_describe.rs` (load the `unfix-model` skill; cite P3, A2, B1, B2, V6 and the `unfix/` paths in the doc comments): `an_avatar_outside_its_crew_is_warned_about`, `a_crew_outside_any_base_is_warned_about`, `two_overlapping_bases_are_warned_about`, `a_value_stream_crew_drawn_upright_is_warned_about`, `a_diagram_that_keeps_the_norm_has_no_warning`. Run `cargo test -p board-core --test commands_describe warned no_warning`; expected failure: the warnings are empty (assertion).
-- [ ] 15.2 Implement the four warnings of design D10 in `commands/warnings.rs`, in the JSON and the text forms. Verify the command of 15.1.
+- [x] 15.1 Write the failing Rust tests in `crates/board-core/tests/commands_describe.rs` (load the `unfix-model` skill; cite P3, A2, B1, B2, V6 and the `unfix/` paths in the doc comments): `an_avatar_outside_its_crew_is_warned_about`, `a_crew_outside_any_base_is_warned_about`, `two_overlapping_bases_are_warned_about`, `a_value_stream_crew_drawn_upright_is_warned_about`, `a_diagram_that_keeps_the_norm_has_no_warning`. Run `cargo test -p board-core --test commands_describe warned no_warning`; expected failure: the warnings are empty (assertion).
+- [x] 15.2 Implement the four warnings of design D10 in `commands/warnings.rs`, in the JSON and the text forms. Verify the command of 15.1.
 
 ## 16. Kinds (agent-commands: "Kinds lists the vocabulary of the definitions table")
 

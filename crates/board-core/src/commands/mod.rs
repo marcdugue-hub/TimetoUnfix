@@ -13,6 +13,7 @@ pub mod describe;
 pub mod outcome;
 pub mod place;
 pub mod target;
+pub mod warnings;
 
 pub use outcome::{Candidate, CommandError, CommandOutcome, ErrorCode};
 

@@ -137,7 +137,7 @@ pub fn describe(doc: &Document) -> Description {
         .collect();
     Description {
         pages,
-        warnings: Vec::new(),
+        warnings: crate::commands::warnings::warnings(doc),
     }
 }
 
