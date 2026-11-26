@@ -110,7 +110,7 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 ## 20. Documentation and final checks
 
 - [x] 20.1 Write the decision record `docs/decisions/0094-agent-commands-board.md` (next free number; check it) summarising design D1 to D17, the owner's decisions of #198 and the choices made without the owner, and add its row to `docs/decisions/README.md`. Verify the decisions index guard (`npm run test:unit`).
-- [ ] 20.2 Run every check of the brief: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core` (every fixture replays unchanged), `npm run test:unit`, `npm run test:e2e` (full suite). Verify all green and `openspec validate agent-commands-board` passes.
+- [x] 20.2 Run every check of the brief: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core` (every fixture replays unchanged), `npm run test:unit`, `npm run test:e2e` (full suite). Verify all green and `openspec validate agent-commands-board` passes.
 
 ## Workflow follow-up
 
