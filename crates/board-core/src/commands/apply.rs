@@ -9,7 +9,7 @@ use crate::commands::place::free_centre;
 use crate::commands::target::{candidate, path, resolve};
 use crate::commands::{
     Candidate, ChildSpec, Command, CommandError, CommandOutcome, ErrorCode, MAX_SIDE, MemberSpec,
-    Members, Point, TextFormat, creatable,
+    Members, Picture, Point, TextFormat, creatable,
 };
 use crate::geometry::{Pt, pt};
 use crate::guides;
@@ -17,7 +17,7 @@ use crate::history::{Entry, Op};
 use crate::ids::issue_id;
 use crate::input::Input;
 use crate::membership::{closure, contains, descendants_of, effective_layer, is_base, parent_for};
-use crate::placement::place;
+use crate::placement::{fit_longer_side, place};
 
 /// The space between the content of the page and an element created with no place (design D4).
 const BESIDE_GAP: f64 = 40.0;
@@ -75,7 +75,11 @@ impl Editor {
             )),
         };
         let outcome = match result {
-            Ok(_) => self.record_command(&before),
+            Ok(_) => {
+                // The derived size of the legend belongs to the step (spec `legend`).
+                self.settle_legend();
+                self.record_command(&before)
+            }
             Err(error) => {
                 self.doc = before;
                 self.dirty = dirty;
@@ -238,19 +242,50 @@ impl Editor {
     ) -> Res<ShapeId> {
         let def = creatable_def(&spec.kind, pointer)?;
         let kind = KindId::new(&spec.kind);
+        self.check_unique(def, pointer)?;
+        check_fields(def, spec, pointer)?;
         let (mut w, mut h) = self.command_size(def, spec, pointer)?;
-        // A Base made inside a container is a Base marker (B4, `unfix/17-regles-implicites.md`).
-        if let (Some(_), Some(marker)) = (container, def.marker) {
+        // A Base made inside a container, or asked as one, is a Base marker (B4,
+        // `unfix/17-regles-implicites.md`).
+        if let Some(marker) = def.marker
+            && (container.is_some() || spec.marker == Some(true))
+        {
             (w, h) = (marker.size, marker.size);
         }
+        // A kind whose size is automatic takes the size of its rows (the legend).
+        if let Some(layout) = def.layout {
+            (w, h) = (
+                layout.width,
+                layout.height(crate::legend::rows(&self.doc).len()),
+            );
+        }
+        // A kind that shows a picture takes the fitted size of its picture (design D12).
+        let asset = match def.image {
+            Some(image) => {
+                let picture = self.command_picture(spec, pointer)?;
+                let (pw, ph) = fit_longer_side(picture.w, picture.h, image.max_side);
+                (w, h) = (pw, ph * (1.0 + image.strip));
+                Some(picture.asset.clone())
+            }
+            None => None,
+        };
         let id = issue_id(&mut self.doc, &kind);
         let mut shape = self.new_shape(&kind, def, id.clone(), 0.0, 0.0);
         (shape.w, shape.h) = (w, h);
+        shape.asset = asset;
         if let Some(text) = &spec.label {
             shape.text = stored_text(text, spec.format);
         }
-        if let (Some(lead), Some(avatar)) = (spec.lead, shape.avatar.as_mut()) {
-            avatar.lead = lead;
+        if let Some(avatar) = shape.avatar.as_mut() {
+            if let Some(lead) = spec.lead {
+                avatar.lead = lead;
+            }
+            if let Some(face) = &spec.face {
+                avatar.face.clone_from(face);
+            }
+        }
+        if let Some(number) = spec.number {
+            shape.number = Some(badge_number(number, &format!("{pointer}/number"))?);
         }
         let index = self.paint_index(effective_layer(&shape));
         let corner = match container {
@@ -265,6 +300,57 @@ impl Editor {
         self.dirty.insert(id.clone());
         self.order_dirty = true;
         Ok(id)
+    }
+
+    /// A second element of a `unique` kind (the legend) is refused with the id of the first.
+    fn check_unique(&self, def: &ShapeDef, pointer: &str) -> Res<()> {
+        if !def.unique {
+            return Ok(());
+        }
+        let Some(existing) = self.doc.shapes.iter().find(|s| s.kind.as_str() == def.key) else {
+            return Ok(());
+        };
+        let mut error = CommandError::new(
+            ErrorCode::Unique,
+            &format!(
+                "The document already holds its {}, {}: a document holds one.",
+                def.key, existing.id.0
+            ),
+            &format!("{pointer}/kind"),
+        );
+        error.candidates = vec![candidate(&self.doc, existing)];
+        Err(error)
+    }
+
+    /// The picture of a kind that shows one: given, and held by the session (design D12).
+    fn command_picture<'a>(&self, spec: &'a ChildSpec, pointer: &str) -> Res<&'a Picture> {
+        let missing = |message: &str| {
+            Err(CommandError::new(
+                ErrorCode::MissingPicture,
+                message,
+                &format!("{pointer}/picture"),
+            ))
+        };
+        let Some(picture) = &spec.picture else {
+            return missing(&format!(
+                "A {} needs its picture: give picture (an asset of the session and its size), or card through the page.",
+                spec.kind
+            ));
+        };
+        if self.asset(&picture.asset).is_none() {
+            return missing(&format!(
+                "The session holds no asset {}: add the picture first.",
+                picture.asset
+            ));
+        }
+        if !(picture.w.is_finite() && picture.h.is_finite() && picture.w > 0.0 && picture.h > 0.0) {
+            return Err(CommandError::new(
+                ErrorCode::InvalidValue,
+                "The size of a picture is two positive numbers.",
+                &format!("{pointer}/picture"),
+            ));
+        }
+        Ok(picture)
     }
 
     /// The top-left corner of an element at the top level (design D4): `at`, or beside the content
@@ -465,6 +551,97 @@ fn accepted_kinds() -> Vec<String> {
         .filter(|d| creatable(d))
         .map(|d| d.key.to_owned())
         .collect()
+}
+
+/// The largest number of a lifecycle badge (design D6).
+const MAX_BADGE: f64 = 999.0;
+/// The longest face of an avatar.
+const MAX_FACE: usize = 64;
+
+/// The error of a member the kind does not have.
+fn lacks(def: &ShapeDef, member: &str, pointer: &str) -> CommandError {
+    CommandError::new(
+        ErrorCode::InvalidValue,
+        &format!("A {} has no {member}: remove it.", def.key),
+        &format!("{pointer}/{member}"),
+    )
+}
+
+/// The members of a `create` that only some kinds have (design D6 and D7): `lead` and `face` on
+/// an avatar, `number` on a numbered kind, `marker` on a kind with a marker, `picture` on a kind
+/// that shows one; a face is lowercase letters, digits and `-`.
+fn check_fields(def: &ShapeDef, spec: &ChildSpec, pointer: &str) -> Res<()> {
+    if spec.label.is_some() && spec.text.is_some() {
+        return Err(CommandError::new(
+            ErrorCode::InvalidValue,
+            "label and text are the same field: give one of them.",
+            &format!("{pointer}/text"),
+        ));
+    }
+    if def.avatar.is_none() {
+        if spec.lead.is_some() {
+            return Err(lacks(def, "lead", pointer));
+        }
+        if spec.face.is_some() {
+            return Err(lacks(def, "face", pointer));
+        }
+    }
+    if let Some(face) = &spec.face {
+        check_face(face, &format!("{pointer}/face"))?;
+    }
+    if spec.number.is_some() && !def.numbered {
+        return Err(lacks(def, "number", pointer));
+    }
+    if spec.marker == Some(true) && def.marker.is_none() {
+        return Err(lacks(def, "marker", pointer));
+    }
+    if spec.picture.is_some() && def.image.is_none() {
+        return Err(lacks(def, "picture", pointer));
+    }
+    Ok(())
+}
+
+/// A face: non-empty, at most 64 characters of `a-z`, `0-9` and `-`.
+fn check_face(face: &str, pointer: &str) -> Res<()> {
+    let valid = !face.is_empty()
+        && face.len() <= MAX_FACE
+        && face
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
+    if valid {
+        Ok(())
+    } else {
+        Err(CommandError::new(
+            ErrorCode::InvalidValue,
+            &format!(
+                "The face {face:?} is not a face: lowercase letters, digits and '-', at most {MAX_FACE} characters (for example cowboy-hat-face)."
+            ),
+            pointer,
+        ))
+    }
+}
+
+/// The number of a lifecycle badge: a whole number from 1 to 999.
+fn badge_number(number: f64, pointer: &str) -> Res<u32> {
+    if !(1.0..=MAX_BADGE).contains(&number) {
+        let mut error = CommandError::new(
+            ErrorCode::OutOfBounds,
+            &format!("The number of a badge is from 1 to {MAX_BADGE}: {number} is out of bounds."),
+            pointer,
+        );
+        error.min = Some(1.0);
+        error.max = Some(MAX_BADGE);
+        return Err(error);
+    }
+    if number.fract() != 0.0 {
+        return Err(CommandError::new(
+            ErrorCode::InvalidValue,
+            &format!("The number of a badge is a whole number: {number} is not."),
+            pointer,
+        ));
+    }
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    Ok(number as u32)
 }
 
 /// The most member avatars one element may list (design D6).
