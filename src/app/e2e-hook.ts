@@ -170,18 +170,10 @@ export function exposeE2E(
 		reorderPage: (id, index) => c.reorderPage(id, index),
 		switchPage: (id) => c.switchPage(id),
 		presentation,
-		command: () => Promise.reject(new Error('not implemented')),
-		describe: () => {
-			throw new Error('not implemented')
-		},
-		describeText: () => {
-			throw new Error('not implemented')
-		},
-		kinds: () => {
-			throw new Error('not implemented')
-		},
-		commandSchema: () => {
-			throw new Error('not implemented')
-		},
+		command: (json) => c.applyCommand(json),
+		describe: () => c.describe(),
+		describeText: () => c.describeText(),
+		kinds: () => c.kinds(),
+		commandSchema: () => c.commandSchema(),
 	}
 }

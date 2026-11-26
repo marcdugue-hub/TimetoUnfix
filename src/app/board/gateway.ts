@@ -2,9 +2,12 @@ import type { Editor } from '@tiptap/core'
 import type {
 	BaseMarkerCommand,
 	Camera,
+	Command,
+	CommandOutcome,
 	ComposeCommand,
 	ConnectorStyleChange,
 	Delta,
+	Description,
 	Document,
 	DocumentColor,
 	DocumentProperties,
@@ -13,6 +16,7 @@ import type {
 	ImageItem,
 	ImageResult,
 	Input,
+	KindInfo,
 	Mods,
 	OpenCode,
 	OpenResult,
@@ -31,8 +35,10 @@ import type {
 } from '../../core-pkg/board'
 import init, {
 	Board,
+	command_schema,
 	connector_label_point,
 	is_marked_copy,
+	kinds,
 	link_address,
 	pasted_plain,
 	pasted_plain_structure,
@@ -492,6 +498,8 @@ let coreReady: Promise<unknown> | undefined
  */
 export class BoardGateway {
 	private readonly log: Input[] = []
+	/** The outcome of the last command the core answered (change `agent-commands`, design D14). */
+	private commandOutcome: CommandOutcome | undefined
 	private listeners = new Set<(state: UiState) => void>()
 	private pressed = false
 	private perfOn = false
@@ -629,6 +637,7 @@ export class BoardGateway {
 		const timed = this.perfOn && input.type === 'pointerMove'
 		const t0 = timed ? performance.now() : 0
 		const delta = this.board.handle(input)
+		if (delta.command) this.commandOutcome = delta.command
 		const t1 = timed ? performance.now() : 0
 		this.scene.apply(delta)
 		this.syncEditor(delta)
@@ -2994,6 +3003,52 @@ export class BoardGateway {
 		for (const l of this.listeners) l(state)
 	}
 
+	// ---------------------------------------------------------------- the command language
+
+	/**
+	 * Applies a command of the command language to the open board (change `agent-commands`, design
+	 * D11 and D14): a JSON text or an object, sent as one recorded input. A text that is not a
+	 * command is answered `invalidCommand` and records nothing.
+	 */
+	async applyCommand(json: string | object): Promise<CommandOutcome> {
+		let command: Command
+		try {
+			command = (typeof json === 'string' ? JSON.parse(json) : json) as Command
+		} catch (e) {
+			return invalidCommand(e)
+		}
+		const input: Input = { type: 'command', command, t: performance.now() }
+		this.commandOutcome = undefined
+		try {
+			this.send(input)
+		} catch (e) {
+			// The binding refused the input before the core saw it: it leaves the log.
+			if (this.log[this.log.length - 1] === input) this.log.pop()
+			return invalidCommand(e)
+		}
+		return this.commandOutcome ?? invalidCommand('the core gave no outcome')
+	}
+
+	/** The document as a tree an agent reads, with the warnings (design D10). */
+	describe(): Description {
+		return this.board.describe()
+	}
+
+	/** The document as a short indented text (design D10). */
+	describeText(): string {
+		return this.board.describe_text()
+	}
+
+	/** The vocabulary of the command language (design D13). */
+	kinds(): KindInfo[] {
+		return kinds().kinds
+	}
+
+	/** The JSON Schema of the commands (design D9). */
+	commandSchema(): string {
+		return command_schema()
+	}
+
 	// ---------------------------------------------------------------- recorder and measures
 
 	eventLog(): Input[] {
@@ -3391,4 +3446,16 @@ function sameShownSize(a: ShownTextSize, b: ShownTextSize): boolean {
 		a.canMinus === b.canMinus &&
 		a.canPlus === b.canPlus
 	)
+}
+
+/** The outcome of a text that is not a command (design D11), with the message of the parser. */
+function invalidCommand(error: unknown): CommandOutcome {
+	const message = error instanceof Error ? error.message : String(error)
+	return {
+		ok: false,
+		created: [],
+		changed: [],
+		deleted: [],
+		error: { code: 'invalidCommand', message: `This is not a command: ${message}.`, pointer: '' },
+	}
 }
