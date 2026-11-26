@@ -52,6 +52,20 @@ pub struct KindInfo {
     pub legacy: bool,
     /// The members of `create` that only some kinds have and this one accepts.
     pub members: Vec<String>,
+    /// The colours of the palette of the kind by name (the Post-it), empty for the others.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub palette: Vec<PaletteColor>,
+}
+
+/// One colour of a palette: its name, and its hex (none for the colour of the kind).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+pub struct PaletteColor {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub hex: Option<String>,
 }
 
 /// Every kind of the table of definitions, in the order of the table.
@@ -90,6 +104,7 @@ pub fn kinds() -> Vec<KindInfo> {
                 creatable: creatable(d),
                 legacy: d.legacy,
                 members: members(d),
+                palette: Vec::new(),
             }
         })
         .collect()

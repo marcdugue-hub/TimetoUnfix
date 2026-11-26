@@ -173,3 +173,18 @@ fn an_avatar_becomes_a_lead() {
     assert!(o.ok, "{o:?}");
     assert!(get(&e, "bo").avatar.as_ref().is_some_and(|a| a.lead));
 }
+
+/// Set changes an element › A Post-it takes a colour of its palette by name
+#[test]
+fn a_post_it_takes_a_colour_of_its_palette_by_name() {
+    let mut e = editor(vec![labelled(
+        shape("P", "postIt", None, (0.0, 0.0, 200.0, 200.0)),
+        "Idea",
+    )]);
+    let o = apply(&mut e, r#"{"op":"set","target":"Idea","fill":"green"}"#);
+    assert!(o.ok, "{o:?}");
+    assert_eq!(get(&e, "P").fill.as_deref(), Some("#c7e9b8"));
+    let o = apply(&mut e, r#"{"op":"set","target":"Idea","fill":"yellow"}"#);
+    assert!(o.ok, "{o:?}");
+    assert_eq!(get(&e, "P").fill, None, "yellow is no fill");
+}

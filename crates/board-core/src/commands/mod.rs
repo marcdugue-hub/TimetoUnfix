@@ -13,6 +13,7 @@ pub mod describe;
 pub mod kinds;
 pub mod names;
 pub mod outcome;
+pub mod palette;
 pub mod place;
 pub mod target;
 pub mod warnings;
