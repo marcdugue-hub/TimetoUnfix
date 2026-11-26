@@ -112,7 +112,7 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 ## 21. Documentation and final checks
 
 - [x] 21.1 Write the decision record `docs/decisions/NNNN-agent-commands.md` (next free number) summarising design D1 to D16 and the owner's decisions of #197, add its row to `docs/decisions/README.md`. Verify the guard of the decisions index (`npm run test:unit` covers it if it exists) and that the file renders.
-- [ ] 21.2 Run every check of the brief: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npm run test:e2e` (full suite). Verify all green; `openspec validate agent-commands` passes.
+- [x] 21.2 Run every check of the brief: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npm run test:e2e` (full suite). Verify all green; `openspec validate agent-commands` passes.
 
 ## Workflow follow-up
 
