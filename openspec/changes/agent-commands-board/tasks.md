@@ -48,8 +48,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 9. Layout helper (agent-commands: "Create many lays several elements out in one command"; undo-redo: "A command is one undo step")
 
-- [ ] 9.1 Write the failing Rust tests in a new `crates/board-core/tests/commands_layout.rs`: `twelve_post_its_in_three_columns_inside_a_frame`, `shapes_laid_out_in_a_row_next_to_an_element`, `a_column_is_aligned_on_its_left`, `a_grid_without_columns_is_as_square_as_it_can_be`, `a_layout_that_does_not_fit_its_frame_is_refused` (no Post-it, `next_id` unchanged); in `crates/board-core/tests/commands_undo.rs`: `a_layout_of_many_elements_is_one_undo_step`. Stub: `CreateMany` dispatched to `todo!()` (from 1.1). Run `cargo test -p board-core --test commands_layout --test commands_undo layout post_its row column grid`; expected failure: the panic of `todo!()`.
-- [ ] 9.2 Implement design D7. Verify the command of 9.1 and `npm run lint:rust`.
+- [x] 9.1 Write the failing Rust tests in a new `crates/board-core/tests/commands_layout.rs`: `twelve_post_its_in_three_columns_inside_a_frame`, `shapes_laid_out_in_a_row_next_to_an_element`, `a_column_is_aligned_on_its_left`, `a_grid_without_columns_is_as_square_as_it_can_be`, `a_layout_that_does_not_fit_its_frame_is_refused` (no Post-it, `next_id` unchanged); in `crates/board-core/tests/commands_undo.rs`: `a_layout_of_many_elements_is_one_undo_step`. Stub: `CreateMany` dispatched to `todo!()` (from 1.1). Run `cargo test -p board-core --test commands_layout --test commands_undo layout post_its row column grid`; expected failure: the panic of `todo!()`.
+- [x] 9.2 Implement design D7. Verify the command of 9.1 and `npm run lint:rust`.
 
 ## 10. Groups (agent-commands: "Group and ungroup gather elements")
 

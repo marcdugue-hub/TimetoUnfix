@@ -11,8 +11,8 @@ use crate::commands::place::free_centre;
 use crate::commands::target::{candidate, path, resolve};
 use crate::commands::{
     Candidate, ChildSpec, ColorValue, Command, CommandError, CommandOutcome, EndRef, ErrorCode,
-    FontSize, MAX_SIDE, MemberSpec, Members, Offset, Picture, Point, Size, SlotRef, TextFormat,
-    creatable,
+    FontSize, Layout, LayoutKind, MAX_SIDE, MemberSpec, Members, Offset, Picture, Point, Size,
+    SlotRef, TextFormat, creatable,
 };
 use crate::geometry::TranslateClamp;
 use crate::geometry::{Pt, pt};
@@ -33,6 +33,10 @@ enum Within {
     Container(ShapeId),
     Area(ShapeId),
 }
+
+/// The most items of one `createMany`, and the default gap of its layout (design D7).
+const MAX_ITEMS: usize = 200;
+const DEFAULT_GAP: f64 = 20.0;
 
 /// The inset of the first free place inside an area, its grid and the space kept around an
 /// element (design D4).
@@ -89,8 +93,16 @@ impl Editor {
                 by,
                 inside,
             } => self.command_move(&target, to, by, inside.as_deref()),
-            Command::CreateMany { .. }
-            | Command::Group { .. }
+            Command::CreateMany {
+                items,
+                layout,
+                inside,
+                next_to,
+                at,
+            } => {
+                self.command_create_many(&items, layout, inside.as_deref(), next_to.as_deref(), at)
+            }
+            Command::Group { .. }
             | Command::Ungroup { .. }
             | Command::Arrange { .. }
             | Command::CreatePage { .. }
@@ -686,6 +698,121 @@ impl Editor {
             return Err(error);
         }
         Ok(Some(id))
+    }
+
+    /// `createMany` (change `agent-commands-board`, design D7): the items sized, laid out in a row,
+    /// a column or a grid, the block placed in an area or a container, next to an element, at a
+    /// point or at the default place, and each item created at its place as a child with `at`.
+    fn command_create_many(
+        &mut self,
+        items: &[ChildSpec],
+        layout: Option<Layout>,
+        inside: Option<&str>,
+        next_to: Option<&str>,
+        at: Option<Point>,
+    ) -> Res<Vec<ShapeId>> {
+        let n = items.len();
+        if !(1..=MAX_ITEMS).contains(&n) {
+            let mut error = CommandError::new(
+                ErrorCode::OutOfBounds,
+                &format!("createMany makes 1 to {MAX_ITEMS} items: {n} is out of bounds."),
+                "/items",
+            );
+            error.min = Some(1.0);
+            error.max = Some(MAX_ITEMS as f64);
+            return Err(error);
+        }
+        if inside.is_some() && next_to.is_some() {
+            return Err(CommandError::new(
+                ErrorCode::InvalidValue,
+                "in and nextTo place the block twice: give one of them.",
+                "/nextTo",
+            ));
+        }
+        let layout = layout.unwrap_or(Layout {
+            kind: LayoutKind::Grid,
+            gap: None,
+            columns: None,
+        });
+        let gap = layout.gap.unwrap_or(DEFAULT_GAP);
+        bounded(gap, (0.0, 1000.0), "/layout/gap", "gap")?;
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let columns = match layout.columns {
+            Some(c) => {
+                bounded(
+                    f64::from(c),
+                    (1.0, MAX_ITEMS as f64),
+                    "/layout/columns",
+                    "number of columns",
+                )?;
+                c as usize
+            }
+            None => (n as f64).sqrt().ceil() as usize,
+        };
+        let mut sizes = Vec::with_capacity(n);
+        for (k, item) in items.iter().enumerate() {
+            let pointer = format!("/items/{k}");
+            let def = creatable_def(&item.kind, &pointer)?;
+            let (w, mut h) = self.command_size(def, item, &pointer)?;
+            if def.frame.is_some() {
+                h = w / self.frame_ratio();
+            }
+            sizes.push((w, h));
+        }
+        let (cell_w, cell_h) = sizes
+            .iter()
+            .fold((0.0_f64, 0.0_f64), |(a, b), (w, h)| (a.max(*w), b.max(*h)));
+        let mut offsets = Vec::with_capacity(n);
+        let mut run = 0.0;
+        for (k, (w, h)) in sizes.iter().enumerate() {
+            offsets.push(match layout.kind {
+                LayoutKind::Row => {
+                    let o = pt(run, 0.0);
+                    run += w + gap;
+                    o
+                }
+                LayoutKind::Column => {
+                    let o = pt(0.0, run);
+                    run += h + gap;
+                    o
+                }
+                LayoutKind::Grid => pt(
+                    (k % columns) as f64 * (cell_w + gap),
+                    (k / columns) as f64 * (cell_h + gap),
+                ),
+            });
+        }
+        // The top-left corner of the block, relative to the area or container for `in`.
+        let origin = match (inside, next_to, at) {
+            (Some(_), _, Some(Point { x, y })) | (None, None, Some(Point { x, y })) => pt(x, y),
+            (Some(_), _, None) => pt(gap, gap),
+            (None, Some(reference), _) => {
+                let id = resolve(&self.doc, reference, "/nextTo")?;
+                let b = turned_bounds(self.doc.find(&id).expect("a resolved id"));
+                pt(b.max_x + gap, b.min_y)
+            }
+            (None, None, None) => self.beside_content(),
+        };
+        for (k, item) in items.iter().enumerate() {
+            let pointer = format!("/items/{k}");
+            let within = self.command_area(inside, "/in", &item.kind)?;
+            let mut child = item.clone();
+            child.at = Some(Point {
+                x: origin.x + offsets[k].x,
+                y: origin.y + offsets[k].y,
+            });
+            let mut created = Vec::new();
+            self.create_tree(&child, &pointer, within.as_ref(), &mut created)
+                .map_err(|mut error| {
+                    if error.code == ErrorCode::NotInside
+                        && error.pointer == format!("{pointer}/at")
+                    {
+                        error.pointer = pointer.clone();
+                    }
+                    error
+                })?;
+        }
+        Ok(Vec::new())
     }
 
     /// Where `in` puts a created element of `kind` (change `agent-commands-board`, design D4): a
