@@ -88,6 +88,39 @@ impl Editor {
             });
             return;
         }
+        if let Command::SetDocument {
+            title,
+            author,
+            description,
+            format,
+            language,
+            frame_ratio,
+            colors,
+            text_sizes,
+        } = &command
+        {
+            let set = DocumentMembers {
+                title: title.as_deref(),
+                author: author.as_deref(),
+                description: description.as_deref(),
+                format: *format,
+                language: language.as_deref(),
+                frame_ratio: *frame_ratio,
+                colors: colors.as_deref(),
+                text_sizes: text_sizes.as_ref(),
+            };
+            self.command_outcome = Some(match self.command_set_document(&set) {
+                Ok(ops) => {
+                    self.history.record(Entry { ops });
+                    CommandOutcome {
+                        ok: true,
+                        ..CommandOutcome::default()
+                    }
+                }
+                Err(error) => CommandOutcome::failed(error),
+            });
+            return;
+        }
         if let Some(outcome) = self.run_page_command(&command) {
             self.command_outcome = Some(outcome);
             return;
@@ -139,7 +172,8 @@ impl Editor {
             Command::SetPresentation { order, transition } => {
                 self.command_set_presentation(order.as_deref(), transition)
             }
-            Command::SetDocument { .. } => todo!(),
+            // Handled before the clone (design D13).
+            Command::SetDocument { .. } => Ok(Vec::new()),
         };
         let outcome = match result {
             Ok(_) => {
@@ -1026,6 +1060,106 @@ impl Editor {
                 })?;
         }
         Ok(Vec::new())
+    }
+
+    /// `setDocument` (design D13): every member checked first, so a failure changes nothing; then
+    /// the properties and settings, the colours merged into the six slots by the body of the
+    /// Apply of the dialog, the text sizes merged likewise. Returns the operations of the step.
+    fn command_set_document(&mut self, set: &DocumentMembers) -> Res<Vec<Op>> {
+        if let Some(language) = set.language
+            && !matches!(language, "en" | "fr")
+        {
+            return Err(CommandError::new(
+                ErrorCode::InvalidValue,
+                &format!("{language} is not a language of the document: give en or fr."),
+                "/language",
+            ));
+        }
+        let colors = match set.colors {
+            Some(list) => Some(self.merged_colors(list)?),
+            None => None,
+        };
+        let sizes = match set.text_sizes {
+            Some(map) => Some(merged_sizes(self.doc.settings.text_sizes, map)?),
+            None => None,
+        };
+        let before = crate::history::DocumentSettings::of(&self.doc);
+        let cleaned = |value: &str| Some(value.trim().to_owned()).filter(|v| !v.is_empty());
+        if let Some(title) = set.title {
+            self.doc.meta.title = cleaned(title);
+        }
+        if let Some(author) = set.author {
+            self.doc.meta.author = cleaned(author);
+        }
+        if let Some(description) = set.description {
+            self.doc.description = stored_text(description, set.format);
+        }
+        if let Some(language) = set.language {
+            self.doc.language = Some(language.to_owned());
+        }
+        if let Some(ratio) = set.frame_ratio {
+            self.doc.settings.frame_ratio = ratio;
+        }
+        let mut ops = Vec::new();
+        if let Some(colors) = colors {
+            ops.extend(self.document_color_ops(&colors));
+        }
+        if let Some(sizes) = sizes {
+            ops.extend(self.text_sizes_ops(sizes, &[]));
+        }
+        let after = crate::history::DocumentSettings::of(&self.doc);
+        if before != after {
+            ops.push(Op::DocumentSettings {
+                before: Box::new(before),
+                after: Box::new(after),
+            });
+        }
+        Ok(ops)
+    }
+
+    /// The six slots once the colours of a `setDocument` are merged in (design D13): a hex fills
+    /// its slot (its name given, or the one it had), `null` empties it.
+    fn merged_colors(
+        &self,
+        list: &[crate::commands::DocumentColorSpec],
+    ) -> Res<Vec<board_model::DocumentColor>> {
+        let mut colors = self.doc.document_colors.clone();
+        let mut seen = Vec::new();
+        for (k, spec) in list.iter().enumerate() {
+            let pointer = format!("/colors/{k}");
+            if !(1..=board_model::DOCUMENT_COLOR_SLOTS).contains(&spec.slot)
+                || seen.contains(&spec.slot)
+            {
+                return Err(CommandError::new(
+                    ErrorCode::InvalidValue,
+                    &format!(
+                        "Slot {} is not a slot from 1 to {}, or is given twice.",
+                        spec.slot,
+                        board_model::DOCUMENT_COLOR_SLOTS
+                    ),
+                    &format!("{pointer}/slot"),
+                ));
+            }
+            seen.push(spec.slot);
+            let former = colors.iter().find(|c| c.slot == spec.slot).cloned();
+            colors.retain(|c| c.slot != spec.slot);
+            if let Some(hex) = &spec.hex {
+                let Some(hex) = board_model::normalized_hex(hex) else {
+                    return Err(CommandError::new(
+                        ErrorCode::InvalidValue,
+                        &format!("{hex} is not a colour: give #rrggbb, or null to empty the slot."),
+                        &format!("{pointer}/hex"),
+                    ));
+                };
+                colors.push(board_model::DocumentColor {
+                    slot: spec.slot,
+                    hex,
+                    name: spec.name.clone().or(former.and_then(|c| c.name)),
+                });
+            }
+        }
+        colors.sort_by_key(|c| c.slot);
+        Ok(colors)
     }
 
     /// `setPresentation` (design D8): the frames of `order` first, in that order, the other slides
@@ -1962,6 +2096,61 @@ struct StyleMembers {
 
 /// A candidate point of an end of a connector and its anchor, none for a free end.
 type EndPoint = (Option<Anchor>, Pt);
+
+/// The members of a `setDocument` (design D13).
+struct DocumentMembers<'a> {
+    title: Option<&'a str>,
+    author: Option<&'a str>,
+    description: Option<&'a str>,
+    format: Option<TextFormat>,
+    language: Option<&'a str>,
+    frame_ratio: Option<board_model::FrameRatio>,
+    colors: Option<&'a [crate::commands::DocumentColorSpec]>,
+    text_sizes: Option<&'a BTreeMap<String, Option<f64>>>,
+}
+
+/// The text sizes once those of a `setDocument` are merged in (design D13): each family given
+/// takes its size, from 6 to 200, or none for `null`.
+fn merged_sizes(
+    mut sizes: board_model::TextSizes,
+    map: &BTreeMap<String, Option<f64>>,
+) -> Res<board_model::TextSizes> {
+    for (family, value) in map {
+        let pointer = format!("/textSizes/{family}");
+        let size = match value {
+            None => None,
+            Some(v) => {
+                let (min, max) = (
+                    f64::from(board_model::TEXT_SIZE_MIN),
+                    f64::from(board_model::TEXT_SIZE_MAX),
+                );
+                bounded(*v, (min, max), &pointer, "text size")?;
+                #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+                Some(v.round() as u16)
+            }
+        };
+        let slot = match family.as_str() {
+            "avatarName" => &mut sizes.avatar_name,
+            "markerName" => &mut sizes.marker_name,
+            "baseTitle" => &mut sizes.base_title,
+            "crewTitle" => &mut sizes.crew_title,
+            "forumTitle" => &mut sizes.forum_title,
+            "postIt" => &mut sizes.post_it,
+            "freeText" => &mut sizes.free_text,
+            _ => {
+                return Err(CommandError::new(
+                    ErrorCode::InvalidValue,
+                    &format!(
+                        "{family} is not a text size family: give avatarName, markerName, baseTitle, crewTitle, forumTitle, postIt or freeText."
+                    ),
+                    &pointer,
+                ));
+            }
+        };
+        *slot = size;
+    }
+    Ok(sizes)
+}
 
 /// The members of a connector line (design D5).
 struct LineMembers {
