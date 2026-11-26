@@ -3,7 +3,7 @@
 //! measured at it; the core keeps the elements it may change, rounds and clamps the sizes, and
 //! records one history entry. Accepted while a text is open, like the font.
 
-use board_model::{clamp_text_size, definition};
+use board_model::{ShapeId, clamp_text_size, definition};
 
 use super::text_edit::{exact_text, one_line, text_grows};
 use super::{Editor, Gesture};
@@ -26,49 +26,45 @@ impl Editor {
             if !self.selection.contains(&change.id) {
                 continue;
             }
-            let id = &change.id;
-            let size = match change.size {
-                Some(size) => match clamp_text_size(size) {
-                    Some(size) => Some(size),
-                    None => continue,
-                },
-                None => None,
-            };
-            let Some(before) = self.doc.find(id).cloned() else {
-                continue;
-            };
-            if !definition(&before.kind).is_some_and(|d| d.text.is_some()) {
-                continue;
-            }
-            let mut after = before.clone();
-            after.font_size = size;
-            // The height rule of the font (design D3): an auto free text takes the height the
-            // page measured at the size, one line of that size at least; a Post-it and a fitted
-            // free text only grow.
-            let measured = change.min_height.is_finite() && change.min_height > 0.0;
-            if text_grows(&before.kind) {
-                if exact_text(&before.kind, before.text_fit) {
-                    let min = if measured { change.min_height } else { 0.0 };
-                    after.h = min.max(one_line(&after, &self.doc.settings.text_sizes));
-                } else if measured {
-                    after.h = before.h.max(change.min_height);
-                }
-            }
-            if after != before {
-                ops.push(Op::Modify { before, after });
+            ops.extend(self.text_size_of(&change.id, change.size, change.min_height));
+        }
+        if !ops.is_empty() {
+            self.history.record(Entry { ops });
+        }
+    }
+
+    /// The rule of the imposed text size on one shape (change `agent-commands`, design D7): `size`
+    /// rounded and clamped (`None` is Auto), the height the page measured applied by the rule of
+    /// the font. The operation, or none for a kind with no text, a size that is not a finite
+    /// number, or no change.
+    pub(super) fn text_size_of(
+        &mut self,
+        id: &ShapeId,
+        size: Option<f64>,
+        min_height: f64,
+    ) -> Option<Op> {
+        let size = match size {
+            Some(size) => Some(clamp_text_size(size)?),
+            None => None,
+        };
+        let before = self.doc.find(id).cloned()?;
+        if !definition(&before.kind).is_some_and(|d| d.text.is_some()) {
+            return None;
+        }
+        let mut after = before.clone();
+        after.font_size = size;
+        // The height rule of the font (design D3): an auto free text takes the height the page
+        // measured at the size, one line of that size at least; a Post-it and a fitted free text
+        // only grow.
+        let measured = min_height.is_finite() && min_height > 0.0;
+        if text_grows(&before.kind) {
+            if exact_text(&before.kind, before.text_fit) {
+                let min = if measured { min_height } else { 0.0 };
+                after.h = min.max(one_line(&after, &self.doc.settings.text_sizes));
+            } else if measured {
+                after.h = before.h.max(min_height);
             }
         }
-        if ops.is_empty() {
-            return;
-        }
-        for op in &ops {
-            if let Op::Modify { after, .. } = op {
-                if let Some(slot) = self.doc.find_mut(&after.id) {
-                    *slot = after.clone();
-                }
-                self.dirty.insert(after.id.clone());
-            }
-        }
-        self.history.record(Entry { ops });
+        self.put_shape(before, after)
     }
 }

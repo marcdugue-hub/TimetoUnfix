@@ -48,26 +48,43 @@ impl Editor {
     /// history entry. Nothing for a shape whose kind is not `numbered`, for 0, for a gesture in
     /// progress, and for the number the badge already has (an absent number is the first stage).
     pub(super) fn set_badge_number(&mut self, id: &ShapeId, number: u32) {
-        if number == 0 || !matches!(self.gesture, Gesture::Idle) {
+        if !matches!(self.gesture, Gesture::Idle) {
             return;
         }
-        let Some(before) = self.doc.find(id).cloned() else {
-            return;
-        };
+        if let Some(op) = self.badge_number_of(id, number) {
+            self.history.record(Entry { ops: vec![op] });
+        }
+    }
+
+    /// The rule of the number of a badge on one shape (change `agent-commands`, design D7): the
+    /// shape takes the number and the operation is returned, or nothing changes for a kind that is
+    /// not `numbered`, for 0 and for the number it already has.
+    pub(super) fn badge_number_of(&mut self, id: &ShapeId, number: u32) -> Option<Op> {
+        if number == 0 {
+            return None;
+        }
+        let before = self.doc.find(id).cloned()?;
         if !definition(&before.kind).is_some_and(|d| d.numbered)
             || before.number_or_first() == number
         {
-            return;
+            return None;
         }
         let mut after = before.clone();
         after.number = Some(number);
-        if let Some(slot) = self.doc.find_mut(id) {
+        self.put_shape(before, after)
+    }
+
+    /// Puts `after` in the place of `before` and returns the operation, or nothing when the two
+    /// are equal.
+    pub(super) fn put_shape(&mut self, before: Shape, after: Shape) -> Option<Op> {
+        if after == before {
+            return None;
+        }
+        if let Some(slot) = self.doc.find_mut(&after.id) {
             *slot = after.clone();
         }
-        self.history.record(Entry {
-            ops: vec![Op::Modify { before, after }],
-        });
-        self.dirty.insert(id.clone());
+        self.dirty.insert(after.id.clone());
+        Some(Op::Modify { before, after })
     }
 
     /// Gives the only selected shape that takes a fill from the shape a fill, or takes it away with
@@ -76,44 +93,61 @@ impl Editor {
     /// avatar, a free text) are refused, so the one command serves the fill of a Base and the
     /// colour of a Post-it (postit-colors, design D1 and D2).
     pub(super) fn set_fill(&mut self, fill: Option<String>) {
+        self.on_selected(|editor, id| editor.fill_of(id, fill, None));
+    }
+
+    /// The rule of the fill on one shape (change `agent-commands`, design D7): a kind that takes a
+    /// fill from its shape takes `fill` (an empty colour is none) with a reference to `slot`.
+    pub(super) fn fill_of(
+        &mut self,
+        id: &ShapeId,
+        fill: Option<String>,
+        slot: Option<u8>,
+    ) -> Option<Op> {
         let fill = fill.filter(|f| !f.is_empty());
-        self.change_shape(
+        self.change_shape_of(
+            id,
             |def| def.style.fill_source != FillSource::Kind,
             |shape| {
                 shape.fill = fill;
-                // No document colour is offered here: the reference of the fill goes (change
-                // `document-colors`, design D2).
-                crate::document_colors::ColorField::Fill.set_reference(shape, None);
+                // The toolbar offers no document colour here: its reference goes (change
+                // `document-colors`, design D2); a command may name one.
+                crate::document_colors::ColorField::Fill.set_reference(shape, slot);
             },
-        );
+        )
     }
 
     /// Changes the kind of the only selected shape of `family` when the wanted kind is a definition
     /// of that family, and not a legacy one when `legacy_forbidden` says so. The difference between
     /// the Base toolbar and the Turf toolbar is those two parameters and nothing else.
     fn change_kind(&mut self, family: Family, legacy_forbidden: bool, wanted: KindId) {
-        let Some(target) = definition(&wanted) else {
-            return;
-        };
-        // A numbered kind (the lifecycle badge) changes by its number and never by its type.
-        if target.family != family || target.numbered || (legacy_forbidden && target.legacy) {
-            return;
-        }
-        self.change_shape(
-            |def| def.family == family && !def.numbered,
-            |shape| shape.kind = wanted,
-        );
+        self.on_selected(|editor, id| editor.change_kind_of(id, family, legacy_forbidden, wanted));
     }
 
-    /// One history entry for a change of the only selected shape whose definition `accepts`, or
-    /// none when the selection is not one such shape, when a gesture runs, or when the change
-    /// leaves the shape as it was. The remaining case is what makes a press on the current type,
-    /// fill or colour add no step, with no special case.
-    fn change_shape(
+    /// The rule of a change of kind on one shape (change `agent-commands`, design D7).
+    pub(super) fn change_kind_of(
         &mut self,
-        accepts: impl Fn(&ShapeDef) -> bool,
-        change: impl FnOnce(&mut Shape),
-    ) {
+        id: &ShapeId,
+        family: Family,
+        legacy_forbidden: bool,
+        wanted: KindId,
+    ) -> Option<Op> {
+        let target = definition(&wanted)?;
+        // A numbered kind (the lifecycle badge) changes by its number and never by its type.
+        if target.family != family || target.numbered || (legacy_forbidden && target.legacy) {
+            return None;
+        }
+        self.change_shape_of(
+            id,
+            |def| def.family == family && !def.numbered,
+            |shape| shape.kind = wanted,
+        )
+    }
+
+    /// One history entry for the change `change` makes to the only selected shape, or none when
+    /// the selection is not one shape, when a gesture runs, or when nothing changed. That last case
+    /// is what makes a press on the current type, fill or colour add no step, with no special case.
+    pub(super) fn on_selected(&mut self, change: impl FnOnce(&mut Self, &ShapeId) -> Option<Op>) {
         if !matches!(self.gesture, Gesture::Idle) {
             return;
         }
@@ -121,24 +155,26 @@ impl Editor {
         let [id] = selection.as_slice() else {
             return;
         };
-        let Some(before) = self.doc.find(id).cloned() else {
-            return;
-        };
+        if let Some(op) = change(self, id) {
+            self.history.record(Entry { ops: vec![op] });
+        }
+    }
+
+    /// The change of one shape whose definition `accepts`: the operation, or none when the kind
+    /// is refused or the change leaves the shape as it was.
+    pub(super) fn change_shape_of(
+        &mut self,
+        id: &ShapeId,
+        accepts: impl Fn(&ShapeDef) -> bool,
+        change: impl FnOnce(&mut Shape),
+    ) -> Option<Op> {
+        let before = self.doc.find(id).cloned()?;
         if !definition(&before.kind).is_some_and(accepts) {
-            return;
+            return None;
         }
         let mut after = before.clone();
         change(&mut after);
-        if after == before {
-            return;
-        }
-        if let Some(slot) = self.doc.find_mut(id) {
-            *slot = after.clone();
-        }
-        self.history.record(Entry {
-            ops: vec![Op::Modify { before, after }],
-        });
-        self.dirty.insert(id.clone());
+        self.put_shape(before, after)
     }
 
     /// The marker button of the Base toolbar, first state (spec `base-marker`, design D6): sets the

@@ -4,11 +4,11 @@
 //! Post-it, a free text or an avatar is refused (design D2). The core holds a string and no colour
 //! rule: it does not know which colours the palette offers.
 
-use board_model::definition;
+use board_model::{ShapeId, definition};
 
-use super::{Editor, Gesture};
+use super::Editor;
 use crate::document_colors::{ColorField, chosen_hex};
-use crate::history::{Entry, Op};
+use crate::history::Op;
 
 /// The white the disc defaults to: a pick of white clears the field, as an empty colour does.
 const WHITE: &str = "#ffffff";
@@ -23,38 +23,28 @@ impl Editor {
     /// the hex of that slot, kept even when it is white, with a reference to the slot; an empty
     /// slot changes nothing. Without one, the reference of the disc is removed.
     pub(super) fn set_icon_fill(&mut self, fill: Option<String>, slot: Option<u8>) {
+        self.on_selected(|editor, id| editor.icon_fill_of(id, fill, slot));
+    }
+
+    /// The rule of the disc colour on one shape (change `agent-commands`, design D7): the
+    /// operation, or none for a kind with no pictogram, an empty slot or no change.
+    pub(super) fn icon_fill_of(
+        &mut self,
+        id: &ShapeId,
+        fill: Option<String>,
+        slot: Option<u8>,
+    ) -> Option<Op> {
         let fill = match slot {
-            Some(n) => match chosen_hex(&self.doc, n) {
-                Some(hex) => Some(hex),
-                None => return,
-            },
+            Some(n) => Some(chosen_hex(&self.doc, n)?),
             None => fill.filter(|colour| !colour.is_empty() && colour != WHITE),
         };
-        if !matches!(self.gesture, Gesture::Idle) {
-            return;
-        }
-        let selection = self.selection.clone();
-        let [id] = selection.as_slice() else {
-            return;
-        };
-        let Some(before) = self.doc.find(id).cloned() else {
-            return;
-        };
+        let before = self.doc.find(id).cloned()?;
         if !definition(&before.kind).is_some_and(|d| d.icon.is_some()) {
-            return;
+            return None;
         }
         let mut after = before.clone();
         after.icon_fill = fill;
         ColorField::IconFill.set_reference(&mut after, slot);
-        if after == before {
-            return;
-        }
-        if let Some(slot) = self.doc.find_mut(id) {
-            *slot = after.clone();
-        }
-        self.history.record(Entry {
-            ops: vec![Op::Modify { before, after }],
-        });
-        self.dirty.insert(id.clone());
+        self.put_shape(before, after)
     }
 }
