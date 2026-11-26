@@ -382,3 +382,47 @@ fn a_base_is_created_with_two_crews() {
         assert_eq!(get(&e, &crew.0).parent.as_ref(), Some(&o.created[0]));
     }
 }
+
+// ------------------------------------------------------------ The texts of a command accept Markdown
+
+/// The texts of a command accept Markdown › A plain label is stored as typed
+#[test]
+fn a_plain_label_is_stored_as_typed() {
+    let mut e = editor(Vec::new());
+    let o = apply(
+        &mut e,
+        r#"{"op":"create","kind":"base","label":"Acme *Corp*"}"#,
+    );
+    assert!(o.ok, "{o:?}");
+    let text = board_core::richtext::read(get(&e, &id(&o, 0)).text.as_deref().unwrap_or(""));
+    assert_eq!(text.paragraphs.len(), 1);
+    let runs = &text.paragraphs[0].runs;
+    assert_eq!(runs.len(), 1, "{runs:?}");
+    assert_eq!(runs[0].text, "Acme *Corp*");
+    assert!(!runs[0].italic && !runs[0].bold, "no formatting");
+}
+
+/// The texts of a command accept Markdown › A Markdown text is formatted
+#[test]
+fn a_markdown_text_is_formatted() {
+    let mut e = editor(vec![acme()]);
+    let o = apply(
+        &mut e,
+        r#"{"op":"create","kind":"crewPlatform","in":"Acme","text":"**Payments**\nCards and wallets","format":"markdown"}"#,
+    );
+    assert!(o.ok, "{o:?}");
+    let text = board_core::richtext::read(get(&e, &id(&o, 0)).text.as_deref().unwrap_or(""));
+    assert_eq!(text.paragraphs.len(), 2, "{text:?}");
+    let first = &text.paragraphs[0].runs;
+    assert_eq!(
+        first.iter().map(|r| r.text.as_str()).collect::<String>(),
+        "Payments"
+    );
+    assert!(first.iter().all(|r| r.bold), "{first:?}");
+    let second = &text.paragraphs[1].runs;
+    assert_eq!(
+        second.iter().map(|r| r.text.as_str()).collect::<String>(),
+        "Cards and wallets"
+    );
+    assert!(second.iter().all(|r| !r.bold));
+}
