@@ -59,6 +59,7 @@ const FRAME_FIELD_HEIGHT = 20
 import { readImageFiles } from '../../host/read-images'
 import { DEFAULT_LANGUAGE, isLanguage, type Language } from '../../i18n'
 import type { Card, Deck } from '../cards/catalog'
+import { cardLanguage, findCard } from '../cards/resolve'
 import {
 	boxOfParts,
 	buildFromSnapshot,
@@ -3013,9 +3014,20 @@ export class BoardGateway {
 	async applyCommand(json: string | object): Promise<CommandOutcome> {
 		let command: Command
 		try {
-			command = (typeof json === 'string' ? JSON.parse(json) : json) as Command
+			command = (typeof json === 'string' ? JSON.parse(json) : structuredClone(json)) as Command
 		} catch (e) {
 			return invalidCommand(e)
+		}
+		// The official cards are resolved first (design D12): the page loads their pictures into
+		// the session and writes them in the command, so that the core and the log see a picture.
+		const fresh: string[] = []
+		const refused = await this.resolveCards(command, fresh)
+		const discard = () => {
+			for (const id of fresh) this.board.discard_asset(id)
+		}
+		if (refused) {
+			discard()
+			return refused
 		}
 		const input: Input = { type: 'command', command, t: performance.now() }
 		this.commandOutcome = undefined
@@ -3024,9 +3036,62 @@ export class BoardGateway {
 		} catch (e) {
 			// The binding refused the input before the core saw it: it leaves the log.
 			if (this.log[this.log.length - 1] === input) this.log.pop()
+			discard()
 			return invalidCommand(e)
 		}
-		return this.commandOutcome ?? invalidCommand('the core gave no outcome')
+		const outcome = this.commandOutcome ?? invalidCommand('the core gave no outcome')
+		if (!outcome.ok) discard()
+		return outcome
+	}
+
+	/**
+	 * Writes the `picture` of every element of the kind `card` that names an official card, from
+	 * the bundled file in the language the rule gives (design D12), and keeps the assets it took in
+	 * in `fresh`. Answers the failure of an unknown card or a file that cannot be read.
+	 */
+	private async resolveCards(command: Command, fresh: string[]): Promise<CommandOutcome | null> {
+		if (command.op !== 'create') return null
+		type Element = {
+			kind: string
+			card?: { deck: string; file: string }
+			language?: string
+			picture?: { asset: string; w: number; h: number }
+			children?: Element[]
+		}
+		const walk = async (element: Element, pointer: string): Promise<CommandOutcome | null> => {
+			if (element.kind === 'card' && element.card) {
+				const found = findCard(element.card.deck, element.card.file)
+				if ('error' in found) {
+					return failedCommand({ ...found.error, pointer: `${pointer}${found.error.pointer}` })
+				}
+				const { cardUrl } = await import('../cards/urls')
+				const language = cardLanguage(found.card, element.language, this.board.language())
+				const address = cardUrl(element.card.deck, found.card, language)
+				let bytes: Uint8Array | null = null
+				try {
+					const answer = address === undefined ? null : await fetch(address)
+					if (answer?.ok) bytes = new Uint8Array(await answer.arrayBuffer())
+				} catch {
+					bytes = null
+				}
+				const taken = bytes ? this.addImageAsset(bytes) : null
+				if (!taken || 'error' in taken) {
+					return failedCommand({
+						code: 'missingPicture',
+						message: `The picture of the card ${element.card.deck}/${element.card.file} could not be read.`,
+						pointer: `${pointer}/card`,
+					})
+				}
+				if (taken.fresh) fresh.push(taken.assetId)
+				element.picture = { asset: taken.assetId, w: taken.width, h: taken.height }
+			}
+			for (const [i, child] of (element.children ?? []).entries()) {
+				const refused = await walk(child, `${pointer}/children/${i}`)
+				if (refused) return refused
+			}
+			return null
+		}
+		return walk(command as unknown as Element, '')
 	}
 
 	/** The document as a tree an agent reads, with the warnings (design D10). */
@@ -3446,6 +3511,11 @@ function sameShownSize(a: ShownTextSize, b: ShownTextSize): boolean {
 		a.canMinus === b.canMinus &&
 		a.canPlus === b.canPlus
 	)
+}
+
+/** The outcome of a command the page refused before the core saw it. */
+function failedCommand(error: CommandOutcome['error']): CommandOutcome {
+	return { ok: false, created: [], changed: [], deleted: [], error }
 }
 
 /** The outcome of a text that is not a command (design D11), with the message of the parser. */
