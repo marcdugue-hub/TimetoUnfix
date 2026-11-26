@@ -49,5 +49,27 @@ fn a_crew_lists_the_containers_it_may_be_created_in() {
         crew.parents
     );
     let post_it = listed.iter().find(|k| k.kind == "postIt").expect("postIt");
-    assert!(!post_it.creatable);
+    assert!(post_it.creatable);
+    let turf = listed.iter().find(|k| k.kind == "turf").expect("turf");
+    assert!(turf.legacy && !turf.creatable);
+}
+
+/// Kinds lists the vocabulary of the definitions table › Every kind that is not legacy is accepted
+#[test]
+fn every_kind_that_is_not_legacy_is_accepted() {
+    let listed = kinds();
+    for k in &listed {
+        assert_eq!(k.creatable, !k.legacy, "{}", k.kind);
+    }
+    let connector = listed
+        .iter()
+        .find(|k| k.kind == "connector")
+        .expect("connector");
+    for member in ["from", "to", "route", "startHead", "endHead"] {
+        assert!(
+            connector.members.iter().any(|m| m == member),
+            "{member} in {:?}",
+            connector.members
+        );
+    }
 }
