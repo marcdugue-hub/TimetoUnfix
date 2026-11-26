@@ -63,6 +63,12 @@ pub enum Op {
     /// The text sizes of the document changed from `before` to `after` (change
     /// `text-size-defaults`, design D3). An entry that holds it belongs to no page.
     TextSizes { before: TextSizes, after: TextSizes },
+    /// The properties and the settings of the document a command set (change
+    /// `agent-commands-board`, design D13). An entry that holds it belongs to no page.
+    DocumentSettings {
+        before: Box<DocumentSettings>,
+        after: Box<DocumentSettings>,
+    },
     /// A shape of the page `page` changed from `before` to `after` (design D3): applied to that
     /// page whether it is current or parked, so that the entry needs no switch of page.
     PageShape {
@@ -114,6 +120,7 @@ impl Op {
             | Op::Slides { .. }
             | Op::DocumentColors { .. }
             | Op::TextSizes { .. }
+            | Op::DocumentSettings { .. }
             | Op::PageShape { .. }
             | Op::PageBackground { .. }
             | Op::PageShapes { .. }
@@ -168,6 +175,7 @@ impl Op {
             (Op::DocumentColors { before, after }, forward) => {
                 doc.document_colors = if forward { after } else { before }.clone();
             }
+            (Op::DocumentSettings { .. }, _) => todo!(),
             (Op::TextSizes { before, after }, forward) => {
                 doc.settings.text_sizes = if forward { *after } else { *before };
             }
@@ -214,6 +222,19 @@ impl Op {
             ) => {}
         }
     }
+}
+
+/// The properties and settings of a document that a `setDocument` or a `setPresentation` sets
+/// (change `agent-commands-board`, design D13): settings outside the history for the dialog, one
+/// step for a command.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct DocumentSettings {
+    pub title: Option<String>,
+    pub author: Option<String>,
+    pub description: Option<String>,
+    pub language: Option<String>,
+    pub frame_ratio: board_model::FrameRatio,
+    pub transition: board_model::Transition,
 }
 
 /// All the operations of one gesture.

@@ -369,3 +369,27 @@ fn a_page_command_is_one_undo_step() {
         .collect();
     assert_eq!(names, wanted, "one redo gives back all three changes");
 }
+
+/// A command is one undo step › A presentation command is one undo step
+#[test]
+fn a_presentation_command_is_one_undo_step() {
+    let mut e = editor(Vec::new());
+    for name in ["A", "B", "C"] {
+        let o = apply(
+            &mut e,
+            &format!(r#"{{"op":"create","kind":"frame","label":"{name}"}}"#),
+        );
+        assert!(o.ok, "{o:?}");
+    }
+    let before = e.document().clone();
+    let o = apply(
+        &mut e,
+        r#"{"op":"setPresentation","order":["C","B","A"],"transition":"cut"}"#,
+    );
+    assert!(o.ok, "{o:?}");
+    assert_ne!(e.document().presentation, before.presentation);
+    undo(&mut e);
+    assert_eq!(e.document().presentation, before.presentation);
+    assert_eq!(e.document().settings.transition, before.settings.transition);
+    assert_eq!(current(&e), "page-0", "the current page is unchanged");
+}
