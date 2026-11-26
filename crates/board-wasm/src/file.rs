@@ -41,6 +41,18 @@ pub fn prepare_image(editor: &mut Editor, bytes: &[u8]) -> Result<PreparedImage,
     })
 }
 
+/// Takes in the images of a command (change `agent-commands-board`, design D9): every `image`
+/// element, child or item that carries `image` bytes gets its `picture`. Returns the assets it
+/// added fresh, which the caller discards when the command then fails.
+#[allow(clippy::result_large_err)]
+pub fn prepare_command_images(
+    editor: &mut Editor,
+    command: &mut board_core::commands::Command,
+) -> Result<Vec<String>, board_core::commands::CommandOutcome> {
+    let _ = (editor, command);
+    todo!()
+}
+
 /// The `.ttufx` bytes of the session. `now` comes from the host; the creation time is recorded
 /// the first time the document is saved and kept after that. The session is not changed.
 pub fn save_bytes(
