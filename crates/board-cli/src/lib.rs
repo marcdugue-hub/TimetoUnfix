@@ -648,7 +648,7 @@ fn apply(args: &Args, io: &mut Io) -> i32 {
         Err((i, message)) => failed = Some((i, CommandOutcome::invalid(&message))),
         Ok(values) => {
             for (i, mut value) in values.into_iter().enumerate() {
-                if let Err(error) = read_image_paths(&mut value, folder) {
+                if let Err(error) = prepare_elements(&mut value, folder) {
                     failed = Some((i, CommandOutcome::failed(error)));
                     break;
                 }
@@ -762,29 +762,38 @@ fn report_failure(
     COMMAND_ERROR
 }
 
-/// Images by path (design D7): in a `create` and its `children`, or in the `items` of a
+/// Why `ttufx` refuses a command that names an official card (design D8).
+const CARD_REFUSED: &str = "ttufx cannot place an official card in this version: place it in the app (Cards), or create an image from a picture file with image.path.";
+
+/// Prepares the elements of a command before any command is applied: an element, child or item
+/// that names an official card is refused (design D8), and images by path are read (design D7):
+/// in a `create` and its `children`, or in the `items` of a
 /// `createMany` and their `children`, an `image` that gives a `path` is read from `folder` (an
 /// absolute path as given) and rewritten as the `{name, data}` of the language, so that its bytes
 /// go through the shared step of the page. The name is the file name by default.
-fn read_image_paths(command: &mut Value, folder: &Path) -> Result<(), CommandError> {
+fn prepare_elements(command: &mut Value, folder: &Path) -> Result<(), CommandError> {
     match command.get("op").and_then(Value::as_str) {
-        Some("create") => read_element_paths(command, "", folder),
+        Some("create") => prepare_element(command, "", folder),
         Some("createMany") => match command.get_mut("items").and_then(Value::as_array_mut) {
             Some(items) => items
                 .iter_mut()
                 .enumerate()
-                .try_for_each(|(k, item)| read_element_paths(item, &format!("/items/{k}"), folder)),
+                .try_for_each(|(k, item)| prepare_element(item, &format!("/items/{k}"), folder)),
             None => Ok(()),
         },
         _ => Ok(()),
     }
 }
 
-fn read_element_paths(
-    element: &mut Value,
-    pointer: &str,
-    folder: &Path,
-) -> Result<(), CommandError> {
+fn prepare_element(element: &mut Value, pointer: &str, folder: &Path) -> Result<(), CommandError> {
+    // Official cards are refused in this version (design D8).
+    if element.get("card").is_some() {
+        return Err(CommandError::new(
+            ErrorCode::UnsupportedKind,
+            CARD_REFUSED,
+            &format!("{pointer}/card"),
+        ));
+    }
     if let Some(image) = element.get_mut("image").and_then(Value::as_object_mut)
         && let Some(path) = image.get("path").and_then(Value::as_str).map(str::to_owned)
     {
@@ -811,7 +820,7 @@ fn read_element_paths(
     }
     if let Some(children) = element.get_mut("children").and_then(Value::as_array_mut) {
         for (i, child) in children.iter_mut().enumerate() {
-            read_element_paths(child, &format!("{pointer}/children/{i}"), folder)?;
+            prepare_element(child, &format!("{pointer}/children/{i}"), folder)?;
         }
     }
     Ok(())

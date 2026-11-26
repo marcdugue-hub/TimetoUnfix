@@ -48,8 +48,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 9. Cards (agent-cli: "The command line refuses the official cards")
 
-- [ ] 9.1 Write the failing Rust test in `crates/board-cli/tests/images.rs`: `a_card_is_refused_by_the_command_line` (a Base, then the card `crew-types/001-value-stream-crew.png` in it: exit 1, `unsupportedKind`, index 1, `/card`, the message names the app, bytes unchanged, no result printed). Run `bash scripts/cargo.sh test -p board-cli --test images card`; expected failure: the core's `missingPicture` at index 1 (assertion on the code).
-- [ ] 9.2 Implement design D8 in the preparation step. Verify the command of 9.1.
+- [x] 9.1 Write the failing Rust test in `crates/board-cli/tests/images.rs`: `a_card_is_refused_by_the_command_line` (a Base, then the card `crew-types/001-value-stream-crew.png` in it: exit 1, `unsupportedKind`, index 1, `/card`, the message names the app, bytes unchanged, no result printed). Run `bash scripts/cargo.sh test -p board-cli --test images card`; expected failure: the core's `missingPicture` at index 1 (assertion on the code).
+- [x] 9.2 Implement design D8 in the preparation step. Verify the command of 9.1.
 
 ## 10. Describe (agent-cli: "Describe prints the document and its warnings")
 
