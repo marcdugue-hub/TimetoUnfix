@@ -142,6 +142,26 @@ Nothing of this change goes through the HostAdapter, the IPC or the preload: the
 
 No file format change: `ttufx` writes format version of the codec as the app does. Rollback is removing the crate, the scripts and the packaging entries; nothing else depends on them.
 
+## Choices made during apply
+
+- D3: `unlisted` is test tooling in `layering.rs`, so it was written whole in the Red commit
+  rather than as a `todo!()` stub (an implementation commit may not touch a test file); the test
+  proves the refusal on a made-up list (`board-nothing`).
+- D1: a usage error with `--json` also prints `{"ok":false,"error":{"code":"usage",...}}` on the
+  standard output (the usage still goes to the standard error), so that every run with `--json`
+  prints one JSON value, as the requirement says. A text error on the standard error ends with its
+  code in parentheses (`(invalidFile)`). Error codes of the command line itself, beside those of
+  the language: `usage`, `fileExists`, `unreadableFile`, `unwritableFile`, `invalidFile`,
+  `fileFormatTooNew`.
+- D6: an `apply` run that fails while the commands are read or prepared (not JSON, not a command,
+  an image path that cannot be read, a card) prints no result: nothing was applied. `new` and
+  `apply` print `{"ok":true,"file":...}` and `Wrote <file>.`.
+- D10: `validate` opens the file with `board_io::open_bytes` (the same answer as `check_file`, which
+  a test of `board-io` guards) and prints `ok: <file> opens in the app` then the warnings.
+- D11: the macOS and Windows jobs of `package.yml` install the pinned toolchain with `rustup`
+  (and the two Apple targets) rather than `./.github/actions/setup-rust`, which also builds the
+  wasm-bindgen CLI that these jobs do not need.
+
 ## Open Questions
 
 - Whether a later version should put `ttufx` on the `PATH` (a symlink in `/usr/local/bin` from the deb, an App Paths entry on Windows, a menu item on macOS). Does not change this change's specs.

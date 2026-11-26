@@ -80,7 +80,7 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 15. Documentation
 
-- [ ] 15.1 Write the decision record `docs/decisions/0095-agent-cli.md` (the binary, `board-io`, the empty `new`, cards refused, per-architecture binaries, `afterPack`) and its row in `docs/decisions/README.md`; the README section "Command line" (the subcommands, the exit codes, where the binary is on each system, the AppImage, Gatekeeper, a file open in the app); `AGENTS.md` (the crates `board-io` and `board-cli` in Layers, `npm run build:cli` in Commands, `npm run package` expects it). Verify `npm run test:unit` (the old-name guard) and `npm run lint`.
+- [x] 15.1 Write the decision record `docs/decisions/0095-agent-cli.md` (the binary, `board-io`, the empty `new`, cards refused, per-architecture binaries, `afterPack`) and its row in `docs/decisions/README.md`; the README section "Command line" (the subcommands, the exit codes, where the binary is on each system, the AppImage, Gatekeeper, a file open in the app); `AGENTS.md` (the crates `board-io` and `board-cli` in Layers, `npm run build:cli` in Commands, `npm run package` expects it). Verify `npm run test:unit` (the old-name guard) and `npm run lint`.
 
 ## 16. Final checks
 

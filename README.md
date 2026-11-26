@@ -45,6 +45,40 @@ whole drawing out as a picture for a slide, a document or a chat. The dialog off
 The file holds the shapes only (no selection, handle, guide or toolbar), with a margin of 32 units. Exporting a
 selection, a frame or a PDF is not offered.
 
+## Command line
+
+Every package carries `ttufx`, a command-line tool that creates, reads and changes `.ttufx` documents without opening the app, for an agent or a script. It applies the command language of the app (the same core, the same image pipeline, the same file codec) and writes files the app opens like any other.
+
+```
+ttufx new plan.ttufx --lang en --title "Retail"   # a new document of one empty page
+ttufx apply plan.ttufx commands.json              # a JSON array or JSON Lines of commands; - or nothing reads the standard input
+ttufx describe plan.ttufx                         # the document as a tree, with its warnings
+ttufx kinds                                       # the kinds of elements
+ttufx schema                                      # the JSON Schema of the commands
+ttufx validate plan.ttufx                         # why a file cannot be opened, or its warnings
+ttufx version                                     # the version of the app
+ttufx help                                        # the help; ttufx <subcommand> --help for one subcommand
+```
+
+- `--json` on any subcommand prints exactly one JSON value on the standard output, errors included; without it the output is text and errors go to the standard error.
+- Exit codes: `0` success, `1` a command could not be applied, `2` usage error, `3` a file could not be read, decoded or written.
+- `apply` is all or nothing: the file is written once, when every command succeeded; at the first failing command it prints the results before it and the error with the index of the command, and the file stays byte for byte as it was. A file is written through a temporary file in the same folder and a rename, so a failed run never leaves a broken file.
+- An image may be given by its path, `"image": {"path": "logo.png"}`, read from the folder of the commands file (the working directory for the standard input), as well as by its base64 bytes. The official cards cannot be placed by `ttufx` in this version: place them in the app (Cards).
+- A file open in the app may be written: the app reads a file only when it opens it, so the window does not see the change until the file is opened again, and saving from that window replaces what `ttufx` wrote.
+
+`ttufx` is not put on the `PATH`. It is inside the installed app:
+
+| System | Path |
+|---|---|
+| macOS | `/Applications/TimeToUnfix.app/Contents/Resources/bin/ttufx` (the binary of the architecture of the dmg) |
+| Windows | `%LOCALAPPDATA%\Programs\TimeToUnfix\resources\bin\ttufx.exe` |
+| Linux, deb | `/opt/TimeToUnfix/resources/bin/ttufx` |
+| Linux, AppImage | inside the image only: `./TimeToUnfix-<version>-linux-x86_64.AppImage --appimage-extract` writes `squashfs-root/resources/bin/ttufx` |
+
+On macOS, the quarantine mark of a downloaded app covers the tool too: remove it as for the app (see Unsigned builds, `xattr -dr com.apple.quarantine "/Applications/TimeToUnfix.app"`). On Windows, SmartScreen does not check a program started from a terminal.
+
+To build it from the sources for this machine: `npm run build:cli` (it lands in `target/cli/<os>-<arch>/`).
+
 ## Unsigned builds
 
 These builds are **not signed**: there is no code-signing certificate yet (and so no automatic update). The operating system warns before the first start. This is expected; it does not mean the file is damaged.
@@ -76,7 +110,8 @@ Needs Node.js (see `.nvmrc`) and Rust (see `AGENTS.md` for the setup).
 npm ci
 npm run dev            # the web page on http://localhost:5173 (test and dev bench)
 npm run dev:desktop    # the Electron app, unpackaged (on a Mac it first names the Electron bundle of node_modules TimeToUnfix, see AGENTS.md)
-npm run package -- --dir   # a package for this system, without installer (needs npm run build and build:electron first)
+npm run build:cli      # the command-line tool ttufx for this machine
+npm run package -- --dir   # a package for this system, without installer (needs npm run build, build:electron and build:cli first)
 ```
 
 All commands are listed in [`AGENTS.md`](AGENTS.md).
