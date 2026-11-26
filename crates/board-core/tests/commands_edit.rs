@@ -1,0 +1,105 @@
+//! The `move`, `resize` and `delete` commands (change `agent-commands`, spec `agent-commands`).
+
+mod common;
+
+use board_core::{Editor, Shape};
+use common::commands::apply;
+use common::*;
+
+fn labelled(mut s: Shape, text: &str) -> Shape {
+    s.text = Some(text.to_owned());
+    s
+}
+
+fn boxes(e: &Editor, ids: &[&str]) -> Vec<(f64, f64, f64, f64)> {
+    ids.iter()
+        .map(|id| {
+            let s = get(e, id);
+            (s.x, s.y, s.w, s.h)
+        })
+        .collect()
+}
+
+/// The Bases "Acme" (holding the Crew "Payments" with the avatar "Ana") and "Beta".
+fn two_bases(non_overlap: bool) -> Vec<Shape> {
+    let _ = non_overlap;
+    vec![
+        labelled(shape("A", "base", None, (0.0, 0.0, 416.0, 400.0)), "Acme"),
+        labelled(shape("B", "base", None, (600.0, 0.0, 416.0, 400.0)), "Beta"),
+        labelled(
+            shape("PA", "crewPlatform", Some("A"), (20.0, 180.0, 376.0, 44.0)),
+            "Payments",
+        ),
+        labelled(
+            shape("ana", "avatar", Some("PA"), (190.0, 192.0, 20.0, 20.0)),
+            "Ana",
+        ),
+    ]
+}
+
+// ------------------------------------------------------------ Move moves an element as a drag does
+
+/// Move moves an element as a drag does › A Base moves with its members
+#[test]
+fn a_base_moves_with_its_members() {
+    let mut e = editor_with(two_bases(false), false, true);
+    let before = boxes(&e, &["A", "PA", "ana"]);
+    let o = apply(
+        &mut e,
+        r#"{"op":"move","target":"Acme","by":{"dx":200,"dy":0}}"#,
+    );
+    assert!(o.ok, "{o:?}");
+    let after = boxes(&e, &["A", "PA", "ana"]);
+    for (b, a) in before.iter().zip(&after) {
+        assert_eq!((a.0, a.1), (b.0 + 200.0, b.1), "{b:?} -> {a:?}");
+    }
+    let mut changed: Vec<&str> = o.changed.iter().map(|i| i.0.as_str()).collect();
+    changed.sort_unstable();
+    assert_eq!(changed, ["A", "PA", "ana"]);
+}
+
+/// Move moves an element as a drag does › A moved Base stops at contact
+#[test]
+fn a_moved_base_stops_at_contact() {
+    // The same offset by a drag, guides off: the place the non-overlap rule stops the Base at.
+    let mut dragged = editor_with(two_bases(true), true, true);
+    guides_off(&mut dragged);
+    drag(&mut dragged, (208.0, 40.0), (608.0, 40.0));
+    let by_drag = boxes(&dragged, &["A"])[0];
+    assert!(by_drag.0 < 400.0, "the drag stops at contact: {by_drag:?}");
+    let mut e = editor_with(two_bases(true), true, true);
+    let o = apply(
+        &mut e,
+        r#"{"op":"move","target":"Acme","by":{"dx":400,"dy":0}}"#,
+    );
+    assert!(o.ok, "{o:?}");
+    assert_eq!(boxes(&e, &["A"])[0], by_drag);
+    assert!(o.changed.iter().any(|i| i.0 == "A"));
+}
+
+/// Move moves an element as a drag does › A Crew moves into another Base
+#[test]
+fn a_crew_moves_into_another_base() {
+    let mut e = editor_with(two_bases(true), true, true);
+    let (crew, ana) = (get(&e, "PA").clone(), get(&e, "ana").clone());
+    let o = apply(
+        &mut e,
+        r#"{"op":"move","target":"Acme/Payments","in":"Beta"}"#,
+    );
+    assert!(o.ok, "{o:?}");
+    assert_eq!(
+        get(&e, "PA").parent.as_ref().map(|p| p.0.as_str()),
+        Some("B")
+    );
+    assert_eq!(
+        get(&e, "ana").parent.as_ref().map(|p| p.0.as_str()),
+        Some("PA")
+    );
+    let (dx, dy) = (get(&e, "PA").x - crew.x, get(&e, "PA").y - crew.y);
+    assert!(dx > 0.0, "the Crew moved into Beta");
+    assert_eq!(
+        (get(&e, "ana").x, get(&e, "ana").y),
+        (ana.x + dx, ana.y + dy),
+        "its avatar follows"
+    );
+}

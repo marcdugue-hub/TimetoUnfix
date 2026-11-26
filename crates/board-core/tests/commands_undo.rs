@@ -132,3 +132,32 @@ fn a_command_that_changes_nothing_adds_no_step() {
     redo(&mut e);
     assert_eq!(e.document(), &moved, "the move is done again");
 }
+
+/// A command is one undo step › Undo of a move gives back the members
+#[test]
+fn undo_of_a_move_gives_back_the_members() {
+    let mut e = editor(vec![
+        labelled(shape("A", "base", None, (0.0, 0.0, 416.0, 400.0)), "Acme"),
+        labelled(
+            shape("PA", "crewBar", Some("A"), (20.0, 180.0, 376.0, 44.0)),
+            "Payments",
+        ),
+        labelled(
+            shape("ana", "avatar", Some("PA"), (190.0, 192.0, 20.0, 20.0)),
+            "Ana",
+        ),
+    ]);
+    let before = layout(&e);
+    let o = apply(
+        &mut e,
+        r#"{"op":"move","target":"Acme","by":{"dx":150,"dy":30}}"#,
+    );
+    assert!(o.ok, "{o:?}");
+    assert_ne!(layout(&e), before);
+    undo(&mut e);
+    assert_eq!(
+        layout(&e),
+        before,
+        "the Base, the Crew and the avatar are back"
+    );
+}
