@@ -287,3 +287,95 @@ fn an_element_outside_its_frame_is_refused() {
     assert_eq!(error.pointer, "/at");
     assert_eq!(e.document(), &before);
 }
+
+// ------------------------------------------------------------ A frame is created as a slide of the document ratio
+
+/// An empty document of the frame ratio `ratio`.
+fn with_ratio(ratio: board_model::FrameRatio) -> Editor {
+    let mut e = Editor::new();
+    e.seed(board_core::Document {
+        settings: board_core::Settings {
+            frame_ratio: ratio,
+            ..board_core::Settings::default()
+        },
+        ..board_core::Document::default()
+    });
+    e
+}
+
+/// A frame is created as a slide of the document ratio › A frame is created with its name at the document ratio
+#[test]
+fn a_frame_is_created_with_its_name_at_the_document_ratio() {
+    let mut e = with_ratio(board_model::FrameRatio::Wide);
+    let o = apply(&mut e, r#"{"op":"create","kind":"frame","label":"Intro"}"#);
+    assert!(o.ok, "{o:?}");
+    let f = id(&o, 0);
+    let s = get(&e, &f);
+    assert_eq!(s.name.as_deref(), Some("Intro"));
+    assert_eq!((s.x, s.y, s.w, s.h), (0.0, 0.0, 1280.0, 720.0));
+    assert_eq!(
+        e.document().presentation.last().map(|s| s.0.clone()),
+        Some(f),
+        "the last slide"
+    );
+}
+
+/// A frame is created as a slide of the document ratio › A second frame is placed after the last frame
+#[test]
+fn a_second_frame_is_placed_after_the_last_frame() {
+    let mut e = with_ratio(board_model::FrameRatio::Wide);
+    let o = apply(&mut e, r#"{"op":"create","kind":"frame","label":"Intro"}"#);
+    assert!(o.ok, "{o:?}");
+    let o = apply(
+        &mut e,
+        r#"{"op":"create","kind":"postIt","at":{"x":2000,"y":0}}"#,
+    );
+    assert!(o.ok, "{o:?}");
+    let o = apply(&mut e, r#"{"op":"create","kind":"frame","label":"Goals"}"#);
+    assert!(o.ok, "{o:?}");
+    assert_eq!(pos(&e, &id(&o, 0)), (1320.0, 0.0));
+}
+
+/// A frame is created as a slide of the document ratio › A frame takes the height of its ratio
+#[test]
+fn a_frame_takes_the_height_of_its_ratio() {
+    let mut e = with_ratio(board_model::FrameRatio::Wide);
+    let o = apply(
+        &mut e,
+        r#"{"op":"create","kind":"frame","size":{"w":1920,"h":500}}"#,
+    );
+    assert!(o.ok, "{o:?}");
+    let s = get(&e, &id(&o, 0));
+    assert_eq!((s.w, s.h), (1920.0, 1080.0));
+}
+
+/// A frame is created as a slide of the document ratio › A frame in a 4:3 document
+#[test]
+fn a_frame_in_a_4_3_document() {
+    let mut e = with_ratio(board_model::FrameRatio::Standard);
+    let o = apply(&mut e, r#"{"op":"create","kind":"frame"}"#);
+    assert!(o.ok, "{o:?}");
+    let s = get(&e, &id(&o, 0));
+    assert_eq!((s.w, s.h), (960.0, 720.0));
+    assert_eq!(
+        s.name.as_deref(),
+        Some("Frame 1"),
+        "named as a frame created by its tile (default_frame_name in English)"
+    );
+}
+
+/// A frame is created as a slide of the document ratio › A frame inside a container is refused
+#[test]
+fn a_frame_inside_a_container_is_refused() {
+    let mut e = editor(vec![labelled(
+        shape("A", "base", None, (0.0, 0.0, 416.0, 400.0)),
+        "Acme",
+    )]);
+    let before = e.document().clone();
+    let o = apply(&mut e, r#"{"op":"create","kind":"frame","in":"Acme"}"#);
+    assert!(!o.ok, "{o:?}");
+    let error = o.error.expect("an error");
+    assert_eq!(error.code, ErrorCode::InvalidValue);
+    assert_eq!(error.pointer, "/in");
+    assert_eq!(e.document(), &before);
+}

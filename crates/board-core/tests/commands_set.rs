@@ -258,3 +258,16 @@ fn a_connector_takes_its_style_and_its_label() {
         "its ends are unchanged"
     );
 }
+
+/// Set changes an element › A frame is renamed
+#[test]
+fn a_frame_is_renamed() {
+    let mut f = shape("F", "frame", None, (0.0, 0.0, 1280.0, 720.0));
+    f.name = Some("Intro".to_owned());
+    let mut e = editor(vec![f]);
+    let o = apply(&mut e, r#"{"op":"set","target":"Intro","label":"Welcome"}"#);
+    assert!(o.ok, "{o:?}");
+    let s = get(&e, "F");
+    assert_eq!(s.name.as_deref(), Some("Welcome"));
+    assert_eq!((s.x, s.y, s.w, s.h), (0.0, 0.0, 1280.0, 720.0));
+}
