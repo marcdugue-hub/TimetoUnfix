@@ -120,6 +120,8 @@ dependencies = [
  "board-core",
  "board-file",
  "board-model",
+ "serde_json",
+ "zip",
 ]
 
 [[package]]
@@ -138,6 +140,7 @@ version = "0.0.0"
 dependencies = [
  "board-core",
  "board-file",
+ "board-io",
  "board-model",
  "serde",
  "serde_json",

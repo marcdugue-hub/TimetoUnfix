@@ -21,6 +21,7 @@ all = { level = "deny", priority = -1 }
 board-core = { path = "../board-core", features = ["ts"] }
 board-file = { path = "../board-file" }
 board-model = { path = "../board-model" }
+board-io = { path = "../board-io" }
 serde = { version = "1", features = ["derive"] }
 tsify = { version = "0.5.8", features = ["js"] }
 # Exact version: the wasm-bindgen CLI must match the crate (Homebrew wasm-bindgen 0.2.129).

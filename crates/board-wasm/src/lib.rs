@@ -1,7 +1,8 @@
 //! WebAssembly binding of `board-core`. It exposes the core and nothing else: the page forwards
 //! raw input and draws the deltas it gets back.
 
-pub mod file;
+/// The glue between the editor and the codec, shared with the command line (`agent-cli`, D2).
+pub use board_io as file;
 
 use board_core::stacking::StackCommands;
 use board_core::{
