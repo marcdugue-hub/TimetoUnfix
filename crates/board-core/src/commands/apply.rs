@@ -8,8 +8,8 @@ use super::{Editor, shape_polygon, turned_bounds};
 use crate::commands::place::free_centre;
 use crate::commands::target::{candidate, path, resolve};
 use crate::commands::{
-    Candidate, ChildSpec, Command, CommandError, CommandOutcome, ErrorCode, MAX_SIDE, Point,
-    TextFormat, creatable,
+    Candidate, ChildSpec, Command, CommandError, CommandOutcome, ErrorCode, MAX_SIDE, MemberSpec,
+    Members, Point, TextFormat, creatable,
 };
 use crate::geometry::{Pt, pt};
 use crate::guides;
@@ -212,6 +212,19 @@ impl Editor {
                 created,
             )?;
         }
+        // The members come after the children, inside the element (design D4).
+        let listed = matches!(spec.members, Some(Members::List(_)));
+        for (i, member) in members_of(spec.members.as_ref(), pointer)?
+            .iter()
+            .enumerate()
+        {
+            let at = if listed {
+                format!("{pointer}/members/{i}")
+            } else {
+                format!("{pointer}/members")
+            };
+            self.create_tree(member, &at, Some(&id), created)?;
+        }
         Ok(())
     }
 
@@ -235,6 +248,9 @@ impl Editor {
         (shape.w, shape.h) = (w, h);
         if let Some(text) = &spec.label {
             shape.text = stored_text(text, spec.format);
+        }
+        if let (Some(lead), Some(avatar)) = (spec.lead, shape.avatar.as_mut()) {
+            avatar.lead = lead;
         }
         let index = self.paint_index(effective_layer(&shape));
         let corner = match container {
@@ -449,6 +465,43 @@ fn accepted_kinds() -> Vec<String> {
         .filter(|d| creatable(d))
         .map(|d| d.key.to_owned())
         .collect()
+}
+
+/// The most member avatars one element may list (design D6).
+const MAX_MEMBERS: u32 = 50;
+
+/// One member avatar as an element to make: the kind `avatar` unless the member names another.
+fn member(m: &MemberSpec) -> ChildSpec {
+    ChildSpec {
+        kind: m.kind.clone().unwrap_or_else(|| "avatar".to_owned()),
+        label: m.label.clone(),
+        lead: m.lead,
+        face: m.face.clone(),
+        ..ChildSpec::default()
+    }
+}
+
+/// The member avatars of an element as elements to make: a number of plain members, or the list.
+fn members_of(members: Option<&Members>, pointer: &str) -> Res<Vec<ChildSpec>> {
+    let count = match members {
+        None => return Ok(Vec::new()),
+        Some(Members::Count(n)) => *n,
+        Some(Members::List(list)) => u32::try_from(list.len()).unwrap_or(u32::MAX),
+    };
+    if count > MAX_MEMBERS {
+        let mut error = CommandError::new(
+            ErrorCode::OutOfBounds,
+            &format!("An element holds at most {MAX_MEMBERS} members: {count} is too many."),
+            &format!("{pointer}/members"),
+        );
+        error.min = Some(0.0);
+        error.max = Some(f64::from(MAX_MEMBERS));
+        return Err(error);
+    }
+    Ok(match members {
+        Some(Members::List(list)) => list.iter().map(member).collect(),
+        _ => (0..count).map(|_| member(&MemberSpec::default())).collect(),
+    })
 }
 
 /// The key of the kind of a shape, as an error names it.

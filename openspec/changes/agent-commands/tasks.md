@@ -35,8 +35,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 7. Subtrees (agent-commands: "Create builds a subtree in one command")
 
-- [ ] 7.1 Write the failing Rust tests in `crates/board-core/tests/commands_create.rs`: `a_crew_is_created_with_five_members`, `members_are_created_with_their_names_and_their_lead`, `a_base_is_created_with_two_crews`. Run `cargo test -p board-core --test commands_create members two_crews`; expected failure: no avatar created (assertion on the count of `created`).
-- [ ] 7.2 Implement `members` (count and list, the bound of 50) and the order of `created` (parents first). Verify the command of 7.1.
+- [x] 7.1 Write the failing Rust tests in `crates/board-core/tests/commands_create.rs`: `a_crew_is_created_with_five_members`, `members_are_created_with_their_names_and_their_lead`, `a_base_is_created_with_two_crews`. Run `cargo test -p board-core --test commands_create members two_crews`; expected failure: no avatar created (assertion on the count of `created`).
+- [x] 7.2 Implement `members` (count and list, the bound of 50) and the order of `created` (parents first). Verify the command of 7.1.
 
 ## 8. The unFIX vocabulary (agent-commands: "The unFIX vocabulary can be created")
 
