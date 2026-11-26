@@ -6,7 +6,7 @@
 //! runs in gestures only, never here. Selection, camera, the armed tool and settings are not
 //! records, so they can never become steps.
 
-use board_model::{Document, DocumentColor, Group, Page, PageId, Shape, ShapeId};
+use board_model::{Document, DocumentColor, Group, Page, PageId, Shape, ShapeId, TextSizes};
 
 /// One change to the document.
 // The two states of a modification are kept by value: an entry is a small list of them, and the
@@ -60,6 +60,9 @@ pub enum Op {
         before: Vec<DocumentColor>,
         after: Vec<DocumentColor>,
     },
+    /// The text sizes of the document changed from `before` to `after` (change
+    /// `text-size-defaults`, design D3). An entry that holds it belongs to no page.
+    TextSizes { before: TextSizes, after: TextSizes },
     /// A shape of the page `page` changed from `before` to `after` (design D3): applied to that
     /// page whether it is current or parked, so that the entry needs no switch of page.
     PageShape {
@@ -103,6 +106,7 @@ impl Op {
             Op::Groups { .. }
             | Op::Slides { .. }
             | Op::DocumentColors { .. }
+            | Op::TextSizes { .. }
             | Op::PageShape { .. }
             | Op::PageBackground { .. }
             | Op::PageCreate { .. }
@@ -155,6 +159,9 @@ impl Op {
             }
             (Op::DocumentColors { before, after }, forward) => {
                 doc.document_colors = if forward { after } else { before }.clone();
+            }
+            (Op::TextSizes { before, after }, forward) => {
+                doc.settings.text_sizes = if forward { *after } else { *before };
             }
             (
                 Op::PageShape {
@@ -301,10 +308,11 @@ impl History {
         // of the slides, switches no page when it is undone (presentation, design D2).
         // The Apply of the document colours belongs to no page either: it edits the shapes of every
         // page by page-addressed operations (document-colors, design D3).
+        // The text sizes of the document too (change `text-size-defaults`, design D3).
         let colors = entry
             .ops
             .iter()
-            .any(|op| matches!(op, Op::DocumentColors { .. }));
+            .any(|op| matches!(op, Op::DocumentColors { .. } | Op::TextSizes { .. }));
         let page = (!colors
             && entry
                 .ops

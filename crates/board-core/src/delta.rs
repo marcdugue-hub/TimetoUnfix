@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "ts")]
 use tsify::Tsify;
 
-use board_model::{Anchor, GroupId, KindId, Shape, ShapeId};
+use board_model::{Anchor, GroupId, KindId, Shape, ShapeId, TextSizes};
 
 use crate::geometry::Pt;
 
@@ -322,4 +322,7 @@ pub struct Delta {
     /// one (`export-empty-page`, design D1): the page enables the Export button, its key and the
     /// menu entry with it. On every delta, like `pages`.
     pub exportable: bool,
+    /// The text sizes of the document (change `text-size-defaults`, design D5), on every delta,
+    /// like the switches.
+    pub text_sizes: TextSizes,
 }

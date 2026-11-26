@@ -72,3 +72,22 @@ describe('An imposed text size is fixed and never fitted', () => {
 		expect(exactText(textSpecFor(FREE_TEXT, { ...box, textFit: true }))).toBe(false)
 	})
 })
+
+describe('The document gives a text size to each family of elements', () => {
+	it('Crew titles reach every Crew type', () => {
+		const capability = { text: BASE, textFamily: 'crewTitle' } as unknown as ShapeDef
+		const forum = { text: BASE, textFamily: 'forumTitle' } as unknown as ShapeDef
+		const sizes = { crewTitle: 20 }
+		const crew = textSpecFor(capability, { ...box }, sizes)
+		expect(crew?.minFont).toBe(20)
+		expect(crew?.maxFont).toBe(20)
+		expect(crew?.imposed).toBe(true)
+		// A Forum keeps the fit of its kind.
+		const fitted = textSpecFor(forum, { ...box }, sizes)
+		expect(fitted?.minFont).toBe(8)
+		expect(fitted?.maxFont).toBe(14)
+		expect(fitted?.imposed).toBeUndefined()
+		// The element's own size still wins.
+		expect(textSpecFor(capability, { ...box, fontSize: 9 }, sizes)?.maxFont).toBe(9)
+	})
+})

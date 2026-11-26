@@ -1,4 +1,4 @@
-import type { Shape, ShapeDef } from '../../core-pkg/board'
+import type { Shape, ShapeDef, TextSizes } from '../../core-pkg/board'
 import { isMarker, markerTextSpec } from '../board/marker'
 import type { TextSpec } from './fit'
 import { documentFamilySize, effectiveTextSize } from './size'
@@ -28,17 +28,19 @@ export type DrawnTextSpec = TextSpec & { imposed?: true; exact?: boolean }
 
 /**
  * The same, for a shape of the document: the name below the ring of a marker, or the label, at the
- * effective size of the shape when it has one (`size.ts`).
+ * effective size of the shape when it has one (`size.ts`): its own size, else the size the
+ * document gives to its family (`textSizes`, change `text-size-defaults`).
  */
 export function textSpecFor(
 	def: ShapeDef | undefined,
 	shape: (Pick<Shape, 'textFit' | 'w' | 'h'> & { fontSize?: number }) | undefined,
+	textSizes?: TextSizes,
 ): DrawnTextSpec | undefined {
 	if (!def || !shape) return undefined
 	const spec = isMarker(def, shape.w, shape.h)
 		? markerTextSpec(def)
 		: textSpecOf(def, shape.textFit === true)
-	const size = effectiveTextSize(shape, documentFamilySize())
+	const size = effectiveTextSize(shape, documentFamilySize(textSizes, def, shape))
 	if (!spec || size === undefined) return spec
 	return { ...spec, minFont: size, maxFont: size, imposed: true, exact: exactText(spec) }
 }

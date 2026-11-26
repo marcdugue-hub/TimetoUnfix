@@ -45,13 +45,17 @@ pub(super) fn exact_text(kind: &KindId, text_fit: bool) -> bool {
 }
 
 /// The height of one line of the shape: the floor of the exact height of an auto free text. At an
-/// imposed size it is the line height of the kind times that size (change `text-size`, design D3);
+/// imposed size, or at the size the document gives to its family, it is the line height of the
+/// kind times that size (change `text-size`, design D3; `text-size-defaults`, design D4);
 /// otherwise the default height of the kind.
-pub(super) fn one_line(shape: &board_model::Shape) -> f64 {
+pub(super) fn one_line(shape: &board_model::Shape, sizes: &board_model::TextSizes) -> f64 {
     let Some(d) = definition(&shape.kind) else {
         return 0.0;
     };
-    match (shape.font_size, d.text) {
+    let size = shape
+        .font_size
+        .or_else(|| crate::text_family::family_size(shape, sizes));
+    match (size, d.text) {
         (Some(size), Some(text)) => text.line_height * f64::from(size),
         _ => d.default_size.h,
     }
@@ -166,7 +170,7 @@ impl Editor {
         if min_height.is_finite() && text_grows(&before.kind) {
             after.h = if exact_text(&before.kind, before.text_fit) {
                 // The auto mode holds the height of the wrapped text, one line at least.
-                min_height.max(one_line(&before))
+                min_height.max(one_line(&before, &self.doc.settings.text_sizes))
             } else {
                 before.h.max(min_height)
             };

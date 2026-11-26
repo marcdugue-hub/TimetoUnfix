@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { dictionaries, type Key, translate } from '../../i18n'
-import { fitInCell, legendGeometry, rowName } from './legend'
+import { fitInCell, legendGeometry, legendHeaderSize, rowName } from './legend'
 
 const LAYOUT = { width: 300, padding: 12, header: 32, row: 28, cell: 24 }
 
@@ -75,5 +75,13 @@ describe('The name of a row', () => {
 	it('names the two markers from the dictionaries', () => {
 		expect(rowName({ nameKey: 'legend.baseMarker' }, tr('fr'))).toBe('Marqueur de Base')
 		expect(dictionaries.en['legend.lead']).toBe('Lead')
+	})
+})
+
+describe('The names of the legend follow the legend size of the document', () => {
+	it('The header is rounded', () => {
+		expect(legendHeaderSize(10)).toBe(12)
+		expect(legendHeaderSize(20)).toBe(23)
+		expect(legendHeaderSize(12)).toBe(14)
 	})
 })

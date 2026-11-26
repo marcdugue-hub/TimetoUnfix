@@ -32,6 +32,7 @@ import {
 	editorSelection,
 	editorText,
 	fontFamilyOf,
+	fontSizeOf,
 	frame,
 	jpeg300x200,
 	labelGaps,
@@ -75,6 +76,7 @@ import {
 	readSequence,
 	readShape,
 	readShapes,
+	readTextSizes,
 	redo,
 	redoCtrlY,
 	release,
@@ -88,6 +90,8 @@ import {
 	selectedIds,
 	setCamera,
 	setProperties,
+	setTextSizes,
+	sizePlus,
 	slideButton,
 	switchPage,
 	textColorOf,
@@ -96,6 +100,7 @@ import {
 	toScreen,
 	turf,
 	turnedCenterOf,
+	typeRowSize,
 	undo,
 	valignButton,
 	WORLD,
@@ -4014,5 +4019,53 @@ test.describe('Changing the text size is one undo step', () => {
 		expect(await sizeOf(page)).toBe(25)
 		await undo(page)
 		await expect.poll(() => sizeOf(page)).toBe(24)
+	})
+})
+
+test.describe('Changing the text sizes of the document is one undo step', () => {
+	test('Undo and redo of a family size', async ({ page }) => {
+		await seed(page, { shapes: [avatar('V', 300, 300, { text: 'Alice' })] })
+		const before = await readHistory(page)
+		await setTextSizes(page, { avatarName: 12 })
+		await expect.poll(() => fontSizeOf(page, 'V')).toBe(12)
+		expect((await readHistory(page)).undo).toBe(before.undo + 1)
+		await undo(page)
+		await expect.poll(() => fontSizeOf(page, 'V')).toBe(8)
+		expect(await readTextSizes(page)).toEqual({})
+		await redo(page)
+		await expect.poll(() => fontSizeOf(page, 'V')).toBe(12)
+		expect(await readTextSizes(page)).toEqual({ avatarName: 12 })
+	})
+
+	test('Undo of a family size does not switch page', async ({ page }) => {
+		await seed(
+			page,
+			paged(
+				[avatar('V', 300, 300, { text: 'Alice' })],
+				[{ id: 'page-1', name: 'Page 2', shapes: [] }],
+			),
+		)
+		await switchPage(page, 'page-1')
+		await setTextSizes(page, { avatarName: 12 })
+		await undo(page)
+		expect(await currentPage(page)).toBe('page-1')
+		expect(await readTextSizes(page)).toEqual({})
+		await switchPage(page, 'page-0')
+		await expect.poll(() => fontSizeOf(page, 'V')).toBe(8)
+	})
+
+	test('The controls of the Text sizes section add no step', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await armTool(page, 'shapeRect')
+		await click(page, { x: 500, y: 400 })
+		expect(await readShapes(page)).toHaveLength(1)
+		await openProperties(page)
+		await sizePlus(page, 'postIt').click()
+		await typeRowSize(page, 'crewTitle', '20')
+		await page.getByTestId('properties-cancel').click()
+		await expect(page.getByTestId('properties-dialog')).toBeHidden()
+		expect(await readTextSizes(page)).toEqual({})
+		await undo(page)
+		expect(await readShapes(page)).toEqual([])
 	})
 })

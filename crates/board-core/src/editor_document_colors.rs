@@ -19,10 +19,18 @@ impl Editor {
         if !matches!(self.gesture, Gesture::Idle) {
             return;
         }
-        let after = clean_document_colors(&colors);
+        let ops = self.document_color_ops(&colors);
+        self.history.record(Entry { ops });
+    }
+
+    /// Writes the slots of the document colours and returns the operations of the change (none
+    /// when the slots stay as they are), so that an Apply may add more to the same step (change
+    /// `text-size-defaults`, design D3).
+    pub(super) fn document_color_ops(&mut self, colors: &[DocumentColor]) -> Vec<Op> {
+        let after = clean_document_colors(colors);
         let before = self.doc.document_colors.clone();
         if after == before {
-            return;
+            return Vec::new();
         }
         let mut ops = Vec::new();
         let current = self.current_page_id();
@@ -75,7 +83,7 @@ impl Editor {
         }
         self.doc.document_colors = after.clone();
         ops.push(Op::DocumentColors { before, after });
-        self.history.record(Entry { ops });
+        ops
     }
 }
 

@@ -4,6 +4,7 @@ import type { Document } from '../src/core-pkg/board'
 import {
 	applyProperties,
 	armTool,
+	avatar,
 	backgroundToggle,
 	badge,
 	bar,
@@ -27,6 +28,7 @@ import {
 	duplicateShortcut,
 	type ExportChoices,
 	editingId,
+	expectRows,
 	exportAs,
 	fontFamilyOf,
 	fontSizeOf,
@@ -110,6 +112,8 @@ import {
 	setBadgeNumber,
 	setCamera,
 	setProperties,
+	setTextSizes,
+	settingsWithSizes,
 	sha256,
 	readShape as shapeOf,
 	readShapes as shapesOf,
@@ -4392,6 +4396,84 @@ test.describe('The text size of an element travels in the file', () => {
 
 	test('Saving a text size is repeatable', async ({ page }) => {
 		await seed(page, { shapes: [{ ...postIt('P', 100, 100, 200, 200, 'Plan'), fontSize: 24 }] })
+		const first = await saveFile(page)
+		const second = await saveFile(page)
+		expect(readTtufx(second.bytes).document).toEqual(readTtufx(first.bytes).document)
+		expect(second.bytes).toEqual(first.bytes)
+	})
+})
+
+test.describe('The text sizes of the document travel in the file', () => {
+	test.beforeEach(async ({ page }) => {
+		await fresh(page)
+	})
+
+	test('The text sizes survive a save and an open', async ({ page }) => {
+		await seed(page, { shapes: [avatar('V', 300, 300, { text: 'Alice' })] })
+		await setTextSizes(page, { avatarName: 12, postIt: 30, frameName: 16 })
+		const saved = await saveFile(page)
+		const opened = await openFile(page, saved.bytes)
+		await openProperties(opened)
+		await expectRows(opened, { avatarName: 12, postIt: 30, frameName: 16 })
+		expect(await fontSizeOf(opened, 'V')).toBe(12)
+	})
+
+	test('A document without text sizes writes no member', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await createShape(page, 'baseStronglyAligned', { x: 400, y: 300 })
+		const saved = await saveFile(page)
+		expect(readTtufx(saved.bytes).document.settings).not.toHaveProperty('textSizes')
+		expect(JSON.stringify(readTtufx(saved.bytes).document)).not.toContain('textSizes')
+	})
+
+	test('Only the families with a size are written', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await setTextSizes(page, { legend: 10, avatarName: 12 })
+		const saved = await saveFile(page)
+		const settings = readTtufx(saved.bytes).document.settings
+		expect(JSON.stringify(settings?.textSizes)).toBe('{"avatarName":12,"legend":10}')
+	})
+
+	test('An older file opens with empty text sizes', async ({ page }) => {
+		const file = buildTtufx({
+			document: {
+				shapes: [
+					postIt('P', 100, 100, 200, 200, 'Plan'),
+					{ id: 'C', kind: 'crewGovernance', x: 400, y: 100, w: 303, h: 44, text: 'Ops' },
+					avatar('V', 500, 400, { text: 'Alice' }),
+				],
+			},
+		})
+		const opened = await openFile(page, file)
+		await openProperties(opened)
+		await expectRows(opened, {})
+		expect(await fontSizeOf(opened, 'P')).toBeGreaterThan(8)
+		expect(await fontSizeOf(opened, 'C')).toBe(14)
+		expect(await fontSizeOf(opened, 'V')).toBe(8)
+	})
+
+	test('Text sizes out of the bounds are brought back on open', async ({ page }) => {
+		const file = buildTtufx({
+			document: JSON.stringify({
+				shapes: [],
+				settings: {
+					nonOverlap: true,
+					textSizes: { postIt: 500, crewTitle: 2, forumTitle: 12.6, legend: 'big', unknown: 20 },
+				},
+			}),
+		})
+		const opened = await openFile(page, file)
+		expect((await readDocument(opened)).settings?.textSizes).toMatchObject({
+			postIt: 200,
+			crewTitle: 6,
+			forumTitle: 13,
+		})
+		await openProperties(opened)
+		await expectRows(opened, { postIt: 200, crewTitle: 6, forumTitle: 13 })
+	})
+
+	test('Saving text sizes is repeatable', async ({ page }) => {
+		await seed(page, { shapes: [], settings: settingsWithSizes({ avatarName: 12, postIt: 30 }) })
 		const first = await saveFile(page)
 		const second = await saveFile(page)
 		expect(readTtufx(second.bytes).document).toEqual(readTtufx(first.bytes).document)

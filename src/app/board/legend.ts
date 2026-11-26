@@ -108,3 +108,8 @@ export function rowName(row: Nameable, tr: (key: Key) => string): string {
 	if (key === 'badge.nameAbove') return tr(key).replace('{n}', n)
 	return tr('legend.stage').replace('{n}', n).replace('{name}', tr(key))
 }
+
+/** The size of the header of a legend whose names are drawn at `nameSize`: 14 for 12, rounded. */
+export function legendHeaderSize(nameSize: number): number {
+	return Math.round((nameSize * 14) / 12)
+}

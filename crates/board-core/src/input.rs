@@ -3,7 +3,7 @@
 //! Timestamps are data: the core never reads a clock, so a recorded log replays identically.
 
 use board_model::{
-    Dash, DocumentColor, ExportSettings, Fragment, Head, Route, ShapeId, VerticalAlign,
+    Dash, DocumentColor, ExportSettings, Fragment, Head, Route, ShapeId, TextSizes, VerticalAlign,
 };
 
 use crate::geometry::Pt;
@@ -101,6 +101,16 @@ pub struct TextSizeChange {
     #[serde(default)]
     pub size: Option<f64>,
     #[serde(default)]
+    pub min_height: f64,
+}
+
+/// The height one element needs at the new size of its family (change `text-size-defaults`,
+/// design D3): measured by the page for the Apply of the text sizes of the document.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct TextHeight {
+    pub id: ShapeId,
     pub min_height: f64,
 }
 
@@ -442,6 +452,22 @@ pub enum Input {
     /// (change `document-colors`, design D3).
     #[serde(rename_all = "camelCase")]
     SetDocumentColors { colors: Vec<DocumentColor>, t: f64 },
+    /// The undoable part of an Apply of the Properties dialog (change `text-size-defaults`,
+    /// design D3): the document colours and the text sizes as the dialog leaves them (`None` for
+    /// a part the Apply leaves alone), with the heights the page measured for the elements of a
+    /// changed family. One history entry that belongs to no page.
+    #[serde(rename_all = "camelCase")]
+    ApplyDocumentStyle {
+        #[serde(default)]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        colors: Option<Vec<DocumentColor>>,
+        #[serde(default)]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        text_sizes: Option<TextSizes>,
+        #[serde(default)]
+        heights: Vec<TextHeight>,
+        t: f64,
+    },
     /// One choice of the connector style bar (connector-style, design D4).
     #[serde(rename_all = "camelCase")]
     SetConnectorStyle {

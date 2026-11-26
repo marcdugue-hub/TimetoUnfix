@@ -49,7 +49,7 @@ impl Editor {
             if text_grows(&before.kind) {
                 if exact_text(&before.kind, before.text_fit) {
                     let min = if measured { change.min_height } else { 0.0 };
-                    after.h = min.max(one_line(&after));
+                    after.h = min.max(one_line(&after, &self.doc.settings.text_sizes));
                 } else if measured {
                     after.h = before.h.max(change.min_height);
                 }

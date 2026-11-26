@@ -17,11 +17,12 @@ impl Editor {
     /// shape already has that font. `min_height` is the height the page measured for the new font,
     /// applied by the rule of `commit_text` for a kind whose text grows its shape.
     pub(super) fn set_font(&mut self, font: Option<String>, min_height: f64) {
+        let sizes = self.doc.settings.text_sizes;
         self.change_text_style(|after, before| {
             after.font = font.filter(|key| !key.is_empty());
             if min_height.is_finite() && min_height > 0.0 && text_grows(&before.kind) {
                 after.h = if exact_text(&before.kind, before.text_fit) {
-                    min_height.max(one_line(before))
+                    min_height.max(one_line(before, &sizes))
                 } else {
                     before.h.max(min_height)
                 };

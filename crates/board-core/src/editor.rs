@@ -666,6 +666,12 @@ impl Editor {
                 self.doc.description = description;
             }
             Input::SetDocumentColors { colors, .. } => self.set_document_colors(colors),
+            Input::ApplyDocumentStyle {
+                colors,
+                text_sizes,
+                heights,
+                ..
+            } => self.apply_document_style(colors, text_sizes, &heights),
             Input::SetDocumentLanguage { language, .. } => {
                 // A setting of the document and never a step of its history (spec `undo-redo`):
                 // the arm only writes the field, so the stacks, the shapes and the session stay as
@@ -1033,6 +1039,7 @@ impl Editor {
             }
             .to_owned(),
             exportable: self.exportable(),
+            text_sizes: self.doc.settings.text_sizes,
         }
     }
 
@@ -2025,6 +2032,9 @@ mod slides_edit;
 
 #[path = "editor_document_colors.rs"]
 mod document_colors_edit;
+
+#[path = "editor_document_style.rs"]
+mod document_style_edit;
 
 #[cfg(test)]
 #[path = "editor_tests.rs"]

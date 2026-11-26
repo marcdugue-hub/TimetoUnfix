@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import {
 	applyProperties,
 	armTool,
+	avatar,
 	base,
 	buildTtufx,
 	chooseFrameRatio,
@@ -9,7 +10,10 @@ import {
 	click,
 	currentPage,
 	drag,
+	expectRows,
+	FAMILIES,
 	fillProperties,
+	fontSizeOf,
 	frame,
 	isMac,
 	connector as line,
@@ -41,6 +45,7 @@ import {
 	readHistory,
 	readShape,
 	readShapes,
+	readTextSizes,
 	readTtufx,
 	rect,
 	redo,
@@ -49,9 +54,19 @@ import {
 	selectedIds,
 	setCamera,
 	setProperties,
+	setTextSizes,
+	settingsWithSizes,
+	sizeAuto,
+	sizeField,
+	sizeMinus,
+	sizePlus,
+	sizeRow,
+	switchPage,
 	textColorOf,
+	textSizesSection,
 	turf,
 	typeDescription,
+	typeRowSize,
 	undo,
 	WORLD,
 	wheel,
@@ -819,9 +834,10 @@ test.describe('The Properties dialog edits six document colors', () => {
 				id: document.activeElement?.getAttribute('data-testid') ?? '',
 				name: document.activeElement?.getAttribute('aria-label') ?? '',
 			}))
-		// One full turn of Tab reaches every control of the six slots, each named for its slot.
+		// One full turn of Tab reaches every control of the six slots, each named for its slot. The
+		// turn holds the Text sizes section too since `text-size-defaults`: 120 presses, not 60.
 		const reached = new Map<string, string>()
-		for (let i = 0; i < 60; i++) {
+		for (let i = 0; i < 120; i++) {
 			await page.keyboard.press('Tab')
 			const { id, name } = await focused()
 			if (/^properties-color-/.test(id)) reached.set(id, name)
@@ -833,12 +849,12 @@ test.describe('The Properties dialog edits six document colors', () => {
 			expect(reached.get(`properties-color-clear-${n}`)).toBe(`Clear color ${n}`)
 		}
 		// Tab to the hex field of slot 1, type, Tab to Apply and press Enter.
-		for (let i = 0; i < 60 && (await focused()).id !== 'properties-color-hex-1'; i++) {
+		for (let i = 0; i < 120 && (await focused()).id !== 'properties-color-hex-1'; i++) {
 			await page.keyboard.press('Tab')
 		}
 		await expect(colorHex(page, 1)).toBeFocused()
 		await page.keyboard.type('#336699')
-		for (let i = 0; i < 60 && (await focused()).id !== 'properties-apply'; i++) {
+		for (let i = 0; i < 120 && (await focused()).id !== 'properties-apply'; i++) {
 			await page.keyboard.press('Tab')
 		}
 		await expect(propertiesApply(page)).toBeFocused()
@@ -1043,6 +1059,279 @@ test.describe('Applying the document colors is one undo step that recolors the e
 	test('Applying document colors marks the document', async ({ page }) => {
 		expect(await page.title()).toBe('TimeToUnfix')
 		await setDocumentColors(page, [{ slot: 1, hex: '#336699' }])
+		await expect.poll(() => page.title()).toBe('• TimeToUnfix')
+		await undo(page)
+		await expect.poll(() => page.title()).toBe('TimeToUnfix')
+	})
+})
+
+test.describe('The Properties dialog sets the text sizes of the document', () => {
+	test('A new document shows every text size empty', async ({ page }) => {
+		await openProperties(page)
+		const section = textSizesSection(page)
+		await expect(section).toBeVisible()
+		await expect(section).toHaveAccessibleName('Text sizes')
+		await expect(section.getByRole('heading', { name: 'Text sizes' })).toBeVisible()
+		// After the Document colors section, before the buttons.
+		const after = await documentColorsSection(page).evaluate(
+			(colors, sizes) =>
+				sizes !== null &&
+				(colors.compareDocumentPosition(sizes) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+			await section.elementHandle(),
+		)
+		expect(after).toBe(true)
+		const rows = await section
+			.locator('[data-testid^="properties-text-size-"]')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+		expect(rows).toEqual(FAMILIES.map((f) => `properties-text-size-${f}`))
+		await expectRows(page, {})
+		const placeholders = []
+		for (const family of FAMILIES) {
+			placeholders.push(await sizeField(page, family).getAttribute('placeholder'))
+		}
+		expect(placeholders).toEqual(['8', '8', '14', '14', '14', '72', '16', '16', '14', '12', '12'])
+	})
+
+	test('The dialog shows the text sizes of the document', async ({ page }) => {
+		const opened = await openFile(
+			page,
+			buildTtufx({
+				document: { shapes: [], settings: settingsWithSizes({ avatarName: 12, legend: 10 }) },
+			}),
+		)
+		await openProperties(opened)
+		await expectRows(opened, { avatarName: 12, legend: 10 })
+	})
+
+	test('The frame names row is a screen size', async ({ page }) => {
+		await openProperties(page)
+		await expect(sizeRow(page, 'frameName')).toContainText('Frame names (on screen)')
+		await expect(sizeField(page, 'frameName')).toHaveAccessibleName(/Frame names \(on screen\)/)
+	})
+
+	test('Plus in an empty row starts from its placeholder', async ({ page }) => {
+		await seed(page, { shapes: [avatar('V', 300, 300, { text: 'Alice' })] })
+		await openProperties(page)
+		await sizePlus(page, 'avatarName').click()
+		await sizePlus(page, 'avatarName').click()
+		await expect(sizeField(page, 'avatarName')).toHaveValue('10')
+		expect(await fontSizeOf(page, 'V')).toBe(8)
+		expect(await readTextSizes(page)).toEqual({})
+	})
+
+	test('A typed text size is brought back within the bounds', async ({ page }) => {
+		await openProperties(page)
+		await typeRowSize(page, 'postIt', '300')
+		await expect(sizeField(page, 'postIt')).toHaveValue('200')
+		await expect(sizePlus(page, 'postIt')).toBeDisabled()
+		await typeRowSize(page, 'crewTitle', '2', 'Tab')
+		await expect(sizeField(page, 'crewTitle')).toHaveValue('6')
+		await expect(sizeMinus(page, 'crewTitle')).toBeDisabled()
+		// An entry that is not a number shows the value of the row again.
+		await typeRowSize(page, 'crewTitle', 'abc')
+		await expect(sizeField(page, 'crewTitle')).toHaveValue('6')
+		await expect(propertiesDialog(page)).toBeVisible()
+		expect(await readTextSizes(page)).toEqual({})
+	})
+
+	test('Cancel writes no text size', async ({ page }) => {
+		await seed(page, { shapes: [avatar('V', 300, 300, { text: 'Alice' })] })
+		const before = await readHistory(page)
+		await openProperties(page)
+		await typeRowSize(page, 'avatarName', '12')
+		await expect(sizeField(page, 'avatarName')).toHaveValue('12')
+		await propertiesCancel(page).click()
+		await expect(propertiesDialog(page)).toBeHidden()
+		expect(await fontSizeOf(page, 'V')).toBe(8)
+		expect(await readTextSizes(page)).toEqual({})
+		expect(await readHistory(page)).toEqual(before)
+		await openProperties(page)
+		await expectRows(page, {})
+	})
+
+	test('Escape writes no text size', async ({ page }) => {
+		await seed(page, { shapes: [avatar('V', 300, 300, { text: 'Alice' })] })
+		const before = await readHistory(page)
+		await openProperties(page)
+		await sizeField(page, 'avatarName').fill('12')
+		await pressEscape(page)
+		await expect(propertiesDialog(page)).toBeHidden()
+		expect(await fontSizeOf(page, 'V')).toBe(8)
+		expect(await readTextSizes(page)).toEqual({})
+		expect(await readHistory(page)).toEqual(before)
+	})
+})
+
+test.describe('The Properties dialog sets the text sizes of the document', () => {
+	test('Apply with every text size empty changes nothing', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				postIt('P', 100, 100, 200, 200, 'Plan'),
+				{ id: 'C', kind: 'crewGovernance', x: 400, y: 100, w: 303, h: 44, text: 'Ops' },
+				avatar('V', 500, 400, { text: 'Alice' }),
+			],
+		})
+		const fitted = await fontSizeOf(page, 'P')
+		const before = await readHistory(page)
+		await setProperties(page, { title: 'Plan' })
+		expect(await fontSizeOf(page, 'P')).toBe(fitted)
+		expect(await fontSizeOf(page, 'C')).toBe(14)
+		expect(await fontSizeOf(page, 'V')).toBe(8)
+		expect(await readHistory(page)).toEqual(before)
+		expect(await readTextSizes(page)).toEqual({})
+	})
+
+	test('Auto empties a row', async ({ page }) => {
+		await seed(page, { shapes: [], settings: settingsWithSizes({ postIt: 30 }) })
+		await openProperties(page)
+		await expectRows(page, { postIt: 30 })
+		await sizeAuto(page, 'postIt').click()
+		await expect(sizeField(page, 'postIt')).toHaveValue('')
+		await applyProperties(page)
+		expect(await readTextSizes(page)).toEqual({})
+		await openProperties(page)
+		await expect(sizeField(page, 'postIt')).toHaveValue('')
+		await expect(sizeField(page, 'postIt')).toHaveAttribute('placeholder', '72')
+		await expect(sizeAuto(page, 'postIt')).toHaveAttribute('aria-pressed', 'true')
+	})
+
+	test('The text size controls work with the keyboard', async ({ page }) => {
+		await openProperties(page)
+		const focused = () =>
+			page.evaluate(() => {
+				const active = document.activeElement
+				const row = active?.closest('[data-testid^="properties-text-size-"]')
+				return {
+					id: active?.getAttribute('data-testid') ?? '',
+					row: row?.getAttribute('data-testid')?.replace('properties-text-size-', '') ?? '',
+					name: active?.getAttribute('aria-label') ?? '',
+				}
+			})
+		// One full turn of Tab reaches every control of the eleven rows, each with a name.
+		const reached = new Map<string, string>()
+		for (let i = 0; i < 160; i++) {
+			await page.keyboard.press('Tab')
+			const { id, row, name } = await focused()
+			if (row !== '') reached.set(`${row}/${id}`, name)
+		}
+		for (const family of FAMILIES) {
+			for (const control of [
+				'text-size-minus',
+				'text-size-input',
+				'text-size-plus',
+				'text-size-auto',
+			]) {
+				expect(reached.get(`${family}/${control}`), `${family}/${control}`).toBeTruthy()
+			}
+		}
+		expect(reached.get('avatarName/text-size-input')).toBe('Avatar names, Text size')
+		expect(reached.get('avatarName/text-size-plus')).toBe('Increase text size')
+		// Tab to the field of the avatar names, type 12, Tab to Apply and press Enter.
+		const at = async () => {
+			const f = await focused()
+			return `${f.row}/${f.id}`
+		}
+		for (let i = 0; i < 160 && (await at()) !== 'avatarName/text-size-input'; i++) {
+			await page.keyboard.press('Tab')
+		}
+		await expect(sizeField(page, 'avatarName')).toBeFocused()
+		await page.keyboard.type('12')
+		for (let i = 0; i < 160 && (await focused()).id !== 'properties-apply'; i++) {
+			await page.keyboard.press('Tab')
+		}
+		await expect(propertiesApply(page)).toBeFocused()
+		await page.keyboard.press('Enter')
+		await expect(propertiesDialog(page)).toBeHidden()
+		expect(await readTextSizes(page)).toEqual({ avatarName: 12 })
+	})
+})
+
+test.describe('Applying the text sizes is one undo step that every element of the family follows', () => {
+	/** "Alice" on the first page, "Bob" on the second. */
+	const twoPages = () =>
+		paged(
+			[avatar('A', 300, 300, { text: 'Alice' })],
+			[{ id: 'page-1', name: 'Page 2', shapes: [avatar('B', 300, 300, { text: 'Bob' })] }],
+		)
+
+	test('Avatar names at 12 draw every avatar name at 12', async ({ page }) => {
+		await seed(page, twoPages())
+		await setTextSizes(page, { avatarName: 12 })
+		await expect.poll(() => fontSizeOf(page, 'A')).toBe(12)
+		expect(await readTextSizes(page)).toEqual({ avatarName: 12 })
+		expect((await readShape(page, 'A')).fontSize).toBeUndefined()
+		await switchPage(page, 'page-1')
+		await expect.poll(() => fontSizeOf(page, 'B')).toBe(12)
+	})
+
+	test('One undo gives back the avatar names at 8', async ({ page }) => {
+		await seed(page, twoPages())
+		await setTextSizes(page, { avatarName: 12 })
+		await expect.poll(() => fontSizeOf(page, 'A')).toBe(12)
+		await undo(page)
+		await expect.poll(() => fontSizeOf(page, 'A')).toBe(8)
+		expect(await currentPage(page)).toBe('page-0')
+		await openProperties(page)
+		await expectRows(page, {})
+		await propertiesCancel(page).click()
+		await expect(propertiesDialog(page)).toBeHidden()
+		await redo(page)
+		await expect.poll(() => fontSizeOf(page, 'A')).toBe(12)
+		expect(await currentPage(page)).toBe('page-0')
+	})
+
+	test('Apply with unchanged text sizes adds no step', async ({ page }) => {
+		await seed(page, {
+			shapes: [base('B', 100, 100)],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await setCamera(page, { x: -200, y: -50, zoom: 1 })
+		await drag(page, { x: 200, y: 200 }, { x: 300, y: 200 })
+		expect((await readShapes(page))[0]).toMatchObject({ x: 200 })
+		await undo(page)
+		expect((await readShapes(page))[0]).toMatchObject({ x: 100 })
+		await setProperties(page, { title: 'Plan' })
+		await redo(page)
+		expect((await readShapes(page))[0]).toMatchObject({ x: 200 })
+	})
+
+	test('Colors and text sizes of one Apply are one step', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ ...rect('R', 400, 100), stroke: '#336699', colorRefs: { stroke: 2 } }],
+			documentColors: [{ slot: 2, hex: '#336699' }],
+		})
+		const before = await readHistory(page)
+		await openProperties(page)
+		await fillDocumentColors(page, [{ slot: 2, hex: '#aa3300' }])
+		await typeRowSize(page, 'postIt', '30')
+		await applyProperties(page)
+		await expect(part(page, 'R', 'body')).toHaveAttribute('stroke', '#aa3300')
+		expect(await readTextSizes(page)).toEqual({ postIt: 30 })
+		expect((await readHistory(page)).undo).toBe(before.undo + 1)
+		await undo(page)
+		await expect(part(page, 'R', 'body')).toHaveAttribute('stroke', '#336699')
+		expect(await readTextSizes(page)).toEqual({})
+		await redo(page)
+		await expect(part(page, 'R', 'body')).toHaveAttribute('stroke', '#aa3300')
+		expect(await readTextSizes(page)).toEqual({ postIt: 30 })
+	})
+
+	test('Post-its at 30 grow in the same step', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 300, 100, 200, 200, 'a\nb\nc\nd\ne\nf\ng\nh')] })
+		const fitted = await fontSizeOf(page, 'P')
+		const before = await readHistory(page)
+		await setTextSizes(page, { postIt: 30 })
+		await expect.poll(() => fontSizeOf(page, 'P')).toBe(30)
+		expect((await readShape(page, 'P')).h).toBeGreaterThan(200)
+		expect((await readHistory(page)).undo).toBe(before.undo + 1)
+		await undo(page)
+		expect((await readShape(page, 'P')).h).toBe(200)
+		await expect.poll(() => fontSizeOf(page, 'P')).toBe(fitted)
+	})
+
+	test('Applying text sizes marks the document', async ({ page }) => {
+		expect(await page.title()).toBe('TimeToUnfix')
+		await setTextSizes(page, { avatarName: 12 })
 		await expect.poll(() => page.title()).toBe('• TimeToUnfix')
 		await undo(page)
 		await expect.poll(() => page.title()).toBe('TimeToUnfix')

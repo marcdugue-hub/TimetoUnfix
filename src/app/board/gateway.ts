@@ -26,6 +26,7 @@ import type {
 	StackCommands,
 	Stage,
 	StyleChange,
+	TextSizes,
 	VerticalAlign,
 } from '../../core-pkg/board'
 import init, {
@@ -79,6 +80,7 @@ import { type TextCodec, TextLayout } from '../text/layout'
 import { TextOverlay } from '../text/overlay'
 import { pastedStructure } from '../text/paste'
 import {
+	documentFamilySize,
 	type ShownTextSize,
 	shownTextSize,
 	type TextSizeGesture,
@@ -1179,7 +1181,7 @@ export class BoardGateway {
 			const def = this.definitions.find((d) => d.key === outline.kind)
 			// The spec the shape is drawn with: the fixed font of an auto free text, or the range
 			// of a fitted one (free-text, design D4).
-			const spec = textSpecFor(def, this.scene.dataOf(id))
+			const spec = textSpecFor(def, this.scene.dataOf(id), this.scene.currentTextSizes())
 			if (!spec) return
 			this.overlayId = id
 			const text = this.scene.textOf(id)
@@ -1217,7 +1219,7 @@ export class BoardGateway {
 			// A font, a colour or a size chosen in the text toolbar shows in the open editor at once.
 			const data = this.scene.dataOf(outline.id)
 			const shapeDef = this.definitions.find((d) => d.key === outline.kind)
-			const spec = textSpecFor(shapeDef, data)
+			const spec = textSpecFor(shapeDef, data, this.scene.currentTextSizes())
 			this.overlay.restyle(
 				data?.font,
 				data?.textColor,
@@ -1708,6 +1710,11 @@ export class BoardGateway {
 		this.readProperties()
 	}
 
+	/** The text sizes of the document (change `text-size-defaults`). */
+	textSizes(): TextSizes {
+		return this.scene.currentTextSizes()
+	}
+
 	/** The filled slots of the document colours, in slot order (change `document-colors`). */
 	documentColors(): DocumentColor[] {
 		return this.board.document_colors().colors
@@ -1720,6 +1727,37 @@ export class BoardGateway {
 	 */
 	setDocumentColors(colors: DocumentColor[]): void {
 		this.send({ type: 'setDocumentColors', colors, t: performance.now() })
+	}
+
+	/**
+	 * Writes the undoable part of an Apply of the Properties dialog (change `text-size-defaults`,
+	 * design D6): the document colours and the text sizes it changed, as one input and one undo step
+	 * in the core. Every Post-it and free text of every page whose family changes size and that holds
+	 * no size of its own is measured here at its new size, from the data of the document, because
+	 * the core has no layout. Nothing is sent when neither part changed.
+	 */
+	applyDocumentStyle(style: { colors?: DocumentColor[]; textSizes?: TextSizes }): void {
+		const { colors, textSizes } = style
+		if (colors === undefined && textSizes === undefined) return
+		const heights: { id: string; minHeight: number }[] = []
+		if (textSizes !== undefined) {
+			const before = this.scene.currentTextSizes()
+			const document = this.board.document()
+			const current = this.currentPage()
+			const shapes = [
+				...document.shapes,
+				...(document.pages ?? []).filter((p) => p.id !== current).flatMap((p) => p.shapes ?? []),
+			]
+			for (const shape of shapes) {
+				if (shape.fontSize != null) continue
+				const def = this.definitions.find((d) => d.key === shape.kind)
+				if (documentFamilySize(before, def, shape) === documentFamilySize(textSizes, def, shape))
+					continue
+				const minHeight = this.scene.neededHeightWith(shape, textSizes)
+				if (minHeight !== undefined) heights.push({ id: shape.id, minHeight })
+			}
+		}
+		this.send({ type: 'applyDocumentStyle', colors, textSizes, heights, t: performance.now() })
 	}
 
 	/**
@@ -2309,7 +2347,10 @@ export class BoardGateway {
 		// The control is offered for a label of a kind that offers it, never for a plain name.
 		const verticalAlign = this.overlay.plain
 			? undefined
-			: effectiveVerticalAlign(textSpecFor(def, data), data?.verticalAlign)
+			: effectiveVerticalAlign(
+					textSpecFor(def, data, this.scene.currentTextSizes()),
+					data?.verticalAlign,
+				)
 		const textSize = this.textSizeShown([o.id])
 		const last = this.lastSession
 		if (

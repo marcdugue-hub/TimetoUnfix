@@ -18,6 +18,7 @@ import {
 	drawnOrder,
 	duplicatePage,
 	editingId,
+	exportAs,
 	frame,
 	freeText,
 	connector as joint,
@@ -47,6 +48,8 @@ import {
 	selectedIds,
 	setCamera,
 	setExportChoices,
+	setTextSizes,
+	settingsWithSizes,
 	star,
 	svgQuery,
 	svgText,
@@ -1091,5 +1094,49 @@ test.describe('The legend does not list the frames', () => {
 		await click(page, { x: 1800, y: 900 })
 		const read = await readLegend(page, 'L')
 		expect(read.rows.map((r) => r.name)).toEqual(['Value Stream Crew'])
+	})
+})
+
+test.describe('The names of the legend follow the legend size of the document', () => {
+	const governance: Shape = { id: 'G', kind: 'crewGovernance', x: 100, y: 100, w: 400, h: 44 }
+
+	/** The font sizes of the header and of the names of a drawn legend. */
+	const sizesOf = (page: Page) =>
+		legendNode(page, 'L').evaluate((node) => ({
+			header: node.querySelector('[data-part="legend-header"]')?.getAttribute('font-size'),
+			names: [...node.querySelectorAll('[data-part="legend-name"]')].map((n) =>
+				n.getAttribute('font-size'),
+			),
+		}))
+
+	test('Legend at 10 draws the names at 10 and the header at 12', async ({ page }) => {
+		await seedShapes(page, [governance, LEGEND])
+		await setTextSizes(page, { legend: 10 })
+		await expect.poll(() => sizesOf(page)).toEqual({ header: '12', names: ['10'] })
+		const legend = (await readShapes(page)).find((s) => s.id === 'L')
+		expect([legend?.w, legend?.h]).toEqual([300, 84])
+	})
+
+	test('Without a legend size the legend keeps 12 and 14', async ({ page }) => {
+		await seedShapes(page, [governance, LEGEND])
+		expect(await sizesOf(page)).toEqual({ header: '14', names: ['12'] })
+	})
+
+	test('The header is rounded', async ({ page }) => {
+		await seedShapes(page, [governance, LEGEND])
+		await setTextSizes(page, { legend: 20 })
+		await expect.poll(async () => (await sizesOf(page)).header).toBe('23')
+	})
+
+	test('The exported legend keeps its sizes', async ({ page }) => {
+		await seed(page, {
+			shapes: [governance, LEGEND],
+			settings: settingsWithSizes({ legend: 10 }),
+		})
+		const text = svgText(await exportAs(page, { format: 'svg' }))
+		const names = await svgQuery(page, text, '[data-part="legend-name"]')
+		const headers = await svgQuery(page, text, '[data-part="legend-header"]')
+		expect(names.map((n) => n.attrs['font-size'])).toEqual(['10'])
+		expect(headers.map((n) => n.attrs['font-size'])).toEqual(['12'])
 	})
 })

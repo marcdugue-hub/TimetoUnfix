@@ -11,11 +11,13 @@ import type {
 	ShapeDef,
 	SizeGuide,
 	Stage,
+	TextSizes,
 } from '../../core-pkg/board'
 import { type Key, type Language, translate } from '../../i18n'
 import { type StoredBox, textArea } from '../text/area'
 import { fontFamily, fontStack } from '../text/fonts'
 import type { TextLayout } from '../text/layout'
+import { documentFamilySize, FRAME_NAME_SIZE, LEGEND_NAME_SIZE } from '../text/size'
 import { exactText, textSpecFor, textSpecOf } from '../text/spec'
 import { effectiveVerticalAlign } from '../text/valign'
 import { badgeNumber } from './badge'
@@ -171,7 +173,6 @@ const HANDLE_COLOR = '#2f80ed'
 /** The blue of the interface, the line and the name of a frame (spec `frames`). */
 const FRAME_COLOR = SELECTION_COLOR
 /** The name of a frame: its size and its gap above the top edge, in screen pixels. */
-const FRAME_NAME_SIZE = 12
 const FRAME_NAME_GAP = 4
 /** The font of the interface. */
 const FRAME_FONT =
@@ -303,6 +304,11 @@ export class Scene {
 	private selection: Outline[] = []
 	/** The document setting: whether the body of every shape draws the shared shadow filter. */
 	private shadows = true
+	/**
+	 * The text sizes the document gives to the families of elements (change `text-size-defaults`,
+	 * design D5), from the last delta: every text is drawn and measured with them.
+	 */
+	private textSizes: TextSizes = {}
 	/** The shape open for editing: its drawn text is hidden, the editor shows it instead. */
 	private editing: string | null = null
 	/** The height a shape open for editing needs, when it is more than the document says. */
@@ -435,6 +441,11 @@ export class Scene {
 		for (const changed of new Set([before?.id ?? null, edit?.id ?? null])) this.redraw(changed)
 	}
 
+	/** The text sizes of the document, as the last delta gave them (change `text-size-defaults`). */
+	currentTextSizes(): TextSizes {
+		return this.textSizes
+	}
+
 	/** Gives the scene the way to read the rows of the legend. */
 	setLegendSource(source: () => readonly LegendRow[]): void {
 		this.legendSource = source
@@ -443,6 +454,8 @@ export class Scene {
 	apply(delta: Delta): void {
 		const toggled = delta.shadows !== this.shadows
 		this.shadows = delta.shadows
+		const resized = !sameTextSizes(this.textSizes, delta.textSizes)
+		this.textSizes = delta.textSizes
 		if (delta.reset) {
 			this.shapes.replaceChildren()
 			this.drawn.clear()
@@ -470,6 +483,9 @@ export class Scene {
 			if (this.definitions.get(shape.kind)?.frame) this.frameData.set(shape.id, shape)
 			else this.drawShape(shape)
 		}
+		// A change of the text sizes redraws every shape whose effective size changed: the size is
+		// part of what a shape looks like, so the others keep their drawing.
+		if (resized) for (const shape of [...this.data.values()]) this.drawShape(shape)
 		if (delta.order) this.frameOrder = delta.order.filter((id) => this.frameData.has(id))
 		if (touched && holdsLegend) {
 			const drawnNow = new Set(delta.changed.map((s) => s.id))
@@ -581,7 +597,7 @@ export class Scene {
 	/** The text part a shape is drawn and measured with, from the mode stored on the shape. */
 	private specOf(id: string) {
 		const shape = this.data.get(id)
-		return textSpecFor(shape && this.definitions.get(shape.kind), shape)
+		return textSpecFor(shape && this.definitions.get(shape.kind), shape, this.textSizes)
 	}
 
 	private drawShape(s: Shape): void {
@@ -619,7 +635,9 @@ export class Scene {
 		const casts = def?.style.shadow === true
 		const box = s.textBox ? `${s.textBox.x},${s.textBox.y},${s.textBox.w},${s.textBox.h}` : ''
 		// A legend is drawn from the rows the core derives: they are part of what it looks like.
-		const legend = def?.layout ? JSON.stringify(this.legendRows) : ''
+		const legend = def?.layout
+			? `${JSON.stringify(this.legendRows)},${this.textSizes.legend ?? ''}`
+			: ''
 		if (def?.layout) this.legendIds.add(s.id)
 		// An image is drawn from the blob URL of its asset: the URL is part of what it looks like.
 		const picture =
@@ -641,7 +659,7 @@ export class Scene {
 			def?.primitive.type === 'connector'
 				? `${JSON.stringify(s.connector?.points ?? [])},${s.connector?.route ?? ''},${s.connector?.startHead ?? ''},${s.connector?.endHead ?? ''},${s.stroke ?? ''},${s.strokeWidth ?? ''},${s.dash ?? ''},${s.x},${s.y},${s.connector?.labelAt ?? ''},${this.labelEdit?.id === s.id ? `${this.labelEdit.w}x${this.labelEdit.h}` : ''}`
 				: ''
-		const content = `${line},${styleKey},${picture ?? ''},${s.asset ?? ''},${legend},${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''},${s.textFit === true},${this.shadows},${iconFill ?? ''},${s.font ?? ''},${s.textColor ?? ''},${s.verticalAlign ?? ''},${box},${marker},${s.number ?? ''},${s.fontSize ?? ''},${this.language},${angle}`
+		const content = `${line},${styleKey},${picture ?? ''},${s.asset ?? ''},${legend},${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''},${s.textFit === true},${this.shadows},${iconFill ?? ''},${s.font ?? ''},${s.textColor ?? ''},${s.verticalAlign ?? ''},${box},${marker},${s.number ?? ''},${s.fontSize ?? documentFamilySize(this.textSizes, def, { w: s.w, h }) ?? ''},${this.language},${angle}`
 		if (entry.content !== content) {
 			entry.content = content
 			entry.node.setAttribute('data-kind', s.kind)
@@ -726,6 +744,7 @@ export class Scene {
 					w: s.w,
 					h,
 					tr: (key) => translate(this.language, key),
+					nameSize: this.textSizes.legend ?? LEGEND_NAME_SIZE,
 				})
 				// The legend casts the shadow of its card; the header and the rows lie on it.
 				skin = drawing.card
@@ -828,7 +847,7 @@ export class Scene {
 	 * An empty label draws nothing; an empty post-it keeps its empty text.
 	 */
 	private textNodes(s: Shape, h: number, hidden: boolean): SVGElement[] {
-		const spec = textSpecFor(this.definitions.get(s.kind), s)
+		const spec = textSpecFor(this.definitions.get(s.kind), s, this.textSizes)
 		if (!spec) return []
 		// The label of a connector is drawn with its line (`labelNodes`).
 		if (spec.placement.type === 'onLine') return []
@@ -887,7 +906,7 @@ export class Scene {
 	 */
 	private labelCutOf(s: Shape): LabelCut | null {
 		const def = this.definitions.get(s.kind)
-		const spec = textSpecFor(def, s)
+		const spec = textSpecFor(def, s, this.textSizes)
 		const c = s.connector
 		if (!def || !spec || spec.placement.type !== 'onLine' || !c || !this.labelPoint) return null
 		const text = s.text ?? ''
@@ -932,7 +951,7 @@ export class Scene {
 	 * open. The element takes no pointer event: the core hits the field.
 	 */
 	private labelNodes(s: Shape, cut: LabelCut | null, hidden: boolean): SVGElement[] {
-		const spec = textSpecFor(this.definitions.get(s.kind), s)
+		const spec = textSpecFor(this.definitions.get(s.kind), s, this.textSizes)
 		const text = s.text ?? ''
 		if (!spec || !cut || text === '' || this.labelEdit?.id === s.id) return []
 		const field = cut.field
@@ -1094,9 +1113,25 @@ export class Scene {
 	neededHeightAt(id: string, width: number, size: number | undefined): number | undefined {
 		const shape = this.data.get(id)
 		if (!shape) return undefined
-		const spec = textSpecFor(this.definitions.get(shape.kind), { ...shape, fontSize: size })
+		const spec = textSpecFor(
+			this.definitions.get(shape.kind),
+			{ ...shape, fontSize: size },
+			this.textSizes,
+		)
 		return spec?.grow
 			? this.layout.needed(spec, shape.text ?? '', width, fontStack(shape.font))
+			: undefined
+	}
+
+	/**
+	 * The height the text of a shape of the document needs at the text sizes `textSizes`, drawn
+	 * or not (a shape of another page), or `undefined` for a shape whose text does not grow it:
+	 * what the Apply of the text sizes hands to the core (change `text-size-defaults`, design D6).
+	 */
+	neededHeightWith(shape: Shape, textSizes: TextSizes): number | undefined {
+		const spec = textSpecFor(this.definitions.get(shape.kind), shape, textSizes)
+		return spec?.grow
+			? this.layout.needed(spec, shape.text ?? '', shape.w, fontStack(shape.font))
 			: undefined
 	}
 
@@ -1108,7 +1143,7 @@ export class Scene {
 	 */
 	neededHeightFor(kind: string, text: string): number | undefined {
 		const def = this.definitions.get(kind)
-		const spec = textSpecOf(def, false)
+		const spec = def && textSpecFor(def, { ...def.defaultSize }, this.textSizes)
 		return def && spec?.grow ? this.layout.needed(spec, text, def.defaultSize.w) : undefined
 	}
 
@@ -1619,7 +1654,9 @@ export class Scene {
 		)) {
 			const id = node.parentElement?.getAttribute('data-shape') ?? ''
 			const name = node.textContent ?? ''
-			if (!id || this.measuredNames.get(id) === name) continue
+			// A name is measured again when its text or its size changes.
+			const measured = `${name}\u0000${node.style.fontSize}`
+			if (!id || this.measuredNames.get(id) === measured) continue
 			let box: { width: number; height: number }
 			try {
 				box = node.getBBox()
@@ -1627,7 +1664,7 @@ export class Scene {
 				continue
 			}
 			if (!(box.width > 0 && box.height > 0)) continue
-			this.measuredNames.set(id, name)
+			this.measuredNames.set(id, measured)
 			out.push({ id, name, width: box.width, height: box.height })
 		}
 		return out
@@ -1652,7 +1689,10 @@ export class Scene {
 	 */
 	private drawFrames(c: Camera): void {
 		const frames = this.framesInOrder()
-		const signature = `${frames.map((f) => `${f.id},${f.x},${f.y},${f.w},${f.h},${f.name ?? ''}`).join('|')}#${c.x},${c.y},${c.zoom},${this.language}`
+		// The size of a name is a screen size: the document's frame names size, else 12 (change
+		// `text-size-defaults`, design D7).
+		const nameSize = this.textSizes.frameName ?? FRAME_NAME_SIZE
+		const signature = `${frames.map((f) => `${f.id},${f.x},${f.y},${f.w},${f.h},${f.name ?? ''}`).join('|')}#${c.x},${c.y},${c.zoom},${this.language},${nameSize}`
 		if (signature === this.frameSignature) return
 		this.frameSignature = signature
 		const nodes = frames.map((f) => {
@@ -1681,7 +1721,7 @@ export class Scene {
 					x,
 					y: y - FRAME_NAME_GAP,
 					fill: FRAME_COLOR,
-					style: `font-size:${FRAME_NAME_SIZE}px;font-family:${FRAME_FONT}`,
+					style: `font-size:${nameSize}px;font-family:${FRAME_FONT}`,
 				})
 				text.setAttribute('data-part', 'frame-name')
 				text.textContent = f.name
@@ -1722,4 +1762,11 @@ export class Scene {
 		this.cameraSignature = signature
 		this.camera.setAttribute('transform', `scale(${c.zoom}) translate(${-c.x} ${-c.y})`)
 	}
+}
+
+/** True when two sets of text sizes give every family the same size. */
+function sameTextSizes(a: TextSizes, b: TextSizes): boolean {
+	const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof TextSizes>
+	for (const key of keys) if ((a[key] ?? undefined) !== (b[key] ?? undefined)) return false
+	return true
 }

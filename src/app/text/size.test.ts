@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import type { ShapeDef, TextSizes } from '../../core-pkg/board'
 import {
+	documentFamilySize,
 	effectiveTextSize,
 	parseTextSize,
 	shownTextSize,
@@ -114,5 +116,51 @@ describe('The text size applies to every selected element that carries text', ()
 			{ id: 'b', size: undefined },
 			{ id: 'c', size: undefined },
 		])
+	})
+})
+
+/**
+ * The size the document gives to the family of an element (change `text-size-defaults`, design
+ * D5): read from the definition of its kind and its mode, never from its key. Hand-made rows.
+ */
+const familyDef = (textFamily: string, marker?: { threshold: number; textFamily: string }) =>
+	({ textFamily, marker }) as unknown as ShapeDef
+const POST_IT_DEF = familyDef('postIt')
+const AVATAR_DEF = familyDef('avatarName')
+const BASE_DEF = familyDef('baseTitle', { threshold: 96, textFamily: 'markerName' })
+const big = { w: 416, h: 400 }
+
+describe('The effective text size of an element follows one rule', () => {
+	it('The family size is drawn the same on the board, in the editor and in the export', () => {
+		const sizes: TextSizes = { postIt: 30, baseTitle: 20, markerName: 12 }
+		expect(documentFamilySize(sizes, POST_IT_DEF, big)).toBe(30)
+		// The family follows the mode of the shape: a Base under its threshold is a marker name.
+		expect(documentFamilySize(sizes, BASE_DEF, big)).toBe(20)
+		expect(documentFamilySize(sizes, BASE_DEF, { w: 64, h: 64 })).toBe(12)
+		// No size for a family the document gives none, nor for a kind with no family.
+		expect(documentFamilySize(sizes, AVATAR_DEF, big)).toBeUndefined()
+		expect(documentFamilySize(sizes, {} as ShapeDef, big)).toBeUndefined()
+		// The frame names and the legend are drawn by their own code.
+		const own: TextSizes = { frameName: 16, legend: 10 }
+		expect(documentFamilySize(own, familyDef('frameName'), big)).toBeUndefined()
+		expect(documentFamilySize(own, familyDef('legend'), big)).toBeUndefined()
+		// The element's own size comes first.
+		expect(effectiveTextSize({ fontSize: 24 }, documentFamilySize(sizes, POST_IT_DEF, big))).toBe(
+			24,
+		)
+	})
+})
+
+describe('The document gives a text size to each family of elements', () => {
+	it('An avatar with its own size keeps it', () => {
+		const sizes: TextSizes = { avatarName: 12 }
+		const family = documentFamilySize(sizes, AVATAR_DEF, { w: 20, h: 20 })
+		expect(effectiveTextSize({ fontSize: 20 }, family)).toBe(20)
+		expect(effectiveTextSize({}, family)).toBe(12)
+	})
+
+	it('A new document gives no family size', () => {
+		expect(documentFamilySize({}, POST_IT_DEF, big)).toBeUndefined()
+		expect(documentFamilySize(undefined, POST_IT_DEF, big)).toBeUndefined()
 	})
 })

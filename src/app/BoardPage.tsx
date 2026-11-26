@@ -10,6 +10,8 @@ import type {
 	StackCommand,
 	StackCommands,
 	Stage,
+	TextFamily,
+	TextSizes,
 } from '../core-pkg/board'
 import type { HostAdapter } from '../host'
 import { DEFAULT_LANGUAGE, type Key, type Language, translate } from '../i18n'
@@ -53,6 +55,7 @@ import { PresentationMode, type PresentFrom } from './presentation/mode'
 import { PresentationPanel } from './presentation/PresentationPanel'
 import { PresentationView } from './presentation/PresentationView'
 import { PropertiesDialog } from './properties/PropertiesDialog'
+import { familyReferenceSize, TEXT_FAMILIES } from './properties/text-sizes'
 import { ShapeStyleToolbar } from './ShapeStyleToolbar'
 import { ShapeToolbar } from './ShapeToolbar'
 import { StarToolbar } from './StarToolbar'
@@ -211,6 +214,12 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const [frameRatio, setFrameRatio] = useState<FrameRatio>('16:9')
 	const [properties, setProperties] = useState<DocumentProperties>({})
 	const [documentColors, setDocumentColors] = useState<readonly DocumentColor[]>([])
+	// The text sizes of the document when the Properties dialog opened (change `text-size-defaults`),
+	// and the placeholder of each row, read from the definitions.
+	const [textSizes, setTextSizes] = useState<TextSizes>({})
+	const [textSizeReferences, setTextSizeReferences] = useState<Record<TextFamily, number>>(() =>
+		referencesOf([]),
+	)
 	const [textCodec, setTextCodec] = useState<TextCodec | null>(null)
 	// The Export dialog (spec `export`): page state like the Help dialog. It starts from what the
 	// gateway reads when it opens (the box and the choices), and the Export key opens it too.
@@ -341,6 +350,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 		setProperties(gateway.current?.properties() ?? {})
 		setFrameRatio(gateway.current?.frameRatio() ?? '16:9')
 		setDocumentColors(gateway.current?.documentColors() ?? [])
+		setTextSizes(gateway.current?.textSizes() ?? {})
+		setTextSizeReferences(referencesOf(gateway.current?.definitions ?? []))
 		setPropertiesOpen(true)
 	}, [])
 
@@ -376,10 +387,18 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			language?: Language
 			frameRatio?: FrameRatio
 			documentColors?: DocumentColor[]
+			textSizes?: TextSizes
 		}) => {
-			const { language: chosen, frameRatio: ratio, documentColors: colors, ...properties } = values
+			const {
+				language: chosen,
+				frameRatio: ratio,
+				documentColors: colors,
+				textSizes: sizes,
+				...properties
+			} = values
 			gateway.current?.setProperties(properties)
-			if (colors) gateway.current?.setDocumentColors(colors)
+			// The colours and the text sizes of one Apply are one undo step (text-size-defaults, D3).
+			if (colors || sizes) gateway.current?.applyDocumentStyle({ colors, textSizes: sizes })
 			if (chosen) gateway.current?.setLanguage(chosen)
 			if (ratio) gateway.current?.setFrameRatio(ratio)
 		},
@@ -890,6 +909,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					language={language}
 					frameRatio={frameRatio}
 					documentColors={documentColors}
+					textSizes={textSizes}
+					textSizeReferences={textSizeReferences}
 					t={t}
 					onApply={applyProperties}
 					onClose={closeProperties}
@@ -897,4 +918,11 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			)}
 		</div>
 	)
+}
+
+/** The placeholder of each row of the Text sizes section: the size of its family with none. */
+function referencesOf(definitions: readonly ShapeDef[]): Record<TextFamily, number> {
+	return Object.fromEntries(
+		TEXT_FAMILIES.map((family) => [family, familyReferenceSize(family, definitions)]),
+	) as Record<TextFamily, number>
 }

@@ -3012,3 +3012,54 @@ test.describe('The text size control is named in both languages', () => {
 		expect((await readDocument(page)).shapes).toEqual(before)
 	})
 })
+
+test.describe('The Text sizes section is named in both languages', () => {
+	/** The names of the rows of the section, in order. */
+	const rowNames = (page: Page) =>
+		page
+			.getByTestId('properties-text-sizes')
+			.locator('[data-testid^="properties-text-size-"] > .properties-label')
+			.allTextContents()
+
+	test('The Text sizes section is named in French', async ({ page }) => {
+		await openEditorInFrench(page)
+		await openProperties(page)
+		await expect(page.getByTestId('properties-text-sizes')).toHaveAccessibleName('Tailles de texte')
+		expect(await rowNames(page)).toEqual([
+			'Noms des avatars',
+			'Noms des marqueurs de Base',
+			'Titres des Bases et des Turfs',
+			'Titres des Crews',
+			'Titres des Forums',
+			'Post-its',
+			'Textes libres',
+			'Formes libres',
+			'Étiquettes des connecteurs',
+			"Noms des cadres (à l'écran)",
+			'Légende',
+		])
+		await expect(
+			page.getByTestId('properties-text-size-postIt').getByTestId('text-size-plus'),
+		).toHaveAccessibleName('Augmenter la taille du texte')
+	})
+
+	test('The Text sizes section is named in English', async ({ page }) => {
+		await openEditor(page)
+		await chooseLanguage(page, 'en')
+		await openProperties(page)
+		await expect(page.getByTestId('properties-text-sizes')).toHaveAccessibleName('Text sizes')
+		expect(await rowNames(page)).toEqual([
+			'Avatar names',
+			'Base marker names',
+			'Base and Turf titles',
+			'Crew titles',
+			'Forum titles',
+			'Post-its',
+			'Free texts',
+			'Free shapes',
+			'Connector labels',
+			'Frame names (on screen)',
+			'Legend',
+		])
+	})
+})

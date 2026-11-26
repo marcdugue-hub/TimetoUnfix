@@ -1735,3 +1735,12 @@
 	font: inherit;
 	cursor: pointer;
 }
+
+/* A row of the Text sizes section of the Properties dialog (change `text-size-defaults`): the name of
+   the family, then the text size control of the toolbars. */
+.properties-size-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}

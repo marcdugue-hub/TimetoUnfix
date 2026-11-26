@@ -149,6 +149,26 @@ pub enum Family {
     Frame,
 }
 
+/// The text size family of a text (spec `text-style`, "The document gives a text size to each
+/// family of elements"; change `text-size-defaults`, design D1): the document may give each family
+/// one size. Data of the kind, read through the definition and the mode, never through the key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub enum TextFamily {
+    AvatarName,
+    MarkerName,
+    BaseTitle,
+    CrewTitle,
+    ForumTitle,
+    PostIt,
+    FreeText,
+    ShapeLabel,
+    ConnectorLabel,
+    FrameName,
+    Legend,
+}
+
 /// The geometric figure inscribed in the box of a shape.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]
@@ -460,6 +480,8 @@ pub struct MarkerSpec {
     pub icon_share: f64,
     /// The name below the ring: one plain line, the field and the fit of an avatar name.
     pub text: TextSpec,
+    /// The text size family of the name below the ring (change `text-size-defaults`, design D1).
+    pub text_family: TextFamily,
 }
 
 /// A kind with this part shows a picture stored as an asset of the document (image-import, design
@@ -542,6 +564,10 @@ pub struct ShapeDef {
     /// Key of the name in the interface dictionaries: the model holds no interface text.
     pub name_key: &'static str,
     pub family: Family,
+    /// The text size family of the text of the kind, or `None` for a kind that carries no text
+    /// (change `text-size-defaults`, design D1). The marker part names its own.
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub text_family: Option<TextFamily>,
     /// The palette draws a tile for this kind (palette-reorg, design D1). A kind reached from the
     /// toolbar of its shape is not in the palette.
     pub in_palette: bool,
@@ -706,6 +732,7 @@ const fn base(
         key,
         name_key,
         family: Family::Base,
+        text_family: Some(TextFamily::BaseTitle),
         in_palette,
         legacy: false,
         role: BASE,
@@ -754,6 +781,7 @@ const fn base(
                 area_share: None,
                 short_toolbar: false,
             },
+            text_family: TextFamily::MarkerName,
         }),
         rotatable: false,
         letter: None,
@@ -784,6 +812,7 @@ const fn forum(
         key,
         name_key,
         family: Family::Forum,
+        text_family: Some(TextFamily::ForumTitle),
         in_palette: true,
         legacy: false,
         role: PEER,
@@ -836,6 +865,7 @@ const fn bar(
         key,
         name_key,
         family: Family::Crew,
+        text_family: Some(TextFamily::CrewTitle),
         in_palette: true,
         legacy: false,
         role: PEER,
@@ -888,6 +918,7 @@ const fn vertical(
         key,
         name_key,
         family: Family::Crew,
+        text_family: Some(TextFamily::CrewTitle),
         in_palette: true,
         legacy: false,
         role: PEER,
@@ -942,6 +973,7 @@ const fn turf(
         key,
         name_key,
         family: Family::Turf,
+        text_family: Some(TextFamily::BaseTitle),
         in_palette,
         legacy,
         role: CONTAINER,
@@ -996,6 +1028,7 @@ const fn avatar(
         key,
         name_key,
         family: Family::Person,
+        text_family: Some(TextFamily::AvatarName),
         in_palette: true,
         legacy: false,
         role: CONTAINED,
@@ -1093,6 +1126,7 @@ const fn star(
         key,
         name_key,
         family: Family::Annotation,
+        text_family: None,
         in_palette,
         legacy: false,
         role: ANNOTATION,
@@ -1152,6 +1186,7 @@ const fn team(
         key,
         name_key,
         family: Family::Teaming,
+        text_family: None,
         in_palette,
         legacy: false,
         role: ANNOTATION,
@@ -1208,6 +1243,7 @@ const LIFECYCLE_BADGE: ShapeDef = ShapeDef {
     key: "lifecycleBadge",
     name_key: "kind.lifecycleBadge",
     family: Family::Annotation,
+    text_family: None,
     in_palette: true,
     legacy: false,
     role: ANNOTATION,
@@ -1271,6 +1307,7 @@ const fn free_shape(
         key,
         name_key,
         family: Family::Shape,
+        text_family: Some(TextFamily::ShapeLabel),
         in_palette: true,
         legacy: false,
         role: ANNOTATION,
@@ -1347,6 +1384,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         key: "frame",
         name_key: "kind.frame",
         family: Family::Frame,
+        text_family: Some(TextFamily::FrameName),
         in_palette: true,
         legacy: false,
         role: FRAME,
@@ -1578,6 +1616,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         key: "crewCapability",
         name_key: "kind.crewCapability",
         family: Family::Crew,
+        text_family: Some(TextFamily::CrewTitle),
         in_palette: true,
         legacy: false,
         role: PEER,
@@ -1682,6 +1721,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         key: "image",
         name_key: "kind.image",
         family: Family::Note,
+        text_family: None,
         in_palette: false,
         legacy: false,
         role: ANNOTATION,
@@ -1738,6 +1778,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         key: "card",
         name_key: "kind.card",
         family: Family::Note,
+        text_family: None,
         in_palette: false,
         legacy: false,
         role: ANNOTATION,
@@ -1794,6 +1835,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         key: "postIt",
         name_key: "kind.postIt",
         family: Family::Note,
+        text_family: Some(TextFamily::PostIt),
         in_palette: true,
         legacy: false,
         role: FREE,
@@ -1862,6 +1904,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         key: "legend",
         name_key: "kind.legend",
         family: Family::Note,
+        text_family: Some(TextFamily::Legend),
         in_palette: false,
         legacy: false,
         role: FREE,
@@ -1911,6 +1954,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         key: "text",
         name_key: "kind.text",
         family: Family::Note,
+        text_family: Some(TextFamily::FreeText),
         in_palette: true,
         legacy: false,
         role: CONTAINED,
@@ -2041,6 +2085,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         key: "connector",
         name_key: "kind.connector",
         family: Family::Connector,
+        text_family: Some(TextFamily::ConnectorLabel),
         in_palette: false,
         legacy: false,
         role: LINE,
@@ -4236,5 +4281,52 @@ mod tests {
     fn the_frame_is_the_first_row_of_the_table() {
         assert_eq!(DEFINITIONS[0].key, "frame");
         assert!(DEFINITIONS[1..].iter().all(|d| d.layer > 10));
+    }
+
+    /// A definition names the text size family of its kind › Every kind with text has a family
+    #[test]
+    fn every_kind_with_text_has_a_family() {
+        let mut named = 0;
+        for d in DEFINITIONS {
+            let carries = d.text.is_some() || d.frame.is_some() || d.layout.is_some();
+            assert_eq!(d.text_family.is_some(), carries, "{}", d.key);
+            if d.text_family.is_some() {
+                named += 1;
+            }
+            if let Some(m) = d.marker {
+                assert_eq!(m.text_family, TextFamily::MarkerName, "{}", d.key);
+            }
+        }
+        assert_eq!(named, 40);
+        assert_eq!(DEFINITIONS.len(), 51);
+    }
+
+    /// A definition names the text size family of its kind › The Capability Crew is a Crew title
+    #[test]
+    fn the_capability_crew_is_a_crew_title() {
+        let family = |key: &str| get(key).text_family;
+        assert_eq!(family("crewCapability"), Some(TextFamily::CrewTitle));
+        assert_eq!(family("crewGovernance"), Some(TextFamily::CrewTitle));
+        assert_eq!(family("forumRegional"), Some(TextFamily::ForumTitle));
+        assert_eq!(family("baseStronglyAligned"), Some(TextFamily::BaseTitle));
+        assert_eq!(family("turfTeamOfTeams"), Some(TextFamily::BaseTitle));
+        assert_eq!(family("turf"), Some(TextFamily::BaseTitle));
+        assert_eq!(family("avatar"), Some(TextFamily::AvatarName));
+        assert_eq!(family("avatarSmiling"), Some(TextFamily::AvatarName));
+        assert_eq!(family("postIt"), Some(TextFamily::PostIt));
+        assert_eq!(family("text"), Some(TextFamily::FreeText));
+        assert_eq!(family("shapeRect"), Some(TextFamily::ShapeLabel));
+        assert_eq!(family("connector"), Some(TextFamily::ConnectorLabel));
+        assert_eq!(family("frame"), Some(TextFamily::FrameName));
+        assert_eq!(family("legend"), Some(TextFamily::Legend));
+        assert_eq!(family("image"), None);
+        assert_eq!(family("card"), None);
+        assert_eq!(family("starMaintenance"), None);
+        assert_eq!(family("lifecycleBadge"), None);
+        assert_eq!(family("teamSteady"), None);
+        assert_eq!(
+            get("base").marker.map(|m| m.text_family),
+            Some(TextFamily::MarkerName)
+        );
     }
 }
