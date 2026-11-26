@@ -38,8 +38,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 7. Areas (agent-commands: "Create puts an element inside an area", "Create puts an element inside a container")
 
-- [ ] 7.1 Write the failing Rust tests in `crates/board-core/tests/commands_workshop.rs` (frames and Bases seeded with the `shape` builder): `a_post_it_created_in_a_frame_lies_inside_it`, `coordinates_in_a_frame_are_relative_to_it`, `a_post_it_created_in_a_base_lies_inside_it_with_no_parent`, `an_element_outside_its_frame_is_refused`. Run `cargo test -p board-core --test commands_workshop frame base_lies outside_its_frame`; expected failure: `notAContainer` for the frame and for the Post-it in a Base (assertions).
-- [ ] 7.2 Implement design D4 (`command_area`, the free place row by row, the centre check, the parent by the rules). Verify the command of 7.1 and `cargo test -p board-core --test commands_create` (the container scenarios unchanged).
+- [x] 7.1 Write the failing Rust tests in `crates/board-core/tests/commands_workshop.rs` (frames and Bases seeded with the `shape` builder): `a_post_it_created_in_a_frame_lies_inside_it`, `coordinates_in_a_frame_are_relative_to_it`, `a_post_it_created_in_a_base_lies_inside_it_with_no_parent`, `an_element_outside_its_frame_is_refused`. Run `cargo test -p board-core --test commands_workshop frame base_lies outside_its_frame`; expected failure: `notAContainer` for the frame and for the Post-it in a Base (assertions).
+- [x] 7.2 Implement design D4 (`command_area`, the free place row by row, the centre check, the parent by the rules). Verify the command of 7.1 and `cargo test -p board-core --test commands_create` (the container scenarios unchanged).
 
 ## 8. Frames (agent-commands: "A frame is created as a slide of the document ratio"; "Set changes an element": "A frame is renamed")
 

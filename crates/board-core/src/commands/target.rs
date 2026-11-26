@@ -13,7 +13,16 @@ const MAX_NEAR: usize = 10;
 /// concatenated and the paragraphs joined by one space, trimmed, every run of white space read as
 /// one space. `None` for a shape with no text.
 pub fn label(shape: &Shape) -> Option<String> {
-    let text = shape.text.as_deref()?;
+    // The label of a frame is its name (change `agent-commands-board`, design D15).
+    let Some(text) = shape.text.as_deref() else {
+        let name = shape
+            .name
+            .as_deref()?
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        return (!name.is_empty()).then_some(name);
+    };
     let plain = richtext::read(text)
         .paragraphs
         .iter()

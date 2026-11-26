@@ -25,6 +25,21 @@ use crate::membership::{
 };
 use crate::placement::{fit_longer_side, place};
 
+/// Where `in` puts a created element: inside a container, its member, or inside an area (a
+/// frame, or a container for a kind that is never contained), its parent left to the rules
+/// (change `agent-commands-board`, design D4).
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Within {
+    Container(ShapeId),
+    Area(ShapeId),
+}
+
+/// The inset of the first free place inside an area, its grid and the space kept around an
+/// element (design D4).
+const AREA_INSET: f64 = 20.0;
+const AREA_STEP: f64 = 4.0;
+const AREA_SPACE: f64 = 4.0;
+
 /// The space between the content of the page and an element created with no place (design D4).
 const BESIDE_GAP: f64 = 40.0;
 
@@ -61,10 +76,8 @@ impl Editor {
             Command::Create(spec) => {
                 let (inside, child) = spec.split();
                 let mut created = Vec::new();
-                self.command_container(inside.as_deref(), "/in")
-                    .and_then(|container| {
-                        self.create_tree(&child, "", container.as_ref(), &mut created)
-                    })
+                self.command_area(inside.as_deref(), "/in", &child.kind)
+                    .and_then(|within| self.create_tree(&child, "", within.as_ref(), &mut created))
                     .map(|()| created)
             }
             set @ Command::Set { .. } => self.command_set(set),
@@ -661,21 +674,117 @@ impl Editor {
         Ok(Some(id))
     }
 
+    /// Where `in` puts a created element of `kind` (change `agent-commands-board`, design D4): a
+    /// frame is an area; a container is an area for a kind that is never contained (the Post-it)
+    /// and a container otherwise; anything else is `notAContainer`.
+    fn command_area(
+        &self,
+        reference: Option<&str>,
+        pointer: &str,
+        kind: &str,
+    ) -> Res<Option<Within>> {
+        let Some(reference) = reference else {
+            return Ok(None);
+        };
+        let id = resolve(&self.doc, reference, pointer)?;
+        let shape = self.doc.find(&id).expect("a resolved id");
+        let def = definition(&shape.kind);
+        let created = definition(&KindId::new(kind));
+        if def.is_some_and(|d| d.frame.is_some()) {
+            return Ok(Some(Within::Area(id)));
+        }
+        if contains(shape) && created.is_some_and(|d| !d.role.contained) {
+            return Ok(Some(Within::Area(id)));
+        }
+        Ok(self
+            .command_container(Some(reference), pointer)?
+            .map(Within::Container))
+    }
+
+    /// The top-left corner of an element inside an area (design D4): `at` relative to the
+    /// top-left corner of the area, its centre inside it; or the first place, row by row from the
+    /// top inset by 20, on a grid of 4, whose box grown by 4 overlaps no element of the same
+    /// family whose centre lies in the area; or the top-left corner inset by 20.
+    fn corner_in_area(
+        &self,
+        shape: &Shape,
+        area: &ShapeId,
+        at: Option<Point>,
+        pointer: &str,
+    ) -> Res<Pt> {
+        let a = self.doc.find(area).expect("a resolved area");
+        let (w, h) = (shape.w, shape.h);
+        let holds = |x: f64, y: f64| x >= a.x && x <= a.x + a.w && y >= a.y && y <= a.y + a.h;
+        if let Some(Point { x, y }) = at {
+            let corner = pt(a.x + x, a.y + y);
+            if !holds(corner.x + w / 2.0, corner.y + h / 2.0) {
+                return Err(CommandError::new(
+                    ErrorCode::NotInside,
+                    &format!(
+                        "at puts the element outside {}: give a point relative to its top-left corner, inside it ({} by {}).",
+                        path(&self.doc, a),
+                        a.w,
+                        a.h
+                    ),
+                    &format!("{pointer}/at"),
+                ));
+            }
+            return Ok(corner);
+        }
+        let family = definition(&shape.kind).map(|d| d.family);
+        let obstacles: Vec<(f64, f64, f64, f64)> = self
+            .doc
+            .shapes
+            .iter()
+            .filter(|s| {
+                s.id != a.id
+                    && definition(&s.kind).map(|d| d.family) == family
+                    && holds(s.x + s.w / 2.0, s.y + s.h / 2.0)
+            })
+            .map(|s| (s.x, s.y, s.w, s.h))
+            .collect();
+        let start = pt(a.x + AREA_INSET, a.y + AREA_INSET);
+        let mut y = start.y;
+        while y + h <= a.y + a.h - AREA_INSET {
+            let mut x = start.x;
+            while x + w <= a.x + a.w - AREA_INSET {
+                let grown = (
+                    x - AREA_SPACE,
+                    y - AREA_SPACE,
+                    w + 2.0 * AREA_SPACE,
+                    h + 2.0 * AREA_SPACE,
+                );
+                if !obstacles.iter().any(|o| {
+                    grown.0 < o.0 + o.2
+                        && o.0 < grown.0 + grown.2
+                        && grown.1 < o.1 + o.3
+                        && o.1 < grown.1 + grown.3
+                }) {
+                    return Ok(pt(x, y));
+                }
+                x += AREA_STEP;
+            }
+            y += AREA_STEP;
+        }
+        Ok(start)
+    }
+
     /// Makes an element and its children, depth first, parents first in `created`.
     fn create_tree(
         &mut self,
         spec: &ChildSpec,
         pointer: &str,
-        container: Option<&ShapeId>,
+        within: Option<&Within>,
         created: &mut Vec<ShapeId>,
     ) -> Res<()> {
-        let id = self.create_element(spec, pointer, container)?;
+        let id = self.create_element(spec, pointer, within)?;
         created.push(id.clone());
+        let parent = Within::Container(id.clone());
         for (i, child) in spec.children.iter().enumerate() {
             self.create_tree(
                 child,
                 &format!("{pointer}/children/{i}"),
-                Some(&id),
+                Some(&parent),
                 created,
             )?;
         }
@@ -690,7 +799,7 @@ impl Editor {
             } else {
                 format!("{pointer}/members")
             };
-            self.create_tree(member, &at, Some(&id), created)?;
+            self.create_tree(member, &at, Some(&parent), created)?;
         }
         Ok(())
     }
@@ -701,12 +810,16 @@ impl Editor {
         &mut self,
         spec: &ChildSpec,
         pointer: &str,
-        container: Option<&ShapeId>,
+        within: Option<&Within>,
     ) -> Res<ShapeId> {
         let def = creatable_def(&spec.kind, pointer)?;
         if def.primitive == board_model::Primitive::Connector {
-            return self.create_connector_element(def, spec, pointer, container);
+            return self.create_connector_element(def, spec, pointer, within.is_some());
         }
+        let container = match within {
+            Some(Within::Container(c)) => Some(c),
+            _ => None,
+        };
         let kind = KindId::new(&spec.kind);
         self.check_unique(def, pointer)?;
         check_fields(def, spec, pointer)?;
@@ -769,8 +882,11 @@ impl Editor {
             crate::document_colors::ColorField::Fill.set_reference(&mut shape, slot);
         }
         let index = self.paint_index(effective_layer(&shape));
-        let corner = match container {
-            Some(container) => self.corner_in(&shape, container, spec.at, index, pointer, &[])?,
+        let corner = match within {
+            Some(Within::Container(container)) => {
+                self.corner_in(&shape, container, spec.at, index, pointer, &[])?
+            }
+            Some(Within::Area(area)) => self.corner_in_area(&shape, area, spec.at, pointer)?,
             None => self.corner_top_level(&shape, spec.at),
         };
         (shape.x, shape.y) = (corner.x, corner.y);
@@ -802,10 +918,10 @@ impl Editor {
         def: &ShapeDef,
         spec: &ChildSpec,
         pointer: &str,
-        container: Option<&ShapeId>,
+        inside: bool,
     ) -> Res<ShapeId> {
         let misplaced = [
-            ("in", container.is_some()),
+            ("in", inside),
             ("at", spec.at.is_some()),
             ("size", spec.size.is_some()),
             ("children", !spec.children.is_empty()),
