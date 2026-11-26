@@ -20,8 +20,16 @@ fn crews() -> (Editor, String, String) {
         r#"{"op":"create","kind":"base","label":"Acme","children":[{"kind":"crewBar","label":"Checkout","members":[{"label":"Ana"}]},{"kind":"crewPlatform","label":"Payments"}]}"#,
     );
     assert!(o.ok, "{o:?}");
-    let checkout = id(&o, 1);
-    let payments = id(&o, 3);
+    // `created` is in paint order, where the avatar lies above the Crews: find each by its kind.
+    let of_kind = |kind: &str| {
+        o.created
+            .iter()
+            .find(|c| get(&e, &c.0).kind.as_str() == kind)
+            .map(|c| c.0.clone())
+            .expect(kind)
+    };
+    let checkout = of_kind("crewBar");
+    let payments = of_kind("crewPlatform");
     assert!(
         get(&e, &checkout).y < get(&e, &payments).y,
         "Checkout above"
