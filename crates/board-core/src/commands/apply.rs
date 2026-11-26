@@ -134,10 +134,9 @@ impl Editor {
             Command::CreatePage { .. }
             | Command::DuplicatePage { .. }
             | Command::DeletePage { .. }
-            | Command::SwitchPage { .. } => Ok(Vec::new()),
-            Command::SetPage { .. }
-            | Command::SetPresentation { .. }
-            | Command::SetDocument { .. } => todo!(),
+            | Command::SwitchPage { .. }
+            | Command::SetPage { .. } => Ok(Vec::new()),
+            Command::SetPresentation { .. } | Command::SetDocument { .. } => todo!(),
         };
         let outcome = match result {
             Ok(_) => {
@@ -174,6 +173,17 @@ impl Editor {
                 self.command_duplicate_page(page, name.as_deref())
             }
             Command::DeletePage { page } => self.command_delete_page(page),
+            Command::SetPage {
+                page,
+                name,
+                index,
+                background,
+            } => self.command_set_page(
+                page.as_deref(),
+                name.as_deref(),
+                *index,
+                background.as_ref(),
+            ),
             _ => return None,
         };
         Some(match result {
@@ -258,6 +268,45 @@ impl Editor {
         };
         outcome.changed.clear();
         Ok((ops, outcome))
+    }
+
+    /// `setPage` (design D11 and D12): the page named, the current one by default, renamed,
+    /// moved and given its background in that order, every member checked first.
+    fn command_set_page(
+        &mut self,
+        page: Option<&str>,
+        name: Option<&str>,
+        index: Option<usize>,
+        background: Option<&Option<ColorValue>>,
+    ) -> Res<(Vec<Op>, CommandOutcome)> {
+        let id = match page {
+            Some(reference) => resolve_page(&self.doc, reference, "/page")?,
+            None => self.current_page_id().0,
+        };
+        let color = background
+            .map(|value| self.color_of(value.as_ref(), "/background"))
+            .transpose()?;
+        let mut ops = Vec::new();
+        if let Some(name) = name {
+            let at = self.page_index(&id).expect("a resolved page");
+            ops.extend(self.rename_page_body(at, name));
+        }
+        if let Some(to) = index {
+            let at = self.page_index(&id).expect("a resolved page");
+            ops.extend(self.reorder_page_body(at, to));
+        }
+        if let Some((hex, slot)) = color {
+            let at = self.page_index(&id).expect("a resolved page");
+            ops.extend(self.page_background_body(at, hex.as_deref(), slot));
+        }
+        Ok((
+            ops,
+            CommandOutcome {
+                ok: true,
+                page: Some(id),
+                ..CommandOutcome::default()
+            },
+        ))
     }
 
     /// The outcome of a page command that made a page current: that page.

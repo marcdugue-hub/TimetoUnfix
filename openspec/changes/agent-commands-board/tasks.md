@@ -76,8 +76,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 14. Changing a page (agent-commands: "A page is renamed, reordered and given a background by one command", "A failed command changes nothing and says why": "A failed page command changes nothing"; undo-redo: "A command is one undo step")
 
-- [ ] 14.1 Write the failing Rust tests in `crates/board-core/tests/commands_pages.rs`: `a_page_is_renamed_moved_and_given_a_background_in_one_command`, `a_page_background_is_reset_to_the_default`; in `crates/board-core/tests/commands_language.rs`: `a_failed_page_command_changes_nothing`; in `crates/board-core/tests/commands_undo.rs`: `a_page_command_is_one_undo_step`. Run `cargo test -p board-core --test commands_pages --test commands_language --test commands_undo set_page background page_command`; expected failure: the panic of `todo!()` of the `SetPage` arm.
-- [ ] 14.2 Implement design D11 for `setPage` and design D12 for the background (validation before any change, one entry, the affinity of D14). Verify the command of 14.1 and `npm run lint:rust`.
+- [x] 14.1 Write the failing Rust tests in `crates/board-core/tests/commands_pages.rs`: `a_page_is_renamed_moved_and_given_a_background_in_one_command`, `a_page_background_is_reset_to_the_default`; in `crates/board-core/tests/commands_language.rs`: `a_failed_page_command_changes_nothing`; in `crates/board-core/tests/commands_undo.rs`: `a_page_command_is_one_undo_step`. Run `cargo test -p board-core --test commands_pages --test commands_language --test commands_undo set_page background page_command`; expected failure: the panic of `todo!()` of the `SetPage` arm.
+- [x] 14.2 Implement design D11 for `setPage` and design D12 for the background (validation before any change, one entry, the affinity of D14). Verify the command of 14.1 and `npm run lint:rust`.
 
 ## 15. Presentation (agent-commands: "The presentation is ordered and given its transition by a command"; undo-redo: "A command is one undo step", "Selection, camera and settings are not undo steps")
 
