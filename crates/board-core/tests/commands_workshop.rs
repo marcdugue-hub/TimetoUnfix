@@ -217,3 +217,73 @@ fn a_stroke_width_out_of_the_bounds_is_refused() {
     assert_eq!((error.min, error.max), (Some(0.5), Some(20.0)));
     assert!(e.document().shapes.is_empty());
 }
+
+// ------------------------------------------------------------ Create puts an element inside an area
+
+/// A frame named `name` with its box.
+fn frame(id: &str, name: &str, b: (f64, f64, f64, f64)) -> Shape {
+    let mut s = shape(id, "frame", None, b);
+    s.name = Some(name.to_owned());
+    s
+}
+
+/// True when the box of `inner` lies inside the box of `outer`.
+fn inside(inner: &Shape, outer: &Shape) -> bool {
+    inner.x >= outer.x
+        && inner.y >= outer.y
+        && inner.x + inner.w <= outer.x + outer.w
+        && inner.y + inner.h <= outer.y + outer.h
+}
+
+/// Create puts an element inside an area › A Post-it created in a frame lies inside it
+#[test]
+fn a_post_it_created_in_a_frame_lies_inside_it() {
+    let mut e = editor(vec![frame("F", "Ideas", (0.0, 0.0, 1280.0, 720.0))]);
+    let o = apply(&mut e, r#"{"op":"create","kind":"postIt","in":"Ideas"}"#);
+    assert!(o.ok, "{o:?}");
+    let p = get(&e, &id(&o, 0)).clone();
+    assert!(inside(&p, get(&e, "F")), "{p:?}");
+    assert_eq!(p.parent, None);
+}
+
+/// Create puts an element inside an area › Coordinates in a frame are relative to it
+#[test]
+fn coordinates_in_a_frame_are_relative_to_it() {
+    let mut e = editor(vec![frame("F", "Ideas", (2000.0, 0.0, 1280.0, 720.0))]);
+    let o = apply(
+        &mut e,
+        r#"{"op":"create","kind":"postIt","in":"Ideas","at":{"x":100,"y":50}}"#,
+    );
+    assert!(o.ok, "{o:?}");
+    assert_eq!(pos(&e, &id(&o, 0)), (2100.0, 50.0));
+}
+
+/// Create puts an element inside an area › A Post-it created in a Base lies inside it with no parent
+#[test]
+fn a_post_it_created_in_a_base_lies_inside_it_with_no_parent() {
+    let mut e = editor(vec![labelled(
+        shape("A", "base", None, (0.0, 0.0, 416.0, 400.0)),
+        "Acme",
+    )]);
+    let o = apply(&mut e, r#"{"op":"create","kind":"postIt","in":"Acme"}"#);
+    assert!(o.ok, "{o:?}");
+    let p = get(&e, &id(&o, 0)).clone();
+    assert!(inside(&p, get(&e, "A")), "{p:?}");
+    assert_eq!(p.parent, None);
+}
+
+/// Create puts an element inside an area › An element outside its frame is refused
+#[test]
+fn an_element_outside_its_frame_is_refused() {
+    let mut e = editor(vec![frame("F", "Ideas", (0.0, 0.0, 1280.0, 720.0))]);
+    let before = e.document().clone();
+    let o = apply(
+        &mut e,
+        r#"{"op":"create","kind":"postIt","in":"Ideas","at":{"x":2000,"y":0}}"#,
+    );
+    assert!(!o.ok, "{o:?}");
+    let error = o.error.expect("an error");
+    assert_eq!(error.code, ErrorCode::NotInside);
+    assert_eq!(error.pointer, "/at");
+    assert_eq!(e.document(), &before);
+}
