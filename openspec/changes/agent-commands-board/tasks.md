@@ -92,8 +92,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 17. Describe (agent-commands: "Describe gives the document as a tree")
 
-- [ ] 17.1 Write the failing Rust tests in `crates/board-core/tests/commands_describe.rs`: `frames_are_described_with_their_slide_number` (JSON and the `slide=2` of the text form), `connectors_are_described_with_their_ends`, `pages_are_described_with_their_background`, `the_document_is_described_with_its_properties`; keep `the_text_form_is_indented` passing (edit its literal only for the new `Document` line, commit body: the requirement now describes the document). Stub: the new fields of `Description`, `PageDescription` and `Element` with neutral values. Run `cargo test -p board-core --test commands_describe`; expected failure: the new fields empty (assertions).
-- [ ] 17.2 Implement design D15 for `describe` and `describe_text`. Verify the command of 17.1 and `npm run build:core && npm run typecheck`.
+- [x] 17.1 Write the failing Rust tests in `crates/board-core/tests/commands_describe.rs`: `frames_are_described_with_their_slide_number` (JSON and the `slide=2` of the text form), `connectors_are_described_with_their_ends`, `pages_are_described_with_their_background`, `the_document_is_described_with_its_properties`; keep `the_text_form_is_indented` passing (edit its literal only for the new `Document` line, commit body: the requirement now describes the document). Stub: the new fields of `Description`, `PageDescription` and `Element` with neutral values. Run `cargo test -p board-core --test commands_describe`; expected failure: the new fields empty (assertions).
+- [x] 17.2 Implement design D15 for `describe` and `describe_text`. Verify the command of 17.1 and `npm run build:core && npm run typecheck`.
 
 ## 18. Images from their bytes (agent-commands: "An image is created from its bytes")
 
