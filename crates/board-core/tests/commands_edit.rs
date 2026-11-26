@@ -120,7 +120,17 @@ fn a_crew_moves_into_another_base() {
 /// Resize gives an element a size › A Crew is resized
 #[test]
 fn a_crew_is_resized() {
-    let mut e = editor_with(two_bases(true), true, true);
+    // Acme alone: in the document of two Bases, the bar of 598 would reach Beta and stop at its
+    // contact, which is the member resize rule and not this scenario.
+    let mut e = editor_with(
+        two_bases(true)[..1]
+            .iter()
+            .chain(&two_bases(true)[2..])
+            .cloned()
+            .collect(),
+        true,
+        true,
+    );
     let before = get(&e, "PA").clone();
     let o = apply(
         &mut e,
