@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{TempDir, archive_names, base64, bytes, png, run_in};
+use common::{TempDir, archive_names, base64, bytes, png, run_in, valid};
 use serde_json::{Value, json};
 
 fn planned(name: &str) -> TempDir {
@@ -18,7 +18,8 @@ fn apply(dir: &TempDir, commands: &[Value]) -> common::Output {
     std::fs::create_dir_all(dir.join("input")).expect("the input folder");
     std::fs::write(
         dir.join("input/commands.json"),
-        Value::Array(commands.to_vec()).to_string(),
+        // Every command of these tests is a command of the language (the card too).
+        Value::Array(valid(commands).to_vec()).to_string(),
     )
     .expect("the commands");
     run_in(

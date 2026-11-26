@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{TempDir, bytes, run_in};
+use common::{TempDir, bytes, run_in, valid_lines};
 
 const VALID: &str = r#"{"op":"create","kind":"base","label":"Acme"}"#;
 const FAILING: &str = r#"{"op":"create","kind":"crewPlatfrom","label":"Payments"}"#;
@@ -18,7 +18,11 @@ fn planned(name: &str) -> TempDir {
 #[test]
 fn no_temporary_file_is_left_behind() {
     let dir = planned("write-temp");
-    let out = run_in(dir.path(), &["apply", "plan.ttufx", "-"], Some(VALID));
+    let out = run_in(
+        dir.path(),
+        &["apply", "plan.ttufx", "-"],
+        Some(valid_lines(VALID)),
+    );
     assert_eq!(out.code, 0, "{out:?}");
     assert_eq!(dir.names(), ["plan.ttufx"]);
     let out = run_in(dir.path(), &["apply", "plan.ttufx", "-"], Some(FAILING));
@@ -46,7 +50,11 @@ fn a_write_that_fails_leaves_the_file_as_it_was() {
     std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o555))
         .expect("a read-only folder");
     let _writable = Writable(dir.path());
-    let out = run_in(dir.path(), &["apply", "plan.ttufx", "-"], Some(VALID));
+    let out = run_in(
+        dir.path(),
+        &["apply", "plan.ttufx", "-"],
+        Some(valid_lines(VALID)),
+    );
     assert_eq!(out.code, 3, "{out:?}");
     assert_eq!(bytes(&path), before, "the file changed");
     assert_eq!(dir.names(), ["plan.ttufx"]);

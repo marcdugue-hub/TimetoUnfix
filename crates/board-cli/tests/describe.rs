@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{TempDir, bytes, run_in};
+use common::{TempDir, bytes, run_in, valid_lines};
 
 /// A document written by `ttufx new` then `ttufx apply` of `commands` (JSON Lines), and the ids
 /// the run created.
@@ -14,7 +14,7 @@ fn written(name: &str, commands: &str) -> (TempDir, Vec<String>) {
     let out = run_in(
         dir.path(),
         &["apply", "plan.ttufx", "-", "--json"],
-        Some(commands),
+        Some(valid_lines(commands)),
     );
     assert_eq!(out.code, 0, "{out:?}");
     let ids = out.json()["results"]

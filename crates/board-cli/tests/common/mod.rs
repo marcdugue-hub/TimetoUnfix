@@ -190,3 +190,42 @@ pub fn archive_names(path: &Path) -> Vec<String> {
         })
         .collect()
 }
+
+/// The schema `ttufx schema` prints, read once per test binary.
+fn cli_schema() -> &'static serde_json::Value {
+    static SCHEMA: std::sync::OnceLock<serde_json::Value> = std::sync::OnceLock::new();
+    SCHEMA.get_or_init(|| {
+        let out = run(&["schema"], None);
+        assert_eq!(out.code, 0, "{out:?}");
+        out.json()
+    })
+}
+
+/// Checks that the schema of the command line accepts every command a test expects `ttufx apply`
+/// to take (design D12), so that the schema and the command line never drift apart. Returns the
+/// commands, to apply.
+pub fn valid(commands: &[serde_json::Value]) -> &[serde_json::Value] {
+    let validator = jsonschema::validator_for(cli_schema()).expect("a validator");
+    for command in commands {
+        let errors: Vec<String> = validator
+            .iter_errors(command)
+            .map(|e| format!("{e} at {}", e.instance_path()))
+            .collect();
+        assert!(
+            errors.is_empty(),
+            "the schema of ttufx refuses a command the test applies: {command}: {errors:?}"
+        );
+    }
+    commands
+}
+
+/// The commands of a JSON Lines text, checked by `valid`.
+pub fn valid_lines(text: &str) -> &str {
+    let commands: Vec<serde_json::Value> = text
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| serde_json::from_str(l).expect("a test command is JSON"))
+        .collect();
+    valid(&commands);
+    text
+}

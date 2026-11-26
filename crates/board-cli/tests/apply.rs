@@ -6,7 +6,7 @@ mod common;
 
 use std::path::PathBuf;
 
-use common::{TempDir, bytes, run_in};
+use common::{TempDir, bytes, run_in, valid};
 use serde_json::{Value, json};
 
 /// A folder holding a document written by `ttufx new`, `plan.ttufx`.
@@ -46,10 +46,11 @@ fn lines(commands: &[Value]) -> String {
 }
 
 fn two_bases() -> Vec<Value> {
-    vec![
+    valid(&[
         json!({"op": "create", "kind": "base", "label": "North"}),
         json!({"op": "create", "kind": "base", "label": "South"}),
-    ]
+    ])
+    .to_vec()
 }
 
 fn count_bases(description: &Value) -> usize {
@@ -73,7 +74,10 @@ fn apply_creates_a_base_with_crews_and_prints_the_ids() {
             {"kind": "crewBar", "label": "Checkout"}
         ]
     });
-    dir.write("commands.json", &json!([command]).to_string());
+    dir.write(
+        "commands.json",
+        &Value::Array(valid(&[command]).to_vec()).to_string(),
+    );
     let out = run_in(
         dir.path(),
         &["apply", "plan.ttufx", "commands.json", "--json"],
@@ -185,6 +189,7 @@ fn commands_act_on_the_current_page_of_the_run() {
         json!({"op": "createPage", "name": "Ideas"}),
         json!({"op": "create", "kind": "postIt", "text": "Idea"}),
     ];
+    valid(&commands);
     let out = run_in(
         dir.path(),
         &["apply", "plan.ttufx"],
@@ -232,6 +237,8 @@ fn a_failing_command_at_index_3_leaves_the_file_byte_identical() {
         json!({"op": "create", "kind": "crewPlatform", "label": "Payments", "in": "Note"}),
         json!({"op": "create", "kind": "base", "label": "Other"}),
     ];
+    // Every command is a command of the language: the fourth fails by the rules of the editor.
+    valid(&commands);
     dir.write(
         "commands.json",
         &Value::Array(commands.to_vec()).to_string(),
