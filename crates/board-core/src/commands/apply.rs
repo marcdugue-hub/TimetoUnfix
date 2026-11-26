@@ -1,6 +1,8 @@
 //! The application of a command to the editor (change `agent-commands`, design D2 to D7).
 
-use board_model::{Definitions, KindId, Shape, ShapeDef, ShapeId, definition};
+use std::collections::{BTreeMap, BTreeSet};
+
+use board_model::{Definitions, Document, KindId, Shape, ShapeDef, ShapeId, definition};
 
 use super::{Editor, shape_polygon, turned_bounds};
 use crate::commands::{
@@ -9,6 +11,7 @@ use crate::commands::{
 };
 use crate::geometry::{Pt, pt};
 use crate::guides;
+use crate::history::{Entry, Op};
 use crate::ids::issue_id;
 use crate::input::Input;
 use crate::membership::{is_base, parent_for};
@@ -59,11 +62,7 @@ impl Editor {
             )),
         };
         let outcome = match result {
-            Ok(created) => CommandOutcome {
-                ok: true,
-                created,
-                ..CommandOutcome::default()
-            },
+            Ok(_) => self.record_command(&before),
             Err(error) => {
                 self.doc = before;
                 self.dirty = dirty;
@@ -72,6 +71,64 @@ impl Editor {
             }
         };
         self.command_outcome = Some(outcome);
+    }
+
+    /// Records the step of a command that succeeded (design D3): the whole shape list of the current
+    /// page before and after, and the groups when they changed. A command that changed nothing
+    /// records nothing and keeps the redo stack. The outcome lists what was created, changed and
+    /// deleted, in paint order.
+    fn record_command(&mut self, before: &Document) -> CommandOutcome {
+        let old: BTreeMap<&ShapeId, &Shape> = before.shapes.iter().map(|s| (&s.id, s)).collect();
+        let new: BTreeSet<&ShapeId> = self.doc.shapes.iter().map(|s| &s.id).collect();
+        let created: Vec<ShapeId> = self
+            .doc
+            .shapes
+            .iter()
+            .filter(|s| !old.contains_key(&s.id))
+            .map(|s| s.id.clone())
+            .collect();
+        let changed: Vec<ShapeId> = self
+            .doc
+            .shapes
+            .iter()
+            .filter(|s| old.get(&s.id).is_some_and(|b| **b != **s))
+            .map(|s| s.id.clone())
+            .collect();
+        let deleted: Vec<ShapeId> = before
+            .shapes
+            .iter()
+            .filter(|s| !new.contains(&s.id))
+            .map(|s| s.id.clone())
+            .collect();
+        let shapes_changed = before.shapes != self.doc.shapes;
+        let groups_changed = before.groups != self.doc.groups;
+        if shapes_changed || groups_changed {
+            let mut ops = vec![Op::PageShapes {
+                before: before.shapes.clone(),
+                after: self.doc.shapes.clone(),
+            }];
+            if groups_changed {
+                ops.push(Op::Groups {
+                    before: before.groups.clone(),
+                    after: self.doc.groups.clone(),
+                });
+            }
+            self.history.record(Entry { ops });
+            self.dirty
+                .extend(before.shapes.iter().map(|s| s.id.clone()));
+            self.dirty
+                .extend(self.doc.shapes.iter().map(|s| s.id.clone()));
+            self.order_dirty = true;
+        }
+        let gone: BTreeSet<&ShapeId> = deleted.iter().collect();
+        self.selection.retain(|id| !gone.contains(id));
+        CommandOutcome {
+            ok: true,
+            created,
+            changed,
+            deleted,
+            error: None,
+        }
     }
 
     /// Makes an element and its children, depth first, parents first in `created`.

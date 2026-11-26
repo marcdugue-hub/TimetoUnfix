@@ -19,8 +19,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 4. One undo step (undo-redo: "A command is one undo step")
 
-- [ ] 4.1 Write the failing Rust tests in a new `crates/board-core/tests/commands_undo.rs`: `undo_removes_a_whole_created_subtree`, `redo_gives_back_the_same_subtree` (ids, boxes, parents, paint order), `a_failed_command_adds_no_step`, `a_command_marks_the_document_as_modified`. Stub: `Op::PageShapes { before, after }` with undo and redo arms `todo!()`. Run `cargo test -p board-core --test commands_undo`; expected failure: no history entry recorded (`can_undo` false), or the panic of `todo!()`.
-- [ ] 4.2 Implement design D3: `Op::PageShapes`, its undo and redo in `history.rs`, one entry per changed command, the dirty marks, `created`/`changed`/`deleted` from the two lists, the selection rule of D2. Verify the command of 4.1, `npm run test:core`, `npm run lint:rust`.
+- [x] 4.1 Write the failing Rust tests in a new `crates/board-core/tests/commands_undo.rs`: `undo_removes_a_whole_created_subtree`, `redo_gives_back_the_same_subtree` (ids, boxes, parents, paint order), `a_failed_command_adds_no_step`, `a_command_marks_the_document_as_modified`. Stub: `Op::PageShapes { before, after }` with undo and redo arms `todo!()`. Run `cargo test -p board-core --test commands_undo`; expected failure: no history entry recorded (`can_undo` false), or the panic of `todo!()`.
+- [x] 4.2 Implement design D3: `Op::PageShapes`, its undo and redo in `history.rs`, one entry per changed command, the dirty marks, `created`/`changed`/`deleted` from the two lists, the selection rule of D2. Verify the command of 4.1, `npm run test:core`, `npm run lint:rust`.
 
 ## 5. Targeting (agent-commands: "An element is referenced by its id or its label")
 
