@@ -5,6 +5,11 @@
 pub mod clock;
 
 use std::io::{Read, Write};
+use std::path::Path;
+
+use board_core::Editor;
+use board_core::commands::Command;
+use board_file::OpenError;
 
 /// The run succeeded.
 pub const OK: i32 = 0;
@@ -270,10 +275,9 @@ pub fn run(
             };
             match spec.name {
                 "version" => version(&args, &mut io),
-                name => {
-                    let _ = args.option("--lang");
-                    todo!("{name}")
-                }
+                "new" => new(spec, &args, &mut io),
+                "describe" => describe(&args, &mut io),
+                name => todo!("{name}"),
             }
         }
     }
@@ -287,7 +291,6 @@ struct Io<'a> {
     #[allow(dead_code)]
     stdin: &'a mut dyn Read,
     stdout: &'a mut dyn Write,
-    #[allow(dead_code)]
     stderr: &'a mut dyn Write,
 }
 
@@ -300,6 +303,155 @@ impl Io<'_> {
     /// Prints a text on the standard output.
     fn out(&mut self, text: &str) {
         let _ = writeln!(self.stdout, "{text}");
+    }
+
+    /// Reports an error with its code and returns `exit`: one JSON value on the standard output
+    /// with `--json`, a line on the standard error otherwise.
+    fn fail(&mut self, args: &Args, exit: i32, code: &str, message: &str) -> i32 {
+        if args.json {
+            self.json(&serde_json::json!({
+                "ok": false,
+                "error": { "code": code, "message": message }
+            }));
+        } else {
+            let _ = writeln!(self.stderr, "ttufx: {message}");
+        }
+        exit
+    }
+}
+
+/// The code of a refused file, as the binding names it (`OpenCode`).
+fn open_code(error: &OpenError) -> &'static str {
+    match error {
+        OpenError::FileFormatTooNew => "fileFormatTooNew",
+        OpenError::InvalidFile => "invalidFile",
+    }
+}
+
+/// Reads and opens a document file, or reports why it cannot (exit 3).
+fn open(path: &str, args: &Args, io: &mut Io) -> Result<Editor, i32> {
+    let bytes = match std::fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(e) => {
+            return Err(io.fail(
+                args,
+                FILE_ERROR,
+                "unreadableFile",
+                &format!("cannot read {path}: {e}"),
+            ));
+        }
+    };
+    let mut editor = Editor::new();
+    match board_io::open_bytes(&mut editor, &bytes) {
+        Ok(_) => Ok(editor),
+        Err(error) => {
+            let message = match error {
+                OpenError::FileFormatTooNew => format!(
+                    "{path} was written by a newer version of the app: update TimeToUnfix to open it"
+                ),
+                OpenError::InvalidFile => format!("{path} is not a valid TimeToUnfix document"),
+            };
+            Err(io.fail(args, FILE_ERROR, open_code(&error), &message))
+        }
+    }
+}
+
+/// The bytes of the document of a session, saved now with the version of the app.
+fn saved(editor: &mut Editor, path: &str, args: &Args, io: &mut Io) -> Result<Vec<u8>, i32> {
+    board_io::save_bytes(editor, &clock::now(), VERSION).map_err(|e| {
+        io.fail(
+            args,
+            FILE_ERROR,
+            "unwritableFile",
+            &format!("cannot write {path}: {e:?}"),
+        )
+    })
+}
+
+/// Writes the bytes of a document file, or reports why it cannot (exit 3).
+fn write(path: &str, bytes: &[u8], args: &Args, io: &mut Io) -> Result<(), i32> {
+    std::fs::write(path, bytes).map_err(|e| {
+        io.fail(
+            args,
+            FILE_ERROR,
+            "unwritableFile",
+            &format!("cannot write {path}: {e}"),
+        )
+    })
+}
+
+/// `ttufx new` (design D5): an empty document of one page, the properties of the options.
+fn new(spec: &Spec, args: &Args, io: &mut Io) -> i32 {
+    let path = args.positional[0].as_str();
+    let language = args.option("--lang");
+    if let Some(language) = language
+        && !matches!(language, "fr" | "en")
+    {
+        let _ = writeln!(
+            io.stderr,
+            "ttufx: unknown language `{language}`: give fr or en\n\n{}",
+            spec.usage
+        );
+        return USAGE;
+    }
+    if Path::new(path).exists() {
+        return io.fail(
+            args,
+            FILE_ERROR,
+            "fileExists",
+            &format!("{path} already exists: ttufx new never overwrites a file"),
+        );
+    }
+    let mut editor = Editor::new();
+    let title = args.option("--title");
+    if title.is_some() || language.is_some() {
+        let mut command = serde_json::json!({ "op": "setDocument" });
+        if let Some(title) = title {
+            command["title"] = title.into();
+        }
+        if let Some(language) = language {
+            command["language"] = language.into();
+        }
+        let command: Command = serde_json::from_value(command).expect("a setDocument command");
+        let outcome = editor.apply_command(command);
+        if let Some(error) = outcome.error {
+            let code = serde_json::to_value(error.code).expect("a code is JSON");
+            return io.fail(
+                args,
+                COMMAND_ERROR,
+                code.as_str().unwrap_or_default(),
+                &error.message,
+            );
+        }
+    }
+    let bytes = match saved(&mut editor, path, args, io) {
+        Ok(bytes) => bytes,
+        Err(code) => return code,
+    };
+    if let Err(code) = write(path, &bytes, args, io) {
+        return code;
+    }
+    if args.json {
+        io.json(&serde_json::json!({ "ok": true, "file": path }));
+    } else {
+        io.out(&format!("Wrote {path}."));
+    }
+    OK
+}
+
+/// `ttufx describe` (design D10): the description of `agent-commands`. Reads only.
+fn describe(args: &Args, io: &mut Io) -> i32 {
+    let path = args.positional[0].as_str();
+    let editor = match open(path, args, io) {
+        Ok(editor) => editor,
+        Err(code) => return code,
+    };
+    if args.json {
+        let value = serde_json::to_value(editor.describe()).expect("a description is JSON");
+        io.json(&value);
+        OK
+    } else {
+        todo!("the text form of describe")
     }
 }
 
