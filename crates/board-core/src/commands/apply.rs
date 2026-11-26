@@ -5,7 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use board_model::{Definitions, Document, KindId, Shape, ShapeDef, ShapeId, definition};
 
 use super::{Editor, shape_polygon, turned_bounds};
-use crate::commands::target::resolve;
+use crate::commands::place::free_centre;
+use crate::commands::target::{candidate, path, resolve};
 use crate::commands::{
     Candidate, ChildSpec, Command, CommandError, CommandOutcome, ErrorCode, MAX_SIDE, Point,
     TextFormat, creatable,
@@ -15,7 +16,7 @@ use crate::guides;
 use crate::history::{Entry, Op};
 use crate::ids::issue_id;
 use crate::input::Input;
-use crate::membership::{closure, is_base, parent_for};
+use crate::membership::{closure, contains, descendants_of, effective_layer, is_base, parent_for};
 use crate::placement::place;
 
 /// The space between the content of the page and an element created with no place (design D4).
@@ -52,9 +53,13 @@ impl Editor {
         let order_dirty = self.order_dirty;
         let result = match command {
             Command::Create(spec) => {
-                let (_inside, child) = spec.split();
+                let (inside, child) = spec.split();
                 let mut created = Vec::new();
-                self.create_tree(&child, "", &mut created).map(|()| created)
+                self.command_container(inside.as_deref(), "/in")
+                    .and_then(|container| {
+                        self.create_tree(&child, "", container.as_ref(), &mut created)
+                    })
+                    .map(|()| created)
             }
             Command::Set {
                 target,
@@ -163,59 +168,80 @@ impl Editor {
         Ok(Vec::new())
     }
 
+    /// The container a reference names, or none for no reference; an element that contains
+    /// nothing is `notAContainer` (design D5).
+    fn command_container(&self, reference: Option<&str>, pointer: &str) -> Res<Option<ShapeId>> {
+        let Some(reference) = reference else {
+            return Ok(None);
+        };
+        let id = resolve(&self.doc, reference, pointer)?;
+        let shape = self
+            .doc
+            .find(&id)
+            .expect("a resolved id is in the document");
+        if !contains(shape) {
+            let mut error = CommandError::new(
+                ErrorCode::NotAContainer,
+                &format!(
+                    "{reference} is a {}, which contains nothing; name a Base, a Turf, a Crew or a Forum.",
+                    kind_name(shape)
+                ),
+                pointer,
+            );
+            error.candidates = vec![candidate(&self.doc, shape)];
+            return Err(error);
+        }
+        Ok(Some(id))
+    }
+
     /// Makes an element and its children, depth first, parents first in `created`.
     fn create_tree(
         &mut self,
         spec: &ChildSpec,
         pointer: &str,
+        container: Option<&ShapeId>,
         created: &mut Vec<ShapeId>,
     ) -> Res<()> {
-        let id = self.create_element(spec, pointer)?;
-        created.push(id);
+        let id = self.create_element(spec, pointer, container)?;
+        created.push(id.clone());
         for (i, child) in spec.children.iter().enumerate() {
-            self.create_tree(child, &format!("{pointer}/children/{i}"), created)?;
+            self.create_tree(
+                child,
+                &format!("{pointer}/children/{i}"),
+                Some(&id),
+                created,
+            )?;
         }
         Ok(())
     }
 
-    /// Makes one element at the top level of the page (design D4) and returns its id. `pointer`
-    /// is the JSON Pointer of the element in the command.
-    fn create_element(&mut self, spec: &ChildSpec, pointer: &str) -> Res<ShapeId> {
+    /// Makes one element (design D4), at the top level or inside `container`, and returns its id.
+    /// `pointer` is the JSON Pointer of the element in the command.
+    fn create_element(
+        &mut self,
+        spec: &ChildSpec,
+        pointer: &str,
+        container: Option<&ShapeId>,
+    ) -> Res<ShapeId> {
         let def = creatable_def(&spec.kind, pointer)?;
-        let (w, h) = self.command_size(def, spec, pointer)?;
-        let mut corner = match spec.at {
-            Some(Point { x, y }) => pt(x, y),
-            None => self.beside_content(),
-        };
-        let id = issue_id(&mut self.doc, &KindId::new(&spec.kind));
-        let mut shape = self.new_shape(&KindId::new(&spec.kind), def, id.clone(), 0.0, 0.0);
-        (shape.w, shape.h) = (w, h);
-        if is_base(&Shape {
-            x: corner.x,
-            y: corner.y,
-            ..shape.clone()
-        }) && self.doc.settings.non_overlap
-        {
-            // The place a click at the centre of the box would give (design D4).
-            let centre = pt(corner.x + w / 2.0, corner.y + h / 2.0);
-            let at = place(
-                centre,
-                |c| {
-                    vec![shape_polygon(&Shape {
-                        x: c.x - w / 2.0,
-                        y: c.y - h / 2.0,
-                        ..shape.clone()
-                    })]
-                },
-                &self.footprints(),
-            );
-            corner = pt(at.x - w / 2.0, at.y - h / 2.0);
+        let kind = KindId::new(&spec.kind);
+        let (mut w, mut h) = self.command_size(def, spec, pointer)?;
+        // A Base made inside a container is a Base marker (B4, `unfix/17-regles-implicites.md`).
+        if let (Some(_), Some(marker)) = (container, def.marker) {
+            (w, h) = (marker.size, marker.size);
         }
-        (shape.x, shape.y) = (corner.x, corner.y);
+        let id = issue_id(&mut self.doc, &kind);
+        let mut shape = self.new_shape(&kind, def, id.clone(), 0.0, 0.0);
+        (shape.w, shape.h) = (w, h);
         if let Some(text) = &spec.label {
             shape.text = stored_text(text, spec.format);
         }
-        let index = self.paint_index(def.layer);
+        let index = self.paint_index(effective_layer(&shape));
+        let corner = match container {
+            Some(container) => self.corner_inside(&shape, container, spec.at, index, pointer)?,
+            None => self.corner_top_level(&shape, spec.at),
+        };
+        (shape.x, shape.y) = (corner.x, corner.y);
         if def.role.contained {
             shape.parent = parent_for(&self.doc, index, pt(corner.x + w / 2.0, corner.y + h / 2.0));
         }
@@ -223,6 +249,75 @@ impl Editor {
         self.dirty.insert(id.clone());
         self.order_dirty = true;
         Ok(id)
+    }
+
+    /// The top-left corner of an element at the top level (design D4): `at`, or beside the content
+    /// of the page; a Base then takes the place a click at the centre of its box would give while
+    /// the non-overlap rule is on.
+    fn corner_top_level(&self, shape: &Shape, at: Option<Point>) -> Pt {
+        let (w, h) = (shape.w, shape.h);
+        let corner = match at {
+            Some(Point { x, y }) => pt(x, y),
+            None => self.beside_content(),
+        };
+        let placed = Shape {
+            x: corner.x,
+            y: corner.y,
+            ..shape.clone()
+        };
+        if !is_base(&placed) || !self.doc.settings.non_overlap {
+            return corner;
+        }
+        let centre = pt(corner.x + w / 2.0, corner.y + h / 2.0);
+        let at = place(
+            centre,
+            |c| {
+                vec![shape_polygon(&Shape {
+                    x: c.x - w / 2.0,
+                    y: c.y - h / 2.0,
+                    ..placed.clone()
+                })]
+            },
+            &self.footprints(),
+        );
+        pt(at.x - w / 2.0, at.y - h / 2.0)
+    }
+
+    /// The top-left corner of an element inside `container` (design D4): `at` relative to the
+    /// container, which must then hold the element, or the first free place of its family.
+    fn corner_inside(
+        &self,
+        shape: &Shape,
+        container: &ShapeId,
+        at: Option<Point>,
+        index: usize,
+        pointer: &str,
+    ) -> Res<Pt> {
+        let c = self.doc.find(container).expect("a resolved container");
+        let (w, h) = (shape.w, shape.h);
+        let Some(Point { x, y }) = at else {
+            let family = definition(&shape.kind).map(|d| d.family);
+            let centre = free_centre(&self.doc, c, family, (w, h), index, &[]);
+            return Ok(pt(centre.x - w / 2.0, centre.y - h / 2.0));
+        };
+        let corner = pt(c.x + x, c.y + y);
+        let parent = parent_for(&self.doc, index, pt(corner.x + w / 2.0, corner.y + h / 2.0));
+        let inside = parent.as_ref().is_some_and(|p| {
+            p == container || descendants_of(&self.doc, container).any(|d| &d.id == p)
+        });
+        if !inside {
+            return Err(CommandError::new(
+                ErrorCode::NotInside,
+                &format!(
+                    "at puts the element outside {}: give a point relative to the top-left corner of the container, inside it ({} by {}).",
+                    path(&self.doc, c),
+                    c.w,
+                    c.h
+                ),
+                &format!("{pointer}/at"),
+            ));
+        }
+        Ok(corner)
     }
 
     /// The size an element takes: the default size of its kind, or the size the command gives
@@ -354,6 +449,11 @@ fn accepted_kinds() -> Vec<String> {
         .filter(|d| creatable(d))
         .map(|d| d.key.to_owned())
         .collect()
+}
+
+/// The key of the kind of a shape, as an error names it.
+fn kind_name(shape: &Shape) -> String {
+    shape.kind.0.clone()
 }
 
 /// The text a label or a text of a command is stored as (design D8): plain text by default.
