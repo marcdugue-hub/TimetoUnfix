@@ -317,3 +317,21 @@ fn a_page_command_returns_the_id_of_its_page() {
     assert_eq!(o.page, page);
     assert!(o.page.is_some());
 }
+
+/// A failed command changes nothing and says why › A failed page command changes nothing
+#[test]
+fn a_failed_page_command_changes_nothing() {
+    let mut ideas = page("page-5", "Ideas", Vec::new());
+    ideas.background = Some("#fff8e1".to_owned());
+    let mut e = paged_editor(Vec::new(), vec![ideas], 6);
+    let before = e.document().clone();
+    let o = apply(
+        &mut e,
+        r##"{"op":"setPage","page":"Ideas","name":"Board","index":0,"background":"#12"}"##,
+    );
+    assert!(!o.ok, "{o:?}");
+    let error = o.error.expect("an error");
+    assert_eq!(error.code, ErrorCode::InvalidValue);
+    assert_eq!(error.pointer, "/background");
+    assert_eq!(e.document(), &before, "name, position and background kept");
+}

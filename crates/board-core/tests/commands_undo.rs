@@ -341,3 +341,31 @@ fn undo_of_a_page_created_by_a_command() {
         "the page current before is current again"
     );
 }
+
+/// A command is one undo step › A page command is one undo step
+#[test]
+fn a_page_command_is_one_undo_step() {
+    let mut e = two_pages();
+    let o = apply(
+        &mut e,
+        r##"{"op":"setPage","page":"Page 2","name":"Board","index":0,"background":"#fff8e1"}"##,
+    );
+    assert!(o.ok, "{o:?}");
+    let after = e.document().pages.clone();
+    undo(&mut e);
+    assert_eq!(page_list(&e), vec!["page-0", "page-5"]);
+    assert_eq!(page_names(&e), vec!["Page 1", "Page 2"]);
+    assert_eq!(e.document().pages[1].background, None);
+    redo(&mut e);
+    let names: Vec<(String, Option<String>)> = e
+        .document()
+        .pages
+        .iter()
+        .map(|p| (p.name.clone(), p.background.clone()))
+        .collect();
+    let wanted: Vec<(String, Option<String>)> = after
+        .iter()
+        .map(|p| (p.name.clone(), p.background.clone()))
+        .collect();
+    assert_eq!(names, wanted, "one redo gives back all three changes");
+}

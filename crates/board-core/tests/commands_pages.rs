@@ -196,3 +196,50 @@ fn the_last_page_cannot_be_deleted() {
     assert_eq!(o.error.map(|e| e.code), Some(ErrorCode::LastPage));
     assert_eq!(page_list(&e), vec!["page-0"]);
 }
+
+// ------------------------------------------------------------ A page is renamed, reordered and given a background by one command
+
+/// Sets slot `slot` of the document colours to `hex`.
+fn slot(e: &mut Editor, slot: u8, hex: &str) {
+    e.handle(board_core::Input::SetDocumentColors {
+        colors: vec![board_core::DocumentColor {
+            slot,
+            hex: hex.to_owned(),
+            name: None,
+        }],
+        t: 0.0,
+    });
+}
+
+/// A page is renamed, reordered and given a background by one command › A page is renamed, moved and given a background in one command
+#[test]
+fn a_page_is_renamed_moved_and_given_a_background_in_one_command() {
+    let mut e = ideas();
+    slot(&mut e, 2, "#d6edfe");
+    let o = apply(
+        &mut e,
+        r#"{"op":"setPage","page":"Ideas","name":"Board","index":0,"background":{"slot":2}}"#,
+    );
+    assert!(o.ok, "{o:?}");
+    assert_eq!(page_list(&e), vec!["page-5", "page-0"]);
+    assert_eq!(page_names(&e), vec!["Board", "Page 1"]);
+    let p = &e.document().pages[0];
+    assert_eq!(p.background.as_deref(), Some("#d6edfe"));
+    assert_eq!(p.background_ref, Some(2));
+    assert_eq!(o.page.as_deref(), Some("page-5"));
+}
+
+/// A page is renamed, reordered and given a background by one command › A page background is reset to the default
+#[test]
+fn a_page_background_is_reset_to_the_default() {
+    let mut first = page("page-0", "Page 1", Vec::new());
+    first.background = Some("#fff8e1".to_owned());
+    let mut e = Editor::new();
+    e.seed(board_core::Document {
+        pages: vec![first],
+        ..board_core::Document::default()
+    });
+    let o = apply(&mut e, r#"{"op":"setPage","background":null}"#);
+    assert!(o.ok, "{o:?}");
+    assert_eq!(e.document().pages[0].background, None);
+}
