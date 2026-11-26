@@ -70,7 +70,7 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 ## 13. JSON outputs together (agent-cli: "The command line has documented exit codes and a JSON output": "Every JSON output parses")
 
 - [x] 13.1 Write the Rust test `every_json_output_parses` in a new `crates/board-cli/tests/json.rs` (the seven subcommands with `--json` on a file written by `new`, each exit 0 and one JSON value). It guards the JSON forms that groups 3 to 12 wrote test-first, one by one: commit it with `Red: n/a (each subcommand's JSON form was written test-first in its own group; this test checks them together)` if it passes, otherwise as a Red test. Run `bash scripts/cargo.sh test -p board-cli --test json`.
-- [ ] 13.2 Implement whatever 13.1 shows wrong (only if it failed). Verify the command of 13.1 and `npm run test:core`.
+- [x] 13.2 Implement whatever 13.1 shows wrong (only if it failed). Verify the command of 13.1 and `npm run test:core`.
 
 ## 14. Packaging (desktop-packaging: "The package carries the command-line tool")
 

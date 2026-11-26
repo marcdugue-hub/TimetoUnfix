@@ -265,8 +265,8 @@ pub fn run(
             OK
         }
         Err(Usage { message, usage }) => {
-            let _ = writeln!(stderr, "ttufx: {message}\n\n{usage}");
-            USAGE
+            let json = args.iter().any(|a| a == "--json");
+            usage_error(json, &message, usage, stdout, stderr)
         }
         Ok(Parsed::Run(spec, args)) => {
             let mut io = Io {
@@ -286,6 +286,26 @@ pub fn run(
             }
         }
     }
+}
+
+/// A usage error: the message and the usage on the standard error, and with `--json` one JSON
+/// value on the standard output too. Exit 2.
+fn usage_error(
+    json: bool,
+    message: &str,
+    usage: &str,
+    stdout: &mut dyn Write,
+    stderr: &mut dyn Write,
+) -> i32 {
+    let _ = writeln!(stderr, "ttufx: {message}\n\n{usage}");
+    if json {
+        let error = serde_json::json!({
+            "ok": false,
+            "error": { "code": "usage", "message": message }
+        });
+        let _ = writeln!(stdout, "{error}");
+    }
+    USAGE
 }
 
 /// The version of the app, the `version` of `package.json` (design D4).
@@ -423,12 +443,13 @@ fn new(spec: &Spec, args: &Args, io: &mut Io) -> i32 {
     if let Some(language) = language
         && !matches!(language, "fr" | "en")
     {
-        let _ = writeln!(
+        return usage_error(
+            args.json,
+            &format!("unknown language `{language}`: give fr or en"),
+            spec.usage,
+            io.stdout,
             io.stderr,
-            "ttufx: unknown language `{language}`: give fr or en\n\n{}",
-            spec.usage
         );
-        return USAGE;
     }
     if Path::new(path).exists() {
         return io.fail(
