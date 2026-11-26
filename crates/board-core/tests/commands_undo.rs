@@ -307,3 +307,21 @@ fn a_layout_of_many_elements_is_one_undo_step() {
     redo(&mut e);
     assert_eq!(layout(&e), after, "the same ids and places");
 }
+
+/// A command is one undo step › Switching the page by a command is no step
+#[test]
+fn switching_the_page_by_a_command_is_no_step() {
+    let mut e = two_pages();
+    let o = apply(
+        &mut e,
+        r#"{"op":"move","target":"A","by":{"dx":10,"dy":0}}"#,
+    );
+    assert!(o.ok, "{o:?}");
+    let o = apply(&mut e, r#"{"op":"switchPage","page":"Page 2"}"#);
+    assert!(o.ok, "{o:?}");
+    assert_eq!(current(&e), "page-5");
+    assert_eq!(e.undo_count(), 1, "the switch added no step");
+    undo(&mut e);
+    assert_eq!(current(&e), "page-0");
+    assert_eq!(pos(&e, "A"), (100.0, 100.0));
+}
