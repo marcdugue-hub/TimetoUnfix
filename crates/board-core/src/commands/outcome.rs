@@ -17,6 +17,12 @@ pub struct CommandOutcome {
     pub deleted: Vec<ShapeId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", tsify(optional))]
+    pub page: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub group: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
     pub error: Option<CommandError>,
 }
 
@@ -59,6 +65,10 @@ pub enum ErrorCode {
     Unique,
     MissingPicture,
     Busy,
+    InvalidImage,
+    NotConnectable,
+    NotFree,
+    LastPage,
 }
 
 /// An element a reference could mean, or a kind a value could be: its id (or key) and its path of

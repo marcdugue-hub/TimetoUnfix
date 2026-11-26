@@ -73,6 +73,17 @@ impl Editor {
                 by,
                 inside,
             } => self.command_move(&target, to, by, inside.as_deref()),
+            Command::CreateMany { .. }
+            | Command::Group { .. }
+            | Command::Ungroup { .. }
+            | Command::Arrange { .. }
+            | Command::CreatePage { .. }
+            | Command::SetPage { .. }
+            | Command::DuplicatePage { .. }
+            | Command::DeletePage { .. }
+            | Command::SwitchPage { .. }
+            | Command::SetPresentation { .. }
+            | Command::SetDocument { .. } => todo!(),
         };
         let outcome = match result {
             Ok(_) => {
@@ -168,6 +179,8 @@ impl Editor {
             created,
             changed,
             deleted,
+            page: None,
+            group: None,
             error: None,
         }
     }
@@ -263,6 +276,7 @@ impl Editor {
             lead,
             face,
             number,
+            ..
         } = set
         else {
             return Ok(Vec::new());

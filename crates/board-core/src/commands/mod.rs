@@ -19,7 +19,9 @@ pub mod warnings;
 
 pub use outcome::{Candidate, CommandError, CommandOutcome, ErrorCode};
 
-use board_model::{Family, ShapeDef};
+use std::collections::BTreeMap;
+
+use board_model::{Anchor, Dash, Family, FrameRatio, Head, Route, ShapeDef, Transition};
 
 /// The largest width or height a command may give, in document units (design D6).
 pub const MAX_SIDE: f64 = 20_000.0;
@@ -103,6 +105,37 @@ pub enum Command {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[cfg_attr(feature = "ts", tsify(optional))]
         number: Option<f64>,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "present"
+        )]
+        #[cfg_attr(feature = "ts", tsify(optional, type = "ColorValue | null"))]
+        stroke: Option<Option<ColorValue>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        no_fill: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        stroke_width: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        dash: Option<Dash>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        radius: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        fit: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        start_head: Option<Head>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        end_head: Option<Head>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        route: Option<Route>,
     },
     /// Moves the element named by `target` to `to`, by `by`, or into the container `in`.
     #[serde(rename_all = "camelCase")]
@@ -124,6 +157,118 @@ pub enum Command {
     /// Removes the element named by `target` and everything it holds.
     #[serde(rename_all = "camelCase")]
     Delete { target: String },
+    /// Makes several elements in one command, laid out in a row, a column or a grid.
+    #[serde(rename_all = "camelCase")]
+    CreateMany {
+        items: Vec<ChildSpec>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        layout: Option<Layout>,
+        #[serde(rename = "in", default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        inside: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        next_to: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        at: Option<Point>,
+    },
+    /// Makes one group of the outermost units of `targets`.
+    #[serde(rename_all = "camelCase")]
+    Group { targets: Vec<String> },
+    /// Removes the outermost group of `target`.
+    #[serde(rename_all = "camelCase")]
+    Ungroup { target: String },
+    /// Moves a free element in the free stack.
+    #[serde(rename_all = "camelCase")]
+    Arrange { target: String, to: ArrangeTo },
+    /// Adds a page at the end and makes it current.
+    #[serde(rename_all = "camelCase")]
+    CreatePage {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        name: Option<String>,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "present"
+        )]
+        #[cfg_attr(feature = "ts", tsify(optional, type = "ColorValue | null"))]
+        background: Option<Option<ColorValue>>,
+    },
+    /// Renames, moves and colours a page, the current one by default.
+    #[serde(rename_all = "camelCase")]
+    SetPage {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        page: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        name: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        index: Option<usize>,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "present"
+        )]
+        #[cfg_attr(feature = "ts", tsify(optional, type = "ColorValue | null"))]
+        background: Option<Option<ColorValue>>,
+    },
+    /// Copies a page right after it and makes the copy current.
+    #[serde(rename_all = "camelCase")]
+    DuplicatePage {
+        page: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        name: Option<String>,
+    },
+    /// Removes a page.
+    #[serde(rename_all = "camelCase")]
+    DeletePage { page: String },
+    /// Makes a page current.
+    #[serde(rename_all = "camelCase")]
+    SwitchPage { page: String },
+    /// Orders the slides and sets the transition.
+    #[serde(rename_all = "camelCase")]
+    SetPresentation {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        order: Option<Vec<String>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        transition: Option<Transition>,
+    },
+    /// Sets the properties and settings of the document.
+    #[serde(rename_all = "camelCase")]
+    SetDocument {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        title: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        author: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        description: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        format: Option<TextFormat>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        language: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        frame_ratio: Option<FrameRatio>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        colors: Option<Vec<DocumentColorSpec>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        text_sizes: Option<BTreeMap<String, Option<f64>>>,
+    },
 }
 
 /// What a `create` makes: an element of `kind`, inside the container `in` when it is given.
@@ -177,6 +322,51 @@ pub struct CreateSpec {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub picture: Option<Picture>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub fill: Option<ColorValue>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub stroke: Option<ColorValue>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub no_fill: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub stroke_width: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub dash: Option<Dash>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub radius: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub fit: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub from: Option<EndRef>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub to: Option<EndRef>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub from_anchor: Option<Anchor>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub to_anchor: Option<Anchor>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub start_head: Option<Head>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub end_head: Option<Head>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub route: Option<Route>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub image: Option<ImageBytes>,
 }
 
 impl CreateSpec {
@@ -198,6 +388,21 @@ impl CreateSpec {
             card: self.card,
             language: self.language,
             picture: self.picture,
+            fill: self.fill,
+            stroke: self.stroke,
+            no_fill: self.no_fill,
+            stroke_width: self.stroke_width,
+            dash: self.dash,
+            radius: self.radius,
+            fit: self.fit,
+            from: self.from,
+            to: self.to,
+            from_anchor: self.from_anchor,
+            to_anchor: self.to_anchor,
+            start_head: self.start_head,
+            end_head: self.end_head,
+            route: self.route,
+            image: self.image,
         };
         (self.inside, child)
     }
@@ -252,6 +457,51 @@ pub struct ChildSpec {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub picture: Option<Picture>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub fill: Option<ColorValue>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub stroke: Option<ColorValue>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub no_fill: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub stroke_width: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub dash: Option<Dash>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub radius: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub fit: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub from: Option<EndRef>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub to: Option<EndRef>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub from_anchor: Option<Anchor>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub to_anchor: Option<Anchor>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub start_head: Option<Head>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub end_head: Option<Head>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub route: Option<Route>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub image: Option<ImageBytes>,
 }
 
 /// How the `label` or the `text` of a command is read (design D8).
@@ -370,6 +620,72 @@ pub struct Picture {
     pub asset: String,
     pub w: f64,
     pub h: f64,
+}
+
+/// An end of a connector: a reference to an element of the current page, or a point (a free end).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(untagged)]
+pub enum EndRef {
+    Reference(String),
+    Point(Point),
+}
+
+/// The bytes of an image, base64, and its name (design D9).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(deny_unknown_fields)]
+pub struct ImageBytes {
+    pub name: String,
+    pub data: String,
+}
+
+/// How `createMany` lays its items out (design D7).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Layout {
+    #[serde(rename = "type")]
+    pub kind: LayoutKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub gap: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub columns: Option<u32>,
+}
+
+/// A row, a column or a grid.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub enum LayoutKind {
+    Row,
+    Column,
+    Grid,
+}
+
+/// Where `arrange` moves an element in the free stack.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub enum ArrangeTo {
+    Front,
+    Back,
+    Forward,
+    Backward,
+}
+
+/// One slot of the document colours a `setDocument` gives: a hex, or `null` to empty it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(deny_unknown_fields)]
+pub struct DocumentColorSpec {
+    pub slot: u8,
+    pub hex: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub name: Option<String>,
 }
 
 /// Reads a member that may be `null`: absent is `None`, `null` is `Some(None)`.
