@@ -76,6 +76,13 @@ impl Editor {
         if !matches!(self.gesture, Gesture::Idle) {
             return;
         }
+        let op = self.create_page_body(name);
+        self.record_page_step(op);
+    }
+
+    /// The body of `createPage` with no entry (shared with the command language, change
+    /// `agent-commands-board`, design D11): the page appended and made current; its operation.
+    pub(super) fn create_page_body(&mut self, name: Option<&str>) -> Op {
         let index = self.doc.pages.len();
         let id = issue_page_id(&mut self.doc);
         let page = Page {
@@ -87,11 +94,12 @@ impl Editor {
             background: self.doc.pages[self.doc.current_page].background.clone(),
             background_ref: self.doc.pages[self.doc.current_page].background_ref,
         };
-        self.record_page_step(Op::PageCreate {
+        let op = Op::PageCreate {
             page: page.clone(),
             index,
-        });
+        };
         self.insert_page(index, page);
+        op
     }
 
     /// `setPageBackground` (spec `pages`, change `page-background`, design D2).
@@ -112,12 +120,24 @@ impl Editor {
         let Some(index) = self.page_index(page) else {
             return;
         };
+        if let Some(op) = self.page_background_body(index, color, slot) {
+            let id = self.doc.pages[index].id.clone();
+            self.history.record_on(Entry { ops: vec![op] }, id);
+        }
+    }
+
+    /// The body of `setPageBackground` with no entry (design D11 of `agent-commands-board`): the
+    /// background of the page at `index` changed; its operation, or none when nothing changes.
+    pub(super) fn page_background_body(
+        &mut self,
+        index: usize,
+        color: Option<&str>,
+        slot: Option<u8>,
+    ) -> Option<Op> {
         // A slot gives its hex and its reference, kept even for the board grey; an empty slot
         // changes nothing.
         let after = if let Some(slot) = slot {
-            let Some(hex) = chosen_hex(&self.doc, slot) else {
-                return;
-            };
+            let hex = chosen_hex(&self.doc, slot)?;
             PageBackground {
                 color: Some(hex),
                 slot: Some(slot),
@@ -125,31 +145,25 @@ impl Editor {
         } else {
             let color = match color {
                 None => None,
-                Some(value) => match normalized_hex(value) {
-                    Some(hex) => (hex != DEFAULT_PAGE_BACKGROUND).then_some(hex),
-                    None => return,
-                },
+                Some(value) => {
+                    let hex = normalized_hex(value)?;
+                    (hex != DEFAULT_PAGE_BACKGROUND).then_some(hex)
+                }
             };
             PageBackground { color, slot: None }
         };
         let target = &mut self.doc.pages[index];
         let before = PageBackground::of(target);
         if before == after {
-            return;
+            return None;
         }
         target.background.clone_from(&after.color);
         target.background_ref = after.slot;
-        let id = target.id.clone();
-        self.history.record_on(
-            Entry {
-                ops: vec![Op::PageBackground {
-                    id: id.clone(),
-                    before,
-                    after,
-                }],
-            },
-            id,
-        );
+        Some(Op::PageBackground {
+            id: target.id.clone(),
+            before,
+            after,
+        })
     }
 
     /// Records one operation on the pages as one undo step (spec `undo-redo`, design D5).
@@ -167,15 +181,23 @@ impl Editor {
         let Some(index) = self.page_index(id) else {
             return;
         };
-        let name = clean_page_name(name, index + 1);
-        if self.doc.pages[index].name != name {
-            let before = std::mem::replace(&mut self.doc.pages[index].name, name.clone());
-            self.record_page_step(Op::PageRename {
-                id: self.doc.pages[index].id.clone(),
-                before,
-                after: name,
-            });
+        if let Some(op) = self.rename_page_body(index, name) {
+            self.record_page_step(op);
         }
+    }
+
+    /// The body of `renamePage` with no entry (design D11 of `agent-commands-board`).
+    pub(super) fn rename_page_body(&mut self, index: usize, name: &str) -> Option<Op> {
+        let name = clean_page_name(name, index + 1);
+        if self.doc.pages[index].name == name {
+            return None;
+        }
+        let before = std::mem::replace(&mut self.doc.pages[index].name, name.clone());
+        Some(Op::PageRename {
+            id: self.doc.pages[index].id.clone(),
+            before,
+            after: name,
+        })
     }
 
     /// `reorderPage` (spec `pages`, "Reordering the pages", design D6): the page moves to `index`,
@@ -188,15 +210,24 @@ impl Editor {
         let Some(from) = self.page_index(id) else {
             return;
         };
-        let to = index.min(self.doc.pages.len() - 1);
-        if from != to {
-            self.record_page_step(Op::PageMove {
-                id: self.doc.pages[from].id.clone(),
-                from,
-                to,
-            });
-            self.move_page(from, to);
+        if let Some(op) = self.reorder_page_body(from, index) {
+            self.record_page_step(op);
         }
+    }
+
+    /// The body of `reorderPage` with no entry (design D11 of `agent-commands-board`).
+    pub(super) fn reorder_page_body(&mut self, from: usize, index: usize) -> Option<Op> {
+        let to = index.min(self.doc.pages.len() - 1);
+        if from == to {
+            return None;
+        }
+        let op = Op::PageMove {
+            id: self.doc.pages[from].id.clone(),
+            from,
+            to,
+        };
+        self.move_page(from, to);
+        Some(op)
     }
 
     /// `deletePage` (spec `pages`, "Deleting a page", design D6): the page goes with its shapes
@@ -209,8 +240,14 @@ impl Editor {
         let Some(index) = self.page_index(id) else {
             return;
         };
+        let op = self.delete_page_body(index);
+        self.record_page_step(op);
+    }
+
+    /// The body of `deletePage` with no entry (design D11 of `agent-commands-board`).
+    pub(super) fn delete_page_body(&mut self, index: usize) -> Op {
         let page = self.remove_page(index);
-        self.record_page_step(Op::PageDelete { page, index });
+        Op::PageDelete { page, index }
     }
 
     /// Removes the page at `index` with its content. A current page is first left for its
@@ -244,6 +281,13 @@ impl Editor {
         let Some(index) = self.page_index(id) else {
             return;
         };
+        let ops = self.duplicate_page_body(index, name);
+        self.history.record(Entry { ops });
+    }
+
+    /// The body of `duplicatePage` with no entry (design D11 of `agent-commands-board`): the copy
+    /// inserted after the page and made current; its operations.
+    pub(super) fn duplicate_page_body(&mut self, index: usize, name: Option<&str>) -> Vec<Op> {
         let original = self.page_content(index);
         let wanted = name.map_or_else(|| format!("{} copy", original.name), str::to_owned);
         let copy = Page {
@@ -263,8 +307,8 @@ impl Editor {
                 after,
             });
         }
-        self.history.record(Entry { ops });
         self.insert_page(index + 1, copy);
+        ops
     }
 
     /// The sequence of the slides once `copy` duplicates `original` (presentation, design D4): the
