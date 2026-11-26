@@ -26,9 +26,9 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 5. Free shapes and their style (agent-commands: "A free shape is created with its style"; "Set changes an element": "A free shape takes a dashed outline", "A style member on a Crew is refused")
 
-- [ ] 5.1 Write the failing Rust tests in `crates/board-core/tests/commands_workshop.rs`: `every_free_shape_can_be_created`, `a_rectangle_is_created_with_its_style`, `a_radius_on_an_oval_is_refused`, `a_stroke_width_out_of_the_bounds_is_refused`; in `crates/board-core/tests/commands_set.rs`: `a_free_shape_takes_a_dashed_outline`, `a_style_member_on_a_crew_is_refused`. Run `cargo test -p board-core --test commands_workshop --test commands_set free_shape rectangle radius stroke_width dashed style_member`; expected failure: the style members ignored, no error codes (assertions).
+- [x] 5.1 Write the failing Rust tests in `crates/board-core/tests/commands_workshop.rs`: `every_free_shape_can_be_created`, `a_rectangle_is_created_with_its_style`, `a_radius_on_an_oval_is_refused`, `a_stroke_width_out_of_the_bounds_is_refused`; in `crates/board-core/tests/commands_set.rs`: `a_free_shape_takes_a_dashed_outline`, `a_style_member_on_a_crew_is_refused`. Run `cargo test -p board-core --test commands_workshop --test commands_set free_shape rectangle radius stroke_width dashed style_member`; expected failure: the style members ignored, no error codes (assertions).
 - [x] 5.2 Refactor first, in its own commit: extract the body of `SetShapeStyle` into a function on one shape id, called by the style bar input. Verify `cargo test -p board-core --test shape_style` and `npm run test:core` (unchanged).
-- [ ] 5.3 Implement design D5 for the free shapes (`stroke`, `fill`, `noFill`, `strokeWidth`, `dash`, `radius`, slots, bounds, `invalidValue` for a member the kind lacks) on `create` and `set`. Verify the command of 5.1 and `npm run lint:rust`.
+- [x] 5.3 Implement design D5 for the free shapes (`stroke`, `fill`, `noFill`, `strokeWidth`, `dash`, `radius`, slots, bounds, `invalidValue` for a member the kind lacks) on `create` and `set`. Verify the command of 5.1 and `npm run lint:rust`.
 
 ## 6. Connectors (agent-commands: "A connector joins two elements"; "Set changes an element": "A connector takes its style and its label")
 

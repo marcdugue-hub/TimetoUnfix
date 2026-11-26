@@ -16,7 +16,7 @@ use crate::geometry::{Pt, pt};
 use crate::guides;
 use crate::history::{Entry, Op};
 use crate::ids::issue_id;
-use crate::input::{Input, TextHeight};
+use crate::input::{Input, StyleChange, TextHeight};
 use crate::membership::{
     carried_by, closure, contains, descendants_of, effective_layer, is_base, parent_for,
 };
@@ -276,6 +276,11 @@ impl Editor {
             lead,
             face,
             number,
+            stroke,
+            no_fill,
+            stroke_width,
+            dash,
+            radius,
             ..
         } = set
         else {
@@ -365,6 +370,17 @@ impl Editor {
             }
             let n = badge_number(value, "/number")?;
             let _ = self.badge_number_of(&id, n);
+        }
+        let style = StyleMembers {
+            stroke,
+            no_fill,
+            stroke_width,
+            dash,
+            radius,
+        };
+        let changes = self.style_changes(def, &style, "")?;
+        for (change, slot) in changes {
+            self.shape_style_of(&id, &change, slot);
         }
         Ok(Vec::new())
     }
@@ -741,10 +757,73 @@ impl Editor {
         if def.role.contained {
             shape.parent = parent_for(&self.doc, index, pt(corner.x + w / 2.0, corner.y + h / 2.0));
         }
+        let style = StyleMembers {
+            stroke: spec.stroke.clone().map(Some),
+            no_fill: spec.no_fill,
+            stroke_width: spec.stroke_width,
+            dash: spec.dash,
+            radius: spec.radius,
+        };
+        let changes = self.style_changes(def, &style, pointer)?;
         self.doc.shapes.insert(index, shape);
         self.dirty.insert(id.clone());
         self.order_dirty = true;
+        for (change, slot) in changes {
+            self.shape_style_of(&id, &change, slot);
+        }
         Ok(id)
+    }
+
+    /// The choices of the shape style bar that the style members of a command make (change
+    /// `agent-commands-board`, design D5), each checked: a member the kind does not take is
+    /// `invalidValue`, a width or a radius out of its bounds `outOfBounds`.
+    fn style_changes(
+        &self,
+        def: &ShapeDef,
+        style: &StyleMembers,
+        pointer: &str,
+    ) -> Res<Vec<(StyleChange, Option<u8>)>> {
+        let mut out = Vec::new();
+        let free = def.draw;
+        let need = |member: &str| -> Res<board_model::DrawSpec> {
+            free.ok_or_else(|| lacks(def, member, pointer))
+        };
+        if let Some(value) = &style.stroke {
+            need("stroke")?;
+            let (hex, slot) = self.color_of(value.as_ref(), &format!("{pointer}/stroke"))?;
+            out.push((StyleChange::Stroke(hex), slot));
+        }
+        if let Some(on) = style.no_fill {
+            need("noFill")?;
+            out.push((StyleChange::NoFill(on), None));
+        }
+        if let Some(width) = style.stroke_width {
+            need("strokeWidth")?;
+            bounded(
+                width,
+                STROKE_WIDTH,
+                &format!("{pointer}/strokeWidth"),
+                "stroke width",
+            )?;
+            out.push((StyleChange::Width(width), None));
+        }
+        if let Some(dash) = style.dash {
+            need("dash")?;
+            out.push((StyleChange::Dash(dash), None));
+        }
+        if let Some(radius) = style.radius {
+            if !need("radius")?.corner_radius {
+                return Err(lacks(def, "radius", pointer));
+            }
+            bounded(
+                radius,
+                RADIUS,
+                &format!("{pointer}/radius"),
+                "corner radius",
+            )?;
+            out.push((StyleChange::Radius(radius), None));
+        }
+        Ok(out)
     }
 
     /// A second element of a `unique` kind (the legend) is refused with the id of the first.
@@ -1012,6 +1091,35 @@ fn font_size_value(value: f64) -> Res<f64> {
         ErrorCode::OutOfBounds,
         &format!("A font size is from {min} to {max}: {value} is out of bounds."),
         "/fontSize",
+    );
+    error.min = Some(min);
+    error.max = Some(max);
+    Err(error)
+}
+
+/// The style members of a `create` or a `set` (design D5).
+struct StyleMembers {
+    stroke: Option<Option<ColorValue>>,
+    no_fill: Option<bool>,
+    stroke_width: Option<f64>,
+    dash: Option<board_model::Dash>,
+    radius: Option<f64>,
+}
+
+/// The bounds of the width of an outline (design D5).
+const STROKE_WIDTH: (f64, f64) = (0.5, 20.0);
+/// The bounds of the corner radius of a rectangle (design D5).
+const RADIUS: (f64, f64) = (0.0, 32.0);
+
+/// A number within its bounds, or `outOfBounds` with them.
+fn bounded(value: f64, (min, max): (f64, f64), pointer: &str, what: &str) -> Res<()> {
+    if (min..=max).contains(&value) {
+        return Ok(());
+    }
+    let mut error = CommandError::new(
+        ErrorCode::OutOfBounds,
+        &format!("A {what} is from {min} to {max}: {value} is out of bounds."),
+        pointer,
     );
     error.min = Some(min);
     error.max = Some(max);
