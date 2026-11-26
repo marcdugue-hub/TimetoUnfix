@@ -188,3 +188,39 @@ fn a_post_it_takes_a_colour_of_its_palette_by_name() {
     assert!(o.ok, "{o:?}");
     assert_eq!(get(&e, "P").fill, None, "yellow is no fill");
 }
+
+/// Set changes an element › A free shape takes a dashed outline
+#[test]
+fn a_free_shape_takes_a_dashed_outline() {
+    let mut e = editor(vec![labelled(
+        shape("R", "shapeRect", None, (0.0, 0.0, 160.0, 100.0)),
+        "Start",
+    )]);
+    let o = apply(
+        &mut e,
+        r##"{"op":"set","target":"Start","stroke":"#d32f2f","dash":"dashed","strokeWidth":5,"noFill":true}"##,
+    );
+    assert!(o.ok, "{o:?}");
+    let s = get(&e, "R");
+    assert_eq!(s.stroke.as_deref(), Some("#d32f2f"));
+    assert_eq!(s.dash, Some(board_model::Dash::Dashed));
+    assert_eq!(s.stroke_width, Some(5.0));
+    assert_eq!(s.no_fill, Some(true));
+    assert_eq!(o.changed, vec![board_core::ShapeId::new("R")]);
+}
+
+/// Set changes an element › A style member on a Crew is refused
+#[test]
+fn a_style_member_on_a_crew_is_refused() {
+    let mut e = diagram();
+    let before = e.document().clone();
+    let o = apply(
+        &mut e,
+        r#"{"op":"set","target":"Payments","dash":"dashed"}"#,
+    );
+    assert!(!o.ok, "{o:?}");
+    let error = o.error.expect("an error");
+    assert_eq!(error.code, ErrorCode::InvalidValue);
+    assert_eq!(error.pointer, "/dash");
+    assert_eq!(e.document(), &before);
+}

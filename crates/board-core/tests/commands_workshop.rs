@@ -117,3 +117,103 @@ fn a_text_box_keeps_its_box() {
     assert!(s.text_fit, "in its fit mode");
     assert_eq!((s.w, s.h), (300.0, 120.0));
 }
+
+// ------------------------------------------------------------ A free shape is created with its style
+
+/// Sets slot `slot` of the document colours to `hex`, as the Properties dialog does.
+fn slot(e: &mut Editor, slot: u8, hex: &str) {
+    e.handle(board_core::Input::SetDocumentColors {
+        colors: vec![board_core::DocumentColor {
+            slot,
+            hex: hex.to_owned(),
+            name: None,
+        }],
+        t: 0.0,
+    });
+}
+
+/// A free shape is created with its style › Every free shape can be created
+#[test]
+fn every_free_shape_can_be_created() {
+    let mut e = editor(vec![labelled(
+        shape("A", "base", None, (0.0, 0.0, 416.0, 400.0)),
+        "Acme",
+    )]);
+    for kind in ["shapeOval", "shapeRect", "shapeDiamond", "shapeTriangle"] {
+        let o = apply(&mut e, &format!(r#"{{"op":"create","kind":"{kind}"}}"#));
+        assert!(o.ok, "{kind}: {o:?}");
+        let created = id(&o, 0);
+        let s = get(&e, &created);
+        assert_eq!(s.kind.as_str(), kind);
+        let def = board_core::Definitions::all()
+            .kinds
+            .iter()
+            .find(|d| d.key == kind)
+            .copied()
+            .expect(kind);
+        assert_eq!(
+            (s.w, s.h),
+            (def.default_size.w, def.default_size.h),
+            "{kind}"
+        );
+        assert_eq!(s.parent, None, "{kind}");
+        assert_eq!(
+            ids(&e).last(),
+            Some(&created),
+            "{kind} on top of the free stack"
+        );
+    }
+}
+
+/// A free shape is created with its style › A rectangle is created with its style
+#[test]
+fn a_rectangle_is_created_with_its_style() {
+    let mut e = editor(Vec::new());
+    slot(&mut e, 1, "#fff8e1");
+    let o = apply(
+        &mut e,
+        r##"{"op":"create","kind":"shapeRect","label":"Start","stroke":"#d32f2f","fill":{"slot":1},"dash":"dashed","strokeWidth":5,"radius":12}"##,
+    );
+    assert!(o.ok, "{o:?}");
+    let created = id(&o, 0);
+    assert_eq!(plain(&e, &created), "Start");
+    let s = get(&e, &created);
+    assert_eq!(s.stroke.as_deref(), Some("#d32f2f"));
+    assert_eq!(s.fill.as_deref(), Some("#fff8e1"));
+    assert_eq!(
+        s.color_refs.and_then(|r| r.fill),
+        Some(1),
+        "refers to slot 1"
+    );
+    assert_eq!(s.dash, Some(board_model::Dash::Dashed));
+    assert_eq!(s.stroke_width, Some(5.0));
+    assert_eq!(s.radius, Some(12.0));
+}
+
+/// A free shape is created with its style › A radius on an oval is refused
+#[test]
+fn a_radius_on_an_oval_is_refused() {
+    let mut e = editor(Vec::new());
+    let o = apply(&mut e, r#"{"op":"create","kind":"shapeOval","radius":12}"#);
+    assert!(!o.ok, "{o:?}");
+    let error = o.error.expect("an error");
+    assert_eq!(error.code, ErrorCode::InvalidValue);
+    assert_eq!(error.pointer, "/radius");
+    assert!(e.document().shapes.is_empty());
+}
+
+/// A free shape is created with its style › A stroke width out of the bounds is refused
+#[test]
+fn a_stroke_width_out_of_the_bounds_is_refused() {
+    let mut e = editor(Vec::new());
+    let o = apply(
+        &mut e,
+        r#"{"op":"create","kind":"shapeRect","strokeWidth":40}"#,
+    );
+    assert!(!o.ok, "{o:?}");
+    let error = o.error.expect("an error");
+    assert_eq!(error.code, ErrorCode::OutOfBounds);
+    assert_eq!(error.pointer, "/strokeWidth");
+    assert_eq!((error.min, error.max), (Some(0.5), Some(20.0)));
+    assert!(e.document().shapes.is_empty());
+}
