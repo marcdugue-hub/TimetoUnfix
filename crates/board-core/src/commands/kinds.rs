@@ -104,7 +104,13 @@ pub fn kinds() -> Vec<KindInfo> {
                 creatable: creatable(d),
                 legacy: d.legacy,
                 members: members(d),
-                palette: Vec::new(),
+                palette: crate::commands::palette::palette_of(d)
+                    .iter()
+                    .map(|(name, hex)| PaletteColor {
+                        name: (*name).to_owned(),
+                        hex: hex.map(str::to_owned),
+                    })
+                    .collect(),
             }
         })
         .collect()

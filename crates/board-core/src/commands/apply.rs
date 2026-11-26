@@ -316,7 +316,7 @@ impl Editor {
             if def.style.fill_source == board_model::FillSource::Kind {
                 return Err(lacks(def, "fill", ""));
             }
-            let (hex, slot) = self.color_of(value.as_ref(), "/fill")?;
+            let (hex, slot) = self.fill_value(def, value.as_ref(), "/fill")?;
             let _ = self.fill_of(&id, hex, slot);
         }
         if let Some(value) = text_color {
@@ -449,6 +449,43 @@ impl Editor {
                 }
             }
         }
+    }
+
+    /// The hex and the slot of a fill (change `agent-commands-board`, design D3): a colour, or on
+    /// a kind with a palette (the Post-it) a colour name of it; a name elsewhere is refused.
+    fn fill_value(
+        &self,
+        def: &ShapeDef,
+        value: Option<&ColorValue>,
+        pointer: &str,
+    ) -> Res<(Option<String>, Option<u8>)> {
+        let Some(ColorValue::Hex(word)) = value else {
+            return self.color_of(value, pointer);
+        };
+        if board_model::normalized_hex(word).is_some() {
+            return self.color_of(value, pointer);
+        }
+        let palette = crate::commands::palette::palette_of(def);
+        if let Some((_, hex)) = palette.iter().find(|(name, _)| name == word) {
+            return Ok((hex.map(str::to_owned), None));
+        }
+        let message = if palette.is_empty() {
+            format!(
+                "{word} is not a colour, and a {} has no palette: give #rrggbb, {{\"slot\": n}} or null.",
+                def.key
+            )
+        } else {
+            format!(
+                "{word} is not a colour of the palette of a {}: give one of {}, #rrggbb, {{\"slot\": n}} or null.",
+                def.key,
+                crate::commands::palette::names()
+            )
+        };
+        Err(CommandError::new(
+            ErrorCode::InvalidValue,
+            &message,
+            pointer,
+        ))
     }
 
     /// `move` (design D7): `to` (a top-left corner, relative to the container `in` names when it
@@ -679,6 +716,14 @@ impl Editor {
         }
         if let Some(number) = spec.number {
             shape.number = Some(badge_number(number, &format!("{pointer}/number"))?);
+        }
+        if let Some(value) = &spec.fill {
+            if def.style.fill_source == board_model::FillSource::Kind {
+                return Err(lacks(def, "fill", pointer));
+            }
+            let (hex, slot) = self.fill_value(def, Some(value), &format!("{pointer}/fill"))?;
+            shape.fill = hex;
+            crate::document_colors::ColorField::Fill.set_reference(&mut shape, slot);
         }
         let index = self.paint_index(effective_layer(&shape));
         let corner = match container {
