@@ -1,0 +1,299 @@
+{
+  "name": "commands",
+  "document": {
+    "shapes": [],
+    "settings": {
+      "nonOverlap": true
+    }
+  },
+  "log": [
+    {
+      "type": "command",
+      "command": {
+        "op": "create",
+        "kind": "base",
+        "label": "Acme",
+        "children": [
+          {
+            "kind": "crewBar",
+            "label": "Checkout",
+            "members": 2
+          },
+          {
+            "kind": "crewPlatform",
+            "label": "Payments",
+            "members": 3
+          }
+        ]
+      },
+      "t": 6233.300000071526
+    },
+    {
+      "type": "command",
+      "command": {
+        "op": "set",
+        "target": "Checkout",
+        "label": "Orders",
+        "kind": "crewGovernance"
+      },
+      "t": 6269.600000023842
+    },
+    {
+      "type": "command",
+      "command": {
+        "op": "move",
+        "target": "Acme",
+        "by": {
+          "dx": 120,
+          "dy": 40
+        }
+      },
+      "t": 6291.899999976158
+    },
+    {
+      "type": "command",
+      "command": {
+        "op": "create",
+        "kind": "crewPlatfrom",
+        "in": "Acme"
+      },
+      "t": 6311.300000071526
+    },
+    {
+      "type": "keyDown",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 6338.899999976158
+    },
+    {
+      "type": "keyDown",
+      "key": "z",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 6364.399999976158
+    },
+    {
+      "type": "keyUp",
+      "key": "z",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 6382.700000047684
+    },
+    {
+      "type": "keyUp",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 6387
+    },
+    {
+      "type": "keyDown",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 6400.800000071526
+    },
+    {
+      "type": "keyDown",
+      "key": "Shift",
+      "mods": {
+        "shift": true,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 6405.200000047684
+    },
+    {
+      "type": "keyDown",
+      "key": "z",
+      "mods": {
+        "shift": true,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 6409
+    },
+    {
+      "type": "keyUp",
+      "key": "z",
+      "mods": {
+        "shift": true,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 6412.800000071526
+    },
+    {
+      "type": "keyUp",
+      "key": "Shift",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 6416.200000047684
+    },
+    {
+      "type": "keyUp",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 6419.700000047684
+    }
+  ],
+  "expected": {
+    "document": {
+      "shapes": [
+        {
+          "id": "base-0",
+          "kind": "base",
+          "x": 120,
+          "y": 40,
+          "w": 416,
+          "h": 400,
+          "text": "Acme"
+        },
+        {
+          "id": "crewBar-1",
+          "kind": "crewGovernance",
+          "parent": "base-0",
+          "x": 102,
+          "y": 98.57864376269052,
+          "w": 452,
+          "h": 44,
+          "text": "Orders"
+        },
+        {
+          "id": "crewPlatform-4",
+          "kind": "crewPlatform",
+          "parent": "base-0",
+          "x": 102,
+          "y": 146.57864376269052,
+          "w": 452,
+          "h": 44,
+          "text": "Payments"
+        },
+        {
+          "id": "avatar-2",
+          "kind": "avatar",
+          "parent": "crewBar-1",
+          "x": 318,
+          "y": 110.57864376269052,
+          "w": 20,
+          "h": 20,
+          "avatar": {
+            "face": "grinning-face"
+          }
+        },
+        {
+          "id": "avatar-3",
+          "kind": "avatar",
+          "parent": "crewBar-1",
+          "x": 342,
+          "y": 110.57864376269052,
+          "w": 20,
+          "h": 20,
+          "avatar": {
+            "face": "grinning-face"
+          }
+        },
+        {
+          "id": "avatar-5",
+          "kind": "avatar",
+          "parent": "crewPlatform-4",
+          "x": 318,
+          "y": 158.57864376269052,
+          "w": 20,
+          "h": 20,
+          "avatar": {
+            "face": "grinning-face"
+          }
+        },
+        {
+          "id": "avatar-6",
+          "kind": "avatar",
+          "parent": "crewPlatform-4",
+          "x": 342,
+          "y": 158.57864376269052,
+          "w": 20,
+          "h": 20,
+          "avatar": {
+            "face": "grinning-face"
+          }
+        },
+        {
+          "id": "avatar-7",
+          "kind": "avatar",
+          "parent": "crewPlatform-4",
+          "x": 294,
+          "y": 158.57864376269052,
+          "w": 20,
+          "h": 20,
+          "avatar": {
+            "face": "grinning-face"
+          }
+        }
+      ],
+      "settings": {
+        "nonOverlap": true,
+        "memberNonOverlap": true,
+        "scaleMembers": true,
+        "shadows": true,
+        "grid": false,
+        "snap": false,
+        "guides": true
+      },
+      "nextId": 8,
+      "assets": []
+    },
+    "history": {
+      "undo": 3,
+      "redo": 0
+    },
+    "selection": [],
+    "camera": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  }
+}
