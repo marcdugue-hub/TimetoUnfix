@@ -104,8 +104,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 19. The open board (agent-commands: "The open board applies commands"; undo-redo: "A command is one undo step")
 
-- [ ] 19.1 Write the failing Playwright tests in `e2e/agent-commands.spec.ts`: `The open board applies commands › A workshop board command is drawn and undone in one step` (a frame "Ideas" created by a command, a `createMany` of six Post-its with texts, the undo and redo shortcuts) and `› A page command is drawn on the board` (the page control and the board background). Run `npx playwright test e2e/agent-commands.spec.ts --project=chromium -g "workshop board|page command"`; expected failure: whatever the board does not draw yet (assertion), else commit as guards with `Red: n/a (the gateway draws every delta since agent-commands)`.
-- [ ] 19.2 Implement whatever 19.1 shows missing in the gateway (expected: nothing, or the redraw of the page after a page command). Verify the command of 19.1 and `npx playwright test e2e/agent-commands.spec.ts e2e/pages.spec.ts --project=chromium` (use the page spec files that exist).
+- [x] 19.1 Write the failing Playwright tests in `e2e/agent-commands.spec.ts`: `The open board applies commands › A workshop board command is drawn and undone in one step` (a frame "Ideas" created by a command, a `createMany` of six Post-its with texts, the undo and redo shortcuts) and `› A page command is drawn on the board` (the page control and the board background). Run `npx playwright test e2e/agent-commands.spec.ts --project=chromium -g "workshop board|page command"`; expected failure: whatever the board does not draw yet (assertion), else commit as guards with `Red: n/a (the gateway draws every delta since agent-commands)`.
+- [x] 19.2 Implement whatever 19.1 shows missing in the gateway (expected: nothing, or the redraw of the page after a page command). Verify the command of 19.1 and `npx playwright test e2e/agent-commands.spec.ts e2e/pages.spec.ts --project=chromium` (use the page spec files that exist).
 
 ## 20. Documentation and final checks
 

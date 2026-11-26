@@ -20,6 +20,7 @@ import {
 } from './helpers'
 import { command } from './helpers/agent'
 import { pictureOf, pngOf } from './helpers/images'
+import { boardBackground, pageControl } from './helpers/pages'
 
 /** The command of the scenarios: the Base "Acme" with two Crews. */
 const ACME = {
@@ -200,5 +201,50 @@ test.describe('An image is created from its bytes', () => {
 		await undo(page)
 		await expect(page.getByTestId(`shape-${id}`)).toHaveCount(0)
 		expect((await readShapes(page)).filter((s) => s.kind === 'image')).toHaveLength(0)
+	})
+})
+test.describe('The open board applies commands', () => {
+	test('A workshop board command is drawn and undone in one step', async ({ page }) => {
+		const frame = await command(page, { op: 'create', kind: 'frame', label: 'Ideas' })
+		expect(frame.ok, JSON.stringify(frame)).toBe(true)
+		const frameId = frame.created[0] as string
+		const items = ['One', 'Two', 'Three', 'Four', 'Five', 'Six'].map((text) => ({
+			kind: 'postIt',
+			text,
+		}))
+		const outcome = await command(page, {
+			op: 'createMany',
+			in: 'Ideas',
+			layout: { type: 'grid', columns: 3 },
+			items,
+		})
+		expect(outcome.ok, JSON.stringify(outcome)).toBe(true)
+		expect(outcome.created).toHaveLength(6)
+		const placed = await readShapes(page)
+		const f = placed.find((s) => s.id === frameId) as Shape
+		for (const id of outcome.created) {
+			await expect(page.getByTestId(`shape-${id}`)).toBeVisible()
+			const s = placed.find((p) => p.id === id) as Shape
+			expect(s.x >= f.x && s.y >= f.y && s.x + s.w <= f.x + f.w && s.y + s.h <= f.y + f.h).toBe(
+				true,
+			)
+		}
+		await undo(page)
+		for (const id of outcome.created) await expect(page.getByTestId(`shape-${id}`)).toHaveCount(0)
+		await expect(page.locator(`[data-part="frame"][data-shape="${frameId}"]`)).toHaveCount(1)
+		await redo(page)
+		for (const id of outcome.created) await expect(page.getByTestId(`shape-${id}`)).toBeVisible()
+		expect(await readShapes(page)).toEqual(placed)
+	})
+
+	test('A page command is drawn on the board', async ({ page }) => {
+		const outcome = await command(page, {
+			op: 'createPage',
+			name: 'Ideas',
+			background: '#fff8e1',
+		})
+		expect(outcome.ok, JSON.stringify(outcome)).toBe(true)
+		await expect(pageControl(page)).toContainText('Ideas')
+		await expect.poll(() => boardBackground(page)).toBe('#fff8e1')
 	})
 })
