@@ -131,3 +131,171 @@ fn a_size_under_the_minimum_of_the_kind_is_refused() {
     assert_eq!(error.min, Some(40.0));
     assert!(e.document().shapes.is_empty());
 }
+
+// ------------------------------------------------------------ Create puts an element inside a container
+
+/// A shape with a plain text.
+fn labelled(mut s: board_core::Shape, text: &str) -> board_core::Shape {
+    s.text = Some(text.to_owned());
+    s
+}
+
+/// True when the centre of the shape `id` lies inside the ellipse of the Base `base`.
+fn centre_in_base(e: &board_core::Editor, id: &str, base: &str) -> bool {
+    let (cx, cy) = center(e, id);
+    let b = get(e, base);
+    let (rx, ry) = (b.w / 2.0, b.h / 2.0);
+    let (dx, dy) = ((cx - b.x - rx) / rx, (cy - b.y - ry) / ry);
+    dx * dx + dy * dy <= 1.0
+}
+
+/// True when two boxes overlap.
+fn overlap(a: (f64, f64, f64, f64), b: (f64, f64, f64, f64)) -> bool {
+    a.0 < b.0 + b.2 && b.0 < a.0 + a.2 && a.1 < b.1 + b.3 && b.1 < a.1 + a.3
+}
+
+fn acme() -> board_core::Shape {
+    labelled(shape("A", "base", None, (0.0, 0.0, 416.0, 400.0)), "Acme")
+}
+
+/// Create puts an element inside a container › A Crew created in a Base is its member
+#[test]
+fn a_crew_created_in_a_base_is_its_member() {
+    let mut e = editor(vec![acme()]);
+    let o = apply(
+        &mut e,
+        r#"{"op":"create","kind":"crewPlatform","label":"Payments","in":"Acme"}"#,
+    );
+    assert!(o.ok, "{o:?}");
+    let crew = id(&o, 0);
+    assert_eq!(
+        get(&e, &crew).parent.as_ref().map(|p| p.0.as_str()),
+        Some("A")
+    );
+    assert!(centre_in_base(&e, &crew, "A"));
+}
+
+/// Create puts an element inside a container › Two Crews created in a Base do not overlap
+#[test]
+fn two_crews_created_in_a_base_do_not_overlap() {
+    let mut e = editor(vec![acme()]);
+    let first = apply(&mut e, r#"{"op":"create","kind":"crewBar","in":"Acme"}"#);
+    let second = apply(&mut e, r#"{"op":"create","kind":"crewBar","in":"Acme"}"#);
+    assert!(first.ok && second.ok, "{first:?} {second:?}");
+    let (a, b) = (id(&first, 0), id(&second, 0));
+    for crew in [&a, &b] {
+        assert_eq!(
+            get(&e, crew).parent.as_ref().map(|p| p.0.as_str()),
+            Some("A")
+        );
+    }
+    assert!(
+        !overlap(bounds(&e, &a), bounds(&e, &b)),
+        "{:?} {:?}",
+        bounds(&e, &a),
+        bounds(&e, &b)
+    );
+}
+
+/// Create puts an element inside a container › An avatar created in a Crew is its member
+#[test]
+fn an_avatar_created_in_a_crew_is_its_member() {
+    let mut e = editor(vec![
+        acme(),
+        labelled(
+            shape("PA", "crewPlatform", Some("A"), (20.0, 180.0, 376.0, 44.0)),
+            "Payments",
+        ),
+    ]);
+    let o = apply(
+        &mut e,
+        r#"{"op":"create","kind":"avatarLead","label":"Ana","in":"Acme/Payments"}"#,
+    );
+    assert!(o.ok, "{o:?}");
+    let ana = id(&o, 0);
+    assert_eq!(
+        get(&e, &ana).parent.as_ref().map(|p| p.0.as_str()),
+        Some("PA")
+    );
+    assert!(get(&e, &ana).avatar.as_ref().is_some_and(|a| a.lead));
+}
+
+/// Create puts an element inside a container › Coordinates inside a container are relative to it
+#[test]
+fn coordinates_inside_a_container_are_relative_to_it() {
+    let mut e = editor(vec![labelled(
+        shape("A", "base", None, (500.0, 0.0, 416.0, 400.0)),
+        "Acme",
+    )]);
+    let o = apply(
+        &mut e,
+        r#"{"op":"create","kind":"crewBar","in":"Acme","at":{"x":0,"y":100}}"#,
+    );
+    assert!(o.ok, "{o:?}");
+    let crew = id(&o, 0);
+    assert_eq!(pos(&e, &crew), (500.0, 100.0));
+    assert_eq!(
+        get(&e, &crew).parent.as_ref().map(|p| p.0.as_str()),
+        Some("A")
+    );
+}
+
+/// Create puts an element inside a container › Coordinates outside the container are refused
+#[test]
+fn coordinates_outside_the_container_are_refused() {
+    let mut e = editor(vec![acme()]);
+    let before = e.document().clone();
+    let o = apply(
+        &mut e,
+        r#"{"op":"create","kind":"crewBar","in":"Acme","at":{"x":2000,"y":2000}}"#,
+    );
+    assert!(!o.ok, "{o:?}");
+    let error = o.error.expect("an error");
+    assert_eq!(error.code, ErrorCode::NotInside);
+    assert_eq!(error.pointer, "/at");
+    assert_eq!(e.document(), &before);
+}
+
+/// Create puts an element inside a container › A Base created in a Base is a marker
+#[test]
+fn a_base_created_in_a_base_is_a_marker() {
+    let mut e = editor(vec![acme()]);
+    let o = apply(
+        &mut e,
+        r#"{"op":"create","kind":"base","label":"Mobile","in":"Acme"}"#,
+    );
+    assert!(o.ok, "{o:?}");
+    let mobile = id(&o, 0);
+    let (_, _, w, h) = bounds(&e, &mobile);
+    assert_eq!((w, h), (64.0, 64.0));
+    assert_eq!(
+        get(&e, &mobile).parent.as_ref().map(|p| p.0.as_str()),
+        Some("A")
+    );
+}
+
+/// A failed command changes nothing and says why › A Crew in a Post-it is refused
+#[test]
+fn a_crew_in_a_post_it_is_refused() {
+    let mut e = editor(vec![labelled(
+        shape("P", "postIt", None, (0.0, 0.0, 200.0, 200.0)),
+        "Ideas",
+    )]);
+    let before = e.document().clone();
+    let o = apply(&mut e, r#"{"op":"create","kind":"crewBar","in":"Ideas"}"#);
+    assert!(!o.ok, "{o:?}");
+    let error = o.error.expect("an error");
+    assert_eq!(error.code, ErrorCode::NotAContainer);
+    assert_eq!(error.pointer, "/in");
+    assert!(
+        error.message.contains("Post-it") || error.message.contains("postIt"),
+        "{}",
+        error.message
+    );
+    assert!(
+        error.message.contains("contains nothing"),
+        "{}",
+        error.message
+    );
+    assert_eq!(e.document(), &before);
+}
