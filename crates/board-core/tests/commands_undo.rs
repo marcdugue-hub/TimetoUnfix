@@ -191,3 +191,97 @@ fn undo_of_a_delete_gives_back_the_tree() {
         "ids, parents and places in the paint order"
     );
 }
+
+// ------------------------------------------------------------ texts that no page measured (design D15)
+
+/// Ten long lines.
+fn ten_lines() -> String {
+    (1..=10)
+        .map(|i| format!("Line {i} of a long note that wraps in the box of a Post-it"))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Applies a command the schema accepts and returns the whole delta.
+fn command_delta(e: &mut Editor, json: &str) -> board_core::Delta {
+    assert!(common::commands::schema_errors(json).is_empty(), "{json}");
+    let command = common::commands::parse(json).expect("a command");
+    e.handle(board_core::Input::Command {
+        command: Box::new(command),
+        t: 0.0,
+    })
+}
+
+fn fitted(e: &mut Editor, id: &str, height: f64) -> board_core::Delta {
+    e.handle(board_core::Input::TextFitted {
+        heights: vec![board_core::input::TextHeight {
+            id: board_core::ShapeId::new(id),
+            min_height: height,
+        }],
+        t: 0.0,
+    })
+}
+
+/// A text that no page measured is laid out by the page › A long text set by a command grows the
+/// Post-it in the same step (core side: the growth is amended into the step of the command)
+#[test]
+fn a_text_fitted_after_a_command_is_part_of_its_step() {
+    let mut e = editor(vec![labelled(
+        shape("P", "postIt", None, (0.0, 0.0, 200.0, 200.0)),
+        "Short",
+    )]);
+    let before = get(&e, "P").clone();
+    let json = serde_json::json!({"op": "set", "target": "P", "text": ten_lines()}).to_string();
+    let delta = command_delta(&mut e, &json);
+    assert!(
+        delta.command.as_ref().is_some_and(|o| o.ok),
+        "{:?}",
+        delta.command
+    );
+    assert_eq!(delta.fit, vec![board_core::ShapeId::new("P")]);
+    fitted(&mut e, "P", 420.0);
+    assert_eq!(get(&e, "P").h, 420.0);
+    assert_eq!(
+        e.undo_count(),
+        1,
+        "the growth is part of the step of the command"
+    );
+    undo(&mut e);
+    assert_eq!(get(&e, "P"), &before, "the former text and height");
+}
+
+/// A text that no page measured is laid out by the page › A file written without the page opens
+/// with its Post-it grown (core side: no step, not modified)
+#[test]
+fn a_text_fitted_after_an_open_is_no_step() {
+    let mut e = Editor::new();
+    let delta = e.open(
+        board_core::Document {
+            shapes: vec![labelled(
+                shape("P", "postIt", None, (0.0, 0.0, 200.0, 200.0)),
+                &ten_lines(),
+            )],
+            ..board_core::Document::default()
+        },
+        std::collections::BTreeMap::new(),
+    );
+    assert_eq!(delta.fit, vec![board_core::ShapeId::new("P")]);
+    fitted(&mut e, "P", 420.0);
+    assert_eq!(get(&e, "P").h, 420.0);
+    assert!(!e.can_undo(), "no step");
+    assert!(!e.modified(), "not modified");
+}
+
+/// A text that no page measured is laid out by the page › the growth never lowers a height
+#[test]
+fn a_text_fitted_never_shrinks() {
+    let mut e = editor(vec![labelled(
+        shape("P", "postIt", None, (0.0, 0.0, 200.0, 300.0)),
+        "Short",
+    )]);
+    let json = serde_json::json!({"op": "set", "target": "P", "text": "Two\nlines"}).to_string();
+    let delta = command_delta(&mut e, &json);
+    assert_eq!(delta.fit, vec![board_core::ShapeId::new("P")]);
+    fitted(&mut e, "P", 50.0);
+    assert_eq!(get(&e, "P").h, 300.0);
+}

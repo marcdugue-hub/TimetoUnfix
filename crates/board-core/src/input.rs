@@ -643,4 +643,9 @@ pub enum Input {
         command: Box<crate::commands::Command>,
         t: f64,
     },
+    /// The heights the page measured for the texts a delta listed in `fit` (change
+    /// `agent-commands`, design D15): each listed shape grows to at least its height, in the step
+    /// of the command that set its text, or with no step after an open.
+    #[serde(rename_all = "camelCase")]
+    TextFitted { heights: Vec<TextHeight>, t: f64 },
 }

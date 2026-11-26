@@ -330,4 +330,10 @@ pub struct Delta {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub command: Option<crate::commands::CommandOutcome>,
+    /// The Post-its and free texts whose text a command or an open set with no page to measure it
+    /// (change `agent-commands`, design D15): the page measures each one and answers
+    /// `Input::TextFitted`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub fit: Vec<ShapeId>,
 }

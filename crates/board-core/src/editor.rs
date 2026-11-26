@@ -801,6 +801,7 @@ impl Editor {
             Input::Arrange { command, .. } => self.arrange(command),
             Input::ContextPress { x, y, .. } => self.context_press(pt(x, y)),
             Input::Command { command, .. } => self.run_command(*command),
+            Input::TextFitted { .. } => todo!(),
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
         let delta = self.take_delta();
@@ -1045,6 +1046,7 @@ impl Editor {
             exportable: self.exportable(),
             text_sizes: self.doc.settings.text_sizes,
             command: self.command_outcome.take(),
+            fit: Vec::new(),
         }
     }
 
