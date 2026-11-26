@@ -101,6 +101,19 @@ pub struct LegendRows {
     pub rows: Vec<LegendRow>,
 }
 
+/// The vocabulary of the command language (change `agent-commands`, design D13).
+#[derive(Debug, Clone, PartialEq, Serialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct KindList {
+    pub kinds: Vec<board_core::commands::kinds::KindInfo>,
+}
+
+/// The kinds of the definitions table as the command language lists them (design D13).
+#[wasm_bindgen]
+pub fn kinds() -> Result<Ts<KindList>, JsError> {
+    Ok(KindList { kinds: Vec::new() }.into_ts()?)
+}
+
 /// The structure of a text string (rich-post-it, design D2). Reading never fails: every string is
 /// a text. The page never parses the format, it asks here.
 #[wasm_bindgen]
