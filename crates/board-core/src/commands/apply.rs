@@ -9,14 +9,17 @@ use crate::commands::place::free_centre;
 use crate::commands::target::{candidate, path, resolve};
 use crate::commands::{
     Candidate, ChildSpec, ColorValue, Command, CommandError, CommandOutcome, ErrorCode, FontSize,
-    MAX_SIDE, MemberSpec, Members, Picture, Point, SlotRef, TextFormat, creatable,
+    MAX_SIDE, MemberSpec, Members, Offset, Picture, Point, SlotRef, TextFormat, creatable,
 };
+use crate::geometry::TranslateClamp;
 use crate::geometry::{Pt, pt};
 use crate::guides;
 use crate::history::{Entry, Op};
 use crate::ids::issue_id;
 use crate::input::Input;
-use crate::membership::{closure, contains, descendants_of, effective_layer, is_base, parent_for};
+use crate::membership::{
+    carried_by, closure, contains, descendants_of, effective_layer, is_base, parent_for,
+};
 use crate::placement::{fit_longer_side, place};
 
 /// The space between the content of the page and an element created with no place (design D4).
@@ -63,6 +66,12 @@ impl Editor {
             }
             set @ Command::Set { .. } => self.command_set(set),
             Command::Delete { target } => self.command_delete(&target),
+            Command::Move {
+                target,
+                to,
+                by,
+                inside,
+            } => self.command_move(&target, to, by, inside.as_deref()),
             _ => Err(CommandError::new(
                 ErrorCode::InvalidCommand,
                 "This operation is not available.",
@@ -333,6 +342,76 @@ impl Editor {
         }
     }
 
+    /// `move` (design D7): `to` (a top-left corner, relative to the container `in` names when it
+    /// is given), `by` (an offset), or `in` alone (a place in that container, as a created element
+    /// takes). The target moves as one drag moves it.
+    fn command_move(
+        &mut self,
+        target: &str,
+        to: Option<Point>,
+        by: Option<Offset>,
+        inside: Option<&str>,
+    ) -> Res<Vec<ShapeId>> {
+        let id = resolve(&self.doc, target, "/target")?;
+        if by.is_some() && (to.is_some() || inside.is_some()) {
+            return Err(CommandError::new(
+                ErrorCode::InvalidValue,
+                "by is an offset: give it alone, or give to and in instead.",
+                "/by",
+            ));
+        }
+        let shape = self.doc.find(&id).cloned().expect("a resolved id");
+        let container = self.command_container(inside, "/in")?;
+        let offset = match (to, by, &container) {
+            (_, Some(Offset { dx, dy }), _) => pt(dx, dy),
+            (Some(Point { x, y }), None, None) => pt(x - shape.x, y - shape.y),
+            (at, None, Some(c)) => {
+                if *c == id || descendants_of(&self.doc, &id).any(|d| &d.id == c) {
+                    return Err(CommandError::new(
+                        ErrorCode::InvalidValue,
+                        "An element cannot move into itself or into an element it holds.",
+                        "/in",
+                    ));
+                }
+                let index = self.doc.shapes.iter().position(|s| s.id == id).unwrap_or(0);
+                let moving: Vec<ShapeId> = carried_by(&self.doc, &BTreeSet::from([id.clone()]))
+                    .into_iter()
+                    .collect();
+                let corner = self.corner_in(&shape, c, at, index, "", &moving)?;
+                pt(corner.x - shape.x, corner.y - shape.y)
+            }
+            (None, None, None) => {
+                return Err(CommandError::new(
+                    ErrorCode::InvalidValue,
+                    "move needs to, by or in.",
+                    "",
+                ));
+            }
+        };
+        // A place in a container is taken as a created element takes it; a move by an offset or to
+        // a point stops at the contact of another Base as a drag does.
+        self.translate_target(&id, offset, container.is_none());
+        Ok(Vec::new())
+    }
+
+    /// Moves `id` by `offset` as a drag of it alone does (design D7): what it carries moves with
+    /// it, the Crews and Forums it leaves stay, a Base stops at contact while the non-overlap rule
+    /// is on (`clamp`), and the parents are computed again as at a drop. No magnet, no guides.
+    fn translate_target(&mut self, id: &ShapeId, offset: Pt, clamp: bool) {
+        let selection = std::mem::replace(&mut self.selection, vec![id.clone()]);
+        let mut t = self.start_translating(pt(0.0, 0.0));
+        self.selection = selection;
+        let next = if clamp && self.doc.settings.non_overlap {
+            TranslateClamp::new(self.clamp_parts(&t.moving)).clamp(pt(0.0, 0.0), offset)
+        } else {
+            offset
+        };
+        t.accepted = next;
+        self.apply_offset(&t);
+        self.settle_connectors();
+        self.reparent_after_move(&t);
+    }
+
     /// `delete` (design D7): the target, everything it holds at every depth and the connectors
     /// attached to them, the groups normalised, as the Delete key does.
     fn command_delete(&mut self, target: &str) -> Res<Vec<ShapeId>> {
@@ -460,7 +539,7 @@ impl Editor {
         }
         let index = self.paint_index(effective_layer(&shape));
         let corner = match container {
-            Some(container) => self.corner_inside(&shape, container, spec.at, index, pointer)?,
+            Some(container) => self.corner_in(&shape, container, spec.at, index, pointer, &[])?,
             None => self.corner_top_level(&shape, spec.at),
         };
         (shape.x, shape.y) = (corner.x, corner.y);
@@ -558,19 +637,20 @@ impl Editor {
 
     /// The top-left corner of an element inside `container` (design D4): `at` relative to the
     /// container, which must then hold the element, or the first free place of its family.
-    fn corner_inside(
+    fn corner_in(
         &self,
         shape: &Shape,
         container: &ShapeId,
         at: Option<Point>,
         index: usize,
         pointer: &str,
+        skip: &[ShapeId],
     ) -> Res<Pt> {
         let c = self.doc.find(container).expect("a resolved container");
         let (w, h) = (shape.w, shape.h);
         let Some(Point { x, y }) = at else {
             let family = definition(&shape.kind).map(|d| d.family);
-            let centre = free_centre(&self.doc, c, family, (w, h), index, &[]);
+            let centre = free_centre(&self.doc, c, family, (w, h), index, skip);
             return Ok(pt(centre.x - w / 2.0, centre.y - h / 2.0));
         };
         let corner = pt(c.x + x, c.y + y);

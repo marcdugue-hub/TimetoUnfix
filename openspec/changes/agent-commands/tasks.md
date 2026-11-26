@@ -56,8 +56,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 11. Move (agent-commands: "Move moves an element as a drag does")
 
-- [ ] 11.1 Write the failing Rust tests in a new `crates/board-core/tests/commands_edit.rs`: `a_base_moves_with_its_members`, `a_moved_base_stops_at_contact` (same box as a drag of the same offset through `Input`s), `a_crew_moves_into_another_base`; in `crates/board-core/tests/commands_undo.rs`: `undo_of_a_move_gives_back_the_members`. Stub: `Move` dispatched to `todo!()`. Run `cargo test -p board-core --test commands_edit --test commands_undo move`; expected failure: the panic of `todo!()`.
-- [ ] 11.2 Implement design D7 for `move` (`to`, `by`, `in`, `carried_by`, `left_behind`, `TranslateClamp`, parents recomputed). Verify the command of 11.1 and `cargo test -p board-core --test nesting --test placement`.
+- [x] 11.1 Write the failing Rust tests in a new `crates/board-core/tests/commands_edit.rs`: `a_base_moves_with_its_members`, `a_moved_base_stops_at_contact` (same box as a drag of the same offset through `Input`s), `a_crew_moves_into_another_base`; in `crates/board-core/tests/commands_undo.rs`: `undo_of_a_move_gives_back_the_members`. Stub: `Move` dispatched to `todo!()`. Run `cargo test -p board-core --test commands_edit --test commands_undo move`; expected failure: the panic of `todo!()`.
+- [x] 11.2 Implement design D7 for `move` (`to`, `by`, `in`, `carried_by`, `left_behind`, `TranslateClamp`, parents recomputed). Verify the command of 11.1 and `cargo test -p board-core --test nesting --test placement`.
 
 ## 12. Resize (agent-commands: "Resize gives an element a size")
 
