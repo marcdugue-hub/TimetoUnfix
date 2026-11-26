@@ -687,6 +687,9 @@ impl Editor {
         container: Option<&ShapeId>,
     ) -> Res<ShapeId> {
         let def = creatable_def(&spec.kind, pointer)?;
+        if def.primitive == board_model::Primitive::Connector {
+            todo!()
+        }
         let kind = KindId::new(&spec.kind);
         self.check_unique(def, pointer)?;
         check_fields(def, spec, pointer)?;

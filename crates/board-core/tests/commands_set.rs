@@ -224,3 +224,37 @@ fn a_style_member_on_a_crew_is_refused() {
     assert_eq!(error.pointer, "/dash");
     assert_eq!(e.document(), &before);
 }
+
+/// Set changes an element › A connector takes its style and its label
+#[test]
+fn a_connector_takes_its_style_and_its_label() {
+    let mut e = editor(vec![
+        rect("R1", 0.0, 0.0),
+        rect("R2", 400.0, 0.0),
+        elbow(
+            "K",
+            on("R1", board_core::Anchor::Right),
+            on("R2", board_core::Anchor::Left),
+        ),
+    ]);
+    let ends = {
+        let k = connector_of(&e, "K");
+        (k.from.clone(), k.to.clone())
+    };
+    let o = apply(
+        &mut e,
+        r#"{"op":"set","target":"K","label":"pays","route":"straight","startHead":"circle","endHead":"triangle","dash":"dotted"}"#,
+    );
+    assert!(o.ok, "{o:?}");
+    assert_eq!(plain(&e, "K"), "pays");
+    let k = connector_of(&e, "K");
+    assert_eq!(k.route, board_core::Route::Straight);
+    assert_eq!(k.start_head, Some(board_model::Head::Circle));
+    assert_eq!(k.end_head, Some(board_model::Head::Triangle));
+    assert_eq!(get(&e, "K").dash, Some(board_model::Dash::Dotted));
+    assert_eq!(
+        (k.from.shape, k.from.anchor, k.to.shape, k.to.anchor),
+        (ends.0.shape, ends.0.anchor, ends.1.shape, ends.1.anchor),
+        "its ends are unchanged"
+    );
+}
