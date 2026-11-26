@@ -194,3 +194,29 @@ The project rule wants every scenario verified through the UI with real gestures
 ## Migration Plan
 
 No file format change: commands write the fields that gestures already write; the format version stays 1. No migration. The decision record `docs/decisions/NNNN-agent-commands.md` (next free number) is written during apply, with its row in `docs/decisions/README.md`.
+
+## Choices made during apply
+
+Recorded here because nobody could be asked during the run (the simplest reading of the brief):
+
+- **D1, the serde shape.** `Command::Create(CreateSpec)` is a newtype variant of the internally
+  tagged enum; the four other operations are struct variants. A child of `children` is its own
+  type `ChildSpec` (the members of `CreateSpec` but `in`), so that `in` on a child is refused by
+  the parser and by the schema alike. `Input::Command` boxes the command (clippy's size rule).
+- **D4.** `created` is read from the two shape lists in paint order, which puts the parents first
+  for every kind the vocabulary creates (a parent always comes earlier in the paint order).
+- **D7, move.** A move by `to` or `by` stops a Base at contact by the non-overlap clamp in one
+  segment (a drag reaches the same contact through its pointer steps; the two agree within the
+  precision of the bisection). A move with `in` takes a place in the container as `create` does and
+  is not clamped: it is a placement, not a drag.
+- **D7, set.** A `set` member the kind does not have is `invalidValue` (a label on a kind with no
+  text, a fill on a kind whose fill is its own). The figure of a kind change is the variant of its
+  `Primitive`.
+- **D13.** `parents` lists every non-legacy container, the kind itself included when it contains.
+  `members` also names `children` and `members` for a container, and `card` and `language` for the
+  kind with a banner strip (the official card).
+- **D14.** The gateway method is `applyCommand`: `BoardGateway.command` already relays the menu
+  commands of the desktop shell. The hook method keeps the name `command`.
+- **D15.** At an open every page is listed in session state; a delta lists only the shapes of the
+  current page (the page can only measure what it draws), so the shapes of another page are listed
+  when it is entered.
