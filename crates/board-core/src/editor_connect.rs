@@ -257,6 +257,26 @@ impl Editor {
     /// The new connector of a drawing, on top of the free stack, its start on the anchor of the
     /// source and its end free at the anchor until the first move places it.
     fn create_connector(&mut self, source: ShapeId, anchor: Anchor) -> ShapeId {
+        self.insert_connector(
+            End {
+                x: 0.0,
+                y: 0.0,
+                shape: Some(source),
+                anchor: Some(anchor),
+            },
+            End {
+                x: 0.0,
+                y: 0.0,
+                shape: None,
+                anchor: None,
+            },
+        )
+    }
+
+    /// A new elbow connector between two ends, on top of the free stack, with no entry: the
+    /// construction shared by the gesture and the command language (change
+    /// `agent-commands-board`, design D6). Its route is computed when the connectors settle.
+    pub(super) fn insert_connector(&mut self, from: End, to: End) -> ShapeId {
         let kind = KindId::new("connector");
         let def = definition(&kind).expect("the table holds the connector");
         let id = issue_id(&mut self.doc, &kind);
@@ -264,18 +284,8 @@ impl Editor {
         shape.w = 0.0;
         shape.h = 0.0;
         shape.connector = Some(Connector {
-            from: End {
-                x: 0.0,
-                y: 0.0,
-                shape: Some(source),
-                anchor: Some(anchor),
-            },
-            to: End {
-                x: 0.0,
-                y: 0.0,
-                shape: None,
-                anchor: None,
-            },
+            from,
+            to,
             route: Route::Elbow,
             points: Vec::new(),
             start_head: None,

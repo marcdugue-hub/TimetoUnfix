@@ -49,21 +49,9 @@ impl Editor {
         }
         let mut ops = Vec::new();
         for before in targets {
-            let mut after = before.clone();
-            apply(&mut after, &change, slot);
-            if matches!(change, ConnectorStyleChange::Route(_))
-                && let Some(next) = settled(&self.doc.shapes, &after)
-            {
-                after = next;
+            if let Some(after) = self.connector_style_of(&before.id, &change, slot) {
+                ops.push(Op::Modify { before, after });
             }
-            if after == before {
-                continue;
-            }
-            if let Some(slot) = self.doc.find_mut(&after.id) {
-                *slot = after.clone();
-            }
-            self.dirty.insert(after.id.clone());
-            ops.push(Op::Modify { before, after });
         }
         if !ops.is_empty() {
             self.history.record(Entry { ops });
@@ -72,6 +60,36 @@ impl Editor {
 }
 
 /// `value`, or none when it is the default.
+impl Editor {
+    /// One choice of the connector style bar applied to the connector `id` with no entry, its
+    /// route settled after a change of route: the body of the bar for one connector, shared with
+    /// the command language (change `agent-commands-board`, design D5). The connector after the
+    /// change, or none when nothing changed.
+    pub(super) fn connector_style_of(
+        &mut self,
+        id: &board_model::ShapeId,
+        change: &ConnectorStyleChange,
+        slot: Option<u8>,
+    ) -> Option<Shape> {
+        let before = self.doc.find(id).filter(|s| s.connector.is_some())?.clone();
+        let mut after = before.clone();
+        apply(&mut after, change, slot);
+        if matches!(change, ConnectorStyleChange::Route(_))
+            && let Some(next) = settled(&self.doc.shapes, &after)
+        {
+            after = next;
+        }
+        if after == before {
+            return None;
+        }
+        if let Some(slot) = self.doc.find_mut(&after.id) {
+            *slot = after.clone();
+        }
+        self.dirty.insert(after.id.clone());
+        Some(after)
+    }
+}
+
 fn unless_default<T: PartialEq>(value: T, default: T) -> Option<T> {
     (value != default).then_some(value)
 }
