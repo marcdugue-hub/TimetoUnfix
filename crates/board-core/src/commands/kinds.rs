@@ -1,7 +1,7 @@
 //! `kinds` (change `agent-commands`, design D13): the vocabulary of the command language, read
 //! from the table of definitions so that a new row is listed with no other change.
 
-use board_model::{Definitions, ShapeDef};
+use board_model::{Definitions, FillSource, Primitive, ShapeDef};
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "ts")]
 use tsify::Tsify;
@@ -95,9 +95,47 @@ pub fn kinds() -> Vec<KindInfo> {
         .collect()
 }
 
-/// The members of `create` that only some kinds have, read from the parts of the definition.
+/// The members of `create` and `set` that only some kinds have, read from the parts of the
+/// definition (change `agent-commands-board`, design D15): the text, the fill source, the
+/// pictogram, the style of a free shape, the connector, the frame, the picture, the avatar, the
+/// number, the marker, the containers.
 fn members(d: &ShapeDef) -> Vec<String> {
     let mut out: Vec<&str> = Vec::new();
+    let connector = d.primitive == Primitive::Connector;
+    if d.text.is_some() || connector || d.frame.is_some() {
+        out.extend(["label", "text", "format"]);
+    }
+    if d.text.is_some() {
+        out.extend(["textColor", "fontSize"]);
+    }
+    if d.text.is_some_and(|t| t.auto_font.is_some()) {
+        out.push("fit");
+    }
+    if d.style.fill_source != FillSource::Kind {
+        out.push("fill");
+    }
+    if d.icon.is_some() {
+        out.push("iconFill");
+    }
+    if let Some(draw) = d.draw {
+        out.extend(["stroke", "noFill", "strokeWidth", "dash"]);
+        if draw.corner_radius {
+            out.push("radius");
+        }
+    }
+    if connector {
+        out.extend([
+            "from",
+            "to",
+            "fromAnchor",
+            "toAnchor",
+            "route",
+            "startHead",
+            "endHead",
+            "stroke",
+            "dash",
+        ]);
+    }
     if d.avatar.is_some() {
         out.extend(["lead", "face"]);
     }
@@ -111,6 +149,8 @@ fn members(d: &ShapeDef) -> Vec<String> {
         // A kind with a banner strip shows an official card, which the page resolves.
         if image.strip > 0.0 {
             out.extend(["card", "language"]);
+        } else {
+            out.push("image");
         }
         out.push("picture");
     }

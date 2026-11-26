@@ -21,27 +21,15 @@ pub use outcome::{Candidate, CommandError, CommandOutcome, ErrorCode};
 
 use std::collections::BTreeMap;
 
-use board_model::{Anchor, Dash, Family, FrameRatio, Head, Route, ShapeDef, Transition};
+use board_model::{Anchor, Dash, FrameRatio, Head, Route, ShapeDef, Transition};
 
 /// The largest width or height a command may give, in document units (design D6).
 pub const MAX_SIDE: f64 = 20_000.0;
 
-/// True when `create` accepts the kind in this version (design D13): not legacy, and of the unFIX
-/// families, or a kind whose size is automatic (the legend) or that shows a picture (the card, the
-/// image). The rule reads the family and the parts of the definition, never the key.
+/// True when `create` accepts the kind (change `agent-commands-board`, design D2): every kind that
+/// is not legacy.
 pub fn creatable(def: &ShapeDef) -> bool {
     !def.legacy
-        && (matches!(
-            def.family,
-            Family::Base
-                | Family::Turf
-                | Family::Crew
-                | Family::Forum
-                | Family::Person
-                | Family::Annotation
-                | Family::Teaming
-        ) || def.layout.is_some()
-            || def.image.is_some())
 }
 
 /// The JSON Schema of the commands (design D9): hand-written, checked by the tests against every
