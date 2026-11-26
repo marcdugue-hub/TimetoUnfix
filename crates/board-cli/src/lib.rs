@@ -484,7 +484,8 @@ fn describe(args: &Args, io: &mut Io) -> i32 {
         io.json(&value);
         OK
     } else {
-        todo!("the text form of describe")
+        let _ = io.stdout.write_all(editor.describe_text().as_bytes());
+        OK
     }
 }
 

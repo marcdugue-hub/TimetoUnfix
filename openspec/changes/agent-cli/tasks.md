@@ -53,8 +53,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 10. Describe (agent-cli: "Describe prints the document and its warnings")
 
-- [ ] 10.1 Write the failing Rust tests in a new `crates/board-cli/tests/describe.rs`: `describe_prints_the_text_form` (the page line, the Base, the Crew indented by two spaces, bytes unchanged), `describe_prints_the_warnings` (a Crew with no parent: one `orphan` in the text and in the JSON). Run `bash scripts/cargo.sh test -p board-cli --test describe`; expected failure: the `todo!()` of the text form of 4.2 (exit 101).
-- [ ] 10.2 Implement the text form of `describe` (design D10). Verify the command of 10.1.
+- [x] 10.1 Write the failing Rust tests in a new `crates/board-cli/tests/describe.rs`: `describe_prints_the_text_form` (the page line, the Base, the Crew indented by two spaces, bytes unchanged), `describe_prints_the_warnings` (a Crew with no parent: one `orphan` in the text and in the JSON). Run `bash scripts/cargo.sh test -p board-cli --test describe`; expected failure: the `todo!()` of the text form of 4.2 (exit 101).
+- [x] 10.2 Implement the text form of `describe` (design D10). Verify the command of 10.1.
 
 ## 11. Kinds and schema (agent-cli: "Kinds and schema print the vocabulary and the language")
 
