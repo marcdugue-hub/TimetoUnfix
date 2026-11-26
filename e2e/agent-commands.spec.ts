@@ -1,12 +1,14 @@
 import { expect, test } from '@playwright/test'
 import type { Shape } from '../src/core-pkg/board'
 import {
+	buildTtufx,
 	cardPicture,
 	editingId,
 	eventLog,
 	expectDrawnAsDocument,
 	officialPixels,
 	openEditor,
+	openFile,
 	pixelsOfShape,
 	postIt,
 	readDocument,
@@ -145,5 +147,40 @@ test.describe('The board resolves the official cards of a command', () => {
 		expect(outcome.error?.candidates?.map((c) => c.id)).toContain('001-value-stream-crew.png')
 		expect(await readDocument(page)).toEqual(before)
 		expect(await eventLog(page)).toEqual(log)
+	})
+})
+
+test.describe('A text that no page measured is laid out by the page', () => {
+	/** Ten lines of text, each long enough to wrap in a Post-it at the smallest font. */
+	const TEN_LINES = Array.from(
+		{ length: 10 },
+		(_, i) =>
+			`Line ${i + 1} of a note written without the page, long enough to wrap several times in the box of a Post-it`,
+	).join('\n')
+
+	test('A file written without the page opens with its Post-it grown', async ({ page }) => {
+		const bytes = buildTtufx({
+			document: {
+				shapes: [{ id: 'P', kind: 'postIt', x: 100, y: 100, w: 200, h: 200, text: TEN_LINES }],
+			},
+		})
+		const opened = await openFile(page, bytes)
+		await expect.poll(async () => (await readShapes(opened))[0]?.h ?? 0).toBeGreaterThan(200)
+		expect(await readHistory(opened)).toEqual({ undo: 0, redo: 0 })
+		expect(await opened.title()).toBe(CLEAR)
+	})
+
+	test('A long text set by a command grows the Post-it in the same step', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200, 'Short')] })
+		const before = (await readShapes(page))[0] as Shape
+		const outcome = await command(page, { op: 'set', target: 'P', text: TEN_LINES })
+		expect(outcome.ok, JSON.stringify(outcome)).toBe(true)
+		const grown = (await readShapes(page))[0] as Shape
+		expect(grown.h).toBeGreaterThan(200)
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		const back = (await readShapes(page))[0] as Shape
+		expect(back.text).toBe(before.text)
+		expect(back.h).toBe(before.h)
 	})
 })
