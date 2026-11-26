@@ -1,0 +1,16 @@
+[package]
+name = "board-io"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The glue between the editor (board-core) and the codec (board-file) that the shells share: the binding of the page and the command line."
+
+[lints]
+workspace = true
+
+[dependencies]
+board-core = { path = "../board-core" }
+board-file = { path = "../board-file" }
+board-model = { path = "../board-model" }

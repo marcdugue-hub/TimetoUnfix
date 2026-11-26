@@ -74,6 +74,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "board-cli"
+version = "0.0.0"
+dependencies = [
+ "board-core",
+ "board-file",
+ "board-io",
+ "board-model",
+ "jsonschema",
+ "serde",
+ "serde_json",
+ "zip",
+]
+
+[[package]]
 name = "board-core"
 version = "0.0.0"
 dependencies = [
@@ -97,6 +111,15 @@ dependencies = [
  "serde_json",
  "sha2",
  "zip",
+]
+
+[[package]]
+name = "board-io"
+version = "0.0.0"
+dependencies = [
+ "board-core",
+ "board-file",
+ "board-model",
 ]
 
 [[package]]
