@@ -2,6 +2,8 @@
 //! result to an exit code. Arguments are parsed by hand (design D1): seven subcommands, three
 //! options and `--help`.
 
+pub mod clock;
+
 use std::io::{Read, Write};
 
 /// The run succeeded.

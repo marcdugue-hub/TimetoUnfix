@@ -165,3 +165,16 @@ pub fn base64(bytes: &[u8]) -> String {
     }
     out
 }
+
+/// The manifest of a `.ttufx` archive, read the way any other tool would.
+pub fn manifest(path: &Path) -> serde_json::Value {
+    let file = std::fs::File::open(path).expect("the archive");
+    let mut archive = zip::ZipArchive::new(file).expect("a ZIP archive");
+    let mut text = String::new();
+    std::io::Read::read_to_string(
+        &mut archive.by_name("manifest.json").expect("a manifest"),
+        &mut text,
+    )
+    .expect("the manifest");
+    serde_json::from_str(&text).expect("the manifest is JSON")
+}
