@@ -321,7 +321,21 @@ impl Editor {
                 "/text",
             ));
         }
-        if let Some(value) = label.as_ref().or(text.as_ref()) {
+        if let Some(value) = label.as_ref().or(text.as_ref())
+            && def.frame.is_some()
+        {
+            let name = super::frames_edit::frame_name(value);
+            if name.is_empty() {
+                return Err(CommandError::new(
+                    ErrorCode::InvalidValue,
+                    "The name of a frame cannot be empty.",
+                    if label.is_some() { "/label" } else { "/text" },
+                ));
+            }
+            if let Some(slot) = self.doc.find_mut(&id) {
+                slot.name = Some(name);
+            }
+        } else if let Some(value) = label.as_ref().or(text.as_ref()) {
             if def.text.is_none() {
                 return Err(lacks(
                     def,
@@ -701,6 +715,16 @@ impl Editor {
             .map(Within::Container))
     }
 
+    /// The frame of the current page that comes last in the presentation (design D8).
+    fn last_frame(&self) -> Option<&Shape> {
+        self.doc
+            .presentation
+            .iter()
+            .rev()
+            .find_map(|id| self.doc.find(id))
+            .filter(|s| definition(&s.kind).is_some_and(|d| d.frame.is_some()))
+    }
+
     /// The top-left corner of an element inside an area (design D4): `at` relative to the
     /// top-left corner of the area, its centre inside it; or the first place, row by row from the
     /// top inset by 20, on a grid of 4, whose box grown by 4 overlaps no element of the same
@@ -824,6 +848,17 @@ impl Editor {
         self.check_unique(def, pointer)?;
         check_fields(def, spec, pointer)?;
         let (mut w, mut h) = self.command_size(def, spec, pointer)?;
+        // A frame is a slide: never inside anything, its height given by the ratio (design D8).
+        if def.frame.is_some() {
+            if within.is_some() {
+                return Err(CommandError::new(
+                    ErrorCode::InvalidValue,
+                    "A frame is never inside an element: remove in.",
+                    if pointer.is_empty() { "/in" } else { pointer },
+                ));
+            }
+            h = w / self.frame_ratio();
+        }
         // A Base made inside a container, or asked as one, is a Base marker (B4,
         // `unfix/17-regles-implicites.md`).
         if let Some(marker) = def.marker
@@ -853,7 +888,14 @@ impl Editor {
         (shape.w, shape.h) = (w, h);
         shape.asset = asset;
         if let Some(text) = spec.label.as_ref().or(spec.text.as_ref()) {
-            shape.text = stored_text(text, spec.format);
+            if def.frame.is_some() {
+                let name = super::frames_edit::frame_name(text);
+                if !name.is_empty() {
+                    shape.name = Some(name);
+                }
+            } else {
+                shape.text = stored_text(text, spec.format);
+            }
         }
         if let Some(avatar) = shape.avatar.as_mut() {
             if let Some(lead) = spec.lead {
@@ -887,7 +929,10 @@ impl Editor {
                 self.corner_in(&shape, container, spec.at, index, pointer, &[])?
             }
             Some(Within::Area(area)) => self.corner_in_area(&shape, area, spec.at, pointer)?,
-            None => self.corner_top_level(&shape, spec.at),
+            None => match (def.frame, spec.at, self.last_frame()) {
+                (Some(_), None, Some(last)) => pt(last.x + last.w + BESIDE_GAP, last.y),
+                _ => self.corner_top_level(&shape, spec.at),
+            },
         };
         (shape.x, shape.y) = (corner.x, corner.y);
         if def.role.contained {

@@ -29,6 +29,11 @@ pub fn default_frame_name(shapes: &[Shape], language: Option<&str>) -> String {
     format!("{word} {n}")
 }
 
+/// A name typed for a frame: trimmed and cut at 80 characters (design D7); empty keeps the former.
+pub(super) fn frame_name(raw: &str) -> String {
+    raw.trim().chars().take(MAX_FRAME_NAME).collect()
+}
+
 impl Editor {
     /// The width over height of every frame: the frame ratio of the document.
     pub(super) fn frame_ratio(&self) -> f64 {
@@ -163,7 +168,7 @@ impl Editor {
         if !definition(&before.kind).is_some_and(|d| d.frame.is_some()) {
             return;
         }
-        let name: String = raw.trim().chars().take(MAX_FRAME_NAME).collect();
+        let name = frame_name(raw);
         if name.is_empty() || before.name.as_deref() == Some(name.as_str()) {
             return;
         }
