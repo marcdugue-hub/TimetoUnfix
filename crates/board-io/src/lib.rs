@@ -154,6 +154,13 @@ fn take_in(
     Ok(())
 }
 
+/// The standard base64 of `bytes`, with padding: the inverse of the decoder of the commands
+/// (change `agent-cli`, design D7).
+pub fn encode_base64(bytes: &[u8]) -> String {
+    let _ = bytes;
+    todo!()
+}
+
 /// Standard base64 with padding, white space ignored (design D9); none for any other text.
 fn decode_base64(text: &str) -> Option<Vec<u8>> {
     let value = |c: u8| -> Option<u32> {
