@@ -76,6 +76,9 @@ impl Editor {
         let before = self.doc.clone();
         let dirty = self.dirty.clone();
         let order_dirty = self.order_dirty;
+        // The group a `group` command made and the page a page command acted on (design D1).
+        let mut group: Option<String> = None;
+        let page: Option<String> = None;
         let result = match command {
             Command::Create(spec) => {
                 let (inside, child) = spec.split();
@@ -102,9 +105,12 @@ impl Editor {
             } => {
                 self.command_create_many(&items, layout, inside.as_deref(), next_to.as_deref(), at)
             }
-            Command::Group { .. }
-            | Command::Ungroup { .. }
-            | Command::Arrange { .. }
+            Command::Group { targets } => self.command_group(&targets).map(|id| {
+                group = Some(id);
+                Vec::new()
+            }),
+            Command::Ungroup { target } => self.command_ungroup(&target),
+            Command::Arrange { .. }
             | Command::CreatePage { .. }
             | Command::SetPage { .. }
             | Command::DuplicatePage { .. }
@@ -117,7 +123,10 @@ impl Editor {
             Ok(_) => {
                 // The derived size of the legend belongs to the step (spec `legend`).
                 self.settle_legend();
-                self.record_command(&before)
+                let mut outcome = self.record_command(&before);
+                outcome.group = group;
+                outcome.page = page;
+                outcome
             }
             Err(error) => {
                 self.doc = before;
@@ -812,6 +821,41 @@ impl Editor {
                     error
                 })?;
         }
+        Ok(Vec::new())
+    }
+
+    /// `group` (change `agent-commands-board`, design D10): the outermost units of the targets
+    /// become one group, as Group does on a selection of them; fewer than two units is refused.
+    fn command_group(&mut self, targets: &[String]) -> Res<String> {
+        let mut units = Vec::new();
+        for (k, target) in targets.iter().enumerate() {
+            let id = resolve(&self.doc, target, &format!("/targets/{k}"))?;
+            let unit = crate::groups::unit_of_outermost(&self.doc, &id);
+            if !units.contains(&unit) {
+                units.push(unit);
+            }
+        }
+        if units.len() < 2 {
+            return Err(CommandError::new(
+                ErrorCode::InvalidValue,
+                "group needs at least two elements that are not already in one group.",
+                "/targets",
+            ));
+        }
+        Ok(self.group_of(units).0)
+    }
+
+    /// `ungroup` (design D10): the outermost group of the target loses one level, as Ungroup.
+    fn command_ungroup(&mut self, target: &str) -> Res<Vec<ShapeId>> {
+        let id = resolve(&self.doc, target, "/target")?;
+        let Some(group) = crate::groups::outermost(&self.doc, &id) else {
+            return Err(CommandError::new(
+                ErrorCode::InvalidValue,
+                &format!("{target} belongs to no group: there is nothing to ungroup."),
+                "/target",
+            ));
+        };
+        self.ungroup_of(&[group]);
         Ok(Vec::new())
     }
 
