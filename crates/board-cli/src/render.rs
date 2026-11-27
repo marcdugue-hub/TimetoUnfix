@@ -435,8 +435,12 @@ pub(crate) fn display_switches(
     display: Option<&OsStr>,
     wayland: Option<&OsStr>,
 ) -> Vec<&'static str> {
-    let _ = (os, display, wayland);
-    todo!("display_switches")
+    let missing = |value: Option<&OsStr>| value.is_none_or(OsStr::is_empty);
+    if os == "linux" && missing(display) && missing(wayland) {
+        vec!["--ozone-platform=headless"]
+    } else {
+        Vec::new()
+    }
 }
 
 /// How long `ttufx` waits for the app before it stops it (design D7).
@@ -484,7 +488,14 @@ fn remove_folder(path: &Path) {
 /// for it: its status (none on a signal) and the last lines of its standard error. Its standard
 /// output is discarded.
 fn run_app(app: &AppCommand, job: &str, temp: &Path) -> Result<(Option<i32>, String), String> {
+    let display = std::env::var_os("DISPLAY");
+    let wayland = std::env::var_os("WAYLAND_DISPLAY");
     let mut child = Command::new(&app.program)
+        .args(display_switches(
+            std::env::consts::OS,
+            display.as_deref(),
+            wayland.as_deref(),
+        ))
         .args(&app.args)
         .arg(format!("--render={job}"))
         .env("TMPDIR", temp)
