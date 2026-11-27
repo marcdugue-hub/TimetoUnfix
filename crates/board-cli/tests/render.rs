@@ -287,3 +287,30 @@ fn nothing_to_draw_is_refused() {
     let dir = document("no-slide", &[post_it("One")]);
     refused(&dir, &["--presentation"], 1, "noSlide");
 }
+
+/// Render writes its output and nothing else › An output in a missing folder is refused
+#[test]
+fn an_output_in_a_missing_folder_is_refused() {
+    let dir = document("missing-folder", &[post_it("One")]);
+    let out = run_in(
+        dir.path(),
+        &[
+            "render",
+            "plan.ttufx",
+            "--page",
+            "1",
+            "--out",
+            "nowhere/page.png",
+            "--app",
+            "nowhere",
+            "--json",
+        ],
+        None,
+    );
+    assert_eq!(out.code, 3, "{out:?}");
+    assert_eq!(out.json()["error"]["code"], "unwritableOutput", "{out:?}");
+    assert!(
+        !dir.join("nowhere").exists(),
+        "the folder nowhere was created"
+    );
+}
