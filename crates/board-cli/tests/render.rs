@@ -3,7 +3,9 @@
 
 mod common;
 
-use common::{TempDir, run_in, valid};
+use common::{TempDir, run_env, run_in, valid};
+#[cfg(unix)]
+use common::{png, standin, unbase64};
 use serde_json::{Value, json};
 
 /// A folder holding a document written by `ttufx new`, `plan.ttufx`.
@@ -313,4 +315,174 @@ fn an_output_in_a_missing_folder_is_refused() {
         !dir.join("nowhere").exists(),
         "the folder nowhere was created"
     );
+}
+
+/// Render finds the app that draws › No app is found
+#[test]
+fn no_app_is_found() {
+    let dir = document("no-app", &[post_it("One")]);
+    let out = run_env(
+        dir.path(),
+        &[
+            "render",
+            "plan.ttufx",
+            "--page",
+            "1",
+            "--out",
+            "out.png",
+            "--json",
+        ],
+        &[("TTUFX_APP", None)],
+    );
+    assert_eq!(out.code, 4, "{out:?}");
+    let json = out.json();
+    assert_eq!(json["error"]["code"], "appNotFound", "{out:?}");
+    let message = json["error"]["message"].as_str().expect("a message");
+    assert!(
+        message.contains("--app") && message.contains("TTUFX_APP"),
+        "{message}"
+    );
+    assert!(!dir.join("out.png").exists(), "out.png written");
+}
+
+/// The arguments the stand-in app in `folder` was started with, or none when it was not.
+#[cfg(unix)]
+fn calls(folder: &std::path::Path) -> Option<Vec<String>> {
+    let text = std::fs::read_to_string(folder.join("calls.txt")).ok()?;
+    Some(text.lines().map(str::to_owned).collect())
+}
+
+/// Render finds the app that draws › --app wins over TTUFX_APP
+#[cfg(unix)]
+#[test]
+fn app_wins_over_ttufx_app() {
+    let dir = document("app-wins", &[post_it("One")]);
+    let a = standin(&dir.join("a"));
+    let b = standin(&dir.join("b"));
+    let source = dir.join("tiny.png");
+    std::fs::write(&source, png(3, 2)).expect("a PNG");
+    let out_path = dir.join("out.png");
+    let env = [
+        ("TTUFX_APP", Some(b.to_str().expect("a path"))),
+        ("STANDIN_FROM", Some(source.to_str().expect("a path"))),
+        ("STANDIN_TO", Some(out_path.to_str().expect("a path"))),
+    ];
+    let out = run_env(
+        dir.path(),
+        &[
+            "render",
+            "plan.ttufx",
+            "--page",
+            "1",
+            "--out",
+            "out.png",
+            "--app",
+            a.to_str().expect("a path"),
+            "--json",
+        ],
+        &env,
+    );
+    assert_eq!(out.code, 0, "{out:?}");
+    assert!(calls(&dir.join("a")).is_some(), "--app was not started");
+    assert!(calls(&dir.join("b")).is_none(), "TTUFX_APP was started");
+    std::fs::remove_file(dir.join("a/calls.txt")).expect("the calls of a");
+    let out = run_env(
+        dir.path(),
+        &[
+            "render",
+            "plan.ttufx",
+            "--page",
+            "1",
+            "--out",
+            "out.png",
+            "--json",
+        ],
+        &env,
+    );
+    assert_eq!(out.code, 0, "{out:?}");
+    assert!(calls(&dir.join("b")).is_some(), "TTUFX_APP was not started");
+    assert!(
+        calls(&dir.join("a")).is_none(),
+        "the app of --app was started"
+    );
+}
+
+/// Render finds the app that draws › An app that fails is reported
+#[cfg(unix)]
+#[test]
+fn an_app_that_fails_is_reported() {
+    let dir = document("app-fails", &[post_it("One")]);
+    let app = standin(&dir.join("standin"));
+    let out = run_env(
+        dir.path(),
+        &[
+            "render",
+            "plan.ttufx",
+            "--page",
+            "1",
+            "--out",
+            "out.png",
+            "--app",
+            app.to_str().expect("a path"),
+            "--json",
+        ],
+        &[("STANDIN_STATUS", Some("1"))],
+    );
+    assert_eq!(out.code, 4, "{out:?}");
+    assert_eq!(out.json()["error"]["code"], "appFailed", "{out:?}");
+    assert!(!dir.join("out.png").exists(), "out.png written");
+}
+
+/// A guard of design D2: the request of the render mode names the resolved ids and absolute
+/// paths, and leaves the scale and the Background to the page unless the run sets them.
+#[cfg(unix)]
+#[test]
+fn the_request_names_resolved_ids_and_absolute_paths() {
+    let dir = document("request", &[frame("Intro"), post_it("One")]);
+    let frame_id = ids_of(&dir, "frame").remove(0);
+    let app = standin(&dir.join("standin"));
+    let request = |extra: &[&str]| -> Value {
+        let mut args = vec![
+            "render",
+            "plan.ttufx",
+            "--frame",
+            "Intro",
+            "--format",
+            "svg",
+            "--out",
+            "frame.svg",
+            "--app",
+            app.to_str().expect("a path"),
+            "--json",
+        ];
+        args.extend_from_slice(extra);
+        // The stand-in writes nothing: the run fails after the app was started, as it must.
+        let out = run_env(dir.path(), &args, &[("STANDIN_STATUS", Some("70"))]);
+        assert_eq!(out.code, 4, "{out:?}");
+        let calls = calls(&dir.join("standin")).expect("the stand-in was started");
+        let encoded = calls
+            .iter()
+            .find_map(|a| a.strip_prefix("--render="))
+            .unwrap_or_else(|| panic!("no --render= argument: {calls:?}"));
+        serde_json::from_slice(&unbase64(encoded)).expect("the request is JSON")
+    };
+    let plain = request(&[]);
+    assert_eq!(plain["version"], 1, "{plain}");
+    assert_eq!(
+        plain["file"],
+        dir.join("plan.ttufx").to_str().expect("a path"),
+        "{plain}"
+    );
+    assert_eq!(
+        plain["out"],
+        dir.join("frame.svg").to_str().expect("a path"),
+        "{plain}"
+    );
+    assert_eq!(plain["target"], json!({"frame": frame_id}), "{plain}");
+    assert_eq!(plain["format"], "svg", "{plain}");
+    assert!(plain.get("scale").is_none(), "{plain}");
+    assert!(plain.get("background").is_none(), "{plain}");
+    let set = request(&["--no-background", "--scale", "3"]);
+    assert_eq!(set["background"], false, "{set}");
+    assert_eq!(set["scale"], 3, "{set}");
 }
