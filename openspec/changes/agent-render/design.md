@@ -152,6 +152,13 @@ Through the HostAdapter and the preload: `renderJob` and `finishRender` (D5). In
 
 Additive: a new subcommand, a new launch switch, two new adapter functions. A build without the change ignores `--render=` (it is a switch) and opens a normal window; `ttufx render` with such an app would then wait for the time limit and report `appFailed` — `ttufx` and the app ship together in a package, so this happens only with a mismatched `--app`. Rollback: revert the change.
 
+## Choices made during apply
+
+- The temporary profile: Chromium writes into its profile while it shuts down, after the last code of the shell, so the profile the shell removes before `app.exit` came back. `ttufx` starts the app with a temporary folder of its own (`TMPDIR`, `TEMP`, `TMP`), in which the shell makes its profile, and removes that folder after the app ended (decision 0096, point 5).
+- The identity fixture of the Post-it in Lora is written with the `.ttufx` helpers of the tests, because the command language sets no font; the other fixtures use `ttufx new` and `ttufx apply`.
+- The scale of the job came with the presentation in PNG (its scenario renders at `--scale 1`), the Background with group 8.8.
+- The scenarios "The recorded choices are the defaults", "A render replaces its output and touches nothing else", "Desktop: a PNG too large is reported", "A render beside an open window" and "Desktop: a render does not reach the running instance" held as soon as their groups' earlier implementation existed; they were committed as guards, named so on their `Red:` lines.
+
 ## Open Questions
 
 - Whether the owner wants the scale 3 kept (D9) or the dialog's set (1, 2, 4) only. Answering changes one list.

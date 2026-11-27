@@ -57,7 +57,7 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 9. Documentation
 
-- [ ] 9.1 Document `ttufx render` in `README.md` (the command, the targets, the defaults, finding the app, development with `TTUFX_APP=<repository root>` after `npm run build && npm run build:electron`, Linux under `xvfb-run -a` or headless as found in 11.2) and the help of `render`; write the decision record `docs/decisions/0096-agent-render.md` (D1 to D12, the scale 3 doubt, what was tested on Linux) and its row in `docs/decisions/README.md`. Verify `npm run test:unit` (`scripts/old-name.test.ts`) and `npm run lint`.
+- [x] 9.1 Document `ttufx render` in `README.md` (the command, the targets, the defaults, finding the app, development with `TTUFX_APP=<repository root>` after `npm run build && npm run build:electron`, Linux under `xvfb-run -a` or headless as found in 11.2) and the help of `render`; write the decision record `docs/decisions/0096-agent-render.md` (D1 to D12, the scale 3 doubt, what was tested on Linux) and its row in `docs/decisions/README.md`. Verify `npm run test:unit` (`scripts/old-name.test.ts`) and `npm run lint`.
 
 ## 10. The app beside the binary, in a package (agent-cli: "Render finds the app that draws": "The app beside the binary is found"; desktop-packaging: "The packaged command-line tool renders with its app")
 

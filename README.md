@@ -56,15 +56,34 @@ ttufx describe plan.ttufx                         # the document as a tree, with
 ttufx kinds                                       # the kinds of elements
 ttufx schema                                      # the JSON Schema of the commands
 ttufx validate plan.ttufx                         # why a file cannot be opened, or its warnings
+ttufx render plan.ttufx --page 1 --out page.png   # draw a page, a frame, elements or the presentation with the app
 ttufx version                                     # the version of the app
 ttufx help                                        # the help; ttufx <subcommand> --help for one subcommand
 ```
 
 - `--json` on any subcommand prints exactly one JSON value on the standard output, errors included; without it the output is text and errors go to the standard error.
-- Exit codes: `0` success, `1` a command could not be applied, `2` usage error, `3` a file could not be read, decoded or written.
+- Exit codes: `0` success, `1` a command could not be applied or the target of a render cannot be drawn, `2` usage error, `3` a file could not be read, decoded or written, `4` the app that renders could not be found, started or could not render.
 - `apply` is all or nothing: the file is written once, when every command succeeded; at the first failing command it prints the results before it and the error with the index of the command, and the file stays byte for byte as it was. A file is written through a temporary file in the same folder and a rename, so a failed run never leaves a broken file.
 - An image may be given by its path, `"image": {"path": "logo.png"}`, read from the folder of the commands file (the working directory for the standard input), as well as by its base64 bytes. The official cards cannot be placed by `ttufx` in this version: place them in the app (Cards).
 - A file open in the app may be written: the app reads a file only when it opens it, so the window does not see the change until the file is opened again, and saving from that window replaces what `ttufx` wrote.
+
+### Rendering
+
+`ttufx render` lets an agent see what it built: it writes what the Export dialog of the app gives for one target, drawn by the app itself (the same text layout, the same export code).
+
+```
+ttufx render plan.ttufx --page 1 --out page.png                    # a page by its position (from 1) or its name, the whole drawing
+ttufx render plan.ttufx --frame Intro --format svg --out intro.svg  # a frame by its name or its id
+ttufx render plan.ttufx --selection-of s3,s7 --out part.png         # elements of one page, by their ids (ttufx describe)
+ttufx render plan.ttufx --presentation --format pdf --out deck.pdf  # the presentation, one page per slide
+ttufx render plan.ttufx --presentation --out slides                 # one image per slide: slides/slide-01.png, slide-02.png, ...
+```
+
+- The format is PNG unless `--format svg` or `--format pdf` says otherwise. The scale and the Background start from the choices the document records (the last export of the dialog), else x2 and on; `--scale 1|2|3|4` (PNG only) and `--no-background` replace them; the Grid follows the dialog. An existing output is replaced; the document is never written.
+- The file and the target are checked before the app starts: a missing file, an unknown page, frame or element is reported at once, with the pages and frames the document holds.
+- The app is found from `--app <path>`, else the environment variable `TTUFX_APP`, else the app this `ttufx` ships in. A path may be the executable of the app, a `.app` bundle on macOS, or a checkout of this repository: in development run `npm run build && npm run build:electron`, then `TTUFX_APP=<repository root> ttufx render ...` (or `--app .`), with the `ttufx` of `bash scripts/cargo.sh build -p board-cli` (`target/debug/ttufx`).
+- A render starts its own short-lived, hidden instance of the app (no window, no Dock icon, no taskbar entry, a temporary profile removed afterwards): it works while the app is open, even on the same file, and never touches the open windows or the recent files. A render reads the file on disk, not the unsaved state of a window.
+- On Linux the app needs a display: on a machine with none, run it under `xvfb-run -a ttufx render ...`.
 
 `ttufx` is not put on the `PATH`. It is inside the installed app:
 
