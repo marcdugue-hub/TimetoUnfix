@@ -1,6 +1,8 @@
 //! Save and open as plain Rust: the glue between the editor (`board-core`) and the codec
-//! (`board-file`). The `Board` binding calls these and converts the results for the page, so the
-//! rules are testable natively, with no browser.
+//! (`board-file`) that the shells share (change `agent-cli`, design D2). The `Board` binding
+//! (`board-wasm`, which re-exports this crate as `file`) calls these and converts the results for
+//! the page, and the command line `ttufx` (`board-cli`) calls them on files, so the rules are
+//! testable natively, with no browser.
 
 use board_core::commands::{
     ChildSpec, Command, CommandError, CommandOutcome, ErrorCode, ImageBytes, Picture,
@@ -150,6 +152,27 @@ fn take_in(
         take_in_child(editor, child, &format!("{pointer}/children/{i}"), fresh)?;
     }
     Ok(())
+}
+
+/// The standard base64 of `bytes`, with padding: the inverse of the decoder of the commands
+/// (change `agent-cli`, design D7).
+pub fn encode_base64(bytes: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for group in bytes.chunks(3) {
+        let n = group
+            .iter()
+            .enumerate()
+            .fold(0u32, |n, (i, b)| n | (u32::from(*b) << (16 - 8 * i)));
+        for i in 0..4 {
+            if i <= group.len() {
+                out.push(char::from(ALPHABET[((n >> (18 - 6 * i)) & 63) as usize]));
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
 }
 
 /// Standard base64 with padding, white space ignored (design D9); none for any other text.

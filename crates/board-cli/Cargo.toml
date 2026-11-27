@@ -1,0 +1,30 @@
+[package]
+name = "board-cli"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The command line ttufx: creates, reads and changes .ttufx files with the command language, without the app."
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "ttufx"
+path = "src/main.rs"
+
+[dependencies]
+board-core = { path = "../board-core" }
+board-file = { path = "../board-file" }
+board-model = { path = "../board-model" }
+board-io = { path = "../board-io" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+# Validates the output of `ttufx schema` and the commands of the tests (design D12). No network
+# resolver.
+jsonschema = { version = "0.63", default-features = false }
+# Tests read and rewrite archives the way any other tool would.
+zip = { version = "=9.0.5", default-features = false, features = ["deflate-flate2"] }

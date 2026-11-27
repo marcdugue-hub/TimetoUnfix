@@ -1,6 +1,6 @@
 # The Linux half of packaging (decision 0019), reusable: the one place that builds the page, the
-# core and the shell, then packages for Linux (AppImage and deb) and smoke-tests the real
-# AppImage. Called by package-smoke.yml (cheap, on main and on packaging pull requests) and by
+# core and the shell, then packages for Linux (AppImage and deb), with the command-line tool
+# `ttufx` built natively (change `agent-cli`), and smoke-tests the real AppImage. Called by package-smoke.yml (cheap, on main and on packaging pull requests) and by
 # package.yml (a release or a manual run), which reuses the `app-build` artifact on macOS and
 # Windows so that neither needs a Rust toolchain.
 name: Package (Linux)
@@ -58,8 +58,13 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
-      # No Rust here: the build comes from the job above.
+      # The page, the core and the shell come from the job above; Rust builds the command-line
+      # tool, a native binary of this system (change `agent-cli`).
       - run: npm ci
+      - uses: ./.github/actions/setup-rust
+
+      - name: Build the command-line tool
+        run: npm run build:cli
 
       - name: Download the build
         uses: actions/download-artifact@v8
@@ -87,6 +92,7 @@ jobs:
           grep -E '/LICENSES\.chromium\.html$' deb-files.txt
           grep -E '/resources/LICENSE-MIT$' deb-files.txt
           grep -E '/resources/LICENSE-APACHE$' deb-files.txt
+          grep -E '/opt/TimeToUnfix/resources/bin/ttufx$' deb-files.txt
           grep -E '/usr/share/applications/.*\.desktop$' deb-files.txt
 
       # The real artifact. No FUSE on the runner: the AppImage extracts itself and runs.
