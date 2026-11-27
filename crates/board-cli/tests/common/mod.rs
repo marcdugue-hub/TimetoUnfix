@@ -49,6 +49,71 @@ pub fn run_in(dir: &Path, args: &[&str], stdin: Option<&str>) -> Output {
     }
 }
 
+/// Runs `ttufx` with `args` in `dir`, with the environment changed by `env`: a value sets a
+/// variable, `None` removes it.
+pub fn run_env(dir: &Path, args: &[&str], env: &[(&str, Option<&str>)]) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_ttufx"));
+    command
+        .args(args)
+        .current_dir(dir)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    for (name, value) in env {
+        match value {
+            Some(value) => command.env(name, value),
+            None => command.env_remove(name),
+        };
+    }
+    let out = command.output().expect("ttufx runs");
+    Output {
+        code: out.status.code().unwrap_or(-1),
+        stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
+        stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
+    }
+}
+
+/// Decodes standard base64 with padding, written independently of the binary.
+pub fn unbase64(text: &str) -> Vec<u8> {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = Vec::new();
+    let mut n = 0u32;
+    let mut bits = 0;
+    for c in text.bytes().filter(|c| *c != b'=') {
+        let v = ALPHABET
+            .iter()
+            .position(|a| *a == c)
+            .unwrap_or_else(|| panic!("not base64: {text}"));
+        n = (n << 6) | u32::try_from(v).expect("a sextet");
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push(u8::try_from((n >> bits) & 0xff).expect("a byte"));
+        }
+    }
+    out
+}
+
+/// A stand-in for the app (Unix): a shell script `app` in `folder` that writes its arguments,
+/// one per line, to `calls.txt` beside it, copies the file `$STANDIN_FROM` to `$STANDIN_TO` when
+/// both are set, and exits with `$STANDIN_STATUS` (0 by default).
+#[cfg(unix)]
+pub fn standin(folder: &Path) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::create_dir_all(folder).expect("the folder of the stand-in");
+    let path = folder.join("app");
+    std::fs::write(
+        &path,
+        "#!/bin/sh\n\
+         printf '%s\\n' \"$@\" > \"$(dirname \"$0\")/calls.txt\"\n\
+         if [ -n \"$STANDIN_FROM\" ] && [ -n \"$STANDIN_TO\" ]; then cp \"$STANDIN_FROM\" \"$STANDIN_TO\"; fi\n\
+         exit \"${STANDIN_STATUS:-0}\"\n",
+    )
+    .expect("the stand-in");
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).expect("executable");
+    path
+}
+
 /// Runs `ttufx` with `args` in a folder of its own.
 pub fn run(args: &[&str], stdin: Option<&str>) -> Output {
     let dir = TempDir::new("run");
@@ -112,9 +177,9 @@ pub fn bytes(path: &Path) -> Vec<u8> {
     std::fs::read(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
 
-/// The seven subcommands.
-pub const SUBCOMMANDS: [&str; 7] = [
-    "new", "apply", "describe", "kinds", "schema", "validate", "version",
+/// The eight subcommands.
+pub const SUBCOMMANDS: [&str; 8] = [
+    "new", "apply", "describe", "kinds", "schema", "validate", "render", "version",
 ];
 
 /// The version written in the root `package.json`.

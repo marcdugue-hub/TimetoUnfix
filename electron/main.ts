@@ -13,6 +13,8 @@ import { installMenu, type RecentMenu, refreshMenu } from './menu'
 import { fileForPath, mimeOf } from './paths'
 import { pushRecent, readRecent, withoutRecent, writeRecent } from './recent'
 import { type HandedFile, Tokens, Windows } from './registry'
+import { RenderJobs, renderArgument } from './render'
+import { runRender } from './render-main'
 import { APP_TITLE, bringToFront, cascade, relayFullScreenLeft, titleFor } from './window'
 
 /** The build of the page (`npm run build`), next to the compiled shell: electron/dist/../../dist. */
@@ -31,9 +33,13 @@ let ready = false
 /** The files the system handed before the application was ready, each once (design D6). */
 const pending = new PendingOpens()
 
+// The render mode (change `agent-render`, design D4): a launch with `--render=<request>` is an
+// instance of its own, which takes no lock and none of the normal start below.
+const renderRequest = renderArgument(process.argv)
+
 // One instance of the application (spec `desktop-shell`, design D6): a second launch hands its
 // files to the running one and ends without a window, so that one document never gets two copies.
-const primaryInstance = app.requestSingleInstanceLock()
+const primaryInstance = renderRequest === undefined && app.requestSingleInstanceLock()
 
 // Must run before the app is ready. `standard` and `secure` give the scheme an origin and let the
 // page load the core; `supportFetchAPI` lets it `fetch` its own files. Not `bypassCSP`.
@@ -363,7 +369,9 @@ function receivePath(path: string): void {
 	void openHandedPath(path)
 }
 
-if (!primaryInstance) {
+if (renderRequest !== undefined) {
+	runRender(renderRequest, { windows, tokens, serve: serveApp, lockDown, denyPermissions })
+} else if (!primaryInstance) {
 	app.quit()
 } else {
 	lockDown()
@@ -401,7 +409,15 @@ if (!primaryInstance) {
 		app.on('activate', () => {
 			if (BrowserWindow.getAllWindows().length === 0) openWindow()
 		})
-		registerIpc({ windows, tokens, openWindow, nameWindow, refreshMenu, recordRecent })
+		registerIpc({
+			windows,
+			tokens,
+			renders: new RenderJobs<WebContents>(),
+			openWindow,
+			nameWindow,
+			refreshMenu,
+			recordRecent,
+		})
 		serveApp()
 		ready = true
 		const handed = pending.drain()

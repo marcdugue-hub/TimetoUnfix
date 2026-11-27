@@ -51,6 +51,9 @@ export function webHost(): HostAdapter {
 			document.addEventListener('fullscreenchange', change)
 			return () => document.removeEventListener('fullscreenchange', change)
 		},
+		// A browser tab is never a render window (change `agent-render`).
+		renderJob: async () => null,
+		finishRender: async () => {},
 	}
 }
 

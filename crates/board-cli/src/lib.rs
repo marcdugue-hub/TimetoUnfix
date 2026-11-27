@@ -1,8 +1,10 @@
 //! The command line `ttufx` (change `agent-cli`): its subcommands, so that `main` only maps the
-//! result to an exit code. Arguments are parsed by hand (design D1): seven subcommands, three
-//! options and `--help`.
+//! result to an exit code. Arguments are parsed by hand (design D1): eight subcommands, their
+//! options and flags, and `--help`.
 
+mod app;
 pub mod clock;
+mod render;
 
 use std::io::{Read, Write};
 use std::path::Path;
@@ -20,6 +22,9 @@ pub const COMMAND_ERROR: i32 = 1;
 pub const USAGE: i32 = 2;
 /// A file could not be read, decoded or written.
 pub const FILE_ERROR: i32 = 3;
+/// The app that renders could not be found, could not be started or failed to render (change
+/// `agent-render`).
+pub const APP_ERROR: i32 = 4;
 
 /// The help of `ttufx` (`ttufx help`, `ttufx --help`).
 pub const HELP: &str = "\
@@ -36,6 +41,8 @@ Subcommands:
   kinds                                     Print the kinds of elements of the language.
   schema                                    Print the JSON Schema of the commands.
   validate <file>                           Report why a file cannot be opened, or its warnings.
+  render <file> <target> --out <path>       Draw a page, a frame, elements or the presentation
+                                            to PNG, SVG or PDF with the app, as Export does.
   version                                   Print the version of the app.
   help                                      Print this help; `ttufx <subcommand> --help` prints
                                             the help of a subcommand.
@@ -45,9 +52,11 @@ Options:
 
 Exit codes:
   0  success
-  1  a command could not be applied (nothing was written)
+  1  a command could not be applied (nothing was written), or the target of a render cannot
+     be drawn
   2  usage error: an unknown subcommand or option, a missing argument
   3  a file could not be read, decoded or written
+  4  the app that renders could not be found, could not be started or failed to render
 
 A file open in the app may be written: the app reads a file only when it opens it, so the
 window does not see the change until the file is opened again, and saving from that window
@@ -101,6 +110,31 @@ Reads the file as the app opens it: reports why it cannot be opened (exit 3), or
 (exit 0, a warning never blocks). Reads only.
 ";
 
+const RENDER: &str = "\
+Usage: ttufx render <file> (--page <number|name> | --frame <name|id> | --selection-of <ids>
+                            | --presentation)
+                    [--format png|svg|pdf] [--scale 1|2|3|4] [--no-background]
+                    [--app <path>] --out <path> [--json]
+
+Draws one target of the document with the app, as the Export dialog does, and writes it at
+--out. Exactly one target:
+  --page <number|name>     a page, by its position from 1 or by its name (the whole drawing)
+  --frame <name|id>        a frame, by its id or by its name on any page
+  --selection-of <ids>     elements of one page, by their ids separated by commas
+  --presentation           the slides of the presentation, in order
+
+The format is PNG unless --format says otherwise. A page, a frame or elements give one file at
+--out; a PDF holds one page, or one per slide for the presentation; the presentation in PNG or
+SVG gives one file per slide in the folder --out (slide-01.png, slide-02.png, ...). The scale
+and the Background start from the choices the document records, else x2 and on; --scale (PNG
+only) and --no-background replace them. An existing output is replaced; the document is never
+written.
+
+The app is --app (the TimeToUnfix executable, or a checkout of the project after npm run build
+and npm run build:electron), else the environment variable TTUFX_APP, else the app this ttufx
+ships in.
+";
+
 const VERSION_HELP: &str = "\
 Usage: ttufx version [--json]
 
@@ -108,12 +142,13 @@ Prints the version of the app.
 ";
 
 /// A subcommand: its name, its positional arguments (required, at most), the options that take a
-/// value, and its usage.
+/// value, the flags that take none, and its usage.
 struct Spec {
     name: &'static str,
     required: usize,
     max: usize,
     valued: &'static [&'static str],
+    flags: &'static [&'static str],
     usage: &'static str,
 }
 
@@ -123,6 +158,7 @@ const SPECS: &[Spec] = &[
         required: 1,
         max: 1,
         valued: &["--lang", "--title"],
+        flags: &[],
         usage: NEW,
     },
     Spec {
@@ -130,6 +166,7 @@ const SPECS: &[Spec] = &[
         required: 1,
         max: 2,
         valued: &[],
+        flags: &[],
         usage: APPLY,
     },
     Spec {
@@ -137,6 +174,7 @@ const SPECS: &[Spec] = &[
         required: 1,
         max: 1,
         valued: &[],
+        flags: &[],
         usage: DESCRIBE,
     },
     Spec {
@@ -144,6 +182,7 @@ const SPECS: &[Spec] = &[
         required: 0,
         max: 0,
         valued: &[],
+        flags: &[],
         usage: KINDS,
     },
     Spec {
@@ -151,6 +190,7 @@ const SPECS: &[Spec] = &[
         required: 0,
         max: 0,
         valued: &[],
+        flags: &[],
         usage: SCHEMA,
     },
     Spec {
@@ -158,13 +198,31 @@ const SPECS: &[Spec] = &[
         required: 1,
         max: 1,
         valued: &[],
+        flags: &[],
         usage: VALIDATE,
+    },
+    Spec {
+        name: "render",
+        required: 1,
+        max: 1,
+        valued: &[
+            "--page",
+            "--frame",
+            "--selection-of",
+            "--format",
+            "--scale",
+            "--out",
+            "--app",
+        ],
+        flags: &["--presentation", "--no-background"],
+        usage: RENDER,
     },
     Spec {
         name: "version",
         required: 0,
         max: 0,
         valued: &[],
+        flags: &[],
         usage: VERSION_HELP,
     },
 ];
@@ -173,10 +231,15 @@ const SPECS: &[Spec] = &[
 struct Args {
     positional: Vec<String>,
     options: Vec<(&'static str, String)>,
+    flags: Vec<&'static str>,
     json: bool,
 }
 
 impl Args {
+    fn flag(&self, name: &str) -> bool {
+        self.flags.contains(&name)
+    }
+
     fn option(&self, name: &str) -> Option<&str> {
         self.options
             .iter()
@@ -220,6 +283,7 @@ fn parse(args: &[String]) -> Result<Parsed, Usage> {
     let mut parsed = Args {
         positional: Vec::new(),
         options: Vec::new(),
+        flags: Vec::new(),
         json: false,
     };
     let mut rest = args[1..].iter();
@@ -229,6 +293,10 @@ fn parse(args: &[String]) -> Result<Parsed, Usage> {
             "--json" => parsed.json = true,
             "-" => parsed.positional.push(arg.clone()),
             option if option.starts_with('-') => {
+                if let Some(flag) = spec.flags.iter().find(|n| **n == option) {
+                    parsed.flags.push(flag);
+                    continue;
+                }
                 let Some(name) = spec.valued.iter().find(|n| **n == option) else {
                     return Err(usage(format!("unknown option `{option}`")));
                 };
@@ -282,6 +350,7 @@ pub fn run(
                 "kinds" => kinds(&args, &mut io),
                 "schema" => schema(&mut io),
                 "validate" => validate(&args, &mut io),
+                "render" => render::render(spec, &args, &mut io),
                 name => todo!("{name}"),
             }
         }

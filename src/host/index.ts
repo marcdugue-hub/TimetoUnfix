@@ -88,6 +88,33 @@ export function parseHostCommand(value: unknown): HostCommand | undefined {
 	return undefined
 }
 
+/** The target of a render, by the ids of the document (change `agent-render`, design D5). */
+export type RenderTarget =
+	| { type: 'page'; pageId: string }
+	| { type: 'frame'; frameId: string }
+	| { type: 'selection'; ids: string[] }
+	| { type: 'presentation' }
+
+/**
+ * The job of a render window (design D5): the target, the format, and the scale and Background
+ * the run sets. No path and no file name.
+ */
+export interface RenderJob {
+	target: RenderTarget
+	format: 'png' | 'svg' | 'pdf'
+	scale?: 1 | 2 | 3 | 4
+	background?: boolean
+}
+
+/** What the page of a render window hands back: the files, the pages of a PDF, or why not. */
+export type RenderResult =
+	| { ok: true; files: { bytes: Uint8Array }[] }
+	| { ok: true; pdf: PdfPage[] }
+	| {
+			ok: false
+			code: 'invalidFile' | 'unknownTarget' | 'tooLarge' | 'nothingToExport' | 'failed'
+	  }
+
 /**
  * What depends on the shell around the page: files and windows (foundations, design D10).
  * Pointer and keyboard input, the clock and text measurement are not here: they are the same in
@@ -196,4 +223,8 @@ export interface HostAdapter {
 	 * browser or the page itself); the returned function stops the listening.
 	 */
 	onFullScreenLeft(listener: () => void): () => void
+	/** The render job of this window, `null` outside a render window (change `agent-render`). */
+	renderJob(): Promise<RenderJob | null>
+	/** Hands the shell the result of a render; the web build does nothing. */
+	finishRender(result: RenderResult): Promise<void>
 }

@@ -26,18 +26,22 @@ import {
 	parseMode,
 	parseModified,
 	parsePdfExport,
+	parseRenderResult,
 	parseTitle,
 	parseUrl,
 } from './ipc'
 import { LABELS, menuLanguage } from './labels'
 import { PRINT_OPTIONS, type PrintPage, printHtml } from './pdf'
 import type { Tokens, Windows } from './registry'
+import type { RenderJobs } from './render'
 import { bringToFront } from './window'
 
 /** What the shell needs from the rest of the process: the windows' memory and how to open one. */
 export interface Shell {
 	windows: Windows
 	tokens: Tokens
+	/** The render windows and their jobs (change `agent-render`); empty in a normal start. */
+	renders: RenderJobs<WebContents>
 	/** Opens a window for a document; the page of that window pulls it. No document: a blank one. */
 	openWindow(document?: { name: string; bytes: Uint8Array }, path?: string): void
 	/**
@@ -118,7 +122,7 @@ function printSessionOf(): Session {
  * script of its document (its policy), cannot navigate or open a window, prints once its fonts are
  * loaded, and is destroyed whatever happens.
  */
-async function printPdf(pages: readonly PrintPage[]): Promise<Uint8Array> {
+export async function printPdf(pages: readonly PrintPage[]): Promise<Uint8Array> {
 	const ses = printSessionOf()
 	const id = `${randomBytes(16).toString('hex')}.html`
 	printDocuments.set(id, printHtml(pages))
@@ -417,6 +421,19 @@ export function registerIpc(shellState: Shell): void {
 		if (language === undefined) return
 		windows.setLanguage(event.sender, language)
 		shellState.refreshMenu()
+	})
+
+	// The job of a render window (change `agent-render`, design D5): `null` for every other
+	// window. The job holds no path.
+	handle(CHANNELS.renderJob, (event) => shellState.renders.jobOf(event.sender))
+
+	// The result of a render window: refused from any other window, and when it breaks the limits
+	// of the export functions. The shell writes it at the output of the request.
+	handle(CHANNELS.finishRender, (event, raw) => {
+		if (!shellState.renders.isRender(event.sender)) refuse()
+		const result = parseRenderResult(raw)
+		if (!result) refuse()
+		shellState.renders.finish(event.sender, result)
 	})
 
 	// Full screen for a presentation (change `presentation-mode`, design D11): the window of the

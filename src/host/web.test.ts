@@ -419,3 +419,13 @@ describe('Web host', () => {
 		})
 	})
 })
+
+describe('The host adapter carries the job and the result of a render', () => {
+	it('A normal window has no render job', async () => {
+		const host = webHost()
+		expect(typeof host.renderJob).toBe('function')
+		expect(await host.renderJob()).toBeNull()
+		// The web build has no render window: a result goes nowhere and never throws.
+		await expect(host.finishRender({ ok: false, code: 'failed' })).resolves.toBeUndefined()
+	})
+})

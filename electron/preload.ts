@@ -19,6 +19,8 @@ const CHANNELS = {
 	setFullScreen: 'ttufx:set-full-screen',
 	fullScreenLeft: 'ttufx:full-screen-left',
 	exportPdf: 'ttufx:export-pdf',
+	renderJob: 'ttufx:render-job',
+	finishRender: 'ttufx:finish-render',
 }
 
 /**
@@ -84,6 +86,11 @@ contextBridge.exposeInMainWorld(
 		setFullScreen: (on: unknown): Promise<unknown> =>
 			ipcRenderer.invoke(CHANNELS.setFullScreen, on),
 		// The window left full screen: the listener is called with nothing, never the IPC event.
+		// The job of a render window (change `agent-render`), `null` in every other window.
+		renderJob: (): Promise<unknown> => ipcRenderer.invoke(CHANNELS.renderJob),
+		// The result of a render, as it comes: the shell checks the sender and the value.
+		finishRender: (result: unknown): Promise<unknown> =>
+			ipcRenderer.invoke(CHANNELS.finishRender, result),
 		onFullScreenLeft: (listener: unknown): (() => void) => {
 			if (typeof listener !== 'function') return () => undefined
 			const handler = (): void => {

@@ -20,7 +20,9 @@ export type ExportAnswer = 'written' | 'canceled' | 'failed' | 'tooLarge' | { to
 /** What an export takes from the board (spec `export`, change `frames`, design D12). */
 export type ExportScope =
 	| { type: 'page' }
-	| { type: 'selection' }
+	// The live selection of the board, or the elements given by their ids (a render, change
+	// `agent-render`, which selects nothing).
+	| { type: 'selection'; ids?: string[] }
 	| { type: 'frame'; frameId: string }
 	| { type: 'presentation' }
 
