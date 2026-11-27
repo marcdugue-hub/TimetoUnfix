@@ -32,6 +32,13 @@ pub(crate) fn app_command(
     command_for(value, files)
 }
 
+/// The executable of the app a binary ships in (design D3, point 1), from the path of the binary
+/// in the folder `bin/` of the resources of the app; `windows` for a Windows package.
+pub(crate) fn beside_binary(exe: &Path, windows: bool) -> Option<PathBuf> {
+    let _ = (exe, windows);
+    todo!("beside_binary")
+}
+
 /// The command of one value (design D3, point 2): a checkout starts the Electron of that checkout
 /// on its shell, a `.app` folder its executable, a file is started as it is.
 fn command_for(value: &Path, files: &dyn Files) -> Option<AppCommand> {
@@ -183,6 +190,40 @@ mod tests {
         assert_eq!(
             app_command(Some(Path::new("/repo")), None, None, &no_electron),
             None
+        );
+    }
+
+    /// Render finds the app that draws › The app beside the binary is found
+    #[test]
+    fn the_app_beside_the_binary_is_found() {
+        assert_eq!(
+            beside_binary(
+                Path::new("/Applications/TimeToUnfix.app/Contents/Resources/bin/ttufx"),
+                false
+            ),
+            Some(PathBuf::from(
+                "/Applications/TimeToUnfix.app/Contents/MacOS/TimeToUnfix"
+            ))
+        );
+        assert_eq!(
+            beside_binary(
+                Path::new("/Users/me/AppData/Local/Programs/TimeToUnfix/resources/bin/ttufx.exe"),
+                true
+            ),
+            Some(PathBuf::from(
+                "/Users/me/AppData/Local/Programs/TimeToUnfix/TimeToUnfix.exe"
+            ))
+        );
+        assert_eq!(
+            beside_binary(Path::new("/opt/TimeToUnfix/resources/bin/ttufx"), false),
+            Some(PathBuf::from("/opt/TimeToUnfix/TimeToUnfix"))
+        );
+        // The derived path goes through the existence check of the lookup.
+        let files = Fake::default().file("/opt/TimeToUnfix/TimeToUnfix", "");
+        let beside = beside_binary(Path::new("/opt/TimeToUnfix/resources/bin/ttufx"), false);
+        assert_eq!(
+            app_command(None, None, beside.as_deref(), &files),
+            Some(plain("/opt/TimeToUnfix/TimeToUnfix"))
         );
     }
 
