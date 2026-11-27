@@ -18,7 +18,7 @@ fn the_help_lists_the_subcommands_and_the_exit_codes() {
                 out.stdout
             );
         }
-        for code in ["0", "1", "2", "3"] {
+        for code in ["0", "1", "2", "3", "4"] {
             assert!(
                 out.stdout.lines().any(|l| {
                     let l = l.trim_start();

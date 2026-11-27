@@ -112,9 +112,9 @@ pub fn bytes(path: &Path) -> Vec<u8> {
     std::fs::read(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
 
-/// The seven subcommands.
-pub const SUBCOMMANDS: [&str; 7] = [
-    "new", "apply", "describe", "kinds", "schema", "validate", "version",
+/// The eight subcommands.
+pub const SUBCOMMANDS: [&str; 8] = [
+    "new", "apply", "describe", "kinds", "schema", "validate", "render", "version",
 ];
 
 /// The version written in the root `package.json`.
