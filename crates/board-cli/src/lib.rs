@@ -2,6 +2,7 @@
 //! result to an exit code. Arguments are parsed by hand (design D1): eight subcommands, their
 //! options and flags, and `--help`.
 
+mod app;
 pub mod clock;
 mod render;
 

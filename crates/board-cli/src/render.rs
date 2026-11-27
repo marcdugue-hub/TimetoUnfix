@@ -333,3 +333,61 @@ pub(crate) fn render(spec: &Spec, args: &Args, io: &mut Io) -> i32 {
         out.display()
     )
 }
+
+/// The exit code and the error code of `ttufx` for a status of the render mode (design D7), the
+/// status absent when the app ended on a signal.
+pub(crate) fn map_status(status: Option<i32>) -> (i32, Option<&'static str>) {
+    let _ = status;
+    todo!("map_status")
+}
+
+/// The names of the files of `count` slides (design D8): `slide-01.<ext>`, ..., the number
+/// zero-padded to two digits or to the width of the count.
+pub(crate) fn slide_names(count: usize, ext: &str) -> Vec<String> {
+    let _ = (count, ext);
+    todo!("slide_names")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The render mode ends with a documented status › Each cause has its status (the `ttufx`
+    /// half).
+    #[test]
+    fn each_cause_has_its_status() {
+        let mapped: Vec<(i32, Option<&str>)> = [0, 64, 65, 66, 67, 68, 69, 70, 1]
+            .into_iter()
+            .map(|s| map_status(Some(s)))
+            .collect();
+        assert_eq!(
+            mapped,
+            vec![
+                (0, None),
+                (4, Some("appFailed")),
+                (3, Some("invalidFile")),
+                (1, Some("unknownTarget")),
+                (1, Some("tooLarge")),
+                (1, Some("nothingToExport")),
+                (3, Some("unwritableOutput")),
+                (4, Some("appFailed")),
+                (4, Some("appFailed")),
+            ]
+        );
+        assert_eq!(map_status(None), (4, Some("appFailed")));
+    }
+
+    /// The names of the slide files agree with the shell's `slideNames` (design D8).
+    #[test]
+    fn the_slide_files_are_numbered_in_order() {
+        assert_eq!(
+            slide_names(3, "png"),
+            vec!["slide-01.png", "slide-02.png", "slide-03.png"]
+        );
+        let many = slide_names(120, "svg");
+        assert_eq!(many.len(), 120);
+        assert_eq!(many[0], "slide-001.svg");
+        assert_eq!(many[9], "slide-010.svg");
+        assert_eq!(many[119], "slide-120.svg");
+    }
+}
