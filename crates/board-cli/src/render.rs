@@ -427,12 +427,52 @@ const APP_TIME_LIMIT: Duration = Duration::from_secs(180);
 /// The lines of the standard error of a failed app that go into the message.
 const ERROR_LINES: usize = 8;
 
-/// Starts the app with the request, with no shell, and waits for it: its status (none on a
-/// signal) and the last lines of its standard error. Its standard output is discarded.
+/// Starts the app with the request in a temporary folder of its own, and removes that folder
+/// once the app has ended: the app takes its temporary profile there, and Chromium still writes
+/// into a profile while it shuts down, after the last code of the shell has run (design D4).
 fn start(app: &AppCommand, job: &str) -> Result<(Option<i32>, String), String> {
+    let temp = temporary_folder()
+        .map_err(|e| format!("cannot make a temporary folder for the app: {e}"))?;
+    let ended = run_app(app, job, &temp);
+    remove_folder(&temp);
+    ended
+}
+
+/// A new folder in the temporary folder of the system, `ttufx-render-<pid>-<n>`.
+fn temporary_folder() -> std::io::Result<PathBuf> {
+    let base = std::env::temp_dir();
+    let mut n = 0u32;
+    loop {
+        let path = base.join(format!("ttufx-render-{}-{n}", std::process::id()));
+        match std::fs::create_dir(&path) {
+            Ok(()) => return Ok(path),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && n < 1000 => n += 1,
+            Err(e) => return Err(e),
+        }
+    }
+}
+
+/// Removes a folder, trying again for a moment while a process that just ended still holds a
+/// file of it (Windows).
+fn remove_folder(path: &Path) {
+    for _ in 0..20 {
+        if std::fs::remove_dir_all(path).is_ok() || !path.exists() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+/// Starts the app with the request, with no shell and `temp` as its temporary folder, and waits
+/// for it: its status (none on a signal) and the last lines of its standard error. Its standard
+/// output is discarded.
+fn run_app(app: &AppCommand, job: &str, temp: &Path) -> Result<(Option<i32>, String), String> {
     let mut child = Command::new(&app.program)
         .args(&app.args)
         .arg(format!("--render={job}"))
+        .env("TMPDIR", temp)
+        .env("TEMP", temp)
+        .env("TMP", temp)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
