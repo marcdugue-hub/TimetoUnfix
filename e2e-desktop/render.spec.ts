@@ -11,6 +11,7 @@ import {
 	frameChoice,
 	PNG_SIGNATURE,
 	pageIds,
+	pixelsOf,
 	pngSize,
 	postIt,
 	readDocument,
@@ -22,7 +23,7 @@ import {
 import { buildCli } from '../e2e/helpers/cli'
 import { readPdf } from './helpers/pdf'
 import { cliDocument, encodeRequest, idsOf, render, runShell } from './helpers/render'
-import { test as desktop, type Session, writeDoc } from './helpers/session'
+import { test as desktop, press, type Session, writeDoc } from './helpers/session'
 
 /** A temporary folder of a test, removed after it. */
 async function folder(name: string): Promise<{ dir: string; remove: () => Promise<void> }> {
@@ -519,6 +520,87 @@ desktop.describe('The presentation of a render in PNG or SVG gives one file per 
 			expect(one.equals(expected[0] ?? Buffer.alloc(0))).toBe(true)
 			expect(two.equals(expected[1] ?? Buffer.alloc(0))).toBe(true)
 			expect(three.equals(expected[2] ?? Buffer.alloc(0))).toBe(true)
+		} finally {
+			await remove()
+		}
+	})
+})
+
+desktop.describe('Render starts from the choices of the Export dialog', () => {
+	desktop.beforeAll(() => buildCli())
+
+	desktop('The recorded choices are the defaults', async ({ start }) => {
+		desktop.setTimeout(180_000)
+		const { dir, remove } = await folder('recorded')
+		try {
+			const file = cliDocument(dir, [{ op: 'create', kind: 'postIt', text: 'Hello' }])
+			// The command language records no export choice: the dialog records x4 and the
+			// Background off, and the file is saved in place.
+			const s = await start({ args: [file] })
+			const before = await readFile(file)
+			const dialog = await exportFromDialog(s, join(s.dialogs.dir, 'x4.png'), {
+				format: 'png',
+				scale: 4,
+				background: false,
+			})
+			await press(s.page, 'save')
+			await expect.poll(async () => (await readFile(file)).equals(before)).toBe(false)
+			const saved = await readFile(file)
+			const run = await render(dir, ['plan.ttufx', '--page', '1', '--out', 'page.png'])
+			expect(run.code, run.stdout + run.stderr).toBe(0)
+			const bytes = new Uint8Array(await readFile(join(dir, 'page.png')))
+			expect(pngSize(bytes)).toEqual(pngSize(dialog))
+			const [corner] = await pixelsOf(s.page, bytes, [{ x: 0, y: 0 }])
+			expect(corner?.a).toBe(0)
+			expect((await readFile(file)).equals(saved)).toBe(true)
+		} finally {
+			await remove()
+		}
+	})
+
+	desktop('The options replace the defaults', async ({ start }) => {
+		desktop.setTimeout(180_000)
+		const { dir, remove } = await folder('options')
+		try {
+			cliDocument(dir, [{ op: 'create', kind: 'postIt', text: 'Hello' }])
+			const one = await render(dir, [
+				'plan.ttufx',
+				'--page',
+				'1',
+				'--scale',
+				'1',
+				'--out',
+				'x1.png',
+			])
+			expect(one.code, one.stdout + one.stderr).toBe(0)
+			const three = await render(dir, [
+				'plan.ttufx',
+				'--page',
+				'1',
+				'--scale',
+				'3',
+				'--out',
+				'x3.png',
+			])
+			expect(three.code, three.stdout + three.stderr).toBe(0)
+			const bare = await render(dir, [
+				'plan.ttufx',
+				'--page',
+				'1',
+				'--no-background',
+				'--out',
+				'bare.png',
+			])
+			expect(bare.code, bare.stdout + bare.stderr).toBe(0)
+			const box = pngSize(new Uint8Array(await readFile(join(dir, 'x1.png'))))
+			const x3 = new Uint8Array(await readFile(join(dir, 'x3.png')))
+			expect(pngSize(x3)).toEqual({ w: box.w * 3, h: box.h * 3 })
+			const s = await start()
+			const [corner] = await pixelsOf(s.page, x3, [{ x: 0, y: 0 }])
+			expect(corner).toEqual({ r: 0xf2, g: 0xf2, b: 0xf2, a: 255 })
+			const bareBytes = new Uint8Array(await readFile(join(dir, 'bare.png')))
+			const [bareCorner] = await pixelsOf(s.page, bareBytes, [{ x: 0, y: 0 }])
+			expect(bareCorner?.a).toBe(0)
 		} finally {
 			await remove()
 		}
