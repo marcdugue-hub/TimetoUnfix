@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
@@ -19,7 +19,9 @@ import { test as desktop, type Session, writeDoc } from './helpers/session'
 
 /** A temporary folder of a test, removed after it. */
 async function folder(name: string): Promise<{ dir: string; remove: () => Promise<void> }> {
-	const dir = await mkdtemp(join(tmpdir(), `ttufx-render-${name}-`))
+	// The canonical path (macOS links /var to /private/var), the one `ttufx` prints, since it
+	// makes the output absolute from the folder it runs in.
+	const dir = await realpath(await mkdtemp(join(tmpdir(), `ttufx-render-${name}-`)))
 	return { dir, remove: () => rm(dir, { recursive: true, force: true }) }
 }
 
