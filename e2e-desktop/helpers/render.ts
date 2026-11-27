@@ -20,9 +20,10 @@ export interface ShellRun {
  */
 export async function runShell(
 	args: string[],
-	opts: { cwd: string; limit?: number; env?: NodeJS.ProcessEnv },
+	opts: { cwd: string; limit?: number; env?: NodeJS.ProcessEnv; userData?: string },
 ): Promise<ShellRun> {
-	const userData = await mkdtemp(join(tmpdir(), 'ttufx-user-'))
+	// A folder of its own, unless the test hands the one of a running app (a second start).
+	const userData = opts.userData ?? (await mkdtemp(join(tmpdir(), 'ttufx-user-')))
 	const child = spawn(ELECTRON, [MAIN, '--lang=en-US', `--user-data-dir=${userData}`, ...args], {
 		cwd: opts.cwd,
 		env: opts.env ?? process.env,
@@ -45,7 +46,7 @@ export async function runShell(
 			ended(status)
 		})
 	})
-	await rm(userData, { recursive: true, force: true })
+	if (opts.userData === undefined) await rm(userData, { recursive: true, force: true })
 	return { code, stderr }
 }
 

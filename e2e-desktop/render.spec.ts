@@ -20,8 +20,10 @@ import {
 	setExportChoices,
 	switchPage,
 } from '../e2e/helpers'
-import { buildCli } from '../e2e/helpers/cli'
+import { buildCli, ttufxOk } from '../e2e/helpers/cli'
+import { focusWindow } from './helpers/menu'
 import { readPdf } from './helpers/pdf'
+import { RECENT_FILE } from './helpers/recent'
 import { cliDocument, encodeRequest, idsOf, render, runShell } from './helpers/render'
 import { test as desktop, press, type Session, writeDoc } from './helpers/session'
 
@@ -687,6 +689,101 @@ desktop.describe('The render mode ends with a documented status', () => {
 			expect(run.code, run.stdout + run.stderr).toBe(1)
 			expect((jsonOf(run).error as { code: string }).code).toBe('tooLarge')
 			expect(await readdir(dir)).toEqual(['plan.ttufx'])
+		} finally {
+			await remove()
+		}
+	})
+})
+
+/** What a render must leave as it was in the running app (spec `agent-cli`, "Render works while the app is open"). */
+async function runningState(s: Session) {
+	const recent = await readFile(join(s.userData, RECENT_FILE)).catch(() => null)
+	return {
+		windows: s.app.windows().length,
+		focused: await s.app.evaluate(
+			({ BrowserWindow }) => BrowserWindow.getFocusedWindow()?.id ?? null,
+		),
+		document: await readDocument(s.page),
+		history: await readHistory(s.page),
+		secondLaunches: await s.app.evaluate(
+			() => (globalThis as { __secondLaunches?: number }).__secondLaunches ?? 0,
+		),
+		recent: recent === null ? null : recent.toString('base64'),
+	}
+}
+
+/** Opens `file` in the desktop app, focused, counting the second launches it receives. */
+async function openRunning(
+	start: (opts?: { args?: string[] }) => Promise<Session>,
+	file: string,
+): Promise<Session> {
+	const s = await start({ args: [file] })
+	await s.app.evaluate(({ app }) => {
+		const shared = globalThis as { __secondLaunches?: number }
+		shared.__secondLaunches = 0
+		app.on('second-instance', () => {
+			shared.__secondLaunches = (shared.__secondLaunches ?? 0) + 1
+		})
+	})
+	await focusWindow(s.app, s.page)
+	// The recent files of the launch are written before the state is read.
+	await expect.poll(async () => (await readdir(s.userData)).includes(RECENT_FILE)).toBe(true)
+	return s
+}
+
+desktop.describe('Render works while the app is open', () => {
+	desktop.beforeAll(() => buildCli())
+
+	desktop('A render beside an open window', async ({ start }) => {
+		desktop.setTimeout(120_000)
+		const { dir, remove } = await folder('beside')
+		try {
+			const file = cliDocument(dir, [{ op: 'create', kind: 'postIt', text: 'Hello' }])
+			const s = await openRunning(start, file)
+			const before = await runningState(s)
+			const run = await render(dir, ['plan.ttufx', '--page', '1', '--out', 'page.png'])
+			expect(run.code, run.stdout + run.stderr).toBe(0)
+			const bytes = new Uint8Array(await readFile(join(dir, 'page.png')))
+			expect([...bytes.slice(0, 8)]).toEqual(PNG_SIGNATURE)
+			expect(await runningState(s)).toEqual(before)
+			expect(before.windows).toBe(1)
+		} finally {
+			await remove()
+		}
+	})
+})
+
+desktop.describe('The render mode is a hidden instance of its own', () => {
+	desktop.beforeAll(() => buildCli())
+
+	desktop('Desktop: a render does not reach the running instance', async ({ start }) => {
+		desktop.setTimeout(120_000)
+		const { dir, remove } = await folder('second-start')
+		try {
+			const file = cliDocument(dir, [{ op: 'create', kind: 'postIt', text: 'Hello' }])
+			const described = JSON.parse(ttufxOk(dir, ['describe', 'plan.ttufx', '--json']).stdout)
+			const pageId = (described.pages as { id: string }[])[0]?.id
+			const s = await openRunning(start, file)
+			const before = await runningState(s)
+			const out = join(dir, 'page.png')
+			const request = encodeRequest({
+				version: 1,
+				file,
+				out,
+				target: { page: pageId },
+				format: 'png',
+			})
+			// The second start runs on the user data folder of the running app, as a second launch of
+			// the same app does.
+			const run = await runShell([`--render=${request}`], {
+				cwd: dir,
+				userData: s.userData,
+				limit: 60_000,
+			})
+			expect(run.code, run.stderr).toBe(0)
+			const bytes = new Uint8Array(await readFile(out))
+			expect([...bytes.slice(0, 8)]).toEqual(PNG_SIGNATURE)
+			expect(await runningState(s)).toEqual(before)
 		} finally {
 			await remove()
 		}
