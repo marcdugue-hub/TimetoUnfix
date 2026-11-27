@@ -1,3 +1,5 @@
+import { isAbsolute } from 'node:path'
+
 /**
  * The render mode of the shell (change `agent-render`), its pure parts: the request `ttufx`
  * passes, the options of the hidden window, the request filter, the exit statuses and the names
@@ -37,41 +39,124 @@ export type RenderCause =
 	| 'unwritable'
 	| 'failed'
 
-export function parseRenderRequest(_raw: string): RenderRequest | null {
-	throw new Error('not implemented')
+/** The most ids a selection of a request may name. */
+export const MAX_RENDER_IDS = 10_000
+
+/** True for an absolute path of this system. */
+function absolute(value: unknown): value is string {
+	return typeof value === 'string' && value.length > 0 && isAbsolute(value)
 }
 
-export function renderWindowOptions(_preload: string): {
-	show: boolean
-	skipTaskbar: boolean
-	focusable: boolean
-	paintWhenInitiallyHidden: boolean
-	width: number
-	height: number
-	webPreferences: {
-		preload: string
-		contextIsolation: boolean
-		sandbox: boolean
-		nodeIntegration: boolean
-		webSecurity: boolean
-		backgroundThrottling: boolean
+function id(value: unknown): value is string {
+	return typeof value === 'string' && value.length > 0
+}
+
+/** The target of a request (design D2): exactly one kind. */
+function parseTarget(value: unknown): RenderTarget | null {
+	if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
+	const keys = Object.keys(value)
+	if (keys.length !== 1) return null
+	const v = value as Record<string, unknown>
+	if (id(v.page)) return { type: 'page', pageId: v.page }
+	if (id(v.frame)) return { type: 'frame', frameId: v.frame }
+	if (v.presentation === true) return { type: 'presentation' }
+	const ids = v.selection
+	if (
+		Array.isArray(ids) &&
+		ids.length > 0 &&
+		ids.length <= MAX_RENDER_IDS &&
+		ids.every((i) => id(i))
+	) {
+		return { type: 'selection', ids: [...ids] as string[] }
 	}
-} {
-	throw new Error('not implemented')
+	return null
 }
 
-export function renderActivation(_platform: string): 'prohibited' | undefined {
-	throw new Error('not implemented')
+/**
+ * The request `ttufx` passes (design D2): base64 of a JSON object, version 1, absolute paths, a
+ * known format, a scale from 1 to 4, exactly one kind of target. Anything else is null.
+ */
+export function parseRenderRequest(raw: string): RenderRequest | null {
+	if (raw.length === 0 || raw.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(raw)) return null
+	let value: unknown
+	try {
+		value = JSON.parse(Buffer.from(raw, 'base64').toString('utf8'))
+	} catch {
+		return null
+	}
+	if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
+	const v = value as Record<string, unknown>
+	if (v.version !== 1 || !absolute(v.file) || !absolute(v.out)) return null
+	const format = v.format
+	if (format !== 'png' && format !== 'svg' && format !== 'pdf') return null
+	const target = parseTarget(v.target)
+	if (!target) return null
+	const job: RenderJob = { target, format }
+	if (v.scale !== undefined) {
+		if (v.scale !== 1 && v.scale !== 2 && v.scale !== 3 && v.scale !== 4) return null
+		job.scale = v.scale
+	}
+	if (v.background !== undefined) {
+		if (typeof v.background !== 'boolean') return null
+		job.background = v.background
+	}
+	return { file: v.file, out: v.out, job }
 }
 
-export function renderAllows(_url: string): boolean {
-	throw new Error('not implemented')
+/**
+ * The options of the render window (design D4): never shown, out of the taskbar, not focusable,
+ * painting while hidden and not throttled, with the preload and the isolation of every window.
+ */
+export function renderWindowOptions(preload: string) {
+	return {
+		show: false,
+		skipTaskbar: true,
+		focusable: false,
+		paintWhenInitiallyHidden: true,
+		width: 1280,
+		height: 800,
+		webPreferences: {
+			preload,
+			contextIsolation: true,
+			sandbox: true,
+			nodeIntegration: false,
+			webSecurity: true,
+			backgroundThrottling: false,
+		},
+	}
 }
 
-export function renderStatus(_cause: RenderCause): number {
-	throw new Error('not implemented')
+/** The activation policy of the render mode: on macOS no Dock icon and no menu bar. */
+export function renderActivation(platform: string): 'prohibited' | undefined {
+	return platform === 'darwin' ? 'prohibited' : undefined
 }
 
-export function slideNames(_count: number, _ext: string): string[] {
-	throw new Error('not implemented')
+/** The addresses the page of a render may load: its own, its blobs and `data:` (design D4). */
+export function renderAllows(url: string): boolean {
+	return url.startsWith('app://ttufx/') || url.startsWith('blob:') || url.startsWith('data:')
+}
+
+const STATUSES: Record<RenderCause, number> = {
+	written: 0,
+	malformed: 64,
+	invalidFile: 65,
+	unknownTarget: 66,
+	tooLarge: 67,
+	nothingToExport: 68,
+	unwritable: 69,
+	failed: 70,
+}
+
+/** The exit status of each cause (design D7). */
+export function renderStatus(cause: RenderCause): number {
+	return STATUSES[cause]
+}
+
+/** The names of the files of `count` slides (design D8), as `ttufx` reports them. */
+export function slideNames(count: number, ext: string): string[] {
+	const width = Math.max(2, String(count).length)
+	return Array.from(
+		{ length: count },
+		(_, i) => `slide-${String(i + 1).padStart(width, '0')}.${ext}`,
+	)
 }
