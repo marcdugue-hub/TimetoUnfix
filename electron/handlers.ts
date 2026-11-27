@@ -122,7 +122,7 @@ function printSessionOf(): Session {
  * script of its document (its policy), cannot navigate or open a window, prints once its fonts are
  * loaded, and is destroyed whatever happens.
  */
-async function printPdf(pages: readonly PrintPage[]): Promise<Uint8Array> {
+export async function printPdf(pages: readonly PrintPage[]): Promise<Uint8Array> {
 	const ses = printSessionOf()
 	const id = `${randomBytes(16).toString('hex')}.html`
 	printDocuments.set(id, printHtml(pages))

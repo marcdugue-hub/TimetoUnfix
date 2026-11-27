@@ -1,10 +1,10 @@
 import { mkdtempSync, rmSync } from 'node:fs'
-import { readFile, stat } from 'node:fs/promises'
+import { mkdir, readFile, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { app, BrowserWindow, Menu, session, type WebContents } from 'electron'
 import { writeAtomic } from './files'
-import { registerIpc } from './handlers'
+import { printPdf, registerIpc } from './handlers'
 import { startUrl } from './hook'
 import { MAX_FILE_BYTES, type RenderResult } from './ipc'
 import type { Tokens, Windows } from './registry'
@@ -17,6 +17,7 @@ import {
 	renderAllows,
 	renderStatus,
 	renderWindowOptions,
+	slideNames,
 } from './render'
 
 /** What the render mode shares with the normal start of the shell. */
@@ -122,9 +123,24 @@ export function runRender(raw: string, shell: RenderShell): void {
 /** Writes what the page built at the output of the request, and answers the cause of the end. */
 async function write(request: RenderRequest, result: RenderResult): Promise<RenderCause> {
 	if (!result.ok) return FAILURES[result.code]
-	if (!('files' in result)) return 'failed'
-	const [file] = result.files
-	if (!file || result.files.length !== 1) return 'failed'
-	await writeAtomic(request.out, file.bytes)
+	// A PDF is printed as the PDF export prints it.
+	if ('pdf' in result) {
+		await writeAtomic(request.out, await printPdf(result.pdf))
+		return 'written'
+	}
+	if (request.job.target.type !== 'presentation') {
+		const [file] = result.files
+		if (!file || result.files.length !== 1) return 'failed'
+		await writeAtomic(request.out, file.bytes)
+		return 'written'
+	}
+	// The slides go into the folder of the output, created when it is missing (its parent exists).
+	await mkdir(request.out).catch((error: NodeJS.ErrnoException) => {
+		if (error.code !== 'EEXIST') throw error
+	})
+	const names = slideNames(result.files.length, request.job.format)
+	for (const [index, file] of result.files.entries()) {
+		await writeAtomic(join(request.out, names[index] ?? ''), file.bytes)
+	}
 	return 'written'
 }

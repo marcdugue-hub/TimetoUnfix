@@ -1613,13 +1613,19 @@ export class BoardGateway {
 						}
 					: target.type === 'selection'
 						? { page: this.pageOf(target.ids), scope: { type: 'selection', ids: target.ids } }
-						: null
+						: // The presentation enters the page of each slide itself (`snapshotSlides`).
+							{ page: this.currentPage(), scope: { type: 'presentation' } }
 		if (!located?.page) return { ok: false, code: 'unknownTarget' }
 		if (located.page !== this.currentPage()) {
 			this.send({ type: 'switchPage', id: located.page, t: performance.now() })
 		}
 		const initial = initialChoices(this.board.export_settings(), this.lastDelta?.grid ?? false)
-		const choices: DialogChoices = { ...initial, format: job.format }
+		// The scale of the job replaces the one the dialog starts with.
+		const choices: DialogChoices = {
+			...initial,
+			format: job.format,
+			...(job.scale === undefined ? {} : { scale: job.scale }),
+		}
 		try {
 			const built = await this.buildScope(located.scope, choices)
 			return 'files' in built
