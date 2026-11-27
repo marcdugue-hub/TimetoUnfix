@@ -5,6 +5,7 @@
 use board_core::commands::target::label;
 use board_model::{Document, Page, Shape, definition};
 
+use std::ffi::OsStr;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -426,6 +427,18 @@ fn job(
     board_io::encode_base64(request.to_string().as_bytes())
 }
 
+/// The switches `ttufx` adds before the app's own arguments for the display (design D10): on
+/// Linux with neither `DISPLAY` nor `WAYLAND_DISPLAY`, Chromium's headless Ozone platform, which
+/// draws the same files as a display does; nothing elsewhere.
+pub(crate) fn display_switches(
+    os: &str,
+    display: Option<&OsStr>,
+    wayland: Option<&OsStr>,
+) -> Vec<&'static str> {
+    let _ = (os, display, wayland);
+    todo!("display_switches")
+}
+
 /// How long `ttufx` waits for the app before it stops it (design D7).
 const APP_TIME_LIMIT: Duration = Duration::from_secs(180);
 /// The lines of the standard error of a failed app that go into the message.
@@ -643,6 +656,26 @@ mod tests {
             ]
         );
         assert_eq!(map_status(None), (4, Some("appFailed")));
+    }
+
+    /// Design D10, as tried during apply: on Linux with no display the app renders with the
+    /// headless Ozone platform; with a display, and on the other systems, nothing is added.
+    #[test]
+    fn linux_with_no_display_renders_headless() {
+        let some = Some(OsStr::new(":0"));
+        assert_eq!(
+            display_switches("linux", None, None),
+            vec!["--ozone-platform=headless"]
+        );
+        assert!(display_switches("linux", some, None).is_empty());
+        assert!(display_switches("linux", None, Some(OsStr::new("wayland-0"))).is_empty());
+        // An empty variable is no display.
+        assert_eq!(
+            display_switches("linux", Some(OsStr::new("")), None),
+            vec!["--ozone-platform=headless"]
+        );
+        assert!(display_switches("macos", None, None).is_empty());
+        assert!(display_switches("windows", None, None).is_empty());
     }
 
     /// The names of the slide files agree with the shell's `slideNames` (design D8).
