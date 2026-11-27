@@ -7,7 +7,7 @@ use board_model::{Document, Page, Shape, definition};
 
 use std::path::{Path, PathBuf};
 
-use crate::{Args, COMMAND_ERROR, FILE_ERROR, Io, Spec, open, usage_error};
+use crate::{APP_ERROR, Args, COMMAND_ERROR, FILE_ERROR, Io, OK, Spec, open, usage_error};
 
 /// The target the arguments name, before it is resolved in the document.
 enum Wanted<'a> {
@@ -337,15 +337,24 @@ pub(crate) fn render(spec: &Spec, args: &Args, io: &mut Io) -> i32 {
 /// The exit code and the error code of `ttufx` for a status of the render mode (design D7), the
 /// status absent when the app ended on a signal.
 pub(crate) fn map_status(status: Option<i32>) -> (i32, Option<&'static str>) {
-    let _ = status;
-    todo!("map_status")
+    match status {
+        Some(0) => (OK, None),
+        Some(65) => (FILE_ERROR, Some("invalidFile")),
+        Some(66) => (COMMAND_ERROR, Some("unknownTarget")),
+        Some(67) => (COMMAND_ERROR, Some("tooLarge")),
+        Some(68) => (COMMAND_ERROR, Some("nothingToExport")),
+        Some(69) => (FILE_ERROR, Some("unwritableOutput")),
+        _ => (APP_ERROR, Some("appFailed")),
+    }
 }
 
 /// The names of the files of `count` slides (design D8): `slide-01.<ext>`, ..., the number
 /// zero-padded to two digits or to the width of the count.
 pub(crate) fn slide_names(count: usize, ext: &str) -> Vec<String> {
-    let _ = (count, ext);
-    todo!("slide_names")
+    let width = count.to_string().len().max(2);
+    (1..=count)
+        .map(|n| format!("slide-{n:0width$}.{ext}"))
+        .collect()
 }
 
 #[cfg(test)]

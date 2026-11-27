@@ -28,8 +28,44 @@ pub(crate) fn app_command(
     beside: Option<&Path>,
     files: &dyn Files,
 ) -> Option<AppCommand> {
-    let _ = (flag, env, beside, files);
-    todo!("app_command")
+    let value = flag.or(env).or(beside)?;
+    command_for(value, files)
+}
+
+/// The command of one value (design D3, point 2): a checkout starts the Electron of that checkout
+/// on its shell, a `.app` folder its executable, a file is started as it is.
+fn command_for(value: &Path, files: &dyn Files) -> Option<AppCommand> {
+    if files.is_file(value) {
+        return Some(AppCommand {
+            program: value.to_path_buf(),
+            args: Vec::new(),
+        });
+    }
+    if !files.is_dir(value) {
+        return None;
+    }
+    let shell = value.join("electron/dist/main.js");
+    if files.is_file(&shell) {
+        let relative = files.read(&value.join("node_modules/electron/path.txt"))?;
+        let relative = relative.trim();
+        if relative.is_empty() {
+            return None;
+        }
+        return Some(AppCommand {
+            program: value.join("node_modules/electron/dist").join(relative),
+            args: vec![shell.into_os_string()],
+        });
+    }
+    if value.extension().is_some_and(|e| e == "app") {
+        let executable = value.join("Contents/MacOS/TimeToUnfix");
+        if files.is_file(&executable) {
+            return Some(AppCommand {
+                program: executable,
+                args: Vec::new(),
+            });
+        }
+    }
+    None
 }
 
 #[cfg(test)]
