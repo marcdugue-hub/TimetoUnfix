@@ -13,7 +13,7 @@ import { installMenu, type RecentMenu, refreshMenu } from './menu'
 import { fileForPath, mimeOf } from './paths'
 import { pushRecent, readRecent, withoutRecent, writeRecent } from './recent'
 import { type HandedFile, Tokens, Windows } from './registry'
-import { renderArgument } from './render'
+import { RenderJobs, renderArgument } from './render'
 import { runRender } from './render-main'
 import { APP_TITLE, bringToFront, cascade, relayFullScreenLeft, titleFor } from './window'
 
@@ -409,7 +409,15 @@ if (renderRequest !== undefined) {
 		app.on('activate', () => {
 			if (BrowserWindow.getAllWindows().length === 0) openWindow()
 		})
-		registerIpc({ windows, tokens, openWindow, nameWindow, refreshMenu, recordRecent })
+		registerIpc({
+			windows,
+			tokens,
+			renders: new RenderJobs<WebContents>(),
+			openWindow,
+			nameWindow,
+			refreshMenu,
+			recordRecent,
+		})
 		serveApp()
 		ready = true
 		const handed = pending.drain()

@@ -1,4 +1,5 @@
 import { isAbsolute } from 'node:path'
+import type { RenderResult } from './ipc'
 
 /**
  * The render mode of the shell (change `agent-render`), its pure parts: the request `ttufx`
@@ -168,4 +169,35 @@ export function slideNames(count: number, ext: string): string[] {
 		{ length: count },
 		(_, i) => `slide-${String(i + 1).padStart(width, '0')}.${ext}`,
 	)
+}
+
+/**
+ * The render windows of the process and their jobs (design D5): the shell answers the job of a
+ * render window and takes its result once; any other window has no job and no result.
+ */
+export class RenderJobs<K extends object> {
+	private readonly jobs = new WeakMap<K, { job: RenderJob; finish: (r: RenderResult) => void }>()
+
+	add(key: K, job: RenderJob, finish: (result: RenderResult) => void): void {
+		this.jobs.set(key, { job, finish })
+	}
+
+	/** The job of a window, `null` for a window that is not a render window. */
+	jobOf(key: K): RenderJob | null {
+		return this.jobs.get(key)?.job ?? null
+	}
+
+	/** True when the window is a render window: its result is handed over, once. */
+	isRender(key: K): boolean {
+		return this.jobs.has(key)
+	}
+
+	/** Hands the result of a render window over, once; false for any other window. */
+	finish(key: K, result: RenderResult): boolean {
+		const entry = this.jobs.get(key)
+		if (!entry) return false
+		this.jobs.delete(key)
+		entry.finish(result)
+		return true
+	}
 }

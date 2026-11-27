@@ -51,12 +51,9 @@ export function webHost(): HostAdapter {
 			document.addEventListener('fullscreenchange', change)
 			return () => document.removeEventListener('fullscreenchange', change)
 		},
-		renderJob: () => {
-			throw new Error('not implemented')
-		},
-		finishRender: () => {
-			throw new Error('not implemented')
-		},
+		// A browser tab is never a render window (change `agent-render`).
+		renderJob: async () => null,
+		finishRender: async () => {},
 	}
 }
 

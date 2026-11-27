@@ -6,6 +6,8 @@ import {
 	type HostImage,
 	type PdfPage,
 	parseHostCommand,
+	type RenderJob,
+	type RenderResult,
 	type SavedFile,
 	type SaveMode,
 } from './index'
@@ -39,6 +41,9 @@ export interface TtufxApi {
 	setFullScreen(on: boolean): Promise<boolean>
 	onFullScreenLeft(listener: (...args: unknown[]) => void): () => void
 	exportPdf(pages: PdfPage[], name: string): Promise<SavedFile | null>
+	/** The render functions (change `agent-render`); a shell without them has no render window. */
+	renderJob?(): Promise<RenderJob | null>
+	finishRender?(result: RenderResult): Promise<unknown>
 }
 
 declare global {
@@ -93,11 +98,9 @@ export function electronHost(api: TtufxApi | undefined = window.ttufx): HostAdap
 		setFullScreen: async (on) => (await api.setFullScreen(on)) === true,
 		// The listener hears nothing of what the shell sends: leaving is the whole message.
 		onFullScreenLeft: (listener) => api.onFullScreenLeft(() => listener()),
-		renderJob: () => {
-			throw new Error('not implemented')
-		},
-		finishRender: () => {
-			throw new Error('not implemented')
+		renderJob: async () => (await api.renderJob?.()) ?? null,
+		finishRender: async (result) => {
+			await api.finishRender?.(result)
 		},
 	}
 }

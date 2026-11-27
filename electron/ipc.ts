@@ -20,6 +20,8 @@ export const CHANNELS = {
 	setFullScreen: 'ttufx:set-full-screen',
 	fullScreenLeft: 'ttufx:full-screen-left',
 	exportPdf: 'ttufx:export-pdf',
+	renderJob: 'ttufx:render-job',
+	finishRender: 'ttufx:finish-render',
 }
 
 /** The largest file that crosses the bridge, either way. IPC copies it, so the limit is a bound. */
@@ -307,6 +309,45 @@ export type RenderResult =
 			code: 'invalidFile' | 'unknownTarget' | 'tooLarge' | 'nothingToExport' | 'failed'
 	  }
 
-export function parseRenderResult(_value: unknown): RenderResult | null {
-	throw new Error('not implemented')
+const RENDER_FAILURES = new Set([
+	'invalidFile',
+	'unknownTarget',
+	'tooLarge',
+	'nothingToExport',
+	'failed',
+])
+
+/**
+ * A render result as the page gives it, checked (design D5): 1 to 1 000 files of bytes within
+ * 512 MiB in all, or the pages of a PDF as `parsePdfExport` checks them, or a known failure code.
+ * Anything else about the object is dropped; `null` refuses the call.
+ */
+export function parseRenderResult(
+	value: unknown,
+	maxBytes: number = MAX_EXPORT_BYTES,
+): RenderResult | null {
+	if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
+	const { ok, files, pdf, code } = value as Record<string, unknown>
+	if (ok === false) {
+		return typeof code === 'string' && RENDER_FAILURES.has(code)
+			? { ok: false, code: code as Extract<RenderResult, { ok: false }>['code'] }
+			: null
+	}
+	if (ok !== true || (files === undefined) === (pdf === undefined)) return null
+	if (pdf !== undefined) {
+		const parsed = parsePdfExport(pdf, 'render.pdf', maxBytes)
+		return parsed ? { ok: true, pdf: parsed.pages } : null
+	}
+	if (!Array.isArray(files) || files.length === 0 || files.length > MAX_EXPORT_FILES) return null
+	const out: { bytes: Uint8Array }[] = []
+	let total = 0
+	for (const file of files) {
+		if (typeof file !== 'object' || file === null) return null
+		const { bytes } = file as Record<string, unknown>
+		if (!isBytes(bytes)) return null
+		total += bytes.byteLength
+		if (total > maxBytes) return null
+		out.push({ bytes })
+	}
+	return { ok: true, files: out }
 }
