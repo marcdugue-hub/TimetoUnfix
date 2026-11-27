@@ -35,8 +35,17 @@ pub(crate) fn app_command(
 /// The executable of the app a binary ships in (design D3, point 1), from the path of the binary
 /// in the folder `bin/` of the resources of the app; `windows` for a Windows package.
 pub(crate) fn beside_binary(exe: &Path, windows: bool) -> Option<PathBuf> {
-    let _ = (exe, windows);
-    todo!("beside_binary")
+    // `…/bin/ttufx` → the resources folder `R`, two levels up.
+    let resources = exe.parent()?.parent()?;
+    let app = resources.parent()?;
+    if resources.ends_with("Contents/Resources") {
+        return Some(app.join("MacOS/TimeToUnfix"));
+    }
+    Some(app.join(if windows {
+        "TimeToUnfix.exe"
+    } else {
+        "TimeToUnfix"
+    }))
 }
 
 /// The command of one value (design D3, point 2): a checkout starts the Electron of that checkout

@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use crate::app::{AppCommand, Files, app_command};
+use crate::app::{AppCommand, Files, app_command, beside_binary};
 use crate::{APP_ERROR, Args, COMMAND_ERROR, FILE_ERROR, Io, OK, Spec, open, usage_error};
 
 /// The target the arguments name, before it is resolved in the document.
@@ -324,10 +324,14 @@ pub(crate) fn render(spec: &Spec, args: &Args, io: &mut Io) -> i32 {
     // Design D1, step 5: the app is looked for only once the target is known.
     let env = std::env::var_os("TTUFX_APP").filter(|v| !v.is_empty());
     let flag = args.option("--app");
+    // The app this binary ships in, when it ships in one (design D3, point 1).
+    let beside = std::env::current_exe()
+        .ok()
+        .and_then(|exe| beside_binary(&exe, cfg!(windows)));
     let Some(app) = app_command(
         flag.map(Path::new),
         env.as_deref().map(Path::new),
-        None,
+        beside.as_deref(),
         &Disk,
     ) else {
         let named = flag
