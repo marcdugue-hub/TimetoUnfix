@@ -1,10 +1,69 @@
-import { mkdtemp, readdir, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { postIt, readDocument, readHistory } from '../e2e/helpers'
-import { encodeRequest, runShell } from './helpers/render'
-import { test as desktop, writeDoc } from './helpers/session'
+import {
+	base,
+	decodePng,
+	PNG_SIGNATURE,
+	pngSize,
+	postIt,
+	readDocument,
+	readHistory,
+	setExportChoices,
+} from '../e2e/helpers'
+import { buildCli } from '../e2e/helpers/cli'
+import { cliDocument, encodeRequest, render, runShell } from './helpers/render'
+import { test as desktop, type Session, writeDoc } from './helpers/session'
+
+/** A temporary folder of a test, removed after it. */
+async function folder(name: string): Promise<{ dir: string; remove: () => Promise<void> }> {
+	const dir = await mkdtemp(join(tmpdir(), `ttufx-render-${name}-`))
+	return { dir, remove: () => rm(dir, { recursive: true, force: true }) }
+}
+
+/** The JSON a run printed with --json. */
+function jsonOf(run: { stdout: string }): Record<string, unknown> {
+	return JSON.parse(run.stdout) as Record<string, unknown>
+}
+
+/**
+ * The document of the identity scenarios (spec `export`): a Base, its Governance Crew at the top
+ * (L1 and the palette of `unfix/02-lire-le-schema.md`) and a Post-it holding "Alpha" in Lora. The
+ * command language sets no font, so this file is written with the test helpers of `.ttufx`.
+ */
+const IDENTITY = {
+	shapes: [
+		base('B', 100, 100, 416, 400),
+		{ id: 'G', kind: 'crewGovernance', parent: 'B', x: 157, y: 80, w: 303, h: 44 },
+		{ ...postIt('P', 640, 160, 200, 200, 'Alpha'), font: 'lora' },
+	],
+}
+
+/**
+ * Exports the document of the window with the Export dialog (the whole drawing) into `path`,
+ * through the stubbed save dialog, with the choices the test gives.
+ */
+async function exportFromDialog(
+	s: Session,
+	path: string,
+	choices: { format: 'svg' | 'png'; scale?: 1 | 2 | 4; background?: boolean; grid?: boolean },
+): Promise<Uint8Array> {
+	await s.dialogs.answerSave(path)
+	await s.page.getByTestId('export-button').click()
+	await s.page.getByTestId('export-dialog').waitFor()
+	await setExportChoices(s.page, choices)
+	await s.page.getByTestId('export-confirm').click()
+	await s.page.getByTestId('export-dialog').waitFor({ state: 'hidden' })
+	await expect.poll(async () => (await readdir(s.dialogs.dir)).length).toBeGreaterThan(0)
+	return new Uint8Array(await readFile(path))
+}
+
+/** The RGBA of every pixel of a PNG, decoded in a page. */
+async function pixels(page: Page, bytes: Uint8Array) {
+	return decodePng(page, bytes)
+}
 
 /**
  * `ttufx render` and the render mode of the shell (change `agent-render`; specs `agent-cli`,
@@ -95,4 +154,137 @@ desktop.describe('The host adapter carries the job and the result of a render', 
 			await rm(folder, { recursive: true, force: true })
 		}
 	})
+})
+
+desktop.describe('Render draws the target into its output', () => {
+	desktop.beforeAll(() => buildCli())
+
+	desktop('A page is rendered to a PNG', async () => {
+		desktop.setTimeout(120_000)
+		const { dir, remove } = await folder('page-png')
+		try {
+			cliDocument(dir, [
+				{ op: 'create', kind: 'base', label: 'Acme', children: [{ kind: 'crewGovernance' }] },
+				{ op: 'create', kind: 'postIt', text: 'Hello' },
+			])
+			const run = await render(dir, [
+				'plan.ttufx',
+				'--page',
+				'1',
+				'--scale',
+				'2',
+				'--out',
+				'page.png',
+				'--json',
+			])
+			expect(run.code, run.stdout + run.stderr).toBe(0)
+			const bytes = new Uint8Array(await readFile(join(dir, 'page.png')))
+			expect([...bytes.slice(0, 8)]).toEqual(PNG_SIGNATURE)
+			const { w, h } = pngSize(bytes)
+			const files = jsonOf(run).files as { path: string; width: number; height: number }[]
+			expect(files).toHaveLength(1)
+			expect(files[0]?.path).toBe(join(dir, 'page.png'))
+			expect(files[0]?.width).toBe(w)
+			expect(files[0]?.height).toBe(h)
+		} finally {
+			await remove()
+		}
+	})
+
+	desktop('A page is found by its name', async () => {
+		desktop.setTimeout(120_000)
+		const { dir, remove } = await folder('page-name')
+		try {
+			cliDocument(dir, [
+				{ op: 'setPage', name: 'Today' },
+				{ op: 'create', kind: 'crewBar', label: 'Checkout' },
+				{ op: 'createPage', name: 'Target' },
+				{ op: 'create', kind: 'postIt', text: 'Later' },
+			])
+			const run = await render(dir, [
+				'plan.ttufx',
+				'--page',
+				'Target',
+				'--format',
+				'svg',
+				'--out',
+				'target.svg',
+			])
+			expect(run.code, run.stdout + run.stderr).toBe(0)
+			const svg = await readFile(join(dir, 'target.svg'), 'utf8')
+			expect(svg).toContain('Later')
+			expect(svg).not.toContain('Checkout')
+		} finally {
+			await remove()
+		}
+	})
+})
+
+desktop.describe('A render gives the files of the Export dialog', () => {
+	desktop.beforeAll(() => buildCli())
+
+	desktop('Desktop: a rendered SVG is the SVG of the Export dialog', async ({ start }) => {
+		desktop.setTimeout(120_000)
+		const { dir, remove } = await folder('identity-svg')
+		try {
+			const file = await writeDoc(dir, 'plan.ttufx', { document: IDENTITY })
+			const s = await start({ args: [file] })
+			const dialog = await exportFromDialog(s, join(s.dialogs.dir, 'dialog.svg'), {
+				format: 'svg',
+				background: true,
+				grid: false,
+			})
+			const run = await render(dir, [
+				'plan.ttufx',
+				'--page',
+				'1',
+				'--format',
+				'svg',
+				'--out',
+				'render.svg',
+			])
+			expect(run.code, run.stdout + run.stderr).toBe(0)
+			const rendered = new Uint8Array(await readFile(join(dir, 'render.svg')))
+			expect(Buffer.from(rendered).equals(Buffer.from(dialog))).toBe(true)
+		} finally {
+			await remove()
+		}
+	})
+
+	desktop(
+		'Desktop: a rendered PNG has the size and the pixels of the Export dialog',
+		async ({ start }) => {
+			desktop.setTimeout(120_000)
+			const { dir, remove } = await folder('identity-png')
+			try {
+				const file = await writeDoc(dir, 'plan.ttufx', { document: IDENTITY })
+				const s = await start({ args: [file] })
+				const dialog = await exportFromDialog(s, join(s.dialogs.dir, 'dialog.png'), {
+					format: 'png',
+					scale: 2,
+				})
+				const run = await render(dir, [
+					'plan.ttufx',
+					'--page',
+					'1',
+					'--scale',
+					'2',
+					'--out',
+					'render.png',
+				])
+				expect(run.code, run.stdout + run.stderr).toBe(0)
+				const rendered = new Uint8Array(await readFile(join(dir, 'render.png')))
+				expect(pngSize(rendered)).toEqual(pngSize(dialog))
+				const a = await pixels(s.page, dialog)
+				const b = await pixels(s.page, rendered)
+				// The pixels at the middle of the right end of the Governance Crew, inside the text of the
+				// Post-it and at the top left corner are among these: every pixel is the same.
+				expect(b.data.length).toBe(a.data.length)
+				const differing = a.data.findIndex((v, i) => v !== b.data[i])
+				expect(differing).toBe(-1)
+			} finally {
+				await remove()
+			}
+		},
+	)
 })
