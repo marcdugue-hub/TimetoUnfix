@@ -370,7 +370,7 @@ function receivePath(path: string): void {
 }
 
 if (renderRequest !== undefined) {
-	runRender(renderRequest)
+	runRender(renderRequest, { windows, tokens, serve: serveApp, lockDown, denyPermissions })
 } else if (!primaryInstance) {
 	app.quit()
 } else {

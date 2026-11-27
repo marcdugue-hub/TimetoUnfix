@@ -47,7 +47,16 @@ import init, {
 	read_text,
 	write_text,
 } from '../../core-pkg/board'
-import type { HostAdapter, HostCommand, HostFile, HostImage, PdfPage, SaveMode } from '../../host'
+import type {
+	HostAdapter,
+	HostCommand,
+	HostFile,
+	HostImage,
+	PdfPage,
+	RenderJob,
+	RenderResult,
+	SaveMode,
+} from '../../host'
 import type { ExportInfo, ExportScope } from '../export/ExportDialog'
 import { frameBox, frameParts, partsOfIds, type ScopeShape, selectionIds } from '../export/scope'
 import type { FrameNameSession } from '../frames/FrameNameField'
@@ -1091,8 +1100,10 @@ export class BoardGateway {
 	}
 
 	/** The document this window was opened for: a fresh session on it, as Open used to give. */
-	openInitial(file: HostFile): void {
-		this.accept(file.name, this.board.open(file.bytes))
+	openInitial(file: HostFile): boolean {
+		const result = this.board.open(file.bytes)
+		this.accept(file.name, result)
+		return !('error' in result)
 	}
 
 	/** The shapes of the selection as the text of the clipboard, or nothing when none is selected. */
@@ -1576,6 +1587,32 @@ export class BoardGateway {
 			pages.push({ svg, ...size })
 		}
 		return { pages }
+	}
+
+	/**
+	 * The files of a render (change `agent-render`, design D6): the target of the job is entered
+	 * with the normal `switchPage` and built by the builder of the Export dialog, with the choices
+	 * the dialog starts with (`initialChoices`, as `exportInfo` reads them) and the format of the job.
+	 * Nothing is recorded and nothing is saved.
+	 */
+	async buildRender(job: RenderJob): Promise<RenderResult> {
+		const { target } = job
+		if (target.type !== 'page' || !this.pages().some((p) => p.id === target.pageId)) {
+			return { ok: false, code: 'unknownTarget' }
+		}
+		if (target.pageId !== this.currentPage()) {
+			this.send({ type: 'switchPage', id: target.pageId, t: performance.now() })
+		}
+		const initial = initialChoices(this.board.export_settings(), this.lastDelta?.grid ?? false)
+		const choices: DialogChoices = { ...initial, format: job.format }
+		try {
+			const built = await this.buildScope({ type: 'page' }, choices)
+			return 'files' in built
+				? { ok: true, files: built.files.map((bytes) => ({ bytes })) }
+				: { ok: true, pdf: built.pages }
+		} catch (error) {
+			return { ok: false, code: error instanceof TooLargeError ? 'tooLarge' : 'failed' }
+		}
 	}
 
 	/** The snapshot of one scope in a format, or none when it holds nothing. */

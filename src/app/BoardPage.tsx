@@ -56,6 +56,7 @@ import { PresentationPanel } from './presentation/PresentationPanel'
 import { PresentationView } from './presentation/PresentationView'
 import { PropertiesDialog } from './properties/PropertiesDialog'
 import { familyReferenceSize, TEXT_FAMILIES } from './properties/text-sizes'
+import { runRender } from './render/run'
 import { ShapeStyleToolbar } from './ShapeStyleToolbar'
 import { ShapeToolbar } from './ShapeToolbar'
 import { StarToolbar } from './StarToolbar'
@@ -429,7 +430,9 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 		let cancelled = false
 		const created = BoardGateway.create(root, host)
 		const initial = host.initialFile()
-		Promise.all([created, initial]).then(([c, file]) => {
+		// The job of a render window (change `agent-render`): `null` in every other window.
+		const job = host.renderJob()
+		Promise.all([created, initial, job]).then(([c, file, renderJob]) => {
 			if (cancelled) return
 			gateway.current = c
 			setDefinitions(c.definitions)
@@ -507,6 +510,10 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			c.setContextMenu({ open: openContextMenu, isOpen: () => contextMenuOpen.current })
 			// A window opened for a document starts on it; a window without a file starts on the
 			// starting board (one Base, framed once), except the test hook alone, which stays empty.
+			if (renderJob) {
+				void runRender(c, renderJob, host, file !== null && c.openInitial(file))
+				return
+			}
 			if (file) c.openInitial(file)
 			else if (isE2E() && !isStarterRequested()) c.seed({ shapes: [] })
 			else {
