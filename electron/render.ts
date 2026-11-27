@@ -42,6 +42,15 @@ export type RenderCause =
 /** The most ids a selection of a request may name. */
 export const MAX_RENDER_IDS = 10_000
 
+/** The switch of the render mode. */
+export const RENDER_SWITCH = '--render='
+
+/** The request of a launch (`--render=<request>`), or nothing for every other launch. */
+export function renderArgument(argv: readonly string[]): string | undefined {
+	const arg = argv.find((a) => a.startsWith(RENDER_SWITCH))
+	return arg === undefined ? undefined : arg.slice(RENDER_SWITCH.length)
+}
+
 /** True for an absolute path of this system. */
 function absolute(value: unknown): value is string {
 	return typeof value === 'string' && value.length > 0 && isAbsolute(value)
