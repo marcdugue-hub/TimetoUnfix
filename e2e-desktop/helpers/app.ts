@@ -14,7 +14,7 @@ export const MAIN = fileURLToPath(new URL('../../electron/dist/main.js', import.
  * inside `node_modules/electron/dist/TimeToUnfix.app` when the naming step made it, so that the
  * system registers the app from a bundle named TimeToUnfix (design D2 of the change dock-name).
  */
-const ELECTRON = devExecutable({
+export const ELECTRON = devExecutable({
 	root: fileURLToPath(new URL('../..', import.meta.url)),
 	platform: process.platform,
 	electronPath: createRequire(import.meta.url)('electron') as unknown as string,
