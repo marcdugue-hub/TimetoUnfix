@@ -14,8 +14,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 3. The output (agent-cli: "Render writes its output and nothing else": "An output in a missing folder is refused")
 
-- [ ] 3.1 Write the failing Rust test `an_output_in_a_missing_folder_is_refused` in `crates/board-cli/tests/render.rs` (`--out nowhere/page.png --app nowhere --json`: exit 3, `unwritableOutput`, no folder `nowhere`). Run `bash scripts/cargo.sh test -p board-cli --test render -- missing_folder`; expected failure: the panic of the `todo!()` (exit 101).
-- [ ] 3.2 Implement design D1 step 4 (the parent folder exists; a presentation in PNG or SVG needs a folder or nothing at `--out`). Verify the command of 3.1.
+- [x] 3.1 Write the failing Rust test `an_output_in_a_missing_folder_is_refused` in `crates/board-cli/tests/render.rs` (`--out nowhere/page.png --app nowhere --json`: exit 3, `unwritableOutput`, no folder `nowhere`). Run `bash scripts/cargo.sh test -p board-cli --test render -- missing_folder`; expected failure: the panic of the `todo!()` (exit 101).
+- [x] 3.2 Implement design D1 step 4 (the parent folder exists; a presentation in PNG or SVG needs a folder or nothing at `--out`). Verify the command of 3.1.
 
 ## 4. Finding and starting the app (agent-cli: "Render finds the app that draws"; desktop-shell: "The render mode ends with a documented status")
 

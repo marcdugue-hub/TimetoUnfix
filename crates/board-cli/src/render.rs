@@ -5,7 +5,9 @@
 use board_core::commands::target::label;
 use board_model::{Document, Page, Shape, definition};
 
-use crate::{Args, COMMAND_ERROR, Io, Spec, open, usage_error};
+use std::path::{Path, PathBuf};
+
+use crate::{Args, COMMAND_ERROR, FILE_ERROR, Io, Spec, open, usage_error};
 
 /// The target the arguments name, before it is resolved in the document.
 enum Wanted<'a> {
@@ -275,6 +277,25 @@ fn resolve(doc: &Document, wanted: &Wanted) -> Result<Target, Refusal> {
     }
 }
 
+/// Checks the output (design D1, step 4): its parent folder exists, and the folder of the slides
+/// of a presentation in PNG or SVG is a folder or does not exist yet. Answers the absolute path.
+fn output(out: &str, slides: bool) -> Result<PathBuf, String> {
+    let path = std::path::absolute(out).map_err(|e| format!("cannot use the output {out}: {e}"))?;
+    let parent = path.parent().unwrap_or(Path::new("/"));
+    if !parent.is_dir() {
+        return Err(format!(
+            "cannot write {out}: the folder {} does not exist",
+            parent.display()
+        ));
+    }
+    if slides && path.exists() && !path.is_dir() {
+        return Err(format!(
+            "cannot write the slides into {out}: it is a file, not a folder"
+        ));
+    }
+    Ok(path)
+}
+
 /// `ttufx render` (design D1).
 pub(crate) fn render(spec: &Spec, args: &Args, io: &mut Io) -> i32 {
     let request = match checked(args) {
@@ -291,6 +312,11 @@ pub(crate) fn render(spec: &Spec, args: &Args, io: &mut Io) -> i32 {
         Ok(target) => target,
         Err(Refusal { code, message }) => return io.fail(args, COMMAND_ERROR, code, &message),
     };
+    let slides = matches!(target, Target::Presentation(_)) && request.format != Format::Pdf;
+    let out = match output(request.out, slides) {
+        Ok(out) => out,
+        Err(message) => return io.fail(args, FILE_ERROR, "unwritableOutput", &message),
+    };
     let target = match target {
         Target::Page(id) | Target::Frame(id) => id,
         Target::Selection(ids) => ids.join(","),
@@ -304,6 +330,6 @@ pub(crate) fn render(spec: &Spec, args: &Args, io: &mut Io) -> i32 {
     todo!(
         "the render of {target} as {format} at x{:?} to {}",
         request.scale,
-        request.out
+        out.display()
     )
 }
