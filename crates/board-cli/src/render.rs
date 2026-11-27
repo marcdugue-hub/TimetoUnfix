@@ -5,8 +5,12 @@
 use board_core::commands::target::label;
 use board_model::{Document, Page, Shape, definition};
 
+use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
+use crate::app::{AppCommand, Files, app_command};
 use crate::{APP_ERROR, Args, COMMAND_ERROR, FILE_ERROR, Io, OK, Spec, open, usage_error};
 
 /// The target the arguments name, before it is resolved in the document.
@@ -317,21 +321,232 @@ pub(crate) fn render(spec: &Spec, args: &Args, io: &mut Io) -> i32 {
         Ok(out) => out,
         Err(message) => return io.fail(args, FILE_ERROR, "unwritableOutput", &message),
     };
-    let target = match target {
-        Target::Page(id) | Target::Frame(id) => id,
-        Target::Selection(ids) => ids.join(","),
-        Target::Presentation(count) => format!("{count} slides"),
+    // Design D1, step 5: the app is looked for only once the target is known.
+    let env = std::env::var_os("TTUFX_APP").filter(|v| !v.is_empty());
+    let flag = args.option("--app");
+    let Some(app) = app_command(
+        flag.map(Path::new),
+        env.as_deref().map(Path::new),
+        None,
+        &Disk,
+    ) else {
+        let named = flag
+            .map(str::to_owned)
+            .or_else(|| env.map(|v| v.to_string_lossy().into_owned()));
+        let start = match named {
+            Some(value) => format!("cannot find the app {value}"),
+            None => "cannot find the app that renders".to_owned(),
+        };
+        return io.fail(
+            args,
+            APP_ERROR,
+            "appNotFound",
+            &format!(
+                "{start}: pass --app <path to the TimeToUnfix executable or to a checkout>, or set TTUFX_APP"
+            ),
+        );
     };
-    let format = match request.format {
+    let file = std::path::absolute(request.file).unwrap_or_else(|_| PathBuf::from(request.file));
+    let job = job(&file, &out, &target, request.format, request.scale, args);
+    // Design D1, step 6, and D7: the app draws and writes, its status says how it went.
+    let (status, errors) = match start(&app, &job) {
+        Ok(ended) => ended,
+        Err(message) => return io.fail(args, APP_ERROR, "appFailed", &message),
+    };
+    match map_status(status) {
+        (OK, _) => {}
+        (exit, code) => {
+            let code = code.unwrap_or("appFailed");
+            let mut message = match code {
+                "invalidFile" => format!("the app cannot open {}", request.file),
+                "unknownTarget" => "the target is no longer in the document".to_owned(),
+                "tooLarge" => {
+                    "the PNG would be too large: render at a smaller --scale, or as SVG or PDF"
+                        .to_owned()
+                }
+                "nothingToExport" => "the target holds nothing to draw".to_owned(),
+                "unwritableOutput" => format!("cannot write {}", out.display()),
+                _ => match status {
+                    Some(status) => format!("the app failed to render (status {status})"),
+                    None => "the app ended without a status".to_owned(),
+                },
+            };
+            if code == "appFailed" && !errors.trim().is_empty() {
+                message.push_str(": ");
+                message.push_str(errors.trim());
+            }
+            return io.fail(args, exit, code, &message);
+        }
+    }
+    report(&out, &target, request.format, args, io)
+}
+
+/// The extension of a format.
+fn extension(format: Format) -> &'static str {
+    match format {
         Format::Png => "png",
         Format::Svg => "svg",
         Format::Pdf => "pdf",
+    }
+}
+
+/// The request of the render mode (design D2): base64 of a JSON object with the resolved ids and
+/// the absolute paths; the scale and the Background only when the run sets them.
+fn job(
+    file: &Path,
+    out: &Path,
+    target: &Target,
+    format: Format,
+    scale: Option<u8>,
+    args: &Args,
+) -> String {
+    let target = match target {
+        Target::Page(id) => serde_json::json!({ "page": id }),
+        Target::Frame(id) => serde_json::json!({ "frame": id }),
+        Target::Selection(ids) => serde_json::json!({ "selection": ids }),
+        Target::Presentation(_) => serde_json::json!({ "presentation": true }),
     };
-    todo!(
-        "the render of {target} as {format} at x{:?} to {}",
-        request.scale,
-        out.display()
-    )
+    let mut request = serde_json::json!({
+        "version": 1,
+        "file": file.to_string_lossy(),
+        "out": out.to_string_lossy(),
+        "target": target,
+        "format": extension(format),
+    });
+    if let Some(scale) = scale {
+        request["scale"] = scale.into();
+    }
+    if args.flag("--no-background") {
+        request["background"] = false.into();
+    }
+    board_io::encode_base64(request.to_string().as_bytes())
+}
+
+/// How long `ttufx` waits for the app before it stops it (design D7).
+const APP_TIME_LIMIT: Duration = Duration::from_secs(180);
+/// The lines of the standard error of a failed app that go into the message.
+const ERROR_LINES: usize = 8;
+
+/// Starts the app with the request, with no shell, and waits for it: its status (none on a
+/// signal) and the last lines of its standard error. Its standard output is discarded.
+fn start(app: &AppCommand, job: &str) -> Result<(Option<i32>, String), String> {
+    let mut child = Command::new(&app.program)
+        .args(&app.args)
+        .arg(format!("--render={job}"))
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("cannot start the app {}: {e}", app.program.display()))?;
+    let mut stderr = child.stderr.take().expect("a piped standard error");
+    let reader = std::thread::spawn(move || {
+        let mut text = Vec::new();
+        let _ = stderr.read_to_end(&mut text);
+        String::from_utf8_lossy(&text).into_owned()
+    });
+    let deadline = Instant::now() + APP_TIME_LIMIT;
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(50)),
+            Ok(None) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(format!(
+                    "the app did not finish within {} seconds",
+                    APP_TIME_LIMIT.as_secs()
+                ));
+            }
+            Err(e) => return Err(format!("cannot wait for the app: {e}")),
+        }
+    };
+    let errors = reader.join().unwrap_or_default();
+    let lines: Vec<&str> = errors.lines().filter(|l| !l.trim().is_empty()).collect();
+    let last = lines[lines.len().saturating_sub(ERROR_LINES)..].join("\n");
+    Ok((status.code(), last))
+}
+
+/// The width and the height of a PNG, read from its header.
+fn png_size(path: &Path) -> Option<(u32, u32)> {
+    let mut header = [0u8; 24];
+    std::fs::File::open(path)
+        .ok()?
+        .read_exact(&mut header)
+        .ok()?;
+    if header[..8] != [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a] || &header[12..16] != b"IHDR"
+    {
+        return None;
+    }
+    let w = u32::from_be_bytes(header[16..20].try_into().ok()?);
+    let h = u32::from_be_bytes(header[20..24].try_into().ok()?);
+    Some((w, h))
+}
+
+/// Reports the files written (design D1, step 7): one line each, or one JSON value.
+fn report(out: &Path, target: &Target, format: Format, args: &Args, io: &mut Io) -> i32 {
+    let paths: Vec<PathBuf> = match (target, format) {
+        (Target::Presentation(count), Format::Png | Format::Svg) => {
+            slide_names(*count, extension(format))
+                .into_iter()
+                .map(|name| out.join(name))
+                .collect()
+        }
+        _ => vec![out.to_path_buf()],
+    };
+    let pages = match (target, format) {
+        (Target::Presentation(count), Format::Pdf) => Some(*count),
+        (_, Format::Pdf) => Some(1),
+        _ => None,
+    };
+    let mut files = Vec::new();
+    let mut lines = Vec::new();
+    for path in &paths {
+        let mut file = serde_json::json!({ "path": path.to_string_lossy() });
+        let mut line = format!("Wrote {}", path.display());
+        if format == Format::Png
+            && let Some((w, h)) = png_size(path)
+        {
+            file["width"] = w.into();
+            file["height"] = h.into();
+            line.push_str(&format!(" ({w} x {h} pixels)"));
+        }
+        files.push(file);
+        lines.push(line);
+    }
+    if args.json {
+        let mut value = serde_json::json!({
+            "ok": true,
+            "format": extension(format),
+            "files": files,
+        });
+        if let Some(pages) = pages {
+            value["pages"] = pages.into();
+        }
+        io.json(&value);
+    } else {
+        for line in lines {
+            io.out(&line);
+        }
+        if let Some(pages) = pages {
+            io.out(&format!("{pages} page(s)"));
+        }
+    }
+    OK
+}
+
+/// The file system as it is.
+struct Disk;
+
+impl Files for Disk {
+    fn is_file(&self, path: &Path) -> bool {
+        path.is_file()
+    }
+    fn is_dir(&self, path: &Path) -> bool {
+        path.is_dir()
+    }
+    fn read(&self, path: &Path) -> Option<String> {
+        std::fs::read_to_string(path).ok()
+    }
 }
 
 /// The exit code and the error code of `ttufx` for a status of the render mode (design D7), the
