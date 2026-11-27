@@ -10,6 +10,8 @@ import { stubOpenExternal } from './helpers/external'
 const API = [
 	// The PDF export (change `presentation-pdf`, design D2).
 	'exportPdf',
+	// The result of a render window (change `agent-render`, design D5).
+	'finishRender',
 	'initialFile',
 	'newWindow',
 	// The menu commands that have no key (change `language-menu`, design D1).
@@ -21,6 +23,8 @@ const API = [
 	// The Import image command (change `image-import`, design D6).
 	'openImages',
 	'openInNewWindow',
+	// The job of a render window (change `agent-render`, design D5).
+	'renderJob',
 	'saveExport',
 	'saveExports',
 	'saveFile',
