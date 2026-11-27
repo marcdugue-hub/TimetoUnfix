@@ -2,7 +2,10 @@
 //! the document, then starts the app in its render mode, which draws with the code of the Export
 //! dialog.
 
-use crate::{Args, Io, Spec, usage_error};
+use board_core::commands::target::label;
+use board_model::{Document, Page, Shape, definition};
+
+use crate::{Args, COMMAND_ERROR, Io, Spec, open, usage_error};
 
 /// The target the arguments name, before it is resolved in the document.
 enum Wanted<'a> {
@@ -73,6 +76,205 @@ fn checked<'a>(args: &'a Args) -> Result<Request<'a>, String> {
     })
 }
 
+/// The target once resolved in the document (design D1, step 3): ids of the document.
+enum Target {
+    Page(String),
+    Frame(String),
+    Selection(Vec<String>),
+    /// The presentation, with its number of slides.
+    Presentation(usize),
+}
+
+/// A target the document cannot give: its code and its message (exit 1).
+struct Refusal {
+    code: &'static str,
+    message: String,
+}
+
+fn refusal(code: &'static str, message: String) -> Refusal {
+    Refusal { code, message }
+}
+
+/// True for a shape whose definition has the `frame` part.
+fn is_frame(shape: &Shape) -> bool {
+    definition(&shape.kind).is_some_and(|d| d.frame.is_some())
+}
+
+/// The name of a frame, as `describe` gives it.
+fn frame_name(shape: &Shape) -> String {
+    label(shape).unwrap_or_default()
+}
+
+/// The pages of the document, quoted with their positions, for a message.
+fn page_list(pages: &[Page]) -> String {
+    pages
+        .iter()
+        .enumerate()
+        .map(|(i, p)| format!("{} \"{}\"", i + 1, p.name))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// The frames of every page in page order, with their page.
+fn frames(pages: &[Page]) -> Vec<(&Page, &Shape)> {
+    pages
+        .iter()
+        .flat_map(|p| p.shapes.iter().filter(|s| is_frame(s)).map(move |s| (p, s)))
+        .collect()
+}
+
+/// The frames of the document, quoted with their ids and pages, for a message.
+fn frame_list(frames: &[(&Page, &Shape)]) -> String {
+    if frames.is_empty() {
+        return "the document holds no frame".to_owned();
+    }
+    let list = frames
+        .iter()
+        .map(|(p, s)| format!("\"{}\" ({}, page \"{}\")", frame_name(s), s.id.0, p.name))
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!("the frames are {list}")
+}
+
+/// True when a page holds something to draw: a shape that is not a frame.
+fn drawable(page: &Page) -> bool {
+    page.shapes.iter().any(|s| !is_frame(s))
+}
+
+/// Resolves the target of a run in the document (design D1, step 3).
+fn resolve(doc: &Document, wanted: &Wanted) -> Result<Target, Refusal> {
+    let pages = doc.pages_view();
+    match wanted {
+        Wanted::Page(value) => {
+            let by_position = value
+                .parse::<usize>()
+                .ok()
+                .filter(|n| {
+                    (1..=pages.len()).contains(n) && value.bytes().all(|b| b.is_ascii_digit())
+                })
+                .and_then(|n| pages.get(n - 1));
+            let page = match by_position {
+                Some(page) => page,
+                None => {
+                    let named: Vec<&Page> = pages.iter().filter(|p| p.name == *value).collect();
+                    match named.as_slice() {
+                        [page] => *page,
+                        [] => {
+                            return Err(refusal(
+                                "unknownPage",
+                                format!("no page `{value}`: the pages are {}", page_list(&pages)),
+                            ));
+                        }
+                        _ => {
+                            return Err(refusal(
+                                "ambiguousPage",
+                                format!(
+                                    "several pages are named `{value}`: give the position of one ({})",
+                                    page_list(&pages)
+                                ),
+                            ));
+                        }
+                    }
+                }
+            };
+            if !drawable(page) {
+                return Err(refusal(
+                    "nothingToExport",
+                    format!("the page \"{}\" holds nothing to draw", page.name),
+                ));
+            }
+            Ok(Target::Page(page.id.0.clone()))
+        }
+        Wanted::Frame(value) => {
+            let all = frames(&pages);
+            if let Some((_, s)) = all.iter().find(|(_, s)| s.id.0 == *value) {
+                return Ok(Target::Frame(s.id.0.clone()));
+            }
+            let named: Vec<&(&Page, &Shape)> = all
+                .iter()
+                .filter(|(_, s)| frame_name(s) == *value)
+                .collect();
+            match named.as_slice() {
+                [(_, s)] => Ok(Target::Frame(s.id.0.clone())),
+                [] => Err(refusal(
+                    "unknownFrame",
+                    format!("no frame `{value}`: {}", frame_list(&all)),
+                )),
+                several => Err(refusal(
+                    "ambiguousFrame",
+                    format!(
+                        "several frames are named `{value}`: give the id of one ({})",
+                        several
+                            .iter()
+                            .map(|(p, s)| format!("{} on page \"{}\"", s.id.0, p.name))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ),
+                )),
+            }
+        }
+        Wanted::Selection(value) => {
+            let ids: Vec<String> = value
+                .split(',')
+                .map(str::trim)
+                .filter(|id| !id.is_empty())
+                .map(str::to_owned)
+                .collect();
+            if ids.is_empty() {
+                return Err(refusal(
+                    "unknownElement",
+                    "--selection-of names no element: give ids separated by commas".to_owned(),
+                ));
+            }
+            let mut holder: Option<&Page> = None;
+            for id in &ids {
+                let Some(page) = pages
+                    .iter()
+                    .find(|p| p.shapes.iter().any(|s| s.id.0 == *id))
+                else {
+                    return Err(refusal(
+                        "unknownElement",
+                        format!("no element has the id `{id}` (ttufx describe lists the ids)"),
+                    ));
+                };
+                match holder {
+                    Some(first) if first.id != page.id => {
+                        return Err(refusal(
+                            "elementsOnSeveralPages",
+                            format!(
+                                "the elements are on several pages (\"{}\" and \"{}\"): give ids of one page",
+                                first.name, page.name
+                            ),
+                        ));
+                    }
+                    _ => holder = Some(page),
+                }
+            }
+            let page = holder.expect("a page holds the ids");
+            let all_frames = ids
+                .iter()
+                .all(|id| page.shapes.iter().any(|s| s.id.0 == *id && is_frame(s)));
+            if all_frames {
+                return Err(refusal(
+                    "nothingToExport",
+                    "the elements are frames, which a selection does not draw".to_owned(),
+                ));
+            }
+            Ok(Target::Selection(ids))
+        }
+        Wanted::Presentation => {
+            let count = frames(&pages).len();
+            if count == 0 {
+                return Err(refusal(
+                    "noSlide",
+                    "the presentation has no slide: the document holds no frame".to_owned(),
+                ));
+            }
+            Ok(Target::Presentation(count))
+        }
+    }
+}
+
 /// `ttufx render` (design D1).
 pub(crate) fn render(spec: &Spec, args: &Args, io: &mut Io) -> i32 {
     let request = match checked(args) {
@@ -81,9 +283,18 @@ pub(crate) fn render(spec: &Spec, args: &Args, io: &mut Io) -> i32 {
             return usage_error(args.json, &message, spec.usage, io.stdout, io.stderr);
         }
     };
-    let target = match request.wanted {
-        Wanted::Page(name) | Wanted::Frame(name) | Wanted::Selection(name) => name,
-        Wanted::Presentation => "the presentation",
+    let editor = match open(request.file, args, io) {
+        Ok(editor) => editor,
+        Err(code) => return code,
+    };
+    let target = match resolve(editor.document(), &request.wanted) {
+        Ok(target) => target,
+        Err(Refusal { code, message }) => return io.fail(args, COMMAND_ERROR, code, &message),
+    };
+    let target = match target {
+        Target::Page(id) | Target::Frame(id) => id,
+        Target::Selection(ids) => ids.join(","),
+        Target::Presentation(count) => format!("{count} slides"),
     };
     let format = match request.format {
         Format::Png => "png",
@@ -91,8 +302,7 @@ pub(crate) fn render(spec: &Spec, args: &Args, io: &mut Io) -> i32 {
         Format::Pdf => "pdf",
     };
     todo!(
-        "the render of {target} of {} as {format} at x{:?} to {}",
-        request.file,
+        "the render of {target} as {format} at x{:?} to {}",
         request.scale,
         request.out
     )
