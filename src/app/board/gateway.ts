@@ -1448,7 +1448,7 @@ export class BoardGateway {
 		if (scope.type === 'presentation') return null
 		const source = this.exportSource()
 		if (scope.type === 'selection') {
-			const selection = this.lastDelta?.selection.map((o) => o.id) ?? []
+			const selection = scope.ids ?? this.lastDelta?.selection.map((o) => o.id) ?? []
 			const ids = selectionIds(selection, this.scopeShapes())
 			return { ...source, parts: partsOfIds(source.parts, ids) }
 		}
@@ -1492,10 +1492,11 @@ export class BoardGateway {
 		)
 		let saved: { name: string } | null
 		try {
-			const source = this.scopedSource(scope)
-			const snapshot = source ? snapshotExport(source, choices.format) : null
-			if (!snapshot) throw new Error('There is nothing to export')
-			const bytes = await buildFromSnapshot(snapshot, choices)
+			// The dialog exports the presentation as a PDF only.
+			if (scope.type === 'presentation') throw new Error('There is nothing to export')
+			const built = await this.buildScope(scope, choices)
+			const bytes = 'files' in built ? built.files[0] : undefined
+			if (!bytes) throw new Error('There is nothing to export')
 			saved = await this.host.saveExport({ name, bytes }, choices.format)
 		} catch (error) {
 			if (error instanceof TooLargeError) return 'tooLarge'
@@ -1518,7 +1519,6 @@ export class BoardGateway {
 		started: Choices,
 		scope: ExportScope,
 	): Promise<ExportAnswer> {
-		const svgChoices: Choices = { ...choices, format: 'svg' }
 		const frameName =
 			scope.type === 'frame'
 				? this.scene.framesInOrder().find((f) => f.id === scope.frameId)?.name
@@ -1532,17 +1532,9 @@ export class BoardGateway {
 		let saved: { name: string } | null
 		try {
 			const exportPdf = this.host.exportPdf?.bind(this.host)
-			// Every snapshot is taken before anything is built (design D5).
-			const snapshots =
-				scope.type === 'presentation' ? this.snapshotSlides() : this.snapshotScope(scope)
-			if (!exportPdf || snapshots.length === 0) throw new Error('There is nothing to export')
-			const framed = scope.type === 'frame' || scope.type === 'presentation'
-			const pages: PdfPage[] = []
-			for (const snapshot of snapshots) {
-				const svg = new TextDecoder().decode(await buildFromSnapshot(snapshot, svgChoices))
-				const size = framed ? framePageSize(this.frameRatio()) : boxPageSize(snapshot.box)
-				pages.push({ svg, ...size })
-			}
+			if (!exportPdf) throw new Error('There is nothing to export')
+			const built = await this.buildScope(scope, choices)
+			const pages = 'pages' in built ? built.pages : []
 			saved = await exportPdf(pages, name)
 		} catch {
 			return this.exportFailed(name)
@@ -1551,10 +1543,45 @@ export class BoardGateway {
 		return this.exportWritten(started, recordedChoices(started, choices))
 	}
 
-	/** The SVG snapshot of one scope, or none when it holds nothing. */
-	private snapshotScope(scope: ExportScope): ExportSnapshot[] {
+	/**
+	 * The files of a scope with the choices of the dialog (change `agent-render`, design D6), the one
+	 * builder of the Export dialog and of a render: the PNG or SVG bytes of the scope, one per slide
+	 * for the presentation; or, for a PDF, the SVG that an SVG export of the scope gives, with the
+	 * Background and the Grid of the choices, on a page of the size of its scope (the frame ratio for
+	 * a frame or a slide, the box otherwise). Every snapshot is taken before anything is built
+	 * (design D5 of `presentation-pdf`). Throws when the scope holds nothing, and a `TooLargeError`
+	 * for a PNG over the limits.
+	 */
+	private async buildScope(
+		scope: ExportScope,
+		choices: DialogChoices,
+	): Promise<{ files: Uint8Array[] } | { pages: PdfPage[] }> {
+		const format = choices.format === 'pdf' ? 'svg' : choices.format
+		const snapshots =
+			scope.type === 'presentation'
+				? this.snapshotSlides(format)
+				: this.snapshotScope(scope, format)
+		if (snapshots.length === 0) throw new Error('There is nothing to export')
+		const built: Choices = { ...choices, format }
+		if (choices.format !== 'pdf') {
+			const files: Uint8Array[] = []
+			for (const snapshot of snapshots) files.push(await buildFromSnapshot(snapshot, built))
+			return { files }
+		}
+		const framed = scope.type === 'frame' || scope.type === 'presentation'
+		const pages: PdfPage[] = []
+		for (const snapshot of snapshots) {
+			const svg = new TextDecoder().decode(await buildFromSnapshot(snapshot, built))
+			const size = framed ? framePageSize(this.frameRatio()) : boxPageSize(snapshot.box)
+			pages.push({ svg, ...size })
+		}
+		return { pages }
+	}
+
+	/** The snapshot of one scope in a format, or none when it holds nothing. */
+	private snapshotScope(scope: ExportScope, format: Choices['format']): ExportSnapshot[] {
 		const source = this.scopedSource(scope)
-		const snapshot = source ? snapshotExport(source, 'svg') : null
+		const snapshot = source ? snapshotExport(source, format) : null
 		return snapshot ? [snapshot] : []
 	}
 
@@ -1566,7 +1593,7 @@ export class BoardGateway {
 	 * `snapshotPages` does. A frame that meets no shape gives a snapshot of its rectangle alone, so
 	 * that its page holds the background and the grid.
 	 */
-	private snapshotSlides(): ExportSnapshot[] {
+	private snapshotSlides(format: Choices['format']): ExportSnapshot[] {
 		const slides = [...this.slides]
 		return this.readPages(
 			slides.map((slide) => slide.page),
@@ -1577,7 +1604,7 @@ export class BoardGateway {
 				const rect = { x: slide.x, y: slide.y, w: slide.w, h: slide.h }
 				const source = this.exportSource()
 				const parts = frameParts(source.parts, rect)
-				const snapshot = snapshotExport({ ...source, parts, box: rect, clip: rect }, 'svg')
+				const snapshot = snapshotExport({ ...source, parts, box: rect, clip: rect }, format)
 				return (
 					snapshot ?? {
 						box: rect,
