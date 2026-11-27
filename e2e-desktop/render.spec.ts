@@ -10,14 +10,17 @@ import {
 	frame,
 	frameChoice,
 	PNG_SIGNATURE,
+	pageIds,
 	pngSize,
 	postIt,
 	readDocument,
 	readHistory,
 	scopeOption,
 	setExportChoices,
+	switchPage,
 } from '../e2e/helpers'
 import { buildCli } from '../e2e/helpers/cli'
+import { readPdf } from './helpers/pdf'
 import { cliDocument, encodeRequest, idsOf, render, runShell } from './helpers/render'
 import { test as desktop, type Session, writeDoc } from './helpers/session'
 
@@ -400,6 +403,122 @@ desktop.describe('A render gives the files of the Export dialog', () => {
 			expect(run.code, run.stdout + run.stderr).toBe(0)
 			const rendered = new Uint8Array(await readFile(join(dir, 'render.svg')))
 			expect(Buffer.from(rendered).equals(Buffer.from(dialog))).toBe(true)
+		} finally {
+			await remove()
+		}
+	})
+})
+
+/**
+ * The deck of the presentation scenarios: the frames "A" with the Post-it "One" and "B" with
+ * nothing on the first page, the frame "C" with the Post-it "Three" on the second.
+ */
+const DECK = [
+	{ op: 'create', kind: 'frame', label: 'A', at: { x: 0, y: 0 }, size: { w: 1280, h: 720 } },
+	{ op: 'create', kind: 'postIt', text: 'One', at: { x: 100, y: 100 } },
+	{ op: 'create', kind: 'frame', label: 'B', at: { x: 1500, y: 0 }, size: { w: 1280, h: 720 } },
+	{ op: 'createPage', name: 'Second' },
+	{ op: 'create', kind: 'frame', label: 'C', at: { x: 0, y: 0 }, size: { w: 1280, h: 720 } },
+	{ op: 'create', kind: 'postIt', text: 'Three', at: { x: 100, y: 100 } },
+]
+
+desktop.describe('Render draws the target into its output', () => {
+	desktop.beforeAll(() => buildCli())
+
+	desktop('The presentation is rendered to a PDF', async () => {
+		desktop.setTimeout(120_000)
+		const { dir, remove } = await folder('deck-pdf')
+		try {
+			cliDocument(dir, DECK)
+			const run = await render(dir, [
+				'plan.ttufx',
+				'--presentation',
+				'--format',
+				'pdf',
+				'--out',
+				'deck.pdf',
+			])
+			expect(run.code, run.stdout + run.stderr).toBe(0)
+			const bytes = new Uint8Array(await readFile(join(dir, 'deck.pdf')))
+			expect(Buffer.from(bytes.slice(0, 5)).toString('latin1')).toBe('%PDF-')
+			expect(readPdf(bytes).pages).toHaveLength(3)
+		} finally {
+			await remove()
+		}
+	})
+
+	desktop('The presentation in PNG gives one image per slide', async () => {
+		desktop.setTimeout(120_000)
+		const { dir, remove } = await folder('deck-png')
+		try {
+			cliDocument(dir, DECK)
+			const run = await render(dir, [
+				'plan.ttufx',
+				'--presentation',
+				'--format',
+				'png',
+				'--scale',
+				'1',
+				'--out',
+				'slides',
+			])
+			expect(run.code, run.stdout + run.stderr).toBe(0)
+			const names = (await readdir(join(dir, 'slides'))).sort()
+			expect(names).toEqual(['slide-01.png', 'slide-02.png', 'slide-03.png'])
+			for (const name of names) {
+				const bytes = new Uint8Array(await readFile(join(dir, 'slides', name)))
+				expect(pngSize(bytes), name).toEqual({ w: 1280, h: 720 })
+			}
+		} finally {
+			await remove()
+		}
+	})
+})
+
+desktop.describe('The presentation of a render in PNG or SVG gives one file per slide', () => {
+	desktop.beforeAll(() => buildCli())
+
+	desktop('Desktop: each slide file is the file of its frame', async ({ start }) => {
+		desktop.setTimeout(180_000)
+		const { dir, remove } = await folder('deck-svg')
+		try {
+			const file = cliDocument(dir, DECK)
+			const [a, b, c] = idsOf(dir, 'frame')
+			const run = await render(dir, [
+				'plan.ttufx',
+				'--presentation',
+				'--format',
+				'svg',
+				'--out',
+				'slides',
+			])
+			expect(run.code, run.stdout + run.stderr).toBe(0)
+			const slide = (n: number) => readFile(join(dir, 'slides', `slide-0${n}.svg`))
+			const [one, two, three] = [await slide(1), await slide(2), await slide(3)]
+			expect(one.toString('utf8')).toContain('One')
+			expect(two.toString('utf8')).not.toMatch(/One|Three/)
+			expect(three.toString('utf8')).toContain('Three')
+			// The Frame scope of each frame in the desktop app, its page entered first.
+			const s = await start({ args: [file] })
+			const [first, second] = await pageIds(s.page)
+			const expected: Buffer[] = []
+			for (const [page, frameId, name] of [
+				[first, a, 'a.svg'],
+				[first, b, 'b.svg'],
+				[second, c, 'c.svg'],
+			] as const) {
+				await switchPage(s.page, page ?? '')
+				const bytes = await exportFromDialog(
+					s,
+					join(s.dialogs.dir, name),
+					{ format: 'svg' },
+					frameId ?? '',
+				)
+				expected.push(Buffer.from(bytes))
+			}
+			expect(one.equals(expected[0] ?? Buffer.alloc(0))).toBe(true)
+			expect(two.equals(expected[1] ?? Buffer.alloc(0))).toBe(true)
+			expect(three.equals(expected[2] ?? Buffer.alloc(0))).toBe(true)
 		} finally {
 			await remove()
 		}
