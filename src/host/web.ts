@@ -51,6 +51,12 @@ export function webHost(): HostAdapter {
 			document.addEventListener('fullscreenchange', change)
 			return () => document.removeEventListener('fullscreenchange', change)
 		},
+		renderJob: () => {
+			throw new Error('not implemented')
+		},
+		finishRender: () => {
+			throw new Error('not implemented')
+		},
 	}
 }
 

@@ -297,3 +297,16 @@ export function parsePdfExport(
 	}
 	return { pages, name: rawName }
 }
+
+/** What the page of a render window hands back (change `agent-render`, design D5). */
+export type RenderResult =
+	| { ok: true; files: { bytes: Uint8Array }[] }
+	| { ok: true; pdf: PdfPage[] }
+	| {
+			ok: false
+			code: 'invalidFile' | 'unknownTarget' | 'tooLarge' | 'nothingToExport' | 'failed'
+	  }
+
+export function parseRenderResult(_value: unknown): RenderResult | null {
+	throw new Error('not implemented')
+}

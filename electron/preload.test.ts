@@ -41,6 +41,7 @@ describe('A menu command with no key reaches the page through a typed command ch
 		expect(typeof fake.exposed.onCommand).toBe('function')
 		expect(Object.keys(fake.exposed).sort()).toEqual([
 			'exportPdf',
+			'finishRender',
 			'initialFile',
 			'newWindow',
 			'onCommand',
@@ -49,6 +50,7 @@ describe('A menu command with no key reaches the page through a typed command ch
 			'openFile',
 			'openImages',
 			'openInNewWindow',
+			'renderJob',
 			'saveExport',
 			'saveExports',
 			'saveFile',
@@ -153,5 +155,25 @@ describe('A PDF is printed by the shell from the pages the page built', () => {
 		const pages = [{ svg: '<svg/>', width: 960, height: 540 }]
 		await exportPdf(pages, 'Plan.pdf')
 		expect(ipcRenderer.invoke).toHaveBeenLastCalledWith('ttufx:export-pdf', pages, 'Plan.pdf')
+	})
+})
+
+describe('The host adapter carries the job and the result of a render', () => {
+	beforeAll(async () => {
+		await import('./preload')
+	})
+
+	it('The preload exposes the render functions', async () => {
+		expect(Object.isFrozen(fake.exposed)).toBe(true)
+		const renderJob = fake.exposed.renderJob as (...args: unknown[]) => Promise<unknown>
+		const finishRender = fake.exposed.finishRender as (result: unknown) => Promise<unknown>
+		expect(typeof renderJob).toBe('function')
+		expect(typeof finishRender).toBe('function')
+		await renderJob()
+		expect(ipcRenderer.invoke).toHaveBeenLastCalledWith('ttufx:render-job')
+		// The result goes as it comes: the shell checks the sender and the value.
+		const result = { ok: true, files: [{ bytes: new Uint8Array([1]) }] }
+		await finishRender(result)
+		expect(ipcRenderer.invoke).toHaveBeenLastCalledWith('ttufx:finish-render', result)
 	})
 })

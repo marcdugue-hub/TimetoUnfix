@@ -18,6 +18,7 @@ import {
 	parseModified,
 	parsePdfExport,
 	parseRef,
+	parseRenderResult,
 	parseTitle,
 	parseUrl,
 	sendCommand,
@@ -589,5 +590,49 @@ describe('A PDF is printed by the shell from the pages the page built', () => {
 		expect(parsePdfExport([page('12345678')], 'a.pdf', 8)).not.toBeNull()
 		expect(parsePdfExport([page('1234'), page('12345')], 'a.pdf', 8)).toBeNull()
 		expect(parsePdfExport([page('ééééé')], 'a.pdf', 8)).toBeNull()
+	})
+})
+
+describe('The host adapter carries the job and the result of a render', () => {
+	const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47])
+
+	it('takes the files, the pages of a PDF and each failure code', () => {
+		expect(parseRenderResult({ ok: true, files: [{ bytes: png }] })).toEqual({
+			ok: true,
+			files: [{ bytes: png }],
+		})
+		const page = { svg: '<svg/>', width: 960, height: 540 }
+		expect(parseRenderResult({ ok: true, pdf: [page, page] })).toEqual({
+			ok: true,
+			pdf: [page, page],
+		})
+		for (const code of [
+			'invalidFile',
+			'unknownTarget',
+			'tooLarge',
+			'nothingToExport',
+			'failed',
+		] as const) {
+			expect(parseRenderResult({ ok: false, code })).toEqual({ ok: false, code })
+		}
+	})
+
+	it('refuses a result that breaks the limits of the export functions', () => {
+		const tooMany = Array.from({ length: 1001 }, () => ({ bytes: png }))
+		const refused: unknown[] = [
+			{ ok: true, files: tooMany },
+			{ ok: true, files: [] },
+			{ ok: true, files: [{ bytes: 'iVBORw0KGgo=' }] },
+			{ ok: true, files: [{ bytes: [137, 80, 78, 71] }] },
+			{ ok: true, pdf: [{ svg: '<svg/>', width: 0, height: 540 }] },
+			{ ok: true, pdf: [{ svg: '<svg/>', width: 960, height: 20_000 }] },
+			{ ok: true, pdf: [] },
+			{ ok: true, files: [{ bytes: png }], pdf: [{ svg: '<svg/>', width: 1, height: 1 }] },
+			{ ok: false, code: 'exploded' },
+			{ ok: 'yes' },
+			null,
+			'written',
+		]
+		for (const value of refused) expect(parseRenderResult(value)).toBeNull()
 	})
 })
