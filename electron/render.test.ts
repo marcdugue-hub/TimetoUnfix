@@ -94,6 +94,26 @@ describe('The render mode loads only its document and writes only its output', (
 	})
 })
 
+describe('The render mode loads only its document and writes only its output', () => {
+	it('The job of a render carries no path', () => {
+		const request = parseRenderRequest(
+			encode({
+				...VALID,
+				file: '/work/secret folder/plan.ttufx',
+				out: '/work/renders/page.png',
+				target: { selection: ['a', 'b'] },
+				scale: 3,
+				background: false,
+			}),
+		)
+		const job = JSON.stringify(request?.job)
+		expect(job).not.toContain('/work')
+		expect(job).not.toContain('secret folder')
+		expect(job).not.toContain('renders')
+		expect(job).not.toContain('plan.ttufx')
+	})
+})
+
 describe('The render mode ends with a documented status', () => {
 	it('Each cause has its status', () => {
 		const causes = [
