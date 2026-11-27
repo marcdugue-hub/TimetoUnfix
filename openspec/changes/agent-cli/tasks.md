@@ -84,4 +84,4 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 16. Final checks
 
-- [ ] 16.1 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, the full `npm run test:e2e`, `npm run build && npm run test:desktop`, and `gate.sh --desktop --pkg "e2e/agent-cli.spec.ts e2e/agent-commands.spec.ts"`; all green. Check `tdd-check.sh` on the branch history.
+- [x] 16.1 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, the full `npm run test:e2e`, `npm run build && npm run test:desktop`, and `gate.sh --desktop --pkg "e2e/agent-cli.spec.ts e2e/agent-commands.spec.ts"`; all green. Check `tdd-check.sh` on the branch history.
