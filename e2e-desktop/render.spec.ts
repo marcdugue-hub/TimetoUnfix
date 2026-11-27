@@ -606,3 +606,89 @@ desktop.describe('Render starts from the choices of the Export dialog', () => {
 		}
 	})
 })
+
+desktop.describe('Render writes its output and nothing else', () => {
+	desktop.beforeAll(() => buildCli())
+
+	desktop('A render replaces its output and touches nothing else', async () => {
+		desktop.setTimeout(120_000)
+		const { dir, remove } = await folder('replaces')
+		try {
+			const file = cliDocument(dir, [{ op: 'create', kind: 'postIt', text: 'Hello' }])
+			const before = await readFile(file)
+			const first = await render(dir, ['plan.ttufx', '--page', '1', '--out', 'page.png'])
+			expect(first.code, first.stdout + first.stderr).toBe(0)
+			const large = pngSize(new Uint8Array(await readFile(join(dir, 'page.png'))))
+			const second = await render(dir, [
+				'plan.ttufx',
+				'--page',
+				'1',
+				'--scale',
+				'1',
+				'--out',
+				'page.png',
+			])
+			expect(second.code, second.stdout + second.stderr).toBe(0)
+			expect((await readdir(dir)).sort()).toEqual(['page.png', 'plan.ttufx'])
+			const small = pngSize(new Uint8Array(await readFile(join(dir, 'page.png'))))
+			expect(small).toEqual({ w: large.w / 2, h: large.h / 2 })
+			expect((await readFile(file)).equals(before)).toBe(true)
+		} finally {
+			await remove()
+		}
+	})
+})
+
+desktop.describe('The render mode is a hidden instance of its own', () => {
+	desktop.beforeAll(() => buildCli())
+
+	desktop('Desktop: the temporary profile of a render is removed', async () => {
+		desktop.skip(process.platform === 'win32', 'the scenario runs on Linux and macOS')
+		desktop.setTimeout(120_000)
+		const { dir, remove } = await folder('profile')
+		const temp = await folder('temp')
+		try {
+			cliDocument(dir, [{ op: 'create', kind: 'postIt', text: 'Hello' }])
+			const run = await render(dir, ['plan.ttufx', '--page', '1', '--out', 'page.png'], {
+				env: { ...process.env, TMPDIR: temp.dir },
+			})
+			expect(run.code, run.stdout + run.stderr).toBe(0)
+			expect(await readdir(temp.dir)).toEqual([])
+		} finally {
+			await remove()
+			await temp.remove()
+		}
+	})
+})
+
+desktop.describe('The render mode ends with a documented status', () => {
+	desktop.beforeAll(() => buildCli())
+
+	desktop('Desktop: a PNG too large is reported', async () => {
+		desktop.setTimeout(120_000)
+		const { dir, remove } = await folder('too-large')
+		try {
+			// Two Post-its of 200 at the corners of a box of 4 936 by 2 936: with the margin of 32 on
+			// each side, the export box is 5 000 by 3 000 units, 20 000 pixels wide at x4.
+			cliDocument(dir, [
+				{ op: 'create', kind: 'postIt', text: 'A', at: { x: 0, y: 0 } },
+				{ op: 'create', kind: 'postIt', text: 'B', at: { x: 4736, y: 2736 } },
+			])
+			const run = await render(dir, [
+				'plan.ttufx',
+				'--page',
+				'1',
+				'--scale',
+				'4',
+				'--out',
+				'page.png',
+				'--json',
+			])
+			expect(run.code, run.stdout + run.stderr).toBe(1)
+			expect((jsonOf(run).error as { code: string }).code).toBe('tooLarge')
+			expect(await readdir(dir)).toEqual(['plan.ttufx'])
+		} finally {
+			await remove()
+		}
+	})
+})
