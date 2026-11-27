@@ -4,17 +4,21 @@ import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import {
+	bar,
 	base,
 	decodePng,
+	frame,
+	frameChoice,
 	PNG_SIGNATURE,
 	pngSize,
 	postIt,
 	readDocument,
 	readHistory,
+	scopeOption,
 	setExportChoices,
 } from '../e2e/helpers'
 import { buildCli } from '../e2e/helpers/cli'
-import { cliDocument, encodeRequest, render, runShell } from './helpers/render'
+import { cliDocument, encodeRequest, idsOf, render, runShell } from './helpers/render'
 import { test as desktop, type Session, writeDoc } from './helpers/session'
 
 /** A temporary folder of a test, removed after it. */
@@ -51,10 +55,15 @@ async function exportFromDialog(
 	s: Session,
 	path: string,
 	choices: { format: 'svg' | 'png'; scale?: 1 | 2 | 4; background?: boolean; grid?: boolean },
+	frameId?: string,
 ): Promise<Uint8Array> {
 	await s.dialogs.answerSave(path)
 	await s.page.getByTestId('export-button').click()
 	await s.page.getByTestId('export-dialog').waitFor()
+	if (frameId !== undefined) {
+		await scopeOption(s.page, 'frame').check()
+		await frameChoice(s.page).selectOption(frameId)
+	}
 	await setExportChoices(s.page, choices)
 	await s.page.getByTestId('export-confirm').click()
 	await s.page.getByTestId('export-dialog').waitFor({ state: 'hidden' })
@@ -289,4 +298,110 @@ desktop.describe('A render gives the files of the Export dialog', () => {
 			}
 		},
 	)
+})
+
+desktop.describe('Render draws the target into its output', () => {
+	desktop.beforeAll(() => buildCli())
+
+	desktop('A frame is rendered', async () => {
+		desktop.setTimeout(120_000)
+		const { dir, remove } = await folder('frame')
+		try {
+			cliDocument(dir, [
+				{
+					op: 'create',
+					kind: 'frame',
+					label: 'Intro',
+					at: { x: 0, y: 0 },
+					size: { w: 1280, h: 720 },
+				},
+				{ op: 'create', kind: 'postIt', text: 'Inside', at: { x: 100, y: 100 } },
+				{ op: 'create', kind: 'postIt', text: 'Away', at: { x: 3000, y: 3000 } },
+			])
+			const run = await render(dir, [
+				'plan.ttufx',
+				'--frame',
+				'Intro',
+				'--format',
+				'svg',
+				'--out',
+				'frame.svg',
+			])
+			expect(run.code, run.stdout + run.stderr).toBe(0)
+			const svg = await readFile(join(dir, 'frame.svg'), 'utf8')
+			expect(/viewBox="([^"]*)"/.exec(svg)?.[1]).toBe('0 0 1280 720')
+			expect(svg).toContain('Inside')
+			expect(svg).not.toContain('Away')
+		} finally {
+			await remove()
+		}
+	})
+
+	desktop('A selection is rendered', async () => {
+		desktop.setTimeout(120_000)
+		const { dir, remove } = await folder('selection')
+		try {
+			cliDocument(dir, [
+				{ op: 'create', kind: 'crewBar', label: 'Checkout' },
+				{ op: 'create', kind: 'postIt', text: 'Note' },
+			])
+			const [crew] = idsOf(dir, 'crewBar')
+			const run = await render(dir, [
+				'plan.ttufx',
+				'--selection-of',
+				crew ?? '',
+				'--format',
+				'svg',
+				'--out',
+				'selection.svg',
+			])
+			expect(run.code, run.stdout + run.stderr).toBe(0)
+			const svg = await readFile(join(dir, 'selection.svg'), 'utf8')
+			expect(svg).toContain('Checkout')
+			expect(svg).not.toContain('Note')
+		} finally {
+			await remove()
+		}
+	})
+})
+
+desktop.describe('A render gives the files of the Export dialog', () => {
+	desktop.beforeAll(() => buildCli())
+
+	desktop('Desktop: a rendered frame is the frame of the Export dialog', async ({ start }) => {
+		desktop.setTimeout(120_000)
+		const { dir, remove } = await folder('identity-frame')
+		try {
+			const file = await writeDoc(dir, 'plan.ttufx', {
+				document: {
+					shapes: [
+						frame({ id: 'F', x: 0, y: 0, name: 'Intro' }),
+						postIt('P', 200, 200, 200, 200, 'Inside'),
+						bar('C', undefined, 1100, 300, 452, 44),
+					],
+				},
+			})
+			const s = await start({ args: [file] })
+			const dialog = await exportFromDialog(
+				s,
+				join(s.dialogs.dir, 'dialog.svg'),
+				{ format: 'svg' },
+				'F',
+			)
+			const run = await render(dir, [
+				'plan.ttufx',
+				'--frame',
+				'Intro',
+				'--format',
+				'svg',
+				'--out',
+				'render.svg',
+			])
+			expect(run.code, run.stdout + run.stderr).toBe(0)
+			const rendered = new Uint8Array(await readFile(join(dir, 'render.svg')))
+			expect(Buffer.from(rendered).equals(Buffer.from(dialog))).toBe(true)
+		} finally {
+			await remove()
+		}
+	})
 })
