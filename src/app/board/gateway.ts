@@ -1597,22 +1597,50 @@ export class BoardGateway {
 	 */
 	async buildRender(job: RenderJob): Promise<RenderResult> {
 		const { target } = job
-		if (target.type !== 'page' || !this.pages().some((p) => p.id === target.pageId)) {
-			return { ok: false, code: 'unknownTarget' }
-		}
-		if (target.pageId !== this.currentPage()) {
-			this.send({ type: 'switchPage', id: target.pageId, t: performance.now() })
+		// The page to enter and the scope of the Export dialog that draws the target: a page is its
+		// Whole drawing, a frame the Frame scope, elements the Selection scope given by their ids
+		// (nothing is selected).
+		const located: { page: string | undefined; scope: ExportScope } | null =
+			target.type === 'page'
+				? {
+						page: this.pages().some((p) => p.id === target.pageId) ? target.pageId : undefined,
+						scope: { type: 'page' },
+					}
+				: target.type === 'frame'
+					? {
+							page: this.pageOf([target.frameId]),
+							scope: { type: 'frame', frameId: target.frameId },
+						}
+					: target.type === 'selection'
+						? { page: this.pageOf(target.ids), scope: { type: 'selection', ids: target.ids } }
+						: null
+		if (!located?.page) return { ok: false, code: 'unknownTarget' }
+		if (located.page !== this.currentPage()) {
+			this.send({ type: 'switchPage', id: located.page, t: performance.now() })
 		}
 		const initial = initialChoices(this.board.export_settings(), this.lastDelta?.grid ?? false)
 		const choices: DialogChoices = { ...initial, format: job.format }
 		try {
-			const built = await this.buildScope({ type: 'page' }, choices)
+			const built = await this.buildScope(located.scope, choices)
 			return 'files' in built
 				? { ok: true, files: built.files.map((bytes) => ({ bytes })) }
 				: { ok: true, pdf: built.pages }
 		} catch (error) {
 			return { ok: false, code: error instanceof TooLargeError ? 'tooLarge' : 'failed' }
 		}
+	}
+
+	/** The page that holds every one of these shapes, or nothing when no page holds them all. */
+	private pageOf(ids: readonly string[]): string | undefined {
+		const doc = this.board.document()
+		const current = this.currentPage()
+		return this.pages()
+			.map((p) => p.id)
+			.find((id) => {
+				const shapes =
+					id === current ? doc.shapes : (doc.pages?.find((p) => p.id === id)?.shapes ?? [])
+				return ids.every((wanted) => shapes.some((s) => s.id === wanted))
+			})
 	}
 
 	/** The snapshot of one scope in a format, or none when it holds nothing. */
