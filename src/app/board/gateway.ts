@@ -1620,11 +1620,12 @@ export class BoardGateway {
 			this.send({ type: 'switchPage', id: located.page, t: performance.now() })
 		}
 		const initial = initialChoices(this.board.export_settings(), this.lastDelta?.grid ?? false)
-		// The scale of the job replaces the one the dialog starts with.
+		// The scale and the Background of the job replace the ones the dialog starts with.
 		const choices: DialogChoices = {
 			...initial,
 			format: job.format,
 			...(job.scale === undefined ? {} : { scale: job.scale }),
+			...(job.background === undefined ? {} : { background: job.background }),
 		}
 		try {
 			const built = await this.buildScope(located.scope, choices)
