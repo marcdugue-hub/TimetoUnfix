@@ -162,4 +162,4 @@ Additive: a new subcommand, a new launch switch, two new adapter functions. A bu
 ## Open Questions
 
 - Whether the owner wants the scale 3 kept (D9) or the dialog's set (1, 2, 4) only. Answering changes one list.
-- Whether rendering with no display works on Linux with the headless Ozone platform (D10): answered during apply, in the decision record.
+- Whether rendering with no display works on Linux with the headless Ozone platform (D10): answered during apply: it does (decision 0096), and `ttufx` adds the switch.

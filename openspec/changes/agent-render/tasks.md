@@ -67,4 +67,4 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 ## 11. Integration
 
 - [ ] 11.1 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npm run test:e2e`, `npm run build && npm run test:desktop`, and `.agents/skills/opencode-batch/scripts/gate.sh --desktop --pkg "e2e/export.spec.ts"`; all green.
-- [ ] 11.2 Try a render on Linux with no display (design D10: no `DISPLAY`, then `--ozone-platform=headless`), in CI or a Linux container, and record the result in the decision record; if headless works, its switch is added by its own failing test first (a Rust test of the arguments `ttufx` passes on Linux with no display) and its implementation.
+- [x] 11.2 Try a render on Linux with no display (design D10: no `DISPLAY`, then `--ozone-platform=headless`), in CI or a Linux container, and record the result in the decision record; if headless works, its switch is added by its own failing test first (a Rust test of the arguments `ttufx` passes on Linux with no display) and its implementation.

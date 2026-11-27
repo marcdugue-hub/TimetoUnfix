@@ -75,11 +75,19 @@ mode, so that there is one drawing path.
 
 ## Linux with no display
 
-The render window is a normal hidden Chromium window, so on Linux it needs a display: CI runs the
-desktop suite and the packaged smoke under `xvfb-run -a`, and the README says to do so. Rendering
-with no `DISPLAY` and Electron's `--ozone-platform=headless` was not tried during this apply (no Linux
-machine or container was available to the run): `ttufx` adds no switch, and a render with no display
-fails with `appFailed` and the last lines of the app's standard error. Offscreen rendering
+Tried during apply in a Linux arm64 container (the Playwright image `noble`, Electron 45 installed
+in it, the built page and shell of this change mounted, a render request of a page holding a
+Post-it, the Chromium sandbox switched off because the container forbids it):
+
+| Launch | Result |
+|---|---|
+| no `DISPLAY` | exit 1 before the page: "Missing X server or $DISPLAY", no output |
+| `--ozone-platform=headless`, no `DISPLAY` | exit 0, `page.png` written |
+| `xvfb-run -a` | exit 0, `page.png` written, byte for byte the PNG of the headless run |
+
+So `ttufx` adds `--ozone-platform=headless` on Linux when `DISPLAY` and `WAYLAND_DISPLAY` are both
+unset or empty (a unit test of the switches it passes); with a display nothing is added. CI keeps
+running the desktop suite and the packaged smoke under `xvfb-run -a`. Offscreen rendering
 (`webPreferences.offscreen`) is not used: it changes how the page paints.
 
 ## Consequences

@@ -83,7 +83,7 @@ ttufx render plan.ttufx --presentation --out slides                 # one image 
 - The file and the target are checked before the app starts: a missing file, an unknown page, frame or element is reported at once, with the pages and frames the document holds.
 - The app is found from `--app <path>`, else the environment variable `TTUFX_APP`, else the app this `ttufx` ships in. A path may be the executable of the app, a `.app` bundle on macOS, or a checkout of this repository: in development run `npm run build && npm run build:electron`, then `TTUFX_APP=<repository root> ttufx render ...` (or `--app .`), with the `ttufx` of `bash scripts/cargo.sh build -p board-cli` (`target/debug/ttufx`).
 - A render starts its own short-lived, hidden instance of the app (no window, no Dock icon, no taskbar entry, a temporary profile removed afterwards): it works while the app is open, even on the same file, and never touches the open windows or the recent files. A render reads the file on disk, not the unsaved state of a window.
-- On Linux the app needs a display: on a machine with none, run it under `xvfb-run -a ttufx render ...`.
+- On Linux with no display (neither `DISPLAY` nor `WAYLAND_DISPLAY`), `ttufx` starts the app with Chromium's headless platform; `xvfb-run -a ttufx render ...` works too.
 
 `ttufx` is not put on the `PATH`. It is inside the installed app:
 
