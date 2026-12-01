@@ -5,7 +5,18 @@ import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } fro
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { editingId, postIt, readShape, seed, toScreen } from '../e2e/helpers'
+import {
+	createShape,
+	editingId,
+	postIt,
+	readDocument,
+	readHistory,
+	readShape,
+	redo,
+	seed,
+	toScreen,
+	undo,
+} from '../e2e/helpers'
 import { buildCli, ttufxOk } from '../e2e/helpers/cli'
 import { chooseMenuLanguage } from './helpers/menu'
 import { recentFiles } from './helpers/recent'
@@ -526,5 +537,29 @@ desktop.describe('The agent skill is named in both languages', () => {
 		} finally {
 			await restore()
 		}
+	})
+})
+
+desktop.describe('The Agent skill dialog says what the skill is for', () => {
+	desktop('Desktop: installing is no undo step', async ({ start }) => {
+		const s = await start()
+		await createShape(s.page, 'postIt', { x: 300, y: 300 })
+		const notes = async () =>
+			(await readDocument(s.page)).shapes.filter((shape) => shape.kind === 'postIt').length
+		expect(await notes()).toBe(1)
+		const history = await readHistory(s.page)
+		const folder = join(s.dialogs.dir, 'agents')
+		await mkdir(folder)
+		await s.dialogs.answerOpen(folder)
+		await install(s, 'folder')
+		await expect(status(s)).toBeVisible()
+		await s.page.getByTestId('agent-skill-close').click()
+		await expect(skillDialog(s)).toHaveCount(0)
+		expect(await readHistory(s.page)).toEqual(history)
+		await undo(s.page)
+		expect(await notes()).toBe(0)
+		await redo(s.page)
+		expect(await notes()).toBe(1)
+		await expectSkillIn(join(folder, 'timetounfix'))
 	})
 })
