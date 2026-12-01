@@ -71,6 +71,59 @@ fn roots(page: &Value) -> &Vec<Value> {
     page["elements"].as_array().expect("elements")
 }
 
+/// The children of an element.
+fn children(element: &Value) -> &Vec<Value> {
+    element["children"].as_array().expect("children")
+}
+
+/// The children of `element` of the kind `kind`.
+fn of_kind<'a>(element: &'a Value, kind: &str) -> Vec<&'a Value> {
+    children(element)
+        .iter()
+        .filter(|c| c["kind"] == kind)
+        .collect()
+}
+
+/// The children of `element` of the family `family`.
+fn of_family<'a>(element: &'a Value, family: &str) -> Vec<&'a Value> {
+    children(element)
+        .iter()
+        .filter(|c| c["family"] == family)
+        .collect()
+}
+
+/// The one Base of the first page of a recipe, at the top level, of the kind `kind`.
+fn the_base<'a>(description: &'a Value, kind: &str) -> &'a Value {
+    let page = &pages(description)[0];
+    let bases: Vec<&Value> = roots(page)
+        .iter()
+        .filter(|e| e["family"] == "base")
+        .collect();
+    assert_eq!(bases.len(), 1, "one Base at the top of the page: {page}");
+    assert_eq!(bases[0]["kind"], kind, "the kind of the Base");
+    bases[0]
+}
+
+/// Asserts that `element` has `count` children of the kind `kind`.
+fn holds(element: &Value, kind: &str, count: usize) {
+    assert_eq!(
+        of_kind(element, kind).len(),
+        count,
+        "{} holds {count} {kind}: {element}",
+        element["label"]
+    );
+}
+
+/// Asserts that `element` has at least `count` children of the kind `kind`.
+fn holds_at_least(element: &Value, kind: &str, count: usize) {
+    let n = of_kind(element, kind).len();
+    assert!(
+        n >= count,
+        "{} holds {n} {kind}, at least {count} expected: {element}",
+        element["label"]
+    );
+}
+
 /// Every recipe builds without error and without warning › The recipes are the six of the skill
 #[test]
 fn the_recipes_are_the_six_of_the_skill() {
@@ -118,4 +171,59 @@ fn every_recipe_is_described_without_warning() {
             "{recipe}: the warnings"
         );
     }
+}
+
+/// A recipe draws a diagram of each Base type › The Fully Integrated recipe
+#[test]
+fn the_fully_integrated_recipe() {
+    let description = described("base-fully-integrated.json");
+    let base = the_base(&description, "base");
+    holds(base, "crewGovernance", 1);
+    let turfs = of_family(base, "turf");
+    assert_eq!(turfs.len(), 1, "one Turf: {base}");
+    holds_at_least(turfs[0], "crewBar", 3);
+    holds(base, "forumFunctional", 2);
+    holds(base, "crewFacilitation", 2);
+}
+
+/// A recipe draws a diagram of each Base type › The Strongly Aligned recipe
+#[test]
+fn the_strongly_aligned_recipe() {
+    let description = described("base-strongly-aligned.json");
+    let base = the_base(&description, "baseStronglyAligned");
+    holds(base, "crewGovernance", 1);
+    let turfs = of_family(base, "turf");
+    assert_eq!(turfs.len(), 2, "two Turfs: {base}");
+    for turf in turfs {
+        holds_at_least(turf, "crewBar", 1);
+    }
+    holds(base, "crewPartnership", 1);
+    holds(base, "crewExperience", 1);
+    holds(base, "crewPlatform", 1);
+}
+
+/// A recipe draws a diagram of each Base type › The Loosely Aligned recipe
+#[test]
+fn the_loosely_aligned_recipe() {
+    let description = described("base-loosely-aligned.json");
+    let base = the_base(&description, "baseLooselyAligned");
+    holds(base, "crewGovernance", 1);
+    holds_at_least(base, "crewBar", 3);
+    holds(base, "crewCapability", 1);
+    holds(base, "forumTechnological", 2);
+    holds(base, "crewFacilitation", 1);
+    holds(base, "crewExperience", 1);
+}
+
+/// A recipe draws a diagram of each Base type › The Fully Segregated recipe
+#[test]
+fn the_fully_segregated_recipe() {
+    let description = described("base-fully-segregated.json");
+    let base = the_base(&description, "baseFullySegregated");
+    holds(base, "crewGovernance", 1);
+    holds_at_least(base, "crewBar", 2);
+    holds(base, "forumMarket", 2);
+    holds(base, "crewCapability", 2);
+    holds(base, "crewExperience", 1);
+    holds(base, "crewPlatform", 1);
 }
