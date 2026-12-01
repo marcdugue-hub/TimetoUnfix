@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { cp, mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
+import { cp, lstat, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import {
@@ -372,12 +372,12 @@ export function registerIpc(shellState: Shell): void {
 			arch: process.arch,
 			exists: existsSync,
 		})
+		const win = BrowserWindow.fromWebContents(event.sender)
+		const labels = LABELS[menuLanguage(windows.languageOf(event.sender))]
 		let parent: string
 		if (destination === 'claudeCode') {
 			parent = claudeSkillsFolder(homedir())
 		} else {
-			const win = BrowserWindow.fromWebContents(event.sender)
-			const labels = LABELS[menuLanguage(windows.languageOf(event.sender))]
 			const options: Electron.OpenDialogOptions = {
 				title: labels.skillChooser,
 				buttonLabel: labels.skillChooserButton,
@@ -391,14 +391,48 @@ export function registerIpc(shellState: Shell): void {
 			parent = folder
 		}
 		const target = join(parent, 'timetounfix')
-		// Copied beside the target first, then renamed into place: the destination is never half
-		// written.
+		const exists = await lstat(target).then(
+			() => true,
+			() => false,
+		)
+		if (exists) {
+			// A native question attached to the window, Cancel by default (design D6 step 2).
+			const CANCEL = 1
+			const options: Electron.MessageBoxOptions = {
+				type: 'question',
+				message: labels.skillReplace,
+				detail: labels.skillReplaceDetail.split('{path}').join(target),
+				buttons: [labels.replace, labels.cancel],
+				defaultId: CANCEL,
+				cancelId: CANCEL,
+				noLink: true,
+			}
+			const answer = win
+				? await dialog.showMessageBox(win, options)
+				: await dialog.showMessageBox(options)
+			if (answer.response !== 0) return null
+		}
+		// Copied beside the target first, then swapped into place: the destination is never half
+		// written, and an old skill is removed only once the new one is in its place.
 		await mkdir(parent, { recursive: true })
-		const temporary = join(parent, `.timetounfix-${process.pid}-${++skillCopies}.tmp`)
+		const n = ++skillCopies
+		const temporary = join(parent, `.timetounfix-${process.pid}-${n}.tmp`)
 		await cp(paths.source, temporary, { recursive: true })
 		const skillFile = join(temporary, 'SKILL.md')
 		await writeFile(skillFile, fillSkill(await readFile(skillFile, 'utf8'), paths))
-		await rename(temporary, target)
+		if (exists) {
+			const old = join(parent, `.timetounfix-${process.pid}-${n}.old`)
+			await rename(target, old)
+			try {
+				await rename(temporary, target)
+			} catch (error) {
+				await rename(old, target)
+				throw error
+			}
+			await rm(old, { recursive: true, force: true })
+		} else {
+			await rename(temporary, target)
+		}
 		return { path: target }
 	})
 
