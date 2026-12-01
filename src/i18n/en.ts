@@ -28,6 +28,8 @@ export const en = {
 	'toolbar.help': 'Help',
 	'toolbar.behavior': 'Behavior settings',
 	'toolbar.presentation': 'Presentation',
+	'toolbar.agentSkill': 'Agent skill',
+	'toolbar.agentSkillNeedsDesktop': 'The agent skill needs the desktop app.',
 	'presentation.title': 'Presentation',
 	'presentation.close': 'Close',
 	'presentation.slides': 'Slides',

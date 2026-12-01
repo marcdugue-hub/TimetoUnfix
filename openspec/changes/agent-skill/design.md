@@ -142,6 +142,15 @@ No file format change and no change to `ttufx`. Rollback: remove the folder, the
 - In development the app path written is the checkout folder, the value `ttufx render --app` takes for a checkout.
 - The check of operations is a Vitest test (the brief); the checks of subcommands and kinds are cargo tests, which run the real binary instead of copying its lists.
 
+## Choices made during apply
+
+- The one-row width of the top bar with the Agent skill button, measured in Chromium: the File group is 262 pixels wide and the Display group 118, so the bar fits on one row from 412 pixels (12 + 262 + 8 + 118 + 12) and wraps from 410. The scenarios keep 440 (one row) and 400 (wrapped) (D9).
+- The tooltip of the disabled Agent skill button in the web build is the reason alone ("The agent skill needs the desktop app."), as the Export button of an empty document shows its reason alone; the scenario "The button is named in both languages" reads "its tooltip carries the same name" as the name found in the tooltip, case aside ("agent skill", "skill pour agent").
+- The core makes the container in front under the centre of an element its parent, and a container created later takes in what is centred on it. The Base recipes therefore give `at` and `size`, and put the centre of every vertical Crew and Capability Crew in the gap between two stream bars. In the Fully Integrated recipe the Facilitation Crews cross the Turf's streams, so the Turf is their parent; the scenarios of "A recipe draws a diagram of each Base type" count what a Base and its Turfs hold.
+- The Base recipes draw a Base of 520 by 500 (the kit's ratio, about 1.04 : 1) with 598-unit stream bars overhanging it (L3). Labels changed from the table of D3 where the layout needed it: the streams of the Loosely Aligned recipe are "Projects A" to "C" (a shorter label leaves room for the people), the Forums carry no avatars (their centre would fall on a stream), the lifecycle badges of the Fully Segregated recipe sit in their stream bars after the star (a badge outside every Crew, Forum or Turf is an `orphan`), and the Forums of the presentation are "Mechanics" and "Digital".
+- The progressive presentation has no Partnership Crew: its step 4 is "4 · Facilitation and experience" (a Partnership Crew on the left would cover the labels of the streams of this small Base).
+- The workshop board's titles are questions ("Who are our customers?"), not the frame names, so that `in` names the frame without ambiguity; the titles and instructions are fitted text boxes (`fit`), since `create` takes no font size.
+
 ## Open Questions
 
 - Whether a later version should also offer an install for other agents by name (opencode's skills folder) besides "Copy to a folder…". Does not change this change's specs.

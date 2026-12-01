@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 import type { Key } from '../i18n'
 import { BehaviorMenu } from './BehaviorMenu'
 import { IconButton, UiIcon } from './IconButton'
-import { FILE_COMMANDS, PRESENTATION_BUTTON } from './topBar'
+import { AGENT_SKILL_BUTTON, FILE_COMMANDS, PRESENTATION_BUTTON } from './topBar'
 
 export interface ToolbarProps {
 	t: (key: Key) => string
@@ -50,6 +50,13 @@ export interface ToolbarProps {
 	presentationPanelId: string
 	/** The Presentation button, which the page focuses again when the panel closes. */
 	presentationButtonRef?: React.Ref<HTMLButtonElement>
+	/**
+	 * Opens the Agent skill dialog (change `agent-skill`), or nothing where the host cannot install
+	 * the skill (the web build): the button is then disabled and says why.
+	 */
+	onAgentSkill?: () => void
+	/** The Agent skill button, which the page focuses again when the dialog closes. */
+	agentSkillButtonRef?: React.Ref<HTMLButtonElement>
 	/** The container of the two groups, measured by the page to place the palette under it. */
 	ref?: React.Ref<HTMLDivElement>
 }
@@ -125,6 +132,8 @@ export function Toolbar({
 	onPresentation,
 	presentationPanelId,
 	presentationButtonRef,
+	onAgentSkill,
+	agentSkillButtonRef,
 	ref,
 }: ToolbarProps) {
 	// What a command of the File group does, by its test id: a later command adds its entry here.
@@ -210,6 +219,19 @@ export function Toolbar({
 				data-testid="display-group"
 				style={BAR}
 			>
+				{/* Without an install function (the web build) the button keeps its place and its keyboard
+				path, and its tooltip says why it does nothing (spec `agent-skill`). */}
+				<IconButton
+					ref={agentSkillButtonRef}
+					label={t(AGENT_SKILL_BUTTON.label)}
+					hint={onAgentSkill ? undefined : t('toolbar.agentSkillNeedsDesktop')}
+					aria-disabled={onAgentSkill ? undefined : true}
+					aria-haspopup={onAgentSkill ? 'dialog' : undefined}
+					testId={AGENT_SKILL_BUTTON.id}
+					onClick={onAgentSkill}
+				>
+					<UiIcon name={AGENT_SKILL_BUTTON.icon} />
+				</IconButton>
 				{/* A toggle that is never shown as pressed: `aria-expanded` tells the state. */}
 				<IconButton
 					ref={presentationButtonRef}

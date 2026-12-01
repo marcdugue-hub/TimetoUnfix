@@ -105,6 +105,16 @@ export const BEHAVIOR_SWITCHES: readonly BehaviorSwitch[] = [
 ]
 
 /**
+ * The Agent skill button, first of the Display group (change `agent-skill`, design D8): it opens
+ * the Agent skill dialog in the desktop app and is disabled in the web build.
+ */
+export const AGENT_SKILL_BUTTON: BehaviorButton = {
+	id: 'agent-skill-button',
+	label: 'toolbar.agentSkill',
+	icon: 'ui-agent-skill',
+}
+
+/**
  * The Presentation button of the Display group, before the settings button (change
  * `presentation-sequence`, design D10): it opens and closes the Presentation panel.
  */

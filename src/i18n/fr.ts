@@ -30,6 +30,8 @@ export const fr: Record<Key, string> = {
 	'toolbar.help': 'Aide',
 	'toolbar.behavior': 'Réglages du comportement',
 	'toolbar.presentation': 'Présentation',
+	'toolbar.agentSkill': 'Skill pour agent',
+	'toolbar.agentSkillNeedsDesktop': "Le skill pour agent nécessite l'application de bureau.",
 	'presentation.title': 'Présentation',
 	'presentation.close': 'Fermer',
 	'presentation.slides': 'Diapositives',
