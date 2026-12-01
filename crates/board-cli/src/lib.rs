@@ -1,9 +1,10 @@
 //! The command line `ttufx` (change `agent-cli`): its subcommands, so that `main` only maps the
-//! result to an exit code. Arguments are parsed by hand (design D1): eight subcommands, their
+//! result to an exit code. Arguments are parsed by hand (design D1): nine subcommands, their
 //! options and flags, and `--help`.
 
 mod app;
 pub mod clock;
+mod mcp;
 mod render;
 
 use std::io::{Read, Write};
@@ -44,6 +45,8 @@ Subcommands:
   render <file> <target> --out <path>       Draw a page, a frame, elements or the presentation
                                             to PNG, SVG or PDF with the app, as Export does.
   version                                   Print the version of the app.
+  mcp                                       Serve MCP on the standard streams: the file tools,
+                                            and the live tools that drive the open app.
   help                                      Print this help; `ttufx <subcommand> --help` prints
                                             the help of a subcommand.
 
@@ -60,7 +63,7 @@ Exit codes:
 
 A file open in the app may be written: the app reads a file only when it opens it, so the
 window does not see the change until the file is opened again, and saving from that window
-replaces what ttufx wrote.
+replaces what ttufx wrote. ttufx mcp, by contrast, drives the open app live (ttufx mcp --help).
 ";
 
 const NEW: &str = "\
@@ -133,6 +136,22 @@ written.
 The app is --app (the TimeToUnfix executable, or a checkout of the project after npm run build
 and npm run build:electron), else the environment variable TTUFX_APP, else the app this ttufx
 ships in.
+";
+
+const MCP: &str = "\
+Usage: ttufx mcp
+
+Serves the MCP protocol (JSON-RPC, one message per line) on the standard input and output until
+the input ends, for an agent that launches it as a local MCP server. Takes no argument.
+
+File tools, which need no app: new, apply, describe, render, kinds and schema, on a .ttufx path,
+as the subcommands of the same name.
+
+Live tools, which drive the open app live: list_windows, apply_commands, describe_window and
+render_window. They need the live mode: in TimeToUnfix, open the Agent skill dialog and turn on
+\"Allow agents to control TimeToUnfix\", then copy the configuration it shows, which runs
+ttufx mcp with the environment variables TTUFX_TOKEN (the token of the app) and TTUFX_SOCKET
+(the address of the app). Each command of an agent is one undo step in its window.
 ";
 
 const VERSION_HELP: &str = "\
@@ -224,6 +243,14 @@ const SPECS: &[Spec] = &[
         valued: &[],
         flags: &[],
         usage: VERSION_HELP,
+    },
+    Spec {
+        name: "mcp",
+        required: 0,
+        max: 0,
+        valued: &[],
+        flags: &[],
+        usage: MCP,
     },
 ];
 
@@ -351,6 +378,7 @@ pub fn run(
                 "schema" => schema(&mut io),
                 "validate" => validate(&args, &mut io),
                 "render" => render::render(spec, &args, &mut io),
+                "mcp" => mcp::serve(&mut std::io::BufReader::new(io.stdin), io.stdout, io.stderr),
                 name => todo!("{name}"),
             }
         }
