@@ -27,6 +27,7 @@ import {
 	parseModified,
 	parsePdfExport,
 	parseRenderResult,
+	parseSkillDestination,
 	parseTitle,
 	parseUrl,
 } from './ipc'
@@ -348,6 +349,14 @@ export function registerIpc(shellState: Shell): void {
 			written.push(file.name)
 		}
 		return { written, failed: null }
+	})
+
+	// The install of the agent skill (change `agent-skill`, design D6): exactly one destination,
+	// from the page of the application.
+	handle(CHANNELS.installSkill, async (_event, ...args) => {
+		const destination = parseSkillDestination(args)
+		if (!destination) refuse()
+		throw new Error('not implemented')
 	})
 
 	// A new window for a document. The token, when it is one the shell issued, gives the file the
