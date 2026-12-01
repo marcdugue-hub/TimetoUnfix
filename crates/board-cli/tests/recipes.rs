@@ -76,10 +76,26 @@ fn children(element: &Value) -> &Vec<Value> {
     element["children"].as_array().expect("children")
 }
 
-/// The children of `element` of the kind `kind`.
-fn of_kind<'a>(element: &'a Value, kind: &str) -> Vec<&'a Value> {
+/// The elements `element` holds: its children, and the children of a Turf among them (the core
+/// makes a Turf the parent of what is centred on it, such as a vertical Crew across its streams;
+/// agent-commands, "Create puts an element inside a container").
+fn held(element: &Value) -> Vec<&Value> {
     children(element)
         .iter()
+        .flat_map(|c| {
+            let mut out = vec![c];
+            if c["family"] == "turf" {
+                out.extend(held(c));
+            }
+            out
+        })
+        .collect()
+}
+
+/// The elements of the kind `kind` that `element` holds.
+fn of_kind<'a>(element: &'a Value, kind: &str) -> Vec<&'a Value> {
+    held(element)
+        .into_iter()
         .filter(|c| c["kind"] == kind)
         .collect()
 }
@@ -104,7 +120,7 @@ fn the_base<'a>(description: &'a Value, kind: &str) -> &'a Value {
     bases[0]
 }
 
-/// Asserts that `element` has `count` children of the kind `kind`.
+/// Asserts that `element` holds `count` elements of the kind `kind`.
 fn holds(element: &Value, kind: &str, count: usize) {
     assert_eq!(
         of_kind(element, kind).len(),
@@ -114,7 +130,7 @@ fn holds(element: &Value, kind: &str, count: usize) {
     );
 }
 
-/// Asserts that `element` has at least `count` children of the kind `kind`.
+/// Asserts that `element` holds at least `count` elements of the kind `kind`.
 fn holds_at_least(element: &Value, kind: &str, count: usize) {
     let n = of_kind(element, kind).len();
     assert!(
