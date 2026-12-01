@@ -25,8 +25,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 4. The skill in the package (desktop-packaging: "The package carries the agent skill")
 
-- [ ] 4.1 Write the failing packaged test `The package carries the agent skill › The package holds the agent skill` in a new `e2e-packaged/skill.spec.ts` (resources read from the running app, as `cli.spec.ts` does). Run `npm run build && npm run build:electron && npm run build:cli && npm run package -- --dir -c.directories.output=<folder outside iCloud> && TTUFX_APP=<executable of the package> npm run test:packaged -- e2e-packaged/skill.spec.ts`; expected failure: `skill/timetounfix/SKILL.md` is missing from the resources (assertion).
-- [ ] 4.2 Implement design D5: the `extraResources` entry of `electron-builder.yml` and the path `agent/skill/**` in `package-smoke.yml`. Verify the command of 4.1.
+- [x] 4.1 Write the failing packaged test `The package carries the agent skill › The package holds the agent skill` in a new `e2e-packaged/skill.spec.ts` (resources read from the running app, as `cli.spec.ts` does). Run `npm run build && npm run build:electron && npm run build:cli && npm run package -- --dir -c.directories.output=<folder outside iCloud> && TTUFX_APP=<executable of the package> npm run test:packaged -- e2e-packaged/skill.spec.ts`; expected failure: `skill/timetounfix/SKILL.md` is missing from the resources (assertion).
+- [x] 4.2 Implement design D5: the `extraResources` entry of `electron-builder.yml` and the path `agent/skill/**` in `package-smoke.yml`. Verify the command of 4.1.
 
 ## 5. The paths of the install (agent-skill: "The installed skill names the tools of this app": "The paths of a package", "The paths of a checkout", "A path is written literally")
 

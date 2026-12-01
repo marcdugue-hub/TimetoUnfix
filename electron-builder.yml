@@ -44,6 +44,10 @@ extraResources:
   # `app-icon`, decision 0064). The same 1024 by 1024 image on every system.
   - from: build/icon.png
     to: icon.png
+  # The agent skill (change `agent-skill`, design D5), copied by its install button with the paths
+  # of this app.
+  - from: agent/skill/timetounfix
+    to: skill/timetounfix
 # Unsigned builds. An unsigned arm64 binary does not run on macOS at all, so the app is ad-hoc
 # signed ("-": no certificate, no secret). Gatekeeper still warns about a downloaded copy.
 mac:
