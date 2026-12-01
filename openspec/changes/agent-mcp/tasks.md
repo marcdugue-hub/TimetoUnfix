@@ -10,8 +10,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 2. The list of tools (agent-mcp: "The MCP server lists its file tools and its live tools")
 
-- [ ] 2.1 Write the failing Rust test `tools_list_lists_the_ten_tools` in `mcp.rs`. Run `MCP -- tools_list`; expected failure: the list is empty (assertion on its length).
-- [ ] 2.2 Implement the ten tool descriptors (name, English description, `inputSchema`) in `mcp.rs`; `tools/call` answers `-32602` for an unknown tool and `todo!()`-free `isError` "not implemented yet" for the known ones until groups 3 and 4. Verify `MCP`.
+- [x] 2.1 Write the failing Rust test `tools_list_lists_the_ten_tools` in `mcp.rs`. Run `MCP -- tools_list`; expected failure: the list is empty (assertion on its length).
+- [x] 2.2 Implement the ten tool descriptors (name, English description, `inputSchema`) in `mcp.rs`; `tools/call` answers `-32602` for an unknown tool and `todo!()`-free `isError` "not implemented yet" for the known ones until groups 3 and 4. Verify `MCP`.
 
 ## 3. The file tools (agent-mcp: "The file tools behave as the subcommands of the same name")
 
