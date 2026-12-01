@@ -1,7 +1,7 @@
 // The agent skill in the desktop app (change `agent-skill`): a recipe of the skill drawn by the
 // app through `ttufx render`, and the install of the skill from the top bar.
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
@@ -470,5 +470,61 @@ desktop.describe('The agent skill is named in both languages', () => {
 		expect(call?.message).toBe('Remplacer le skill pour agent ?')
 		expect(call?.detail).toBe(`${target} existe déjà. Ses fichiers seront remplacés.`)
 		expect(call?.buttons).toEqual(['Remplacer', 'Annuler'])
+	})
+})
+
+/** A folder of the test that cannot be written (Linux and macOS), made writable again by `restore`. */
+async function readOnlyFolder(
+	s: Session,
+): Promise<{ folder: string; restore: () => Promise<void> }> {
+	const folder = join(s.dialogs.dir, 'locked')
+	await mkdir(folder)
+	await chmod(folder, 0o555)
+	return { folder, restore: () => chmod(folder, 0o755) }
+}
+
+desktop.describe('An install that fails is reported', () => {
+	desktop.skip(process.platform === 'win32', 'a folder mode is a Linux and macOS notion')
+
+	desktop('Desktop: a folder that cannot be written is reported', async ({ start }) => {
+		const s = await start()
+		const { folder, restore } = await readOnlyFolder(s)
+		try {
+			await s.dialogs.answerOpen(folder)
+			await install(s, 'folder')
+			await expect(s.page.getByTestId('agent-skill-error')).toHaveText(
+				'The skill could not be installed.',
+			)
+			await expect(s.page.getByTestId('agent-skill-error')).toHaveAttribute('role', 'alert')
+			expect(await readdir(folder)).toEqual([])
+			await expect(status(s)).toHaveCount(0)
+		} finally {
+			await restore()
+		}
+	})
+})
+
+desktop.describe('The agent skill is named in both languages', () => {
+	desktop.skip(process.platform === 'win32', 'a folder mode is a Linux and macOS notion')
+
+	desktop('Desktop: the messages of the install follow the language', async ({ start }) => {
+		const s = await start()
+		await chooseMenuLanguage(s.app, 'fr')
+		const folder = join(s.dialogs.dir, 'agents')
+		await mkdir(folder)
+		const { folder: locked, restore } = await readOnlyFolder(s)
+		try {
+			await s.dialogs.answerOpen(folder, locked)
+			await install(s, 'folder')
+			await expect(status(s)).toHaveText(
+				`Le skill est installé dans ${join(folder, 'timetounfix')}.`,
+			)
+			await install(s, 'folder')
+			await expect(s.page.getByTestId('agent-skill-error')).toHaveText(
+				"Le skill n'a pas pu être installé.",
+			)
+		} finally {
+			await restore()
+		}
 	})
 })
