@@ -41,7 +41,7 @@ function section(text: string, title: string): string {
 	const lines = text.split('\n')
 	const start = lines.findIndex((l) => /^#{2,3} /.test(l) && l.includes(title))
 	if (start < 0) return ''
-	const level = (lines[start].match(/^#+/) ?? [''])[0].length
+	const level = ((lines[start] ?? '').match(/^#+/) ?? [''])[0].length
 	const end = lines.findIndex((l, i) => i > start && new RegExp(`^#{1,${level}} `).test(l))
 	return lines.slice(start, end < 0 ? undefined : end).join('\n')
 }
@@ -56,7 +56,7 @@ function schemaOps(): string[] {
 
 /** The operations a text names (`"op": "…"`) that `ops` does not hold, in their order, once each. */
 function unknownOps(text: string, ops: readonly string[]): string[] {
-	const found = [...text.matchAll(/"op"\s*:\s*"([A-Za-z]+)"/g)].map((m) => m[1])
+	const found = [...text.matchAll(/"op"\s*:\s*"([A-Za-z]+)"/g)].map((m) => m[1] ?? '')
 	return [...new Set(found)].filter((op) => !ops.includes(op))
 }
 
