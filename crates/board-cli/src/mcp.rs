@@ -250,11 +250,32 @@ impl Server {
                 names.join(", ")
             ));
         }
-        Ok(text_content(
-            &json!({ "ok": false, "error": { "code": "notImplemented", "message": "not implemented yet" } })
+        let arguments = params.get("arguments").cloned().unwrap_or(json!({}));
+        let schema = tools()
+            .into_iter()
+            .find(|t| t["name"] == name)
+            .map(|t| t["inputSchema"].clone())
+            .unwrap_or_default();
+        if let Err((pointer, message)) = check_arguments(&arguments, &schema) {
+            return Ok(text_content(
+                &json!({
+                    "ok": false,
+                    "error": { "code": "invalidArguments", "message": message, "pointer": pointer }
+                })
                 .to_string(),
-            true,
-        ))
+                true,
+            ));
+        }
+        Ok(match name {
+            "new" | "apply" | "describe" | "render" | "kinds" | "schema" => {
+                file_tool(name, &arguments)
+            }
+            _ => text_content(
+                &json!({ "ok": false, "error": { "code": "notImplemented", "message": "not implemented yet" } })
+                    .to_string(),
+                true,
+            ),
+        })
     }
 
     fn initialize(&mut self, params: &Value) -> Value {
@@ -272,4 +293,166 @@ impl Server {
             "instructions": "TimeToUnfix: build unFIX organization diagrams. The file tools act on .ttufx files; the live tools drive the open app (live mode)."
         })
     }
+}
+
+/// Checks the arguments of a tool against its `inputSchema` (design D2): an object, every member
+/// known and of its type (enumerations and bounds included), every required member present.
+/// Returns the pointer of the first fault and its message.
+fn check_arguments(arguments: &Value, schema: &Value) -> Result<(), (String, String)> {
+    let Some(arguments) = arguments.as_object() else {
+        return Err((String::new(), "the arguments are a JSON object".to_owned()));
+    };
+    let properties = schema["properties"]
+        .as_object()
+        .cloned()
+        .unwrap_or_default();
+    for (name, value) in arguments {
+        let pointer = format!("/{name}");
+        let Some(property) = properties.get(name) else {
+            let known: Vec<&str> = properties.keys().map(String::as_str).collect();
+            return Err((
+                pointer,
+                format!(
+                    "unknown argument `{name}`; the arguments are: {}",
+                    if known.is_empty() {
+                        "none".to_owned()
+                    } else {
+                        known.join(", ")
+                    }
+                ),
+            ));
+        };
+        check_value(value, property).map_err(|m| (pointer, format!("`{name}` {m}")))?;
+    }
+    for required in schema["required"].as_array().into_iter().flatten() {
+        let Some(required) = required.as_str() else {
+            continue;
+        };
+        if !arguments.contains_key(required) {
+            return Err((
+                format!("/{required}"),
+                format!("the argument `{required}` is missing"),
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Checks one value against the type, `enum`, bounds and `items` of its schema.
+fn check_value(value: &Value, schema: &Value) -> Result<(), String> {
+    let types: Vec<&str> = match &schema["type"] {
+        Value::String(t) => vec![t.as_str()],
+        Value::Array(list) => list.iter().filter_map(Value::as_str).collect(),
+        _ => Vec::new(),
+    };
+    let fits = |t: &str| match t {
+        "string" => value.is_string(),
+        "integer" => value.is_i64() || value.is_u64(),
+        "boolean" => value.is_boolean(),
+        "array" => value.is_array(),
+        "object" => value.is_object(),
+        _ => true,
+    };
+    if !types.is_empty() && !types.iter().any(|t| fits(t)) {
+        return Err(format!("must be of type {}", types.join(" or ")));
+    }
+    if let Some(choices) = schema["enum"].as_array()
+        && !choices.contains(value)
+    {
+        let list: Vec<String> = choices.iter().map(Value::to_string).collect();
+        return Err(format!("must be one of {}", list.join(", ")));
+    }
+    if let Some(n) = value.as_i64()
+        && (schema["minimum"].as_i64().is_some_and(|min| n < min)
+            || schema["maximum"].as_i64().is_some_and(|max| n > max))
+    {
+        return Err(format!(
+            "must be between {} and {}",
+            schema["minimum"], schema["maximum"]
+        ));
+    }
+    if let (Some(items), Some(list)) = (schema.get("items"), value.as_array()) {
+        for (i, item) in list.iter().enumerate() {
+            check_value(item, items).map_err(|m| format!("item {i} {m}"))?;
+        }
+    }
+    Ok(())
+}
+
+/// The text of a string or number argument.
+fn text_of(value: &Value) -> String {
+    match value {
+        Value::String(s) => s.clone(),
+        other => other.to_string(),
+    }
+}
+
+/// Runs a file tool as its subcommand with `--json` and in-memory streams (design D2).
+fn file_tool(name: &str, arguments: &Value) -> Value {
+    let get = |member: &str| arguments.get(member).map(text_of);
+    let mut args: Vec<String> = vec![name.to_owned()];
+    let mut stdin = Vec::new();
+    match name {
+        "new" => {
+            args.extend(get("file"));
+            if let Some(lang) = get("lang") {
+                args.extend(["--lang".to_owned(), lang]);
+            }
+            if let Some(title) = get("title") {
+                args.extend(["--title".to_owned(), title]);
+            }
+        }
+        "apply" => {
+            args.extend(get("file"));
+            args.push("-".to_owned());
+            stdin = arguments["commands"].to_string().into_bytes();
+        }
+        "describe" => args.extend(get("file")),
+        "render" => {
+            args.extend(get("file"));
+            if let Some(page) = get("page") {
+                args.extend(["--page".to_owned(), page]);
+            }
+            if let Some(frame) = get("frame") {
+                args.extend(["--frame".to_owned(), frame]);
+            }
+            if let Some(ids) = arguments.get("selectionOf").and_then(Value::as_array) {
+                let ids: Vec<String> = ids.iter().map(text_of).collect();
+                args.extend(["--selection-of".to_owned(), ids.join(",")]);
+            }
+            if arguments.get("presentation") == Some(&Value::Bool(true)) {
+                args.push("--presentation".to_owned());
+            }
+            if let Some(out) = get("out") {
+                args.extend(["--out".to_owned(), out]);
+            }
+            if let Some(format) = get("format") {
+                args.extend(["--format".to_owned(), format]);
+            }
+            if let Some(scale) = get("scale") {
+                args.extend(["--scale".to_owned(), scale]);
+            }
+            if arguments.get("background") == Some(&Value::Bool(false)) {
+                args.push("--no-background".to_owned());
+            }
+            if let Some(app) = get("app") {
+                args.extend(["--app".to_owned(), app]);
+            }
+        }
+        _ => {}
+    }
+    // `schema` always prints JSON and takes no --json.
+    if name != "schema" {
+        args.push("--json".to_owned());
+    }
+    let mut stdout = Vec::new();
+    let mut stderr = Vec::new();
+    let code = crate::run(&args, &mut stdin.as_slice(), &mut stdout, &mut stderr);
+    let out = String::from_utf8_lossy(&stdout);
+    let text = if out.trim().is_empty() {
+        String::from_utf8_lossy(&stderr).trim().to_owned()
+    } else {
+        out.trim().to_owned()
+    };
+    text_content(&text, code != crate::OK)
 }
