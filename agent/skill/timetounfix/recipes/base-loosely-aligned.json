@@ -1,13 +1,107 @@
 [
-  {"op": "setDocument", "title": "Studio Kestrel"},
-  {"op": "create", "kind": "baseLooselyAligned", "label": "Studio Kestrel", "size": {"w": 520, "h": 500}},
-  {"op": "create", "kind": "crewGovernance", "label": "Studio Board", "in": "Studio Kestrel", "at": {"x": 60, "y": 40}, "size": {"w": 400, "h": 44}, "members": [{"label": "Lena", "lead": true}, {"label": "Hugo", "lead": false}, {"label": "Sami", "lead": false}]},
-  {"op": "create", "kind": "forumTechnological", "label": "Web Development", "in": "Studio Kestrel", "at": {"x": 20, "y": 96}, "size": {"w": 150, "h": 360}},
-  {"op": "create", "kind": "forumTechnological", "label": "Mobile Development", "in": "Studio Kestrel", "at": {"x": 320, "y": 96}, "size": {"w": 150, "h": 360}},
-  {"op": "create", "kind": "crewBar", "label": "Projects A", "in": "Studio Kestrel", "at": {"x": -39, "y": 130}, "size": {"w": 598, "h": 44}, "children": [{"kind": "avatar", "at": {"x": 109, "y": 12}, "lead": true}, {"kind": "avatar", "at": {"x": 369, "y": 12}}, {"kind": "avatar", "at": {"x": 401, "y": 12}}, {"kind": "avatar", "at": {"x": 433, "y": 12}}]},
-  {"op": "create", "kind": "crewBar", "label": "Projects B", "in": "Studio Kestrel", "at": {"x": -39, "y": 210}, "size": {"w": 598, "h": 44}, "children": [{"kind": "avatar", "at": {"x": 109, "y": 12}, "lead": true}, {"kind": "avatar", "at": {"x": 369, "y": 12}}, {"kind": "avatar", "at": {"x": 401, "y": 12}}, {"kind": "avatar", "at": {"x": 433, "y": 12}}]},
-  {"op": "create", "kind": "crewBar", "label": "Projects C", "in": "Studio Kestrel", "at": {"x": -39, "y": 290}, "size": {"w": 598, "h": 44}, "children": [{"kind": "avatar", "at": {"x": 109, "y": 12}, "lead": true}, {"kind": "avatar", "at": {"x": 369, "y": 12}}, {"kind": "avatar", "at": {"x": 401, "y": 12}}, {"kind": "avatar", "at": {"x": 433, "y": 12}}]},
-  {"op": "create", "kind": "crewCapability", "label": "Data Science Team", "in": "Studio Kestrel", "at": {"x": 150, "y": 143}, "size": {"w": 104, "h": 98}, "members": 2},
-  {"op": "create", "kind": "crewFacilitation", "label": "Delivery Management", "in": "Studio Kestrel", "at": {"x": 262, "y": 139}, "size": {"w": 56, "h": 266}, "members": 3},
-  {"op": "create", "kind": "crewExperience", "label": "Account Management", "in": "Studio Kestrel", "at": {"x": 450, "y": 139}, "size": {"w": 56, "h": 266}, "members": 3}
+	{ "op": "setDocument", "title": "Studio Kestrel" },
+	{
+		"op": "create",
+		"kind": "baseLooselyAligned",
+		"label": "Studio Kestrel",
+		"size": { "w": 520, "h": 500 }
+	},
+	{
+		"op": "create",
+		"kind": "crewGovernance",
+		"label": "Studio Board",
+		"in": "Studio Kestrel",
+		"at": { "x": 60, "y": 40 },
+		"size": { "w": 400, "h": 44 },
+		"members": [
+			{ "label": "Lena", "lead": true },
+			{ "label": "Hugo", "lead": false },
+			{ "label": "Sami", "lead": false }
+		]
+	},
+	{
+		"op": "create",
+		"kind": "forumTechnological",
+		"label": "Web Development",
+		"in": "Studio Kestrel",
+		"at": { "x": 20, "y": 96 },
+		"size": { "w": 150, "h": 360 }
+	},
+	{
+		"op": "create",
+		"kind": "forumTechnological",
+		"label": "Mobile Development",
+		"in": "Studio Kestrel",
+		"at": { "x": 320, "y": 96 },
+		"size": { "w": 150, "h": 360 }
+	},
+	{
+		"op": "create",
+		"kind": "crewBar",
+		"label": "Projects A",
+		"in": "Studio Kestrel",
+		"at": { "x": -39, "y": 130 },
+		"size": { "w": 598, "h": 44 },
+		"children": [
+			{ "kind": "avatar", "at": { "x": 109, "y": 12 }, "lead": true },
+			{ "kind": "avatar", "at": { "x": 369, "y": 12 } },
+			{ "kind": "avatar", "at": { "x": 401, "y": 12 } },
+			{ "kind": "avatar", "at": { "x": 433, "y": 12 } }
+		]
+	},
+	{
+		"op": "create",
+		"kind": "crewBar",
+		"label": "Projects B",
+		"in": "Studio Kestrel",
+		"at": { "x": -39, "y": 210 },
+		"size": { "w": 598, "h": 44 },
+		"children": [
+			{ "kind": "avatar", "at": { "x": 109, "y": 12 }, "lead": true },
+			{ "kind": "avatar", "at": { "x": 369, "y": 12 } },
+			{ "kind": "avatar", "at": { "x": 401, "y": 12 } },
+			{ "kind": "avatar", "at": { "x": 433, "y": 12 } }
+		]
+	},
+	{
+		"op": "create",
+		"kind": "crewBar",
+		"label": "Projects C",
+		"in": "Studio Kestrel",
+		"at": { "x": -39, "y": 290 },
+		"size": { "w": 598, "h": 44 },
+		"children": [
+			{ "kind": "avatar", "at": { "x": 109, "y": 12 }, "lead": true },
+			{ "kind": "avatar", "at": { "x": 369, "y": 12 } },
+			{ "kind": "avatar", "at": { "x": 401, "y": 12 } },
+			{ "kind": "avatar", "at": { "x": 433, "y": 12 } }
+		]
+	},
+	{
+		"op": "create",
+		"kind": "crewCapability",
+		"label": "Data Science Team",
+		"in": "Studio Kestrel",
+		"at": { "x": 150, "y": 143 },
+		"size": { "w": 104, "h": 98 },
+		"members": 2
+	},
+	{
+		"op": "create",
+		"kind": "crewFacilitation",
+		"label": "Delivery Management",
+		"in": "Studio Kestrel",
+		"at": { "x": 262, "y": 139 },
+		"size": { "w": 56, "h": 266 },
+		"members": 3
+	},
+	{
+		"op": "create",
+		"kind": "crewExperience",
+		"label": "Account Management",
+		"in": "Studio Kestrel",
+		"at": { "x": 450, "y": 139 },
+		"size": { "w": 56, "h": 266 },
+		"members": 3
+	}
 ]

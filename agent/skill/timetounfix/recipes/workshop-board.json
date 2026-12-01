@@ -1,4 +1,121 @@
 [
-  { "op": "setDocument", "title": "Workshop board" },
-  { "op": "create", "kind": "frame", "label": "Customers" }
+	{ "op": "setDocument", "title": "Workshop board" },
+	{ "op": "setPage", "page": "Page 1", "name": "Workshop" },
+	{ "op": "create", "kind": "frame", "label": "Customers" },
+	{ "op": "create", "kind": "frame", "label": "Value streams" },
+	{ "op": "create", "kind": "frame", "label": "Needs" },
+	{
+		"op": "create",
+		"kind": "text",
+		"text": "Who are our customers?",
+		"in": "Customers",
+		"at": { "x": 60, "y": 50 },
+		"size": { "w": 600, "h": 90 },
+		"fit": true
+	},
+	{
+		"op": "create",
+		"kind": "text",
+		"text": "Write one customer group per Post-it.",
+		"in": "Customers",
+		"at": { "x": 60, "y": 170 },
+		"size": { "w": 1100, "h": 44 },
+		"fit": true
+	},
+	{
+		"op": "create",
+		"kind": "postIt",
+		"in": "Customers",
+		"at": { "x": 60, "y": 260 },
+		"fill": "yellow",
+		"text": "Students"
+	},
+	{
+		"op": "create",
+		"kind": "postIt",
+		"in": "Customers",
+		"at": { "x": 320, "y": 260 },
+		"fill": "yellow"
+	},
+	{
+		"op": "create",
+		"kind": "postIt",
+		"in": "Customers",
+		"at": { "x": 580, "y": 260 },
+		"fill": "yellow"
+	},
+	{
+		"op": "create",
+		"kind": "text",
+		"text": "What do they receive from us?",
+		"in": "Value streams",
+		"at": { "x": 60, "y": 50 },
+		"size": { "w": 600, "h": 90 },
+		"fit": true
+	},
+	{
+		"op": "create",
+		"kind": "text",
+		"text": "Write one value stream per Post-it: what a customer receives, end to end.",
+		"in": "Value streams",
+		"at": { "x": 60, "y": 170 },
+		"size": { "w": 1100, "h": 44 },
+		"fit": true
+	},
+	{
+		"op": "create",
+		"kind": "postIt",
+		"in": "Value streams",
+		"at": { "x": 60, "y": 260 },
+		"fill": "blue",
+		"text": "Online courses"
+	},
+	{
+		"op": "create",
+		"kind": "postIt",
+		"in": "Value streams",
+		"at": { "x": 320, "y": 260 },
+		"fill": "blue"
+	},
+	{
+		"op": "create",
+		"kind": "postIt",
+		"in": "Value streams",
+		"at": { "x": 580, "y": 260 },
+		"fill": "blue"
+	},
+	{
+		"op": "create",
+		"kind": "text",
+		"text": "What do they need?",
+		"in": "Needs",
+		"at": { "x": 60, "y": 50 },
+		"size": { "w": 600, "h": 90 },
+		"fit": true
+	},
+	{
+		"op": "create",
+		"kind": "text",
+		"text": "Write one need of a customer group per Post-it.",
+		"in": "Needs",
+		"at": { "x": 60, "y": 170 },
+		"size": { "w": 1100, "h": 44 },
+		"fit": true
+	},
+	{
+		"op": "create",
+		"kind": "postIt",
+		"in": "Needs",
+		"at": { "x": 60, "y": 260 },
+		"fill": "green",
+		"text": "Learn at my own pace"
+	},
+	{
+		"op": "create",
+		"kind": "postIt",
+		"in": "Needs",
+		"at": { "x": 320, "y": 260 },
+		"fill": "green"
+	},
+	{ "op": "create", "kind": "postIt", "in": "Needs", "at": { "x": 580, "y": 260 }, "fill": "green" }
 ]

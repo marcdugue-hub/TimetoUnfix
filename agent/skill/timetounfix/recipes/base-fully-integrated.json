@@ -1,23 +1,137 @@
 [
-  {"op": "setDocument", "title": "Brightpath Learning"},
-  {"op": "create", "kind": "base", "label": "Brightpath Learning", "size": {"w": 520, "h": 500}},
-  {"op": "create", "kind": "crewGovernance", "label": "Leadership Team", "in": "Brightpath Learning", "at": {"x": 60, "y": 40}, "size": {"w": 400, "h": 44}, "members": [{"label": "Maya", "lead": true}, {"label": "Theo", "lead": true}]},
-  {"op": "create", "kind": "forumFunctional", "label": "Design Guild", "in": "Brightpath Learning", "at": {"x": 50, "y": 96}, "size": {"w": 160, "h": 350}},
-  {"op": "create", "kind": "forumFunctional", "label": "Content Guild", "in": "Brightpath Learning", "at": {"x": 310, "y": 96}, "size": {"w": 160, "h": 350}},
-  {"op": "create", "kind": "turfProductArea", "label": "Courses", "in": "Brightpath Learning", "at": {"x": -60, "y": 130}, "size": {"w": 640, "h": 280}},
-  {"op": "create", "kind": "crewBar", "label": "Course Team A", "in": "Courses", "at": {"x": 21, "y": 30}, "size": {"w": 598, "h": 44}, "children": [{"kind": "avatar", "at": {"x": 320, "y": 12}, "lead": true}, {"kind": "avatar", "at": {"x": 352, "y": 12}}, {"kind": "avatar", "at": {"x": 384, "y": 12}}]},
-  {"op": "create", "kind": "crewBar", "label": "Course Team B", "in": "Courses", "at": {"x": 21, "y": 82}, "size": {"w": 598, "h": 44}, "children": [{"kind": "avatar", "at": {"x": 320, "y": 12}, "lead": true}, {"kind": "avatar", "at": {"x": 352, "y": 12}}, {"kind": "avatar", "at": {"x": 384, "y": 12}}]},
-  {"op": "create", "kind": "crewBar", "label": "Course Team C", "in": "Courses", "at": {"x": 21, "y": 134}, "size": {"w": 598, "h": 44}, "children": [{"kind": "avatar", "at": {"x": 320, "y": 12}, "lead": true}, {"kind": "avatar", "at": {"x": 352, "y": 12}}, {"kind": "avatar", "at": {"x": 384, "y": 12}}]},
-  {"op": "create", "kind": "crewBar", "label": "Learner Support", "in": "Courses", "at": {"x": 21, "y": 186}, "size": {"w": 598, "h": 44}, "children": [{"kind": "avatar", "at": {"x": 320, "y": 12}, "lead": true}, {"kind": "avatar", "at": {"x": 352, "y": 12}}]},
-  {"op": "create", "kind": "crewFacilitation", "label": "Product Owners", "in": "Brightpath Learning", "at": {"x": 222, "y": 135}, "size": {"w": 56, "h": 250}, "members": 2},
-  {"op": "create", "kind": "crewFacilitation", "label": "Learning Coaches", "in": "Brightpath Learning", "at": {"x": 430, "y": 135}, "size": {"w": 56, "h": 250}, "members": 2},
-  {"op": "create", "kind": "starImprovement", "in": "Course Team A", "at": {"x": 150, "y": 8}},
-  {"op": "create", "kind": "starExtension", "in": "Course Team A", "at": {"x": 184, "y": 8}},
-  {"op": "create", "kind": "starImprovement", "in": "Course Team B", "at": {"x": 150, "y": 8}},
-  {"op": "create", "kind": "starExtension", "in": "Course Team B", "at": {"x": 184, "y": 8}},
-  {"op": "create", "kind": "starImprovement", "in": "Course Team C", "at": {"x": 150, "y": 8}},
-  {"op": "create", "kind": "starExtension", "in": "Course Team C", "at": {"x": 184, "y": 8}},
-  {"op": "create", "kind": "starMaintenance", "in": "Learner Support", "at": {"x": 150, "y": 8}},
-  {"op": "create", "kind": "lifecycleBadge", "number": 7, "in": "Courses", "at": {"x": -10, "y": 60}},
-  {"op": "create", "kind": "lifecycleBadge", "number": 8, "in": "Courses", "at": {"x": -10, "y": 170}}
+	{ "op": "setDocument", "title": "Brightpath Learning" },
+	{
+		"op": "create",
+		"kind": "base",
+		"label": "Brightpath Learning",
+		"size": { "w": 520, "h": 500 }
+	},
+	{
+		"op": "create",
+		"kind": "crewGovernance",
+		"label": "Leadership Team",
+		"in": "Brightpath Learning",
+		"at": { "x": 60, "y": 40 },
+		"size": { "w": 400, "h": 44 },
+		"members": [{ "label": "Maya", "lead": true }, { "label": "Theo", "lead": true }]
+	},
+	{
+		"op": "create",
+		"kind": "forumFunctional",
+		"label": "Design Guild",
+		"in": "Brightpath Learning",
+		"at": { "x": 50, "y": 96 },
+		"size": { "w": 160, "h": 350 }
+	},
+	{
+		"op": "create",
+		"kind": "forumFunctional",
+		"label": "Content Guild",
+		"in": "Brightpath Learning",
+		"at": { "x": 310, "y": 96 },
+		"size": { "w": 160, "h": 350 }
+	},
+	{
+		"op": "create",
+		"kind": "turfProductArea",
+		"label": "Courses",
+		"in": "Brightpath Learning",
+		"at": { "x": -60, "y": 130 },
+		"size": { "w": 640, "h": 280 }
+	},
+	{
+		"op": "create",
+		"kind": "crewBar",
+		"label": "Course Team A",
+		"in": "Courses",
+		"at": { "x": 21, "y": 30 },
+		"size": { "w": 598, "h": 44 },
+		"children": [
+			{ "kind": "avatar", "at": { "x": 320, "y": 12 }, "lead": true },
+			{ "kind": "avatar", "at": { "x": 352, "y": 12 } },
+			{ "kind": "avatar", "at": { "x": 384, "y": 12 } }
+		]
+	},
+	{
+		"op": "create",
+		"kind": "crewBar",
+		"label": "Course Team B",
+		"in": "Courses",
+		"at": { "x": 21, "y": 82 },
+		"size": { "w": 598, "h": 44 },
+		"children": [
+			{ "kind": "avatar", "at": { "x": 320, "y": 12 }, "lead": true },
+			{ "kind": "avatar", "at": { "x": 352, "y": 12 } },
+			{ "kind": "avatar", "at": { "x": 384, "y": 12 } }
+		]
+	},
+	{
+		"op": "create",
+		"kind": "crewBar",
+		"label": "Course Team C",
+		"in": "Courses",
+		"at": { "x": 21, "y": 134 },
+		"size": { "w": 598, "h": 44 },
+		"children": [
+			{ "kind": "avatar", "at": { "x": 320, "y": 12 }, "lead": true },
+			{ "kind": "avatar", "at": { "x": 352, "y": 12 } },
+			{ "kind": "avatar", "at": { "x": 384, "y": 12 } }
+		]
+	},
+	{
+		"op": "create",
+		"kind": "crewBar",
+		"label": "Learner Support",
+		"in": "Courses",
+		"at": { "x": 21, "y": 186 },
+		"size": { "w": 598, "h": 44 },
+		"children": [
+			{ "kind": "avatar", "at": { "x": 320, "y": 12 }, "lead": true },
+			{ "kind": "avatar", "at": { "x": 352, "y": 12 } }
+		]
+	},
+	{
+		"op": "create",
+		"kind": "crewFacilitation",
+		"label": "Product Owners",
+		"in": "Brightpath Learning",
+		"at": { "x": 222, "y": 135 },
+		"size": { "w": 56, "h": 250 },
+		"members": 2
+	},
+	{
+		"op": "create",
+		"kind": "crewFacilitation",
+		"label": "Learning Coaches",
+		"in": "Brightpath Learning",
+		"at": { "x": 430, "y": 135 },
+		"size": { "w": 56, "h": 250 },
+		"members": 2
+	},
+	{ "op": "create", "kind": "starImprovement", "in": "Course Team A", "at": { "x": 150, "y": 8 } },
+	{ "op": "create", "kind": "starExtension", "in": "Course Team A", "at": { "x": 184, "y": 8 } },
+	{ "op": "create", "kind": "starImprovement", "in": "Course Team B", "at": { "x": 150, "y": 8 } },
+	{ "op": "create", "kind": "starExtension", "in": "Course Team B", "at": { "x": 184, "y": 8 } },
+	{ "op": "create", "kind": "starImprovement", "in": "Course Team C", "at": { "x": 150, "y": 8 } },
+	{ "op": "create", "kind": "starExtension", "in": "Course Team C", "at": { "x": 184, "y": 8 } },
+	{
+		"op": "create",
+		"kind": "starMaintenance",
+		"in": "Learner Support",
+		"at": { "x": 150, "y": 8 }
+	},
+	{
+		"op": "create",
+		"kind": "lifecycleBadge",
+		"number": 7,
+		"in": "Courses",
+		"at": { "x": -10, "y": 60 }
+	},
+	{
+		"op": "create",
+		"kind": "lifecycleBadge",
+		"number": 8,
+		"in": "Courses",
+		"at": { "x": -10, "y": 170 }
+	}
 ]
