@@ -140,6 +140,23 @@ fn holds_at_least(element: &Value, kind: &str, count: usize) {
     );
 }
 
+/// The box of an element: x, y, w, h.
+fn bounds(element: &Value) -> (f64, f64, f64, f64) {
+    let b = &element["bounds"];
+    let n = |k: &str| {
+        b[k].as_f64()
+            .unwrap_or_else(|| panic!("bounds.{k}: {element}"))
+    };
+    (n("x"), n("y"), n("w"), n("h"))
+}
+
+/// Whether the box of `inner` lies inside the box of `outer`.
+fn inside(inner: &Value, outer: &Value) -> bool {
+    let (x, y, w, h) = bounds(inner);
+    let (ox, oy, ow, oh) = bounds(outer);
+    x >= ox && y >= oy && x + w <= ox + ow && y + h <= oy + oh
+}
+
 /// Every recipe builds without error and without warning › The recipes are the six of the skill
 #[test]
 fn the_recipes_are_the_six_of_the_skill() {
@@ -242,4 +259,61 @@ fn the_fully_segregated_recipe() {
     holds(base, "crewCapability", 2);
     holds(base, "crewExperience", 1);
     holds(base, "crewPlatform", 1);
+}
+
+/// The frames of a page, in the order of the description.
+fn frames(page: &Value) -> Vec<&Value> {
+    roots(page)
+        .iter()
+        .filter(|e| e["kind"] == "frame")
+        .collect()
+}
+
+/// The workshop board recipe lays out columns of Post-its › Each column holds a title, an
+/// instruction and Post-its
+#[test]
+fn each_column_holds_a_title_an_instruction_and_post_its() {
+    let description = described("workshop-board.json");
+    let page = &pages(&description)[0];
+    let columns = frames(page);
+    assert!(columns.len() >= 3, "at least three frames: {page}");
+    for pair in columns.windows(2) {
+        let (x0, _, w0, _) = bounds(pair[0]);
+        let (x1, _, _, _) = bounds(pair[1]);
+        assert!(x1 > x0, "the left edges grow: {} then {}", pair[0], pair[1]);
+        assert!(
+            x0 + w0 <= x1,
+            "the frames do not overlap: {} {}",
+            pair[0],
+            pair[1]
+        );
+    }
+    for column in columns {
+        let within: Vec<&Value> = roots(page)
+            .iter()
+            .filter(|e| e["kind"] != "frame" && inside(e, column))
+            .collect();
+        let texts = within.iter().filter(|e| e["kind"] == "text").count();
+        let notes = within.iter().filter(|e| e["kind"] == "postIt").count();
+        assert_eq!(texts, 2, "two texts in {}", column["label"]);
+        assert!(notes >= 2, "at least two Post-its in {}", column["label"]);
+    }
+}
+
+/// The workshop board recipe lays out columns of Post-its › The columns are the slides in their
+/// order
+#[test]
+fn the_columns_are_the_slides_in_their_order() {
+    let description = described("workshop-board.json");
+    let page = &pages(&description)[0];
+    let mut columns = frames(page);
+    assert!(columns.len() >= 3, "at least three frames: {page}");
+    columns.sort_by(|a, b| bounds(a).0.total_cmp(&bounds(b).0));
+    let left_to_right: Vec<&Value> = columns.iter().map(|f| &f["id"]).collect();
+    let slides: Vec<&Value> = description["document"]["presentation"]
+        .as_array()
+        .expect("the presentation")
+        .iter()
+        .collect();
+    assert_eq!(slides, left_to_right);
 }
