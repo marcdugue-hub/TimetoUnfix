@@ -317,3 +317,81 @@ fn the_columns_are_the_slides_in_their_order() {
         .collect();
     assert_eq!(slides, left_to_right);
 }
+
+/// An element and every element under it, depth first.
+fn tree(element: &Value) -> Vec<&Value> {
+    std::iter::once(element)
+        .chain(children(element).iter().flat_map(tree))
+        .collect()
+}
+
+/// Every element of a page, at any depth.
+fn everything(page: &Value) -> Vec<&Value> {
+    roots(page).iter().flat_map(tree).collect()
+}
+
+/// The pages of the progressive presentation, after checking there are at least four.
+fn steps(description: &Value) -> &Vec<Value> {
+    let pages = pages(description);
+    assert!(pages.len() >= 4, "at least four pages: {}", pages.len());
+    pages
+}
+
+/// The progressive presentation builds a Base step by step › One slide per step, in order
+#[test]
+fn one_slide_per_step_in_order() {
+    let description = described("progressive-presentation.json");
+    let mut in_page_order = Vec::new();
+    for page in steps(&description) {
+        let frames = frames(page);
+        assert_eq!(frames.len(), 1, "one frame on {}", page["name"]);
+        in_page_order.push(&frames[0]["id"]);
+    }
+    let slides: Vec<&Value> = description["document"]["presentation"]
+        .as_array()
+        .expect("the presentation")
+        .iter()
+        .collect();
+    assert_eq!(slides, in_page_order);
+}
+
+/// The progressive presentation builds a Base step by step › The first slide is an empty Base
+#[test]
+fn the_first_slide_is_an_empty_base() {
+    let description = described("progressive-presentation.json");
+    let first = &steps(&description)[0];
+    let kinds: Vec<&Value> = roots(first).iter().map(|e| &e["family"]).collect();
+    assert_eq!(kinds.len(), 2, "the frame and the Base: {first}");
+    assert_eq!(frames(first).len(), 1, "one frame: {first}");
+    let base = roots(first)
+        .iter()
+        .find(|e| e["family"] == "base")
+        .unwrap_or_else(|| panic!("a Base: {first}"));
+    assert!(children(base).is_empty(), "an empty Base: {base}");
+}
+
+/// The progressive presentation builds a Base step by step › Each slide adds to the previous one
+#[test]
+fn each_slide_adds_to_the_previous_one() {
+    let description = described("progressive-presentation.json");
+    for pair in steps(&description).windows(2) {
+        let (before, after) = (everything(&pair[0]), everything(&pair[1]));
+        assert!(
+            after.len() > before.len(),
+            "{} holds more than {}",
+            pair[1]["name"],
+            pair[0]["name"]
+        );
+        let labels: Vec<&Value> = after.iter().map(|e| &e["label"]).collect();
+        for element in before.iter().filter(|e| e["kind"] != "frame") {
+            if let Some(label) = element["label"].as_str() {
+                assert!(
+                    labels.iter().any(|l| l.as_str() == Some(label)),
+                    "{label} of {} is on {}",
+                    pair[0]["name"],
+                    pair[1]["name"]
+                );
+            }
+        }
+    }
+}
