@@ -44,6 +44,12 @@ export interface LaunchOptions {
 	 * system hands a desktop application on the command line (spec `desktop-shell`).
 	 */
 	args?: string[]
+	/**
+	 * Extra environment variables of the application (change `agent-skill`): the install for
+	 * Claude Code writes into the home folder, which a test points at a temporary folder through
+	 * `HOME` and `USERPROFILE`.
+	 */
+	env?: Record<string, string>
 }
 
 /**
@@ -58,6 +64,7 @@ export async function launch(opts: LaunchOptions = {}): Promise<Desktop> {
 	for (const [k, v] of Object.entries(process.env)) if (v !== undefined) env[k] = v
 	if (opts.hook === false) delete env.TTUFX_E2E
 	else env.TTUFX_E2E = '1'
+	Object.assign(env, opts.env ?? {})
 	// A folder of its own per app. The caller removes it with its own teardown, which is what the
 	// desktop fixture does; a test that restarts the app passes the same one back.
 	const userData = opts.userData ?? (await mkdtemp(join(tmpdir(), 'ttufx-user-')))

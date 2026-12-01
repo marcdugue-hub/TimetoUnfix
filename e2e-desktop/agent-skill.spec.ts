@@ -1,14 +1,16 @@
 // The agent skill in the desktop app (change `agent-skill`): a recipe of the skill drawn by the
 // app through `ttufx render`, and the install of the skill from the top bar.
+import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { editingId, postIt, readShape, seed, toScreen } from '../e2e/helpers'
 import { buildCli, ttufxOk } from '../e2e/helpers/cli'
 import { chooseMenuLanguage } from './helpers/menu'
+import { recentFiles } from './helpers/recent'
 import { ROOT, render } from './helpers/render'
-import { test as desktop, type Session } from './helpers/session'
+import { test as desktop, type Session, titleOf } from './helpers/session'
 
 /** The folder of the skill in the repository. */
 const SKILL = join(ROOT, 'agent', 'skill', 'timetounfix')
@@ -237,5 +239,150 @@ desktop.describe('The agent skill is named in both languages', () => {
 		await expect(english.getByTestId('agent-skill-folder')).toHaveText('Copy to a folder…')
 		await expect(english.getByTestId('agent-skill-close')).toHaveText('Close')
 		await expect(english).toContainText('The agent skill teaches an AI agent')
+	})
+})
+
+/** The six recipes of the skill. */
+const RECIPES = [
+	'base-fully-integrated.json',
+	'base-fully-segregated.json',
+	'base-loosely-aligned.json',
+	'base-strongly-aligned.json',
+	'progressive-presentation.json',
+	'workshop-board.json',
+]
+
+/** Asserts that `folder` holds an installed skill: SKILL.md, references/ and the six recipes. */
+async function expectSkillIn(folder: string): Promise<void> {
+	await expect.poll(() => existsSync(join(folder, 'SKILL.md'))).toBe(true)
+	expect(existsSync(join(folder, 'references', 'command-files.md'))).toBe(true)
+	expect((await readdir(join(folder, 'recipes'))).sort()).toEqual(RECIPES)
+}
+
+/** The status of the dialog, after an install. */
+const status = (s: Session) => s.page.getByTestId('agent-skill-status')
+
+/** Opens the Agent skill dialog and presses one of its two installs. */
+async function install(s: Session, which: 'claude' | 'folder'): Promise<void> {
+	if (!(await skillDialog(s).isVisible())) await skillButton(s).click()
+	await expect(skillDialog(s)).toBeVisible()
+	await s.page.getByTestId(`agent-skill-${which}`).click()
+}
+
+/** The `ttufx` the unpackaged app names (design D6): the output of build:cli, else release. */
+function checkoutTtufx(): string {
+	const os = process.platform === 'darwin' ? 'mac' : process.platform === 'win32' ? 'win' : 'linux'
+	const binary = process.platform === 'win32' ? 'ttufx.exe' : 'ttufx'
+	const built = join(resolve(ROOT), 'target', 'cli', `${os}-${process.arch}`, binary)
+	const release = join(resolve(ROOT), 'target', 'release', binary)
+	return [built, release].find((path) => existsSync(path)) ?? built
+}
+
+desktop.describe('Copy to a folder copies the skill into the chosen folder', () => {
+	desktop('Desktop: the skill is copied to a folder', async ({ start }) => {
+		const s = await start()
+		const folder = join(s.dialogs.dir, 'agents')
+		await mkdir(folder)
+		await s.dialogs.answerOpen(folder)
+		await install(s, 'folder')
+		await expectSkillIn(join(folder, 'timetounfix'))
+		await expect(status(s)).toHaveText(`The skill is installed in ${join(folder, 'timetounfix')}.`)
+	})
+
+	desktop('Desktop: a canceled folder chooser copies nothing', async ({ start }) => {
+		const s = await start()
+		const folder = join(s.dialogs.dir, 'agents')
+		await mkdir(folder)
+		await s.dialogs.answerOpen(null)
+		await install(s, 'folder')
+		await expect.poll(async () => (await s.dialogs.openCalls()).length).toBe(1)
+		expect(await readdir(folder)).toEqual([])
+		await expect(skillDialog(s)).toBeVisible()
+		await expect(status(s)).toHaveCount(0)
+		await expect(s.page.getByTestId('agent-skill-error')).toHaveCount(0)
+	})
+})
+
+desktop.describe('Install for Claude Code copies the skill into the skills of Claude Code', () => {
+	desktop('Desktop: the skill is installed for Claude Code', async ({ start }) => {
+		const { dir: home, remove } = await folder('home')
+		try {
+			const s = await start({ env: { HOME: home, USERPROFILE: home } })
+			await install(s, 'claude')
+			const target = join(home, '.claude', 'skills', 'timetounfix')
+			await expectSkillIn(target)
+			await expect(status(s)).toHaveText(`The skill is installed in ${target}.`)
+			expect(await s.dialogs.openCalls()).toEqual([])
+		} finally {
+			await remove()
+		}
+	})
+})
+
+desktop.describe('The installed skill names the tools of this app', () => {
+	desktop('Desktop: the copy names the ttufx of the checkout', async ({ start }) => {
+		const s = await start()
+		const folder = join(s.dialogs.dir, 'agents')
+		await mkdir(folder)
+		await s.dialogs.answerOpen(folder)
+		await install(s, 'folder')
+		const target = join(folder, 'timetounfix')
+		await expectSkillIn(target)
+		const text = await readFile(join(target, 'SKILL.md'), 'utf8')
+		expect(text).toContain(`"${checkoutTtufx()}"`)
+		expect(text).toContain(`--app "${resolve(ROOT)}"`)
+		expect(text).not.toContain('{{')
+		for (const part of ['references', 'recipes']) {
+			const names = (await readdir(join(SKILL, part))).sort()
+			expect((await readdir(join(target, part))).sort()).toEqual(names)
+			for (const name of names) {
+				const copied = await readFile(join(target, part, name))
+				expect(copied.equals(await readFile(join(SKILL, part, name))), name).toBe(true)
+			}
+		}
+	})
+})
+
+desktop.describe('The host adapter installs the agent skill', () => {
+	desktop('Desktop: the folder chooser of the install', async ({ start }) => {
+		const s = await start()
+		await s.dialogs.answerOpen(null, null)
+		await install(s, 'folder')
+		await expect.poll(async () => (await s.dialogs.openCalls()).length).toBe(1)
+		await s.page.getByTestId('agent-skill-close').click()
+		await chooseMenuLanguage(s.app, 'fr')
+		await install(s, 'folder')
+		await expect.poll(async () => (await s.dialogs.openCalls()).length).toBe(2)
+		const [english, french] = await s.dialogs.openCalls()
+		for (const call of [english, french]) {
+			expect(call?.attached).toBe(true)
+			expect(call?.properties).toEqual(expect.arrayContaining(['openDirectory', 'createDirectory']))
+			expect(call?.properties).not.toContain('multiSelections')
+		}
+		expect(english?.title).toBe('Copy the agent skill')
+		expect(english?.buttonLabel).toBe('Copy')
+		expect(french?.title).toBe('Copier le skill pour agent')
+		expect(french?.buttonLabel).toBe('Copier')
+	})
+
+	desktop('Desktop: an install is not a save', async ({ start }) => {
+		const s = await start()
+		await seed(s.page, { shapes: [postIt('P', 100, 100, 200, 200, 'Plan')] })
+		const plan = join(s.dialogs.dir, 'plan.ttufx')
+		await s.dialogs.answerSave(plan)
+		await s.page.getByTestId('save-button').click()
+		await expect.poll(async () => (await readdir(s.dialogs.dir)).includes('plan.ttufx')).toBe(true)
+		await expect.poll(() => titleOf(s.app, s.page)).not.toContain('•')
+		const title = await titleOf(s.app, s.page)
+		const recent = await recentFiles(s.userData)
+		const folder = join(s.dialogs.dir, 'agents')
+		await mkdir(folder)
+		await s.dialogs.answerOpen(folder)
+		await install(s, 'folder')
+		await expectSkillIn(join(folder, 'timetounfix'))
+		await expect(status(s)).toBeVisible()
+		expect(await titleOf(s.app, s.page)).toBe(title)
+		expect(await titleOf(s.app, s.page)).not.toContain('•')
+		expect(await recentFiles(s.userData)).toEqual(recent)
 	})
 })
