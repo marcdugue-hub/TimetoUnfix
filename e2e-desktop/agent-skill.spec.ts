@@ -1,7 +1,7 @@
 // The agent skill in the desktop app (change `agent-skill`): a recipe of the skill drawn by the
 // app through `ttufx render`, and the install of the skill from the top bar.
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readdir, readFile, realpath, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
@@ -384,5 +384,91 @@ desktop.describe('The host adapter installs the agent skill', () => {
 		expect(await titleOf(s.app, s.page)).toBe(title)
 		expect(await titleOf(s.app, s.page)).not.toContain('•')
 		expect(await recentFiles(s.userData)).toEqual(recent)
+	})
+})
+
+/** A folder that already holds an installed skill: `timetounfix/SKILL.md` "old" and `notes.txt`. */
+async function installedBefore(s: Session): Promise<{ folder: string; target: string }> {
+	const folder = join(s.dialogs.dir, 'agents')
+	const target = join(folder, 'timetounfix')
+	await mkdir(target, { recursive: true })
+	await writeFile(join(target, 'SKILL.md'), 'old')
+	await writeFile(join(target, 'notes.txt'), 'mine')
+	return { folder, target }
+}
+
+/** The answers of the replacement question: Replace, then Cancel (design D6). */
+const REPLACE = 0
+const CANCEL = 1
+
+desktop.describe('Replacing an installed skill asks first', () => {
+	desktop('Desktop: replacing asks first', async ({ start }) => {
+		const s = await start()
+		const { folder, target } = await installedBefore(s)
+		await s.dialogs.answerOpen(folder)
+		await s.dialogs.answerMessageBox(REPLACE)
+		await install(s, 'folder')
+		await expect(status(s)).toHaveText(`The skill is installed in ${target}.`)
+		const calls = await s.dialogs.messageCalls()
+		expect(calls).toHaveLength(1)
+		expect(calls[0]?.attached).toBe(true)
+		expect(calls[0]?.detail).toContain(target)
+		const text = await readFile(join(target, 'SKILL.md'), 'utf8')
+		expect(text).toContain('name: timetounfix')
+		expect(existsSync(join(target, 'notes.txt'))).toBe(false)
+		await expectSkillIn(target)
+		// Nothing is left beside it.
+		expect(await readdir(folder)).toEqual(['timetounfix'])
+	})
+
+	desktop('Desktop: a declined replacement changes nothing', async ({ start }) => {
+		const s = await start()
+		const { folder, target } = await installedBefore(s)
+		await s.dialogs.answerOpen(folder)
+		await s.dialogs.answerMessageBox(CANCEL)
+		await install(s, 'folder')
+		await expect.poll(async () => (await s.dialogs.messageCalls()).length).toBe(1)
+		expect(await readFile(join(target, 'SKILL.md'), 'utf8')).toBe('old')
+		expect(await readFile(join(target, 'notes.txt'), 'utf8')).toBe('mine')
+		expect(await readdir(folder)).toEqual(['timetounfix'])
+		await expect(status(s)).toHaveCount(0)
+		await expect(s.page.getByTestId('agent-skill-error')).toHaveCount(0)
+	})
+})
+
+desktop.describe('The host adapter installs the agent skill', () => {
+	desktop('Desktop: the replacement question', async ({ start }) => {
+		const s = await start()
+		const { folder, target } = await installedBefore(s)
+		await s.dialogs.answerOpen(folder)
+		await s.dialogs.answerMessageBox(CANCEL)
+		await install(s, 'folder')
+		await expect.poll(async () => (await s.dialogs.messageCalls()).length).toBe(1)
+		const [call] = await s.dialogs.messageCalls()
+		expect(call).toMatchObject({
+			attached: true,
+			type: 'question',
+			message: 'Replace the agent skill?',
+			detail: `${target} already exists. Its files will be replaced.`,
+			buttons: ['Replace', 'Cancel'],
+			defaultId: CANCEL,
+			cancelId: CANCEL,
+		})
+	})
+})
+
+desktop.describe('The agent skill is named in both languages', () => {
+	desktop('Desktop: the replacement question follows the language', async ({ start }) => {
+		const s = await start()
+		await chooseMenuLanguage(s.app, 'fr')
+		const { folder, target } = await installedBefore(s)
+		await s.dialogs.answerOpen(folder)
+		await s.dialogs.answerMessageBox(CANCEL)
+		await install(s, 'folder')
+		await expect.poll(async () => (await s.dialogs.messageCalls()).length).toBe(1)
+		const [call] = await s.dialogs.messageCalls()
+		expect(call?.message).toBe('Remplacer le skill pour agent ?')
+		expect(call?.detail).toBe(`${target} existe déjà. Ses fichiers seront remplacés.`)
+		expect(call?.buttons).toEqual(['Remplacer', 'Annuler'])
 	})
 })
