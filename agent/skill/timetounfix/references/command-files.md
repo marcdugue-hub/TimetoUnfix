@@ -21,6 +21,7 @@ An element is named by its id (`crewBar-5`, printed by `ttufx describe`) or by i
 ```
 
 - Without `at`, the core places the element where its rules put it: a top-level element to the right of the content, a member at the first free place of its container.
+- The parent of an element is the container in front under its centre. An element whose centre falls on a Crew bar becomes a member of that Crew, and a container created later takes in what is centred on it: put the centre of a vertical Crew or a Capability Crew in the gap between two stream bars, and give `at` and `size` when the default place would put it on a bar.
 - `in` puts the element in a container (a Base, a Turf, a Crew, a Forum): it becomes its member. `in` may also name a frame, or a container for a free element such as a Post-it: the element lies inside its box with no parent.
 - `at` (`{"x": 0, "y": 120}`, the top-left corner) is relative to the container or frame named by `in`, else a point of the page. `size` (`{"w": 452, "h": 44}`) must stay within the bounds of the kind.
 - `children` creates a subtree in one command: each child has the members of a `create` but `op` and `in`.

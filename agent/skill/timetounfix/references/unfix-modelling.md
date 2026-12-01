@@ -99,7 +99,7 @@ Annotations are optional: add them only when the request speaks of horizons, sta
 | Code | Meaning | Fix |
 |---|---|---|
 | `outsideParent` | an avatar, star or badge sticks out of the box of its Crew or Forum (P3, A2) | give the Crew more room (`resize` it longer, or taller for a vertical one), use fewer members, or `move` the element back inside |
-| `orphan` | a Crew, Turf or Forum lies on the page with no Base around it | create it again with `"in": "<Base>"`, or create the Base first and place it in it |
+| `orphan` | a Crew, Turf or Forum lies on the page with no Base around it, or a star or badge belongs to no Crew, Forum or Turf | create it again with `"in"` naming its Base (or its Crew, Forum or Turf), or `move` it there |
 | `basesOverlap` | two Bases (with what overhangs them) overlap (B1, B2) | `move` one Base away; create Bases without `at` so the core puts them side by side |
 | `orientation` | a Crew is drawn in the wrong orientation for its role (V6) | `resize` it back to its orientation (the default size of its kind in `ttufx kinds`) |
 
