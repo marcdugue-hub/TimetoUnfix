@@ -157,3 +157,168 @@ fn tools_list_lists_the_ten_tools() {
         }
     }
 }
+
+/// Starts `ttufx mcp` in `dir` and initializes it.
+fn started(dir: &TempDir) -> Mcp {
+    let mut mcp = Mcp::start(dir.path(), &[]);
+    mcp.initialize("test-agent");
+    mcp
+}
+
+/// The JSON of `ttufx <args>` run in `dir`.
+fn cli_json(dir: &TempDir, args: &[&str]) -> Value {
+    let out = common::run_in(dir.path(), args, None);
+    assert_eq!(out.code, 0, "{args:?}: {out:?}");
+    out.json()
+}
+
+/// The file tools behave as the subcommands of the same name › New, apply and describe build a
+/// Base through the file tools (a Base holding a Platform Crew, `unfix/03-crews.md`)
+#[test]
+fn new_apply_and_describe_build_a_base_through_the_file_tools() {
+    let dir = TempDir::new("mcp-file-tools");
+    let mut mcp = started(&dir);
+    let file = dir.join("plan.ttufx");
+    let file = file.to_str().expect("a path");
+    let (is_error, created) = mcp.call_json("new", json!({ "file": file }));
+    assert!(!is_error, "new: {created}");
+    assert_eq!(created["ok"], true, "{created}");
+    let command = json!({
+        "op": "create",
+        "kind": "base",
+        "label": "Acme",
+        "children": [{ "kind": "crewPlatform", "label": "Platform" }]
+    });
+    let (is_error, applied) = mcp.call_json(
+        "apply",
+        json!({ "file": file, "commands": common::valid(&[command]) }),
+    );
+    assert!(!is_error, "apply: {applied}");
+    let results = applied["results"].as_array().expect("results");
+    assert_eq!(results.len(), 1, "{applied}");
+    let ids: Vec<&str> = results[0]["created"]
+        .as_array()
+        .expect("created")
+        .iter()
+        .map(|v| v.as_str().expect("an id"))
+        .collect();
+    assert_eq!(ids.len(), 2, "{applied}");
+    let (is_error, description) = mcp.call_json("describe", json!({ "file": file }));
+    assert!(!is_error, "describe: {description}");
+    let base = &description["pages"][0]["elements"][0];
+    assert_eq!(base["kind"], "base", "{description}");
+    assert_eq!(base["label"], "Acme", "{description}");
+    assert_eq!(base["id"], ids[0], "{description}");
+    assert_eq!(base["children"][0]["kind"], "crewPlatform", "{description}");
+    assert_eq!(base["children"][0]["id"], ids[1], "{description}");
+}
+
+/// The file tools behave as the subcommands of the same name › A failing apply of the file tool
+/// leaves the file as it was
+#[test]
+fn a_failing_apply_of_the_file_tool_leaves_the_file_as_it_was() {
+    let dir = TempDir::new("mcp-file-fail");
+    cli_json(&dir, &["new", "plan.ttufx", "--json"]);
+    let before = common::bytes(&dir.join("plan.ttufx"));
+    let mut mcp = started(&dir);
+    let commands = common::valid(&[
+        json!({"op": "create", "kind": "postIt", "text": "Note"}),
+        json!({"op": "create", "kind": "crewPlatform", "label": "Payments", "in": "Note"}),
+        json!({"op": "create", "kind": "base", "label": "Other"}),
+    ])
+    .to_vec();
+    let (is_error, answer) = mcp.call_json(
+        "apply",
+        json!({ "file": "plan.ttufx", "commands": commands }),
+    );
+    assert!(is_error, "{answer}");
+    assert_eq!(answer["failed"]["index"], 1, "{answer}");
+    assert_eq!(
+        answer["failed"]["error"]["code"], "notAContainer",
+        "{answer}"
+    );
+    assert_eq!(common::bytes(&dir.join("plan.ttufx")), before);
+    assert_eq!(dir.names(), ["plan.ttufx"]);
+}
+
+/// The file tools behave as the subcommands of the same name › Kinds and schema answer the
+/// vocabulary and the language
+#[test]
+fn kinds_and_schema_answer_the_vocabulary_and_the_language() {
+    let dir = TempDir::new("mcp-kinds");
+    let mut mcp = started(&dir);
+    let (is_error, kinds) = mcp.call_json("kinds", json!({}));
+    assert!(!is_error, "{kinds}");
+    assert_eq!(kinds, cli_json(&dir, &["kinds", "--json"]));
+    let (is_error, schema) = mcp.call_json("schema", json!({}));
+    assert!(!is_error, "{schema}");
+    assert_eq!(schema, cli_json(&dir, &["schema"]));
+}
+
+/// The file tools behave as the subcommands of the same name › An unknown tool is refused
+#[test]
+fn an_unknown_tool_is_refused() {
+    let dir = TempDir::new("mcp-unknown-tool");
+    let mut mcp = started(&dir);
+    let answer = mcp.call("explode", json!({}));
+    assert_eq!(answer["error"]["code"], -32602, "{answer}");
+    let message = answer["error"]["message"].as_str().unwrap_or_default();
+    for name in FILE_TOOLS.iter().chain(LIVE_TOOLS.iter()) {
+        assert!(
+            message.contains(name),
+            "the message does not name {name}: {message}"
+        );
+    }
+}
+
+/// The file tools behave as the subcommands of the same name › Arguments of the wrong shape are
+/// refused
+#[test]
+fn arguments_of_the_wrong_shape_are_refused() {
+    let dir = TempDir::new("mcp-wrong-shape");
+    let mut mcp = started(&dir);
+    let (is_error, answer) = mcp.call_json(
+        "apply",
+        json!({ "file": "plan.ttufx", "commands": "create a base" }),
+    );
+    assert!(is_error, "{answer}");
+    assert_eq!(answer["ok"], false, "{answer}");
+    assert_eq!(answer["error"]["code"], "invalidArguments", "{answer}");
+    assert_eq!(answer["error"]["pointer"], "/commands", "{answer}");
+    assert!(
+        answer["error"]["message"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("commands"),
+        "{answer}"
+    );
+    // An unknown member and a missing one are refused too.
+    let (is_error, answer) = mcp.call_json("describe", json!({ "file": "plan.ttufx", "x": 1 }));
+    assert!(is_error, "{answer}");
+    assert_eq!(answer["error"]["code"], "invalidArguments", "{answer}");
+    let (is_error, answer) = mcp.call_json("new", json!({}));
+    assert!(is_error, "{answer}");
+    assert_eq!(answer["error"]["code"], "invalidArguments", "{answer}");
+    assert_eq!(answer["error"]["pointer"], "/file", "{answer}");
+    assert!(dir.names().is_empty(), "files written: {:?}", dir.names());
+}
+
+/// The file tools behave as the subcommands of the same name › File tools need no app and no token
+#[test]
+fn file_tools_need_no_app_and_no_token() {
+    let dir = TempDir::new("mcp-no-token");
+    let mut mcp = Mcp::start(
+        dir.path(),
+        &[
+            ("TTUFX_TOKEN", None),
+            ("TTUFX_SOCKET", None),
+            ("TTUFX_APP", None),
+        ],
+    );
+    mcp.initialize("test-agent");
+    let (is_error, answer) = mcp.call_json("new", json!({ "file": "plan.ttufx" }));
+    assert!(!is_error, "{answer}");
+    let (is_error, answer) = mcp.call_json("describe", json!({ "file": "plan.ttufx" }));
+    assert!(!is_error, "{answer}");
+    assert_eq!(answer["pages"][0]["name"], "Page 1", "{answer}");
+}
