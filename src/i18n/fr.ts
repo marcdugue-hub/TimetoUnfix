@@ -41,6 +41,7 @@ export const fr: Record<Key, string> = {
 	'skill.copyToFolder': 'Copier dans un dossier…',
 	'skill.close': 'Fermer',
 	'skill.installed': 'Le skill est installé dans {path}.',
+	'skill.failed': "Le skill n'a pas pu être installé.",
 	'presentation.title': 'Présentation',
 	'presentation.close': 'Fermer',
 	'presentation.slides': 'Diapositives',

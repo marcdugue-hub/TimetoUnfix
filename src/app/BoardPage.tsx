@@ -885,9 +885,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				<AgentSkillDialog
 					open={skillOpen}
 					t={t}
-					onInstall={(destination) =>
-						(host.installSkill?.(destination) ?? Promise.resolve(null)).catch(() => null)
-					}
+					onInstall={(destination) => host.installSkill?.(destination) ?? Promise.resolve(null)}
 					onClose={closeSkill}
 				/>
 			)}

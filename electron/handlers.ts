@@ -417,21 +417,27 @@ export function registerIpc(shellState: Shell): void {
 		await mkdir(parent, { recursive: true })
 		const n = ++skillCopies
 		const temporary = join(parent, `.timetounfix-${process.pid}-${n}.tmp`)
-		await cp(paths.source, temporary, { recursive: true })
-		const skillFile = join(temporary, 'SKILL.md')
-		await writeFile(skillFile, fillSkill(await readFile(skillFile, 'utf8'), paths))
-		if (exists) {
-			const old = join(parent, `.timetounfix-${process.pid}-${n}.old`)
-			await rename(target, old)
-			try {
+		try {
+			await cp(paths.source, temporary, { recursive: true })
+			const skillFile = join(temporary, 'SKILL.md')
+			await writeFile(skillFile, fillSkill(await readFile(skillFile, 'utf8'), paths))
+			if (exists) {
+				const old = join(parent, `.timetounfix-${process.pid}-${n}.old`)
+				await rename(target, old)
+				try {
+					await rename(temporary, target)
+				} catch (error) {
+					await rename(old, target)
+					throw error
+				}
+				await rm(old, { recursive: true, force: true })
+			} else {
 				await rename(temporary, target)
-			} catch (error) {
-				await rename(old, target)
-				throw error
 			}
-			await rm(old, { recursive: true, force: true })
-		} else {
-			await rename(temporary, target)
+		} catch (error) {
+			// The destination stays as it was (design D6 step 5); the page shows the failure.
+			await rm(temporary, { recursive: true, force: true }).catch(() => undefined)
+			throw error
 		}
 		return { path: target }
 	})

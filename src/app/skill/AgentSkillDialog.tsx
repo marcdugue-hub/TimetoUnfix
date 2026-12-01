@@ -35,11 +35,21 @@ export function AgentSkillDialog({ open, t, onInstall, onClose }: AgentSkillDial
 	const first = useRef<HTMLButtonElement>(null)
 	// The folder of the last install, shown in the status of the dialog.
 	const [installed, setInstalled] = useState<string | null>(null)
+	// The last install failed.
+	const [failed, setFailed] = useState(false)
 
 	const install = (destination: SkillDestination) => {
-		void onInstall(destination).then((result) => {
-			if (result) setInstalled(result.path)
-		})
+		void onInstall(destination).then(
+			(result) => {
+				if (!result) return
+				setFailed(false)
+				setInstalled(result.path)
+			},
+			() => {
+				setInstalled(null)
+				setFailed(true)
+			},
+		)
 	}
 
 	useLayoutEffect(() => {
@@ -104,6 +114,11 @@ export function AgentSkillDialog({ open, t, onInstall, onClose }: AgentSkillDial
 				{installed !== null && (
 					<p role="status" data-testid="agent-skill-status">
 						{t('skill.installed').replace('{path}', installed)}
+					</p>
+				)}
+				{failed && (
+					<p role="alert" data-testid="agent-skill-error">
+						{t('skill.failed')}
 					</p>
 				)}
 			</div>

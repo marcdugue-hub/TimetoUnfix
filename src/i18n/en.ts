@@ -38,6 +38,7 @@ export const en = {
 	'skill.copyToFolder': 'Copy to a folder…',
 	'skill.close': 'Close',
 	'skill.installed': 'The skill is installed in {path}.',
+	'skill.failed': 'The skill could not be installed.',
 	'presentation.title': 'Presentation',
 	'presentation.close': 'Close',
 	'presentation.slides': 'Slides',
