@@ -61,4 +61,4 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 10. Integration
 
-- [ ] 10.1 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npm run test:e2e`, `npm run build && npm run test:desktop`, and `.agents/skills/opencode-batch/scripts/gate.sh --desktop --pkg "e2e/icon-toolbar.spec.ts"`; all green.
+- [x] 10.1 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npm run test:e2e`, `npm run build && npm run test:desktop`, and `.agents/skills/opencode-batch/scripts/gate.sh --desktop --pkg "e2e/icon-toolbar.spec.ts"`; all green. (gate run by the coordinator)

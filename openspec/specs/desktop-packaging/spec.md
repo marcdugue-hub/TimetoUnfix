@@ -272,3 +272,11 @@ The `bin/ttufx` of a package SHALL find the app it ships in, with no `--app` and
 #### Scenario: The packaged command-line tool renders a page
 - **WHEN** the packaged app is open, and the packaged smoke writes a small file with `bin/ttufx new` and `bin/ttufx apply`, then runs `bin/ttufx render` of it with `--page 1 --out page.png --json` with no `TTUFX_APP` in its environment
 - **THEN** it exits with 0, `page.png` begins with the PNG signature and has a width and a height greater than 0, and the packaged app still holds its one window
+
+### Requirement: The package carries the agent skill
+
+The system SHALL ship the skill of `agent-skill` in the package of every system, as the resource folder `skill/timetounfix/`, a copy of `agent/skill/timetounfix/` of the repository at the version of the package, so that the skill an app installs always matches that app.
+
+#### Scenario: The package holds the agent skill
+- **WHEN** the packaged smoke lists the resources of the packaged app while it runs
+- **THEN** they hold `skill/timetounfix/SKILL.md`, byte-identical to `agent/skill/timetounfix/SKILL.md` of the repository, `skill/timetounfix/references/unfix-modelling.md` and the six recipes of `skill/timetounfix/recipes/`
