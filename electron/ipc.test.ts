@@ -19,6 +19,7 @@ import {
 	parsePdfExport,
 	parseRef,
 	parseRenderResult,
+	parseSkillDestination,
 	parseTitle,
 	parseUrl,
 	sendCommand,
@@ -634,5 +635,27 @@ describe('The host adapter carries the job and the result of a render', () => {
 			'written',
 		]
 		for (const value of refused) expect(parseRenderResult(value)).toBeNull()
+	})
+})
+
+describe('parseSkillDestination', () => {
+	it('accepts Claude Code and a folder, as the one argument', () => {
+		expect(parseSkillDestination(['claudeCode'])).toBe('claudeCode')
+		expect(parseSkillDestination(['folder'])).toBe('folder')
+	})
+
+	it('The host adapter installs the agent skill › A malformed install is refused', () => {
+		expect(parseSkillDestination([])).toBeNull()
+		expect(parseSkillDestination(['elsewhere'])).toBeNull()
+		expect(parseSkillDestination(['Folder'])).toBeNull()
+		expect(parseSkillDestination([42])).toBeNull()
+		expect(parseSkillDestination([null])).toBeNull()
+		expect(parseSkillDestination([{ destination: 'folder' }])).toBeNull()
+		expect(parseSkillDestination(['folder', '/tmp/elsewhere'])).toBeNull()
+		expect(parseSkillDestination(['claudeCode', undefined])).toBeNull()
+	})
+
+	it('has a channel', () => {
+		expect((CHANNELS as Record<string, string>).installSkill).toBe('ttufx:install-skill')
 	})
 })

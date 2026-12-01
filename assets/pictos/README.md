@@ -75,6 +75,7 @@ redistributed in this repository.
 | `ui-behavior-settings.svg` | Settings button of the Display group, which unfolds the behavior switches | `magnet` + `wrench` | TimeToUnfix, after Lucide 1.55.0 | MIT |
 | `ui-legend.svg` | Legend button of the Notes group | `list` | Lucide 1.55.0 | ISC |
 | `ui-cards.svg` | Cards button of the Notes group | `layout-grid` | Lucide 1.55.0 | ISC |
+| `ui-agent-skill.svg` | Agent skill button of the Display group, which opens the Agent skill dialog | `bot` | Lucide 1.55.0 | ISC |
 | `ui-presentation.svg` | Presentation button of the Display group, which opens the Presentation panel | `presentation` | Lucide 1.55.0 | ISC |
 | `ui-arrow-up.svg` | Move up button of a slide of the Presentation panel | `arrow-up` | Lucide 1.55.0 | ISC |
 | `ui-arrow-down.svg` | Move down button of a slide of the Presentation panel | `arrow-down` | Lucide 1.55.0 | ISC |

@@ -27,6 +27,7 @@ on:
       - ".github/workflows/package.yml"
   pull_request:
     paths:
+      - "agent/skill/**"
       - "electron-builder.yml"
       - "package.json"
       - "package-lock.json"

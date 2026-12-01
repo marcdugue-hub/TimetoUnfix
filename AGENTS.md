@@ -51,6 +51,7 @@ Project context for all coding agents. Keep it short: domain knowledge lives in 
 - Skills: `.agents/skills/` (symlinked from `.claude/skills`). `unfix-model` covers unFIX semantics and the visual norm.
 - Decisions: `docs/decisions/` (indexed, not loaded by default).
 - `README.md`: install per system, unsigned builds (Gatekeeper, SmartScreen), releasing. Packaging config: `electron-builder.yml`, `build/` (icon), `scripts/release-tag.ts`.
+- Agent skill (decision 0097): `agent/skill/timetounfix/` (SKILL.md, `references/`, tested `recipes/`), shipped as `skill/timetounfix` in the resources and installed from the Agent skill button.
 - Assets and their licenses: `assets/README.md` (pictograms, avatar collections).
 - Telemetry: `ops/telemetry/`. Start agents with `ops/telemetry/launch.sh claude` (or `opencode`).
 - Commands (run from the repository root):

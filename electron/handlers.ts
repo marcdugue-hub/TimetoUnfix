@@ -1,7 +1,10 @@
 import { randomBytes } from 'node:crypto'
-import { readFile, stat } from 'node:fs/promises'
-import { basename, dirname, join } from 'node:path'
+import { existsSync } from 'node:fs'
+import { cp, lstat, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { basename, dirname, join, resolve } from 'node:path'
 import {
+	app,
 	BrowserWindow,
 	dialog,
 	type IpcMainInvokeEvent,
@@ -27,6 +30,7 @@ import {
 	parseModified,
 	parsePdfExport,
 	parseRenderResult,
+	parseSkillDestination,
 	parseTitle,
 	parseUrl,
 } from './ipc'
@@ -34,6 +38,7 @@ import { LABELS, menuLanguage } from './labels'
 import { PRINT_OPTIONS, type PrintPage, printHtml } from './pdf'
 import type { Tokens, Windows } from './registry'
 import type { RenderJobs } from './render'
+import { claudeSkillsFolder, fillSkill, skillPaths } from './skill'
 import { bringToFront } from './window'
 
 /** What the shell needs from the rest of the process: the windows' memory and how to open one. */
@@ -160,6 +165,9 @@ function handle(
 		return run(event, ...args)
 	})
 }
+
+/** A counter of the temporary folders of the installs of the agent skill, unique in the process. */
+let skillCopies = 0
 
 export function registerIpc(shellState: Shell): void {
 	const { windows, tokens } = shellState
@@ -348,6 +356,90 @@ export function registerIpc(shellState: Shell): void {
 			written.push(file.name)
 		}
 		return { written, failed: null }
+	})
+
+	// The install of the agent skill (change `agent-skill`, design D6): exactly one destination,
+	// from the page of the application.
+	handle(CHANNELS.installSkill, async (event, ...args) => {
+		const destination = parseSkillDestination(args)
+		if (!destination) refuse()
+		const paths = skillPaths({
+			packaged: app.isPackaged,
+			resourcesPath: process.resourcesPath,
+			execPath: process.execPath,
+			checkout: resolve(__dirname, '..', '..'),
+			platform: process.platform,
+			arch: process.arch,
+			exists: existsSync,
+		})
+		const win = BrowserWindow.fromWebContents(event.sender)
+		const labels = LABELS[menuLanguage(windows.languageOf(event.sender))]
+		let parent: string
+		if (destination === 'claudeCode') {
+			parent = claudeSkillsFolder(homedir())
+		} else {
+			const options: Electron.OpenDialogOptions = {
+				title: labels.skillChooser,
+				buttonLabel: labels.skillChooserButton,
+				properties: ['openDirectory', 'createDirectory'],
+			}
+			const answer = win
+				? await dialog.showOpenDialog(win, options)
+				: await dialog.showOpenDialog(options)
+			const folder = answer.filePaths[0]
+			if (answer.canceled || folder === undefined) return null
+			parent = folder
+		}
+		const target = join(parent, 'timetounfix')
+		const exists = await lstat(target).then(
+			() => true,
+			() => false,
+		)
+		if (exists) {
+			// A native question attached to the window, Cancel by default (design D6 step 2).
+			const CANCEL = 1
+			const options: Electron.MessageBoxOptions = {
+				type: 'question',
+				message: labels.skillReplace,
+				detail: labels.skillReplaceDetail.split('{path}').join(target),
+				buttons: [labels.replace, labels.cancel],
+				defaultId: CANCEL,
+				cancelId: CANCEL,
+				noLink: true,
+			}
+			const answer = win
+				? await dialog.showMessageBox(win, options)
+				: await dialog.showMessageBox(options)
+			if (answer.response !== 0) return null
+		}
+		// Copied beside the target first, then swapped into place: the destination is never half
+		// written, and an old skill is removed only once the new one is in its place.
+		await mkdir(parent, { recursive: true })
+		const n = ++skillCopies
+		const temporary = join(parent, `.timetounfix-${process.pid}-${n}.tmp`)
+		try {
+			await cp(paths.source, temporary, { recursive: true })
+			const skillFile = join(temporary, 'SKILL.md')
+			await writeFile(skillFile, fillSkill(await readFile(skillFile, 'utf8'), paths))
+			if (exists) {
+				const old = join(parent, `.timetounfix-${process.pid}-${n}.old`)
+				await rename(target, old)
+				try {
+					await rename(temporary, target)
+				} catch (error) {
+					await rename(old, target)
+					throw error
+				}
+				await rm(old, { recursive: true, force: true })
+			} else {
+				await rename(temporary, target)
+			}
+		} catch (error) {
+			// The destination stays as it was (design D6 step 5); the page shows the failure.
+			await rm(temporary, { recursive: true, force: true }).catch(() => undefined)
+			throw error
+		}
+		return { path: target }
 	})
 
 	// A new window for a document. The token, when it is one the shell issued, gives the file the

@@ -10,6 +10,8 @@ import {
 	type RenderResult,
 	type SavedFile,
 	type SaveMode,
+	type SkillDestination,
+	type SkillInstall,
 } from './index'
 
 /**
@@ -44,6 +46,21 @@ export interface TtufxApi {
 	/** The render functions (change `agent-render`); a shell without them has no render window. */
 	renderJob?(): Promise<RenderJob | null>
 	finishRender?(result: RenderResult): Promise<unknown>
+	/** The install of the agent skill (change `agent-skill`); the shell answers a path or null. */
+	installSkill?(destination: SkillDestination): Promise<unknown>
+}
+
+/** The answer of an install, checked: a path written, or `null`; anything else rejects. */
+function checkedInstall(answer: unknown): SkillInstall | null {
+	if (answer === null) return null
+	if (
+		typeof answer === 'object' &&
+		!Array.isArray(answer) &&
+		typeof (answer as { path?: unknown }).path === 'string'
+	) {
+		return { path: (answer as { path: string }).path }
+	}
+	throw new Error('The shell answered an install with something else than a path')
 }
 
 declare global {
@@ -98,6 +115,12 @@ export function electronHost(api: TtufxApi | undefined = window.ttufx): HostAdap
 		setFullScreen: async (on) => (await api.setFullScreen(on)) === true,
 		// The listener hears nothing of what the shell sends: leaving is the whole message.
 		onFullScreenLeft: (listener) => api.onFullScreenLeft(() => listener()),
+		...(api.installSkill
+			? {
+					installSkill: async (destination: SkillDestination) =>
+						checkedInstall(await api.installSkill?.(destination)),
+				}
+			: {}),
 		renderJob: async () => (await api.renderJob?.()) ?? null,
 		finishRender: async (result) => {
 			await api.finishRender?.(result)

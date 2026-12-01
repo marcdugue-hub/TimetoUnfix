@@ -31,6 +31,13 @@ export interface MenuLabels {
 	/** The title and the confirm button of the folder chooser of an export of all pages. */
 	exportAll: string
 	exportAllButton: string
+	/** The title and the confirm button of the folder chooser of the agent skill (`agent-skill`). */
+	skillChooser: string
+	skillChooserButton: string
+	/** The question before replacing an installed agent skill; `{path}` is its folder. */
+	skillReplace: string
+	skillReplaceDetail: string
+	replace: string
 	close: string
 	/** The words of the dialogs about unsaved work (spec `i18n`, design D10). */
 	saveQuestion: string
@@ -89,6 +96,11 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 		pdfDocument: 'PDF document',
 		exportAll: 'Export all pages',
 		exportAllButton: 'Export',
+		skillChooser: 'Copy the agent skill',
+		skillChooserButton: 'Copy',
+		skillReplace: 'Replace the agent skill?',
+		skillReplaceDetail: '{path} already exists. Its files will be replaced.',
+		replace: 'Replace',
 		close: 'Close Window',
 		saveQuestion: 'Do you want to save the changes?',
 		dontSave: "Don't Save",
@@ -140,6 +152,11 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 		pdfDocument: 'Document PDF',
 		exportAll: 'Exporter toutes les pages',
 		exportAllButton: 'Exporter',
+		skillChooser: 'Copier le skill pour agent',
+		skillChooserButton: 'Copier',
+		skillReplace: 'Remplacer le skill pour agent ?',
+		skillReplaceDetail: '{path} existe déjà. Ses fichiers seront remplacés.',
+		replace: 'Remplacer',
 		close: 'Fermer la fenêtre',
 		saveQuestion: 'Voulez-vous enregistrer les modifications ?',
 		dontSave: 'Ne pas enregistrer',

@@ -122,6 +122,7 @@ const fileGroup = (page: Page) => page.getByTestId('file-group')
 const displayGroup = (page: Page) => page.getByTestId('display-group')
 const behaviorButton = (page: Page) => page.getByTestId('behavior-button')
 const presentationButton = (page: Page) => page.getByTestId('presentation-button')
+const agentSkillButton = (page: Page) => page.getByTestId('agent-skill-button')
 const behaviorPanel = (page: Page) => page.getByTestId('behavior-panel')
 
 /** The buttons of a group, with the test id and the left edge of each, in the order they are drawn. */
@@ -175,11 +176,13 @@ test.describe('The toolbar shows icons, not text', () => {
 		// Change `shapes-core`: the four tiles of the Shapes group join the palette (32 tiles).
 		// Change `frames`: the Frame tile joins the Facilitation tools group (33 tiles).
 		// Change `presentation-sequence`: the Presentation button joins the Display group (7 + 2 + 7
-		// in the top bar).
-		expect(names).toHaveLength(16 + 33 + 3)
+		// in the top bar). Change `agent-skill`: the Agent skill button joins the Display group (7 + 3 +
+		// 7 in the top bar).
+		expect(names).toHaveLength(17 + 33 + 3)
 		expect(names.every((n) => n.trim() !== '')).toBe(true)
 		await expect(behaviorButton(page)).toHaveAttribute('aria-label', 'Behavior settings')
 		await expect(presentationButton(page)).toHaveAttribute('aria-label', 'Presentation')
+		await expect(agentSkillButton(page)).toHaveAttribute('aria-label', 'Agent skill')
 		await expect(page.getByRole('button', { name: 'New', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Open', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
@@ -223,6 +226,7 @@ test.describe('The toolbar shows icons, not text', () => {
 		await expect(guidesSwitch(page)).toHaveAttribute('aria-label', "Repères d'alignement")
 		await expect(helpButton(page)).toHaveAttribute('aria-label', 'Aide')
 		await expect(presentationButton(page)).toHaveAttribute('aria-label', 'Présentation')
+		await expect(agentSkillButton(page)).toHaveAttribute('aria-label', 'Skill pour agent')
 		await expect(behaviorButton(page)).toHaveAttribute('aria-label', 'Réglages du comportement')
 		await chooseLanguage(page, 'English')
 		await expect(page.getByTestId('new-button')).toHaveAttribute('aria-label', 'New')
@@ -244,6 +248,7 @@ test.describe('The toolbar shows icons, not text', () => {
 		await expect(guidesSwitch(page)).toHaveAttribute('aria-label', 'Alignment guides')
 		await expect(helpButton(page)).toHaveAttribute('aria-label', 'Help')
 		await expect(presentationButton(page)).toHaveAttribute('aria-label', 'Presentation')
+		await expect(agentSkillButton(page)).toHaveAttribute('aria-label', 'Agent skill')
 		await expect(behaviorButton(page)).toHaveAttribute('aria-label', 'Behavior settings')
 		await page.getByTestId('save-button').hover()
 		await expect(tooltip(page)).toHaveText('Save')
@@ -335,6 +340,18 @@ test.describe('The toolbar shows icons, not text', () => {
 		await expect(help).toHaveAttribute('aria-label', 'Help')
 		await chooseLanguage(page, 'Français')
 		await expect(help).toHaveAttribute('aria-label', 'Aide')
+	})
+
+	test('The Agent skill button comes just before Presentation', async ({ page }) => {
+		const buttons = await buttonsOf(displayGroup(page))
+		const ids = buttons.map((b) => b.id)
+		expect(ids[0]).toBe('agent-skill-button')
+		expect(ids.indexOf('agent-skill-button')).toBe(ids.indexOf('presentation-button') - 1)
+		await expect(agentSkillButton(page)).toHaveText('')
+		await expect(agentSkillButton(page)).toHaveAttribute('aria-label', 'Agent skill')
+		await chooseLanguage(page, 'French')
+		await expect(agentSkillButton(page)).toHaveAttribute('aria-label', 'Skill pour agent')
+		await expect(agentSkillButton(page)).toHaveText('')
 	})
 
 	test('A tooltip shows on the Save As button', async ({ page }) => {
@@ -437,13 +454,14 @@ test.describe('The top bar is split into a File group and a Display group', () =
 	}) => {
 		// Only the controls that are shown count: the folded panel is hidden. Change
 		// `presentation-sequence`: the group holds the Presentation button and then the settings
-		// button at the far right (the scenario keeps its name).
+		// button at the far right (the scenario keeps its name). Change `agent-skill`: the Agent skill
+		// button comes first.
 		const buttons = displayGroup(page).getByRole('button')
-		await expect(buttons).toHaveCount(2)
+		await expect(buttons).toHaveCount(3)
 		const shown = await buttons.evaluateAll((nodes) =>
 			nodes.map((n) => n.getAttribute('data-testid')),
 		)
-		expect(shown).toEqual(['presentation-button', 'behavior-button'])
+		expect(shown).toEqual(['agent-skill-button', 'presentation-button', 'behavior-button'])
 		await expect(page.getByRole('switch')).toHaveCount(0)
 		for (const id of [
 			'non-overlap-switch',
@@ -497,8 +515,10 @@ test.describe('The top bar is split into a File group and a Display group', () =
 		// 46-pixel button, so the bar fits on one row from 340 pixels (12 + 262 + 8 + 46 + 12,
 		// measured) and the window is 360 pixels wide (design D7). Change `presentation-sequence`: the
 		// Presentation button joins the Display group, the one row needs about 380 pixels and the
-		// window is 400 pixels wide (design D10).
-		await page.setViewportSize({ width: 400, height: 360 })
+		// window is 400 pixels wide (design D10). Change `agent-skill`: the Agent skill button joins
+		// the Display group, the one row needs about 414 pixels and the window is 440 pixels wide
+		// (design D9).
+		await page.setViewportSize({ width: 440, height: 360 })
 		const file = await fileGroup(page).boundingBox()
 		const display = await displayGroup(page).boundingBox()
 		if (!file || !display) throw new Error('the bar is not drawn')
@@ -507,9 +527,10 @@ test.describe('The top bar is split into a File group and a Display group', () =
 		expect(display.x).toBeGreaterThanOrEqual(file.x + file.width)
 		for (const box of [file, display]) {
 			expect(box.x).toBeGreaterThanOrEqual(0)
-			expect(box.x + box.width).toBeLessThanOrEqual(400)
+			expect(box.x + box.width).toBeLessThanOrEqual(440)
 			expect(box.y).toBeGreaterThanOrEqual(0)
 		}
+		await expect(displayGroup(page).getByRole('button')).toHaveCount(3)
 		for (const group of [fileGroup(page), displayGroup(page)]) {
 			// The shown buttons; the folded panel is hidden (change `top-bar-tidy`).
 			for (const button of await group.getByRole('button').all()) {
@@ -517,7 +538,7 @@ test.describe('The top bar is split into a File group and a Display group', () =
 				const box = await button.boundingBox()
 				if (!box) throw new Error('a button of the bar is not drawn')
 				expect(box.x).toBeGreaterThanOrEqual(0)
-				expect(box.x + box.width).toBeLessThanOrEqual(400)
+				expect(box.x + box.width).toBeLessThanOrEqual(440)
 			}
 		}
 	})
@@ -527,8 +548,9 @@ test.describe('The top bar is split into a File group and a Display group', () =
 		// (design D8); the wrap itself is what the scenario pins. Change `top-bar-tidy`: the one row
 		// needs 340 pixels, so the wrap is pinned at 320 by 360 (design D7). Change
 		// `presentation-sequence`: the one row needs about 380 pixels, so the wrap is pinned at 360 by
-		// 360 (design D10).
-		await page.setViewportSize({ width: 360, height: 360 })
+		// 360 (design D10). Change `agent-skill`: the one row needs about 414 pixels, so the wrap is
+		// pinned at 400 by 360 (design D9).
+		await page.setViewportSize({ width: 400, height: 360 })
 		const file = await fileGroup(page).boundingBox()
 		const display = await displayGroup(page).boundingBox()
 		const palette = await page.getByTestId('palette').boundingBox()
@@ -538,8 +560,9 @@ test.describe('The top bar is split into a File group and a Display group', () =
 		expect(display.x).toBeCloseTo(file.x, 0)
 		for (const box of [file, display]) {
 			expect(box.x).toBeGreaterThanOrEqual(0)
-			expect(box.x + box.width).toBeLessThanOrEqual(360)
+			expect(box.x + box.width).toBeLessThanOrEqual(400)
 		}
+		await expect(displayGroup(page).getByRole('button')).toHaveCount(3)
 		for (const group of [fileGroup(page), displayGroup(page)]) {
 			// The shown buttons; the folded panel is hidden (change `top-bar-tidy`).
 			for (const button of await group.getByRole('button').all()) {
@@ -547,7 +570,7 @@ test.describe('The top bar is split into a File group and a Display group', () =
 				const box = await button.boundingBox()
 				if (!box) throw new Error('a button of the bar is not drawn')
 				expect(box.x).toBeGreaterThanOrEqual(0)
-				expect(box.x + box.width).toBeLessThanOrEqual(360)
+				expect(box.x + box.width).toBeLessThanOrEqual(400)
 			}
 		}
 		// The palette starts below both groups: no tile is covered.
@@ -632,7 +655,8 @@ test.describe('The top bar is split into a File group and a Display group', () =
 		const reached: string[] = []
 		// Change `presentation-sequence`: one Tab more reaches the Presentation button, then the
 		// settings button.
-		for (let i = 0; i < 6; i++) {
+		// Change `agent-skill`: one Tab more reaches the Agent skill button before Presentation.
+		for (let i = 0; i < 7; i++) {
 			await page.keyboard.press('Tab')
 			reached.push(
 				await page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? 'nothing'),
@@ -646,6 +670,7 @@ test.describe('The top bar is split into a File group and a Display group', () =
 			'properties-button',
 			'export-button',
 			'help-button',
+			'agent-skill-button',
 			'presentation-button',
 			'behavior-button',
 		])

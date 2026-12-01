@@ -1,0 +1,129 @@
+[
+	{ "op": "setDocument", "title": "Parcelway" },
+	{
+		"op": "create",
+		"kind": "baseStronglyAligned",
+		"label": "Parcelway",
+		"size": { "w": 520, "h": 500 }
+	},
+	{
+		"op": "create",
+		"kind": "crewGovernance",
+		"label": "Leadership Team",
+		"in": "Parcelway",
+		"at": { "x": 40, "y": 40 },
+		"size": { "w": 440, "h": 44 },
+		"members": [
+			{ "label": "Nora", "lead": true },
+			{ "label": "Felix", "lead": false },
+			{ "label": "Ines", "lead": false }
+		]
+	},
+	{
+		"op": "create",
+		"kind": "turfProductArea",
+		"label": "Shipping",
+		"in": "Parcelway",
+		"at": { "x": -10, "y": 100 },
+		"size": { "w": 540, "h": 150 }
+	},
+	{
+		"op": "create",
+		"kind": "crewBar",
+		"label": "Inbound Team",
+		"in": "Shipping",
+		"at": { "x": -29, "y": 26 },
+		"size": { "w": 598, "h": 44 },
+		"children": [
+			{ "kind": "avatar", "at": { "x": 290, "y": 12 }, "lead": true },
+			{ "kind": "avatar", "at": { "x": 320, "y": 12 } },
+			{ "kind": "avatar", "at": { "x": 350, "y": 12 } },
+			{ "kind": "avatar", "at": { "x": 380, "y": 12 } },
+			{ "kind": "avatar", "at": { "x": 410, "y": 12 } }
+		]
+	},
+	{
+		"op": "create",
+		"kind": "crewBar",
+		"label": "Outbound Team",
+		"in": "Shipping",
+		"at": { "x": -29, "y": 78 },
+		"size": { "w": 598, "h": 44 },
+		"children": [
+			{ "kind": "avatar", "at": { "x": 290, "y": 12 }, "lead": true },
+			{ "kind": "avatar", "at": { "x": 320, "y": 12 } },
+			{ "kind": "avatar", "at": { "x": 350, "y": 12 } },
+			{ "kind": "avatar", "at": { "x": 380, "y": 12 } },
+			{ "kind": "avatar", "at": { "x": 410, "y": 12 } }
+		]
+	},
+	{
+		"op": "create",
+		"kind": "turfProductArea",
+		"label": "Notifications",
+		"in": "Parcelway",
+		"at": { "x": -10, "y": 262 },
+		"size": { "w": 540, "h": 100 }
+	},
+	{
+		"op": "create",
+		"kind": "crewBar",
+		"label": "Messaging Team",
+		"in": "Notifications",
+		"at": { "x": -29, "y": 26 },
+		"size": { "w": 598, "h": 44 },
+		"children": [
+			{ "kind": "avatar", "at": { "x": 290, "y": 12 }, "lead": true },
+			{ "kind": "avatar", "at": { "x": 320, "y": 12 } },
+			{ "kind": "avatar", "at": { "x": 350, "y": 12 } },
+			{ "kind": "avatar", "at": { "x": 380, "y": 12 } },
+			{ "kind": "avatar", "at": { "x": 410, "y": 12 } }
+		]
+	},
+	{
+		"op": "create",
+		"kind": "crewPartnership",
+		"label": "Carrier Relations",
+		"in": "Parcelway",
+		"at": { "x": 96, "y": 123 },
+		"size": { "w": 56, "h": 266 },
+		"members": 2
+	},
+	{
+		"op": "create",
+		"kind": "crewExperience",
+		"label": "Customer Care",
+		"in": "Parcelway",
+		"at": { "x": 400, "y": 123 },
+		"size": { "w": 56, "h": 266 },
+		"members": 2
+	},
+	{
+		"op": "create",
+		"kind": "crewPlatform",
+		"label": "Logistics Platform",
+		"in": "Parcelway",
+		"at": { "x": -39, "y": 410 },
+		"size": { "w": 598, "h": 44 },
+		"members": 6
+	},
+	{ "op": "create", "kind": "starMaintenance", "in": "Inbound Team", "at": { "x": 200, "y": 8 } },
+	{ "op": "create", "kind": "starImprovement", "in": "Inbound Team", "at": { "x": 234, "y": 8 } },
+	{ "op": "create", "kind": "starMaintenance", "in": "Outbound Team", "at": { "x": 200, "y": 8 } },
+	{ "op": "create", "kind": "starImprovement", "in": "Outbound Team", "at": { "x": 234, "y": 8 } },
+	{ "op": "create", "kind": "starDisruption", "in": "Messaging Team", "at": { "x": 200, "y": 8 } },
+	{
+		"op": "create",
+		"kind": "lifecycleBadge",
+		"number": 8,
+		"in": "Shipping",
+		"at": { "x": 300, "y": 122 }
+	},
+	{
+		"op": "create",
+		"kind": "lifecycleBadge",
+		"number": 4,
+		"in": "Notifications",
+		"at": { "x": 300, "y": 72 }
+	}
+]

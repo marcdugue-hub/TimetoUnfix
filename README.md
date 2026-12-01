@@ -98,6 +98,16 @@ On macOS, the quarantine mark of a downloaded app covers the tool too: remove it
 
 To build it from the sources for this machine: `npm run build:cli` (it lands in `target/cli/<os>-<arch>/`).
 
+## Agent skill
+
+The app ships a skill that teaches an AI agent (Claude Code, opencode or any other) to build unFIX diagrams, workshop boards and presentations with `ttufx`: what a `.ttufx` file is, how to call `ttufx` and look at its work with `ttufx render`, a short unFIX modelling guide, a working method and six tested recipes (one diagram per Base type, a workshop board and a progressive presentation).
+
+- In the app, the **Agent skill** button (top right, first of the Display group) opens a dialog with two installs: **Install for Claude Code** copies the skill to `~/.claude/skills/timetounfix/`; **Copy to a folder…** asks for a folder and copies it to `<folder>/timetounfix/` (for opencode or another agent). An existing `timetounfix` folder is replaced only after a question. The installed `SKILL.md` names the absolute paths of the `ttufx` and of the app of this installation: install again after an update or a move of the app.
+- The web build (the dev bench) shows the button disabled: the install needs the desktop app.
+- The skill lives in `agent/skill/timetounfix/` of the repository (`SKILL.md`, `references/`, `recipes/`) and in `skill/timetounfix/` of the resources of every package. Its recipes are applied by `cargo test` (`crates/board-cli/tests/recipes.rs`: no error, no warning), and its text is checked against the commands, subcommands and kinds of `ttufx` (`scripts/agent-skill.test.ts`, `crates/board-cli/tests/skill.rs`).
+- In development (`npm run dev:desktop`), the installed skill names the `ttufx` of the checkout, the output of `npm run build:cli` (`target/cli/<os>-<arch>/ttufx`), else `target/release/ttufx`: run `npm run build:cli` first. It names the checkout as the app, which `ttufx render --app <checkout>` takes once `npm run build && npm run build:electron` have run.
+- An AppImage runs from a temporary mount: the paths written by its install hold only while it runs. On Linux, install the deb for agents.
+
 ## Unsigned builds
 
 These builds are **not signed**: there is no code-signing certificate yet (and so no automatic update). The operating system warns before the first start. This is expected; it does not mean the file is damaged.

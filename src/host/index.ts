@@ -52,6 +52,14 @@ export interface PdfPage {
 	height: number
 }
 
+/** What an install of the agent skill reports: the folder written, to show to the user. */
+export interface SkillInstall {
+	path: string
+}
+
+/** Where the agent skill is installed: the skills of Claude Code, or a folder the user chooses. */
+export type SkillDestination = 'claudeCode' | 'folder'
+
 export interface ExportSetResult {
 	written: string[]
 	failed: string | null
@@ -165,6 +173,14 @@ export interface HostAdapter {
 	 * canceled the save dialog; rejects when the print or the write fails. It is not a save.
 	 */
 	exportPdf?(pages: PdfPage[], name: string): Promise<SavedFile | null>
+	/**
+	 * Installs the agent skill (spec `desktop-shell`, "The host adapter installs the agent skill";
+	 * change `agent-skill`, design D7). Only the desktop shell has it: the web build disables the
+	 * Agent skill button where it is missing. The shell chooses the folder, asks before replacing
+	 * and copies; it answers the folder written (the one path the page receives, only to show it),
+	 * `null` when the user canceled the chooser or the question, and rejects on a failure.
+	 */
+	installSkill?(destination: SkillDestination): Promise<SkillInstall | null>
 	/**
 	 * Opens an address outside the page: a link of a text. The caller has checked the scheme (the
 	 * core owns that rule); the host only opens what it is given, in its own way.

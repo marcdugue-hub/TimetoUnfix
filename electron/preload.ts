@@ -21,6 +21,7 @@ const CHANNELS = {
 	exportPdf: 'ttufx:export-pdf',
 	renderJob: 'ttufx:render-job',
 	finishRender: 'ttufx:finish-render',
+	installSkill: 'ttufx:install-skill',
 }
 
 /**
@@ -91,6 +92,10 @@ contextBridge.exposeInMainWorld(
 		// The result of a render, as it comes: the shell checks the sender and the value.
 		finishRender: (result: unknown): Promise<unknown> =>
 			ipcRenderer.invoke(CHANNELS.finishRender, result),
+		// The install of the agent skill (change `agent-skill`): the arguments as they come, so that
+		// the shell can refuse a call that is not exactly one destination.
+		installSkill: (...args: unknown[]): Promise<unknown> =>
+			ipcRenderer.invoke(CHANNELS.installSkill, ...args),
 		onFullScreenLeft: (listener: unknown): (() => void) => {
 			if (typeof listener !== 'function') return () => undefined
 			const handler = (): void => {

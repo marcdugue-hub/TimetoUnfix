@@ -1,0 +1,131 @@
+[
+	{ "op": "setDocument", "title": "Seedbed Ventures" },
+	{
+		"op": "create",
+		"kind": "baseFullySegregated",
+		"label": "Seedbed Ventures",
+		"size": { "w": 520, "h": 500 }
+	},
+	{
+		"op": "create",
+		"kind": "crewGovernance",
+		"label": "Venture Board",
+		"in": "Seedbed Ventures",
+		"at": { "x": 60, "y": 40 },
+		"size": { "w": 400, "h": 44 },
+		"members": [
+			{ "label": "Ada", "lead": true },
+			{ "label": "Kofi", "lead": false },
+			{ "label": "Rosa", "lead": false },
+			{ "label": "Ivan", "lead": false }
+		]
+	},
+	{
+		"op": "create",
+		"kind": "forumMarket",
+		"label": "Retail Forum",
+		"in": "Seedbed Ventures",
+		"at": { "x": 20, "y": 96 },
+		"size": { "w": 120, "h": 290 }
+	},
+	{
+		"op": "create",
+		"kind": "forumMarket",
+		"label": "Health Forum",
+		"in": "Seedbed Ventures",
+		"at": { "x": 340, "y": 96 },
+		"size": { "w": 120, "h": 290 }
+	},
+	{
+		"op": "create",
+		"kind": "crewBar",
+		"label": "Venture One",
+		"in": "Seedbed Ventures",
+		"at": { "x": -39, "y": 140 },
+		"size": { "w": 598, "h": 44 },
+		"children": [
+			{ "kind": "avatar", "at": { "x": 419, "y": 12 }, "lead": true },
+			{ "kind": "avatar", "at": { "x": 449, "y": 12 } },
+			{ "kind": "avatar", "at": { "x": 479, "y": 12 } }
+		]
+	},
+	{
+		"op": "create",
+		"kind": "crewBar",
+		"label": "Venture Two",
+		"in": "Seedbed Ventures",
+		"at": { "x": -39, "y": 260 },
+		"size": { "w": 598, "h": 44 },
+		"children": [
+			{ "kind": "avatar", "at": { "x": 419, "y": 12 }, "lead": true },
+			{ "kind": "avatar", "at": { "x": 449, "y": 12 } },
+			{ "kind": "avatar", "at": { "x": 479, "y": 12 } }
+		]
+	},
+	{ "op": "create", "kind": "starDisruption", "in": "Venture One", "at": { "x": 110, "y": 8 } },
+	{ "op": "create", "kind": "starDisruption", "in": "Venture Two", "at": { "x": 110, "y": 8 } },
+	{
+		"op": "create",
+		"kind": "crewCapability",
+		"label": "Security Team",
+		"in": "Seedbed Ventures",
+		"at": { "x": 148, "y": 173 },
+		"size": { "w": 104, "h": 98 },
+		"members": 2
+	},
+	{
+		"op": "create",
+		"kind": "crewCapability",
+		"label": "Analytics Team",
+		"in": "Seedbed Ventures",
+		"at": { "x": 268, "y": 173 },
+		"size": { "w": 104, "h": 98 },
+		"members": 2
+	},
+	{
+		"op": "create",
+		"kind": "crewExperience",
+		"label": "Founder Experience",
+		"in": "Seedbed Ventures",
+		"at": { "x": 462, "y": 89 },
+		"size": { "w": 56, "h": 266 },
+		"members": 2
+	},
+	{
+		"op": "create",
+		"kind": "crewPlatform",
+		"label": "Common Services",
+		"in": "Seedbed Ventures",
+		"at": { "x": 40, "y": 400 },
+		"size": { "w": 440, "h": 44 },
+		"members": 5
+	},
+	{
+		"op": "create",
+		"kind": "lifecycleBadge",
+		"number": 1,
+		"in": "Venture One",
+		"at": { "x": 144, "y": 8 }
+	},
+	{
+		"op": "create",
+		"kind": "lifecycleBadge",
+		"number": 2,
+		"in": "Venture One",
+		"at": { "x": 176, "y": 8 }
+	},
+	{
+		"op": "create",
+		"kind": "lifecycleBadge",
+		"number": 3,
+		"in": "Venture Two",
+		"at": { "x": 144, "y": 8 }
+	},
+	{
+		"op": "create",
+		"kind": "lifecycleBadge",
+		"number": 4,
+		"in": "Venture Two",
+		"at": { "x": 176, "y": 8 }
+	}
+]

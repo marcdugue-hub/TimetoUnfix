@@ -1,0 +1,75 @@
+---
+name: timetounfix
+description: Build or change unFIX organization diagrams, workshop boards and presentations as TimeToUnfix documents (.ttufx files) with the `ttufx` command-line tool, and check them by describing and rendering them. Use when asked to draw an unFIX Base, its Crews, Turfs and Forums, to prepare a workshop board of Post-its, or to build a presentation step by step in TimeToUnfix.
+---
+
+# TimeToUnfix
+
+In this skill, `ttufx` is the program at `{{TTUFX}}` and the app that draws is `{{APP}}`: run `"{{TTUFX}}"` by that path, and pass `--app "{{APP}}"` to `ttufx render` (or set `TTUFX_APP`).
+
+## TimeToUnfix and .ttufx files
+
+TimeToUnfix is a free, open-source desktop editor of unFIX organization diagrams: an infinite board with the unFIX shapes (Bases, Turfs, Crews, Forums, avatars, stars and badges), free Post-its, texts and shapes, several pages, and frames that are the slides of a presentation.
+
+A TimeToUnfix document is a `.ttufx` file, a ZIP archive the app opens and saves. Never write it by hand: `ttufx` reads and writes it with the same core as the app, under the same rules (placement, containment, the unFIX norm). The user opens the file in TimeToUnfix to see and edit what you made. A file that is open in the app sees your changes only when it is opened again.
+
+## Calling ttufx
+
+Every subcommand prints one JSON value with `--json`; use it and read `ok`.
+
+- `ttufx new <file> [--lang en|fr] [--title <t>]`: writes a new document of one empty page.
+- `ttufx apply <file> <commands.json>` (or `-` to read the commands on the standard input): applies a JSON array of commands, or JSON Lines, in order. All or nothing: when one command fails, nothing is written and the error says which command, why (`code`, `message`, `pointer`) and, for a reference, the `candidates`.
+- `ttufx describe <file>`: prints the document as a tree, page by page, with each element's id, kind, label and box, then the warnings on the unFIX norm. It reads only.
+- `ttufx render <file> --page 1 --out page.png --app "{{APP}}"`: draws a page with the app, as its Export does. Other targets: `--frame <name>`, `--selection-of <ids>`, `--presentation` (one PNG per slide in the folder `--out`). `--format svg` or `--format pdf` for other formats.
+- `ttufx validate <file>`: says why a file cannot be opened, or its warnings.
+- `ttufx kinds` and `ttufx schema`: the vocabulary and the language (next section).
+- `ttufx version`: the version of the app. `ttufx help` and `ttufx <subcommand> --help` give the details.
+
+Exit codes: 0 success, 1 a command was refused (nothing written), 2 usage error, 3 a file could not be read or written, 4 the app could not render.
+
+## The command language
+
+The sources of truth are the tool itself, never this text:
+
+- `ttufx schema` prints the JSON Schema of every command: its operations and their members.
+- `ttufx kinds` (`ttufx kinds --json` for every detail) lists every kind of element, its family, its default size, the kinds it may be created in and the members `create` and `set` accept for it.
+
+Read them before writing commands. `references/command-files.md` shows how a command file is shaped, with short examples, for instance:
+
+```json
+[
+  { "op": "setDocument", "title": "Example" },
+  { "op": "create", "kind": "base", "label": "Example Base" },
+  { "op": "create", "kind": "crewPlatform", "label": "Payments", "in": "Example Base", "members": 3 }
+]
+```
+
+## Modelling unFIX
+
+`references/unfix-modelling.md` says which kind to use for which need, where each element goes and what each warning of `ttufx describe` means. Read it before drawing a Base.
+
+## Working method
+
+1. Plan the diagram: the Bases and their type, then for each Base its Governance, its streams (Turfs and Value Stream Crews), the Crews around them, the Forums and the people. Write the list of labels first.
+2. Create the file with `ttufx new`.
+3. Apply the commands in small steps with `ttufx apply`: the Base first, then one group of elements per run. Name elements by their label (`"in": "Example Base"`), or by a path of labels when a label is not unique.
+4. Read the result and its warnings with `ttufx describe`, and fix the warnings: give `at` or `size`, move or resize the element, until the list is empty.
+5. Draw it with `ttufx render` and look at the PNG: check that it reads as an unFIX diagram (streams across, Crews where the norm puts them, nothing cut or hidden).
+6. Iterate: change what looks wrong with `set`, `move`, `resize` or `delete`, describe and render again.
+
+## Recipes
+
+Complete command files that are known to build without error and without warning, each applied to a file made by `ttufx new`:
+
+- `recipes/base-fully-integrated.json`: a Fully Integrated Base, its streams in one Turf, Functional Forums and Facilitation Crews.
+- `recipes/base-strongly-aligned.json`: a Strongly Aligned Base, two Turfs, Partnership, Experience and Platform Crews.
+- `recipes/base-loosely-aligned.json`: a Loosely Aligned Base, its streams, a Capability Crew and Technological Forums.
+- `recipes/base-fully-segregated.json`: a Fully Segregated Base, ventures with Disruption stars, Market Forums and shared Crews.
+- `recipes/workshop-board.json`: a workshop board, frames as columns, each with a title, an instruction and Post-its.
+- `recipes/progressive-presentation.json`: a presentation that builds a Base step by step, one page and one slide per step.
+
+Start from the recipe closest to the request and change its labels and contents.
+
+## Live mode
+
+Not available yet: a later version of the app lets an agent drive an open window.

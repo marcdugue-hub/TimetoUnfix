@@ -31,6 +31,7 @@ export const UI_ICON_KEYS = [
 	'ui-help',
 	'ui-behavior-settings',
 	'ui-presentation',
+	'ui-agent-skill',
 	'ui-arrow-up',
 	'ui-arrow-down',
 	'ui-pencil',

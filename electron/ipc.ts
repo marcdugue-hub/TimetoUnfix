@@ -22,6 +22,7 @@ export const CHANNELS = {
 	exportPdf: 'ttufx:export-pdf',
 	renderJob: 'ttufx:render-job',
 	finishRender: 'ttufx:finish-render',
+	installSkill: 'ttufx:install-skill',
 }
 
 /** The largest file that crosses the bridge, either way. IPC copies it, so the limit is a bound. */
@@ -350,4 +351,17 @@ export function parseRenderResult(
 		out.push({ bytes })
 	}
 	return { ok: true, files: out }
+}
+
+/** Where the agent skill is installed (change `agent-skill`, design D6). */
+export type SkillDestination = 'claudeCode' | 'folder'
+
+/**
+ * The destination of an install of the agent skill: the arguments of the call must be exactly one
+ * of the two destinations, else `null`.
+ */
+export function parseSkillDestination(args: unknown[]): SkillDestination | null {
+	if (args.length !== 1) return null
+	const [destination] = args
+	return destination === 'claudeCode' || destination === 'folder' ? destination : null
 }

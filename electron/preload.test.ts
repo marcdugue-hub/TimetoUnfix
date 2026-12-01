@@ -43,6 +43,7 @@ describe('A menu command with no key reaches the page through a typed command ch
 			'exportPdf',
 			'finishRender',
 			'initialFile',
+			'installSkill',
 			'newWindow',
 			'onCommand',
 			'onFullScreenLeft',
@@ -175,5 +176,26 @@ describe('The host adapter carries the job and the result of a render', () => {
 		const result = { ok: true, files: [{ bytes: new Uint8Array([1]) }] }
 		await finishRender(result)
 		expect(ipcRenderer.invoke).toHaveBeenLastCalledWith('ttufx:finish-render', result)
+	})
+})
+
+describe('The host adapter installs the agent skill', () => {
+	beforeAll(async () => {
+		await import('./preload')
+	})
+
+	it('The preload exposes the install function', async () => {
+		expect(Object.isFrozen(fake.exposed)).toBe(true)
+		const installSkill = fake.exposed.installSkill as (...args: unknown[]) => Promise<unknown>
+		expect(typeof installSkill).toBe('function')
+		// The arguments are forwarded as they come, so that the shell can refuse a malformed call.
+		await installSkill('folder')
+		expect(ipcRenderer.invoke).toHaveBeenLastCalledWith('ttufx:install-skill', 'folder')
+		await installSkill('folder', '/tmp/elsewhere')
+		expect(ipcRenderer.invoke).toHaveBeenLastCalledWith(
+			'ttufx:install-skill',
+			'folder',
+			'/tmp/elsewhere',
+		)
 	})
 })

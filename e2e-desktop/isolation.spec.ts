@@ -13,6 +13,8 @@ const API = [
 	// The result of a render window (change `agent-render`, design D5).
 	'finishRender',
 	'initialFile',
+	// The install of the agent skill (change `agent-skill`, design D7).
+	'installSkill',
 	'newWindow',
 	// The menu commands that have no key (change `language-menu`, design D1).
 	'onCommand',
