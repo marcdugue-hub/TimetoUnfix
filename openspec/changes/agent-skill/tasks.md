@@ -30,8 +30,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 5. The paths of the install (agent-skill: "The installed skill names the tools of this app": "The paths of a package", "The paths of a checkout", "A path is written literally")
 
-- [ ] 5.1 Write the failing Vitest tests in a new `electron/skill.test.ts`: `The installed skill names the tools of this app › The paths of a package` (macOS, Windows, Linux), `… › The paths of a checkout` (the three cases, with an injected `exists`), `… › A path is written literally`, and `claudeSkillsFolder` of a home folder. Stub: `electron/skill.ts` exporting `skillPaths`, `fillSkill` and `claudeSkillsFolder`, each throwing `not implemented`. Run `npx vitest run electron/skill.test.ts`; expected failure: `not implemented` in every test.
-- [ ] 5.2 Implement the pure functions of design D6. Verify the command of 5.1 and `npm run build:electron`.
+- [x] 5.1 Write the failing Vitest tests in a new `electron/skill.test.ts`: `The installed skill names the tools of this app › The paths of a package` (macOS, Windows, Linux), `… › The paths of a checkout` (the three cases, with an injected `exists`), `… › A path is written literally`, and `claudeSkillsFolder` of a home folder. Stub: `electron/skill.ts` exporting `skillPaths`, `fillSkill` and `claudeSkillsFolder`, each throwing `not implemented`. Run `npx vitest run electron/skill.test.ts`; expected failure: `not implemented` in every test.
+- [x] 5.2 Implement the pure functions of design D6. Verify the command of 5.1 and `npm run build:electron`.
 
 ## 6. The host function (desktop-shell: "The host adapter installs the agent skill", the modified "The page is isolated from the system")
 
