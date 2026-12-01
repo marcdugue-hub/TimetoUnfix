@@ -1,0 +1,4 @@
+[
+  { "op": "setDocument", "title": "Seedbed Ventures" },
+  { "op": "create", "kind": "baseFullySegregated", "label": "Seedbed Ventures" }
+]

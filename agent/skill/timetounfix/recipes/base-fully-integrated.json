@@ -1,0 +1,4 @@
+[
+  { "op": "setDocument", "title": "Brightpath Learning" },
+  { "op": "create", "kind": "base", "label": "Brightpath Learning" }
+]

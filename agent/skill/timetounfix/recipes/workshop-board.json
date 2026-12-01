@@ -1,0 +1,4 @@
+[
+  { "op": "setDocument", "title": "Workshop board" },
+  { "op": "create", "kind": "frame", "label": "Customers" }
+]

@@ -1,0 +1,4 @@
+[
+  { "op": "setDocument", "title": "Studio Kestrel" },
+  { "op": "create", "kind": "baseLooselyAligned", "label": "Studio Kestrel" }
+]
