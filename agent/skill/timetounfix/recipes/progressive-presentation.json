@@ -1,4 +1,142 @@
 [
 	{ "op": "setDocument", "title": "Harbor Bikes" },
-	{ "op": "create", "kind": "base", "label": "Harbor Bikes" }
+	{ "op": "setPage", "page": "Page 1", "name": "1 · The Base" },
+	{ "op": "create", "kind": "frame", "label": "1 · The Base" },
+	{
+		"op": "create",
+		"kind": "base",
+		"label": "Harbor Bikes",
+		"in": "1 · The Base",
+		"at": { "x": 380, "y": 110 },
+		"size": { "w": 520, "h": 500 }
+	},
+	{ "op": "duplicatePage", "page": "1 · The Base", "name": "2 · Value streams" },
+	{ "op": "set", "target": "1 · The Base", "label": "2 · Value streams" },
+	{
+		"op": "create",
+		"kind": "crewBar",
+		"label": "Rentals",
+		"in": "Harbor Bikes",
+		"at": { "x": -39, "y": 130 },
+		"size": { "w": 598, "h": 44 }
+	},
+	{
+		"op": "create",
+		"kind": "crewBar",
+		"label": "Repairs",
+		"in": "Harbor Bikes",
+		"at": { "x": -39, "y": 210 },
+		"size": { "w": 598, "h": 44 }
+	},
+	{
+		"op": "create",
+		"kind": "crewBar",
+		"label": "Bike Sales",
+		"in": "Harbor Bikes",
+		"at": { "x": -39, "y": 290 },
+		"size": { "w": 598, "h": 44 }
+	},
+	{ "op": "duplicatePage", "page": "2 · Value streams", "name": "3 · Governance and platform" },
+	{ "op": "set", "target": "2 · Value streams", "label": "3 · Governance and platform" },
+	{
+		"op": "create",
+		"kind": "crewGovernance",
+		"label": "Leadership Team",
+		"in": "Harbor Bikes",
+		"at": { "x": 60, "y": 40 },
+		"size": { "w": 400, "h": 44 }
+	},
+	{
+		"op": "create",
+		"kind": "crewPlatform",
+		"label": "Fleet Platform",
+		"in": "Harbor Bikes",
+		"at": { "x": 40, "y": 400 },
+		"size": { "w": 440, "h": 44 }
+	},
+	{
+		"op": "duplicatePage",
+		"page": "3 · Governance and platform",
+		"name": "4 · Facilitation and experience"
+	},
+	{
+		"op": "set",
+		"target": "3 · Governance and platform",
+		"label": "4 · Facilitation and experience"
+	},
+	{
+		"op": "create",
+		"kind": "crewFacilitation",
+		"label": "Team Coaches",
+		"in": "Harbor Bikes",
+		"at": { "x": 300, "y": 147 },
+		"size": { "w": 56, "h": 250 }
+	},
+	{
+		"op": "create",
+		"kind": "crewExperience",
+		"label": "Rider Experience",
+		"in": "Harbor Bikes",
+		"at": { "x": 440, "y": 147 },
+		"size": { "w": 56, "h": 250 }
+	},
+	{
+		"op": "duplicatePage",
+		"page": "4 · Facilitation and experience",
+		"name": "5 · Forums and capabilities"
+	},
+	{
+		"op": "set",
+		"target": "4 · Facilitation and experience",
+		"label": "5 · Forums and capabilities"
+	},
+	{
+		"op": "create",
+		"kind": "crewCapability",
+		"label": "Bike Lab",
+		"in": "Harbor Bikes",
+		"at": { "x": 168, "y": 143 },
+		"size": { "w": 104, "h": 98 }
+	},
+	{
+		"op": "create",
+		"kind": "forumFunctional",
+		"label": "Mechanics",
+		"in": "Harbor Bikes",
+		"at": { "x": 20, "y": 96 },
+		"size": { "w": 120, "h": 330 }
+	},
+	{
+		"op": "create",
+		"kind": "forumTechnological",
+		"label": "Digital",
+		"in": "Harbor Bikes",
+		"at": { "x": 360, "y": 96 },
+		"size": { "w": 80, "h": 330 }
+	},
+	{ "op": "duplicatePage", "page": "5 · Forums and capabilities", "name": "6 · People" },
+	{ "op": "set", "target": "5 · Forums and capabilities", "label": "6 · People" },
+	{ "op": "create", "kind": "avatar", "label": "Lea", "lead": true, "in": "Leadership Team" },
+	{ "op": "create", "kind": "avatar", "label": "Sam", "lead": true, "in": "Leadership Team" },
+	{ "op": "create", "kind": "avatar", "label": "Noor", "lead": true, "in": "Leadership Team" },
+	{ "op": "create", "kind": "avatar", "lead": true, "in": "Rentals", "at": { "x": 400, "y": 12 } },
+	{ "op": "create", "kind": "avatar", "in": "Rentals", "at": { "x": 430, "y": 12 } },
+	{ "op": "create", "kind": "avatar", "lead": true, "in": "Repairs", "at": { "x": 400, "y": 12 } },
+	{ "op": "create", "kind": "avatar", "in": "Repairs", "at": { "x": 430, "y": 12 } },
+	{
+		"op": "create",
+		"kind": "avatar",
+		"lead": true,
+		"in": "Bike Sales",
+		"at": { "x": 400, "y": 12 }
+	},
+	{ "op": "create", "kind": "avatar", "in": "Bike Sales", "at": { "x": 430, "y": 12 } },
+	{ "op": "create", "kind": "avatar", "lead": true, "in": "Fleet Platform" },
+	{ "op": "create", "kind": "avatar", "in": "Fleet Platform" },
+	{ "op": "create", "kind": "avatar", "lead": true, "in": "Team Coaches" },
+	{ "op": "create", "kind": "avatar", "in": "Team Coaches" },
+	{ "op": "create", "kind": "avatar", "lead": true, "in": "Rider Experience" },
+	{ "op": "create", "kind": "avatar", "in": "Rider Experience" },
+	{ "op": "create", "kind": "avatar", "lead": true, "in": "Bike Lab" },
+	{ "op": "create", "kind": "avatar", "in": "Bike Lab" }
 ]
