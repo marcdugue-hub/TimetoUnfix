@@ -116,6 +116,9 @@ fn mcp_takes_no_argument() {
     let out = run_in(dir.path(), &["mcp", "plan.ttufx"], None);
     assert_eq!(out.code, 2, "{out:?}");
     assert!(out.stderr.contains("ttufx mcp"), "{out:?}");
-    assert!(out.stderr.contains("TTUFX_TOKEN"), "the usage of mcp: {out:?}");
+    assert!(
+        out.stderr.contains("TTUFX_TOKEN"),
+        "the usage of mcp: {out:?}"
+    );
     assert!(dir.names().is_empty(), "files created: {:?}", dir.names());
 }

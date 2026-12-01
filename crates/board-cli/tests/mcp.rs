@@ -43,7 +43,10 @@ fn an_unknown_protocol_version_gets_the_latest_known_one() {
             "clientInfo": { "name": "old-agent", "version": "0" }
         }),
     );
-    assert_eq!(answer["result"]["protocolVersion"], "2025-11-25", "{answer}");
+    assert_eq!(
+        answer["result"]["protocolVersion"], "2025-11-25",
+        "{answer}"
+    );
 }
 
 /// The MCP server speaks JSON-RPC over its standard streams › A malformed request is answered and
@@ -109,5 +112,48 @@ fn the_end_of_the_input_ends_the_server() {
         let value: Value = serde_json::from_str(&line)
             .unwrap_or_else(|e| panic!("not a JSON-RPC line ({e}): {line}"));
         assert_eq!(value["jsonrpc"], "2.0", "{line}");
+    }
+}
+
+/// The file tools, then the live tools.
+const FILE_TOOLS: [&str; 6] = ["new", "apply", "describe", "render", "kinds", "schema"];
+const LIVE_TOOLS: [&str; 4] = [
+    "list_windows",
+    "apply_commands",
+    "describe_window",
+    "render_window",
+];
+
+/// The MCP server lists its file tools and its live tools › Tools/list lists the ten tools
+#[test]
+fn tools_list_lists_the_ten_tools() {
+    let dir = TempDir::new("mcp-list");
+    let mut mcp = Mcp::start(dir.path(), &[]);
+    mcp.initialize("test-agent");
+    let answer = mcp.request("tools/list", json!({}));
+    let tools = answer["result"]["tools"]
+        .as_array()
+        .unwrap_or_else(|| panic!("no list of tools: {answer}"));
+    assert_eq!(tools.len(), 10, "{answer}");
+    let mut names: Vec<&str> = tools.iter().filter_map(|t| t["name"].as_str()).collect();
+    names.sort_unstable();
+    let mut expected: Vec<&str> = FILE_TOOLS
+        .iter()
+        .chain(LIVE_TOOLS.iter())
+        .copied()
+        .collect();
+    expected.sort_unstable();
+    assert_eq!(names, expected, "{answer}");
+    for tool in tools {
+        let description = tool["description"].as_str().unwrap_or_default();
+        assert!(!description.trim().is_empty(), "no description: {tool}");
+        assert_eq!(tool["inputSchema"]["type"], "object", "{tool}");
+        let name = tool["name"].as_str().unwrap_or_default();
+        if LIVE_TOOLS.contains(&name) {
+            assert!(
+                description.contains("live mode") && description.contains("open app"),
+                "the live tool {name} does not name the live mode and the open app: {description}"
+            );
+        }
     }
 }
