@@ -60,6 +60,7 @@ import { runRender } from './render/run'
 import { ShapeStyleToolbar } from './ShapeStyleToolbar'
 import { ShapeToolbar } from './ShapeToolbar'
 import { StarToolbar } from './StarToolbar'
+import { AgentSkillDialog } from './skill/AgentSkillDialog'
 import { STARTER_KIND, starterDocument } from './starter'
 import { TeamToolbar } from './TeamToolbar'
 import { Toolbar } from './Toolbar'
@@ -82,6 +83,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const pageRef = useRef<HTMLDivElement>(null)
 	const barRef = useRef<HTMLDivElement>(null)
 	const helpButtonRef = useRef<HTMLButtonElement>(null)
+	const agentSkillButtonRef = useRef<HTMLButtonElement>(null)
 	const gateway = useRef<BoardGateway | null>(null)
 	const [nonOverlap, setNonOverlap] = useState(true)
 	const [memberNonOverlap, setMemberNonOverlap] = useState(true)
@@ -127,6 +129,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	// The Help dialog is page state too (change `help-dialog`, design D2 and D9): it never reaches
 	// the gateway, the document or the history.
 	const [helpOpen, setHelpOpen] = useState(false)
+	const [skillOpen, setSkillOpen] = useState(false)
 	// The cards dialog (spec `unfix-cards`): page state like the Help dialog.
 	const cardsButtonRef = useRef<HTMLButtonElement>(null)
 	const [cardsOpen, setCardsOpen] = useState(false)
@@ -342,6 +345,20 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			if (modalDialogOpen() || document.activeElement?.closest('.presentation-panel')) return
 			cardsButtonRef.current?.focus()
 		})
+	}, [])
+
+	// The Agent skill command (change `agent-skill`, design D8): one dialog at a time; a text being
+	// typed ends first, as for the other buttons of the bar. Closing gives the focus back to the
+	// button.
+	const openSkill = useCallback(() => {
+		if (modalDialogOpen()) return
+		gateway.current?.endEdit()
+		setCardsOpen(false)
+		setSkillOpen(true)
+	}, [])
+	const closeSkill = useCallback(() => {
+		setSkillOpen(false)
+		requestAnimationFrame(() => agentSkillButtonRef.current?.focus())
 	}, [])
 
 	// The Properties command: one dialog at a time, filled with the properties of the document.
@@ -609,6 +626,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				onPresentation={togglePresentation}
 				presentationPanelId={PRESENTATION_PANEL_ID}
 				presentationButtonRef={presentationButtonRef}
+				onAgentSkill={host.installSkill ? openSkill : undefined}
+				agentSkillButtonRef={agentSkillButtonRef}
 			/>
 			{/* The board has its own area, to the right of the palette column: the text editor and its
 			    toolbar are placed in it, so that they follow the board and not the page. */}
@@ -861,6 +880,17 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				onAddCard={(deck, card) => gateway.current?.addCard(deck, card) ?? Promise.resolve(false)}
 				onAddDeck={(deck) => gateway.current?.addDeck(deck) ?? Promise.resolve(false)}
 			/>
+			{/* Mounted only while open: a closed dialog leaves nothing in the page. */}
+			{host.installSkill && skillOpen && (
+				<AgentSkillDialog
+					open={skillOpen}
+					t={t}
+					onInstall={(destination) => {
+						void host.installSkill?.(destination).catch(() => undefined)
+					}}
+					onClose={closeSkill}
+				/>
+			)}
 			<HelpDialog
 				open={helpOpen}
 				t={t}

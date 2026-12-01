@@ -1,0 +1,117 @@
+import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useLayoutEffect, useRef } from 'react'
+import type { SkillDestination } from '../../host'
+import type { Key } from '../../i18n'
+
+export interface AgentSkillDialogProps {
+	/** The dialog is open while the page says so. */
+	open: boolean
+	t: (key: Key) => string
+	/** Asks the host to install the skill at a destination (change `agent-skill`, design D8). */
+	onInstall: (destination: SkillDestination) => void
+	/** Called from the dialog's own `close` event, whichever way it was closed. */
+	onClose: () => void
+}
+
+/** The controls of the dialog, in the tab order. */
+const FOCUSABLE = 'button'
+
+/**
+ * The Agent skill dialog (spec `agent-skill`, design D8): a native `<dialog>` opened with
+ * `showModal()`, built like the Properties dialog. Two sentences say what the skill is for; two
+ * buttons ask the host to install it, and Close (or Escape) closes the dialog. Nothing here
+ * reaches the board, the history or the file.
+ */
+export function AgentSkillDialog({ open, t, onInstall, onClose }: AgentSkillDialogProps) {
+	const dialog = useRef<HTMLDialogElement>(null)
+	const first = useRef<HTMLButtonElement>(null)
+
+	useLayoutEffect(() => {
+		const element = dialog.current
+		if (!element) return
+		if (open && !element.open) {
+			element.showModal()
+			first.current?.focus()
+		} else if (!open && element.open) {
+			element.close()
+		}
+	}, [open])
+
+	useEffect(() => {
+		const element = dialog.current
+		if (!element) return
+		const closed = () => onClose()
+		element.addEventListener('close', closed)
+		return () => element.removeEventListener('close', closed)
+	}, [onClose])
+
+	const close = () => dialog.current?.close()
+
+	// Escape closes the dialog before the window handlers of the board run; Tab stays inside it.
+	const onDialogKey = (event: ReactKeyboardEvent<HTMLDialogElement>) => {
+		if (event.key === 'Escape') {
+			event.preventDefault()
+			event.stopPropagation()
+			close()
+			return
+		}
+		if (event.key !== 'Tab') return
+		const element = dialog.current
+		if (!element) return
+		const focusables = [...element.querySelectorAll<HTMLElement>(FOCUSABLE)]
+		const head = focusables[0]
+		const tail = focusables[focusables.length - 1]
+		if (!event.shiftKey && document.activeElement === tail) {
+			event.preventDefault()
+			head?.focus()
+		} else if (event.shiftKey && document.activeElement === head) {
+			event.preventDefault()
+			tail?.focus()
+		}
+	}
+
+	return (
+		<dialog
+			ref={dialog}
+			className="properties-dialog"
+			data-testid="agent-skill-dialog"
+			aria-label={t('skill.title')}
+			aria-modal="true"
+			onKeyDown={onDialogKey}
+		>
+			<header className="properties-header">
+				<h2 className="properties-heading">{t('skill.title')}</h2>
+			</header>
+			<div className="properties-body">
+				<p>{t('skill.intro1')}</p>
+				<p>{t('skill.intro2')}</p>
+			</div>
+			<div className="properties-actions">
+				<button
+					ref={first}
+					type="button"
+					className="properties-action properties-apply"
+					data-testid="agent-skill-claude"
+					onClick={() => onInstall('claudeCode')}
+				>
+					{t('skill.installClaude')}
+				</button>
+				<button
+					type="button"
+					className="properties-action"
+					data-testid="agent-skill-folder"
+					onClick={() => onInstall('folder')}
+				>
+					{t('skill.copyToFolder')}
+				</button>
+				<button
+					type="button"
+					className="properties-action"
+					data-testid="agent-skill-close"
+					onClick={close}
+				>
+					{t('skill.close')}
+				</button>
+			</div>
+		</dialog>
+	)
+}

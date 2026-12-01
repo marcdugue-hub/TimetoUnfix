@@ -32,6 +32,14 @@ export const fr: Record<Key, string> = {
 	'toolbar.presentation': 'Présentation',
 	'toolbar.agentSkill': 'Skill pour agent',
 	'toolbar.agentSkillNeedsDesktop': "Le skill pour agent nécessite l'application de bureau.",
+	'skill.title': 'Skill pour agent',
+	'skill.intro1':
+		"Le skill pour agent apprend à un agent IA, comme Claude Code ou opencode, à construire des schémas unFIX, des tableaux d'atelier et des présentations avec ttufx, l'outil en ligne de commande de cette application.",
+	'skill.intro2':
+		"Installez-le une fois : l'agent sait alors où trouver ttufx et comment vérifier son travail.",
+	'skill.installClaude': 'Installer pour Claude Code',
+	'skill.copyToFolder': 'Copier dans un dossier…',
+	'skill.close': 'Fermer',
 	'presentation.title': 'Présentation',
 	'presentation.close': 'Fermer',
 	'presentation.slides': 'Diapositives',

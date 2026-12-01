@@ -30,6 +30,13 @@ export const en = {
 	'toolbar.presentation': 'Presentation',
 	'toolbar.agentSkill': 'Agent skill',
 	'toolbar.agentSkillNeedsDesktop': 'The agent skill needs the desktop app.',
+	'skill.title': 'Agent skill',
+	'skill.intro1':
+		'The agent skill teaches an AI agent, such as Claude Code or opencode, to build unFIX diagrams, workshop boards and presentations with ttufx, the command-line tool of this app.',
+	'skill.intro2': 'Install it once: the agent then knows where ttufx is and how to check its work.',
+	'skill.installClaude': 'Install for Claude Code',
+	'skill.copyToFolder': 'Copy to a folder…',
+	'skill.close': 'Close',
 	'presentation.title': 'Presentation',
 	'presentation.close': 'Close',
 	'presentation.slides': 'Slides',
