@@ -40,6 +40,7 @@ export const fr: Record<Key, string> = {
 	'skill.installClaude': 'Installer pour Claude Code',
 	'skill.copyToFolder': 'Copier dans un dossier…',
 	'skill.close': 'Fermer',
+	'skill.installed': 'Le skill est installé dans {path}.',
 	'presentation.title': 'Présentation',
 	'presentation.close': 'Fermer',
 	'presentation.slides': 'Diapositives',

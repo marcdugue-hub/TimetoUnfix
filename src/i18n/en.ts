@@ -37,6 +37,7 @@ export const en = {
 	'skill.installClaude': 'Install for Claude Code',
 	'skill.copyToFolder': 'Copy to a folder…',
 	'skill.close': 'Close',
+	'skill.installed': 'The skill is installed in {path}.',
 	'presentation.title': 'Presentation',
 	'presentation.close': 'Close',
 	'presentation.slides': 'Slides',

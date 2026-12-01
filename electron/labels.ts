@@ -31,6 +31,9 @@ export interface MenuLabels {
 	/** The title and the confirm button of the folder chooser of an export of all pages. */
 	exportAll: string
 	exportAllButton: string
+	/** The title and the confirm button of the folder chooser of the agent skill (`agent-skill`). */
+	skillChooser: string
+	skillChooserButton: string
 	close: string
 	/** The words of the dialogs about unsaved work (spec `i18n`, design D10). */
 	saveQuestion: string
@@ -89,6 +92,8 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 		pdfDocument: 'PDF document',
 		exportAll: 'Export all pages',
 		exportAllButton: 'Export',
+		skillChooser: 'Copy the agent skill',
+		skillChooserButton: 'Copy',
 		close: 'Close Window',
 		saveQuestion: 'Do you want to save the changes?',
 		dontSave: "Don't Save",
@@ -140,6 +145,8 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 		pdfDocument: 'Document PDF',
 		exportAll: 'Exporter toutes les pages',
 		exportAllButton: 'Exporter',
+		skillChooser: 'Copier le skill pour agent',
+		skillChooserButton: 'Copier',
 		close: 'Fermer la fenêtre',
 		saveQuestion: 'Voulez-vous enregistrer les modifications ?',
 		dontSave: 'Ne pas enregistrer',

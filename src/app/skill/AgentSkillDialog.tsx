@@ -1,13 +1,22 @@
-import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useLayoutEffect, useRef } from 'react'
-import type { SkillDestination } from '../../host'
+import {
+	type KeyboardEvent as ReactKeyboardEvent,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from 'react'
+import type { SkillDestination, SkillInstall } from '../../host'
 import type { Key } from '../../i18n'
 
 export interface AgentSkillDialogProps {
 	/** The dialog is open while the page says so. */
 	open: boolean
 	t: (key: Key) => string
-	/** Asks the host to install the skill at a destination (change `agent-skill`, design D8). */
-	onInstall: (destination: SkillDestination) => void
+	/**
+	 * Asks the host to install the skill at a destination (change `agent-skill`, design D8): the
+	 * folder written, or `null` when the user canceled.
+	 */
+	onInstall: (destination: SkillDestination) => Promise<SkillInstall | null>
 	/** Called from the dialog's own `close` event, whichever way it was closed. */
 	onClose: () => void
 }
@@ -24,6 +33,14 @@ const FOCUSABLE = 'button'
 export function AgentSkillDialog({ open, t, onInstall, onClose }: AgentSkillDialogProps) {
 	const dialog = useRef<HTMLDialogElement>(null)
 	const first = useRef<HTMLButtonElement>(null)
+	// The folder of the last install, shown in the status of the dialog.
+	const [installed, setInstalled] = useState<string | null>(null)
+
+	const install = (destination: SkillDestination) => {
+		void onInstall(destination).then((result) => {
+			if (result) setInstalled(result.path)
+		})
+	}
 
 	useLayoutEffect(() => {
 		const element = dialog.current
@@ -84,6 +101,11 @@ export function AgentSkillDialog({ open, t, onInstall, onClose }: AgentSkillDial
 			<div className="properties-body">
 				<p>{t('skill.intro1')}</p>
 				<p>{t('skill.intro2')}</p>
+				{installed !== null && (
+					<p role="status" data-testid="agent-skill-status">
+						{t('skill.installed').replace('{path}', installed)}
+					</p>
+				)}
 			</div>
 			<div className="properties-actions">
 				<button
@@ -91,7 +113,7 @@ export function AgentSkillDialog({ open, t, onInstall, onClose }: AgentSkillDial
 					type="button"
 					className="properties-action properties-apply"
 					data-testid="agent-skill-claude"
-					onClick={() => onInstall('claudeCode')}
+					onClick={() => install('claudeCode')}
 				>
 					{t('skill.installClaude')}
 				</button>
@@ -99,7 +121,7 @@ export function AgentSkillDialog({ open, t, onInstall, onClose }: AgentSkillDial
 					type="button"
 					className="properties-action"
 					data-testid="agent-skill-folder"
-					onClick={() => onInstall('folder')}
+					onClick={() => install('folder')}
 				>
 					{t('skill.copyToFolder')}
 				</button>

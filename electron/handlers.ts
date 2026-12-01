@@ -1,7 +1,10 @@
 import { randomBytes } from 'node:crypto'
-import { readFile, stat } from 'node:fs/promises'
-import { basename, dirname, join } from 'node:path'
+import { existsSync } from 'node:fs'
+import { cp, mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { basename, dirname, join, resolve } from 'node:path'
 import {
+	app,
 	BrowserWindow,
 	dialog,
 	type IpcMainInvokeEvent,
@@ -35,6 +38,7 @@ import { LABELS, menuLanguage } from './labels'
 import { PRINT_OPTIONS, type PrintPage, printHtml } from './pdf'
 import type { Tokens, Windows } from './registry'
 import type { RenderJobs } from './render'
+import { claudeSkillsFolder, fillSkill, skillPaths } from './skill'
 import { bringToFront } from './window'
 
 /** What the shell needs from the rest of the process: the windows' memory and how to open one. */
@@ -161,6 +165,9 @@ function handle(
 		return run(event, ...args)
 	})
 }
+
+/** A counter of the temporary folders of the installs of the agent skill, unique in the process. */
+let skillCopies = 0
 
 export function registerIpc(shellState: Shell): void {
 	const { windows, tokens } = shellState
@@ -353,10 +360,46 @@ export function registerIpc(shellState: Shell): void {
 
 	// The install of the agent skill (change `agent-skill`, design D6): exactly one destination,
 	// from the page of the application.
-	handle(CHANNELS.installSkill, async (_event, ...args) => {
+	handle(CHANNELS.installSkill, async (event, ...args) => {
 		const destination = parseSkillDestination(args)
 		if (!destination) refuse()
-		throw new Error('not implemented')
+		const paths = skillPaths({
+			packaged: app.isPackaged,
+			resourcesPath: process.resourcesPath,
+			execPath: process.execPath,
+			checkout: resolve(__dirname, '..', '..'),
+			platform: process.platform,
+			arch: process.arch,
+			exists: existsSync,
+		})
+		let parent: string
+		if (destination === 'claudeCode') {
+			parent = claudeSkillsFolder(homedir())
+		} else {
+			const win = BrowserWindow.fromWebContents(event.sender)
+			const labels = LABELS[menuLanguage(windows.languageOf(event.sender))]
+			const options: Electron.OpenDialogOptions = {
+				title: labels.skillChooser,
+				buttonLabel: labels.skillChooserButton,
+				properties: ['openDirectory', 'createDirectory'],
+			}
+			const answer = win
+				? await dialog.showOpenDialog(win, options)
+				: await dialog.showOpenDialog(options)
+			const folder = answer.filePaths[0]
+			if (answer.canceled || folder === undefined) return null
+			parent = folder
+		}
+		const target = join(parent, 'timetounfix')
+		// Copied beside the target first, then renamed into place: the destination is never half
+		// written.
+		await mkdir(parent, { recursive: true })
+		const temporary = join(parent, `.timetounfix-${process.pid}-${++skillCopies}.tmp`)
+		await cp(paths.source, temporary, { recursive: true })
+		const skillFile = join(temporary, 'SKILL.md')
+		await writeFile(skillFile, fillSkill(await readFile(skillFile, 'utf8'), paths))
+		await rename(temporary, target)
+		return { path: target }
 	})
 
 	// A new window for a document. The token, when it is one the shell issued, gives the file the
