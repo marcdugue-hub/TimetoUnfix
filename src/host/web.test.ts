@@ -429,3 +429,12 @@ describe('The host adapter carries the job and the result of a render', () => {
 		await expect(host.finishRender({ ok: false, code: 'failed' })).resolves.toBeUndefined()
 	})
 })
+
+describe('The host adapter installs the agent skill', () => {
+	it('The web build has no install function', () => {
+		// The page disables the Agent skill button where the host has no install function.
+		const host = webHost() as unknown as Record<string, unknown>
+		expect(host).not.toHaveProperty('installSkill')
+		expect(host.installSkill).toBeUndefined()
+	})
+})

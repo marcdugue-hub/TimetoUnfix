@@ -320,4 +320,37 @@ describe('Electron host', () => {
 			await expect(electronHost(failed).exportPdf?.(pages, 'Plan.pdf')).rejects.toThrow('disk')
 		})
 	})
+
+	describe('The host adapter installs the agent skill', () => {
+		/** The install function of a host, read as the page reads an optional method. */
+		type Installing = { installSkill?: (destination: string) => Promise<unknown> }
+		const hostOf = (api: TtufxApi): Installing => electronHost(api) as unknown as Installing
+
+		/** An API whose install answers `answer`. */
+		function installing(answer: unknown): TtufxApi {
+			return { ...fakeApi(), installSkill: vi.fn(async () => answer) } as TtufxApi
+		}
+
+		it('passes the destination and answers the path written, or null', async () => {
+			const api = installing({ path: '/Users/ana/.claude/skills/timetounfix' })
+			const host = hostOf(api)
+			expect(typeof host.installSkill).toBe('function')
+			expect(await host.installSkill?.('claudeCode')).toEqual({
+				path: '/Users/ana/.claude/skills/timetounfix',
+			})
+			expect(
+				(api as unknown as { installSkill: unknown }).installSkill,
+			).toHaveBeenCalledExactlyOnceWith('claudeCode')
+			expect(await hostOf(installing(null)).installSkill?.('folder')).toBeNull()
+		})
+
+		it('refuses an answer that is neither null nor a path', async () => {
+			for (const answer of [undefined, 'path', { path: 3 }, { name: 'x' }, [], 0]) {
+				await expect(
+					hostOf(installing(answer)).installSkill?.('folder') ?? Promise.resolve('none'),
+					JSON.stringify(answer),
+				).rejects.toThrow()
+			}
+		})
+	})
 })

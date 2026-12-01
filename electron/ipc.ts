@@ -351,3 +351,14 @@ export function parseRenderResult(
 	}
 	return { ok: true, files: out }
 }
+
+/** Where the agent skill is installed (change `agent-skill`, design D6). */
+export type SkillDestination = 'claudeCode' | 'folder'
+
+/**
+ * The destination of an install of the agent skill: the arguments of the call must be exactly one
+ * of the two destinations, else `null`.
+ */
+export function parseSkillDestination(_args: unknown[]): SkillDestination | null {
+	throw new Error('not implemented')
+}
