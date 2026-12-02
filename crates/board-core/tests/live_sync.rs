@@ -76,8 +76,9 @@ fn remote_shapes_record_no_history_entry() {
     );
     assert!(!e.can_undo());
     assert_eq!(e.undo_count(), 0);
-    // An own gesture is still one step, and its undo leaves the remote changes alone.
-    create(&mut e, "postIt", 400.0, 600.0);
+    // An own gesture is still one step, and its undo leaves the remote changes alone. A Base,
+    // since a new post-it opens its text, which takes the keyboard.
+    create(&mut e, "base", 1500.0, 1500.0);
     assert_eq!(e.undo_count(), 1);
     undo(&mut e);
     assert_eq!(ids(&e), ["A", "m1", "p1.post-it-4"]);
@@ -97,18 +98,18 @@ fn remote_shapes_drop_a_deleted_id_from_the_selection() {
 fn id_prefix_makes_new_ids_start_with_the_participant() {
     let mut e = editor(vec![]);
     prefix(&mut e, Some("p1"));
-    create(&mut e, "postIt", 400.0, 400.0);
-    assert_eq!(ids(&e), ["p1.postIt-0"]);
+    create(&mut e, "base", 400.0, 400.0);
+    assert_eq!(ids(&e), ["p1.base-0"]);
 }
 
 #[test]
 fn id_prefix_none_restores_the_plain_form() {
     let mut e = editor(vec![]);
     prefix(&mut e, Some("p1"));
-    create(&mut e, "postIt", 400.0, 400.0);
+    create(&mut e, "base", 400.0, 400.0);
     prefix(&mut e, None);
-    create(&mut e, "postIt", 800.0, 400.0);
-    assert_eq!(ids(&e), ["p1.postIt-0", "postIt-1"]);
+    create(&mut e, "base", 1600.0, 400.0);
+    assert_eq!(ids(&e), ["p1.base-0", "base-1"]);
 }
 
 #[test]
