@@ -1,5 +1,16 @@
-import { expect, type Page, test } from '@playwright/test'
-import { BASE_TILE_KIND, make, openEditor, pressEscape, readShapes } from './helpers'
+import { type Browser, expect, type Page, test } from '@playwright/test'
+import {
+	BASE_TILE_KIND,
+	centerOf,
+	click,
+	dragShapeBy,
+	make,
+	openEditor,
+	pressEscape,
+	readShape,
+	readShapes,
+	selectedIds,
+} from './helpers'
 import { echoed, joinBoard, leave, openPair, placesOf, uniqueBoard } from './helpers/participants'
 
 /**
@@ -54,5 +65,46 @@ test('The changes of one participant appear for the others › A created shape a
 	const created = (await placesOf(first)).find((s) => s.id === base)
 	expect(created?.kind).toBe(BASE_TILE_KIND)
 	await expect.poll(() => placesOf(second)).toEqual([created])
+	await leave([first, second])
+})
+
+/** Two participants on a new board holding one post-it the first created; its id. */
+async function pairWithPostIt(
+	browser: Browser,
+	title: string,
+): Promise<{ first: Page; second: Page; id: string }> {
+	const [first, second] = await openPair(browser, uniqueBoard(title))
+	const id = await make(first, 'postIt', { x: 400, y: 300 })
+	await pressEscape(first)
+	await expect.poll(async () => (await placesOf(second)).map((s) => s.id)).toEqual([id])
+	return { first, second, id }
+}
+
+test('The changes of one participant appear for the others › A moved shape moves on the other page', async ({
+	browser,
+}, info) => {
+	const { first, second, id } = await pairWithPostIt(browser, info.title)
+	const before = await readShape(first, id)
+	await dragShapeBy(first, id, { x: 200, y: 0 })
+	const moved = await readShape(first, id)
+	expect(moved.x).toBeCloseTo(before.x + 200, 0)
+	await expect
+		.poll(async () => {
+			const seen = await readShape(second, id)
+			return { x: seen.x, y: seen.y }
+		})
+		.toEqual({ x: moved.x, y: moved.y })
+	await leave([first, second])
+})
+
+test('The changes of one participant appear for the others › A deleted shape disappears from the other page', async ({
+	browser,
+}, info) => {
+	const { first, second, id } = await pairWithPostIt(browser, info.title)
+	await click(first, await centerOf(first, id))
+	expect(await selectedIds(first)).toEqual([id])
+	await first.keyboard.press('Delete')
+	expect(await placesOf(first)).toEqual([])
+	await expect.poll(() => placesOf(second)).toEqual([])
 	await leave([first, second])
 })
