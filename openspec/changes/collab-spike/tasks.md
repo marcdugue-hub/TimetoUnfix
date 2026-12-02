@@ -27,8 +27,8 @@ Working rules for this change:
 
 ## 4. Last writer wins (requirement "The last writer wins per shape")
 
-- [ ] 4.1 Write the failing tests `The last writer wins per shape › A later change of a shape replaces an earlier one`, `› Changes of different shapes are both kept`, `› A delete removes the shape` and `› A change after a delete brings the shape back`, each read back through the `welcome` of a participant who joins afterwards (`bash scripts/cargo.sh test -p board-server --test relay last_writer`, expected failure: the joining participant's shapes differ from the expected ones)
-- [ ] 4.2 Implement `put` and `delete` on the board's shape map; verify the command passes
+- [x] 4.1 Write the failing tests `The last writer wins per shape › A later change of a shape replaces an earlier one`, `› Changes of different shapes are both kept`, `› A delete removes the shape` and `› A change after a delete brings the shape back`, each read back through the `welcome` of a participant who joins afterwards (`bash scripts/cargo.sh test -p board-server --test relay last_writer`, expected failure: the joining participant's shapes differ from the expected ones)
+- [x] 4.2 Implement `put` and `delete` on the board's shape map; verify the command passes
 
 ## 5. Limits (requirement "The server's limits come from its configuration file")
 

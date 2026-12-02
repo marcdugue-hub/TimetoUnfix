@@ -63,9 +63,41 @@ struct Board {
     seq: u64,
     /// The number of the last participant id given; ids are never reused while the board lives.
     joined: u64,
-    shapes: BTreeMap<String, Value>,
+    /// The last state of each shape, by id, with the sequence number that created it: the welcome
+    /// lists them in that order, the paint order of their creation.
+    shapes: BTreeMap<String, (u64, Value)>,
     /// The queue of every participant, by participant id.
     participants: BTreeMap<String, mpsc::Sender<Utf8Bytes>>,
+}
+
+impl Board {
+    /// Applies one operation, last writer wins per shape (spec `live-sync`): a `put` replaces the
+    /// whole record of its shape, a `delete` removes it, whatever came before.
+    fn apply(&mut self, op: &serde_json::Map<String, Value>) {
+        match op.get("op").and_then(Value::as_str) {
+            Some("put") => {
+                let Some(shape) = op.get("shape") else { return };
+                let Some(id) = shape.get("id").and_then(Value::as_str) else {
+                    return;
+                };
+                let created = self.shapes.get(id).map_or(self.seq, |(created, _)| *created);
+                self.shapes.insert(id.to_owned(), (created, shape.clone()));
+            }
+            Some("delete") => {
+                if let Some(id) = op.get("id").and_then(Value::as_str) {
+                    self.shapes.remove(id);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// The shapes in the order of their creation.
+    fn listed(&self) -> Vec<&Value> {
+        let mut shapes: Vec<&(u64, Value)> = self.shapes.values().collect();
+        shapes.sort_by_key(|(created, _)| *created);
+        shapes.into_iter().map(|(_, shape)| shape).collect()
+    }
 }
 
 async fn upgrade(
@@ -92,7 +124,7 @@ async fn participate(mut socket: WebSocket, name: String, hub: Arc<Hub>) {
             "t": "welcome",
             "participant": id,
             "seq": board.seq,
-            "shapes": board.shapes.values().collect::<Vec<_>>(),
+            "shapes": board.listed(),
         });
         // The welcome is the first message of the queue: any operation numbered later comes after.
         let _ = sender.try_send(welcome.to_string().into());
@@ -160,6 +192,7 @@ async fn receive(board: &Mutex<Board>, from: &str, text: &str) {
     let mut numbered = Vec::with_capacity(ops.len());
     for mut op in ops {
         board.seq += 1;
+        board.apply(&op);
         op.insert("seq".to_owned(), Value::from(board.seq));
         numbered.push(Value::Object(op));
     }
