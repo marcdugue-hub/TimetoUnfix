@@ -25,3 +25,11 @@ pub async fn serve(config: Config) -> std::io::Result<SocketAddr> {
     let _ = config;
     todo!()
 }
+
+impl Config {
+    /// Reads a configuration file.
+    pub fn parse(text: &str) -> Result<Config, String> {
+        let _ = text;
+        todo!()
+    }
+}
