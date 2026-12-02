@@ -865,3 +865,40 @@ desktop.describe('The live mode is named in both languages', () => {
 		await expect(badge(s.page)).toHaveText('Agent connected · test-agent')
 	})
 })
+
+desktop.describe('The user disconnects an agent from the dialog', () => {
+	desktop('Desktop: disconnecting from the dialog closes the session', async ({ start }) => {
+		const s = await start()
+		const agent = await agentOf(s, await liveOn(s.page))
+		const first = await agent.call('apply_commands', { commands: [ACME] })
+		expect(first.isError, JSON.stringify(first.json)).toBe(false)
+		await expect(badge(s.page)).toBeVisible()
+		await openSkill(s.page)
+		await expect(s.page.getByTestId('agent-live-section')).toContainText('test-agent')
+		await s.page.getByTestId('agent-live-disconnect').click()
+		await expect(s.page.getByTestId('agent-live-disconnect')).toHaveCount(0)
+		await closeSkill(s.page)
+		await expect(badge(s.page)).toHaveCount(0)
+		const second = await agent.call('apply_commands', {
+			commands: [{ op: 'create', kind: 'base', label: 'Second' }],
+		})
+		expect(second.isError).toBe(true)
+		expect(errorCode(second)).toBe('sessionClosed')
+		expect(await bases(s.page)).toBe(1)
+	})
+
+	desktop('Desktop: turning the preference off closes the session', async ({ start }) => {
+		const s = await start()
+		const live = await liveOn(s.page)
+		const agent = await agentOf(s, live)
+		await agent.call('list_windows')
+		await expect(badge(s.page)).toBeVisible()
+		await openSkill(s.page)
+		await setLive(s.page, false)
+		await closeSkill(s.page)
+		await expect(badge(s.page)).toHaveCount(0)
+		if (process.platform !== 'win32') expect(existsSync(live.socket)).toBe(false)
+		const next = await agent.call('list_windows')
+		expect(next.isError).toBe(true)
+	})
+})
