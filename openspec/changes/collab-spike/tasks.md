@@ -32,8 +32,8 @@ Working rules for this change:
 
 ## 5. Limits (requirement "The server's limits come from its configuration file")
 
-- [ ] 5.1 Write the failing tests `The server's limits come from its configuration file › An oversized message is refused` and `› A participant beyond the limit is refused` (`bash scripts/cargo.sh test -p board-server --test relay limits`, expected failure: the oversized message is numbered, or the third participant is welcomed)
-- [ ] 5.2 Implement the message size check, `board-full`, `too-many-boards`, `bad-message`, and the disconnection of a participant whose queue is full; verify the command passes and `npm run lint:rust` passes
+- [x] 5.1 Write the failing tests `The server's limits come from its configuration file › An oversized message is refused` and `› A participant beyond the limit is refused` (`bash scripts/cargo.sh test -p board-server --test relay limits`, expected failure: the oversized message is numbered, or the third participant is welcomed)
+- [x] 5.2 Implement the message size check, `board-full`, `too-many-boards`, `bad-message`, and the disconnection of a participant whose queue is full; verify the command passes and `npm run lint:rust` passes
 
 ## 6. Core entries (D5)
 

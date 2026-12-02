@@ -32,6 +32,25 @@ pub struct Config {
     pub queue_per_participant: usize,
 }
 
+impl Default for Config {
+    fn default() -> Self {
+        Config {
+            listen: "127.0.0.1:7171".to_owned(),
+            max_message_bytes: 262_144,
+            max_participants_per_board: 50,
+            max_boards: 100,
+            queue_per_participant: 1024,
+        }
+    }
+}
+
+impl Config {
+    /// Reads a configuration file (TOML).
+    pub fn parse(text: &str) -> Result<Config, String> {
+        toml::from_str(text).map_err(|e| e.to_string())
+    }
+}
+
 /// Starts the server on `config.listen` and returns the address it listens on (port 0 picks a
 /// free port). The server runs on the current `tokio` runtime until the process ends.
 pub async fn serve(config: Config) -> std::io::Result<SocketAddr> {
@@ -115,26 +134,14 @@ async fn upgrade(
 /// through its queue, and leaves when its connection closes.
 async fn participate(mut socket: WebSocket, name: String, hub: Arc<Hub>) {
     let (sender, mut queue) = mpsc::channel(hub.config.queue_per_participant);
-    // The map stays locked while the participant is added, so that a board its last participant
-    // is leaving is never joined after it was dropped (the same lock order as the leave below).
-    let mut boards = hub.boards.lock().await;
-    let board = Arc::clone(boards.entry(name.clone()).or_default());
-    let id = {
-        let mut board = board.lock().await;
-        board.joined += 1;
-        let id = format!("p{}", board.joined);
-        let welcome = json!({
-            "t": "welcome",
-            "participant": id,
-            "seq": board.seq,
-            "shapes": board.listed(),
-        });
-        // The welcome is the first message of the queue: any operation numbered later comes after.
-        let _ = sender.try_send(welcome.to_string().into());
-        board.participants.insert(id.clone(), sender);
-        id
+    let (board, id) = match join(&hub, &name, sender).await {
+        Ok(joined) => joined,
+        Err(code) => {
+            let _ = socket.send(error(code)).await;
+            let _ = socket.send(Message::Close(None)).await;
+            return;
+        }
     };
-    drop(boards);
     loop {
         tokio::select! {
             outgoing = queue.recv() => match outgoing {
@@ -143,7 +150,18 @@ async fn participate(mut socket: WebSocket, name: String, hub: Arc<Hub>) {
             },
             incoming = socket.recv() => match incoming {
                 Some(Ok(Message::Close(_))) | Some(Err(_)) | None => break,
-                Some(Ok(Message::Text(text))) => receive(&board, &id, &text).await,
+                Some(Ok(Message::Text(text))) => {
+                    let refused = if text.len() > hub.config.max_message_bytes {
+                        Err("too-large")
+                    } else {
+                        receive(&board, &id, &text).await
+                    };
+                    if let Err(code) = refused
+                        && socket.send(error(code)).await.is_err()
+                    {
+                        break;
+                    }
+                }
                 Some(Ok(_)) => {}
             },
         }
@@ -156,23 +174,42 @@ async fn participate(mut socket: WebSocket, name: String, hub: Arc<Hub>) {
     }
 }
 
-impl Default for Config {
-    fn default() -> Self {
-        Config {
-            listen: "127.0.0.1:7171".to_owned(),
-            max_message_bytes: 262_144,
-            max_participants_per_board: 50,
-            max_boards: 100,
-            queue_per_participant: 1024,
-        }
-    }
+/// An `error` message for its sender only (design D4).
+fn error(code: &str) -> Message {
+    Message::Text(json!({ "t": "error", "code": code }).to_string().into())
 }
 
-impl Config {
-    /// Reads a configuration file (TOML).
-    pub fn parse(text: &str) -> Result<Config, String> {
-        toml::from_str(text).map_err(|e| e.to_string())
+/// Adds a participant to the board `name`, created if needed, and puts its welcome first in its
+/// queue; refused with `board-full` or `too-many-boards` beyond the limits of the configuration.
+async fn join(
+    hub: &Hub,
+    name: &str,
+    sender: mpsc::Sender<Utf8Bytes>,
+) -> Result<(Arc<Mutex<Board>>, String), &'static str> {
+    // The map stays locked while the participant is added, so that a board its last participant
+    // is leaving is never joined after it was dropped (the same lock order as the leave).
+    let mut boards = hub.boards.lock().await;
+    if !boards.contains_key(name) && boards.len() >= hub.config.max_boards {
+        return Err("too-many-boards");
     }
+    let board = Arc::clone(boards.entry(name.to_owned()).or_default());
+    let mut held = board.lock().await;
+    if held.participants.len() >= hub.config.max_participants_per_board {
+        return Err("board-full");
+    }
+    held.joined += 1;
+    let id = format!("p{}", held.joined);
+    let welcome = json!({
+        "t": "welcome",
+        "participant": id,
+        "seq": held.seq,
+        "shapes": held.listed(),
+    });
+    // The welcome is the first message of the queue: any operation numbered later comes after.
+    let _ = sender.try_send(welcome.to_string().into());
+    held.participants.insert(id.clone(), sender);
+    drop(held);
+    Ok((board, id))
 }
 
 /// A message of a participant (design D4).
@@ -184,13 +221,29 @@ enum Incoming {
     },
 }
 
+/// True when an operation is a `put` of a record with a string `id`, or a `delete` of an `id`.
+fn well_formed(op: &serde_json::Map<String, Value>) -> bool {
+    match op.get("op").and_then(Value::as_str) {
+        Some("put") => op
+            .get("shape")
+            .and_then(|shape| shape.get("id"))
+            .is_some_and(Value::is_string),
+        Some("delete") => op.get("id").is_some_and(Value::is_string),
+        _ => false,
+    }
+}
+
 /// Numbers the operations of a message and puts them in the queue of every participant of the
 /// board, under the lock of the board, so that every participant receives the same order (design
-/// D2).
-async fn receive(board: &Mutex<Board>, from: &str, text: &str) {
+/// D2). A message that does not parse, or holds an operation that is not well formed, is refused
+/// whole with `bad-message`.
+async fn receive(board: &Mutex<Board>, from: &str, text: &str) -> Result<(), &'static str> {
     let Ok(Incoming::Ops { ops }) = serde_json::from_str::<Incoming>(text) else {
-        return;
+        return Err("bad-message");
     };
+    if !ops.iter().all(well_formed) {
+        return Err("bad-message");
+    }
     let mut board = board.lock().await;
     let mut numbered = Vec::with_capacity(ops.len());
     for mut op in ops {
@@ -206,4 +259,5 @@ async fn receive(board: &Mutex<Board>, from: &str, text: &str) {
     board
         .participants
         .retain(|_, queue| queue.try_send(message.clone()).is_ok());
+    Ok(())
 }
