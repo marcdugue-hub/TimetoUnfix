@@ -34,6 +34,9 @@ export function packagedExecutable(): string {
  * gets a user data folder of its own (the recent files and the single-instance lock live there),
  * removed when the application closes: the tests never touch the folder of the real application.
  */
+/** The content size of the window of every packaged test, smaller than the screen of a CI runner. */
+export const WINDOW = { width: 960, height: 640 }
+
 export async function launchPackaged(
 	opts: { testSetting?: boolean; lang?: string } = {},
 ): Promise<Packaged> {
@@ -72,6 +75,16 @@ export async function launchPackaged(
 	page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`))
 	page.on('request', (r) => requests.push(r.url()))
 	page.on('requestfailed', (r) => problems.push(`requestfailed: ${r.url()}`))
+	// The runners of CI have a smaller screen than a developer's (about 1024 by 768): the window is
+	// given one size that fits every screen, so that the points a test clicks are on the board
+	// everywhere, locally as in CI.
+	await app.evaluate(({ BrowserWindow }, size) => {
+		BrowserWindow.getAllWindows()[0]?.setContentSize(size.width, size.height)
+	}, WINDOW)
+	await page.waitForFunction(
+		(size) => window.innerWidth === size.width && window.innerHeight === size.height,
+		WINDOW,
+	)
 	return { app, page, problems, requests }
 }
 
