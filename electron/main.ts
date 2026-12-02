@@ -1,12 +1,16 @@
+import { existsSync } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { app, BrowserWindow, dialog, protocol, screen, session, type WebContents } from 'electron'
+import { agentSocketPath } from './agent'
+import { AgentLive } from './agent-live'
 import { fileFromArgs, PendingOpens } from './arguments'
 import { CSP } from './csp'
 import { registerIpc } from './handlers'
 import { APP_ORIGIN, hookAllowed, startUrl } from './hook'
 import { applyDockIcon, windowIcon } from './icon'
-import { MAX_FILE_BYTES } from './ipc'
+import { CHANNELS, MAX_FILE_BYTES } from './ipc'
 import { keyFor } from './keys'
 import { LABELS, type MenuLabels, menuLanguage } from './labels'
 import { installMenu, type RecentMenu, refreshMenu } from './menu'
@@ -15,6 +19,7 @@ import { pushRecent, readRecent, withoutRecent, writeRecent } from './recent'
 import { type HandedFile, Tokens, Windows } from './registry'
 import { RenderJobs, renderArgument } from './render'
 import { runRender } from './render-main'
+import { skillPaths } from './skill'
 import { APP_TITLE, bringToFront, cascade, relayFullScreenLeft, titleFor } from './window'
 
 /** The build of the page (`npm run build`), next to the compiled shell: electron/dist/../../dist. */
@@ -409,6 +414,28 @@ if (renderRequest !== undefined) {
 		app.on('activate', () => {
 			if (BrowserWindow.getAllWindows().length === 0) openWindow()
 		})
+		// The live mode of the agents (change `agent-mcp`): its preference in the user data folder,
+		// its state pushed to every window.
+		const userData = app.getPath('userData')
+		const agent = new AgentLive({
+			accessPath: join(userData, 'agent-access.json'),
+			socketPath: agentSocketPath(userData, process.platform, tmpdir()),
+			ttufx: skillPaths({
+				packaged: app.isPackaged,
+				resourcesPath: process.resourcesPath,
+				execPath: process.execPath,
+				checkout: resolve(__dirname, '..', '..'),
+				platform: process.platform,
+				arch: process.arch,
+				exists: existsSync,
+			}).ttufx,
+			broadcast: (state) => {
+				for (const win of BrowserWindow.getAllWindows()) {
+					if (!win.isDestroyed()) win.webContents.send(CHANNELS.agentLiveChanged, state)
+				}
+			},
+		})
+		await agent.load()
 		registerIpc({
 			windows,
 			tokens,
@@ -417,6 +444,7 @@ if (renderRequest !== undefined) {
 			nameWindow,
 			refreshMenu,
 			recordRecent,
+			agent,
 		})
 		serveApp()
 		ready = true

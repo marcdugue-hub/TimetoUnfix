@@ -60,6 +60,35 @@ export interface SkillInstall {
 /** Where the agent skill is installed: the skills of Claude Code, or a folder the user chooses. */
 export type SkillDestination = 'claudeCode' | 'folder'
 
+/**
+ * The state of the live mode of the agents (change `agent-mcp`, design D6): the preference, the
+ * token and the MCP configuration while it is on, and the client names of the open sessions
+ * (`''` for a client that gave none).
+ */
+export interface AgentLiveState {
+	enabled: boolean
+	token: string | null
+	config: string | null
+	sessions: string[]
+}
+
+/** A request of an agent to the page of its window (design D4): no id, no token. */
+export type AgentPageRequest =
+	| { method: 'apply'; params: { commands: unknown[] } }
+	| { method: 'describe'; params: Record<string, never> }
+	| {
+			method: 'render'
+			params: {
+				target: { type: 'page'; pageId: string } | { type: 'frame'; frameId: string }
+				scale?: 1 | 2 | 3 | 4
+			}
+	  }
+
+/** The answer of the page to a request of an agent. */
+export type AgentPageReply =
+	| { ok: true; result: unknown }
+	| { ok: false; error: { code: string; message: string; candidates?: unknown[] } }
+
 export interface ExportSetResult {
 	written: string[]
 	failed: string | null
@@ -181,6 +210,22 @@ export interface HostAdapter {
 	 * `null` when the user canceled the chooser or the question, and rejects on a failure.
 	 */
 	installSkill?(destination: SkillDestination): Promise<SkillInstall | null>
+	/**
+	 * The live mode of the agents (spec `desktop-shell`, "The host adapter carries the live mode";
+	 * change `agent-mcp`, design D6). Only the desktop shell has these: the shell holds the
+	 * preference, the token, the socket and the sessions; the page shows the state, asks for
+	 * changes and answers the requests of the agents for its own window.
+	 */
+	agentLive?(): Promise<AgentLiveState>
+	setAgentLive?(enabled: boolean): Promise<AgentLiveState>
+	regenerateAgentToken?(): Promise<AgentLiveState>
+	disconnectAgents?(): Promise<AgentLiveState>
+	/** Puts the token or the configuration on the clipboard of the system. */
+	copyAgentText?(what: 'token' | 'config'): Promise<void>
+	/** Follows the state of the live mode; answers the function that stops following. */
+	onAgentLive?(listener: (state: AgentLiveState) => void): () => void
+	/** Answers the requests of the agents for this window; answers the function that stops. */
+	onAgentRequest?(handler: (request: AgentPageRequest) => Promise<AgentPageReply>): () => void
 	/**
 	 * Opens an address outside the page: a link of a text. The caller has checked the scheme (the
 	 * core owns that rule); the host only opens what it is given, in its own way.

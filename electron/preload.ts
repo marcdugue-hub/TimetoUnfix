@@ -22,6 +22,14 @@ const CHANNELS = {
 	renderJob: 'ttufx:render-job',
 	finishRender: 'ttufx:finish-render',
 	installSkill: 'ttufx:install-skill',
+	agentLive: 'ttufx:agent-live-state',
+	setAgentLive: 'ttufx:agent-live-set',
+	regenerateAgentToken: 'ttufx:agent-token-regenerate',
+	disconnectAgents: 'ttufx:agent-disconnect',
+	copyAgentText: 'ttufx:agent-copy',
+	agentLiveChanged: 'ttufx:agent-live',
+	agentRequest: 'ttufx:agent-request',
+	agentReply: 'ttufx:agent-reply',
 }
 
 /**
@@ -96,6 +104,49 @@ contextBridge.exposeInMainWorld(
 		// the shell can refuse a call that is not exactly one destination.
 		installSkill: (...args: unknown[]): Promise<unknown> =>
 			ipcRenderer.invoke(CHANNELS.installSkill, ...args),
+		// The live mode of the agents (change `agent-mcp`): the calls go as they come; the shell
+		// checks the sender and the arguments.
+		agentLive: (): Promise<unknown> => ipcRenderer.invoke(CHANNELS.agentLive),
+		setAgentLive: (...args: unknown[]): Promise<unknown> =>
+			ipcRenderer.invoke(CHANNELS.setAgentLive, ...args),
+		regenerateAgentToken: (): Promise<unknown> => ipcRenderer.invoke(CHANNELS.regenerateAgentToken),
+		disconnectAgents: (): Promise<unknown> => ipcRenderer.invoke(CHANNELS.disconnectAgents),
+		copyAgentText: (...args: unknown[]): Promise<unknown> =>
+			ipcRenderer.invoke(CHANNELS.copyAgentText, ...args),
+		// The state the shell pushes on each change, without the IPC event.
+		onAgentLive: (listener: unknown): (() => void) => {
+			if (typeof listener !== 'function') return () => undefined
+			const handler = (_event: unknown, state: unknown): void => {
+				listener(state)
+			}
+			ipcRenderer.on(CHANNELS.agentLiveChanged, handler)
+			return () => {
+				ipcRenderer.removeListener(CHANNELS.agentLiveChanged, handler)
+			}
+		},
+		// A request of an agent for this window: the page's handler gets the request, never its id,
+		// and its answer goes back to the shell with the id.
+		onAgentRequest: (answer: unknown): (() => void) => {
+			if (typeof answer !== 'function') return () => undefined
+			const handler = (_event: unknown, message: unknown): void => {
+				const { id, request } = (message ?? {}) as { id?: unknown; request?: unknown }
+				Promise.resolve()
+					.then(() => answer(request))
+					.then(
+						(reply: unknown) => ipcRenderer.invoke(CHANNELS.agentReply, id, reply),
+						(error: unknown) =>
+							ipcRenderer.invoke(CHANNELS.agentReply, id, {
+								ok: false,
+								error: { code: 'failed', message: String(error) },
+							}),
+					)
+					.catch(() => undefined)
+			}
+			ipcRenderer.on(CHANNELS.agentRequest, handler)
+			return () => {
+				ipcRenderer.removeListener(CHANNELS.agentRequest, handler)
+			}
+		},
 		onFullScreenLeft: (listener: unknown): (() => void) => {
 			if (typeof listener !== 'function') return () => undefined
 			const handler = (): void => {

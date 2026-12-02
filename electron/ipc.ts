@@ -23,6 +23,14 @@ export const CHANNELS = {
 	renderJob: 'ttufx:render-job',
 	finishRender: 'ttufx:finish-render',
 	installSkill: 'ttufx:install-skill',
+	agentLive: 'ttufx:agent-live-state',
+	setAgentLive: 'ttufx:agent-live-set',
+	regenerateAgentToken: 'ttufx:agent-token-regenerate',
+	disconnectAgents: 'ttufx:agent-disconnect',
+	copyAgentText: 'ttufx:agent-copy',
+	agentLiveChanged: 'ttufx:agent-live',
+	agentRequest: 'ttufx:agent-request',
+	agentReply: 'ttufx:agent-reply',
 }
 
 /** The largest file that crosses the bridge, either way. IPC copies it, so the limit is a bound. */
@@ -374,14 +382,35 @@ export type AgentReply =
 	| { ok: true; result: unknown }
 	| { ok: false; error: { code: string; message: string; candidates?: unknown[] } }
 
-export function parseAgentLiveSwitch(_args: unknown[]): boolean | null {
-	throw new Error('not implemented')
+/** The switch of the live mode: exactly one boolean, else `null`. */
+export function parseAgentLiveSwitch(args: unknown[]): boolean | null {
+	if (args.length !== 1) return null
+	return typeof args[0] === 'boolean' ? args[0] : null
 }
 
-export function parseAgentCopy(_args: unknown[]): AgentCopy | null {
-	throw new Error('not implemented')
+/** What to copy: exactly `'token'` or `'config'`, else `null`. */
+export function parseAgentCopy(args: unknown[]): AgentCopy | null {
+	if (args.length !== 1) return null
+	return args[0] === 'token' || args[0] === 'config' ? args[0] : null
 }
 
-export function parseAgentReply(_args: unknown[]): { id: number; reply: AgentReply } | null {
-	throw new Error('not implemented')
+/** The answer of a page to a request: exactly a request id and a reply of the right shape. */
+export function parseAgentReply(args: unknown[]): { id: number; reply: AgentReply } | null {
+	if (args.length !== 2) return null
+	const [id, reply] = args
+	if (typeof id !== 'number' || !Number.isSafeInteger(id) || id < 0) return null
+	if (typeof reply !== 'object' || reply === null || Array.isArray(reply)) return null
+	const { ok, result, error } = reply as Record<string, unknown>
+	if (ok === true && 'result' in reply) return { id, reply: { ok: true, result } }
+	if (ok !== false || typeof error !== 'object' || error === null) return null
+	const { code, message, candidates } = error as Record<string, unknown>
+	if (typeof code !== 'string' || typeof message !== 'string') return null
+	if (candidates !== undefined && !Array.isArray(candidates)) return null
+	return {
+		id,
+		reply: {
+			ok: false,
+			error: candidates === undefined ? { code, message } : { code, message, candidates },
+		},
+	}
 }

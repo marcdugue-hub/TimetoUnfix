@@ -6,6 +6,7 @@ import { basename, dirname, join, resolve } from 'node:path'
 import {
 	app,
 	BrowserWindow,
+	clipboard,
 	dialog,
 	type IpcMainInvokeEvent,
 	ipcMain,
@@ -14,6 +15,7 @@ import {
 	shell,
 	type WebContents,
 } from 'electron'
+import type { AgentLive } from './agent-live'
 import { externalAddress } from './external'
 import { EXTENSION, withExportExtension, withExtension, writeAtomic } from './files'
 import { IMAGE_EXTENSIONS, readImages } from './images'
@@ -22,6 +24,8 @@ import {
 	CHANNELS,
 	isOwnPage,
 	MAX_FILE_BYTES,
+	parseAgentCopy,
+	parseAgentLiveSwitch,
 	parseExport,
 	parseExports,
 	parseFile,
@@ -64,6 +68,8 @@ export interface Shell {
 	 * `document-file`, "The host remembers the recent files").
 	 */
 	recordRecent(path: string): void
+	/** The live mode of the agents (change `agent-mcp`); absent in the render mode. */
+	agent?: AgentLive
 }
 
 const FILTERS = [{ name: 'TimeToUnfix', extensions: [EXTENSION.slice(1)] }]
@@ -526,6 +532,35 @@ export function registerIpc(shellState: Shell): void {
 		const result = parseRenderResult(raw)
 		if (!result) refuse()
 		shellState.renders.finish(event.sender, result)
+	})
+
+	// The live mode of the agents (change `agent-mcp`, design D6): from the page of the
+	// application only, with arguments of the expected kind.
+	const agentOf = (): AgentLive => shellState.agent ?? refuse()
+	handle(CHANNELS.agentLive, (_event, ...args) => {
+		if (args.length !== 0) refuse()
+		return agentOf().state()
+	})
+	handle(CHANNELS.setAgentLive, (_event, ...args) => {
+		const on = parseAgentLiveSwitch(args)
+		if (on === null) refuse()
+		return agentOf().setEnabled(on)
+	})
+	handle(CHANNELS.regenerateAgentToken, (_event, ...args) => {
+		if (args.length !== 0) refuse()
+		return agentOf().regenerate()
+	})
+	handle(CHANNELS.disconnectAgents, (_event, ...args) => {
+		if (args.length !== 0) refuse()
+		return agentOf().disconnect()
+	})
+	// The shell writes the clipboard: the page has no clipboard permission (design D6).
+	handle(CHANNELS.copyAgentText, (_event, ...args) => {
+		const what = parseAgentCopy(args)
+		if (what === null) refuse()
+		const text = agentOf().text(what)
+		if (text === null) refuse()
+		clipboard.writeText(text)
 	})
 
 	// Full screen for a presentation (change `presentation-mode`, design D11): the window of the
