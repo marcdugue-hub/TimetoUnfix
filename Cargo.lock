@@ -220,9 +220,11 @@ name = "board-server"
 version = "0.0.0"
 dependencies = [
  "axum",
+ "futures-util",
  "serde",
  "serde_json",
  "tokio",
+ "tokio-tungstenite",
  "toml",
 ]
 

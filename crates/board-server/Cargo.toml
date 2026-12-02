@@ -20,3 +20,8 @@ tokio = { version = "=1.54.1", features = ["rt-multi-thread", "macros", "net", "
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.154"
 toml = "=1.2.3"
+
+[dev-dependencies]
+# Real WebSocket clients for the tests of the relay (design D8).
+tokio-tungstenite = "=0.29.0"
+futures-util = "=0.3.34"
