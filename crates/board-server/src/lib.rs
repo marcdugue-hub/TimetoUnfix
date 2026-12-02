@@ -108,6 +108,7 @@ async fn participate(mut socket: WebSocket, name: String, hub: Arc<Hub>) {
             },
             incoming = socket.recv() => match incoming {
                 Some(Ok(Message::Close(_))) | Some(Err(_)) | None => break,
+                Some(Ok(Message::Text(text))) => receive(&board, &id, &text).await,
                 Some(Ok(_)) => {}
             },
         }
@@ -137,4 +138,34 @@ impl Config {
     pub fn parse(text: &str) -> Result<Config, String> {
         toml::from_str(text).map_err(|e| e.to_string())
     }
+}
+
+/// A message of a participant (design D4).
+#[derive(Deserialize)]
+#[serde(tag = "t", rename_all = "camelCase")]
+enum Incoming {
+    Ops { ops: Vec<serde_json::Map<String, Value>> },
+}
+
+/// Numbers the operations of a message and puts them in the queue of every participant of the
+/// board, under the lock of the board, so that every participant receives the same order (design
+/// D2).
+async fn receive(board: &Mutex<Board>, from: &str, text: &str) {
+    let Ok(Incoming::Ops { ops }) = serde_json::from_str::<Incoming>(text) else {
+        return;
+    };
+    let mut board = board.lock().await;
+    let mut numbered = Vec::with_capacity(ops.len());
+    for mut op in ops {
+        board.seq += 1;
+        op.insert("seq".to_owned(), Value::from(board.seq));
+        numbered.push(Value::Object(op));
+    }
+    let message: Utf8Bytes = json!({ "t": "ops", "from": from, "ops": numbered })
+        .to_string()
+        .into();
+    // A participant whose queue is full is dropped: its queue closes and its task ends.
+    board
+        .participants
+        .retain(|_, queue| queue.try_send(message.clone()).is_ok());
 }
