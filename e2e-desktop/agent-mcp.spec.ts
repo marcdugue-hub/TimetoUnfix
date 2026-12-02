@@ -10,6 +10,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { unzipSync } from 'fflate'
 import {
 	createShape,
+	dragShapeBy,
 	editingId,
 	PNG_SIGNATURE,
 	pngSize,
@@ -702,5 +703,108 @@ desktop.describe('The host adapter carries the live mode', () => {
 		const pages = answer.json?.pages as { elements: { kind: string }[] }[]
 		expect(pages[0]?.elements.some((e) => e.kind.startsWith('base'))).toBe(true)
 		expect(s.problems).toEqual([])
+	})
+})
+
+/** The ids of the shapes of the document of a page. */
+async function ids(page: Page): Promise<string[]> {
+	return (await shapes(page)).map((shape) => shape.id).sort()
+}
+
+desktop.describe('A command of an agent is one undo step in its window', () => {
+	desktop("Desktop: undo removes the agent's Base in one step", async ({ start }) => {
+		const s = await start()
+		const agent = await agentOf(s, await liveOn(s.page))
+		const answer = await agent.call('apply_commands', {
+			commands: [
+				{
+					op: 'create',
+					kind: 'base',
+					label: 'Acme',
+					children: [
+						{ kind: 'crewPlatform', label: 'Platform' },
+						{ kind: 'crewBar', label: 'Checkout' },
+					],
+				},
+			],
+		})
+		expect(answer.isError, JSON.stringify(answer.json)).toBe(false)
+		const created = (answer.json?.results as { created: string[] }[] | undefined)?.[0]?.created
+		expect(created?.length).toBe(3)
+		const drawn = await ids(s.page)
+		await undo(s.page)
+		expect(await ids(s.page)).toEqual([])
+		expect(await readHistory(s.page)).toEqual({ undo: 0, redo: 1 })
+		await redo(s.page)
+		expect(await ids(s.page)).toEqual(drawn)
+		expect(drawn).toEqual([...(created ?? [])].sort())
+	})
+
+	desktop("Desktop: the agent's commands and the user's gestures interleave", async ({ start }) => {
+		const s = await start()
+		const agent = await agentOf(s, await liveOn(s.page))
+		await createShape(s.page, 'postIt', { x: 300, y: 300 })
+		// A new Post-it opens its text: Escape ends the edit, as the user does.
+		await s.page.keyboard.press('Escape')
+		await expect.poll(() => editingId(s.page)).toBeNull()
+		const note = (await shapes(s.page)).find((shape) => shape.kind === 'postIt')
+		expect(note).toBeDefined()
+		const placed = { x: note?.x, y: note?.y }
+		const answer = await agent.call('apply_commands', { commands: [ACME] })
+		expect(answer.isError, JSON.stringify(answer.json)).toBe(false)
+		await dragShapeBy(s.page, note?.id ?? '', { x: 120, y: 0 })
+		const moved = (await shapes(s.page)).find((shape) => shape.id === note?.id)
+		expect(moved?.x).not.toBe(placed.x)
+		const noteAt = async () => {
+			const found = (await shapes(s.page)).find((shape) => shape.id === note?.id)
+			return found ? { x: found.x, y: found.y } : null
+		}
+		await undo(s.page)
+		expect(await noteAt()).toEqual(placed)
+		expect(await bases(s.page)).toBe(1)
+		await undo(s.page)
+		expect(await bases(s.page)).toBe(0)
+		expect(await noteAt()).toEqual(placed)
+		await undo(s.page)
+		expect(await noteAt()).toBeNull()
+		await redo(s.page)
+		expect(await noteAt()).toEqual(placed)
+		expect(await bases(s.page)).toBe(0)
+		await redo(s.page)
+		expect(await bases(s.page)).toBe(1)
+		expect(await noteAt()).toEqual(placed)
+		await redo(s.page)
+		expect(await noteAt()).toEqual({ x: moved?.x, y: moved?.y })
+	})
+
+	desktop('Desktop: a run of two commands is two steps', async ({ start }) => {
+		const s = await start()
+		const agent = await agentOf(s, await liveOn(s.page))
+		const answer = await agent.call('apply_commands', {
+			commands: [ACME, { op: 'create', kind: 'postIt', text: 'Later' }],
+		})
+		expect(answer.isError, JSON.stringify(answer.json)).toBe(false)
+		expect(await readHistory(s.page)).toEqual({ undo: 2, redo: 0 })
+		await undo(s.page)
+		const left = await shapes(s.page)
+		expect(left.filter((shape) => shape.kind === 'postIt').length).toBe(0)
+		expect(left.filter((shape) => shape.kind === 'base').length).toBe(1)
+	})
+
+	desktop("Desktop: an agent's command clears the redo stack", async ({ start }) => {
+		const s = await start()
+		const agent = await agentOf(s, await liveOn(s.page))
+		await createShape(s.page, 'postIt', { x: 300, y: 300 })
+		await s.page.keyboard.press('Escape')
+		await expect.poll(() => editingId(s.page)).toBeNull()
+		await undo(s.page)
+		expect(await readHistory(s.page)).toEqual({ undo: 0, redo: 1 })
+		const answer = await agent.call('apply_commands', { commands: [ACME] })
+		expect(answer.isError, JSON.stringify(answer.json)).toBe(false)
+		expect(await readHistory(s.page)).toEqual({ undo: 1, redo: 0 })
+		await redo(s.page)
+		const all = await shapes(s.page)
+		expect(all.filter((shape) => shape.kind === 'postIt').length).toBe(0)
+		expect(all.filter((shape) => shape.kind === 'base').length).toBe(1)
 	})
 })
