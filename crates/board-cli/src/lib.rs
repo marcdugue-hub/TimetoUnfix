@@ -895,22 +895,41 @@ const CARD_REFUSED: &str = "ttufx cannot place an official card in this version:
 /// absolute path as given) and rewritten as the `{name, data}` of the language, so that its bytes
 /// go through the shared step of the page. The name is the file name by default.
 fn prepare_elements(command: &mut Value, folder: &Path) -> Result<(), CommandError> {
+    prepare_command(command, folder, true)
+}
+
+/// Prepares the elements of a command of the live mode (change `agent-mcp`, design D8): images by
+/// path are read as for `ttufx apply`, and official cards are left to the page, which resolves
+/// them.
+pub(crate) fn prepare_live_command(command: &mut Value, folder: &Path) -> Result<(), CommandError> {
+    prepare_command(command, folder, false)
+}
+
+fn prepare_command(
+    command: &mut Value,
+    folder: &Path,
+    refuse_cards: bool,
+) -> Result<(), CommandError> {
     match command.get("op").and_then(Value::as_str) {
-        Some("create") => prepare_element(command, "", folder),
+        Some("create") => prepare_element(command, "", folder, refuse_cards),
         Some("createMany") => match command.get_mut("items").and_then(Value::as_array_mut) {
-            Some(items) => items
-                .iter_mut()
-                .enumerate()
-                .try_for_each(|(k, item)| prepare_element(item, &format!("/items/{k}"), folder)),
+            Some(items) => items.iter_mut().enumerate().try_for_each(|(k, item)| {
+                prepare_element(item, &format!("/items/{k}"), folder, refuse_cards)
+            }),
             None => Ok(()),
         },
         _ => Ok(()),
     }
 }
 
-fn prepare_element(element: &mut Value, pointer: &str, folder: &Path) -> Result<(), CommandError> {
+fn prepare_element(
+    element: &mut Value,
+    pointer: &str,
+    folder: &Path,
+    refuse_cards: bool,
+) -> Result<(), CommandError> {
     // Official cards are refused in this version (design D8).
-    if element.get("card").is_some() {
+    if refuse_cards && element.get("card").is_some() {
         return Err(CommandError::new(
             ErrorCode::UnsupportedKind,
             CARD_REFUSED,
@@ -943,7 +962,12 @@ fn prepare_element(element: &mut Value, pointer: &str, folder: &Path) -> Result<
     }
     if let Some(children) = element.get_mut("children").and_then(Value::as_array_mut) {
         for (i, child) in children.iter_mut().enumerate() {
-            prepare_element(child, &format!("{pointer}/children/{i}"), folder)?;
+            prepare_element(
+                child,
+                &format!("{pointer}/children/{i}"),
+                folder,
+                refuse_cards,
+            )?;
         }
     }
     Ok(())
