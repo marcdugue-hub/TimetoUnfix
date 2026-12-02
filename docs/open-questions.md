@@ -20,6 +20,7 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 | Export | Selection, frame and PDF (SVG and PNG of the whole canvas are built: decision 0054) |
 | Internationalization | fr and en UI, unFIX terms untranslated |
 | Desktop shell | Electron (decided, 0017), native Open, Save and Save As in place and menus in fr and en (0018); packaging by electron-builder, unsigned (0019); open: signing, auto-update, file association |
+| Online | Online, multi-user web application for live workshops beside the desktop app (decided, 0101); specified by the changes of the batch 2026-12-02 (epic #227) |
 
 ## To decide in exploration
 
@@ -241,3 +242,27 @@ The UI batch 2026-11-05 (epic #153, 27 changes in six blocks) settles the follow
 - **Text**: vertical alignment, strikethrough and links, paste of HTML and Markdown keeps what Markdown can express, tables flattened (`text-vertical-align`, `text-marks`, `paste-markdown`).
 - **Interface**: palette order (Bases and Turfs, Crews, Forums, Avatars, Annotations, facilitation tools, Shapes), Help in the file bar, behavior settings in one unfolding button, the language in the View menu and the Properties dialog, English by default, a Strongly Aligned Base in a blank window (`palette-order`, `top-bar-tidy`, `language-menu`, `new-document-defaults`).
 - **Still deferred**: avatar photos and team management, role attributes and participation levels, League and Crowd, numbered and nested lists, signing and auto-update, the lasso rework.
+
+## Answered by the online batch plan (owner, 2026-12-02)
+
+The batch `Batch 2026-12-02 (online)` (epic #227, issue #231) settles the following; the record is `docs/decisions/0101-online-mode.md`.
+
+- **Online or not**: TimeToUnfix becomes also an online, multi-user web application for live workshops, beside the desktop app, on one engine; Electron does not open online documents in this batch (0101).
+- **Conflict model**: a Rust server orders, validates, relays and persists per-shape operations, last writer wins per shape, a selection lock on a text being edited; no CRDT, no editor on the server (0101).
+- **Participant target**: live, facilitated workshops, up to 20 participants on one board (0101).
+- **Offline**: no offline editing online; the board turns read-only with a "reconnecting" banner (0101).
+- **Roles**: owners (several per document, equal rights), guests by link with a name only, readers by link, read-only; no editor role; undo touches only one's own gestures (0101).
+- **Authentication**: owners only, OpenID Connect with Google and Microsoft, a whitelist in the server's configuration file; no Apple sign-in, no e-mail and password (0101).
+- **Browsers and Safari**: Chromium main target, a smoke suite on Firefox and WebKit (Safari); the web build becomes a deliverable (0101, amending 0017).
+- **Devices**: phones join and follow; tablets also do basic editing by touch (0101).
+- **Hosting**: the owner's VPS, Docker Compose behind Caddy, `timetounfix.lesensdelia.fr` with `ttufx.lesensdelia.fr` redirecting to it, the server container capped at 2 vCPU and 2 GB; compute in the browsers, every limit in the server's configuration file (0101).
+
+## Opened by the online batch
+
+To be answered by the later changes of the batch or by the owner.
+
+- What limits does the server's configuration file hold (documents per owner, size of a document and of an image, guests per board beyond 20), and with which default values?
+- How long are an online document, its images and its guest names kept, and what privacy notice do owners and guests see (guest names are personal data)?
+- How is a guest or reader link revoked or renewed?
+- How does a document move between the two products (a local `.ttufx` uploaded online, an online document saved as a `.ttufx`)?
+- Later: should Electron open online documents, should the MCP live mode work on online documents, and should Apple sign-in come?

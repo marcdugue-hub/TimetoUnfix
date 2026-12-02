@@ -17,7 +17,7 @@ This change is documentation only (design D1, `skip_specs: true`): it has no spe
 
 ## 4. Open questions
 
-- [ ] 4.1 Add the sections "Answered by the online batch plan (owner, 2026-12-02)" and "Opened by the online batch" at the end of `docs/open-questions.md` (design D5), and the Online row in the table of candidate capabilities. Verify: each answered item cites 0101, each opened item is phrased as a question with no answer; commit as `docs(open-questions): questions closed and opened by the online batch`
+- [x] 4.1 Add the sections "Answered by the online batch plan (owner, 2026-12-02)" and "Opened by the online batch" at the end of `docs/open-questions.md` (design D5), and the Online row in the table of candidate capabilities. Verify: each answered item cites 0101, each opened item is phrased as a question with no answer; commit as `docs(open-questions): questions closed and opened by the online batch`
 
 ## 5. Agent context
 
