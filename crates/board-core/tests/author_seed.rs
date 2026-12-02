@@ -53,3 +53,23 @@ fn a_seed_that_breaks_the_rule_is_ignored() {
     create(&mut e, "base", 1600.0, 400.0);
     assert_eq!(ids(&e), ["base-ab-0", "base-abcdefghijklmnop-1"]);
 }
+
+/// New ids carry the author seed of the session › A group and a page carry the author seed.
+#[test]
+fn a_group_and_a_page_carry_the_author_seed() {
+    let mut e = editor(vec![
+        shape("a", "postIt", None, (100.0, 100.0, 100.0, 100.0)),
+        shape("b", "postIt", None, (400.0, 100.0, 100.0, 100.0)),
+    ]);
+    seed(&mut e, Some("ab"));
+    click(&mut e, 150.0, 150.0);
+    shift_click(&mut e, 450.0, 150.0);
+    e.handle(Input::GroupUnits { t: 0.0 });
+    let groups: Vec<String> = e.document().groups.iter().map(|g| g.id.0.clone()).collect();
+    assert_eq!(groups.len(), 1);
+    assert!(groups[0].starts_with("group-ab-"), "{groups:?}");
+    create_page(&mut e, None);
+    let pages = page_list(&e);
+    assert_eq!(pages.len(), 2);
+    assert!(pages[1].starts_with("page-ab-"), "{pages:?}");
+}
