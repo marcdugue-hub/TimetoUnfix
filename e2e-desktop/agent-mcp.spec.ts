@@ -316,6 +316,9 @@ desktop.describe('Turning the live mode on gives a token and a configuration', (
 			await s.dialogs.answerSave(path)
 			await press(s.page, 'save')
 			await expect.poll(() => existsSync(path)).toBe(true)
+			// The file appears (renamed into place, whole) before the page reports the document saved:
+			// quitting a window still marked modified asks Save / Don't Save, which nobody answers here.
+			await expect.poll(() => titleOf(s.app, s.page)).toBe('plan.ttufx - TimeToUnfix')
 			const bytes = new Uint8Array(await readFile(path))
 			await s.app.close()
 			const again = await start({ userData: s.userData })
