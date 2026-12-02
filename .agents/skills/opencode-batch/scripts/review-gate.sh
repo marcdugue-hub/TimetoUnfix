@@ -21,7 +21,7 @@ python3 - "$change" <<'PY'
 import re,glob,sys
 change=sys.argv[1]
 txt=""
-for f in glob.glob("e2e/**/*.ts",recursive=True)+glob.glob("e2e-desktop/*.ts")+glob.glob("e2e-packaged/*.ts")+glob.glob("src/**/*.test.ts",recursive=True)+glob.glob("electron/*.test.ts")+glob.glob("crates/**/*.rs",recursive=True): txt+=open(f).read()
+for f in glob.glob("e2e/**/*.ts",recursive=True)+glob.glob("e2e-desktop/*.ts")+glob.glob("e2e-packaged/*.ts")+glob.glob("src/**/*.test.ts",recursive=True)+glob.glob("electron/*.test.ts")+glob.glob("scripts/**/*.test.ts",recursive=True)+glob.glob("crates/**/*.rs",recursive=True): txt+=open(f).read()
 # A Rust test names its scenario in a doc comment that may wrap: join the continuation lines.
 txt+=re.sub(r"\n\s*///\s*"," ",txt)
 tot=0;missing=[]

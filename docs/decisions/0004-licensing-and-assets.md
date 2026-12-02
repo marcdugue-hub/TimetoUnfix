@@ -1,6 +1,6 @@
 # 0004 - Licensing and visual assets
 
-**Status**: Accepted (2026-10-11); amended (2026-10-19): code license chosen; amended (2026-10-26): the official cards may be bundled, see 0027
+**Status**: Accepted (2026-10-11); amended (2026-10-19): code license chosen; amended (2026-10-26): the official cards may be bundled, see 0027; amended (2026-12-02): the repository is public, see 0099
 
 ## Context
 

@@ -2,7 +2,7 @@
 	"name": "timetounfix",
 	"private": true,
 	"productName": "TimeToUnfix",
-	"version": "0.1.0",
+	"version": "1.0.0",
 	"description": "Desktop editor to draw unFIX organization diagrams on an infinite canvas.",
 	"author": {
 		"name": "Marc Dugué",
