@@ -67,3 +67,13 @@ Decision record `docs/decisions/0103-author-scoped-ids.md` (next free number) wi
 - [Online persistence (later change) restarts a board and its seed memory] → that change must keep the set of seeds given to a stored board, or make the seed draw check the stored ids; recorded in 0103 as a constraint for it.
 - [Longer ids in `document.json` and in agent outputs] → a few characters per id; acceptable.
 - [Ids in old and new forms coexist in one document] → ids are opaque everywhere (no code parses them, checked: no `split('-')` or prefix test on ids in `src/` or `crates/*/src`).
+
+## Apply notes (choices made during apply)
+
+- "A Base from the toolbar" in the e2e scenarios: the Base tile of the palette creates a Strongly Aligned Base, so its id is `baseStronglyAligned-ab-0`, the form `<kind>-<seed>-<n>` with that kind key; the cargo tests and the commands use the kind `base` and get `base-ab-0`.
+- "Two sessions never issue the same id" seeds the same document in two pages of one browser context (the test hook's fixture for "two windows of one file"), each with its own `authorSeed`.
+- "A seed that breaks the rule is ignored" feeds `setAuthorSeed` with `A-1` through the existing `replay` entry of the test hook: no new hook entry was needed.
+- The window opened by Open needed no change (task 3.6): the web host opens it at the address of the window that asked, query included, so it reads the same `authorSeed`; the desktop window has no test hook and draws its own seed.
+- The copy paths (paste and duplicate groups, the duplicated page) were moved to the seed by their own failing tests (tasks 3.1 to 3.4) rather than in task 1.4, so that each change had a red test first.
+- `issue_id_in` keeps its name (design D2 wanted it removed): the unit tests of `ids.rs` call the seedless functions, and a refactor leaves tests untouched; every function goes through the one `issue(doc, seed, stem)`.
+- Until task 5.4 the collab client gave its participant id (`p1`, a valid seed) to `SetAuthorSeed`, so that the online mode kept working between the tasks.

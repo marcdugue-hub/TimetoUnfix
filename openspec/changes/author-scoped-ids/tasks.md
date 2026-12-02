@@ -46,7 +46,7 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 6. Docs and the gate
 
-- [ ] 6.1 Write `docs/decisions/0103-author-scoped-ids.md` (supersedes D5 of 0102 for ids; the constraint on online persistence of design Risks) and its row in `docs/decisions/README.md`; check `agent/skill/timetounfix/` references and recipes for literal ids (`bash scripts/cargo.sh test -p board-cli --test recipes` green).
+- [x] 6.1 Write `docs/decisions/0103-author-scoped-ids.md` (supersedes D5 of 0102 for ids; the constraint on online persistence of design Risks) and its row in `docs/decisions/README.md`; check `agent/skill/timetounfix/` references and recipes for literal ids (`bash scripts/cargo.sh test -p board-cli --test recipes` green).
 - [ ] 6.2 Run the gate: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npm run test:e2e`, then `npm run build` and `npm run test:desktop` (touchy change); all green, parity fixtures not regenerated (`git status crates/board-core/tests/fixtures` clean).
 
 ## Workflow follow-up

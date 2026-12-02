@@ -10,7 +10,7 @@ How a file of commands for `ttufx apply` is shaped. This is a guide with example
 
 ## Naming elements
 
-An element is named by its id (`crewBar-5`, printed by `ttufx describe`) or by its label, compared without case. When two elements share a label, use a path of labels from the outside in: `"Retail/Checkout"`. Labels you choose are the easiest references: keep them unique.
+An element is named by its id (`crewBar-k3x9-5`, printed by `ttufx describe`; an older file may hold ids of the plain form `crewBar-5`) or by its label, compared without case. When two elements share a label, use a path of labels from the outside in: `"Retail/Checkout"`. Labels you choose are the easiest references: keep them unique.
 
 ## Creating
 
