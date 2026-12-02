@@ -228,5 +228,110 @@ async fn the_server_orders_two_boards_do_not_share_their_operations() {
     let mut on_b = joined(addr, "b").await;
     send_ops(&mut on_a, vec![put("s1", 0)]).await;
     assert_eq!(recv_seqs(&mut on_a, 1).await, [1]);
-    assert!(silent(&mut on_b).await, "board b received an operation of board a");
+    assert!(
+        silent(&mut on_b).await,
+        "board b received an operation of board a"
+    );
+}
+
+/// Sends a batch and waits for its echo, so that the board applied it.
+async fn apply(socket: &mut Socket, ops: Vec<Value>) {
+    let count = ops.len();
+    send_ops(socket, ops).await;
+    recv_seqs(socket, count).await;
+}
+
+/// The shapes a participant who joins `board` now receives, by id.
+async fn board_of(addr: SocketAddr, board: &str) -> Vec<Value> {
+    let mut late = join(addr, board).await;
+    let welcome = recv(&mut late).await;
+    let mut shapes = welcome["shapes"].as_array().expect("shapes").clone();
+    shapes.sort_by_key(|s| s["id"].as_str().unwrap_or_default().to_owned());
+    shapes
+}
+
+/// The last writer wins per shape › A later change of a shape replaces an earlier one
+#[tokio::test]
+async fn last_writer_a_later_change_of_a_shape_replaces_an_earlier_one() {
+    let addr = start(config()).await;
+    let mut first = joined(addr, "a").await;
+    let mut second = joined(addr, "a").await;
+    apply(&mut first, vec![put("s1", 0)]).await;
+    apply(&mut first, vec![put("s1", 10)]).await;
+    recv_seqs(&mut second, 2).await;
+    apply(
+        &mut second,
+        vec![json!({ "op": "put", "shape": { "id": "s1", "y": 7 } })],
+    )
+    .await;
+    assert_eq!(board_of(addr, "a").await, [json!({ "id": "s1", "y": 7 })]);
+}
+
+/// The last writer wins per shape › Changes of different shapes are both kept
+#[tokio::test]
+async fn last_writer_changes_of_different_shapes_are_both_kept() {
+    let addr = start(config()).await;
+    let mut first = joined(addr, "a").await;
+    let mut second = joined(addr, "a").await;
+    apply(&mut first, vec![put("s1", 0), put("s2", 0)]).await;
+    apply(&mut first, vec![put("s1", 1)]).await;
+    apply(&mut second, vec![put("s2", 2)]).await;
+    assert_eq!(
+        board_of(addr, "a").await,
+        [json!({ "id": "s1", "x": 1 }), json!({ "id": "s2", "x": 2 })]
+    );
+}
+
+/// The last writer wins per shape › A delete removes the shape
+#[tokio::test]
+async fn last_writer_a_delete_removes_the_shape() {
+    let addr = start(config()).await;
+    let mut first = joined(addr, "a").await;
+    let mut second = joined(addr, "a").await;
+    apply(&mut first, vec![put("s1", 0), put("s2", 0)]).await;
+    apply(&mut first, vec![put("s1", 4)]).await;
+    apply(&mut second, vec![delete("s1")]).await;
+    assert_eq!(board_of(addr, "a").await, [json!({ "id": "s2", "x": 0 })]);
+}
+
+/// The last writer wins per shape › A change after a delete brings the shape back
+#[tokio::test]
+async fn last_writer_a_change_after_a_delete_brings_the_shape_back() {
+    let addr = start(config()).await;
+    let mut first = joined(addr, "a").await;
+    let mut second = joined(addr, "a").await;
+    apply(&mut first, vec![put("s1", 0)]).await;
+    apply(&mut first, vec![delete("s1")]).await;
+    apply(&mut second, vec![put("s1", 9)]).await;
+    assert_eq!(board_of(addr, "a").await, [json!({ "id": "s1", "x": 9 })]);
+}
+
+/// A participant who joins receives the board › The server sends the board to a participant who
+/// joins
+#[tokio::test]
+async fn the_server_sends_the_board_to_a_participant_who_joins() {
+    let addr = start(config()).await;
+    let mut first = joined(addr, "a").await;
+    apply(
+        &mut first,
+        vec![
+            put("s1", 0),
+            put("s2", 0),
+            put("s3", 0),
+            delete("s3"),
+            put("s1", 3),
+        ],
+    )
+    .await;
+    let mut late = join(addr, "a").await;
+    let welcome = recv(&mut late).await;
+    assert_eq!(welcome["t"], "welcome");
+    assert_eq!(welcome["participant"], "p2");
+    assert_eq!(welcome["seq"], 5);
+    let mut shapes = welcome["shapes"].as_array().expect("shapes").clone();
+    shapes.sort_by_key(|s| s["id"].as_str().unwrap_or_default().to_owned());
+    assert_eq!(
+        shapes,
+        [json!({ "id": "s1", "x": 3 }), json!({ "id": "s2", "x": 0 })]
+    );
 }

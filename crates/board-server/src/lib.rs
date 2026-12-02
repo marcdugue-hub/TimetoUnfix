@@ -144,7 +144,9 @@ impl Config {
 #[derive(Deserialize)]
 #[serde(tag = "t", rename_all = "camelCase")]
 enum Incoming {
-    Ops { ops: Vec<serde_json::Map<String, Value>> },
+    Ops {
+        ops: Vec<serde_json::Map<String, Value>>,
+    },
 }
 
 /// Numbers the operations of a message and puts them in the queue of every participant of the
