@@ -194,3 +194,72 @@ impl Drop for Mcp {
         let _ = self.child.wait();
     }
 }
+
+/// What the stand-in of the app does after a request: write a line, or close the connection.
+#[cfg(unix)]
+pub enum Reply {
+    Line(Value),
+    Close,
+}
+
+/// A stand-in for the app on a Unix socket (design D10): it records every request with the
+/// number of its connection (from 0) and answers what `reply` says.
+#[cfg(unix)]
+pub struct StandIn {
+    pub path: std::path::PathBuf,
+    requests: Receiver<(usize, Value)>,
+}
+
+#[cfg(unix)]
+impl StandIn {
+    pub fn start(
+        path: std::path::PathBuf,
+        reply: impl Fn(usize, &Value) -> Vec<Reply> + Send + Sync + 'static,
+    ) -> Self {
+        use std::os::unix::net::UnixListener;
+        use std::sync::Arc;
+        let listener = UnixListener::bind(&path).expect("the stand-in listens");
+        let (send, requests) = channel();
+        let reply = Arc::new(reply);
+        std::thread::spawn(move || {
+            for (n, stream) in listener.incoming().enumerate() {
+                let Ok(stream) = stream else { break };
+                let send = send.clone();
+                let reply = Arc::clone(&reply);
+                std::thread::spawn(move || {
+                    let mut writer = stream.try_clone().expect("a writer");
+                    for line in BufReader::new(stream).lines() {
+                        let Ok(line) = line else { break };
+                        let request: Value = serde_json::from_str(&line).expect("a JSON request");
+                        let _ = send.send((n, request.clone()));
+                        for answer in reply(n, &request) {
+                            match answer {
+                                Reply::Line(value) => {
+                                    let _ = writeln!(writer, "{value}");
+                                    let _ = writer.flush();
+                                }
+                                Reply::Close => {
+                                    let _ = writer.shutdown(std::net::Shutdown::Both);
+                                    return;
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+        });
+        Self { path, requests }
+    }
+
+    /// The next request the stand-in received, with the number of its connection.
+    pub fn next(&self) -> (usize, Value) {
+        self.requests
+            .recv_timeout(TIMEOUT)
+            .expect("the stand-in received a request")
+    }
+
+    /// Every request received so far, without waiting.
+    pub fn received(&self) -> Vec<(usize, Value)> {
+        self.requests.try_iter().collect()
+    }
+}

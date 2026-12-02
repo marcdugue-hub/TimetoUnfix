@@ -139,6 +139,7 @@ fn text_content(text: &str, is_error: bool) -> Value {
 #[derive(Default)]
 struct Server {
     client: String,
+    live: crate::live::Live,
 }
 
 /// Serves the MCP protocol until the input ends; returns the exit code (0).
@@ -270,11 +271,7 @@ impl Server {
             "new" | "apply" | "describe" | "render" | "kinds" | "schema" => {
                 file_tool(name, &arguments)
             }
-            _ => text_content(
-                &json!({ "ok": false, "error": { "code": "notImplemented", "message": "not implemented yet" } })
-                    .to_string(),
-                true,
-            ),
+            _ => self.live.call(name, &arguments, &self.client),
         })
     }
 

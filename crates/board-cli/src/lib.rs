@@ -4,6 +4,7 @@
 
 mod app;
 pub mod clock;
+mod live;
 mod mcp;
 mod render;
 

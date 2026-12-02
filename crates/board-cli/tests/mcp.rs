@@ -322,3 +322,269 @@ fn file_tools_need_no_app_and_no_token() {
     assert!(!is_error, "{answer}");
     assert_eq!(answer["pages"][0]["name"], "Page 1", "{answer}");
 }
+
+/// The token of the live tests.
+const TOKEN: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+/// The live tools need the token and the running app › A live tool with no token says how to
+/// configure it
+#[test]
+fn a_live_tool_with_no_token_says_how_to_configure_it() {
+    let dir = TempDir::new("live-token");
+    let socket = dir.join("s.sock");
+    let socket = socket.to_str().expect("a path");
+    let mut mcp = Mcp::start(
+        dir.path(),
+        &[("TTUFX_TOKEN", None), ("TTUFX_SOCKET", Some(socket))],
+    );
+    mcp.initialize("test-agent");
+    let (is_error, answer) = mcp.call_json("list_windows", json!({}));
+    assert!(is_error, "{answer}");
+    assert_eq!(answer["error"]["code"], "liveModeNotConfigured", "{answer}");
+    let message = answer["error"]["message"].as_str().unwrap_or_default();
+    assert!(
+        message.contains("Allow agents to control TimeToUnfix") && message.contains("Agent skill"),
+        "{message}"
+    );
+}
+
+/// The live tools need the token and the running app › A live tool with no app says to open it
+#[test]
+fn a_live_tool_with_no_app_says_to_open_it() {
+    let dir = TempDir::new("live-noapp");
+    let socket = dir.join("s.sock");
+    let socket = socket.to_str().expect("a path");
+    let mut mcp = Mcp::start(
+        dir.path(),
+        &[("TTUFX_TOKEN", Some(TOKEN)), ("TTUFX_SOCKET", Some(socket))],
+    );
+    mcp.initialize("test-agent");
+    let (is_error, answer) = mcp.call_json(
+        "apply_commands",
+        json!({ "commands": [{ "op": "create", "kind": "base", "label": "Acme" }] }),
+    );
+    assert!(is_error, "{answer}");
+    assert_eq!(answer["error"]["code"], "appUnreachable", "{answer}");
+    let message = answer["error"]["message"].as_str().unwrap_or_default();
+    assert!(
+        message.contains("TimeToUnfix") && message.contains("Allow agents to control TimeToUnfix"),
+        "{message}"
+    );
+}
+
+#[cfg(unix)]
+mod live {
+    //! The client of the live tools against a stand-in of the app (design D10): not scenarios of
+    //! the spec, named for what they check.
+
+    use super::*;
+    use common::mcp::{Reply, StandIn};
+
+    /// A `ttufx mcp` with the test token and the socket of `stand_in`, initialized as
+    /// "test-agent".
+    fn agent(dir: &TempDir, stand_in: &StandIn) -> Mcp {
+        let socket = stand_in.path.to_str().expect("a path").to_owned();
+        let mut mcp = Mcp::start(
+            dir.path(),
+            &[
+                ("TTUFX_TOKEN", Some(TOKEN)),
+                ("TTUFX_SOCKET", Some(&socket)),
+            ],
+        );
+        mcp.initialize("test-agent");
+        mcp
+    }
+
+    fn answer(request: &Value, result: Value) -> Reply {
+        Reply::Line(json!({ "id": request["id"], "ok": true, "result": result }))
+    }
+
+    fn windows() -> Value {
+        json!({ "windows": [{ "id": "w1", "title": "plan.ttufx", "modified": false, "front": true }] })
+    }
+
+    #[test]
+    fn a_live_request_carries_the_token_the_client_and_the_method() {
+        let dir = TempDir::new("lv-req");
+        let stand_in = StandIn::start(dir.join("s.sock"), |_, r| vec![answer(r, windows())]);
+        let mut mcp = agent(&dir, &stand_in);
+        let (is_error, listed) = mcp.call_json("list_windows", json!({}));
+        assert!(!is_error, "{listed}");
+        assert_eq!(listed, windows());
+        let (_, request) = stand_in.next();
+        assert_eq!(request["token"], TOKEN, "{request}");
+        assert_eq!(request["client"], "test-agent", "{request}");
+        assert_eq!(request["method"], "listWindows", "{request}");
+        assert_eq!(request["params"], json!({}), "{request}");
+        assert!(request["id"].is_u64(), "{request}");
+        // describe_window and apply_commands name their window.
+        let (_, _) = mcp.call_json("describe_window", json!({ "window": "w1" }));
+        let (_, request) = stand_in.next();
+        assert_eq!(request["method"], "describe", "{request}");
+        assert_eq!(request["params"], json!({ "window": "w1" }), "{request}");
+    }
+
+    #[test]
+    fn an_answer_of_the_app_reaches_the_agent_unchanged() {
+        let dir = TempDir::new("lv-wrong");
+        let error = json!({
+            "code": "wrongToken",
+            "message": "The token is not the one of TimeToUnfix. Copy the configuration again from the Agent skill dialog (Live mode)."
+        });
+        let refused = error.clone();
+        let stand_in = StandIn::start(dir.join("s.sock"), move |_, r| {
+            vec![Reply::Line(
+                json!({ "id": r["id"], "ok": false, "error": refused }),
+            )]
+        });
+        let mut mcp = agent(&dir, &stand_in);
+        let (is_error, answer) = mcp.call_json("list_windows", json!({}));
+        assert!(is_error, "{answer}");
+        assert_eq!(answer, json!({ "ok": false, "error": error }));
+    }
+
+    #[test]
+    fn a_disconnected_event_makes_every_later_call_session_closed() {
+        let dir = TempDir::new("lv-disc");
+        let stand_in = StandIn::start(dir.join("s.sock"), |_, r| {
+            vec![
+                answer(r, windows()),
+                Reply::Line(json!({ "event": "closed", "reason": "disconnected" })),
+                Reply::Close,
+            ]
+        });
+        let mut mcp = agent(&dir, &stand_in);
+        let (is_error, _) = mcp.call_json("list_windows", json!({}));
+        assert!(!is_error);
+        for _ in 0..2 {
+            let (is_error, answer) = mcp.call_json("list_windows", json!({}));
+            assert!(is_error, "{answer}");
+            assert_eq!(answer["error"]["code"], "sessionClosed", "{answer}");
+            assert!(
+                answer["error"]["message"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .contains("disconnected"),
+                "{answer}"
+            );
+        }
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        let later = stand_in.received();
+        assert!(
+            later.iter().all(|(n, _)| *n == 0),
+            "ttufx connected again after a disconnection: {later:?}"
+        );
+    }
+
+    #[test]
+    fn a_closed_connection_is_opened_again_at_the_next_call() {
+        let dir = TempDir::new("lv-again");
+        let stand_in = StandIn::start(dir.join("s.sock"), |_, r| {
+            vec![answer(r, windows()), Reply::Close]
+        });
+        let mut mcp = agent(&dir, &stand_in);
+        for _ in 0..2 {
+            let (is_error, answer) = mcp.call_json("list_windows", json!({}));
+            assert!(!is_error, "{answer}");
+            assert_eq!(answer, windows());
+        }
+        let (first, _) = stand_in.next();
+        let (second, _) = stand_in.next();
+        assert_eq!(first, 0);
+        assert!(second > 0, "the second call used a new connection");
+    }
+
+    /// The description of a live document: two pages, the frame "Intro" on the first.
+    fn description() -> Value {
+        json!({
+            "document": {},
+            "pages": [
+                {
+                    "id": "page-0", "name": "Page 1", "current": false,
+                    "elements": [
+                        { "id": "frame-0", "kind": "frame", "family": "frame", "label": "Intro", "children": [] },
+                        { "id": "postIt-1", "kind": "postIt", "family": "note", "children": [] }
+                    ]
+                },
+                {
+                    "id": "page-1", "name": "Ideas", "current": true,
+                    "elements": [
+                        { "id": "postIt-2", "kind": "postIt", "family": "note", "children": [] }
+                    ]
+                }
+            ],
+            "warnings": []
+        })
+    }
+
+    #[test]
+    fn render_window_resolves_its_target_on_the_description() {
+        let dir = TempDir::new("lv-render");
+        let png = common::png(1, 1);
+        let data = common::base64(&png);
+        let stand_in = StandIn::start(dir.join("s.sock"), move |_, r| match r["method"].as_str() {
+            Some("describe") => vec![answer(r, description())],
+            Some("render") => vec![answer(r, json!({ "data": data, "width": 1, "height": 1 }))],
+            _ => vec![],
+        });
+        let mut mcp = agent(&dir, &stand_in);
+        let answer = mcp.call("render_window", json!({ "frame": "Intro", "scale": 1 }));
+        let result = &answer["result"];
+        assert_ne!(result["isError"], true, "{answer}");
+        let image = &result["content"][0];
+        assert_eq!(image["type"], "image", "{answer}");
+        assert_eq!(image["mimeType"], "image/png", "{answer}");
+        assert_eq!(
+            common::unbase64(image["data"].as_str().unwrap_or_default()),
+            png
+        );
+        let size: Value =
+            serde_json::from_str(result["content"][1]["text"].as_str().unwrap_or("null"))
+                .expect("the size is JSON");
+        assert_eq!(size, json!({ "width": 1, "height": 1 }));
+        let (_, describe) = stand_in.next();
+        assert_eq!(describe["method"], "describe", "{describe}");
+        let (_, render) = stand_in.next();
+        assert_eq!(render["method"], "render", "{render}");
+        assert_eq!(
+            render["params"]["target"],
+            json!({ "type": "frame", "frameId": "frame-0" }),
+            "{render}"
+        );
+        assert_eq!(render["params"]["scale"], 1, "{render}");
+        // No target: the current page; a page by its position or its name.
+        mcp.call("render_window", json!({}));
+        stand_in.next();
+        let (_, render) = stand_in.next();
+        assert_eq!(
+            render["params"]["target"],
+            json!({ "type": "page", "pageId": "page-1" })
+        );
+        mcp.call("render_window", json!({ "page": 1 }));
+        stand_in.next();
+        let (_, render) = stand_in.next();
+        assert_eq!(
+            render["params"]["target"],
+            json!({ "type": "page", "pageId": "page-0" })
+        );
+        // Unknown targets, with the names of the document.
+        let (is_error, answer) = mcp.call_json("render_window", json!({ "frame": "Outro" }));
+        assert!(is_error, "{answer}");
+        assert_eq!(answer["error"]["code"], "unknownFrame", "{answer}");
+        assert!(
+            answer["error"]["message"]
+                .as_str()
+                .unwrap_or_default()
+                .contains("Intro"),
+            "{answer}"
+        );
+        let (is_error, answer) = mcp.call_json("render_window", json!({ "page": "Nowhere" }));
+        assert!(is_error, "{answer}");
+        assert_eq!(answer["error"]["code"], "unknownPage", "{answer}");
+        let message = answer["error"]["message"].as_str().unwrap_or_default();
+        assert!(
+            message.contains("Page 1") && message.contains("Ideas"),
+            "{answer}"
+        );
+    }
+}
