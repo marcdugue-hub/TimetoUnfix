@@ -136,6 +136,7 @@ SmartScreen shows "Windows protected your PC". Choose More info, then Run anyway
 
 - AppImage: `chmod +x TimeToUnfix-<version>-linux-x86_64.AppImage`, then run it. On Ubuntu 24.04 an AppImage needs FUSE 2: `sudo apt install libfuse2t64`. Without FUSE, run it with `APPIMAGE_EXTRACT_AND_RUN=1 ./TimeToUnfix-<version>-linux-x86_64.AppImage`.
 - deb: `sudo apt install ./TimeToUnfix-<version>-linux-amd64.deb` installs the app in `/opt/TimeToUnfix` and adds it to the application menu.
+- Sandbox: an AppImage cannot carry the setuid sandbox helper of Chromium. Where the system also refuses unprivileged user namespaces (Ubuntu 23.10 and later), the AppImage and its `ttufx render` run **without the Chromium sandbox** (decision 0100). The deb keeps the sandbox: prefer it on Debian and Ubuntu.
 
 ## Develop
 

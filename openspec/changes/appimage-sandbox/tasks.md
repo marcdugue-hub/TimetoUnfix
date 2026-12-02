@@ -5,5 +5,5 @@
 
 ## 2. Documentation and checks
 
-- [ ] 2.1 README (Linux install: the AppImage runs without the Chromium sandbox, the deb keeps it), decision `0100-appimage-sandbox.md` and its row.
+- [x] 2.1 README (Linux install: the AppImage runs without the Chromium sandbox, the deb keeps it), decision `0100-appimage-sandbox.md` and its row.
 - [ ] 2.2 `npm run lint`, `npm run test:unit`, then the Package workflow by hand on the branch: the Linux packaged smoke (with `The packaged command-line tool renders a page`) passes, and macOS and Windows are packaged and smoke-tested.
