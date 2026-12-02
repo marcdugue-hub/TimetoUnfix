@@ -41,8 +41,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 - [x] 5.1 Write the failing tests `A participant who joins receives the board › The server sends the board to a participant who joins` (now with the seed) and `› Two participants receive different seeds` in `crates/board-server/tests/relay.rs` (next to the existing welcome tests of `relay.rs`). Run `bash scripts/cargo.sh test -p board-server`; expected failure: the welcome has no `seed` member.
 - [x] 5.2 Implement it: the seed of the welcome, unique on the board, drawn from `std::hash::RandomState` (design D3). Verify with 5.1, green.
-- [ ] 5.3 Write the failing e2e test `Participants never issue the same shape id › A participant's shape carries its seed` in `e2e/live-sync.spec.ts` (two contexts; the id matches `base-<seed>-<n>` with the seed read from the welcome through the hook, and the second page holds that id), and re-run `› Two participants create a shape at the same time`. Run `npx playwright test e2e/live-sync.spec.ts --project=chromium`; expected failure: the id is `base-…` without the seed (the client still sends the participant id as a prefix, `SetIdPrefix` no longer exists, so no seed is given).
-- [ ] 5.4 Implement it: `protocol.ts` welcome gains `seed`; `client.ts` sends `setAuthorSeed` with it. Verify with 5.3 and the whole `e2e/live-sync.spec.ts`, green.
+- [x] 5.3 Write the failing e2e test `Participants never issue the same shape id › A participant's shape carries its seed` in `e2e/live-sync.spec.ts` (two contexts; the id matches `base-<seed>-<n>` with the seed read from the welcome through the hook, and the second page holds that id), and re-run `› Two participants create a shape at the same time`. Run `npx playwright test e2e/live-sync.spec.ts --project=chromium`; expected failure: the id is `base-…` without the seed (the client still sends the participant id as a prefix, `SetIdPrefix` no longer exists, so no seed is given).
+- [x] 5.4 Implement it: `protocol.ts` welcome gains `seed`; `client.ts` sends `setAuthorSeed` with it. Verify with 5.3 and the whole `e2e/live-sync.spec.ts`, green.
 
 ## 6. Docs and the gate
 

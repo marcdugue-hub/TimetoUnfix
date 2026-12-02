@@ -17,6 +17,6 @@ export interface OpsMessage {
 
 /** What the server sends. */
 export type ServerMessage =
-	| { t: 'welcome'; participant: string; seq: number; shapes: Shape[] }
+	| { t: 'welcome'; participant: string; seed: string; seq: number; shapes: Shape[] }
 	| { t: 'ops'; from: string; ops: NumberedOp[] }
 	| { t: 'error'; code: 'too-large' | 'board-full' | 'too-many-boards' | 'bad-message' }
