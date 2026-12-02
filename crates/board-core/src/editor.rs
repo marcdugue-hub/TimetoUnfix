@@ -809,6 +809,7 @@ impl Editor {
             Input::ContextPress { x, y, .. } => self.context_press(pt(x, y)),
             Input::Command { command, .. } => self.run_command(*command),
             Input::TextFitted { heights, .. } => self.text_fitted(&heights),
+            Input::RemoteShapes { .. } | Input::SetIdPrefix { .. } => todo!(),
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
         let delta = self.take_delta();
