@@ -24,6 +24,8 @@ export interface AgentSkillDialogProps {
 	 * and what the section asks the host. Absent where the host has no live mode.
 	 */
 	live?: AgentLiveSection
+	/** The agent badge opened the dialog: its Live mode section is scrolled into view. */
+	liveFirst?: boolean
 }
 
 /** The state of the live mode and the actions of its section. */
@@ -43,7 +45,14 @@ const FOCUSABLE = 'button, input, textarea'
  * buttons ask the host to install it, and Close (or Escape) closes the dialog. Nothing here
  * reaches the board, the history or the file.
  */
-export function AgentSkillDialog({ open, t, onInstall, onClose, live }: AgentSkillDialogProps) {
+export function AgentSkillDialog({
+	open,
+	t,
+	onInstall,
+	onClose,
+	live,
+	liveFirst,
+}: AgentSkillDialogProps) {
 	const dialog = useRef<HTMLDialogElement>(null)
 	const first = useRef<HTMLButtonElement>(null)
 	// The folder of the last install, shown in the status of the dialog.
@@ -71,10 +80,11 @@ export function AgentSkillDialog({ open, t, onInstall, onClose, live }: AgentSki
 		if (open && !element.open) {
 			element.showModal()
 			first.current?.focus()
+			if (liveFirst) element.querySelector('[data-testid="agent-live-section"]')?.scrollIntoView()
 		} else if (!open && element.open) {
 			element.close()
 		}
-	}, [open])
+	}, [open, liveFirst])
 
 	useEffect(() => {
 		const element = dialog.current

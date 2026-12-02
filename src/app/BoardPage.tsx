@@ -16,6 +16,7 @@ import type {
 import type { AgentLiveState, HostAdapter } from '../host'
 import { DEFAULT_LANGUAGE, type Key, type Language, translate } from '../i18n'
 import { AvatarToolbar } from './AvatarToolbar'
+import { AgentBadge } from './agent/AgentBadge'
 import { handleAgentRequest } from './agent/liveRequests'
 import { BadgeToolbar } from './BadgeToolbar'
 import { BaseToolbar } from './BaseToolbar'
@@ -387,15 +388,28 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	// The Agent skill command (change `agent-skill`, design D8): one dialog at a time; a text being
 	// typed ends first, as for the other buttons of the bar. Closing gives the focus back to the
 	// button.
+	// The agent badge opens the same dialog at its Live mode section, and takes the focus back
+	// (change `agent-mcp`, design D7).
+	const agentBadgeRef = useRef<HTMLButtonElement>(null)
+	const skillFromBadge = useRef(false)
 	const openSkill = useCallback(() => {
 		if (modalDialogOpen()) return
 		gateway.current?.endEdit()
 		setCardsOpen(false)
+		skillFromBadge.current = false
+		setSkillOpen(true)
+	}, [])
+	const openSkillFromBadge = useCallback(() => {
+		if (modalDialogOpen()) return
+		gateway.current?.endEdit()
+		setCardsOpen(false)
+		skillFromBadge.current = true
 		setSkillOpen(true)
 	}, [])
 	const closeSkill = useCallback(() => {
 		setSkillOpen(false)
-		requestAnimationFrame(() => agentSkillButtonRef.current?.focus())
+		const target = skillFromBadge.current ? agentBadgeRef : agentSkillButtonRef
+		requestAnimationFrame(() => (target.current ?? agentSkillButtonRef.current)?.focus())
 	}, [])
 
 	// The Properties command: one dialog at a time, filled with the properties of the document.
@@ -672,6 +686,16 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				presentationButtonRef={presentationButtonRef}
 				onAgentSkill={host.installSkill ? openSkill : undefined}
 				agentSkillButtonRef={agentSkillButtonRef}
+				agentBadge={
+					agentLive && host.installSkill ? (
+						<AgentBadge
+							ref={agentBadgeRef}
+							t={t}
+							sessions={agentLive.sessions}
+							onOpen={openSkillFromBadge}
+						/>
+					) : undefined
+				}
 			/>
 			{/* The board has its own area, to the right of the palette column: the text editor and its
 			    toolbar are placed in it, so that they follow the board and not the page. */}
@@ -932,6 +956,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					onInstall={(destination) => host.installSkill?.(destination) ?? Promise.resolve(null)}
 					onClose={closeSkill}
 					live={liveSection}
+					liveFirst={skillFromBadge.current}
 				/>
 			)}
 			<HelpDialog

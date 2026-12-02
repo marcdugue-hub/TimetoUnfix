@@ -1801,3 +1801,33 @@
 	justify-content: flex-end;
 	gap: 8px;
 }
+
+/* The agent badge of the top bar (change `agent-mcp`, design D7). */
+.agent-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 32px;
+	padding: 0 10px;
+	border: 1px solid #2f80ed;
+	border-radius: 16px;
+	background: #eaf2fd;
+	color: #1a4f99;
+	font: inherit;
+	font-size: 12px;
+	cursor: pointer;
+	pointer-events: auto;
+	white-space: nowrap;
+}
+
+.agent-badge:focus-visible {
+	outline: 2px solid #2f80ed;
+	outline-offset: 1px;
+}
+
+.agent-badge-dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: #27ae60;
+}

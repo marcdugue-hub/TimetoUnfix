@@ -47,6 +47,7 @@ export const en = {
 	'agentLive.config': 'Configuration',
 	'agentLive.copy': 'Copy',
 	'agentLive.regenerate': 'Regenerate',
+	'agentLive.connected': 'Agent connected',
 	'presentation.title': 'Presentation',
 	'presentation.close': 'Close',
 	'presentation.slides': 'Slides',
