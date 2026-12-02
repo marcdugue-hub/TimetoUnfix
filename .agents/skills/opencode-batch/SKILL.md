@@ -372,9 +372,26 @@ All of the above is `scripts/gate.sh [--desktop] [--pkg] "<spec files>"` (run it
     moved or it is not green), push, PR, `finish.sh` for #198**, then `agent-cli` #199 (`--pkg`: native crate
     `board-cli`; it must share or mirror `board_wasm::file::prepare_command_images`, the base64 image step). Owner's
     doubts of #198: the setDocument undo scenario names the transition (taken by setPresentation; the test uses the
-    frame ratio); setDocument does not grow the Post-its of a family whose size changes (D13 not followed). Lessons: run `gate.sh` with `run_in_background` AND `timeout: 7200000`; with the default 30 minutes
+    frame ratio); setDocument does not grow the Post-its of a family whose size changes (D13 not followed).
+    **Run of 2026-11-26 22:55 to 08:00 on 2026-11-27 (owner, watchdog cron at :07, :27, :47)**: `agent-commands-board`
+    #198 merged on its 18:45 gate (PR #221, 22:58; decision 0094). `agent-cli` #199 merged (PR #222, 2026-11-27 02:35;
+    decision 0095, next free 0096; new crates `board-cli` and `board-io`; apply 2 h 40, Red replay 17/17 with the
+    packaged one by hand; gate `--pkg` run with the branch's own `gate.sh`, which builds the CLI). `agent-render` #200
+    merged (PR #223, 05:30; decision 0096, next free 0097; apply 2 h 05, Red replay 9/9 with two desktop Reds by hand:
+    checkout, `build:core`, `cargo build -p board-cli`, `npx vite build`, `build:electron`, then the Playwright part of
+    the Red line). `agent-skill` #201: propose started 05:35. Lessons: run `gate.sh` with `run_in_background` AND `timeout: 7200000`; with the default 30 minutes
     it is killed during the e2e step. `review-gate.sh` now reads the Rust tests (doc comments `/// <Requirement> ›
     <Scenario>`) in its scenario check; it reported 74 false "missing" before.
+  - **Run of 2026-12-01 21:10 to 08:00 on 2026-12-02 (owner, watchdog cron at :07, :27, :47, stop job at 08:00)**: the
+    apply of `agent-skill` had been cut on 2026-11-27 after its first Red; resumed. `agent-skill` #201 merged (PR #224,
+    2026-12-02 00:40; decision 0097, next free 0098; Red replay 9/9; gate `--pkg` green with `TTUFX_PORT=5191`, port 5173
+    being held by another program). Lessons: an agent's tool call can hang with no process behind it (no transcript line
+    for an hour): `TaskStop`, then `SendMessage` resumes it. `tdd-check.sh` reports a VIOLATION when text sits between
+    the quoted command and `->` of a Red line; replay that Red by hand before calling it a violation. `agent-mcp` #202
+    merged (PR #225, 2026-12-02 03:30; decision 0098, next free 0099; apply 1 h 50, Red replay 14/14 with six desktop Reds
+    by hand; the gate caught a race in one new desktop test, fixed by the apply agent in a test commit, 4474ab1c).
+    **The batch is complete: 15 of 15 changes merged** (epic #203 closed). Full chromium e2e on `main` 627eac72: 4326
+    passed, 1 failed (the known Caveat test of this Mac). Watchdog crons deleted at 04:00.
   - At the very end remind the owner of the manual checks listed in the epic and run the full `npm run test:e2e` on `main`.
 
 To run another batch, create an epic and one issue per change (body = brief, ending with the
