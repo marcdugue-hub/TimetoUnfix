@@ -353,4 +353,55 @@ describe('Electron host', () => {
 			}
 		})
 	})
+
+	describe('The host adapter carries the live mode', () => {
+		type Live = {
+			agentLive?: () => Promise<unknown>
+			setAgentLive?: (on: boolean) => Promise<unknown>
+			onAgentRequest?: (handler: (request: unknown) => Promise<unknown>) => () => void
+		}
+		const hostOf = (api: TtufxApi): Live => electronHost(api) as unknown as Live
+		const STATE = { enabled: true, token: 'a'.repeat(64), config: '{}', sessions: ['test-agent'] }
+
+		function living(answer: unknown): TtufxApi {
+			return {
+				...fakeApi(),
+				agentLive: vi.fn(async () => answer),
+				setAgentLive: vi.fn(async () => answer),
+				regenerateAgentToken: vi.fn(async () => answer),
+				disconnectAgents: vi.fn(async () => answer),
+				copyAgentText: vi.fn(async () => undefined),
+				onAgentLive: vi.fn(() => () => undefined),
+				onAgentRequest: vi.fn(() => () => undefined),
+			} as TtufxApi
+		}
+
+		it('answers the state of the shell', async () => {
+			const host = hostOf(living(STATE))
+			expect(typeof host.agentLive).toBe('function')
+			expect(await host.agentLive?.()).toEqual(STATE)
+			expect(await host.setAgentLive?.(true)).toEqual(STATE)
+		})
+
+		it('refuses a state of the wrong shape', async () => {
+			for (const answer of [
+				undefined,
+				null,
+				{ enabled: 'yes', token: null, config: null, sessions: [] },
+				{ enabled: true, token: 3, config: null, sessions: [] },
+				{ enabled: true, token: null, config: null, sessions: 'x' },
+				{ enabled: true, token: null, config: null, sessions: [3] },
+			]) {
+				await expect(
+					hostOf(living(answer)).agentLive?.() ?? Promise.resolve('none'),
+					JSON.stringify(answer),
+				).rejects.toThrow()
+			}
+		})
+
+		it('has no live mode when the shell gives none', () => {
+			expect(hostOf(fakeApi()).agentLive).toBeUndefined()
+			expect(hostOf(fakeApi()).onAgentRequest).toBeUndefined()
+		})
+	})
 })

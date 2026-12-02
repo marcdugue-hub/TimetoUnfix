@@ -40,21 +40,28 @@ describe('A menu command with no key reaches the page through a typed command ch
 		expect(Object.isFrozen(fake.exposed)).toBe(true)
 		expect(typeof fake.exposed.onCommand).toBe('function')
 		expect(Object.keys(fake.exposed).sort()).toEqual([
+			'agentLive',
+			'copyAgentText',
+			'disconnectAgents',
 			'exportPdf',
 			'finishRender',
 			'initialFile',
 			'installSkill',
 			'newWindow',
+			'onAgentLive',
+			'onAgentRequest',
 			'onCommand',
 			'onFullScreenLeft',
 			'openExternal',
 			'openFile',
 			'openImages',
 			'openInNewWindow',
+			'regenerateAgentToken',
 			'renderJob',
 			'saveExport',
 			'saveExports',
 			'saveFile',
+			'setAgentLive',
 			'setDocumentLanguage',
 			'setDocumentModified',
 			'setDocumentTitle',
@@ -197,5 +204,75 @@ describe('The host adapter installs the agent skill', () => {
 			'folder',
 			'/tmp/elsewhere',
 		)
+	})
+})
+
+describe('The host adapter carries the live mode', () => {
+	beforeAll(async () => {
+		await import('./preload')
+	})
+
+	it('The preload exposes the live mode functions', async () => {
+		expect(Object.isFrozen(fake.exposed)).toBe(true)
+		const call = (name: string) => fake.exposed[name] as (...args: unknown[]) => Promise<unknown>
+		for (const name of [
+			'agentLive',
+			'setAgentLive',
+			'regenerateAgentToken',
+			'disconnectAgents',
+			'copyAgentText',
+			'onAgentLive',
+			'onAgentRequest',
+		]) {
+			expect(typeof fake.exposed[name], name).toBe('function')
+		}
+		// The calls go as they come: the shell checks the sender and the arguments.
+		await call('agentLive')()
+		expect(ipcRenderer.invoke).toHaveBeenLastCalledWith('ttufx:agent-live-state')
+		await call('setAgentLive')('yes')
+		expect(ipcRenderer.invoke).toHaveBeenLastCalledWith('ttufx:agent-live-set', 'yes')
+		await call('regenerateAgentToken')()
+		expect(ipcRenderer.invoke).toHaveBeenLastCalledWith('ttufx:agent-token-regenerate')
+		await call('disconnectAgents')()
+		expect(ipcRenderer.invoke).toHaveBeenLastCalledWith('ttufx:agent-disconnect')
+		await call('copyAgentText')('token')
+		expect(ipcRenderer.invoke).toHaveBeenLastCalledWith('ttufx:agent-copy', 'token')
+
+		// The state the shell pushes reaches the listener without the IPC event.
+		const onAgentLive = fake.exposed.onAgentLive as (listener: unknown) => () => void
+		let before = fake.on.length
+		const listener = vi.fn()
+		const remove = onAgentLive(listener)
+		const registered = fake.on[before]
+		expect(registered?.channel).toBe('ttufx:agent-live')
+		const state = { enabled: false, token: null, config: null, sessions: [] }
+		registered?.handler({ sender: { id: 1 } }, state)
+		expect(listener).toHaveBeenCalledExactlyOnceWith(state)
+		remove()
+		expect(
+			fake.removed.some(
+				(r) => r.channel === 'ttufx:agent-live' && r.handler === registered?.handler,
+			),
+		).toBe(true)
+
+		// A request of an agent: the handler gets the request, never the id, and its answer goes back
+		// with the id.
+		const onAgentRequest = fake.exposed.onAgentRequest as (handler: unknown) => () => void
+		before = fake.on.length
+		const answer = { ok: true, result: { results: [] } }
+		const handler = vi.fn(async () => answer)
+		onAgentRequest(handler)
+		const request = fake.on[before]
+		expect(request?.channel).toBe('ttufx:agent-request')
+		const asked = { method: 'apply', params: { commands: [] } }
+		request?.handler({ sender: { id: 1 } }, { id: 7, request: asked })
+		await vi.waitFor(() =>
+			expect(ipcRenderer.invoke).toHaveBeenLastCalledWith('ttufx:agent-reply', 7, answer),
+		)
+		expect(handler).toHaveBeenCalledExactlyOnceWith(asked)
+		// A handler that is not a function registers nothing.
+		const count = fake.on.length
+		expect(() => onAgentRequest('no')()).not.toThrow()
+		expect(fake.on.length).toBe(count)
 	})
 })

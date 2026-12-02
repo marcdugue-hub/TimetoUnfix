@@ -365,3 +365,23 @@ export function parseSkillDestination(args: unknown[]): SkillDestination | null 
 	const [destination] = args
 	return destination === 'claudeCode' || destination === 'folder' ? destination : null
 }
+
+/** What the copy of the live mode puts on the clipboard (change `agent-mcp`). */
+export type AgentCopy = 'token' | 'config'
+
+/** The answer of a page to a request of an agent (change `agent-mcp`, design D6). */
+export type AgentReply =
+	| { ok: true; result: unknown }
+	| { ok: false; error: { code: string; message: string; candidates?: unknown[] } }
+
+export function parseAgentLiveSwitch(_args: unknown[]): boolean | null {
+	throw new Error('not implemented')
+}
+
+export function parseAgentCopy(_args: unknown[]): AgentCopy | null {
+	throw new Error('not implemented')
+}
+
+export function parseAgentReply(_args: unknown[]): { id: number; reply: AgentReply } | null {
+	throw new Error('not implemented')
+}
