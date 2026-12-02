@@ -108,3 +108,22 @@ test('The changes of one participant appear for the others › A deleted shape d
 	await expect.poll(() => placesOf(second)).toEqual([])
 	await leave([first, second])
 })
+
+test('Participants never issue the same shape id › Two participants create a shape at the same time', async ({
+	browser,
+}, info) => {
+	const [first, second] = await openPair(browser, uniqueBoard(info.title))
+	// Both create before either receives the other's: the two gestures run at once, within one
+	// send interval.
+	const [a, b] = await Promise.all([
+		make(first, 'postIt', { x: 300, y: 300 }),
+		make(second, 'postIt', { x: 900, y: 300 }),
+	])
+	expect(a).not.toEqual(b)
+	for (const page of [first, second]) {
+		await expect
+			.poll(async () => (await placesOf(page)).map((s) => s.id).sort())
+			.toEqual([a, b].sort())
+	}
+	await leave([first, second])
+})
