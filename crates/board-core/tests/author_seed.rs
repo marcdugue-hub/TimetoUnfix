@@ -73,3 +73,51 @@ fn a_group_and_a_page_carry_the_author_seed() {
     assert_eq!(pages.len(), 2);
     assert!(pages[1].starts_with("page-ab-"), "{pages:?}");
 }
+
+/// New ids carry the author seed of the session › A drawn connector carries the author seed.
+#[test]
+fn a_drawn_connector_carries_the_author_seed() {
+    let mut e = editor_free(vec![
+        shape("A", "base", None, (100.0, 100.0, 200.0, 200.0)),
+        shape("B", "base", None, (600.0, 100.0, 200.0, 200.0)),
+    ]);
+    guides_off(&mut e);
+    seed(&mut e, Some("ab"));
+    click(&mut e, 200.0, 200.0);
+    assert_eq!(sel(&e), ["A"]);
+    // The right connection handle of A, dragged onto B.
+    let from = (314.0, 200.0);
+    let to = (700.0, 200.0);
+    e.handle(Input::PointerDown {
+        x: from.0,
+        y: from.1,
+        button: 0,
+        mods: mods(),
+        t: 0.0,
+    });
+    for i in 1..=10 {
+        let k = f64::from(i) / 10.0;
+        e.handle(Input::PointerMove {
+            x: from.0 + (to.0 - from.0) * k,
+            y: from.1,
+            mods: mods(),
+            t: 0.0,
+        });
+    }
+    e.handle(Input::PointerUp {
+        x: to.0,
+        y: to.1,
+        button: 0,
+        mods: mods(),
+        t: 0.0,
+    });
+    let connectors: Vec<String> = e
+        .document()
+        .shapes
+        .iter()
+        .filter(|s| s.kind.as_str() == "connector")
+        .map(|s| s.id.0.clone())
+        .collect();
+    assert_eq!(connectors.len(), 1, "{:?}", ids(&e));
+    assert!(connectors[0].starts_with("connector-ab-"), "{connectors:?}");
+}
