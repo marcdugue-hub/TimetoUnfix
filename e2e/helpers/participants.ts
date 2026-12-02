@@ -22,9 +22,14 @@ export function boardAddress(board: string): string {
  * Opens one page joined to `board` in a browser context of its own (a participant), and waits
  * until the server welcomed it.
  */
-export async function joinBoard(browser: Browser, board: string): Promise<Page> {
+export async function joinBoard(
+	browser: Browser,
+	board: string,
+	opts: { delayMs?: number } = {},
+): Promise<Page> {
 	const context = await browser.newContext()
 	const page = await context.newPage()
+	if (opts.delayMs) await delayBoard(page, opts.delayMs)
 	const frames: string[] = []
 	received.set(page, frames)
 	const welcomed = new Promise<void>((resolve) => {
@@ -48,10 +53,26 @@ export async function joinBoard(browser: Browser, board: string): Promise<Page> 
 }
 
 /** Opens two participants on one board, one after the other. */
-export async function openPair(browser: Browser, board: string): Promise<[Page, Page]> {
-	const first = await joinBoard(browser, board)
-	const second = await joinBoard(browser, board)
+export async function openPair(
+	browser: Browser,
+	board: string,
+	opts: { delayMs?: number } = {},
+): Promise<[Page, Page]> {
+	const first = await joinBoard(browser, board, opts)
+	const second = await joinBoard(browser, board, opts)
 	return [first, second]
+}
+
+/**
+ * Delays every frame between `page` and the board server by `delayMs` each way, in order: the
+ * network of a participant far from the server (about 50 ms each way between France and Canada).
+ */
+async function delayBoard(page: Page, delayMs: number): Promise<void> {
+	await page.routeWebSocket(/\/board\//, (socket) => {
+		const server = socket.connectToServer()
+		socket.onMessage((message) => setTimeout(() => server.send(message), delayMs))
+		server.onMessage((message) => setTimeout(() => socket.send(message), delayMs))
+	})
 }
 
 /** The shapes a participant's page holds, in paint order. */

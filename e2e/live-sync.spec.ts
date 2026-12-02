@@ -127,3 +127,27 @@ test('Participants never issue the same shape id › Two participants create a s
 	}
 	await leave([first, second])
 })
+
+test('A change in flight is not overwritten by an older one › Two participants moving one shape end in the same state', async ({
+	browser,
+}, info) => {
+	// Each participant 50 ms away from the server, so that the operations of the two drags cross.
+	const [first, second] = await openPair(browser, uniqueBoard(info.title), { delayMs: 50 })
+	const id = await make(first, 'postIt', { x: 400, y: 300 })
+	await pressEscape(first)
+	await expect.poll(async () => (await placesOf(second)).map((s) => s.id)).toEqual([id])
+	const start = await centerOf(first, id)
+	// Both drag the post-it at once, to different places, in many small steps.
+	await Promise.all([
+		dragShapeBy(first, id, { x: 400, y: 0 }, start, { steps: 40 }),
+		dragShapeBy(second, id, { x: 0, y: 300 }, start, { steps: 40 }),
+	])
+	const where = async (page: Page) => {
+		const s = await readShape(page, id)
+		return `${s.x},${s.y}`
+	}
+	// Once every operation is back (well after the last one), both pages show the same place.
+	await first.waitForTimeout(1000)
+	expect(await where(first)).toBe(await where(second))
+	await leave([first, second])
+})
