@@ -21,7 +21,7 @@ This change is documentation only (design D1, `skip_specs: true`): it has no spe
 
 ## 5. Agent context
 
-- [ ] 5.1 Update `AGENTS.md` (the Project bullet and one Layers line for `crates/board-server`, design D6) and the `context` of `openspec/config.yaml` (one sentence). Verify: `rg -n "not a deliverable|Safari is not supported" AGENTS.md openspec/config.yaml` finds nothing, `openspec validate online-pivot` passes (the config still parses), and AGENTS.md grew by at most two lines; commit as `docs(agents): the online product and the server crate to come`
+- [x] 5.1 Update `AGENTS.md` (the Project bullet and one Layers line for `crates/board-server`, design D6) and the `context` of `openspec/config.yaml` (one sentence). Verify: `rg -n "not a deliverable|Safari is not supported" AGENTS.md openspec/config.yaml` finds nothing, `openspec validate online-pivot` passes (the config still parses), and AGENTS.md grew by at most two lines; commit as `docs(agents): the online product and the server crate to come`
 
 ## 6. Gate
 
