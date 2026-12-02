@@ -104,6 +104,7 @@ import {
 } from '../text/size'
 import { textSpecFor } from '../text/spec'
 import { effectiveVerticalAlign } from '../text/valign'
+import { sessionSeed } from './authorSeed'
 import { badgeNumber } from './badge'
 import { boardOwnsClipboardEvent } from './clipboard-events'
 import { type ImageReason, type ImageRefusal, ImageUrls, sniffMime } from './image'
@@ -630,6 +631,11 @@ export class BoardGateway {
 		// (connector-label, design D7).
 		scene.setLabelPoint((connector) => connector_label_point(connector))
 		const gateway = new BoardGateway(board, kinds, stages, root, scene, host, layout)
+		// The session starts with its author seed, a recorded input (change `author-scoped-ids`,
+		// design D1, D3): the core draws nothing, the page does.
+		const search = typeof window === 'undefined' ? '' : window.location.search
+		const seed = sessionSeed(search, () => crypto.getRandomValues(new Uint8Array(4)))
+		if (seed !== null) gateway.send({ type: 'setAuthorSeed', seed, t: 0 })
 		// A face that arrives late invalidates every fit that used a fallback: the cache is
 		// cleared and the last state drawn again.
 		if (typeof document !== 'undefined' && document.fonts) {
