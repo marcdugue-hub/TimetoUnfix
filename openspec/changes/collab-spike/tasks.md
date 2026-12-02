@@ -15,8 +15,8 @@ Working rules for this change:
 
 ## 2. Server configuration (requirement "The server's limits come from its configuration file")
 
-- [ ] 2.1 Write the failing unit tests of the configuration reader: a file with every field, a file with none (the defaults of D7), an unknown field refused (`bash scripts/cargo.sh test -p board-server config`, expected failure: `todo!()` panic or wrong values)
-- [ ] 2.2 Implement the reader (`toml`, `serde`, defaults) and the `--config` argument; verify the command passes
+- [x] 2.1 Write the failing unit tests of the configuration reader: a file with every field, a file with none (the defaults of D7), an unknown field refused (`bash scripts/cargo.sh test -p board-server config`, expected failure: `todo!()` panic or wrong values)
+- [x] 2.2 Implement the reader (`toml`, `serde`, defaults) and the `--config` argument; verify the command passes
 
 ## 3. Joining and ordering (requirements "A participant who joins receives the board", "The server orders the operations of a board")
 
