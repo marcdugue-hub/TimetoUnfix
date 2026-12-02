@@ -143,3 +143,16 @@ None: no deployed server, no file format change. Rollback is reverting the branc
 ## Open Questions
 
 - Whether 20 Hz is the right send rhythm for drags: decided by the measures in 0102.
+
+## Apply notes (choices made during apply)
+
+- **Join tests split.** "The server sends the board to a participant who joins" needs operations and the shapes of the board; it was written with the last-writer-wins tests (task 4.1). Task 3.1 tested what the join alone does (the welcome of an empty board, one id per participant, the health route).
+- **Malformed operations.** A message is refused whole with `bad-message` when it does not parse or when one of its operations is not a `put` of a record with a string `id` or a `delete` of a string `id`. The size check reads the frame first: axum's own frame limit (64 MiB) still bounds what is read; a hard limit at the socket would close the connection instead of answering `too-large`.
+- **Welcome order.** The welcome lists the shapes in the order of the operation that created them (a `put` of a known id keeps its place), which is the paint order of their creation.
+- **Id prefix on shapes only.** `SetIdPrefix` prefixes shape ids (`issue_id_in`); group and page ids keep their plain form, since the spike synchronises neither. Every call site of the editor issues through the prefix.
+- **`TCP_NODELAY`.** Not in the design: the measure in the Linux container found a 40 ms delay per frame (Nagle with delayed ACKs). Fixed test first (`tune_connection`, decision 0102).
+- **The e2e server.** `e2e/live-sync/start-server.sh` writes the listening address of `TTUFX_SERVER_PORT` in front of `e2e/live-sync/board-server.toml` into a file of the temporary folder named by the port, builds and starts the debug binary. The welcome of a participant is awaited through Playwright's WebSocket frames, not through the e2e hook, which is unchanged.
+- **Remote applies through the gateway.** The client calls `send(input, false)`: not logged (the replay log is a local tool) and no measure in the same task; `SetIdPrefix` is sent the same way at the welcome. `BoardGateway.onDelta` is the one new gateway method.
+- **The Docker image ships `board-server.docker.toml`**, the defaults listening on `0.0.0.0:7171` (the example file listens on `127.0.0.1`).
+- **Measures.** `board-load` simulates the outgoing delay by sending each frame `--delay-ms` after the decision, and the incoming delay by counting each receipt that much later. `scripts/collab-measure.ts` runs the load in a container on the server's network (`crates/board-load/Dockerfile`), so that the port proxy of Docker Desktop is not measured.
+- **Browser scenarios that held before their test.** The client of task 9.3 passes every delta to the tracker, whose Vitest tests already demanded the last state, the delete and the in-flight rule, and the core test demanded the prefix: the e2e tests of 9.4, 9.6, 9.8 and 10.1 passed at their first run. Each was committed with `Red: n/a` and the uncommitted mutation that made it fail (sending only creations, no prefix, no in-flight drop, a recording remote apply, ignoring undo deltas). Tasks 9.5, 9.7, 9.9 and 10.2 had nothing left to implement.

@@ -55,16 +55,16 @@ Working rules for this change:
 - [x] 9.2 Write the failing e2e tests `A participant who joins receives the board › A participant who joins sees the shapes already there` and `The changes of one participant appear for the others › A created shape appears on the other page` (`npx playwright test e2e/live-sync.spec.ts --project=chromium -g "joins sees|created shape"`, expected failure: the second page shows no shape, timeout on the expected shape)
 - [x] 9.3 Implement `src/app/collab/client.ts` (join, seed from `welcome`, id prefix, outgoing deltas every 50 ms, incoming remote shapes) and its start from `main.tsx` when `?board=` is given, with the gateway methods it needs; verify 9.1 and 9.2 pass
 - [ ] 9.4 Write the failing e2e tests `The changes of one participant appear for the others › A moved shape moves on the other page` and `› A deleted shape disappears from the other page` (`npx playwright test e2e/live-sync.spec.ts --project=chromium -g "moved shape|deleted shape"`, expected failure: the second page keeps the old position, or keeps the shape)
-- [ ] 9.5 Implement what they need (moves and deletes in the outgoing operations); verify the command passes
+- [x] 9.5 Implement what they need (moves and deletes in the outgoing operations); verify the command passes
 - [ ] 9.6 Write the failing e2e test `Participants never issue the same shape id › Two participants create a shape at the same time` (both create before either receives; `npx playwright test e2e/live-sync.spec.ts --project=chromium -g "same time"`, expected failure: one post-it on each page, the same id twice)
-- [ ] 9.7 Implement it (`SetIdPrefix` sent at `welcome`, if 9.3 did not already); verify the command passes
+- [x] 9.7 Implement it (`SetIdPrefix` sent at `welcome`, if 9.3 did not already); verify the command passes
 - [ ] 9.8 Write the failing e2e test `A change in flight is not overwritten by an older one › Two participants moving one shape end in the same state` (`npx playwright test e2e/live-sync.spec.ts --project=chromium -g "end in the same state"`, expected failure: the two pages end with different positions)
-- [ ] 9.9 Implement it (the tracker of section 7 wired into the client); verify the command passes
+- [x] 9.9 Implement it (the tracker of section 7 wired into the client); verify the command passes
 
 ## 10. Undo and redo (requirement "A remote change is not an undoable step")
 
-- [ ] 10.1 Write the failing e2e tests `A remote change is not an undoable step › A received shape cannot be undone by the receiver` and `› Undo of an own gesture is sent to the others` (`npx playwright test e2e/live-sync.spec.ts --project=chromium -g "undone by the receiver|Undo of an own gesture"`, expected failure: the post-it disappears on the receiver's Undo, or the undo is not seen by the other page)
-- [ ] 10.2 Implement what they need (no history entry for remote applies, undo and redo deltas sent like any local delta); verify the command passes and `npx playwright test e2e/undo-redo.spec.ts --project=chromium` still passes
+- [x] 10.1 Write the failing e2e tests `A remote change is not an undoable step › A received shape cannot be undone by the receiver` and `› Undo of an own gesture is sent to the others` (`npx playwright test e2e/live-sync.spec.ts --project=chromium -g "undone by the receiver|Undo of an own gesture"`, expected failure: the post-it disappears on the receiver's Undo, or the undo is not seen by the other page)
+- [x] 10.2 Implement what they need (no history entry for remote applies, undo and redo deltas sent like any local delta); verify the command passes and `npx playwright test e2e/undo-redo.spec.ts --project=chromium` still passes
 
 ## 11. Load tool
 
@@ -79,7 +79,7 @@ Working rules for this change:
 
 ## 13. Decision record and docs
 
-- [ ] 13.1 Write `docs/decisions/0102-collaboration-spike.md`: the measures with their commands, the thresholds of D9, the go or no go, and the adjustments for the next changes (operation format: full records or patches; message size; send rhythm; persistence rhythm; validation; remote applies and the rules); add its row to `docs/decisions/README.md`; verify every number cites a command
-- [ ] 13.2 Update `AGENTS.md` (the two crates in Layers, the commands to run the server, the load tool and the measure) and `docs/open-questions.md` (questions the numbers raise); verify the commands listed run
+- [x] 13.1 Write `docs/decisions/0102-collaboration-spike.md`: the measures with their commands, the thresholds of D9, the go or no go, and the adjustments for the next changes (operation format: full records or patches; message size; send rhythm; persistence rhythm; validation; remote applies and the rules); add its row to `docs/decisions/README.md`; verify every number cites a command
+- [x] 13.2 Update `AGENTS.md` (the two crates in Layers, the commands to run the server, the load tool and the measure) and `docs/open-questions.md` (questions the numbers raise); verify the commands listed run
 - [ ] 13.3 Run the gate: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npx playwright test e2e/live-sync.spec.ts --project=chromium`, then the full `npm run test:e2e`; all pass
 - [ ] 13.4 Owner checkpoint: show the verdict and the numbers of 0102; if no go, the batch stops and the owner decides; record the owner's answer in 0102 before archiving
