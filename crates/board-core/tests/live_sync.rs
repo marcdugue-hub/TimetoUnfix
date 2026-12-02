@@ -35,7 +35,12 @@ fn remote_shapes_insert_a_new_record_on_top_of_the_paint_order() {
     let mut e = world();
     let d = remote(
         &mut e,
-        vec![shape("p1.post-it-4", "postIt", None, (900.0, 100.0, 120.0, 120.0))],
+        vec![shape(
+            "p1.post-it-4",
+            "postIt",
+            None,
+            (900.0, 100.0, 120.0, 120.0),
+        )],
         &[],
     );
     assert_eq!(ids(&e), ["A", "B", "m1", "p1.post-it-4"]);
@@ -71,7 +76,12 @@ fn remote_shapes_record_no_history_entry() {
     let mut e = world();
     remote(
         &mut e,
-        vec![shape("p1.post-it-4", "postIt", None, (900.0, 100.0, 120.0, 120.0))],
+        vec![shape(
+            "p1.post-it-4",
+            "postIt",
+            None,
+            (900.0, 100.0, 120.0, 120.0),
+        )],
         &["B"],
     );
     assert!(!e.can_undo());
