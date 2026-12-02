@@ -213,6 +213,10 @@ desktop.describe('The Agent skill dialog says what the skill is for', () => {
 		await expect(dialog.getByTestId('agent-skill-claude')).toHaveText('Install for Claude Code')
 		await expect(dialog.getByTestId('agent-skill-folder')).toHaveText('Copy to a folder…')
 		await expect(dialog.getByTestId('agent-skill-close')).toHaveText('Close')
+		// Below the buttons, the section "Live mode" (change `agent-mcp`).
+		const section = dialog.getByTestId('agent-live-section')
+		await expect(section).toBeVisible()
+		await expect(section).toContainText('Live mode')
 	})
 
 	desktop('Desktop: Escape closes the dialog', async ({ start }) => {

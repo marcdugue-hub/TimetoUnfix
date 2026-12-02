@@ -9,6 +9,9 @@ import {
 	MAX_FILE_BYTES,
 	MAX_TITLE_LENGTH,
 	MAX_URL_LENGTH,
+	parseAgentCopy,
+	parseAgentLiveSwitch,
+	parseAgentReply,
 	parseExport,
 	parseExports,
 	parseFile,
@@ -657,5 +660,59 @@ describe('parseSkillDestination', () => {
 
 	it('has a channel', () => {
 		expect((CHANNELS as Record<string, string>).installSkill).toBe('ttufx:install-skill')
+	})
+})
+
+describe('The host adapter carries the live mode', () => {
+	it('has its channels', () => {
+		const channels = CHANNELS as Record<string, string>
+		expect(channels.agentLive).toBe('ttufx:agent-live-state')
+		expect(channels.setAgentLive).toBe('ttufx:agent-live-set')
+		expect(channels.regenerateAgentToken).toBe('ttufx:agent-token-regenerate')
+		expect(channels.disconnectAgents).toBe('ttufx:agent-disconnect')
+		expect(channels.copyAgentText).toBe('ttufx:agent-copy')
+		expect(channels.agentLiveChanged).toBe('ttufx:agent-live')
+		expect(channels.agentRequest).toBe('ttufx:agent-request')
+		expect(channels.agentReply).toBe('ttufx:agent-reply')
+	})
+
+	it('A malformed live mode call is refused: the switch is one boolean', () => {
+		expect(parseAgentLiveSwitch([true])).toBe(true)
+		expect(parseAgentLiveSwitch([false])).toBe(false)
+		for (const args of [[], ['yes'], [1], [null], [true, true], [{ on: true }]]) {
+			expect(parseAgentLiveSwitch(args), JSON.stringify(args)).toBeNull()
+		}
+	})
+
+	it('A malformed live mode call is refused: the copy is the token or the configuration', () => {
+		expect(parseAgentCopy(['token'])).toBe('token')
+		expect(parseAgentCopy(['config'])).toBe('config')
+		for (const args of [[], ['secret'], ['Token'], [1], ['token', 'config']]) {
+			expect(parseAgentCopy(args), JSON.stringify(args)).toBeNull()
+		}
+	})
+
+	it('reads the answer of a page to a request', () => {
+		const ok = { ok: true, result: { results: [] } }
+		expect(parseAgentReply([3, ok])).toEqual({ id: 3, reply: ok })
+		const refused = {
+			ok: false,
+			error: { code: 'busy', message: 'A text is open.', candidates: [{ id: 'w1' }] },
+		}
+		expect(parseAgentReply([4, refused])).toEqual({ id: 4, reply: refused })
+		for (const args of [
+			[],
+			[3],
+			['3', ok],
+			[-1, ok],
+			[1.5, ok],
+			[3, { ok: 'yes' }],
+			[3, { ok: true }],
+			[3, { ok: false, error: { code: 3, message: 'x' } }],
+			[3, { ok: false, error: { code: 'x' } }],
+			[3, ok, 'extra'],
+		]) {
+			expect(parseAgentReply(args), JSON.stringify(args)).toBeNull()
+		}
 	})
 })

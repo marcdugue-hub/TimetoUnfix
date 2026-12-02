@@ -1,12 +1,20 @@
+import { existsSync } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { app, BrowserWindow, dialog, protocol, screen, session, type WebContents } from 'electron'
+import type { AgentRequest } from './agent'
+import { agentSocketPath } from './agent'
+import { AgentLive } from './agent-live'
+import { AgentRelay } from './agent-relay'
+import type { AgentAnswer } from './agent-server'
+import { AgentWindows } from './agent-windows'
 import { fileFromArgs, PendingOpens } from './arguments'
 import { CSP } from './csp'
 import { registerIpc } from './handlers'
 import { APP_ORIGIN, hookAllowed, startUrl } from './hook'
 import { applyDockIcon, windowIcon } from './icon'
-import { MAX_FILE_BYTES } from './ipc'
+import { CHANNELS, MAX_FILE_BYTES } from './ipc'
 import { keyFor } from './keys'
 import { LABELS, type MenuLabels, menuLanguage } from './labels'
 import { installMenu, type RecentMenu, refreshMenu } from './menu'
@@ -15,6 +23,7 @@ import { pushRecent, readRecent, withoutRecent, writeRecent } from './recent'
 import { type HandedFile, Tokens, Windows } from './registry'
 import { RenderJobs, renderArgument } from './render'
 import { runRender } from './render-main'
+import { skillPaths } from './skill'
 import { APP_TITLE, bringToFront, cascade, relayFullScreenLeft, titleFor } from './window'
 
 /** The build of the page (`npm run build`), next to the compiled shell: electron/dist/../../dist. */
@@ -186,6 +195,54 @@ async function quitAsking(): Promise<void> {
 
 const WINDOW_SIZE = { width: 1280, height: 800 }
 
+/** The requests of the agents relayed to the pages (change `agent-mcp`, design D4). */
+const agentRelay = new AgentRelay<WebContents>(CHANNELS.agentRequest)
+
+/**
+ * A request of an agent for a window: the window it names, else the front document window; the
+ * page answers it; the bytes of a render go back as base64.
+ */
+async function forwardToWindow(request: AgentRequest): Promise<AgentAnswer> {
+	const { window: wanted, ...params } = request.params as { window?: string } & Record<
+		string,
+		unknown
+	>
+	const win = wanted === undefined ? agentWindows.front() : agentWindows.byId(wanted)
+	if (!win) {
+		const candidates = agentWindows.list().map(({ id, title }) => ({ id, title }))
+		return wanted === undefined
+			? {
+					ok: false,
+					error: { code: 'noWindow', message: 'TimeToUnfix has no document window open.' },
+				}
+			: {
+					ok: false,
+					error: {
+						code: 'unknownWindow',
+						message: `No window has the id ${wanted}: list_windows gives the open windows.`,
+						candidates,
+					},
+				}
+	}
+	const answer = await agentRelay.send(win.webContents, { method: request.method, params })
+	if (answer.ok && request.method === 'render') {
+		const { bytes, width, height } = answer.result as {
+			bytes: Uint8Array
+			width: number
+			height: number
+		}
+		return { ok: true, result: { data: Buffer.from(bytes).toString('base64'), width, height } }
+	}
+	return answer
+}
+
+/** The document windows as the live mode names them (change `agent-mcp`, design D4). */
+const agentWindows = new AgentWindows<BrowserWindow>({
+	alive: (win) => !win.isDestroyed(),
+	title: (win) => win.getTitle(),
+	modified: (win) => windows.modifiedOf(win.webContents) === true,
+})
+
 /** The `icon` option of a window, or nothing where a window has no icon (macOS). */
 function iconOption(): { icon?: string } {
 	const icon = windowIcon(process.platform, app.isPackaged, process.resourcesPath, __dirname)
@@ -222,6 +279,8 @@ function openWindow(document?: HandedFile, path?: string): BrowserWindow {
 	})
 	// The creation order of the windows, which the quit walks (design D7).
 	windows.opened(win.webContents)
+	// The id the live mode gives the window for its life (change `agent-mcp`, design D4).
+	agentWindows.opened(win)
 	// The page's own <title> must not rename a window that is named for its file.
 	win.on('page-title-updated', (event) => event.preventDefault())
 	// A window that leaves full screen tells its page, which ends a running presentation.
@@ -404,11 +463,42 @@ if (renderRequest !== undefined) {
 		// between two windows of two documents rebuilds it; a language change does too, from its
 		// handler (see `handlers.ts`). The event names the window it is about, which is the window the
 		// menu is for — no second query can disagree with it.
-		app.on('browser-window-focus', (_event, win) => refreshMenu(win))
+		app.on('browser-window-focus', (_event, win) => {
+			agentWindows.focused(win)
+			refreshMenu(win)
+		})
 		// A click on the Dock icon with no window opens a blank one (macOS, design D7).
 		app.on('activate', () => {
 			if (BrowserWindow.getAllWindows().length === 0) openWindow()
 		})
+		// The live mode of the agents (change `agent-mcp`): its preference in the user data folder,
+		// its state pushed to every window.
+		const userData = app.getPath('userData')
+		const agent = new AgentLive({
+			accessPath: join(userData, 'agent-access.json'),
+			socketPath: agentSocketPath(userData, process.platform, tmpdir()),
+			ttufx: skillPaths({
+				packaged: app.isPackaged,
+				resourcesPath: process.resourcesPath,
+				execPath: process.execPath,
+				checkout: resolve(__dirname, '..', '..'),
+				platform: process.platform,
+				arch: process.arch,
+				exists: existsSync,
+			}).ttufx,
+			broadcast: (state) => {
+				for (const win of BrowserWindow.getAllWindows()) {
+					if (!win.isDestroyed()) win.webContents.send(CHANNELS.agentLiveChanged, state)
+				}
+			},
+			platform: process.platform,
+			listWindows: () => ({ ok: true, result: { windows: agentWindows.list() } }),
+			forward: (request) => forwardToWindow(request),
+		})
+		app.on('will-quit', () => {
+			void agent.close()
+		})
+		await agent.load()
 		registerIpc({
 			windows,
 			tokens,
@@ -417,6 +507,8 @@ if (renderRequest !== undefined) {
 			nameWindow,
 			refreshMenu,
 			recordRecent,
+			agent,
+			agentReply: (sender, id, reply) => agentRelay.reply(sender, id, reply),
 		})
 		serveApp()
 		ready = true

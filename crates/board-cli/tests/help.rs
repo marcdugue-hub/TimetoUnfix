@@ -33,6 +33,11 @@ fn the_help_lists_the_subcommands_and_the_exit_codes() {
             "{args:?}: no note on a file open in the app: {}",
             out.stdout
         );
+        assert!(
+            out.stdout.contains("ttufx mcp") && out.stdout.contains("live"),
+            "{args:?}: no note on ttufx mcp driving the open app live: {}",
+            out.stdout
+        );
     }
     // `--help` after a subcommand prints its usage.
     let out = run(&["apply", "--help"], None);
@@ -72,5 +77,48 @@ fn an_unknown_option_is_a_usage_error() {
     assert_eq!(out.code, 2, "{out:?}");
     assert!(out.stderr.contains("--force"), "{out:?}");
     assert!(out.stderr.contains("ttufx new <file>"), "{out:?}");
+    assert!(dir.names().is_empty(), "files created: {:?}", dir.names());
+}
+
+/// The command line offers its subcommands and its help › The help of mcp names the live mode
+#[test]
+fn the_help_of_mcp_names_the_live_mode() {
+    let out = run(&["mcp", "--help"], None);
+    assert_eq!(out.code, 0, "{out:?}");
+    assert!(out.stdout.contains("ttufx mcp"), "{out:?}");
+    for word in [
+        "new",
+        "apply",
+        "describe",
+        "render",
+        "kinds",
+        "schema",
+        "list_windows",
+        "apply_commands",
+        "describe_window",
+        "render_window",
+        "TTUFX_TOKEN",
+        "TTUFX_SOCKET",
+        "Allow agents to control TimeToUnfix",
+    ] {
+        assert!(
+            out.stdout.contains(word),
+            "the usage of mcp does not name `{word}`: {}",
+            out.stdout
+        );
+    }
+}
+
+/// The command line offers its subcommands and its help › Mcp takes no argument
+#[test]
+fn mcp_takes_no_argument() {
+    let dir = TempDir::new("mcp-argument");
+    let out = run_in(dir.path(), &["mcp", "plan.ttufx"], None);
+    assert_eq!(out.code, 2, "{out:?}");
+    assert!(out.stderr.contains("ttufx mcp"), "{out:?}");
+    assert!(
+        out.stderr.contains("TTUFX_TOKEN"),
+        "the usage of mcp: {out:?}"
+    );
     assert!(dir.names().is_empty(), "files created: {:?}", dir.names());
 }

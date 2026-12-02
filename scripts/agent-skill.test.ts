@@ -83,7 +83,36 @@ describe('The skill is a folder of the repository', () => {
 		const calling = section(text, 'Calling ttufx')
 		expect(calling).toContain('ttufx render')
 		const live = section(text, 'Live mode')
-		expect(live).toMatch(/not available yet/i)
+		expect(live).toContain('ttufx mcp')
+		expect(live).not.toMatch(/not available/i)
+	})
+})
+
+describe('The skill teaches the live mode', () => {
+	it('The live mode section gives both configurations', () => {
+		const live = section(skillText(), 'Live mode')
+		for (const word of [
+			'Allow agents to control TimeToUnfix',
+			'ttufx mcp',
+			'TTUFX_TOKEN',
+			'TTUFX_SOCKET',
+			'Claude Code',
+			'opencode',
+			'.mcp.json',
+			'opencode.json',
+		]) {
+			expect(live, word).toContain(word)
+		}
+		// Claude Code: a .mcp.json entry; opencode: an mcp entry of type local. Both run {{TTUFX}} mcp.
+		expect(live).toMatch(/"command":\s*"\{\{TTUFX\}\}",\s*"args":\s*\["mcp"\]/)
+		expect(live).toMatch(/"type":\s*"local",\s*"command":\s*\["\{\{TTUFX\}\}",\s*"mcp"\]/)
+		// A placeholder for the token that says to paste it from the app.
+		expect(live).toMatch(/<paste the token[^>]*>/)
+		// When to prefer each mode.
+		expect(live).toMatch(/prefer the live mode/i)
+		expect(live).toMatch(/prefer the file mode/i)
+		expect(live).toMatch(/undo/i)
+		expect(live).toMatch(/closed/i)
 	})
 })
 

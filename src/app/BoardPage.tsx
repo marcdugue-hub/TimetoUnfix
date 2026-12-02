@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type {
 	DocumentColor,
@@ -13,9 +13,11 @@ import type {
 	TextFamily,
 	TextSizes,
 } from '../core-pkg/board'
-import type { HostAdapter } from '../host'
+import type { AgentLiveState, HostAdapter } from '../host'
 import { DEFAULT_LANGUAGE, type Key, type Language, translate } from '../i18n'
 import { AvatarToolbar } from './AvatarToolbar'
+import { AgentBadge } from './agent/AgentBadge'
+import { handleAgentRequest } from './agent/liveRequests'
 import { BadgeToolbar } from './BadgeToolbar'
 import { BaseToolbar } from './BaseToolbar'
 import {
@@ -130,6 +132,43 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	// the gateway, the document or the history.
 	const [helpOpen, setHelpOpen] = useState(false)
 	const [skillOpen, setSkillOpen] = useState(false)
+	// The live mode of the agents (change `agent-mcp`, design D7): the state the shell pushes, shown
+	// by the Agent skill dialog. Never in the document or the history.
+	const [agentLive, setAgentLive] = useState<AgentLiveState | null>(null)
+	useEffect(() => {
+		if (!host.agentLive) return
+		let alive = true
+		host.agentLive().then(
+			(state) => {
+				if (alive) setAgentLive(state)
+			},
+			() => undefined,
+		)
+		const stop = host.onAgentLive?.((state) => setAgentLive(state))
+		return () => {
+			alive = false
+			stop?.()
+		}
+	}, [host])
+	const liveSection = useMemo(() => {
+		if (!agentLive) return undefined
+		const follow = (answer: Promise<AgentLiveState> | undefined) => {
+			answer?.then(setAgentLive, () => undefined)
+		}
+		return {
+			state: agentLive,
+			setEnabled: (enabled: boolean) => {
+				// The switch follows the click at once; the shell's answer brings the token.
+				setAgentLive((state) => (state ? { ...state, enabled } : state))
+				follow(host.setAgentLive?.(enabled))
+			},
+			regenerate: () => follow(host.regenerateAgentToken?.()),
+			disconnect: () => follow(host.disconnectAgents?.()),
+			copy: (what: 'token' | 'config') => {
+				void host.copyAgentText?.(what).catch(() => undefined)
+			},
+		}
+	}, [agentLive, host])
 	// The cards dialog (spec `unfix-cards`): page state like the Help dialog.
 	const cardsButtonRef = useRef<HTMLButtonElement>(null)
 	const [cardsOpen, setCardsOpen] = useState(false)
@@ -350,15 +389,28 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	// The Agent skill command (change `agent-skill`, design D8): one dialog at a time; a text being
 	// typed ends first, as for the other buttons of the bar. Closing gives the focus back to the
 	// button.
+	// The agent badge opens the same dialog at its Live mode section, and takes the focus back
+	// (change `agent-mcp`, design D7).
+	const agentBadgeRef = useRef<HTMLButtonElement>(null)
+	const skillFromBadge = useRef(false)
 	const openSkill = useCallback(() => {
 		if (modalDialogOpen()) return
 		gateway.current?.endEdit()
 		setCardsOpen(false)
+		skillFromBadge.current = false
+		setSkillOpen(true)
+	}, [])
+	const openSkillFromBadge = useCallback(() => {
+		if (modalDialogOpen()) return
+		gateway.current?.endEdit()
+		setCardsOpen(false)
+		skillFromBadge.current = true
 		setSkillOpen(true)
 	}, [])
 	const closeSkill = useCallback(() => {
 		setSkillOpen(false)
-		requestAnimationFrame(() => agentSkillButtonRef.current?.focus())
+		const target = skillFromBadge.current ? agentBadgeRef : agentSkillButtonRef
+		requestAnimationFrame(() => (target.current ?? agentSkillButtonRef.current)?.focus())
 	}, [])
 
 	// The Properties command: one dialog at a time, filled with the properties of the document.
@@ -550,6 +602,13 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 		}
 	}, [host, readLaser, readPresentation, openExport, openContextMenu, present])
 
+	// The requests of the agents for this window (change `agent-mcp`, design D7): answered through
+	// the gateway, like any input. The web host never delivers one.
+	useEffect(
+		() => host.onAgentRequest?.((request) => handleAgentRequest(gateway.current, request)),
+		[host],
+	)
+
 	// The menu commands that have no key (spec `desktop-shell`, "A menu command with no key reaches
 	// the page through a typed command channel"): the host delivers them already checked, and the
 	// gateway acts on them. The web host never delivers one.
@@ -628,6 +687,16 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				presentationButtonRef={presentationButtonRef}
 				onAgentSkill={host.installSkill ? openSkill : undefined}
 				agentSkillButtonRef={agentSkillButtonRef}
+				agentBadge={
+					agentLive && host.installSkill ? (
+						<AgentBadge
+							ref={agentBadgeRef}
+							t={t}
+							sessions={agentLive.sessions}
+							onOpen={openSkillFromBadge}
+						/>
+					) : undefined
+				}
 			/>
 			{/* The board has its own area, to the right of the palette column: the text editor and its
 			    toolbar are placed in it, so that they follow the board and not the page. */}
@@ -887,6 +956,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					t={t}
 					onInstall={(destination) => host.installSkill?.(destination) ?? Promise.resolve(null)}
 					onClose={closeSkill}
+					live={liveSection}
+					liveFirst={skillFromBadge.current}
 				/>
 			)}
 			<HelpDialog

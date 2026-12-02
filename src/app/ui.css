@@ -1744,3 +1744,97 @@
 	justify-content: space-between;
 	gap: 8px;
 }
+
+/* The section "Live mode" of the Agent skill dialog (change `agent-mcp`, design D7). */
+.agent-live {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 12px 16px 16px;
+	border-top: 1px solid #e0e0e0;
+	max-width: 560px;
+}
+
+.agent-live p {
+	margin: 0;
+}
+
+.agent-live-heading {
+	margin: 0;
+	font-size: 14px;
+}
+
+.agent-live-switch {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-weight: 600;
+}
+
+.agent-live-fields {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.agent-live-field {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.agent-live-field input,
+.agent-live-field textarea {
+	box-sizing: border-box;
+	width: 100%;
+	padding: 4px 8px;
+	border: 1px solid #b0b0b0;
+	border-radius: 4px;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 12px;
+	color: inherit;
+	resize: none;
+}
+
+.agent-live-buttons {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+}
+
+/* The agent badge of the top bar (change `agent-mcp`, design D7). */
+.agent-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 32px;
+	padding: 0 10px;
+	border: 1px solid #2f80ed;
+	border-radius: 16px;
+	background: #eaf2fd;
+	color: #1a4f99;
+	font: inherit;
+	font-size: 12px;
+	cursor: pointer;
+	pointer-events: auto;
+	white-space: nowrap;
+}
+
+.agent-badge:focus-visible {
+	outline: 2px solid #2f80ed;
+	outline-offset: 1px;
+}
+
+.agent-badge-dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: #27ae60;
+}
+
+.agent-live-sessions {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}

@@ -1,5 +1,8 @@
 import type { Language } from '../i18n'
 import {
+	type AgentLiveState,
+	type AgentPageReply,
+	type AgentPageRequest,
 	type ExportSetResult,
 	type HostAdapter,
 	type HostFile,
@@ -48,6 +51,31 @@ export interface TtufxApi {
 	finishRender?(result: RenderResult): Promise<unknown>
 	/** The install of the agent skill (change `agent-skill`); the shell answers a path or null. */
 	installSkill?(destination: SkillDestination): Promise<unknown>
+	/** The live mode of the agents (change `agent-mcp`); the shell answers its state. */
+	agentLive?(): Promise<unknown>
+	setAgentLive?(enabled: boolean): Promise<unknown>
+	regenerateAgentToken?(): Promise<unknown>
+	disconnectAgents?(): Promise<unknown>
+	copyAgentText?(what: 'token' | 'config'): Promise<unknown>
+	onAgentLive?(listener: (state: unknown) => void): () => void
+	onAgentRequest?(handler: (request: AgentPageRequest) => Promise<AgentPageReply>): () => void
+}
+
+/** The state of the live mode the shell answered, checked; anything else rejects. */
+function checkedLive(answer: unknown): AgentLiveState {
+	if (typeof answer === 'object' && answer !== null && !Array.isArray(answer)) {
+		const { enabled, token, config, sessions } = answer as Record<string, unknown>
+		if (
+			typeof enabled === 'boolean' &&
+			(token === null || typeof token === 'string') &&
+			(config === null || typeof config === 'string') &&
+			Array.isArray(sessions) &&
+			sessions.every((name) => typeof name === 'string')
+		) {
+			return { enabled, token, config, sessions: [...sessions] }
+		}
+	}
+	throw new Error('The shell answered the live mode with something else than its state')
 }
 
 /** The answer of an install, checked: a path written, or `null`; anything else rejects. */
@@ -115,6 +143,28 @@ export function electronHost(api: TtufxApi | undefined = window.ttufx): HostAdap
 		setFullScreen: async (on) => (await api.setFullScreen(on)) === true,
 		// The listener hears nothing of what the shell sends: leaving is the whole message.
 		onFullScreenLeft: (listener) => api.onFullScreenLeft(() => listener()),
+		...(api.agentLive
+			? {
+					agentLive: async () => checkedLive(await api.agentLive?.()),
+					setAgentLive: async (enabled: boolean) => checkedLive(await api.setAgentLive?.(enabled)),
+					regenerateAgentToken: async () => checkedLive(await api.regenerateAgentToken?.()),
+					disconnectAgents: async () => checkedLive(await api.disconnectAgents?.()),
+					copyAgentText: async (what: 'token' | 'config') => {
+						await api.copyAgentText?.(what)
+					},
+					onAgentLive: (listener: (state: AgentLiveState) => void) =>
+						api.onAgentLive?.((state) => {
+							// A state of the wrong shape is ignored.
+							try {
+								listener(checkedLive(state))
+							} catch {
+								// nothing to show
+							}
+						}) ?? (() => undefined),
+					onAgentRequest: (handler: (request: AgentPageRequest) => Promise<AgentPageReply>) =>
+						api.onAgentRequest?.(handler) ?? (() => undefined),
+				}
+			: {}),
 		...(api.installSkill
 			? {
 					installSkill: async (destination: SkillDestination) =>

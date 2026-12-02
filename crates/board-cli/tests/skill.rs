@@ -176,3 +176,67 @@ fn every_subcommand_and_kind_of_the_skill_exists() {
     let unknown: Vec<&String> = named.iter().filter(|k| !keys.contains(k)).collect();
     assert!(unknown.is_empty(), "unknown kinds: {unknown:?}");
 }
+
+/// The section "Live mode" of `SKILL.md`.
+fn live_section() -> String {
+    let text = read(&skill().join("SKILL.md"));
+    let mut out = Vec::new();
+    let mut inside = false;
+    for line in text.lines() {
+        if line.starts_with("## ") {
+            inside = line.trim() == "## Live mode";
+            continue;
+        }
+        if inside {
+            out.push(line);
+        }
+    }
+    out.join("\n")
+}
+
+/// The words between backticks that look like a tool name (`[a-z_]+`), once each.
+fn tool_like_words(text: &str) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    for (i, part) in text.split('`').enumerate() {
+        if i % 2 == 1
+            && !part.is_empty()
+            && part.chars().all(|c| c.is_ascii_lowercase() || c == '_')
+            && !found.iter().any(|f| f == part)
+        {
+            found.push(part.to_owned());
+        }
+    }
+    found
+}
+
+/// The skill teaches the live mode › Every tool of the skill exists
+#[test]
+fn every_tool_of_the_skill_exists() {
+    let dir = common::TempDir::new("skill-tools");
+    let mut mcp = common::mcp::Mcp::start(dir.path(), &[]);
+    mcp.initialize("test-agent");
+    let answer = mcp.request("tools/list", serde_json::json!({}));
+    let tools: Vec<String> = answer["result"]["tools"]
+        .as_array()
+        .expect("tools")
+        .iter()
+        .filter_map(|t| t["name"].as_str().map(str::to_owned))
+        .collect();
+    let named = tool_like_words(&live_section());
+    for live in [
+        "list_windows",
+        "apply_commands",
+        "describe_window",
+        "render_window",
+    ] {
+        assert!(
+            named.iter().any(|n| n == live),
+            "the section Live mode does not name `{live}`: {named:?}"
+        );
+    }
+    let unknown: Vec<&String> = named.iter().filter(|n| !tools.contains(n)).collect();
+    assert!(
+        unknown.is_empty(),
+        "unknown tools in the skill: {unknown:?}"
+    );
+}

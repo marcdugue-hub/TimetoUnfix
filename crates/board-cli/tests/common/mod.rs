@@ -3,6 +3,8 @@
 
 #![allow(dead_code)]
 
+pub mod mcp;
+
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -177,9 +179,9 @@ pub fn bytes(path: &Path) -> Vec<u8> {
     std::fs::read(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
 
-/// The eight subcommands.
-pub const SUBCOMMANDS: [&str; 8] = [
-    "new", "apply", "describe", "kinds", "schema", "validate", "render", "version",
+/// The nine subcommands.
+pub const SUBCOMMANDS: [&str; 9] = [
+    "new", "apply", "describe", "kinds", "schema", "validate", "render", "version", "mcp",
 ];
 
 /// The version written in the root `package.json`.

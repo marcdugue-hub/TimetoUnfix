@@ -108,6 +108,10 @@ The app ships a skill that teaches an AI agent (Claude Code, opencode or any oth
 - In development (`npm run dev:desktop`), the installed skill names the `ttufx` of the checkout, the output of `npm run build:cli` (`target/cli/<os>-<arch>/ttufx`), else `target/release/ttufx`: run `npm run build:cli` first. It names the checkout as the app, which `ttufx render --app <checkout>` takes once `npm run build && npm run build:electron` have run.
 - An AppImage runs from a temporary mount: the paths written by its install hold only while it runs. On Linux, install the deb for agents.
 
+### Live mode
+
+An agent can also drive the open windows live, through `ttufx mcp` (an MCP server over stdio): the user watches each command and undoes it with Cmd/Ctrl+Z like a gesture. It is off by default. In the Agent skill dialog, turn on **Allow agents to control TimeToUnfix**: the dialog shows a token and an MCP configuration (the path of `ttufx`, `args: ["mcp"]`, `TTUFX_TOKEN` and `TTUFX_SOCKET`) to paste into the agent (`.mcp.json` for Claude Code, `opencode.json` for opencode; the skill gives both). The app listens on a local socket of its user data folder (a named pipe on Windows), never on a network port, and refuses a request without its token. While an agent is connected, a badge shows it in the top bar; **Disconnect** or turning the preference off ends its session, and **Regenerate** changes the token. Decision 0098.
+
 ## Unsigned builds
 
 These builds are **not signed**: there is no code-signing certificate yet (and so no automatic update). The operating system warns before the first start. This is expected; it does not mean the file is damaged.

@@ -8,6 +8,10 @@ import { stubOpenExternal } from './helpers/external'
 
 /** The functions the preload hands the page (`window.ttufx`): those of the host adapter, nothing else. */
 const API = [
+	// The live mode of the agents (change `agent-mcp`, design D6).
+	'agentLive',
+	'copyAgentText',
+	'disconnectAgents',
 	// The PDF export (change `presentation-pdf`, design D2).
 	'exportPdf',
 	// The result of a render window (change `agent-render`, design D5).
@@ -16,6 +20,8 @@ const API = [
 	// The install of the agent skill (change `agent-skill`, design D7).
 	'installSkill',
 	'newWindow',
+	'onAgentLive',
+	'onAgentRequest',
 	// The menu commands that have no key (change `language-menu`, design D1).
 	'onCommand',
 	// The full screen of a presentation (change `presentation-mode`, design D11).
@@ -25,11 +31,13 @@ const API = [
 	// The Import image command (change `image-import`, design D6).
 	'openImages',
 	'openInNewWindow',
+	'regenerateAgentToken',
 	// The job of a render window (change `agent-render`, design D5).
 	'renderJob',
 	'saveExport',
 	'saveExports',
 	'saveFile',
+	'setAgentLive',
 	// The language of the document (change `document-language`, design D4).
 	'setDocumentLanguage',
 	// The modified state of the document (change `window-lifecycle`, design D2).

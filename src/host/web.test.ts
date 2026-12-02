@@ -438,3 +438,20 @@ describe('The host adapter installs the agent skill', () => {
 		expect(host.installSkill).toBeUndefined()
 	})
 })
+
+describe('The host adapter carries the live mode', () => {
+	it('The web build has no live mode', () => {
+		const host = webHost() as unknown as Record<string, unknown>
+		for (const name of [
+			'agentLive',
+			'setAgentLive',
+			'regenerateAgentToken',
+			'disconnectAgents',
+			'copyAgentText',
+			'onAgentLive',
+			'onAgentRequest',
+		]) {
+			expect(host[name], name).toBeUndefined()
+		}
+	})
+})
