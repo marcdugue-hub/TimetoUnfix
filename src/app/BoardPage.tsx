@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type {
 	DocumentColor,
@@ -13,7 +13,7 @@ import type {
 	TextFamily,
 	TextSizes,
 } from '../core-pkg/board'
-import type { HostAdapter } from '../host'
+import type { AgentLiveState, HostAdapter } from '../host'
 import { DEFAULT_LANGUAGE, type Key, type Language, translate } from '../i18n'
 import { AvatarToolbar } from './AvatarToolbar'
 import { BadgeToolbar } from './BadgeToolbar'
@@ -130,6 +130,42 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	// the gateway, the document or the history.
 	const [helpOpen, setHelpOpen] = useState(false)
 	const [skillOpen, setSkillOpen] = useState(false)
+	// The live mode of the agents (change `agent-mcp`, design D7): the state the shell pushes, shown
+	// by the Agent skill dialog. Never in the document or the history.
+	const [agentLive, setAgentLive] = useState<AgentLiveState | null>(null)
+	useEffect(() => {
+		if (!host.agentLive) return
+		let alive = true
+		host.agentLive().then(
+			(state) => {
+				if (alive) setAgentLive(state)
+			},
+			() => undefined,
+		)
+		const stop = host.onAgentLive?.((state) => setAgentLive(state))
+		return () => {
+			alive = false
+			stop?.()
+		}
+	}, [host])
+	const liveSection = useMemo(() => {
+		if (!agentLive) return undefined
+		const follow = (answer: Promise<AgentLiveState> | undefined) => {
+			answer?.then(setAgentLive, () => undefined)
+		}
+		return {
+			state: agentLive,
+			setEnabled: (enabled: boolean) => {
+				// The switch follows the click at once; the shell's answer brings the token.
+				setAgentLive((state) => (state ? { ...state, enabled } : state))
+				follow(host.setAgentLive?.(enabled))
+			},
+			regenerate: () => follow(host.regenerateAgentToken?.()),
+			copy: (what: 'token' | 'config') => {
+				void host.copyAgentText?.(what).catch(() => undefined)
+			},
+		}
+	}, [agentLive, host])
 	// The cards dialog (spec `unfix-cards`): page state like the Help dialog.
 	const cardsButtonRef = useRef<HTMLButtonElement>(null)
 	const [cardsOpen, setCardsOpen] = useState(false)
@@ -887,6 +923,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					t={t}
 					onInstall={(destination) => host.installSkill?.(destination) ?? Promise.resolve(null)}
 					onClose={closeSkill}
+					live={liveSection}
 				/>
 			)}
 			<HelpDialog
