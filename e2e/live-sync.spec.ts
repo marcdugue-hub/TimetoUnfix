@@ -13,7 +13,15 @@ import {
 	selectedIds,
 	undo,
 } from './helpers'
-import { echoed, joinBoard, leave, openPair, placesOf, uniqueBoard } from './helpers/participants'
+import {
+	echoed,
+	joinBoard,
+	leave,
+	openPair,
+	placesOf,
+	uniqueBoard,
+	welcomeSeed,
+} from './helpers/participants'
 
 /**
  * The WebSocket connections a page opens, except the one of the Vite dev server (its hot reload,
@@ -127,6 +135,19 @@ test('Participants never issue the same shape id › Two participants create a s
 			.poll(async () => (await placesOf(page)).map((s) => s.id).sort())
 			.toEqual([a, b].sort())
 	}
+	await leave([first, second])
+})
+
+test("Participants never issue the same shape id › A participant's shape carries its seed", async ({
+	browser,
+}, info) => {
+	const [first, second] = await openPair(browser, uniqueBoard(info.title))
+	const seed = welcomeSeed(first)
+	expect(seed).toMatch(/^[a-z][a-z0-9]{3}$/)
+	expect(welcomeSeed(second)).not.toBe(seed)
+	const id = await make(first, BASE_TILE_KIND, { x: 400, y: 300 })
+	expect(id).toMatch(new RegExp(`^${BASE_TILE_KIND}-${seed}-\\d+$`))
+	await expect.poll(async () => (await placesOf(second)).map((s) => s.id)).toEqual([id])
 	await leave([first, second])
 })
 
