@@ -145,7 +145,32 @@ None: the preference is off by default and no file format changes. Rollback is r
 
 ## Choices made during apply
 
-(To be filled during apply.)
+- **Channel names**: the state of the live mode is read on `ttufx:agent-live-state` and pushed on
+  `ttufx:agent-live` (design D6 names the push channel only); the other calls are
+  `ttufx:agent-live-set`, `ttufx:agent-token-regenerate`, `ttufx:agent-disconnect`,
+  `ttufx:agent-copy`, and the relay `ttufx:agent-request` / `ttufx:agent-reply`.
+- **The shell's modules**: `electron/agent.ts` (pure functions and the store), `electron/agent-live.ts`
+  (the live-mode service: preference, token, state), `electron/agent-server.ts` (the socket server),
+  `electron/agent-relay.ts` (the relay to the pages), `electron/agent-windows.ts` (the window ids
+  and the front window). The render mode has no live mode (the handlers refuse).
+- **The window title** of `list_windows` is the title of the window without the modified dot, so
+  "plan.ttufx - TimeToUnfix" (design D4); the tests check that it contains the file name.
+- **A malformed request** on the socket (not a request of the live mode, or a line over 64 MiB)
+  answers `invalidRequest` (or `tooLarge`) with the id when one is readable.
+- **A connection the app closed** (Disconnect, Regenerate, Off) is no longer read: a request an
+  agent sends after the event never reaches a window.
+- **The client side of the render target** lives in `crates/board-cli/src/live.rs` on the JSON of
+  the description, with the codes and messages of `ttufx render`; it does not share code with
+  `render.rs`, which resolves on the model (no common type to share without moving `render.rs`).
+- **A closed connection without an event** is opened again once for the same call (the app
+  restarted, or a reconnection meets `wrongToken`); a second failure answers `appUnreachable`.
+- **"An answer to no request is ignored"** moved from the Red commit of group 6 to the one of
+  group 9: it needs the relay. The test sends a request id the relay never sent and checks that a
+  later call of an agent answers normally.
+- **The switch follows the click at once** (the page sets the state before the shell answers), so
+  that the checkbox never lags; the shell's answer then brings the token.
+- **Error codes of the live tools in the skill** are written in quotes or camel case, so that the
+  test "Every tool of the skill exists" reads only tool names between backticks.
 
 ## Open Questions
 
