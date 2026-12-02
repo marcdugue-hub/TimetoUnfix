@@ -1,0 +1,12 @@
+# The build context of crates/board-server/Dockerfile (collab-spike, design D10): only the Rust
+# workspace is needed.
+target/
+node_modules/
+dist/
+export_miro/
+release/
+electron/dist/
+src/core-pkg/
+test-results/
+playwright-report/
+.git/
