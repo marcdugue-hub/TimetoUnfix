@@ -1,7 +1,7 @@
 ## 1. The launcher
 
-- [ ] 1.1 Write the failing Vitest of the three scenarios in `scripts/after-pack.test.ts` (the launcher run beside a stand-in binary that prints its arguments, with and without `AppRun`, a stand-in `unshare` that fails or succeeds first in `PATH`; the hook leaves macOS and Windows alone), run `npx vitest run scripts/after-pack.test.ts` and see it fail, commit it alone.
-- [ ] 1.2 Implement the launcher in `scripts/after-pack.cjs` (rename the binary, write the script with the AppRun probe, mode 755, Linux only), run the same command until it passes, commit.
+- [x] 1.1 Write the failing Vitest of the three scenarios in `scripts/after-pack.test.ts` (the launcher run beside a stand-in binary that prints its arguments, with and without `AppRun`, a stand-in `unshare` that fails or succeeds first in `PATH`; the hook leaves macOS and Windows alone), run `npx vitest run scripts/after-pack.test.ts` and see it fail, commit it alone.
+- [x] 1.2 Implement the launcher in `scripts/after-pack.cjs` (rename the binary, write the script with the AppRun probe, mode 755, Linux only), run the same command until it passes, commit.
 
 ## 2. Documentation and checks
 
