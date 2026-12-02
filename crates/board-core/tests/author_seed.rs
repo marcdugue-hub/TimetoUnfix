@@ -286,3 +286,79 @@ fn a_duplicated_page_carries_the_author_seed() {
     assert_eq!(groups.len(), 1);
     assert!(groups[0].starts_with("group-ab-"), "{groups:?}");
 }
+
+// ------------------------------------------------------------ commands (spec `agent-commands`)
+
+mod commands_of_the_seed {
+    use super::*;
+    use common::commands as cmd;
+
+    fn seeded() -> Editor {
+        let mut e = editor(vec![]);
+        seed(&mut e, Some("ab"));
+        e
+    }
+
+    fn created(o: &board_core::commands::CommandOutcome) -> Vec<String> {
+        assert!(o.ok, "{o:?}");
+        o.created.iter().map(|id| id.0.clone()).collect()
+    }
+
+    /// Commands issue ids of the author seed › A command in the open app carries the author seed.
+    #[test]
+    fn a_command_in_the_open_app_carries_the_author_seed() {
+        let mut e = seeded();
+        let o = cmd::apply(&mut e, r#"{"op":"create","kind":"base","label":"Acme"}"#);
+        let ids = created(&o);
+        assert_eq!(ids.len(), 1);
+        assert!(ids[0].starts_with("base-ab-"), "{ids:?}");
+        let many = created(&cmd::apply(
+            &mut e,
+            r#"{"op":"createMany","items":[{"kind":"postIt"},{"kind":"postIt"}]}"#,
+        ));
+        assert_eq!(many.len(), 2);
+        assert!(
+            many.iter().all(|id| id.starts_with("postIt-ab-")),
+            "{many:?}"
+        );
+    }
+
+    /// Commands issue ids of the author seed › A connector command carries the author seed.
+    #[test]
+    fn a_connector_command_carries_the_author_seed() {
+        let mut e = seeded();
+        cmd::apply(&mut e, r#"{"op":"create","kind":"base","label":"A"}"#);
+        cmd::apply(&mut e, r#"{"op":"create","kind":"base","label":"B"}"#);
+        let ids = created(&cmd::apply(
+            &mut e,
+            r#"{"op":"create","kind":"connector","from":"A","to":"B"}"#,
+        ));
+        assert_eq!(ids.len(), 1);
+        assert!(ids[0].starts_with("connector-ab-"), "{ids:?}");
+    }
+
+    /// Commands issue ids of the author seed › A command in the open app carries the author seed
+    /// (groups, pages and images).
+    #[test]
+    fn groups_pages_and_images_made_by_commands_carry_the_author_seed() {
+        let mut e = seeded();
+        cmd::apply(&mut e, r#"{"op":"create","kind":"postIt","label":"A"}"#);
+        cmd::apply(&mut e, r#"{"op":"create","kind":"postIt","label":"B"}"#);
+        let o = cmd::apply(&mut e, r#"{"op":"group","targets":["A","B"]}"#);
+        assert!(o.ok, "{o:?}");
+        let group = o.group.clone().expect("the group id");
+        assert!(group.starts_with("group-ab-"), "{group}");
+        let o = cmd::apply(&mut e, r#"{"op":"createPage","name":"Ideas"}"#);
+        let page = o.page.clone().expect("the page id");
+        assert!(page.starts_with("page-ab-"), "{page}");
+        let o = cmd::apply(&mut e, r#"{"op":"duplicatePage","page":"Ideas"}"#);
+        let copy = o.page.clone().expect("the copy id");
+        assert!(copy.starts_with("page-ab-") && copy != page, "{copy}");
+        e.add_asset("abc", "image/png", vec![1, 2, 3]);
+        let ids = created(&cmd::apply(
+            &mut e,
+            r#"{"op":"create","kind":"image","picture":{"asset":"abc","w":40,"h":20}}"#,
+        ));
+        assert!(ids[0].starts_with("image-ab-"), "{ids:?}");
+    }
+}
