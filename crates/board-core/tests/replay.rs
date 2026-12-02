@@ -346,3 +346,77 @@ fn replay_with_commands_needs_no_browser() {
     );
     assert_replays(f);
 }
+
+/// New ids carry the author seed of the session › A session with a seed replays identically.
+///
+/// The recorded inputs of a session given the seed `ab` (JSON, as the page records them): it
+/// creates two Post-its and a Base, groups the Post-its and creates a page. Replayed twice with no
+/// browser, it gives the same ids, counter and history, and the ids carry the seed.
+#[test]
+fn a_session_with_a_seed_replays_identically() {
+    let m = r#"{"shift":false,"alt":false,"ctrl":false,"meta":false}"#;
+    // Clicks a second apart, so that no two make a double click.
+    let click = |x: f64, y: f64, t: u32| {
+        format!(
+            r#"{{"type":"pointerDown","x":{x},"y":{y},"button":0,"mods":{m},"t":{t}}},
+               {{"type":"pointerUp","x":{x},"y":{y},"button":0,"mods":{m},"t":{t}}}"#
+        )
+    };
+    let shift = r#"{"shift":true,"alt":false,"ctrl":false,"meta":false}"#;
+    let log = format!(
+        r#"[
+        {{"type":"setAuthorSeed","seed":"ab","t":0}},
+        {{"type":"setTool","kind":"postIt","t":0}}, {c1},
+        {{"type":"commitText","text":"","minHeight":0,"t":0}},
+        {{"type":"setTool","kind":"postIt","t":0}}, {c2},
+        {{"type":"commitText","text":"","minHeight":0,"t":0}},
+        {{"type":"setTool","kind":"base","t":0}}, {c3},
+        {{"type":"keyDown","key":"Escape","mods":{m},"t":0}},
+        {c4},
+        {{"type":"pointerDown","x":700,"y":300,"button":0,"mods":{shift},"t":5000}},
+        {{"type":"pointerUp","x":700,"y":300,"button":0,"mods":{shift},"t":5000}},
+        {{"type":"groupUnits","t":0}},
+        {{"type":"createPage","t":0}}
+        ]"#,
+        c1 = click(300.0, 300.0, 0),
+        c2 = click(700.0, 300.0, 1000),
+        c3 = click(500.0, 1200.0, 2000),
+        c4 = click(300.0, 300.0, 4000),
+    );
+    let inputs: Vec<Input> = serde_json::from_str(&log).expect("the recorded inputs");
+    let run = || {
+        let mut editor = Editor::new();
+        editor.seed(Document::default());
+        for input in inputs.clone() {
+            editor.handle(input);
+        }
+        (
+            editor.document().clone(),
+            editor.undo_count(),
+            editor.redo_count(),
+        )
+    };
+    let (first, undo, redo) = run();
+    let ids: Vec<String> = first
+        .all_shapes()
+        .map(|s| s.id.0.clone())
+        .chain(first.all_groups().map(|g| g.id.0.clone()))
+        .chain(first.pages.iter().map(|p| p.id.0.clone()))
+        .collect();
+    for (prefix, count) in [("postIt-ab-", 2), ("base-ab-", 1), ("group-ab-", 1)] {
+        assert_eq!(
+            ids.iter().filter(|id| id.starts_with(prefix)).count(),
+            count,
+            "{prefix}: {ids:?}"
+        );
+    }
+    assert!(
+        ids.iter().any(|id| id.starts_with("page-ab-")),
+        "the new page: {ids:?}"
+    );
+    let (second, undo2, redo2) = run();
+    assert_eq!(first, second);
+    assert_eq!(first.next_id, second.next_id);
+    assert_eq!((undo, redo), (undo2, redo2));
+    assert_eq!(undo, 5, "three creations, the group and the page");
+}
