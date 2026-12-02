@@ -21,7 +21,7 @@ Working rules for this change:
 ## 3. Joining and ordering (requirements "A participant who joins receives the board", "The server orders the operations of a board")
 
 - [ ] 3.1 Write the failing integration test `A participant who joins receives the board › The server sends the board to a participant who joins` in `crates/board-server/tests/relay.rs` (server on port 0, real WebSocket clients; `bash scripts/cargo.sh test -p board-server --test relay joins`, expected failure: panic from `todo!()` or no `welcome` received)
-- [ ] 3.2 Implement the health route, the board route, the board map, the `welcome` message and participant ids; verify the command passes
+- [x] 3.2 Implement the health route, the board route, the board map, the `welcome` message and participant ids; verify the command passes
 - [ ] 3.3 Write the failing tests `The server orders the operations of a board › Each operation gets the next sequence number`, `› Every participant receives the operations in the same order`, `› The sender receives its own operation back` and `› Two boards do not share their operations` (`bash scripts/cargo.sh test -p board-server --test relay orders`, expected failure: no `ops` message received, or wrong numbers)
 - [ ] 3.4 Implement numbering and fan-out under the board lock into bounded per-participant queues; verify the command passes
 
