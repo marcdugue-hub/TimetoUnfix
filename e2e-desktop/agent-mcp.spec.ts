@@ -808,3 +808,60 @@ desktop.describe('A command of an agent is one undo step in its window', () => {
 		expect(all.filter((shape) => shape.kind === 'base').length).toBe(1)
 	})
 })
+
+const badge = (page: Page) => page.getByTestId('agent-badge')
+
+desktop.describe('A badge shows that an agent is connected', () => {
+	desktop('Desktop: the badge appears with the client name', async ({ start }) => {
+		const s = await start()
+		await expect(badge(s.page)).toHaveCount(0)
+		const agent = await agentOf(s, await liveOn(s.page))
+		await expect(badge(s.page)).toHaveCount(0)
+		const answer = await agent.call('list_windows')
+		expect(answer.isError, JSON.stringify(answer.json)).toBe(false)
+		await expect(badge(s.page)).toHaveText('Agent connected · test-agent')
+	})
+
+	desktop('Desktop: the badge opens the dialog', async ({ start }) => {
+		const s = await start()
+		const agent = await agentOf(s, await liveOn(s.page))
+		await agent.call('list_windows')
+		await expect(badge(s.page)).toBeVisible()
+		const before = await s.page.evaluate(() => ({
+			document: window.__e2e?.readDocument(),
+			history: window.__e2e?.readHistory(),
+		}))
+		await badge(s.page).click()
+		await expect(s.page.getByTestId('agent-skill-dialog')).toBeVisible()
+		await expect(s.page.getByTestId('agent-live-section')).toBeVisible()
+		await closeSkill(s.page)
+		await expect(badge(s.page)).toBeFocused()
+		expect(
+			await s.page.evaluate(() => ({
+				document: window.__e2e?.readDocument(),
+				history: window.__e2e?.readHistory(),
+			})),
+		).toEqual(before)
+	})
+
+	desktop('Desktop: the badge goes when the agent leaves', async ({ start }) => {
+		const s = await start()
+		const agent = await agentOf(s, await liveOn(s.page))
+		await agent.call('list_windows')
+		await expect(badge(s.page)).toBeVisible()
+		expect(await agent.closeInput()).toBe(0)
+		await expect(badge(s.page)).toHaveCount(0)
+	})
+})
+
+desktop.describe('The live mode is named in both languages', () => {
+	desktop('Desktop: the badge follows the language', async ({ start }) => {
+		const s = await start()
+		const agent = await agentOf(s, await liveOn(s.page))
+		await agent.call('list_windows')
+		await chooseMenuLanguage(s.app, 'fr')
+		await expect(badge(s.page)).toHaveText('Agent connecté · test-agent')
+		await chooseMenuLanguage(s.app, 'en')
+		await expect(badge(s.page)).toHaveText('Agent connected · test-agent')
+	})
+})
