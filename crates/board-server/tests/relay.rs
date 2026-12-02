@@ -335,3 +335,110 @@ async fn the_server_sends_the_board_to_a_participant_who_joins() {
         [json!({ "id": "s1", "x": 3 }), json!({ "id": "s2", "x": 0 })]
     );
 }
+
+/// True when the server closes `socket` without sending another text message.
+async fn closed(socket: &mut Socket) -> bool {
+    loop {
+        match tokio::time::timeout(WAIT, socket.next()).await {
+            Err(_) => return false,
+            Ok(None) | Ok(Some(Err(_))) | Ok(Some(Ok(Message::Close(_)))) => return true,
+            Ok(Some(Ok(Message::Text(_)))) => return false,
+            Ok(Some(Ok(_))) => {}
+        }
+    }
+}
+
+/// The server's limits come from its configuration file › An oversized message is refused
+#[tokio::test]
+async fn limits_an_oversized_message_is_refused() {
+    let addr = start(Config {
+        max_message_bytes: 1024,
+        ..config()
+    })
+    .await;
+    let mut first = joined(addr, "a").await;
+    let mut second = joined(addr, "a").await;
+    let message = json!({ "t": "ops", "ops": [put("s1", 0)], "pad": "" }).to_string();
+    let pad = "x".repeat(2048 - message.len());
+    let large = json!({ "t": "ops", "ops": [put("s1", 0)], "pad": pad }).to_string();
+    assert_eq!(large.len(), 2048);
+    first.send(Message::text(large)).await.expect("sent");
+    assert_eq!(
+        recv(&mut first).await,
+        json!({ "t": "error", "code": "too-large" })
+    );
+    assert!(
+        silent(&mut second).await,
+        "the oversized message was relayed"
+    );
+    send_ops(&mut second, vec![put("s2", 1)]).await;
+    assert_eq!(recv_seqs(&mut second, 1).await, [1]);
+    assert_eq!(recv_seqs(&mut first, 1).await, [1]);
+}
+
+/// The server's limits come from its configuration file › A participant beyond the limit is refused
+#[tokio::test]
+async fn limits_a_participant_beyond_the_limit_is_refused() {
+    let addr = start(Config {
+        max_participants_per_board: 2,
+        ..config()
+    })
+    .await;
+    let mut first = joined(addr, "a").await;
+    let mut second = joined(addr, "a").await;
+    let mut third = join(addr, "a").await;
+    assert_eq!(
+        recv(&mut third).await,
+        json!({ "t": "error", "code": "board-full" })
+    );
+    assert!(
+        closed(&mut third).await,
+        "the third participant stays connected"
+    );
+    send_ops(&mut first, vec![put("s1", 0)]).await;
+    assert_eq!(recv_seqs(&mut first, 1).await, [1]);
+    assert_eq!(recv_seqs(&mut second, 1).await, [1]);
+}
+
+/// The server's limits come from its configuration file › A board beyond the limit is refused
+#[tokio::test]
+async fn limits_a_board_beyond_the_limit_is_refused() {
+    let addr = start(Config {
+        max_boards: 1,
+        ..config()
+    })
+    .await;
+    let mut on_a = joined(addr, "a").await;
+    let mut on_b = join(addr, "b").await;
+    assert_eq!(
+        recv(&mut on_b).await,
+        json!({ "t": "error", "code": "too-many-boards" })
+    );
+    assert!(
+        closed(&mut on_b).await,
+        "the refused participant stays connected"
+    );
+    apply(&mut on_a, vec![put("s1", 0)]).await;
+}
+
+/// The server's limits come from its configuration file › A message that does not parse is refused
+#[tokio::test]
+async fn limits_a_message_that_does_not_parse_is_refused() {
+    let addr = start(config()).await;
+    let mut first = joined(addr, "a").await;
+    let mut second = joined(addr, "a").await;
+    for bad in [
+        "not json".to_owned(),
+        json!({ "t": "ops", "ops": [{ "op": "put" }] }).to_string(),
+        json!({ "t": "ops", "ops": [{ "op": "move", "id": "s1" }] }).to_string(),
+    ] {
+        first.send(Message::text(bad)).await.expect("sent");
+        assert_eq!(
+            recv(&mut first).await,
+            json!({ "t": "error", "code": "bad-message" })
+        );
+    }
+    assert!(silent(&mut second).await, "a bad message was relayed");
+    send_ops(&mut first, vec![put("s1", 0)]).await;
+    assert_eq!(recv_seqs(&mut second, 1).await, [1]);
+}

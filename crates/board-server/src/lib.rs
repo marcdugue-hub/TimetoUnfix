@@ -80,7 +80,10 @@ impl Board {
                 let Some(id) = shape.get("id").and_then(Value::as_str) else {
                     return;
                 };
-                let created = self.shapes.get(id).map_or(self.seq, |(created, _)| *created);
+                let created = self
+                    .shapes
+                    .get(id)
+                    .map_or(self.seq, |(created, _)| *created);
                 self.shapes.insert(id.to_owned(), (created, shape.clone()));
             }
             Some("delete") => {
