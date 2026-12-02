@@ -5,7 +5,7 @@ use std::net::SocketAddr;
 use std::time::Duration;
 
 use board_server::{Config, serve};
-use futures_util::StreamExt;
+use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -16,6 +16,8 @@ type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
 /// How long a test waits for a message that must come.
 const WAIT: Duration = Duration::from_secs(5);
+/// How long a test waits to be sure that a message does not come.
+const SILENCE: Duration = Duration::from_millis(300);
 
 fn config() -> Config {
     Config {
@@ -46,6 +48,59 @@ async fn recv(socket: &mut Socket) -> Value {
             return serde_json::from_str(&text).expect("a JSON message");
         }
     }
+}
+
+async fn send(socket: &mut Socket, value: Value) {
+    socket
+        .send(Message::text(value.to_string()))
+        .await
+        .expect("the frame is sent");
+}
+
+/// A `put` of a shape record with an `id` and an `x`.
+fn put(id: &str, x: i64) -> Value {
+    json!({ "op": "put", "shape": { "id": id, "x": x } })
+}
+
+fn delete(id: &str) -> Value {
+    json!({ "op": "delete", "id": id })
+}
+
+/// Sends one batch of operations.
+async fn send_ops(socket: &mut Socket, ops: Vec<Value>) {
+    send(socket, json!({ "t": "ops", "ops": ops })).await;
+}
+
+/// A participant joined to `board`, its welcome read.
+async fn joined(addr: SocketAddr, board: &str) -> Socket {
+    let mut socket = join(addr, board).await;
+    let welcome = recv(&mut socket).await;
+    assert_eq!(welcome["t"], "welcome");
+    socket
+}
+
+/// The next `ops` message, with its numbered operations.
+async fn recv_ops(socket: &mut Socket) -> Value {
+    let message = recv(socket).await;
+    assert_eq!(message["t"], "ops", "{message}");
+    message
+}
+
+/// The sequence numbers of the operations of the next `count` operations received.
+async fn recv_seqs(socket: &mut Socket, count: usize) -> Vec<u64> {
+    let mut seqs = Vec::new();
+    while seqs.len() < count {
+        let message = recv_ops(socket).await;
+        for op in message["ops"].as_array().expect("operations") {
+            seqs.push(op["seq"].as_u64().expect("a sequence number"));
+        }
+    }
+    seqs
+}
+
+/// True when nothing arrives on `socket` for a while.
+async fn silent(socket: &mut Socket) -> bool {
+    tokio::time::timeout(SILENCE, socket.next()).await.is_err()
 }
 
 /// A participant who joins receives the board › A participant who joins an empty board gets an id
@@ -86,4 +141,92 @@ async fn health_answers_ok_before_anyone_joins() {
         .expect("an answer");
     assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
     assert!(answer.ends_with("ok"), "{answer}");
+}
+
+/// The server orders the operations of a board › Each operation gets the next sequence number
+#[tokio::test]
+async fn the_server_orders_each_operation_gets_the_next_sequence_number() {
+    let addr = start(config()).await;
+    let mut first = joined(addr, "a").await;
+    send_ops(&mut first, vec![put("s1", 0), put("s2", 0), put("s3", 0)]).await;
+    assert_eq!(recv_seqs(&mut first, 3).await, [1, 2, 3]);
+    send_ops(&mut first, vec![put("s1", 10), delete("s2")]).await;
+    let message = recv_ops(&mut first).await;
+    assert_eq!(
+        message["ops"],
+        json!([
+            { "seq": 4, "op": "put", "shape": { "id": "s1", "x": 10 } },
+            { "seq": 5, "op": "delete", "id": "s2" },
+        ])
+    );
+}
+
+/// The server orders the operations of a board › Every participant receives the operations in the
+/// same order
+#[tokio::test]
+async fn the_server_orders_every_participant_receives_the_operations_in_the_same_order() {
+    let addr = start(config()).await;
+    let mut first = joined(addr, "a").await;
+    let mut second = joined(addr, "a").await;
+    let mut third = joined(addr, "a").await;
+    const EACH: usize = 50;
+    let a = async {
+        for i in 0..EACH {
+            send_ops(&mut first, vec![put("s1", i as i64)]).await;
+        }
+        first
+    };
+    let b = async {
+        for i in 0..EACH {
+            send_ops(&mut second, vec![put("s2", i as i64)]).await;
+        }
+        second
+    };
+    let (mut first, mut second) = tokio::join!(a, b);
+    let mut received = Vec::new();
+    for socket in [&mut first, &mut second, &mut third] {
+        let mut ops = Vec::new();
+        while ops.len() < 2 * EACH {
+            let message = recv_ops(socket).await;
+            for op in message["ops"].as_array().expect("operations") {
+                ops.push((
+                    op["seq"].as_u64().expect("a number"),
+                    message["from"].clone(),
+                    op["shape"].clone(),
+                ));
+            }
+        }
+        let seqs: Vec<u64> = ops.iter().map(|(seq, _, _)| *seq).collect();
+        assert_eq!(seqs, (1..=(2 * EACH) as u64).collect::<Vec<_>>());
+        received.push(ops);
+    }
+    assert_eq!(received[0], received[1]);
+    assert_eq!(received[1], received[2]);
+}
+
+/// The server orders the operations of a board › The sender receives its own operation back
+#[tokio::test]
+async fn the_server_orders_the_sender_receives_its_own_operation_back() {
+    let addr = start(config()).await;
+    let mut first = joined(addr, "a").await;
+    let mut second = joined(addr, "a").await;
+    send_ops(&mut first, vec![put("s1", 5)]).await;
+    let expected = json!({
+        "t": "ops",
+        "from": "p1",
+        "ops": [{ "seq": 1, "op": "put", "shape": { "id": "s1", "x": 5 } }],
+    });
+    assert_eq!(recv(&mut first).await, expected);
+    assert_eq!(recv(&mut second).await, expected);
+}
+
+/// The server orders the operations of a board › Two boards do not share their operations
+#[tokio::test]
+async fn the_server_orders_two_boards_do_not_share_their_operations() {
+    let addr = start(config()).await;
+    let mut on_a = joined(addr, "a").await;
+    let mut on_b = joined(addr, "b").await;
+    send_ops(&mut on_a, vec![put("s1", 0)]).await;
+    assert_eq!(recv_seqs(&mut on_a, 1).await, [1]);
+    assert!(silent(&mut on_b).await, "board b received an operation of board a");
 }
