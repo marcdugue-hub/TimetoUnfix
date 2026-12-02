@@ -261,3 +261,9 @@ async fn receive(board: &Mutex<Board>, from: &str, text: &str) -> Result<(), &'s
         .retain(|_, queue| queue.try_send(message.clone()).is_ok());
     Ok(())
 }
+
+/// Sets the options of a connection the server accepts.
+pub fn tune_connection(tcp: &tokio::net::TcpStream) {
+    let _ = tcp;
+    todo!()
+}
