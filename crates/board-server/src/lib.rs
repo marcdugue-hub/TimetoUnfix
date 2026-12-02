@@ -11,6 +11,7 @@ use axum::extract::ws::{Message, Utf8Bytes, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path, State};
 use axum::response::Response;
 use axum::routing::get;
+use axum::serve::ListenerExt;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::{Mutex, mpsc};
@@ -65,6 +66,7 @@ pub async fn serve(config: Config) -> std::io::Result<SocketAddr> {
         .route("/board/{name}", get(upgrade))
         .with_state(hub);
     tokio::spawn(async move {
+        let listener = listener.tap_io(|tcp| tune_connection(tcp));
         let _ = axum::serve(listener, app).await;
     });
     Ok(address)
@@ -262,8 +264,8 @@ async fn receive(board: &Mutex<Board>, from: &str, text: &str) -> Result<(), &'s
     Ok(())
 }
 
-/// Sets the options of a connection the server accepts.
+/// Sets the options of a connection the server accepts: every frame leaves at once (no Nagle
+/// delay), since a frame is one small, late-sensitive operation (decision 0102).
 pub fn tune_connection(tcp: &tokio::net::TcpStream) {
-    let _ = tcp;
-    todo!()
+    let _ = tcp.set_nodelay(true);
 }
