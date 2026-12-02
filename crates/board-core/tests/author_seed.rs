@@ -121,3 +121,122 @@ fn a_drawn_connector_carries_the_author_seed() {
     assert_eq!(connectors.len(), 1, "{:?}", ids(&e));
     assert!(connectors[0].starts_with("connector-ab-"), "{connectors:?}");
 }
+
+// ------------------------------------------------------------ copies (spec `clipboard`)
+
+/// `g1` and `g2` are the group `g0`; `f` is free. The session has the seed `seed`.
+fn grouped(seed_of: &str) -> Editor {
+    let mut a = shape("g1", "crewBar", None, (300.0, 300.0, 100.0, 40.0));
+    let mut b = shape("g2", "crewBar", None, (500.0, 300.0, 100.0, 40.0));
+    a.group = Some(board_core::GroupId::new("g0"));
+    b.group = Some(board_core::GroupId::new("g0"));
+    let mut e = editor_free(vec![
+        a,
+        b,
+        shape("f", "crewBar", None, (700.0, 300.0, 100.0, 40.0)),
+    ]);
+    let mut doc = e.document().clone();
+    doc.groups = vec![board_core::Group {
+        id: board_core::GroupId::new("g0"),
+        parent: None,
+    }];
+    e.seed(doc);
+    guides_off(&mut e);
+    seed(&mut e, Some(seed_of));
+    e
+}
+
+/// The shape ids and the group ids the gesture added.
+fn added(e: &Editor, before: &(Vec<String>, Vec<String>)) -> (Vec<String>, Vec<String>) {
+    let (shapes, groups) = now(e);
+    (
+        shapes.into_iter().filter(|id| !before.0.contains(id)).collect(),
+        groups.into_iter().filter(|id| !before.1.contains(id)).collect(),
+    )
+}
+
+fn now(e: &Editor) -> (Vec<String>, Vec<String>) {
+    (
+        ids(e),
+        e.document().groups.iter().map(|g| g.id.0.clone()).collect(),
+    )
+}
+
+fn all_carry(new: &(Vec<String>, Vec<String>), seed_of: &str) {
+    assert_eq!(new.0.len(), 2, "{new:?}");
+    assert_eq!(new.1.len(), 1, "{new:?}");
+    for id in &new.0 {
+        assert!(id.starts_with(&format!("crewBar-{seed_of}-")), "{new:?}");
+    }
+    assert!(new.1[0].starts_with(&format!("group-{seed_of}-")), "{new:?}");
+}
+
+/// Copies take ids of the author seed › A duplicate carries the author seed.
+#[test]
+fn a_duplicate_carries_the_author_seed() {
+    let mut e = grouped("ab");
+    click(&mut e, 350.0, 320.0);
+    let before = now(&e);
+    key(&mut e, "d", accel());
+    let new = added(&e, &before);
+    all_carry(&new, "ab");
+    undo(&mut e);
+    redo(&mut e);
+    assert_eq!(added(&e, &before), new);
+}
+
+/// Copies take ids of the author seed › A duplicate carries the author seed (the drag with Alt).
+#[test]
+fn an_alt_drag_duplicate_carries_the_author_seed() {
+    let mut e = grouped("ab");
+    click(&mut e, 350.0, 320.0);
+    let before = now(&e);
+    let alt = board_core::Mods {
+        alt: true,
+        ..board_core::Mods::default()
+    };
+    e.handle(Input::PointerDown {
+        x: 350.0,
+        y: 320.0,
+        button: 0,
+        mods: alt,
+        t: 0.0,
+    });
+    for i in 1..=10 {
+        e.handle(Input::PointerMove {
+            x: 350.0,
+            y: 320.0 + 30.0 * f64::from(i),
+            mods: alt,
+            t: 0.0,
+        });
+    }
+    e.handle(Input::PointerUp {
+        x: 350.0,
+        y: 620.0,
+        button: 0,
+        mods: alt,
+        t: 0.0,
+    });
+    all_carry(&added(&e, &before), "ab");
+}
+
+/// Copies take ids of the author seed › A paste from another session takes this session's seed.
+#[test]
+fn a_paste_from_another_session_takes_this_session_s_seed() {
+    let mut other = grouped("cd");
+    click(&mut other, 350.0, 320.0);
+    let fragment = other.copy_fragment().expect("a copy");
+    let mut e = grouped("ab");
+    let before = now(&e);
+    e.handle(Input::Paste {
+        fragment,
+        x: 900.0,
+        y: 900.0,
+        t: 0.0,
+    });
+    let new = added(&e, &before);
+    all_carry(&new, "ab");
+    undo(&mut e);
+    redo(&mut e);
+    assert_eq!(added(&e, &before), new);
+}
