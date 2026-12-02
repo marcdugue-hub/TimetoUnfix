@@ -38,7 +38,8 @@ Usage: ttufx <subcommand> [arguments] [options]
 Subcommands:
   new <file> [--lang fr|en] [--title <t>]   Write a new document of one empty page.
   apply <file> [<commands.json> | -]        Apply commands, a JSON array or JSON Lines, in order;
-                                            all or nothing: a failing command writes nothing.
+        [--seed <seed>]                     all or nothing: a failing command writes nothing.
+                                            New ids carry the seed, given or drawn per run.
   describe <file>                           Print the document as a tree, with its warnings.
   kinds                                     Print the kinds of elements of the language.
   schema                                    Print the JSON Schema of the commands.
@@ -76,7 +77,7 @@ existing file is never overwritten (exit 3).
 ";
 
 const APPLY: &str = "\
-Usage: ttufx apply <file> [<commands.json> | -] [--json]
+Usage: ttufx apply <file> [<commands.json> | -] [--seed <seed>] [--json]
 
 Applies the commands of <commands.json>, or of the standard input for - or when it is absent, to
 the document <file>, in order. The commands are a JSON array or JSON Lines (one command per
@@ -84,6 +85,11 @@ non-blank line); `ttufx schema` gives their JSON Schema, and an image may be giv
 (`image: {\"path\": \"logo.png\"}`, relative to the commands file). The file is written once,
 when every command succeeded; at the first failing command nothing is written and the file is
 unchanged (exit 1). Each result has the index of its command, from 0, and the ids it created.
+
+The ids a run creates carry an author seed, `<kind>-<seed>-<n>`, so that two runs or a run and
+the app never issue the same id: --seed gives it (1 to 16 lowercase letters or digits, starting
+with a letter; any other is refused with exit 2), and without it each run draws its own. The seed
+is not written in the file.
 
 A file open in the app may be written: the app does not see the change until the file is opened
 again, and saving from its window replaces what ttufx wrote.
@@ -185,7 +191,7 @@ const SPECS: &[Spec] = &[
         name: "apply",
         required: 1,
         max: 2,
-        valued: &[],
+        valued: &["--seed"],
         flags: &[],
         usage: APPLY,
     },
@@ -727,10 +733,31 @@ fn result_json(index: usize, outcome: &CommandOutcome) -> Value {
 /// file once.
 fn apply(args: &Args, io: &mut Io) -> i32 {
     let path = args.positional[0].as_str();
+    // The author seed of the run (change `author-scoped-ids`, design D3), checked before the file
+    // is read.
+    let seed = match args.option("--seed") {
+        Some(seed) if !board_core::ids::valid_seed(seed) => {
+            return usage_error(
+                args.json,
+                &format!(
+                    "the seed `{seed}` must be 1 to 16 lowercase letters or digits, starting with a letter"
+                ),
+                APPLY,
+                io.stdout,
+                io.stderr,
+            );
+        }
+        Some(seed) => seed.to_owned(),
+        None => drawn_seed(),
+    };
     let mut editor = match open(path, args, io) {
         Ok(editor) => editor,
         Err(code) => return code,
     };
+    editor.handle(board_core::Input::SetAuthorSeed {
+        seed: Some(seed),
+        t: 0.0,
+    });
     let source = args.positional.get(1).map_or("-", String::as_str);
     let text = if source == "-" {
         let mut text = String::new();
@@ -830,6 +857,23 @@ fn apply(args: &Args, io: &mut Io) -> i32 {
         }
     }
     OK
+}
+
+/// A seed drawn for a run: 4 characters, a lowercase letter then lowercase letters or digits,
+/// from the random keys of `std::hash::RandomState` (no new crate).
+fn drawn_seed() -> String {
+    use std::hash::{BuildHasher, RandomState};
+    const LETTERS: &[u8] = b"abcdefghijklmnopqrstuvwxyz";
+    const ALPHANUMERIC: &[u8] = b"abcdefghijklmnopqrstuvwxyz0123456789";
+    let mut n = RandomState::new().hash_one(std::process::id());
+    let mut seed = String::with_capacity(4);
+    seed.push(char::from(LETTERS[(n % 26) as usize]));
+    n /= 26;
+    for _ in 0..3 {
+        seed.push(char::from(ALPHANUMERIC[(n % 36) as usize]));
+        n /= 36;
+    }
+    seed
 }
 
 fn results_json(results: &[CommandOutcome]) -> Vec<Value> {
