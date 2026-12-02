@@ -318,3 +318,117 @@ fn an_empty_run_writes_nothing() {
     assert_eq!(output["written"], false, "{output}");
     assert_eq!(bytes(&path), before, "the file changed");
 }
+
+// ------------------------------------------------------------ author seed (change `author-scoped-ids`)
+
+/// The ids a run created, from its JSON output.
+fn created_ids(output: &Value) -> Vec<String> {
+    output["results"]
+        .as_array()
+        .expect("results")
+        .iter()
+        .flat_map(|r| r["created"].as_array().expect("created").clone())
+        .map(|v| v.as_str().expect("an id").to_owned())
+        .collect()
+}
+
+/// True when `id` is `base-<seed>-<n>` with a seed of 4 lowercase letters or digits that starts
+/// with a letter.
+fn seeded_base(id: &str) -> bool {
+    let parts: Vec<&str> = id.split('-').collect();
+    parts.len() == 3
+        && parts[0] == "base"
+        && parts[1].len() == 4
+        && parts[1].starts_with(|c: char| c.is_ascii_lowercase())
+        && parts[1]
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+        && !parts[2].is_empty()
+        && parts[2].chars().all(|c| c.is_ascii_digit())
+}
+
+/// The command line issues ids under an author seed › Apply with a seed prints ids of that seed
+#[test]
+fn apply_with_a_seed_prints_ids_of_that_seed() {
+    let (dir, _) = planned("apply-seed");
+    let base = json!({"op": "create", "kind": "base", "label": "Acme"});
+    dir.write(
+        "commands.json",
+        &Value::Array(valid(&[base]).to_vec()).to_string(),
+    );
+    let out = run_in(
+        dir.path(),
+        &[
+            "apply",
+            "plan.ttufx",
+            "commands.json",
+            "--seed",
+            "ab",
+            "--json",
+        ],
+        None,
+    );
+    assert_eq!(out.code, 0, "{out:?}");
+    let ids = created_ids(&out.json());
+    assert_eq!(ids.len(), 1, "{out:?}");
+    assert!(ids[0].starts_with("base-ab-"), "{ids:?}");
+    let digits = &ids[0]["base-ab-".len()..];
+    assert!(
+        !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit()),
+        "{ids:?}"
+    );
+}
+
+/// The command line issues ids under an author seed › Two runs without a seed issue ids of their
+/// own seeds
+#[test]
+fn two_runs_without_a_seed_issue_ids_of_their_own_seeds() {
+    let (dir, _) = planned("apply-seed-two");
+    let base = json!({"op": "create", "kind": "base"});
+    dir.write(
+        "commands.json",
+        &Value::Array(valid(&[base]).to_vec()).to_string(),
+    );
+    let mut ids = Vec::new();
+    for _ in 0..2 {
+        let out = run_in(
+            dir.path(),
+            &["apply", "plan.ttufx", "commands.json", "--json"],
+            None,
+        );
+        assert_eq!(out.code, 0, "{out:?}");
+        ids.extend(created_ids(&out.json()));
+    }
+    let description = described(&dir);
+    let bases: Vec<&str> = elements(&description, "Page 1")
+        .iter()
+        .filter(|e| e["kind"] == "base")
+        .map(|e| e["id"].as_str().expect("id"))
+        .collect();
+    assert_eq!(bases, ids.iter().map(String::as_str).collect::<Vec<_>>());
+    assert_eq!(bases.len(), 2);
+    assert!(bases.iter().all(|id| seeded_base(id)), "{bases:?}");
+    assert_ne!(bases[0], bases[1]);
+}
+
+/// The command line issues ids under an author seed › A seed that breaks the rule is refused
+#[test]
+fn a_seed_that_breaks_the_rule_is_refused() {
+    let (dir, path) = planned("apply-seed-bad");
+    let base = json!({"op": "create", "kind": "base"});
+    dir.write(
+        "commands.json",
+        &Value::Array(valid(&[base]).to_vec()).to_string(),
+    );
+    let before = bytes(&path);
+    let out = run_in(
+        dir.path(),
+        &["apply", "plan.ttufx", "commands.json", "--seed", "A-1"],
+        None,
+    );
+    assert_eq!(out.code, 2, "{out:?}");
+    // The refusal names the seed and its rule, not an unknown option.
+    assert!(out.stderr.contains("A-1"), "{out:?}");
+    assert!(!out.stderr.contains("unknown option"), "{out:?}");
+    assert_eq!(bytes(&path), before);
+}
