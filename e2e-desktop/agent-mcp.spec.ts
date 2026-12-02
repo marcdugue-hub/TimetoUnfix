@@ -8,13 +8,32 @@ import { tmpdir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 import { expect, type Page, test } from '@playwright/test'
 import { unzipSync } from 'fflate'
-import { createShape, readDocument, readHistory, redo, undo } from '../e2e/helpers'
+import {
+	createShape,
+	editingId,
+	PNG_SIGNATURE,
+	pngSize,
+	postIt,
+	readDocument,
+	readHistory,
+	redo,
+	seed,
+	toScreen,
+	undo,
+} from '../e2e/helpers'
 import { buildCli } from '../e2e/helpers/cli'
 import { windowOpenedBy } from './helpers/app'
 import { Agent, errorCode, errorMessage, stopAgents } from './helpers/mcp'
 import { chooseMenuLanguage, focusWindow } from './helpers/menu'
 import { cliDocument, ROOT } from './helpers/render'
-import { test as desktop, openThrough, press, type Session, writeDoc } from './helpers/session'
+import {
+	test as desktop,
+	openThrough,
+	press,
+	type Session,
+	titleOf,
+	writeDoc,
+} from './helpers/session'
 
 /** A temporary folder of a test (its canonical path), and a function that removes it. */
 async function folder(name: string): Promise<{ dir: string; remove: () => Promise<void> }> {
@@ -438,7 +457,7 @@ desktop.describe('The app listens for agents on a local socket only', () => {
 		const agent = await agentOf(again, live)
 		const answer = await agent.call('list_windows')
 		expect(answer.isError, JSON.stringify(answer.json)).toBe(false)
-		expect((answer.json?.windows as unknown[]).length).toBe(1)
+		expect((answer.json?.windows as unknown[] | undefined)?.length).toBe(1)
 	})
 })
 
@@ -490,5 +509,198 @@ desktop.describe('List windows names the open documents', () => {
 		expect(front.length).toBe(1)
 		expect(front[0]?.title).toContain('plan.ttufx')
 		expect(windows.find((w) => !w.front)?.title).not.toContain('plan.ttufx')
+	})
+})
+
+/** The Base "Acme" holding a Platform Crew (`unfix/03-crews.md`). */
+const ACME_WITH_CREW = {
+	op: 'create',
+	kind: 'base',
+	label: 'Acme',
+	children: [{ kind: 'crewPlatform', label: 'Platform' }],
+}
+
+/** The shapes of the document of a page. */
+async function shapes(page: Page) {
+	return (await readDocument(page)).shapes
+}
+
+/** What describing or rendering must leave as it was. */
+async function boardState(page: Page) {
+	return page.evaluate(() => ({
+		history: window.__e2e?.readHistory(),
+		selection: window.__e2e?.readSelection(),
+	}))
+}
+
+desktop.describe('Apply commands drives a window of the app', () => {
+	desktop('Desktop: an agent creates a Base in the front window', async ({ start }) => {
+		const s = await start()
+		const agent = await agentOf(s, await liveOn(s.page))
+		const answer = await agent.call('apply_commands', { commands: [ACME_WITH_CREW] })
+		expect(answer.isError, JSON.stringify(answer.json)).toBe(false)
+		const results = answer.json?.results as { created: string[] }[] | undefined
+		expect(results?.length).toBe(1)
+		const created = results?.[0]?.created ?? []
+		expect(created.length).toBe(2)
+		const all = await shapes(s.page)
+		const base = all.find((shape) => shape.id === created[0])
+		const crew = all.find((shape) => shape.id === created[1])
+		expect(base?.kind).toBe('base')
+		expect(crew?.kind).toBe('crewPlatform')
+		expect(crew?.parent).toBe(base?.id)
+		await expect(s.page.locator(`[data-shape-id="${created[0]}"]`)).toHaveCount(1)
+		await expect.poll(() => titleOf(s.app, s.page)).toMatch(/^• /)
+	})
+
+	desktop('Desktop: a window is chosen by its id', async ({ start }) => {
+		const s = await start()
+		const live = await liveOn(s.page)
+		const second = await windowOpenedBy(s.app, () => s.page.getByTestId('new-button').click())
+		await focusWindow(s.app, second)
+		const agent = await agentOf(s, live)
+		const listed = await agent.call('list_windows')
+		const windows = listed.json?.windows as { id: string; front: boolean }[] | undefined
+		const behind = windows?.find((w) => !w.front)
+		expect(behind).toBeDefined()
+		const answer = await agent.call('apply_commands', { window: behind?.id, commands: [ACME] })
+		expect(answer.isError, JSON.stringify(answer.json)).toBe(false)
+		expect(await bases(s.page)).toBe(1)
+		expect(await bases(second)).toBe(0)
+	})
+
+	desktop(
+		'Desktop: a failing command stops the run and keeps the commands before it',
+		async ({ start }) => {
+			const s = await start()
+			const agent = await agentOf(s, await liveOn(s.page))
+			const answer = await agent.call('apply_commands', {
+				commands: [
+					{ op: 'create', kind: 'postIt', text: 'Note' },
+					{ op: 'create', kind: 'crewPlatform', label: 'Payments', in: 'Note' },
+					{ op: 'create', kind: 'base', label: 'Other' },
+				],
+			})
+			expect(answer.isError).toBe(true)
+			const results = answer.json?.results as unknown[] | undefined
+			expect(results?.length, JSON.stringify(answer.json)).toBe(1)
+			const failed = answer.json?.failed as { index: number; error: { code: string } } | undefined
+			expect(failed?.index).toBe(1)
+			expect(failed?.error.code).toBe('notAContainer')
+			const all = await shapes(s.page)
+			expect(all.filter((shape) => shape.kind === 'postIt').length).toBe(1)
+			expect(all.filter((shape) => shape.kind === 'base').length).toBe(0)
+			expect(all.filter((shape) => shape.kind === 'crewPlatform').length).toBe(0)
+		},
+	)
+
+	desktop('Desktop: an unknown window is refused', async ({ start }) => {
+		const s = await start()
+		const agent = await agentOf(s, await liveOn(s.page))
+		const answer = await agent.call('apply_commands', { window: 'nowhere', commands: [ACME] })
+		expect(answer.isError).toBe(true)
+		expect(errorCode(answer)).toBe('unknownWindow')
+		const candidates = (
+			answer.json?.error as { candidates?: { id: string; title: string }[] } | undefined
+		)?.candidates
+		expect(candidates?.length, JSON.stringify(answer.json)).toBe(1)
+		expect(candidates?.[0]?.id).toMatch(/^w\d+$/)
+		expect(candidates?.[0]?.title).toContain('TimeToUnfix')
+		expect(await bases(s.page)).toBe(0)
+		expect(await readHistory(s.page)).toEqual({ undo: 0, redo: 0 })
+	})
+
+	desktop('Desktop: a command waits for no open text', async ({ start }) => {
+		const s = await start()
+		const live = await liveOn(s.page)
+		await seed(s.page, { shapes: [postIt('P', 500, 200, 200, 200, 'Plan')] })
+		const at = await toScreen(s.page, { x: 600, y: 300 })
+		await s.page.mouse.dblclick(at.x, at.y)
+		expect(await editingId(s.page)).toBe('P')
+		const agent = await agentOf(s, live)
+		const answer = await agent.call('apply_commands', { commands: [ACME] })
+		expect(answer.isError).toBe(true)
+		const failed = answer.json?.failed as { index: number; error: { code: string } } | undefined
+		expect(failed?.error.code, JSON.stringify(answer.json)).toBe('busy')
+		expect(await editingId(s.page)).toBe('P')
+		expect(await bases(s.page)).toBe(0)
+	})
+})
+
+desktop.describe('Describe window gives the live document', () => {
+	desktop('Desktop: an agent reads what the user drew', async ({ start }) => {
+		const s = await start()
+		const live = await liveOn(s.page)
+		await createShape(s.page, 'baseStronglyAligned', { x: 400, y: 300 })
+		const id = (await shapes(s.page)).find((shape) => shape.kind.startsWith('base'))?.id
+		expect(id).toBeDefined()
+		const before = await boardState(s.page)
+		const agent = await agentOf(s, live)
+		const answer = await agent.call('describe_window')
+		expect(answer.isError, JSON.stringify(answer.json)).toBe(false)
+		const pages = answer.json?.pages as {
+			current: boolean
+			elements: { id: string; kind: string }[]
+		}[]
+		const current = pages.find((p) => p.current)
+		expect(current?.elements.some((e) => e.id === id && e.kind.startsWith('base'))).toBe(true)
+		expect(Array.isArray(answer.json?.warnings)).toBe(true)
+		expect(await boardState(s.page)).toEqual(before)
+	})
+})
+
+desktop.describe('Render window returns a PNG of the live document', () => {
+	desktop('Desktop: render window returns a PNG', async ({ start }) => {
+		const s = await start()
+		const live = await liveOn(s.page)
+		await createShape(s.page, 'baseStronglyAligned', { x: 400, y: 300 })
+		const before = await boardState(s.page)
+		const agent = await agentOf(s, live)
+		const answer = await agent.call('render_window', { scale: 1 })
+		expect(answer.isError, JSON.stringify(answer.content)).toBe(false)
+		const image = answer.content.find((c) => c.type === 'image')
+		expect(image?.mimeType).toBe('image/png')
+		const bytes = new Uint8Array(Buffer.from(image?.data ?? '', 'base64'))
+		expect([...bytes.slice(0, 8)]).toEqual(PNG_SIGNATURE)
+		const size = JSON.parse(answer.content.find((c) => c.type === 'text')?.text ?? '{}') as {
+			width: number
+			height: number
+		}
+		expect({ w: size.width, h: size.height }).toEqual(pngSize(bytes))
+		expect(await boardState(s.page)).toEqual(before)
+	})
+
+	desktop('Desktop: an unknown frame is refused', async ({ start }) => {
+		const s = await start()
+		const live = await liveOn(s.page)
+		await createShape(s.page, 'baseStronglyAligned', { x: 400, y: 300 })
+		const agent = await agentOf(s, live)
+		const answer = await agent.call('render_window', { frame: 'Outro' })
+		expect(answer.isError).toBe(true)
+		expect(errorCode(answer)).toBe('unknownFrame')
+	})
+})
+
+desktop.describe('The host adapter carries the live mode', () => {
+	desktop('An answer to no request is ignored', async ({ start }) => {
+		const s = await start()
+		const live = await liveOn(s.page)
+		await createShape(s.page, 'baseStronglyAligned', { x: 400, y: 300 })
+		// The shell asks the page a request id it never sent through its relay: the page answers it,
+		// and the shell must drop that answer.
+		await s.app.evaluate(({ BrowserWindow }) => {
+			for (const win of BrowserWindow.getAllWindows()) {
+				win.webContents.send('ttufx:agent-request', {
+					id: 987654,
+					request: { method: 'apply', params: { commands: [{ op: 'create', kind: 'postIt' }] } },
+				})
+			}
+		})
+		const agent = await agentOf(s, live)
+		const answer = await agent.call('describe_window')
+		expect(answer.isError, JSON.stringify(answer.json)).toBe(false)
+		const pages = answer.json?.pages as { elements: { kind: string }[] }[]
+		expect(pages[0]?.elements.some((e) => e.kind.startsWith('base'))).toBe(true)
+		expect(s.problems).toEqual([])
 	})
 })
