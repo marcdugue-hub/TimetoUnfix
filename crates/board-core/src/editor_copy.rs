@@ -10,7 +10,7 @@ use super::{Editor, shape_polygon};
 use crate::geometry::{Poly, Pt, polygon_bounds, pt, translate};
 use crate::groups;
 use crate::history::{Entry, Op};
-use crate::ids::{issue_group_id, issue_id};
+use crate::ids::{issue_group_id, issue_id_in};
 use crate::membership::{closure, contained, effective_layer, is_base};
 use crate::placement::place;
 
@@ -368,7 +368,7 @@ impl Editor {
         let mut renamed: BTreeMap<ShapeId, ShapeId> = BTreeMap::new();
         let mut copies: Vec<Shape> = Vec::with_capacity(fragment.shapes.len());
         for original in &fragment.shapes {
-            let id = issue_id(&mut self.doc, &original.kind);
+            let id = issue_id_in(&mut self.doc, self.id_prefix.as_deref(), &original.kind);
             renamed.insert(original.id.clone(), id.clone());
             copies.push(Shape {
                 id,

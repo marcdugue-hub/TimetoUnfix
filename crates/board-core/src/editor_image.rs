@@ -7,7 +7,7 @@ use board_model::{ImageSpec, KindId, Shape, ShapeId, definition};
 use super::Editor;
 use crate::geometry::{Pt, pt};
 use crate::history::Entry;
-use crate::ids::issue_id;
+use crate::ids::issue_id_in;
 use crate::input::{ImageItem, PlaceLayout};
 use crate::membership::parent_for;
 use crate::placement::{Layout, fit_longer_side};
@@ -99,7 +99,7 @@ impl Editor {
         let groups = self.doc.groups.clone();
         let mut placed = Vec::with_capacity(sized.len());
         for ((item, w, h), center) in sized.iter().zip(centers) {
-            let id = issue_id(&mut self.doc, kind);
+            let id = issue_id_in(&mut self.doc, self.id_prefix.as_deref(), kind);
             let mut shape = Shape {
                 id: id.clone(),
                 kind: kind.clone(),

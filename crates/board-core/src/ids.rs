@@ -12,6 +12,17 @@ pub fn issue_id(doc: &mut Document, kind: &KindId) -> ShapeId {
     ShapeId(issue(doc, kind.as_str()))
 }
 
+/// Issues the next id for a shape of `kind` in a session that has an id prefix (collab-spike,
+/// design D5): `"{prefix}.{kind}-{n}"`, so that two participants of an online board never issue the
+/// same id. With no prefix, it is `issue_id`. The `.` never appears in a kind key, so a prefixed id
+/// never equals a plain one.
+pub fn issue_id_in(doc: &mut Document, prefix: Option<&str>, kind: &KindId) -> ShapeId {
+    match prefix {
+        Some(prefix) => ShapeId(issue(doc, &format!("{prefix}.{}", kind.as_str()))),
+        None => issue_id(doc, kind),
+    }
+}
+
 /// Issues the next id for a group: `"group-{n}"` from the same counter as the shapes, repeated
 /// until no shape, group or page of the document holds that id (design D1).
 pub fn issue_group_id(doc: &mut Document) -> GroupId {

@@ -5,7 +5,7 @@ use super::{Editor, Gesture};
 use crate::delta::{Camera, PageInfo};
 use crate::document_colors::chosen_hex;
 use crate::history::{Entry, Op, PageBackground};
-use crate::ids::{issue_group_id, issue_id, issue_page_id};
+use crate::ids::{issue_group_id, issue_id_in, issue_page_id};
 use crate::pages::clean_page_name;
 use board_model::{
     DEFAULT_PAGE_BACKGROUND, Group, GroupId, Page, PageId, Shape, ShapeId, normalized_hex,
@@ -349,7 +349,12 @@ impl Editor {
         let shapes: BTreeMap<ShapeId, ShapeId> = original
             .shapes
             .iter()
-            .map(|s| (s.id.clone(), issue_id(&mut self.doc, &s.kind)))
+            .map(|s| {
+                (
+                    s.id.clone(),
+                    issue_id_in(&mut self.doc, self.id_prefix.as_deref(), &s.kind),
+                )
+            })
             .collect();
         let groups: BTreeMap<GroupId, GroupId> = original
             .groups
