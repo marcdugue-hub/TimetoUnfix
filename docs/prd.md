@@ -10,13 +10,16 @@ Make it easy to build unFIX organization diagrams ("schémas unFIX") in a deskto
 ## 2. Users
 
 - Individual practitioners (coaches, consultants, organization designers) who produce diagrams for workshops and slides. Primary user: the project owner.
+- Workshop participants of the online product (batch 2026-12-02, decision 0101): the facilitator who owns the board (an owner, signs in; a document can have several owners); the guests who join a live workshop by link with a name only, no account; the readers who follow by link, read-only. Phones can join and follow a board; tablets can also do basic editing by touch.
 - **TBD**: validate this persona list and rank their needs.
 
 ## 3. Product shape
 
 - A free-form, infinite canvas editor, not a semantic editor with automatic layout.
 - An unFIX symbol library whose shapes are typed (Base, Turf, Crews, Forums, people) and follow the official visual norm (see `unfix/02-lire-le-schema.md`).
-- Local-first desktop application for Mac, Linux and Windows. No account, no cloud, no real-time collaboration.
+- Two products on one engine (decision 0101):
+  - the desktop application for Mac, Linux and Windows, local-first, with local `.ttufx` files, unchanged;
+  - the online web application for live, facilitated workshops (batch 2026-12-02), used in a browser and served by the owner's server: several people edit one board at the same time, up to 20 participants.
 - Free, open source, non-commercial.
 
 ## 4. v1 scope
@@ -37,10 +40,12 @@ In:
 - Export of the whole drawing as SVG or PNG (change `export`, decision 0054). Export of a selection or a frame, and PDF, stay open (`docs/open-questions.md`).
 - UI in French and English, French by default.
 
+Online scope (batch 2026-12-02, decision 0101): online documents in a browser, a Rust server that orders, validates, relays and stores per-shape operations (last writer wins per shape, a selection lock on a text being edited), owners signing in with Google or Microsoft (OpenID Connect, a whitelist), guests and readers by link, undo of one's own gestures. The details are specified by the changes of the batch.
+
 Out of v1:
 
 - unFIX annotations (Investment Horizons, Lifecycle Stages, Teaming Options) and scaling levels (League, Crowd).
-- Real-time collaboration, cloud storage, accounts.
+- What decision 0101 leaves out of the online product: offline editing online (the board turns read-only while reconnecting), the MCP live mode on online documents, agents on the server, Apple sign-in, the desktop app opening online documents.
 - Automatic layout, warnings or hard constraints on unFIX rules: the user does what they want. The one default constraint is the non-overlap of Bases, which the user can disable per document.
 - Clicking a Base marker to open its detailed Base (a later idea).
 - A norm-conformance agent is a possible later idea, not planned.
@@ -57,6 +62,7 @@ Out of v1:
 - Own board engine, no tldraw (decisions 0010 and 0011): a headless core in Rust compiled to WASM, a TypeScript page drawing SVG; desktop shell chosen later. See `docs/decisions/`.
 - Code under the permissive dual license `MIT OR Apache-2.0` (decision 0004); unFIX-derived content stays CC BY-NC-SA.
 - Pictograms are open-license placeholders until replaced by in-house drawings.
+- Online product (decision 0101): server frugality, the server orders, validates, relays and stores while rendering, thumbnails, exports and text layout run in the participants' browsers; every limit lives in the server's configuration file. Hosting on the owner's VPS, the server container capped at 2 vCPU and 2 GB of RAM. Chromium is the main test target, Firefox and WebKit (Safari) get a smoke suite.
 
 ## 7. Success criteria
 
@@ -64,7 +70,7 @@ Out of v1:
 
 ## 8. Known gaps
 
-Personas and priorities, performance targets (diagram size), accessibility, document format, export formats, multi-page documents, how images are stored in a file, how a Base marker is linked to its detailed Base, whether changing a document setting is undoable. See `docs/open-questions.md`.
+Personas and priorities, performance targets (diagram size), accessibility, document format, export formats, multi-page documents, how images are stored in a file, how a Base marker is linked to its detailed Base, whether changing a document setting is undoable, and the questions the online batch opens (server limits, retention and privacy of online documents and guest names, link revocation, moving a document between the two products). See `docs/open-questions.md`.
 
 ## 9. Sequencing
 
