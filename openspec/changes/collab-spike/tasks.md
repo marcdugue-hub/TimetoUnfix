@@ -74,8 +74,8 @@ Working rules for this change:
 ## 12. Docker image and measures
 
 - [x] 12.1 Add `crates/board-server/Dockerfile` and `.dockerignore` (D10); verify `docker build -f crates/board-server/Dockerfile -t ttufx-board-server:spike .` succeeds, record the image size, and `docker run --rm --read-only -p 7171:7171 ttufx-board-server:spike` answers `ok` on `/health` and runs as a non-root user (`docker inspect` and `docker exec` are not available in distroless: check the image config `User`)
-- [ ] 12.2 Add `scripts/collab-measure.ts` (D9) and run it: idle, one board, 20 participants at 20 Hz for 180 s, under `--cpus 2 --memory 2g`; record CPU, RAM, message rates, bytes per second, latency and disconnects with the machine and versions
-- [ ] 12.3 Run `board-load` with `--delay-ms 50` and record the fan-out latency with the simulated 100 ms round trip; record the largest and the mean message size
+- [x] 12.2 Add `scripts/collab-measure.ts` (D9) and run it: idle, one board, 20 participants at 20 Hz for 180 s, under `--cpus 2 --memory 2g`; record CPU, RAM, message rates, bytes per second, latency and disconnects with the machine and versions
+- [x] 12.3 Run `board-load` with `--delay-ms 50` and record the fan-out latency with the simulated 100 ms round trip; record the largest and the mean message size
 
 ## 13. Decision record and docs
 
