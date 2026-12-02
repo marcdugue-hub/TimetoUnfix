@@ -79,7 +79,7 @@ export class OnlineClient {
 			this.applying = true
 			try {
 				this.gateway.seed({ shapes: message.shapes })
-				this.gateway.send({ type: 'setIdPrefix', prefix: message.participant, t: 0 }, false)
+				this.gateway.send({ type: 'setAuthorSeed', seed: message.participant, t: 0 }, false)
 			} finally {
 				this.applying = false
 			}

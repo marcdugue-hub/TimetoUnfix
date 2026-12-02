@@ -368,7 +368,7 @@ impl Editor {
         let mut renamed: BTreeMap<ShapeId, ShapeId> = BTreeMap::new();
         let mut copies: Vec<Shape> = Vec::with_capacity(fragment.shapes.len());
         for original in &fragment.shapes {
-            let id = issue_id_in(&mut self.doc, self.id_prefix.as_deref(), &original.kind);
+            let id = issue_id_in(&mut self.doc, self.author_seed.as_deref(), &original.kind);
             renamed.insert(original.id.clone(), id.clone());
             copies.push(Shape {
                 id,

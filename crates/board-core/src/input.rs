@@ -658,12 +658,10 @@ pub enum Input {
         delete: Vec<ShapeId>,
         t: f64,
     },
-    /// The prefix of the ids this session issues (collab-spike, design D5): `"{prefix}.{kind}-{n}"`
-    /// when set, so that two participants of an online board never issue the same id. Session
-    /// state, never a record.
-    #[serde(rename_all = "camelCase")]
-    SetIdPrefix { prefix: Option<String>, t: f64 },
-    /// The author seed of the session (change `author-scoped-ids`, design D1). Stub.
+    /// The author seed of the session (change `author-scoped-ids`, design D1): while set, the
+    /// ids this session issues take the form `"{kind}-{seed}-{n}"`, so that two sessions never
+    /// issue the same id. A seed is 1 to 16 characters of `[a-z0-9]` starting with `[a-z]`; any
+    /// other seed is ignored; `None` clears it. Session state, never a record.
     #[serde(rename_all = "camelCase")]
     SetAuthorSeed { seed: Option<String>, t: f64 },
 }

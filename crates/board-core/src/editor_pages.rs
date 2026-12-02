@@ -352,7 +352,7 @@ impl Editor {
             .map(|s| {
                 (
                     s.id.clone(),
-                    issue_id_in(&mut self.doc, self.id_prefix.as_deref(), &s.kind),
+                    issue_id_in(&mut self.doc, self.author_seed.as_deref(), &s.kind),
                 )
             })
             .collect();

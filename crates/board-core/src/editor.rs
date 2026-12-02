@@ -236,9 +236,9 @@ struct Saved {
 #[derive(Debug, Default)]
 pub struct Editor {
     doc: Document,
-    /// The prefix of the shape ids this session issues, given by an online board (collab-spike,
-    /// design D5). Session state: never a record, never an undo step.
-    id_prefix: Option<String>,
+    /// The author seed of the ids this session issues, given by the host (change
+    /// `author-scoped-ids`, design D1). Session state: never a record, never an undo step.
+    author_seed: Option<String>,
     history: History,
     selection: Vec<ShapeId>,
     camera: Camera,
@@ -813,8 +813,7 @@ impl Editor {
             Input::Command { command, .. } => self.run_command(*command),
             Input::TextFitted { heights, .. } => self.text_fitted(&heights),
             Input::RemoteShapes { put, delete, .. } => self.remote_shapes(put, &delete),
-            Input::SetIdPrefix { prefix, .. } => self.id_prefix = prefix,
-            Input::SetAuthorSeed { .. } => {}
+            Input::SetAuthorSeed { seed, .. } => self.set_author_seed(seed),
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
         let delta = self.take_delta();
@@ -824,6 +823,16 @@ impl Editor {
             self.paste_repeat = None;
         }
         delta
+    }
+
+    /// Takes the author seed given by the host, or clears it with `None`; a seed that breaks the
+    /// rule of `ids::valid_seed` is ignored and the session keeps its seed (design D1).
+    fn set_author_seed(&mut self, seed: Option<String>) {
+        match seed {
+            None => self.author_seed = None,
+            Some(seed) if crate::ids::valid_seed(&seed) => self.author_seed = Some(seed),
+            Some(_) => {}
+        }
     }
 
     /// Places the camera. Fixture setup: it is session state, never an undo step. The zoom is

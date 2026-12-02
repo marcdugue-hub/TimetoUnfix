@@ -12,15 +12,23 @@ pub fn issue_id(doc: &mut Document, kind: &KindId) -> ShapeId {
     ShapeId(issue(doc, kind.as_str()))
 }
 
-/// Issues the next id for a shape of `kind` in a session that has an id prefix (collab-spike,
-/// design D5): `"{prefix}.{kind}-{n}"`, so that two participants of an online board never issue the
-/// same id. With no prefix, it is `issue_id`. The `.` never appears in a kind key, so a prefixed id
-/// never equals a plain one.
-pub fn issue_id_in(doc: &mut Document, prefix: Option<&str>, kind: &KindId) -> ShapeId {
-    match prefix {
-        Some(prefix) => ShapeId(issue(doc, &format!("{prefix}.{}", kind.as_str()))),
+/// Issues the next id for a shape of `kind` in a session that has an author seed (change
+/// `author-scoped-ids`, design D2): `"{kind}-{seed}-{n}"`, so that two sessions never issue the
+/// same id. With no seed, it is `issue_id`. Neither a kind key nor a seed holds a `-`, so two
+/// seeded ids are equal only when kind, seed and counter are.
+pub fn issue_id_in(doc: &mut Document, seed: Option<&str>, kind: &KindId) -> ShapeId {
+    match seed {
+        Some(seed) => ShapeId(issue(doc, &format!("{}-{seed}", kind.as_str()))),
         None => issue_id(doc, kind),
     }
+}
+
+/// The rule of an author seed (design D1): 1 to 16 characters of `[a-z0-9]`, the first in `[a-z]`.
+pub fn valid_seed(seed: &str) -> bool {
+    let mut chars = seed.chars();
+    seed.len() <= 16
+        && chars.next().is_some_and(|c| c.is_ascii_lowercase())
+        && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
 }
 
 /// Issues the next id for a group: `"group-{n}"` from the same counter as the shapes, repeated

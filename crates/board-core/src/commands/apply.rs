@@ -1486,7 +1486,7 @@ impl Editor {
             }
             None => None,
         };
-        let id = issue_id_in(&mut self.doc, self.id_prefix.as_deref(), &kind);
+        let id = issue_id_in(&mut self.doc, self.author_seed.as_deref(), &kind);
         let mut shape = self.new_shape(&kind, def, id.clone(), 0.0, 0.0);
         (shape.w, shape.h) = (w, h);
         shape.asset = asset;
