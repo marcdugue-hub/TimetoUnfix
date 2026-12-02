@@ -25,4 +25,4 @@ This change is documentation only (design D1, `skip_specs: true`): it has no spe
 
 ## 6. Gate
 
-- [ ] 6.1 Run `npm run lint` -> passed and `npm run test:unit` -> passed (the old-name guard `scripts/old-name.test.ts` reads every tracked text file); `git diff --stat main...HEAD` lists only the files of the proposal's Impact and the change folder; `rg -n "@[a-z0-9-]+\.[a-z]" docs/decisions/0101-online-mode.md docs/prd.md docs/open-questions.md` finds no e-mail address
+- [x] 6.1 Run `npm run lint` -> passed and `npm run test:unit` -> passed (the old-name guard `scripts/old-name.test.ts` reads every tracked text file); `git diff --stat main...HEAD` lists only the files of the proposal's Impact and the change folder; `rg -n "@[a-z0-9-]+\.[a-z]" docs/decisions/0101-online-mode.md docs/prd.md docs/open-questions.md` finds no e-mail address
