@@ -266,3 +266,10 @@ To be answered by the later changes of the batch or by the owner.
 - How is a guest or reader link revoked or renewed?
 - How does a document move between the two products (a local `.ttufx` uploaded online, an online document saved as a `.ttufx`)?
 - Later: should Electron open online documents, should the MCP live mode work on online documents, and should Apple sign-in come?
+
+## Raised by the collaboration spike (decision 0102)
+
+- Bandwidth, not CPU, is what grows with the participants: the fan-out is quadratic (20 participants dragging without pause make the server send 2.6 MB/s). Measure it on the VPS from France before the deployment; patches or `permessage-deflate` only if it matters.
+- Persistence rhythm: a snapshot of the board a few seconds after the last change and when the last participant leaves (proposed 5 s, a configuration value). To confirm with the persistence change.
+- Two participants dragging two Bases at once can leave them overlapping (remote records skip the rules). Does the selection lock cover drags, or only texts being edited?
+- Groups and pages are not synchronised by the spike; their ids need the participant prefix too.

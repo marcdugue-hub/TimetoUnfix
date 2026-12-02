@@ -1,0 +1,112 @@
+import type { Browser, Page } from '@playwright/test'
+import type { Shape } from '../../src/core-pkg/board'
+
+/** The port of the board-server the Playwright config starts (collab-spike, design D8). */
+export const SERVER_PORT = process.env.TTUFX_SERVER_PORT ?? '7171'
+
+/** The text frames each participant's page received from the server. */
+const received = new WeakMap<Page, string[]>()
+
+/** A board name no other test uses, so that parallel workers never see each other's shapes. */
+export function uniqueBoard(title: string): string {
+	const slug = title.replace(/[^a-z0-9]+/gi, '-').slice(0, 40)
+	return `${slug}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+}
+
+/** The online address of a board on the test server. */
+export function boardAddress(board: string): string {
+	return `ws://localhost:${SERVER_PORT}/board/${board}`
+}
+
+/**
+ * Opens one page joined to `board` in a browser context of its own (a participant), and waits
+ * until the server welcomed it.
+ */
+export async function joinBoard(
+	browser: Browser,
+	board: string,
+	opts: { delayMs?: number } = {},
+): Promise<Page> {
+	const context = await browser.newContext()
+	const page = await context.newPage()
+	if (opts.delayMs) await delayBoard(page, opts.delayMs)
+	const frames: string[] = []
+	received.set(page, frames)
+	const welcomed = new Promise<void>((resolve) => {
+		page.on('websocket', (socket) =>
+			socket.on('framereceived', (frame) => {
+				const text = String(frame.payload)
+				frames.push(text)
+				if (text.includes('"t":"welcome"')) resolve()
+			}),
+		)
+	})
+	await page.goto(`/?e2e=1&board=${encodeURIComponent(boardAddress(board))}`)
+	await page.waitForFunction(() => window.__e2e?.ready === true)
+	await Promise.race([
+		welcomed,
+		new Promise<never>((_, reject) =>
+			setTimeout(() => reject(new Error(`no welcome from the server on board ${board}`)), 10_000),
+		),
+	])
+	return page
+}
+
+/** Opens two participants on one board, one after the other. */
+export async function openPair(
+	browser: Browser,
+	board: string,
+	opts: { delayMs?: number } = {},
+): Promise<[Page, Page]> {
+	const first = await joinBoard(browser, board, opts)
+	const second = await joinBoard(browser, board, opts)
+	return [first, second]
+}
+
+/**
+ * Delays every frame between `page` and the board server by `delayMs` each way, in order: the
+ * network of a participant far from the server (about 50 ms each way between France and Canada).
+ */
+async function delayBoard(page: Page, delayMs: number): Promise<void> {
+	await page.routeWebSocket(/\/board\//, (socket) => {
+		const server = socket.connectToServer()
+		socket.onMessage((message) => setTimeout(() => server.send(message), delayMs))
+		server.onMessage((message) => setTimeout(() => socket.send(message), delayMs))
+	})
+}
+
+/** The shapes a participant's page holds, in paint order. */
+export async function shapesOf(page: Page): Promise<Shape[]> {
+	return page.evaluate(() => {
+		const hook = window.__e2e
+		if (!hook) throw new Error('hook not ready')
+		return hook.readDocument().shapes
+	})
+}
+
+/** The ids a participant's page holds, in paint order. */
+export async function idsOf(page: Page): Promise<string[]> {
+	return (await shapesOf(page)).map((s) => s.id)
+}
+
+/** Closes the context of every participant. */
+export async function leave(pages: readonly Page[]): Promise<void> {
+	for (const page of pages) await page.context().close()
+}
+
+/**
+ * True when the server sent `page` back an operation of its own that names `id`: from then on the
+ * board on the server holds that change.
+ */
+export function echoed(page: Page, id: string): boolean {
+	return (received.get(page) ?? []).some(
+		(text) => text.includes('"t":"ops"') && text.includes(`"${id}"`),
+	)
+}
+
+/** The id, kind, position and size of each shape a page holds, in paint order. */
+export async function placesOf(
+	page: Page,
+): Promise<{ id: string; kind: string; x: number; y: number; w: number; h: number }[]> {
+	return (await shapesOf(page)).map(({ id, kind, x, y, w, h }) => ({ id, kind, x, y, w, h }))
+}

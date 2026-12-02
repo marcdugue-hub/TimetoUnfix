@@ -7,6 +7,11 @@ import { defineConfig, devices } from '@playwright/test'
  */
 const PORT = process.env.TTUFX_PORT ?? '5173'
 const BASE_URL = `http://localhost:${PORT}`
+/**
+ * The port of the board-server the live-sync tests join (collab-spike, design D8). 7171 by
+ * default; `TTUFX_SERVER_PORT` moves it like `TTUFX_PORT` moves the dev server.
+ */
+const SERVER_PORT = process.env.TTUFX_SERVER_PORT ?? '7171'
 
 export default defineConfig({
 	testDir: 'e2e',
@@ -34,9 +39,20 @@ export default defineConfig({
 			use: { ...devices['Desktop Chrome'] },
 		},
 	],
-	webServer: {
-		command: `npm run dev -- --port ${PORT}`,
-		url: BASE_URL,
-		reuseExistingServer: !process.env.CI,
-	},
+	webServer: [
+		{
+			command: `npm run dev -- --port ${PORT}`,
+			url: BASE_URL,
+			reuseExistingServer: !process.env.CI,
+		},
+		{
+			// The relay of the online boards, built and started from the sources (no Docker in tests).
+			command: 'bash e2e/live-sync/start-server.sh',
+			url: `http://127.0.0.1:${SERVER_PORT}/health`,
+			env: { TTUFX_SERVER_PORT: SERVER_PORT },
+			reuseExistingServer: !process.env.CI,
+			// The first run compiles the server.
+			timeout: 300_000,
+		},
+	],
 })

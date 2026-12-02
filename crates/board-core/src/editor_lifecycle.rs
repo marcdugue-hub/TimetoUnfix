@@ -13,7 +13,7 @@ use crate::geometry::{Pt, pt};
 use crate::grid;
 use crate::groups::normalize;
 use crate::history::{Entry, Op};
-use crate::ids::issue_id;
+use crate::ids::issue_id_in;
 use crate::input::Mods;
 use crate::membership::{base_owner, effective_layer, in_footprint, is_base, parent_for};
 use crate::placement::{Footprint, place};
@@ -23,7 +23,7 @@ impl Editor {
     /// it as one undo step, disarms the tool and selects the new shape.
     pub(super) fn create_shape(&mut self, kind: &KindId, center: Pt) {
         let Some(def) = definition(kind) else { return };
-        let id = issue_id(&mut self.doc, kind);
+        let id = issue_id_in(&mut self.doc, self.id_prefix.as_deref(), kind);
         // The magnet puts the top-left corner of the new shape on the nearest dots, at the default
         // size; the center used for the parent and the Base placement is the one of that box, so
         // the placement wins over the magnet when it moves the Base (design D3).
@@ -138,7 +138,7 @@ impl Editor {
         // A frame is drawn by a drag as well, with the ratio of the document (frames, design D5).
         let def = definition(kind).filter(|d| d.draw.is_some() || d.frame.is_some())?;
         let counter = self.doc.next_id;
-        let id = issue_id(&mut self.doc, kind);
+        let id = issue_id_in(&mut self.doc, self.id_prefix.as_deref(), kind);
         let shape = self.new_shape(kind, def, id.clone(), press_doc.x, press_doc.y);
         let index = self.paint_index(def.layer);
         self.doc.shapes.insert(index, shape);

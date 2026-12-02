@@ -7,6 +7,8 @@ members = [
     "crates/board-wasm",
     "crates/board-io",
     "crates/board-cli",
+    "crates/board-server",
+    "crates/board-load",
 ]
 
 [workspace.package]

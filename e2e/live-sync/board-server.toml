@@ -1,0 +1,6 @@
+# The configuration of the board-server the live-sync e2e tests start (collab-spike, design D8).
+# `listen` is written by start-server.sh from TTUFX_SERVER_PORT; the other limits are the defaults.
+max_message_bytes = 262144
+max_participants_per_board = 50
+max_boards = 100
+queue_per_participant = 1024

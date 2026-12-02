@@ -1,0 +1,13 @@
+# The configuration of board-server (collab-spike, design D7). Every limit of the server is here;
+# each field shows its default.
+
+# Address and port the server listens on.
+listen = "127.0.0.1:7171"
+# The largest frame accepted, in bytes.
+max_message_bytes = 262144
+# Joins beyond this number of participants on one board are refused with `board-full`.
+max_participants_per_board = 50
+# Boards held at once; a join that would create one more is refused with `too-many-boards`.
+max_boards = 100
+# Messages queued for one participant before it is disconnected.
+queue_per_participant = 1024

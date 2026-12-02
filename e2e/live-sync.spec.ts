@@ -1,0 +1,179 @@
+import { type Browser, expect, type Page, test } from '@playwright/test'
+import {
+	BASE_TILE_KIND,
+	centerOf,
+	click,
+	dragShapeBy,
+	make,
+	openEditor,
+	pressEscape,
+	readShape,
+	readShapes,
+	redo,
+	selectedIds,
+	undo,
+} from './helpers'
+import { echoed, joinBoard, leave, openPair, placesOf, uniqueBoard } from './helpers/participants'
+
+/**
+ * The WebSocket connections a page opens, except the one of the Vite dev server (its hot reload,
+ * which only the dev bench has, on the origin of the page).
+ */
+function boardSockets(page: Page): string[] {
+	const opened: string[] = []
+	page.on('websocket', (socket) => {
+		const origin = new URL(page.url()).host
+		if (new URL(socket.url()).host !== origin) opened.push(socket.url())
+	})
+	return opened
+}
+
+test('The board stays local without an online address › A page without an online address opens no connection', async ({
+	page,
+}) => {
+	const opened = boardSockets(page)
+	await openEditor(page)
+	const id = await make(page, 'postIt', { x: 300, y: 300 })
+	await pressEscape(page)
+	expect((await readShapes(page)).map((s) => s.id)).toEqual([id])
+	expect(id).toMatch(/^postIt-\d+$/)
+	// Time for a connection a start-up would have opened.
+	await page.waitForTimeout(500)
+	expect(opened).toEqual([])
+})
+
+test('A participant who joins receives the board › A participant who joins sees the shapes already there', async ({
+	browser,
+}, info) => {
+	const board = uniqueBoard(info.title)
+	const first = await joinBoard(browser, board)
+	const base = await make(first, BASE_TILE_KIND, { x: 400, y: 300 })
+	const postIt = await make(first, 'postIt', { x: 1000, y: 300 })
+	await pressEscape(first)
+	const expected = await placesOf(first)
+	expect(expected.map((s) => s.id)).toEqual([base, postIt])
+	// The second participant opens the board once the server holds both shapes.
+	await expect.poll(() => echoed(first, postIt)).toBe(true)
+	const second = await joinBoard(browser, board)
+	expect(await placesOf(second)).toEqual(expected)
+	await leave([first, second])
+})
+
+test('The changes of one participant appear for the others › A created shape appears on the other page', async ({
+	browser,
+}, info) => {
+	const [first, second] = await openPair(browser, uniqueBoard(info.title))
+	const base = await make(first, BASE_TILE_KIND, { x: 400, y: 300 })
+	const created = (await placesOf(first)).find((s) => s.id === base)
+	expect(created?.kind).toBe(BASE_TILE_KIND)
+	await expect.poll(() => placesOf(second)).toEqual([created])
+	await leave([first, second])
+})
+
+/** Two participants on a new board holding one post-it the first created; its id. */
+async function pairWithPostIt(
+	browser: Browser,
+	title: string,
+): Promise<{ first: Page; second: Page; id: string }> {
+	const [first, second] = await openPair(browser, uniqueBoard(title))
+	const id = await make(first, 'postIt', { x: 400, y: 300 })
+	await pressEscape(first)
+	await expect.poll(async () => (await placesOf(second)).map((s) => s.id)).toEqual([id])
+	return { first, second, id }
+}
+
+test('The changes of one participant appear for the others › A moved shape moves on the other page', async ({
+	browser,
+}, info) => {
+	const { first, second, id } = await pairWithPostIt(browser, info.title)
+	const before = await readShape(first, id)
+	await dragShapeBy(first, id, { x: 200, y: 0 })
+	const moved = await readShape(first, id)
+	expect(moved.x).toBeCloseTo(before.x + 200, 0)
+	await expect
+		.poll(async () => {
+			const seen = await readShape(second, id)
+			return { x: seen.x, y: seen.y }
+		})
+		.toEqual({ x: moved.x, y: moved.y })
+	await leave([first, second])
+})
+
+test('The changes of one participant appear for the others › A deleted shape disappears from the other page', async ({
+	browser,
+}, info) => {
+	const { first, second, id } = await pairWithPostIt(browser, info.title)
+	await click(first, await centerOf(first, id))
+	expect(await selectedIds(first)).toEqual([id])
+	await first.keyboard.press('Delete')
+	expect(await placesOf(first)).toEqual([])
+	await expect.poll(() => placesOf(second)).toEqual([])
+	await leave([first, second])
+})
+
+test('Participants never issue the same shape id › Two participants create a shape at the same time', async ({
+	browser,
+}, info) => {
+	const [first, second] = await openPair(browser, uniqueBoard(info.title))
+	// Both create before either receives the other's: the two gestures run at once, within one
+	// send interval.
+	const [a, b] = await Promise.all([
+		make(first, 'postIt', { x: 300, y: 300 }),
+		make(second, 'postIt', { x: 900, y: 300 }),
+	])
+	expect(a).not.toEqual(b)
+	for (const page of [first, second]) {
+		await expect
+			.poll(async () => (await placesOf(page)).map((s) => s.id).sort())
+			.toEqual([a, b].sort())
+	}
+	await leave([first, second])
+})
+
+test('A change in flight is not overwritten by an older one › Two participants moving one shape end in the same state', async ({
+	browser,
+}, info) => {
+	// Each participant 50 ms away from the server, so that the operations of the two drags cross.
+	const [first, second] = await openPair(browser, uniqueBoard(info.title), { delayMs: 50 })
+	const id = await make(first, 'postIt', { x: 400, y: 300 })
+	await pressEscape(first)
+	await expect.poll(async () => (await placesOf(second)).map((s) => s.id)).toEqual([id])
+	const start = await centerOf(first, id)
+	// Both drag the post-it at once, to different places, in many small steps.
+	await Promise.all([
+		dragShapeBy(first, id, { x: 400, y: 0 }, start, { steps: 40 }),
+		dragShapeBy(second, id, { x: 0, y: 300 }, start, { steps: 40 }),
+	])
+	const where = async (page: Page) => {
+		const s = await readShape(page, id)
+		return `${s.x},${s.y}`
+	}
+	// Once every operation is back (well after the last one), both pages show the same place.
+	await first.waitForTimeout(1000)
+	expect(await where(first)).toBe(await where(second))
+	await leave([first, second])
+})
+
+test('A remote change is not an undoable step › A received shape cannot be undone by the receiver', async ({
+	browser,
+}, info) => {
+	const { first, second, id } = await pairWithPostIt(browser, info.title)
+	await undo(second)
+	await first.waitForTimeout(300)
+	expect((await placesOf(second)).map((s) => s.id)).toEqual([id])
+	expect((await placesOf(first)).map((s) => s.id)).toEqual([id])
+	await leave([first, second])
+})
+
+test('A remote change is not an undoable step › Undo of an own gesture is sent to the others', async ({
+	browser,
+}, info) => {
+	const { first, second, id } = await pairWithPostIt(browser, info.title)
+	await undo(first)
+	expect(await placesOf(first)).toEqual([])
+	await expect.poll(() => placesOf(second)).toEqual([])
+	await redo(first)
+	expect((await placesOf(first)).map((s) => s.id)).toEqual([id])
+	await expect.poll(async () => (await placesOf(second)).map((s) => s.id)).toEqual([id])
+	await leave([first, second])
+})

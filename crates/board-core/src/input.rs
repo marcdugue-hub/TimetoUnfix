@@ -648,4 +648,19 @@ pub enum Input {
     /// of the command that set its text, or with no step after an open.
     #[serde(rename_all = "camelCase")]
     TextFitted { heights: Vec<TextHeight>, t: f64 },
+    /// The shapes another participant of an online board changed (collab-spike, design D5): each
+    /// record of `put` replaces or joins the current page (a new id on top of the paint order),
+    /// each id of `delete` leaves it and the selection. No rule is applied and no history entry is
+    /// recorded: the sender's editor applied the rules, and Undo only touches own gestures.
+    #[serde(rename_all = "camelCase")]
+    RemoteShapes {
+        put: Vec<board_model::Shape>,
+        delete: Vec<ShapeId>,
+        t: f64,
+    },
+    /// The prefix of the ids this session issues (collab-spike, design D5): `"{prefix}.{kind}-{n}"`
+    /// when set, so that two participants of an online board never issue the same id. Session
+    /// state, never a record.
+    #[serde(rename_all = "camelCase")]
+    SetIdPrefix { prefix: Option<String>, t: f64 },
 }

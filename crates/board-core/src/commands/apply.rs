@@ -18,7 +18,7 @@ use crate::geometry::TranslateClamp;
 use crate::geometry::{Pt, pt};
 use crate::guides;
 use crate::history::{Entry, Op};
-use crate::ids::issue_id;
+use crate::ids::issue_id_in;
 use crate::input::{ConnectorStyleChange, Input, StackCommand, StyleChange, TextHeight};
 use crate::membership::{
     carried_by, closure, contains, descendants_of, effective_layer, is_base, parent_for,
@@ -1486,7 +1486,7 @@ impl Editor {
             }
             None => None,
         };
-        let id = issue_id(&mut self.doc, &kind);
+        let id = issue_id_in(&mut self.doc, self.id_prefix.as_deref(), &kind);
         let mut shape = self.new_shape(&kind, def, id.clone(), 0.0, 0.0);
         (shape.w, shape.h) = (w, h);
         shape.asset = asset;

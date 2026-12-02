@@ -236,6 +236,9 @@ struct Saved {
 #[derive(Debug, Default)]
 pub struct Editor {
     doc: Document,
+    /// The prefix of the shape ids this session issues, given by an online board (collab-spike,
+    /// design D5). Session state: never a record, never an undo step.
+    id_prefix: Option<String>,
     history: History,
     selection: Vec<ShapeId>,
     camera: Camera,
@@ -809,6 +812,8 @@ impl Editor {
             Input::ContextPress { x, y, .. } => self.context_press(pt(x, y)),
             Input::Command { command, .. } => self.run_command(*command),
             Input::TextFitted { heights, .. } => self.text_fitted(&heights),
+            Input::RemoteShapes { put, delete, .. } => self.remote_shapes(put, &delete),
+            Input::SetIdPrefix { prefix, .. } => self.id_prefix = prefix,
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
         let delta = self.take_delta();
@@ -1971,6 +1976,9 @@ impl Editor {
 
 #[path = "editor_lifecycle.rs"]
 mod lifecycle;
+
+#[path = "editor_remote.rs"]
+mod remote;
 
 #[path = "commands/apply.rs"]
 mod commands_apply;

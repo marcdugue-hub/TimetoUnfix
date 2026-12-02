@@ -10,6 +10,8 @@
 //! | `board-wasm`  | the other `board-*` crates and the binding tools                   |
 //! | `board-io`    | `board-core`, `board-file`, `board-model` (the glue of the shells)  |
 //! | `board-cli`   | `board-core`, `board-file`, `board-model`, `board-io`, `serde`, `serde_json` |
+//! | `board-server` | `axum`, `tokio`, `serde`, `serde_json`, `toml` (no `board-*` crate)  |
+//! | `board-load`  | `tokio`, `tokio-tungstenite`, `futures-util`, `serde`, `serde_json`   |
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -65,6 +67,23 @@ const REQUIRED: &[(&str, &[&str])] = &[
             "board-file",
             "board-model",
             "board-io",
+            "serde",
+            "serde_json",
+        ],
+    ),
+    // The relay of the online boards (collab-spike, design D2, D3): shapes are opaque to it, so it
+    // names no `board-*` crate.
+    (
+        "board-server",
+        &["axum", "tokio", "serde", "serde_json", "toml"],
+    ),
+    // The headless load tool of the relay (collab-spike, design D9).
+    (
+        "board-load",
+        &[
+            "tokio",
+            "tokio-tungstenite",
+            "futures-util",
             "serde",
             "serde_json",
         ],
@@ -226,4 +245,22 @@ fn a_crate_the_test_does_not_know_is_refused() {
         Vec::<String>::new(),
         "the layering test does not list these crates of the workspace"
     );
+}
+
+/// The editor and the binding never reach the relay or its load tool (collab-spike, design D11).
+#[test]
+fn the_editor_and_the_binding_never_reach_the_server() {
+    for name in ["board-core", "board-wasm"] {
+        let names = dependencies(&read(&crates_dir().join(name).join("Cargo.toml")));
+        for banned in ["board-server", "board-load"] {
+            assert!(
+                !names.iter().any(|n| n == banned),
+                "{name} depends on `{banned}`"
+            );
+        }
+    }
+    for name in ["board-server", "board-load"] {
+        let manifest = crates_dir().join(name).join("Cargo.toml");
+        assert!(manifest.exists(), "{} does not exist", manifest.display());
+    }
 }

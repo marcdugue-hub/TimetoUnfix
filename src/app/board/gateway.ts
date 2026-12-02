@@ -511,6 +511,8 @@ export class BoardGateway {
 	/** The outcome of the last command the core answered (change `agent-commands`, design D14). */
 	private commandOutcome: CommandOutcome | undefined
 	private listeners = new Set<(state: UiState) => void>()
+	/** The listeners of every delta an input gave (the online client, collab-spike design D6). */
+	private readonly deltaListeners = new Set<(delta: Delta) => void>()
 	private pressed = false
 	private perfOn = false
 	private perfMoves: number[] = []
@@ -652,6 +654,7 @@ export class BoardGateway {
 		this.scene.apply(delta)
 		this.syncEditor(delta)
 		this.emit(delta)
+		for (const listener of this.deltaListeners) listener(delta)
 		if (timed) {
 			this.perfHandles.push(t1 - t0)
 			this.perfDraws.push(performance.now() - t1)
@@ -2353,6 +2356,12 @@ export class BoardGateway {
 	subscribe(listener: (state: UiState) => void): () => void {
 		this.listeners.add(listener)
 		return () => this.listeners.delete(listener)
+	}
+
+	/** Calls `listener` with the delta of every input sent to the core (collab-spike, design D6). */
+	onDelta(listener: (delta: Delta) => void): () => void {
+		this.deltaListeners.add(listener)
+		return () => this.deltaListeners.delete(listener)
 	}
 
 	/** The slides the core sent last (design D6): it sends them only when they change. */

@@ -9,7 +9,7 @@ use crate::connectors::{ANCHORS, CONNECT_HANDLE_HIT, SNAP_DISTANCE, handle_point
 use crate::delta::ConnectionHandle;
 use crate::geometry::{BoxSpec, Pt, distance_to_outline, point_in_convex};
 use crate::history::{Entry, Op};
-use crate::ids::issue_id;
+use crate::ids::issue_id_in;
 use crate::membership::is_marker;
 use crate::rotation;
 
@@ -279,7 +279,7 @@ impl Editor {
     pub(super) fn insert_connector(&mut self, from: End, to: End) -> ShapeId {
         let kind = KindId::new("connector");
         let def = definition(&kind).expect("the table holds the connector");
-        let id = issue_id(&mut self.doc, &kind);
+        let id = issue_id_in(&mut self.doc, self.id_prefix.as_deref(), &kind);
         let mut shape = self.new_shape(&kind, def, id.clone(), 0.0, 0.0);
         shape.w = 0.0;
         shape.h = 0.0;

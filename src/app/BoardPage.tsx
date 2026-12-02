@@ -42,6 +42,7 @@ import { stackMenuItems } from './board/stack-menu'
 import { CompositionPalette } from './CompositionPalette'
 import { ConnectorStyleToolbar } from './ConnectorStyleToolbar'
 import { CardsDialog } from './cards/CardsDialog'
+import { OnlineClient, onlineAddress } from './collab/client'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
 import { ExportDialog, type ExportInfo } from './export/ExportDialog'
 import { FrameNameField, type FrameNameSession } from './frames/FrameNameField'
@@ -496,6 +497,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 		if (!root) return
 		let detach: (() => void) | undefined
 		let unsubscribe: (() => void) | undefined
+		let client: OnlineClient | undefined
 		let cancelled = false
 		const created = BoardGateway.create(root, host)
 		const initial = host.initialFile()
@@ -583,7 +585,11 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				void runRender(c, renderJob, host, file !== null && c.openInitial(file))
 				return
 			}
+			// A page opened with an online board address joins it: the welcome seeds the board
+			// (collab-spike, design D6). Any other page stays local.
+			const online = file ? null : onlineAddress(window.location.search)
 			if (file) c.openInitial(file)
+			else if (online) client = new OnlineClient(c, online)
 			else if (isE2E() && !isStarterRequested()) c.seed({ shapes: [] })
 			else {
 				// The starting Base is a Strongly Aligned Base, at the default size of its own row.
@@ -599,6 +605,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			cancelled = true
 			detach?.()
 			unsubscribe?.()
+			client?.close()
 		}
 	}, [host, readLaser, readPresentation, openExport, openContextMenu, present])
 
