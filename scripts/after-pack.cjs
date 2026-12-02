@@ -2,7 +2,7 @@
 // the command-line tool `bin/ttufx` (`bin/ttufx.exe` on Windows). electron-builder only warns when
 // the source of an extra resource is missing, so this hook fails the packaging instead. CommonJS:
 // electron-builder requires its hooks, and the root package is a module.
-const { existsSync } = require('node:fs')
+const { chmodSync, existsSync, renameSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
 
 /** The file name of the tool on a system (`process.platform` names). */
@@ -31,11 +31,39 @@ function resourcesOf(context) {
 	return join(context.appOutDir, 'resources')
 }
 
-/** The hook: checks the resources of the packed app. */
+/**
+ * On Linux, makes the executable a launcher of the Electron binary, renamed `<executable>.bin`
+ * (change `appimage-sandbox`, decision 0100). An AppImage cannot carry the setuid sandbox helper of
+ * Chromium, so from an AppImage (an `AppRun` beside the launcher, mounted or extracted) on a system
+ * that refuses unprivileged user namespaces, the probe of electron-builder's own AppRun, the binary
+ * starts with `--no-sandbox`; elsewhere (the deb) the sandbox stays on. macOS and Windows are left
+ * alone.
+ */
+function writeLauncher(appOutDir, executable, platform) {
+	if (platform !== 'linux') return
+	const launcher = join(appOutDir, executable)
+	renameSync(launcher, `${launcher}.bin`)
+	writeFileSync(
+		launcher,
+		[
+			'#!/bin/sh',
+			'# TimeToUnfix: an AppImage cannot carry the setuid sandbox helper of Chromium (decision 0100).',
+			'here=$(dirname "$(readlink -f "$0")")',
+			`if [ -e "$here/AppRun" ] && ! unshare -Ur true 2>/dev/null; then exec "$here/${executable}.bin" --no-sandbox "$@"; fi`,
+			`exec "$here/${executable}.bin" "$@"`,
+			'',
+		].join('\n'),
+	)
+	chmodSync(launcher, 0o755)
+}
+
+/** The hook: checks the resources of the packed app, then writes the launcher on Linux. */
 async function afterPack(context) {
 	checkCli(resourcesOf(context), context.electronPlatformName)
+	writeLauncher(context.appOutDir, context.packager.executableName, context.electronPlatformName)
 }
 
 module.exports = afterPack
 module.exports.default = afterPack
 module.exports.checkCli = checkCli
+module.exports.writeLauncher = writeLauncher

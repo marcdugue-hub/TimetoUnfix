@@ -20,12 +20,12 @@ function firstFamily(stack: string | null): string {
  */
 async function placePostIt(page: Page): Promise<void> {
 	await page.getByTestId('palette-postIt').click()
-	await page.getByTestId('board').click({ position: { x: 700, y: 450 } })
+	await page.getByTestId('board').click({ position: { x: 520, y: 330 } })
 	await page.getByTestId('text-editor-input').waitFor({ state: 'visible' })
 	await page.keyboard.type('Plan')
 	await page.keyboard.press('Escape')
-	await page.getByTestId('board').click({ position: { x: 1100, y: 650 } })
-	await page.getByTestId('board').click({ position: { x: 700, y: 450 } })
+	await page.getByTestId('board').click({ position: { x: 760, y: 160 } })
+	await page.getByTestId('board').click({ position: { x: 520, y: 330 } })
 	await expect(page.getByTestId('post-it-toolbar')).toBeVisible()
 }
 

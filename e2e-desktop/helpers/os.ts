@@ -96,7 +96,8 @@ export function systemName(pid: number): string {
 
 /**
  * The bundle path LaunchServices registered the running application from, read in the output of
- * `lsappinfo info -only bundlepath` (`bundle path="<path>"`). Empty while it is not registered.
+ * `lsappinfo info -only bundlepath`, in the two formats of `nameInInfo`. Empty while it is not
+ * registered.
  */
 export function systemBundlePath(pid: number): string {
 	try {
@@ -105,7 +106,9 @@ export function systemBundlePath(pid: number): string {
 		const info = execFileSync('lsappinfo', ['info', '-only', 'bundlepath', asn], {
 			encoding: 'utf8',
 		})
-		return /bundle path="([^"]*)"/.exec(info)?.[1] ?? ''
+		// `bundle path="<path>"` (macOS 27.2), or `"LSBundlePath"="<path>"` as the name is printed on
+		// other versions (see `nameInInfo`).
+		return /(?:bundle path|"LSBundlePath")\s*=\s*"([^"]*)"/.exec(info)?.[1] ?? ''
 	} catch {
 		return ''
 	}

@@ -25,7 +25,7 @@ async function placeShape(page: Page): Promise<number> {
 	const shapes = page.locator('[data-shape-id]')
 	const before = await shapes.count()
 	await page.getByTestId('palette-baseStronglyAligned').click()
-	await page.getByTestId('board').click({ position: { x: 700, y: 450 } })
+	await page.getByTestId('board').click({ position: { x: 520, y: 330 } })
 	await expect(shapes).toHaveCount(before + 1)
 	return before + 1
 }
@@ -402,8 +402,8 @@ test.describe('The packaged app writes a PDF', () => {
 			// Two frames with the Frame tile, as the user draws them: the tile, then a click.
 			const frames = page.locator('[data-part="frame"]')
 			for (const position of [
-				{ x: 300, y: 250 },
-				{ x: 900, y: 650 },
+				{ x: 200, y: 170 },
+				{ x: 760, y: 470 },
 			]) {
 				const before = await frames.count()
 				await page.getByTestId('palette-frame').click()
