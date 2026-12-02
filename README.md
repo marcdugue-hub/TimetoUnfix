@@ -2,6 +2,8 @@
 
 A desktop editor (macOS, Windows, Linux) to draw unFIX organization diagrams on an infinite canvas, with a library of unFIX symbols. Free, open source, non-commercial.
 
+> **Test version, no warranty / Version de test, sans garantie.** See [below](#test-version-no-warranty).
+
 The version in this repository covers the Base level. Product intent: [`docs/prd.md`](docs/prd.md). Decisions: [`docs/decisions/`](docs/decisions/README.md). Open questions: [`docs/open-questions.md`](docs/open-questions.md).
 
 ## Install
@@ -16,7 +18,7 @@ Download the file for your system from the Releases page of the repository.
 | Linux, any distribution | `TimeToUnfix-<version>-linux-x86_64.AppImage` | `chmod +x` the file, then run it |
 | Linux, Debian and Ubuntu | `TimeToUnfix-<version>-linux-amd64.deb` | `sudo apt install ./TimeToUnfix-<version>-linux-amd64.deb` |
 
-The repository is private for now (the status of the unFIX material and of the placeholder pictograms is not settled, see decision 0004). A release of a private repository can be downloaded only by people who have access to it; to share a build with workshop participants before that, send them the files by hand, together with `SHA256SUMS.txt`.
+Each release carries `SHA256SUMS.txt`: compare the checksum of the file you downloaded with it before you install.
 
 ### File association
 
@@ -158,8 +160,30 @@ The version of the app is the `version` of `package.json`; a release is the tag 
 3. The `Package` workflow checks that the tag and `package.json` agree, builds the page and the core once on Linux, packages and smoke-tests the three systems, and creates a **draft** GitHub Release with the installers and `SHA256SUMS.txt`. A tag with a suffix (`v0.2.0-rc.1`) is marked as a pre-release.
 4. Download and try an artifact, read the draft, then publish it by hand. The workflow never publishes.
 
-To test the packaging without releasing, run the `Package` workflow by hand (Actions tab, Run workflow): it packages and smoke-tests the three systems and keeps the files with their checksums as the artifact `release-files`, and publishes nothing. macOS runners are billed ten times and Windows runners twice on a private repository: a full run costs about 70 to 100 billed minutes of the 2 000 a month.
+To test the packaging without releasing, run the `Package` workflow by hand (Actions tab, Run workflow): it packages and smoke-tests the three systems and keeps the files with their checksums as the artifact `release-files`, and publishes nothing. The repository is public since 2026-12-02 (decision 0099), so its hosted runners are not billed.
+
+## Test version, no warranty
+
+TimeToUnfix 1.0 is published **for testing only**. It is not a finished product and it is not meant for work whose loss or error would cause harm.
+
+The application, its command-line tool `ttufx`, its agent skill, its live mode and its code are provided **"as is", without warranty of any kind**, express or implied, including, without limitation, the warranties of merchantability, fitness for a particular purpose, accuracy, and non-infringement. The author makes no promise of correction, support, updates or availability.
+
+To the fullest extent permitted by applicable law, **the author and the contributors shall not be liable** for any claim or damage, direct or indirect, incidental, special or consequential, arising from the use of, the inability to use, or the results of the application, its tools or its code, including, without limitation, loss or corruption of data, files or documents, loss of work, interruption of business, damage to equipment or software, security incidents, and the actions taken by AI agents connected to the application through the command line or the live mode. You use them at your own risk and you alone are responsible for the documents you make, keep and share with them, and for the agents you allow to control them. Keep copies of your documents.
+
+By installing or using TimeToUnfix you accept these terms. They repeat and complete the disclaimer of warranty and the limitation of liability of the licenses under which the code is published (sections 7 and 8 of the Apache License 2.0, the last paragraph of the MIT License), which prevail where they give the author a wider protection. Nothing in them limits a liability that the applicable law does not allow to limit.
+
+### Version de test, sans garantie (français)
+
+TimeToUnfix 1.0 est publié **uniquement à des fins de test**. Ce n'est pas un produit fini et il n'est pas destiné à un travail dont la perte ou l'erreur causerait un préjudice.
+
+L'application, son outil en ligne de commande `ttufx`, son skill pour agents, son mode en direct et son code sont fournis **« en l'état », sans aucune garantie**, expresse ou implicite, notamment de qualité marchande, d'adéquation à un usage particulier, d'exactitude ou d'absence de contrefaçon. L'auteur ne s'engage à aucune correction, assistance, mise à jour ni disponibilité.
+
+Dans toute la mesure permise par la loi applicable, **l'auteur et les contributeurs ne pourront être tenus responsables** d'aucune réclamation ni d'aucun dommage, direct ou indirect, accessoire, spécial ou consécutif, résultant de l'utilisation, de l'impossibilité d'utiliser ou des résultats de l'application, de ses outils ou de son code, notamment la perte ou l'altération de données, de fichiers ou de documents, la perte de travail, l'interruption d'activité, les dommages au matériel ou aux logiciels, les incidents de sécurité et les actions des agents d'IA connectés à l'application par la ligne de commande ou le mode en direct. Vous les utilisez à vos propres risques et vous êtes seul responsable des documents que vous créez, conservez et partagez avec eux, ainsi que des agents que vous autorisez à les piloter. Gardez des copies de vos documents.
+
+En installant ou en utilisant TimeToUnfix, vous acceptez ces conditions. Elles reprennent et complètent l'exclusion de garantie et la limitation de responsabilité des licences sous lesquelles le code est publié (articles 7 et 8 de la licence Apache 2.0, dernier paragraphe de la licence MIT), qui s'appliquent lorsqu'elles protègent davantage l'auteur. Rien dans ces conditions ne limite une responsabilité que la loi applicable interdit de limiter. En cas de divergence, la version anglaise fait foi.
 
 ## License
 
 MIT or Apache-2.0, at your option: [`LICENSE-MIT`](LICENSE-MIT), [`LICENSE-APACHE`](LICENSE-APACHE). Every package also carries the license of Electron (`LICENSE.electron.txt`), the notices of Chromium (`LICENSES.chromium.html`) and `THIRD_PARTY_NOTICES` for the bundled artwork. Official unFIX images are documentation only and are never bundled in the app.
+
+The unFIX material in this repository (the notes and official images of [`unfix/`](unfix/), and the official cards of [`assets/cards/`](assets/README.md#official-unfix-cards), the only official images bundled in the app) is not covered by the code license: it is the work of unFIX / M3K, published under **CC BY-NC-SA** ("unFIX, (c) M3K, CC BY-NC-SA, https://unfix.com/"), and it may be shared and adapted for non-commercial purposes only, with attribution and under the same license. TimeToUnfix is an independent project, not endorsed by unFIX or M3K. unFIX is a trademark of its owner.

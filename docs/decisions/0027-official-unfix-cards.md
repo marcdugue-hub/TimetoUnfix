@@ -1,6 +1,6 @@
 # 0027 - The official unFIX cards are bundled
 
-**Status**: Accepted (owner, 2026-10-26); to review before the repository goes public. Amends 0004.
+**Status**: Accepted (owner, 2026-10-26); reviewed by the owner on 2026-12-02, kept when the repository went public (0099). Amends 0004.
 
 ## Context
 
