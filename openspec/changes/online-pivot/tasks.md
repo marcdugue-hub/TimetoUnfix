@@ -13,7 +13,7 @@ This change is documentation only (design D1, `skip_specs: true`): it has no spe
 
 ## 3. Product requirements
 
-- [ ] 3.1 Update `docs/prd.md` sections 2, 3, 4, 6 and 8 as design D4 says. Verify: `rg -n "No account, no cloud|Real-time collaboration, cloud storage, accounts" docs/prd.md` finds nothing, and the desktop product is still described with its local `.ttufx` files; commit as `docs(prd): the online product for live workshops`
+- [x] 3.1 Update `docs/prd.md` sections 2, 3, 4, 6 and 8 as design D4 says. Verify: `rg -n "No account, no cloud|Real-time collaboration, cloud storage, accounts" docs/prd.md` finds nothing, and the desktop product is still described with its local `.ttufx` files; commit as `docs(prd): the online product for live workshops`
 
 ## 4. Open questions
 
