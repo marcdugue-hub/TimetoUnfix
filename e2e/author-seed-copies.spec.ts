@@ -1,11 +1,16 @@
 import { expect, type Page, test } from '@playwright/test'
 import type { Document, Shape } from '../src/core-pkg/board'
 import {
+	base,
 	click,
 	copiedText,
 	copyShortcut,
 	duplicateShortcut,
 	openEditor,
+	pageAction,
+	pageGroups,
+	pageIds,
+	pageShapes,
 	pasteShortcut,
 	postIt,
 	readDocument,
@@ -98,4 +103,35 @@ test(`${COPIES} › A paste from another session takes this session's seed`, asy
 	const after = await idsOf(to)
 	expectSeeded(addedSince(before, after), 'ab')
 	await undoRedoKeeps(to, after)
+})
+
+test('A duplicated page takes ids of the author seed › A duplicated page carries the author seed', async ({
+	page,
+}) => {
+	await openEditor(page, '&authorSeed=ab')
+	await seed(page, {
+		shapes: [
+			inGroup(base('base-1', 100, 100), 'group-2'),
+			inGroup(postIt('postIt-3', 600, 100), 'group-2'),
+		],
+		groups: [{ id: 'group-2' }],
+		nextId: 4,
+	} as Document)
+	await pageAction(page, 'Page 1', 'duplicate')
+	const pages = await pageIds(page)
+	expect(pages).toHaveLength(2)
+	const copy = pages[1] ?? ''
+	expect(copy).toMatch(/^page-ab-\d+$/)
+	const shapes = (await pageShapes(page, copy)).map((s) => s.id)
+	expect(shapes).toHaveLength(2)
+	expect(shapes[0]).toMatch(/^base-ab-\d+$/)
+	expect(shapes[1]).toMatch(/^postIt-ab-\d+$/)
+	const groups = (await pageGroups(page, copy)).map((g) => g.id)
+	expect(groups).toHaveLength(1)
+	expect(groups[0]).toMatch(/^group-ab-\d+$/)
+	await undo(page)
+	await redo(page)
+	expect(await pageIds(page)).toEqual(pages)
+	expect((await pageShapes(page, copy)).map((s) => s.id)).toEqual(shapes)
+	expect((await pageGroups(page, copy)).map((g) => g.id)).toEqual(groups)
 })

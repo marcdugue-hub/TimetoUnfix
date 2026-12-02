@@ -240,3 +240,40 @@ fn a_paste_from_another_session_takes_this_session_s_seed() {
     redo(&mut e);
     assert_eq!(added(&e, &before), new);
 }
+
+// ------------------------------------------------------------ pages (spec `pages`)
+
+/// A duplicated page takes ids of the author seed › A duplicated page carries the author seed.
+#[test]
+fn a_duplicated_page_carries_the_author_seed() {
+    let mut b = shape("base-1", "base", None, (100.0, 100.0, 200.0, 200.0));
+    let mut p = shape("postIt-3", "postIt", None, (600.0, 100.0, 200.0, 200.0));
+    b.group = Some(board_core::GroupId::new("group-2"));
+    p.group = Some(board_core::GroupId::new("group-2"));
+    let mut e = paged_editor(vec![b, p], vec![], 4);
+    let mut doc = e.document().clone();
+    doc.groups = vec![board_core::Group {
+        id: board_core::GroupId::new("group-2"),
+        parent: None,
+    }];
+    e.seed(doc);
+    seed(&mut e, Some("ab"));
+    duplicate_page(&mut e, "page-0", None);
+    let pages = page_list(&e);
+    assert_eq!(pages.len(), 2);
+    let copy = pages[1].clone();
+    assert!(copy.starts_with("page-ab-"), "{pages:?}");
+    let shapes = page_ids(&e, &copy);
+    assert_eq!(shapes.len(), 2);
+    assert!(shapes[0].starts_with("base-ab-"), "{shapes:?}");
+    assert!(shapes[1].starts_with("postIt-ab-"), "{shapes:?}");
+    let groups: Vec<String> = e
+        .document()
+        .pages_view()
+        .into_iter()
+        .find(|pg| pg.id.0 == copy)
+        .map(|pg| pg.groups.iter().map(|g| g.id.0.clone()).collect())
+        .unwrap_or_default();
+    assert_eq!(groups.len(), 1);
+    assert!(groups[0].starts_with("group-ab-"), "{groups:?}");
+}
