@@ -42,8 +42,8 @@ Working rules for this change:
 
 ## 7. Client tracker (requirement "A change in flight is not overwritten by an older one")
 
-- [ ] 7.1 Write the failing Vitest tests `A change in flight is not overwritten by an older one › A remote change of a shape with a change in flight is ignored` and `› A remote change applies once the own change is back` in `src/app/collab/pending.test.ts`, plus the outgoing rule (an unchanged record is not sent again) (`npx vitest run src/app/collab/pending.test.ts`, expected failure: assertion, with a `pending.ts` that throws 'not implemented' declared by a `Stub:` line)
-- [ ] 7.2 Implement `src/app/collab/protocol.ts` and `pending.ts`; verify the command passes and `npm run test:unit` (layering included) passes
+- [x] 7.1 Write the failing Vitest tests `A change in flight is not overwritten by an older one › A remote change of a shape with a change in flight is ignored` and `› A remote change applies once the own change is back` in `src/app/collab/pending.test.ts`, plus the outgoing rule (an unchanged record is not sent again) (`npx vitest run src/app/collab/pending.test.ts`, expected failure: assertion, with a `pending.ts` that throws 'not implemented' declared by a `Stub:` line)
+- [x] 7.2 Implement `src/app/collab/protocol.ts` and `pending.ts`; verify the command passes and `npm run test:unit` (layering included) passes
 
 ## 8. Multi-user e2e harness
 
