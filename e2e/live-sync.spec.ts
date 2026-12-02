@@ -9,7 +9,9 @@ import {
 	pressEscape,
 	readShape,
 	readShapes,
+	redo,
 	selectedIds,
+	undo,
 } from './helpers'
 import { echoed, joinBoard, leave, openPair, placesOf, uniqueBoard } from './helpers/participants'
 
@@ -149,5 +151,29 @@ test('A change in flight is not overwritten by an older one › Two participants
 	// Once every operation is back (well after the last one), both pages show the same place.
 	await first.waitForTimeout(1000)
 	expect(await where(first)).toBe(await where(second))
+	await leave([first, second])
+})
+
+test('A remote change is not an undoable step › A received shape cannot be undone by the receiver', async ({
+	browser,
+}, info) => {
+	const { first, second, id } = await pairWithPostIt(browser, info.title)
+	await undo(second)
+	await first.waitForTimeout(300)
+	expect((await placesOf(second)).map((s) => s.id)).toEqual([id])
+	expect((await placesOf(first)).map((s) => s.id)).toEqual([id])
+	await leave([first, second])
+})
+
+test('A remote change is not an undoable step › Undo of an own gesture is sent to the others', async ({
+	browser,
+}, info) => {
+	const { first, second, id } = await pairWithPostIt(browser, info.title)
+	await undo(first)
+	expect(await placesOf(first)).toEqual([])
+	await expect.poll(() => placesOf(second)).toEqual([])
+	await redo(first)
+	expect((await placesOf(first)).map((s) => s.id)).toEqual([id])
+	await expect.poll(async () => (await placesOf(second)).map((s) => s.id)).toEqual([id])
 	await leave([first, second])
 })
