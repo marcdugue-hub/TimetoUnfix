@@ -663,4 +663,7 @@ pub enum Input {
     /// state, never a record.
     #[serde(rename_all = "camelCase")]
     SetIdPrefix { prefix: Option<String>, t: f64 },
+    /// The author seed of the session (change `author-scoped-ids`, design D1). Stub.
+    #[serde(rename_all = "camelCase")]
+    SetAuthorSeed { seed: Option<String>, t: f64 },
 }

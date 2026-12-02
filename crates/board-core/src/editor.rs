@@ -814,6 +814,7 @@ impl Editor {
             Input::TextFitted { heights, .. } => self.text_fitted(&heights),
             Input::RemoteShapes { put, delete, .. } => self.remote_shapes(put, &delete),
             Input::SetIdPrefix { prefix, .. } => self.id_prefix = prefix,
+            Input::SetAuthorSeed { .. } => {}
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
         let delta = self.take_delta();
