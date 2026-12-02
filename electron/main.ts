@@ -5,6 +5,7 @@ import { basename, join, resolve } from 'node:path'
 import { app, BrowserWindow, dialog, protocol, screen, session, type WebContents } from 'electron'
 import { agentSocketPath } from './agent'
 import { AgentLive } from './agent-live'
+import { AgentWindows } from './agent-windows'
 import { fileFromArgs, PendingOpens } from './arguments'
 import { CSP } from './csp'
 import { registerIpc } from './handlers'
@@ -191,6 +192,13 @@ async function quitAsking(): Promise<void> {
 
 const WINDOW_SIZE = { width: 1280, height: 800 }
 
+/** The document windows as the live mode names them (change `agent-mcp`, design D4). */
+const agentWindows = new AgentWindows<BrowserWindow>({
+	alive: (win) => !win.isDestroyed(),
+	title: (win) => win.getTitle(),
+	modified: (win) => windows.modifiedOf(win.webContents) === true,
+})
+
 /** The `icon` option of a window, or nothing where a window has no icon (macOS). */
 function iconOption(): { icon?: string } {
 	const icon = windowIcon(process.platform, app.isPackaged, process.resourcesPath, __dirname)
@@ -227,6 +235,8 @@ function openWindow(document?: HandedFile, path?: string): BrowserWindow {
 	})
 	// The creation order of the windows, which the quit walks (design D7).
 	windows.opened(win.webContents)
+	// The id the live mode gives the window for its life (change `agent-mcp`, design D4).
+	agentWindows.opened(win)
 	// The page's own <title> must not rename a window that is named for its file.
 	win.on('page-title-updated', (event) => event.preventDefault())
 	// A window that leaves full screen tells its page, which ends a running presentation.
@@ -409,7 +419,10 @@ if (renderRequest !== undefined) {
 		// between two windows of two documents rebuilds it; a language change does too, from its
 		// handler (see `handlers.ts`). The event names the window it is about, which is the window the
 		// menu is for — no second query can disagree with it.
-		app.on('browser-window-focus', (_event, win) => refreshMenu(win))
+		app.on('browser-window-focus', (_event, win) => {
+			agentWindows.focused(win)
+			refreshMenu(win)
+		})
 		// A click on the Dock icon with no window opens a blank one (macOS, design D7).
 		app.on('activate', () => {
 			if (BrowserWindow.getAllWindows().length === 0) openWindow()
@@ -434,6 +447,15 @@ if (renderRequest !== undefined) {
 					if (!win.isDestroyed()) win.webContents.send(CHANNELS.agentLiveChanged, state)
 				}
 			},
+			platform: process.platform,
+			listWindows: () => ({ ok: true, result: { windows: agentWindows.list() } }),
+			forward: async () => ({
+				ok: false,
+				error: { code: 'notImplemented', message: 'not implemented yet' },
+			}),
+		})
+		app.on('will-quit', () => {
+			void agent.close()
 		})
 		await agent.load()
 		registerIpc({

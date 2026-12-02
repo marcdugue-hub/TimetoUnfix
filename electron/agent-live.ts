@@ -1,4 +1,12 @@
-import { type AgentAccess, agentConfig, newToken, readAgentAccess, writeAgentAccess } from './agent'
+import {
+	type AgentAccess,
+	type AgentRequest,
+	agentConfig,
+	newToken,
+	readAgentAccess,
+	writeAgentAccess,
+} from './agent'
+import { type AgentAnswer, AgentServer } from './agent-server'
 
 /** The state of the live mode the page shows (change `agent-mcp`, design D6). */
 export interface AgentLiveState {
@@ -18,6 +26,12 @@ export interface AgentLiveOptions {
 	ttufx: string
 	/** Pushes the state to every window. */
 	broadcast(state: AgentLiveState): void
+	/** The system, for the kind of socket. */
+	platform: NodeJS.Platform
+	/** The answer of `listWindows`. */
+	listWindows(): AgentAnswer
+	/** The answer of a request for a window. */
+	forward(request: AgentRequest): Promise<AgentAnswer>
 }
 
 /**
@@ -29,11 +43,30 @@ export class AgentLive {
 	/** The writes of the preference, one after the other. */
 	private writing: Promise<void> = Promise.resolve()
 
-	constructor(private readonly options: AgentLiveOptions) {}
+	private readonly server: AgentServer
 
-	/** Reads the preference a previous session stored. */
+	constructor(private readonly options: AgentLiveOptions) {
+		this.server = new AgentServer(options.socketPath, options.platform, {
+			token: () => (this.access.enabled ? this.access.token : null),
+			listWindows: () => options.listWindows(),
+			forward: (request) => options.forward(request),
+			sessionsChanged: () => this.changed(),
+		})
+	}
+
+	/** Reads the preference a previous session stored, and listens when it is on. */
 	async load(): Promise<void> {
 		this.access = await readAgentAccess(this.options.accessPath)
+		if (this.access.enabled) await this.listen()
+	}
+
+	/** Starts the server; a failure to listen leaves the preference as it is, without agents. */
+	private async listen(): Promise<void> {
+		try {
+			await this.server.start()
+		} catch {
+			// Nothing listens: a live tool answers appUnreachable.
+		}
 	}
 
 	get enabled(): boolean {
@@ -46,7 +79,7 @@ export class AgentLive {
 
 	/** The client names of the open sessions. */
 	protected sessions(): string[] {
-		return []
+		return this.server.sessions()
 	}
 
 	state(): AgentLiveState {
@@ -78,6 +111,8 @@ export class AgentLive {
 	async setEnabled(on: boolean): Promise<AgentLiveState> {
 		if (on !== this.access.enabled) {
 			await this.store(on ? { enabled: true, token: newToken() } : { enabled: false, token: null })
+			if (on) await this.listen()
+			else await this.server.stop()
 			this.changed()
 		}
 		return this.state()
@@ -87,6 +122,7 @@ export class AgentLive {
 	async regenerate(): Promise<AgentLiveState> {
 		if (this.access.enabled) {
 			await this.store({ enabled: true, token: newToken() })
+			this.server.closeSessions('tokenChanged')
 			this.changed()
 		}
 		return this.state()
@@ -94,7 +130,13 @@ export class AgentLive {
 
 	/** Closes every session. */
 	async disconnect(): Promise<AgentLiveState> {
+		this.server.closeSessions('disconnected')
 		return this.state()
+	}
+
+	/** Closes the server at quit. */
+	async close(): Promise<void> {
+		await this.server.stop()
 	}
 
 	/** The text a Copy button puts on the clipboard, or null while the live mode is off. */
