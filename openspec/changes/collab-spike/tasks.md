@@ -68,8 +68,8 @@ Working rules for this change:
 
 ## 11. Load tool
 
-- [ ] 11.1 Write the failing test of the load tool's statistics (percentiles, rates) in `crates/board-load` (`bash scripts/cargo.sh test -p board-load`, expected failure: assertion on p50 / p95)
-- [ ] 11.2 Implement `board-load` (N participants, rate, duration, `--delay-ms`, fan-out latency from embedded send times, disconnect count); verify the command passes and a 10-second run with 3 clients against a local `board-server` prints rates and latencies
+- [x] 11.1 Write the failing test of the load tool's statistics (percentiles, rates) in `crates/board-load` (`bash scripts/cargo.sh test -p board-load`, expected failure: assertion on p50 / p95)
+- [x] 11.2 Implement `board-load` (N participants, rate, duration, `--delay-ms`, fan-out latency from embedded send times, disconnect count); verify the command passes and a 10-second run with 3 clients against a local `board-server` prints rates and latencies
 
 ## 12. Docker image and measures
 
