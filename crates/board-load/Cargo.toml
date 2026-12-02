@@ -10,6 +10,9 @@ description = "The headless load tool of board-server: simulates participants mo
 [lints]
 workspace = true
 
+[lib]
+path = "src/lib.rs"
+
 [[bin]]
 name = "board-load"
 path = "src/main.rs"
