@@ -3,8 +3,11 @@ import { readFile, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { app, BrowserWindow, dialog, protocol, screen, session, type WebContents } from 'electron'
+import type { AgentRequest } from './agent'
 import { agentSocketPath } from './agent'
 import { AgentLive } from './agent-live'
+import { AgentRelay } from './agent-relay'
+import type { AgentAnswer } from './agent-server'
 import { AgentWindows } from './agent-windows'
 import { fileFromArgs, PendingOpens } from './arguments'
 import { CSP } from './csp'
@@ -191,6 +194,47 @@ async function quitAsking(): Promise<void> {
 }
 
 const WINDOW_SIZE = { width: 1280, height: 800 }
+
+/** The requests of the agents relayed to the pages (change `agent-mcp`, design D4). */
+const agentRelay = new AgentRelay<WebContents>(CHANNELS.agentRequest)
+
+/**
+ * A request of an agent for a window: the window it names, else the front document window; the
+ * page answers it; the bytes of a render go back as base64.
+ */
+async function forwardToWindow(request: AgentRequest): Promise<AgentAnswer> {
+	const { window: wanted, ...params } = request.params as { window?: string } & Record<
+		string,
+		unknown
+	>
+	const win = wanted === undefined ? agentWindows.front() : agentWindows.byId(wanted)
+	if (!win) {
+		const candidates = agentWindows.list().map(({ id, title }) => ({ id, title }))
+		return wanted === undefined
+			? {
+					ok: false,
+					error: { code: 'noWindow', message: 'TimeToUnfix has no document window open.' },
+				}
+			: {
+					ok: false,
+					error: {
+						code: 'unknownWindow',
+						message: `No window has the id ${wanted}: list_windows gives the open windows.`,
+						candidates,
+					},
+				}
+	}
+	const answer = await agentRelay.send(win.webContents, { method: request.method, params })
+	if (answer.ok && request.method === 'render') {
+		const { bytes, width, height } = answer.result as {
+			bytes: Uint8Array
+			width: number
+			height: number
+		}
+		return { ok: true, result: { data: Buffer.from(bytes).toString('base64'), width, height } }
+	}
+	return answer
+}
 
 /** The document windows as the live mode names them (change `agent-mcp`, design D4). */
 const agentWindows = new AgentWindows<BrowserWindow>({
@@ -449,10 +493,7 @@ if (renderRequest !== undefined) {
 			},
 			platform: process.platform,
 			listWindows: () => ({ ok: true, result: { windows: agentWindows.list() } }),
-			forward: async () => ({
-				ok: false,
-				error: { code: 'notImplemented', message: 'not implemented yet' },
-			}),
+			forward: (request) => forwardToWindow(request),
 		})
 		app.on('will-quit', () => {
 			void agent.close()
@@ -467,6 +508,7 @@ if (renderRequest !== undefined) {
 			refreshMenu,
 			recordRecent,
 			agent,
+			agentReply: (sender, id, reply) => agentRelay.reply(sender, id, reply),
 		})
 		serveApp()
 		ready = true

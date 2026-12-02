@@ -16,6 +16,7 @@ import type {
 import type { AgentLiveState, HostAdapter } from '../host'
 import { DEFAULT_LANGUAGE, type Key, type Language, translate } from '../i18n'
 import { AvatarToolbar } from './AvatarToolbar'
+import { handleAgentRequest } from './agent/liveRequests'
 import { BadgeToolbar } from './BadgeToolbar'
 import { BaseToolbar } from './BaseToolbar'
 import {
@@ -585,6 +586,13 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			unsubscribe?.()
 		}
 	}, [host, readLaser, readPresentation, openExport, openContextMenu, present])
+
+	// The requests of the agents for this window (change `agent-mcp`, design D7): answered through
+	// the gateway, like any input. The web host never delivers one.
+	useEffect(
+		() => host.onAgentRequest?.((request) => handleAgentRequest(gateway.current, request)),
+		[host],
+	)
 
 	// The menu commands that have no key (spec `desktop-shell`, "A menu command with no key reaches
 	// the page through a typed command channel"): the host delivers them already checked, and the

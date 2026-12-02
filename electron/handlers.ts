@@ -20,12 +20,14 @@ import { externalAddress } from './external'
 import { EXTENSION, withExportExtension, withExtension, writeAtomic } from './files'
 import { IMAGE_EXTENSIONS, readImages } from './images'
 import {
+	type AgentReply,
 	applyFullScreen,
 	CHANNELS,
 	isOwnPage,
 	MAX_FILE_BYTES,
 	parseAgentCopy,
 	parseAgentLiveSwitch,
+	parseAgentReply,
 	parseExport,
 	parseExports,
 	parseFile,
@@ -70,6 +72,8 @@ export interface Shell {
 	recordRecent(path: string): void
 	/** The live mode of the agents (change `agent-mcp`); absent in the render mode. */
 	agent?: AgentLive
+	/** The answer of a page to a request of an agent; one to no request is dropped. */
+	agentReply?(sender: WebContents, id: number, reply: AgentReply): void
 }
 
 const FILTERS = [{ name: 'TimeToUnfix', extensions: [EXTENSION.slice(1)] }]
@@ -561,6 +565,14 @@ export function registerIpc(shellState: Shell): void {
 		const text = agentOf().text(what)
 		if (text === null) refuse()
 		clipboard.writeText(text)
+	})
+
+	// The answer of a page to a request of an agent (design D4): the relay keeps it only when it
+	// sent that id to that window.
+	handle(CHANNELS.agentReply, (event, ...args) => {
+		const parsed = parseAgentReply(args)
+		if (!parsed) refuse()
+		shellState.agentReply?.(event.sender, parsed.id, parsed.reply)
 	})
 
 	// Full screen for a presentation (change `presentation-mode`, design D11): the window of the
