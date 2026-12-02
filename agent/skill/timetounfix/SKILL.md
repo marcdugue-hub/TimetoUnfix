@@ -72,4 +72,53 @@ Start from the recipe closest to the request and change its labels and contents.
 
 ## Live mode
 
-Not available yet: a later version of the app lets an agent drive an open window.
+In live mode you drive the windows open in TimeToUnfix through MCP, with `ttufx mcp` as a local MCP server: the user watches the diagram being built, and each command you send is one undo step in that window (Cmd/Ctrl+Z takes it back).
+
+Turning it on (the user does it): in TimeToUnfix, open the Agent skill dialog, turn on "Allow agents to control TimeToUnfix" in its Live mode section, and copy the configuration it shows. It holds the token (TTUFX_TOKEN) and the address of the app (TTUFX_SOCKET); the token changes when the user regenerates it or turns the live mode off and on, and then the configuration must be copied again.
+
+Claude Code: paste the configuration into `.mcp.json` at the root of the project (or run `claude mcp add timetounfix --env TTUFX_TOKEN=<token> --env TTUFX_SOCKET=<socket> -- "{{TTUFX}}" mcp`):
+
+```json
+{
+  "mcpServers": {
+    "timetounfix": {
+      "command": "{{TTUFX}}",
+      "args": ["mcp"],
+      "env": {
+        "TTUFX_TOKEN": "<paste the token from the Agent skill dialog>",
+        "TTUFX_SOCKET": "<paste the socket from the configuration the app shows>"
+      }
+    }
+  }
+}
+```
+
+opencode: add an entry to `opencode.json`:
+
+```json
+{
+  "mcp": {
+    "timetounfix": {
+      "type": "local",
+      "command": ["{{TTUFX}}", "mcp"],
+      "environment": {
+        "TTUFX_TOKEN": "<paste the token from the Agent skill dialog>",
+        "TTUFX_SOCKET": "<paste the socket from the configuration the app shows>"
+      }
+    }
+  }
+}
+```
+
+The live tools act on the open app:
+
+- `list_windows`: the open document windows, with their ids, titles and the front one.
+- `apply_commands`: commands of the language (as `ttufx apply` takes them) applied to a window, the front one by default; it stops at the first failing command and keeps the ones before it.
+- `describe_window`: the description of the document of a window, as `ttufx describe --json` gives it.
+- `render_window`: a PNG of a page or a frame of a window, to look at your work.
+
+The same server also offers the file tools, which need no app: `new`, `apply`, `describe`, `render`, `kinds` and `schema`, as the subcommands of the same name.
+
+Prefer the live mode when the user watches the diagram being built and wants to undo a step, and the file is open in the app. Prefer the file mode (the command line on a file) when the app is closed, for a batch of files, or for a file the user did not open.
+
+Working method: call `describe_window` first, send small `apply_commands` runs of meaningful commands, and call `render_window` to check the result. An error `liveModeNotConfigured` or `appUnreachable` means the live mode is off or the app is closed: ask the user to turn it on. `wrongToken` means the configuration must be copied again; `sessionClosed` means the user disconnected you; the code "busy" means the user is typing a text: wait and send the command again.
