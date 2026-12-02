@@ -1,0 +1,22 @@
+[package]
+name = "board-server"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The relay of the online boards: orders per-shape operations, last writer wins per shape, and rebroadcasts them (collab-spike)."
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "board-server"
+path = "src/main.rs"
+
+[dependencies]
+axum = { version = "=0.8.9", default-features = false, features = ["http1", "tokio", "ws"] }
+tokio = { version = "=1.54.1", features = ["rt-multi-thread", "macros", "net", "sync", "time"] }
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+toml = "=1.2.3"

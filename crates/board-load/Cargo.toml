@@ -1,0 +1,22 @@
+[package]
+name = "board-load"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The headless load tool of board-server: simulates participants moving shapes on one board (collab-spike)."
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "board-load"
+path = "src/main.rs"
+
+[dependencies]
+tokio = { version = "=1.54.1", features = ["rt-multi-thread", "macros", "net", "sync", "time"] }
+tokio-tungstenite = "=0.29.0"
+futures-util = "=0.3.34"
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"

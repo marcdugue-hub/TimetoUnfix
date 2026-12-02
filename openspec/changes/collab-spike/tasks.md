@@ -9,9 +9,9 @@ Working rules for this change:
 
 ## 1. Skeleton (no behavior)
 
-- [ ] 1.1 Add `crates/board-server` (library with a `serve(config) -> address` entry that is `todo!()`, binary, `board-server.example.toml`) and `crates/board-load` (binary that prints its usage) to the workspace, with exact-pinned dependencies (D11); verify `npm run test:core` and `npm run lint:rust` still pass and `npm run build:core` is unchanged
-- [ ] 1.2 Write the failing test in `crates/board-core/tests/layering.rs` that requires `board-server` and `board-load` with their allowed dependencies and forbids `board-core` and `board-wasm` from depending on them (`bash scripts/cargo.sh test -p board-core --test layering`, expected failure: the two crates are not in `REQUIRED`, or a dependency not allowed)
-- [ ] 1.3 Implement it: add both rows to `REQUIRED` and the table of the doc comment; verify the same command passes
+- [x] 1.1 Add `crates/board-server` (library with a `serve(config) -> address` entry that is `todo!()`, binary, `board-server.example.toml`) and `crates/board-load` (binary that prints its usage) to the workspace, with exact-pinned dependencies (D11); verify `npm run test:core` and `npm run lint:rust` still pass and `npm run build:core` is unchanged
+- [x] 1.2 Write the failing test in `crates/board-core/tests/layering.rs` that requires `board-server` and `board-load` with their allowed dependencies and forbids `board-core` and `board-wasm` from depending on them (`bash scripts/cargo.sh test -p board-core --test layering`, expected failure: the two crates are not in `REQUIRED`, or a dependency not allowed)
+- [x] 1.3 Implement it: add both rows to `REQUIRED` and the table of the doc comment; verify the same command passes
 
 ## 2. Server configuration (requirement "The server's limits come from its configuration file")
 
