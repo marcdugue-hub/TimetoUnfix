@@ -50,6 +50,8 @@ export class AgentServer {
 	private server: Server | undefined
 	private readonly connections = new Set<Socket>()
 	private readonly sessionsOf = new Map<Socket, Session>()
+	/** The connections the app closed: nothing they still send is read. */
+	private readonly closed = new WeakSet<Socket>()
 	private nextOrder = 0
 
 	constructor(
@@ -108,7 +110,8 @@ export class AgentServer {
 		if (closing.length === 0) return
 		for (const socket of closing) {
 			this.sessionsOf.delete(socket)
-			socket.end(`${JSON.stringify({ event: 'closed', reason })}\n`)
+			this.closed.add(socket)
+			socket.end(`${JSON.stringify({ event: 'closed', reason })}\n`, () => socket.destroy())
 		}
 		this.routes.sessionsChanged()
 	}
@@ -120,6 +123,7 @@ export class AgentServer {
 		let queue: Promise<void> = Promise.resolve()
 		socket.setEncoding('utf8')
 		socket.on('data', (chunk: string) => {
+			if (this.closed.has(socket)) return
 			buffer += chunk
 			let end = buffer.indexOf('\n')
 			while (end >= 0) {
@@ -150,6 +154,7 @@ export class AgentServer {
 	}
 
 	private async handle(socket: Socket, line: string): Promise<void> {
+		if (this.closed.has(socket)) return
 		let value: unknown
 		try {
 			value = JSON.parse(line)

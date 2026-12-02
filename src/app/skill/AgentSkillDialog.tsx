@@ -34,6 +34,8 @@ export interface AgentLiveSection {
 	setEnabled: (enabled: boolean) => void
 	regenerate: () => void
 	copy: (what: 'token' | 'config') => void
+	/** Closes every session. */
+	disconnect: () => void
 }
 
 /** The controls of the dialog, in the tab order. */
@@ -256,6 +258,21 @@ function LiveSection({ t, live }: { t: (key: Key) => string; live: AgentLiveSect
 							{t('agentLive.copy')}
 						</button>
 					</div>
+					{state.sessions.length > 0 && (
+						<div className="agent-live-sessions">
+							<span data-testid="agent-live-sessions">
+								{state.sessions.map((name) => name || '—').join(', ')}
+							</span>
+							<button
+								type="button"
+								className="properties-action"
+								data-testid="agent-live-disconnect"
+								onClick={live.disconnect}
+							>
+								{t('agentLive.disconnect')}
+							</button>
+						</div>
+					)}
 				</div>
 			)}
 		</section>

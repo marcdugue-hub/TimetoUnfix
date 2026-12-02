@@ -163,6 +163,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				follow(host.setAgentLive?.(enabled))
 			},
 			regenerate: () => follow(host.regenerateAgentToken?.()),
+			disconnect: () => follow(host.disconnectAgents?.()),
 			copy: (what: 'token' | 'config') => {
 				void host.copyAgentText?.(what).catch(() => undefined)
 			},

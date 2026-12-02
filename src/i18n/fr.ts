@@ -51,6 +51,7 @@ export const fr: Record<Key, string> = {
 	'agentLive.copy': 'Copier',
 	'agentLive.regenerate': 'Régénérer',
 	'agentLive.connected': 'Agent connecté',
+	'agentLive.disconnect': 'Déconnecter',
 	'presentation.title': 'Présentation',
 	'presentation.close': 'Fermer',
 	'presentation.slides': 'Diapositives',

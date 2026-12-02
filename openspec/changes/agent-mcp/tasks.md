@@ -62,8 +62,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 12. Disconnecting (agent-mcp: "The user disconnects an agent from the dialog")
 
-- [ ] 12.1 Write the failing desktop tests in `agent-mcp.spec.ts`: `The user disconnects an agent from the dialog › Desktop: disconnecting from the dialog closes the session` and `… › Desktop: turning the preference off closes the session`. Run `npm run build && npm run build:electron && DESKTOP -g "closes the session"`; expected failure: no element `agent-live-disconnect` (timeout) and the badge stays after the switch is turned off (assertion).
-- [ ] 12.2 Implement the Disconnect button and the closing of sessions on Disconnect and on Off (events `disconnected` and `liveModeOff`, design D4). Verify the command of 12.1 and the whole `DESKTOP`.
+- [x] 12.1 Write the failing desktop tests in `agent-mcp.spec.ts`: `The user disconnects an agent from the dialog › Desktop: disconnecting from the dialog closes the session` and `… › Desktop: turning the preference off closes the session`. Run `npm run build && npm run build:electron && DESKTOP -g "closes the session"`; expected failure: no element `agent-live-disconnect` (timeout) and the badge stays after the switch is turned off (assertion).
+- [x] 12.2 Implement the Disconnect button and the closing of sessions on Disconnect and on Off (events `disconnected` and `liveModeOff`, design D4). Verify the command of 12.1 and the whole `DESKTOP`.
 
 ## 13. The skill's live mode (agent-skill: the modified "The skill is a folder of the repository", "The skill teaches the live mode")
 

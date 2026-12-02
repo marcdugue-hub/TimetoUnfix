@@ -48,6 +48,7 @@ export const en = {
 	'agentLive.copy': 'Copy',
 	'agentLive.regenerate': 'Regenerate',
 	'agentLive.connected': 'Agent connected',
+	'agentLive.disconnect': 'Disconnect',
 	'presentation.title': 'Presentation',
 	'presentation.close': 'Close',
 	'presentation.slides': 'Slides',

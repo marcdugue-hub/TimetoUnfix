@@ -1831,3 +1831,10 @@
 	border-radius: 50%;
 	background: #27ae60;
 }
+
+.agent-live-sessions {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
