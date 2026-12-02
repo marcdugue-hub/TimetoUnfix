@@ -4,8 +4,8 @@ This change is documentation only (design D1, `skip_specs: true`): it has no spe
 
 ## 1. Decision record 0101
 
-- [ ] 1.1 Write `docs/decisions/0101-online-mode.md` as design D2 says (status, context, the owner's decisions of issue #231 one by one, the rejected options CRDT, editor on the server, Apple sign-in and password with their trade-offs, the consequences of D7). Verify: every decision of the brief appears once, nothing beyond it is stated as decided, and `rg -n "@|[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}" docs/decisions/0101-online-mode.md` finds no e-mail or IP address (design D8)
-- [ ] 1.2 Add the row of 0101 at the end of the table of `docs/decisions/README.md`, status "Accepted (owner, 2026-12-02)". Verify: the link resolves (`test -f docs/decisions/0101-online-mode.md`) and the row is the last of the table; commit as `docs(decisions): 0101 online mode`
+- [x] 1.1 Write `docs/decisions/0101-online-mode.md` as design D2 says (status, context, the owner's decisions of issue #231 one by one, the rejected options CRDT, editor on the server, Apple sign-in and password with their trade-offs, the consequences of D7). Verify: every decision of the brief appears once, nothing beyond it is stated as decided, and `rg -n "@|[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}" docs/decisions/0101-online-mode.md` finds no e-mail or IP address (design D8)
+- [x] 1.2 Add the row of 0101 at the end of the table of `docs/decisions/README.md`, status "Accepted (owner, 2026-12-02)". Verify: the link resolves (`test -f docs/decisions/0101-online-mode.md`) and the row is the last of the table; commit as `docs(decisions): 0101 online mode`
 
 ## 2. Decision 0017 amended
 
