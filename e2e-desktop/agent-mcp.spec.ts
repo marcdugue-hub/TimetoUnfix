@@ -2,7 +2,8 @@
 // the live mode in the Agent skill dialog, the socket, the token, the live tools, the undo of an
 // agent's commands, the badge and the disconnection.
 import { existsSync } from 'node:fs'
-import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
+import { lstat, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 import { expect, type Page, test } from '@playwright/test'
@@ -10,10 +11,10 @@ import { unzipSync } from 'fflate'
 import { createShape, readDocument, readHistory, redo, undo } from '../e2e/helpers'
 import { buildCli } from '../e2e/helpers/cli'
 import { windowOpenedBy } from './helpers/app'
-import { Agent, stopAgents } from './helpers/mcp'
-import { chooseMenuLanguage } from './helpers/menu'
+import { Agent, errorCode, errorMessage, stopAgents } from './helpers/mcp'
+import { chooseMenuLanguage, focusWindow } from './helpers/menu'
 import { cliDocument, ROOT } from './helpers/render'
-import { test as desktop, press } from './helpers/session'
+import { test as desktop, openThrough, press, type Session, writeDoc } from './helpers/session'
 
 /** A temporary folder of a test (its canonical path), and a function that removes it. */
 async function folder(name: string): Promise<{ dir: string; remove: () => Promise<void> }> {
@@ -355,5 +356,139 @@ desktop.describe('The live mode is named in both languages', () => {
 		await expect(s.page.getByTestId('agent-live-copy-config')).toHaveText('Copy')
 		await expect(section).toContainText('Token')
 		expect((await shown(s.page)).token).toBe(token)
+	})
+})
+
+/** The address of the socket of a user data folder, by the rule of the built shell. */
+function socketOf(userData: string): string {
+	const agent = createRequire(import.meta.url)('../electron/dist/agent.js') as {
+		agentSocketPath: (userData: string, platform: NodeJS.Platform, tmp: string) => string
+	}
+	return agent.agentSocketPath(userData, process.platform, tmpdir())
+}
+
+/** Turns the live mode on from the dialog of a window; answers the token and the socket shown. */
+async function liveOn(page: Page): Promise<{ token: string; socket: string }> {
+	await openSkill(page)
+	await setLive(page, true)
+	const { token, config } = await shown(page)
+	await closeSkill(page)
+	return { token, socket: parsedConfig(config).env.TTUFX_SOCKET ?? '' }
+}
+
+/** An agent of a session with a token and a socket. */
+function agentOf(s: Session, live: { token: string; socket: string }): Promise<Agent> {
+	return Agent.start({ cwd: s.dialogs.dir, token: live.token, socket: live.socket })
+}
+
+/** The command that creates the Base "Acme". */
+const ACME = { op: 'create', kind: 'base', label: 'Acme' }
+
+/** The Bases of the document of a page. */
+async function bases(page: Page): Promise<number> {
+	return (await readDocument(page)).shapes.filter((shape) => shape.kind === 'base').length
+}
+
+/** A token that is not the app's. */
+const WRONG = 'f'.repeat(64)
+
+desktop.describe('The live mode is off by default', () => {
+	desktop('Desktop: the live mode is off and a live tool is refused', async ({ start }) => {
+		const s = await start()
+		await openSkill(s.page)
+		await expect(liveSwitch(s.page)).not.toBeChecked()
+		for (const id of ON_ONLY) await expect(s.page.getByTestId(id)).toHaveCount(0)
+		await closeSkill(s.page)
+		const socket = socketOf(s.userData)
+		expect(existsSync(socket)).toBe(false)
+		const agent = await agentOf(s, { token: WRONG, socket })
+		const answer = await agent.call('apply_commands', { commands: [ACME] })
+		expect(answer.isError).toBe(true)
+		expect(errorCode(answer)).toBe('appUnreachable')
+		expect(await bases(s.page)).toBe(0)
+		expect(await readHistory(s.page)).toEqual({ undo: 0, redo: 0 })
+	})
+})
+
+desktop.describe('The app listens for agents on a local socket only', () => {
+	desktop('Desktop: the socket has owner-only permissions', async ({ start }) => {
+		// The modes of a Unix socket and its folder (the spec: macOS and Linux only).
+		test.skip(process.platform === 'win32', 'a named pipe on Windows')
+		const s = await start()
+		const { socket } = await liveOn(s.page)
+		await expect.poll(() => existsSync(socket)).toBe(true)
+		const folder = await stat(join(socket, '..'))
+		const file = await lstat(socket)
+		expect(file.isSocket()).toBe(true)
+		expect(folder.mode & 0o777).toBe(0o700)
+		expect(file.mode & 0o777).toBe(0o600)
+		expect(folder.uid).toBe(process.getuid?.())
+		expect(file.uid).toBe(process.getuid?.())
+	})
+
+	desktop('Desktop: a stale socket is replaced', async ({ start }) => {
+		test.skip(process.platform === 'win32', 'a named pipe on Windows')
+		const s = await start()
+		const live = await liveOn(s.page)
+		await s.app.close()
+		await rm(live.socket, { force: true })
+		await mkdir(join(live.socket, '..'), { recursive: true, mode: 0o700 })
+		await writeFile(live.socket, 'left by an earlier run')
+		const again = await start({ userData: s.userData })
+		const agent = await agentOf(again, live)
+		const answer = await agent.call('list_windows')
+		expect(answer.isError, JSON.stringify(answer.json)).toBe(false)
+		expect((answer.json?.windows as unknown[]).length).toBe(1)
+	})
+})
+
+desktop.describe('The app refuses a request with a wrong token', () => {
+	desktop('Desktop: a wrong token is refused', async ({ start }) => {
+		const s = await start()
+		const live = await liveOn(s.page)
+		const agent = await agentOf(s, { ...live, token: WRONG })
+		const answer = await agent.call('apply_commands', { commands: [ACME] })
+		expect(answer.isError).toBe(true)
+		expect(errorCode(answer)).toBe('wrongToken')
+		expect(errorMessage(answer)).toContain('Agent skill')
+		expect(await bases(s.page)).toBe(0)
+		expect(await readHistory(s.page)).toEqual({ undo: 0, redo: 0 })
+		await expect(s.page.getByTestId('agent-badge')).toHaveCount(0)
+	})
+
+	desktop('Desktop: regenerating the token refuses the old one', async ({ start }) => {
+		const s = await start()
+		const live = await liveOn(s.page)
+		const agent = await agentOf(s, live)
+		const first = await agent.call('list_windows')
+		expect(first.isError, JSON.stringify(first.json)).toBe(false)
+		await expect(s.page.getByTestId('agent-badge')).toBeVisible()
+		await openSkill(s.page)
+		await s.page.getByTestId('agent-live-regenerate').click()
+		await expect(s.page.getByTestId('agent-live-token')).not.toHaveValue(live.token)
+		const second = await agent.call('list_windows')
+		expect(second.isError).toBe(true)
+		expect(errorCode(second)).toBe('wrongToken')
+		await expect(s.page.getByTestId('agent-badge')).toHaveCount(0)
+	})
+})
+
+desktop.describe('List windows names the open documents', () => {
+	desktop('Desktop: two windows are listed with the front one', async ({ start }) => {
+		const s = await start()
+		const live = await liveOn(s.page)
+		const plan = await writeDoc(s.dialogs.dir, 'plan.ttufx')
+		const opened = await openThrough(s, s.page, plan)
+		await focusWindow(s.app, opened)
+		const agent = await agentOf(s, live)
+		const answer = await agent.call('list_windows')
+		expect(answer.isError, JSON.stringify(answer.json)).toBe(false)
+		const windows = answer.json?.windows as { id: string; title: string; front: boolean }[]
+		expect(windows.length).toBe(2)
+		expect(new Set(windows.map((w) => w.id)).size).toBe(2)
+		const front = windows.filter((w) => w.front)
+		expect(front.length).toBe(1)
+		expect(front[0]?.title).toContain('plan.ttufx')
+		expect(windows.find((w) => !w.front)?.title).not.toContain('plan.ttufx')
 	})
 })
