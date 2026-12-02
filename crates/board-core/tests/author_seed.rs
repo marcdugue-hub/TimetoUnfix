@@ -150,8 +150,14 @@ fn grouped(seed_of: &str) -> Editor {
 fn added(e: &Editor, before: &(Vec<String>, Vec<String>)) -> (Vec<String>, Vec<String>) {
     let (shapes, groups) = now(e);
     (
-        shapes.into_iter().filter(|id| !before.0.contains(id)).collect(),
-        groups.into_iter().filter(|id| !before.1.contains(id)).collect(),
+        shapes
+            .into_iter()
+            .filter(|id| !before.0.contains(id))
+            .collect(),
+        groups
+            .into_iter()
+            .filter(|id| !before.1.contains(id))
+            .collect(),
     )
 }
 
@@ -168,7 +174,10 @@ fn all_carry(new: &(Vec<String>, Vec<String>), seed_of: &str) {
     for id in &new.0 {
         assert!(id.starts_with(&format!("crewBar-{seed_of}-")), "{new:?}");
     }
-    assert!(new.1[0].starts_with(&format!("group-{seed_of}-")), "{new:?}");
+    assert!(
+        new.1[0].starts_with(&format!("group-{seed_of}-")),
+        "{new:?}"
+    );
 }
 
 /// Copies take ids of the author seed › A duplicate carries the author seed.
