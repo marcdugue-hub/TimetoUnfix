@@ -133,7 +133,7 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 
 ## Answered by the electron spike (`docs/decisions/0017-electron-shell-findings.md`)
 
-- The shell is Electron, one Chromium on the three systems, pinned exactly and bumped by hand; WebKit and Safari are out. The web build stays a bench (`npm run dev`, the main Playwright suite on Chromium), not a deliverable.
+- The shell is Electron, one Chromium on the three systems, pinned exactly and bumped by hand; WebKit and Safari are out. The web build stays a bench (`npm run dev`, the main Playwright suite on Chromium), not a deliverable. Amended by the online mode (0101, 2026-12-02): the web build becomes a deliverable, the online product, and a smoke suite also runs on Firefox and WebKit (Safari).
 - A custom application menu keeps the board working: `copy`, `cut` and `paste` reach the page from the Edit roles, the keys Cmd+Z, Cmd+Shift+Z, Ctrl+Y, Cmd+D, Cmd+S and Cmd+O reach the page's own handler first (so no command runs twice), and a menu click presses the same key. No page change was needed.
 - `file://` cannot start the editor (absolute asset addresses, then a `fetch` of the WASM); a privileged `app://` protocol under a strict CSP does.
 - Linux CI starts Electron under `xvfb` on the hosted Ubuntu image without any sandbox workaround.

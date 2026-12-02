@@ -9,7 +9,7 @@ This change is documentation only (design D1, `skip_specs: true`): it has no spe
 
 ## 2. Decision 0017 amended
 
-- [ ] 2.1 Add the "Follow-up (online mode, 0101, 2026-12-02)" note at the top of `docs/decisions/0017-electron-shell-findings.md` (design D3), the original text kept; append the pointer to 0101 to the "Answered by the electron spike" bullet of `docs/open-questions.md`. Verify: `git diff` shows additions only in 0017; commit as `docs(decisions): amend 0017 for the online web build`
+- [x] 2.1 Add the "Follow-up (online mode, 0101, 2026-12-02)" note at the top of `docs/decisions/0017-electron-shell-findings.md` (design D3), the original text kept; append the pointer to 0101 to the "Answered by the electron spike" bullet of `docs/open-questions.md`. Verify: `git diff` shows additions only in 0017; commit as `docs(decisions): amend 0017 for the online web build`
 
 ## 3. Product requirements
 

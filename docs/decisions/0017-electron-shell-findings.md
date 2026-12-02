@@ -2,6 +2,8 @@
 
 **Status**: Accepted pending the owner's checks on a Mac listed under "To check by the owner on a Mac" and the owner's answer on the keyboard mechanism (change `electron-spike`, 2026-10-21). The owner decided before the spike: Electron, no WebKit, the web build stays a bench, Safari is not supported.
 
+**Follow-up (online mode, 0101, 2026-12-02)**: the web build becomes a deliverable, the online product served by the owner's server; Chromium stays the main test target, a smoke suite also runs on Firefox and WebKit (Safari); the desktop shell stays Electron and does not open online documents in this batch.
+
 **Follow-up (packaging, 0019)**: the "Packaged app" risk below is answered: inside an `asar` archive the page, the core and the hook switch work unchanged (`asarUnpack` was not needed) and the packaged smoke proves it on a real macOS package, the AppImage and the Windows unpacked app. The "Unsigned builds" risk is answered by the README (Gatekeeper and SmartScreen steps) and by the ad-hoc signature of the macOS app. Windows is still unproven by a person.
 
 **Follow-up**: the shell was built by change `electron-shell`, see 0018 (host contract, Save in place, windows, IPC checks). Where the two differ, 0018 is current: the preload channel `onMenuCommand` and `platform` of the seed were removed (every menu command has a key), and the menu follows the host locale.
