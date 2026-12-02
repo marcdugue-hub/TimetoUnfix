@@ -2,7 +2,7 @@
 //! memory, per-shape operations numbered, applied last writer wins per shape and rebroadcast to
 //! every participant of the board. Shapes are opaque JSON objects keyed by their `id` (design D3).
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::net::SocketAddr;
 use std::sync::Arc;
 
@@ -84,6 +84,9 @@ struct Board {
     seq: u64,
     /// The number of the last participant id given; ids are never reused while the board lives.
     joined: u64,
+    /// Every author seed given on this board during its life (change `author-scoped-ids`): a seed
+    /// is never given twice, so that two participants never issue the same id.
+    seeds: BTreeSet<String>,
     /// The last state of each shape, by id, with the sequence number that created it: the welcome
     /// lists them in that order, the paint order of their creation.
     shapes: BTreeMap<String, (u64, Value)>,
@@ -181,6 +184,23 @@ fn error(code: &str) -> Message {
     Message::Text(json!({ "t": "error", "code": code }).to_string().into())
 }
 
+/// An author seed (change `author-scoped-ids`, design D3): 4 characters, a lowercase letter then
+/// lowercase letters or digits, from the random keys of `std::hash::RandomState` (no new crate).
+fn drawn_seed() -> String {
+    use std::hash::{BuildHasher, RandomState};
+    const LETTERS: &[u8] = b"abcdefghijklmnopqrstuvwxyz";
+    const ALPHANUMERIC: &[u8] = b"abcdefghijklmnopqrstuvwxyz0123456789";
+    let mut n = RandomState::new().hash_one(0u8);
+    let mut seed = String::with_capacity(4);
+    seed.push(char::from(LETTERS[(n % 26) as usize]));
+    n /= 26;
+    for _ in 0..3 {
+        seed.push(char::from(ALPHANUMERIC[(n % 36) as usize]));
+        n /= 36;
+    }
+    seed
+}
+
 /// Adds a participant to the board `name`, created if needed, and puts its welcome first in its
 /// queue; refused with `board-full` or `too-many-boards` beyond the limits of the configuration.
 async fn join(
@@ -201,9 +221,16 @@ async fn join(
     }
     held.joined += 1;
     let id = format!("p{}", held.joined);
+    let seed = loop {
+        let candidate = drawn_seed();
+        if held.seeds.insert(candidate.clone()) {
+            break candidate;
+        }
+    };
     let welcome = json!({
         "t": "welcome",
         "participant": id,
+        "seed": seed,
         "seq": held.seq,
         "shapes": held.listed(),
     });
