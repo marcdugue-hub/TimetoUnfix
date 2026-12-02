@@ -5,7 +5,7 @@ use super::{Editor, Gesture};
 use crate::delta::{Camera, PageInfo};
 use crate::document_colors::chosen_hex;
 use crate::history::{Entry, Op, PageBackground};
-use crate::ids::{issue_group_id, issue_id_in, issue_page_id};
+use crate::ids::{issue_group_id, issue_id_in, issue_page_id, issue_page_id_in};
 use crate::pages::clean_page_name;
 use board_model::{
     DEFAULT_PAGE_BACKGROUND, Group, GroupId, Page, PageId, Shape, ShapeId, normalized_hex,
@@ -84,7 +84,7 @@ impl Editor {
     /// `agent-commands-board`, design D11): the page appended and made current; its operation.
     pub(super) fn create_page_body(&mut self, name: Option<&str>) -> Op {
         let index = self.doc.pages.len();
-        let id = issue_page_id(&mut self.doc);
+        let id = issue_page_id_in(&mut self.doc, self.author_seed.as_deref());
         let page = Page {
             id,
             name: clean_page_name(name.unwrap_or_default(), index + 1),

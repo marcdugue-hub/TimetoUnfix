@@ -44,6 +44,24 @@ pub fn issue_page_id(doc: &mut Document) -> PageId {
     PageId(issue(doc, "page"))
 }
 
+/// Issues the next id for a group in a session that has an author seed: `"group-{seed}-{n}"`
+/// (change `author-scoped-ids`, design D2). With no seed, it is `issue_group_id`.
+pub fn issue_group_id_in(doc: &mut Document, seed: Option<&str>) -> GroupId {
+    match seed {
+        Some(seed) => GroupId(issue(doc, &format!("group-{seed}"))),
+        None => issue_group_id(doc),
+    }
+}
+
+/// Issues the next id for a page in a session that has an author seed: `"page-{seed}-{n}"`
+/// (change `author-scoped-ids`, design D2). With no seed, it is `issue_page_id`.
+pub fn issue_page_id_in(doc: &mut Document, seed: Option<&str>) -> PageId {
+    match seed {
+        Some(seed) => PageId(issue(doc, &format!("page-{seed}"))),
+        None => issue_page_id(doc),
+    }
+}
+
 fn issue(doc: &mut Document, prefix: &str) -> String {
     loop {
         let candidate = format!("{prefix}-{}", doc.next_id);
