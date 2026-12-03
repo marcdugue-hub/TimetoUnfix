@@ -20,6 +20,9 @@ test-results/
 test-results */
 playwright-report/
 
+# The data of `npm run dev:online` (board-server's database)
+.online-data/
+
 # Rust and generated WASM package
 /target/
 src/core-pkg/

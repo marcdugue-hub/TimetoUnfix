@@ -1,8 +1,7 @@
-# The build context of crates/board-server/Dockerfile (collab-spike, design D10): only the Rust
-# workspace is needed.
+# The build context of crates/board-server/Dockerfile (collab-spike, design D10): the Rust
+# workspace, and the web page built beforehand in dist/ (change sync-server, design D12).
 target/
 node_modules/
-dist/
 export_miro/
 release/
 electron/dist/
