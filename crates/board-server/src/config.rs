@@ -173,6 +173,12 @@ impl Config {
                 return Err("owners: the same address twice".to_owned());
             }
         }
+        if self.trust_address_roles && !loopback_host(host_of(&self.listen)) {
+            return Err(
+                "trust_address_roles: trust_address_roles needs a loopback listen address"
+                    .to_owned(),
+            );
+        }
         if self.providers.all().next().is_some() && self.public_url.is_none() {
             return Err("public_url: required with a provider".to_owned());
         }
