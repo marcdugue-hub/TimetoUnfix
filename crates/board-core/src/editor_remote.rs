@@ -8,23 +8,23 @@ use crate::history::{Key, Touched};
 
 /// The keys a remote operation changes (change `author-undo`, design D1).
 fn keys_of(op: &PatchOp) -> Touched {
-    let mut keys = Touched::new();
-    match op {
-        PatchOp::Put { shape, .. } => {
-            keys.insert(Key::Shape(shape.id.clone()));
+    let keys = match op {
+        PatchOp::Put { page, shape, .. } => {
+            vec![Key::Shape(shape.id.clone()), Key::PageContent(page.clone())]
         }
-        PatchOp::Delete { id, .. } | PatchOp::Order { id, .. } => {
-            keys.insert(Key::Shape(id.clone()));
+        PatchOp::Delete { page, id } | PatchOp::Order { page, id, .. } => {
+            vec![Key::Shape(id.clone()), Key::PageContent(page.clone())]
         }
-        PatchOp::Group { group, .. } => {
-            keys.insert(Key::Group(group.id.clone()));
+        PatchOp::Group { page, group } => {
+            vec![Key::Group(group.id.clone()), Key::PageContent(page.clone())]
         }
-        PatchOp::Ungroup { id, .. } => {
-            keys.insert(Key::Group(id.clone()));
+        PatchOp::Ungroup { page, id } => {
+            vec![Key::Group(id.clone()), Key::PageContent(page.clone())]
         }
-        _ => {}
-    }
-    keys
+        PatchOp::PageDelete { id } => vec![Key::PageGone(id.clone())],
+        _ => Vec::new(),
+    };
+    keys.into_iter().collect()
 }
 
 /// The shape a remote operation names, for the deferral of design D7.

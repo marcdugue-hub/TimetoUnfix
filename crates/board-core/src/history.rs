@@ -18,6 +18,10 @@ use board_model::{
 pub(crate) enum Key {
     Shape(ShapeId),
     Group(GroupId),
+    /// A shape or a group of the page changed.
+    PageContent(PageId),
+    /// The page was deleted.
+    PageGone(PageId),
 }
 
 /// The keys a remote apply changed (design D1).
@@ -309,22 +313,33 @@ impl Entry {
         self.ops.is_empty()
     }
 
-    /// True when a remote change of `touched` overtook this entry (design D1): it changed one of
-    /// the same shapes or groups.
-    fn overtaken_by(&self, touched: &Touched) -> bool {
+    /// True when a remote change of `touched` overtook this entry of the page `page` (design D1):
+    /// it changed one of the same shapes or groups, or a shape of a page another participant
+    /// deleted, or a page another participant changed.
+    fn overtaken_by(&self, page: Option<&PageId>, touched: &Touched) -> bool {
+        let has = |key: Key| touched.contains(&key);
+        let gone = |p: Option<&PageId>| p.is_some_and(|p| has(Key::PageGone(p.clone())));
         self.ops.iter().any(|op| match op {
             Op::Create { shape, .. } | Op::Delete { shape, .. } => {
-                touched.contains(&Key::Shape(shape.id.clone()))
+                has(Key::Shape(shape.id.clone())) || gone(page)
             }
-            Op::Modify { after, .. } | Op::PageShape { after, .. } => {
-                touched.contains(&Key::Shape(after.id.clone()))
+            Op::Modify { after, .. } => has(Key::Shape(after.id.clone())) || gone(page),
+            Op::Reorder { id, .. } => has(Key::Shape(id.clone())) || gone(page),
+            Op::PageShape { page: p, after, .. } => {
+                has(Key::Shape(after.id.clone())) || gone(Some(p))
             }
-            Op::Reorder { id, .. } => touched.contains(&Key::Shape(id.clone())),
-            Op::Groups { before, after } => before
-                .iter()
-                .filter(|g| !after.contains(g))
-                .chain(after.iter().filter(|g| !before.contains(g)))
-                .any(|g| touched.contains(&Key::Group(g.id.clone()))),
+            Op::Groups { before, after } => {
+                before
+                    .iter()
+                    .filter(|g| !after.contains(g))
+                    .chain(after.iter().filter(|g| !before.contains(g)))
+                    .any(|g| has(Key::Group(g.id.clone())))
+                    || gone(page)
+            }
+            Op::PageCreate { page: p, .. } | Op::PageDelete { page: p, .. } => {
+                let id = &p.id;
+                has(Key::PageContent(id.clone())) || gone(Some(id))
+            }
             _ => false,
         })
     }
@@ -558,7 +573,7 @@ impl History {
             return;
         }
         for stamped in self.undos.iter_mut().chain(self.redos.iter_mut()) {
-            if !stamped.overtaken && stamped.entry.overtaken_by(touched) {
+            if !stamped.overtaken && stamped.entry.overtaken_by(stamped.page.as_ref(), touched) {
                 stamped.overtaken = true;
             }
         }
