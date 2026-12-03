@@ -141,6 +141,11 @@ export class OnlineClient {
 		return this.currentRole
 	}
 
+	/** The account of a signed-in owner, given by its welcome (change `owner-auth`, design D8). */
+	account(): { name: string } | null {
+		throw new Error('not implemented')
+	}
+
 	/** Follows the state and the role; answers the function that stops following. */
 	onChange(listener: () => void): () => void {
 		this.listeners.add(listener)
