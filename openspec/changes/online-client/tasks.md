@@ -26,15 +26,15 @@ Working rules for this change:
 
 - [x] 4.1 Write `e2e/helpers/link.ts` (`cut`, `refuse`, `attempts`, design D9) and the `link` option of `joinBoard`, then the failing e2e tests `A lost connection makes the board read-only › The banner shows when the connection is lost` and `› A gesture while reconnecting changes nothing` (expected failure: no element `reconnect-banner`; the created post-it is on the page)
 - [x] 4.2 Implement `ReconnectBanner.tsx`, the key `online.reconnecting` in `src/i18n/en.ts` and `fr.ts`, and the wiring in `BoardPage` (state of the client → banner, read-only already set by the client); verify both tests pass
-- [ ] 4.3 Write the failing e2e test `The reconnection banner is named in both languages › The banner is named in French` (the interface switched to French through the Properties dialog before the cut) (expected failure: the banner reads "Reconnecting…", if 4.2 hard-coded nothing it passes at once: then say so in the commit and keep it as a guard)
-- [ ] 4.4 Implement what 4.3 shows missing, if anything; verify the test passes
-- [ ] 4.5 Write the failing e2e tests `The page reconnects and resynchronises › The page shows the changes made while it was away`, `› The board is editable again after the reconnection`, `› The page keeps its view after the reconnection` and `› The page retries until the server answers` (expected failure: if group 3 is wired already, the tests that need a missing piece fail on it — record which by name; else the banner never goes)
-- [ ] 4.6 Implement what 4.5 shows missing (wiring of the retry with the real transport, view kept through the gateway); verify the four tests pass
+- [x] 4.3 Write the failing e2e test `The reconnection banner is named in both languages › The banner is named in French` (the interface switched to French through the Properties dialog before the cut) (expected failure: the banner reads "Reconnecting…", if 4.2 hard-coded nothing it passes at once: then say so in the commit and keep it as a guard)
+- [x] 4.4 Implement what 4.3 shows missing, if anything; verify the test passes
+- [x] 4.5 Write the failing e2e tests `The page reconnects and resynchronises › The page shows the changes made while it was away`, `› The board is editable again after the reconnection`, `› The page keeps its view after the reconnection` and `› The page retries until the server answers` (expected failure: if group 3 is wired already, the tests that need a missing piece fail on it — record which by name; else the banner never goes)
+- [x] 4.6 Implement what 4.5 shows missing (wiring of the retry with the real transport, view kept through the gateway); verify the four tests pass
 
 ## 5. Undo and redo (`undo-redo`)
 
-- [ ] 5.1 Write the e2e tests `A read-only board records no step › Undo while reconnecting does nothing` and `The history is empty after a resynchronisation › Undo after a reconnection does nothing` (expected failure: if groups 2 and 4 already give the behavior they pass at once; say so in the commit and keep them as guards of the gesture)
-- [ ] 5.2 Fix what 5.1 shows, in its own commit, if anything; verify `npx playwright test e2e/undo-redo.spec.ts e2e/live-sync.spec.ts --project=chromium` stays green
+- [x] 5.1 Write the e2e tests `A read-only board records no step › Undo while reconnecting does nothing` and `The history is empty after a resynchronisation › Undo after a reconnection does nothing` (expected failure: if groups 2 and 4 already give the behavior they pass at once; say so in the commit and keep them as guards of the gesture)
+- [x] 5.2 Fix what 5.1 shows, in its own commit, if anything; verify `npx playwright test e2e/undo-redo.spec.ts e2e/live-sync.spec.ts --project=chromium` stays green
 
 ## 6. Export by role (design D7)
 
