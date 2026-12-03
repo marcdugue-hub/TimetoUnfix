@@ -244,3 +244,26 @@ fn every_limit_comes_from_the_configuration_file_a_bad_whitelist_or_provider_is_
     .expect_err("a provider without public_url");
     assert!(error.contains("public_url"), "{error}");
 }
+
+/// Every limit comes from the configuration file › Trusting addresses on a public address stops the server
+#[test]
+fn every_limit_comes_from_the_configuration_file_trusting_addresses_on_a_public_address_stops_the_server()
+ {
+    let error = Config::parse("trust_address_roles = true\nlisten = \"0.0.0.0:7171\"\n")
+        .expect_err("trusted addresses on every interface");
+    assert!(error.contains("trust_address_roles"), "{error}");
+    assert!(error.contains("loopback"), "{error}");
+}
+
+/// Every limit comes from the configuration file › Trusting addresses on a loopback address is accepted
+#[test]
+fn every_limit_comes_from_the_configuration_file_trusting_addresses_on_a_loopback_address_is_accepted()
+ {
+    for listen in ["127.0.0.1:7171", "[::1]:7171", "localhost:7171"] {
+        let config = Config::parse(&format!(
+            "trust_address_roles = true\nlisten = {listen:?}\n"
+        ))
+        .expect("trusted addresses on a loopback address");
+        assert!(config.trust_address_roles);
+    }
+}
