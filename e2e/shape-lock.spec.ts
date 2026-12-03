@@ -183,3 +183,67 @@ test.describe('A locked element is selected but not changed', () => {
 		expect(await steps(page)).toBe(before)
 	})
 })
+
+/** The buttons of the shape toolbar, by their test ids, in order. */
+async function shapeToolbarButtons(page: Page): Promise<(string | null)[]> {
+	return page
+		.getByTestId('shape-toolbar')
+		.locator('button')
+		.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+}
+
+test.describe('The shape toolbar holds the lock button', () => {
+	test('The lock button locks the Crew', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewPlatform', x: 300, y: 300, w: 452, h: 44 }],
+		})
+		await click(page, { x: 400, y: 322 })
+		const lock = page.getByTestId('shape-toolbar-lock')
+		await expect(lock).toHaveAccessibleName('Lock')
+		await lock.click()
+		await expect.poll(() => isLocked(page, 'C')).toBe(true)
+		expect(await selectedIds(page)).toEqual(['C'])
+		await expect(padlock(page, 'C')).toBeVisible()
+		await expect(lock).toHaveAccessibleName('Unlock')
+		expect(await shapeToolbarButtons(page)).toEqual(['shape-toolbar-lock'])
+	})
+
+	test('The unlock button gives the whole toolbar back', async ({ page }) => {
+		await seed(page, {
+			shapes: [locked({ id: 'T', kind: 'turfTeamOfTeams', x: 300, y: 200, w: 393, h: 112 })],
+		})
+		await click(page, { x: 400, y: 256 })
+		expect(await selectedIds(page)).toEqual(['T'])
+		const lock = page.getByTestId('shape-toolbar-lock')
+		await expect(lock).toHaveAccessibleName('Unlock')
+		expect(await shapeToolbarButtons(page)).toEqual(['shape-toolbar-lock'])
+		await lock.click()
+		await expect.poll(() => isLocked(page, 'T')).toBe(false)
+		await expect(lock).toHaveAccessibleName('Lock')
+		expect(await shapeToolbarButtons(page)).toEqual([
+			'turf-kind-turfTeamOfTeams',
+			'turf-kind-turfHouse',
+			'turf-kind-turfProductArea',
+			'turf-kind-turfBusinessUnit',
+			'shape-icon-color',
+			'text-font',
+			'text-color',
+			'text-size-minus',
+			'text-size-plus',
+			'text-size-auto',
+			'shape-toolbar-lock',
+		])
+	})
+})
+
+test.describe('A locked element shows no style toolbar', () => {
+	test('A locked Post-it shows no toolbar', async ({ page }) => {
+		await seed(page, { shapes: [locked(postIt('P', 100, 100))] })
+		await click(page, { x: 200, y: 200 })
+		expect(await selectedIds(page)).toEqual(['P'])
+		await expect(page.getByTestId('selection-P')).toBeVisible()
+		await expect(page.getByTestId('post-it-toolbar')).toHaveCount(0)
+		await lockShortcut(page)
+		await expect(page.getByTestId('post-it-toolbar')).toBeVisible()
+	})
+})

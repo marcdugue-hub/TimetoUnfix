@@ -157,6 +157,7 @@ test.describe('Selecting one Crew, Forum or Turf shows its toolbar', () => {
 			'text-size-minus',
 			'text-size-plus',
 			'text-size-auto',
+			'shape-toolbar-lock',
 		])
 		await expectAbove(page, 'T')
 	})
