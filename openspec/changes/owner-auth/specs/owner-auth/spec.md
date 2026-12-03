@@ -30,29 +30,34 @@ The server SHALL give the owner role on a board only to a join that carries a va
 - **WHEN** a client joins "a" without a session cookie
 - **THEN** its welcome gives it the role owner, and the logs of the start hold a line of level `warn` and event `address-roles-trusted`
 
-### Requirement: A board belongs to the owner who creates it
+### Requirement: A board has a list of owners
 
-A signed-in owner who joins a board that does not exist SHALL create it as its owner, within the number of documents per owner of the configuration (else the error `too-many-documents`). A signed-in owner SHALL join as owner a board it owns, and SHALL be refused with the error `not-owner` on a board of another owner. A board stored before owner accounts existed SHALL belong to the admin entry of the whitelist.
+A board SHALL have a list of owners. A signed-in owner who joins a board that does not exist SHALL create it and be the first owner of its list, with no limit on the number of boards an owner creates. A signed-in owner in the list of a board SHALL join it as owner, and a signed-in owner who is not in the list SHALL be refused with the error `not-owner`. A board stored before owner accounts existed SHALL belong to the admin entry of the whitelist. This change gives no way to edit the list from the page (a later change).
 
 #### Scenario: A new board belongs to the owner who opens it
 - **GIVEN** two whitelisted owners A and B, both signed in
 - **WHEN** A joins the unknown board "a", leaves, and joins it again
 - **THEN** both welcomes give A the role owner
 
+#### Scenario: The creator is the first owner of the list
+- **GIVEN** a whitelisted owner A, signed in
+- **WHEN** A joins the unknown board "a"
+- **THEN** the database holds the owner list of "a" with A alone, in first place
+
 #### Scenario: The board of another owner is refused
 - **GIVEN** two whitelisted owners A and B, both signed in, and a board "a" created by A
 - **WHEN** B joins "a" as owner
 - **THEN** B receives the error `not-owner` and the connection is closed
 
+#### Scenario: An owner in the list of a board joins it as owner
+- **GIVEN** two whitelisted owners A and B, both signed in, a board "a" created by A, and B added to the owner list of "a" in the database
+- **WHEN** B joins "a" as owner
+- **THEN** its welcome gives it the role owner
+
 #### Scenario: The admin owns the boards made before sign-in
 - **GIVEN** a data directory holding a board "old" stored by a server without owner accounts, and a whitelist whose admin entry is A
 - **WHEN** A signs in and joins "old"
 - **THEN** its welcome gives it the role owner and holds the shapes of "old"
-
-#### Scenario: An owner beyond its number of documents is refused
-- **GIVEN** a server configured with 1 document per owner, and a signed-in owner who created "a"
-- **WHEN** the owner joins the unknown board "b"
-- **THEN** it receives the error `too-many-documents`, and no document "b" is stored
 
 ### Requirement: Owners sign in with Google or Microsoft
 
@@ -85,7 +90,7 @@ The page SHALL show a sign-in screen in place of the board when the server answe
 
 ### Requirement: Only the addresses of the whitelist become owners
 
-The server SHALL accept a sign-in only when the ID token carries an e-mail address the provider states as verified and that address, trimmed and compared without case, is an entry of the whitelist. Any other sign-in SHALL be refused: no account, no identity, no session is stored, the callback SHALL redirect to the return path with the marker `sign-in=refused`, and the page SHALL show a clear refusal screen that offers to try another account.
+The server SHALL accept a sign-in only when the ID token carries an e-mail address the provider states as verified (Google: `email_verified`; Microsoft: the optional claim `xms_edov` for a work account, or a personal Microsoft account) and that address, trimmed and compared without case, is an entry of the whitelist. Any other sign-in SHALL be refused: no account, no identity, no session is stored, the callback SHALL redirect to the return path with the marker `sign-in=refused`, and the page SHALL show a clear refusal screen that offers to try another account.
 
 #### Scenario: An address outside the whitelist gets no account
 - **WHEN** a sign-in with Google, started with the return path `/?board=a`, confirms an address that is not on the whitelist
@@ -101,6 +106,11 @@ The server SHALL accept a sign-in only when the ID token carries an e-mail addre
 - **WHEN** the provider confirms it with `email_verified` false
 - **THEN** the callback redirects to the return path with `sign-in=refused`, sets no session cookie, and the database holds no owner
 
+#### Scenario: A Microsoft work address without `xms_edov` is refused
+- **GIVEN** a whitelisted address
+- **WHEN** the Microsoft provider confirms it for a work tenant without the claim `xms_edov`
+- **THEN** the callback redirects to the return path with `sign-in=refused`, sets no session cookie, and the database holds no owner
+
 #### Scenario: The whitelist ignores case and spaces
 - **GIVEN** a whitelist entry `Owner@Example.test`
 - **WHEN** the provider confirms ` owner@example.TEST `
@@ -113,7 +123,7 @@ The server SHALL accept a sign-in only when the ID token carries an e-mail addre
 
 ### Requirement: The sign-in checks the answer of the provider
 
-The server SHALL refuse a sign-in callback whose `state` is unknown, expired or not the one of the browser's sign-in cookie, and an ID token whose signature, issuer, audience, expiry or `nonce` does not check. A refused callback SHALL store no session and SHALL redirect with the marker `sign-in=refused` (to the return path of the sign-in when it is known, else to `/`); the server SHALL redirect only to an address of its own origin.
+The server SHALL refuse a sign-in callback whose `state` is unknown, expired or not the one of the browser's sign-in cookie, and an ID token whose signature, issuer, audience, expiry or `nonce` does not check. For the Microsoft multi-tenant provider the issuer SHALL be the provider's issuer template with the tenant of the token's `tid` claim. A refused callback SHALL store no session and SHALL redirect with the marker `sign-in=refused` (to the return path of the sign-in when it is known, else to `/`); the server SHALL redirect only to an address of its own origin.
 
 #### Scenario: A callback with an unknown state is refused
 - **WHEN** a client requests the Google callback with a `code` and a `state` the server never gave
@@ -130,6 +140,10 @@ The server SHALL refuse a sign-in callback whose `state` is unknown, expired or 
 
 #### Scenario: A token with a wrong signature is refused
 - **WHEN** the provider answers with an ID token signed by a key it does not publish
+- **THEN** the callback redirects to the return path with `sign-in=refused`, sets no session cookie, and no session is stored
+
+#### Scenario: A Microsoft token whose issuer is not its tenant is refused
+- **WHEN** the Microsoft provider answers with an ID token whose `tid` claim names one tenant and whose issuer names another
 - **THEN** the callback redirects to the return path with `sign-in=refused`, sets no session cookie, and no session is stored
 
 #### Scenario: A token with another nonce is refused
@@ -234,7 +248,7 @@ The display name of an owner SHALL be taken from the provider's `name` claim at 
 
 ### Requirement: The page explains a board of another owner
 
-When the server answers `not-owner` or `too-many-documents`, the page SHALL show a screen saying so in place of the board, with the account menu to sign out, and SHALL NOT reconnect by itself.
+When the server answers `not-owner`, the page SHALL show a screen saying so in place of the board, with the account menu to sign out, and SHALL NOT reconnect by itself.
 
 #### Scenario: The board of another owner is explained
 - **GIVEN** two whitelisted owners A and B, and a board "a" created by A

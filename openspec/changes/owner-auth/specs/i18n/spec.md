@@ -24,10 +24,6 @@ The sign-in screen, the refusal screen and the screen of a board of another owne
 - **WHEN** a signed-in owner opens the board of another owner, once in an `en-US` browser and once in a `fr-FR` browser
 - **THEN** the screen reads "This board belongs to another owner." and then "Ce tableau appartient à un autre propriétaire."
 
-#### Scenario: The screen of too many boards is written in both languages
-- **WHEN** a signed-in owner beyond its number of documents opens a new board, once in an `en-US` browser and once in a `fr-FR` browser
-- **THEN** the screen reads "Your account cannot create more boards." and then "Votre compte ne peut pas créer plus de tableaux."
-
 #### Scenario: The sign-in words are in both dictionaries
 - **WHEN** the English and French dictionaries are compared
 - **THEN** every key of the sign-in screens and of the account menu is in both
