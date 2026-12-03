@@ -81,8 +81,8 @@ Two run windows, one change: **Part A, the server (sections 1 to 11)** ends on t
 - [x] 12.3 Implement it: `src/app/collab/auth.ts`, the language choice of `src/app/account/`, the terminal join errors in `client.ts`.
 - [x] 12.4 Write the failing e2e tests in `e2e/owner-auth.spec.ts` (fake provider binary and a dedicated served server started by the test without `trust_address_roles`, page on `http://localhost:<port>`): `Owners sign in with Google or Microsoft › An owner without a session sees the sign-in screen`, `› Signing in with Google brings the owner back to the board` (with a second owner tab receiving the Post-it), `› Signing in with Microsoft brings the owner back to the board`. Run `npm run build` then `npx playwright test e2e/owner-auth.spec.ts --project=chromium`; expected failure: the sign-in screen is not found.
 - [x] 12.5 Implement it: `SignInScreen` in `src/app/account/` and its wiring in the online page (providers and start addresses from `collab/auth.ts`).
-- [ ] 12.6 Write the failing e2e tests `Only the addresses of the whitelist become owners › An address outside the whitelist is refused with a clear page` (the screen, and no session cookie through `context.cookies()`) and `The page explains a board of another owner › The board of another owner is explained`. Run the same commands; expected failure: the refusal or owner screen is not found / a reconnection happens.
-- [ ] 12.7 Implement it: the refusal screen, `OwnerScreen`.
+- [x] 12.6 Write the failing e2e tests `Only the addresses of the whitelist become owners › An address outside the whitelist is refused with a clear page` (the screen, and no session cookie through `context.cookies()`) and `The page explains a board of another owner › The board of another owner is explained`. Run the same commands; expected failure: the refusal or owner screen is not found / a reconnection happens.
+- [x] 12.7 Implement it: the refusal screen, `OwnerScreen`.
 
 ## 13. Account menu, sign out, display name
 

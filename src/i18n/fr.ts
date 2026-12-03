@@ -471,4 +471,8 @@ export const fr: Record<Key, string> = {
 	// The sign-in of the owners (change owner-auth); French in a later step.
 	'auth.signInTitle': 'Sign in to open this board',
 	'auth.signInWith': 'Sign in with {provider}',
+	'auth.refused':
+		'This account is not an owner of this server. Ask its administrator, or sign in with another account.',
+	'auth.failed': 'The sign-in did not succeed. Try again.',
+	'auth.notOwner': 'This board belongs to another owner.',
 }

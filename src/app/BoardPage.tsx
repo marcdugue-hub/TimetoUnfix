@@ -18,6 +18,7 @@ import type { AgentLiveState, HostAdapter } from '../host'
 import { DEFAULT_LANGUAGE, type Key, type Language, translate } from '../i18n'
 import { AvatarToolbar } from './AvatarToolbar'
 import { screenLanguage } from './account/language'
+import { OwnerScreen } from './account/OwnerScreen'
 import { SignInScreen } from './account/SignInScreen'
 import { AgentBadge } from './agent/AgentBadge'
 import { handleAgentRequest } from './agent/liveRequests'
@@ -47,7 +48,13 @@ import { lockMenuItem, stackMenuItems } from './board/stack-menu'
 import { CompositionPalette } from './CompositionPalette'
 import { ConnectorStyleToolbar } from './ConnectorStyleToolbar'
 import { CardsDialog } from './cards/CardsDialog'
-import { readSession, type SessionInfo, startAddress } from './collab/auth'
+import {
+	readSession,
+	readSignInMarker,
+	type SessionInfo,
+	type SignInMarker,
+	startAddress,
+} from './collab/auth'
 import { OnlineClient, type OnlineState, onlineAddress } from './collab/client'
 import { ReconnectBanner } from './collab/ReconnectBanner'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
@@ -307,6 +314,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const [exportRefused, setExportRefused] = useState(false)
 	// The session of an online page on its server (change `owner-auth`, design D8).
 	const [account, setAccount] = useState<SessionInfo | null>(null)
+	// The marker of a refused or failed sign-in, read once from the address and removed from it.
+	const [signInMarker, setSignInMarker] = useState<SignInMarker | null>(null)
 	const exportRefusedRef = useRef(false)
 	const [alertName, setAlertName] = useState<string | null>(null)
 	// The context menu of the board (change `stacking-order`, design D8): page state, opened by the
@@ -633,6 +642,10 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			else if (online && host.boardTransport) {
 				const joining = new OnlineClient(c, online, host.boardTransport)
 				client = joining
+				const marker = readSignInMarker(window.location, (address) =>
+					window.history.replaceState(window.history.state, '', address),
+				)
+				if (marker) setSignInMarker(marker)
 				void readSession((input, init) => fetch(input, init)).then((info) => {
 					if (!cancelled) setAccount(info)
 				})
@@ -798,7 +811,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						width: '100%',
 						height: '100%',
 						// No board behind the screens of a refused owner join (change `owner-auth`).
-						visibility: online === 'sign-in-required' ? 'hidden' : undefined,
+						visibility:
+							online === 'sign-in-required' || online === 'not-owner' ? 'hidden' : undefined,
 						background: background,
 						touchAction: 'none',
 						// Over the drawing area the mode replaces the system cursor with its dot.
@@ -1085,8 +1099,16 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					t={screenT}
 					providers={account?.providers ?? ['google', 'microsoft']}
 					startOf={(provider) => startAddress(provider, window.location)}
+					message={
+						signInMarker === 'refused'
+							? 'auth.refused'
+							: signInMarker === 'failed'
+								? 'auth.failed'
+								: undefined
+					}
 				/>
 			)}
+			{online === 'not-owner' && <OwnerScreen t={screenT} />}
 			{presenting && presentation.current && (
 				<PresentationView
 					mode={presentation.current}
