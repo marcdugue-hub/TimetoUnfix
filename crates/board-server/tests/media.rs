@@ -470,3 +470,91 @@ async fn uploads_stay_within_the_quota_of_the_documents_owner_and_the_free_disk_
     let answer = upload(addr, "a", Some(&key_of(&guest)), &png_of_size(300, 2)).await;
     assert_refused(&answer, 507, "quota-exceeded");
 }
+
+/// A server signed in through `fake` whose whitelist gives A 1000 bytes and B 5000 bytes, and the
+/// session cookies of A and B (change `owner-auth`).
+async fn owners_with_quotas(
+    fake: &board_oidc_fake::FakeProvider,
+) -> (board_server::Config, std::net::SocketAddr, String, String) {
+    use common::auth::*;
+    let text = format!(
+        "{}[[owners]]\nemail = \"a@example.test\"\nquota_bytes = 1000\n\
+         [[owners]]\nemail = \"b@example.test\"\nquota_bytes = 5000\n",
+        signed_in_text(fake, &[], "")
+    );
+    let config = board_server::Config::parse(&text).expect("a whitelist with quotas");
+    let addr = start(config.clone()).await;
+    let a = sign_in(addr, fake, "a@example.test", "google").await;
+    let b = sign_in(addr, fake, "b@example.test", "google").await;
+    (config, addr, a, b)
+}
+
+/// Uploads stay within the quota of the document's owner and the free disk › Each owner has the quota of its whitelist entry
+#[tokio::test]
+async fn uploads_stay_within_the_quota_of_the_documents_owner_and_the_free_disk_each_owner_has_the_quota_of_its_whitelist_entry()
+ {
+    use common::auth::*;
+    let fake = board_oidc_fake::start().await.expect("the fake provider");
+    let (config, addr, a, b) = owners_with_quotas(&fake).await;
+    let origin = origin(&config);
+    let (_a, welcome_a) = owner_join(addr, "a", &a, &origin).await;
+    let (_b, welcome_b) = owner_join(addr, "b", &b, &origin).await;
+    let (key_a, key_b) = (key_of(&welcome_a), key_of(&welcome_b));
+    assert_eq!(
+        upload(addr, "a", Some(&key_a), &png_of_size(800, 1))
+            .await
+            .status,
+        201
+    );
+    assert_eq!(
+        upload(addr, "b", Some(&key_b), &png_of_size(800, 2))
+            .await
+            .status,
+        201
+    );
+    assert_refused(
+        &upload(addr, "a", Some(&key_a), &png_of_size(300, 3)).await,
+        507,
+        "quota-exceeded",
+    );
+    assert_eq!(
+        upload(addr, "b", Some(&key_b), &png_of_size(300, 4))
+            .await
+            .status,
+        201
+    );
+}
+
+/// Uploads stay within the quota of the document's owner and the free disk › The quota of a shared board counts for its creator
+#[tokio::test]
+async fn uploads_stay_within_the_quota_of_the_documents_owner_and_the_free_disk_the_quota_of_a_shared_board_counts_for_its_creator()
+ {
+    use common::auth::*;
+    let fake = board_oidc_fake::start().await.expect("the fake provider");
+    let (config, addr, a, b) = owners_with_quotas(&fake).await;
+    let origin = origin(&config);
+    let (_a, welcome_a) = owner_join(addr, "a", &a, &origin).await;
+    // B is added to the list of a in the database (no screen edits the list yet).
+    let path = std::path::Path::new(&config.data_dir).join("board-server.sqlite");
+    let conn = rusqlite::Connection::open(path).expect("the database");
+    conn.execute(
+        "INSERT INTO document_owners (document, owner_id, rank)
+         SELECT 'a', id, 1 FROM owners WHERE id NOT IN
+           (SELECT owner_id FROM document_owners WHERE document = 'a')",
+        [],
+    )
+    .expect("B added to the list of a");
+    let (_b, welcome_b) = owner_join(addr, "a", &b, &origin).await;
+    assert_eq!(welcome_b["role"], "owner", "{welcome_b}");
+    assert_eq!(
+        upload(addr, "a", Some(&key_of(&welcome_a)), &png_of_size(800, 1))
+            .await
+            .status,
+        201
+    );
+    assert_refused(
+        &upload(addr, "a", Some(&key_of(&welcome_b)), &png_of_size(300, 2)).await,
+        507,
+        "quota-exceeded",
+    );
+}

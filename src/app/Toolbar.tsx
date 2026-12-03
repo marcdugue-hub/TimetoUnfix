@@ -59,6 +59,8 @@ export interface ToolbarProps {
 	agentSkillButtonRef?: React.Ref<HTMLButtonElement>
 	/** The agent badge (change `agent-mcp`), after the Display group, while an agent is connected. */
 	agentBadge?: React.ReactNode
+	/** The account menu of a signed-in owner of an online board (change `owner-auth`, D8). */
+	account?: React.ReactNode
 	/** The container of the two groups, measured by the page to place the palette under it. */
 	ref?: React.Ref<HTMLDivElement>
 }
@@ -137,6 +139,7 @@ export function Toolbar({
 	onAgentSkill,
 	agentSkillButtonRef,
 	agentBadge,
+	account,
 	ref,
 }: ToolbarProps) {
 	// What a command of the File group does, by its test id: a later command adds its entry here.
@@ -249,6 +252,7 @@ export function Toolbar({
 				<BehaviorMenu t={t} switches={switches} />
 			</div>
 			{agentBadge}
+			{account}
 		</div>
 	)
 }

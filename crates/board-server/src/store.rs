@@ -22,6 +22,15 @@ pub(crate) struct Stored {
 /// The database, one connection used from blocking tasks.
 pub(crate) struct Store {
     conn: Mutex<Connection>,
+    salt: Vec<u8>,
+}
+
+/// A stored session with its owner (change `owner-auth`, design D4).
+pub(crate) struct Session {
+    pub(crate) owner: i64,
+    pub(crate) csrf: String,
+    pub(crate) email_hash: Vec<u8>,
+    pub(crate) name: String,
 }
 
 fn failed(e: impl std::fmt::Display) -> std::io::Error {
@@ -68,9 +77,228 @@ impl Store {
             )
             .map_err(failed)?;
         }
+        // Schema version 3 (change `owner-auth`, design D5): the salt of the address hashes, the
+        // owners, their sign-in identities, their sessions and the owner lists of the documents.
+        if version < 3 {
+            let mut salt = [0u8; 32];
+            getrandom::fill(&mut salt).expect("the random source of the OS");
+            conn.execute_batch(
+                "BEGIN;
+                 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value BLOB NOT NULL);
+                 CREATE TABLE IF NOT EXISTS owners (
+                   id INTEGER PRIMARY KEY, email_hash BLOB NOT NULL UNIQUE,
+                   name TEXT NOT NULL, created INTEGER NOT NULL
+                 );
+                 CREATE TABLE IF NOT EXISTS identities (
+                   provider TEXT NOT NULL, subject TEXT NOT NULL, owner_id INTEGER NOT NULL,
+                   PRIMARY KEY (provider, subject)
+                 );
+                 CREATE TABLE IF NOT EXISTS sessions (
+                   token_hash BLOB PRIMARY KEY, owner_id INTEGER NOT NULL,
+                   csrf TEXT NOT NULL, expires INTEGER NOT NULL
+                 );
+                 CREATE TABLE IF NOT EXISTS document_owners (
+                   document TEXT NOT NULL, owner_id INTEGER NOT NULL, rank INTEGER NOT NULL,
+                   PRIMARY KEY (document, owner_id)
+                 );
+                 PRAGMA user_version=3;",
+            )
+            .map_err(failed)?;
+            conn.execute(
+                "INSERT OR IGNORE INTO meta (key, value) VALUES ('email_salt', ?1)",
+                params![salt.to_vec()],
+            )
+            .map_err(failed)?;
+            conn.execute_batch("COMMIT;").map_err(failed)?;
+        }
+        let salt: Vec<u8> = conn
+            .query_row(
+                "SELECT value FROM meta WHERE key = 'email_salt'",
+                [],
+                |row| row.get(0),
+            )
+            .map_err(failed)?;
         Ok(Store {
             conn: Mutex::new(conn),
+            salt,
         })
+    }
+
+    /// The salt of the address hashes of this server (design D5).
+    pub(crate) fn salt(&self) -> &[u8] {
+        &self.salt
+    }
+
+    /// The owner of the address hash `email_hash`, created with `name` at its first sign-in, and
+    /// the identity (`provider`, `subject`) linked to it (design D5): its id.
+    pub(crate) fn owner_signed_in(
+        &self,
+        provider: &str,
+        subject: &str,
+        email_hash: &[u8],
+        name: &str,
+    ) -> std::io::Result<i64> {
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        // The owner is the address (design D5): every identity of an address links to it.
+        let known: Option<i64> = tx
+            .query_row(
+                "SELECT id FROM owners WHERE email_hash = ?1",
+                params![email_hash],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(failed)?;
+        let owner = match known {
+            Some(owner) => owner,
+            None => {
+                tx.execute(
+                    "INSERT INTO owners (email_hash, name, created) VALUES (?1, ?2, ?3)",
+                    params![email_hash, name, now_millis()],
+                )
+                .map_err(failed)?;
+                tx.last_insert_rowid()
+            }
+        };
+        tx.execute(
+            "INSERT OR REPLACE INTO identities (provider, subject, owner_id) VALUES (?1, ?2, ?3)",
+            params![provider, subject, owner],
+        )
+        .map_err(failed)?;
+        tx.commit().map_err(failed)?;
+        Ok(owner)
+    }
+
+    /// Stores a session of `owner` (design D4): the hash of its token, its CSRF token and the
+    /// second it ends.
+    pub(crate) fn create_session(
+        &self,
+        token_hash: &[u8],
+        owner: i64,
+        csrf: &str,
+        expires: i64,
+    ) -> std::io::Result<()> {
+        let conn = self.conn.lock().map_err(failed)?;
+        conn.execute(
+            "INSERT INTO sessions (token_hash, owner_id, csrf, expires) VALUES (?1, ?2, ?3, ?4)",
+            params![token_hash, owner, csrf, expires],
+        )
+        .map_err(failed)?;
+        Ok(())
+    }
+
+    /// Removes the sessions past their end (design D4); the number removed.
+    pub(crate) fn remove_expired_sessions(&self) -> std::io::Result<usize> {
+        let conn = self.conn.lock().map_err(failed)?;
+        conn.execute(
+            "DELETE FROM sessions WHERE expires <= ?1",
+            params![now_millis() / 1000],
+        )
+        .map_err(failed)
+    }
+
+    /// True when `owner` may open `document` as owner (design D6): an owner of its list; for a
+    /// document without a list, the admin entry's owner (`admin`, its address hash) when it was
+    /// stored before owner accounts, else nobody; an unknown document is created with `owner`
+    /// first in its list.
+    pub(crate) fn claim(
+        &self,
+        document: &str,
+        owner: i64,
+        admin: Option<&[u8]>,
+    ) -> std::io::Result<bool> {
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        let listed: Vec<i64> = {
+            let mut statement = tx
+                .prepare("SELECT owner_id FROM document_owners WHERE document = ?1")
+                .map_err(failed)?;
+            statement
+                .query_map(params![document], |row| row.get(0))
+                .map_err(failed)?
+                .collect::<Result<_, _>>()
+                .map_err(failed)?
+        };
+        if !listed.is_empty() {
+            return Ok(listed.contains(&owner));
+        }
+        let stored: Option<String> = tx
+            .query_row(
+                "SELECT owner FROM documents WHERE name = ?1",
+                params![document],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(failed)?;
+        let allowed = match stored {
+            Some(old) if old.is_empty() => match admin {
+                Some(hash) => {
+                    tx.query_row(
+                        "SELECT id FROM owners WHERE email_hash = ?1",
+                        params![hash],
+                        |row| row.get::<_, i64>(0),
+                    )
+                    .optional()
+                    .map_err(failed)?
+                        == Some(owner)
+                }
+                None => false,
+            },
+            Some(creator) => creator == owner.to_string(),
+            None => {
+                tx.execute(
+                    "INSERT INTO document_owners (document, owner_id, rank) VALUES (?1, ?2, 0)",
+                    params![document, owner],
+                )
+                .map_err(failed)?;
+                true
+            }
+        };
+        tx.commit().map_err(failed)?;
+        Ok(allowed)
+    }
+
+    /// Ends the session of the token hash `token_hash` (design D4).
+    pub(crate) fn end_session(&self, token_hash: &[u8]) -> std::io::Result<()> {
+        let conn = self.conn.lock().map_err(failed)?;
+        conn.execute(
+            "DELETE FROM sessions WHERE token_hash = ?1",
+            params![token_hash],
+        )
+        .map_err(failed)?;
+        Ok(())
+    }
+
+    /// Stores the display name of `owner`.
+    pub(crate) fn rename(&self, owner: i64, name: &str) -> std::io::Result<()> {
+        let conn = self.conn.lock().map_err(failed)?;
+        conn.execute(
+            "UPDATE owners SET name = ?2 WHERE id = ?1",
+            params![owner, name],
+        )
+        .map_err(failed)?;
+        Ok(())
+    }
+
+    /// The session of the token hash `token_hash`, if stored.
+    pub(crate) fn session(&self, token_hash: &[u8]) -> std::io::Result<Option<Session>> {
+        let conn = self.conn.lock().map_err(failed)?;
+        conn.query_row(
+            "SELECT s.owner_id, s.csrf, o.email_hash, o.name
+             FROM sessions s JOIN owners o ON o.id = s.owner_id
+             WHERE s.token_hash = ?1 AND s.expires > ?2",
+            params![token_hash, now_millis() / 1000],
+            |row| {
+                Ok(Session {
+                    owner: row.get(0)?,
+                    csrf: row.get(1)?,
+                    email_hash: row.get(2)?,
+                    name: row.get(3)?,
+                })
+            },
+        )
+        .optional()
+        .map_err(failed)
     }
 
     /// True while the database can be read.
@@ -122,6 +350,16 @@ impl Store {
             params![name, stored.seq as i64, seeds, content, updated],
         )
         .map_err(failed)?;
+        // The creator of the document, first of its list, is the account its images count
+        // against (change `owner-auth`, design D5).
+        conn.execute(
+            "UPDATE documents SET owner = (
+               SELECT CAST(owner_id AS TEXT) FROM document_owners WHERE document = ?1 AND rank = 0)
+             WHERE name = ?1 AND owner = '' AND EXISTS (
+               SELECT 1 FROM document_owners WHERE document = ?1 AND rank = 0)",
+            params![name],
+        )
+        .map_err(failed)?;
         // The images the document names count against its owner (design D5).
         for asset in named_assets(&stored.doc) {
             conn.execute(
@@ -159,30 +397,35 @@ fn now_millis() -> i64 {
 
 impl Store {
     /// Stores `media` once and links it to `document` (design D5), within the quota of the
-    /// owner of `document` (design D6): the check and the insert happen under the connection's
+    /// owner of `document` (design D6), given its address hash: the check and the insert happen under the connection's
     /// lock, so that two uploads never both pass the last bytes of a quota.
     pub(crate) fn put_media(
         &self,
         document: &str,
         media: &Media,
-        quota_of: impl Fn(&str) -> u64,
+        quota_of: impl Fn(&str, Option<&[u8]>) -> u64,
         room_for: impl Fn(u64) -> bool,
     ) -> std::io::Result<Result<Put, &'static str>> {
         let mut conn = self.conn.lock().map_err(failed)?;
         let tx = conn.transaction().map_err(failed)?;
+        // The account of a document is its creator, first of its owner list (change `owner-auth`,
+        // design D5), else its stored owner; `''` is the admin's.
         let owner: String = tx
             .query_row(
-                "SELECT owner FROM documents WHERE name = ?1",
+                "SELECT COALESCE(
+                   (SELECT CAST(owner_id AS TEXT) FROM document_owners
+                    WHERE document = ?1 AND rank = 0),
+                   (SELECT owner FROM documents WHERE name = ?1), '')",
                 params![document],
                 |row| row.get(0),
             )
-            .optional()
-            .map_err(failed)?
-            .unwrap_or_default();
+            .map_err(failed)?;
         // The images linked to a document of `owner`; a document without a row is the admin's.
         const OWNED: &str = "SELECT dm.media FROM document_media dm
-             LEFT JOIN documents d ON d.name = dm.document
-             WHERE COALESCE(d.owner, '') = ?1";
+             WHERE COALESCE(
+               (SELECT CAST(o.owner_id AS TEXT) FROM document_owners o
+                WHERE o.document = dm.document AND o.rank = 0),
+               (SELECT d.owner FROM documents d WHERE d.name = dm.document), '') = ?1";
         let counted: bool = tx
             .query_row(
                 &format!("SELECT EXISTS (SELECT 1 FROM ({OWNED}) WHERE media = ?2)"),
@@ -190,7 +433,18 @@ impl Store {
                 |row| row.get(0),
             )
             .map_err(failed)?;
-        let quota = quota_of(&owner);
+        let hash: Option<Vec<u8>> = if owner.is_empty() {
+            None
+        } else {
+            tx.query_row(
+                "SELECT email_hash FROM owners WHERE id = CAST(?1 AS INTEGER)",
+                params![owner],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(failed)?
+        };
+        let quota = quota_of(&owner, hash.as_deref());
         let usage: i64 = tx
             .query_row(
                 &format!("SELECT COALESCE(SUM(size), 0) FROM media WHERE id IN ({OWNED})"),

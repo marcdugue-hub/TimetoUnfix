@@ -468,4 +468,14 @@ export const fr: Record<Key, string> = {
 	'pages.backgroundHex': 'Code hexadécimal',
 	'pages.backgroundClose': 'Fermer',
 	'online.reconnecting': 'Reconnexion…',
+	// The sign-in of the owners (change owner-auth); the provider names are not translated.
+	'auth.signInTitle': 'Connectez-vous pour ouvrir ce tableau',
+	'auth.signInWith': 'Se connecter avec {provider}',
+	'auth.refused':
+		"Ce compte n'est pas propriétaire sur ce serveur. Demandez à son administrateur, ou connectez-vous avec un autre compte.",
+	'auth.failed': "La connexion n'a pas abouti. Réessayez.",
+	'auth.notOwner': 'Ce tableau appartient à un autre propriétaire.',
+	'account.button': 'Compte : {name}',
+	'account.name': 'Nom affiché',
+	'account.signOut': 'Se déconnecter',
 }

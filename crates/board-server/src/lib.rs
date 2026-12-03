@@ -8,8 +8,11 @@ mod media;
 mod protocol;
 mod rights;
 mod room;
+mod session;
+mod signin;
 mod store;
 mod validate;
+mod whitelist;
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
@@ -18,12 +21,13 @@ use std::sync::Arc;
 use axum::Router;
 use axum::extract::ws::{Message, Utf8Bytes, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path, RawQuery, State};
+use axum::http::HeaderMap;
 use axum::response::Response;
 use axum::routing::get;
 use axum::serve::ListenerExt;
 use tokio::sync::{Mutex, mpsc};
 
-pub use config::{Config, EXAMPLE};
+pub use config::{Config, EXAMPLE, OwnerEntry, Provider, Providers};
 use protocol::{Incoming, error};
 use rights::Role;
 use room::{Participant, Room, drawn_key, drawn_seed};
@@ -71,15 +75,22 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
     let store = Arc::new(store::Store::open(std::path::Path::new(&config.data_dir))?);
     let listener = tokio::net::TcpListener::bind(&config.listen).await?;
     let address = listener.local_addr()?;
+    let whitelist = whitelist::Whitelist::new(&config, store.salt());
     let hub = Arc::new(Hub {
+        whitelist,
         config,
         store,
         boards: Mutex::new(HashMap::new()),
+        sign_ins: signin::SignIns::new(),
     });
     log::info(
         "start",
         serde_json::json!({ "address": address.to_string(), "dataDir": hub.config.data_dir }),
     );
+    if hub.config.trust_address_roles {
+        // The old trust of the join address, for local development and tests only (design D6).
+        log::warn("address-roles-trusted", serde_json::json!({}));
+    }
     check_disk(&hub.config);
     tokio::spawn(media::collect_unused(Arc::clone(&hub)));
     let running = Running {
@@ -99,6 +110,11 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
                 )),
         )
         .route("/media/{id}", get(media::serve).options(media::preflight))
+        .route("/auth/{provider}/start", get(signin::start))
+        .route("/auth/{provider}/callback", get(signin::callback))
+        .route("/auth/session", get(session::info))
+        .route("/auth/name", axum::routing::post(session::rename))
+        .route("/auth/sign-out", axum::routing::post(session::sign_out))
         .with_state(Arc::clone(&hub));
     // The files of the web page beside the boards, `index.html` for any other path (design D12).
     let app = match &hub.config.web_root {
@@ -202,23 +218,60 @@ pub(crate) struct Hub {
     pub(crate) config: Config,
     pub(crate) store: Arc<store::Store>,
     pub(crate) boards: Mutex<HashMap<String, Arc<Mutex<Room>>>>,
+    /// The whitelist by address hash (change `owner-auth`, design D5).
+    pub(crate) whitelist: whitelist::Whitelist,
+    /// The sign-ins of owners in progress (change `owner-auth`, design D3).
+    pub(crate) sign_ins: signin::SignIns,
 }
 
 async fn upgrade(
     ws: WebSocketUpgrade,
     Path(name): Path<String>,
     RawQuery(query): RawQuery,
+    headers: HeaderMap,
     State(hub): State<Arc<Hub>>,
 ) -> Response {
     let role = Role::from_query(query.as_deref());
-    ws.on_upgrade(move |socket| participate(socket, name, role, hub))
+    // Without the trust of the address, the owner role needs a signed-in owner (design D6).
+    let mut account = None;
+    if role == Role::Owner && !hub.config.trust_address_roles {
+        // The session, and the origin of the server against cross-site WebSocket hijacking.
+        match session::current(&hub, &headers).await {
+            Some((_, session)) if session::same_origin(&hub, &headers) => {
+                account = Some(Account {
+                    id: session.owner,
+                    name: session.name,
+                })
+            }
+            _ => return ws.on_upgrade(|socket| refuse(socket, "sign-in-required")),
+        }
+    }
+    ws.on_upgrade(move |socket| participate(socket, name, role, account, hub))
+}
+
+/// The signed-in owner of a join (change `owner-auth`, design D6).
+pub(crate) struct Account {
+    pub(crate) id: i64,
+    pub(crate) name: String,
+}
+
+/// Refuses a join: the error `code`, then the close; nothing is stored.
+async fn refuse(mut socket: WebSocket, code: &str) {
+    let _ = socket.send(error(code)).await;
+    let _ = socket.send(Message::Close(None)).await;
 }
 
 /// The life of one participant: it joins, receives its welcome and the operations of the board
 /// through its queue, and leaves when its connection closes.
-async fn participate(mut socket: WebSocket, name: String, role: Role, hub: Arc<Hub>) {
+async fn participate(
+    mut socket: WebSocket,
+    name: String,
+    role: Role,
+    account: Option<Account>,
+    hub: Arc<Hub>,
+) {
     let (sender, mut queue) = mpsc::channel(hub.config.queue_per_participant);
-    let (board, id) = match join(&hub, &name, role, sender).await {
+    let (board, id) = match join(&hub, &name, role, account, sender).await {
         Ok(joined) => joined,
         Err(code) => {
             let _ = socket.send(error(code)).await;
@@ -288,6 +341,7 @@ async fn join(
     hub: &Arc<Hub>,
     name: &str,
     role: Role,
+    account: Option<Account>,
     sender: mpsc::Sender<Utf8Bytes>,
 ) -> Result<(Arc<Mutex<Room>>, String), &'static str> {
     // The map stays locked while the participant is added, so that a board its last participant
@@ -295,6 +349,20 @@ async fn join(
     let mut boards = hub.boards.lock().await;
     if !boards.contains_key(name) && boards.len() >= hub.config.max_boards {
         return Err("too-many-boards");
+    }
+    // A signed-in owner opens a board of its list, or creates an unknown one (design D6).
+    if let Some(account) = &account {
+        let store = Arc::clone(&hub.store);
+        let (key, owner) = (name.to_owned(), account.id);
+        let admin = hub.whitelist.admin().map(<[u8]>::to_vec);
+        let allowed =
+            tokio::task::spawn_blocking(move || store.claim(&key, owner, admin.as_deref()))
+                .await
+                .map_err(|_| "unavailable")?
+                .map_err(|_| "unavailable")?;
+        if !allowed {
+            return Err("not-owner");
+        }
     }
     if !boards.contains_key(name) {
         let store = Arc::clone(&hub.store);
@@ -338,6 +406,7 @@ async fn join(
             seed,
             role,
             upload,
+            account: account.map(|a| a.name),
         },
     );
     // The welcome is the first message of the queue: any patch numbered later comes after.

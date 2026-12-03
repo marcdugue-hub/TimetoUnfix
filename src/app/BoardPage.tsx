@@ -17,6 +17,10 @@ import type {
 import type { AgentLiveState, HostAdapter } from '../host'
 import { DEFAULT_LANGUAGE, type Key, type Language, translate } from '../i18n'
 import { AvatarToolbar } from './AvatarToolbar'
+import { AccountMenu } from './account/AccountMenu'
+import { screenLanguage } from './account/language'
+import { OwnerScreen } from './account/OwnerScreen'
+import { SignInScreen } from './account/SignInScreen'
 import { AgentBadge } from './agent/AgentBadge'
 import { handleAgentRequest } from './agent/liveRequests'
 import { BadgeToolbar } from './BadgeToolbar'
@@ -45,6 +49,15 @@ import { lockMenuItem, stackMenuItems } from './board/stack-menu'
 import { CompositionPalette } from './CompositionPalette'
 import { ConnectorStyleToolbar } from './ConnectorStyleToolbar'
 import { CardsDialog } from './cards/CardsDialog'
+import {
+	readSession,
+	readSignInMarker,
+	type SessionInfo,
+	type SignInMarker,
+	signOut,
+	startAddress,
+	storeName,
+} from './collab/auth'
 import { OnlineClient, type OnlineState, onlineAddress } from './collab/client'
 import { ReconnectBanner } from './collab/ReconnectBanner'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
@@ -154,6 +167,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	// because the page renders before the board is loaded.
 	const [language, setLanguage] = useState<Language>(DEFAULT_LANGUAGE)
 	const t = (key: Key) => translate(language, key)
+	// The screens before an online board follow the browser (change `owner-auth`, design D8).
+	const screenT = (key: Key) => translate(screenLanguage(navigator.language), key)
 	// The Help dialog is page state too (change `help-dialog`, design D2 and D9): it never reaches
 	// the gateway, the document or the history.
 	const [helpOpen, setHelpOpen] = useState(false)
@@ -300,6 +315,12 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const [online, setOnline] = useState<OnlineState | null>(null)
 	// A guest or a reader of an online board cannot export (change `online-client`, design D7).
 	const [exportRefused, setExportRefused] = useState(false)
+	// The session of an online page on its server (change `owner-auth`, design D8).
+	const [account, setAccount] = useState<SessionInfo | null>(null)
+	// The marker of a refused or failed sign-in, read once from the address and removed from it.
+	const [signInMarker, setSignInMarker] = useState<SignInMarker | null>(null)
+	// The client of an online page, for the account actions (change `owner-auth`).
+	const onlineClient = useRef<OnlineClient | null>(null)
 	const exportRefusedRef = useRef(false)
 	const [alertName, setAlertName] = useState<string | null>(null)
 	// The context menu of the board (change `stacking-order`, design D8): page state, opened by the
@@ -626,6 +647,14 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			else if (online && host.boardTransport) {
 				const joining = new OnlineClient(c, online, host.boardTransport)
 				client = joining
+				onlineClient.current = joining
+				const marker = readSignInMarker(window.location, (address) =>
+					window.history.replaceState(window.history.state, '', address),
+				)
+				if (marker) setSignInMarker(marker)
+				void readSession((input, init) => fetch(input, init)).then((info) => {
+					if (!cancelled) setAccount(info)
+				})
 				joining.onChange(() => {
 					setOnline(joining.state())
 					const role = joining.role()
@@ -671,6 +700,32 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			}),
 		[host],
 	)
+
+	// The display name and Sign out are account actions, never document changes (design D8).
+	const fetcher = (input: string, init?: RequestInit) => fetch(input, init)
+	const renameAccount = async (name: string): Promise<string | null> => {
+		const csrf = account?.csrf
+		if (!csrf) return null
+		const kept = await storeName(fetcher, csrf, name)
+		if (kept !== null) setAccount((a) => (a ? { ...a, name: kept } : a))
+		return kept
+	}
+	const signOutAccount = async () => {
+		const csrf = account?.csrf
+		if (!csrf || !(await signOut(fetcher, csrf))) return
+		onlineClient.current?.close()
+		setAccount((a) => (a ? { signedIn: false, providers: a.providers } : a))
+		setOnline('sign-in-required')
+	}
+	const accountMenu = (menuT: (key: Key) => string) =>
+		account?.signedIn && account.name !== undefined ? (
+			<AccountMenu
+				t={menuT}
+				name={account.name}
+				onRename={renameAccount}
+				onSignOut={() => void signOutAccount()}
+			/>
+		) : null
 
 	return (
 		<div
@@ -736,6 +791,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				presentationButtonRef={presentationButtonRef}
 				onAgentSkill={host.installSkill ? openSkill : undefined}
 				agentSkillButtonRef={agentSkillButtonRef}
+				account={online === 'joined' ? accountMenu(t) : null}
 				agentBadge={
 					agentLive && host.installSkill ? (
 						<AgentBadge
@@ -787,6 +843,9 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						display: 'block',
 						width: '100%',
 						height: '100%',
+						// No board behind the screens of a refused owner join (change `owner-auth`).
+						visibility:
+							online === 'sign-in-required' || online === 'not-owner' ? 'hidden' : undefined,
 						background: background,
 						touchAction: 'none',
 						// Over the drawing area the mode replaces the system cursor with its dot.
@@ -1068,6 +1127,25 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				/>
 			)}
 			{online === 'reconnecting' && <ReconnectBanner t={t} />}
+			{online === 'sign-in-required' && (
+				<SignInScreen
+					t={screenT}
+					providers={account?.providers ?? ['google', 'microsoft']}
+					startOf={(provider) => startAddress(provider, window.location)}
+					message={
+						signInMarker === 'refused'
+							? 'auth.refused'
+							: signInMarker === 'failed'
+								? 'auth.failed'
+								: undefined
+					}
+				/>
+			)}
+			{online === 'not-owner' && (
+				<OwnerScreen t={screenT}>
+					<div className="owner-screen-account">{accountMenu(screenT)}</div>
+				</OwnerScreen>
+			)}
 			{presenting && presentation.current && (
 				<PresentationView
 					mode={presentation.current}

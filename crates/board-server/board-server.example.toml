@@ -30,12 +30,9 @@ min_free_disk_gb = 10
 # The share of a limit at which a warning is logged (participants of a board, boards held).
 warn_ratio = 0.8
 
-# The accounts allowed to own documents, and the documents each may hold (used by owner-auth).
-owners = []
-max_documents_per_owner = 100
-
-# Bytes of images the server's admin account may hold (every document until owner accounts exist),
-# and any other owner account; an upload beyond is refused with `quota-exceeded`. The size limit of
+# Bytes of images the server's admin account may hold (its own documents and the documents made
+# before owner accounts existed), and any other owner account, when its whitelist entry sets no
+# quota; an upload beyond is refused with `quota-exceeded`. The size limit of
 # one image is the one of the desktop (20 MiB), not configured.
 admin_quota_bytes = 5000000000
 owner_quota_bytes = 1000000000
@@ -43,3 +40,37 @@ owner_quota_bytes = 1000000000
 # removed, in seconds.
 media_gc_seconds = 3600
 media_grace_seconds = 86400
+
+# The sign-in of the owners (change owner-auth). The address of the server as the browsers reach
+# it: the redirect addresses given to the providers are <public_url>/auth/<provider>/callback, and
+# the sign out, the display name and the owner joins must come from its origin. Required with a
+# provider.
+# public_url = "https://board.example.test"
+# The lifetime of an owner's session, in seconds (30 days; it does not slide).
+session_seconds = 2592000
+# Sign-ins in progress held at once; beyond, a new sign-in is answered 503.
+max_pending_sign_ins = 1000
+# Trust the join address for the owner role, as before owner sign-in: for local development and
+# tests only. Refused unless `listen` is a loopback address; logged as a warning at every start.
+trust_address_roles = false
+
+# The OpenID Connect providers (Google, Microsoft), registered by the operator. The secrets live in
+# this file of the data volume only, never in the repository. The issuer must use https.
+# [providers.google]
+# issuer = "https://accounts.google.com"
+# client_id = "<client id>"
+# client_secret = "<client secret>"
+#
+# [providers.microsoft]
+# issuer = "https://login.microsoftonline.com/common/v2.0"
+# client_id = "<client id>"
+# client_secret = "<client secret>"
+
+# The whitelist: the addresses allowed to become owners, compared without case and spaces. One
+# entry may be the admin's (`admin = true`). An entry without `quota_bytes` takes the admin quota
+# (admin entry) or the owner quota. Nobody else can create an account.
+owners = []
+# [[owners]]
+# email = "admin@example.test"
+# admin = true
+# quota_bytes = 5000000000

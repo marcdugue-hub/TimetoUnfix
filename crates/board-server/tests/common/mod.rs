@@ -13,6 +13,9 @@ use tokio::net::TcpStream;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async};
 
+pub mod auth;
+pub mod process;
+
 pub type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
 /// How long a test waits for a message that must come.
@@ -20,11 +23,14 @@ pub const WAIT: Duration = Duration::from_secs(5);
 /// How long a test waits to be sure that a message does not come.
 pub const SILENCE: Duration = Duration::from_millis(300);
 
-/// The configuration of an in-process server: a free port, a fresh data directory.
+/// The configuration of an in-process server: a free port, a fresh data directory, and the join
+/// address trusted for the roles (change `owner-auth`, design D10), so that the tests written
+/// before owner sign-in keep their meaning.
 pub fn config() -> Config {
     Config {
         listen: "127.0.0.1:0".to_owned(),
         data_dir: fresh_dir("data").display().to_string(),
+        trust_address_roles: true,
         ..Config::default()
     }
 }
@@ -411,4 +417,27 @@ pub async fn media_status(addr: SocketAddr, id: &str) -> u16 {
     http(addr, "GET", &format!("/media/{id}"), &[], &[])
         .await
         .status
+}
+
+/// True when the server closes `socket` (a close frame or the end of the stream) in time.
+pub async fn closed(socket: &mut Socket) -> bool {
+    loop {
+        match tokio::time::timeout(WAIT, socket.next()).await {
+            Err(_) => return false,
+            Ok(None) | Ok(Some(Err(_))) | Ok(Some(Ok(Message::Close(_)))) => return true,
+            Ok(Some(Ok(_))) => {}
+        }
+    }
+}
+
+/// The number of stored documents named `name` in the data directory `data_dir`.
+pub fn stored_documents(data_dir: &str, name: &str) -> i64 {
+    let path = std::path::Path::new(data_dir).join("board-server.sqlite");
+    let conn = rusqlite::Connection::open(path).expect("the database");
+    conn.query_row(
+        "SELECT COUNT(*) FROM documents WHERE name = ?1",
+        [name],
+        |row| row.get(0),
+    )
+    .expect("the documents table")
 }

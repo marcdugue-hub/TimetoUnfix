@@ -38,6 +38,8 @@ pub(crate) struct Participant {
     pub(crate) role: Role,
     /// The upload key of an owner or a guest, drawn at its join (change `online-images`, D2).
     pub(crate) upload: Option<String>,
+    /// The display name of a signed-in owner (change `owner-auth`, design D6).
+    pub(crate) account: Option<String>,
 }
 
 impl Room {
@@ -74,6 +76,7 @@ impl Room {
             self.seq,
             &self.wire_document(),
             p.upload.as_deref(),
+            p.account.as_deref(),
         ))
     }
 

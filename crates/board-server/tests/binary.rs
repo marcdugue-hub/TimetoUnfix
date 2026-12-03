@@ -23,14 +23,15 @@ struct Server {
 
 impl Server {
     /// Starts the binary in `cwd` with a configuration file holding `listen` on a free port,
-    /// `data_dir` and the `extra` lines, and waits for the address it listens on.
+    /// `data_dir`, `trust_address_roles` (change `owner-auth`, design D10) and the `extra` lines,
+    /// and waits for the address it listens on.
     fn start(cwd: &Path, data_dir: &Path, extra: &str) -> Server {
         let config_dir = fresh_dir("config");
         let config = config_dir.join("board-server.toml");
         std::fs::write(
             &config,
             format!(
-                "listen = \"127.0.0.1:0\"\ndata_dir = {:?}\n{extra}\n",
+                "listen = \"127.0.0.1:0\"\ndata_dir = {:?}\ntrust_address_roles = true\n{extra}\n",
                 data_dir.display().to_string()
             ),
         )

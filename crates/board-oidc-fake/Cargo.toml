@@ -1,0 +1,31 @@
+[package]
+name = "board-oidc-fake"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "A fake OpenID Connect provider (Google and Microsoft) for the tests of owner-auth: dev only, never shipped."
+
+[lints]
+workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "board-oidc-fake"
+path = "src/main.rs"
+
+[dependencies]
+axum = { version = "=0.8.9", default-features = false, features = ["http1", "tokio", "form", "query", "json"] }
+tokio = { version = "=1.54.1", features = ["rt-multi-thread", "macros", "net", "sync"] }
+serde_json = "=1.0.154"
+# The signing key drawn at start (RS256), the PKCE check (its `sha2`), the random codes.
+rsa = { version = "=0.9.10", features = ["getrandom", "sha2"] }
+base64 = "=0.22.1"
+getrandom = "=0.4.3"
+
+[dev-dependencies]
+# The raw HTTP requests of the smoke test.
+tokio = { version = "=1.54.1", features = ["io-util"] }

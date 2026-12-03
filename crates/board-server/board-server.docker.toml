@@ -7,3 +7,7 @@ listen = "0.0.0.0:7171"
 data_dir = "/data"
 # The web page built beforehand (`npm run build`) and copied into the image.
 web_root = "/srv/web"
+# The address of the server as the browsers reach it (sign-in of the owners, change owner-auth).
+# public_url = "https://board.example.test"
+# Never trust the join address in a container: owners sign in (refused on 0.0.0.0 anyway).
+trust_address_roles = false

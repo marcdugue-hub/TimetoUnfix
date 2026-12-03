@@ -33,10 +33,20 @@ pub struct Config {
     pub min_free_disk_gb: u64,
     /// The share of a limit at which a warning is logged (design D11).
     pub warn_ratio: f64,
-    /// The accounts allowed to own documents (used by owner-auth, #246).
-    pub owners: Vec<String>,
-    /// Documents one owner may hold (used by owner-auth, #246).
-    pub max_documents_per_owner: u32,
+    /// The whitelist (change `owner-auth`, design D7): the addresses allowed to become owners.
+    pub owners: Vec<OwnerEntry>,
+    /// The address of the server as the browsers reach it, for the redirect addresses given to
+    /// the providers and the `Origin` checks (change `owner-auth`, design D4, D7).
+    pub public_url: Option<String>,
+    /// The OpenID Connect providers (change `owner-auth`, design D1, D7).
+    pub providers: Providers,
+    /// The lifetime of an owner's session, in seconds (change `owner-auth`, design D4).
+    pub session_seconds: u64,
+    /// Sign-ins in progress held at once (change `owner-auth`, design D3).
+    pub max_pending_sign_ins: usize,
+    /// The old trust of the join address for the owner role, for local development and the tests
+    /// only (change `owner-auth`, design D6).
+    pub trust_address_roles: bool,
     /// Bytes of images the server's admin account may hold (change `online-images`, design D6).
     pub admin_quota_bytes: u64,
     /// Bytes of images any other owner account may hold (design D6).
@@ -64,7 +74,11 @@ impl Default for Config {
             min_free_disk_gb: 10,
             warn_ratio: 0.8,
             owners: Vec::new(),
-            max_documents_per_owner: 100,
+            public_url: None,
+            providers: Providers::default(),
+            session_seconds: 2_592_000,
+            max_pending_sign_ins: 1000,
+            trust_address_roles: false,
             admin_quota_bytes: 5_000_000_000,
             owner_quota_bytes: 1_000_000_000,
             media_gc_seconds: 3600,
@@ -73,12 +87,128 @@ impl Default for Config {
     }
 }
 
+/// One entry of the whitelist (change `owner-auth`, design D7).
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OwnerEntry {
+    /// The address the provider must confirm.
+    pub email: String,
+    /// The one entry of the server's admin, owner of the documents made before sign-in.
+    #[serde(default)]
+    pub admin: bool,
+    /// The storage quota of the entry; left out, the admin or the owner quota.
+    #[serde(default)]
+    pub quota_bytes: Option<u64>,
+}
+
+/// The providers of the configuration, by their key (change `owner-auth`, design D7).
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Providers {
+    pub google: Option<Provider>,
+    pub microsoft: Option<Provider>,
+}
+
+/// One OpenID Connect provider (change `owner-auth`, design D1).
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Provider {
+    pub issuer: String,
+    pub client_id: String,
+    pub client_secret: String,
+}
+
+/// An address as the whitelist compares it: trimmed, in lowercase (change `owner-auth`, D5).
+pub(crate) fn normalised(email: &str) -> String {
+    email.trim().to_lowercase()
+}
+
+/// True when `host` (without port) is `localhost` or a loopback address.
+pub(crate) fn loopback_host(host: &str) -> bool {
+    host == "localhost"
+        || host
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback())
+}
+
+/// The host of an address `scheme://host[:port][/path]` or `host:port`, brackets kept off.
+pub(crate) fn host_of(url: &str) -> &str {
+    let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
+    let authority = rest.split('/').next().unwrap_or(rest);
+    match authority.strip_prefix('[') {
+        Some(v6) => v6.split(']').next().unwrap_or(v6),
+        None => authority.split(':').next().unwrap_or(authority),
+    }
+}
+
 /// The example configuration file: every field with its default, documented.
 pub const EXAMPLE: &str = include_str!("../board-server.example.toml");
+
+impl Providers {
+    /// The configured providers with their key.
+    pub fn all(&self) -> impl Iterator<Item = (&'static str, &Provider)> {
+        [("google", &self.google), ("microsoft", &self.microsoft)]
+            .into_iter()
+            .filter_map(|(key, p)| p.as_ref().map(|p| (key, p)))
+    }
+}
 
 impl Config {
     /// Reads a configuration file (TOML).
     pub fn parse(text: &str) -> Result<Config, String> {
-        toml::from_str(text).map_err(|e| e.to_string())
+        let config: Config = toml::from_str(text).map_err(|e| e.to_string())?;
+        config.check()?;
+        Ok(config)
+    }
+
+    /// The checks of the sign-in fields (change `owner-auth`, design D7).
+    fn check(&self) -> Result<(), String> {
+        let mut seen = std::collections::HashSet::new();
+        for entry in &self.owners {
+            let email = normalised(&entry.email);
+            if !email.contains('@') {
+                return Err(format!("owners: the address {:?} has no @", entry.email));
+            }
+            if !seen.insert(email) {
+                return Err("owners: the same address twice".to_owned());
+            }
+        }
+        if self.trust_address_roles && !loopback_host(host_of(&self.listen)) {
+            return Err(
+                "trust_address_roles: trust_address_roles needs a loopback listen address"
+                    .to_owned(),
+            );
+        }
+        if self.providers.all().next().is_some() && self.public_url.is_none() {
+            return Err("public_url: required with a provider".to_owned());
+        }
+        if self.owners.iter().filter(|o| o.admin).count() > 1 {
+            return Err("owners: two admin entries (one `admin = true` at most)".to_owned());
+        }
+        for (key, provider) in self.providers.all() {
+            let secure = provider.issuer.starts_with("https://");
+            let local =
+                provider.issuer.starts_with("http://") && loopback_host(host_of(&provider.issuer));
+            if !secure && !local {
+                return Err(format!(
+                    "providers.{key}.issuer: issuer must use https (but on a loopback host)"
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    /// The storage quota of a whitelist entry: its own, else the admin or the owner quota.
+    pub fn entry_quota(&self, entry: &OwnerEntry) -> u64 {
+        entry.quota_bytes.unwrap_or(if entry.admin {
+            self.admin_quota_bytes
+        } else {
+            self.owner_quota_bytes
+        })
+    }
+
+    /// The storage quota of every whitelist entry, in the order of the file.
+    pub fn entry_quotas(&self) -> Vec<u64> {
+        self.owners.iter().map(|o| self.entry_quota(o)).collect()
     }
 }

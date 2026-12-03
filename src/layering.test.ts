@@ -171,3 +171,31 @@ describe('Layers between the page and the shell', () => {
 		expect(landing(join(SHELL, 'main.ts'), 'electron')).toBeNull()
 	})
 })
+
+/**
+ * The page reaches a server only through `src/app/collab/` (AGENTS.md, Layers; change
+ * `owner-auth`, design D8): no file outside it names an `/auth/` route of the server, and the
+ * screens of `src/app/account/` neither fetch nor open a socket.
+ */
+describe('The sign-in routes of the page', () => {
+	const files = sourceFiles(SRC)
+	const rel = (f: string) => relative(SRC, f).split('\\').join('/')
+
+	it('names the /auth/ routes in src/app/collab/ only', () => {
+		const offenders = files
+			.filter((f) => !rel(f).startsWith('app/collab/'))
+			.filter((f) => /['"`]\/auth\//.test(readFileSync(f, 'utf8')))
+			.map(rel)
+		expect(offenders).toEqual([])
+	})
+
+	it('keeps the account screens from the network', () => {
+		const offenders = files
+			.filter((f) => rel(f).startsWith('app/account/'))
+			.filter((f) =>
+				/\bfetch\s*\(|\bnew\s+WebSocket\b|\bXMLHttpRequest\b/.test(readFileSync(f, 'utf8')),
+			)
+			.map(rel)
+		expect(offenders).toEqual([])
+	})
+})

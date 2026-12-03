@@ -305,3 +305,60 @@ describe('The images of an online page', () => {
 		expect(gateway.discardAsset).toHaveBeenCalledWith(OTHER)
 	})
 })
+
+describe('A join refused for its owner ends the connection (change owner-auth, design D8)', () => {
+	beforeEach(() => {
+		vi.useFakeTimers()
+	})
+	afterEach(() => {
+		vi.useRealTimers()
+	})
+
+	it.each(['sign-in-required', 'not-owner'] as const)(
+		'ends on %s without reconnecting, and says so',
+		(code) => {
+			const transport = new FakeTransport()
+			const gateway = fakeGateway()
+			const client = new OnlineClient(
+				gateway as unknown as OnlineGateway,
+				'ws://host/board/a',
+				transport,
+			)
+			const changes = vi.fn()
+			client.onChange(changes)
+			const link = transport.last
+			link.isOpen = true
+			link.events.opened()
+			link.events.message(JSON.stringify({ t: 'error', code }))
+			link.lose()
+			vi.advanceTimersByTime(60_000)
+			expect(transport.links).toHaveLength(1)
+			expect(client.state()).toBe(code)
+			expect(changes).toHaveBeenCalled()
+		},
+	)
+
+	it('gives the account of the welcome of a signed-in owner', () => {
+		const transport = new FakeTransport()
+		const client = new OnlineClient(
+			fakeGateway() as unknown as OnlineGateway,
+			'ws://host/board/a',
+			transport,
+		)
+		expect(client.account()).toBeNull()
+		const link = transport.last
+		link.isOpen = true
+		link.events.message(
+			JSON.stringify({
+				t: 'welcome',
+				participant: 'u1',
+				seed: 'ab',
+				role: 'owner',
+				seq: 0,
+				document: { shapes: [], pages: [{ id: 'p1', name: 'p1', shapes: [] }] },
+				account: { name: 'Ada' },
+			}),
+		)
+		expect(client.account()).toEqual({ name: 'Ada' })
+	})
+})

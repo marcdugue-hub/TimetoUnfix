@@ -2,3 +2,5 @@
 # defaults of crates/board-server/board-server.example.toml, the data in .online-data/ (git-ignored).
 listen = "127.0.0.1:7171"
 data_dir = ".online-data"
+# Local development without a provider: the join address gives the roles (change owner-auth).
+trust_address_roles = true

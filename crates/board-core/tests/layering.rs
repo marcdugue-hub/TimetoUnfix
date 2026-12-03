@@ -10,8 +10,9 @@
 //! | `board-wasm`  | the other `board-*` crates and the binding tools                   |
 //! | `board-io`    | `board-core`, `board-file`, `board-model` (the glue of the shells)  |
 //! | `board-cli`   | `board-core`, `board-file`, `board-model`, `board-io`, `serde`, `serde_json` |
-//! | `board-server` | `board-model`, `board-file`, `axum`, `tokio`, `serde`, `serde_json`, `toml`, `rusqlite`, `zstd`, `tower-http`, `fs4`, `getrandom` (never `board-core`) |
+//! | `board-server` | `board-model`, `board-file`, `axum`, `tokio`, `serde`, `serde_json`, `toml`, `rusqlite`, `zstd`, `tower-http`, `fs4`, `getrandom`, `openidconnect`, `sha2`, `hmac`, `base64` (never `board-core`) |
 //! | `board-load`  | `tokio`, `tokio-tungstenite`, `futures-util`, `serde`, `serde_json`   |
+//! | `board-oidc-fake` | `axum`, `tokio`, `serde`, `serde_json`, `rsa`, `jsonwebtoken`, `base64`, `getrandom` (dev only, no crate of the workspace) |
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -89,6 +90,12 @@ const REQUIRED: &[(&str, &[&str])] = &[
             "fs4",
             // The upload keys of the images (change `online-images`, design D2).
             "getrandom",
+            // The sign-in of the owners (change `owner-auth`, design D1, D4, D5): OpenID Connect,
+            // the salted hash of the addresses and the hash of the session tokens.
+            "openidconnect",
+            "sha2",
+            "hmac",
+            "base64",
         ],
     ),
     // The headless load tool of the relay (collab-spike, design D9).
@@ -100,6 +107,21 @@ const REQUIRED: &[(&str, &[&str])] = &[
             "futures-util",
             "serde",
             "serde_json",
+        ],
+    ),
+    // The fake OpenID Connect provider of the tests (owner-auth, design D9): dev only, no crate
+    // of the workspace.
+    (
+        "board-oidc-fake",
+        &[
+            "axum",
+            "tokio",
+            "serde",
+            "serde_json",
+            "rsa",
+            "jsonwebtoken",
+            "base64",
+            "getrandom",
         ],
     ),
 ];
@@ -276,5 +298,26 @@ fn the_editor_and_the_binding_never_reach_the_server() {
     for name in ["board-server", "board-load"] {
         let manifest = crates_dir().join(name).join("Cargo.toml");
         assert!(manifest.exists(), "{} does not exist", manifest.display());
+    }
+}
+
+/// The fake provider of the tests (owner-auth, design D9) exists, and only tests use it: neither the
+/// editor, the binding nor the server (outside its dev-dependencies) depends on it.
+#[test]
+fn the_fake_provider_is_a_tool_of_the_tests_only() {
+    let manifest = crates_dir().join("board-oidc-fake").join("Cargo.toml");
+    assert!(manifest.exists(), "{} does not exist", manifest.display());
+    for name in [
+        "board-core",
+        "board-wasm",
+        "board-server",
+        "board-io",
+        "board-cli",
+    ] {
+        let names = dependencies(&read(&crates_dir().join(name).join("Cargo.toml")));
+        assert!(
+            !names.iter().any(|n| n == "board-oidc-fake"),
+            "{name} depends on `board-oidc-fake`"
+        );
     }
 }

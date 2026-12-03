@@ -9,6 +9,7 @@ members = [
     "crates/board-cli",
     "crates/board-server",
     "crates/board-load",
+    "crates/board-oidc-fake",
 ]
 
 [workspace.package]
@@ -27,3 +28,11 @@ all = { level = "deny", priority = -1 }
 opt-level = 3
 lto = true
 codegen-units = 1
+
+# The big-number arithmetic of the RSA keys the fake provider of the tests draws at start
+# (owner-auth, design D9): optimised in the dev profile too, so that the start stays short.
+[profile.dev.package.num-bigint-dig]
+opt-level = 3
+
+[profile.dev.package.rsa]
+opt-level = 3
