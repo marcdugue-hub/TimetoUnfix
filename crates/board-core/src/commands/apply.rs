@@ -386,10 +386,7 @@ impl Editor {
         let groups_changed = before.groups != self.doc.groups;
         let mut ops = Vec::new();
         if shapes_changed {
-            ops.push(Op::PageShapes {
-                before: before.shapes.clone(),
-                after: self.doc.shapes.clone(),
-            });
+            ops.extend(shape_steps(&before.shapes, &self.doc.shapes));
         }
         if groups_changed {
             ops.push(Op::Groups {
@@ -2370,4 +2367,61 @@ fn stored_text(text: &str, format: Option<TextFormat>) -> Option<String> {
         return Some(crate::richtext::write(&rich)).filter(|t| !t.is_empty());
     }
     crate::richtext::from_plain(text).map(|(text, _)| text)
+}
+
+/// The operations, one per shape, that turn the shapes `before` into the shapes `after` exactly
+/// (change `shape-patches`, design D5): a `Delete` for each shape gone, from the highest place of
+/// `before` down, so that each place is the one at its removal; a `Modify` for each shape changed;
+/// then, walking `after` from its first place on a simulated list of ids, a `Create` for a new
+/// shape and a `Reorder` for a shape out of place. Applied backward in reverse order they give back
+/// `before`; with shapes of other participants in between, they touch only these.
+fn shape_steps(before: &[Shape], after: &[Shape]) -> Vec<Op> {
+    let kept: BTreeSet<&ShapeId> = after.iter().map(|s| &s.id).collect();
+    let mut ops = Vec::new();
+    for (index, shape) in before.iter().enumerate().rev() {
+        if !kept.contains(&shape.id) {
+            ops.push(Op::Delete {
+                shape: shape.clone(),
+                index,
+            });
+        }
+    }
+    let old: BTreeMap<&ShapeId, &Shape> = before.iter().map(|s| (&s.id, s)).collect();
+    for shape in after {
+        if let Some(b) = old.get(&shape.id)
+            && **b != *shape
+        {
+            ops.push(Op::Modify {
+                before: (*b).clone(),
+                after: shape.clone(),
+            });
+        }
+    }
+    let mut list: Vec<&ShapeId> = before
+        .iter()
+        .map(|s| &s.id)
+        .filter(|id| kept.contains(id))
+        .collect();
+    for (to, shape) in after.iter().enumerate() {
+        match list.iter().position(|id| **id == shape.id) {
+            None => {
+                ops.push(Op::Create {
+                    shape: shape.clone(),
+                    index: to,
+                });
+                list.insert(to, &shape.id);
+            }
+            Some(from) if from != to => {
+                ops.push(Op::Reorder {
+                    id: shape.id.clone(),
+                    from,
+                    to,
+                });
+                let id = list.remove(from);
+                list.insert(to, id);
+            }
+            Some(_) => {}
+        }
+    }
+    ops
 }

@@ -21,6 +21,7 @@ import type {
 	OpenCode,
 	OpenResult,
 	PageInfo,
+	Patch,
 	PlaceLayout,
 	Shape,
 	ShapeDef,
@@ -509,6 +510,8 @@ let coreReady: Promise<unknown> | undefined
  */
 export class BoardGateway {
 	private readonly log: Input[] = []
+	/** The patches of the deltas since the last seed or `clearLog` (change `shape-patches`, D8). */
+	private readonly patchLog: Patch[] = []
 	/** The outcome of the last command the core answered (change `agent-commands`, design D14). */
 	private commandOutcome: CommandOutcome | undefined
 	private listeners = new Set<(state: UiState) => void>()
@@ -656,6 +659,7 @@ export class BoardGateway {
 		const t0 = timed ? performance.now() : 0
 		const delta = this.board.handle(input)
 		if (delta.command) this.commandOutcome = delta.command
+		if (delta.patch) this.patchLog.push(delta.patch)
 		const t1 = timed ? performance.now() : 0
 		this.scene.apply(delta)
 		this.syncEditor(delta)
@@ -739,6 +743,7 @@ export class BoardGateway {
 
 	seed(doc: Document): void {
 		this.log.length = 0
+		this.patchLog.length = 0
 		this.pressed = false
 		this.imageUrls.clear()
 		const delta = this.board.seed(doc)
@@ -3269,6 +3274,17 @@ export class BoardGateway {
 
 	clearLog(): void {
 		this.log.length = 0
+		this.patchLog.length = 0
+	}
+
+	/** The patches of the deltas since the last seed or `clearLog`, in order (design D8). */
+	patches(): Patch[] {
+		return structuredClone(this.patchLog)
+	}
+
+	/** Applies a remote patch numbered `seq` as a recorded input (design D6, D8). */
+	applyPatch(patch: Patch, seq: number): void {
+		this.send({ type: 'remotePatch', patch, seq, t: performance.now() })
 	}
 
 	replay(log: Input[]): void {

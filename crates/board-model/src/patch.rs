@@ -1,0 +1,107 @@
+//! The exchange format of the online mode (change `shape-patches`, design D1, D2): a patch is the
+//! list of the per-shape and per-page operations of one recorded step, with the author seed of the
+//! session and the base version it was made on. Data only: producing and applying a patch are rules
+//! of `board-core`.
+
+use serde::{Deserialize, Serialize};
+#[cfg(feature = "ts")]
+use tsify::Tsify;
+
+use crate::{DocumentColor, Group, GroupId, Page, PageId, Settings, Shape, ShapeId};
+
+/// The version of the wire format this crate writes and reads (design D2).
+pub const PATCH_VERSION: u32 = 1;
+
+/// One patch: the version of the format, the author seed of the session that made it (absent
+/// without a seed), the base version (the sequence number of the last remote patch the session
+/// applied, 0 when none) and the operations, in the order they apply.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct Patch {
+    pub v: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub author: Option<String>,
+    pub base: u64,
+    pub ops: Vec<PatchOp>,
+}
+
+/// The properties of the document and its language, as one `properties` operation holds them: the
+/// whole state after the change (design D2).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentState {
+    pub title: Option<String>,
+    pub author: Option<String>,
+    pub description: Option<String>,
+    pub language: Option<String>,
+}
+
+/// One operation of a patch, tagged by `op` (design D2). A shape operation names its page; a
+/// `put` holds the whole shape after the change.
+// The shape and the page are held by value: a patch is a short list of them.
+#[allow(clippy::large_enum_variant)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(tag = "op", rename_all = "camelCase")]
+pub enum PatchOp {
+    /// A shape of `page` as it is after the change; `index` is its place in the paint order, for a
+    /// shape the step created or restored.
+    #[serde(rename_all = "camelCase")]
+    Put {
+        page: PageId,
+        shape: Shape,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        index: Option<usize>,
+    },
+    /// A shape removed from `page`.
+    #[serde(rename_all = "camelCase")]
+    Delete { page: PageId, id: ShapeId },
+    /// A shape of `page` that takes the place `index` in the paint order.
+    #[serde(rename_all = "camelCase")]
+    Order {
+        page: PageId,
+        id: ShapeId,
+        index: usize,
+    },
+    /// A group of `page` as it is after the change.
+    #[serde(rename_all = "camelCase")]
+    Group { page: PageId, group: Group },
+    /// A group removed from `page`.
+    #[serde(rename_all = "camelCase")]
+    Ungroup { page: PageId, id: GroupId },
+    /// A page inserted at `index` with its shapes and groups.
+    #[serde(rename_all = "camelCase")]
+    PageCreate { page: Page, index: usize },
+    /// A page removed.
+    #[serde(rename_all = "camelCase")]
+    PageDelete { id: PageId },
+    /// The name of a page.
+    #[serde(rename_all = "camelCase")]
+    PageRename { id: PageId, name: String },
+    /// A page that takes the place `index` in the list.
+    #[serde(rename_all = "camelCase")]
+    PageMove { id: PageId, index: usize },
+    /// The background of a page: its colour (none for the default) and the slot it follows.
+    #[serde(rename_all = "camelCase")]
+    PageBackground {
+        id: PageId,
+        color: Option<String>,
+        slot: Option<u8>,
+    },
+    /// The sequence of the slides.
+    #[serde(rename_all = "camelCase")]
+    Slides { ids: Vec<ShapeId> },
+    /// The document colours.
+    #[serde(rename_all = "camelCase")]
+    DocumentColors { colors: Vec<DocumentColor> },
+    /// The settings of the document.
+    #[serde(rename_all = "camelCase")]
+    Settings { settings: Settings },
+    /// The properties of the document and its language.
+    #[serde(rename_all = "camelCase")]
+    Properties { properties: DocumentState },
+}

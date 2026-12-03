@@ -3,7 +3,8 @@
 
 mod common;
 
-use board_core::{Editor, Shape};
+use board_core::{Delta, Editor, Input, Patch, PatchOp, Shape};
+use board_model::PageId;
 use common::commands::apply;
 use common::*;
 
@@ -429,4 +430,90 @@ fn a_document_command_is_one_undo_step() {
     assert_eq!(d.document_colors, before.document_colors);
     assert_eq!(get(&e, "R").stroke.as_deref(), Some("#336699"));
     assert_eq!(current(&e), "page-0", "the current page is unchanged");
+}
+
+// ------------------------------------------------------------------ change `shape-patches`
+
+/// Applies a command the core takes and returns the whole delta, its patch included.
+fn command_ok(e: &mut Editor, json: &str) -> Delta {
+    let delta = command_delta(e, json);
+    assert!(
+        delta.command.as_ref().is_some_and(|o| o.ok),
+        "{:?}",
+        delta.command
+    );
+    delta
+}
+
+/// Four Post-its in a row, in paint order.
+fn notes(n: usize) -> Vec<Shape> {
+    (0..n)
+        .map(|i| {
+            let x = 100.0 + 300.0 * i as f64;
+            shape(&format!("N{i}"), "postIt", None, (x, 100.0, 200.0, 200.0))
+        })
+        .collect()
+}
+
+/// The step of a command is recorded shape by shape › The patch of a command names only the shapes it changed
+#[test]
+fn shape_by_shape_the_patch_of_a_command_names_only_the_shapes_it_changed() {
+    let mut e = editor(notes(3));
+    let delta = command_ok(
+        &mut e,
+        r#"{"op":"move","target":"N1","by":{"dx":0,"dy":500}}"#,
+    );
+    let patch = delta.patch.expect("the command gives a patch");
+    match patch.ops.as_slice() {
+        [PatchOp::Put { page, shape, index }] => {
+            assert_eq!(page.0, "page-0");
+            assert_eq!(shape, get(&e, "N1"));
+            assert_eq!((shape.x, shape.y), (400.0, 600.0));
+            assert_eq!(index, &None);
+        }
+        ops => panic!("expected one put of N1, got {ops:?}"),
+    }
+}
+
+/// The step of a command is recorded shape by shape › Undo of a command keeps a shape another participant created
+#[test]
+fn shape_by_shape_undo_of_a_command_keeps_a_shape_another_participant_created() {
+    let mut e = editor(Vec::new());
+    let o = apply(&mut e, SUBTREE);
+    assert!(o.ok, "{o:?}");
+    assert!(kinds(&e).contains(&"base".to_owned()), "{:?}", kinds(&e));
+    let remote = shape("postIt-cd-0", "postIt", None, (2000.0, 100.0, 200.0, 200.0));
+    e.handle(Input::RemotePatch {
+        patch: Patch {
+            v: 1,
+            author: Some("cd".to_owned()),
+            base: 0,
+            ops: vec![PatchOp::Put {
+                page: PageId::new("page-0"),
+                shape: remote,
+                index: None,
+            }],
+        },
+        seq: 1,
+        t: 0.0,
+    });
+    undo(&mut e);
+    assert_eq!(ids(&e), ["postIt-cd-0"]);
+}
+
+/// The step of a command is recorded shape by shape › Undo and redo of a command give back the paint order
+#[test]
+fn shape_by_shape_undo_and_redo_of_a_command_give_back_the_paint_order() {
+    let mut e = editor(notes(4));
+    let first = layout(&e);
+    command_ok(&mut e, r#"{"op":"delete","target":"N1"}"#);
+    command_ok(&mut e, r#"{"op":"arrange","target":"N0","to":"front"}"#);
+    let after = layout(&e);
+    assert_eq!(ids(&e), ["N2", "N3", "N0"]);
+    undo(&mut e);
+    undo(&mut e);
+    assert_eq!(layout(&e), first);
+    redo(&mut e);
+    redo(&mut e);
+    assert_eq!(layout(&e), after);
 }

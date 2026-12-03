@@ -1,11 +1,106 @@
 //! The shapes another participant of an online board changed (collab-spike, design D5): applied as
 //! the sender wrote them, with no rule and no history entry.
 
-use board_model::{Shape, ShapeId};
+use board_model::{PATCH_VERSION, Patch, PatchOp, Shape, ShapeId};
 
-use super::Editor;
+use super::{Editor, Gesture};
+
+/// The shape a remote operation names, for the deferral of design D7.
+fn shape_of(op: &PatchOp) -> Option<&ShapeId> {
+    match op {
+        PatchOp::Put { shape, .. } => Some(&shape.id),
+        PatchOp::Delete { id, .. } | PatchOp::Order { id, .. } => Some(id),
+        _ => None,
+    }
+}
 
 impl Editor {
+    /// True while a gesture runs or a text is open: what holds shapes (design D7). A canceled
+    /// gesture holds nothing: its shapes are back where they were.
+    pub(super) fn busy(&self) -> bool {
+        !matches!(self.gesture, Gesture::Idle | Gesture::Canceled) || self.editing.is_some()
+    }
+
+    /// After each input (design D7): while busy, the shapes the input changed join the held ones
+    /// (a remote patch adds none); once the gesture has ended, each operation kept aside is dropped
+    /// when the step the gesture recorded touched its shape, and applied otherwise.
+    pub(super) fn follow_gesture(&mut self, remote: bool) {
+        if self.busy() {
+            if !remote {
+                self.held.extend(self.dirty.iter().cloned());
+            }
+            return;
+        }
+        self.held.clear();
+        if self.deferred.is_empty() {
+            return;
+        }
+        let written = self.history.pending_shapes();
+        for op in std::mem::take(&mut self.deferred) {
+            if shape_of(&op).is_some_and(|id| written.contains(id)) {
+                continue;
+            }
+            self.remote_op(&op);
+        }
+        let doc = &self.doc;
+        self.selection.retain(|id| doc.find(id).is_some());
+    }
+
+    /// True when a remote operation must wait for the end of the gesture (design D7): it names a
+    /// shape the gesture holds, or deletes the current page.
+    fn waits(&self, op: &PatchOp) -> bool {
+        if !self.busy() {
+            return false;
+        }
+        if let PatchOp::PageDelete { id } = op {
+            return self.page_index(&id.0) == Some(self.doc.current_page);
+        }
+        shape_of(op).is_some_and(|id| {
+            self.held.contains(id)
+                || self.selection.contains(id)
+                || self.editing.as_ref() == Some(id)
+                || self.dirty.contains(id)
+        })
+    }
+
+    /// Applies a remote patch numbered `seq` (change `shape-patches`, design D6): a patch of another
+    /// version is ignored whole; otherwise the session takes `seq` as its base version and each
+    /// operation applies as written, with no rule and no history entry. The current page's shapes
+    /// it touched are redrawn, and a deleted shape leaves the selection.
+    pub(super) fn remote_patch(&mut self, patch: &Patch, seq: u64) {
+        if patch.v != PATCH_VERSION {
+            return;
+        }
+        self.base = seq;
+        for op in &patch.ops {
+            if self.waits(op) {
+                self.deferred.push(op.clone());
+            } else {
+                self.remote_op(op);
+            }
+        }
+        let doc = &self.doc;
+        self.selection.retain(|id| doc.find(id).is_some());
+    }
+
+    /// One operation of a remote patch.
+    fn remote_op(&mut self, op: &PatchOp) {
+        // A deletion of the current page leaves it for the page a deletion from the list would
+        // show (design D6); the only page is never deleted.
+        if let PatchOp::PageDelete { id } = op
+            && let Some(index) = self.page_index(&id.0)
+            && index == self.doc.current_page
+        {
+            if self.doc.pages.len() > 1 {
+                self.remove_page(index);
+            }
+            return;
+        }
+        let effect = crate::patch::apply_op(&mut self.doc, op);
+        self.dirty.extend(effect.touched);
+        self.order_dirty |= effect.order;
+    }
+
     /// Replaces or inserts each record of `put` on the current page (a new id on top of the paint
     /// order) and removes each id of `delete`, from the page and from the selection. Records nothing:
     /// Undo only touches the gestures of this session's user.

@@ -83,13 +83,6 @@ pub enum Op {
         before: PageBackground,
         after: PageBackground,
     },
-    /// The whole list of shapes of the current page changed from `before` to `after`, in paint
-    /// order (change `agent-commands`, design D3): the step of a command, which undo and redo give
-    /// back as a whole, ids, parents and paint order included, with no rule applied again.
-    PageShapes {
-        before: Vec<Shape>,
-        after: Vec<Shape>,
-    },
 }
 
 /// The background of a page as an operation holds it: its color, none for the default, and the
@@ -123,7 +116,6 @@ impl Op {
             | Op::DocumentSettings { .. }
             | Op::PageShape { .. }
             | Op::PageBackground { .. }
-            | Op::PageShapes { .. }
             | Op::PageCreate { .. }
             | Op::PageDelete { .. }
             | Op::PageRename { .. }
@@ -210,9 +202,6 @@ impl Op {
                     page.background.clone_from(&state.color);
                     page.background_ref = state.slot;
                 }
-            }
-            (Op::PageShapes { before, after }, forward) => {
-                doc.shapes = if forward { after } else { before }.clone();
             }
             // The operations on the pages need the session (the current page, the views): the
             // editor applies them (`editor_pages.rs`).
@@ -325,10 +314,6 @@ impl Entry {
                 Op::PageShape { page, after, .. } if Some(page) == current.as_ref() => {
                     vec![after.id.clone()]
                 }
-                // Every shape of the two lists of a command is redrawn or removed.
-                Op::PageShapes { before, after } => {
-                    before.iter().chain(after).map(|s| s.id.clone()).collect()
-                }
                 op => op.id().cloned().into_iter().collect(),
             })
             .collect()
@@ -342,6 +327,16 @@ impl Entry {
 struct Stamped {
     entry: Entry,
     page: Option<PageId>,
+}
+
+/// One operation the history applied, in the direction it was applied, with the page of its entry
+/// (the current page for an entry that belongs to none): what a patch is built from (change
+/// `shape-patches`, design D3).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Applied {
+    pub op: Op,
+    pub forward: bool,
+    pub page: Option<PageId>,
 }
 
 #[derive(Debug, Default)]
@@ -358,6 +353,8 @@ pub struct History {
     /// `presentation-sequence`).
     recorded: u64,
     travels: u64,
+    /// What the history applied since the last drain, in order (design D3).
+    outbox: Vec<Applied>,
 }
 
 impl History {
@@ -412,9 +409,42 @@ impl History {
         if self.saved > self.undos.len() {
             self.saved = usize::MAX;
         }
+        self.send(&entry, true, page.clone());
         self.undos.push(Stamped { entry, page });
         self.redos.clear();
         self.recorded += 1;
+    }
+
+    /// Adds the operations of an entry applied in one direction to the outbox (design D3): in the
+    /// order they were applied, backward in reverse.
+    fn send(&mut self, entry: &Entry, forward: bool, page: Option<PageId>) {
+        let page = page.or_else(|| self.page.clone());
+        let ops: Vec<&Op> = if forward {
+            entry.ops.iter().collect()
+        } else {
+            entry.ops.iter().rev().collect()
+        };
+        self.outbox.extend(ops.into_iter().map(|op| Applied {
+            op: op.clone(),
+            forward,
+            page: page.clone(),
+        }));
+    }
+
+    /// The ids of the shapes the operations applied since the last drain touched (design D7).
+    pub fn pending_shapes(&self) -> Vec<ShapeId> {
+        self.outbox
+            .iter()
+            .filter_map(|a| match &a.op {
+                Op::PageShape { after, .. } => Some(after.id.clone()),
+                op => op.id().cloned(),
+            })
+            .collect()
+    }
+
+    /// Takes what the history applied since the last drain (design D3).
+    pub fn drain_outbox(&mut self) -> Vec<Applied> {
+        std::mem::take(&mut self.outbox)
     }
 
     /// Adds the change of the sequence of the slides that an input made beside the entry it
@@ -425,6 +455,12 @@ impl History {
         let Some(last) = self.undos.last_mut() else {
             return;
         };
+        let page = last.page.clone().or_else(|| self.page.clone());
+        self.outbox.push(Applied {
+            op: op.clone(),
+            forward: true,
+            page,
+        });
         if let Op::Slides { after: new, .. } = &op
             && let Some(Op::Slides { after, .. }) = last
                 .entry
@@ -458,6 +494,7 @@ impl History {
     pub fn undo(&mut self, doc: &mut Document) -> Option<Vec<ShapeId>> {
         let stamped = self.undos.pop()?;
         let ids = stamped.entry.apply(doc, false);
+        self.send(&stamped.entry, false, stamped.page.clone());
         self.redos.push(stamped);
         self.travels += 1;
         Some(ids)
@@ -466,6 +503,7 @@ impl History {
     pub fn redo(&mut self, doc: &mut Document) -> Option<Vec<ShapeId>> {
         let stamped = self.redos.pop()?;
         let ids = stamped.entry.apply(doc, true);
+        self.send(&stamped.entry, true, stamped.page.clone());
         self.undos.push(stamped);
         self.travels += 1;
         Some(ids)
@@ -520,6 +558,7 @@ impl History {
     pub fn clear(&mut self) {
         self.undos.clear();
         self.redos.clear();
+        self.outbox.clear();
         // A seed and an open start a fresh session, which equals a just-opened file.
         self.saved = 0;
     }

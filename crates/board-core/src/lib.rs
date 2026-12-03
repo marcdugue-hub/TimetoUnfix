@@ -25,6 +25,7 @@ pub mod legend;
 pub mod markdown;
 pub mod membership;
 pub mod pages;
+pub mod patch;
 pub mod placement;
 pub mod resize;
 pub mod richtext;
@@ -36,8 +37,8 @@ pub mod textbox;
 pub use board_model::{
     Anchor, AssetRef, Avatar, ColorRefs, Connector, Definitions, Document, DocumentColor,
     DocumentProperties, End, ExportFormat, ExportSettings, Fragment, FrameRatio, Group, GroupId,
-    Head, HitArea, KindId, Primitive, Role, Route, Settings, Shape, ShapeDef, ShapeId, TextBox,
-    definition,
+    Head, HitArea, KindId, Patch, PatchOp, Primitive, Role, Route, Settings, Shape, ShapeDef,
+    ShapeId, TextBox, definition,
 };
 pub use delta::{
     Brush, Camera, Composition, ConnectionHandle, Delta, GroupOutline, Outline, PageInfo, SlideInfo,

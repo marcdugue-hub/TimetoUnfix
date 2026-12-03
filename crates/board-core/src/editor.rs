@@ -239,6 +239,14 @@ pub struct Editor {
     /// The author seed of the ids this session issues, given by the host (change
     /// `author-scoped-ids`, design D1). Session state: never a record, never an undo step.
     author_seed: Option<String>,
+    /// The sequence number of the last remote patch the session applied, 0 when none: the base
+    /// version of the patches it makes (change `shape-patches`, design D2). Session state.
+    base: u64,
+    /// While a gesture runs or a text is open, the shapes it holds so far, and the remote
+    /// operations on held shapes kept aside until it ends (change `shape-patches`, design D7).
+    /// Session state.
+    held: BTreeSet<ShapeId>,
+    deferred: Vec<board_model::PatchOp>,
     history: History,
     selection: Vec<ShapeId>,
     camera: Camera,
@@ -496,6 +504,8 @@ impl Editor {
         self.slides_committed = self.doc.presentation.clone();
         self.assets = assets;
         self.history.clear();
+        self.held.clear();
+        self.deferred.clear();
         self.slides_seen = (self.history.recorded(), self.history.travels());
         self.style_preview = None;
         self.saved = self.snapshot_saved();
@@ -622,6 +632,15 @@ impl Editor {
         {
             return self.take_delta();
         }
+        // The document-level state before the input, compared after it (change `shape-patches`,
+        // design D4). A pointer move and the wheel cannot change it.
+        let remote = matches!(input, Input::RemotePatch { .. });
+        // A remote patch gives no patch of its own (design D6).
+        let level = (!matches!(
+            input,
+            Input::PointerMove { .. } | Input::Wheel { .. } | Input::RemotePatch { .. }
+        ))
+        .then(|| crate::patch::level(&self.doc));
         // The memory of the last paste survives a paste and the two measurements the page answers
         // with; another input that changed the document drops it (design D4).
         let keeps_repeat = matches!(
@@ -814,15 +833,38 @@ impl Editor {
             Input::TextFitted { heights, .. } => self.text_fitted(&heights),
             Input::RemoteShapes { put, delete, .. } => self.remote_shapes(put, &delete),
             Input::SetAuthorSeed { seed, .. } => self.set_author_seed(seed),
+            Input::RemotePatch { patch, seq, .. } => self.remote_patch(&patch, seq),
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
-        let delta = self.take_delta();
+        self.follow_gesture(remote);
+        let mut delta = self.take_delta();
+        if let Some(level) = level {
+            self.add_level_ops(&mut delta, &level);
+        }
         if !keeps_repeat
             && (!delta.changed.is_empty() || !delta.removed.is_empty() || delta.order.is_some())
         {
             self.paste_repeat = None;
         }
         delta
+    }
+
+    /// Adds to the patch of a delta the document-level state the input changed (design D4).
+    fn add_level_ops(&self, delta: &mut Delta, before: &crate::patch::Level) {
+        let ops = crate::patch::level_ops(before, &self.doc);
+        if ops.is_empty() {
+            return;
+        }
+        delta
+            .patch
+            .get_or_insert_with(|| board_model::Patch {
+                v: board_model::PATCH_VERSION,
+                author: self.author_seed.clone(),
+                base: self.base,
+                ops: Vec::new(),
+            })
+            .ops
+            .extend(ops);
     }
 
     /// Takes the author seed given by the host, or clears it with `None`; a seed that breaks the
@@ -1015,6 +1057,16 @@ impl Editor {
             Gesture::Resizing(r) => (r.guides.clone(), r.size_guides.clone()),
             _ => (Vec::new(), Vec::new()),
         };
+        // The patch of what the history applied during this input (change `shape-patches`,
+        // design D3), read from the document as it is now.
+        let applied = self.history.drain_outbox();
+        let ops = crate::patch::build(&self.doc, &applied);
+        let patch = (!ops.is_empty()).then(|| board_model::Patch {
+            v: board_model::PATCH_VERSION,
+            author: self.author_seed.clone(),
+            base: self.base,
+            ops,
+        });
         Delta {
             reset,
             modified: self.modified(),
@@ -1069,6 +1121,7 @@ impl Editor {
             text_sizes: self.doc.settings.text_sizes,
             command: self.command_outcome.take(),
             fit: self.take_fit(),
+            patch,
         }
     }
 
