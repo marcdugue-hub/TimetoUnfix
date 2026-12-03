@@ -899,10 +899,12 @@ fn rebuilds_each_parity_session_rebuilds_its_document_natively() {
     }
 }
 
-/// The content of a document held as data, as `content` reads the editor's.
-fn content_of(d: &board_model::Document) -> Content {
+/// The content of a folded document held as data (every page holds its own content), as `content`
+/// reads the editor's. Its pages are read as they are: `pages_view` would put the empty working
+/// list of the top level in place of the first page's content.
+fn folded_content(d: &board_model::Document) -> Content {
     Content {
-        pages: d.pages_view(),
+        pages: d.pages.clone(),
         slides: d.presentation.clone(),
         colors: d.document_colors.clone(),
         settings: d.settings.clone(),
@@ -933,10 +935,15 @@ fn without_the_editor_each_parity_session_rebuilds_its_document_without_the_edit
         for patch in &patches {
             board_model::patch::apply(&mut held, patch);
         }
-        assert_eq!(content_of(&held), content(&a), "{}: content", f.name);
+        assert_eq!(folded_content(&held), content(&a), "{}: content", f.name);
         let unfolded = board_model::patch::unfold(held);
         assert_eq!(unfolded.current_page, 0, "{}: the first page", f.name);
-        assert_eq!(content_of(&unfolded), content(&a), "{}: unfolded", f.name);
+        assert_eq!(
+            unfolded.pages_view(),
+            content(&a).pages,
+            "{}: unfolded",
+            f.name
+        );
     }
 }
 
