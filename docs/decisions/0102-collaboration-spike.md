@@ -1,6 +1,6 @@
 # 0102 - Collaboration spike: per-shape relay measured, go
 
-**Status**: Proposed: **go** (change `collab-spike`, 2026-12-02). Waiting for the owner's checkpoint (task 13.4): if the owner says no go, the batch stops and the owner decides.
+**Status**: Accepted: **go** (change `collab-spike`, 2026-12-02; the owner's checkpoint on 2026-12-03: go, "excellent results").
 
 ## Context
 
