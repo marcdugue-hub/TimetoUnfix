@@ -577,6 +577,11 @@ impl History {
             stack.pop();
             dropped = true;
         }
+        // The dropped entry left its effect in the document: no depth is the saved state any more
+        // (design D3).
+        if dropped {
+            self.saved = usize::MAX;
+        }
         dropped
     }
 
