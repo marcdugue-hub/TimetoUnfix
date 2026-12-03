@@ -190,9 +190,29 @@ async fn client(hub: &Hub, kind: Kind) -> Result<(OidcClient, String), Outcome> 
 }
 
 /// The return path of a sign-in (design D3): a path of the server's own origin, else `/`.
+///
+/// The value is checked as given and once more decoded (a browser may decode it again): it starts
+/// with a single `/` and holds no control character and no backslash. It is then resolved by a URL
+/// parser against a fixed base, and only its path and query are kept when the origin is unchanged.
 fn own_path(back: String) -> String {
-    let own = back.starts_with('/') && !back.starts_with("//") && !back.starts_with("/\\");
-    if own { back } else { "/".to_owned() }
+    let plain = |text: &str| {
+        text.starts_with('/')
+            && !text.starts_with("//")
+            && !text.chars().any(|c| c.is_control() || c == '\\')
+    };
+    if !plain(&back) || !plain(&decode(&back)) {
+        return "/".to_owned();
+    }
+    let Ok(base) = openidconnect::url::Url::parse("http://own.invalid/") else {
+        return "/".to_owned();
+    };
+    match base.join(&back) {
+        Ok(url) if url.origin() == base.origin() => match url.query() {
+            Some(query) => format!("{}?{query}", url.path()),
+            None => url.path().to_owned(),
+        },
+        _ => "/".to_owned(),
+    }
 }
 
 /// The value of `name` in a query string, percent-decoded.
