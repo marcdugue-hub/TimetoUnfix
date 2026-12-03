@@ -129,3 +129,87 @@ async fn roles_an_owner_creates_a_page_and_changes_a_setting() {
     assert_eq!(board.pages.len(), 2);
     assert_eq!(board.settings, grid_on());
 }
+
+/// A Post-it of the first page at `x`, locked or not.
+fn post_it_locked(locked: bool, x: f64) -> board_model::Shape {
+    board_model::Shape {
+        locked,
+        ..post_it("s1", x)
+    }
+}
+
+/// An owner and a guest of the first page on "a", the owner having put the Post-it "s1" locked or
+/// not; the guest's welcome is read.
+async fn owner_guest_and_post_it(locked: bool) -> (std::net::SocketAddr, Socket, Socket) {
+    let addr = start(config()).await;
+    let mut owner = joined_with(addr, "a", "").await;
+    apply(
+        &mut owner,
+        vec![put_on(&first_page(), post_it_locked(locked, 0.0))],
+    )
+    .await;
+    let guest = joined_with(addr, "a", "role=guest&pages=page-0").await;
+    (addr, owner, guest)
+}
+
+/// Locked elements and locks are the owner's › A guest's move of a locked shape is refused
+#[tokio::test]
+async fn locked_a_guests_move_of_a_locked_shape_is_refused() {
+    let (_, mut owner, mut guest) = owner_guest_and_post_it(true).await;
+    send_patch(
+        &mut guest,
+        vec![put_on(&first_page(), post_it_locked(true, 300.0))],
+    )
+    .await;
+    let board = refused_with(&mut guest, "forbidden").await;
+    assert_eq!(board.shapes, [post_it_locked(true, 0.0)]);
+    assert!(silent(&mut owner).await, "the guest's move was relayed");
+}
+
+/// Locked elements and locks are the owner's › A guest's delete of a locked shape is refused
+#[tokio::test]
+async fn locked_a_guests_delete_of_a_locked_shape_is_refused() {
+    let (_, mut owner, mut guest) = owner_guest_and_post_it(true).await;
+    send_patch(
+        &mut guest,
+        vec![PatchOp::Delete {
+            page: first_page(),
+            id: board_model::ShapeId::new("s1"),
+        }],
+    )
+    .await;
+    let board = refused_with(&mut guest, "forbidden").await;
+    assert_eq!(board.shapes, [post_it_locked(true, 0.0)]);
+    assert!(silent(&mut owner).await, "the guest's delete was relayed");
+}
+
+/// Locked elements and locks are the owner's › A guest's lock is refused
+#[tokio::test]
+async fn locked_a_guests_lock_is_refused() {
+    let (_, mut owner, mut guest) = owner_guest_and_post_it(false).await;
+    send_patch(
+        &mut guest,
+        vec![put_on(&first_page(), post_it_locked(true, 0.0))],
+    )
+    .await;
+    let board = refused_with(&mut guest, "forbidden").await;
+    assert_eq!(board.shapes, [post_it_locked(false, 0.0)]);
+    assert!(silent(&mut owner).await, "the guest's lock was relayed");
+}
+
+/// Locked elements and locks are the owner's › An owner unlocks a locked shape
+#[tokio::test]
+async fn locked_an_owner_unlocks_a_locked_shape() {
+    let (addr, mut owner, mut guest) = owner_guest_and_post_it(true).await;
+    send_patch(
+        &mut owner,
+        vec![put_on(&first_page(), post_it_locked(false, 0.0))],
+    )
+    .await;
+    assert_eq!(recv_patch(&mut owner).await["seq"], 2);
+    assert_eq!(recv_patch(&mut guest).await["seq"], 2);
+    assert_eq!(
+        board_of(addr, "a").await.shapes,
+        [post_it_locked(false, 0.0)]
+    );
+}
