@@ -23,6 +23,28 @@ export async function applyPatch(page: Page, patch: Patch, seq: number): Promise
 }
 
 /**
+ * Two pages of the app on one board: each hands the patches it made since the last hand-off to the
+ * other, numbered in one sequence, as a server would relay them (changes `shape-patches`,
+ * `author-undo`).
+ */
+export function relay(a: Page, b: Page) {
+	const handed = new Map<Page, number>([
+		[a, 0],
+		[b, 0],
+	])
+	let seq = 0
+	return async (from: Page): Promise<void> => {
+		const to = from === a ? b : a
+		const all = await patches(from)
+		for (const patch of all.slice(handed.get(from) ?? 0)) {
+			seq += 1
+			await applyPatch(to, patch, seq)
+		}
+		handed.set(from, all.length)
+	}
+}
+
+/**
  * The content of a document (design D8), as the native round trip folds it: the pages in order
  * with their names, backgrounds, shapes in paint order and groups, the working lists of the current
  * page folded into its entry; the slides, the document colours, the settings, the description and
