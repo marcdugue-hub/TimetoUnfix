@@ -1,0 +1,263 @@
+# Spec Delta
+
+## Purpose
+
+An owner shares an online document with workshop participants through a guest link (edit) or a reader link (view only), each on pages chosen one by one; participants join without an account, and the server enforces what each link may see and change.
+
+## ADDED Requirements
+
+### Requirement: A document has one guest link and one reader link
+
+The server SHALL keep, per document, at most one guest link and one reader link, each with a token of 32 random bytes in base64url and a non-empty list of shared pages of that document. Only a signed-in owner of the document SHALL read or set them; a request without such a session, without its CSRF token, or from another origin SHALL get the status 403 and the code `forbidden`, changing nothing.
+
+#### Scenario: An owner creates a guest link
+- **GIVEN** an owner A signed in, and a board "a" created by A holding the pages "Today" and "Target"
+- **WHEN** A sets the guest link of "a" to share "Today"
+- **THEN** it receives the status 200, a token of 43 base64url characters and the pages ["Today"], and reading the links of "a" gives that token for the guest link and no reader link
+
+#### Scenario: Changing the pages keeps the token
+- **GIVEN** an owner A and the guest link of its board "a" sharing "Today"
+- **WHEN** A sets the guest link of "a" to share "Today" and "Target"
+- **THEN** the guest link keeps its token and shares both pages
+
+#### Scenario: The guest link and the reader link have different tokens
+- **GIVEN** an owner A and its board "a"
+- **WHEN** A sets the guest link and the reader link of "a"
+- **THEN** the two tokens differ
+
+#### Scenario: A link survives a restart of the server
+- **GIVEN** an owner A and the guest link of its board "a" sharing "Today"
+- **WHEN** the server stops and starts again on the same data directory, and a client joins "a" with the token of that link and a name
+- **THEN** its welcome gives it the role guest and the page "Today"
+
+#### Scenario: Another owner cannot read the links
+- **GIVEN** two whitelisted owners A and B, both signed in, and the guest link of a board "a" created by A
+- **WHEN** B reads the links of "a"
+- **THEN** it receives the status 403 and the code `forbidden`, and no token
+
+#### Scenario: A visitor without a session cannot set a link
+- **WHEN** a client without a session sets the guest link of a board "a"
+- **THEN** it receives the status 403 and the code `forbidden`, and "a" has no link
+
+#### Scenario: A link change without the CSRF token is refused
+- **GIVEN** an owner A signed in, and its board "a"
+- **WHEN** a client sets the guest link of "a" with A's cookie and no `X-CSRF-Token`, then with the token and `Origin: http://evil.example`
+- **THEN** both answers have the status 403 and the code `forbidden`, and "a" has no link
+
+#### Scenario: A link shares pages of its document only
+- **GIVEN** an owner A and its board "a"
+- **WHEN** A sets the guest link of "a" with a page id that "a" does not hold, then with no page
+- **THEN** both answers have the status 400 and the code `bad-pages`, and "a" has no link
+
+### Requirement: An owner regenerates a link
+
+A signed-in owner of a document SHALL regenerate its guest or reader link: the server draws a new token and keeps the shared pages. From then the old token SHALL open nothing, and every participant joined with it SHALL receive the error `link-revoked` and be closed.
+
+#### Scenario: The old token stops working
+- **GIVEN** an owner A and the guest link of its board "a"
+- **WHEN** A regenerates the guest link, then a client joins "a" with the old token and another with the new one
+- **THEN** the first receives the error `link-invalid` and is closed, the second's welcome gives it the role guest, and the link shares the same pages as before
+
+#### Scenario: A guest of the old link is closed
+- **GIVEN** an owner A on its board "a", and a guest joined with the guest link of "a"
+- **WHEN** A regenerates the guest link
+- **THEN** the guest receives the error `link-revoked` and its connection is closed, and the owner stays connected
+
+### Requirement: A link opens its role on its pages
+
+A join to a board with `link=<token>` SHALL get, without a session, the role of that board's link (guest or reader) and its shared pages. An unknown token, or one of another board, SHALL get the error `link-invalid` and be closed. A guest join SHALL carry `name`, trimmed, of 1 to 80 characters, else `bad-name`; the welcome repeats it. The name is not stored nor logged.
+
+#### Scenario: A guest link opens the guest role
+- **GIVEN** an owner A and the guest link of its board "a" sharing "Today"
+- **WHEN** a client without a session joins "a" with the token of that link and the name "Ada"
+- **THEN** its welcome gives it the role guest, the name "Ada" and an upload key
+
+#### Scenario: A reader link opens the reader role
+- **GIVEN** an owner A and the reader link of its board "a"
+- **WHEN** a client without a session joins "a" with the token of that link and no name
+- **THEN** its welcome gives it the role reader and no upload key
+
+#### Scenario: An unknown token is refused
+- **WHEN** a client joins the board "a" with an invented token
+- **THEN** it receives the error `link-invalid`, the connection is closed, and no document "a" is stored
+
+#### Scenario: The token of another board is refused
+- **GIVEN** an owner A, its boards "a" and "b", and the guest link of "a"
+- **WHEN** a client joins "b" with the token of the guest link of "a"
+- **THEN** it receives the error `link-invalid` and the connection is closed
+
+#### Scenario: A guest join without a name is refused
+- **GIVEN** the guest link of a board "a"
+- **WHEN** a client joins "a" with its token and no name, then with the name "   "
+- **THEN** both receive the error `bad-name` and are closed
+
+#### Scenario: The guest name is neither stored nor logged
+- **GIVEN** the guest link of a board "a"
+- **WHEN** a guest joins "a" with the name "Zebulon Quartz", creates a Post-it and leaves, and the server stops
+- **THEN** no file of the data directory and no line of the logs holds "Zebulon Quartz"
+
+### Requirement: A participant of a link receives only its pages
+
+The server SHALL send a guest or a reader a view of the document holding only the shared pages: their names, shapes, groups and backgrounds, the slides of their frames and the assets their shapes name. In every patch it relays to them, it SHALL remove the operations on other pages, keep the sequence number, and count page positions among the shared pages.
+
+#### Scenario: The welcome holds the shared pages only
+- **GIVEN** an owner A on its board "a" of three pages "Today", "Target" and "Detail", each holding a Post-it and a frame in the presentation, and the guest link of "a" sharing "Target"
+- **WHEN** a guest joins "a" with that link
+- **THEN** its welcome holds one page named "Target" with its Post-it and its frame, a presentation holding that frame only, and the text of the welcome holds neither "Today" nor "Detail" nor the ids of their shapes
+
+#### Scenario: A reader receives the shared pages only
+- **GIVEN** an owner A on its board "a" of the pages "Today" and "Target", and the reader link of "a" sharing "Today"
+- **WHEN** a reader joins "a" with that link
+- **THEN** its welcome holds the page "Today" only
+
+#### Scenario: A change on another page is not relayed
+- **GIVEN** an owner A and a guest on "a", the guest link sharing "Today" only
+- **WHEN** A puts a Post-it holding the text "secret plan" on "Target", then renames "Target" to "Hidden"
+- **THEN** the guest receives two patches with the next two sequence numbers and no operation, and no message it receives holds "secret plan" or "Hidden"
+
+#### Scenario: A move of a shared page counts the shared pages only
+- **GIVEN** an owner A and a guest on "a" of the pages "Today", "Target" and "Detail", the guest link sharing "Today" and "Detail"
+- **WHEN** A moves "Detail" to the first place
+- **THEN** the guest receives a page move of "Detail" to the place 0 of its two pages
+
+#### Scenario: A page shared later comes to the joined guest
+- **GIVEN** an owner A and a guest on "a" of the pages "Today" and "Target", the guest link sharing "Today"
+- **WHEN** A sets the guest link to share "Today" and "Target"
+- **THEN** the guest receives a new welcome holding both pages, and the owner receives nothing
+
+#### Scenario: A page no longer shared leaves the joined guest
+- **GIVEN** an owner A and a guest on "a" of the pages "Today" and "Target", the guest link sharing both
+- **WHEN** A sets the guest link to share "Today" only
+- **THEN** the guest receives a new welcome holding "Today" only, and a later Post-it put by the guest on "Target" is refused with `forbidden`
+
+#### Scenario: A link left without a page closes its participants
+- **GIVEN** an owner A and a guest on "a" of the pages "Today" and "Target", the guest link sharing "Target" only
+- **WHEN** A deletes the page "Target"
+- **THEN** the guest receives the error `no-shared-page` and is closed, and a later join with the link gets `no-shared-page`
+
+### Requirement: A guest changes the slides of its own frames only
+
+The server SHALL accept a guest's change of the presentation sequence only when it adds the frames that the same patch creates on a shared page, or removes the frames that it deletes, keeping the order of the other slides; any other change of the sequence SHALL be refused with `forbidden`. The server SHALL keep the slides of the pages the guest does not see.
+
+#### Scenario: A guest's frame brings its slide
+- **GIVEN** an owner A and a guest on "a" of the pages "Today" and "Target", each holding a frame in the presentation, the guest link sharing "Target"
+- **WHEN** the guest sends the patch that creates a frame on "Target" and adds its slide
+- **THEN** the patch is numbered, and A's presentation holds the frame of "Today", the frame of "Target" and the new frame, in that order
+
+#### Scenario: A guest's deleted frame takes its slide away
+- **GIVEN** an owner A and a guest on "a", a frame of "Today" and a frame of "Target" in the presentation, the guest link sharing "Target"
+- **WHEN** the guest sends the patch that deletes the frame of "Target" and removes its slide
+- **THEN** the patch is numbered, and A's presentation holds the frame of "Today" only
+
+#### Scenario: A guest's reorder of the slides is refused
+- **GIVEN** an owner A and a guest on "a", two frames of a shared page in the presentation
+- **WHEN** the guest sends a patch that swaps their slides
+- **THEN** the guest receives the error `forbidden` then its view, and the order of the presentation does not change
+
+### Requirement: The Share button opens the Share dialog
+
+The top bar of an online board joined by a signed-in owner SHALL show a Share button. It SHALL open a dialog named "Share" with the choice of the link, Guest (can edit) or Reader (view only), one checkbox per page of the document, a Copy link button and a New link button. A page of a guest or a reader, and a local document, SHALL show no Share button.
+
+#### Scenario: The owner opens the Share dialog
+- **GIVEN** a signed-in owner on its board "a" of the pages "Today" and "Target", showing "Target", and no link yet
+- **WHEN** it presses the Share button
+- **THEN** the dialog "Share" opens with Guest chosen, the checkboxes "Today" unticked and "Target" ticked, and the buttons Copy link and New link
+
+#### Scenario: A guest sees no Share button
+- **GIVEN** a signed-in owner on its board "a", and a guest who joined "a" with its link
+- **WHEN** the guest page shows the board
+- **THEN** it has no Share button
+
+#### Scenario: A local document has no Share button
+- **WHEN** the page is opened without an online address
+- **THEN** it has no Share button
+
+### Requirement: Copy link puts the link on the clipboard
+
+Copy link SHALL create the link of the chosen kind with the ticked pages when it does not exist yet, put on the clipboard the address `<origin of the page>/?board=<name>&guest=<token>` (`&reader=<token>` for the reader link) and show "Link copied". Ticking or unticking a page SHALL set the shared pages of an existing link at once. Copy link SHALL be disabled while no page is ticked.
+
+#### Scenario: Copy link puts the guest link on the clipboard
+- **GIVEN** a signed-in owner on its board "a" with the Share dialog open, Guest chosen
+- **WHEN** it presses Copy link
+- **THEN** the clipboard holds the address of the page's origin with `?board=a&guest=` and a token of 43 characters, and the dialog shows "Link copied"
+
+#### Scenario: The reader link is another address
+- **GIVEN** a signed-in owner who copied the guest link of its board "a"
+- **WHEN** it chooses Reader and presses Copy link
+- **THEN** the clipboard holds an address with `&reader=` and another token
+
+#### Scenario: Copy link is disabled without a page
+- **GIVEN** a signed-in owner on its board with the Share dialog open
+- **WHEN** it unticks every page
+- **THEN** Copy link is disabled
+
+#### Scenario: Ticking a page shares it with the joined guest
+- **GIVEN** a signed-in owner on its board of the pages "Today" and "Target", and a guest who joined with the guest link sharing "Today"
+- **WHEN** the owner ticks "Target" in the Share dialog with Guest chosen
+- **THEN** the page list of the guest holds "Today" and "Target"
+
+### Requirement: New link stops the old one
+
+New link SHALL ask for confirmation, then regenerate the link of the chosen kind and put its new address on the clipboard. A page that joined with the old link SHALL show the screen of a link that no longer works.
+
+#### Scenario: A new link ends the board of the old link's guests
+- **GIVEN** a signed-in owner on its board, and a guest who joined with the guest link
+- **WHEN** the owner presses New link with Guest chosen and confirms
+- **THEN** the clipboard holds an address with another token, and the guest page shows "This link no longer works. Ask the owner of the board for a new one." in place of the board
+
+### Requirement: Sharing is not an undo step
+
+Opening the Share dialog, choosing a kind, ticking a page, copying a link and making a new link SHALL change nothing in the document and SHALL NOT be undo steps.
+
+#### Scenario: Undo after sharing undoes the gesture before
+- **GIVEN** a signed-in owner on its board who placed a Post-it, then ticked a second page in the Share dialog with Guest chosen and closed the dialog
+- **WHEN** it presses Cmd/Ctrl+Z, then Cmd/Ctrl+Shift+Z
+- **THEN** the undo removes the Post-it and the redo puts it back, and the guest link shares both pages throughout
+
+### Requirement: A guest gives a name before joining
+
+A page opened with a guest link SHALL show, in place of the board, a screen asking for a name, prefilled with the name this browser gave at its last guest join, and SHALL join only when the user presses Join with a name that is not blank; the name is then remembered in the browser. A page opened with a reader link SHALL join at once.
+
+#### Scenario: A guest types its name and joins
+- **GIVEN** a signed-in owner on its board "a" holding a Post-it, and its guest link
+- **WHEN** a visitor opens the link in another browser, types "Ada" and presses Join
+- **THEN** the page shows the board with the Post-it
+
+#### Scenario: The guest name is remembered
+- **GIVEN** a visitor who joined with the guest link as "Ada"
+- **WHEN** it opens the link again in the same browser
+- **THEN** the name field holds "Ada"
+
+#### Scenario: A blank name does not join
+- **WHEN** a visitor opens a guest link and types "   "
+- **THEN** Join is disabled and no connection is opened
+
+#### Scenario: A reader joins without a name
+- **GIVEN** a signed-in owner on its board "a" holding a Post-it, and its reader link
+- **WHEN** a visitor opens the reader link
+- **THEN** the page shows the board with the Post-it and no name screen
+
+### Requirement: A link that does not work is explained
+
+When the server answers `link-invalid`, `link-revoked` or `no-shared-page`, the page SHALL show, in place of the board, the screen "This link no longer works. Ask the owner of the board for a new one." and SHALL NOT reconnect by itself.
+
+#### Scenario: An unknown link is explained
+- **WHEN** a visitor opens the address of a board with an invented link token
+- **THEN** the page shows "This link no longer works. Ask the owner of the board for a new one.", and no new connection is opened during 3 seconds
+
+### Requirement: The page of a link leaks no token through the referrer
+
+The server SHALL send the header `Referrer-Policy: no-referrer` with the files of the web page, so that an address opened from a board (a link of a text) never receives the token of the page's address.
+
+#### Scenario: The page is served with no referrer
+- **WHEN** a client requests `/?board=a&guest=abc` on a server whose web page folder holds an `index.html`
+- **THEN** the answer carries the header `Referrer-Policy: no-referrer`
+
+### Requirement: A guest or a reader has no access to the document settings
+
+A page joined as a guest or a reader SHALL NOT show the Properties button (title, document colours, text sizes), the button of the settings panel, nor the button of the presentation panel. The server refuses their changes anyway (spec `sync-server`).
+
+#### Scenario: A guest sees no document settings
+- **GIVEN** a signed-in owner on its board, and a guest who joined with its link
+- **WHEN** the guest page shows the board
+- **THEN** it has no Properties button, no settings panel button and no presentation panel button, and the owner page has all three
