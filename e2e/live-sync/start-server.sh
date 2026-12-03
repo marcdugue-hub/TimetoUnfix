@@ -13,5 +13,6 @@ data="$(mktemp -d "${TMPDIR:-/tmp}/board-server-e2e-data-$port.XXXXXX")"
 	printf 'data_dir = "%s"\n' "$data"
 	cat e2e/live-sync/board-server.toml
 } >"$config"
-bash scripts/cargo.sh build -q -p board-server
+# The fake OpenID Connect provider of e2e/owner-auth.spec.ts is built with it (change owner-auth).
+bash scripts/cargo.sh build -q -p board-server -p board-oidc-fake
 exec target/debug/board-server --config "$config"
