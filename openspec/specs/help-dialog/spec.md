@@ -127,7 +127,7 @@ The system SHALL show the commands of the editor on the Shortcuts tab as ten gro
 order, each with a heading and a list of rows made of a label and its keys: **Selection**: select
 (click), add to the selection (Shift and a click), rectangle selection (a drag on the board), lasso
 selection (Control and a drag), duplicate by drag (Alt and a drag), select all, group, ungroup,
-delete and cancel the drag (Escape); **Camera**: pan and zoom; **Pages**: previous page (Page Up)
+lock or unlock (the accelerator, Shift and L, see `shape-lock`), delete and cancel the drag (Escape); **Camera**: pan and zoom; **Pages**: previous page (Page Up)
 and next page (Page Down) (see `pages`, "Page Up and Page Down change the page"); **Presentation**:
 start the presentation (the accelerator and Enter), next slide (Right, Down, Page Down, Space and a
 click), previous slide (Left, Up, Page Up and Backspace), first slide (Home), last slide (End),
@@ -174,6 +174,10 @@ group SHALL come from the same table as the keys that the presentation applies.
 #### Scenario: The Presentation group lists the presentation keys
 - **WHEN** the Help dialog is open on the Shortcuts tab in English
 - **THEN** the Presentation group comes right after the Pages group and holds eight rows, in that order: start the presentation showing "Cmd+Enter" on macOS and "Ctrl+Enter" on another system, next slide showing "Right, Down, Page Down, Space, Click", previous slide showing "Left, Up, Page Up, Backspace", first slide showing "Home", last slide showing "End", highlighter showing "H", erase the highlights showing "E", and end the presentation showing "Escape"
+
+#### Scenario: The Selection group lists the lock shortcut
+- **WHEN** the Help dialog is open on the Shortcuts tab in English
+- **THEN** the Selection group holds the row lock or unlock between ungroup and delete, showing "Shift+Cmd+L" on macOS and "Shift+Ctrl+L" on another system
 
 ### Requirement: The shortcut keys are the ones of the platform
 
