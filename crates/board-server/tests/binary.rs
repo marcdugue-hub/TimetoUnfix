@@ -433,3 +433,26 @@ async fn logs_the_health_check_answers_ok() {
     assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
     assert!(answer.ends_with("\r\n\r\nok"), "{answer}");
 }
+
+/// Uploads stay within the quota of the document's owner and the free disk › An upload under the
+/// minimum free disk is refused
+#[tokio::test]
+async fn uploads_stay_within_the_quota_of_the_documents_owner_and_the_free_disk_an_upload_under_the_minimum_free_disk_is_refused()
+ {
+    let server = Server::start(
+        &std::env::temp_dir(),
+        &fresh_dir("data"),
+        "min_free_disk_gb = 1000000000",
+    );
+    let (_owner, welcome) = welcomed(server.addr, "a", "").await;
+    let answer = upload(server.addr, "a", Some(&key_of(&welcome)), &png(&[1, 2])).await;
+    assert_eq!(answer.status, 507);
+    assert_eq!(answer.json()["code"], "disk-low");
+    pause(0.3).await;
+    let refused = warnings(&server, "upload-refused");
+    assert!(
+        refused.iter().any(|w| w["code"] == "disk-low"),
+        "{:?}",
+        server.lines()
+    );
+}
