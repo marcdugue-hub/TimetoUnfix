@@ -70,6 +70,34 @@ async fn owner_request(hub: &Hub, headers: &HeaderMap, board: &str, origin_requi
     )
 }
 
+/// The ids of the pages the document `board` holds now: the room's when it is loaded, else the
+/// stored document's (design D2); none for a board that is not stored.
+pub(crate) async fn held_pages(hub: &Hub, board: &str) -> Vec<String> {
+    let room = hub.boards.lock().await.get(board).map(Arc::clone);
+    if let Some(room) = room {
+        return room
+            .lock()
+            .await
+            .doc
+            .pages
+            .iter()
+            .map(|p| p.id.0.clone())
+            .collect();
+    }
+    let store = Arc::clone(&hub.store);
+    let key = board.to_owned();
+    match tokio::task::spawn_blocking(move || store.load(&key)).await {
+        Ok(Ok(Some(stored))) => stored.doc.pages.iter().map(|p| p.id.0.clone()).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// True when `pages` is a non-empty list of ids of `held`, without duplicates (design D2).
+fn valid_pages(pages: &[String], held: &[String]) -> bool {
+    let unique: std::collections::BTreeSet<&String> = pages.iter().collect();
+    !pages.is_empty() && unique.len() == pages.len() && pages.iter().all(|p| held.contains(p))
+}
+
 /// `GET /board/{name}/links` (design D2): the guest and reader links of the board.
 pub(crate) async fn read(
     State(hub): State<Arc<Hub>>,
@@ -111,7 +139,8 @@ pub(crate) async fn set(
     let pages: Option<Vec<String>> = serde_json::from_slice::<Value>(&body)
         .ok()
         .and_then(|v| serde_json::from_value(v["pages"].clone()).ok());
-    let Some(pages) = pages else {
+    let held = held_pages(&hub, &name).await;
+    let Some(pages) = pages.filter(|pages| valid_pages(pages, &held)) else {
         return answer(StatusCode::BAD_REQUEST, json!({ "code": "bad-pages" }));
     };
     let store = Arc::clone(&hub.store);
