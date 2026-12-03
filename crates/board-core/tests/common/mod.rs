@@ -576,3 +576,4 @@ fn round(v: f64) -> f64 {
     (v * 1000.0).round() / 1000.0
 }
 pub mod commands;
+pub mod fixtures;

@@ -923,3 +923,69 @@ fn page_operations_a_remote_deletion_of_the_current_page_shows_the_previous_one(
     assert!(delta.reset);
     assert!(!e.can_undo());
 }
+
+// ------------------------------------------------------------------ the round trip
+
+/// The content of a document (design D8): its pages in order, with their names, backgrounds,
+/// shapes in paint order and groups, the working lists folded into the current page; the slides,
+/// the document colours, the settings, the properties and the language. The counter of ids, the
+/// current page, the Export choices and the assets are not content.
+#[derive(Debug, PartialEq)]
+struct Content {
+    pages: Vec<Page>,
+    slides: Vec<ShapeId>,
+    colors: Vec<DocumentColor>,
+    settings: Settings,
+    properties: board_core::DocumentProperties,
+    language: Option<String>,
+}
+
+fn content(e: &Editor) -> Content {
+    let d = e.document();
+    Content {
+        pages: d.pages_view(),
+        slides: d.presentation.clone(),
+        colors: d.document_colors.clone(),
+        settings: d.settings.clone(),
+        properties: d.properties(),
+        language: d.language.clone(),
+    }
+}
+
+/// The patches of a session rebuild its document › Each parity session rebuilds its document natively
+#[test]
+fn rebuilds_each_parity_session_rebuilds_its_document_natively() {
+    let all = common::fixtures::fixtures();
+    assert!(all.len() >= 2, "the parity fixtures, found {}", all.len());
+    for f in all {
+        let mut a = Editor::new();
+        a.seed(f.document.clone());
+        let start = content(&a);
+        if let Some(camera) = f.camera {
+            a.set_camera(camera);
+        }
+        let mut patches = Vec::new();
+        for input in f.log {
+            if let Some(patch) = a.handle(input).patch {
+                patches.push(patch);
+            }
+        }
+        assert_eq!(
+            patches.is_empty(),
+            content(&a) == start,
+            "{}: a session that changes its content gives patches",
+            f.name
+        );
+        let mut b = Editor::new();
+        b.seed(f.document);
+        for (seq, patch) in (1..).zip(patches) {
+            let applied = b.handle(Input::RemotePatch { patch, seq, t: 0.0 });
+            assert!(
+                applied.patch.is_none(),
+                "{}: a remote patch gives none",
+                f.name
+            );
+        }
+        assert_eq!(content(&b), content(&a), "{}: content", f.name);
+    }
+}

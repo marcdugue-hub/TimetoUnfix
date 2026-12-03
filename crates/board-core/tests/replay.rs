@@ -6,44 +6,10 @@
 //! state: the same `f64` bits, not a tolerance. The Playwright side replays the same files in
 //! Chromium, so one set of fixtures proves parity across native, WASM and the browser.
 
-use std::path::PathBuf;
+mod common;
 
-use board_core::{Camera, Document, Editor, HistoryCounts, Input};
-use serde::Deserialize;
-
-#[derive(Deserialize)]
-struct Expected {
-    document: Document,
-    history: HistoryCounts,
-    selection: Vec<String>,
-    camera: Camera,
-}
-
-#[derive(Deserialize)]
-struct Fixture {
-    name: String,
-    document: Document,
-    camera: Option<Camera>,
-    log: Vec<Input>,
-    expected: Expected,
-}
-
-fn fixtures() -> Vec<Fixture> {
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
-    let mut paths: Vec<PathBuf> = std::fs::read_dir(&dir)
-        .expect("fixtures directory")
-        .map(|e| e.expect("entry").path())
-        .filter(|p| p.extension().is_some_and(|x| x == "json"))
-        .collect();
-    paths.sort();
-    paths
-        .iter()
-        .map(|p| {
-            let text = std::fs::read_to_string(p).expect("readable fixture");
-            serde_json::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", p.display()))
-        })
-        .collect()
-}
+use board_core::{Document, Editor, HistoryCounts, Input};
+use common::fixtures::{Fixture, fixtures};
 
 /// Replays a fixture on a fresh editor and compares it with what the browser ended with.
 fn assert_replays(f: Fixture) {
