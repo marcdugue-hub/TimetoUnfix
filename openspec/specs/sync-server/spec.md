@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change sync-server. Update Purpose after archive.
+The server of the online mode (decisions 0101, 0107): one room per open document, patches numbered, validated against the shape table, the rights and the limits, then rebroadcast; documents stored in SQLite in batches; every limit in its configuration file; JSON logs and `/healthz`; the web page served beside the boards.
 
 ## Requirements
 
