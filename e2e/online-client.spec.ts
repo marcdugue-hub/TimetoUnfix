@@ -8,7 +8,14 @@ import {
 	readCamera,
 	undo,
 } from './helpers'
-import { exportButton, exportDialog, exportShortcut } from './helpers/export'
+import {
+	confirmExport,
+	exportButton,
+	exportDialog,
+	exportShortcut,
+	openExport,
+	setExportChoices,
+} from './helpers/export'
 import { linkOf } from './helpers/link'
 import { createPage, currentPage, pageAt, switchPage } from './helpers/pages'
 import { echoed, joinBoard, leave, placesOf, uniqueBoard } from './helpers/participants'
@@ -221,3 +228,55 @@ for (const role of ['guest', 'reader'] as const) {
 		await leave([owner, other])
 	})
 }
+
+/** The port of the board-server that serves the built page (playwright.config.ts). */
+const SERVED_PORT = process.env.TTUFX_SERVED_PORT ?? '7172'
+
+test('The online page runs under the content security policy of the server › The served page works under the policy', async ({
+	browser,
+}, info) => {
+	const context = await browser.newContext({ acceptDownloads: true })
+	const page = await context.newPage()
+	// Every violation the page reports, from its very start.
+	await page.addInitScript(() => {
+		const seen: string[] = []
+		;(window as unknown as { __violations: string[] }).__violations = seen
+		document.addEventListener('securitypolicyviolation', (event) => {
+			seen.push(`${event.violatedDirective} ${event.blockedURI}`)
+		})
+	})
+	const policyErrors: string[] = []
+	page.on('console', (message) => {
+		if (message.type() === 'error' && /Content Security Policy/i.test(message.text())) {
+			policyErrors.push(message.text())
+		}
+	})
+	const welcomed = new Promise<void>((resolve) => {
+		page.on('websocket', (socket) =>
+			socket.on('framereceived', (frame) => {
+				if (String(frame.payload).includes('"t":"welcome"')) resolve()
+			}),
+		)
+	})
+	const board = uniqueBoard(info.title)
+	const response = await page.goto(`http://127.0.0.1:${SERVED_PORT}/?e2e=1&board=${board}`)
+	const policy = (await response?.allHeaders())?.['content-security-policy'] ?? ''
+	expect(policy).toContain("script-src 'self' 'wasm-unsafe-eval'")
+	expect(policy).toContain("connect-src 'self' wss:")
+	await page.waitForFunction(() => window.__e2e?.ready === true)
+	await welcomed
+	const id = await make(page, 'postIt', { x: 400, y: 300 })
+	await pressEscape(page)
+	expect((await placesOf(page)).map((s) => s.id)).toEqual([id])
+	await openExport(page)
+	await setExportChoices(page, { format: 'png' })
+	const file = await confirmExport(page)
+	expect(file.name).toMatch(/\.png$/)
+	expect(file.bytes.length).toBeGreaterThan(0)
+	const violations = await page.evaluate(
+		() => (window as unknown as { __violations: string[] }).__violations,
+	)
+	expect(violations).toEqual([])
+	expect(policyErrors).toEqual([])
+	await context.close()
+})
