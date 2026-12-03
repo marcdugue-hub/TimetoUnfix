@@ -6,7 +6,22 @@
 //! runs in gestures only, never here. Selection, camera, the armed tool and settings are not
 //! records, so they can never become steps.
 
-use board_model::{Document, DocumentColor, Group, Page, PageId, Shape, ShapeId, TextSizes};
+use std::collections::BTreeSet;
+
+use board_model::{
+    Document, DocumentColor, Group, GroupId, Page, PageId, Shape, ShapeId, TextSizes,
+};
+
+/// What a remote operation changed, named by key (change `author-undo`, design D1): an own step
+/// that changed the same key is overtaken.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Key {
+    Shape(ShapeId),
+    Group(GroupId),
+}
+
+/// The keys a remote apply changed (design D1).
+pub(crate) type Touched = BTreeSet<Key>;
 
 /// One change to the document.
 // The two states of a modification are kept by value: an entry is a small list of them, and the
@@ -294,6 +309,26 @@ impl Entry {
         self.ops.is_empty()
     }
 
+    /// True when a remote change of `touched` overtook this entry (design D1): it changed one of
+    /// the same shapes or groups.
+    fn overtaken_by(&self, touched: &Touched) -> bool {
+        self.ops.iter().any(|op| match op {
+            Op::Create { shape, .. } | Op::Delete { shape, .. } => {
+                touched.contains(&Key::Shape(shape.id.clone()))
+            }
+            Op::Modify { after, .. } | Op::PageShape { after, .. } => {
+                touched.contains(&Key::Shape(after.id.clone()))
+            }
+            Op::Reorder { id, .. } => touched.contains(&Key::Shape(id.clone())),
+            Op::Groups { before, after } => before
+                .iter()
+                .filter(|g| !after.contains(g))
+                .chain(after.iter().filter(|g| !before.contains(g)))
+                .any(|g| touched.contains(&Key::Group(g.id.clone()))),
+            _ => false,
+        })
+    }
+
     /// Applies the entry forward (redo) or backward (undo) and returns the ids it touched.
     fn apply(&self, doc: &mut Document, forward: bool) -> Vec<ShapeId> {
         if forward {
@@ -327,6 +362,9 @@ impl Entry {
 struct Stamped {
     entry: Entry,
     page: Option<PageId>,
+    /// Another participant changed something this entry changed since it was recorded, undone or
+    /// redone (change `author-undo`, design D1): the next undo or redo that reaches it drops it.
+    overtaken: bool,
 }
 
 /// One operation the history applied, in the direction it was applied, with the page of its entry
@@ -410,7 +448,11 @@ impl History {
             self.saved = usize::MAX;
         }
         self.send(&entry, true, page.clone());
-        self.undos.push(Stamped { entry, page });
+        self.undos.push(Stamped {
+            entry,
+            page,
+            overtaken: false,
+        });
         self.redos.clear();
         self.recorded += 1;
     }
@@ -507,6 +549,35 @@ impl History {
         self.undos.push(stamped);
         self.travels += 1;
         Some(ids)
+    }
+
+    /// Marks every entry of both stacks that a remote change of `touched` overtook (design D1).
+    /// Changes neither the document nor the stacks.
+    pub(crate) fn overtake(&mut self, touched: &Touched) {
+        if touched.is_empty() {
+            return;
+        }
+        for stamped in self.undos.iter_mut().chain(self.redos.iter_mut()) {
+            if !stamped.overtaken && stamped.entry.overtaken_by(touched) {
+                stamped.overtaken = true;
+            }
+        }
+    }
+
+    /// Drops every overtaken entry on top of the undo stack (or the redo stack): it goes to
+    /// neither stack, nothing is applied and nothing is sent (design D2). True when it dropped one.
+    pub fn drop_overtaken(&mut self, undo: bool) -> bool {
+        let stack = if undo {
+            &mut self.undos
+        } else {
+            &mut self.redos
+        };
+        let mut dropped = false;
+        while stack.last().is_some_and(|s| s.overtaken) {
+            stack.pop();
+            dropped = true;
+        }
+        dropped
     }
 
     /// The entry the next undo reverts, if any.
