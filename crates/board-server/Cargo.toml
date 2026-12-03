@@ -33,3 +33,5 @@ fs4 = "=1.1.1"
 # Real WebSocket clients for the tests of the relay (design D8).
 tokio-tungstenite = "=0.29.0"
 futures-util = "=0.3.34"
+# The pipeline of the images, to compute in the tests the id the server must give (online-images).
+board-file = { path = "../board-file" }
