@@ -4,13 +4,16 @@ import type { Shape } from '../src/core-pkg/board'
 import {
 	click,
 	connector,
+	cutShortcut,
 	drag,
+	duplicateShortcut,
 	editingId,
 	exportAs,
 	frame,
 	freeText,
 	modifier,
 	openEditor,
+	pasteShortcut,
 	postIt,
 	readHistory,
 	readShape,
@@ -20,6 +23,7 @@ import {
 	setCamera,
 	svgText,
 	toScreen,
+	watchClipboard,
 } from './helpers'
 
 /** The lock shortcut, as the user presses it: Cmd+Shift+L on macOS, Ctrl+Shift+L elsewhere. */
@@ -297,5 +301,36 @@ test.describe('A locked element shows a padlock', () => {
 		expect(text).not.toContain('lock-P')
 		expect(text).not.toContain('lucide-lock')
 		expect(text).not.toContain('M7 11V7a5 5 0 0 1 10 0v4')
+	})
+})
+
+test.describe('Copies of a locked element are unlocked', () => {
+	test('A duplicate of a locked Post-it is unlocked', async ({ page }) => {
+		await seed(page, { shapes: [locked(postIt('P', 100, 100))] })
+		await click(page, { x: 200, y: 200 })
+		await duplicateShortcut(page)
+		await expect.poll(async () => (await readShapes(page)).length).toBe(2)
+		const [copy] = await selectedIds(page)
+		expect(copy).not.toBe('P')
+		expect(await isLocked(page, copy ?? '')).toBe(false)
+		expect(await isLocked(page, 'P')).toBe(true)
+		expect(await placeOf(page, 'P')).toEqual({ x: 100, y: 100 })
+	})
+
+	test('A cut leaves the locked element in place', async ({ page }) => {
+		await watchClipboard(page)
+		await seed(page, { shapes: [locked(postIt('P', 100, 100)), postIt('Q', 500, 100)] })
+		await click(page, { x: 200, y: 200 })
+		await click(page, { x: 600, y: 200 }, { shift: true })
+		await cutShortcut(page)
+		await expect.poll(async () => (await readShapes(page)).map((s) => s.id)).toEqual(['P'])
+		const s = await toScreen(page, { x: 600, y: 700 })
+		await page.mouse.move(s.x, s.y)
+		await pasteShortcut(page)
+		await expect.poll(async () => (await readShapes(page)).length).toBe(3)
+		expect(await placeOf(page, 'P')).toEqual({ x: 100, y: 100 })
+		expect(await isLocked(page, 'P')).toBe(true)
+		const pasted = (await readShapes(page)).filter((shape) => shape.id !== 'P')
+		expect(pasted.map((shape) => shape.locked === true)).toEqual([false, false])
 	})
 })

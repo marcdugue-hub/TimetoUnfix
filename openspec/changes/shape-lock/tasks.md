@@ -41,8 +41,8 @@ Working rules for this change:
 - [x] 5.2 Implement what they need (constant screen size, interface layer only); verify the e2e tests pass
 - [x] 5.3 Write the failing native tests `Copies of a locked element are unlocked › A duplicate of a locked Post-it is unlocked` and `› A cut leaves the locked element in place` (filter `copies`, expected failure: the copy is locked)
 - [x] 5.4 Implement the clearing of `locked` on every new record of a paste, duplicate and Alt-drag, and the cut through the filter (design D5); verify the command passes
-- [ ] 5.5 Write the failing e2e tests `Copies of a locked element are unlocked › A duplicate of a locked Post-it is unlocked` and `› A cut leaves the locked element in place` (real shortcuts and clipboard helpers; expected failure, if any, named; else keep them as regression guards and say so in the commit)
-- [ ] 5.6 Implement what remains; verify the e2e tests pass
+- [x] 5.5 Write the failing e2e tests `Copies of a locked element are unlocked › A duplicate of a locked Post-it is unlocked` and `› A cut leaves the locked element in place` (real shortcuts and clipboard helpers; expected failure, if any, named; else keep them as regression guards and say so in the commit)
+- [x] 5.6 Implement what remains; verify the e2e tests pass
 
 ## 6. Undo and redo (requirement "Locking and unlocking are undo steps" of `undo-redo`)
 
