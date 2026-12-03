@@ -4,7 +4,7 @@ use serde::Deserialize;
 
 /// What the operator sets in the configuration file (design D7). Every field has a default; an
 /// unknown field is refused, so that a misspelt limit is never silently ignored.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
     /// Address and port the server listens on.
@@ -25,6 +25,18 @@ pub struct Config {
     pub snapshot_seconds: u64,
     /// How long a room without participant stays in memory, in seconds (design D3).
     pub idle_unload_seconds: u64,
+    /// The folder of the web page served beside the boards, if any (design D12).
+    pub web_root: Option<String>,
+    /// Messages one connection may send per second (design D7).
+    pub max_messages_per_second: u32,
+    /// Free disk of the data directory under which a warning is logged, in GB (design D11).
+    pub min_free_disk_gb: u64,
+    /// The share of a limit at which a warning is logged (design D11).
+    pub warn_ratio: f64,
+    /// The accounts allowed to own documents (used by owner-auth, #246).
+    pub owners: Vec<String>,
+    /// Documents one owner may hold (used by owner-auth, #246).
+    pub max_documents_per_owner: u32,
 }
 
 impl Default for Config {
@@ -39,6 +51,12 @@ impl Default for Config {
             data_dir: "data".to_owned(),
             snapshot_seconds: 5,
             idle_unload_seconds: 30,
+            web_root: None,
+            max_messages_per_second: 0,
+            min_free_disk_gb: 0,
+            warn_ratio: 0.0,
+            owners: Vec::new(),
+            max_documents_per_owner: 0,
         }
     }
 }

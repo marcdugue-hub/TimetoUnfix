@@ -315,3 +315,26 @@ async fn writes_the_server_runs_from_a_read_only_working_directory() {
     assert!(left.is_empty(), "the working directory changed: {left:?}");
     std::fs::set_permissions(&cwd, std::fs::Permissions::from_mode(0o755)).expect("writable again");
 }
+
+/// Every limit comes from the configuration file › An unknown field stops the server
+#[test]
+fn limits_an_unknown_field_stops_the_server() {
+    let dir = fresh_dir("config");
+    let config = dir.join("board-server.toml");
+    std::fs::write(
+        &config,
+        format!(
+            "listen = \"127.0.0.1:0\"\ndata_dir = {:?}\nmax_participant = 5\n",
+            fresh_dir("data").display().to_string()
+        ),
+    )
+    .expect("the configuration is written");
+    let output = Command::new(env!("CARGO_BIN_EXE_board-server"))
+        .arg("--config")
+        .arg(&config)
+        .output()
+        .expect("the server runs");
+    assert!(!output.status.success(), "the server started");
+    let said = String::from_utf8_lossy(&output.stderr);
+    assert!(said.contains("max_participant"), "{said}");
+}

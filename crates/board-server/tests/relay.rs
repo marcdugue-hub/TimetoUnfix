@@ -613,3 +613,57 @@ async fn validates_a_message_that_is_not_a_patch_is_refused() {
     send_patch(&mut first, vec![put("s1", 0.0)]).await;
     assert_eq!(recv_seqs(&mut first, 1).await, [1]);
 }
+
+/// Every limit comes from the configuration file › A missing field takes its default
+#[tokio::test]
+async fn limits_a_missing_field_takes_its_default() {
+    let base = config();
+    let only = Config::parse(&format!(
+        "listen = {:?}\ndata_dir = {:?}\n",
+        base.listen, base.data_dir
+    ))
+    .expect("a file of two fields");
+    let addr = start(only).await;
+    let mut participants = Vec::new();
+    for _ in 0..20 {
+        participants.push(joined(addr, "a").await);
+    }
+    let mut twenty_first = join(addr, "a").await;
+    assert_eq!(
+        recv(&mut twenty_first).await,
+        json!({ "t": "error", "code": "board-full" })
+    );
+}
+
+/// Every limit comes from the configuration file › Messages beyond the rate are refused
+#[tokio::test]
+async fn limits_messages_beyond_the_rate_are_refused() {
+    let addr = start(Config {
+        max_messages_per_second: 5,
+        ..config()
+    })
+    .await;
+    let mut first = joined(addr, "a").await;
+    for i in 0..10 {
+        send_patch(&mut first, vec![put(&format!("s{i}"), 0.0)]).await;
+    }
+    let mut numbered = Vec::new();
+    let mut limited = 0;
+    for _ in 0..15 {
+        let message = recv(&mut first).await;
+        match message["t"].as_str() {
+            Some("patch") => numbered.push(message["seq"].as_u64().expect("a number")),
+            Some("error") => {
+                assert_eq!(message["code"], "rate-limited", "{message}");
+                limited += 1;
+            }
+            Some("welcome") => {}
+            _ => panic!("unexpected {message}"),
+        }
+    }
+    assert_eq!(numbered, [1, 2, 3, 4, 5]);
+    assert_eq!(limited, 5);
+    tokio::time::sleep(Duration::from_millis(1100)).await;
+    send_patch(&mut first, vec![put("s10", 0.0)]).await;
+    assert_eq!(recv_seqs(&mut first, 1).await, [6]);
+}
