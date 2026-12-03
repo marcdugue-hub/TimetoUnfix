@@ -181,8 +181,8 @@ impl Config {
         }
         for (key, provider) in self.providers.all() {
             let secure = provider.issuer.starts_with("https://");
-            let local = provider.issuer.starts_with("http://")
-                && loopback_host(host_of(&provider.issuer));
+            let local =
+                provider.issuer.starts_with("http://") && loopback_host(host_of(&provider.issuer));
             if !secure && !local {
                 return Err(format!(
                     "providers.{key}.issuer: issuer must use https (but on a loopback host)"
