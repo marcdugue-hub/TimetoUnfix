@@ -6,6 +6,7 @@ import {
 	connector,
 	drag,
 	editingId,
+	exportAs,
 	frame,
 	freeText,
 	modifier,
@@ -16,6 +17,8 @@ import {
 	readShapes,
 	seed,
 	selectedIds,
+	setCamera,
+	svgText,
 	toScreen,
 } from './helpers'
 
@@ -267,5 +270,32 @@ test.describe('A locked element shows no style toolbar', () => {
 		await expect(page.getByTestId('post-it-toolbar')).toHaveCount(0)
 		await lockShortcut(page)
 		await expect(page.getByTestId('post-it-toolbar')).toBeVisible()
+	})
+})
+
+test.describe('A locked element shows a padlock', () => {
+	test('The padlock follows the element and the zoom', async ({ page }) => {
+		await seed(page, {
+			shapes: [locked({ id: 'B', kind: 'base', x: 100, y: 100, w: 400, h: 300 })],
+		})
+		await setCamera(page, { x: 0, y: 0, zoom: 2 })
+		const box = await padlock(page, 'B').boundingBox()
+		const corner = await toScreen(page, { x: 500, y: 100 })
+		expect(box).not.toBeNull()
+		expect(Math.abs((box?.width ?? 0) - 16)).toBeLessThanOrEqual(0.5)
+		expect(Math.abs((box?.height ?? 0) - 16)).toBeLessThanOrEqual(0.5)
+		expect(Math.abs((box?.x ?? 0) + (box?.width ?? 0) - corner.x)).toBeLessThanOrEqual(1)
+		expect(Math.abs((box?.y ?? 0) - corner.y)).toBeLessThanOrEqual(1)
+		await expect(padlock(page, 'B')).toHaveAttribute('aria-label', 'Locked')
+	})
+
+	test('The padlock is not exported', async ({ page }) => {
+		await seed(page, { shapes: [locked(postIt('P', 100, 100, 200, 200, 'Plan'))] })
+		await expect(padlock(page, 'P')).toBeVisible()
+		const text = svgText(await exportAs(page, { format: 'svg' }))
+		expect(text).toContain('Plan')
+		expect(text).not.toContain('lock-P')
+		expect(text).not.toContain('lucide-lock')
+		expect(text).not.toContain('M7 11V7a5 5 0 0 1 10 0v4')
 	})
 })
