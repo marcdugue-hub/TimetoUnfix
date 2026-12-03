@@ -32,9 +32,9 @@ Red rule for this change: every test is written and committed before the impleme
 
 ## 4. Skipping a document-level step and the order of the slides (partial cases)
 
-- [ ] 4.1 Write the regression guard `A remote patch marks the own steps it overtakes › A remote setting that leaves the text sizes marks no text size step` (native, filter `text_sizes`; `Red: n/a (no document-level part is marked yet, the undo works)`), so that 4.4 is held to the per-part comparison
-- [ ] 4.2 Write the failing native tests `Undo skips a step another participant changed since › A reorder of the slides another participant changed since is skipped` and `Undo keeps the order of the slides another participant changed › Undo of a frame creation overtaken by a remote reorder keeps the remote order` (filter `slides`, expected failure: the undo gives back "A", "B", "C", or "A", "B")
-- [ ] 4.3 Write the failing e2e tests of the same two scenarios (Presentation panel Move up and Move down, frame tool, relay; `-g "A reorder of the slides another participant"` and `-g "Undo of a frame creation overtaken"`, expected failure: the same as 4.2)
+- [x] 4.1 Write the regression guard `A remote patch marks the own steps it overtakes › A remote setting that leaves the text sizes marks no text size step` (native, filter `text_sizes`; `Red: n/a (no document-level part is marked yet, the undo works)`), so that 4.4 is held to the per-part comparison
+- [x] 4.2 Write the failing native tests `Undo skips a step another participant changed since › A reorder of the slides another participant changed since is skipped` and `Undo keeps the order of the slides another participant changed › Undo of a frame creation overtaken by a remote reorder keeps the remote order` (filter `slides`, expected failure: the undo gives back "A", "B", "C", or "A", "B")
+- [x] 4.3 Write the failing e2e tests of the same two scenarios (Presentation panel Move up and Move down, frame tool, relay; `-g "A reorder of the slides another participant"` and `-g "Undo of a frame creation overtaken"`, expected failure: the same as 4.2)
 - [ ] 4.4 Implement the document-level keys of design D1 (`Slides` for an entry of `Slides` alone, `DocumentColors`, `TextSizes`, `Settings`, `Properties`, marked only when the value changed) and design D4 (`slides_overtaken`, `Entry::apply` and `History::send` leaving the `Slides` operation out, reconciliation in `take_delta`); verify 4.1, 4.2 and 4.3 pass
 
 ## 5. Local behaviour unchanged

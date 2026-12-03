@@ -1,13 +1,14 @@
 //! The shapes another participant of an online board changed (collab-spike, design D5): applied as
 //! the sender wrote them, with no rule and no history entry.
 
-use board_model::{PATCH_VERSION, Patch, PatchOp, Shape, ShapeId};
+use board_model::{Document, PATCH_VERSION, Patch, PatchOp, Shape, ShapeId};
 
 use super::{Editor, Gesture};
 use crate::history::{Key, Touched};
 
-/// The keys a remote operation changes (change `author-undo`, design D1).
-fn keys_of(op: &PatchOp) -> Touched {
+/// The keys a remote operation changes in `doc`, read before it applies (change `author-undo`,
+/// design D1): a document-level part only when its value changes.
+fn keys_of(op: &PatchOp, doc: &Document) -> Touched {
     let keys = match op {
         PatchOp::Put { page, shape, .. } => {
             vec![Key::Shape(shape.id.clone()), Key::PageContent(page.clone())]
@@ -25,6 +26,7 @@ fn keys_of(op: &PatchOp) -> Touched {
         PatchOp::PageRename { id, .. } => vec![Key::PageName(id.clone())],
         PatchOp::PageMove { id, .. } => vec![Key::PagePlace(id.clone())],
         PatchOp::PageBackground { id, .. } => vec![Key::PageBackground(id.clone())],
+        PatchOp::Slides { ids } if *ids != doc.presentation => vec![Key::Slides],
         _ => Vec::new(),
     };
     keys.into_iter().collect()
@@ -114,7 +116,7 @@ impl Editor {
 
     /// One operation of a remote patch. The own steps it overtook are marked (design D1).
     fn remote_op(&mut self, op: &PatchOp) {
-        self.history.overtake(&keys_of(op));
+        self.history.overtake(&keys_of(op, &self.doc));
         // A deletion of the current page leaves it for the page a deletion from the list would
         // show (design D6); the only page is never deleted.
         if let PatchOp::PageDelete { id } = op

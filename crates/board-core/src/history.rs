@@ -25,6 +25,8 @@ pub(crate) enum Key {
     PageName(PageId),
     PagePlace(PageId),
     PageBackground(PageId),
+    /// The order of the slides changed value.
+    Slides,
 }
 
 /// The keys a remote apply changed (design D1).
@@ -322,6 +324,10 @@ impl Entry {
     fn overtaken_by(&self, page: Option<&PageId>, touched: &Touched) -> bool {
         let has = |key: Key| touched.contains(&key);
         let gone = |p: Option<&PageId>| p.is_some_and(|p| has(Key::PageGone(p.clone())));
+        // A reorder of the slides alone (design D4).
+        if has(Key::Slides) && self.ops.iter().all(|op| matches!(op, Op::Slides { .. })) {
+            return true;
+        }
         self.ops.iter().any(|op| match op {
             Op::Create { shape, .. } | Op::Delete { shape, .. } => {
                 has(Key::Shape(shape.id.clone())) || gone(page)
@@ -355,13 +361,19 @@ impl Entry {
     }
 
     /// Applies the entry forward (redo) or backward (undo) and returns the ids it touched.
-    fn apply(&self, doc: &mut Document, forward: bool) -> Vec<ShapeId> {
+    /// The order of the slides is left as it is when `keep_slides` (change `author-undo`, design
+    /// D4).
+    fn apply(&self, doc: &mut Document, forward: bool, keep_slides: bool) -> Vec<ShapeId> {
+        let ops = self
+            .ops
+            .iter()
+            .filter(|op| !(keep_slides && matches!(op, Op::Slides { .. })));
         if forward {
-            for op in &self.ops {
+            for op in ops {
                 op.apply(doc, true);
             }
         } else {
-            for op in self.ops.iter().rev() {
+            for op in ops.rev() {
                 op.apply(doc, false);
             }
         }
@@ -390,6 +402,9 @@ struct Stamped {
     /// Another participant changed something this entry changed since it was recorded, undone or
     /// redone (change `author-undo`, design D1): the next undo or redo that reaches it drops it.
     overtaken: bool,
+    /// Another participant changed only the order of the slides of this entry, which also changes
+    /// shapes (design D4): undo and redo leave the order as it is.
+    slides_overtaken: bool,
 }
 
 /// One operation the history applied, in the direction it was applied, with the page of its entry
@@ -472,11 +487,12 @@ impl History {
         if self.saved > self.undos.len() {
             self.saved = usize::MAX;
         }
-        self.send(&entry, true, page.clone());
+        self.send(&entry, true, page.clone(), false);
         self.undos.push(Stamped {
             entry,
             page,
             overtaken: false,
+            slides_overtaken: false,
         });
         self.redos.clear();
         self.recorded += 1;
@@ -484,12 +500,17 @@ impl History {
 
     /// Adds the operations of an entry applied in one direction to the outbox (design D3): in the
     /// order they were applied, backward in reverse.
-    fn send(&mut self, entry: &Entry, forward: bool, page: Option<PageId>) {
+    /// The order of the slides is left out when `keep_slides` (design D4).
+    fn send(&mut self, entry: &Entry, forward: bool, page: Option<PageId>, keep_slides: bool) {
         let page = page.or_else(|| self.page.clone());
+        let kept = entry
+            .ops
+            .iter()
+            .filter(|op| !(keep_slides && matches!(op, Op::Slides { .. })));
         let ops: Vec<&Op> = if forward {
-            entry.ops.iter().collect()
+            kept.collect()
         } else {
-            entry.ops.iter().rev().collect()
+            kept.rev().collect()
         };
         self.outbox.extend(ops.into_iter().map(|op| Applied {
             op: op.clone(),
@@ -560,8 +581,9 @@ impl History {
     /// Undoes the last entry; returns the ids of the shapes it touched.
     pub fn undo(&mut self, doc: &mut Document) -> Option<Vec<ShapeId>> {
         let stamped = self.undos.pop()?;
-        let ids = stamped.entry.apply(doc, false);
-        self.send(&stamped.entry, false, stamped.page.clone());
+        let keep = stamped.slides_overtaken;
+        let ids = stamped.entry.apply(doc, false, keep);
+        self.send(&stamped.entry, false, stamped.page.clone(), keep);
         self.redos.push(stamped);
         self.travels += 1;
         Some(ids)
@@ -569,8 +591,9 @@ impl History {
 
     pub fn redo(&mut self, doc: &mut Document) -> Option<Vec<ShapeId>> {
         let stamped = self.redos.pop()?;
-        let ids = stamped.entry.apply(doc, true);
-        self.send(&stamped.entry, true, stamped.page.clone());
+        let keep = stamped.slides_overtaken;
+        let ids = stamped.entry.apply(doc, true, keep);
+        self.send(&stamped.entry, true, stamped.page.clone(), keep);
         self.undos.push(stamped);
         self.travels += 1;
         Some(ids)
@@ -583,8 +606,21 @@ impl History {
             return;
         }
         for stamped in self.undos.iter_mut().chain(self.redos.iter_mut()) {
-            if !stamped.overtaken && stamped.entry.overtaken_by(stamped.page.as_ref(), touched) {
+            if stamped.overtaken {
+                continue;
+            }
+            if stamped.entry.overtaken_by(stamped.page.as_ref(), touched) {
                 stamped.overtaken = true;
+            } else if touched.contains(&Key::Slides)
+                && stamped
+                    .entry
+                    .ops
+                    .iter()
+                    .any(|op| matches!(op, Op::Slides { .. }))
+            {
+                // A reorder of the slides alone is overtaken whole (above); in a step that also
+                // changes shapes only the order of the slides is (design D4).
+                stamped.slides_overtaken = true;
             }
         }
     }
