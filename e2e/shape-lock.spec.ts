@@ -4,6 +4,7 @@ import type { Shape } from '../src/core-pkg/board'
 import {
 	applyPatch,
 	buildTtufx,
+	chooseLanguage,
 	click,
 	connector,
 	cutShortcut,
@@ -429,5 +430,31 @@ test.describe('The lock of an element travels in the file', () => {
 		await expect(opened.getByTestId('lock-layer').locator('*')).toHaveCount(0)
 		await drag(opened, { x: 200, y: 200 }, { x: 300, y: 200 })
 		expect(await placeOf(opened, 'P')).toEqual({ x: 200, y: 100 })
+	})
+})
+
+test.describe('The lock is named in both languages', () => {
+	test('The lock is named in French', async ({ page }) => {
+		await seed(page, { shapes: [locked(postIt('P', 100, 100))] })
+		await chooseLanguage(page, 'fr')
+		await expect(padlock(page, 'P')).toHaveAttribute('aria-label', 'Verrouillé')
+		await click(page, { x: 200, y: 200 })
+		const at = await toScreen(page, { x: 200, y: 200 })
+		await page.mouse.click(at.x, at.y, { button: 'right' })
+		const menu = page.getByTestId('context-menu')
+		await expect(menu.getByRole('menuitem').nth(4)).toContainText('Déverrouiller')
+		await expect(padlock(page, 'P')).toHaveAttribute('aria-label', 'Verrouillé')
+	})
+
+	test('The lock is named in English', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewPlatform', x: 300, y: 300, w: 452, h: 44 }],
+		})
+		await click(page, { x: 400, y: 322 })
+		const lock = page.getByTestId('shape-toolbar-lock')
+		await expect(lock).toHaveAccessibleName('Lock')
+		await lock.click()
+		await expect(lock).toHaveAccessibleName('Unlock')
+		await expect(padlock(page, 'C')).toHaveAttribute('aria-label', 'Locked')
 	})
 })
