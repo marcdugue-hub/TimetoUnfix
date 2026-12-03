@@ -338,3 +338,98 @@ fn limits_an_unknown_field_stops_the_server() {
     let said = String::from_utf8_lossy(&output.stderr);
     assert!(said.contains("max_participant"), "{said}");
 }
+
+/// The lines of `server` of level `warn` and event `event`.
+fn warnings(server: &Server, event: &str) -> Vec<Value> {
+    server
+        .events(event)
+        .into_iter()
+        .filter(|e| e["level"] == "warn")
+        .collect()
+}
+
+/// The server logs JSON lines and answers a health check › Each log line is a JSON object
+#[tokio::test]
+async fn logs_each_log_line_is_a_json_object() {
+    let server = Server::start(&std::env::temp_dir(), &fresh_dir("data"), "");
+    let first = joined_with(server.addr, "a", "").await;
+    leave(first).await;
+    pause(0.5).await;
+    let lines = server.lines();
+    for line in &lines {
+        let value: Value = serde_json::from_str(line).unwrap_or_else(|_| panic!("{line}"));
+        assert!(value.is_object(), "{line}");
+        for member in ["time", "level", "event"] {
+            assert!(value.get(member).is_some(), "{member} in {line}");
+        }
+    }
+    for event in ["start", "join", "leave"] {
+        assert!(!server.events(event).is_empty(), "{event} in {lines:?}");
+    }
+}
+
+/// The server logs JSON lines and answers a health check › A board near its participant limit is
+/// logged
+#[tokio::test]
+async fn logs_a_board_near_its_participant_limit_is_logged() {
+    let server = Server::start(
+        &std::env::temp_dir(),
+        &fresh_dir("data"),
+        "max_participants_per_board = 5\nwarn_ratio = 0.8",
+    );
+    let mut participants = Vec::new();
+    for _ in 0..3 {
+        participants.push(joined_with(server.addr, "a", "").await);
+    }
+    pause(0.3).await;
+    assert!(
+        warnings(&server, "participants-high").is_empty(),
+        "{:?}",
+        server.lines()
+    );
+    participants.push(joined_with(server.addr, "a", "").await);
+    pause(0.3).await;
+    let high = warnings(&server, "participants-high");
+    assert!(
+        high.iter().any(|w| w["board"] == "a"),
+        "{:?}",
+        server.lines()
+    );
+}
+
+/// The server logs JSON lines and answers a health check › Low free disk is logged at start
+#[tokio::test]
+async fn logs_low_free_disk_is_logged_at_start() {
+    let server = Server::start(
+        &std::env::temp_dir(),
+        &fresh_dir("data"),
+        "min_free_disk_gb = 1000000000",
+    );
+    pause(0.3).await;
+    assert!(
+        !warnings(&server, "disk-low").is_empty(),
+        "{:?}",
+        server.lines()
+    );
+}
+
+/// The server logs JSON lines and answers a health check › The health check answers ok
+#[tokio::test]
+async fn logs_the_health_check_answers_ok() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let server = Server::start(&std::env::temp_dir(), &fresh_dir("data"), "");
+    let mut stream = tokio::net::TcpStream::connect(server.addr)
+        .await
+        .expect("a connection");
+    stream
+        .write_all(b"GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+        .await
+        .expect("the request is sent");
+    let mut answer = String::new();
+    tokio::time::timeout(WAIT, stream.read_to_string(&mut answer))
+        .await
+        .expect("an answer in time")
+        .expect("an answer");
+    assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+    assert!(answer.ends_with("\r\n\r\nok"), "{answer}");
+}
