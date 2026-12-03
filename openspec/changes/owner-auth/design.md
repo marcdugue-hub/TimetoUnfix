@@ -138,6 +138,19 @@ The owner's decisions of 2026-12-03 evening (issue #246) settled this list: `tru
 - Session lifetime 30 days, not sliding; pending sign-ins in memory.
 - Provider buttons are text only (no provider logo: trademark guidelines and the rule on pictograms).
 
+### D12. Choices made during apply
+
+- The client of a provider is built from its discovery document and key set at each start and each callback of a sign-in, not cached (D1 said cached, refetched on an unknown `kid`): a key rotation of the provider needs no code and no restart, and sign-ins are rare (sessions last 30 days). Tested against the fake.
+- A refused callback logs `sign-in-refused` with a reason (`state`, `browser`, `token-exchange`, `no-id-token`, `token`, `tenant`, `unverified`, `no-email`, `not-on-whitelist`, `not-configured`), never an address; a provider that cannot be reached logs `sign-in-failed` and redirects with `sign-in=failed`. A callback whose sign-in cookie does not match its state consumes the pending sign-in.
+- Any identity of a whitelisted address links to the owner of that address (`INSERT OR REPLACE` of the identity), so the owner is always found by the salted hash of the verified address.
+- The creator of a document is read from `document_owners` (rank 0) whenever the quota is counted, falling back to `documents.owner`; `documents.owner` takes the creator at the next write of the document. An upload before the first write already counts for the creator.
+- The checks of the configuration (no `@`, the same address twice, a provider without `public_url`) got their own test, named after the requirement, as they have no scenario of their own.
+- The page reads the display name from `GET /auth/session` (also after a reload and on the screen of another owner's board, which has no welcome); the welcome's `account` is sent as designed but the menu does not need it. Enter in the name field stores the name and folds the menu.
+- The account menu sits under the Display group, out of the flow of the bar (absolutely placed), so that the measured height of the bar and its two-group layout do not change.
+- A guest who joins an unknown board by its address still creates it, without an owner list: the board then belongs to the admin entry (guests by address end with #247).
+- The test server of `e2e/owner-auth.spec.ts` serves the page built by `e2e/online-client/start-served.sh` (the Playwright config builds it), rather than `npm run build`.
+- `scripts/collab-measure.ts` loads the board as guests (`?role=guest`), since the Docker configuration does not trust addresses.
+
 ## Risks / Trade-offs
 
 - [A Microsoft work account without `xms_edov` cannot sign in] → documented in the deployment notes of the decision record: enable the optional claim in the app registration.
