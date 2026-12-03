@@ -1,0 +1,68 @@
+# online-client Specification
+
+## Purpose
+
+The page of an online board as a deliverable (decision 0101): it survives network drops and server restarts by turning read-only, reconnecting and resynchronising, it follows the roles of the participants for export, and it runs under the content security policy of the server that serves it.
+
+## Requirements
+
+### Requirement: A lost connection makes the board read-only
+
+A page joined to an online board SHALL, as soon as its connection to the server is lost, show a banner "Reconnecting…" over the board and turn the board read-only: a gesture SHALL change nothing in the document, send nothing and leave no undo step, while the camera, the selection and the page switcher keep working. The banner SHALL stay until the page has joined the board again.
+
+#### Scenario: The banner shows when the connection is lost
+- **GIVEN** a participant on an online board
+- **WHEN** its connection to the server is lost
+- **THEN** within one second its page shows the banner "Reconnecting…"
+
+#### Scenario: A gesture while reconnecting changes nothing
+- **GIVEN** two participants on the same online board holding one post-it, and the connection of the second lost
+- **WHEN** the second creates a post-it from the toolbar and drags the existing post-it 200 pixels to the right
+- **THEN** the second page still holds only the existing post-it, at its former position, and the first page receives nothing
+
+### Requirement: The page reconnects and resynchronises
+
+A page whose connection is lost SHALL try to join the board again on its own, after a delay that starts at half a second and doubles at each failed attempt up to ten seconds, a restarted server included. Once joined, it SHALL show the board as the server holds it (a fresh snapshot), hide the banner, make the board editable again, and keep the page it showed, when the board still holds it, with the same camera.
+
+#### Scenario: The page shows the changes made while it was away
+- **GIVEN** two participants on the same online board, and the connection of the second lost
+- **WHEN** the first creates a post-it from the toolbar, then the connection of the second comes back
+- **THEN** the banner of the second page disappears and the second page shows the post-it at the same position as the first
+
+#### Scenario: The board is editable again after the reconnection
+- **GIVEN** two participants on the same online board, and the second has lost its connection and joined again
+- **WHEN** the second creates a Base from the toolbar
+- **THEN** the first page shows the Base with the same id, position and size
+
+#### Scenario: The page keeps its view after the reconnection
+- **GIVEN** a participant on an online board of two pages, showing the second page at a zoom of 200%
+- **WHEN** its connection is lost and comes back
+- **THEN** its page shows the second page at a zoom of 200%
+
+#### Scenario: The page retries until the server answers
+- **GIVEN** a participant on an online board whose connection is lost, and a server that refuses its next three attempts to join
+- **WHEN** the server accepts the fourth attempt
+- **THEN** the page has joined the board, each attempt came after a longer delay than the one before, and the banner is gone
+
+### Requirement: Guests and readers cannot export
+
+A page joined to an online board as a guest or as a reader SHALL NOT export the board: the Export button SHALL be disabled and the Export shortcut SHALL open no dialog. A page joined as the owner, and a page that is not online, SHALL export as before (spec `export`).
+
+#### Scenario: A guest cannot export
+- **GIVEN** an owner page and a guest page on the same online board, the owner has created a post-it
+- **WHEN** the guest page shows the post-it and its user presses the Export shortcut
+- **THEN** the Export button of the guest page is disabled and no Export dialog opens
+
+#### Scenario: A reader cannot export
+- **GIVEN** an owner page and a reader page on the same online board, the owner has created a post-it
+- **WHEN** the reader page shows the post-it and its user presses the Export shortcut
+- **THEN** the Export button of the reader page is disabled and no Export dialog opens
+
+### Requirement: The online page runs under the content security policy of the server
+
+The built web page, served by the server of the online mode with its content security policy (spec `sync-server`, "The server sends a content security policy with the web page"), SHALL join a board given by its bare name on the server's own address and SHALL work under that policy, with no inline script and no violation of the policy reported.
+
+#### Scenario: The served page works under the policy
+- **GIVEN** the built web page served by the server with its content security policy
+- **WHEN** a participant opens the page of a board by its name on the server's address, creates a post-it from the toolbar and exports the page as PNG
+- **THEN** the response of the page carries the policy, the page joined the board, it shows the post-it, the PNG file is downloaded, and the page reported no violation of the policy
