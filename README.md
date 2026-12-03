@@ -152,6 +152,18 @@ npm run package -- --dir   # a package for this system, without installer (needs
 
 All commands are listed in [`AGENTS.md`](AGENTS.md).
 
+## Online server (development)
+
+The server of the online mode is `crates/board-server` (decision 0107). On a Mac, `npm run dev:online` starts it with the page and prints the address of a board to open in two browsers. Its image holds the page built beforehand:
+
+```sh
+npm run build
+docker build -f crates/board-server/Dockerfile -t ttufx-board-server .
+docker run --read-only --tmpfs /tmp -v ttufx-data:/data -p 7171:7171 ttufx-board-server
+```
+
+Every limit is in `/data/board-server.toml` (edit it in the volume, then restart); the documents are in `/data/board-server.sqlite`; `/healthz` answers `ok`; the log is JSON lines on the standard output. Until sign-in, the role of a participant (owner, guest, reader) is read from the address of the board: anyone who knows the address can claim any role, so do not expose this server to the public yet.
+
 ## Releasing
 
 The version of the app is the `version` of `package.json`; a release is the tag `v<version>`.

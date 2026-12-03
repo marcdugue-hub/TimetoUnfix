@@ -67,5 +67,5 @@ Working rules for this change:
 
 ## 10. Docs and gate
 
-- [ ] 10.1 Write the decision record `docs/decisions/NNNN-sync-server.md` (next free number) and its row in `docs/decisions/README.md`; update the `board-server` and commands lines of `AGENTS.md` (`npm run dev:online`, `data_dir`), and the README section of the image (roles trusted from the address until #246)
+- [x] 10.1 Write the decision record `docs/decisions/NNNN-sync-server.md` (next free number) and its row in `docs/decisions/README.md`; update the `board-server` and commands lines of `AGENTS.md` (`npm run dev:online`, `data_dir`), and the README section of the image (roles trusted from the address until #246)
 - [ ] 10.2 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit` and the full `npm run test:e2e`; all green
