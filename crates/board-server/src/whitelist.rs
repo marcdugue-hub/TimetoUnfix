@@ -38,6 +38,20 @@ impl Whitelist {
         self.admin.as_deref()
     }
 
+    /// The storage quota of the entry of address hash `hash`, if it is on the whitelist.
+    pub(crate) fn quota(&self, config: &Config, hash: &[u8]) -> Option<u64> {
+        let index = *self.entries.get(hash)?;
+        Some(config.entry_quota(&config.owners[index]))
+    }
+
+    /// The quota of the admin account: its entry's, else the admin quota of the configuration.
+    pub(crate) fn admin_quota(&self, config: &Config) -> u64 {
+        self.admin
+            .as_deref()
+            .and_then(|hash| self.quota(config, hash))
+            .unwrap_or(config.admin_quota_bytes)
+    }
+
     /// True when the address of hash `hash` is on the whitelist.
     pub(crate) fn holds(&self, hash: &[u8]) -> bool {
         self.entries.contains_key(hash)

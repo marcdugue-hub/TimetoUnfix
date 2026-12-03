@@ -397,30 +397,35 @@ fn now_millis() -> i64 {
 
 impl Store {
     /// Stores `media` once and links it to `document` (design D5), within the quota of the
-    /// owner of `document` (design D6): the check and the insert happen under the connection's
+    /// owner of `document` (design D6), given its address hash: the check and the insert happen under the connection's
     /// lock, so that two uploads never both pass the last bytes of a quota.
     pub(crate) fn put_media(
         &self,
         document: &str,
         media: &Media,
-        quota_of: impl Fn(&str) -> u64,
+        quota_of: impl Fn(&str, Option<&[u8]>) -> u64,
         room_for: impl Fn(u64) -> bool,
     ) -> std::io::Result<Result<Put, &'static str>> {
         let mut conn = self.conn.lock().map_err(failed)?;
         let tx = conn.transaction().map_err(failed)?;
+        // The account of a document is its creator, first of its owner list (change `owner-auth`,
+        // design D5), else its stored owner; `''` is the admin's.
         let owner: String = tx
             .query_row(
-                "SELECT owner FROM documents WHERE name = ?1",
+                "SELECT COALESCE(
+                   (SELECT CAST(owner_id AS TEXT) FROM document_owners
+                    WHERE document = ?1 AND rank = 0),
+                   (SELECT owner FROM documents WHERE name = ?1), '')",
                 params![document],
                 |row| row.get(0),
             )
-            .optional()
-            .map_err(failed)?
-            .unwrap_or_default();
+            .map_err(failed)?;
         // The images linked to a document of `owner`; a document without a row is the admin's.
         const OWNED: &str = "SELECT dm.media FROM document_media dm
-             LEFT JOIN documents d ON d.name = dm.document
-             WHERE COALESCE(d.owner, '') = ?1";
+             WHERE COALESCE(
+               (SELECT CAST(o.owner_id AS TEXT) FROM document_owners o
+                WHERE o.document = dm.document AND o.rank = 0),
+               (SELECT d.owner FROM documents d WHERE d.name = dm.document), '') = ?1";
         let counted: bool = tx
             .query_row(
                 &format!("SELECT EXISTS (SELECT 1 FROM ({OWNED}) WHERE media = ?2)"),
@@ -428,7 +433,18 @@ impl Store {
                 |row| row.get(0),
             )
             .map_err(failed)?;
-        let quota = quota_of(&owner);
+        let hash: Option<Vec<u8>> = if owner.is_empty() {
+            None
+        } else {
+            tx.query_row(
+                "SELECT email_hash FROM owners WHERE id = CAST(?1 AS INTEGER)",
+                params![owner],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(failed)?
+        };
+        let quota = quota_of(&owner, hash.as_deref());
         let usage: i64 = tx
             .query_row(
                 &format!("SELECT COALESCE(SUM(size), 0) FROM media WHERE id IN ({OWNED})"),

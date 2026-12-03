@@ -106,14 +106,24 @@ pub(crate) async fn upload(
         bytes: prepared.bytes,
     };
     let store = Arc::clone(&hub.store);
-    let config = hub.config.clone();
+    let shared = Arc::clone(&hub);
     let board = name.clone();
     let stored = tokio::task::spawn_blocking(move || {
+        let config = &shared.config;
         let put = store.put_media(
             &board,
             &media,
-            |owner| quota_of(&config, owner),
-            |size| room_for(&config, size),
+            |owner, hash| {
+                // The quota of the whitelist entry (change `owner-auth`), else of the account.
+                hash.and_then(|h| shared.whitelist.quota(config, h))
+                    .or_else(|| {
+                        owner
+                            .is_empty()
+                            .then(|| shared.whitelist.admin_quota(config))
+                    })
+                    .unwrap_or_else(|| quota_of(config, owner))
+            },
+            |size| room_for(config, size),
         )?;
         Ok::<_, std::io::Error>((media, put))
     })

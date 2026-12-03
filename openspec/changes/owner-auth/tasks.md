@@ -68,8 +68,8 @@ Two run windows, one change: **Part A, the server (sections 1 to 11)** ends on t
 
 ## 11. Quotas per owner, and the stop point of Part A
 
-- [ ] 11.1 Write the failing tests `Uploads stay within the quota of the document's owner and the free disk › Each owner has the quota of its whitelist entry` and `› The quota of a shared board counts for its creator` in `crates/board-server/tests/media.rs`. Run `cargo test -p board-server --test media`; expected failure: A receives 201 (the admin quota is used for every document), and B's upload on A's board is counted against the admin quota.
-- [ ] 11.2 Implement it: `quota_of(owner)` reads the whitelist entry of the document's creator (`documents.owner`; the owner quota for an owner off the list), never of the co-owner who uploads.
+- [x] 11.1 Write the failing tests `Uploads stay within the quota of the document's owner and the free disk › Each owner has the quota of its whitelist entry` and `› The quota of a shared board counts for its creator` in `crates/board-server/tests/media.rs`. Run `cargo test -p board-server --test media`; expected failure: A receives 201 (the admin quota is used for every document), and B's upload on A's board is counted against the admin quota.
+- [x] 11.2 Implement it: `quota_of(owner)` reads the whitelist entry of the document's creator (`documents.owner`; the owner quota for an owner off the list), never of the co-owner who uploads.
 - [ ] 11.3 Stop point of Part A (no code): run `npm run lint:rust`, `npm run test:core`, `npm run test:unit`, and `npx playwright test e2e/live-sync.spec.ts e2e/online-client.spec.ts e2e/online-images.spec.ts --project=chromium` (the existing online suites, on `trust_address_roles = true`); all green, the branch is a coherent state to leave between two run windows. Tick sections 1 to 11 in this file (`docs:` commit) and report the stop.
 
 # Part B: the page
