@@ -112,6 +112,9 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
         .route("/media/{id}", get(media::serve).options(media::preflight))
         .route("/auth/{provider}/start", get(signin::start))
         .route("/auth/{provider}/callback", get(signin::callback))
+        .route("/auth/session", get(session::info))
+        .route("/auth/name", axum::routing::post(session::rename))
+        .route("/auth/sign-out", axum::routing::post(session::sign_out))
         .with_state(Arc::clone(&hub));
     // The files of the web page beside the boards, `index.html` for any other path (design D12).
     let app = match &hub.config.web_root {
@@ -232,23 +235,11 @@ async fn upgrade(
     // Without the trust of the address, the owner role needs a signed-in owner (design D6).
     if role == Role::Owner
         && !hub.config.trust_address_roles
-        && owner_of(&hub, &headers).await.is_none()
+        && session::current(&hub, &headers).await.is_none()
     {
         return ws.on_upgrade(|socket| refuse(socket, "sign-in-required"));
     }
     ws.on_upgrade(move |socket| participate(socket, name, role, hub))
-}
-
-/// The session of the owner whose session cookie `headers` carry, if it is stored (design D4).
-async fn owner_of(hub: &Hub, headers: &HeaderMap) -> Option<store::Session> {
-    let token = session::cookie(headers, session::SESSION_COOKIE)?;
-    let store = Arc::clone(&hub.store);
-    let session = tokio::task::spawn_blocking(move || store.session(&session::token_hash(&token)))
-        .await
-        .ok()?
-        .ok()??;
-    // An address taken off the whitelist is no longer an owner (design D5).
-    hub.whitelist.holds(&session.email_hash).then_some(session)
 }
 
 /// Refuses a join: the error `code`, then the close; nothing is stored.

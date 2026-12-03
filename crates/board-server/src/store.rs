@@ -26,7 +26,6 @@ pub(crate) struct Store {
 }
 
 /// A stored session with its owner (change `owner-auth`, design D4).
-#[allow(dead_code)]
 pub(crate) struct Session {
     pub(crate) owner: i64,
     pub(crate) csrf: String,
@@ -179,6 +178,28 @@ impl Store {
         conn.execute(
             "INSERT INTO sessions (token_hash, owner_id, csrf, expires) VALUES (?1, ?2, ?3, ?4)",
             params![token_hash, owner, csrf, expires],
+        )
+        .map_err(failed)?;
+        Ok(())
+    }
+
+    /// Ends the session of the token hash `token_hash` (design D4).
+    pub(crate) fn end_session(&self, token_hash: &[u8]) -> std::io::Result<()> {
+        let conn = self.conn.lock().map_err(failed)?;
+        conn.execute(
+            "DELETE FROM sessions WHERE token_hash = ?1",
+            params![token_hash],
+        )
+        .map_err(failed)?;
+        Ok(())
+    }
+
+    /// Stores the display name of `owner`.
+    pub(crate) fn rename(&self, owner: i64, name: &str) -> std::io::Result<()> {
+        let conn = self.conn.lock().map_err(failed)?;
+        conn.execute(
+            "UPDATE owners SET name = ?2 WHERE id = ?1",
+            params![owner, name],
         )
         .map_err(failed)?;
         Ok(())
