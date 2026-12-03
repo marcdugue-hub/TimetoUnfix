@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import type { Shape } from '../src/core-pkg/board'
@@ -22,6 +23,7 @@ import {
 	openFile,
 	pasteShortcut,
 	patches,
+	png200x100,
 	postIt,
 	readHistory,
 	readShape,
@@ -31,6 +33,7 @@ import {
 	redo,
 	saveFile,
 	seed,
+	seedAsset,
 	selectedIds,
 	setCamera,
 	star,
@@ -653,5 +656,147 @@ test.describe('Every formatting bar ends with the lock button', () => {
 		await expect(lock).toBeFocused()
 		await page.keyboard.press('Enter')
 		await expect.poll(() => isLocked(page, 'B')).toBe(true)
+	})
+})
+
+/** Seeds the document, then the picture its images and cards show (the asset id is its sha256). */
+async function seedWithPicture(page: Page, shapes: (asset: string) => Shape[]): Promise<void> {
+	const bytes = Uint8Array.from(png200x100().buffer)
+	const asset = createHash('sha256').update(bytes).digest('hex')
+	await seed(page, { shapes: shapes(asset) })
+	await seedAsset(page, 'image/png', bytes)
+}
+
+/** An imported image of 200 by 100 showing the asset. */
+function image(id: string, x: number, y: number, asset: string): Shape {
+	return { id, kind: 'image', x, y, w: 200, h: 100, asset }
+}
+
+test.describe('One element with no formatting bar shows the lock bar', () => {
+	test('An image shows the lock bar', async ({ page }) => {
+		await seedWithPicture(page, (asset) => [image('I', 300, 300, asset)])
+		await click(page, { x: 400, y: 350 })
+		expect(await selectedIds(page)).toEqual(['I'])
+		await expect(lockBar(page)).toBeVisible()
+		expect(await barButtons(page, 'lock-toolbar')).toEqual(['lock-button'])
+		await expect(lockButton(page)).toHaveAccessibleName('Lock')
+		const bar = await lockBar(page).boundingBox()
+		const top = await toScreen(page, { x: 300, y: 300 })
+		expect((bar?.y ?? 0) + (bar?.height ?? 0)).toBeLessThanOrEqual(top.y - 12 + 1)
+	})
+
+	test('The lock bar locks the image', async ({ page }) => {
+		await seedWithPicture(page, (asset) => [image('I', 300, 300, asset)])
+		await click(page, { x: 400, y: 350 })
+		await lockBar(page).getByTestId('lock-button').click()
+		await expect.poll(() => isLocked(page, 'I')).toBe(true)
+		expect(await selectedIds(page)).toEqual(['I'])
+		await expect(padlock(page, 'I')).toBeVisible()
+		expect(await barButtons(page, 'lock-toolbar')).toEqual(['lock-button'])
+		await expect(lockButton(page)).toHaveAccessibleName('Unlock')
+	})
+
+	test('A card and the legend show the lock bar', async ({ page }) => {
+		await seedWithPicture(page, (asset) => [
+			{ id: 'D', kind: 'card', x: 300, y: 300, w: 200, h: 214, asset },
+			{ id: 'L', kind: 'legend', x: 700, y: 300, w: 300, h: 84 },
+		])
+		await click(page, { x: 400, y: 400 })
+		expect(await selectedIds(page)).toEqual(['D'])
+		await expect(lockBar(page)).toBeVisible()
+		expect(await barButtons(page, 'lock-toolbar')).toEqual(['lock-button'])
+		await expect(lockButton(page)).toHaveAccessibleName('Lock')
+		await click(page, { x: 850, y: 340 })
+		expect(await selectedIds(page)).toEqual(['L'])
+		await expect(lockBar(page)).toBeVisible()
+		expect(await barButtons(page, 'lock-toolbar')).toEqual(['lock-button'])
+		await expect(lockButton(page)).toHaveAccessibleName('Lock')
+	})
+
+	test('Two unlocked images show no lock bar', async ({ page }) => {
+		await seedWithPicture(page, (asset) => [
+			image('I', 300, 300, asset),
+			image('J', 700, 300, asset),
+		])
+		await click(page, { x: 400, y: 350 })
+		await expect(lockBar(page)).toBeVisible()
+		await click(page, { x: 800, y: 350 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['I', 'J'])
+		await expect(page.getByTestId('composition-palette')).toBeVisible()
+		await expect(lockBar(page)).toHaveCount(0)
+		await expect(lockButton(page)).toHaveCount(0)
+	})
+})
+
+test.describe('Locking and unlocking are undo steps', () => {
+	test('A lock from a bar of each family is undone and redone', async ({ page }) => {
+		const cases: {
+			shapes: (asset: string) => Shape[]
+			id: string
+			at: { x: number; y: number }
+			bar: string
+		}[] = [
+			{
+				shapes: () => [base('B', 300, 300, 400, 300)],
+				id: 'B',
+				at: { x: 500, y: 450 },
+				bar: 'base-toolbar',
+			},
+			{
+				shapes: () => [{ id: 'C', kind: 'crewPlatform', x: 300, y: 300, w: 452, h: 44 }],
+				id: 'C',
+				at: { x: 400, y: 322 },
+				bar: 'shape-toolbar',
+			},
+			{
+				shapes: () => [postIt('P', 300, 300)],
+				id: 'P',
+				at: { x: 400, y: 400 },
+				bar: 'post-it-toolbar',
+			},
+			{
+				shapes: () => [connector('K', { x: 300, y: 300 }, { x: 500, y: 500 }, 'straight')],
+				id: 'K',
+				at: { x: 400, y: 400 },
+				bar: 'connector-style-toolbar',
+			},
+			{
+				shapes: () => [frame({ id: 'F', x: 300, y: 200, w: 640, h: 360 })],
+				id: 'F',
+				at: { x: 300, y: 350 },
+				bar: 'frame-toolbar',
+			},
+			{
+				shapes: () => [star('S', 'starMaintenance', 300, 300)],
+				id: 'S',
+				at: { x: 314, y: 314 },
+				bar: 'star-toolbar',
+			},
+			{
+				shapes: (asset) => [image('I', 300, 300, asset)],
+				id: 'I',
+				at: { x: 400, y: 350 },
+				bar: 'lock-toolbar',
+			},
+		]
+		for (const { shapes, id, at, bar } of cases) {
+			await seedWithPicture(page, shapes)
+			await click(page, at)
+			expect(await selectedIds(page), id).toEqual([id])
+			await page.getByTestId(bar).getByTestId('lock-button').click()
+			await expect.poll(() => isLocked(page, id), id).toBe(true)
+			await undo(page)
+			await expect.poll(() => isLocked(page, id), id).toBe(false)
+			await expect(page.getByTestId(bar), id).toBeVisible()
+			await expect(page.getByTestId(bar).getByTestId('lock-button'), id).toHaveAccessibleName(
+				'Lock',
+			)
+			await redo(page)
+			await expect.poll(() => isLocked(page, id), id).toBe(true)
+			await expect(lockBar(page), id).toBeVisible()
+			await expect(lockButton(page), id).toHaveAccessibleName('Unlock')
+			if (bar !== 'lock-toolbar') await expect(page.getByTestId(bar), id).toHaveCount(0)
+			expect(await selectedIds(page), id).toEqual([id])
+		}
 	})
 })
