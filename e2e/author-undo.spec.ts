@@ -2,11 +2,20 @@ import { expect, type Page, test } from '@playwright/test'
 import type { Document } from '../src/core-pkg/board'
 import {
 	armTool,
+	BASE_TILE_KIND,
 	click,
+	dragShapeBy,
+	expectDrawnAsDocument,
 	frame,
+	make,
 	openEditor,
 	openPanel,
+	patches,
+	postIt,
+	readHistory,
+	readShape,
 	readShapes,
+	redo,
 	relay,
 	seed,
 	sequenceNames,
@@ -29,7 +38,7 @@ const FREE: Document['settings'] = { nonOverlap: true, guides: false }
 
 /**
  * The first page (author `ab`) and a second page of the same context (author `cd`), both on the
- * document `doc`, the camera at the origin.
+ * document `doc`, the camera at the origin and at half size, so that the whole board shows.
  */
 async function pair(page: Page, doc: Document) {
 	const other = await page.context().newPage()
@@ -39,8 +48,10 @@ async function pair(page: Page, doc: Document) {
 	] as const) {
 		await openEditor(p, `&authorSeed=${author}`)
 		await seed(p, doc)
-		await setCamera(p, { x: 0, y: 0, zoom: 1 })
+		await setCamera(p, { x: 0, y: 0, zoom: 0.5 })
 	}
+	// The first page is in front: a key held with a click (Shift) reaches the page in front.
+	await page.bringToFront()
 	return { other, hand: relay(page, other) }
 }
 
@@ -84,4 +95,117 @@ test(`${KEEPS} › Undo after a remote reorder of the slides keeps the remote or
 		expect(await sequenceNames(p)).toEqual(['B', 'A'])
 		expect(await frameNames(p)).toEqual(['A', 'B'])
 	}
+})
+
+const SKIPS = 'Undo skips a step another participant changed since'
+
+/** One Post-it "P", or two with "Q" below it. */
+function notes(two = false): Document {
+	return {
+		nextId: 100,
+		settings: FREE,
+		shapes: two ? [postIt('P', 300, 300), postIt('Q', 300, 700)] : [postIt('P', 300, 300)],
+	}
+}
+
+/** The place of a shape on a page. */
+async function placeOf(page: Page, id: string): Promise<{ x: number; y: number }> {
+	const s = await readShape(page, id)
+	return { x: s.x, y: s.y }
+}
+
+/** Both pages draw the shape `id` at `at`, where their document puts it. */
+async function expectBothAt(pages: Page[], id: string, at: { x: number; y: number }) {
+	for (const p of pages) {
+		expect(await placeOf(p, id)).toEqual(at)
+		await expectDrawnAsDocument(p)
+	}
+}
+
+test(`${SKIPS} › Undo skips a move of a shape another participant moved since`, async ({
+	page,
+}) => {
+	const { other, hand } = await pair(page, notes())
+	await dragShapeBy(page, 'P', { x: 200, y: 0 })
+	await hand(page)
+	await dragShapeBy(other, 'P', { x: 0, y: 400 })
+	await hand(other)
+	const moved = await placeOf(other, 'P')
+	expect(moved).toEqual({ x: 500, y: 700 })
+	const before = (await patches(page)).length
+	await undo(page)
+	await hand(page)
+	await expectBothAt([page, other], 'P', moved)
+	expect(await patches(page)).toHaveLength(before)
+	expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
+})
+
+test(`${SKIPS} › The same undo goes on below a skipped step`, async ({ page }) => {
+	const { other, hand } = await pair(page, notes())
+	await make(page, BASE_TILE_KIND, { x: 1200, y: 300 })
+	await hand(page)
+	await dragShapeBy(page, 'P', { x: 200, y: 0 })
+	await hand(page)
+	await dragShapeBy(other, 'P', { x: 0, y: 400 })
+	await hand(other)
+	const moved = await placeOf(other, 'P')
+	await undo(page)
+	await hand(page)
+	for (const p of [page, other]) {
+		expect((await readShapes(p)).map((s) => s.kind)).toEqual(['postIt'])
+	}
+	await expectBothAt([page, other], 'P', moved)
+	await redo(page)
+	await hand(page)
+	for (const p of [page, other]) {
+		expect((await readShapes(p)).map((s) => s.kind).sort()).toEqual([BASE_TILE_KIND, 'postIt'])
+		await expectDrawnAsDocument(p)
+	}
+})
+
+test(`${SKIPS} › A step over several shapes is skipped whole`, async ({ page }) => {
+	const { other, hand } = await pair(page, notes(true))
+	await click(page, { x: 400, y: 400 })
+	await click(page, { x: 400, y: 800 }, { shift: true })
+	await dragShapeBy(page, 'P', { x: 300, y: 0 })
+	await hand(page)
+	const mine = await placeOf(page, 'P')
+	expect(mine).toEqual({ x: 600, y: 300 })
+	expect(await placeOf(page, 'Q')).toEqual({ x: 600, y: 700 })
+	await dragShapeBy(other, 'Q', { x: 0, y: 400 })
+	await hand(other)
+	const theirs = await placeOf(other, 'Q')
+	await undo(page)
+	await hand(page)
+	await expectBothAt([page, other], 'P', mine)
+	await expectBothAt([page, other], 'Q', theirs)
+})
+
+test(`${SKIPS} › A change of another shape does not skip the step`, async ({ page }) => {
+	const { other, hand } = await pair(page, notes(true))
+	await dragShapeBy(page, 'P', { x: 300, y: 0 })
+	await hand(page)
+	await dragShapeBy(other, 'Q', { x: 0, y: 400 })
+	await hand(other)
+	const theirs = await placeOf(other, 'Q')
+	await undo(page)
+	await hand(page)
+	await expectBothAt([page, other], 'P', { x: 300, y: 300 })
+	await expectBothAt([page, other], 'Q', theirs)
+})
+
+test(`${SKIPS} › Redo skips a step another participant changed since`, async ({ page }) => {
+	const { other, hand } = await pair(page, notes())
+	await dragShapeBy(page, 'P', { x: 200, y: 0 })
+	await hand(page)
+	await undo(page)
+	await hand(page)
+	expect(await placeOf(other, 'P')).toEqual({ x: 300, y: 300 })
+	await dragShapeBy(other, 'P', { x: 0, y: 400 })
+	await hand(other)
+	const moved = await placeOf(other, 'P')
+	await redo(page)
+	await hand(page)
+	await expectBothAt([page, other], 'P', moved)
+	expect((await readHistory(page)).redo).toBe(0)
 })
