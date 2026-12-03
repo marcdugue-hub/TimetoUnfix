@@ -48,8 +48,8 @@ Working rules for this change:
 
 - [x] 6.1 Write the failing native tests `Locking and unlocking are undo steps › Undo unlocks and redo locks again`, `› Locking a selection of three elements is one step` and `› Undo goes back past a lock` (filter `undo`, expected failure: the undo of 2.2's step leaves the lock if recorded outside `record_step`, or the guard blocks the undo of the drag; if all pass, say so and keep them)
 - [x] 6.2 Implement what they need (undo and redo bypass the guard); verify the command passes
-- [ ] 6.3 Write the failing e2e tests `Locking and unlocking are undo steps › Undo unlocks and redo locks again` and `› Undo goes back past a lock` (real Cmd/Ctrl+Z and Cmd/Ctrl+Shift+Z, then a real drag; this is the undo/redo e2e coverage of the new gesture), and `› The lock step gives a patch with the field` in `e2e/shape-lock.spec.ts` (two pages of one context, patches handed through the hook as in `e2e/shape-patches.spec.ts`; expected failure: the second page draws no padlock until the padlock follows remote records)
-- [ ] 6.4 Implement what remains; verify the e2e tests pass
+- [x] 6.3 Write the failing e2e tests `Locking and unlocking are undo steps › Undo unlocks and redo locks again` and `› Undo goes back past a lock` (real Cmd/Ctrl+Z and Cmd/Ctrl+Shift+Z, then a real drag; this is the undo/redo e2e coverage of the new gesture), and `› The lock step gives a patch with the field` in `e2e/shape-lock.spec.ts` (two pages of one context, patches handed through the hook as in `e2e/shape-patches.spec.ts`; expected failure: the second page draws no padlock until the padlock follows remote records)
+- [x] 6.4 Implement what remains; verify the e2e tests pass
 
 ## 7. File (requirement "The lock of an element travels in the file" of `document-file`)
 

@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import type { Shape } from '../src/core-pkg/board'
 import {
+	applyPatch,
 	click,
 	connector,
 	cutShortcut,
@@ -14,15 +15,18 @@ import {
 	modifier,
 	openEditor,
 	pasteShortcut,
+	patches,
 	postIt,
 	readHistory,
 	readShape,
 	readShapes,
+	redo,
 	seed,
 	selectedIds,
 	setCamera,
 	svgText,
 	toScreen,
+	undo,
 	watchClipboard,
 } from './helpers'
 
@@ -332,5 +336,52 @@ test.describe('Copies of a locked element are unlocked', () => {
 		expect(await isLocked(page, 'P')).toBe(true)
 		const pasted = (await readShapes(page)).filter((shape) => shape.id !== 'P')
 		expect(pasted.map((shape) => shape.locked === true)).toEqual([false, false])
+	})
+})
+
+test.describe('Locking and unlocking are undo steps', () => {
+	test('Undo unlocks and redo locks again', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await click(page, { x: 200, y: 200 })
+		await lockShortcut(page)
+		await expect.poll(() => isLocked(page, 'P')).toBe(true)
+		await undo(page)
+		await expect.poll(() => isLocked(page, 'P')).toBe(false)
+		await expect(padlock(page, 'P')).toHaveCount(0)
+		await redo(page)
+		await expect.poll(() => isLocked(page, 'P')).toBe(true)
+		await expect(padlock(page, 'P')).toBeVisible()
+		await undo(page)
+		await drag(page, { x: 200, y: 200 }, { x: 300, y: 200 })
+		expect(await placeOf(page, 'P')).toEqual({ x: 200, y: 100 })
+	})
+
+	test('Undo goes back past a lock', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await drag(page, { x: 200, y: 200 }, { x: 300, y: 200 })
+		expect(await placeOf(page, 'P')).toEqual({ x: 200, y: 100 })
+		await lockShortcut(page)
+		await expect.poll(() => isLocked(page, 'P')).toBe(true)
+		await undo(page)
+		await undo(page)
+		await expect.poll(() => isLocked(page, 'P')).toBe(false)
+		expect(await placeOf(page, 'P')).toEqual({ x: 100, y: 100 })
+	})
+
+	test('The lock step gives a patch with the field', async ({ page }) => {
+		const other = await page.context().newPage()
+		await openEditor(other)
+		for (const p of [page, other]) await seed(p, { shapes: [postIt('P', 100, 100)] })
+		await click(page, { x: 200, y: 200 })
+		await lockShortcut(page)
+		await expect.poll(() => isLocked(page, 'P')).toBe(true)
+		const sent = await patches(page)
+		expect(sent).toHaveLength(1)
+		const locked = await readShape(page, 'P')
+		expect(sent[0]?.ops).toEqual([{ op: 'put', page: 'page-0', shape: locked }])
+		expect(locked.locked).toBe(true)
+		for (const [i, patch] of sent.entries()) await applyPatch(other, patch, i + 1)
+		expect(await isLocked(other, 'P')).toBe(true)
+		await expect(padlock(other, 'P')).toBeVisible()
 	})
 })
