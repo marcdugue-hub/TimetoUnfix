@@ -664,4 +664,13 @@ pub enum Input {
     /// other seed is ignored; `None` clears it. Session state, never a record.
     #[serde(rename_all = "camelCase")]
     SetAuthorSeed { seed: Option<String>, t: f64 },
+    /// A patch another participant made, with the sequence number the server gave it (change
+    /// `shape-patches`, design D6): applied as written, with no rule, no history entry and no patch
+    /// of its own.
+    #[serde(rename_all = "camelCase")]
+    RemotePatch {
+        patch: board_model::Patch,
+        seq: u64,
+        t: f64,
+    },
 }

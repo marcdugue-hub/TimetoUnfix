@@ -814,6 +814,7 @@ impl Editor {
             Input::TextFitted { heights, .. } => self.text_fitted(&heights),
             Input::RemoteShapes { put, delete, .. } => self.remote_shapes(put, &delete),
             Input::SetAuthorSeed { seed, .. } => self.set_author_seed(seed),
+            Input::RemotePatch { .. } => {}
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
         let delta = self.take_delta();
@@ -1069,6 +1070,7 @@ impl Editor {
             text_sizes: self.doc.settings.text_sizes,
             command: self.command_outcome.take(),
             fit: self.take_fit(),
+            patch: None,
         }
     }
 

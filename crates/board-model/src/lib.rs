@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use tsify::Tsify;
 
 pub mod definitions;
+pub mod patch;
 pub mod stages;
 
 pub use definitions::{
@@ -17,6 +18,7 @@ pub use definitions::{
     ShapeDef, Size, Style, TextAlign, TextFamily, TextPlacement, TextSpec, VerticalAlign,
     definition,
 };
+pub use patch::{DocumentState, PATCH_VERSION, Patch, PatchOp};
 pub use stages::{NEUTRAL, STAGES, Stage, stage};
 
 /// Stable identifier of a shape. Ids come from the seeded document, never from a random source.

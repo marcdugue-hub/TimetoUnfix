@@ -336,4 +336,9 @@ pub struct Delta {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub fit: Vec<ShapeId>,
+    /// The patch of the step this input recorded, undo and redo included, and of the
+    /// document-level state it changed (change `shape-patches`, design D2, D3): absent when none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub patch: Option<board_model::Patch>,
 }
