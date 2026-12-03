@@ -14,8 +14,8 @@ Working rules for this change:
 
 ## 2. Read-only editor (design D4)
 
-- [ ] 2.1 Write the failing native tests in `crates/board-core/tests/read_only.rs`: `A lost connection makes the board read-only › A gesture while reconnecting changes nothing` (with `SetReadOnly { on: true }`, a creation from the tool and a drag of an existing post-it leave the document equal and give no patch) and `A read-only board records no step › Undo while reconnecting does nothing` (a created post-it stays after `Undo`, and after `SetReadOnly { on: false }` the undo stack still takes it back); add `Input::SetReadOnly` as a variant the editor ignores so that the failure is an assertion (`bash scripts/cargo.sh test -p board-core --test read_only`, expected failure: the dragged post-it moved, the patch is not empty)
-- [ ] 2.2 Implement the guard of design D4 in `Editor::handle` and `BoardGateway.setReadOnly`; verify the tests pass and `npm run test:core` stays green
+- [x] 2.1 Write the failing native tests in `crates/board-core/tests/read_only.rs`: `A lost connection makes the board read-only › A gesture while reconnecting changes nothing` (with `SetReadOnly { on: true }`, a creation from the tool and a drag of an existing post-it leave the document equal and give no patch) and `A read-only board records no step › Undo while reconnecting does nothing` (a created post-it stays after `Undo`, and after `SetReadOnly { on: false }` the undo stack still takes it back); add `Input::SetReadOnly` as a variant the editor ignores so that the failure is an assertion (`bash scripts/cargo.sh test -p board-core --test read_only`, expected failure: the dragged post-it moved, the patch is not empty)
+- [x] 2.2 Implement the guard of design D4 in `Editor::handle` and `BoardGateway.setReadOnly`; verify the tests pass and `npm run test:core` stays green
 
 ## 3. Backoff and the connection loop (design D3, D5)
 

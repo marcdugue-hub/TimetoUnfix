@@ -307,6 +307,9 @@ pub struct Editor {
     /// come from, the text they were listed for, and whether a delta listed them already. Session
     /// state, never a record.
     pending_fit: BTreeMap<ShapeId, commands_apply::PendingFit>,
+    /// The board is read-only while an online page has lost its connection (change
+    /// `online-client`, design D4). Session state, never a record.
+    read_only: bool,
 }
 
 pub(crate) fn shape_polygon(s: &Shape) -> Poly {
@@ -585,6 +588,59 @@ impl Editor {
 
     /// Handles one raw input event and returns what the page must redraw.
     pub fn handle(&mut self, input: Input) -> Delta {
+        if let Input::SetReadOnly { on, .. } = input {
+            self.read_only = on;
+            return self.take_delta();
+        }
+        // While read-only (change `online-client`, design D4), every input but a remote change
+        // and a page switch runs on a copy kept aside: when it changed the document, the document
+        // and the history are given back, the restored shapes are redrawn and no patch is given.
+        if !self.read_only
+            || matches!(
+                input,
+                Input::RemotePatch { .. } | Input::RemoteShapes { .. } | Input::SwitchPage { .. }
+            )
+        {
+            return self.handle_input(input);
+        }
+        let doc = self.doc.clone();
+        let history = self.history.clone();
+        let slides = (self.slides_committed.clone(), self.slides_seen);
+        let mut delta = self.handle_input(input);
+        delta.patch = None;
+        if self.doc == doc {
+            self.history = history;
+            return delta;
+        }
+        let touched: Vec<ShapeId> = delta
+            .changed
+            .iter()
+            .map(|s| s.id.clone())
+            .chain(delta.removed.iter().cloned())
+            .collect();
+        self.doc = doc;
+        self.history = history;
+        (self.slides_committed, self.slides_seen) = slides;
+        let held = |id: &ShapeId, doc: &Document| doc.find(id).is_some();
+        self.selection.retain(|id| held(id, &self.doc));
+        if self.editing.as_ref().is_some_and(|id| !held(id, &self.doc)) {
+            self.editing = None;
+        }
+        if self
+            .text_box
+            .as_ref()
+            .is_some_and(|id| !held(id, &self.doc))
+        {
+            self.text_box = None;
+        }
+        self.dirty.extend(touched);
+        self.order_dirty = true;
+        let mut restored = self.take_delta();
+        restored.patch = None;
+        restored
+    }
+
+    fn handle_input(&mut self, input: Input) -> Delta {
         // A pending preview of the slider is one step before anything else happens (design D3).
         if !matches!(input, Input::SetShapeStyle { .. }) {
             self.finalise_style_preview();
