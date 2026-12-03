@@ -10,7 +10,7 @@ Working rules for this change:
 
 ## 1. Skeleton (no behavior)
 
-- [ ] 1.1 Split `crates/board-server/src/lib.rs` into the modules of design D1 with the spike's behavior unchanged; add the dependencies `board-model`, `rusqlite` (bundled), `zstd`, `tower-http` (fs), `fs4`, tokio features `signal` and `fs`; update the `board-server` row of `crates/board-core/tests/layering.rs` and its comment table (design D1); verify `npm run test:core` and `npm run lint:rust` pass unchanged
+- [x] 1.1 Split `crates/board-server/src/lib.rs` into the modules of design D1 with the spike's behavior unchanged; add the dependencies `board-model`, `rusqlite` (bundled), `zstd`, `tower-http` (fs), `fs4`, tokio features `signal` and `fs`; update the `board-server` row of `crates/board-core/tests/layering.rs` and its comment table (design D1); verify `npm run test:core` and `npm run lint:rust` pass unchanged
 
 ## 2. Model-level patch application (requirement "A patch applies to a document without the editor" of `board-core`)
 

@@ -147,7 +147,9 @@ fn page_mut<'a>(doc: &'a mut Document, id: &PageId) -> Option<&'a mut Page> {
 fn apply_op(doc: &mut Document, op: &PatchOp) {
     match op {
         PatchOp::Put { page, shape, index } => {
-            let Some(page) = page_mut(doc, page) else { return };
+            let Some(page) = page_mut(doc, page) else {
+                return;
+            };
             if let Some(slot) = page.shapes.iter_mut().find(|s| s.id == shape.id) {
                 *slot = shape.clone();
             } else {
@@ -161,7 +163,9 @@ fn apply_op(doc: &mut Document, op: &PatchOp) {
             }
         }
         PatchOp::Order { page, id, index } => {
-            let Some(page) = page_mut(doc, page) else { return };
+            let Some(page) = page_mut(doc, page) else {
+                return;
+            };
             if let Some(at) = page.shapes.iter().position(|s| &s.id == id) {
                 let shape = page.shapes.remove(at);
                 let at = (*index).min(page.shapes.len());

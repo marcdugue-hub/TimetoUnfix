@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "The relay of the online boards: orders per-shape operations, last writer wins per shape, and rebroadcasts them (collab-spike)."
+description = "The server of the online mode: rooms, numbered patches validated and rebroadcast, rights, and documents stored in SQLite (sync-server)."
 
 [lints]
 workspace = true
@@ -16,10 +16,18 @@ path = "src/main.rs"
 
 [dependencies]
 axum = { version = "=0.8.9", default-features = false, features = ["http1", "tokio", "ws"] }
-tokio = { version = "=1.54.1", features = ["rt-multi-thread", "macros", "net", "sync", "time"] }
+tokio = { version = "=1.54.1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "signal", "fs"] }
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.154"
 toml = "=1.2.3"
+# The documents, the patches and the shape table (sync-server, design D1); never `board-core`.
+board-model = { path = "../board-model" }
+# The store: SQLite compiled in (no system library in the image), contents compressed (design D4).
+rusqlite = { version = "=0.43.0", features = ["bundled"] }
+zstd = "=0.14.5"
+# The files of the web page (design D12) and the free disk of the data directory (design D11).
+tower-http = { version = "=0.7.1", features = ["fs"] }
+fs4 = "=1.1.1"
 
 [dev-dependencies]
 # Real WebSocket clients for the tests of the relay (design D8).
