@@ -15,7 +15,7 @@ Strict TDD (AGENTS.md, Workflow): each "Write the failing test" task is committe
 ## 3. Upload key and authorisation
 
 - [ ] 3.1 Write the failing tests `Only a joined owner or guest uploads an image › An owner uploads a PNG`, `› A guest uploads an image` and `› A reader's welcome carries no upload key` in a new `crates/board-server/tests/media.rs` (HTTP helper in `tests/common`). Run `cargo test -p board-server --test media`; expected failure: the welcome has no `upload` field / the route answers 404.
-- [ ] 3.2 Implement it: `getrandom` dependency (and its row in `crates/board-core/tests/layering.rs`), key drawn per owner or guest join, kept in `Participant`, sent as `upload` in the welcome; route `POST /board/{name}/media` with the body limit of D3; preparation by `board_file::image::prepare`; `media` and `document_media` tables (schema version 2 migration); 201 / 200 answers.
+- [x] 3.2 Implement it: `getrandom` dependency (and its row in `crates/board-core/tests/layering.rs`), key drawn per owner or guest join, kept in `Participant`, sent as `upload` in the welcome; route `POST /board/{name}/media` with the body limit of D3; preparation by `board_file::image::prepare`; `media` and `document_media` tables (schema version 2 migration); 201 / 200 answers.
 - [ ] 3.3 Write the failing tests `› An upload without a key is refused`, `› The key of another board is refused` and `› The key of a participant who left is refused`. Run `cargo test -p board-server --test media`; expected failure: status 201 instead of 403 (if 3.2 already refuses, commit as guards and say so).
 - [ ] 3.4 Implement it: the lookup of the key among the participants of the room named by the path, 403 `forbidden` otherwise.
 

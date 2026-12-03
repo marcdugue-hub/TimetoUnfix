@@ -36,7 +36,6 @@ impl Store {
         conn.execute_batch(
             "PRAGMA journal_mode=WAL;
              PRAGMA temp_store=MEMORY;
-             PRAGMA user_version=1;
              CREATE TABLE IF NOT EXISTS documents (
                name    TEXT PRIMARY KEY,
                seq     INTEGER NOT NULL,
@@ -46,6 +45,28 @@ impl Store {
              );",
         )
         .map_err(failed)?;
+        // Schema version 2 (change `online-images`, design D5): the owner of each document, the
+        // images stored once by content, and the links of the documents to them.
+        let version: i64 = conn
+            .query_row("PRAGMA user_version", [], |row| row.get(0))
+            .map_err(failed)?;
+        if version < 2 {
+            conn.execute_batch(
+                "BEGIN;
+                 ALTER TABLE documents ADD COLUMN owner TEXT NOT NULL DEFAULT '';
+                 CREATE TABLE media (
+                   id TEXT PRIMARY KEY, mime TEXT NOT NULL, size INTEGER NOT NULL,
+                   bytes BLOB NOT NULL, created INTEGER NOT NULL, unused_since INTEGER
+                 );
+                 CREATE TABLE document_media (
+                   document TEXT NOT NULL, media TEXT NOT NULL,
+                   PRIMARY KEY (document, media)
+                 );
+                 PRAGMA user_version=2;
+                 COMMIT;",
+            )
+            .map_err(failed)?;
+        }
         Ok(Store {
             conn: Mutex::new(conn),
         })
@@ -101,5 +122,47 @@ impl Store {
         )
         .map_err(failed)?;
         Ok(())
+    }
+}
+
+/// An image prepared by the server, ready to be stored (change `online-images`, design D5).
+pub(crate) struct Media {
+    pub(crate) id: String,
+    pub(crate) mime: &'static str,
+    pub(crate) bytes: Vec<u8>,
+}
+
+fn now_millis() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as i64)
+}
+
+impl Store {
+    /// Stores `media` once and links it to `document` (design D5); true when the bytes were new
+    /// on the server.
+    pub(crate) fn put_media(&self, document: &str, media: &Media) -> std::io::Result<bool> {
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        let added = tx
+            .execute(
+                "INSERT OR IGNORE INTO media (id, mime, size, bytes, created)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![
+                    media.id,
+                    media.mime,
+                    media.bytes.len() as i64,
+                    media.bytes,
+                    now_millis()
+                ],
+            )
+            .map_err(failed)?;
+        tx.execute(
+            "INSERT OR IGNORE INTO document_media (document, media) VALUES (?1, ?2)",
+            params![document, media.id],
+        )
+        .map_err(failed)?;
+        tx.commit().map_err(failed)?;
+        Ok(added == 1)
     }
 }

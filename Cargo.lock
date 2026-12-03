@@ -224,6 +224,7 @@ dependencies = [
  "board-model",
  "fs4",
  "futures-util",
+ "getrandom 0.4.3",
  "rusqlite",
  "serde",
  "serde_json",

@@ -4,6 +4,7 @@
 
 mod config;
 mod log;
+mod media;
 mod protocol;
 mod rights;
 mod room;
@@ -25,7 +26,7 @@ use tokio::sync::{Mutex, mpsc};
 pub use config::{Config, EXAMPLE};
 use protocol::{Incoming, error};
 use rights::Role;
-use room::{Participant, Room, drawn_seed};
+use room::{Participant, Room, drawn_key, drawn_seed};
 
 /// The content security policy sent with the web page (change `online-client`, design D8): scripts
 /// from the server and WebAssembly, no inline script, connections to the server and to secure
@@ -88,6 +89,12 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
         .route("/health", get(|| async { "ok" }))
         .route("/healthz", get(healthz))
         .route("/board/{name}", get(upgrade))
+        .route(
+            "/board/{name}/media",
+            axum::routing::post(media::upload).layer(axum::extract::DefaultBodyLimit::max(
+                board_file::image::MAX_BYTES + 1,
+            )),
+        )
         .with_state(Arc::clone(&hub));
     // The files of the web page beside the boards, `index.html` for any other path (design D12).
     let app = match &hub.config.web_root {
@@ -187,10 +194,10 @@ async fn write(hub: &Hub, name: &str, room: &Mutex<Room>) {
 }
 
 /// The rooms held in memory, by board name (design D3).
-struct Hub {
-    config: Config,
-    store: Arc<store::Store>,
-    boards: Mutex<HashMap<String, Arc<Mutex<Room>>>>,
+pub(crate) struct Hub {
+    pub(crate) config: Config,
+    pub(crate) store: Arc<store::Store>,
+    pub(crate) boards: Mutex<HashMap<String, Arc<Mutex<Room>>>>,
 }
 
 async fn upgrade(
@@ -316,6 +323,8 @@ async fn join(
             break candidate;
         }
     };
+    // An owner or a guest may upload images; a reader may not (change `online-images`, D2).
+    let upload = (role != Role::Reader).then(drawn_key);
     // The seed is stored with the document, so that it is never given again (design D4).
     changed(hub, name, &board, &mut held);
     held.participants.insert(
@@ -324,6 +333,7 @@ async fn join(
             queue: sender,
             seed,
             role,
+            upload,
         },
     );
     // The welcome is the first message of the queue: any patch numbered later comes after.

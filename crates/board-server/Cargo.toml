@@ -28,10 +28,12 @@ zstd = "=0.14.5"
 # The files of the web page (design D12) and the free disk of the data directory (design D11).
 tower-http = { version = "=0.7.1", features = ["fs", "set-header"] }
 fs4 = "=1.1.1"
+# The images of the online documents (change online-images): the pipeline of the desktop, run
+# again on every upload (design D1), and the upload keys drawn from the OS (design D2).
+board-file = { path = "../board-file" }
+getrandom = "=0.4.3"
 
 [dev-dependencies]
 # Real WebSocket clients for the tests of the relay (design D8).
 tokio-tungstenite = "=0.29.0"
 futures-util = "=0.3.34"
-# The pipeline of the images, to compute in the tests the id the server must give (online-images).
-board-file = { path = "../board-file" }
