@@ -1,6 +1,13 @@
-# The image of board-server (collab-spike, design D10). Built from the repository root:
-#   docker build -f crates/board-server/Dockerfile -t ttufx-board-server:spike .
-# Runs as a non-root user and writes nothing on disk, so `docker run --read-only` works.
+# The image of board-server (change sync-server, design D12): the server of the online mode and the
+# web page. Build the page first, then the image, from the repository root:
+#   npm run build
+#   docker build -f crates/board-server/Dockerfile -t ttufx-board-server .
+# Run with a read-only root file system and one volume:
+#   docker run --read-only --tmpfs /tmp -v ttufx-data:/data -p 7171:7171 ttufx-board-server
+# A new named volume receives /data/board-server.toml from the image (listen on every interface,
+# data in /data, the page in /srv/web; every other limit takes its default, see
+# board-server.example.toml): edit it in the volume. The database is /data/board-server.sqlite. Until sign-in (owner-auth), the role of a participant is read
+# from the join address: do not expose this server to the public.
 
 FROM rust:1.98-slim AS build
 WORKDIR /src
@@ -12,7 +19,9 @@ RUN cargo build --release -p board-server --locked
 
 FROM gcr.io/distroless/cc-debian12:nonroot
 COPY --from=build /src/target/release/board-server /usr/local/bin/board-server
-COPY crates/board-server/board-server.docker.toml /etc/board-server/board-server.toml
+COPY --chown=nonroot:nonroot crates/board-server/board-server.docker.toml /data/board-server.toml
+COPY dist /srv/web
+VOLUME /data
 USER nonroot
 EXPOSE 7171
-ENTRYPOINT ["/usr/local/bin/board-server", "--config", "/etc/board-server/board-server.toml"]
+ENTRYPOINT ["/usr/local/bin/board-server", "--config", "/data/board-server.toml"]

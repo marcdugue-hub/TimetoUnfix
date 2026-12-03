@@ -1,75 +1,70 @@
-import type { Shape } from '../../core-pkg/board'
-import type { NumberedOp, Op } from './protocol'
+import type { Patch, PatchOp } from '../../core-pkg/board'
 
 /**
- * The operations of one participant in flight (collab-spike, design D6): what its own gestures
- * changed and the server has not sent back yet, and the last known record of each shape.
- *
- * A remote operation on a shape with an own change waiting to be sent, or sent and not back yet,
- * is dropped: the own one comes later in the server's order and wins. Once every own operation on
- * the shape is back, remote operations apply again; after the last echo every page holds the
- * server's state.
+ * The key of the element an operation changes (change `sync-server`, design D10): a shape, a
+ * group, a page, or a part of the document.
  */
-export class Pending {
-	/** The last known record of each shape, as JSON text. */
-	private readonly known = new Map<string, string>()
-	/** The own operations not sent yet, one per shape, the last state. */
-	private readonly buffered = new Map<string, Op>()
-	/** The own operations sent and not back yet, counted per shape. */
-	private readonly inFlight = new Map<string, number>()
-
-	/** Records the shapes of the board as the welcome gave them. */
-	seed(shapes: readonly Shape[]): void {
-		this.known.clear()
-		for (const shape of shapes) this.known.set(shape.id, JSON.stringify(shape))
-	}
-
-	/** Takes the shapes a local delta changed and removed, keeping the ones that differ. */
-	local(changed: readonly Shape[], removed: readonly string[]): void {
-		for (const shape of changed) {
-			const text = JSON.stringify(shape)
-			if (this.known.get(shape.id) === text) continue
-			this.known.set(shape.id, text)
-			this.buffered.set(shape.id, { op: 'put', shape })
-		}
-		for (const id of removed) {
-			if (!this.known.delete(id)) continue
-			this.buffered.set(id, { op: 'delete', id })
-		}
-	}
-
-	/** The operations to send now, one per shape, each counted in flight. */
-	flush(): Op[] {
-		const ops = [...this.buffered.values()]
-		this.buffered.clear()
-		for (const op of ops) {
-			const id = idOf(op)
-			this.inFlight.set(id, (this.inFlight.get(id) ?? 0) + 1)
-		}
-		return ops
-	}
-
-	/** The remote operations of a message to apply; an own operation back leaves the flight. */
-	incoming(from: string, ops: readonly NumberedOp[], self: string): Op[] {
-		const apply: Op[] = []
-		for (const numbered of ops) {
-			const { seq: _, ...op } = numbered
-			const id = idOf(op)
-			if (from === self) {
-				const left = (this.inFlight.get(id) ?? 1) - 1
-				if (left > 0) this.inFlight.set(id, left)
-				else this.inFlight.delete(id)
-				continue
-			}
-			if (this.inFlight.has(id) || this.buffered.has(id)) continue
-			if (op.op === 'put') this.known.set(id, JSON.stringify(op.shape))
-			else this.known.delete(id)
-			apply.push(op)
-		}
-		return apply
+export function keyOf(op: PatchOp): string {
+	switch (op.op) {
+		case 'put':
+			return `shape:${op.shape.id}`
+		case 'delete':
+		case 'order':
+			return `shape:${op.id}`
+		case 'group':
+			return `group:${op.group.id}`
+		case 'ungroup':
+			return `group:${op.id}`
+		case 'pageCreate':
+			return `page:${op.page.id}`
+		case 'pageDelete':
+		case 'pageRename':
+		case 'pageMove':
+		case 'pageBackground':
+			return `page:${op.id}`
+		case 'slides':
+			return 'slides'
+		case 'documentColors':
+			return 'colors'
+		case 'settings':
+			return 'settings'
+		case 'properties':
+			return 'properties'
 	}
 }
 
-function idOf(op: Op): string {
-	return op.op === 'put' ? op.shape.id : op.id
+/**
+ * The own patches of one participant in flight (change `sync-server`, design D10): sent and not
+ * sent back by the server yet, in order.
+ *
+ * A remote operation on an element an own patch in flight changes is dropped: the own patch comes
+ * later in the server's order and wins. Once every own patch on the element is back, remote
+ * operations on it apply again.
+ */
+export class Pending {
+	/** The keys of each own patch in flight, oldest first. */
+	private readonly inFlight: Set<string>[] = []
+
+	/** Records the keys of an own patch sent to the server. */
+	sent(patch: Patch): void {
+		this.inFlight.push(new Set(patch.ops.map(keyOf)))
+	}
+
+	/** Forgets every patch in flight: the board was given back. */
+	clear(): void {
+		this.inFlight.length = 0
+	}
+
+	/**
+	 * A patch the server numbered: `null` for an own patch back (it leaves the flight and is not
+	 * applied again), else the patch without its operations on an element in flight.
+	 */
+	incoming(from: string, self: string, patch: Patch): Patch | null {
+		if (from === self) {
+			this.inFlight.shift()
+			return null
+		}
+		const held = (op: PatchOp) => this.inFlight.some((keys) => keys.has(keyOf(op)))
+		return { ...patch, ops: patch.ops.filter((op) => !held(op)) }
+	}
 }

@@ -1,13 +1,35 @@
-# The configuration of board-server (collab-spike, design D7). Every limit of the server is here;
-# each field shows its default.
+# The configuration of board-server (change sync-server, design D8). Every limit of the server is
+# here; each field shows its default. A field left out takes its default; an unknown field stops
+# the server at start. Read once, at start.
 
 # Address and port the server listens on.
 listen = "127.0.0.1:7171"
-# The largest frame accepted, in bytes.
-max_message_bytes = 262144
+# The directory of the database (board-server.sqlite); the server writes nowhere else.
+data_dir = "data"
+# The folder of the web page served beside the boards; left out, the server serves the boards only.
+# web_root = "/srv/web"
+
 # Joins beyond this number of participants on one board are refused with `board-full`.
-max_participants_per_board = 50
-# Boards held at once; a join that would create one more is refused with `too-many-boards`.
+max_participants_per_board = 20
+# Boards held in memory at once; a join that would load one more is refused with `too-many-boards`.
 max_boards = 100
+# The largest message accepted, in bytes; a larger one is refused with `too-large`.
+max_message_bytes = 262144
 # Messages queued for one participant before it is disconnected.
 queue_per_participant = 1024
+# Messages one connection may send per second; beyond, refused with `rate-limited`.
+max_messages_per_second = 50
+# How long a board without participant stays in memory before it is written and unloaded, in s.
+idle_unload_seconds = 30
+# The longest a changed board waits before it is written, in seconds.
+snapshot_seconds = 5
+# Shapes one document may hold; a patch beyond is refused with `too-many-shapes`.
+max_shapes_per_document = 10000
+# Free disk of the data directory under which a warning is logged, in GB.
+min_free_disk_gb = 10
+# The share of a limit at which a warning is logged (participants of a board, boards held).
+warn_ratio = 0.8
+
+# The accounts allowed to own documents, and the documents each may hold (used by owner-auth).
+owners = []
+max_documents_per_owner = 100

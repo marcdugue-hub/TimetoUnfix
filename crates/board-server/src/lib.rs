@@ -1,145 +1,199 @@
-//! The relay of the online boards (collab-spike, design D2): one document per board name held in
-//! memory, per-shape operations numbered, applied last writer wins per shape and rebroadcast to
-//! every participant of the board. Shapes are opaque JSON objects keyed by their `id` (design D3).
+//! The server of the online mode (change `sync-server`, design D1), grown from the relay of the
+//! collab-spike: one room per open board, operations numbered, applied last writer wins per shape
+//! and rebroadcast to every participant of the board.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+mod config;
+mod log;
+mod protocol;
+mod rights;
+mod room;
+mod store;
+mod validate;
+
+use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::sync::Arc;
 
 use axum::Router;
 use axum::extract::ws::{Message, Utf8Bytes, WebSocket, WebSocketUpgrade};
-use axum::extract::{Path, State};
+use axum::extract::{Path, RawQuery, State};
 use axum::response::Response;
 use axum::routing::get;
 use axum::serve::ListenerExt;
-use serde::Deserialize;
-use serde_json::{Value, json};
 use tokio::sync::{Mutex, mpsc};
 
-/// What the operator sets in the configuration file (design D7). Every field has a default; an
-/// unknown field is refused, so that a misspelt limit is never silently ignored.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct Config {
-    /// Address and port the server listens on.
-    pub listen: String,
-    /// The largest frame accepted, in bytes.
-    pub max_message_bytes: usize,
-    /// Joins beyond this number of participants on one board are refused.
-    pub max_participants_per_board: usize,
-    /// Boards held at once.
-    pub max_boards: usize,
-    /// Messages queued for one participant before it is disconnected.
-    pub queue_per_participant: usize,
-}
-
-impl Default for Config {
-    fn default() -> Self {
-        Config {
-            listen: "127.0.0.1:7171".to_owned(),
-            max_message_bytes: 262_144,
-            max_participants_per_board: 50,
-            max_boards: 100,
-            queue_per_participant: 1024,
-        }
-    }
-}
-
-impl Config {
-    /// Reads a configuration file (TOML).
-    pub fn parse(text: &str) -> Result<Config, String> {
-        toml::from_str(text).map_err(|e| e.to_string())
-    }
-}
+pub use config::{Config, EXAMPLE};
+use protocol::{Incoming, error};
+use rights::Role;
+use room::{Participant, Room, drawn_seed};
 
 /// Starts the server on `config.listen` and returns the address it listens on (port 0 picks a
 /// free port). The server runs on the current `tokio` runtime until the process ends.
 pub async fn serve(config: Config) -> std::io::Result<SocketAddr> {
+    Ok(run(config).await?.address)
+}
+
+/// A running server: its address, and its stop.
+pub struct Running {
+    pub address: SocketAddr,
+    hub: Arc<Hub>,
+}
+
+impl Running {
+    /// Writes every room that holds changes not written yet (design D4), then logs `stop`.
+    pub async fn shutdown(&self) {
+        let rooms: Vec<(String, Arc<Mutex<Room>>)> = self
+            .hub
+            .boards
+            .lock()
+            .await
+            .iter()
+            .map(|(name, room)| (name.clone(), Arc::clone(room)))
+            .collect();
+        for (name, room) in rooms {
+            write(&self.hub, &name, &room).await;
+        }
+        log::info("stop", serde_json::json!({}));
+    }
+}
+
+/// Starts the server on `config.listen`, its database opened in `config.data_dir`.
+pub async fn run(config: Config) -> std::io::Result<Running> {
+    let store = Arc::new(store::Store::open(std::path::Path::new(&config.data_dir))?);
     let listener = tokio::net::TcpListener::bind(&config.listen).await?;
     let address = listener.local_addr()?;
     let hub = Arc::new(Hub {
         config,
+        store,
         boards: Mutex::new(HashMap::new()),
     });
+    log::info(
+        "start",
+        serde_json::json!({ "address": address.to_string(), "dataDir": hub.config.data_dir }),
+    );
+    check_disk(&hub.config);
+    let running = Running {
+        address,
+        hub: Arc::clone(&hub),
+    };
     let app = Router::new()
         .route("/health", get(|| async { "ok" }))
+        .route("/healthz", get(healthz))
         .route("/board/{name}", get(upgrade))
-        .with_state(hub);
+        .with_state(Arc::clone(&hub));
+    // The files of the web page beside the boards, `index.html` for any other path (design D12).
+    let app = match &hub.config.web_root {
+        Some(root) => {
+            let root = std::path::Path::new(root);
+            app.fallback_service(tower_http::services::ServeDir::new(root).fallback(
+                tower_http::services::ServeFile::new(root.join("index.html")),
+            ))
+        }
+        None => app,
+    };
     tokio::spawn(async move {
         let listener = listener.tap_io(|tcp| tune_connection(tcp));
         let _ = axum::serve(listener, app).await;
     });
-    Ok(address)
+    Ok(running)
 }
 
-/// The boards held in memory, by name (design D2).
+/// The count from which a limit `max` is approached: ⌈`ratio` × `max`⌉ (design D11).
+fn high(ratio: f64, max: usize) -> usize {
+    (ratio * max as f64).ceil() as usize
+}
+
+/// Logs `disk-low` when the free space of the data directory is under the minimum of the
+/// configuration (design D11).
+fn check_disk(config: &Config) {
+    let minimum = config.min_free_disk_gb.saturating_mul(1_000_000_000);
+    if let Ok(free) = fs4::available_space(&config.data_dir)
+        && free < minimum
+    {
+        log::warn(
+            "disk-low",
+            serde_json::json!({ "free": free, "minimum": minimum }),
+        );
+    }
+}
+
+/// `/healthz` (design D11): 200 `ok` while the database can be read, 503 otherwise.
+async fn healthz(State(hub): State<Arc<Hub>>) -> (axum::http::StatusCode, &'static str) {
+    let store = Arc::clone(&hub.store);
+    match tokio::task::spawn_blocking(move || store.ping()).await {
+        Ok(true) => (axum::http::StatusCode::OK, "ok"),
+        _ => (axum::http::StatusCode::SERVICE_UNAVAILABLE, "unavailable"),
+    }
+}
+
+/// Marks room `name` changed (design D4): the first change after a write schedules the next one,
+/// never once per patch, at most one interval after the change.
+fn changed(hub: &Arc<Hub>, name: &str, shared: &Arc<Mutex<Room>>, room: &mut Room) {
+    if room.dirty {
+        return;
+    }
+    room.dirty = true;
+    let (hub, name, shared) = (Arc::clone(hub), name.to_owned(), Arc::clone(shared));
+    tokio::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_secs(hub.config.snapshot_seconds)).await;
+        write(&hub, &name, &shared).await;
+    });
+}
+
+/// Writes room `name` if it holds changes not written yet, and logs the `snapshot`; the document
+/// is taken under the room's lock and written outside it.
+async fn write(hub: &Hub, name: &str, room: &Mutex<Room>) {
+    let stored = {
+        let mut room = room.lock().await;
+        if !room.dirty {
+            return;
+        }
+        room.snapshot()
+    };
+    let store = Arc::clone(&hub.store);
+    let seq = stored.seq;
+    let board = name.to_owned();
+    let written = tokio::task::spawn_blocking(move || store.save(&board, &stored)).await;
+    match written {
+        Ok(Ok(())) => {
+            log::info("snapshot", serde_json::json!({ "board": name, "seq": seq }));
+            check_disk(&hub.config);
+        }
+        Ok(Err(e)) => log::line(
+            "error",
+            "write-failed",
+            serde_json::json!({ "board": name, "error": e.to_string() }),
+        ),
+        Err(e) => log::line(
+            "error",
+            "write-failed",
+            serde_json::json!({ "board": name, "error": e.to_string() }),
+        ),
+    }
+}
+
+/// The rooms held in memory, by board name (design D3).
 struct Hub {
     config: Config,
-    boards: Mutex<HashMap<String, Arc<Mutex<Board>>>>,
-}
-
-/// One board: its last sequence number, its shapes and its participants (design D2).
-#[derive(Default)]
-struct Board {
-    seq: u64,
-    /// The number of the last participant id given; ids are never reused while the board lives.
-    joined: u64,
-    /// Every author seed given on this board during its life (change `author-scoped-ids`): a seed
-    /// is never given twice, so that two participants never issue the same id.
-    seeds: BTreeSet<String>,
-    /// The last state of each shape, by id, with the sequence number that created it: the welcome
-    /// lists them in that order, the paint order of their creation.
-    shapes: BTreeMap<String, (u64, Value)>,
-    /// The queue of every participant, by participant id.
-    participants: BTreeMap<String, mpsc::Sender<Utf8Bytes>>,
-}
-
-impl Board {
-    /// Applies one operation, last writer wins per shape (spec `live-sync`): a `put` replaces the
-    /// whole record of its shape, a `delete` removes it, whatever came before.
-    fn apply(&mut self, op: &serde_json::Map<String, Value>) {
-        match op.get("op").and_then(Value::as_str) {
-            Some("put") => {
-                let Some(shape) = op.get("shape") else { return };
-                let Some(id) = shape.get("id").and_then(Value::as_str) else {
-                    return;
-                };
-                let created = self
-                    .shapes
-                    .get(id)
-                    .map_or(self.seq, |(created, _)| *created);
-                self.shapes.insert(id.to_owned(), (created, shape.clone()));
-            }
-            Some("delete") => {
-                if let Some(id) = op.get("id").and_then(Value::as_str) {
-                    self.shapes.remove(id);
-                }
-            }
-            _ => {}
-        }
-    }
-
-    /// The shapes in the order of their creation.
-    fn listed(&self) -> Vec<&Value> {
-        let mut shapes: Vec<&(u64, Value)> = self.shapes.values().collect();
-        shapes.sort_by_key(|(created, _)| *created);
-        shapes.into_iter().map(|(_, shape)| shape).collect()
-    }
+    store: Arc<store::Store>,
+    boards: Mutex<HashMap<String, Arc<Mutex<Room>>>>,
 }
 
 async fn upgrade(
     ws: WebSocketUpgrade,
     Path(name): Path<String>,
+    RawQuery(query): RawQuery,
     State(hub): State<Arc<Hub>>,
 ) -> Response {
-    ws.on_upgrade(move |socket| participate(socket, name, hub))
+    let role = Role::from_query(query.as_deref());
+    ws.on_upgrade(move |socket| participate(socket, name, role, hub))
 }
 
 /// The life of one participant: it joins, receives its welcome and the operations of the board
 /// through its queue, and leaves when its connection closes.
-async fn participate(mut socket: WebSocket, name: String, hub: Arc<Hub>) {
+async fn participate(mut socket: WebSocket, name: String, role: Role, hub: Arc<Hub>) {
     let (sender, mut queue) = mpsc::channel(hub.config.queue_per_participant);
-    let (board, id) = match join(&hub, &name, sender).await {
+    let (board, id) = match join(&hub, &name, role, sender).await {
         Ok(joined) => joined,
         Err(code) => {
             let _ = socket.send(error(code)).await;
@@ -147,6 +201,7 @@ async fn participate(mut socket: WebSocket, name: String, hub: Arc<Hub>) {
             return;
         }
     };
+    let mut bucket = Bucket::new(hub.config.max_messages_per_second);
     loop {
         tokio::select! {
             outgoing = queue.recv() => match outgoing {
@@ -156,70 +211,90 @@ async fn participate(mut socket: WebSocket, name: String, hub: Arc<Hub>) {
             incoming = socket.recv() => match incoming {
                 Some(Ok(Message::Close(_))) | Some(Err(_)) | None => break,
                 Some(Ok(Message::Text(text))) => {
-                    let refused = if text.len() > hub.config.max_message_bytes {
-                        Err("too-large")
+                    if bucket.take() {
+                        receive(&hub, &name, &board, &id, &text).await;
                     } else {
-                        receive(&board, &id, &text).await
-                    };
-                    if let Err(code) = refused
-                        && socket.send(error(code)).await.is_err()
-                    {
-                        break;
+                        log::info("refused", serde_json::json!({ "board": name, "code": "rate-limited" }));
+                        board.lock().await.refuse(&id, "rate-limited");
                     }
                 }
                 Some(Ok(_)) => {}
             },
         }
     }
-    let mut boards = hub.boards.lock().await;
     let mut held = board.lock().await;
     held.participants.remove(&id);
+    log::info(
+        "leave",
+        serde_json::json!({ "board": name, "participant": id, "participants": held.participants.len() }),
+    );
     if held.participants.is_empty() {
+        let generation = held.generation;
+        drop(held);
+        tokio::spawn(unload_when_idle(hub, name, board, generation));
+    }
+}
+
+/// After the idle unload delay (design D3): when the room still has no participant and nobody
+/// joined since (its generation did not change), it is written if needed and unloaded. The map of
+/// rooms stays locked meanwhile, so that nobody joins a room being unloaded.
+async fn unload_when_idle(hub: Arc<Hub>, name: String, room: Arc<Mutex<Room>>, generation: u64) {
+    tokio::time::sleep(std::time::Duration::from_secs(
+        hub.config.idle_unload_seconds,
+    ))
+    .await;
+    let mut boards = hub.boards.lock().await;
+    {
+        let held = room.lock().await;
+        if !held.participants.is_empty() || held.generation != generation {
+            return;
+        }
+    }
+    write(&hub, &name, &room).await;
+    if boards.get(&name).is_some_and(|r| Arc::ptr_eq(r, &room)) {
         boards.remove(&name);
+        log::info("unload", serde_json::json!({ "board": name }));
     }
-}
-
-/// An `error` message for its sender only (design D4).
-fn error(code: &str) -> Message {
-    Message::Text(json!({ "t": "error", "code": code }).to_string().into())
-}
-
-/// An author seed (change `author-scoped-ids`, design D3): 4 characters, a lowercase letter then
-/// lowercase letters or digits, from the random keys of `std::hash::RandomState` (no new crate).
-fn drawn_seed() -> String {
-    use std::hash::{BuildHasher, RandomState};
-    const LETTERS: &[u8] = b"abcdefghijklmnopqrstuvwxyz";
-    const ALPHANUMERIC: &[u8] = b"abcdefghijklmnopqrstuvwxyz0123456789";
-    let mut n = RandomState::new().hash_one(0u8);
-    let mut seed = String::with_capacity(4);
-    seed.push(char::from(LETTERS[(n % 26) as usize]));
-    n /= 26;
-    for _ in 0..3 {
-        seed.push(char::from(ALPHANUMERIC[(n % 36) as usize]));
-        n /= 36;
-    }
-    seed
 }
 
 /// Adds a participant to the board `name`, created if needed, and puts its welcome first in its
 /// queue; refused with `board-full` or `too-many-boards` beyond the limits of the configuration.
 async fn join(
-    hub: &Hub,
+    hub: &Arc<Hub>,
     name: &str,
+    role: Role,
     sender: mpsc::Sender<Utf8Bytes>,
-) -> Result<(Arc<Mutex<Board>>, String), &'static str> {
+) -> Result<(Arc<Mutex<Room>>, String), &'static str> {
     // The map stays locked while the participant is added, so that a board its last participant
     // is leaving is never joined after it was dropped (the same lock order as the leave).
     let mut boards = hub.boards.lock().await;
     if !boards.contains_key(name) && boards.len() >= hub.config.max_boards {
         return Err("too-many-boards");
     }
-    let board = Arc::clone(boards.entry(name.to_owned()).or_default());
+    if !boards.contains_key(name) {
+        let store = Arc::clone(&hub.store);
+        let key = name.to_owned();
+        let loaded = tokio::task::spawn_blocking(move || store.load(&key))
+            .await
+            .map_err(|_| "unavailable")?
+            .map_err(|_| "unavailable")?;
+        let mut room = Room::default();
+        if let Some(stored) = loaded {
+            room.doc = stored.doc;
+            room.seq = stored.seq;
+            room.seeds = stored.seeds.into_iter().collect();
+        } else {
+            room.doc = board_model::patch::fold(board_model::Document::default());
+        }
+        boards.insert(name.to_owned(), Arc::new(Mutex::new(room)));
+    }
+    let board = Arc::clone(&boards[name]);
     let mut held = board.lock().await;
     if held.participants.len() >= hub.config.max_participants_per_board {
         return Err("board-full");
     }
     held.joined += 1;
+    held.generation += 1;
     let id = format!("p{}", held.joined);
     let seed = loop {
         let candidate = drawn_seed();
@@ -227,68 +302,113 @@ async fn join(
             break candidate;
         }
     };
-    let welcome = json!({
-        "t": "welcome",
-        "participant": id,
-        "seed": seed,
-        "seq": held.seq,
-        "shapes": held.listed(),
-    });
-    // The welcome is the first message of the queue: any operation numbered later comes after.
-    let _ = sender.try_send(welcome.to_string().into());
-    held.participants.insert(id.clone(), sender);
+    // The seed is stored with the document, so that it is never given again (design D4).
+    changed(hub, name, &board, &mut held);
+    held.participants.insert(
+        id.clone(),
+        Participant {
+            queue: sender,
+            seed,
+            role,
+        },
+    );
+    // The welcome is the first message of the queue: any patch numbered later comes after.
+    if let Some(welcome) = held.welcome(&id) {
+        let _ = held.participants[&id].queue.try_send(welcome);
+    }
+    let count = held.participants.len();
     drop(held);
+    log::info(
+        "join",
+        serde_json::json!({ "board": name, "participant": id, "participants": count }),
+    );
+    let max = hub.config.max_participants_per_board;
+    if count >= high(hub.config.warn_ratio, max) {
+        log::warn(
+            "participants-high",
+            serde_json::json!({ "board": name, "participants": count, "max": max }),
+        );
+    }
+    let rooms = boards.len();
+    if rooms >= high(hub.config.warn_ratio, hub.config.max_boards) {
+        log::warn(
+            "rooms-high",
+            serde_json::json!({ "rooms": rooms, "max": hub.config.max_boards }),
+        );
+    }
     Ok((board, id))
 }
 
-/// A message of a participant (design D4).
-#[derive(Deserialize)]
-#[serde(tag = "t", rename_all = "camelCase")]
-enum Incoming {
-    Ops {
-        ops: Vec<serde_json::Map<String, Value>>,
-    },
-}
-
-/// True when an operation is a `put` of a record with a string `id`, or a `delete` of an `id`.
-fn well_formed(op: &serde_json::Map<String, Value>) -> bool {
-    match op.get("op").and_then(Value::as_str) {
-        Some("put") => op
-            .get("shape")
-            .and_then(|shape| shape.get("id"))
-            .is_some_and(Value::is_string),
-        Some("delete") => op.get("id").is_some_and(Value::is_string),
-        _ => false,
-    }
-}
-
-/// Numbers the operations of a message and puts them in the queue of every participant of the
-/// board, under the lock of the board, so that every participant receives the same order (design
-/// D2). A message that does not parse, or holds an operation that is not well formed, is refused
-/// whole with `bad-message`.
-async fn receive(board: &Mutex<Board>, from: &str, text: &str) -> Result<(), &'static str> {
-    let Ok(Incoming::Ops { ops }) = serde_json::from_str::<Incoming>(text) else {
-        return Err("bad-message");
+/// Takes one message of a participant (design D7): checked, then numbered, applied and put in the
+/// queue of every participant of the room under the lock of the room, so that every participant
+/// receives the same order (design D2). A refused message is answered, to its sender only, with
+/// the error and the board.
+async fn receive(hub: &Arc<Hub>, name: &str, shared: &Arc<Mutex<Room>>, from: &str, text: &str) {
+    let config = &hub.config;
+    let room = shared;
+    let parsed = if text.len() > config.max_message_bytes {
+        Err("too-large")
+    } else {
+        match serde_json::from_str::<Incoming>(text) {
+            Ok(Incoming::Patch { patch }) => Ok(patch),
+            Err(_) => Err("bad-message"),
+        }
     };
-    if !ops.iter().all(well_formed) {
-        return Err("bad-message");
+    let mut room = room.lock().await;
+    let checked = parsed.and_then(|patch| {
+        let role = room.participants.get(from).map(|p| &p.role);
+        if !role.is_some_and(|role| rights::allowed(role, &room.doc, &patch)) {
+            return Err("forbidden");
+        }
+        validate::validate(&room.doc, &patch, config.max_shapes_per_document).map(|()| patch)
+    });
+    match checked {
+        Ok(patch) => {
+            let seq = room.accept(&patch);
+            room.broadcast(&protocol::numbered(from, seq, &patch));
+            changed(hub, name, shared, &mut room);
+        }
+        Err(code) => {
+            log::info(
+                "refused",
+                serde_json::json!({ "board": name, "code": code }),
+            );
+            room.refuse(from, code);
+        }
     }
-    let mut board = board.lock().await;
-    let mut numbered = Vec::with_capacity(ops.len());
-    for mut op in ops {
-        board.seq += 1;
-        board.apply(&op);
-        op.insert("seq".to_owned(), Value::from(board.seq));
-        numbered.push(Value::Object(op));
+}
+
+/// The rate of one connection (design D7): a token bucket of capacity and refill
+/// `max_messages_per_second`; a refused message takes no token.
+struct Bucket {
+    rate: f64,
+    tokens: f64,
+    last: std::time::Instant,
+}
+
+impl Bucket {
+    fn new(per_second: u32) -> Bucket {
+        let rate = f64::from(per_second);
+        Bucket {
+            rate,
+            tokens: rate,
+            last: std::time::Instant::now(),
+        }
     }
-    let message: Utf8Bytes = json!({ "t": "ops", "from": from, "ops": numbered })
-        .to_string()
-        .into();
-    // A participant whose queue is full is dropped: its queue closes and its task ends.
-    board
-        .participants
-        .retain(|_, queue| queue.try_send(message.clone()).is_ok());
-    Ok(())
+
+    /// True when a message may pass now; it then takes a token.
+    fn take(&mut self) -> bool {
+        let now = std::time::Instant::now();
+        let refill = now.duration_since(self.last).as_secs_f64() * self.rate;
+        self.tokens = (self.tokens + refill).min(self.rate);
+        self.last = now;
+        if self.tokens >= 1.0 {
+            self.tokens -= 1.0;
+            true
+        } else {
+            false
+        }
+    }
 }
 
 /// Sets the options of a connection the server accepts: every frame leaves at once (no Nagle

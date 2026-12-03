@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "ts")]
 use tsify::Tsify;
 
-use crate::{DocumentColor, Group, GroupId, Page, PageId, Settings, Shape, ShapeId};
+use crate::{Document, DocumentColor, Group, GroupId, Page, PageId, Settings, Shape, ShapeId};
 
 /// The version of the wire format this crate writes and reads (design D2).
 pub const PATCH_VERSION: u32 = 1;
@@ -104,4 +104,124 @@ pub enum PatchOp {
     /// The properties of the document and its language.
     #[serde(rename_all = "camelCase")]
     Properties { properties: DocumentState },
+}
+
+/// Moves the content of the current page into its entry of `pages` and makes the first page
+/// current (change `sync-server`, design D5): every page then holds its own shapes and groups,
+/// the form the server keeps.
+pub fn fold(mut doc: Document) -> Document {
+    if let Some(current) = doc.pages.get_mut(doc.current_page) {
+        current.shapes = std::mem::take(&mut doc.shapes);
+        current.groups = std::mem::take(&mut doc.groups);
+    }
+    doc.current_page = 0;
+    doc
+}
+
+/// Moves the content of the first page of a folded document back to the top level, the first page
+/// current: the wire form the page seeds (change `sync-server`, design D5).
+pub fn unfold(mut doc: Document) -> Document {
+    doc.current_page = 0;
+    if let Some(first) = doc.pages.first_mut() {
+        doc.shapes = std::mem::take(&mut first.shapes);
+        doc.groups = std::mem::take(&mut first.groups);
+    }
+    doc
+}
+
+/// Applies a patch to a folded document as written, with no rule (change `sync-server`, design
+/// D5; spec `board-core`, "A patch applies to a document without the editor"): each operation on
+/// the page it names; a `put` of a shape the page does not hold adds it at `index`, or on top
+/// without one; an operation on a page or a shape the document does not hold, other than a `put`,
+/// changes nothing. The only page is never deleted.
+pub fn apply(doc: &mut Document, patch: &Patch) {
+    for op in &patch.ops {
+        apply_op(doc, op);
+    }
+}
+
+fn page_mut<'a>(doc: &'a mut Document, id: &PageId) -> Option<&'a mut Page> {
+    doc.pages.iter_mut().find(|p| &p.id == id)
+}
+
+fn apply_op(doc: &mut Document, op: &PatchOp) {
+    match op {
+        PatchOp::Put { page, shape, index } => {
+            let Some(page) = page_mut(doc, page) else {
+                return;
+            };
+            if let Some(slot) = page.shapes.iter_mut().find(|s| s.id == shape.id) {
+                *slot = shape.clone();
+            } else {
+                let at = index.unwrap_or(page.shapes.len()).min(page.shapes.len());
+                page.shapes.insert(at, shape.clone());
+            }
+        }
+        PatchOp::Delete { page, id } => {
+            if let Some(page) = page_mut(doc, page) {
+                page.shapes.retain(|s| &s.id != id);
+            }
+        }
+        PatchOp::Order { page, id, index } => {
+            let Some(page) = page_mut(doc, page) else {
+                return;
+            };
+            if let Some(at) = page.shapes.iter().position(|s| &s.id == id) {
+                let shape = page.shapes.remove(at);
+                let at = (*index).min(page.shapes.len());
+                page.shapes.insert(at, shape);
+            }
+        }
+        PatchOp::Group { page, group } => {
+            if let Some(page) = page_mut(doc, page) {
+                match page.groups.iter_mut().find(|g| g.id == group.id) {
+                    Some(slot) => *slot = group.clone(),
+                    None => page.groups.push(group.clone()),
+                }
+            }
+        }
+        PatchOp::Ungroup { page, id } => {
+            if let Some(page) = page_mut(doc, page) {
+                page.groups.retain(|g| &g.id != id);
+            }
+        }
+        PatchOp::PageCreate { page, index } => {
+            if doc.pages.iter().all(|p| p.id != page.id) {
+                let at = (*index).min(doc.pages.len());
+                doc.pages.insert(at, page.clone());
+            }
+        }
+        PatchOp::PageDelete { id } => {
+            if doc.pages.len() > 1 {
+                doc.pages.retain(|p| &p.id != id);
+            }
+        }
+        PatchOp::PageRename { id, name } => {
+            if let Some(page) = page_mut(doc, id) {
+                page.name.clone_from(name);
+            }
+        }
+        PatchOp::PageMove { id, index } => {
+            if let Some(from) = doc.pages.iter().position(|p| &p.id == id) {
+                let page = doc.pages.remove(from);
+                let at = (*index).min(doc.pages.len());
+                doc.pages.insert(at, page);
+            }
+        }
+        PatchOp::PageBackground { id, color, slot } => {
+            if let Some(page) = page_mut(doc, id) {
+                page.background.clone_from(color);
+                page.background_ref = *slot;
+            }
+        }
+        PatchOp::Slides { ids } => doc.presentation.clone_from(ids),
+        PatchOp::DocumentColors { colors } => doc.document_colors.clone_from(colors),
+        PatchOp::Settings { settings } => doc.settings = settings.clone(),
+        PatchOp::Properties { properties } => {
+            doc.meta.title.clone_from(&properties.title);
+            doc.meta.author.clone_from(&properties.author);
+            doc.description.clone_from(&properties.description);
+            doc.language.clone_from(&properties.language);
+        }
+    }
 }

@@ -898,3 +898,64 @@ fn rebuilds_each_parity_session_rebuilds_its_document_natively() {
         assert_eq!(content(&b), content(&a), "{}: content", f.name);
     }
 }
+
+/// A patch applies to a document without the editor › Each parity session rebuilds its document
+/// without the editor
+#[test]
+fn without_the_editor_each_parity_session_rebuilds_its_document_without_the_editor() {
+    let all = common::fixtures::fixtures();
+    assert!(all.len() >= 2, "the parity fixtures, found {}", all.len());
+    for f in all {
+        let mut a = Editor::new();
+        a.seed(f.document.clone());
+        if let Some(camera) = f.camera {
+            a.set_camera(camera);
+        }
+        let mut patches = Vec::new();
+        for input in f.log {
+            if let Some(patch) = a.handle(input).patch {
+                patches.push(patch);
+            }
+        }
+        let mut held = board_model::patch::fold(f.document);
+        for patch in &patches {
+            board_model::patch::apply(&mut held, patch);
+        }
+        assert!(held.shapes.is_empty(), "{}: held folded", f.name);
+        let unfolded = board_model::patch::unfold(held);
+        assert_eq!(unfolded.current_page, 0, "{}: the first page", f.name);
+        // The geometry of an attached connector is derived by the editor, not carried by a patch:
+        // the document is read as a page that joins shows it, seeded from the welcome.
+        let mut page = Editor::new();
+        page.seed(unfolded);
+        assert_eq!(content(&page), content(&a), "{}: content", f.name);
+    }
+}
+
+/// A patch applies to a document without the editor › An operation on a missing page changes
+/// nothing
+#[test]
+fn without_the_editor_an_operation_on_a_missing_page_changes_nothing() {
+    let mut e = Editor::new();
+    create(&mut e, "postIt", 0.0, 0.0);
+    let id = e.document().shapes[0].id.clone();
+    let mut held = board_model::patch::fold(e.document().clone());
+    let before = held.clone();
+    let patch = Patch {
+        v: PATCH_VERSION,
+        author: None,
+        base: 0,
+        ops: vec![PatchOp::Delete {
+            page: board_model::PageId::new("missing"),
+            id: id.clone(),
+        }],
+    };
+    board_model::patch::apply(&mut held, &patch);
+    assert_eq!(held, before);
+    // Held as data: the page holds its own shape, nothing is left at the top level.
+    assert!(
+        held.shapes.is_empty(),
+        "the folded document holds no working list"
+    );
+    assert_eq!(held.pages[0].shapes.len(), 1, "the page holds its shape");
+}
