@@ -1572,8 +1572,10 @@ impl Editor {
     /// carries. A Crew or a Forum leaves the Crews and Forums it holds in place (crews-stay-on-move,
     /// design D2); a Turf and a Base carry their whole subtree.
     fn moving_set(&self) -> BTreeSet<ShapeId> {
-        let selected: BTreeSet<ShapeId> = self.selection.iter().cloned().collect();
-        carried_by(&self.doc, &selected)
+        // A locked element neither moves nor carries its members, and a locked member stays when
+        // what holds it moves (change `shape-lock`, design D2).
+        let selected = self.editable_selection();
+        lock::editable(&self.doc, carried_by(&self.doc, &selected))
     }
 
     fn start_translating(&self, press_doc: Pt) -> Translating {
@@ -1587,10 +1589,11 @@ impl Editor {
     }
 
     fn translating_of(&self, press_doc: Pt, whole: bool) -> Translating {
-        let selected: BTreeSet<ShapeId> = self.selection.iter().cloned().collect();
         let (moving, left) = if whole {
+            let selected: BTreeSet<ShapeId> = self.selection.iter().cloned().collect();
             (closure(&self.doc, &selected), BTreeSet::new())
         } else {
+            let selected = self.editable_selection();
             (self.moving_set(), left_behind(&self.doc, &selected))
         };
         let snapshot = self

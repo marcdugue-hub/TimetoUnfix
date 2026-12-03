@@ -1,6 +1,8 @@
 //! The lock of an element (change `shape-lock`): the lock command on the selection (design D3).
 
-use board_model::Shape;
+use std::collections::BTreeSet;
+
+use board_model::{Document, Shape, ShapeId};
 #[cfg(feature = "ts")]
 use tsify::Tsify;
 
@@ -19,10 +21,31 @@ pub enum LockState {
     Locked,
 }
 
+/// The ids of `ids` whose element is not locked (design D2, layer 1): what a gesture or a command
+/// of the user may change. An id with no element is dropped.
+pub(crate) fn editable(
+    doc: &Document,
+    ids: impl IntoIterator<Item = ShapeId>,
+) -> BTreeSet<ShapeId> {
+    ids.into_iter()
+        .filter(|id| doc.find(id).is_some_and(|s| !s.locked))
+        .collect()
+}
+
 impl Editor {
+    /// The selected elements that are not locked: a gesture or a command changes them only, as
+    /// if the locked ones were not selected (design D2). The selection itself keeps them.
+    pub(super) fn editable_selection(&self) -> BTreeSet<ShapeId> {
+        editable(&self.doc, self.selection.iter().cloned())
+    }
+
     /// The lock state of the current selection (design D3).
     pub(super) fn lock_state(&self) -> LockState {
-        let mut shapes = self.selection.iter().filter_map(|id| self.doc.find(id)).peekable();
+        let mut shapes = self
+            .selection
+            .iter()
+            .filter_map(|id| self.doc.find(id))
+            .peekable();
         if shapes.peek().is_none() {
             return LockState::None;
         }
