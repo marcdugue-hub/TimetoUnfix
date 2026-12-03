@@ -953,6 +953,9 @@ fn without_the_editor_an_operation_on_a_missing_page_changes_nothing() {
     board_model::patch::apply(&mut held, &patch);
     assert_eq!(held, before);
     // Held as data: the page holds its own shape, nothing is left at the top level.
-    assert!(held.shapes.is_empty(), "the folded document holds no working list");
+    assert!(
+        held.shapes.is_empty(),
+        "the folded document holds no working list"
+    );
     assert_eq!(held.pages[0].shapes.len(), 1, "the page holds its shape");
 }
