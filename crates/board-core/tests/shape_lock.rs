@@ -445,3 +445,63 @@ fn copies_a_cut_leaves_the_locked_element_in_place() {
         assert!(!is_locked(&e, id), "the pasted {id} is unlocked");
     }
 }
+
+// ------------------------------------------------------------------ undo and redo
+
+/// Locking and unlocking are undo steps › Undo unlocks and redo locks again
+#[test]
+fn undo_unlocks_and_redo_locks_again() {
+    let mut e = note_and_text();
+    click(&mut e, 100.0, 100.0);
+    lock(&mut e, None);
+    assert!(is_locked(&e, "P"));
+    undo(&mut e);
+    assert!(!is_locked(&e, "P"), "undo unlocks");
+    assert_eq!(sel(&e), ["P"]);
+    redo(&mut e);
+    assert!(is_locked(&e, "P"), "redo locks again");
+    undo(&mut e);
+    drag(&mut e, (100.0, 100.0), (200.0, 100.0));
+    assert_eq!(
+        pos(&e, "P"),
+        (100.0, 0.0),
+        "the unlocked Post-it can be dragged"
+    );
+}
+
+/// Locking and unlocking are undo steps › Locking a selection of three elements is one step
+#[test]
+fn undo_locking_a_selection_of_three_elements_is_one_step() {
+    let mut e = free_editor(vec![
+        shape("P", "postIt", None, (0.0, 0.0, 200.0, 200.0)),
+        shape("T", "text", None, (400.0, 0.0, 200.0, 20.8)),
+        shape("B", "base", None, (0.0, 400.0, 600.0, 500.0)),
+    ]);
+    key(&mut e, "a", accel());
+    lock(&mut e, None);
+    assert!(["P", "T", "B"].iter().all(|id| is_locked(&e, id)));
+    assert_eq!(e.undo_count(), 1, "one step");
+    undo(&mut e);
+    assert!(
+        ["P", "T", "B"].iter().all(|id| !is_locked(&e, id)),
+        "none of the three is locked"
+    );
+}
+
+/// Locking and unlocking are undo steps › Undo goes back past a lock
+#[test]
+fn undo_goes_back_past_a_lock() {
+    let mut e = note_and_text();
+    drag(&mut e, (100.0, 100.0), (200.0, 100.0));
+    assert_eq!(pos(&e, "P"), (100.0, 0.0));
+    lock(&mut e, None);
+    assert!(is_locked(&e, "P"));
+    undo(&mut e);
+    undo(&mut e);
+    assert!(!is_locked(&e, "P"), "the Post-it is unlocked");
+    assert_eq!(
+        pos(&e, "P"),
+        (0.0, 0.0),
+        "back at its place from before the drag"
+    );
+}
