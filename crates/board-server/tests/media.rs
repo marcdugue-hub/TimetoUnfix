@@ -43,3 +43,54 @@ async fn only_a_joined_owner_or_guest_uploads_an_image_a_readers_welcome_carries
     let (_reader, welcome) = welcomed(addr, "a", "role=reader").await;
     assert!(welcome.get("upload").is_none(), "{welcome}");
 }
+
+fn assert_forbidden(answer: &Answer) {
+    assert_eq!(answer.status, 403);
+    assert_eq!(answer.json()["code"], "forbidden");
+}
+
+#[tokio::test]
+async fn only_a_joined_owner_or_guest_uploads_an_image_an_upload_without_a_key_is_refused() {
+    let addr = start(config()).await;
+    let _owner = joined_with(addr, "a", "").await;
+    let file = png(&[7, 7, 7]);
+    assert_forbidden(&upload(addr, "a", None, &file).await);
+    assert_forbidden(&upload(addr, "a", Some(&"0".repeat(64)), &file).await);
+    let served = http(
+        addr,
+        "GET",
+        &format!("/media/{}", prepared_id(&file)),
+        &[],
+        &[],
+    )
+    .await;
+    assert_eq!(served.status, 404);
+}
+
+#[tokio::test]
+async fn only_a_joined_owner_or_guest_uploads_an_image_the_key_of_another_board_is_refused() {
+    let addr = start(config()).await;
+    let (_a, welcome) = welcomed(addr, "a", "").await;
+    let _b = joined_with(addr, "b", "").await;
+    assert_forbidden(&upload(addr, "b", Some(&key_of(&welcome)), &png(&[8])).await);
+}
+
+#[tokio::test]
+async fn only_a_joined_owner_or_guest_uploads_an_image_the_key_of_a_participant_who_left_is_refused()
+ {
+    let addr = start(config()).await;
+    let (mut owner, welcome) = welcomed(addr, "a", "").await;
+    let _other = joined_with(addr, "a", "").await;
+    let key = key_of(&welcome);
+    owner.close(None).await.expect("the owner leaves");
+    // The leave is taken once the server saw the close: wait until the key stops working.
+    let mut answer = upload(addr, "a", Some(&key), &png(&[9])).await;
+    for _ in 0..50 {
+        if answer.status == 403 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        answer = upload(addr, "a", Some(&key), &png(&[9])).await;
+    }
+    assert_forbidden(&answer);
+}
