@@ -8,7 +8,7 @@ const USAGE: &str = "usage: board-server --config <path>";
 async fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let config = match args.as_slice() {
-        [flag, path] if flag == "--config" => match std::fs::read_to_string(path) {
+        [flag, path] if flag == "--config" => match read_or_write_example(path) {
             Ok(text) => Config::parse(&text).unwrap_or_else(|e| fail(&format!("{path}: {e}"))),
             Err(e) => fail(&format!("{path}: {e}")),
         },
@@ -45,6 +45,15 @@ async fn stopped() {
     {
         let _ = tokio::signal::ctrl_c().await;
     }
+}
+
+/// The text of the configuration file `path`; when it does not exist, the example is written there
+/// and used (design D8), so that the operator edits it in the volume.
+fn read_or_write_example(path: &str) -> std::io::Result<String> {
+    if !std::path::Path::new(path).exists() {
+        std::fs::write(path, board_server::EXAMPLE)?;
+    }
+    std::fs::read_to_string(path)
 }
 
 fn fail(message: &str) -> ! {

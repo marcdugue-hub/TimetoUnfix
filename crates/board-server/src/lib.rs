@@ -22,7 +22,7 @@ use axum::routing::get;
 use axum::serve::ListenerExt;
 use tokio::sync::{Mutex, mpsc};
 
-pub use config::Config;
+pub use config::{Config, EXAMPLE};
 use protocol::{Incoming, error};
 use rights::Role;
 use room::{Participant, Room, drawn_seed};
@@ -154,6 +154,7 @@ async fn participate(mut socket: WebSocket, name: String, role: Role, hub: Arc<H
             return;
         }
     };
+    let mut bucket = Bucket::new(hub.config.max_messages_per_second);
     loop {
         tokio::select! {
             outgoing = queue.recv() => match outgoing {
@@ -162,7 +163,13 @@ async fn participate(mut socket: WebSocket, name: String, role: Role, hub: Arc<H
             },
             incoming = socket.recv() => match incoming {
                 Some(Ok(Message::Close(_))) | Some(Err(_)) | None => break,
-                Some(Ok(Message::Text(text))) => receive(&hub, &name, &board, &id, &text).await,
+                Some(Ok(Message::Text(text))) => {
+                    if bucket.take() {
+                        receive(&hub, &name, &board, &id, &text).await;
+                    } else {
+                        board.lock().await.refuse(&id, "rate-limited");
+                    }
+                }
                 Some(Ok(_)) => {}
             },
         }
@@ -291,6 +298,39 @@ async fn receive(hub: &Arc<Hub>, name: &str, shared: &Arc<Mutex<Room>>, from: &s
             changed(hub, name, shared, &mut room);
         }
         Err(code) => room.refuse(from, code),
+    }
+}
+
+/// The rate of one connection (design D7): a token bucket of capacity and refill
+/// `max_messages_per_second`; a refused message takes no token.
+struct Bucket {
+    rate: f64,
+    tokens: f64,
+    last: std::time::Instant,
+}
+
+impl Bucket {
+    fn new(per_second: u32) -> Bucket {
+        let rate = f64::from(per_second);
+        Bucket {
+            rate,
+            tokens: rate,
+            last: std::time::Instant::now(),
+        }
+    }
+
+    /// True when a message may pass now; it then takes a token.
+    fn take(&mut self) -> bool {
+        let now = std::time::Instant::now();
+        let refill = now.duration_since(self.last).as_secs_f64() * self.rate;
+        self.tokens = (self.tokens + refill).min(self.rate);
+        self.last = now;
+        if self.tokens >= 1.0 {
+            self.tokens -= 1.0;
+            true
+        } else {
+            false
+        }
     }
 }
 

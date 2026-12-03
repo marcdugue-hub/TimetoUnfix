@@ -2,7 +2,7 @@
 
 use serde::Deserialize;
 
-/// What the operator sets in the configuration file (design D7). Every field has a default; an
+/// What the operator sets in the configuration file (design D8). Every field has a default; an
 /// unknown field is refused, so that a misspelt limit is never silently ignored.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -44,7 +44,7 @@ impl Default for Config {
         Config {
             listen: "127.0.0.1:7171".to_owned(),
             max_message_bytes: 262_144,
-            max_participants_per_board: 50,
+            max_participants_per_board: 20,
             max_boards: 100,
             queue_per_participant: 1024,
             max_shapes_per_document: 10_000,
@@ -52,14 +52,17 @@ impl Default for Config {
             snapshot_seconds: 5,
             idle_unload_seconds: 30,
             web_root: None,
-            max_messages_per_second: 0,
-            min_free_disk_gb: 0,
-            warn_ratio: 0.0,
+            max_messages_per_second: 50,
+            min_free_disk_gb: 10,
+            warn_ratio: 0.8,
             owners: Vec::new(),
-            max_documents_per_owner: 0,
+            max_documents_per_owner: 100,
         }
     }
 }
+
+/// The example configuration file: every field with its default, documented.
+pub const EXAMPLE: &str = include_str!("../board-server.example.toml");
 
 impl Config {
     /// Reads a configuration file (TOML).
