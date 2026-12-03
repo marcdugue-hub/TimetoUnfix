@@ -371,3 +371,29 @@ pub fn png_chunks(bytes: &[u8]) -> Vec<String> {
     }
     out
 }
+
+/// A JPEG of 300 by 200 with an Exif segment.
+pub fn jpeg_with_exif() -> Vec<u8> {
+    fn segment(marker: u8, payload: &[u8]) -> Vec<u8> {
+        let mut out = vec![0xff, marker];
+        out.extend_from_slice(&((payload.len() + 2) as u16).to_be_bytes());
+        out.extend_from_slice(payload);
+        out
+    }
+    let mut out = vec![0xff, 0xd8];
+    out.extend(segment(0xe0, b"JFIF\0\x01\x01\0\0\x01\0\x01\0\0"));
+    out.extend(segment(0xe1, b"Exif\0\0MM\0*\0\0\0\x08"));
+    out.extend(segment(0xdb, &[0; 65]));
+    out.extend(segment(0xc0, &[8, 0, 200, 1, 44, 1, 1, 0x11, 0]));
+    out.extend(segment(0xc4, &[0; 17]));
+    out.extend(segment(0xda, &[1, 1, 0, 0, 63, 0]));
+    out.extend_from_slice(&[0x12, 0xff, 0x00, 0x34, 0xff, 0xd0, 0x56, 0x78]);
+    out.extend_from_slice(&[0xff, 0xd9]);
+    out
+}
+
+/// An SVG of 120 by 80 holding `body`.
+pub fn svg(body: &str) -> Vec<u8> {
+    format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80">{body}</svg>"#)
+        .into_bytes()
+}
