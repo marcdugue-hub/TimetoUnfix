@@ -1854,3 +1854,55 @@
 	font-size: 13px;
 	pointer-events: none;
 }
+
+/* The screens that come before an online board (change owner-auth, design D8): the sign-in, the
+   refusal and the board of another owner, over the whole page. */
+.account-screen {
+	position: fixed;
+	inset: 0;
+	z-index: 100;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: #f4f4f4;
+	font-family: system-ui, sans-serif;
+}
+
+.account-screen-card {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	max-width: 420px;
+	padding: 28px 32px;
+	background: #fff;
+	border: 1px solid #d0d0d0;
+	border-radius: 8px;
+}
+
+.account-screen-card h1 {
+	margin: 0;
+	font-size: 20px;
+}
+
+.account-screen-providers {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.account-screen-provider {
+	display: block;
+	padding: 10px 14px;
+	text-align: center;
+	color: #1a1a1a;
+	text-decoration: none;
+	background: #fff;
+	border: 1px solid #b0b0b0;
+	border-radius: 6px;
+}
+
+.account-screen-provider:hover,
+.account-screen-provider:focus-visible {
+	background: #f0f4ff;
+	border-color: #0b57d0;
+}

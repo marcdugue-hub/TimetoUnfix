@@ -464,6 +464,9 @@ export const en = {
 	'pages.backgroundHex': 'Hex code',
 	'pages.backgroundClose': 'Close',
 	'online.reconnecting': 'Reconnecting…',
+	// The sign-in of the owners (change owner-auth).
+	'auth.signInTitle': 'Sign in to open this board',
+	'auth.signInWith': 'Sign in with {provider}',
 } as const
 
 export type Key = keyof typeof en

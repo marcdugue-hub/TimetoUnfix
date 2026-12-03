@@ -468,4 +468,7 @@ export const fr: Record<Key, string> = {
 	'pages.backgroundHex': 'Code hexadécimal',
 	'pages.backgroundClose': 'Fermer',
 	'online.reconnecting': 'Reconnexion…',
+	// The sign-in of the owners (change owner-auth); French in a later step.
+	'auth.signInTitle': 'Sign in to open this board',
+	'auth.signInWith': 'Sign in with {provider}',
 }
