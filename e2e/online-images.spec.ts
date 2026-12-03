@@ -368,3 +368,60 @@ test.describe('The online image refusals are named in both languages', () => {
 		}
 	})
 })
+
+/** The port of the board-server that serves the built page (playwright.config.ts). */
+const SERVED_PORT = process.env.TTUFX_SERVED_PORT ?? '7172'
+
+/** A page of the built web page served by the server, on `board`, that records every violation. */
+async function servedPage(
+	browser: import('@playwright/test').Browser,
+	board: string,
+): Promise<{ page: Page; violations: () => Promise<string[]> }> {
+	const context = await browser.newContext()
+	const page = await context.newPage()
+	await page.addInitScript(() => {
+		const seen: string[] = []
+		;(window as unknown as { __violations: string[] }).__violations = seen
+		document.addEventListener('securitypolicyviolation', (event) => {
+			seen.push(`${event.violatedDirective} ${event.blockedURI}`)
+		})
+	})
+	const errors: string[] = []
+	page.on('console', (message) => {
+		if (message.type() === 'error' && /Content Security Policy/i.test(message.text())) {
+			errors.push(message.text())
+		}
+	})
+	const welcomed = new Promise<void>((resolve) => {
+		page.on('websocket', (socket) =>
+			socket.on('framereceived', (frame) => {
+				if (String(frame.payload).includes('"t":"welcome"')) resolve()
+			}),
+		)
+	})
+	await page.goto(`http://127.0.0.1:${SERVED_PORT}/?e2e=1&board=${board}`)
+	await page.waitForFunction(() => window.__e2e?.ready === true)
+	await welcomed
+	return {
+		page,
+		violations: async () => [
+			...(await page.evaluate(
+				() => (window as unknown as { __violations: string[] }).__violations,
+			)),
+			...errors,
+		],
+	}
+}
+
+test.describe('The served page shares images under the content security policy', () => {
+	test('The served page shares an image under the policy', async ({ browser }) => {
+		const board = uniqueBoard('served images')
+		const first = await servedPage(browser, board)
+		const second = await servedPage(browser, board)
+		await importImages(first.page, [png200x100()])
+		await loadedPictures(second.page, 1)
+		expect(await first.violations()).toEqual([])
+		expect(await second.violations()).toEqual([])
+		await leave([first.page, second.page])
+	})
+})
