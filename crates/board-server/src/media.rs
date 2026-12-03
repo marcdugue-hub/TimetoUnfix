@@ -156,3 +156,25 @@ pub(crate) async fn serve(Path(id): Path<String>, State(hub): State<Arc<Hub>>) -
         _ => (StatusCode::NOT_FOUND, CORS).into_response(),
     }
 }
+
+/// The quota of owner account `owner` (design D6): `''` is the server's admin account.
+pub(crate) fn quota_of(config: &crate::Config, owner: &str) -> u64 {
+    let _ = (config, owner);
+    todo!()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::quota_of;
+
+    #[test]
+    fn the_admin_account_and_another_owner_have_their_own_quota() {
+        let config = crate::Config {
+            admin_quota_bytes: 50,
+            owner_quota_bytes: 7,
+            ..crate::Config::default()
+        };
+        assert_eq!(quota_of(&config, ""), 50);
+        assert_eq!(quota_of(&config, "owner-1"), 7);
+    }
+}

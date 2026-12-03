@@ -401,3 +401,72 @@ async fn images_are_served_with_their_checked_type_and_a_long_cache_a_page_of_an
         .to_ascii_lowercase();
     assert!(allowed.contains("authorization"), "{allowed}");
 }
+
+// ------------------------------------------- Uploads stay within the quota of the document's owner and the free disk
+
+fn small_quota() -> board_server::Config {
+    board_server::Config {
+        admin_quota_bytes: 1000,
+        ..config()
+    }
+}
+
+#[tokio::test]
+async fn uploads_stay_within_the_quota_of_the_documents_owner_and_the_free_disk_an_upload_beyond_the_quota_is_refused()
+ {
+    let addr = start(small_quota()).await;
+    let (_owner, key) = owner_key(addr, "a").await;
+    assert_eq!(
+        upload(addr, "a", Some(&key), &png_of_size(800, 1))
+            .await
+            .status,
+        201
+    );
+    let second = png_of_size(300, 2);
+    assert_refused(
+        &upload(addr, "a", Some(&key), &second).await,
+        507,
+        "quota-exceeded",
+    );
+    let served = http(
+        addr,
+        "GET",
+        &format!("/media/{}", prepared_id(&second)),
+        &[],
+        &[],
+    )
+    .await;
+    assert_eq!(served.status, 404);
+}
+
+#[tokio::test]
+async fn uploads_stay_within_the_quota_of_the_documents_owner_and_the_free_disk_an_image_already_counted_is_not_counted_twice()
+ {
+    let addr = start(small_quota()).await;
+    let (_a, key_a) = owner_key(addr, "a").await;
+    let (_b, key_b) = owner_key(addr, "b").await;
+    let file = png_of_size(800, 1);
+    assert_eq!(upload(addr, "a", Some(&key_a), &file).await.status, 201);
+    let again = upload(addr, "b", Some(&key_b), &file).await;
+    assert!(
+        again.status == 201 || again.status == 200,
+        "{}",
+        again.status
+    );
+}
+
+#[tokio::test]
+async fn uploads_stay_within_the_quota_of_the_documents_owner_and_the_free_disk_a_guests_upload_counts_against_the_owner_of_the_document()
+ {
+    let addr = start(small_quota()).await;
+    let (_owner, key) = owner_key(addr, "a").await;
+    let (_guest, guest) = welcomed(addr, "a", "role=guest").await;
+    assert_eq!(
+        upload(addr, "a", Some(&key), &png_of_size(800, 1))
+            .await
+            .status,
+        201
+    );
+    let answer = upload(addr, "a", Some(&key_of(&guest)), &png_of_size(300, 2)).await;
+    assert_refused(&answer, 507, "quota-exceeded");
+}
