@@ -417,3 +417,26 @@ pub async fn media_status(addr: SocketAddr, id: &str) -> u16 {
         .await
         .status
 }
+
+/// True when the server closes `socket` (a close frame or the end of the stream) in time.
+pub async fn closed(socket: &mut Socket) -> bool {
+    loop {
+        match tokio::time::timeout(WAIT, socket.next()).await {
+            Err(_) => return false,
+            Ok(None) | Ok(Some(Err(_))) | Ok(Some(Ok(Message::Close(_)))) => return true,
+            Ok(Some(Ok(_))) => {}
+        }
+    }
+}
+
+/// The number of stored documents named `name` in the data directory `data_dir`.
+pub fn stored_documents(data_dir: &str, name: &str) -> i64 {
+    let path = std::path::Path::new(data_dir).join("board-server.sqlite");
+    let conn = rusqlite::Connection::open(path).expect("the database");
+    conn.query_row(
+        "SELECT COUNT(*) FROM documents WHERE name = ?1",
+        [name],
+        |row| row.get(0),
+    )
+    .expect("the documents table")
+}

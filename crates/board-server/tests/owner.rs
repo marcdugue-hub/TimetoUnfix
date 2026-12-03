@@ -28,3 +28,25 @@ async fn an_owner_join_needs_a_signed_in_owner_a_server_that_trusts_addresses_gi
         server.lines()
     );
 }
+
+/// An owner join needs a signed-in owner › A join without a session is refused
+#[tokio::test]
+async fn an_owner_join_needs_a_signed_in_owner_a_join_without_a_session_is_refused() {
+    let data = fresh_dir("data").display().to_string();
+    let config = board_server::Config::parse(&format!(
+        "listen = \"127.0.0.1:0\"\ndata_dir = {data:?}\nsnapshot_seconds = 1\n\
+         public_url = \"https://board.example.test\"\n\
+         [providers.google]\nissuer = \"https://accounts.example.test\"\n\
+         client_id = \"client\"\nclient_secret = \"secret\"\n"
+    ))
+    .expect("a server with a provider");
+    let addr = start(config).await;
+    let mut socket = join_with(addr, "a", "").await;
+    assert_eq!(
+        recv(&mut socket).await,
+        serde_json::json!({ "t": "error", "code": "sign-in-required" })
+    );
+    assert!(closed(&mut socket).await, "the connection stays open");
+    tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+    assert_eq!(stored_documents(&data, "a"), 0, "the board was stored");
+}
