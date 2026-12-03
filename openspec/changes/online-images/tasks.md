@@ -9,12 +9,12 @@ Strict TDD (AGENTS.md, Workflow): each "Write the failing test" task is committe
 
 ## 2. Configuration (board-server)
 
-- [ ] 2.1 Write the failing test `Every limit comes from the configuration file › The image limits take their defaults` in `crates/board-server/tests/config.rs` (and an unknown-field check of `admin_quota_byte` misspelt). Run `cargo test -p board-server --test config`; expected failure: the fields do not exist (an assertion on `Config::parse` of a file that sets them, which is refused as unknown).
+- [x] 2.1 Write the failing test `Every limit comes from the configuration file › The image limits take their defaults` in `crates/board-server/tests/config.rs` (and an unknown-field check of `admin_quota_byte` misspelt). Run `cargo test -p board-server --test config`; expected failure: the fields do not exist (an assertion on `Config::parse` of a file that sets them, which is refused as unknown).
 - [x] 2.2 Implement it: fields `admin_quota_bytes`, `owner_quota_bytes`, `media_gc_seconds`, `media_grace_seconds` with their defaults in `config.rs`, documented in `board-server.example.toml` and `board-server.docker.toml` if it lists fields.
 
 ## 3. Upload key and authorisation
 
-- [ ] 3.1 Write the failing tests `Only a joined owner or guest uploads an image › An owner uploads a PNG`, `› A guest uploads an image` and `› A reader's welcome carries no upload key` in a new `crates/board-server/tests/media.rs` (HTTP helper in `tests/common`). Run `cargo test -p board-server --test media`; expected failure: the welcome has no `upload` field / the route answers 404.
+- [x] 3.1 Write the failing tests `Only a joined owner or guest uploads an image › An owner uploads a PNG`, `› A guest uploads an image` and `› A reader's welcome carries no upload key` in a new `crates/board-server/tests/media.rs` (HTTP helper in `tests/common`). Run `cargo test -p board-server --test media`; expected failure: the welcome has no `upload` field / the route answers 404.
 - [x] 3.2 Implement it: `getrandom` dependency (and its row in `crates/board-core/tests/layering.rs`), key drawn per owner or guest join, kept in `Participant`, sent as `upload` in the welcome; route `POST /board/{name}/media` with the body limit of D3; preparation by `board_file::image::prepare`; `media` and `document_media` tables (schema version 2 migration); 201 / 200 answers.
 - [x] 3.3 Write the failing tests `› An upload without a key is refused`, `› The key of another board is refused` and `› The key of a participant who left is refused`. Run `cargo test -p board-server --test media`; expected failure: status 201 instead of 403 (if 3.2 already refuses, commit as guards and say so).
 - [x] 3.4 Implement it: the lookup of the key among the participants of the room named by the path, 403 `forbidden` otherwise.
@@ -77,6 +77,6 @@ Strict TDD (AGENTS.md, Workflow): each "Write the failing test" task is committe
 ## 12. Undo/redo, layering, docs, gate
 
 - [x] 12.1 Undo/redo impact: confirm that no new gesture was added (the import, drop, paste and card gestures keep one step each, covered by 9.3); no new undo test beyond 9.3.
-- [ ] 12.2 Layering: `cargo test -p board-core --test layering` and `npx vitest run src/layering.test.ts` pass with `getrandom` and `media.ts` listed.
+- [x] 12.2 Layering: `cargo test -p board-core --test layering` and `npx vitest run src/layering.test.ts` pass with `getrandom` and `media.ts` listed.
 - [x] 12.3 Write `docs/decisions/NNNN-online-images.md` (next free number) and its row in `docs/decisions/README.md`: D1 to D11.
 - [ ] 12.4 Gate: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npx playwright test e2e/online-images.spec.ts e2e/online-client.spec.ts e2e/live-sync.spec.ts e2e/image-import.spec.ts --project=chromium`, then the full `npm run test:e2e`.
