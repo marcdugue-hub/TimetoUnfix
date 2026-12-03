@@ -20,8 +20,8 @@ Two parts: **Part A, the server (sections 1 to 8)** ends on the stop point 8.3, 
 
 - [x] 2.1 Write the failing tests `A link opens its role on its pages › A guest link opens the guest role`, `› A reader link opens the reader role`, `› An unknown token is refused`, `› The token of another board is refused`, `› A guest join without a name is refused` in `crates/board-server/tests/links.rs` (server without trust, the link set through the route of section 1, joins with `?link=<token>&name=Ada`), and the unit test of `session::same_secret` (equal tokens true; one differing byte, another length false), the test commit adding `same_secret` as a stub that returns `false`. Run `cargo test -p board-server --test links` and `cargo test -p board-server --lib same_secret`; expected failure: the joins get `sign-in-required` instead of the welcome role guest or reader, `link-invalid` or `bad-name`; `same_secret` of two equal tokens is `false`.
 - [x] 2.2 Implement it: `session::same_secret` (constant time, design D1); `upgrade` reads `link` and `name` (design D3), the links of the board compared with `same_secret`, `Role::Reader(Option<Vec<String>>)`, `Participant.link` and `Participant.name`, the welcome field `name` of a guest, the errors `link-invalid` and `bad-name` before any document is loaded or stored.
-- [ ] 2.3 Write the failing test `A document has one guest link and one reader link › A link survives a restart of the server` (stop the in-process server, start it on the same data directory). Run `cargo test -p board-server --test links`; expected: passes at once after 2.2 (commit as a guard and say so) or fails on the role.
-- [ ] 2.4 Implement it only if 2.3 failed.
+- [x] 2.3 Write the failing test `A document has one guest link and one reader link › A link survives a restart of the server` (stop the in-process server, start it on the same data directory). Run `cargo test -p board-server --test links`; expected: passes at once after 2.2 (commit as a guard and say so) or fails on the role.
+- [x] 2.4 Implement it only if 2.3 failed.
 
 ## 3. The end of address roles
 

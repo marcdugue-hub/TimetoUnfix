@@ -312,3 +312,48 @@ async fn a_link_opens_its_role_on_its_pages_a_guest_join_without_a_name_is_refus
     )
     .await;
 }
+
+/// A document has one guest link and one reader link › A link survives a restart of the server
+#[tokio::test]
+async fn a_document_has_one_guest_link_and_one_reader_link_a_link_survives_a_restart_of_the_server()
+{
+    let fake = board_oidc_fake::start().await.expect("the fake provider");
+    let config = common::auth::config_signed_in(&fake, &["a@example.test"]);
+    let first = board_server::run(config.clone())
+        .await
+        .expect("the server starts");
+    let owner = Owner::sign_in(first.address, &fake, &config, "a@example.test").await;
+    let (mut socket, _) = owner.join("a").await;
+    with_pages(
+        &mut socket,
+        vec![
+            named_page("today", "Today", Vec::new()),
+            named_page("target", "Target", Vec::new()),
+        ],
+    )
+    .await;
+    let token = owner.token("a", "guest", &["today"]).await;
+    drop(socket);
+    first.shutdown().await;
+    // The same data directory, another port.
+    let again = board_server::run(board_server::Config {
+        listen: "127.0.0.1:0".to_owned(),
+        ..config
+    })
+    .await
+    .expect("the server starts again");
+    let mut guest = common::auth::join_as(
+        again.address,
+        "a",
+        &format!("link={token}&name=Ada"),
+        None,
+        None,
+    )
+    .await;
+    let welcome = recv(&mut guest).await;
+    assert_eq!(welcome["role"], "guest", "{welcome}");
+    assert!(
+        page_names(&document_of(&welcome)).contains(&"Today".to_owned()),
+        "no page Today: {welcome}"
+    );
+}
