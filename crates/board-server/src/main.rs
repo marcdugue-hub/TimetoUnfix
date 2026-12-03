@@ -16,7 +16,6 @@ async fn main() {
     };
     match run(config).await {
         Ok(server) => {
-            println!("board-server listening on {}", server.address);
             stopped().await;
             server.shutdown().await;
             std::process::exit(0);

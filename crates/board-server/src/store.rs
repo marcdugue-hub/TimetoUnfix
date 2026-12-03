@@ -51,6 +51,14 @@ impl Store {
         })
     }
 
+    /// True while the database can be read.
+    pub(crate) fn ping(&self) -> bool {
+        self.conn.lock().is_ok_and(|conn| {
+            conn.query_row("SELECT 1", [], |row| row.get::<_, i64>(0))
+                .is_ok()
+        })
+    }
+
     /// The stored document `name`, if any.
     pub(crate) fn load(&self, name: &str) -> std::io::Result<Option<Stored>> {
         let conn = self.conn.lock().map_err(failed)?;

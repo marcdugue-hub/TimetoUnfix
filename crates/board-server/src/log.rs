@@ -25,3 +25,7 @@ pub(crate) fn line(level: &str, event: &str, fields: Value) {
 pub(crate) fn info(event: &str, fields: Value) {
     line("info", event, fields);
 }
+
+pub(crate) fn warn(event: &str, fields: Value) {
+    line("warn", event, fields);
+}

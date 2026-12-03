@@ -67,12 +67,18 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
         store,
         boards: Mutex::new(HashMap::new()),
     });
+    log::info(
+        "start",
+        serde_json::json!({ "address": address.to_string(), "dataDir": hub.config.data_dir }),
+    );
+    check_disk(&hub.config);
     let running = Running {
         address,
         hub: Arc::clone(&hub),
     };
     let app = Router::new()
         .route("/health", get(|| async { "ok" }))
+        .route("/healthz", get(healthz))
         .route("/board/{name}", get(upgrade))
         .with_state(hub);
     tokio::spawn(async move {
@@ -80,6 +86,34 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
         let _ = axum::serve(listener, app).await;
     });
     Ok(running)
+}
+
+/// The count from which a limit `max` is approached: ⌈`ratio` × `max`⌉ (design D11).
+fn high(ratio: f64, max: usize) -> usize {
+    (ratio * max as f64).ceil() as usize
+}
+
+/// Logs `disk-low` when the free space of the data directory is under the minimum of the
+/// configuration (design D11).
+fn check_disk(config: &Config) {
+    let minimum = config.min_free_disk_gb.saturating_mul(1_000_000_000);
+    if let Ok(free) = fs4::available_space(&config.data_dir)
+        && free < minimum
+    {
+        log::warn(
+            "disk-low",
+            serde_json::json!({ "free": free, "minimum": minimum }),
+        );
+    }
+}
+
+/// `/healthz` (design D11): 200 `ok` while the database can be read, 503 otherwise.
+async fn healthz(State(hub): State<Arc<Hub>>) -> (axum::http::StatusCode, &'static str) {
+    let store = Arc::clone(&hub.store);
+    match tokio::task::spawn_blocking(move || store.ping()).await {
+        Ok(true) => (axum::http::StatusCode::OK, "ok"),
+        _ => (axum::http::StatusCode::SERVICE_UNAVAILABLE, "unavailable"),
+    }
 }
 
 /// Marks room `name` changed (design D4): the first change after a write schedules the next one,
@@ -111,7 +145,10 @@ async fn write(hub: &Hub, name: &str, room: &Mutex<Room>) {
     let board = name.to_owned();
     let written = tokio::task::spawn_blocking(move || store.save(&board, &stored)).await;
     match written {
-        Ok(Ok(())) => log::info("snapshot", serde_json::json!({ "board": name, "seq": seq })),
+        Ok(Ok(())) => {
+            log::info("snapshot", serde_json::json!({ "board": name, "seq": seq }));
+            check_disk(&hub.config);
+        }
         Ok(Err(e)) => log::line(
             "error",
             "write-failed",
@@ -167,6 +204,7 @@ async fn participate(mut socket: WebSocket, name: String, role: Role, hub: Arc<H
                     if bucket.take() {
                         receive(&hub, &name, &board, &id, &text).await;
                     } else {
+                        log::info("refused", serde_json::json!({ "board": name, "code": "rate-limited" }));
                         board.lock().await.refuse(&id, "rate-limited");
                     }
                 }
@@ -176,6 +214,10 @@ async fn participate(mut socket: WebSocket, name: String, role: Role, hub: Arc<H
     }
     let mut held = board.lock().await;
     held.participants.remove(&id);
+    log::info(
+        "leave",
+        serde_json::json!({ "board": name, "participant": id, "participants": held.participants.len() }),
+    );
     if held.participants.is_empty() {
         let generation = held.generation;
         drop(held);
@@ -264,7 +306,26 @@ async fn join(
     if let Some(welcome) = held.welcome(&id) {
         let _ = held.participants[&id].queue.try_send(welcome);
     }
+    let count = held.participants.len();
     drop(held);
+    log::info(
+        "join",
+        serde_json::json!({ "board": name, "participant": id, "participants": count }),
+    );
+    let max = hub.config.max_participants_per_board;
+    if count >= high(hub.config.warn_ratio, max) {
+        log::warn(
+            "participants-high",
+            serde_json::json!({ "board": name, "participants": count, "max": max }),
+        );
+    }
+    let rooms = boards.len();
+    if rooms >= high(hub.config.warn_ratio, hub.config.max_boards) {
+        log::warn(
+            "rooms-high",
+            serde_json::json!({ "rooms": rooms, "max": hub.config.max_boards }),
+        );
+    }
     Ok((board, id))
 }
 
@@ -297,7 +358,13 @@ async fn receive(hub: &Arc<Hub>, name: &str, shared: &Arc<Mutex<Room>>, from: &s
             room.broadcast(&protocol::numbered(from, seq, &patch));
             changed(hub, name, shared, &mut room);
         }
-        Err(code) => room.refuse(from, code),
+        Err(code) => {
+            log::info(
+                "refused",
+                serde_json::json!({ "board": name, "code": code }),
+            );
+            room.refuse(from, code);
+        }
     }
 }
 
