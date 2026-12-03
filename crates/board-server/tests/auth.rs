@@ -463,3 +463,108 @@ async fn the_session_lives_in_a_protected_cookie_a_session_ends_after_its_lifeti
         serde_json::json!({ "t": "error", "code": "sign-in-required" })
     );
 }
+
+/// The server keeps the least personal data › The database holds no e-mail address
+#[tokio::test]
+async fn the_server_keeps_the_least_personal_data_the_database_holds_no_e_mail_address() {
+    let fake = fake_provider().await.expect("the fake provider");
+    let config = config_signed_in(&fake, &["Ada.Lovelace@Example.test"]);
+    let addr = start(config.clone()).await;
+    let identity = Identity {
+        subject: "google-subject-1".to_owned(),
+        name: "Ada Lovelace".to_owned(),
+        ..Identity::of("Ada.Lovelace@Example.test")
+    };
+    let cookie = sign_in_as(addr, &fake, "google", "/", &identity)
+        .await
+        .cookie();
+    let (_socket, welcome) = owner_join(addr, "a", &cookie, &origin(&config)).await;
+    assert_eq!(welcome["role"], "owner", "{welcome}");
+    for (path, bytes) in data_files(&config) {
+        for form in [
+            "Ada.Lovelace@Example.test",
+            "ada.lovelace@example.test",
+            "ADA.LOVELACE@EXAMPLE.TEST",
+        ] {
+            assert!(!holds(&bytes, form), "{path} holds {form}");
+        }
+    }
+    assert_eq!(count(&config, "SELECT COUNT(*) FROM owners"), 1);
+    assert_eq!(
+        count(
+            &config,
+            "SELECT COUNT(*) FROM owners WHERE length(email_hash) = 32 AND name = 'Ada Lovelace'"
+        ),
+        1
+    );
+    assert_eq!(
+        count(
+            &config,
+            "SELECT COUNT(*) FROM identities WHERE provider = 'google' AND subject = 'google-subject-1'"
+        ),
+        1
+    );
+}
+
+/// The stored address hash of the only owner of `config`.
+fn stored_hash(config: &board_server::Config) -> Vec<u8> {
+    let path = std::path::Path::new(&config.data_dir).join("board-server.sqlite");
+    let conn = rusqlite::Connection::open(path).expect("the database");
+    conn.query_row("SELECT email_hash FROM owners", [], |row| row.get(0))
+        .expect("an owner")
+}
+
+/// The server keeps the least personal data › The hash is salted per server
+#[tokio::test]
+async fn the_server_keeps_the_least_personal_data_the_hash_is_salted_per_server() {
+    let fake = fake_provider().await.expect("the fake provider");
+    let mut hashes = Vec::new();
+    for _ in 0..2 {
+        let config = config_signed_in(&fake, &["ada@example.test"]);
+        let addr = start(config.clone()).await;
+        sign_in(addr, &fake, "ada@example.test", "google").await;
+        hashes.push(stored_hash(&config));
+    }
+    assert_ne!(hashes[0], hashes[1], "the same hash on two servers");
+}
+
+/// The server keeps the least personal data › The logs hold no e-mail address
+#[tokio::test]
+async fn the_server_keeps_the_least_personal_data_the_logs_hold_no_e_mail_address() {
+    let fake = fake_provider().await.expect("the fake provider");
+    let text = signed_in_text(&fake, &["ada@example.test"], "");
+    let config = board_server::Config::parse(&text).expect("a configuration");
+    let server = common::process::Process::start(&text);
+    let addr = server.addr;
+    let origin = origin(&config);
+    let cookie = sign_in(addr, &fake, "ada@example.test", "google").await;
+    let refused = sign_in_as(
+        addr,
+        &fake,
+        "google",
+        "/",
+        &Identity::of("eve@example.test"),
+    )
+    .await;
+    assert_eq!(refused.location, "/?sign-in=refused");
+    let csrf = session_of(addr, &cookie).await["csrf"]
+        .as_str()
+        .expect("a CSRF token")
+        .to_owned();
+    let out = post(addr, "/auth/sign-out", &cookie, &csrf, &origin, "").await;
+    assert!(matches!(out.status, 200 | 204), "{}", out.status);
+    for event in ["sign-in", "sign-in-refused", "sign-out"] {
+        assert!(
+            !server.wait_events(event).await.is_empty(),
+            "no {event} in {:?}",
+            server.lines()
+        );
+    }
+    for line in server.lines() {
+        let lower = line.to_lowercase();
+        assert!(
+            !lower.contains("ada@example.test") && !lower.contains("eve@example.test"),
+            "{line}"
+        );
+    }
+}
