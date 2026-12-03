@@ -3,6 +3,7 @@ import {
 	BASE_TILE_KIND,
 	centerOf,
 	click,
+	createShape,
 	dragShapeBy,
 	make,
 	openEditor,
@@ -232,7 +233,9 @@ test("A refused patch gives its sender the board back › A reader's post-it dis
 	const board = uniqueBoard(info.title)
 	const owner = await joinBoard(browser, board)
 	const reader = await joinBoard(browser, board, { role: 'reader' })
-	await make(reader, 'postIt', { x: 400, y: 300 })
+	// The post-it is created from the toolbar; the server may refuse it before the gesture's own
+	// checks read it, so its creation is proven by the refusal: an error frame for its patch.
+	await createShape(reader, 'postIt', { x: 400, y: 300 })
 	await pressEscape(reader)
 	await expect.poll(() => refused(reader)).toBe(true)
 	await expect.poll(() => placesOf(reader)).toEqual([])
