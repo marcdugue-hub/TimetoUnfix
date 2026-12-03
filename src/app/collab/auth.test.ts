@@ -5,7 +5,8 @@ import { readSession, readSignInMarker, signOut, startAddress, storeName } from 
 function fakeFetch(status: number, body: unknown) {
 	return vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => {
 		const text = typeof body === 'string' ? body : JSON.stringify(body)
-		return new Response(text, { status })
+		// A 204 answer has no body at all (a Response refuses one, even empty).
+		return new Response(text === '' ? null : text, { status })
 	})
 }
 
