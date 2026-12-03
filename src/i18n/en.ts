@@ -364,6 +364,7 @@ export const en = {
 	'lock.locked': 'Locked',
 	'lock.lock': 'Lock',
 	'lock.unlock': 'Unlock',
+	'lock.toolbar': 'Lock',
 	'help.column.source': 'Source',
 	'help.column.license': 'License',
 	'help.version': 'Version',

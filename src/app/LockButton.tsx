@@ -8,6 +8,8 @@ interface Props {
 	/** Runs the lock command on the whole selection of the bar (change `lock-button-placement`). */
 	onLock: () => void
 	t: (key: Key) => string
+	/** False in the lock bar, where the button is alone (design D2). */
+	divider?: boolean
 }
 
 /**
@@ -15,10 +17,10 @@ interface Props {
  * divider, then one icon button with one test id for every bar. It decides no rule: the press sends
  * the lock command to the gateway and the core makes the one history entry.
  */
-export function LockButton({ locked, onLock, t }: Props) {
+export function LockButton({ locked, onLock, t, divider = true }: Props) {
 	return (
 		<>
-			<span aria-hidden="true" style={DIVIDER} />
+			{divider && <span aria-hidden="true" style={DIVIDER} />}
 			<IconButton
 				label={t(locked ? 'lock.unlock' : 'lock.lock')}
 				testId="lock-button"

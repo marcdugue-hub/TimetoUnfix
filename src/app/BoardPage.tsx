@@ -30,6 +30,7 @@ import {
 	type CompositionSession,
 	type ConnectorStyleSession,
 	type EditSession,
+	type LockBarSession,
 	type ShapeSession,
 	type ShapeStyleSession,
 	type StarSession,
@@ -51,6 +52,7 @@ import { ExportDialog, type ExportInfo } from './export/ExportDialog'
 import { FrameNameField, type FrameNameSession } from './frames/FrameNameField'
 import { type FrameSession, FrameToolbar } from './frames/FrameToolbar'
 import { HelpDialog } from './help/HelpDialog'
+import { LockBar } from './LockBar'
 import { LaserLayer } from './laser/LaserLayer'
 import type { LaserPointer } from './laser/LaserPointer'
 import { ContextMenu } from './menu/ContextMenu'
@@ -120,8 +122,10 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const [composition, setComposition] = useState<CompositionSession | null>(null)
 	const [shapeStyle, setShapeStyle] = useState<ShapeStyleSession | null>(null)
 	const [connectorStyle, setConnectorStyle] = useState<ConnectorStyleSession | null>(null)
-	// A selection of locked elements shows no style toolbar (change `shape-lock`, design D4).
+	// A selection of locked elements shows the lock bar instead of its formatting bars (changes
+	// `shape-lock` and `lock-button-placement`, design D2).
 	const [lockState, setLockState] = useState<LockState>('none')
+	const [lockBar, setLockBar] = useState<LockBarSession | null>(null)
 	const styleBars = lockState !== 'locked'
 	// The zoom of the camera, published by the gateway: the controls keep no copy of the camera.
 	const [zoom, setZoom] = useState(1)
@@ -550,6 +554,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				setShapeStyle(s.shapeStyle)
 				setConnectorStyle(s.connectorStyle)
 				setLockState(s.lockState)
+				setLockBar(s.lockBar)
 				setZoom(s.zoom)
 				setLanguage(s.language)
 				setPages(s.pages)
@@ -899,7 +904,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onLock={() => gateway.current?.setLocked(true)}
 					/>
 				)}
-				{shapeToolbar && (
+				{styleBars && shapeToolbar && (
 					<ShapeToolbar
 						key={shapeToolbar.id}
 						session={shapeToolbar}
@@ -912,7 +917,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onTextColor={(color, slot) => gateway.current?.setTextColor(color, slot)}
 						onTextSize={(gesture) => gateway.current?.setTextSize(gesture)}
 						onResetTextBox={() => gateway.current?.resetTextBox()}
-						onLock={(locked) => gateway.current?.setLocked(locked)}
+						onLock={() => gateway.current?.setLocked(true)}
 					/>
 				)}
 				{composition && (
@@ -947,6 +952,10 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onResetTextBox={() => gateway.current?.resetTextBox()}
 						onLock={() => gateway.current?.setLocked(true)}
 					/>
+				)}
+				{lockBar?.locked && (
+					// After the composition palette, so that the bar is placed once that palette is.
+					<LockBar session={lockBar} t={t} onLock={() => gateway.current?.setLocked(false)} />
 				)}
 				<ZoomControls
 					zoom={zoom}

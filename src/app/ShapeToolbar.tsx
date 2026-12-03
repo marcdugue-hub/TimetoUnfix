@@ -35,8 +35,11 @@ interface Props {
 	/** A gesture of the text size control (change `text-size`). */
 	onTextSize: (gesture: TextSizeGesture) => void
 	onResetTextBox: () => void
-	/** The lock button: locks the shape, or unlocks it when it is locked (change `shape-lock`). */
-	onLock: (locked: boolean) => void
+	/**
+	 * The lock button that ends the bar: it locks the shape, whose locked selection shows the lock
+	 * bar instead (changes `shape-lock` and `lock-button-placement`).
+	 */
+	onLock: () => void
 }
 
 /** The sub-menus of the bar, in their order: at most one of them is open (`sub-palettes`, D2). */
@@ -195,24 +198,6 @@ export function ShapeToolbar({
 		return () => observer.disconnect()
 	}, [])
 
-	// The shared lock button ends the bar; a locked shape shows it alone, as Unlock (changes
-	// `shape-lock` and `lock-button-placement`, design D1).
-	const lockButton = (
-		<LockButton locked={session.locked} onLock={() => onLock(!session.locked)} t={t} />
-	)
-	if (session.locked)
-		return (
-			<div
-				ref={ref}
-				role="toolbar"
-				aria-label={t('shape.toolbar')}
-				data-testid="shape-toolbar"
-				data-shape-ui=""
-				style={BAR}
-			>
-				{lockButton}
-			</div>
-		)
 	return (
 		<div
 			ref={ref}
@@ -300,7 +285,7 @@ export function ShapeToolbar({
 					</IconButton>
 				</>
 			)}
-			{lockButton}
+			<LockButton locked={false} onLock={onLock} t={t} />
 		</div>
 	)
 }
