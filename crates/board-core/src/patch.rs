@@ -1,7 +1,9 @@
 //! Patches (change `shape-patches`, design D3): the operations of the history an input applied,
 //! turned into the operations of a patch, read from the document as it is now.
 
-use board_model::{Document, Group, PageId, PatchOp, Shape, ShapeId};
+use board_model::{
+    Document, DocumentColor, DocumentState, Group, PageId, PatchOp, Settings, Shape, ShapeId,
+};
 
 use crate::history::{Applied, Op, PageBackground};
 
@@ -178,10 +180,9 @@ fn build_one(doc: &Document, a: &Applied, ops: &mut Vec<PatchOp>) {
                 });
             }
         }
-        Op::DocumentColors { .. } => ops.push(PatchOp::DocumentColors {
-            colors: doc.document_colors.clone(),
-        }),
-        Op::Slides { .. }
+        // The document-level state is compared instead (design D4).
+        Op::DocumentColors { .. }
+        | Op::Slides { .. }
         | Op::TextSizes { .. }
         | Op::DocumentSettings { .. }
         | Op::PageShapes { .. } => {}
@@ -219,4 +220,53 @@ fn insert_op(doc: &Document, a: &Applied, id: &ShapeId, index: usize, ops: &mut 
             index: Some(index),
         });
     }
+}
+
+/// The document-level state an input may change with or without a step (design D4): small values,
+/// compared before and after the input.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Level {
+    settings: Settings,
+    properties: DocumentState,
+    colors: Vec<DocumentColor>,
+    slides: Vec<ShapeId>,
+}
+
+/// The document-level state of `doc`.
+pub fn level(doc: &Document) -> Level {
+    Level {
+        settings: doc.settings.clone(),
+        properties: DocumentState {
+            title: doc.meta.title.clone(),
+            author: doc.meta.author.clone(),
+            description: doc.description.clone(),
+            language: doc.language.clone(),
+        },
+        colors: doc.document_colors.clone(),
+        slides: doc.presentation.clone(),
+    }
+}
+
+/// One operation per part of the document-level state that differs from `before`, with the whole
+/// state after (design D4).
+pub fn level_ops(before: &Level, doc: &Document) -> Vec<PatchOp> {
+    let now = level(doc);
+    let mut ops = Vec::new();
+    if now.slides != before.slides {
+        ops.push(PatchOp::Slides { ids: now.slides });
+    }
+    if now.colors != before.colors {
+        ops.push(PatchOp::DocumentColors { colors: now.colors });
+    }
+    if now.settings != before.settings {
+        ops.push(PatchOp::Settings {
+            settings: now.settings,
+        });
+    }
+    if now.properties != before.properties {
+        ops.push(PatchOp::Properties {
+            properties: now.properties,
+        });
+    }
+    ops
 }

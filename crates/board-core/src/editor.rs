@@ -625,6 +625,10 @@ impl Editor {
         {
             return self.take_delta();
         }
+        // The document-level state before the input, compared after it (change `shape-patches`,
+        // design D4). A pointer move and the wheel cannot change it.
+        let level = (!matches!(input, Input::PointerMove { .. } | Input::Wheel { .. }))
+            .then(|| crate::patch::level(&self.doc));
         // The memory of the last paste survives a paste and the two measurements the page answers
         // with; another input that changed the document drops it (design D4).
         let keeps_repeat = matches!(
@@ -820,13 +824,34 @@ impl Editor {
             Input::RemotePatch { .. } => {}
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
-        let delta = self.take_delta();
+        let mut delta = self.take_delta();
+        if let Some(level) = level {
+            self.add_level_ops(&mut delta, &level);
+        }
         if !keeps_repeat
             && (!delta.changed.is_empty() || !delta.removed.is_empty() || delta.order.is_some())
         {
             self.paste_repeat = None;
         }
         delta
+    }
+
+    /// Adds to the patch of a delta the document-level state the input changed (design D4).
+    fn add_level_ops(&self, delta: &mut Delta, before: &crate::patch::Level) {
+        let ops = crate::patch::level_ops(before, &self.doc);
+        if ops.is_empty() {
+            return;
+        }
+        delta
+            .patch
+            .get_or_insert_with(|| board_model::Patch {
+                v: board_model::PATCH_VERSION,
+                author: self.author_seed.clone(),
+                base: self.base,
+                ops: Vec::new(),
+            })
+            .ops
+            .extend(ops);
     }
 
     /// Takes the author seed given by the host, or clears it with `None`; a seed that breaks the
