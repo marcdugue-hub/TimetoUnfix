@@ -84,8 +84,18 @@ export function onlineAddress(
 	return query ? `${base}${base.includes('?') ? '&' : '?'}${query}` : base
 }
 
-/** Where the page stands with its board (change `online-client`, design D1). */
-export type OnlineState = 'connecting' | 'joined' | 'reconnecting'
+/**
+ * Where the page stands with its board (change `online-client`, design D1): the two refusals of an
+ * owner join end the connection for good (change `owner-auth`, design D8).
+ */
+export type OnlineState = 'connecting' | 'joined' | 'reconnecting' | OwnerRefusal
+
+/** The refusals of an owner join, which end the connection without reconnecting. */
+export type OwnerRefusal = 'sign-in-required' | 'not-owner'
+
+function isOwnerRefusal(code: string): code is OwnerRefusal {
+	return code === 'sign-in-required' || code === 'not-owner'
+}
 
 /**
  * The participant of one online board (change `sync-server`, design D10; change `online-client`,
@@ -109,6 +119,8 @@ export class OnlineClient {
 	private applying = false
 	private readonly stopDeltas: () => void
 	private readonly media: MediaAddresses
+	/** The account of the last welcome, given to a signed-in owner. */
+	private currentAccount: { name: string } | null = null
 	/** The upload key of the last welcome; none for a reader. */
 	private key: string | null = null
 	/** The pictures asked for in this session, so that each is fetched once. */
@@ -143,7 +155,7 @@ export class OnlineClient {
 
 	/** The account of a signed-in owner, given by its welcome (change `owner-auth`, design D8). */
 	account(): { name: string } | null {
-		throw new Error('not implemented')
+		return this.currentAccount
 	}
 
 	/** Follows the state and the role; answers the function that stops following. */
@@ -257,7 +269,13 @@ export class OnlineClient {
 
 	private receive(text: string): void {
 		const message = JSON.parse(text) as ServerMessage
-		if (message.t === 'welcome') {
+		if (message.t === 'error' && isOwnerRefusal(message.code)) {
+			// The owner must sign in, or the board is another owner's: no reconnection.
+			this.ended = true
+			this.current = message.code
+			this.link?.close()
+			this.changed()
+		} else if (message.t === 'welcome') {
 			this.joined(message)
 		} else if (message.t === 'patch' && this.participant !== null) {
 			const patch = this.pending.incoming(message.from, this.participant, message.patch)
@@ -298,6 +316,7 @@ export class OnlineClient {
 		this.participant = message.participant
 		this.currentRole = message.role
 		this.key = message.upload ?? null
+		this.currentAccount = message.account ?? null
 		this.gateway.setSharing(this.sharing())
 		this.current = 'joined'
 		this.attempt = 0
