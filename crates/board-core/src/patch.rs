@@ -324,8 +324,7 @@ fn build_one(doc: &Document, a: &Applied, ops: &mut Vec<PatchOp>) {
         Op::DocumentColors { .. }
         | Op::Slides { .. }
         | Op::TextSizes { .. }
-        | Op::DocumentSettings { .. }
-        | Op::PageShapes { .. } => {}
+        | Op::DocumentSettings { .. } => {}
     }
 }
 
