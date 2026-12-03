@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { make, pressEscape, redo, undo } from './helpers'
 import {
 	boardPage,
+	confirmAtProvider,
 	type Fake,
 	type SignedInServer,
 	signIn,
@@ -11,6 +12,7 @@ import {
 	welcomeRoles,
 } from './helpers/auth'
 import { placesOf, uniqueBoard } from './helpers/participants'
+import { chooseLanguage } from './helpers/properties'
 
 /**
  * Owners sign in with Google or Microsoft (change `owner-auth`): the fake provider and a server
@@ -20,7 +22,7 @@ const ADA = 'ada@example.test'
 const GRACE = 'grace@example.test'
 
 /** Addresses of the whitelist that each name test signs in for the first time. */
-const NAMED = ['named-1', 'named-2', 'named-3', 'named-4', 'named-5', 'named-6'].map(
+const NAMED = ['named-1', 'named-2', 'named-3', 'named-4', 'named-5', 'named-6', 'named-7'].map(
 	(n) => `${n}@example.test`,
 )
 
@@ -229,6 +231,82 @@ test.describe('An owner has a display name it can change', () => {
 		await redo(page)
 		await expect.poll(async () => (await placesOf(page)).map((s) => s.id)).toEqual([id])
 		await expect(accountButton(page, 'Ada')).toBeVisible()
+		await page.context().close()
+	})
+})
+
+/** The French texts of the screens (spec `i18n`). */
+const FR = {
+	title: 'Connectez-vous pour ouvrir ce tableau',
+	google: 'Se connecter avec Google',
+	microsoft: 'Se connecter avec Microsoft',
+	refused:
+		"Ce compte n'est pas propriétaire sur ce serveur. Demandez à son administrateur, ou connectez-vous avec un autre compte.",
+	notOwner: 'Ce tableau appartient à un autre propriétaire.',
+}
+
+/** Signs `email` in through the link named `link` of the sign-in screen of `page`. */
+async function signInThrough(page: Page, link: string, email: string): Promise<void> {
+	await page.getByRole('link', { name: link }).click()
+	await confirmAtProvider(page, email)
+	await page.waitForFunction(() => window.__e2e?.ready === true)
+}
+
+test.describe('The sign-in screens are named in both languages', () => {
+	test('The sign-in screen is written in English', async ({ browser }) => {
+		const { page } = await visitor(browser, uniqueBoard('english screen'), 'en-US')
+		await expect(page.getByRole('heading', { name: 'Sign in to open this board' })).toBeVisible()
+		await expect(signInWith(page, 'Google')).toBeVisible()
+		await expect(signInWith(page, 'Microsoft')).toBeVisible()
+		await page.context().close()
+	})
+
+	test('The sign-in screen is written in French', async ({ browser }) => {
+		const { page } = await visitor(browser, uniqueBoard('french screen'), 'fr-FR')
+		await expect(page.getByRole('heading', { name: FR.title })).toBeVisible()
+		await expect(page.getByRole('link', { name: FR.google })).toBeVisible()
+		await expect(page.getByRole('link', { name: FR.microsoft })).toBeVisible()
+		await page.context().close()
+	})
+
+	test('The refusal screen is written in both languages', async ({ browser }) => {
+		const english = await visitor(browser, uniqueBoard('refused en'), 'en-US')
+		await signIn(english.page, 'Google', EVE)
+		await expect(english.page.getByText(REFUSED)).toBeVisible()
+		await english.page.context().close()
+		const french = await visitor(browser, uniqueBoard('refused fr'), 'fr-FR')
+		await signInThrough(french.page, FR.google, EVE)
+		await expect(french.page.getByText(FR.refused)).toBeVisible()
+		await french.page.context().close()
+	})
+
+	test("The screen of another owner's board is written in both languages", async ({ browser }) => {
+		for (const [locale, text, link] of [
+			['en-US', 'This board belongs to another owner.', 'Sign in with Google'],
+			['fr-FR', FR.notOwner, FR.google],
+		] as const) {
+			const board = uniqueBoard(`another owner ${locale}`)
+			const first = await visitor(browser, board)
+			await signIn(first.page, 'Google', ADA)
+			await expect.poll(() => first.roles).toEqual(['owner'])
+			const other = await visitor(browser, board, locale)
+			await signInThrough(other.page, link, GRACE)
+			await expect(other.page.getByText(text)).toBeVisible()
+			await first.page.context().close()
+			await other.page.context().close()
+		}
+	})
+})
+
+test.describe('The account menu is named in both languages', () => {
+	test('The account menu follows the language', async ({ browser }) => {
+		const { page } = await signedIn(browser, 'menu language', NAMED[6] as string, 'Ada')
+		await expect(accountButton(page, 'Ada')).toBeVisible()
+		await chooseLanguage(page, 'fr')
+		const button = page.getByRole('button', { name: 'Compte : Ada' })
+		await button.click()
+		await expect(page.getByRole('textbox', { name: 'Nom affiché' })).toBeVisible()
+		await expect(page.getByRole('button', { name: 'Se déconnecter' })).toBeVisible()
 		await page.context().close()
 	})
 })

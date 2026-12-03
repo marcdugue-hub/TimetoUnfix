@@ -1163,3 +1163,32 @@ describe('The document colors are named in both languages', () => {
 		}
 	})
 })
+
+describe('The sign-in screens are named in both languages (change owner-auth)', () => {
+	it('The sign-in words are in both dictionaries', () => {
+		const words: Record<string, [string, string]> = {
+			'auth.signInTitle': ['Sign in to open this board', 'Connectez-vous pour ouvrir ce tableau'],
+			'auth.signInWith': ['Sign in with {provider}', 'Se connecter avec {provider}'],
+			'auth.refused': [
+				'This account is not an owner of this server. Ask its administrator, or sign in with another account.',
+				"Ce compte n'est pas propriétaire sur ce serveur. Demandez à son administrateur, ou connectez-vous avec un autre compte.",
+			],
+			'auth.notOwner': [
+				'This board belongs to another owner.',
+				'Ce tableau appartient à un autre propriétaire.',
+			],
+			'account.button': ['Account: {name}', 'Compte : {name}'],
+			'account.name': ['Display name', 'Nom affiché'],
+			'account.signOut': ['Sign out', 'Se déconnecter'],
+		}
+		for (const [key, [en, fr]] of Object.entries(words)) {
+			expect(dictionaries.en[key as Key], key).toBe(en)
+			expect(dictionaries.fr[key as Key], key).toBe(fr)
+		}
+		for (const language of ['en', 'fr'] as const) {
+			const failed = dictionaries[language]['auth.failed' as Key]
+			expect(failed?.trim(), language).toBeTruthy()
+		}
+		expect(dictionaries.fr['auth.failed' as Key]).not.toBe(dictionaries.en['auth.failed' as Key])
+	})
+})
