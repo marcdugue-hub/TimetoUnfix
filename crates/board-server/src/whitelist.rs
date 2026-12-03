@@ -1,10 +1,36 @@
 //! The addresses of the owners (change `owner-auth`, design D5): never stored in clear, only
 //! their hash salted with a secret of the server.
 
+use std::collections::HashMap;
+
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
 
-use crate::config::normalised;
+use crate::config::{Config, normalised};
+
+/// The whitelist of the configuration by the salted hash of its addresses, made at start (design
+/// D5): the index of each entry in the configuration.
+pub(crate) struct Whitelist {
+    entries: HashMap<Vec<u8>, usize>,
+}
+
+impl Whitelist {
+    pub(crate) fn new(config: &Config, salt: &[u8]) -> Whitelist {
+        Whitelist {
+            entries: config
+                .owners
+                .iter()
+                .enumerate()
+                .map(|(i, entry)| (email_hash(salt, &entry.email), i))
+                .collect(),
+        }
+    }
+
+    /// True when the address of hash `hash` is on the whitelist.
+    pub(crate) fn holds(&self, hash: &[u8]) -> bool {
+        self.entries.contains_key(hash)
+    }
+}
 
 /// The salted hash of an address: HMAC-SHA256 of the address trimmed and in lowercase, keyed by
 /// the salt of the server (design D5).

@@ -75,7 +75,9 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
     let store = Arc::new(store::Store::open(std::path::Path::new(&config.data_dir))?);
     let listener = tokio::net::TcpListener::bind(&config.listen).await?;
     let address = listener.local_addr()?;
+    let whitelist = whitelist::Whitelist::new(&config, store.salt());
     let hub = Arc::new(Hub {
+        whitelist,
         config,
         store,
         boards: Mutex::new(HashMap::new()),
@@ -213,6 +215,8 @@ pub(crate) struct Hub {
     pub(crate) config: Config,
     pub(crate) store: Arc<store::Store>,
     pub(crate) boards: Mutex<HashMap<String, Arc<Mutex<Room>>>>,
+    /// The whitelist by address hash (change `owner-auth`, design D5).
+    pub(crate) whitelist: whitelist::Whitelist,
     /// The sign-ins of owners in progress (change `owner-auth`, design D3).
     pub(crate) sign_ins: signin::SignIns,
 }
@@ -239,10 +243,12 @@ async fn upgrade(
 async fn owner_of(hub: &Hub, headers: &HeaderMap) -> Option<store::Session> {
     let token = session::cookie(headers, session::SESSION_COOKIE)?;
     let store = Arc::clone(&hub.store);
-    tokio::task::spawn_blocking(move || store.session(&session::token_hash(&token)))
+    let session = tokio::task::spawn_blocking(move || store.session(&session::token_hash(&token)))
         .await
         .ok()?
-        .ok()?
+        .ok()??;
+    // An address taken off the whitelist is no longer an owner (design D5).
+    hub.whitelist.holds(&session.email_hash).then_some(session)
 }
 
 /// Refuses a join: the error `code`, then the close; nothing is stored.

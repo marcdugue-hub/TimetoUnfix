@@ -342,6 +342,9 @@ async fn signed_in(
     let claims = token
         .claims(&verifier, &pending.nonce)
         .map_err(|_| Outcome::Refused)?;
+    if !verified(kind, claims.email_verified(), claims.additional_claims()) {
+        return Err(Outcome::Refused);
+    }
     let email = claims.email().ok_or(Outcome::Refused)?.as_str().to_owned();
     let subject = claims.subject().as_str().to_owned();
     let name = claims
@@ -350,6 +353,9 @@ async fn signed_in(
         .map(|n| n.as_str().to_owned())
         .unwrap_or_else(|| "Owner".to_owned());
     let hash = whitelist::email_hash(hub.store.salt(), &email);
+    if !hub.whitelist.holds(&hash) {
+        return Err(Outcome::Refused);
+    }
     let store = Arc::clone(&hub.store);
     let token = drawn_token();
     let csrf = drawn_token();
@@ -372,9 +378,21 @@ async fn signed_in(
 
 /// True when the provider `kind` states the address of the token verified (design D2).
 pub(crate) fn verified(kind: Kind, email_verified: Option<bool>, extra: &Extra) -> bool {
-    let _ = (kind, email_verified, extra);
-    todo!()
+    match kind {
+        Kind::Google => email_verified == Some(true),
+        // A work tenant may set any address on its users: only "email domain owner verified"
+        // counts; the addresses of personal Microsoft accounts are verified by Microsoft.
+        Kind::Microsoft => {
+            let edov = matches!(&extra.xms_edov, Some(serde_json::Value::Bool(true)))
+                || matches!(&extra.xms_edov, Some(serde_json::Value::String(s)) if s == "true" || s == "1")
+                || matches!(&extra.xms_edov, Some(serde_json::Value::Number(n)) if n.as_u64() == Some(1));
+            edov || extra.tid.as_deref() == Some(PERSONAL_TENANT)
+        }
+    }
 }
+
+/// The tenant of the personal Microsoft accounts (design D2).
+const PERSONAL_TENANT: &str = "9188040d-6c67-4c5b-b112-36a304b66dad";
 
 #[cfg(test)]
 mod tests {
