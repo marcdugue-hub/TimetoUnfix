@@ -73,42 +73,51 @@ The page SHALL show a sign-in screen in place of the board when the server answe
 - **WHEN** the visitor presses "Sign in with Microsoft" and the provider confirms that address
 - **THEN** the page shows the board "a" at its address and the visitor is its owner
 
+#### Scenario: A sign-in through either provider opens the owner role
+- **GIVEN** a server with the providers Google and Microsoft and two whitelisted addresses
+- **WHEN** the first signs in with Google starting with the return path `/?board=a`, and the second with Microsoft starting with `/?board=b`
+- **THEN** each callback redirects to its return path with a session cookie, and a join of its board with that cookie and the server's `Origin` gives it the role owner
+
 #### Scenario: The same address through both providers is one owner
 - **GIVEN** a whitelisted address that signed in with Google and created the board "a"
-- **WHEN** it signs out and signs in with Microsoft under the same address
+- **WHEN** it signs in with Microsoft under the same address, in a client without its Google session
 - **THEN** it joins "a" as owner, and the database holds one owner with two identities
 
 ### Requirement: Only the addresses of the whitelist become owners
 
-The server SHALL accept a sign-in only when the ID token carries an e-mail address the provider states as verified and that address, trimmed and compared without case, is an entry of the whitelist. Any other sign-in SHALL be refused: no account, no identity, no session is stored, and the page SHALL show a clear refusal screen that offers to try another account.
+The server SHALL accept a sign-in only when the ID token carries an e-mail address the provider states as verified and that address, trimmed and compared without case, is an entry of the whitelist. Any other sign-in SHALL be refused: no account, no identity, no session is stored, the callback SHALL redirect to the return path with the marker `sign-in=refused`, and the page SHALL show a clear refusal screen that offers to try another account.
+
+#### Scenario: An address outside the whitelist gets no account
+- **WHEN** a sign-in with Google, started with the return path `/?board=a`, confirms an address that is not on the whitelist
+- **THEN** the callback redirects to `/?board=a&sign-in=refused`, sets no session cookie, and the database holds no owner nor identity
 
 #### Scenario: An address outside the whitelist is refused with a clear page
 - **GIVEN** the sign-in screen of the board "a"
 - **WHEN** the visitor signs in with Google under an address that is not on the whitelist
-- **THEN** the page shows the refusal screen saying that this account is not an owner of this server and the two sign-in buttons, the browser holds no session cookie, and the database holds no owner nor identity
+- **THEN** the page shows the refusal screen saying that this account is not an owner of this server and the two sign-in buttons, and the browser holds no session cookie
 
 #### Scenario: An unverified address is refused
 - **GIVEN** a whitelisted address
 - **WHEN** the provider confirms it with `email_verified` false
-- **THEN** the page shows the refusal screen and the browser holds no session cookie
+- **THEN** the callback redirects to the return path with `sign-in=refused`, sets no session cookie, and the database holds no owner
 
 #### Scenario: The whitelist ignores case and spaces
 - **GIVEN** a whitelist entry `Owner@Example.test`
 - **WHEN** the provider confirms ` owner@example.TEST `
-- **THEN** the sign-in succeeds
+- **THEN** the callback sets a session cookie, and a join with it gives the role owner
 
 #### Scenario: An address taken off the whitelist loses its sessions
 - **GIVEN** a signed-in owner
-- **WHEN** the server is restarted with a whitelist that no longer holds its address, and the owner opens its board
-- **THEN** the page shows the sign-in screen, and signing in again shows the refusal screen
+- **WHEN** the server is restarted on the same data directory with a whitelist that no longer holds its address, and a client joins the owner's board with its session cookie
+- **THEN** it receives the error `sign-in-required`, and a new sign-in of that address redirects with `sign-in=refused`
 
 ### Requirement: The sign-in checks the answer of the provider
 
-The server SHALL refuse a sign-in callback whose `state` is unknown, expired or not the one of the browser's sign-in cookie, and an ID token whose signature, issuer, audience, expiry or `nonce` does not check. A refused callback SHALL store no session and SHALL bring the page to the refusal screen; the server SHALL redirect only to an address of its own origin.
+The server SHALL refuse a sign-in callback whose `state` is unknown, expired or not the one of the browser's sign-in cookie, and an ID token whose signature, issuer, audience, expiry or `nonce` does not check. A refused callback SHALL store no session and SHALL redirect with the marker `sign-in=refused` (to the return path of the sign-in when it is known, else to `/`); the server SHALL redirect only to an address of its own origin.
 
 #### Scenario: A callback with an unknown state is refused
 - **WHEN** a client requests the Google callback with a `code` and a `state` the server never gave
-- **THEN** no session cookie is set and the answer redirects to the refusal screen
+- **THEN** no session cookie is set and the answer redirects to `/?sign-in=refused`
 
 #### Scenario: A callback in another browser is refused
 - **GIVEN** a sign-in started in one browser
@@ -117,15 +126,15 @@ The server SHALL refuse a sign-in callback whose `state` is unknown, expired or 
 
 #### Scenario: A token for another client is refused
 - **WHEN** the provider answers with an ID token whose audience is another client id
-- **THEN** the page shows the refusal screen and no session is stored
+- **THEN** the callback redirects to the return path with `sign-in=refused`, sets no session cookie, and no session is stored
 
 #### Scenario: A token with a wrong signature is refused
 - **WHEN** the provider answers with an ID token signed by a key it does not publish
-- **THEN** the page shows the refusal screen and no session is stored
+- **THEN** the callback redirects to the return path with `sign-in=refused`, sets no session cookie, and no session is stored
 
 #### Scenario: A token with another nonce is refused
 - **WHEN** the provider answers with an ID token whose `nonce` is not the one of the sign-in
-- **THEN** the page shows the refusal screen and no session is stored
+- **THEN** the callback redirects to the return path with `sign-in=refused`, sets no session cookie, and no session is stored
 
 #### Scenario: A return address of another origin is not followed
 - **WHEN** a sign-in is started with the return address `https://evil.example/` and succeeds
@@ -155,7 +164,7 @@ A successful sign-in SHALL set one session cookie named with the `__Host-` prefi
 
 #### Scenario: The session cookie is HttpOnly, Secure and Lax
 - **WHEN** an owner signs in
-- **THEN** the callback sets a cookie whose name starts with `__Host-` with the attributes `HttpOnly`, `Secure`, `SameSite=Lax` and `Path=/` and no `Domain`, and the page's `document.cookie` does not show it
+- **THEN** the callback sets a cookie whose name starts with `__Host-` with the attributes `HttpOnly`, `Secure`, `SameSite=Lax` and `Path=/` and no `Domain`
 
 #### Scenario: The database does not hold the token
 - **GIVEN** a signed-in owner
@@ -164,8 +173,8 @@ A successful sign-in SHALL set one session cookie named with the `__Host-` prefi
 
 #### Scenario: A session ends after its lifetime
 - **GIVEN** a server with a session lifetime of 1 second, and a signed-in owner
-- **WHEN** 2 seconds pass and the owner opens its board
-- **THEN** the page shows the sign-in screen
+- **WHEN** 2 seconds pass and a client joins the owner's board with its session cookie
+- **THEN** it receives the error `sign-in-required`
 
 ### Requirement: State-changing requests are protected against cross-site requests
 
