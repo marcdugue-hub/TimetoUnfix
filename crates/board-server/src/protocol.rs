@@ -7,7 +7,12 @@ use serde_json::json;
 
 /// An `error` message for its sender only (design D2).
 pub(crate) fn error(code: &str) -> Message {
-    Message::Text(json!({ "t": "error", "code": code }).to_string().into())
+    Message::Text(error_text(code))
+}
+
+/// The text of an `error` message.
+pub(crate) fn error_text(code: &str) -> Utf8Bytes {
+    json!({ "t": "error", "code": code }).to_string().into()
 }
 
 /// A message of a participant (design D2): one patch, the patch of one recorded step.

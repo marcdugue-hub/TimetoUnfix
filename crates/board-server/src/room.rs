@@ -7,6 +7,8 @@ use axum::extract::ws::Utf8Bytes;
 use board_model::{Document, Patch};
 use tokio::sync::mpsc;
 
+use crate::protocol;
+
 /// One room (design D3): the document as the accepted patches leave it, folded (every page holds
 /// its own content, `board_model::patch::fold`), the number of the last patch applied, every
 /// author seed given on the document, and the queue of every participant.
@@ -19,8 +21,15 @@ pub(crate) struct Room {
     /// Every author seed given on this document (change `author-scoped-ids`): a seed is never
     /// given twice, so that two participants never issue the same id.
     pub(crate) seeds: BTreeSet<String>,
-    /// The queue of every participant, by participant id.
-    pub(crate) participants: BTreeMap<String, mpsc::Sender<Utf8Bytes>>,
+    /// Every participant, by participant id.
+    pub(crate) participants: BTreeMap<String, Participant>,
+}
+
+/// One participant of a room: its queue, and what its welcome repeats (design D7).
+pub(crate) struct Participant {
+    pub(crate) queue: mpsc::Sender<Utf8Bytes>,
+    pub(crate) seed: String,
+    pub(crate) role: &'static str,
 }
 
 impl Room {
@@ -35,6 +44,37 @@ impl Room {
     /// The document in its wire form: the first page current, its content at the top level.
     pub(crate) fn wire_document(&self) -> Document {
         board_model::patch::unfold(self.doc.clone())
+    }
+
+    /// The welcome of participant `id`: the room as it is now.
+    pub(crate) fn welcome(&self, id: &str) -> Option<Utf8Bytes> {
+        let p = self.participants.get(id)?;
+        Some(protocol::welcome(
+            id,
+            &p.seed,
+            p.role,
+            self.seq,
+            &self.wire_document(),
+        ))
+    }
+
+    /// Refuses a message of participant `id` (design D7): the error `code`, then the board as the
+    /// room holds it, through its queue so that they come after what is already queued for it.
+    pub(crate) fn refuse(&self, id: &str, code: &str) {
+        let Some(p) = self.participants.get(id) else {
+            return;
+        };
+        let _ = p.queue.try_send(protocol::error_text(code));
+        if let Some(welcome) = self.welcome(id) {
+            let _ = p.queue.try_send(welcome);
+        }
+    }
+
+    /// Puts `message` in the queue of every participant; one whose queue is full is dropped: its
+    /// queue closes and its task ends.
+    pub(crate) fn broadcast(&mut self, message: &Utf8Bytes) {
+        self.participants
+            .retain(|_, p| p.queue.try_send(message.clone()).is_ok());
     }
 }
 

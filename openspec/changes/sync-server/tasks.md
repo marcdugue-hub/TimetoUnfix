@@ -24,8 +24,8 @@ Working rules for this change:
 
 ## 4. Validation (requirement "The server validates every patch" of `sync-server`)
 
-- [ ] 4.1 Write the failing tests `The server validates every patch › A patch of another version is refused`, `› A shape of an unknown kind is refused`, `› A patch beyond the shape limit is refused` and `› A message that is not a patch is refused` in `relay.rs` (filter `validates`, expected failure: the version-2 patch is numbered, no `bad-version` error comes)
-- [ ] 4.2 Implement `validate.rs`, the `max_shapes_per_document` field and the error-then-welcome answer of design D7; verify the tests pass
+- [x] 4.1 Write the failing tests `The server validates every patch › A patch of another version is refused`, `› A shape of an unknown kind is refused`, `› A patch beyond the shape limit is refused` and `› A message that is not a patch is refused` in `relay.rs` (filter `validates`, expected failure: the version-2 patch is numbered, no `bad-version` error comes)
+- [x] 4.2 Implement `validate.rs`, the `max_shapes_per_document` field and the error-then-welcome answer of design D7; verify the tests pass
 
 ## 5. Roles and locks (requirements "The server enforces the roles of the participants" and "Locked elements and locks are the owner's" of `sync-server`)
 

@@ -5,6 +5,7 @@
 mod config;
 mod protocol;
 mod room;
+mod validate;
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
@@ -20,7 +21,7 @@ use tokio::sync::{Mutex, mpsc};
 
 pub use config::Config;
 use protocol::{Incoming, error};
-use room::{Room, drawn_seed};
+use room::{Participant, Room, drawn_seed};
 
 /// Starts the server on `config.listen` and returns the address it listens on (port 0 picks a
 /// free port). The server runs on the current `tokio` runtime until the process ends.
@@ -76,18 +77,7 @@ async fn participate(mut socket: WebSocket, name: String, hub: Arc<Hub>) {
             },
             incoming = socket.recv() => match incoming {
                 Some(Ok(Message::Close(_))) | Some(Err(_)) | None => break,
-                Some(Ok(Message::Text(text))) => {
-                    let refused = if text.len() > hub.config.max_message_bytes {
-                        Err("too-large")
-                    } else {
-                        receive(&board, &id, &text).await
-                    };
-                    if let Err(code) = refused
-                        && socket.send(error(code)).await.is_err()
-                    {
-                        break;
-                    }
-                }
+                Some(Ok(Message::Text(text))) => receive(&hub.config, &board, &id, &text).await,
                 Some(Ok(_)) => {}
             },
         }
@@ -126,28 +116,46 @@ async fn join(
             break candidate;
         }
     };
-    let welcome = protocol::welcome(&id, &seed, "owner", held.seq, &held.wire_document());
+    held.participants.insert(
+        id.clone(),
+        Participant {
+            queue: sender,
+            seed,
+            role: "owner",
+        },
+    );
     // The welcome is the first message of the queue: any patch numbered later comes after.
-    let _ = sender.try_send(welcome);
-    held.participants.insert(id.clone(), sender);
+    if let Some(welcome) = held.welcome(&id) {
+        let _ = held.participants[&id].queue.try_send(welcome);
+    }
     drop(held);
     Ok((board, id))
 }
 
-/// Numbers the patch of a message, applies it and puts it in the queue of every participant of the
-/// room, under the lock of the room, so that every participant receives the same order (design
-/// D2). A message that does not parse is refused whole with `bad-message`.
-async fn receive(room: &Mutex<Room>, from: &str, text: &str) -> Result<(), &'static str> {
-    let Ok(Incoming::Patch { patch }) = serde_json::from_str::<Incoming>(text) else {
-        return Err("bad-message");
+/// Takes one message of a participant (design D7): checked, then numbered, applied and put in the
+/// queue of every participant of the room under the lock of the room, so that every participant
+/// receives the same order (design D2). A refused message is answered, to its sender only, with
+/// the error and the board.
+async fn receive(config: &Config, room: &Mutex<Room>, from: &str, text: &str) {
+    let parsed = if text.len() > config.max_message_bytes {
+        Err("too-large")
+    } else {
+        match serde_json::from_str::<Incoming>(text) {
+            Ok(Incoming::Patch { patch }) => Ok(patch),
+            Err(_) => Err("bad-message"),
+        }
     };
     let mut room = room.lock().await;
-    let seq = room.accept(&patch);
-    let message = protocol::numbered(from, seq, &patch);
-    // A participant whose queue is full is dropped: its queue closes and its task ends.
-    room.participants
-        .retain(|_, queue| queue.try_send(message.clone()).is_ok());
-    Ok(())
+    let checked = parsed.and_then(|patch| {
+        validate::validate(&room.doc, &patch, config.max_shapes_per_document).map(|()| patch)
+    });
+    match checked {
+        Ok(patch) => {
+            let seq = room.accept(&patch);
+            room.broadcast(&protocol::numbered(from, seq, &patch));
+        }
+        Err(code) => room.refuse(from, code),
+    }
 }
 
 /// Sets the options of a connection the server accepts: every frame leaves at once (no Nagle
