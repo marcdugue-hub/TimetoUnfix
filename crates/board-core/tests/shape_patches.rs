@@ -399,3 +399,149 @@ fn recorded_step_switching_the_page_gives_no_patch() {
     assert_eq!(current(&e), "page-5");
     assert!(delta.patch.is_none(), "{:?}", delta.patch);
 }
+
+// ------------------------------------------------------------------ the remote apply
+
+/// A patch of another participant (author `cd`) holding `ops`, at the version `v`.
+fn patch_v(v: u32, ops: Vec<PatchOp>) -> Patch {
+    Patch {
+        v,
+        author: Some("cd".to_owned()),
+        base: 0,
+        ops,
+    }
+}
+
+/// Applies a remote patch of version 1 numbered `seq`.
+fn remote(e: &mut Editor, ops: Vec<PatchOp>, seq: u64) -> Delta {
+    remote_v(e, 1, ops, seq)
+}
+
+fn remote_v(e: &mut Editor, v: u32, ops: Vec<PatchOp>, seq: u64) -> Delta {
+    e.handle(Input::RemotePatch {
+        patch: patch_v(v, ops),
+        seq,
+        t: 0.0,
+    })
+}
+
+/// A `put` of `shape` on the page `page`, with no place.
+fn put(page: &str, shape: board_core::Shape) -> PatchOp {
+    PatchOp::Put {
+        page: page_id(page),
+        shape,
+        index: None,
+    }
+}
+
+/// Takes the delta of the seed, so that the next delta holds only what the next input changed.
+fn settle(e: &mut Editor) {
+    e.handle(Input::KeyUp {
+        key: "Shift".to_owned(),
+        mods: mods(),
+        t: 0.0,
+    });
+}
+
+fn changed_ids(d: &Delta) -> Vec<String> {
+    d.changed.iter().map(|s| s.id.0.clone()).collect()
+}
+
+/// A remote patch applies without history › A remote change of a parked page is drawn when the page is entered
+#[test]
+fn remote_patch_a_remote_change_of_a_parked_page_is_drawn_when_the_page_is_entered() {
+    let mut e = two_pages();
+    settle(&mut e);
+    let note = shape("postIt-cd-0", "postIt", None, (100.0, 100.0, 200.0, 200.0));
+    let delta = remote(&mut e, vec![put("page-5", note.clone())], 1);
+    assert_eq!(current(&e), "page-0");
+    assert!(changed_ids(&delta).is_empty(), "{:?}", changed_ids(&delta));
+    assert_eq!(ids(&e), ["A"]);
+    assert!(delta.patch.is_none());
+    assert!(!e.can_undo());
+    let entered = switch(&mut e, "page-5");
+    assert_eq!(ids(&e), ["C", "postIt-cd-0"]);
+    assert!(changed_ids(&entered).contains(&"postIt-cd-0".to_owned()));
+    assert_eq!(get(&e, "postIt-cd-0"), &note);
+}
+
+/// A remote patch applies without history › A remote patch applies no rule
+#[test]
+fn remote_patch_a_remote_patch_applies_no_rule() {
+    let mut e = editor(vec![
+        shape("A", "base", None, (100.0, 100.0, 416.0, 400.0)),
+        shape("B", "base", None, (900.0, 100.0, 416.0, 400.0)),
+    ]);
+    assert!(e.document().settings.non_overlap);
+    let over = shape("B", "base", None, (200.0, 200.0, 416.0, 400.0));
+    let delta = remote(&mut e, vec![put("page-0", over.clone())], 1);
+    assert_eq!(get(&e, "B"), &over);
+    assert_eq!(pos(&e, "A"), (100.0, 100.0));
+    assert!(changed_ids(&delta).contains(&"B".to_owned()));
+    assert!(!e.can_undo());
+}
+
+/// A remote patch applies without history › A remote delete leaves the selection
+#[test]
+fn remote_patch_a_remote_delete_leaves_the_selection() {
+    let mut e = editor(vec![
+        shape("P", "postIt", None, (100.0, 100.0, 200.0, 200.0)),
+        shape("Q", "postIt", None, (400.0, 100.0, 200.0, 200.0)),
+    ]);
+    click(&mut e, 200.0, 200.0);
+    shift_click(&mut e, 500.0, 200.0);
+    assert_eq!(sel(&e), ["P", "Q"]);
+    let delta = remote(
+        &mut e,
+        vec![PatchOp::Delete {
+            page: page_id("page-0"),
+            id: ShapeId::new("P"),
+        }],
+        1,
+    );
+    assert_eq!(ids(&e), ["Q"]);
+    assert_eq!(sel(&e), ["Q"]);
+    assert_eq!(delta.removed, [ShapeId::new("P")]);
+    assert!(!e.can_undo());
+}
+
+/// A remote patch applies without history › The next own patch carries the base version
+#[test]
+fn remote_patch_the_next_own_patch_carries_the_base_version() {
+    let mut e = editor(vec![]);
+    seed(&mut e, "ab");
+    let note = shape("postIt-cd-0", "postIt", None, (100.0, 100.0, 200.0, 200.0));
+    remote(&mut e, vec![put("page-0", note)], 7);
+    assert_eq!(ids(&e), ["postIt-cd-0"]);
+    arm(&mut e, "postIt");
+    down(&mut e, 900.0, 600.0);
+    let created = e.handle(Input::PointerUp {
+        x: 900.0,
+        y: 600.0,
+        button: 0,
+        mods: mods(),
+        t: 0.0,
+    });
+    assert_eq!(patch_of(&created, "creation").base, 7);
+}
+
+/// A patch has a versioned wire format › A patch of another version is ignored
+#[test]
+fn remote_patch_a_patch_of_another_version_is_ignored() {
+    let mut e = editor(vec![shape(
+        "P",
+        "postIt",
+        None,
+        (100.0, 100.0, 200.0, 200.0),
+    )]);
+    settle(&mut e);
+    let before = e.document().clone();
+    let note = shape("postIt-cd-0", "postIt", None, (600.0, 100.0, 200.0, 200.0));
+    let delta = remote_v(&mut e, 2, vec![put("page-0", note.clone())], 1);
+    assert_eq!(e.document(), &before);
+    assert!(delta.patch.is_none());
+    assert!(changed_ids(&delta).is_empty());
+    // The control: the same put at version 1 applies.
+    remote(&mut e, vec![put("page-0", note)], 1);
+    assert_eq!(ids(&e), ["P", "postIt-cd-0"]);
+}
