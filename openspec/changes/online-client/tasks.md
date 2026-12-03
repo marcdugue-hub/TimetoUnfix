@@ -19,8 +19,8 @@ Working rules for this change:
 
 ## 3. Backoff and the connection loop (design D3, D5)
 
-- [ ] 3.1 Write the failing Vitest tests `src/app/collab/backoff.test.ts` (`retryDelay` gives 500, 1000, 2000, 4000, 8000, 10000, 10000) and, in `client.test.ts` with a fake transport and fake timers: a closed link after a welcome sets the state `reconnecting` and the gateway read-only, retries after 0.5 s, then 1 s; a welcome on the new link sets `joined`, read-only off, seeds the document and gives back the current page and the camera; `close()` cancels the retry (expected failure: no retry is opened, the state stays `joined`)
-- [ ] 3.2 Implement `backoff.ts`, the loop, `state()`, `role()`, `onChange()` and the view kept of D5 in `client.ts`; verify the tests pass
+- [x] 3.1 Write the failing Vitest tests `src/app/collab/backoff.test.ts` (`retryDelay` gives 500, 1000, 2000, 4000, 8000, 10000, 10000) and, in `client.test.ts` with a fake transport and fake timers: a closed link after a welcome sets the state `reconnecting` and the gateway read-only, retries after 0.5 s, then 1 s; a welcome on the new link sets `joined`, read-only off, seeds the document and gives back the current page and the camera; `close()` cancels the retry (expected failure: no retry is opened, the state stays `joined`)
+- [x] 3.2 Implement `backoff.ts`, the loop, `state()`, `role()`, `onChange()` and the view kept of D5 in `client.ts`; verify the tests pass
 
 ## 4. Banner, read-only and reconnection end to end (`online-client`, `i18n`)
 
