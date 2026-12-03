@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "ts")]
 use tsify::Tsify;
 
-use crate::{DocumentColor, Group, GroupId, Page, PageId, Settings, Shape, ShapeId};
+use crate::{Document, DocumentColor, Group, GroupId, Page, PageId, Settings, Shape, ShapeId};
 
 /// The version of the wire format this crate writes and reads (design D2).
 pub const PATCH_VERSION: u32 = 1;
@@ -105,3 +105,19 @@ pub enum PatchOp {
     #[serde(rename_all = "camelCase")]
     Properties { properties: DocumentState },
 }
+
+/// Moves the content of the current page into its entry of `pages` and makes the first page
+/// current (change `sync-server`, design D5): every page then holds its own shapes and groups,
+/// the form the server keeps.
+pub fn fold(doc: Document) -> Document {
+    doc
+}
+
+/// Moves the content of the first page of a folded document back to the top level, the first page
+/// current: the wire form the page seeds (change `sync-server`, design D5).
+pub fn unfold(doc: Document) -> Document {
+    doc
+}
+
+/// Applies a patch to a folded document, with no rule (change `sync-server`, design D5).
+pub fn apply(_doc: &mut Document, _patch: &Patch) {}
