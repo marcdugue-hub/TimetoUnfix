@@ -82,6 +82,20 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
     Ok(running)
 }
 
+/// Marks room `name` changed (design D4): the first change after a write schedules the next one,
+/// never once per patch, at most one interval after the change.
+fn changed(hub: &Arc<Hub>, name: &str, shared: &Arc<Mutex<Room>>, room: &mut Room) {
+    if room.dirty {
+        return;
+    }
+    room.dirty = true;
+    let (hub, name, shared) = (Arc::clone(hub), name.to_owned(), Arc::clone(shared));
+    tokio::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_secs(hub.config.snapshot_seconds)).await;
+        write(&hub, &name, &shared).await;
+    });
+}
+
 /// Writes room `name` if it holds changes not written yet, and logs the `snapshot`; the document
 /// is taken under the room's lock and written outside it.
 async fn write(hub: &Hub, name: &str, room: &Mutex<Room>) {
@@ -187,7 +201,7 @@ async fn unload_when_idle(hub: Arc<Hub>, name: String, room: Arc<Mutex<Room>>, g
 /// Adds a participant to the board `name`, created if needed, and puts its welcome first in its
 /// queue; refused with `board-full` or `too-many-boards` beyond the limits of the configuration.
 async fn join(
-    hub: &Hub,
+    hub: &Arc<Hub>,
     name: &str,
     role: Role,
     sender: mpsc::Sender<Utf8Bytes>,
@@ -209,6 +223,7 @@ async fn join(
         if let Some(stored) = loaded {
             room.doc = stored.doc;
             room.seq = stored.seq;
+            room.seeds = stored.seeds.into_iter().collect();
         } else {
             room.doc = board_model::patch::fold(board_model::Document::default());
         }
@@ -228,6 +243,8 @@ async fn join(
             break candidate;
         }
     };
+    // The seed is stored with the document, so that it is never given again (design D4).
+    changed(hub, name, &board, &mut held);
     held.participants.insert(
         id.clone(),
         Participant {
@@ -271,17 +288,7 @@ async fn receive(hub: &Arc<Hub>, name: &str, shared: &Arc<Mutex<Room>>, from: &s
         Ok(patch) => {
             let seq = room.accept(&patch);
             room.broadcast(&protocol::numbered(from, seq, &patch));
-            // The first change after a write schedules the next one (design D4): never once per
-            // patch, at most one interval after the change.
-            if !room.dirty {
-                room.dirty = true;
-                let (hub, name, shared) = (Arc::clone(hub), name.to_owned(), Arc::clone(shared));
-                tokio::spawn(async move {
-                    tokio::time::sleep(std::time::Duration::from_secs(hub.config.snapshot_seconds))
-                        .await;
-                    write(&hub, &name, &shared).await;
-                });
-            }
+            changed(hub, name, shared, &mut room);
         }
         Err(code) => room.refuse(from, code),
     }

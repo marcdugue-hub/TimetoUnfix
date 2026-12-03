@@ -52,7 +52,7 @@ impl Room {
         self.dirty = false;
         Stored {
             seq: self.seq,
-            seeds: Vec::new(),
+            seeds: self.seeds.iter().cloned().collect(),
             doc: self.doc.clone(),
         }
     }
