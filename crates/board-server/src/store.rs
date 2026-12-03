@@ -126,8 +126,8 @@ impl Store {
         &self.salt
     }
 
-    /// The owner of the identity (`provider`, `subject`), created with `email_hash` and `name`
-    /// at its first sign-in (design D5): its id.
+    /// The owner of the address hash `email_hash`, created with `name` at its first sign-in, and
+    /// the identity (`provider`, `subject`) linked to it (design D5): its id.
     pub(crate) fn owner_signed_in(
         &self,
         provider: &str,
@@ -137,10 +137,11 @@ impl Store {
     ) -> std::io::Result<i64> {
         let mut conn = self.conn.lock().map_err(failed)?;
         let tx = conn.transaction().map_err(failed)?;
+        // The owner is the address (design D5): every identity of an address links to it.
         let known: Option<i64> = tx
             .query_row(
-                "SELECT owner_id FROM identities WHERE provider = ?1 AND subject = ?2",
-                params![provider, subject],
+                "SELECT id FROM owners WHERE email_hash = ?1",
+                params![email_hash],
                 |row| row.get(0),
             )
             .optional()
@@ -153,15 +154,14 @@ impl Store {
                     params![email_hash, name, now_millis()],
                 )
                 .map_err(failed)?;
-                let owner = tx.last_insert_rowid();
-                tx.execute(
-                    "INSERT INTO identities (provider, subject, owner_id) VALUES (?1, ?2, ?3)",
-                    params![provider, subject, owner],
-                )
-                .map_err(failed)?;
-                owner
+                tx.last_insert_rowid()
             }
         };
+        tx.execute(
+            "INSERT OR REPLACE INTO identities (provider, subject, owner_id) VALUES (?1, ?2, ?3)",
+            params![provider, subject, owner],
+        )
+        .map_err(failed)?;
         tx.commit().map_err(failed)?;
         Ok(owner)
     }
