@@ -63,8 +63,8 @@ Two run windows, one change: **Part A, the server (sections 1 to 11)** ends on t
 
 ## 10. Personal data
 
-- [ ] 10.1 Write the failing tests `The server keeps the least personal data › The database holds no e-mail address` (every file of the data directory, the address in lower and upper case), `› The hash is salted per server`, `› The logs hold no e-mail address` (events `sign-in`, `sign-in-refused`, `sign-out`; the sign out through `POST /auth/sign-out` of section 7). Run `cargo test -p board-server --test auth`; expected failure: the events are missing from the logs (and any leak found).
-- [ ] 10.2 Implement it: the log events with provider and reason only.
+- [x] 10.1 Write the failing tests `The server keeps the least personal data › The database holds no e-mail address` (every file of the data directory, the address in lower and upper case), `› The hash is salted per server`, `› The logs hold no e-mail address` (events `sign-in`, `sign-in-refused`, `sign-out`; the sign out through `POST /auth/sign-out` of section 7). Run `cargo test -p board-server --test auth`; expected failure: the events are missing from the logs (and any leak found).
+- [x] 10.2 Implement it: the log events with provider and reason only.
 
 ## 11. Quotas per owner, and the stop point of Part A
 

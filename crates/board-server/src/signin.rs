@@ -28,7 +28,7 @@ use crate::session::{
     SESSION_COOKIE, SIGN_IN_COOKIE, SIGN_IN_SECONDS, cookie, drawn_token, now_seconds, set_cookie,
     token_hash,
 };
-use crate::{Hub, whitelist};
+use crate::{Hub, log, whitelist};
 
 /// The claims of Microsoft the server reads besides the standard ones (design D1, D2): the
 /// tenant of the account and "email domain owner verified".
@@ -126,7 +126,8 @@ impl SignIns {
 /// Why a sign-in did not open a session: refused (the answer of the provider or the whitelist),
 /// or failed (the provider could not be reached).
 enum Outcome {
-    Refused,
+    /// Refused, with the reason the log gives (never an address).
+    Refused(&'static str),
     Failed,
 }
 
@@ -140,8 +141,11 @@ async fn client(hub: &Hub, kind: Kind) -> Result<(OidcClient, String), Outcome> 
         Kind::Google => config.providers.google.as_ref(),
         Kind::Microsoft => config.providers.microsoft.as_ref(),
     }
-    .ok_or(Outcome::Refused)?;
-    let public = config.public_url.as_deref().ok_or(Outcome::Refused)?;
+    .ok_or(Outcome::Refused("not-configured"))?;
+    let public = config
+        .public_url
+        .as_deref()
+        .ok_or(Outcome::Refused("not-configured"))?;
     let issuer = IssuerUrl::new(provider.issuer.clone()).map_err(|_| Outcome::Failed)?;
     let http = &hub.sign_ins.http;
     let metadata = match kind {
@@ -255,7 +259,7 @@ pub(crate) async fn start(
     let back = own_path(query_value(query.as_deref(), "return").unwrap_or_default());
     let client = match client(&hub, kind).await {
         Ok((client, _)) => client,
-        Err(Outcome::Refused) => return StatusCode::NOT_FOUND.into_response(),
+        Err(Outcome::Refused(_)) => return StatusCode::NOT_FOUND.into_response(),
         Err(Outcome::Failed) => return StatusCode::BAD_GATEWAY.into_response(),
     };
     let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
@@ -312,6 +316,10 @@ pub(crate) async fn callback(
     };
     let clear = set_cookie(SIGN_IN_COOKIE, "", 0);
     let Some(pending) = pending.filter(|p| p.kind == kind && p.until > Instant::now()) else {
+        log::info(
+            "sign-in-refused",
+            serde_json::json!({ "provider": kind.key(), "reason": "state" }),
+        );
         return redirect("/?sign-in=refused", &[clear]);
     };
     let back = pending.back.clone();
@@ -319,14 +327,30 @@ pub(crate) async fn callback(
     let outcome = if cookie(&headers, SIGN_IN_COOKIE).as_deref() == Some(state.as_str()) {
         signed_in(&hub, kind, code, pending).await
     } else {
-        Err(Outcome::Refused)
+        Err(Outcome::Refused("browser"))
     };
     match outcome {
-        Ok(session) => redirect(&back, &[clear, session]),
+        Ok(session) => {
+            log::info("sign-in", serde_json::json!({ "provider": kind.key() }));
+            redirect(&back, &[clear, session])
+        }
         Err(outcome) => {
+            // The provider and the reason only: never an address (design D5).
             let marker = match outcome {
-                Outcome::Refused => "sign-in=refused",
-                Outcome::Failed => "sign-in=failed",
+                Outcome::Refused(reason) => {
+                    log::info(
+                        "sign-in-refused",
+                        serde_json::json!({ "provider": kind.key(), "reason": reason }),
+                    );
+                    "sign-in=refused"
+                }
+                Outcome::Failed => {
+                    log::warn(
+                        "sign-in-failed",
+                        serde_json::json!({ "provider": kind.key() }),
+                    );
+                    "sign-in=failed"
+                }
             };
             let separator = if back.contains('?') { '&' } else { '?' };
             redirect(&format!("{back}{separator}{marker}"), &[clear])
@@ -348,8 +372,8 @@ async fn signed_in(
         .set_pkce_verifier(pending.verifier)
         .request_async(&hub.sign_ins.http)
         .await
-        .map_err(|_| Outcome::Refused)?;
-    let token = answer.id_token().ok_or(Outcome::Refused)?;
+        .map_err(|_| Outcome::Refused("token-exchange"))?;
+    let token = answer.id_token().ok_or(Outcome::Refused("no-id-token"))?;
     let mut verifier = client.id_token_verifier();
     if kind == Kind::Microsoft {
         // The multi-tenant issuer is a template (design D1).
@@ -357,22 +381,26 @@ async fn signed_in(
     }
     let claims = token
         .claims(&verifier, &pending.nonce)
-        .map_err(|_| Outcome::Refused)?;
+        .map_err(|_| Outcome::Refused("token"))?;
     if kind == Kind::Microsoft {
         // The issuer must be the template with the tenant of the token (design D1).
         let tenant = claims
             .additional_claims()
             .tid
             .as_deref()
-            .ok_or(Outcome::Refused)?;
+            .ok_or(Outcome::Refused("tenant"))?;
         if claims.issuer().as_str() != issuer.replace("{tenantid}", tenant) {
-            return Err(Outcome::Refused);
+            return Err(Outcome::Refused("tenant"));
         }
     }
     if !verified(kind, claims.email_verified(), claims.additional_claims()) {
-        return Err(Outcome::Refused);
+        return Err(Outcome::Refused("unverified"));
     }
-    let email = claims.email().ok_or(Outcome::Refused)?.as_str().to_owned();
+    let email = claims
+        .email()
+        .ok_or(Outcome::Refused("no-email"))?
+        .as_str()
+        .to_owned();
     let subject = claims.subject().as_str().to_owned();
     let name = claims
         .name()
@@ -381,7 +409,7 @@ async fn signed_in(
         .unwrap_or_else(|| "Owner".to_owned());
     let hash = whitelist::email_hash(hub.store.salt(), &email);
     if !hub.whitelist.holds(&hash) {
-        return Err(Outcome::Refused);
+        return Err(Outcome::Refused("not-on-whitelist"));
     }
     let store = Arc::clone(&hub.store);
     let token = drawn_token();

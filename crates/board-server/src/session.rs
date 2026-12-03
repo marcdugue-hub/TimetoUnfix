@@ -179,6 +179,7 @@ pub(crate) async fn sign_out(State(hub): State<Arc<Hub>>, headers: HeaderMap) ->
             json!({ "code": "unavailable" }),
         );
     }
+    crate::log::info("sign-out", json!({}));
     let mut response = StatusCode::NO_CONTENT.into_response();
     if let Ok(value) = HeaderValue::from_str(&set_cookie(SESSION_COOKIE, "", 0)) {
         response.headers_mut().insert(header::SET_COOKIE, value);
