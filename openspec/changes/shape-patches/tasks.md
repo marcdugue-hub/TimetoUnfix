@@ -22,8 +22,8 @@ Working rules for this change:
 - [x] 3.2 Implement what they need (author seed and base version on the patch, `index` for created and restored shapes, one operation per key, order of the operations of D3); verify the command passes
 - [x] 3.3 Write the failing tests `A recorded step gives a patch › A setting gives a patch and no step` and `› Switching the page gives no patch` (native, same command with filter `step_gives`, expected failure: no `settings` operation in the patch of the grid switch)
 - [x] 3.4 Implement the document-level snapshot of design D4 (`settings`, `properties`, `documentColors`, `slides`; skipped for `PointerMove` and `Wheel`); verify the command passes
-- [ ] 3.5 Write the e2e test `A recorded step gives a patch › A drag gives one patch with the shape after` in `e2e/shape-patches.spec.ts` (page opened with `authorSeed=ab`, real mouse drag, `patches()` read through the hook; `npx playwright test e2e/shape-patches.spec.ts --project=chromium -g "A drag gives one patch"`, expected failure: `patches()` returns `[]`)
-- [ ] 3.6 Implement the hook's `patches()` (collects `delta.patch` since the last seed or `clearLog`); verify the e2e test passes
+- [x] 3.5 Write the e2e test `A recorded step gives a patch › A drag gives one patch with the shape after` in `e2e/shape-patches.spec.ts` (page opened with `authorSeed=ab`, real mouse drag, `patches()` read through the hook; `npx playwright test e2e/shape-patches.spec.ts --project=chromium -g "A drag gives one patch"`, expected failure: `patches()` returns `[]`)
+- [x] 3.6 Implement the hook's `patches()` (collects `delta.patch` since the last seed or `clearLog`); verify the e2e test passes
 
 ## 4. Remote apply (requirement "A remote patch applies without history")
 

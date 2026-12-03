@@ -158,7 +158,7 @@ export function exposeE2E(
 		laser,
 		eventLog: () => c.eventLog(),
 		clearLog: () => c.clearLog(),
-		patches: () => [],
+		patches: () => c.patches(),
 		replay: (log) => c.replay(log),
 		perf: { start: () => c.startPerf(), stop: () => c.stopPerf() },
 		pages: () => ({
