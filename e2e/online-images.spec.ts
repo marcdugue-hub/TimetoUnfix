@@ -16,6 +16,7 @@ import {
 } from './helpers/images'
 import { linkOf } from './helpers/link'
 import { joinBoard, leave, uniqueBoard } from './helpers/participants'
+import { chooseLanguage } from './helpers/properties'
 import { startServer } from './helpers/server'
 
 /**
@@ -270,6 +271,98 @@ test.describe('An image the server refuses is not placed', () => {
 			expect((await readHistory(owner)).undo).toBe(before.undo + 1)
 			await loadedPictures(second, 1)
 			await leave([owner, second])
+		} finally {
+			await server.stop()
+		}
+	})
+})
+
+/** Imports `file` on `page` in English, then in French after `switchToFrench`: the two alerts. */
+async function bothAlerts(
+	page: Page,
+	file: () => PickedFile,
+	switchToFrench: () => Promise<void>,
+): Promise<[string | null, string | null]> {
+	await importImages(page, [file()])
+	const en = await fileAlert(page)
+	await switchToFrench()
+	await importImages(page, [file()])
+	return [en, await fileAlert(page)]
+}
+
+test.describe('The online image refusals are named in both languages', () => {
+	test('The quota message is written in both languages', async ({ browser }) => {
+		const server = await startServer('admin_quota_bytes = 10')
+		try {
+			const owner = await joinBoard(browser, uniqueBoard('lang quota'), { port: server.port })
+			const file = () => pngNamed('big.png', 40, 40, [1, 2, 3])
+			expect(await bothAlerts(owner, file, () => chooseLanguage(owner, 'fr'))).toEqual([
+				'big.png: The storage space of this board is full.',
+				"big.png: L'espace de stockage de ce tableau est plein.",
+			])
+			await leave([owner])
+		} finally {
+			await server.stop()
+		}
+	})
+
+	test('The disk message is written in both languages', async ({ browser }) => {
+		const server = await startServer('min_free_disk_gb = 1000000000')
+		try {
+			const owner = await joinBoard(browser, uniqueBoard('lang disk'), { port: server.port })
+			const file = () => pngNamed('a.png', 20, 20, [4, 5, 6])
+			expect(await bothAlerts(owner, file, () => chooseLanguage(owner, 'fr'))).toEqual([
+				'a.png: The server has no space left for images.',
+				"a.png: Le serveur n'a plus de place pour les images.",
+			])
+			await leave([owner])
+		} finally {
+			await server.stop()
+		}
+	})
+
+	test('The reader message is written in both languages', async ({ browser }) => {
+		const board = uniqueBoard('lang reader')
+		const owner = await joinBoard(browser, board)
+		const reader = await joinBoard(browser, board, { role: 'reader' })
+		const file = () => pngNamed('a.png', 20, 20, [9, 8, 7])
+		const alerts = await bothAlerts(reader, file, async () => {
+			await chooseLanguage(owner, 'fr')
+			await expect.poll(() => reader.evaluate(() => document.documentElement.lang)).toBe('fr')
+		})
+		expect(alerts).toEqual([
+			'a.png: You cannot add images to this board.',
+			"a.png: Vous ne pouvez pas ajouter d'images à ce tableau.",
+		])
+		await leave([owner, reader])
+	})
+
+	test('The sending message is written in both languages', async ({ browser }) => {
+		const owner = await joinBoard(browser, uniqueBoard('lang sending'), {
+			before: (page) =>
+				page.route(/\/board\/[^/]+\/media$/, (route) =>
+					route.request().method() === 'POST' ? route.abort() : route.continue(),
+				),
+		})
+		const file = () => pngNamed('a.png', 20, 20, [7, 8, 9])
+		expect(await bothAlerts(owner, file, () => chooseLanguage(owner, 'fr'))).toEqual([
+			'a.png: The image could not be sent to the server.',
+			"a.png: L'image n'a pas pu être envoyée au serveur.",
+		])
+		await leave([owner])
+	})
+
+	test('A shown online refusal follows a change of language', async ({ browser }) => {
+		const server = await startServer('admin_quota_bytes = 10')
+		try {
+			const owner = await joinBoard(browser, uniqueBoard('lang follows'), { port: server.port })
+			await importImages(owner, [pngNamed('big.png', 40, 40, [1, 2, 3])])
+			expect(await fileAlert(owner)).toBe('big.png: The storage space of this board is full.')
+			await chooseLanguage(owner, 'fr')
+			await expect
+				.poll(() => fileAlert(owner))
+				.toBe("big.png: L'espace de stockage de ce tableau est plein.")
+			await leave([owner])
 		} finally {
 			await server.stop()
 		}
