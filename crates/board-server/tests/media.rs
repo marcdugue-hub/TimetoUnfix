@@ -265,3 +265,139 @@ async fn the_server_checks_every_uploaded_image_by_its_content_a_prepared_image_
     let again = upload(addr, "a", Some(&key), &served.body).await;
     assert_eq!(again.json()["id"], id.as_str());
 }
+
+// ------------------------------------------- Images are served with their checked type and a long cache
+
+/// Uploads `file` to "a" as a fresh owner and returns its id.
+async fn uploaded(addr: std::net::SocketAddr, file: &[u8]) -> (Socket, String) {
+    let (owner, key) = owner_key(addr, "a").await;
+    let answer = upload(addr, "a", Some(&key), file).await;
+    assert!(
+        answer.status == 201 || answer.status == 200,
+        "{}",
+        answer.status
+    );
+    (
+        owner,
+        answer.json()["id"].as_str().expect("an id").to_owned(),
+    )
+}
+
+const MEDIA_POLICY: &str = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+
+#[tokio::test]
+async fn images_are_served_with_their_checked_type_and_a_long_cache_a_stored_jpeg_is_served_as_a_jpeg_with_a_long_cache()
+ {
+    let addr = start(config()).await;
+    let (owner, key) = owner_key(addr, "a").await;
+    let bearer = format!("Bearer {key}");
+    // A JPEG sent as a file named `.png` with the type of a PNG: the content decides.
+    let answer = http(
+        addr,
+        "POST",
+        "/board/a/media",
+        &[
+            ("Authorization", &bearer),
+            ("Content-Type", "image/png"),
+            ("Content-Disposition", "attachment; filename=\"photo.png\""),
+        ],
+        &jpeg_with_exif(),
+    )
+    .await;
+    drop(owner);
+    let id = answer.json()["id"].as_str().expect("an id").to_owned();
+    let served = http(addr, "GET", &format!("/media/{id}"), &[], &[]).await;
+    assert_eq!(served.status, 200);
+    assert_eq!(served.header("content-type"), Some("image/jpeg"));
+    assert_eq!(
+        served.header("cache-control"),
+        Some("public, max-age=31536000, immutable")
+    );
+    assert_eq!(served.header("x-content-type-options"), Some("nosniff"));
+    assert_eq!(served.header("etag"), Some(format!("\"{id}\"").as_str()));
+}
+
+#[tokio::test]
+async fn images_are_served_with_their_checked_type_and_a_long_cache_a_stored_svg_is_served_under_a_restrictive_policy()
+ {
+    let addr = start(config()).await;
+    let (_owner, id) = uploaded(addr, &svg(r#"<rect width="1" height="1"/>"#)).await;
+    let served = http(addr, "GET", &format!("/media/{id}"), &[], &[]).await;
+    assert_eq!(served.header("content-type"), Some("image/svg+xml"));
+    assert_eq!(served.header("content-security-policy"), Some(MEDIA_POLICY));
+}
+
+#[tokio::test]
+async fn images_are_served_with_their_checked_type_and_a_long_cache_an_unknown_image_is_not_found()
+{
+    let mut config = config();
+    // The policy of the web page must not reach the media routes, even with a web root.
+    let web = fresh_dir("web");
+    std::fs::write(web.join("index.html"), "<!doctype html><title>page</title>").expect("a page");
+    config.web_root = Some(web.display().to_string());
+    let addr = start(config).await;
+    let unknown = http(
+        addr,
+        "GET",
+        &format!("/media/{}", "ab".repeat(32)),
+        &[],
+        &[],
+    )
+    .await;
+    assert_eq!(unknown.status, 404);
+    let walk = http(addr, "GET", "/media/..%2Fboard-server.sqlite", &[], &[]).await;
+    assert_eq!(walk.status, 404);
+    let upper = http(
+        addr,
+        "GET",
+        &format!("/media/{}", "AB".repeat(32)),
+        &[],
+        &[],
+    )
+    .await;
+    assert_eq!(upper.status, 404);
+    let (_owner, id) = uploaded(addr, &png(&[3, 1, 4])).await;
+    let served = http(addr, "GET", &format!("/media/{id}"), &[], &[]).await;
+    assert_eq!(served.header("content-security-policy"), Some(MEDIA_POLICY));
+}
+
+#[tokio::test]
+async fn images_are_served_with_their_checked_type_and_a_long_cache_a_page_of_another_origin_reads_an_image()
+ {
+    let addr = start(config()).await;
+    let (_owner, id) = uploaded(addr, &png(&[2, 7, 1])).await;
+    let origin = [("Origin", "http://localhost:5173")];
+    let served = http(addr, "GET", &format!("/media/{id}"), &origin, &[]).await;
+    assert_eq!(served.header("access-control-allow-origin"), Some("*"));
+    assert_eq!(served.header("access-control-allow-credentials"), None);
+    assert_eq!(
+        served.header("cross-origin-resource-policy"),
+        Some("cross-origin")
+    );
+    let preflight = http(
+        addr,
+        "OPTIONS",
+        "/board/a/media",
+        &[
+            ("Origin", "http://localhost:5173"),
+            ("Access-Control-Request-Method", "POST"),
+            (
+                "Access-Control-Request-Headers",
+                "authorization, content-type",
+            ),
+        ],
+        &[],
+    )
+    .await;
+    assert!(preflight.status < 300, "{}", preflight.status);
+    assert_eq!(preflight.header("access-control-allow-origin"), Some("*"));
+    let methods = preflight
+        .header("access-control-allow-methods")
+        .unwrap_or_default();
+    assert!(methods.contains("POST"), "{methods}");
+    let allowed = preflight
+        .header("access-control-allow-headers")
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    assert!(allowed.contains("authorization"), "{allowed}");
+}
