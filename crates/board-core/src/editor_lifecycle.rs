@@ -245,7 +245,10 @@ impl Editor {
         }
         let entry = self.delete_shapes(doomed);
         self.history.record(entry);
-        self.selection.clear();
+        // The locked elements of the selection stay, selected (change `shape-lock`).
+        let doc = &self.doc;
+        self.selection
+            .retain(|id| doc.find(id).is_some_and(|s| s.locked));
     }
 
     /// Deletes the shapes `doomed` (closed under descent by the caller) and the connectors attached

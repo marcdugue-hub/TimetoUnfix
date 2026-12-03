@@ -1564,8 +1564,10 @@ impl Editor {
     /// paint order (nested-containment, design D4). A container moved with them carries them all
     /// by the same offset, and a deletion takes the whole subtree.
     fn doomed_set(&self) -> BTreeSet<ShapeId> {
-        let selected: BTreeSet<ShapeId> = self.selection.iter().cloned().collect();
-        closure(&self.doc, &selected)
+        // Delete leaves the locked elements, selected or held by a deleted one (change
+        // `shape-lock`, design D2).
+        let selected = self.editable_selection();
+        lock::editable(&self.doc, closure(&self.doc, &selected))
     }
 
     /// The shapes a move of the selection moves: the selected shapes, always, and what each

@@ -53,7 +53,8 @@ impl Editor {
         let [id] = self.selection.as_slice() else {
             return None;
         };
-        let shape = self.doc.find(id)?;
+        // A locked element offers no rotation handle (change `shape-lock`, design D2).
+        let shape = self.doc.find(id).filter(|s| !s.locked)?;
         definition(&shape.kind)
             .is_some_and(|d| d.rotatable)
             .then_some(shape)

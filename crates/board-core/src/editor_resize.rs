@@ -206,7 +206,8 @@ impl Editor {
         let [id] = self.selection.as_slice() else {
             return None;
         };
-        let shape = self.doc.find(id)?;
+        // A locked element offers no handle (change `shape-lock`, design D2).
+        let shape = self.doc.find(id).filter(|s| !s.locked)?;
         definition(&shape.kind)?.resize.is_some().then_some(shape)
     }
 

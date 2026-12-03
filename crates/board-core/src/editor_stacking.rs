@@ -24,7 +24,14 @@ impl Editor {
         if !matches!(self.gesture, Gesture::Idle) || self.editing.is_some() {
             return;
         }
-        let Some(order) = plan(&self.doc, &self.selection, command) else {
+        // A locked element keeps its place in the paint order (change `shape-lock`, design D2).
+        let editable: Vec<_> = self
+            .selection
+            .iter()
+            .filter(|id| self.doc.find(id).is_some_and(|s| !s.locked))
+            .cloned()
+            .collect();
+        let Some(order) = plan(&self.doc, &editable, command) else {
             return;
         };
         let start = free_start(&self.doc);
