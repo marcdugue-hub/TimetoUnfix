@@ -19,6 +19,10 @@ pub struct Config {
     pub queue_per_participant: usize,
     /// Shapes one document may hold (design D8).
     pub max_shapes_per_document: usize,
+    /// The directory of the database (design D4).
+    pub data_dir: String,
+    /// The longest a changed document waits before it is written, in seconds (design D4).
+    pub snapshot_seconds: u64,
 }
 
 impl Default for Config {
@@ -30,6 +34,8 @@ impl Default for Config {
             max_boards: 100,
             queue_per_participant: 1024,
             max_shapes_per_document: 10_000,
+            data_dir: "data".to_owned(),
+            snapshot_seconds: 5,
         }
     }
 }

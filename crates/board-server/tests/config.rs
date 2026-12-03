@@ -13,6 +13,8 @@ fn a_file_with_every_field_sets_every_limit() {
         max_boards = 3
         queue_per_participant = 16
         max_shapes_per_document = 5
+        data_dir = "/data"
+        snapshot_seconds = 2
         "#,
     )
     .expect("a valid file");
@@ -25,6 +27,8 @@ fn a_file_with_every_field_sets_every_limit() {
             max_boards: 3,
             queue_per_participant: 16,
             max_shapes_per_document: 5,
+            data_dir: "/data".to_owned(),
+            snapshot_seconds: 2,
         }
     );
 }
@@ -40,6 +44,8 @@ fn an_empty_file_gives_the_defaults() {
             max_boards: 100,
             queue_per_participant: 1024,
             max_shapes_per_document: 10_000,
+            data_dir: "data".to_owned(),
+            snapshot_seconds: 5,
         }
     );
 }

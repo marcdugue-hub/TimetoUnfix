@@ -1,0 +1,203 @@
+//! The server as a process (change `sync-server`, design D12): the binary started with a
+//! temporary configuration and data directory, its standard output read line by line. Each test
+//! names its requirement and scenario in its doc line.
+
+mod common;
+
+use std::io::{BufRead, BufReader};
+use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use common::*;
+use serde_json::Value;
+
+/// A fresh empty directory of the temporary folder.
+fn fresh_dir(label: &str) -> PathBuf {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("a clock")
+        .as_nanos();
+    let dir = std::env::temp_dir().join(format!(
+        "board-server-test-{label}-{}-{nanos}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    std::fs::create_dir_all(&dir).expect("a temporary directory");
+    dir
+}
+
+/// A running `board-server` process and the lines of its standard output.
+struct Server {
+    child: Child,
+    addr: SocketAddr,
+    lines: Arc<Mutex<Vec<String>>>,
+}
+
+impl Server {
+    /// Starts the binary in `cwd` with a configuration file holding `listen` on a free port,
+    /// `data_dir` and the `extra` lines, and waits for the address it listens on.
+    fn start(cwd: &Path, data_dir: &Path, extra: &str) -> Server {
+        let config_dir = fresh_dir("config");
+        let config = config_dir.join("board-server.toml");
+        std::fs::write(
+            &config,
+            format!(
+                "listen = \"127.0.0.1:0\"\ndata_dir = {:?}\n{extra}\n",
+                data_dir.display().to_string()
+            ),
+        )
+        .expect("the configuration is written");
+        let mut child = Command::new(env!("CARGO_BIN_EXE_board-server"))
+            .arg("--config")
+            .arg(&config)
+            .current_dir(cwd)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::inherit())
+            .spawn()
+            .expect("the server starts");
+        let stdout = child.stdout.take().expect("a standard output");
+        let lines = Arc::new(Mutex::new(Vec::new()));
+        let (found, address) = std::sync::mpsc::channel();
+        {
+            let lines = Arc::clone(&lines);
+            std::thread::spawn(move || {
+                for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+                    if let Some(addr) = address_of(&line) {
+                        let _ = found.send(addr);
+                    }
+                    lines.lock().expect("the lines").push(line);
+                }
+            });
+        }
+        let addr = address
+            .recv_timeout(Duration::from_secs(30))
+            .expect("the server says where it listens");
+        Server { child, addr, lines }
+    }
+
+    /// The lines written so far.
+    fn lines(&self) -> Vec<String> {
+        self.lines.lock().expect("the lines").clone()
+    }
+
+    /// The lines written so far that parse as JSON objects of the event `event`.
+    fn events(&self, event: &str) -> Vec<Value> {
+        self.lines()
+            .iter()
+            .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+            .filter(|v| v["event"] == event)
+            .collect()
+    }
+
+    /// Sends the signal TERM and waits for the process to exit; its status.
+    fn stop(mut self) -> std::process::ExitStatus {
+        let _ = Command::new("kill")
+            .arg("-TERM")
+            .arg(self.child.id().to_string())
+            .status();
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            if let Some(status) = self.child.try_wait().expect("the status") {
+                return status;
+            }
+            if Instant::now() > deadline {
+                let _ = self.child.kill();
+                panic!("the server did not stop on TERM");
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+}
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// The address of a line that says where the server listens: the `start` event of the JSON log,
+/// or the line of the spike.
+fn address_of(line: &str) -> Option<SocketAddr> {
+    if let Ok(value) = serde_json::from_str::<Value>(line)
+        && value["event"] == "start"
+    {
+        return value["address"].as_str()?.parse().ok();
+    }
+    line.strip_prefix("board-server listening on ")?
+        .parse()
+        .ok()
+}
+
+/// Waits `seconds`.
+async fn pause(seconds: f64) {
+    tokio::time::sleep(Duration::from_secs_f64(seconds)).await;
+}
+
+/// Documents are stored in batches › Many patches give one write
+#[tokio::test]
+async fn batches_many_patches_give_one_write() {
+    let data = fresh_dir("data");
+    let server = Server::start(&std::env::temp_dir(), &data, "snapshot_seconds = 1");
+    let mut first = joined_with(server.addr, "a", "").await;
+    for i in 0..10 {
+        send_patch(&mut first, vec![put(&format!("s{i}"), 0.0)]).await;
+    }
+    for _ in 0..10 {
+        recv_patch(&mut first).await;
+    }
+    pause(2.0).await;
+    let snapshots: Vec<Value> = server
+        .events("snapshot")
+        .into_iter()
+        .filter(|e| e["board"] == "a")
+        .collect();
+    assert_eq!(snapshots.len(), 1, "{:?}", server.lines());
+    assert_eq!(snapshots[0]["seq"], 10);
+}
+
+/// Documents are stored in batches › A stopped server gives the document back after a restart
+#[tokio::test]
+async fn batches_a_stopped_server_gives_the_document_back_after_a_restart() {
+    let data = fresh_dir("data");
+    let server = Server::start(&std::env::temp_dir(), &data, "");
+    let mut first = joined_with(server.addr, "a", "").await;
+    apply(&mut first, vec![put("s1", 0.0)]).await;
+    apply(&mut first, vec![put("s2", 200.0)]).await;
+    assert!(server.stop().success(), "the server stops cleanly on TERM");
+    let again = Server::start(&std::env::temp_dir(), &data, "");
+    let (_, welcome) = welcomed(again.addr, "a", "").await;
+    assert_eq!(welcome["seq"], 2);
+    assert_eq!(
+        document_of(&welcome).shapes,
+        [post_it("s1", 0.0), post_it("s2", 200.0)]
+    );
+}
+
+/// Documents are stored in batches › The stored content is compressed
+#[tokio::test]
+async fn batches_the_stored_content_is_compressed() {
+    let data = fresh_dir("data");
+    let server = Server::start(&std::env::temp_dir(), &data, "");
+    let mut first = joined_with(server.addr, "a", "").await;
+    apply(&mut first, vec![put("s1", 0.0)]).await;
+    assert!(server.stop().success(), "the server stops cleanly on TERM");
+    let db = rusqlite::Connection::open(data.join("board-server.sqlite")).expect("the database");
+    let content: Vec<u8> = db
+        .query_row(
+            "SELECT content FROM documents WHERE name = 'a'",
+            [],
+            |row| row.get(0),
+        )
+        .expect("the stored document a");
+    assert_eq!(&content[..4], [0x28, 0xb5, 0x2f, 0xfd], "a zstd frame");
+    let text = zstd::decode_all(content.as_slice()).expect("a zstd frame");
+    let document: board_model::Document =
+        serde_json::from_slice(&text).expect("the JSON of a document");
+    assert_eq!(document.pages[0].shapes, [post_it("s1", 0.0)]);
+}
