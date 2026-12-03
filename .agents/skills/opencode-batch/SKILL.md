@@ -445,6 +445,18 @@ All of the above is `scripts/gate.sh [--desktop] [--pkg] "<spec files>"` (run it
     `shape-lock.spec.ts` 2/2. Red commits to replay: 4d7898b3, d5452ebb, 7ede6603. Next: finish 5.2 (rest of e2e, full
     `test:desktop` after `npm run build`), review gate + Red replay, archive, `gate.sh --desktop`, PR, merge; then
     `owner-auth` #246. 9 of 22 merged.
+  - **Run of 2026-12-03 18:20 to 21:00** (owner): `lock-button-placement` #264 merged (PR #268, 71bf45d0; decision
+    0110, next free 0111; resumed apply 5.2, Red replay 4/4, gate `--desktop` green: 1063 e2e, desktop 358, fluidity p95
+    4.3 ms). Owner flags in the PR: D6 (Crew/Forum/Turf keep the button in the horizontal ShapeToolbar, the brief's left
+    vertical toolbar does not exist), D4, D3; `e2e-desktop/agent-mcp.spec.ts:336` failed once (socket file still there
+    right after live mode off), passed alone 3/3 and in the gate: a flake to ticket. 10 of 22 merged. `owner-auth` #246
+    PROPOSED (6d0c74d0, revised 88e19e72 after a coordinator review: `/auth/` calls only through `src/app/collab/auth.ts`,
+    config section first so every Red fails on an assertion, server THENs). It is large (about 45 scenarios): one change
+    applied over two windows, server sections 1-11 with stop point 11.3, then page 12-15 (the owner may ask to split it).
+    Apply not started at 19:35 (could not end by 21:00). Next: apply of `owner-auth` (riskiest: red-check ALL test commits;
+    hand-written OIDC to review closely). Lesson: `finish.sh` with `REPO_ROOT=$W` cannot `git checkout main` in the
+    worktree (main is checked out in the main checkout) and prints a harmless "divergent branches" error; fast-forward the
+    main checkout by hand.
 
 To run another batch, create an epic and one issue per change (body = brief, ending with the
 `## Progress` checklist), set `EPIC`, `MILESTONE`, `WORKTREE` and `REPORT` in `scripts/env.sh`, then follow
