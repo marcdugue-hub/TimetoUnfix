@@ -22,6 +22,16 @@ pub(crate) struct Stored {
 /// The database, one connection used from blocking tasks.
 pub(crate) struct Store {
     conn: Mutex<Connection>,
+    salt: Vec<u8>,
+}
+
+/// A stored session with its owner (change `owner-auth`, design D4).
+#[allow(dead_code)]
+pub(crate) struct Session {
+    pub(crate) owner: i64,
+    pub(crate) csrf: String,
+    pub(crate) email_hash: Vec<u8>,
+    pub(crate) name: String,
 }
 
 fn failed(e: impl std::fmt::Display) -> std::io::Error {
@@ -68,9 +78,131 @@ impl Store {
             )
             .map_err(failed)?;
         }
+        // Schema version 3 (change `owner-auth`, design D5): the salt of the address hashes, the
+        // owners, their sign-in identities and their sessions.
+        if version < 3 {
+            let mut salt = [0u8; 32];
+            getrandom::fill(&mut salt).expect("the random source of the OS");
+            conn.execute_batch(
+                "BEGIN;
+                 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value BLOB NOT NULL);
+                 CREATE TABLE IF NOT EXISTS owners (
+                   id INTEGER PRIMARY KEY, email_hash BLOB NOT NULL UNIQUE,
+                   name TEXT NOT NULL, created INTEGER NOT NULL
+                 );
+                 CREATE TABLE IF NOT EXISTS identities (
+                   provider TEXT NOT NULL, subject TEXT NOT NULL, owner_id INTEGER NOT NULL,
+                   PRIMARY KEY (provider, subject)
+                 );
+                 CREATE TABLE IF NOT EXISTS sessions (
+                   token_hash BLOB PRIMARY KEY, owner_id INTEGER NOT NULL,
+                   csrf TEXT NOT NULL, expires INTEGER NOT NULL
+                 );
+                 PRAGMA user_version=3;",
+            )
+            .map_err(failed)?;
+            conn.execute(
+                "INSERT OR IGNORE INTO meta (key, value) VALUES ('email_salt', ?1)",
+                params![salt.to_vec()],
+            )
+            .map_err(failed)?;
+            conn.execute_batch("COMMIT;").map_err(failed)?;
+        }
+        let salt: Vec<u8> = conn
+            .query_row(
+                "SELECT value FROM meta WHERE key = 'email_salt'",
+                [],
+                |row| row.get(0),
+            )
+            .map_err(failed)?;
         Ok(Store {
             conn: Mutex::new(conn),
+            salt,
         })
+    }
+
+    /// The salt of the address hashes of this server (design D5).
+    pub(crate) fn salt(&self) -> &[u8] {
+        &self.salt
+    }
+
+    /// The owner of the identity (`provider`, `subject`), created with `email_hash` and `name`
+    /// at its first sign-in (design D5): its id.
+    pub(crate) fn owner_signed_in(
+        &self,
+        provider: &str,
+        subject: &str,
+        email_hash: &[u8],
+        name: &str,
+    ) -> std::io::Result<i64> {
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        let known: Option<i64> = tx
+            .query_row(
+                "SELECT owner_id FROM identities WHERE provider = ?1 AND subject = ?2",
+                params![provider, subject],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(failed)?;
+        let owner = match known {
+            Some(owner) => owner,
+            None => {
+                tx.execute(
+                    "INSERT INTO owners (email_hash, name, created) VALUES (?1, ?2, ?3)",
+                    params![email_hash, name, now_millis()],
+                )
+                .map_err(failed)?;
+                let owner = tx.last_insert_rowid();
+                tx.execute(
+                    "INSERT INTO identities (provider, subject, owner_id) VALUES (?1, ?2, ?3)",
+                    params![provider, subject, owner],
+                )
+                .map_err(failed)?;
+                owner
+            }
+        };
+        tx.commit().map_err(failed)?;
+        Ok(owner)
+    }
+
+    /// Stores a session of `owner` (design D4): the hash of its token, its CSRF token and the
+    /// second it ends.
+    pub(crate) fn create_session(
+        &self,
+        token_hash: &[u8],
+        owner: i64,
+        csrf: &str,
+        expires: i64,
+    ) -> std::io::Result<()> {
+        let conn = self.conn.lock().map_err(failed)?;
+        conn.execute(
+            "INSERT INTO sessions (token_hash, owner_id, csrf, expires) VALUES (?1, ?2, ?3, ?4)",
+            params![token_hash, owner, csrf, expires],
+        )
+        .map_err(failed)?;
+        Ok(())
+    }
+
+    /// The session of the token hash `token_hash`, if stored.
+    pub(crate) fn session(&self, token_hash: &[u8]) -> std::io::Result<Option<Session>> {
+        let conn = self.conn.lock().map_err(failed)?;
+        conn.query_row(
+            "SELECT s.owner_id, s.csrf, o.email_hash, o.name
+             FROM sessions s JOIN owners o ON o.id = s.owner_id
+             WHERE s.token_hash = ?1",
+            params![token_hash],
+            |row| {
+                Ok(Session {
+                    owner: row.get(0)?,
+                    csrf: row.get(1)?,
+                    email_hash: row.get(2)?,
+                    name: row.get(3)?,
+                })
+            },
+        )
+        .optional()
+        .map_err(failed)
     }
 
     /// True while the database can be read.

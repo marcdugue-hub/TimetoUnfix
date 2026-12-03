@@ -32,6 +32,14 @@ fs4 = "=1.1.1"
 # again on every upload (design D1), and the upload keys drawn from the OS (design D2).
 board-file = { path = "../board-file" }
 getrandom = "=0.4.3"
+# The sign-in of the owners (change `owner-auth`, design D1): OpenID Connect through a widely used
+# crate (discovery, PKCE, state, nonce, the ID token checked against the provider's keys), its
+# HTTP client on rustls (pure Rust, no system library); the salted hash of the addresses and the
+# session tokens (design D4, D5).
+openidconnect = "=4.1.0"
+sha2 = "=0.10.9"
+hmac = "=0.12.1"
+base64 = "=0.22.1"
 
 [dev-dependencies]
 # Real WebSocket clients for the tests of the relay (design D8).

@@ -8,8 +8,11 @@ mod media;
 mod protocol;
 mod rights;
 mod room;
+mod session;
+mod signin;
 mod store;
 mod validate;
+mod whitelist;
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
@@ -18,6 +21,7 @@ use std::sync::Arc;
 use axum::Router;
 use axum::extract::ws::{Message, Utf8Bytes, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path, RawQuery, State};
+use axum::http::HeaderMap;
 use axum::response::Response;
 use axum::routing::get;
 use axum::serve::ListenerExt;
@@ -75,6 +79,7 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
         config,
         store,
         boards: Mutex::new(HashMap::new()),
+        sign_ins: signin::SignIns::new(),
     });
     log::info(
         "start",
@@ -103,6 +108,8 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
                 )),
         )
         .route("/media/{id}", get(media::serve).options(media::preflight))
+        .route("/auth/{provider}/start", get(signin::start))
+        .route("/auth/{provider}/callback", get(signin::callback))
         .with_state(Arc::clone(&hub));
     // The files of the web page beside the boards, `index.html` for any other path (design D12).
     let app = match &hub.config.web_root {
@@ -206,20 +213,36 @@ pub(crate) struct Hub {
     pub(crate) config: Config,
     pub(crate) store: Arc<store::Store>,
     pub(crate) boards: Mutex<HashMap<String, Arc<Mutex<Room>>>>,
+    /// The sign-ins of owners in progress (change `owner-auth`, design D3).
+    pub(crate) sign_ins: signin::SignIns,
 }
 
 async fn upgrade(
     ws: WebSocketUpgrade,
     Path(name): Path<String>,
     RawQuery(query): RawQuery,
+    headers: HeaderMap,
     State(hub): State<Arc<Hub>>,
 ) -> Response {
     let role = Role::from_query(query.as_deref());
     // Without the trust of the address, the owner role needs a signed-in owner (design D6).
-    if role == Role::Owner && !hub.config.trust_address_roles {
+    if role == Role::Owner
+        && !hub.config.trust_address_roles
+        && owner_of(&hub, &headers).await.is_none()
+    {
         return ws.on_upgrade(|socket| refuse(socket, "sign-in-required"));
     }
     ws.on_upgrade(move |socket| participate(socket, name, role, hub))
+}
+
+/// The session of the owner whose session cookie `headers` carry, if it is stored (design D4).
+async fn owner_of(hub: &Hub, headers: &HeaderMap) -> Option<store::Session> {
+    let token = session::cookie(headers, session::SESSION_COOKIE)?;
+    let store = Arc::clone(&hub.store);
+    tokio::task::spawn_blocking(move || store.session(&session::token_hash(&token)))
+        .await
+        .ok()?
+        .ok()?
 }
 
 /// Refuses a join: the error `code`, then the close; nothing is stored.
