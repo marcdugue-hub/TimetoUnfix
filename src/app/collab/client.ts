@@ -1,4 +1,5 @@
 import type { Delta, Document, Input, Patch } from '../../core-pkg/board'
+import type { BoardLink, BoardTransport } from '../../host/online'
 import { Pending } from './pending'
 import type { PatchMessage, ServerMessage } from './protocol'
 
@@ -42,7 +43,7 @@ export function onlineAddress(
  */
 export class OnlineClient {
 	private readonly pending = new Pending()
-	private readonly socket: WebSocket
+	private readonly link: BoardLink
 	private participant: string | null = null
 	/** True while the client applies a remote change: the deltas it gives are not sent back. */
 	private applying = false
@@ -51,9 +52,13 @@ export class OnlineClient {
 	constructor(
 		private readonly gateway: OnlineGateway,
 		address: string,
+		transport: BoardTransport,
 	) {
-		this.socket = new WebSocket(address)
-		this.socket.addEventListener('message', (event) => this.receive(String(event.data)))
+		this.link = transport.open(address, {
+			opened: () => {},
+			message: (text) => this.receive(text),
+			closed: () => {},
+		})
 		this.stopDeltas = gateway.onDelta((delta) => this.local(delta))
 	}
 
@@ -64,16 +69,14 @@ export class OnlineClient {
 
 	close(): void {
 		this.stopDeltas()
-		this.socket.close()
+		this.link.close()
 	}
 
 	private local(delta: Delta): void {
 		const patch = delta.patch
 		if (this.applying || this.participant === null || !patch) return
-		if (this.socket.readyState !== WebSocket.OPEN) return
 		const message: PatchMessage = { t: 'patch', patch }
-		this.socket.send(JSON.stringify(message))
-		this.pending.sent(patch)
+		if (this.link.send(JSON.stringify(message))) this.pending.sent(patch)
 	}
 
 	private receive(text: string): void {

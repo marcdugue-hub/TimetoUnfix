@@ -21,7 +21,28 @@ export interface BoardTransport {
 
 /** The transport of a web page: a `WebSocket`. */
 export const webBoardTransport: BoardTransport = {
-	open() {
-		throw new Error('not implemented')
+	open(address, events) {
+		const socket = new WebSocket(address)
+		let ended = false
+		// `error` and `close` both end the link, reported once.
+		const end = () => {
+			if (ended) return
+			ended = true
+			events.closed()
+		}
+		socket.addEventListener('open', () => events.opened())
+		socket.addEventListener('message', (event) => events.message(String(event.data)))
+		socket.addEventListener('error', end)
+		socket.addEventListener('close', end)
+		return {
+			send(text) {
+				if (socket.readyState !== WebSocket.OPEN) return false
+				socket.send(text)
+				return true
+			},
+			close() {
+				socket.close()
+			},
+		}
 	},
 }

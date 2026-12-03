@@ -9,8 +9,8 @@ Working rules for this change:
 
 ## 1. Transport seam (design D1, D2; no behavior change)
 
-- [ ] 1.1 Write the failing Vitest test `src/host/online.test.ts` for `webBoardTransport` with a stub `WebSocket` (open, message, close and error each reach the events once; `send` is false unless open) (`npx vitest run src/host/online.test.ts`, expected failure: the module does not export `webBoardTransport`, written as an empty stub first so the failure is an assertion)
-- [ ] 1.2 Implement `src/host/online.ts`, `boardTransport` in `HostAdapter` (web host sets it, Electron host leaves it out), and make `OnlineClient` take a `BoardTransport` instead of `new WebSocket`; `BoardPage` starts it only with `host.boardTransport`; adapt `src/app/collab/client.test.ts` to a fake transport; verify `npx vitest run src/app/collab/ src/host/`, `npm run test:unit` (layering) and `npx playwright test e2e/live-sync.spec.ts --project=chromium` stay green
+- [x] 1.1 Write the failing Vitest test `src/host/online.test.ts` for `webBoardTransport` with a stub `WebSocket` (open, message, close and error each reach the events once; `send` is false unless open) (`npx vitest run src/host/online.test.ts`, expected failure: the module does not export `webBoardTransport`, written as an empty stub first so the failure is an assertion)
+- [x] 1.2 Implement `src/host/online.ts`, `boardTransport` in `HostAdapter` (web host sets it, Electron host leaves it out), and make `OnlineClient` take a `BoardTransport` instead of `new WebSocket`; `BoardPage` starts it only with `host.boardTransport`; adapt `src/app/collab/client.test.ts` to a fake transport; verify `npx vitest run src/app/collab/ src/host/`, `npm run test:unit` (layering) and `npx playwright test e2e/live-sync.spec.ts --project=chromium` stay green
 
 ## 2. Read-only editor (design D4)
 

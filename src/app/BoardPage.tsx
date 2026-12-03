@@ -597,7 +597,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			// (collab-spike, design D6). Any other page stays local.
 			const online = file ? null : onlineAddress(window.location.search)
 			if (file) c.openInitial(file)
-			else if (online) client = new OnlineClient(c, online)
+			else if (online && host.boardTransport)
+				client = new OnlineClient(c, online, host.boardTransport)
 			else if (isE2E() && !isStarterRequested()) c.seed({ shapes: [] })
 			else {
 				// The starting Base is a Strongly Aligned Base, at the default size of its own row.

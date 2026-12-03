@@ -1,5 +1,6 @@
 import { isOpenedForFile, receiveFile, serveFile } from './handover'
 import type { ExportSetResult, HostAdapter, HostFile, HostImage, SavedFile } from './index'
+import { webBoardTransport } from './online'
 import { readImageFiles } from './read-images'
 
 /** The name of the application: the title of a page whose document has no title. */
@@ -25,6 +26,7 @@ export function webHost(): HostAdapter {
 		openInNewWindow,
 		newWindow,
 		initialFile,
+		boardTransport: webBoardTransport,
 		openExternal: (url) => {
 			// `noopener` and `noreferrer`: the page that opens is not given to the one that opens.
 			window.open(url, '_blank', 'noopener,noreferrer')
