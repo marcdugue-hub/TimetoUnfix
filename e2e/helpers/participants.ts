@@ -110,3 +110,12 @@ export async function placesOf(
 ): Promise<{ id: string; kind: string; x: number; y: number; w: number; h: number }[]> {
 	return (await shapesOf(page)).map(({ id, kind, x, y, w, h }) => ({ id, kind, x, y, w, h }))
 }
+
+/** The author seed of the welcome the server sent `page` (change `author-scoped-ids`). */
+export function welcomeSeed(page: Page): string {
+	const welcome = (received.get(page) ?? []).find((text) => text.includes('"t":"welcome"'))
+	if (!welcome) throw new Error('no welcome received')
+	const seed = (JSON.parse(welcome) as { seed?: unknown }).seed
+	if (typeof seed !== 'string') throw new Error(`the welcome holds no seed: ${welcome}`)
+	return seed
+}

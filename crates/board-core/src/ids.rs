@@ -9,36 +9,57 @@ use board_model::{Document, GroupId, KindId, PageId, ShapeId};
 /// which is then incremented, repeated until no shape, group or page of any page of the document
 /// holds that id (spec `pages`, "Ids are unique across the pages").
 pub fn issue_id(doc: &mut Document, kind: &KindId) -> ShapeId {
-    ShapeId(issue(doc, kind.as_str()))
+    issue_id_in(doc, None, kind)
 }
 
-/// Issues the next id for a shape of `kind` in a session that has an id prefix (collab-spike,
-/// design D5): `"{prefix}.{kind}-{n}"`, so that two participants of an online board never issue the
-/// same id. With no prefix, it is `issue_id`. The `.` never appears in a kind key, so a prefixed id
-/// never equals a plain one.
-pub fn issue_id_in(doc: &mut Document, prefix: Option<&str>, kind: &KindId) -> ShapeId {
-    match prefix {
-        Some(prefix) => ShapeId(issue(doc, &format!("{prefix}.{}", kind.as_str()))),
-        None => issue_id(doc, kind),
-    }
+/// Issues the next id for a shape of `kind` in a session that may have an author seed (change
+/// `author-scoped-ids`, design D2): `"{kind}-{seed}-{n}"` with a seed, `"{kind}-{n}"` without.
+/// Neither a kind key nor a seed holds a `-`, so two seeded ids are equal only when kind, seed and
+/// counter are.
+pub fn issue_id_in(doc: &mut Document, seed: Option<&str>, kind: &KindId) -> ShapeId {
+    ShapeId(issue(doc, seed, kind.as_str()))
 }
 
 /// Issues the next id for a group: `"group-{n}"` from the same counter as the shapes, repeated
 /// until no shape, group or page of the document holds that id (design D1).
 pub fn issue_group_id(doc: &mut Document) -> GroupId {
-    GroupId(issue(doc, "group"))
+    issue_group_id_in(doc, None)
+}
+
+/// Issues the next id for a group in a session that may have an author seed:
+/// `"group-{seed}-{n}"` with a seed (change `author-scoped-ids`, design D2).
+pub fn issue_group_id_in(doc: &mut Document, seed: Option<&str>) -> GroupId {
+    GroupId(issue(doc, seed, "group"))
 }
 
 /// Issues the next id for a page: `"page-{n}"` from the same counter, repeated until the id is free
 /// (change `pages-model`, design D6), so that the first page created in a migrated document skips
 /// the fixed `page-0`.
 pub fn issue_page_id(doc: &mut Document) -> PageId {
-    PageId(issue(doc, "page"))
+    issue_page_id_in(doc, None)
 }
 
-fn issue(doc: &mut Document, prefix: &str) -> String {
+/// Issues the next id for a page in a session that may have an author seed: `"page-{seed}-{n}"`
+/// with a seed (change `author-scoped-ids`, design D2).
+pub fn issue_page_id_in(doc: &mut Document, seed: Option<&str>) -> PageId {
+    PageId(issue(doc, seed, "page"))
+}
+
+/// The rule of an author seed (design D1): 1 to 16 characters of `[a-z0-9]`, the first in `[a-z]`.
+pub fn valid_seed(seed: &str) -> bool {
+    let mut chars = seed.chars();
+    seed.len() <= 16
+        && chars.next().is_some_and(|c| c.is_ascii_lowercase())
+        && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+}
+
+/// The one entry of every id: `"{stem}-{seed}-{n}"` or `"{stem}-{n}"`, skipping held ids.
+fn issue(doc: &mut Document, seed: Option<&str>, stem: &str) -> String {
     loop {
-        let candidate = format!("{prefix}-{}", doc.next_id);
+        let candidate = match seed {
+            Some(seed) => format!("{stem}-{seed}-{}", doc.next_id),
+            None => format!("{stem}-{}", doc.next_id),
+        };
         doc.next_id += 1;
         if !doc.holds_id(&candidate) {
             return candidate;

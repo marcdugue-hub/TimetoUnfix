@@ -99,7 +99,7 @@ impl Editor {
         let groups = self.doc.groups.clone();
         let mut placed = Vec::with_capacity(sized.len());
         for ((item, w, h), center) in sized.iter().zip(centers) {
-            let id = issue_id_in(&mut self.doc, self.id_prefix.as_deref(), kind);
+            let id = issue_id_in(&mut self.doc, self.author_seed.as_deref(), kind);
             let mut shape = Shape {
                 id: id.clone(),
                 kind: kind.clone(),

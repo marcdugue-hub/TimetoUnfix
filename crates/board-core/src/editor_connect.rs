@@ -279,7 +279,7 @@ impl Editor {
     pub(super) fn insert_connector(&mut self, from: End, to: End) -> ShapeId {
         let kind = KindId::new("connector");
         let def = definition(&kind).expect("the table holds the connector");
-        let id = issue_id_in(&mut self.doc, self.id_prefix.as_deref(), &kind);
+        let id = issue_id_in(&mut self.doc, self.author_seed.as_deref(), &kind);
         let mut shape = self.new_shape(&kind, def, id.clone(), 0.0, 0.0);
         shape.w = 0.0;
         shape.h = 0.0;

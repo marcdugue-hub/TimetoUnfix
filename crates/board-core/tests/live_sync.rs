@@ -1,5 +1,6 @@
 //! The two entries of the online client (collab-spike, design D5): remote shapes applied with no
-//! history record, and the session prefix of the new ids. Black-box tests on the editor.
+//! history record, and the author seed of the new ids (change `author-scoped-ids`, design D1,
+//! which replaced the spike prefix). Black-box tests on the editor.
 
 mod common;
 
@@ -14,9 +15,9 @@ fn remote(e: &mut Editor, put: Vec<Shape>, delete: &[&str]) -> Delta {
     })
 }
 
-fn prefix(e: &mut Editor, prefix: Option<&str>) {
-    e.handle(Input::SetIdPrefix {
-        prefix: prefix.map(str::to_owned),
+fn seed(e: &mut Editor, seed: Option<&str>) {
+    e.handle(Input::SetAuthorSeed {
+        seed: seed.map(str::to_owned),
         t: 0.0,
     });
 }
@@ -105,26 +106,28 @@ fn remote_shapes_drop_a_deleted_id_from_the_selection() {
 }
 
 #[test]
-fn id_prefix_makes_new_ids_start_with_the_participant() {
+fn author_seed_makes_new_ids_carry_the_participant_seed() {
     let mut e = editor(vec![]);
-    prefix(&mut e, Some("p1"));
+    seed(&mut e, Some("p1"));
     create(&mut e, "base", 400.0, 400.0);
-    assert_eq!(ids(&e), ["p1.base-0"]);
+    assert_eq!(ids(&e), ["base-p1-0"]);
 }
 
 #[test]
-fn id_prefix_none_restores_the_plain_form() {
+fn author_seed_none_restores_the_plain_form() {
     let mut e = editor(vec![]);
-    prefix(&mut e, Some("p1"));
+    seed(&mut e, Some("p1"));
     create(&mut e, "base", 400.0, 400.0);
-    prefix(&mut e, None);
+    seed(&mut e, None);
     create(&mut e, "base", 1600.0, 400.0);
-    assert_eq!(ids(&e), ["p1.base-0", "base-1"]);
+    assert_eq!(ids(&e), ["base-p1-0", "base-1"]);
 }
 
 #[test]
-fn id_prefix_is_not_an_undo_step() {
+fn author_seed_is_not_an_undo_step() {
     let mut e = editor(vec![]);
-    prefix(&mut e, Some("p2"));
+    seed(&mut e, Some("p2"));
     assert!(!e.can_undo());
+    create(&mut e, "base", 400.0, 400.0);
+    assert_eq!(ids(&e), ["base-p2-0"]);
 }

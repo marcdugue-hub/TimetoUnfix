@@ -9,7 +9,7 @@ use board_model::{Group, GroupId, Shape, ShapeId};
 use super::{Editor, Gesture};
 use crate::groups::{Unit, normalize, remove_group, selected_groups, units};
 use crate::history::Entry;
-use crate::ids::issue_group_id;
+use crate::ids::issue_group_id_in;
 
 impl Editor {
     /// Cmd+G / Ctrl+G and the Group button: the units of the selection become the direct children
@@ -32,7 +32,7 @@ impl Editor {
     /// `agent-commands-board`, design D10): `units` become the direct children of one new group,
     /// whose id is returned.
     pub(super) fn group_of(&mut self, units: Vec<Unit>) -> GroupId {
-        let new_id = issue_group_id(&mut self.doc);
+        let new_id = issue_group_id_in(&mut self.doc, self.author_seed.as_deref());
         self.doc.groups.push(Group {
             id: new_id.clone(),
             parent: None,

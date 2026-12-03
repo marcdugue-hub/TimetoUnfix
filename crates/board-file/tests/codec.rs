@@ -2138,3 +2138,27 @@ fn an_older_file_opens_with_empty_text_sizes() {
     let json = String::from_utf8(entry(&save(&opened.document), "document.json")).unwrap();
     assert!(!json.contains("textSizes"), "{json}");
 }
+
+/// Ids of an older file are kept › Both forms survive a save and an open (change
+/// `author-scoped-ids`): an id of the plain form and one of the seeded form, the counter, and no
+/// seed in the archive.
+#[test]
+fn both_forms_survive_a_save_and_an_open() {
+    let mut doc = sample();
+    doc.shapes = vec![
+        shape("base-1", "base", None, 10.0, 20.0),
+        shape("base-ab-5", "base", None, 400.0, 20.0),
+    ];
+    doc.next_id = 6;
+    let file = save(&doc);
+    let opened = decode(&file).unwrap().document;
+    let ids: Vec<&str> = opened.all_shapes().map(|s| s.id.0.as_str()).collect();
+    assert_eq!(ids, ["base-1", "base-ab-5"]);
+    assert_eq!(opened.next_id, 6);
+    let again = decode(&save(&opened)).unwrap().document;
+    assert_eq!(again, opened);
+    for name in ["manifest.json", "document.json"] {
+        let text = String::from_utf8(entry(&file, name)).unwrap();
+        assert!(!text.to_lowercase().contains("seed"), "{name}: {text}");
+    }
+}

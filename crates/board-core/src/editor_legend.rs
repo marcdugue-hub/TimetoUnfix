@@ -60,7 +60,7 @@ impl Editor {
         let Some(layout) = def.layout else { return };
         let view_center = self.screen_to_doc(pt(width / 2.0, height / 2.0));
         let h = layout.height(legend::rows(&self.doc).len());
-        let id = issue_id_in(&mut self.doc, self.id_prefix.as_deref(), &kind);
+        let id = issue_id_in(&mut self.doc, self.author_seed.as_deref(), &kind);
         let shape = Shape {
             id: id.clone(),
             kind,

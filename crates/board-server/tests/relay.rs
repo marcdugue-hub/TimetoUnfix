@@ -109,10 +109,41 @@ async fn silent(socket: &mut Socket) -> bool {
 async fn a_participant_who_joins_an_empty_board_gets_an_id_and_no_shape() {
     let addr = start(config()).await;
     let mut first = join(addr, "a").await;
+    let mut welcome = recv(&mut first).await;
+    // The welcome carries an author seed too (change `author-scoped-ids`); it is drawn.
+    let seed = welcome
+        .as_object_mut()
+        .and_then(|w| w.remove("seed"))
+        .expect("an author seed");
+    assert!(a_seed(&seed), "{seed}");
     assert_eq!(
-        recv(&mut first).await,
+        welcome,
         json!({ "t": "welcome", "participant": "p1", "seq": 0, "shapes": [] })
     );
+}
+
+/// True when `seed` is an author seed of the server: 4 characters, lowercase ASCII letters and
+/// digits, starting with a letter (change `author-scoped-ids`).
+fn a_seed(seed: &Value) -> bool {
+    seed.as_str().is_some_and(|s| {
+        s.len() == 4
+            && s.starts_with(|c: char| c.is_ascii_lowercase())
+            && s.chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+    })
+}
+
+/// A participant who joins receives the board › Two participants receive different seeds
+#[tokio::test]
+async fn two_participants_receive_different_seeds() {
+    let addr = start(config()).await;
+    let mut first = join(addr, "a").await;
+    let one = recv(&mut first).await["seed"].clone();
+    let mut second = join(addr, "a").await;
+    let two = recv(&mut second).await["seed"].clone();
+    assert!(a_seed(&one), "{one}");
+    assert!(a_seed(&two), "{two}");
+    assert_ne!(one, two);
 }
 
 /// A participant who joins receives the board › Each participant who joins gets its own id
@@ -327,6 +358,7 @@ async fn the_server_sends_the_board_to_a_participant_who_joins() {
     let welcome = recv(&mut late).await;
     assert_eq!(welcome["t"], "welcome");
     assert_eq!(welcome["participant"], "p2");
+    assert!(a_seed(&welcome["seed"]), "{welcome}");
     assert_eq!(welcome["seq"], 5);
     let mut shapes = welcome["shapes"].as_array().expect("shapes").clone();
     shapes.sort_by_key(|s| s["id"].as_str().unwrap_or_default().to_owned());

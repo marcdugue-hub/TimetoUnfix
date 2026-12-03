@@ -10,7 +10,7 @@ use super::{Editor, shape_polygon};
 use crate::geometry::{Poly, Pt, polygon_bounds, pt, translate};
 use crate::groups;
 use crate::history::{Entry, Op};
-use crate::ids::{issue_group_id, issue_id_in};
+use crate::ids::{issue_group_id_in, issue_id_in};
 use crate::membership::{closure, contained, effective_layer, is_base};
 use crate::placement::place;
 
@@ -354,7 +354,7 @@ impl Editor {
         let mut renamed_groups: BTreeMap<GroupId, GroupId> = BTreeMap::new();
         let mut new_groups: Vec<Group> = Vec::with_capacity(fragment.groups.len());
         for group in &fragment.groups {
-            let id = issue_group_id(&mut self.doc);
+            let id = issue_group_id_in(&mut self.doc, self.author_seed.as_deref());
             renamed_groups.insert(group.id.clone(), id.clone());
             new_groups.push(Group { id, parent: None });
         }
@@ -368,7 +368,7 @@ impl Editor {
         let mut renamed: BTreeMap<ShapeId, ShapeId> = BTreeMap::new();
         let mut copies: Vec<Shape> = Vec::with_capacity(fragment.shapes.len());
         for original in &fragment.shapes {
-            let id = issue_id_in(&mut self.doc, self.id_prefix.as_deref(), &original.kind);
+            let id = issue_id_in(&mut self.doc, self.author_seed.as_deref(), &original.kind);
             renamed.insert(original.id.clone(), id.clone());
             copies.push(Shape {
                 id,
