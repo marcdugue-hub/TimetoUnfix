@@ -627,8 +627,12 @@ impl Editor {
         }
         // The document-level state before the input, compared after it (change `shape-patches`,
         // design D4). A pointer move and the wheel cannot change it.
-        let level = (!matches!(input, Input::PointerMove { .. } | Input::Wheel { .. }))
-            .then(|| crate::patch::level(&self.doc));
+        // A remote patch gives no patch of its own (design D6).
+        let level = (!matches!(
+            input,
+            Input::PointerMove { .. } | Input::Wheel { .. } | Input::RemotePatch { .. }
+        ))
+        .then(|| crate::patch::level(&self.doc));
         // The memory of the last paste survives a paste and the two measurements the page answers
         // with; another input that changed the document drops it (design D4).
         let keeps_repeat = matches!(
@@ -821,7 +825,7 @@ impl Editor {
             Input::TextFitted { heights, .. } => self.text_fitted(&heights),
             Input::RemoteShapes { put, delete, .. } => self.remote_shapes(put, &delete),
             Input::SetAuthorSeed { seed, .. } => self.set_author_seed(seed),
-            Input::RemotePatch { .. } => {}
+            Input::RemotePatch { patch, seq, .. } => self.remote_patch(&patch, seq),
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
         let mut delta = self.take_delta();

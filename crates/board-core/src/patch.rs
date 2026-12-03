@@ -41,6 +41,146 @@ fn key(op: &PatchOp) -> (u8, String, String) {
     }
 }
 
+/// What a remote operation changed on the current page (design D6): the shapes to redraw or
+/// remove, and whether the paint order changed.
+#[derive(Debug, Default, PartialEq)]
+pub struct Effect {
+    pub touched: Vec<ShapeId>,
+    pub order: bool,
+}
+
+/// The shapes of the page `page`, mutable: the working list when it is current.
+fn shapes_mut<'a>(doc: &'a mut Document, page: &PageId) -> Option<(&'a mut Vec<Shape>, bool)> {
+    let index = doc.pages.iter().position(|p| &p.id == page)?;
+    Some(if index == doc.current_page {
+        (&mut doc.shapes, true)
+    } else {
+        (&mut doc.pages[index].shapes, false)
+    })
+}
+
+/// The groups of the page `page`, mutable: the working list when it is current.
+fn groups_mut<'a>(doc: &'a mut Document, page: &PageId) -> Option<&'a mut Vec<Group>> {
+    let index = doc.pages.iter().position(|p| &p.id == page)?;
+    Some(if index == doc.current_page {
+        &mut doc.groups
+    } else {
+        &mut doc.pages[index].groups
+    })
+}
+
+/// Applies one operation of a remote patch to `doc` as written, with no rule (design D6): shape
+/// and group operations on the page they name, current or parked; page and document operations on
+/// the document. An operation on a page or a shape the document does not hold, other than a `put`,
+/// changes nothing. The current page stays the same page; a deletion of the current page is the
+/// editor's (it changes the current page) and changes nothing here.
+pub fn apply_op(doc: &mut Document, op: &PatchOp) -> Effect {
+    let mut effect = Effect::default();
+    match op {
+        PatchOp::Put { page, shape, index } => {
+            let Some((shapes, current)) = shapes_mut(doc, page) else {
+                return effect;
+            };
+            if let Some(slot) = shapes.iter_mut().find(|s| s.id == shape.id) {
+                *slot = shape.clone();
+            } else {
+                let at = index.unwrap_or(shapes.len()).min(shapes.len());
+                shapes.insert(at, shape.clone());
+                effect.order = current;
+            }
+            if current {
+                effect.touched.push(shape.id.clone());
+            }
+        }
+        PatchOp::Delete { page, id } => {
+            let Some((shapes, current)) = shapes_mut(doc, page) else {
+                return effect;
+            };
+            if let Some(at) = shapes.iter().position(|s| &s.id == id) {
+                shapes.remove(at);
+                if current {
+                    effect.touched.push(id.clone());
+                    effect.order = true;
+                }
+            }
+        }
+        PatchOp::Order { page, id, index } => {
+            let Some((shapes, current)) = shapes_mut(doc, page) else {
+                return effect;
+            };
+            if let Some(at) = shapes.iter().position(|s| &s.id == id) {
+                let shape = shapes.remove(at);
+                shapes.insert((*index).min(shapes.len()), shape);
+                effect.order = current;
+            }
+        }
+        PatchOp::Group { page, group } => {
+            if let Some(groups) = groups_mut(doc, page) {
+                match groups.iter_mut().find(|g| g.id == group.id) {
+                    Some(slot) => *slot = group.clone(),
+                    None => groups.push(group.clone()),
+                }
+            }
+        }
+        PatchOp::Ungroup { page, id } => {
+            if let Some(groups) = groups_mut(doc, page) {
+                groups.retain(|g| &g.id != id);
+            }
+        }
+        PatchOp::PageCreate { page, index } => {
+            if doc.pages.iter().any(|p| p.id == page.id) {
+                return effect;
+            }
+            let at = (*index).min(doc.pages.len());
+            doc.pages.insert(at, page.clone());
+            if doc.current_page >= at {
+                doc.current_page += 1;
+            }
+        }
+        PatchOp::PageDelete { id } => {
+            if let Some(at) = doc.pages.iter().position(|p| &p.id == id)
+                && at != doc.current_page
+            {
+                doc.pages.remove(at);
+                if doc.current_page > at {
+                    doc.current_page -= 1;
+                }
+            }
+        }
+        PatchOp::PageRename { id, name } => {
+            if let Some(page) = doc.pages.iter_mut().find(|p| &p.id == id) {
+                page.name.clone_from(name);
+            }
+        }
+        PatchOp::PageMove { id, index } => {
+            if let Some(from) = doc.pages.iter().position(|p| &p.id == id) {
+                let current = doc.pages[doc.current_page].id.clone();
+                let page = doc.pages.remove(from);
+                doc.pages.insert((*index).min(doc.pages.len()), page);
+                if let Some(at) = doc.pages.iter().position(|p| p.id == current) {
+                    doc.current_page = at;
+                }
+            }
+        }
+        PatchOp::PageBackground { id, color, slot } => {
+            if let Some(page) = doc.pages.iter_mut().find(|p| &p.id == id) {
+                page.background.clone_from(color);
+                page.background_ref = *slot;
+            }
+        }
+        PatchOp::Slides { ids } => doc.presentation.clone_from(ids),
+        PatchOp::DocumentColors { colors } => doc.document_colors.clone_from(colors),
+        PatchOp::Settings { settings } => doc.settings = settings.clone(),
+        PatchOp::Properties { properties } => {
+            doc.meta.title.clone_from(&properties.title);
+            doc.meta.author.clone_from(&properties.author);
+            doc.description.clone_from(&properties.description);
+            doc.language.clone_from(&properties.language);
+        }
+    }
+    effect
+}
+
 /// The operations of a patch for what the history applied, read from `doc` as it is now (design
 /// D3): in the order of the outbox, page creations first and page deletions last. A shape inserted
 /// or moved in the paint order keeps the place its operation gave it, so that the operations replay
