@@ -36,8 +36,8 @@ Working rules for this change:
 
 ## 6. Storage and rooms (requirements "One room holds each open document", "Documents are stored in batches", "Author seeds stay unique across restarts", "The server writes only in its data directory" of `sync-server`)
 
-- [ ] 6.1 Write the binary test helper of `binary.rs` and the failing tests `Documents are stored in batches › Many patches give one write`, `› A stopped server gives the document back after a restart` and `› The stored content is compressed` (filter `batches`, expected failure: no `snapshot` line is logged, the welcome after the restart holds no Post-it)
-- [ ] 6.2 Implement `store.rs` (design D4), `data_dir` and `snapshot_seconds`, the snapshot task, the `snapshot` log line, and the shutdown on TERM and INT; verify the tests pass
+- [x] 6.1 Write the binary test helper of `binary.rs` and the failing tests `Documents are stored in batches › Many patches give one write`, `› A stopped server gives the document back after a restart` and `› The stored content is compressed` (filter `batches`, expected failure: no `snapshot` line is logged, the welcome after the restart holds no Post-it)
+- [x] 6.2 Implement `store.rs` (design D4), `data_dir` and `snapshot_seconds`, the snapshot task, the `snapshot` log line, and the shutdown on TERM and INT; verify the tests pass
 - [ ] 6.3 Write the failing tests `One room holds each open document › A stored document is loaded at the first join`, `› A participant who comes back within the delay finds the room` and `› An idle room is written and unloaded after the delay` in `binary.rs` (filter `room`, expected failure: no `unload` line, the room is dropped at once at the last leave)
 - [ ] 6.4 Implement the idle unload of design D3 (`idle_unload_seconds`, generation counter, write before unload, `unload` log); verify the tests pass
 - [ ] 6.5 Write the failing test `Author seeds stay unique across restarts › A seed given before a restart is kept with the document` in `binary.rs` (expected failure: the stored seeds of "a" are empty)

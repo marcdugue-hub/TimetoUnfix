@@ -9,6 +9,7 @@ use tokio::sync::mpsc;
 
 use crate::protocol;
 use crate::rights::Role;
+use crate::store::Stored;
 
 /// One room (design D3): the document as the accepted patches leave it, folded (every page holds
 /// its own content, `board_model::patch::fold`), the number of the last patch applied, every
@@ -24,6 +25,8 @@ pub(crate) struct Room {
     pub(crate) seeds: BTreeSet<String>,
     /// Every participant, by participant id.
     pub(crate) participants: BTreeMap<String, Participant>,
+    /// True while the room holds changes not written yet (design D4).
+    pub(crate) dirty: bool,
 }
 
 /// One participant of a room: its queue, and what its welcome repeats (design D7).
@@ -40,6 +43,16 @@ impl Room {
         self.seq += 1;
         board_model::patch::apply(&mut self.doc, patch);
         self.seq
+    }
+
+    /// What the store writes of this room, taken under its lock; the room is then clean.
+    pub(crate) fn snapshot(&mut self) -> Stored {
+        self.dirty = false;
+        Stored {
+            seq: self.seq,
+            seeds: Vec::new(),
+            doc: self.doc.clone(),
+        }
     }
 
     /// The document in its wire form: the first page current, its content at the top level.

@@ -3,9 +3,11 @@
 //! and rebroadcast to every participant of the board.
 
 mod config;
+mod log;
 mod protocol;
 mod rights;
 mod room;
+mod store;
 mod validate;
 
 use std::collections::HashMap;
@@ -28,12 +30,47 @@ use room::{Participant, Room, drawn_seed};
 /// Starts the server on `config.listen` and returns the address it listens on (port 0 picks a
 /// free port). The server runs on the current `tokio` runtime until the process ends.
 pub async fn serve(config: Config) -> std::io::Result<SocketAddr> {
+    Ok(run(config).await?.address)
+}
+
+/// A running server: its address, and its stop.
+pub struct Running {
+    pub address: SocketAddr,
+    hub: Arc<Hub>,
+}
+
+impl Running {
+    /// Writes every room that holds changes not written yet (design D4), then logs `stop`.
+    pub async fn shutdown(&self) {
+        let rooms: Vec<(String, Arc<Mutex<Room>>)> = self
+            .hub
+            .boards
+            .lock()
+            .await
+            .iter()
+            .map(|(name, room)| (name.clone(), Arc::clone(room)))
+            .collect();
+        for (name, room) in rooms {
+            write(&self.hub, &name, &room).await;
+        }
+        log::info("stop", serde_json::json!({}));
+    }
+}
+
+/// Starts the server on `config.listen`, its database opened in `config.data_dir`.
+pub async fn run(config: Config) -> std::io::Result<Running> {
+    let store = Arc::new(store::Store::open(std::path::Path::new(&config.data_dir))?);
     let listener = tokio::net::TcpListener::bind(&config.listen).await?;
     let address = listener.local_addr()?;
     let hub = Arc::new(Hub {
         config,
+        store,
         boards: Mutex::new(HashMap::new()),
     });
+    let running = Running {
+        address,
+        hub: Arc::clone(&hub),
+    };
     let app = Router::new()
         .route("/health", get(|| async { "ok" }))
         .route("/board/{name}", get(upgrade))
@@ -42,12 +79,42 @@ pub async fn serve(config: Config) -> std::io::Result<SocketAddr> {
         let listener = listener.tap_io(|tcp| tune_connection(tcp));
         let _ = axum::serve(listener, app).await;
     });
-    Ok(address)
+    Ok(running)
+}
+
+/// Writes room `name` if it holds changes not written yet, and logs the `snapshot`; the document
+/// is taken under the room's lock and written outside it.
+async fn write(hub: &Hub, name: &str, room: &Mutex<Room>) {
+    let stored = {
+        let mut room = room.lock().await;
+        if !room.dirty {
+            return;
+        }
+        room.snapshot()
+    };
+    let store = Arc::clone(&hub.store);
+    let seq = stored.seq;
+    let board = name.to_owned();
+    let written = tokio::task::spawn_blocking(move || store.save(&board, &stored)).await;
+    match written {
+        Ok(Ok(())) => log::info("snapshot", serde_json::json!({ "board": name, "seq": seq })),
+        Ok(Err(e)) => log::line(
+            "error",
+            "write-failed",
+            serde_json::json!({ "board": name, "error": e.to_string() }),
+        ),
+        Err(e) => log::line(
+            "error",
+            "write-failed",
+            serde_json::json!({ "board": name, "error": e.to_string() }),
+        ),
+    }
 }
 
 /// The rooms held in memory, by board name (design D3).
 struct Hub {
     config: Config,
+    store: Arc<store::Store>,
     boards: Mutex<HashMap<String, Arc<Mutex<Room>>>>,
 }
 
@@ -81,7 +148,7 @@ async fn participate(mut socket: WebSocket, name: String, role: Role, hub: Arc<H
             },
             incoming = socket.recv() => match incoming {
                 Some(Ok(Message::Close(_))) | Some(Err(_)) | None => break,
-                Some(Ok(Message::Text(text))) => receive(&hub.config, &board, &id, &text).await,
+                Some(Ok(Message::Text(text))) => receive(&hub, &name, &board, &id, &text).await,
                 Some(Ok(_)) => {}
             },
         }
@@ -108,7 +175,23 @@ async fn join(
     if !boards.contains_key(name) && boards.len() >= hub.config.max_boards {
         return Err("too-many-boards");
     }
-    let board = Arc::clone(boards.entry(name.to_owned()).or_default());
+    if !boards.contains_key(name) {
+        let store = Arc::clone(&hub.store);
+        let key = name.to_owned();
+        let loaded = tokio::task::spawn_blocking(move || store.load(&key))
+            .await
+            .map_err(|_| "unavailable")?
+            .map_err(|_| "unavailable")?;
+        let mut room = Room::default();
+        if let Some(stored) = loaded {
+            room.doc = stored.doc;
+            room.seq = stored.seq;
+        } else {
+            room.doc = board_model::patch::fold(board_model::Document::default());
+        }
+        boards.insert(name.to_owned(), Arc::new(Mutex::new(room)));
+    }
+    let board = Arc::clone(&boards[name]);
     let mut held = board.lock().await;
     if held.participants.len() >= hub.config.max_participants_per_board {
         return Err("board-full");
@@ -141,7 +224,9 @@ async fn join(
 /// queue of every participant of the room under the lock of the room, so that every participant
 /// receives the same order (design D2). A refused message is answered, to its sender only, with
 /// the error and the board.
-async fn receive(config: &Config, room: &Mutex<Room>, from: &str, text: &str) {
+async fn receive(hub: &Arc<Hub>, name: &str, shared: &Arc<Mutex<Room>>, from: &str, text: &str) {
+    let config = &hub.config;
+    let room = shared;
     let parsed = if text.len() > config.max_message_bytes {
         Err("too-large")
     } else {
@@ -162,6 +247,17 @@ async fn receive(config: &Config, room: &Mutex<Room>, from: &str, text: &str) {
         Ok(patch) => {
             let seq = room.accept(&patch);
             room.broadcast(&protocol::numbered(from, seq, &patch));
+            // The first change after a write schedules the next one (design D4): never once per
+            // patch, at most one interval after the change.
+            if !room.dirty {
+                room.dirty = true;
+                let (hub, name, shared) = (Arc::clone(hub), name.to_owned(), Arc::clone(shared));
+                tokio::spawn(async move {
+                    tokio::time::sleep(std::time::Duration::from_secs(hub.config.snapshot_seconds))
+                        .await;
+                    write(&hub, &name, &shared).await;
+                });
+            }
         }
         Err(code) => room.refuse(from, code),
     }
