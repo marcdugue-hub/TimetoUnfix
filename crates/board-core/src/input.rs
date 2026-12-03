@@ -678,4 +678,8 @@ pub enum Input {
         seq: u64,
         t: f64,
     },
+    /// The board turns read-only while an online page has lost its connection (change
+    /// `online-client`, design D4). Session state, never a record.
+    #[serde(rename_all = "camelCase")]
+    SetReadOnly { on: bool, t: f64 },
 }

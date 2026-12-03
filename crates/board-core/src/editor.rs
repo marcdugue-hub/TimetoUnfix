@@ -836,6 +836,7 @@ impl Editor {
             Input::RemoteShapes { put, delete, .. } => self.remote_shapes(put, &delete),
             Input::SetAuthorSeed { seed, .. } => self.set_author_seed(seed),
             Input::RemotePatch { patch, seq, .. } => self.remote_patch(&patch, seq),
+            Input::SetReadOnly { .. } => {}
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
         self.follow_gesture(remote);
