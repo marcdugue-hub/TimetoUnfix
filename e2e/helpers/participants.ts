@@ -15,8 +15,8 @@ export function uniqueBoard(title: string): string {
 }
 
 /** The online address of a board on the test server. */
-export function boardAddress(board: string): string {
-	return `ws://localhost:${SERVER_PORT}/board/${board}`
+export function boardAddress(board: string, port: string = SERVER_PORT): string {
+	return `ws://localhost:${port}/board/${board}`
 }
 
 /**
@@ -33,6 +33,8 @@ export async function joinBoard(
 		link?: boolean
 		/** Prepares the page before it opens the board (routes, listeners; change `online-images`). */
 		before?: (page: Page) => Promise<void> | void
+		/** The port of another board-server than the shared one (`startServer`). */
+		port?: string
 	} = {},
 ): Promise<Page> {
 	const context = await browser.newContext()
@@ -53,7 +55,7 @@ export async function joinBoard(
 	})
 	// The role travels in the address of the page, which passes it along (change `sync-server`, D6).
 	const role = opts.role ? `&role=${opts.role}` : ''
-	await page.goto(`/?e2e=1&board=${encodeURIComponent(boardAddress(board))}${role}`)
+	await page.goto(`/?e2e=1&board=${encodeURIComponent(boardAddress(board, opts.port))}${role}`)
 	await page.waitForFunction(() => window.__e2e?.ready === true)
 	await Promise.race([
 		welcomed,

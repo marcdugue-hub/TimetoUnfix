@@ -16,6 +16,7 @@ import {
 } from './helpers/images'
 import { linkOf } from './helpers/link'
 import { joinBoard, leave, uniqueBoard } from './helpers/participants'
+import { startServer } from './helpers/server'
 
 /**
  * `online-images`: the images of an online board are sent to the server first and every
@@ -188,5 +189,89 @@ test.describe('The page fetches the pictures of the board from the server', () =
 		await expect(second.getByTestId('reconnect-banner')).toHaveCount(0, { timeout: 15_000 })
 		await loadedPictures(second, 1)
 		await leave([first, second])
+	})
+})
+
+/** A PNG file named `name`, of `w` by `h` pixels of one colour, with no metadata. */
+function pngNamed(name: string, w: number, h: number, rgb: number[]): PickedFile {
+	return { name, mimeType: 'image/png', buffer: pngOf(w, h, [], rgb) }
+}
+
+test.describe('An image the server refuses is not placed', () => {
+	test('An image beyond the quota shows a message', async ({ browser }) => {
+		const server = await startServer('admin_quota_bytes = 10')
+		try {
+			const board = uniqueBoard('refuses quota')
+			const owner = await joinBoard(browser, board, { port: server.port })
+			const second = await joinBoard(browser, board, { port: server.port })
+			const before = await readHistory(owner)
+			await importImages(owner, [pngNamed('big.png', 40, 40, [1, 2, 3])])
+			expect(await images(owner)).toEqual([])
+			expect(await fileAlert(owner)).toBe('big.png: The storage space of this board is full.')
+			expect((await readHistory(owner)).undo).toBe(before.undo)
+			await owner.waitForTimeout(300)
+			expect(await images(second)).toEqual([])
+			await leave([owner, second])
+		} finally {
+			await server.stop()
+		}
+	})
+
+	test('An image under the minimum free disk shows a message', async ({ browser }) => {
+		const server = await startServer('min_free_disk_gb = 1000000000')
+		try {
+			const owner = await joinBoard(browser, uniqueBoard('refuses disk'), { port: server.port })
+			await importImages(owner, [pngNamed('a.png', 20, 20, [4, 5, 6])])
+			expect(await images(owner)).toEqual([])
+			expect(await fileAlert(owner)).toBe('a.png: The server has no space left for images.')
+			await leave([owner])
+		} finally {
+			await server.stop()
+		}
+	})
+
+	test('An image that cannot be sent shows a message', async ({ browser }) => {
+		const owner = await joinBoard(browser, uniqueBoard('refuses unreachable'), {
+			before: (page) =>
+				page.route(/\/board\/[^/]+\/media$/, (route) =>
+					route.request().method() === 'POST' ? route.abort() : route.continue(),
+				),
+		})
+		await importImages(owner, [pngNamed('a.png', 20, 20, [7, 8, 9])])
+		expect(await images(owner)).toEqual([])
+		expect(await fileAlert(owner)).toBe('a.png: The image could not be sent to the server.')
+		await leave([owner])
+	})
+
+	test('A reader cannot add an image', async ({ browser }) => {
+		const board = uniqueBoard('refuses reader')
+		const owner = await joinBoard(browser, board)
+		const reader = await joinBoard(browser, board, { role: 'reader' })
+		await importImages(reader, [pngNamed('a.png', 20, 20, [9, 8, 7])])
+		expect(await images(reader)).toEqual([])
+		expect(await fileAlert(reader)).toBe('a.png: You cannot add images to this board.')
+		await owner.waitForTimeout(300)
+		expect(await images(owner)).toEqual([])
+		await leave([owner, reader])
+	})
+
+	test('A refused image does not stop the others', async ({ browser }) => {
+		const small = pngNamed('small.png', 4, 4, [1, 1, 1])
+		const large = pngNamed('large.png', 200, 200, [2, 2, 2])
+		const server = await startServer(`admin_quota_bytes = ${small.buffer.length + 1}`)
+		try {
+			const board = uniqueBoard('refuses others')
+			const owner = await joinBoard(browser, board, { port: server.port })
+			const second = await joinBoard(browser, board, { port: server.port })
+			const before = await readHistory(owner)
+			await importImages(owner, [small, large])
+			expect(await images(owner)).toHaveLength(1)
+			expect(await fileAlert(owner)).toBe('large.png: The storage space of this board is full.')
+			expect((await readHistory(owner)).undo).toBe(before.undo + 1)
+			await loadedPictures(second, 1)
+			await leave([owner, second])
+		} finally {
+			await server.stop()
+		}
 	})
 })
