@@ -351,3 +351,23 @@ pub fn png_of_size(size: usize, seed: u8) -> Vec<u8> {
 pub fn prepared_id(bytes: &[u8]) -> String {
     board_file::asset_id(&board_file::image::prepare(bytes).expect("an image").bytes)
 }
+
+/// The number of images stored in the database of `config` (read beside the running server).
+pub fn media_rows(config: &Config) -> i64 {
+    let path = std::path::Path::new(&config.data_dir).join("board-server.sqlite");
+    let conn = rusqlite::Connection::open(path).expect("the database");
+    conn.query_row("SELECT COUNT(*) FROM media", [], |row| row.get(0))
+        .expect("the media table")
+}
+
+/// The chunk types of a PNG, in order.
+pub fn png_chunks(bytes: &[u8]) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut at = 8;
+    while at + 8 <= bytes.len() {
+        let len = u32::from_be_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]]);
+        out.push(String::from_utf8_lossy(&bytes[at + 4..at + 8]).to_string());
+        at += 12 + len as usize;
+    }
+    out
+}
