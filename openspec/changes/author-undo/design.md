@@ -78,7 +78,7 @@ A dropped entry leaves its effect in the document, so no depth of the stack can 
 
 ### D5. The committed order of the slides follows a remote patch
 
-`commit_slides` runs in `take_delta` for every input. A remote patch records no step and does not travel, so today `slides_committed` keeps the old order. Fix: in `commit_slides`, an input that is a remote patch (the editor knows it, `remote` in `handle`) takes the order the document holds after reconciliation as committed, like a travel. The operations held aside during a gesture (decision 0104 D7) are shape operations and the delete of the current page only, never `slides`, so the end of a gesture needs nothing more; a page delete applied at the end of a gesture changes the order through the reconciliation, which the gesture's own `commit_slides` already sees in the same input.
+`commit_slides` runs in `take_delta` for every input. A remote patch records no step and does not travel, so today `slides_committed` keeps the old order. Fix: at the end of `Editor::remote_patch`, the order the document holds after reconciliation becomes the committed one, like a travel (applied there rather than through a flag handed to `commit_slides`: the same effect with no new field; `commit_slides` then sees no difference). The operations held aside during a gesture (decision 0104 D7) are shape operations and the delete of the current page only, never `slides`, so the end of a gesture needs nothing more; a page delete applied at the end of a gesture changes the order through the reconciliation, which the gesture's own `commit_slides` already sees in the same input.
 
 Test first (coordinator's note): `board-core` scenario "The next own step records the order of the slides a remote patch left" and `undo-redo` scenario "Undo after a remote reorder of the slides keeps the remote order", seen failing with the current code (the undo gives "A", "B").
 
@@ -86,7 +86,7 @@ Test first (coordinator's note): `board-core` scenario "The next own step record
 
 - `crates/board-core/src/history.rs`: `Stamped { overtaken, slides_overtaken }`, `Touched` and `Key` (plain data, `pub(crate)`), `Entry::keys`, `History::overtake`, `History::drop_overtaken`, `Entry::apply` and `send` skipping `Slides` when `slides_overtaken`.
 - `crates/board-core/src/editor_remote.rs`: `remote_op` returns the keys it changed (comparing document-level values before and after); `remote_patch` and `follow_gesture` hand them to `History::overtake`.
-- `crates/board-core/src/editor.rs`: `drop_overtaken` first in the undo and redo path; `editor_slides.rs`: `commit_slides` takes the remote flag.
+- `crates/board-core/src/editor.rs`: `drop_overtaken` first in the undo and redo path; `editor_remote.rs`: `remote_patch` ends by taking the reconciled order as committed (D5).
 - No new module, no new crate, no new dependency: `layering.rs` and `src/layering.test.ts` do not change. No shell-dependent part: nothing goes through the `HostAdapter`, which does not change. No text shown to the user, so no i18n change.
 
 ### D7. `Input::RemoteShapes` marks nothing

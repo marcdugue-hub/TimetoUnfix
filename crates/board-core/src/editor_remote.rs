@@ -81,6 +81,10 @@ impl Editor {
         }
         let doc = &self.doc;
         self.selection.retain(|id| doc.find(id).is_some());
+        // The order of the slides the patch left is the committed one (change `author-undo`,
+        // design D5): the next own step records it as its `before`.
+        self.reconcile_slides();
+        self.slides_committed = self.doc.presentation.clone();
     }
 
     /// One operation of a remote patch.
