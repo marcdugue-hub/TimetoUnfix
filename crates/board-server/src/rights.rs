@@ -50,10 +50,11 @@ impl Role {
     }
 }
 
-/// True when `role` may apply `patch` to `doc` (design D7, the table of rights): an owner changes
-/// anything, a reader nothing; a guest changes shapes, groups and the slides of the pages shared
-/// with it, and no page nor document part.
-pub(crate) fn allowed(role: &Role, _doc: &Document, patch: &Patch) -> bool {
+/// True when `role` may apply `patch` to the folded `doc` (design D7, the table of rights): an
+/// owner changes anything, a reader nothing; a guest changes shapes, groups and the slides of the
+/// pages shared with it, and no page nor document part; it never puts, deletes or reorders a shape
+/// the document holds locked, nor changes a lock (spec `shape-lock`).
+pub(crate) fn allowed(role: &Role, doc: &Document, patch: &Patch) -> bool {
     let shared = match role {
         Role::Owner => return true,
         Role::Reader => return false,
@@ -61,12 +62,22 @@ pub(crate) fn allowed(role: &Role, _doc: &Document, patch: &Patch) -> bool {
     };
     let on_shared =
         |page: &board_model::PageId| shared.as_ref().is_none_or(|pages| pages.contains(&page.0));
+    let held = |page: &board_model::PageId, id: &board_model::ShapeId| {
+        doc.pages
+            .iter()
+            .find(|p| &p.id == page)
+            .and_then(|p| p.shapes.iter().find(|s| &s.id == id))
+    };
+    let locked = |page, id| held(page, id).is_some_and(|s| s.locked);
     patch.ops.iter().all(|op| match op {
-        PatchOp::Put { page, .. }
-        | PatchOp::Delete { page, .. }
-        | PatchOp::Order { page, .. }
-        | PatchOp::Group { page, .. }
-        | PatchOp::Ungroup { page, .. } => on_shared(page),
+        PatchOp::Put { page, shape, .. } => {
+            let was_locked = held(page, &shape.id).is_some_and(|s| s.locked);
+            on_shared(page) && !was_locked && !shape.locked
+        }
+        PatchOp::Delete { page, id } | PatchOp::Order { page, id, .. } => {
+            on_shared(page) && !locked(page, id)
+        }
+        PatchOp::Group { page, .. } | PatchOp::Ungroup { page, .. } => on_shared(page),
         PatchOp::Slides { .. } => true,
         PatchOp::PageCreate { .. }
         | PatchOp::PageDelete { .. }
