@@ -80,7 +80,17 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
         .route("/health", get(|| async { "ok" }))
         .route("/healthz", get(healthz))
         .route("/board/{name}", get(upgrade))
-        .with_state(hub);
+        .with_state(Arc::clone(&hub));
+    // The files of the web page beside the boards, `index.html` for any other path (design D12).
+    let app = match &hub.config.web_root {
+        Some(root) => {
+            let root = std::path::Path::new(root);
+            app.fallback_service(tower_http::services::ServeDir::new(root).fallback(
+                tower_http::services::ServeFile::new(root.join("index.html")),
+            ))
+        }
+        None => app,
+    };
     tokio::spawn(async move {
         let listener = listener.tap_io(|tcp| tune_connection(tcp));
         let _ = axum::serve(listener, app).await;

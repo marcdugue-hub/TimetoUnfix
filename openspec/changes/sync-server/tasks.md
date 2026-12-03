@@ -61,8 +61,8 @@ Working rules for this change:
 
 ## 9. Serving the page, development and the image (requirement "The server serves the web page" of `sync-server`)
 
-- [ ] 9.1 Write the failing test `The server serves the web page › The root gives the page` in `relay.rs` (a temporary `web_root` with an `index.html`; expected failure: status 404)
-- [ ] 9.2 Implement `web_root` with `ServeDir` (design D12); verify the test passes
+- [x] 9.1 Write the failing test `The server serves the web page › The root gives the page` in `relay.rs` (a temporary `web_root` with an `index.html`; expected failure: status 404)
+- [x] 9.2 Implement `web_root` with `ServeDir` (design D12); verify the test passes
 - [ ] 9.3 Add `npm run dev:online` (`scripts/dev-online.ts`, `scripts/dev-online.toml`, `.online-data/` in `.gitignore`) and the Dockerfile of design D12; check by hand: `npm run dev:online` opens a board in two tabs that see each other; `docker build` and `docker run --read-only --tmpfs /tmp -v …:/data` start, write `/data/board-server.toml` and the database, and `/healthz` answers `ok` (report it if Docker is not available)
 
 ## 10. Docs and gate
