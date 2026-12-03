@@ -80,6 +80,10 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
         "start",
         serde_json::json!({ "address": address.to_string(), "dataDir": hub.config.data_dir }),
     );
+    if hub.config.trust_address_roles {
+        // The old trust of the join address, for local development and tests only (design D6).
+        log::warn("address-roles-trusted", serde_json::json!({}));
+    }
     check_disk(&hub.config);
     tokio::spawn(media::collect_unused(Arc::clone(&hub)));
     let running = Running {
