@@ -1,5 +1,6 @@
 import type { Browser, Page } from '@playwright/test'
 import type { Shape } from '../../src/core-pkg/board'
+import { installLink } from './link'
 
 /** The port of the board-server the Playwright config starts (collab-spike, design D8). */
 export const SERVER_PORT = process.env.TTUFX_SERVER_PORT ?? '7171'
@@ -25,11 +26,18 @@ export function boardAddress(board: string): string {
 export async function joinBoard(
 	browser: Browser,
 	board: string,
-	opts: { delayMs?: number; role?: 'owner' | 'guest' | 'reader' } = {},
+	opts: {
+		delayMs?: number
+		role?: 'owner' | 'guest' | 'reader'
+		/** Puts the connection under the test's control (`linkOf`, change `online-client`). */
+		link?: boolean
+		locale?: string
+	} = {},
 ): Promise<Page> {
-	const context = await browser.newContext()
+	const context = await browser.newContext(opts.locale ? { locale: opts.locale } : {})
 	const page = await context.newPage()
 	if (opts.delayMs) await delayBoard(page, opts.delayMs)
+	if (opts.link) await installLink(page)
 	const frames: string[] = []
 	received.set(page, frames)
 	const welcomed = new Promise<void>((resolve) => {
