@@ -271,3 +271,68 @@ fn page_undoing_a_page_creation_is_skipped_when_another_participant_drew_on_it()
     assert_eq!(page_ids(&e, &created), ["postIt-cd-0"]);
     assert!(undone.patch.is_none(), "{:?}", undone.patch);
 }
+
+/// Undo skips a step another participant changed since › A rename of a page another participant renamed since is skipped
+#[test]
+fn page_a_rename_of_a_page_another_participant_renamed_since_is_skipped() {
+    let mut e = two_pages();
+    seed(&mut e, "ab");
+    rename_page(&mut e, "page-5", "Plan");
+    create_page(&mut e, None);
+    let created = current(&e);
+    assert_eq!(page_names(&e), ["Page 1", "Plan", "Page 3"]);
+    remote(
+        &mut e,
+        vec![
+            PatchOp::PageRename {
+                id: page_id("page-5"),
+                name: "Ideas".to_owned(),
+            },
+            PatchOp::PageRename {
+                id: page_id(&created),
+                name: "Notes".to_owned(),
+            },
+        ],
+        1,
+    );
+    undo(&mut e);
+    undo(&mut e);
+    assert_eq!(page_names(&e), ["Page 1", "Ideas", "Notes"]);
+    assert!(!e.can_undo());
+}
+
+/// Undo skips a step another participant changed since › A move or a background of a page another participant changed since is skipped
+#[test]
+fn page_a_move_or_a_background_of_a_page_another_participant_changed_since_is_skipped() {
+    let mut e = three_pages();
+    seed(&mut e, "ab");
+    reorder_page(&mut e, "page-6", 1);
+    e.handle(board_core::Input::SetPageBackground {
+        page: "page-0".to_owned(),
+        color: Some("#ffcccc".to_owned()),
+        slot: None,
+        t: 0.0,
+    });
+    assert_eq!(page_list(&e), ["page-0", "page-6", "page-5"]);
+    remote(
+        &mut e,
+        vec![
+            PatchOp::PageMove {
+                id: page_id("page-6"),
+                index: 0,
+            },
+            PatchOp::PageBackground {
+                id: page_id("page-0"),
+                color: Some("#ccffcc".to_owned()),
+                slot: None,
+            },
+        ],
+        1,
+    );
+    undo(&mut e);
+    undo(&mut e);
+    assert_eq!(page_list(&e), ["page-6", "page-0", "page-5"]);
+    let first = e.document().pages.iter().find(|p| p.id.0 == "page-0");
+    assert_eq!(first.and_then(|p| p.background.as_deref()), Some("#ccffcc"));
+    assert!(!e.can_undo());
+}
