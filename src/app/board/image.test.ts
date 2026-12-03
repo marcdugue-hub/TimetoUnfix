@@ -28,6 +28,47 @@ describe('The lines of a refused import', () => {
 	})
 })
 
+describe('The lines of an image refused online', () => {
+	const texts = {
+		quota: [
+			'The storage space of this board is full.',
+			"L'espace de stockage de ce tableau est plein.",
+		],
+		disk: [
+			'The server has no space left for images.',
+			"Le serveur n'a plus de place pour les images.",
+		],
+		forbidden: [
+			'You cannot add images to this board.',
+			"Vous ne pouvez pas ajouter d'images à ce tableau.",
+		],
+		unreachable: [
+			'The image could not be sent to the server.',
+			"L'image n'a pas pu être envoyée au serveur.",
+		],
+	} as const
+	it('names each reason in both languages', () => {
+		for (const [reason, [en, fr]] of Object.entries(texts)) {
+			const key = refusalKey(reason as keyof typeof texts)
+			expect(refusalLine('a.png', dictionaries.en[key])).toBe(`a.png: ${en}`)
+			expect(refusalLine('a.png', dictionaries.fr[key])).toBe(`a.png: ${fr}`)
+		}
+	})
+
+	it('has one message per reason, all different', () => {
+		const reasons = [
+			'tooLarge',
+			'unsupported',
+			'unsafe',
+			'quota',
+			'disk',
+			'forbidden',
+			'unreachable',
+		] as const
+		expect(new Set(reasons.map(refusalKey)).size).toBe(7)
+	})
+})
+
 describe('The media type of a stored asset', () => {
 	it('is read from the first bytes', () => {
 		expect(sniffMime(new Uint8Array([0x89, 0x50, 0x4e, 0x47]))).toBe('image/png')
