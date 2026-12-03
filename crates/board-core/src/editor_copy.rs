@@ -373,6 +373,8 @@ impl Editor {
             renamed.insert(original.id.clone(), id.clone());
             copies.push(Shape {
                 id,
+                // A copy of a locked element is unlocked (change `shape-lock`, design D5).
+                locked: false,
                 group: original
                     .group
                     .as_ref()

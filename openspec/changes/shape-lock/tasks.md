@@ -39,8 +39,8 @@ Working rules for this change:
 
 - [x] 5.1 Write the failing e2e tests `A locked element shows a padlock › The padlock follows the element and the zoom` and `› The padlock is not exported` (expected failure: the padlock's width follows the zoom, or the exported SVG holds it, whichever 2.4 left; if both pass, say so in the commit and keep them as regression guards)
 - [x] 5.2 Implement what they need (constant screen size, interface layer only); verify the e2e tests pass
-- [ ] 5.3 Write the failing native tests `Copies of a locked element are unlocked › A duplicate of a locked Post-it is unlocked` and `› A cut leaves the locked element in place` (filter `copies`, expected failure: the copy is locked)
-- [ ] 5.4 Implement the clearing of `locked` on every new record of a paste, duplicate and Alt-drag, and the cut through the filter (design D5); verify the command passes
+- [x] 5.3 Write the failing native tests `Copies of a locked element are unlocked › A duplicate of a locked Post-it is unlocked` and `› A cut leaves the locked element in place` (filter `copies`, expected failure: the copy is locked)
+- [x] 5.4 Implement the clearing of `locked` on every new record of a paste, duplicate and Alt-drag, and the cut through the filter (design D5); verify the command passes
 - [ ] 5.5 Write the failing e2e tests `Copies of a locked element are unlocked › A duplicate of a locked Post-it is unlocked` and `› A cut leaves the locked element in place` (real shortcuts and clipboard helpers; expected failure, if any, named; else keep them as regression guards and say so in the commit)
 - [ ] 5.6 Implement what remains; verify the e2e tests pass
 
