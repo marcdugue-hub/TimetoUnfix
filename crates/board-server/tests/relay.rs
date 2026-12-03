@@ -694,3 +694,73 @@ async fn serves_the_root_gives_the_page() {
     assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
     assert!(answer.ends_with(page), "{answer}");
 }
+
+/// A server whose web page folder holds an `index.html`, and the raw answer to `GET path`.
+async fn get_with_web(path: &str) -> String {
+    let base = config();
+    let web = std::path::PathBuf::from(format!("{}-web", base.data_dir));
+    std::fs::create_dir_all(&web).expect("a web folder");
+    std::fs::write(
+        web.join("index.html"),
+        "<!doctype html><title>TimeToUnfix</title>",
+    )
+    .expect("the page is written");
+    let addr = start(Config {
+        web_root: Some(web.display().to_string()),
+        ..base
+    })
+    .await;
+    let mut stream = TcpStream::connect(addr).await.expect("a connection");
+    let request = format!("GET {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
+    stream
+        .write_all(request.as_bytes())
+        .await
+        .expect("the request is sent");
+    let mut answer = String::new();
+    tokio::time::timeout(WAIT, stream.read_to_string(&mut answer))
+        .await
+        .expect("an answer in time")
+        .expect("an answer");
+    answer
+}
+
+/// The value of the `Content-Security-Policy` header of a raw answer, if any.
+fn policy_of(answer: &str) -> Option<String> {
+    answer
+        .split("\r\n\r\n")
+        .next()
+        .unwrap_or_default()
+        .lines()
+        .find_map(|line| {
+            let (name, value) = line.split_once(':')?;
+            name.eq_ignore_ascii_case("content-security-policy")
+                .then(|| value.trim().to_owned())
+        })
+}
+
+/// The server sends a content security policy with the web page › The page carries the policy
+#[tokio::test]
+async fn policy_the_page_carries_the_policy() {
+    let answer = get_with_web("/").await;
+    assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+    let policy = policy_of(&answer).unwrap_or_else(|| panic!("no policy header: {answer}"));
+    let directive = |name: &str| {
+        policy
+            .split(';')
+            .map(str::trim)
+            .find_map(|d| d.strip_prefix(name).map(str::trim).map(str::to_owned))
+    };
+    assert_eq!(
+        directive("script-src ").as_deref(),
+        Some("'self' 'wasm-unsafe-eval'")
+    );
+    assert_eq!(directive("connect-src ").as_deref(), Some("'self' wss:"));
+}
+
+/// The server sends a content security policy with the web page › The health check carries no policy
+#[tokio::test]
+async fn policy_the_health_check_carries_no_policy() {
+    let answer = get_with_web("/healthz").await;
+    assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+    assert_eq!(policy_of(&answer), None, "{answer}");
+}
