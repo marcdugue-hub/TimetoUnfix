@@ -222,3 +222,23 @@ fn every_limit_comes_from_the_configuration_file_a_limit_of_documents_per_owner_
         .expect_err("no limit on the number of documents of an owner");
     assert!(error.contains("max_documents_per_owner"), "{error}");
 }
+
+/// Every limit comes from the configuration file (the checks of the whitelist and the providers
+/// that the requirement lists without a scenario of their own): an address without `@`, the same
+/// address twice after normalisation, a provider without a public address.
+#[test]
+fn every_limit_comes_from_the_configuration_file_a_bad_whitelist_or_provider_is_refused() {
+    let error = Config::parse("[[owners]]\nemail = \"nobody\"\n").expect_err("no @");
+    assert!(error.contains("owners") && error.contains('@'), "{error}");
+    let error = Config::parse(
+        "[[owners]]\nemail = \"Owner@example.test\"\n[[owners]]\nemail = \" owner@EXAMPLE.test \"\n",
+    )
+    .expect_err("the same address twice");
+    assert!(error.contains("owners") && error.contains("twice"), "{error}");
+    let error = Config::parse(
+        "[providers.google]\nissuer = \"https://accounts.example.test\"\n\
+         client_id = \"client\"\nclient_secret = \"secret\"\n",
+    )
+    .expect_err("a provider without public_url");
+    assert!(error.contains("public_url"), "{error}");
+}
