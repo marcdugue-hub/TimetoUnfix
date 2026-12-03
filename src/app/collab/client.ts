@@ -1,6 +1,6 @@
 import type { Delta, Document, Input, Shape } from '../../core-pkg/board'
-import { Pending } from './pending'
 import type { Op, OpsMessage, ServerMessage } from './protocol'
+import { SpikePending as Pending } from './spike-pending'
 
 /**
  * The rhythm at which a participant sends its own operations (collab-spike, design D6): the
@@ -17,15 +17,28 @@ export interface OnlineGateway {
 }
 
 /**
- * The online board address the page was opened with (`?board=<ws url>`), or `null`: a page
- * without one stays local and opens no connection (spec `live-sync`).
+ * The online board address the page was opened with, or `null`: a page without one stays local
+ * and opens no connection (spec `live-sync`). `?board=` holds a WebSocket address or a bare board
+ * name, resolved on the host of the page; the `role` and `pages` of the page's address are passed
+ * along (change `sync-server`, design D6, D10).
  */
 export function onlineAddress(
 	search: string,
-	_page: { protocol: string; host: string } = window.location,
+	page: { protocol: string; host: string } = window.location,
 ): string | null {
-	const address = new URLSearchParams(search).get('board')
-	return address ? address : null
+	const params = new URLSearchParams(search)
+	const board = params.get('board')
+	if (!board) return null
+	const base = /^wss?:\/\//.test(board)
+		? board
+		: `${page.protocol === 'https:' ? 'wss' : 'ws'}://${page.host}/board/${encodeURIComponent(board)}`
+	const passed = new URLSearchParams()
+	for (const name of ['role', 'pages']) {
+		const value = params.get(name)
+		if (value !== null) passed.set(name, value)
+	}
+	const query = passed.toString()
+	return query ? `${base}${base.includes('?') ? '&' : '?'}${query}` : base
 }
 
 /**
