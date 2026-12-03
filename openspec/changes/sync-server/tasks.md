@@ -14,8 +14,8 @@ Working rules for this change:
 
 ## 2. Model-level patch application (requirement "A patch applies to a document without the editor" of `board-core`)
 
-- [ ] 2.1 Write the failing native tests `A patch applies to a document without the editor › Each parity session rebuilds its document without the editor` (in `crates/board-core/tests/shape_patches.rs`, reusing its fixture replay and `content`) and `› An operation on a missing page changes nothing`, against a `board_model::patch::{apply, fold, unfold}` that exist as no-ops (`bash scripts/cargo.sh test -p board-core --test shape_patches without_the_editor`, expected failure: the content differs, the shapes of the first fixture are missing)
-- [ ] 2.2 Implement `apply`, `fold` and `unfold` in `crates/board-model/src/patch.rs` (design D5); verify the command passes
+- [x] 2.1 Write the failing native tests `A patch applies to a document without the editor › Each parity session rebuilds its document without the editor` (in `crates/board-core/tests/shape_patches.rs`, reusing its fixture replay and `content`) and `› An operation on a missing page changes nothing`, against a `board_model::patch::{apply, fold, unfold}` that exist as no-ops (`bash scripts/cargo.sh test -p board-core --test shape_patches without_the_editor`, expected failure: the content differs, the shapes of the first fixture are missing)
+- [x] 2.2 Implement `apply`, `fold` and `unfold` in `crates/board-model/src/patch.rs` (design D5); verify the command passes
 
 ## 3. Patches on the wire (requirements "The server orders the operations of a board", "The last writer wins per shape", "A participant who joins receives the board" of `live-sync`)
 
