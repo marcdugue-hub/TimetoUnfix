@@ -120,7 +120,7 @@ test.describe('Selecting one Crew, Forum or Turf shows its toolbar', () => {
 			'text-size-minus',
 			'text-size-plus',
 			'text-size-auto',
-			'shape-toolbar-lock',
+			'lock-button',
 		])
 		await expectAbove(page, 'C')
 	})
@@ -158,7 +158,7 @@ test.describe('Selecting one Crew, Forum or Turf shows its toolbar', () => {
 			'text-size-minus',
 			'text-size-plus',
 			'text-size-auto',
-			'shape-toolbar-lock',
+			'lock-button',
 		])
 		await expectAbove(page, 'T')
 	})
@@ -366,6 +366,9 @@ test.describe('The Turf toolbar holds the four Turf types', () => {
 	/** Selects the shape `id` by a press on its band, away from its members and its handles. */
 	async function selectBand(page: Page, id: string): Promise<void> {
 		const s = await readShape(page, id)
+		// The bar of the shape selected before (one button wider since lock-button-placement) may
+		// cover the band: a click on the empty board below the shape clears it first.
+		await click(page, { x: s.x + s.w + 100, y: s.y + s.h + 100 })
 		await click(page, { x: s.x + s.w - 43, y: s.y + 8 })
 		expect(await selectedIds(page)).toEqual([id])
 	}
@@ -997,7 +1000,7 @@ test.describe('The shape toolbar holds the font and the text color sub-menus', (
 			'text-size-minus',
 			'text-size-plus',
 			'text-size-auto',
-			'shape-toolbar-lock',
+			'lock-button',
 		])
 	})
 
@@ -1099,7 +1102,7 @@ test.describe('The shape toolbar holds the reset text position button', () => {
 			'text-size-plus',
 			'text-size-auto',
 			'reset-text-box',
-			'shape-toolbar-lock',
+			'lock-button',
 		])
 	})
 

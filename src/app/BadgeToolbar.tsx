@@ -10,6 +10,7 @@ import type { Key } from '../i18n'
 import { parseBadgeNumber } from './board/badge'
 import type { BadgeSession } from './board/gateway'
 import { IconButton, UiIcon } from './IconButton'
+import { LockButton } from './LockButton'
 import { clearOfZoomCluster } from './zoom'
 
 interface Props {
@@ -17,6 +18,8 @@ interface Props {
 	t: (key: Key) => string
 	/** Sends the number of the badge `id`: the core makes the one history entry. */
 	onNumber: (id: string, number: number) => void
+	/** The lock button that ends the bar (change `lock-button-placement`). */
+	onLock: () => void
 }
 
 const MARGIN = 8
@@ -78,7 +81,7 @@ const FIELD: CSSProperties = {
  * focus, commits it on Enter and on blur, and shows the number again for a value that is not valid.
  * The buttons keep the focus on the board, so that the keys of the board still work.
  */
-export function BadgeToolbar({ session, t, onNumber }: Props) {
+export function BadgeToolbar({ session, t, onNumber, onLock }: Props) {
 	const { anchor } = session
 	const ref = useRef<HTMLDivElement>(null)
 	const input = useRef<HTMLInputElement>(null)
@@ -224,6 +227,7 @@ export function BadgeToolbar({ session, t, onNumber }: Props) {
 					<UiIcon name="ui-badge-plus" size={20} />
 				</IconButton>
 			</fieldset>
+			<LockButton locked={false} onLock={onLock} t={t} />
 		</div>
 	)
 }

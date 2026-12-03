@@ -368,6 +368,7 @@ export const fr: Record<Key, string> = {
 	'lock.locked': 'Verrouillé',
 	'lock.lock': 'Verrouiller',
 	'lock.unlock': 'Déverrouiller',
+	'lock.toolbar': 'Verrouillage',
 	'help.column.source': 'Source',
 	'help.column.license': 'Licence',
 	'help.version': 'Version',

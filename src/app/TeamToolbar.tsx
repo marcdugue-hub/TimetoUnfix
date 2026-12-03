@@ -4,6 +4,7 @@ import type { Key } from '../i18n'
 import { figure, svg } from './board/figure'
 import type { TeamSession } from './board/gateway'
 import { IconButton } from './IconButton'
+import { LockButton } from './LockButton'
 import { clearOfZoomCluster } from './zoom'
 
 interface Props {
@@ -11,6 +12,8 @@ interface Props {
 	definitions: readonly ShapeDef[]
 	t: (key: Key) => string
 	onKind: (kind: string) => void
+	/** The lock button that ends the bar (change `lock-button-placement`). */
+	onLock: () => void
 }
 
 const MARGIN = 8
@@ -79,7 +82,7 @@ function TeamGlyph({ def }: { def: ShapeDef }) {
  * no rule: a press sends one command to the gateway and the core makes the one history entry. A
  * press keeps the focus on the board, so that the keys of the board still work.
  */
-export function TeamToolbar({ session, definitions, t, onKind }: Props) {
+export function TeamToolbar({ session, definitions, t, onKind, onLock }: Props) {
 	const { anchor } = session
 	const ref = useRef<HTMLDivElement>(null)
 	// The four kinds of the teaming family, in the order of the table (the order of the cards).
@@ -145,6 +148,7 @@ export function TeamToolbar({ session, definitions, t, onKind }: Props) {
 					</IconButton>
 				))}
 			</fieldset>
+			<LockButton locked={false} onLock={onLock} t={t} />
 		</div>
 	)
 }

@@ -2584,6 +2584,7 @@ test.describe('The shape style bar is named in both languages', () => {
 			'Thickness',
 			'Line style',
 			'Corner radius',
+			'Lock',
 		])
 		await sendLanguageCommand(page, 'fr')
 		await expect(page.getByTestId('shape-stroke')).toHaveAttribute(
@@ -2597,6 +2598,7 @@ test.describe('The shape style bar is named in both languages', () => {
 			'Épaisseur',
 			'Style de trait',
 			'Arrondi des angles',
+			'Verrouiller',
 		])
 		expect(await selectedIds(page)).toEqual(['R'])
 	})
@@ -2665,6 +2667,7 @@ test.describe('The connector style bar is named in both languages', () => {
 			'Start arrowhead',
 			'End arrowhead',
 			'Path',
+			'Lock',
 		])
 		await sendLanguageCommand(page, 'fr')
 		await expect(page.getByTestId('connector-stroke')).toHaveAttribute(
@@ -2677,6 +2680,7 @@ test.describe('The connector style bar is named in both languages', () => {
 			'Pointe de départ',
 			"Pointe d'arrivée",
 			'Tracé',
+			'Verrouiller',
 		])
 		await expect(page.getByTestId('connector-style-toolbar')).toHaveAttribute(
 			'aria-label',

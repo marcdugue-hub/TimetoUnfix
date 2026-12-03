@@ -14,6 +14,7 @@ import { ColorPalette, type DocumentSwatch, NO_DOCUMENT_COLORS } from './ColorPa
 import { WHITE } from './colors'
 import { FontPalette } from './FontPalette'
 import { IconButton, UiIcon } from './IconButton'
+import { LockButton } from './LockButton'
 import type { TextSizeGesture } from './text/size'
 import { TextSizeControl } from './text/TextSizeControl'
 import { clearOfZoomCluster } from './zoom'
@@ -34,8 +35,11 @@ interface Props {
 	/** A gesture of the text size control (change `text-size`). */
 	onTextSize: (gesture: TextSizeGesture) => void
 	onResetTextBox: () => void
-	/** The lock button: locks the shape, or unlocks it when it is locked (change `shape-lock`). */
-	onLock: (locked: boolean) => void
+	/**
+	 * The lock button that ends the bar: it locks the shape, whose locked selection shows the lock
+	 * bar instead (changes `shape-lock` and `lock-button-placement`).
+	 */
+	onLock: () => void
 }
 
 /** The sub-menus of the bar, in their order: at most one of them is open (`sub-palettes`, D2). */
@@ -194,31 +198,6 @@ export function ShapeToolbar({
 		return () => observer.disconnect()
 	}, [])
 
-	// The lock button ends the bar; a locked shape shows it alone, as Unlock (change `shape-lock`,
-	// design D4).
-	const lockButton = (
-		<IconButton
-			label={t(session.locked ? 'lock.unlock' : 'lock.lock')}
-			testId="shape-toolbar-lock"
-			onMouseDown={(e) => e.preventDefault()}
-			onClick={() => onLock(!session.locked)}
-		>
-			<UiIcon name={session.locked ? 'ui-unlock' : 'ui-lock'} />
-		</IconButton>
-	)
-	if (session.locked)
-		return (
-			<div
-				ref={ref}
-				role="toolbar"
-				aria-label={t('shape.toolbar')}
-				data-testid="shape-toolbar"
-				data-shape-ui=""
-				style={BAR}
-			>
-				{lockButton}
-			</div>
-		)
 	return (
 		<div
 			ref={ref}
@@ -306,8 +285,7 @@ export function ShapeToolbar({
 					</IconButton>
 				</>
 			)}
-			<span aria-hidden="true" style={DIVIDER} />
-			{lockButton}
+			<LockButton locked={false} onLock={onLock} t={t} />
 		</div>
 	)
 }

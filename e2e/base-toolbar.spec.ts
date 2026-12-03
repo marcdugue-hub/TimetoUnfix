@@ -146,6 +146,7 @@ test.describe('Selecting one Base shows its toolbar', () => {
 			'text-size-plus',
 			'text-size-auto',
 			'base-marker',
+			'lock-button',
 		])
 		await expectAbove(page, 'A')
 	})
@@ -208,10 +209,11 @@ test.describe('Selecting one Base shows its toolbar', () => {
 	test('The toolbar has no visible text', async ({ page }) => {
 		await seed(page, { shapes: [shaped('A', 100, 100, 416, 400)] })
 		await selectBase(page)
-		// Nine buttons and the three of the text size control (change text-size).
+		// Nine buttons, the three of the text size control (change text-size) and Lock (change
+		// lock-button-placement).
 		const buttons = toolbar(page).locator('button')
-		await expect(buttons).toHaveCount(12)
-		for (let i = 0; i < 12; i++) {
+		await expect(buttons).toHaveCount(13)
+		for (let i = 0; i < 13; i++) {
 			const button = buttons.nth(i)
 			const label = (await button.getAttribute('aria-label'))?.trim()
 			expect(label).not.toBe('')
@@ -229,12 +231,13 @@ test.describe('Selecting one Base shows its toolbar', () => {
 			shapes: [{ id: 'A', kind: 'base', x: 100, y: 100, w: 416, h: 400, text: 'Payments' }],
 		})
 		await selectBase(page)
-		// Nine buttons and the three of the text size control (change text-size).
-		await expect(toolbar(page).locator('button')).toHaveCount(12)
+		// Nine buttons, the three of the text size control (change text-size) and Lock (change
+		// lock-button-placement).
+		await expect(toolbar(page).locator('button')).toHaveCount(13)
 		await expect(page.getByTestId('reset-text-box')).toHaveCount(0)
 		await click(page, await textPoint(page, 'A'))
 		await expect(page.getByTestId('board').locator('[data-text-box]')).toHaveCount(1)
-		await expect(toolbar(page).locator('button')).toHaveCount(12)
+		await expect(toolbar(page).locator('button')).toHaveCount(13)
 		await expect(page.getByTestId('reset-text-box')).toHaveCount(0)
 	})
 
@@ -350,12 +353,14 @@ test.describe('Selecting one Base shows its toolbar', () => {
 		const ids = await toolbar(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		// After the text color and the text size control that follows it (change text-size).
-		expect(ids).toHaveLength(12)
-		expect(ids.at(-1)).toBe('base-marker')
-		expect(ids.slice(-4, -1)).toEqual(['text-size-minus', 'text-size-plus', 'text-size-auto'])
-		expect(ids.at(-5)).toBe('text-color')
-		expect(ids.at(-6)).toBe('text-font')
+		// After the text color and the text size control that follows it (change text-size), and
+		// before the Lock button that ends every bar (change lock-button-placement).
+		expect(ids).toHaveLength(13)
+		expect(ids.at(-1)).toBe('lock-button')
+		expect(ids.at(-2)).toBe('base-marker')
+		expect(ids.slice(-5, -2)).toEqual(['text-size-minus', 'text-size-plus', 'text-size-auto'])
+		expect(ids.at(-6)).toBe('text-color')
+		expect(ids.at(-7)).toBe('text-font')
 		await expect(page.getByTestId('base-marker')).toHaveAccessibleName('Reduce to marker')
 	})
 
@@ -368,8 +373,9 @@ test.describe('Selecting one Base shows its toolbar', () => {
 		})
 		await selectBase(page)
 		await expect(toolbar(page)).toBeVisible()
-		// Eight buttons and the three of the text size control (change text-size).
-		await expect(toolbar(page).locator('button')).toHaveCount(11)
+		// Eight buttons, the three of the text size control (change text-size) and Lock (change
+		// lock-button-placement).
+		await expect(toolbar(page).locator('button')).toHaveCount(12)
 		await expect(page.getByTestId('base-marker')).toHaveCount(0)
 	})
 
@@ -707,10 +713,11 @@ test.describe('The Base toolbar holds the icon color sub-menu', () => {
 		const ids = await toolbar(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids).toHaveLength(12)
+		expect(ids).toHaveLength(13)
 		// The two text sub-menus come after the icon colour (`text-style`), then the three buttons of
-		// the text size control (`text-size`), and the marker button last (spec `base-marker`).
-		expect(ids.slice(-7)).toEqual([
+		// the text size control (`text-size`), the marker button (spec `base-marker`), and the Lock
+		// button last (change lock-button-placement).
+		expect(ids.slice(-8)).toEqual([
 			'shape-icon-color',
 			'text-font',
 			'text-color',
@@ -718,6 +725,7 @@ test.describe('The Base toolbar holds the icon color sub-menu', () => {
 			'text-size-plus',
 			'text-size-auto',
 			'base-marker',
+			'lock-button',
 		])
 		expect(ids.indexOf('shape-icon-color')).toBeGreaterThan(ids.indexOf('base-fill'))
 	})
@@ -825,16 +833,18 @@ test.describe('The Base toolbar holds the font and the text color sub-menus', ()
 		const ids = await toolbar(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		// The text size control follows the text color (spec base-toolbar, change text-size).
-		expect(ids.slice(-6)).toEqual([
+		// The text size control follows the text color (spec base-toolbar, change text-size); the
+		// Lock button ends the bar (change lock-button-placement).
+		expect(ids.slice(-7)).toEqual([
 			'text-font',
 			'text-color',
 			'text-size-minus',
 			'text-size-plus',
 			'text-size-auto',
 			'base-marker',
+			'lock-button',
 		])
-		expect(ids.at(-7)).toBe('shape-icon-color')
+		expect(ids.at(-8)).toBe('shape-icon-color')
 	})
 
 	test('Choosing a font changes the label of the Base', async ({ page }) => {

@@ -399,7 +399,8 @@ test.describe('Selecting one star shows its toolbar', () => {
 		const ids = await starToolbar(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids).toEqual(KINDS.map((k) => `star-type-${k}`))
+		// The four types, then the Lock button that ends every bar (change lock-button-placement).
+		expect(ids).toEqual([...KINDS.map((k) => `star-type-${k}`), 'lock-button'])
 		expect(await selectedIds(page)).toEqual(['S'])
 		await expectAbove(page, 'S')
 	})
@@ -457,8 +458,9 @@ test.describe('Selecting one star shows its toolbar', () => {
 	test('The toolbar has no visible text', async ({ page }) => {
 		await click(page, { x: 614, y: 414 })
 		const buttons = starToolbar(page).locator('button')
-		await expect(buttons).toHaveCount(4)
-		for (let i = 0; i < 4; i++) {
+		// The four types and the Lock button (change lock-button-placement).
+		await expect(buttons).toHaveCount(5)
+		for (let i = 0; i < 5; i++) {
 			const button = buttons.nth(i)
 			const label = (await button.getAttribute('aria-label'))?.trim()
 			expect(label).not.toBe('')

@@ -335,6 +335,20 @@ export interface ConnectorStyleSession {
 }
 
 /**
+ * The lock bar (change `lock-button-placement`, design D2): a selection, no gesture running and no
+ * text open. Whether every selected element is locked (the bar then holds Unlock), whether the
+ * composition palette is shown above the same box, and the union of the boxes of the selection in
+ * screen pixels. The page decides when to show it from the other sessions.
+ */
+export interface LockBarSession {
+	locked: boolean
+	/** True when the selection is exactly one element (design D3). */
+	single: boolean
+	composition: boolean
+	anchor: { x: number; y: number; w: number; h: number }
+}
+
+/**
  * Two or more selected shapes, or exactly one selected group, while the composition palette is
  * shown: the bounding box of the selection in screen pixels, the number of units and the number of
  * selected groups, so that the palette picks its buttons without knowing a rule (`groups`, design
@@ -406,6 +420,8 @@ export interface UiState {
 	 * locked elements the page shows no style toolbar.
 	 */
 	lockState: LockState
+	/** The lock bar of the selection (change `lock-button-placement`), `null` with no selection. */
+	lockBar: LockBarSession | null
 	/** The name of a frame open for renaming, and where its field goes (spec `frames`, D7). */
 	frameName: FrameNameSession | null
 	/** The selection bar of a frame: exactly one frame selected, no gesture (`frames`, D13). */
@@ -3188,6 +3204,57 @@ export class BoardGateway {
 		return next
 	}
 
+	private lastLockBar: LockBarSession | null = null
+
+	/**
+	 * The lock bar (change `lock-button-placement`, design D2 and D3): a selection, no gesture runs
+	 * and no text is open. The anchor is the union of the boxes of the selection in screen pixels.
+	 * The same object while nothing in it changed.
+	 */
+	private lockBarSession(delta: Delta): LockBarSession | null {
+		const selection = delta.selection
+		if (
+			selection.length < 1 ||
+			delta.dragging ||
+			delta.connecting ||
+			delta.resizing ||
+			delta.brush ||
+			delta.editing
+		) {
+			this.lastLockBar = null
+			return null
+		}
+		const c = delta.camera
+		let left = Number.POSITIVE_INFINITY
+		let top = Number.POSITIVE_INFINITY
+		let right = Number.NEGATIVE_INFINITY
+		let bottom = Number.NEGATIVE_INFINITY
+		for (const o of selection) {
+			const b = boundsOf(o)
+			left = Math.min(left, b.x)
+			top = Math.min(top, b.y)
+			right = Math.max(right, b.x + b.w)
+			bottom = Math.max(bottom, b.y + b.h)
+		}
+		const anchor = {
+			x: (left - c.x) * c.zoom,
+			y: (top - c.y) * c.zoom,
+			w: (right - left) * c.zoom,
+			h: (bottom - top) * c.zoom,
+		}
+		const { units, groups } = delta.composition
+		const next: LockBarSession = {
+			locked: delta.lockState === 'locked',
+			single: selection.length === 1,
+			composition: units >= 2 || groups >= 1,
+			anchor,
+		}
+		const last = this.lastLockBar
+		if (last && JSON.stringify(last) === JSON.stringify(next)) return last
+		this.lastLockBar = next
+		return next
+	}
+
 	private lastColors: readonly DocumentColor[] = []
 
 	/** The document colours, the same array while they do not change (change `document-colors`). */
@@ -3213,6 +3280,7 @@ export class BoardGateway {
 			connectorStyle: this.connectorStyleSession(delta),
 			editing: this.session(delta),
 			lockState: delta.lockState,
+			lockBar: this.lockBarSession(delta),
 			frameName: this.frameNameSession(delta),
 			frame: this.frameSession(delta),
 			nonOverlap: delta.nonOverlap,

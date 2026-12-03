@@ -12,6 +12,7 @@ import type { ShapeStyleSession } from './board/gateway'
 import { dashArray, type StrokeStyle } from './board/strokes'
 import { ColorPalette, type DocumentSwatch, NO_DOCUMENT_COLORS } from './ColorPalette'
 import { IconButton, UiIcon } from './IconButton'
+import { LockButton } from './LockButton'
 import { SubPalette } from './SubPalette'
 import { placeStyleBar } from './styleBarPlacement'
 import { useTooltip } from './Tooltip'
@@ -31,6 +32,8 @@ interface Props {
 	/** A value of the slider: a preview while it moves, the commit at its native `change`. */
 	onRadius: (radius: number, preview: boolean) => void
 	onResetTextBox: () => void
+	/** The lock button that ends the bar (change `lock-button-placement`). */
+	onLock: () => void
 }
 
 /** The sub-menus of the bar: at most one of them is open (`sub-palettes`, design D2). */
@@ -238,6 +241,7 @@ export function ShapeStyleToolbar({
 	onDash,
 	onRadius,
 	onResetTextBox,
+	onLock,
 }: Props) {
 	const { anchor, values } = session
 	const ref = useRef<HTMLDivElement>(null)
@@ -402,6 +406,7 @@ export function ShapeStyleToolbar({
 					</IconButton>
 				</>
 			)}
+			<LockButton locked={false} onLock={onLock} t={t} />
 		</div>
 	)
 }

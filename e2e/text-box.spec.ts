@@ -667,9 +667,11 @@ test.describe('A click on the text of a single selected shape selects its text b
 			.getByTestId('base-toolbar')
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		// The nine buttons of an empty Base (spec `base-toolbar`, `base-marker`) and the three of the
-		// text size control (change text-size).
-		expect(ids.length).toBe(12)
+		// The nine buttons of an empty Base (spec `base-toolbar`, `base-marker`), the three of the
+		// text size control (change text-size) and the lock button that ends every bar (change
+		// lock-button-placement).
+		expect(ids.length).toBe(13)
+		expect(ids.at(-1)).toBe('lock-button')
 		expect(
 			await page.getByTestId('base-toolbar').locator('[data-testid^="text-box-handle"]').count(),
 		).toBe(0)

@@ -1,8 +1,12 @@
+import { createHash } from 'node:crypto'
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import type { Shape } from '../src/core-pkg/board'
 import {
 	applyPatch,
+	avatar,
+	badge,
+	base,
 	buildTtufx,
 	chooseLanguage,
 	click,
@@ -19,17 +23,22 @@ import {
 	openFile,
 	pasteShortcut,
 	patches,
+	png200x100,
 	postIt,
 	readHistory,
 	readShape,
 	readShapes,
 	readTtufx,
+	rect,
 	redo,
 	saveFile,
 	seed,
+	seedAsset,
 	selectedIds,
 	setCamera,
+	star,
 	svgText,
+	team,
 	toScreen,
 	undo,
 	watchClipboard,
@@ -236,14 +245,16 @@ test.describe('The shape toolbar holds the lock button', () => {
 			shapes: [{ id: 'C', kind: 'crewPlatform', x: 300, y: 300, w: 452, h: 44 }],
 		})
 		await click(page, { x: 400, y: 322 })
-		const lock = page.getByTestId('shape-toolbar-lock')
+		const lock = page.getByTestId('lock-button')
 		await expect(lock).toHaveAccessibleName('Lock')
 		await lock.click()
 		await expect.poll(() => isLocked(page, 'C')).toBe(true)
 		expect(await selectedIds(page)).toEqual(['C'])
 		await expect(padlock(page, 'C')).toBeVisible()
+		await expect(page.getByTestId('shape-toolbar')).toHaveCount(0)
+		await expect(lockBar(page)).toBeVisible()
+		expect(await barButtons(page, 'lock-toolbar')).toEqual(['lock-button'])
 		await expect(lock).toHaveAccessibleName('Unlock')
-		expect(await shapeToolbarButtons(page)).toEqual(['shape-toolbar-lock'])
 	})
 
 	test('The unlock button gives the whole toolbar back', async ({ page }) => {
@@ -252,12 +263,13 @@ test.describe('The shape toolbar holds the lock button', () => {
 		})
 		await click(page, { x: 400, y: 256 })
 		expect(await selectedIds(page)).toEqual(['T'])
-		const lock = page.getByTestId('shape-toolbar-lock')
+		const lock = lockBar(page).getByTestId('lock-button')
 		await expect(lock).toHaveAccessibleName('Unlock')
-		expect(await shapeToolbarButtons(page)).toEqual(['shape-toolbar-lock'])
+		await expect(page.getByTestId('shape-toolbar')).toHaveCount(0)
 		await lock.click()
 		await expect.poll(() => isLocked(page, 'T')).toBe(false)
-		await expect(lock).toHaveAccessibleName('Lock')
+		await expect(lockBar(page)).toHaveCount(0)
+		await expect(page.getByTestId('lock-button')).toHaveAccessibleName('Lock')
 		expect(await shapeToolbarButtons(page)).toEqual([
 			'turf-kind-turfTeamOfTeams',
 			'turf-kind-turfHouse',
@@ -269,20 +281,63 @@ test.describe('The shape toolbar holds the lock button', () => {
 			'text-size-minus',
 			'text-size-plus',
 			'text-size-auto',
-			'shape-toolbar-lock',
+			'lock-button',
 		])
 	})
 })
 
-test.describe('A locked element shows no style toolbar', () => {
-	test('A locked Post-it shows no toolbar', async ({ page }) => {
+test.describe('A locked selection shows the lock bar alone', () => {
+	test('A locked Post-it shows the Unlock button alone', async ({ page }) => {
 		await seed(page, { shapes: [locked(postIt('P', 100, 100))] })
 		await click(page, { x: 200, y: 200 })
 		expect(await selectedIds(page)).toEqual(['P'])
 		await expect(page.getByTestId('selection-P')).toBeVisible()
+		await expect(lockBar(page)).toBeVisible()
 		await expect(page.getByTestId('post-it-toolbar')).toHaveCount(0)
-		await lockShortcut(page)
+		expect(await barButtons(page, 'lock-toolbar')).toEqual(['lock-button'])
+		await expect(lockButton(page)).toHaveAccessibleName('Unlock')
+		await expect(lockBar(page)).toHaveAttribute('role', 'toolbar')
+		await expect(lockBar(page)).toHaveAccessibleName('Lock')
+		const bar = await lockBar(page).boundingBox()
+		const top = await toScreen(page, { x: 100, y: 100 })
+		expect((bar?.y ?? 0) + (bar?.height ?? 0)).toBeLessThanOrEqual(top.y - 12 + 1)
+	})
+
+	test('The Unlock button gives the Post-it toolbar back', async ({ page }) => {
+		await seed(page, { shapes: [locked(postIt('P', 100, 100))] })
+		await click(page, { x: 200, y: 200 })
+		await lockBar(page).getByTestId('lock-button').click()
+		await expect.poll(() => isLocked(page, 'P')).toBe(false)
+		expect(await selectedIds(page)).toEqual(['P'])
+		await expect(padlock(page, 'P')).toHaveCount(0)
+		await expect(lockBar(page)).toHaveCount(0)
 		await expect(page.getByTestId('post-it-toolbar')).toBeVisible()
+		expect((await barButtons(page, 'post-it-toolbar')).at(-1)).toBe('lock-button')
+		await expect(lockButton(page)).toHaveAccessibleName('Lock')
+	})
+
+	test('Two locked connectors show the lock bar', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				locked(connector('K', { x: 300, y: 300 }, { x: 500, y: 500 }, 'straight')),
+				locked(connector('J', { x: 700, y: 300 }, { x: 900, y: 500 }, 'straight')),
+			],
+		})
+		await click(page, { x: 400, y: 400 })
+		await click(page, { x: 800, y: 400 }, { shift: true })
+		expect([...(await selectedIds(page))].sort()).toEqual(['J', 'K'])
+		await expect(lockBar(page)).toBeVisible()
+		await expect(page.getByTestId('connector-style-toolbar')).toHaveCount(0)
+		expect(await barButtons(page, 'lock-toolbar')).toEqual(['lock-button'])
+		await expect(lockButton(page)).toHaveAccessibleName('Unlock')
+		const palette = page.getByTestId('composition-palette')
+		await expect(palette).toBeVisible()
+		const a = await lockBar(page).boundingBox()
+		const b = await palette.boundingBox()
+		if (!a || !b) throw new Error('a bar is not drawn')
+		const apart =
+			a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y
+		expect(apart).toBe(true)
 	})
 })
 
@@ -373,6 +428,22 @@ test.describe('Locking and unlocking are undo steps', () => {
 		expect(await placeOf(page, 'P')).toEqual({ x: 100, y: 100 })
 	})
 
+	test('An unlock from the lock bar is undone and redone', async ({ page }) => {
+		await seed(page, { shapes: [locked(postIt('P', 100, 100))] })
+		await click(page, { x: 200, y: 200 })
+		await lockBar(page).getByTestId('lock-button').click()
+		await expect.poll(() => isLocked(page, 'P')).toBe(false)
+		await undo(page)
+		await expect.poll(() => isLocked(page, 'P')).toBe(true)
+		await expect(lockBar(page)).toBeVisible()
+		await expect(lockButton(page)).toHaveAccessibleName('Unlock')
+		await expect(page.getByTestId('post-it-toolbar')).toHaveCount(0)
+		await redo(page)
+		await expect.poll(() => isLocked(page, 'P')).toBe(false)
+		await expect(lockBar(page)).toHaveCount(0)
+		await expect(page.getByTestId('post-it-toolbar')).toBeVisible()
+	})
+
 	test('The lock step gives a patch with the field', async ({ page }) => {
 		const other = await page.context().newPage()
 		await openEditor(other)
@@ -451,10 +522,281 @@ test.describe('The lock is named in both languages', () => {
 			shapes: [{ id: 'C', kind: 'crewPlatform', x: 300, y: 300, w: 452, h: 44 }],
 		})
 		await click(page, { x: 400, y: 322 })
-		const lock = page.getByTestId('shape-toolbar-lock')
+		const lock = page.getByTestId('lock-button')
 		await expect(lock).toHaveAccessibleName('Lock')
 		await lock.click()
 		await expect(lock).toHaveAccessibleName('Unlock')
 		await expect(padlock(page, 'C')).toHaveAttribute('aria-label', 'Locked')
+	})
+})
+
+/** The lock button of the bars (change `lock-button-placement`), one test id for every bar. */
+const lockButton = (page: Page) => page.getByTestId('lock-button')
+
+/** The lock bar of a locked selection or of an element with no formatting bar. */
+const lockBar = (page: Page) => page.getByTestId('lock-toolbar')
+
+/** The test ids of the buttons of a bar, in order. */
+async function barButtons(page: Page, bar: string): Promise<(string | null)[]> {
+	return page
+		.getByTestId(bar)
+		.locator('button')
+		.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+}
+
+/** True when the element just before the lock button is a divider of its bar. */
+async function dividerBeforeLock(page: Page): Promise<boolean> {
+	return lockButton(page).evaluate((n) => {
+		const before = n.previousElementSibling
+		return before?.tagName === 'SPAN' && before.getAttribute('aria-hidden') === 'true'
+	})
+}
+
+test.describe('Every formatting bar ends with the lock button', () => {
+	test('The lock button of the Post-it toolbar locks the Post-it', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 300, 300)] })
+		await click(page, { x: 400, y: 400 })
+		await page.getByTestId('post-it-toolbar').getByTestId('lock-button').click()
+		await expect.poll(() => isLocked(page, 'P')).toBe(true)
+		expect(await selectedIds(page)).toEqual(['P'])
+		await expect(padlock(page, 'P')).toBeVisible()
+		await expect(page.getByTestId('post-it-toolbar')).toHaveCount(0)
+		expect(await barButtons(page, 'lock-toolbar')).toEqual(['lock-button'])
+		await expect(lockButton(page)).toHaveAccessibleName('Unlock')
+	})
+
+	test('Every formatting bar holds the lock button last', async ({ page }) => {
+		const cases: { shape: Shape; at: { x: number; y: number }; bar: string }[] = [
+			{ shape: base('B', 300, 300, 400, 300), at: { x: 500, y: 450 }, bar: 'base-toolbar' },
+			{ shape: postIt('P', 300, 300), at: { x: 400, y: 400 }, bar: 'post-it-toolbar' },
+			{
+				shape: freeText('T', 300, 300, { text: 'Plan' }),
+				at: { x: 320, y: 310 },
+				bar: 'post-it-toolbar',
+			},
+			{
+				shape: { id: 'C', kind: 'crewPlatform', x: 300, y: 300, w: 452, h: 44 },
+				at: { x: 400, y: 322 },
+				bar: 'shape-toolbar',
+			},
+			{ shape: rect('R', 300, 300), at: { x: 380, y: 350 }, bar: 'shape-style-toolbar' },
+			{
+				shape: connector('K', { x: 300, y: 300 }, { x: 500, y: 500 }, 'straight'),
+				at: { x: 400, y: 400 },
+				bar: 'connector-style-toolbar',
+			},
+			{
+				shape: frame({ id: 'F', x: 300, y: 200, w: 640, h: 360 }),
+				at: { x: 300, y: 350 },
+				bar: 'frame-toolbar',
+			},
+			{ shape: avatar('A', 300, 300), at: { x: 320, y: 320 }, bar: 'avatar-toolbar' },
+			{
+				shape: star('S', 'starMaintenance', 300, 300),
+				at: { x: 314, y: 314 },
+				bar: 'star-toolbar',
+			},
+			{ shape: badge('L', 300, 300), at: { x: 314, y: 314 }, bar: 'badge-toolbar' },
+			{
+				shape: team('M', 'teamSteady', 300, 300),
+				at: { x: 328, y: 314 },
+				bar: 'team-toolbar',
+			},
+		]
+		for (const { shape, at, bar } of cases) {
+			await seed(page, { shapes: [shape] })
+			await click(page, at)
+			expect(await selectedIds(page), shape.id).toEqual([shape.id])
+			await expect(page.getByTestId(bar), bar).toBeVisible()
+			expect((await barButtons(page, bar)).at(-1), bar).toBe('lock-button')
+			await expect(lockButton(page), bar).toHaveCount(1)
+			await expect(lockButton(page), bar).toHaveAccessibleName('Lock')
+			expect(await dividerBeforeLock(page), bar).toBe(true)
+		}
+	})
+
+	test('The lock button of the connector style bar locks every selected connector', async ({
+		page,
+	}) => {
+		await seed(page, {
+			shapes: [
+				connector('K', { x: 300, y: 300 }, { x: 500, y: 500 }, 'straight'),
+				connector('J', { x: 700, y: 300 }, { x: 900, y: 500 }, 'straight'),
+			],
+		})
+		await click(page, { x: 400, y: 400 })
+		await click(page, { x: 800, y: 400 }, { shift: true })
+		expect([...(await selectedIds(page))].sort()).toEqual(['J', 'K'])
+		await page.getByTestId('connector-style-toolbar').getByTestId('lock-button').click()
+		await expect.poll(() => isLocked(page, 'K')).toBe(true)
+		expect(await isLocked(page, 'J')).toBe(true)
+		expect([...(await selectedIds(page))].sort()).toEqual(['J', 'K'])
+	})
+
+	test('The open text shows no lock button', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 300, 300)] })
+		const at = await toScreen(page, { x: 400, y: 400 })
+		await page.mouse.dblclick(at.x, at.y)
+		expect(await editingId(page)).toBe('P')
+		await expect(page.getByTestId('text-toolbar')).toBeVisible()
+		await expect(lockButton(page)).toHaveCount(0)
+	})
+
+	test('The lock button is operated with the keyboard', async ({ page }) => {
+		await seed(page, { shapes: [base('B', 300, 300, 400, 300)] })
+		await click(page, { x: 500, y: 450 })
+		expect(await selectedIds(page)).toEqual(['B'])
+		const lock = page.getByTestId('base-toolbar').getByTestId('lock-button')
+		await expect(lock).toBeVisible()
+		await page.getByTestId('base-toolbar').locator('button').first().focus()
+		for (let i = 0; i < 40; i++) {
+			if (await lock.evaluate((n) => n === document.activeElement)) break
+			await page.keyboard.press('Tab')
+		}
+		await expect(lock).toBeFocused()
+		await page.keyboard.press('Enter')
+		await expect.poll(() => isLocked(page, 'B')).toBe(true)
+	})
+})
+
+/** Seeds the document, then the picture its images and cards show (the asset id is its sha256). */
+async function seedWithPicture(page: Page, shapes: (asset: string) => Shape[]): Promise<void> {
+	const bytes = Uint8Array.from(png200x100().buffer)
+	const asset = createHash('sha256').update(bytes).digest('hex')
+	await seed(page, { shapes: shapes(asset) })
+	await seedAsset(page, 'image/png', bytes)
+}
+
+/** An imported image of 200 by 100 showing the asset. */
+function image(id: string, x: number, y: number, asset: string): Shape {
+	return { id, kind: 'image', x, y, w: 200, h: 100, asset }
+}
+
+test.describe('One element with no formatting bar shows the lock bar', () => {
+	test('An image shows the lock bar', async ({ page }) => {
+		await seedWithPicture(page, (asset) => [image('I', 300, 300, asset)])
+		await click(page, { x: 400, y: 350 })
+		expect(await selectedIds(page)).toEqual(['I'])
+		await expect(lockBar(page)).toBeVisible()
+		expect(await barButtons(page, 'lock-toolbar')).toEqual(['lock-button'])
+		await expect(lockButton(page)).toHaveAccessibleName('Lock')
+		const bar = await lockBar(page).boundingBox()
+		const top = await toScreen(page, { x: 300, y: 300 })
+		expect((bar?.y ?? 0) + (bar?.height ?? 0)).toBeLessThanOrEqual(top.y - 12 + 1)
+	})
+
+	test('The lock bar locks the image', async ({ page }) => {
+		await seedWithPicture(page, (asset) => [image('I', 300, 300, asset)])
+		await click(page, { x: 400, y: 350 })
+		await lockBar(page).getByTestId('lock-button').click()
+		await expect.poll(() => isLocked(page, 'I')).toBe(true)
+		expect(await selectedIds(page)).toEqual(['I'])
+		await expect(padlock(page, 'I')).toBeVisible()
+		expect(await barButtons(page, 'lock-toolbar')).toEqual(['lock-button'])
+		await expect(lockButton(page)).toHaveAccessibleName('Unlock')
+	})
+
+	test('A card and the legend show the lock bar', async ({ page }) => {
+		await seedWithPicture(page, (asset) => [
+			{ id: 'D', kind: 'card', x: 300, y: 300, w: 200, h: 214, asset },
+			{ id: 'L', kind: 'legend', x: 700, y: 300, w: 300, h: 84 },
+		])
+		await click(page, { x: 400, y: 400 })
+		expect(await selectedIds(page)).toEqual(['D'])
+		await expect(lockBar(page)).toBeVisible()
+		expect(await barButtons(page, 'lock-toolbar')).toEqual(['lock-button'])
+		await expect(lockButton(page)).toHaveAccessibleName('Lock')
+		await click(page, { x: 850, y: 340 })
+		expect(await selectedIds(page)).toEqual(['L'])
+		await expect(lockBar(page)).toBeVisible()
+		expect(await barButtons(page, 'lock-toolbar')).toEqual(['lock-button'])
+		await expect(lockButton(page)).toHaveAccessibleName('Lock')
+	})
+
+	test('Two unlocked images show no lock bar', async ({ page }) => {
+		await seedWithPicture(page, (asset) => [
+			image('I', 300, 300, asset),
+			image('J', 700, 300, asset),
+		])
+		await click(page, { x: 400, y: 350 })
+		await expect(lockBar(page)).toBeVisible()
+		await click(page, { x: 800, y: 350 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['I', 'J'])
+		await expect(page.getByTestId('composition-palette')).toBeVisible()
+		await expect(lockBar(page)).toHaveCount(0)
+		await expect(lockButton(page)).toHaveCount(0)
+	})
+})
+
+test.describe('Locking and unlocking are undo steps', () => {
+	test('A lock from a bar of each family is undone and redone', async ({ page }) => {
+		const cases: {
+			shapes: (asset: string) => Shape[]
+			id: string
+			at: { x: number; y: number }
+			bar: string
+		}[] = [
+			{
+				shapes: () => [base('B', 300, 300, 400, 300)],
+				id: 'B',
+				at: { x: 500, y: 450 },
+				bar: 'base-toolbar',
+			},
+			{
+				shapes: () => [{ id: 'C', kind: 'crewPlatform', x: 300, y: 300, w: 452, h: 44 }],
+				id: 'C',
+				at: { x: 400, y: 322 },
+				bar: 'shape-toolbar',
+			},
+			{
+				shapes: () => [postIt('P', 300, 300)],
+				id: 'P',
+				at: { x: 400, y: 400 },
+				bar: 'post-it-toolbar',
+			},
+			{
+				shapes: () => [connector('K', { x: 300, y: 300 }, { x: 500, y: 500 }, 'straight')],
+				id: 'K',
+				at: { x: 400, y: 400 },
+				bar: 'connector-style-toolbar',
+			},
+			{
+				shapes: () => [frame({ id: 'F', x: 300, y: 200, w: 640, h: 360 })],
+				id: 'F',
+				at: { x: 300, y: 350 },
+				bar: 'frame-toolbar',
+			},
+			{
+				shapes: () => [star('S', 'starMaintenance', 300, 300)],
+				id: 'S',
+				at: { x: 314, y: 314 },
+				bar: 'star-toolbar',
+			},
+			{
+				shapes: (asset) => [image('I', 300, 300, asset)],
+				id: 'I',
+				at: { x: 400, y: 350 },
+				bar: 'lock-toolbar',
+			},
+		]
+		for (const { shapes, id, at, bar } of cases) {
+			await seedWithPicture(page, shapes)
+			await click(page, at)
+			expect(await selectedIds(page), id).toEqual([id])
+			await page.getByTestId(bar).getByTestId('lock-button').click()
+			await expect.poll(() => isLocked(page, id), id).toBe(true)
+			await undo(page)
+			await expect.poll(() => isLocked(page, id), id).toBe(false)
+			await expect(page.getByTestId(bar), id).toBeVisible()
+			await expect(page.getByTestId(bar).getByTestId('lock-button'), id).toHaveAccessibleName(
+				'Lock',
+			)
+			await redo(page)
+			await expect.poll(() => isLocked(page, id), id).toBe(true)
+			await expect(lockBar(page), id).toBeVisible()
+			await expect(lockButton(page), id).toHaveAccessibleName('Unlock')
+			if (bar !== 'lock-toolbar') await expect(page.getByTestId(bar), id).toHaveCount(0)
+			expect(await selectedIds(page), id).toEqual([id])
+		}
 	})
 })

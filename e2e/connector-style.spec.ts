@@ -111,7 +111,8 @@ test.describe('Selecting connectors shows the connector style bar', () => {
 		await seed(page, free([line('k', 300)]))
 		await click(page, { x: 400, y: 300 })
 		await expect(styleBar(page)).toBeVisible()
-		expect(await controls(page)).toEqual(CONTROLS)
+		// The Lock button ends every formatting bar (change lock-button-placement).
+		expect(await controls(page)).toEqual([...CONTROLS, 'lock-button'])
 		await expect(styleBar(page).getByTestId('shape-thickness')).toHaveCount(0)
 		expect(await selectedIds(page)).toEqual(['k'])
 		await expect(page.locator('[data-part="end-handle"]')).toHaveCount(2)
@@ -221,7 +222,8 @@ test.describe('Selecting connectors shows the connector style bar', () => {
 		await expect(styleBar(page)).toBeVisible()
 		const all = styleBar(page).locator('button, input')
 		const n = await all.count()
-		expect(n).toBe(5)
+		// Five sub-menus and the Lock button (change lock-button-placement).
+		expect(n).toBe(6)
 		for (let i = 0; i < n; i++) {
 			const control = all.nth(i)
 			const label = ((await control.getAttribute('aria-label')) ?? '').trim()

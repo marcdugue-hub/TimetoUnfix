@@ -6,6 +6,7 @@ import type { ConnectorStyleSession } from './board/gateway'
 import type { StrokeStyle } from './board/strokes'
 import { ColorPalette, type DocumentSwatch, NO_DOCUMENT_COLORS } from './ColorPalette'
 import { IconButton } from './IconButton'
+import { LockButton } from './LockButton'
 import { BAR, DASHES, DIVIDER, ENTRIES, LineSample, ListPalette } from './ShapeStyleToolbar'
 import { placeStyleBar } from './styleBarPlacement'
 import { clearOfZoomCluster } from './zoom'
@@ -20,6 +21,8 @@ interface Props {
 	onDash: (dash: StrokeStyle) => void
 	onHead: (end: 'start' | 'end', head: HeadKind) => void
 	onRoute: (route: Route) => void
+	/** The lock button that ends the bar (change `lock-button-placement`). */
+	onLock: () => void
 }
 
 /** The five arrowheads of a palette, in order (spec `connectors`). */
@@ -108,6 +111,7 @@ export function ConnectorStyleToolbar({
 	onDash,
 	onHead,
 	onRoute,
+	onLock,
 }: Props) {
 	const { anchor, values } = session
 	const ref = useRef<HTMLDivElement>(null)
@@ -276,6 +280,7 @@ export function ConnectorStyleToolbar({
 					))}
 				</div>
 			</ListPalette>
+			<LockButton locked={false} onLock={onLock} t={t} />
 		</div>
 	)
 }

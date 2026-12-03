@@ -787,7 +787,12 @@ test.describe('The selection bar of a frame offers its export', () => {
 		await at100(page)
 		await click(page, { x: 3, y: 300 })
 		await expect(page.getByTestId('frame-toolbar')).toBeVisible()
-		await expect(page.getByTestId('frame-toolbar').getByRole('button')).toHaveCount(1)
+		// Export frame, then the Lock button that ends every bar (change lock-button-placement).
+		await expect(page.getByTestId('frame-toolbar').getByRole('button')).toHaveCount(2)
+		await expect(page.getByTestId('frame-toolbar').getByRole('button').first()).toHaveAttribute(
+			'data-testid',
+			'frame-export',
+		)
 		await expect(exportFrame(page)).toHaveAccessibleName('Export frame')
 	})
 

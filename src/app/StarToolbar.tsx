@@ -4,6 +4,7 @@ import type { Key } from '../i18n'
 import type { StarSession } from './board/gateway'
 import { ANNOTATION_ICON } from './board/star'
 import { IconButton, UiIcon } from './IconButton'
+import { LockButton } from './LockButton'
 import { clearOfZoomCluster } from './zoom'
 
 interface Props {
@@ -11,6 +12,8 @@ interface Props {
 	definitions: readonly ShapeDef[]
 	t: (key: Key) => string
 	onKind: (kind: string) => void
+	/** The lock button that ends the bar (change `lock-button-placement`). */
+	onLock: () => void
 }
 
 const MARGIN = 8
@@ -55,7 +58,7 @@ const GROUP: CSSProperties = {
  * rule: a press sends one command to the gateway and the core makes the one history entry. A press
  * keeps the focus on the board, so that the keys of the board still work.
  */
-export function StarToolbar({ session, definitions, t, onKind }: Props) {
+export function StarToolbar({ session, definitions, t, onKind, onLock }: Props) {
 	const { anchor } = session
 	const ref = useRef<HTMLDivElement>(null)
 	// The four kinds of the annotation family, in the order of the table (the horizons).
@@ -123,6 +126,7 @@ export function StarToolbar({ session, definitions, t, onKind }: Props) {
 					</IconButton>
 				))}
 			</fieldset>
+			<LockButton locked={false} onLock={onLock} t={t} />
 		</div>
 	)
 }
