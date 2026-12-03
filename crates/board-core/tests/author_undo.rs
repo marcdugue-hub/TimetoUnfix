@@ -205,3 +205,27 @@ fn skip_redo_skips_a_step_another_participant_changed_since() {
     assert!(redone.patch.is_none(), "{:?}", redone.patch);
     assert!(!e.can_redo());
 }
+
+/// A remote patch marks the own steps it overtakes › A remote change held aside and dropped marks nothing
+#[test]
+fn marks_nothing_for_a_remote_change_held_aside_and_dropped() {
+    let mut e = editor(vec![shape(
+        "P",
+        "postIt",
+        None,
+        (100.0, 100.0, 200.0, 200.0),
+    )]);
+    guides_off(&mut e);
+    seed(&mut e, "ab");
+    press_and_move(&mut e, (200.0, 200.0), (400.0, 200.0));
+    let elsewhere = moved(&e, "P", 900.0, 700.0);
+    remote(&mut e, vec![put("page-0", elsewhere)], 1);
+    up(&mut e, 400.0, 200.0);
+    assert_eq!(
+        pos(&e, "P"),
+        (300.0, 100.0),
+        "the own drag is the last writer"
+    );
+    undo(&mut e);
+    assert_eq!(pos(&e, "P"), (100.0, 100.0));
+}
