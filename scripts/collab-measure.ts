@@ -140,13 +140,14 @@ async function main(): Promise<void> {
 	const stats = sampler()
 	try {
 		await listening()
+		// The load joins as guests: the owners of the server sign in (decision 0111).
 		const url = 'ws://127.0.0.1:7171/board'
 		phase = 'idle'
 		await sleep(idle)
 		phase = 'one board, 1 participant'
 		const single = await boardLoad([
 			'--url',
-			`${url}/one`,
+			`${url}/one?role=guest`,
 			'--clients',
 			'1',
 			'--rate',
@@ -157,7 +158,7 @@ async function main(): Promise<void> {
 		phase = `${clients} participants`
 		const many = await boardLoad([
 			'--url',
-			`${url}/load`,
+			`${url}/load?role=guest`,
 			'--clients',
 			String(clients),
 			'--rate',
