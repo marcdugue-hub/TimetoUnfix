@@ -1,5 +1,13 @@
 import { type Browser, expect, type Page, test } from '@playwright/test'
-import { BASE_TILE_KIND, createShape, dragShapeBy, make, pressEscape, readCamera } from './helpers'
+import {
+	BASE_TILE_KIND,
+	createShape,
+	dragShapeBy,
+	make,
+	pressEscape,
+	readCamera,
+	undo,
+} from './helpers'
 import { linkOf } from './helpers/link'
 import { createPage, currentPage, pageAt, switchPage } from './helpers/pages'
 import { echoed, joinBoard, leave, placesOf, uniqueBoard } from './helpers/participants'
@@ -147,4 +155,51 @@ test('The page reconnects and resynchronises › The page retries until the serv
 		expect(delays[i] as number).toBeGreaterThan(delays[i - 1] as number)
 	}
 	await leave([page])
+})
+
+/** Two participants on a new board; the first, whose connection is under control, created a post-it. */
+async function firstCreated(
+	browser: Browser,
+	title: string,
+): Promise<{ first: Page; second: Page; id: string }> {
+	const board = uniqueBoard(title)
+	const first = await joinBoard(browser, board, { link: true })
+	const second = await joinBoard(browser, board)
+	const id = await make(first, 'postIt', { x: 400, y: 300 })
+	await pressEscape(first)
+	await expect.poll(() => echoed(first, id)).toBe(true)
+	await expect.poll(async () => (await placesOf(second)).map((s) => s.id)).toEqual([id])
+	return { first, second, id }
+}
+
+test('A read-only board records no step › Undo while reconnecting does nothing', async ({
+	browser,
+}, info) => {
+	const { first, second, id } = await firstCreated(browser, info.title)
+	await loseConnection(first)
+	await expect(banner(first)).toBeVisible()
+	await undo(first)
+	expect((await placesOf(first)).map((s) => s.id)).toEqual([id])
+	restoreConnection(first)
+	await rejoined(first)
+	expect((await placesOf(first)).map((s) => s.id)).toEqual([id])
+	// Time for a patch the first page would have sent to reach the second.
+	await first.waitForTimeout(500)
+	expect((await placesOf(second)).map((s) => s.id)).toEqual([id])
+	await leave([first, second])
+})
+
+test('The history is empty after a resynchronisation › Undo after a reconnection does nothing', async ({
+	browser,
+}, info) => {
+	const { first, second, id } = await firstCreated(browser, info.title)
+	await loseConnection(first)
+	await expect(banner(first)).toBeVisible()
+	restoreConnection(first)
+	await rejoined(first)
+	await undo(first)
+	expect((await placesOf(first)).map((s) => s.id)).toEqual([id])
+	await first.waitForTimeout(500)
+	expect((await placesOf(second)).map((s) => s.id)).toEqual([id])
+	await leave([first, second])
 })
