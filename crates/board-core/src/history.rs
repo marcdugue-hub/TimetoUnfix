@@ -446,6 +446,17 @@ impl History {
         }));
     }
 
+    /// The ids of the shapes the operations applied since the last drain touched (design D7).
+    pub fn pending_shapes(&self) -> Vec<ShapeId> {
+        self.outbox
+            .iter()
+            .filter_map(|a| match &a.op {
+                Op::PageShape { after, .. } => Some(after.id.clone()),
+                op => op.id().cloned(),
+            })
+            .collect()
+    }
+
     /// Takes what the history applied since the last drain (design D3).
     pub fn drain_outbox(&mut self) -> Vec<Applied> {
         std::mem::take(&mut self.outbox)

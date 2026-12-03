@@ -3,9 +3,66 @@
 
 use board_model::{PATCH_VERSION, Patch, PatchOp, Shape, ShapeId};
 
-use super::Editor;
+use super::{Editor, Gesture};
+
+/// The shape a remote operation names, for the deferral of design D7.
+fn shape_of(op: &PatchOp) -> Option<&ShapeId> {
+    match op {
+        PatchOp::Put { shape, .. } => Some(&shape.id),
+        PatchOp::Delete { id, .. } | PatchOp::Order { id, .. } => Some(id),
+        _ => None,
+    }
+}
 
 impl Editor {
+    /// True while a gesture runs or a text is open: what holds shapes (design D7). A canceled
+    /// gesture holds nothing: its shapes are back where they were.
+    pub(super) fn busy(&self) -> bool {
+        !matches!(self.gesture, Gesture::Idle | Gesture::Canceled) || self.editing.is_some()
+    }
+
+    /// After each input (design D7): while busy, the shapes the input changed join the held ones
+    /// (a remote patch adds none); once the gesture has ended, each operation kept aside is dropped
+    /// when the step the gesture recorded touched its shape, and applied otherwise.
+    pub(super) fn follow_gesture(&mut self, remote: bool) {
+        if self.busy() {
+            if !remote {
+                self.held.extend(self.dirty.iter().cloned());
+            }
+            return;
+        }
+        self.held.clear();
+        if self.deferred.is_empty() {
+            return;
+        }
+        let written = self.history.pending_shapes();
+        for op in std::mem::take(&mut self.deferred) {
+            if shape_of(&op).is_some_and(|id| written.contains(id)) {
+                continue;
+            }
+            self.remote_op(&op);
+        }
+        let doc = &self.doc;
+        self.selection.retain(|id| doc.find(id).is_some());
+    }
+
+    /// True when a remote operation must wait for the end of the gesture (design D7): it names a
+    /// shape the gesture holds, or deletes the current page.
+    fn waits(&self, op: &PatchOp) -> bool {
+        if !self.busy() {
+            return false;
+        }
+        if let PatchOp::PageDelete { id } = op {
+            return self.page_index(&id.0) == Some(self.doc.current_page);
+        }
+        shape_of(op).is_some_and(|id| {
+            self.held.contains(id)
+                || self.selection.contains(id)
+                || self.editing.as_ref() == Some(id)
+                || self.dirty.contains(id)
+        })
+    }
+
     /// Applies a remote patch numbered `seq` (change `shape-patches`, design D6): a patch of another
     /// version is ignored whole; otherwise the session takes `seq` as its base version and each
     /// operation applies as written, with no rule and no history entry. The current page's shapes
@@ -16,7 +73,11 @@ impl Editor {
         }
         self.base = seq;
         for op in &patch.ops {
-            self.remote_op(op);
+            if self.waits(op) {
+                self.deferred.push(op.clone());
+            } else {
+                self.remote_op(op);
+            }
         }
         let doc = &self.doc;
         self.selection.retain(|id| doc.find(id).is_some());

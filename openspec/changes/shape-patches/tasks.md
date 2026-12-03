@@ -34,8 +34,8 @@ Working rules for this change:
 
 ## 5. Remote change during a gesture (requirement "A remote change of a shape under a gesture waits for its end")
 
-- [ ] 5.1 Write the failing native tests `A remote change of a shape under a gesture waits for its end › My drag is the last writer`, `› A remote change wins at the end of a canceled drag`, `› A remote change of another shape applies during my drag` and `› A remote change of the text being edited waits for the end of the edit` (`bash scripts/cargo.sh test -p board-core --test shape_patches under_a_gesture`, expected failure: the remote position shows during the drag, or the remote put is lost after a cancel)
-- [ ] 5.2 Implement the held ids, the deferred list and its settlement at the end of the gesture (design D7); verify the command passes
+- [x] 5.1 Write the failing native tests `A remote change of a shape under a gesture waits for its end › My drag is the last writer`, `› A remote change wins at the end of a canceled drag`, `› A remote change of another shape applies during my drag` and `› A remote change of the text being edited waits for the end of the edit` (`bash scripts/cargo.sh test -p board-core --test shape_patches under_a_gesture`, expected failure: the remote position shows during the drag, or the remote put is lost after a cancel)
+- [x] 5.2 Implement the held ids, the deferred list and its settlement at the end of the gesture (design D7); verify the command passes
 
 ## 6. Undo and redo (requirements "Undo and redo give a patch", "A remote patch is never an undo step" of `undo-redo`)
 

@@ -242,6 +242,11 @@ pub struct Editor {
     /// The sequence number of the last remote patch the session applied, 0 when none: the base
     /// version of the patches it makes (change `shape-patches`, design D2). Session state.
     base: u64,
+    /// While a gesture runs or a text is open, the shapes it holds so far, and the remote
+    /// operations on held shapes kept aside until it ends (change `shape-patches`, design D7).
+    /// Session state.
+    held: BTreeSet<ShapeId>,
+    deferred: Vec<board_model::PatchOp>,
     history: History,
     selection: Vec<ShapeId>,
     camera: Camera,
@@ -499,6 +504,8 @@ impl Editor {
         self.slides_committed = self.doc.presentation.clone();
         self.assets = assets;
         self.history.clear();
+        self.held.clear();
+        self.deferred.clear();
         self.slides_seen = (self.history.recorded(), self.history.travels());
         self.style_preview = None;
         self.saved = self.snapshot_saved();
@@ -627,6 +634,7 @@ impl Editor {
         }
         // The document-level state before the input, compared after it (change `shape-patches`,
         // design D4). A pointer move and the wheel cannot change it.
+        let remote = matches!(input, Input::RemotePatch { .. });
         // A remote patch gives no patch of its own (design D6).
         let level = (!matches!(
             input,
@@ -828,6 +836,7 @@ impl Editor {
             Input::RemotePatch { patch, seq, .. } => self.remote_patch(&patch, seq),
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
+        self.follow_gesture(remote);
         let mut delta = self.take_delta();
         if let Some(level) = level {
             self.add_level_ops(&mut delta, &level);
