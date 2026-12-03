@@ -152,3 +152,12 @@ The spike's in-memory boards hold nothing worth keeping; the new server starts w
 
 - Should a guest be allowed to reorder the slides? (Allowed here, D7.)
 - Does the live preview of a drag in progress come back, and through which change? (D9.)
+
+## Choices made during apply
+
+- **D5, the parity comparison**: the geometry of an attached connector (end points, route) is derived by the editor at seed and when an end moves, and is not carried by a patch. The parity test therefore seeds the rebuilt, unfolded document into a page, as the welcome does, and compares that page's content with the session's.
+- **D4, the rhythm of writes**: instead of one ticker for every room, the first change of a room after a write (an accepted patch or a join that gives a seed) schedules one write `snapshot_seconds` later; the result is the same (at most one write per interval, never once per patch) and the scenario "Many patches give one write" does not depend on where a tick falls.
+- **D8 and D12, the configuration of the image**: the image holds `/data/board-server.toml` (listen on every interface, `data_dir = "/data"`, `web_root = "/srv/web"`), which a new named volume receives from the image; `main.rs` writes the example only where `--config` points at a missing file (outside the image).
+- **board-load** carries its send time in the `base` of its patches (informative for the server, sent back as written), since a typed `Shape` drops unknown members.
+- A join whose stored document cannot be read is refused with `unavailable` and a close.
+- `npm run dev:online` takes `TTUFX_PORT` for the page, like the e2e tests.
