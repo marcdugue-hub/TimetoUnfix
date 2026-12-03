@@ -39,12 +39,12 @@ Red rule for this change: every test is written and committed before the impleme
 
 ## 5. Local behaviour unchanged
 
-- [ ] 5.1 Run the existing undo and redo tests and the online guards: `npm run test:core`, `npx playwright test e2e/shape-patches.spec.ts e2e/live-sync.spec.ts --project=chromium` and every e2e spec whose file name holds `undo`, `pages` or `presentation`; all green, nothing changed in them
+- [x] 5.1 Run the existing undo and redo tests and the online guards: `npm run test:core`, `npx playwright test e2e/shape-patches.spec.ts e2e/live-sync.spec.ts --project=chromium` and every e2e spec whose file name holds `undo`, `pages` or `presentation`; all green, nothing changed in them
 
 ## 6. Decision record and gate
 
 - [x] 6.1 Write `docs/decisions/NNNN-author-undo.md` (next free number, 0105 when proposed): the skip rule, the keys and the partial cases, the slide order exception, the stale `slides_committed` fix, and `RemoteShapes` marking nothing until `sync-server`; add its row to `docs/decisions/README.md`
-- [ ] 6.2 Run the gate: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npx playwright test e2e/author-undo.spec.ts e2e/shape-patches.spec.ts e2e/live-sync.spec.ts --project=chromium`, then the full `npm run test:e2e`; all green, no test skipped or weakened
+- [x] 6.2 Run the gate: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npx playwright test e2e/author-undo.spec.ts e2e/shape-patches.spec.ts e2e/live-sync.spec.ts --project=chromium`, then the full `npm run test:e2e`; all green, no test skipped or weakened
 
 ## Workflow follow-up
 
