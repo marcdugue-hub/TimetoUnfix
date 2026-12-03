@@ -1,22 +1,29 @@
-import type { Shape } from '../../core-pkg/board'
+import type { Document, Patch } from '../../core-pkg/board'
 
 /**
- * The wire format of an online board, spike version (collab-spike, design D4): JSON text frames.
- * Create and modify are both `put` of the whole record; the server keeps the last one per shape.
+ * The wire format of an online board (change `sync-server`, design D2): JSON text frames, one
+ * message each. A participant sends the patch of each recorded step; the server numbers it and
+ * sends it to every participant of the board, the sender included.
  */
-export type Op = { op: 'put'; shape: Shape } | { op: 'delete'; id: string }
-
-/** An operation as the server sends it back: with its sequence number on the board. */
-export type NumberedOp = Op & { seq: number }
 
 /** What a participant sends. */
-export interface OpsMessage {
-	t: 'ops'
-	ops: Op[]
+export interface PatchMessage {
+	t: 'patch'
+	patch: Patch
 }
+
+/** The role of a participant on the document it joined (design D6). */
+export type Role = 'owner' | 'guest' | 'reader'
 
 /** What the server sends. */
 export type ServerMessage =
-	| { t: 'welcome'; participant: string; seed: string; seq: number; shapes: Shape[] }
-	| { t: 'ops'; from: string; ops: NumberedOp[] }
-	| { t: 'error'; code: 'too-large' | 'board-full' | 'too-many-boards' | 'bad-message' }
+	| {
+			t: 'welcome'
+			participant: string
+			seed: string
+			role: Role
+			seq: number
+			document: Document
+	  }
+	| { t: 'patch'; from: string; seq: number; patch: Patch }
+	| { t: 'error'; code: string }

@@ -1,13 +1,6 @@
-import type { Delta, Document, Input, Shape } from '../../core-pkg/board'
-import type { Op, OpsMessage, ServerMessage } from './protocol'
-import { SpikePending as Pending } from './spike-pending'
-
-/**
- * The rhythm at which a participant sends its own operations (collab-spike, design D6): the
- * changes of one shape within an interval are sent once, in their last state. A constant of the
- * spike client, judged by decision 0102.
- */
-export const SEND_INTERVAL_MS = 50
+import type { Delta, Document, Input, Patch } from '../../core-pkg/board'
+import { Pending } from './pending'
+import type { PatchMessage, ServerMessage } from './protocol'
 
 /** What the client needs of the gateway: the only path to the core (foundations, D1). */
 export interface OnlineGateway {
@@ -42,9 +35,10 @@ export function onlineAddress(
 }
 
 /**
- * The participant of one online board (collab-spike, design D6): joins the board, seeds the page
- * from the welcome, sends the shapes its own gestures change, and applies the operations of the
- * others with no history entry.
+ * The participant of one online board (change `sync-server`, design D10): joins the board, seeds
+ * the page from the welcome, sends the patch of each step its own user records, and applies the
+ * patches of the others as remote patches, with no history entry. A second welcome (after a refused
+ * patch) gives the board back: the page shows the server's state.
  */
 export class OnlineClient {
 	private readonly pending = new Pending()
@@ -53,7 +47,6 @@ export class OnlineClient {
 	/** True while the client applies a remote change: the deltas it gives are not sent back. */
 	private applying = false
 	private readonly stopDeltas: () => void
-	private readonly timer: ReturnType<typeof setInterval>
 
 	constructor(
 		private readonly gateway: OnlineGateway,
@@ -62,7 +55,6 @@ export class OnlineClient {
 		this.socket = new WebSocket(address)
 		this.socket.addEventListener('message', (event) => this.receive(String(event.data)))
 		this.stopDeltas = gateway.onDelta((delta) => this.local(delta))
-		this.timer = setInterval(() => this.flush(), SEND_INTERVAL_MS)
 	}
 
 	/** The participant id the server gave, once welcomed. */
@@ -71,22 +63,17 @@ export class OnlineClient {
 	}
 
 	close(): void {
-		clearInterval(this.timer)
 		this.stopDeltas()
 		this.socket.close()
 	}
 
 	private local(delta: Delta): void {
-		if (this.applying || this.participant === null || delta.reset) return
-		this.pending.local(delta.changed, delta.removed)
-	}
-
-	private flush(): void {
-		if (this.participant === null || this.socket.readyState !== WebSocket.OPEN) return
-		const ops = this.pending.flush()
-		if (ops.length === 0) return
-		const message: OpsMessage = { t: 'ops', ops }
+		const patch = delta.patch
+		if (this.applying || this.participant === null || !patch) return
+		if (this.socket.readyState !== WebSocket.OPEN) return
+		const message: PatchMessage = { t: 'patch', patch }
 		this.socket.send(JSON.stringify(message))
+		this.pending.sent(patch)
 	}
 
 	private receive(text: string): void {
@@ -94,34 +81,25 @@ export class OnlineClient {
 		if (message.t === 'welcome') {
 			this.applying = true
 			try {
-				this.gateway.seed({ shapes: message.shapes })
+				this.gateway.seed(message.document)
 				this.gateway.send({ type: 'setAuthorSeed', seed: message.seed, t: 0 }, false)
+				// The base version of the session is the server's (design D10).
+				const base: Patch = { v: 1, base: message.seq, ops: [] }
+				this.gateway.send({ type: 'remotePatch', patch: base, seq: message.seq, t: 0 }, false)
 			} finally {
 				this.applying = false
 			}
-			this.pending.seed(message.shapes)
+			this.pending.clear()
 			this.participant = message.participant
-		} else if (message.t === 'ops' && this.participant !== null) {
-			this.apply(this.pending.incoming(message.from, message.ops, this.participant))
-		}
-	}
-
-	/** Applies remote operations, the last one of each shape, as one input with no history. */
-	private apply(ops: readonly Op[]): void {
-		if (ops.length === 0) return
-		const last = new Map<string, Op>()
-		for (const op of ops) last.set(op.op === 'put' ? op.shape.id : op.id, op)
-		const put: Shape[] = []
-		const remove: string[] = []
-		for (const op of last.values()) {
-			if (op.op === 'put') put.push(op.shape)
-			else remove.push(op.id)
-		}
-		this.applying = true
-		try {
-			this.gateway.send({ type: 'remoteShapes', put, delete: remove, t: 0 }, false)
-		} finally {
-			this.applying = false
+		} else if (message.t === 'patch' && this.participant !== null) {
+			const patch = this.pending.incoming(message.from, this.participant, message.patch)
+			if (patch === null) return
+			this.applying = true
+			try {
+				this.gateway.send({ type: 'remotePatch', patch, seq: message.seq, t: 0 }, false)
+			} finally {
+				this.applying = false
+			}
 		}
 	}
 }
