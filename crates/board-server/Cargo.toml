@@ -37,3 +37,5 @@ getrandom = "=0.4.3"
 # Real WebSocket clients for the tests of the relay (design D8).
 tokio-tungstenite = "=0.29.0"
 futures-util = "=0.3.34"
+# The fake OpenID Connect provider the sign-in tests talk to (change `owner-auth`, design D9).
+board-oidc-fake = { path = "../board-oidc-fake" }

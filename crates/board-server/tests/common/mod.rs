@@ -13,6 +13,7 @@ use tokio::net::TcpStream;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async};
 
+pub mod auth;
 pub mod process;
 
 pub type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
