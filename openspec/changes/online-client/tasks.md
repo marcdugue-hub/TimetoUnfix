@@ -48,10 +48,10 @@ Working rules for this change:
 
 ## 8. The served page under the policy (`online-client`, design D9; last on purpose)
 
-- [ ] 8.1 Write `e2e/online-client/start-served.sh` and its `webServer` entry in `playwright.config.ts` (port `TTUFX_SERVED_PORT`, 7172), then the e2e test `The online page runs under the content security policy of the server › The served page works under the policy`. Since 7.2 already sends the header, its expected failure is whatever the built page does not yet do under the policy or as a served page (a violation, the bare board name, the PNG download); if it passes at once, say so in the commit and keep it as the guard of the policy
-- [ ] 8.2 Fix what 8.1 shows (a directive widened, recorded in the decision), each fix in its own commit; verify the test passes
+- [x] 8.1 Write `e2e/online-client/start-served.sh` and its `webServer` entry in `playwright.config.ts` (port `TTUFX_SERVED_PORT`, 7172), then the e2e test `The online page runs under the content security policy of the server › The served page works under the policy`. Since 7.2 already sends the header, its expected failure is whatever the built page does not yet do under the policy or as a served page (a violation, the bare board name, the PNG download); if it passes at once, say so in the commit and keep it as the guard of the policy
+- [x] 8.2 Fix what 8.1 shows (a directive widened, recorded in the decision), each fix in its own commit; verify the test passes
 
 ## 9. Closing
 
-- [ ] 9.1 Write `docs/decisions/0108-online-client.md` (design D11) and its row in `docs/decisions/README.md`; add `?board=` and the reconnection to the online section of `README.md` if it has one
+- [x] 9.1 Write `docs/decisions/0108-online-client.md` (design D11) and its row in `docs/decisions/README.md`; add `?board=` and the reconnection to the online section of `README.md` if it has one
 - [ ] 9.2 Run the gate: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, then the full `npm run test:e2e`; stop every background process started

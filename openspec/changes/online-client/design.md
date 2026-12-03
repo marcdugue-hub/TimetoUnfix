@@ -108,6 +108,13 @@ The apply writes `docs/decisions/0108-online-client.md` (transport seam, read-on
 - No banner and no read-only before the first welcome; no heartbeat (Non-Goals).
 - The policy string of D8, including `'unsafe-inline'` for styles only.
 
+### D13. Choices made during the apply
+
+- The read-only guard of D4 also lets `RemoteShapes` and `SwitchPage` through (a page switch changes which page `doc.shapes` holds, not the content). After a restore, shapes that no longer exist leave the selection, the text editor and the text box, and the slides bookkeeping is given back with the history.
+- `OnlineGateway` reads `pages()` to know whether the page shown before the loss still exists; `BoardGateway` gains `camera()`.
+- `link.ts` keeps a lost connection lost with `refuse(n)` (a large `n`) and gives it back with `refuse(0)`; the tests wait for the banner to go (15 s, the backoff being at most 10 s).
+- Tasks 4.3, 4.5, 5.1 and 8.1 passed at once (the client loop and the server header, written first under their own failing tests, already gave the behavior); they are kept as guards and their commits say so.
+
 ## Risks / Trade-offs
 
 - [A text being typed when the connection drops is lost at its commit] → accepted: the banner tells why; the session is short-lived.
