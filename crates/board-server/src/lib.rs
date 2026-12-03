@@ -23,7 +23,7 @@ use axum::routing::get;
 use axum::serve::ListenerExt;
 use tokio::sync::{Mutex, mpsc};
 
-pub use config::{Config, EXAMPLE};
+pub use config::{Config, EXAMPLE, OwnerEntry, Provider, Providers};
 use protocol::{Incoming, error};
 use rights::Role;
 use room::{Participant, Room, drawn_key, drawn_seed};
