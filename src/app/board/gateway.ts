@@ -962,6 +962,20 @@ export class BoardGateway {
 		this.board.discard_asset(id)
 	}
 
+	/**
+	 * Sends asset `id` to the server of an online board before it is placed (change
+	 * `online-images`, design D9): `null` when it is shared (or the page is local), otherwise the
+	 * reason of the refusal.
+	 */
+	private async share(id: string): Promise<ImageReason | null> {
+		const sharing = this.sharing
+		if (!sharing) return null
+		const bytes = this.board.asset(id)
+		if (!bytes) return 'unsupported'
+		const answer = await sharing.upload(bytes, id)
+		return answer.ok ? null : serverReason(answer.code)
+	}
+
 	/** Draws the board again, once a picture arrived from the server. */
 	redraw(): void {
 		this.scene.apply(this.board.full_delta())
@@ -1053,6 +1067,11 @@ export class BoardGateway {
 				break
 			}
 			if (taken.fresh) fresh.push(taken.assetId)
+			// A card the server refuses stops the gesture like a file that cannot be read.
+			if ((await this.share(taken.assetId)) !== null) {
+				failed = true
+				break
+			}
 			items.push({ asset: taken.assetId, w: taken.width, h: taken.height })
 		}
 		if (failed) {
@@ -1118,6 +1137,12 @@ export class BoardGateway {
 			if (!(await this.decodes(taken.assetId))) {
 				if (taken.fresh) this.board.discard_asset(taken.assetId)
 				refusals.push({ name: file.name, reason: 'unsupported' })
+				continue
+			}
+			const refused = await this.share(taken.assetId)
+			if (refused) {
+				if (taken.fresh) this.board.discard_asset(taken.assetId)
+				refusals.push({ name: file.name, reason: refused })
 				continue
 			}
 			items.push({ asset: taken.assetId, w: taken.width, h: taken.height })
@@ -3761,5 +3786,25 @@ function invalidCommand(error: unknown): CommandOutcome {
 		changed: [],
 		deleted: [],
 		error: { code: 'invalidCommand', message: `This is not a command: ${message}.`, pointer: '' },
+	}
+}
+
+/** The reason of the refusal code of the server of an online board (change `online-images`). */
+function serverReason(code: string): ImageReason {
+	switch (code) {
+		case 'too-large':
+			return 'tooLarge'
+		case 'unsupported':
+			return 'unsupported'
+		case 'unsafe':
+			return 'unsafe'
+		case 'quota-exceeded':
+			return 'quota'
+		case 'disk-low':
+			return 'disk'
+		case 'forbidden':
+			return 'forbidden'
+		default:
+			return 'unreachable'
 	}
 }

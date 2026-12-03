@@ -55,8 +55,8 @@ Strict TDD (AGENTS.md, Workflow): each "Write the failing test" task is committe
 
 ## 9. The page: e2e sharing (shared server on 7171)
 
-- [ ] 9.1 Write the failing e2e tests in `e2e/online-images.spec.ts`: `An image added to an online document is sent to the server first › An imported PNG appears on the other participant's page`, `› A guest's image appears on the owner's page`, `› An SVG reaches the other page sanitized`, `› A page that is not online sends no image`. Run `npx playwright test e2e/online-images.spec.ts --project=chromium`; expected failure: the second page shows the placeholder (picture not loaded).
-- [ ] 9.2 Implement it: the gateway awaits the upload between `addImageAsset` and `placeImages` for the button, the drop, the paste of pictures and the cards; the redraw after a fetched asset.
+- [x] 9.1 Write the failing e2e tests in `e2e/online-images.spec.ts`: `An image added to an online document is sent to the server first › An imported PNG appears on the other participant's page`, `› A guest's image appears on the owner's page`, `› An SVG reaches the other page sanitized`, `› A page that is not online sends no image`. Run `npx playwright test e2e/online-images.spec.ts --project=chromium`; expected failure: the second page shows the placeholder (picture not loaded).
+- [x] 9.2 Implement it: the gateway awaits the upload between `addImageAsset` and `placeImages` for the button, the drop, the paste of pictures and the cards; the redraw after a fetched asset.
 - [ ] 9.3 Write the failing e2e test `› Importing in an online document is one undo step` (undo and redo on both pages). Run it; expected failure: an assertion on the second page after the redo, or a guard if 9.2 already gives it (say so in the commit).
 - [ ] 9.4 Implement what 9.3 needs.
 - [ ] 9.5 Write the failing e2e tests `The page fetches the pictures of the board from the server › A participant who joins later sees the images`, `› A picture altered on the way is not shown`, `› A picture is fetched once`, `› The images come back after a reconnection` (the last with `installLink` of `e2e/helpers/link.ts`). Run them; expected failure: placeholder or request count.
