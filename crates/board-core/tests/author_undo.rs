@@ -336,3 +336,30 @@ fn page_a_move_or_a_background_of_a_page_another_participant_changed_since_is_sk
     assert_eq!(first.and_then(|p| p.background.as_deref()), Some("#ccffcc"));
     assert!(!e.can_undo());
 }
+
+// ------------------------------------------------------------------ the document level
+
+/// A remote patch marks the own steps it overtakes › A remote setting that leaves the text sizes marks no text size step
+#[test]
+fn marks_no_text_sizes_step_for_a_remote_setting_that_leaves_the_text_sizes() {
+    let mut e = editor(vec![]);
+    seed(&mut e, "ab");
+    let former = e.document().settings.text_sizes;
+    e.handle(board_core::Input::ApplyDocumentStyle {
+        colors: None,
+        text_sizes: Some(board_model::TextSizes {
+            avatar_name: Some(12),
+            ..board_model::TextSizes::default()
+        }),
+        heights: Vec::new(),
+        t: 0.0,
+    });
+    assert_ne!(e.document().settings.text_sizes, former);
+    let mut settings = e.document().settings.clone();
+    assert!(!settings.grid);
+    settings.grid = true;
+    remote(&mut e, vec![PatchOp::Settings { settings }], 1);
+    undo(&mut e);
+    assert_eq!(e.document().settings.text_sizes, former);
+    assert!(e.document().settings.grid, "the grid stays on");
+}
