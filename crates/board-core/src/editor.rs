@@ -1016,6 +1016,16 @@ impl Editor {
             Gesture::Resizing(r) => (r.guides.clone(), r.size_guides.clone()),
             _ => (Vec::new(), Vec::new()),
         };
+        // The patch of what the history applied during this input (change `shape-patches`,
+        // design D3), read from the document as it is now.
+        let applied = self.history.drain_outbox();
+        let ops = crate::patch::build(&self.doc, &applied);
+        let patch = (!ops.is_empty()).then(|| board_model::Patch {
+            v: board_model::PATCH_VERSION,
+            author: None,
+            base: 0,
+            ops,
+        });
         Delta {
             reset,
             modified: self.modified(),
@@ -1070,7 +1080,7 @@ impl Editor {
             text_sizes: self.doc.settings.text_sizes,
             command: self.command_outcome.take(),
             fit: self.take_fit(),
-            patch: None,
+            patch,
         }
     }
 

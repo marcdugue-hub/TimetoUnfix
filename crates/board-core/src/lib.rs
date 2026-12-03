@@ -25,6 +25,7 @@ pub mod legend;
 pub mod markdown;
 pub mod membership;
 pub mod pages;
+pub mod patch;
 pub mod placement;
 pub mod resize;
 pub mod richtext;

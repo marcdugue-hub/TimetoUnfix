@@ -13,8 +13,8 @@ Working rules for this change:
 
 ## 2. Wire format (requirement "A patch has a versioned wire format")
 
-- [ ] 2.1 Write the failing test `A patch has a versioned wire format › A patch written and read back is the same patch` (a hand-built patch holding one operation of each variant, written with `serde_json` and read back; asserts equality, `"v":1`, every `op` tag of D2; plus the session part: creating a Post-it, grouping, creating a page and setting the document colours gives a non-empty patch) (`bash scripts/cargo.sh test -p board-core --test shape_patches versioned`, expected failure: the session's delta has no patch, `assert!(patch.is_some())` fails)
-- [ ] 2.2 Implement the `History` outbox (`record`, `record_on`, `record_unpaged`, `undo`, `redo`, `amend_last`, `clear`) and `patch::build` for `Create`, `Delete`, `Modify`, `Reorder`, `Groups`, `PageShape` and the page operations, reading the current document (design D3), and fill `Delta.patch` at the end of `take_delta`; verify 2.1 passes and `npm run test:core` stays green
+- [x] 2.1 Write the failing test `A patch has a versioned wire format › A patch written and read back is the same patch` (a hand-built patch holding one operation of each variant, written with `serde_json` and read back; asserts equality, `"v":1`, every `op` tag of D2; plus the session part: creating a Post-it, grouping, creating a page and setting the document colours gives a non-empty patch) (`bash scripts/cargo.sh test -p board-core --test shape_patches versioned`, expected failure: the session's delta has no patch, `assert!(patch.is_some())` fails)
+- [x] 2.2 Implement the `History` outbox (`record`, `record_on`, `record_unpaged`, `undo`, `redo`, `amend_last`, `clear`) and `patch::build` for `Create`, `Delete`, `Modify`, `Reorder`, `Groups`, `PageShape` and the page operations, reading the current document (design D3), and fill `Delta.patch` at the end of `take_delta`; verify 2.1 passes and `npm run test:core` stays green
 
 ## 3. Patch of a step (requirement "A recorded step gives a patch")
 

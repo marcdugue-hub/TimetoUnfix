@@ -344,6 +344,16 @@ struct Stamped {
     page: Option<PageId>,
 }
 
+/// One operation the history applied, in the direction it was applied, with the page of its entry
+/// (the current page for an entry that belongs to none): what a patch is built from (change
+/// `shape-patches`, design D3).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Applied {
+    pub op: Op,
+    pub forward: bool,
+    pub page: Option<PageId>,
+}
+
 #[derive(Debug, Default)]
 pub struct History {
     undos: Vec<Stamped>,
@@ -358,6 +368,8 @@ pub struct History {
     /// `presentation-sequence`).
     recorded: u64,
     travels: u64,
+    /// What the history applied since the last drain, in order (design D3).
+    outbox: Vec<Applied>,
 }
 
 impl History {
@@ -412,9 +424,31 @@ impl History {
         if self.saved > self.undos.len() {
             self.saved = usize::MAX;
         }
+        self.send(&entry, true, page.clone());
         self.undos.push(Stamped { entry, page });
         self.redos.clear();
         self.recorded += 1;
+    }
+
+    /// Adds the operations of an entry applied in one direction to the outbox (design D3): in the
+    /// order they were applied, backward in reverse.
+    fn send(&mut self, entry: &Entry, forward: bool, page: Option<PageId>) {
+        let page = page.or_else(|| self.page.clone());
+        let ops: Vec<&Op> = if forward {
+            entry.ops.iter().collect()
+        } else {
+            entry.ops.iter().rev().collect()
+        };
+        self.outbox.extend(ops.into_iter().map(|op| Applied {
+            op: op.clone(),
+            forward,
+            page: page.clone(),
+        }));
+    }
+
+    /// Takes what the history applied since the last drain (design D3).
+    pub fn drain_outbox(&mut self) -> Vec<Applied> {
+        std::mem::take(&mut self.outbox)
     }
 
     /// Adds the change of the sequence of the slides that an input made beside the entry it
@@ -425,6 +459,12 @@ impl History {
         let Some(last) = self.undos.last_mut() else {
             return;
         };
+        let page = last.page.clone().or_else(|| self.page.clone());
+        self.outbox.push(Applied {
+            op: op.clone(),
+            forward: true,
+            page,
+        });
         if let Op::Slides { after: new, .. } = &op
             && let Some(Op::Slides { after, .. }) = last
                 .entry
@@ -458,6 +498,7 @@ impl History {
     pub fn undo(&mut self, doc: &mut Document) -> Option<Vec<ShapeId>> {
         let stamped = self.undos.pop()?;
         let ids = stamped.entry.apply(doc, false);
+        self.send(&stamped.entry, false, stamped.page.clone());
         self.redos.push(stamped);
         self.travels += 1;
         Some(ids)
@@ -466,6 +507,7 @@ impl History {
     pub fn redo(&mut self, doc: &mut Document) -> Option<Vec<ShapeId>> {
         let stamped = self.redos.pop()?;
         let ids = stamped.entry.apply(doc, true);
+        self.send(&stamped.entry, true, stamped.page.clone());
         self.undos.push(stamped);
         self.travels += 1;
         Some(ids)
@@ -520,6 +562,7 @@ impl History {
     pub fn clear(&mut self) {
         self.undos.clear();
         self.redos.clear();
+        self.outbox.clear();
         // A seed and an open start a fresh session, which equals a just-opened file.
         self.saved = 0;
     }
