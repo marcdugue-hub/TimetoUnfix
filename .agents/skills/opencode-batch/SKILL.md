@@ -44,6 +44,14 @@ folder; they read `scripts/env.sh` (paths and defaults, overridable by environme
   nothing broken, and tell the owner. If the first changes already go badly, stop the experiment.
 - Never weaken, skip or delete a test to get to green. Never regenerate parity fixtures to make a
   failing test pass (only the scenarios a spec change legitimately alters, explained in the commit).
+- **Small coordinator context** (decision of the owner, 2026-12-03): the coordinator only launches
+  agents, reads their short verdicts and makes the judgment calls (accept a flag, stop the batch,
+  answer the owner). Everything that produces long output is delegated to a subagent (`Agent`,
+  `general-purpose`, `model: "opus"`, `run_in_background: true`): the review gate (`review-gate.sh`),
+  the Red replay (`red-check.sh`), the local gate (`gate.sh`), the push, the PR and `finish.sh`.
+  Every agent prompt asks for a final report of at most about 15 lines (verdict, numbers, flags for
+  the owner). Never print whole logs, gate files or diffs into the coordinator's context: read them
+  through a subagent, or with a targeted grep of a few lines at most.
 
 ## Resuming in a fresh session (read this first)
 
@@ -101,6 +109,14 @@ All commands from the skill folder (`$S` = `.agents/skills/opencode-batch/script
    Log, tick, comment.
 4. **Archive**: same with `step-prompt.sh <name> archive <n>` (background, about 10 min). Check that
    `openspec/changes/` has no `<name>` left and `openspec/specs/` has the new requirements.
+   **Review and merge are delegated** (small coordinator context): one subagent, or two ("review"
+   after apply: `review-gate.sh` and `red-check.sh`; "gate and merge" after archive: `gate.sh` or
+   `wait-ci.sh`, push, PR, `finish.sh`). Its prompt sets the batch environment
+   (`source ~/.cache/ttufx-batch/online.env`, `EPIC=$(epic_of <n>)`, `REPO_ROOT=$W` for `finish.sh`),
+   applies the rules of the review gate section below, and tells it to **stop without merging** if
+   anything is red or doubtful, saying why in its report (at most about 15 lines). You decide on that
+   report. The rules stay: strict TDD, two attempts per step, never merge a red gate. Steps 5 to 7
+   below describe what that subagent runs.
 5. Push and PR (you, from the worktree): `git push -u origin change/<name>` then
    `gh pr create --base main --milestone "$MILESTONE" --title "<conventional title>" --body "Closes #<n>. Part of the batch (epic #$EPIC). ... Written by a Claude subagent ($AGENT_LABEL), reviewed by the coordinator.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"`.
 6. `$S/wait-ci.sh change/<name>` (background): waits, retries the failed jobs once. `CI GREEN` or stop.
