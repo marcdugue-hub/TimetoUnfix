@@ -394,3 +394,54 @@ fn sweep_a_selection_of_locked_elements_gives_no_step_to_any_command() {
     assert_eq!(e.document().shapes, shapes, "a record changed after Delete");
     assert_eq!(e.undo_count(), steps, "a step was recorded after Delete");
 }
+
+// ------------------------------------------------------------------ copies
+
+/// Copies of a locked element are unlocked › A duplicate of a locked Post-it is unlocked
+#[test]
+fn copies_a_duplicate_of_a_locked_post_it_is_unlocked() {
+    let mut e = free_editor(vec![locked(shape(
+        "P",
+        "postIt",
+        None,
+        (0.0, 0.0, 200.0, 200.0),
+    ))]);
+    click(&mut e, 100.0, 100.0);
+    key(&mut e, "d", accel());
+    let copy = sel(&e);
+    assert_eq!(copy.len(), 1, "the copy is selected");
+    assert_ne!(copy[0], "P");
+    assert!(!is_locked(&e, &copy[0]), "the copy is unlocked");
+    assert!(is_locked(&e, "P"), "the original is locked");
+    assert_eq!(pos(&e, "P"), (0.0, 0.0), "the original is at its place");
+}
+
+/// Copies of a locked element are unlocked › A cut leaves the locked element in place
+#[test]
+fn copies_a_cut_leaves_the_locked_element_in_place() {
+    let mut e = free_editor(vec![
+        locked(shape("P", "postIt", None, (0.0, 0.0, 200.0, 200.0))),
+        shape("Q", "postIt", None, (400.0, 0.0, 200.0, 200.0)),
+    ]);
+    click(&mut e, 100.0, 100.0);
+    shift_click(&mut e, 500.0, 100.0);
+    let fragment = e.copy_fragment().expect("a fragment");
+    e.handle(Input::DeleteSelection { t: 0.0 });
+    assert_eq!(ids(&e), ["P"], "the locked Post-it stays");
+    e.handle(Input::Paste {
+        fragment,
+        x: 300.0,
+        y: 600.0,
+        t: 0.0,
+    });
+    assert_eq!(
+        pos(&e, "P"),
+        (0.0, 0.0),
+        "the locked Post-it is at its place"
+    );
+    let pasted = sel(&e);
+    assert_eq!(pasted.len(), 2, "the copies of both are pasted");
+    for id in &pasted {
+        assert!(!is_locked(&e, id), "the pasted {id} is unlocked");
+    }
+}
