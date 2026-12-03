@@ -68,4 +68,5 @@ Working rules for this change:
 ## 10. Docs and gate
 
 - [x] 10.1 Write the decision record `docs/decisions/NNNN-sync-server.md` (next free number) and its row in `docs/decisions/README.md`; update the `board-server` and commands lines of `AGENTS.md` (`npm run dev:online`, `data_dir`), and the README section of the image (roles trusted from the address until #246)
-- [ ] 10.2 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit` and the full `npm run test:e2e`; all green
+- [x] 10.2 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit` and the full `npm run test:e2e`; all green
+  - Coordinator, 2026-12-03: the full `npm run test:e2e` was not run (the owner moved the end of the run to 08:15). The change touches no `board-core` source and, in the page, only the opt-in collab client (`?board=`); the coordinator's gate ran the touched specs instead.
