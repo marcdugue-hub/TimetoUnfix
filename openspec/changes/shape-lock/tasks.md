@@ -72,5 +72,5 @@ Working rules for this change:
 
 ## 10. Closing
 
-- [ ] 10.1 Write the decision record `docs/decisions/NNNN-shape-lock.md` (next free number) with design D1–D7 and the open choice of D6, and add its row to `docs/decisions/README.md`
+- [x] 10.1 Write the decision record `docs/decisions/NNNN-shape-lock.md` (next free number) with design D1–D7 and the open choice of D6, and add its row to `docs/decisions/README.md`
 - [ ] 10.2 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, the full `npm run test:e2e` and `npm run test:desktop`; all green

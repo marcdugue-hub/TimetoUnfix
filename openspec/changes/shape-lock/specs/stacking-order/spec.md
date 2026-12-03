@@ -2,7 +2,7 @@
 
 ### Requirement: The selection has a context menu with the four commands
 
-The system SHALL open a context menu of the page, drawn by the page and not by the shell, with four items in this order, each showing its label and its shortcut: **Bring to front** `]`, **Bring forward** `Alt+]`, **Send backward** `Alt+[`, **Send to back** `[`, the shortcuts written the same on every system. After these four items the menu SHALL hold a fifth item, the lock command of `shape-lock`, which reads **Lock** when the selection holds an unlocked element and **Unlock** when every selected element is locked, shows the shortcut `Cmd+Shift+L` on macOS and `Ctrl+Shift+L` on another system, and is always enabled. The menu SHALL open:
+The system SHALL open a context menu of the page, drawn by the page and not by the shell, with four items in this order, each showing its label and its shortcut: **Bring to front** `]`, **Bring forward** `Alt+]`, **Send backward** `Alt+[`, **Send to back** `[`, the shortcuts written the same on every system. After these four items the menu SHALL hold a fifth item, the lock command of `shape-lock`, which reads **Lock** when the selection holds an unlocked element and **Unlock** when every selected element is locked, shows the shortcut written `Shift+Cmd+L` on macOS and `Shift+Ctrl+L` on another system (the order of the Help table, as for Export and Redo), and is always enabled. The menu SHALL open:
 
 - on a right click (the secondary button, or a two-finger tap) on a shape that the selection holds, directly or through a selected group, with the selection unchanged;
 - on a right click on a shape that the selection does not hold, which first selects what a click there would select, as one click does, and then opens the menu;

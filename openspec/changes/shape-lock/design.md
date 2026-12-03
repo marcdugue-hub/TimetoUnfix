@@ -75,7 +75,17 @@ Paste, duplicate and Alt-drag build new records from the copied ones: the copy c
 - A locked element stays in place when its Base or container moves, and the moved container may no longer hold it (its parent is recomputed by the next drop of something else, not forced).
 - Undo and redo ignore the lock: undoing back past the lock step unlocks first (the order of the history), and an own step recorded before another participant's lock is skipped by `author-undo` since the lock's `put` overtook it.
 - Copies are unlocked. Page deletion and page duplication are page-level and are not stopped by locked elements on the page; a duplicated page keeps the locks.
-- The decision record is written during apply with the next free number.
+- The decision record is written during apply with the next free number (0106).
+
+### D8. Choices made during apply (nobody could be asked)
+
+- **The written keys**: the Help row and the menu item write the shortcut `Shift+Cmd+L` on macOS and `Shift+Ctrl+L` elsewhere, the order of the one table of the Help dialog (Shift, Alt, the accelerator, the key), as Redo and Export already are (their spec says Cmd+Shift+X, their row shows Shift+Cmd+X). The delta specs `help-dialog` and `stacking-order` name the written form; the keys pressed are the same.
+- **The Help row lands with the binding**: the table test of the key handler (`shortcuts.test.ts`) demands one Help row per binding, so the row `lock` and its label were written with the binding of 2.4, after the failing Vitest test of the row (task 8.1 moved before 2.4).
+- **Filters and guard**: the filters of layer 1 cover the move set (drag, arrow keys, members carried), the handles (resize, rotation), the text open (double press, Enter, typing, the edit command, a frame name), Delete and the delete half of a cut, and Arrange. The style, composition and group inputs reach the guard of layer 2 instead of a filter each: their Modify of a locked element is taken back and dropped before the step is recorded, which the sweep test proves; a step that deletes or reorders a locked element, or that regroups while a Modify of a locked element was dropped, is taken back whole. A side effect: while the corner radius slider previews, a locked free shape of a mixed selection follows the preview until the release, where the guard takes it back.
+- **Steps that bypass the guard**: undo, redo, remote patches, `record_command` (D6), the page commands (`editor_pages.rs`, D7) and the document-wide steps of the document colours and the text sizes of the document (`editor_document_colors.rs`, `editor_document_style.rs`): they settle a reference or a family size on every element, derived data the lock does not freeze.
+- **Module**: `lock.rs` is a submodule of the editor (`crate::editor::lock`), like the other `editor_*.rs` files, so that it reaches the session; `LockState` is exported from the crate root.
+- **The menu item** is built by `lockMenuItem` beside `stackMenuItems` (which keeps its four items and its unit tests); the page concatenates them.
+- **A locked connector attached to a deleted shape** is deleted with it (the connectors attached to a deleted shape go with it in `delete_shapes`, which the filter of Delete does not change). Left as it is; to revisit with the owner if it matters.
 
 ## Risks / Trade-offs
 

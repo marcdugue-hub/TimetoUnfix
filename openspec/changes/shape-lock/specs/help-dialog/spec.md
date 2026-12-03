@@ -56,4 +56,4 @@ group SHALL come from the same table as the keys that the presentation applies.
 
 #### Scenario: The Selection group lists the lock shortcut
 - **WHEN** the Help dialog is open on the Shortcuts tab in English
-- **THEN** the Selection group holds the row lock or unlock between ungroup and delete, showing "Cmd+Shift+L" on macOS and "Ctrl+Shift+L" on another system
+- **THEN** the Selection group holds the row lock or unlock between ungroup and delete, showing "Shift+Cmd+L" on macOS and "Shift+Ctrl+L" on another system
