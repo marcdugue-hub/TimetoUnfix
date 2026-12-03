@@ -278,3 +278,72 @@ async fn the_sign_in_checks_the_answer_of_the_provider_a_return_address_of_anoth
         assert!(signed.session().is_some(), "the sign-in succeeds ({back})");
     }
 }
+
+/// State-changing requests are protected against cross-site requests › A sign out without the token is refused
+#[tokio::test]
+async fn state_changing_requests_are_protected_against_cross_site_requests_a_sign_out_without_the_token_is_refused()
+ {
+    let (fake, config, addr) = signed_in_server().await;
+    let origin = origin(&config);
+    let cookie = sign_in(addr, &fake, "ada@example.test", "google").await;
+    let answer = post(addr, "/auth/sign-out", &cookie, "", &origin, "").await;
+    assert_eq!(answer.status, 403);
+    assert_eq!(answer.json()["code"], "forbidden");
+    let (_socket, welcome) = owner_join(addr, "a", &cookie, &origin).await;
+    assert_eq!(welcome["role"], "owner", "{welcome}");
+}
+
+/// State-changing requests are protected against cross-site requests › A change of name from another origin is refused
+#[tokio::test]
+async fn state_changing_requests_are_protected_against_cross_site_requests_a_change_of_name_from_another_origin_is_refused()
+ {
+    let (fake, _config, addr) = signed_in_server().await;
+    let identity = Identity {
+        name: "Ada Lovelace".to_owned(),
+        ..Identity::of("ada@example.test")
+    };
+    let cookie = sign_in_as(addr, &fake, "google", "/", &identity)
+        .await
+        .cookie();
+    let session = session_of(addr, &cookie).await;
+    let csrf = session["csrf"].as_str().expect("a CSRF token").to_owned();
+    let answer = post(
+        addr,
+        "/auth/name",
+        &cookie,
+        &csrf,
+        "http://evil.example",
+        r#"{"name":"Mallory"}"#,
+    )
+    .await;
+    assert_eq!(answer.status, 403);
+    assert_eq!(answer.json()["code"], "forbidden");
+    assert_eq!(session_of(addr, &cookie).await["name"], "Ada Lovelace");
+}
+
+/// An owner signs out › The cookie of an ended session no longer works
+#[tokio::test]
+async fn an_owner_signs_out_the_cookie_of_an_ended_session_no_longer_works() {
+    let (fake, config, addr) = signed_in_server().await;
+    let origin = origin(&config);
+    let cookie = sign_in(addr, &fake, "ada@example.test", "google").await;
+    let csrf = session_of(addr, &cookie).await["csrf"]
+        .as_str()
+        .expect("a CSRF token")
+        .to_owned();
+    let answer = post(addr, "/auth/sign-out", &cookie, &csrf, &origin, "").await;
+    assert!(matches!(answer.status, 200 | 204), "{}", answer.status);
+    let cleared = set_cookies(&answer);
+    assert!(
+        cleared
+            .iter()
+            .any(|c| c.starts_with("__Host-ttufx_session=;") && c.contains("Max-Age=0")),
+        "{cleared:?}"
+    );
+    let (_socket, first) = owner_join(addr, "a", &cookie, &origin).await;
+    assert_eq!(
+        first,
+        serde_json::json!({ "t": "error", "code": "sign-in-required" })
+    );
+    assert_eq!(session_of(addr, &cookie).await["signedIn"], false);
+}

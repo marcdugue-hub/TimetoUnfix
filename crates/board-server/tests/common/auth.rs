@@ -227,3 +227,41 @@ pub fn count(config: &Config, query: &str) -> i64 {
     conn.query_row(query, [], |row| row.get(0))
         .unwrap_or_else(|e| panic!("{query}: {e}"))
 }
+
+/// The answer of `GET /auth/session` for a browser holding `cookie` (none when empty).
+pub async fn session_of(addr: SocketAddr, cookie: &str) -> serde_json::Value {
+    let headers: Vec<(&str, &str)> = if cookie.is_empty() {
+        Vec::new()
+    } else {
+        vec![("Cookie", cookie)]
+    };
+    let answer = http(addr, "GET", "/auth/session", &headers, &[]).await;
+    assert_eq!(
+        answer.status,
+        200,
+        "{:?}",
+        String::from_utf8_lossy(&answer.body)
+    );
+    answer.json()
+}
+
+/// A `POST` of `path` with `cookie`, the CSRF token `csrf` (none when empty), `origin` and the
+/// JSON `body`.
+pub async fn post(
+    addr: SocketAddr,
+    path: &str,
+    cookie: &str,
+    csrf: &str,
+    origin: &str,
+    body: &str,
+) -> Answer {
+    let mut headers = vec![
+        ("Cookie", cookie),
+        ("Origin", origin),
+        ("Content-Type", "application/json"),
+    ];
+    if !csrf.is_empty() {
+        headers.push(("X-CSRF-Token", csrf));
+    }
+    http(addr, "POST", path, &headers, body.as_bytes()).await
+}
