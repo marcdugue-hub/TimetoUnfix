@@ -3282,6 +3282,11 @@ export class BoardGateway {
 		return structuredClone(this.patchLog)
 	}
 
+	/** Applies a remote patch numbered `seq` as a recorded input (design D6, D8). */
+	applyPatch(patch: Patch, seq: number): void {
+		this.send({ type: 'remotePatch', patch, seq, t: performance.now() })
+	}
+
 	replay(log: Input[]): void {
 		for (const input of log) this.send(input, false)
 	}

@@ -161,7 +161,7 @@ export function exposeE2E(
 		eventLog: () => c.eventLog(),
 		clearLog: () => c.clearLog(),
 		patches: () => c.patches(),
-		applyPatch: () => {},
+		applyPatch: (patch, seq) => c.applyPatch(patch, seq),
 		replay: (log) => c.replay(log),
 		perf: { start: () => c.startPerf(), stop: () => c.stopPerf() },
 		pages: () => ({

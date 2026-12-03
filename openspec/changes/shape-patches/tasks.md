@@ -9,7 +9,7 @@ Working rules for this change:
 
 ## 1. Skeleton (no behavior)
 
-- [ ] 1.1 Add `crates/board-model/src/patch.rs` with `Patch`, `PatchOp` (every variant of design D2), `DocumentState` for `properties`, `PATCH_VERSION = 1`, serde attributes of D2 and `tsify` under `ts`; add `patch: Option<Patch>` to `Delta` (always `None`), `Input::RemotePatch { patch, seq, t }` (a no-op arm), and the hook functions `patches()` (returns `[]`) and `applyPatch(patch, seq)` (sends the input) through `BoardGateway`; verify `npm run build:core`, `npm run typecheck`, `npm run test:core` and `npm run test:unit` pass unchanged
+- [x] 1.1 Add `crates/board-model/src/patch.rs` with `Patch`, `PatchOp` (every variant of design D2), `DocumentState` for `properties`, `PATCH_VERSION = 1`, serde attributes of D2 and `tsify` under `ts`; add `patch: Option<Patch>` to `Delta` (always `None`), `Input::RemotePatch { patch, seq, t }` (a no-op arm), and the hook functions `patches()` (returns `[]`) and `applyPatch(patch, seq)` (sends the input) through `BoardGateway`; verify `npm run build:core`, `npm run typecheck`, `npm run test:core` and `npm run test:unit` pass unchanged
 
 ## 2. Wire format (requirement "A patch has a versioned wire format")
 
@@ -29,8 +29,8 @@ Working rules for this change:
 
 - [x] 4.1 Write the failing native tests `A remote patch applies without history › A remote change of a parked page is drawn when the page is entered`, `› A remote patch applies no rule`, `› A remote delete leaves the selection` and `› The next own patch carries the base version`, and `A patch has a versioned wire format › A patch of another version is ignored` (applies a version 2 patch that puts a Post-it, asserts the board unchanged and no patch, then the same `put` at version 1 as the control that proves the input is wired, asserted applied; `bash scripts/cargo.sh test -p board-core --test shape_patches remote_patch`, expected failure: the board is unchanged after the remote patch)
 - [x] 4.2 Implement `patch::apply_op` on `Document` (shape, group, page and document operations of design D6, page-addressed) and the editor arm of `Input::RemotePatch` (version check, base version, dirty and order, selection, `take_delta`); verify the command passes
-- [ ] 4.3 Write the e2e test `A remote patch applies without history › A remote move is drawn on the other page` (two pages, real drag on the first, `applyPatch` on the second, read the drawn position of the Post-it on the second and its undo button disabled; expected failure: the Post-it is drawn at its old position)
-- [ ] 4.4 Implement what remains for it (hook wiring, gateway apply of the delta); verify the e2e test passes
+- [x] 4.3 Write the e2e test `A remote patch applies without history › A remote move is drawn on the other page` (two pages, real drag on the first, `applyPatch` on the second, read the drawn position of the Post-it on the second and its undo button disabled; expected failure: the Post-it is drawn at its old position)
+- [x] 4.4 Implement what remains for it (hook wiring, gateway apply of the delta); verify the e2e test passes
 
 ## 5. Remote change during a gesture (requirement "A remote change of a shape under a gesture waits for its end")
 
