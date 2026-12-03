@@ -435,7 +435,8 @@ test.describe('Selecting one team stamp shows its toolbar', () => {
 		const ids = await teamToolbar(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids).toEqual(KINDS.map((k) => `team-type-${k}`))
+		// The four types, then the Lock button that ends every bar (change lock-button-placement).
+		expect(ids).toEqual([...KINDS.map((k) => `team-type-${k}`), 'lock-button'])
 		expect(await selectedIds(page)).toEqual(['T'])
 		await expectAbove(page, 'T')
 	})
@@ -493,8 +494,9 @@ test.describe('Selecting one team stamp shows its toolbar', () => {
 	test('The team toolbar has no visible text', async ({ page }) => {
 		await click(page, { x: 628, y: 414 })
 		const buttons = teamToolbar(page).locator('button')
-		await expect(buttons).toHaveCount(4)
-		for (let i = 0; i < 4; i++) {
+		// The four types and the Lock button (change lock-button-placement).
+		await expect(buttons).toHaveCount(5)
+		for (let i = 0; i < 5; i++) {
 			const button = buttons.nth(i)
 			const label = (await button.getAttribute('aria-label'))?.trim()
 			expect(label).not.toBe('')

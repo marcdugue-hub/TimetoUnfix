@@ -242,14 +242,14 @@ test.describe('The shape toolbar holds the lock button', () => {
 			shapes: [{ id: 'C', kind: 'crewPlatform', x: 300, y: 300, w: 452, h: 44 }],
 		})
 		await click(page, { x: 400, y: 322 })
-		const lock = page.getByTestId('shape-toolbar-lock')
+		const lock = page.getByTestId('lock-button')
 		await expect(lock).toHaveAccessibleName('Lock')
 		await lock.click()
 		await expect.poll(() => isLocked(page, 'C')).toBe(true)
 		expect(await selectedIds(page)).toEqual(['C'])
 		await expect(padlock(page, 'C')).toBeVisible()
 		await expect(lock).toHaveAccessibleName('Unlock')
-		expect(await shapeToolbarButtons(page)).toEqual(['shape-toolbar-lock'])
+		expect(await shapeToolbarButtons(page)).toEqual(['lock-button'])
 	})
 
 	test('The unlock button gives the whole toolbar back', async ({ page }) => {
@@ -258,9 +258,9 @@ test.describe('The shape toolbar holds the lock button', () => {
 		})
 		await click(page, { x: 400, y: 256 })
 		expect(await selectedIds(page)).toEqual(['T'])
-		const lock = page.getByTestId('shape-toolbar-lock')
+		const lock = page.getByTestId('lock-button')
 		await expect(lock).toHaveAccessibleName('Unlock')
-		expect(await shapeToolbarButtons(page)).toEqual(['shape-toolbar-lock'])
+		expect(await shapeToolbarButtons(page)).toEqual(['lock-button'])
 		await lock.click()
 		await expect.poll(() => isLocked(page, 'T')).toBe(false)
 		await expect(lock).toHaveAccessibleName('Lock')
@@ -275,7 +275,7 @@ test.describe('The shape toolbar holds the lock button', () => {
 			'text-size-minus',
 			'text-size-plus',
 			'text-size-auto',
-			'shape-toolbar-lock',
+			'lock-button',
 		])
 	})
 })
@@ -457,7 +457,7 @@ test.describe('The lock is named in both languages', () => {
 			shapes: [{ id: 'C', kind: 'crewPlatform', x: 300, y: 300, w: 452, h: 44 }],
 		})
 		await click(page, { x: 400, y: 322 })
-		const lock = page.getByTestId('shape-toolbar-lock')
+		const lock = page.getByTestId('lock-button')
 		await expect(lock).toHaveAccessibleName('Lock')
 		await lock.click()
 		await expect(lock).toHaveAccessibleName('Unlock')

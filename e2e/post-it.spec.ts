@@ -634,6 +634,8 @@ test.describe('Selecting one Post-it shows its text toolbar', () => {
 			'text-size-minus',
 			'text-size-plus',
 			'text-size-auto',
+			// The Lock button ends every formatting bar (change lock-button-placement).
+			'lock-button',
 		])
 		expect(await selectedIds(page)).toEqual(['P'])
 		await expectAbove(page, 'P')
@@ -676,9 +678,10 @@ test.describe('Selecting one Post-it shows its text toolbar', () => {
 		await click(page, { x: 400, y: 400 })
 		await expect(textToolbar(page)).toBeVisible()
 		const buttons = textToolbar(page).locator('button')
-		// Color, font and text color, then minus, plus and Auto of the text size control.
-		await expect(buttons).toHaveCount(6)
-		for (let i = 0; i < 6; i++) {
+		// Color, font and text color, then minus, plus and Auto of the text size control, then Lock
+		// (change lock-button-placement).
+		await expect(buttons).toHaveCount(7)
+		for (let i = 0; i < 7; i++) {
 			const button = buttons.nth(i)
 			expect(((await button.getAttribute('aria-label')) ?? '').trim()).not.toBe('')
 			expect(((await button.innerText()) ?? '').trim()).toBe('')

@@ -884,6 +884,8 @@ test.describe('Selecting one avatar shows its toolbar', () => {
 		'text-size-minus',
 		'text-size-plus',
 		'text-size-auto',
+		// The lock button ends every formatting bar (change lock-button-placement).
+		'lock-button',
 	]
 
 	test('The toolbar appears on selection', async ({ page }) => {
@@ -945,8 +947,9 @@ test.describe('Selecting one avatar shows its toolbar', () => {
 	test('The toolbar has no visible text', async ({ page }) => {
 		await makeAvatar(page)
 		const buttons = toolbar(page).locator('button')
-		// Face, Role, Name, Delete, font, text color, then minus, plus and Auto (change text-size).
-		await expect(buttons).toHaveCount(9)
+		// Face, Role, Name, Delete, font, text color, then minus, plus and Auto (change text-size),
+		// then Lock (change lock-button-placement).
+		await expect(buttons).toHaveCount(10)
 		const named = await buttons.evaluateAll((nodes) =>
 			nodes.map((n) => [n.getAttribute('aria-label'), n.textContent?.trim()]),
 		)
@@ -1457,6 +1460,7 @@ test.describe('The avatar controls and the face names are translated', () => {
 			'Réduire la taille du texte',
 			'Augmenter la taille du texte',
 			'Taille automatique',
+			'Verrouiller',
 		])
 		await chooseLanguage(page, 'en')
 		expect(await labels(page)).toEqual([
@@ -1469,6 +1473,7 @@ test.describe('The avatar controls and the face names are translated', () => {
 			'Decrease text size',
 			'Increase text size',
 			'Automatic size',
+			'Lock',
 		])
 		expect(await selectedIds(page)).toHaveLength(1)
 		await page.context().close()

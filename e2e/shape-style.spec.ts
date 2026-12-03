@@ -96,6 +96,8 @@ test.describe('Selecting free shapes shows the shape style bar', () => {
 			'shape-thickness',
 			'shape-dash',
 			'shape-radius',
+			// The Lock button ends every formatting bar (change lock-button-placement).
+			'lock-button',
 		])
 		expect(await selectedIds(page)).toEqual(['R'])
 		const anchor = await screenBox(page, 'R')
@@ -261,7 +263,8 @@ test.describe('Selecting free shapes shows the shape style bar', () => {
 		await expect(styleBar(page)).toBeVisible()
 		const all = styleBar(page).locator('button, input')
 		const n = await all.count()
-		expect(n).toBe(6)
+		// Six controls and the Lock button (change lock-button-placement).
+		expect(n).toBe(7)
 		for (let i = 0; i < n; i++) {
 			const control = all.nth(i)
 			const label = ((await control.getAttribute('aria-label')) ?? '').trim()
@@ -291,7 +294,8 @@ test.describe('Selecting free shapes shows the shape style bar', () => {
 		await drag(page, at, { x: at.x, y: at.y - 30 })
 		expect(await selectedIds(page)).toEqual(['R'])
 		await expect(styleBar(page).getByTestId('reset-text-box')).toHaveCount(1)
-		expect((await controls(page)).at(-1)).toBe('reset-text-box')
+		// The reset button comes last but for the Lock button (change lock-button-placement).
+		expect((await controls(page)).slice(-2)).toEqual(['reset-text-box', 'lock-button'])
 	})
 })
 

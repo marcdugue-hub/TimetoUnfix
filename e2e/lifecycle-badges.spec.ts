@@ -602,7 +602,13 @@ test.describe('Selecting one badge shows its toolbar', () => {
 		const ids = await badgeToolbar(page)
 			.locator('button, input')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids).toEqual(['badge-number-minus', 'badge-number-input', 'badge-number-plus'])
+		// The Lock button ends every bar (change lock-button-placement).
+		expect(ids).toEqual([
+			'badge-number-minus',
+			'badge-number-input',
+			'badge-number-plus',
+			'lock-button',
+		])
 		await expect(badgeControls(page).input).toHaveValue('1')
 		expect(await selectedIds(page)).toEqual(['S'])
 		await expectAbove(page, 'S')
