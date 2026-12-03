@@ -666,3 +666,121 @@ fn under_a_gesture_a_remote_change_of_the_text_being_edited_waits_for_the_end_of
     assert_eq!(get(&e, "P").fill.as_deref(), Some("#ff0000"));
     assert!(!e.can_undo());
 }
+
+// ------------------------------------------------------------------ undo and redo
+
+/// Creates a Post-it from the palette at a screen point and closes its editor; returns its id.
+fn create_note(e: &mut Editor, x: f64, y: f64) -> String {
+    create(e, "postIt", x, y);
+    e.handle(Input::CommitText {
+        text: String::new(),
+        min_height: 0.0,
+        t: 0.0,
+    });
+    ids(e).last().cloned().expect("the new Post-it")
+}
+
+/// Undo and redo give a patch › Undo of a creation gives a delete
+#[test]
+fn undo_patch_undo_of_a_creation_gives_a_delete() {
+    let mut e = editor(vec![]);
+    seed(&mut e, "ab");
+    let id = create_note(&mut e, 400.0, 400.0);
+    let patch = patch_of(&undo(&mut e), "undo");
+    assert_eq!(
+        patch.ops,
+        vec![PatchOp::Delete {
+            page: page_id("page-0"),
+            id: ShapeId::new(&id),
+        }]
+    );
+}
+
+/// Undo and redo give a patch › Redo of a creation puts the shape back at its place
+#[test]
+fn undo_patch_redo_of_a_creation_puts_the_shape_back_at_its_place() {
+    let mut e = editor(vec![
+        shape("P", "postIt", None, (100.0, 100.0, 200.0, 200.0)),
+        shape("Q", "postIt", None, (400.0, 100.0, 200.0, 200.0)),
+    ]);
+    seed(&mut e, "ab");
+    let id = create_note(&mut e, 300.0, 200.0);
+    undo(&mut e);
+    let patch = patch_of(&redo(&mut e), "redo");
+    assert_eq!(puts(&patch), vec![(id, Some(2))], "{patch:?}");
+    assert_eq!(patch.ops.len(), 1);
+}
+
+/// Undo and redo give a patch › Undo of a step of another page names that page
+#[test]
+fn undo_patch_undo_of_a_step_of_another_page_names_that_page() {
+    let mut e = two_pages();
+    guides_off(&mut e);
+    drag(&mut e, (250.0, 150.0), (350.0, 250.0));
+    assert_eq!(pos(&e, "A"), (200.0, 200.0));
+    switch(&mut e, "page-5");
+    let patch = patch_of(&undo(&mut e), "undo");
+    match patch.ops.as_slice() {
+        [PatchOp::Put { page, shape, .. }] => {
+            assert_eq!(page.0, "page-0");
+            assert_eq!(shape.id.0, "A");
+            assert_eq!((shape.x, shape.y), (100.0, 100.0));
+        }
+        ops => panic!("expected one put of A, got {ops:?}"),
+    }
+}
+
+/// Undo and redo give a patch › Undo of a change of a shape another participant deleted gives no put
+#[test]
+fn undo_patch_undo_of_a_change_of_a_shape_another_participant_deleted_gives_no_put() {
+    let mut e = editor(vec![
+        shape("P", "postIt", None, (100.0, 100.0, 200.0, 200.0)),
+        shape("Q", "postIt", None, (100.0, 600.0, 200.0, 200.0)),
+    ]);
+    guides_off(&mut e);
+    drag(&mut e, (200.0, 200.0), (400.0, 200.0));
+    click(&mut e, 200.0, 700.0);
+    remote(
+        &mut e,
+        vec![PatchOp::Delete {
+            page: page_id("page-0"),
+            id: ShapeId::new("P"),
+        }],
+        1,
+    );
+    let undone = undo(&mut e);
+    assert_eq!(ids(&e), ["Q"]);
+    let names_p = |op: &PatchOp| match op {
+        PatchOp::Put { shape, .. } => shape.id.0 == "P",
+        PatchOp::Delete { id, .. } | PatchOp::Order { id, .. } => id.0 == "P",
+        _ => false,
+    };
+    assert!(
+        undone
+            .patch
+            .iter()
+            .flat_map(|p| &p.ops)
+            .all(|op| !names_p(op)),
+        "{:?}",
+        undone.patch
+    );
+}
+
+/// A remote patch is never an undo step › A remote patch keeps the redo stack
+#[test]
+fn undo_patch_a_remote_patch_keeps_the_redo_stack() {
+    let mut e = editor(vec![]);
+    seed(&mut e, "ab");
+    let id = create_note(&mut e, 400.0, 400.0);
+    undo(&mut e);
+    assert!(e.can_redo());
+    let other = shape("postIt-cd-0", "postIt", None, (900.0, 100.0, 200.0, 200.0));
+    remote(&mut e, vec![put("page-0", other)], 1);
+    assert!(e.can_redo());
+    redo(&mut e);
+    let mut all = ids(&e);
+    all.sort();
+    let mut want = vec![id, "postIt-cd-0".to_owned()];
+    want.sort();
+    assert_eq!(all, want);
+}
