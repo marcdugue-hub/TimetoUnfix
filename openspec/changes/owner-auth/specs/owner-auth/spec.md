@@ -154,6 +154,10 @@ The server SHALL refuse a sign-in callback whose `state` is unknown, expired or 
 - **WHEN** a sign-in is started with the return address `https://evil.example/` and succeeds
 - **THEN** the callback redirects to the root of the server, not to `https://evil.example/`
 
+#### Scenario: A return address that leaves the site is ignored
+- **WHEN** a sign-in is started with a return address that holds a control character (tab, line feed, carriage return), a backslash anywhere, starts with `//`, names a scheme (`https:`), or holds a percent-encoded form of one of those (such as `/%09/evil.example` or `/%2F/evil.example`), and the sign-in succeeds or is refused
+- **THEN** the callback redirects to `/` (with `sign-in=refused` when refused), never to an address that leaves the server's origin
+
 ### Requirement: The server keeps the least personal data
 
 The database SHALL hold, per owner, a hash of its e-mail address salted with a secret of the server drawn at the first start, and its display name; per identity, the provider and the provider's subject id. It SHALL hold no e-mail address in clear, and no log line SHALL hold an e-mail address.
