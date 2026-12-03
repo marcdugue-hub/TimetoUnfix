@@ -31,10 +31,9 @@ export async function joinBoard(
 		role?: 'owner' | 'guest' | 'reader'
 		/** Puts the connection under the test's control (`linkOf`, change `online-client`). */
 		link?: boolean
-		locale?: string
 	} = {},
 ): Promise<Page> {
-	const context = await browser.newContext(opts.locale ? { locale: opts.locale } : {})
+	const context = await browser.newContext()
 	const page = await context.newPage()
 	if (opts.delayMs) await delayBoard(page, opts.delayMs)
 	if (opts.link) await installLink(page)
