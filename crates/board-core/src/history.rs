@@ -1089,4 +1089,25 @@ mod tests {
         assert_eq!(h.undo_count(), 2);
         assert_ne!(h.saved_depth(), h.undo_count());
     }
+
+    // ------------------------------------------------------------ a step another participant overtook
+
+    #[test]
+    fn dropping_an_overtaken_entry_leaves_the_saved_revision_out_of_reach() {
+        // Change `author-undo`, design D3: the dropped entry leaves its effect in the document, so
+        // the depth below it is not the saved state any more.
+        let mut d = doc(vec![bar("a", 0.0, 0.0), bar("b", 5.0, 5.0)]);
+        let mut h = History::default();
+        let before = d.shapes.clone();
+        d.shapes[0].x = 1.0;
+        h.record(Entry::between(&before, &d));
+        h.mark_saved();
+        let before = d.shapes.clone();
+        d.shapes[1].x = 6.0;
+        h.record(Entry::between(&before, &d));
+        h.overtake(&Touched::from([Key::Shape(ShapeId::new("b"))]));
+        assert!(h.drop_overtaken(true));
+        assert_eq!(h.undo_count(), 1);
+        assert_ne!(h.saved_depth(), h.undo_count());
+    }
 }
