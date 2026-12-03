@@ -8,6 +8,7 @@ import {
 	readCamera,
 	undo,
 } from './helpers'
+import { exportButton, exportDialog, exportShortcut } from './helpers/export'
 import { linkOf } from './helpers/link'
 import { createPage, currentPage, pageAt, switchPage } from './helpers/pages'
 import { echoed, joinBoard, leave, placesOf, uniqueBoard } from './helpers/participants'
@@ -203,3 +204,20 @@ test('The history is empty after a resynchronisation › Undo after a reconnecti
 	expect((await placesOf(second)).map((s) => s.id)).toEqual([id])
 	await leave([first, second])
 })
+
+for (const role of ['guest', 'reader'] as const) {
+	test(`Guests and readers cannot export › A ${role} cannot export`, async ({ browser }, info) => {
+		const board = uniqueBoard(info.title)
+		const owner = await joinBoard(browser, board)
+		const other = await joinBoard(browser, board, { role })
+		const id = await make(owner, 'postIt', { x: 400, y: 300 })
+		await pressEscape(owner)
+		await expect.poll(async () => (await placesOf(other)).map((s) => s.id)).toEqual([id])
+		await expect(exportButton(other)).toBeDisabled()
+		await exportShortcut(other)
+		// Time for a dialog the shortcut would have opened.
+		await other.waitForTimeout(500)
+		await expect(exportDialog(other)).toHaveCount(0)
+		await leave([owner, other])
+	})
+}
