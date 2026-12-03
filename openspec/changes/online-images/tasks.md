@@ -57,17 +57,17 @@ Strict TDD (AGENTS.md, Workflow): each "Write the failing test" task is committe
 
 - [x] 9.1 Write the failing e2e tests in `e2e/online-images.spec.ts`: `An image added to an online document is sent to the server first › An imported PNG appears on the other participant's page`, `› A guest's image appears on the owner's page`, `› An SVG reaches the other page sanitized`, `› A page that is not online sends no image`. Run `npx playwright test e2e/online-images.spec.ts --project=chromium`; expected failure: the second page shows the placeholder (picture not loaded).
 - [x] 9.2 Implement it: the gateway awaits the upload between `addImageAsset` and `placeImages` for the button, the drop, the paste of pictures and the cards; the redraw after a fetched asset.
-- [ ] 9.3 Write the failing e2e test `› Importing in an online document is one undo step` (undo and redo on both pages). Run it; expected failure: an assertion on the second page after the redo, or a guard if 9.2 already gives it (say so in the commit).
-- [ ] 9.4 Implement what 9.3 needs.
-- [ ] 9.5 Write the failing e2e tests `The page fetches the pictures of the board from the server › A participant who joins later sees the images`, `› A picture altered on the way is not shown`, `› A picture is fetched once`, `› The images come back after a reconnection` (the last with `installLink` of `e2e/helpers/link.ts`). Run them; expected failure: placeholder or request count.
-- [ ] 9.6 Implement what 9.5 needs.
+- [x] 9.3 Write the failing e2e test `› Importing in an online document is one undo step` (undo and redo on both pages). Run it; expected failure: an assertion on the second page after the redo, or a guard if 9.2 already gives it (say so in the commit).
+- [x] 9.4 Implement what 9.3 needs.
+- [x] 9.5 Write the failing e2e tests `The page fetches the pictures of the board from the server › A participant who joins later sees the images`, `› A picture altered on the way is not shown`, `› A picture is fetched once`, `› The images come back after a reconnection` (the last with `installLink` of `e2e/helpers/link.ts`). Run them; expected failure: placeholder or request count.
+- [x] 9.6 Implement what 9.5 needs.
 
 ## 10. The page: refusals (dedicated servers)
 
-- [ ] 10.1 Write `e2e/helpers/server.ts` (start `target/debug/board-server` with a temporary config and data directory on a free port, wait for `/healthz`, stop by its PID) and the failing e2e tests `An image the server refuses is not placed › An image beyond the quota shows a message`, `› An image under the minimum free disk shows a message`, `› An image that cannot be sent shows a message` (`page.route` aborting the media POST), `› A reader cannot add an image`, `› A refused image does not stop the others`. Run `npx playwright test e2e/online-images.spec.ts --project=chromium -g "refuses"`; expected failure: the shape is added or no alert line.
-- [ ] 10.2 Implement it: the refusal lines of the server codes, the discarded fresh asset, no step when every file is refused.
-- [ ] 10.3 Write the failing e2e tests `The online image refusals are named in both languages › The quota message is written in both languages`, `› The disk message is written in both languages`, `› The reader message is written in both languages`, `› The sending message is written in both languages`, `› A shown online refusal follows a change of language`. Run them; expected failure: the alert text (guards if 8.6 and 10.2 already give them, say so).
-- [ ] 10.4 Implement what 10.3 needs.
+- [x] 10.1 Write `e2e/helpers/server.ts` (start `target/debug/board-server` with a temporary config and data directory on a free port, wait for `/healthz`, stop by its PID) and the failing e2e tests `An image the server refuses is not placed › An image beyond the quota shows a message`, `› An image under the minimum free disk shows a message`, `› An image that cannot be sent shows a message` (`page.route` aborting the media POST), `› A reader cannot add an image`, `› A refused image does not stop the others`. Run `npx playwright test e2e/online-images.spec.ts --project=chromium -g "refuses"`; expected failure: the shape is added or no alert line.
+- [x] 10.2 Implement it: the refusal lines of the server codes, the discarded fresh asset, no step when every file is refused.
+- [x] 10.3 Write the failing e2e tests `The online image refusals are named in both languages › The quota message is written in both languages`, `› The disk message is written in both languages`, `› The reader message is written in both languages`, `› The sending message is written in both languages`, `› A shown online refusal follows a change of language`. Run them; expected failure: the alert text (guards if 8.6 and 10.2 already give them, say so).
+- [x] 10.4 Implement what 10.3 needs.
 
 ## 11. Served page under the policy
 

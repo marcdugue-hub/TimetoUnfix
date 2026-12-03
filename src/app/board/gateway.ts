@@ -674,6 +674,12 @@ export class BoardGateway {
 		this.syncEditor(delta)
 		this.emit(delta)
 		for (const listener of this.deltaListeners) listener(delta)
+		// A patch of another participant may change the language of the document (change
+		// `online-images`: a refusal shown to a reader follows the owner's language).
+		if (input.type === 'remotePatch' && this.languageChanged()) {
+			this.readLanguage()
+			this.publish()
+		}
 		if (timed) {
 			this.perfHandles.push(t1 - t0)
 			this.perfDraws.push(performance.now() - t1)
@@ -2050,6 +2056,12 @@ export class BoardGateway {
 	 * document records none), and gives the shell the **stored** language: a window whose document
 	 * records none must tell it "none", because the shell's fallback is English too (design D3).
 	 */
+	/** True when the document records another language than the one last read. */
+	private languageChanged(): boolean {
+		const stored = this.board.language()
+		return (isLanguage(stored) ? stored : null) !== this.storedLanguage
+	}
+
 	private readLanguage(): void {
 		const stored = this.board.language()
 		this.storedLanguage = isLanguage(stored) ? stored : null
