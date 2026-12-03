@@ -362,6 +362,8 @@ export const en = {
 	'arrange.sendBackward': 'Send backward',
 	'arrange.sendToBack': 'Send to back',
 	'lock.locked': 'Locked',
+	'lock.lock': 'Lock',
+	'lock.unlock': 'Unlock',
 	'help.column.source': 'Source',
 	'help.column.license': 'License',
 	'help.version': 'Version',

@@ -17,6 +17,7 @@ import type {
 	ImageResult,
 	Input,
 	KindInfo,
+	LockState,
 	Mods,
 	OpenCode,
 	OpenResult,
@@ -276,6 +277,8 @@ export interface ShapeSession {
 	textBox: boolean
 	/** What the text size control shows (change `text-size`). */
 	textSize: ShownTextSize
+	/** The shape is locked: its toolbar holds the Unlock button alone (change `shape-lock`). */
+	locked: boolean
 	anchor: { x: number; y: number; w: number; h: number }
 }
 
@@ -397,6 +400,11 @@ export interface UiState {
 	connectorStyle: ConnectorStyleSession | null
 	/** The text being edited, while a shape is open for editing. */
 	editing: EditSession | null
+	/**
+	 * What the selection holds for the lock command (change `shape-lock`, design D3): with only
+	 * locked elements the page shows no style toolbar.
+	 */
+	lockState: LockState
 	/** The name of a frame open for renaming, and where its field goes (spec `frames`, D7). */
 	frameName: FrameNameSession | null
 	/** The selection bar of a frame: exactly one frame selected, no gesture (`frames`, D13). */
@@ -2821,6 +2829,7 @@ export class BoardGateway {
 		const textColor = data?.textColor
 		const textColorSlot = data?.colorRefs?.textColor ?? undefined
 		const textBox = data?.textBox !== undefined
+		const locked = data?.locked === true
 		const automaticColor = def?.text?.color ?? '#000000'
 		const anchor = screenAnchor(o, c)
 		const textSize = this.textSizeShown([o.id])
@@ -2836,6 +2845,7 @@ export class BoardGateway {
 			last.textColor === textColor &&
 			last.textColorSlot === textColorSlot &&
 			last.textBox === textBox &&
+			last.locked === locked &&
 			last.automaticColor === automaticColor &&
 			last.anchor.x === anchor.x &&
 			last.anchor.y === anchor.y &&
@@ -2853,6 +2863,7 @@ export class BoardGateway {
 			textColor,
 			textColorSlot,
 			textBox,
+			locked,
 			automaticColor,
 			anchor,
 		}
@@ -3122,6 +3133,7 @@ export class BoardGateway {
 			shapeStyle: this.shapeStyleSession(delta),
 			connectorStyle: this.connectorStyleSession(delta),
 			editing: this.session(delta),
+			lockState: delta.lockState,
 			frameName: this.frameNameSession(delta),
 			frame: this.frameSession(delta),
 			nonOverlap: delta.nonOverlap,

@@ -366,6 +366,8 @@ export const fr: Record<Key, string> = {
 	'arrange.sendBackward': 'Reculer',
 	'arrange.sendToBack': "Mettre à l'arrière-plan",
 	'lock.locked': 'Verrouillé',
+	'lock.lock': 'Verrouiller',
+	'lock.unlock': 'Déverrouiller',
 	'help.column.source': 'Source',
 	'help.column.license': 'Licence',
 	'help.version': 'Version',
