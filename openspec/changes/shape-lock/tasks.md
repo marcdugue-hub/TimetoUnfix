@@ -8,12 +8,12 @@ Working rules for this change:
 
 ## 1. Skeleton (no behavior)
 
-- [ ] 1.1 Add `Shape.locked: bool` to `board-model` (serde default, `skip_serializing_if = "is_false"`, `tsify(optional)`, plain `bool` deserialisation for now), `Input::SetLocked { locked: Option<bool>, t }` as a no-op arm, `crates/board-core/src/lock.rs` with `editable` returning its input and `guard` changing nothing, and `Editor::record_step` delegating to the history unchanged; verify `npm run build:core`, `npm run typecheck`, `npm run test:core` and `npm run test:unit` pass unchanged
+- [x] 1.1 Add `Shape.locked: bool` to `board-model` (serde default, `skip_serializing_if = "is_false"`, `tsify(optional)`, plain `bool` deserialisation for now), `Input::SetLocked { locked: Option<bool>, t }` as a no-op arm, `crates/board-core/src/lock.rs` with `editable` returning its input and `guard` changing nothing, and `Editor::record_step` delegating to the history unchanged; verify `npm run build:core`, `npm run typecheck`, `npm run test:core` and `npm run test:unit` pass unchanged
 
 ## 2. The lock command (requirement "The selection is locked and unlocked with one command" of `shape-lock`)
 
 - [ ] 2.1 Write the failing native tests `The selection is locked and unlocked with one command › The shortcut locks the selected Post-it`, `› The shortcut unlocks a locked selection`, `› A mixed selection is locked whole` and `› The shortcut does nothing with no selection`, driving `Input::SetLocked { locked: None }` (filter `locked_and_unlocked`, expected failure: the Post-it's `locked` is still false)
-- [ ] 2.2 Implement `SetLocked` (toggle and set, groups give their elements, one `Modify` per changed element, no step when nothing changes, refused while editing or during a gesture) and the selection's `lockState` in the delta (design D3); verify the command passes
+- [x] 2.2 Implement `SetLocked` (toggle and set, groups give their elements, one `Modify` per changed element, no step when nothing changes, refused while editing or during a gesture) and the selection's `lockState` in the delta (design D3); verify the command passes
 - [ ] 2.3 Write the failing e2e tests `The selection is locked and unlocked with one command › The shortcut locks the selected Post-it`, `› The shortcut unlocks a locked selection`, `› A mixed selection is locked whole` and `› The shortcut does nothing with no selection` (real Cmd/Ctrl+Shift+L, lock read through the hook, padlock read by its test id; expected failure: the Post-it is not locked, the key has no binding)
 - [ ] 2.4 Implement the `lock` binding of `key-bindings.ts`, the gateway call and the padlock in an interface layer of `scene.ts` (16 screen pixels, top right corner, no press, named by `lock.locked`), with the glyphs `assets/pictos/ui-lock.svg` and `ui-unlock.svg` (Lucide `lock`, `lock-open`, ISC) listed in `assets/pictos/README.md` and `assets/README.md`; verify the e2e tests pass
 

@@ -619,6 +619,7 @@ impl Editor {
                     | Input::PlaceImages { .. }
                     | Input::GroupUnits { .. }
                     | Input::UngroupUnits { .. }
+                    | Input::SetLocked { .. }
                     | Input::Arrange { .. }
                     | Input::ContextPress { .. }
                     | Input::SwitchPage { .. }
@@ -815,7 +816,7 @@ impl Editor {
             } => self.compose(command, &text_mins),
             Input::GroupUnits { .. } => self.group_units(),
             Input::UngroupUnits { .. } => self.ungroup_units(),
-            Input::SetLocked { .. } => {}
+            Input::SetLocked { locked, .. } => self.set_locked(locked),
             Input::CommitText {
                 text, min_height, ..
             } => self.commit_text(&text, min_height),
@@ -1123,6 +1124,7 @@ impl Editor {
             command: self.command_outcome.take(),
             fit: self.take_fit(),
             patch,
+            lock_state: self.lock_state(),
         }
     }
 
@@ -2100,6 +2102,9 @@ mod pages_edit;
 
 #[path = "editor_stacking.rs"]
 mod stacking_edit;
+
+#[path = "lock.rs"]
+pub mod lock;
 
 #[path = "editor_shape_style.rs"]
 mod shape_style;

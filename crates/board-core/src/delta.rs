@@ -341,4 +341,7 @@ pub struct Delta {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub patch: Option<board_model::Patch>,
+    /// What the selection holds for the lock command (change `shape-lock`, design D3): the page
+    /// names the command and hides the style toolbars of a locked selection.
+    pub lock_state: crate::editor::lock::LockState,
 }

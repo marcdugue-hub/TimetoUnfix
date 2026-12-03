@@ -44,6 +44,7 @@ pub use delta::{
     Brush, Camera, Composition, ConnectionHandle, Delta, GroupOutline, Outline, PageInfo, SlideInfo,
 };
 pub use editor::Editor;
+pub use editor::lock::LockState;
 pub use geometry::Pt;
 pub use input::{
     ComposeCommand, ConnectorStyleChange, ImageItem, Input, Mods, StackCommand, StyleChange,
