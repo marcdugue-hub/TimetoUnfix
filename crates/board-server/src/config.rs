@@ -37,6 +37,14 @@ pub struct Config {
     pub owners: Vec<String>,
     /// Documents one owner may hold (used by owner-auth, #246).
     pub max_documents_per_owner: u32,
+    /// Bytes of images the server's admin account may hold (change `online-images`, design D6).
+    pub admin_quota_bytes: u64,
+    /// Bytes of images any other owner account may hold (design D6).
+    pub owner_quota_bytes: u64,
+    /// The interval of the collection of unused images, in seconds (design D7).
+    pub media_gc_seconds: u64,
+    /// How long an image stays unused before it is removed, in seconds (design D7).
+    pub media_grace_seconds: u64,
 }
 
 impl Default for Config {
@@ -57,6 +65,10 @@ impl Default for Config {
             warn_ratio: 0.8,
             owners: Vec::new(),
             max_documents_per_owner: 100,
+            admin_quota_bytes: 5_000_000_000,
+            owner_quota_bytes: 1_000_000_000,
+            media_gc_seconds: 3600,
+            media_grace_seconds: 86_400,
         }
     }
 }

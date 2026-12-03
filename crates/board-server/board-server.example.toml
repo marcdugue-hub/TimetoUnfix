@@ -33,3 +33,13 @@ warn_ratio = 0.8
 # The accounts allowed to own documents, and the documents each may hold (used by owner-auth).
 owners = []
 max_documents_per_owner = 100
+
+# Bytes of images the server's admin account may hold (every document until owner accounts exist),
+# and any other owner account; an upload beyond is refused with `quota-exceeded`. The size limit of
+# one image is the one of the desktop (20 MiB), not configured.
+admin_quota_bytes = 5000000000
+owner_quota_bytes = 1000000000
+# The interval of the collection of unused images, and how long an image stays unused before it is
+# removed, in seconds.
+media_gc_seconds = 3600
+media_grace_seconds = 86400

@@ -4,13 +4,13 @@ Strict TDD (AGENTS.md, Workflow): each "Write the failing test" task is committe
 
 ## 1. The pipeline is idempotent (board-file)
 
-- [ ] 1.1 Write the failing test `The server checks every uploaded image by its content › A prepared image uploaded again keeps its id` at the codec level in `crates/board-file/tests/idempotent.rs`: `prepare(prepare(x).bytes) == prepare(x)` for a PNG with text chunks, a JPEG with Exif, and an SVG with a script, a gradient reference and escaped text. Run `cargo test -p board-file --test idempotent`; expected: passes or fails on an assertion naming the file whose bytes changed. If it passes at once, commit it as a guard and say so in the commit.
-- [ ] 1.2 Implement it: make the sanitizer's output stable on its own output (only if 1.1 failed).
+- [x] 1.1 Write the failing test `The server checks every uploaded image by its content › A prepared image uploaded again keeps its id` at the codec level in `crates/board-file/tests/idempotent.rs`: `prepare(prepare(x).bytes) == prepare(x)` for a PNG with text chunks, a JPEG with Exif, and an SVG with a script, a gradient reference and escaped text. Run `cargo test -p board-file --test idempotent`; expected: passes or fails on an assertion naming the file whose bytes changed. If it passes at once, commit it as a guard and say so in the commit.
+- [x] 1.2 Implement it: make the sanitizer's output stable on its own output (only if 1.1 failed).
 
 ## 2. Configuration (board-server)
 
 - [ ] 2.1 Write the failing test `Every limit comes from the configuration file › The image limits take their defaults` in `crates/board-server/tests/config.rs` (and an unknown-field check of `admin_quota_byte` misspelt). Run `cargo test -p board-server --test config`; expected failure: the fields do not exist (an assertion on `Config::parse` of a file that sets them, which is refused as unknown).
-- [ ] 2.2 Implement it: fields `admin_quota_bytes`, `owner_quota_bytes`, `media_gc_seconds`, `media_grace_seconds` with their defaults in `config.rs`, documented in `board-server.example.toml` and `board-server.docker.toml` if it lists fields.
+- [x] 2.2 Implement it: fields `admin_quota_bytes`, `owner_quota_bytes`, `media_gc_seconds`, `media_grace_seconds` with their defaults in `config.rs`, documented in `board-server.example.toml` and `board-server.docker.toml` if it lists fields.
 
 ## 3. Upload key and authorisation
 
