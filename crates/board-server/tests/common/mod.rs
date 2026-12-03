@@ -397,3 +397,18 @@ pub fn svg(body: &str) -> Vec<u8> {
     format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80">{body}</svg>"#)
         .into_bytes()
 }
+
+/// An image of the first page at `x` that shows asset `asset`.
+pub fn image(id: &str, x: f64, asset: &str) -> Shape {
+    serde_json::from_value(json!({
+        "id": id, "kind": "image", "x": x, "y": 0.0, "w": 20.0, "h": 10.0, "asset": asset
+    }))
+    .expect("an image")
+}
+
+/// The status of `GET /media/<id>`.
+pub async fn media_status(addr: SocketAddr, id: &str) -> u16 {
+    http(addr, "GET", &format!("/media/{id}"), &[], &[])
+        .await
+        .status
+}
