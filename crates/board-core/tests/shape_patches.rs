@@ -205,3 +205,160 @@ fn versioned_wire_format_a_patch_written_and_read_back_is_the_same_patch() {
         assert!(json.starts_with(r#"{"v":1,"#), "{json}");
     }
 }
+
+// ------------------------------------------------------------------ the patch of a step
+
+/// Every delta of a press, a move in 20 steps and a release; Escape before the release when
+/// `cancel`.
+fn drag_deltas(e: &mut Editor, from: (f64, f64), to: (f64, f64), cancel: bool) -> Vec<Delta> {
+    let mut deltas = vec![e.handle(Input::PointerDown {
+        x: from.0,
+        y: from.1,
+        button: 0,
+        mods: mods(),
+        t: 0.0,
+    })];
+    for i in 1..=20 {
+        let k = f64::from(i) / 20.0;
+        deltas.push(e.handle(Input::PointerMove {
+            x: from.0 + (to.0 - from.0) * k,
+            y: from.1 + (to.1 - from.1) * k,
+            mods: mods(),
+            t: 0.0,
+        }));
+    }
+    if cancel {
+        deltas.push(e.handle(Input::KeyDown {
+            key: "Escape".to_owned(),
+            mods: mods(),
+            t: 0.0,
+        }));
+    }
+    deltas.push(e.handle(Input::PointerUp {
+        x: to.0,
+        y: to.1,
+        button: 0,
+        mods: mods(),
+        t: 0.0,
+    }));
+    deltas
+}
+
+/// The ids and places of the `put` operations of a patch.
+fn puts(patch: &Patch) -> Vec<(String, Option<usize>)> {
+    patch
+        .ops
+        .iter()
+        .filter_map(|op| match op {
+            PatchOp::Put { shape, index, .. } => Some((shape.id.0.clone(), *index)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// A recorded step gives a patch › A drag gives one patch with the shape after
+#[test]
+fn recorded_step_a_drag_gives_one_patch_with_the_shape_after() {
+    let mut e = editor(vec![shape(
+        "P",
+        "postIt",
+        None,
+        (100.0, 100.0, 200.0, 200.0),
+    )]);
+    guides_off(&mut e);
+    seed(&mut e, "ab");
+    let mut deltas = drag_deltas(&mut e, (200.0, 200.0), (400.0, 200.0), false);
+    let release = deltas.pop().expect("the release");
+    for (i, d) in deltas.iter().enumerate() {
+        assert!(
+            d.patch.is_none(),
+            "input {i} before the release: {:?}",
+            d.patch
+        );
+    }
+    let patch = patch_of(&release, "release");
+    assert_eq!(patch.author.as_deref(), Some("ab"));
+    assert_eq!(patch.base, 0);
+    assert_eq!(patch.ops.len(), 1, "{patch:?}");
+    match &patch.ops[0] {
+        PatchOp::Put { page, shape, .. } => {
+            assert_eq!(page.0, current(&e));
+            assert_eq!(shape.id.0, "P");
+            assert_eq!((shape.x, shape.y), (300.0, 100.0));
+        }
+        op => panic!("expected a put, got {op:?}"),
+    }
+}
+
+/// A recorded step gives a patch › A canceled drag gives no patch
+#[test]
+fn recorded_step_a_canceled_drag_gives_no_patch() {
+    let mut e = editor(vec![shape(
+        "P",
+        "postIt",
+        None,
+        (100.0, 100.0, 200.0, 200.0),
+    )]);
+    guides_off(&mut e);
+    seed(&mut e, "ab");
+    for (i, d) in drag_deltas(&mut e, (200.0, 200.0), (400.0, 200.0), true)
+        .iter()
+        .enumerate()
+    {
+        assert!(d.patch.is_none(), "input {i}: {:?}", d.patch);
+    }
+    assert_eq!(pos(&e, "P"), (100.0, 100.0));
+}
+
+/// A recorded step gives a patch › A created shape carries its place in the paint order
+#[test]
+fn recorded_step_a_created_shape_carries_its_place_in_the_paint_order() {
+    let mut e = editor(vec![
+        shape("P", "postIt", None, (100.0, 100.0, 200.0, 200.0)),
+        shape("Q", "postIt", None, (400.0, 100.0, 200.0, 200.0)),
+    ]);
+    guides_off(&mut e);
+    seed(&mut e, "ab");
+    arm(&mut e, "postIt");
+    down(&mut e, 900.0, 600.0);
+    let release = e.handle(Input::PointerUp {
+        x: 900.0,
+        y: 600.0,
+        button: 0,
+        mods: mods(),
+        t: 0.0,
+    });
+    let patch = patch_of(&release, "creation");
+    assert_eq!(ids(&e).len(), 3);
+    let new = ids(&e)[2].clone();
+    assert_eq!(puts(&patch), vec![(new, Some(2))], "{patch:?}");
+    assert_eq!(patch.ops.len(), 1, "{patch:?}");
+}
+
+/// A recorded step gives a patch › Moving a Base gives the Base and its members
+#[test]
+fn recorded_step_moving_a_base_gives_the_base_and_its_members() {
+    let mut e = editor(vec![
+        shape("B", "base", None, (100.0, 100.0, 416.0, 400.0)),
+        shape("C", "crewBar", Some("B"), (150.0, 300.0, 300.0, 44.0)),
+        shape("Q", "postIt", None, (900.0, 100.0, 200.0, 200.0)),
+    ]);
+    guides_off(&mut e);
+    seed(&mut e, "ab");
+    let deltas = drag_deltas(&mut e, (308.0, 200.0), (408.0, 300.0), false);
+    let patch = patch_of(deltas.last().expect("the release"), "release");
+    let mut ids: Vec<String> = puts(&patch).into_iter().map(|(id, _)| id).collect();
+    ids.sort();
+    assert_eq!(ids, ["B", "C"], "{patch:?}");
+    assert_eq!(patch.ops.len(), 2, "nothing else: {patch:?}");
+    for op in &patch.ops {
+        if let PatchOp::Put { shape, .. } = op {
+            let (x, y) = if shape.id.0 == "B" {
+                (200.0, 200.0)
+            } else {
+                (250.0, 400.0)
+            };
+            assert_eq!((shape.x, shape.y), (x, y), "{}", shape.id.0);
+        }
+    }
+}
