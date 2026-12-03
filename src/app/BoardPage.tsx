@@ -17,6 +17,7 @@ import type {
 import type { AgentLiveState, HostAdapter } from '../host'
 import { DEFAULT_LANGUAGE, type Key, type Language, translate } from '../i18n'
 import { AvatarToolbar } from './AvatarToolbar'
+import { AccountMenu } from './account/AccountMenu'
 import { screenLanguage } from './account/language'
 import { OwnerScreen } from './account/OwnerScreen'
 import { SignInScreen } from './account/SignInScreen'
@@ -53,7 +54,9 @@ import {
 	readSignInMarker,
 	type SessionInfo,
 	type SignInMarker,
+	signOut,
 	startAddress,
+	storeName,
 } from './collab/auth'
 import { OnlineClient, type OnlineState, onlineAddress } from './collab/client'
 import { ReconnectBanner } from './collab/ReconnectBanner'
@@ -316,6 +319,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const [account, setAccount] = useState<SessionInfo | null>(null)
 	// The marker of a refused or failed sign-in, read once from the address and removed from it.
 	const [signInMarker, setSignInMarker] = useState<SignInMarker | null>(null)
+	// The client of an online page, for the account actions (change `owner-auth`).
+	const onlineClient = useRef<OnlineClient | null>(null)
 	const exportRefusedRef = useRef(false)
 	const [alertName, setAlertName] = useState<string | null>(null)
 	// The context menu of the board (change `stacking-order`, design D8): page state, opened by the
@@ -642,6 +647,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			else if (online && host.boardTransport) {
 				const joining = new OnlineClient(c, online, host.boardTransport)
 				client = joining
+				onlineClient.current = joining
 				const marker = readSignInMarker(window.location, (address) =>
 					window.history.replaceState(window.history.state, '', address),
 				)
@@ -694,6 +700,32 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			}),
 		[host],
 	)
+
+	// The display name and Sign out are account actions, never document changes (design D8).
+	const fetcher = (input: string, init?: RequestInit) => fetch(input, init)
+	const renameAccount = async (name: string): Promise<string | null> => {
+		const csrf = account?.csrf
+		if (!csrf) return null
+		const kept = await storeName(fetcher, csrf, name)
+		if (kept !== null) setAccount((a) => (a ? { ...a, name: kept } : a))
+		return kept
+	}
+	const signOutAccount = async () => {
+		const csrf = account?.csrf
+		if (!csrf || !(await signOut(fetcher, csrf))) return
+		onlineClient.current?.close()
+		setAccount((a) => (a ? { signedIn: false, providers: a.providers } : a))
+		setOnline('sign-in-required')
+	}
+	const accountMenu = (menuT: (key: Key) => string) =>
+		account?.signedIn && account.name !== undefined ? (
+			<AccountMenu
+				t={menuT}
+				name={account.name}
+				onRename={renameAccount}
+				onSignOut={() => void signOutAccount()}
+			/>
+		) : null
 
 	return (
 		<div
@@ -759,6 +791,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				presentationButtonRef={presentationButtonRef}
 				onAgentSkill={host.installSkill ? openSkill : undefined}
 				agentSkillButtonRef={agentSkillButtonRef}
+				account={online === 'joined' ? accountMenu(t) : null}
 				agentBadge={
 					agentLive && host.installSkill ? (
 						<AgentBadge
@@ -1108,7 +1141,11 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					}
 				/>
 			)}
-			{online === 'not-owner' && <OwnerScreen t={screenT} />}
+			{online === 'not-owner' && (
+				<OwnerScreen t={screenT}>
+					<div className="owner-screen-account">{accountMenu(screenT)}</div>
+				</OwnerScreen>
+			)}
 			{presenting && presentation.current && (
 				<PresentationView
 					mode={presentation.current}

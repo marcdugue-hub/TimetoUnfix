@@ -471,6 +471,9 @@ export const en = {
 		'This account is not an owner of this server. Ask its administrator, or sign in with another account.',
 	'auth.failed': 'The sign-in did not succeed. Try again.',
 	'auth.notOwner': 'This board belongs to another owner.',
+	'account.button': 'Account: {name}',
+	'account.name': 'Display name',
+	'account.signOut': 'Sign out',
 } as const
 
 export type Key = keyof typeof en
