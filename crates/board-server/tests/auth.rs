@@ -167,3 +167,114 @@ async fn only_the_addresses_of_the_whitelist_become_owners_an_address_taken_off_
     .await;
     assert_eq!(signed.location, "/?sign-in=refused");
 }
+
+/// A server signed in through a new fake provider, with the whitelisted address `ada`.
+async fn signed_in_server() -> (
+    board_oidc_fake::FakeProvider,
+    board_server::Config,
+    std::net::SocketAddr,
+) {
+    let fake = fake_provider().await.expect("the fake provider");
+    let config = config_signed_in(&fake, &["ada@example.test"]);
+    let addr = start(config.clone()).await;
+    (fake, config, addr)
+}
+
+/// The sign-in of `ada` through `provider` with the fault `fault` of the fake provider is refused.
+async fn refused_with_fault(provider: &str, fault: &str) {
+    let (fake, config, addr) = signed_in_server().await;
+    let identity = Identity {
+        fault: fault.to_owned(),
+        ..Identity::of("ada@example.test")
+    };
+    let signed = sign_in_as(addr, &fake, provider, "/?board=a", &identity).await;
+    assert_eq!(signed.location, "/?board=a&sign-in=refused", "{fault}");
+    assert_eq!(signed.session(), None, "a session cookie was set ({fault})");
+    assert_eq!(
+        count(&config, "SELECT COUNT(*) FROM sessions"),
+        0,
+        "{fault}"
+    );
+}
+
+/// The sign-in checks the answer of the provider › A callback with an unknown state is refused
+#[tokio::test]
+async fn the_sign_in_checks_the_answer_of_the_provider_a_callback_with_an_unknown_state_is_refused()
+{
+    let (_fake, config, addr) = signed_in_server().await;
+    let signed = callback(
+        addr,
+        "/auth/google/callback?code=a-code&state=never-given",
+        "__Host-ttufx_signin=never-given",
+    )
+    .await;
+    assert_eq!(signed.location, "/?sign-in=refused");
+    assert_eq!(signed.session(), None, "a session cookie was set");
+    assert_eq!(count(&config, "SELECT COUNT(*) FROM sessions"), 0);
+}
+
+/// The sign-in checks the answer of the provider › A callback in another browser is refused
+#[tokio::test]
+async fn the_sign_in_checks_the_answer_of_the_provider_a_callback_in_another_browser_is_refused() {
+    let (fake, config, addr) = signed_in_server().await;
+    let (authorize, _cookie_of_the_first) = start_sign_in(addr, "google", "/").await;
+    let back = confirm(&fake, &authorize, &Identity::of("ada@example.test")).await;
+    let second = callback(addr, &back, "").await;
+    assert_eq!(
+        second.session(),
+        None,
+        "the second browser holds a session cookie"
+    );
+    assert_eq!(count(&config, "SELECT COUNT(*) FROM sessions"), 0);
+}
+
+/// The sign-in checks the answer of the provider › A token for another client is refused
+#[tokio::test]
+async fn the_sign_in_checks_the_answer_of_the_provider_a_token_for_another_client_is_refused() {
+    refused_with_fault("google", "wrong-audience").await;
+    refused_with_fault("microsoft", "wrong-audience").await;
+}
+
+/// The sign-in checks the answer of the provider › A token with a wrong signature is refused
+#[tokio::test]
+async fn the_sign_in_checks_the_answer_of_the_provider_a_token_with_a_wrong_signature_is_refused() {
+    refused_with_fault("google", "wrong-signature").await;
+    refused_with_fault("microsoft", "wrong-signature").await;
+}
+
+/// The sign-in checks the answer of the provider › A Microsoft token whose issuer is not its tenant is refused
+#[tokio::test]
+async fn the_sign_in_checks_the_answer_of_the_provider_a_microsoft_token_whose_issuer_is_not_its_tenant_is_refused()
+ {
+    refused_with_fault("microsoft", "issuer-other-tenant").await;
+}
+
+/// The sign-in checks the answer of the provider › A token with another nonce is refused
+#[tokio::test]
+async fn the_sign_in_checks_the_answer_of_the_provider_a_token_with_another_nonce_is_refused() {
+    refused_with_fault("google", "wrong-nonce").await;
+    refused_with_fault("microsoft", "wrong-nonce").await;
+}
+
+/// The sign-in checks the answer of the provider › A return address of another origin is not followed
+#[tokio::test]
+async fn the_sign_in_checks_the_answer_of_the_provider_a_return_address_of_another_origin_is_not_followed()
+ {
+    let (fake, _config, addr) = signed_in_server().await;
+    for back in [
+        "https://evil.example/",
+        "//evil.example/",
+        "/\\evil.example/",
+    ] {
+        let signed = sign_in_as(
+            addr,
+            &fake,
+            "google",
+            back,
+            &Identity::of("ada@example.test"),
+        )
+        .await;
+        assert_eq!(signed.location, "/", "{back}");
+        assert!(signed.session().is_some(), "the sign-in succeeds ({back})");
+    }
+}
