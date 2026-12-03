@@ -235,9 +235,15 @@ async fn upgrade(
     // Without the trust of the address, the owner role needs a signed-in owner (design D6).
     let mut account = None;
     if role == Role::Owner && !hub.config.trust_address_roles {
+        // The session, and the origin of the server against cross-site WebSocket hijacking.
         match session::current(&hub, &headers).await {
-            Some((_, session)) => account = Some(Account { name: session.name }),
-            None => return ws.on_upgrade(|socket| refuse(socket, "sign-in-required")),
+            Some((_, session)) if session::same_origin(&hub, &headers) => {
+                account = Some(Account {
+                    id: session.owner,
+                    name: session.name,
+                })
+            }
+            _ => return ws.on_upgrade(|socket| refuse(socket, "sign-in-required")),
         }
     }
     ws.on_upgrade(move |socket| participate(socket, name, role, account, hub))
@@ -245,6 +251,7 @@ async fn upgrade(
 
 /// The signed-in owner of a join (change `owner-auth`, design D6).
 pub(crate) struct Account {
+    pub(crate) id: i64,
     pub(crate) name: String,
 }
 
@@ -342,6 +349,20 @@ async fn join(
     let mut boards = hub.boards.lock().await;
     if !boards.contains_key(name) && boards.len() >= hub.config.max_boards {
         return Err("too-many-boards");
+    }
+    // A signed-in owner opens a board of its list, or creates an unknown one (design D6).
+    if let Some(account) = &account {
+        let store = Arc::clone(&hub.store);
+        let (key, owner) = (name.to_owned(), account.id);
+        let admin = hub.whitelist.admin().map(<[u8]>::to_vec);
+        let allowed =
+            tokio::task::spawn_blocking(move || store.claim(&key, owner, admin.as_deref()))
+                .await
+                .map_err(|_| "unavailable")?
+                .map_err(|_| "unavailable")?;
+        if !allowed {
+            return Err("not-owner");
+        }
     }
     if !boards.contains_key(name) {
         let store = Arc::clone(&hub.store);

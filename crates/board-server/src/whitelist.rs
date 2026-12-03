@@ -12,11 +12,18 @@ use crate::config::{Config, normalised};
 /// D5): the index of each entry in the configuration.
 pub(crate) struct Whitelist {
     entries: HashMap<Vec<u8>, usize>,
+    /// The address hash of the admin entry, owner of the documents made before sign-in.
+    admin: Option<Vec<u8>>,
 }
 
 impl Whitelist {
     pub(crate) fn new(config: &Config, salt: &[u8]) -> Whitelist {
         Whitelist {
+            admin: config
+                .owners
+                .iter()
+                .find(|o| o.admin)
+                .map(|o| email_hash(salt, &o.email)),
             entries: config
                 .owners
                 .iter()
@@ -24,6 +31,11 @@ impl Whitelist {
                 .map(|(i, entry)| (email_hash(salt, &entry.email), i))
                 .collect(),
         }
+    }
+
+    /// The address hash of the admin entry, if any.
+    pub(crate) fn admin(&self) -> Option<&[u8]> {
+        self.admin.as_deref()
     }
 
     /// True when the address of hash `hash` is on the whitelist.

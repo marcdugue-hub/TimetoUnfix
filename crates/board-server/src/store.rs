@@ -78,7 +78,7 @@ impl Store {
             .map_err(failed)?;
         }
         // Schema version 3 (change `owner-auth`, design D5): the salt of the address hashes, the
-        // owners, their sign-in identities and their sessions.
+        // owners, their sign-in identities, their sessions and the owner lists of the documents.
         if version < 3 {
             let mut salt = [0u8; 32];
             getrandom::fill(&mut salt).expect("the random source of the OS");
@@ -96,6 +96,10 @@ impl Store {
                  CREATE TABLE IF NOT EXISTS sessions (
                    token_hash BLOB PRIMARY KEY, owner_id INTEGER NOT NULL,
                    csrf TEXT NOT NULL, expires INTEGER NOT NULL
+                 );
+                 CREATE TABLE IF NOT EXISTS document_owners (
+                   document TEXT NOT NULL, owner_id INTEGER NOT NULL, rank INTEGER NOT NULL,
+                   PRIMARY KEY (document, owner_id)
                  );
                  PRAGMA user_version=3;",
             )
@@ -193,6 +197,67 @@ impl Store {
         .map_err(failed)
     }
 
+    /// True when `owner` may open `document` as owner (design D6): an owner of its list; for a
+    /// document without a list, the admin entry's owner (`admin`, its address hash) when it was
+    /// stored before owner accounts, else nobody; an unknown document is created with `owner`
+    /// first in its list.
+    pub(crate) fn claim(
+        &self,
+        document: &str,
+        owner: i64,
+        admin: Option<&[u8]>,
+    ) -> std::io::Result<bool> {
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        let listed: Vec<i64> = {
+            let mut statement = tx
+                .prepare("SELECT owner_id FROM document_owners WHERE document = ?1")
+                .map_err(failed)?;
+            statement
+                .query_map(params![document], |row| row.get(0))
+                .map_err(failed)?
+                .collect::<Result<_, _>>()
+                .map_err(failed)?
+        };
+        if !listed.is_empty() {
+            return Ok(listed.contains(&owner));
+        }
+        let stored: Option<String> = tx
+            .query_row(
+                "SELECT owner FROM documents WHERE name = ?1",
+                params![document],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(failed)?;
+        let allowed = match stored {
+            Some(old) if old.is_empty() => match admin {
+                Some(hash) => {
+                    tx.query_row(
+                        "SELECT id FROM owners WHERE email_hash = ?1",
+                        params![hash],
+                        |row| row.get::<_, i64>(0),
+                    )
+                    .optional()
+                    .map_err(failed)?
+                        == Some(owner)
+                }
+                None => false,
+            },
+            Some(creator) => creator == owner.to_string(),
+            None => {
+                tx.execute(
+                    "INSERT INTO document_owners (document, owner_id, rank) VALUES (?1, ?2, 0)",
+                    params![document, owner],
+                )
+                .map_err(failed)?;
+                true
+            }
+        };
+        tx.commit().map_err(failed)?;
+        Ok(allowed)
+    }
+
     /// Ends the session of the token hash `token_hash` (design D4).
     pub(crate) fn end_session(&self, token_hash: &[u8]) -> std::io::Result<()> {
         let conn = self.conn.lock().map_err(failed)?;
@@ -283,6 +348,16 @@ impl Store {
                content = excluded.content, updated = excluded.updated
              WHERE excluded.seq >= documents.seq",
             params![name, stored.seq as i64, seeds, content, updated],
+        )
+        .map_err(failed)?;
+        // The creator of the document, first of its list, is the account its images count
+        // against (change `owner-auth`, design D5).
+        conn.execute(
+            "UPDATE documents SET owner = (
+               SELECT CAST(owner_id AS TEXT) FROM document_owners WHERE document = ?1 AND rank = 0)
+             WHERE name = ?1 AND owner = '' AND EXISTS (
+               SELECT 1 FROM document_owners WHERE document = ?1 AND rank = 0)",
+            params![name],
         )
         .map_err(failed)?;
         // The images the document names count against its owner (design D5).
