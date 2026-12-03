@@ -10,7 +10,7 @@
 //! | `board-wasm`  | the other `board-*` crates and the binding tools                   |
 //! | `board-io`    | `board-core`, `board-file`, `board-model` (the glue of the shells)  |
 //! | `board-cli`   | `board-core`, `board-file`, `board-model`, `board-io`, `serde`, `serde_json` |
-//! | `board-server` | `board-model`, `board-file`, `axum`, `tokio`, `serde`, `serde_json`, `toml`, `rusqlite`, `zstd`, `tower-http`, `fs4` (never `board-core`) |
+//! | `board-server` | `board-model`, `board-file`, `axum`, `tokio`, `serde`, `serde_json`, `toml`, `rusqlite`, `zstd`, `tower-http`, `fs4`, `getrandom` (never `board-core`) |
 //! | `board-load`  | `tokio`, `tokio-tungstenite`, `futures-util`, `serde`, `serde_json`   |
 
 use std::fs;
@@ -87,6 +87,8 @@ const REQUIRED: &[(&str, &[&str])] = &[
             "zstd",
             "tower-http",
             "fs4",
+            // The upload keys of the images (change `online-images`, design D2).
+            "getrandom",
         ],
     ),
     // The headless load tool of the relay (collab-spike, design D9).
