@@ -42,7 +42,7 @@ Working rules for this change:
 - [x] 6.4 Implement the idle unload of design D3 (`idle_unload_seconds`, generation counter, write before unload, `unload` log); verify the tests pass
 - [x] 6.5 Write the failing test `Author seeds stay unique across restarts › A seed given before a restart is kept with the document` in `binary.rs` (expected failure: the stored seeds of "a" are empty)
 - [x] 6.6 Implement the stored seeds (read at load, written with the content, drawn outside them); verify the test passes
-- [ ] 6.7 Write the test `The server writes only in its data directory › The server runs from a read-only working directory` in `binary.rs` (working directory made read-only with permissions 0555; expected failure: the database is missing from the data directory if 6.2 opened it relative to the working directory, else the test passes at once: say so in the commit and keep it as a guard), then fix what it shows in its own commit
+- [x] 6.7 Write the test `The server writes only in its data directory › The server runs from a read-only working directory` in `binary.rs` (working directory made read-only with permissions 0555; expected failure: the database is missing from the data directory if 6.2 opened it relative to the working directory, else the test passes at once: say so in the commit and keep it as a guard), then fix what it shows in its own commit
 
 ## 7. Configuration, logs and health (requirements "Every limit comes from the configuration file", "The server logs JSON lines and answers a health check" of `sync-server`, "The server's limits come from its configuration file" of `live-sync`)
 
