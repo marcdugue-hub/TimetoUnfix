@@ -31,5 +31,5 @@ Working rules for this change:
 
 ## 5. Docs and gate
 
-- [ ] 5.1 Write the decision record `docs/decisions/NNNN-lock-button-placement.md` (next free number; D2, D3, D4, D6 of design.md, D6 marked open for the owner), add its row to `docs/decisions/README.md`, update decision 0106 D4/D7 with a pointer to it, and update `agent/skill/timetounfix/` only if it names `shape-toolbar-lock`; verify `rg shape-toolbar-lock` finds nothing outside `openspec/changes/archive`
+- [x] 5.1 Write the decision record `docs/decisions/NNNN-lock-button-placement.md` (next free number; D2, D3, D4, D6 of design.md, D6 marked open for the owner), add its row to `docs/decisions/README.md`, update decision 0106 D4/D7 with a pointer to it, and update `agent/skill/timetounfix/` only if it names `shape-toolbar-lock`; verify `rg shape-toolbar-lock` finds nothing outside `openspec/changes/archive`
 - [ ] 5.2 Run the gate: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npm run test:e2e`, `npm run build && npm run test:desktop`; all green
