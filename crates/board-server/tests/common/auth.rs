@@ -265,3 +265,25 @@ pub async fn post(
     }
     http(addr, "POST", path, &headers, body.as_bytes()).await
 }
+
+/// The bytes of every file of the data directory of `config` (the database and its journal).
+pub fn data_files(config: &Config) -> Vec<(String, Vec<u8>)> {
+    std::fs::read_dir(&config.data_dir)
+        .expect("the data directory")
+        .filter_map(Result::ok)
+        .filter(|e| e.path().is_file())
+        .map(|e| {
+            (
+                e.path().display().to_string(),
+                std::fs::read(e.path()).expect("a file"),
+            )
+        })
+        .collect()
+}
+
+/// True when `haystack` holds the bytes of `needle`.
+pub fn holds(haystack: &[u8], needle: &str) -> bool {
+    haystack
+        .windows(needle.len())
+        .any(|w| w == needle.as_bytes())
+}

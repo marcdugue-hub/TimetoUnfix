@@ -396,3 +396,70 @@ async fn an_owner_has_a_display_name_it_can_change_the_welcome_carries_the_accou
     assert_eq!(empty.json()["code"], "bad-name");
     assert_eq!(session_of(addr, &cookie).await["name"], "Ada");
 }
+
+/// The session lives in a protected cookie › The session cookie is HttpOnly, Secure and Lax
+#[tokio::test]
+async fn the_session_lives_in_a_protected_cookie_the_session_cookie_is_http_only_secure_and_lax() {
+    let (fake, _config, addr) = signed_in_server().await;
+    let signed = sign_in_as(
+        addr,
+        &fake,
+        "google",
+        "/",
+        &Identity::of("ada@example.test"),
+    )
+    .await;
+    let set = signed
+        .set_cookies
+        .iter()
+        .find(|c| {
+            c.starts_with("__Host-ttufx_session=") && !c.starts_with("__Host-ttufx_session=;")
+        })
+        .unwrap_or_else(|| panic!("a session cookie in {:?}", signed.set_cookies))
+        .clone();
+    let attributes: Vec<String> = set
+        .split(';')
+        .skip(1)
+        .map(|a| a.trim().to_ascii_lowercase())
+        .collect();
+    for wanted in ["httponly", "secure", "samesite=lax", "path=/"] {
+        assert!(attributes.iter().any(|a| a == wanted), "{wanted} in {set}");
+    }
+    assert!(
+        !attributes.iter().any(|a| a.starts_with("domain")),
+        "no Domain in {set}"
+    );
+}
+
+/// The session lives in a protected cookie › The database does not hold the token
+#[tokio::test]
+async fn the_session_lives_in_a_protected_cookie_the_database_does_not_hold_the_token() {
+    let (fake, config, addr) = signed_in_server().await;
+    let cookie = sign_in(addr, &fake, "ada@example.test", "google").await;
+    let token = cookie.split_once('=').expect("name=value").1.to_owned();
+    assert_eq!(count(&config, "SELECT COUNT(*) FROM sessions"), 1);
+    for (path, bytes) in data_files(&config) {
+        assert!(!holds(&bytes, &token), "{path} holds the session token");
+    }
+}
+
+/// The session lives in a protected cookie › A session ends after its lifetime
+#[tokio::test]
+async fn the_session_lives_in_a_protected_cookie_a_session_ends_after_its_lifetime() {
+    let fake = fake_provider().await.expect("the fake provider");
+    let config = board_server::Config::parse(&signed_in_text(
+        &fake,
+        &["ada@example.test"],
+        "session_seconds = 1",
+    ))
+    .expect("a lifetime of one second");
+    let origin = origin(&config);
+    let addr = start(config).await;
+    let cookie = sign_in(addr, &fake, "ada@example.test", "google").await;
+    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    let (_socket, first) = owner_join(addr, "a", &cookie, &origin).await;
+    assert_eq!(
+        first,
+        serde_json::json!({ "t": "error", "code": "sign-in-required" })
+    );
+}
