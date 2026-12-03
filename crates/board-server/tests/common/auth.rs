@@ -219,3 +219,11 @@ pub async fn owner_join(
     let first = super::recv(&mut socket).await;
     (socket, first)
 }
+
+/// The answer of `query` (one integer) on the database of `config`, read beside the server.
+pub fn count(config: &Config, query: &str) -> i64 {
+    let path = std::path::Path::new(&config.data_dir).join("board-server.sqlite");
+    let conn = rusqlite::Connection::open(path).expect("the database");
+    conn.query_row(query, [], |row| row.get(0))
+        .unwrap_or_else(|e| panic!("{query}: {e}"))
+}
