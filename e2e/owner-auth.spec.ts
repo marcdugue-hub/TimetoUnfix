@@ -83,3 +83,46 @@ test.describe('Owners sign in with Google or Microsoft', () => {
 		await page.context().close()
 	})
 })
+
+const EVE = 'eve@example.test'
+
+/** The refusal of an address outside the whitelist, in English. */
+const REFUSED =
+	'This account is not an owner of this server. Ask its administrator, or sign in with another account.'
+
+test.describe('Only the addresses of the whitelist become owners', () => {
+	test('An address outside the whitelist is refused with a clear page', async ({ browser }) => {
+		const board = uniqueBoard('refused')
+		const { page } = await visitor(browser, board)
+		await signIn(page, 'Google', EVE)
+		await expect(page.getByText(REFUSED)).toBeVisible()
+		await expect(signInWith(page, 'Google')).toBeVisible()
+		await expect(signInWith(page, 'Microsoft')).toBeVisible()
+		await expect(page.getByTestId('board')).toBeHidden()
+		const cookies = await page.context().cookies()
+		expect(cookies.filter((c) => c.name === '__Host-ttufx_session')).toEqual([])
+		await page.context().close()
+	})
+})
+
+test.describe('The page explains a board of another owner', () => {
+	test('The board of another owner is explained', async ({ browser }) => {
+		const board = uniqueBoard('another owner')
+		const first = await visitor(browser, board)
+		await signIn(first.page, 'Google', ADA)
+		await expect.poll(() => first.roles).toEqual(['owner'])
+		const { page } = await visitor(browser, board)
+		let sockets = 0
+		page.on('websocket', () => {
+			sockets += 1
+		})
+		await signIn(page, 'Google', GRACE)
+		await expect(page.getByText('This board belongs to another owner.')).toBeVisible()
+		await expect(page.getByTestId('board')).toBeHidden()
+		const opened = sockets
+		await page.waitForTimeout(3_000)
+		expect(sockets).toBe(opened)
+		await first.page.context().close()
+		await page.context().close()
+	})
+})
