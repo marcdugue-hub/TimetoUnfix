@@ -54,4 +54,4 @@ Working rules for this change:
 ## 9. Closing
 
 - [x] 9.1 Write `docs/decisions/0108-online-client.md` (design D11) and its row in `docs/decisions/README.md`; add `?board=` and the reconnection to the online section of `README.md` if it has one
-- [ ] 9.2 Run the gate: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, then the full `npm run test:e2e`; stop every background process started
+- [x] 9.2 Run the gate: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, then the full `npm run test:e2e`; stop every background process started
