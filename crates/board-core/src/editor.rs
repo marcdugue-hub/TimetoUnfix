@@ -1994,6 +1994,9 @@ impl Editor {
         if !undo && !redo {
             return;
         }
+        // The steps another participant overtook are dropped first, so that a skipped step of
+        // another page switches no page (change `author-undo`, design D2).
+        self.history.drop_overtaken(undo);
         // A step of another page is undone or redone on that page: it becomes current first, with
         // the view it remembered (`pages-model`, design D5).
         let page = if undo {

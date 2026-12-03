@@ -13,6 +13,7 @@ import {
 	readShape,
 	readShapes,
 	redo,
+	relay,
 	seed,
 	undo,
 } from './helpers'
@@ -64,27 +65,6 @@ test(`${REMOTE} › A remote move is drawn on the other page`, async ({ page }) 
 	expect((await readShape(other, 'P')).x).toBe(500)
 	expect(await patches(other)).toEqual([])
 })
-
-/**
- * Two pages of the app on one board: each hands the patches it made since the last hand-off to the
- * other, numbered in one sequence, as a server would relay them.
- */
-function relay(a: Page, b: Page) {
-	const handed = new Map<Page, number>([
-		[a, 0],
-		[b, 0],
-	])
-	let seq = 0
-	return async (from: Page): Promise<void> => {
-		const to = from === a ? b : a
-		const all = await patches(from)
-		for (const patch of all.slice(handed.get(from) ?? 0)) {
-			seq += 1
-			await applyPatch(to, patch, seq)
-		}
-		handed.set(from, all.length)
-	}
-}
 
 /** The kinds of the shapes a page draws, sorted. */
 async function drawnKinds(page: Page): Promise<string[]> {

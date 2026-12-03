@@ -1,9 +1,64 @@
 //! The shapes another participant of an online board changed (collab-spike, design D5): applied as
 //! the sender wrote them, with no rule and no history entry.
 
-use board_model::{PATCH_VERSION, Patch, PatchOp, Shape, ShapeId};
+use board_model::{Document, PATCH_VERSION, Patch, PatchOp, Shape, ShapeId};
 
 use super::{Editor, Gesture};
+use crate::history::{Key, Touched};
+
+/// The keys a remote operation changes in `doc`, read before it applies (change `author-undo`,
+/// design D1): a document-level part only when its value changes.
+fn keys_of(op: &PatchOp, doc: &Document) -> Touched {
+    let keys = match op {
+        PatchOp::Put { page, shape, .. } => {
+            vec![Key::Shape(shape.id.clone()), Key::PageContent(page.clone())]
+        }
+        PatchOp::Delete { page, id } | PatchOp::Order { page, id, .. } => {
+            vec![Key::Shape(id.clone()), Key::PageContent(page.clone())]
+        }
+        PatchOp::Group { page, group } => {
+            vec![Key::Group(group.id.clone()), Key::PageContent(page.clone())]
+        }
+        PatchOp::Ungroup { page, id } => {
+            vec![Key::Group(id.clone()), Key::PageContent(page.clone())]
+        }
+        PatchOp::PageDelete { id } => vec![Key::PageGone(id.clone())],
+        PatchOp::PageRename { id, .. } => vec![Key::PageName(id.clone())],
+        PatchOp::PageMove { id, .. } => vec![Key::PagePlace(id.clone())],
+        PatchOp::PageBackground { id, .. } => vec![Key::PageBackground(id.clone())],
+        PatchOp::Slides { ids } if *ids != doc.presentation => vec![Key::Slides],
+        PatchOp::DocumentColors { colors } if *colors != doc.document_colors => {
+            vec![Key::DocumentColors]
+        }
+        PatchOp::Settings { settings } => {
+            let mut keys = Vec::new();
+            if settings.text_sizes != doc.settings.text_sizes {
+                keys.push(Key::TextSizes);
+            }
+            let rest = board_model::Settings {
+                text_sizes: doc.settings.text_sizes,
+                ..settings.clone()
+            };
+            if rest != doc.settings {
+                keys.push(Key::Settings);
+            }
+            keys
+        }
+        PatchOp::Properties { properties } => {
+            let changed = properties.title != doc.meta.title
+                || properties.author != doc.meta.author
+                || properties.description != doc.description
+                || properties.language != doc.language;
+            if changed {
+                vec![Key::Properties]
+            } else {
+                Vec::new()
+            }
+        }
+        _ => Vec::new(),
+    };
+    keys.into_iter().collect()
+}
 
 /// The shape a remote operation names, for the deferral of design D7.
 fn shape_of(op: &PatchOp) -> Option<&ShapeId> {
@@ -81,10 +136,15 @@ impl Editor {
         }
         let doc = &self.doc;
         self.selection.retain(|id| doc.find(id).is_some());
+        // The order of the slides the patch left is the committed one (change `author-undo`,
+        // design D5): the next own step records it as its `before`.
+        self.reconcile_slides();
+        self.slides_committed = self.doc.presentation.clone();
     }
 
-    /// One operation of a remote patch.
+    /// One operation of a remote patch. The own steps it overtook are marked (design D1).
     fn remote_op(&mut self, op: &PatchOp) {
+        self.history.overtake(&keys_of(op, &self.doc));
         // A deletion of the current page leaves it for the page a deletion from the list would
         // show (design D6); the only page is never deleted.
         if let PatchOp::PageDelete { id } = op
