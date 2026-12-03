@@ -27,6 +27,14 @@ use protocol::{Incoming, error};
 use rights::Role;
 use room::{Participant, Room, drawn_seed};
 
+/// The content security policy sent with the web page (change `online-client`, design D8): scripts
+/// from the server and WebAssembly, no inline script, connections to the server and to secure
+/// WebSockets only. A constant of the server, not a limit of its configuration.
+pub const CONTENT_SECURITY_POLICY: &str = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; \
+style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; \
+connect-src 'self' wss:; object-src 'none'; base-uri 'self'; form-action 'self'; \
+frame-ancestors 'none'";
+
 /// Starts the server on `config.listen` and returns the address it listens on (port 0 picks a
 /// free port). The server runs on the current `tokio` runtime until the process ends.
 pub async fn serve(config: Config) -> std::io::Result<SocketAddr> {
@@ -85,8 +93,14 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
     let app = match &hub.config.web_root {
         Some(root) => {
             let root = std::path::Path::new(root);
-            app.fallback_service(tower_http::services::ServeDir::new(root).fallback(
+            let files = tower_http::services::ServeDir::new(root).fallback(
                 tower_http::services::ServeFile::new(root.join("index.html")),
+            );
+            // The policy goes with the files of the page only (change `online-client`, D8).
+            app.fallback_service(tower_http::set_header::SetResponseHeader::overriding(
+                files,
+                axum::http::header::CONTENT_SECURITY_POLICY,
+                axum::http::HeaderValue::from_static(CONTENT_SECURITY_POLICY),
             ))
         }
         None => app,

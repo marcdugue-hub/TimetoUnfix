@@ -26,7 +26,7 @@ board-model = { path = "../board-model" }
 rusqlite = { version = "=0.43.0", features = ["bundled"] }
 zstd = "=0.14.5"
 # The files of the web page (design D12) and the free disk of the data directory (design D11).
-tower-http = { version = "=0.7.1", features = ["fs"] }
+tower-http = { version = "=0.7.1", features = ["fs", "set-header"] }
 fs4 = "=1.1.1"
 
 [dev-dependencies]

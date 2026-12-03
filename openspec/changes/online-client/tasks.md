@@ -43,8 +43,8 @@ Working rules for this change:
 
 ## 7. The policy header (`sync-server`, design D8)
 
-- [ ] 7.1 Write the failing tests `The server sends a content security policy with the web page › The page carries the policy` and `› The health check carries no policy` in `crates/board-server/tests/relay.rs`, beside `The server serves the web page › The root gives the page` (expected failure: no `Content-Security-Policy` header on `/`; the second passes at once: say so in the commit and keep it as a guard)
-- [ ] 7.2 Implement the header layer on the fallback service (`tower-http` feature `set-header`); verify the tests pass and `npm run lint:rust` is clean
+- [x] 7.1 Write the failing tests `The server sends a content security policy with the web page › The page carries the policy` and `› The health check carries no policy` in `crates/board-server/tests/relay.rs`, beside `The server serves the web page › The root gives the page` (expected failure: no `Content-Security-Policy` header on `/`; the second passes at once: say so in the commit and keep it as a guard)
+- [x] 7.2 Implement the header layer on the fallback service (`tower-http` feature `set-header`); verify the tests pass and `npm run lint:rust` is clean
 
 ## 8. The served page under the policy (`online-client`, design D9; last on purpose)
 
