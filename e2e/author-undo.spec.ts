@@ -3,6 +3,7 @@ import type { Document } from '../src/core-pkg/board'
 import {
 	armTool,
 	BASE_TILE_KIND,
+	chooseBackground,
 	click,
 	dragShapeBy,
 	expectDrawnAsDocument,
@@ -12,6 +13,7 @@ import {
 	openPageList,
 	openPanel,
 	pageAction,
+	pageBackgrounds,
 	pageCreateRow,
 	pageIds,
 	pageListMenu,
@@ -275,4 +277,69 @@ test(`${SKIPS} › Undoing a page creation is skipped when another participant d
 		expect(await pageNames(p)).toEqual(['Page 1', 'Page 2'])
 		expect((await pageShapes(p, created)).map((s) => s.id)).toEqual([note])
 	}
+})
+
+/** Renames the page `name` from its menu of actions. */
+async function renameFromMenu(page: Page, name: string, to: string): Promise<void> {
+	await pageAction(page, name, 'rename')
+	await page.keyboard.type(to)
+	await page.keyboard.press('Enter')
+	await expect.poll(() => pageNames(page)).toContain(to)
+}
+
+/** Closes the page list when it is open. */
+async function closePageList(page: Page): Promise<void> {
+	if (await pageListMenu(page).isVisible()) await page.keyboard.press('Escape')
+	await expect(pageListMenu(page)).toBeHidden()
+}
+
+test(`${SKIPS} › A rename of a page another participant renamed since is skipped`, async ({
+	page,
+}) => {
+	const { other, hand } = await pair(page, { ...pagesNamed(['Page 1', 'Page 2']), settings: FREE })
+	await renameFromMenu(page, 'Page 2', 'Plan')
+	await pageCreateRow(page).click()
+	await expect.poll(() => pageNames(page)).toEqual(['Page 1', 'Plan', 'Page 3'])
+	await closePageList(page)
+	await hand(page)
+	await renameFromMenu(other, 'Plan', 'Ideas')
+	await renameFromMenu(other, 'Page 3', 'Notes')
+	await closePageList(other)
+	await hand(other)
+	await undo(page)
+	await undo(page)
+	await hand(page)
+	for (const p of [page, other]) expect(await pageNames(p)).toEqual(['Page 1', 'Ideas', 'Notes'])
+	expect((await readHistory(page)).undo).toBe(0)
+})
+
+test(`${SKIPS} › A move or a background of a page another participant changed since is skipped`, async ({
+	page,
+}) => {
+	const { other, hand } = await pair(page, {
+		...pagesNamed(['Page 1', 'Page 2', 'Page 3']),
+		settings: FREE,
+	})
+	await pageAction(page, 'Page 3', 'moveUp')
+	await expect.poll(() => pageNames(page)).toEqual(['Page 1', 'Page 3', 'Page 2'])
+	await closePageList(page)
+	await chooseBackground(page, 'Page 1', 'Light red')
+	await closePageList(page)
+	await hand(page)
+	await pageAction(other, 'Page 3', 'moveUp')
+	await expect.poll(() => pageNames(other)).toEqual(['Page 3', 'Page 1', 'Page 2'])
+	await closePageList(other)
+	await chooseBackground(other, 'Page 1', 'Light blue')
+	await closePageList(other)
+	await hand(other)
+	const theirs = (await pageBackgrounds(other)).p1
+	expect(theirs).toEqual((await pageBackgrounds(page)).p1)
+	await undo(page)
+	await undo(page)
+	await hand(page)
+	for (const p of [page, other]) {
+		expect(await pageNames(p)).toEqual(['Page 3', 'Page 1', 'Page 2'])
+		expect((await pageBackgrounds(p)).p1).toEqual(theirs)
+	}
+	expect((await readHistory(page)).undo).toBe(0)
 })
