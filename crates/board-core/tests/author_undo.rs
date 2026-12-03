@@ -229,3 +229,45 @@ fn marks_nothing_for_a_remote_change_held_aside_and_dropped() {
     undo(&mut e);
     assert_eq!(pos(&e, "P"), (100.0, 100.0));
 }
+
+// ------------------------------------------------------------------ a page step
+
+/// Undo skips a step another participant changed since › A step on a page another participant deleted is skipped
+#[test]
+fn page_a_step_on_a_page_another_participant_deleted_is_skipped() {
+    let mut e = two_pages();
+    guides_off(&mut e);
+    seed(&mut e, "ab");
+    switch(&mut e, "page-5");
+    let note = create_note(&mut e, 300.0, 300.0);
+    assert!(page_ids(&e, "page-5").contains(&note));
+    remote(
+        &mut e,
+        vec![PatchOp::PageDelete {
+            id: page_id("page-5"),
+        }],
+        1,
+    );
+    assert_eq!(page_list(&e), ["page-0"]);
+    let undone = undo(&mut e);
+    assert_eq!(page_list(&e), ["page-0"]);
+    assert!(undone.patch.is_none(), "{:?}", undone.patch);
+    assert!(!e.can_undo());
+    assert!(!e.can_redo(), "a skipped step goes to neither stack");
+}
+
+/// Undo skips a step another participant changed since › Undoing a page creation is skipped when another participant drew on it
+#[test]
+fn page_undoing_a_page_creation_is_skipped_when_another_participant_drew_on_it() {
+    let mut e = editor(vec![]);
+    seed(&mut e, "ab");
+    create_page(&mut e, Some("Ideas"));
+    let created = current(&e);
+    assert_eq!(page_list(&e).len(), 2);
+    let note = shape("postIt-cd-0", "postIt", None, (100.0, 100.0, 200.0, 200.0));
+    remote(&mut e, vec![put(&created, note)], 1);
+    let undone = undo(&mut e);
+    assert!(page_list(&e).contains(&created));
+    assert_eq!(page_ids(&e, &created), ["postIt-cd-0"]);
+    assert!(undone.patch.is_none(), "{:?}", undone.patch);
+}
