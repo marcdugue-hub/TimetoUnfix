@@ -17,6 +17,8 @@ pub struct Config {
     pub max_boards: usize,
     /// Messages queued for one participant before it is disconnected.
     pub queue_per_participant: usize,
+    /// Shapes one document may hold (design D8).
+    pub max_shapes_per_document: usize,
 }
 
 impl Default for Config {
@@ -27,6 +29,7 @@ impl Default for Config {
             max_participants_per_board: 50,
             max_boards: 100,
             queue_per_participant: 1024,
+            max_shapes_per_document: 10_000,
         }
     }
 }

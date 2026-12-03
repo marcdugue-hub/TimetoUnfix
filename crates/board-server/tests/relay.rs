@@ -449,10 +449,8 @@ async fn limits_an_oversized_message_is_refused() {
         json!({ "t": "patch", "patch": patch(vec![put("s1", 0.0)]), "pad": pad }).to_string();
     assert_eq!(large.len(), 2048);
     first.send(Message::text(large)).await.expect("sent");
-    assert_eq!(
-        recv(&mut first).await,
-        json!({ "t": "error", "code": "too-large" })
-    );
+    // The refusal gives the sender the board back (design D7).
+    refused_with(&mut first, "too-large").await;
     assert!(
         silent(&mut second).await,
         "the oversized message was relayed"
@@ -521,12 +519,88 @@ async fn limits_a_message_that_does_not_parse_is_refused() {
             .to_string(),
     ] {
         first.send(Message::text(bad)).await.expect("sent");
-        assert_eq!(
-            recv(&mut first).await,
-            json!({ "t": "error", "code": "bad-message" })
-        );
+        // The refusal gives the sender the board back (design D7).
+        refused_with(&mut first, "bad-message").await;
     }
     assert!(silent(&mut second).await, "a bad message was relayed");
     send_patch(&mut first, vec![put("s1", 0.0)]).await;
     assert_eq!(recv_seqs(&mut second, 1).await, [1]);
+}
+
+/// The `error` of `code`, then the board as the server holds it: a refused patch gives its sender
+/// the board back (design D7). Returns the document of that welcome.
+async fn refused_with(socket: &mut Socket, code: &str) -> Document {
+    assert_eq!(recv(socket).await, json!({ "t": "error", "code": code }));
+    let welcome = recv(socket).await;
+    assert_eq!(welcome["t"], "welcome", "{welcome}");
+    document_of(&welcome)
+}
+
+/// A Post-it of the first page at `x`, of the kind `kind`.
+fn shape_of_kind(id: &str, kind: &str) -> Shape {
+    let mut shape = post_it(id, 0.0);
+    shape.kind = board_model::KindId::new(kind);
+    shape
+}
+
+/// The server validates every patch › A patch of another version is refused
+#[tokio::test]
+async fn validates_a_patch_of_another_version_is_refused() {
+    let addr = start(config()).await;
+    let mut first = joined(addr, "a").await;
+    let mut second = joined(addr, "a").await;
+    let mut other = patch(vec![put("s1", 0.0)]);
+    other.v = 2;
+    send(&mut first, json!({ "t": "patch", "patch": other })).await;
+    let board = refused_with(&mut first, "bad-version").await;
+    assert!(board.shapes.is_empty(), "the refused patch was applied");
+    assert!(silent(&mut second).await, "the refused patch was relayed");
+    send_patch(&mut second, vec![put("s2", 0.0)]).await;
+    assert_eq!(recv_seqs(&mut second, 1).await, [1]);
+}
+
+/// The server validates every patch › A shape of an unknown kind is refused
+#[tokio::test]
+async fn validates_a_shape_of_an_unknown_kind_is_refused() {
+    let addr = start(config()).await;
+    let mut first = joined(addr, "a").await;
+    let mut second = joined(addr, "a").await;
+    send_patch(
+        &mut first,
+        vec![put_shape(shape_of_kind("s1", "unknown-kind"))],
+    )
+    .await;
+    let board = refused_with(&mut first, "bad-shape").await;
+    assert!(board.shapes.is_empty(), "the refused patch was applied");
+    assert!(silent(&mut second).await, "the refused patch was relayed");
+}
+
+/// The server validates every patch › A patch beyond the shape limit is refused
+#[tokio::test]
+async fn validates_a_patch_beyond_the_shape_limit_is_refused() {
+    let addr = start(Config {
+        max_shapes_per_document: 2,
+        ..config()
+    })
+    .await;
+    let mut first = joined(addr, "a").await;
+    apply(&mut first, vec![put("s1", 0.0), put("s2", 0.0)]).await;
+    send_patch(&mut first, vec![put("s3", 0.0)]).await;
+    let board = refused_with(&mut first, "too-many-shapes").await;
+    assert_eq!(board.shapes.len(), 2, "{:?}", board.shapes);
+    assert_eq!(board_of(addr, "a").await.len(), 2);
+}
+
+/// The server validates every patch › A message that is not a patch is refused
+#[tokio::test]
+async fn validates_a_message_that_is_not_a_patch_is_refused() {
+    let addr = start(config()).await;
+    let mut first = joined(addr, "a").await;
+    first
+        .send(Message::text(r#"{"t":"ops","ops":[]}"#))
+        .await
+        .expect("sent");
+    refused_with(&mut first, "bad-message").await;
+    send_patch(&mut first, vec![put("s1", 0.0)]).await;
+    assert_eq!(recv_seqs(&mut first, 1).await, [1]);
 }
