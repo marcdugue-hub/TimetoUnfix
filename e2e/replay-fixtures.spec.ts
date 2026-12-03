@@ -1,9 +1,10 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import type { Document, Shape } from '../src/core-pkg/board'
+import type { Camera, Document, Input, Shape } from '../src/core-pkg/board'
 import {
+	applyPatch,
 	armTool,
 	BASES_ONLY,
 	bar,
@@ -11,6 +12,7 @@ import {
 	chooseFrameRatio,
 	click,
 	connector,
+	content,
 	copyShortcut,
 	createPage,
 	createShape,
@@ -34,6 +36,7 @@ import {
 	pageAction,
 	pageList,
 	pasteShortcut,
+	patches,
 	postIt,
 	press,
 	pressBehaviorSwitch,
@@ -50,6 +53,7 @@ import {
 	rotateTo,
 	seed,
 	selectedIds,
+	setCamera,
 	slideButton,
 	slideRow,
 	switchPage,
@@ -995,5 +999,35 @@ test.describe('Commands replay identically', () => {
 		const second = await once()
 		expect(second).toEqual(first)
 		expect(first).toEqual(withDefaults(committed.expected))
+	})
+})
+
+test.describe('The patches of a session rebuild its document', () => {
+	test('Each parity session rebuilds its document in Chromium', async ({ page }) => {
+		const files = readdirSync(DIR)
+			.filter((f) => f.endsWith('.json'))
+			.sort()
+		expect(files.length).toBeGreaterThanOrEqual(2)
+		await openEditor(page)
+		for (const file of files) {
+			const fixture = JSON.parse(readFileSync(`${DIR}${file}`, 'utf8')) as {
+				name: string
+				document: Document
+				camera?: Camera
+				log: Input[]
+			}
+			await seed(page, fixture.document)
+			const start = content(await readDocument(page))
+			if (fixture.camera) await setCamera(page, fixture.camera)
+			await page.evaluate((log) => window.__e2e?.replay(log), fixture.log)
+			const replayed = content(await readDocument(page))
+			const made = await patches(page)
+			expect(made.length === 0, `${fixture.name}: patches`).toBe(
+				JSON.stringify(replayed) === JSON.stringify(start),
+			)
+			await seed(page, fixture.document)
+			for (const [i, patch] of made.entries()) await applyPatch(page, patch, i + 1)
+			expect(content(await readDocument(page)), `${fixture.name}: content`).toEqual(replayed)
+		}
 	})
 })

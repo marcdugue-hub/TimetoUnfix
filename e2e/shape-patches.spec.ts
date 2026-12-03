@@ -1,11 +1,12 @@
 import { expect, type Page, test } from '@playwright/test'
-import type { Patch } from '../src/core-pkg/board'
 import {
+	applyPatch,
 	BASE_TILE_KIND,
 	dragShapeBy,
 	expectDrawnAsDocument,
 	make,
 	openEditor,
+	patches,
 	postIt,
 	pressEscape,
 	readHistory,
@@ -21,27 +22,6 @@ import {
  * recorded step, read through the test hook, and remote patches handed from one page of the app to
  * another with `page.evaluate` (design D8): no server is needed.
  */
-
-/** The patches the page's session produced since its last seed. */
-async function patches(page: Page): Promise<Patch[]> {
-	return page.evaluate(() => {
-		const hook = window.__e2e
-		if (!hook) throw new Error('hook not ready')
-		return hook.patches()
-	})
-}
-
-/** Applies a remote patch numbered `seq` through the test hook. */
-async function applyPatch(page: Page, patch: Patch, seq: number): Promise<void> {
-	await page.evaluate(
-		({ p, n }) => {
-			const hook = window.__e2e
-			if (!hook) throw new Error('hook not ready')
-			hook.applyPatch(p, n)
-		},
-		{ p: patch, n: seq },
-	)
-}
 
 /** A document holding one Post-it, on a page whose session has the author seed `seed`. */
 async function oneNote(page: Page, authorSeed = 'ab'): Promise<void> {
