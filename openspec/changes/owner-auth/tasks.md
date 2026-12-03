@@ -88,8 +88,8 @@ Two run windows, one change: **Part A, the server (sections 1 to 11)** ends on t
 
 - [x] 13.1 Write the failing e2e tests `An owner signs out › Signing out shows the sign-in screen`, `An owner has a display name it can change › The display name comes from the provider`, `› The owner changes the display name`, `› A later sign-in keeps the changed name`, `› An empty name is refused`. Run `npx playwright test e2e/owner-auth.spec.ts --project=chromium`; expected failure: the account button is not found.
 - [x] 13.2 Implement it: `AccountMenu` in the top bar (online signed-in owner only), the name field (Enter stores, empty keeps the previous), Sign out; both actions are callbacks wired to `collab/auth.ts`.
-- [ ] 13.3 Undo/redo impact: write the e2e test `An owner has a display name it can change › The name change is not an undo step`. Run the same command; expected: passes at once if no history entry is made (commit as a guard and say so), else fails on the board after undo.
-- [ ] 13.4 Implement it only if 13.3 failed (keep the account actions out of the history).
+- [x] 13.3 Undo/redo impact: write the e2e test `An owner has a display name it can change › The name change is not an undo step`. Run the same command; expected: passes at once if no history entry is made (commit as a guard and say so), else fails on the board after undo.
+- [x] 13.4 Implement it only if 13.3 failed (keep the account actions out of the history).
 
 ## 14. Texts in both languages
 

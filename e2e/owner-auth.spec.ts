@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { make, pressEscape } from './helpers'
+import { make, pressEscape, redo, undo } from './helpers'
 import {
 	boardPage,
 	type Fake,
@@ -212,6 +212,22 @@ test.describe('An owner has a display name it can change', () => {
 		await rename(page, 'Ada', '')
 		await expect(accountButton(page, 'Ada')).toBeVisible()
 		await page.reload()
+		await expect(accountButton(page, 'Ada')).toBeVisible()
+		await page.context().close()
+	})
+
+	test('The name change is not an undo step', async ({ browser }) => {
+		const { page } = await signedIn(browser, 'name undo', NAMED[5] as string, 'Ada Lovelace')
+		const id = await make(page, 'postIt', { x: 400, y: 300 })
+		await pressEscape(page)
+		await rename(page, 'Ada Lovelace', 'Ada')
+		await expect(accountButton(page, 'Ada')).toBeVisible()
+		await page.getByTestId('board').click({ position: { x: 700, y: 500 } })
+		await undo(page)
+		await expect.poll(async () => (await placesOf(page)).map((s) => s.id)).toEqual([])
+		await expect(accountButton(page, 'Ada')).toBeVisible()
+		await redo(page)
+		await expect.poll(async () => (await placesOf(page)).map((s) => s.id)).toEqual([id])
 		await expect(accountButton(page, 'Ada')).toBeVisible()
 		await page.context().close()
 	})
