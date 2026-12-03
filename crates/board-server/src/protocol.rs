@@ -30,22 +30,26 @@ pub(crate) fn numbered(from: &str, seq: u64, patch: &Patch) -> Utf8Bytes {
 }
 
 /// The welcome of a participant (design D2): its id, its author seed, its role, the number of the
-/// last patch applied and the whole document.
+/// last patch applied and the whole document; an owner or a guest also gets its upload key
+/// (change `online-images`, design D2), a reader none.
 pub(crate) fn welcome(
     participant: &str,
     seed: &str,
     role: &str,
     seq: u64,
     document: &Document,
+    upload: Option<&str>,
 ) -> Utf8Bytes {
-    json!({
+    let mut message = json!({
         "t": "welcome",
         "participant": participant,
         "seed": seed,
         "role": role,
         "seq": seq,
         "document": document,
-    })
-    .to_string()
-    .into()
+    });
+    if let Some(key) = upload {
+        message["upload"] = json!(key);
+    }
+    message.to_string().into()
 }

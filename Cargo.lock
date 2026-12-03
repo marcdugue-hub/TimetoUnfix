@@ -220,9 +220,11 @@ name = "board-server"
 version = "0.0.0"
 dependencies = [
  "axum",
+ "board-file",
  "board-model",
  "fs4",
  "futures-util",
+ "getrandom 0.4.3",
  "rusqlite",
  "serde",
  "serde_json",

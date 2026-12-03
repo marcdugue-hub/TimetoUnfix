@@ -43,6 +43,7 @@ fn a_file_with_every_field_sets_every_limit() {
             warn_ratio: 0.5,
             owners: vec!["owner-1".to_owned()],
             max_documents_per_owner: 4,
+            ..Config::default()
         }
     );
 }
@@ -67,6 +68,7 @@ fn an_empty_file_gives_the_defaults() {
             warn_ratio: 0.8,
             owners: Vec::new(),
             max_documents_per_owner: 100,
+            ..Config::default()
         }
     );
 }
@@ -84,4 +86,26 @@ fn the_example_file_holds_the_defaults() {
 fn an_unknown_field_is_refused() {
     let error = Config::parse("max_shapes = 10").expect_err("an unknown field");
     assert!(error.contains("max_shapes"), "{error}");
+}
+
+/// `online-images`: the image limits take their defaults. Compared through `parse`, so that the
+/// test reads the fields by their names in the file.
+#[test]
+fn every_limit_comes_from_the_configuration_file_the_image_limits_take_their_defaults() {
+    let set = Config::parse(
+        "admin_quota_bytes = 5000000000\n\
+         owner_quota_bytes = 1000000000\n\
+         media_gc_seconds = 3600\n\
+         media_grace_seconds = 86400\n",
+    )
+    .expect("the image limits are fields of the file");
+    assert_eq!(set, Config::parse("").expect("an empty file"));
+    let changed = Config::parse("admin_quota_bytes = 1000").expect("a quota");
+    assert_ne!(changed, set, "the admin quota is read from the file");
+}
+
+#[test]
+fn a_misspelt_image_limit_is_refused() {
+    let error = Config::parse("admin_quota_byte = 10").expect_err("an unknown field");
+    assert!(error.contains("admin_quota_byte"), "{error}");
 }

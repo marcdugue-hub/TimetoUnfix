@@ -1,6 +1,7 @@
 import type { Camera, Delta, Document, Input, Patch } from '../../core-pkg/board'
-import type { BoardLink, BoardTransport } from '../../host/online'
+import type { BoardLink, BoardTransport, UploadAnswer } from '../../host/online'
 import { retryDelay } from './backoff'
+import { type MediaAddresses, mediaAddresses } from './media'
 import { Pending } from './pending'
 import type { PatchMessage, Role, ServerMessage } from './protocol'
 
@@ -16,6 +17,46 @@ export interface OnlineGateway {
 	switchPage(id: string): void
 	camera(): Camera
 	setCamera(camera: Camera): void
+	/** Gives the gateway the way to share the images it takes in (change `online-images`, D9). */
+	setSharing(sharing: AssetSharing | null): void
+	/** True when the core holds the bytes of asset `id`. */
+	hasAsset(id: string): boolean
+	/** Takes in the bytes of a picture read from the server: the asset the core made, if any. */
+	addAsset(bytes: Uint8Array): { assetId: string; fresh: boolean } | null
+	/** Drops an asset taken in again. */
+	discardAsset(id: string): void
+	/** Draws the board again, once a picture arrived. */
+	redraw(): void
+}
+
+/**
+ * How the gateway shares an image of an online board (change `online-images`, design D9): it
+ * uploads the prepared bytes of asset `id`; the answer is refused as `unsafe` when the server
+ * stored them under another id, and `forbidden` without a request when the page holds no key.
+ */
+export interface AssetSharing {
+	upload(bytes: Uint8Array, id: string): Promise<UploadAnswer>
+}
+
+/** The pictures fetched at once (design D9). */
+const FETCHES = 4
+
+/** The assets the shapes of `doc` name, on every page. */
+function namedAssets(doc: Document): Set<string> {
+	const ids = new Set<string>()
+	const shapes = [...(doc.shapes ?? []), ...(doc.pages ?? []).flatMap((p) => p.shapes ?? [])]
+	for (const shape of shapes) if (shape.asset) ids.add(shape.asset)
+	return ids
+}
+
+/** The assets the puts of `patch` name. */
+function patchAssets(patch: Patch): string[] {
+	const ids: string[] = []
+	for (const op of patch.ops) {
+		if (op.op === 'put' && op.shape.asset) ids.push(op.shape.asset)
+		if (op.op === 'pageCreate') for (const s of op.page.shapes ?? []) if (s.asset) ids.push(s.asset)
+	}
+	return ids
 }
 
 /**
@@ -67,6 +108,14 @@ export class OnlineClient {
 	/** True while the client applies a remote change: the deltas it gives are not sent back. */
 	private applying = false
 	private readonly stopDeltas: () => void
+	private readonly media: MediaAddresses
+	/** The upload key of the last welcome; none for a reader. */
+	private key: string | null = null
+	/** The pictures asked for in this session, so that each is fetched once. */
+	private readonly requested = new Set<string>()
+	/** The pictures waiting for a free fetch. */
+	private readonly queue: string[] = []
+	private fetching = 0
 
 	constructor(
 		private readonly gateway: OnlineGateway,
@@ -74,6 +123,7 @@ export class OnlineClient {
 		private readonly transport: BoardTransport,
 	) {
 		this.stopDeltas = gateway.onDelta((delta) => this.local(delta))
+		this.media = mediaAddresses(address)
 		this.connect()
 	}
 
@@ -102,7 +152,60 @@ export class OnlineClient {
 		if (this.retry !== null) clearTimeout(this.retry)
 		this.retry = null
 		this.stopDeltas()
+		this.gateway.setSharing(null)
 		this.link?.close()
+	}
+
+	/** The sharing of this page: uploads with the key of the last welcome (design D9). */
+	private sharing(): AssetSharing {
+		return {
+			upload: async (bytes, id) => {
+				const key = this.key
+				if (key === null) return { ok: false, code: 'forbidden' }
+				const answer = await this.transport.upload(this.media.upload, key, bytes)
+				if (answer.ok && answer.id !== id) return { ok: false, code: 'unsafe' }
+				return answer
+			},
+		}
+	}
+
+	/** Asks for the pictures of `ids` the core does not hold, each once per session (design D9). */
+	private want(ids: Iterable<string>): void {
+		for (const id of ids) {
+			if (this.requested.has(id) || this.gateway.hasAsset(id)) continue
+			this.requested.add(id)
+			this.queue.push(id)
+		}
+		this.pump()
+	}
+
+	private pump(): void {
+		while (this.fetching < FETCHES && this.queue.length > 0) {
+			const id = this.queue.shift() as string
+			this.fetching += 1
+			void this.fetchPicture(id).finally(() => {
+				this.fetching -= 1
+				this.pump()
+			})
+		}
+	}
+
+	private async fetchPicture(id: string): Promise<void> {
+		const bytes = await this.transport.download(this.media.picture(id))
+		if (this.ended) return
+		if (bytes === null) {
+			// A failed fetch is tried again at the next welcome.
+			this.requested.delete(id)
+			return
+		}
+		const taken = this.gateway.addAsset(bytes)
+		if (taken === null) return
+		if (taken.assetId !== id) {
+			// Bytes altered on the way: the placeholder stays.
+			if (taken.fresh) this.gateway.discardAsset(taken.assetId)
+			return
+		}
+		this.gateway.redraw()
 	}
 
 	private connect(): void {
@@ -160,6 +263,7 @@ export class OnlineClient {
 			} finally {
 				this.applying = false
 			}
+			this.want(patchAssets(patch))
 		}
 	}
 
@@ -188,8 +292,11 @@ export class OnlineClient {
 		this.pending.clear()
 		this.participant = message.participant
 		this.currentRole = message.role
+		this.key = message.upload ?? null
+		this.gateway.setSharing(this.sharing())
 		this.current = 'joined'
 		this.attempt = 0
 		this.changed()
+		this.want(namedAssets(message.document))
 	}
 }

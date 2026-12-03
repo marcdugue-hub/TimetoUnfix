@@ -36,6 +36,8 @@ pub(crate) struct Participant {
     pub(crate) queue: mpsc::Sender<Utf8Bytes>,
     pub(crate) seed: String,
     pub(crate) role: Role,
+    /// The upload key of an owner or a guest, drawn at its join (change `online-images`, D2).
+    pub(crate) upload: Option<String>,
 }
 
 impl Room {
@@ -71,6 +73,7 @@ impl Room {
             p.role.name(),
             self.seq,
             &self.wire_document(),
+            p.upload.as_deref(),
         ))
     }
 
@@ -92,6 +95,13 @@ impl Room {
         self.participants
             .retain(|_, p| p.queue.try_send(message.clone()).is_ok());
     }
+}
+
+/// An upload key (change `online-images`, design D2): 32 bytes from the OS, hex-encoded.
+pub(crate) fn drawn_key() -> String {
+    let mut bytes = [0u8; 32];
+    getrandom::fill(&mut bytes).expect("the random source of the OS");
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// An author seed (change `author-scoped-ids`, design D3): 4 characters, a lowercase letter then

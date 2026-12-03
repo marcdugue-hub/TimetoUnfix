@@ -433,3 +433,127 @@ async fn logs_the_health_check_answers_ok() {
     assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
     assert!(answer.ends_with("\r\n\r\nok"), "{answer}");
 }
+
+/// Uploads stay within the quota of the document's owner and the free disk › An upload under the
+/// minimum free disk is refused
+#[tokio::test]
+async fn uploads_stay_within_the_quota_of_the_documents_owner_and_the_free_disk_an_upload_under_the_minimum_free_disk_is_refused()
+ {
+    let server = Server::start(
+        &std::env::temp_dir(),
+        &fresh_dir("data"),
+        "min_free_disk_gb = 1000000000",
+    );
+    let (_owner, welcome) = welcomed(server.addr, "a", "").await;
+    let answer = upload(server.addr, "a", Some(&key_of(&welcome)), &png(&[1, 2])).await;
+    assert_eq!(answer.status, 507);
+    assert_eq!(answer.json()["code"], "disk-low");
+    pause(0.3).await;
+    let refused = warnings(&server, "upload-refused");
+    assert!(
+        refused.iter().any(|w| w["code"] == "disk-low"),
+        "{:?}",
+        server.lines()
+    );
+}
+
+/// A server that collects every second, after a grace delay of `grace` seconds.
+fn collecting(grace: u64) -> Server {
+    Server::start(
+        &std::env::temp_dir(),
+        &fresh_dir("data"),
+        &format!(
+            "media_gc_seconds = 1\nmedia_grace_seconds = {grace}\nidle_unload_seconds = 0\nsnapshot_seconds = 1"
+        ),
+    )
+}
+
+/// An owner on `board` who uploaded a PNG: its socket and the id of the PNG.
+async fn uploaded_png(addr: SocketAddr, board: &str, pixels: &[u8]) -> (Socket, String) {
+    let (owner, welcome) = welcomed(addr, board, "").await;
+    let answer = upload(addr, board, Some(&key_of(&welcome)), &png(pixels)).await;
+    assert_eq!(answer.status, 201);
+    (
+        owner,
+        answer.json()["id"].as_str().expect("an id").to_owned(),
+    )
+}
+
+/// Unused images are collected › An image no document names is collected
+#[tokio::test]
+async fn unused_images_are_collected_an_image_no_document_names_is_collected() {
+    let server = collecting(0);
+    let (_owner, id) = uploaded_png(server.addr, "a", &[1, 1, 1]).await;
+    pause(3.0).await;
+    assert_eq!(media_status(server.addr, &id).await, 404);
+    assert!(
+        server
+            .events("media-collected")
+            .iter()
+            .any(|e| e["id"] == id.as_str()),
+        "{:?}",
+        server.lines()
+    );
+}
+
+/// Unused images are collected › An image a stored document names is kept
+#[tokio::test]
+async fn unused_images_are_collected_an_image_a_stored_document_names_is_kept() {
+    let server = collecting(0);
+    let (mut owner, id) = uploaded_png(server.addr, "a", &[2, 2, 2]).await;
+    apply(
+        &mut owner,
+        vec![put_on(&first_page(), image("i1", 0.0, &id))],
+    )
+    .await;
+    leave(owner).await;
+    pause(3.0).await;
+    assert!(
+        !server.events("unload").is_empty(),
+        "the room is unloaded: {:?}",
+        server.lines()
+    );
+    assert_eq!(media_status(server.addr, &id).await, 200);
+}
+
+/// Unused images are collected › An image named by a board in memory is kept
+#[tokio::test]
+async fn unused_images_are_collected_an_image_named_by_a_board_in_memory_is_kept() {
+    let server = collecting(0);
+    let (mut owner, id) = uploaded_png(server.addr, "a", &[3, 3, 3]).await;
+    apply(
+        &mut owner,
+        vec![put_on(&first_page(), image("i1", 0.0, &id))],
+    )
+    .await;
+    pause(3.0).await;
+    assert_eq!(media_status(server.addr, &id).await, 200);
+    drop(owner);
+}
+
+/// Unused images are collected › An image deleted from its board is collected after the delay
+#[tokio::test]
+async fn unused_images_are_collected_an_image_deleted_from_its_board_is_collected_after_the_delay()
+{
+    let server = collecting(2);
+    let (mut owner, id) = uploaded_png(server.addr, "a", &[4, 4, 4]).await;
+    apply(
+        &mut owner,
+        vec![put_on(&first_page(), image("i1", 0.0, &id))],
+    )
+    .await;
+    pause(1.5).await;
+    apply(
+        &mut owner,
+        vec![board_model::PatchOp::Delete {
+            page: first_page(),
+            id: board_model::ShapeId::new("i1"),
+        }],
+    )
+    .await;
+    pause(1.0).await;
+    assert_eq!(media_status(server.addr, &id).await, 200);
+    pause(3.0).await;
+    assert_eq!(media_status(server.addr, &id).await, 404);
+    drop(owner);
+}

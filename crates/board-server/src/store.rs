@@ -2,6 +2,7 @@
 //! content the zstd-compressed JSON of its folded `Document`, with its last sequence number and the
 //! author seeds given on it.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::Mutex;
 
@@ -36,7 +37,6 @@ impl Store {
         conn.execute_batch(
             "PRAGMA journal_mode=WAL;
              PRAGMA temp_store=MEMORY;
-             PRAGMA user_version=1;
              CREATE TABLE IF NOT EXISTS documents (
                name    TEXT PRIMARY KEY,
                seq     INTEGER NOT NULL,
@@ -46,6 +46,28 @@ impl Store {
              );",
         )
         .map_err(failed)?;
+        // Schema version 2 (change `online-images`, design D5): the owner of each document, the
+        // images stored once by content, and the links of the documents to them.
+        let version: i64 = conn
+            .query_row("PRAGMA user_version", [], |row| row.get(0))
+            .map_err(failed)?;
+        if version < 2 {
+            conn.execute_batch(
+                "BEGIN;
+                 ALTER TABLE documents ADD COLUMN owner TEXT NOT NULL DEFAULT '';
+                 CREATE TABLE media (
+                   id TEXT PRIMARY KEY, mime TEXT NOT NULL, size INTEGER NOT NULL,
+                   bytes BLOB NOT NULL, created INTEGER NOT NULL, unused_since INTEGER
+                 );
+                 CREATE TABLE document_media (
+                   document TEXT NOT NULL, media TEXT NOT NULL,
+                   PRIMARY KEY (document, media)
+                 );
+                 PRAGMA user_version=2;
+                 COMMIT;",
+            )
+            .map_err(failed)?;
+        }
         Ok(Store {
             conn: Mutex::new(conn),
         })
@@ -100,6 +122,242 @@ impl Store {
             params![name, stored.seq as i64, seeds, content, updated],
         )
         .map_err(failed)?;
+        // The images the document names count against its owner (design D5).
+        for asset in named_assets(&stored.doc) {
+            conn.execute(
+                "INSERT OR IGNORE INTO document_media (document, media)
+                 SELECT ?1, id FROM media WHERE id = ?2",
+                params![name, asset],
+            )
+            .map_err(failed)?;
+        }
         Ok(())
     }
+}
+
+/// What an accepted upload did: whether the bytes were new on the server, and the usage of the
+/// owner it counts against after it (design D6).
+pub(crate) struct Put {
+    pub(crate) new: bool,
+    pub(crate) owner: String,
+    pub(crate) usage: u64,
+    pub(crate) quota: u64,
+}
+
+/// An image prepared by the server, ready to be stored (change `online-images`, design D5).
+pub(crate) struct Media {
+    pub(crate) id: String,
+    pub(crate) mime: &'static str,
+    pub(crate) bytes: Vec<u8>,
+}
+
+fn now_millis() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as i64)
+}
+
+impl Store {
+    /// Stores `media` once and links it to `document` (design D5), within the quota of the
+    /// owner of `document` (design D6): the check and the insert happen under the connection's
+    /// lock, so that two uploads never both pass the last bytes of a quota.
+    pub(crate) fn put_media(
+        &self,
+        document: &str,
+        media: &Media,
+        quota_of: impl Fn(&str) -> u64,
+        room_for: impl Fn(u64) -> bool,
+    ) -> std::io::Result<Result<Put, &'static str>> {
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        let owner: String = tx
+            .query_row(
+                "SELECT owner FROM documents WHERE name = ?1",
+                params![document],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(failed)?
+            .unwrap_or_default();
+        // The images linked to a document of `owner`; a document without a row is the admin's.
+        const OWNED: &str = "SELECT dm.media FROM document_media dm
+             LEFT JOIN documents d ON d.name = dm.document
+             WHERE COALESCE(d.owner, '') = ?1";
+        let counted: bool = tx
+            .query_row(
+                &format!("SELECT EXISTS (SELECT 1 FROM ({OWNED}) WHERE media = ?2)"),
+                params![owner, media.id],
+                |row| row.get(0),
+            )
+            .map_err(failed)?;
+        let quota = quota_of(&owner);
+        let usage: i64 = tx
+            .query_row(
+                &format!("SELECT COALESCE(SUM(size), 0) FROM media WHERE id IN ({OWNED})"),
+                params![owner],
+                |row| row.get(0),
+            )
+            .map_err(failed)?;
+        let usage = u64::try_from(usage).unwrap_or_default();
+        let size = media.bytes.len() as u64;
+        let after = if counted { usage } else { usage + size };
+        if after > quota {
+            return Ok(Err("quota-exceeded"));
+        }
+        // New bytes must leave the minimum free disk of the data directory (design D6).
+        let known: bool = tx
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM media WHERE id = ?1)",
+                params![media.id],
+                |row| row.get(0),
+            )
+            .map_err(failed)?;
+        if !known && !room_for(size) {
+            return Ok(Err("disk-low"));
+        }
+        let added = tx
+            .execute(
+                "INSERT OR IGNORE INTO media (id, mime, size, bytes, created)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![
+                    media.id,
+                    media.mime,
+                    media.bytes.len() as i64,
+                    media.bytes,
+                    now_millis()
+                ],
+            )
+            .map_err(failed)?;
+        tx.execute(
+            "INSERT OR IGNORE INTO document_media (document, media) VALUES (?1, ?2)",
+            params![document, media.id],
+        )
+        .map_err(failed)?;
+        tx.commit().map_err(failed)?;
+        Ok(Ok(Put {
+            new: added == 1,
+            owner,
+            usage: after,
+            quota,
+        }))
+    }
+
+    /// The media type and the bytes of image `id`, if it is stored.
+    pub(crate) fn media(&self, id: &str) -> std::io::Result<Option<(String, Vec<u8>)>> {
+        let conn = self.conn.lock().map_err(failed)?;
+        conn.query_row(
+            "SELECT mime, bytes FROM media WHERE id = ?1",
+            params![id],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()
+        .map_err(failed)
+    }
+
+    /// The assets named by every stored document, by document name (design D7).
+    pub(crate) fn stored_assets(&self) -> std::io::Result<Vec<(String, BTreeSet<String>)>> {
+        let rows: Vec<(String, Vec<u8>)> = {
+            let conn = self.conn.lock().map_err(failed)?;
+            let mut statement = conn
+                .prepare("SELECT name, content FROM documents")
+                .map_err(failed)?;
+            statement
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+                .map_err(failed)?
+                .collect::<Result<_, _>>()
+                .map_err(failed)?
+        };
+        let mut out = Vec::with_capacity(rows.len());
+        for (name, content) in rows {
+            let text = zstd::decode_all(content.as_slice())?;
+            let doc: Document = serde_json::from_slice(&text).map_err(failed)?;
+            out.push((name, named_assets(&doc)));
+        }
+        Ok(out)
+    }
+
+    /// One pass of the collection (design D7), given the assets each document names: marks the
+    /// unnamed images, clears the mark of the named ones, removes the images unnamed for at least
+    /// `grace_millis` with their links, and the links of documents that no longer name an image
+    /// named elsewhere. The removed images, with their sizes.
+    pub(crate) fn collect(
+        &self,
+        named: &BTreeMap<String, BTreeSet<String>>,
+        grace_millis: i64,
+    ) -> std::io::Result<Vec<(String, i64)>> {
+        let everywhere: BTreeSet<&String> = named.values().flatten().collect();
+        let now = now_millis();
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        let media: Vec<(String, i64, Option<i64>)> = {
+            let mut statement = tx
+                .prepare("SELECT id, size, unused_since FROM media")
+                .map_err(failed)?;
+            statement
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+                .map_err(failed)?
+                .collect::<Result<_, _>>()
+                .map_err(failed)?
+        };
+        let mut removed = Vec::new();
+        for (id, size, unused_since) in media {
+            if everywhere.contains(&id) {
+                if unused_since.is_some() {
+                    tx.execute(
+                        "UPDATE media SET unused_since = NULL WHERE id = ?1",
+                        params![id],
+                    )
+                    .map_err(failed)?;
+                }
+                continue;
+            }
+            let since = unused_since.unwrap_or(now);
+            if unused_since.is_none() {
+                tx.execute(
+                    "UPDATE media SET unused_since = ?2 WHERE id = ?1",
+                    params![id, now],
+                )
+                .map_err(failed)?;
+            }
+            if now - since >= grace_millis {
+                tx.execute("DELETE FROM media WHERE id = ?1", params![id])
+                    .map_err(failed)?;
+                tx.execute("DELETE FROM document_media WHERE media = ?1", params![id])
+                    .map_err(failed)?;
+                removed.push((id, size));
+            }
+        }
+        // A document that no longer names an image named elsewhere stops counting it.
+        let links: Vec<(String, String)> = {
+            let mut statement = tx
+                .prepare("SELECT document, media FROM document_media")
+                .map_err(failed)?;
+            statement
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+                .map_err(failed)?
+                .collect::<Result<_, _>>()
+                .map_err(failed)?
+        };
+        for (document, media) in links {
+            let names = named.get(&document).is_some_and(|n| n.contains(&media));
+            if !names && everywhere.contains(&media) {
+                tx.execute(
+                    "DELETE FROM document_media WHERE document = ?1 AND media = ?2",
+                    params![document, media],
+                )
+                .map_err(failed)?;
+            }
+        }
+        tx.commit().map_err(failed)?;
+        Ok(removed)
+    }
+}
+
+/// The assets the shapes of `doc` name, on every page (design D7).
+pub(crate) fn named_assets(doc: &Document) -> BTreeSet<String> {
+    doc.shapes
+        .iter()
+        .chain(doc.pages.iter().flat_map(|p| p.shapes.iter()))
+        .filter_map(|s| s.asset.clone())
+        .collect()
 }

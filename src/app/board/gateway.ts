@@ -71,6 +71,7 @@ import { readImageFiles } from '../../host/read-images'
 import { DEFAULT_LANGUAGE, isLanguage, type Language } from '../../i18n'
 import type { Card, Deck } from '../cards/catalog'
 import { cardLanguage, findCard } from '../cards/resolve'
+import type { AssetSharing } from '../collab/client'
 import {
 	boxOfParts,
 	buildFromSnapshot,
@@ -673,6 +674,12 @@ export class BoardGateway {
 		this.syncEditor(delta)
 		this.emit(delta)
 		for (const listener of this.deltaListeners) listener(delta)
+		// A patch of another participant may change the language of the document (change
+		// `online-images`: a refusal shown to a reader follows the owner's language).
+		if (input.type === 'remotePatch' && this.languageChanged()) {
+			this.readLanguage()
+			this.publish()
+		}
 		if (timed) {
 			this.perfHandles.push(t1 - t0)
 			this.perfDraws.push(performance.now() - t1)
@@ -938,6 +945,48 @@ export class BoardGateway {
 
 	// ---------------------------------------------------------------- images
 
+	/** How the images of an online board are shared; `null` for a local page (online-images). */
+	private sharing: AssetSharing | null = null
+
+	setSharing(sharing: AssetSharing | null): void {
+		this.sharing = sharing
+	}
+
+	/** True when the core holds the bytes of asset `id`. */
+	hasAsset(id: string): boolean {
+		return this.board.asset(id) !== undefined
+	}
+
+	/** Takes in the bytes of a picture read from the server: the asset the core made, if any. */
+	addAsset(bytes: Uint8Array): { assetId: string; fresh: boolean } | null {
+		const taken = this.addImageAsset(bytes)
+		return 'error' in taken ? null : taken
+	}
+
+	/** Drops an asset taken in again. */
+	discardAsset(id: string): void {
+		this.board.discard_asset(id)
+	}
+
+	/**
+	 * Sends asset `id` to the server of an online board before it is placed (change
+	 * `online-images`, design D9): `null` when it is shared (or the page is local), otherwise the
+	 * reason of the refusal.
+	 */
+	private async share(id: string): Promise<ImageReason | null> {
+		const sharing = this.sharing
+		if (!sharing) return null
+		const bytes = this.board.asset(id)
+		if (!bytes) return 'unsupported'
+		const answer = await sharing.upload(bytes, id)
+		return answer.ok ? null : serverReason(answer.code)
+	}
+
+	/** Draws the board again, once a picture arrived from the server. */
+	redraw(): void {
+		this.scene.apply(this.board.full_delta())
+	}
+
 	/**
 	 * Takes in the bytes of one image file: the core validates, strips or sanitizes, hashes and
 	 * stores them, and answers the asset (spec `image-import`, design D12, piece 1). It adds no
@@ -1024,6 +1073,11 @@ export class BoardGateway {
 				break
 			}
 			if (taken.fresh) fresh.push(taken.assetId)
+			// A card the server refuses stops the gesture like a file that cannot be read.
+			if ((await this.share(taken.assetId)) !== null) {
+				failed = true
+				break
+			}
 			items.push({ asset: taken.assetId, w: taken.width, h: taken.height })
 		}
 		if (failed) {
@@ -1089,6 +1143,12 @@ export class BoardGateway {
 			if (!(await this.decodes(taken.assetId))) {
 				if (taken.fresh) this.board.discard_asset(taken.assetId)
 				refusals.push({ name: file.name, reason: 'unsupported' })
+				continue
+			}
+			const refused = await this.share(taken.assetId)
+			if (refused) {
+				if (taken.fresh) this.board.discard_asset(taken.assetId)
+				refusals.push({ name: file.name, reason: refused })
 				continue
 			}
 			items.push({ asset: taken.assetId, w: taken.width, h: taken.height })
@@ -1996,6 +2056,12 @@ export class BoardGateway {
 	 * document records none), and gives the shell the **stored** language: a window whose document
 	 * records none must tell it "none", because the shell's fallback is English too (design D3).
 	 */
+	/** True when the document records another language than the one last read. */
+	private languageChanged(): boolean {
+		const stored = this.board.language()
+		return (isLanguage(stored) ? stored : null) !== this.storedLanguage
+	}
+
 	private readLanguage(): void {
 		const stored = this.board.language()
 		this.storedLanguage = isLanguage(stored) ? stored : null
@@ -3732,5 +3798,25 @@ function invalidCommand(error: unknown): CommandOutcome {
 		changed: [],
 		deleted: [],
 		error: { code: 'invalidCommand', message: `This is not a command: ${message}.`, pointer: '' },
+	}
+}
+
+/** The reason of the refusal code of the server of an online board (change `online-images`). */
+function serverReason(code: string): ImageReason {
+	switch (code) {
+		case 'too-large':
+			return 'tooLarge'
+		case 'unsupported':
+			return 'unsupported'
+		case 'unsafe':
+			return 'unsafe'
+		case 'quota-exceeded':
+			return 'quota'
+		case 'disk-low':
+			return 'disk'
+		case 'forbidden':
+			return 'forbidden'
+		default:
+			return 'unreachable'
 	}
 }
