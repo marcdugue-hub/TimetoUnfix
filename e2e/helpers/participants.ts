@@ -32,7 +32,7 @@ export async function joinBoard(
 		/** Puts the connection under the test's control (`linkOf`, change `online-client`). */
 		link?: boolean
 		/** Prepares the page before it opens the board (routes, listeners; change `online-images`). */
-		before?: (page: Page) => Promise<void> | void
+		before?: (page: Page) => unknown
 		/** The port of another board-server than the shared one (`startServer`). */
 		port?: string
 	} = {},
