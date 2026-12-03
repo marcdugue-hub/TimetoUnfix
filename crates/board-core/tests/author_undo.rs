@@ -86,6 +86,18 @@ fn skip_a_remote_move_of_a_shape_of_my_step_marks_it() {
     assert!(!e.can_undo());
 }
 
+/// A remote patch marks the own steps it overtakes › A remote move of another shape marks nothing
+#[test]
+fn marks_nothing_for_a_remote_move_of_another_shape() {
+    let mut e = two_notes();
+    drag(&mut e, (200.0, 200.0), (400.0, 200.0));
+    let elsewhere = moved(&e, "Q", 900.0, 600.0);
+    remote(&mut e, vec![put("page-0", elsewhere)], 1);
+    undo(&mut e);
+    assert_eq!(pos(&e, "P"), (100.0, 100.0));
+    assert_eq!(pos(&e, "Q"), (900.0, 600.0));
+}
+
 /// Undo skips a step another participant changed since › Undo skips a move of a shape another participant moved since
 #[test]
 fn skip_undo_skips_a_move_of_a_shape_another_participant_moved_since() {
@@ -163,6 +175,20 @@ fn skip_a_step_over_several_shapes_is_skipped_whole() {
     undo(&mut e);
     assert_eq!(pos(&e, "P"), (400.0, 100.0));
     assert_eq!(pos(&e, "Q"), (1200.0, 900.0));
+}
+
+/// Undo skips a step another participant changed since › A change of another shape does not skip the step
+#[test]
+fn does_not_skip_for_a_change_of_another_shape() {
+    let mut e = two_notes();
+    drag(&mut e, (200.0, 200.0), (400.0, 200.0));
+    let mut red = get(&e, "Q").clone();
+    red.fill = Some("#ff0000".to_owned());
+    remote(&mut e, vec![put("page-0", red)], 1);
+    let undone = undo(&mut e);
+    assert_eq!(pos(&e, "P"), (100.0, 100.0));
+    assert_eq!(get(&e, "Q").fill.as_deref(), Some("#ff0000"));
+    assert!(undone.patch.is_some());
 }
 
 /// Undo skips a step another participant changed since › Redo skips a step another participant changed since
