@@ -24,6 +24,11 @@ The system SHALL mark as overtaken, when an operation of a remote patch is appli
 - **WHEN** a remote patch switches the grid on, and the user presses Cmd/Ctrl+Z
 - **THEN** the text sizes are back to their former values and the grid stays on
 
+#### Scenario: A remote change of a document-level part marks the own step of that part
+- **GIVEN** a board where the user set the document colours, then the text sizes, then the title of the document by a command
+- **WHEN** a remote patch sets other document colours, other text sizes and another title, and the user presses Cmd/Ctrl+Z three times
+- **THEN** the document colours, the text sizes and the title are the remote ones, and undo is not available
+
 #### Scenario: The next own step records the order of the slides a remote patch left
 - **GIVEN** a board holding the frames "A" and "B" in that sequence
 - **WHEN** a remote patch sets the sequence to "B", "A", the user then creates a frame and presses Cmd/Ctrl+Z
