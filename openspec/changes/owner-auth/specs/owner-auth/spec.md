@@ -1,0 +1,233 @@
+# Spec Delta
+
+## Purpose
+
+Owners, the only accounts of the online mode (decision 0101), sign in with Google or Microsoft through OpenID Connect done by the server; only the addresses of the server's whitelist become owners, the server keeps the least personal data it can, and the owner role of a board needs a signed-in owner of that board.
+
+## ADDED Requirements
+
+### Requirement: An owner join needs a signed-in owner
+
+The server SHALL give the owner role on a board only to a join that carries a valid session of a whitelisted owner and an `Origin` equal to the server's public address. A join that asks for the owner role (no role, or `role=owner`) without such a session SHALL get the error `sign-in-required` and be closed. Guests and readers SHALL still join by the address alone (until guest links, #247).
+
+#### Scenario: A join without a session is refused
+- **GIVEN** a server with a sign-in provider and `trust_address_roles` left out
+- **WHEN** a client joins "a" without a session cookie
+- **THEN** it receives the error `sign-in-required`, the connection is closed, and no document "a" is stored
+
+#### Scenario: A join with a session from another origin is refused
+- **GIVEN** an owner signed in on the server
+- **WHEN** a client joins "a" with the owner's session cookie and the header `Origin: http://evil.example`
+- **THEN** it receives the error `sign-in-required` and the connection is closed
+
+#### Scenario: A guest still joins by the address
+- **GIVEN** an owner signed in and joined to "a"
+- **WHEN** a client without a session joins "a" with `role=guest`
+- **THEN** its welcome gives it the role guest
+
+#### Scenario: A server that trusts addresses gives the owner role without a session
+- **GIVEN** a server configured with `trust_address_roles = true`
+- **WHEN** a client joins "a" without a session cookie
+- **THEN** its welcome gives it the role owner, and the logs of the start hold a line of level `warn` and event `address-roles-trusted`
+
+### Requirement: A board belongs to the owner who creates it
+
+A signed-in owner who joins a board that does not exist SHALL create it as its owner, within the number of documents per owner of the configuration (else the error `too-many-documents`). A signed-in owner SHALL join as owner a board it owns, and SHALL be refused with the error `not-owner` on a board of another owner. A board stored before owner accounts existed SHALL belong to the admin entry of the whitelist.
+
+#### Scenario: A new board belongs to the owner who opens it
+- **GIVEN** two whitelisted owners A and B, both signed in
+- **WHEN** A joins the unknown board "a", leaves, and joins it again
+- **THEN** both welcomes give A the role owner
+
+#### Scenario: The board of another owner is refused
+- **GIVEN** two whitelisted owners A and B, both signed in, and a board "a" created by A
+- **WHEN** B joins "a" as owner
+- **THEN** B receives the error `not-owner` and the connection is closed
+
+#### Scenario: The admin owns the boards made before sign-in
+- **GIVEN** a data directory holding a board "old" stored by a server without owner accounts, and a whitelist whose admin entry is A
+- **WHEN** A signs in and joins "old"
+- **THEN** its welcome gives it the role owner and holds the shapes of "old"
+
+#### Scenario: An owner beyond its number of documents is refused
+- **GIVEN** a server configured with 1 document per owner, and a signed-in owner who created "a"
+- **WHEN** the owner joins the unknown board "b"
+- **THEN** it receives the error `too-many-documents`, and no document "b" is stored
+
+### Requirement: Owners sign in with Google or Microsoft
+
+The page SHALL show a sign-in screen in place of the board when the server answers `sign-in-required`, with one button per configured provider (Google, Microsoft) and no other way in. A button SHALL start the authorization code flow of OpenID Connect at the provider; a successful sign-in SHALL bring the owner back to the address of the board it opened, signed in, as owner.
+
+#### Scenario: An owner without a session sees the sign-in screen
+- **GIVEN** a server with the providers Google and Microsoft
+- **WHEN** a visitor without a session opens the address of the board "a" without a role
+- **THEN** the page shows the sign-in screen with the buttons "Sign in with Google" and "Sign in with Microsoft", and shows no board
+
+#### Scenario: Signing in with Google brings the owner back to the board
+- **GIVEN** a whitelisted address, and the sign-in screen of the board "a"
+- **WHEN** the visitor presses "Sign in with Google" and the provider confirms that address
+- **THEN** the page shows the board "a" at its address, the visitor is its owner, and a Post-it it places reaches a second owner tab
+
+#### Scenario: Signing in with Microsoft brings the owner back to the board
+- **GIVEN** a whitelisted address, and the sign-in screen of the board "a"
+- **WHEN** the visitor presses "Sign in with Microsoft" and the provider confirms that address
+- **THEN** the page shows the board "a" at its address and the visitor is its owner
+
+#### Scenario: The same address through both providers is one owner
+- **GIVEN** a whitelisted address that signed in with Google and created the board "a"
+- **WHEN** it signs out and signs in with Microsoft under the same address
+- **THEN** it joins "a" as owner, and the database holds one owner with two identities
+
+### Requirement: Only the addresses of the whitelist become owners
+
+The server SHALL accept a sign-in only when the ID token carries an e-mail address the provider states as verified and that address, trimmed and compared without case, is an entry of the whitelist. Any other sign-in SHALL be refused: no account, no identity, no session is stored, and the page SHALL show a clear refusal screen that offers to try another account.
+
+#### Scenario: An address outside the whitelist is refused with a clear page
+- **GIVEN** the sign-in screen of the board "a"
+- **WHEN** the visitor signs in with Google under an address that is not on the whitelist
+- **THEN** the page shows the refusal screen saying that this account is not an owner of this server and the two sign-in buttons, the browser holds no session cookie, and the database holds no owner nor identity
+
+#### Scenario: An unverified address is refused
+- **GIVEN** a whitelisted address
+- **WHEN** the provider confirms it with `email_verified` false
+- **THEN** the page shows the refusal screen and the browser holds no session cookie
+
+#### Scenario: The whitelist ignores case and spaces
+- **GIVEN** a whitelist entry `Owner@Example.test`
+- **WHEN** the provider confirms ` owner@example.TEST `
+- **THEN** the sign-in succeeds
+
+#### Scenario: An address taken off the whitelist loses its sessions
+- **GIVEN** a signed-in owner
+- **WHEN** the server is restarted with a whitelist that no longer holds its address, and the owner opens its board
+- **THEN** the page shows the sign-in screen, and signing in again shows the refusal screen
+
+### Requirement: The sign-in checks the answer of the provider
+
+The server SHALL refuse a sign-in callback whose `state` is unknown, expired or not the one of the browser's sign-in cookie, and an ID token whose signature, issuer, audience, expiry or `nonce` does not check. A refused callback SHALL store no session and SHALL bring the page to the refusal screen; the server SHALL redirect only to an address of its own origin.
+
+#### Scenario: A callback with an unknown state is refused
+- **WHEN** a client requests the Google callback with a `code` and a `state` the server never gave
+- **THEN** no session cookie is set and the answer redirects to the refusal screen
+
+#### Scenario: A callback in another browser is refused
+- **GIVEN** a sign-in started in one browser
+- **WHEN** the callback of that sign-in is opened in a second browser that did not start it
+- **THEN** the second browser holds no session cookie
+
+#### Scenario: A token for another client is refused
+- **WHEN** the provider answers with an ID token whose audience is another client id
+- **THEN** the page shows the refusal screen and no session is stored
+
+#### Scenario: A token with a wrong signature is refused
+- **WHEN** the provider answers with an ID token signed by a key it does not publish
+- **THEN** the page shows the refusal screen and no session is stored
+
+#### Scenario: A token with another nonce is refused
+- **WHEN** the provider answers with an ID token whose `nonce` is not the one of the sign-in
+- **THEN** the page shows the refusal screen and no session is stored
+
+#### Scenario: A return address of another origin is not followed
+- **WHEN** a sign-in is started with the return address `https://evil.example/` and succeeds
+- **THEN** the callback redirects to the root of the server, not to `https://evil.example/`
+
+### Requirement: The server keeps the least personal data
+
+The database SHALL hold, per owner, a hash of its e-mail address salted with a secret of the server drawn at the first start, and its display name; per identity, the provider and the provider's subject id. It SHALL hold no e-mail address in clear, and no log line SHALL hold an e-mail address.
+
+#### Scenario: The database holds no e-mail address
+- **GIVEN** an owner who signed in with Google
+- **WHEN** the files of the data directory are read
+- **THEN** none holds its e-mail address, in any case, and the database holds one owner row with a hash and a display name and one identity row with `google` and the subject id
+
+#### Scenario: The hash is salted per server
+- **GIVEN** two servers with their own data directories
+- **WHEN** the same address signs in on both
+- **THEN** the two stored hashes are different
+
+#### Scenario: The logs hold no e-mail address
+- **WHEN** a whitelisted address signs in, an address outside the whitelist is refused, and the owner signs out
+- **THEN** the logs hold the events `sign-in`, `sign-in-refused` and `sign-out`, and no line holds either address
+
+### Requirement: The session lives in a protected cookie
+
+A successful sign-in SHALL set one session cookie named with the `__Host-` prefix, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, without `Domain`, holding a random token; the server SHALL store only a hash of the token, and SHALL end the session after the session lifetime of its configuration.
+
+#### Scenario: The session cookie is HttpOnly, Secure and Lax
+- **WHEN** an owner signs in
+- **THEN** the callback sets a cookie whose name starts with `__Host-` with the attributes `HttpOnly`, `Secure`, `SameSite=Lax` and `Path=/` and no `Domain`, and the page's `document.cookie` does not show it
+
+#### Scenario: The database does not hold the token
+- **GIVEN** a signed-in owner
+- **WHEN** the database is read
+- **THEN** no row holds the value of its session cookie
+
+#### Scenario: A session ends after its lifetime
+- **GIVEN** a server with a session lifetime of 1 second, and a signed-in owner
+- **WHEN** 2 seconds pass and the owner opens its board
+- **THEN** the page shows the sign-in screen
+
+### Requirement: State-changing requests are protected against cross-site requests
+
+The server SHALL refuse, with the status 403 and the code `forbidden` and without any change, a sign out or a change of display name that does not carry the CSRF token of its session in the header `X-CSRF-Token`, or whose `Origin` is not the server's public address.
+
+#### Scenario: A sign out without the token is refused
+- **GIVEN** a signed-in owner
+- **WHEN** a client sends the sign out with the owner's cookie and no `X-CSRF-Token`
+- **THEN** it receives the status 403 and the code `forbidden`, and the session still opens the owner's board
+
+#### Scenario: A change of name from another origin is refused
+- **GIVEN** a signed-in owner
+- **WHEN** a client sends a change of display name with the owner's cookie, its CSRF token and `Origin: http://evil.example`
+- **THEN** it receives the status 403 and the code `forbidden`, and the display name does not change
+
+### Requirement: An owner signs out
+
+The account menu of the top bar SHALL offer Sign out to a signed-in owner of an online board. Signing out SHALL end the session on the server, clear the cookie and show the sign-in screen; the token of an ended session SHALL never open a board again.
+
+#### Scenario: Signing out shows the sign-in screen
+- **GIVEN** a signed-in owner on its board "a"
+- **WHEN** it opens the account menu and presses Sign out
+- **THEN** the page shows the sign-in screen, and opening "a" again shows the sign-in screen
+
+#### Scenario: The cookie of an ended session no longer works
+- **GIVEN** an owner who kept the value of its session cookie and signed out
+- **WHEN** a client joins its board with that cookie
+- **THEN** it receives the error `sign-in-required`
+
+### Requirement: An owner has a display name it can change
+
+The display name of an owner SHALL be taken from the provider's `name` claim at its first sign-in (`Owner` when the claim is missing), and SHALL be kept at later sign-ins. The account menu SHALL show it in a field: a new name, trimmed, of 1 to 80 characters, SHALL be stored when the owner confirms it; an empty name SHALL be refused and the previous one kept. Changing the name SHALL NOT be an undo step of the board.
+
+#### Scenario: The display name comes from the provider
+- **WHEN** an address signs in for the first time with the name "Ada Lovelace"
+- **THEN** the account button of the top bar is named after "Ada Lovelace"
+
+#### Scenario: The owner changes the display name
+- **GIVEN** a signed-in owner on its board
+- **WHEN** it opens the account menu, writes "Ada" in the name field and presses Enter
+- **THEN** the account button is named after "Ada", also after the page is reloaded
+
+#### Scenario: A later sign-in keeps the changed name
+- **GIVEN** an owner who changed its name to "Ada" and signed out
+- **WHEN** it signs in again and the provider gives the name "Ada Lovelace"
+- **THEN** the account button is named after "Ada"
+
+#### Scenario: An empty name is refused
+- **GIVEN** a signed-in owner named "Ada"
+- **WHEN** it empties the name field and presses Enter
+- **THEN** the name stays "Ada"
+
+#### Scenario: The name change is not an undo step
+- **GIVEN** a signed-in owner who placed a Post-it, then changed its name to "Ada"
+- **WHEN** it presses Cmd/Ctrl+Z, then Cmd/Ctrl+Shift+Z
+- **THEN** the undo removes the Post-it and the redo puts it back, and the name stays "Ada" throughout
+
+### Requirement: The page explains a board of another owner
+
+When the server answers `not-owner` or `too-many-documents`, the page SHALL show a screen saying so in place of the board, with the account menu to sign out, and SHALL NOT reconnect by itself.
+
+#### Scenario: The board of another owner is explained
+- **GIVEN** two whitelisted owners A and B, and a board "a" created by A
+- **WHEN** B, signed in, opens the address of "a"
+- **THEN** the page shows the screen saying that the board belongs to another owner, and no new connection is opened during 3 seconds
