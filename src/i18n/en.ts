@@ -458,6 +458,7 @@ export const en = {
 	'pages.backgroundCustom': 'Custom color',
 	'pages.backgroundHex': 'Hex code',
 	'pages.backgroundClose': 'Close',
+	'online.reconnecting': 'Reconnecting…',
 } as const
 
 export type Key = keyof typeof en

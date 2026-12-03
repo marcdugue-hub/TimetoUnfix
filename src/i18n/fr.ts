@@ -462,4 +462,5 @@ export const fr: Record<Key, string> = {
 	'pages.backgroundCustom': 'Couleur personnalisée',
 	'pages.backgroundHex': 'Code hexadécimal',
 	'pages.backgroundClose': 'Fermer',
+	'online.reconnecting': 'Reconnexion…',
 }
