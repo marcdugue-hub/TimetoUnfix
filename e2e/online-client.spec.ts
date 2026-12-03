@@ -1,7 +1,8 @@
 import { type Browser, expect, type Page, test } from '@playwright/test'
-import { createShape, dragShapeBy, make, pressEscape } from './helpers'
+import { BASE_TILE_KIND, createShape, dragShapeBy, make, pressEscape, readCamera } from './helpers'
 import { linkOf } from './helpers/link'
-import { joinBoard, leave, placesOf, uniqueBoard } from './helpers/participants'
+import { createPage, currentPage, pageAt, switchPage } from './helpers/pages'
+import { echoed, joinBoard, leave, placesOf, uniqueBoard } from './helpers/participants'
 import { chooseLanguage } from './helpers/properties'
 
 /** The banner an online page shows while its connection is lost. */
@@ -14,6 +15,16 @@ async function loseConnection(page: Page): Promise<void> {
 	const link = linkOf(page)
 	link.refuse(1_000)
 	await link.cut()
+}
+
+/** Gives `page` its connection back: its next attempt reaches the server. */
+function restoreConnection(page: Page): void {
+	linkOf(page).refuse(0)
+}
+
+/** Waits until `page` has joined its board again: the banner is gone (the backoff is at most 10 s). */
+async function rejoined(page: Page): Promise<void> {
+	await expect(banner(page)).toHaveCount(0, { timeout: 15_000 })
 }
 
 /**
@@ -67,5 +78,73 @@ test('The reconnection banner is named in both languages › The banner is named
 	await chooseLanguage(page, 'fr')
 	await loseConnection(page)
 	await expect(banner(page)).toHaveText('Reconnexion…', { timeout: 1_000 })
+	await leave([page])
+})
+
+test('The page reconnects and resynchronises › The page shows the changes made while it was away', async ({
+	browser,
+}, info) => {
+	const { first, second } = await pairWithPostIt(browser, info.title)
+	await loseConnection(second)
+	await expect(banner(second)).toBeVisible()
+	const created = await make(first, 'postIt', { x: 900, y: 300 })
+	await pressEscape(first)
+	await expect.poll(() => echoed(first, created)).toBe(true)
+	restoreConnection(second)
+	await rejoined(second)
+	await expect.poll(() => placesOf(second)).toEqual(await placesOf(first))
+	await leave([first, second])
+})
+
+test('The page reconnects and resynchronises › The board is editable again after the reconnection', async ({
+	browser,
+}, info) => {
+	const { first, second } = await pairWithPostIt(browser, info.title)
+	await loseConnection(second)
+	await expect(banner(second)).toBeVisible()
+	restoreConnection(second)
+	await rejoined(second)
+	const base = await make(second, BASE_TILE_KIND, { x: 900, y: 500 })
+	const placed = (await placesOf(second)).find((s) => s.id === base)
+	expect(placed?.kind).toBe(BASE_TILE_KIND)
+	await expect.poll(async () => (await placesOf(first)).find((s) => s.id === base)).toEqual(placed)
+	await leave([first, second])
+})
+
+test('The page reconnects and resynchronises › The page keeps its view after the reconnection', async ({
+	browser,
+}, info) => {
+	const page = await joinBoard(browser, uniqueBoard(info.title), { link: true })
+	await createPage(page)
+	const second = await pageAt(page, 1)
+	await expect.poll(() => echoed(page, second)).toBe(true)
+	await switchPage(page, second)
+	await page.evaluate(() => window.__e2e?.setCamera({ x: 120, y: 80, zoom: 2 }))
+	expect(await currentPage(page)).toBe(second)
+	await loseConnection(page)
+	await expect(banner(page)).toBeVisible()
+	restoreConnection(page)
+	await rejoined(page)
+	expect(await currentPage(page)).toBe(second)
+	expect(await readCamera(page)).toEqual({ x: 120, y: 80, zoom: 2 })
+	await leave([page])
+})
+
+test('The page reconnects and resynchronises › The page retries until the server answers', async ({
+	browser,
+}, info) => {
+	const page = await joinBoard(browser, uniqueBoard(info.title), { link: true })
+	const link = linkOf(page)
+	link.refuse(3)
+	const lost = Date.now()
+	await link.cut()
+	await expect(banner(page)).toBeVisible()
+	await rejoined(page)
+	const times = [lost, ...link.attempts().filter((at) => at >= lost)]
+	expect(times).toHaveLength(5)
+	const delays = times.slice(1).map((at, i) => at - (times[i] as number))
+	for (let i = 1; i < delays.length; i++) {
+		expect(delays[i] as number).toBeGreaterThan(delays[i - 1] as number)
+	}
 	await leave([page])
 })
