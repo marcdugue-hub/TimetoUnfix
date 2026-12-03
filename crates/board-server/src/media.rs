@@ -9,6 +9,8 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use serde_json::json;
 
+use board_file::image::ImageError;
+
 use crate::Hub;
 use crate::store::Media;
 
@@ -49,7 +51,7 @@ pub(crate) async fn upload(
     Path(name): Path<String>,
     State(hub): State<Arc<Hub>>,
     headers: HeaderMap,
-    body: Bytes,
+    body: Result<Bytes, axum::extract::rejection::BytesRejection>,
 ) -> Response {
     let key = headers
         .get(axum::http::header::AUTHORIZATION)
@@ -58,11 +60,21 @@ pub(crate) async fn upload(
     if !authorised(&hub, &name, key).await {
         return refused(StatusCode::FORBIDDEN, "forbidden");
     }
-    let prepared =
-        match tokio::task::spawn_blocking(move || board_file::image::prepare(&body)).await {
-            Ok(Ok(prepared)) => prepared,
-            _ => return refused(StatusCode::UNSUPPORTED_MEDIA_TYPE, "unsupported"),
-        };
+    // A body beyond the limit of the route is refused before any parsing (design D3).
+    let body = match body {
+        Ok(body) if body.len() <= board_file::image::MAX_BYTES => body,
+        _ => return refused(StatusCode::PAYLOAD_TOO_LARGE, "too-large"),
+    };
+    let prepared = match tokio::task::spawn_blocking(move || board_file::image::prepare(&body))
+        .await
+    {
+        Ok(Ok(prepared)) => prepared,
+        Ok(Err(ImageError::TooLarge)) => {
+            return refused(StatusCode::PAYLOAD_TOO_LARGE, "too-large");
+        }
+        Ok(Err(ImageError::Unsafe)) => return refused(StatusCode::UNPROCESSABLE_ENTITY, "unsafe"),
+        _ => return refused(StatusCode::UNSUPPORTED_MEDIA_TYPE, "unsupported"),
+    };
     let media = Media {
         id: board_file::asset_id(&prepared.bytes),
         mime: prepared.mime,
@@ -85,5 +97,19 @@ pub(crate) async fn upload(
             json!({ "id": media.id, "mime": media.mime, "size": media.bytes.len() }),
         ),
         _ => refused(StatusCode::SERVICE_UNAVAILABLE, "unavailable"),
+    }
+}
+
+/// `GET /media/{id}` (design D3): the stored bytes of image `id`, 404 when it is not held.
+pub(crate) async fn serve(Path(id): Path<String>, State(hub): State<Arc<Hub>>) -> Response {
+    let store = Arc::clone(&hub.store);
+    match tokio::task::spawn_blocking(move || store.media(&id)).await {
+        Ok(Ok(Some((mime, bytes)))) => (
+            StatusCode::OK,
+            [(axum::http::header::CONTENT_TYPE, mime)],
+            bytes,
+        )
+            .into_response(),
+        _ => StatusCode::NOT_FOUND.into_response(),
     }
 }

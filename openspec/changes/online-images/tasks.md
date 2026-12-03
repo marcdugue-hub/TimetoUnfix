@@ -16,13 +16,13 @@ Strict TDD (AGENTS.md, Workflow): each "Write the failing test" task is committe
 
 - [ ] 3.1 Write the failing tests `Only a joined owner or guest uploads an image › An owner uploads a PNG`, `› A guest uploads an image` and `› A reader's welcome carries no upload key` in a new `crates/board-server/tests/media.rs` (HTTP helper in `tests/common`). Run `cargo test -p board-server --test media`; expected failure: the welcome has no `upload` field / the route answers 404.
 - [x] 3.2 Implement it: `getrandom` dependency (and its row in `crates/board-core/tests/layering.rs`), key drawn per owner or guest join, kept in `Participant`, sent as `upload` in the welcome; route `POST /board/{name}/media` with the body limit of D3; preparation by `board_file::image::prepare`; `media` and `document_media` tables (schema version 2 migration); 201 / 200 answers.
-- [ ] 3.3 Write the failing tests `› An upload without a key is refused`, `› The key of another board is refused` and `› The key of a participant who left is refused`. Run `cargo test -p board-server --test media`; expected failure: status 201 instead of 403 (if 3.2 already refuses, commit as guards and say so).
-- [ ] 3.4 Implement it: the lookup of the key among the participants of the room named by the path, 403 `forbidden` otherwise.
+- [x] 3.3 Write the failing tests `› An upload without a key is refused`, `› The key of another board is refused` and `› The key of a participant who left is refused`. Run `cargo test -p board-server --test media`; expected failure: status 201 instead of 403 (if 3.2 already refuses, commit as guards and say so).
+- [x] 3.4 Implement it: the lookup of the key among the participants of the room named by the path, 403 `forbidden` otherwise.
 
 ## 4. Content checks on the server
 
-- [ ] 4.1 Write the failing tests `The server checks every uploaded image by its content › The text chunks of an uploaded PNG are stripped`, `› A text declared as a PNG is refused`, `› A GIF is refused`, `› An upload over 20 MiB is refused`. Run `cargo test -p board-server --test media`; expected failure: the media GET route answers 404 / the refusal status or code differs.
-- [ ] 4.2 Implement it: error mapping of `ImageError` (413/415/422 with JSON codes), the oversize body answered `too-large`; a minimal `GET /media/{id}` returning the stored bytes.
+- [x] 4.1 Write the failing tests `The server checks every uploaded image by its content › The text chunks of an uploaded PNG are stripped`, `› A text declared as a PNG is refused`, `› A GIF is refused`, `› An upload over 20 MiB is refused`. Run `cargo test -p board-server --test media`; expected failure: the media GET route answers 404 / the refusal status or code differs.
+- [x] 4.2 Implement it: error mapping of `ImageError` (413/415/422 with JSON codes), the oversize body answered `too-large`; a minimal `GET /media/{id}` returning the stored bytes.
 - [ ] 4.3 Write the failing tests `› An uploaded SVG is sanitized by the allow-list`, `› An SVG whose style loads an outside resource is refused`, `› An SVG that declares an entity is refused`, `› The same bytes are stored once`, `› A prepared image uploaded again keeps its id` (server level). Run `cargo test -p board-server --test media`; expected failure: assertions on the served bytes or the row count (commit as guards if the pipeline of 4.2 already gives them, and say so).
 - [ ] 4.4 Implement what 4.3 needs (dedupe by id with an added link, no second row).
 

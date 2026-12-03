@@ -165,4 +165,16 @@ impl Store {
         tx.commit().map_err(failed)?;
         Ok(added == 1)
     }
+
+    /// The media type and the bytes of image `id`, if it is stored.
+    pub(crate) fn media(&self, id: &str) -> std::io::Result<Option<(String, Vec<u8>)>> {
+        let conn = self.conn.lock().map_err(failed)?;
+        conn.query_row(
+            "SELECT mime, bytes FROM media WHERE id = ?1",
+            params![id],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()
+        .map_err(failed)
+    }
 }

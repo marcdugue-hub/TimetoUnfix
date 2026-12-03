@@ -95,6 +95,7 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
                 board_file::image::MAX_BYTES + 1,
             )),
         )
+        .route("/media/{id}", get(media::serve))
         .with_state(Arc::clone(&hub));
     // The files of the web page beside the boards, `index.html` for any other path (design D12).
     let app = match &hub.config.web_root {
