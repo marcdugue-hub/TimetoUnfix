@@ -71,12 +71,12 @@ Strict TDD (AGENTS.md, Workflow): each "Write the failing test" task is committe
 
 ## 11. Served page under the policy
 
-- [ ] 11.1 Write the failing e2e test `The served page shares images under the content security policy › The served page shares an image under the policy` against the served server of `online-client` (port 7172). Run it; expected failure: the second page shows the placeholder or a policy violation is reported.
-- [ ] 11.2 Implement what it needs (only a directive of the page policy if a violation shows; record it in the decision).
+- [x] 11.1 Write the failing e2e test `The served page shares images under the content security policy › The served page shares an image under the policy` against the served server of `online-client` (port 7172). Run it; expected failure: the second page shows the placeholder or a policy violation is reported.
+- [x] 11.2 Implement what it needs (only a directive of the page policy if a violation shows; record it in the decision).
 
 ## 12. Undo/redo, layering, docs, gate
 
-- [ ] 12.1 Undo/redo impact: confirm that no new gesture was added (the import, drop, paste and card gestures keep one step each, covered by 9.3); no new undo test beyond 9.3.
+- [x] 12.1 Undo/redo impact: confirm that no new gesture was added (the import, drop, paste and card gestures keep one step each, covered by 9.3); no new undo test beyond 9.3.
 - [ ] 12.2 Layering: `cargo test -p board-core --test layering` and `npx vitest run src/layering.test.ts` pass with `getrandom` and `media.ts` listed.
-- [ ] 12.3 Write `docs/decisions/NNNN-online-images.md` (next free number) and its row in `docs/decisions/README.md`: D1 to D11.
+- [x] 12.3 Write `docs/decisions/NNNN-online-images.md` (next free number) and its row in `docs/decisions/README.md`: D1 to D11.
 - [ ] 12.4 Gate: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npx playwright test e2e/online-images.spec.ts e2e/online-client.spec.ts e2e/live-sync.spec.ts e2e/image-import.spec.ts --project=chromium`, then the full `npm run test:e2e`.

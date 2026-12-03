@@ -144,6 +144,13 @@ The image size limit is **not** a field: the owner asked for the same limit as t
 - `src/host/online.ts`: no import of values from `src/core-pkg` (none at all).
 - `src/app/collab/media.ts`: pure, no import. The gateway stays the only module that imports values from `src/core-pkg`.
 
+### D13. Choices made at apply
+
+- The HTTP client of the Rust tests is a small HTTP/1.1 request over `TcpStream` in `tests/common` (no new dev dependency); `board-file` is a regular dependency of `board-server`.
+- The disk and collection scenarios live in `tests/binary.rs`, since they read the log lines of the process.
+- `upload-refused` is logged for the quota and the disk refusals (the spec names `disk-low`).
+- A reader's refusal follows the owner's change of language only if the page reads the document's language after a remote patch: the gateway now does so when it changed (spec `i18n`, reader scenario).
+
 ## Risks / Trade-offs
 
 - [A guest floods uploads] → bounded by the owner's quota and the free disk; each upload costs one parse of at most 20 MiB. A request rate limit can come later with #246.
