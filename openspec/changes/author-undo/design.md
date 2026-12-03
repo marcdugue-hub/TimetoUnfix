@@ -34,12 +34,14 @@ Each stacked entry (`Stamped` in `history.rs`) gains `overtaken: bool` and `slid
 |---|---|
 | `put`, `delete`, `order` of shape `s` on page `p` | `Shape(s)`, `PageContent(p)` |
 | `group`, `ungroup` of group `g` on page `p` | `Group(g)`, `PageContent(p)` |
-| `pageCreate` of `p` | `Page(p)` (all properties) |
+| `pageCreate` of `p` | nothing (see below) |
 | `pageDelete` of `p` | `PageGone(p)` |
 | `pageRename` / `pageMove` / `pageBackground` of `p` | `PageName(p)` / `PagePlace(p)` / `PageBackground(p)` |
 | `slides`, `documentColors` | `Slides`, `DocumentColors`, only when the value changed |
 | `settings` | `TextSizes` when `text_sizes` changed, `Settings` when anything else changed |
 | `properties` | `Properties` when the value changed |
+
+A remote `pageCreate` names no key: page ids are unique per author (decision 0103), so a remote creation of a page an own step created or deleted can only follow a remote deletion of it, which already marked the step by `PageGone(p)`.
 
 An entry is overtaken when one of its keys meets the touched set:
 
@@ -47,7 +49,7 @@ An entry is overtaken when one of its keys meets the touched set:
 |---|---|
 | `Create`, `Delete`, `Modify`, `Reorder` of `s` (page of the entry `p`), `PageShape { page: p, .. }` of `s` | `Shape(s)`, or `PageGone(p)` |
 | `Groups { before, after }` | `Group(g)` for any `g` that differs between before and after, or `PageGone(p)` |
-| `PageCreate` / `PageDelete` of `p` | `Page(p)`, `PageContent(p)`, `PageGone(p)`, `PageName(p)`, `PagePlace(p)`, `PageBackground(p)` |
+| `PageCreate` / `PageDelete` of `p` | `PageContent(p)`, `PageGone(p)`, `PageName(p)`, `PagePlace(p)`, `PageBackground(p)` |
 | `PageRename` / `PageMove` / `PageBackground` of `p` | the same property of `p`, or `PageGone(p)` |
 | `DocumentColors` / `TextSizes` | `DocumentColors` / `TextSizes` |
 | `DocumentSettings` (command) | `TextSizes`, `Settings` or `Properties` |
@@ -84,6 +86,7 @@ Test first (coordinator's note): `board-core` scenario "The next own step record
 
 ### D6. Where the code goes
 
+- Scenarios added during apply to the `undo-redo` delta: "A rename of a page another participant renamed since is skipped" and "A move or a background of a page another participant changed since is skipped", so that the page property keys have their tests.
 - `crates/board-core/src/history.rs`: `Stamped { overtaken, slides_overtaken }`, `Touched` and `Key` (plain data, `pub(crate)`), `Entry::keys`, `History::overtake`, `History::drop_overtaken`, `Entry::apply` and `send` skipping `Slides` when `slides_overtaken`.
 - `crates/board-core/src/editor_remote.rs`: `remote_op` returns the keys it changed (comparing document-level values before and after); `remote_patch` and `follow_gesture` hand them to `History::overtake`.
 - `crates/board-core/src/editor.rs`: `drop_overtaken` first in the undo and redo path; `editor_remote.rs`: `remote_patch` ends by taking the reconciled order as committed (D5).

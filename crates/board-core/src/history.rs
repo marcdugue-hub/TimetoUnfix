@@ -22,6 +22,9 @@ pub(crate) enum Key {
     PageContent(PageId),
     /// The page was deleted.
     PageGone(PageId),
+    PageName(PageId),
+    PagePlace(PageId),
+    PageBackground(PageId),
 }
 
 /// The keys a remote apply changed (design D1).
@@ -338,8 +341,15 @@ impl Entry {
             }
             Op::PageCreate { page: p, .. } | Op::PageDelete { page: p, .. } => {
                 let id = &p.id;
-                has(Key::PageContent(id.clone())) || gone(Some(id))
+                has(Key::PageContent(id.clone()))
+                    || has(Key::PageName(id.clone()))
+                    || has(Key::PagePlace(id.clone()))
+                    || has(Key::PageBackground(id.clone()))
+                    || gone(Some(id))
             }
+            Op::PageRename { id, .. } => has(Key::PageName(id.clone())) || gone(Some(id)),
+            Op::PageMove { id, .. } => has(Key::PagePlace(id.clone())) || gone(Some(id)),
+            Op::PageBackground { id, .. } => has(Key::PageBackground(id.clone())) || gone(Some(id)),
             _ => false,
         })
     }

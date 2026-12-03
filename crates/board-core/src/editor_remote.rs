@@ -22,6 +22,9 @@ fn keys_of(op: &PatchOp) -> Touched {
             vec![Key::Group(id.clone()), Key::PageContent(page.clone())]
         }
         PatchOp::PageDelete { id } => vec![Key::PageGone(id.clone())],
+        PatchOp::PageRename { id, .. } => vec![Key::PageName(id.clone())],
+        PatchOp::PageMove { id, .. } => vec![Key::PagePlace(id.clone())],
+        PatchOp::PageBackground { id, .. } => vec![Key::PageBackground(id.clone())],
         _ => Vec::new(),
     };
     keys.into_iter().collect()

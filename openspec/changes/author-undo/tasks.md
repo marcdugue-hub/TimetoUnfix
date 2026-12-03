@@ -28,7 +28,7 @@ Red rule for this change: every test is written and committed before the impleme
 
 - [x] 3.1 Write the failing native tests `Undo skips a step another participant changed since › A step on a page another participant deleted is skipped` and `› Undoing a page creation is skipped when another participant drew on it` (filter `page`, expected failure: the undo recreates the deleted page of the board, or deletes the page holding the remote Post-it)
 - [x] 3.2 Write the failing e2e tests of the same two scenarios (page menu and page tabs, palette, relay; `-g "A step on a page another participant deleted"` and `-g "Undoing a page creation is skipped"`, expected failure: the same as 3.1)
-- [ ] 3.3 Implement the page keys of design D1 (`PageGone`, `PageContent`, `Page`, `PageName`, `PagePlace`, `PageBackground`) for remote page and shape operations and for own page steps; verify both commands pass
+- [x] 3.3 Implement the page keys of design D1 (`PageGone`, `PageContent`, `Page`, `PageName`, `PagePlace`, `PageBackground`) for remote page and shape operations and for own page steps; verify both commands pass
 
 ## 4. Skipping a document-level step and the order of the slides (partial cases)
 
