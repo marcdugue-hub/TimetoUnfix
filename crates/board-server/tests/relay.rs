@@ -23,9 +23,18 @@ const WAIT: Duration = Duration::from_secs(5);
 /// How long a test waits to be sure that a message does not come.
 const SILENCE: Duration = Duration::from_millis(300);
 
+/// The configuration of an in-process server: a free port, a fresh data directory of the
+/// temporary folder (the server stores its documents there, design D4).
 fn config() -> Config {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("a clock")
+        .as_nanos();
+    let data =
+        std::env::temp_dir().join(format!("board-server-relay-{}-{nanos}", std::process::id()));
     Config {
         listen: "127.0.0.1:0".to_owned(),
+        data_dir: data.display().to_string(),
         ..Config::default()
     }
 }

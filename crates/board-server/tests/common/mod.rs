@@ -20,11 +20,30 @@ pub const WAIT: Duration = Duration::from_secs(5);
 /// How long a test waits to be sure that a message does not come.
 pub const SILENCE: Duration = Duration::from_millis(300);
 
+/// The configuration of an in-process server: a free port, a fresh data directory.
 pub fn config() -> Config {
     Config {
         listen: "127.0.0.1:0".to_owned(),
+        data_dir: fresh_dir("data").display().to_string(),
         ..Config::default()
     }
+}
+
+/// A fresh empty directory of the temporary folder.
+pub fn fresh_dir(label: &str) -> std::path::PathBuf {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("a clock")
+        .as_nanos();
+    let dir = std::env::temp_dir().join(format!(
+        "board-server-test-{label}-{}-{nanos}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    std::fs::create_dir_all(&dir).expect("a temporary directory");
+    dir
 }
 
 pub async fn start(config: Config) -> SocketAddr {
