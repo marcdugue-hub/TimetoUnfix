@@ -118,6 +118,11 @@ pub struct Provider {
     pub client_secret: String,
 }
 
+/// An address as the whitelist compares it: trimmed, in lowercase (change `owner-auth`, D5).
+pub(crate) fn normalised(email: &str) -> String {
+    email.trim().to_lowercase()
+}
+
 /// True when `host` (without port) is `localhost` or a loopback address.
 pub(crate) fn loopback_host(host: &str) -> bool {
     host == "localhost"
@@ -158,6 +163,19 @@ impl Config {
 
     /// The checks of the sign-in fields (change `owner-auth`, design D7).
     fn check(&self) -> Result<(), String> {
+        let mut seen = std::collections::HashSet::new();
+        for entry in &self.owners {
+            let email = normalised(&entry.email);
+            if !email.contains('@') {
+                return Err(format!("owners: the address {:?} has no @", entry.email));
+            }
+            if !seen.insert(email) {
+                return Err("owners: the same address twice".to_owned());
+            }
+        }
+        if self.providers.all().next().is_some() && self.public_url.is_none() {
+            return Err("public_url: required with a provider".to_owned());
+        }
         if self.owners.iter().filter(|o| o.admin).count() > 1 {
             return Err("owners: two admin entries (one `admin = true` at most)".to_owned());
         }
