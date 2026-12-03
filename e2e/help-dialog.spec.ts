@@ -263,7 +263,7 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 			'Text',
 			'Files',
 		])
-		expect(groups.map((group) => group.rows)).toEqual([10, 2, 2, 8, 2, 4, 2, 5, 12, 5])
+		expect(groups.map((group) => group.rows)).toEqual([11, 2, 2, 8, 2, 4, 2, 5, 12, 5])
 	})
 
 	test('The Files group has a row for export', async ({ page }) => {
@@ -333,6 +333,25 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 		])
 	})
 
+	test('The Selection group lists the lock shortcut', async ({ page }) => {
+		await openHelp(page)
+		const ids = await page
+			.getByTestId('help-group-selection')
+			.locator('[data-testid^="help-shortcut-"]')
+			.evaluateAll((nodes) =>
+				nodes.map((node) => (node.getAttribute('data-testid') ?? '').replace('help-shortcut-', '')),
+			)
+		expect(ids.slice(ids.indexOf('ungroup'), ids.indexOf('ungroup') + 3)).toEqual([
+			'ungroup',
+			'lock',
+			'delete',
+		])
+		const row = page.getByTestId('help-shortcut-lock')
+		await expect(row.locator('dt')).toHaveText('Lock or unlock')
+		const accelerator = (await isMac(page)) ? 'Cmd' : 'Ctrl'
+		await expect(row.locator('dd')).toHaveText(`Shift+${accelerator}+L`)
+	})
+
 	test('The Arrange group lists the stacking shortcuts', async ({ page }) => {
 		await openHelp(page)
 		const ids = await shortcutsPanel(page)
@@ -370,6 +389,7 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 				'select-all',
 				'group',
 				'ungroup',
+				'lock',
 				'delete',
 				'cancel-drag',
 			],
@@ -422,7 +442,7 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 				)
 			expect(ids, group).toEqual(rows)
 		}
-		expect(await shortcutsPanel(page).locator('[data-testid^="help-shortcut-"]').count()).toBe(52)
+		expect(await shortcutsPanel(page).locator('[data-testid^="help-shortcut-"]').count()).toBe(53)
 	})
 
 	test('Every row shows a label and its keys', async ({ page }) => {

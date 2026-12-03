@@ -60,8 +60,8 @@ Working rules for this change:
 
 ## 8. Help and languages (requirements "The Shortcuts tab lists the commands in groups" of `help-dialog`, "The lock is named in both languages" of `i18n`)
 
-- [ ] 8.1 Write the failing Vitest test in `src/app/help/shortcuts.test.ts` and the e2e test `The Shortcuts tab lists the commands in groups › The Selection group lists the lock shortcut` in the existing Help e2e file (expected failure: no row `lock`)
-- [ ] 8.2 Implement the `lock` row of `shortcuts.ts` and `help.shortcut.lock` in `fr` and `en`; verify both tests and the existing Help tests pass
+- [x] 8.1 Write the failing Vitest test in `src/app/help/shortcuts.test.ts` and the e2e test `The Shortcuts tab lists the commands in groups › The Selection group lists the lock shortcut` in the existing Help e2e file (expected failure: no row `lock`)
+- [x] 8.2 Implement the `lock` row of `shortcuts.ts` and `help.shortcut.lock` in `fr` and `en`; verify both tests and the existing Help tests pass
 - [ ] 8.3 Write the failing e2e tests `The lock is named in both languages › The lock is named in French` and `› The lock is named in English` (expected failure: the French labels are missing, if 2.4 and 4.x used English literals; otherwise keep as regression guards and say so)
 - [ ] 8.4 Implement the keys `lock.lock`, `lock.unlock`, `lock.locked` in `src/i18n` (fr, en) and use them everywhere; verify the e2e tests and `npm run test:unit` pass
 
