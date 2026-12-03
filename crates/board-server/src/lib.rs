@@ -4,6 +4,7 @@
 
 mod config;
 mod protocol;
+mod rights;
 mod room;
 mod validate;
 
@@ -13,7 +14,7 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::extract::ws::{Message, Utf8Bytes, WebSocket, WebSocketUpgrade};
-use axum::extract::{Path, State};
+use axum::extract::{Path, RawQuery, State};
 use axum::response::Response;
 use axum::routing::get;
 use axum::serve::ListenerExt;
@@ -21,6 +22,7 @@ use tokio::sync::{Mutex, mpsc};
 
 pub use config::Config;
 use protocol::{Incoming, error};
+use rights::Role;
 use room::{Participant, Room, drawn_seed};
 
 /// Starts the server on `config.listen` and returns the address it listens on (port 0 picks a
@@ -52,16 +54,18 @@ struct Hub {
 async fn upgrade(
     ws: WebSocketUpgrade,
     Path(name): Path<String>,
+    RawQuery(query): RawQuery,
     State(hub): State<Arc<Hub>>,
 ) -> Response {
-    ws.on_upgrade(move |socket| participate(socket, name, hub))
+    let role = Role::from_query(query.as_deref());
+    ws.on_upgrade(move |socket| participate(socket, name, role, hub))
 }
 
 /// The life of one participant: it joins, receives its welcome and the operations of the board
 /// through its queue, and leaves when its connection closes.
-async fn participate(mut socket: WebSocket, name: String, hub: Arc<Hub>) {
+async fn participate(mut socket: WebSocket, name: String, role: Role, hub: Arc<Hub>) {
     let (sender, mut queue) = mpsc::channel(hub.config.queue_per_participant);
-    let (board, id) = match join(&hub, &name, sender).await {
+    let (board, id) = match join(&hub, &name, role, sender).await {
         Ok(joined) => joined,
         Err(code) => {
             let _ = socket.send(error(code)).await;
@@ -95,6 +99,7 @@ async fn participate(mut socket: WebSocket, name: String, hub: Arc<Hub>) {
 async fn join(
     hub: &Hub,
     name: &str,
+    role: Role,
     sender: mpsc::Sender<Utf8Bytes>,
 ) -> Result<(Arc<Mutex<Room>>, String), &'static str> {
     // The map stays locked while the participant is added, so that a board its last participant
@@ -121,7 +126,7 @@ async fn join(
         Participant {
             queue: sender,
             seed,
-            role: "owner",
+            role,
         },
     );
     // The welcome is the first message of the queue: any patch numbered later comes after.
@@ -147,6 +152,10 @@ async fn receive(config: &Config, room: &Mutex<Room>, from: &str, text: &str) {
     };
     let mut room = room.lock().await;
     let checked = parsed.and_then(|patch| {
+        let role = room.participants.get(from).map(|p| &p.role);
+        if !role.is_some_and(|role| rights::allowed(role, &room.doc, &patch)) {
+            return Err("forbidden");
+        }
         validate::validate(&room.doc, &patch, config.max_shapes_per_document).map(|()| patch)
     });
     match checked {

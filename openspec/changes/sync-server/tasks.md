@@ -29,8 +29,8 @@ Working rules for this change:
 
 ## 5. Roles and locks (requirements "The server enforces the roles of the participants" and "Locked elements and locks are the owner's" of `sync-server`)
 
-- [ ] 5.1 Write the failing tests `The server enforces the roles of the participants › A reader's patch is refused`, `› A guest changes a shape of a shared page`, `› A guest's patch on a page not shared is refused`, `› A guest's page creation is refused`, `› A guest's document setting is refused` and `› An owner creates a page and changes a setting` in `crates/board-server/tests/rights.rs`, joining with `?role=` and `?pages=` (design D6) (filter `roles`, expected failure: the reader's patch is numbered and the owner receives it)
-- [ ] 5.2 Implement the join query (`role`, `pages`) and `rights.rs` for roles and pages (design D6, D7 table); verify the tests pass
+- [x] 5.1 Write the failing tests `The server enforces the roles of the participants › A reader's patch is refused`, `› A guest changes a shape of a shared page`, `› A guest's patch on a page not shared is refused`, `› A guest's page creation is refused`, `› A guest's document setting is refused` and `› An owner creates a page and changes a setting` in `crates/board-server/tests/rights.rs`, joining with `?role=` and `?pages=` (design D6) (filter `roles`, expected failure: the reader's patch is numbered and the owner receives it)
+- [x] 5.2 Implement the join query (`role`, `pages`) and `rights.rs` for roles and pages (design D6, D7 table); verify the tests pass
 - [ ] 5.3 Write the failing tests `Locked elements and locks are the owner's › A guest's move of a locked shape is refused`, `› A guest's delete of a locked shape is refused`, `› A guest's lock is refused` and `› An owner unlocks a locked shape` in `rights.rs` (filter `locked`, expected failure: the guest's move of the locked Post-it is numbered)
 - [ ] 5.4 Implement the lock checks of `rights.rs`; verify the tests pass
 

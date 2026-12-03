@@ -8,6 +8,7 @@ use board_model::{Document, Patch};
 use tokio::sync::mpsc;
 
 use crate::protocol;
+use crate::rights::Role;
 
 /// One room (design D3): the document as the accepted patches leave it, folded (every page holds
 /// its own content, `board_model::patch::fold`), the number of the last patch applied, every
@@ -29,7 +30,7 @@ pub(crate) struct Room {
 pub(crate) struct Participant {
     pub(crate) queue: mpsc::Sender<Utf8Bytes>,
     pub(crate) seed: String,
-    pub(crate) role: &'static str,
+    pub(crate) role: Role,
 }
 
 impl Room {
@@ -52,7 +53,7 @@ impl Room {
         Some(protocol::welcome(
             id,
             &p.seed,
-            p.role,
+            p.role.name(),
             self.seq,
             &self.wire_document(),
         ))
