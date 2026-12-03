@@ -423,9 +423,20 @@ All of the above is `scripts/gate.sh [--desktop] [--pkg] "<spec files>"` (run it
     RAM 5 MiB, fan-out p95 13 ms; owner checkpoint pending; one mixed test commit c7d6ff03 accepted after Red replay
     12/12), `author-scoped-ids` #233 (PR #255, 0103), `shape-patches` #234 (PR #256, 0104), `author-undo` #235 (PR #257,
     0105), `shape-lock` #236 (PR #258, 0106), and `sync-server` #237 (PR #259, 0107; Red replay 13/13; full e2e not run, gate on the touched specs). Epics #227 and #228 closed.
-    Next free decision number: 0108. Next: `online-client` #238. Lessons: an agent can stop with background work and
+    Next free decision number then: 0108. Next then: `online-client` #238. Lessons: an agent can stop with background work and
     re-notify several times before its report (wait); the full e2e of an apply is cut when the deadline moves (the
     coordinator's gate on the touched specs replaced it for sync-server, whose page change is the opt-in collab client).
+  - **Run of 2026-12-03 08:00 to 12:00** (owner): owner's answers: go for the spike (0102 accepted, PR #261), OK on the
+    flagged choices of author-scoped-ids, shape-patches, author-undo, sync-server and online-images (CORS * on the media
+    routes, keyless picture reads); shape-lock OK except the Lock button, which must leave the left vertical toolbar for
+    the contextual formatting bar of every element: follow-up issue #264 `lock-button-placement`, inserted after #239 in
+    the run order (now 22 changes; the 'Run order: N of 21' line of the issues from #246 on is off by one, the epic lists
+    rule). Merged: `online-client` #238 (PR #262, 0108), `online-images` #239 (PR #265, 0109; Red replay 12/12; full e2e
+    not run, gate on the touched specs). 9 of 22 merged; next `lock-button-placement` #264 (touchy, `gate.sh --desktop`),
+    then `owner-auth` #246. Next free decision number: 0110. The coordinator now delegates review, Red replay, gate, PR
+    and merge to subagents (decision of 2026-12-03). Incident: iCloud duplicate ref files named `<ref> 2` under
+    `.git/refs` of the main checkout broke `git fetch` in finish.sh; delete them (after checking they are stale) and
+    fetch again.
 
 To run another batch, create an epic and one issue per change (body = brief, ending with the
 `## Progress` checklist), set `EPIC`, `MILESTONE`, `WORKTREE` and `REPORT` in `scripts/env.sh`, then follow
