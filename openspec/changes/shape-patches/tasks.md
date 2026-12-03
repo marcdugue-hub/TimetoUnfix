@@ -51,20 +51,20 @@ Working rules for this change:
 
 ## 8. Pages (requirement "Page operations travel as patch operations" of `pages`)
 
-- [ ] 8.1 Write the failing native tests `Page operations travel as patch operations › A duplicated page is one operation with its content`, `› A remote created page does not become current`, `› A remote rename, move and background change the page list` and `› A remote deletion of the current page shows the previous one` in `crates/board-core/tests/shape_patches.rs` (filter `page_operations`, expected failure: the current page changes on a remote creation, or the remote deletion leaves an index out of range)
-- [ ] 8.2 Implement the page operations of `apply_op` and the editor's handling of the current page (design D6, step 3); verify the command passes
+- [x] 8.1 Write the failing native tests `Page operations travel as patch operations › A duplicated page is one operation with its content`, `› A remote created page does not become current`, `› A remote rename, move and background change the page list` and `› A remote deletion of the current page shows the previous one` in `crates/board-core/tests/shape_patches.rs` (filter `page_operations`, expected failure: the current page changes on a remote creation, or the remote deletion leaves an index out of range)
+- [x] 8.2 Implement the page operations of `apply_op` and the editor's handling of the current page (design D6, step 3); verify the command passes
 
 ## 9. Round trip (requirement "The patches of a session rebuild its document")
 
-- [ ] 9.1 Move the fixture loader of `crates/board-core/tests/replay.rs` into `tests/common` (refactor, no behavior); verify `bash scripts/cargo.sh test -p board-core --test replay` passes
-- [ ] 9.2 Write the failing test `The patches of a session rebuild its document › Each parity session rebuilds its document natively` with the `content` helper of design D8 (`bash scripts/cargo.sh test -p board-core --test shape_patches rebuilds`, expected failure: the content differs for the first fixture whose session the earlier tasks do not cover yet, named in the message; if none differs, write the commit's `Red:` line from a run before 9.1's loader is used, or say in the commit that the property already holds)
-- [ ] 9.3 Implement the fixes the round trip shows; verify the command passes
-- [ ] 9.4 Write the failing e2e test `The patches of a session rebuild its document › Each parity session rebuilds its document in Chromium` in `e2e/replay-fixtures.spec.ts` (the content folding helper in `e2e/helpers`; `npx playwright test e2e/replay-fixtures.spec.ts --project=chromium -g "rebuilds its document in Chromium"`, expected failure: the content after applying the patches differs, or `applyPatch` was not wired for a variant)
-- [ ] 9.5 Implement what remains; verify the e2e test passes
+- [x] 9.1 Move the fixture loader of `crates/board-core/tests/replay.rs` into `tests/common` (refactor, no behavior); verify `bash scripts/cargo.sh test -p board-core --test replay` passes
+- [x] 9.2 Write the failing test `The patches of a session rebuild its document › Each parity session rebuilds its document natively` with the `content` helper of design D8 (`bash scripts/cargo.sh test -p board-core --test shape_patches rebuilds`, expected failure: the content differs for the first fixture whose session the earlier tasks do not cover yet, named in the message; if none differs, write the commit's `Red:` line from a run before 9.1's loader is used, or say in the commit that the property already holds)
+- [x] 9.3 Implement the fixes the round trip shows; verify the command passes
+- [x] 9.4 Write the failing e2e test `The patches of a session rebuild its document › Each parity session rebuilds its document in Chromium` in `e2e/replay-fixtures.spec.ts` (the content folding helper in `e2e/helpers`; `npx playwright test e2e/replay-fixtures.spec.ts --project=chromium -g "rebuilds its document in Chromium"`, expected failure: the content after applying the patches differs, or `applyPatch` was not wired for a variant)
+- [x] 9.5 Implement what remains; verify the e2e test passes
 
 ## 10. Decision record and gate
 
-- [ ] 10.1 Write `docs/decisions/NNNN-shape-patches.md` (next free number, 0104 when proposed): the wire format, the outbox, the deferral rule, the removal of `PageShapes`, and what `sync-server` inherits (design D9); add its row to `docs/decisions/README.md`
+- [x] 10.1 Write `docs/decisions/NNNN-shape-patches.md` (next free number, 0104 when proposed): the wire format, the outbox, the deferral rule, the removal of `PageShapes`, and what `sync-server` inherits (design D9); add its row to `docs/decisions/README.md`
 - [ ] 10.2 Run the gate: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npx playwright test e2e/shape-patches.spec.ts e2e/replay-fixtures.spec.ts e2e/live-sync.spec.ts --project=chromium`, then the full `npm run test:e2e`; all green, no test skipped or weakened
 
 ## Workflow follow-up

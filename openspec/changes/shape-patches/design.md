@@ -120,6 +120,15 @@ Consequence: the whole record wins, so a remote text change of a Post-it I am mo
 - `base` starts at 0 and is only moved by remote patches in this change.
 - The decision record is written during apply with the next free number (0104 when this was written).
 
+### D11. Choices made during apply (nobody could be asked)
+
+- **Places in the paint order** (D3 refined): an inserted shape (`Create` forward, `Delete` backward) carries the place its history operation gave it, and a `Reorder` becomes an `order` with its `to` (forward) or `from` (backward), instead of the shape's current index. These operations are kept in the order of the outbox (not deduplicated), so that a step that inserts and reorders several shapes replays the same list changes in the same order on the receiver; reading the current index and sorting failed for some reorders. A plain `put` of a shape already put in the patch is left out (both carry the current record); any other repeated key keeps its last operation.
+- **A canceled gesture holds nothing** (D7): after Escape the gesture is `Canceled` until the release, but its shapes are back where they were, so the operations kept aside are settled at once (the spec's "the user then presses Escape").
+- **What a remote patch held back adds**: the shapes a remote patch touched during a gesture do not join the held ones (only the inputs of the gesture itself do).
+- **The Chromium round trip** compares the description and the language but not the title and the author, which live in the manifest of a file and not in the document JSON the hook reads; the native round trip compares all three.
+- **Remote apply of a `pageCreate` whose id the document holds** changes nothing (no id held twice).
+- Task 9.1 (the fixture loader moved to `tests/common/fixtures.rs`) is committed with the test of 9.2: the TDD check refuses a `refactor` commit that touches test files.
+
 ## Risks / Trade-offs
 
 - [Whole-record last writer wins loses a concurrent change of another field of the same shape] → accepted by decision 0102; field patches only if a measure asks for them.
