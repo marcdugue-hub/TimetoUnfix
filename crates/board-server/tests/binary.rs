@@ -184,3 +184,81 @@ async fn batches_the_stored_content_is_compressed() {
         serde_json::from_slice(&text).expect("the JSON of a document");
     assert_eq!(document.pages[0].shapes, [post_it("s1", 0.0)]);
 }
+
+/// The participant leaves: its connection closes.
+async fn leave(mut socket: Socket) {
+    let _ = socket.close(None).await;
+    drop(socket);
+}
+
+/// The document "name" as the database of `data` holds it, if any.
+fn stored(data: &Path, name: &str) -> Option<board_model::Document> {
+    let db = rusqlite::Connection::open(data.join("board-server.sqlite")).ok()?;
+    let content: Vec<u8> = db
+        .query_row(
+            "SELECT content FROM documents WHERE name = ?1",
+            [name],
+            |row| row.get(0),
+        )
+        .ok()?;
+    let text = zstd::decode_all(content.as_slice()).ok()?;
+    serde_json::from_slice(&text).ok()
+}
+
+/// One room holds each open document › A stored document is loaded at the first join
+#[tokio::test]
+async fn room_a_stored_document_is_loaded_at_the_first_join() {
+    let data = fresh_dir("data");
+    let server = Server::start(&std::env::temp_dir(), &data, "idle_unload_seconds = 1");
+    let mut first = joined_with(server.addr, "a", "").await;
+    apply(&mut first, vec![put("s1", 0.0)]).await;
+    leave(first).await;
+    pause(2.5).await;
+    assert!(
+        stored(&data, "a").is_some(),
+        "the document a is stored: {:?}",
+        server.lines()
+    );
+    let (_, welcome) = welcomed(server.addr, "a", "").await;
+    assert_eq!(welcome["seq"], 1);
+    assert_eq!(document_of(&welcome).shapes, [post_it("s1", 0.0)]);
+}
+
+/// One room holds each open document › A participant who comes back within the delay finds the
+/// room
+#[tokio::test]
+async fn room_a_participant_who_comes_back_within_the_delay_finds_the_room() {
+    let data = fresh_dir("data");
+    let server = Server::start(&std::env::temp_dir(), &data, "idle_unload_seconds = 2");
+    let mut first = joined_with(server.addr, "a", "").await;
+    apply(&mut first, vec![put("s1", 0.0)]).await;
+    leave(first).await;
+    pause(1.0).await;
+    let (_, welcome) = welcomed(server.addr, "a", "").await;
+    assert_eq!(document_of(&welcome).shapes, [post_it("s1", 0.0)]);
+    let unloads: Vec<Value> = server
+        .events("unload")
+        .into_iter()
+        .filter(|e| e["board"] == "a")
+        .collect();
+    assert!(unloads.is_empty(), "{:?}", server.lines());
+}
+
+/// One room holds each open document › An idle room is written and unloaded after the delay
+#[tokio::test]
+async fn room_an_idle_room_is_written_and_unloaded_after_the_delay() {
+    let data = fresh_dir("data");
+    let server = Server::start(&std::env::temp_dir(), &data, "idle_unload_seconds = 1");
+    let mut first = joined_with(server.addr, "a", "").await;
+    apply(&mut first, vec![put("s1", 0.0)]).await;
+    leave(first).await;
+    pause(2.0).await;
+    let unloads: Vec<Value> = server
+        .events("unload")
+        .into_iter()
+        .filter(|e| e["board"] == "a")
+        .collect();
+    assert_eq!(unloads.len(), 1, "{:?}", server.lines());
+    let document = stored(&data, "a").expect("the document a is stored");
+    assert_eq!(document.pages[0].shapes, [post_it("s1", 0.0)]);
+}

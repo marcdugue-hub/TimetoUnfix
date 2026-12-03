@@ -15,6 +15,7 @@ fn a_file_with_every_field_sets_every_limit() {
         max_shapes_per_document = 5
         data_dir = "/data"
         snapshot_seconds = 2
+        idle_unload_seconds = 7
         "#,
     )
     .expect("a valid file");
@@ -29,6 +30,7 @@ fn a_file_with_every_field_sets_every_limit() {
             max_shapes_per_document: 5,
             data_dir: "/data".to_owned(),
             snapshot_seconds: 2,
+            idle_unload_seconds: 7,
         }
     );
 }
@@ -46,6 +48,7 @@ fn an_empty_file_gives_the_defaults() {
             max_shapes_per_document: 10_000,
             data_dir: "data".to_owned(),
             snapshot_seconds: 5,
+            idle_unload_seconds: 30,
         }
     );
 }

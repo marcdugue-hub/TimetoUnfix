@@ -23,6 +23,8 @@ pub struct Config {
     pub data_dir: String,
     /// The longest a changed document waits before it is written, in seconds (design D4).
     pub snapshot_seconds: u64,
+    /// How long a room without participant stays in memory, in seconds (design D3).
+    pub idle_unload_seconds: u64,
 }
 
 impl Default for Config {
@@ -36,6 +38,7 @@ impl Default for Config {
             max_shapes_per_document: 10_000,
             data_dir: "data".to_owned(),
             snapshot_seconds: 5,
+            idle_unload_seconds: 30,
         }
     }
 }
