@@ -667,3 +667,30 @@ async fn limits_messages_beyond_the_rate_are_refused() {
     send_patch(&mut first, vec![put("s10", 0.0)]).await;
     assert_eq!(recv_seqs(&mut first, 1).await, [6]);
 }
+
+/// The server serves the web page › The root gives the page
+#[tokio::test]
+async fn serves_the_root_gives_the_page() {
+    let base = config();
+    let web = std::path::PathBuf::from(format!("{}-web", base.data_dir));
+    std::fs::create_dir_all(&web).expect("a web folder");
+    let page = "<!doctype html><title>TimeToUnfix</title>";
+    std::fs::write(web.join("index.html"), page).expect("the page is written");
+    let addr = start(Config {
+        web_root: Some(web.display().to_string()),
+        ..base
+    })
+    .await;
+    let mut stream = TcpStream::connect(addr).await.expect("a connection");
+    stream
+        .write_all(b"GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+        .await
+        .expect("the request is sent");
+    let mut answer = String::new();
+    tokio::time::timeout(WAIT, stream.read_to_string(&mut answer))
+        .await
+        .expect("an answer in time")
+        .expect("an answer");
+    assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+    assert!(answer.ends_with(page), "{answer}");
+}
