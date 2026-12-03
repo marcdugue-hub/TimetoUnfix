@@ -156,6 +156,7 @@ impl Store {
         document: &str,
         media: &Media,
         quota_of: impl Fn(&str) -> u64,
+        room_for: impl Fn(u64) -> bool,
     ) -> std::io::Result<Result<Put, &'static str>> {
         let mut conn = self.conn.lock().map_err(failed)?;
         let tx = conn.transaction().map_err(failed)?;
@@ -192,6 +193,17 @@ impl Store {
         let after = if counted { usage } else { usage + size };
         if after > quota {
             return Ok(Err("quota-exceeded"));
+        }
+        // New bytes must leave the minimum free disk of the data directory (design D6).
+        let known: bool = tx
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM media WHERE id = ?1)",
+                params![media.id],
+                |row| row.get(0),
+            )
+            .map_err(failed)?;
+        if !known && !room_for(size) {
+            return Ok(Err("disk-low"));
         }
         let added = tx
             .execute(

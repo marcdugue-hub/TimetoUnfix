@@ -109,7 +109,12 @@ pub(crate) async fn upload(
     let config = hub.config.clone();
     let board = name.clone();
     let stored = tokio::task::spawn_blocking(move || {
-        let put = store.put_media(&board, &media, |owner| quota_of(&config, owner))?;
+        let put = store.put_media(
+            &board,
+            &media,
+            |owner| quota_of(&config, owner),
+            |size| room_for(&config, size),
+        )?;
         Ok::<_, std::io::Error>((media, put))
     })
     .await;
@@ -173,6 +178,13 @@ pub(crate) async fn serve(Path(id): Path<String>, State(hub): State<Arc<Hub>>) -
             .into_response(),
         _ => (StatusCode::NOT_FOUND, CORS).into_response(),
     }
+}
+
+/// True when `size` new bytes leave at least the minimum free disk of the data directory
+/// (design D6); a free space that cannot be read does not refuse.
+fn room_for(config: &crate::Config, size: u64) -> bool {
+    let minimum = config.min_free_disk_gb.saturating_mul(1_000_000_000);
+    fs4::available_space(&config.data_dir).map_or(true, |free| free.saturating_sub(size) >= minimum)
 }
 
 /// The quota of owner account `owner` (design D6): `''` is the server's admin account.
