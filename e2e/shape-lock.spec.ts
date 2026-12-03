@@ -3,8 +3,10 @@ import { expect, test } from '@playwright/test'
 import type { Shape } from '../src/core-pkg/board'
 import {
 	click,
+	connector,
 	drag,
 	editingId,
+	frame,
 	freeText,
 	modifier,
 	openEditor,
@@ -91,6 +93,26 @@ test.describe('The selection is locked and unlocked with one command', () => {
 		expect(await isLocked(page, 'P')).toBe(false)
 		expect((await readHistory(page)).undo).toBe(before)
 		await expect(padlock(page, 'P')).toHaveCount(0)
+	})
+})
+
+test.describe('The selection is locked and unlocked with one command', () => {
+	test('A connector and a frame are locked from the context menu', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				frame({ id: 'F', x: 100, y: 100, w: 640, h: 360 }),
+				connector('K', { x: 900, y: 100 }, { x: 1100, y: 300 }, 'straight'),
+			],
+		})
+		await click(page, { x: 100, y: 250 })
+		await click(page, { x: 1000, y: 200 }, { shift: true })
+		expect([...(await selectedIds(page))].sort()).toEqual(['F', 'K'])
+		const at = await toScreen(page, { x: 100, y: 250 })
+		await page.mouse.click(at.x, at.y, { button: 'right' })
+		await page.getByTestId('context-menu-lock').click()
+		await expect.poll(() => isLocked(page, 'F')).toBe(true)
+		expect(await isLocked(page, 'K')).toBe(true)
+		await expect(page.getByTestId('context-menu')).toHaveCount(0)
 	})
 })
 
