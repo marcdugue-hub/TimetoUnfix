@@ -153,11 +153,34 @@ async fn participate(mut socket: WebSocket, name: String, role: Role, hub: Arc<H
             },
         }
     }
-    let mut boards = hub.boards.lock().await;
     let mut held = board.lock().await;
     held.participants.remove(&id);
     if held.participants.is_empty() {
+        let generation = held.generation;
+        drop(held);
+        tokio::spawn(unload_when_idle(hub, name, board, generation));
+    }
+}
+
+/// After the idle unload delay (design D3): when the room still has no participant and nobody
+/// joined since (its generation did not change), it is written if needed and unloaded. The map of
+/// rooms stays locked meanwhile, so that nobody joins a room being unloaded.
+async fn unload_when_idle(hub: Arc<Hub>, name: String, room: Arc<Mutex<Room>>, generation: u64) {
+    tokio::time::sleep(std::time::Duration::from_secs(
+        hub.config.idle_unload_seconds,
+    ))
+    .await;
+    let mut boards = hub.boards.lock().await;
+    {
+        let held = room.lock().await;
+        if !held.participants.is_empty() || held.generation != generation {
+            return;
+        }
+    }
+    write(&hub, &name, &room).await;
+    if boards.get(&name).is_some_and(|r| Arc::ptr_eq(r, &room)) {
         boards.remove(&name);
+        log::info("unload", serde_json::json!({ "board": name }));
     }
 }
 
@@ -197,6 +220,7 @@ async fn join(
         return Err("board-full");
     }
     held.joined += 1;
+    held.generation += 1;
     let id = format!("p{}", held.joined);
     let seed = loop {
         let candidate = drawn_seed();

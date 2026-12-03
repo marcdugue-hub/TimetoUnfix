@@ -27,6 +27,8 @@ pub(crate) struct Room {
     pub(crate) participants: BTreeMap<String, Participant>,
     /// True while the room holds changes not written yet (design D4).
     pub(crate) dirty: bool,
+    /// Bumped by every join: an idle unload scheduled before a join does not happen (design D3).
+    pub(crate) generation: u64,
 }
 
 /// One participant of a room: its queue, and what its welcome repeats (design D7).
