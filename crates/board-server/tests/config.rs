@@ -20,8 +20,6 @@ fn a_file_with_every_field_sets_every_limit() {
         max_messages_per_second = 9
         min_free_disk_gb = 3
         warn_ratio = 0.5
-        owners = ["owner-1"]
-        max_documents_per_owner = 4
         "#,
     )
     .expect("a valid file");
@@ -41,8 +39,6 @@ fn a_file_with_every_field_sets_every_limit() {
             max_messages_per_second: 9,
             min_free_disk_gb: 3,
             warn_ratio: 0.5,
-            owners: vec!["owner-1".to_owned()],
-            max_documents_per_owner: 4,
             ..Config::default()
         }
     );
@@ -66,8 +62,6 @@ fn an_empty_file_gives_the_defaults() {
             max_messages_per_second: 50,
             min_free_disk_gb: 10,
             warn_ratio: 0.8,
-            owners: Vec::new(),
-            max_documents_per_owner: 100,
             ..Config::default()
         }
     );
@@ -108,4 +102,123 @@ fn every_limit_comes_from_the_configuration_file_the_image_limits_take_their_def
 fn a_misspelt_image_limit_is_refused() {
     let error = Config::parse("admin_quota_byte = 10").expect_err("an unknown field");
     assert!(error.contains("admin_quota_byte"), "{error}");
+}
+
+/// The message of the binary started with a configuration file of `listen`, a fresh data
+/// directory and the `extra` lines, which must refuse it.
+fn refused_by_the_binary(extra: &str) -> String {
+    let dir = std::env::temp_dir().join(format!(
+        "board-server-config-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("a clock")
+            .as_nanos()
+    ));
+    std::fs::create_dir_all(&dir).expect("a temporary directory");
+    let config = dir.join("board-server.toml");
+    std::fs::write(
+        &config,
+        format!(
+            "listen = \"127.0.0.1:0\"\ndata_dir = {:?}\n{extra}\n",
+            dir.join("data").display().to_string()
+        ),
+    )
+    .expect("the configuration is written");
+    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_board-server"))
+        .arg("--config")
+        .arg(&config)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .expect("the server runs");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let status = loop {
+        if let Some(status) = child.try_wait().expect("the status") {
+            break status;
+        }
+        if std::time::Instant::now() > deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            panic!("the server started with the file");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    };
+    let mut said = String::new();
+    std::io::Read::read_to_string(&mut child.stderr.take().expect("stderr"), &mut said)
+        .expect("the message");
+    assert!(!status.success(), "the server started: {said}");
+    said
+}
+
+/// Every limit comes from the configuration file › The sign-in fields take their defaults
+#[test]
+fn every_limit_comes_from_the_configuration_file_the_sign_in_fields_take_their_defaults() {
+    let set = Config::parse(
+        "session_seconds = 2592000\n\
+         max_pending_sign_ins = 1000\n\
+         trust_address_roles = false\n\
+         owners = []\n\
+         [providers]\n",
+    )
+    .expect("the sign-in fields are fields of the file");
+    assert_eq!(set, Config::parse("").expect("an empty file"));
+    let changed = Config::parse("session_seconds = 60").expect("a lifetime");
+    assert_ne!(changed, set, "the session lifetime is read from the file");
+}
+
+/// Every limit comes from the configuration file › A whitelist entry takes the quota of its kind
+#[test]
+fn every_limit_comes_from_the_configuration_file_a_whitelist_entry_takes_the_quota_of_its_kind() {
+    let config = Config::parse(
+        r#"
+        [[owners]]
+        email = "admin@example.test"
+        admin = true
+
+        [[owners]]
+        email = "owner@example.test"
+
+        [[owners]]
+        email = "big@example.test"
+        quota_bytes = 2000000000
+        "#,
+    )
+    .expect("a whitelist of three entries");
+    assert_eq!(
+        config.entry_quotas(),
+        vec![5_000_000_000, 1_000_000_000, 2_000_000_000]
+    );
+}
+
+/// Every limit comes from the configuration file › Two admin entries stop the server
+#[test]
+fn every_limit_comes_from_the_configuration_file_two_admin_entries_stop_the_server() {
+    let said = refused_by_the_binary(
+        "[[owners]]\nemail = \"a@example.test\"\nadmin = true\n\
+         [[owners]]\nemail = \"b@example.test\"\nadmin = true\n",
+    );
+    assert!(said.contains("admin"), "{said}");
+    assert!(said.contains("two admin entries"), "{said}");
+}
+
+/// Every limit comes from the configuration file › An issuer without https stops the server
+#[test]
+fn every_limit_comes_from_the_configuration_file_an_issuer_without_https_stops_the_server() {
+    let said = refused_by_the_binary(
+        "public_url = \"https://board.example.test\"\n\
+         [providers.google]\nissuer = \"http://accounts.example.test\"\n\
+         client_id = \"client\"\nclient_secret = \"secret\"\n",
+    );
+    assert!(said.contains("issuer"), "{said}");
+    assert!(said.contains("issuer must use https"), "{said}");
+}
+
+/// Every limit comes from the configuration file › A limit of documents per owner stops the server
+#[test]
+fn every_limit_comes_from_the_configuration_file_a_limit_of_documents_per_owner_stops_the_server()
+{
+    let error = Config::parse("max_documents_per_owner = 100")
+        .expect_err("no limit on the number of documents of an owner");
+    assert!(error.contains("max_documents_per_owner"), "{error}");
 }

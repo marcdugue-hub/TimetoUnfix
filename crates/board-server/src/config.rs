@@ -81,4 +81,9 @@ impl Config {
     pub fn parse(text: &str) -> Result<Config, String> {
         toml::from_str(text).map_err(|e| e.to_string())
     }
+
+    /// The storage quota of every whitelist entry, in the order of the file.
+    pub fn entry_quotas(&self) -> Vec<u64> {
+        todo!()
+    }
 }

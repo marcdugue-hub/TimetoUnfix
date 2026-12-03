@@ -629,10 +629,10 @@ async fn validates_a_message_that_is_not_a_patch_is_refused() {
 async fn limits_a_missing_field_takes_its_default() {
     let base = config();
     let only = Config::parse(&format!(
-        "listen = {:?}\ndata_dir = {:?}\n",
+        "listen = {:?}\ndata_dir = {:?}\ntrust_address_roles = true\n",
         base.listen, base.data_dir
     ))
-    .expect("a file of two fields");
+    .expect("a file of three fields");
     let addr = start(only).await;
     let mut participants = Vec::new();
     for _ in 0..20 {
