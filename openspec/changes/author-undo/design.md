@@ -52,7 +52,7 @@ An entry is overtaken when one of its keys meets the touched set:
 | `PageCreate` / `PageDelete` of `p` | `PageContent(p)`, `PageGone(p)`, `PageName(p)`, `PagePlace(p)`, `PageBackground(p)` |
 | `PageRename` / `PageMove` / `PageBackground` of `p` | the same property of `p`, or `PageGone(p)` |
 | `DocumentColors` / `TextSizes` | `DocumentColors` / `TextSizes` |
-| `DocumentSettings` (command) | `TextSizes`, `Settings` or `Properties` |
+| `DocumentSettings` (command) | `Settings` or `Properties` (the parts it holds: the frame ratio, the transition and the properties; text sizes are their own `TextSizes` operation) |
 | `Slides` | see D4 |
 
 Why keys and not a comparison of the current state with the `after` of the step: derived data the receiver settles itself (connector geometry, legend, frame heights, text growth, slide reconciliation) changes records with no remote change of them, and would make an own step look overtaken. Keys come only from what another participant sent. "Changed the value" for document-level parts avoids that a grid switch by someone else blocks the undo of my text sizes (the `settings` operation carries the whole settings, decision 0104 D2).
@@ -86,6 +86,7 @@ Test first (coordinator's note): `board-core` scenario "The next own step record
 
 ### D6. Where the code goes
 
+- Scenario added during apply to the `board-core` delta: "A remote change of a document-level part marks the own step of that part" (the document colours, text sizes and properties keys).
 - Scenarios added during apply to the `undo-redo` delta: "A rename of a page another participant renamed since is skipped" and "A move or a background of a page another participant changed since is skipped", so that the page property keys have their tests.
 - `crates/board-core/src/history.rs`: `Stamped { overtaken, slides_overtaken }`, `Touched` and `Key` (plain data, `pub(crate)`), `Entry::keys`, `History::overtake`, `History::drop_overtaken`, `Entry::apply` and `send` skipping `Slides` when `slides_overtaken`.
 - `crates/board-core/src/editor_remote.rs`: `remote_op` returns the keys it changed (comparing document-level values before and after); `remote_patch` and `follow_gesture` hand them to `History::overtake`.

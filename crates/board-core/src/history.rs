@@ -27,6 +27,12 @@ pub(crate) enum Key {
     PageBackground(PageId),
     /// The order of the slides changed value.
     Slides,
+    /// The document colours, the text sizes, the other settings and the properties of the
+    /// document, each when it changed value.
+    DocumentColors,
+    TextSizes,
+    Settings,
+    Properties,
 }
 
 /// The keys a remote apply changed (design D1).
@@ -353,6 +359,9 @@ impl Entry {
                     || has(Key::PageBackground(id.clone()))
                     || gone(Some(id))
             }
+            Op::DocumentColors { .. } => has(Key::DocumentColors),
+            Op::TextSizes { .. } => has(Key::TextSizes),
+            Op::DocumentSettings { .. } => has(Key::Settings) || has(Key::Properties),
             Op::PageRename { id, .. } => has(Key::PageName(id.clone())) || gone(Some(id)),
             Op::PageMove { id, .. } => has(Key::PagePlace(id.clone())) || gone(Some(id)),
             Op::PageBackground { id, .. } => has(Key::PageBackground(id.clone())) || gone(Some(id)),

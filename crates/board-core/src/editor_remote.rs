@@ -27,6 +27,34 @@ fn keys_of(op: &PatchOp, doc: &Document) -> Touched {
         PatchOp::PageMove { id, .. } => vec![Key::PagePlace(id.clone())],
         PatchOp::PageBackground { id, .. } => vec![Key::PageBackground(id.clone())],
         PatchOp::Slides { ids } if *ids != doc.presentation => vec![Key::Slides],
+        PatchOp::DocumentColors { colors } if *colors != doc.document_colors => {
+            vec![Key::DocumentColors]
+        }
+        PatchOp::Settings { settings } => {
+            let mut keys = Vec::new();
+            if settings.text_sizes != doc.settings.text_sizes {
+                keys.push(Key::TextSizes);
+            }
+            let rest = board_model::Settings {
+                text_sizes: doc.settings.text_sizes,
+                ..settings.clone()
+            };
+            if rest != doc.settings {
+                keys.push(Key::Settings);
+            }
+            keys
+        }
+        PatchOp::Properties { properties } => {
+            let changed = properties.title != doc.meta.title
+                || properties.author != doc.meta.author
+                || properties.description != doc.description
+                || properties.language != doc.language;
+            if changed {
+                vec![Key::Properties]
+            } else {
+                Vec::new()
+            }
+        }
         _ => Vec::new(),
     };
     keys.into_iter().collect()
