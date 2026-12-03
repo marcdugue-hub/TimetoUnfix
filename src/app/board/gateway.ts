@@ -2205,6 +2205,15 @@ export class BoardGateway {
 	}
 
 	/**
+	 * The lock command on the selection (change `shape-lock`, design D3): with no value it locks the
+	 * selection when it holds an unlocked element and unlocks it otherwise, as the shortcut does.
+	 * One input; the core makes the one history entry, or none.
+	 */
+	setLocked(locked?: boolean): void {
+		this.send({ type: 'setLocked', locked, t: performance.now() })
+	}
+
+	/**
 	 * The Legend button (spec `legend`): inserts the legend at the center of the visible board, or
 	 * selects the one the document holds and centers the view on it. A text still being typed is
 	 * closed first, as a press on any other control of the palette does. The core owns the rule;
@@ -3574,6 +3583,14 @@ export class BoardGateway {
 				if (!pageKeyOwner(e.target instanceof Element ? e.target : null)) return
 				e.preventDefault()
 				if (!this.contextMenu?.isOpen()) this.openContextMenuOverSelection()
+				return
+			}
+			// The lock shortcut (change `shape-lock`, design D3): on the board and the buttons of the
+			// page, as the keys of the free stack.
+			if (command === 'lock') {
+				if (!pageKeyOwner(e.target instanceof Element ? e.target : null)) return
+				e.preventDefault()
+				if (!e.repeat) this.setLocked()
 				return
 			}
 			const stack = command === null ? undefined : STACK_KEYS[command]
