@@ -67,8 +67,8 @@ Working rules for this change:
 
 ## 9. Desktop (requirement "The lock works in the desktop app" of `shape-lock`)
 
-- [ ] 9.1 Write the failing desktop test `The lock works in the desktop app › A shape locked in the desktop app stays locked after a save and an open` in `e2e-desktop/` (dialogs stubbed by `e2e-desktop/helpers/dialogs.ts`; `npm run build && npm run test:desktop -- -g "stays locked"`; expected failure: named from the run, or kept as a regression guard if every part already works, said in the commit)
-- [ ] 9.2 Implement what remains, if anything; verify `npm run test:desktop` passes
+- [x] 9.1 Write the failing desktop test `The lock works in the desktop app › A shape locked in the desktop app stays locked after a save and an open` in `e2e-desktop/` (dialogs stubbed by `e2e-desktop/helpers/dialogs.ts`; `npm run build && npm run test:desktop -- -g "stays locked"`; expected failure: named from the run, or kept as a regression guard if every part already works, said in the commit)
+- [x] 9.2 Implement what remains, if anything; verify `npm run test:desktop` passes
 
 ## 10. Closing
 

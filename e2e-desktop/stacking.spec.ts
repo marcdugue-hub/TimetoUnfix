@@ -24,8 +24,9 @@ test.describe('The context menu and the stacking keys work in the desktop app', 
 			await page.mouse.click(at.x, at.y, { button: 'right' })
 			const menu = page.getByTestId('context-menu')
 			await expect(menu).toBeVisible()
-			await expect(menu.getByRole('menuitem')).toHaveCount(4)
-			for (const id of ['bringToFront', 'bringForward', 'sendBackward', 'sendToBack']) {
+			// The four stacking items, then the lock item of `shape-lock`.
+			await expect(menu.getByRole('menuitem')).toHaveCount(5)
+			for (const id of ['bringToFront', 'bringForward', 'sendBackward', 'sendToBack', 'lock']) {
 				await expect(page.getByTestId(`context-menu-${id}`)).toBeVisible()
 			}
 			// The shell shows no native menu: no handler of the window listens for one.
