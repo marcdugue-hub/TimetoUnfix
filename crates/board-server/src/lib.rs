@@ -91,11 +91,13 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
         .route("/board/{name}", get(upgrade))
         .route(
             "/board/{name}/media",
-            axum::routing::post(media::upload).layer(axum::extract::DefaultBodyLimit::max(
-                board_file::image::MAX_BYTES + 1,
-            )),
+            axum::routing::post(media::upload)
+                .options(media::preflight)
+                .layer(axum::extract::DefaultBodyLimit::max(
+                    board_file::image::MAX_BYTES + 1,
+                )),
         )
-        .route("/media/{id}", get(media::serve))
+        .route("/media/{id}", get(media::serve).options(media::preflight))
         .with_state(Arc::clone(&hub));
     // The files of the web page beside the boards, `index.html` for any other path (design D12).
     let app = match &hub.config.web_root {

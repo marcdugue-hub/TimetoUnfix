@@ -23,13 +23,13 @@ Strict TDD (AGENTS.md, Workflow): each "Write the failing test" task is committe
 
 - [x] 4.1 Write the failing tests `The server checks every uploaded image by its content › The text chunks of an uploaded PNG are stripped`, `› A text declared as a PNG is refused`, `› A GIF is refused`, `› An upload over 20 MiB is refused`. Run `cargo test -p board-server --test media`; expected failure: the media GET route answers 404 / the refusal status or code differs.
 - [x] 4.2 Implement it: error mapping of `ImageError` (413/415/422 with JSON codes), the oversize body answered `too-large`; a minimal `GET /media/{id}` returning the stored bytes.
-- [ ] 4.3 Write the failing tests `› An uploaded SVG is sanitized by the allow-list`, `› An SVG whose style loads an outside resource is refused`, `› An SVG that declares an entity is refused`, `› The same bytes are stored once`, `› A prepared image uploaded again keeps its id` (server level). Run `cargo test -p board-server --test media`; expected failure: assertions on the served bytes or the row count (commit as guards if the pipeline of 4.2 already gives them, and say so).
-- [ ] 4.4 Implement what 4.3 needs (dedupe by id with an added link, no second row).
+- [x] 4.3 Write the failing tests `› An uploaded SVG is sanitized by the allow-list`, `› An SVG whose style loads an outside resource is refused`, `› An SVG that declares an entity is refused`, `› The same bytes are stored once`, `› A prepared image uploaded again keeps its id` (server level). Run `cargo test -p board-server --test media`; expected failure: assertions on the served bytes or the row count (commit as guards if the pipeline of 4.2 already gives them, and say so).
+- [x] 4.4 Implement what 4.3 needs (dedupe by id with an added link, no second row).
 
 ## 5. Serving
 
-- [ ] 5.1 Write the failing tests `Images are served with their checked type and a long cache › A stored JPEG is served as a JPEG with a long cache`, `› A stored SVG is served under a restrictive policy`, `› An unknown image is not found`, `› A page of another origin reads an image`. Run `cargo test -p board-server --test media`; expected failure: missing headers.
-- [ ] 5.2 Implement it: the id check `^[0-9a-f]{64}$`, `Content-Type` from the stored `mime`, `Cache-Control`, `ETag`, `X-Content-Type-Options`, the media policy, `Cross-Origin-Resource-Policy`, CORS on both media routes with the `OPTIONS` preflight; the web page policy not sent there.
+- [x] 5.1 Write the failing tests `Images are served with their checked type and a long cache › A stored JPEG is served as a JPEG with a long cache`, `› A stored SVG is served under a restrictive policy`, `› An unknown image is not found`, `› A page of another origin reads an image`. Run `cargo test -p board-server --test media`; expected failure: missing headers.
+- [x] 5.2 Implement it: the id check `^[0-9a-f]{64}$`, `Content-Type` from the stored `mime`, `Cache-Control`, `ETag`, `X-Content-Type-Options`, the media policy, `Cross-Origin-Resource-Policy`, CORS on both media routes with the `OPTIONS` preflight; the web page policy not sent there.
 
 ## 6. Quotas and free disk
 

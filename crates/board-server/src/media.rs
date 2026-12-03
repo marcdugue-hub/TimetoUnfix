@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use axum::body::Bytes;
 use axum::extract::{Path, State};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::{HeaderMap, HeaderName, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde_json::json;
 
@@ -14,14 +14,39 @@ use board_file::image::ImageError;
 use crate::Hub;
 use crate::store::Media;
 
+/// The policy of a served image (design D3): an SVG opened in a tab runs no script, loads
+/// nothing, and is sandboxed.
+pub(crate) const MEDIA_POLICY: &str = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+
+/// The CORS headers of both media routes (design D3): any origin, never credentials.
+const CORS: [(HeaderName, &str); 3] = [
+    (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"),
+    (header::ACCESS_CONTROL_ALLOW_METHODS, "GET, POST"),
+    (
+        header::ACCESS_CONTROL_ALLOW_HEADERS,
+        "authorization, content-type",
+    ),
+];
+
 /// An answer of the media routes: a status and a JSON body.
 fn answer(status: StatusCode, body: serde_json::Value) -> Response {
     (
         status,
-        [(axum::http::header::CONTENT_TYPE, "application/json")],
+        CORS,
+        [(header::CONTENT_TYPE, "application/json")],
         body.to_string(),
     )
         .into_response()
+}
+
+/// The CORS preflight of both media routes.
+pub(crate) async fn preflight() -> Response {
+    (StatusCode::NO_CONTENT, CORS).into_response()
+}
+
+/// True for 64 lowercase hexadecimal digits, the only form of an image id.
+fn is_id(id: &str) -> bool {
+    id.len() == 64 && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 fn refused(status: StatusCode, code: &str) -> Response {
@@ -102,14 +127,32 @@ pub(crate) async fn upload(
 
 /// `GET /media/{id}` (design D3): the stored bytes of image `id`, 404 when it is not held.
 pub(crate) async fn serve(Path(id): Path<String>, State(hub): State<Arc<Hub>>) -> Response {
+    if !is_id(&id) {
+        return (StatusCode::NOT_FOUND, CORS).into_response();
+    }
     let store = Arc::clone(&hub.store);
+    let etag = format!("\"{id}\"");
     match tokio::task::spawn_blocking(move || store.media(&id)).await {
         Ok(Ok(Some((mime, bytes)))) => (
             StatusCode::OK,
-            [(axum::http::header::CONTENT_TYPE, mime)],
+            CORS,
+            [
+                (header::CONTENT_TYPE, mime),
+                (
+                    header::CACHE_CONTROL,
+                    "public, max-age=31536000, immutable".to_owned(),
+                ),
+                (header::ETAG, etag),
+                (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_owned()),
+                (header::CONTENT_SECURITY_POLICY, MEDIA_POLICY.to_owned()),
+                (
+                    HeaderName::from_static("cross-origin-resource-policy"),
+                    "cross-origin".to_owned(),
+                ),
+            ],
             bytes,
         )
             .into_response(),
-        _ => StatusCode::NOT_FOUND.into_response(),
+        _ => (StatusCode::NOT_FOUND, CORS).into_response(),
     }
 }
