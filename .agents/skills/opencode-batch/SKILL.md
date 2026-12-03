@@ -437,6 +437,14 @@ All of the above is `scripts/gate.sh [--desktop] [--pkg] "<spec files>"` (run it
     and merge to subagents (decision of 2026-12-03). Incident: iCloud duplicate ref files named `<ref> 2` under
     `.git/refs` of the main checkout broke `git fetch` in finish.sh; delete them (after checking they are stale) and
     fetch again.
+  - **Run of 2026-12-03 12:00 to the afternoon (stopped by the owner)**: `lock-button-placement` #264: propose 2d24a351
+    reviewed OK; apply stopped on a clean commit, HEAD 6daec62a on `change/lock-button-placement` (not pushed), not
+    reviewed by the coordinator yet. Tasks 1.1 to 5.1 done (shared lock-button at the end of the ten formatting bars,
+    lock-toolbar for a locked selection and for an image, card or legend, decision 0110). Task 5.2 (the gate) left: lint,
+    lint:rust, typecheck, unit and core green; e2e groups 1-2 of 4 green (1207 + 992), 3-4 not run; desktop only
+    `shape-lock.spec.ts` 2/2. Red commits to replay: 4d7898b3, d5452ebb, 7ede6603. Next: finish 5.2 (rest of e2e, full
+    `test:desktop` after `npm run build`), review gate + Red replay, archive, `gate.sh --desktop`, PR, merge; then
+    `owner-auth` #246. 9 of 22 merged.
 
 To run another batch, create an epic and one issue per change (body = brief, ending with the
 `## Progress` checklist), set `EPIC`, `MILESTONE`, `WORKTREE` and `REPORT` in `scripts/env.sh`, then follow
