@@ -6,26 +6,16 @@ mod common;
 
 use board_core::{Delta, Editor, Input, Patch, PatchOp};
 use board_model::{
-    DocumentColor, DocumentState, Group, GroupId, PATCH_VERSION, Page, PageId, Settings, ShapeId,
+    DocumentColor, DocumentState, Group, GroupId, PATCH_VERSION, Page, Settings, ShapeId,
 };
+use common::patches::*;
 use common::*;
-
-fn seed(e: &mut Editor, seed: &str) {
-    e.handle(Input::SetAuthorSeed {
-        seed: Some(seed.to_owned()),
-        t: 0.0,
-    });
-}
 
 /// The JSON text of a patch, read back.
 fn round_trip(patch: &Patch) -> (String, Patch) {
     let json = serde_json::to_string(patch).expect("a patch is written");
     let back: Patch = serde_json::from_str(&json).expect("a patch is read back");
     (json, back)
-}
-
-fn page_id(id: &str) -> PageId {
-    PageId::new(id)
 }
 
 /// A patch written and read back, one operation of each variant.
@@ -121,14 +111,6 @@ fn every_variant() -> Patch {
             },
         ],
     }
-}
-
-/// The patch a delta carries, or a failure naming the step.
-fn patch_of(delta: &Delta, step: &str) -> Patch {
-    delta
-        .patch
-        .clone()
-        .unwrap_or_else(|| panic!("{step}: the delta carries no patch"))
 }
 
 /// A patch has a versioned wire format › A patch written and read back is the same patch
@@ -402,47 +384,6 @@ fn recorded_step_switching_the_page_gives_no_patch() {
 
 // ------------------------------------------------------------------ the remote apply
 
-/// A patch of another participant (author `cd`) holding `ops`, at the version `v`.
-fn patch_v(v: u32, ops: Vec<PatchOp>) -> Patch {
-    Patch {
-        v,
-        author: Some("cd".to_owned()),
-        base: 0,
-        ops,
-    }
-}
-
-/// Applies a remote patch of version 1 numbered `seq`.
-fn remote(e: &mut Editor, ops: Vec<PatchOp>, seq: u64) -> Delta {
-    remote_v(e, 1, ops, seq)
-}
-
-fn remote_v(e: &mut Editor, v: u32, ops: Vec<PatchOp>, seq: u64) -> Delta {
-    e.handle(Input::RemotePatch {
-        patch: patch_v(v, ops),
-        seq,
-        t: 0.0,
-    })
-}
-
-/// A `put` of `shape` on the page `page`, with no place.
-fn put(page: &str, shape: board_core::Shape) -> PatchOp {
-    PatchOp::Put {
-        page: page_id(page),
-        shape,
-        index: None,
-    }
-}
-
-/// Takes the delta of the seed, so that the next delta holds only what the next input changed.
-fn settle(e: &mut Editor) {
-    e.handle(Input::KeyUp {
-        key: "Shift".to_owned(),
-        mods: mods(),
-        t: 0.0,
-    });
-}
-
 fn changed_ids(d: &Delta) -> Vec<String> {
     d.changed.iter().map(|s| s.id.0.clone()).collect()
 }
@@ -548,27 +489,6 @@ fn remote_patch_a_patch_of_another_version_is_ignored() {
 
 // ------------------------------------------------------------------ a remote change during a gesture
 
-/// The shape `id` at another place, as a remote participant puts it.
-fn moved(e: &Editor, id: &str, x: f64, y: f64) -> board_core::Shape {
-    let mut s = get(e, id).clone();
-    s.x = x;
-    s.y = y;
-    s
-}
-
-/// Presses at `from` and moves to `to` in 10 steps, the button held.
-fn press_and_move(e: &mut Editor, from: (f64, f64), to: (f64, f64)) {
-    down(e, from.0, from.1);
-    for i in 1..=10 {
-        let k = f64::from(i) / 10.0;
-        mv(
-            e,
-            from.0 + (to.0 - from.0) * k,
-            from.1 + (to.1 - from.1) * k,
-        );
-    }
-}
-
 /// A remote change of a shape under a gesture waits for its end › My drag is the last writer
 #[test]
 fn under_a_gesture_my_drag_is_the_last_writer() {
@@ -668,17 +588,6 @@ fn under_a_gesture_a_remote_change_of_the_text_being_edited_waits_for_the_end_of
 }
 
 // ------------------------------------------------------------------ undo and redo
-
-/// Creates a Post-it from the palette at a screen point and closes its editor; returns its id.
-fn create_note(e: &mut Editor, x: f64, y: f64) -> String {
-    create(e, "postIt", x, y);
-    e.handle(Input::CommitText {
-        text: String::new(),
-        min_height: 0.0,
-        t: 0.0,
-    });
-    ids(e).last().cloned().expect("the new Post-it")
-}
 
 /// Undo and redo give a patch › Undo of a creation gives a delete
 #[test]
