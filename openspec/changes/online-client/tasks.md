@@ -38,8 +38,8 @@ Working rules for this change:
 
 ## 6. Export by role (design D7)
 
-- [ ] 6.1 Write the failing e2e tests `Guests and readers cannot export › A guest cannot export` and `› A reader cannot export` (joined with `role: 'guest'` and `role: 'reader'`; the shortcut Cmd/Ctrl+Shift+X) (expected failure: the Export button is enabled and the dialog opens)
-- [ ] 6.2 Implement the role of the client in `BoardPage` (`canExport`, the early return of `openExport`); verify the tests pass and `npx playwright test e2e/export.spec.ts --project=chromium` stays green
+- [x] 6.1 Write the failing e2e tests `Guests and readers cannot export › A guest cannot export` and `› A reader cannot export` (joined with `role: 'guest'` and `role: 'reader'`; the shortcut Cmd/Ctrl+Shift+X) (expected failure: the Export button is enabled and the dialog opens)
+- [x] 6.2 Implement the role of the client in `BoardPage` (`canExport`, the early return of `openExport`); verify the tests pass and `npx playwright test e2e/export.spec.ts --project=chromium` stays green
 
 ## 7. The policy header (`sync-server`, design D8)
 
