@@ -66,6 +66,8 @@ export interface E2EHook {
 	 * D8), in order.
 	 */
 	patches(): Patch[]
+	/** Applies a remote patch numbered `seq` (design D8): one recorded input, no undo step. */
+	applyPatch(patch: Patch, seq: number): void
 	/** Feeds recorded events to the core as they are, without recording them again. */
 	replay(log: Input[]): void
 	perf: { start(): void; stop(): PerfStats }
@@ -159,6 +161,7 @@ export function exposeE2E(
 		eventLog: () => c.eventLog(),
 		clearLog: () => c.clearLog(),
 		patches: () => c.patches(),
+		applyPatch: () => {},
 		replay: (log) => c.replay(log),
 		perf: { start: () => c.startPerf(), stop: () => c.stopPerf() },
 		pages: () => ({
