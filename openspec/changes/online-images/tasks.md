@@ -50,8 +50,8 @@ Strict TDD (AGENTS.md, Workflow): each "Write the failing test" task is committe
 - [x] 8.2 Implement it: `src/app/collab/media.ts`; add it to `src/layering.test.ts` if that test enumerates modules.
 - [x] 8.3 Write the failing Vitest tests of the client in `src/app/collab/client.test.ts`: the welcome's `upload` key is kept and given to the sharing hook; a reader's sharing answers `forbidden` without a request; after a welcome naming an asset the gateway does not hold, the fake transport is asked to download it once; a downloaded asset whose id differs is discarded. Run `npx vitest run src/app/collab/client.test.ts`; expected failure: assertions on the fake transport calls.
 - [x] 8.4 Implement it: `BoardTransport.upload` / `download` in `src/host/online.ts` (web host with `fetch`), `UploadAnswer`, `OnlineGateway.setSharing`, the missing-asset fetch (once per id, at most 4 at a time, retried at the next welcome).
-- [ ] 8.5 Write the failing Vitest test of `refusalKey` for the new reasons and the dictionaries holding `error.imageQuota`, `error.imageDisk`, `error.imageForbidden`, `error.imageUnreachable` in both languages. Run `npm run test:unit`; expected failure: missing keys.
-- [ ] 8.6 Implement it: the reasons in `src/app/board/image.ts`, the texts of `src/i18n/en.ts` and `src/i18n/fr.ts` (spec `i18n`).
+- [x] 8.5 Write the failing Vitest test of `refusalKey` for the new reasons and the dictionaries holding `error.imageQuota`, `error.imageDisk`, `error.imageForbidden`, `error.imageUnreachable` in both languages. Run `npm run test:unit`; expected failure: missing keys.
+- [x] 8.6 Implement it: the reasons in `src/app/board/image.ts`, the texts of `src/i18n/en.ts` and `src/i18n/fr.ts` (spec `i18n`).
 
 ## 9. The page: e2e sharing (shared server on 7171)
 

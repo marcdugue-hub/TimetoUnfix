@@ -8,7 +8,15 @@ import type { Key } from '../../i18n'
  */
 
 /** Why a file is not imported, as the page names it. */
-export type ImageReason = 'tooLarge' | 'unsupported' | 'unsafe'
+export type ImageReason =
+	| 'tooLarge'
+	| 'unsupported'
+	| 'unsafe'
+	// Refused by the server of an online board (change `online-images`, design D9).
+	| 'quota'
+	| 'disk'
+	| 'forbidden'
+	| 'unreachable'
 
 /** A refused file: its name, which is content and is never translated, and the reason. */
 export interface ImageRefusal {
@@ -25,6 +33,14 @@ export function refusalKey(reason: ImageReason): Key {
 			return 'error.imageUnsupported'
 		case 'unsafe':
 			return 'error.imageUnsafe'
+		case 'quota':
+			return 'error.imageQuota'
+		case 'disk':
+			return 'error.imageDisk'
+		case 'forbidden':
+			return 'error.imageForbidden'
+		case 'unreachable':
+			return 'error.imageUnreachable'
 	}
 }
 
