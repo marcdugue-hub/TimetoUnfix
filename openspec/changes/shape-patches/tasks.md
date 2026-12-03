@@ -65,7 +65,7 @@ Working rules for this change:
 ## 10. Decision record and gate
 
 - [x] 10.1 Write `docs/decisions/NNNN-shape-patches.md` (next free number, 0104 when proposed): the wire format, the outbox, the deferral rule, the removal of `PageShapes`, and what `sync-server` inherits (design D9); add its row to `docs/decisions/README.md`
-- [ ] 10.2 Run the gate: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npx playwright test e2e/shape-patches.spec.ts e2e/replay-fixtures.spec.ts e2e/live-sync.spec.ts --project=chromium`, then the full `npm run test:e2e`; all green, no test skipped or weakened
+- [x] 10.2 Run the gate: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npx playwright test e2e/shape-patches.spec.ts e2e/replay-fixtures.spec.ts e2e/live-sync.spec.ts --project=chromium`, then the full `npm run test:e2e`; all green, no test skipped or weakened
 
 ## Workflow follow-up
 
