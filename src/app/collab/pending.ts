@@ -1,4 +1,4 @@
-import type { Shape } from '../../core-pkg/board'
+import type { Patch, Shape } from '../../core-pkg/board'
 import type { NumberedOp, Op } from './protocol'
 
 /**
@@ -17,6 +17,16 @@ export class Pending {
 	private readonly buffered = new Map<string, Op>()
 	/** The own operations sent and not back yet, counted per shape. */
 	private readonly inFlight = new Map<string, number>()
+
+	/** Records the keys of an own patch sent to the server (change `sync-server`, design D10). */
+	sent(_patch: Patch): void {
+		throw new Error('not implemented')
+	}
+
+	/** Forgets every patch in flight: the board was given back. */
+	clear(): void {
+		throw new Error('not implemented')
+	}
 
 	/** Records the shapes of the board as the welcome gave them. */
 	seed(shapes: readonly Shape[]): void {

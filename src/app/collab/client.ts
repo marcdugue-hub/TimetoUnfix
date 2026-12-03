@@ -20,7 +20,10 @@ export interface OnlineGateway {
  * The online board address the page was opened with (`?board=<ws url>`), or `null`: a page
  * without one stays local and opens no connection (spec `live-sync`).
  */
-export function onlineAddress(search: string): string | null {
+export function onlineAddress(
+	search: string,
+	_page: { protocol: string; host: string } = window.location,
+): string | null {
 	const address = new URLSearchParams(search).get('board')
 	return address ? address : null
 }
