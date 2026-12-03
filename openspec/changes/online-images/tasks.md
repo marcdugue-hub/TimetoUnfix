@@ -33,8 +33,8 @@ Strict TDD (AGENTS.md, Workflow): each "Write the failing test" task is committe
 
 ## 6. Quotas and free disk
 
-- [ ] 6.1 Write the failing tests `Uploads stay within the quota of the document's owner and the free disk › An upload beyond the quota is refused`, `› An image already counted is not counted twice`, `› A guest's upload counts against the owner of the document`. Run `cargo test -p board-server --test media`; expected failure: 201 instead of 507.
-- [ ] 6.2 Implement it: `owner` column, usage per owner over `document_media`, `quota_of(owner)` (admin for `''`, plus a unit test that another owner gets `owner_quota_bytes`), check and insert under one lock, log `upload-refused` and `quota-high`.
+- [x] 6.1 Write the failing tests `Uploads stay within the quota of the document's owner and the free disk › An upload beyond the quota is refused`, `› An image already counted is not counted twice`, `› A guest's upload counts against the owner of the document`. Run `cargo test -p board-server --test media`; expected failure: 201 instead of 507.
+- [x] 6.2 Implement it: `owner` column, usage per owner over `document_media`, `quota_of(owner)` (admin for `''`, plus a unit test that another owner gets `owner_quota_bytes`), check and insert under one lock, log `upload-refused` and `quota-high`.
 - [ ] 6.3 Write the failing test `› An upload under the minimum free disk is refused`. Run it; expected failure: 201 instead of 507.
 - [ ] 6.4 Implement it: free space of the data directory minus the size against `min_free_disk_gb`, for new bytes only.
 

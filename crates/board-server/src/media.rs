@@ -11,8 +11,8 @@ use serde_json::json;
 
 use board_file::image::ImageError;
 
-use crate::Hub;
 use crate::store::Media;
+use crate::{Hub, log};
 
 /// The policy of a served image (design D3): an SVG opened in a tab runs no script, loads
 /// nothing, and is sandboxed.
@@ -106,21 +106,39 @@ pub(crate) async fn upload(
         bytes: prepared.bytes,
     };
     let store = Arc::clone(&hub.store);
+    let config = hub.config.clone();
     let board = name.clone();
     let stored = tokio::task::spawn_blocking(move || {
-        let new = store.put_media(&board, &media)?;
-        Ok::<_, std::io::Error>((media, new))
+        let put = store.put_media(&board, &media, |owner| quota_of(&config, owner))?;
+        Ok::<_, std::io::Error>((media, put))
     })
     .await;
     match stored {
-        Ok(Ok((media, new))) => answer(
-            if new {
-                StatusCode::CREATED
-            } else {
-                StatusCode::OK
-            },
-            json!({ "id": media.id, "mime": media.mime, "size": media.bytes.len() }),
-        ),
+        Ok(Ok((media, Ok(put)))) => {
+            let size = media.bytes.len();
+            log::info(
+                "upload",
+                json!({ "board": name, "id": media.id, "size": size, "new": put.new }),
+            );
+            if put.usage as f64 >= hub.config.warn_ratio * put.quota as f64 {
+                log::warn(
+                    "quota-high",
+                    json!({ "owner": put.owner, "usage": put.usage, "quota": put.quota }),
+                );
+            }
+            answer(
+                if put.new {
+                    StatusCode::CREATED
+                } else {
+                    StatusCode::OK
+                },
+                json!({ "id": media.id, "mime": media.mime, "size": size }),
+            )
+        }
+        Ok(Ok((_, Err(code)))) => {
+            log::warn("upload-refused", json!({ "board": name, "code": code }));
+            refused(StatusCode::INSUFFICIENT_STORAGE, code)
+        }
         _ => refused(StatusCode::SERVICE_UNAVAILABLE, "unavailable"),
     }
 }
@@ -159,8 +177,11 @@ pub(crate) async fn serve(Path(id): Path<String>, State(hub): State<Arc<Hub>>) -
 
 /// The quota of owner account `owner` (design D6): `''` is the server's admin account.
 pub(crate) fn quota_of(config: &crate::Config, owner: &str) -> u64 {
-    let _ = (config, owner);
-    todo!()
+    if owner.is_empty() {
+        config.admin_quota_bytes
+    } else {
+        config.owner_quota_bytes
+    }
 }
 
 #[cfg(test)]

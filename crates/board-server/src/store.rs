@@ -125,6 +125,15 @@ impl Store {
     }
 }
 
+/// What an accepted upload did: whether the bytes were new on the server, and the usage of the
+/// owner it counts against after it (design D6).
+pub(crate) struct Put {
+    pub(crate) new: bool,
+    pub(crate) owner: String,
+    pub(crate) usage: u64,
+    pub(crate) quota: u64,
+}
+
 /// An image prepared by the server, ready to be stored (change `online-images`, design D5).
 pub(crate) struct Media {
     pub(crate) id: String,
@@ -139,11 +148,51 @@ fn now_millis() -> i64 {
 }
 
 impl Store {
-    /// Stores `media` once and links it to `document` (design D5); true when the bytes were new
-    /// on the server.
-    pub(crate) fn put_media(&self, document: &str, media: &Media) -> std::io::Result<bool> {
+    /// Stores `media` once and links it to `document` (design D5), within the quota of the
+    /// owner of `document` (design D6): the check and the insert happen under the connection's
+    /// lock, so that two uploads never both pass the last bytes of a quota.
+    pub(crate) fn put_media(
+        &self,
+        document: &str,
+        media: &Media,
+        quota_of: impl Fn(&str) -> u64,
+    ) -> std::io::Result<Result<Put, &'static str>> {
         let mut conn = self.conn.lock().map_err(failed)?;
         let tx = conn.transaction().map_err(failed)?;
+        let owner: String = tx
+            .query_row(
+                "SELECT owner FROM documents WHERE name = ?1",
+                params![document],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(failed)?
+            .unwrap_or_default();
+        // The images linked to a document of `owner`; a document without a row is the admin's.
+        const OWNED: &str = "SELECT dm.media FROM document_media dm
+             LEFT JOIN documents d ON d.name = dm.document
+             WHERE COALESCE(d.owner, '') = ?1";
+        let counted: bool = tx
+            .query_row(
+                &format!("SELECT EXISTS (SELECT 1 FROM ({OWNED}) WHERE media = ?2)"),
+                params![owner, media.id],
+                |row| row.get(0),
+            )
+            .map_err(failed)?;
+        let quota = quota_of(&owner);
+        let usage: i64 = tx
+            .query_row(
+                &format!("SELECT COALESCE(SUM(size), 0) FROM media WHERE id IN ({OWNED})"),
+                params![owner],
+                |row| row.get(0),
+            )
+            .map_err(failed)?;
+        let usage = u64::try_from(usage).unwrap_or_default();
+        let size = media.bytes.len() as u64;
+        let after = if counted { usage } else { usage + size };
+        if after > quota {
+            return Ok(Err("quota-exceeded"));
+        }
         let added = tx
             .execute(
                 "INSERT OR IGNORE INTO media (id, mime, size, bytes, created)
@@ -163,7 +212,12 @@ impl Store {
         )
         .map_err(failed)?;
         tx.commit().map_err(failed)?;
-        Ok(added == 1)
+        Ok(Ok(Put {
+            new: added == 1,
+            owner,
+            usage: after,
+            quota,
+        }))
     }
 
     /// The media type and the bytes of image `id`, if it is stored.
