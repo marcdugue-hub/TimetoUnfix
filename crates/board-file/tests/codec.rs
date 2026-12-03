@@ -2163,3 +2163,35 @@ fn both_forms_survive_a_save_and_an_open() {
         assert!(!text.to_lowercase().contains("seed"), "{name}: {text}");
     }
 }
+
+// ---------------------------------------------------------------- the lock of an element (shape-lock)
+
+/// The lock of an element travels in the file › An unlocked element writes no lock field
+#[test]
+fn lock_an_unlocked_element_writes_no_lock_field() {
+    let mut doc = with_texts();
+    let text = String::from_utf8(entry(&save(&doc), "document.json")).unwrap();
+    assert!(!text.contains("locked"), "{text}");
+    doc.shapes[0].locked = true;
+    let file = save(&doc);
+    let text = String::from_utf8(entry(&file, "document.json")).unwrap();
+    assert_eq!(text.matches(r#""locked": true"#).count(), 1, "{text}");
+    assert!(decode(&file).unwrap().document.shapes[0].locked);
+    assert_eq!(save(&doc), save(&doc.clone()), "repeatable with a lock");
+}
+
+/// The lock of an element travels in the file › A lock that is not a boolean reads as unlocked
+#[test]
+fn lock_a_lock_that_is_not_a_boolean_reads_as_unlocked() {
+    let mut value: serde_json::Value =
+        serde_json::from_slice(&document_json(&with_texts())).unwrap();
+    value["shapes"][0]["locked"] = serde_json::json!("yes");
+    value["shapes"][1]["locked"] = serde_json::json!(false);
+    let file = archive(&[
+        ("manifest.json", &manifest_json(1)),
+        ("document.json", &serde_json::to_vec(&value).unwrap()),
+    ]);
+    let opened = decode(&file).expect("the document opens").document;
+    assert!(!opened.shapes[0].locked, "\"yes\" reads as unlocked");
+    assert!(!opened.shapes[1].locked, "false reads as unlocked");
+}
