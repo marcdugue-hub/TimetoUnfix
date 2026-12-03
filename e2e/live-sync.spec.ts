@@ -13,12 +13,14 @@ import {
 	selectedIds,
 	undo,
 } from './helpers'
+import { createPage, currentPage, pageNames, renamePage, switchPage } from './helpers/pages'
 import {
 	echoed,
 	joinBoard,
 	leave,
 	openPair,
 	placesOf,
+	refused,
 	uniqueBoard,
 	welcomeSeed,
 } from './helpers/participants'
@@ -196,5 +198,63 @@ test('A remote change is not an undoable step › Undo of an own gesture is sent
 	await redo(first)
 	expect((await placesOf(first)).map((s) => s.id)).toEqual([id])
 	await expect.poll(async () => (await placesOf(second)).map((s) => s.id)).toEqual([id])
+	await leave([first, second])
+})
+
+test('A participant who joins receives the board › A participant who joins sees every page', async ({
+	browser,
+}, info) => {
+	const board = uniqueBoard(info.title)
+	const first = await joinBoard(browser, board)
+	await createPage(first, 'Two')
+	const two = await currentPage(first)
+	const postIt = await make(first, 'postIt', { x: 400, y: 300 })
+	await pressEscape(first)
+	await expect.poll(() => echoed(first, postIt)).toBe(true)
+	const second = await joinBoard(browser, board)
+	await switchPage(second, two)
+	expect((await placesOf(second)).map((s) => s.id)).toEqual([postIt])
+	await leave([first, second])
+})
+
+test('The changes of one participant appear for the others › A renamed page is renamed on the other page', async ({
+	browser,
+}, info) => {
+	const [first, second] = await openPair(browser, uniqueBoard(info.title))
+	await renamePage(first, await currentPage(first), 'Workshop')
+	await expect.poll(() => pageNames(second)).toEqual(['Workshop'])
+	await leave([first, second])
+})
+
+test("A refused patch gives its sender the board back › A reader's post-it disappears", async ({
+	browser,
+}, info) => {
+	const board = uniqueBoard(info.title)
+	const owner = await joinBoard(browser, board)
+	const reader = await joinBoard(browser, board, { role: 'reader' })
+	await make(reader, 'postIt', { x: 400, y: 300 })
+	await pressEscape(reader)
+	await expect.poll(() => refused(reader)).toBe(true)
+	await expect.poll(() => placesOf(reader)).toEqual([])
+	await owner.waitForTimeout(300)
+	expect(await placesOf(owner)).toEqual([])
+	await leave([owner, reader])
+})
+
+test('Undo online leaves the changes of the others › Undo skips a shape another participant moved', async ({
+	browser,
+}, info) => {
+	const { first, second, id } = await pairWithPostIt(browser, info.title)
+	const before = await readShape(second, id)
+	await dragShapeBy(second, id, { x: 200, y: 0 })
+	const moved = await readShape(second, id)
+	expect(moved.x).toBeCloseTo(before.x + 200, 0)
+	await expect.poll(async () => (await readShape(first, id)).x).toBe(moved.x)
+	await undo(first)
+	await first.waitForTimeout(300)
+	for (const page of [first, second]) {
+		const seen = await readShape(page, id)
+		expect({ x: seen.x, y: seen.y }).toEqual({ x: moved.x, y: moved.y })
+	}
 	await leave([first, second])
 })

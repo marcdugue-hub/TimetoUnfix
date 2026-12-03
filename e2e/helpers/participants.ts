@@ -25,7 +25,7 @@ export function boardAddress(board: string): string {
 export async function joinBoard(
 	browser: Browser,
 	board: string,
-	opts: { delayMs?: number } = {},
+	opts: { delayMs?: number; role?: 'owner' | 'guest' | 'reader' } = {},
 ): Promise<Page> {
 	const context = await browser.newContext()
 	const page = await context.newPage()
@@ -41,7 +41,9 @@ export async function joinBoard(
 			}),
 		)
 	})
-	await page.goto(`/?e2e=1&board=${encodeURIComponent(boardAddress(board))}`)
+	// The role travels in the address of the page, which passes it along (change `sync-server`, D6).
+	const role = opts.role ? `&role=${opts.role}` : ''
+	await page.goto(`/?e2e=1&board=${encodeURIComponent(boardAddress(board))}${role}`)
 	await page.waitForFunction(() => window.__e2e?.ready === true)
 	await Promise.race([
 		welcomed,
@@ -95,13 +97,18 @@ export async function leave(pages: readonly Page[]): Promise<void> {
 }
 
 /**
- * True when the server sent `page` back an operation of its own that names `id`: from then on the
- * board on the server holds that change.
+ * True when the server sent `page` a numbered patch that names `id`: from then on the board on the
+ * server holds that change.
  */
 export function echoed(page: Page, id: string): boolean {
 	return (received.get(page) ?? []).some(
-		(text) => text.includes('"t":"ops"') && text.includes(`"${id}"`),
+		(text) => text.includes('"t":"patch"') && text.includes(`"${id}"`),
 	)
+}
+
+/** True when the server refused a message of `page` (an `error` frame). */
+export function refused(page: Page): boolean {
+	return (received.get(page) ?? []).some((text) => text.includes('"t":"error"'))
 }
 
 /** The id, kind, position and size of each shape a page holds, in paint order. */
