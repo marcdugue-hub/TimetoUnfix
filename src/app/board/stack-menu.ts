@@ -1,6 +1,7 @@
-import type { StackCommand, StackCommands } from '../../core-pkg/board'
+import type { LockState, StackCommand, StackCommands } from '../../core-pkg/board'
 import type { Key } from '../../i18n'
 import { type Alternative, renderKeys } from '../help/shortcuts'
+import type { Platform } from './key-bindings'
 
 /** One item of the context menu of the board: data that the generic menu draws. */
 export interface MenuItem {
@@ -35,4 +36,32 @@ export function stackMenuItems(t: (key: Key) => string, commands: StackCommands)
 		shortcut: renderKeys(keys, 'other'),
 		disabled: !commands[id],
 	}))
+}
+
+/** The item of the lock command (change `shape-lock`, design D4). */
+export interface LockMenuItem {
+	id: 'lock'
+	label: string
+	shortcut: string
+	disabled: boolean
+}
+
+/** The keys of the lock command, as the Help table writes them. */
+const LOCK_KEYS: readonly Alternative[] = [['shift', 'mod', 'l']]
+
+/**
+ * The fifth item of the context menu, after the four of the free stack: Unlock when every selected
+ * element is locked, Lock otherwise, with the accelerator of the platform, always enabled.
+ */
+export function lockMenuItem(
+	t: (key: Key) => string,
+	lockState: LockState,
+	platform: Platform,
+): LockMenuItem {
+	return {
+		id: 'lock',
+		label: t(lockState === 'locked' ? 'lock.unlock' : 'lock.lock'),
+		shortcut: renderKeys(LOCK_KEYS, platform),
+		disabled: false,
+	}
 }

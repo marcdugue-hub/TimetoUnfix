@@ -38,8 +38,9 @@ import {
 	type Transition,
 } from './board/gateway'
 import { type ImageRefusal, refusalKey, refusalLine } from './board/image'
+import { platformNow } from './board/key-bindings'
 import { modalDialogOpen } from './board/modal-dialog'
-import { stackMenuItems } from './board/stack-menu'
+import { lockMenuItem, stackMenuItems } from './board/stack-menu'
 import { CompositionPalette } from './CompositionPalette'
 import { ConnectorStyleToolbar } from './ConnectorStyleToolbar'
 import { CardsDialog } from './cards/CardsDialog'
@@ -296,7 +297,9 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const chooseStackCommand = useCallback(
 		(command: string) => {
 			closeContextMenu()
-			gateway.current?.arrange(command as StackCommand)
+			// The fifth item is the lock command (change `shape-lock`, design D4).
+			if (command === 'lock') gateway.current?.setLocked()
+			else gateway.current?.arrange(command as StackCommand)
 		},
 		[closeContextMenu],
 	)
@@ -1004,7 +1007,10 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			)}
 			{contextMenu && (
 				<ContextMenu
-					items={stackMenuItems(t, contextMenu.commands)}
+					items={[
+						...stackMenuItems(t, contextMenu.commands),
+						lockMenuItem(t, lockState, platformNow()),
+					]}
 					at={contextMenu.at}
 					onChoose={chooseStackCommand}
 					onClose={closeContextMenu}
