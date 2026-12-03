@@ -283,3 +283,114 @@ fn not_changed_a_locked_element_keeps_its_place_in_the_paint_order() {
     assert_eq!(ids(&e), ["P", "I"], "the Post-it is still before the image");
     assert_eq!(e.undo_count(), steps, "no new step");
 }
+
+/// A locked element is selected but not changed › A selection of locked elements gives no step to any command
+#[test]
+fn sweep_a_selection_of_locked_elements_gives_no_step_to_any_command() {
+    use board_core::{ComposeCommand, ConnectorStyleChange, StackCommand, StyleChange};
+    let mut frame = shape("F", "frame", None, (1000.0, 0.0, 400.0, 225.0));
+    frame.name = Some("Intro".to_owned());
+    let mut note = shape("P", "postIt", None, (0.0, 0.0, 200.0, 200.0));
+    note.text = Some("Plan".to_owned());
+    let mut e = free_editor(
+        [
+            shape("B", "base", None, (0.0, 400.0, 600.0, 500.0)),
+            shape("C", "crewCapability", None, (700.0, 400.0, 136.0, 128.0)),
+            note,
+            connector(
+                "K",
+                at(300.0, 0.0),
+                at(600.0, 200.0),
+                board_core::Route::Straight,
+            ),
+            frame,
+        ]
+        .into_iter()
+        .map(locked)
+        .collect(),
+    );
+    key(&mut e, "a", accel());
+    assert_eq!(sel(&e).len(), 5, "the five locked elements are selected");
+    let shapes = e.document().shapes.clone();
+    let groups = e.document().groups.clone();
+    let steps = e.undo_count();
+    let changes = ["P", "C", "B", "K", "F"]
+        .map(|id| board_core::TextSizeChange {
+            id: board_core::ShapeId::new(id),
+            size: Some(40.0),
+            min_height: 0.0,
+        })
+        .to_vec();
+    let inputs = [
+        Input::SetFill {
+            fill: Some("#ff0000".to_owned()),
+            t: 0.0,
+        },
+        Input::SetIconFill {
+            fill: Some("#ff0000".to_owned()),
+            slot: None,
+            t: 0.0,
+        },
+        Input::SetFont {
+            font: Some("lora".to_owned()),
+            min_height: 0.0,
+            t: 0.0,
+        },
+        Input::SetTextColor {
+            color: Some("#ff0000".to_owned()),
+            slot: None,
+            t: 0.0,
+        },
+        Input::SetTextSize { changes, t: 0.0 },
+        Input::SetVerticalAlign {
+            value: board_model::VerticalAlign::Bottom,
+            t: 0.0,
+        },
+        Input::SetShapeStyle {
+            change: StyleChange::Stroke(Some("#ff0000".to_owned())),
+            preview: false,
+            slot: None,
+            t: 0.0,
+        },
+        Input::SetConnectorStyle {
+            change: ConnectorStyleChange::Stroke(Some("#ff0000".to_owned())),
+            slot: None,
+            t: 0.0,
+        },
+        Input::Compose {
+            command: ComposeCommand::AlignLeft,
+            text_mins: Vec::new(),
+            t: 0.0,
+        },
+        Input::Compose {
+            command: ComposeCommand::SameWidth,
+            text_mins: Vec::new(),
+            t: 0.0,
+        },
+        Input::GroupUnits { t: 0.0 },
+        Input::UngroupUnits { t: 0.0 },
+        Input::Arrange {
+            command: StackCommand::BringToFront,
+            t: 0.0,
+        },
+        Input::Arrange {
+            command: StackCommand::SendToBack,
+            t: 0.0,
+        },
+        Input::DeleteSelection { t: 0.0 },
+    ];
+    for input in inputs {
+        let name = format!("{input:?}");
+        e.handle(input);
+        assert_eq!(e.document().shapes, shapes, "a record changed after {name}");
+        assert_eq!(
+            e.document().groups,
+            groups,
+            "the groups changed after {name}"
+        );
+        assert_eq!(e.undo_count(), steps, "a step was recorded after {name}");
+    }
+    key(&mut e, "Delete", mods());
+    assert_eq!(e.document().shapes, shapes, "a record changed after Delete");
+    assert_eq!(e.undo_count(), steps, "a step was recorded after Delete");
+}
