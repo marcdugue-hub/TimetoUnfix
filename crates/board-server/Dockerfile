@@ -6,8 +6,11 @@
 #   docker run --read-only --tmpfs /tmp -v ttufx-data:/data -p 7171:7171 ttufx-board-server
 # A new named volume receives /data/board-server.toml from the image (listen on every interface,
 # data in /data, the page in /srv/web; every other limit takes its default, see
-# board-server.example.toml): edit it in the volume. The database is /data/board-server.sqlite. Until sign-in (owner-auth), the role of a participant is read
-# from the join address: do not expose this server to the public.
+# board-server.example.toml): edit it in the volume. The database is /data/board-server.sqlite.
+# Owners sign in with Google or Microsoft (change owner-auth): before exposing the server, set
+# public_url, the [providers] entries and the [[owners]] whitelist in that file. It keeps
+# trust_address_roles = false: the server refuses to trust roles from the join address on a
+# non-loopback listen address.
 
 FROM rust:1.98-slim AS build
 WORKDIR /src
