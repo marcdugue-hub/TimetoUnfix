@@ -226,3 +226,89 @@ async fn a_document_has_one_guest_link_and_one_reader_link_a_link_shares_pages_o
     assert_eq!(empty.json(), serde_json::json!({ "code": "bad-pages" }));
     assert!(no_link(&owner, "a").await, "a has a link");
 }
+
+/// A client without a session that joins `board` with `query`: the socket and its first message.
+async fn visitor(owner: &Owner, board: &str, query: &str) -> (Socket, serde_json::Value) {
+    let mut socket = common::auth::join_as(owner.addr, board, query, None, None).await;
+    let first = recv(&mut socket).await;
+    (socket, first)
+}
+
+/// The error `code` as the first message, then the close.
+async fn refused_join(owner: &Owner, board: &str, query: &str, code: &str) {
+    let (mut socket, first) = visitor(owner, board, query).await;
+    assert_eq!(
+        first,
+        serde_json::json!({ "t": "error", "code": code }),
+        "the join of {query}"
+    );
+    assert!(closed(&mut socket).await, "the connection stays open");
+}
+
+/// A link opens its role on its pages › A guest link opens the guest role
+#[tokio::test]
+async fn a_link_opens_its_role_on_its_pages_a_guest_link_opens_the_guest_role() {
+    let (_fake, _config, owner, _socket) = board_today_target().await;
+    let token = owner.token("a", "guest", &["today"]).await;
+    let (_guest, welcome) = visitor(&owner, "a", &format!("link={token}&name=Ada")).await;
+    assert_eq!(welcome["t"], "welcome", "{welcome}");
+    assert_eq!(welcome["role"], "guest", "{welcome}");
+    assert_eq!(welcome["name"], "Ada", "{welcome}");
+    assert!(welcome["upload"].is_string(), "no upload key: {welcome}");
+}
+
+/// A link opens its role on its pages › A reader link opens the reader role
+#[tokio::test]
+async fn a_link_opens_its_role_on_its_pages_a_reader_link_opens_the_reader_role() {
+    let (_fake, _config, owner, _socket) = board_today_target().await;
+    let token = owner.token("a", "reader", &["today"]).await;
+    let (_reader, welcome) = visitor(&owner, "a", &format!("link={token}")).await;
+    assert_eq!(welcome["t"], "welcome", "{welcome}");
+    assert_eq!(welcome["role"], "reader", "{welcome}");
+    assert!(welcome.get("upload").is_none(), "an upload key: {welcome}");
+}
+
+/// A link opens its role on its pages › An unknown token is refused
+#[tokio::test]
+async fn a_link_opens_its_role_on_its_pages_an_unknown_token_is_refused() {
+    let (_fake, config, owner) = signed_in(&["a@example.test"]).await;
+    refused_join(
+        &owner,
+        "a",
+        "link=Kle_q0rmuCQ5Ofo0rFdqEJwGbwSR0Wbsjg1ztn3vjhE&name=Ada",
+        "link-invalid",
+    )
+    .await;
+    assert_eq!(stored_documents(&config.data_dir, "a"), 0, "a was stored");
+}
+
+/// A link opens its role on its pages › The token of another board is refused
+#[tokio::test]
+async fn a_link_opens_its_role_on_its_pages_the_token_of_another_board_is_refused() {
+    let (_fake, _config, owner, _socket) = board_today_target().await;
+    let (_b, welcome) = owner.join("b").await;
+    assert_eq!(welcome["role"], "owner", "{welcome}");
+    let token = owner.token("a", "guest", &["today"]).await;
+    refused_join(
+        &owner,
+        "b",
+        &format!("link={token}&name=Ada"),
+        "link-invalid",
+    )
+    .await;
+}
+
+/// A link opens its role on its pages › A guest join without a name is refused
+#[tokio::test]
+async fn a_link_opens_its_role_on_its_pages_a_guest_join_without_a_name_is_refused() {
+    let (_fake, _config, owner, _socket) = board_today_target().await;
+    let token = owner.token("a", "guest", &["today"]).await;
+    refused_join(&owner, "a", &format!("link={token}"), "bad-name").await;
+    refused_join(
+        &owner,
+        "a",
+        &format!("link={token}&name=%20%20%20"),
+        "bad-name",
+    )
+    .await;
+}
