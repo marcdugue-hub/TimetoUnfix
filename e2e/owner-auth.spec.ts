@@ -19,12 +19,17 @@ import { placesOf, uniqueBoard } from './helpers/participants'
 const ADA = 'ada@example.test'
 const GRACE = 'grace@example.test'
 
+/** Addresses of the whitelist that each name test signs in for the first time. */
+const NAMED = ['named-1', 'named-2', 'named-3', 'named-4', 'named-5', 'named-6'].map(
+	(n) => `${n}@example.test`,
+)
+
 let fake: Fake
 let server: SignedInServer
 
 test.beforeAll(async () => {
 	fake = await startFake()
-	server = await startSignedIn(fake, [ADA, GRACE])
+	server = await startSignedIn(fake, [ADA, GRACE, ...NAMED])
 })
 
 test.afterAll(async () => {
@@ -123,6 +128,91 @@ test.describe('The page explains a board of another owner', () => {
 		await page.waitForTimeout(3_000)
 		expect(sockets).toBe(opened)
 		await first.page.context().close()
+		await page.context().close()
+	})
+})
+
+/** The account button of the top bar, named after `name`. */
+function accountButton(page: Page, name: string) {
+	return page.getByRole('button', { name: `Account: ${name}` })
+}
+
+/** A new browser signed in as `email` (given the provider's name `name`) on its new board. */
+async function signedIn(
+	browser: import('@playwright/test').Browser,
+	title: string,
+	email: string,
+	name: string,
+): Promise<{ page: Page; board: string }> {
+	const board = uniqueBoard(title)
+	const { page, roles } = await visitor(browser, board)
+	await signIn(page, 'Google', email, { name })
+	await expect.poll(() => roles).toEqual(['owner'])
+	return { page, board }
+}
+
+/** Writes `name` in the name field of the account menu, opened from the button of `current`. */
+async function rename(page: Page, current: string, name: string): Promise<void> {
+	await accountButton(page, current).click()
+	const field = page.getByRole('textbox', { name: 'Display name' })
+	await field.fill(name)
+	await field.press('Enter')
+}
+
+test.describe('An owner signs out', () => {
+	test('Signing out shows the sign-in screen', async ({ browser }) => {
+		const { page, board } = await signedIn(browser, 'sign out', NAMED[0] as string, 'Ada Lovelace')
+		await accountButton(page, 'Ada Lovelace').click()
+		await page.getByRole('button', { name: 'Sign out' }).click()
+		await expect(signInWith(page, 'Google')).toBeVisible()
+		await expect(page.getByTestId('board')).toBeHidden()
+		await page.goto(boardPage(server, board))
+		await expect(signInWith(page, 'Google')).toBeVisible()
+		await page.context().close()
+	})
+})
+
+test.describe('An owner has a display name it can change', () => {
+	test('The display name comes from the provider', async ({ browser }) => {
+		const { page } = await signedIn(browser, 'provider name', NAMED[1] as string, 'Ada Lovelace')
+		await expect(accountButton(page, 'Ada Lovelace')).toBeVisible()
+		await page.context().close()
+	})
+
+	test('The owner changes the display name', async ({ browser }) => {
+		const { page } = await signedIn(browser, 'change name', NAMED[2] as string, 'Ada Lovelace')
+		await rename(page, 'Ada Lovelace', 'Ada')
+		await expect(accountButton(page, 'Ada')).toBeVisible()
+		await page.reload()
+		await expect(accountButton(page, 'Ada')).toBeVisible()
+		await page.context().close()
+	})
+
+	test('A later sign-in keeps the changed name', async ({ browser }) => {
+		const { page, board } = await signedIn(
+			browser,
+			'later sign-in',
+			NAMED[3] as string,
+			'Ada Lovelace',
+		)
+		await rename(page, 'Ada Lovelace', 'Ada')
+		await expect(accountButton(page, 'Ada')).toBeVisible()
+		await accountButton(page, 'Ada').click()
+		await page.getByRole('button', { name: 'Sign out' }).click()
+		await signIn(page, 'Google', NAMED[3] as string, { name: 'Ada Lovelace' })
+		await expect(page).toHaveURL(boardPage(server, board))
+		await expect(accountButton(page, 'Ada')).toBeVisible()
+		await page.context().close()
+	})
+
+	test('An empty name is refused', async ({ browser }) => {
+		const { page } = await signedIn(browser, 'empty name', NAMED[4] as string, 'Ada Lovelace')
+		await rename(page, 'Ada Lovelace', 'Ada')
+		await expect(accountButton(page, 'Ada')).toBeVisible()
+		await rename(page, 'Ada', '')
+		await expect(accountButton(page, 'Ada')).toBeVisible()
+		await page.reload()
+		await expect(accountButton(page, 'Ada')).toBeVisible()
 		await page.context().close()
 	})
 })
