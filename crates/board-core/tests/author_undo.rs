@@ -57,3 +57,125 @@ fn marks_the_next_own_step_records_the_order_of_the_slides_a_remote_patch_left()
     undo(&mut e);
     assert_eq!(seq(&e), ["B", "A"]);
 }
+
+// ------------------------------------------------------------------ a step of shapes
+
+/// Two Post-its: "P" at (100, 100) and "Q" at (100, 600), guides off, the author seed `ab`.
+fn two_notes() -> Editor {
+    let mut e = editor(vec![
+        shape("P", "postIt", None, (100.0, 100.0, 200.0, 200.0)),
+        shape("Q", "postIt", None, (100.0, 600.0, 200.0, 200.0)),
+    ]);
+    guides_off(&mut e);
+    seed(&mut e, "ab");
+    settle(&mut e);
+    e
+}
+
+/// A remote patch marks the own steps it overtakes › A remote move of a shape of my step marks it
+#[test]
+fn skip_a_remote_move_of_a_shape_of_my_step_marks_it() {
+    let mut e = two_notes();
+    drag(&mut e, (200.0, 200.0), (400.0, 200.0));
+    assert_eq!(pos(&e, "P"), (300.0, 100.0));
+    let elsewhere = moved(&e, "P", 900.0, 100.0);
+    remote(&mut e, vec![put("page-0", elsewhere)], 1);
+    let undone = undo(&mut e);
+    assert_eq!(pos(&e, "P"), (900.0, 100.0));
+    assert!(undone.patch.is_none(), "{:?}", undone.patch);
+    assert!(!e.can_undo());
+}
+
+/// Undo skips a step another participant changed since › Undo skips a move of a shape another participant moved since
+#[test]
+fn skip_undo_skips_a_move_of_a_shape_another_participant_moved_since() {
+    let mut e = editor(vec![shape(
+        "P",
+        "postIt",
+        None,
+        (100.0, 100.0, 200.0, 200.0),
+    )]);
+    guides_off(&mut e);
+    seed(&mut e, "ab");
+    drag(&mut e, (200.0, 200.0), (400.0, 200.0));
+    let elsewhere = moved(&e, "P", 700.0, 500.0);
+    remote(&mut e, vec![put("page-0", elsewhere)], 1);
+    let undone = undo(&mut e);
+    assert_eq!(pos(&e, "P"), (700.0, 500.0));
+    assert!(undone.patch.is_none(), "{:?}", undone.patch);
+    assert!(!e.can_undo());
+    assert!(!e.can_redo());
+}
+
+/// Undo skips a step another participant changed since › The same undo goes on below a skipped step
+#[test]
+fn skip_the_same_undo_goes_on_below_a_skipped_step() {
+    let mut e = editor(vec![shape(
+        "P",
+        "postIt",
+        None,
+        (100.0, 100.0, 200.0, 200.0),
+    )]);
+    guides_off(&mut e);
+    seed(&mut e, "ab");
+    create(&mut e, "baseStronglyAligned", 900.0, 900.0);
+    let base = ids(&e)
+        .into_iter()
+        .find(|id| id != "P")
+        .expect("the created Base");
+    click(&mut e, 2000.0, 2000.0);
+    drag(&mut e, (200.0, 200.0), (400.0, 200.0));
+    assert_eq!(pos(&e, "P"), (300.0, 100.0));
+    let elsewhere = moved(&e, "P", 100.0, 500.0);
+    remote(&mut e, vec![put("page-0", elsewhere)], 1);
+    let undone = undo(&mut e);
+    assert_eq!(
+        ids(&e),
+        ["P"],
+        "one press skips the drag and takes back the Base"
+    );
+    assert_eq!(pos(&e, "P"), (100.0, 500.0));
+    let patch = patch_of(&undone, "undo");
+    assert_eq!(
+        patch.ops,
+        vec![PatchOp::Delete {
+            page: page_id("page-0"),
+            id: ShapeId::new(&base),
+        }]
+    );
+    redo(&mut e);
+    assert!(ids(&e).contains(&base));
+    assert_eq!(pos(&e, "P"), (100.0, 500.0));
+}
+
+/// Undo skips a step another participant changed since › A step over several shapes is skipped whole
+#[test]
+fn skip_a_step_over_several_shapes_is_skipped_whole() {
+    let mut e = two_notes();
+    click(&mut e, 200.0, 200.0);
+    shift_click(&mut e, 200.0, 700.0);
+    assert_eq!(sel(&e).len(), 2);
+    drag(&mut e, (200.0, 200.0), (500.0, 200.0));
+    assert_eq!(pos(&e, "P"), (400.0, 100.0));
+    assert_eq!(pos(&e, "Q"), (400.0, 600.0));
+    let elsewhere = moved(&e, "Q", 1200.0, 900.0);
+    remote(&mut e, vec![put("page-0", elsewhere)], 1);
+    undo(&mut e);
+    assert_eq!(pos(&e, "P"), (400.0, 100.0));
+    assert_eq!(pos(&e, "Q"), (1200.0, 900.0));
+}
+
+/// Undo skips a step another participant changed since › Redo skips a step another participant changed since
+#[test]
+fn skip_redo_skips_a_step_another_participant_changed_since() {
+    let mut e = two_notes();
+    drag(&mut e, (200.0, 200.0), (400.0, 200.0));
+    undo(&mut e);
+    assert_eq!(pos(&e, "P"), (100.0, 100.0));
+    let elsewhere = moved(&e, "P", 900.0, 100.0);
+    remote(&mut e, vec![put("page-0", elsewhere)], 1);
+    let redone = redo(&mut e);
+    assert_eq!(pos(&e, "P"), (900.0, 100.0));
+    assert!(redone.patch.is_none(), "{:?}", redone.patch);
+    assert!(!e.can_redo());
+}
