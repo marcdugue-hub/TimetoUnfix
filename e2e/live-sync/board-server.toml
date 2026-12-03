@@ -7,3 +7,5 @@ max_participants_per_board = 50
 max_boards = 100
 queue_per_participant = 1024
 max_messages_per_second = 1000
+# The join address gives the roles, as before owner sign-in (change owner-auth, design D10).
+trust_address_roles = true

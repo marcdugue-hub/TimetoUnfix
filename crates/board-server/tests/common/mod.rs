@@ -20,11 +20,14 @@ pub const WAIT: Duration = Duration::from_secs(5);
 /// How long a test waits to be sure that a message does not come.
 pub const SILENCE: Duration = Duration::from_millis(300);
 
-/// The configuration of an in-process server: a free port, a fresh data directory.
+/// The configuration of an in-process server: a free port, a fresh data directory, and the join
+/// address trusted for the roles (change `owner-auth`, design D10), so that the tests written
+/// before owner sign-in keep their meaning.
 pub fn config() -> Config {
     Config {
         listen: "127.0.0.1:0".to_owned(),
         data_dir: fresh_dir("data").display().to_string(),
+        trust_address_roles: true,
         ..Config::default()
     }
 }

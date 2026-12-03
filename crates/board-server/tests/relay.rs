@@ -35,6 +35,8 @@ fn config() -> Config {
     Config {
         listen: "127.0.0.1:0".to_owned(),
         data_dir: data.display().to_string(),
+        // The join address gives the roles (change `owner-auth`, design D10).
+        trust_address_roles: true,
         ..Config::default()
     }
 }

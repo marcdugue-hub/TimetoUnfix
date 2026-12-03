@@ -216,8 +216,7 @@ fn every_limit_comes_from_the_configuration_file_an_issuer_without_https_stops_t
 
 /// Every limit comes from the configuration file › A limit of documents per owner stops the server
 #[test]
-fn every_limit_comes_from_the_configuration_file_a_limit_of_documents_per_owner_stops_the_server()
-{
+fn every_limit_comes_from_the_configuration_file_a_limit_of_documents_per_owner_stops_the_server() {
     let error = Config::parse("max_documents_per_owner = 100")
         .expect_err("no limit on the number of documents of an owner");
     assert!(error.contains("max_documents_per_owner"), "{error}");
@@ -234,7 +233,10 @@ fn every_limit_comes_from_the_configuration_file_a_bad_whitelist_or_provider_is_
         "[[owners]]\nemail = \"Owner@example.test\"\n[[owners]]\nemail = \" owner@EXAMPLE.test \"\n",
     )
     .expect_err("the same address twice");
-    assert!(error.contains("owners") && error.contains("twice"), "{error}");
+    assert!(
+        error.contains("owners") && error.contains("twice"),
+        "{error}"
+    );
     let error = Config::parse(
         "[providers.google]\nissuer = \"https://accounts.example.test\"\n\
          client_id = \"client\"\nclient_secret = \"secret\"\n",

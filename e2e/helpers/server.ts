@@ -26,14 +26,21 @@ async function freePort(): Promise<number> {
 	})
 }
 
-/** Starts a server whose configuration adds `extra` (TOML lines) and waits for `/healthz`. */
-export async function startServer(extra: string): Promise<OwnServer> {
+/**
+ * Starts a server whose configuration adds `extra` (TOML lines) and waits for `/healthz`. The join
+ * address gives the roles (`trust_address_roles`, change `owner-auth`, design D10) unless
+ * `trustAddressRoles` is false.
+ */
+export async function startServer(
+	extra: string,
+	{ trustAddressRoles = true }: { trustAddressRoles?: boolean } = {},
+): Promise<OwnServer> {
 	const port = await freePort()
 	const dir = mkdtempSync(join(tmpdir(), 'board-server-own-'))
 	const config = join(dir, 'board-server.toml')
 	writeFileSync(
 		config,
-		`listen = "127.0.0.1:${port}"\ndata_dir = ${JSON.stringify(join(dir, 'data'))}\nmax_messages_per_second = 1000\n${extra}\n`,
+		`listen = "127.0.0.1:${port}"\ndata_dir = ${JSON.stringify(join(dir, 'data'))}\nmax_messages_per_second = 1000\ntrust_address_roles = ${trustAddressRoles}\n${extra}\n`,
 	)
 	const child: ChildProcess = spawn('target/debug/board-server', ['--config', config], {
 		stdio: 'ignore',
