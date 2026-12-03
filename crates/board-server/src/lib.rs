@@ -234,6 +234,41 @@ async fn upgrade(
     headers: HeaderMap,
     State(hub): State<Arc<Hub>>,
 ) -> Response {
+    // A join by a link (change `guest-links`, design D3): the role and the pages come from the
+    // link of the board whose token matches, compared in constant time; nothing logs the query.
+    let fields = query_fields(query.as_deref());
+    if let Some(token) = field(&fields, "link") {
+        let store = Arc::clone(&hub.store);
+        let board = name.clone();
+        let links = tokio::task::spawn_blocking(move || store.links(&board)).await;
+        let Ok(Ok(links)) = links else {
+            return ws.on_upgrade(|socket| refuse(socket, "unavailable"));
+        };
+        let Some(link) = links
+            .into_iter()
+            .find(|l| session::same_secret(&l.token, token))
+        else {
+            return ws.on_upgrade(|socket| refuse(socket, "link-invalid"));
+        };
+        let (role, guest_name) = if link.kind == "guest" {
+            let name = field(&fields, "name")
+                .map(|n| n.trim().to_owned())
+                .filter(|n| (1..=80).contains(&n.chars().count()));
+            let Some(name) = name else {
+                return ws.on_upgrade(|socket| refuse(socket, "bad-name"));
+            };
+            (Role::Guest(Some(link.pages)), Some(name))
+        } else {
+            (Role::Reader(Some(link.pages)), None)
+        };
+        let joining = Joining {
+            role,
+            account: None,
+            link: Some(link.kind),
+            name: guest_name,
+        };
+        return ws.on_upgrade(move |socket| participate(socket, name, joining, hub));
+    }
     let role = Role::from_query(query.as_deref());
     // Without the trust of the address, the owner role needs a signed-in owner (design D6).
     let mut account = None;
@@ -249,7 +284,65 @@ async fn upgrade(
             _ => return ws.on_upgrade(|socket| refuse(socket, "sign-in-required")),
         }
     }
-    ws.on_upgrade(move |socket| participate(socket, name, role, account, hub))
+    let joining = Joining {
+        role,
+        account,
+        link: None,
+        name: None,
+    };
+    ws.on_upgrade(move |socket| participate(socket, name, joining, hub))
+}
+
+/// Who joins (change `guest-links`, design D3): its role, the signed-in owner, and for a
+/// participant of a link the kind of link and the guest's name.
+pub(crate) struct Joining {
+    pub(crate) role: Role,
+    pub(crate) account: Option<Account>,
+    pub(crate) link: Option<String>,
+    pub(crate) name: Option<String>,
+}
+
+/// The `key=value` pairs of a query, the values percent-decoded (`+` is a space).
+fn query_fields(query: Option<&str>) -> Vec<(String, String)> {
+    query
+        .unwrap_or_default()
+        .split('&')
+        .filter_map(|pair| pair.split_once('='))
+        .map(|(k, v)| (k.to_owned(), percent_decoded(v)))
+        .collect()
+}
+
+/// The value of `key` in `fields`, if any.
+fn field<'a>(fields: &'a [(String, String)], key: &str) -> Option<&'a str> {
+    fields
+        .iter()
+        .find(|(k, _)| k == key)
+        .map(|(_, v)| v.as_str())
+}
+
+/// `value` with its `%XX` escapes decoded and `+` read as a space; a broken escape stays as is.
+fn percent_decoded(value: &str) -> String {
+    let bytes = value.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'+' => out.push(b' '),
+            b'%' if i + 2 < bytes.len() => {
+                let digit = |b: u8| char::from(b).to_digit(16);
+                match (digit(bytes[i + 1]), digit(bytes[i + 2])) {
+                    (Some(high), Some(low)) => {
+                        out.push((high * 16 + low) as u8);
+                        i += 2;
+                    }
+                    _ => out.push(b'%'),
+                }
+            }
+            byte => out.push(byte),
+        }
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 /// The signed-in owner of a join (change `owner-auth`, design D6).
@@ -266,15 +359,9 @@ async fn refuse(mut socket: WebSocket, code: &str) {
 
 /// The life of one participant: it joins, receives its welcome and the operations of the board
 /// through its queue, and leaves when its connection closes.
-async fn participate(
-    mut socket: WebSocket,
-    name: String,
-    role: Role,
-    account: Option<Account>,
-    hub: Arc<Hub>,
-) {
+async fn participate(mut socket: WebSocket, name: String, joining: Joining, hub: Arc<Hub>) {
     let (sender, mut queue) = mpsc::channel(hub.config.queue_per_participant);
-    let (board, id) = match join(&hub, &name, role, account, sender).await {
+    let (board, id) = match join(&hub, &name, joining, sender).await {
         Ok(joined) => joined,
         Err(code) => {
             let _ = socket.send(error(code)).await;
@@ -343,10 +430,15 @@ async fn unload_when_idle(hub: Arc<Hub>, name: String, room: Arc<Mutex<Room>>, g
 async fn join(
     hub: &Arc<Hub>,
     name: &str,
-    role: Role,
-    account: Option<Account>,
+    joining: Joining,
     sender: mpsc::Sender<Utf8Bytes>,
 ) -> Result<(Arc<Mutex<Room>>, String), &'static str> {
+    let Joining {
+        role,
+        account,
+        link,
+        name: guest_name,
+    } = joining;
     // The map stays locked while the participant is added, so that a board its last participant
     // is leaving is never joined after it was dropped (the same lock order as the leave).
     let mut boards = hub.boards.lock().await;
@@ -399,7 +491,7 @@ async fn join(
         }
     };
     // An owner or a guest may upload images; a reader may not (change `online-images`, D2).
-    let upload = (role != Role::Reader).then(drawn_key);
+    let upload = (!matches!(role, Role::Reader(_))).then(drawn_key);
     // The seed is stored with the document, so that it is never given again (design D4).
     changed(hub, name, &board, &mut held);
     held.participants.insert(
@@ -410,6 +502,8 @@ async fn join(
             role,
             upload,
             account: account.map(|a| a.name),
+            link,
+            name: guest_name,
         },
     );
     // The welcome is the first message of the queue: any patch numbered later comes after.

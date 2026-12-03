@@ -40,6 +40,7 @@ pub(crate) fn welcome(
     document: &Document,
     upload: Option<&str>,
     account: Option<&str>,
+    name: Option<&str>,
 ) -> Utf8Bytes {
     let mut message = json!({
         "t": "welcome",
@@ -55,6 +56,10 @@ pub(crate) fn welcome(
     // A signed-in owner's account (change `owner-auth`, design D6).
     if let Some(name) = account {
         message["account"] = json!({ "name": name });
+    }
+    // The name of a guest of a link (change `guest-links`, design D3).
+    if let Some(name) = name {
+        message["name"] = json!(name);
     }
     message.to_string().into()
 }

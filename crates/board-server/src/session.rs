@@ -197,8 +197,16 @@ pub(crate) async fn sign_out(State(hub): State<Arc<Hub>>, headers: HeaderMap) ->
 
 /// True when the secrets `a` and `b` are equal, compared in constant time (change `guest-links`,
 /// design D1).
-pub(crate) fn same_secret(_a: &str, _b: &str) -> bool {
-    false
+pub(crate) fn same_secret(a: &str, b: &str) -> bool {
+    // A length difference is public (every token has 43 characters); the bytes are folded whole.
+    if a.len() != b.len() {
+        return false;
+    }
+    let folded = a
+        .bytes()
+        .zip(b.bytes())
+        .fold(0u8, |acc, (x, y)| acc | (x ^ y));
+    std::hint::black_box(folded) == 0
 }
 
 #[cfg(test)]

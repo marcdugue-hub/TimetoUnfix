@@ -40,6 +40,11 @@ pub(crate) struct Participant {
     pub(crate) upload: Option<String>,
     /// The display name of a signed-in owner (change `owner-auth`, design D6).
     pub(crate) account: Option<String>,
+    /// The kind of link (`guest` or `reader`) the participant joined with (change `guest-links`,
+    /// design D3), so that a regenerate or a change of pages finds it.
+    pub(crate) link: Option<String>,
+    /// The name of a guest of a link, held in memory only, never stored nor logged (design D3).
+    pub(crate) name: Option<String>,
 }
 
 impl Room {
@@ -77,6 +82,7 @@ impl Room {
             &self.wire_document(),
             p.upload.as_deref(),
             p.account.as_deref(),
+            p.name.as_deref(),
         ))
     }
 

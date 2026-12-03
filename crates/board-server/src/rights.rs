@@ -9,7 +9,9 @@ pub(crate) enum Role {
     Owner,
     /// A guest, with the ids of the pages shared with it; `None` shares every page.
     Guest(Option<Vec<String>>),
-    Reader,
+    /// A reader, with the ids of the pages shared with it (change `guest-links`); `None` shares
+    /// every page.
+    Reader(Option<Vec<String>>),
 }
 
 impl Role {
@@ -34,7 +36,7 @@ impl Role {
             }
         }
         match role {
-            Some("reader") => Role::Reader,
+            Some("reader") => Role::Reader(None),
             Some("guest") => Role::Guest(pages),
             _ => Role::Owner,
         }
@@ -45,7 +47,7 @@ impl Role {
         match self {
             Role::Owner => "owner",
             Role::Guest(_) => "guest",
-            Role::Reader => "reader",
+            Role::Reader(_) => "reader",
         }
     }
 }
@@ -57,7 +59,7 @@ impl Role {
 pub(crate) fn allowed(role: &Role, doc: &Document, patch: &Patch) -> bool {
     let shared = match role {
         Role::Owner => return true,
-        Role::Reader => return false,
+        Role::Reader(_) => return false,
         Role::Guest(shared) => shared,
     };
     let on_shared =
