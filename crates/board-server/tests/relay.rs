@@ -171,6 +171,16 @@ async fn a_participant_who_joins_an_empty_board_gets_an_id_and_no_shape() {
         .and_then(|w| w.remove("seed"))
         .expect("an author seed");
     assert!(a_seed(&seed), "{seed}");
+    // An owner's welcome carries its upload key too (change `online-images`); it is drawn.
+    let key = welcome
+        .as_object_mut()
+        .and_then(|w| w.remove("upload"))
+        .expect("an upload key");
+    assert!(
+        key.as_str()
+            .is_some_and(|k| k.len() == 64 && k.bytes().all(|b| b.is_ascii_hexdigit())),
+        "{key}"
+    );
     let document = welcome
         .as_object_mut()
         .and_then(|w| w.remove("document"))
