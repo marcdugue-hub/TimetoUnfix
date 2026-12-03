@@ -42,12 +42,12 @@ Strict TDD (AGENTS.md, Workflow): each "Write the failing test" task is committe
 
 - [x] 7.1 Write the failing tests `Unused images are collected › An image no document names is collected`, `› An image a stored document names is kept`, `› An image named by a board in memory is kept`, `› An image deleted from its board is collected after the delay`. Run `cargo test -p board-server --test media`; expected failure: the first and the last still served after the delay.
 - [x] 7.2 Implement it: links written at each document write, the periodic task of D7, `media-collected` log, links of documents that no longer name a media removed.
-- [ ] 7.3 Refactor: move the media routes and store code into `crates/board-server/src/media.rs` if `lib.rs` grew past its current shape; `npm run lint:rust`.
+- [x] 7.3 Refactor: move the media routes and store code into `crates/board-server/src/media.rs` if `lib.rs` grew past its current shape; `npm run lint:rust`.
 
 ## 8. The page: addresses, transport, sharing
 
-- [ ] 8.1 Write the failing Vitest tests of `mediaAddresses` in `src/app/collab/media.test.ts` (ws → http, wss → https, query dropped, name kept encoded). Run `npx vitest run src/app/collab/media.test.ts`; expected failure: the module does not export `mediaAddresses` (create the empty module in the test commit if the import must resolve).
-- [ ] 8.2 Implement it: `src/app/collab/media.ts`; add it to `src/layering.test.ts` if that test enumerates modules.
+- [x] 8.1 Write the failing Vitest tests of `mediaAddresses` in `src/app/collab/media.test.ts` (ws → http, wss → https, query dropped, name kept encoded). Run `npx vitest run src/app/collab/media.test.ts`; expected failure: the module does not export `mediaAddresses` (create the empty module in the test commit if the import must resolve).
+- [x] 8.2 Implement it: `src/app/collab/media.ts`; add it to `src/layering.test.ts` if that test enumerates modules.
 - [ ] 8.3 Write the failing Vitest tests of the client in `src/app/collab/client.test.ts`: the welcome's `upload` key is kept and given to the sharing hook; a reader's sharing answers `forbidden` without a request; after a welcome naming an asset the gateway does not hold, the fake transport is asked to download it once; a downloaded asset whose id differs is discarded. Run `npx vitest run src/app/collab/client.test.ts`; expected failure: assertions on the fake transport calls.
 - [ ] 8.4 Implement it: `BoardTransport.upload` / `download` in `src/host/online.ts` (web host with `fetch`), `UploadAnswer`, `OnlineGateway.setSharing`, the missing-asset fetch (once per id, at most 4 at a time, retried at the next welcome).
 - [ ] 8.5 Write the failing Vitest test of `refusalKey` for the new reasons and the dictionaries holding `error.imageQuota`, `error.imageDisk`, `error.imageForbidden`, `error.imageUnreachable` in both languages. Run `npm run test:unit`; expected failure: missing keys.

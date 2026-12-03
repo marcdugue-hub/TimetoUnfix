@@ -9,6 +9,12 @@ export interface MediaAddresses {
 	picture(id: string): string
 }
 
-export function mediaAddresses(_board: string): MediaAddresses {
-	throw new Error('not implemented')
+export function mediaAddresses(board: string): MediaAddresses {
+	const url = new URL(board)
+	const scheme = url.protocol === 'wss:' ? 'https:' : 'http:'
+	const origin = `${scheme}//${url.host}`
+	return {
+		upload: `${origin}${url.pathname}/media`,
+		picture: (id) => `${origin}/media/${id}`,
+	}
 }
