@@ -34,6 +34,16 @@ The system SHALL skip, on an undo, the last own step of the session when another
 - **WHEN** the user of the first page creates a page of the board, the user of the second page creates a Post-it on that page of the board, and the user of the first page presses Cmd/Ctrl+Z
 - **THEN** both pages still hold the created page of the board with the Post-it on it
 
+#### Scenario: A rename of a page another participant renamed since is skipped
+- **GIVEN** two pages of the app open on the same board of two pages, the patches of each handed to the other through the test hook
+- **WHEN** the user of the first page renames the second page of the board "Plan" and creates a page of the board, the user of the second page then renames those two pages "Ideas" and "Notes", and the user of the first page presses Cmd/Ctrl+Z twice
+- **THEN** both pages hold the pages of the board "Page 1", "Ideas" and "Notes", and undo is not available on the first page
+
+#### Scenario: A move or a background of a page another participant changed since is skipped
+- **GIVEN** two pages of the app open on the same board of three pages "Page 1", "Page 2" and "Page 3", the patches of each handed to the other through the test hook
+- **WHEN** the user of the first page moves "Page 3" up and gives "Page 1" a background, the user of the second page then moves "Page 3" up again and gives "Page 1" another background, and the user of the first page presses Cmd/Ctrl+Z twice
+- **THEN** both pages hold the pages of the board in the order "Page 3", "Page 1", "Page 2" with the second user's background on "Page 1", and undo is not available on the first page
+
 #### Scenario: Redo skips a step another participant changed since
 - **GIVEN** two pages of the app open on the same board holding one Post-it, the patches of each handed to the other through the test hook
 - **WHEN** the user of the first page drags the Post-it and presses Cmd/Ctrl+Z, the user of the second page then drags the Post-it elsewhere, and the user of the first page presses Cmd/Ctrl+Shift+Z
