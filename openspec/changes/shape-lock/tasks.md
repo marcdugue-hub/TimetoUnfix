@@ -55,8 +55,8 @@ Working rules for this change:
 
 - [x] 7.1 Write the failing codec tests `The lock of an element travels in the file › An unlocked element writes no lock field` and `› A lock that is not a boolean reads as unlocked` in `crates/board-file` (expected failure: `"locked": "yes"` refuses the file)
 - [x] 7.2 Implement the lenient deserialisation of `locked` (design D1); verify `npm run test:core`
-- [ ] 7.3 Write the failing e2e tests `The lock of an element travels in the file › A lock survives a save and an open` and `› An older file opens unlocked` in `e2e/shape-lock.spec.ts` (real Save and Open through `e2e/helpers/files.ts`; expected failure: the opened connector or frame shows no padlock, if the padlock does not cover every kind yet; otherwise keep as regression guards and say so)
-- [ ] 7.4 Implement what remains; verify the e2e tests pass
+- [x] 7.3 Write the failing e2e tests `The lock of an element travels in the file › A lock survives a save and an open` and `› An older file opens unlocked` in `e2e/shape-lock.spec.ts` (real Save and Open through `e2e/helpers/files.ts`; expected failure: the opened connector or frame shows no padlock, if the padlock does not cover every kind yet; otherwise keep as regression guards and say so)
+- [x] 7.4 Implement what remains; verify the e2e tests pass
 
 ## 8. Help and languages (requirements "The Shortcuts tab lists the commands in groups" of `help-dialog`, "The lock is named in both languages" of `i18n`)
 

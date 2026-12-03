@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import type { Shape } from '../src/core-pkg/board'
 import {
 	applyPatch,
+	buildTtufx,
 	click,
 	connector,
 	cutShortcut,
@@ -14,13 +15,16 @@ import {
 	freeText,
 	modifier,
 	openEditor,
+	openFile,
 	pasteShortcut,
 	patches,
 	postIt,
 	readHistory,
 	readShape,
 	readShapes,
+	readTtufx,
 	redo,
+	saveFile,
 	seed,
 	selectedIds,
 	setCamera,
@@ -383,5 +387,47 @@ test.describe('Locking and unlocking are undo steps', () => {
 		for (const [i, patch] of sent.entries()) await applyPatch(other, patch, i + 1)
 		expect(await isLocked(other, 'P')).toBe(true)
 		await expect(padlock(other, 'P')).toBeVisible()
+	})
+})
+
+test.describe('The lock of an element travels in the file', () => {
+	test('A lock survives a save and an open', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				locked(postIt('P', 100, 100)),
+				locked(connector('K', { x: 900, y: 100 }, { x: 1100, y: 300 }, 'straight')),
+				locked(frame({ id: 'F', x: 100, y: 500, w: 640, h: 360 })),
+				freeText('T', 500, 100, { text: 'Plan' }),
+			],
+		})
+		const saved = await saveFile(page)
+		const written = readTtufx(saved.bytes).document
+		const lockedIn = (doc: typeof written) =>
+			(doc.pages?.[0]?.shapes ?? doc.shapes).filter((s) => s.locked).map((s) => s.id)
+		expect(lockedIn(written).sort()).toEqual(['F', 'K', 'P'])
+		const opened = await openFile(page, saved.bytes)
+		for (const id of ['P', 'K', 'F']) {
+			expect(await isLocked(opened, id), id).toBe(true)
+			await expect(padlock(opened, id)).toBeVisible()
+		}
+		expect(await isLocked(opened, 'T')).toBe(false)
+		await expect(padlock(opened, 'T')).toHaveCount(0)
+	})
+
+	test('An older file opens unlocked', async ({ page }) => {
+		const file = buildTtufx({
+			document: {
+				shapes: [
+					{ id: 'B', kind: 'base', x: 700, y: 400, w: 400, h: 300 },
+					postIt('P', 100, 100),
+					connector('K', { x: 400, y: 100 }, { x: 600, y: 300 }, 'straight'),
+				],
+			},
+		})
+		const opened = await openFile(page, file)
+		for (const s of await readShapes(opened)) expect(s.locked, s.id).toBeUndefined()
+		await expect(opened.getByTestId('lock-layer').locator('*')).toHaveCount(0)
+		await drag(opened, { x: 200, y: 200 }, { x: 300, y: 200 })
+		expect(await placeOf(opened, 'P')).toEqual({ x: 200, y: 100 })
 	})
 })
