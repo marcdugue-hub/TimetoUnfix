@@ -29,18 +29,22 @@ async fn an_owner_join_needs_a_signed_in_owner_a_server_that_trusts_addresses_gi
     );
 }
 
-/// An owner join needs a signed-in owner › A join without a session is refused
-#[tokio::test]
-async fn an_owner_join_needs_a_signed_in_owner_a_join_without_a_session_is_refused() {
-    let data = fresh_dir("data").display().to_string();
-    let config = board_server::Config::parse(&format!(
+/// A server with a provider and `trust_address_roles` left out, its data in `data`.
+fn with_a_provider(data: &str) -> board_server::Config {
+    board_server::Config::parse(&format!(
         "listen = \"127.0.0.1:0\"\ndata_dir = {data:?}\nsnapshot_seconds = 1\n\
          public_url = \"https://board.example.test\"\n\
          [providers.google]\nissuer = \"https://accounts.example.test\"\n\
          client_id = \"client\"\nclient_secret = \"secret\"\n"
     ))
-    .expect("a server with a provider");
-    let addr = start(config).await;
+    .expect("a server with a provider")
+}
+
+/// An owner join needs a signed-in owner › A join without a session is refused
+#[tokio::test]
+async fn an_owner_join_needs_a_signed_in_owner_a_join_without_a_session_is_refused() {
+    let data = fresh_dir("data").display().to_string();
+    let addr = start(with_a_provider(&data)).await;
     let mut socket = join_with(addr, "a", "").await;
     assert_eq!(
         recv(&mut socket).await,
@@ -49,4 +53,15 @@ async fn an_owner_join_needs_a_signed_in_owner_a_join_without_a_session_is_refus
     assert!(closed(&mut socket).await, "the connection stays open");
     tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
     assert_eq!(stored_documents(&data, "a"), 0, "the board was stored");
+}
+
+/// An owner join needs a signed-in owner › A guest still joins by the address
+#[tokio::test]
+async fn an_owner_join_needs_a_signed_in_owner_a_guest_still_joins_by_the_address() {
+    let data = fresh_dir("data").display().to_string();
+    let addr = start(with_a_provider(&data)).await;
+    let (_socket, welcome) = welcomed(addr, "a", "role=guest").await;
+    assert_eq!(welcome["role"], "guest", "{welcome}");
+    let (_socket, welcome) = welcomed(addr, "a", "role=reader").await;
+    assert_eq!(welcome["role"], "reader", "{welcome}");
 }
