@@ -143,7 +143,7 @@ impl Editor {
             placed.push(id);
         }
         let entry: Entry = self.creation_entry(&placed, groups);
-        self.history.record(entry);
+        self.record_step(entry);
         self.text_box = None;
         self.selection = placed.clone();
         self.order_dirty = true;

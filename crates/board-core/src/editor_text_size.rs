@@ -29,7 +29,7 @@ impl Editor {
             ops.extend(self.text_size_of(&change.id, change.size, change.min_height));
         }
         if !ops.is_empty() {
-            self.history.record(Entry { ops });
+            self.record_step(Entry { ops });
         }
     }
 

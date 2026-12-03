@@ -217,7 +217,7 @@ impl Editor {
             return false;
         };
         // One step: the shapes and the groups together (`groups`, design D8).
-        self.history.record(self.creation_entry(&ids, groups));
+        self.record_step(self.creation_entry(&ids, groups));
         true
     }
 

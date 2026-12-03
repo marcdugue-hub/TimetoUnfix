@@ -1452,14 +1452,14 @@ impl Editor {
                 // belongs to the undo step of the move (nested-containment, design D3.2).
                 self.reparent_after_move(&t);
                 let entry = self.move_entry(&t);
-                self.history.record(entry);
+                self.record_step(entry);
             }
             // The drop of a duplicate drag is one step with its insertion (design D3).
             Gesture::Duplicating(d) => self.finish_duplicating(d),
             Gesture::Resizing(r) => self.finish_resize(&r),
             Gesture::MovingTextBox(m) => {
                 let entry = Entry::between(&[m.snapshot], &self.doc);
-                self.history.record(entry);
+                self.record_step(entry);
             }
             Gesture::ResizingTextBox(r) => self.finish_text_box_resize(&r),
             Gesture::Rotating(r) => self.finish_rotating(r),
@@ -1540,7 +1540,7 @@ impl Editor {
     fn finish_duplicating(&mut self, d: Duplicating) {
         self.reparent_after_move(&d.translating);
         let entry = self.creation_entry(&d.ids, d.groups);
-        self.history.record(entry);
+        self.record_step(entry);
     }
 
     /// Escape during a duplicate drag: the copies are reported removed and the document and the
@@ -1656,7 +1656,7 @@ impl Editor {
         self.settle_connectors();
         self.reparent_after_move(&t);
         let entry = self.move_entry(&t);
-        self.history.record(entry);
+        self.record_step(entry);
     }
 
     /// The parts of every footprint, for the non-overlap clamp. A shape with no Base has no

@@ -184,7 +184,7 @@ impl Editor {
         if let Some(slot) = self.doc.find_mut(&id) {
             *slot = after.clone();
         }
-        self.history.record(Entry {
+        self.record_step(Entry {
             ops: vec![Op::Modify { before, after }],
         });
         self.dirty.insert(id);

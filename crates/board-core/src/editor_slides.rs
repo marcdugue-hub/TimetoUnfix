@@ -96,7 +96,7 @@ impl Editor {
         let before = self.doc.presentation.clone();
         let slide = self.doc.presentation.remove(from);
         self.doc.presentation.insert(to, slide);
-        self.history.record(Entry {
+        self.record_step(Entry {
             ops: vec![Op::Slides {
                 before,
                 after: self.doc.presentation.clone(),

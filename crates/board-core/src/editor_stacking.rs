@@ -39,7 +39,7 @@ impl Editor {
         if ops.is_empty() {
             return;
         }
-        self.history.record(Entry { ops });
+        self.record_step(Entry { ops });
         self.order_dirty = true;
     }
 

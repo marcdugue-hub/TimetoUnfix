@@ -95,7 +95,7 @@ impl Editor {
         };
         let index = self.paint_index(def.layer);
         self.doc.shapes.insert(index, shape.clone());
-        self.history.record(Entry {
+        self.record_step(Entry {
             ops: vec![Op::Create { shape, index }],
         });
         self.text_box = None;

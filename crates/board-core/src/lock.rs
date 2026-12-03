@@ -32,7 +32,62 @@ pub(crate) fn editable(
         .collect()
 }
 
+/// True when an operation changes an element that was locked before it and is still locked after
+/// it (design D2): a change of the lock itself passes.
+fn changes_locked(op: &Op) -> bool {
+    match op {
+        Op::Modify { before, after } | Op::PageShape { before, after, .. } => {
+            before.locked && after.locked && before != after
+        }
+        _ => false,
+    }
+}
+
 impl Editor {
+    /// Records a step of the user through the guard of the lock (design D2, layer 2).
+    pub(super) fn record_step(&mut self, entry: Entry) {
+        let entry = self.guard(entry);
+        self.history.record(entry);
+    }
+
+    /// The guard of the lock (design D2, layer 2): an operation that changes a locked element is
+    /// taken back in the document and dropped from the entry. A step that deletes or reorders a
+    /// locked element, or regroups while a locked element changed, is taken back whole. What is
+    /// left is the step to record, empty when nothing is.
+    fn guard(&mut self, entry: Entry) -> Entry {
+        let structural = entry.ops.iter().any(|op| match op {
+            Op::Delete { shape, .. } => shape.locked,
+            Op::Reorder { id, .. } => self.doc.find(id).is_some_and(|s| s.locked),
+            _ => false,
+        });
+        let regrouped = entry.ops.iter().any(|op| matches!(op, Op::Groups { .. }));
+        let touched = entry.ops.iter().any(changes_locked);
+        if structural || (touched && regrouped) {
+            for id in entry.revert(&mut self.doc) {
+                self.dirty.insert(id);
+            }
+            self.order_dirty = true;
+            return Entry::default();
+        }
+        if !touched {
+            return entry;
+        }
+        let mut kept = Vec::new();
+        for op in entry.ops {
+            if changes_locked(&op) {
+                Entry { ops: vec![op] }
+                    .revert(&mut self.doc)
+                    .into_iter()
+                    .for_each(|id| {
+                        self.dirty.insert(id);
+                    });
+            } else {
+                kept.push(op);
+            }
+        }
+        Entry { ops: kept }
+    }
+
     /// The selected elements that are not locked: a gesture or a command changes them only, as
     /// if the locked ones were not selected (design D2). The selection itself keeps them.
     pub(super) fn editable_selection(&self) -> BTreeSet<ShapeId> {
@@ -84,6 +139,6 @@ impl Editor {
             });
             self.dirty.insert(id);
         }
-        self.history.record(Entry { ops });
+        self.record_step(Entry { ops });
     }
 }

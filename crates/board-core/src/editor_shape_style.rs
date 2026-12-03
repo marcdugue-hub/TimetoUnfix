@@ -115,7 +115,7 @@ impl Editor {
             })
             .collect();
         if !ops.is_empty() {
-            self.history.record(Entry { ops });
+            self.record_step(Entry { ops });
         }
     }
 }

@@ -118,7 +118,7 @@ impl Editor {
     /// disarms the tool and selects the new shape.
     fn finish_creation(&mut self, def: &ShapeDef, shape: Shape, index: usize) {
         let id = shape.id.clone();
-        self.history.record(Entry {
+        self.record_step(Entry {
             ops: vec![Op::Create { shape, index }],
         });
         self.tool = None;
@@ -244,7 +244,7 @@ impl Editor {
             return;
         }
         let entry = self.delete_shapes(doomed);
-        self.history.record(entry);
+        self.record_step(entry);
         // The locked elements of the selection stay, selected (change `shape-lock`).
         let doc = &self.doc;
         self.selection

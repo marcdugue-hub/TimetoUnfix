@@ -198,7 +198,7 @@ impl Editor {
             return;
         }
         let entry = Entry::between(std::slice::from_ref(&r.snapshot), &self.doc);
-        self.history.record(entry);
+        self.record_step(entry);
     }
 
     /// Escape: the box goes back to what it was when the press happened. Nothing recorded.
@@ -231,7 +231,7 @@ impl Editor {
         if let Some(shape) = self.doc.find_mut(id) {
             *shape = after.clone();
         }
-        self.history.record(Entry {
+        self.record_step(Entry {
             ops: vec![Op::Modify { before, after }],
         });
         self.dirty.insert(id.clone());

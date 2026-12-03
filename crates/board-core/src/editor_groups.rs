@@ -103,6 +103,6 @@ impl Editor {
                 self.dirty.insert(shape.id.clone());
             }
         }
-        self.history.record(entry);
+        self.record_step(entry);
     }
 }

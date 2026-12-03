@@ -310,12 +310,12 @@ impl Editor {
         match (&c.mode, c.snapshot) {
             (ConnectMode::MoveEnd { .. }, Some(snapshot)) => {
                 let entry = Entry::between(std::slice::from_ref(&snapshot), &self.doc);
-                self.history.record(entry);
+                self.record_step(entry);
             }
             _ => {
                 if let Some(index) = self.doc.shapes.iter().position(|s| s.id == id) {
                     let shape = self.doc.shapes[index].clone();
-                    self.history.record(Entry {
+                    self.record_step(Entry {
                         ops: vec![Op::Create { shape, index }],
                     });
                 }
