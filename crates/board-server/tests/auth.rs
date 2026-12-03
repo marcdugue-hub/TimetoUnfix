@@ -71,3 +71,99 @@ async fn owners_sign_in_with_google_or_microsoft_the_same_address_through_both_p
         "two identities"
     );
 }
+
+/// Only the addresses of the whitelist become owners › An address outside the whitelist gets no account
+#[tokio::test]
+async fn only_the_addresses_of_the_whitelist_become_owners_an_address_outside_the_whitelist_gets_no_account()
+ {
+    let fake = fake_provider().await.expect("the fake provider");
+    let config = config_signed_in(&fake, &["ada@example.test"]);
+    let addr = start(config.clone()).await;
+    let signed = sign_in_as(
+        addr,
+        &fake,
+        "google",
+        "/?board=a",
+        &Identity::of("eve@example.test"),
+    )
+    .await;
+    assert_eq!(signed.location, "/?board=a&sign-in=refused");
+    assert_eq!(signed.session(), None, "a session cookie was set");
+    assert_eq!(count(&config, "SELECT COUNT(*) FROM owners"), 0);
+    assert_eq!(count(&config, "SELECT COUNT(*) FROM identities"), 0);
+}
+
+/// Only the addresses of the whitelist become owners › An unverified address is refused
+#[tokio::test]
+async fn only_the_addresses_of_the_whitelist_become_owners_an_unverified_address_is_refused() {
+    let fake = fake_provider().await.expect("the fake provider");
+    let config = config_signed_in(&fake, &["ada@example.test"]);
+    let addr = start(config.clone()).await;
+    let identity = Identity {
+        verified: false,
+        ..Identity::of("ada@example.test")
+    };
+    let signed = sign_in_as(addr, &fake, "google", "/?board=a", &identity).await;
+    assert_eq!(signed.location, "/?board=a&sign-in=refused");
+    assert_eq!(signed.session(), None, "a session cookie was set");
+    assert_eq!(count(&config, "SELECT COUNT(*) FROM owners"), 0);
+}
+
+/// Only the addresses of the whitelist become owners › A Microsoft work address without `xms_edov` is refused
+#[tokio::test]
+async fn only_the_addresses_of_the_whitelist_become_owners_a_microsoft_work_address_without_xms_edov_is_refused()
+ {
+    let fake = fake_provider().await.expect("the fake provider");
+    let config = config_signed_in(&fake, &["ada@example.test"]);
+    let addr = start(config.clone()).await;
+    let identity = Identity {
+        verified: false,
+        tenant: board_oidc_fake::WORK_TENANT.to_owned(),
+        ..Identity::of("ada@example.test")
+    };
+    let signed = sign_in_as(addr, &fake, "microsoft", "/?board=a", &identity).await;
+    assert_eq!(signed.location, "/?board=a&sign-in=refused");
+    assert_eq!(signed.session(), None, "a session cookie was set");
+    assert_eq!(count(&config, "SELECT COUNT(*) FROM owners"), 0);
+}
+
+/// Only the addresses of the whitelist become owners › The whitelist ignores case and spaces
+#[tokio::test]
+async fn only_the_addresses_of_the_whitelist_become_owners_the_whitelist_ignores_case_and_spaces() {
+    let fake = fake_provider().await.expect("the fake provider");
+    let config = config_signed_in(&fake, &["Owner@Example.test"]);
+    let origin = origin(&config);
+    let addr = start(config).await;
+    let cookie = sign_in(addr, &fake, " owner@example.TEST ", "google").await;
+    let (_socket, welcome) = owner_join(addr, "a", &cookie, &origin).await;
+    assert_eq!(welcome["role"], "owner", "{welcome}");
+}
+
+/// Only the addresses of the whitelist become owners › An address taken off the whitelist loses its sessions
+#[tokio::test]
+async fn only_the_addresses_of_the_whitelist_become_owners_an_address_taken_off_the_whitelist_loses_its_sessions()
+ {
+    let fake = fake_provider().await.expect("the fake provider");
+    let config = config_signed_in(&fake, &["ada@example.test"]);
+    let addr = start(config.clone()).await;
+    let cookie = sign_in(addr, &fake, "ada@example.test", "google").await;
+    // The server restarted on the same data directory with another whitelist.
+    let mut again = config_signed_in(&fake, &["grace@example.test"]);
+    again.data_dir = config.data_dir.clone();
+    let origin = origin(&again);
+    let addr = start(again).await;
+    let (_socket, first) = owner_join(addr, "a", &cookie, &origin).await;
+    assert_eq!(
+        first,
+        serde_json::json!({ "t": "error", "code": "sign-in-required" })
+    );
+    let signed = sign_in_as(
+        addr,
+        &fake,
+        "google",
+        "/",
+        &Identity::of("ada@example.test"),
+    )
+    .await;
+    assert_eq!(signed.location, "/?sign-in=refused");
+}

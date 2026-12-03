@@ -369,3 +369,65 @@ async fn signed_in(
         hub.config.session_seconds,
     ))
 }
+
+/// True when the provider `kind` states the address of the token verified (design D2).
+pub(crate) fn verified(kind: Kind, email_verified: Option<bool>, extra: &Extra) -> bool {
+    let _ = (kind, email_verified, extra);
+    todo!()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Extra, Kind, verified};
+
+    fn microsoft(tid: Option<&str>, xms_edov: Option<serde_json::Value>) -> Extra {
+        Extra {
+            tid: tid.map(str::to_owned),
+            xms_edov,
+        }
+    }
+
+    const WORK: &str = "0f0f0f0f-0000-4000-8000-00000000c0de";
+    const PERSONAL: &str = "9188040d-6c67-4c5b-b112-36a304b66dad";
+
+    #[test]
+    fn google_trusts_email_verified_only() {
+        let none = Extra::default();
+        assert!(verified(Kind::Google, Some(true), &none));
+        assert!(!verified(Kind::Google, Some(false), &none));
+        assert!(!verified(Kind::Google, None, &none));
+    }
+
+    #[test]
+    fn a_microsoft_work_account_needs_xms_edov() {
+        let yes = microsoft(Some(WORK), Some(serde_json::json!(true)));
+        assert!(verified(Kind::Microsoft, None, &yes));
+        assert!(!verified(
+            Kind::Microsoft,
+            None,
+            &microsoft(Some(WORK), None)
+        ));
+        let no = microsoft(Some(WORK), Some(serde_json::json!(false)));
+        assert!(!verified(Kind::Microsoft, None, &no));
+        // `email_verified` of a work tenant is not trusted (design D2).
+        assert!(!verified(
+            Kind::Microsoft,
+            Some(true),
+            &microsoft(Some(WORK), None)
+        ));
+    }
+
+    #[test]
+    fn a_personal_microsoft_account_is_verified() {
+        assert!(verified(
+            Kind::Microsoft,
+            None,
+            &microsoft(Some(PERSONAL), None)
+        ));
+    }
+
+    #[test]
+    fn a_microsoft_token_without_claims_is_not_verified() {
+        assert!(!verified(Kind::Microsoft, None, &microsoft(None, None)));
+    }
+}
