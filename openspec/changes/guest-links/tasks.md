@@ -14,7 +14,7 @@ Two parts: **Part A, the server (sections 1 to 8)** ends on the stop point 8.3, 
 - [x] 1.2 Implement it: schema version 4 with the table `links` (design D1), `store.links`, `store.set_link`, `store.is_owner`; `links.rs` with the GET and PUT routes of design D2 (session, CSRF, `Origin` required on PUT and checked on GET only when sent, owner list, `Cache-Control: no-store`), the token from `session::drawn_token`, the log event `link-set` (board, kind).
 - [x] 1.3 Write the failing tests `› Another owner cannot read the links`, `› A visitor without a session cannot set a link`, `› A link change without the CSRF token is refused`, `› A link shares pages of its document only`. Run `cargo test -p board-server --test links`; expected failure: `bad-pages` cases answer 200 (no page check yet); commit as guards those 1.2 already satisfies (the 403 cases) and say which.
 - [x] 1.4 Implement it: the page check of design D2 (non-empty, no duplicate, every id held by the document in the room or in the store), 400 `bad-pages`.
-- [ ] 1.5 Refactor: `links.rs` and `session.rs` share one `owner_request(hub, headers, board)` check, if the two routes repeat it.
+- [x] 1.5 Refactor: `links.rs` and `session.rs` share one `owner_request(hub, headers, board)` check, if the two routes repeat it.
 
 ## 2. Joining by a link
 

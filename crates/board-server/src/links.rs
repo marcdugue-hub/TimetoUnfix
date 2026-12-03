@@ -50,13 +50,9 @@ pub(crate) fn link_json(link: &Link) -> Value {
 /// `X-CSRF-Token` of that session, and the server's `Origin` (required when `origin_required`,
 /// else checked only when one is sent).
 async fn owner_request(hub: &Hub, headers: &HeaderMap, board: &str, origin_required: bool) -> bool {
-    let Some((_, session)) = session::current(hub, headers).await else {
+    let Some((_, session)) = session::with_csrf(hub, headers).await else {
         return false;
     };
-    let csrf = headers.get("x-csrf-token").and_then(|v| v.to_str().ok());
-    if csrf != Some(session.csrf.as_str()) {
-        return false;
-    }
     let sent = headers.contains_key(header::ORIGIN);
     if (origin_required || sent) && !session::same_origin(hub, headers) {
         return false;

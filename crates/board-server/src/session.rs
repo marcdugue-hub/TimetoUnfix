@@ -107,12 +107,20 @@ fn forbidden() -> Response {
     answer(StatusCode::FORBIDDEN, json!({ "code": "forbidden" }))
 }
 
+/// The session of a request that carries its CSRF token in `X-CSRF-Token` (design D4; the link
+/// routes of change `guest-links` too); the origin is the caller's check.
+pub(crate) async fn with_csrf(hub: &Hub, headers: &HeaderMap) -> Option<(String, Session)> {
+    let (token, session) = current(hub, headers).await?;
+    let csrf = headers.get("x-csrf-token").and_then(|v| v.to_str().ok())?;
+    (csrf == session.csrf).then_some((token, session))
+}
+
 /// The session of a state-changing request (design D4): a stored session, its CSRF token in
 /// `X-CSRF-Token`, and the server's origin; else `None`.
 async fn checked(hub: &Hub, headers: &HeaderMap) -> Option<(String, Session)> {
-    let (token, session) = current(hub, headers).await?;
-    let csrf = headers.get("x-csrf-token").and_then(|v| v.to_str().ok())?;
-    (csrf == session.csrf && same_origin(hub, headers)).then_some((token, session))
+    with_csrf(hub, headers)
+        .await
+        .filter(|_| same_origin(hub, headers))
 }
 
 /// `GET /auth/session` (design D3): whether the browser is signed in, its name and CSRF token,
