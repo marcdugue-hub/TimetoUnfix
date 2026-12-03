@@ -295,3 +295,23 @@ async fn seeds_a_seed_given_before_a_restart_is_kept_with_the_document() {
     let (_, second) = welcomed(again.addr, "a", "").await;
     assert_ne!(second["seed"], seed.as_str());
 }
+
+/// The server writes only in its data directory › The server runs from a read-only working
+/// directory
+#[cfg(unix)]
+#[tokio::test]
+async fn writes_the_server_runs_from_a_read_only_working_directory() {
+    use std::os::unix::fs::PermissionsExt;
+    let cwd = fresh_dir("cwd");
+    std::fs::set_permissions(&cwd, std::fs::Permissions::from_mode(0o555))
+        .expect("a read-only directory");
+    let data = fresh_dir("data");
+    let server = Server::start(&cwd, &data, "");
+    let mut first = joined_with(server.addr, "a", "").await;
+    apply(&mut first, vec![put("s1", 0.0)]).await;
+    assert!(server.stop().success(), "the server ran without error");
+    assert!(data.join("board-server.sqlite").exists(), "the database");
+    let left: Vec<_> = std::fs::read_dir(&cwd).expect("the directory").collect();
+    assert!(left.is_empty(), "the working directory changed: {left:?}");
+    std::fs::set_permissions(&cwd, std::fs::Permissions::from_mode(0o755)).expect("writable again");
+}
