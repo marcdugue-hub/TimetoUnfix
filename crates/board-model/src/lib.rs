@@ -94,6 +94,25 @@ fn is_false(value: &bool) -> bool {
     !*value
 }
 
+/// Reads a flag that is true only when the file writes `true`: any other value (`false`, a string,
+/// a number, null) reads as false, so that a hand-written file never fails for it (change
+/// `shape-lock`, design D1).
+fn lenient_bool<'de, D>(deserializer: D) -> Result<bool, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Lenient {
+        Flag(bool),
+        Other(serde::de::IgnoredAny),
+    }
+    Ok(matches!(
+        Option::<Lenient>::deserialize(deserializer)?,
+        Some(Lenient::Flag(true))
+    ))
+}
+
 fn not_true(value: &Option<bool>) -> bool {
     *value != Some(true)
 }
@@ -450,8 +469,13 @@ pub struct Shape {
     /// The lock of the element (change `shape-lock`, design D1): a locked element is selected but
     /// not changed by the gestures and the commands of the user. Written only when true, so that a
     /// document with no locked element is written exactly as before and the format version does
-    /// not change. Data only: the rules of the lock live in `board-core`.
-    #[serde(default, skip_serializing_if = "is_false")]
+    /// not change. Only `true` reads as locked: anything else reads as unlocked without refusing
+    /// the file (`lenient_bool`). Data only: the rules of the lock live in `board-core`.
+    #[serde(
+        default,
+        skip_serializing_if = "is_false",
+        deserialize_with = "lenient_bool"
+    )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub locked: bool,
 }
