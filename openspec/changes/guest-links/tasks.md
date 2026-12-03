@@ -25,8 +25,8 @@ Two parts: **Part A, the server (sections 1 to 8)** ends on the stop point 8.3, 
 
 ## 3. The end of address roles
 
-- [ ] 3.1 Write the failing test `An owner join needs a signed-in owner › A role in the address is ignored without trust` in `crates/board-server/tests/owner.rs`, and move the GIVEN of `› A guest still joins by the address` to a server with `trust_address_roles = true` (its modified scenario, design D3; it keeps passing). Run `cargo test -p board-server --test owner`; expected failure: the clients with `role=guest` and `role=reader` get the welcome roles guest and reader instead of `sign-in-required`.
-- [ ] 3.2 Implement it: without `trust_address_roles` and without `link`, the owner path whatever `role` says; `Role::from_query` used only under trust.
+- [x] 3.1 Write the failing test `An owner join needs a signed-in owner › A role in the address is ignored without trust` in `crates/board-server/tests/owner.rs`, and move the GIVEN of `› A guest still joins by the address` to a server with `trust_address_roles = true` (its modified scenario, design D3; it keeps passing). Run `cargo test -p board-server --test owner`; expected failure: the clients with `role=guest` and `role=reader` get the welcome roles guest and reader instead of `sign-in-required`.
+- [x] 3.2 Implement it: without `trust_address_roles` and without `link`, the owner path whatever `role` says; `Role::from_query` used only under trust.
 
 ## 4. The view of a guest or a reader
 

@@ -269,8 +269,13 @@ async fn upgrade(
         };
         return ws.on_upgrade(move |socket| participate(socket, name, joining, hub));
     }
-    let role = Role::from_query(query.as_deref());
-    // Without the trust of the address, the owner role needs a signed-in owner (design D6).
+    // Without the trust of the address, its `role` and `pages` are ignored: the join is an owner's
+    // (change `guest-links`, design D3), which needs a signed-in owner (design D6).
+    let role = if hub.config.trust_address_roles {
+        Role::from_query(query.as_deref())
+    } else {
+        Role::Owner
+    };
     let mut account = None;
     if role == Role::Owner && !hub.config.trust_address_roles {
         // The session, and the origin of the server against cross-site WebSocket hijacking.
