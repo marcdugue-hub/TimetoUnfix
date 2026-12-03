@@ -24,6 +24,8 @@ export type ServerMessage =
 			role: Role
 			seq: number
 			document: Document
+			/** The upload key of an owner or a guest (change `online-images`, design D2). */
+			upload?: string
 	  }
 	| { t: 'patch'; from: string; seq: number; patch: Patch }
 	| { t: 'error'; code: string }

@@ -71,6 +71,7 @@ import { readImageFiles } from '../../host/read-images'
 import { DEFAULT_LANGUAGE, isLanguage, type Language } from '../../i18n'
 import type { Card, Deck } from '../cards/catalog'
 import { cardLanguage, findCard } from '../cards/resolve'
+import type { AssetSharing } from '../collab/client'
 import {
 	boxOfParts,
 	buildFromSnapshot,
@@ -937,6 +938,34 @@ export class BoardGateway {
 	}
 
 	// ---------------------------------------------------------------- images
+
+	/** How the images of an online board are shared; `null` for a local page (online-images). */
+	private sharing: AssetSharing | null = null
+
+	setSharing(sharing: AssetSharing | null): void {
+		this.sharing = sharing
+	}
+
+	/** True when the core holds the bytes of asset `id`. */
+	hasAsset(id: string): boolean {
+		return this.board.asset(id) !== undefined
+	}
+
+	/** Takes in the bytes of a picture read from the server: the asset the core made, if any. */
+	addAsset(bytes: Uint8Array): { assetId: string; fresh: boolean } | null {
+		const taken = this.addImageAsset(bytes)
+		return 'error' in taken ? null : taken
+	}
+
+	/** Drops an asset taken in again. */
+	discardAsset(id: string): void {
+		this.board.discard_asset(id)
+	}
+
+	/** Draws the board again, once a picture arrived from the server. */
+	redraw(): void {
+		this.scene.apply(this.board.full_delta())
+	}
 
 	/**
 	 * Takes in the bytes of one image file: the core validates, strips or sanitizes, hashes and
