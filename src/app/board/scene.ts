@@ -594,6 +594,8 @@ export class Scene {
 	setLanguage(language: Language): void {
 		if (this.language === language) return
 		this.language = language
+		// The padlocks carry their name in the language of the window (change `shape-lock`).
+		if (this.lastCamera) this.drawLocks(this.lastCamera)
 		for (const [id, shape] of this.data) {
 			const def = this.definitions.get(shape.kind)
 			// A card draws its banner in the language of the window (`unfix-cards`, design D5).
