@@ -170,3 +170,116 @@ fn not_changed_the_arrow_keys_leave_a_locked_element() {
     assert_eq!(pos(&e, "P"), (0.0, 0.0), "the Post-it is at its place");
     assert_eq!(e.undo_count(), steps, "no new step");
 }
+
+/// A click at `t`: a press and a release 10 ms later.
+fn click_at(e: &mut Editor, x: f64, y: f64, t: f64) {
+    for (input, at) in [(true, t), (false, t + 10.0)] {
+        let (x, y, button, mods, t) = (x, y, 0, mods(), at);
+        e.handle(if input {
+            Input::PointerDown {
+                x,
+                y,
+                button,
+                mods,
+                t,
+            }
+        } else {
+            Input::PointerUp {
+                x,
+                y,
+                button,
+                mods,
+                t,
+            }
+        });
+    }
+}
+
+/// The shape open for editing, read from the delta of an input the core never acts on.
+fn editing(e: &mut Editor) -> Option<String> {
+    e.handle(Input::KeyUp {
+        key: "Shift".to_owned(),
+        mods: mods(),
+        t: 0.0,
+    })
+    .editing
+    .map(|id| id.0)
+}
+
+/// A locked element is selected but not changed › A locked shape has no handle
+#[test]
+fn not_changed_a_locked_shape_has_no_handle() {
+    let mut e = free_editor(vec![locked(shape(
+        "C",
+        "crewCapability",
+        None,
+        (100.0, 100.0, 136.0, 128.0),
+    ))]);
+    click(&mut e, 160.0, 160.0);
+    assert_eq!(sel(&e), ["C"]);
+    let d = e.full_delta();
+    assert!(!d.handles, "no resize handle");
+    assert!(d.rotate.is_none(), "no rotation handle");
+    drag(&mut e, (236.0, 228.0), (336.0, 328.0));
+    let c = get(&e, "C");
+    assert_eq!(
+        (c.x, c.y, c.w, c.h),
+        (100.0, 100.0, 136.0, 128.0),
+        "nothing resized or moved"
+    );
+}
+
+/// A locked element is selected but not changed › A double press opens no text of a locked Post-it
+#[test]
+fn not_changed_a_double_press_opens_no_text_of_a_locked_post_it() {
+    let mut note = shape("P", "postIt", None, (100.0, 100.0, 200.0, 200.0));
+    note.text = Some("Plan".to_owned());
+    let mut e = free_editor(vec![locked(note)]);
+    click_at(&mut e, 200.0, 200.0, 1000.0);
+    click_at(&mut e, 200.0, 200.0, 1200.0);
+    assert_eq!(editing(&mut e), None, "the double press opens nothing");
+    key(&mut e, "x", mods());
+    assert_eq!(editing(&mut e), None, "typing opens nothing");
+    key(&mut e, "Enter", mods());
+    assert_eq!(editing(&mut e), None, "Enter opens nothing");
+    e.handle(Input::EditSelection { t: 0.0 });
+    assert_eq!(editing(&mut e), None, "the edit command opens nothing");
+    assert_eq!(get(&e, "P").text.as_deref(), Some("Plan"));
+}
+
+/// A locked element is selected but not changed › Delete leaves a locked element
+#[test]
+fn not_changed_delete_leaves_a_locked_element() {
+    let mut e = free_editor(vec![
+        locked(shape("P", "postIt", None, (0.0, 0.0, 200.0, 200.0))),
+        shape("T", "text", None, (400.0, 0.0, 200.0, 20.8)),
+    ]);
+    click(&mut e, 100.0, 100.0);
+    shift_click(&mut e, 450.0, 10.0);
+    assert_eq!(sel(&e), ["P", "T"]);
+    key(&mut e, "Delete", mods());
+    assert_eq!(
+        ids(&e),
+        ["P"],
+        "the free text is deleted, the Post-it stays"
+    );
+    assert_eq!(sel(&e), ["P"], "the locked Post-it is still selected");
+}
+
+/// A locked element is selected but not changed › A locked element keeps its place in the paint order
+#[test]
+fn not_changed_a_locked_element_keeps_its_place_in_the_paint_order() {
+    let mut e = free_editor(vec![
+        locked(shape("P", "postIt", None, (0.0, 0.0, 200.0, 200.0))),
+        shape("I", "image", None, (100.0, 100.0, 200.0, 200.0)),
+    ]);
+    click(&mut e, 50.0, 50.0);
+    assert_eq!(sel(&e), ["P"]);
+    let steps = e.undo_count();
+    e.handle(Input::Arrange {
+        command: board_core::StackCommand::BringToFront,
+        t: 0.0,
+    });
+    assert_eq!(ids(&e), ["P", "I"], "the Post-it is still before the image");
+    assert_eq!(e.undo_count(), steps, "no new step");
+}
