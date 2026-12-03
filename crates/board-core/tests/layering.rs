@@ -10,7 +10,7 @@
 //! | `board-wasm`  | the other `board-*` crates and the binding tools                   |
 //! | `board-io`    | `board-core`, `board-file`, `board-model` (the glue of the shells)  |
 //! | `board-cli`   | `board-core`, `board-file`, `board-model`, `board-io`, `serde`, `serde_json` |
-//! | `board-server` | `axum`, `tokio`, `serde`, `serde_json`, `toml` (no `board-*` crate)  |
+//! | `board-server` | `board-model`, `board-file`, `axum`, `tokio`, `serde`, `serde_json`, `toml`, `rusqlite`, `zstd`, `tower-http`, `fs4` (never `board-core`) |
 //! | `board-load`  | `tokio`, `tokio-tungstenite`, `futures-util`, `serde`, `serde_json`   |
 
 use std::fs;
@@ -71,11 +71,23 @@ const REQUIRED: &[(&str, &[&str])] = &[
             "serde_json",
         ],
     ),
-    // The relay of the online boards (collab-spike, design D2, D3): shapes are opaque to it, so it
-    // names no `board-*` crate.
+    // The server of the online mode (sync-server, design D1): the documents, the patches and the
+    // shape table of `board-model`, the codec for later imports and exports, never the editor.
     (
         "board-server",
-        &["axum", "tokio", "serde", "serde_json", "toml"],
+        &[
+            "board-model",
+            "board-file",
+            "axum",
+            "tokio",
+            "serde",
+            "serde_json",
+            "toml",
+            "rusqlite",
+            "zstd",
+            "tower-http",
+            "fs4",
+        ],
     ),
     // The headless load tool of the relay (collab-spike, design D9).
     (
