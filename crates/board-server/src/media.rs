@@ -193,6 +193,9 @@ pub(crate) async fn collect_unused(hub: Arc<Hub>) {
     let interval = std::time::Duration::from_secs(hub.config.media_gc_seconds.max(1));
     loop {
         tokio::time::sleep(interval).await;
+        // The ended sessions go with the same task (change `owner-auth`, design D4).
+        let store = Arc::clone(&hub.store);
+        let _ = tokio::task::spawn_blocking(move || store.remove_expired_sessions()).await;
         let store = Arc::clone(&hub.store);
         let Ok(Ok(stored)) = tokio::task::spawn_blocking(move || store.stored_assets()).await
         else {

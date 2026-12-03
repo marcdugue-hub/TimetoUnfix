@@ -53,8 +53,8 @@ Two run windows, one change: **Part A, the server (sections 1 to 11)** ends on t
 
 ## 8. Session cookie and lifetime
 
-- [ ] 8.1 Write the failing tests `The session lives in a protected cookie › The session cookie is HttpOnly, Secure and Lax` (the `Set-Cookie` header), `› The database does not hold the token` and `› A session ends after its lifetime` (`session_seconds = 1` in TOML, a join after 2 seconds gets `sign-in-required`). Run `cargo test -p board-server --test auth`; expected failure: an attribute missing or the expired session accepted (commit as guards those 4.2 already satisfies, and say which).
-- [ ] 8.2 Implement it: cookie attributes, hashed token, expiry check, removal of expired rows by the collection task.
+- [x] 8.1 Write the failing tests `The session lives in a protected cookie › The session cookie is HttpOnly, Secure and Lax` (the `Set-Cookie` header), `› The database does not hold the token` and `› A session ends after its lifetime` (`session_seconds = 1` in TOML, a join after 2 seconds gets `sign-in-required`). Run `cargo test -p board-server --test auth`; expected failure: an attribute missing or the expired session accepted (commit as guards those 4.2 already satisfies, and say which).
+- [x] 8.2 Implement it: cookie attributes, hashed token, expiry check, removal of expired rows by the collection task.
 
 ## 9. Owner of a board
 

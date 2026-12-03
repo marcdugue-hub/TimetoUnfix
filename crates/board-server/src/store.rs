@@ -183,6 +183,16 @@ impl Store {
         Ok(())
     }
 
+    /// Removes the sessions past their end (design D4); the number removed.
+    pub(crate) fn remove_expired_sessions(&self) -> std::io::Result<usize> {
+        let conn = self.conn.lock().map_err(failed)?;
+        conn.execute(
+            "DELETE FROM sessions WHERE expires <= ?1",
+            params![now_millis() / 1000],
+        )
+        .map_err(failed)
+    }
+
     /// Ends the session of the token hash `token_hash` (design D4).
     pub(crate) fn end_session(&self, token_hash: &[u8]) -> std::io::Result<()> {
         let conn = self.conn.lock().map_err(failed)?;
@@ -211,8 +221,8 @@ impl Store {
         conn.query_row(
             "SELECT s.owner_id, s.csrf, o.email_hash, o.name
              FROM sessions s JOIN owners o ON o.id = s.owner_id
-             WHERE s.token_hash = ?1",
-            params![token_hash],
+             WHERE s.token_hash = ?1 AND s.expires > ?2",
+            params![token_hash, now_millis() / 1000],
             |row| {
                 Ok(Session {
                     owner: row.get(0)?,
