@@ -347,3 +347,52 @@ async fn an_owner_signs_out_the_cookie_of_an_ended_session_no_longer_works() {
     );
     assert_eq!(session_of(addr, &cookie).await["signedIn"], false);
 }
+
+/// An owner has a display name it can change › The display name comes from the provider (the
+/// server's part: the welcome of the owner carries its account, design D6; a later change of name
+/// reaches the next welcome).
+#[tokio::test]
+async fn an_owner_has_a_display_name_it_can_change_the_welcome_carries_the_account() {
+    let (fake, config, addr) = signed_in_server().await;
+    let origin = origin(&config);
+    let identity = Identity {
+        name: "Ada Lovelace".to_owned(),
+        ..Identity::of("ada@example.test")
+    };
+    let cookie = sign_in_as(addr, &fake, "google", "/", &identity)
+        .await
+        .cookie();
+    let (_first, welcome) = owner_join(addr, "a", &cookie, &origin).await;
+    assert_eq!(
+        welcome["account"],
+        serde_json::json!({ "name": "Ada Lovelace" })
+    );
+    let csrf = session_of(addr, &cookie).await["csrf"]
+        .as_str()
+        .expect("a CSRF token")
+        .to_owned();
+    let renamed = post(
+        addr,
+        "/auth/name",
+        &cookie,
+        &csrf,
+        &origin,
+        r#"{"name":" Ada "}"#,
+    )
+    .await;
+    assert_eq!(renamed.status, 200);
+    let (_second, welcome) = owner_join(addr, "a", &cookie, &origin).await;
+    assert_eq!(welcome["account"], serde_json::json!({ "name": "Ada" }));
+    let empty = post(
+        addr,
+        "/auth/name",
+        &cookie,
+        &csrf,
+        &origin,
+        r#"{"name":"  "}"#,
+    )
+    .await;
+    assert_eq!(empty.status, 400);
+    assert_eq!(empty.json()["code"], "bad-name");
+    assert_eq!(session_of(addr, &cookie).await["name"], "Ada");
+}
