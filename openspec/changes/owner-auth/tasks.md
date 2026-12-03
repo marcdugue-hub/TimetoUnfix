@@ -48,8 +48,8 @@ Two run windows, one change: **Part A, the server (sections 1 to 11)** ends on t
 
 ## 7. CSRF, sign out and display name
 
-- [ ] 7.1 Write the failing tests `State-changing requests are protected against cross-site requests › A sign out without the token is refused`, `› A change of name from another origin is refused`, and `An owner signs out › The cookie of an ended session no longer works` (server level). Run `cargo test -p board-server --test auth`; expected failure: `/auth/sign-out` and `/auth/name` answer 404.
-- [ ] 7.2 Implement it: `GET /auth/session`, `POST /auth/name` (trim, 1 to 80 characters, else 400 `bad-name`), `POST /auth/sign-out`, the CSRF and `Origin` checks, `account` in the owner's welcome.
+- [x] 7.1 Write the failing tests `State-changing requests are protected against cross-site requests › A sign out without the token is refused`, `› A change of name from another origin is refused`, and `An owner signs out › The cookie of an ended session no longer works` (server level). Run `cargo test -p board-server --test auth`; expected failure: `/auth/sign-out` and `/auth/name` answer 404.
+- [x] 7.2 Implement it: `GET /auth/session`, `POST /auth/name` (trim, 1 to 80 characters, else 400 `bad-name`), `POST /auth/sign-out`, the CSRF and `Origin` checks, `account` in the owner's welcome.
 
 ## 8. Session cookie and lifetime
 

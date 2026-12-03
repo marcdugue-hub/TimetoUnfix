@@ -233,13 +233,19 @@ async fn upgrade(
 ) -> Response {
     let role = Role::from_query(query.as_deref());
     // Without the trust of the address, the owner role needs a signed-in owner (design D6).
-    if role == Role::Owner
-        && !hub.config.trust_address_roles
-        && session::current(&hub, &headers).await.is_none()
-    {
-        return ws.on_upgrade(|socket| refuse(socket, "sign-in-required"));
+    let mut account = None;
+    if role == Role::Owner && !hub.config.trust_address_roles {
+        match session::current(&hub, &headers).await {
+            Some((_, session)) => account = Some(Account { name: session.name }),
+            None => return ws.on_upgrade(|socket| refuse(socket, "sign-in-required")),
+        }
     }
-    ws.on_upgrade(move |socket| participate(socket, name, role, hub))
+    ws.on_upgrade(move |socket| participate(socket, name, role, account, hub))
+}
+
+/// The signed-in owner of a join (change `owner-auth`, design D6).
+pub(crate) struct Account {
+    pub(crate) name: String,
 }
 
 /// Refuses a join: the error `code`, then the close; nothing is stored.
@@ -250,9 +256,15 @@ async fn refuse(mut socket: WebSocket, code: &str) {
 
 /// The life of one participant: it joins, receives its welcome and the operations of the board
 /// through its queue, and leaves when its connection closes.
-async fn participate(mut socket: WebSocket, name: String, role: Role, hub: Arc<Hub>) {
+async fn participate(
+    mut socket: WebSocket,
+    name: String,
+    role: Role,
+    account: Option<Account>,
+    hub: Arc<Hub>,
+) {
     let (sender, mut queue) = mpsc::channel(hub.config.queue_per_participant);
-    let (board, id) = match join(&hub, &name, role, sender).await {
+    let (board, id) = match join(&hub, &name, role, account, sender).await {
         Ok(joined) => joined,
         Err(code) => {
             let _ = socket.send(error(code)).await;
@@ -322,6 +334,7 @@ async fn join(
     hub: &Arc<Hub>,
     name: &str,
     role: Role,
+    account: Option<Account>,
     sender: mpsc::Sender<Utf8Bytes>,
 ) -> Result<(Arc<Mutex<Room>>, String), &'static str> {
     // The map stays locked while the participant is added, so that a board its last participant
@@ -372,6 +385,7 @@ async fn join(
             seed,
             role,
             upload,
+            account: account.map(|a| a.name),
         },
     );
     // The welcome is the first message of the queue: any patch numbered later comes after.
