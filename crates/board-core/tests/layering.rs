@@ -307,7 +307,13 @@ fn the_editor_and_the_binding_never_reach_the_server() {
 fn the_fake_provider_is_a_tool_of_the_tests_only() {
     let manifest = crates_dir().join("board-oidc-fake").join("Cargo.toml");
     assert!(manifest.exists(), "{} does not exist", manifest.display());
-    for name in ["board-core", "board-wasm", "board-server", "board-io", "board-cli"] {
+    for name in [
+        "board-core",
+        "board-wasm",
+        "board-server",
+        "board-io",
+        "board-cli",
+    ] {
         let names = dependencies(&read(&crates_dir().join(name).join("Cargo.toml")));
         assert!(
             !names.iter().any(|n| n == "board-oidc-fake"),
