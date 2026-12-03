@@ -8,7 +8,7 @@ An owner shares an online document with workshop participants through a guest li
 
 ### Requirement: A document has one guest link and one reader link
 
-The server SHALL keep, per document, at most one guest link and one reader link, each with a token of 32 random bytes in base64url and a non-empty list of shared pages of that document. Only a signed-in owner of the document SHALL read or set them; a request without such a session, without its CSRF token, or from another origin SHALL get the status 403 and the code `forbidden`, changing nothing.
+The server SHALL keep, per document, at most one guest link and one reader link, each with a token of 32 random bytes in base64url and a non-empty list of shared pages of that document. Only a signed-in owner of the document SHALL read or set them; a request without such a session, without its CSRF token, or with an `Origin` other than the server's public address (a change also without any `Origin`) SHALL get the status 403 and the code `forbidden`, changing nothing. A join's token SHALL be compared in constant time with the tokens of its board only, and no log line SHALL hold a token.
 
 #### Scenario: An owner creates a guest link
 - **GIVEN** an owner A signed in, and a board "a" created by A holding the pages "Today" and "Target"
@@ -29,6 +29,11 @@ The server SHALL keep, per document, at most one guest link and one reader link,
 - **GIVEN** an owner A and the guest link of its board "a" sharing "Today"
 - **WHEN** the server stops and starts again on the same data directory, and a client joins "a" with the token of that link and a name
 - **THEN** its welcome gives it the role guest and the page "Today"
+
+#### Scenario: The owner's page reads the links without an Origin header
+- **GIVEN** an owner A signed in, and the guest link of its board "a"
+- **WHEN** A reads the links of "a" with its cookie and its `X-CSRF-Token` and no `Origin` header, as a browser does for a same-origin GET
+- **THEN** it receives the status 200, the guest link with its token, and the header `Cache-Control: no-store`
 
 #### Scenario: Another owner cannot read the links
 - **GIVEN** two whitelisted owners A and B, both signed in, and the guest link of a board "a" created by A
@@ -96,9 +101,14 @@ A join to a board with `link=<token>` SHALL get, without a session, the role of 
 - **WHEN** a guest joins "a" with the name "Zebulon Quartz", creates a Post-it and leaves, and the server stops
 - **THEN** no file of the data directory and no line of the logs holds "Zebulon Quartz"
 
+#### Scenario: No log line holds a token
+- **GIVEN** an owner A and the guest link of its board "a"
+- **WHEN** a guest joins "a" with the token and a name, a client joins "a" with an invented token, and A regenerates the guest link
+- **THEN** no line of the logs holds the old token, the new token or the invented one
+
 ### Requirement: A participant of a link receives only its pages
 
-The server SHALL send a guest or a reader a view of the document holding only the shared pages: their names, shapes, groups and backgrounds, the slides of their frames and the assets their shapes name. In every patch it relays to them, it SHALL remove the operations on other pages, keep the sequence number, and count page positions among the shared pages.
+The server SHALL send a guest or a reader a view of the document holding only the shared pages: their names, shapes, groups and backgrounds, the slides of their frames and the assets their shapes name. In every patch it relays to them, it SHALL remove the operations on other pages, keep the sequence number, and count page positions among the shared pages; a page created again with the id of a shared page (an owner's undo of its deletion) SHALL be sent to them. The board sent back after a refusal SHALL be that view too.
 
 #### Scenario: The welcome holds the shared pages only
 - **GIVEN** an owner A on its board "a" of three pages "Today", "Target" and "Detail", each holding a Post-it and a frame in the presentation, and the guest link of "a" sharing "Target"
@@ -119,6 +129,11 @@ The server SHALL send a guest or a reader a view of the document holding only th
 - **GIVEN** an owner A and a guest on "a" of the pages "Today", "Target" and "Detail", the guest link sharing "Today" and "Detail"
 - **WHEN** A moves "Detail" to the first place
 - **THEN** the guest receives a page move of "Detail" to the place 0 of its two pages
+
+#### Scenario: A shared page deleted then restored comes back to the guest
+- **GIVEN** an owner A and a guest on "a" of the pages "Today" and "Target", the guest link sharing both
+- **WHEN** A deletes the page "Target", then undoes it (a patch that creates the page "Target" again with its id)
+- **THEN** the guest receives the deletion of "Target", then its creation, and its document holds "Today" and "Target"
 
 #### Scenario: A page shared later comes to the joined guest
 - **GIVEN** an owner A and a guest on "a" of the pages "Today" and "Target", the guest link sharing "Today"
@@ -174,7 +189,7 @@ The top bar of an online board joined by a signed-in owner SHALL show a Share bu
 
 ### Requirement: Copy link puts the link on the clipboard
 
-Copy link SHALL create the link of the chosen kind with the ticked pages when it does not exist yet, put on the clipboard the address `<origin of the page>/?board=<name>&guest=<token>` (`&reader=<token>` for the reader link) and show "Link copied". Ticking or unticking a page SHALL set the shared pages of an existing link at once. Copy link SHALL be disabled while no page is ticked.
+Copy link SHALL create the link of the chosen kind with the ticked pages when it does not exist yet, put on the clipboard the address `<origin of the page>/?board=<name>&guest=<token>` (`&reader=<token>` for the reader link) and show "Link copied". Ticking or unticking a page SHALL set the shared pages of an existing link at once. Copy link SHALL be disabled while no page is ticked, which can only happen before the link exists: the checkbox of the last page an existing link shares SHALL be disabled, so a link always shares a page.
 
 #### Scenario: Copy link puts the guest link on the clipboard
 - **GIVEN** a signed-in owner on its board "a" with the Share dialog open, Guest chosen
@@ -187,9 +202,14 @@ Copy link SHALL create the link of the chosen kind with the ticked pages when it
 - **THEN** the clipboard holds an address with `&reader=` and another token
 
 #### Scenario: Copy link is disabled without a page
-- **GIVEN** a signed-in owner on its board with the Share dialog open
+- **GIVEN** a signed-in owner on its board, no link yet, with the Share dialog open and Guest chosen
 - **WHEN** it unticks every page
 - **THEN** Copy link is disabled
+
+#### Scenario: The last page of a link cannot be unticked
+- **GIVEN** a signed-in owner who copied the guest link of its board, sharing one page
+- **WHEN** it opens the Share dialog with Guest chosen
+- **THEN** the checkbox of that page is ticked and disabled
 
 #### Scenario: Ticking a page shares it with the joined guest
 - **GIVEN** a signed-in owner on its board of the pages "Today" and "Target", and a guest who joined with the guest link sharing "Today"
@@ -244,6 +264,19 @@ When the server answers `link-invalid`, `link-revoked` or `no-shared-page`, the 
 #### Scenario: An unknown link is explained
 - **WHEN** a visitor opens the address of a board with an invented link token
 - **THEN** the page shows "This link no longer works. Ask the owner of the board for a new one.", and no new connection is opened during 3 seconds
+
+### Requirement: An operator makes a link from the command line
+
+The binary SHALL offer `board-server link --config <path> <board> <guest|reader>`: it SHALL store the board as an empty document when it is not stored, set the link of that kind to share every page of the document when the board has none, print its token alone on standard output and exit with status 0; an existing link SHALL keep its token and pages. Any other arguments SHALL print the usage on standard error and exit with status 2. It is the way `scripts/collab-measure.ts` joins a server that does not trust addresses.
+
+#### Scenario: The operator's link opens the guest role
+- **GIVEN** a configuration file whose data directory holds no board "one"
+- **WHEN** the operator runs `board-server link --config <path> one guest`, runs it again, then starts the server and a client joins "one" with the printed token and a name
+- **THEN** both runs exit with status 0 and print the same token of 43 characters, and the welcome gives the role guest and the one page of the document
+
+#### Scenario: An unknown kind of link is refused
+- **WHEN** the operator runs `board-server link --config <path> one owner`
+- **THEN** it exits with status 2, prints the usage on standard error and nothing on standard output
 
 ### Requirement: The page of a link leaks no token through the referrer
 
