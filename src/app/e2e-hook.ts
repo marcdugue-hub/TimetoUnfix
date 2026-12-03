@@ -6,6 +6,7 @@ import type {
 	HistoryCounts,
 	Input,
 	KindInfo,
+	Patch,
 	Pt,
 	ShapeDef,
 } from '../core-pkg/board'
@@ -60,6 +61,11 @@ export interface E2EHook {
 	laser(): LaserReadout
 	eventLog(): Input[]
 	clearLog(): void
+	/**
+	 * The patches of the deltas since the last seed or `clearLog` (change `shape-patches`, design
+	 * D8), in order.
+	 */
+	patches(): Patch[]
 	/** Feeds recorded events to the core as they are, without recording them again. */
 	replay(log: Input[]): void
 	perf: { start(): void; stop(): PerfStats }
@@ -152,6 +158,7 @@ export function exposeE2E(
 		laser,
 		eventLog: () => c.eventLog(),
 		clearLog: () => c.clearLog(),
+		patches: () => [],
 		replay: (log) => c.replay(log),
 		perf: { start: () => c.startPerf(), stop: () => c.stopPerf() },
 		pages: () => ({
