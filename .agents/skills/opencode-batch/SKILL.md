@@ -394,6 +394,23 @@ All of the above is `scripts/gate.sh [--desktop] [--pkg] "<spec files>"` (run it
     passed, 1 failed (the known Caveat test of this Mac). Watchdog crons deleted at 04:00.
   - At the very end remind the owner of the manual checks listed in the epic and run the full `npm run test:e2e` on `main`.
 
+- **Batch 2026-12-02 (online)** (four epics #227, #228, #229, #230; milestone "Batch 2026-12-02 (online)"; 21 changes,
+  issues #231 to #251, run order listed in every epic body, starting with #231). Agents: Opus 5.5, medium effort asked in
+  the prompt. Actions still disabled: local gate. The scripts read one `EPIC`: the coordinator sources
+  `~/.cache/ttufx-batch/online.env` (MILESTONE, REPORT `_Marc/20261202_batch6_online_report.md`, `epic_of <issue>`, `$S`,
+  `$W`) and sets `EPIC=$(epic_of <n>)` per change; `finish.sh` is run with `REPO_ROOT=$W` so that it never switches the
+  owner's checkout. The worktree `ui-batch-2` was recreated with `orca worktree create` (it had disappeared).
+  Riskiest: collab-spike, shape-patches, sync-server, online-images, owner-auth, guest-links. Touchy: author-scoped-ids,
+  shape-lock. Playwright runs with `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181` (5173 is held by another program).
+  - **Run of 2026-12-02 22:20 to 08:15 on 2026-12-03** (the owner moved the stop from 20:00 to 08:15): merged
+    `online-pivot` #231 (PR #252, decision 0101), `collab-spike` #232 (PR #254, 0102 **go**: 20 clients at 20 Hz, CPU 7 %,
+    RAM 5 MiB, fan-out p95 13 ms; owner checkpoint pending; one mixed test commit c7d6ff03 accepted after Red replay
+    12/12), `author-scoped-ids` #233 (PR #255, 0103), `shape-patches` #234 (PR #256, 0104), `author-undo` #235 (PR #257,
+    0105), `shape-lock` #236 (PR #258, 0106), and `sync-server` #237 (PR #259, 0107; Red replay 13/13; full e2e not run, gate on the touched specs). Epics #227 and #228 closed.
+    Next free decision number: 0108. Next: `online-client` #238. Lessons: an agent can stop with background work and
+    re-notify several times before its report (wait); the full e2e of an apply is cut when the deadline moves (the
+    coordinator's gate on the touched specs replaced it for sync-server, whose page change is the opt-in collab client).
+
 To run another batch, create an epic and one issue per change (body = brief, ending with the
 `## Progress` checklist), set `EPIC`, `MILESTONE`, `WORKTREE` and `REPORT` in `scripts/env.sh`, then follow
 the loop above. Trust GitHub over any list written here.
