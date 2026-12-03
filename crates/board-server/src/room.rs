@@ -1,58 +1,40 @@
-//! One room: the document of a board held in memory, its sequence number and its participants
-//! (design D3).
+//! One room: the document of an open board held in memory, its sequence number, the author seeds
+//! given on it and its participants (design D3).
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use axum::extract::ws::Utf8Bytes;
-use serde_json::Value;
+use board_model::{Document, Patch};
 use tokio::sync::mpsc;
 
-/// One board: its last sequence number, its shapes and its participants (design D2).
+/// One room (design D3): the document as the accepted patches leave it, folded (every page holds
+/// its own content, `board_model::patch::fold`), the number of the last patch applied, every
+/// author seed given on the document, and the queue of every participant.
 #[derive(Default)]
-pub(crate) struct Board {
+pub(crate) struct Room {
+    pub(crate) doc: Document,
     pub(crate) seq: u64,
-    /// The number of the last participant id given; ids are never reused while the board lives.
+    /// The number of the last participant id given; ids are never reused while the room lives.
     pub(crate) joined: u64,
-    /// Every author seed given on this board during its life (change `author-scoped-ids`): a seed
-    /// is never given twice, so that two participants never issue the same id.
+    /// Every author seed given on this document (change `author-scoped-ids`): a seed is never
+    /// given twice, so that two participants never issue the same id.
     pub(crate) seeds: BTreeSet<String>,
-    /// The last state of each shape, by id, with the sequence number that created it: the welcome
-    /// lists them in that order, the paint order of their creation.
-    pub(crate) shapes: BTreeMap<String, (u64, Value)>,
     /// The queue of every participant, by participant id.
     pub(crate) participants: BTreeMap<String, mpsc::Sender<Utf8Bytes>>,
 }
 
-impl Board {
-    /// Applies one operation, last writer wins per shape (spec `live-sync`): a `put` replaces the
-    /// whole record of its shape, a `delete` removes it, whatever came before.
-    pub(crate) fn apply(&mut self, op: &serde_json::Map<String, Value>) {
-        match op.get("op").and_then(Value::as_str) {
-            Some("put") => {
-                let Some(shape) = op.get("shape") else { return };
-                let Some(id) = shape.get("id").and_then(Value::as_str) else {
-                    return;
-                };
-                let created = self
-                    .shapes
-                    .get(id)
-                    .map_or(self.seq, |(created, _)| *created);
-                self.shapes.insert(id.to_owned(), (created, shape.clone()));
-            }
-            Some("delete") => {
-                if let Some(id) = op.get("id").and_then(Value::as_str) {
-                    self.shapes.remove(id);
-                }
-            }
-            _ => {}
-        }
+impl Room {
+    /// Numbers a patch and applies it, last writer wins per shape (spec `live-sync`): the next
+    /// sequence number of the room.
+    pub(crate) fn accept(&mut self, patch: &Patch) -> u64 {
+        self.seq += 1;
+        board_model::patch::apply(&mut self.doc, patch);
+        self.seq
     }
 
-    /// The shapes in the order of their creation.
-    pub(crate) fn listed(&self) -> Vec<&Value> {
-        let mut shapes: Vec<&(u64, Value)> = self.shapes.values().collect();
-        shapes.sort_by_key(|(created, _)| *created);
-        shapes.into_iter().map(|(_, shape)| shape).collect()
+    /// The document in its wire form: the first page current, its content at the top level.
+    pub(crate) fn wire_document(&self) -> Document {
+        board_model::patch::unfold(self.doc.clone())
     }
 }
 

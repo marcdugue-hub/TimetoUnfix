@@ -16,12 +16,11 @@ use axum::extract::{Path, State};
 use axum::response::Response;
 use axum::routing::get;
 use axum::serve::ListenerExt;
-use serde_json::{Value, json};
 use tokio::sync::{Mutex, mpsc};
 
 pub use config::Config;
-use protocol::{Incoming, error, well_formed};
-use room::{Board, drawn_seed};
+use protocol::{Incoming, error};
+use room::{Room, drawn_seed};
 
 /// Starts the server on `config.listen` and returns the address it listens on (port 0 picks a
 /// free port). The server runs on the current `tokio` runtime until the process ends.
@@ -43,10 +42,10 @@ pub async fn serve(config: Config) -> std::io::Result<SocketAddr> {
     Ok(address)
 }
 
-/// The boards held in memory, by name (design D2).
+/// The rooms held in memory, by board name (design D3).
 struct Hub {
     config: Config,
-    boards: Mutex<HashMap<String, Arc<Mutex<Board>>>>,
+    boards: Mutex<HashMap<String, Arc<Mutex<Room>>>>,
 }
 
 async fn upgrade(
@@ -107,7 +106,7 @@ async fn join(
     hub: &Hub,
     name: &str,
     sender: mpsc::Sender<Utf8Bytes>,
-) -> Result<(Arc<Mutex<Board>>, String), &'static str> {
+) -> Result<(Arc<Mutex<Room>>, String), &'static str> {
     // The map stays locked while the participant is added, so that a board its last participant
     // is leaving is never joined after it was dropped (the same lock order as the leave).
     let mut boards = hub.boards.lock().await;
@@ -127,45 +126,26 @@ async fn join(
             break candidate;
         }
     };
-    let welcome = json!({
-        "t": "welcome",
-        "participant": id,
-        "seed": seed,
-        "seq": held.seq,
-        "shapes": held.listed(),
-    });
-    // The welcome is the first message of the queue: any operation numbered later comes after.
-    let _ = sender.try_send(welcome.to_string().into());
+    let welcome = protocol::welcome(&id, &seed, "owner", held.seq, &held.wire_document());
+    // The welcome is the first message of the queue: any patch numbered later comes after.
+    let _ = sender.try_send(welcome);
     held.participants.insert(id.clone(), sender);
     drop(held);
     Ok((board, id))
 }
 
-/// Numbers the operations of a message and puts them in the queue of every participant of the
-/// board, under the lock of the board, so that every participant receives the same order (design
-/// D2). A message that does not parse, or holds an operation that is not well formed, is refused
-/// whole with `bad-message`.
-async fn receive(board: &Mutex<Board>, from: &str, text: &str) -> Result<(), &'static str> {
-    let Ok(Incoming::Ops { ops }) = serde_json::from_str::<Incoming>(text) else {
+/// Numbers the patch of a message, applies it and puts it in the queue of every participant of the
+/// room, under the lock of the room, so that every participant receives the same order (design
+/// D2). A message that does not parse is refused whole with `bad-message`.
+async fn receive(room: &Mutex<Room>, from: &str, text: &str) -> Result<(), &'static str> {
+    let Ok(Incoming::Patch { patch }) = serde_json::from_str::<Incoming>(text) else {
         return Err("bad-message");
     };
-    if !ops.iter().all(well_formed) {
-        return Err("bad-message");
-    }
-    let mut board = board.lock().await;
-    let mut numbered = Vec::with_capacity(ops.len());
-    for mut op in ops {
-        board.seq += 1;
-        board.apply(&op);
-        op.insert("seq".to_owned(), Value::from(board.seq));
-        numbered.push(Value::Object(op));
-    }
-    let message: Utf8Bytes = json!({ "t": "ops", "from": from, "ops": numbered })
-        .to_string()
-        .into();
+    let mut room = room.lock().await;
+    let seq = room.accept(&patch);
+    let message = protocol::numbered(from, seq, &patch);
     // A participant whose queue is full is dropped: its queue closes and its task ends.
-    board
-        .participants
+    room.participants
         .retain(|_, queue| queue.try_send(message.clone()).is_ok());
     Ok(())
 }

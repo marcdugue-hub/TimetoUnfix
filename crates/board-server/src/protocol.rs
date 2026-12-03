@@ -1,31 +1,46 @@
-//! The messages of the boards (design D2): JSON text frames.
+//! The messages of the boards (design D2): JSON text frames, one message each.
 
-use axum::extract::ws::Message;
+use axum::extract::ws::{Message, Utf8Bytes};
+use board_model::{Document, Patch};
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::json;
 
-/// An `error` message for its sender only (design D4).
+/// An `error` message for its sender only (design D2).
 pub(crate) fn error(code: &str) -> Message {
     Message::Text(json!({ "t": "error", "code": code }).to_string().into())
 }
 
-/// A message of a participant (design D4).
+/// A message of a participant (design D2): one patch, the patch of one recorded step.
 #[derive(Deserialize)]
 #[serde(tag = "t", rename_all = "camelCase")]
 pub(crate) enum Incoming {
-    Ops {
-        ops: Vec<serde_json::Map<String, Value>>,
-    },
+    Patch { patch: Patch },
 }
 
-/// True when an operation is a `put` of a record with a string `id`, or a `delete` of an `id`.
-pub(crate) fn well_formed(op: &serde_json::Map<String, Value>) -> bool {
-    match op.get("op").and_then(Value::as_str) {
-        Some("put") => op
-            .get("shape")
-            .and_then(|shape| shape.get("id"))
-            .is_some_and(Value::is_string),
-        Some("delete") => op.get("id").is_some_and(Value::is_string),
-        _ => false,
-    }
+/// A patch numbered `seq`, sent by `from`, for every participant of the room.
+pub(crate) fn numbered(from: &str, seq: u64, patch: &Patch) -> Utf8Bytes {
+    json!({ "t": "patch", "from": from, "seq": seq, "patch": patch })
+        .to_string()
+        .into()
+}
+
+/// The welcome of a participant (design D2): its id, its author seed, its role, the number of the
+/// last patch applied and the whole document.
+pub(crate) fn welcome(
+    participant: &str,
+    seed: &str,
+    role: &str,
+    seq: u64,
+    document: &Document,
+) -> Utf8Bytes {
+    json!({
+        "t": "welcome",
+        "participant": participant,
+        "seed": seed,
+        "role": role,
+        "seq": seq,
+        "document": document,
+    })
+    .to_string()
+    .into()
 }

@@ -1,9 +1,10 @@
 //! `board-load`: simulates participants moving shapes on one board of `board-server`
 //! (collab-spike, design D9).
 //!
-//! Each participant joins, creates one post-it record, then sends a `put` of it with a new
-//! position `rate` times a second, embedding the time it decided to send (`sent`, microseconds
-//! since the start of the run). All participants share one process and one clock, so the fan-out
+//! Each participant joins, creates one post-it record, then sends a patch (change `sync-server`,
+//! design D2) that puts it at a new position `rate` times a second, carrying the time it decided to
+//! send (microseconds since the start of the run) in the `base` of the patch, which the server
+//! sends back as written (the `base` is informative only). All participants share one process and one clock, so the fan-out
 //! latency (decision to send, to receipt by every other participant) is exact. `--delay-ms d`
 //! simulates a network delay of `d` each way: every send leaves `d` after its decision, and every
 //! receipt is counted `d` after it arrives.
@@ -72,7 +73,7 @@ struct Counts {
 }
 
 /// A post-it record as the page writes it, at `x`, with the time of the decision to send.
-fn record(id: &str, x: f64, sent: u128) -> Value {
+fn record(id: &str, x: f64) -> Value {
     json!({
         "id": id,
         "kind": "postIt",
@@ -83,7 +84,6 @@ fn record(id: &str, x: f64, sent: u128) -> Value {
         "text": "{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Plan the next increment\"}]}]}",
         "fill": "#fff59d",
         "textFit": true,
-        "sent": sent,
     })
 }
 
@@ -145,9 +145,17 @@ async fn participant(options: Arc<Options>, start: Instant, counts: Arc<Mutex<Ve
                 }
                 let x = 100.0 + (step % 400) as f64;
                 step += 1;
-                let shape = record(&id, x, now.duration_since(start).as_micros());
-                let text =
-                    json!({ "t": "ops", "ops": [{ "op": "put", "shape": shape }] }).to_string();
+                let shape = record(&id, x);
+                let sent = now.duration_since(start).as_micros() as u64;
+                let text = json!({
+                    "t": "patch",
+                    "patch": {
+                        "v": 1,
+                        "base": sent,
+                        "ops": [{ "op": "put", "page": "page-0", "shape": shape }],
+                    },
+                })
+                .to_string();
                 if queue.send((now, text)).is_err() {
                     break;
                 }
@@ -167,15 +175,13 @@ async fn participant(options: Arc<Options>, start: Instant, counts: Arc<Mutex<Ve
                 mine.received_bytes += text.len() as u64;
                 mine.largest_received = mine.largest_received.max(text.len());
                 let message: Value = serde_json::from_str(&text).unwrap_or_default();
-                if message["t"] != "ops" || message["from"] == me.as_str() {
+                if message["t"] != "patch" || message["from"] == me.as_str() {
                     continue;
                 }
-                for op in message["ops"].as_array().into_iter().flatten() {
-                    if let Some(sent) = op["shape"]["sent"].as_u64() {
-                        let sent = start + Duration::from_micros(sent);
-                        mine.latencies
-                            .push(arrived.duration_since(sent).as_secs_f64() * 1000.0);
-                    }
+                if let Some(sent) = message["patch"]["base"].as_u64() {
+                    let sent = start + Duration::from_micros(sent);
+                    mine.latencies
+                        .push(arrived.duration_since(sent).as_secs_f64() * 1000.0);
                 }
             }
             Some(Ok(_)) => {}

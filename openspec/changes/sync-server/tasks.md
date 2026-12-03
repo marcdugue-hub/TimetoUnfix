@@ -19,8 +19,8 @@ Working rules for this change:
 
 ## 3. Patches on the wire (requirements "The server orders the operations of a board", "The last writer wins per shape", "A participant who joins receives the board" of `live-sync`)
 
-- [ ] 3.1 Rewrite the server tests of these three requirements in `relay.rs` to the patch format of design D2 (same names; `› Each operation gets the next sequence number` now sends 2 patches, `› The server sends the board to a participant who joins` expects a role and a document), keeping every assertion of the spike; run `bash scripts/cargo.sh test -p board-server --test relay`, expected failure: the server answers `bad-message` to a `patch` message
-- [ ] 3.2 Implement the patch messages: `protocol.rs`, one seq per patch, the room's document as a folded `Document` applied with `board_model::patch::apply`, the welcome with `role` (always owner for now) and the unfolded document; move `crates/board-load` to patches; verify `relay` passes and `bash scripts/cargo.sh test -p board-load` stays green
+- [x] 3.1 Rewrite the server tests of these three requirements in `relay.rs` to the patch format of design D2 (same names; `› Each operation gets the next sequence number` now sends 2 patches, `› The server sends the board to a participant who joins` expects a role and a document), keeping every assertion of the spike; run `bash scripts/cargo.sh test -p board-server --test relay`, expected failure: the server answers `bad-message` to a `patch` message
+- [x] 3.2 Implement the patch messages: `protocol.rs`, one seq per patch, the room's document as a folded `Document` applied with `board_model::patch::apply`, the welcome with `role` (always owner for now) and the unfolded document; move `crates/board-load` to patches; verify `relay` passes and `bash scripts/cargo.sh test -p board-load` stays green
 
 ## 4. Validation (requirement "The server validates every patch" of `sync-server`)
 
