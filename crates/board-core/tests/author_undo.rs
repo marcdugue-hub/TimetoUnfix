@@ -405,3 +405,59 @@ fn slides_undo_of_a_frame_creation_overtaken_by_a_remote_reorder_keeps_the_remot
     redo(&mut e);
     assert_eq!(seq(&e), ["B", "A", created.as_str()]);
 }
+
+/// A remote patch marks the own steps it overtakes › A remote change of a document-level part marks the own step of that part
+#[test]
+fn marks_the_own_step_of_a_document_level_part_a_remote_change_changed() {
+    let mut e = editor(vec![]);
+    seed(&mut e, "ab");
+    let color = |hex: &str| board_model::DocumentColor {
+        slot: 1,
+        hex: hex.to_owned(),
+        name: None,
+    };
+    let sizes = |n: u16| board_model::TextSizes {
+        avatar_name: Some(n),
+        ..board_model::TextSizes::default()
+    };
+    e.handle(board_core::Input::SetDocumentColors {
+        colors: vec![color("#123456")],
+        t: 0.0,
+    });
+    e.handle(board_core::Input::ApplyDocumentStyle {
+        colors: None,
+        text_sizes: Some(sizes(12)),
+        heights: Vec::new(),
+        t: 0.0,
+    });
+    common::commands::apply(&mut e, r#"{"op":"setDocument","title":"Retail"}"#);
+    assert_eq!(e.document().meta.title.as_deref(), Some("Retail"));
+    let mut settings = e.document().settings.clone();
+    settings.text_sizes = sizes(20);
+    remote(
+        &mut e,
+        vec![
+            PatchOp::DocumentColors {
+                colors: vec![color("#abcdef")],
+            },
+            PatchOp::Settings { settings },
+            PatchOp::Properties {
+                properties: board_model::DocumentState {
+                    title: Some("Wholesale".to_owned()),
+                    author: None,
+                    description: None,
+                    language: None,
+                },
+            },
+        ],
+        1,
+    );
+    for _ in 0..3 {
+        undo(&mut e);
+    }
+    let d = e.document();
+    assert_eq!(d.document_colors, vec![color("#abcdef")]);
+    assert_eq!(d.settings.text_sizes, sizes(20));
+    assert_eq!(d.meta.title.as_deref(), Some("Wholesale"));
+    assert!(!e.can_undo());
+}
