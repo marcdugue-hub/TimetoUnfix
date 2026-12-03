@@ -9,9 +9,19 @@ import {
 	frame,
 	make,
 	openEditor,
+	openPageList,
 	openPanel,
+	pageAction,
+	pageCreateRow,
+	pageIds,
+	pageListMenu,
+	pageNames,
+	pageRow,
+	pageShapes,
+	pagesNamed,
 	patches,
 	postIt,
+	pressEscape,
 	readHistory,
 	readShape,
 	readShapes,
@@ -208,4 +218,61 @@ test(`${SKIPS} › Redo skips a step another participant changed since`, async (
 	await hand(page)
 	await expectBothAt([page, other], 'P', moved)
 	expect((await readHistory(page)).redo).toBe(0)
+})
+
+/** Goes to the page named `name` with the page list, then closes the list. */
+async function goToPage(page: Page, name: string): Promise<void> {
+	await openPageList(page)
+	await pageRow(page, name).click()
+	await page.keyboard.press('Escape')
+	await expect(pageListMenu(page)).toBeHidden()
+}
+
+/** Creates a Post-it from the palette at a document point and closes its text. */
+async function makeNote(page: Page, at: { x: number; y: number }): Promise<string> {
+	const id = await make(page, 'postIt', at)
+	await pressEscape(page)
+	return id
+}
+
+test(`${SKIPS} › A step on a page another participant deleted is skipped`, async ({ page }) => {
+	const { other, hand } = await pair(page, { ...pagesNamed(['Page 1', 'Page 2']), settings: FREE })
+	await goToPage(page, 'Page 2')
+	await makeNote(page, { x: 600, y: 400 })
+	await hand(page)
+	await pageAction(other, 'Page 2', 'delete')
+	await other
+		.getByRole('dialog', { name: 'Delete page' })
+		.getByRole('button', { name: 'Delete' })
+		.click()
+	await expect.poll(() => pageNames(other)).toEqual(['Page 1'])
+	await hand(other)
+	expect(await pageNames(page)).toEqual(['Page 1'])
+	const before = (await patches(page)).length
+	await undo(page)
+	await hand(page)
+	for (const p of [page, other]) expect(await pageNames(p)).toEqual(['Page 1'])
+	expect(await patches(page)).toHaveLength(before)
+	expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
+})
+
+test(`${SKIPS} › Undoing a page creation is skipped when another participant drew on it`, async ({
+	page,
+}) => {
+	const { other, hand } = await pair(page, { nextId: 100, settings: FREE, shapes: [] })
+	await openPageList(page)
+	await pageCreateRow(page).click()
+	await expect.poll(() => pageNames(page)).toEqual(['Page 1', 'Page 2'])
+	await page.keyboard.press('Escape')
+	await hand(page)
+	const created = (await pageIds(other))[1] ?? ''
+	await goToPage(other, 'Page 2')
+	const note = await makeNote(other, { x: 600, y: 400 })
+	await hand(other)
+	await undo(page)
+	await hand(page)
+	for (const p of [page, other]) {
+		expect(await pageNames(p)).toEqual(['Page 1', 'Page 2'])
+		expect((await pageShapes(p, created)).map((s) => s.id)).toEqual([note])
+	}
 })
