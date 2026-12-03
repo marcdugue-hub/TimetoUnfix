@@ -120,6 +120,7 @@ test.describe('Selecting one Crew, Forum or Turf shows its toolbar', () => {
 			'text-size-minus',
 			'text-size-plus',
 			'text-size-auto',
+			'shape-toolbar-lock',
 		])
 		await expectAbove(page, 'C')
 	})
@@ -206,9 +207,10 @@ test.describe('Selecting one Crew, Forum or Turf shows its toolbar', () => {
 			shapes: [{ id: 'C', kind: 'crewPlatform', x: 300, y: 300, w: 452, h: 44 }],
 		})
 		await select(page, 'C')
-		// The three sub-menus and the three buttons of the text size control (change text-size).
+		// The three sub-menus, the three buttons of the text size control (change text-size) and the
+		// lock button (change shape-lock).
 		const buttons = toolbar(page).locator('button')
-		await expect(buttons).toHaveCount(6)
+		await expect(buttons).toHaveCount(7)
 		for (let i = 0; i < (await buttons.count()); i++) {
 			const one = buttons.nth(i)
 			const label = (await one.getAttribute('aria-label'))?.trim()
@@ -995,6 +997,7 @@ test.describe('The shape toolbar holds the font and the text color sub-menus', (
 			'text-size-minus',
 			'text-size-plus',
 			'text-size-auto',
+			'shape-toolbar-lock',
 		])
 	})
 
@@ -1096,6 +1099,7 @@ test.describe('The shape toolbar holds the reset text position button', () => {
 			'text-size-plus',
 			'text-size-auto',
 			'reset-text-box',
+			'shape-toolbar-lock',
 		])
 	})
 
