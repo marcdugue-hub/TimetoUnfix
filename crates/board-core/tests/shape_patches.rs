@@ -177,6 +177,12 @@ fn versioned_wire_format_a_patch_written_and_read_back_is_the_same_patch() {
         t: 0.0,
     });
     let mut patches = vec![patch_of(&created, "create")];
+    // The new Post-it opens for editing: closing it with no text records nothing.
+    e.handle(Input::CommitText {
+        text: String::new(),
+        min_height: 0.0,
+        t: 0.0,
+    });
     click(&mut e, 150.0, 150.0);
     shift_click(&mut e, 600.0, 150.0);
     assert_eq!(sel(&e).len(), 2);
