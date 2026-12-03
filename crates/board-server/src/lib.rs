@@ -3,6 +3,7 @@
 //! and rebroadcast to every participant of the board.
 
 mod config;
+mod links;
 mod log;
 mod media;
 mod protocol;
@@ -112,6 +113,8 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
         .route("/media/{id}", get(media::serve).options(media::preflight))
         .route("/auth/{provider}/start", get(signin::start))
         .route("/auth/{provider}/callback", get(signin::callback))
+        .route("/board/{name}/links", get(links::read))
+        .route("/board/{name}/links/{kind}", axum::routing::put(links::set))
         .route("/auth/session", get(session::info))
         .route("/auth/name", axum::routing::post(session::rename))
         .route("/auth/sign-out", axum::routing::post(session::sign_out))
