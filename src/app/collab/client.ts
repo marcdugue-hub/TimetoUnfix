@@ -1,12 +1,21 @@
-import type { Delta, Document, Input, Patch } from '../../core-pkg/board'
+import type { Camera, Delta, Document, Input, Patch } from '../../core-pkg/board'
+import type { BoardLink, BoardTransport } from '../../host/online'
+import { retryDelay } from './backoff'
 import { Pending } from './pending'
-import type { PatchMessage, ServerMessage } from './protocol'
+import type { PatchMessage, Role, ServerMessage } from './protocol'
 
 /** What the client needs of the gateway: the only path to the core (foundations, D1). */
 export interface OnlineGateway {
 	seed(doc: Document): void
 	send(input: Input, record?: boolean): Delta
 	onDelta(listener: (delta: Delta) => void): () => void
+	/** Turns the board read-only while the link is lost (change `online-client`, design D4). */
+	setReadOnly(on: boolean): void
+	currentPage(): string
+	pages(): readonly { id: string }[]
+	switchPage(id: string): void
+	camera(): Camera
+	setCamera(camera: Camera): void
 }
 
 /**
@@ -34,27 +43,38 @@ export function onlineAddress(
 	return query ? `${base}${base.includes('?') ? '&' : '?'}${query}` : base
 }
 
+/** Where the page stands with its board (change `online-client`, design D1). */
+export type OnlineState = 'connecting' | 'joined' | 'reconnecting'
+
 /**
- * The participant of one online board (change `sync-server`, design D10): joins the board, seeds
- * the page from the welcome, sends the patch of each step its own user records, and applies the
- * patches of the others as remote patches, with no history entry. A second welcome (after a refused
- * patch) gives the board back: the page shows the server's state.
+ * The participant of one online board (change `sync-server`, design D10; change `online-client`,
+ * design D3, D5): joins the board, seeds the page from the welcome, sends the patch of each step its
+ * own user records, and applies the patches of the others as remote patches, with no history
+ * entry. A second welcome (after a refused patch) gives the board back: the page shows the
+ * server's state. A lost link turns the board read-only and the client joins again with a backoff;
+ * the welcome that follows resynchronises the board and gives back the page's view.
  */
 export class OnlineClient {
 	private readonly pending = new Pending()
-	private readonly socket: WebSocket
+	private link: BoardLink | null = null
 	private participant: string | null = null
+	private current: OnlineState = 'connecting'
+	private currentRole: Role | null = null
+	private attempt = 0
+	private retry: ReturnType<typeof setTimeout> | null = null
+	private ended = false
+	private readonly listeners = new Set<() => void>()
 	/** True while the client applies a remote change: the deltas it gives are not sent back. */
 	private applying = false
 	private readonly stopDeltas: () => void
 
 	constructor(
 		private readonly gateway: OnlineGateway,
-		address: string,
+		private readonly address: string,
+		private readonly transport: BoardTransport,
 	) {
-		this.socket = new WebSocket(address)
-		this.socket.addEventListener('message', (event) => this.receive(String(event.data)))
 		this.stopDeltas = gateway.onDelta((delta) => this.local(delta))
+		this.connect()
 	}
 
 	/** The participant id the server gave, once welcomed. */
@@ -62,35 +82,75 @@ export class OnlineClient {
 		return this.participant
 	}
 
+	state(): OnlineState {
+		return this.current
+	}
+
+	/** The role of the last welcome, `null` before the first. */
+	role(): Role | null {
+		return this.currentRole
+	}
+
+	/** Follows the state and the role; answers the function that stops following. */
+	onChange(listener: () => void): () => void {
+		this.listeners.add(listener)
+		return () => this.listeners.delete(listener)
+	}
+
 	close(): void {
+		this.ended = true
+		if (this.retry !== null) clearTimeout(this.retry)
+		this.retry = null
 		this.stopDeltas()
-		this.socket.close()
+		this.link?.close()
+	}
+
+	private connect(): void {
+		const link = this.transport.open(this.address, {
+			opened: () => {},
+			message: (text) => {
+				if (this.link === link) this.receive(text)
+			},
+			closed: () => {
+				if (this.link === link) this.lost()
+			},
+		})
+		this.link = link
+	}
+
+	private lost(): void {
+		this.link = null
+		if (this.ended) return
+		if (this.current === 'joined') {
+			this.current = 'reconnecting'
+			this.attempt = 0
+			this.pending.clear()
+			this.gateway.setReadOnly(true)
+			this.changed()
+		} else {
+			this.attempt += 1
+		}
+		this.retry = setTimeout(() => {
+			this.retry = null
+			if (!this.ended) this.connect()
+		}, retryDelay(this.attempt))
+	}
+
+	private changed(): void {
+		for (const listener of this.listeners) listener()
 	}
 
 	private local(delta: Delta): void {
 		const patch = delta.patch
-		if (this.applying || this.participant === null || !patch) return
-		if (this.socket.readyState !== WebSocket.OPEN) return
+		if (this.applying || this.participant === null || !patch || !this.link) return
 		const message: PatchMessage = { t: 'patch', patch }
-		this.socket.send(JSON.stringify(message))
-		this.pending.sent(patch)
+		if (this.link.send(JSON.stringify(message))) this.pending.sent(patch)
 	}
 
 	private receive(text: string): void {
 		const message = JSON.parse(text) as ServerMessage
 		if (message.t === 'welcome') {
-			this.applying = true
-			try {
-				this.gateway.seed(message.document)
-				this.gateway.send({ type: 'setAuthorSeed', seed: message.seed, t: 0 }, false)
-				// The base version of the session is the server's (design D10).
-				const base: Patch = { v: 1, base: message.seq, ops: [] }
-				this.gateway.send({ type: 'remotePatch', patch: base, seq: message.seq, t: 0 }, false)
-			} finally {
-				this.applying = false
-			}
-			this.pending.clear()
-			this.participant = message.participant
+			this.joined(message)
 		} else if (message.t === 'patch' && this.participant !== null) {
 			const patch = this.pending.incoming(message.from, this.participant, message.patch)
 			if (patch === null) return
@@ -101,5 +161,35 @@ export class OnlineClient {
 				this.applying = false
 			}
 		}
+	}
+
+	/** The first welcome and every later one (design D1, D5). */
+	private joined(message: Extract<ServerMessage, { t: 'welcome' }>): void {
+		const back = this.current === 'reconnecting'
+		const page = back ? this.gateway.currentPage() : null
+		const camera = back ? this.gateway.camera() : null
+		this.applying = true
+		try {
+			this.gateway.seed(message.document)
+			this.gateway.send({ type: 'setAuthorSeed', seed: message.seed, t: 0 }, false)
+			// The base version of the session is the server's (design D10).
+			const base: Patch = { v: 1, base: message.seq, ops: [] }
+			this.gateway.send({ type: 'remotePatch', patch: base, seq: message.seq, t: 0 }, false)
+			if (back) {
+				if (page !== null && this.gateway.pages().some((p) => p.id === page)) {
+					this.gateway.switchPage(page)
+				}
+				if (camera) this.gateway.setCamera(camera)
+				this.gateway.setReadOnly(false)
+			}
+		} finally {
+			this.applying = false
+		}
+		this.pending.clear()
+		this.participant = message.participant
+		this.currentRole = message.role
+		this.current = 'joined'
+		this.attempt = 0
+		this.changed()
 	}
 }

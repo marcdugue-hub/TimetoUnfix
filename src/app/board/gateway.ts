@@ -764,6 +764,19 @@ export class BoardGateway {
 		this.readProperties()
 	}
 
+	/**
+	 * Turns the board read-only while an online page has lost its connection, or editable again
+	 * (change `online-client`, design D4). Session state, sent unrecorded.
+	 */
+	setReadOnly(on: boolean): void {
+		this.send({ type: 'setReadOnly', on, t: 0 }, false)
+	}
+
+	/** The camera of the board, as the core holds it. */
+	camera(): Camera {
+		return this.board.camera()
+	}
+
 	/** Fixture: places the camera. It is not an input, so it is not recorded. */
 	setCamera(camera: Camera): void {
 		const delta = this.board.set_camera(camera)

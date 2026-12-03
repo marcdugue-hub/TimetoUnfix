@@ -1838,3 +1838,19 @@
 	justify-content: space-between;
 	gap: 8px;
 }
+
+/* The banner of a lost connection (change `online-client`, design D6), under the top bar. */
+.reconnect-banner {
+	position: absolute;
+	top: var(--top-bar-bottom, 64px);
+	left: 50%;
+	transform: translateX(-50%);
+	z-index: 20;
+	padding: 6px 14px;
+	background: #fff4d6;
+	color: #5a4300;
+	border: 1px solid #e0c070;
+	border-radius: 6px;
+	font-size: 13px;
+	pointer-events: none;
+}

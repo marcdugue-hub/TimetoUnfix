@@ -433,7 +433,7 @@ pub struct Applied {
     pub page: Option<PageId>,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct History {
     undos: Vec<Stamped>,
     redos: Vec<Stamped>,

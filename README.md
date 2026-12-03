@@ -164,6 +164,8 @@ docker run --read-only --tmpfs /tmp -v ttufx-data:/data -p 7171:7171 ttufx-board
 
 Every limit is in `/data/board-server.toml` (edit it in the volume, then restart); the documents are in `/data/board-server.sqlite`; `/healthz` answers `ok`; the log is JSON lines on the standard output. Until sign-in, the role of a participant (owner, guest, reader) is read from the address of the board: anyone who knows the address can claim any role, so do not expose this server to the public yet.
 
+A board opens at `https://<server>/?board=<name>` (decision 0108). When the connection is lost (a network drop, a restart of the server), the page shows "Reconnecting…", turns read-only and joins again on its own, then shows the board as the server holds it. The server sends a content security policy with the page.
+
 ## Releasing
 
 The version of the app is the `version` of `package.json`; a release is the tag `v<version>`.

@@ -12,6 +12,11 @@ const BASE_URL = `http://localhost:${PORT}`
  * default; `TTUFX_SERVER_PORT` moves it like `TTUFX_PORT` moves the dev server.
  */
 const SERVER_PORT = process.env.TTUFX_SERVER_PORT ?? '7171'
+/**
+ * The port of the board-server that serves the built web page with its content security policy
+ * (change `online-client`, design D9). 7172 by default; `TTUFX_SERVED_PORT` moves it.
+ */
+const SERVED_PORT = process.env.TTUFX_SERVED_PORT ?? '7172'
 
 export default defineConfig({
 	testDir: 'e2e',
@@ -52,6 +57,15 @@ export default defineConfig({
 			env: { TTUFX_SERVER_PORT: SERVER_PORT },
 			reuseExistingServer: !process.env.CI,
 			// The first run compiles the server.
+			timeout: 300_000,
+		},
+		{
+			// The built page served by the board-server under its policy (online-client, design D9),
+			// after the dev server, whose `predev` built the core package the page bundles.
+			command: 'bash e2e/online-client/start-served.sh',
+			url: `http://127.0.0.1:${SERVED_PORT}/healthz`,
+			env: { TTUFX_SERVED_PORT: SERVED_PORT },
+			reuseExistingServer: !process.env.CI,
 			timeout: 300_000,
 		},
 	],

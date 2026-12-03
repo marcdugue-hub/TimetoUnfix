@@ -44,7 +44,8 @@ import { lockMenuItem, stackMenuItems } from './board/stack-menu'
 import { CompositionPalette } from './CompositionPalette'
 import { ConnectorStyleToolbar } from './ConnectorStyleToolbar'
 import { CardsDialog } from './cards/CardsDialog'
-import { OnlineClient, onlineAddress } from './collab/client'
+import { OnlineClient, type OnlineState, onlineAddress } from './collab/client'
+import { ReconnectBanner } from './collab/ReconnectBanner'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
 import { ExportDialog, type ExportInfo } from './export/ExportDialog'
 import { FrameNameField, type FrameNameSession } from './frames/FrameNameField'
@@ -276,6 +277,11 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const [exportOpen, setExportOpen] = useState(false)
 	const [exportInfo, setExportInfo] = useState<ExportInfo | null>(null)
 	const [exportable, setExportable] = useState(false)
+	// The state of the link of an online page (change `online-client`); `null` for a local page.
+	const [online, setOnline] = useState<OnlineState | null>(null)
+	// A guest or a reader of an online board cannot export (change `online-client`, design D7).
+	const [exportRefused, setExportRefused] = useState(false)
+	const exportRefusedRef = useRef(false)
 	const [alertName, setAlertName] = useState<string | null>(null)
 	// The context menu of the board (change `stacking-order`, design D8): page state, opened by the
 	// gateway at a client point, with the availability of the four commands read when it opens.
@@ -436,7 +442,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	// The Export command: one dialog at a time, only when there is something to export. The gateway
 	// ends an open text edit and reads the box and the choices (spec `export`).
 	const openExport = useCallback((frameId?: unknown) => {
-		if (modalDialogOpen()) return
+		if (modalDialogOpen() || exportRefusedRef.current) return
 		// A button passes its event: only a string names the frame to open the dialog on.
 		const info = gateway.current?.exportInfo(typeof frameId === 'string' ? frameId : undefined)
 		if (!info) return
@@ -597,8 +603,16 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			// (collab-spike, design D6). Any other page stays local.
 			const online = file ? null : onlineAddress(window.location.search)
 			if (file) c.openInitial(file)
-			else if (online) client = new OnlineClient(c, online)
-			else if (isE2E() && !isStarterRequested()) c.seed({ shapes: [] })
+			else if (online && host.boardTransport) {
+				const joining = new OnlineClient(c, online, host.boardTransport)
+				client = joining
+				joining.onChange(() => {
+					setOnline(joining.state())
+					const role = joining.role()
+					exportRefusedRef.current = role === 'guest' || role === 'reader'
+					setExportRefused(exportRefusedRef.current)
+				})
+			} else if (isE2E() && !isStarterRequested()) c.seed({ shapes: [] })
 			else {
 				// The starting Base is a Strongly Aligned Base, at the default size of its own row.
 				const base = c.definitions.find((d) => d.key === STARTER_KIND)
@@ -656,7 +670,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				onSaveAs={() => void gateway.current?.save('saveAs')}
 				onProperties={openProperties}
 				onExport={openExport}
-				canExport={exportable}
+				canExport={exportable && !exportRefused}
 				exportButtonRef={exportButtonRef}
 				propertiesButtonRef={propertiesButtonRef}
 				alert={
@@ -1016,6 +1030,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					onClose={closeContextMenu}
 				/>
 			)}
+			{online === 'reconnecting' && <ReconnectBanner t={t} />}
 			{presenting && presentation.current && (
 				<PresentationView
 					mode={presentation.current}

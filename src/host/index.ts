@@ -1,4 +1,5 @@
 import type { Language } from '../i18n'
+import type { BoardTransport } from './online'
 
 /**
  * A file as the host moves it: a name and bytes. The host never knows the format. `ref` is an
@@ -288,4 +289,9 @@ export interface HostAdapter {
 	renderJob(): Promise<RenderJob | null>
 	/** Hands the shell the result of a render; the web build does nothing. */
 	finishRender(result: RenderResult): Promise<void>
+	/**
+	 * The link to an online board (change `online-client`, design D2). Only the web build has it:
+	 * the desktop shell never joins a board.
+	 */
+	boardTransport?: BoardTransport
 }
