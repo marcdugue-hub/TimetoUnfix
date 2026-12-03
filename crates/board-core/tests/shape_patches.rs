@@ -545,3 +545,124 @@ fn remote_patch_a_patch_of_another_version_is_ignored() {
     remote(&mut e, vec![put("page-0", note)], 1);
     assert_eq!(ids(&e), ["P", "postIt-cd-0"]);
 }
+
+// ------------------------------------------------------------------ a remote change during a gesture
+
+/// The shape `id` at another place, as a remote participant puts it.
+fn moved(e: &Editor, id: &str, x: f64, y: f64) -> board_core::Shape {
+    let mut s = get(e, id).clone();
+    s.x = x;
+    s.y = y;
+    s
+}
+
+/// Presses at `from` and moves to `to` in 10 steps, the button held.
+fn press_and_move(e: &mut Editor, from: (f64, f64), to: (f64, f64)) {
+    down(e, from.0, from.1);
+    for i in 1..=10 {
+        let k = f64::from(i) / 10.0;
+        mv(
+            e,
+            from.0 + (to.0 - from.0) * k,
+            from.1 + (to.1 - from.1) * k,
+        );
+    }
+}
+
+/// A remote change of a shape under a gesture waits for its end › My drag is the last writer
+#[test]
+fn under_a_gesture_my_drag_is_the_last_writer() {
+    let mut e = editor(vec![shape(
+        "P",
+        "postIt",
+        None,
+        (100.0, 100.0, 200.0, 200.0),
+    )]);
+    guides_off(&mut e);
+    seed(&mut e, "ab");
+    press_and_move(&mut e, (200.0, 200.0), (300.0, 200.0));
+    assert_eq!(pos(&e, "P"), (200.0, 100.0));
+    let elsewhere = moved(&e, "P", 900.0, 700.0);
+    remote(&mut e, vec![put("page-0", elsewhere)], 1);
+    assert_eq!(pos(&e, "P"), (200.0, 100.0), "the remote move waits");
+    mv(&mut e, 400.0, 200.0);
+    let release = e.handle(Input::PointerUp {
+        x: 400.0,
+        y: 200.0,
+        button: 0,
+        mods: mods(),
+        t: 0.0,
+    });
+    assert_eq!(pos(&e, "P"), (300.0, 100.0));
+    let patch = patch_of(&release, "release");
+    match patch.ops.as_slice() {
+        [PatchOp::Put { shape, .. }] => assert_eq!((shape.x, shape.y), (300.0, 100.0)),
+        ops => panic!("expected one put, got {ops:?}"),
+    }
+}
+
+/// A remote change of a shape under a gesture waits for its end › A remote change wins at the end of a canceled drag
+#[test]
+fn under_a_gesture_a_remote_change_wins_at_the_end_of_a_canceled_drag() {
+    let mut e = editor(vec![shape(
+        "P",
+        "postIt",
+        None,
+        (100.0, 100.0, 200.0, 200.0),
+    )]);
+    guides_off(&mut e);
+    press_and_move(&mut e, (200.0, 200.0), (300.0, 200.0));
+    let elsewhere = moved(&e, "P", 900.0, 700.0);
+    remote(&mut e, vec![put("page-0", elsewhere)], 1);
+    assert_eq!(pos(&e, "P"), (200.0, 100.0), "the remote move waits");
+    let escape = e.handle(Input::KeyDown {
+        key: "Escape".to_owned(),
+        mods: mods(),
+        t: 0.0,
+    });
+    assert_eq!(pos(&e, "P"), (900.0, 700.0));
+    assert!(escape.patch.is_none());
+    up(&mut e, 300.0, 200.0);
+    assert_eq!(pos(&e, "P"), (900.0, 700.0));
+    assert!(!e.can_undo());
+}
+
+/// A remote change of a shape under a gesture waits for its end › A remote change of another shape applies during my drag
+#[test]
+fn under_a_gesture_a_remote_change_of_another_shape_applies_during_my_drag() {
+    let mut e = editor(vec![
+        shape("P", "postIt", None, (100.0, 100.0, 200.0, 200.0)),
+        shape("Q", "postIt", None, (100.0, 600.0, 200.0, 200.0)),
+    ]);
+    guides_off(&mut e);
+    press_and_move(&mut e, (200.0, 200.0), (300.0, 200.0));
+    let elsewhere = moved(&e, "Q", 900.0, 700.0);
+    let delta = remote(&mut e, vec![put("page-0", elsewhere.clone())], 1);
+    assert_eq!(pos(&e, "Q"), (900.0, 700.0));
+    assert!(delta.changed.contains(&elsewhere), "{:?}", delta.changed);
+    assert_eq!(pos(&e, "P"), (200.0, 100.0));
+}
+
+/// A remote change of a shape under a gesture waits for its end › A remote change of the text being edited waits for the end of the edit
+#[test]
+fn under_a_gesture_a_remote_change_of_the_text_being_edited_waits_for_the_end_of_the_edit() {
+    let mut note = shape("P", "postIt", None, (100.0, 100.0, 200.0, 200.0));
+    note.text = Some("Plan".to_owned());
+    let mut e = editor(vec![note]);
+    click(&mut e, 200.0, 200.0);
+    let open = e.handle(Input::EditSelection { t: 0.0 });
+    assert_eq!(open.editing, Some(ShapeId::new("P")));
+    let mut red = get(&e, "P").clone();
+    red.fill = Some("#ff0000".to_owned());
+    remote(&mut e, vec![put("page-0", red.clone())], 1);
+    assert_eq!(get(&e, "P").fill, None, "the remote fill waits");
+    let text = get(&e, "P").text.clone().unwrap_or_default();
+    let closed = e.handle(Input::CommitText {
+        text,
+        min_height: 0.0,
+        t: 0.0,
+    });
+    assert_eq!(closed.editing, None);
+    assert_eq!(get(&e, "P").fill.as_deref(), Some("#ff0000"));
+    assert!(!e.can_undo());
+}
