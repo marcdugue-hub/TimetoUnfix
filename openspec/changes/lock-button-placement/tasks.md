@@ -26,8 +26,8 @@ Working rules for this change:
 
 ## 4. The lock bar of an element with no bar (requirement "One element with no formatting bar shows the lock bar" of `shape-lock`, the lock half of `undo-redo`)
 
-- [ ] 4.1 Write the failing e2e tests `One element with no formatting bar shows the lock bar › An image shows the lock bar`, `› The lock bar locks the image`, `› A card and the legend show the lock bar` and `› Two unlocked images show no lock bar`, and `Locking and unlocking are undo steps › A lock from a bar of each family is undone and redone` (Base toolbar, Crew shape toolbar, Post-it toolbar, connector style bar, frame toolbar, star toolbar, lock bar of an image; real Cmd/Ctrl+Z and Cmd/Ctrl+Shift+Z; images seeded through the hook) (expected failure: no `lock-toolbar` for an unlocked image)
-- [ ] 4.2 Implement in `BoardPage.tsx` the lock bar for a selection of one unlocked element that no formatting bar session serves (Lock, `setLocked(true)`); verify 4.1 passes and the whole `npx playwright test e2e/shape-lock.spec.ts --project=chromium` is green
+- [x] 4.1 Write the failing e2e tests `One element with no formatting bar shows the lock bar › An image shows the lock bar`, `› The lock bar locks the image`, `› A card and the legend show the lock bar` and `› Two unlocked images show no lock bar`, and `Locking and unlocking are undo steps › A lock from a bar of each family is undone and redone` (Base toolbar, Crew shape toolbar, Post-it toolbar, connector style bar, frame toolbar, star toolbar, lock bar of an image; real Cmd/Ctrl+Z and Cmd/Ctrl+Shift+Z; images seeded through the hook) (expected failure: no `lock-toolbar` for an unlocked image)
+- [x] 4.2 Implement in `BoardPage.tsx` the lock bar for a selection of one unlocked element that no formatting bar session serves (Lock, `setLocked(true)`); verify 4.1 passes and the whole `npx playwright test e2e/shape-lock.spec.ts --project=chromium` is green
 
 ## 5. Docs and gate
 

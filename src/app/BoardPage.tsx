@@ -127,6 +127,21 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const [lockState, setLockState] = useState<LockState>('none')
 	const [lockBar, setLockBar] = useState<LockBarSession | null>(null)
 	const styleBars = lockState !== 'locked'
+	// One unlocked element that no formatting bar serves (an image, a card, the legend) shows the
+	// lock bar too, as Lock (change `lock-button-placement`, design D3).
+	const formattingBar =
+		textToolbar ??
+		avatar ??
+		frameBar ??
+		connectorStyle ??
+		base ??
+		starToolbar ??
+		teamToolbar ??
+		badgeToolbar ??
+		shapeToolbar ??
+		shapeStyle ??
+		composition
+	const lockBarShown = lockBar !== null && (lockBar.locked || (lockBar.single && !formattingBar))
 	// The zoom of the camera, published by the gateway: the controls keep no copy of the camera.
 	const [zoom, setZoom] = useState(1)
 	// The pages of the document and the current one, published by the gateway (change `pages-ui`).
@@ -953,9 +968,13 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onLock={() => gateway.current?.setLocked(true)}
 					/>
 				)}
-				{lockBar?.locked && (
+				{lockBar && lockBarShown && (
 					// After the composition palette, so that the bar is placed once that palette is.
-					<LockBar session={lockBar} t={t} onLock={() => gateway.current?.setLocked(false)} />
+					<LockBar
+						session={lockBar}
+						t={t}
+						onLock={() => gateway.current?.setLocked(!lockBar.locked)}
+					/>
 				)}
 				<ZoomControls
 					zoom={zoom}

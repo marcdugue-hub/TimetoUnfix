@@ -342,6 +342,8 @@ export interface ConnectorStyleSession {
  */
 export interface LockBarSession {
 	locked: boolean
+	/** True when the selection is exactly one element (design D3). */
+	single: boolean
 	composition: boolean
 	anchor: { x: number; y: number; w: number; h: number }
 }
@@ -3243,6 +3245,7 @@ export class BoardGateway {
 		const { units, groups } = delta.composition
 		const next: LockBarSession = {
 			locked: delta.lockState === 'locked',
+			single: selection.length === 1,
 			composition: units >= 2 || groups >= 1,
 			anchor,
 		}
