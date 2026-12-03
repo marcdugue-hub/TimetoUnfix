@@ -1,9 +1,13 @@
-//! The relay of `live-sync` (collab-spike, design D8): a real server on port 0 and real WebSocket
-//! clients. Each test names its requirement and scenario in its doc line.
+//! The server of `live-sync` and `sync-server` (change `sync-server`, design D2): a real server on
+//! port 0 and real WebSocket clients speaking patches. Each test names its requirement and scenario
+//! in its doc line.
 
 use std::net::SocketAddr;
 use std::time::Duration;
 
+use board_model::{
+    DEFAULT_PAGE_ID, Document, PATCH_VERSION, PageId, Patch, PatchOp, Shape, ShapeId,
+};
 use board_server::{Config, serve};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
@@ -57,43 +61,80 @@ async fn send(socket: &mut Socket, value: Value) {
         .expect("the frame is sent");
 }
 
-/// A `put` of a shape record with an `id` and an `x`.
-fn put(id: &str, x: i64) -> Value {
-    json!({ "op": "put", "shape": { "id": id, "x": x } })
+/// A Post-it of the first page at `x`, as the editor writes it.
+fn post_it(id: &str, x: f64) -> Shape {
+    serde_json::from_value(json!({
+        "id": id, "kind": "postIt", "x": x, "y": 0.0, "w": 120.0, "h": 120.0
+    }))
+    .expect("a Post-it")
 }
 
-fn delete(id: &str) -> Value {
-    json!({ "op": "delete", "id": id })
+fn first_page() -> PageId {
+    PageId::new(DEFAULT_PAGE_ID)
 }
 
-/// Sends one batch of operations.
-async fn send_ops(socket: &mut Socket, ops: Vec<Value>) {
-    send(socket, json!({ "t": "ops", "ops": ops })).await;
+/// A `put` of a Post-it of the first page at `x`.
+fn put(id: &str, x: f64) -> PatchOp {
+    put_shape(post_it(id, x))
+}
+
+/// A `put` of `shape` on the first page.
+fn put_shape(shape: Shape) -> PatchOp {
+    PatchOp::Put {
+        page: first_page(),
+        shape,
+        index: None,
+    }
+}
+
+fn delete(id: &str) -> PatchOp {
+    PatchOp::Delete {
+        page: first_page(),
+        id: ShapeId::new(id),
+    }
+}
+
+/// A patch of the current version holding `ops`.
+fn patch(ops: Vec<PatchOp>) -> Patch {
+    Patch {
+        v: PATCH_VERSION,
+        author: None,
+        base: 0,
+        ops,
+    }
+}
+
+/// The message of a participant that sends one patch (design D2).
+fn patch_message(ops: Vec<PatchOp>) -> Value {
+    json!({ "t": "patch", "patch": patch(ops) })
+}
+
+/// Sends one patch holding `ops`.
+async fn send_patch(socket: &mut Socket, ops: Vec<PatchOp>) {
+    send(socket, patch_message(ops)).await;
 }
 
 /// A participant joined to `board`, its welcome read.
 async fn joined(addr: SocketAddr, board: &str) -> Socket {
     let mut socket = join(addr, board).await;
     let welcome = recv(&mut socket).await;
-    assert_eq!(welcome["t"], "welcome");
+    assert_eq!(welcome["t"], "welcome", "{welcome}");
     socket
 }
 
-/// The next `ops` message, with its numbered operations.
-async fn recv_ops(socket: &mut Socket) -> Value {
+/// The next `patch` message, with its number.
+async fn recv_patch(socket: &mut Socket) -> Value {
     let message = recv(socket).await;
-    assert_eq!(message["t"], "ops", "{message}");
+    assert_eq!(message["t"], "patch", "{message}");
     message
 }
 
-/// The sequence numbers of the operations of the next `count` operations received.
+/// The sequence numbers of the next `count` patches received.
 async fn recv_seqs(socket: &mut Socket, count: usize) -> Vec<u64> {
     let mut seqs = Vec::new();
     while seqs.len() < count {
-        let message = recv_ops(socket).await;
-        for op in message["ops"].as_array().expect("operations") {
-            seqs.push(op["seq"].as_u64().expect("a sequence number"));
-        }
+        let message = recv_patch(socket).await;
+        seqs.push(message["seq"].as_u64().expect("a sequence number"));
     }
     seqs
 }
@@ -101,6 +142,11 @@ async fn recv_seqs(socket: &mut Socket, count: usize) -> Vec<u64> {
 /// True when nothing arrives on `socket` for a while.
 async fn silent(socket: &mut Socket) -> bool {
     tokio::time::timeout(SILENCE, socket.next()).await.is_err()
+}
+
+/// The document of a welcome.
+fn document_of(welcome: &Value) -> Document {
+    serde_json::from_value(welcome["document"].clone()).expect("a document")
 }
 
 /// A participant who joins receives the board › A participant who joins an empty board gets an id
@@ -116,9 +162,17 @@ async fn a_participant_who_joins_an_empty_board_gets_an_id_and_no_shape() {
         .and_then(|w| w.remove("seed"))
         .expect("an author seed");
     assert!(a_seed(&seed), "{seed}");
+    let document = welcome
+        .as_object_mut()
+        .and_then(|w| w.remove("document"))
+        .expect("a document");
+    assert_eq!(
+        serde_json::from_value::<Document>(document).expect("a document"),
+        Document::default()
+    );
     assert_eq!(
         welcome,
-        json!({ "t": "welcome", "participant": "p1", "seq": 0, "shapes": [] })
+        json!({ "t": "welcome", "participant": "p1", "role": "owner", "seq": 0 })
     );
 }
 
@@ -179,17 +233,18 @@ async fn health_answers_ok_before_anyone_joins() {
 async fn the_server_orders_each_operation_gets_the_next_sequence_number() {
     let addr = start(config()).await;
     let mut first = joined(addr, "a").await;
-    send_ops(&mut first, vec![put("s1", 0), put("s2", 0), put("s3", 0)]).await;
+    send_patch(&mut first, vec![put("s1", 0.0)]).await;
+    send_patch(&mut first, vec![put("s2", 0.0)]).await;
+    send_patch(&mut first, vec![put("s3", 0.0)]).await;
     assert_eq!(recv_seqs(&mut first, 3).await, [1, 2, 3]);
-    send_ops(&mut first, vec![put("s1", 10), delete("s2")]).await;
-    let message = recv_ops(&mut first).await;
-    assert_eq!(
-        message["ops"],
-        json!([
-            { "seq": 4, "op": "put", "shape": { "id": "s1", "x": 10 } },
-            { "seq": 5, "op": "delete", "id": "s2" },
-        ])
-    );
+    send_patch(&mut first, vec![put("s1", 10.0)]).await;
+    send_patch(&mut first, vec![delete("s2")]).await;
+    let fourth = recv_patch(&mut first).await;
+    let fifth = recv_patch(&mut first).await;
+    assert_eq!(fourth["seq"], 4);
+    assert_eq!(fourth["patch"], json!(patch(vec![put("s1", 10.0)])));
+    assert_eq!(fifth["seq"], 5);
+    assert_eq!(fifth["patch"], json!(patch(vec![delete("s2")])));
 }
 
 /// The server orders the operations of a board › Every participant receives the operations in the
@@ -203,13 +258,13 @@ async fn the_server_orders_every_participant_receives_the_operations_in_the_same
     const EACH: usize = 50;
     let a = async {
         for i in 0..EACH {
-            send_ops(&mut first, vec![put("s1", i as i64)]).await;
+            send_patch(&mut first, vec![put("s1", i as f64)]).await;
         }
         first
     };
     let b = async {
         for i in 0..EACH {
-            send_ops(&mut second, vec![put("s2", i as i64)]).await;
+            send_patch(&mut second, vec![put("s2", i as f64)]).await;
         }
         second
     };
@@ -218,14 +273,12 @@ async fn the_server_orders_every_participant_receives_the_operations_in_the_same
     for socket in [&mut first, &mut second, &mut third] {
         let mut ops = Vec::new();
         while ops.len() < 2 * EACH {
-            let message = recv_ops(socket).await;
-            for op in message["ops"].as_array().expect("operations") {
-                ops.push((
-                    op["seq"].as_u64().expect("a number"),
-                    message["from"].clone(),
-                    op["shape"].clone(),
-                ));
-            }
+            let message = recv_patch(socket).await;
+            ops.push((
+                message["seq"].as_u64().expect("a number"),
+                message["from"].clone(),
+                message["patch"].clone(),
+            ));
         }
         let seqs: Vec<u64> = ops.iter().map(|(seq, _, _)| *seq).collect();
         assert_eq!(seqs, (1..=(2 * EACH) as u64).collect::<Vec<_>>());
@@ -241,11 +294,12 @@ async fn the_server_orders_the_sender_receives_its_own_operation_back() {
     let addr = start(config()).await;
     let mut first = joined(addr, "a").await;
     let mut second = joined(addr, "a").await;
-    send_ops(&mut first, vec![put("s1", 5)]).await;
+    send_patch(&mut first, vec![put("s1", 5.0)]).await;
     let expected = json!({
-        "t": "ops",
+        "t": "patch",
         "from": "p1",
-        "ops": [{ "seq": 1, "op": "put", "shape": { "id": "s1", "x": 5 } }],
+        "seq": 1,
+        "patch": patch(vec![put("s1", 5.0)]),
     });
     assert_eq!(recv(&mut first).await, expected);
     assert_eq!(recv(&mut second).await, expected);
@@ -257,7 +311,7 @@ async fn the_server_orders_two_boards_do_not_share_their_operations() {
     let addr = start(config()).await;
     let mut on_a = joined(addr, "a").await;
     let mut on_b = joined(addr, "b").await;
-    send_ops(&mut on_a, vec![put("s1", 0)]).await;
+    send_patch(&mut on_a, vec![put("s1", 0.0)]).await;
     assert_eq!(recv_seqs(&mut on_a, 1).await, [1]);
     assert!(
         silent(&mut on_b).await,
@@ -265,19 +319,21 @@ async fn the_server_orders_two_boards_do_not_share_their_operations() {
     );
 }
 
-/// Sends a batch and waits for its echo, so that the board applied it.
-async fn apply(socket: &mut Socket, ops: Vec<Value>) {
+/// Sends one patch per operation and waits for their echoes, so that the board applied them.
+async fn apply(socket: &mut Socket, ops: Vec<PatchOp>) {
     let count = ops.len();
-    send_ops(socket, ops).await;
+    for op in ops {
+        send_patch(socket, vec![op]).await;
+    }
     recv_seqs(socket, count).await;
 }
 
-/// The shapes a participant who joins `board` now receives, by id.
-async fn board_of(addr: SocketAddr, board: &str) -> Vec<Value> {
+/// The shapes of the first page a participant who joins `board` now receives, by id.
+async fn board_of(addr: SocketAddr, board: &str) -> Vec<Shape> {
     let mut late = join(addr, board).await;
     let welcome = recv(&mut late).await;
-    let mut shapes = welcome["shapes"].as_array().expect("shapes").clone();
-    shapes.sort_by_key(|s| s["id"].as_str().unwrap_or_default().to_owned());
+    let mut shapes = document_of(&welcome).shapes;
+    shapes.sort_by_key(|s| s.id.0.clone());
     shapes
 }
 
@@ -287,15 +343,13 @@ async fn last_writer_a_later_change_of_a_shape_replaces_an_earlier_one() {
     let addr = start(config()).await;
     let mut first = joined(addr, "a").await;
     let mut second = joined(addr, "a").await;
-    apply(&mut first, vec![put("s1", 0)]).await;
-    apply(&mut first, vec![put("s1", 10)]).await;
+    apply(&mut first, vec![put("s1", 0.0)]).await;
+    apply(&mut first, vec![put("s1", 10.0)]).await;
     recv_seqs(&mut second, 2).await;
-    apply(
-        &mut second,
-        vec![json!({ "op": "put", "shape": { "id": "s1", "y": 7 } })],
-    )
-    .await;
-    assert_eq!(board_of(addr, "a").await, [json!({ "id": "s1", "y": 7 })]);
+    let mut moved = post_it("s1", 0.0);
+    moved.y = 7.0;
+    apply(&mut second, vec![put_shape(moved.clone())]).await;
+    assert_eq!(board_of(addr, "a").await, [moved]);
 }
 
 /// The last writer wins per shape › Changes of different shapes are both kept
@@ -304,12 +358,12 @@ async fn last_writer_changes_of_different_shapes_are_both_kept() {
     let addr = start(config()).await;
     let mut first = joined(addr, "a").await;
     let mut second = joined(addr, "a").await;
-    apply(&mut first, vec![put("s1", 0), put("s2", 0)]).await;
-    apply(&mut first, vec![put("s1", 1)]).await;
-    apply(&mut second, vec![put("s2", 2)]).await;
+    apply(&mut first, vec![put("s1", 0.0), put("s2", 0.0)]).await;
+    apply(&mut first, vec![put("s1", 1.0)]).await;
+    apply(&mut second, vec![put("s2", 2.0)]).await;
     assert_eq!(
         board_of(addr, "a").await,
-        [json!({ "id": "s1", "x": 1 }), json!({ "id": "s2", "x": 2 })]
+        [post_it("s1", 1.0), post_it("s2", 2.0)]
     );
 }
 
@@ -319,10 +373,10 @@ async fn last_writer_a_delete_removes_the_shape() {
     let addr = start(config()).await;
     let mut first = joined(addr, "a").await;
     let mut second = joined(addr, "a").await;
-    apply(&mut first, vec![put("s1", 0), put("s2", 0)]).await;
-    apply(&mut first, vec![put("s1", 4)]).await;
+    apply(&mut first, vec![put("s1", 0.0), put("s2", 0.0)]).await;
+    apply(&mut first, vec![put("s1", 4.0)]).await;
     apply(&mut second, vec![delete("s1")]).await;
-    assert_eq!(board_of(addr, "a").await, [json!({ "id": "s2", "x": 0 })]);
+    assert_eq!(board_of(addr, "a").await, [post_it("s2", 0.0)]);
 }
 
 /// The last writer wins per shape › A change after a delete brings the shape back
@@ -331,10 +385,10 @@ async fn last_writer_a_change_after_a_delete_brings_the_shape_back() {
     let addr = start(config()).await;
     let mut first = joined(addr, "a").await;
     let mut second = joined(addr, "a").await;
-    apply(&mut first, vec![put("s1", 0)]).await;
+    apply(&mut first, vec![put("s1", 0.0)]).await;
     apply(&mut first, vec![delete("s1")]).await;
-    apply(&mut second, vec![put("s1", 9)]).await;
-    assert_eq!(board_of(addr, "a").await, [json!({ "id": "s1", "x": 9 })]);
+    apply(&mut second, vec![put("s1", 9.0)]).await;
+    assert_eq!(board_of(addr, "a").await, [post_it("s1", 9.0)]);
 }
 
 /// A participant who joins receives the board › The server sends the board to a participant who
@@ -346,11 +400,11 @@ async fn the_server_sends_the_board_to_a_participant_who_joins() {
     apply(
         &mut first,
         vec![
-            put("s1", 0),
-            put("s2", 0),
-            put("s3", 0),
+            put("s1", 0.0),
+            put("s2", 0.0),
+            put("s3", 0.0),
             delete("s3"),
-            put("s1", 3),
+            put("s1", 3.0),
         ],
     )
     .await;
@@ -359,13 +413,11 @@ async fn the_server_sends_the_board_to_a_participant_who_joins() {
     assert_eq!(welcome["t"], "welcome");
     assert_eq!(welcome["participant"], "p2");
     assert!(a_seed(&welcome["seed"]), "{welcome}");
+    assert_eq!(welcome["role"], "owner");
     assert_eq!(welcome["seq"], 5);
-    let mut shapes = welcome["shapes"].as_array().expect("shapes").clone();
-    shapes.sort_by_key(|s| s["id"].as_str().unwrap_or_default().to_owned());
-    assert_eq!(
-        shapes,
-        [json!({ "id": "s1", "x": 3 }), json!({ "id": "s2", "x": 0 })]
-    );
+    let mut shapes = document_of(&welcome).shapes;
+    shapes.sort_by_key(|s| s.id.0.clone());
+    assert_eq!(shapes, [post_it("s1", 3.0), post_it("s2", 0.0)]);
 }
 
 /// True when the server closes `socket` without sending another text message.
@@ -390,9 +442,11 @@ async fn limits_an_oversized_message_is_refused() {
     .await;
     let mut first = joined(addr, "a").await;
     let mut second = joined(addr, "a").await;
-    let message = json!({ "t": "ops", "ops": [put("s1", 0)], "pad": "" }).to_string();
+    let message =
+        json!({ "t": "patch", "patch": patch(vec![put("s1", 0.0)]), "pad": "" }).to_string();
     let pad = "x".repeat(2048 - message.len());
-    let large = json!({ "t": "ops", "ops": [put("s1", 0)], "pad": pad }).to_string();
+    let large =
+        json!({ "t": "patch", "patch": patch(vec![put("s1", 0.0)]), "pad": pad }).to_string();
     assert_eq!(large.len(), 2048);
     first.send(Message::text(large)).await.expect("sent");
     assert_eq!(
@@ -403,7 +457,7 @@ async fn limits_an_oversized_message_is_refused() {
         silent(&mut second).await,
         "the oversized message was relayed"
     );
-    send_ops(&mut second, vec![put("s2", 1)]).await;
+    send_patch(&mut second, vec![put("s2", 1.0)]).await;
     assert_eq!(recv_seqs(&mut second, 1).await, [1]);
     assert_eq!(recv_seqs(&mut first, 1).await, [1]);
 }
@@ -427,7 +481,7 @@ async fn limits_a_participant_beyond_the_limit_is_refused() {
         closed(&mut third).await,
         "the third participant stays connected"
     );
-    send_ops(&mut first, vec![put("s1", 0)]).await;
+    send_patch(&mut first, vec![put("s1", 0.0)]).await;
     assert_eq!(recv_seqs(&mut first, 1).await, [1]);
     assert_eq!(recv_seqs(&mut second, 1).await, [1]);
 }
@@ -450,7 +504,7 @@ async fn limits_a_board_beyond_the_limit_is_refused() {
         closed(&mut on_b).await,
         "the refused participant stays connected"
     );
-    apply(&mut on_a, vec![put("s1", 0)]).await;
+    apply(&mut on_a, vec![put("s1", 0.0)]).await;
 }
 
 /// The server's limits come from its configuration file › A message that does not parse is refused
@@ -461,8 +515,10 @@ async fn limits_a_message_that_does_not_parse_is_refused() {
     let mut second = joined(addr, "a").await;
     for bad in [
         "not json".to_owned(),
-        json!({ "t": "ops", "ops": [{ "op": "put" }] }).to_string(),
-        json!({ "t": "ops", "ops": [{ "op": "move", "id": "s1" }] }).to_string(),
+        json!({ "t": "patch", "patch": { "v": 1, "base": 0, "ops": [{ "op": "put" }] } })
+            .to_string(),
+        json!({ "t": "patch", "patch": { "v": 1, "base": 0, "ops": [{ "op": "move", "id": "s1" }] } })
+            .to_string(),
     ] {
         first.send(Message::text(bad)).await.expect("sent");
         assert_eq!(
@@ -471,6 +527,6 @@ async fn limits_a_message_that_does_not_parse_is_refused() {
         );
     }
     assert!(silent(&mut second).await, "a bad message was relayed");
-    send_ops(&mut first, vec![put("s1", 0)]).await;
+    send_patch(&mut first, vec![put("s1", 0.0)]).await;
     assert_eq!(recv_seqs(&mut second, 1).await, [1]);
 }
