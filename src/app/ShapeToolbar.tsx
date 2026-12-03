@@ -14,6 +14,7 @@ import { ColorPalette, type DocumentSwatch, NO_DOCUMENT_COLORS } from './ColorPa
 import { WHITE } from './colors'
 import { FontPalette } from './FontPalette'
 import { IconButton, UiIcon } from './IconButton'
+import { LockButton } from './LockButton'
 import type { TextSizeGesture } from './text/size'
 import { TextSizeControl } from './text/TextSizeControl'
 import { clearOfZoomCluster } from './zoom'
@@ -194,17 +195,10 @@ export function ShapeToolbar({
 		return () => observer.disconnect()
 	}, [])
 
-	// The lock button ends the bar; a locked shape shows it alone, as Unlock (change `shape-lock`,
-	// design D4).
+	// The shared lock button ends the bar; a locked shape shows it alone, as Unlock (changes
+	// `shape-lock` and `lock-button-placement`, design D1).
 	const lockButton = (
-		<IconButton
-			label={t(session.locked ? 'lock.unlock' : 'lock.lock')}
-			testId="shape-toolbar-lock"
-			onMouseDown={(e) => e.preventDefault()}
-			onClick={() => onLock(!session.locked)}
-		>
-			<UiIcon name={session.locked ? 'ui-unlock' : 'ui-lock'} />
-		</IconButton>
+		<LockButton locked={session.locked} onLock={() => onLock(!session.locked)} t={t} />
 	)
 	if (session.locked)
 		return (
@@ -306,7 +300,6 @@ export function ShapeToolbar({
 					</IconButton>
 				</>
 			)}
-			<span aria-hidden="true" style={DIVIDER} />
 			{lockButton}
 		</div>
 	)

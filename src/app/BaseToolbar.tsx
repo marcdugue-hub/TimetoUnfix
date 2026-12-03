@@ -15,6 +15,7 @@ import { WHITE as DISC_WHITE } from './colors'
 import { FillPalette } from './FillPalette'
 import { FontPalette } from './FontPalette'
 import { IconButton, UiIcon } from './IconButton'
+import { LockButton } from './LockButton'
 import type { TextSizeGesture } from './text/size'
 import { TextSizeControl } from './text/TextSizeControl'
 import { clearOfZoomCluster } from './zoom'
@@ -36,6 +37,8 @@ interface Props {
 	onTextSize: (gesture: TextSizeGesture) => void
 	onMarker: () => void
 	onResetTextBox: () => void
+	/** The lock button that ends the bar (change `lock-button-placement`). */
+	onLock: () => void
 }
 
 /** The sub-menus of the bar: at most one of them is open (`sub-palettes`, design D2). */
@@ -131,6 +134,7 @@ export function BaseToolbar({
 	onTextSize,
 	onMarker,
 	onResetTextBox,
+	onLock,
 }: Props) {
 	const { anchor } = session
 	const ref = useRef<HTMLDivElement>(null)
@@ -290,6 +294,7 @@ export function BaseToolbar({
 					</IconButton>
 				</>
 			)}
+			<LockButton locked={false} onLock={onLock} t={t} />
 		</div>
 	)
 }

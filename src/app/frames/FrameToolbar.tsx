@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import type { Key } from '../../i18n'
 import { IconButton, UiIcon } from '../IconButton'
+import { LockButton } from '../LockButton'
 import { BAR } from '../ShapeStyleToolbar'
 import { placeStyleBar } from '../styleBarPlacement'
 
@@ -14,6 +15,8 @@ interface Props {
 	session: FrameSession
 	t: (key: Key) => string
 	onExport: (id: string) => void
+	/** The lock button that ends the bar (change `lock-button-placement`). */
+	onLock: () => void
 }
 
 /**
@@ -21,7 +24,7 @@ interface Props {
  * one icon button, Export frame, with the pictogram of the Export button of the top bar, which
  * opens the Export dialog on the Frame scope and that frame.
  */
-export function FrameToolbar({ session, t, onExport }: Props) {
+export function FrameToolbar({ session, t, onExport, onLock }: Props) {
 	const ref = useRef<HTMLDivElement>(null)
 	useLayoutEffect(() => {
 		const bar = ref.current
@@ -48,6 +51,7 @@ export function FrameToolbar({ session, t, onExport }: Props) {
 			>
 				<UiIcon name="ui-export" />
 			</IconButton>
+			<LockButton locked={false} onLock={onLock} t={t} />
 		</div>
 	)
 }

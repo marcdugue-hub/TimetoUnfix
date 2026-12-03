@@ -797,6 +797,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onFont={(font) => gateway.current?.setFont(font)}
 						onTextColor={(color, slot) => gateway.current?.setTextColor(color, slot)}
 						onTextSize={(gesture) => gateway.current?.setTextSize(gesture)}
+						onLock={() => gateway.current?.setLocked(true)}
 					/>
 				)}
 				{styleBars && avatar && (
@@ -814,6 +815,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onTextColor={(color, slot) => gateway.current?.setTextColor(color, slot)}
 						onTextSize={(gesture) => gateway.current?.setTextSize(gesture)}
 						onResetTextBox={() => gateway.current?.resetTextBox()}
+						onLock={() => gateway.current?.setLocked(true)}
 					/>
 				)}
 				{styleBars && frameBar && (
@@ -822,6 +824,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						session={frameBar}
 						t={t}
 						onExport={(id) => openExport(id)}
+						onLock={() => gateway.current?.setLocked(true)}
 					/>
 				)}
 				{styleBars && connectorStyle && (
@@ -842,6 +845,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 							})
 						}
 						onRoute={(value) => gateway.current?.setConnectorStyle({ field: 'route', value })}
+						onLock={() => gateway.current?.setLocked(true)}
 					/>
 				)}
 				{styleBars && base && (
@@ -863,6 +867,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 								: gateway.current?.reduceToMarker()
 						}
 						onResetTextBox={() => gateway.current?.resetTextBox()}
+						onLock={() => gateway.current?.setLocked(true)}
 					/>
 				)}
 				{styleBars && starToolbar && (
@@ -872,6 +877,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						definitions={definitions}
 						t={t}
 						onKind={(kind) => gateway.current?.setStarKind(kind)}
+						onLock={() => gateway.current?.setLocked(true)}
 					/>
 				)}
 				{styleBars && teamToolbar && (
@@ -881,6 +887,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						definitions={definitions}
 						t={t}
 						onKind={(kind) => gateway.current?.setTeamKind(kind)}
+						onLock={() => gateway.current?.setLocked(true)}
 					/>
 				)}
 				{styleBars && badgeToolbar && (
@@ -889,6 +896,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						session={badgeToolbar}
 						t={t}
 						onNumber={(id, number) => gateway.current?.setBadgeNumber(id, number)}
+						onLock={() => gateway.current?.setLocked(true)}
 					/>
 				)}
 				{shapeToolbar && (
@@ -937,6 +945,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 							gateway.current?.setShapeStyle({ field: 'radius', value }, preview)
 						}
 						onResetTextBox={() => gateway.current?.resetTextBox()}
+						onLock={() => gateway.current?.setLocked(true)}
 					/>
 				)}
 				<ZoomControls
