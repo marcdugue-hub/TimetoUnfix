@@ -279,6 +279,60 @@ async fn the_sign_in_checks_the_answer_of_the_provider_a_return_address_of_anoth
     }
 }
 
+/// The sign-in checks the answer of the provider › A return address that leaves the site is ignored
+#[tokio::test]
+async fn the_sign_in_checks_the_answer_of_the_provider_a_return_address_that_leaves_the_site_is_ignored()
+ {
+    let (fake, _config, addr) = signed_in_server().await;
+    let unverified = Identity {
+        verified: false,
+        ..Identity::of("ada@example.test")
+    };
+    for back in [
+        "/\t/evil.example/",
+        "/\n/evil.example/",
+        "/\r/evil.example/",
+        "/\t\t//evil.example/",
+        "/a\\b",
+        "\\\\evil.example/",
+        "//evil.example/",
+        "https:evil.example",
+        "https://evil.example/",
+        "/%09/evil.example/",
+        "/%2F/evil.example/",
+        "/%5Cevil.example/",
+        "/%0d%0a/evil.example/",
+    ] {
+        let signed = sign_in_as(
+            addr,
+            &fake,
+            "google",
+            back,
+            &Identity::of("ada@example.test"),
+        )
+        .await;
+        assert_eq!(signed.location, "/", "a successful sign-in with {back:?}");
+        assert!(
+            signed.session().is_some(),
+            "the sign-in succeeds ({back:?})"
+        );
+        let refused = sign_in_as(addr, &fake, "google", back, &unverified).await;
+        assert_eq!(
+            refused.location, "/?sign-in=refused",
+            "a refused sign-in with {back:?}"
+        );
+    }
+    let kept = sign_in_as(
+        addr,
+        &fake,
+        "google",
+        "/?board=a",
+        &Identity::of("ada@example.test"),
+    )
+    .await;
+    assert_eq!(kept.location, "/?board=a", "a path of the site is kept");
+}
+
 /// State-changing requests are protected against cross-site requests › A sign out without the token is refused
 #[tokio::test]
 async fn state_changing_requests_are_protected_against_cross_site_requests_a_sign_out_without_the_token_is_refused()
