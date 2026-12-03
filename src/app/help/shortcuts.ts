@@ -166,6 +166,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
 				label: 'help.shortcut.ungroup',
 				keys: [['shift', 'mod', 'g']],
 			},
+			{ id: 'lock', command: 'lock', label: 'help.shortcut.lock', keys: [['shift', 'mod', 'l']] },
 			{ id: 'delete', label: 'help.shortcut.delete', keys: [['delete'], ['backspace']] },
 			{ id: 'cancel-drag', label: 'help.shortcut.cancelDrag', keys: [['escape']] },
 		],

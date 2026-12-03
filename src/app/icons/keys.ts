@@ -67,6 +67,8 @@ export const UI_ICON_KEYS = [
 	'ui-marker-enlarge',
 	'ui-chevron-down',
 	'ui-ellipsis',
+	'ui-lock',
+	'ui-unlock',
 ] as const
 
 export type UiIconKey = (typeof UI_ICON_KEYS)[number]

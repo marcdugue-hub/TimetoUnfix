@@ -53,7 +53,8 @@ impl Editor {
         let [id] = self.selection.as_slice() else {
             return None;
         };
-        let shape = self.doc.find(id)?;
+        // A locked element offers no rotation handle (change `shape-lock`, design D2).
+        let shape = self.doc.find(id).filter(|s| !s.locked)?;
         definition(&shape.kind)
             .is_some_and(|d| d.rotatable)
             .then_some(shape)
@@ -113,7 +114,7 @@ impl Editor {
         }
         self.dirty.insert(snapshot.id.clone());
         let entry = Entry::between(std::slice::from_ref(snapshot), &self.doc);
-        self.history.record(entry);
+        self.record_step(entry);
     }
 
     fn start_rotating(&mut self, snapshot: Shape, screen: Pt, t: f64, mods: Mods) {
@@ -172,7 +173,7 @@ impl Editor {
         }
         self.last_handle_click = None;
         let entry = Entry::between(std::slice::from_ref(&r.snapshot), &self.doc);
-        self.history.record(entry);
+        self.record_step(entry);
     }
 
     /// Escape: the shape gets the angle and the position it had at the press, and the rest of the

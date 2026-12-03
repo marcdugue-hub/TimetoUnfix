@@ -80,9 +80,11 @@ fn has_letter(text: &str) -> bool {
 impl Editor {
     /// Opens a shape for editing if its kind carries text. The shape becomes the only selected one.
     pub(super) fn open_for_editing(&mut self, id: &ShapeId) {
+        // A locked element opens no text (change `shape-lock`, design D2).
         let carries_text = self
             .doc
             .find(id)
+            .filter(|s| !s.locked)
             .and_then(|s| definition(&s.kind))
             .is_some_and(|d| d.text.is_some());
         if carries_text {
@@ -122,6 +124,7 @@ impl Editor {
                 let on_name = self
                     .doc
                     .find(&id)
+                    .filter(|s| !s.locked)
                     .and_then(|s| self.frame_name_box(s))
                     .is_some_and(|b| crate::geometry::point_in_convex(p, &b));
                 if on_name {
@@ -181,7 +184,7 @@ impl Editor {
         if let Some(slot) = self.doc.find_mut(&id) {
             *slot = after.clone();
         }
-        self.history.record(Entry {
+        self.record_step(Entry {
             ops: vec![Op::Modify { before, after }],
         });
         self.dirty.insert(id);

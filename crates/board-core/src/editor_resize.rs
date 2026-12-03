@@ -206,7 +206,8 @@ impl Editor {
         let [id] = self.selection.as_slice() else {
             return None;
         };
-        let shape = self.doc.find(id)?;
+        // A locked element offers no handle (change `shape-lock`, design D2).
+        let shape = self.doc.find(id).filter(|s| !s.locked)?;
         definition(&shape.kind)?.resize.is_some().then_some(shape)
     }
 
@@ -765,7 +766,7 @@ impl Editor {
             return;
         }
         let entry = self.settle_resize(r);
-        self.history.record(entry);
+        self.record_step(entry);
     }
 
     /// Gives `id` the box of a drag of its bottom-right handle to `w` by `h`, its top-left corner

@@ -14,6 +14,7 @@ import type {
 	TextSizes,
 } from '../../core-pkg/board'
 import { type Key, type Language, translate } from '../../i18n'
+import { iconNode } from '../icons'
 import { type StoredBox, textArea } from '../text/area'
 import { fontFamily, fontStack } from '../text/fonts'
 import type { TextLayout } from '../text/layout'
@@ -43,7 +44,7 @@ import { drawImage } from './image-layer'
 import type { LegendLayout } from './legend'
 import { legendLayer } from './legend-layer'
 import { isMarker } from './marker'
-import { turnedPoint } from './rotation'
+import { cornersOf, turnedPoint } from './rotation'
 import { bodyOf, SHADOW, SHADOW_FILTER, SHADOW_ID, shadowTransforms } from './shadow'
 
 const XHTML_NS = 'http://www.w3.org/1999/xhtml'
@@ -169,6 +170,8 @@ const HANDLE_ZONE = 12
 /** The zone of a handle of a text box: the side of the handle drawn for it, since its box may be
  * one line high and the middle of it must stay a press on the box (`text-box-autofit`, D6). */
 const TEXT_HANDLE_ZONE = 8
+/** The side of the padlock of a locked element, in screen pixels (change `shape-lock`, design D4). */
+const LOCK_SIZE = 16
 const HANDLE_COLOR = '#2f80ed'
 /** The blue of the interface, the line and the name of a frame (spec `frames`). */
 const FRAME_COLOR = SELECTION_COLOR
@@ -263,6 +266,12 @@ export class Scene {
 	 * that the box wins the press when the two overlap (spec `text-box`, design D4).
 	 */
 	private readonly textBoxLayer: SVGGElement
+	/**
+	 * The padlocks of the locked elements (change `shape-lock`, design D4): an interface layer in
+	 * screen pixels, never read by the export and hidden in a presentation like the selection.
+	 */
+	private readonly lockLayer: SVGGElement
+	private locksSignature = ''
 	private textBoxSignature = ''
 	/** The selection rectangle or lasso: in screen pixels too, above the shapes and below the handles. */
 	private readonly brush: SVGGElement
@@ -383,6 +392,8 @@ export class Scene {
 		this.connectionHandles = svg('g')
 		this.connectionHandles.setAttribute('aria-hidden', 'true')
 		this.textBoxLayer = svg('g')
+		this.lockLayer = svg('g', { 'pointer-events': 'none' })
+		this.lockLayer.setAttribute('data-testid', 'lock-layer')
 		this.frameLayer = svg('g', { 'pointer-events': 'none' })
 		this.frameLayer.setAttribute('data-testid', 'frame-layer')
 		// The grid sits after `<defs>` and before the camera group: no dot is ever painted over a
@@ -399,6 +410,7 @@ export class Scene {
 			this.endHandles,
 			this.connectionHandles,
 			this.textBoxLayer,
+			this.lockLayer,
 		)
 	}
 
@@ -512,6 +524,54 @@ export class Scene {
 		this.drawEndHandles(delta)
 		this.drawConnectionHandles(delta)
 		this.drawTextBox(delta)
+		this.drawLocks(delta.camera)
+	}
+
+	/**
+	 * A padlock of 16 screen pixels at the top right corner of the box of every locked element on
+	 * screen (change `shape-lock`, design D4), named for assistive technology. It takes no press.
+	 */
+	private drawLocks(c: Camera): void {
+		const locked = [...this.data.values(), ...this.frameData.values()].filter((s) => s.locked)
+		const signature = `${locked
+			.map((s) => `${s.id},${s.x},${s.y},${s.w},${s.h},${s.angle ?? 0}`)
+			.join('|')}#${c.x},${c.y},${c.zoom}#${this.language}`
+		if (signature === this.locksSignature) return
+		this.locksSignature = signature
+		const name = translate(this.language, 'lock.locked')
+		this.lockLayer.replaceChildren(
+			...locked.map((s) => {
+				const corners = cornersOf({ ...s, angle: angleOf(s, this.definitions.get(s.kind)) })
+				const right = Math.max(...corners.map((p) => p.x))
+				const top = Math.min(...corners.map((p) => p.y))
+				const x = (right - c.x) * c.zoom - LOCK_SIZE
+				const y = (top - c.y) * c.zoom
+				const node = svg('g', { transform: `translate(${x} ${y})` })
+				node.setAttribute('data-testid', `lock-${s.id}`)
+				node.setAttribute('role', 'img')
+				node.setAttribute('aria-label', name)
+				const title = svg('title')
+				title.textContent = name
+				const back = svg('rect', {
+					width: LOCK_SIZE,
+					height: LOCK_SIZE,
+					rx: 3,
+					fill: '#fff',
+					'fill-opacity': 0.85,
+				})
+				const glyph = iconNode('ui-lock')
+				node.append(title, back)
+				if (glyph) {
+					glyph.setAttribute('x', '2')
+					glyph.setAttribute('y', '2')
+					glyph.setAttribute('width', String(LOCK_SIZE - 4))
+					glyph.setAttribute('height', String(LOCK_SIZE - 4))
+					glyph.setAttribute('color', HANDLE_COLOR)
+					node.append(glyph)
+				}
+				return node
+			}),
+		)
 	}
 
 	/**
@@ -534,6 +594,8 @@ export class Scene {
 	setLanguage(language: Language): void {
 		if (this.language === language) return
 		this.language = language
+		// The padlocks carry their name in the language of the window (change `shape-lock`).
+		if (this.lastCamera) this.drawLocks(this.lastCamera)
 		for (const [id, shape] of this.data) {
 			const def = this.definitions.get(shape.kind)
 			// A card draws its banner in the language of the window (`unfix-cards`, design D5).
@@ -1748,6 +1810,7 @@ export class Scene {
 			this.endHandles,
 			this.connectionHandles,
 			this.textBoxLayer,
+			this.lockLayer,
 			this.guidesLayer,
 			this.overlay,
 		])

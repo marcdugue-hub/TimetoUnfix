@@ -197,6 +197,7 @@ impl Editor {
                 text_fit: false,
                 color_refs: None,
                 font_size: None,
+                locked: false,
                 name: None,
                 group: None,
                 number: None,
@@ -216,7 +217,7 @@ impl Editor {
             return false;
         };
         // One step: the shapes and the groups together (`groups`, design D8).
-        self.history.record(self.creation_entry(&ids, groups));
+        self.record_step(self.creation_entry(&ids, groups));
         true
     }
 
@@ -372,6 +373,8 @@ impl Editor {
             renamed.insert(original.id.clone(), id.clone());
             copies.push(Shape {
                 id,
+                // A copy of a locked element is unlocked (change `shape-lock`, design D5).
+                locked: false,
                 group: original
                     .group
                     .as_ref()

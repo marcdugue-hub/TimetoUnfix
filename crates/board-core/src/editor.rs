@@ -619,6 +619,7 @@ impl Editor {
                     | Input::PlaceImages { .. }
                     | Input::GroupUnits { .. }
                     | Input::UngroupUnits { .. }
+                    | Input::SetLocked { .. }
                     | Input::Arrange { .. }
                     | Input::ContextPress { .. }
                     | Input::SwitchPage { .. }
@@ -815,6 +816,7 @@ impl Editor {
             } => self.compose(command, &text_mins),
             Input::GroupUnits { .. } => self.group_units(),
             Input::UngroupUnits { .. } => self.ungroup_units(),
+            Input::SetLocked { locked, .. } => self.set_locked(locked),
             Input::CommitText {
                 text, min_height, ..
             } => self.commit_text(&text, min_height),
@@ -1122,6 +1124,7 @@ impl Editor {
             command: self.command_outcome.take(),
             fit: self.take_fit(),
             patch,
+            lock_state: self.lock_state(),
         }
     }
 
@@ -1449,14 +1452,14 @@ impl Editor {
                 // belongs to the undo step of the move (nested-containment, design D3.2).
                 self.reparent_after_move(&t);
                 let entry = self.move_entry(&t);
-                self.history.record(entry);
+                self.record_step(entry);
             }
             // The drop of a duplicate drag is one step with its insertion (design D3).
             Gesture::Duplicating(d) => self.finish_duplicating(d),
             Gesture::Resizing(r) => self.finish_resize(&r),
             Gesture::MovingTextBox(m) => {
                 let entry = Entry::between(&[m.snapshot], &self.doc);
-                self.history.record(entry);
+                self.record_step(entry);
             }
             Gesture::ResizingTextBox(r) => self.finish_text_box_resize(&r),
             Gesture::Rotating(r) => self.finish_rotating(r),
@@ -1537,7 +1540,7 @@ impl Editor {
     fn finish_duplicating(&mut self, d: Duplicating) {
         self.reparent_after_move(&d.translating);
         let entry = self.creation_entry(&d.ids, d.groups);
-        self.history.record(entry);
+        self.record_step(entry);
     }
 
     /// Escape during a duplicate drag: the copies are reported removed and the document and the
@@ -1561,16 +1564,20 @@ impl Editor {
     /// paint order (nested-containment, design D4). A container moved with them carries them all
     /// by the same offset, and a deletion takes the whole subtree.
     fn doomed_set(&self) -> BTreeSet<ShapeId> {
-        let selected: BTreeSet<ShapeId> = self.selection.iter().cloned().collect();
-        closure(&self.doc, &selected)
+        // Delete leaves the locked elements, selected or held by a deleted one (change
+        // `shape-lock`, design D2).
+        let selected = self.editable_selection();
+        lock::editable(&self.doc, closure(&self.doc, &selected))
     }
 
     /// The shapes a move of the selection moves: the selected shapes, always, and what each
     /// carries. A Crew or a Forum leaves the Crews and Forums it holds in place (crews-stay-on-move,
     /// design D2); a Turf and a Base carry their whole subtree.
     fn moving_set(&self) -> BTreeSet<ShapeId> {
-        let selected: BTreeSet<ShapeId> = self.selection.iter().cloned().collect();
-        carried_by(&self.doc, &selected)
+        // A locked element neither moves nor carries its members, and a locked member stays when
+        // what holds it moves (change `shape-lock`, design D2).
+        let selected = self.editable_selection();
+        lock::editable(&self.doc, carried_by(&self.doc, &selected))
     }
 
     fn start_translating(&self, press_doc: Pt) -> Translating {
@@ -1584,10 +1591,11 @@ impl Editor {
     }
 
     fn translating_of(&self, press_doc: Pt, whole: bool) -> Translating {
-        let selected: BTreeSet<ShapeId> = self.selection.iter().cloned().collect();
         let (moving, left) = if whole {
+            let selected: BTreeSet<ShapeId> = self.selection.iter().cloned().collect();
             (closure(&self.doc, &selected), BTreeSet::new())
         } else {
+            let selected = self.editable_selection();
             (self.moving_set(), left_behind(&self.doc, &selected))
         };
         let snapshot = self
@@ -1648,7 +1656,7 @@ impl Editor {
         self.settle_connectors();
         self.reparent_after_move(&t);
         let entry = self.move_entry(&t);
-        self.history.record(entry);
+        self.record_step(entry);
     }
 
     /// The parts of every footprint, for the non-overlap clamp. A shape with no Base has no
@@ -2099,6 +2107,9 @@ mod pages_edit;
 
 #[path = "editor_stacking.rs"]
 mod stacking_edit;
+
+#[path = "lock.rs"]
+pub mod lock;
 
 #[path = "editor_shape_style.rs"]
 mod shape_style;

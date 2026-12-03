@@ -52,7 +52,7 @@ impl Editor {
             return;
         }
         if let Some(op) = self.badge_number_of(id, number) {
-            self.history.record(Entry { ops: vec![op] });
+            self.record_step(Entry { ops: vec![op] });
         }
     }
 
@@ -156,7 +156,7 @@ impl Editor {
             return;
         };
         if let Some(op) = change(self, id) {
-            self.history.record(Entry { ops: vec![op] });
+            self.record_step(Entry { ops: vec![op] });
         }
     }
 
@@ -265,7 +265,7 @@ impl Editor {
         entry.ops.extend(reorder);
         // A place that changed is a paint order the page must read again.
         self.order_dirty = true;
-        self.history.record(entry);
+        self.record_step(entry);
         self.dirty.insert(id.clone());
     }
 

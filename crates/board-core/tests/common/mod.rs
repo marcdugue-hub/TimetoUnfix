@@ -34,6 +34,7 @@ pub fn shape(id: &str, kind: &str, parent: Option<&str>, b: (f64, f64, f64, f64)
         text_fit: false,
         color_refs: None,
         font_size: None,
+        locked: false,
         name: None,
         group: None,
     }

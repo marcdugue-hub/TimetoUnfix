@@ -21,6 +21,7 @@ import {
 	frame,
 	freeText,
 	importImages,
+	isMac,
 	make,
 	manifestOf,
 	modifier,
@@ -487,7 +488,7 @@ test.describe('The selection has a context menu with the four commands', () => {
 		const box = await menu(page).boundingBox()
 		expect(Math.abs((box?.x ?? 0) - at.x)).toBeLessThanOrEqual(1)
 		expect(Math.abs((box?.y ?? 0) - at.y)).toBeLessThanOrEqual(1)
-		await expect(menu(page).getByRole('menuitem')).toHaveCount(4)
+		await expect(menu(page).getByRole('menuitem')).toHaveCount(5)
 		const labels = ['Bring to front', 'Bring forward', 'Send backward', 'Send to back']
 		const keys = [']', 'Alt+]', 'Alt+[', '[']
 		for (const [i, id] of ITEMS.entries()) {
@@ -498,7 +499,27 @@ test.describe('The selection has a context menu with the four commands', () => {
 			await expect(item(page, id)).toContainText(labels[i] ?? '')
 			await expect(item(page, id).locator('[data-part="shortcut"]')).toHaveText(keys[i] ?? '')
 		}
+		// The fifth item is the lock command of `shape-lock`, with the accelerator of the platform.
+		await expect(menu(page).getByRole('menuitem').nth(4)).toHaveAttribute(
+			'data-testid',
+			'context-menu-lock',
+		)
+		await expect(item(page, 'lock')).toContainText('Lock')
+		const accel = (await isMac(page)) ? 'Cmd' : 'Ctrl'
+		await expect(item(page, 'lock').locator('[data-part="shortcut"]')).toHaveText(
+			`Shift+${accel}+L`,
+		)
 		expect(await selectedIds(page)).toEqual(['P'])
+	})
+
+	test('The lock item reads Unlock on a locked selection', async ({ page }) => {
+		await seed(page, { shapes: [{ ...postIt('P', 100, 100), locked: true }] })
+		await click(page, { x: 200, y: 200 })
+		await rightClick(page, { x: 200, y: 200 })
+		await expect(menu(page).getByRole('menuitem').nth(4)).toContainText('Unlock')
+		await item(page, 'lock').click()
+		await expect.poll(async () => (await readShape(page, 'P')).locked === true).toBe(false)
+		await expect(menu(page)).toHaveCount(0)
 	})
 
 	test('A right click on an unselected shape selects it and opens the menu', async ({ page }) => {

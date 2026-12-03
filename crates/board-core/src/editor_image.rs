@@ -126,6 +126,7 @@ impl Editor {
                 text_fit: false,
                 color_refs: None,
                 font_size: None,
+                locked: false,
                 name: None,
                 group: None,
                 number: None,
@@ -142,7 +143,7 @@ impl Editor {
             placed.push(id);
         }
         let entry: Entry = self.creation_entry(&placed, groups);
-        self.history.record(entry);
+        self.record_step(entry);
         self.text_box = None;
         self.selection = placed.clone();
         self.order_dirty = true;

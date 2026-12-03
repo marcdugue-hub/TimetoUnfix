@@ -153,7 +153,7 @@ impl Editor {
             return;
         }
         let entry = Entry::between(&[g.snapshot], &self.doc);
-        self.history.record(entry);
+        self.record_step(entry);
     }
 
     /// Escape during the press on a label: the connector gets its fraction back, with no step.

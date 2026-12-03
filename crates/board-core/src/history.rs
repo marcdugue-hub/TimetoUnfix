@@ -324,6 +324,13 @@ impl Entry {
         self.ops.is_empty()
     }
 
+    /// Applies the entry backward on the document, as an undo does, and returns the ids it
+    /// touched: the guard of the lock takes back a step it refuses (change `shape-lock`, design
+    /// D2).
+    pub(crate) fn revert(&self, doc: &mut Document) -> Vec<ShapeId> {
+        self.apply(doc, false, false)
+    }
+
     /// True when a remote change of `touched` overtook this entry of the page `page` (design D1):
     /// it changed one of the same shapes or groups, or a shape of a page another participant
     /// deleted, or a page another participant changed.
@@ -744,6 +751,7 @@ mod tests {
             text_fit: false,
             color_refs: None,
             font_size: None,
+            locked: false,
             name: None,
             group: None,
         }

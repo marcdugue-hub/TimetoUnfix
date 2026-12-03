@@ -80,6 +80,8 @@ redistributed in this repository.
 | `ui-arrow-up.svg` | Move up button of a slide of the Presentation panel | `arrow-up` | Lucide 1.55.0 | ISC |
 | `ui-arrow-down.svg` | Move down button of a slide of the Presentation panel | `arrow-down` | Lucide 1.55.0 | ISC |
 | `ui-pencil.svg` | Rename button of a slide of the Presentation panel | `pencil` | Lucide 1.55.0 | ISC |
+| `ui-lock.svg` | Padlock drawn on a locked element, and Lock button of the shape toolbar (change `shape-lock`) | `lock` | Lucide 1.55.0 | ISC |
+| `ui-unlock.svg` | Unlock button of the shape toolbar of a locked shape (change `shape-lock`) | `lock-open` | Lucide 1.55.0 | ISC |
 | `ui-play.svg` | Present button of the Presentation panel | `play` | Lucide 1.55.0 | ISC |
 | `ui-highlighter.svg` | Highlighter indicator of the presentation, next to the slide number | `highlighter` | Lucide 1.55.0 | ISC |
 | `ui-help.svg` | Help button of the Display group | `circle-help` | Lucide 1.55.0 | ISC |

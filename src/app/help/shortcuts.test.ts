@@ -67,10 +67,28 @@ describe('The shortcut table', () => {
 		expect(SHORTCUT_GROUPS.map((group) => group.id)).toEqual(GROUPS)
 	})
 
-	it('has 52 rows, with no repeated id', () => {
+	it('has 53 rows, with no repeated id', () => {
 		const ids = rows().map((row) => row.id)
-		expect(ids).toHaveLength(52)
-		expect(new Set(ids).size).toBe(52)
+		expect(ids).toHaveLength(53)
+		expect(new Set(ids).size).toBe(53)
+	})
+
+	it('lists the lock shortcut in the Selection group, between ungroup and delete', () => {
+		const selection = SHORTCUT_GROUPS.find((group) => group.id === 'selection')
+		const ids = selection?.shortcuts.map((row) => row.id) ?? []
+		expect(ids.slice(ids.indexOf('ungroup'), ids.indexOf('ungroup') + 3)).toEqual([
+			'ungroup',
+			'lock',
+			'delete',
+		])
+		const lock = selection?.shortcuts.find((row) => row.id === 'lock')
+		expect([lock?.command, lock?.label, lock?.keys]).toEqual([
+			'lock',
+			'help.shortcut.lock',
+			[['shift', 'mod', 'l']],
+		])
+		expect(renderKeys(lock?.keys ?? [], 'darwin')).toBe('Shift+Cmd+L')
+		expect(renderKeys(lock?.keys ?? [], 'other')).toBe('Shift+Ctrl+L')
 	})
 
 	it('lists the stacking shortcuts in the Arrange group, after Move', () => {

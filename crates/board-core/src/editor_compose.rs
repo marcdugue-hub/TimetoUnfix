@@ -176,7 +176,7 @@ impl Editor {
         }
         let mut entry = Entry::between(&before, &self.doc);
         entry.ops.extend(reorders);
-        self.history.record(entry);
+        self.record_step(entry);
     }
 
     /// True when the shape is a Base, the container the composition sweeps at contact.

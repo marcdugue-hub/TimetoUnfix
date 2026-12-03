@@ -4,6 +4,7 @@ import type {
 	DocumentColor,
 	DocumentProperties,
 	FrameRatio,
+	LockState,
 	PageInfo,
 	ShapeDef,
 	SlideInfo,
@@ -37,8 +38,9 @@ import {
 	type Transition,
 } from './board/gateway'
 import { type ImageRefusal, refusalKey, refusalLine } from './board/image'
+import { platformNow } from './board/key-bindings'
 import { modalDialogOpen } from './board/modal-dialog'
-import { stackMenuItems } from './board/stack-menu'
+import { lockMenuItem, stackMenuItems } from './board/stack-menu'
 import { CompositionPalette } from './CompositionPalette'
 import { ConnectorStyleToolbar } from './ConnectorStyleToolbar'
 import { CardsDialog } from './cards/CardsDialog'
@@ -117,6 +119,9 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const [composition, setComposition] = useState<CompositionSession | null>(null)
 	const [shapeStyle, setShapeStyle] = useState<ShapeStyleSession | null>(null)
 	const [connectorStyle, setConnectorStyle] = useState<ConnectorStyleSession | null>(null)
+	// A selection of locked elements shows no style toolbar (change `shape-lock`, design D4).
+	const [lockState, setLockState] = useState<LockState>('none')
+	const styleBars = lockState !== 'locked'
 	// The zoom of the camera, published by the gateway: the controls keep no copy of the camera.
 	const [zoom, setZoom] = useState(1)
 	// The pages of the document and the current one, published by the gateway (change `pages-ui`).
@@ -292,7 +297,9 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const chooseStackCommand = useCallback(
 		(command: string) => {
 			closeContextMenu()
-			gateway.current?.arrange(command as StackCommand)
+			// The fifth item is the lock command (change `shape-lock`, design D4).
+			if (command === 'lock') gateway.current?.setLocked()
+			else gateway.current?.arrange(command as StackCommand)
 		},
 		[closeContextMenu],
 	)
@@ -536,6 +543,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				setComposition(s.composition)
 				setShapeStyle(s.shapeStyle)
 				setConnectorStyle(s.connectorStyle)
+				setLockState(s.lockState)
 				setZoom(s.zoom)
 				setLanguage(s.language)
 				setPages(s.pages)
@@ -765,7 +773,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onTextSize={(gesture) => gateway.current?.setTextSize(gesture)}
 					/>
 				)}
-				{textToolbar && (
+				{styleBars && textToolbar && (
 					<PostItToolbar
 						key={textToolbar.id}
 						session={textToolbar}
@@ -777,7 +785,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onTextSize={(gesture) => gateway.current?.setTextSize(gesture)}
 					/>
 				)}
-				{avatar && (
+				{styleBars && avatar && (
 					<AvatarToolbar
 						key={avatar.id}
 						session={avatar}
@@ -794,7 +802,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onResetTextBox={() => gateway.current?.resetTextBox()}
 					/>
 				)}
-				{frameBar && (
+				{styleBars && frameBar && (
 					<FrameToolbar
 						key={frameBar.id}
 						session={frameBar}
@@ -802,7 +810,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onExport={(id) => openExport(id)}
 					/>
 				)}
-				{connectorStyle && (
+				{styleBars && connectorStyle && (
 					// After the composition palette, so that the bar is placed once that palette is.
 					<ConnectorStyleToolbar
 						key={connectorStyle.ids.join(',')}
@@ -822,7 +830,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onRoute={(value) => gateway.current?.setConnectorStyle({ field: 'route', value })}
 					/>
 				)}
-				{base && (
+				{styleBars && base && (
 					<BaseToolbar
 						key={base.id}
 						session={base}
@@ -843,7 +851,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onResetTextBox={() => gateway.current?.resetTextBox()}
 					/>
 				)}
-				{starToolbar && (
+				{styleBars && starToolbar && (
 					<StarToolbar
 						key={starToolbar.id}
 						session={starToolbar}
@@ -852,7 +860,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onKind={(kind) => gateway.current?.setStarKind(kind)}
 					/>
 				)}
-				{teamToolbar && (
+				{styleBars && teamToolbar && (
 					<TeamToolbar
 						key={teamToolbar.id}
 						session={teamToolbar}
@@ -861,7 +869,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onKind={(kind) => gateway.current?.setTeamKind(kind)}
 					/>
 				)}
-				{badgeToolbar && (
+				{styleBars && badgeToolbar && (
 					<BadgeToolbar
 						key={badgeToolbar.id}
 						session={badgeToolbar}
@@ -882,6 +890,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onTextColor={(color, slot) => gateway.current?.setTextColor(color, slot)}
 						onTextSize={(gesture) => gateway.current?.setTextSize(gesture)}
 						onResetTextBox={() => gateway.current?.resetTextBox()}
+						onLock={(locked) => gateway.current?.setLocked(locked)}
 					/>
 				)}
 				{composition && (
@@ -894,7 +903,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onTextSize={(gesture) => gateway.current?.setTextSize(gesture)}
 					/>
 				)}
-				{shapeStyle && (
+				{styleBars && shapeStyle && (
 					// After the composition palette, so that the bar is placed once that palette is.
 					<ShapeStyleToolbar
 						key={shapeStyle.ids.join(',')}
@@ -998,7 +1007,10 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			)}
 			{contextMenu && (
 				<ContextMenu
-					items={stackMenuItems(t, contextMenu.commands)}
+					items={[
+						...stackMenuItems(t, contextMenu.commands),
+						lockMenuItem(t, lockState, platformNow()),
+					]}
 					at={contextMenu.at}
 					onChoose={chooseStackCommand}
 					onClose={closeContextMenu}
