@@ -19,8 +19,8 @@ Two run windows, one change: **Part A, the server (sections 1 to 11)** ends on t
 - [x] 2.2 Implement it: the configuration check refuses `trust_address_roles = true` when `listen` is not loopback (`127.0.0.0/8`, `::1`, host `localhost`), message `trust_address_roles needs a loopback listen address` (design D6, D7).
 - [x] 2.3 Write the failing test `An owner join needs a signed-in owner › A server that trusts addresses gives the owner role without a session` in `crates/board-server/tests/owner.rs` (`tests/common::config()`, a join without cookie, the welcome role, the start log line). Run `cargo test -p board-server --test owner`; expected failure: the logs of the start hold no `address-roles-trusted` line (the role already is owner).
 - [x] 2.4 Implement it: the `address-roles-trusted` warn at start when the field is true.
-- [ ] 2.5 Write the failing test `An owner join needs a signed-in owner › A join without a session is refused` (TOML with a provider entry, `public_url` and the default trust; the fields exist since 1.2). Run `cargo test -p board-server --test owner`; expected failure: the welcome gives the role owner instead of the error `sign-in-required`.
-- [ ] 2.6 Implement it: without trust, a join asking for the owner role and carrying no session gets `sign-in-required` and a close, and stores nothing.
+- [x] 2.5 Write the failing test `An owner join needs a signed-in owner › A join without a session is refused` (TOML with a provider entry, `public_url` and the default trust; the fields exist since 1.2). Run `cargo test -p board-server --test owner`; expected failure: the welcome gives the role owner instead of the error `sign-in-required`.
+- [x] 2.6 Implement it: without trust, a join asking for the owner role and carrying no session gets `sign-in-required` and a close, and stores nothing.
 - [ ] 2.7 Write the test `An owner join needs a signed-in owner › A guest still joins by the address`. Run `cargo test -p board-server --test owner`; expected: passes at once after 2.6 (commit as a guard and say so) or fails on the role.
 - [ ] 2.8 Implement it only if 2.7 failed.
 

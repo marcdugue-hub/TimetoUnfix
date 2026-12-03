@@ -215,7 +215,17 @@ async fn upgrade(
     State(hub): State<Arc<Hub>>,
 ) -> Response {
     let role = Role::from_query(query.as_deref());
+    // Without the trust of the address, the owner role needs a signed-in owner (design D6).
+    if role == Role::Owner && !hub.config.trust_address_roles {
+        return ws.on_upgrade(|socket| refuse(socket, "sign-in-required"));
+    }
     ws.on_upgrade(move |socket| participate(socket, name, role, hub))
+}
+
+/// Refuses a join: the error `code`, then the close; nothing is stored.
+async fn refuse(mut socket: WebSocket, code: &str) {
+    let _ = socket.send(error(code)).await;
+    let _ = socket.send(Message::Close(None)).await;
 }
 
 /// The life of one participant: it joins, receives its welcome and the operations of the board
