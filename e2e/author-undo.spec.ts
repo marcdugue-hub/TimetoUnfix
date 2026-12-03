@@ -343,3 +343,41 @@ test(`${SKIPS} › A move or a background of a page another participant changed 
 	}
 	expect((await readHistory(page)).undo).toBe(0)
 })
+
+test(`${SKIPS} › A reorder of the slides another participant changed since is skipped`, async ({
+	page,
+}) => {
+	const abc = twoFrames()
+	abc.shapes.push(frame({ id: 'C', x: 1100, y: 100, w: 320, h: 180, name: 'C' }))
+	const { other, hand } = await pair(page, abc)
+	await openPanel(page)
+	await slideButton(page, 'A', 'down').click()
+	await expect.poll(() => sequenceNames(page)).toEqual(['B', 'A', 'C'])
+	await hand(page)
+	await openPanel(other)
+	await slideButton(other, 'C', 'up').click()
+	await expect.poll(() => sequenceNames(other)).toEqual(['B', 'C', 'A'])
+	await hand(other)
+	await undo(page)
+	await hand(page)
+	for (const p of [page, other]) expect(await sequenceNames(p)).toEqual(['B', 'C', 'A'])
+})
+
+test(`${KEEPS} › Undo of a frame creation overtaken by a remote reorder keeps the remote order`, async ({
+	page,
+}) => {
+	const { other, hand } = await pair(page, twoFrames())
+	await armTool(page, 'frame')
+	await click(page, { x: 300, y: 600 })
+	await hand(page)
+	await openPanel(other)
+	await slideButton(other, 'B', 'up').click()
+	await expect.poll(() => sequenceNames(other)).toEqual(['B', 'A', 'Frame 1'])
+	await hand(other)
+	await undo(page)
+	await hand(page)
+	for (const p of [page, other]) {
+		expect(await sequenceNames(p)).toEqual(['B', 'A'])
+		expect(await frameNames(p)).toEqual(['A', 'B'])
+	}
+})
