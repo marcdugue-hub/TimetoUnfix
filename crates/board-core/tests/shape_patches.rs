@@ -362,3 +362,40 @@ fn recorded_step_moving_a_base_gives_the_base_and_its_members() {
         }
     }
 }
+
+/// A recorded step gives a patch › A setting gives a patch and no step
+#[test]
+fn recorded_step_a_setting_gives_a_patch_and_no_step() {
+    let mut e = editor(vec![shape(
+        "P",
+        "postIt",
+        None,
+        (100.0, 100.0, 200.0, 200.0),
+    )]);
+    seed(&mut e, "ab");
+    let delta = e.handle(Input::SetGrid {
+        enabled: true,
+        t: 0.0,
+    });
+    let patch = patch_of(&delta, "grid");
+    assert_eq!(patch.ops.len(), 1, "{patch:?}");
+    match &patch.ops[0] {
+        PatchOp::Settings { settings } => {
+            assert!(settings.grid);
+            assert_eq!(settings, &e.document().settings);
+        }
+        op => panic!("expected the settings, got {op:?}"),
+    }
+    assert!(!delta.can_undo);
+    assert!(!e.can_undo());
+}
+
+/// A recorded step gives a patch › Switching the page gives no patch
+#[test]
+fn recorded_step_switching_the_page_gives_no_patch() {
+    let mut e = two_pages();
+    seed(&mut e, "ab");
+    let delta = switch(&mut e, "page-5");
+    assert_eq!(current(&e), "page-5");
+    assert!(delta.patch.is_none(), "{:?}", delta.patch);
+}
