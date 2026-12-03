@@ -43,8 +43,8 @@ Two run windows, one change: **Part A, the server (sections 1 to 11)** ends on t
 
 ## 6. Checks of the provider's answer
 
-- [ ] 6.1 Write the failing tests `The sign-in checks the answer of the provider › A callback with an unknown state is refused`, `› A callback in another browser is refused`, `› A token for another client is refused`, `› A token with a wrong signature is refused`, `› A Microsoft token whose issuer is not its tenant is refused`, `› A token with another nonce is refused`, `› A return address of another origin is not followed` (the fake's fault selector; every THEN is a redirect and a cookie). Run `cargo test -p board-server --test auth`; expected failure: the Microsoft token of another tenant gets a session (4.2 turned the issuer match off without the `tid` check), and for the others a session is set or the redirect goes to the given address (commit as guards the ones the crate already checks since 4.2, and say which).
-- [ ] 6.2 Implement what fails: at least the Microsoft issuer check against the `tid` claim (design D1).
+- [x] 6.1 Write the failing tests `The sign-in checks the answer of the provider › A callback with an unknown state is refused`, `› A callback in another browser is refused`, `› A token for another client is refused`, `› A token with a wrong signature is refused`, `› A Microsoft token whose issuer is not its tenant is refused`, `› A token with another nonce is refused`, `› A return address of another origin is not followed` (the fake's fault selector; every THEN is a redirect and a cookie). Run `cargo test -p board-server --test auth`; expected failure: the Microsoft token of another tenant gets a session (4.2 turned the issuer match off without the `tid` check), and for the others a session is set or the redirect goes to the given address (commit as guards the ones the crate already checks since 4.2, and say which).
+- [x] 6.2 Implement what fails: at least the Microsoft issuer check against the `tid` claim (design D1).
 
 ## 7. CSRF, sign out and display name
 

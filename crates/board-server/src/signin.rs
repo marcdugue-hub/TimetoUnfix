@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use axum::extract::{Path, RawQuery, State};
-use axum::http::{HeaderValue, StatusCode, header};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use openidconnect::core::{
     CoreAuthDisplay, CoreAuthPrompt, CoreAuthenticationFlow, CoreErrorResponseType,
@@ -25,7 +25,7 @@ use openidconnect::{
 use serde::{Deserialize, Serialize};
 
 use crate::session::{
-    SESSION_COOKIE, SIGN_IN_COOKIE, SIGN_IN_SECONDS, drawn_token, now_seconds, set_cookie,
+    SESSION_COOKIE, SIGN_IN_COOKIE, SIGN_IN_SECONDS, cookie, drawn_token, now_seconds, set_cookie,
     token_hash,
 };
 use crate::{Hub, whitelist};
@@ -133,7 +133,8 @@ enum Outcome {
 /// The client of the provider `kind` of the configuration, built from its discovery document and
 /// its key set (design D1). For Microsoft's multi-tenant endpoint, whose discovery names an issuer
 /// template, the document is read without the crate's issuer equality check.
-async fn client(hub: &Hub, kind: Kind) -> Result<OidcClient, Outcome> {
+/// With the client, the issuer its discovery names (Microsoft's: a template with `{tenantid}`).
+async fn client(hub: &Hub, kind: Kind) -> Result<(OidcClient, String), Outcome> {
     let config = &hub.config;
     let provider = match kind {
         Kind::Google => config.providers.google.as_ref(),
@@ -173,13 +174,21 @@ async fn client(hub: &Hub, kind: Kind) -> Result<OidcClient, Outcome> {
         kind.key()
     ))
     .map_err(|_| Outcome::Failed)?;
-    Ok(OidcClient::from_provider_metadata(
+    let named = metadata.issuer().as_str().to_owned();
+    let client = OidcClient::from_provider_metadata(
         metadata,
         ClientId::new(provider.client_id.clone()),
         Some(ClientSecret::new(provider.client_secret.clone())),
     )
     .set_redirect_uri(redirect)
-    .set_auth_type(AuthType::RequestBody))
+    .set_auth_type(AuthType::RequestBody);
+    Ok((client, named))
+}
+
+/// The return path of a sign-in (design D3): a path of the server's own origin, else `/`.
+fn own_path(back: String) -> String {
+    let own = back.starts_with('/') && !back.starts_with("//") && !back.starts_with("/\\");
+    if own { back } else { "/".to_owned() }
 }
 
 /// The value of `name` in a query string, percent-decoded.
@@ -243,9 +252,9 @@ pub(crate) async fn start(
     let Some(kind) = Kind::of(&provider) else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let back = query_value(query.as_deref(), "return").unwrap_or_else(|| "/".to_owned());
+    let back = own_path(query_value(query.as_deref(), "return").unwrap_or_default());
     let client = match client(&hub, kind).await {
-        Ok(client) => client,
+        Ok((client, _)) => client,
         Err(Outcome::Refused) => return StatusCode::NOT_FOUND.into_response(),
         Err(Outcome::Failed) => return StatusCode::BAD_GATEWAY.into_response(),
     };
@@ -289,6 +298,7 @@ pub(crate) async fn start(
 pub(crate) async fn callback(
     Path(provider): Path<String>,
     RawQuery(query): RawQuery,
+    headers: HeaderMap,
     State(hub): State<Arc<Hub>>,
 ) -> Response {
     let Some(kind) = Kind::of(&provider) else {
@@ -305,7 +315,13 @@ pub(crate) async fn callback(
         return redirect("/?sign-in=refused", &[clear]);
     };
     let back = pending.back.clone();
-    match signed_in(&hub, kind, code, pending).await {
+    // The sign-in cookie binds the state to the browser that started it (login CSRF, design D3).
+    let outcome = if cookie(&headers, SIGN_IN_COOKIE).as_deref() == Some(state.as_str()) {
+        signed_in(&hub, kind, code, pending).await
+    } else {
+        Err(Outcome::Refused)
+    };
+    match outcome {
         Ok(session) => redirect(&back, &[clear, session]),
         Err(outcome) => {
             let marker = match outcome {
@@ -325,7 +341,7 @@ async fn signed_in(
     code: String,
     pending: Pending,
 ) -> Result<String, Outcome> {
-    let client = client(hub, kind).await?;
+    let (client, issuer) = client(hub, kind).await?;
     let answer = client
         .exchange_code(AuthorizationCode::new(code))
         .map_err(|_| Outcome::Failed)?
@@ -342,6 +358,17 @@ async fn signed_in(
     let claims = token
         .claims(&verifier, &pending.nonce)
         .map_err(|_| Outcome::Refused)?;
+    if kind == Kind::Microsoft {
+        // The issuer must be the template with the tenant of the token (design D1).
+        let tenant = claims
+            .additional_claims()
+            .tid
+            .as_deref()
+            .ok_or(Outcome::Refused)?;
+        if claims.issuer().as_str() != issuer.replace("{tenantid}", tenant) {
+            return Err(Outcome::Refused);
+        }
+    }
     if !verified(kind, claims.email_verified(), claims.additional_claims()) {
         return Err(Outcome::Refused);
     }
