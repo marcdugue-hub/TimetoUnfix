@@ -81,6 +81,7 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
         serde_json::json!({ "address": address.to_string(), "dataDir": hub.config.data_dir }),
     );
     check_disk(&hub.config);
+    tokio::spawn(media::collect_unused(Arc::clone(&hub)));
     let running = Running {
         address,
         hub: Arc::clone(&hub),

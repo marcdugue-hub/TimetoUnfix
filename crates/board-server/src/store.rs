@@ -2,6 +2,7 @@
 //! content the zstd-compressed JSON of its folded `Document`, with its last sequence number and the
 //! author seeds given on it.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::Mutex;
 
@@ -121,6 +122,15 @@ impl Store {
             params![name, stored.seq as i64, seeds, content, updated],
         )
         .map_err(failed)?;
+        // The images the document names count against its owner (design D5).
+        for asset in named_assets(&stored.doc) {
+            conn.execute(
+                "INSERT OR IGNORE INTO document_media (document, media)
+                 SELECT ?1, id FROM media WHERE id = ?2",
+                params![name, asset],
+            )
+            .map_err(failed)?;
+        }
         Ok(())
     }
 }
@@ -243,4 +253,111 @@ impl Store {
         .optional()
         .map_err(failed)
     }
+
+    /// The assets named by every stored document, by document name (design D7).
+    pub(crate) fn stored_assets(&self) -> std::io::Result<Vec<(String, BTreeSet<String>)>> {
+        let rows: Vec<(String, Vec<u8>)> = {
+            let conn = self.conn.lock().map_err(failed)?;
+            let mut statement = conn
+                .prepare("SELECT name, content FROM documents")
+                .map_err(failed)?;
+            statement
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+                .map_err(failed)?
+                .collect::<Result<_, _>>()
+                .map_err(failed)?
+        };
+        let mut out = Vec::with_capacity(rows.len());
+        for (name, content) in rows {
+            let text = zstd::decode_all(content.as_slice())?;
+            let doc: Document = serde_json::from_slice(&text).map_err(failed)?;
+            out.push((name, named_assets(&doc)));
+        }
+        Ok(out)
+    }
+
+    /// One pass of the collection (design D7), given the assets each document names: marks the
+    /// unnamed images, clears the mark of the named ones, removes the images unnamed for at least
+    /// `grace_millis` with their links, and the links of documents that no longer name an image
+    /// named elsewhere. The removed images, with their sizes.
+    pub(crate) fn collect(
+        &self,
+        named: &BTreeMap<String, BTreeSet<String>>,
+        grace_millis: i64,
+    ) -> std::io::Result<Vec<(String, i64)>> {
+        let everywhere: BTreeSet<&String> = named.values().flatten().collect();
+        let now = now_millis();
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        let media: Vec<(String, i64, Option<i64>)> = {
+            let mut statement = tx
+                .prepare("SELECT id, size, unused_since FROM media")
+                .map_err(failed)?;
+            statement
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+                .map_err(failed)?
+                .collect::<Result<_, _>>()
+                .map_err(failed)?
+        };
+        let mut removed = Vec::new();
+        for (id, size, unused_since) in media {
+            if everywhere.contains(&id) {
+                if unused_since.is_some() {
+                    tx.execute(
+                        "UPDATE media SET unused_since = NULL WHERE id = ?1",
+                        params![id],
+                    )
+                    .map_err(failed)?;
+                }
+                continue;
+            }
+            let since = unused_since.unwrap_or(now);
+            if unused_since.is_none() {
+                tx.execute(
+                    "UPDATE media SET unused_since = ?2 WHERE id = ?1",
+                    params![id, now],
+                )
+                .map_err(failed)?;
+            }
+            if now - since >= grace_millis {
+                tx.execute("DELETE FROM media WHERE id = ?1", params![id])
+                    .map_err(failed)?;
+                tx.execute("DELETE FROM document_media WHERE media = ?1", params![id])
+                    .map_err(failed)?;
+                removed.push((id, size));
+            }
+        }
+        // A document that no longer names an image named elsewhere stops counting it.
+        let links: Vec<(String, String)> = {
+            let mut statement = tx
+                .prepare("SELECT document, media FROM document_media")
+                .map_err(failed)?;
+            statement
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+                .map_err(failed)?
+                .collect::<Result<_, _>>()
+                .map_err(failed)?
+        };
+        for (document, media) in links {
+            let names = named.get(&document).is_some_and(|n| n.contains(&media));
+            if !names && everywhere.contains(&media) {
+                tx.execute(
+                    "DELETE FROM document_media WHERE document = ?1 AND media = ?2",
+                    params![document, media],
+                )
+                .map_err(failed)?;
+            }
+        }
+        tx.commit().map_err(failed)?;
+        Ok(removed)
+    }
+}
+
+/// The assets the shapes of `doc` name, on every page (design D7).
+pub(crate) fn named_assets(doc: &Document) -> BTreeSet<String> {
+    doc.shapes
+        .iter()
+        .chain(doc.pages.iter().flat_map(|p| p.shapes.iter()))
+        .filter_map(|s| s.asset.clone())
+        .collect()
 }

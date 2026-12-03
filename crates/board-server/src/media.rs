@@ -187,6 +187,42 @@ fn room_for(config: &crate::Config, size: u64) -> bool {
     fs4::available_space(&config.data_dir).map_or(true, |free| free.saturating_sub(size) >= minimum)
 }
 
+/// The collection of unused images (design D7): every `media_gc_seconds`, the assets named by
+/// every stored document and every room in memory, then one pass of the store.
+pub(crate) async fn collect_unused(hub: Arc<Hub>) {
+    let interval = std::time::Duration::from_secs(hub.config.media_gc_seconds.max(1));
+    loop {
+        tokio::time::sleep(interval).await;
+        let store = Arc::clone(&hub.store);
+        let Ok(Ok(stored)) = tokio::task::spawn_blocking(move || store.stored_assets()).await
+        else {
+            continue;
+        };
+        let mut named: std::collections::BTreeMap<_, _> = stored.into_iter().collect();
+        let rooms: Vec<_> = hub
+            .boards
+            .lock()
+            .await
+            .iter()
+            .map(|(name, room)| (name.clone(), Arc::clone(room)))
+            .collect();
+        for (name, room) in rooms {
+            let assets = crate::store::named_assets(&room.lock().await.doc);
+            named.insert(name, assets);
+        }
+        let grace =
+            i64::try_from(hub.config.media_grace_seconds.saturating_mul(1000)).unwrap_or(i64::MAX);
+        let store = Arc::clone(&hub.store);
+        if let Ok(Ok(removed)) =
+            tokio::task::spawn_blocking(move || store.collect(&named, grace)).await
+        {
+            for (id, size) in removed {
+                log::info("media-collected", json!({ "id": id, "size": size }));
+            }
+        }
+    }
+}
+
 /// The quota of owner account `owner` (design D6): `''` is the server's admin account.
 pub(crate) fn quota_of(config: &crate::Config, owner: &str) -> u64 {
     if owner.is_empty() {

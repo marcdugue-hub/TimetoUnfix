@@ -40,8 +40,8 @@ Strict TDD (AGENTS.md, Workflow): each "Write the failing test" task is committe
 
 ## 7. Garbage collection
 
-- [ ] 7.1 Write the failing tests `Unused images are collected › An image no document names is collected`, `› An image a stored document names is kept`, `› An image named by a board in memory is kept`, `› An image deleted from its board is collected after the delay`. Run `cargo test -p board-server --test media`; expected failure: the first and the last still served after the delay.
-- [ ] 7.2 Implement it: links written at each document write, the periodic task of D7, `media-collected` log, links of documents that no longer name a media removed.
+- [x] 7.1 Write the failing tests `Unused images are collected › An image no document names is collected`, `› An image a stored document names is kept`, `› An image named by a board in memory is kept`, `› An image deleted from its board is collected after the delay`. Run `cargo test -p board-server --test media`; expected failure: the first and the last still served after the delay.
+- [x] 7.2 Implement it: links written at each document write, the periodic task of D7, `media-collected` log, links of documents that no longer name a media removed.
 - [ ] 7.3 Refactor: move the media routes and store code into `crates/board-server/src/media.rs` if `lib.rs` grew past its current shape; `npm run lint:rust`.
 
 ## 8. The page: addresses, transport, sharing
