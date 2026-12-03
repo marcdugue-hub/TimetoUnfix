@@ -1,7 +1,7 @@
 //! Patches (change `shape-patches`, design D3): the operations of the history an input applied,
 //! turned into the operations of a patch, read from the document as it is now.
 
-use board_model::{Document, Group, PageId, PatchOp, Shape};
+use board_model::{Document, Group, PageId, PatchOp, Shape, ShapeId};
 
 use crate::history::{Applied, Op, PageBackground};
 
@@ -19,18 +19,78 @@ fn content<'a>(doc: &'a Document, page: &PageId) -> Option<(&'a [Shape], &'a [Gr
     })
 }
 
-/// The operations of a patch for what the history applied, read from `doc` as it is now.
-pub fn build(doc: &Document, applied: &[Applied]) -> Vec<PatchOp> {
-    let mut ops = Vec::new();
-    for a in applied {
-        build_one(doc, a, &mut ops);
+/// The key of an operation: one operation per key in a patch (design D3).
+fn key(op: &PatchOp) -> (u8, String, String) {
+    match op {
+        PatchOp::Put { page, shape, .. } => (0, page.0.clone(), shape.id.0.clone()),
+        PatchOp::Delete { page, id } => (0, page.0.clone(), id.0.clone()),
+        PatchOp::Order { page, id, .. } => (1, page.0.clone(), id.0.clone()),
+        PatchOp::Group { page, group } => (2, page.0.clone(), group.id.0.clone()),
+        PatchOp::Ungroup { page, id } => (2, page.0.clone(), id.0.clone()),
+        PatchOp::PageCreate { page, .. } => (3, String::new(), page.id.0.clone()),
+        PatchOp::PageDelete { id } => (3, String::new(), id.0.clone()),
+        PatchOp::PageRename { id, .. } => (4, String::new(), id.0.clone()),
+        PatchOp::PageMove { id, .. } => (5, String::new(), id.0.clone()),
+        PatchOp::PageBackground { id, .. } => (6, String::new(), id.0.clone()),
+        PatchOp::Slides { .. } => (7, String::new(), String::new()),
+        PatchOp::DocumentColors { .. } => (8, String::new(), String::new()),
+        PatchOp::Settings { .. } => (9, String::new(), String::new()),
+        PatchOp::Properties { .. } => (10, String::new(), String::new()),
     }
-    ops
+}
+
+/// The operations of a patch for what the history applied, read from `doc` as it is now (design
+/// D3): in the order of the outbox, page creations first and page deletions last. A shape inserted
+/// or moved in the paint order keeps the place its operation gave it, so that the operations replay
+/// the changes of the list in their order; a `put` of a shape already put, and any other repeated
+/// key, is left out (its record is the current one either way).
+pub fn build(doc: &Document, applied: &[Applied]) -> Vec<PatchOp> {
+    let mut raw = Vec::new();
+    for a in applied {
+        build_one(doc, a, &mut raw);
+    }
+    let mut ops: Vec<PatchOp> = Vec::new();
+    for op in raw {
+        let k = key(&op);
+        let plain_put = matches!(op, PatchOp::Put { index: None, .. });
+        let index_op = matches!(
+            op,
+            PatchOp::Put { index: Some(_), .. } | PatchOp::Order { .. }
+        );
+        if let Some(at) = ops.iter().rposition(|o| key(o) == k) {
+            if plain_put && matches!(ops[at], PatchOp::Put { .. }) {
+                continue;
+            }
+            // A change of the paint order is replayed in sequence; any other key keeps its last
+            // operation only.
+            if !index_op {
+                ops.remove(at);
+            }
+        }
+        ops.push(op);
+    }
+    let (created, rest): (Vec<PatchOp>, Vec<PatchOp>) = ops
+        .into_iter()
+        .partition(|o| matches!(o, PatchOp::PageCreate { .. }));
+    let (deleted, middle): (Vec<PatchOp>, Vec<PatchOp>) = rest
+        .into_iter()
+        .partition(|o| matches!(o, PatchOp::PageDelete { .. }));
+    created.into_iter().chain(middle).chain(deleted).collect()
 }
 
 fn build_one(doc: &Document, a: &Applied, ops: &mut Vec<PatchOp>) {
     match &a.op {
-        Op::Create { shape, .. } | Op::Delete { shape, .. } => shape_op(doc, a, &shape.id, ops),
+        Op::Create { shape, index } | Op::Delete { shape, index } => {
+            let inserted = matches!(a.op, Op::Create { .. }) == a.forward;
+            if inserted {
+                insert_op(doc, a, &shape.id, *index, ops);
+            } else if let Some(page) = &a.page {
+                ops.push(PatchOp::Delete {
+                    page: page.clone(),
+                    id: shape.id.clone(),
+                });
+            }
+        }
         Op::Modify { after, .. } => shape_op(doc, a, &after.id, ops),
         Op::PageShape { page, after, .. } => {
             let a = Applied {
@@ -39,15 +99,15 @@ fn build_one(doc: &Document, a: &Applied, ops: &mut Vec<PatchOp>) {
             };
             shape_op(doc, &a, &after.id, ops);
         }
-        Op::Reorder { id, .. } => {
+        Op::Reorder { id, from, to } => {
             let Some(page) = &a.page else { return };
             if let Some((shapes, _)) = content(doc, page)
-                && let Some(index) = shapes.iter().position(|s| &s.id == id)
+                && shapes.iter().any(|s| &s.id == id)
             {
                 ops.push(PatchOp::Order {
                     page: page.clone(),
                     id: id.clone(),
-                    index,
+                    index: if a.forward { *to } else { *from },
                 });
             }
         }
@@ -128,22 +188,35 @@ fn build_one(doc: &Document, a: &Applied, ops: &mut Vec<PatchOp>) {
     }
 }
 
-/// A `put` of the shape `id` as it is now on the page of the operation, or a `delete` when the page
-/// no longer holds it.
-fn shape_op(doc: &Document, a: &Applied, id: &board_model::ShapeId, ops: &mut Vec<PatchOp>) {
-    let Some(page) = &a.page else { return };
-    let Some((shapes, _)) = content(doc, page) else {
-        return;
-    };
-    ops.push(match shapes.iter().find(|s| &s.id == id) {
-        Some(shape) => PatchOp::Put {
-            page: page.clone(),
+/// The current record of the shape `id` on the page of the operation, if the page holds it.
+fn current<'a>(doc: &'a Document, a: &Applied, id: &ShapeId) -> Option<(&'a Shape, PageId)> {
+    let page = a.page.as_ref()?;
+    let (shapes, _) = content(doc, page)?;
+    shapes
+        .iter()
+        .find(|s| &s.id == id)
+        .map(|s| (s, page.clone()))
+}
+
+/// A `put` of a changed shape as it is now; nothing when the page no longer holds it (a change of a
+/// shape another participant deleted is not put back).
+fn shape_op(doc: &Document, a: &Applied, id: &ShapeId, ops: &mut Vec<PatchOp>) {
+    if let Some((shape, page)) = current(doc, a, id) {
+        ops.push(PatchOp::Put {
+            page,
             shape: shape.clone(),
             index: None,
-        },
-        None => PatchOp::Delete {
-            page: page.clone(),
-            id: id.clone(),
-        },
-    });
+        });
+    }
+}
+
+/// A `put` of an inserted shape as it is now, with the place its operation gave it.
+fn insert_op(doc: &Document, a: &Applied, id: &ShapeId, index: usize, ops: &mut Vec<PatchOp>) {
+    if let Some((shape, page)) = current(doc, a, id) {
+        ops.push(PatchOp::Put {
+            page,
+            shape: shape.clone(),
+            index: Some(index),
+        });
+    }
 }

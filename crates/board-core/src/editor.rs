@@ -239,6 +239,9 @@ pub struct Editor {
     /// The author seed of the ids this session issues, given by the host (change
     /// `author-scoped-ids`, design D1). Session state: never a record, never an undo step.
     author_seed: Option<String>,
+    /// The sequence number of the last remote patch the session applied, 0 when none: the base
+    /// version of the patches it makes (change `shape-patches`, design D2). Session state.
+    base: u64,
     history: History,
     selection: Vec<ShapeId>,
     camera: Camera,
@@ -1022,8 +1025,8 @@ impl Editor {
         let ops = crate::patch::build(&self.doc, &applied);
         let patch = (!ops.is_empty()).then(|| board_model::Patch {
             v: board_model::PATCH_VERSION,
-            author: None,
-            base: 0,
+            author: self.author_seed.clone(),
+            base: self.base,
             ops,
         });
         Delta {
