@@ -815,6 +815,7 @@ impl Editor {
             } => self.compose(command, &text_mins),
             Input::GroupUnits { .. } => self.group_units(),
             Input::UngroupUnits { .. } => self.ungroup_units(),
+            Input::SetLocked { .. } => {}
             Input::CommitText {
                 text, min_height, ..
             } => self.commit_text(&text, min_height),

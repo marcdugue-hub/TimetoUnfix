@@ -37,6 +37,7 @@ fn shape(id: &str) -> Shape {
         text_fit: false,
         color_refs: None,
         font_size: None,
+        locked: false,
         name: None,
         group: None,
     }

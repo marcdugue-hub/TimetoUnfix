@@ -537,6 +537,11 @@ pub enum Input {
     /// with no selected group, during a gesture or with a text open.
     #[serde(rename_all = "camelCase")]
     UngroupUnits { t: f64 },
+    /// The lock command on the selection (change `shape-lock`, design D3): `None` toggles (locks
+    /// when the selection holds an unlocked element, unlocks otherwise), `Some` sets. One history
+    /// entry when an element changes, nothing otherwise.
+    #[serde(rename_all = "camelCase")]
+    SetLocked { locked: Option<bool>, t: f64 },
     /// The page measured the drawn `text` of shape `id`: its letters take `width` by `height`
     /// document units (the width cut at the text area). Like `TextMeasured` it is data in the log,
     /// because the core has no layout. The core keeps it as transient state to hit-test the text

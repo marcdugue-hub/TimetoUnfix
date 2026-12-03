@@ -447,6 +447,13 @@ pub struct Shape {
     )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub font_size: Option<u16>,
+    /// The lock of the element (change `shape-lock`, design D1): a locked element is selected but
+    /// not changed by the gestures and the commands of the user. Written only when true, so that a
+    /// document with no locked element is written exactly as before and the format version does
+    /// not change. Data only: the rules of the lock live in `board-core`.
+    #[serde(default, skip_serializing_if = "is_false")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub locked: bool,
 }
 
 /// The smallest imposed text size (spec `text-style`, change `text-size`).
@@ -1699,6 +1706,7 @@ mod tests {
             text_fit: false,
             color_refs: None,
             font_size: None,
+            locked: false,
             name: None,
             group: None,
         }
