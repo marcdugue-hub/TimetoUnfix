@@ -93,8 +93,8 @@ Two run windows, one change: **Part A, the server (sections 1 to 11)** ends on t
 
 ## 14. Texts in both languages
 
-- [ ] 14.1 Write the failing tests `The sign-in screens are named in both languages › The sign-in screen is written in English`, `› The sign-in screen is written in French`, `› The refusal screen is written in both languages`, `› The screen of another owner's board is written in both languages` (e2e, Playwright `locale`), `› The sign-in words are in both dictionaries` (Vitest on `src/i18n/`), and `The account menu is named in both languages › The account menu follows the language` (e2e). Run `npx vitest run src/i18n` and `npx playwright test e2e/owner-auth.spec.ts --project=chromium`; expected failure: missing keys / English text in a French browser.
-- [ ] 14.2 Implement it: the keys in `src/i18n/` (fr, en), the language choice of the screens.
+- [x] 14.1 Write the failing tests `The sign-in screens are named in both languages › The sign-in screen is written in English`, `› The sign-in screen is written in French`, `› The refusal screen is written in both languages`, `› The screen of another owner's board is written in both languages` (e2e, Playwright `locale`), `› The sign-in words are in both dictionaries` (Vitest on `src/i18n/`), and `The account menu is named in both languages › The account menu follows the language` (e2e). Run `npx vitest run src/i18n` and `npx playwright test e2e/owner-auth.spec.ts --project=chromium`; expected failure: missing keys / English text in a French browser.
+- [x] 14.2 Implement it: the keys in `src/i18n/` (fr, en), the language choice of the screens.
 
 ## 15. Documentation and gate
 
