@@ -262,3 +262,36 @@ async fn room_an_idle_room_is_written_and_unloaded_after_the_delay() {
     let document = stored(&data, "a").expect("the document a is stored");
     assert_eq!(document.pages[0].shapes, [post_it("s1", 0.0)]);
 }
+
+/// The author seeds the database of `data` holds for document "name".
+fn stored_seeds(data: &Path, name: &str) -> Vec<String> {
+    let db = rusqlite::Connection::open(data.join("board-server.sqlite")).expect("the database");
+    let seeds: String = db
+        .query_row(
+            "SELECT seeds FROM documents WHERE name = ?1",
+            [name],
+            |row| row.get(0),
+        )
+        .expect("the stored document");
+    serde_json::from_str(&seeds).expect("a JSON list of seeds")
+}
+
+/// Author seeds stay unique across restarts › A seed given before a restart is kept with the
+/// document
+#[tokio::test]
+async fn seeds_a_seed_given_before_a_restart_is_kept_with_the_document() {
+    let data = fresh_dir("data");
+    let server = Server::start(&std::env::temp_dir(), &data, "");
+    let (mut first, welcome) = welcomed(server.addr, "a", "").await;
+    let seed = welcome["seed"].as_str().expect("a seed").to_owned();
+    apply(&mut first, vec![put("s1", 0.0)]).await;
+    assert!(server.stop().success(), "the server stops cleanly on TERM");
+    assert!(
+        stored_seeds(&data, "a").contains(&seed),
+        "{:?} does not hold {seed}",
+        stored_seeds(&data, "a")
+    );
+    let again = Server::start(&std::env::temp_dir(), &data, "");
+    let (_, second) = welcomed(again.addr, "a", "").await;
+    assert_ne!(second["seed"], seed.as_str());
+}
