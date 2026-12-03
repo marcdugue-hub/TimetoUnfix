@@ -1,4 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
+import { duplicateShortcut } from './helpers/clipboard'
+import { readHistory } from './helpers/editor'
+import { redo, undo } from './helpers/gestures'
 import {
 	dropFiles,
 	fileAlert,
@@ -8,8 +11,10 @@ import {
 	type PickedFile,
 	pictureOf,
 	png200x100,
+	pngOf,
 	svgFile,
 } from './helpers/images'
+import { linkOf } from './helpers/link'
 import { joinBoard, leave, uniqueBoard } from './helpers/participants'
 
 /**
@@ -93,5 +98,95 @@ test.describe('An image added to an online document is sent to the server first'
 		expect(await images(page)).toHaveLength(1)
 		expect(await fileAlert(page)).toBeNull()
 		expect(media).toEqual([])
+	})
+})
+
+test.describe('An image added to an online document is sent to the server first', () => {
+	test('Importing in an online document is one undo step', async ({ browser }) => {
+		const board = uniqueBoard('online undo')
+		const first = await joinBoard(browser, board)
+		const second = await joinBoard(browser, board)
+		const before = await readHistory(first)
+		await importImages(first, [png200x100()])
+		const [image] = await loadedPictures(second, 1)
+		expect((await readHistory(first)).undo).toBe(before.undo + 1)
+		await undo(first)
+		await expect.poll(async () => (await images(first)).length).toBe(0)
+		await expect.poll(async () => (await images(second)).length).toBe(0)
+		await redo(first)
+		expect((await images(first)).map((s) => s.id)).toEqual([image])
+		expect(await loadedPictures(second, 1)).toEqual([image])
+		await leave([first, second])
+	})
+})
+
+test.describe('The page fetches the pictures of the board from the server', () => {
+	test('A participant who joins later sees the images', async ({ browser }) => {
+		const board = uniqueBoard('online later')
+		const owner = await joinBoard(browser, board)
+		await importImages(owner, [png200x100(), jpeg300x200()])
+		const guest = await joinBoard(browser, board, { role: 'guest' })
+		await loadedPictures(guest, 2)
+		await leave([owner, guest])
+	})
+
+	test('A picture altered on the way is not shown', async ({ browser }) => {
+		const board = uniqueBoard('online altered')
+		const owner = await joinBoard(browser, board)
+		await importImages(owner, [png200x100()])
+		const other = pngOf(30, 30, [], [10, 200, 10])
+		const second = await joinBoard(browser, board, {
+			before: (page) =>
+				page.route(/\/media\/[0-9a-f]{64}$/, (route) =>
+					route.fulfill({ status: 200, contentType: 'image/png', body: other }),
+				),
+		})
+		await expect.poll(async () => (await images(second)).length).toBe(1)
+		const [image] = await images(second)
+		await expect(
+			second.locator(`[data-shape-id="${image?.id}"] [data-part="picture-missing"]`),
+		).toHaveCount(1)
+		// The fetch had time to come back: the asset it brought was dropped.
+		await second.waitForTimeout(500)
+		expect(await assetTexts(second)).toEqual([])
+		await expect(
+			second.locator(`[data-shape-id="${image?.id}"] [data-part="picture-missing"]`),
+		).toHaveCount(1)
+		await leave([owner, second])
+	})
+
+	test('A picture is fetched once', async ({ browser }) => {
+		const board = uniqueBoard('online once')
+		const first = await joinBoard(browser, board)
+		let media: string[] = []
+		const second = await joinBoard(browser, board, {
+			before: (page) => {
+				media = watchMedia(page)
+			},
+		})
+		await importImages(first, [png200x100()])
+		await duplicateShortcut(first)
+		await duplicateShortcut(first)
+		await expect.poll(async () => (await images(first)).length).toBe(3)
+		await loadedPictures(second, 3)
+		const [image] = await images(second)
+		const fetched = media.filter((url) => image?.asset && url.endsWith(`/media/${image.asset}`))
+		expect(fetched).toHaveLength(1)
+		await leave([first, second])
+	})
+
+	test('The images come back after a reconnection', async ({ browser }) => {
+		const board = uniqueBoard('online reconnect')
+		const first = await joinBoard(browser, board)
+		const second = await joinBoard(browser, board, { link: true })
+		const link = linkOf(second)
+		link.refuse(1_000)
+		await link.cut()
+		await expect(second.getByTestId('reconnect-banner')).toHaveCount(1)
+		await importImages(first, [png200x100()])
+		link.refuse(0)
+		await expect(second.getByTestId('reconnect-banner')).toHaveCount(0, { timeout: 15_000 })
+		await loadedPictures(second, 1)
+		await leave([first, second])
 	})
 })

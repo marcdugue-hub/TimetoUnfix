@@ -31,12 +31,15 @@ export async function joinBoard(
 		role?: 'owner' | 'guest' | 'reader'
 		/** Puts the connection under the test's control (`linkOf`, change `online-client`). */
 		link?: boolean
+		/** Prepares the page before it opens the board (routes, listeners; change `online-images`). */
+		before?: (page: Page) => Promise<void> | void
 	} = {},
 ): Promise<Page> {
 	const context = await browser.newContext()
 	const page = await context.newPage()
 	if (opts.delayMs) await delayBoard(page, opts.delayMs)
 	if (opts.link) await installLink(page)
+	if (opts.before) await opts.before(page)
 	const frames: string[] = []
 	received.set(page, frames)
 	const welcomed = new Promise<void>((resolve) => {
