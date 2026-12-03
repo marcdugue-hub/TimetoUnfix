@@ -784,3 +784,142 @@ fn undo_patch_a_remote_patch_keeps_the_redo_stack() {
     want.sort();
     assert_eq!(all, want);
 }
+
+// ------------------------------------------------------------------ page operations
+
+/// Page operations travel as patch operations › A duplicated page is one operation with its content
+#[test]
+fn page_operations_a_duplicated_page_is_one_operation_with_its_content() {
+    let group = GroupId::new("G");
+    let mut p = shape("P", "postIt", None, (900.0, 100.0, 200.0, 200.0));
+    p.group = Some(group.clone());
+    let mut q = shape("Q", "postIt", None, (1200.0, 100.0, 200.0, 200.0));
+    q.group = Some(group.clone());
+    let mut e = Editor::new();
+    e.seed(board_core::Document {
+        shapes: vec![
+            shape("B", "base", None, (100.0, 100.0, 416.0, 400.0)),
+            shape("C", "crewBar", Some("B"), (150.0, 300.0, 300.0, 44.0)),
+            p,
+            q,
+        ],
+        groups: vec![Group {
+            id: group,
+            parent: None,
+        }],
+        settings: Settings::default(),
+        next_id: 10,
+        ..board_core::Document::default()
+    });
+    seed(&mut e, "ab");
+    let delta = duplicate_page(&mut e, "page-0", None);
+    let patch = patch_of(&delta, "duplicate");
+    match patch.ops.as_slice() {
+        [PatchOp::PageCreate { page, index }] => {
+            assert_eq!(*index, 1);
+            assert_eq!(page.id.0, page_list(&e)[1]);
+            assert_eq!(page.shapes.len(), 4);
+            assert_eq!(page.groups.len(), 1);
+            for s in &page.shapes {
+                assert!(
+                    !["B", "C", "P", "Q"].contains(&s.id.0.as_str()),
+                    "{}",
+                    s.id.0
+                );
+            }
+            let copy = e.document().pages_view()[1].clone();
+            assert_eq!(page, &copy);
+        }
+        ops => panic!("expected one page creation, got {ops:?}"),
+    }
+}
+
+/// Page operations travel as patch operations › A remote created page does not become current
+#[test]
+fn page_operations_a_remote_created_page_does_not_become_current() {
+    let mut e = editor(vec![shape("B", "base", None, (100.0, 100.0, 416.0, 400.0))]);
+    let note = shape("postIt-cd-1", "postIt", None, (100.0, 100.0, 200.0, 200.0));
+    let ideas = Page {
+        id: page_id("page-cd-0"),
+        name: "Ideas".to_owned(),
+        shapes: vec![note.clone()],
+        groups: Vec::new(),
+        background: None,
+        background_ref: None,
+    };
+    remote(
+        &mut e,
+        vec![PatchOp::PageCreate {
+            page: ideas,
+            index: 1,
+        }],
+        1,
+    );
+    assert_eq!(page_names(&e), ["Page 1", "Ideas"]);
+    assert_eq!(current(&e), "page-0");
+    assert_eq!(ids(&e), ["B"]);
+    let entered = switch(&mut e, "page-cd-0");
+    assert_eq!(ids(&e), ["postIt-cd-1"]);
+    assert!(entered.changed.contains(&note));
+}
+
+/// Page operations travel as patch operations › A remote rename, move and background change the page list
+#[test]
+fn page_operations_a_remote_rename_move_and_background_change_the_page_list() {
+    let mut e = paged_editor(
+        vec![shape("A", "base", None, (100.0, 100.0, 416.0, 400.0))],
+        vec![page("page-5", "Two", Vec::new())],
+        6,
+    );
+    rename_page(&mut e, "page-0", "One");
+    remote(
+        &mut e,
+        vec![
+            PatchOp::PageRename {
+                id: page_id("page-5"),
+                name: "Board".to_owned(),
+            },
+            PatchOp::PageMove {
+                id: page_id("page-5"),
+                index: 0,
+            },
+            PatchOp::PageBackground {
+                id: page_id("page-5"),
+                color: Some("#ffeecc".to_owned()),
+                slot: None,
+            },
+        ],
+        1,
+    );
+    assert_eq!(page_names(&e), ["Board", "One"]);
+    assert_eq!(current(&e), "page-0");
+    assert_eq!(ids(&e), ["A"]);
+    let entered = switch(&mut e, "page-5");
+    assert_eq!(entered.page, "page-5");
+    let info = entered
+        .pages
+        .iter()
+        .find(|p| p.id == "page-5")
+        .expect("the page");
+    assert_eq!(info.background.as_deref(), Some("#ffeecc"));
+}
+
+/// Page operations travel as patch operations › A remote deletion of the current page shows the previous one
+#[test]
+fn page_operations_a_remote_deletion_of_the_current_page_shows_the_previous_one() {
+    let mut e = three_pages();
+    switch(&mut e, "page-5");
+    let delta = remote(
+        &mut e,
+        vec![PatchOp::PageDelete {
+            id: page_id("page-5"),
+        }],
+        1,
+    );
+    assert_eq!(page_list(&e), ["page-0", "page-6"]);
+    assert_eq!(current(&e), "page-0");
+    assert_eq!(ids(&e), ["A"]);
+    assert_eq!(delta.page, "page-0");
+    assert!(delta.reset);
+    assert!(!e.can_undo());
+}
