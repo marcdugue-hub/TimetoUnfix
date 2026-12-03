@@ -363,3 +363,45 @@ fn marks_no_text_sizes_step_for_a_remote_setting_that_leaves_the_text_sizes() {
     assert_eq!(e.document().settings.text_sizes, former);
     assert!(e.document().settings.grid, "the grid stays on");
 }
+
+/// Moves the slide `id` to `index` of the sequence, as Move up and Move down do.
+fn reorder_slide(e: &mut Editor, id: &str, index: usize) {
+    e.handle(board_core::Input::ReorderSlide {
+        id: id.to_owned(),
+        index,
+        t: 0.0,
+    });
+}
+
+/// Undo skips a step another participant changed since › A reorder of the slides another participant changed since is skipped
+#[test]
+fn slides_a_reorder_of_the_slides_another_participant_changed_since_is_skipped() {
+    let mut e = editor(vec![
+        frame("A", 100.0, 100.0, "A"),
+        frame("B", 600.0, 100.0, "B"),
+        frame("C", 1100.0, 100.0, "C"),
+    ]);
+    seed(&mut e, "ab");
+    settle(&mut e);
+    reorder_slide(&mut e, "A", 1);
+    assert_eq!(seq(&e), ["B", "A", "C"]);
+    remote(&mut e, vec![slides(&["B", "C", "A"])], 1);
+    let undone = undo(&mut e);
+    assert_eq!(seq(&e), ["B", "C", "A"]);
+    assert!(undone.patch.is_none(), "{:?}", undone.patch);
+    assert!(!e.can_undo());
+}
+
+/// Undo keeps the order of the slides another participant changed › Undo of a frame creation overtaken by a remote reorder keeps the remote order
+#[test]
+fn slides_undo_of_a_frame_creation_overtaken_by_a_remote_reorder_keeps_the_remote_order() {
+    let mut e = two_frames();
+    create(&mut e, "frame", 300.0, 900.0);
+    let created = seq(&e)[2].clone();
+    remote(&mut e, vec![slides(&["B", "A", &created])], 1);
+    undo(&mut e);
+    assert_eq!(seq(&e), ["B", "A"]);
+    assert!(e.document().find(&ShapeId::new(&created)).is_none());
+    redo(&mut e);
+    assert_eq!(seq(&e), ["B", "A", created.as_str()]);
+}
