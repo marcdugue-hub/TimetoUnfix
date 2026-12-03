@@ -2,6 +2,7 @@ import { type Browser, expect, type Page, test } from '@playwright/test'
 import { createShape, dragShapeBy, make, pressEscape } from './helpers'
 import { linkOf } from './helpers/link'
 import { joinBoard, leave, placesOf, uniqueBoard } from './helpers/participants'
+import { chooseLanguage } from './helpers/properties'
 
 /** The banner an online page shows while its connection is lost. */
 function banner(page: Page) {
@@ -57,4 +58,14 @@ test('A lost connection makes the board read-only › A gesture while reconnecti
 	await second.waitForTimeout(500)
 	expect(await placesOf(first)).toEqual(before)
 	await leave([first, second])
+})
+
+test('The reconnection banner is named in both languages › The banner is named in French', async ({
+	browser,
+}, info) => {
+	const page = await joinBoard(browser, uniqueBoard(info.title), { link: true })
+	await chooseLanguage(page, 'fr')
+	await loseConnection(page)
+	await expect(banner(page)).toHaveText('Reconnexion…', { timeout: 1_000 })
+	await leave([page])
 })
