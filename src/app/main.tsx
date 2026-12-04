@@ -6,14 +6,27 @@ import { createRoot } from 'react-dom/client'
 import { electronHost } from '../host/electron'
 import { webHost } from '../host/web'
 import { BoardPage } from './BoardPage'
+import { readSession, startAddress } from './collab/auth'
+import { isDocumentsAddress } from './collab/documents'
+import { DocumentsPage } from './documents/DocumentsPage'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Missing #root')
 // The desktop shell's preload gives the page `window.ttufx`; any other page is a plain browser,
 // the test and dev bench.
 const host = window.ttufx ? electronHost() : webHost()
+const fetcher = (input: string, init?: RequestInit) => fetch(input, init)
+// The documents page of the online server (change `documents-page`, design D8).
+const documents = !window.ttufx && isDocumentsAddress(window.location)
 createRoot(root).render(
 	<StrictMode>
-		<BoardPage host={host} />
+		{documents ? (
+			<DocumentsPage
+				readSession={() => readSession(fetcher)}
+				startOf={(provider) => startAddress(provider, window.location)}
+			/>
+		) : (
+			<BoardPage host={host} />
+		)}
 	</StrictMode>,
 )

@@ -80,8 +80,8 @@ Scope (proposal, design Non-Goals): thumbnails and folders are deferred; do not 
 
 ## 14. The address and the sign-in
 
-- [ ] 14.1 Write the failing e2e test `Only a signed-in owner reaches the documents page › A visitor without a session is asked to sign in`. Run `npx playwright test e2e/documents-page.spec.ts --project=chromium`; expected failure: `/documents` shows the board editor, not the buttons "Sign in with Google" and "Sign in with Microsoft".
-- [ ] 14.2 Implement it: `src/app/main.tsx` chooses `DocumentsPage` when `isDocumentsAddress` is true (design D8); new `src/app/documents/DocumentsPage.tsx` showing `SignInScreen` without a session.
+- [x] 14.1 Write the failing e2e test `Only a signed-in owner reaches the documents page › A visitor without a session is asked to sign in`. Run `npx playwright test e2e/documents-page.spec.ts --project=chromium`; expected failure: `/documents` shows the board editor, not the buttons "Sign in with Google" and "Sign in with Microsoft".
+- [x] 14.2 Implement it: `src/app/main.tsx` chooses `DocumentsPage` when `isDocumentsAddress` is true (design D8); new `src/app/documents/DocumentsPage.tsx` showing `SignInScreen` without a session.
 
 ## 15. The banner and the list
 
