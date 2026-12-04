@@ -60,9 +60,12 @@ export function ownersSection(page: Page, name = 'Owners') {
 	return page.getByRole('dialog').getByRole('group', { name })
 }
 
-/** The texts of the owner rows of the owners section of `page`. */
+/**
+ * The names shown on the owner rows of the owners section of `page` (each row also holds its
+ * Remove button, whose text is not part of the name).
+ */
 export function ownerRows(page: Page, name = 'Owners') {
-	return ownersSection(page, name).getByRole('listitem')
+	return ownersSection(page, name).getByRole('listitem').getByTestId('owner-name')
 }
 
 /** Types `email` in the address field of the owners section of `page` and presses Add (English). */
