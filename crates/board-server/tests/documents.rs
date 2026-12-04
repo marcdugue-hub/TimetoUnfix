@@ -159,3 +159,72 @@ async fn only_a_signed_in_owner_reaches_the_documents_page_the_root_of_the_serve
     assert_eq!(page.status, 200);
     assert!(String::from_utf8_lossy(&page.body).contains("page"));
 }
+
+/// A database of schema version 4 (change `guest-links`) in `data_dir`, holding the board `name`
+/// stored before owner accounts (`owner = ''`, no list) whose document is titled `title`.
+fn version_4_database(data_dir: &str, name: &str, title: &str) {
+    std::fs::create_dir_all(data_dir).expect("the data directory");
+    let path = std::path::Path::new(data_dir).join("board-server.sqlite");
+    let conn = rusqlite::Connection::open(path).expect("the database");
+    conn.execute_batch(
+        "CREATE TABLE documents (
+           name TEXT PRIMARY KEY, seq INTEGER NOT NULL, seeds TEXT NOT NULL,
+           content BLOB NOT NULL, updated INTEGER NOT NULL, owner TEXT NOT NULL DEFAULT ''
+         );
+         CREATE TABLE media (
+           id TEXT PRIMARY KEY, mime TEXT NOT NULL, size INTEGER NOT NULL,
+           bytes BLOB NOT NULL, created INTEGER NOT NULL, unused_since INTEGER
+         );
+         CREATE TABLE document_media (
+           document TEXT NOT NULL, media TEXT NOT NULL, PRIMARY KEY (document, media)
+         );
+         CREATE TABLE meta (key TEXT PRIMARY KEY, value BLOB NOT NULL);
+         CREATE TABLE owners (
+           id INTEGER PRIMARY KEY, email_hash BLOB NOT NULL UNIQUE,
+           name TEXT NOT NULL, created INTEGER NOT NULL
+         );
+         CREATE TABLE identities (
+           provider TEXT NOT NULL, subject TEXT NOT NULL, owner_id INTEGER NOT NULL,
+           PRIMARY KEY (provider, subject)
+         );
+         CREATE TABLE sessions (
+           token_hash BLOB PRIMARY KEY, owner_id INTEGER NOT NULL,
+           csrf TEXT NOT NULL, expires INTEGER NOT NULL
+         );
+         CREATE TABLE document_owners (
+           document TEXT NOT NULL, owner_id INTEGER NOT NULL, rank INTEGER NOT NULL,
+           PRIMARY KEY (document, owner_id)
+         );
+         CREATE TABLE links (
+           document TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('guest', 'reader')),
+           token TEXT NOT NULL UNIQUE, pages TEXT NOT NULL, PRIMARY KEY (document, kind)
+         );
+         INSERT INTO meta (key, value) VALUES ('email_salt', x'0102030405060708');
+         PRAGMA user_version=4;",
+    )
+    .expect("the schema of version 4");
+    let mut doc = board_model::Document::default();
+    doc.meta.title = Some(title.to_owned());
+    let folded = board_model::patch::fold(doc);
+    let json = serde_json::to_vec(&folded).expect("JSON");
+    let content = zstd::encode_all(json.as_slice(), 3).expect("compressed");
+    conn.execute(
+        "INSERT INTO documents (name, seq, seeds, content, updated) VALUES (?1, 1, '[]', ?2, 0)",
+        rusqlite::params![name, content],
+    )
+    .expect("the old board");
+}
+
+/// The documents page lists the owner's boards and the boards shared with it › A board stored before the title column keeps its title
+#[tokio::test]
+async fn the_documents_page_lists_the_owners_boards_and_the_boards_shared_with_it_a_board_stored_before_the_title_column_keeps_its_title()
+ {
+    let fake = board_oidc_fake::start().await.expect("the fake provider");
+    let config = common::auth::config_signed_in(&fake, &[A]);
+    version_4_database(&config.data_dir, "a", "Plan");
+    let addr = start(config.clone()).await;
+    let admin = Owner::sign_in(addr, &fake, &config, A).await;
+    let list = documents(&admin).await;
+    assert_eq!(names(&list, "mine"), vec!["a"], "{list}");
+    assert_eq!(entry(&list, "mine", "a")["title"], "Plan", "{list}");
+}
