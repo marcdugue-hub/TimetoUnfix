@@ -10,8 +10,8 @@ Scope (proposal, design Non-Goals): thumbnails and folders are deferred; do not 
 
 ## 1. Configuration
 
-- [ ] 1.1 Write the failing test `Configuration › trash_seconds and max_title_chars have defaults and are read` in `crates/board-server/tests/config.rs` (default 2 592 000 and 200; a file setting both is read). The test commit adds the two fields to `Config` with the value 0 as default, so that the configuration of later tests is accepted. Run `cargo test -p board-server --test config`; expected failure: the defaults read 0, not 2 592 000 and 200.
-- [ ] 1.2 Implement it: the defaults of design D2 and D7, and their lines in `EXAMPLE` with a comment.
+- [x] 1.1 Write the failing test `Configuration › trash_seconds and max_title_chars have defaults and are read` in `crates/board-server/tests/config.rs` (default 2 592 000 and 200; a file setting both is read). The test commit adds the two fields to `Config` with the value 0 as default, so that the configuration of later tests is accepted. Run `cargo test -p board-server --test config`; expected failure: the defaults read 0, not 2 592 000 and 200.
+- [x] 1.2 Implement it: the defaults of design D2 and D7, and their lines in `EXAMPLE` with a comment.
 
 ## 2. The list and the protection of the list
 

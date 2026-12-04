@@ -87,8 +87,8 @@ impl Default for Config {
             owner_quota_bytes: 1_000_000_000,
             media_gc_seconds: 3600,
             media_grace_seconds: 86_400,
-            trash_seconds: 0,
-            max_title_chars: 0,
+            trash_seconds: 2_592_000,
+            max_title_chars: 200,
         }
     }
 }
