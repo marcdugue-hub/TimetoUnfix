@@ -217,9 +217,12 @@ pub(crate) async fn rename(
         let store = Arc::clone(&hub.store);
         let (key, t) = (name.clone(), title.clone());
         let written = tokio::task::spawn_blocking(move || -> std::io::Result<()> {
-            let Some(mut stored) = store.load(&key)? else {
-                return Ok(());
-            };
+            // A board joined and never written is stored empty with its title.
+            let mut stored = store.load(&key)?.unwrap_or_else(|| crate::store::Stored {
+                seq: 0,
+                seeds: Vec::new(),
+                doc: board_model::patch::fold(board_model::Document::default()),
+            });
             let patch = retitled(&stored.doc, &t, stored.seq);
             board_model::patch::apply(&mut stored.doc, &patch);
             stored.seq += 1;
