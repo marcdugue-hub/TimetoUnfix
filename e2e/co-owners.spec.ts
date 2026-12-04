@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { make, pressEscape, redo, undo } from './helpers'
 import { type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
 import {
 	ADA,
@@ -8,10 +9,11 @@ import {
 	openShare,
 	ownerRows,
 	ownersSection,
+	readOwners,
 	removeOwner,
 	signedInOn,
 } from './helpers/owners'
-import { uniqueBoard } from './helpers/participants'
+import { placesOf, uniqueBoard } from './helpers/participants'
 
 /**
  * The owners of a board (change `co-owners`, spec `sharing`): the fake provider and a server of
@@ -108,5 +110,26 @@ test.describe('The Share dialog lists the owners', () => {
 		await expect(again.page.getByTestId('board')).toBeVisible()
 		await again.page.context().close()
 		await other.page.context().close()
+	})
+})
+
+test.describe('Managing owners is not an undo step', () => {
+	test('Undo after adding an owner undoes the gesture before', async ({ browser }) => {
+		const board = uniqueBoard('owners undo')
+		const { page } = await signedInOn(browser, server, board, ADA)
+		const id = await make(page, 'postIt', { x: 400, y: 300 })
+		await pressEscape(page)
+		await openShare(page)
+		await addOwner(page, NEWCOMERS[3] ?? '')
+		await expect(ownerRows(page)).toHaveText(['Ada (you)', 'Not signed in yet'])
+		await page.keyboard.press('Escape')
+		await expect(page.getByRole('dialog', { name: 'Share' })).toBeHidden()
+		await undo(page)
+		await expect.poll(async () => (await placesOf(page)).map((s) => s.id)).toEqual([])
+		expect(await readOwners(page, board)).toEqual(['Ada', null])
+		await redo(page)
+		await expect.poll(async () => (await placesOf(page)).map((s) => s.id)).toEqual([id])
+		expect(await readOwners(page, board)).toEqual(['Ada', null])
+		await page.context().close()
 	})
 })
