@@ -655,3 +655,14 @@ async fn the_trash_keeps_a_board_for_a_configured_time_the_server_deletes_foreve
     tokio::time::sleep(std::time::Duration::from_secs(3)).await;
     assert_eq!(rows_of(&config, "a"), vec![0, 0, 0, 0]);
 }
+
+/// The trash keeps a board for a configured time › The server empties the trash after its time
+#[tokio::test]
+async fn the_trash_keeps_a_board_for_a_configured_time_the_server_empties_the_trash_after_its_time()
+{
+    let (config, a, _b) = a_with_b_and("trash_seconds = 1\nmedia_gc_seconds = 1").await;
+    assert_eq!(delete(&a, "a").await.status, 204);
+    assert_eq!(stored_documents(&config.data_dir, "a"), 1);
+    tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+    assert_eq!(stored_documents(&config.data_dir, "a"), 0);
+}
