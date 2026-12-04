@@ -459,7 +459,13 @@ async fn an_owner_duplicates_a_board_the_server_duplicates_a_board_for_the_calle
     let (_copy, welcome) = a.join(&name).await;
     assert_eq!(welcome["role"], "owner", "{welcome}");
     let doc = document_of(&welcome);
-    let ids: Vec<String> = doc.pages[0].shapes.iter().map(|s| s.id.0.clone()).collect();
+    // The welcome holds the document unfolded: the shapes of a single page at its top.
+    let ids: Vec<String> = doc
+        .shapes
+        .iter()
+        .chain(doc.pages.iter().flat_map(|p| p.shapes.iter()))
+        .map(|s| s.id.0.clone())
+        .collect();
     assert_eq!(ids, vec!["n1", "i1"], "{welcome}");
     assert_eq!(welcome["title"], "Copy of Target", "{welcome}");
     assert_eq!(
