@@ -6,6 +6,7 @@ mod config;
 mod links;
 mod log;
 mod media;
+mod owners;
 mod protocol;
 mod rights;
 mod room;
@@ -121,6 +122,7 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
             "/board/{name}/links/{kind}/new",
             axum::routing::post(links::regenerate),
         )
+        .route("/board/{name}/owners", get(owners::read).post(owners::add))
         .route("/auth/session", get(session::info))
         .route("/auth/name", axum::routing::post(session::rename))
         .route("/auth/sign-out", axum::routing::post(session::sign_out))

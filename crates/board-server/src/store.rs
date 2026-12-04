@@ -29,6 +29,16 @@ pub(crate) struct Link {
     pub(crate) pages: Vec<String>,
 }
 
+/// An owner in the list of a document (change `co-owners`, design D3).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ListedOwner {
+    pub(crate) id: i64,
+    /// Empty for an account that never signed in.
+    pub(crate) name: String,
+    /// The account the document's images count against (design D4).
+    pub(crate) creator: bool,
+}
+
 /// The database, one connection used from blocking tasks.
 pub(crate) struct Store {
     conn: Mutex<Connection>,
@@ -329,6 +339,77 @@ impl Store {
             }
             _ => false,
         })
+    }
+
+    /// The owners of `document` in the order of its list (change `co-owners`, design D3).
+    pub(crate) fn owners(&self, document: &str) -> std::io::Result<Vec<ListedOwner>> {
+        let conn = self.conn.lock().map_err(failed)?;
+        let stored: Option<String> = conn
+            .query_row(
+                "SELECT owner FROM documents WHERE name = ?1",
+                params![document],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(failed)?;
+        let creator: Option<i64> = stored.and_then(|o| o.parse().ok());
+        let mut statement = conn
+            .prepare(
+                "SELECT o.id, o.name, d.rank FROM document_owners d
+                 JOIN owners o ON o.id = d.owner_id
+                 WHERE d.document = ?1 ORDER BY d.rank",
+            )
+            .map_err(failed)?;
+        statement
+            .query_map(params![document], |row| {
+                let (id, name, rank): (i64, String, i64) = (row.get(0)?, row.get(1)?, row.get(2)?);
+                Ok(ListedOwner {
+                    id,
+                    name,
+                    creator: creator.map_or(rank == 0, |c| c == id),
+                })
+            })
+            .map_err(failed)?
+            .collect::<Result<_, _>>()
+            .map_err(failed)
+    }
+
+    /// Adds the account of the address hash `email_hash` to the list of `document` (change
+    /// `co-owners`, design D1), the account created without a name when the address never signed
+    /// in; once only. False, changing nothing, when `caller` is not in the list.
+    pub(crate) fn add_owner(
+        &self,
+        document: &str,
+        caller: i64,
+        email_hash: &[u8],
+    ) -> std::io::Result<bool> {
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        let listed: bool = tx
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM document_owners WHERE document = ?1 AND owner_id = ?2)",
+                params![document, caller],
+                |row| row.get(0),
+            )
+            .map_err(failed)?;
+        if !listed {
+            return Ok(false);
+        }
+        tx.execute(
+            "INSERT OR IGNORE INTO owners (email_hash, name, created) VALUES (?1, '', ?2)",
+            params![email_hash, now_millis()],
+        )
+        .map_err(failed)?;
+        tx.execute(
+            "INSERT OR IGNORE INTO document_owners (document, owner_id, rank)
+             SELECT ?1, o.id, (SELECT COALESCE(MAX(rank), -1) + 1 FROM document_owners
+                               WHERE document = ?1)
+             FROM owners o WHERE o.email_hash = ?2",
+            params![document, email_hash],
+        )
+        .map_err(failed)?;
+        tx.commit().map_err(failed)?;
+        Ok(true)
     }
 
     /// The links of `document` (at most two, design D1).

@@ -53,7 +53,7 @@ pub fn operator_link(config: &crate::Config, board: &str, kind: &str) -> std::io
 pub(crate) const KINDS: [&str; 2] = ["guest", "reader"];
 
 /// A JSON answer that no cache keeps (design D1).
-fn answer(status: StatusCode, body: Value) -> Response {
+pub(crate) fn answer(status: StatusCode, body: Value) -> Response {
     let mut response = (
         status,
         [(header::CONTENT_TYPE, "application/json")],
@@ -82,16 +82,19 @@ pub(crate) fn link_json(link: &Link) -> Value {
     json!({ "token": link.token, "pages": link.pages })
 }
 
-/// True when the request comes from a signed-in owner of `board` (design D2): its session, the
-/// `X-CSRF-Token` of that session, and the server's `Origin` (required when `origin_required`,
-/// else checked only when one is sent).
-async fn owner_request(hub: &Hub, headers: &HeaderMap, board: &str, origin_required: bool) -> bool {
-    let Some((_, session)) = session::with_csrf(hub, headers).await else {
-        return false;
-    };
+/// The account id of the signed-in owner of `board` the request comes from (design D2): its
+/// session, the `X-CSRF-Token` of that session, and the server's `Origin` (required when
+/// `origin_required`, else checked only when one is sent); `None` otherwise.
+pub(crate) async fn owner_request(
+    hub: &Hub,
+    headers: &HeaderMap,
+    board: &str,
+    origin_required: bool,
+) -> Option<i64> {
+    let (_, session) = session::with_csrf(hub, headers).await?;
     let sent = headers.contains_key(header::ORIGIN);
     if (origin_required || sent) && !session::same_origin(hub, headers) {
-        return false;
+        return None;
     }
     let store = Arc::clone(&hub.store);
     let (board, owner) = (board.to_owned(), session.owner);
@@ -100,6 +103,7 @@ async fn owner_request(hub: &Hub, headers: &HeaderMap, board: &str, origin_requi
         tokio::task::spawn_blocking(move || store.is_owner(&board, owner, admin.as_deref())).await,
         Ok(Ok(true))
     )
+    .then_some(owner)
 }
 
 /// The ids of the pages the document `board` holds now: the room's when it is loaded, else the
@@ -136,7 +140,7 @@ pub(crate) async fn read(
     Path(name): Path<String>,
     headers: HeaderMap,
 ) -> Response {
-    if !owner_request(&hub, &headers, &name, false).await {
+    if owner_request(&hub, &headers, &name, false).await.is_none() {
         return forbidden();
     }
     let store = Arc::clone(&hub.store);
@@ -165,7 +169,7 @@ pub(crate) async fn set(
     if !KINDS.contains(&kind.as_str()) {
         return StatusCode::NOT_FOUND.into_response();
     }
-    if !owner_request(&hub, &headers, &name, true).await {
+    if owner_request(&hub, &headers, &name, true).await.is_none() {
         return forbidden();
     }
     let pages: Option<Vec<String>> = serde_json::from_slice::<Value>(&body)
@@ -202,7 +206,7 @@ pub(crate) async fn regenerate(
     if !KINDS.contains(&kind.as_str()) {
         return StatusCode::NOT_FOUND.into_response();
     }
-    if !owner_request(&hub, &headers, &name, true).await {
+    if owner_request(&hub, &headers, &name, true).await.is_none() {
         return forbidden();
     }
     let store = Arc::clone(&hub.store);
