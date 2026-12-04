@@ -11,7 +11,7 @@ use axum::response::Response;
 use serde_json::{Value, json};
 
 use crate::Hub;
-use crate::links::{answer, owner_request};
+use crate::session::{answer, owner_request};
 use crate::store::ListedOwner;
 
 fn forbidden() -> Response {
