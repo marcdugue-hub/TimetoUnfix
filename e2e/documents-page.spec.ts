@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { make } from './helpers'
+import { make, redo, undo } from './helpers'
 import {
 	boardPage,
 	type Fake,
@@ -22,7 +22,7 @@ import { lastCopy, recordCopies, shareDialog } from './helpers/links'
 import { ADA, ownersSection, type TestOwner } from './helpers/owners'
 import { createPage, pageAt, pageNames, renamePage } from './helpers/pages'
 import { uniqueBoard } from './helpers/participants'
-import { propertiesButton, propertiesTitle } from './helpers/properties'
+import { propertiesButton, propertiesCancel, propertiesTitle } from './helpers/properties'
 
 /** Whitelisted owners, one or two per test, so that each test sees only its own boards. */
 const OWNERS: readonly string[] = Array.from(
@@ -292,6 +292,39 @@ test.describe('An online board leads back to the documents page', () => {
 		await page.getByRole('link', { name: 'My boards' }).click()
 		await expect(page).toHaveURL(/\/documents$/)
 		await expect(titles(page, 'My boards')).toHaveText(['Plan'])
+		await page.context().close()
+	})
+})
+
+test.describe('Managing documents is not an undo step', () => {
+	test('Undo after a rename undoes the gesture before', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(16))
+		const name = await boardTitled(page, 'Plan')
+		await page.goto(boardPage(server, name))
+		await page.waitForFunction(() => window.__e2e?.ready === true)
+		await make(page, 'postIt', { x: 300, y: 300 })
+		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(1)
+		const list = await page.context().newPage()
+		await list.goto(documentsPage(server))
+		await row(list, 'My boards', 'Plan').getByRole('button', { name: 'Rename' }).click()
+		const field = section(list, 'My boards').getByRole('textbox')
+		await field.fill('Target')
+		await field.press('Enter')
+		await expect(titles(list, 'My boards')).toHaveText(['Target'])
+		const title = async () => {
+			await propertiesButton(page).click()
+			const value = await propertiesTitle(page).inputValue()
+			await propertiesCancel(page).click()
+			return value
+		}
+		await expect.poll(title).toBe('Target')
+		await page.bringToFront()
+		await undo(page)
+		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(0)
+		expect(await title()).toBe('Target')
+		await redo(page)
+		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(1)
+		expect(await title()).toBe('Target')
 		await page.context().close()
 	})
 })
