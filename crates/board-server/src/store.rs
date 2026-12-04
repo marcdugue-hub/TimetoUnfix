@@ -872,6 +872,70 @@ impl Store {
     }
 }
 
+/// The images linked to a document whose account is `?1` (its creator, first of its owner list,
+/// else its stored owner; `''` is the admin's).
+const OWNED: &str = "SELECT dm.media FROM document_media dm
+     WHERE COALESCE(
+       (SELECT CAST(o.owner_id AS TEXT) FROM document_owners o
+        WHERE o.document = dm.document AND o.rank = 0),
+       (SELECT d.owner FROM documents d WHERE d.name = dm.document), '') = ?1";
+
+/// `quota-exceeded` when the images of `source` not yet counted against `caller` would take its
+/// usage beyond its quota (`quota_of` its address hash), read in `tx` (design D5).
+fn copy_fits(
+    tx: &rusqlite::Transaction,
+    source: &str,
+    caller: i64,
+    quota_of: impl Fn(&[u8]) -> u64,
+) -> std::io::Result<Result<(), &'static str>> {
+    let account = caller.to_string();
+    let hash: Vec<u8> = tx
+        .query_row(
+            "SELECT email_hash FROM owners WHERE id = ?1",
+            params![caller],
+            |row| row.get(0),
+        )
+        .map_err(failed)?;
+    let usage: i64 = tx
+        .query_row(
+            &format!("SELECT COALESCE(SUM(size), 0) FROM media WHERE id IN ({OWNED})"),
+            params![account],
+            |row| row.get(0),
+        )
+        .map_err(failed)?;
+    let added: i64 = tx
+        .query_row(
+            &format!(
+                "SELECT COALESCE(SUM(size), 0) FROM media WHERE id IN
+                   (SELECT media FROM document_media WHERE document = ?2)
+                 AND id NOT IN ({OWNED})"
+            ),
+            params![account, source],
+            |row| row.get(0),
+        )
+        .map_err(failed)?;
+    let after = u64::try_from(usage + added).unwrap_or_default();
+    Ok(if after > quota_of(&hash) {
+        Err("quota-exceeded")
+    } else {
+        Ok(())
+    })
+}
+
+impl Store {
+    /// Checks that a copy of `source` fits the quota of `caller` (design D5).
+    pub(crate) fn duplicate_board(
+        &self,
+        source: &str,
+        caller: i64,
+        quota_of: impl Fn(&[u8]) -> u64,
+    ) -> std::io::Result<Result<(), &'static str>> {
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        copy_fits(&tx, source, caller, quota_of)
+    }
+}
+
 /// What an accepted upload did: whether the bytes were new on the server, and the usage of the
 /// owner it counts against after it (design D6).
 pub(crate) struct Put {

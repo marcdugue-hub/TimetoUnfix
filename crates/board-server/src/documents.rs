@@ -228,3 +228,39 @@ pub(crate) async fn rename(
     crate::log::info("board-renamed", json!({ "board": name }));
     answer(StatusCode::OK, json!({ "title": title }))
 }
+
+/// `POST /board/{name}/duplicate` (design D5): a copy of the board whose only owner is the caller,
+/// within its quota.
+pub(crate) async fn duplicate(
+    State(hub): State<Arc<Hub>>,
+    Path(name): Path<String>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    let Some(caller) = owner_request(&hub, &headers, &name, true).await else {
+        return forbidden();
+    };
+    let Some(_title) = title_of(&hub, &body) else {
+        return bad_title();
+    };
+    let store = Arc::clone(&hub.store);
+    let shared = Arc::clone(&hub);
+    let source = name.clone();
+    let checked = tokio::task::spawn_blocking(move || {
+        store.duplicate_board(&source, caller, |hash| {
+            shared
+                .whitelist
+                .quota(&shared.config, hash)
+                .unwrap_or(shared.config.owner_quota_bytes)
+        })
+    })
+    .await;
+    match checked {
+        Ok(Ok(Ok(()))) => answer(
+            StatusCode::NOT_IMPLEMENTED,
+            json!({ "code": "not-implemented" }),
+        ),
+        Ok(Ok(Err(code))) => answer(StatusCode::BAD_REQUEST, json!({ "code": code })),
+        _ => unavailable(),
+    }
+}
