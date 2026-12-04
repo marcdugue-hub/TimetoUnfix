@@ -57,8 +57,8 @@ Two parts: **Part A, the server (sections 1 to 8)** ends on the stop point 8.3, 
 
 ## 8. The page's calls of the links, and the stop point of Part A
 
-- [ ] 8.1 Write the failing Vitest tests of `readLinks`, `setLink` and `newLink` in `src/app/collab/links.test.ts` (a fake `fetch`: the method, the address `/board/<name>/links…`, the `X-CSRF-Token` header, `credentials: 'same-origin'`, the answer read; a refused answer gives `null`), with the test commit adding `links.ts` whose functions return `null` without calling `fetch`. Run `npm run test:unit -- src/app/collab/links.test.ts`; expected failure: the fake `fetch` is never called. In the same commit, the two rules of `src/layering.test.ts` (design D11: "names `/links` in `src/app/collab/` only", "keeps the share screens from the network"); they pass at once on the current tree (say so in the Red line: guards).
-- [ ] 8.2 Implement it: `src/app/collab/links.ts` (design D2, D7).
+- [x] 8.1 Write the failing Vitest tests of `readLinks`, `setLink` and `newLink` in `src/app/collab/links.test.ts` (a fake `fetch`: the method, the address `/board/<name>/links…`, the `X-CSRF-Token` header, `credentials: 'same-origin'`, the answer read; a refused answer gives `null`), with the test commit adding `links.ts` whose functions return `null` without calling `fetch`. Run `npm run test:unit -- src/app/collab/links.test.ts`; expected failure: the fake `fetch` is never called. In the same commit, the two rules of `src/layering.test.ts` (design D11: "names `/links` in `src/app/collab/` only", "keeps the share screens from the network"); they pass at once on the current tree (say so in the Red line: guards).
+- [x] 8.2 Implement it: `src/app/collab/links.ts` (design D2, D7).
 - [ ] 8.3 Stop point of Part A (no code): run `npm run lint:rust`, `npm run test:core`, `npm run test:unit`, and `npx playwright test e2e/live-sync.spec.ts e2e/online-client.spec.ts e2e/online-images.spec.ts e2e/owner-auth.spec.ts --project=chromium`; all green. Tick sections 1 to 8 in this file (`docs:` commit) and report the stop.
 
 # Part B: the page
