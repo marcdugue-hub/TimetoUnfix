@@ -72,9 +72,9 @@ Scope (proposal, design Non-Goals): thumbnails and folders are deferred; do not 
 
 ## 13. Stop point of Part A
 
-- [ ] 13.1 Check that no route of design D2 answers 501 (`grep -n 501 crates/board-server/src/documents.rs` finds nothing).
-- [ ] 13.2 Run `npm run lint:rust`, `npm run test:core`, `npm run test:unit`, and `npx playwright test e2e/owner-auth.spec.ts e2e/guest-links.spec.ts e2e/co-owners.spec.ts --project=chromium`; all green.
-- [ ] 13.3 Stop point (no code): tick sections 1 to 13 (`docs:` commit). An apply that ends its window here leaves a coherent, tested server; Part B starts in the next window.
+- [x] 13.1 Check that no route of design D2 answers 501 (`grep -n 501 crates/board-server/src/documents.rs` finds nothing).
+- [x] 13.2 Run `npm run lint:rust`, `npm run test:core`, `npm run test:unit`, and `npx playwright test e2e/owner-auth.spec.ts e2e/guest-links.spec.ts e2e/co-owners.spec.ts --project=chromium`; all green.
+- [x] 13.3 Stop point (no code): tick sections 1 to 13 (`docs:` commit). An apply that ends its window here leaves a coherent, tested server; Part B starts in the next window.
 
 # Part B: the page
 
