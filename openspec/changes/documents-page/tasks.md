@@ -140,5 +140,5 @@ Scope (proposal, design Non-Goals): thumbnails and folders are deferred; do not 
 
 ## 24. Documentation and gate
 
-- [ ] 24.1 Write the decision record `docs/decisions/0114-documents-page.md` (design D1 to D12, the deferred thumbnails and folders with their reasons, the owner points: sign-in heading reused, images of the trash still counted, the copy's title made by the page) and its row in `docs/decisions/README.md`; a line in the deployment notes for `trash_seconds`.
+- [x] 24.1 Write the decision record `docs/decisions/0114-documents-page.md` (design D1 to D12, the deferred thumbnails and folders with their reasons, the owner points: sign-in heading reused, images of the trash still counted, the copy's title made by the page) and its row in `docs/decisions/README.md`; a line in the deployment notes for `trash_seconds`.
 - [ ] 24.2 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, and the full `npm run test:e2e`; all green. Tick every task (`docs:` commit).
