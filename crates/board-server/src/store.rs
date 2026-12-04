@@ -187,7 +187,16 @@ impl Store {
             .optional()
             .map_err(failed)?;
         let owner = match known {
-            Some(owner) => owner,
+            Some(owner) => {
+                // An account added to a list before its first sign-in takes the provider's name
+                // now (change `co-owners`, design D1).
+                tx.execute(
+                    "UPDATE owners SET name = ?2 WHERE id = ?1 AND name = ''",
+                    params![owner, name],
+                )
+                .map_err(failed)?;
+                owner
+            }
             None => {
                 tx.execute(
                     "INSERT INTO owners (email_hash, name, created) VALUES (?1, ?2, ?3)",

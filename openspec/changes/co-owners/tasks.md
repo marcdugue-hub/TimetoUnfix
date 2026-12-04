@@ -16,8 +16,8 @@ Test level (design D7): a scenario whose THEN is about the server is tested by `
 
 ## 2. The name of an added owner
 
-- [ ] 2.1 Write the failing test `A board has a list of owners › An owner added before its first sign-in takes the provider's name` in `crates/board-server/tests/owners.rs` (A adds B before B signs in; B signs in through the fake provider as "Bea Example"; `session_of` for B's cookie and A's `read_owners`). Run `cargo test -p board-server --test owners`; expected failure: the session's name and the list's name stay empty (`""` or `null`), not "Bea Example".
-- [ ] 2.2 Implement it: `owner_signed_in` sets the name of an account whose name is empty.
+- [x] 2.1 Write the failing test `A board has a list of owners › An owner added before its first sign-in takes the provider's name` in `crates/board-server/tests/owners.rs` (A adds B before B signs in; B signs in through the fake provider as "Bea Example"; `session_of` for B's cookie and A's `read_owners`). Run `cargo test -p board-server --test owners`; expected failure: the session's name and the list's name stay empty (`""` or `null`), not "Bea Example".
+- [x] 2.2 Implement it: `owner_signed_in` sets the name of an account whose name is empty.
 
 ## 3. Removing owners
 
