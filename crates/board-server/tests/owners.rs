@@ -3,7 +3,9 @@
 
 mod common;
 
-use common::auth::{count, data_files, holds, signed_in_text};
+use common::auth::{
+    config_signed_in, count, data_files, holds, signed_in_text, version_2_database,
+};
 use common::links::{Owner, add_owner, signed_in};
 use common::process::Process;
 use common::*;
@@ -169,4 +171,30 @@ async fn an_owner_adds_a_co_owner_by_e_mail_the_address_of_a_co_owner_is_neither
             "a log line holds an address: {line}"
         );
     }
+}
+
+/// An owner adds a co-owner by e-mail › A board made before sign-in keeps the admin
+#[tokio::test]
+async fn an_owner_adds_a_co_owner_by_e_mail_a_board_made_before_sign_in_keeps_the_admin() {
+    let fake = board_oidc_fake::start().await.expect("the fake provider");
+    let config = config_signed_in(&fake, &[A, B]);
+    version_2_database(&config.data_dir, "old");
+    let addr = start(config.clone()).await;
+    let a = Owner::sign_in(addr, &fake, &config, A).await;
+    let answer = a.add_owner("old", B).await;
+    assert_eq!(
+        answer.status,
+        200,
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
+    let owners = owners_of(&answer);
+    assert_eq!(owners.len(), 2, "{owners:?}");
+    assert_eq!(owners[0]["you"], true, "A first: {owners:?}");
+    assert_eq!(owners[1]["you"], false, "B second: {owners:?}");
+    let (_a, welcome) = a.join("old").await;
+    assert_eq!(welcome["role"], "owner", "{welcome}");
+    let b = Owner::sign_in(addr, &fake, &config, B).await;
+    let (_b, welcome) = b.join("old").await;
+    assert_eq!(welcome["role"], "owner", "{welcome}");
 }
