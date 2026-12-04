@@ -63,12 +63,14 @@ function patchAssets(patch: Patch): string[] {
  * The online board address the page was opened with, or `null`: a page without one stays local
  * and opens no connection (spec `live-sync`). `?board=` holds a WebSocket address or a bare board
  * name, resolved on the host of the page; the `role` and `pages` of the page's address are passed
- * along (change `sync-server`, design D6, D10).
+ * along (change `sync-server`, design D6, D10), which a server trusts only for tests and local
+ * development. The token of a guest or reader link (`guest=` or `reader=`) is passed as `link`,
+ * with the guest's `name` (change `guest-links`, design D3).
  */
 export function onlineAddress(
 	search: string,
 	page: { protocol: string; host: string } = window.location,
-	_name?: string,
+	name?: string,
 ): string | null {
 	const params = new URLSearchParams(search)
 	const board = params.get('board')
@@ -81,6 +83,11 @@ export function onlineAddress(
 		const value = params.get(name)
 		if (value !== null) passed.set(name, value)
 	}
+	const token = params.get('guest') ?? params.get('reader')
+	if (token !== null) {
+		passed.set('link', token)
+		if (name !== undefined) passed.set('name', name)
+	}
 	const query = passed.toString()
 	return query ? `${base}${base.includes('?') ? '&' : '?'}${query}` : base
 }
@@ -89,13 +96,24 @@ export function onlineAddress(
  * Where the page stands with its board (change `online-client`, design D1): the two refusals of an
  * owner join end the connection for good (change `owner-auth`, design D8).
  */
-export type OnlineState = 'connecting' | 'joined' | 'reconnecting' | OwnerRefusal
+export type OnlineState = 'connecting' | 'joined' | 'reconnecting' | OwnerRefusal | LinkRefusal
 
 /** The refusals of an owner join, which end the connection without reconnecting. */
 export type OwnerRefusal = 'sign-in-required' | 'not-owner'
 
 function isOwnerRefusal(code: string): code is OwnerRefusal {
 	return code === 'sign-in-required' || code === 'not-owner'
+}
+
+/**
+ * The refusals of a join by a link (change `guest-links`, design D7): a link that does not work,
+ * was regenerated, or shares no page any more; they end the connection without reconnecting.
+ */
+export type LinkRefusal = 'link-invalid' | 'link-revoked' | 'no-shared-page'
+
+/** True when `state` is a refusal of a join by a link. */
+export function isLinkRefusal(state: string): state is LinkRefusal {
+	return state === 'link-invalid' || state === 'link-revoked' || state === 'no-shared-page'
 }
 
 /**
@@ -270,8 +288,9 @@ export class OnlineClient {
 
 	private receive(text: string): void {
 		const message = JSON.parse(text) as ServerMessage
-		if (message.t === 'error' && isOwnerRefusal(message.code)) {
-			// The owner must sign in, or the board is another owner's: no reconnection.
+		if (message.t === 'error' && (isOwnerRefusal(message.code) || isLinkRefusal(message.code))) {
+			// The owner must sign in, the board is another owner's, or the link does not work: no
+			// reconnection.
 			this.ended = true
 			this.current = message.code
 			this.link?.close()
@@ -308,8 +327,10 @@ export class OnlineClient {
 					this.gateway.switchPage(page)
 				}
 				if (camera) this.gateway.setCamera(camera)
-				this.gateway.setReadOnly(false)
 			}
+			// A reader's board stays read-only, without the banner of a lost link (design D7).
+			if (message.role === 'reader') this.gateway.setReadOnly(true)
+			else if (back) this.gateway.setReadOnly(false)
 		} finally {
 			this.applying = false
 		}

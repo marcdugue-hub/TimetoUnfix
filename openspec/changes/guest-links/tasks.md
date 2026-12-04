@@ -65,8 +65,8 @@ Two parts: **Part A, the server (sections 1 to 8)** ends on the stop point 8.3, 
 
 ## 9. The client: link, name and refusals
 
-- [ ] 9.1 Write the failing Vitest tests of `onlineAddress` (`guest=<t>` and `reader=<t>` become `link=<t>`, the name passed as `name`, `role` and `pages` still passed for the tests under trust) and of the client (the errors `link-invalid`, `link-revoked`, `no-shared-page` end the connection with no retry; a welcome with role `reader` calls `setReadOnly(true)` and a reconnection keeps it) in `src/app/collab/client.test.ts`, and of `rememberedName` / `rememberName` (a throwing storage gives `''`) in `src/app/collab/guestName.test.ts` (the test commit adds `guestName.ts` with stubs returning `''` and doing nothing). Run `npm run test:unit -- src/app/collab`; expected failure: the address holds no `link`, the client schedules a retry, `setReadOnly` is not called, the remembered name is `''`.
-- [ ] 9.2 Implement it: `client.ts` (`onlineAddress`, `OnlineState` with the link refusals, the reader's read-only state, design D7), `guestName.ts`.
+- [x] 9.1 Write the failing Vitest tests of `onlineAddress` (`guest=<t>` and `reader=<t>` become `link=<t>`, the name passed as `name`, `role` and `pages` still passed for the tests under trust) and of the client (the errors `link-invalid`, `link-revoked`, `no-shared-page` end the connection with no retry; a welcome with role `reader` calls `setReadOnly(true)` and a reconnection keeps it) in `src/app/collab/client.test.ts`, and of `rememberedName` / `rememberName` (a throwing storage gives `''`) in `src/app/collab/guestName.test.ts` (the test commit adds `guestName.ts` with stubs returning `''` and doing nothing). Run `npm run test:unit -- src/app/collab`; expected failure: the address holds no `link`, the client schedules a retry, `setReadOnly` is not called, the remembered name is `''`.
+- [x] 9.2 Implement it: `client.ts` (`onlineAddress`, `OnlineState` with the link refusals, the reader's read-only state, design D7), `guestName.ts`.
 
 ## 10. The name screen, the link screen and the reader
 
