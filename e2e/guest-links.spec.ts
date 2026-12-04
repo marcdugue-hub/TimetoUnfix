@@ -80,3 +80,25 @@ test.describe('A guest gives a name before joining', () => {
 		await owner.context().close()
 	})
 })
+
+/** The screen of a link that does not work, in English. */
+const LINK_GONE = 'This link no longer works. Ask the owner of the board for a new one.'
+
+/** A token no link of the server holds. */
+const INVENTED = 'Kle_q0rmuCQ5Ofo0rFdqEJwGbwSR0Wbsjg1ztn3vjhE'
+
+test.describe('A link that does not work is explained', () => {
+	test('An unknown link is explained', async ({ browser }) => {
+		const board = uniqueBoard('unknown link')
+		const { page, sockets } = await openLink(
+			browser,
+			linkAddress(server, board, 'reader', INVENTED),
+		)
+		await expect(page.getByText(LINK_GONE)).toBeVisible()
+		await expect(page.getByTestId('board')).toBeHidden()
+		const opened = sockets()
+		await page.waitForTimeout(3_000)
+		expect(sockets()).toBe(opened)
+		await page.context().close()
+	})
+})
