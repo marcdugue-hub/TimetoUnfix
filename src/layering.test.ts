@@ -212,7 +212,9 @@ describe('The link routes of the page', () => {
 	it('names /links in src/app/collab/ only', () => {
 		const offenders = files
 			.filter((f) => !rel(f).startsWith('app/collab/'))
-			.filter((f) => /\/links\b/.test(readFileSync(f, 'utf8')))
+			// A route is `/board/<name>/links` (a template ends its name with `}`), never an import path
+			// such as './collab/links', which the page imports to reach those routes.
+			.filter((f) => /\}\/links\b|\/board\/[^'"`\s]*\/links\b/.test(readFileSync(f, 'utf8')))
 			.map(rel)
 		expect(offenders).toEqual([])
 	})
