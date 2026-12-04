@@ -75,6 +75,49 @@ impl Owner {
         .await
     }
 
+    /// The headers of this owner with the CSRF token only when `csrf`, and the origin `origin`
+    /// (change `co-owners`, design D3: the refused variants).
+    pub fn headers_with(&self, csrf: bool, origin: &str) -> Vec<(String, String)> {
+        let mut headers = vec![
+            ("Cookie".to_owned(), self.cookie.clone()),
+            ("Origin".to_owned(), origin.to_owned()),
+            ("Content-Type".to_owned(), "application/json".to_owned()),
+        ];
+        if csrf {
+            headers.push(("X-CSRF-Token".to_owned(), self.csrf.clone()));
+        }
+        headers
+    }
+
+    /// `GET /board/<board>/owners` (change `co-owners`, design D3).
+    pub async fn read_owners(&self, board: &str) -> Answer {
+        owners_call(
+            self.addr,
+            "GET",
+            board,
+            "",
+            &self.headers_with(true, &self.origin),
+            "",
+        )
+        .await
+    }
+
+    /// `POST /board/<board>/owners` with the address `email`.
+    pub async fn add_owner(&self, board: &str, email: &str) -> Answer {
+        add_owner(
+            self.addr,
+            board,
+            email,
+            &self.headers_with(true, &self.origin),
+        )
+        .await
+    }
+
+    /// `DELETE /board/<board>/owners/<id>`.
+    pub async fn remove_owner(&self, board: &str, id: i64) -> Answer {
+        remove_owner(self.addr, board, id, &self.headers_with(true, &self.origin)).await
+    }
+
     /// The token of a link set now with `pages`; panics when the route refuses it.
     pub async fn token(&self, board: &str, kind: &str, pages: &[&str]) -> String {
         let answer = self.set_link(board, kind, pages).await;
@@ -172,4 +215,49 @@ pub fn frame_at(id: &str, x: f64) -> Shape {
         "id": id, "kind": "frame", "x": x, "y": 0.0, "w": 320.0, "h": 180.0
     }))
     .expect("a frame")
+}
+
+/// A call of the owner routes of `board` (change `co-owners`, design D3): `method` on
+/// `/board/<board>/owners<rest>` with `headers` and the body `body`.
+pub async fn owners_call(
+    addr: SocketAddr,
+    method: &str,
+    board: &str,
+    rest: &str,
+    headers: &[(String, String)],
+    body: &str,
+) -> Answer {
+    let headers: Vec<(&str, &str)> = headers
+        .iter()
+        .map(|(n, v)| (n.as_str(), v.as_str()))
+        .collect();
+    http(
+        addr,
+        method,
+        &format!("/board/{board}/owners{rest}"),
+        &headers,
+        body.as_bytes(),
+    )
+    .await
+}
+
+/// `POST /board/<board>/owners` with the address `email` and `headers`.
+pub async fn add_owner(
+    addr: SocketAddr,
+    board: &str,
+    email: &str,
+    headers: &[(String, String)],
+) -> Answer {
+    let body = json!({ "email": email }).to_string();
+    owners_call(addr, "POST", board, "", headers, &body).await
+}
+
+/// `DELETE /board/<board>/owners/<id>` with `headers`.
+pub async fn remove_owner(
+    addr: SocketAddr,
+    board: &str,
+    id: i64,
+    headers: &[(String, String)],
+) -> Answer {
+    owners_call(addr, "DELETE", board, &format!("/{id}"), headers, "").await
 }
