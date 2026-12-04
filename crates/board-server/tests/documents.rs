@@ -483,8 +483,14 @@ async fn delete(owner: &Owner, board: &str) -> Answer {
 
 /// A signed in with its board "a" (joined, then left) and B added to its list and signed in.
 async fn a_with_b() -> (board_server::Config, Owner, Owner) {
+    a_with_b_and("").await
+}
+
+/// `a_with_b` on a server whose configuration holds the `extra` lines.
+async fn a_with_b_and(extra: &str) -> (board_server::Config, Owner, Owner) {
     let fake = board_oidc_fake::start().await.expect("the fake provider");
-    let config = common::auth::config_signed_in(&fake, &[A, B, C]);
+    let text = common::auth::signed_in_text(&fake, &[A, B, C], extra);
+    let config = board_server::Config::parse(&text).expect("a configuration");
     let addr = start(config.clone()).await;
     let a = Owner::sign_in(addr, &fake, &config, A).await;
     let (socket, _) = a.join("a").await;
@@ -578,4 +584,74 @@ async fn the_trash_keeps_a_board_for_a_configured_time_the_server_restores_a_boa
 async fn the_trash_keeps_a_board_for_a_configured_time_a_board_outside_the_trash_is_not_restored() {
     let (_config, a, _b) = a_with_b().await;
     assert_refused(&restore(&a, "a").await, 400, "not-in-trash");
+}
+
+/// `DELETE /board/<board>/forever` of `owner`.
+async fn forever(owner: &Owner, board: &str) -> Answer {
+    by(owner, "DELETE", &format!("/board/{board}/forever"), "").await
+}
+
+/// The number of rows of `board` in each table that names a document.
+fn rows_of(config: &board_server::Config, board: &str) -> Vec<i64> {
+    [
+        "SELECT COUNT(*) FROM documents WHERE name = '{b}'",
+        "SELECT COUNT(*) FROM document_owners WHERE document = '{b}'",
+        "SELECT COUNT(*) FROM links WHERE document = '{b}'",
+        "SELECT COUNT(*) FROM document_media WHERE document = '{b}'",
+    ]
+    .iter()
+    .map(|sql| count(config, &sql.replace("{b}", board)))
+    .collect()
+}
+
+/// The trash keeps a board for a configured time › A board outside the trash is not deleted forever
+#[tokio::test]
+async fn the_trash_keeps_a_board_for_a_configured_time_a_board_outside_the_trash_is_not_deleted_forever()
+ {
+    let (config, a, _b) = a_with_b().await;
+    assert_refused(&forever(&a, "a").await, 400, "not-in-trash");
+    assert_eq!(
+        count(
+            &config,
+            "SELECT COUNT(*) FROM document_owners WHERE document = 'a'"
+        ),
+        2,
+        "a is still stored with its owners"
+    );
+    assert_eq!(names(&documents(&a).await, "mine"), vec!["a"]);
+}
+
+/// The trash keeps a board for a configured time › The server deletes forever a board in the trash
+#[tokio::test]
+async fn the_trash_keeps_a_board_for_a_configured_time_the_server_deletes_forever_a_board_in_the_trash()
+ {
+    let (config, a, b) = a_with_b_and("media_gc_seconds = 1").await;
+    a.token("a", "guest", &["page-0"]).await;
+    let (mut socket, welcome) = b.join("a").await;
+    let bytes = png_of_size(500, 3);
+    assert_eq!(
+        upload(b.addr, "a", Some(&key_of(&welcome)), &bytes)
+            .await
+            .status,
+        201
+    );
+    apply(
+        &mut socket,
+        vec![put_on(
+            &first_page(),
+            image("i1", 0.0, &prepared_id(&bytes)),
+        )],
+    )
+    .await;
+    send_patch(&mut socket, vec![put("n1", 0.0)]).await;
+    assert_eq!(delete(&a, "a").await.status, 204);
+    let answer = forever(&a, "a").await;
+    assert_eq!(
+        answer.status,
+        204,
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
+    tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+    assert_eq!(rows_of(&config, "a"), vec![0, 0, 0, 0]);
 }
