@@ -27,6 +27,8 @@ export interface ShareDialogProps {
 	read: () => Promise<SharedLinks | null>
 	/** Sets the pages of the link `kind`, made when needed: the link, or `null`. */
 	set: (kind: ShareKind, pages: string[]) => Promise<SharedLink | null>
+	/** Draws a new token for the link `kind`: the link, or `null`. */
+	regenerate: (kind: ShareKind) => Promise<SharedLink | null>
 	/** Puts `text` on the clipboard: true when it did. */
 	copy: (text: string) => Promise<boolean>
 	/** The address a link of kind `kind` and token `token` opens. */
@@ -54,6 +56,7 @@ export function ShareDialog({
 	currentPage,
 	read,
 	set,
+	regenerate,
 	copy,
 	address,
 	onClose,
@@ -65,6 +68,8 @@ export function ShareDialog({
 	const [draft, setDraft] = useState<string[]>([])
 	// "Link copied" after a copy of the link of the kind shown.
 	const [copied, setCopied] = useState(false)
+	// New link asks first: the current link stops working.
+	const [confirming, setConfirming] = useState(false)
 
 	useLayoutEffect(() => {
 		const element = dialog.current
@@ -73,6 +78,7 @@ export function ShareDialog({
 			setKind('guest')
 			setLinks(null)
 			setCopied(false)
+			setConfirming(false)
 			setDraft(currentPage ? [currentPage] : [])
 			element.showModal()
 		} else if (!open && element.open) {
@@ -124,6 +130,15 @@ export function ShareDialog({
 		void set(kindOf, next).then((made) => keep(kindOf, made ?? before))
 	}
 
+	/** New link, confirmed: a new token, its address on the clipboard. */
+	const newLink = async () => {
+		setConfirming(false)
+		const kindOf = kind
+		const made = keep(kindOf, await regenerate(kindOf))
+		if (!made) return
+		setCopied(await copy(address(kindOf, made.token)))
+	}
+
 	/** Copy link: the link made when it does not exist, its address on the clipboard. */
 	const copyLink = async () => {
 		const kindOf = kind
@@ -162,6 +177,7 @@ export function ShareDialog({
 								onChange={() => {
 									setKind(choice.kind)
 									setCopied(false)
+									setConfirming(false)
 								}}
 							/>
 							{t(choice.label)}
@@ -191,7 +207,15 @@ export function ShareDialog({
 					>
 						{t('share.copy')}
 					</button>
-					<button type="button" className="share-button">
+					<button
+						type="button"
+						className="share-button"
+						disabled={!link}
+						onClick={() => {
+							setCopied(false)
+							setConfirming(true)
+						}}
+					>
 						{t('share.new')}
 					</button>
 					{copied && (
@@ -200,6 +224,19 @@ export function ShareDialog({
 						</span>
 					)}
 				</div>
+				{confirming && (
+					<div className="share-confirm">
+						<p>{t('share.newConfirm')}</p>
+						<div className="share-actions">
+							<button type="button" className="share-button" onClick={() => void newLink()}>
+								{t('share.confirm')}
+							</button>
+							<button type="button" className="share-button" onClick={() => setConfirming(false)}>
+								{t('share.cancel')}
+							</button>
+						</div>
+					</div>
+				)}
 			</div>
 		</dialog>
 	)

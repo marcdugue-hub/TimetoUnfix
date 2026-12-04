@@ -363,6 +363,20 @@
 	cursor: pointer;
 }
 
+.share-confirm {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 10px 12px;
+	background: #fff8e1;
+	border: 1px solid #f0d58c;
+	border-radius: 6px;
+}
+
+.share-confirm p {
+	margin: 0;
+}
+
 .share-status {
 	color: #1b5e20;
 }

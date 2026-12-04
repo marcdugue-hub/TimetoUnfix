@@ -60,7 +60,7 @@ import {
 } from './collab/auth'
 import { isLinkRefusal, OnlineClient, type OnlineState, onlineAddress } from './collab/client'
 import { rememberedName, rememberName } from './collab/guestName'
-import { type LinkKind, readLinks, setLink } from './collab/links'
+import { type LinkKind, newLink, readLinks, setLink } from './collab/links'
 import { ReconnectBanner } from './collab/ReconnectBanner'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
 import { ExportDialog, type ExportInfo } from './export/ExportDialog'
@@ -769,6 +769,18 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					),
 		[csrf],
 	)
+	const regenerateShared = useCallback(
+		(kind: LinkKind) =>
+			csrf === undefined
+				? Promise.resolve(null)
+				: newLink(
+						(input, init) => fetch(input, init),
+						csrf,
+						boardName(window.location.search),
+						kind,
+					),
+		[csrf],
+	)
 	const canShare = online === 'joined' && ownerJoined && csrf !== undefined
 	const openShare = useCallback(() => {
 		setCardsOpen(false)
@@ -1163,6 +1175,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					currentPage={currentPage}
 					read={readShared}
 					set={setShared}
+					regenerate={regenerateShared}
 					copy={copyText}
 					address={(kind, token) =>
 						`${window.location.origin}/?board=${encodeURIComponent(boardName(window.location.search))}&${kind}=${token}`
