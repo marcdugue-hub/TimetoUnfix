@@ -483,7 +483,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 
 	// The Properties command: one dialog at a time, filled with the properties of the document.
 	const openProperties = useCallback(() => {
-		if (modalDialogOpen()) return
+		// A guest or a reader of an online board has no access to the document settings.
+		if (modalDialogOpen() || exportRefusedRef.current) return
 		setCardsOpen(false)
 		setProperties(gateway.current?.properties() ?? {})
 		setFrameRatio(gateway.current?.frameRatio() ?? '16:9')
@@ -823,6 +824,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				exportButtonRef={exportButtonRef}
 				propertiesButtonRef={propertiesButtonRef}
 				onShare={canShare ? openShare : undefined}
+				documentSettings={!exportRefused}
 				shareButtonRef={shareButtonRef}
 				alert={
 					imageRefusals.length > 0
@@ -908,6 +910,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					onReorder={(id, index) => gateway.current?.reorderPage(id, index)}
 					documentColors={paletteColors}
 					onBackground={(id, choice) => gateway.current?.setPageBackground(id, choice)}
+					pageOps={!exportRefused}
 				/>
 				<svg
 					ref={svgRef}
