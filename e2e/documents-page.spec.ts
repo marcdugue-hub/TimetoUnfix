@@ -1,13 +1,40 @@
 import { expect, test } from '@playwright/test'
+import { make } from './helpers'
 import {
+	boardPage,
 	type Fake,
 	type SignedInServer,
 	signInWith,
 	startFake,
 	startSignedIn,
 } from './helpers/auth'
-import { documentsPage } from './helpers/documents'
-import { ADA, NEWCOMERS } from './helpers/owners'
+import {
+	boardTitled,
+	callServer,
+	documentsPage,
+	onDocuments,
+	row,
+	section,
+	titles,
+} from './helpers/documents'
+import { ADA, type TestOwner } from './helpers/owners'
+import { uniqueBoard } from './helpers/participants'
+
+/** Whitelisted owners, one or two per test, so that each test sees only its own boards. */
+const OWNERS: readonly string[] = Array.from(
+	{ length: 40 },
+	(_, i) => `doc-owner-${i + 1}@example.test`,
+)
+
+/** The owner `i` of the whitelist, named `Owner <i>`. */
+function owner(i: number): TestOwner {
+	return { email: OWNERS[i] ?? '', name: `Owner ${i}` }
+}
+
+/** Today's date as the documents page shows it in `locale`. */
+function today(locale = 'en-US'): string {
+	return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date())
+}
 
 /**
  * The documents page (change `documents-page`): the fake provider and a server of their own for
@@ -18,7 +45,7 @@ let server: SignedInServer
 
 test.beforeAll(async () => {
 	fake = await startFake()
-	server = await startSignedIn(fake, [ADA.email, ...NEWCOMERS])
+	server = await startSignedIn(fake, [ADA.email, ...OWNERS])
 })
 
 test.afterAll(async () => {
@@ -32,5 +59,62 @@ test.describe('Only a signed-in owner reaches the documents page', () => {
 		await expect(signInWith(page, 'Google')).toBeVisible()
 		await expect(signInWith(page, 'Microsoft')).toBeVisible()
 		await expect(page.getByRole('region', { name: 'My boards' })).toHaveCount(0)
+	})
+})
+
+test.describe('The documents page warns that the server keeps no backup', () => {
+	test('The banner is shown', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(0))
+		for (let i = 0; i < 30; i++) await boardTitled(page, `Board ${i}`)
+		await page.reload()
+		await expect(titles(page, 'My boards')).toHaveCount(30)
+		await titles(page, 'My boards').last().scrollIntoViewIfNeeded()
+		await expect(
+			page.getByText(
+				'This server has no backup policy. Remember to export your important boards locally.',
+			),
+		).toBeInViewport()
+		await page.context().close()
+	})
+})
+
+test.describe("The documents page lists the owner's boards and the boards shared with it", () => {
+	test('The owner sees its boards and the boards shared with it', async ({ browser }) => {
+		const a = owner(1)
+		const b = await onDocuments(browser, server, owner(2))
+		const target = await boardTitled(b, 'Target')
+		expect(
+			(await callServer(b, 'POST', `/board/${target}/owners`, { email: a.email })).status,
+		).toBe(200)
+		const page = await onDocuments(browser, server, a)
+		await boardTitled(page, 'Plan')
+		await page.reload()
+		await expect(titles(page, 'My boards')).toHaveText(['Plan'])
+		await expect(row(page, 'My boards', 'Plan')).toContainText(today())
+		await expect(titles(page, 'Shared with me')).toHaveText(['Target'])
+		await b.context().close()
+		await page.context().close()
+	})
+
+	test('A board without a title is named Untitled board', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(3))
+		await page.goto(boardPage(server, uniqueBoard('fresh')))
+		await expect(page.getByTestId('board')).toBeVisible()
+		await page.goto(documentsPage(server))
+		await expect(titles(page, 'My boards')).toHaveText(['Untitled board'])
+		await page.context().close()
+	})
+
+	test('Pressing a board opens it', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(4))
+		const name = await boardTitled(page, 'Plan')
+		await page.goto(boardPage(server, name))
+		await page.waitForFunction(() => window.__e2e?.ready === true)
+		await make(page, 'postIt', { x: 300, y: 300 })
+		await page.goto(documentsPage(server))
+		await section(page, 'My boards').getByRole('link', { name: 'Plan' }).click()
+		await expect(page).toHaveURL(new RegExp(`\\?board=${name}$`))
+		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(1)
+		await page.context().close()
 	})
 })

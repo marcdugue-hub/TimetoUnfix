@@ -1,5 +1,5 @@
 import { type Browser, expect, type Page } from '@playwright/test'
-import { type SignedInServer, signIn } from './auth'
+import { confirmAtProvider, type SignedInServer, signInWith } from './auth'
 import type { TestOwner } from './owners'
 
 /**
@@ -23,7 +23,9 @@ export async function onDocuments(
 	const context = await browser.newContext({ locale })
 	const page = await context.newPage()
 	await page.goto(documentsPage(server))
-	await signIn(page, 'Google', owner.email, { name: owner.name })
+	await signInWith(page, 'Google').click()
+	await confirmAtProvider(page, owner.email, { name: owner.name })
+	await expect(page.getByTestId('documents-list')).toBeVisible()
 	return page
 }
 
