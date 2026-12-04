@@ -20,13 +20,13 @@ Scope (proposal, design Non-Goals): thumbnails and folders are deferred; do not 
 
 ## 3. The titles of boards stored before
 
-- [ ] 3.1 Write the test `The documents page lists the owner's boards and the boards shared with it › A board stored before the title column is listed` (a version-4 database written with `rusqlite`: the schema of version 4 of `store.rs`, a board "a" with `owner = ''`, `PRAGMA user_version=4`; the server started on it, the admin signed in). It passes once section 2 is in (a guard of the migration, design D13).
-- [ ] 3.2 No implementation: the stored documents of version 4 hold no title to read (design D13).
+- [x] 3.1 Write the test `The documents page lists the owner's boards and the boards shared with it › A board stored before the title column is listed` (a version-4 database written with `rusqlite`: the schema of version 4 of `store.rs`, a board "a" with `owner = ''`, `PRAGMA user_version=4`; the server started on it, the admin signed in). It passes once section 2 is in (a guard of the migration, design D13).
+- [x] 3.2 No implementation: the stored documents of version 4 hold no title to read (design D13).
 
 ## 4. Create
 
-- [ ] 4.1 Write the failing test `An owner creates a board from the documents page › The server creates a board of the caller` (the rows read with the `count` helper of `tests/common` or a `rusqlite` query; the join through the helpers). Run the file; expected failure: `POST /documents` answers 501 instead of 200 with a name.
-- [ ] 4.2 Implement it: the creation of design D4 in `POST /documents` (drawn name, empty folded document, caller at rank 0, one transaction, log `board-created`).
+- [x] 4.1 Write the failing test `An owner creates a board from the documents page › The server creates a board of the caller` (the rows read with the `count` helper of `tests/common` or a `rusqlite` query; the join through the helpers). Run the file; expected failure: `POST /documents` answers 501 instead of 200 with a name.
+- [x] 4.2 Implement it: the creation of design D4 in `POST /documents` (drawn name, empty folded document, caller at rank 0, one transaction, log `board-created`).
 
 ## 5. Rename
 

@@ -122,11 +122,31 @@ pub(crate) async fn list(State(hub): State<Arc<Hub>>, headers: HeaderMap) -> Res
 
 /// `POST /documents` (design D4): creates a board of the caller.
 pub(crate) async fn create(State(hub): State<Arc<Hub>>, headers: HeaderMap) -> Response {
-    let Some(_owner) = caller(&hub, &headers, true).await else {
+    let Some(owner) = caller(&hub, &headers, true).await else {
         return forbidden();
     };
-    answer(
-        StatusCode::NOT_IMPLEMENTED,
-        json!({ "code": "not-implemented" }),
-    )
+    let doc = board_model::patch::fold(board_model::Document::default());
+    loop {
+        let name = drawn_name();
+        let store = Arc::clone(&hub.store);
+        let (key, doc) = (name.clone(), doc.clone());
+        match tokio::task::spawn_blocking(move || store.create_board(&key, owner, &doc, &[])).await
+        {
+            Ok(Ok(true)) => {
+                crate::log::info("board-created", json!({ "board": name }));
+                return answer(StatusCode::OK, json!({ "name": name }));
+            }
+            // A clash, practically impossible, draws again.
+            Ok(Ok(false)) => {}
+            _ => return unavailable(),
+        }
+    }
+}
+
+/// The name of a new board (design D4): 16 bytes of the OS in base64url, 22 characters.
+pub(crate) fn drawn_name() -> String {
+    use base64::Engine;
+    let mut bytes = [0u8; 16];
+    getrandom::fill(&mut bytes).expect("the random source of the OS");
+    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes)
 }

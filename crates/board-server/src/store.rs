@@ -825,6 +825,50 @@ impl Store {
     }
 }
 
+impl Store {
+    /// Stores the new board `name` holding `doc` at sequence 0 with the author seeds `seeds`,
+    /// whose only owner is `owner` (design D4, D5), in one transaction; false, storing nothing,
+    /// when a board of that name exists.
+    pub(crate) fn create_board(
+        &self,
+        name: &str,
+        owner: i64,
+        doc: &Document,
+        seeds: &[String],
+    ) -> std::io::Result<bool> {
+        let json = serde_json::to_vec(doc).map_err(failed)?;
+        let content = zstd::encode_all(json.as_slice(), 3)?;
+        let seeds = serde_json::to_string(seeds).map_err(failed)?;
+        let title = doc.meta.title.clone().unwrap_or_default();
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        let taken: bool = tx
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM documents WHERE name = ?1)
+                     OR EXISTS (SELECT 1 FROM document_owners WHERE document = ?1)",
+                params![name],
+                |row| row.get(0),
+            )
+            .map_err(failed)?;
+        if taken {
+            return Ok(false);
+        }
+        tx.execute(
+            "INSERT INTO documents (name, seq, seeds, content, updated, owner, title)
+             VALUES (?1, 0, ?2, ?3, ?4, ?5, ?6)",
+            params![name, seeds, content, now_millis(), owner.to_string(), title],
+        )
+        .map_err(failed)?;
+        tx.execute(
+            "INSERT INTO document_owners (document, owner_id, rank) VALUES (?1, ?2, 0)",
+            params![name, owner],
+        )
+        .map_err(failed)?;
+        tx.commit().map_err(failed)?;
+        Ok(true)
+    }
+}
+
 /// What an accepted upload did: whether the bytes were new on the server, and the usage of the
 /// owner it counts against after it (design D6).
 pub(crate) struct Put {
