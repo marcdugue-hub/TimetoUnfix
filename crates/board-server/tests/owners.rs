@@ -350,3 +350,26 @@ async fn an_owner_removes_an_owner_two_owners_who_remove_each_other_at_once_leav
     );
     assert_eq!(listed(&config, "a"), 1, "one owner left in the list of a");
 }
+
+/// An owner removes an owner › A removed owner is closed
+#[tokio::test]
+async fn an_owner_removes_an_owner_a_removed_owner_is_closed() {
+    let (_fake, _config, a, b, mut a_socket) = a_and_b(&[A, B]).await;
+    let (mut b_socket, welcome) = b.join("a").await;
+    assert_eq!(welcome["role"], "owner", "{welcome}");
+    let key = key_of(&welcome);
+    let b_id = own_id(&b.read_owners("a").await);
+    assert_eq!(a.remove_owner("a", b_id).await.status, 200);
+    // A stays connected: its patch is applied and comes back.
+    apply(&mut a_socket, vec![put("s1", 0.0)]).await;
+    assert_eq!(
+        recv(&mut b_socket).await,
+        serde_json::json!({ "t": "error", "code": "not-owner" })
+    );
+    assert!(closed(&mut b_socket).await, "the connection stays open");
+    assert_refused(
+        &upload(a.addr, "a", Some(&key), &png_of_size(300, 1)).await,
+        403,
+        "forbidden",
+    );
+}
