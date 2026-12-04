@@ -1298,3 +1298,35 @@ pub(crate) fn named_assets(doc: &Document) -> BTreeSet<String> {
         .filter_map(|s| s.asset.clone())
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The trash keeps a board for a configured time › A board restored before its removal is kept
+    #[test]
+    fn the_trash_keeps_a_board_for_a_configured_time_a_board_restored_before_its_removal_is_kept() {
+        let dir = std::env::temp_dir().join(format!(
+            "ttufx-store-restored-{}-{}",
+            std::process::id(),
+            now_millis()
+        ));
+        std::fs::create_dir_all(&dir).expect("a data directory");
+        let store = Store::open(&dir).expect("a store");
+        let stored = Stored {
+            seq: 0,
+            seeds: Vec::new(),
+            doc: Document::default(),
+        };
+        store.save("a", &stored).expect("a saved");
+        store.trash("a").expect("a in the trash");
+        // A Restore lands between the check of the trash and the removal.
+        assert!(store.restore("a").expect("a restored"));
+        store.remove_board("a").expect("a removal");
+        assert!(
+            store.load("a").expect("a load").is_some(),
+            "a is still stored"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
