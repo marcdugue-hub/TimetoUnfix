@@ -133,10 +133,17 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
                 tower_http::services::ServeFile::new(root.join("index.html")),
             );
             // The policy goes with the files of the page only (change `online-client`, D8).
-            app.fallback_service(tower_http::set_header::SetResponseHeader::overriding(
+            let files = tower_http::set_header::SetResponseHeader::overriding(
                 files,
                 axum::http::header::CONTENT_SECURITY_POLICY,
                 axum::http::HeaderValue::from_static(CONTENT_SECURITY_POLICY),
+            );
+            // No address of the page, a link's token included, leaves with a referrer (change
+            // `guest-links`, design D8).
+            app.fallback_service(tower_http::set_header::SetResponseHeader::overriding(
+                files,
+                axum::http::header::REFERRER_POLICY,
+                axum::http::HeaderValue::from_static("no-referrer"),
             ))
         }
         None => app,

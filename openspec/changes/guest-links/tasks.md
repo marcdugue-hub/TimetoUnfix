@@ -52,8 +52,8 @@ Two parts: **Part A, the server (sections 1 to 8)** ends on the stop point 8.3, 
 
 ## 7. Personal data and the referrer
 
-- [ ] 7.1 Write the failing tests `A link opens its role on its pages › The guest name is neither stored nor logged` (every file of the data directory, the captured log lines) `› No log line holds a token` (the captured log lines), and `The page of a link leaks no token through the referrer › The page is served with no referrer` (a `web_root` holding an `index.html`). Run `cargo test -p board-server --test links`; expected failure: the answer carries no `Referrer-Policy` header; the name and token tests pass at once if 2.2 and 6.2 log neither (commit them as guards and say so).
-- [ ] 7.2 Implement it: `Referrer-Policy: no-referrer` on the files of the page (design D8); fix any leak of the name found by 7.1.
+- [x] 7.1 Write the failing tests `A link opens its role on its pages › The guest name is neither stored nor logged` (every file of the data directory, the captured log lines) `› No log line holds a token` (the captured log lines), and `The page of a link leaks no token through the referrer › The page is served with no referrer` (a `web_root` holding an `index.html`). Run `cargo test -p board-server --test links`; expected failure: the answer carries no `Referrer-Policy` header; the name and token tests pass at once if 2.2 and 6.2 log neither (commit them as guards and say so).
+- [x] 7.2 Implement it: `Referrer-Policy: no-referrer` on the files of the page (design D8); fix any leak of the name found by 7.1.
 
 ## 8. The page's calls of the links, and the stop point of Part A
 
