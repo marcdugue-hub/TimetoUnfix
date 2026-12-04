@@ -352,3 +352,53 @@ async fn an_owner_renames_a_board_from_the_documents_page_a_blank_title_is_refus
     assert_refused(&rename(&a, &name, "   ").await, 400, "bad-title");
     assert_eq!(title_in_list(&a, &name).await, "");
 }
+
+/// `POST /board/<board>/duplicate` of `owner` with the title `title`.
+async fn duplicate(owner: &Owner, board: &str, title: &str) -> Answer {
+    let body = serde_json::json!({ "title": title }).to_string();
+    by(owner, "POST", &format!("/board/{board}/duplicate"), &body).await
+}
+
+/// A server whose whitelist gives A (the admin) a quota of `quota_a` bytes and holds B, with A
+/// and B signed in.
+async fn a_with_quota(quota_a: u64) -> (board_server::Config, Owner, Owner) {
+    let fake = board_oidc_fake::start().await.expect("the fake provider");
+    let text = common::auth::signed_in_text(&fake, &[A, B], "").replacen(
+        "admin = true\n",
+        &format!("admin = true\nquota_bytes = {quota_a}\n"),
+        1,
+    );
+    let config = board_server::Config::parse(&text).expect("a whitelist with a quota");
+    let addr = start(config.clone()).await;
+    let a = Owner::sign_in(addr, &fake, &config, A).await;
+    let b = Owner::sign_in(addr, &fake, &config, B).await;
+    (config, a, b)
+}
+
+/// An owner duplicates a board › A duplicate beyond the quota is refused
+#[tokio::test]
+async fn an_owner_duplicates_a_board_a_duplicate_beyond_the_quota_is_refused() {
+    let (config, a, b) = a_with_quota(1000).await;
+    let (mut socket, welcome) = b.join("b").await;
+    let bytes = png_of_size(2000, 7);
+    let uploaded = upload(b.addr, "b", Some(&key_of(&welcome)), &bytes).await;
+    assert_eq!(uploaded.status, 201);
+    apply(
+        &mut socket,
+        vec![put_on(
+            &first_page(),
+            image("i1", 0.0, &prepared_id(&bytes)),
+        )],
+    )
+    .await;
+    assert_eq!(b.add_owner("b", A).await.status, 200);
+    let owned = "SELECT COUNT(*) FROM document_owners WHERE rank = 0";
+    let before = count(&config, owned);
+    assert_refused(
+        &duplicate(&a, "b", "Copy of b").await,
+        400,
+        "quota-exceeded",
+    );
+    assert_eq!(count(&config, owned), before, "A owns no new board");
+    assert!(names(&documents(&a).await, "mine").is_empty());
+}
