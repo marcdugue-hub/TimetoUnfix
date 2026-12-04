@@ -125,8 +125,8 @@ Scope (proposal, design Non-Goals): thumbnails and folders are deferred; do not 
 
 - [x] 21.1 Write the failing e2e test `Each board of the documents page has a Share button › The Share button of a board opens its Share dialog` (clipboard with `recordCopies` of `e2e/helpers/links.ts`). Run the file; expected failure: no button "Share" on "Plan".
 - [x] 21.2 Implement it: `ShareDialog` mounted as is (design D8) with `readPages`, the link and owner functions of the board, `currentPage` = the first page.
-- [ ] 21.3 Write the failing e2e test `An online board leads back to the documents page › My boards leaves the board for the documents page`. Run the file; expected failure: no entry "My boards" in the account menu.
-- [ ] 21.4 Implement it: the My boards link of `AccountMenu.tsx` (document language), its address given as a prop from `documentsAddress()` by the board's wiring (design D8, D11).
+- [x] 21.3 Write the failing e2e test `An online board leads back to the documents page › My boards leaves the board for the documents page`. Run the file; expected failure: no entry "My boards" in the account menu.
+- [x] 21.4 Implement it: the My boards link of `AccountMenu.tsx` (document language), its address given as a prop from `documentsAddress()` by the board's wiring (design D8, D11).
 
 ## 22. Undo
 

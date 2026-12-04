@@ -507,6 +507,7 @@ export const en = {
 	'documents.shared': 'Shared with me',
 	'documents.untitled': 'Untitled board',
 	'documents.new': 'New board',
+	'account.myBoards': 'My boards',
 	'documents.search': 'Search boards',
 	'documents.rename': 'Rename',
 	'documents.titleField': 'Board title',

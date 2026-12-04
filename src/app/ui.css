@@ -2160,3 +2160,9 @@ button.account-screen-provider:disabled {
 	gap: 8px;
 	padding-top: 16px;
 }
+
+.account-menu-documents {
+	display: block;
+	padding: 4px 0;
+	color: inherit;
+}

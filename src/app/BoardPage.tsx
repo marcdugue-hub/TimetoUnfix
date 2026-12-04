@@ -60,6 +60,7 @@ import {
 	storeName,
 } from './collab/auth'
 import { isLinkRefusal, OnlineClient, type OnlineState, onlineAddress } from './collab/client'
+import { documentsAddress } from './collab/documents'
 import { rememberedName, rememberName } from './collab/guestName'
 import { type LinkKind, newLink, readLinks, setLink } from './collab/links'
 import { addOwner, readOwners, removeOwner } from './collab/owners'
@@ -833,6 +834,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				name={account.name}
 				onRename={renameAccount}
 				onSignOut={() => void signOutAccount()}
+				documentsAddress={documentsAddress()}
 			/>
 		) : null
 
