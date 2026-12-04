@@ -29,6 +29,8 @@ export async function joinBoard(
 	opts: {
 		delayMs?: number
 		role?: 'owner' | 'guest' | 'reader'
+		/** The ids of the pages shared with a guest of the address, comma-separated (sync-server, D6). */
+		pages?: string
 		/** Puts the connection under the test's control (`linkOf`, change `online-client`). */
 		link?: boolean
 		/** Prepares the page before it opens the board (routes, listeners; change `online-images`). */
@@ -54,7 +56,9 @@ export async function joinBoard(
 		)
 	})
 	// The role travels in the address of the page, which passes it along (change `sync-server`, D6).
-	const role = opts.role ? `&role=${opts.role}` : ''
+	const role =
+		(opts.role ? `&role=${opts.role}` : '') +
+		(opts.pages !== undefined ? `&pages=${encodeURIComponent(opts.pages)}` : '')
 	await page.goto(`/?e2e=1&board=${encodeURIComponent(boardAddress(board, opts.port))}${role}`)
 	await page.waitForFunction(() => window.__e2e?.ready === true)
 	await Promise.race([
