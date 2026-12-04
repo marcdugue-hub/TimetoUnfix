@@ -16,6 +16,18 @@ export interface SharedLinks {
 	reader: SharedLink | null
 }
 
+/** An owner of the board as the server lists it (change `co-owners`, design D3). */
+export interface ShareOwner {
+	id: number
+	/** `null` for an owner that never signed in. */
+	name: string | null
+	creator: boolean
+	you: boolean
+}
+
+/** The owner list after a call, or the code of the server's refusal. */
+export type OwnersResult = { owners: ShareOwner[] } | { refused: string }
+
 export interface ShareDialogProps {
 	open: boolean
 	t: (key: Key) => string
@@ -33,6 +45,12 @@ export interface ShareDialogProps {
 	copy: (text: string) => Promise<boolean>
 	/** The address a link of kind `kind` and token `token` opens. */
 	address: (kind: ShareKind, token: string) => string
+	/** Reads the owners of the board (change `co-owners`, design D5). */
+	readOwners: () => Promise<OwnersResult>
+	/** Adds the owner of the address `email`. */
+	addOwner: (email: string) => Promise<OwnersResult>
+	/** Removes the owner `id`. */
+	removeOwner: (id: number) => Promise<OwnersResult>
 	/** Called from the dialog's own `close` event, whichever way it was closed. */
 	onClose: () => void
 }
@@ -59,6 +77,8 @@ export function ShareDialog({
 	regenerate,
 	copy,
 	address,
+	readOwners,
+	addOwner,
 	onClose,
 }: ShareDialogProps) {
 	const dialog = useRef<HTMLDialogElement>(null)
@@ -70,6 +90,9 @@ export function ShareDialog({
 	const [copied, setCopied] = useState(false)
 	// New link asks first: the current link stops working.
 	const [confirming, setConfirming] = useState(false)
+	// The owners of the board (change `co-owners`, design D5) and the address being typed.
+	const [owners, setOwners] = useState<ShareOwner[]>([])
+	const [email, setEmail] = useState('')
 
 	useLayoutEffect(() => {
 		const element = dialog.current
@@ -79,6 +102,8 @@ export function ShareDialog({
 			setLinks(null)
 			setCopied(false)
 			setConfirming(false)
+			setOwners([])
+			setEmail('')
 			setDraft(currentPage ? [currentPage] : [])
 			element.showModal()
 		} else if (!open && element.open) {
@@ -96,6 +121,17 @@ export function ShareDialog({
 			alive = false
 		}
 	}, [open, read])
+
+	useEffect(() => {
+		if (!open) return
+		let alive = true
+		void readOwners().then((answer) => {
+			if (alive && 'owners' in answer) setOwners(answer.owners)
+		})
+		return () => {
+			alive = false
+		}
+	}, [open, readOwners])
 
 	useEffect(() => {
 		const element = dialog.current
@@ -145,6 +181,14 @@ export function ShareDialog({
 		const made = link ?? keep(kindOf, await set(kindOf, draft))
 		if (!made) return
 		setCopied(await copy(address(kindOf, made.token)))
+	}
+
+	/** Add: the address sent to the server; the new list shown and the field emptied. */
+	const add = async () => {
+		const answer = await addOwner(email.trim())
+		if (!('owners' in answer)) return
+		setOwners(answer.owners)
+		setEmail('')
 	}
 
 	return (
@@ -237,6 +281,52 @@ export function ShareDialog({
 						</div>
 					</div>
 				)}
+				<fieldset className="share-group">
+					<legend>{t('owners.title')}</legend>
+					<ul className="share-owners">
+						{owners.map((owner) => {
+							const name = owner.name ?? t('owners.notSignedIn')
+							return (
+								<li key={owner.id} className="share-owner">
+									<span data-testid="owner-name">
+										{owner.you ? `${name} ${t('owners.you')}` : name}
+									</span>
+									<button
+										type="button"
+										className="share-button"
+										aria-label={
+											owner.name === null
+												? t('owners.remove')
+												: `${t('owners.remove')} ${owner.name}`
+										}
+										disabled={owners.length <= 1}
+									>
+										{t('owners.remove')}
+									</button>
+								</li>
+							)
+						})}
+					</ul>
+					<form
+						className="share-actions"
+						onSubmit={(event) => {
+							event.preventDefault()
+							if (email.trim() !== '') void add()
+						}}
+					>
+						<input
+							type="email"
+							className="share-email"
+							aria-label={t('owners.email')}
+							placeholder={t('owners.email')}
+							value={email}
+							onChange={(event) => setEmail(event.target.value)}
+						/>
+						<button type="submit" className="share-button" disabled={email.trim() === ''}>
+							{t('owners.add')}
+						</button>
+					</form>
+				</fieldset>
 			</div>
 		</dialog>
 	)
