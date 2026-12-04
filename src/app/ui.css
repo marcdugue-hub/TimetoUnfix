@@ -2092,3 +2092,63 @@ button.account-screen-provider:disabled {
 	border-radius: 6px;
 	cursor: pointer;
 }
+
+/* The documents page of the online server (change documents-page): the backup banner stays at
+   the top while the list scrolls. */
+.documents-page {
+	height: 100vh;
+	overflow-y: auto;
+	background: var(--panel-bg, #fff);
+	color: var(--text, #1d1d1f);
+	font:
+		14px / 1.4 system-ui,
+		sans-serif;
+}
+
+.documents-banner {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	margin: 0;
+	padding: 10px 16px;
+	background: #fff4ce;
+	color: #3d2f00;
+	border-bottom: 1px solid #e6d48a;
+}
+
+.documents-list,
+.documents-toolbar {
+	max-width: 880px;
+	margin: 0 auto;
+	padding: 0 16px;
+}
+
+.documents-section h2 {
+	font-size: 16px;
+	margin: 20px 0 8px;
+}
+
+.documents-section ul {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.documents-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 0;
+	border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.documents-row > a {
+	flex: 1 1 200px;
+	font-weight: 600;
+	color: inherit;
+}
+
+.documents-date {
+	color: #6b6b70;
+}

@@ -85,8 +85,8 @@ Scope (proposal, design Non-Goals): thumbnails and folders are deferred; do not 
 
 ## 15. The banner and the list
 
-- [ ] 15.1 Write the failing e2e tests `The documents page warns that the server keeps no backup › The banner is shown`, `The documents page lists the owner's boards and the boards shared with it › The owner sees its boards and the boards shared with it`, `› A board without a title is named Untitled board` and `› Pressing a board opens it` (boards made by joining and titled through the Properties dialog, or through `PUT …/title` from the helpers; 30 boards by joining in a loop for the banner; `page.clock.setFixedTime` for the date). Run the file; expected failure: no banner text, no list "My boards".
-- [ ] 15.2 Implement it: the sticky banner, the sections My boards and Shared with me with title or "Untitled board", the date (`Intl.DateTimeFormat` of the browser's language), the title as a link to `/?board=<name>`; English and French keys (design D10).
+- [x] 15.1 Write the failing e2e tests `The documents page warns that the server keeps no backup › The banner is shown`, `The documents page lists the owner's boards and the boards shared with it › The owner sees its boards and the boards shared with it`, `› A board without a title is named Untitled board` and `› Pressing a board opens it` (boards made by joining and titled through the Properties dialog, or through `PUT …/title` from the helpers; 30 boards by joining in a loop for the banner; `page.clock.setFixedTime` for the date). Run the file; expected failure: no banner text, no list "My boards".
+- [x] 15.2 Implement it: the sticky banner, the sections My boards and Shared with me with title or "Untitled board", the date (`Intl.DateTimeFormat` of the browser's language), the title as a link to `/?board=<name>`; English and French keys (design D10).
 
 ## 16. New board
 

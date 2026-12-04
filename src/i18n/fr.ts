@@ -506,4 +506,10 @@ export const fr: Record<Key, string> = {
 	'share.join': 'Rejoindre',
 	'share.linkGone':
 		'Ce lien ne fonctionne plus. Demandez-en un nouveau au propriétaire du tableau.',
+	// The documents page (change documents-page): English until the French texts (task 23.2).
+	'documents.banner':
+		'This server has no backup policy. Remember to export your important boards locally.',
+	'documents.mine': 'My boards',
+	'documents.shared': 'Shared with me',
+	'documents.untitled': 'Untitled board',
 }
