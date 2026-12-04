@@ -1,0 +1,82 @@
+import { expect, test } from '@playwright/test'
+import { make, pressEscape } from './helpers'
+import { type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
+import { joinAs, linkAddress, makeLink, nameField, OWNER, openLink, ownerOn } from './helpers/links'
+import { placesOf, uniqueBoard } from './helpers/participants'
+
+/**
+ * The guest and reader links of a board (change `guest-links`, spec `sharing`): the fake provider
+ * and a server of their own for each worker, the page served by it, no address trusted; the owner
+ * signed in, every visitor in a fresh browser.
+ */
+let fake: Fake
+let server: SignedInServer
+
+test.beforeAll(async () => {
+	fake = await startFake()
+	server = await startSignedIn(fake, [OWNER])
+})
+
+test.afterAll(async () => {
+	await server?.stop()
+	await fake?.stop()
+})
+
+/** A signed-in owner on a new board holding one Post-it: the page, the board and the Post-it. */
+async function boardWithPostIt(browser: import('@playwright/test').Browser, title: string) {
+	const board = uniqueBoard(title)
+	const { page } = await ownerOn(browser, server, board)
+	const id = await make(page, 'postIt', { x: 400, y: 300 })
+	await pressEscape(page)
+	return { owner: page, board, id }
+}
+
+test.describe('A guest gives a name before joining', () => {
+	test('A guest types its name and joins', async ({ browser }) => {
+		const { owner, board, id } = await boardWithPostIt(browser, 'guest joins')
+		const token = await makeLink(owner, board, 'guest')
+		const { page, roles } = await openLink(browser, linkAddress(server, board, 'guest', token))
+		await joinAs(page, 'Ada')
+		await expect.poll(() => roles).toEqual(['guest'])
+		await expect.poll(async () => (await placesOf(page)).map((s) => s.id)).toEqual([id])
+		await expect(page.getByTestId('board')).toBeVisible()
+		await page.context().close()
+		await owner.context().close()
+	})
+
+	test('The guest name is remembered', async ({ browser }) => {
+		const { owner, board } = await boardWithPostIt(browser, 'guest name remembered')
+		const address = linkAddress(server, board, 'guest', await makeLink(owner, board, 'guest'))
+		const { page, roles } = await openLink(browser, address)
+		await joinAs(page, 'Ada')
+		await expect.poll(() => roles).toEqual(['guest'])
+		const again = await page.context().newPage()
+		await again.goto(address)
+		await expect(nameField(again)).toHaveValue('Ada')
+		await page.context().close()
+		await owner.context().close()
+	})
+
+	test('A blank name does not join', async ({ browser }) => {
+		const { owner, board } = await boardWithPostIt(browser, 'blank guest name')
+		const address = linkAddress(server, board, 'guest', await makeLink(owner, board, 'guest'))
+		const { page, sockets } = await openLink(browser, address)
+		await nameField(page).fill('   ')
+		await expect(page.getByRole('button', { name: 'Join', exact: true })).toBeDisabled()
+		await page.waitForTimeout(1_000)
+		expect(sockets()).toBe(0)
+		await page.context().close()
+		await owner.context().close()
+	})
+
+	test('A reader joins without a name', async ({ browser }) => {
+		const { owner, board, id } = await boardWithPostIt(browser, 'reader joins')
+		const token = await makeLink(owner, board, 'reader')
+		const { page, roles } = await openLink(browser, linkAddress(server, board, 'reader', token))
+		await expect.poll(() => roles).toEqual(['reader'])
+		await expect.poll(async () => (await placesOf(page)).map((s) => s.id)).toEqual([id])
+		await expect(nameField(page)).toHaveCount(0)
+		await page.context().close()
+		await owner.context().close()
+	})
+})
