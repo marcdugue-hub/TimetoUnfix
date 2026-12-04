@@ -87,6 +87,7 @@ Owners are a setting of the server, not of the document: no gesture of the secti
 - The race of two owners removing each other is tested by sending both `DELETE` at once (`tokio::join!`); the single-transaction design (D2) makes the outcome deterministic whatever the order.
 - The quota scenario after the creator's removal uses a long `snapshot_seconds` and an admin entry that is neither A nor B, so it fails before D4's gap is closed (the upload would count against the admin).
 - Test addresses use `example.test` only (no real address in the repository).
+- Choices made during apply: the e2e server of a worker serves several tests, so its whitelist holds Ada and one `newcomer-N@example.test` address per test that must add an address that never signed in; the rows of the owners section show the name in an element of its own (`data-testid="owner-name"`), since each row also holds its Remove button; until task 8.2, `fr.ts` held the English words of the section (the French ones came test-first with section 8).
 
 ### D8. Layering
 
