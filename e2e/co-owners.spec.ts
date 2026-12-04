@@ -14,6 +14,7 @@ import {
 	signedInOn,
 } from './helpers/owners'
 import { placesOf, uniqueBoard } from './helpers/participants'
+import { chooseLanguage } from './helpers/properties'
 
 /**
  * The owners of a board (change `co-owners`, spec `sharing`): the fake provider and a server of
@@ -131,5 +132,87 @@ test.describe('Managing owners is not an undo step', () => {
 		await expect.poll(async () => (await placesOf(page)).map((s) => s.id)).toEqual([id])
 		expect(await readOwners(page, board)).toEqual(['Ada', null])
 		await page.context().close()
+	})
+})
+
+/** The words of the owners section in one language. */
+const OWNER_WORDS = {
+	en: {
+		share: 'Share',
+		section: 'Owners',
+		field: "Owner's e-mail address",
+		add: 'Add',
+		remove: 'Remove',
+		you: '(you)',
+		refusal: 'This address is not on the list of owners of this server.',
+		notSignedIn: 'Not signed in yet',
+		confirm: 'Remove this owner from the board?',
+	},
+	fr: {
+		share: 'Partager',
+		section: 'Propriétaires',
+		field: 'Adresse e-mail du propriétaire',
+		add: 'Ajouter',
+		remove: 'Retirer',
+		you: '(vous)',
+		refusal: 'Cette adresse ne figure pas dans la liste des propriétaires de ce serveur.',
+		notSignedIn: 'Pas encore connecté',
+		confirm: 'Retirer ce propriétaire du tableau ?',
+	},
+} as const
+
+/** Ada on a new board in `language`, its Share dialog open: the page and the owners section. */
+async function sectionIn(
+	browser: import('@playwright/test').Browser,
+	title: string,
+	language: 'en' | 'fr',
+) {
+	const words = OWNER_WORDS[language]
+	const { page } = await signedInOn(browser, server, uniqueBoard(title), ADA)
+	if (language === 'fr') await chooseLanguage(page, 'fr')
+	await page.getByRole('button', { name: words.share, exact: true }).click()
+	const section = page.getByRole('dialog').getByRole('group', { name: words.section })
+	await expect(section).toBeVisible()
+	return { page, section }
+}
+
+test.describe('The owners section of the Share dialog is named in both languages', () => {
+	for (const [language, name] of [
+		['en', 'The owners section is written in English'],
+		['fr', 'The owners section is written in French'],
+	] as const) {
+		test(name, async ({ browser }) => {
+			const words = OWNER_WORDS[language]
+			const { page, section } = await sectionIn(browser, `owner words ${language}`, language)
+			await expect(section.getByTestId('owner-name')).toHaveText([`Ada ${words.you}`])
+			await expect(
+				section.getByRole('button', { name: `${words.remove} Ada`, exact: true }),
+			).toHaveText(words.remove)
+			await section.getByRole('textbox', { name: words.field }).fill(OUTSIDE)
+			await section.getByRole('button', { name: words.add, exact: true }).click()
+			await expect(section.getByText(words.refusal)).toBeVisible()
+			await page.context().close()
+		})
+	}
+
+	test('The confirmation of a removal and an owner not signed in yet are written in both languages', async ({
+		browser,
+	}) => {
+		for (const [language, newcomer] of [
+			['en', NEWCOMERS[4] ?? ''],
+			['fr', NEWCOMERS[5] ?? ''],
+		] as const) {
+			const words = OWNER_WORDS[language]
+			const { page, section } = await sectionIn(browser, `remove words ${language}`, language)
+			await section.getByRole('textbox', { name: words.field }).fill(newcomer)
+			await section.getByRole('button', { name: words.add, exact: true }).click()
+			await expect(section.getByTestId('owner-name')).toHaveText([
+				`Ada ${words.you}`,
+				words.notSignedIn,
+			])
+			await section.getByRole('button', { name: words.remove, exact: true }).click()
+			await expect(section.getByText(words.confirm)).toBeVisible()
+			await page.context().close()
+		}
 	})
 })

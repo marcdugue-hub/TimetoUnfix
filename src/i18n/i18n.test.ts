@@ -1230,3 +1230,34 @@ describe('The screens of a link are named in both languages (change guest-links)
 		}
 	})
 })
+
+describe('The owners section of the Share dialog is named in both languages', () => {
+	it('The owner words are in both dictionaries', () => {
+		const words: Record<string, [string, string]> = {
+			'owners.title': ['Owners', 'Propriétaires'],
+			'owners.email': ["Owner's e-mail address", 'Adresse e-mail du propriétaire'],
+			'owners.add': ['Add', 'Ajouter'],
+			'owners.remove': ['Remove', 'Retirer'],
+			'owners.you': ['(you)', '(vous)'],
+			'owners.notSignedIn': ['Not signed in yet', 'Pas encore connecté'],
+			'owners.removeConfirm': [
+				'Remove this owner from the board?',
+				'Retirer ce propriétaire du tableau ?',
+			],
+			'owners.notWhitelisted': [
+				'This address is not on the list of owners of this server.',
+				'Cette adresse ne figure pas dans la liste des propriétaires de ce serveur.',
+			],
+		}
+		for (const [key, [en, fr]] of Object.entries(words)) {
+			expect(dictionaries.en[key as Key], key).toBe(en)
+			expect(dictionaries.fr[key as Key], key).toBe(fr)
+		}
+		const keys = (language: 'en' | 'fr') =>
+			Object.keys(dictionaries[language])
+				.filter((k) => k.startsWith('owners.'))
+				.sort()
+		expect(keys('fr')).toEqual(keys('en'))
+		expect(keys('en')).toEqual(Object.keys(words).sort())
+	})
+})
