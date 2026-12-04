@@ -155,10 +155,7 @@ mod tests {
                 ],
             ),
         ];
-        doc.presentation = ["f1", "f2", "f3"]
-            .iter()
-            .map(|f| ShapeId::new(*f))
-            .collect();
+        doc.presentation = ["f1", "f2", "f3"].iter().map(|f| ShapeId::new(f)).collect();
         doc.assets = vec![asset("a2"), asset("a3")];
         doc
     }
@@ -336,10 +333,7 @@ mod tests {
     fn view_patch_filters_the_slides() {
         let doc = three_pages();
         let op = PatchOp::Slides {
-            ids: ["f3", "f1", "f2"]
-                .iter()
-                .map(|f| ShapeId::new(*f))
-                .collect(),
+            ids: ["f3", "f1", "f2"].iter().map(|f| ShapeId::new(f)).collect(),
         };
         let view = view_patch(&patch(vec![op]), Some(&shared(&["p1", "p3"])), &doc);
         assert_eq!(

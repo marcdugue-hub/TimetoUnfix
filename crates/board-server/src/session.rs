@@ -216,7 +216,7 @@ mod tests {
     #[test]
     fn same_secret_of_equal_tokens_is_true() {
         let token = "Kle_q0rmuCQ5Ofo0rFdqEJwGbwSR0Wbsjg1ztn3vjhE";
-        assert!(same_secret(token, &token.to_owned()));
+        assert!(same_secret(token, &String::from(token)));
     }
 
     #[test]
