@@ -79,6 +79,7 @@ export function ShareDialog({
 	address,
 	readOwners,
 	addOwner,
+	removeOwner,
 	onClose,
 }: ShareDialogProps) {
 	const dialog = useRef<HTMLDialogElement>(null)
@@ -95,6 +96,8 @@ export function ShareDialog({
 	const [email, setEmail] = useState('')
 	// "This address is not on the list of owners of this server." after a refused Add.
 	const [outside, setOutside] = useState(false)
+	// The owner whose Remove asks for confirmation.
+	const [removing, setRemoving] = useState<number | null>(null)
 
 	useLayoutEffect(() => {
 		const element = dialog.current
@@ -107,6 +110,7 @@ export function ShareDialog({
 			setOwners([])
 			setEmail('')
 			setOutside(false)
+			setRemoving(null)
 			setDraft(currentPage ? [currentPage] : [])
 			element.showModal()
 		} else if (!open && element.open) {
@@ -194,6 +198,13 @@ export function ShareDialog({
 		if (!('owners' in answer)) return
 		setOwners(answer.owners)
 		setEmail('')
+	}
+
+	/** Remove, confirmed: the new list; removing oneself ends the board's connection (server). */
+	const remove = async (id: number) => {
+		setRemoving(null)
+		const answer = await removeOwner(id)
+		if ('owners' in answer) setOwners(answer.owners)
 	}
 
 	return (
@@ -305,6 +316,7 @@ export function ShareDialog({
 												: `${t('owners.remove')} ${owner.name}`
 										}
 										disabled={owners.length <= 1}
+										onClick={() => setRemoving(owner.id)}
 									>
 										{t('owners.remove')}
 									</button>
@@ -312,6 +324,23 @@ export function ShareDialog({
 							)
 						})}
 					</ul>
+					{removing !== null && (
+						<div className="share-confirm">
+							<p>{t('owners.removeConfirm')}</p>
+							<div className="share-actions">
+								<button
+									type="button"
+									className="share-button"
+									onClick={() => void remove(removing)}
+								>
+									{t('share.confirm')}
+								</button>
+								<button type="button" className="share-button" onClick={() => setRemoving(null)}>
+									{t('share.cancel')}
+								</button>
+							</div>
+						</div>
+					)}
 					<form
 						className="share-actions"
 						onSubmit={(event) => {

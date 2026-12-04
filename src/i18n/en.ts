@@ -495,6 +495,7 @@ export const en = {
 	'owners.you': '(you)',
 	'owners.notSignedIn': 'Not signed in yet',
 	'owners.notWhitelisted': 'This address is not on the list of owners of this server.',
+	'owners.removeConfirm': 'Remove this owner from the board?',
 	'share.joinTitle': 'Join the board',
 	'share.yourName': 'Your name',
 	'share.join': 'Join',
