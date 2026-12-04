@@ -6,13 +6,14 @@ mod common;
 use common::auth::{
     config_signed_in, count, data_files, holds, signed_in_text, version_2_database,
 };
-use common::links::{Owner, add_owner, signed_in};
+use common::links::{Owner, add_owner, remove_owner, signed_in};
 use common::process::Process;
 use common::*;
 use serde_json::Value;
 
 const A: &str = "a@example.test";
 const B: &str = "b@example.test";
+const C: &str = "c@example.test";
 const OUTSIDE: &str = "zed@example.test";
 
 /// The owner entries of an answer of the owner routes.
@@ -219,4 +220,133 @@ async fn a_board_has_a_list_of_owners_an_owner_added_before_its_first_sign_in_ta
     assert_eq!(session["name"], "Bea Example", "{session}");
     let owners = owners_of(&a.read_owners("a").await);
     assert_eq!(owners[1]["name"], "Bea Example", "{owners:?}");
+}
+
+/// The account id of the owner that reads `answer` (its `you` entry).
+fn own_id(answer: &Answer) -> i64 {
+    owners_of(answer)
+        .iter()
+        .find(|o| o["you"] == true)
+        .and_then(|o| o["id"].as_i64())
+        .expect("the caller in the list")
+}
+
+/// A signed-in on its board "a" with B added and signed in: the fake, the configuration, A, B,
+/// and A's socket on "a".
+async fn a_and_b(
+    owners: &[&str],
+) -> (
+    board_oidc_fake::FakeProvider,
+    board_server::Config,
+    Owner,
+    Owner,
+    Socket,
+) {
+    let (fake, config, a) = signed_in(owners).await;
+    let (socket, welcome) = a.join("a").await;
+    assert_eq!(welcome["role"], "owner", "{welcome}");
+    assert_eq!(a.add_owner("a", B).await.status, 200);
+    let b = Owner::sign_in(a.addr, &fake, &config, B).await;
+    (fake, config, a, b, socket)
+}
+
+/// An owner removes an owner › A co-owner removes the creator
+#[tokio::test]
+async fn an_owner_removes_an_owner_a_co_owner_removes_the_creator() {
+    let (_fake, _config, a, b, socket) = a_and_b(&[A, B]).await;
+    drop(socket);
+    let a_id = own_id(&a.read_owners("a").await);
+    let answer = b.remove_owner("a", a_id).await;
+    assert_eq!(
+        answer.status,
+        200,
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
+    let owners = owners_of(&answer);
+    assert_eq!(owners.len(), 1, "{owners:?}");
+    assert_eq!(owners[0]["you"], true, "B alone: {owners:?}");
+    assert_refused(&a.read_links("a").await, 403, "forbidden");
+    let (mut again, first) = a.join("a").await;
+    assert_eq!(
+        first,
+        serde_json::json!({ "t": "error", "code": "not-owner" })
+    );
+    assert!(closed(&mut again).await, "the connection stays open");
+}
+
+/// An owner removes an owner › The last owner cannot be removed
+#[tokio::test]
+async fn an_owner_removes_an_owner_the_last_owner_cannot_be_removed() {
+    let (_fake, _config, a) = signed_in(&[A]).await;
+    let (socket, _) = a.join("a").await;
+    drop(socket);
+    let a_id = own_id(&a.read_owners("a").await);
+    assert_refused(&a.remove_owner("a", a_id).await, 400, "last-owner");
+    let (_again, welcome) = a.join("a").await;
+    assert_eq!(welcome["role"], "owner", "{welcome}");
+}
+
+/// An owner removes an owner › An account outside the list cannot be removed
+#[tokio::test]
+async fn an_owner_removes_an_owner_an_account_outside_the_list_cannot_be_removed() {
+    let (_fake, config, a) = signed_in(&[A]).await;
+    let (_socket, _) = a.join("a").await;
+    let a_id = own_id(&a.read_owners("a").await);
+    assert_refused(&a.remove_owner("a", a_id + 1000).await, 404, "no-owner");
+    assert_eq!(listed(&config, "a"), 1, "A alone in the list of a");
+}
+
+/// An owner removes an owner › Only an owner of the board removes its owners
+#[tokio::test]
+async fn an_owner_removes_an_owner_only_an_owner_of_the_board_removes_its_owners() {
+    let (fake, config, a, _b, _socket) = a_and_b(&[A, B, C]).await;
+    let c = Owner::sign_in(a.addr, &fake, &config, C).await;
+    let b_id = owners_of(&a.read_owners("a").await)[1]["id"]
+        .as_i64()
+        .expect("the id of B");
+    assert_refused(&c.remove_owner("a", b_id).await, 403, "forbidden");
+    let without_token = a.headers_with(false, &a.origin);
+    assert_refused(
+        &remove_owner(a.addr, "a", b_id, &without_token).await,
+        403,
+        "forbidden",
+    );
+    let other_origin = a.headers_with(true, "http://evil.example");
+    assert_refused(
+        &remove_owner(a.addr, "a", b_id, &other_origin).await,
+        403,
+        "forbidden",
+    );
+    assert_eq!(listed(&config, "a"), 2, "A and B in the list of a");
+}
+
+/// An owner removes an owner › Two owners who remove each other at once leave one owner
+#[tokio::test]
+async fn an_owner_removes_an_owner_two_owners_who_remove_each_other_at_once_leave_one_owner() {
+    let (_fake, config, a, b, _socket) = a_and_b(&[A, B]).await;
+    let a_id = own_id(&a.read_owners("a").await);
+    let b_id = own_id(&b.read_owners("a").await);
+    let (first, second) = tokio::join!(a.remove_owner("a", b_id), b.remove_owner("a", a_id));
+    let answers = [&first, &second];
+    let removed = answers.iter().filter(|x| x.status == 200).count();
+    assert_eq!(
+        removed, 1,
+        "exactly one removal passes: {} {}",
+        first.status, second.status
+    );
+    let refused = answers
+        .iter()
+        .find(|x| x.status != 200)
+        .expect("one refused");
+    assert!(
+        matches!(
+            (refused.status, code_of(refused).as_str()),
+            (403, Some("forbidden")) | (400, Some("last-owner"))
+        ),
+        "{} {}",
+        refused.status,
+        String::from_utf8_lossy(&refused.body)
+    );
+    assert_eq!(listed(&config, "a"), 1, "one owner left in the list of a");
 }
