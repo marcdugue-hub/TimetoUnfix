@@ -9,6 +9,7 @@ import type { BoardEntry, DocumentsList, Refused } from '../collab/documents'
 export interface DocumentsCalls {
 	read: () => Promise<DocumentsList | Refused>
 	create: () => Promise<{ name: string } | Refused>
+	rename: (board: string, title: string) => Promise<{ title: string } | Refused>
 }
 
 interface Props {
@@ -34,6 +35,8 @@ export function DocumentsPage({ readSession, startOf, calls, boardAddress, open 
 	const t = (key: Key) => translate(screenLanguage(navigator.language), key)
 	const [session, setSession] = useState<SessionInfo | null>(null)
 	const [list, setList] = useState<DocumentsList | null>(null)
+	/** The board whose title is being edited, and the title typed. */
+	const [editing, setEditing] = useState<{ name: string; title: string } | null>(null)
 
 	useEffect(() => {
 		let cancelled = false
@@ -62,6 +65,15 @@ export function DocumentsPage({ readSession, startOf, calls, boardAddress, open 
 		if (!('refused' in answer)) open(boardAddress(answer.name))
 	}
 
+	const rename = async () => {
+		if (csrf === null || editing === null) return
+		const wanted = editing.title.trim()
+		setEditing(null)
+		if (wanted === '') return
+		await calls(csrf).rename(editing.name, wanted)
+		await reload()
+	}
+
 	if (session === null) return null
 	if (!session.signedIn) {
 		return <SignInScreen t={t} providers={session.providers} startOf={startOf} />
@@ -73,10 +85,38 @@ export function DocumentsPage({ readSession, startOf, calls, boardAddress, open 
 			<ul>
 				{entries.map((entry) => (
 					<li key={entry.name} className="documents-row">
-						<a data-testid="board-title" href={boardAddress(entry.name)}>
-							{entry.title || t('documents.untitled')}
-						</a>
+						{editing?.name === entry.name ? (
+							<form
+								className="documents-rename"
+								onSubmit={(event) => {
+									event.preventDefault()
+									void rename()
+								}}
+							>
+								<input
+									aria-label={t('documents.titleField')}
+									value={editing.title}
+									// biome-ignore lint/a11y/noAutofocus: the field opens on the user's own press
+									autoFocus
+									onChange={(event) => setEditing({ ...editing, title: event.target.value })}
+									onKeyDown={(event) => {
+										if (event.key === 'Escape') setEditing(null)
+									}}
+								/>
+								<button type="submit">{t('documents.ok')}</button>
+							</form>
+						) : (
+							<a data-testid="board-title" href={boardAddress(entry.name)}>
+								{entry.title || t('documents.untitled')}
+							</a>
+						)}
 						<span className="documents-date">{date.format(new Date(entry.updated))}</span>
+						<button
+							type="button"
+							onClick={() => setEditing({ name: entry.name, title: entry.title })}
+						>
+							{t('documents.rename')}
+						</button>
 					</li>
 				))}
 			</ul>

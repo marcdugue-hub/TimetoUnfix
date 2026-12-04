@@ -7,7 +7,7 @@ import { electronHost } from '../host/electron'
 import { webHost } from '../host/web'
 import { BoardPage } from './BoardPage'
 import { readSession, startAddress } from './collab/auth'
-import { createBoard, isDocumentsAddress, readDocuments } from './collab/documents'
+import { createBoard, isDocumentsAddress, readDocuments, renameBoard } from './collab/documents'
 import { DocumentsPage } from './documents/DocumentsPage'
 
 const root = document.getElementById('root')
@@ -27,6 +27,7 @@ createRoot(root).render(
 				calls={(csrf) => ({
 					read: () => readDocuments(fetcher, csrf),
 					create: () => createBoard(fetcher, csrf),
+					rename: (board, title) => renameBoard(fetcher, csrf, board, title),
 				})}
 				boardAddress={(name) => `/?board=${encodeURIComponent(name)}`}
 				open={(address) => window.location.assign(address)}

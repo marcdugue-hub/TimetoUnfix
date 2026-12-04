@@ -507,6 +507,9 @@ export const en = {
 	'documents.shared': 'Shared with me',
 	'documents.untitled': 'Untitled board',
 	'documents.new': 'New board',
+	'documents.rename': 'Rename',
+	'documents.titleField': 'Board title',
+	'documents.ok': 'OK',
 } as const
 
 export type Key = keyof typeof en

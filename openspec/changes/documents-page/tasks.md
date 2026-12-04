@@ -95,8 +95,8 @@ Scope (proposal, design Non-Goals): thumbnails and folders are deferred; do not 
 
 ## 17. Rename
 
-- [ ] 17.1 Write the failing e2e test `An owner renames a board from the documents page › The owner renames a board` (the title in the Properties dialog read as `e2e/document-properties.spec.ts` does). Run the file; expected failure: no button "Rename" on "Plan".
-- [ ] 17.2 Implement it: Rename with its inline field (Enter or OK, Escape cancels), the list read again.
+- [x] 17.1 Write the failing e2e test `An owner renames a board from the documents page › The owner renames a board` (the title in the Properties dialog read as `e2e/document-properties.spec.ts` does). Run the file; expected failure: no button "Rename" on "Plan".
+- [x] 17.2 Implement it: Rename with its inline field (Enter or OK, Escape cancels), the list read again.
 
 ## 18. Duplicate
 

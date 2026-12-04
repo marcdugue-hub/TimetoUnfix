@@ -28,6 +28,9 @@ export type ServerMessage =
 			upload?: string
 			/** The account of a signed-in owner (change `owner-auth`, design D6). */
 			account?: { name: string }
+			/** The title of the board, which the document JSON leaves out (change `documents-page`,
+			 * design D13). */
+			title?: string
 	  }
 	| { t: 'patch'; from: string; seq: number; patch: Patch }
 	| { t: 'error'; code: string }
