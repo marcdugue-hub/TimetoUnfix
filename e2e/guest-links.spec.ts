@@ -3,6 +3,7 @@ import { createShape, dragShapeBy, make, pressEscape } from './helpers'
 import { type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
 import {
 	joinAs,
+	lastCopy,
 	linkAddress,
 	makeLink,
 	nameField,
@@ -202,5 +203,81 @@ test.describe('The Share button opens the Share dialog', () => {
 		await page.waitForFunction(() => window.__e2e?.ready === true)
 		await expect(page.getByRole('button', { name: 'Export' })).toBeVisible()
 		await expect(shareButton(page)).toHaveCount(0)
+	})
+})
+
+test.describe('Copy link puts the link on the clipboard', () => {
+	test('Copy link puts the guest link on the clipboard', async ({ browser }) => {
+		const { owner, board } = await boardWithPostIt(browser, 'copy guest link')
+		await shareButton(owner).click()
+		const dialog = shareDialog(owner)
+		await dialog.getByRole('button', { name: 'Copy link' }).click()
+		await expect(dialog.getByText('Link copied')).toBeVisible()
+		const copied = await lastCopy(owner)
+		expect(copied).toMatch(
+			new RegExp(`^${server.origin}/\\?board=${board}&guest=[A-Za-z0-9_-]{43}$`),
+		)
+		await owner.context().close()
+	})
+
+	test('The reader link is another address', async ({ browser }) => {
+		const { owner, board } = await boardWithPostIt(browser, 'copy reader link')
+		await shareButton(owner).click()
+		const dialog = shareDialog(owner)
+		await dialog.getByRole('button', { name: 'Copy link' }).click()
+		await expect(dialog.getByText('Link copied')).toBeVisible()
+		const guest = (await lastCopy(owner)) ?? ''
+		await dialog.getByRole('radio', { name: 'Reader (view only)' }).check()
+		await dialog.getByRole('button', { name: 'Copy link' }).click()
+		await expect.poll(() => lastCopy(owner)).toContain('&reader=')
+		const reader = (await lastCopy(owner)) ?? ''
+		expect(reader).toMatch(
+			new RegExp(`^${server.origin}/\\?board=${board}&reader=[A-Za-z0-9_-]{43}$`),
+		)
+		expect(reader.split('=').at(-1)).not.toBe(guest.split('=').at(-1))
+		await owner.context().close()
+	})
+
+	test('Copy link is disabled without a page', async ({ browser }) => {
+		const { owner } = await boardOfPages(browser, 'copy without page', ['Today', 'Target'])
+		await shareButton(owner).click()
+		const dialog = shareDialog(owner)
+		await expect(dialog.getByRole('checkbox', { name: 'Target' })).toBeChecked()
+		await dialog.getByRole('checkbox', { name: 'Target' }).uncheck()
+		await expect(dialog.getByRole('button', { name: 'Copy link' })).toBeDisabled()
+		await owner.context().close()
+	})
+
+	test('The last page of a link cannot be unticked', async ({ browser }) => {
+		const { owner } = await boardOfPages(browser, 'last page', ['Today', 'Target'])
+		await shareButton(owner).click()
+		let dialog = shareDialog(owner)
+		await dialog.getByRole('button', { name: 'Copy link' }).click()
+		await expect(dialog.getByText('Link copied')).toBeVisible()
+		await owner.keyboard.press('Escape')
+		await expect(dialog).toBeHidden()
+		await shareButton(owner).click()
+		dialog = shareDialog(owner)
+		await expect(dialog.getByRole('radio', { name: 'Guest (can edit)' })).toBeChecked()
+		await expect(dialog.getByRole('checkbox', { name: 'Target' })).toBeChecked()
+		await expect(dialog.getByRole('checkbox', { name: 'Target' })).toBeDisabled()
+		await expect(dialog.getByRole('checkbox', { name: 'Today' })).toBeEnabled()
+		await owner.context().close()
+	})
+
+	test('Ticking a page shares it with the joined guest', async ({ browser }) => {
+		const { owner, board } = await boardOfPages(browser, 'tick a page', ['Today', 'Target'])
+		const today = await pageAt(owner, 0)
+		const token = await makeLink(owner, board, 'guest', [today])
+		const { page } = await openLink(browser, linkAddress(server, board, 'guest', token))
+		await joinAs(page, 'Ada')
+		await expect.poll(() => pageNames(page)).toEqual(['Today'])
+		await shareButton(owner).click()
+		const dialog = shareDialog(owner)
+		await expect(dialog.getByRole('checkbox', { name: 'Today' })).toBeChecked()
+		await dialog.getByRole('checkbox', { name: 'Target' }).check()
+		await expect.poll(() => pageNames(page)).toEqual(['Today', 'Target'])
+		await page.context().close()
+		await owner.context().close()
 	})
 })
