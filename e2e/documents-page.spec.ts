@@ -190,6 +190,24 @@ test.describe('Deleting a board puts it in the trash', () => {
 		await expect(titles(page, 'Trash')).toHaveText(['Plan'])
 		await page.context().close()
 	})
+
+	test('The page explains a board in the trash', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(12))
+		const name = await boardTitled(page, 'Plan')
+		expect((await callServer(page, 'DELETE', `/board/${name}`)).status).toBe(204)
+		let sockets = 0
+		page.on('websocket', () => {
+			sockets += 1
+		})
+		await page.goto(`${server.origin}/?board=${name}`)
+		await expect(
+			page.getByText('This board is in the trash. Restore it from My boards.'),
+		).toBeVisible()
+		const opened = sockets
+		await page.waitForTimeout(3000)
+		expect(sockets).toBe(opened)
+		await page.context().close()
+	})
 })
 
 test.describe('The trash keeps a board for a configured time', () => {
