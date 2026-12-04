@@ -474,6 +474,10 @@ export const en = {
 	'account.button': 'Account: {name}',
 	'account.name': 'Display name',
 	'account.signOut': 'Sign out',
+	// The links of a board (change guest-links).
+	'share.joinTitle': 'Join the board',
+	'share.yourName': 'Your name',
+	'share.join': 'Join',
 } as const
 
 export type Key = keyof typeof en

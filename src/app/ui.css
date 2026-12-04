@@ -1907,6 +1907,29 @@
 	border-color: #0b57d0;
 }
 
+.account-screen-field {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.account-screen-field input {
+	padding: 8px 10px;
+	font: inherit;
+	border: 1px solid #b0b0b0;
+	border-radius: 6px;
+}
+
+button.account-screen-provider {
+	font: inherit;
+	cursor: pointer;
+}
+
+button.account-screen-provider:disabled {
+	color: #8a8a8a;
+	cursor: default;
+}
+
 .account-screen-message {
 	margin: 0;
 	padding: 8px 12px;

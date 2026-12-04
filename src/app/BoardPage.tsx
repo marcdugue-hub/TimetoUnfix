@@ -59,6 +59,7 @@ import {
 	storeName,
 } from './collab/auth'
 import { OnlineClient, type OnlineState, onlineAddress } from './collab/client'
+import { rememberedName, rememberName } from './collab/guestName'
 import { ReconnectBanner } from './collab/ReconnectBanner'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
 import { ExportDialog, type ExportInfo } from './export/ExportDialog'
@@ -81,6 +82,7 @@ import { runRender } from './render/run'
 import { ShapeStyleToolbar } from './ShapeStyleToolbar'
 import { ShapeToolbar } from './ShapeToolbar'
 import { StarToolbar } from './StarToolbar'
+import { NameScreen } from './share/NameScreen'
 import { AgentSkillDialog } from './skill/AgentSkillDialog'
 import { STARTER_KIND, starterDocument } from './starter'
 import { TeamToolbar } from './TeamToolbar'
@@ -319,6 +321,9 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const [account, setAccount] = useState<SessionInfo | null>(null)
 	// The marker of a refused or failed sign-in, read once from the address and removed from it.
 	const [signInMarker, setSignInMarker] = useState<SignInMarker | null>(null)
+	// The join of a guest link waits for a name (change `guest-links`, design D7): the function
+	// that joins with it, while the name screen is shown.
+	const [nameRequest, setNameRequest] = useState<((name: string) => void) | null>(null)
 	// The client of an online page, for the account actions (change `owner-auth`).
 	const onlineClient = useRef<OnlineClient | null>(null)
 	const exportRefusedRef = useRef(false)
@@ -643,24 +648,39 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			// A page opened with an online board address joins it: the welcome seeds the board
 			// (collab-spike, design D6). Any other page stays local.
 			const online = file ? null : onlineAddress(window.location.search)
+			const transport = host.boardTransport
 			if (file) c.openInitial(file)
-			else if (online && host.boardTransport) {
-				const joining = new OnlineClient(c, online, host.boardTransport)
-				client = joining
-				onlineClient.current = joining
-				const marker = readSignInMarker(window.location, (address) =>
-					window.history.replaceState(window.history.state, '', address),
-				)
-				if (marker) setSignInMarker(marker)
-				void readSession((input, init) => fetch(input, init)).then((info) => {
-					if (!cancelled) setAccount(info)
-				})
-				joining.onChange(() => {
-					setOnline(joining.state())
-					const role = joining.role()
-					exportRefusedRef.current = role === 'guest' || role === 'reader'
-					setExportRefused(exportRefusedRef.current)
-				})
+			else if (online && transport) {
+				const start = (address: string) => {
+					const joining = new OnlineClient(c, address, transport)
+					client = joining
+					onlineClient.current = joining
+					joining.onChange(() => {
+						setOnline(joining.state())
+						const role = joining.role()
+						exportRefusedRef.current = role === 'guest' || role === 'reader'
+						setExportRefused(exportRefusedRef.current)
+					})
+				}
+				const params = new URLSearchParams(window.location.search)
+				if (params.get('guest') !== null) {
+					// A guest link joins once its user gave a name, remembered in the browser.
+					setNameRequest(() => (name: string) => {
+						rememberName(browserStorage(), name)
+						setNameRequest(null)
+						if (!cancelled)
+							start(onlineAddress(window.location.search, window.location, name) ?? online)
+					})
+				} else {
+					start(online)
+					const marker = readSignInMarker(window.location, (address) =>
+						window.history.replaceState(window.history.state, '', address),
+					)
+					if (marker) setSignInMarker(marker)
+					void readSession((input, init) => fetch(input, init)).then((info) => {
+						if (!cancelled) setAccount(info)
+					})
+				}
 			} else if (isE2E() && !isStarterRequested()) c.seed({ shapes: [] })
 			else {
 				// The starting Base is a Strongly Aligned Base, at the default size of its own row.
@@ -845,7 +865,9 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						height: '100%',
 						// No board behind the screens of a refused owner join (change `owner-auth`).
 						visibility:
-							online === 'sign-in-required' || online === 'not-owner' ? 'hidden' : undefined,
+							online === 'sign-in-required' || online === 'not-owner' || nameRequest
+								? 'hidden'
+								: undefined,
 						background: background,
 						touchAction: 'none',
 						// Over the drawing area the mode replaces the system cursor with its dot.
@@ -1141,6 +1163,9 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					}
 				/>
 			)}
+			{nameRequest && (
+				<NameScreen t={screenT} initial={rememberedName(browserStorage())} onJoin={nameRequest} />
+			)}
 			{online === 'not-owner' && (
 				<OwnerScreen t={screenT}>
 					<div className="owner-screen-account">{accountMenu(screenT)}</div>
@@ -1173,6 +1198,15 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			)}
 		</div>
 	)
+}
+
+/** The storage of the browser, or `null` where it is blocked (change `guest-links`). */
+function browserStorage(): Storage | null {
+	try {
+		return window.localStorage
+	} catch {
+		return null
+	}
 }
 
 /** The placeholder of each row of the Text sizes section: the size of its family with none. */

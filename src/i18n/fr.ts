@@ -478,4 +478,8 @@ export const fr: Record<Key, string> = {
 	'account.button': 'Compte : {name}',
 	'account.name': 'Nom affiché',
 	'account.signOut': 'Se déconnecter',
+	// The links of a board (change guest-links).
+	'share.joinTitle': 'Rejoindre le tableau',
+	'share.yourName': 'Votre nom',
+	'share.join': 'Rejoindre',
 }
