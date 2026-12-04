@@ -666,3 +666,124 @@ async fn the_trash_keeps_a_board_for_a_configured_time_the_server_empties_the_tr
     tokio::time::sleep(std::time::Duration::from_secs(3)).await;
     assert_eq!(stored_documents(&config.data_dir, "a"), 0);
 }
+
+/// The board routes of design D2 on `a` and on `t` (in the trash): method, path, body.
+fn board_routes() -> Vec<(&'static str, &'static str, &'static str)> {
+    vec![
+        ("PUT", "/board/a/title", r#"{"title":"Stolen"}"#),
+        ("POST", "/board/a/duplicate", r#"{"title":"Copy of Plan"}"#),
+        ("GET", "/board/a/pages", ""),
+        ("DELETE", "/board/a", ""),
+        ("POST", "/board/t/restore", ""),
+        ("DELETE", "/board/t/forever", ""),
+    ]
+}
+
+/// A signed in with its board "a" titled "Plan" and its board "t" in the trash.
+async fn a_plan_and_trash(
+    owners: &[&str],
+) -> (board_oidc_fake::FakeProvider, board_server::Config, Owner) {
+    let (fake, config, a) = signed_in(owners).await;
+    let (socket, _) = a.join("a").await;
+    drop(socket);
+    assert_eq!(rename(&a, "a", "Plan").await.status, 200);
+    let (socket, _) = a.join("t").await;
+    drop(socket);
+    assert_eq!(delete(&a, "t").await.status, 204);
+    (fake, config, a)
+}
+
+/// Asserts that "a" kept its title outside the trash, "t" is still in the trash, and A owns
+/// `owners_boards` boards (no copy was made).
+async fn nothing_changed(a: &Owner, owners_boards: usize) {
+    let list = documents(a).await;
+    assert_eq!(names(&list, "mine"), vec!["a"], "{list}");
+    assert_eq!(entry(&list, "mine", "a")["title"], "Plan", "{list}");
+    assert_eq!(names(&list, "trash"), vec!["t"], "{list}");
+    assert_eq!(
+        list["mine"].as_array().map(Vec::len),
+        Some(owners_boards),
+        "{list}"
+    );
+}
+
+/// Only a signed-in owner reaches the documents page › The routes of a board refuse an owner outside its list
+#[tokio::test]
+async fn only_a_signed_in_owner_reaches_the_documents_page_the_routes_of_a_board_refuse_an_owner_outside_its_list()
+ {
+    let (fake, config, a) = a_plan_and_trash(&[A, C]).await;
+    let c = Owner::sign_in(a.addr, &fake, &config, C).await;
+    for (method, path, body) in board_routes() {
+        let answer = by(&c, method, path, body).await;
+        assert_eq!(
+            (answer.status, code_of(&answer)),
+            (403, Value::from("forbidden")),
+            "{method} {path}: {}",
+            String::from_utf8_lossy(&answer.body)
+        );
+    }
+    nothing_changed(&a, 1).await;
+    let list = documents(&c).await;
+    assert!(names(&list, "mine").is_empty(), "{list}");
+}
+
+/// Only a signed-in owner reaches the documents page › The routes of a board need the session, its token and the server's origin
+#[tokio::test]
+async fn only_a_signed_in_owner_reaches_the_documents_page_the_routes_of_a_board_need_the_session_its_token_and_the_servers_origin()
+ {
+    let (_fake, _config, a) = a_plan_and_trash(&[A]).await;
+    let no_session = vec![
+        ("Origin".to_owned(), a.origin.clone()),
+        ("X-CSRF-Token".to_owned(), a.csrf.clone()),
+        ("Content-Type".to_owned(), "application/json".to_owned()),
+    ];
+    let variants = [
+        ("without a session", no_session),
+        ("without its token", a.headers_with(false, &a.origin)),
+        ("from another origin", a.headers_with(true, EVIL)),
+    ];
+    for (label, headers) in &variants {
+        for (method, path, body) in board_routes() {
+            let answer = call(&a, method, path, headers, body).await;
+            assert_eq!(
+                (answer.status, code_of(&answer)),
+                (403, Value::from("forbidden")),
+                "{method} {path} {label}: {}",
+                String::from_utf8_lossy(&answer.body)
+            );
+        }
+    }
+    nothing_changed(&a, 1).await;
+}
+
+/// Each board of the documents page has a Share button › The server gives the pages of a board to its owners
+#[tokio::test]
+async fn each_board_of_the_documents_page_has_a_share_button_the_server_gives_the_pages_of_a_board_to_its_owners()
+ {
+    use common::links::{named_page, with_pages};
+    let (_fake, _config, a) = signed_in(&[A]).await;
+    let (mut socket, _) = a.join("a").await;
+    with_pages(
+        &mut socket,
+        vec![
+            named_page("p-today", "Today", Vec::new()),
+            named_page("p-target", "Target", Vec::new()),
+        ],
+    )
+    .await;
+    let answer = by(&a, "GET", "/board/a/pages", "").await;
+    assert_eq!(
+        answer.status,
+        200,
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
+    assert_eq!(answer.header("cache-control"), Some("no-store"));
+    assert_eq!(
+        answer.json(),
+        serde_json::json!({ "pages": [
+            { "id": "p-today", "name": "Today" },
+            { "id": "p-target", "name": "Target" },
+        ] })
+    );
+}
