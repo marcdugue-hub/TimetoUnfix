@@ -142,3 +142,11 @@ Scope (proposal, design Non-Goals): thumbnails and folders are deferred; do not 
 
 - [x] 24.1 Write the decision record `docs/decisions/0114-documents-page.md` (design D1 to D12, the deferred thumbnails and folders with their reasons, the owner points: sign-in heading reused, images of the trash still counted, the copy's title made by the page) and its row in `docs/decisions/README.md`; a line in the deployment notes for `trash_seconds`.
 - [x] 24.2 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, and the full `npm run test:e2e`; all green. Tick every task (`docs:` commit).
+
+## 25. Review fixes
+
+- [x] 25.1 Spec: the root redirects a browser (a request that accepts HTML) only, in line with sync-server "The root gives the page".
+- [ ] 25.2 Write the failing store test `The trash keeps a board for a configured time › A board restored before its removal is kept` (inline in `store.rs`: `remove_board` on a board not in the trash). Expected failure: the board's rows are removed.
+- [ ] 25.3 Implement it: `remove_board` removes only a board whose `deleted` is set, in its transaction.
+- [ ] 25.4 Write the failing server test `An owner renames a board from the documents page › A rename of a board never written is stored`. Expected failure: the title listed is empty.
+- [ ] 25.5 Implement it: the rename of a closed board with no stored document stores an empty document with the title.

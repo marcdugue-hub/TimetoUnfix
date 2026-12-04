@@ -26,8 +26,8 @@ The documents page SHALL live at the address `/documents` of the online server, 
 - **THEN** every answer is 403 `forbidden`, "a" keeps its title and is not in the trash, "t" is still stored in the trash, and A owns no new board
 
 #### Scenario: The root of the server opens the documents page
-- **WHEN** a client asks `/` of a server whose web page folder is set
-- **THEN** the answer redirects to `/documents`
+- **WHEN** a browser (a request that accepts HTML) asks `/` of a server whose web page folder is set
+- **THEN** the answer redirects to `/documents`; a client that does not accept HTML still receives the page itself (sync-server, "The root gives the page")
 
 #### Scenario: A visitor without a session is asked to sign in
 - **WHEN** a visitor without a session opens `/documents`
@@ -109,6 +109,11 @@ Rename SHALL set the title of the document, the same title as the Properties dia
 - **WHEN** A sets the title of "a" to "   "
 - **THEN** the answer is 400 `bad-title` and the title of "a" does not change
 
+#### Scenario: A rename of a board never written is stored
+- **GIVEN** a signed-in owner A with a board "a" joined once and never written, that no participant has open
+- **WHEN** A sets the title of "a" to "Target" through the server
+- **THEN** the answer is 200 and `GET /documents` gives "a" titled "Target"
+
 ### Requirement: An owner duplicates a board
 
 Duplicate SHALL make a new board holding the pages, shapes and settings of the board, titled "Copy of <title>", whose only owner is the caller; the links and the other owners SHALL NOT be copied. The images of the copy SHALL count against the caller's quota, and a copy that would exceed it SHALL be refused with 400 `quota-exceeded`, storing nothing.
@@ -185,6 +190,11 @@ The documents page SHALL list under "Trash" the deleted boards of the owner, eac
 - **GIVEN** a signed-in owner A with a board "a" not in the trash
 - **WHEN** A asks to delete "a" forever through the server
 - **THEN** the answer is 400 `not-in-trash` and "a" is still stored
+
+#### Scenario: A board restored before its removal is kept
+- **GIVEN** a board "a" of A checked in the trash by a Delete forever or by the purge of the trash
+- **WHEN** "a" is restored before the server removes it
+- **THEN** the removal removes nothing and "a" is still stored with its owners
 
 #### Scenario: The server empties the trash after its time
 - **GIVEN** a server configured with `trash_seconds = 1` and `media_gc_seconds = 1`, and a board "a" of A put in the trash
