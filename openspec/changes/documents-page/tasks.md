@@ -130,13 +130,13 @@ Scope (proposal, design Non-Goals): thumbnails and folders are deferred; do not 
 
 ## 22. Undo
 
-- [ ] 22.1 Write the e2e test `Managing documents is not an undo step › Undo after a rename undoes the gesture before` (two pages of A in one context: the board and `/documents`). Run the file; expected: passes at once (the rename is a remote patch, design D9): commit as a guard and say so; a failure would be the title undone or the Post-it kept.
-- [ ] 22.2 Implement it only if 22.1 failed.
+- [x] 22.1 Write the e2e test `Managing documents is not an undo step › Undo after a rename undoes the gesture before` (two pages of A in one context: the board and `/documents`). Run the file; expected: passes at once (the rename is a remote patch, design D9): commit as a guard and say so; a failure would be the title undone or the Post-it kept.
+- [x] 22.2 Implement it only if 22.1 failed.
 
 ## 23. Both languages
 
-- [ ] 23.1 Write the failing tests `The documents page is named in both languages › The documents page is written in English`, `› The documents page is written in French`, `› An untitled board and a copy are named in both languages`, `› The screen of a board in the trash is written in both languages`, `› The My boards entry follows the language` in `e2e/documents-page.spec.ts` (Playwright `locale`), and `› The documents words are in both dictionaries` in `src/i18n/i18n.test.ts` (the `documents.*` keys listed). Run `npx playwright test e2e/documents-page.spec.ts --project=chromium -g "both languages"` and `npm run test:unit -- src/i18n`; expected failure: the French texts are missing (earlier tasks may have written English placeholders in `fr.ts`); those already right are committed as guards and the Red line says so.
-- [ ] 23.2 Implement it: the French texts of `src/i18n/fr.ts` (the banner exactly as the brief gives it).
+- [x] 23.1 Write the failing tests `The documents page is named in both languages › The documents page is written in English`, `› The documents page is written in French`, `› An untitled board and a copy are named in both languages`, `› The screen of a board in the trash is written in both languages`, `› The My boards entry follows the language` in `e2e/documents-page.spec.ts` (Playwright `locale`), and `› The documents words are in both dictionaries` in `src/i18n/i18n.test.ts` (the `documents.*` keys listed). Run `npx playwright test e2e/documents-page.spec.ts --project=chromium -g "both languages"` and `npm run test:unit -- src/i18n`; expected failure: the French texts are missing (earlier tasks may have written English placeholders in `fr.ts`); those already right are committed as guards and the Red line says so.
+- [x] 23.2 Implement it: the French texts of `src/i18n/fr.ts` (the banner exactly as the brief gives it).
 
 ## 24. Documentation and gate
 
