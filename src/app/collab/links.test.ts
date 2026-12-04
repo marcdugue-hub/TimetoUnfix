@@ -22,7 +22,7 @@ describe('The links of a board on the page (change guest-links, design D2)', () 
 		const fetcher = fakeFetch(200, answer)
 		expect(await readLinks(fetcher, 'csrf-1', 'my board')).toEqual(answer)
 		expect(fetcher).toHaveBeenCalledTimes(1)
-		const [address, init] = fetcher.mock.calls[0]
+		const [address, init] = fetcher.mock.calls[0] ?? []
 		expect(address).toBe('/board/my%20board/links')
 		expect(init?.method ?? 'GET').toBe('GET')
 		expect(init?.credentials).toBe('same-origin')
@@ -35,7 +35,7 @@ describe('The links of a board on the page (change guest-links, design D2)', () 
 			token: TOKEN,
 			pages: ['p1', 'p2'],
 		})
-		const [address, init] = fetcher.mock.calls[0]
+		const [address, init] = fetcher.mock.calls[0] ?? []
 		expect(address).toBe('/board/a/links/guest')
 		expect(init?.method).toBe('PUT')
 		expect(init?.credentials).toBe('same-origin')
@@ -46,7 +46,7 @@ describe('The links of a board on the page (change guest-links, design D2)', () 
 	it('draws a new token with a POST', async () => {
 		const fetcher = fakeFetch(200, { token: TOKEN, pages: ['p1'] })
 		expect(await newLink(fetcher, 'csrf-1', 'a', 'reader')).toEqual({ token: TOKEN, pages: ['p1'] })
-		const [address, init] = fetcher.mock.calls[0]
+		const [address, init] = fetcher.mock.calls[0] ?? []
 		expect(address).toBe('/board/a/links/reader/new')
 		expect(init?.method).toBe('POST')
 		expect(init?.credentials).toBe('same-origin')
