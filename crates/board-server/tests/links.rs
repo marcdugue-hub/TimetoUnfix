@@ -415,3 +415,93 @@ async fn an_owner_regenerates_a_link_a_guest_of_the_old_link_is_closed() {
     )
     .await;
 }
+
+/// A server process signed in through a new fake provider with the owner A: the fake, the
+/// configuration, the process and A signed in.
+async fn process_signed_in() -> (
+    board_oidc_fake::FakeProvider,
+    board_server::Config,
+    common::process::Process,
+    Owner,
+) {
+    let fake = board_oidc_fake::start().await.expect("the fake provider");
+    let text = common::auth::signed_in_text(&fake, &["a@example.test"], "snapshot_seconds = 1");
+    let config = board_server::Config::parse(&text).expect("a configuration");
+    let server = common::process::Process::start(&text);
+    let owner = Owner::sign_in(server.addr, &fake, &config, "a@example.test").await;
+    (fake, config, server, owner)
+}
+
+/// A link opens its role on its pages › The guest name is neither stored nor logged
+#[tokio::test]
+async fn a_link_opens_its_role_on_its_pages_the_guest_name_is_neither_stored_nor_logged() {
+    let (_fake, config, mut server, owner) = process_signed_in().await;
+    let (_socket, welcome) = owner.join("a").await;
+    assert_eq!(welcome["role"], "owner", "{welcome}");
+    let token = owner.token("a", "guest", &["page-0"]).await;
+    let (mut guest, welcome) =
+        visitor(&owner, "a", &format!("link={token}&name=Zebulon%20Quartz")).await;
+    assert_eq!(welcome["name"], "Zebulon Quartz", "{welcome}");
+    apply(&mut guest, vec![put("s1", 0.0)]).await;
+    drop(guest);
+    tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+    server.stop();
+    for (path, bytes) in common::auth::data_files(&config) {
+        assert!(!holds(&bytes, "Zebulon Quartz"), "{path} holds the name");
+    }
+    for line in server.lines() {
+        assert!(
+            !line.contains("Zebulon"),
+            "a log line holds the name: {line}"
+        );
+    }
+}
+
+/// A link opens its role on its pages › No log line holds a token
+#[tokio::test]
+async fn a_link_opens_its_role_on_its_pages_no_log_line_holds_a_token() {
+    let (_fake, _config, mut server, owner) = process_signed_in().await;
+    let (_socket, _) = owner.join("a").await;
+    let old = owner.token("a", "guest", &["page-0"]).await;
+    let (_guest, welcome) = visitor(&owner, "a", &format!("link={old}&name=Ada")).await;
+    assert_eq!(welcome["role"], "guest", "{welcome}");
+    let invented = "Kle_q0rmuCQ5Ofo0rFdqEJwGbwSR0Wbsjg1ztn3vjhE";
+    refused_join(
+        &owner,
+        "a",
+        &format!("link={invented}&name=Ada"),
+        "link-invalid",
+    )
+    .await;
+    let new = owner.new_link("a", "guest").await.json()["token"]
+        .as_str()
+        .expect("a new token")
+        .to_owned();
+    server.stop();
+    let lines = server.lines();
+    assert!(
+        lines.iter().any(|l| l.contains("link-new")),
+        "no link-new event: {lines:?}"
+    );
+    for line in lines {
+        for token in [old.as_str(), new.as_str(), invented] {
+            assert!(!line.contains(token), "a log line holds a token: {line}");
+        }
+    }
+}
+
+/// The page of a link leaks no token through the referrer › The page is served with no referrer
+#[tokio::test]
+async fn the_page_of_a_link_leaks_no_token_through_the_referrer_the_page_is_served_with_no_referrer()
+ {
+    let web = fresh_dir("web");
+    std::fs::write(web.join("index.html"), "<!doctype html><title>t</title>").expect("a page");
+    let addr = start(board_server::Config {
+        web_root: Some(web.display().to_string()),
+        ..config()
+    })
+    .await;
+    let answer = http(addr, "GET", "/?board=a&guest=abc", &[], b"").await;
+    assert_eq!(answer.status, 200);
+    assert_eq!(answer.header("referrer-policy"), Some("no-referrer"));
+}
