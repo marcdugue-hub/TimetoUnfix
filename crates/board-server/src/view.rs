@@ -2,22 +2,95 @@
 //! the patches as a participant who sees only the shared pages receives them. Pure functions over
 //! the folded document.
 
-use board_model::{Document, Patch};
+use std::collections::BTreeSet;
+
+use board_model::{Document, PageId, Patch, PatchOp, ShapeId};
+
+/// True when the page `id` is seen by a participant who sees the pages `shared`.
+fn seen(shared: Option<&[String]>, id: &PageId) -> bool {
+    shared.is_none_or(|pages| pages.contains(&id.0))
+}
+
+/// The ids of the shapes of the pages of `doc` that `shared` sees.
+fn seen_shapes(doc: &Document, shared: Option<&[String]>) -> BTreeSet<ShapeId> {
+    doc.pages
+        .iter()
+        .filter(|p| seen(shared, &p.id))
+        .flat_map(|p| p.shapes.iter().map(|s| s.id.clone()))
+        .collect()
+}
+
+/// The place of page `id` among the pages of `doc` that `shared` sees: the number of seen pages
+/// before it.
+fn seen_index(doc: &Document, shared: Option<&[String]>, id: &PageId) -> usize {
+    doc.pages
+        .iter()
+        .take_while(|p| &p.id != id)
+        .filter(|p| seen(shared, &p.id))
+        .count()
+}
 
 /// The wire document of a participant who sees the pages `shared` (all when `None`) of the
 /// folded `doc`.
-pub(crate) fn view_document(doc: &Document, _shared: Option<&[String]>) -> Document {
-    board_model::patch::unfold(doc.clone())
+pub(crate) fn view_document(doc: &Document, shared: Option<&[String]>) -> Document {
+    if shared.is_none() {
+        return board_model::patch::unfold(doc.clone());
+    }
+    let mut view = doc.clone();
+    view.pages.retain(|p| seen(shared, &p.id));
+    let shapes = seen_shapes(doc, shared);
+    view.presentation.retain(|id| shapes.contains(id));
+    let named = crate::store::named_assets(&view);
+    view.assets.retain(|a| named.contains(&a.id));
+    board_model::patch::unfold(view)
 }
 
 /// The part of `patch` a participant who sees the pages `shared` (all when `None`) receives,
-/// `doc_after` the folded document once `patch` applied.
-pub(crate) fn view_patch(
-    patch: &Patch,
-    _shared: Option<&[String]>,
-    _doc_after: &Document,
-) -> Patch {
-    patch.clone()
+/// `doc_after` the folded document once `patch` applied. Visibility is the list `shared`, never a
+/// lookup in the document, so that a page deletion filters the same before and after it applies.
+pub(crate) fn view_patch(patch: &Patch, shared: Option<&[String]>, doc_after: &Document) -> Patch {
+    if shared.is_none() {
+        return patch.clone();
+    }
+    let shapes = seen_shapes(doc_after, shared);
+    let ops = patch
+        .ops
+        .iter()
+        .filter_map(|op| match op {
+            PatchOp::Put { page, .. }
+            | PatchOp::Delete { page, .. }
+            | PatchOp::Order { page, .. }
+            | PatchOp::Group { page, .. }
+            | PatchOp::Ungroup { page, .. } => seen(shared, page).then(|| op.clone()),
+            PatchOp::PageDelete { id }
+            | PatchOp::PageRename { id, .. }
+            | PatchOp::PageBackground { id, .. } => seen(shared, id).then(|| op.clone()),
+            PatchOp::PageCreate { page, .. } => {
+                seen(shared, &page.id).then(|| PatchOp::PageCreate {
+                    page: page.clone(),
+                    index: seen_index(doc_after, shared, &page.id),
+                })
+            }
+            PatchOp::PageMove { id, .. } => seen(shared, id).then(|| PatchOp::PageMove {
+                id: id.clone(),
+                index: seen_index(doc_after, shared, id),
+            }),
+            PatchOp::Slides { ids } => Some(PatchOp::Slides {
+                ids: ids
+                    .iter()
+                    .filter(|id| shapes.contains(id))
+                    .cloned()
+                    .collect(),
+            }),
+            PatchOp::DocumentColors { .. }
+            | PatchOp::Settings { .. }
+            | PatchOp::Properties { .. } => Some(op.clone()),
+        })
+        .collect();
+    Patch {
+        ops,
+        ..patch.clone()
+    }
 }
 
 #[cfg(test)]
