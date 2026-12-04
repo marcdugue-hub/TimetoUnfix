@@ -280,3 +280,18 @@ test.describe('Each board of the documents page has a Share button', () => {
 		await page.context().close()
 	})
 })
+
+test.describe('An online board leads back to the documents page', () => {
+	test('My boards leaves the board for the documents page', async ({ browser }) => {
+		const a = owner(15)
+		const page = await onDocuments(browser, server, a)
+		const name = await boardTitled(page, 'Plan')
+		await page.goto(boardPage(server, name))
+		await page.waitForFunction(() => window.__e2e?.ready === true)
+		await page.getByRole('button', { name: `Account: ${a.name}` }).click()
+		await page.getByRole('link', { name: 'My boards' }).click()
+		await expect(page).toHaveURL(/\/documents$/)
+		await expect(titles(page, 'My boards')).toHaveText(['Plan'])
+		await page.context().close()
+	})
+})
