@@ -545,3 +545,37 @@ async fn deleting_a_board_puts_it_in_the_trash_a_board_in_the_trash_closes_and_r
     assert_eq!(first, link_invalid);
     assert!(closed(&mut again).await);
 }
+
+/// `POST /board/<board>/restore` of `owner`.
+async fn restore(owner: &Owner, board: &str) -> Answer {
+    by(owner, "POST", &format!("/board/{board}/restore"), "").await
+}
+
+/// The trash keeps a board for a configured time › The server restores a board
+#[tokio::test]
+async fn the_trash_keeps_a_board_for_a_configured_time_the_server_restores_a_board() {
+    let (_config, a, b) = a_with_b().await;
+    let token = a.token("a", "guest", &["page-0"]).await;
+    assert_eq!(delete(&a, "a").await.status, 204);
+    let answer = restore(&a, "a").await;
+    assert_eq!(
+        answer.status,
+        204,
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
+    let list = documents(&a).await;
+    assert_eq!(names(&list, "mine"), vec!["a"], "{list}");
+    assert!(names(&list, "trash").is_empty(), "{list}");
+    let (_b, welcome) = b.join("a").await;
+    assert_eq!(welcome["role"], "owner", "{welcome}");
+    let (_guest, welcome) = guest_join(a.addr, "a", &token).await;
+    assert_eq!(welcome["role"], "guest", "{welcome}");
+}
+
+/// The trash keeps a board for a configured time › A board outside the trash is not restored
+#[tokio::test]
+async fn the_trash_keeps_a_board_for_a_configured_time_a_board_outside_the_trash_is_not_restored() {
+    let (_config, a, _b) = a_with_b().await;
+    assert_refused(&restore(&a, "a").await, 400, "not-in-trash");
+}
