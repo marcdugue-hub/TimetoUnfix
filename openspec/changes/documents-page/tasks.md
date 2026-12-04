@@ -90,8 +90,8 @@ Scope (proposal, design Non-Goals): thumbnails and folders are deferred; do not 
 
 ## 16. New board
 
-- [ ] 16.1 Write the failing e2e test `An owner creates a board from the documents page › New board opens an empty board of the owner`. Run the file; expected failure: no button "New board".
-- [ ] 16.2 Implement it: the New board button calling `createBoard` and opening `/?board=<name>`.
+- [x] 16.1 Write the failing e2e test `An owner creates a board from the documents page › New board opens an empty board of the owner`. Run the file; expected failure: no button "New board".
+- [x] 16.2 Implement it: the New board button calling `createBoard` and opening `/?board=<name>`.
 
 ## 17. Rename
 

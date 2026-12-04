@@ -512,4 +512,5 @@ export const fr: Record<Key, string> = {
 	'documents.mine': 'My boards',
 	'documents.shared': 'Shared with me',
 	'documents.untitled': 'Untitled board',
+	'documents.new': 'New board',
 }

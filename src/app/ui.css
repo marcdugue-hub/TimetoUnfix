@@ -2152,3 +2152,10 @@ button.account-screen-provider:disabled {
 .documents-date {
 	color: #6b6b70;
 }
+
+.documents-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	padding-top: 16px;
+}

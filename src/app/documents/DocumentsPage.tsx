@@ -8,6 +8,7 @@ import type { BoardEntry, DocumentsList, Refused } from '../collab/documents'
 /** The calls of the documents page, bound to the session's CSRF token by the wiring. */
 export interface DocumentsCalls {
 	read: () => Promise<DocumentsList | Refused>
+	create: () => Promise<{ name: string } | Refused>
 }
 
 interface Props {
@@ -19,6 +20,8 @@ interface Props {
 	calls: (csrf: string) => DocumentsCalls
 	/** The address of the board `name`. */
 	boardAddress: (name: string) => string
+	/** Opens the address `address` in place of the page. */
+	open: (address: string) => void
 }
 
 /**
@@ -27,7 +30,7 @@ interface Props {
  * without a session. In the browser's language (design D10). Its calls are props: it makes no
  * network call.
  */
-export function DocumentsPage({ readSession, startOf, calls, boardAddress }: Props) {
+export function DocumentsPage({ readSession, startOf, calls, boardAddress, open }: Props) {
 	const t = (key: Key) => translate(screenLanguage(navigator.language), key)
 	const [session, setSession] = useState<SessionInfo | null>(null)
 	const [list, setList] = useState<DocumentsList | null>(null)
@@ -52,6 +55,12 @@ export function DocumentsPage({ readSession, startOf, calls, boardAddress }: Pro
 	useEffect(() => {
 		void reload()
 	}, [reload])
+
+	const create = async () => {
+		if (csrf === null) return
+		const answer = await calls(csrf).create()
+		if (!('refused' in answer)) open(boardAddress(answer.name))
+	}
 
 	if (session === null) return null
 	if (!session.signedIn) {
@@ -78,6 +87,11 @@ export function DocumentsPage({ readSession, startOf, calls, boardAddress }: Pro
 			<p className="documents-banner" role="note">
 				{t('documents.banner')}
 			</p>
+			<div className="documents-toolbar">
+				<button type="button" onClick={() => void create()}>
+					{t('documents.new')}
+				</button>
+			</div>
 			{list && (
 				<div className="documents-list" data-testid="documents-list">
 					{boards('documents.mine', list.mine)}
