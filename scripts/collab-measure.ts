@@ -80,7 +80,7 @@ function sleep(seconds: number): Promise<void> {
 async function listening(): Promise<void> {
 	for (let i = 0; i < 50; i++) {
 		const logs = execFileSync('docker', ['logs', name], { encoding: 'utf8' })
-		if (logs.includes('listening')) return
+		if (logs.includes('"event":"start"')) return
 		await sleep(0.2)
 	}
 	throw new Error('board-server did not start')
