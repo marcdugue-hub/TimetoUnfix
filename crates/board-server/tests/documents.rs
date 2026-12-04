@@ -139,7 +139,9 @@ async fn only_a_signed_in_owner_reaches_the_documents_page_the_root_of_the_serve
         ..config()
     };
     let addr = start(config).await;
-    let root = http(addr, "GET", "/", &[], b"").await;
+    // A browser asks for HTML; a client that does not keeps the page at the root (spec
+    // `sync-server`, The root gives the page).
+    let root = http(addr, "GET", "/", &[("Accept", "text/html")], b"").await;
     assert_eq!(root.status, 303, "{}", String::from_utf8_lossy(&root.body));
     assert_eq!(root.header("location"), Some("/documents"));
     // A board's address and the documents page opened by a browser are the page.
