@@ -116,6 +116,10 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
         .route("/auth/{provider}/callback", get(signin::callback))
         .route("/board/{name}/links", get(links::read))
         .route("/board/{name}/links/{kind}", axum::routing::put(links::set))
+        .route(
+            "/board/{name}/links/{kind}/new",
+            axum::routing::post(links::regenerate),
+        )
         .route("/auth/session", get(session::info))
         .route("/auth/name", axum::routing::post(session::rename))
         .route("/auth/sign-out", axum::routing::post(session::sign_out))

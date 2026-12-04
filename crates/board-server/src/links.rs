@@ -155,3 +155,33 @@ pub(crate) async fn set(
     crate::log::info("link-set", json!({ "board": name, "kind": kind }));
     answer(StatusCode::OK, link_json(&link))
 }
+
+/// `POST /board/{name}/links/{kind}/new` (design D2, D6): a new token for the link, its pages
+/// kept; the participants of the old token are closed with `link-revoked`.
+pub(crate) async fn regenerate(
+    State(hub): State<Arc<Hub>>,
+    Path((name, kind)): Path<(String, String)>,
+    headers: HeaderMap,
+) -> Response {
+    if !KINDS.contains(&kind.as_str()) {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    if !owner_request(&hub, &headers, &name, true).await {
+        return forbidden();
+    }
+    let store = Arc::clone(&hub.store);
+    let (board, k) = (name.clone(), kind.clone());
+    let token = session::drawn_token();
+    let link = match tokio::task::spawn_blocking(move || store.new_token(&board, &k, &token)).await
+    {
+        Ok(Ok(Some(link))) => link,
+        Ok(Ok(None)) => return answer(StatusCode::NOT_FOUND, json!({ "code": "no-link" })),
+        _ => return unavailable(),
+    };
+    let room = hub.boards.lock().await.get(&name).map(Arc::clone);
+    if let Some(room) = room {
+        room.lock().await.revoke(&kind);
+    }
+    crate::log::info("link-new", json!({ "board": name, "kind": kind }));
+    answer(StatusCode::OK, link_json(&link))
+}

@@ -155,6 +155,22 @@ impl Room {
         }
     }
 
+    /// Closes every participant of the link `kind` (change `guest-links`, design D6): the error
+    /// `link-revoked`, then its queue closes and its task ends.
+    pub(crate) fn revoke(&mut self, kind: &str) {
+        let gone: Vec<String> = self
+            .participants
+            .iter()
+            .filter(|(_, p)| p.link.as_deref() == Some(kind))
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in gone {
+            if let Some(p) = self.participants.remove(&id) {
+                let _ = p.queue.try_send(protocol::error_text("link-revoked"));
+            }
+        }
+    }
+
     /// Puts the patch `patch` of `from`, numbered `seq` and applied, in the queue of every
     /// participant, through its view (change `guest-links`, design D4: a filtered patch keeps its
     /// number, even empty); one whose queue is full is dropped: its queue closes and its task ends.

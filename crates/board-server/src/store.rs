@@ -380,6 +380,28 @@ impl Store {
             .ok_or_else(|| failed("the link was not stored"))
     }
 
+    /// Gives the link `kind` of `document` the new token `token`, its pages kept (change
+    /// `guest-links`, design D6): the link as stored, `None` when the document has no such link.
+    pub(crate) fn new_token(
+        &self,
+        document: &str,
+        kind: &str,
+        token: &str,
+    ) -> std::io::Result<Option<Link>> {
+        let changed = {
+            let conn = self.conn.lock().map_err(failed)?;
+            conn.execute(
+                "UPDATE links SET token = ?3 WHERE document = ?1 AND kind = ?2",
+                params![document, kind, token],
+            )
+            .map_err(failed)?
+        };
+        if changed == 0 {
+            return Ok(None);
+        }
+        Ok(self.links(document)?.into_iter().find(|l| l.kind == kind))
+    }
+
     /// Ends the session of the token hash `token_hash` (design D4).
     pub(crate) fn end_session(&self, token_hash: &[u8]) -> std::io::Result<()> {
         let conn = self.conn.lock().map_err(failed)?;
