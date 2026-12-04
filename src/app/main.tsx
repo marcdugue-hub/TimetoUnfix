@@ -31,6 +31,7 @@ createRoot(root).render(
 					duplicate: (board, title) => boards.duplicateBoard(fetcher, csrf, board, title),
 					remove: (board) => boards.deleteBoard(fetcher, csrf, board),
 					restore: (board) => boards.restoreBoard(fetcher, csrf, board),
+					forever: (board) => boards.deleteForever(fetcher, csrf, board),
 				})}
 				boardAddress={(name) => `/?board=${encodeURIComponent(name)}`}
 				open={(address) => window.location.assign(address)}

@@ -13,6 +13,7 @@ export interface DocumentsCalls {
 	duplicate: (board: string, title: string) => Promise<{ name: string } | Refused>
 	remove: (board: string) => Promise<{ done: true } | Refused>
 	restore: (board: string) => Promise<{ done: true } | Refused>
+	forever: (board: string) => Promise<{ done: true } | Refused>
 }
 
 interface Props {
@@ -98,6 +99,12 @@ export function DocumentsPage({ readSession, startOf, calls, boardAddress, open 
 		await reload()
 	}
 
+	const forever = async (entry: TrashEntry) => {
+		if (csrf === null || !window.confirm(t('documents.foreverConfirm'))) return
+		await calls(csrf).forever(entry.name)
+		await reload()
+	}
+
 	if (session === null) return null
 	if (!session.signedIn) {
 		return <SignInScreen t={t} providers={session.providers} startOf={startOf} />
@@ -164,6 +171,9 @@ export function DocumentsPage({ readSession, startOf, calls, boardAddress, open 
 						<span className="documents-date">{date.format(new Date(entry.deleted))}</span>
 						<button type="button" onClick={() => void restore(entry)}>
 							{t('documents.restore')}
+						</button>
+						<button type="button" onClick={() => void forever(entry)}>
+							{t('documents.forever')}
 						</button>
 					</li>
 				))}

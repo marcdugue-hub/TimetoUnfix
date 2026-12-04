@@ -516,6 +516,8 @@ export const en = {
 	'documents.deleteConfirm': 'Move this board to the trash?',
 	'documents.trash': 'Trash',
 	'documents.restore': 'Restore',
+	'documents.forever': 'Delete forever',
+	'documents.foreverConfirm': 'Delete this board forever? This cannot be undone.',
 } as const
 
 export type Key = keyof typeof en
