@@ -55,7 +55,8 @@ impl Role {
 /// True when `role` may apply `patch` to the folded `doc` (design D7, the table of rights): an
 /// owner changes anything, a reader nothing; a guest changes shapes, groups and the slides of the
 /// pages shared with it, and no page nor document part; it never puts, deletes or reorders a shape
-/// the document holds locked, nor changes a lock (spec `shape-lock`).
+/// the document holds locked, nor changes a lock (spec `shape-lock`), and never puts a shape with
+/// the id of a shape another page holds (spec `sharing`).
 pub(crate) fn allowed(role: &Role, doc: &Document, patch: &Patch) -> bool {
     let shared = match role {
         Role::Owner => return true,
@@ -74,7 +75,11 @@ pub(crate) fn allowed(role: &Role, doc: &Document, patch: &Patch) -> bool {
     patch.ops.iter().all(|op| match op {
         PatchOp::Put { page, shape, .. } => {
             let was_locked = held(page, &shape.id).is_some_and(|s| s.locked);
-            on_shared(page) && !was_locked && !shape.locked
+            let elsewhere = doc
+                .pages
+                .iter()
+                .any(|p| &p.id != page && p.shapes.iter().any(|s| s.id == shape.id));
+            on_shared(page) && !was_locked && !shape.locked && !elsewhere
         }
         PatchOp::Delete { page, id } | PatchOp::Order { page, id, .. } => {
             on_shared(page) && !locked(page, id)
@@ -98,8 +103,9 @@ pub(crate) fn allowed(role: &Role, doc: &Document, patch: &Patch) -> bool {
 /// With `old` the guest's view of the sequence and `new` its ids: the slides removed must be frames
 /// the same patch deletes, the slides added shapes the same patch puts on a shared page and that
 /// the page did not hold, and the other slides keep their order. The full sequence is the stored
-/// one without the removed slides, each added slide inserted after the nearest slide before it in
-/// `new` that the full sequence holds, else before the nearest one after it, else at the end.
+/// one without the removed slides whose frame no unshared page holds, each added slide inserted
+/// after the nearest slide before it in `new` that the full sequence holds, else before the nearest
+/// one after it, else at the end.
 pub(crate) fn guest_slides(
     shared: Option<&[String]>,
     doc: &Document,
@@ -164,10 +170,15 @@ pub(crate) fn guest_slides(
     if kept_old != kept_new {
         return None;
     }
+    let unseen = |id: &ShapeId| {
+        doc.pages
+            .iter()
+            .any(|p| !on_shared(&p.id) && p.shapes.iter().any(|s| &s.id == id))
+    };
     let mut full: Vec<ShapeId> = doc
         .presentation
         .iter()
-        .filter(|id| !removed.contains(id))
+        .filter(|id| !removed.contains(id) || unseen(id))
         .cloned()
         .collect();
     for (i, id) in new.iter().enumerate() {
