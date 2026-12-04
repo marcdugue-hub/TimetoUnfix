@@ -12,6 +12,7 @@ export interface DocumentsCalls {
 	rename: (board: string, title: string) => Promise<{ title: string } | Refused>
 	duplicate: (board: string, title: string) => Promise<{ name: string } | Refused>
 	remove: (board: string) => Promise<{ done: true } | Refused>
+	restore: (board: string) => Promise<{ done: true } | Refused>
 }
 
 interface Props {
@@ -91,6 +92,12 @@ export function DocumentsPage({ readSession, startOf, calls, boardAddress, open 
 		await reload()
 	}
 
+	const restore = async (entry: TrashEntry) => {
+		if (csrf === null) return
+		await calls(csrf).restore(entry.name)
+		await reload()
+	}
+
 	if (session === null) return null
 	if (!session.signedIn) {
 		return <SignInScreen t={t} providers={session.providers} startOf={startOf} />
@@ -155,6 +162,9 @@ export function DocumentsPage({ readSession, startOf, calls, boardAddress, open 
 							{shown(entry)}
 						</span>
 						<span className="documents-date">{date.format(new Date(entry.deleted))}</span>
+						<button type="button" onClick={() => void restore(entry)}>
+							{t('documents.restore')}
+						</button>
 					</li>
 				))}
 			</ul>

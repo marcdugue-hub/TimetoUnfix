@@ -107,8 +107,8 @@ Scope (proposal, design Non-Goals): thumbnails and folders are deferred; do not 
 
 - [x] 19.1 Write the failing e2e test `Deleting a board puts it in the trash › Delete moves a board to the trash` (the confirmation accepted with `page.once('dialog')`). Run the file; expected failure: no button "Delete".
 - [x] 19.2 Implement it: Delete with `confirm`, the Trash section listing `trash`.
-- [ ] 19.3 Write the failing e2e test `The trash keeps a board for a configured time › Restore brings a board back`. Run the file; expected failure: no button "Restore".
-- [ ] 19.4 Implement it: the Restore button calling `restoreBoard`, the list read again.
+- [x] 19.3 Write the failing e2e test `The trash keeps a board for a configured time › Restore brings a board back`. Run the file; expected failure: no button "Restore".
+- [x] 19.4 Implement it: the Restore button calling `restoreBoard`, the list read again.
 - [ ] 19.5 Write the failing e2e test `› Delete forever removes a board` (the page only: the rows removed are proven by 9.1). Run the file; expected failure: no button "Delete forever".
 - [ ] 19.6 Implement it: the Delete forever button with its `confirm`, calling `deleteForever`.
 - [ ] 19.7 Write the failing e2e test `Deleting a board puts it in the trash › The page explains a board in the trash` (sockets counted with `page.on('websocket')`). Run the file; expected failure: the text "This board is in the trash. Restore it from My boards." is not shown (the page shows the reconnect banner and opens new sockets).
