@@ -118,8 +118,8 @@ Scope (proposal, design Non-Goals): thumbnails and folders are deferred; do not 
 
 - [x] 20.1 Write the failing Vitest tests of `matches(title, query)` in `src/app/documents/search.test.ts` (case, accents, several words, blank query matches all), the test commit adding `search.ts` returning `false`. Run `npm run test:unit -- src/app/documents/search.test.ts`; expected failure: `matches('Plan', 'plan')` is false.
 - [x] 20.2 Implement it: `search.ts` (design D8).
-- [ ] 20.3 Write the failing e2e test `The owner searches its boards by title › Search keeps the matching boards`. Run the file; expected failure: no field "Search boards".
-- [ ] 20.4 Implement it: the search field filtering every section with `matches`.
+- [x] 20.3 Write the failing e2e test `The owner searches its boards by title › Search keeps the matching boards`. Run the file; expected failure: no field "Search boards".
+- [x] 20.4 Implement it: the search field filtering every section with `matches`.
 
 ## 21. Share per board and the way back
 

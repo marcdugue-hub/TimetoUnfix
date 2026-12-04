@@ -4,6 +4,7 @@ import { screenLanguage } from '../account/language'
 import { SignInScreen } from '../account/SignInScreen'
 import type { SessionInfo } from '../collab/auth'
 import type { BoardEntry, DocumentsList, Refused, TrashEntry } from '../collab/documents'
+import { matches } from './search'
 
 /** The calls of the documents page, bound to the session's CSRF token by the wiring. */
 export interface DocumentsCalls {
@@ -40,6 +41,7 @@ export function DocumentsPage({ readSession, startOf, calls, boardAddress, open 
 	const [session, setSession] = useState<SessionInfo | null>(null)
 	const [list, setList] = useState<DocumentsList | null>(null)
 	/** The board whose title is being edited, and the title typed. */
+	const [query, setQuery] = useState('')
 	const [editing, setEditing] = useState<{ name: string; title: string } | null>(null)
 
 	useEffect(() => {
@@ -114,48 +116,50 @@ export function DocumentsPage({ readSession, startOf, calls, boardAddress, open 
 		<section className="documents-section" aria-label={t(name)}>
 			<h2>{t(name)}</h2>
 			<ul>
-				{entries.map((entry) => (
-					<li key={entry.name} className="documents-row">
-						{editing?.name === entry.name ? (
-							<form
-								className="documents-rename"
-								onSubmit={(event) => {
-									event.preventDefault()
-									void rename()
-								}}
-							>
-								<input
-									aria-label={t('documents.titleField')}
-									value={editing.title}
-									// biome-ignore lint/a11y/noAutofocus: the field opens on the user's own press
-									autoFocus
-									onChange={(event) => setEditing({ ...editing, title: event.target.value })}
-									onKeyDown={(event) => {
-										if (event.key === 'Escape') setEditing(null)
+				{entries
+					.filter((entry) => matches(shown(entry), query))
+					.map((entry) => (
+						<li key={entry.name} className="documents-row">
+							{editing?.name === entry.name ? (
+								<form
+									className="documents-rename"
+									onSubmit={(event) => {
+										event.preventDefault()
+										void rename()
 									}}
-								/>
-								<button type="submit">{t('documents.ok')}</button>
-							</form>
-						) : (
-							<a data-testid="board-title" href={boardAddress(entry.name)}>
-								{shown(entry)}
-							</a>
-						)}
-						<span className="documents-date">{date.format(new Date(entry.updated))}</span>
-						<button
-							type="button"
-							onClick={() => setEditing({ name: entry.name, title: entry.title })}
-						>
-							{t('documents.rename')}
-						</button>
-						<button type="button" onClick={() => void duplicate(entry)}>
-							{t('documents.duplicate')}
-						</button>
-						<button type="button" onClick={() => void remove(entry)}>
-							{t('documents.delete')}
-						</button>
-					</li>
-				))}
+								>
+									<input
+										aria-label={t('documents.titleField')}
+										value={editing.title}
+										// biome-ignore lint/a11y/noAutofocus: the field opens on the user's own press
+										autoFocus
+										onChange={(event) => setEditing({ ...editing, title: event.target.value })}
+										onKeyDown={(event) => {
+											if (event.key === 'Escape') setEditing(null)
+										}}
+									/>
+									<button type="submit">{t('documents.ok')}</button>
+								</form>
+							) : (
+								<a data-testid="board-title" href={boardAddress(entry.name)}>
+									{shown(entry)}
+								</a>
+							)}
+							<span className="documents-date">{date.format(new Date(entry.updated))}</span>
+							<button
+								type="button"
+								onClick={() => setEditing({ name: entry.name, title: entry.title })}
+							>
+								{t('documents.rename')}
+							</button>
+							<button type="button" onClick={() => void duplicate(entry)}>
+								{t('documents.duplicate')}
+							</button>
+							<button type="button" onClick={() => void remove(entry)}>
+								{t('documents.delete')}
+							</button>
+						</li>
+					))}
 			</ul>
 		</section>
 	)
@@ -163,20 +167,22 @@ export function DocumentsPage({ readSession, startOf, calls, boardAddress, open 
 		<section className="documents-section" aria-label={t('documents.trash')}>
 			<h2>{t('documents.trash')}</h2>
 			<ul>
-				{entries.map((entry) => (
-					<li key={entry.name} className="documents-row">
-						<span className="documents-title" data-testid="board-title">
-							{shown(entry)}
-						</span>
-						<span className="documents-date">{date.format(new Date(entry.deleted))}</span>
-						<button type="button" onClick={() => void restore(entry)}>
-							{t('documents.restore')}
-						</button>
-						<button type="button" onClick={() => void forever(entry)}>
-							{t('documents.forever')}
-						</button>
-					</li>
-				))}
+				{entries
+					.filter((entry) => matches(shown(entry), query))
+					.map((entry) => (
+						<li key={entry.name} className="documents-row">
+							<span className="documents-title" data-testid="board-title">
+								{shown(entry)}
+							</span>
+							<span className="documents-date">{date.format(new Date(entry.deleted))}</span>
+							<button type="button" onClick={() => void restore(entry)}>
+								{t('documents.restore')}
+							</button>
+							<button type="button" onClick={() => void forever(entry)}>
+								{t('documents.forever')}
+							</button>
+						</li>
+					))}
 			</ul>
 		</section>
 	)
@@ -189,6 +195,13 @@ export function DocumentsPage({ readSession, startOf, calls, boardAddress, open 
 				<button type="button" onClick={() => void create()}>
 					{t('documents.new')}
 				</button>
+				<input
+					type="search"
+					aria-label={t('documents.search')}
+					placeholder={t('documents.search')}
+					value={query}
+					onChange={(event) => setQuery(event.target.value)}
+				/>
 			</div>
 			{list && (
 				<div className="documents-list" data-testid="documents-list">
