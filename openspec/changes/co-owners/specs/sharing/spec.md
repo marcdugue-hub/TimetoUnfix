@@ -23,8 +23,8 @@ A signed-in owner of a document SHALL add an owner by its e-mail address. The se
 
 #### Scenario: The address of a co-owner is neither stored nor logged
 - **GIVEN** an owner A signed in, its board "a", and the whitelisted address of B
-- **WHEN** A adds the address of B to "a" and the server stops
-- **THEN** no file of the data directory holds the address of B, and the logs hold the event `owner-added` and no line holding that address
+- **WHEN** A adds the address of B to "a", then an address that is not on the whitelist, and the server stops
+- **THEN** no file of the data directory holds either address, and the logs hold the event `owner-added` and no line holding either address
 
 #### Scenario: Only an owner of the board changes its owners
 - **GIVEN** two whitelisted owners A and B, both signed in, and a board "a" created by A
@@ -38,17 +38,27 @@ A signed-in owner of a document SHALL add an owner by its e-mail address. The se
 
 ### Requirement: An owner removes an owner
 
-A signed-in owner of a document SHALL remove any owner of its list, the creator and itself included. The server SHALL refuse with the status 400 and the code `last-owner` the removal of the only owner, and with the status 404 and the code `no-owner` the removal of an account that is not in the list. A removed owner connected to the document SHALL receive the error `not-owner` and be closed, and its later joins SHALL get `not-owner`.
+A signed-in owner of a document SHALL remove any owner of its list, the creator and itself included. The server SHALL refuse with the status 400 and the code `last-owner` the removal of the only owner, and with the status 404 and the code `no-owner` the removal of an account that is not in the list. Only a signed-in owner of the document, with its CSRF token and the server's `Origin`, SHALL remove an owner; any other request SHALL get the status 403 and the code `forbidden`, changing nothing. Two removals at the same time SHALL never leave a document without an owner. A removed owner SHALL lose every right on the document at once: its connections to the document SHALL receive the error `not-owner` and be closed, its upload key SHALL be refused, its requests on the links and the owners of the document SHALL get `forbidden`, and its later joins SHALL get `not-owner`.
 
 #### Scenario: A co-owner removes the creator
 - **GIVEN** two whitelisted owners A and B, both signed in, a board "a" created by A, and B added to "a"
-- **WHEN** B removes A from "a", then A joins "a"
-- **THEN** the answer lists B alone, and A receives the error `not-owner` and is closed
+- **WHEN** B removes A from "a", then A reads the links of "a", then A joins "a"
+- **THEN** the answer lists B alone, A's read gets the status 403 and the code `forbidden`, and A receives the error `not-owner` and is closed
 
 #### Scenario: A removed owner is closed
 - **GIVEN** two whitelisted owners A and B, both signed in and joined to the board "a" created by A, B added to "a"
-- **WHEN** A removes B from "a"
-- **THEN** B receives the error `not-owner` and its connection is closed, and A stays connected
+- **WHEN** A removes B from "a", then an image is uploaded to "a" with the upload key of B's welcome
+- **THEN** B receives the error `not-owner` and its connection is closed, the upload gets the status 403 and the code `forbidden`, and A stays connected
+
+#### Scenario: Only an owner of the board removes its owners
+- **GIVEN** three whitelisted owners A, B and C, all signed in, a board "a" created by A, and B added to "a"
+- **WHEN** C removes B from "a", then A removes B without `X-CSRF-Token`, then with `Origin: http://evil.example`
+- **THEN** the three answers have the status 403 and the code `forbidden`, and the owner list of "a" holds A and B
+
+#### Scenario: Two owners who remove each other at once leave one owner
+- **GIVEN** two whitelisted owners A and B, both signed in, a board "a" created by A, and B added to "a"
+- **WHEN** A removes B and B removes A at the same time
+- **THEN** exactly one answer has the status 200, the other has the status 403 with the code `forbidden` or 400 with the code `last-owner`, and the owner list of "a" holds exactly one owner
 
 #### Scenario: The last owner cannot be removed
 - **GIVEN** an owner A signed in and its board "a"
@@ -75,7 +85,7 @@ Every owner of a document's list SHALL have the rights of its creator: join it a
 - **THEN** the upload is refused with `quota-exceeded`
 
 #### Scenario: A removed creator still carries the board's images
-- **GIVEN** a whitelisted owner A with a quota of 8 KB and a whitelisted owner B with a quota of 10 MB, both signed in, a board "a" created by A holding a 5 KB image uploaded by A, B added to "a", and A removed by B
+- **GIVEN** an admin entry C and a whitelisted owner B with a quota of 10 MB each, a whitelisted owner A with a quota of 8 KB, A and B signed in, a board "a" created by A holding a 5 KB image uploaded by A, B added to "a", and A removed by B before the board's first snapshot
 - **WHEN** B uploads another 5 KB image to "a"
 - **THEN** the upload is refused with `quota-exceeded`
 

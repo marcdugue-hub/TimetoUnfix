@@ -33,5 +33,5 @@ A board SHALL have a list of owners. A signed-in owner who joins a board that do
 
 #### Scenario: An owner added before its first sign-in takes the provider's name
 - **GIVEN** an owner A signed in, its board "a", and the whitelisted address of B added to "a" before B ever signed in
-- **WHEN** B signs in for the first time with the name "Bea Example" and opens "a"
-- **THEN** the account button of B's page is named after "Bea Example"
+- **WHEN** B signs in for the first time with the name "Bea Example"
+- **THEN** the session of B's browser gives the name "Bea Example", and A's list of the owners of "a" shows B with that name
