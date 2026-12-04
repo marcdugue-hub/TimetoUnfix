@@ -58,6 +58,7 @@ redistributed in this repository.
 | `ui-properties.svg` | Properties command of the File group | `settings-2` | Lucide 1.55.0 | ISC |
 | `ui-import-image.svg` | Import image command of the File group | `image-plus` | Lucide 1.55.0 | ISC |
 | `ui-export.svg` | Export command of the File group | `image-down` | Lucide 1.55.0 | ISC |
+| `ui-share.svg` | Share command of the File group of an owner's online board | `share-2` | Lucide 1.55.0 | ISC |
 | `ui-base-rule-on.svg` | Bases do not overlap switch, on | `ungroup` | Lucide 1.55.0 | ISC |
 | `ui-base-rule-off.svg` | Bases do not overlap switch, off | `combine` | Lucide 1.55.0 | ISC |
 | `ui-member-rule-on.svg` | Member resize switch, on | `scaling` | Lucide 1.55.0 | ISC |

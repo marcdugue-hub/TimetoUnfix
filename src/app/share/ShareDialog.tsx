@@ -1,0 +1,139 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { Key } from '../../i18n'
+
+/** The kind of a link: a guest edits, a reader only views (change `guest-links`). */
+export type ShareKind = 'guest' | 'reader'
+
+/** A link as the server keeps it: its token and the ids of the pages it shares. */
+export interface SharedLink {
+	token: string
+	pages: string[]
+}
+
+/** The two links of a board, `null` for one not made yet. */
+export interface SharedLinks {
+	guest: SharedLink | null
+	reader: SharedLink | null
+}
+
+export interface ShareDialogProps {
+	open: boolean
+	t: (key: Key) => string
+	/** The pages of the document, in order: one checkbox each, named by the page. */
+	pages: readonly { id: string; name: string }[]
+	/** The page the owner is on: the page a new link shares. */
+	currentPage: string
+	/** Reads the links of the board (`null` when the server refused). */
+	read: () => Promise<SharedLinks | null>
+	/** Called from the dialog's own `close` event, whichever way it was closed. */
+	onClose: () => void
+}
+
+const KINDS: readonly { kind: ShareKind; label: Key }[] = [
+	{ kind: 'guest', label: 'share.guest' },
+	{ kind: 'reader', label: 'share.reader' },
+]
+
+/**
+ * The Share dialog of an online board (change `guest-links`, design D7): the choice of the link,
+ * Guest or Reader, one checkbox per page, Copy link and New link. A native `<dialog>` opened with
+ * `showModal()`. It never calls the network itself: the page gives it the functions that do, so
+ * that the documents page (#249) mounts it as it is. Nothing here reaches the board, the document
+ * or the history.
+ */
+export function ShareDialog({ open, t, pages, currentPage, read, onClose }: ShareDialogProps) {
+	const dialog = useRef<HTMLDialogElement>(null)
+	const [kind, setKind] = useState<ShareKind>('guest')
+	const [links, setLinks] = useState<SharedLinks | null>(null)
+	// The pages ticked for a link not made yet: the current page when the dialog opens.
+	const [draft, setDraft] = useState<string[]>([])
+
+	useLayoutEffect(() => {
+		const element = dialog.current
+		if (!element) return
+		if (open && !element.open) {
+			setKind('guest')
+			setLinks(null)
+			setDraft(currentPage ? [currentPage] : [])
+			element.showModal()
+		} else if (!open && element.open) {
+			element.close()
+		}
+	}, [open, currentPage])
+
+	useEffect(() => {
+		if (!open) return
+		let alive = true
+		void read().then((answer) => {
+			if (alive) setLinks(answer)
+		})
+		return () => {
+			alive = false
+		}
+	}, [open, read])
+
+	useEffect(() => {
+		const element = dialog.current
+		if (!element) return
+		const closed = () => onClose()
+		element.addEventListener('close', closed)
+		return () => element.removeEventListener('close', closed)
+	}, [onClose])
+
+	const link = links?.[kind] ?? null
+	const ticked = link ? link.pages : draft
+
+	return (
+		<dialog
+			ref={dialog}
+			className="help-dialog share-dialog"
+			data-testid="share-dialog"
+			aria-label={t('share.dialog')}
+		>
+			<header className="help-header">
+				<h2 className="help-title">{t('share.dialog')}</h2>
+				<button
+					type="button"
+					className="help-close"
+					aria-label={t('share.close')}
+					onClick={() => dialog.current?.close()}
+				>
+					×
+				</button>
+			</header>
+			<div className="share-body">
+				<fieldset className="share-group">
+					<legend>{t('share.kind')}</legend>
+					{KINDS.map((choice) => (
+						<label key={choice.kind} className="share-choice">
+							<input
+								type="radio"
+								name="share-kind"
+								checked={kind === choice.kind}
+								onChange={() => setKind(choice.kind)}
+							/>
+							{t(choice.label)}
+						</label>
+					))}
+				</fieldset>
+				<fieldset className="share-group">
+					<legend>{t('share.pages')}</legend>
+					{pages.map((page) => (
+						<label key={page.id} className="share-choice">
+							<input type="checkbox" checked={ticked.includes(page.id)} readOnly />
+							{page.name}
+						</label>
+					))}
+				</fieldset>
+				<div className="share-actions">
+					<button type="button" className="share-button">
+						{t('share.copy')}
+					</button>
+					<button type="button" className="share-button">
+						{t('share.new')}
+					</button>
+				</div>
+			</div>
+		</dialog>
+	)
+}

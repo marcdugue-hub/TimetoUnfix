@@ -60,6 +60,7 @@ import {
 } from './collab/auth'
 import { isLinkRefusal, OnlineClient, type OnlineState, onlineAddress } from './collab/client'
 import { rememberedName, rememberName } from './collab/guestName'
+import { readLinks } from './collab/links'
 import { ReconnectBanner } from './collab/ReconnectBanner'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
 import { ExportDialog, type ExportInfo } from './export/ExportDialog'
@@ -84,6 +85,7 @@ import { ShapeToolbar } from './ShapeToolbar'
 import { StarToolbar } from './StarToolbar'
 import { LinkScreen } from './share/LinkScreen'
 import { NameScreen } from './share/NameScreen'
+import { ShareDialog } from './share/ShareDialog'
 import { AgentSkillDialog } from './skill/AgentSkillDialog'
 import { STARTER_KIND, starterDocument } from './starter'
 import { TeamToolbar } from './TeamToolbar'
@@ -325,6 +327,12 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	// The join of a guest link waits for a name (change `guest-links`, design D7): the function
 	// that joins with it, while the name screen is shown.
 	const [nameRequest, setNameRequest] = useState<((name: string) => void) | null>(null)
+	// The Share dialog of a signed-in owner (change `guest-links`, design D7): page state, never in
+	// the document or the history. `ownerJoined` is true once a welcome gave the owner role with an
+	// account.
+	const [shareOpen, setShareOpen] = useState(false)
+	const [ownerJoined, setOwnerJoined] = useState(false)
+	const shareButtonRef = useRef<HTMLButtonElement>(null)
 	// The client of an online page, for the account actions (change `owner-auth`).
 	const onlineClient = useRef<OnlineClient | null>(null)
 	const exportRefusedRef = useRef(false)
@@ -659,6 +667,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					joining.onChange(() => {
 						setOnline(joining.state())
 						const role = joining.role()
+						setOwnerJoined(role === 'owner' && joining.account() !== null)
 						exportRefusedRef.current = role === 'guest' || role === 'reader'
 						setExportRefused(exportRefusedRef.current)
 					})
@@ -738,6 +747,25 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 		setAccount((a) => (a ? { signedIn: false, providers: a.providers } : a))
 		setOnline('sign-in-required')
 	}
+	// The links of the board of the page, through the routes of a signed-in owner (design D7).
+	const csrf = account?.signedIn ? account.csrf : undefined
+	const readShared = useCallback(
+		() =>
+			csrf === undefined
+				? Promise.resolve(null)
+				: readLinks((input, init) => fetch(input, init), csrf, boardName(window.location.search)),
+		[csrf],
+	)
+	const canShare = online === 'joined' && ownerJoined && csrf !== undefined
+	const openShare = useCallback(() => {
+		setCardsOpen(false)
+		setShareOpen(true)
+	}, [])
+	const closeShare = useCallback(() => {
+		setShareOpen(false)
+		requestAnimationFrame(() => shareButtonRef.current?.focus())
+	}, [])
+
 	const accountMenu = (menuT: (key: Key) => string) =>
 		account?.signedIn && account.name !== undefined ? (
 			<AccountMenu
@@ -769,6 +797,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				canExport={exportable && !exportRefused}
 				exportButtonRef={exportButtonRef}
 				propertiesButtonRef={propertiesButtonRef}
+				onShare={canShare ? openShare : undefined}
+				shareButtonRef={shareButtonRef}
 				alert={
 					imageRefusals.length > 0
 						? imageRefusals.map((r) => refusalLine(r.name, t(refusalKey(r.reason)))).join('\n')
@@ -1112,6 +1142,16 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					liveFirst={skillFromBadge.current}
 				/>
 			)}
+			{canShare && (
+				<ShareDialog
+					open={shareOpen}
+					t={t}
+					pages={pages}
+					currentPage={currentPage}
+					read={readShared}
+					onClose={closeShare}
+				/>
+			)}
 			<HelpDialog
 				open={helpOpen}
 				t={t}
@@ -1203,6 +1243,17 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			)}
 		</div>
 	)
+}
+
+/**
+ * The name of the online board of the page address: `board`, or the last segment of a WebSocket
+ * address given there (change `guest-links`).
+ */
+function boardName(search: string): string {
+	const board = new URLSearchParams(search).get('board') ?? ''
+	if (!/^wss?:\/\//.test(board)) return board
+	const last = board.split('?')[0]?.split('/').filter(Boolean).at(-1) ?? ''
+	return decodeURIComponent(last)
 }
 
 /** The storage of the browser, or `null` where it is blocked (change `guest-links`). */

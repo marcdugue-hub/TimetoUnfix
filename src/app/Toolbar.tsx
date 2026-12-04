@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 import type { Key } from '../i18n'
 import { BehaviorMenu } from './BehaviorMenu'
 import { IconButton, UiIcon } from './IconButton'
-import { AGENT_SKILL_BUTTON, FILE_COMMANDS, PRESENTATION_BUTTON } from './topBar'
+import { AGENT_SKILL_BUTTON, FILE_COMMANDS, PRESENTATION_BUTTON, SHARE_COMMAND } from './topBar'
 
 export interface ToolbarProps {
 	t: (key: Key) => string
@@ -20,6 +20,13 @@ export interface ToolbarProps {
 	exportButtonRef?: React.Ref<HTMLButtonElement>
 	/** The Properties button, which the page focuses again when the dialog closes. */
 	propertiesButtonRef?: React.Ref<HTMLButtonElement>
+	/**
+	 * Opens the Share dialog (change `guest-links`), or nothing: the button is then not shown (a
+	 * local document, a guest or a reader).
+	 */
+	onShare?: () => void
+	/** The Share button, which the page focuses again when the dialog closes. */
+	shareButtonRef?: React.Ref<HTMLButtonElement>
 	/** The message of a refused file or of a blocked window, if one is to be shown. */
 	alert: string | null
 	/** A link inside the alert (the blocked window), if it has one. */
@@ -114,6 +121,8 @@ export function Toolbar({
 	canExport,
 	exportButtonRef,
 	propertiesButtonRef,
+	onShare,
+	shareButtonRef,
 	alert,
 	alertLink,
 	nonOverlap,
@@ -198,7 +207,24 @@ export function Toolbar({
 						>
 							<UiIcon name={command.icon} />
 						</IconButton>
-					))}
+					)).flatMap((button, i) =>
+						// The Share command follows Export, for a signed-in owner online only.
+						FILE_COMMANDS[i]?.id === 'export-button' && onShare
+							? [
+									button,
+									<IconButton
+										key={SHARE_COMMAND.id}
+										ref={shareButtonRef}
+										label={t(SHARE_COMMAND.label)}
+										aria-haspopup="dialog"
+										testId={SHARE_COMMAND.id}
+										onClick={onShare}
+									>
+										<UiIcon name={SHARE_COMMAND.icon} />
+									</IconButton>,
+								]
+							: [button],
+					)}
 				</div>
 				{alert && (
 					<div role="alert" data-testid="file-alert" style={ALERT}>
