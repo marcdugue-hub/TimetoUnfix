@@ -165,3 +165,11 @@ pub fn page_ids(doc: &board_model::Document) -> Vec<String> {
 pub fn page_names(doc: &board_model::Document) -> Vec<String> {
     doc.pages.iter().map(|p| p.name.clone()).collect()
 }
+
+/// A frame `id` at `x`.
+pub fn frame_at(id: &str, x: f64) -> Shape {
+    serde_json::from_value(json!({
+        "id": id, "kind": "frame", "x": x, "y": 0.0, "w": 320.0, "h": 180.0
+    }))
+    .expect("a frame")
+}

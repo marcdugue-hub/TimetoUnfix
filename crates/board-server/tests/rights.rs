@@ -213,3 +213,118 @@ async fn locked_an_owner_unlocks_a_locked_shape() {
         [post_it_locked(false, 0.0)]
     );
 }
+
+use board_model::ShapeId;
+use common::links::*;
+
+/// An owner on its board "a" of the pages "Today" (id `today`) and "Target" (id `target`), the
+/// frames `today` and `target` (ids `frame-<x>`) in the presentation in that order, and a guest of
+/// the guest link sharing "Target": the owner, its socket and the guest's socket.
+async fn frames_and_a_guest(target: &[&str]) -> (Owner, Socket, Socket) {
+    let (_fake, _config, owner) = signed_in(&["a@example.test"]).await;
+    let (mut socket, _) = owner.join("a").await;
+    let mut slides = vec![ShapeId::new("frame-today")];
+    slides.extend(target.iter().map(|f| ShapeId::new(f)));
+    with_pages(
+        &mut socket,
+        vec![
+            named_page("today", "Today", vec![frame_at("frame-today", 0.0)]),
+            named_page(
+                "target",
+                "Target",
+                target.iter().map(|f| frame_at(f, 0.0)).collect(),
+            ),
+        ],
+    )
+    .await;
+    apply(&mut socket, vec![PatchOp::Slides { ids: slides }]).await;
+    let token = owner.token("a", "guest", &["target"]).await;
+    let guest = common::auth::join_as(
+        owner.addr,
+        "a",
+        &format!("link={token}&name=Ada"),
+        None,
+        None,
+    )
+    .await;
+    let mut guest = guest;
+    let welcome = recv(&mut guest).await;
+    assert_eq!(welcome["role"], "guest", "{welcome}");
+    (owner, socket, guest)
+}
+
+/// The presentation of "a" as a new owner join receives it.
+async fn presentation_of(owner: &Owner) -> Vec<String> {
+    let (_socket, welcome) = owner.join("a").await;
+    document_of(&welcome)
+        .presentation
+        .iter()
+        .map(|s| s.0.clone())
+        .collect()
+}
+
+fn target() -> PageId {
+    PageId::new("target")
+}
+
+/// A guest changes the slides of its own frames only › A guest's frame brings its slide
+#[tokio::test]
+async fn a_guest_changes_the_slides_of_its_own_frames_only_a_guests_frame_brings_its_slide() {
+    let (owner, _socket, mut guest) = frames_and_a_guest(&["frame-target"]).await;
+    send_patch(
+        &mut guest,
+        vec![
+            put_on(&target(), frame_at("frame-new", 400.0)),
+            PatchOp::Slides {
+                ids: vec![ShapeId::new("frame-target"), ShapeId::new("frame-new")],
+            },
+        ],
+    )
+    .await;
+    let echo = recv(&mut guest).await;
+    assert_eq!(echo["t"], "patch", "{echo}");
+    assert_eq!(
+        presentation_of(&owner).await,
+        ["frame-today", "frame-target", "frame-new"]
+    );
+}
+
+/// A guest changes the slides of its own frames only › A guest's deleted frame takes its slide away
+#[tokio::test]
+async fn a_guest_changes_the_slides_of_its_own_frames_only_a_guests_deleted_frame_takes_its_slide_away()
+ {
+    let (owner, _socket, mut guest) = frames_and_a_guest(&["frame-target"]).await;
+    send_patch(
+        &mut guest,
+        vec![
+            PatchOp::Delete {
+                page: target(),
+                id: ShapeId::new("frame-target"),
+            },
+            PatchOp::Slides { ids: Vec::new() },
+        ],
+    )
+    .await;
+    let echo = recv(&mut guest).await;
+    assert_eq!(echo["t"], "patch", "{echo}");
+    assert_eq!(presentation_of(&owner).await, ["frame-today"]);
+}
+
+/// A guest changes the slides of its own frames only › A guest's reorder of the slides is refused
+#[tokio::test]
+async fn a_guest_changes_the_slides_of_its_own_frames_only_a_guests_reorder_of_the_slides_is_refused()
+ {
+    let (owner, _socket, mut guest) = frames_and_a_guest(&["frame-one", "frame-two"]).await;
+    send_patch(
+        &mut guest,
+        vec![PatchOp::Slides {
+            ids: vec![ShapeId::new("frame-two"), ShapeId::new("frame-one")],
+        }],
+    )
+    .await;
+    refused_with(&mut guest, "forbidden").await;
+    assert_eq!(
+        presentation_of(&owner).await,
+        ["frame-today", "frame-one", "frame-two"]
+    );
+}

@@ -1,7 +1,7 @@
 //! The roles of the participants (design D6, D7): what an owner, a guest and a reader may change.
 //! Pure functions over the document and the patch.
 
-use board_model::{Document, Patch, PatchOp};
+use board_model::{Document, Patch, PatchOp, ShapeId};
 
 /// The role of a participant on the document it joined (design D6).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -90,4 +90,147 @@ pub(crate) fn allowed(role: &Role, doc: &Document, patch: &Patch) -> bool {
         | PatchOp::Settings { .. }
         | PatchOp::Properties { .. } => false,
     })
+}
+
+/// The full sequence of the slides after a guest's `Slides { ids }` of `patch`, or `None` when the
+/// guest may not make that change (change `guest-links`, design D5).
+pub(crate) fn guest_slides(
+    _shared: Option<&[String]>,
+    _doc: &Document,
+    _patch: &Patch,
+    ids: &[ShapeId],
+) -> Option<Vec<ShapeId>> {
+    Some(ids.to_vec())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::guest_slides;
+    use board_model::{Document, Page, PageId, Patch, PatchOp, Shape, ShapeId};
+    use serde_json::json;
+
+    fn frame(id: &str) -> Shape {
+        serde_json::from_value(json!({
+            "id": id, "kind": "frame", "x": 0.0, "y": 0.0, "w": 320.0, "h": 180.0
+        }))
+        .expect("a frame")
+    }
+
+    fn page(id: &str, frames: &[&str]) -> Page {
+        Page {
+            id: PageId::new(id),
+            name: id.to_owned(),
+            shapes: frames.iter().map(|f| frame(f)).collect(),
+            groups: Vec::new(),
+            background: None,
+            background_ref: None,
+        }
+    }
+
+    fn ids(list: &[&str]) -> Vec<ShapeId> {
+        list.iter().map(|s| ShapeId::new(s)).collect()
+    }
+
+    /// A folded document of the pages `a` (not shared) and `b` (shared), their frames, and the
+    /// presentation `slides`.
+    fn doc(a: &[&str], b: &[&str], slides: &[&str]) -> Document {
+        let mut doc = board_model::patch::fold(Document::default());
+        doc.pages = vec![page("a", a), page("b", b)];
+        doc.presentation = ids(slides);
+        doc
+    }
+
+    fn shared() -> Vec<String> {
+        vec!["b".to_owned()]
+    }
+
+    fn put(id: &str) -> PatchOp {
+        PatchOp::Put {
+            page: PageId::new("b"),
+            shape: frame(id),
+            index: None,
+        }
+    }
+
+    fn delete(id: &str) -> PatchOp {
+        PatchOp::Delete {
+            page: PageId::new("b"),
+            id: ShapeId::new(id),
+        }
+    }
+
+    fn slides_of(ops: Vec<PatchOp>, doc: &Document) -> Option<Vec<ShapeId>> {
+        let patch = Patch {
+            v: board_model::PATCH_VERSION,
+            author: None,
+            base: 0,
+            ops,
+        };
+        let new = patch
+            .ops
+            .iter()
+            .find_map(|op| match op {
+                PatchOp::Slides { ids } => Some(ids.clone()),
+                _ => None,
+            })
+            .expect("a slides operation");
+        guest_slides(Some(&shared()), doc, &patch, &new)
+    }
+
+    #[test]
+    fn a_frame_added_by_the_guest_keeps_the_slides_it_does_not_see() {
+        let doc = doc(&["fa"], &["fb"], &["fa", "fb"]);
+        let ops = vec![
+            put("fc"),
+            PatchOp::Slides {
+                ids: ids(&["fb", "fc"]),
+            },
+        ];
+        assert_eq!(slides_of(ops, &doc), Some(ids(&["fa", "fb", "fc"])));
+    }
+
+    #[test]
+    fn a_frame_deleted_by_the_guest_takes_its_slide_only() {
+        let doc = doc(&["fa"], &["fb"], &["fa", "fb"]);
+        let ops = vec![delete("fb"), PatchOp::Slides { ids: Vec::new() }];
+        assert_eq!(slides_of(ops, &doc), Some(ids(&["fa"])));
+    }
+
+    #[test]
+    fn a_reorder_by_the_guest_is_refused() {
+        let doc = doc(&["fa"], &["fb1", "fb2"], &["fa", "fb1", "fb2"]);
+        let ops = vec![PatchOp::Slides {
+            ids: ids(&["fb2", "fb1"]),
+        }];
+        assert_eq!(slides_of(ops, &doc), None);
+    }
+
+    #[test]
+    fn a_slide_added_without_its_frame_is_refused() {
+        let doc = doc(&["fa"], &["fb1", "fb2"], &["fa", "fb1"]);
+        let ops = vec![PatchOp::Slides {
+            ids: ids(&["fb1", "fb2"]),
+        }];
+        assert_eq!(slides_of(ops, &doc), None);
+    }
+
+    #[test]
+    fn a_slide_removed_without_its_frame_deleted_is_refused() {
+        let doc = doc(&["fa"], &["fb1", "fb2"], &["fa", "fb1", "fb2"]);
+        let ops = vec![PatchOp::Slides { ids: ids(&["fb1"]) }];
+        assert_eq!(slides_of(ops, &doc), None);
+    }
+
+    #[test]
+    fn the_undo_of_a_deletion_puts_the_slide_back_at_its_old_place() {
+        // fb1 was between fa and fb2; the guest deleted it, then undoes the deletion.
+        let doc = doc(&["fa"], &["fb2"], &["fa", "fb2"]);
+        let ops = vec![
+            put("fb1"),
+            PatchOp::Slides {
+                ids: ids(&["fb1", "fb2"]),
+            },
+        ];
+        assert_eq!(slides_of(ops, &doc), Some(ids(&["fa", "fb1", "fb2"])));
+    }
 }
