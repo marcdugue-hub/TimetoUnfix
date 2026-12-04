@@ -247,3 +247,39 @@ describe('The owner routes of the page', () => {
 		expect(offenders).toEqual([])
 	})
 })
+
+/**
+ * The documents page (change `documents-page`, design D11): only `src/app/collab/documents.ts`
+ * names `/documents` and the board routes of the page, and `src/app/documents/` neither fetches
+ * nor opens a socket nor imports a value of `src/core-pkg`.
+ */
+describe('The documents routes of the page', () => {
+	const files = sourceFiles(SRC)
+	const rel = (f: string) => relative(SRC, f).split('\\').join('/')
+
+	it('names the documents routes in src/app/collab/documents.ts only', () => {
+		const offenders = files
+			.filter((f) => rel(f) !== 'app/collab/documents.ts' && !rel(f).endsWith('.test.ts'))
+			.filter((f) =>
+				/['"`]\/documents\b|\}\/(title|duplicate|restore|forever|pages)\b|\/board\/[^'"`\s]*\/(title|duplicate|restore|forever|pages)\b/.test(
+					readFileSync(f, 'utf8'),
+				),
+			)
+			.map(rel)
+		expect(offenders).toEqual([])
+	})
+
+	it('keeps the documents screens from the network and the core', () => {
+		const offenders = files
+			.filter((f) => rel(f).startsWith('app/documents/'))
+			.filter((f) => {
+				const text = readFileSync(f, 'utf8')
+				return (
+					/\bfetch\s*\(|\bnew\s+WebSocket\b|\bXMLHttpRequest\b/.test(text) ||
+					/^import\s+(?!type\b)[^;]*core-pkg/m.test(text)
+				)
+			})
+			.map(rel)
+		expect(offenders).toEqual([])
+	})
+})
