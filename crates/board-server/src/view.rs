@@ -1,0 +1,289 @@
+//! The view of a guest or a reader of a link (change `guest-links`, design D4): the document and
+//! the patches as a participant who sees only the shared pages receives them. Pure functions over
+//! the folded document.
+
+use board_model::{Document, Patch};
+
+/// The wire document of a participant who sees the pages `shared` (all when `None`) of the
+/// folded `doc`.
+pub(crate) fn view_document(doc: &Document, _shared: Option<&[String]>) -> Document {
+    board_model::patch::unfold(doc.clone())
+}
+
+/// The part of `patch` a participant who sees the pages `shared` (all when `None`) receives,
+/// `doc_after` the folded document once `patch` applied.
+pub(crate) fn view_patch(
+    patch: &Patch,
+    _shared: Option<&[String]>,
+    _doc_after: &Document,
+) -> Patch {
+    patch.clone()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{view_document, view_patch};
+    use board_model::{AssetRef, Document, Page, PageId, Patch, PatchOp, Settings, Shape, ShapeId};
+    use serde_json::json;
+
+    fn shape(id: &str, kind: &str) -> Shape {
+        serde_json::from_value(json!({
+            "id": id, "kind": kind, "x": 0.0, "y": 0.0, "w": 100.0, "h": 100.0
+        }))
+        .expect("a shape")
+    }
+
+    fn image(id: &str, asset: &str) -> Shape {
+        serde_json::from_value(json!({
+            "id": id, "kind": "image", "x": 0.0, "y": 0.0, "w": 10.0, "h": 10.0, "asset": asset
+        }))
+        .expect("an image")
+    }
+
+    fn page(id: &str, shapes: Vec<Shape>) -> Page {
+        Page {
+            id: PageId::new(id),
+            name: format!("name of {id}"),
+            shapes,
+            groups: Vec::new(),
+            background: None,
+            background_ref: None,
+        }
+    }
+
+    fn asset(id: &str) -> AssetRef {
+        AssetRef {
+            id: id.to_owned(),
+            mime: "image/png".to_owned(),
+            size: 1,
+        }
+    }
+
+    /// A folded document of three pages `p1`, `p2`, `p3`, each holding a Post-it `n<i>` and a
+    /// frame `f<i>` in the presentation; `p2` also holds an image of asset `a2`, `p3` of `a3`.
+    fn three_pages() -> Document {
+        let mut doc = board_model::patch::fold(Document::default());
+        doc.pages = vec![
+            page("p1", vec![shape("n1", "postIt"), shape("f1", "frame")]),
+            page(
+                "p2",
+                vec![
+                    shape("n2", "postIt"),
+                    shape("f2", "frame"),
+                    image("i2", "a2"),
+                ],
+            ),
+            page(
+                "p3",
+                vec![
+                    shape("n3", "postIt"),
+                    shape("f3", "frame"),
+                    image("i3", "a3"),
+                ],
+            ),
+        ];
+        doc.presentation = ["f1", "f2", "f3"]
+            .iter()
+            .map(|f| ShapeId::new(*f))
+            .collect();
+        doc.assets = vec![asset("a2"), asset("a3")];
+        doc
+    }
+
+    fn shared(ids: &[&str]) -> Vec<String> {
+        ids.iter().map(|s| (*s).to_owned()).collect()
+    }
+
+    fn patch(ops: Vec<PatchOp>) -> Patch {
+        Patch {
+            v: board_model::PATCH_VERSION,
+            author: None,
+            base: 0,
+            ops,
+        }
+    }
+
+    fn page_ids(doc: &Document) -> Vec<String> {
+        doc.pages.iter().map(|p| p.id.0.clone()).collect()
+    }
+
+    fn slides(doc: &Document) -> Vec<String> {
+        doc.presentation.iter().map(|s| s.0.clone()).collect()
+    }
+
+    #[test]
+    fn view_document_keeps_the_shared_pages_only() {
+        let view = view_document(&three_pages(), Some(&shared(&["p2"])));
+        assert_eq!(page_ids(&view), ["p2"]);
+        let ids: Vec<&str> = view.shapes.iter().map(|s| s.id.0.as_str()).collect();
+        assert_eq!(ids, ["n2", "f2", "i2"], "the shapes of p2, unfolded");
+        let text = serde_json::to_string(&view).expect("JSON");
+        for hidden in ["p1", "p3", "n1", "n3", "f1", "f3", "a3"] {
+            assert!(
+                !text.contains(&format!("\"{hidden}\"")),
+                "the view holds {hidden}"
+            );
+        }
+    }
+
+    #[test]
+    fn view_document_filters_the_presentation_and_the_assets() {
+        let view = view_document(&three_pages(), Some(&shared(&["p1", "p3"])));
+        assert_eq!(page_ids(&view), ["p1", "p3"]);
+        assert_eq!(slides(&view), ["f1", "f3"]);
+        let assets: Vec<&str> = view.assets.iter().map(|a| a.id.as_str()).collect();
+        assert_eq!(assets, ["a3"]);
+    }
+
+    #[test]
+    fn view_document_of_none_keeps_every_page() {
+        let view = view_document(&three_pages(), None);
+        assert_eq!(page_ids(&view), ["p1", "p2", "p3"]);
+        assert_eq!(slides(&view), ["f1", "f2", "f3"]);
+    }
+
+    #[test]
+    fn view_patch_drops_the_operations_of_other_pages() {
+        let doc = three_pages();
+        let ops = vec![
+            PatchOp::Put {
+                page: PageId::new("p1"),
+                shape: shape("x1", "postIt"),
+                index: None,
+            },
+            PatchOp::Put {
+                page: PageId::new("p2"),
+                shape: shape("x2", "postIt"),
+                index: None,
+            },
+            PatchOp::Delete {
+                page: PageId::new("p1"),
+                id: ShapeId::new("n1"),
+            },
+            PatchOp::PageRename {
+                id: PageId::new("p1"),
+                name: "Hidden".to_owned(),
+            },
+            PatchOp::PageRename {
+                id: PageId::new("p2"),
+                name: "Seen".to_owned(),
+            },
+            PatchOp::PageBackground {
+                id: PageId::new("p3"),
+                color: None,
+                slot: None,
+            },
+            PatchOp::PageDelete {
+                id: PageId::new("p3"),
+            },
+            PatchOp::Settings {
+                settings: Settings::default(),
+            },
+        ];
+        let view = view_patch(&patch(ops.clone()), Some(&shared(&["p2"])), &doc);
+        assert_eq!(
+            view.ops,
+            vec![ops[1].clone(), ops[4].clone(), ops[7].clone()]
+        );
+    }
+
+    #[test]
+    fn view_patch_drops_a_page_create_of_a_page_not_shared() {
+        let mut doc = three_pages();
+        doc.pages.insert(1, page("p4", Vec::new()));
+        let op = PatchOp::PageCreate {
+            page: page("p4", Vec::new()),
+            index: 1,
+        };
+        let view = view_patch(&patch(vec![op]), Some(&shared(&["p2"])), &doc);
+        assert!(view.ops.is_empty(), "{:?}", view.ops);
+    }
+
+    #[test]
+    fn view_patch_keeps_a_page_create_of_a_shared_page_counted_among_the_shared_pages() {
+        // p3 deleted then created again at its place 2 of the whole document: the second of the
+        // guest's pages p1, p3.
+        let doc = three_pages();
+        let op = PatchOp::PageCreate {
+            page: page("p3", vec![shape("n3", "postIt")]),
+            index: 2,
+        };
+        let view = view_patch(&patch(vec![op]), Some(&shared(&["p1", "p3"])), &doc);
+        assert_eq!(
+            view.ops,
+            vec![PatchOp::PageCreate {
+                page: page("p3", vec![shape("n3", "postIt")]),
+                index: 1,
+            }]
+        );
+    }
+
+    #[test]
+    fn view_patch_counts_a_page_move_among_the_shared_pages() {
+        // p3 moved to the first place: p3, p1, p2.
+        let mut doc = three_pages();
+        let moved = doc.pages.remove(2);
+        doc.pages.insert(0, moved);
+        let ops = vec![
+            PatchOp::PageMove {
+                id: PageId::new("p3"),
+                index: 0,
+            },
+            PatchOp::PageMove {
+                id: PageId::new("p2"),
+                index: 2,
+            },
+        ];
+        let view = view_patch(&patch(ops), Some(&shared(&["p1", "p3"])), &doc);
+        assert_eq!(
+            view.ops,
+            vec![PatchOp::PageMove {
+                id: PageId::new("p3"),
+                index: 0,
+            }]
+        );
+        // p1 moved after p2 in the whole document (p2, p1, p3 → place 1): first of p1, p3.
+        let mut doc = three_pages();
+        doc.pages.swap(0, 1);
+        let op = PatchOp::PageMove {
+            id: PageId::new("p1"),
+            index: 1,
+        };
+        let view = view_patch(&patch(vec![op]), Some(&shared(&["p1", "p3"])), &doc);
+        assert_eq!(
+            view.ops,
+            vec![PatchOp::PageMove {
+                id: PageId::new("p1"),
+                index: 0,
+            }]
+        );
+    }
+
+    #[test]
+    fn view_patch_filters_the_slides() {
+        let doc = three_pages();
+        let op = PatchOp::Slides {
+            ids: ["f3", "f1", "f2"]
+                .iter()
+                .map(|f| ShapeId::new(*f))
+                .collect(),
+        };
+        let view = view_patch(&patch(vec![op]), Some(&shared(&["p1", "p3"])), &doc);
+        assert_eq!(
+            view.ops,
+            vec![PatchOp::Slides {
+                ids: vec![ShapeId::new("f3"), ShapeId::new("f1")],
+            }]
+        );
+    }
+
+    #[test]
+    fn view_patch_of_none_keeps_every_operation() {
+        let doc = three_pages();
+        let ops = vec![PatchOp::PageRename {
+            id: PageId::new("p1"),
+            name: "Hidden".to_owned(),
+        }];
+        assert_eq!(view_patch(&patch(ops.clone()), None, &doc).ops, ops);
+    }
+}

@@ -13,6 +13,7 @@ mod session;
 mod signin;
 mod store;
 mod validate;
+mod view;
 mod whitelist;
 
 use std::collections::HashMap;
