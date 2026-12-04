@@ -7,6 +7,7 @@ import {
 	signInWith,
 	startFake,
 	startSignedIn,
+	welcomeRoles,
 } from './helpers/auth'
 import {
 	boardTitled,
@@ -115,6 +116,22 @@ test.describe("The documents page lists the owner's boards and the boards shared
 		await section(page, 'My boards').getByRole('link', { name: 'Plan' }).click()
 		await expect(page).toHaveURL(new RegExp(`\\?board=${name}$`))
 		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(1)
+		await page.context().close()
+	})
+})
+
+test.describe('An owner creates a board from the documents page', () => {
+	test('New board opens an empty board of the owner', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(5))
+		await expect(titles(page, 'My boards')).toHaveCount(0)
+		const roles = welcomeRoles(page)
+		await page.getByRole('button', { name: 'New board' }).click()
+		await expect(page).toHaveURL(/\?board=[A-Za-z0-9_-]{22}$/)
+		await expect(page.getByTestId('board')).toBeVisible()
+		await expect.poll(() => roles).toEqual(['owner'])
+		await expect(page.locator('[data-shape-id]')).toHaveCount(0)
+		await page.goto(documentsPage(server))
+		await expect(titles(page, 'My boards')).toHaveText(['Untitled board'])
 		await page.context().close()
 	})
 })
