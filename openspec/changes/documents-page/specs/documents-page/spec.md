@@ -12,13 +12,18 @@ The documents page SHALL live at the address `/documents` of the online server, 
 
 #### Scenario: The list needs a signed-in owner
 - **GIVEN** a server with a signed-in owner A
-- **WHEN** a client asks `GET /documents` without a session, then with A's session and without its `X-CSRF-Token`, then creates a board with A's session, its token and the header `Origin: http://evil.example`
-- **THEN** the three answers are 403 `forbidden` and no board is stored
+- **WHEN** a client asks `GET /documents` without a session, then with only the guest token of a link of a board of A, then with A's session and without its `X-CSRF-Token`, then creates a board with A's session, its token and the header `Origin: http://evil.example`
+- **THEN** the four answers are 403 `forbidden` and no board is stored
 
 #### Scenario: The routes of a board refuse an owner outside its list
-- **GIVEN** owners A and C signed in, and a board "a" of A
-- **WHEN** C, with its session, token and the server's origin, renames "a", duplicates it, reads its pages, deletes it, restores it and deletes it forever
-- **THEN** every answer is 403 `forbidden`, "a" keeps its title, is not in the trash and is still stored, and C owns no new board
+- **GIVEN** owners A and C signed in, a board "a" of A, and a board "t" of A in the trash
+- **WHEN** C, with its session, token and the server's origin, renames "a", duplicates it, reads its pages and deletes it, then restores "t" and deletes "t" forever
+- **THEN** every answer is 403 `forbidden`, "a" keeps its title and is not in the trash, "t" is still stored in the trash, and C owns no new board
+
+#### Scenario: The routes of a board need the session, its token and the server's origin
+- **GIVEN** a signed-in owner A, a board "a" of A, and a board "t" of A in the trash
+- **WHEN** A renames "a", duplicates it, deletes it, restores "t" and deletes "t" forever, each once without a session, once without its `X-CSRF-Token` and once with the header `Origin: http://evil.example`
+- **THEN** every answer is 403 `forbidden`, "a" keeps its title and is not in the trash, "t" is still stored in the trash, and A owns no new board
 
 #### Scenario: The root of the server opens the documents page
 - **WHEN** a client asks `/` of a server whose web page folder is set
@@ -39,12 +44,17 @@ The documents page SHALL show at its top, always visible while the list scrolls,
 
 ### Requirement: The documents page lists the owner's boards and the boards shared with it
 
-The documents page SHALL list under "My boards" the boards whose first owner is the signed-in owner (and, for the admin entry, the boards stored before owner accounts), and under "Shared with me" the boards in whose owner list it holds another place. Each board SHALL show its title ("Untitled board" for a board without a title) and the date of its last change, the most recently changed first; a board in the trash SHALL NOT be listed there. Pressing a board SHALL open it at `/?board=<name>`. The server SHALL list only boards whose owner list holds the caller.
+The documents page SHALL list under "My boards" the boards whose first owner is the signed-in owner (and, for the admin entry, the boards stored before owner accounts), and under "Shared with me" the boards in whose owner list it holds another place. Each board SHALL show its title ("Untitled board" for a board without a title) and the date of its last change, the most recently changed first; a board in the trash SHALL NOT be listed there. Pressing a board SHALL open it at `/?board=<name>`. The server SHALL list only boards whose owner list holds the caller, and SHALL give the boards stored before this change the title of their document.
 
 #### Scenario: The server lists the boards of the caller only
 - **GIVEN** owners A, B and C signed in, a board "a" created by A, a board "b" created by B with A added as co-owner, and a board "c" created by C
 - **WHEN** A asks `GET /documents`
 - **THEN** the answer gives "a" under `mine` and "b" under `shared`, and does not name "c"
+
+#### Scenario: A board stored before the title column keeps its title
+- **GIVEN** a data directory whose database is at schema version 4 and holds a board "a" of the admin whose document is titled "Plan"
+- **WHEN** the server starts on it and the admin asks `GET /documents`
+- **THEN** the answer gives "a" under `mine` with the title "Plan"
 
 #### Scenario: The owner sees its boards and the boards shared with it
 - **GIVEN** owners A and B signed in, a board of A titled "Plan", and a board of B titled "Target" with A added as co-owner
@@ -65,6 +75,11 @@ The documents page SHALL list under "My boards" the boards whose first owner is 
 
 New board SHALL ask the server to create a board: the server SHALL draw a new name, store an empty document whose only owner is the caller, and answer its name; the page SHALL then open it.
 
+#### Scenario: The server creates a board of the caller
+- **GIVEN** a signed-in owner A
+- **WHEN** A creates a board through the server with its session, token and the server's origin
+- **THEN** the answer is 200 with a new name of 22 characters, the database holds that board with an empty title and A alone in its owner list, and A joining it is accepted as owner with an empty document
+
 #### Scenario: New board opens an empty board of the owner
 - **GIVEN** a signed-in owner A on the documents page
 - **WHEN** A presses New board
@@ -84,6 +99,11 @@ Rename SHALL set the title of the document, the same title as the Properties dia
 - **WHEN** A sets the title of "a" to "Target" through the server
 - **THEN** B receives a change of the document's properties with the title "Target"
 
+#### Scenario: A rename of a board nobody has open is stored
+- **GIVEN** a signed-in owner A with a board "a" that no participant has open
+- **WHEN** A sets the title of "a" to "Target" through the server, then joins "a"
+- **THEN** the answer is 200, `GET /documents` gives "a" titled "Target", and the document A receives on joining has the title "Target"
+
 #### Scenario: A blank title is refused
 - **GIVEN** a signed-in owner A with a board "a"
 - **WHEN** A sets the title of "a" to "   "
@@ -96,7 +116,12 @@ Duplicate SHALL make a new board holding the pages, shapes and settings of the b
 #### Scenario: Duplicate makes a copy of the owner's own
 - **GIVEN** owners A and B signed in, a board of B titled "Target" holding a Post-it, with A added as co-owner and a guest link
 - **WHEN** A presses Duplicate on "Target" under "Shared with me"
-- **THEN** "My boards" of A holds "Copy of Target", which opens with the Post-it; its owner list holds A alone and it has no link
+- **THEN** "My boards" of A holds "Copy of Target", which opens with the Post-it
+
+#### Scenario: The server duplicates a board for the caller only
+- **GIVEN** owners A and B signed in, a board "b" of B holding a Post-it and an image, with A added as co-owner and a guest link
+- **WHEN** A duplicates "b" through the server with the title "Copy of Target"
+- **THEN** the answer is 200 with a new name; the database holds that board titled "Copy of Target" with A alone in its owner list, no link and the image of "b"; A joining it receives the Post-it and the image; and "b" keeps its owners, its link and its title
 
 #### Scenario: A duplicate beyond the quota is refused
 - **GIVEN** owners A and B signed in, A's quota of 1 000 bytes, a board of B holding an image of 2 000 bytes with A added as co-owner
@@ -115,7 +140,7 @@ Delete SHALL ask for confirmation, then move the board to the trash. Any owner o
 #### Scenario: A co-owner deletes a board
 - **GIVEN** owners A and B, a board "a" created by A with B added as co-owner
 - **WHEN** B deletes "a" through the server
-- **THEN** the answer is 200 and "a" is in the trash of A and of B
+- **THEN** the answer is 204 and "a" is in the trash of A and of B
 
 #### Scenario: A board in the trash closes and refuses its participants
 - **GIVEN** a board "a" of an owner A with B as co-owner, B joined to "a" as owner, and a guest joined with its guest link
@@ -139,7 +164,22 @@ The documents page SHALL list under "Trash" the deleted boards of the owner, eac
 #### Scenario: Delete forever removes a board
 - **GIVEN** a signed-in owner A whose board "Plan" is in the trash
 - **WHEN** A presses Delete forever on "Plan" and confirms
-- **THEN** "Plan" is listed nowhere, and the database holds no document, owner list or link of that board
+- **THEN** "Plan" is listed nowhere on the documents page
+
+#### Scenario: The server restores a board
+- **GIVEN** a board "a" of an owner A with B as co-owner and a guest link, put in the trash by A
+- **WHEN** A restores "a" through the server, then B and the guest join "a"
+- **THEN** the answer is 204, `GET /documents` gives "a" under `mine` of A and no longer in the trash, B joins as owner and the guest joins with its link
+
+#### Scenario: A board outside the trash is not restored
+- **GIVEN** a signed-in owner A with a board "a" not in the trash
+- **WHEN** A restores "a" through the server
+- **THEN** the answer is 400 `not-in-trash`
+
+#### Scenario: The server deletes forever a board in the trash
+- **GIVEN** a board "a" of an owner A with B as co-owner, a guest link and an image, B joined to "a" and placing a Post-it just before A puts "a" in the trash
+- **WHEN** A deletes "a" forever through the server, and 3 seconds pass with `media_gc_seconds = 1`
+- **THEN** the answer is 204, and the database holds no row of "a" in `documents`, `document_owners`, `links` or `document_media`
 
 #### Scenario: A board outside the trash is not deleted forever
 - **GIVEN** a signed-in owner A with a board "a" not in the trash
@@ -163,6 +203,11 @@ The documents page SHALL hold a search field; while it is not blank, every secti
 ### Requirement: Each board of the documents page has a Share button
 
 Each board under "My boards" and "Shared with me" SHALL have a Share button opening the Share dialog of spec `sharing` for that board, with its pages (the first page ticked for a new link), its links and its owners.
+
+#### Scenario: The server gives the pages of a board to its owners
+- **GIVEN** a signed-in owner A with a board "a" of the pages "Today" and "Target"
+- **WHEN** A asks the pages of "a" through the server with its session and token
+- **THEN** the answer gives the ids and names of "Today" and "Target" in their order
 
 #### Scenario: The Share button of a board opens its Share dialog
 - **GIVEN** a signed-in owner A with a board "Plan" of the pages "Today" and "Target", and no link yet

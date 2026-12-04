@@ -45,7 +45,7 @@ All need a signed-in owner (session + `X-CSRF-Token`; `Origin` of `public_url` a
 | `/board/{name}/forever` | DELETE | 400 `not-in-trash`; removes (D7); 204 |
 | `/board/{name}/pages` | GET | `{"pages": [{id, name}]}` for the Share dialog of the documents page |
 
-`mine`: the boards where the caller is rank 0, plus for the admin's account the boards with no list and `owner = ''`; `shared`: rank > 0; both without `deleted`. `trash`: the caller is in the list (any rank) and `deleted` is set. A board route on a board in the trash answers 400 `in-trash` except restore and forever. `DELETE /board/{name}` shares its path with the WebSocket upgrade (`GET`); the router tells them apart by method.
+`mine`: the boards where the caller is rank 0, plus for the admin's account the boards with no list and `owner = ''`; `shared`: rank > 0; both without `deleted`. `trash`: the caller is in the list (any rank) and `deleted` is set. A board route on a board in the trash answers 400 `in-trash` except restore and forever. The checks run in this order: session, token and `Origin` (403), then owner (403), then the state of the board (400), so an outsider never learns whether a board is in the trash. `DELETE /board/{name}` shares its path with the WebSocket upgrade (`GET`); the router tells them apart by method.
 
 Rename and duplicate titles: trimmed, 1 to `max_title_chars` characters (new configuration field, default 200: every limit in the configuration).
 
@@ -73,12 +73,12 @@ Rejected: refusing a rename while the board is open (bad for workshops), or writ
 
 ### D8. The page
 
-- `src/app/main.tsx` renders `DocumentsPage` when `location.pathname` is `/documents` and wires it with the functions of `src/app/collab/documents.ts` (and of `auth.ts`, `links.ts`, `owners.ts` for the Share dialog); `BoardPage` otherwise (unchanged). The server answers `GET /` without a query with `303 See Other` to `/documents` when `web_root` is set; `/?board=…` and `/?e2e=1` are served as before. A plain web page (Vite, tests) at `/` stays a local document.
+- `src/app/main.tsx` renders `DocumentsPage` when `isDocumentsAddress(location)` of `src/app/collab/documents.ts` is true and wires it with the functions of `src/app/collab/documents.ts` (and of `auth.ts`, `links.ts`, `owners.ts` for the Share dialog); `BoardPage` otherwise (unchanged). The server answers `GET /` without a query with `303 See Other` to `/documents` when `web_root` is set; `/?board=…` and `/?e2e=1` are served as before. A plain web page (Vite, tests) at `/` stays a local document.
 - `src/app/documents/` (no network: `fetch` and `WebSocket` forbidden by `src/layering.test.ts`): `DocumentsPage.tsx` (banner `position: sticky` at the top, New board, search field, sections My boards, Shared with me, Trash; per board: title button opening it, date in the browser's locale with `Intl.DateTimeFormat`, Rename (an inline field, Enter or OK), Duplicate, Share, Delete with `confirm`; per trashed board: Restore, Delete forever with `confirm`), and `search.ts` (pure: `matches(title, query)`, words of the query all contained, case and accents ignored by `normalize('NFD')` and removal of combining marks), tested with Vitest.
-- No session (`readSession`): `SignInScreen` of `src/app/account/` with a return to `/documents` (`startAddress` already returns to the page address). Its heading stays "Sign in to open this board" (reused as is; a wording of its own is a small later change if the owner wants it).
+- No session (`readSession`): `SignInScreen` of `src/app/account/` with a return to the documents page (`startAddress` already returns to the page address, so no module outside `collab/` names `/documents`). Its heading stays "Sign in to open this board" (reused as is; a wording of its own is a small later change if the owner wants it).
 - The Share dialog is mounted as is with the pages of `GET /board/{name}/pages`, `currentPage` = the first page, and the link and owner functions of the board. Copy link builds the address on the page's origin as on a board.
-- The account menu of a board (`AccountMenu.tsx`) gains a "My boards" entry, a plain link to `/documents`.
-- `src/app/collab/documents.ts` is the only module that names `/documents` and the routes of D2 (`src/layering.test.ts`), with the CSRF token of the session, `credentials: 'same-origin'`, and the codes of refused answers returned to the page.
+- The account menu of a board (`AccountMenu.tsx`) gains a "My boards" entry, a plain link whose address is given as a prop (`documentsAddress()` of `src/app/collab/documents.ts`, passed by the board's wiring): `src/app/account/` never names `/documents`.
+- `src/app/collab/documents.ts` is the only module that names `/documents` and the routes of D2 (`src/layering.test.ts`); it also exports `documentsAddress()` and `isDocumentsAddress(location)` for the wiring, with the CSRF token of the session, `credentials: 'same-origin'`, and the codes of refused answers returned to the page.
 
 ### D9. No undo step
 
@@ -90,15 +90,15 @@ The documents page and the screen `in-trash` come before any document: the brows
 
 ### D11. Layering
 
-No new crate, no new dependency. `board-server` stays without `board-core`. `src/layering.test.ts`: only `src/app/collab/` names `/documents`, `/title`, `/duplicate`, `/restore`, `/forever` and `/pages` routes; `src/app/documents/` neither fetches nor opens a socket and imports no value from `src/core-pkg`.
+No new crate, no new dependency. `board-server` stays without `board-core`. `src/layering.test.ts`: only `src/app/collab/documents.ts` names `/documents`, `/title`, `/duplicate`, `/restore`, `/forever` and `/pages` routes (the documents address included: `main.tsx` and `AccountMenu.tsx` get it from that module); `src/app/documents/` neither fetches nor opens a socket and imports no value from `src/core-pkg`.
 
 ### D12. Tests
 
-A scenario whose THEN is about the server: `cargo test -p board-server --test documents` (new `crates/board-server/tests/documents.rs`, helpers of `tests/common` for signed-in owners, joins, links and media). A scenario whose THEN is about the page: Playwright `e2e/documents-page.spec.ts` on a server of its own signed in through the fake provider (`startSignedIn`), helpers `e2e/helpers/documents.ts`. Search: Vitest first, then the e2e scenario. Test addresses use `example.test` only.
+Every server behaviour (list, create, rename, duplicate, trash, restore, delete forever, purge, title migration, and the session, token, origin and owner checks of every route) has its own scenario whose THEN is about the server, tested before any page work: `cargo test -p board-server --test documents` (new `crates/board-server/tests/documents.rs`, helpers of `tests/common` for signed-in owners, joins, links and media). A scenario whose THEN is about the page covers the page only (the server's effect is already proven): Playwright `e2e/documents-page.spec.ts` on a server of its own signed in through the fake provider (`startSignedIn`), helpers `e2e/helpers/documents.ts`. Search: Vitest first, then the e2e scenario. Test addresses use `example.test` only.
 
 ## Risks / Trade-offs
 
-- [The brief is larger than one run] → thumbnails and folders deferred (above); tasks have a stop point after the server part, so a run that stops there leaves a coherent, tested server.
+- [The brief is larger than one run] → thumbnails and folders deferred (above), an owner point to confirm (they are owner decisions of 2026-12-02, deferred, not dropped). Even so the server part with its own tests is a run of its own: the apply runs over two windows, with the stop point after the server part (Part A of the tasks), which leaves a coherent, tested server whose routes all work.
 - [A room write after a delete forever re-creates the row] → the delete removes the room from the map under its lock (D6) before any forever is possible; a test deletes forever right after a change and checks no row comes back.
 - [The migration decodes every document once] → one-off at the first start of version 5; small servers (decision 0101).
 - [An owner learns the date of change of shared boards] → it is an owner of them.
