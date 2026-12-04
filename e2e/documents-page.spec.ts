@@ -20,6 +20,7 @@ import {
 } from './helpers/documents'
 import { ADA, type TestOwner } from './helpers/owners'
 import { uniqueBoard } from './helpers/participants'
+import { propertiesButton, propertiesTitle } from './helpers/properties'
 
 /** Whitelisted owners, one or two per test, so that each test sees only its own boards. */
 const OWNERS: readonly string[] = Array.from(
@@ -132,6 +133,24 @@ test.describe('An owner creates a board from the documents page', () => {
 		await expect(page.locator('[data-shape-id]')).toHaveCount(0)
 		await page.goto(documentsPage(server))
 		await expect(titles(page, 'My boards')).toHaveText(['Untitled board'])
+		await page.context().close()
+	})
+})
+
+test.describe('An owner renames a board from the documents page', () => {
+	test('The owner renames a board', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(6))
+		const name = await boardTitled(page, 'Plan')
+		await page.reload()
+		await row(page, 'My boards', 'Plan').getByRole('button', { name: 'Rename' }).click()
+		const field = section(page, 'My boards').getByRole('textbox')
+		await field.fill('Target')
+		await field.press('Enter')
+		await expect(titles(page, 'My boards')).toHaveText(['Target'])
+		await page.goto(boardPage(server, name))
+		await page.waitForFunction(() => window.__e2e?.ready === true)
+		await propertiesButton(page).click()
+		await expect(propertiesTitle(page)).toHaveValue('Target')
 		await page.context().close()
 	})
 })
