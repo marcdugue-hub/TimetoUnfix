@@ -8,6 +8,7 @@ import {
 	openShare,
 	ownerRows,
 	ownersSection,
+	removeOwner,
 	signedInOn,
 } from './helpers/owners'
 import { uniqueBoard } from './helpers/participants'
@@ -68,5 +69,44 @@ test.describe('The Share dialog lists the owners', () => {
 		).toBeVisible()
 		await expect(ownerRows(page)).toHaveText(['Ada (you)'])
 		await page.context().close()
+	})
+
+	test('An owner removes a co-owner from the Share dialog', async ({ browser }) => {
+		const board = uniqueBoard('owners remove')
+		const bea = { email: NEWCOMERS[1] ?? '', name: 'Bea' }
+		const { page } = await signedInOn(browser, server, board, ADA)
+		await openShare(page)
+		await addOwner(page, bea.email)
+		await expect(ownerRows(page)).toHaveText(['Ada (you)', 'Not signed in yet'])
+		await page.keyboard.press('Escape')
+		const other = await signedInOn(browser, server, board, bea)
+		await expect(other.page.getByTestId('board')).toBeVisible()
+		await openShare(page)
+		await expect(ownerRows(page)).toHaveText(['Ada (you)', 'Bea'])
+		await removeOwner(page, 'Remove Bea')
+		await expect(ownerRows(page)).toHaveText(['Ada (you)'])
+		await expect(other.page.getByText('This board belongs to another owner.')).toBeVisible()
+		await other.page.context().close()
+		await page.context().close()
+	})
+
+	test('An owner who removes itself leaves the board', async ({ browser }) => {
+		const board = uniqueBoard('owners leave')
+		const cyd = { email: NEWCOMERS[2] ?? '', name: 'Cyd' }
+		const { page } = await signedInOn(browser, server, board, ADA)
+		await openShare(page)
+		await addOwner(page, cyd.email)
+		await expect(ownerRows(page)).toHaveText(['Ada (you)', 'Not signed in yet'])
+		await page.context().close()
+		const other = await signedInOn(browser, server, board, cyd)
+		await openShare(other.page)
+		await expect(ownerRows(other.page)).toHaveText(['Ada', 'Cyd (you)'])
+		await removeOwner(other.page, 'Remove Cyd')
+		await expect(other.page.getByText('This board belongs to another owner.')).toBeVisible()
+		await expect(other.page.getByRole('dialog', { name: 'Share' })).toHaveCount(0)
+		const again = await signedInOn(browser, server, board, ADA)
+		await expect(again.page.getByTestId('board')).toBeVisible()
+		await again.page.context().close()
+		await other.page.context().close()
 	})
 })
