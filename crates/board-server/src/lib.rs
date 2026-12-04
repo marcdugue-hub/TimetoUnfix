@@ -239,38 +239,18 @@ async fn upgrade(
     headers: HeaderMap,
     State(hub): State<Arc<Hub>>,
 ) -> Response {
-    // A join by a link (change `guest-links`, design D3): the role and the pages come from the
-    // link of the board whose token matches, compared in constant time; nothing logs the query.
+    // A join by a link (change `guest-links`, design D3): its token and name are checked by `join`
+    // under the lock of the rooms (`by_link`), so that a regenerate or a change of pages never
+    // misses it; nothing logs the query.
     let fields = query_fields(query.as_deref());
     if let Some(token) = field(&fields, "link") {
-        let store = Arc::clone(&hub.store);
-        let board = name.clone();
-        let links = tokio::task::spawn_blocking(move || store.links(&board)).await;
-        let Ok(Ok(links)) = links else {
-            return ws.on_upgrade(|socket| refuse(socket, "unavailable"));
-        };
-        let Some(link) = links
-            .into_iter()
-            .find(|l| session::same_secret(&l.token, token))
-        else {
-            return ws.on_upgrade(|socket| refuse(socket, "link-invalid"));
-        };
-        let (role, guest_name) = if link.kind == "guest" {
-            let name = field(&fields, "name")
-                .map(|n| n.trim().to_owned())
-                .filter(|n| (1..=80).contains(&n.chars().count()));
-            let Some(name) = name else {
-                return ws.on_upgrade(|socket| refuse(socket, "bad-name"));
-            };
-            (Role::Guest(Some(link.pages)), Some(name))
-        } else {
-            (Role::Reader(Some(link.pages)), None)
-        };
         let joining = Joining {
-            role,
+            // Replaced by the role of the link in `join`; a reader of no page until then.
+            role: Role::Reader(Some(Vec::new())),
             account: None,
-            link: Some(link.kind),
-            name: guest_name,
+            link: None,
+            name: field(&fields, "name").map(str::to_owned),
+            token: Some(token.to_owned()),
         };
         return ws.on_upgrade(move |socket| participate(socket, name, joining, hub));
     }
@@ -299,6 +279,7 @@ async fn upgrade(
         account,
         link: None,
         name: None,
+        token: None,
     };
     ws.on_upgrade(move |socket| participate(socket, name, joining, hub))
 }
@@ -310,6 +291,39 @@ pub(crate) struct Joining {
     pub(crate) account: Option<Account>,
     pub(crate) link: Option<String>,
     pub(crate) name: Option<String>,
+    /// The token of a join by a link, never logged.
+    pub(crate) token: Option<String>,
+}
+
+/// The role, the kind of link and the guest name of a join to `board` with the link token
+/// `token` and the name `name` (design D3): the link of the board whose token matches, compared in
+/// constant time, else `link-invalid`; a guest needs a name, trimmed, of 1 to 80 characters, else
+/// `bad-name`.
+async fn by_link(
+    hub: &Hub,
+    board: &str,
+    token: &str,
+    name: Option<&str>,
+) -> Result<(Role, Option<String>, Option<String>), &'static str> {
+    let store = Arc::clone(&hub.store);
+    let key = board.to_owned();
+    let links = tokio::task::spawn_blocking(move || store.links(&key))
+        .await
+        .map_err(|_| "unavailable")?
+        .map_err(|_| "unavailable")?;
+    let link = links
+        .into_iter()
+        .find(|l| session::same_secret(&l.token, token))
+        .ok_or("link-invalid")?;
+    if link.kind == "guest" {
+        let name = name
+            .map(|n| n.trim().to_owned())
+            .filter(|n| (1..=80).contains(&n.chars().count()))
+            .ok_or("bad-name")?;
+        Ok((Role::Guest(Some(link.pages)), Some(link.kind), Some(name)))
+    } else {
+        Ok((Role::Reader(Some(link.pages)), Some(link.kind), None))
+    }
 }
 
 /// The `key=value` pairs of a query, the values percent-decoded (`+` is a space).
@@ -444,14 +458,20 @@ async fn join(
     sender: mpsc::Sender<Utf8Bytes>,
 ) -> Result<(Arc<Mutex<Room>>, String), &'static str> {
     let Joining {
-        role,
+        mut role,
         account,
-        link,
-        name: guest_name,
+        mut link,
+        name: mut guest_name,
+        token,
     } = joining;
     // The map stays locked while the participant is added, so that a board its last participant
     // is leaving is never joined after it was dropped (the same lock order as the leave).
     let mut boards = hub.boards.lock().await;
+    // A link is read under that lock: a regenerate or a change of pages, which takes it after
+    // writing the link, finds this participant (change `guest-links`, design D6).
+    if let Some(token) = token {
+        (role, link, guest_name) = by_link(hub, name, &token, guest_name.as_deref()).await?;
+    }
     if !boards.contains_key(name) && boards.len() >= hub.config.max_boards {
         return Err("too-many-boards");
     }
