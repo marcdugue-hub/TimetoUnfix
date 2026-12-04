@@ -148,6 +148,18 @@ impl Store {
             )
             .map_err(failed)?;
         }
+        // Schema version 5 (change `documents-page`, design D1): the title of each document, read
+        // by the list without decoding the document, and the time it was put in the trash.
+        if version < 5 {
+            conn.execute_batch(
+                "BEGIN;
+                 ALTER TABLE documents ADD COLUMN title TEXT NOT NULL DEFAULT '';
+                 ALTER TABLE documents ADD COLUMN deleted INTEGER;
+                 PRAGMA user_version=5;
+                 COMMIT;",
+            )
+            .map_err(failed)?;
+        }
         let salt: Vec<u8> = conn
             .query_row(
                 "SELECT value FROM meta WHERE key = 'email_salt'",
@@ -677,15 +689,16 @@ impl Store {
         let updated = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_millis() as i64);
+        let title = stored.doc.meta.title.clone().unwrap_or_default();
         let conn = self.conn.lock().map_err(failed)?;
         conn.execute(
-            "INSERT INTO documents (name, seq, seeds, content, updated)
-             VALUES (?1, ?2, ?3, ?4, ?5)
+            "INSERT INTO documents (name, seq, seeds, content, updated, title)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
              ON CONFLICT(name) DO UPDATE SET
                seq = excluded.seq, seeds = excluded.seeds,
-               content = excluded.content, updated = excluded.updated
+               content = excluded.content, updated = excluded.updated, title = excluded.title
              WHERE excluded.seq >= documents.seq",
-            params![name, stored.seq as i64, seeds, content, updated],
+            params![name, stored.seq as i64, seeds, content, updated, title],
         )
         .map_err(failed)?;
         // The creator of the document, first of its list, is the account its images count
@@ -708,6 +721,107 @@ impl Store {
             .map_err(failed)?;
         }
         Ok(())
+    }
+}
+
+/// A board of the documents page (change `documents-page`, design D2).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Listed {
+    pub(crate) name: String,
+    pub(crate) title: String,
+    /// The last change, in ms since the epoch.
+    pub(crate) updated: i64,
+    /// The time it was put in the trash, in ms since the epoch.
+    pub(crate) deleted: Option<i64>,
+}
+
+/// The boards of an owner (design D2): its own, the ones shared with it, and its trash, each the
+/// most recent first.
+#[derive(Debug, Default)]
+pub(crate) struct Boards {
+    pub(crate) mine: Vec<Listed>,
+    pub(crate) shared: Vec<Listed>,
+    pub(crate) trash: Vec<Listed>,
+}
+
+impl Store {
+    /// The boards of `caller` (design D2): rank 0 of a list is its own, another rank shared with
+    /// it; the boards stored before owner accounts are the admin's (`admin`, its address hash). A
+    /// board joined but not written yet is listed with the time of now. No document is decoded.
+    pub(crate) fn documents(&self, caller: i64, admin: Option<&[u8]>) -> std::io::Result<Boards> {
+        let conn = self.conn.lock().map_err(failed)?;
+        let now = now_millis();
+        let row = |row: &rusqlite::Row| -> rusqlite::Result<(Listed, i64)> {
+            Ok((
+                Listed {
+                    name: row.get(0)?,
+                    title: row.get(1)?,
+                    updated: row.get::<_, Option<i64>>(2)?.unwrap_or(now),
+                    deleted: row.get(3)?,
+                },
+                row.get(4)?,
+            ))
+        };
+        let mut rows: Vec<(Listed, i64)> = {
+            let mut statement = conn
+                .prepare(
+                    "SELECT o.document, COALESCE(d.title, ''), d.updated, d.deleted, o.rank
+                     FROM document_owners o LEFT JOIN documents d ON d.name = o.document
+                     WHERE o.owner_id = ?1",
+                )
+                .map_err(failed)?;
+            statement
+                .query_map(params![caller], row)
+                .map_err(failed)?
+                .collect::<Result<_, _>>()
+                .map_err(failed)?
+        };
+        let admin_id: Option<i64> = match admin {
+            Some(hash) => conn
+                .query_row(
+                    "SELECT id FROM owners WHERE email_hash = ?1",
+                    params![hash],
+                    |row| row.get(0),
+                )
+                .optional()
+                .map_err(failed)?,
+            None => None,
+        };
+        if admin_id == Some(caller) {
+            let mut statement = conn
+                .prepare(
+                    "SELECT d.name, d.title, d.updated, d.deleted, 0 FROM documents d
+                     WHERE d.owner = '' AND NOT EXISTS (
+                       SELECT 1 FROM document_owners o WHERE o.document = d.name)",
+                )
+                .map_err(failed)?;
+            let old: Vec<(Listed, i64)> = statement
+                .query_map([], row)
+                .map_err(failed)?
+                .collect::<Result<_, _>>()
+                .map_err(failed)?;
+            rows.extend(old);
+        }
+        let mut boards = Boards::default();
+        for (listed, rank) in rows {
+            if listed.deleted.is_some() {
+                boards.trash.push(listed);
+            } else if rank == 0 {
+                boards.mine.push(listed);
+            } else {
+                boards.shared.push(listed);
+            }
+        }
+        boards
+            .mine
+            .sort_by(|a, b| b.updated.cmp(&a.updated).then(a.name.cmp(&b.name)));
+        boards
+            .shared
+            .sort_by(|a, b| b.updated.cmp(&a.updated).then(a.name.cmp(&b.name)));
+        boards
+            .trash
+            .sort_by(|a, b| b.deleted.cmp(&a.deleted).then(a.name.cmp(&b.name)));
+        Ok(boards)
     }
 }
 

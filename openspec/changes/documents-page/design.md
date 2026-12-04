@@ -96,6 +96,11 @@ No new crate, no new dependency. `board-server` stays without `board-core`. `src
 
 Every server behaviour (list, create, rename, duplicate, trash, restore, delete forever, purge, title migration, and the session, token, origin and owner checks of every route) has its own scenario whose THEN is about the server, tested before any page work: `cargo test -p board-server --test documents` (new `crates/board-server/tests/documents.rs`, helpers of `tests/common` for signed-in owners, joins, links and media). A scenario whose THEN is about the page covers the page only (the server's effect is already proven): Playwright `e2e/documents-page.spec.ts` on a server of its own signed in through the fake provider (`startSignedIn`), helpers `e2e/helpers/documents.ts`. Search: Vitest first, then the e2e scenario. Test addresses use `example.test` only.
 
+### D13. Choices made during apply
+
+- **The page and the list share `/documents`.** A request that accepts HTML (`Accept: text/html`, a browser opening the address) gets `index.html` with the headers of the page's files; any other request is the JSON route of D2. The bare root `/` is sent to `/documents` (303) only for a request that accepts HTML, so the scenarios of spec `sync-server` (The root gives the page, The page carries the policy), whose client asks no HTML, keep holding.
+- **A board joined but not written yet** is listed with the time of the request as its date (its row of `documents` comes with the first snapshot); the list reads `document_owners` joined to `documents`.
+
 ## Risks / Trade-offs
 
 - [The brief is larger than one run] → thumbnails and folders deferred (above), an owner point to confirm (they are owner decisions of 2026-12-02, deferred, not dropped). Even so the server part with its own tests is a run of its own: the apply runs over two windows, with the stop point after the server part (Part A of the tasks), which leaves a coherent, tested server whose routes all work.

@@ -3,6 +3,7 @@
 //! and rebroadcast to every participant of the board.
 
 mod config;
+mod documents;
 mod links;
 mod log;
 mod media;
@@ -127,6 +128,7 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
             "/board/{name}/owners/{id}",
             axum::routing::delete(owners::remove),
         )
+        .route("/documents", get(documents::list).post(documents::create))
         .route("/auth/session", get(session::info))
         .route("/auth/name", axum::routing::post(session::rename))
         .route("/auth/sign-out", axum::routing::post(session::sign_out))
@@ -152,6 +154,11 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
                 axum::http::HeaderValue::from_static("no-referrer"),
             ))
         }
+        None => app,
+    };
+    // A bare root opens the documents page (change `documents-page`, design D8).
+    let app = match &hub.config.web_root {
+        Some(_) => app.route("/", get(documents::root).with_state(Arc::clone(&hub))),
         None => app,
     };
     tokio::spawn(async move {
