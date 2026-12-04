@@ -518,6 +518,7 @@ export const fr: Record<Key, string> = {
 	'documents.titleField': 'Board title',
 	'documents.ok': 'OK',
 	'documents.duplicate': 'Duplicate',
+	'documents.share': 'Share',
 	'documents.copyOf': 'Copy of {title}',
 	'documents.delete': 'Delete',
 	'documents.deleteConfirm': 'Move this board to the trash?',

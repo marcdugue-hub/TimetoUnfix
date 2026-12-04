@@ -8,6 +8,8 @@ import { webHost } from '../host/web'
 import { BoardPage } from './BoardPage'
 import { readSession, startAddress } from './collab/auth'
 import * as boards from './collab/documents'
+import { newLink, readLinks, setLink } from './collab/links'
+import { addOwner, readOwners, removeOwner } from './collab/owners'
 import { DocumentsPage } from './documents/DocumentsPage'
 
 const root = document.getElementById('root')
@@ -34,6 +36,22 @@ createRoot(root).render(
 					forever: (board) => boards.deleteForever(fetcher, csrf, board),
 				})}
 				boardAddress={(name) => `/?board=${encodeURIComponent(name)}`}
+				share={(csrf, board) => ({
+					readPages: () => boards.readPages(fetcher, csrf, board),
+					read: () => readLinks(fetcher, csrf, board),
+					set: (kind, pages) => setLink(fetcher, csrf, board, kind, pages),
+					regenerate: (kind) => newLink(fetcher, csrf, board, kind),
+					copy: (text) =>
+						navigator.clipboard.writeText(text).then(
+							() => true,
+							() => false,
+						),
+					address: (kind, token) =>
+						`${window.location.origin}/?board=${encodeURIComponent(board)}&${kind}=${token}`,
+					readOwners: () => readOwners(fetcher, csrf, board),
+					addOwner: (email) => addOwner(fetcher, csrf, board, email),
+					removeOwner: (id) => removeOwner(fetcher, csrf, board, id),
+				})}
 				open={(address) => window.location.assign(address)}
 			/>
 		) : (

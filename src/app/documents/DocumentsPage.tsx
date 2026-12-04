@@ -3,7 +3,8 @@ import { type Key, translate } from '../../i18n'
 import { screenLanguage } from '../account/language'
 import { SignInScreen } from '../account/SignInScreen'
 import type { SessionInfo } from '../collab/auth'
-import type { BoardEntry, DocumentsList, Refused, TrashEntry } from '../collab/documents'
+import type { BoardEntry, BoardPage, DocumentsList, Refused, TrashEntry } from '../collab/documents'
+import { ShareDialog, type ShareDialogProps } from '../share/ShareDialog'
 import { matches } from './search'
 
 /** The calls of the documents page, bound to the session's CSRF token by the wiring. */
@@ -17,6 +18,14 @@ export interface DocumentsCalls {
 	forever: (board: string) => Promise<{ done: true } | Refused>
 }
 
+/** The calls of the Share dialog of one board, bound to the session and the board. */
+export type BoardShare = Omit<
+	ShareDialogProps,
+	'open' | 't' | 'pages' | 'currentPage' | 'onClose'
+> & {
+	readPages: () => Promise<{ pages: BoardPage[] } | Refused>
+}
+
 interface Props {
 	/** The session of the browser on the server. */
 	readSession: () => Promise<SessionInfo>
@@ -26,6 +35,8 @@ interface Props {
 	calls: (csrf: string) => DocumentsCalls
 	/** The address of the board `name`. */
 	boardAddress: (name: string) => string
+	/** The calls of the Share dialog of `board` with the CSRF token `csrf`. */
+	share: (csrf: string, board: string) => BoardShare
 	/** Opens the address `address` in place of the page. */
 	open: (address: string) => void
 }
@@ -36,12 +47,14 @@ interface Props {
  * without a session. In the browser's language (design D10). Its calls are props: it makes no
  * network call.
  */
-export function DocumentsPage({ readSession, startOf, calls, boardAddress, open }: Props) {
+export function DocumentsPage({ readSession, startOf, calls, boardAddress, share, open }: Props) {
 	const t = (key: Key) => translate(screenLanguage(navigator.language), key)
 	const [session, setSession] = useState<SessionInfo | null>(null)
 	const [list, setList] = useState<DocumentsList | null>(null)
 	/** The board whose title is being edited, and the title typed. */
 	const [query, setQuery] = useState('')
+	/** The board whose Share dialog is open, with its pages and calls. */
+	const [sharing, setSharing] = useState<{ pages: BoardPage[]; calls: BoardShare } | null>(null)
 	const [editing, setEditing] = useState<{ name: string; title: string } | null>(null)
 
 	useEffect(() => {
@@ -107,6 +120,13 @@ export function DocumentsPage({ readSession, startOf, calls, boardAddress, open 
 		await reload()
 	}
 
+	const openShare = async (entry: BoardEntry) => {
+		if (csrf === null) return
+		const boardCalls = share(csrf, entry.name)
+		const answer = await boardCalls.readPages()
+		if (!('refused' in answer)) setSharing({ pages: answer.pages, calls: boardCalls })
+	}
+
 	if (session === null) return null
 	if (!session.signedIn) {
 		return <SignInScreen t={t} providers={session.providers} startOf={startOf} />
@@ -154,6 +174,9 @@ export function DocumentsPage({ readSession, startOf, calls, boardAddress, open 
 							</button>
 							<button type="button" onClick={() => void duplicate(entry)}>
 								{t('documents.duplicate')}
+							</button>
+							<button type="button" onClick={() => void openShare(entry)}>
+								{t('documents.share')}
 							</button>
 							<button type="button" onClick={() => void remove(entry)}>
 								{t('documents.delete')}
@@ -209,6 +232,16 @@ export function DocumentsPage({ readSession, startOf, calls, boardAddress, open 
 					{boards('documents.shared', list.shared)}
 					{trash(list.trash)}
 				</div>
+			)}
+			{sharing && (
+				<ShareDialog
+					{...sharing.calls}
+					open
+					t={t}
+					pages={sharing.pages}
+					currentPage={sharing.pages[0]?.id ?? ''}
+					onClose={() => setSharing(null)}
+				/>
 			)}
 		</main>
 	)
