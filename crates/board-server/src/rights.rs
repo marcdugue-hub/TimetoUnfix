@@ -178,9 +178,9 @@ pub(crate) fn guest_slides(
         let at = new[..i]
             .iter()
             .rev()
-            .find_map(|a| place(a))
+            .find_map(place)
             .map(|p| p + 1)
-            .or_else(|| new[i + 1..].iter().find_map(|a| place(a)))
+            .or_else(|| new[i + 1..].iter().find_map(place))
             .unwrap_or(full.len());
         full.insert(at, (*id).clone());
     }

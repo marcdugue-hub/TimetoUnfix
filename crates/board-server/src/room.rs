@@ -83,13 +83,9 @@ impl Room {
         let p = self.participants.get(id)?;
         Some(protocol::welcome(
             id,
-            &p.seed,
-            p.role.name(),
+            p,
             self.seq,
             &crate::view::view_document(&self.doc, p.view()),
-            p.upload.as_deref(),
-            p.account.as_deref(),
-            p.name.as_deref(),
         ))
     }
 
