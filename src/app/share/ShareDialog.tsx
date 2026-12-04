@@ -93,6 +93,8 @@ export function ShareDialog({
 	// The owners of the board (change `co-owners`, design D5) and the address being typed.
 	const [owners, setOwners] = useState<ShareOwner[]>([])
 	const [email, setEmail] = useState('')
+	// "This address is not on the list of owners of this server." after a refused Add.
+	const [outside, setOutside] = useState(false)
 
 	useLayoutEffect(() => {
 		const element = dialog.current
@@ -104,6 +106,7 @@ export function ShareDialog({
 			setConfirming(false)
 			setOwners([])
 			setEmail('')
+			setOutside(false)
 			setDraft(currentPage ? [currentPage] : [])
 			element.showModal()
 		} else if (!open && element.open) {
@@ -186,6 +189,8 @@ export function ShareDialog({
 	/** Add: the address sent to the server; the new list shown and the field emptied. */
 	const add = async () => {
 		const answer = await addOwner(email.trim())
+		// A refused address keeps the field, so that it can be corrected.
+		setOutside('refused' in answer && answer.refused === 'not-whitelisted')
 		if (!('owners' in answer)) return
 		setOwners(answer.owners)
 		setEmail('')
@@ -326,6 +331,11 @@ export function ShareDialog({
 							{t('owners.add')}
 						</button>
 					</form>
+					{outside && (
+						<p role="status" className="share-status">
+							{t('owners.notWhitelisted')}
+						</p>
+					)}
 				</fieldset>
 			</div>
 		</dialog>

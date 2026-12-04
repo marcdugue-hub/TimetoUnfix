@@ -498,6 +498,7 @@ export const fr: Record<Key, string> = {
 	'owners.remove': 'Remove',
 	'owners.you': '(you)',
 	'owners.notSignedIn': 'Not signed in yet',
+	'owners.notWhitelisted': 'This address is not on the list of owners of this server.',
 	'share.joinTitle': 'Rejoindre le tableau',
 	'share.yourName': 'Votre nom',
 	'share.join': 'Rejoindre',

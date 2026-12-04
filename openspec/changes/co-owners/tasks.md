@@ -44,8 +44,8 @@ Test level (design D7): a scenario whose THEN is about the server is tested by `
 
 - [x] 6.1 Write the failing e2e tests `The Share dialog lists the owners › The owner sees the owners of its board` and `› An owner adds a co-owner from the Share dialog` in `e2e/co-owners.spec.ts` (a server of its own with the fake provider and two whitelisted addresses, `startSignedIn`; A and B in separate browser contexts; helpers `e2e/helpers/owners.ts`: `ownersSection`, `addOwner`, `removeOwner`). Run `npx playwright test e2e/co-owners.spec.ts --project=chromium`; expected failure: no group named "Owners" in the Share dialog.
 - [x] 6.2 Implement it: the owners section of `ShareDialog.tsx` (design D5: list, "(you)", "Not signed in yet", the field and Add, disabled while blank), the props `readOwners`, `addOwner`, `removeOwner` given by `BoardPage.tsx` from `src/app/collab/owners.ts`, the English and French keys.
-- [ ] 6.3 Write the failing e2e test `› An address outside the whitelist is explained`. Run the same file; expected failure: the text "This address is not on the list of owners of this server." is not shown.
-- [ ] 6.4 Implement it: the refusal message of design D5, the field kept.
+- [x] 6.3 Write the failing e2e test `› An address outside the whitelist is explained`. Run the same file; expected failure: the text "This address is not on the list of owners of this server." is not shown.
+- [x] 6.4 Implement it: the refusal message of design D5, the field kept.
 - [ ] 6.5 Write the failing e2e tests `› An owner removes a co-owner from the Share dialog` and `› An owner who removes itself leaves the board`. Run the same file; expected failure: no button "Remove" on B's row (or no confirmation "Remove this owner from the board?").
 - [ ] 6.6 Implement it: Remove with its confirmation, disabled for the only owner; the dialog closes when the page shows the screen of a board of another owner.
 
