@@ -357,3 +357,61 @@ async fn a_document_has_one_guest_link_and_one_reader_link_a_link_survives_a_res
         "no page Today: {welcome}"
     );
 }
+
+/// An owner regenerates a link › The old token stops working
+#[tokio::test]
+async fn an_owner_regenerates_a_link_the_old_token_stops_working() {
+    let (_fake, _config, owner, _socket) = board_today_target().await;
+    let old = owner.token("a", "guest", &["today", "target"]).await;
+    let answer = owner.new_link("a", "guest").await;
+    assert_eq!(
+        answer.status,
+        200,
+        "{:?}",
+        String::from_utf8_lossy(&answer.body)
+    );
+    let link = answer.json();
+    let new = link["token"].as_str().expect("a token").to_owned();
+    assert!(is_token(&new), "{new}");
+    assert_ne!(new, old, "the token did not change");
+    assert_eq!(link["pages"], serde_json::json!(["today", "target"]));
+    refused_join(&owner, "a", &format!("link={old}&name=Ada"), "link-invalid").await;
+    let (_guest, welcome) = visitor(&owner, "a", &format!("link={new}&name=Ada")).await;
+    assert_eq!(welcome["role"], "guest", "{welcome}");
+    let links = owner.read_links("a").await.json();
+    assert_eq!(links["guest"]["token"], new.as_str());
+    assert_eq!(
+        links["guest"]["pages"],
+        serde_json::json!(["today", "target"])
+    );
+}
+
+/// An owner regenerates a link › A guest of the old link is closed
+#[tokio::test]
+async fn an_owner_regenerates_a_link_a_guest_of_the_old_link_is_closed() {
+    let (_fake, _config, owner, mut socket) = board_today_target().await;
+    let old = owner.token("a", "guest", &["today"]).await;
+    let (mut guest, welcome) = visitor(&owner, "a", &format!("link={old}&name=Ada")).await;
+    assert_eq!(welcome["role"], "guest", "{welcome}");
+    let answer = owner.new_link("a", "guest").await;
+    assert_eq!(
+        answer.status,
+        200,
+        "{:?}",
+        String::from_utf8_lossy(&answer.body)
+    );
+    assert_eq!(
+        recv(&mut guest).await,
+        serde_json::json!({ "t": "error", "code": "link-revoked" })
+    );
+    assert!(closed(&mut guest).await, "the guest stays connected");
+    assert!(silent(&mut socket).await, "the owner received a message");
+    apply(
+        &mut socket,
+        vec![put_on(
+            &board_model::PageId::new("today"),
+            post_it("s1", 0.0),
+        )],
+    )
+    .await;
+}
