@@ -36,7 +36,7 @@ Test level (design D7): a scenario whose THEN is about the server is tested by `
 
 - [x] 5.1 Write the failing Vitest tests of `readOwners`, `addOwner`, `removeOwner` in `src/app/collab/owners.test.ts` (a fake `fetch`: method, address `/board/<name>/owners…`, `X-CSRF-Token`, `credentials: 'same-origin'`, JSON body `{email}`; the answer read; a refused answer gives its code), the test commit adding `owners.ts` whose functions return `null` without calling `fetch`. In the same commit, the rule "names `/owners` in `src/app/collab/` only" of `src/layering.test.ts` (design D8; it passes at once on the current tree: say so in the Red line). Run `npm run test:unit -- src/app/collab/owners.test.ts`; expected failure: the fake `fetch` is never called.
 - [x] 5.2 Implement it: `src/app/collab/owners.ts`.
-- [ ] 5.3 Stop point of Part A (no code): run `npm run lint:rust`, `npm run test:core`, `npm run test:unit`, and `npx playwright test e2e/owner-auth.spec.ts e2e/guest-links.spec.ts --project=chromium`; all green. Tick sections 1 to 5 (`docs:` commit).
+- [x] 5.3 Stop point of Part A (no code): run `npm run lint:rust`, `npm run test:core`, `npm run test:unit`, and `npx playwright test e2e/owner-auth.spec.ts e2e/guest-links.spec.ts --project=chromium`; all green. Tick sections 1 to 5 (`docs:` commit).
 
 # Part B: the page
 
