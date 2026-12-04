@@ -487,6 +487,25 @@ async fn join(
     if held.participants.len() >= hub.config.max_participants_per_board {
         return Err("board-full");
     }
+    // A link none of whose pages the document still holds opens nothing (change `guest-links`,
+    // design D4); a room loaded for this join alone is unloaded as an idle one.
+    let view = match (&link, &role) {
+        (Some(_), Role::Guest(pages) | Role::Reader(pages)) => pages.as_deref(),
+        _ => None,
+    };
+    if held.sees_nothing(view) {
+        if held.participants.is_empty() {
+            let generation = held.generation;
+            drop(held);
+            tokio::spawn(unload_when_idle(
+                Arc::clone(hub),
+                name.to_owned(),
+                Arc::clone(&board),
+                generation,
+            ));
+        }
+        return Err("no-shared-page");
+    }
     held.joined += 1;
     held.generation += 1;
     let id = format!("p{}", held.joined);
@@ -566,6 +585,8 @@ async fn receive(hub: &Arc<Hub>, name: &str, shared: &Arc<Mutex<Room>>, from: &s
         Ok(patch) => {
             let seq = room.accept(&patch);
             room.broadcast(from, seq, &patch);
+            // A link left without any of its pages closes its participants (design D4).
+            room.close_unshared();
             changed(hub, name, shared, &mut room);
         }
         Err(code) => {

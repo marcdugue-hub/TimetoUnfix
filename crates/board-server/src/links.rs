@@ -147,6 +147,11 @@ pub(crate) async fn set(
     else {
         return unavailable();
     };
+    // The participants of that link get their new pages and view at once (design D6).
+    let room = hub.boards.lock().await.get(&name).map(Arc::clone);
+    if let Some(room) = room {
+        room.lock().await.set_link_pages(&kind, &link.pages);
+    }
     crate::log::info("link-set", json!({ "board": name, "kind": kind }));
     answer(StatusCode::OK, link_json(&link))
 }

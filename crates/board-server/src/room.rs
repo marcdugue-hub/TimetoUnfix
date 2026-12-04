@@ -105,6 +105,56 @@ impl Room {
         }
     }
 
+    /// True when a participant of a link who sees the pages `view` sees no page the document still
+    /// holds (change `guest-links`, design D4: its effective pages are none).
+    pub(crate) fn sees_nothing(&self, view: Option<&[String]>) -> bool {
+        view.is_some_and(|shared| {
+            !self
+                .doc
+                .pages
+                .iter()
+                .any(|page| shared.contains(&page.id.0))
+        })
+    }
+
+    /// Closes every participant of a link left without a page (design D4): the error
+    /// `no-shared-page`, then its queue closes and its task ends.
+    pub(crate) fn close_unshared(&mut self) {
+        let gone: Vec<String> = self
+            .participants
+            .iter()
+            .filter(|(_, p)| self.sees_nothing(p.view()))
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in gone {
+            if let Some(p) = self.participants.remove(&id) {
+                let _ = p.queue.try_send(protocol::error_text("no-shared-page"));
+            }
+        }
+    }
+
+    /// Gives the participants of the link `kind` the shared pages `pages` and a new welcome of
+    /// their view (change `guest-links`, design D6); those left without a page are closed.
+    pub(crate) fn set_link_pages(&mut self, kind: &str, pages: &[String]) {
+        let mut ids = Vec::new();
+        for (id, p) in &mut self.participants {
+            if p.link.as_deref() != Some(kind) {
+                continue;
+            }
+            match &mut p.role {
+                Role::Guest(shared) | Role::Reader(shared) => *shared = Some(pages.to_vec()),
+                Role::Owner => continue,
+            }
+            ids.push(id.clone());
+        }
+        self.close_unshared();
+        for id in ids {
+            if let (Some(p), Some(welcome)) = (self.participants.get(&id), self.welcome(&id)) {
+                let _ = p.queue.try_send(welcome);
+            }
+        }
+    }
+
     /// Puts the patch `patch` of `from`, numbered `seq` and applied, in the queue of every
     /// participant, through its view (change `guest-links`, design D4: a filtered patch keeps its
     /// number, even empty); one whose queue is full is dropped: its queue closes and its task ends.
