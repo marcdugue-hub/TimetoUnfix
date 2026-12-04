@@ -154,3 +154,27 @@ test.describe('An owner renames a board from the documents page', () => {
 		await page.context().close()
 	})
 })
+
+test.describe('An owner duplicates a board', () => {
+	test("Duplicate makes a copy of the owner's own", async ({ browser }) => {
+		const a = owner(7)
+		const b = await onDocuments(browser, server, owner(8))
+		const target = await boardTitled(b, 'Target')
+		expect(
+			(await callServer(b, 'POST', `/board/${target}/owners`, { email: a.email })).status,
+		).toBe(200)
+		await b.goto(boardPage(server, target))
+		await b.waitForFunction(() => window.__e2e?.ready === true)
+		await make(b, 'postIt', { x: 300, y: 300 })
+		expect(
+			(await callServer(b, 'PUT', `/board/${target}/links/guest`, { pages: ['page-0'] })).status,
+		).toBe(200)
+		const page = await onDocuments(browser, server, a)
+		await row(page, 'Shared with me', 'Target').getByRole('button', { name: 'Duplicate' }).click()
+		await expect(titles(page, 'My boards')).toHaveText(['Copy of Target'])
+		await section(page, 'My boards').getByRole('link', { name: 'Copy of Target' }).click()
+		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(1)
+		await b.context().close()
+		await page.context().close()
+	})
+})
