@@ -207,3 +207,19 @@ test.describe('The trash keeps a board for a configured time', () => {
 		await page.context().close()
 	})
 })
+
+test.describe('The trash keeps a board for a configured time', () => {
+	test('Delete forever removes a board', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(11))
+		const name = await boardTitled(page, 'Plan')
+		expect((await callServer(page, 'DELETE', `/board/${name}`)).status).toBe(204)
+		await page.reload()
+		page.once('dialog', (dialog) => void dialog.accept())
+		await row(page, 'Trash', 'Plan').getByRole('button', { name: 'Delete forever' }).click()
+		await expect(titles(page, 'Trash')).toHaveCount(0)
+		await page.reload()
+		await expect(page.getByTestId('documents-list')).toBeVisible()
+		await expect(page.getByTestId('board-title')).toHaveCount(0)
+		await page.context().close()
+	})
+})
