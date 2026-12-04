@@ -30,6 +30,7 @@ use axum::serve::ListenerExt;
 use tokio::sync::{Mutex, mpsc};
 
 pub use config::{Config, EXAMPLE, OwnerEntry, Provider, Providers};
+pub use links::operator_link;
 use protocol::{Incoming, error};
 use rights::Role;
 use room::{Participant, Room, drawn_key, drawn_seed};

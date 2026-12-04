@@ -13,6 +13,42 @@ use crate::Hub;
 use crate::session;
 use crate::store::Link;
 
+/// The token of the link `kind` (`guest` or `reader`) of `board`, for the operator's command
+/// `board-server link` (change `guest-links`, design D7b): the board is stored as an empty
+/// document when it is not stored, and the link is made to share every page of the document when
+/// it does not exist; an existing link keeps its token and pages. Nothing is logged.
+pub fn operator_link(config: &crate::Config, board: &str, kind: &str) -> std::io::Result<String> {
+    if !KINDS.contains(&kind) {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "the kind of a link is guest or reader",
+        ));
+    }
+    let store = crate::store::Store::open(std::path::Path::new(&config.data_dir))?;
+    let doc = match store.load(board)? {
+        Some(stored) => stored.doc,
+        None => {
+            let doc = board_model::patch::fold(board_model::Document::default());
+            store.save(
+                board,
+                &crate::store::Stored {
+                    seq: 0,
+                    seeds: Vec::new(),
+                    doc: doc.clone(),
+                },
+            )?;
+            doc
+        }
+    };
+    if let Some(link) = store.links(board)?.into_iter().find(|l| l.kind == kind) {
+        return Ok(link.token);
+    }
+    let pages: Vec<String> = doc.pages.iter().map(|p| p.id.0.clone()).collect();
+    Ok(store
+        .set_link(board, kind, &pages, &session::drawn_token())?
+        .token)
+}
+
 /// The two kinds of link.
 pub(crate) const KINDS: [&str; 2] = ["guest", "reader"];
 
