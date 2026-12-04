@@ -427,3 +427,38 @@ async fn every_owner_has_the_same_rights_a_co_owners_image_counts_against_the_cr
         "quota-exceeded",
     );
 }
+
+/// Every owner has the same rights › A removed creator still carries the board's images
+#[tokio::test]
+async fn every_owner_has_the_same_rights_a_removed_creator_still_carries_the_boards_images() {
+    let fake = board_oidc_fake::start().await.expect("the fake provider");
+    let config = with_quotas(
+        &fake,
+        &[
+            (C, 10_000_000, true),
+            (B, 10_000_000, false),
+            (A, 8_000, false),
+        ],
+        "snapshot_seconds = 3600",
+    );
+    let addr = start(config.clone()).await;
+    let a = Owner::sign_in(addr, &fake, &config, A).await;
+    let (a_socket, welcome) = a.join("a").await;
+    assert_eq!(
+        upload(addr, "a", Some(&key_of(&welcome)), &png_of_size(5_000, 1))
+            .await
+            .status,
+        201
+    );
+    assert_eq!(a.add_owner("a", B).await.status, 200);
+    let b = Owner::sign_in(addr, &fake, &config, B).await;
+    let (_b, welcome) = b.join("a").await;
+    drop(a_socket);
+    let a_id = own_id(&a.read_owners("a").await);
+    assert_eq!(b.remove_owner("a", a_id).await.status, 200);
+    assert_refused(
+        &upload(addr, "a", Some(&key_of(&welcome)), &png_of_size(5_000, 2)).await,
+        507,
+        "quota-exceeded",
+    );
+}
