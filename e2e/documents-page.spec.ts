@@ -241,3 +241,17 @@ test.describe('The trash keeps a board for a configured time', () => {
 		await page.context().close()
 	})
 })
+
+test.describe('The owner searches its boards by title', () => {
+	test('Search keeps the matching boards', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(13))
+		for (const title of ['Plan', 'Target', 'Planning crew']) await boardTitled(page, title)
+		await page.reload()
+		await expect(titles(page, 'My boards')).toHaveCount(3)
+		await page.getByRole('searchbox', { name: 'Search boards' }).fill('plan')
+		await expect
+			.poll(async () => (await titles(page, 'My boards').allTextContents()).sort())
+			.toEqual(['Plan', 'Planning crew'])
+		await page.context().close()
+	})
+})
