@@ -92,8 +92,8 @@ Two parts: **Part A, the server (sections 1 to 8)** ends on the stop point 8.3, 
 - [x] 12.2 Implement it only if 12.1 failed: keep the Share dialog's gestures out of the gateway and its keyboard shortcuts.
 - [x] 12.3 Write the failing e2e tests `The page list of a guest or a reader offers no page operation › A guest's page list holds the shared pages only`, `› A guest switches between its shared pages`, and `A guest or a reader has no access to the document settings › A guest sees no document settings`. Run the same file; expected failure: the guest's page list shows the "..." buttons and the row "Create a new page", and the Properties button is shown (`› A guest switches between its shared pages` may pass at once since the guest's document holds the shared pages only: a guard, say so).
 - [x] 12.4 Implement it: `PageControl` without page operations for a guest or a reader, Properties, the settings panel button and the presentation panel button hidden (design D7).
-- [ ] 12.5 Write the e2e tests `A participant who joined by a link never exports › A guest of a link cannot export` and `› A reader of a link cannot export`. Run the same file; expected: pass at once through the existing rule of `online-client` (commit as guards and say so) or fail on the Export button enabled.
-- [ ] 12.6 Implement it only if 12.5 failed.
+- [x] 12.5 Write the e2e tests `A participant who joined by a link never exports › A guest of a link cannot export` and `› A reader of a link cannot export`. Run the same file; expected: pass at once through the existing rule of `online-client` (commit as guards and say so) or fail on the Export button enabled.
+- [x] 12.6 Implement it only if 12.5 failed.
 
 ## 13. Languages
 

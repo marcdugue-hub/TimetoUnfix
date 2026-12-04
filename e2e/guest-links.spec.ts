@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { createShape, dragShapeBy, make, pressEscape, redo, undo } from './helpers'
 import { type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
+import { exportButton, exportDialog, exportShortcut } from './helpers/export'
 import {
 	joinAs,
 	lastCopy,
@@ -407,4 +408,24 @@ test.describe('A guest or a reader has no access to the document settings', () =
 		await guest.context().close()
 		await owner.context().close()
 	})
+})
+
+test.describe('A participant who joined by a link never exports', () => {
+	for (const kind of ['guest', 'reader'] as const) {
+		test(`A ${kind} of a link cannot export`, async ({ browser }) => {
+			const { owner, board, id } = await boardWithPostIt(browser, `${kind} export`)
+			await expect(exportButton(owner)).toBeEnabled()
+			const token = await makeLink(owner, board, kind)
+			const { page } = await openLink(browser, linkAddress(server, board, kind, token))
+			if (kind === 'guest') await joinAs(page, 'Ada')
+			await expect.poll(async () => (await placesOf(page)).map((s) => s.id)).toEqual([id])
+			await expect(exportButton(page)).toBeDisabled()
+			await exportShortcut(page)
+			// Time for a dialog the shortcut would have opened.
+			await page.waitForTimeout(500)
+			await expect(exportDialog(page)).toHaveCount(0)
+			await page.context().close()
+			await owner.context().close()
+		})
+	}
 })
