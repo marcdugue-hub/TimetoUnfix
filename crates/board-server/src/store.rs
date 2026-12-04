@@ -997,6 +997,18 @@ impl Store {
         .map_err(failed)
     }
 
+    /// Takes `document` out of the trash (design D6); false when it is not in the trash.
+    pub(crate) fn restore(&self, document: &str) -> std::io::Result<bool> {
+        let conn = self.conn.lock().map_err(failed)?;
+        let changed = conn
+            .execute(
+                "UPDATE documents SET deleted = NULL WHERE name = ?1 AND deleted IS NOT NULL",
+                params![document],
+            )
+            .map_err(failed)?;
+        Ok(changed == 1)
+    }
+
     /// Puts `document` in the trash now (design D6); a board never written is stored empty first.
     pub(crate) fn trash(&self, document: &str) -> std::io::Result<()> {
         let empty = board_model::patch::fold(Document::default());

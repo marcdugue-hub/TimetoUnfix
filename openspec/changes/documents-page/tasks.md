@@ -47,8 +47,8 @@ Scope (proposal, design Non-Goals): thumbnails and folders are deferred; do not 
 
 ## 8. Restore
 
-- [ ] 8.1 Write the failing tests `The trash keeps a board for a configured time › The server restores a board` and `› A board outside the trash is not restored`. Run the file; expected failure: `POST /board/a/restore` answers 404/405 instead of 204, then instead of 400 `not-in-trash`.
-- [ ] 8.2 Implement it: `POST /board/{name}/restore` with `owner_request` (`deleted = NULL`, 400 `not-in-trash` outside the trash, log `board-restored`).
+- [x] 8.1 Write the failing tests `The trash keeps a board for a configured time › The server restores a board` and `› A board outside the trash is not restored`. Run the file; expected failure: `POST /board/a/restore` answers 404/405 instead of 204, then instead of 400 `not-in-trash`.
+- [x] 8.2 Implement it: `POST /board/{name}/restore` with `owner_request` (`deleted = NULL`, 400 `not-in-trash` outside the trash, log `board-restored`).
 
 ## 9. Delete forever
 

@@ -357,3 +357,28 @@ pub(crate) async fn delete(
     crate::log::info("board-deleted", json!({ "board": name }));
     StatusCode::NO_CONTENT.into_response()
 }
+
+fn not_in_trash() -> Response {
+    answer(StatusCode::BAD_REQUEST, json!({ "code": "not-in-trash" }))
+}
+
+/// `POST /board/{name}/restore` (design D6): takes the board out of the trash, with its owners
+/// and links.
+pub(crate) async fn restore(
+    State(hub): State<Arc<Hub>>,
+    Path(name): Path<String>,
+    headers: HeaderMap,
+) -> Response {
+    if owner_request(&hub, &headers, &name, true).await.is_none() {
+        return forbidden();
+    }
+    let store = Arc::clone(&hub.store);
+    let key = name.clone();
+    match tokio::task::spawn_blocking(move || store.restore(&key)).await {
+        Ok(Ok(true)) => {}
+        Ok(Ok(false)) => return not_in_trash(),
+        _ => return unavailable(),
+    }
+    crate::log::info("board-restored", json!({ "board": name }));
+    StatusCode::NO_CONTENT.into_response()
+}
