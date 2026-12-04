@@ -6,6 +6,7 @@ mod config;
 mod links;
 mod log;
 mod media;
+mod owners;
 mod protocol;
 mod rights;
 mod room;
@@ -120,6 +121,11 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
         .route(
             "/board/{name}/links/{kind}/new",
             axum::routing::post(links::regenerate),
+        )
+        .route("/board/{name}/owners", get(owners::read).post(owners::add))
+        .route(
+            "/board/{name}/owners/{id}",
+            axum::routing::delete(owners::remove),
         )
         .route("/auth/session", get(session::info))
         .route("/auth/name", axum::routing::post(session::rename))
@@ -558,6 +564,7 @@ async fn join(
             seed,
             role,
             upload,
+            owner: account.as_ref().map(|a| a.id),
             account: account.map(|a| a.name),
             link,
             name: guest_name,

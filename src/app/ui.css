@@ -348,6 +348,27 @@
 	gap: 8px;
 }
 
+.share-owners {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.share-owner {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.share-email {
+	flex: 1;
+	min-width: 0;
+}
+
 .share-actions {
 	display: flex;
 	align-items: center;

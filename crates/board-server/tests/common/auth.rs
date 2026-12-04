@@ -287,3 +287,37 @@ pub fn holds(haystack: &[u8], needle: &str) -> bool {
         .windows(needle.len())
         .any(|w| w == needle.as_bytes())
 }
+
+/// A database of schema version 2 (change `online-images`) in `data_dir`, holding the board
+/// `name` with one Post-it, stored by a server without owner accounts.
+pub fn version_2_database(data_dir: &str, name: &str) {
+    std::fs::create_dir_all(data_dir).expect("the data directory");
+    let path = std::path::Path::new(data_dir).join("board-server.sqlite");
+    let conn = rusqlite::Connection::open(path).expect("the database");
+    conn.execute_batch(
+        "CREATE TABLE documents (
+           name TEXT PRIMARY KEY, seq INTEGER NOT NULL, seeds TEXT NOT NULL,
+           content BLOB NOT NULL, updated INTEGER NOT NULL,
+           owner TEXT NOT NULL DEFAULT ''
+         );
+         CREATE TABLE media (
+           id TEXT PRIMARY KEY, mime TEXT NOT NULL, size INTEGER NOT NULL,
+           bytes BLOB NOT NULL, created INTEGER NOT NULL, unused_since INTEGER
+         );
+         CREATE TABLE document_media (
+           document TEXT NOT NULL, media TEXT NOT NULL, PRIMARY KEY (document, media)
+         );
+         PRAGMA user_version=2;",
+    )
+    .expect("the schema of version 2");
+    let mut doc = board_model::Document::default();
+    doc.shapes.push(super::post_it("old-1", 10.0));
+    let folded = board_model::patch::fold(doc);
+    let json = serde_json::to_vec(&folded).expect("JSON");
+    let content = zstd::encode_all(json.as_slice(), 3).expect("compressed");
+    conn.execute(
+        "INSERT INTO documents (name, seq, seeds, content, updated) VALUES (?1, 1, '[]', ?2, 0)",
+        rusqlite::params![name, content],
+    )
+    .expect("the old board");
+}

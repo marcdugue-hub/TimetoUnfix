@@ -94,7 +94,7 @@ pub(crate) fn same_origin(hub: &Hub, headers: &HeaderMap) -> bool {
         .is_some_and(|origin| origin == origin_of(public))
 }
 
-fn answer(status: StatusCode, body: serde_json::Value) -> Response {
+fn plain_answer(status: StatusCode, body: serde_json::Value) -> Response {
     (
         status,
         [(header::CONTENT_TYPE, "application/json")],
@@ -103,8 +103,46 @@ fn answer(status: StatusCode, body: serde_json::Value) -> Response {
         .into_response()
 }
 
+/// A JSON answer that no cache keeps (change `guest-links`, design D1).
+pub(crate) fn answer(status: StatusCode, body: serde_json::Value) -> Response {
+    let mut response = (
+        status,
+        [(header::CONTENT_TYPE, "application/json")],
+        body.to_string(),
+    )
+        .into_response();
+    response
+        .headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    response
+}
+
+/// The account id of the signed-in owner of `board` the request comes from (change `guest-links`, design D2; change `co-owners`, design D3): its
+/// session, the `X-CSRF-Token` of that session, and the server's `Origin` (required when
+/// `origin_required`, else checked only when one is sent); `None` otherwise.
+pub(crate) async fn owner_request(
+    hub: &Hub,
+    headers: &HeaderMap,
+    board: &str,
+    origin_required: bool,
+) -> Option<i64> {
+    let (_, session) = with_csrf(hub, headers).await?;
+    let sent = headers.contains_key(header::ORIGIN);
+    if (origin_required || sent) && !same_origin(hub, headers) {
+        return None;
+    }
+    let store = Arc::clone(&hub.store);
+    let (board, owner) = (board.to_owned(), session.owner);
+    let admin = hub.whitelist.admin().map(<[u8]>::to_vec);
+    matches!(
+        tokio::task::spawn_blocking(move || store.is_owner(&board, owner, admin.as_deref())).await,
+        Ok(Ok(true))
+    )
+    .then_some(owner)
+}
+
 fn forbidden() -> Response {
-    answer(StatusCode::FORBIDDEN, json!({ "code": "forbidden" }))
+    plain_answer(StatusCode::FORBIDDEN, json!({ "code": "forbidden" }))
 }
 
 /// The session of a request that carries its CSRF token in `X-CSRF-Token` (design D4; the link
@@ -136,7 +174,7 @@ pub(crate) async fn info(State(hub): State<Arc<Hub>>, headers: HeaderMap) -> Res
         }),
         None => json!({ "signedIn": false, "providers": providers }),
     };
-    let mut response = answer(StatusCode::OK, body);
+    let mut response = plain_answer(StatusCode::OK, body);
     response
         .headers_mut()
         .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
@@ -157,14 +195,14 @@ pub(crate) async fn rename(
         .and_then(|v| v["name"].as_str().map(|n| n.trim().to_owned()))
         .filter(|n| (1..=80).contains(&n.chars().count()));
     let Some(name) = name else {
-        return answer(StatusCode::BAD_REQUEST, json!({ "code": "bad-name" }));
+        return plain_answer(StatusCode::BAD_REQUEST, json!({ "code": "bad-name" }));
     };
     let store = Arc::clone(&hub.store);
     let owner = session.owner;
     let stored = name.clone();
     match tokio::task::spawn_blocking(move || store.rename(owner, &stored)).await {
-        Ok(Ok(())) => answer(StatusCode::OK, json!({ "name": name })),
-        _ => answer(
+        Ok(Ok(())) => plain_answer(StatusCode::OK, json!({ "name": name })),
+        _ => plain_answer(
             StatusCode::SERVICE_UNAVAILABLE,
             json!({ "code": "unavailable" }),
         ),
@@ -182,7 +220,7 @@ pub(crate) async fn sign_out(State(hub): State<Arc<Hub>>, headers: HeaderMap) ->
         tokio::task::spawn_blocking(move || store.end_session(&hash)).await,
         Ok(Ok(()))
     ) {
-        return answer(
+        return plain_answer(
             StatusCode::SERVICE_UNAVAILABLE,
             json!({ "code": "unavailable" }),
         );

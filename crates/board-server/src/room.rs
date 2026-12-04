@@ -40,6 +40,9 @@ pub(crate) struct Participant {
     pub(crate) upload: Option<String>,
     /// The display name of a signed-in owner (change `owner-auth`, design D6).
     pub(crate) account: Option<String>,
+    /// The account id of a signed-in owner (change `co-owners`, design D2), so that its removal
+    /// from the list closes it.
+    pub(crate) owner: Option<i64>,
     /// The kind of link (`guest` or `reader`) the participant joined with (change `guest-links`,
     /// design D3), so that a regenerate or a change of pages finds it.
     pub(crate) link: Option<String>,
@@ -163,6 +166,22 @@ impl Room {
         for id in gone {
             if let Some(p) = self.participants.remove(&id) {
                 let _ = p.queue.try_send(protocol::error_text("link-revoked"));
+            }
+        }
+    }
+
+    /// Closes every participant of the signed-in owner `owner` (change `co-owners`, design D2):
+    /// the error `not-owner`, then its queue closes, its task ends and its upload key goes.
+    pub(crate) fn close_owner(&mut self, owner: i64) {
+        let gone: Vec<String> = self
+            .participants
+            .iter()
+            .filter(|(_, p)| p.owner == Some(owner))
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in gone {
+            if let Some(p) = self.participants.remove(&id) {
+                let _ = p.queue.try_send(protocol::error_text("not-owner"));
             }
         }
     }

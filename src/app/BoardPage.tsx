@@ -61,6 +61,7 @@ import {
 import { isLinkRefusal, OnlineClient, type OnlineState, onlineAddress } from './collab/client'
 import { rememberedName, rememberName } from './collab/guestName'
 import { type LinkKind, newLink, readLinks, setLink } from './collab/links'
+import { addOwner, readOwners, removeOwner } from './collab/owners'
 import { ReconnectBanner } from './collab/ReconnectBanner'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
 import { ExportDialog, type ExportInfo } from './export/ExportDialog'
@@ -782,6 +783,38 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					),
 		[csrf],
 	)
+	// The owners of the board, through the same routes' session (change `co-owners`, design D5).
+	const readBoardOwners = useCallback(
+		() =>
+			csrf === undefined
+				? Promise.resolve({ refused: 'forbidden' })
+				: readOwners((input, init) => fetch(input, init), csrf, boardName(window.location.search)),
+		[csrf],
+	)
+	const addBoardOwner = useCallback(
+		(email: string) =>
+			csrf === undefined
+				? Promise.resolve({ refused: 'forbidden' })
+				: addOwner(
+						(input, init) => fetch(input, init),
+						csrf,
+						boardName(window.location.search),
+						email,
+					),
+		[csrf],
+	)
+	const removeBoardOwner = useCallback(
+		(id: number) =>
+			csrf === undefined
+				? Promise.resolve({ refused: 'forbidden' })
+				: removeOwner(
+						(input, init) => fetch(input, init),
+						csrf,
+						boardName(window.location.search),
+						id,
+					),
+		[csrf],
+	)
 	const canShare = online === 'joined' && ownerJoined && csrf !== undefined
 	const openShare = useCallback(() => {
 		setCardsOpen(false)
@@ -1183,6 +1216,9 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					address={(kind, token) =>
 						`${window.location.origin}/?board=${encodeURIComponent(boardName(window.location.search))}&${kind}=${token}`
 					}
+					readOwners={readBoardOwners}
+					addOwner={addBoardOwner}
+					removeOwner={removeBoardOwner}
 					onClose={closeShare}
 				/>
 			)}

@@ -229,3 +229,21 @@ describe('The link routes of the page', () => {
 		expect(offenders).toEqual([])
 	})
 })
+
+/**
+ * The owners of a board (change `co-owners`, design D8): only `src/app/collab/` names the
+ * `/owners` routes of the server.
+ */
+describe('The owner routes of the page', () => {
+	const files = sourceFiles(SRC)
+	const rel = (f: string) => relative(SRC, f).split('\\').join('/')
+
+	it('names /owners in src/app/collab/ only', () => {
+		const offenders = files
+			.filter((f) => !rel(f).startsWith('app/collab/'))
+			// A route is `/board/<name>/owners`, never an import path such as './collab/owners'.
+			.filter((f) => /\}\/owners\b|\/board\/[^'"`\s]*\/owners\b/.test(readFileSync(f, 'utf8')))
+			.map(rel)
+		expect(offenders).toEqual([])
+	})
+})
