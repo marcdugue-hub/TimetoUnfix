@@ -475,3 +475,73 @@ async fn an_owner_duplicates_a_board_the_server_duplicates_a_board_for_the_calle
     assert_eq!(q("SELECT COUNT(*) FROM links WHERE document = 'b'"), 1);
     assert_eq!(title_in_list(&b, "b").await, "Target");
 }
+
+/// `DELETE /board/<board>` of `owner`: to the trash.
+async fn delete(owner: &Owner, board: &str) -> Answer {
+    by(owner, "DELETE", &format!("/board/{board}"), "").await
+}
+
+/// A signed in with its board "a" (joined, then left) and B added to its list and signed in.
+async fn a_with_b() -> (board_server::Config, Owner, Owner) {
+    let fake = board_oidc_fake::start().await.expect("the fake provider");
+    let config = common::auth::config_signed_in(&fake, &[A, B, C]);
+    let addr = start(config.clone()).await;
+    let a = Owner::sign_in(addr, &fake, &config, A).await;
+    let (socket, _) = a.join("a").await;
+    drop(socket);
+    assert_eq!(a.add_owner("a", B).await.status, 200);
+    let b = Owner::sign_in(addr, &fake, &config, B).await;
+    (config, a, b)
+}
+
+/// The first message of a join by the link `token` as the guest "Gus".
+async fn guest_join(addr: std::net::SocketAddr, board: &str, token: &str) -> (Socket, Value) {
+    let mut socket = join_with(addr, board, &format!("link={token}&name=Gus")).await;
+    let first = recv(&mut socket).await;
+    (socket, first)
+}
+
+/// Deleting a board puts it in the trash › A co-owner deletes a board
+#[tokio::test]
+async fn deleting_a_board_puts_it_in_the_trash_a_co_owner_deletes_a_board() {
+    let (_config, a, b) = a_with_b().await;
+    let answer = delete(&b, "a").await;
+    assert_eq!(
+        answer.status,
+        204,
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
+    for owner in [&a, &b] {
+        let list = documents(owner).await;
+        assert_eq!(names(&list, "trash"), vec!["a"], "{list}");
+        assert!(names(&list, "mine").is_empty(), "{list}");
+        assert!(names(&list, "shared").is_empty(), "{list}");
+        assert!(entry(&list, "trash", "a")["deleted"].is_i64(), "{list}");
+    }
+}
+
+/// Deleting a board puts it in the trash › A board in the trash closes and refuses its participants
+#[tokio::test]
+async fn deleting_a_board_puts_it_in_the_trash_a_board_in_the_trash_closes_and_refuses_its_participants()
+ {
+    let (_config, a, b) = a_with_b().await;
+    let (mut b_socket, welcome) = b.join("a").await;
+    assert_eq!(welcome["role"], "owner", "{welcome}");
+    let token = a.token("a", "guest", &["page-0"]).await;
+    let (mut guest, welcome) = guest_join(a.addr, "a", &token).await;
+    assert_eq!(welcome["role"], "guest", "{welcome}");
+    assert_eq!(delete(&a, "a").await.status, 204);
+    let in_trash = serde_json::json!({ "t": "error", "code": "in-trash" });
+    let link_invalid = serde_json::json!({ "t": "error", "code": "link-invalid" });
+    assert_eq!(recv(&mut b_socket).await, in_trash);
+    assert!(closed(&mut b_socket).await, "B stays connected");
+    assert_eq!(recv(&mut guest).await, link_invalid);
+    assert!(closed(&mut guest).await, "the guest stays connected");
+    let (mut again, first) = b.join("a").await;
+    assert_eq!(first, in_trash);
+    assert!(closed(&mut again).await);
+    let (mut again, first) = guest_join(a.addr, "a", &token).await;
+    assert_eq!(first, link_invalid);
+    assert!(closed(&mut again).await);
+}
