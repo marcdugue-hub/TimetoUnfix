@@ -14,7 +14,18 @@ import {
 	shareButton,
 	shareDialog,
 } from './helpers/links'
-import { createPage, currentPage, pageAt, pageNames, renamePage } from './helpers/pages'
+import {
+	createPage,
+	currentPage,
+	openPageList,
+	pageActions,
+	pageAt,
+	pageControl,
+	pageCreateRow,
+	pageListMenu,
+	pageNames,
+	renamePage,
+} from './helpers/pages'
 import { placesOf, uniqueBoard } from './helpers/participants'
 
 /**
@@ -330,6 +341,70 @@ test.describe('Sharing is not an undo step', () => {
 		await redo(owner)
 		await expect.poll(async () => (await placesOf(owner)).map((s) => s.id)).toEqual([id])
 		expect([...((await readLinks(owner, board)).guest?.pages ?? [])].sort()).toEqual(both)
+		await owner.context().close()
+	})
+})
+
+/** A guest of the guest link of `board` sharing the pages at the places `places`, joined as Ada. */
+async function guestOf(
+	browser: import('@playwright/test').Browser,
+	owner: import('@playwright/test').Page,
+	board: string,
+	places: number[],
+) {
+	const ids = await Promise.all(places.map((i) => pageAt(owner, i)))
+	const token = await makeLink(owner, board, 'guest', ids)
+	const { page, roles } = await openLink(browser, linkAddress(server, board, 'guest', token))
+	await joinAs(page, 'Ada')
+	await expect.poll(() => roles).toEqual(['guest'])
+	return page
+}
+
+test.describe('The page list of a guest or a reader offers no page operation', () => {
+	test("A guest's page list holds the shared pages only", async ({ browser }) => {
+		const { owner, board } = await boardOfPages(browser, 'guest page list', [
+			'Today',
+			'Target',
+			'Detail',
+		])
+		const guest = await guestOf(browser, owner, board, [0, 2])
+		await expect.poll(() => pageNames(guest)).toEqual(['Today', 'Detail'])
+		await openPageList(guest)
+		const rows = pageListMenu(guest).getByRole('menuitemradio')
+		await expect(rows).toHaveText(['Today', 'Detail'])
+		await expect(pageActions(guest, 'Today')).toHaveCount(0)
+		await expect(pageActions(guest, 'Detail')).toHaveCount(0)
+		await expect(pageCreateRow(guest)).toHaveCount(0)
+		await guest.context().close()
+		await owner.context().close()
+	})
+
+	test('A guest switches between its shared pages', async ({ browser }) => {
+		const { owner, board } = await boardOfPages(browser, 'guest switches', [
+			'Today',
+			'Target',
+			'Detail',
+		])
+		const guest = await guestOf(browser, owner, board, [0, 2])
+		await expect(pageControl(guest)).toContainText('Today')
+		await guest.getByTestId('board').click({ position: { x: 600, y: 500 } })
+		await guest.keyboard.press('PageDown')
+		await expect(pageControl(guest)).toContainText('Detail')
+		await guest.context().close()
+		await owner.context().close()
+	})
+})
+
+test.describe('A guest or a reader has no access to the document settings', () => {
+	test('A guest sees no document settings', async ({ browser }) => {
+		const { owner, board } = await boardWithPostIt(browser, 'guest settings')
+		const guest = await guestOf(browser, owner, board, [0])
+		await expect(guest.getByTestId('export-button')).toBeVisible()
+		for (const id of ['properties-button', 'behavior-button', 'presentation-button']) {
+			await expect(guest.getByTestId(id), id).toHaveCount(0)
+			await expect(owner.getByTestId(id), id).toBeVisible()
+		}
+		await guest.context().close()
 		await owner.context().close()
 	})
 })
