@@ -47,6 +47,18 @@ pub(crate) struct Participant {
     pub(crate) name: Option<String>,
 }
 
+impl Participant {
+    /// The pages this participant sees (change `guest-links`, design D4): the shared pages of a
+    /// participant of a link; `None` (every page) for an owner and for a role of a trusted address.
+    pub(crate) fn view(&self) -> Option<&[String]> {
+        self.link.as_ref()?;
+        match &self.role {
+            Role::Guest(pages) | Role::Reader(pages) => pages.as_deref(),
+            Role::Owner => None,
+        }
+    }
+}
+
 impl Room {
     /// Numbers a patch and applies it, last writer wins per shape (spec `live-sync`): the next
     /// sequence number of the room.
@@ -66,11 +78,6 @@ impl Room {
         }
     }
 
-    /// The document in its wire form: the first page current, its content at the top level.
-    pub(crate) fn wire_document(&self) -> Document {
-        board_model::patch::unfold(self.doc.clone())
-    }
-
     /// The welcome of participant `id`: the room as it is now.
     pub(crate) fn welcome(&self, id: &str) -> Option<Utf8Bytes> {
         let p = self.participants.get(id)?;
@@ -79,7 +86,7 @@ impl Room {
             &p.seed,
             p.role.name(),
             self.seq,
-            &self.wire_document(),
+            &crate::view::view_document(&self.doc, p.view()),
             p.upload.as_deref(),
             p.account.as_deref(),
             p.name.as_deref(),
@@ -98,11 +105,23 @@ impl Room {
         }
     }
 
-    /// Puts `message` in the queue of every participant; one whose queue is full is dropped: its
-    /// queue closes and its task ends.
-    pub(crate) fn broadcast(&mut self, message: &Utf8Bytes) {
-        self.participants
-            .retain(|_, p| p.queue.try_send(message.clone()).is_ok());
+    /// Puts the patch `patch` of `from`, numbered `seq` and applied, in the queue of every
+    /// participant, through its view (change `guest-links`, design D4: a filtered patch keeps its
+    /// number, even empty); one whose queue is full is dropped: its queue closes and its task ends.
+    pub(crate) fn broadcast(&mut self, from: &str, seq: u64, patch: &Patch) {
+        let whole = protocol::numbered(from, seq, patch);
+        let doc = &self.doc;
+        self.participants.retain(|_, p| {
+            let message = match p.view() {
+                None => whole.clone(),
+                Some(shared) => protocol::numbered(
+                    from,
+                    seq,
+                    &crate::view::view_patch(patch, Some(shared), doc),
+                ),
+            };
+            p.queue.try_send(message).is_ok()
+        });
     }
 }
 

@@ -565,7 +565,7 @@ async fn receive(hub: &Arc<Hub>, name: &str, shared: &Arc<Mutex<Room>>, from: &s
     match checked {
         Ok(patch) => {
             let seq = room.accept(&patch);
-            room.broadcast(&protocol::numbered(from, seq, &patch));
+            room.broadcast(from, seq, &patch);
             changed(hub, name, shared, &mut room);
         }
         Err(code) => {
