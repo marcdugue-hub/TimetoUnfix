@@ -228,3 +228,56 @@ async fn the_documents_page_lists_the_owners_boards_and_the_boards_shared_with_i
     assert_eq!(names(&list, "mine"), vec!["a"], "{list}");
     assert_eq!(entry(&list, "mine", "a")["title"], "", "{list}");
 }
+
+/// The name of a board an answer gives.
+fn name_of(answer: &Answer) -> String {
+    assert_eq!(
+        answer.status,
+        200,
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
+    answer.json()["name"]
+        .as_str()
+        .unwrap_or_else(|| panic!("a name in {}", String::from_utf8_lossy(&answer.body)))
+        .to_owned()
+}
+
+/// True when `doc` holds no shape on any page.
+fn empty(doc: &board_model::Document) -> bool {
+    doc.shapes.is_empty() && doc.pages.iter().all(|p| p.shapes.is_empty())
+}
+
+/// An owner creates a board from the documents page › The server creates a board of the caller
+#[tokio::test]
+async fn an_owner_creates_a_board_from_the_documents_page_the_server_creates_a_board_of_the_caller()
+{
+    let (_fake, config, a) = signed_in(&[A]).await;
+    let name = name_of(&by(&a, "POST", "/documents", "").await);
+    assert_eq!(name.chars().count(), 22, "{name}");
+    assert_eq!(
+        count(
+            &config,
+            &format!("SELECT COUNT(*) FROM documents WHERE name = '{name}' AND title = ''")
+        ),
+        1
+    );
+    assert_eq!(
+        count(
+            &config,
+            &format!("SELECT COUNT(*) FROM document_owners WHERE document = '{name}' AND rank = 0")
+        ),
+        1
+    );
+    assert_eq!(
+        count(
+            &config,
+            &format!("SELECT COUNT(*) FROM document_owners WHERE document = '{name}'")
+        ),
+        1
+    );
+    let (_socket, welcome) = a.join(&name).await;
+    assert_eq!(welcome["role"], "owner", "{welcome}");
+    assert!(empty(&document_of(&welcome)), "{welcome}");
+    assert_eq!(names(&documents(&a).await, "mine"), vec![name]);
+}
