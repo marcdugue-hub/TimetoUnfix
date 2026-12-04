@@ -107,12 +107,20 @@ fn forbidden() -> Response {
     answer(StatusCode::FORBIDDEN, json!({ "code": "forbidden" }))
 }
 
+/// The session of a request that carries its CSRF token in `X-CSRF-Token` (design D4; the link
+/// routes of change `guest-links` too); the origin is the caller's check.
+pub(crate) async fn with_csrf(hub: &Hub, headers: &HeaderMap) -> Option<(String, Session)> {
+    let (token, session) = current(hub, headers).await?;
+    let csrf = headers.get("x-csrf-token").and_then(|v| v.to_str().ok())?;
+    (csrf == session.csrf).then_some((token, session))
+}
+
 /// The session of a state-changing request (design D4): a stored session, its CSRF token in
 /// `X-CSRF-Token`, and the server's origin; else `None`.
 async fn checked(hub: &Hub, headers: &HeaderMap) -> Option<(String, Session)> {
-    let (token, session) = current(hub, headers).await?;
-    let csrf = headers.get("x-csrf-token").and_then(|v| v.to_str().ok())?;
-    (csrf == session.csrf && same_origin(hub, headers)).then_some((token, session))
+    with_csrf(hub, headers)
+        .await
+        .filter(|_| same_origin(hub, headers))
 }
 
 /// `GET /auth/session` (design D3): whether the browser is signed in, its name and CSRF token,
@@ -185,4 +193,45 @@ pub(crate) async fn sign_out(State(hub): State<Arc<Hub>>, headers: HeaderMap) ->
         response.headers_mut().insert(header::SET_COOKIE, value);
     }
     response
+}
+
+/// True when the secrets `a` and `b` are equal, compared in constant time (change `guest-links`,
+/// design D1).
+pub(crate) fn same_secret(a: &str, b: &str) -> bool {
+    // A length difference is public (every token has 43 characters); the bytes are folded whole.
+    if a.len() != b.len() {
+        return false;
+    }
+    let folded = a
+        .bytes()
+        .zip(b.bytes())
+        .fold(0u8, |acc, (x, y)| acc | (x ^ y));
+    std::hint::black_box(folded) == 0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::same_secret;
+
+    #[test]
+    fn same_secret_of_equal_tokens_is_true() {
+        let token = "Kle_q0rmuCQ5Ofo0rFdqEJwGbwSR0Wbsjg1ztn3vjhE";
+        assert!(same_secret(token, &String::from(token)));
+    }
+
+    #[test]
+    fn same_secret_of_one_differing_byte_is_false() {
+        assert!(!same_secret(
+            "Kle_q0rmuCQ5Ofo0rFdqEJwGbwSR0Wbsjg1ztn3vjhE",
+            "Kle_q0rmuCQ5Ofo0rFdqEJwGbwSR0Wbsjg1ztn3vjhF"
+        ));
+    }
+
+    #[test]
+    fn same_secret_of_another_length_is_false() {
+        assert!(!same_secret(
+            "Kle_q0rmuCQ5Ofo0rFdqEJwGbwSR0Wbsjg1ztn3vjhE",
+            "Kle_q0rmuCQ5Ofo0rFdqEJwGbwSR0Wbsjg1ztn3vjh"
+        ));
+    }
 }

@@ -5,6 +5,8 @@ use board_model::{Document, Patch};
 use serde::Deserialize;
 use serde_json::json;
 
+use crate::room::Participant;
+
 /// An `error` message for its sender only (design D2).
 pub(crate) fn error(code: &str) -> Message {
     Message::Text(error_text(code))
@@ -34,27 +36,28 @@ pub(crate) fn numbered(from: &str, seq: u64, patch: &Patch) -> Utf8Bytes {
 /// (change `online-images`, design D2), a reader none.
 pub(crate) fn welcome(
     participant: &str,
-    seed: &str,
-    role: &str,
+    p: &Participant,
     seq: u64,
     document: &Document,
-    upload: Option<&str>,
-    account: Option<&str>,
 ) -> Utf8Bytes {
     let mut message = json!({
         "t": "welcome",
         "participant": participant,
-        "seed": seed,
-        "role": role,
+        "seed": p.seed,
+        "role": p.role.name(),
         "seq": seq,
         "document": document,
     });
-    if let Some(key) = upload {
+    if let Some(key) = &p.upload {
         message["upload"] = json!(key);
     }
     // A signed-in owner's account (change `owner-auth`, design D6).
-    if let Some(name) = account {
+    if let Some(name) = &p.account {
         message["account"] = json!({ "name": name });
+    }
+    // The name of a guest of a link (change `guest-links`, design D3).
+    if let Some(name) = &p.name {
+        message["name"] = json!(name);
     }
     message.to_string().into()
 }

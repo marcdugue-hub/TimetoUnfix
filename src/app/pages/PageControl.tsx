@@ -52,6 +52,11 @@ interface Props {
 	documentColors: readonly DocumentColor[]
 	/** Sets the background of a page (one undo step, none when it already has it). */
 	onBackground: (id: string, choice: BackgroundChoice) => void
+	/**
+	 * The page operations are offered (create, rename, duplicate, background, delete, reorder):
+	 * false for a guest or a reader of an online board (change `guest-links`, design D7).
+	 */
+	pageOps?: boolean
 }
 
 /** The distance a pressed row must move vertically before it is dragged, in pixels. */
@@ -112,6 +117,7 @@ export function PageControl({
 	onReorder,
 	documentColors,
 	onBackground,
+	pageOps = true,
 }: Props) {
 	const name = pages.find((p) => p.id === currentPage)?.name ?? ''
 	const { handlers, tooltip } = useTooltip(name)
@@ -190,6 +196,12 @@ export function PageControl({
 		if (!Number.isInteger(row)) return null
 		return { row, part: active.dataset.part === 'actions' ? 'actions' : 'row' }
 	}
+
+	/** Without the page operations, a focus on the create row goes to the last page. */
+	const rowsOnly = (focus: ListFocus | null): ListFocus | null =>
+		!pageOps && focus && focus.row >= pages.length
+			? { row: Math.max(0, pages.length - 1), part: 'row' }
+			: focus
 
 	/** Opens the list with the focus on a row (design D4). */
 	const openWith = (focus: ListFocus | null) => {
@@ -373,13 +385,15 @@ export function PageControl({
 				aria-expanded={open}
 				aria-controls={open ? listId : undefined}
 				// A press, Enter or Space opens the list on the current page, and closes it when open.
-				onClick={() => (open ? close(false) : openWith(openFocus('Enter', pages, currentPage)))}
+				onClick={() =>
+					open ? close(false) : openWith(rowsOnly(openFocus('Enter', pages, currentPage)))
+				}
 				// The arrows open it too: down on the current page, up on the create row.
 				onKeyDown={(e) => {
 					if (open || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return
 					e.preventDefault()
 					e.stopPropagation()
-					openWith(openFocus(e.key, pages, currentPage))
+					openWith(rowsOnly(openFocus(e.key, pages, currentPage)))
 				}}
 				{...handlers}
 			>
@@ -407,8 +421,12 @@ export function PageControl({
 						onKeyDown={(e) => {
 							const from = focusNow()
 							if (!from) return
-							const to = listKey(from, e.key, pages.length)
-							if (!to) return
+							// Without the page operations the rows are the pages alone: no create row, no
+							// "..." button.
+							const to = pageOps
+								? listKey(from, e.key, pages.length)
+								: listKey(from, e.key, pages.length - 1)
+							if (!to || (!pageOps && to.part === 'actions')) return
 							e.preventDefault()
 							e.stopPropagation()
 							elementAt(to)?.focus()
@@ -453,9 +471,11 @@ export function PageControl({
 											if (swallowClick.current) return
 											if (p.id !== currentPage) onSwitch(p.id)
 										}}
-										onDoubleClick={() => setRenaming(p.id)}
+										onDoubleClick={() => {
+											if (pageOps) setRenaming(p.id)
+										}}
 										onPointerDown={(e) => {
-											if (e.button !== 0) return
+											if (e.button !== 0 || !pageOps) return
 											drag.current = {
 												id: p.id,
 												from: index,
@@ -490,46 +510,50 @@ export function PageControl({
 										onPointerCancel={() => endDrag(false)}
 									/>
 								)}
-								<button
-									type="button"
-									role="menuitem"
-									ref={(el) => {
-										if (el) actionButtons.current.set(p.id, el)
-										else actionButtons.current.delete(p.id)
-									}}
-									data-testid="page-actions"
-									data-row={index}
-									data-part="actions"
-									className="page-actions"
-									aria-label={t('pages.actions').replace('{name}', p.name)}
-									aria-haspopup="menu"
-									aria-expanded={actionsFor === p.id}
-									tabIndex={-1}
-									onClick={() => setActionsFor((id) => (id === p.id ? null : p.id))}
-									// The down arrow opens the menu of actions too, as Enter and Space do.
-									onKeyDown={(e) => {
-										if (e.key !== 'ArrowDown' || actionsFor === p.id) return
-										e.preventDefault()
-										e.stopPropagation()
-										setActionsFor(p.id)
-									}}
-								>
-									<UiIcon name="ui-ellipsis" size={16} />
-								</button>
+								{pageOps && (
+									<button
+										type="button"
+										role="menuitem"
+										ref={(el) => {
+											if (el) actionButtons.current.set(p.id, el)
+											else actionButtons.current.delete(p.id)
+										}}
+										data-testid="page-actions"
+										data-row={index}
+										data-part="actions"
+										className="page-actions"
+										aria-label={t('pages.actions').replace('{name}', p.name)}
+										aria-haspopup="menu"
+										aria-expanded={actionsFor === p.id}
+										tabIndex={-1}
+										onClick={() => setActionsFor((id) => (id === p.id ? null : p.id))}
+										// The down arrow opens the menu of actions too, as Enter and Space do.
+										onKeyDown={(e) => {
+											if (e.key !== 'ArrowDown' || actionsFor === p.id) return
+											e.preventDefault()
+											e.stopPropagation()
+											setActionsFor(p.id)
+										}}
+									>
+										<UiIcon name="ui-ellipsis" size={16} />
+									</button>
+								)}
 							</div>
 						))}
-						<button
-							type="button"
-							role="menuitem"
-							data-testid="page-create"
-							data-row={pages.length}
-							className="page-create"
-							tabIndex={-1}
-							onClick={onCreate}
-						>
-							<UiIcon name="ui-badge-plus" size={16} />
-							<span>{t('pages.create')}</span>
-						</button>
+						{pageOps && (
+							<button
+								type="button"
+								role="menuitem"
+								data-testid="page-create"
+								data-row={pages.length}
+								className="page-create"
+								tabIndex={-1}
+								onClick={onCreate}
+							>
+								<UiIcon name="ui-badge-plus" size={16} />
+								<span>{t('pages.create')}</span>
+							</button>
+						)}
 					</div>
 					{actionsPage && (
 						<div ref={actionsMenu} role="none">

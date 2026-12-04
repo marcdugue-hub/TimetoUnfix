@@ -2,11 +2,18 @@
 
 use board_server::{Config, run};
 
-const USAGE: &str = "usage: board-server --config <path>";
+const USAGE: &str = "usage: board-server --config <path>\n       board-server link --config <path> <board> <guest|reader>";
 
 #[tokio::main]
 async fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // The operator's link (change `guest-links`, design D7b): the token alone on stdout.
+    if let [command, flag, path, board, kind] = args.as_slice()
+        && command == "link"
+        && flag == "--config"
+    {
+        link(path, board, kind);
+    }
     let config = match args.as_slice() {
         [flag, path] if flag == "--config" => match read_or_write_example(path) {
             Ok(text) => Config::parse(&text).unwrap_or_else(|e| fail(&format!("{path}: {e}"))),
@@ -53,6 +60,25 @@ fn read_or_write_example(path: &str) -> std::io::Result<String> {
         std::fs::write(path, board_server::EXAMPLE)?;
     }
     std::fs::read_to_string(path)
+}
+
+/// `board-server link --config <path> <board> <guest|reader>`: prints the token of that link and
+/// exits 0; anything else prints the usage and exits 2.
+fn link(path: &str, board: &str, kind: &str) -> ! {
+    if kind != "guest" && kind != "reader" {
+        fail(USAGE);
+    }
+    let config = match std::fs::read_to_string(path) {
+        Ok(text) => Config::parse(&text).unwrap_or_else(|_| fail(USAGE)),
+        Err(_) => fail(USAGE),
+    };
+    match board_server::operator_link(&config, board, kind) {
+        Ok(token) => {
+            println!("{token}");
+            std::process::exit(0);
+        }
+        Err(e) => fail(&e.to_string()),
+    }
 }
 
 fn fail(message: &str) -> ! {

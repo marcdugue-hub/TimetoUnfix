@@ -40,6 +40,23 @@ pub(crate) struct Participant {
     pub(crate) upload: Option<String>,
     /// The display name of a signed-in owner (change `owner-auth`, design D6).
     pub(crate) account: Option<String>,
+    /// The kind of link (`guest` or `reader`) the participant joined with (change `guest-links`,
+    /// design D3), so that a regenerate or a change of pages finds it.
+    pub(crate) link: Option<String>,
+    /// The name of a guest of a link, held in memory only, never stored nor logged (design D3).
+    pub(crate) name: Option<String>,
+}
+
+impl Participant {
+    /// The pages this participant sees (change `guest-links`, design D4): the shared pages of a
+    /// participant of a link; `None` (every page) for an owner and for a role of a trusted address.
+    pub(crate) fn view(&self) -> Option<&[String]> {
+        self.link.as_ref()?;
+        match &self.role {
+            Role::Guest(pages) | Role::Reader(pages) => pages.as_deref(),
+            Role::Owner => None,
+        }
+    }
 }
 
 impl Room {
@@ -61,22 +78,14 @@ impl Room {
         }
     }
 
-    /// The document in its wire form: the first page current, its content at the top level.
-    pub(crate) fn wire_document(&self) -> Document {
-        board_model::patch::unfold(self.doc.clone())
-    }
-
     /// The welcome of participant `id`: the room as it is now.
     pub(crate) fn welcome(&self, id: &str) -> Option<Utf8Bytes> {
         let p = self.participants.get(id)?;
         Some(protocol::welcome(
             id,
-            &p.seed,
-            p.role.name(),
+            p,
             self.seq,
-            &self.wire_document(),
-            p.upload.as_deref(),
-            p.account.as_deref(),
+            &crate::view::view_document(&self.doc, p.view()),
         ))
     }
 
@@ -92,11 +101,89 @@ impl Room {
         }
     }
 
-    /// Puts `message` in the queue of every participant; one whose queue is full is dropped: its
-    /// queue closes and its task ends.
-    pub(crate) fn broadcast(&mut self, message: &Utf8Bytes) {
-        self.participants
-            .retain(|_, p| p.queue.try_send(message.clone()).is_ok());
+    /// True when a participant of a link who sees the pages `view` sees no page the document still
+    /// holds (change `guest-links`, design D4: its effective pages are none).
+    pub(crate) fn sees_nothing(&self, view: Option<&[String]>) -> bool {
+        view.is_some_and(|shared| {
+            !self
+                .doc
+                .pages
+                .iter()
+                .any(|page| shared.contains(&page.id.0))
+        })
+    }
+
+    /// Closes every participant of a link left without a page (design D4): the error
+    /// `no-shared-page`, then its queue closes and its task ends.
+    pub(crate) fn close_unshared(&mut self) {
+        let gone: Vec<String> = self
+            .participants
+            .iter()
+            .filter(|(_, p)| self.sees_nothing(p.view()))
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in gone {
+            if let Some(p) = self.participants.remove(&id) {
+                let _ = p.queue.try_send(protocol::error_text("no-shared-page"));
+            }
+        }
+    }
+
+    /// Gives the participants of the link `kind` the shared pages `pages` and a new welcome of
+    /// their view (change `guest-links`, design D6); those left without a page are closed.
+    pub(crate) fn set_link_pages(&mut self, kind: &str, pages: &[String]) {
+        let mut ids = Vec::new();
+        for (id, p) in &mut self.participants {
+            if p.link.as_deref() != Some(kind) {
+                continue;
+            }
+            match &mut p.role {
+                Role::Guest(shared) | Role::Reader(shared) => *shared = Some(pages.to_vec()),
+                Role::Owner => continue,
+            }
+            ids.push(id.clone());
+        }
+        self.close_unshared();
+        for id in ids {
+            if let (Some(p), Some(welcome)) = (self.participants.get(&id), self.welcome(&id)) {
+                let _ = p.queue.try_send(welcome);
+            }
+        }
+    }
+
+    /// Closes every participant of the link `kind` (change `guest-links`, design D6): the error
+    /// `link-revoked`, then its queue closes and its task ends.
+    pub(crate) fn revoke(&mut self, kind: &str) {
+        let gone: Vec<String> = self
+            .participants
+            .iter()
+            .filter(|(_, p)| p.link.as_deref() == Some(kind))
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in gone {
+            if let Some(p) = self.participants.remove(&id) {
+                let _ = p.queue.try_send(protocol::error_text("link-revoked"));
+            }
+        }
+    }
+
+    /// Puts the patch `patch` of `from`, numbered `seq` and applied, in the queue of every
+    /// participant, through its view (change `guest-links`, design D4: a filtered patch keeps its
+    /// number, even empty); one whose queue is full is dropped: its queue closes and its task ends.
+    pub(crate) fn broadcast(&mut self, from: &str, seq: u64, patch: &Patch) {
+        let whole = protocol::numbered(from, seq, patch);
+        let doc = &self.doc;
+        self.participants.retain(|_, p| {
+            let message = match p.view() {
+                None => whole.clone(),
+                Some(shared) => protocol::numbered(
+                    from,
+                    seq,
+                    &crate::view::view_patch(patch, Some(shared), doc),
+                ),
+            };
+            p.queue.try_send(message).is_ok()
+        });
     }
 }
 

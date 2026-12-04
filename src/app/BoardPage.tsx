@@ -58,7 +58,9 @@ import {
 	startAddress,
 	storeName,
 } from './collab/auth'
-import { OnlineClient, type OnlineState, onlineAddress } from './collab/client'
+import { isLinkRefusal, OnlineClient, type OnlineState, onlineAddress } from './collab/client'
+import { rememberedName, rememberName } from './collab/guestName'
+import { type LinkKind, newLink, readLinks, setLink } from './collab/links'
 import { ReconnectBanner } from './collab/ReconnectBanner'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
 import { ExportDialog, type ExportInfo } from './export/ExportDialog'
@@ -81,6 +83,9 @@ import { runRender } from './render/run'
 import { ShapeStyleToolbar } from './ShapeStyleToolbar'
 import { ShapeToolbar } from './ShapeToolbar'
 import { StarToolbar } from './StarToolbar'
+import { LinkScreen } from './share/LinkScreen'
+import { NameScreen } from './share/NameScreen'
+import { ShareDialog } from './share/ShareDialog'
 import { AgentSkillDialog } from './skill/AgentSkillDialog'
 import { STARTER_KIND, starterDocument } from './starter'
 import { TeamToolbar } from './TeamToolbar'
@@ -319,6 +324,15 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const [account, setAccount] = useState<SessionInfo | null>(null)
 	// The marker of a refused or failed sign-in, read once from the address and removed from it.
 	const [signInMarker, setSignInMarker] = useState<SignInMarker | null>(null)
+	// The join of a guest link waits for a name (change `guest-links`, design D7): the function
+	// that joins with it, while the name screen is shown.
+	const [nameRequest, setNameRequest] = useState<((name: string) => void) | null>(null)
+	// The Share dialog of a signed-in owner (change `guest-links`, design D7): page state, never in
+	// the document or the history. `ownerJoined` is true once a welcome gave the owner role with an
+	// account.
+	const [shareOpen, setShareOpen] = useState(false)
+	const [ownerJoined, setOwnerJoined] = useState(false)
+	const shareButtonRef = useRef<HTMLButtonElement>(null)
 	// The client of an online page, for the account actions (change `owner-auth`).
 	const onlineClient = useRef<OnlineClient | null>(null)
 	const exportRefusedRef = useRef(false)
@@ -469,7 +483,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 
 	// The Properties command: one dialog at a time, filled with the properties of the document.
 	const openProperties = useCallback(() => {
-		if (modalDialogOpen()) return
+		// A guest or a reader of an online board has no access to the document settings.
+		if (modalDialogOpen() || exportRefusedRef.current) return
 		setCardsOpen(false)
 		setProperties(gateway.current?.properties() ?? {})
 		setFrameRatio(gateway.current?.frameRatio() ?? '16:9')
@@ -643,24 +658,40 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			// A page opened with an online board address joins it: the welcome seeds the board
 			// (collab-spike, design D6). Any other page stays local.
 			const online = file ? null : onlineAddress(window.location.search)
+			const transport = host.boardTransport
 			if (file) c.openInitial(file)
-			else if (online && host.boardTransport) {
-				const joining = new OnlineClient(c, online, host.boardTransport)
-				client = joining
-				onlineClient.current = joining
-				const marker = readSignInMarker(window.location, (address) =>
-					window.history.replaceState(window.history.state, '', address),
-				)
-				if (marker) setSignInMarker(marker)
-				void readSession((input, init) => fetch(input, init)).then((info) => {
-					if (!cancelled) setAccount(info)
-				})
-				joining.onChange(() => {
-					setOnline(joining.state())
-					const role = joining.role()
-					exportRefusedRef.current = role === 'guest' || role === 'reader'
-					setExportRefused(exportRefusedRef.current)
-				})
+			else if (online && transport) {
+				const start = (address: string) => {
+					const joining = new OnlineClient(c, address, transport)
+					client = joining
+					onlineClient.current = joining
+					joining.onChange(() => {
+						setOnline(joining.state())
+						const role = joining.role()
+						setOwnerJoined(role === 'owner' && joining.account() !== null)
+						exportRefusedRef.current = role === 'guest' || role === 'reader'
+						setExportRefused(exportRefusedRef.current)
+					})
+				}
+				const params = new URLSearchParams(window.location.search)
+				if (params.get('guest') !== null) {
+					// A guest link joins once its user gave a name, remembered in the browser.
+					setNameRequest(() => (name: string) => {
+						rememberName(browserStorage(), name)
+						setNameRequest(null)
+						if (!cancelled)
+							start(onlineAddress(window.location.search, window.location, name) ?? online)
+					})
+				} else {
+					start(online)
+					const marker = readSignInMarker(window.location, (address) =>
+						window.history.replaceState(window.history.state, '', address),
+					)
+					if (marker) setSignInMarker(marker)
+					void readSession((input, init) => fetch(input, init)).then((info) => {
+						if (!cancelled) setAccount(info)
+					})
+				}
 			} else if (isE2E() && !isStarterRequested()) c.seed({ shapes: [] })
 			else {
 				// The starting Base is a Strongly Aligned Base, at the default size of its own row.
@@ -717,6 +748,50 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 		setAccount((a) => (a ? { signedIn: false, providers: a.providers } : a))
 		setOnline('sign-in-required')
 	}
+	// The links of the board of the page, through the routes of a signed-in owner (design D7).
+	const csrf = account?.signedIn ? account.csrf : undefined
+	const readShared = useCallback(
+		() =>
+			csrf === undefined
+				? Promise.resolve(null)
+				: readLinks((input, init) => fetch(input, init), csrf, boardName(window.location.search)),
+		[csrf],
+	)
+	const setShared = useCallback(
+		(kind: LinkKind, shared: string[]) =>
+			csrf === undefined
+				? Promise.resolve(null)
+				: setLink(
+						(input, init) => fetch(input, init),
+						csrf,
+						boardName(window.location.search),
+						kind,
+						shared,
+					),
+		[csrf],
+	)
+	const regenerateShared = useCallback(
+		(kind: LinkKind) =>
+			csrf === undefined
+				? Promise.resolve(null)
+				: newLink(
+						(input, init) => fetch(input, init),
+						csrf,
+						boardName(window.location.search),
+						kind,
+					),
+		[csrf],
+	)
+	const canShare = online === 'joined' && ownerJoined && csrf !== undefined
+	const openShare = useCallback(() => {
+		setCardsOpen(false)
+		setShareOpen(true)
+	}, [])
+	const closeShare = useCallback(() => {
+		setShareOpen(false)
+		requestAnimationFrame(() => shareButtonRef.current?.focus())
+	}, [])
+
 	const accountMenu = (menuT: (key: Key) => string) =>
 		account?.signedIn && account.name !== undefined ? (
 			<AccountMenu
@@ -748,6 +823,9 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				canExport={exportable && !exportRefused}
 				exportButtonRef={exportButtonRef}
 				propertiesButtonRef={propertiesButtonRef}
+				onShare={canShare ? openShare : undefined}
+				documentSettings={!exportRefused}
+				shareButtonRef={shareButtonRef}
 				alert={
 					imageRefusals.length > 0
 						? imageRefusals.map((r) => refusalLine(r.name, t(refusalKey(r.reason)))).join('\n')
@@ -832,6 +910,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					onReorder={(id, index) => gateway.current?.reorderPage(id, index)}
 					documentColors={paletteColors}
 					onBackground={(id, choice) => gateway.current?.setPageBackground(id, choice)}
+					pageOps={!exportRefused}
 				/>
 				<svg
 					ref={svgRef}
@@ -845,7 +924,12 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						height: '100%',
 						// No board behind the screens of a refused owner join (change `owner-auth`).
 						visibility:
-							online === 'sign-in-required' || online === 'not-owner' ? 'hidden' : undefined,
+							online === 'sign-in-required' ||
+							online === 'not-owner' ||
+							(online !== null && isLinkRefusal(online)) ||
+							nameRequest
+								? 'hidden'
+								: undefined,
 						background: background,
 						touchAction: 'none',
 						// Over the drawing area the mode replaces the system cursor with its dot.
@@ -1086,6 +1170,22 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					liveFirst={skillFromBadge.current}
 				/>
 			)}
+			{canShare && (
+				<ShareDialog
+					open={shareOpen}
+					t={t}
+					pages={pages}
+					currentPage={currentPage}
+					read={readShared}
+					set={setShared}
+					regenerate={regenerateShared}
+					copy={copyText}
+					address={(kind, token) =>
+						`${window.location.origin}/?board=${encodeURIComponent(boardName(window.location.search))}&${kind}=${token}`
+					}
+					onClose={closeShare}
+				/>
+			)}
 			<HelpDialog
 				open={helpOpen}
 				t={t}
@@ -1141,6 +1241,10 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					}
 				/>
 			)}
+			{online !== null && isLinkRefusal(online) && <LinkScreen t={screenT} />}
+			{nameRequest && (
+				<NameScreen t={screenT} initial={rememberedName(browserStorage())} onJoin={nameRequest} />
+			)}
 			{online === 'not-owner' && (
 				<OwnerScreen t={screenT}>
 					<div className="owner-screen-account">{accountMenu(screenT)}</div>
@@ -1173,6 +1277,34 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			)}
 		</div>
 	)
+}
+
+/**
+ * The name of the online board of the page address: `board`, or the last segment of a WebSocket
+ * address given there (change `guest-links`).
+ */
+function boardName(search: string): string {
+	const board = new URLSearchParams(search).get('board') ?? ''
+	if (!/^wss?:\/\//.test(board)) return board
+	const last = board.split('?')[0]?.split('/').filter(Boolean).at(-1) ?? ''
+	return decodeURIComponent(last)
+}
+
+/** Puts `text` on the clipboard of the browser: true when it did (change `guest-links`). */
+function copyText(text: string): Promise<boolean> {
+	return navigator.clipboard.writeText(text).then(
+		() => true,
+		() => false,
+	)
+}
+
+/** The storage of the browser, or `null` where it is blocked (change `guest-links`). */
+function browserStorage(): Storage | null {
+	try {
+		return window.localStorage
+	} catch {
+		return null
+	}
 }
 
 /** The placeholder of each row of the Text sizes section: the size of its family with none. */

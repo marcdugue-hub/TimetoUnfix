@@ -1192,3 +1192,41 @@ describe('The sign-in screens are named in both languages (change owner-auth)', 
 		expect(dictionaries.fr['auth.failed' as Key]).not.toBe(dictionaries.en['auth.failed' as Key])
 	})
 })
+
+describe('The screens of a link are named in both languages (change guest-links)', () => {
+	it('The sharing words are in both dictionaries', () => {
+		const words: Record<string, [string, string]> = {
+			'toolbar.share': ['Share', 'Partager'],
+			'share.dialog': ['Share', 'Partager'],
+			'share.guest': ['Guest (can edit)', 'Invité (peut modifier)'],
+			'share.reader': ['Reader (view only)', 'Lecteur (lecture seule)'],
+			'share.pages': ['Pages shared', 'Pages partagées'],
+			'share.copy': ['Copy link', 'Copier le lien'],
+			'share.new': ['New link', 'Nouveau lien'],
+			'share.copied': ['Link copied', 'Lien copié'],
+			'share.newConfirm': [
+				'The current link will stop working. Make a new link?',
+				'Le lien actuel cessera de fonctionner. Créer un nouveau lien ?',
+			],
+			'share.joinTitle': ['Join the board', 'Rejoindre le tableau'],
+			'share.yourName': ['Your name', 'Votre nom'],
+			'share.join': ['Join', 'Rejoindre'],
+			'share.linkGone': [
+				'This link no longer works. Ask the owner of the board for a new one.',
+				'Ce lien ne fonctionne plus. Demandez-en un nouveau au propriétaire du tableau.',
+			],
+		}
+		for (const [key, [en, fr]] of Object.entries(words)) {
+			expect(dictionaries.en[key as Key], key).toBe(en)
+			expect(dictionaries.fr[key as Key], key).toBe(fr)
+		}
+		const keys = (language: 'en' | 'fr') =>
+			Object.keys(dictionaries[language])
+				.filter((k) => k.startsWith('share.'))
+				.sort()
+		expect(keys('fr')).toEqual(keys('en'))
+		for (const key of keys('en')) {
+			expect(dictionaries.fr[key as Key]?.trim(), key).toBeTruthy()
+		}
+	})
+})

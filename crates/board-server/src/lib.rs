@@ -3,6 +3,7 @@
 //! and rebroadcast to every participant of the board.
 
 mod config;
+mod links;
 mod log;
 mod media;
 mod protocol;
@@ -12,6 +13,7 @@ mod session;
 mod signin;
 mod store;
 mod validate;
+mod view;
 mod whitelist;
 
 use std::collections::HashMap;
@@ -28,6 +30,7 @@ use axum::serve::ListenerExt;
 use tokio::sync::{Mutex, mpsc};
 
 pub use config::{Config, EXAMPLE, OwnerEntry, Provider, Providers};
+pub use links::operator_link;
 use protocol::{Incoming, error};
 use rights::Role;
 use room::{Participant, Room, drawn_key, drawn_seed};
@@ -112,6 +115,12 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
         .route("/media/{id}", get(media::serve).options(media::preflight))
         .route("/auth/{provider}/start", get(signin::start))
         .route("/auth/{provider}/callback", get(signin::callback))
+        .route("/board/{name}/links", get(links::read))
+        .route("/board/{name}/links/{kind}", axum::routing::put(links::set))
+        .route(
+            "/board/{name}/links/{kind}/new",
+            axum::routing::post(links::regenerate),
+        )
         .route("/auth/session", get(session::info))
         .route("/auth/name", axum::routing::post(session::rename))
         .route("/auth/sign-out", axum::routing::post(session::sign_out))
@@ -124,10 +133,17 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
                 tower_http::services::ServeFile::new(root.join("index.html")),
             );
             // The policy goes with the files of the page only (change `online-client`, D8).
-            app.fallback_service(tower_http::set_header::SetResponseHeader::overriding(
+            let files = tower_http::set_header::SetResponseHeader::overriding(
                 files,
                 axum::http::header::CONTENT_SECURITY_POLICY,
                 axum::http::HeaderValue::from_static(CONTENT_SECURITY_POLICY),
+            );
+            // No address of the page, a link's token included, leaves with a referrer (change
+            // `guest-links`, design D8).
+            app.fallback_service(tower_http::set_header::SetResponseHeader::overriding(
+                files,
+                axum::http::header::REFERRER_POLICY,
+                axum::http::HeaderValue::from_static("no-referrer"),
             ))
         }
         None => app,
@@ -231,8 +247,28 @@ async fn upgrade(
     headers: HeaderMap,
     State(hub): State<Arc<Hub>>,
 ) -> Response {
-    let role = Role::from_query(query.as_deref());
-    // Without the trust of the address, the owner role needs a signed-in owner (design D6).
+    // A join by a link (change `guest-links`, design D3): its token and name are checked by `join`
+    // under the lock of the rooms (`by_link`), so that a regenerate or a change of pages never
+    // misses it; nothing logs the query.
+    let fields = query_fields(query.as_deref());
+    if let Some(token) = field(&fields, "link") {
+        let joining = Joining {
+            // Replaced by the role of the link in `join`; a reader of no page until then.
+            role: Role::Reader(Some(Vec::new())),
+            account: None,
+            link: None,
+            name: field(&fields, "name").map(str::to_owned),
+            token: Some(token.to_owned()),
+        };
+        return ws.on_upgrade(move |socket| participate(socket, name, joining, hub));
+    }
+    // Without the trust of the address, its `role` and `pages` are ignored: the join is an owner's
+    // (change `guest-links`, design D3), which needs a signed-in owner (design D6).
+    let role = if hub.config.trust_address_roles {
+        Role::from_query(query.as_deref())
+    } else {
+        Role::Owner
+    };
     let mut account = None;
     if role == Role::Owner && !hub.config.trust_address_roles {
         // The session, and the origin of the server against cross-site WebSocket hijacking.
@@ -246,7 +282,99 @@ async fn upgrade(
             _ => return ws.on_upgrade(|socket| refuse(socket, "sign-in-required")),
         }
     }
-    ws.on_upgrade(move |socket| participate(socket, name, role, account, hub))
+    let joining = Joining {
+        role,
+        account,
+        link: None,
+        name: None,
+        token: None,
+    };
+    ws.on_upgrade(move |socket| participate(socket, name, joining, hub))
+}
+
+/// Who joins (change `guest-links`, design D3): its role, the signed-in owner, and for a
+/// participant of a link the kind of link and the guest's name.
+pub(crate) struct Joining {
+    pub(crate) role: Role,
+    pub(crate) account: Option<Account>,
+    pub(crate) link: Option<String>,
+    pub(crate) name: Option<String>,
+    /// The token of a join by a link, never logged.
+    pub(crate) token: Option<String>,
+}
+
+/// The role, the kind of link and the guest name of a join to `board` with the link token
+/// `token` and the name `name` (design D3): the link of the board whose token matches, compared in
+/// constant time, else `link-invalid`; a guest needs a name, trimmed, of 1 to 80 characters, else
+/// `bad-name`.
+async fn by_link(
+    hub: &Hub,
+    board: &str,
+    token: &str,
+    name: Option<&str>,
+) -> Result<(Role, Option<String>, Option<String>), &'static str> {
+    let store = Arc::clone(&hub.store);
+    let key = board.to_owned();
+    let links = tokio::task::spawn_blocking(move || store.links(&key))
+        .await
+        .map_err(|_| "unavailable")?
+        .map_err(|_| "unavailable")?;
+    let link = links
+        .into_iter()
+        .find(|l| session::same_secret(&l.token, token))
+        .ok_or("link-invalid")?;
+    if link.kind == "guest" {
+        let name = name
+            .map(|n| n.trim().to_owned())
+            .filter(|n| (1..=80).contains(&n.chars().count()))
+            .ok_or("bad-name")?;
+        Ok((Role::Guest(Some(link.pages)), Some(link.kind), Some(name)))
+    } else {
+        Ok((Role::Reader(Some(link.pages)), Some(link.kind), None))
+    }
+}
+
+/// The `key=value` pairs of a query, the values percent-decoded (`+` is a space).
+fn query_fields(query: Option<&str>) -> Vec<(String, String)> {
+    query
+        .unwrap_or_default()
+        .split('&')
+        .filter_map(|pair| pair.split_once('='))
+        .map(|(k, v)| (k.to_owned(), percent_decoded(v)))
+        .collect()
+}
+
+/// The value of `key` in `fields`, if any.
+fn field<'a>(fields: &'a [(String, String)], key: &str) -> Option<&'a str> {
+    fields
+        .iter()
+        .find(|(k, _)| k == key)
+        .map(|(_, v)| v.as_str())
+}
+
+/// `value` with its `%XX` escapes decoded and `+` read as a space; a broken escape stays as is.
+fn percent_decoded(value: &str) -> String {
+    let bytes = value.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'+' => out.push(b' '),
+            b'%' if i + 2 < bytes.len() => {
+                let digit = |b: u8| char::from(b).to_digit(16);
+                match (digit(bytes[i + 1]), digit(bytes[i + 2])) {
+                    (Some(high), Some(low)) => {
+                        out.push((high * 16 + low) as u8);
+                        i += 2;
+                    }
+                    _ => out.push(b'%'),
+                }
+            }
+            byte => out.push(byte),
+        }
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 /// The signed-in owner of a join (change `owner-auth`, design D6).
@@ -263,15 +391,9 @@ async fn refuse(mut socket: WebSocket, code: &str) {
 
 /// The life of one participant: it joins, receives its welcome and the operations of the board
 /// through its queue, and leaves when its connection closes.
-async fn participate(
-    mut socket: WebSocket,
-    name: String,
-    role: Role,
-    account: Option<Account>,
-    hub: Arc<Hub>,
-) {
+async fn participate(mut socket: WebSocket, name: String, joining: Joining, hub: Arc<Hub>) {
     let (sender, mut queue) = mpsc::channel(hub.config.queue_per_participant);
-    let (board, id) = match join(&hub, &name, role, account, sender).await {
+    let (board, id) = match join(&hub, &name, joining, sender).await {
         Ok(joined) => joined,
         Err(code) => {
             let _ = socket.send(error(code)).await;
@@ -340,13 +462,24 @@ async fn unload_when_idle(hub: Arc<Hub>, name: String, room: Arc<Mutex<Room>>, g
 async fn join(
     hub: &Arc<Hub>,
     name: &str,
-    role: Role,
-    account: Option<Account>,
+    joining: Joining,
     sender: mpsc::Sender<Utf8Bytes>,
 ) -> Result<(Arc<Mutex<Room>>, String), &'static str> {
+    let Joining {
+        mut role,
+        account,
+        mut link,
+        name: mut guest_name,
+        token,
+    } = joining;
     // The map stays locked while the participant is added, so that a board its last participant
     // is leaving is never joined after it was dropped (the same lock order as the leave).
     let mut boards = hub.boards.lock().await;
+    // A link is read under that lock: a regenerate or a change of pages, which takes it after
+    // writing the link, finds this participant (change `guest-links`, design D6).
+    if let Some(token) = token {
+        (role, link, guest_name) = by_link(hub, name, &token, guest_name.as_deref()).await?;
+    }
     if !boards.contains_key(name) && boards.len() >= hub.config.max_boards {
         return Err("too-many-boards");
     }
@@ -386,6 +519,25 @@ async fn join(
     if held.participants.len() >= hub.config.max_participants_per_board {
         return Err("board-full");
     }
+    // A link none of whose pages the document still holds opens nothing (change `guest-links`,
+    // design D4); a room loaded for this join alone is unloaded as an idle one.
+    let view = match (&link, &role) {
+        (Some(_), Role::Guest(pages) | Role::Reader(pages)) => pages.as_deref(),
+        _ => None,
+    };
+    if held.sees_nothing(view) {
+        if held.participants.is_empty() {
+            let generation = held.generation;
+            drop(held);
+            tokio::spawn(unload_when_idle(
+                Arc::clone(hub),
+                name.to_owned(),
+                Arc::clone(&board),
+                generation,
+            ));
+        }
+        return Err("no-shared-page");
+    }
     held.joined += 1;
     held.generation += 1;
     let id = format!("p{}", held.joined);
@@ -396,7 +548,7 @@ async fn join(
         }
     };
     // An owner or a guest may upload images; a reader may not (change `online-images`, D2).
-    let upload = (role != Role::Reader).then(drawn_key);
+    let upload = (!matches!(role, Role::Reader(_))).then(drawn_key);
     // The seed is stored with the document, so that it is never given again (design D4).
     changed(hub, name, &board, &mut held);
     held.participants.insert(
@@ -407,6 +559,8 @@ async fn join(
             role,
             upload,
             account: account.map(|a| a.name),
+            link,
+            name: guest_name,
         },
     );
     // The welcome is the first message of the queue: any patch numbered later comes after.
@@ -454,15 +608,19 @@ async fn receive(hub: &Arc<Hub>, name: &str, shared: &Arc<Mutex<Room>>, from: &s
     let mut room = room.lock().await;
     let checked = parsed.and_then(|patch| {
         let role = room.participants.get(from).map(|p| &p.role);
-        if !role.is_some_and(|role| rights::allowed(role, &room.doc, &patch)) {
+        let Some(role) = role.filter(|role| rights::allowed(role, &room.doc, &patch)) else {
             return Err("forbidden");
-        }
+        };
+        // A guest's slides become the full sequence (change `guest-links`, design D5).
+        let patch = rights::rewritten(role, &room.doc, &patch);
         validate::validate(&room.doc, &patch, config.max_shapes_per_document).map(|()| patch)
     });
     match checked {
         Ok(patch) => {
             let seq = room.accept(&patch);
-            room.broadcast(&protocol::numbered(from, seq, &patch));
+            room.broadcast(from, seq, &patch);
+            // A link left without any of its pages closes its participants (design D4).
+            room.close_unshared();
             changed(hub, name, shared, &mut room);
         }
         Err(code) => {

@@ -474,6 +474,24 @@ export const en = {
 	'account.button': 'Account: {name}',
 	'account.name': 'Display name',
 	'account.signOut': 'Sign out',
+	// The links of a board (change guest-links).
+	'toolbar.share': 'Share',
+	'share.dialog': 'Share',
+	'share.close': 'Close',
+	'share.kind': 'Link',
+	'share.guest': 'Guest (can edit)',
+	'share.reader': 'Reader (view only)',
+	'share.pages': 'Pages shared',
+	'share.copy': 'Copy link',
+	'share.new': 'New link',
+	'share.copied': 'Link copied',
+	'share.newConfirm': 'The current link will stop working. Make a new link?',
+	'share.confirm': 'Confirm',
+	'share.cancel': 'Cancel',
+	'share.joinTitle': 'Join the board',
+	'share.yourName': 'Your name',
+	'share.join': 'Join',
+	'share.linkGone': 'This link no longer works. Ask the owner of the board for a new one.',
 } as const
 
 export type Key = keyof typeof en

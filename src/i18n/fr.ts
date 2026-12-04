@@ -478,4 +478,23 @@ export const fr: Record<Key, string> = {
 	'account.button': 'Compte : {name}',
 	'account.name': 'Nom affiché',
 	'account.signOut': 'Se déconnecter',
+	// The links of a board (change guest-links).
+	'toolbar.share': 'Partager',
+	'share.dialog': 'Partager',
+	'share.close': 'Fermer',
+	'share.kind': 'Lien',
+	'share.guest': 'Invité (peut modifier)',
+	'share.reader': 'Lecteur (lecture seule)',
+	'share.pages': 'Pages partagées',
+	'share.copy': 'Copier le lien',
+	'share.new': 'Nouveau lien',
+	'share.copied': 'Lien copié',
+	'share.newConfirm': 'Le lien actuel cessera de fonctionner. Créer un nouveau lien ?',
+	'share.confirm': 'Confirmer',
+	'share.cancel': 'Annuler',
+	'share.joinTitle': 'Rejoindre le tableau',
+	'share.yourName': 'Votre nom',
+	'share.join': 'Rejoindre',
+	'share.linkGone':
+		'Ce lien ne fonctionne plus. Demandez-en un nouveau au propriétaire du tableau.',
 }

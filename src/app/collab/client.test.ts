@@ -26,6 +26,15 @@ describe('The online address of a page', () => {
 		)
 	})
 
+	it('passes the token of a guest or reader link as link, and the guest name (change guest-links)', () => {
+		expect(onlineAddress('?board=demo&guest=T0k-en_1', page, 'Ada Lovelace')).toBe(
+			'ws://localhost:5173/board/demo?link=T0k-en_1&name=Ada+Lovelace',
+		)
+		expect(onlineAddress('?board=demo&reader=T0k-en_2', page)).toBe(
+			'ws://localhost:5173/board/demo?link=T0k-en_2',
+		)
+	})
+
 	it('keeps a WebSocket address as it is', () => {
 		expect(onlineAddress('?board=ws%3A%2F%2F127.0.0.1%3A7171%2Fboard%2Fa', page)).toBe(
 			'ws://127.0.0.1:7171/board/a',
@@ -360,5 +369,66 @@ describe('A join refused for its owner ends the connection (change owner-auth, d
 			}),
 		)
 		expect(client.account()).toEqual({ name: 'Ada' })
+	})
+})
+
+describe('A link that does not work ends the connection (change guest-links, design D7)', () => {
+	beforeEach(() => {
+		vi.useFakeTimers()
+	})
+	afterEach(() => {
+		vi.useRealTimers()
+	})
+
+	it.each(['link-invalid', 'link-revoked', 'no-shared-page'] as const)(
+		'ends on %s without reconnecting, and says so',
+		(code) => {
+			const transport = new FakeTransport()
+			const client = new OnlineClient(
+				fakeGateway() as unknown as OnlineGateway,
+				'ws://host/board/a?link=t',
+				transport,
+			)
+			const changes = vi.fn()
+			client.onChange(changes)
+			const link = transport.last
+			link.welcome({ role: 'guest' })
+			link.events.message(JSON.stringify({ t: 'error', code }))
+			link.lose()
+			vi.advanceTimersByTime(60_000)
+			expect(transport.links).toHaveLength(1)
+			expect(client.state()).toBe(code)
+			expect(changes).toHaveBeenCalled()
+		},
+	)
+})
+
+describe("A reader's board is read-only (change guest-links, design D7)", () => {
+	beforeEach(() => {
+		vi.useFakeTimers()
+	})
+	afterEach(() => {
+		vi.useRealTimers()
+	})
+
+	it('turns the board read-only at the welcome of a reader, and keeps it after a reconnection', () => {
+		const transport = new FakeTransport()
+		const gateway = fakeGateway()
+		new OnlineClient(gateway as unknown as OnlineGateway, 'ws://host/board/a?link=t', transport)
+		transport.last.welcome({ role: 'reader' })
+		expect(gateway.setReadOnly).toHaveBeenLastCalledWith(true)
+		transport.last.lose()
+		vi.advanceTimersByTime(500)
+		transport.last.welcome({ role: 'reader' })
+		expect(gateway.setReadOnly).toHaveBeenLastCalledWith(true)
+		expect(gateway.setReadOnly).not.toHaveBeenCalledWith(false)
+	})
+
+	it('keeps an owner editable', () => {
+		const transport = new FakeTransport()
+		const gateway = fakeGateway()
+		new OnlineClient(gateway as unknown as OnlineGateway, 'ws://host/board/a', transport)
+		transport.last.welcome({ role: 'owner' })
+		expect(gateway.setReadOnly).not.toHaveBeenCalledWith(true)
 	})
 })

@@ -80,7 +80,7 @@ function sleep(seconds: number): Promise<void> {
 async function listening(): Promise<void> {
 	for (let i = 0; i < 50; i++) {
 		const logs = execFileSync('docker', ['logs', name], { encoding: 'utf8' })
-		if (logs.includes('listening')) return
+		if (logs.includes('"event":"start"')) return
 		await sleep(0.2)
 	}
 	throw new Error('board-server did not start')
@@ -116,6 +116,15 @@ function summary(of: string): string {
 	return `${of}: ${list.length} samples, CPU mean ${mean((s) => s.cpu).toFixed(1)} % peak ${peak((s) => s.cpu).toFixed(1)} % (100 % = 1 vCPU), RAM mean ${mean((s) => s.mib).toFixed(1)} MiB peak ${peak((s) => s.mib).toFixed(1)} MiB`
 }
 
+/** The token of the guest link of `board`, made in the running container by `board-server link`. */
+function guestLink(board: string): string {
+	return execFileSync(
+		'docker',
+		['exec', name, 'board-server', 'link', '--config', '/data/board-server.toml', board, 'guest'],
+		{ encoding: 'utf8' },
+	).trim()
+}
+
 async function main(): Promise<void> {
 	if (!process.argv.includes('--no-build')) {
 		for (const [file, tag] of [
@@ -140,14 +149,17 @@ async function main(): Promise<void> {
 	const stats = sampler()
 	try {
 		await listening()
-		// The load joins as guests: the owners of the server sign in (decision 0111).
+		// The load joins as guests of a link: the image does not trust the address roles, and the
+		// operator's command prints the token of a board's guest link (change guest-links, D7b).
 		const url = 'ws://127.0.0.1:7171/board'
+		const oneLink = guestLink('one')
+		const loadLink = guestLink('load')
 		phase = 'idle'
 		await sleep(idle)
 		phase = 'one board, 1 participant'
 		const single = await boardLoad([
 			'--url',
-			`${url}/one?role=guest`,
+			`${url}/one?link=${oneLink}&name=load`,
 			'--clients',
 			'1',
 			'--rate',
@@ -158,7 +170,7 @@ async function main(): Promise<void> {
 		phase = `${clients} participants`
 		const many = await boardLoad([
 			'--url',
-			`${url}/load?role=guest`,
+			`${url}/load?link=${loadLink}&name=load`,
 			'--clients',
 			String(clients),
 			'--rate',

@@ -58,8 +58,10 @@ async fn an_owner_join_needs_a_signed_in_owner_a_join_without_a_session_is_refus
 /// An owner join needs a signed-in owner › A guest still joins by the address
 #[tokio::test]
 async fn an_owner_join_needs_a_signed_in_owner_a_guest_still_joins_by_the_address() {
-    let data = fresh_dir("data").display().to_string();
-    let addr = start(with_a_provider(&data)).await;
+    // A server that trusts the join address (change `guest-links`, design D3), an owner joined.
+    let addr = start(config()).await;
+    let (_owner, welcome) = welcomed(addr, "a", "").await;
+    assert_eq!(welcome["role"], "owner", "{welcome}");
     let (_socket, welcome) = welcomed(addr, "a", "role=guest").await;
     assert_eq!(welcome["role"], "guest", "{welcome}");
     let (_socket, welcome) = welcomed(addr, "a", "role=reader").await;
@@ -240,4 +242,21 @@ async fn an_owner_join_needs_a_signed_in_owner_a_join_with_a_session_from_anothe
         serde_json::json!({ "t": "error", "code": "sign-in-required" })
     );
     assert!(closed(&mut socket).await, "the connection stays open");
+}
+
+/// An owner join needs a signed-in owner › A role in the address is ignored without trust
+#[tokio::test]
+async fn an_owner_join_needs_a_signed_in_owner_a_role_in_the_address_is_ignored_without_trust() {
+    let (_fake, _config, owner) = common::links::signed_in(&["a@example.test"]).await;
+    let (_socket, welcome) = owner.join("a").await;
+    assert_eq!(welcome["role"], "owner", "{welcome}");
+    for query in ["role=guest", "role=reader"] {
+        let mut socket = join_with(owner.addr, "a", query).await;
+        assert_eq!(
+            recv(&mut socket).await,
+            serde_json::json!({ "t": "error", "code": "sign-in-required" }),
+            "the join with {query}"
+        );
+        assert!(closed(&mut socket).await, "the connection stays open");
+    }
 }

@@ -232,16 +232,43 @@ test("A refused patch gives its sender the board back › A reader's post-it dis
 }, info) => {
 	const board = uniqueBoard(info.title)
 	const owner = await joinBoard(browser, board)
-	const reader = await joinBoard(browser, board, { role: 'reader' })
-	// The post-it is created from the toolbar; the server may refuse it before the gesture's own
-	// checks read it, so its creation is proven by the refusal: an error frame for its patch.
+	// A reader's board is read-only (change guest-links, spec online-client): its page sends nothing.
+	const sent: string[] = []
+	const reader = await joinBoard(browser, board, {
+		role: 'reader',
+		before: (page) =>
+			page.on('websocket', (socket) =>
+				socket.on('framesent', (frame) => {
+					sent.push(String(frame.payload))
+				}),
+			),
+	})
 	await createShape(reader, 'postIt', { x: 400, y: 300 })
 	await pressEscape(reader)
-	await expect.poll(() => refused(reader)).toBe(true)
-	await expect.poll(() => placesOf(reader)).toEqual([])
-	await owner.waitForTimeout(300)
+	await reader.waitForTimeout(500)
+	expect(await placesOf(reader)).toEqual([])
+	expect(sent.filter((text) => text.includes('"t":"patch"'))).toEqual([])
 	expect(await placesOf(owner)).toEqual([])
 	await leave([owner, reader])
+})
+
+test("A refused patch gives its sender the board back › A guest's post-it on a page not shared disappears", async ({
+	browser,
+}, info) => {
+	const board = uniqueBoard(info.title)
+	const owner = await joinBoard(browser, board)
+	// A guest of the trusted address whose shared pages hold no page of the board: its page holds
+	// the whole document, and the server refuses its change of the first page.
+	const guest = await joinBoard(browser, board, { role: 'guest', pages: 'elsewhere' })
+	// The post-it is created from the toolbar; the server may refuse it before the gesture's own
+	// checks read it, so its creation is proven by the refusal: an error frame for its patch.
+	await createShape(guest, 'postIt', { x: 400, y: 300 })
+	await pressEscape(guest)
+	await expect.poll(() => refused(guest)).toBe(true)
+	await expect.poll(() => placesOf(guest)).toEqual([])
+	await owner.waitForTimeout(300)
+	expect(await placesOf(owner)).toEqual([])
+	await leave([owner, guest])
 })
 
 test('Undo online leaves the changes of the others › Undo skips a shape another participant moved', async ({

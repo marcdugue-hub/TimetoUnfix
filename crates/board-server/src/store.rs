@@ -19,6 +19,16 @@ pub(crate) struct Stored {
     pub(crate) doc: Document,
 }
 
+/// A guest or reader link of a document (change `guest-links`, design D1).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Link {
+    /// `guest` or `reader`.
+    pub(crate) kind: String,
+    pub(crate) token: String,
+    /// The ids of the shared pages.
+    pub(crate) pages: Vec<String>,
+}
+
 /// The database, one connection used from blocking tasks.
 pub(crate) struct Store {
     conn: Mutex<Connection>,
@@ -110,6 +120,23 @@ impl Store {
             )
             .map_err(failed)?;
             conn.execute_batch("COMMIT;").map_err(failed)?;
+        }
+        // Schema version 4 (change `guest-links`, design D1): the guest and reader links of the
+        // documents, their tokens kept in clear so that the Share dialog can copy them again.
+        if version < 4 {
+            conn.execute_batch(
+                "BEGIN;
+                 CREATE TABLE IF NOT EXISTS links (
+                   document TEXT NOT NULL,
+                   kind TEXT NOT NULL CHECK (kind IN ('guest', 'reader')),
+                   token TEXT NOT NULL UNIQUE,
+                   pages TEXT NOT NULL,
+                   PRIMARY KEY (document, kind)
+                 );
+                 PRAGMA user_version=4;
+                 COMMIT;",
+            )
+            .map_err(failed)?;
         }
         let salt: Vec<u8> = conn
             .query_row(
@@ -256,6 +283,123 @@ impl Store {
         };
         tx.commit().map_err(failed)?;
         Ok(allowed)
+    }
+
+    /// True when `owner` owns the stored `document` (change `guest-links`, design D2): an owner of
+    /// its list, or for a document without a list stored before owner accounts, the admin entry's
+    /// owner (`admin`); never for a document that is not stored.
+    pub(crate) fn is_owner(
+        &self,
+        document: &str,
+        owner: i64,
+        admin: Option<&[u8]>,
+    ) -> std::io::Result<bool> {
+        let conn = self.conn.lock().map_err(failed)?;
+        let listed: Vec<i64> = {
+            let mut statement = conn
+                .prepare("SELECT owner_id FROM document_owners WHERE document = ?1")
+                .map_err(failed)?;
+            statement
+                .query_map(params![document], |row| row.get(0))
+                .map_err(failed)?
+                .collect::<Result<_, _>>()
+                .map_err(failed)?
+        };
+        if !listed.is_empty() {
+            return Ok(listed.contains(&owner));
+        }
+        let stored: Option<String> = conn
+            .query_row(
+                "SELECT owner FROM documents WHERE name = ?1",
+                params![document],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(failed)?;
+        Ok(match (stored, admin) {
+            (Some(old), Some(hash)) if old.is_empty() => {
+                conn.query_row(
+                    "SELECT id FROM owners WHERE email_hash = ?1",
+                    params![hash],
+                    |row| row.get::<_, i64>(0),
+                )
+                .optional()
+                .map_err(failed)?
+                    == Some(owner)
+            }
+            _ => false,
+        })
+    }
+
+    /// The links of `document` (at most two, design D1).
+    pub(crate) fn links(&self, document: &str) -> std::io::Result<Vec<Link>> {
+        let conn = self.conn.lock().map_err(failed)?;
+        let mut statement = conn
+            .prepare("SELECT kind, token, pages FROM links WHERE document = ?1 ORDER BY kind")
+            .map_err(failed)?;
+        let rows: Vec<(String, String, String)> = statement
+            .query_map(params![document], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+            })
+            .map_err(failed)?
+            .collect::<Result<_, _>>()
+            .map_err(failed)?;
+        rows.into_iter()
+            .map(|(kind, token, pages)| {
+                Ok(Link {
+                    kind,
+                    token,
+                    pages: serde_json::from_str(&pages).map_err(failed)?,
+                })
+            })
+            .collect()
+    }
+
+    /// Sets the shared pages of the link `kind` of `document`, created with the token `token`
+    /// when it does not exist (an existing link keeps its token): the link as stored.
+    pub(crate) fn set_link(
+        &self,
+        document: &str,
+        kind: &str,
+        pages: &[String],
+        token: &str,
+    ) -> std::io::Result<Link> {
+        let pages_json = serde_json::to_string(pages).map_err(failed)?;
+        {
+            let conn = self.conn.lock().map_err(failed)?;
+            conn.execute(
+                "INSERT INTO links (document, kind, token, pages) VALUES (?1, ?2, ?3, ?4)
+                 ON CONFLICT (document, kind) DO UPDATE SET pages = excluded.pages",
+                params![document, kind, token, pages_json],
+            )
+            .map_err(failed)?;
+        }
+        self.links(document)?
+            .into_iter()
+            .find(|l| l.kind == kind)
+            .ok_or_else(|| failed("the link was not stored"))
+    }
+
+    /// Gives the link `kind` of `document` the new token `token`, its pages kept (change
+    /// `guest-links`, design D6): the link as stored, `None` when the document has no such link.
+    pub(crate) fn new_token(
+        &self,
+        document: &str,
+        kind: &str,
+        token: &str,
+    ) -> std::io::Result<Option<Link>> {
+        let changed = {
+            let conn = self.conn.lock().map_err(failed)?;
+            conn.execute(
+                "UPDATE links SET token = ?3 WHERE document = ?1 AND kind = ?2",
+                params![document, kind, token],
+            )
+            .map_err(failed)?
+        };
+        if changed == 0 {
+            return Ok(None);
+        }
+        Ok(self.links(document)?.into_iter().find(|l| l.kind == kind))
     }
 
     /// Ends the session of the token hash `token_hash` (design D4).
