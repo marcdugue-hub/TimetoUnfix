@@ -4,6 +4,7 @@ import {
 	ADA,
 	addOwner,
 	NEWCOMERS,
+	OUTSIDE,
 	openShare,
 	ownerRows,
 	ownersSection,
@@ -53,6 +54,19 @@ test.describe('The Share dialog lists the owners', () => {
 		const other = await signedInOn(browser, server, board, bea)
 		await expect(other.page.getByTestId('board')).toBeVisible()
 		await other.page.context().close()
+		await page.context().close()
+	})
+
+	test('An address outside the whitelist is explained', async ({ browser }) => {
+		const board = uniqueBoard('owners outside')
+		const { page } = await signedInOn(browser, server, board, ADA)
+		await openShare(page)
+		await expect(ownerRows(page)).toHaveText(['Ada (you)'])
+		await addOwner(page, OUTSIDE)
+		await expect(
+			ownersSection(page).getByText('This address is not on the list of owners of this server.'),
+		).toBeVisible()
+		await expect(ownerRows(page)).toHaveText(['Ada (you)'])
 		await page.context().close()
 	})
 })
