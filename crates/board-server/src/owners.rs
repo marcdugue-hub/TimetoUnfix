@@ -96,3 +96,30 @@ pub(crate) async fn add(
     crate::log::info("owner-added", json!({ "board": name }));
     list(&hub, &name, caller).await
 }
+
+/// `DELETE /board/{name}/owners/{id}` (design D2): removes the owner `id` from the list.
+pub(crate) async fn remove(
+    State(hub): State<Arc<Hub>>,
+    Path((name, id)): Path<(String, String)>,
+    headers: HeaderMap,
+) -> Response {
+    let Some(caller) = owner_request(&hub, &headers, &name, true).await else {
+        return forbidden();
+    };
+    let Ok(id) = id.parse::<i64>() else {
+        return answer(StatusCode::NOT_FOUND, json!({ "code": "no-owner" }));
+    };
+    let store = Arc::clone(&hub.store);
+    let key = name.clone();
+    match tokio::task::spawn_blocking(move || store.remove_owner(&key, caller, id)).await {
+        Ok(Ok(Ok(()))) => {}
+        Ok(Ok(Err("forbidden"))) => return forbidden(),
+        Ok(Ok(Err("no-owner"))) => {
+            return answer(StatusCode::NOT_FOUND, json!({ "code": "no-owner" }));
+        }
+        Ok(Ok(Err(code))) => return answer(StatusCode::BAD_REQUEST, json!({ "code": code })),
+        _ => return unavailable(),
+    }
+    crate::log::info("owner-removed", json!({ "board": name }));
+    list(&hub, &name, caller).await
+}

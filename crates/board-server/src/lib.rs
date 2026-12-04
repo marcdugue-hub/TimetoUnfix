@@ -123,6 +123,10 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
             axum::routing::post(links::regenerate),
         )
         .route("/board/{name}/owners", get(owners::read).post(owners::add))
+        .route(
+            "/board/{name}/owners/{id}",
+            axum::routing::delete(owners::remove),
+        )
         .route("/auth/session", get(session::info))
         .route("/auth/name", axum::routing::post(session::rename))
         .route("/auth/sign-out", axum::routing::post(session::sign_out))

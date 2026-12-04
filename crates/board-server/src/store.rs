@@ -463,6 +463,45 @@ impl Store {
         Ok(true)
     }
 
+    /// Removes the account `id` from the list of `document` (change `co-owners`, design D2): the
+    /// checks and the delete in one transaction. `forbidden` when `caller` is not in the list,
+    /// `no-owner` when `id` is not, `last-owner` when it is the only owner.
+    pub(crate) fn remove_owner(
+        &self,
+        document: &str,
+        caller: i64,
+        id: i64,
+    ) -> std::io::Result<Result<(), &'static str>> {
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        let listed: Vec<i64> = {
+            let mut statement = tx
+                .prepare("SELECT owner_id FROM document_owners WHERE document = ?1")
+                .map_err(failed)?;
+            statement
+                .query_map(params![document], |row| row.get(0))
+                .map_err(failed)?
+                .collect::<Result<_, _>>()
+                .map_err(failed)?
+        };
+        if !listed.contains(&caller) {
+            return Ok(Err("forbidden"));
+        }
+        if !listed.contains(&id) {
+            return Ok(Err("no-owner"));
+        }
+        if listed.len() == 1 {
+            return Ok(Err("last-owner"));
+        }
+        tx.execute(
+            "DELETE FROM document_owners WHERE document = ?1 AND owner_id = ?2",
+            params![document, id],
+        )
+        .map_err(failed)?;
+        tx.commit().map_err(failed)?;
+        Ok(Ok(()))
+    }
+
     /// The links of `document` (at most two, design D1).
     pub(crate) fn links(&self, document: &str) -> std::io::Result<Vec<Link>> {
         let conn = self.conn.lock().map_err(failed)?;
