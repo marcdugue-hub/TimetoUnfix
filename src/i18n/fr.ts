@@ -521,6 +521,7 @@ export const fr: Record<Key, string> = {
 	'documents.delete': 'Delete',
 	'documents.deleteConfirm': 'Move this board to the trash?',
 	'documents.trash': 'Trash',
+	'documents.inTrash': 'This board is in the trash. Restore it from My boards.',
 	'documents.restore': 'Restore',
 	'documents.forever': 'Delete forever',
 	'documents.foreverConfirm': 'Delete this board forever? This cannot be undone.',

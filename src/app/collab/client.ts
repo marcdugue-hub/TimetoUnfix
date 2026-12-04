@@ -98,11 +98,12 @@ export function onlineAddress(
  */
 export type OnlineState = 'connecting' | 'joined' | 'reconnecting' | OwnerRefusal | LinkRefusal
 
-/** The refusals of an owner join, which end the connection without reconnecting. */
-export type OwnerRefusal = 'sign-in-required' | 'not-owner'
+/** The refusals of an owner join, which end the connection without reconnecting; `in-trash` is
+ * a board put in the trash (change `documents-page`, design D6). */
+export type OwnerRefusal = 'sign-in-required' | 'not-owner' | 'in-trash'
 
 function isOwnerRefusal(code: string): code is OwnerRefusal {
-	return code === 'sign-in-required' || code === 'not-owner'
+	return code === 'sign-in-required' || code === 'not-owner' || code === 'in-trash'
 }
 
 /**
