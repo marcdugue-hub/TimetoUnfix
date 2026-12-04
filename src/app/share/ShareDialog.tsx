@@ -25,6 +25,12 @@ export interface ShareDialogProps {
 	currentPage: string
 	/** Reads the links of the board (`null` when the server refused). */
 	read: () => Promise<SharedLinks | null>
+	/** Sets the pages of the link `kind`, made when needed: the link, or `null`. */
+	set: (kind: ShareKind, pages: string[]) => Promise<SharedLink | null>
+	/** Puts `text` on the clipboard: true when it did. */
+	copy: (text: string) => Promise<boolean>
+	/** The address a link of kind `kind` and token `token` opens. */
+	address: (kind: ShareKind, token: string) => string
 	/** Called from the dialog's own `close` event, whichever way it was closed. */
 	onClose: () => void
 }
@@ -41,12 +47,24 @@ const KINDS: readonly { kind: ShareKind; label: Key }[] = [
  * that the documents page (#249) mounts it as it is. Nothing here reaches the board, the document
  * or the history.
  */
-export function ShareDialog({ open, t, pages, currentPage, read, onClose }: ShareDialogProps) {
+export function ShareDialog({
+	open,
+	t,
+	pages,
+	currentPage,
+	read,
+	set,
+	copy,
+	address,
+	onClose,
+}: ShareDialogProps) {
 	const dialog = useRef<HTMLDialogElement>(null)
 	const [kind, setKind] = useState<ShareKind>('guest')
 	const [links, setLinks] = useState<SharedLinks | null>(null)
 	// The pages ticked for a link not made yet: the current page when the dialog opens.
 	const [draft, setDraft] = useState<string[]>([])
+	// "Link copied" after a copy of the link of the kind shown.
+	const [copied, setCopied] = useState(false)
 
 	useLayoutEffect(() => {
 		const element = dialog.current
@@ -54,6 +72,7 @@ export function ShareDialog({ open, t, pages, currentPage, read, onClose }: Shar
 		if (open && !element.open) {
 			setKind('guest')
 			setLinks(null)
+			setCopied(false)
 			setDraft(currentPage ? [currentPage] : [])
 			element.showModal()
 		} else if (!open && element.open) {
@@ -82,6 +101,36 @@ export function ShareDialog({ open, t, pages, currentPage, read, onClose }: Shar
 
 	const link = links?.[kind] ?? null
 	const ticked = link ? link.pages : draft
+	const keep = (kindOf: ShareKind, made: SharedLink | null) => {
+		if (made) setLinks((old) => ({ guest: null, reader: null, ...old, [kindOf]: made }))
+		return made
+	}
+
+	/** Ticking a page sets the pages of an existing link at once; before, it changes the draft. */
+	const toggle = (id: string) => {
+		const next = ticked.includes(id)
+			? ticked.filter((p) => p !== id)
+			: pages.map((p) => p.id).filter((p) => p === id || ticked.includes(p))
+		if (!link) {
+			setDraft(next)
+			return
+		}
+		// A link always shares a page: its last checkbox is disabled.
+		if (next.length === 0) return
+		// The checkbox follows at once; a refused change gives the link back as it was.
+		const kindOf = kind
+		const before = link
+		keep(kindOf, { ...link, pages: next })
+		void set(kindOf, next).then((made) => keep(kindOf, made ?? before))
+	}
+
+	/** Copy link: the link made when it does not exist, its address on the clipboard. */
+	const copyLink = async () => {
+		const kindOf = kind
+		const made = link ?? keep(kindOf, await set(kindOf, draft))
+		if (!made) return
+		setCopied(await copy(address(kindOf, made.token)))
+	}
 
 	return (
 		<dialog
@@ -110,7 +159,10 @@ export function ShareDialog({ open, t, pages, currentPage, read, onClose }: Shar
 								type="radio"
 								name="share-kind"
 								checked={kind === choice.kind}
-								onChange={() => setKind(choice.kind)}
+								onChange={() => {
+									setKind(choice.kind)
+									setCopied(false)
+								}}
 							/>
 							{t(choice.label)}
 						</label>
@@ -120,18 +172,33 @@ export function ShareDialog({ open, t, pages, currentPage, read, onClose }: Shar
 					<legend>{t('share.pages')}</legend>
 					{pages.map((page) => (
 						<label key={page.id} className="share-choice">
-							<input type="checkbox" checked={ticked.includes(page.id)} readOnly />
+							<input
+								type="checkbox"
+								checked={ticked.includes(page.id)}
+								disabled={link !== null && ticked.length === 1 && ticked.includes(page.id)}
+								onChange={() => toggle(page.id)}
+							/>
 							{page.name}
 						</label>
 					))}
 				</fieldset>
 				<div className="share-actions">
-					<button type="button" className="share-button">
+					<button
+						type="button"
+						className="share-button"
+						disabled={!link && draft.length === 0}
+						onClick={() => void copyLink()}
+					>
 						{t('share.copy')}
 					</button>
 					<button type="button" className="share-button">
 						{t('share.new')}
 					</button>
+					{copied && (
+						<span role="status" className="share-status">
+							{t('share.copied')}
+						</span>
+					)}
 				</div>
 			</div>
 		</dialog>

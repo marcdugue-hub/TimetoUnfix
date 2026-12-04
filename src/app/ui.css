@@ -363,6 +363,10 @@
 	cursor: pointer;
 }
 
+.share-status {
+	color: #1b5e20;
+}
+
 .share-button:disabled {
 	color: #8a8a8a;
 	cursor: default;

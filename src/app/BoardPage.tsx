@@ -60,7 +60,7 @@ import {
 } from './collab/auth'
 import { isLinkRefusal, OnlineClient, type OnlineState, onlineAddress } from './collab/client'
 import { rememberedName, rememberName } from './collab/guestName'
-import { readLinks } from './collab/links'
+import { type LinkKind, readLinks, setLink } from './collab/links'
 import { ReconnectBanner } from './collab/ReconnectBanner'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
 import { ExportDialog, type ExportInfo } from './export/ExportDialog'
@@ -756,6 +756,19 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				: readLinks((input, init) => fetch(input, init), csrf, boardName(window.location.search)),
 		[csrf],
 	)
+	const setShared = useCallback(
+		(kind: LinkKind, shared: string[]) =>
+			csrf === undefined
+				? Promise.resolve(null)
+				: setLink(
+						(input, init) => fetch(input, init),
+						csrf,
+						boardName(window.location.search),
+						kind,
+						shared,
+					),
+		[csrf],
+	)
 	const canShare = online === 'joined' && ownerJoined && csrf !== undefined
 	const openShare = useCallback(() => {
 		setCardsOpen(false)
@@ -1149,6 +1162,11 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					pages={pages}
 					currentPage={currentPage}
 					read={readShared}
+					set={setShared}
+					copy={copyText}
+					address={(kind, token) =>
+						`${window.location.origin}/?board=${encodeURIComponent(boardName(window.location.search))}&${kind}=${token}`
+					}
 					onClose={closeShare}
 				/>
 			)}
@@ -1254,6 +1272,14 @@ function boardName(search: string): string {
 	if (!/^wss?:\/\//.test(board)) return board
 	const last = board.split('?')[0]?.split('/').filter(Boolean).at(-1) ?? ''
 	return decodeURIComponent(last)
+}
+
+/** Puts `text` on the clipboard of the browser: true when it did (change `guest-links`). */
+function copyText(text: string): Promise<boolean> {
+	return navigator.clipboard.writeText(text).then(
+		() => true,
+		() => false,
+	)
 }
 
 /** The storage of the browser, or `null` where it is blocked (change `guest-links`). */

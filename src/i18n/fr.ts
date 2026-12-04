@@ -488,6 +488,7 @@ export const fr: Record<Key, string> = {
 	'share.pages': 'Pages partagées',
 	'share.copy': 'Copier le lien',
 	'share.new': 'Nouveau lien',
+	'share.copied': 'Lien copié',
 	'share.joinTitle': 'Rejoindre le tableau',
 	'share.yourName': 'Votre nom',
 	'share.join': 'Rejoindre',

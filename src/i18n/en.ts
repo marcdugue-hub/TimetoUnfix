@@ -484,6 +484,7 @@ export const en = {
 	'share.pages': 'Pages shared',
 	'share.copy': 'Copy link',
 	'share.new': 'New link',
+	'share.copied': 'Link copied',
 	'share.joinTitle': 'Join the board',
 	'share.yourName': 'Your name',
 	'share.join': 'Join',
