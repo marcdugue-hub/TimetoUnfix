@@ -18,7 +18,9 @@ import {
 	section,
 	titles,
 } from './helpers/documents'
-import { ADA, type TestOwner } from './helpers/owners'
+import { lastCopy, recordCopies, shareDialog } from './helpers/links'
+import { ADA, ownersSection, type TestOwner } from './helpers/owners'
+import { createPage, pageAt, pageNames, renamePage } from './helpers/pages'
 import { uniqueBoard } from './helpers/participants'
 import { propertiesButton, propertiesTitle } from './helpers/properties'
 
@@ -252,6 +254,29 @@ test.describe('The owner searches its boards by title', () => {
 		await expect
 			.poll(async () => (await titles(page, 'My boards').allTextContents()).sort())
 			.toEqual(['Plan', 'Planning crew'])
+		await page.context().close()
+	})
+})
+
+test.describe('Each board of the documents page has a Share button', () => {
+	test('The Share button of a board opens its Share dialog', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(14))
+		await recordCopies(page.context())
+		const name = await boardTitled(page, 'Plan')
+		await page.goto(boardPage(server, name))
+		await page.waitForFunction(() => window.__e2e?.ready === true)
+		await renamePage(page, await pageAt(page, 0), 'Today')
+		await createPage(page, 'Target')
+		await expect.poll(() => pageNames(page)).toEqual(['Today', 'Target'])
+		await page.goto(documentsPage(server))
+		await row(page, 'My boards', 'Plan').getByRole('button', { name: 'Share' }).click()
+		const dialog = shareDialog(page)
+		await expect(dialog).toBeVisible()
+		await expect(dialog.getByRole('checkbox', { name: 'Today' })).toBeChecked()
+		await expect(dialog.getByRole('checkbox', { name: 'Target' })).not.toBeChecked()
+		await expect(ownersSection(page)).toBeVisible()
+		await dialog.getByRole('button', { name: 'Copy link' }).click()
+		await expect.poll(() => lastCopy(page)).toMatch(/\?board=.*&guest=/)
 		await page.context().close()
 	})
 })
