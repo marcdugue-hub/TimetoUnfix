@@ -1,7 +1,18 @@
 import { expect, test } from '@playwright/test'
 import { createShape, dragShapeBy, make, pressEscape } from './helpers'
 import { type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
-import { joinAs, linkAddress, makeLink, nameField, OWNER, openLink, ownerOn } from './helpers/links'
+import {
+	joinAs,
+	linkAddress,
+	makeLink,
+	nameField,
+	OWNER,
+	openLink,
+	ownerOn,
+	shareButton,
+	shareDialog,
+} from './helpers/links'
+import { createPage, currentPage, pageAt, pageNames, renamePage } from './helpers/pages'
 import { placesOf, uniqueBoard } from './helpers/participants'
 
 /**
@@ -136,5 +147,60 @@ test.describe("A reader's board is read-only", () => {
 		await expect.poll(() => placesOf(page)).toEqual(placed)
 		await page.context().close()
 		await owner.context().close()
+	})
+})
+
+/**
+ * A signed-in owner on a new board of the pages named `names` (the first one the page of a new
+ * board, renamed), showing the last one: the page and the board.
+ */
+async function boardOfPages(
+	browser: import('@playwright/test').Browser,
+	title: string,
+	names: string[],
+	locale = 'en-US',
+) {
+	const board = uniqueBoard(title)
+	const { page, frames } = await ownerOn(browser, server, board, locale)
+	await renamePage(page, await pageAt(page, 0), names[0] as string)
+	for (const name of names.slice(1)) await createPage(page, name)
+	await expect.poll(() => pageNames(page)).toEqual(names)
+	return { owner: page, board, frames }
+}
+
+test.describe('The Share button opens the Share dialog', () => {
+	test('The owner opens the Share dialog', async ({ browser }) => {
+		const { owner } = await boardOfPages(browser, 'open share', ['Today', 'Target'])
+		expect(await currentPage(owner)).toBe(await pageAt(owner, 1))
+		await shareButton(owner).click()
+		const dialog = shareDialog(owner)
+		await expect(dialog).toBeVisible()
+		await expect(dialog.getByRole('radio', { name: 'Guest (can edit)' })).toBeChecked()
+		await expect(dialog.getByRole('radio', { name: 'Reader (view only)' })).not.toBeChecked()
+		await expect(dialog.getByRole('checkbox', { name: 'Today' })).not.toBeChecked()
+		await expect(dialog.getByRole('checkbox', { name: 'Target' })).toBeChecked()
+		await expect(dialog.getByRole('button', { name: 'Copy link' })).toBeVisible()
+		await expect(dialog.getByRole('button', { name: 'New link' })).toBeVisible()
+		await owner.context().close()
+	})
+
+	test('A guest sees no Share button', async ({ browser }) => {
+		const { owner, board, id } = await boardWithPostIt(browser, 'guest no share')
+		await expect(shareButton(owner)).toBeVisible()
+		const token = await makeLink(owner, board, 'guest')
+		const { page } = await openLink(browser, linkAddress(server, board, 'guest', token))
+		await joinAs(page, 'Ada')
+		await expect.poll(async () => (await placesOf(page)).map((s) => s.id)).toEqual([id])
+		await expect(page.getByRole('button', { name: 'Export' })).toBeVisible()
+		await expect(shareButton(page)).toHaveCount(0)
+		await page.context().close()
+		await owner.context().close()
+	})
+
+	test('A local document has no Share button', async ({ page }) => {
+		await page.goto('/?e2e=1')
+		await page.waitForFunction(() => window.__e2e?.ready === true)
+		await expect(page.getByRole('button', { name: 'Export' })).toBeVisible()
+		await expect(shareButton(page)).toHaveCount(0)
 	})
 })
