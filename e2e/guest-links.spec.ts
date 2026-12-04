@@ -281,3 +281,28 @@ test.describe('Copy link puts the link on the clipboard', () => {
 		await owner.context().close()
 	})
 })
+
+test.describe('New link stops the old one', () => {
+	test("A new link ends the board of the old link's guests", async ({ browser }) => {
+		const { owner, board, id } = await boardWithPostIt(browser, 'new link')
+		const old = await makeLink(owner, board, 'guest')
+		const { page } = await openLink(browser, linkAddress(server, board, 'guest', old))
+		await joinAs(page, 'Ada')
+		await expect.poll(async () => (await placesOf(page)).map((s) => s.id)).toEqual([id])
+		await shareButton(owner).click()
+		const dialog = shareDialog(owner)
+		await expect(dialog.getByRole('radio', { name: 'Guest (can edit)' })).toBeChecked()
+		await dialog.getByRole('button', { name: 'New link' }).click()
+		await expect(
+			dialog.getByText('The current link will stop working. Make a new link?'),
+		).toBeVisible()
+		await dialog.getByRole('button', { name: 'Confirm' }).click()
+		await expect.poll(() => lastCopy(owner)).toMatch(/&guest=[A-Za-z0-9_-]{43}$/)
+		const copied = (await lastCopy(owner)) ?? ''
+		expect(copied.split('&guest=').at(-1)).not.toBe(old)
+		await expect(page.getByText(LINK_GONE)).toBeVisible()
+		await expect(page.getByTestId('board')).toBeHidden()
+		await page.context().close()
+		await owner.context().close()
+	})
+})
