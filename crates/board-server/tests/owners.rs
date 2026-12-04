@@ -373,3 +373,57 @@ async fn an_owner_removes_an_owner_a_removed_owner_is_closed() {
         "forbidden",
     );
 }
+
+/// Every owner has the same rights › A co-owner manages the links
+#[tokio::test]
+async fn every_owner_has_the_same_rights_a_co_owner_manages_the_links() {
+    let (_fake, _config, a, b, _socket) = a_and_b(&[A, B]).await;
+    let set = b.set_link("a", "guest", &["page-0"]).await;
+    assert_eq!(set.status, 200, "{}", String::from_utf8_lossy(&set.body));
+    let renewed = b.new_link("a", "guest").await;
+    assert_eq!(
+        renewed.status,
+        200,
+        "{}",
+        String::from_utf8_lossy(&renewed.body)
+    );
+    let token = renewed.json()["token"].clone();
+    assert_ne!(token, set.json()["token"], "a new token");
+    let read = a.read_links("a").await;
+    assert_eq!(read.status, 200);
+    assert_eq!(read.json()["guest"]["token"], token);
+}
+
+/// A server signed in through `fake` whose whitelist is `entries` (address, quota in bytes,
+/// admin), with `extra` configuration lines: the configuration.
+fn with_quotas(
+    fake: &board_oidc_fake::FakeProvider,
+    entries: &[(&str, u64, bool)],
+    extra: &str,
+) -> board_server::Config {
+    let mut text = signed_in_text(fake, &[], extra);
+    for (email, quota, admin) in entries {
+        text.push_str(&format!(
+            "[[owners]]\nemail = {email:?}\nquota_bytes = {quota}\nadmin = {admin}\n"
+        ));
+    }
+    board_server::Config::parse(&text).expect("a whitelist with quotas")
+}
+
+/// Every owner has the same rights › A co-owner's image counts against the creator
+#[tokio::test]
+async fn every_owner_has_the_same_rights_a_co_owners_image_counts_against_the_creator() {
+    let fake = board_oidc_fake::start().await.expect("the fake provider");
+    let config = with_quotas(&fake, &[(A, 1_000, true), (B, 10_000_000, false)], "");
+    let addr = start(config.clone()).await;
+    let a = Owner::sign_in(addr, &fake, &config, A).await;
+    let (_a, _) = a.join("a").await;
+    assert_eq!(a.add_owner("a", B).await.status, 200);
+    let b = Owner::sign_in(addr, &fake, &config, B).await;
+    let (_b, welcome) = b.join("a").await;
+    assert_refused(
+        &upload(addr, "a", Some(&key_of(&welcome)), &png_of_size(5_000, 1)).await,
+        507,
+        "quota-exceeded",
+    );
+}
