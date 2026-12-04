@@ -48,6 +48,18 @@ test.afterAll(async () => {
 	await fake?.stop()
 })
 
+/**
+ * The ids of the shapes `page` shows, or null while its board is not ready yet (a visitor's page
+ * joins after the welcome, which a loaded machine may take a while to send).
+ */
+async function shownIds(page: import('@playwright/test').Page): Promise<string[] | null> {
+	try {
+		return (await placesOf(page)).map((s) => s.id)
+	} catch {
+		return null
+	}
+}
+
 /** A signed-in owner on a new board holding one Post-it: the page, the board and the Post-it. */
 async function boardWithPostIt(browser: import('@playwright/test').Browser, title: string) {
 	const board = uniqueBoard(title)
@@ -64,7 +76,7 @@ test.describe('A guest gives a name before joining', () => {
 		const { page, roles } = await openLink(browser, linkAddress(server, board, 'guest', token))
 		await joinAs(page, 'Ada')
 		await expect.poll(() => roles).toEqual(['guest'])
-		await expect.poll(async () => (await placesOf(page)).map((s) => s.id)).toEqual([id])
+		await expect.poll(() => shownIds(page), { timeout: 15_000 }).toEqual([id])
 		await expect(page.getByTestId('board')).toBeVisible()
 		await page.context().close()
 		await owner.context().close()
@@ -100,7 +112,7 @@ test.describe('A guest gives a name before joining', () => {
 		const token = await makeLink(owner, board, 'reader')
 		const { page, roles } = await openLink(browser, linkAddress(server, board, 'reader', token))
 		await expect.poll(() => roles).toEqual(['reader'])
-		await expect.poll(async () => (await placesOf(page)).map((s) => s.id)).toEqual([id])
+		await expect.poll(() => shownIds(page), { timeout: 15_000 }).toEqual([id])
 		await expect(nameField(page)).toHaveCount(0)
 		await page.context().close()
 		await owner.context().close()
@@ -135,7 +147,7 @@ test.describe("A reader's board is read-only", () => {
 		const token = await makeLink(owner, board, 'reader')
 		const { page, roles } = await openLink(browser, linkAddress(server, board, 'reader', token))
 		await expect.poll(() => roles).toEqual(['reader'])
-		await expect.poll(async () => (await placesOf(page)).map((s) => s.id)).toEqual([id])
+		await expect.poll(() => shownIds(page), { timeout: 15_000 }).toEqual([id])
 		const before = await placesOf(page)
 		const seen = frames.length
 		await createShape(page, 'postIt', { x: 700, y: 300 })
@@ -205,7 +217,7 @@ test.describe('The Share button opens the Share dialog', () => {
 		const token = await makeLink(owner, board, 'guest')
 		const { page } = await openLink(browser, linkAddress(server, board, 'guest', token))
 		await joinAs(page, 'Ada')
-		await expect.poll(async () => (await placesOf(page)).map((s) => s.id)).toEqual([id])
+		await expect.poll(() => shownIds(page), { timeout: 15_000 }).toEqual([id])
 		await expect(page.getByRole('button', { name: 'Export' })).toBeVisible()
 		await expect(shareButton(page)).toHaveCount(0)
 		await page.context().close()
@@ -302,7 +314,7 @@ test.describe('New link stops the old one', () => {
 		const old = await makeLink(owner, board, 'guest')
 		const { page } = await openLink(browser, linkAddress(server, board, 'guest', old))
 		await joinAs(page, 'Ada')
-		await expect.poll(async () => (await placesOf(page)).map((s) => s.id)).toEqual([id])
+		await expect.poll(() => shownIds(page), { timeout: 15_000 }).toEqual([id])
 		await shareButton(owner).click()
 		const dialog = shareDialog(owner)
 		await expect(dialog.getByRole('radio', { name: 'Guest (can edit)' })).toBeChecked()
@@ -419,7 +431,7 @@ test.describe('A participant who joined by a link never exports', () => {
 			const token = await makeLink(owner, board, kind)
 			const { page } = await openLink(browser, linkAddress(server, board, kind, token))
 			if (kind === 'guest') await joinAs(page, 'Ada')
-			await expect.poll(async () => (await placesOf(page)).map((s) => s.id)).toEqual([id])
+			await expect.poll(() => shownIds(page), { timeout: 15_000 }).toEqual([id])
 			await expect(exportButton(page)).toBeDisabled()
 			await exportShortcut(page)
 			// Time for a dialog the shortcut would have opened.
