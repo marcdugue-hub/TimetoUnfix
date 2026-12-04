@@ -1,0 +1,58 @@
+import { expect, test } from '@playwright/test'
+import { type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
+import {
+	ADA,
+	addOwner,
+	NEWCOMERS,
+	openShare,
+	ownerRows,
+	ownersSection,
+	signedInOn,
+} from './helpers/owners'
+import { uniqueBoard } from './helpers/participants'
+
+/**
+ * The owners of a board (change `co-owners`, spec `sharing`): the fake provider and a server of
+ * their own for each worker, the page served by it, no address trusted; every owner in a browser
+ * of its own.
+ */
+let fake: Fake
+let server: SignedInServer
+
+test.beforeAll(async () => {
+	fake = await startFake()
+	server = await startSignedIn(fake, [ADA.email, ...NEWCOMERS])
+})
+
+test.afterAll(async () => {
+	await server?.stop()
+	await fake?.stop()
+})
+
+test.describe('The Share dialog lists the owners', () => {
+	test('The owner sees the owners of its board', async ({ browser }) => {
+		const board = uniqueBoard('owners list')
+		const { page } = await signedInOn(browser, server, board, ADA)
+		await openShare(page)
+		await expect(ownersSection(page)).toBeVisible()
+		await expect(ownerRows(page)).toHaveText(['Ada (you)'])
+		await expect(ownersSection(page).getByRole('button', { name: 'Remove Ada' })).toBeDisabled()
+		await page.context().close()
+	})
+
+	test('An owner adds a co-owner from the Share dialog', async ({ browser }) => {
+		const board = uniqueBoard('owners add')
+		const bea = { email: NEWCOMERS[0] ?? '', name: 'Bea' }
+		const { page } = await signedInOn(browser, server, board, ADA)
+		await openShare(page)
+		await addOwner(page, bea.email)
+		await expect(ownerRows(page)).toHaveText(['Ada (you)', 'Not signed in yet'])
+		await expect(
+			ownersSection(page).getByRole('textbox', { name: "Owner's e-mail address" }),
+		).toHaveValue('')
+		const other = await signedInOn(browser, server, board, bea)
+		await expect(other.page.getByTestId('board')).toBeVisible()
+		await other.page.context().close()
+		await page.context().close()
+	})
+})
