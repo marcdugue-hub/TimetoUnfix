@@ -107,8 +107,11 @@ test.describe("The documents page lists the owner's boards and the boards shared
 
 	test('A board without a title is named Untitled board', async ({ browser }) => {
 		const page = await onDocuments(browser, server, owner(3))
+		const roles = welcomeRoles(page)
 		await page.goto(boardPage(server, uniqueBoard('fresh')))
 		await expect(page.getByTestId('board')).toBeVisible()
+		// The board is drawn before its welcome: leave only once the server made A its owner.
+		await expect.poll(() => roles).toEqual(['owner'])
 		await page.goto(documentsPage(server))
 		await expect(titles(page, 'My boards')).toHaveText(['Untitled board'])
 		await page.context().close()
