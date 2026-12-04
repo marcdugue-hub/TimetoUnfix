@@ -148,6 +148,18 @@ impl Store {
             )
             .map_err(failed)?;
         }
+        // Schema version 5 (change `documents-page`, design D1): the title of each document, read
+        // by the list without decoding the document, and the time it was put in the trash.
+        if version < 5 {
+            conn.execute_batch(
+                "BEGIN;
+                 ALTER TABLE documents ADD COLUMN title TEXT NOT NULL DEFAULT '';
+                 ALTER TABLE documents ADD COLUMN deleted INTEGER;
+                 PRAGMA user_version=5;
+                 COMMIT;",
+            )
+            .map_err(failed)?;
+        }
         let salt: Vec<u8> = conn
             .query_row(
                 "SELECT value FROM meta WHERE key = 'email_salt'",
@@ -650,22 +662,25 @@ impl Store {
     /// The stored document `name`, if any.
     pub(crate) fn load(&self, name: &str) -> std::io::Result<Option<Stored>> {
         let conn = self.conn.lock().map_err(failed)?;
-        let row: Option<(i64, String, Vec<u8>)> = conn
+        let row: Option<(i64, String, Vec<u8>, String)> = conn
             .query_row(
-                "SELECT seq, seeds, content FROM documents WHERE name = ?1",
+                "SELECT seq, seeds, content, title FROM documents WHERE name = ?1",
                 params![name],
-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
             )
             .optional()
             .map_err(failed)?;
-        let Some((seq, seeds, content)) = row else {
+        let Some((seq, seeds, content, title)) = row else {
             return Ok(None);
         };
         let text = zstd::decode_all(content.as_slice())?;
+        let mut doc: Document = serde_json::from_slice(&text).map_err(failed)?;
+        // The title lives in its column: the document JSON leaves it out (design D13).
+        doc.meta.title = (!title.is_empty()).then_some(title);
         Ok(Some(Stored {
             seq: u64::try_from(seq).unwrap_or_default(),
             seeds: serde_json::from_str(&seeds).map_err(failed)?,
-            doc: serde_json::from_slice(&text).map_err(failed)?,
+            doc,
         }))
     }
 
@@ -677,15 +692,16 @@ impl Store {
         let updated = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_millis() as i64);
+        let title = stored.doc.meta.title.clone().unwrap_or_default();
         let conn = self.conn.lock().map_err(failed)?;
         conn.execute(
-            "INSERT INTO documents (name, seq, seeds, content, updated)
-             VALUES (?1, ?2, ?3, ?4, ?5)
+            "INSERT INTO documents (name, seq, seeds, content, updated, title)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
              ON CONFLICT(name) DO UPDATE SET
                seq = excluded.seq, seeds = excluded.seeds,
-               content = excluded.content, updated = excluded.updated
+               content = excluded.content, updated = excluded.updated, title = excluded.title
              WHERE excluded.seq >= documents.seq",
-            params![name, stored.seq as i64, seeds, content, updated],
+            params![name, stored.seq as i64, seeds, content, updated, title],
         )
         .map_err(failed)?;
         // The creator of the document, first of its list, is the account its images count
@@ -707,6 +723,344 @@ impl Store {
             )
             .map_err(failed)?;
         }
+        Ok(())
+    }
+}
+
+/// A board of the documents page (change `documents-page`, design D2).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Listed {
+    pub(crate) name: String,
+    pub(crate) title: String,
+    /// The last change, in ms since the epoch.
+    pub(crate) updated: i64,
+    /// The time it was put in the trash, in ms since the epoch.
+    pub(crate) deleted: Option<i64>,
+}
+
+/// The boards of an owner (design D2): its own, the ones shared with it, and its trash, each the
+/// most recent first.
+#[derive(Debug, Default)]
+pub(crate) struct Boards {
+    pub(crate) mine: Vec<Listed>,
+    pub(crate) shared: Vec<Listed>,
+    pub(crate) trash: Vec<Listed>,
+}
+
+impl Store {
+    /// The boards of `caller` (design D2): rank 0 of a list is its own, another rank shared with
+    /// it; the boards stored before owner accounts are the admin's (`admin`, its address hash). A
+    /// board joined but not written yet is listed with the time of now. No document is decoded.
+    pub(crate) fn documents(&self, caller: i64, admin: Option<&[u8]>) -> std::io::Result<Boards> {
+        let conn = self.conn.lock().map_err(failed)?;
+        let now = now_millis();
+        let row = |row: &rusqlite::Row| -> rusqlite::Result<(Listed, i64)> {
+            Ok((
+                Listed {
+                    name: row.get(0)?,
+                    title: row.get(1)?,
+                    updated: row.get::<_, Option<i64>>(2)?.unwrap_or(now),
+                    deleted: row.get(3)?,
+                },
+                row.get(4)?,
+            ))
+        };
+        let mut rows: Vec<(Listed, i64)> = {
+            let mut statement = conn
+                .prepare(
+                    "SELECT o.document, COALESCE(d.title, ''), d.updated, d.deleted, o.rank
+                     FROM document_owners o LEFT JOIN documents d ON d.name = o.document
+                     WHERE o.owner_id = ?1",
+                )
+                .map_err(failed)?;
+            statement
+                .query_map(params![caller], row)
+                .map_err(failed)?
+                .collect::<Result<_, _>>()
+                .map_err(failed)?
+        };
+        let admin_id: Option<i64> = match admin {
+            Some(hash) => conn
+                .query_row(
+                    "SELECT id FROM owners WHERE email_hash = ?1",
+                    params![hash],
+                    |row| row.get(0),
+                )
+                .optional()
+                .map_err(failed)?,
+            None => None,
+        };
+        if admin_id == Some(caller) {
+            let mut statement = conn
+                .prepare(
+                    "SELECT d.name, d.title, d.updated, d.deleted, 0 FROM documents d
+                     WHERE d.owner = '' AND NOT EXISTS (
+                       SELECT 1 FROM document_owners o WHERE o.document = d.name)",
+                )
+                .map_err(failed)?;
+            let old: Vec<(Listed, i64)> = statement
+                .query_map([], row)
+                .map_err(failed)?
+                .collect::<Result<_, _>>()
+                .map_err(failed)?;
+            rows.extend(old);
+        }
+        let mut boards = Boards::default();
+        for (listed, rank) in rows {
+            if listed.deleted.is_some() {
+                boards.trash.push(listed);
+            } else if rank == 0 {
+                boards.mine.push(listed);
+            } else {
+                boards.shared.push(listed);
+            }
+        }
+        boards
+            .mine
+            .sort_by(|a, b| b.updated.cmp(&a.updated).then(a.name.cmp(&b.name)));
+        boards
+            .shared
+            .sort_by(|a, b| b.updated.cmp(&a.updated).then(a.name.cmp(&b.name)));
+        boards
+            .trash
+            .sort_by(|a, b| b.deleted.cmp(&a.deleted).then(a.name.cmp(&b.name)));
+        Ok(boards)
+    }
+}
+
+impl Store {
+    /// Stores the new board `name` holding `doc` at sequence 0 with the author seeds `seeds`,
+    /// whose only owner is `owner` (design D4, D5), in one transaction; false, storing nothing,
+    /// when a board of that name exists.
+    pub(crate) fn create_board(
+        &self,
+        name: &str,
+        owner: i64,
+        doc: &Document,
+        seeds: &[String],
+    ) -> std::io::Result<bool> {
+        let json = serde_json::to_vec(doc).map_err(failed)?;
+        let content = zstd::encode_all(json.as_slice(), 3)?;
+        let seeds = serde_json::to_string(seeds).map_err(failed)?;
+        let title = doc.meta.title.clone().unwrap_or_default();
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        let taken: bool = tx
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM documents WHERE name = ?1)
+                     OR EXISTS (SELECT 1 FROM document_owners WHERE document = ?1)",
+                params![name],
+                |row| row.get(0),
+            )
+            .map_err(failed)?;
+        if taken {
+            return Ok(false);
+        }
+        tx.execute(
+            "INSERT INTO documents (name, seq, seeds, content, updated, owner, title)
+             VALUES (?1, 0, ?2, ?3, ?4, ?5, ?6)",
+            params![name, seeds, content, now_millis(), owner.to_string(), title],
+        )
+        .map_err(failed)?;
+        tx.execute(
+            "INSERT INTO document_owners (document, owner_id, rank) VALUES (?1, ?2, 0)",
+            params![name, owner],
+        )
+        .map_err(failed)?;
+        tx.commit().map_err(failed)?;
+        Ok(true)
+    }
+}
+
+/// The images linked to a document whose account is `?1` (its creator, first of its owner list,
+/// else its stored owner; `''` is the admin's).
+const OWNED: &str = "SELECT dm.media FROM document_media dm
+     WHERE COALESCE(
+       (SELECT CAST(o.owner_id AS TEXT) FROM document_owners o
+        WHERE o.document = dm.document AND o.rank = 0),
+       (SELECT d.owner FROM documents d WHERE d.name = dm.document), '') = ?1";
+
+/// `quota-exceeded` when the images of `source` not yet counted against `caller` would take its
+/// usage beyond its quota (`quota_of` its address hash), read in `tx` (design D5).
+fn copy_fits(
+    tx: &rusqlite::Transaction,
+    source: &str,
+    caller: i64,
+    quota_of: impl Fn(&[u8]) -> u64,
+) -> std::io::Result<Result<(), &'static str>> {
+    let account = caller.to_string();
+    let hash: Vec<u8> = tx
+        .query_row(
+            "SELECT email_hash FROM owners WHERE id = ?1",
+            params![caller],
+            |row| row.get(0),
+        )
+        .map_err(failed)?;
+    let usage: i64 = tx
+        .query_row(
+            &format!("SELECT COALESCE(SUM(size), 0) FROM media WHERE id IN ({OWNED})"),
+            params![account],
+            |row| row.get(0),
+        )
+        .map_err(failed)?;
+    let added: i64 = tx
+        .query_row(
+            &format!(
+                "SELECT COALESCE(SUM(size), 0) FROM media WHERE id IN
+                   (SELECT media FROM document_media WHERE document = ?2)
+                 AND id NOT IN ({OWNED})"
+            ),
+            params![account, source],
+            |row| row.get(0),
+        )
+        .map_err(failed)?;
+    let after = u64::try_from(usage + added).unwrap_or_default();
+    Ok(if after > quota_of(&hash) {
+        Err("quota-exceeded")
+    } else {
+        Ok(())
+    })
+}
+
+impl Store {
+    /// Stores the copy `name` of `source` holding `doc` with the author seeds `seeds` (design D5):
+    /// sequence 0, `caller` alone in its list, the image links of `source`, no link; within the
+    /// quota of `caller` (`quota_of` its address hash), checked in the same transaction. False,
+    /// storing nothing, when a board of that name exists.
+    pub(crate) fn duplicate_board(
+        &self,
+        source: &str,
+        name: &str,
+        caller: i64,
+        doc: &Document,
+        seeds: &[String],
+        quota_of: impl Fn(&[u8]) -> u64,
+    ) -> std::io::Result<Result<bool, &'static str>> {
+        let json = serde_json::to_vec(doc).map_err(failed)?;
+        let content = zstd::encode_all(json.as_slice(), 3)?;
+        let seeds = serde_json::to_string(seeds).map_err(failed)?;
+        let title = doc.meta.title.clone().unwrap_or_default();
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        if let Err(code) = copy_fits(&tx, source, caller, quota_of)? {
+            return Ok(Err(code));
+        }
+        let taken: bool = tx
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM documents WHERE name = ?1)
+                     OR EXISTS (SELECT 1 FROM document_owners WHERE document = ?1)",
+                params![name],
+                |row| row.get(0),
+            )
+            .map_err(failed)?;
+        if taken {
+            return Ok(Ok(false));
+        }
+        tx.execute(
+            "INSERT INTO documents (name, seq, seeds, content, updated, owner, title)
+             VALUES (?1, 0, ?2, ?3, ?4, ?5, ?6)",
+            params![
+                name,
+                seeds,
+                content,
+                now_millis(),
+                caller.to_string(),
+                title
+            ],
+        )
+        .map_err(failed)?;
+        tx.execute(
+            "INSERT INTO document_owners (document, owner_id, rank) VALUES (?1, ?2, 0)",
+            params![name, caller],
+        )
+        .map_err(failed)?;
+        tx.execute(
+            "INSERT OR IGNORE INTO document_media (document, media)
+             SELECT ?1, media FROM document_media WHERE document = ?2",
+            params![name, source],
+        )
+        .map_err(failed)?;
+        tx.commit().map_err(failed)?;
+        Ok(Ok(true))
+    }
+}
+
+impl Store {
+    /// True when `document` is in the trash (design D6).
+    pub(crate) fn in_trash(&self, document: &str) -> std::io::Result<bool> {
+        let conn = self.conn.lock().map_err(failed)?;
+        conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM documents WHERE name = ?1 AND deleted IS NOT NULL)",
+            params![document],
+            |row| row.get(0),
+        )
+        .map_err(failed)
+    }
+
+    /// Takes `document` out of the trash (design D6); false when it is not in the trash.
+    pub(crate) fn restore(&self, document: &str) -> std::io::Result<bool> {
+        let conn = self.conn.lock().map_err(failed)?;
+        let changed = conn
+            .execute(
+                "UPDATE documents SET deleted = NULL WHERE name = ?1 AND deleted IS NOT NULL",
+                params![document],
+            )
+            .map_err(failed)?;
+        Ok(changed == 1)
+    }
+
+    /// Removes `document` for good (design D7): its rows of `documents`, `document_owners`,
+    /// `links` and `document_media`, in one transaction; nothing when it is no longer in the trash
+    /// (a Restore landed after the check of the caller).
+    pub(crate) fn remove_board(&self, document: &str) -> std::io::Result<()> {
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        let trashed = tx
+            .execute(
+                "DELETE FROM documents WHERE name = ?1 AND deleted IS NOT NULL",
+                params![document],
+            )
+            .map_err(failed)?;
+        if trashed == 0 {
+            return Ok(());
+        }
+        for table in [
+            "DELETE FROM document_owners WHERE document = ?1",
+            "DELETE FROM links WHERE document = ?1",
+            "DELETE FROM document_media WHERE document = ?1",
+        ] {
+            tx.execute(table, params![document]).map_err(failed)?;
+        }
+        tx.commit().map_err(failed)
+    }
+
+    /// The boards put in the trash before `before` (ms since the epoch, design D7).
+    pub(crate) fn trashed_before(&self, before: i64) -> std::io::Result<Vec<String>> {
+        let conn = self.conn.lock().map_err(failed)?;
+        let mut statement = conn
+            .prepare("SELECT name FROM documents WHERE deleted IS NOT NULL AND deleted < ?1")
+            .map_err(failed)?;
+        statement
+            .query_map(params![before], |row| row.get(0))
+            .map_err(failed)?
+            .collect::<Result<_, _>>()
+            .map_err(failed)
+    }
+
+    /// Puts `document` in the trash now (design D6); a board never written is stored empty first.
+    pub(crate) fn trash(&self, document: &str) -> std::io::Result<()> {
+        let empty = board_model::patch::fold(Document::default());
+        let json = serde_json::to_vec(&empty).map_err(failed)?;
+        let content = zstd::encode_all(json.as_slice(), 3)?;
+        let now = now_millis();
+        let conn = self.conn.lock().map_err(failed)?;
+        conn.execute(
+            "INSERT INTO documents (name, seq, seeds, content, updated, deleted)
+             VALUES (?1, 0, '[]', ?2, ?3, ?3)
+             ON CONFLICT(name) DO UPDATE SET deleted = excluded.deleted",
+            params![document, content, now],
+        )
+        .map_err(failed)?;
         Ok(())
     }
 }
@@ -952,4 +1306,36 @@ pub(crate) fn named_assets(doc: &Document) -> BTreeSet<String> {
         .chain(doc.pages.iter().flat_map(|p| p.shapes.iter()))
         .filter_map(|s| s.asset.clone())
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The trash keeps a board for a configured time › A board restored before its removal is kept
+    #[test]
+    fn the_trash_keeps_a_board_for_a_configured_time_a_board_restored_before_its_removal_is_kept() {
+        let dir = std::env::temp_dir().join(format!(
+            "ttufx-store-restored-{}-{}",
+            std::process::id(),
+            now_millis()
+        ));
+        std::fs::create_dir_all(&dir).expect("a data directory");
+        let store = Store::open(&dir).expect("a store");
+        let stored = Stored {
+            seq: 0,
+            seeds: Vec::new(),
+            doc: Document::default(),
+        };
+        store.save("a", &stored).expect("a saved");
+        store.trash("a").expect("a in the trash");
+        // A Restore lands between the check of the trash and the removal.
+        assert!(store.restore("a").expect("a restored"));
+        store.remove_board("a").expect("a removal");
+        assert!(
+            store.load("a").expect("a load").is_some(),
+            "a is still stored"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

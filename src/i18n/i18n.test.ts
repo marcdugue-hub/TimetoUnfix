@@ -1261,3 +1261,56 @@ describe('The owners section of the Share dialog is named in both languages', ()
 		expect(keys('en')).toEqual(Object.keys(words).sort())
 	})
 })
+
+describe('The documents page is named in both languages', () => {
+	/** The words of the documents page (change `documents-page`), English then French. */
+	const WORDS: Record<string, [string, string]> = {
+		'documents.banner': [
+			'This server has no backup policy. Remember to export your important boards locally.',
+			"Ce serveur ne fait pas l'objet d'une politique de sauvegarde. Pensez à exporter vos boards importants en local.",
+		],
+		'documents.mine': ['My boards', 'Mes tableaux'],
+		'documents.shared': ['Shared with me', 'Partagés avec moi'],
+		'documents.trash': ['Trash', 'Corbeille'],
+		'documents.search': ['Search boards', 'Rechercher un tableau'],
+		'documents.new': ['New board', 'Nouveau tableau'],
+		'documents.rename': ['Rename', 'Renommer'],
+		'documents.titleField': ['Board title', 'Titre du tableau'],
+		'documents.ok': ['OK', 'OK'],
+		'documents.duplicate': ['Duplicate', 'Dupliquer'],
+		'documents.share': ['Share', 'Partager'],
+		'documents.delete': ['Delete', 'Supprimer'],
+		'documents.deleteConfirm': [
+			'Move this board to the trash?',
+			'Mettre ce tableau à la corbeille ?',
+		],
+		'documents.restore': ['Restore', 'Restaurer'],
+		'documents.forever': ['Delete forever', 'Supprimer définitivement'],
+		'documents.foreverConfirm': [
+			'Delete this board forever? This cannot be undone.',
+			'Supprimer définitivement ce tableau ? Cette action est irréversible.',
+		],
+		'documents.untitled': ['Untitled board', 'Tableau sans titre'],
+		'documents.copyOf': ['Copy of {title}', 'Copie de {title}'],
+		'documents.inTrash': [
+			'This board is in the trash. Restore it from My boards.',
+			'Ce tableau est dans la corbeille. Restaurez-le depuis Mes tableaux.',
+		],
+		'account.myBoards': ['My boards', 'Mes tableaux'],
+	}
+
+	it('The documents words are in both dictionaries', () => {
+		const en = dictionaries.en as Record<string, string>
+		const fr = dictionaries.fr as Record<string, string>
+		for (const [key, [english, french]] of Object.entries(WORDS)) {
+			expect(en[key], key).toBe(english)
+			expect(fr[key], key).toBe(french)
+		}
+		const keys = Object.keys(en).filter((k) => k.startsWith('documents.'))
+		expect(keys.sort()).toEqual(
+			Object.keys(WORDS)
+				.filter((k) => k.startsWith('documents.'))
+				.sort(),
+		)
+	})
+})

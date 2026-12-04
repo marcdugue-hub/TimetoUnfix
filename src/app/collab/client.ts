@@ -98,11 +98,12 @@ export function onlineAddress(
  */
 export type OnlineState = 'connecting' | 'joined' | 'reconnecting' | OwnerRefusal | LinkRefusal
 
-/** The refusals of an owner join, which end the connection without reconnecting. */
-export type OwnerRefusal = 'sign-in-required' | 'not-owner'
+/** The refusals of an owner join, which end the connection without reconnecting; `in-trash` is
+ * a board put in the trash (change `documents-page`, design D6). */
+export type OwnerRefusal = 'sign-in-required' | 'not-owner' | 'in-trash'
 
 function isOwnerRefusal(code: string): code is OwnerRefusal {
-	return code === 'sign-in-required' || code === 'not-owner'
+	return code === 'sign-in-required' || code === 'not-owner' || code === 'in-trash'
 }
 
 /**
@@ -320,7 +321,25 @@ export class OnlineClient {
 			this.gateway.seed(message.document)
 			this.gateway.send({ type: 'setAuthorSeed', seed: message.seed, t: 0 }, false)
 			// The base version of the session is the server's (design D10).
-			const base: Patch = { v: 1, base: message.seq, ops: [] }
+			// It carries the board's title, outside the history (change `documents-page`, D13).
+			const base: Patch = {
+				v: 1,
+				base: message.seq,
+				ops:
+					message.title === undefined
+						? []
+						: [
+								{
+									op: 'properties',
+									properties: {
+										title: message.title,
+										author: undefined,
+										description: message.document.description,
+										language: message.document.language,
+									},
+								},
+							],
+			}
 			this.gateway.send({ type: 'remotePatch', patch: base, seq: message.seq, t: 0 }, false)
 			if (back) {
 				if (page !== null && this.gateway.pages().some((p) => p.id === page)) {

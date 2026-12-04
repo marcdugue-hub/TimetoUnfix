@@ -696,6 +696,11 @@ export class BoardGateway {
 			this.readLanguage()
 			this.publish()
 		}
+		// A title set from the documents page, or by another participant, reaches the dialog
+		// (change `documents-page`, design D13).
+		if (input.type === 'remotePatch' && input.patch.ops.some((op) => op.op === 'properties')) {
+			this.readProperties()
+		}
 		if (timed) {
 			this.perfHandles.push(t1 - t0)
 			this.perfDraws.push(performance.now() - t1)

@@ -1,0 +1,248 @@
+import { useCallback, useEffect, useState } from 'react'
+import { type Key, translate } from '../../i18n'
+import { screenLanguage } from '../account/language'
+import { SignInScreen } from '../account/SignInScreen'
+import type { SessionInfo } from '../collab/auth'
+import type { BoardEntry, BoardPage, DocumentsList, Refused, TrashEntry } from '../collab/documents'
+import { ShareDialog, type ShareDialogProps } from '../share/ShareDialog'
+import { matches } from './search'
+
+/** The calls of the documents page, bound to the session's CSRF token by the wiring. */
+export interface DocumentsCalls {
+	read: () => Promise<DocumentsList | Refused>
+	create: () => Promise<{ name: string } | Refused>
+	rename: (board: string, title: string) => Promise<{ title: string } | Refused>
+	duplicate: (board: string, title: string) => Promise<{ name: string } | Refused>
+	remove: (board: string) => Promise<{ done: true } | Refused>
+	restore: (board: string) => Promise<{ done: true } | Refused>
+	forever: (board: string) => Promise<{ done: true } | Refused>
+}
+
+/** The calls of the Share dialog of one board, bound to the session and the board. */
+export type BoardShare = Omit<
+	ShareDialogProps,
+	'open' | 't' | 'pages' | 'currentPage' | 'onClose'
+> & {
+	readPages: () => Promise<{ pages: BoardPage[] } | Refused>
+}
+
+interface Props {
+	/** The session of the browser on the server. */
+	readSession: () => Promise<SessionInfo>
+	/** The address that starts a sign-in with `provider` and comes back to this page. */
+	startOf: (provider: string) => string
+	/** The calls of the page with the CSRF token `csrf`. */
+	calls: (csrf: string) => DocumentsCalls
+	/** The address of the board `name`. */
+	boardAddress: (name: string) => string
+	/** The calls of the Share dialog of `board` with the CSRF token `csrf`. */
+	share: (csrf: string, board: string) => BoardShare
+	/** Opens the address `address` in place of the page. */
+	open: (address: string) => void
+}
+
+/**
+ * The documents page of a signed-in owner (change `documents-page`, design D8): the backup
+ * banner, always visible, and the sections My boards and Shared with me; the sign-in screen
+ * without a session. In the browser's language (design D10). Its calls are props: it makes no
+ * network call.
+ */
+export function DocumentsPage({ readSession, startOf, calls, boardAddress, share, open }: Props) {
+	const t = (key: Key) => translate(screenLanguage(navigator.language), key)
+	const [session, setSession] = useState<SessionInfo | null>(null)
+	const [list, setList] = useState<DocumentsList | null>(null)
+	/** The board whose title is being edited, and the title typed. */
+	const [query, setQuery] = useState('')
+	/** The board whose Share dialog is open, with its pages and calls. */
+	const [sharing, setSharing] = useState<{ pages: BoardPage[]; calls: BoardShare } | null>(null)
+	const [editing, setEditing] = useState<{ name: string; title: string } | null>(null)
+
+	useEffect(() => {
+		let cancelled = false
+		void readSession().then((info) => {
+			if (!cancelled) setSession(info)
+		})
+		return () => {
+			cancelled = true
+		}
+	}, [readSession])
+
+	const csrf = session?.signedIn ? (session.csrf ?? '') : null
+	const reload = useCallback(async () => {
+		if (csrf === null) return
+		const answer = await calls(csrf).read()
+		if (!('refused' in answer)) setList(answer)
+	}, [csrf, calls])
+
+	useEffect(() => {
+		void reload()
+	}, [reload])
+
+	const create = async () => {
+		if (csrf === null) return
+		const answer = await calls(csrf).create()
+		if (!('refused' in answer)) open(boardAddress(answer.name))
+	}
+
+	const rename = async () => {
+		if (csrf === null || editing === null) return
+		const wanted = editing.title.trim()
+		setEditing(null)
+		if (wanted === '') return
+		await calls(csrf).rename(editing.name, wanted)
+		await reload()
+	}
+
+	/** The title shown for `entry`: its own, or "Untitled board". */
+	const shown = (entry: { title: string }) => entry.title || t('documents.untitled')
+
+	const duplicate = async (entry: BoardEntry) => {
+		if (csrf === null) return
+		await calls(csrf).duplicate(entry.name, t('documents.copyOf').replace('{title}', shown(entry)))
+		await reload()
+	}
+
+	const remove = async (entry: BoardEntry) => {
+		if (csrf === null || !window.confirm(t('documents.deleteConfirm'))) return
+		await calls(csrf).remove(entry.name)
+		await reload()
+	}
+
+	const restore = async (entry: TrashEntry) => {
+		if (csrf === null) return
+		await calls(csrf).restore(entry.name)
+		await reload()
+	}
+
+	const forever = async (entry: TrashEntry) => {
+		if (csrf === null || !window.confirm(t('documents.foreverConfirm'))) return
+		await calls(csrf).forever(entry.name)
+		await reload()
+	}
+
+	const openShare = async (entry: BoardEntry) => {
+		if (csrf === null) return
+		const boardCalls = share(csrf, entry.name)
+		const answer = await boardCalls.readPages()
+		if (!('refused' in answer)) setSharing({ pages: answer.pages, calls: boardCalls })
+	}
+
+	if (session === null) return null
+	if (!session.signedIn) {
+		return <SignInScreen t={t} providers={session.providers} startOf={startOf} />
+	}
+	const date = new Intl.DateTimeFormat(navigator.language, { dateStyle: 'medium' })
+	const boards = (name: Key, entries: BoardEntry[]) => (
+		<section className="documents-section" aria-label={t(name)}>
+			<h2>{t(name)}</h2>
+			<ul>
+				{entries
+					.filter((entry) => matches(shown(entry), query))
+					.map((entry) => (
+						<li key={entry.name} className="documents-row">
+							{editing?.name === entry.name ? (
+								<form
+									className="documents-rename"
+									onSubmit={(event) => {
+										event.preventDefault()
+										void rename()
+									}}
+								>
+									<input
+										aria-label={t('documents.titleField')}
+										value={editing.title}
+										// biome-ignore lint/a11y/noAutofocus: the field opens on the user's own press
+										autoFocus
+										onChange={(event) => setEditing({ ...editing, title: event.target.value })}
+										onKeyDown={(event) => {
+											if (event.key === 'Escape') setEditing(null)
+										}}
+									/>
+									<button type="submit">{t('documents.ok')}</button>
+								</form>
+							) : (
+								<a data-testid="board-title" href={boardAddress(entry.name)}>
+									{shown(entry)}
+								</a>
+							)}
+							<span className="documents-date">{date.format(new Date(entry.updated))}</span>
+							<button
+								type="button"
+								onClick={() => setEditing({ name: entry.name, title: entry.title })}
+							>
+								{t('documents.rename')}
+							</button>
+							<button type="button" onClick={() => void duplicate(entry)}>
+								{t('documents.duplicate')}
+							</button>
+							<button type="button" onClick={() => void openShare(entry)}>
+								{t('documents.share')}
+							</button>
+							<button type="button" onClick={() => void remove(entry)}>
+								{t('documents.delete')}
+							</button>
+						</li>
+					))}
+			</ul>
+		</section>
+	)
+	const trash = (entries: TrashEntry[]) => (
+		<section className="documents-section" aria-label={t('documents.trash')}>
+			<h2>{t('documents.trash')}</h2>
+			<ul>
+				{entries
+					.filter((entry) => matches(shown(entry), query))
+					.map((entry) => (
+						<li key={entry.name} className="documents-row">
+							<span className="documents-title" data-testid="board-title">
+								{shown(entry)}
+							</span>
+							<span className="documents-date">{date.format(new Date(entry.deleted))}</span>
+							<button type="button" onClick={() => void restore(entry)}>
+								{t('documents.restore')}
+							</button>
+							<button type="button" onClick={() => void forever(entry)}>
+								{t('documents.forever')}
+							</button>
+						</li>
+					))}
+			</ul>
+		</section>
+	)
+	return (
+		<main className="documents-page" data-testid="documents-page">
+			<p className="documents-banner" role="note">
+				{t('documents.banner')}
+			</p>
+			<div className="documents-toolbar">
+				<button type="button" onClick={() => void create()}>
+					{t('documents.new')}
+				</button>
+				<input
+					type="search"
+					aria-label={t('documents.search')}
+					placeholder={t('documents.search')}
+					value={query}
+					onChange={(event) => setQuery(event.target.value)}
+				/>
+			</div>
+			{list && (
+				<div className="documents-list" data-testid="documents-list">
+					{boards('documents.mine', list.mine)}
+					{boards('documents.shared', list.shared)}
+					{trash(list.trash)}
+				</div>
+			)}
+			{sharing && (
+				<ShareDialog
+					{...sharing.calls}
+					open
+					t={t}
+					pages={sharing.pages}
+					currentPage={sharing.pages[0]?.id ?? ''}
+					onClose={() => setSharing(null)}
+				/>
+			)}
+		</main>
+	)
+}

@@ -267,3 +267,15 @@ fn every_limit_comes_from_the_configuration_file_trusting_addresses_on_a_loopbac
         assert!(config.trust_address_roles);
     }
 }
+
+/// Configuration › trash_seconds and max_title_chars have defaults and are read
+#[test]
+fn configuration_trash_seconds_and_max_title_chars_have_defaults_and_are_read() {
+    let empty = Config::parse("").expect("an empty file");
+    assert_eq!(
+        (empty.trash_seconds, empty.max_title_chars),
+        (2_592_000, 200)
+    );
+    let set = Config::parse("trash_seconds = 1\nmax_title_chars = 12\n").expect("both fields");
+    assert_eq!((set.trash_seconds, set.max_title_chars), (1, 12));
+}

@@ -55,6 +55,10 @@ pub struct Config {
     pub media_gc_seconds: u64,
     /// How long an image stays unused before it is removed, in seconds (design D7).
     pub media_grace_seconds: u64,
+    /// How long a deleted board stays in the trash, in seconds (change `documents-page`, D7).
+    pub trash_seconds: u64,
+    /// The longest title of a board, in characters (change `documents-page`, design D2).
+    pub max_title_chars: usize,
 }
 
 impl Default for Config {
@@ -83,6 +87,8 @@ impl Default for Config {
             owner_quota_bytes: 1_000_000_000,
             media_gc_seconds: 3600,
             media_grace_seconds: 86_400,
+            trash_seconds: 2_592_000,
+            max_title_chars: 200,
         }
     }
 }

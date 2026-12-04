@@ -500,6 +500,28 @@ export const en = {
 	'share.yourName': 'Your name',
 	'share.join': 'Join',
 	'share.linkGone': 'This link no longer works. Ask the owner of the board for a new one.',
+	// The documents page (change documents-page).
+	'documents.banner':
+		'This server has no backup policy. Remember to export your important boards locally.',
+	'documents.mine': 'My boards',
+	'documents.shared': 'Shared with me',
+	'documents.untitled': 'Untitled board',
+	'documents.new': 'New board',
+	'account.myBoards': 'My boards',
+	'documents.search': 'Search boards',
+	'documents.rename': 'Rename',
+	'documents.titleField': 'Board title',
+	'documents.ok': 'OK',
+	'documents.duplicate': 'Duplicate',
+	'documents.share': 'Share',
+	'documents.copyOf': 'Copy of {title}',
+	'documents.delete': 'Delete',
+	'documents.deleteConfirm': 'Move this board to the trash?',
+	'documents.trash': 'Trash',
+	'documents.inTrash': 'This board is in the trash. Restore it from My boards.',
+	'documents.restore': 'Restore',
+	'documents.forever': 'Delete forever',
+	'documents.foreverConfirm': 'Delete this board forever? This cannot be undone.',
 } as const
 
 export type Key = keyof typeof en

@@ -506,4 +506,27 @@ export const fr: Record<Key, string> = {
 	'share.join': 'Rejoindre',
 	'share.linkGone':
 		'Ce lien ne fonctionne plus. Demandez-en un nouveau au propriétaire du tableau.',
+	// The documents page (change documents-page).
+	'documents.banner':
+		"Ce serveur ne fait pas l'objet d'une politique de sauvegarde. Pensez à exporter vos boards importants en local.",
+	'documents.mine': 'Mes tableaux',
+	'documents.shared': 'Partagés avec moi',
+	'documents.untitled': 'Tableau sans titre',
+	'documents.new': 'Nouveau tableau',
+	'account.myBoards': 'Mes tableaux',
+	'documents.search': 'Rechercher un tableau',
+	'documents.rename': 'Renommer',
+	'documents.titleField': 'Titre du tableau',
+	'documents.ok': 'OK',
+	'documents.duplicate': 'Dupliquer',
+	'documents.share': 'Partager',
+	'documents.copyOf': 'Copie de {title}',
+	'documents.delete': 'Supprimer',
+	'documents.deleteConfirm': 'Mettre ce tableau à la corbeille ?',
+	'documents.trash': 'Corbeille',
+	'documents.inTrash': 'Ce tableau est dans la corbeille. Restaurez-le depuis Mes tableaux.',
+	'documents.restore': 'Restaurer',
+	'documents.forever': 'Supprimer définitivement',
+	'documents.foreverConfirm':
+		'Supprimer définitivement ce tableau ? Cette action est irréversible.',
 }

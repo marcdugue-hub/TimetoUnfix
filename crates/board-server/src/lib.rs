@@ -3,6 +3,7 @@
 //! and rebroadcast to every participant of the board.
 
 mod config;
+mod documents;
 mod links;
 mod log;
 mod media;
@@ -104,7 +105,7 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
     let app = Router::new()
         .route("/health", get(|| async { "ok" }))
         .route("/healthz", get(healthz))
-        .route("/board/{name}", get(upgrade))
+        .route("/board/{name}", get(upgrade).delete(documents::delete))
         .route(
             "/board/{name}/media",
             axum::routing::post(media::upload)
@@ -126,6 +127,21 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
         .route(
             "/board/{name}/owners/{id}",
             axum::routing::delete(owners::remove),
+        )
+        .route("/documents", get(documents::list).post(documents::create))
+        .route("/board/{name}/title", axum::routing::put(documents::rename))
+        .route("/board/{name}/pages", get(documents::pages))
+        .route(
+            "/board/{name}/forever",
+            axum::routing::delete(documents::forever),
+        )
+        .route(
+            "/board/{name}/restore",
+            axum::routing::post(documents::restore),
+        )
+        .route(
+            "/board/{name}/duplicate",
+            axum::routing::post(documents::duplicate),
         )
         .route("/auth/session", get(session::info))
         .route("/auth/name", axum::routing::post(session::rename))
@@ -152,6 +168,11 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
                 axum::http::HeaderValue::from_static("no-referrer"),
             ))
         }
+        None => app,
+    };
+    // A bare root opens the documents page (change `documents-page`, design D8).
+    let app = match &hub.config.web_root {
+        Some(_) => app.route("/", get(documents::root).with_state(Arc::clone(&hub))),
         None => app,
     };
     tokio::spawn(async move {
@@ -502,6 +523,14 @@ async fn join(
         if !allowed {
             return Err("not-owner");
         }
+    }
+    // A board in the trash opens to nobody (change `documents-page`, design D6).
+    if documents::in_trash(hub, name).await.unwrap_or(false) {
+        return Err(if account.is_some() {
+            "in-trash"
+        } else {
+            "link-invalid"
+        });
     }
     if !boards.contains_key(name) {
         let store = Arc::clone(&hub.store);

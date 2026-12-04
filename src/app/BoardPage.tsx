@@ -21,6 +21,7 @@ import { AccountMenu } from './account/AccountMenu'
 import { screenLanguage } from './account/language'
 import { OwnerScreen } from './account/OwnerScreen'
 import { SignInScreen } from './account/SignInScreen'
+import { TrashScreen } from './account/TrashScreen'
 import { AgentBadge } from './agent/AgentBadge'
 import { handleAgentRequest } from './agent/liveRequests'
 import { BadgeToolbar } from './BadgeToolbar'
@@ -59,6 +60,7 @@ import {
 	storeName,
 } from './collab/auth'
 import { isLinkRefusal, OnlineClient, type OnlineState, onlineAddress } from './collab/client'
+import { documentsAddress } from './collab/documents'
 import { rememberedName, rememberName } from './collab/guestName'
 import { type LinkKind, newLink, readLinks, setLink } from './collab/links'
 import { addOwner, readOwners, removeOwner } from './collab/owners'
@@ -832,6 +834,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				name={account.name}
 				onRename={renameAccount}
 				onSignOut={() => void signOutAccount()}
+				documentsAddress={documentsAddress()}
 			/>
 		) : null
 
@@ -959,6 +962,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						visibility:
 							online === 'sign-in-required' ||
 							online === 'not-owner' ||
+							online === 'in-trash' ||
 							(online !== null && isLinkRefusal(online)) ||
 							nameRequest
 								? 'hidden'
@@ -1281,6 +1285,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			{nameRequest && (
 				<NameScreen t={screenT} initial={rememberedName(browserStorage())} onJoin={nameRequest} />
 			)}
+			{online === 'in-trash' && <TrashScreen t={screenT} />}
 			{online === 'not-owner' && (
 				<OwnerScreen t={screenT}>
 					<div className="owner-screen-account">{accountMenu(screenT)}</div>

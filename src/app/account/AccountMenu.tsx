@@ -8,6 +8,9 @@ interface Props {
 	/** Stores a new name: the name the server kept, or `null` when it refused it. */
 	onRename: (name: string) => Promise<string | null>
 	onSignOut: () => void
+	/** The address of the documents page (change `documents-page`, design D8), given by the
+	 * wiring: this module never names it. */
+	documentsAddress?: string
 }
 
 /**
@@ -16,7 +19,7 @@ interface Props {
  * the menu, an empty name keeps the previous one) and Sign out. Account actions, never document changes: no patch,
  * no history entry. Its actions are callbacks; it makes no network call.
  */
-export function AccountMenu({ t, name, onRename, onSignOut }: Props) {
+export function AccountMenu({ t, name, onRename, onSignOut, documentsAddress }: Props) {
 	const menuId = useId()
 	const [open, setOpen] = useState(false)
 	const [draft, setDraft] = useState(name)
@@ -81,6 +84,11 @@ export function AccountMenu({ t, name, onRename, onSignOut }: Props) {
 						}}
 					/>
 				</label>
+				{documentsAddress !== undefined && (
+					<a className="account-menu-documents" href={documentsAddress}>
+						{t('account.myBoards')}
+					</a>
+				)}
 				<button type="button" className="account-menu-sign-out" onClick={onSignOut}>
 					{t('account.signOut')}
 				</button>

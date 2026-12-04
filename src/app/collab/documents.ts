@@ -1,0 +1,220 @@
+/**
+ * The documents page on the page (change `documents-page`, design D8): the only module of the page
+ * that names `/documents` and the board routes of design D2, on the page's own origin, with the
+ * CSRF token of the owner's session. It takes `fetch` as a parameter, so that tests drive it
+ * without a server.
+ */
+
+import type { Fetcher } from './auth'
+
+/** A board of "My boards" or "Shared with me": its name, title and last change (ms). */
+export interface BoardEntry {
+	name: string
+	title: string
+	updated: number
+}
+
+/** A board of the trash: its name, title and the time it was deleted (ms). */
+export interface TrashEntry {
+	name: string
+	title: string
+	deleted: number
+}
+
+/** The boards of the signed-in owner. */
+export interface DocumentsList {
+	mine: BoardEntry[]
+	shared: BoardEntry[]
+	trash: TrashEntry[]
+}
+
+/** A page of a board, for the Share dialog. */
+export interface BoardPage {
+	id: string
+	name: string
+}
+
+/** The code of the server's refusal (`unavailable` when it cannot be reached). */
+export interface Refused {
+	refused: string
+}
+
+/** The address of the documents page and of its list. */
+const DOCUMENTS = '/documents'
+
+/** The address of the route `rest` of `board`. */
+function boardAddress(board: string, rest = ''): string {
+	return `/board/${encodeURIComponent(board)}${rest}`
+}
+
+/** A request with the CSRF token of the session: the JSON answer (`{ done: true }` for an empty
+ * one), or the code of the refusal (`unavailable` when the server cannot be reached). */
+async function call(
+	fetcher: Fetcher,
+	address: string,
+	csrf: string,
+	method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+	body?: unknown,
+): Promise<Record<string, unknown> | Refused> {
+	try {
+		const headers: Record<string, string> = { 'X-CSRF-Token': csrf }
+		if (body !== undefined) headers['Content-Type'] = 'application/json'
+		const answer = await fetcher(address, {
+			method,
+			credentials: 'same-origin',
+			cache: 'no-store',
+			headers,
+			body: body === undefined ? undefined : JSON.stringify(body),
+		})
+		const text = await answer.text().catch(() => '')
+		let json: unknown = null
+		try {
+			json = text ? JSON.parse(text) : null
+		} catch {
+			json = null
+		}
+		const record = (typeof json === 'object' && json !== null ? json : {}) as Record<
+			string,
+			unknown
+		>
+		if (!answer.ok) {
+			return { refused: typeof record.code === 'string' ? record.code : 'unavailable' }
+		}
+		return answer.status === 204 ? { done: true } : record
+	} catch {
+		return { refused: 'unavailable' }
+	}
+}
+
+const UNAVAILABLE: Refused = { refused: 'unavailable' }
+
+function isRefused(value: unknown): value is Refused {
+	return typeof (value as Refused).refused === 'string'
+}
+
+function isEntry(value: unknown, date: 'updated' | 'deleted'): boolean {
+	const entry = value as Record<string, unknown> | null
+	return (
+		typeof entry === 'object' &&
+		entry !== null &&
+		typeof entry.name === 'string' &&
+		typeof entry.title === 'string' &&
+		typeof entry[date] === 'number'
+	)
+}
+
+/** The boards of the signed-in owner. */
+export async function readDocuments(
+	fetcher: Fetcher,
+	csrf: string,
+): Promise<DocumentsList | Refused> {
+	const answer = await call(fetcher, DOCUMENTS, csrf, 'GET')
+	if (isRefused(answer)) return answer
+	const { mine, shared, trash } = answer
+	const all = (list: unknown, date: 'updated' | 'deleted') =>
+		Array.isArray(list) && list.every((entry) => isEntry(entry, date))
+	if (!all(mine, 'updated') || !all(shared, 'updated') || !all(trash, 'deleted')) {
+		return UNAVAILABLE
+	}
+	return answer as unknown as DocumentsList
+}
+
+/** A name answered by the server, or the refusal. */
+function named(answer: Record<string, unknown> | Refused): { name: string } | Refused {
+	if (isRefused(answer)) return answer
+	return typeof answer.name === 'string' ? { name: answer.name } : UNAVAILABLE
+}
+
+/** An empty answer, or the refusal. */
+function done(answer: Record<string, unknown> | Refused): { done: true } | Refused {
+	if (isRefused(answer)) return answer
+	return answer.done === true ? { done: true } : UNAVAILABLE
+}
+
+/** Creates a board of the signed-in owner: its name. */
+export async function createBoard(
+	fetcher: Fetcher,
+	csrf: string,
+): Promise<{ name: string } | Refused> {
+	return named(await call(fetcher, DOCUMENTS, csrf, 'POST'))
+}
+
+/** Sets the title of `board`. */
+export async function renameBoard(
+	fetcher: Fetcher,
+	csrf: string,
+	board: string,
+	title: string,
+): Promise<{ title: string } | Refused> {
+	const answer = await call(fetcher, boardAddress(board, '/title'), csrf, 'PUT', { title })
+	if (isRefused(answer)) return answer
+	return typeof answer.title === 'string' ? { title: answer.title } : UNAVAILABLE
+}
+
+/** Makes a copy of `board` titled `title`: the name of the copy. */
+export async function duplicateBoard(
+	fetcher: Fetcher,
+	csrf: string,
+	board: string,
+	title: string,
+): Promise<{ name: string } | Refused> {
+	return named(await call(fetcher, boardAddress(board, '/duplicate'), csrf, 'POST', { title }))
+}
+
+/** Puts `board` in the trash. */
+export async function deleteBoard(
+	fetcher: Fetcher,
+	csrf: string,
+	board: string,
+): Promise<{ done: true } | Refused> {
+	return done(await call(fetcher, boardAddress(board), csrf, 'DELETE'))
+}
+
+/** Takes `board` out of the trash. */
+export async function restoreBoard(
+	fetcher: Fetcher,
+	csrf: string,
+	board: string,
+): Promise<{ done: true } | Refused> {
+	return done(await call(fetcher, boardAddress(board, '/restore'), csrf, 'POST'))
+}
+
+/** Removes `board` of the trash for good. */
+export async function deleteForever(
+	fetcher: Fetcher,
+	csrf: string,
+	board: string,
+): Promise<{ done: true } | Refused> {
+	return done(await call(fetcher, boardAddress(board, '/forever'), csrf, 'DELETE'))
+}
+
+/** The pages of `board`, in their order. */
+export async function readPages(
+	fetcher: Fetcher,
+	csrf: string,
+	board: string,
+): Promise<{ pages: BoardPage[] } | Refused> {
+	const answer = await call(fetcher, boardAddress(board, '/pages'), csrf, 'GET')
+	if (isRefused(answer)) return answer
+	const pages = answer.pages
+	const valid =
+		Array.isArray(pages) &&
+		pages.every(
+			(p) =>
+				typeof p === 'object' &&
+				p !== null &&
+				typeof (p as BoardPage).id === 'string' &&
+				typeof (p as BoardPage).name === 'string',
+		)
+	return valid ? { pages: pages as BoardPage[] } : UNAVAILABLE
+}
+
+/** The address of the documents page. */
+export function documentsAddress(): string {
+	return DOCUMENTS
+}
+
+/** True when `location` is the address of the documents page. */
+export function isDocumentsAddress(location: { pathname: string }): boolean {
+	return location.pathname.replace(/\/+$/, '') === DOCUMENTS
+}
