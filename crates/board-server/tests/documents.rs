@@ -97,7 +97,14 @@ async fn only_a_signed_in_owner_reaches_the_documents_page_the_list_needs_a_sign
     assert_refused(&none, 403, "forbidden");
     let guest = http(a.addr, "GET", &format!("/documents?link={token}"), &[], b"").await;
     assert_refused(&guest, 403, "forbidden");
-    let without_token = call(&a, "GET", "/documents", &a.headers_with(false, &a.origin), "").await;
+    let without_token = call(
+        &a,
+        "GET",
+        "/documents",
+        &a.headers_with(false, &a.origin),
+        "",
+    )
+    .await;
     assert_refused(&without_token, 403, "forbidden");
     let other_origin = call(&a, "POST", "/documents", &a.headers_with(true, EVIL), "").await;
     assert_refused(&other_origin, 403, "forbidden");
