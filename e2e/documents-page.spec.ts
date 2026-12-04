@@ -191,3 +191,19 @@ test.describe('Deleting a board puts it in the trash', () => {
 		await page.context().close()
 	})
 })
+
+test.describe('The trash keeps a board for a configured time', () => {
+	test('Restore brings a board back', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(10))
+		const name = await boardTitled(page, 'Plan')
+		expect((await callServer(page, 'DELETE', `/board/${name}`)).status).toBe(204)
+		await page.reload()
+		await row(page, 'Trash', 'Plan').getByRole('button', { name: 'Restore' }).click()
+		await expect(titles(page, 'My boards')).toHaveText(['Plan'])
+		await expect(titles(page, 'Trash')).toHaveCount(0)
+		await section(page, 'My boards').getByRole('link', { name: 'Plan' }).click()
+		await expect(page.getByTestId('board')).toBeVisible()
+		await expect(page.locator('.account-screen')).toHaveCount(0)
+		await page.context().close()
+	})
+})
