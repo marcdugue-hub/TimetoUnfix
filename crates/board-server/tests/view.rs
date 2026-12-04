@@ -162,3 +162,120 @@ async fn a_participant_of_a_link_receives_only_its_pages_a_move_of_a_shared_page
         "{message}"
     );
 }
+
+/// A participant of a link receives only its pages › A shared page deleted then restored comes
+/// back to the guest
+#[tokio::test]
+async fn a_participant_of_a_link_receives_only_its_pages_a_shared_page_deleted_then_restored_comes_back_to_the_guest()
+ {
+    let (_fake, _config, owner, mut socket) = board_of_pages(&["Today", "Target"]).await;
+    let (mut guest, welcome) = guest_of(&owner, &["today", "target"]).await;
+    let mut doc = board_model::patch::fold(document_of(&welcome));
+    apply(
+        &mut socket,
+        vec![PatchOp::PageDelete {
+            id: PageId::new("target"),
+        }],
+    )
+    .await;
+    let restored = named_page(
+        "target",
+        "Target",
+        vec![post_it("note-target", 0.0), frame("frame-target", 200.0)],
+    );
+    apply(
+        &mut socket,
+        vec![PatchOp::PageCreate {
+            page: restored,
+            index: 1,
+        }],
+    )
+    .await;
+    let deleted = recv_patch(&mut guest).await;
+    assert_eq!(
+        deleted["patch"]["ops"],
+        serde_json::json!([{ "op": "pageDelete", "id": "target" }]),
+        "{deleted}"
+    );
+    let created = recv_patch(&mut guest).await;
+    assert_eq!(created["patch"]["ops"][0]["op"], "pageCreate", "{created}");
+    for message in [deleted, created] {
+        let patch: board_model::Patch =
+            serde_json::from_value(message["patch"].clone()).expect("a patch");
+        board_model::patch::apply(&mut doc, &patch);
+    }
+    assert_eq!(page_names(&doc), ["Today", "Target"]);
+}
+
+/// A participant of a link receives only its pages › A page shared later comes to the joined guest
+#[tokio::test]
+async fn a_participant_of_a_link_receives_only_its_pages_a_page_shared_later_comes_to_the_joined_guest()
+ {
+    let (_fake, _config, owner, mut socket) = board_of_pages(&["Today", "Target"]).await;
+    let (mut guest, _) = guest_of(&owner, &["today"]).await;
+    let answer = owner.set_link("a", "guest", &["today", "target"]).await;
+    assert_eq!(answer.status, 200);
+    let welcome = recv(&mut guest).await;
+    assert_eq!(welcome["t"], "welcome", "{welcome}");
+    assert_eq!(page_names(&document_of(&welcome)), ["Today", "Target"]);
+    assert!(silent(&mut socket).await, "the owner received a message");
+}
+
+/// A participant of a link receives only its pages › A page no longer shared leaves the joined
+/// guest
+#[tokio::test]
+async fn a_participant_of_a_link_receives_only_its_pages_a_page_no_longer_shared_leaves_the_joined_guest()
+ {
+    let (_fake, _config, owner, _socket) = board_of_pages(&["Today", "Target"]).await;
+    let (mut guest, _) = guest_of(&owner, &["today", "target"]).await;
+    let answer = owner.set_link("a", "guest", &["today"]).await;
+    assert_eq!(answer.status, 200);
+    let welcome = recv(&mut guest).await;
+    assert_eq!(welcome["t"], "welcome", "{welcome}");
+    assert_eq!(page_names(&document_of(&welcome)), ["Today"]);
+    send_patch(
+        &mut guest,
+        vec![put_on(&PageId::new("target"), post_it("late", 0.0))],
+    )
+    .await;
+    refused_with(&mut guest, "forbidden").await;
+}
+
+/// A participant of a link receives only its pages › A link left without a page closes its
+/// participants
+#[tokio::test]
+async fn a_participant_of_a_link_receives_only_its_pages_a_link_left_without_a_page_closes_its_participants()
+ {
+    let (_fake, _config, owner, mut socket) = board_of_pages(&["Today", "Target"]).await;
+    let token = owner.token("a", "guest", &["target"]).await;
+    let (mut guest, _) = link_join(&owner, &format!("link={token}&name=Ada")).await;
+    apply(
+        &mut socket,
+        vec![PatchOp::PageDelete {
+            id: PageId::new("target"),
+        }],
+    )
+    .await;
+    loop {
+        let message = recv(&mut guest).await;
+        if message["t"] == "error" {
+            assert_eq!(message["code"], "no-shared-page", "{message}");
+            break;
+        }
+        assert_eq!(message["t"], "patch", "{message}");
+    }
+    assert!(closed(&mut guest).await, "the guest stays connected");
+    let mut late = join_as(
+        owner.addr,
+        "a",
+        &format!("link={token}&name=Ada"),
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(
+        recv(&mut late).await,
+        serde_json::json!({ "t": "error", "code": "no-shared-page" })
+    );
+    assert!(closed(&mut late).await, "the late join stays open");
+}
