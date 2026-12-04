@@ -493,6 +493,29 @@ impl Store {
         if listed.len() == 1 {
             return Ok(Err("last-owner"));
         }
+        // The creator keeps carrying the document's images after its removal (design D4): it is
+        // recorded as the stored owner when no snapshot did it yet, the document stored empty at
+        // sequence 0 when it is not stored (the room's next snapshot replaces its content).
+        let creator: bool = tx
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM document_owners
+                 WHERE document = ?1 AND owner_id = ?2 AND rank = 0)",
+                params![document, id],
+                |row| row.get(0),
+            )
+            .map_err(failed)?;
+        if creator {
+            let empty = board_model::patch::fold(Document::default());
+            let json = serde_json::to_vec(&empty).map_err(failed)?;
+            let content = zstd::encode_all(json.as_slice(), 3)?;
+            tx.execute(
+                "INSERT INTO documents (name, seq, seeds, content, updated, owner)
+                 VALUES (?1, 0, '[]', ?2, ?3, ?4)
+                 ON CONFLICT(name) DO UPDATE SET owner = excluded.owner WHERE documents.owner = ''",
+                params![document, content, now_millis(), id.to_string()],
+            )
+            .map_err(failed)?;
+        }
         tx.execute(
             "DELETE FROM document_owners WHERE document = ?1 AND owner_id = ?2",
             params![document, id],
