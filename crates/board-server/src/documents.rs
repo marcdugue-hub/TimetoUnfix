@@ -343,13 +343,25 @@ pub(crate) async fn delete(
     // Under the rooms, then the room (the order of a join): the room is written, closed and
     // dropped, so that no later write re-creates it.
     let mut boards = hub.boards.lock().await;
-    if let Some(shared) = boards.remove(&name) {
-        crate::write(&hub, &name, &shared).await;
-        shared.lock().await.close_all();
-    }
+    // The room is taken and closed under one lock of it, so that no patch makes it dirty again.
+    let stored = match boards.remove(&name) {
+        Some(shared) => {
+            let mut room = shared.lock().await;
+            let stored = room.dirty.then(|| room.snapshot());
+            room.close_all();
+            stored
+        }
+        None => None,
+    };
     let store = Arc::clone(&hub.store);
     let key = name.clone();
-    let trashed = tokio::task::spawn_blocking(move || store.trash(&key)).await;
+    let trashed = tokio::task::spawn_blocking(move || {
+        if let Some(stored) = stored {
+            store.save(&key, &stored)?;
+        }
+        store.trash(&key)
+    })
+    .await;
     drop(boards);
     if !matches!(trashed, Ok(Ok(()))) {
         return unavailable();
@@ -381,4 +393,35 @@ pub(crate) async fn restore(
     }
     crate::log::info("board-restored", json!({ "board": name }));
     StatusCode::NO_CONTENT.into_response()
+}
+
+/// `DELETE /board/{name}/forever` (design D7): removes a board of the trash for good.
+pub(crate) async fn forever(
+    State(hub): State<Arc<Hub>>,
+    Path(name): Path<String>,
+    headers: HeaderMap,
+) -> Response {
+    if owner_request(&hub, &headers, &name, true).await.is_none() {
+        return forbidden();
+    }
+    match in_trash(&hub, &name).await {
+        Some(true) => {}
+        Some(false) => return not_in_trash(),
+        None => return unavailable(),
+    }
+    if remove(&hub, &name).await.is_err() {
+        return unavailable();
+    }
+    crate::log::info("board-removed", json!({ "board": name, "reason": "owner" }));
+    StatusCode::NO_CONTENT.into_response()
+}
+
+/// Removes the board `name` for good under the lock of the rooms (design D7).
+pub(crate) async fn remove(hub: &Hub, name: &str) -> std::io::Result<()> {
+    let _boards = hub.boards.lock().await;
+    let store = Arc::clone(&hub.store);
+    let key = name.to_owned();
+    tokio::task::spawn_blocking(move || store.remove_board(&key))
+        .await
+        .map_err(std::io::Error::other)?
 }

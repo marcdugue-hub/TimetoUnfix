@@ -52,8 +52,8 @@ Scope (proposal, design Non-Goals): thumbnails and folders are deferred; do not 
 
 ## 9. Delete forever
 
-- [ ] 9.1 Write the failing tests `The trash keeps a board for a configured time › A board outside the trash is not deleted forever` and `› The server deletes forever a board in the trash` (`media_gc_seconds = 1`; the database read with the `count` helper of `tests/common`). Run the file; expected failure: `DELETE /board/a/forever` answers 405 instead of 400 `not-in-trash` and instead of 204, and the rows of "a" are still there.
-- [ ] 9.2 Implement it: `store.remove_board(name)` (design D7: `documents`, `document_owners`, `links`, `document_media` in one transaction); `DELETE /board/{name}/forever` (400 `not-in-trash` outside the trash); log `board-removed` with reason `owner`.
+- [x] 9.1 Write the failing tests `The trash keeps a board for a configured time › A board outside the trash is not deleted forever` and `› The server deletes forever a board in the trash` (`media_gc_seconds = 1`; the database read with the `count` helper of `tests/common`). Run the file; expected failure: `DELETE /board/a/forever` answers 405 instead of 400 `not-in-trash` and instead of 204, and the rows of "a" are still there.
+- [x] 9.2 Implement it: `store.remove_board(name)` (design D7: `documents`, `document_owners`, `links`, `document_media` in one transaction); `DELETE /board/{name}/forever` (400 `not-in-trash` outside the trash); log `board-removed` with reason `owner`.
 
 ## 10. The purge of the trash
 

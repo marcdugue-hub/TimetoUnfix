@@ -1009,6 +1009,22 @@ impl Store {
         Ok(changed == 1)
     }
 
+    /// Removes `document` for good (design D7): its rows of `documents`, `document_owners`,
+    /// `links` and `document_media`, in one transaction.
+    pub(crate) fn remove_board(&self, document: &str) -> std::io::Result<()> {
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        for table in [
+            "DELETE FROM documents WHERE name = ?1",
+            "DELETE FROM document_owners WHERE document = ?1",
+            "DELETE FROM links WHERE document = ?1",
+            "DELETE FROM document_media WHERE document = ?1",
+        ] {
+            tx.execute(table, params![document]).map_err(failed)?;
+        }
+        tx.commit().map_err(failed)
+    }
+
     /// Puts `document` in the trash now (design D6); a board never written is stored empty first.
     pub(crate) fn trash(&self, document: &str) -> std::io::Result<()> {
         let empty = board_model::patch::fold(Document::default());
