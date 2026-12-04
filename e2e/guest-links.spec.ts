@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { createShape, dragShapeBy, make, pressEscape } from './helpers'
+import { createShape, dragShapeBy, make, pressEscape, redo, undo } from './helpers'
 import { type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
 import {
 	joinAs,
@@ -10,6 +10,7 @@ import {
 	OWNER,
 	openLink,
 	ownerOn,
+	readLinks,
 	shareButton,
 	shareDialog,
 } from './helpers/links'
@@ -303,6 +304,32 @@ test.describe('New link stops the old one', () => {
 		await expect(page.getByText(LINK_GONE)).toBeVisible()
 		await expect(page.getByTestId('board')).toBeHidden()
 		await page.context().close()
+		await owner.context().close()
+	})
+})
+
+test.describe('Sharing is not an undo step', () => {
+	test('Undo after sharing undoes the gesture before', async ({ browser }) => {
+		const { owner, board } = await boardOfPages(browser, 'share undo', ['Today', 'Target'])
+		const [today, target] = [await pageAt(owner, 0), await pageAt(owner, 1)]
+		await makeLink(owner, board, 'guest', [target])
+		const id = await make(owner, 'postIt', { x: 400, y: 300 })
+		await pressEscape(owner)
+		await shareButton(owner).click()
+		const dialog = shareDialog(owner)
+		await dialog.getByRole('checkbox', { name: 'Today' }).check()
+		const both = [today, target].sort()
+		await expect
+			.poll(async () => [...((await readLinks(owner, board)).guest?.pages ?? [])].sort())
+			.toEqual(both)
+		await owner.keyboard.press('Escape')
+		await expect(dialog).toBeHidden()
+		await undo(owner)
+		await expect.poll(async () => (await placesOf(owner)).map((s) => s.id)).toEqual([])
+		expect([...((await readLinks(owner, board)).guest?.pages ?? [])].sort()).toEqual(both)
+		await redo(owner)
+		await expect.poll(async () => (await placesOf(owner)).map((s) => s.id)).toEqual([id])
+		expect([...((await readLinks(owner, board)).guest?.pages ?? [])].sort()).toEqual(both)
 		await owner.context().close()
 	})
 })
