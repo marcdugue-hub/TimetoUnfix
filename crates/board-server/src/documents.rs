@@ -444,3 +444,38 @@ pub(crate) async fn purge(hub: &Hub) {
         }
     }
 }
+
+/// `GET /board/{name}/pages` (design D2): the ids and names of the pages of the board, for the
+/// Share dialog of the documents page; the room's when it is loaded, else the stored document's.
+pub(crate) async fn pages(
+    State(hub): State<Arc<Hub>>,
+    Path(name): Path<String>,
+    headers: HeaderMap,
+) -> Response {
+    if owner_request(&hub, &headers, &name, false).await.is_none() {
+        return forbidden();
+    }
+    if let Some(refused) = refused_in_trash(&hub, &name).await {
+        return refused;
+    }
+    let listed = |doc: &board_model::Document| -> Vec<Value> {
+        doc.pages
+            .iter()
+            .map(|p| json!({ "id": p.id.0, "name": p.name }))
+            .collect()
+    };
+    let room = hub.boards.lock().await.get(&name).map(Arc::clone);
+    let pages = match room {
+        Some(room) => listed(&room.lock().await.doc),
+        None => {
+            let store = Arc::clone(&hub.store);
+            let key = name.clone();
+            match tokio::task::spawn_blocking(move || store.load(&key)).await {
+                Ok(Ok(Some(stored))) => listed(&stored.doc),
+                Ok(Ok(None)) => listed(&board_model::patch::fold(board_model::Document::default())),
+                _ => return unavailable(),
+            }
+        }
+    };
+    answer(StatusCode::OK, json!({ "pages": pages }))
+}

@@ -62,8 +62,8 @@ Scope (proposal, design Non-Goals): thumbnails and folders are deferred; do not 
 
 ## 11. The pages of a board, and every board route checked
 
-- [ ] 11.1 Write the failing tests `Only a signed-in owner reaches the documents page › The routes of a board refuse an owner outside its list` and `› The routes of a board need the session, its token and the server's origin`, and a test `Each board of the documents page has a Share button › The server gives the pages of a board to its owners` (A's `GET /board/a/pages` gives the ids and names of its two pages). Run the file; expected failure: `GET /board/a/pages` answers 404/405 instead of 403 `forbidden` and instead of the pages (the other routes already refuse: those assertions pass at once, say so in the Red line).
-- [ ] 11.2 Implement it: `GET /board/{name}/pages` (`{"pages": [{id, name}]}` of the room under its lock or the stored document) with `owner_request`.
+- [x] 11.1 Write the failing tests `Only a signed-in owner reaches the documents page › The routes of a board refuse an owner outside its list` and `› The routes of a board need the session, its token and the server's origin`, and a test `Each board of the documents page has a Share button › The server gives the pages of a board to its owners` (A's `GET /board/a/pages` gives the ids and names of its two pages). Run the file; expected failure: `GET /board/a/pages` answers 404/405 instead of 403 `forbidden` and instead of the pages (the other routes already refuse: those assertions pass at once, say so in the Red line).
+- [x] 11.2 Implement it: `GET /board/{name}/pages` (`{"pages": [{id, name}]}` of the room under its lock or the stored document) with `owner_request`.
 
 ## 12. The page's calls
 
