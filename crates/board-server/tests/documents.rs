@@ -281,3 +281,74 @@ async fn an_owner_creates_a_board_from_the_documents_page_the_server_creates_a_b
     assert!(empty(&document_of(&welcome)), "{welcome}");
     assert_eq!(names(&documents(&a).await, "mine"), vec![name]);
 }
+
+/// `PUT /board/<board>/title` of `owner` with `title`.
+async fn rename(owner: &Owner, board: &str, title: &str) -> Answer {
+    let body = serde_json::json!({ "title": title }).to_string();
+    by(owner, "PUT", &format!("/board/{board}/title"), &body).await
+}
+
+/// The title of board `name` in the list of `owner`.
+async fn title_in_list(owner: &Owner, name: &str) -> Value {
+    let list = documents(owner).await;
+    ["mine", "shared", "trash"]
+        .iter()
+        .find_map(|section| {
+            list[*section]
+                .as_array()
+                .and_then(|boards| boards.iter().find(|b| b["name"] == name))
+                .map(|b| b["title"].clone())
+        })
+        .unwrap_or_else(|| panic!("{name} in {list}"))
+}
+
+/// An owner renames a board from the documents page › A rename reaches the participants of an open board
+#[tokio::test]
+async fn an_owner_renames_a_board_from_the_documents_page_a_rename_reaches_the_participants_of_an_open_board()
+ {
+    let (fake, config, a) = signed_in(&[A, B]).await;
+    let (_a, _) = a.join("a").await;
+    assert_eq!(a.add_owner("a", B).await.status, 200);
+    let b = Owner::sign_in(a.addr, &fake, &config, B).await;
+    let (mut b_socket, welcome) = b.join("a").await;
+    assert_eq!(welcome["role"], "owner", "{welcome}");
+    let answer = rename(&a, "a", "Target").await;
+    assert_eq!(
+        answer.status,
+        200,
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
+    assert_eq!(answer.json()["title"], "Target");
+    let message = recv_patch(&mut b_socket).await;
+    let op = &message["patch"]["ops"][0];
+    assert_eq!(op["op"], "properties", "{message}");
+    assert_eq!(op["properties"]["title"], "Target", "{message}");
+}
+
+/// An owner renames a board from the documents page › A rename of a board nobody has open is stored
+#[tokio::test]
+async fn an_owner_renames_a_board_from_the_documents_page_a_rename_of_a_board_nobody_has_open_is_stored()
+ {
+    let (_fake, _config, a) = signed_in(&[A]).await;
+    let name = name_of(&by(&a, "POST", "/documents", "").await);
+    let answer = rename(&a, &name, "Target").await;
+    assert_eq!(
+        answer.status,
+        200,
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
+    assert_eq!(title_in_list(&a, &name).await, "Target");
+    let (_socket, welcome) = a.join(&name).await;
+    assert_eq!(welcome["title"], "Target", "{welcome}");
+}
+
+/// An owner renames a board from the documents page › A blank title is refused
+#[tokio::test]
+async fn an_owner_renames_a_board_from_the_documents_page_a_blank_title_is_refused() {
+    let (_fake, _config, a) = signed_in(&[A]).await;
+    let name = name_of(&by(&a, "POST", "/documents", "").await);
+    assert_refused(&rename(&a, &name, "   ").await, 400, "bad-title");
+    assert_eq!(title_in_list(&a, &name).await, "");
+}
