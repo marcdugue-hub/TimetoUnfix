@@ -51,13 +51,13 @@ Test level (design D7): a scenario whose THEN is about the server is tested by `
 
 ## 7. Undo
 
-- [ ] 7.1 Write the failing e2e test `Managing owners is not an undo step › Undo after adding an owner undoes the gesture before` in `e2e/co-owners.spec.ts` (Post-it placed, B added, dialog closed, Cmd/Ctrl+Z then Cmd/Ctrl+Shift+Z; the list read through the page's route with `readOwners` of the helpers). Run the same file; expected: passes at once (no gesture of the section reaches the gateway, design D6): commit as a guard and say so; a failure would be the Post-it not removed by the undo.
-- [ ] 7.2 Implement it only if 7.1 failed.
+- [x] 7.1 Write the failing e2e test `Managing owners is not an undo step › Undo after adding an owner undoes the gesture before` in `e2e/co-owners.spec.ts` (Post-it placed, B added, dialog closed, Cmd/Ctrl+Z then Cmd/Ctrl+Shift+Z; the list read through the page's route with `readOwners` of the helpers). Run the same file; expected: passes at once (no gesture of the section reaches the gateway, design D6): commit as a guard and say so; a failure would be the Post-it not removed by the undo.
+- [x] 7.2 Implement it only if 7.1 failed.
 
 ## 8. Both languages
 
-- [ ] 8.1 Write the failing tests `The owners section of the Share dialog is named in both languages › The owners section is written in English`, `› The owners section is written in French`, `› The confirmation of a removal and an owner not signed in yet are written in both languages` in `e2e/co-owners.spec.ts` (the document language set as `e2e/guest-links.spec.ts` does for the Share dialog), and `› The owner words are in both dictionaries` in `src/i18n/i18n.test.ts` (the `owners.*` keys listed). Run `npx playwright test e2e/co-owners.spec.ts --project=chromium -g "both languages"` and `npm run test:unit -- src/i18n`; expected failure: the French texts are missing (6.2 may have written only English placeholders in `fr.ts`); if 6.2 already wrote both, commit as guards and say so.
-- [ ] 8.2 Implement it: the French texts of `src/i18n/fr.ts`.
+- [x] 8.1 Write the failing tests `The owners section of the Share dialog is named in both languages › The owners section is written in English`, `› The owners section is written in French`, `› The confirmation of a removal and an owner not signed in yet are written in both languages` in `e2e/co-owners.spec.ts` (the document language set as `e2e/guest-links.spec.ts` does for the Share dialog), and `› The owner words are in both dictionaries` in `src/i18n/i18n.test.ts` (the `owners.*` keys listed). Run `npx playwright test e2e/co-owners.spec.ts --project=chromium -g "both languages"` and `npm run test:unit -- src/i18n`; expected failure: the French texts are missing (6.2 may have written only English placeholders in `fr.ts`); if 6.2 already wrote both, commit as guards and say so.
+- [x] 8.2 Implement it: the French texts of `src/i18n/fr.ts`.
 
 ## 9. Documentation and gate
 
