@@ -482,4 +482,6 @@ export const fr: Record<Key, string> = {
 	'share.joinTitle': 'Rejoindre le tableau',
 	'share.yourName': 'Votre nom',
 	'share.join': 'Rejoindre',
+	'share.linkGone':
+		'Ce lien ne fonctionne plus. Demandez-en un nouveau au propriétaire du tableau.',
 }

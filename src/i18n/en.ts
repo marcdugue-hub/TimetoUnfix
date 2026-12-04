@@ -478,6 +478,7 @@ export const en = {
 	'share.joinTitle': 'Join the board',
 	'share.yourName': 'Your name',
 	'share.join': 'Join',
+	'share.linkGone': 'This link no longer works. Ask the owner of the board for a new one.',
 } as const
 
 export type Key = keyof typeof en

@@ -58,7 +58,7 @@ import {
 	startAddress,
 	storeName,
 } from './collab/auth'
-import { OnlineClient, type OnlineState, onlineAddress } from './collab/client'
+import { isLinkRefusal, OnlineClient, type OnlineState, onlineAddress } from './collab/client'
 import { rememberedName, rememberName } from './collab/guestName'
 import { ReconnectBanner } from './collab/ReconnectBanner'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
@@ -82,6 +82,7 @@ import { runRender } from './render/run'
 import { ShapeStyleToolbar } from './ShapeStyleToolbar'
 import { ShapeToolbar } from './ShapeToolbar'
 import { StarToolbar } from './StarToolbar'
+import { LinkScreen } from './share/LinkScreen'
 import { NameScreen } from './share/NameScreen'
 import { AgentSkillDialog } from './skill/AgentSkillDialog'
 import { STARTER_KIND, starterDocument } from './starter'
@@ -865,7 +866,10 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						height: '100%',
 						// No board behind the screens of a refused owner join (change `owner-auth`).
 						visibility:
-							online === 'sign-in-required' || online === 'not-owner' || nameRequest
+							online === 'sign-in-required' ||
+							online === 'not-owner' ||
+							(online !== null && isLinkRefusal(online)) ||
+							nameRequest
 								? 'hidden'
 								: undefined,
 						background: background,
@@ -1163,6 +1167,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					}
 				/>
 			)}
+			{online !== null && isLinkRefusal(online) && <LinkScreen t={screenT} />}
 			{nameRequest && (
 				<NameScreen t={screenT} initial={rememberedName(browserStorage())} onJoin={nameRequest} />
 			)}

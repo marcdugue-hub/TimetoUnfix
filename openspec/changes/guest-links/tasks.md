@@ -72,8 +72,8 @@ Two parts: **Part A, the server (sections 1 to 8)** ends on the stop point 8.3, 
 
 - [x] 10.1 Write the failing e2e tests `A guest gives a name before joining › A guest types its name and joins`, `› The guest name is remembered`, `› A blank name does not join`, `› A reader joins without a name` in `e2e/guest-links.spec.ts` (new helpers `e2e/helpers/links.ts`: create a link through the owner's page routes, open it in a fresh context). Run `npx playwright test e2e/guest-links.spec.ts --project=chromium`; expected failure: no element named "Your name" (the page joins at once and the server refuses `bad-name`).
 - [x] 10.2 Implement it: `src/app/share/NameScreen.tsx`, the flow of `BoardPage.tsx` (the screen before the client starts for a `guest=` address, the remembered name).
-- [ ] 10.3 Write the failing e2e test `A link that does not work is explained › An unknown link is explained`. Run the same file; expected failure: the text "This link no longer works…" is not shown.
-- [ ] 10.4 Implement it: `src/app/share/LinkScreen.tsx` for the three link refusals.
+- [x] 10.3 Write the failing e2e test `A link that does not work is explained › An unknown link is explained`. Run the same file; expected failure: the text "This link no longer works…" is not shown.
+- [x] 10.4 Implement it: `src/app/share/LinkScreen.tsx` for the three link refusals.
 - [ ] 10.5 Write the failing e2e tests `A reader's board is read-only › A reader's gesture changes nothing` and `› A reader still follows the changes of the owner` (spec `online-client`). Run the same file; expected failure: the reader page holds two Post-its (the local gesture applied before the server refused it).
 - [ ] 10.6 Implement it: wire the reader's read-only state of 9.2 without the banner.
 
