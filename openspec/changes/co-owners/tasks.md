@@ -61,5 +61,5 @@ Test level (design D7): a scenario whose THEN is about the server is tested by `
 
 ## 9. Documentation and gate
 
-- [ ] 9.1 Write the decision record `docs/decisions/0113-co-owners.md` (design D1 to D6, the constraint for #249: "Shared with me" is rank > 0 and deleting checks `is_owner`; the owner points) and its row in `docs/decisions/README.md`.
+- [x] 9.1 Write the decision record `docs/decisions/0113-co-owners.md` (design D1 to D6, the constraint for #249: "Shared with me" is rank > 0 and deleting checks `is_owner`; the owner points) and its row in `docs/decisions/README.md`.
 - [ ] 9.2 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, and the full `npm run test:e2e`; all green. Tick every task (`docs:` commit).
