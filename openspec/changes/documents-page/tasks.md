@@ -67,8 +67,8 @@ Scope (proposal, design Non-Goals): thumbnails and folders are deferred; do not 
 
 ## 12. The page's calls
 
-- [ ] 12.1 Write the failing Vitest tests of `readDocuments`, `createBoard`, `renameBoard`, `duplicateBoard`, `deleteBoard`, `restoreBoard`, `deleteForever`, `readPages`, `documentsAddress` and `isDocumentsAddress` in `src/app/collab/documents.test.ts` (a fake `fetch`: method, address, `X-CSRF-Token`, `credentials: 'same-origin'`, JSON body; a refused answer gives its code), the test commit adding `documents.ts` whose functions return `null` (or `''`/`false`) without calling `fetch`. In the same commit the rules of design D11 in `src/layering.test.ts` (they pass at once on the current tree: say so in the Red line). Run `npm run test:unit -- src/app/collab/documents.test.ts`; expected failure: the fake `fetch` is never called.
-- [ ] 12.2 Implement it: `src/app/collab/documents.ts`.
+- [x] 12.1 Write the failing Vitest tests of `readDocuments`, `createBoard`, `renameBoard`, `duplicateBoard`, `deleteBoard`, `restoreBoard`, `deleteForever`, `readPages`, `documentsAddress` and `isDocumentsAddress` in `src/app/collab/documents.test.ts` (a fake `fetch`: method, address, `X-CSRF-Token`, `credentials: 'same-origin'`, JSON body; a refused answer gives its code), the test commit adding `documents.ts` whose functions return `null` (or `''`/`false`) without calling `fetch`. In the same commit the rules of design D11 in `src/layering.test.ts` (they pass at once on the current tree: say so in the Red line). Run `npm run test:unit -- src/app/collab/documents.test.ts`; expected failure: the fake `fetch` is never called.
+- [x] 12.2 Implement it: `src/app/collab/documents.ts`.
 
 ## 13. Stop point of Part A
 

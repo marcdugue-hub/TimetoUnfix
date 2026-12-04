@@ -39,86 +39,182 @@ export interface Refused {
 	refused: string
 }
 
-const STUB: Refused = { refused: 'not-implemented' }
+/** The address of the documents page and of its list. */
+const DOCUMENTS = '/documents'
+
+/** The address of the route `rest` of `board`. */
+function boardAddress(board: string, rest = ''): string {
+	return `/board/${encodeURIComponent(board)}${rest}`
+}
+
+/** A request with the CSRF token of the session: the JSON answer (`{ done: true }` for an empty
+ * one), or the code of the refusal (`unavailable` when the server cannot be reached). */
+async function call(
+	fetcher: Fetcher,
+	address: string,
+	csrf: string,
+	method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+	body?: unknown,
+): Promise<Record<string, unknown> | Refused> {
+	try {
+		const headers: Record<string, string> = { 'X-CSRF-Token': csrf }
+		if (body !== undefined) headers['Content-Type'] = 'application/json'
+		const answer = await fetcher(address, {
+			method,
+			credentials: 'same-origin',
+			cache: 'no-store',
+			headers,
+			body: body === undefined ? undefined : JSON.stringify(body),
+		})
+		const text = await answer.text().catch(() => '')
+		let json: unknown = null
+		try {
+			json = text ? JSON.parse(text) : null
+		} catch {
+			json = null
+		}
+		const record = (typeof json === 'object' && json !== null ? json : {}) as Record<
+			string,
+			unknown
+		>
+		if (!answer.ok) {
+			return { refused: typeof record.code === 'string' ? record.code : 'unavailable' }
+		}
+		return answer.status === 204 ? { done: true } : record
+	} catch {
+		return { refused: 'unavailable' }
+	}
+}
+
+const UNAVAILABLE: Refused = { refused: 'unavailable' }
+
+function isRefused(value: unknown): value is Refused {
+	return typeof (value as Refused).refused === 'string'
+}
+
+function isEntry(value: unknown, date: 'updated' | 'deleted'): boolean {
+	const entry = value as Record<string, unknown> | null
+	return (
+		typeof entry === 'object' &&
+		entry !== null &&
+		typeof entry.name === 'string' &&
+		typeof entry.title === 'string' &&
+		typeof entry[date] === 'number'
+	)
+}
 
 /** The boards of the signed-in owner. */
 export async function readDocuments(
-	_fetcher: Fetcher,
-	_csrf: string,
+	fetcher: Fetcher,
+	csrf: string,
 ): Promise<DocumentsList | Refused> {
-	return STUB
+	const answer = await call(fetcher, DOCUMENTS, csrf, 'GET')
+	if (isRefused(answer)) return answer
+	const { mine, shared, trash } = answer
+	const all = (list: unknown, date: 'updated' | 'deleted') =>
+		Array.isArray(list) && list.every((entry) => isEntry(entry, date))
+	if (!all(mine, 'updated') || !all(shared, 'updated') || !all(trash, 'deleted')) {
+		return UNAVAILABLE
+	}
+	return answer as unknown as DocumentsList
+}
+
+/** A name answered by the server, or the refusal. */
+function named(answer: Record<string, unknown> | Refused): { name: string } | Refused {
+	if (isRefused(answer)) return answer
+	return typeof answer.name === 'string' ? { name: answer.name } : UNAVAILABLE
+}
+
+/** An empty answer, or the refusal. */
+function done(answer: Record<string, unknown> | Refused): { done: true } | Refused {
+	if (isRefused(answer)) return answer
+	return answer.done === true ? { done: true } : UNAVAILABLE
 }
 
 /** Creates a board of the signed-in owner: its name. */
 export async function createBoard(
-	_fetcher: Fetcher,
-	_csrf: string,
+	fetcher: Fetcher,
+	csrf: string,
 ): Promise<{ name: string } | Refused> {
-	return STUB
+	return named(await call(fetcher, DOCUMENTS, csrf, 'POST'))
 }
 
 /** Sets the title of `board`. */
 export async function renameBoard(
-	_fetcher: Fetcher,
-	_csrf: string,
-	_board: string,
-	_title: string,
+	fetcher: Fetcher,
+	csrf: string,
+	board: string,
+	title: string,
 ): Promise<{ title: string } | Refused> {
-	return STUB
+	const answer = await call(fetcher, boardAddress(board, '/title'), csrf, 'PUT', { title })
+	if (isRefused(answer)) return answer
+	return typeof answer.title === 'string' ? { title: answer.title } : UNAVAILABLE
 }
 
 /** Makes a copy of `board` titled `title`: the name of the copy. */
 export async function duplicateBoard(
-	_fetcher: Fetcher,
-	_csrf: string,
-	_board: string,
-	_title: string,
+	fetcher: Fetcher,
+	csrf: string,
+	board: string,
+	title: string,
 ): Promise<{ name: string } | Refused> {
-	return STUB
+	return named(await call(fetcher, boardAddress(board, '/duplicate'), csrf, 'POST', { title }))
 }
 
 /** Puts `board` in the trash. */
 export async function deleteBoard(
-	_fetcher: Fetcher,
-	_csrf: string,
-	_board: string,
+	fetcher: Fetcher,
+	csrf: string,
+	board: string,
 ): Promise<{ done: true } | Refused> {
-	return STUB
+	return done(await call(fetcher, boardAddress(board), csrf, 'DELETE'))
 }
 
 /** Takes `board` out of the trash. */
 export async function restoreBoard(
-	_fetcher: Fetcher,
-	_csrf: string,
-	_board: string,
+	fetcher: Fetcher,
+	csrf: string,
+	board: string,
 ): Promise<{ done: true } | Refused> {
-	return STUB
+	return done(await call(fetcher, boardAddress(board, '/restore'), csrf, 'POST'))
 }
 
 /** Removes `board` of the trash for good. */
 export async function deleteForever(
-	_fetcher: Fetcher,
-	_csrf: string,
-	_board: string,
+	fetcher: Fetcher,
+	csrf: string,
+	board: string,
 ): Promise<{ done: true } | Refused> {
-	return STUB
+	return done(await call(fetcher, boardAddress(board, '/forever'), csrf, 'DELETE'))
 }
 
 /** The pages of `board`, in their order. */
 export async function readPages(
-	_fetcher: Fetcher,
-	_csrf: string,
-	_board: string,
+	fetcher: Fetcher,
+	csrf: string,
+	board: string,
 ): Promise<{ pages: BoardPage[] } | Refused> {
-	return STUB
+	const answer = await call(fetcher, boardAddress(board, '/pages'), csrf, 'GET')
+	if (isRefused(answer)) return answer
+	const pages = answer.pages
+	const valid =
+		Array.isArray(pages) &&
+		pages.every(
+			(p) =>
+				typeof p === 'object' &&
+				p !== null &&
+				typeof (p as BoardPage).id === 'string' &&
+				typeof (p as BoardPage).name === 'string',
+		)
+	return valid ? { pages: pages as BoardPage[] } : UNAVAILABLE
 }
 
 /** The address of the documents page. */
 export function documentsAddress(): string {
-	return ''
+	return DOCUMENTS
 }
 
 /** True when `location` is the address of the documents page. */
-export function isDocumentsAddress(_location: { pathname: string }): boolean {
-	return false
+export function isDocumentsAddress(location: { pathname: string }): boolean {
+	return location.pathname.replace(/\/+$/, '') === DOCUMENTS
 }
