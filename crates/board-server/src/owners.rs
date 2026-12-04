@@ -120,6 +120,14 @@ pub(crate) async fn remove(
         Ok(Ok(Err(code))) => return answer(StatusCode::BAD_REQUEST, json!({ "code": code })),
         _ => return unavailable(),
     }
+    // The removed owner's connections close at once, under the lock order of `join` (the rooms,
+    // then the room), so that no join of it slips through (design D2).
+    {
+        let boards = hub.boards.lock().await;
+        if let Some(room) = boards.get(&name) {
+            room.lock().await.close_owner(id);
+        }
+    }
     crate::log::info("owner-removed", json!({ "board": name }));
     list(&hub, &name, caller).await
 }

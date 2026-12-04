@@ -564,6 +564,7 @@ async fn join(
             seed,
             role,
             upload,
+            owner: account.as_ref().map(|a| a.id),
             account: account.map(|a| a.name),
             link,
             name: guest_name,
