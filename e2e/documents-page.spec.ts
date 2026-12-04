@@ -22,7 +22,12 @@ import { lastCopy, recordCopies, shareDialog } from './helpers/links'
 import { ADA, ownersSection, type TestOwner } from './helpers/owners'
 import { createPage, pageAt, pageNames, renamePage } from './helpers/pages'
 import { uniqueBoard } from './helpers/participants'
-import { propertiesButton, propertiesCancel, propertiesTitle } from './helpers/properties'
+import {
+	chooseLanguage,
+	propertiesButton,
+	propertiesCancel,
+	propertiesTitle,
+} from './helpers/properties'
 
 /** Whitelisted owners, one or two per test, so that each test sees only its own boards. */
 const OWNERS: readonly string[] = Array.from(
@@ -325,6 +330,133 @@ test.describe('Managing documents is not an undo step', () => {
 		await redo(page)
 		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(1)
 		expect(await title()).toBe('Target')
+		await page.context().close()
+	})
+})
+
+test.describe('The documents page is named in both languages', () => {
+	/** The texts of the page and of the Delete confirmations in `locale`, for the board "Plan". */
+	async function readsIn(
+		browser: import('@playwright/test').Browser,
+		who: TestOwner,
+		locale: string,
+		w: Record<string, string>,
+	) {
+		const page = await onDocuments(browser, server, who, locale)
+		await boardTitled(page, 'Plan')
+		await page.reload()
+		await expect(page.getByText(w.banner ?? '')).toBeVisible()
+		for (const name of [w.mine, w.shared, w.trash]) {
+			await expect(section(page, name ?? '')).toBeVisible()
+		}
+		await expect(page.getByRole('searchbox', { name: w.search })).toBeVisible()
+		await expect(page.getByRole('button', { name: w.new })).toBeVisible()
+		const plan = row(page, w.mine ?? '', 'Plan')
+		for (const button of [w.rename, w.duplicate, w.share, w.delete]) {
+			await expect(plan.getByRole('button', { name: button, exact: true })).toBeVisible()
+		}
+		const asked: string[] = []
+		page.on('dialog', (dialog) => {
+			asked.push(dialog.message())
+			void dialog.accept()
+		})
+		await plan.getByRole('button', { name: w.delete, exact: true }).click()
+		const trashed = row(page, w.trash ?? '', 'Plan')
+		await expect(trashed.getByRole('button', { name: w.restore })).toBeVisible()
+		await trashed.getByRole('button', { name: w.forever }).click()
+		await expect(titles(page, w.trash ?? '')).toHaveCount(0)
+		expect(asked).toEqual([w.deleteConfirm, w.foreverConfirm])
+		await page.context().close()
+	}
+
+	test('The documents page is written in English', async ({ browser }) => {
+		await readsIn(browser, owner(17), 'en-US', {
+			banner: 'This server has no backup policy. Remember to export your important boards locally.',
+			mine: 'My boards',
+			shared: 'Shared with me',
+			trash: 'Trash',
+			search: 'Search boards',
+			new: 'New board',
+			rename: 'Rename',
+			duplicate: 'Duplicate',
+			share: 'Share',
+			delete: 'Delete',
+			deleteConfirm: 'Move this board to the trash?',
+			restore: 'Restore',
+			forever: 'Delete forever',
+			foreverConfirm: 'Delete this board forever? This cannot be undone.',
+		})
+	})
+
+	test('The documents page is written in French', async ({ browser }) => {
+		await readsIn(browser, owner(18), 'fr-FR', {
+			banner:
+				"Ce serveur ne fait pas l'objet d'une politique de sauvegarde. Pensez à exporter vos boards importants en local.",
+			mine: 'Mes tableaux',
+			shared: 'Partagés avec moi',
+			trash: 'Corbeille',
+			search: 'Rechercher un tableau',
+			new: 'Nouveau tableau',
+			rename: 'Renommer',
+			duplicate: 'Dupliquer',
+			share: 'Partager',
+			delete: 'Supprimer',
+			deleteConfirm: 'Mettre ce tableau à la corbeille ?',
+			restore: 'Restaurer',
+			forever: 'Supprimer définitivement',
+			foreverConfirm: 'Supprimer définitivement ce tableau ? Cette action est irréversible.',
+		})
+	})
+
+	test('An untitled board and a copy are named in both languages', async ({ browser }) => {
+		for (const [i, locale, mine, untitled, copy, duplicate] of [
+			[19, 'en-US', 'My boards', 'Untitled board', 'Copy of Untitled board', 'Duplicate'],
+			[
+				20,
+				'fr-FR',
+				'Mes tableaux',
+				'Tableau sans titre',
+				'Copie de Tableau sans titre',
+				'Dupliquer',
+			],
+		] as const) {
+			const page = await onDocuments(browser, server, owner(i), locale)
+			await page
+				.getByRole('button', { name: locale === 'en-US' ? 'New board' : 'Nouveau tableau' })
+				.click()
+			await expect(page.getByTestId('board')).toBeVisible()
+			await page.goto(documentsPage(server))
+			await row(page, mine, untitled).getByRole('button', { name: duplicate }).click()
+			await expect
+				.poll(async () => (await titles(page, mine).allTextContents()).sort())
+				.toEqual([copy, untitled].sort())
+			await page.context().close()
+		}
+	})
+
+	test('The screen of a board in the trash is written in both languages', async ({ browser }) => {
+		for (const [i, locale, text] of [
+			[21, 'en-US', 'This board is in the trash. Restore it from My boards.'],
+			[22, 'fr-FR', 'Ce tableau est dans la corbeille. Restaurez-le depuis Mes tableaux.'],
+		] as const) {
+			const page = await onDocuments(browser, server, owner(i), locale)
+			const name = await boardTitled(page, 'Plan')
+			expect((await callServer(page, 'DELETE', `/board/${name}`)).status).toBe(204)
+			await page.goto(`${server.origin}/?board=${name}`)
+			await expect(page.getByText(text)).toBeVisible()
+			await page.context().close()
+		}
+	})
+
+	test('The My boards entry follows the language', async ({ browser }) => {
+		const a = owner(23)
+		const page = await onDocuments(browser, server, a)
+		const name = await boardTitled(page, 'Plan')
+		await page.goto(boardPage(server, name))
+		await page.waitForFunction(() => window.__e2e?.ready === true)
+		await chooseLanguage(page, 'fr')
+		await page.getByRole('button', { name: `Compte : ${a.name}` }).click()
+		await expect(page.getByRole('link', { name: 'Mes tableaux' })).toBeVisible()
 		await page.context().close()
 	})
 })

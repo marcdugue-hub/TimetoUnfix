@@ -23,7 +23,11 @@ export async function onDocuments(
 	const context = await browser.newContext({ locale })
 	const page = await context.newPage()
 	await page.goto(documentsPage(server))
-	await signInWith(page, 'Google').click()
+	// The sign-in screen speaks the browser's language.
+	const link = locale.startsWith('fr')
+		? page.getByRole('link', { name: 'Se connecter avec Google' })
+		: signInWith(page, 'Google')
+	await link.click()
 	await confirmAtProvider(page, owner.email, { name: owner.name })
 	await expect(page.getByTestId('documents-list')).toBeVisible()
 	return page
