@@ -402,3 +402,70 @@ async fn an_owner_duplicates_a_board_a_duplicate_beyond_the_quota_is_refused() {
     assert_eq!(count(&config, owned), before, "A owns no new board");
     assert!(names(&documents(&a).await, "mine").is_empty());
 }
+
+/// An owner duplicates a board › The server duplicates a board for the caller only
+#[tokio::test]
+async fn an_owner_duplicates_a_board_the_server_duplicates_a_board_for_the_caller_only() {
+    let (config, a, b) = a_with_quota(1_000_000).await;
+    let (mut socket, welcome) = b.join("b").await;
+    let bytes = png_of_size(2000, 9);
+    let asset = prepared_id(&bytes);
+    assert_eq!(
+        upload(b.addr, "b", Some(&key_of(&welcome)), &bytes)
+            .await
+            .status,
+        201
+    );
+    apply(
+        &mut socket,
+        vec![
+            put("n1", 0.0),
+            put_on(&first_page(), image("i1", 200.0, &asset)),
+        ],
+    )
+    .await;
+    assert_eq!(b.add_owner("b", A).await.status, 200);
+    b.token("b", "guest", &["page-0"]).await;
+    assert_eq!(rename(&b, "b", "Target").await.status, 200);
+    let name = name_of(&duplicate(&a, "b", "Copy of Target").await);
+    assert_ne!(name, "b");
+    let q = |sql: &str| count(&config, &sql.replace("{name}", &name));
+    assert_eq!(
+        q("SELECT COUNT(*) FROM documents WHERE name = '{name}' AND title = 'Copy of Target'"),
+        1
+    );
+    assert_eq!(
+        q("SELECT COUNT(*) FROM document_owners WHERE document = '{name}'"),
+        1
+    );
+    assert_eq!(
+        q(
+            "SELECT COUNT(*) FROM document_owners WHERE document = '{name}' AND rank = 0
+           AND owner_id = (SELECT owner_id FROM document_owners WHERE document = 'b' AND rank = 1)"
+        ),
+        1,
+        "A alone in the list of the copy"
+    );
+    assert_eq!(q("SELECT COUNT(*) FROM links WHERE document = '{name}'"), 0);
+    assert_eq!(
+        count(
+            &config,
+            &format!(
+                "SELECT COUNT(*) FROM document_media WHERE document = '{name}' AND media = '{asset}'"
+            )
+        ),
+        1
+    );
+    let (_copy, welcome) = a.join(&name).await;
+    assert_eq!(welcome["role"], "owner", "{welcome}");
+    let doc = document_of(&welcome);
+    let ids: Vec<String> = doc.pages[0].shapes.iter().map(|s| s.id.0.clone()).collect();
+    assert_eq!(ids, vec!["n1", "i1"], "{welcome}");
+    assert_eq!(welcome["title"], "Copy of Target", "{welcome}");
+    assert_eq!(
+        q("SELECT COUNT(*) FROM document_owners WHERE document = 'b'"),
+        2
+    );
+    assert_eq!(q("SELECT COUNT(*) FROM links WHERE document = 'b'"), 1);
+    assert_eq!(title_in_list(&b, "b").await, "Target");
+}
