@@ -28,6 +28,7 @@ import {
 	renamePage,
 } from './helpers/pages'
 import { placesOf, uniqueBoard } from './helpers/participants'
+import { chooseLanguage } from './helpers/properties'
 
 /**
  * The guest and reader links of a board (change `guest-links`, spec `sharing`): the fake provider
@@ -428,4 +429,112 @@ test.describe('A participant who joined by a link never exports', () => {
 			await owner.context().close()
 		})
 	}
+})
+
+/** The words of the Share dialog in one language. */
+const SHARE_WORDS = {
+	en: {
+		button: 'Share',
+		dialog: 'Share',
+		guest: 'Guest (can edit)',
+		reader: 'Reader (view only)',
+		pages: 'Pages shared',
+		copy: 'Copy link',
+		new: 'New link',
+		copied: 'Link copied',
+		confirm: 'The current link will stop working. Make a new link?',
+	},
+	fr: {
+		button: 'Partager',
+		dialog: 'Partager',
+		guest: 'Invité (peut modifier)',
+		reader: 'Lecteur (lecture seule)',
+		pages: 'Pages partagées',
+		copy: 'Copier le lien',
+		new: 'Nouveau lien',
+		copied: 'Lien copié',
+		confirm: 'Le lien actuel cessera de fonctionner. Créer un nouveau lien ?',
+	},
+} as const
+
+/** A signed-in owner on a new board with a Post-it, its document in `language`. */
+async function ownerIn(
+	browser: import('@playwright/test').Browser,
+	title: string,
+	language: 'en' | 'fr',
+) {
+	const { owner, board } = await boardWithPostIt(browser, title)
+	if (language === 'fr') await chooseLanguage(owner, 'fr')
+	return { owner, board }
+}
+
+test.describe('The Share dialog is named in both languages', () => {
+	for (const [language, name] of [
+		['en', 'The Share dialog is written in English'],
+		['fr', 'The Share dialog is written in French'],
+	] as const) {
+		test(name, async ({ browser }) => {
+			const words = SHARE_WORDS[language]
+			const { owner } = await ownerIn(browser, `share words ${language}`, language)
+			await owner.getByRole('button', { name: words.button, exact: true }).click()
+			const dialog = owner.getByRole('dialog', { name: words.dialog })
+			await expect(dialog).toBeVisible()
+			await expect(dialog.getByRole('radio', { name: words.guest })).toBeVisible()
+			await expect(dialog.getByRole('radio', { name: words.reader })).toBeVisible()
+			await expect(dialog.getByRole('group', { name: words.pages })).toBeVisible()
+			await expect(dialog.getByRole('button', { name: words.new })).toBeVisible()
+			await dialog.getByRole('button', { name: words.copy }).click()
+			await expect(dialog.getByText(words.copied)).toBeVisible()
+			await owner.context().close()
+		})
+	}
+
+	test('The confirmation of a new link is written in both languages', async ({ browser }) => {
+		for (const language of ['en', 'fr'] as const) {
+			const words = SHARE_WORDS[language]
+			const { owner, board } = await ownerIn(browser, `confirm words ${language}`, language)
+			await makeLink(owner, board, 'guest')
+			await owner.getByRole('button', { name: words.button, exact: true }).click()
+			const dialog = owner.getByRole('dialog', { name: words.dialog })
+			await dialog.getByRole('button', { name: words.new }).click()
+			await expect(dialog.getByText(words.confirm)).toBeVisible()
+			await owner.context().close()
+		}
+	})
+})
+
+test.describe('The screens of a link are named in both languages', () => {
+	test('The name screen is written in both languages', async ({ browser }) => {
+		const { owner, board } = await boardWithPostIt(browser, 'name screen words')
+		const address = linkAddress(server, board, 'guest', await makeLink(owner, board, 'guest'))
+		for (const [locale, title, field, button] of [
+			['en-US', 'Join the board', 'Your name', 'Join'],
+			['fr-FR', 'Rejoindre le tableau', 'Votre nom', 'Rejoindre'],
+		] as const) {
+			const { page } = await openLink(browser, address, locale)
+			await expect(page.getByRole('heading', { name: title })).toBeVisible()
+			await expect(page.getByRole('textbox', { name: field })).toBeVisible()
+			await expect(page.getByRole('button', { name: button, exact: true })).toBeVisible()
+			await page.context().close()
+		}
+		await owner.context().close()
+	})
+
+	test('The screen of a link that no longer works is written in both languages', async ({
+		browser,
+	}) => {
+		const board = uniqueBoard('link screen words')
+		for (const [locale, text] of [
+			['en-US', LINK_GONE],
+			['fr-FR', 'Ce lien ne fonctionne plus. Demandez-en un nouveau au propriétaire du tableau.'],
+		] as const) {
+			const { page } = await openLink(
+				browser,
+				linkAddress(server, board, 'reader', INVENTED),
+				locale,
+			)
+			await expect(page.getByText(text)).toBeVisible()
+			await page.context().close()
+		}
+	})
 })

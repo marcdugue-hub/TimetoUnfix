@@ -97,8 +97,8 @@ Two parts: **Part A, the server (sections 1 to 8)** ends on the stop point 8.3, 
 
 ## 13. Languages
 
-- [ ] 13.1 Write the failing Vitest test `The screens of a link are named in both languages › The sharing words are in both dictionaries` (the keys `share.*`) in `src/i18n/i18n.test.ts`, and the e2e tests `The Share dialog is named in both languages › The Share dialog is written in English`, `› The Share dialog is written in French`, `› The confirmation of a new link is written in both languages`, `The screens of a link are named in both languages › The name screen is written in both languages`, `› The screen of a link that no longer works is written in both languages`. Run `npm run test:unit -- src/i18n` and the e2e file; expected failure: the French dictionary lacks the `share.*` keys, and the French screens show the English texts.
-- [ ] 13.2 Implement it: the `share.*` keys in `src/i18n/` (fr, en) with the texts of the spec; the name and link screens through `screenLanguage`, the dialog through the document's language.
+- [x] 13.1 Write the failing Vitest test `The screens of a link are named in both languages › The sharing words are in both dictionaries` (the keys `share.*`) in `src/i18n/i18n.test.ts`, and the e2e tests `The Share dialog is named in both languages › The Share dialog is written in English`, `› The Share dialog is written in French`, `› The confirmation of a new link is written in both languages`, `The screens of a link are named in both languages › The name screen is written in both languages`, `› The screen of a link that no longer works is written in both languages`. Run `npm run test:unit -- src/i18n` and the e2e file; expected failure: the French dictionary lacks the `share.*` keys, and the French screens show the English texts.
+- [x] 13.2 Implement it: the `share.*` keys in `src/i18n/` (fr, en) with the texts of the spec; the name and link screens through `screenLanguage`, the dialog through the document's language.
 
 ## 14. Whole suite
 
