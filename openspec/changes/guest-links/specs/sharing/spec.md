@@ -152,7 +152,7 @@ The server SHALL send a guest or a reader a view of the document holding only th
 
 ### Requirement: A guest changes the slides of its own frames only
 
-The server SHALL accept a guest's change of the presentation sequence only when it adds the frames that the same patch creates on a shared page, or removes the frames that it deletes, keeping the order of the other slides; any other change of the sequence SHALL be refused with `forbidden`. The server SHALL keep the slides of the pages the guest does not see.
+The server SHALL accept a guest's change of the presentation sequence only when it adds the frames that the same patch creates on a shared page, or removes the frames that it deletes, keeping the order of the other slides; any other change of the sequence SHALL be refused with `forbidden`. The server SHALL keep the slides of the pages the guest does not see. A guest's put of a shape whose id a page other than its target page already holds SHALL be refused with `forbidden`, and a guest's delete SHALL never remove the slide of a frame that a page not shared with the guest still holds.
 
 #### Scenario: A guest's frame brings its slide
 - **GIVEN** an owner A and a guest on "a" of the pages "Today" and "Target", each holding a frame in the presentation, the guest link sharing "Target"
@@ -168,6 +168,11 @@ The server SHALL accept a guest's change of the presentation sequence only when 
 - **GIVEN** an owner A and a guest on "a", two frames of a shared page in the presentation
 - **WHEN** the guest sends a patch that swaps their slides
 - **THEN** the guest receives the error `forbidden` then its view, and the order of the presentation does not change
+
+#### Scenario: A guest cannot reuse the id of a shape of another page
+- **GIVEN** an owner A and a guest on "a", a frame of "Today" and a frame of "Target" in the presentation, the guest link sharing "Target"
+- **WHEN** the guest sends the patch that creates on "Target" a frame with the id of the frame of "Today" and adds its slide, then the patch that deletes that id on "Target" and removes its slide
+- **THEN** the first patch is refused with `forbidden`, and "Today" still holds its frame and A's presentation still holds the frame of "Today" then the frame of "Target"
 
 ### Requirement: The Share button opens the Share dialog
 

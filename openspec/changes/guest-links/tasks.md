@@ -108,3 +108,8 @@ Two parts: **Part A, the server (sections 1 to 8)** ends on the stop point 8.3, 
 
 - [x] 15.1 Write the decision record `docs/decisions/NNNN-guest-links.md` (next free number, D1 to D11 of design.md, the owner points of its Open Questions, the deployment note on access logs and query strings, the rule that presence and facilitation messages go through the view, the command `board-server link`), and its row in `docs/decisions/README.md`.
 - [x] 15.2 Update `AGENTS.md` (Layers: `src/app/share/`, `/links` only from `src/app/collab/`; Commands: a link in `npm run dev:online` is `&guest=<token>` once an owner made one, the address roles stay under trust; `board-server link --config <path> <board> <guest|reader>` for `scripts/collab-measure.ts`) and the `README.md` section of the online mode if it names `role=guest`.
+
+## 16. A guest's ids (review fix)
+
+- [ ] 16.1 Write the failing server test `A guest changes the slides of its own frames only › A guest cannot reuse the id of a shape of another page` in `crates/board-server/tests/rights.rs` (the put of the id of the frame of "Today" on "Target" with its slide, then the delete of that id with its slide removed), and the unit test of the slides rewrite in `rights.rs` (a frame id held by an unshared page and a shared page: the guest's delete on the shared page keeps its slide). Run `cargo test -p board-server rights`; expected failure: the put is numbered instead of `forbidden`, the presentation loses the frame of "Today", the rewrite drops the slide.
+- [ ] 16.2 Implement it: `allowed` refuses a guest's put whose id a page other than its target page holds; `guest_slides` removes a slide only when no page outside the shared ones holds its frame.
