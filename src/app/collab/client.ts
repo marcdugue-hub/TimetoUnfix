@@ -68,6 +68,7 @@ function patchAssets(patch: Patch): string[] {
 export function onlineAddress(
 	search: string,
 	page: { protocol: string; host: string } = window.location,
+	_name?: string,
 ): string | null {
 	const params = new URLSearchParams(search)
 	const board = params.get('board')
