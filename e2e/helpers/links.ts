@@ -11,21 +11,30 @@ import { pageIds } from './pages'
 /** The owner of the tests: the first address of the whitelist. */
 export const OWNER = 'ada@example.test'
 
-/** A signed-in owner on its board `board`, in a browser of its own: the page and its roles. */
+/**
+ * A signed-in owner on its board `board`, in a browser of its own: the page, the roles of its
+ * welcomes and every text frame it receives.
+ */
 export async function ownerOn(
 	browser: Browser,
 	server: SignedInServer,
 	board: string,
 	locale = 'en-US',
-): Promise<{ page: Page; roles: string[] }> {
+): Promise<{ page: Page; roles: string[]; frames: string[] }> {
 	const context = await browser.newContext({ locale })
 	await recordCopies(context)
 	const page = await context.newPage()
 	const roles = welcomeRoles(page)
+	const frames: string[] = []
+	page.on('websocket', (socket) =>
+		socket.on('framereceived', (frame) => {
+			frames.push(String(frame.payload))
+		}),
+	)
 	await page.goto(boardPage(server, board))
 	await signIn(page, 'Google', OWNER)
 	await expect.poll(() => roles).toEqual(['owner'])
-	return { page, roles }
+	return { page, roles, frames }
 }
 
 /**

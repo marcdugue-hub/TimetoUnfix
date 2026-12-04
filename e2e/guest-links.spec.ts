@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { make, pressEscape } from './helpers'
+import { createShape, dragShapeBy, make, pressEscape } from './helpers'
 import { type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
 import { joinAs, linkAddress, makeLink, nameField, OWNER, openLink, ownerOn } from './helpers/links'
 import { placesOf, uniqueBoard } from './helpers/participants'
@@ -25,10 +25,10 @@ test.afterAll(async () => {
 /** A signed-in owner on a new board holding one Post-it: the page, the board and the Post-it. */
 async function boardWithPostIt(browser: import('@playwright/test').Browser, title: string) {
 	const board = uniqueBoard(title)
-	const { page } = await ownerOn(browser, server, board)
+	const { page, frames } = await ownerOn(browser, server, board)
 	const id = await make(page, 'postIt', { x: 400, y: 300 })
 	await pressEscape(page)
-	return { owner: page, board, id }
+	return { owner: page, board, id, frames }
 }
 
 test.describe('A guest gives a name before joining', () => {
@@ -100,5 +100,41 @@ test.describe('A link that does not work is explained', () => {
 		await page.waitForTimeout(3_000)
 		expect(sockets()).toBe(opened)
 		await page.context().close()
+	})
+})
+
+test.describe("A reader's board is read-only", () => {
+	test("A reader's gesture changes nothing", async ({ browser }) => {
+		const { owner, board, id, frames } = await boardWithPostIt(browser, 'reader gesture')
+		const token = await makeLink(owner, board, 'reader')
+		const { page, roles } = await openLink(browser, linkAddress(server, board, 'reader', token))
+		await expect.poll(() => roles).toEqual(['reader'])
+		await expect.poll(async () => (await placesOf(page)).map((s) => s.id)).toEqual([id])
+		const before = await placesOf(page)
+		const seen = frames.length
+		await createShape(page, 'postIt', { x: 700, y: 300 })
+		await pressEscape(page)
+		await dragShapeBy(page, id, { x: 200, y: 0 })
+		await page.waitForTimeout(500)
+		expect(await placesOf(page)).toEqual(before)
+		await expect(page.getByText('Reconnecting…')).toHaveCount(0)
+		expect(frames.slice(seen)).toEqual([])
+		await page.context().close()
+		await owner.context().close()
+	})
+
+	test('A reader still follows the changes of the owner', async ({ browser }) => {
+		const board = uniqueBoard('reader follows')
+		const { page: owner } = await ownerOn(browser, server, board)
+		const token = await makeLink(owner, board, 'reader')
+		const { page, roles } = await openLink(browser, linkAddress(server, board, 'reader', token))
+		await expect.poll(() => roles).toEqual(['reader'])
+		const id = await make(owner, 'postIt', { x: 400, y: 300 })
+		await pressEscape(owner)
+		const placed = await placesOf(owner)
+		expect(placed.map((s) => s.id)).toEqual([id])
+		await expect.poll(() => placesOf(page)).toEqual(placed)
+		await page.context().close()
+		await owner.context().close()
 	})
 })

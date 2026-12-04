@@ -74,8 +74,8 @@ Two parts: **Part A, the server (sections 1 to 8)** ends on the stop point 8.3, 
 - [x] 10.2 Implement it: `src/app/share/NameScreen.tsx`, the flow of `BoardPage.tsx` (the screen before the client starts for a `guest=` address, the remembered name).
 - [x] 10.3 Write the failing e2e test `A link that does not work is explained › An unknown link is explained`. Run the same file; expected failure: the text "This link no longer works…" is not shown.
 - [x] 10.4 Implement it: `src/app/share/LinkScreen.tsx` for the three link refusals.
-- [ ] 10.5 Write the failing e2e tests `A reader's board is read-only › A reader's gesture changes nothing` and `› A reader still follows the changes of the owner` (spec `online-client`). Run the same file; expected failure: the reader page holds two Post-its (the local gesture applied before the server refused it).
-- [ ] 10.6 Implement it: wire the reader's read-only state of 9.2 without the banner.
+- [x] 10.5 Write the failing e2e tests `A reader's board is read-only › A reader's gesture changes nothing` and `› A reader still follows the changes of the owner` (spec `online-client`). Run the same file; expected failure: the reader page holds two Post-its (the local gesture applied before the server refused it).
+- [x] 10.6 Implement it: wire the reader's read-only state of 9.2 without the banner.
 
 ## 11. The Share dialog
 
