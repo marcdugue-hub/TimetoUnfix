@@ -207,6 +207,9 @@ pub(crate) async fn rename(
         let seq = room.accept(&patch);
         room.broadcast("server", seq, &patch);
         crate::changed(&hub, &name, &shared, &mut room);
+        drop(room);
+        // Written at once, so that the list shows the new title (design D13).
+        crate::write(&hub, &name, &shared).await;
     } else {
         let store = Arc::clone(&hub.store);
         let (key, t) = (name.clone(), title.clone());
@@ -240,27 +243,59 @@ pub(crate) async fn duplicate(
     let Some(caller) = owner_request(&hub, &headers, &name, true).await else {
         return forbidden();
     };
-    let Some(_title) = title_of(&hub, &body) else {
+    let Some(title) = title_of(&hub, &body) else {
         return bad_title();
     };
-    let store = Arc::clone(&hub.store);
-    let shared = Arc::clone(&hub);
-    let source = name.clone();
-    let checked = tokio::task::spawn_blocking(move || {
-        store.duplicate_board(&source, caller, |hash| {
-            shared
-                .whitelist
-                .quota(&shared.config, hash)
-                .unwrap_or(shared.config.owner_quota_bytes)
+    // The source: the room's document when it is loaded, read under its lock, else the stored one.
+    let room = hub.boards.lock().await.get(&name).map(Arc::clone);
+    let source = match room {
+        Some(room) => {
+            let held = room.lock().await;
+            Some((
+                held.doc.clone(),
+                held.seeds.iter().cloned().collect::<Vec<_>>(),
+            ))
+        }
+        None => {
+            let store = Arc::clone(&hub.store);
+            let key = name.clone();
+            match tokio::task::spawn_blocking(move || store.load(&key)).await {
+                Ok(Ok(stored)) => stored.map(|s| (s.doc, s.seeds)),
+                _ => return unavailable(),
+            }
+        }
+    };
+    let (mut doc, seeds) = source.unwrap_or_else(|| {
+        (
+            board_model::patch::fold(board_model::Document::default()),
+            Vec::new(),
+        )
+    });
+    doc.meta.title = Some(title);
+    loop {
+        let copy = drawn_name();
+        let store = Arc::clone(&hub.store);
+        let shared = Arc::clone(&hub);
+        let (source, key, doc, seeds) = (name.clone(), copy.clone(), doc.clone(), seeds.clone());
+        let made = tokio::task::spawn_blocking(move || {
+            store.duplicate_board(&source, &key, caller, &doc, &seeds, |hash| {
+                shared
+                    .whitelist
+                    .quota(&shared.config, hash)
+                    .unwrap_or(shared.config.owner_quota_bytes)
+            })
         })
-    })
-    .await;
-    match checked {
-        Ok(Ok(Ok(()))) => answer(
-            StatusCode::NOT_IMPLEMENTED,
-            json!({ "code": "not-implemented" }),
-        ),
-        Ok(Ok(Err(code))) => answer(StatusCode::BAD_REQUEST, json!({ "code": code })),
-        _ => unavailable(),
+        .await;
+        match made {
+            Ok(Ok(Ok(true))) => {
+                crate::log::info("board-duplicated", json!({ "board": copy, "from": name }));
+                return answer(StatusCode::OK, json!({ "name": copy }));
+            }
+            Ok(Ok(Ok(false))) => {}
+            Ok(Ok(Err(code))) => {
+                return answer(StatusCode::BAD_REQUEST, json!({ "code": code }));
+            }
+            _ => return unavailable(),
+        }
     }
 }

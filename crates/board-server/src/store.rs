@@ -923,16 +923,65 @@ fn copy_fits(
 }
 
 impl Store {
-    /// Checks that a copy of `source` fits the quota of `caller` (design D5).
+    /// Stores the copy `name` of `source` holding `doc` with the author seeds `seeds` (design D5):
+    /// sequence 0, `caller` alone in its list, the image links of `source`, no link; within the
+    /// quota of `caller` (`quota_of` its address hash), checked in the same transaction. False,
+    /// storing nothing, when a board of that name exists.
     pub(crate) fn duplicate_board(
         &self,
         source: &str,
+        name: &str,
         caller: i64,
+        doc: &Document,
+        seeds: &[String],
         quota_of: impl Fn(&[u8]) -> u64,
-    ) -> std::io::Result<Result<(), &'static str>> {
+    ) -> std::io::Result<Result<bool, &'static str>> {
+        let json = serde_json::to_vec(doc).map_err(failed)?;
+        let content = zstd::encode_all(json.as_slice(), 3)?;
+        let seeds = serde_json::to_string(seeds).map_err(failed)?;
+        let title = doc.meta.title.clone().unwrap_or_default();
         let mut conn = self.conn.lock().map_err(failed)?;
         let tx = conn.transaction().map_err(failed)?;
-        copy_fits(&tx, source, caller, quota_of)
+        if let Err(code) = copy_fits(&tx, source, caller, quota_of)? {
+            return Ok(Err(code));
+        }
+        let taken: bool = tx
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM documents WHERE name = ?1)
+                     OR EXISTS (SELECT 1 FROM document_owners WHERE document = ?1)",
+                params![name],
+                |row| row.get(0),
+            )
+            .map_err(failed)?;
+        if taken {
+            return Ok(Ok(false));
+        }
+        tx.execute(
+            "INSERT INTO documents (name, seq, seeds, content, updated, owner, title)
+             VALUES (?1, 0, ?2, ?3, ?4, ?5, ?6)",
+            params![
+                name,
+                seeds,
+                content,
+                now_millis(),
+                caller.to_string(),
+                title
+            ],
+        )
+        .map_err(failed)?;
+        tx.execute(
+            "INSERT INTO document_owners (document, owner_id, rank) VALUES (?1, ?2, 0)",
+            params![name, caller],
+        )
+        .map_err(failed)?;
+        tx.execute(
+            "INSERT OR IGNORE INTO document_media (document, media)
+             SELECT ?1, media FROM document_media WHERE document = ?2",
+            params![name, source],
+        )
+        .map_err(failed)?;
+        tx.commit().map_err(failed)?;
+        Ok(Ok(true))
     }
 }
 

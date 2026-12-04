@@ -37,8 +37,8 @@ Scope (proposal, design Non-Goals): thumbnails and folders are deferred; do not 
 
 - [x] 6.1 Write the failing test `An owner duplicates a board › A duplicate beyond the quota is refused` (A's `quota_bytes = 1000` in the whitelist; B uploads an image of 2 000 bytes to its board with the helpers of `tests/media.rs`, moved to `tests/common` in this commit if needed; B adds A; A posts `/board/b/duplicate`). Run the file; expected failure: 404/405 instead of 400 `quota-exceeded`.
 - [x] 6.2 Implement it: `POST /board/{name}/duplicate` with the title check and the quota check in one transaction (design D5); a request within the quota answers 501 until 6.4.
-- [ ] 6.3 Write the failing test `An owner duplicates a board › The server duplicates a board for the caller only` (owners and links read through `GET /board/{name}/owners` and the links route, or the database; the copy joined by A). Run the file; expected failure: the answer is 501 instead of 200 with a name.
-- [ ] 6.4 Implement it: the copy of design D5 (source from the room under its lock or the store, drawn name, the given title, the same seeds, `seq` 0, the caller alone at rank 0, the `document_media` rows, no link, in the quota transaction).
+- [x] 6.3 Write the failing test `An owner duplicates a board › The server duplicates a board for the caller only` (owners and links read through `GET /board/{name}/owners` and the links route, or the database; the copy joined by A). Run the file; expected failure: the answer is 501 instead of 200 with a name.
+- [x] 6.4 Implement it: the copy of design D5 (source from the room under its lock or the store, drawn name, the given title, the same seeds, `seq` 0, the caller alone at rank 0, the `document_media` rows, no link, in the quota transaction).
 
 ## 7. The trash
 
