@@ -985,6 +985,36 @@ impl Store {
     }
 }
 
+impl Store {
+    /// True when `document` is in the trash (design D6).
+    pub(crate) fn in_trash(&self, document: &str) -> std::io::Result<bool> {
+        let conn = self.conn.lock().map_err(failed)?;
+        conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM documents WHERE name = ?1 AND deleted IS NOT NULL)",
+            params![document],
+            |row| row.get(0),
+        )
+        .map_err(failed)
+    }
+
+    /// Puts `document` in the trash now (design D6); a board never written is stored empty first.
+    pub(crate) fn trash(&self, document: &str) -> std::io::Result<()> {
+        let empty = board_model::patch::fold(Document::default());
+        let json = serde_json::to_vec(&empty).map_err(failed)?;
+        let content = zstd::encode_all(json.as_slice(), 3)?;
+        let now = now_millis();
+        let conn = self.conn.lock().map_err(failed)?;
+        conn.execute(
+            "INSERT INTO documents (name, seq, seeds, content, updated, deleted)
+             VALUES (?1, 0, '[]', ?2, ?3, ?3)
+             ON CONFLICT(name) DO UPDATE SET deleted = excluded.deleted",
+            params![document, content, now],
+        )
+        .map_err(failed)?;
+        Ok(())
+    }
+}
+
 /// What an accepted upload did: whether the bytes were new on the server, and the usage of the
 /// owner it counts against after it (design D6).
 pub(crate) struct Put {

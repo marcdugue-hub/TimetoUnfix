@@ -170,6 +170,19 @@ impl Room {
         }
     }
 
+    /// Closes every participant of a board put in the trash (change `documents-page`, design D6):
+    /// an owner gets `in-trash`, a participant of a link `link-invalid`.
+    pub(crate) fn close_all(&mut self) {
+        for p in std::mem::take(&mut self.participants).into_values() {
+            let code = if p.link.is_some() {
+                "link-invalid"
+            } else {
+                "in-trash"
+            };
+            let _ = p.queue.try_send(protocol::error_text(code));
+        }
+    }
+
     /// Closes every participant of the signed-in owner `owner` (change `co-owners`, design D2):
     /// the error `not-owner`, then its queue closes, its task ends and its upload key goes.
     pub(crate) fn close_owner(&mut self, owner: i64) {

@@ -105,7 +105,7 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
     let app = Router::new()
         .route("/health", get(|| async { "ok" }))
         .route("/healthz", get(healthz))
-        .route("/board/{name}", get(upgrade))
+        .route("/board/{name}", get(upgrade).delete(documents::delete))
         .route(
             "/board/{name}/media",
             axum::routing::post(media::upload)
@@ -514,6 +514,14 @@ async fn join(
         if !allowed {
             return Err("not-owner");
         }
+    }
+    // A board in the trash opens to nobody (change `documents-page`, design D6).
+    if documents::in_trash(hub, name).await.unwrap_or(false) {
+        return Err(if account.is_some() {
+            "in-trash"
+        } else {
+            "link-invalid"
+        });
     }
     if !boards.contains_key(name) {
         let store = Arc::clone(&hub.store);

@@ -42,8 +42,8 @@ Scope (proposal, design Non-Goals): thumbnails and folders are deferred; do not 
 
 ## 7. The trash
 
-- [ ] 7.1 Write the failing tests `Deleting a board puts it in the trash › A co-owner deletes a board` and `› A board in the trash closes and refuses its participants` (the guest joins with the token of `PUT /board/a/links/guest`). Run the file; expected failure: `DELETE /board/a` answers 405 instead of 204, `trash` of `GET /documents` stays empty, B and the guest receive no `in-trash`/`link-invalid` and stay connected.
-- [ ] 7.2 Implement it: `DELETE /board/{name}` (design D6: `deleted = now`; under `hub.boards` then the room lock, the dirty room written, owners `in-trash`, link participants `link-invalid`, all closed, the room removed from the map); `claim` answers `in-trash` and the link join `link-invalid` for a board in the trash; a board route on a board in the trash answers 400 `in-trash` (design D2); log `board-deleted`.
+- [x] 7.1 Write the failing tests `Deleting a board puts it in the trash › A co-owner deletes a board` and `› A board in the trash closes and refuses its participants` (the guest joins with the token of `PUT /board/a/links/guest`). Run the file; expected failure: `DELETE /board/a` answers 405 instead of 204, `trash` of `GET /documents` stays empty, B and the guest receive no `in-trash`/`link-invalid` and stay connected.
+- [x] 7.2 Implement it: `DELETE /board/{name}` (design D6: `deleted = now`; under `hub.boards` then the room lock, the dirty room written, owners `in-trash`, link participants `link-invalid`, all closed, the room removed from the map); `claim` answers `in-trash` and the link join `link-invalid` for a board in the trash; a board route on a board in the trash answers 400 `in-trash` (design D2); log `board-deleted`.
 
 ## 8. Restore
 

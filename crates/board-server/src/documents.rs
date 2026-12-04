@@ -193,6 +193,9 @@ pub(crate) async fn rename(
     if owner_request(&hub, &headers, &name, true).await.is_none() {
         return forbidden();
     }
+    if let Some(refused) = refused_in_trash(&hub, &name).await {
+        return refused;
+    }
     let Some(title) = title_of(&hub, &body) else {
         return bad_title();
     };
@@ -243,6 +246,9 @@ pub(crate) async fn duplicate(
     let Some(caller) = owner_request(&hub, &headers, &name, true).await else {
         return forbidden();
     };
+    if let Some(refused) = refused_in_trash(&hub, &name).await {
+        return refused;
+    }
     let Some(title) = title_of(&hub, &body) else {
         return bad_title();
     };
@@ -298,4 +304,56 @@ pub(crate) async fn duplicate(
             _ => return unavailable(),
         }
     }
+}
+
+/// True when `board` is in the trash; `None` when the database cannot be read.
+pub(crate) async fn in_trash(hub: &Hub, board: &str) -> Option<bool> {
+    let store = Arc::clone(&hub.store);
+    let key = board.to_owned();
+    tokio::task::spawn_blocking(move || store.in_trash(&key))
+        .await
+        .ok()?
+        .ok()
+}
+
+/// The refusal of a board route on a board in the trash (design D2), else `None`.
+async fn refused_in_trash(hub: &Hub, board: &str) -> Option<Response> {
+    match in_trash(hub, board).await {
+        Some(false) => None,
+        Some(true) => Some(answer(
+            StatusCode::BAD_REQUEST,
+            json!({ "code": "in-trash" }),
+        )),
+        None => Some(unavailable()),
+    }
+}
+
+/// `DELETE /board/{name}` (design D6): puts the board in the trash; its participants are closed.
+pub(crate) async fn delete(
+    State(hub): State<Arc<Hub>>,
+    Path(name): Path<String>,
+    headers: HeaderMap,
+) -> Response {
+    if owner_request(&hub, &headers, &name, true).await.is_none() {
+        return forbidden();
+    }
+    if let Some(refused) = refused_in_trash(&hub, &name).await {
+        return refused;
+    }
+    // Under the rooms, then the room (the order of a join): the room is written, closed and
+    // dropped, so that no later write re-creates it.
+    let mut boards = hub.boards.lock().await;
+    if let Some(shared) = boards.remove(&name) {
+        crate::write(&hub, &name, &shared).await;
+        shared.lock().await.close_all();
+    }
+    let store = Arc::clone(&hub.store);
+    let key = name.clone();
+    let trashed = tokio::task::spawn_blocking(move || store.trash(&key)).await;
+    drop(boards);
+    if !matches!(trashed, Ok(Ok(()))) {
+        return unavailable();
+    }
+    crate::log::info("board-deleted", json!({ "board": name }));
+    StatusCode::NO_CONTENT.into_response()
 }
