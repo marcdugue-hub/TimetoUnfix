@@ -111,6 +111,14 @@ Sharing is a setting of the server, not of the document: none of its gestures go
 
 No new crate: `layering.rs` unchanged (`board-server` keeps its dependencies; no new one). `src/layering.test.ts`: `/links` only from `src/app/collab/`, and `src/app/share/` without `fetch` nor `WebSocket`.
 
+### D12. Choices made during apply
+
+- The view of design D4 applies to the participants of a link only (`Participant.link` set). A guest or a reader of a trusted address (`trust_address_roles`, tests and local development) keeps receiving the whole document as before, so that the address-role tests keep their meaning (`tests/rights.rs`, `› A guest's patch on a page not shared is refused`, reads the board's second page after a refusal).
+- The lookup of a join's link (D1, D3) runs in `join`, under the map of rooms, not in the upgrade: a regenerate or a change of pages writes the link first and then takes that lock, so a join that read the old token is always a participant when the revoke runs.
+- The slides rewrite of D5 inserts an added slide after the nearest slide before it in the guest's ids that the full sequence holds, else **before the nearest slide after it**, else at the end (the design said "at the start when none"): the undo of a guest's deletion of its first visible frame then puts the slide back at its old place, after the slides the guest does not see.
+- `POST /board/{name}/links/{kind}/new` for a link not made yet answers 404 `no-link` (the dialog never sends it: New link is offered for an existing link).
+- `scripts/collab-measure.ts` waited for a log text the server no longer writes (`listening`); it now waits for the `start` event, found while running it for task 6.5.
+
 ## Risks / Trade-offs
 
 - [Tokens in clear in the database] → D1; a stolen database is already a stolen document. Owner to confirm.
