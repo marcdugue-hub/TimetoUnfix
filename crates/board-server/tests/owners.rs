@@ -198,3 +198,25 @@ async fn an_owner_adds_a_co_owner_by_e_mail_a_board_made_before_sign_in_keeps_th
     let (_b, welcome) = b.join("old").await;
     assert_eq!(welcome["role"], "owner", "{welcome}");
 }
+
+/// A board has a list of owners › An owner added before its first sign-in takes the provider's name
+#[tokio::test]
+async fn a_board_has_a_list_of_owners_an_owner_added_before_its_first_sign_in_takes_the_providers_name()
+ {
+    use board_oidc_fake::Identity;
+    use common::auth::{session_of, sign_in_as};
+    let (fake, _config, a) = signed_in(&[A, B]).await;
+    let (_a, _) = a.join("a").await;
+    assert_eq!(a.add_owner("a", B).await.status, 200);
+    let identity = Identity {
+        name: "Bea Example".to_owned(),
+        ..Identity::of(B)
+    };
+    let cookie = sign_in_as(a.addr, &fake, "google", "/", &identity)
+        .await
+        .cookie();
+    let session = session_of(a.addr, &cookie).await;
+    assert_eq!(session["name"], "Bea Example", "{session}");
+    let owners = owners_of(&a.read_owners("a").await);
+    assert_eq!(owners[1]["name"], "Bea Example", "{owners:?}");
+}
