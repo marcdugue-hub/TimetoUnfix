@@ -662,22 +662,25 @@ impl Store {
     /// The stored document `name`, if any.
     pub(crate) fn load(&self, name: &str) -> std::io::Result<Option<Stored>> {
         let conn = self.conn.lock().map_err(failed)?;
-        let row: Option<(i64, String, Vec<u8>)> = conn
+        let row: Option<(i64, String, Vec<u8>, String)> = conn
             .query_row(
-                "SELECT seq, seeds, content FROM documents WHERE name = ?1",
+                "SELECT seq, seeds, content, title FROM documents WHERE name = ?1",
                 params![name],
-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
             )
             .optional()
             .map_err(failed)?;
-        let Some((seq, seeds, content)) = row else {
+        let Some((seq, seeds, content, title)) = row else {
             return Ok(None);
         };
         let text = zstd::decode_all(content.as_slice())?;
+        let mut doc: Document = serde_json::from_slice(&text).map_err(failed)?;
+        // The title lives in its column: the document JSON leaves it out (design D13).
+        doc.meta.title = (!title.is_empty()).then_some(title);
         Ok(Some(Stored {
             seq: u64::try_from(seq).unwrap_or_default(),
             seeds: serde_json::from_str(&seeds).map_err(failed)?,
-            doc: serde_json::from_slice(&text).map_err(failed)?,
+            doc,
         }))
     }
 

@@ -4,13 +4,14 @@
 
 use std::sync::Arc;
 
-use axum::extract::{RawQuery, State};
+use axum::body::Bytes;
+use axum::extract::{Path, RawQuery, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde_json::{Value, json};
 
 use crate::Hub;
-use crate::session::{answer, same_origin, with_csrf};
+use crate::session::{answer, owner_request, same_origin, with_csrf};
 use crate::store::Listed;
 
 pub(crate) fn forbidden() -> Response {
@@ -149,4 +150,81 @@ pub(crate) fn drawn_name() -> String {
     let mut bytes = [0u8; 16];
     getrandom::fill(&mut bytes).expect("the random source of the OS");
     base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes)
+}
+
+/// The title of a request body (design D2): trimmed, of 1 to `max_title_chars` characters.
+fn title_of(hub: &Hub, body: &[u8]) -> Option<String> {
+    serde_json::from_slice::<Value>(body)
+        .ok()
+        .and_then(|v| v["title"].as_str().map(|t| t.trim().to_owned()))
+        .filter(|t| (1..=hub.config.max_title_chars).contains(&t.chars().count()))
+}
+
+fn bad_title() -> Response {
+    answer(StatusCode::BAD_REQUEST, json!({ "code": "bad-title" }))
+}
+
+/// The patch that sets the title of `doc` to `title` (design D3): one `properties` operation, the
+/// document's other properties kept, without an author, on the sequence number `base`.
+fn retitled(doc: &board_model::Document, title: &str, base: u64) -> board_model::Patch {
+    board_model::Patch {
+        v: board_model::PATCH_VERSION,
+        author: None,
+        base,
+        ops: vec![board_model::PatchOp::Properties {
+            properties: board_model::patch::DocumentState {
+                title: Some(title.to_owned()),
+                author: doc.meta.author.clone(),
+                description: doc.description.clone(),
+                language: doc.language.clone(),
+            },
+        }],
+    }
+}
+
+/// `PUT /board/{name}/title` (design D3): sets the title of the board; an open board receives it
+/// as a patch of the server, a closed one is written at once.
+pub(crate) async fn rename(
+    State(hub): State<Arc<Hub>>,
+    Path(name): Path<String>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    if owner_request(&hub, &headers, &name, true).await.is_none() {
+        return forbidden();
+    }
+    let Some(title) = title_of(&hub, &body) else {
+        return bad_title();
+    };
+    let boards = hub.boards.lock().await;
+    if let Some(shared) = boards.get(&name).map(Arc::clone) {
+        let mut room = shared.lock().await;
+        let patch = retitled(&room.doc, &title, room.seq);
+        if crate::validate::validate(&room.doc, &patch, hub.config.max_shapes_per_document).is_err()
+        {
+            return unavailable();
+        }
+        let seq = room.accept(&patch);
+        room.broadcast("server", seq, &patch);
+        crate::changed(&hub, &name, &shared, &mut room);
+    } else {
+        let store = Arc::clone(&hub.store);
+        let (key, t) = (name.clone(), title.clone());
+        let written = tokio::task::spawn_blocking(move || -> std::io::Result<()> {
+            let Some(mut stored) = store.load(&key)? else {
+                return Ok(());
+            };
+            let patch = retitled(&stored.doc, &t, stored.seq);
+            board_model::patch::apply(&mut stored.doc, &patch);
+            stored.seq += 1;
+            store.save(&key, &stored)
+        })
+        .await;
+        if !matches!(written, Ok(Ok(()))) {
+            return unavailable();
+        }
+    }
+    drop(boards);
+    crate::log::info("board-renamed", json!({ "board": name }));
+    answer(StatusCode::OK, json!({ "title": title }))
 }

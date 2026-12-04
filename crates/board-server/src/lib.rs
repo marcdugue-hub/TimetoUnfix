@@ -129,6 +129,7 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
             axum::routing::delete(owners::remove),
         )
         .route("/documents", get(documents::list).post(documents::create))
+        .route("/board/{name}/title", axum::routing::put(documents::rename))
         .route("/auth/session", get(session::info))
         .route("/auth/name", axum::routing::post(session::rename))
         .route("/auth/sign-out", axum::routing::post(session::sign_out))

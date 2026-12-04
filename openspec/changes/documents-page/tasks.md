@@ -30,8 +30,8 @@ Scope (proposal, design Non-Goals): thumbnails and folders are deferred; do not 
 
 ## 5. Rename
 
-- [ ] 5.1 Write the failing tests `An owner renames a board from the documents page › A rename reaches the participants of an open board`, `› A rename of a board nobody has open is stored` and `› A blank title is refused` (B joined to "a" reads its frames; A's `PUT /board/a/title` with its session, token and origin; the stored title read through `GET /documents`). Run the file; expected failure: `PUT /board/a/title` answers 404/405, B receives no patch with a `properties` operation titled "Target", and no 400 `bad-title`.
-- [ ] 5.2 Implement it: `PUT /board/{name}/title` (design D3: `owner_request`, trimmed 1 to `max_title_chars`, the patch through the loaded room under `hub.boards` then its lock, `validate`, `accept`, `broadcast` from `server`, `changed`; else load, `board_model::patch::apply`, save at `seq + 1`).
+- [x] 5.1 Write the failing tests `An owner renames a board from the documents page › A rename reaches the participants of an open board`, `› A rename of a board nobody has open is stored` and `› A blank title is refused` (B joined to "a" reads its frames; A's `PUT /board/a/title` with its session, token and origin; the stored title read through `GET /documents`). Run the file; expected failure: `PUT /board/a/title` answers 404/405, B receives no patch with a `properties` operation titled "Target", and no 400 `bad-title`.
+- [x] 5.2 Implement it: `PUT /board/{name}/title` (design D3: `owner_request`, trimmed 1 to `max_title_chars`, the patch through the loaded room under `hub.boards` then its lock, `validate`, `accept`, `broadcast` from `server`, `changed`; else load, `board_model::patch::apply`, save at `seq + 1`).
 
 ## 6. Duplicate
 

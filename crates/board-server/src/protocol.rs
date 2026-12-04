@@ -48,6 +48,10 @@ pub(crate) fn welcome(
         "seq": seq,
         "document": document,
     });
+    // The title, which the document JSON leaves out (change `documents-page`, design D13).
+    if let Some(title) = &document.meta.title {
+        message["title"] = json!(title);
+    }
     if let Some(key) = &p.upload {
         message["upload"] = json!(key);
     }
