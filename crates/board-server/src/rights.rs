@@ -329,6 +329,14 @@ mod tests {
     }
 
     #[test]
+    fn a_guest_cannot_reuse_an_id_its_delete_keeps_the_slide_of_an_unshared_page() {
+        // "fx" is held by the unshared page `a` and by the shared page `b`.
+        let doc = doc(&["fx"], &["fx"], &["fx"]);
+        let ops = vec![delete("fx"), PatchOp::Slides { ids: Vec::new() }];
+        assert_eq!(slides_of(ops, &doc), Some(ids(&["fx"])));
+    }
+
+    #[test]
     fn the_undo_of_a_deletion_puts_the_slide_back_at_its_old_place() {
         // fb1 was between fa and fb2; the guest deleted it, then undoes the deletion.
         let doc = doc(&["fa"], &["fb2"], &["fa", "fb2"]);

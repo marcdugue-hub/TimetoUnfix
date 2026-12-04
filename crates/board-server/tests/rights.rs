@@ -328,3 +328,56 @@ async fn a_guest_changes_the_slides_of_its_own_frames_only_a_guests_reorder_of_t
         ["frame-today", "frame-one", "frame-two"]
     );
 }
+
+/// A guest changes the slides of its own frames only › A guest cannot reuse the id of a shape of
+/// another page
+#[tokio::test]
+async fn a_guest_changes_the_slides_of_its_own_frames_only_a_guest_cannot_reuse_the_id_of_a_shape_of_another_page()
+ {
+    let (owner, _socket, mut guest) = frames_and_a_guest(&["frame-target"]).await;
+    send_patch(
+        &mut guest,
+        vec![
+            put_on(&target(), frame_at("frame-today", 400.0)),
+            PatchOp::Slides {
+                ids: vec![ShapeId::new("frame-target"), ShapeId::new("frame-today")],
+            },
+        ],
+    )
+    .await;
+    let put_reply = recv(&mut guest).await;
+    if put_reply["t"] == "error" {
+        let welcome = recv(&mut guest).await;
+        assert_eq!(welcome["t"], "welcome", "{welcome}");
+    }
+    send_patch(
+        &mut guest,
+        vec![
+            PatchOp::Delete {
+                page: target(),
+                id: ShapeId::new("frame-today"),
+            },
+            PatchOp::Slides {
+                ids: vec![ShapeId::new("frame-target")],
+            },
+        ],
+    )
+    .await;
+    let delete_reply = recv(&mut guest).await;
+    assert_eq!(
+        put_reply,
+        serde_json::json!({ "t": "error", "code": "forbidden" })
+    );
+    assert_eq!(delete_reply["t"], "patch", "{delete_reply}");
+    assert_eq!(
+        presentation_of(&owner).await,
+        ["frame-today", "frame-target"]
+    );
+    let (_socket, welcome) = owner.join("a").await;
+    let today = document_of(&welcome)
+        .pages
+        .into_iter()
+        .find(|p| p.id.0 == "today")
+        .expect("the page Today");
+    assert_eq!(today.shapes, [frame_at("frame-today", 0.0)]);
+}
