@@ -2,36 +2,38 @@
 
 Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-protocol.md`): each "Write the failing test" task is committed alone with its `Red:` line after it was seen failing for the right reason (an assertion on a status, a code, a row, a byte comparison or an element; never a compile error or a refused configuration: a test that needs a symbol not written yet comes with a stub returning a neutral value in the test commit); each "Implement" task is committed alone with its `Green:` line. A test that passes at once is committed as a guard and the Red line says so. Test names are `<Requirement> › <Scenario>` exactly as in the delta specs. Every right and every server behaviour is proven by a server test (design D10) before any page work: Part A gives each route its own Red then Green in new `crates/board-server/tests/import_export.rs`, with the real behaviour (no route answers 501 at the stop point); Part B tests the page only. The stop point is 9.3.
 
-Test level (design D10): server THEN → `cargo test -p board-server --test import_export`; codec → `cargo test -p board-io`; page THEN → `npx playwright test e2e/online-import-export.spec.ts --project=chromium` (new, a server of its own through `startSignedIn`, helpers in `e2e/helpers/documents.ts` and `e2e/helpers/files.ts`); pure logic → Vitest. Fixture files are built in the tests with `board_file::encode` (server) or by a local page's Save (e2e); test addresses use `example.test` only.
+Test level (design D10): server THEN → `cargo test -p board-server --test import_export`; codec → `cargo test -p board-io` and `cargo test -p board-file`; page THEN → `npx playwright test e2e/online-import-export.spec.ts --project=chromium` (new, a server of its own through `startSignedIn`, helpers in `e2e/helpers/documents.ts` and `e2e/helpers/files.ts`); pure logic → Vitest. Fixture files are built in the tests with `board_file::encode` (server) or by a local page's Save (e2e); test addresses use `example.test` only.
 
 # Part A: the server and the codec
 
 ## 1. Configuration
 
-- [ ] 1.1 Write the failing test `Configuration › max_import_bytes has a default and is read` in `crates/board-server/tests/config.rs` (default 104 857 600; a file setting it is read). The test commit adds the field to `Config` with the value 0 as default, so that later configurations are accepted. Run `cargo test -p board-server --test config`; expected failure: the default reads 0, not 104 857 600.
+- [ ] 1.1 Write the failing test `Configuration › max_import_bytes has a default and is read` in `crates/board-server/tests/config.rs` (defaults 104 857 600, 10 000 and 268 435 456 for `max_import_bytes`, `max_import_entries`, `max_import_unpacked_bytes`; a file setting them is read). The test commit adds the fields to `Config` with the value 0 as default, so that later configurations are accepted. Run `cargo test -p board-server --test config`; expected failure: the default reads 0, not 104 857 600.
 - [ ] 1.2 Implement it: the default of design D1 and its line in `EXAMPLE` with a comment.
 
 ## 2. The protection of the import route
 
 - [ ] 2.1 Write the failing test `An owner imports a .ttufx file as a new board › The import route needs the session, its token and the server's origin` (a file built with `board_file::encode`; the guest token from `PUT /board/a/links/guest`; the count of boards read with `count`). Run `cargo test -p board-server --test import_export`; expected failure: `POST /documents/import` answers 404 or 405 instead of 403 `forbidden`.
-- [ ] 2.2 Implement it: route `POST /documents/import` in `lib.rs` with its body limit, handler `documents::import` doing the checks of design D1 (session, token, `Origin`) and answering 501 to a checked request until 3.2.
+- [ ] 2.2 Implement it: route `POST /documents/import` in `lib.rs` with its body limit, handler `documents::import` taking `axum::body::Body` and doing the checks of design D1 (session, token, `Origin`) from the headers before reading the body, and answering 501 to a checked request until 3.2.
 
 ## 3. A file becomes a board of the caller
 
 - [ ] 3.1 Write the failing test `An owner imports a .ttufx file as a new board › The server imports a file as a board of the caller` (two pages, a locked Post-it, a PNG prepared by `board_file::image::prepare`; the rows of `documents`, `document_owners`, `document_media` and the usage read from the database; the join through the helpers). Run the file; expected failure: 501 instead of 200 with a name.
-- [ ] 3.2 Implement it: decode in `spawn_blocking`, prepare and compare each asset, `store.import_board` in one transaction (design D1, D2), log `board-imported`.
+- [ ] 3.2 Implement it (minimum): read the body with `axum::body::to_bytes` bounded by `max_import_bytes`, decode in `spawn_blocking` (any decode error → 400 `invalid-file`, nothing finer yet), store the declared assets as they are, `store.import_board` in one transaction (design D1, D2), log `board-imported`. The shape limit, quota, disk, unpacking bounds and image preparation are left to their own Red (sections 4 and 5).
 
 ## 4. Refusals of the codec
 
-- [ ] 4.1 Write the failing test `An owner imports a .ttufx file as a new board › The server refuses a file the codec refuses`. Run the file; expected failure: `too-new` answered as `invalid-file` or the generic refusal of 3.2, if 3.2 maps every error to one code; else committed as a guard of the mapping and the Red line says so.
+- [ ] 4.1 Write the failing test `An owner imports a .ttufx file as a new board › The server refuses a file the codec refuses`. Run the file; expected failure: the newer format answered 400 `invalid-file` instead of 400 `too-new` (3.2 maps every decode error to `invalid-file`).
 - [ ] 4.2 Implement it: the map `FileFormatTooNew` → `too-new`, `InvalidFile` → `invalid-file`.
 
 ## 5. Limits
 
-- [ ] 5.1 Write the failing test `An owner imports a .ttufx file as a new board › The server refuses a file beyond its limits`. Run the file; expected failure: the file of four Post-its is stored (200) instead of 400 `too-many-shapes`, and the image beyond the quota is stored instead of 400 `quota-exceeded` (only what 3.2 did not do fails; a check already in is noted in the Red line).
+- [ ] 5.1 Write the failing test `An owner imports a .ttufx file as a new board › The server refuses a file beyond its limits`. Run the file; expected failure: the file of four Post-its is stored (200) instead of 400 `too-many-shapes` (3.2 has no shape limit nor quota; the 413 of the body limit is already in from 3.2 and the Red line says so).
 - [ ] 5.2 Implement it: the shape limit through `validate`, the quota and disk checks of `import_board` (the closures of `put_media`), 413 `too-large` from the body limit.
 - [ ] 5.3 Write the failing test `An owner imports a .ttufx file as a new board › The server refuses an image the pipeline would change`. Expected failure: 200 instead of 400 `bad-image`.
-- [ ] 5.4 Implement it: refuse an asset whose prepared id differs from its declared id, before any write (design D3).
+- [ ] 5.4 Implement it: run each asset through `board_file::image::prepare` in `spawn_blocking` and refuse a refused asset, or one whose prepared id or media type differs from its declared asset, before any write (design D3).
+- [ ] 5.5 Write the failing test `An owner imports a .ttufx file as a new board › The server refuses an archive that unpacks beyond its limits` (archives built in the test with `zip`, a dev-dependency only if `board-server` lacks it, else through `board_file::encode` of a document with a large declared asset). Expected failure: 400 `invalid-file` or 200 instead of 400 `too-large-unpacked`.
+- [ ] 5.6 Implement it: `board_file::archive_bounds` and `board_file::decode_bounded` (design D1b), each first driven by its own failing `cargo test -p board-file` named under the same scenario (Red, then Green), then their use in `documents::import` with `max_import_entries` and `max_import_unpacked_bytes`.
 
 ## 6. The document of a board
 
@@ -43,9 +45,10 @@ Test level (design D10): server THEN → `cargo test -p board-server --test impo
 - [ ] 7.1 Write the test `A board survives a round trip through the server › The server keeps the document of an imported file unchanged` (import a file made by `board_file::encode`, `GET /board/{name}/document`, `board_file::encode` again of the answered document with its title and the image, the entries `document.json` and the asset compared byte for byte with `zip`; `board-server` tests never use `board-io` or `board-core`, layering). It may pass once 3 to 6 are in: commit it as a guard and say so in its Red line; if it fails, its assertion names the first differing byte.
 - [ ] 7.2 Implement what 7.1 shows missing, if anything (no change of the stored form beyond design D2).
 
-## 8. (reserved)
+## 8. The codec function of the export
 
-- [ ] 8.1 No server work: `board_io::encode_document` and `file.encode_document` are driven by the page test 12.1 (their first caller), with a `board-io` unit test added in 12.2 as a refactor guard (the bytes equal `encode` of the same document, title and assets).
+- [ ] 8.1 Write the failing test `A board survives a round trip through the server › The codec encodes a given document like a saved session` in `crates/board-io` (`cargo test -p board-io`): `encode_document` of a document, a title and its assets gives `document.json` and asset entries byte for byte equal to `save_bytes` of a session holding the same document, and a manifest whose title is the given one. The test commit adds `encode_document` as a stub returning an empty `Vec`; expected failure: the archive cannot be read (assertion on `decode` being `Ok`).
+- [ ] 8.2 Implement it: `board_io::encode_document` (design D4), and `file.encode_document` in `board-wasm` (a pure re-export; its first caller is 12.2).
 
 ## 9. Stop point of Part A
 
@@ -72,7 +75,7 @@ Test level (design D10): server THEN → `cargo test -p board-server --test impo
 ## 12. Download on the documents page
 
 - [ ] 12.1 Write the failing e2e test `An owner downloads a board as a .ttufx file from the documents page › Download saves the board as a file`. Expected failure: no button "Download".
-- [ ] 12.2 Implement it: `board_io::encode_document` (design D4) and `file.encode_document` in `board-wasm`, `readDocument`, the images fetched from `/media/{id}`, `buildFile` of `gateway.ts` (`file.encode_document`), the web host's save of bytes.
+- [ ] 12.2 Implement it: `readDocument` and the images fetched from `/media/{id}` in `src/app/collab/documents.ts`, `buildFile` of `gateway.ts` (`file.encode_document`), the web host's save of bytes.
 
 ## 13. Save on an online board
 
@@ -100,5 +103,5 @@ Test level (design D10): server THEN → `cargo test -p board-server --test impo
 
 ## 17. Documentation and gate
 
-- [ ] 17.1 Write `docs/decisions/0115-online-import-export.md` and its row in `docs/decisions/README.md`; add `max_import_bytes` to the deployment notes.
+- [ ] 17.1 Write `docs/decisions/0115-online-import-export.md` and its row in `docs/decisions/README.md`; add `max_import_bytes`, `max_import_entries` and `max_import_unpacked_bytes` to the deployment notes.
 - [ ] 17.2 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npx playwright test e2e/online-import-export.spec.ts e2e/documents-page.spec.ts e2e/online-client.spec.ts e2e/document-file.spec.ts --project=chromium`, then the full `npm run test:e2e`.

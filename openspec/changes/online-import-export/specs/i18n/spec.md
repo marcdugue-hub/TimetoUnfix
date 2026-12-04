@@ -15,8 +15,8 @@ The Import a board and Download buttons and the import refusals of the documents
 - **THEN** the page reads the buttons "Importer un tableau" and "Télécharger", and the message "notes.ttufx n'a pas pu être importé : ce n'est pas un fichier TimeToUnfix valide."
 
 #### Scenario: Every import refusal is named in both languages
-- **WHEN** a signed-in owner imports, in an `en-US` browser and in an `fr-FR` browser, a file of a newer format, a file beyond the quota and a file with a refused image
-- **THEN** the page reads "<file> could not be imported: it was made by a newer version of TimeToUnfix.", "<file> could not be imported: your storage quota is full." and "<file> could not be imported: one of its images is not accepted.", and then "<file> n'a pas pu être importé : il a été créé par une version plus récente de TimeToUnfix.", "<file> n'a pas pu être importé : votre quota de stockage est plein." and "<file> n'a pas pu être importé : une de ses images n'est pas acceptée."
+- **WHEN** a signed-in owner imports, in an `en-US` browser and in an `fr-FR` browser, a file of a newer format, a file beyond the quota, a file with a refused image and a file the server refuses as too large (`too-large` or `too-large-unpacked`)
+- **THEN** the page reads "<file> could not be imported: it was made by a newer version of TimeToUnfix.", "<file> could not be imported: your storage quota is full." and "<file> could not be imported: one of its images is not accepted." and "<file> could not be imported: it is too large.", and then "<file> n'a pas pu être importé : il a été créé par une version plus récente de TimeToUnfix.", "<file> n'a pas pu être importé : votre quota de stockage est plein." and "<file> n'a pas pu être importé : une de ses images n'est pas acceptée." et "<file> n'a pas pu être importé : il est trop volumineux."
 
 #### Scenario: The import and download words are in both dictionaries
 - **WHEN** the English and French dictionaries are compared

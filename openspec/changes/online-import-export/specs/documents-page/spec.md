@@ -2,7 +2,7 @@
 
 ### Requirement: An owner imports a .ttufx file as a new board
 
-The documents page SHALL hold an "Import a board" button that lets a signed-in owner choose a `.ttufx` file. The page SHALL check the file with the codec in the browser, the checks of the desktop Open (spec `document-file`, "Files that are refused"), and show a refused file's message without sending it. The server SHALL check the file again with the same codec: a request without a valid session, its `X-CSRF-Token` and the server's `Origin` SHALL be answered 403 `forbidden`; a body larger than `max_import_bytes` of its configuration (default 104 857 600) 413 `too-large`; a file the codec refuses 400 `invalid-file` (400 `too-new` for a newer format); more shapes than `max_shapes_per_document` 400 `too-many-shapes`; an image the image pipeline refuses or changes 400 `bad-image`; images beyond the caller's quota 400 `quota-exceeded`. An accepted file SHALL become, in one step, a new board whose only owner is the caller, holding the file's document unchanged, titled with the file's title, its images stored and counted against the caller; a refused file SHALL store nothing. The page SHALL then list the new board under "My boards".
+The documents page SHALL hold an "Import a board" button that lets a signed-in owner choose a `.ttufx` file. The page SHALL check the file with the codec in the browser, the checks of the desktop Open (spec `document-file`, "Files that are refused"), and show a refused file's message without sending it. The server SHALL check the file again with the same codec: a request without a valid session, its `X-CSRF-Token` and the server's `Origin` SHALL be answered 403 `forbidden`; these checks SHALL be made before the body is read; a body larger than `max_import_bytes` of its configuration (default 104 857 600) 413 `too-large`, without ever holding more than that limit in memory; an archive listing more entries than `max_import_entries` (default 10 000) or unpacking to more than `max_import_unpacked_bytes` (default 268 435 456) 400 `too-large-unpacked`; a file the codec refuses 400 `invalid-file` (400 `too-new` for a newer format); more shapes than `max_shapes_per_document` 400 `too-many-shapes`; an image the image pipeline of the online images (with its SVG sanitizer) refuses or changes 400 `bad-image`; images beyond the caller's quota 400 `quota-exceeded`; a disk below its minimum free space 507 `disk-full`. An accepted file SHALL become, in one step, a new board whose only owner is the caller, holding the file's document unchanged, titled with the file's title, its images stored and counted against the caller; a refused file SHALL store nothing. The page SHALL then list the new board under "My boards".
 
 #### Scenario: The server imports a file as a board of the caller
 - **GIVEN** a signed-in owner A and a `.ttufx` titled "Plan" holding two pages, a locked Post-it and an image
@@ -28,6 +28,11 @@ The documents page SHALL hold an "Import a board" button that lets a signed-in o
 - **GIVEN** a signed-in owner A and a `.ttufx` whose PNG asset carries a `tEXt` chunk (declared with the id of those bytes)
 - **WHEN** A sends it to the import route
 - **THEN** the answer is 400 `bad-image` and no board and no image are stored
+
+#### Scenario: The server refuses an archive that unpacks beyond its limits
+- **GIVEN** a server configured with `max_import_entries = 50` and `max_import_unpacked_bytes = 1000000`, and a signed-in owner A
+- **WHEN** A sends an archive of 60 entries, then a `.ttufx` whose `document.json` unpacks to 2 000 000 bytes, then a `.ttufx` whose asset declares 100 bytes but unpacks to 2 000 000 bytes
+- **THEN** the three answers are 400 `too-large-unpacked`, A owns no new board and A's usage is unchanged
 
 #### Scenario: Import a board lists the imported board
 - **GIVEN** a signed-in owner A on the documents page and a `.ttufx` titled "Plan" holding a Post-it
@@ -66,6 +71,11 @@ A `.ttufx` file saved by the application, imported, then exported by its owner, 
 - **GIVEN** a signed-in owner A and a `.ttufx` encoded by the codec from a document of two pages holding a locked Post-it, an image and the shadows setting off
 - **WHEN** A imports it, asks the document of the new board, and the codec encodes that document with the same image
 - **THEN** the `document.json` and the image entries of both archives are byte for byte equal
+
+#### Scenario: The codec encodes a given document like a saved session
+- **GIVEN** a document of two pages holding a locked Post-it and an image, its title "Plan" and the image's bytes
+- **WHEN** the codec encodes them without an editor session, and a session holding the same document is saved
+- **THEN** both archives hold byte for byte equal `document.json` and image entries, and the first manifest's title is "Plan"
 
 #### Scenario: Import then export gives the same document and assets
 - **GIVEN** a local page whose document of two pages holds a locked Post-it and an image, saved as `plan.ttufx`
