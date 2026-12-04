@@ -344,6 +344,31 @@ async fn an_owner_renames_a_board_from_the_documents_page_a_rename_of_a_board_no
     assert_eq!(welcome["title"], "Target", "{welcome}");
 }
 
+/// An owner renames a board from the documents page › A rename of a board never written is stored
+#[tokio::test]
+async fn an_owner_renames_a_board_from_the_documents_page_a_rename_of_a_board_never_written_is_stored()
+ {
+    let (config, a, _b) = a_with_b_and("idle_unload_seconds = 1").await;
+    // The room of "a" is unloaded: nobody has it open.
+    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    // Its stored document is taken away, as for a server stopped before writing it: "a" keeps its
+    // owners and has no row of `documents`.
+    let path = std::path::Path::new(&config.data_dir).join("board-server.sqlite");
+    rusqlite::Connection::open(path)
+        .expect("the database")
+        .execute("DELETE FROM documents WHERE name = 'a'", [])
+        .expect("a unwritten");
+    assert_eq!(names(&documents(&a).await, "mine"), vec!["a"]);
+    let answer = rename(&a, "a", "Target").await;
+    assert_eq!(
+        answer.status,
+        200,
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
+    assert_eq!(title_in_list(&a, "a").await, "Target");
+}
+
 /// An owner renames a board from the documents page › A blank title is refused
 #[tokio::test]
 async fn an_owner_renames_a_board_from_the_documents_page_a_blank_title_is_refused() {
