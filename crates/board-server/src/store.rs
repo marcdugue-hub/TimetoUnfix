@@ -1010,12 +1010,21 @@ impl Store {
     }
 
     /// Removes `document` for good (design D7): its rows of `documents`, `document_owners`,
-    /// `links` and `document_media`, in one transaction.
+    /// `links` and `document_media`, in one transaction; nothing when it is no longer in the trash
+    /// (a Restore landed after the check of the caller).
     pub(crate) fn remove_board(&self, document: &str) -> std::io::Result<()> {
         let mut conn = self.conn.lock().map_err(failed)?;
         let tx = conn.transaction().map_err(failed)?;
+        let trashed = tx
+            .execute(
+                "DELETE FROM documents WHERE name = ?1 AND deleted IS NOT NULL",
+                params![document],
+            )
+            .map_err(failed)?;
+        if trashed == 0 {
+            return Ok(());
+        }
         for table in [
-            "DELETE FROM documents WHERE name = ?1",
             "DELETE FROM document_owners WHERE document = ?1",
             "DELETE FROM links WHERE document = ?1",
             "DELETE FROM document_media WHERE document = ?1",

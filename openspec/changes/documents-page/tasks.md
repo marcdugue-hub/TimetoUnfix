@@ -146,7 +146,7 @@ Scope (proposal, design Non-Goals): thumbnails and folders are deferred; do not 
 ## 25. Review fixes
 
 - [x] 25.1 Spec: the root redirects a browser (a request that accepts HTML) only, in line with sync-server "The root gives the page".
-- [ ] 25.2 Write the failing store test `The trash keeps a board for a configured time › A board restored before its removal is kept` (inline in `store.rs`: `remove_board` on a board not in the trash). Expected failure: the board's rows are removed.
-- [ ] 25.3 Implement it: `remove_board` removes only a board whose `deleted` is set, in its transaction.
+- [x] 25.2 Write the failing store test `The trash keeps a board for a configured time › A board restored before its removal is kept` (inline in `store.rs`: `remove_board` on a board not in the trash). Expected failure: the board's rows are removed.
+- [x] 25.3 Implement it: `remove_board` removes only a board whose `deleted` is set, in its transaction.
 - [ ] 25.4 Write the failing server test `An owner renames a board from the documents page › A rename of a board never written is stored`. Expected failure: the title listed is empty.
 - [ ] 25.5 Implement it: the rename of a closed board with no stored document stores an empty document with the title.
