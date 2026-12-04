@@ -576,9 +576,11 @@ async fn receive(hub: &Arc<Hub>, name: &str, shared: &Arc<Mutex<Room>>, from: &s
     let mut room = room.lock().await;
     let checked = parsed.and_then(|patch| {
         let role = room.participants.get(from).map(|p| &p.role);
-        if !role.is_some_and(|role| rights::allowed(role, &room.doc, &patch)) {
+        let Some(role) = role.filter(|role| rights::allowed(role, &room.doc, &patch)) else {
             return Err("forbidden");
-        }
+        };
+        // A guest's slides become the full sequence (change `guest-links`, design D5).
+        let patch = rights::rewritten(role, &room.doc, &patch);
         validate::validate(&room.doc, &patch, config.max_shapes_per_document).map(|()| patch)
     });
     match checked {

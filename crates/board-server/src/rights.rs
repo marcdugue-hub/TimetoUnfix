@@ -80,7 +80,7 @@ pub(crate) fn allowed(role: &Role, doc: &Document, patch: &Patch) -> bool {
             on_shared(page) && !locked(page, id)
         }
         PatchOp::Group { page, .. } | PatchOp::Ungroup { page, .. } => on_shared(page),
-        PatchOp::Slides { .. } => true,
+        PatchOp::Slides { ids } => guest_slides(shared.as_deref(), doc, patch, ids).is_some(),
         PatchOp::PageCreate { .. }
         | PatchOp::PageDelete { .. }
         | PatchOp::PageRename { .. }
@@ -94,13 +94,120 @@ pub(crate) fn allowed(role: &Role, doc: &Document, patch: &Patch) -> bool {
 
 /// The full sequence of the slides after a guest's `Slides { ids }` of `patch`, or `None` when the
 /// guest may not make that change (change `guest-links`, design D5).
+///
+/// With `old` the guest's view of the sequence and `new` its ids: the slides removed must be frames
+/// the same patch deletes, the slides added shapes the same patch puts on a shared page and that
+/// the page did not hold, and the other slides keep their order. The full sequence is the stored
+/// one without the removed slides, each added slide inserted after the nearest slide before it in
+/// `new` that the full sequence holds, else before the nearest one after it, else at the end.
 pub(crate) fn guest_slides(
-    _shared: Option<&[String]>,
-    _doc: &Document,
-    _patch: &Patch,
+    shared: Option<&[String]>,
+    doc: &Document,
+    patch: &Patch,
     ids: &[ShapeId],
 ) -> Option<Vec<ShapeId>> {
-    Some(ids.to_vec())
+    use std::collections::BTreeSet;
+    let on_shared = |page: &board_model::PageId| shared.is_none_or(|pages| pages.contains(&page.0));
+    let held = |page: &board_model::PageId, id: &ShapeId| {
+        doc.pages
+            .iter()
+            .any(|p| &p.id == page && p.shapes.iter().any(|s| &s.id == id))
+    };
+    let seen: BTreeSet<&ShapeId> = doc
+        .pages
+        .iter()
+        .filter(|p| on_shared(&p.id))
+        .flat_map(|p| p.shapes.iter().map(|s| &s.id))
+        .collect();
+    let deleted: BTreeSet<&ShapeId> = patch
+        .ops
+        .iter()
+        .filter_map(|op| match op {
+            PatchOp::Delete { page, id } if on_shared(page) => Some(id),
+            _ => None,
+        })
+        .collect();
+    let put: BTreeSet<&ShapeId> = patch
+        .ops
+        .iter()
+        .filter_map(|op| match op {
+            PatchOp::Put { page, shape, .. } if on_shared(page) && !held(page, &shape.id) => {
+                Some(&shape.id)
+            }
+            _ => None,
+        })
+        .collect();
+    let old: Vec<&ShapeId> = doc
+        .presentation
+        .iter()
+        .filter(|id| seen.contains(id))
+        .collect();
+    let new: Vec<&ShapeId> = ids.iter().collect();
+    if new.iter().collect::<BTreeSet<_>>().len() != new.len() {
+        return None;
+    }
+    let removed: Vec<&ShapeId> = old.iter().copied().filter(|id| !new.contains(id)).collect();
+    let added: Vec<&ShapeId> = new.iter().copied().filter(|id| !old.contains(id)).collect();
+    if !removed.iter().all(|id| deleted.contains(id)) || !added.iter().all(|id| put.contains(id)) {
+        return None;
+    }
+    let kept_old: Vec<&ShapeId> = old
+        .iter()
+        .copied()
+        .filter(|id| !removed.contains(id))
+        .collect();
+    let kept_new: Vec<&ShapeId> = new
+        .iter()
+        .copied()
+        .filter(|id| !added.contains(id))
+        .collect();
+    if kept_old != kept_new {
+        return None;
+    }
+    let mut full: Vec<ShapeId> = doc
+        .presentation
+        .iter()
+        .filter(|id| !removed.contains(id))
+        .cloned()
+        .collect();
+    for (i, id) in new.iter().enumerate() {
+        if !added.contains(id) {
+            continue;
+        }
+        let place = |anchor: &&ShapeId| full.iter().position(|f| f == *anchor);
+        let at = new[..i]
+            .iter()
+            .rev()
+            .find_map(|a| place(a))
+            .map(|p| p + 1)
+            .or_else(|| new[i + 1..].iter().find_map(|a| place(a)))
+            .unwrap_or(full.len());
+        full.insert(at, (*id).clone());
+    }
+    Some(full)
+}
+
+/// `patch` as it applies (design D5): a guest's slides rewritten into the full sequence; any
+/// other patch unchanged. Called once `allowed` accepted it.
+pub(crate) fn rewritten(role: &Role, doc: &Document, patch: &Patch) -> Patch {
+    let Role::Guest(shared) = role else {
+        return patch.clone();
+    };
+    let ops = patch
+        .ops
+        .iter()
+        .map(|op| match op {
+            PatchOp::Slides { ids } => PatchOp::Slides {
+                ids: guest_slides(shared.as_deref(), doc, patch, ids)
+                    .unwrap_or_else(|| ids.clone()),
+            },
+            other => other.clone(),
+        })
+        .collect();
+    Patch {
+        ops,
+        ..patch.clone()
+    }
 }
 
 #[cfg(test)]

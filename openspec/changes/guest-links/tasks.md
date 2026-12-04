@@ -39,8 +39,8 @@ Two parts: **Part A, the server (sections 1 to 8)** ends on the stop point 8.3, 
 
 ## 5. A guest's slides
 
-- [ ] 5.1 Write the failing unit tests of the slides rule and its rewrite in `crates/board-server/src/rights.rs` (added, removed, reordered, a slide of an unseen page kept, an undo of a deletion at its old place), and the server tests `A guest changes the slides of its own frames only › A guest's frame brings its slide`, `› A guest's deleted frame takes its slide away`, `› A guest's reorder of the slides is refused` in `crates/board-server/tests/rights.rs`. Run `cargo test -p board-server rights`; expected failure: the reorder is accepted (`Slides` of a guest is always allowed today), and the new frame's slide replaces the whole sequence (the frame of "Today" lost).
-- [ ] 5.2 Implement it: the slides check and rewrite of design D5 in `rights.rs`, applied in `receive` before `accept`.
+- [x] 5.1 Write the failing unit tests of the slides rule and its rewrite in `crates/board-server/src/rights.rs` (added, removed, reordered, a slide of an unseen page kept, an undo of a deletion at its old place), and the server tests `A guest changes the slides of its own frames only › A guest's frame brings its slide`, `› A guest's deleted frame takes its slide away`, `› A guest's reorder of the slides is refused` in `crates/board-server/tests/rights.rs`. Run `cargo test -p board-server rights`; expected failure: the reorder is accepted (`Slides` of a guest is always allowed today), and the new frame's slide replaces the whole sequence (the frame of "Today" lost).
+- [x] 5.2 Implement it: the slides check and rewrite of design D5 in `rights.rs`, applied in `receive` before `accept`.
 
 ## 6. Regenerating a link
 
