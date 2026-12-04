@@ -178,3 +178,16 @@ test.describe('An owner duplicates a board', () => {
 		await page.context().close()
 	})
 })
+
+test.describe('Deleting a board puts it in the trash', () => {
+	test('Delete moves a board to the trash', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(9))
+		await boardTitled(page, 'Plan')
+		await page.reload()
+		page.once('dialog', (dialog) => void dialog.accept())
+		await row(page, 'My boards', 'Plan').getByRole('button', { name: 'Delete' }).click()
+		await expect(titles(page, 'My boards')).toHaveCount(0)
+		await expect(titles(page, 'Trash')).toHaveText(['Plan'])
+		await page.context().close()
+	})
+})
