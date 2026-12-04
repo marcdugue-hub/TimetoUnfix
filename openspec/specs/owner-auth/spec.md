@@ -37,7 +37,7 @@ The server SHALL give the owner role on a board only to a join that carries a va
 
 ### Requirement: A board has a list of owners
 
-A board SHALL have a list of owners. A signed-in owner who joins a board that does not exist SHALL create it and be the first owner of its list, with no limit on the number of boards an owner creates. A signed-in owner in the list of a board SHALL join it as owner, and a signed-in owner who is not in the list SHALL be refused with the error `not-owner`. A board stored before owner accounts existed SHALL belong to the admin entry of the whitelist. This change gives no way to edit the list from the page (a later change).
+A board SHALL have a list of owners. A signed-in owner who joins a board that does not exist SHALL create it and be the first owner of its list, with no limit on the number of boards an owner creates. A signed-in owner in the list of a board SHALL join it as owner, and a signed-in owner who is not in the list SHALL be refused with the error `not-owner`. A board stored before owner accounts existed SHALL belong to the admin entry of the whitelist. Its owners edit the list from the Share dialog (spec `sharing`). An account added to a list before its first sign-in SHALL take the provider's name at that sign-in.
 
 #### Scenario: A new board belongs to the owner who opens it
 - **GIVEN** two whitelisted owners A and B, both signed in
@@ -63,6 +63,11 @@ A board SHALL have a list of owners. A signed-in owner who joins a board that do
 - **GIVEN** a data directory holding a board "old" stored by a server without owner accounts, and a whitelist whose admin entry is A
 - **WHEN** A signs in and joins "old"
 - **THEN** its welcome gives it the role owner and holds the shapes of "old"
+
+#### Scenario: An owner added before its first sign-in takes the provider's name
+- **GIVEN** an owner A signed in, its board "a", and the whitelisted address of B added to "a" before B ever signed in
+- **WHEN** B signs in for the first time with the name "Bea Example"
+- **THEN** the session of B's browser gives the name "Bea Example", and A's list of the owners of "a" shows B with that name
 
 ### Requirement: Owners sign in with Google or Microsoft
 
