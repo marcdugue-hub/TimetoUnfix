@@ -199,3 +199,31 @@ describe('The sign-in routes of the page', () => {
 		expect(offenders).toEqual([])
 	})
 })
+
+/**
+ * The links of a board (change `guest-links`, design D11): only `src/app/collab/` names the
+ * `/links` routes of the server, and the share screens of `src/app/share/` neither fetch nor open
+ * a socket.
+ */
+describe('The link routes of the page', () => {
+	const files = sourceFiles(SRC)
+	const rel = (f: string) => relative(SRC, f).split('\\').join('/')
+
+	it('names /links in src/app/collab/ only', () => {
+		const offenders = files
+			.filter((f) => !rel(f).startsWith('app/collab/'))
+			.filter((f) => /\/links\b/.test(readFileSync(f, 'utf8')))
+			.map(rel)
+		expect(offenders).toEqual([])
+	})
+
+	it('keeps the share screens from the network', () => {
+		const offenders = files
+			.filter((f) => rel(f).startsWith('app/share/'))
+			.filter((f) =>
+				/\bfetch\s*\(|\bnew\s+WebSocket\b|\bXMLHttpRequest\b/.test(readFileSync(f, 'utf8')),
+			)
+			.map(rel)
+		expect(offenders).toEqual([])
+	})
+})
