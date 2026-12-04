@@ -83,7 +83,12 @@ pub(crate) async fn add(
     }
     let store = Arc::clone(&hub.store);
     let key = name.clone();
-    match tokio::task::spawn_blocking(move || store.add_owner(&key, caller, &hash)).await {
+    let admin = hub.whitelist.admin().map(<[u8]>::to_vec);
+    match tokio::task::spawn_blocking(move || {
+        store.add_owner(&key, caller, &hash, admin.as_deref())
+    })
+    .await
+    {
         Ok(Ok(true)) => {}
         Ok(Ok(false)) => return forbidden(),
         _ => return unavailable(),

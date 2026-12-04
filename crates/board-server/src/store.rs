@@ -376,23 +376,65 @@ impl Store {
 
     /// Adds the account of the address hash `email_hash` to the list of `document` (change
     /// `co-owners`, design D1), the account created without a name when the address never signed
-    /// in; once only. False, changing nothing, when `caller` is not in the list.
+    /// in; once only. A document stored without a list first gets its current owner at rank 0:
+    /// the admin entry's account (`admin`, its address hash) for a document stored before owner
+    /// accounts. False, changing nothing, when `caller` does not own the document.
     pub(crate) fn add_owner(
         &self,
         document: &str,
         caller: i64,
         email_hash: &[u8],
+        admin: Option<&[u8]>,
     ) -> std::io::Result<bool> {
         let mut conn = self.conn.lock().map_err(failed)?;
         let tx = conn.transaction().map_err(failed)?;
-        let listed: bool = tx
-            .query_row(
-                "SELECT EXISTS (SELECT 1 FROM document_owners WHERE document = ?1 AND owner_id = ?2)",
+        let listed: Vec<i64> = {
+            let mut statement = tx
+                .prepare("SELECT owner_id FROM document_owners WHERE document = ?1")
+                .map_err(failed)?;
+            statement
+                .query_map(params![document], |row| row.get(0))
+                .map_err(failed)?
+                .collect::<Result<_, _>>()
+                .map_err(failed)?
+        };
+        if listed.is_empty() {
+            let stored: Option<String> = tx
+                .query_row(
+                    "SELECT owner FROM documents WHERE name = ?1",
+                    params![document],
+                    |row| row.get(0),
+                )
+                .optional()
+                .map_err(failed)?;
+            let current: Option<i64> = match (stored, admin) {
+                (Some(old), Some(hash)) if old.is_empty() => {
+                    tx.execute(
+                        "INSERT OR IGNORE INTO owners (email_hash, name, created) VALUES (?1, '', ?2)",
+                        params![hash, now_millis()],
+                    )
+                    .map_err(failed)?;
+                    Some(
+                        tx.query_row(
+                            "SELECT id FROM owners WHERE email_hash = ?1",
+                            params![hash],
+                            |row| row.get(0),
+                        )
+                        .map_err(failed)?,
+                    )
+                }
+                (Some(creator), _) => creator.parse().ok(),
+                (None, _) => None,
+            };
+            if current != Some(caller) {
+                return Ok(false);
+            }
+            tx.execute(
+                "INSERT INTO document_owners (document, owner_id, rank) VALUES (?1, ?2, 0)",
                 params![document, caller],
-                |row| row.get(0),
             )
             .map_err(failed)?;
-        if !listed {
+        } else if !listed.contains(&caller) {
             return Ok(false);
         }
         tx.execute(
