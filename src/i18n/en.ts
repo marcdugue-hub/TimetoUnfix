@@ -512,6 +512,9 @@ export const en = {
 	'documents.ok': 'OK',
 	'documents.duplicate': 'Duplicate',
 	'documents.copyOf': 'Copy of {title}',
+	'documents.delete': 'Delete',
+	'documents.deleteConfirm': 'Move this board to the trash?',
+	'documents.trash': 'Trash',
 } as const
 
 export type Key = keyof typeof en

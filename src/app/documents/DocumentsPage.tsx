@@ -3,7 +3,7 @@ import { type Key, translate } from '../../i18n'
 import { screenLanguage } from '../account/language'
 import { SignInScreen } from '../account/SignInScreen'
 import type { SessionInfo } from '../collab/auth'
-import type { BoardEntry, DocumentsList, Refused } from '../collab/documents'
+import type { BoardEntry, DocumentsList, Refused, TrashEntry } from '../collab/documents'
 
 /** The calls of the documents page, bound to the session's CSRF token by the wiring. */
 export interface DocumentsCalls {
@@ -11,6 +11,7 @@ export interface DocumentsCalls {
 	create: () => Promise<{ name: string } | Refused>
 	rename: (board: string, title: string) => Promise<{ title: string } | Refused>
 	duplicate: (board: string, title: string) => Promise<{ name: string } | Refused>
+	remove: (board: string) => Promise<{ done: true } | Refused>
 }
 
 interface Props {
@@ -84,6 +85,12 @@ export function DocumentsPage({ readSession, startOf, calls, boardAddress, open 
 		await reload()
 	}
 
+	const remove = async (entry: BoardEntry) => {
+		if (csrf === null || !window.confirm(t('documents.deleteConfirm'))) return
+		await calls(csrf).remove(entry.name)
+		await reload()
+	}
+
 	if (session === null) return null
 	if (!session.signedIn) {
 		return <SignInScreen t={t} providers={session.providers} startOf={startOf} />
@@ -130,6 +137,24 @@ export function DocumentsPage({ readSession, startOf, calls, boardAddress, open 
 						<button type="button" onClick={() => void duplicate(entry)}>
 							{t('documents.duplicate')}
 						</button>
+						<button type="button" onClick={() => void remove(entry)}>
+							{t('documents.delete')}
+						</button>
+					</li>
+				))}
+			</ul>
+		</section>
+	)
+	const trash = (entries: TrashEntry[]) => (
+		<section className="documents-section" aria-label={t('documents.trash')}>
+			<h2>{t('documents.trash')}</h2>
+			<ul>
+				{entries.map((entry) => (
+					<li key={entry.name} className="documents-row">
+						<span className="documents-title" data-testid="board-title">
+							{shown(entry)}
+						</span>
+						<span className="documents-date">{date.format(new Date(entry.deleted))}</span>
 					</li>
 				))}
 			</ul>
@@ -149,6 +174,7 @@ export function DocumentsPage({ readSession, startOf, calls, boardAddress, open 
 				<div className="documents-list" data-testid="documents-list">
 					{boards('documents.mine', list.mine)}
 					{boards('documents.shared', list.shared)}
+					{trash(list.trash)}
 				</div>
 			)}
 		</main>
