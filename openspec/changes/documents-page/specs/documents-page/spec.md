@@ -44,17 +44,17 @@ The documents page SHALL show at its top, always visible while the list scrolls,
 
 ### Requirement: The documents page lists the owner's boards and the boards shared with it
 
-The documents page SHALL list under "My boards" the boards whose first owner is the signed-in owner (and, for the admin entry, the boards stored before owner accounts), and under "Shared with me" the boards in whose owner list it holds another place. Each board SHALL show its title ("Untitled board" for a board without a title) and the date of its last change, the most recently changed first; a board in the trash SHALL NOT be listed there. Pressing a board SHALL open it at `/?board=<name>`. The server SHALL list only boards whose owner list holds the caller, and SHALL give the boards stored before this change the title of their document.
+The documents page SHALL list under "My boards" the boards whose first owner is the signed-in owner (and, for the admin entry, the boards stored before owner accounts), and under "Shared with me" the boards in whose owner list it holds another place. Each board SHALL show its title ("Untitled board" for a board without a title) and the date of its last change, the most recently changed first; a board in the trash SHALL NOT be listed there. Pressing a board SHALL open it at `/?board=<name>`. The server SHALL list only boards whose owner list holds the caller, and SHALL list the boards stored before this change without a title (the server never stored one).
 
 #### Scenario: The server lists the boards of the caller only
 - **GIVEN** owners A, B and C signed in, a board "a" created by A, a board "b" created by B with A added as co-owner, and a board "c" created by C
 - **WHEN** A asks `GET /documents`
 - **THEN** the answer gives "a" under `mine` and "b" under `shared`, and does not name "c"
 
-#### Scenario: A board stored before the title column keeps its title
-- **GIVEN** a data directory whose database is at schema version 4 and holds a board "a" of the admin whose document is titled "Plan"
+#### Scenario: A board stored before the title column is listed
+- **GIVEN** a data directory whose database is at schema version 4 and holds a board "a" of the admin (its title was never stored: the document JSON leaves out the title, which lives in the manifest of a file)
 - **WHEN** the server starts on it and the admin asks `GET /documents`
-- **THEN** the answer gives "a" under `mine` with the title "Plan"
+- **THEN** the answer gives "a" under `mine` with the title "" (shown "Untitled board")
 
 #### Scenario: The owner sees its boards and the boards shared with it
 - **GIVEN** owners A and B signed in, a board of A titled "Plan", and a board of B titled "Target" with A added as co-owner

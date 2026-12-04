@@ -20,8 +20,8 @@ Scope (proposal, design Non-Goals): thumbnails and folders are deferred; do not 
 
 ## 3. The titles of boards stored before
 
-- [ ] 3.1 Write the failing test `The documents page lists the owner's boards and the boards shared with it › A board stored before the title column keeps its title` (the test writes a version-4 database with `rusqlite` in a fresh data directory: the schema of version 4 of `store.rs`, a board "a" with `owner = ''` whose zstd JSON document has `meta.title` "Plan", `PRAGMA user_version=4`; then starts the server on it and signs in as the admin). Run `cargo test -p board-server --test documents`; expected failure: "a" is listed with the title `""`, not "Plan".
-- [ ] 3.2 Implement it: the migration to version 5 decodes each stored document once and fills `title` from `doc.meta.title` (design D1).
+- [ ] 3.1 Write the test `The documents page lists the owner's boards and the boards shared with it › A board stored before the title column is listed` (a version-4 database written with `rusqlite`: the schema of version 4 of `store.rs`, a board "a" with `owner = ''`, `PRAGMA user_version=4`; the server started on it, the admin signed in). It passes once section 2 is in (a guard of the migration, design D13).
+- [ ] 3.2 No implementation: the stored documents of version 4 hold no title to read (design D13).
 
 ## 4. Create
 

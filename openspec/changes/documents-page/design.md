@@ -26,7 +26,7 @@ See proposal.md (Why). Current state, observed after `owner-auth` (0111), `guest
 
 ### D1. Schema version 5: the title and the trash in `documents`
 
-`ALTER TABLE documents ADD COLUMN title TEXT NOT NULL DEFAULT ''` and `ADD COLUMN deleted INTEGER` (ms since the epoch, `NULL` outside the trash). The migration decodes each stored document once to fill `title` from `doc.meta.title`. `save` writes `title` from the document it stores, so the list reads one column and never decodes a document (frugality). `updated` stays the date shown.
+`ALTER TABLE documents ADD COLUMN title TEXT NOT NULL DEFAULT ''` and `ADD COLUMN deleted INTEGER` (ms since the epoch, `NULL` outside the trash). The migration adds the columns only (D13). `save` writes `title` from the document it stores, so the list reads one column and never decodes a document (frugality). `updated` stays the date shown.
 
 Rejected: a title kept by the server apart from the document: two titles (Properties and list) would drift.
 
@@ -99,6 +99,7 @@ Every server behaviour (list, create, rename, duplicate, trash, restore, delete 
 ### D13. Choices made during apply
 
 - **The page and the list share `/documents`.** A request that accepts HTML (`Accept: text/html`, a browser opening the address) gets `index.html` with the headers of the page's files; any other request is the JSON route of D2. The bare root `/` is sent to `/documents` (303) only for a request that accepts HTML, so the scenarios of spec `sync-server` (The root gives the page, The page carries the policy), whose client asks no HTML, keep holding.
+- **The title is stored in its column, not in the document JSON.** `Document.meta` is `#[serde(skip)]` (it lives in the manifest of a file), so the content the server stores never held a title: the boards of version 4 have none to migrate, and the migration only adds the columns (scenario renamed "A board stored before the title column is listed"). `save` writes `title` from `doc.meta.title`, `load` puts the column back into `doc.meta.title`, and the welcome carries `"title"` (absent when none) beside the document, which the page applies as the document's title outside its history.
 - **A board joined but not written yet** is listed with the time of the request as its date (its row of `documents` comes with the first snapshot); the list reads `document_owners` joined to `documents`.
 
 ## Risks / Trade-offs
