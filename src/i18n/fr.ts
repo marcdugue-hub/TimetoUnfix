@@ -516,4 +516,6 @@ export const fr: Record<Key, string> = {
 	'documents.rename': 'Rename',
 	'documents.titleField': 'Board title',
 	'documents.ok': 'OK',
+	'documents.duplicate': 'Duplicate',
+	'documents.copyOf': 'Copy of {title}',
 }

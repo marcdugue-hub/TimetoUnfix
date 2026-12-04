@@ -10,6 +10,7 @@ export interface DocumentsCalls {
 	read: () => Promise<DocumentsList | Refused>
 	create: () => Promise<{ name: string } | Refused>
 	rename: (board: string, title: string) => Promise<{ title: string } | Refused>
+	duplicate: (board: string, title: string) => Promise<{ name: string } | Refused>
 }
 
 interface Props {
@@ -74,6 +75,15 @@ export function DocumentsPage({ readSession, startOf, calls, boardAddress, open 
 		await reload()
 	}
 
+	/** The title shown for `entry`: its own, or "Untitled board". */
+	const shown = (entry: { title: string }) => entry.title || t('documents.untitled')
+
+	const duplicate = async (entry: BoardEntry) => {
+		if (csrf === null) return
+		await calls(csrf).duplicate(entry.name, t('documents.copyOf').replace('{title}', shown(entry)))
+		await reload()
+	}
+
 	if (session === null) return null
 	if (!session.signedIn) {
 		return <SignInScreen t={t} providers={session.providers} startOf={startOf} />
@@ -107,7 +117,7 @@ export function DocumentsPage({ readSession, startOf, calls, boardAddress, open 
 							</form>
 						) : (
 							<a data-testid="board-title" href={boardAddress(entry.name)}>
-								{entry.title || t('documents.untitled')}
+								{shown(entry)}
 							</a>
 						)}
 						<span className="documents-date">{date.format(new Date(entry.updated))}</span>
@@ -116,6 +126,9 @@ export function DocumentsPage({ readSession, startOf, calls, boardAddress, open 
 							onClick={() => setEditing({ name: entry.name, title: entry.title })}
 						>
 							{t('documents.rename')}
+						</button>
+						<button type="button" onClick={() => void duplicate(entry)}>
+							{t('documents.duplicate')}
 						</button>
 					</li>
 				))}

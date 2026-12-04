@@ -510,6 +510,8 @@ export const en = {
 	'documents.rename': 'Rename',
 	'documents.titleField': 'Board title',
 	'documents.ok': 'OK',
+	'documents.duplicate': 'Duplicate',
+	'documents.copyOf': 'Copy of {title}',
 } as const
 
 export type Key = keyof typeof en

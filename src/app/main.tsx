@@ -7,7 +7,7 @@ import { electronHost } from '../host/electron'
 import { webHost } from '../host/web'
 import { BoardPage } from './BoardPage'
 import { readSession, startAddress } from './collab/auth'
-import { createBoard, isDocumentsAddress, readDocuments, renameBoard } from './collab/documents'
+import * as boards from './collab/documents'
 import { DocumentsPage } from './documents/DocumentsPage'
 
 const root = document.getElementById('root')
@@ -17,7 +17,7 @@ if (!root) throw new Error('Missing #root')
 const host = window.ttufx ? electronHost() : webHost()
 const fetcher = (input: string, init?: RequestInit) => fetch(input, init)
 // The documents page of the online server (change `documents-page`, design D8).
-const documents = !window.ttufx && isDocumentsAddress(window.location)
+const documents = !window.ttufx && boards.isDocumentsAddress(window.location)
 createRoot(root).render(
 	<StrictMode>
 		{documents ? (
@@ -25,9 +25,10 @@ createRoot(root).render(
 				readSession={() => readSession(fetcher)}
 				startOf={(provider) => startAddress(provider, window.location)}
 				calls={(csrf) => ({
-					read: () => readDocuments(fetcher, csrf),
-					create: () => createBoard(fetcher, csrf),
-					rename: (board, title) => renameBoard(fetcher, csrf, board, title),
+					read: () => boards.readDocuments(fetcher, csrf),
+					create: () => boards.createBoard(fetcher, csrf),
+					rename: (board, title) => boards.renameBoard(fetcher, csrf, board, title),
+					duplicate: (board, title) => boards.duplicateBoard(fetcher, csrf, board, title),
 				})}
 				boardAddress={(name) => `/?board=${encodeURIComponent(name)}`}
 				open={(address) => window.location.assign(address)}

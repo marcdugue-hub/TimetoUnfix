@@ -100,8 +100,8 @@ Scope (proposal, design Non-Goals): thumbnails and folders are deferred; do not 
 
 ## 18. Duplicate
 
-- [ ] 18.1 Write the failing e2e test `An owner duplicates a board › Duplicate makes a copy of the owner's own` (the owners and links of the copy are proven by 6.3). Run the file; expected failure: no button "Duplicate".
-- [ ] 18.2 Implement it: the Duplicate button sending "Copy of <title>" through `duplicateBoard`, the list read again.
+- [x] 18.1 Write the failing e2e test `An owner duplicates a board › Duplicate makes a copy of the owner's own` (the owners and links of the copy are proven by 6.3). Run the file; expected failure: no button "Duplicate".
+- [x] 18.2 Implement it: the Duplicate button sending "Copy of <title>" through `duplicateBoard`, the list read again.
 
 ## 19. Delete, the trash, restore, delete forever
 
