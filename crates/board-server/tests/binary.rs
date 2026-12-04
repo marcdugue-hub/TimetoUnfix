@@ -558,3 +558,67 @@ async fn unused_images_are_collected_an_image_deleted_from_its_board_is_collecte
     assert_eq!(media_status(server.addr, &id).await, 404);
     drop(owner);
 }
+
+/// The configuration text of a server that does not trust addresses (change `guest-links`), on
+/// a free port and the data directory `data_dir`, written to a file: its path and its text.
+fn untrusted_config(data_dir: &Path) -> (std::path::PathBuf, String) {
+    let text = format!(
+        "listen = \"127.0.0.1:0\"\ndata_dir = {:?}\n",
+        data_dir.display().to_string()
+    );
+    let path = fresh_dir("config").join("board-server.toml");
+    std::fs::write(&path, &text).expect("the configuration is written");
+    (path, text)
+}
+
+/// `board-server link --config <config> <args>`: its status, standard output and error.
+fn link_command(config: &Path, args: &[&str]) -> std::process::Output {
+    Command::new(env!("CARGO_BIN_EXE_board-server"))
+        .arg("link")
+        .arg("--config")
+        .arg(config)
+        .args(args)
+        .output()
+        .expect("the command runs")
+}
+
+/// An operator makes a link from the command line › The operator's link opens the guest role
+#[tokio::test]
+async fn an_operator_makes_a_link_from_the_command_line_the_operators_link_opens_the_guest_role() {
+    let data = fresh_dir("data");
+    let (config, text) = untrusted_config(&data);
+    let first = link_command(&config, &["one", "guest"]);
+    assert_eq!(
+        first.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&first.stderr)
+    );
+    let token = String::from_utf8_lossy(&first.stdout).trim().to_owned();
+    assert_eq!(token.len(), 43, "a token of 43 characters: {token:?}");
+    let again = link_command(&config, &["one", "guest"]);
+    assert_eq!(again.status.code(), Some(0));
+    assert_eq!(String::from_utf8_lossy(&again.stdout).trim(), token);
+    let server = common::process::Process::start(&text);
+    let (_guest, welcome) = welcomed(server.addr, "one", &format!("link={token}&name=load")).await;
+    assert_eq!(welcome["role"], "guest", "{welcome}");
+    assert_eq!(document_of(&welcome).pages.len(), 1, "{welcome}");
+}
+
+/// An operator makes a link from the command line › An unknown kind of link is refused
+#[tokio::test]
+async fn an_operator_makes_a_link_from_the_command_line_an_unknown_kind_of_link_is_refused() {
+    let (config, _) = untrusted_config(&fresh_dir("data"));
+    let output = link_command(&config, &["one", "owner"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("usage"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        output.stdout.is_empty(),
+        "{}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+}
