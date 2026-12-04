@@ -457,6 +457,20 @@ All of the above is `scripts/gate.sh [--desktop] [--pkg] "<spec files>"` (run it
     hand-written OIDC to review closely). Lesson: `finish.sh` with `REPO_ROOT=$W` cannot `git checkout main` in the
     worktree (main is checked out in the main checkout) and prints a harmless "divergent branches" error; fast-forward the
     main checkout by hand.
+  - **Run of 2026-12-03 22:30 to 08:00 on 2026-12-04** (owner, watchdog cron at :07, :27, :47): owner decisions on #246
+    before the run (openidconnect crate, list of owners per document, quota on the creator, no max_documents_per_owner,
+    trust_address_roles only on loopback, xms_edov for work accounts, personal Microsoft accounts trusted). Merged:
+    `owner-auth` #246 (PR #270, 0111; Red replay 22/22 + 1; the review found an open redirect in `own_path`, fixed
+    test-first), `guest-links` #247 (PR #271, 0112; Red 19/19; the review found that a guest could reuse the id of a frame
+    of an unshared page and drop its slide, fixed test-first), `co-owners` #248 (PR #272, 0113; Red 12/12, no defect),
+    `documents-page` #249 (PR #273, 0114; Red 17/17 + 2; three review fixes: root redirect for browsers only, Restore vs
+    Delete forever race, lost rename of a never-written board). 14 of 22 merged. Next free decision number: 0115.
+    `online-import-export` #250 PROPOSED (241357fd, revised 527d7242 after review); apply not started (07:00). Next: its
+    apply (server part with stop point 9.3, then page). Pre-existing failure on `main`: `e2e/i18n.spec.ts:2931` (the
+    page menu stays visible after Escape), to ticket. Lessons: a security read in the review agent found a real defect
+    in two of the four changes: keep it for every online change; a "review and fix" agent on the proposal (one run that
+    reviews against the brief and commits the fixes) catches TDD-order and layering defects before apply; ask apply
+    agents for a hard stop time; `AGENT_LABEL` was missing from `online.env` (added).
 
 To run another batch, create an epic and one issue per change (body = brief, ending with the
 `## Progress` checklist), set `EPIC`, `MILESTONE`, `WORKTREE` and `REPORT` in `scripts/env.sh`, then follow
