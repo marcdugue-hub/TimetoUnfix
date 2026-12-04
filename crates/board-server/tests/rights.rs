@@ -374,7 +374,8 @@ async fn a_guest_changes_the_slides_of_its_own_frames_only_a_guest_cannot_reuse_
         ["frame-today", "frame-target"]
     );
     let (_socket, welcome) = owner.join("a").await;
-    let today = document_of(&welcome)
+    // The welcome holds the document unfolded (the first page's shapes in `shapes`): fold it.
+    let today = board_model::patch::fold(document_of(&welcome))
         .pages
         .into_iter()
         .find(|p| p.id.0 == "today")
