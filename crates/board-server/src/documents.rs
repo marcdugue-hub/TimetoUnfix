@@ -425,3 +425,22 @@ pub(crate) async fn remove(hub: &Hub, name: &str) -> std::io::Result<()> {
         .await
         .map_err(std::io::Error::other)?
 }
+
+/// Removes for good every board that stayed in the trash longer than `trash_seconds` (design D7).
+pub(crate) async fn purge(hub: &Hub) {
+    let age = i64::try_from(hub.config.trash_seconds.saturating_mul(1000)).unwrap_or(i64::MAX);
+    let before = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as i64)
+        .saturating_sub(age);
+    let store = Arc::clone(&hub.store);
+    let Ok(Ok(names)) = tokio::task::spawn_blocking(move || store.trashed_before(before)).await
+    else {
+        return;
+    };
+    for name in names {
+        if remove(hub, &name).await.is_ok() {
+            crate::log::info("board-removed", json!({ "board": name, "reason": "trash" }));
+        }
+    }
+}

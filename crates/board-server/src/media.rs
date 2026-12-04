@@ -206,6 +206,8 @@ pub(crate) async fn collect_unused(hub: Arc<Hub>) {
         // The ended sessions go with the same task (change `owner-auth`, design D4).
         let store = Arc::clone(&hub.store);
         let _ = tokio::task::spawn_blocking(move || store.remove_expired_sessions()).await;
+        // The boards past their time in the trash go for good (change `documents-page`, D7).
+        crate::documents::purge(&hub).await;
         let store = Arc::clone(&hub.store);
         let Ok(Ok(stored)) = tokio::task::spawn_blocking(move || store.stored_assets()).await
         else {

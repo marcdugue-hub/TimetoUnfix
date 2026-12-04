@@ -1025,6 +1025,19 @@ impl Store {
         tx.commit().map_err(failed)
     }
 
+    /// The boards put in the trash before `before` (ms since the epoch, design D7).
+    pub(crate) fn trashed_before(&self, before: i64) -> std::io::Result<Vec<String>> {
+        let conn = self.conn.lock().map_err(failed)?;
+        let mut statement = conn
+            .prepare("SELECT name FROM documents WHERE deleted IS NOT NULL AND deleted < ?1")
+            .map_err(failed)?;
+        statement
+            .query_map(params![before], |row| row.get(0))
+            .map_err(failed)?
+            .collect::<Result<_, _>>()
+            .map_err(failed)
+    }
+
     /// Puts `document` in the trash now (design D6); a board never written is stored empty first.
     pub(crate) fn trash(&self, document: &str) -> std::io::Result<()> {
         let empty = board_model::patch::fold(Document::default());

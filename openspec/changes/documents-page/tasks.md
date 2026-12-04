@@ -57,8 +57,8 @@ Scope (proposal, design Non-Goals): thumbnails and folders are deferred; do not 
 
 ## 10. The purge of the trash
 
-- [ ] 10.1 Write the failing test `The trash keeps a board for a configured time › The server empties the trash after its time` (`trash_seconds = 1`, `media_gc_seconds = 1`). Run the file; expected failure: the row of "a" is still in `documents` after 3 seconds.
-- [ ] 10.2 Implement it: the purge at the start of each `collect_unused` turn through `store.remove_board`, log `board-removed` with reason `trash` (design D7).
+- [x] 10.1 Write the failing test `The trash keeps a board for a configured time › The server empties the trash after its time` (`trash_seconds = 1`, `media_gc_seconds = 1`). Run the file; expected failure: the row of "a" is still in `documents` after 3 seconds.
+- [x] 10.2 Implement it: the purge at the start of each `collect_unused` turn through `store.remove_board`, log `board-removed` with reason `trash` (design D7).
 
 ## 11. The pages of a board, and every board route checked
 
