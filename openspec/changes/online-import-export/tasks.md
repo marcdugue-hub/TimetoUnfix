@@ -89,17 +89,17 @@ Test level (design D10): server THEN → `cargo test -p board-server --test impo
 
 ## 14. The round trip in the browser
 
-- [ ] 14.1 Write the e2e test `A board survives a round trip through the server › Import then export gives the same document and assets` (entries compared with `e2e/helpers/files.ts`; the exported file opened on a local page with `openFile`, the Post-it locked). Expected failure: any byte difference, named by the assertion; if it passes after 11 to 13, a guard.
-- [ ] 14.2 Implement what 14.1 shows missing, if anything.
+- [x] 14.1 Write the e2e test `A board survives a round trip through the server › Import then export gives the same document and assets` (entries compared with `e2e/helpers/files.ts`; the exported file opened on a local page with `openFile`, the Post-it locked). Expected failure: any byte difference, named by the assertion; if it passes after 11 to 13, a guard.
+- [x] 14.2 Implement what 14.1 shows missing, if anything.
 
 ## 15. Both languages
 
-- [ ] 15.1 Write the failing tests `Import and download are named in both languages › The import and download words are in both dictionaries` (Vitest), `… › Import and download are written in English`, `… › Import and download are written in French` and `… › Every import refusal is named in both languages` (e2e, `locale` option). Expected failure: missing keys, then the French texts missing.
-- [ ] 15.2 Implement them: keys under `documents.*` and `file.*` in `src/i18n/en.ts` and `fr.ts`.
+- [x] 15.1 Write the failing tests `Import and download are named in both languages › The import and download words are in both dictionaries` (Vitest), `… › Import and download are written in English`, `… › Import and download are written in French` and `… › Every import refusal is named in both languages` (e2e, `locale` option). Expected failure: missing keys, then the French texts missing.
+- [x] 15.2 Implement them: keys under `documents.*` and `file.*` in `src/i18n/en.ts` and `fr.ts`.
 
 ## 16. Undo
 
-- [ ] 16.1 Undo/redo impact: import and download add no history entry (design D8); covered by the undo check of 13.4 (a save between two gestures). No other gesture is added.
+- [x] 16.1 Undo/redo impact: import and download add no history entry (design D8); covered by the undo check of 13.4 (a save between two gestures). No other gesture is added.
 
 ## 17. Documentation and gate
 

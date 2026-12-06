@@ -49,7 +49,7 @@ interface Props {
 
 /** The reason shown for the refusal `code` of an import, by the browser's codec or the server
  * (change `online-import-export`, design D7). */
-function importReason(code: string): Key | null {
+function importReason(code: string): Key {
 	switch (code) {
 		case 'invalidFile':
 		case 'invalid-file':
@@ -57,8 +57,15 @@ function importReason(code: string): Key | null {
 		case 'fileFormatTooNew':
 		case 'too-new':
 			return 'documents.importTooNew'
+		case 'quota-exceeded':
+			return 'documents.importQuota'
+		case 'bad-image':
+			return 'documents.importBadImage'
+		case 'too-large':
+		case 'too-large-unpacked':
+			return 'documents.importTooLarge'
 		default:
-			return null
+			return 'documents.importFailed'
 	}
 }
 
@@ -133,7 +140,6 @@ export function DocumentsPage({
 		setRefusal(null)
 		const refused = (code: string) => {
 			const reason = importReason(code)
-			if (reason === null) return
 			setRefusal(
 				t('documents.importRefused').replace('{file}', file.name).replace('{reason}', t(reason)),
 			)
