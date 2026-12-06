@@ -40,7 +40,7 @@ Alternative rejected: patches with a presence flag. They would go through number
 
 ### D2. Throttle (cursor interval)
 
-`cursor_interval_ms` (default 50, i.e. 20 positions a second) in `Config`. The page sends at most one position per interval, keeping the latest one and sending it at the end of the interval (a trailing throttle, so the final position always arrives). The server keeps per participant the instant of the last relayed position and drops, silently, any position that comes earlier than one interval after it: no error, no board back. Presence messages (`cursor` and `select`) do not take a token of the patch bucket (`max_messages_per_second`): `participate` parses the tag first; the cursor throttle bounds positions, and `select` is bounded by the same bucket check of its own (a `select` beyond the bucket rate is dropped silently, since the next one carries the whole selection anyway). A frame larger than `max_message_bytes` is refused as today.
+`cursor_interval_ms` (default 50, i.e. 20 positions a second) in `Config`. The page sends at most one position per interval, keeping the latest one and sending it at the end of the interval (a trailing throttle, so the final position always arrives). The server keeps per participant (that is, per connection: a participant is one connection) the instant of the last relayed position and drops, silently, any position that comes earlier than one interval after it: no error, no board back. Every text frame, presence included, still takes a token of the connection's bucket (`max_messages_per_second`, 50 by default) before it is parsed, as today: the bucket is the flood guard of the connection, and a client that ignores the throttle cannot make the server parse more than the bucket allows. A `cursor` or `select` frame refused by the bucket is dropped silently (no `rate-limited`, no board back: the next one supersedes it); a patch refused by the bucket gets `rate-limited` as today. The example configuration file says that `1000 / cursor_interval_ms` must stay well below `max_messages_per_second` (20 against 50 by default), so that cursors leave room for patches. A frame larger than `max_message_bytes` is refused as today.
 
 ### D3. Colours
 
@@ -54,7 +54,13 @@ Alternative rejected: patches with a presence flag. They would go through number
 - `peers_for(room, viewer) -> Utf8Bytes`: the `peers` message through the viewer's view.
 - `expire(room, now, hold) -> bool`: clears `held` of every participant whose `last_seen` is older than `selection_hold_seconds`.
 
-`receive` (lib.rs) dispatches on the tag: `cursor` → throttle, `page` updated (a change of page sends `peers`), relay; `select` → `claim`, `peers` to everyone if changed; `patch` → as today, plus, before `rights::allowed`, a check that no op names a shape held by another participant (`Put`, `Delete`, `Order` by id; `Group`/`Ungroup` by their member ids) → `refuse(from, "held")`. A holder deleting its own held shape drops it from `held` after `accept`. None of these touch `seq`, `dirty`, the store, the history or the log (no log event for presence at all; `join` and `leave` log lines are unchanged and hold no name).
+Validation of the presence messages (`presence.rs`, before any state change; a message that fails it is dropped silently and changes nothing):
+- identity: an incoming `cursor` or `select` carries no `from`, name, role nor colour; the server takes all four from the connection, and the parser ignores any such field (serde drops unknown fields), so a participant cannot speak for another nor choose its colour;
+- page: `page` must be a page of the document and inside the sender's view (`view.rs`); a guest's position or selection on a page outside its links is dropped, so it never reaches a `peers` nor a relay;
+- `cursor`: `x` and `y` finite (serde refuses `NaN`; an infinite or absurd value beyond ±1e9 is dropped);
+- `select`: `n` greater than the last `select_n` (an older or replayed one is dropped); `ids` at most `max_shapes_per_document` entries, and only ids of that page count (D4 `claim`).
+
+`receive` (lib.rs) dispatches on the tag: `cursor` → validation, throttle, `page` updated (a change of page sends `peers`), relay through each receiver's view; `select` → validation, `claim`, `peers` to everyone if changed; `patch` → as today, plus, after `rights::allowed` (so that a guest learns nothing of a page it cannot write: it gets `forbidden` there, never `held`) and before `validate`, a check that no op names a shape held by another participant (`Put`, `Delete`, `Order` by id; `Group`/`Ungroup` by their member ids) → `refuse(from, "held")`. A holder deleting its own held shape drops it from `held` after `accept`. None of these touch `seq`, `dirty`, the store, the history or the log (no log event for presence at all; `join` and `leave` log lines are unchanged and hold no name).
 
 Leave (end of `participate`) and every close (`revoke`, `close_owner`, `close_unshared`, `close_all`) remove the participant and its holds; the room sends `peers` to those left. The timeout: `participate`'s `select!` gains a tick every second that calls `expire` under the room lock and sends `peers` when it changed. The holder's page learns its loss from `peers` (D6).
 
@@ -96,7 +102,10 @@ A scenario whose THEN is about the server (a relayed count, a `peers` content, a
 - A held element is not selectable at all by the others (rather than selectable and inert): simpler, and no toolbar offers a command that would be refused.
 - A reader's pointer is shown and a reader is listed; a reader holds nothing.
 - The list shows seven avatars and "+N" beyond eight participants.
-- Positions are dropped silently by the server beyond the interval (no `rate-limited`), since they are superseded by the next one.
+- Positions are dropped silently by the server beyond the interval (no `rate-limited`), since they are superseded by the next one; presence frames still take a token of the connection's bucket (D2).
+- An invalid presence message (unknown page, page outside the sender's links, older `n`, non-finite position) is dropped silently rather than answered with an error and the board: it carries no document change to take back.
+
+None of these contradicts the brief of issue #240: "others cannot edit it while it is selected (their gesture is refused locally)" is met by a held element being neither selectable nor changeable on the other pages, and the timeout of the brief is `selection_hold_seconds`, counted on the server (the core has no clock).
 
 ## Risks / Trade-offs
 

@@ -16,9 +16,9 @@ On an online board, the page of each participant SHALL draw the pointer of every
 - **THEN** within one second Bob's page shows a pointer labelled "Ada" over the centre of the Post-it
 
 #### Scenario: A pointer on another page is not shown
-- **GIVEN** Ada and Bob on an online board of two pages, Bob on the first page
+- **GIVEN** Ada and Bob on the first page of an online board of two pages, and Bob's page shows the pointer of Ada
 - **WHEN** Ada switches to the second page and moves her pointer over the board
-- **THEN** Bob's page shows no pointer labelled "Ada"
+- **THEN** within one second Bob's page shows no pointer labelled "Ada"
 
 #### Scenario: A pointer that leaves the board disappears
 - **GIVEN** Bob's page shows the pointer of Ada
@@ -46,8 +46,8 @@ A page SHALL send the position of its pointer at most once per cursor interval, 
 
 #### Scenario: A position is relayed only to the participants who see its page
 - **GIVEN** a server with a guest link sharing only page "p1" of board "a", the owner on "a" and a guest of the link
-- **WHEN** the owner sends a position on page "p2"
-- **THEN** the guest receives no position
+- **WHEN** the owner sends a position on page "p2", then, one interval later, a position on page "p1"
+- **THEN** the guest receives exactly one position, the one on page "p1"
 
 #### Scenario: Presence is never stored
 - **GIVEN** a participant on board "a" whose welcome gave the sequence number 3
@@ -135,6 +135,30 @@ On an online board, every element a participant selects SHALL be held by it, unl
 - **GIVEN** a reader and an owner on board "a" holding the shape "s1"
 - **WHEN** the reader selects "s1"
 - **THEN** the list of participants the server sends gives the reader nothing, and the owner's patch that moves "s1" is numbered
+
+### Requirement: The server checks every presence message
+
+The server SHALL take the identity, name, role and colour of a presence message from the connection it came on, never from the message. It SHALL drop silently, changing nothing, a position or a selection on a page that is not in the document or not in the sender's view, a position that is not a finite number, and a selection whose number is not greater than the last one it took from that participant. Every presence message SHALL take a token of the connection's rate (`max_messages_per_second`), and one beyond it SHALL be dropped silently. The list of participants a participant receives SHALL give the page and the held elements of the others only on pages it sees.
+
+#### Scenario: A participant cannot speak for another
+- **GIVEN** two participants on board "a"
+- **WHEN** the first sends a position that names the second as its sender and a colour of its own choice
+- **THEN** the second receives the position from the first, and the list of participants keeps the colours the server gave
+
+#### Scenario: A guest cannot hold an element of a page it cannot see
+- **GIVEN** a server with a guest link sharing only page "p1" of board "a", the shape "s2" on page "p2", the owner and a guest of the link
+- **WHEN** the guest selects "s2" on page "p2"
+- **THEN** the list of participants the server sends gives the guest nothing, and the owner's patch that moves "s2" is numbered
+
+#### Scenario: A guest sees no hold on a page it cannot see
+- **GIVEN** a server with a guest link sharing only page "p1" of board "a", the shape "s2" on page "p2", the owner and a guest of the link
+- **WHEN** the owner selects "s2"
+- **THEN** the list of participants the guest receives gives the owner no held element and no page
+
+#### Scenario: Presence floods are dropped
+- **GIVEN** a server whose rate is 5 messages a second and whose cursor interval is 1000 ms, and two participants on board "a"
+- **WHEN** the first sends one hundred positions at once
+- **THEN** the second receives exactly one position, the first receives no error and stays connected, and a patch it sends one second later is numbered
 
 ### Requirement: Presence is not an undo step
 
