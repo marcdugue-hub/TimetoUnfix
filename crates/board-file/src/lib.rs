@@ -323,10 +323,17 @@ pub struct Bounds {
 /// The entries and declared uncompressed size of the archive `bytes`, read from its central
 /// directory without unpacking anything.
 pub fn archive_bounds(bytes: &[u8]) -> Result<Bounds, OpenError> {
-    let _ = bytes;
+    let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(|_| OpenError::InvalidFile)?;
+    let mut unpacked = 0u64;
+    for i in 0..archive.len() {
+        let entry = archive
+            .by_index_raw(i)
+            .map_err(|_| OpenError::InvalidFile)?;
+        unpacked = unpacked.saturating_add(entry.size());
+    }
     Ok(Bounds {
-        entries: 0,
-        unpacked: 0,
+        entries: archive.len(),
+        unpacked,
     })
 }
 
