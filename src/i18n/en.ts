@@ -425,6 +425,7 @@ export const en = {
 	'error.invalidFile': 'This file is not a valid document.',
 	'error.saveFailed': 'This file could not be saved.',
 	'error.exportFailed': 'The export could not be written.',
+	'error.imagesLoading': 'Images are still loading. Try again in a moment.',
 	'error.readFailed': 'This file could not be read.',
 	'error.cardUnavailable': 'This card could not be loaded.',
 	'error.imageTooLarge': 'The file is too large (over 20 MB).',

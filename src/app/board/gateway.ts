@@ -378,6 +378,7 @@ export type Alert =
 	| 'readFailed'
 	| 'textCut'
 	| 'exportFailed'
+	| 'imagesLoading'
 
 export interface UiState {
 	/** The avatar whose toolbar is shown: one avatar selected, no drag, no text open. */
@@ -931,7 +932,18 @@ export class BoardGateway {
 		// An online board waits for the pictures still on their way, at most 10 s (change
 		// `online-import-export`, design D4).
 		await this.sharing?.settled(SAVE_WAIT_MS)
-		const bytes = this.board.save(new Date().toISOString(), __APP_VERSION__)
+		let bytes: Uint8Array
+		try {
+			bytes = this.board.save(new Date().toISOString(), __APP_VERSION__)
+		} catch (error) {
+			// An image still missing: no file with missing images (design D4).
+			if (this.sharing === null) throw error
+			this.alert = 'imagesLoading'
+			this.blocked = null
+			this.reportModified(true)
+			this.publish()
+			return
+		}
 		let written = false
 		try {
 			const saved = await this.host.saveFile({ name: this.saveName(), bytes }, mode)

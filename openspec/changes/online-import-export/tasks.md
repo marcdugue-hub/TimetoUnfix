@@ -85,7 +85,7 @@ Test level (design D10): server THEN → `cargo test -p board-server --test impo
 - [x] 13.4 Write the e2e test `Saving an online board is reserved to its owners › An owner saves an online board with its images` (with the undo check: one undo removes the gesture before the save, redo puts it back). Expected failure: the downloaded name is `untitled.ttufx` instead of `Plan.ttufx` (online title not used for the name) or the image is missing; if it passes, a guard.
 - [x] 13.5 Implement it.
 - [x] 13.6 Write the failing e2e test `Saving an online board is reserved to its owners › Save waits for an image still loading` (the `/media/` route delayed by 2 s with `page.route`). Expected failure: the save is refused by the codec (missing asset) or the file lacks the image.
-- [ ] 13.7 Implement it: Save waits for the client's pending fetches, at most 10 s, then saves or shows the alert (design D4).
+- [x] 13.7 Implement it: Save waits for the client's pending fetches, at most 10 s, then saves or shows the alert (design D4).
 
 ## 14. The round trip in the browser
 

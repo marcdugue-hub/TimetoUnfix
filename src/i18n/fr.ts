@@ -429,6 +429,7 @@ export const fr: Record<Key, string> = {
 	'error.invalidFile': "Ce fichier n'est pas un document valide.",
 	'error.saveFailed': "Ce fichier n'a pas pu être enregistré.",
 	'error.exportFailed': "L'export n'a pas pu être écrit.",
+	'error.imagesLoading': 'Les images sont encore en chargement. Réessayez dans un instant.',
 	'error.readFailed': "Ce fichier n'a pas pu être lu.",
 	'error.cardUnavailable': "Cette carte n'a pas pu être chargée.",
 	'error.imageTooLarge': 'Le fichier est trop volumineux (plus de 20 Mo).',
