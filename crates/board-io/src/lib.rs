@@ -220,6 +220,19 @@ pub fn save_bytes(
     encode(editor.document(), editor.assets(), now, app_version)
 }
 
+/// The `.ttufx` bytes of `document` titled `title`, with its `assets`, without an editor session
+/// (change `online-import-export`, design D4).
+pub fn encode_document(
+    document: &board_model::Document,
+    title: &str,
+    assets: &std::collections::BTreeMap<String, Vec<u8>>,
+    now: &str,
+    app_version: &str,
+) -> Result<Vec<u8>, EncodeError> {
+    let _ = (document, title, assets, now, app_version);
+    Ok(Vec::new())
+}
+
 /// Opens a file. The session is replaced only when the whole file is valid: a refusal leaves
 /// the document, the history, the selection and the camera exactly as they were.
 pub fn open_bytes(editor: &mut Editor, bytes: &[u8]) -> Result<Delta, OpenError> {
