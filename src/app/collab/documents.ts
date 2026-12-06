@@ -5,6 +5,7 @@
  * without a server.
  */
 
+import type { Document } from '../../core-pkg/board'
 import type { Fetcher } from './auth'
 
 /** A board of "My boards" or "Shared with me": its name, title and last change (ms). */
@@ -207,6 +208,24 @@ export async function readPages(
 				typeof (p as BoardPage).name === 'string',
 		)
 	return valid ? { pages: pages as BoardPage[] } : UNAVAILABLE
+}
+
+/** Imports the `.ttufx` file `bytes` as a new board of the signed-in owner: its name. */
+export async function importBoard(
+	_fetcher: Fetcher,
+	_csrf: string,
+	_bytes: Uint8Array,
+): Promise<{ name: string } | Refused> {
+	return UNAVAILABLE
+}
+
+/** The document of `board` and its title (empty without one). */
+export async function readDocument(
+	_fetcher: Fetcher,
+	_csrf: string,
+	_board: string,
+): Promise<{ document: Document; title: string } | Refused> {
+	return UNAVAILABLE
 }
 
 /** The address of the documents page. */
