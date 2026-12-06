@@ -280,6 +280,7 @@ dependencies = [
  "tokio-tungstenite",
  "toml",
  "tower-http 0.7.1",
+ "zip",
  "zstd",
 ]
 

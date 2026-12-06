@@ -85,6 +85,50 @@ fn plan_file() -> (Vec<u8>, AssetRef, Vec<u8>) {
     (file, asset, bytes)
 }
 
+/// The entries of the archive `file`, by name.
+fn entries(file: &[u8]) -> BTreeMap<String, Vec<u8>> {
+    use std::io::Read;
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(file)).expect("an archive");
+    (0..archive.len())
+        .map(|i| {
+            let mut entry = archive.by_index(i).expect("an entry");
+            let mut bytes = Vec::new();
+            entry.read_to_end(&mut bytes).expect("the entry's bytes");
+            (entry.name().expect("a name").to_string(), bytes)
+        })
+        .collect()
+}
+
+/// An archive of the entries `entries`, deflated.
+fn archive(entries: &[(String, Vec<u8>)]) -> Vec<u8> {
+    use std::io::Write;
+    let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for (name, bytes) in entries {
+        writer
+            .start_file(name.as_str(), zip::write::SimpleFileOptions::default())
+            .expect("an entry");
+        writer.write_all(bytes).expect("the entry's bytes");
+    }
+    writer.finish().expect("an archive").into_inner()
+}
+
+/// `file` with the JSON entry `name` changed by `change`.
+fn with_json(file: &[u8], name: &str, change: impl Fn(&mut Value)) -> Vec<u8> {
+    let entries: Vec<(String, Vec<u8>)> = entries(file)
+        .into_iter()
+        .map(|(entry, bytes)| {
+            if entry == name {
+                let mut value: Value = serde_json::from_slice(&bytes).expect("a JSON entry");
+                change(&mut value);
+                (entry, serde_json::to_vec_pretty(&value).expect("JSON"))
+            } else {
+                (entry, bytes)
+            }
+        })
+        .collect();
+    archive(&entries)
+}
+
 /// `POST /documents/import` of `bytes` with `headers`.
 async fn import_with(
     owner: &Owner,
@@ -239,4 +283,22 @@ async fn an_owner_imports_a_ttufx_file_as_a_new_board_the_server_imports_a_file_
         200,
         "the image is served"
     );
+}
+
+/// An owner imports a .ttufx file as a new board › The server refuses a file the codec refuses
+#[tokio::test]
+async fn an_owner_imports_a_ttufx_file_as_a_new_board_the_server_refuses_a_file_the_codec_refuses()
+{
+    let (_fake, config, a) = signed_in(&[A]).await;
+    let (file, _, _) = plan_file();
+    let stored = boards(&config);
+    let not_an_archive = import(&a, b"these are not the bytes of an archive").await;
+    assert_refused(&not_an_archive, 400, "invalid-file");
+    let undeclared = with_json(&file, "document.json", |doc| doc["assets"] = json!([]));
+    assert_refused(&import(&a, &undeclared).await, 400, "invalid-file");
+    let newer = with_json(&file, "manifest.json", |manifest| {
+        manifest["formatVersion"] = json!(board_file::FORMAT_VERSION + 1)
+    });
+    assert_refused(&import(&a, &newer).await, 400, "too-new");
+    assert_eq!(boards(&config), stored, "A owns no new board");
 }
