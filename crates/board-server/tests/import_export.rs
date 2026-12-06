@@ -352,3 +352,26 @@ async fn an_owner_imports_a_ttufx_file_as_a_new_board_the_server_refuses_a_file_
     assert_eq!(usage_of(&config, owner), before, "A's usage is unchanged");
     assert_eq!(media_rows(&config), 0, "no image stored");
 }
+
+/// An owner imports a .ttufx file as a new board › The server refuses an image the pipeline would change
+#[tokio::test]
+async fn an_owner_imports_a_ttufx_file_as_a_new_board_the_server_refuses_an_image_the_pipeline_would_change()
+ {
+    let (_fake, config, a) = signed_in(&[A]).await;
+    let raw = png_with(&[5, 6, 7, 8], &[(b"tEXt", b"Comment\0kept by no pipeline")]);
+    let asset = AssetRef {
+        id: board_file::asset_id(&raw),
+        mime: "image/png".to_owned(),
+        size: raw.len() as u64,
+    };
+    assert_ne!(
+        prepared_id(&raw),
+        asset.id,
+        "the pipeline changes these bytes"
+    );
+    let file = ttufx(&plan("Plan", &asset), &[(&asset.id, &raw)]);
+    let stored = boards(&config);
+    assert_refused(&import(&a, &file).await, 400, "bad-image");
+    assert_eq!(boards(&config), stored, "no board stored");
+    assert_eq!(media_rows(&config), 0, "no image stored");
+}
