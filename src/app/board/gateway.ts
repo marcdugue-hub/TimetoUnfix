@@ -528,6 +528,9 @@ function modsOf(e: {
 
 let coreReady: Promise<unknown> | undefined
 
+/** The longest a save of an online board waits for its pictures (change `online-import-export`). */
+const SAVE_WAIT_MS = 10_000
+
 /**
  * The `.ttufx` bytes of an online document `document` titled `title`, with the bytes of its
  * images, built by the codec without a session (change `online-import-export`, design D4): the
@@ -925,6 +928,9 @@ export class BoardGateway {
 	async save(mode: SaveMode = 'save'): Promise<void> {
 		// A text still being typed is part of the document: the edit ends as a click outside would.
 		this.endEdit()
+		// An online board waits for the pictures still on their way, at most 10 s (change
+		// `online-import-export`, design D4).
+		await this.sharing?.settled(SAVE_WAIT_MS)
 		const bytes = this.board.save(new Date().toISOString(), __APP_VERSION__)
 		let written = false
 		try {
