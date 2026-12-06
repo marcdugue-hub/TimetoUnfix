@@ -1,0 +1,110 @@
+# Design
+
+## Context
+
+See proposal.md (Why). Current state, observed in the code after `online-import-export` (decision 0115):
+
+- `crates/board-server/src/protocol.rs`: one incoming message, `{"t":"patch"}`; outgoing `welcome`, `patch` (numbered) and `error`. `lib.rs::participate` takes a token of the connection's bucket (`max_messages_per_second`) for every text frame, then `receive` parses, checks the rights (`rights::allowed`), validates, numbers (`Room::accept`), broadcasts through each participant's view (`view.rs`) and marks the room dirty for the snapshot (`changed`). A refusal sends the error then the board (`Room::refuse`).
+- `room.rs::Participant` holds the queue, seed, role, upload key, the owner's account name, the link kind and the guest's name (memory only, never stored nor logged).
+- `crates/board-core`: `Input::SetReadOnly` is session state; while read-only, `Editor::handle` runs an input on a copy and gives the document and history back when it changed something. The owner's lock (`lock.rs`) filters locked ids out of gestures (`editable`) and reverts steps touching them (`guard`).
+- The page: `src/app/collab/client.ts` (`OnlineClient`, the only WebSocket), `protocol.ts` (wire types), `BoardPage.tsx` (top bar with the account menu and Share button), `src/app/laser/` (an overlay drawn over the board, the model of a page-level pointer).
+- The e2e harness of signed-in owners and links: `e2e/helpers/auth.ts` (a server of its own with the fake provider), `e2e/helpers/links.ts` (`ownerOn`, guests by link with a name).
+
+The `unfix-model` skill was not needed: nothing of this change depends on unFIX semantics; the presence colours are drawn on the overlay only, never on a shape.
+
+## Goals / Non-Goals
+
+**Goals:**
+- Named cursors, a light selection lock enforced by the page and by the server, and the list of present participants, all ephemeral.
+- Server frugality: presence is relayed, never computed nor stored; its two limits live in the configuration file.
+
+**Non-Goals:**
+- Following the facilitator (#241), a chat, a "raise hand", idle or away states, cursors of a participant during a presentation of another.
+- Showing what a participant edits in a text before it is committed, or its selection outline: the lock badge is the only sign of a selection.
+- The desktop app and a local page: no presence, no `HostAdapter` function (the whole feature lives in the web page and the server; the desktop app never opens a connection).
+
+## Decisions
+
+### D1. Wire messages (JSON text frames, as today)
+
+Page → server:
+- `{"t":"cursor","page":"<page id>","x":<f64>,"y":<f64>}`: the pointer at board coordinates on that page; `{"t":"cursor","page":null}` when the pointer leaves the board.
+- `{"t":"select","n":<u64>,"page":"<page id>","ids":["<shape id>", …]}`: the whole selection after a change of it, `n` counting up from 1 per connection; `ids` empty on deselect.
+
+Server → page:
+- `{"t":"cursor","from":"<participant>","page":…,"x":…,"y":…}` (or `page: null`), relayed to the other participants who see that page (D4).
+- `{"t":"peers","peers":[{"participant","name"?,"role","color","page"?,"held":[ids],"n"}]}`: the whole list, sent to everyone on a join, a leave, a page change seen in a cursor message, and a change of holds. `name` is the owner's account name or the guest's name, absent otherwise; `page` and `held` are filtered through the receiver's view (an unshared page becomes absent, its held ids are dropped); `n` is the number of the last `select` the server took from that participant. The list stays small (at most `max_participants_per_board` entries).
+- The welcome gains `color` (0 to 7) and `cursorMs` (the configured interval); a `peers` message follows each welcome.
+
+Alternative rejected: patches with a presence flag. They would go through numbering, rights and the snapshot path; the brief wants presence out of all of them.
+
+### D2. Throttle (cursor interval)
+
+`cursor_interval_ms` (default 50, i.e. 20 positions a second) in `Config`. The page sends at most one position per interval, keeping the latest one and sending it at the end of the interval (a trailing throttle, so the final position always arrives). The server keeps per participant the instant of the last relayed position and drops, silently, any position that comes earlier than one interval after it: no error, no board back. Presence messages (`cursor` and `select`) do not take a token of the patch bucket (`max_messages_per_second`): `participate` parses the tag first; the cursor throttle bounds positions, and `select` is bounded by the same bucket check of its own (a `select` beyond the bucket rate is dropped silently, since the next one carries the whole selection anyway). A frame larger than `max_message_bytes` is refused as today.
+
+### D3. Colours
+
+`presence::color(room)`: the first index 0..7 no participant of the room holds, else `joined % 8`. Stored in `Participant.color`. The page maps an index to a colour of its own palette of eight (`src/app/presence/colors.ts`: `#d93f3f`, `#2f7de1`, `#1e9e5a`, `#c2410c`, `#8e4ec6`, `#0e8a9a`, `#b8860b`, `#d6409f`), chosen for a white label to read on them; the server never sends a colour value, only its index.
+
+### D4. Presence state on the server (`presence.rs`, pure, unit tested)
+
+`Participant` gains `color: u8`, `page: Option<String>` (the page of its last cursor or select), `held: BTreeSet<String>`, `select_n: u64`, `last_cursor: Option<Instant>`, `last_seen: Instant` (any message). Functions:
+- `claim(room, from, n, page, ids) -> bool`: ignored (returns false) for a reader and for a guest on a page outside its view; else `held` becomes the ids of `ids` that the page holds and no other participant holds (the first selection wins), `select_n = n`; true when the list changed.
+- `holder(room, page, id) -> Option<&str>`.
+- `peers_for(room, viewer) -> Utf8Bytes`: the `peers` message through the viewer's view.
+- `expire(room, now, hold) -> bool`: clears `held` of every participant whose `last_seen` is older than `selection_hold_seconds`.
+
+`receive` (lib.rs) dispatches on the tag: `cursor` → throttle, `page` updated (a change of page sends `peers`), relay; `select` → `claim`, `peers` to everyone if changed; `patch` → as today, plus, before `rights::allowed`, a check that no op names a shape held by another participant (`Put`, `Delete`, `Order` by id; `Group`/`Ungroup` by their member ids) → `refuse(from, "held")`. A holder deleting its own held shape drops it from `held` after `accept`. None of these touch `seq`, `dirty`, the store, the history or the log (no log event for presence at all; `join` and `leave` log lines are unchanged and hold no name).
+
+Leave (end of `participate`) and every close (`revoke`, `close_owner`, `close_unshared`, `close_all`) remove the participant and its holds; the room sends `peers` to those left. The timeout: `participate`'s `select!` gains a tick every second that calls `expire` under the room lock and sends `peers` when it changed. The holder's page learns its loss from `peers` (D6).
+
+### D5. Local refusal in the core: `Input::SetHeld`
+
+A session input `SetHeld { ids: Vec<ShapeId>, t }` (`crates/board-core/src/input.rs`, handled in a new `editor_held.rs`), never recorded, never in the document nor the file. The editor keeps `held: BTreeSet<ShapeId>`:
+- a press whose topmost hit is a held element selects nothing and starts no gesture (no move, no marquee, no text edit), and the current selection is cleared as on a press on the empty board;
+- marquee and Select all leave held ids out; `SetHeld` removes newly held ids from the selection and from text editing;
+- the step guard of `lock.rs` treats a held id like a locked one, but whole: a step that changes, deletes, reorders or regroups a held id is taken back whole (`Entry::revert`) and records nothing;
+- undo and redo: when the entry to undo or redo touches a held id, the input runs on a copy like the read-only path of `Editor::handle` (document and history given back), so the step stays on its stack and can be undone once the hold ends.
+
+The gateway gains `setHeld(ids)`; `OnlineGateway` (client.ts) gains it too. Rejected: refusing only on the server and letting the board come back (the brief says refused locally; a round trip would flash the move).
+
+### D6. The page: model and client (`src/app/collab/presence.ts`, Vitest first)
+
+Pure functions: `initials(name)`, `displayName(peer, t)` (fallback by role), `ordered(peers, self)` (self first, then join order, which is the participant id order: ids are numbered), `visible(peers, max = 8)` (seven and "+N" beyond eight), `heldByOthers(peers, self, page)` (ids → holder), `keptSelection(selection, self entry, lastSentN)` (when `self.n === lastSentN`, the selection minus what the server did not give: the first-wins race and the timeout), and a `Throttle` (trailing, injected clock).
+
+`OnlineClient` gains: on each delta whose selection changed (compared with the last sent one), a `select` message (not for a reader); pointer positions from `BoardPage` through `client.cursor(page, x, y | null)` throttled; on `peers`, it stores the list, calls `gateway.setHeld(ids held by others on the current page)`, and when its own entry answers its last `select` with fewer ids, it sets the gateway selection to the kept ids; on `cursor`, it stores the pointer. It exposes `onPresence(listener)` with `{ self, peers, cursors }` for the views. On a lost connection the cursors and holds of others are cleared (`setHeld([])`), the list kept; after the new welcome, the selection is dropped (the server released it) and the next `peers` rebuilds everything.
+
+### D7. The views (`src/app/presence/`, no network)
+
+- `PresenceList.tsx`: a `role="list"` named "Participants" at the right of the top bar, before the account menu; avatars `role="listitem"`, `aria-label` the name (+ " (you)"), initials as text, background the colour.
+- `CursorLayer.tsx`: an SVG overlay like `LaserLayer.tsx`, placed with the camera, one arrow and a label per pointer on the current page, `aria-label` the name; constant screen size.
+- `HoldBadge.tsx` (in the same overlay): a pill above the top-right corner of the held element's box, the `ui-lock.svg` pictogram (already in `assets/pictos/`, Lucide, ISC) and the name, in the holder's colour, named "Selected by <name>". The box comes from the gateway (the outlines it already gives for a shape id).
+
+They receive data and callbacks from `BoardPage.tsx`; `src/layering.test.ts` gains "keeps the presence views from the network": no `fetch`, `WebSocket` nor import of a value from `src/app/collab/` in `src/app/presence/` (types only). The layering rules of AGENTS.md hold: the page reaches the server only through `src/app/collab/` (`client.ts`), and the core only through the gateway.
+
+### D8. Names and privacy
+
+The name shown is the owner's account name or the guest's name the server already holds in memory (decisions 0111, 0112); a reader and a participant of a trusted address without account have none (fallback by role, translated on the page). Names reach the other participants of the same board only, are never stored nor logged, and the repository holds only fictional names in tests ("Ada", "Bob", "Cleo", "G1"…).
+
+### D9. Test levels
+
+A scenario whose THEN is about the server (a relayed count, a `peers` content, an error code, a stored row, a default) is a `cargo test -p board-server` test in `crates/board-server/tests/presence.rs` (helpers of `tests/common`); `config.rs` defaults in `tests/config.rs`. A scenario about the page is a Playwright test in `e2e/presence.spec.ts` on a signed-in server (`e2e/helpers/auth.ts`, `ownerOn` and guests by link of `e2e/helpers/links.ts`), with an owner whose display name is set through the account menu. Pure logic first in Vitest (`src/app/collab/presence.test.ts`), the core input in `cargo test -p board-core`. The pointer is moved with `page.mouse.move`; positions are compared in board coordinates through the e2e hook.
+
+### D10. Choices made without the owner (record in decision 0116)
+
+- The hold timeout counts from the holder's last message of any kind (cursor, select, patch), 120 s by default; on expiry the holder's page drops its selection.
+- A held element is not selectable at all by the others (rather than selectable and inert): simpler, and no toolbar offers a command that would be refused.
+- A reader's pointer is shown and a reader is listed; a reader holds nothing.
+- The list shows seven avatars and "+N" beyond eight participants.
+- Positions are dropped silently by the server beyond the interval (no `rate-limited`), since they are superseded by the next one.
+
+## Risks / Trade-offs
+
+- [A hold blocks another participant who did not notice it] → the badge names the holder; the timeout frees a forgotten selection; deselect is one Escape.
+- [Race: two participants select the same element at once] → the server orders the `select` messages; the later page drops the element on the `peers` answer, before any gesture can be sent (a drag sent before the answer is refused with `held` and the board comes back).
+- [Cursor traffic: 20 positions a second per participant, relayed to N−1 others] → at the default 20 participants, 7 600 small frames a second at most per board; the interval is configurable, the server does no work but a timestamp check and a queue push. A full queue drops the participant as today; cursor frames could fill it on a slow link → the client drops its own stale cursor positions (D6) and the server could be tuned later; recorded as a risk.
+- [The core input `SetHeld` touches every gesture path] → it reuses the existing guard and the read-only copy, and has its own core tests.
+
+## Migration Plan
+
+No data migration: nothing is stored. The two configuration fields have defaults; `board-server.example.toml` documents them. An old page on a new server ignores the unknown `peers` and `cursor` messages (the client switches on `t`); a new page on an old server receives none and shows its own avatar only.
