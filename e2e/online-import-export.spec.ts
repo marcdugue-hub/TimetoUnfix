@@ -341,3 +341,30 @@ test.describe('Saving an online board is reserved to its owners', () => {
 		await page.context().close()
 	})
 })
+
+test.describe('Saving an online board is reserved to its owners', () => {
+	test('An image still missing after the wait refuses the save', async ({ browser }) => {
+		test.setTimeout(60_000)
+		const file = await savedLocally(browser, 'Plan', { image: true })
+		const page = await onDocuments(browser, server, owner(5))
+		await imported(page, file, 'Plan')
+		const name = await boardNamed(page, 'Plan')
+		// The pictures never arrive within the wait of the save.
+		await page.route('**/media/*', async (route) => {
+			await new Promise((resolve) => setTimeout(resolve, 20_000))
+			await route.abort().catch(() => {})
+		})
+		const roles = welcomeRoles(page)
+		await page.goto(boardPage(server, name))
+		await page.waitForFunction(() => window.__e2e?.ready === true)
+		await expect.poll(() => roles).toEqual(['owner'])
+		const downloads = watchDownloads(page)
+		await page.getByTestId('save-button').click()
+		await expect(page.getByTestId('file-alert')).toHaveText(
+			'Images are still loading. Try again in a moment.',
+			{ timeout: 15_000 },
+		)
+		expect(downloads).toEqual([])
+		await page.context().close()
+	})
+})
