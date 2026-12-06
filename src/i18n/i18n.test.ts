@@ -1297,6 +1297,31 @@ describe('The documents page is named in both languages', () => {
 			'Ce tableau est dans la corbeille. Restaurez-le depuis Mes tableaux.',
 		],
 		'account.myBoards': ['My boards', 'Mes tableaux'],
+		// Change `online-import-export`: the import, its refusals and the download.
+		'documents.import': ['Import a board', 'Importer un tableau'],
+		'documents.download': ['Download', 'Télécharger'],
+		'documents.importRefused': [
+			'{file} could not be imported: {reason}',
+			"{file} n'a pas pu être importé : {reason}",
+		],
+		'documents.importInvalid': [
+			'it is not a valid TimeToUnfix file.',
+			"ce n'est pas un fichier TimeToUnfix valide.",
+		],
+		'documents.importTooNew': [
+			'it was made by a newer version of TimeToUnfix.',
+			'il a été créé par une version plus récente de TimeToUnfix.',
+		],
+		'documents.importQuota': ['your storage quota is full.', 'votre quota de stockage est plein.'],
+		'documents.importBadImage': [
+			'one of its images is not accepted.',
+			"une de ses images n'est pas acceptée.",
+		],
+		'documents.importTooLarge': ['it is too large.', 'il est trop volumineux.'],
+		'documents.importFailed': [
+			'the server could not take it.',
+			"le serveur n'a pas pu le recevoir.",
+		],
 	}
 
 	it('The documents words are in both dictionaries', () => {
