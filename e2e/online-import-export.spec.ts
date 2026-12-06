@@ -12,8 +12,12 @@ import { boardTitled, documentsPage, onDocuments, row, section, titles } from '.
 import { seed } from './helpers/editor'
 import { readTtufx, type SavedFile, saveFile } from './helpers/files'
 import { postIt } from './helpers/fixtures'
+import { make, pressEscape } from './helpers/gestures'
 import { images, importImages, png200x100 } from './helpers/images'
+import { joinAs, linkAddress, makeLink, openLink, ownerOn } from './helpers/links'
 import type { TestOwner } from './helpers/owners'
+import { ADA } from './helpers/owners'
+import { uniqueBoard } from './helpers/participants'
 import { openProperties, propertiesApply, propertiesTitle } from './helpers/properties'
 
 /**
@@ -38,7 +42,7 @@ let server: SignedInServer
 
 test.beforeAll(async () => {
 	fake = await startFake()
-	server = await startSignedIn(fake, [...OWNERS])
+	server = await startSignedIn(fake, [ADA.email, ...OWNERS])
 })
 
 test.afterAll(async () => {
@@ -170,4 +174,72 @@ test.describe('An owner downloads a board as a .ttufx file from the documents pa
 		expect(Object.keys(content.assets).map((name) => name.split('.')[0])).toEqual(ids)
 		await page.context().close()
 	})
+})
+
+/** A signed-in owner on a new board holding one Post-it: the page, the board and the Post-it. */
+async function boardWithPostIt(browser: Browser, title: string) {
+	const board = uniqueBoard(title)
+	const { page } = await ownerOn(browser, server, board)
+	const id = await make(page, 'postIt', { x: 400, y: 300 })
+	await pressEscape(page)
+	return { owner: page, board, id }
+}
+
+/** The ids of the shapes `page` draws, or `null` before its board is drawn. */
+async function shownIds(page: Page): Promise<string[] | null> {
+	try {
+		return (
+			(await page.evaluate(() => window.__e2e?.readDocument().shapes ?? null))?.map((s) => s.id) ??
+			null
+		)
+	} catch {
+		return null
+	}
+}
+
+/**
+ * Presses the Save shortcut on `page` and answers whether the page kept the browser from its own
+ * dialog (the key's default prevented), after a pause for a download that would have started.
+ */
+async function pressSave(page: Page, downloads: string[]): Promise<boolean> {
+	await page.evaluate(() => {
+		window.addEventListener('keydown', (e) => {
+			if (e.key.toLowerCase() === 's') {
+				;(window as unknown as { __savePrevented?: boolean }).__savePrevented = e.defaultPrevented
+			}
+		})
+	})
+	const mac = await page.evaluate(() => navigator.platform.startsWith('Mac'))
+	await page.keyboard.press(`${mac ? 'Meta' : 'Control'}+s`)
+	// Time for a download the shortcut would have started.
+	await page.waitForTimeout(500)
+	expect(downloads).toEqual([])
+	return page.evaluate(
+		() => (window as unknown as { __savePrevented?: boolean }).__savePrevented === true,
+	)
+}
+
+/** The names of the files `page` downloads from now on. */
+function watchDownloads(page: Page): string[] {
+	const seen: string[] = []
+	page.on('download', (d) => seen.push(d.suggestedFilename()))
+	return seen
+}
+
+test.describe('Saving an online board is reserved to its owners', () => {
+	for (const kind of ['guest', 'reader'] as const) {
+		test(`A ${kind} of a link cannot save the board`, async ({ browser }) => {
+			const { owner, board, id } = await boardWithPostIt(browser, `${kind} save`)
+			const token = await makeLink(owner, board, kind)
+			const { page } = await openLink(browser, linkAddress(server, board, kind, token))
+			if (kind === 'guest') await joinAs(page, 'Ada')
+			await expect.poll(() => shownIds(page), { timeout: 15_000 }).toEqual([id])
+			const downloads = watchDownloads(page)
+			await expect(page.getByTestId('save-button')).toBeDisabled()
+			await expect(page.getByTestId('save-as-button')).toBeDisabled()
+			expect(await pressSave(page, downloads)).toBe(true)
+			await page.context().close()
+			await owner.context().close()
+		})
+	}
 })
