@@ -312,3 +312,32 @@ test.describe('Saving an online board is reserved to its owners', () => {
 		await page.context().close()
 	})
 })
+
+test.describe('Saving an online board is reserved to its owners', () => {
+	test('Save waits for an image still loading', async ({ browser }) => {
+		const file = await savedLocally(browser, 'Plan', { image: true })
+		const page = await onDocuments(browser, server, owner(4))
+		await imported(page, file, 'Plan')
+		const name = await boardNamed(page, 'Plan')
+		// The download of every picture is held back for 2 seconds.
+		await page.route('**/media/*', async (route) => {
+			await new Promise((resolve) => setTimeout(resolve, 2000))
+			await route.continue()
+		})
+		const roles = welcomeRoles(page)
+		await page.goto(boardPage(server, name))
+		await page.waitForFunction(() => window.__e2e?.ready === true)
+		await expect.poll(() => roles).toEqual(['owner'])
+		const [image] = await images(page)
+		expect(image).toBeDefined()
+		// The picture is not there yet: its placeholder is drawn.
+		await expect(
+			page.locator(`[data-shape-id="${image?.id}"] [data-part="picture-missing"]`),
+		).toHaveCount(1)
+		const saved = await saveFile(page)
+		expect(saved.name).toBe('Plan.ttufx')
+		const content = readTtufx(saved.bytes)
+		expect(Object.keys(content.assets).map((entry) => entry.split('.')[0])).toEqual([image?.asset])
+		await page.context().close()
+	})
+})
