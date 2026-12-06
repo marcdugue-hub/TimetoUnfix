@@ -375,3 +375,53 @@ async fn an_owner_imports_a_ttufx_file_as_a_new_board_the_server_refuses_an_imag
     assert_eq!(boards(&config), stored, "no board stored");
     assert_eq!(media_rows(&config), 0, "no image stored");
 }
+
+/// `file` with the entry `name` replaced by `bytes`.
+fn with_entry(file: &[u8], name: &str, bytes: Vec<u8>) -> Vec<u8> {
+    let entries: Vec<(String, Vec<u8>)> = entries(file)
+        .into_iter()
+        .map(|(entry, old)| {
+            if entry == name {
+                (entry, bytes.clone())
+            } else {
+                (entry, old)
+            }
+        })
+        .collect();
+    archive(&entries)
+}
+
+/// An owner imports a .ttufx file as a new board › The server refuses an archive that unpacks beyond its limits
+#[tokio::test]
+async fn an_owner_imports_a_ttufx_file_as_a_new_board_the_server_refuses_an_archive_that_unpacks_beyond_its_limits()
+ {
+    let (_fake, config, a) =
+        signed_in_with("max_import_entries = 50\nmax_import_unpacked_bytes = 1000000").await;
+    let owner = only_owner(&config);
+    let stored = boards(&config);
+    let before = usage_of(&config, owner);
+    let (file, asset, _) = plan_file();
+    // An archive of 60 entries: the file's own and junk ones.
+    let mut many: Vec<(String, Vec<u8>)> = entries(&file).into_iter().collect();
+    many.extend((many.len()..60).map(|i| (format!("junk/{i}.txt"), vec![b'x'; 10])));
+    assert_eq!(many.len(), 60);
+    assert_refused(
+        &import(&a, &archive(&many)).await,
+        400,
+        "too-large-unpacked",
+    );
+    // A document.json that unpacks to 2 000 000 bytes.
+    let mut document = entries(&file)["document.json"].clone();
+    document.resize(2_000_000, b' ');
+    let padded = with_entry(&file, "document.json", document);
+    assert_refused(&import(&a, &padded).await, 400, "too-large-unpacked");
+    // An asset that declares 100 bytes but unpacks to 2 000 000 bytes.
+    let small = with_json(&file, "document.json", |doc| {
+        doc["assets"][0]["size"] = json!(100)
+    });
+    let entry = format!("assets/{}.png", asset.id);
+    let lying = with_entry(&small, &entry, vec![0u8; 2_000_000]);
+    assert_refused(&import(&a, &lying).await, 400, "too-large-unpacked");
+    assert_eq!(boards(&config), stored, "A owns no new board");
+    assert_eq!(usage_of(&config, owner), before, "A's usage is unchanged");
+}
