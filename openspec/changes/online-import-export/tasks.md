@@ -8,8 +8,8 @@ Test level (design D10): server THEN → `cargo test -p board-server --test impo
 
 ## 1. Configuration
 
-- [ ] 1.1 Write the failing test `Configuration › max_import_bytes has a default and is read` in `crates/board-server/tests/config.rs` (defaults 104 857 600, 10 000 and 268 435 456 for `max_import_bytes`, `max_import_entries`, `max_import_unpacked_bytes`; a file setting them is read). The test commit adds the fields to `Config` with the value 0 as default, so that later configurations are accepted. Run `cargo test -p board-server --test config`; expected failure: the default reads 0, not 104 857 600.
-- [ ] 1.2 Implement it: the default of design D1 and its line in `EXAMPLE` with a comment.
+- [x] 1.1 Write the failing test `Configuration › max_import_bytes has a default and is read` in `crates/board-server/tests/config.rs` (defaults 104 857 600, 10 000 and 268 435 456 for `max_import_bytes`, `max_import_entries`, `max_import_unpacked_bytes`; a file setting them is read). The test commit adds the fields to `Config` with the value 0 as default, so that later configurations are accepted. Run `cargo test -p board-server --test config`; expected failure: the default reads 0, not 104 857 600.
+- [x] 1.2 Implement it: the default of design D1 and its line in `EXAMPLE` with a comment.
 
 ## 2. The protection of the import route
 

@@ -95,9 +95,9 @@ impl Default for Config {
             media_grace_seconds: 86_400,
             trash_seconds: 2_592_000,
             max_title_chars: 200,
-            max_import_bytes: 0,
-            max_import_entries: 0,
-            max_import_unpacked_bytes: 0,
+            max_import_bytes: 104_857_600,
+            max_import_entries: 10_000,
+            max_import_unpacked_bytes: 268_435_456,
         }
     }
 }
