@@ -150,12 +150,69 @@ pub(crate) async fn create(State(hub): State<Arc<Hub>>, headers: HeaderMap) -> R
 pub(crate) async fn import(
     State(hub): State<Arc<Hub>>,
     headers: HeaderMap,
-    _body: axum::body::Body,
+    body: axum::body::Body,
 ) -> Response {
-    if caller(&hub, &headers, true).await.is_none() {
+    let Some(owner) = caller(&hub, &headers, true).await else {
         return forbidden();
+    };
+    let Ok(bytes) = axum::body::to_bytes(body, hub.config.max_import_bytes).await else {
+        return answer(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            json!({ "code": "too-large" }),
+        );
+    };
+    let size = bytes.len();
+    let Ok(decoded) = tokio::task::spawn_blocking(move || board_file::decode(&bytes)).await else {
+        return unavailable();
+    };
+    let Ok(opened) = decoded else {
+        return answer(StatusCode::BAD_REQUEST, json!({ "code": "invalid-file" }));
+    };
+    let mut doc = board_model::patch::fold(opened.document);
+    let title: String = doc
+        .meta
+        .title
+        .as_deref()
+        .unwrap_or_default()
+        .trim()
+        .chars()
+        .take(hub.config.max_title_chars)
+        .collect();
+    doc.meta.title = (!title.is_empty()).then_some(title);
+    let media: Vec<crate::store::Imported> = doc
+        .assets
+        .iter()
+        .filter_map(|a| {
+            opened
+                .assets
+                .get(&a.id)
+                .map(|bytes| crate::store::Imported {
+                    id: a.id.clone(),
+                    mime: a.mime.clone(),
+                    bytes: bytes.clone(),
+                })
+        })
+        .collect();
+    let assets = media.len();
+    loop {
+        let name = drawn_name();
+        let store = Arc::clone(&hub.store);
+        let (key, doc, media) = (name.clone(), doc.clone(), media.clone());
+        match tokio::task::spawn_blocking(move || store.import_board(&key, owner, &doc, &media))
+            .await
+        {
+            Ok(Ok(true)) => {
+                crate::log::info(
+                    "board-imported",
+                    json!({ "board": name, "size": size, "assets": assets }),
+                );
+                return answer(StatusCode::OK, json!({ "name": name }));
+            }
+            // A clash, practically impossible, draws again.
+            Ok(Ok(false)) => {}
+            _ => return unavailable(),
+        }
     }
-    StatusCode::NOT_IMPLEMENTED.into_response()
 }
 
 /// The name of a new board (design D4): 16 bytes of the OS in base64url, 22 characters.

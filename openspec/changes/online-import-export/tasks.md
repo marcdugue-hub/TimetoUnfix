@@ -18,8 +18,8 @@ Test level (design D10): server THEN → `cargo test -p board-server --test impo
 
 ## 3. A file becomes a board of the caller
 
-- [ ] 3.1 Write the failing test `An owner imports a .ttufx file as a new board › The server imports a file as a board of the caller` (two pages, a locked Post-it, a PNG prepared by `board_file::image::prepare`; the rows of `documents`, `document_owners`, `document_media` and the usage read from the database; the join through the helpers). Run the file; expected failure: 501 instead of 200 with a name.
-- [ ] 3.2 Implement it (minimum): read the body with `axum::body::to_bytes` bounded by `max_import_bytes`, decode in `spawn_blocking` (any decode error → 400 `invalid-file`, nothing finer yet), store the declared assets as they are, `store.import_board` in one transaction (design D1, D2), log `board-imported`. The shape limit, quota, disk, unpacking bounds and image preparation are left to their own Red (sections 4 and 5).
+- [x] 3.1 Write the failing test `An owner imports a .ttufx file as a new board › The server imports a file as a board of the caller` (two pages, a locked Post-it, a PNG prepared by `board_file::image::prepare`; the rows of `documents`, `document_owners`, `document_media` and the usage read from the database; the join through the helpers). Run the file; expected failure: 501 instead of 200 with a name.
+- [x] 3.2 Implement it (minimum): read the body with `axum::body::to_bytes` bounded by `max_import_bytes`, decode in `spawn_blocking` (any decode error → 400 `invalid-file`, nothing finer yet), store the declared assets as they are, `store.import_board` in one transaction (design D1, D2), log `board-imported`. The shape limit, quota, disk, unpacking bounds and image preparation are left to their own Red (sections 4 and 5).
 
 ## 4. Refusals of the codec
 
