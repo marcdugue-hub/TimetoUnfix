@@ -1536,6 +1536,14 @@ export class BoardGateway {
 		this.contextMenu?.open(this.toClient({ x: (left + right) / 2, y: (top + bottom) / 2 }))
 	}
 
+	/** A guest or a reader of an online board never gets the board as a file (change
+	 * `online-import-export`, design D5): Save and Save As do nothing. */
+	private saveRefused = false
+
+	setSaveRefused(refused: boolean): void {
+		this.saveRefused = refused
+	}
+
 	setExportOpener(open: (() => void) | null): void {
 		this.exportOpener = open
 	}
@@ -3751,9 +3759,9 @@ export class BoardGateway {
 			if (command !== null && FILE_COMMANDS.has(command)) {
 				e.preventDefault()
 				if (!e.repeat) {
-					if (command === 'save' || command === 'saveAs')
-						void this.save(command === 'saveAs' ? 'saveAs' : 'save')
-					else if (command === 'open') void this.open()
+					if (command === 'save' || command === 'saveAs') {
+						if (!this.saveRefused) void this.save(command === 'saveAs' ? 'saveAs' : 'save')
+					} else if (command === 'open') void this.open()
 					else void this.newDocument()
 				}
 				return

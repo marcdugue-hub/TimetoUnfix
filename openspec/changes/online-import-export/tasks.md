@@ -79,8 +79,8 @@ Test level (design D10): server THEN → `cargo test -p board-server --test impo
 
 ## 13. Save on an online board
 
-- [ ] 13.1 Write the failing e2e tests `Saving an online board is reserved to its owners › A guest of a link cannot save the board` and `… › A reader of a link cannot save the board`. Expected failure: the Save button of the guest page is enabled and a download happens.
-- [ ] 13.2 Implement it: Save and Save As disabled and the shortcut a no-op for link participants (design D5).
+- [x] 13.1 Write the failing e2e tests `Saving an online board is reserved to its owners › A guest of a link cannot save the board` and `… › A reader of a link cannot save the board`. Expected failure: the Save button of the guest page is enabled and a download happens.
+- [x] 13.2 Implement it: Save and Save As disabled and the shortcut a no-op for link participants (design D5).
 - [ ] 13.3 Write the failing e2e test `A participant who joined by a link never saves the board as a file › A guest of a link gets neither an export nor a file`. It may pass after 13.2: commit it as a guard and say so.
 - [ ] 13.4 Write the e2e test `Saving an online board is reserved to its owners › An owner saves an online board with its images` (with the undo check: one undo removes the gesture before the save, redo puts it back). Expected failure: the downloaded name is `untitled.ttufx` instead of `Plan.ttufx` (online title not used for the name) or the image is missing; if it passes, a guard.
 - [ ] 13.5 Implement it.
