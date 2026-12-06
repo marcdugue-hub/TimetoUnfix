@@ -1,0 +1,115 @@
+import { type Browser, expect, type Page, test } from '@playwright/test'
+import {
+	boardPage,
+	type Fake,
+	type SignedInServer,
+	startFake,
+	startSignedIn,
+	welcomeRoles,
+} from './helpers/auth'
+import { documentsPage, onDocuments, section, titles } from './helpers/documents'
+import { seed } from './helpers/editor'
+import { readTtufx, type SavedFile, saveFile } from './helpers/files'
+import { postIt } from './helpers/fixtures'
+import { images, importImages, png200x100 } from './helpers/images'
+import type { TestOwner } from './helpers/owners'
+import { openProperties, propertiesApply, propertiesTitle } from './helpers/properties'
+
+/**
+ * `online-import-export`: a `.ttufx` file becomes an online board of its owner, and an online
+ * board goes back to a file (specs `documents-page`, `document-file`, `export`, `i18n`). The fake
+ * provider and a server of their own for each worker, the page served by it.
+ */
+
+/** Whitelisted owners, one per test, so that each test sees only its own boards. */
+const OWNERS: readonly string[] = Array.from(
+	{ length: 30 },
+	(_, i) => `import-owner-${i + 1}@example.test`,
+)
+
+/** The owner `i` of the whitelist, named `Owner <i>`. */
+function owner(i: number): TestOwner {
+	return { email: OWNERS[i] ?? '', name: `Owner ${i}` }
+}
+
+let fake: Fake
+let server: SignedInServer
+
+test.beforeAll(async () => {
+	fake = await startFake()
+	server = await startSignedIn(fake, [...OWNERS])
+})
+
+test.afterAll(async () => {
+	await server?.stop()
+	await fake?.stop()
+})
+
+/**
+ * A `.ttufx` saved by a local page of the server (no board), as the desktop app saves it: titled
+ * `title`, a locked Post-it on the first of two pages, and a PNG taken in when `image` is set.
+ */
+async function savedLocally(
+	browser: Browser,
+	title: string,
+	{ image = false }: { image?: boolean } = {},
+): Promise<SavedFile> {
+	const context = await browser.newContext({ locale: 'en-US' })
+	const page = await context.newPage()
+	await page.goto(`${server.origin}/?e2e=1`)
+	await page.waitForFunction(() => window.__e2e?.ready === true)
+	await seed(page, { shapes: [{ ...postIt('P', 100, 100), locked: true }] })
+	await page.evaluate(() => {
+		const hook = window.__e2e
+		if (!hook) throw new Error('hook not ready')
+		const first = hook.pages().current
+		hook.createPage('Page 2')
+		hook.switchPage(first)
+	})
+	if (image) {
+		await importImages(page, [png200x100()])
+		await expect.poll(async () => (await images(page)).length).toBe(1)
+	}
+	await openProperties(page)
+	await propertiesTitle(page).fill(title)
+	await propertiesApply(page).click()
+	const saved = await saveFile(page)
+	await context.close()
+	return saved
+}
+
+/** Chooses `bytes` named `name` through the Import a board button of the documents page. */
+async function chooseImport(page: Page, bytes: Uint8Array, name: string): Promise<void> {
+	const chooser = page.waitForEvent('filechooser')
+	await page.getByRole('button', { name: 'Import a board' }).click()
+	await (await chooser).setFiles({
+		name,
+		mimeType: 'application/octet-stream',
+		buffer: Buffer.from(bytes),
+	})
+}
+
+test.describe('An owner imports a .ttufx file as a new board', () => {
+	test('Import a board lists the imported board', async ({ browser }) => {
+		const file = await savedLocally(browser, 'Plan')
+		expect(readTtufx(file.bytes).manifest.title).toBe('Plan')
+		const page = await onDocuments(browser, server, owner(0))
+		await expect(titles(page, 'My boards')).toHaveCount(0)
+		await chooseImport(page, file.bytes, file.name)
+		await expect(titles(page, 'My boards')).toHaveText(['Plan'])
+		const href = await section(page, 'My boards')
+			.getByRole('link', { name: 'Plan' })
+			.getAttribute('href')
+		const name = new URLSearchParams((href ?? '').split('?')[1] ?? '').get('board') ?? ''
+		expect(name).toMatch(/^[A-Za-z0-9_-]{22}$/)
+		const roles = welcomeRoles(page)
+		await page.goto(boardPage(server, name))
+		await page.waitForFunction(() => window.__e2e?.ready === true)
+		await expect.poll(() => roles).toEqual(['owner'])
+		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(1)
+		const shapes = await page.evaluate(() => window.__e2e?.readDocument().shapes ?? [])
+		expect(shapes.map((s) => [s.kind, s.locked])).toEqual([['postIt', true]])
+		await page.goto(documentsPage(server))
+		await page.context().close()
+	})
+})
