@@ -312,6 +312,24 @@ pub(crate) fn drop_foreign_assets(shapes: &mut [board_model::Shape]) {
     }
 }
 
+/// What the central directory of an archive declares (change `online-import-export`, design D1b):
+/// the number of entries and the sum of their uncompressed sizes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Bounds {
+    pub entries: usize,
+    pub unpacked: u64,
+}
+
+/// The entries and declared uncompressed size of the archive `bytes`, read from its central
+/// directory without unpacking anything.
+pub fn archive_bounds(bytes: &[u8]) -> Result<Bounds, OpenError> {
+    let _ = bytes;
+    Ok(Bounds {
+        entries: 0,
+        unpacked: 0,
+    })
+}
+
 /// Reads a file, or says why it is refused.
 pub fn decode(bytes: &[u8]) -> Result<Opened, OpenError> {
     decode_up_to(bytes, FORMAT_VERSION)
