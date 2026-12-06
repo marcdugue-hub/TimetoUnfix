@@ -52,9 +52,9 @@ Test level (design D10): server THEN → `cargo test -p board-server --test impo
 
 ## 9. Stop point of Part A
 
-- [ ] 9.1 Run `npm run lint:rust` and `npm run test:core`; all green.
-- [ ] 9.2 Check that every server scenario of the delta specs has its test and that no route answers 501.
-- [ ] 9.3 Stop point (no code): tick sections 1 to 9 (`docs:` commit). An apply that ends its window here leaves a coherent, tested server; Part B starts in the next window.
+- [x] 9.1 Run `npm run lint:rust` and `npm run test:core`; all green.
+- [x] 9.2 Check that every server scenario of the delta specs has its test and that no route answers 501.
+- [x] 9.3 Stop point (no code): tick sections 1 to 9 (`docs:` commit). An apply that ends its window here leaves a coherent, tested server; Part B starts in the next window.
 
 # Part B: the page
 
