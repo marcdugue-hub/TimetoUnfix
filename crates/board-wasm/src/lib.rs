@@ -220,6 +220,33 @@ pub fn pasted_plain_structure(text: &str) -> Result<Ts<RichText>, JsError> {
     Ok(file::pasted_plain_structure(text).into_ts()?)
 }
 
+/// The `.ttufx` bytes of `document` titled `title`, without a session (change
+/// `online-import-export`, design D4): the bytes of asset `ids[i]` are the next `sizes[i]` bytes of
+/// `blob`. `now` (ISO 8601 UTC) and `app_version` come from the page.
+#[wasm_bindgen]
+pub fn encode_document(
+    document: Ts<Document>,
+    title: &str,
+    ids: Vec<String>,
+    blob: &[u8],
+    sizes: Vec<u32>,
+    now: &str,
+    app_version: &str,
+) -> Result<Vec<u8>, JsError> {
+    let mut assets = std::collections::BTreeMap::new();
+    let mut at = 0usize;
+    for (id, size) in ids.into_iter().zip(sizes) {
+        let end = at + size as usize;
+        let bytes = blob
+            .get(at..end)
+            .ok_or_else(|| JsError::new("cannot save: the assets are cut short"))?;
+        assets.insert(id, bytes.to_vec());
+        at = end;
+    }
+    file::encode_document(&document.to_rust()?, title, &assets, now, app_version)
+        .map_err(|e| JsError::new(&format!("cannot save: {e:?}")))
+}
+
 /// One board: a document, its history and the session state.
 #[wasm_bindgen]
 pub struct Board {

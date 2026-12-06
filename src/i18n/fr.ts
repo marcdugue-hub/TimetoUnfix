@@ -524,6 +524,7 @@ export const fr: Record<Key, string> = {
 	'documents.ok': 'OK',
 	'documents.duplicate': 'Dupliquer',
 	'documents.share': 'Partager',
+	'documents.download': 'Télécharger',
 	'documents.copyOf': 'Copie de {title}',
 	'documents.delete': 'Supprimer',
 	'documents.deleteConfirm': 'Mettre ce tableau à la corbeille ?',

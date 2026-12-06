@@ -237,6 +237,38 @@ export async function readDocument(
 	return { document: document as Document, title: typeof title === 'string' ? title : '' }
 }
 
+/** The bytes of the image `id` of the server, or `null` when it cannot be read. */
+export async function readImage(fetcher: Fetcher, id: string): Promise<Uint8Array | null> {
+	try {
+		const answer = await fetcher(`/media/${encodeURIComponent(id)}`, { credentials: 'omit' })
+		return answer.ok ? new Uint8Array(await answer.arrayBuffer()) : null
+	} catch {
+		return null
+	}
+}
+
+/**
+ * The document of `board`, its title and the bytes of the images it declares (change
+ * `online-import-export`, design D4): what the Download of the documents page encodes.
+ */
+export async function readBoardFile(
+	fetcher: Fetcher,
+	csrf: string,
+	board: string,
+): Promise<
+	{ document: Document; title: string; assets: { id: string; bytes: Uint8Array }[] } | Refused
+> {
+	const answer = await readDocument(fetcher, csrf, board)
+	if (isRefused(answer)) return answer
+	const assets: { id: string; bytes: Uint8Array }[] = []
+	for (const { id } of answer.document.assets ?? []) {
+		const bytes = await readImage(fetcher, id)
+		if (bytes === null) return UNAVAILABLE
+		assets.push({ id, bytes })
+	}
+	return { ...answer, assets }
+}
+
 /** The address of the documents page. */
 export function documentsAddress(): string {
 	return DOCUMENTS

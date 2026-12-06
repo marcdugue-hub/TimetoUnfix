@@ -18,6 +18,8 @@ export interface DocumentsCalls {
 	forever: (board: string) => Promise<{ done: true } | Refused>
 	/** Sends the `.ttufx` bytes `bytes` to become a new board (change `online-import-export`). */
 	importBoard: (bytes: Uint8Array) => Promise<{ name: string } | Refused>
+	/** Saves `board` as the `.ttufx` file `name`, built in the browser (design D4). */
+	download: (board: string, name: string) => Promise<{ done: true } | Refused>
 }
 
 /** The calls of the Share dialog of one board, bound to the session and the board. */
@@ -171,6 +173,11 @@ export function DocumentsPage({
 		await reload()
 	}
 
+	const download = async (entry: BoardEntry) => {
+		if (csrf === null) return
+		await calls(csrf).download(entry.name, `${entry.title.trim() || 'untitled'}.ttufx`)
+	}
+
 	const openShare = async (entry: BoardEntry) => {
 		if (csrf === null) return
 		const boardCalls = share(csrf, entry.name)
@@ -228,6 +235,9 @@ export function DocumentsPage({
 							</button>
 							<button type="button" onClick={() => void openShare(entry)}>
 								{t('documents.share')}
+							</button>
+							<button type="button" onClick={() => void download(entry)}>
+								{t('documents.download')}
 							</button>
 							<button type="button" onClick={() => void remove(entry)}>
 								{t('documents.delete')}

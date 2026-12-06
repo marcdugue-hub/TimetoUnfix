@@ -74,8 +74,8 @@ Test level (design D10): server THEN → `cargo test -p board-server --test impo
 
 ## 12. Download on the documents page
 
-- [ ] 12.1 Write the failing e2e test `An owner downloads a board as a .ttufx file from the documents page › Download saves the board as a file`. Expected failure: no button "Download".
-- [ ] 12.2 Implement it: `readDocument` and the images fetched from `/media/{id}` in `src/app/collab/documents.ts`, `buildFile` of `gateway.ts` (`file.encode_document`), the web host's save of bytes.
+- [x] 12.1 Write the failing e2e test `An owner downloads a board as a .ttufx file from the documents page › Download saves the board as a file`. Expected failure: no button "Download".
+- [x] 12.2 Implement it: `readDocument` and the images fetched from `/media/{id}` in `src/app/collab/documents.ts`, `buildFile` of `gateway.ts` (`file.encode_document`), the web host's save of bytes.
 
 ## 13. Save on an online board
 

@@ -39,6 +39,7 @@ import init, {
 	Board,
 	command_schema,
 	connector_label_point,
+	encode_document,
 	is_marked_copy,
 	kinds,
 	link_address,
@@ -526,6 +527,35 @@ function modsOf(e: {
 }
 
 let coreReady: Promise<unknown> | undefined
+
+/**
+ * The `.ttufx` bytes of an online document `document` titled `title`, with the bytes of its
+ * images, built by the codec without a session (change `online-import-export`, design D4): the
+ * Download of the documents page, which gets it as a prop.
+ */
+export async function buildFile(
+	document: Document,
+	title: string,
+	assets: { id: string; bytes: Uint8Array }[],
+): Promise<Uint8Array> {
+	coreReady ??= init()
+	await coreReady
+	const blob = new Uint8Array(assets.reduce((n, a) => n + a.bytes.length, 0))
+	let at = 0
+	for (const a of assets) {
+		blob.set(a.bytes, at)
+		at += a.bytes.length
+	}
+	return encode_document(
+		document,
+		title,
+		assets.map((a) => a.id),
+		blob,
+		new Uint32Array(assets.map((a) => a.bytes.length)),
+		new Date().toISOString(),
+		__APP_VERSION__,
+	)
+}
 
 /**
  * The verdict of the desktop Open on the `.ttufx` bytes `bytes`, without a session (change
