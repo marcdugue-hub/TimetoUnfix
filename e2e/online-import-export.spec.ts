@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { type Browser, expect, type Page, test } from '@playwright/test'
 import {
 	boardPage,
@@ -7,7 +8,7 @@ import {
 	startSignedIn,
 	welcomeRoles,
 } from './helpers/auth'
-import { boardTitled, documentsPage, onDocuments, section, titles } from './helpers/documents'
+import { boardTitled, documentsPage, onDocuments, row, section, titles } from './helpers/documents'
 import { seed } from './helpers/editor'
 import { readTtufx, type SavedFile, saveFile } from './helpers/files'
 import { postIt } from './helpers/fixtures'
@@ -136,6 +137,37 @@ test.describe('An owner imports a .ttufx file as a new board', () => {
 		).toBeVisible()
 		expect(imports).toEqual([])
 		await expect(titles(page, 'My boards')).toHaveText(['Kept'])
+		await page.context().close()
+	})
+})
+
+/** Imports `file` on the documents page of `page` and waits until "My boards" lists `title`. */
+async function imported(page: Page, file: SavedFile, title: string): Promise<void> {
+	await chooseImport(page, file.bytes, file.name)
+	await expect(section(page, 'My boards').getByRole('link', { name: title })).toBeVisible()
+}
+
+/** Presses Download on the board titled `title` of "My boards" and captures the file. */
+async function download(page: Page, title: string): Promise<SavedFile> {
+	const downloaded = page.waitForEvent('download')
+	await row(page, 'My boards', title).getByRole('button', { name: 'Download' }).click()
+	const d = await downloaded
+	return { name: d.suggestedFilename(), bytes: new Uint8Array(await readFile(await d.path())) }
+}
+
+test.describe('An owner downloads a board as a .ttufx file from the documents page', () => {
+	test('Download saves the board as a file', async ({ browser }) => {
+		const file = await savedLocally(browser, 'Plan', { image: true })
+		const page = await onDocuments(browser, server, owner(2))
+		await imported(page, file, 'Plan')
+		const saved = await download(page, 'Plan')
+		expect(saved.name).toBe('Plan.ttufx')
+		const content = readTtufx(saved.bytes)
+		const shapes = content.document.shapes
+		expect(shapes.filter((s) => s.kind === 'postIt').map((s) => s.locked)).toEqual([true])
+		const ids = shapes.filter((s) => s.kind === 'image').map((s) => s.asset)
+		expect(ids).toHaveLength(1)
+		expect(Object.keys(content.assets).map((name) => name.split('.')[0])).toEqual(ids)
 		await page.context().close()
 	})
 })
