@@ -13,8 +13,8 @@ Test level (design D10): server THEN → `cargo test -p board-server --test impo
 
 ## 2. The protection of the import route
 
-- [ ] 2.1 Write the failing test `An owner imports a .ttufx file as a new board › The import route needs the session, its token and the server's origin` (a file built with `board_file::encode`; the guest token from `PUT /board/a/links/guest`; the count of boards read with `count`). Run `cargo test -p board-server --test import_export`; expected failure: `POST /documents/import` answers 404 or 405 instead of 403 `forbidden`.
-- [ ] 2.2 Implement it: route `POST /documents/import` in `lib.rs` with its body limit, handler `documents::import` taking `axum::body::Body` and doing the checks of design D1 (session, token, `Origin`) from the headers before reading the body, and answering 501 to a checked request until 3.2.
+- [x] 2.1 Write the failing test `An owner imports a .ttufx file as a new board › The import route needs the session, its token and the server's origin` (a file built with `board_file::encode`; the guest token from `PUT /board/a/links/guest`; the count of boards read with `count`). Run `cargo test -p board-server --test import_export`; expected failure: `POST /documents/import` answers 404 or 405 instead of 403 `forbidden`.
+- [x] 2.2 Implement it: route `POST /documents/import` in `lib.rs` with its body limit, handler `documents::import` taking `axum::body::Body` and doing the checks of design D1 (session, token, `Origin`) from the headers before reading the body, and answering 501 to a checked request until 3.2.
 
 ## 3. A file becomes a board of the caller
 

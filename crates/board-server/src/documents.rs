@@ -144,6 +144,20 @@ pub(crate) async fn create(State(hub): State<Arc<Hub>>, headers: HeaderMap) -> R
     }
 }
 
+/// `POST /documents/import` (change `online-import-export`, design D1): a `.ttufx` file becomes a
+/// new board of the caller. The session, its token and the origin are checked from the headers
+/// before the body is read.
+pub(crate) async fn import(
+    State(hub): State<Arc<Hub>>,
+    headers: HeaderMap,
+    _body: axum::body::Body,
+) -> Response {
+    if caller(&hub, &headers, true).await.is_none() {
+        return forbidden();
+    }
+    StatusCode::NOT_IMPLEMENTED.into_response()
+}
+
 /// The name of a new board (design D4): 16 bytes of the OS in base64url, 22 characters.
 pub(crate) fn drawn_name() -> String {
     use base64::Engine;
