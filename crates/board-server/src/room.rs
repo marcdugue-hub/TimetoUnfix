@@ -52,9 +52,19 @@ pub(crate) struct Participant {
     pub(crate) name: Option<String>,
     /// The index of the participant's colour, 0 to 7 (change `presence`, design D3).
     pub(crate) color: u8,
+    /// The page of the participant's last pointer position (change `presence`, design D4).
+    pub(crate) page: Option<String>,
+    /// When the last pointer position of the participant was relayed (design D2).
+    pub(crate) last_cursor: Option<std::time::Instant>,
 }
 
 impl Participant {
+    /// True when this participant sees the page `page` (change `presence`, design D4).
+    pub(crate) fn sees(&self, page: &str) -> bool {
+        self.view()
+            .is_none_or(|shared| shared.iter().any(|p| p == page))
+    }
+
     /// The pages this participant sees (change `guest-links`, design D4): the shared pages of a
     /// participant of a link; `None` (every page) for an owner and for a role of a trusted address.
     pub(crate) fn view(&self) -> Option<&[String]> {

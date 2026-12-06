@@ -41,9 +41,13 @@ pub(crate) enum Incoming {
 }
 
 /// The pointer of `from` relayed to the others (change `presence`, design D1).
-#[allow(dead_code)]
-pub(crate) fn cursor(_from: &str, _page: Option<&str>, _x: f64, _y: f64) -> Utf8Bytes {
-    todo!()
+pub(crate) fn cursor(from: &str, page: Option<&str>, x: f64, y: f64) -> Utf8Bytes {
+    match page {
+        Some(page) => json!({ "t": "cursor", "from": from, "page": page, "x": x, "y": y }),
+        None => json!({ "t": "cursor", "from": from, "page": null }),
+    }
+    .to_string()
+    .into()
 }
 
 /// A patch numbered `seq`, sent by `from`, for every participant of the room.

@@ -610,6 +610,8 @@ async fn join(
             link,
             name: guest_name,
             color,
+            page: None,
+            last_cursor: None,
         },
     );
     // The welcome is the first message of the queue: any patch numbered later comes after.
@@ -651,7 +653,21 @@ async fn receive(hub: &Arc<Hub>, name: &str, shared: &Arc<Mutex<Room>>, from: &s
     } else {
         match serde_json::from_str::<Incoming>(text) {
             Ok(Incoming::Patch { patch }) => Ok(patch),
-            Ok(Incoming::Cursor { .. }) => todo!(),
+            // Presence (change `presence`, design D4): relayed, never numbered, stored nor logged.
+            Ok(Incoming::Cursor { page, x, y }) => {
+                let interval = std::time::Duration::from_millis(config.cursor_interval_ms);
+                let mut room = room.lock().await;
+                presence::cursor(
+                    &mut room,
+                    from,
+                    page,
+                    x,
+                    y,
+                    std::time::Instant::now(),
+                    interval,
+                );
+                return;
+            }
             Ok(Incoming::Select { .. }) => todo!(),
             Err(_) => Err("bad-message"),
         }
