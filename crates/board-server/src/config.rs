@@ -65,6 +65,21 @@ pub struct Config {
     pub max_import_entries: usize,
     /// The most bytes an imported archive may unpack to (design D1b).
     pub max_import_unpacked_bytes: u64,
+    /// The interval of the pointer positions, in milliseconds (change `presence`, design D2).
+    #[serde(default = "default_cursor_interval_ms")]
+    pub cursor_interval_ms: u64,
+    /// How long a selection holds its elements without a message of its holder, in seconds
+    /// (change `presence`, design D4).
+    #[serde(default = "default_selection_hold_seconds")]
+    pub selection_hold_seconds: u64,
+}
+
+fn default_cursor_interval_ms() -> u64 {
+    todo!()
+}
+
+fn default_selection_hold_seconds() -> u64 {
+    todo!()
 }
 
 impl Default for Config {
@@ -98,6 +113,8 @@ impl Default for Config {
             max_import_bytes: 104_857_600,
             max_import_entries: 10_000,
             max_import_unpacked_bytes: 268_435_456,
+            cursor_interval_ms: default_cursor_interval_ms(),
+            selection_hold_seconds: default_selection_hold_seconds(),
         }
     }
 }
