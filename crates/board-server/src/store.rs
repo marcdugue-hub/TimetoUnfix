@@ -891,7 +891,9 @@ impl Store {
         owner: i64,
         doc: &Document,
         media: &[Imported],
-    ) -> std::io::Result<bool> {
+        quota_of: impl Fn(&[u8]) -> u64,
+        room_for: impl Fn(u64) -> bool,
+    ) -> std::io::Result<Result<bool, &'static str>> {
         let json = serde_json::to_vec(doc).map_err(failed)?;
         let content = zstd::encode_all(json.as_slice(), 3)?;
         let title = doc.meta.title.clone().unwrap_or_default();
@@ -906,7 +908,54 @@ impl Store {
             )
             .map_err(failed)?;
         if taken {
-            return Ok(false);
+            return Ok(Ok(false));
+        }
+        // The images not yet counted against the caller count now, within its quota; the bytes
+        // new on the server must leave the minimum free disk (design D1).
+        let account = owner.to_string();
+        let hash: Vec<u8> = tx
+            .query_row(
+                "SELECT email_hash FROM owners WHERE id = ?1",
+                params![owner],
+                |row| row.get(0),
+            )
+            .map_err(failed)?;
+        let usage: i64 = tx
+            .query_row(
+                &format!("SELECT COALESCE(SUM(size), 0) FROM media WHERE id IN ({OWNED})"),
+                params![account],
+                |row| row.get(0),
+            )
+            .map_err(failed)?;
+        let (mut added, mut new) = (0u64, 0u64);
+        for image in media {
+            let counted: bool = tx
+                .query_row(
+                    &format!("SELECT EXISTS (SELECT 1 FROM ({OWNED}) WHERE media = ?2)"),
+                    params![account, image.id],
+                    |row| row.get(0),
+                )
+                .map_err(failed)?;
+            let known: bool = tx
+                .query_row(
+                    "SELECT EXISTS (SELECT 1 FROM media WHERE id = ?1)",
+                    params![image.id],
+                    |row| row.get(0),
+                )
+                .map_err(failed)?;
+            let size = image.bytes.len() as u64;
+            if !counted {
+                added += size;
+            }
+            if !known {
+                new += size;
+            }
+        }
+        if u64::try_from(usage).unwrap_or_default() + added > quota_of(&hash) {
+            return Ok(Err("quota-exceeded"));
+        }
+        if new > 0 && !room_for(new) {
+            return Ok(Err("disk-full"));
         }
         tx.execute(
             "INSERT INTO documents (name, seq, seeds, content, updated, owner, title)
@@ -939,7 +988,7 @@ impl Store {
             .map_err(failed)?;
         }
         tx.commit().map_err(failed)?;
-        Ok(true)
+        Ok(Ok(true))
     }
 }
 

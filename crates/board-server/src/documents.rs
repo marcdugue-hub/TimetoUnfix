@@ -181,6 +181,15 @@ pub(crate) async fn import(
         .take(hub.config.max_title_chars)
         .collect();
     doc.meta.title = (!title.is_empty()).then_some(title);
+    let whole = board_model::Patch {
+        v: board_model::PATCH_VERSION,
+        author: None,
+        base: 0,
+        ops: Vec::new(),
+    };
+    if let Err(code) = crate::validate::validate(&doc, &whole, hub.config.max_shapes_per_document) {
+        return bad_request(code);
+    }
     let media: Vec<crate::store::Imported> = doc
         .assets
         .iter()
@@ -199,11 +208,27 @@ pub(crate) async fn import(
     loop {
         let name = drawn_name();
         let store = Arc::clone(&hub.store);
+        let shared = Arc::clone(&hub);
         let (key, doc, media) = (name.clone(), doc.clone(), media.clone());
-        match tokio::task::spawn_blocking(move || store.import_board(&key, owner, &doc, &media))
-            .await
-        {
-            Ok(Ok(true)) => {
+        let made = tokio::task::spawn_blocking(move || {
+            let config = &shared.config;
+            store.import_board(
+                &key,
+                owner,
+                &doc,
+                &media,
+                |hash| {
+                    shared
+                        .whitelist
+                        .quota(config, hash)
+                        .unwrap_or(config.owner_quota_bytes)
+                },
+                |size| crate::media::room_for(config, size),
+            )
+        })
+        .await;
+        match made {
+            Ok(Ok(Ok(true))) => {
                 crate::log::info(
                     "board-imported",
                     json!({ "board": name, "size": size, "assets": assets }),
@@ -211,7 +236,14 @@ pub(crate) async fn import(
                 return answer(StatusCode::OK, json!({ "name": name }));
             }
             // A clash, practically impossible, draws again.
-            Ok(Ok(false)) => {}
+            Ok(Ok(Ok(false))) => {}
+            Ok(Ok(Err("disk-full"))) => {
+                return answer(
+                    StatusCode::INSUFFICIENT_STORAGE,
+                    json!({ "code": "disk-full" }),
+                );
+            }
+            Ok(Ok(Err(code))) => return bad_request(code),
             _ => return unavailable(),
         }
     }
