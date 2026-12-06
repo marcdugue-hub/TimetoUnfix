@@ -29,6 +29,8 @@ pub(crate) struct Room {
     pub(crate) dirty: bool,
     /// Bumped by every join: an idle unload scheduled before a join does not happen (design D3).
     pub(crate) generation: u64,
+    /// The interval of the pointer positions given in the welcome (change `presence`, D1, D2).
+    pub(crate) cursor_ms: u64,
 }
 
 /// One participant of a room: its queue, and what its welcome repeats (design D7).
@@ -48,6 +50,8 @@ pub(crate) struct Participant {
     pub(crate) link: Option<String>,
     /// The name of a guest of a link, held in memory only, never stored nor logged (design D3).
     pub(crate) name: Option<String>,
+    /// The index of the participant's colour, 0 to 7 (change `presence`, design D3).
+    pub(crate) color: u8,
 }
 
 impl Participant {
@@ -88,6 +92,7 @@ impl Room {
             id,
             p,
             self.seq,
+            self.cursor_ms,
             &crate::view::view_document(&self.doc, p.view()),
         ))
     }

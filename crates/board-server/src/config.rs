@@ -75,11 +75,11 @@ pub struct Config {
 }
 
 fn default_cursor_interval_ms() -> u64 {
-    todo!()
+    50
 }
 
 fn default_selection_hold_seconds() -> u64 {
-    todo!()
+    120
 }
 
 impl Default for Config {

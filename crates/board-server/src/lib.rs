@@ -8,6 +8,7 @@ mod links;
 mod log;
 mod media;
 mod owners;
+mod presence;
 mod protocol;
 mod rights;
 mod room;
@@ -546,7 +547,10 @@ async fn join(
             .await
             .map_err(|_| "unavailable")?
             .map_err(|_| "unavailable")?;
-        let mut room = Room::default();
+        let mut room = Room {
+            cursor_ms: hub.config.cursor_interval_ms,
+            ..Room::default()
+        };
         if let Some(stored) = loaded {
             room.doc = stored.doc;
             room.seq = stored.seq;
@@ -580,6 +584,7 @@ async fn join(
         }
         return Err("no-shared-page");
     }
+    let color = presence::color(&held);
     held.joined += 1;
     held.generation += 1;
     let id = format!("p{}", held.joined);
@@ -604,6 +609,7 @@ async fn join(
             account: account.map(|a| a.name),
             link,
             name: guest_name,
+            color,
         },
     );
     // The welcome is the first message of the queue: any patch numbered later comes after.

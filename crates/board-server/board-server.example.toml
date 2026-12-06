@@ -52,6 +52,15 @@ max_import_bytes = 104857600
 max_import_entries = 10000
 max_import_unpacked_bytes = 268435456
 
+# The presence of the participants (change presence). The interval of the pointer positions, in
+# milliseconds: a page sends at most one position per interval and the server relays at most one per
+# participant and interval, dropping the others silently. 1000 / cursor_interval_ms must stay well
+# below max_messages_per_second (20 against 50 by default), so that pointers leave room for patches.
+cursor_interval_ms = 50
+# How long a selection holds its elements against the others when its holder sends nothing, in
+# seconds; the holder's deselect or leave releases them at once.
+selection_hold_seconds = 120
+
 # The sign-in of the owners (change owner-auth). The address of the server as the browsers reach
 # it: the redirect addresses given to the providers are <public_url>/auth/<provider>/callback, and
 # the sign out, the display name and the owner joins must come from its origin. Required with a

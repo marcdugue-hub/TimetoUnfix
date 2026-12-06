@@ -38,6 +38,7 @@ pub(crate) fn welcome(
     participant: &str,
     p: &Participant,
     seq: u64,
+    cursor_ms: u64,
     document: &Document,
 ) -> Utf8Bytes {
     let mut message = json!({
@@ -47,6 +48,9 @@ pub(crate) fn welcome(
         "role": p.role.name(),
         "seq": seq,
         "document": document,
+        // The presence of the participants (change `presence`, design D1).
+        "color": p.color,
+        "cursorMs": cursor_ms,
     });
     // The title, which the document JSON leaves out (change `documents-page`, design D13).
     if let Some(title) = &document.meta.title {
