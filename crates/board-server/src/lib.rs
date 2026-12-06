@@ -137,6 +137,7 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
         )
         .route("/board/{name}/title", axum::routing::put(documents::rename))
         .route("/board/{name}/pages", get(documents::pages))
+        .route("/board/{name}/document", get(documents::document))
         .route(
             "/board/{name}/forever",
             axum::routing::delete(documents::forever),

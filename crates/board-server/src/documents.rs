@@ -626,3 +626,37 @@ pub(crate) async fn pages(
     };
     answer(StatusCode::OK, json!({ "pages": pages }))
 }
+
+/// `GET /board/{name}/document` (change `online-import-export`, design D4): the document of the
+/// board and its title, for the download of the documents page; the room's when it is loaded,
+/// else the stored one, in the wire form of a welcome.
+pub(crate) async fn document(
+    State(hub): State<Arc<Hub>>,
+    Path(name): Path<String>,
+    headers: HeaderMap,
+) -> Response {
+    if owner_request(&hub, &headers, &name, false).await.is_none() {
+        return forbidden();
+    }
+    if let Some(refused) = refused_in_trash(&hub, &name).await {
+        return refused;
+    }
+    let room = hub.boards.lock().await.get(&name).map(Arc::clone);
+    let doc = match room {
+        Some(room) => room.lock().await.doc.clone(),
+        None => {
+            let store = Arc::clone(&hub.store);
+            let key = name.clone();
+            match tokio::task::spawn_blocking(move || store.load(&key)).await {
+                Ok(Ok(Some(stored))) => stored.doc,
+                Ok(Ok(None)) => board_model::patch::fold(board_model::Document::default()),
+                _ => return unavailable(),
+            }
+        }
+    };
+    let title = doc.meta.title.clone();
+    answer(
+        StatusCode::OK,
+        json!({ "document": board_model::patch::unfold(doc), "title": title }),
+    )
+}

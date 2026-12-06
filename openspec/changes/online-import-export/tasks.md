@@ -37,8 +37,8 @@ Test level (design D10): server THEN → `cargo test -p board-server --test impo
 
 ## 6. The document of a board
 
-- [ ] 6.1 Write the failing tests `An owner downloads a board as a .ttufx file from the documents page › The server gives the document of a board to its owners` and `… › The document of a board is refused outside its owners`. Run the file; expected failure: `GET /board/a/document` answers 404 or the page fallback instead of 200 with the document, then instead of 403 `forbidden`.
-- [ ] 6.2 Implement it: route `GET /board/{name}/document`, `documents::document` with `owner_request` (credentials, then owner, then `in-trash`), the room's document under its lock when loaded, else the stored one, with its title, `Cache-Control: no-store`.
+- [x] 6.1 Write the failing tests `An owner downloads a board as a .ttufx file from the documents page › The server gives the document of a board to its owners` and `… › The document of a board is refused outside its owners`. Run the file; expected failure: `GET /board/a/document` answers 404 or the page fallback instead of 200 with the document, then instead of 403 `forbidden`.
+- [x] 6.2 Implement it: route `GET /board/{name}/document`, `documents::document` with `owner_request` (credentials, then owner, then `in-trash`), the room's document under its lock when loaded, else the stored one, with its title, `Cache-Control: no-store`.
 
 ## 7. The round trip on the server
 
