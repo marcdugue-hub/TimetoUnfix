@@ -273,20 +273,28 @@ pub fn encode(
     Ok(writer.finish().expect("finish archive").into_inner())
 }
 
-/// Reads one entry in full, refusing one that expands beyond `limit` bytes.
+/// Reads one entry in full, refusing one that expands beyond `limit` bytes, or beyond the
+/// `remaining` bytes the whole archive may still unpack to (design D1b), which it lowers.
 fn read_entry<R: Read + std::io::Seek>(
     archive: &mut ZipArchive<R>,
     name: &str,
     limit: u64,
-) -> Result<Vec<u8>, OpenError> {
-    let file = archive.by_name(name).map_err(|_| OpenError::InvalidFile)?;
+    remaining: &mut u64,
+) -> Result<Vec<u8>, UnpackError> {
+    let invalid = UnpackError::Open(OpenError::InvalidFile);
+    let file = archive.by_name(name).map_err(|_| invalid)?;
     let mut bytes = Vec::new();
-    file.take(limit.saturating_add(1))
+    file.take(limit.min(*remaining).saturating_add(1))
         .read_to_end(&mut bytes)
-        .map_err(|_| OpenError::InvalidFile)?;
-    if bytes.len() as u64 > limit {
-        return Err(OpenError::InvalidFile);
+        .map_err(|_| invalid)?;
+    let read = bytes.len() as u64;
+    if read > limit {
+        return Err(invalid);
     }
+    if read > *remaining {
+        return Err(UnpackError::TooLarge);
+    }
+    *remaining -= read;
     Ok(bytes)
 }
 
@@ -349,8 +357,7 @@ pub enum UnpackError {
 /// Reads a file as `decode` does, counting the bytes inflated across all entries and stopping at
 /// `limit`.
 pub fn decode_bounded(bytes: &[u8], limit: u64) -> Result<Opened, UnpackError> {
-    let _ = (bytes, limit);
-    Err(UnpackError::Open(OpenError::InvalidFile))
+    read_file(bytes, FORMAT_VERSION, limit)
 }
 
 /// Reads a file, or says why it is refused.
@@ -362,32 +369,53 @@ pub fn decode(bytes: &[u8]) -> Result<Opened, OpenError> {
 /// newer version is refused as too new before anything else is read. `decode` is this function
 /// with the version this build knows; a smaller `known` proves the rule for an older reader.
 pub fn decode_up_to(bytes: &[u8], known: u32) -> Result<Opened, OpenError> {
-    let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(|_| OpenError::InvalidFile)?;
+    read_file(bytes, known, u64::MAX).map_err(|e| match e {
+        UnpackError::Open(e) => e,
+        UnpackError::TooLarge => OpenError::InvalidFile,
+    })
+}
+
+/// Reads a file of a format version up to `known` that unpacks to at most `limit` bytes.
+fn read_file(bytes: &[u8], known: u32, limit: u64) -> Result<Opened, UnpackError> {
+    let mut remaining = limit;
+    let invalid = UnpackError::Open(OpenError::InvalidFile);
+    let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(|_| invalid)?;
 
     // The manifest first: a newer format is recognized before anything else is read, because a
     // newer layout may differ from this one.
-    let manifest: Value =
-        serde_json::from_slice(&read_entry(&mut archive, MANIFEST, MAX_JSON_BYTES)?)
-            .map_err(|_| OpenError::InvalidFile)?;
+    let manifest: Value = serde_json::from_slice(&read_entry(
+        &mut archive,
+        MANIFEST,
+        MAX_JSON_BYTES,
+        &mut remaining,
+    )?)
+    .map_err(|_| invalid)?;
     if manifest.get("format").and_then(Value::as_str) != Some(FORMAT_NAME) {
-        return Err(OpenError::InvalidFile);
+        return Err(invalid);
     }
     let version = match manifest.get("formatVersion").and_then(Value::as_u64) {
-        None | Some(0) => return Err(OpenError::InvalidFile),
-        Some(v) if v > u64::from(known) => return Err(OpenError::FileFormatTooNew),
+        None | Some(0) => return Err(invalid),
+        Some(v) if v > u64::from(known) => {
+            return Err(UnpackError::Open(OpenError::FileFormatTooNew));
+        }
         Some(v) => v,
     };
     let text = |key: &str| manifest.get(key).and_then(Value::as_str).map(str::to_owned);
 
-    let value: Value = serde_json::from_slice(&read_entry(&mut archive, DOCUMENT, MAX_JSON_BYTES)?)
-        .map_err(|_| OpenError::InvalidFile)?;
+    let value: Value = serde_json::from_slice(&read_entry(
+        &mut archive,
+        DOCUMENT,
+        MAX_JSON_BYTES,
+        &mut remaining,
+    )?)
+    .map_err(|_| invalid)?;
     let mut document = if version == 1 {
-        read_version_1(value)?
+        read_version_1(value).map_err(UnpackError::Open)?
     } else {
-        read_version_2(value)?
+        read_version_2(value).map_err(UnpackError::Open)?
     };
     if document.all_shapes().any(|s| definition(&s.kind).is_none()) || !ids_are_unique(&document) {
-        return Err(OpenError::InvalidFile);
+        return Err(invalid);
     }
 
     drop_foreign_numbers(&mut document.shapes);
@@ -402,14 +430,19 @@ pub fn decode_up_to(bytes: &[u8], known: u32) -> Result<Opened, OpenError> {
             .as_deref()
             .is_some_and(|id| !document.assets.iter().any(|a| a.id == id))
     }) {
-        return Err(OpenError::InvalidFile);
+        return Err(invalid);
     }
 
     let mut assets = BTreeMap::new();
     for asset in &document.assets {
-        let bytes = read_entry(&mut archive, &asset_entry(asset), asset.size)?;
+        let bytes = read_entry(
+            &mut archive,
+            &asset_entry(asset),
+            asset.size,
+            &mut remaining,
+        )?;
         if bytes.len() as u64 != asset.size || sha256_hex(&bytes) != asset.id {
-            return Err(OpenError::InvalidFile);
+            return Err(invalid);
         }
         assets.insert(asset.id.clone(), bytes);
     }
