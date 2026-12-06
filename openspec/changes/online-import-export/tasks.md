@@ -69,8 +69,8 @@ Test level (design D10): server THEN → `cargo test -p board-server --test impo
 
 - [x] 11.1 Write the failing e2e test `An owner imports a .ttufx file as a new board › Import a board lists the imported board` (the file made by a local page's Save in the test). Run `npx playwright test e2e/online-import-export.spec.ts --project=chromium`; expected failure: no button "Import a board".
 - [x] 11.2 Implement it: the button and its file chooser in `DocumentsPage.tsx`, `checkFile` from `gateway.ts` passed by `main.tsx`, `importBoard`, the list reloaded.
-- [ ] 11.3 Write the failing e2e test `An owner imports a .ttufx file as a new board › A refused file is explained and not sent` (the import route watched with `page.on('request')`). Expected failure: the message is missing.
-- [ ] 11.4 Implement it: the refusal messages of the browser check and of the server codes (design D7).
+- [x] 11.3 Write the failing e2e test `An owner imports a .ttufx file as a new board › A refused file is explained and not sent` (the import route watched with `page.on('request')`). Expected failure: the message is missing.
+- [x] 11.4 Implement it: the refusal messages of the browser check and of the server codes (design D7).
 
 ## 12. Download on the documents page
 

@@ -45,6 +45,21 @@ interface Props {
 	checkFile: (bytes: Uint8Array) => Promise<string | null>
 }
 
+/** The reason shown for the refusal `code` of an import, by the browser's codec or the server
+ * (change `online-import-export`, design D7). */
+function importReason(code: string): Key | null {
+	switch (code) {
+		case 'invalidFile':
+		case 'invalid-file':
+			return 'documents.importInvalid'
+		case 'fileFormatTooNew':
+		case 'too-new':
+			return 'documents.importTooNew'
+		default:
+			return null
+	}
+}
+
 /**
  * The documents page of a signed-in owner (change `documents-page`, design D8): the backup
  * banner, always visible, and the sections My boards and Shared with me; the sign-in screen
@@ -70,6 +85,8 @@ export function DocumentsPage({
 	const [editing, setEditing] = useState<{ name: string; title: string } | null>(null)
 	/** The hidden file field of Import a board. */
 	const chooser = useRef<HTMLInputElement>(null)
+	/** The message of the last refused import, if any. */
+	const [refusal, setRefusal] = useState<string | null>(null)
 
 	useEffect(() => {
 		let cancelled = false
@@ -111,10 +128,20 @@ export function DocumentsPage({
 	 * the browser, then the server makes it a new board of the owner. */
 	const importFile = async (file: File) => {
 		if (csrf === null) return
+		setRefusal(null)
+		const refused = (code: string) => {
+			const reason = importReason(code)
+			if (reason === null) return
+			setRefusal(
+				t('documents.importRefused').replace('{file}', file.name).replace('{reason}', t(reason)),
+			)
+		}
 		const bytes = new Uint8Array(await file.arrayBuffer())
-		if ((await checkFile(bytes)) !== null) return
+		const checked = await checkFile(bytes)
+		if (checked !== null) return refused(checked)
 		const answer = await calls(csrf).importBoard(bytes)
-		if (!('refused' in answer)) await reload()
+		if ('refused' in answer) return refused(answer.refused)
+		await reload()
 	}
 
 	/** The title shown for `entry`: its own, or "Untitled board". */
@@ -265,6 +292,11 @@ export function DocumentsPage({
 					onChange={(event) => setQuery(event.target.value)}
 				/>
 			</div>
+			{refusal && (
+				<p className="documents-refusal" role="alert">
+					{refusal}
+				</p>
+			)}
 			{list && (
 				<div className="documents-list" data-testid="documents-list">
 					{boards('documents.mine', list.mine)}
