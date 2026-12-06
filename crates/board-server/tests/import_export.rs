@@ -142,3 +142,101 @@ async fn an_owner_imports_a_ttufx_file_as_a_new_board_the_import_route_needs_the
     assert_refused(&other_origin, 403, "forbidden");
     assert_eq!(boards(&config), stored, "no board stored");
 }
+
+/// The bytes of images counted against the owner `id` (the images of its own boards).
+fn usage_of(config: &board_server::Config, id: i64) -> i64 {
+    count(
+        config,
+        &format!(
+            "SELECT COALESCE(SUM(size), 0) FROM media WHERE id IN (
+               SELECT dm.media FROM document_media dm JOIN document_owners o
+               ON o.document = dm.document AND o.rank = 0 WHERE o.owner_id = {id})"
+        ),
+    )
+}
+
+/// The account id of the only signed-in owner of a server of one whitelisted address.
+fn only_owner(config: &board_server::Config) -> i64 {
+    count(config, "SELECT MIN(id) FROM owners")
+}
+
+/// An owner imports a .ttufx file as a new board › The server imports a file as a board of the caller
+#[tokio::test]
+async fn an_owner_imports_a_ttufx_file_as_a_new_board_the_server_imports_a_file_as_a_board_of_the_caller()
+ {
+    let (_fake, config, a) = signed_in(&[A]).await;
+    let (file, asset, bytes) = plan_file();
+    let owner = only_owner(&config);
+    let before = usage_of(&config, owner);
+    let answer = import(&a, &file).await;
+    assert_eq!(
+        answer.status,
+        200,
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
+    let name = answer.json()["name"].as_str().expect("a name").to_owned();
+    assert_eq!(name.len(), 22, "a new name of 22 characters: {name}");
+    assert_eq!(
+        count(
+            &config,
+            &format!("SELECT COUNT(*) FROM documents WHERE name = '{name}' AND title = 'Plan'")
+        ),
+        1,
+        "the board is stored titled Plan"
+    );
+    assert_eq!(
+        count(
+            &config,
+            &format!(
+                "SELECT COUNT(*) FROM document_owners
+                 WHERE document = '{name}' AND owner_id = {owner} AND rank = 0"
+            )
+        ),
+        1,
+        "A first in the owner list"
+    );
+    assert_eq!(
+        count(
+            &config,
+            &format!("SELECT COUNT(*) FROM document_owners WHERE document = '{name}'")
+        ),
+        1,
+        "A alone in the owner list"
+    );
+    assert_eq!(
+        count(
+            &config,
+            &format!(
+                "SELECT COUNT(*) FROM document_media WHERE document = '{name}' AND media = '{}'",
+                asset.id
+            )
+        ),
+        1,
+        "the image linked to the board"
+    );
+    assert_eq!(
+        usage_of(&config, owner),
+        before + bytes.len() as i64,
+        "A's usage grew by the size of the image"
+    );
+    let (_socket, welcome) = a.join(&name).await;
+    assert_eq!(welcome["t"], "welcome", "{welcome}");
+    let doc = document_of(&welcome);
+    assert_eq!(doc.pages.len(), 2, "two pages");
+    let post_it = doc
+        .all_shapes()
+        .find(|s| s.id.0 == "n1")
+        .expect("the Post-it");
+    assert!(post_it.locked, "the Post-it is locked");
+    let shown = doc
+        .all_shapes()
+        .find(|s| s.id.0 == "i1")
+        .expect("the image");
+    assert_eq!(shown.asset.as_deref(), Some(asset.id.as_str()));
+    assert_eq!(
+        media_status(a.addr, &asset.id).await,
+        200,
+        "the image is served"
+    );
+}
