@@ -10,6 +10,7 @@ import {
 } from './helpers/auth'
 import { boardTitled, documentsPage, onDocuments, row, section, titles } from './helpers/documents'
 import { seed } from './helpers/editor'
+import { exportDialog, exportShortcut } from './helpers/export'
 import { readTtufx, type SavedFile, saveFile } from './helpers/files'
 import { postIt } from './helpers/fixtures'
 import { make, pressEscape } from './helpers/gestures'
@@ -242,4 +243,22 @@ test.describe('Saving an online board is reserved to its owners', () => {
 			await owner.context().close()
 		})
 	}
+})
+
+test.describe('A participant who joined by a link never saves the board as a file', () => {
+	test('A guest of a link gets neither an export nor a file', async ({ browser }) => {
+		const { owner, board, id } = await boardWithPostIt(browser, 'guest file')
+		const token = await makeLink(owner, board, 'guest')
+		const { page } = await openLink(browser, linkAddress(server, board, 'guest', token))
+		await joinAs(page, 'Ada')
+		await expect.poll(() => shownIds(page), { timeout: 15_000 }).toEqual([id])
+		const downloads = watchDownloads(page)
+		await exportShortcut(page)
+		// Time for a dialog the shortcut would have opened.
+		await page.waitForTimeout(500)
+		await expect(exportDialog(page)).toHaveCount(0)
+		expect(await pressSave(page, downloads)).toBe(true)
+		await page.context().close()
+		await owner.context().close()
+	})
 })
