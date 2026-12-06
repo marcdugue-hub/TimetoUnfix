@@ -229,8 +229,15 @@ pub fn encode_document(
     now: &str,
     app_version: &str,
 ) -> Result<Vec<u8>, EncodeError> {
-    let _ = (document, title, assets, now, app_version);
-    Ok(Vec::new())
+    let title = title.trim();
+    let titled = board_model::Document {
+        meta: board_model::Meta {
+            title: (!title.is_empty()).then(|| title.to_owned()),
+            ..document.meta.clone()
+        },
+        ..document.clone()
+    };
+    encode(&titled, assets, now, app_version)
 }
 
 /// Opens a file. The session is replaced only when the whole file is valid: a refusal leaves

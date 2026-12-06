@@ -42,13 +42,13 @@ Test level (design D10): server THEN → `cargo test -p board-server --test impo
 
 ## 7. The round trip on the server
 
-- [ ] 7.1 Write the test `A board survives a round trip through the server › The server keeps the document of an imported file unchanged` (import a file made by `board_file::encode`, `GET /board/{name}/document`, `board_file::encode` again of the answered document with its title and the image, the entries `document.json` and the asset compared byte for byte with `zip`; `board-server` tests never use `board-io` or `board-core`, layering). It may pass once 3 to 6 are in: commit it as a guard and say so in its Red line; if it fails, its assertion names the first differing byte.
-- [ ] 7.2 Implement what 7.1 shows missing, if anything (no change of the stored form beyond design D2).
+- [x] 7.1 Write the test `A board survives a round trip through the server › The server keeps the document of an imported file unchanged` (import a file made by `board_file::encode`, `GET /board/{name}/document`, `board_file::encode` again of the answered document with its title and the image, the entries `document.json` and the asset compared byte for byte with `zip`; `board-server` tests never use `board-io` or `board-core`, layering). It may pass once 3 to 6 are in: commit it as a guard and say so in its Red line; if it fails, its assertion names the first differing byte.
+- [x] 7.2 Implement what 7.1 shows missing, if anything (no change of the stored form beyond design D2).
 
 ## 8. The codec function of the export
 
-- [ ] 8.1 Write the failing test `A board survives a round trip through the server › The codec encodes a given document like a saved session` in `crates/board-io` (`cargo test -p board-io`): `encode_document` of a document, a title and its assets gives `document.json` and asset entries byte for byte equal to `save_bytes` of a session holding the same document, and a manifest whose title is the given one. The test commit adds `encode_document` as a stub returning an empty `Vec`; expected failure: the archive cannot be read (assertion on `decode` being `Ok`).
-- [ ] 8.2 Implement it: `board_io::encode_document` (design D4), and `file.encode_document` in `board-wasm` (a pure re-export; its first caller is 12.2).
+- [x] 8.1 Write the failing test `A board survives a round trip through the server › The codec encodes a given document like a saved session` in `crates/board-io` (`cargo test -p board-io`): `encode_document` of a document, a title and its assets gives `document.json` and asset entries byte for byte equal to `save_bytes` of a session holding the same document, and a manifest whose title is the given one. The test commit adds `encode_document` as a stub returning an empty `Vec`; expected failure: the archive cannot be read (assertion on `decode` being `Ok`).
+- [x] 8.2 Implement it: `board_io::encode_document` (design D4), and `file.encode_document` in `board-wasm` (a pure re-export; its first caller is 12.2).
 
 ## 9. Stop point of Part A
 
