@@ -190,20 +190,39 @@ pub(crate) async fn import(
     if let Err(code) = crate::validate::validate(&doc, &whole, hub.config.max_shapes_per_document) {
         return bad_request(code);
     }
-    let media: Vec<crate::store::Imported> = doc
+    // Each image goes through the pipeline of the online images: one it refuses or changes is
+    // refused, before any write (design D3).
+    let declared: Vec<(String, String, Vec<u8>)> = doc
         .assets
         .iter()
         .filter_map(|a| {
             opened
                 .assets
                 .get(&a.id)
-                .map(|bytes| crate::store::Imported {
-                    id: a.id.clone(),
-                    mime: a.mime.clone(),
-                    bytes: bytes.clone(),
-                })
+                .map(|bytes| (a.id.clone(), a.mime.clone(), bytes.clone()))
         })
         .collect();
+    let checked = tokio::task::spawn_blocking(move || {
+        declared
+            .into_iter()
+            .map(|(id, mime, bytes)| {
+                let prepared = board_file::image::prepare(&bytes).ok()?;
+                (board_file::asset_id(&prepared.bytes) == id && prepared.mime == mime).then_some(
+                    crate::store::Imported {
+                        id,
+                        mime,
+                        bytes: prepared.bytes,
+                    },
+                )
+            })
+            .collect::<Option<Vec<_>>>()
+    })
+    .await;
+    let media = match checked {
+        Ok(Some(media)) => media,
+        Ok(None) => return bad_request("bad-image"),
+        Err(_) => return unavailable(),
+    };
     let assets = media.len();
     loop {
         let name = drawn_name();

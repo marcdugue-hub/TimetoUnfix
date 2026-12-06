@@ -30,8 +30,8 @@ Test level (design D10): server THEN → `cargo test -p board-server --test impo
 
 - [x] 5.1 Write the failing test `An owner imports a .ttufx file as a new board › The server refuses a file beyond its limits`. Run the file; expected failure: the file of four Post-its is stored (200) instead of 400 `too-many-shapes` (3.2 has no shape limit nor quota; the 413 of the body limit is already in from 3.2 and the Red line says so).
 - [x] 5.2 Implement it: the shape limit through `validate`, the quota and disk checks of `import_board` (the closures of `put_media`), 413 `too-large` from the body limit.
-- [ ] 5.3 Write the failing test `An owner imports a .ttufx file as a new board › The server refuses an image the pipeline would change`. Expected failure: 200 instead of 400 `bad-image`.
-- [ ] 5.4 Implement it: run each asset through `board_file::image::prepare` in `spawn_blocking` and refuse a refused asset, or one whose prepared id or media type differs from its declared asset, before any write (design D3).
+- [x] 5.3 Write the failing test `An owner imports a .ttufx file as a new board › The server refuses an image the pipeline would change`. Expected failure: 200 instead of 400 `bad-image`.
+- [x] 5.4 Implement it: run each asset through `board_file::image::prepare` in `spawn_blocking` and refuse a refused asset, or one whose prepared id or media type differs from its declared asset, before any write (design D3).
 - [ ] 5.5 Write the failing test `An owner imports a .ttufx file as a new board › The server refuses an archive that unpacks beyond its limits` (archives built in the test with `zip`, a dev-dependency only if `board-server` lacks it, else through `board_file::encode` of a document with a large declared asset). Expected failure: 400 `invalid-file` or 200 instead of 400 `too-large-unpacked`.
 - [ ] 5.6 Implement it: `board_file::archive_bounds` and `board_file::decode_bounded` (design D1b), each first driven by its own failing `cargo test -p board-file` named under the same scenario (Red, then Green), then their use in `documents::import` with `max_import_entries` and `max_import_unpacked_bytes`.
 
