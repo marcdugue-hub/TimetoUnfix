@@ -2,7 +2,7 @@
 
 Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-protocol.md`): each "Write the failing test" task is committed alone with its `Red:` line after it was seen failing for the right reason (an assertion: a count, a field, an error code, a missing element; never a compile error of the test itself: when Rust or the module resolution needs a symbol, the test commit adds a stub returning a neutral value, as the protocol allows, so the failure is an assertion); each "Implement" task is committed alone with its `Green:` line. Test names are `<Requirement> › <Scenario>` exactly as in the delta specs. Test levels: design D9.
 
-Two parts: **Part A, the server (sections 1 to 5)** ends on the stop point 5.3, a coherent commit where the server relays and enforces presence and every existing suite is green; **Part B, the core and the page (sections 6 to 12)** and the documentation (13) follow.
+Two parts: **Part A, the server (sections 1 to 5)** ends on the stop point 5.2, a coherent commit where the server relays and enforces presence and every existing suite is green; **Part B, the core and the page (sections 6 to 12)** and the documentation (13) follow.
 
 # Part A: the server
 
@@ -36,14 +36,13 @@ Two parts: **Part A, the server (sections 1 to 5)** ends on the stop point 5.3, 
 ## 5. Refactor and the stop point of Part A
 
 - [ ] 5.1 Refactor: if `receive` grew past one screen, move the presence branch to `presence::receive(room, from, message, now)` returning what to send, unit tested by the tests above.
-- [ ] 5.2 Run `npm run lint:rust` and `npm run test:core` (the `load` tool and every server suite green).
-- [ ] 5.3 Stop point of Part A (no code): run `npm run lint:rust`, `npm run test:core`, `npm run test:unit`, and `npx playwright test e2e/live-sync.spec.ts e2e/online-client.spec.ts e2e/guest-links.spec.ts e2e/owner-auth.spec.ts --project=chromium`; all green (an old page ignores `peers` and `cursor`). Tick sections 1 to 5 in this file (`docs:` commit) and report the stop.
+- [ ] 5.2 Stop point of Part A (no code): run `npm run lint:rust`, `npm run test:core`, `npm run test:unit`, and `npx playwright test e2e/live-sync.spec.ts e2e/online-client.spec.ts e2e/guest-links.spec.ts e2e/owner-auth.spec.ts --project=chromium`; all green (an old page ignores `peers` and `cursor`). Tick sections 1 to 5 in this file (`docs:` commit) and report the stop.
 
 # Part B: the core and the page
 
 ## 6. The held elements in the core
 
-- [ ] 6.1 Write the failing core tests in `crates/board-core/src/editor_tests.rs` (or a new `editor_held_tests` module): after `SetHeld { ids: [a] }`, a press on `a` selects nothing; a marquee over `a` and `b` and Select all select `b` only; a drag that started on `b` with `a` selected beforehand by `SelectAll` moves `b` only; a delete of a step touching `a` records nothing; an undo whose entry moves `a` changes nothing and the undo count stays; after `SetHeld { ids: [] }` the same undo moves `a`. The test commit adds `Input::SetHeld` handled as a no-op. Run `cargo test -p board-core held`; expected failure: the press selects `a`, the undo moves `a`.
+- [ ] 6.1 Write the failing core tests in `crates/board-core/src/editor_tests.rs` (or a new `editor_held_tests` module): after `SetHeld { ids: [a] }`, a press on `a` selects nothing; a marquee over `a` and `b` and Select all select `b` only; a drag of `b` while `a` and `b` were both selected before `SetHeld` moves `b` only (the held id left the selection); a delete of a step touching `a` records nothing; an undo whose entry moves `a` changes nothing and the undo count stays; after `SetHeld { ids: [] }` the same undo moves `a`. The test commit adds `Input::SetHeld` handled as a no-op. Run `cargo test -p board-core held`; expected failure: the press selects `a`, the undo moves `a`.
 - [ ] 6.2 Implement it: `editor_held.rs` (design D5), the guard of `lock.rs` extended, the undo/redo copy path; the binding exposes the input through the generated types (`npm run build:core`).
 - [ ] 6.3 Write the failing Vitest test of the gateway's `setHeld` only if the gateway holds logic beyond sending the input (else none; say so).
 
@@ -78,7 +77,7 @@ Two parts: **Part A, the server (sections 1 to 5)** ends on the stop point 5.3, 
 
 - [ ] 11.1 Write the failing e2e tests `A selected element is held by its selector › Undo does not change a held element` and `Presence is not an undo step › Undo after selecting undoes the gesture before` (Cmd/Ctrl+Z then Cmd/Ctrl+Shift+Z). Run the same file; expected: the first fails if the undo path of 6.2 is not wired to the page (the Post-it moves back), else passes (a guard); the second passes at once if no `select` reaches the history (a guard, say so).
 - [ ] 11.2 Implement it only if 11.1 failed.
-- [ ] 11.3 Write the failing e2e tests `The presence comes back after a reconnection › The participants come back after a reconnection` and `› A lost connection releases the holds of its page` in `e2e/presence.spec.ts` (the connection cut as in `e2e/online-client.spec.ts`). Run the same file; expected failure: the reconnected page lists its own avatar only, or the lock stays on Ada's page.
+- [ ] 11.3 Write the failing e2e tests `The presence comes back after a reconnection › The participants come back after a reconnection`, `› A lost connection hides the pointers of the others` and `› A lost connection releases the holds of its page` in `e2e/presence.spec.ts` (the connection cut as in `e2e/online-client.spec.ts`). Run the same file; expected failure: the reconnected page lists its own avatar only, or the lock stays on Ada's page.
 - [ ] 11.4 Implement it: the reconnection path of the client (design D6) and the release of holds on a lost connection (the server's leave path, section 4).
 
 ## 12. Languages
@@ -90,4 +89,5 @@ Two parts: **Part A, the server (sections 1 to 5)** ends on the stop point 5.3, 
 ## 13. Documentation
 
 - [ ] 13.1 Write the decision record `docs/decisions/0116-presence.md` (D1 to D10 of design.md, the choices of D10 for the owner to confirm, the traffic estimate of the risks) and its row in `docs/decisions/README.md`.
-- [ ] 13.2 Update `AGENTS.md` (Layers: `src/app/presence/` views without network, the presence messages through `src/app/collab/client.ts`; `crates/board-server` relays presence without storing it) and `crates/board-server/board-server.example.toml` if 1.2 left a gap.
+- [ ] 13.2 Check the local mode: `npx playwright test e2e/presence.spec.ts --project=chromium -g "A local document shows no list"` green and no WebSocket opened by a page without `?board=` (the live-sync scenario `The board stays local without an online address` still green).
+- [ ] 13.3 Update `AGENTS.md` (Layers: `src/app/presence/` views without network, the presence messages through `src/app/collab/client.ts`; `crates/board-server` relays presence without storing it) and `crates/board-server/board-server.example.toml` if 1.2 left a gap.

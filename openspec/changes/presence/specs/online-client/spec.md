@@ -11,6 +11,11 @@ A page whose connection is lost SHALL hide the pointers and the locks of the oth
 - **WHEN** Bob's connection comes back
 - **THEN** Bob's top bar lists "Bob (you)" and "Ada" again, and Bob's page shows the pointer of Ada once she moves it over the board
 
+#### Scenario: A lost connection hides the pointers of the others
+- **GIVEN** Bob's page shows the pointer of Ada
+- **WHEN** Bob's connection is lost
+- **THEN** within one second Bob's page shows no pointer labelled "Ada" and still lists "Ada"
+
 #### Scenario: A lost connection releases the holds of its page
 - **GIVEN** Ada and Bob on the same online board holding one Post-it, Bob has selected the Post-it and Ada's page shows the lock "Selected by Bob"
 - **WHEN** Bob's connection is lost
