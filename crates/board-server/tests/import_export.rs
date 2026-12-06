@@ -541,3 +541,52 @@ async fn an_owner_downloads_a_board_as_a_ttufx_file_from_the_documents_page_the_
         "in-trash",
     );
 }
+
+/// The index of the first byte where `a` and `b` differ, if any.
+fn first_difference(a: &[u8], b: &[u8]) -> Option<usize> {
+    a.iter()
+        .zip(b)
+        .position(|(x, y)| x != y)
+        .or_else(|| (a.len() != b.len()).then(|| a.len().min(b.len())))
+}
+
+/// A board survives a round trip through the server › The server keeps the document of an imported file unchanged
+#[tokio::test]
+async fn a_board_survives_a_round_trip_through_the_server_the_server_keeps_the_document_of_an_imported_file_unchanged()
+ {
+    let (_fake, _config, a) = signed_in(&[A]).await;
+    let (file, asset, bytes) = plan_file();
+    let answer = import(&a, &file).await;
+    assert_eq!(
+        answer.status,
+        200,
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
+    let name = answer.json()["name"].as_str().expect("a name").to_owned();
+    let answer = by(&a, "GET", &format!("/board/{name}/document"), "").await;
+    assert_eq!(
+        answer.status,
+        200,
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
+    let body = answer.json();
+    let mut doc: Document = serde_json::from_value(body["document"].clone()).expect("a document");
+    doc.meta.title = body["title"].as_str().map(str::to_owned);
+    let again = ttufx(&doc, &[(&asset.id, &bytes)]);
+    let (before, after) = (entries(&file), entries(&again));
+    for entry in [
+        "document.json".to_owned(),
+        format!("assets/{}.png", asset.id),
+    ] {
+        let (x, y) = (&before[&entry], &after[&entry]);
+        assert!(
+            first_difference(x, y).is_none(),
+            "{entry} differs at byte {:?}:\n{}\n---\n{}",
+            first_difference(x, y),
+            String::from_utf8_lossy(x),
+            String::from_utf8_lossy(y)
+        );
+    }
+}
