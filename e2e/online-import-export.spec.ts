@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { type Browser, expect, type Page, test } from '@playwright/test'
+import { unzipSync } from 'fflate'
 import {
 	boardPage,
 	type Fake,
@@ -11,7 +12,7 @@ import {
 import { boardTitled, documentsPage, onDocuments, row, section, titles } from './helpers/documents'
 import { seed } from './helpers/editor'
 import { exportDialog, exportShortcut } from './helpers/export'
-import { readTtufx, type SavedFile, saveFile } from './helpers/files'
+import { openFile, readTtufx, type SavedFile, saveFile } from './helpers/files'
 import { postIt } from './helpers/fixtures'
 import { make, pressEscape, redo, undo } from './helpers/gestures'
 import { images, importImages, pictureOf, png200x100 } from './helpers/images'
@@ -365,6 +366,48 @@ test.describe('Saving an online board is reserved to its owners', () => {
 			{ timeout: 15_000 },
 		)
 		expect(downloads).toEqual([])
+		await page.context().close()
+	})
+})
+
+/** The `document.json` and the asset entries of an archive, by name, as raw bytes. */
+function contentEntries(bytes: Uint8Array): Record<string, Uint8Array> {
+	const entries = unzipSync(bytes)
+	return Object.fromEntries(
+		Object.entries(entries).filter(
+			([name]) => name === 'document.json' || name.startsWith('assets/'),
+		),
+	)
+}
+
+test.describe('A board survives a round trip through the server', () => {
+	test('Import then export gives the same document and assets', async ({ browser }) => {
+		const file = await savedLocally(browser, 'Plan', { image: true })
+		const original = contentEntries(file.bytes)
+		expect(Object.keys(original).sort()).toHaveLength(2)
+		const page = await onDocuments(browser, server, owner(6))
+		await imported(page, { name: 'plan.ttufx', bytes: file.bytes }, 'Plan')
+		const name = await boardNamed(page, 'Plan')
+		await openOwned(page, name, 1)
+		const fromBoard = await saveFile(page)
+		await page.goto(documentsPage(server))
+		await expect(titles(page, 'My boards')).toHaveText(['Plan'])
+		const fromList = await download(page, 'Plan')
+		for (const saved of [fromBoard, fromList]) {
+			const entries = contentEntries(saved.bytes)
+			expect(Object.keys(entries).sort()).toEqual(Object.keys(original).sort())
+			for (const [entry, bytes] of Object.entries(original)) {
+				expect(Buffer.from(entries[entry] ?? []).equals(Buffer.from(bytes)), entry).toBe(true)
+			}
+		}
+		const local = await browser.newContext({ locale: 'en-US' })
+		const opener = await local.newPage()
+		await opener.goto(`${server.origin}/?e2e=1`)
+		await opener.waitForFunction(() => window.__e2e?.ready === true)
+		const opened = await openFile(opener, fromList.bytes, fromList.name)
+		const shapes = await opened.evaluate(() => window.__e2e?.readDocument().shapes ?? [])
+		expect(shapes.filter((s) => s.kind === 'postIt').map((s) => s.locked)).toEqual([true])
+		await local.close()
 		await page.context().close()
 	})
 })
