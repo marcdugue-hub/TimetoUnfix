@@ -13,8 +13,8 @@ import { seed } from './helpers/editor'
 import { exportDialog, exportShortcut } from './helpers/export'
 import { readTtufx, type SavedFile, saveFile } from './helpers/files'
 import { postIt } from './helpers/fixtures'
-import { make, pressEscape } from './helpers/gestures'
-import { images, importImages, png200x100 } from './helpers/images'
+import { make, pressEscape, redo, undo } from './helpers/gestures'
+import { images, importImages, pictureOf, png200x100 } from './helpers/images'
 import { joinAs, linkAddress, makeLink, openLink, ownerOn } from './helpers/links'
 import type { TestOwner } from './helpers/owners'
 import { ADA } from './helpers/owners'
@@ -260,5 +260,55 @@ test.describe('A participant who joined by a link never saves the board as a fil
 		expect(await pressSave(page, downloads)).toBe(true)
 		await page.context().close()
 		await owner.context().close()
+	})
+})
+
+/** The name of the board titled `title` of "My boards", read from its link. */
+async function boardNamed(page: Page, title: string): Promise<string> {
+	const href = await section(page, 'My boards')
+		.getByRole('link', { name: title })
+		.getAttribute('href')
+	return new URLSearchParams((href ?? '').split('?')[1] ?? '').get('board') ?? ''
+}
+
+/** Opens the board `name` as its signed-in owner on `page`, once its pictures are loaded. */
+async function openOwned(page: Page, name: string, pictures: number): Promise<void> {
+	const roles = welcomeRoles(page)
+	await page.goto(boardPage(server, name))
+	await page.waitForFunction(() => window.__e2e?.ready === true)
+	await expect.poll(() => roles).toEqual(['owner'])
+	await expect.poll(async () => (await images(page)).length).toBe(pictures)
+	for (const shape of await images(page)) {
+		await expect(pictureOf(page, shape.id)).toHaveAttribute('data-state', 'loaded', {
+			timeout: 10_000,
+		})
+	}
+}
+
+test.describe('Saving an online board is reserved to its owners', () => {
+	test('An owner saves an online board with its images', async ({ browser }) => {
+		const file = await savedLocally(browser, 'Plan', { image: true })
+		const page = await onDocuments(browser, server, owner(3))
+		await imported(page, file, 'Plan')
+		const name = await boardNamed(page, 'Plan')
+		await openOwned(page, name, 1)
+		const added = await make(page, 'postIt', { x: 700, y: 400 })
+		await pressEscape(page)
+		const saved = await saveFile(page)
+		expect(saved.name).toBe('Plan.ttufx')
+		const content = readTtufx(saved.bytes)
+		const postIts = content.document.shapes.filter((s) => s.kind === 'postIt')
+		expect(postIts.map((s) => [s.id, s.locked ?? false])).toEqual([
+			['P', true],
+			[added, false],
+		])
+		const ids = content.document.shapes.filter((s) => s.kind === 'image').map((s) => s.asset)
+		expect(Object.keys(content.assets).map((entry) => entry.split('.')[0])).toEqual(ids)
+		// Saving is no step: the last gesture is still the one undone.
+		await undo(page)
+		await expect.poll(async () => (await shownIds(page))?.includes(added)).toBe(false)
+		await redo(page)
+		await expect.poll(async () => (await shownIds(page))?.includes(added)).toBe(true)
+		await page.context().close()
 	})
 })
