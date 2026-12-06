@@ -7,7 +7,7 @@ import {
 	startSignedIn,
 	welcomeRoles,
 } from './helpers/auth'
-import { documentsPage, onDocuments, section, titles } from './helpers/documents'
+import { boardTitled, documentsPage, onDocuments, section, titles } from './helpers/documents'
 import { seed } from './helpers/editor'
 import { readTtufx, type SavedFile, saveFile } from './helpers/files'
 import { postIt } from './helpers/fixtures'
@@ -110,6 +110,32 @@ test.describe('An owner imports a .ttufx file as a new board', () => {
 		const shapes = await page.evaluate(() => window.__e2e?.readDocument().shapes ?? [])
 		expect(shapes.map((s) => [s.kind, s.locked])).toEqual([['postIt', true]])
 		await page.goto(documentsPage(server))
+		await page.context().close()
+	})
+})
+
+/** The requests of `page` to the import route, counted. */
+function watchImports(page: Page): string[] {
+	const seen: string[] = []
+	page.on('request', (request) => {
+		if (new URL(request.url()).pathname === '/documents/import') seen.push(request.url())
+	})
+	return seen
+}
+
+test.describe('An owner imports a .ttufx file as a new board', () => {
+	test('A refused file is explained and not sent', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(1))
+		await boardTitled(page, 'Kept')
+		await page.reload()
+		await expect(titles(page, 'My boards')).toHaveText(['Kept'])
+		const imports = watchImports(page)
+		await chooseImport(page, new TextEncoder().encode('just some notes'), 'notes.ttufx')
+		await expect(
+			page.getByText('notes.ttufx could not be imported: it is not a valid TimeToUnfix file.'),
+		).toBeVisible()
+		expect(imports).toEqual([])
+		await expect(titles(page, 'My boards')).toHaveText(['Kept'])
 		await page.context().close()
 	})
 })
