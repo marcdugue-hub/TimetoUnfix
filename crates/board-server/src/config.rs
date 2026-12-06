@@ -59,6 +59,12 @@ pub struct Config {
     pub trash_seconds: u64,
     /// The longest title of a board, in characters (change `documents-page`, design D2).
     pub max_title_chars: usize,
+    /// The largest `.ttufx` file an owner may import, in bytes (change `online-import-export`, D1).
+    pub max_import_bytes: usize,
+    /// The most entries an imported archive may list (design D1b).
+    pub max_import_entries: usize,
+    /// The most bytes an imported archive may unpack to (design D1b).
+    pub max_import_unpacked_bytes: u64,
 }
 
 impl Default for Config {
@@ -89,6 +95,9 @@ impl Default for Config {
             media_grace_seconds: 86_400,
             trash_seconds: 2_592_000,
             max_title_chars: 200,
+            max_import_bytes: 104_857_600,
+            max_import_entries: 10_000,
+            max_import_unpacked_bytes: 268_435_456,
         }
     }
 }

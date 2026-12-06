@@ -36,6 +36,11 @@ export interface OnlineGateway {
  */
 export interface AssetSharing {
 	upload(bytes: Uint8Array, id: string): Promise<UploadAnswer>
+	/**
+	 * Resolves once no picture is being fetched or waiting, or after `ms` milliseconds (change
+	 * `online-import-export`, design D4): a save waits for the pictures still on their way.
+	 */
+	settled(ms: number): Promise<void>
 }
 
 /** The pictures fetched at once (design D9). */
@@ -148,6 +153,8 @@ export class OnlineClient {
 	/** The pictures waiting for a free fetch. */
 	private readonly queue: string[] = []
 	private fetching = 0
+	/** The saves waiting until no picture is being fetched. */
+	private idle: (() => void)[] = []
 
 	constructor(
 		private readonly gateway: OnlineGateway,
@@ -203,6 +210,13 @@ export class OnlineClient {
 				if (answer.ok && answer.id !== id) return { ok: false, code: 'unsafe' }
 				return answer
 			},
+			settled: (ms) =>
+				this.fetching === 0 && this.queue.length === 0
+					? Promise.resolve()
+					: new Promise<void>((resolve) => {
+							this.idle.push(resolve)
+							setTimeout(resolve, ms)
+						}),
 		}
 	}
 
@@ -224,6 +238,11 @@ export class OnlineClient {
 				this.fetching -= 1
 				this.pump()
 			})
+		}
+		if (this.fetching === 0 && this.queue.length === 0) {
+			const waiting = this.idle
+			this.idle = []
+			for (const resolve of waiting) resolve()
 		}
 	}
 

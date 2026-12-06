@@ -674,6 +674,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						setOwnerJoined(role === 'owner' && joining.account() !== null)
 						exportRefusedRef.current = role === 'guest' || role === 'reader'
 						setExportRefused(exportRefusedRef.current)
+						c.setSaveRefused(exportRefusedRef.current)
 					})
 				}
 				const params = new URLSearchParams(window.location.search)
@@ -857,6 +858,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				onProperties={openProperties}
 				onExport={openExport}
 				canExport={exportable && !exportRefused}
+				canSave={!exportRefused}
 				exportButtonRef={exportButtonRef}
 				propertiesButtonRef={propertiesButtonRef}
 				onShare={canShare ? openShare : undefined}

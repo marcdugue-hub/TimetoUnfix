@@ -144,6 +144,150 @@ pub(crate) async fn create(State(hub): State<Arc<Hub>>, headers: HeaderMap) -> R
     }
 }
 
+/// `POST /documents/import` (change `online-import-export`, design D1): a `.ttufx` file becomes a
+/// new board of the caller. The session, its token and the origin are checked from the headers
+/// before the body is read.
+pub(crate) async fn import(
+    State(hub): State<Arc<Hub>>,
+    headers: HeaderMap,
+    body: axum::body::Body,
+) -> Response {
+    let Some(owner) = caller(&hub, &headers, true).await else {
+        return forbidden();
+    };
+    let Ok(bytes) = axum::body::to_bytes(body, hub.config.max_import_bytes).await else {
+        return answer(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            json!({ "code": "too-large" }),
+        );
+    };
+    let size = bytes.len();
+    // The bounds of the archive first, then a decode that stops at the same limit (design D1b).
+    let (entries, unpacked) = (
+        hub.config.max_import_entries,
+        hub.config.max_import_unpacked_bytes,
+    );
+    let decoded = tokio::task::spawn_blocking(move || {
+        let bounds = board_file::archive_bounds(&bytes).map_err(board_file::UnpackError::Open)?;
+        if bounds.entries > entries || bounds.unpacked > unpacked {
+            return Err(board_file::UnpackError::TooLarge);
+        }
+        board_file::decode_bounded(&bytes, unpacked)
+    })
+    .await;
+    let opened = match decoded {
+        Ok(Ok(opened)) => opened,
+        Ok(Err(board_file::UnpackError::TooLarge)) => return bad_request("too-large-unpacked"),
+        Ok(Err(board_file::UnpackError::Open(board_file::OpenError::FileFormatTooNew))) => {
+            return bad_request("too-new");
+        }
+        Ok(Err(board_file::UnpackError::Open(board_file::OpenError::InvalidFile))) => {
+            return bad_request("invalid-file");
+        }
+        Err(_) => return unavailable(),
+    };
+    let mut doc = board_model::patch::fold(opened.document);
+    let title: String = doc
+        .meta
+        .title
+        .as_deref()
+        .unwrap_or_default()
+        .trim()
+        .chars()
+        .take(hub.config.max_title_chars)
+        .collect();
+    doc.meta.title = (!title.is_empty()).then_some(title);
+    let whole = board_model::Patch {
+        v: board_model::PATCH_VERSION,
+        author: None,
+        base: 0,
+        ops: Vec::new(),
+    };
+    if let Err(code) = crate::validate::validate(&doc, &whole, hub.config.max_shapes_per_document) {
+        return bad_request(code);
+    }
+    // Each image goes through the pipeline of the online images: one it refuses or changes is
+    // refused, before any write (design D3).
+    let declared: Vec<(String, String, Vec<u8>)> = doc
+        .assets
+        .iter()
+        .filter_map(|a| {
+            opened
+                .assets
+                .get(&a.id)
+                .map(|bytes| (a.id.clone(), a.mime.clone(), bytes.clone()))
+        })
+        .collect();
+    let checked = tokio::task::spawn_blocking(move || {
+        declared
+            .into_iter()
+            .map(|(id, mime, bytes)| {
+                let prepared = board_file::image::prepare(&bytes).ok()?;
+                (board_file::asset_id(&prepared.bytes) == id && prepared.mime == mime).then_some(
+                    crate::store::Imported {
+                        id,
+                        mime,
+                        bytes: prepared.bytes,
+                    },
+                )
+            })
+            .collect::<Option<Vec<_>>>()
+    })
+    .await;
+    let media = match checked {
+        Ok(Some(media)) => media,
+        Ok(None) => return bad_request("bad-image"),
+        Err(_) => return unavailable(),
+    };
+    let assets = media.len();
+    loop {
+        let name = drawn_name();
+        let store = Arc::clone(&hub.store);
+        let shared = Arc::clone(&hub);
+        let (key, doc, media) = (name.clone(), doc.clone(), media.clone());
+        let made = tokio::task::spawn_blocking(move || {
+            let config = &shared.config;
+            store.import_board(
+                &key,
+                owner,
+                &doc,
+                &media,
+                |hash| {
+                    shared
+                        .whitelist
+                        .quota(config, hash)
+                        .unwrap_or(config.owner_quota_bytes)
+                },
+                |size| crate::media::room_for(config, size),
+            )
+        })
+        .await;
+        match made {
+            Ok(Ok(Ok(true))) => {
+                crate::log::info(
+                    "board-imported",
+                    json!({ "board": name, "size": size, "assets": assets }),
+                );
+                return answer(StatusCode::OK, json!({ "name": name }));
+            }
+            // A clash, practically impossible, draws again.
+            Ok(Ok(Ok(false))) => {}
+            Ok(Ok(Err("disk-full"))) => {
+                return answer(
+                    StatusCode::INSUFFICIENT_STORAGE,
+                    json!({ "code": "disk-full" }),
+                );
+            }
+            Ok(Ok(Err(code))) => return bad_request(code),
+            _ => return unavailable(),
+        }
+    }
+}
+
+fn bad_request(code: &str) -> Response {
+    answer(StatusCode::BAD_REQUEST, json!({ "code": code }))
+}
+
 /// The name of a new board (design D4): 16 bytes of the OS in base64url, 22 characters.
 pub(crate) fn drawn_name() -> String {
     use base64::Engine;
@@ -481,4 +625,38 @@ pub(crate) async fn pages(
         }
     };
     answer(StatusCode::OK, json!({ "pages": pages }))
+}
+
+/// `GET /board/{name}/document` (change `online-import-export`, design D4): the document of the
+/// board and its title, for the download of the documents page; the room's when it is loaded,
+/// else the stored one, in the wire form of a welcome.
+pub(crate) async fn document(
+    State(hub): State<Arc<Hub>>,
+    Path(name): Path<String>,
+    headers: HeaderMap,
+) -> Response {
+    if owner_request(&hub, &headers, &name, false).await.is_none() {
+        return forbidden();
+    }
+    if let Some(refused) = refused_in_trash(&hub, &name).await {
+        return refused;
+    }
+    let room = hub.boards.lock().await.get(&name).map(Arc::clone);
+    let doc = match room {
+        Some(room) => room.lock().await.doc.clone(),
+        None => {
+            let store = Arc::clone(&hub.store);
+            let key = name.clone();
+            match tokio::task::spawn_blocking(move || store.load(&key)).await {
+                Ok(Ok(Some(stored))) => stored.doc,
+                Ok(Ok(None)) => board_model::patch::fold(board_model::Document::default()),
+                _ => return unavailable(),
+            }
+        }
+    };
+    let title = doc.meta.title.clone();
+    answer(
+        StatusCode::OK,
+        json!({ "document": board_model::patch::unfold(doc), "title": title }),
+    )
 }

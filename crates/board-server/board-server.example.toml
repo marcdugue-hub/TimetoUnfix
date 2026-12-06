@@ -45,6 +45,12 @@ media_grace_seconds = 86400
 trash_seconds = 2592000
 # The longest title of a board, in characters.
 max_title_chars = 200
+# The largest .ttufx file an owner may import, in bytes (100 MiB); a larger body is answered 413.
+max_import_bytes = 104857600
+# The most entries an imported archive may list, and the most bytes it may unpack to (256 MiB);
+# beyond either, the import is answered 400 too-large-unpacked.
+max_import_entries = 10000
+max_import_unpacked_bytes = 268435456
 
 # The sign-in of the owners (change owner-auth). The address of the server as the browsers reach
 # it: the redirect addresses given to the providers are <public_url>/auth/<provider>/callback, and

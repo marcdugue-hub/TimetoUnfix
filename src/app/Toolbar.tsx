@@ -4,6 +4,9 @@ import { BehaviorMenu } from './BehaviorMenu'
 import { IconButton, UiIcon } from './IconButton'
 import { AGENT_SKILL_BUTTON, FILE_COMMANDS, PRESENTATION_BUTTON, SHARE_COMMAND } from './topBar'
 
+/** The commands that give the document as a file (change `online-import-export`, design D5). */
+const SAVE_COMMANDS: ReadonlySet<string> = new Set(['save-button', 'save-as-button'])
+
 export interface ToolbarProps {
 	t: (key: Key) => string
 	onNew: () => void
@@ -16,6 +19,11 @@ export interface ToolbarProps {
 	onExport: () => void
 	/** The document holds a shape: the Export command is disabled without one. */
 	canExport: boolean
+	/**
+	 * Save and Save As are offered: false for a guest or a reader of an online board (change
+	 * `online-import-export`, design D5).
+	 */
+	canSave: boolean
 	/** The Export button, which the page focuses again when the dialog closes. */
 	exportButtonRef?: React.Ref<HTMLButtonElement>
 	/** The Properties button, which the page focuses again when the dialog closes. */
@@ -124,6 +132,7 @@ export function Toolbar({
 	onProperties,
 	onExport,
 	canExport,
+	canSave,
 	exportButtonRef,
 	propertiesButtonRef,
 	onShare,
@@ -208,10 +217,18 @@ export function Toolbar({
 										? t('toolbar.exportEmpty')
 										: undefined
 								}
-								aria-disabled={command.id === 'export-button' && !canExport ? true : undefined}
+								aria-disabled={
+									(command.id === 'export-button' && !canExport) ||
+									(SAVE_COMMANDS.has(command.id) && !canSave)
+										? true
+										: undefined
+								}
 								testId={command.id}
 								onClick={
-									command.id === 'export-button' && !canExport ? undefined : fileActions[command.id]
+									(command.id === 'export-button' && !canExport) ||
+									(SAVE_COMMANDS.has(command.id) && !canSave)
+										? undefined
+										: fileActions[command.id]
 								}
 							>
 								<UiIcon name={command.icon} />

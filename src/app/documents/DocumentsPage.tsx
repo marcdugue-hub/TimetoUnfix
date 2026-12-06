@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { type Key, translate } from '../../i18n'
 import { screenLanguage } from '../account/language'
 import { SignInScreen } from '../account/SignInScreen'
@@ -16,6 +16,10 @@ export interface DocumentsCalls {
 	remove: (board: string) => Promise<{ done: true } | Refused>
 	restore: (board: string) => Promise<{ done: true } | Refused>
 	forever: (board: string) => Promise<{ done: true } | Refused>
+	/** Sends the `.ttufx` bytes `bytes` to become a new board (change `online-import-export`). */
+	importBoard: (bytes: Uint8Array) => Promise<{ name: string } | Refused>
+	/** Saves `board` as the `.ttufx` file `name`, built in the browser (design D4). */
+	download: (board: string, name: string) => Promise<{ done: true } | Refused>
 }
 
 /** The calls of the Share dialog of one board, bound to the session and the board. */
@@ -39,6 +43,30 @@ interface Props {
 	share: (csrf: string, board: string) => BoardShare
 	/** Opens the address `address` in place of the page. */
 	open: (address: string) => void
+	/** The verdict of the codec on a `.ttufx` file: `null` when it opens, else its code. */
+	checkFile: (bytes: Uint8Array) => Promise<string | null>
+}
+
+/** The reason shown for the refusal `code` of an import, by the browser's codec or the server
+ * (change `online-import-export`, design D7). */
+function importReason(code: string): Key {
+	switch (code) {
+		case 'invalidFile':
+		case 'invalid-file':
+			return 'documents.importInvalid'
+		case 'fileFormatTooNew':
+		case 'too-new':
+			return 'documents.importTooNew'
+		case 'quota-exceeded':
+			return 'documents.importQuota'
+		case 'bad-image':
+			return 'documents.importBadImage'
+		case 'too-large':
+		case 'too-large-unpacked':
+			return 'documents.importTooLarge'
+		default:
+			return 'documents.importFailed'
+	}
 }
 
 /**
@@ -47,7 +75,15 @@ interface Props {
  * without a session. In the browser's language (design D10). Its calls are props: it makes no
  * network call.
  */
-export function DocumentsPage({ readSession, startOf, calls, boardAddress, share, open }: Props) {
+export function DocumentsPage({
+	readSession,
+	startOf,
+	calls,
+	boardAddress,
+	share,
+	open,
+	checkFile,
+}: Props) {
 	const t = (key: Key) => translate(screenLanguage(navigator.language), key)
 	const [session, setSession] = useState<SessionInfo | null>(null)
 	const [list, setList] = useState<DocumentsList | null>(null)
@@ -56,6 +92,10 @@ export function DocumentsPage({ readSession, startOf, calls, boardAddress, share
 	/** The board whose Share dialog is open, with its pages and calls. */
 	const [sharing, setSharing] = useState<{ pages: BoardPage[]; calls: BoardShare } | null>(null)
 	const [editing, setEditing] = useState<{ name: string; title: string } | null>(null)
+	/** The hidden file field of Import a board. */
+	const chooser = useRef<HTMLInputElement>(null)
+	/** The message of the last refused import, if any. */
+	const [refusal, setRefusal] = useState<string | null>(null)
 
 	useEffect(() => {
 		let cancelled = false
@@ -93,6 +133,25 @@ export function DocumentsPage({ readSession, startOf, calls, boardAddress, share
 		await reload()
 	}
 
+	/** Import a board (change `online-import-export`, design D1): the codec checks the file in
+	 * the browser, then the server makes it a new board of the owner. */
+	const importFile = async (file: File) => {
+		if (csrf === null) return
+		setRefusal(null)
+		const refused = (code: string) => {
+			const reason = importReason(code)
+			setRefusal(
+				t('documents.importRefused').replace('{file}', file.name).replace('{reason}', t(reason)),
+			)
+		}
+		const bytes = new Uint8Array(await file.arrayBuffer())
+		const checked = await checkFile(bytes)
+		if (checked !== null) return refused(checked)
+		const answer = await calls(csrf).importBoard(bytes)
+		if ('refused' in answer) return refused(answer.refused)
+		await reload()
+	}
+
 	/** The title shown for `entry`: its own, or "Untitled board". */
 	const shown = (entry: { title: string }) => entry.title || t('documents.untitled')
 
@@ -118,6 +177,11 @@ export function DocumentsPage({ readSession, startOf, calls, boardAddress, share
 		if (csrf === null || !window.confirm(t('documents.foreverConfirm'))) return
 		await calls(csrf).forever(entry.name)
 		await reload()
+	}
+
+	const download = async (entry: BoardEntry) => {
+		if (csrf === null) return
+		await calls(csrf).download(entry.name, `${entry.title.trim() || 'untitled'}.ttufx`)
 	}
 
 	const openShare = async (entry: BoardEntry) => {
@@ -178,6 +242,9 @@ export function DocumentsPage({ readSession, startOf, calls, boardAddress, share
 							<button type="button" onClick={() => void openShare(entry)}>
 								{t('documents.share')}
 							</button>
+							<button type="button" onClick={() => void download(entry)}>
+								{t('documents.download')}
+							</button>
 							<button type="button" onClick={() => void remove(entry)}>
 								{t('documents.delete')}
 							</button>
@@ -218,6 +285,21 @@ export function DocumentsPage({ readSession, startOf, calls, boardAddress, share
 				<button type="button" onClick={() => void create()}>
 					{t('documents.new')}
 				</button>
+				<button type="button" onClick={() => chooser.current?.click()}>
+					{t('documents.import')}
+				</button>
+				<input
+					ref={chooser}
+					type="file"
+					accept=".ttufx"
+					hidden
+					data-testid="import-file"
+					onChange={(event) => {
+						const file = event.target.files?.[0]
+						event.target.value = ''
+						if (file) void importFile(file)
+					}}
+				/>
 				<input
 					type="search"
 					aria-label={t('documents.search')}
@@ -226,6 +308,11 @@ export function DocumentsPage({ readSession, startOf, calls, boardAddress, share
 					onChange={(event) => setQuery(event.target.value)}
 				/>
 			</div>
+			{refusal && (
+				<p className="documents-refusal" role="alert">
+					{refusal}
+				</p>
+			)}
 			{list && (
 				<div className="documents-list" data-testid="documents-list">
 					{boards('documents.mine', list.mine)}

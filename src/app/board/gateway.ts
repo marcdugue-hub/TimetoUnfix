@@ -39,6 +39,7 @@ import init, {
 	Board,
 	command_schema,
 	connector_label_point,
+	encode_document,
 	is_marked_copy,
 	kinds,
 	link_address,
@@ -377,6 +378,7 @@ export type Alert =
 	| 'readFailed'
 	| 'textCut'
 	| 'exportFailed'
+	| 'imagesLoading'
 
 export interface UiState {
 	/** The avatar whose toolbar is shown: one avatar selected, no drag, no text open. */
@@ -526,6 +528,54 @@ function modsOf(e: {
 }
 
 let coreReady: Promise<unknown> | undefined
+
+/** The longest a save of an online board waits for its pictures (change `online-import-export`). */
+const SAVE_WAIT_MS = 10_000
+
+/**
+ * The `.ttufx` bytes of an online document `document` titled `title`, with the bytes of its
+ * images, built by the codec without a session (change `online-import-export`, design D4): the
+ * Download of the documents page, which gets it as a prop.
+ */
+export async function buildFile(
+	document: Document,
+	title: string,
+	assets: { id: string; bytes: Uint8Array }[],
+): Promise<Uint8Array> {
+	coreReady ??= init()
+	await coreReady
+	const blob = new Uint8Array(assets.reduce((n, a) => n + a.bytes.length, 0))
+	let at = 0
+	for (const a of assets) {
+		blob.set(a.bytes, at)
+		at += a.bytes.length
+	}
+	return encode_document(
+		document,
+		title,
+		assets.map((a) => a.id),
+		blob,
+		new Uint32Array(assets.map((a) => a.bytes.length)),
+		new Date().toISOString(),
+		__APP_VERSION__,
+	)
+}
+
+/**
+ * The verdict of the desktop Open on the `.ttufx` bytes `bytes`, without a session (change
+ * `online-import-export`, design D9): `null` when the file opens, else the code of the refusal.
+ * The documents page gets it as a prop, so that it imports no value of the core.
+ */
+export async function checkFile(bytes: Uint8Array): Promise<string | null> {
+	coreReady ??= init()
+	await coreReady
+	const board = new Board()
+	try {
+		return board.check_file(bytes) ?? null
+	} finally {
+		board.free()
+	}
+}
 
 /**
  * The gateway between the page and the Rust core: it forwards raw input, draws what the core
@@ -861,6 +911,16 @@ export class BoardGateway {
 	}
 
 	/**
+	 * The name a save suggests: the name of the window's file, or for an online board its title
+	 * (change `online-import-export`, design D4), else `untitled.ttufx`.
+	 */
+	private saveName(): string {
+		if (this.sharing === null) return this.fileName ?? 'untitled.ttufx'
+		const title = (this.board.properties().title ?? '').trim()
+		return `${title || 'untitled'}.ttufx`
+	}
+
+	/**
 	 * Saves: the core makes the bytes, the host takes them. Neither the page nor the host reads
 	 * the format. `now` comes from here because the core reads no clock. The host answers with the
 	 * name it wrote (the window then goes by that name) or nothing when the user canceled; a host
@@ -869,13 +929,24 @@ export class BoardGateway {
 	async save(mode: SaveMode = 'save'): Promise<void> {
 		// A text still being typed is part of the document: the edit ends as a click outside would.
 		this.endEdit()
-		const bytes = this.board.save(new Date().toISOString(), __APP_VERSION__)
+		// An online board waits for the pictures still on their way, at most 10 s (change
+		// `online-import-export`, design D4).
+		await this.sharing?.settled(SAVE_WAIT_MS)
+		let bytes: Uint8Array
+		try {
+			bytes = this.board.save(new Date().toISOString(), __APP_VERSION__)
+		} catch (error) {
+			// An image still missing: no file with missing images (design D4).
+			if (this.sharing === null) throw error
+			this.alert = 'imagesLoading'
+			this.blocked = null
+			this.reportModified(true)
+			this.publish()
+			return
+		}
 		let written = false
 		try {
-			const saved = await this.host.saveFile(
-				{ name: this.fileName ?? 'untitled.ttufx', bytes },
-				mode,
-			)
+			const saved = await this.host.saveFile({ name: this.saveName(), bytes }, mode)
 			if (saved) {
 				written = true
 				this.fileName = saved.name
@@ -1488,6 +1559,14 @@ export class BoardGateway {
 		const right = Math.max(...boxes.map((b) => b.x + b.w))
 		const bottom = Math.max(...boxes.map((b) => b.y + b.h))
 		this.contextMenu?.open(this.toClient({ x: (left + right) / 2, y: (top + bottom) / 2 }))
+	}
+
+	/** A guest or a reader of an online board never gets the board as a file (change
+	 * `online-import-export`, design D5): Save and Save As do nothing. */
+	private saveRefused = false
+
+	setSaveRefused(refused: boolean): void {
+		this.saveRefused = refused
 	}
 
 	setExportOpener(open: (() => void) | null): void {
@@ -3705,9 +3784,9 @@ export class BoardGateway {
 			if (command !== null && FILE_COMMANDS.has(command)) {
 				e.preventDefault()
 				if (!e.repeat) {
-					if (command === 'save' || command === 'saveAs')
-						void this.save(command === 'saveAs' ? 'saveAs' : 'save')
-					else if (command === 'open') void this.open()
+					if (command === 'save' || command === 'saveAs') {
+						if (!this.saveRefused) void this.save(command === 'saveAs' ? 'saveAs' : 'save')
+					} else if (command === 'open') void this.open()
 					else void this.newDocument()
 				}
 				return

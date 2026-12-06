@@ -269,6 +269,25 @@ describe('The documents routes of the page', () => {
 		expect(offenders).toEqual([])
 	})
 
+	it('names the import, the document of a board and the images in src/app/collab/ only', () => {
+		// Change `online-import-export`, design D9: `/documents/import`, `/board/<name>/document`
+		// and the `/media/` reads of a download are named only where the page talks to the server.
+		const offenders = files
+			.filter((f) => !rel(f).startsWith('app/collab/') && !rel(f).endsWith('.test.ts'))
+			.filter((f) =>
+				/\/documents\/import\b|\}\/document\b|\/board\/[^'"`\s]*\/document\b|['"`]\/media\//.test(
+					readFileSync(f, 'utf8'),
+				),
+			)
+			.map(rel)
+		expect(offenders).toEqual([])
+		const named = files
+			.filter((f) => rel(f).startsWith('app/collab/') && !rel(f).endsWith('.test.ts'))
+			.filter((f) => /\/documents\/import\b|\}\/document\b/.test(readFileSync(f, 'utf8')))
+			.map(rel)
+		expect(named.every((f) => f === 'app/collab/documents.ts')).toBe(true)
+	})
+
 	it('keeps the documents screens from the network and the core', () => {
 		const offenders = files
 			.filter((f) => rel(f).startsWith('app/documents/'))

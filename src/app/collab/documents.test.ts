@@ -5,7 +5,9 @@ import {
 	deleteForever,
 	documentsAddress,
 	duplicateBoard,
+	importBoard,
 	isDocumentsAddress,
+	readDocument,
 	readDocuments,
 	readPages,
 	renameBoard,
@@ -123,5 +125,45 @@ describe('The documents page on the page (change documents-page, design D8)', ()
 		expect(isDocumentsAddress({ pathname: '/documents' })).toBe(true)
 		expect(isDocumentsAddress({ pathname: '/documents/' })).toBe(true)
 		expect(isDocumentsAddress({ pathname: '/' })).toBe(false)
+	})
+})
+
+describe('The import and the document of a board (change online-import-export, design D1, D4)', () => {
+	it('imports a file by posting its bytes with the token: the name of the new board', async () => {
+		const fetcher = fakeFetch(200, { name: 'n1' })
+		const bytes = new Uint8Array([80, 75, 3, 4])
+		expect(await importBoard(fetcher, 'csrf-1', bytes)).toEqual({ name: 'n1' })
+		const { address, init } = onlyCall(fetcher)
+		expect(address).toBe('/documents/import')
+		expect(init?.method).toBe('POST')
+		expect(header(init, 'Content-Type')).toBe('application/octet-stream')
+		expect(init?.body).toBe(bytes)
+	})
+
+	it('gives the code of a refused import', async () => {
+		const fetcher = fakeFetch(400, { code: 'too-new' })
+		expect(await importBoard(fetcher, 'csrf-1', new Uint8Array([1]))).toEqual({
+			refused: 'too-new',
+		})
+		const large = fakeFetch(413, { code: 'too-large' })
+		expect(await importBoard(large, 'csrf-1', new Uint8Array([1]))).toEqual({
+			refused: 'too-large',
+		})
+	})
+
+	it('reads the document of a board and its title', async () => {
+		const document = { pages: [{ id: 'page-0', name: 'Page 1', shapes: [] }], shapes: [] }
+		const fetcher = fakeFetch(200, { document, title: 'Plan' })
+		expect(await readDocument(fetcher, 'csrf-1', 'a b')).toEqual({ document, title: 'Plan' })
+		const { address, init } = onlyCall(fetcher)
+		expect(address).toBe('/board/a%20b/document')
+		expect(init?.method ?? 'GET').toBe('GET')
+		const untitled = fakeFetch(200, { document, title: null })
+		expect(await readDocument(untitled, 'csrf-1', 'a')).toEqual({ document, title: '' })
+	})
+
+	it('gives the code of a refused document', async () => {
+		const fetcher = fakeFetch(400, { code: 'in-trash' })
+		expect(await readDocument(fetcher, 'csrf-1', 't')).toEqual({ refused: 'in-trash' })
 	})
 })

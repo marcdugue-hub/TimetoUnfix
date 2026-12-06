@@ -872,6 +872,126 @@ impl Store {
     }
 }
 
+/// An image of an imported file, stored as the file declares it (change `online-import-export`).
+#[derive(Clone)]
+pub(crate) struct Imported {
+    pub(crate) id: String,
+    pub(crate) mime: String,
+    pub(crate) bytes: Vec<u8>,
+}
+
+impl Store {
+    /// Stores the imported board `name` holding `doc` at sequence 0 without seeds, whose only
+    /// owner is `owner`, with its images `media` linked to it, in one transaction (change
+    /// `online-import-export`, design D1); false, storing nothing, when a board of that name
+    /// exists.
+    pub(crate) fn import_board(
+        &self,
+        name: &str,
+        owner: i64,
+        doc: &Document,
+        media: &[Imported],
+        quota_of: impl Fn(&[u8]) -> u64,
+        room_for: impl Fn(u64) -> bool,
+    ) -> std::io::Result<Result<bool, &'static str>> {
+        let json = serde_json::to_vec(doc).map_err(failed)?;
+        let content = zstd::encode_all(json.as_slice(), 3)?;
+        let title = doc.meta.title.clone().unwrap_or_default();
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        let taken: bool = tx
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM documents WHERE name = ?1)
+                     OR EXISTS (SELECT 1 FROM document_owners WHERE document = ?1)",
+                params![name],
+                |row| row.get(0),
+            )
+            .map_err(failed)?;
+        if taken {
+            return Ok(Ok(false));
+        }
+        // The images not yet counted against the caller count now, within its quota; the bytes
+        // new on the server must leave the minimum free disk (design D1).
+        let account = owner.to_string();
+        let hash: Vec<u8> = tx
+            .query_row(
+                "SELECT email_hash FROM owners WHERE id = ?1",
+                params![owner],
+                |row| row.get(0),
+            )
+            .map_err(failed)?;
+        let usage: i64 = tx
+            .query_row(
+                &format!("SELECT COALESCE(SUM(size), 0) FROM media WHERE id IN ({OWNED})"),
+                params![account],
+                |row| row.get(0),
+            )
+            .map_err(failed)?;
+        let (mut added, mut new) = (0u64, 0u64);
+        for image in media {
+            let counted: bool = tx
+                .query_row(
+                    &format!("SELECT EXISTS (SELECT 1 FROM ({OWNED}) WHERE media = ?2)"),
+                    params![account, image.id],
+                    |row| row.get(0),
+                )
+                .map_err(failed)?;
+            let known: bool = tx
+                .query_row(
+                    "SELECT EXISTS (SELECT 1 FROM media WHERE id = ?1)",
+                    params![image.id],
+                    |row| row.get(0),
+                )
+                .map_err(failed)?;
+            let size = image.bytes.len() as u64;
+            if !counted {
+                added += size;
+            }
+            if !known {
+                new += size;
+            }
+        }
+        if u64::try_from(usage).unwrap_or_default() + added > quota_of(&hash) {
+            return Ok(Err("quota-exceeded"));
+        }
+        if new > 0 && !room_for(new) {
+            return Ok(Err("disk-full"));
+        }
+        tx.execute(
+            "INSERT INTO documents (name, seq, seeds, content, updated, owner, title)
+             VALUES (?1, 0, '[]', ?2, ?3, ?4, ?5)",
+            params![name, content, now_millis(), owner.to_string(), title],
+        )
+        .map_err(failed)?;
+        tx.execute(
+            "INSERT INTO document_owners (document, owner_id, rank) VALUES (?1, ?2, 0)",
+            params![name, owner],
+        )
+        .map_err(failed)?;
+        for image in media {
+            tx.execute(
+                "INSERT OR IGNORE INTO media (id, mime, size, bytes, created)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![
+                    image.id,
+                    image.mime,
+                    image.bytes.len() as i64,
+                    image.bytes,
+                    now_millis()
+                ],
+            )
+            .map_err(failed)?;
+            tx.execute(
+                "INSERT OR IGNORE INTO document_media (document, media) VALUES (?1, ?2)",
+                params![name, image.id],
+            )
+            .map_err(failed)?;
+        }
+        tx.commit().map_err(failed)?;
+        Ok(Ok(true))
+    }
+}
+
 /// The images linked to a document whose account is `?1` (its creator, first of its owner list,
 /// else its stored owner; `''` is the admin's).
 const OWNED: &str = "SELECT dm.media FROM document_media dm
