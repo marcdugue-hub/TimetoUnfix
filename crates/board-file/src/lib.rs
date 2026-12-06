@@ -337,6 +337,22 @@ pub fn archive_bounds(bytes: &[u8]) -> Result<Bounds, OpenError> {
     })
 }
 
+/// Why a file read with a limit on what it unpacks is refused (design D1b).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UnpackError {
+    /// The entries read unpack to more bytes than the limit.
+    TooLarge,
+    /// The file is refused as `decode` refuses it.
+    Open(OpenError),
+}
+
+/// Reads a file as `decode` does, counting the bytes inflated across all entries and stopping at
+/// `limit`.
+pub fn decode_bounded(bytes: &[u8], limit: u64) -> Result<Opened, UnpackError> {
+    let _ = (bytes, limit);
+    Err(UnpackError::Open(OpenError::InvalidFile))
+}
+
 /// Reads a file, or says why it is refused.
 pub fn decode(bytes: &[u8]) -> Result<Opened, OpenError> {
     decode_up_to(bytes, FORMAT_VERSION)

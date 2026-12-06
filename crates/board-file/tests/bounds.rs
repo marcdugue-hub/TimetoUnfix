@@ -3,7 +3,12 @@
 
 use std::io::{Cursor, Write};
 
-use board_file::{Bounds, OpenError, archive_bounds};
+use std::collections::BTreeMap;
+
+use board_file::{Bounds, OpenError, UnpackError, archive_bounds, decode, decode_bounded, encode};
+use board_model::Document;
+
+const NOW: &str = "2026-12-06T10:00:00Z";
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
@@ -42,4 +47,52 @@ fn an_owner_imports_a_ttufx_file_as_a_new_board_the_server_refuses_an_archive_th
         archive_bounds(b"not an archive"),
         Err(OpenError::InvalidFile)
     );
+}
+
+/// A valid file whose `document.json` is padded with spaces to `size` bytes.
+fn padded_file(size: usize) -> Vec<u8> {
+    let file = encode(&Document::default(), &BTreeMap::new(), NOW, "0.0.0-test").expect("a file");
+    let entries = zip_entries(&file);
+    let named: Vec<(&str, Vec<u8>)> = entries
+        .iter()
+        .map(|(name, bytes)| {
+            let mut bytes = bytes.clone();
+            if name == "document.json" {
+                bytes.resize(size, b' ');
+            }
+            (name.as_str(), bytes)
+        })
+        .collect();
+    archive(&named)
+}
+
+/// An owner imports a .ttufx file as a new board › The server refuses an archive that unpacks beyond its limits
+/// (the codec's part: the bytes actually inflated are counted and stopped at the limit)
+#[test]
+fn an_owner_imports_a_ttufx_file_as_a_new_board_the_server_refuses_an_archive_that_unpacks_beyond_its_limits_decode_bounded()
+ {
+    let file = padded_file(2_000_000);
+    assert_eq!(
+        decode_bounded(&file, 1_000_000).map(|_| ()),
+        Err(UnpackError::TooLarge)
+    );
+    let within = decode_bounded(&file, 3_000_000).expect("within the limit");
+    assert_eq!(Ok(within), decode(&file));
+    assert_eq!(
+        decode_bounded(b"not an archive", 1_000_000).map(|_| ()),
+        Err(UnpackError::Open(OpenError::InvalidFile))
+    );
+}
+
+fn zip_entries(file: &[u8]) -> BTreeMap<String, Vec<u8>> {
+    use std::io::Read;
+    let mut archive = zip::ZipArchive::new(Cursor::new(file)).expect("an archive");
+    (0..archive.len())
+        .map(|i| {
+            let mut entry = archive.by_index(i).expect("an entry");
+            let mut bytes = Vec::new();
+            entry.read_to_end(&mut bytes).expect("the bytes");
+            (entry.name().expect("a name").to_string(), bytes)
+        })
+        .collect()
 }
