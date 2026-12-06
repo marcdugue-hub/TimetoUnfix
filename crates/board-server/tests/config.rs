@@ -279,3 +279,29 @@ fn configuration_trash_seconds_and_max_title_chars_have_defaults_and_are_read() 
     let set = Config::parse("trash_seconds = 1\nmax_title_chars = 12\n").expect("both fields");
     assert_eq!((set.trash_seconds, set.max_title_chars), (1, 12));
 }
+
+/// Configuration › max_import_bytes has a default and is read
+#[test]
+fn configuration_max_import_bytes_has_a_default_and_is_read() {
+    let empty = Config::parse("").expect("an empty file");
+    assert_eq!(
+        (
+            empty.max_import_bytes,
+            empty.max_import_entries,
+            empty.max_import_unpacked_bytes
+        ),
+        (104_857_600, 10_000, 268_435_456)
+    );
+    let set = Config::parse(
+        "max_import_bytes = 20000\nmax_import_entries = 50\nmax_import_unpacked_bytes = 1000000\n",
+    )
+    .expect("the three fields");
+    assert_eq!(
+        (
+            set.max_import_bytes,
+            set.max_import_entries,
+            set.max_import_unpacked_bytes
+        ),
+        (20_000, 50, 1_000_000)
+    );
+}
