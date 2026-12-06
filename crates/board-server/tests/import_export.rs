@@ -302,3 +302,53 @@ async fn an_owner_imports_a_ttufx_file_as_a_new_board_the_server_refuses_a_file_
     assert_refused(&import(&a, &newer).await, 400, "too-new");
     assert_eq!(boards(&config), stored, "A owns no new board");
 }
+
+/// A server of the configuration lines `extra` with the whitelist of A alone, and A signed in.
+async fn signed_in_with(
+    extra: &str,
+) -> (board_oidc_fake::FakeProvider, board_server::Config, Owner) {
+    let fake = board_oidc_fake::start().await.expect("the fake provider");
+    let config = board_server::Config::parse(&common::auth::signed_in_text(&fake, &[A], extra))
+        .expect("a signed-in configuration");
+    let addr = start(config.clone()).await;
+    let owner = Owner::sign_in(addr, &fake, &config, A).await;
+    (fake, config, owner)
+}
+
+/// An owner imports a .ttufx file as a new board › The server refuses a file beyond its limits
+#[tokio::test]
+async fn an_owner_imports_a_ttufx_file_as_a_new_board_the_server_refuses_a_file_beyond_its_limits()
+{
+    let (_fake, config, a) = signed_in_with(
+        "max_import_bytes = 20000\nmax_shapes_per_document = 3\nadmin_quota_bytes = 1000",
+    )
+    .await;
+    let owner = only_owner(&config);
+    let stored = boards(&config);
+    let before = usage_of(&config, owner);
+    assert_refused(&import(&a, &vec![7u8; 30_000]).await, 413, "too-large");
+    let four = Document {
+        shapes: (0..4)
+            .map(|i| post_it(&format!("n{i}"), f64::from(i) * 200.0))
+            .collect(),
+        next_id: 4,
+        ..Document::default()
+    };
+    assert_refused(
+        &import(&a, &ttufx(&four, &[])).await,
+        400,
+        "too-many-shapes",
+    );
+    let prepared = board_file::image::prepare(&png_of_size(2000, 9)).expect("a PNG");
+    let asset = AssetRef {
+        id: board_file::asset_id(&prepared.bytes),
+        mime: prepared.mime.to_owned(),
+        size: prepared.bytes.len() as u64,
+    };
+    assert!(asset.size > 1000, "an image beyond the quota");
+    let heavy = ttufx(&plan("Heavy", &asset), &[(&asset.id, &prepared.bytes)]);
+    assert_refused(&import(&a, &heavy).await, 400, "quota-exceeded");
+    assert_eq!(boards(&config), stored, "A owns no new board");
+    assert_eq!(usage_of(&config, owner), before, "A's usage is unchanged");
+    assert_eq!(media_rows(&config), 0, "no image stored");
+}
