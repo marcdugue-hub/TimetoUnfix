@@ -96,6 +96,55 @@ pub async fn recv(socket: &mut Socket) -> Value {
     }
 }
 
+/// The next text message, whatever its type (change `presence`).
+pub async fn recv_any(socket: &mut Socket) -> Value {
+    loop {
+        let message = tokio::time::timeout(WAIT, socket.next())
+            .await
+            .expect("a message in time")
+            .expect("the connection stays open")
+            .expect("a frame");
+        if let Message::Text(text) = message {
+            return serde_json::from_str(&text).expect("a JSON message");
+        }
+    }
+}
+
+/// The next message of type `t`, skipping the others (change `presence`).
+pub async fn next_of(socket: &mut Socket, t: &str) -> Value {
+    loop {
+        let message = recv_any(socket).await;
+        if message["t"] == t {
+            return message;
+        }
+    }
+}
+
+/// Every message of type `t` that arrives on `socket` until it stays silent for a while (change
+/// `presence`); the messages of other types are read and dropped.
+pub async fn frames_of(socket: &mut Socket, t: &str) -> Vec<Value> {
+    let mut found = Vec::new();
+    while let Ok(Some(Ok(message))) = tokio::time::timeout(SILENCE, socket.next()).await {
+        if let Message::Text(text) = message {
+            let value: Value = serde_json::from_str(&text).expect("a JSON message");
+            if value["t"] == t {
+                found.push(value);
+            }
+        }
+    }
+    found
+}
+
+/// Sends the position `x`, `y` of the pointer on `page`, or its leave when `page` is `None`
+/// (change `presence`, design D1).
+pub async fn send_cursor(socket: &mut Socket, page: Option<&str>, x: f64, y: f64) {
+    let message = match page {
+        Some(page) => json!({ "t": "cursor", "page": page, "x": x, "y": y }),
+        None => json!({ "t": "cursor", "page": null }),
+    };
+    send(socket, message).await;
+}
+
 pub async fn send(socket: &mut Socket, value: Value) {
     socket
         .send(Message::text(value.to_string()))

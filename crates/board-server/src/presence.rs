@@ -10,3 +10,9 @@ pub(crate) fn color(room: &Room) -> u8 {
         .find(|c| !room.participants.values().any(|p| p.color == *c))
         .unwrap_or(0)
 }
+
+/// The `peers` message participant `viewer` receives (design D1, D4).
+#[allow(dead_code)]
+pub(crate) fn peers_for(_room: &Room, _viewer: &str) -> axum::extract::ws::Utf8Bytes {
+    todo!()
+}

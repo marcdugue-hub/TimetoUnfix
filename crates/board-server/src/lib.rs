@@ -651,6 +651,8 @@ async fn receive(hub: &Arc<Hub>, name: &str, shared: &Arc<Mutex<Room>>, from: &s
     } else {
         match serde_json::from_str::<Incoming>(text) {
             Ok(Incoming::Patch { patch }) => Ok(patch),
+            Ok(Incoming::Cursor { .. }) => todo!(),
+            Ok(Incoming::Select { .. }) => todo!(),
             Err(_) => Err("bad-message"),
         }
     };

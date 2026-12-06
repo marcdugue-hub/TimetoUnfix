@@ -1,0 +1,91 @@
+//! The presence of the participants (change `presence`, spec `presence`): named cursors, the list of
+//! participants and the selection lock, relayed by the server and never stored. Each test names its
+//! requirement and scenario in its doc line.
+
+mod common;
+
+use std::time::Duration;
+
+use board_server::Config;
+use common::auth::{config_signed_in, join_as};
+use common::links::*;
+use common::*;
+use serde_json::Value;
+
+/// The configuration of an in-process server whose cursor interval is `cursor_ms`.
+fn with_cursor_interval(cursor_ms: u64) -> Config {
+    Config {
+        cursor_interval_ms: cursor_ms,
+        ..config()
+    }
+}
+
+/// A signed-in server of the configuration `adjust` gives, the owner on its board "a" of the pages
+/// "p1" and "p2" (the shapes `p1` and `p2` on them), and a guest named "Bob" of a guest link
+/// sharing only "p1": the fake provider, the owner's socket and welcome, the guest's socket and
+/// welcome.
+async fn owner_and_guest_of_p1(
+    adjust: impl FnOnce(&mut Config),
+    p1: Vec<board_model::Shape>,
+    p2: Vec<board_model::Shape>,
+) -> (
+    board_oidc_fake::FakeProvider,
+    (Socket, Value),
+    (Socket, Value),
+) {
+    let fake = board_oidc_fake::start().await.expect("the fake provider");
+    let mut config = config_signed_in(&fake, &["a@example.test"]);
+    adjust(&mut config);
+    let addr = start(config.clone()).await;
+    let owner = Owner::sign_in(addr, &fake, &config, "a@example.test").await;
+    let (mut socket, welcome) = owner.join("a").await;
+    assert_eq!(welcome["role"], "owner", "{welcome}");
+    with_pages(
+        &mut socket,
+        vec![named_page("p1", "One", p1), named_page("p2", "Two", p2)],
+    )
+    .await;
+    let token = owner.token("a", "guest", &["p1"]).await;
+    let mut guest = join_as(addr, "a", &format!("link={token}&name=Bob"), None, None).await;
+    let guest_welcome = next_of(&mut guest, "welcome").await;
+    (fake, (socket, welcome), (guest, guest_welcome))
+}
+
+/// Pointer positions are throttled and never stored › The server relays one position per interval
+#[tokio::test]
+async fn pointer_positions_are_throttled_and_never_stored_the_server_relays_one_position_per_interval()
+ {
+    let addr = start(with_cursor_interval(1000)).await;
+    let (mut first, welcome) = welcomed(addr, "a", "").await;
+    let mut second = joined_with(addr, "a", "").await;
+    for i in 0..10 {
+        send_cursor(&mut first, Some("page-0"), f64::from(i), 0.0).await;
+    }
+    let positions = frames_of(&mut second, "cursor").await;
+    assert_eq!(positions.len(), 1, "{positions:?}");
+    assert_eq!(positions[0]["from"], welcome["participant"]);
+    assert_eq!(positions[0]["page"], "page-0");
+    assert_eq!(frames_of(&mut first, "error").await, Vec::<Value>::new());
+    send_patch(&mut first, vec![put("s1", 0.0)]).await;
+    assert!(next_of(&mut first, "patch").await["seq"].is_u64());
+}
+
+/// Pointer positions are throttled and never stored › A position is relayed only to the
+/// participants who see its page
+#[tokio::test]
+async fn pointer_positions_are_throttled_and_never_stored_a_position_is_relayed_only_to_the_participants_who_see_its_page()
+ {
+    let (_fake, (mut owner, _), (mut guest, _)) = owner_and_guest_of_p1(
+        |config| config.cursor_interval_ms = 100,
+        Vec::new(),
+        Vec::new(),
+    )
+    .await;
+    send_cursor(&mut owner, Some("p2"), 10.0, 10.0).await;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    send_cursor(&mut owner, Some("p1"), 20.0, 20.0).await;
+    let positions = frames_of(&mut guest, "cursor").await;
+    assert_eq!(positions.len(), 1, "{positions:?}");
+    assert_eq!(positions[0]["page"], "p1");
+    assert_eq!(positions[0]["x"], 20.0);
+}

@@ -21,7 +21,29 @@ pub(crate) fn error_text(code: &str) -> Utf8Bytes {
 #[derive(Deserialize)]
 #[serde(tag = "t", rename_all = "camelCase")]
 pub(crate) enum Incoming {
-    Patch { patch: Patch },
+    Patch {
+        patch: Patch,
+    },
+    /// The pointer of the sender on `page`, or its leave of the board (change `presence`, D1).
+    Cursor {
+        page: Option<String>,
+        #[serde(default)]
+        x: f64,
+        #[serde(default)]
+        y: f64,
+    },
+    /// The whole selection of the sender on `page`, numbered `n` (change `presence`, D1).
+    Select {
+        n: u64,
+        page: String,
+        ids: Vec<String>,
+    },
+}
+
+/// The pointer of `from` relayed to the others (change `presence`, design D1).
+#[allow(dead_code)]
+pub(crate) fn cursor(_from: &str, _page: Option<&str>, _x: f64, _y: f64) -> Utf8Bytes {
+    todo!()
 }
 
 /// A patch numbered `seq`, sent by `from`, for every participant of the room.
