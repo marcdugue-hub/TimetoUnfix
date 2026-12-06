@@ -425,3 +425,119 @@ async fn an_owner_imports_a_ttufx_file_as_a_new_board_the_server_refuses_an_arch
     assert_eq!(boards(&config), stored, "A owns no new board");
     assert_eq!(usage_of(&config, owner), before, "A's usage is unchanged");
 }
+
+const B: &str = "b@example.test";
+const C: &str = "c@example.test";
+
+/// `method` on `path` with `headers` and the JSON `body`.
+async fn call(
+    owner: &Owner,
+    method: &str,
+    path: &str,
+    headers: &[(String, String)],
+    body: &str,
+) -> Answer {
+    let headers: Vec<(&str, &str)> = headers
+        .iter()
+        .map(|(n, v)| (n.as_str(), v.as_str()))
+        .collect();
+    http(owner.addr, method, path, &headers, body.as_bytes()).await
+}
+
+/// `method` on `path` by `owner` with its session, its token and the server's origin.
+async fn by(owner: &Owner, method: &str, path: &str, body: &str) -> Answer {
+    call(
+        owner,
+        method,
+        path,
+        &owner.headers_with(true, &owner.origin),
+        body,
+    )
+    .await
+}
+
+/// An owner downloads a board as a .ttufx file from the documents page › The server gives the document of a board to its owners
+#[tokio::test]
+async fn an_owner_downloads_a_board_as_a_ttufx_file_from_the_documents_page_the_server_gives_the_document_of_a_board_to_its_owners()
+ {
+    let (fake, config, a) = signed_in(&[A, B]).await;
+    let (_a, _) = a.join("a").await;
+    assert_eq!(
+        by(&a, "PUT", "/board/a/title", r#"{"title":"Plan"}"#)
+            .await
+            .status,
+        200
+    );
+    assert_eq!(a.add_owner("a", B).await.status, 200);
+    let b = Owner::sign_in(a.addr, &fake, &config, B).await;
+    let (mut b_socket, welcome) = b.join("a").await;
+    assert_eq!(welcome["role"], "owner", "{welcome}");
+    apply(&mut b_socket, vec![put("n-b", 40.0)]).await;
+    let answer = by(&a, "GET", "/board/a/document", "").await;
+    assert_eq!(
+        answer.status,
+        200,
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
+    assert_eq!(answer.header("cache-control"), Some("no-store"));
+    let body = answer.json();
+    assert_eq!(body["title"], "Plan", "{body}");
+    let doc: Document = serde_json::from_value(body["document"].clone()).expect("a document");
+    assert!(
+        doc.all_shapes().any(|s| s.id.0 == "n-b"),
+        "the document holds B's Post-it: {body}"
+    );
+}
+
+/// An owner downloads a board as a .ttufx file from the documents page › The document of a board is refused outside its owners
+#[tokio::test]
+async fn an_owner_downloads_a_board_as_a_ttufx_file_from_the_documents_page_the_document_of_a_board_is_refused_outside_its_owners()
+ {
+    let (fake, config, a) = signed_in(&[A, C]).await;
+    let (_a, _) = a.join("a").await;
+    let guest = a.token("a", "guest", &["page-0"]).await;
+    let reader = a.token("a", "reader", &["page-0"]).await;
+    let (_t, _) = a.join("t").await;
+    assert_eq!(by(&a, "DELETE", "/board/t", "").await.status, 204);
+    let c = Owner::sign_in(a.addr, &fake, &config, C).await;
+    let none = http(a.addr, "GET", "/board/a/document", &[], b"").await;
+    assert_refused(&none, 403, "forbidden");
+    let by_guest = http(
+        a.addr,
+        "GET",
+        &format!("/board/a/document?link={guest}"),
+        &[],
+        b"",
+    )
+    .await;
+    assert_refused(&by_guest, 403, "forbidden");
+    let by_reader = http(
+        a.addr,
+        "GET",
+        &format!("/board/a/document?link={reader}"),
+        &[],
+        b"",
+    )
+    .await;
+    assert_refused(&by_reader, 403, "forbidden");
+    let without_token = call(
+        &a,
+        "GET",
+        "/board/a/document",
+        &a.headers_with(false, &a.origin),
+        "",
+    )
+    .await;
+    assert_refused(&without_token, 403, "forbidden");
+    assert_refused(
+        &by(&c, "GET", "/board/a/document", "").await,
+        403,
+        "forbidden",
+    );
+    assert_refused(
+        &by(&a, "GET", "/board/t/document", "").await,
+        400,
+        "in-trash",
+    );
+}
