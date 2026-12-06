@@ -1314,3 +1314,26 @@ describe('The documents page is named in both languages', () => {
 		)
 	})
 })
+
+describe('Import and download are named in both languages', () => {
+	it('The import and download words are in both dictionaries', () => {
+		const keys = [
+			'documents.import',
+			'documents.download',
+			'documents.importRefused',
+			'documents.importInvalid',
+			'documents.importTooNew',
+			'documents.importQuota',
+			'documents.importBadImage',
+			'documents.importTooLarge',
+			'documents.importFailed',
+			'error.imagesLoading',
+		]
+		for (const language of ['en', 'fr'] as const) {
+			const dictionary = dictionaries[language] as Record<string, string>
+			for (const key of keys) {
+				expect(dictionary[key]?.trim() ?? '', `${language} ${key}`).not.toBe('')
+			}
+		}
+	})
+})

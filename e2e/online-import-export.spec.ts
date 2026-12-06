@@ -12,7 +12,15 @@ import {
 import { boardTitled, documentsPage, onDocuments, row, section, titles } from './helpers/documents'
 import { seed } from './helpers/editor'
 import { exportDialog, exportShortcut } from './helpers/export'
-import { openFile, readTtufx, type SavedFile, saveFile } from './helpers/files'
+import {
+	buildTtufxV2,
+	manifestOf,
+	openFile,
+	readTtufx,
+	type SavedFile,
+	saveFile,
+	sha256,
+} from './helpers/files'
 import { postIt } from './helpers/fixtures'
 import { make, pressEscape, redo, undo } from './helpers/gestures'
 import { images, importImages, pictureOf, png200x100 } from './helpers/images'
@@ -409,5 +417,145 @@ test.describe('A board survives a round trip through the server', () => {
 		expect(shapes.filter((s) => s.kind === 'postIt').map((s) => s.locked)).toEqual([true])
 		await local.close()
 		await page.context().close()
+	})
+})
+
+/** The words of the import and the download in one language. */
+const WORDS = {
+	en: {
+		mine: 'My boards',
+		import: 'Import a board',
+		download: 'Download',
+		refused: (file: string, reason: string) => `${file} could not be imported: ${reason}`,
+		invalid: 'it is not a valid TimeToUnfix file.',
+		tooNew: 'it was made by a newer version of TimeToUnfix.',
+		quota: 'your storage quota is full.',
+		badImage: 'one of its images is not accepted.',
+		tooLarge: 'it is too large.',
+		failed: 'the server could not take it.',
+	},
+	fr: {
+		mine: 'Mes tableaux',
+		import: 'Importer un tableau',
+		download: 'Télécharger',
+		refused: (file: string, reason: string) => `${file} n'a pas pu être importé : ${reason}`,
+		invalid: "ce n'est pas un fichier TimeToUnfix valide.",
+		tooNew: 'il a été créé par une version plus récente de TimeToUnfix.',
+		quota: 'votre quota de stockage est plein.',
+		badImage: "une de ses images n'est pas acceptée.",
+		tooLarge: 'il est trop volumineux.',
+		failed: "le serveur n'a pas pu le recevoir.",
+	},
+} as const
+
+/** Chooses `bytes` named `name` through the import button named `label`. */
+async function importAs(page: Page, label: string, bytes: Uint8Array, name: string) {
+	const chooser = page.waitForEvent('filechooser')
+	await page.getByRole('button', { name: label }).click()
+	await (await chooser).setFiles({
+		name,
+		mimeType: 'application/octet-stream',
+		buffer: Buffer.from(bytes),
+	})
+}
+
+/** A PNG of one chunk of pixels carrying a `tEXt` chunk, which the image pipeline removes. */
+function pngWithText(): Uint8Array {
+	const chunk = (type: string, data: Buffer) => {
+		const length = Buffer.alloc(4)
+		length.writeUInt32BE(data.length)
+		return Buffer.concat([length, Buffer.from(type, 'latin1'), data, Buffer.from([1, 2, 3, 4])])
+	}
+	const ihdr = Buffer.alloc(13)
+	ihdr.writeUInt32BE(2, 0)
+	ihdr.writeUInt32BE(1, 4)
+	ihdr.set([8, 2, 0, 0, 0], 8)
+	return new Uint8Array(
+		Buffer.concat([
+			Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+			chunk('IHDR', ihdr),
+			chunk('tEXt', Buffer.from('Comment\0kept by no pipeline', 'latin1')),
+			chunk('IDAT', Buffer.from([1, 2, 3])),
+			chunk('IEND', Buffer.alloc(0)),
+		]),
+	)
+}
+
+/** A version 2 file whose image the server's pipeline would change. */
+function fileWithRawImage(): Uint8Array {
+	const png = pngWithText()
+	const id = sha256(png)
+	return buildTtufxV2(
+		[
+			{
+				id: 'page-0',
+				name: 'Page 1',
+				shapes: [{ id: 'i1', kind: 'image', x: 0, y: 0, w: 20, h: 10, asset: id }],
+			},
+		],
+		{ assets: [{ id, mime: 'image/png', size: png.length }] },
+		{ assets: { [`${id}.png`]: png } },
+	)
+}
+
+test.describe('Import and download are named in both languages', () => {
+	for (const [language, locale] of [
+		['en', 'en-US'],
+		['fr', 'fr-FR'],
+	] as const) {
+		const words = WORDS[language]
+		const scenario = language === 'en' ? 'English' : 'French'
+		test(`Import and download are written in ${scenario}`, async ({ browser }) => {
+			const page = await onDocuments(browser, server, owner(language === 'en' ? 7 : 8), locale)
+			await boardTitled(page, 'Plan')
+			await page.reload()
+			await expect(page.getByRole('button', { name: words.import })).toBeVisible()
+			await expect(
+				row(page, words.mine, 'Plan').getByRole('button', { name: words.download }),
+			).toBeVisible()
+			await importAs(page, words.import, new TextEncoder().encode('notes'), 'notes.ttufx')
+			await expect(page.getByText(words.refused('notes.ttufx', words.invalid))).toBeVisible()
+			await page.context().close()
+		})
+	}
+
+	test('Every import refusal is named in both languages', async ({ browser }) => {
+		const newer = buildTtufxV2(
+			[{ id: 'page-0', name: 'Page 1', shapes: [] }],
+			{},
+			{
+				manifest: manifestOf({ formatVersion: 99 }),
+			},
+		)
+		const plain = await savedLocally(browser, 'Plan')
+		for (const [language, locale] of [
+			['en', 'en-US'],
+			['fr', 'fr-FR'],
+		] as const) {
+			const words = WORDS[language]
+			const page = await onDocuments(browser, server, owner(language === 'en' ? 9 : 10), locale)
+			const shown = (file: string, reason: string) =>
+				expect(page.getByRole('alert')).toHaveText(words.refused(file, reason))
+			await importAs(page, words.import, newer, 'newer.ttufx')
+			await shown('newer.ttufx', words.tooNew)
+			await importAs(page, words.import, fileWithRawImage(), 'raw.ttufx')
+			await shown('raw.ttufx', words.badImage)
+			// A quota and a size beyond the server's limits, answered by the import route.
+			for (const [code, status, reason] of [
+				['quota-exceeded', 400, words.quota],
+				['too-large', 413, words.tooLarge],
+				['too-large-unpacked', 400, words.tooLarge],
+				// Any other code reads the generic refusal (design D7).
+				['disk-full', 507, words.failed],
+			] as const) {
+				await page.route('**/documents/import', (route) =>
+					route.fulfill({ status, contentType: 'application/json', body: `{"code":"${code}"}` }),
+				)
+				await importAs(page, words.import, plain.bytes, `${code}.ttufx`)
+				await shown(`${code}.ttufx`, reason)
+				await page.unroute('**/documents/import')
+			}
+			await page.context().close()
+		}
 	})
 })
