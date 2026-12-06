@@ -162,13 +162,29 @@ pub(crate) async fn import(
         );
     };
     let size = bytes.len();
-    let Ok(decoded) = tokio::task::spawn_blocking(move || board_file::decode(&bytes)).await else {
-        return unavailable();
-    };
+    // The bounds of the archive first, then a decode that stops at the same limit (design D1b).
+    let (entries, unpacked) = (
+        hub.config.max_import_entries,
+        hub.config.max_import_unpacked_bytes,
+    );
+    let decoded = tokio::task::spawn_blocking(move || {
+        let bounds = board_file::archive_bounds(&bytes).map_err(board_file::UnpackError::Open)?;
+        if bounds.entries > entries || bounds.unpacked > unpacked {
+            return Err(board_file::UnpackError::TooLarge);
+        }
+        board_file::decode_bounded(&bytes, unpacked)
+    })
+    .await;
     let opened = match decoded {
-        Ok(opened) => opened,
-        Err(board_file::OpenError::FileFormatTooNew) => return bad_request("too-new"),
-        Err(board_file::OpenError::InvalidFile) => return bad_request("invalid-file"),
+        Ok(Ok(opened)) => opened,
+        Ok(Err(board_file::UnpackError::TooLarge)) => return bad_request("too-large-unpacked"),
+        Ok(Err(board_file::UnpackError::Open(board_file::OpenError::FileFormatTooNew))) => {
+            return bad_request("too-new");
+        }
+        Ok(Err(board_file::UnpackError::Open(board_file::OpenError::InvalidFile))) => {
+            return bad_request("invalid-file");
+        }
+        Err(_) => return unavailable(),
     };
     let mut doc = board_model::patch::fold(opened.document);
     let title: String = doc
