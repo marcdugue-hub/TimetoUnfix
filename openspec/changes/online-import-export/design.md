@@ -77,6 +77,15 @@ Server behaviour first, each with its own Red in `crates/board-server/tests/impo
 - `max_import_bytes` default 104 857 600 (100 MiB), `max_import_entries` default 10 000, `max_import_unpacked_bytes` default 268 435 456 (256 MiB): every limit in the configuration.
 - Save on an online board is the export (no separate "Download .ttufx" command on the board): one command, as on the web host.
 
+### Choices made during apply
+
+- `decode_bounded` returns its own `UnpackError` (`TooLarge`, or `Open(OpenError)`) instead of a new `OpenError::TooLarge`: the binding, the command line and the desktop keep their exhaustive matches on `OpenError` unchanged.
+- The board-file tests of `archive_bounds` and `decode_bounded` (5.6) came before the server's Red of 5.5, so that no two implementation commits follow each other.
+- The binding's `encode_document` takes the asset ids, one buffer of their bytes and their sizes (no `js-sys` dependency).
+- The disk refusal of the import is answered 507 `disk-full` as the spec names it (the upload route keeps its `disk-low`).
+- The generic refusal of an import (`disk-full`, `unavailable`, any other code) reads "<file> could not be imported: the server could not take it." ("le serveur n'a pas pu le recevoir.").
+- The alert of an image still missing after the wait is driven by its own e2e test ("An image still missing after the wait refuses the save"), the requirement having no scenario for it.
+
 ## Risks / Trade-offs
 
 - [A large import holds a blocking thread and memory while decoding] → bounded by `max_import_bytes` (body), `max_import_entries` and `max_import_unpacked_bytes` (D1b); one import per request. Concurrent imports by one owner are not limited by this change (see Open Questions).
