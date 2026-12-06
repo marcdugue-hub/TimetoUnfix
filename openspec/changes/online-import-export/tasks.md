@@ -60,8 +60,8 @@ Test level (design D10): server THEN → `cargo test -p board-server --test impo
 
 ## 10. The page's calls and the layering
 
-- [ ] 10.1 Write the failing Vitest tests in `src/app/collab/documents.test.ts`: `importBoard(file)` posts the bytes with the token and `credentials: 'same-origin'` and returns the name or the refusal code; `readDocument(name)` returns the document and title or the code. Run `npm run test:unit`; expected failure: the stubs return `null`.
-- [ ] 10.2 Implement them.
+- [x] 10.1 Write the failing Vitest tests in `src/app/collab/documents.test.ts`: `importBoard(file)` posts the bytes with the token and `credentials: 'same-origin'` and returns the name or the refusal code; `readDocument(name)` returns the document and title or the code. Run `npm run test:unit`; expected failure: the stubs return `null`.
+- [x] 10.2 Implement them.
 - [ ] 10.3 Write the layering rule in `src/layering.test.ts`: only `src/app/collab/documents.ts` names `/documents/import` and `/document`; `src/app/documents/` imports no value of `src/core-pkg`. Run `npm run test:unit`; it passes at once (no module names them yet): commit it as a guard and say so in its Red line.
 - [ ] 10.4 Implement what the rule shows, if anything.
 

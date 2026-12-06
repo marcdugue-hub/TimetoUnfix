@@ -42,6 +42,8 @@ export interface Refused {
 
 /** The address of the documents page and of its list. */
 const DOCUMENTS = '/documents'
+/** The address of the import of a `.ttufx` file (change `online-import-export`). */
+const IMPORT = '/documents/import'
 
 /** The address of the route `rest` of `board`. */
 function boardAddress(board: string, rest = ''): string {
@@ -59,13 +61,16 @@ async function call(
 ): Promise<Record<string, unknown> | Refused> {
 	try {
 		const headers: Record<string, string> = { 'X-CSRF-Token': csrf }
-		if (body !== undefined) headers['Content-Type'] = 'application/json'
+		const bytes = body instanceof Uint8Array
+		if (body !== undefined) {
+			headers['Content-Type'] = bytes ? 'application/octet-stream' : 'application/json'
+		}
 		const answer = await fetcher(address, {
 			method,
 			credentials: 'same-origin',
 			cache: 'no-store',
 			headers,
-			body: body === undefined ? undefined : JSON.stringify(body),
+			body: body === undefined ? undefined : bytes ? (body as BodyInit) : JSON.stringify(body),
 		})
 		const text = await answer.text().catch(() => '')
 		let json: unknown = null
@@ -212,20 +217,24 @@ export async function readPages(
 
 /** Imports the `.ttufx` file `bytes` as a new board of the signed-in owner: its name. */
 export async function importBoard(
-	_fetcher: Fetcher,
-	_csrf: string,
-	_bytes: Uint8Array,
+	fetcher: Fetcher,
+	csrf: string,
+	bytes: Uint8Array,
 ): Promise<{ name: string } | Refused> {
-	return UNAVAILABLE
+	return named(await call(fetcher, IMPORT, csrf, 'POST', bytes))
 }
 
 /** The document of `board` and its title (empty without one). */
 export async function readDocument(
-	_fetcher: Fetcher,
-	_csrf: string,
-	_board: string,
+	fetcher: Fetcher,
+	csrf: string,
+	board: string,
 ): Promise<{ document: Document; title: string } | Refused> {
-	return UNAVAILABLE
+	const answer = await call(fetcher, boardAddress(board, '/document'), csrf, 'GET')
+	if (isRefused(answer)) return answer
+	const { document, title } = answer
+	if (typeof document !== 'object' || document === null) return UNAVAILABLE
+	return { document: document as Document, title: typeof title === 'string' ? title : '' }
 }
 
 /** The address of the documents page. */
