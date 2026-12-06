@@ -23,8 +23,8 @@ Test level (design D10): server THEN → `cargo test -p board-server --test impo
 
 ## 4. Refusals of the codec
 
-- [ ] 4.1 Write the failing test `An owner imports a .ttufx file as a new board › The server refuses a file the codec refuses`. Run the file; expected failure: the newer format answered 400 `invalid-file` instead of 400 `too-new` (3.2 maps every decode error to `invalid-file`).
-- [ ] 4.2 Implement it: the map `FileFormatTooNew` → `too-new`, `InvalidFile` → `invalid-file`.
+- [x] 4.1 Write the failing test `An owner imports a .ttufx file as a new board › The server refuses a file the codec refuses`. Run the file; expected failure: the newer format answered 400 `invalid-file` instead of 400 `too-new` (3.2 maps every decode error to `invalid-file`).
+- [x] 4.2 Implement it: the map `FileFormatTooNew` → `too-new`, `InvalidFile` → `invalid-file`.
 
 ## 5. Limits
 

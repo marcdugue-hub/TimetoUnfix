@@ -165,8 +165,10 @@ pub(crate) async fn import(
     let Ok(decoded) = tokio::task::spawn_blocking(move || board_file::decode(&bytes)).await else {
         return unavailable();
     };
-    let Ok(opened) = decoded else {
-        return answer(StatusCode::BAD_REQUEST, json!({ "code": "invalid-file" }));
+    let opened = match decoded {
+        Ok(opened) => opened,
+        Err(board_file::OpenError::FileFormatTooNew) => return bad_request("too-new"),
+        Err(board_file::OpenError::InvalidFile) => return bad_request("invalid-file"),
     };
     let mut doc = board_model::patch::fold(opened.document);
     let title: String = doc
@@ -213,6 +215,10 @@ pub(crate) async fn import(
             _ => return unavailable(),
         }
     }
+}
+
+fn bad_request(code: &str) -> Response {
+    answer(StatusCode::BAD_REQUEST, json!({ "code": code }))
 }
 
 /// The name of a new board (design D4): 16 bytes of the OS in base64url, 22 characters.
