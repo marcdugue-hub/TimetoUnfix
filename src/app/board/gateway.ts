@@ -907,6 +907,16 @@ export class BoardGateway {
 	}
 
 	/**
+	 * The name a save suggests: the name of the window's file, or for an online board its title
+	 * (change `online-import-export`, design D4), else `untitled.ttufx`.
+	 */
+	private saveName(): string {
+		if (this.sharing === null) return this.fileName ?? 'untitled.ttufx'
+		const title = (this.board.properties().title ?? '').trim()
+		return `${title || 'untitled'}.ttufx`
+	}
+
+	/**
 	 * Saves: the core makes the bytes, the host takes them. Neither the page nor the host reads
 	 * the format. `now` comes from here because the core reads no clock. The host answers with the
 	 * name it wrote (the window then goes by that name) or nothing when the user canceled; a host
@@ -918,10 +928,7 @@ export class BoardGateway {
 		const bytes = this.board.save(new Date().toISOString(), __APP_VERSION__)
 		let written = false
 		try {
-			const saved = await this.host.saveFile(
-				{ name: this.fileName ?? 'untitled.ttufx', bytes },
-				mode,
-			)
+			const saved = await this.host.saveFile({ name: this.saveName(), bytes }, mode)
 			if (saved) {
 				written = true
 				this.fileName = saved.name
