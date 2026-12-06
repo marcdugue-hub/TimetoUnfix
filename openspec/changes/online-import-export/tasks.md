@@ -62,13 +62,13 @@ Test level (design D10): server THEN → `cargo test -p board-server --test impo
 
 - [x] 10.1 Write the failing Vitest tests in `src/app/collab/documents.test.ts`: `importBoard(file)` posts the bytes with the token and `credentials: 'same-origin'` and returns the name or the refusal code; `readDocument(name)` returns the document and title or the code. Run `npm run test:unit`; expected failure: the stubs return `null`.
 - [x] 10.2 Implement them.
-- [ ] 10.3 Write the layering rule in `src/layering.test.ts`: only `src/app/collab/documents.ts` names `/documents/import` and `/document`; `src/app/documents/` imports no value of `src/core-pkg`. Run `npm run test:unit`; it passes at once (no module names them yet): commit it as a guard and say so in its Red line.
-- [ ] 10.4 Implement what the rule shows, if anything.
+- [x] 10.3 Write the layering rule in `src/layering.test.ts`: only `src/app/collab/documents.ts` names `/documents/import` and `/document`; `src/app/documents/` imports no value of `src/core-pkg`. Run `npm run test:unit`; it passes at once (no module names them yet): commit it as a guard and say so in its Red line.
+- [x] 10.4 Implement what the rule shows, if anything.
 
 ## 11. Import on the documents page
 
-- [ ] 11.1 Write the failing e2e test `An owner imports a .ttufx file as a new board › Import a board lists the imported board` (the file made by a local page's Save in the test). Run `npx playwright test e2e/online-import-export.spec.ts --project=chromium`; expected failure: no button "Import a board".
-- [ ] 11.2 Implement it: the button and its file chooser in `DocumentsPage.tsx`, `checkFile` from `gateway.ts` passed by `main.tsx`, `importBoard`, the list reloaded.
+- [x] 11.1 Write the failing e2e test `An owner imports a .ttufx file as a new board › Import a board lists the imported board` (the file made by a local page's Save in the test). Run `npx playwright test e2e/online-import-export.spec.ts --project=chromium`; expected failure: no button "Import a board".
+- [x] 11.2 Implement it: the button and its file chooser in `DocumentsPage.tsx`, `checkFile` from `gateway.ts` passed by `main.tsx`, `importBoard`, the list reloaded.
 - [ ] 11.3 Write the failing e2e test `An owner imports a .ttufx file as a new board › A refused file is explained and not sent` (the import route watched with `page.on('request')`). Expected failure: the message is missing.
 - [ ] 11.4 Implement it: the refusal messages of the browser check and of the server codes (design D7).
 

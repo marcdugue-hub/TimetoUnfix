@@ -513,6 +513,7 @@ export const fr: Record<Key, string> = {
 	'documents.shared': 'Partagés avec moi',
 	'documents.untitled': 'Tableau sans titre',
 	'documents.new': 'Nouveau tableau',
+	'documents.import': 'Importer un tableau',
 	'account.myBoards': 'Mes tableaux',
 	'documents.search': 'Rechercher un tableau',
 	'documents.rename': 'Renommer',

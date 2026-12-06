@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client'
 import { electronHost } from '../host/electron'
 import { webHost } from '../host/web'
 import { BoardPage } from './BoardPage'
+import { checkFile } from './board/gateway'
 import { readSession, startAddress } from './collab/auth'
 import * as boards from './collab/documents'
 import { newLink, readLinks, setLink } from './collab/links'
@@ -34,6 +35,7 @@ createRoot(root).render(
 					remove: (board) => boards.deleteBoard(fetcher, csrf, board),
 					restore: (board) => boards.restoreBoard(fetcher, csrf, board),
 					forever: (board) => boards.deleteForever(fetcher, csrf, board),
+					importBoard: (bytes) => boards.importBoard(fetcher, csrf, bytes),
 				})}
 				boardAddress={(name) => `/?board=${encodeURIComponent(name)}`}
 				share={(csrf, board) => ({
@@ -53,6 +55,7 @@ createRoot(root).render(
 					removeOwner: (id) => removeOwner(fetcher, csrf, board, id),
 				})}
 				open={(address) => window.location.assign(address)}
+				checkFile={checkFile}
 			/>
 		) : (
 			<BoardPage host={host} />

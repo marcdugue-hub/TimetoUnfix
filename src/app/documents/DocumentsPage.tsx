@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { type Key, translate } from '../../i18n'
 import { screenLanguage } from '../account/language'
 import { SignInScreen } from '../account/SignInScreen'
@@ -16,6 +16,8 @@ export interface DocumentsCalls {
 	remove: (board: string) => Promise<{ done: true } | Refused>
 	restore: (board: string) => Promise<{ done: true } | Refused>
 	forever: (board: string) => Promise<{ done: true } | Refused>
+	/** Sends the `.ttufx` bytes `bytes` to become a new board (change `online-import-export`). */
+	importBoard: (bytes: Uint8Array) => Promise<{ name: string } | Refused>
 }
 
 /** The calls of the Share dialog of one board, bound to the session and the board. */
@@ -39,6 +41,8 @@ interface Props {
 	share: (csrf: string, board: string) => BoardShare
 	/** Opens the address `address` in place of the page. */
 	open: (address: string) => void
+	/** The verdict of the codec on a `.ttufx` file: `null` when it opens, else its code. */
+	checkFile: (bytes: Uint8Array) => Promise<string | null>
 }
 
 /**
@@ -47,7 +51,15 @@ interface Props {
  * without a session. In the browser's language (design D10). Its calls are props: it makes no
  * network call.
  */
-export function DocumentsPage({ readSession, startOf, calls, boardAddress, share, open }: Props) {
+export function DocumentsPage({
+	readSession,
+	startOf,
+	calls,
+	boardAddress,
+	share,
+	open,
+	checkFile,
+}: Props) {
 	const t = (key: Key) => translate(screenLanguage(navigator.language), key)
 	const [session, setSession] = useState<SessionInfo | null>(null)
 	const [list, setList] = useState<DocumentsList | null>(null)
@@ -56,6 +68,8 @@ export function DocumentsPage({ readSession, startOf, calls, boardAddress, share
 	/** The board whose Share dialog is open, with its pages and calls. */
 	const [sharing, setSharing] = useState<{ pages: BoardPage[]; calls: BoardShare } | null>(null)
 	const [editing, setEditing] = useState<{ name: string; title: string } | null>(null)
+	/** The hidden file field of Import a board. */
+	const chooser = useRef<HTMLInputElement>(null)
 
 	useEffect(() => {
 		let cancelled = false
@@ -91,6 +105,16 @@ export function DocumentsPage({ readSession, startOf, calls, boardAddress, share
 		if (wanted === '') return
 		await calls(csrf).rename(editing.name, wanted)
 		await reload()
+	}
+
+	/** Import a board (change `online-import-export`, design D1): the codec checks the file in
+	 * the browser, then the server makes it a new board of the owner. */
+	const importFile = async (file: File) => {
+		if (csrf === null) return
+		const bytes = new Uint8Array(await file.arrayBuffer())
+		if ((await checkFile(bytes)) !== null) return
+		const answer = await calls(csrf).importBoard(bytes)
+		if (!('refused' in answer)) await reload()
 	}
 
 	/** The title shown for `entry`: its own, or "Untitled board". */
@@ -218,6 +242,21 @@ export function DocumentsPage({ readSession, startOf, calls, boardAddress, share
 				<button type="button" onClick={() => void create()}>
 					{t('documents.new')}
 				</button>
+				<button type="button" onClick={() => chooser.current?.click()}>
+					{t('documents.import')}
+				</button>
+				<input
+					ref={chooser}
+					type="file"
+					accept=".ttufx"
+					hidden
+					data-testid="import-file"
+					onChange={(event) => {
+						const file = event.target.files?.[0]
+						event.target.value = ''
+						if (file) void importFile(file)
+					}}
+				/>
 				<input
 					type="search"
 					aria-label={t('documents.search')}

@@ -528,6 +528,22 @@ function modsOf(e: {
 let coreReady: Promise<unknown> | undefined
 
 /**
+ * The verdict of the desktop Open on the `.ttufx` bytes `bytes`, without a session (change
+ * `online-import-export`, design D9): `null` when the file opens, else the code of the refusal.
+ * The documents page gets it as a prop, so that it imports no value of the core.
+ */
+export async function checkFile(bytes: Uint8Array): Promise<string | null> {
+	coreReady ??= init()
+	await coreReady
+	const board = new Board()
+	try {
+		return board.check_file(bytes) ?? null
+	} finally {
+		board.free()
+	}
+}
+
+/**
  * The gateway between the page and the Rust core: it forwards raw input, draws what the core
  * returns and decides nothing. The controller of the architecture is the Rust `Editor`. It is
  * the only module of the page that imports values from the WASM package (foundations, D1).
