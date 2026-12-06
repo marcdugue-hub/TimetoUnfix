@@ -104,4 +104,4 @@ Test level (design D10): server THEN → `cargo test -p board-server --test impo
 ## 17. Documentation and gate
 
 - [x] 17.1 Write `docs/decisions/0115-online-import-export.md` and its row in `docs/decisions/README.md`; add `max_import_bytes`, `max_import_entries` and `max_import_unpacked_bytes` to the deployment notes.
-- [ ] 17.2 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npx playwright test e2e/online-import-export.spec.ts e2e/documents-page.spec.ts e2e/online-client.spec.ts e2e/document-file.spec.ts --project=chromium`, then the full `npm run test:e2e`.
+- [x] 17.2 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npx playwright test e2e/online-import-export.spec.ts e2e/documents-page.spec.ts e2e/online-client.spec.ts e2e/document-file.spec.ts --project=chromium`, then the full `npm run test:e2e`.
