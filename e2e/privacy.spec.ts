@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 import { type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
-import { OWNER } from './helpers/links'
+import { linkAddress, makeLink, nameField, OWNER, openLink, ownerOn } from './helpers/links'
+import { uniqueBoard } from './helpers/participants'
 
 /**
  * The privacy page (change `account-deletion-privacy`, spec `privacy`): the fake provider and a
@@ -78,5 +79,17 @@ test.describe('The privacy page tells what the server keeps', () => {
 		await expect(privacySection(page, 'Contact')).toContainText('This server states no contact.')
 		await expect(privacySection(page, 'Where')).toContainText('this server states no country')
 		await context.close()
+	})
+	test('The privacy page sets no cookie', async ({ browser }) => {
+		const board = uniqueBoard('privacy no cookie')
+		const owner = await ownerOn(browser, server, board)
+		const token = await makeLink(owner.page, board, 'guest')
+		const { page } = await openLink(browser, privacyPage(server))
+		await expect(page.getByRole('heading', { level: 1, name: 'Privacy' })).toBeVisible()
+		await page.goto(linkAddress(server, board, 'guest', token))
+		await expect(nameField(page)).toBeVisible()
+		expect(await page.context().cookies()).toEqual([])
+		await page.context().close()
+		await owner.page.context().close()
 	})
 })
