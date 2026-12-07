@@ -1322,6 +1322,10 @@ describe('The documents page is named in both languages', () => {
 			'the server could not take it.',
 			"le serveur n'a pas pu le recevoir.",
 		],
+		'documents.importRunning': [
+			'an import is already running; wait for it to finish.',
+			"un import est déjà en cours ; attendez qu'il se termine.",
+		],
 	}
 
 	it('The documents words are in both dictionaries', () => {
