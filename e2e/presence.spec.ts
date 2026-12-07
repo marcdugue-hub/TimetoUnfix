@@ -428,19 +428,20 @@ test.describe('Presence is not an undo step', () => {
 	})
 })
 
-/** Bob, a guest of `token` whose connection the test controls. */
+/** Bob, a guest of `token` whose connection the test controls, and the roles of his welcomes. */
 async function bobWithLink(
 	browser: Browser,
 	board: string,
 	token: string,
-): Promise<{ bob: Page; link: Link }> {
+): Promise<{ bob: Page; link: Link; welcomes: string[] }> {
 	const context = await browser.newContext({ locale: 'en-US' })
 	const bob = await context.newPage()
 	const link = await installLink(bob)
+	const welcomes = welcomeRoles(bob)
 	await bob.goto(linkAddress(server, board, 'guest', token))
 	await joinAs(bob, 'Bob')
 	await expect.poll(() => names(bob), { timeout: 10_000 }).toEqual(['Bob (you)', 'Ada'])
-	return { bob, link }
+	return { bob, link, welcomes }
 }
 
 /** Ada on a board with one Post-it, and Bob whose connection the test controls. */
@@ -451,26 +452,20 @@ async function adaAndLinkedBob(browser: Browser, title: string) {
 	await pressEscape(ada)
 	await deselect(ada)
 	const token = await makeLink(ada, board, 'guest')
-	const { bob, link } = await bobWithLink(browser, board, token)
+	const { bob, link, welcomes } = await bobWithLink(browser, board, token)
 	await expect.poll(() => idsOf(bob), { timeout: 5_000 }).toEqual([id])
-	return { ada, bob, link, id }
+	return { ada, bob, link, id, welcomes }
 }
 
 test.describe('The presence comes back after a reconnection', () => {
 	test('The participants come back after a reconnection', async ({ browser }) => {
-		const { ada, bob, link, id } = await adaAndLinkedBob(browser, 'presence reconnection')
+		const { ada, bob, link, id, welcomes } = await adaAndLinkedBob(browser, 'presence reconnection')
 		await link.cut()
+		// Bob's connection comes back: the server welcomes him a second time.
+		await expect.poll(() => welcomes, { timeout: 10_000 }).toEqual(['guest', 'guest'])
 		await expect.poll(() => names(bob), { timeout: 10_000 }).toEqual(['Bob (you)', 'Ada'])
 		await expect(bob.getByTestId('board')).toBeVisible()
-		await expect
-			.poll(
-				async () => {
-					await pointTo(ada, await centerOf(ada, id))
-					return near(await pointerAt(bob, 'Ada'), await centerOf(ada, id))
-				},
-				{ timeout: 10_000 },
-			)
-			.toBe(true)
+		await bobSeesAda(ada, bob, id)
 		await ada.context().close()
 		await bob.context().close()
 	})
