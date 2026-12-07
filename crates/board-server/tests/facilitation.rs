@@ -380,3 +380,42 @@ async fn the_slides_of_a_presentation_do_not_share_their_pages_a_goto_during_a_p
     assert_eq!(frames_of(&mut guest, "goto").await, Vec::<Value>::new());
     assert_eq!(w.stored_pages("guest").await, vec!["p1"]);
 }
+
+/// The presentation of an owner is followed by every participant › A second owner cannot start
+/// another presentation
+#[tokio::test]
+async fn the_presentation_of_an_owner_is_followed_by_every_participant_a_second_owner_cannot_start_another_presentation()
+ {
+    let mut w = workshop(|_| {}).await;
+    let (mut second, _) = w.second_owner().await;
+    let (mut guest, _) = w.guest("Bob", &["p1", "p2"]).await;
+    send_present(&mut w.socket, Some("f1")).await;
+    assert_eq!(next_of(&mut guest, "slide").await["frame"], "f1");
+    frames_of_any(&mut second).await;
+    send_present(&mut second, Some("f2")).await;
+    for socket in [&mut w.socket, &mut guest] {
+        let slides = frames_of(socket, "slide").await;
+        assert_eq!(slides, Vec::<Value>::new());
+    }
+    let (_, joiner) = w.reader(&["p1"]).await;
+    assert_eq!(joiner["slide"]["frame"], "f1", "{joiner}");
+}
+
+/// The server checks every facilitation message › A guest cannot present
+#[tokio::test]
+async fn the_server_checks_every_facilitation_message_a_guest_cannot_present() {
+    let mut w = workshop(|_| {}).await;
+    let (mut guest, _) = w.guest("Bob", &["p1"]).await;
+    frames_of_any(&mut w.socket).await;
+    send_present(&mut guest, Some("f1")).await;
+    assert_eq!(frames_of(&mut w.socket, "slide").await, Vec::<Value>::new());
+}
+
+/// The server checks every facilitation message › A present of an unknown frame is dropped
+#[tokio::test]
+async fn the_server_checks_every_facilitation_message_a_present_of_an_unknown_frame_is_dropped() {
+    let mut w = workshop(|_| {}).await;
+    let (mut guest, _) = w.guest("Bob", &["p1"]).await;
+    send_present(&mut w.socket, Some("nowhere")).await;
+    assert_eq!(frames_of(&mut guest, "slide").await, Vec::<Value>::new());
+}
