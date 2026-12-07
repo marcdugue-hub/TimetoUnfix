@@ -134,6 +134,24 @@ test.describe('A participant sees who is present', () => {
 		await reader.context().close()
 	})
 
+	test('Beyond eight participants the list counts the others', async ({ browser }) => {
+		const board = uniqueBoard('presence eight')
+		const ada = await ownerNamed(browser, board, 'Ada Lovelace')
+		const token = await makeLink(ada, board, 'guest')
+		// One after the other, so that the join order is G1 to G8.
+		const guests: Page[] = []
+		for (let i = 1; i <= 8; i += 1) guests.push(await guestNamed(browser, board, token, `G${i}`))
+		await expect
+			.poll(() => participants(ada), { timeout: 15_000 })
+			.toEqual([
+				{ name: 'Ada Lovelace (you)', text: 'AL' },
+				...Array.from({ length: 6 }, (_, i) => ({ name: `G${i + 1}`, text: `G${i + 1}` })),
+				{ name: '2 more participants', text: '+2' },
+			])
+		for (const guest of guests) await guest.context().close()
+		await ada.context().close()
+	})
+
 	test('A local document shows no list', async ({ page }) => {
 		await page.goto('/?e2e=1')
 		await page.waitForFunction(() => window.__e2e?.ready === true)

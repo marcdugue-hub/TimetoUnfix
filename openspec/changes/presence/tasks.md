@@ -66,8 +66,8 @@ A test that passes the first time it runs is committed only with the justificati
 
 - [x] 8.1 Write the failing e2e tests `A participant sees who is present › The top bar lists the present participants`, `› A participant who leaves leaves the list`, `› A reader is listed under its role`, `› A local document shows no list` in `e2e/presence.spec.ts` (a signed-in server of its own, `ownerOn`, the owner's display name set to "Ada Lovelace" through the account menu, a guest "Bob" by link; helper `participants(page)` reading the list's items and names). Run `npx playwright test e2e/presence.spec.ts --project=chromium`; expected failure: no list named "Participants" (`› A local document shows no list` passes at once: a guard of the local mode, justified in the body).
 - [x] 8.2 Implement it: `src/app/presence/PresenceList.tsx`, `src/app/presence/colors.ts`, wiring in `BoardPage.tsx`, the `presence.*` keys in both dictionaries (`src/i18n/`).
-- [ ] 8.3 Write the failing e2e test `A participant sees who is present › Beyond eight participants the list counts the others` (eight guest contexts). Run the same file; expected failure: nine avatars and no "+2".
-- [ ] 8.4 Implement it: the "+N" avatar through `visible`.
+- [x] 8.3 Write the failing e2e test `A participant sees who is present › Beyond eight participants the list counts the others` (eight guest contexts). Run the same file; expected failure: nine avatars and no "+2".
+- [x] 8.4 Implement it: the "+N" avatar through `visible`.
 
 ## 9. Named cursors on the page
 
