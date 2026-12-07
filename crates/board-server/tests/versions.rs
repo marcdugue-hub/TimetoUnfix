@@ -577,3 +577,20 @@ async fn an_owner_restores_a_version_a_version_beyond_the_shape_limit_is_refused
     assert_eq!(current_of(&a, "a").await, ids(&["A", "B", "C", "D"]));
     assert_eq!(rows(&config, "a").len(), 1);
 }
+
+/// Versions are kept for the retention delay and within a count › A version older than the retention is removed
+#[tokio::test]
+async fn versions_are_kept_for_the_retention_delay_and_within_a_count_a_version_older_than_the_retention_is_removed()
+ {
+    // A retention of 2 seconds rather than 1, so that the version is seen before it expires.
+    let (_fake, config, a) = signed_in_with(
+        &[A],
+        &format!("{QUICK}\nversion_retention_seconds = 2\nmedia_gc_seconds = 1"),
+    )
+    .await;
+    let _socket = with_version(&a, "a", &["A"], &["B"]).await;
+    assert_eq!(rows(&config, "a").len(), 1);
+    wait_ms(4000).await;
+    let versions = rows(&config, "a");
+    assert!(versions.is_empty(), "{versions:?}");
+}
