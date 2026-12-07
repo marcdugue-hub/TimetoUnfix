@@ -383,3 +383,43 @@ async fn an_owner_deletes_its_account_a_board_the_account_created_and_left_names
         "the image of r counts against B"
     );
 }
+
+/// The code of the next error `socket` receives, then whether it closes.
+async fn closed_with(socket: &mut Socket) -> (Value, bool) {
+    let error = next_of(socket, "error").await;
+    (error["code"].clone(), closed(socket).await)
+}
+
+/// An owner deletes its account › The connections of the account are closed
+#[tokio::test]
+async fn an_owner_deletes_its_account_the_connections_of_the_account_are_closed() {
+    let (fake, config, addr) = server(&[A, B], "").await;
+    let a = Owner::sign_in(addr, &fake, &config, A).await;
+    let b = Owner::sign_in(addr, &fake, &config, B).await;
+    let (mut a_on_a, _) = a.join("a").await;
+    let token = a.token("a", "guest", &["page-0"]).await;
+    let mut guest =
+        common::auth::join_as(addr, "a", &format!("link={token}&name=Gus"), None, None).await;
+    assert_eq!(recv(&mut guest).await["t"], "welcome");
+    let (mut a_on_s, _) = a.join("s").await;
+    assert_eq!(a.add_owner("s", B).await.status, 200);
+    let (mut b_on_s, welcome) = b.join("s").await;
+    assert_eq!(welcome["role"], "owner", "{welcome}");
+    assert_eq!(delete_account(&a).await.status, 204);
+    assert_eq!(
+        closed_with(&mut a_on_a).await,
+        (Value::from("sign-in-required"), true),
+        "A on a"
+    );
+    assert_eq!(
+        closed_with(&mut a_on_s).await,
+        (Value::from("sign-in-required"), true),
+        "A on s"
+    );
+    assert_eq!(
+        closed_with(&mut guest).await,
+        (Value::from("link-invalid"), true),
+        "the guest of a"
+    );
+    assert!(apply(&mut b_on_s, vec![put("P", 0.0)]).await > 0);
+}
