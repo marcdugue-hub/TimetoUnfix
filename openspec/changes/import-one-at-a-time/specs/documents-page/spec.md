@@ -2,7 +2,7 @@
 
 ### Requirement: An owner runs one import at a time
 
-The server SHALL let each owner account run at most `max_running_imports_per_owner` imports at once (a field of its configuration, default 1). An import runs from the moment its request has passed the session, `X-CSRF-Token` and `Origin` checks until its answer is decided or its client is gone. A `POST /documents/import` of an owner that already runs that many imports SHALL be answered 429 `import-running` after those checks and before its body is read, and SHALL store nothing; the imports of other owners SHALL NOT be held back. The slot of an import SHALL be freed when it ends, whatever the outcome: accepted, refused with any code, failed on the server, or abandoned by a client that goes away before its body is sent. The documents page SHALL show this refusal with the name of the file and the reason "an import is already running; wait for it to finish.".
+The server SHALL let each owner account run at most `max_running_imports_per_owner` imports at once (a field of its configuration, default 1; a value of 0 SHALL stop the server at start with an error naming the field). An import runs from the moment its request has passed the session, `X-CSRF-Token` and `Origin` checks until its answer is decided or its client is gone. A `POST /documents/import` of an owner that already runs that many imports SHALL be answered 429 `import-running` after those checks and before its body is read, and SHALL store nothing; the imports of other owners SHALL NOT be held back. The slot of an import SHALL be freed when it ends, whatever the outcome: accepted, refused with any code, failed on the server, or abandoned by a client that goes away before its body is sent. The documents page SHALL show this refusal with the name of the file and the reason "an import is already running; wait for it to finish.".
 
 #### Scenario: A second import of the same owner is refused while the first runs
 - **GIVEN** a server with the default configuration, signed-in owners A and B, and an import of A whose body is only half sent
@@ -13,6 +13,10 @@ The server SHALL let each owner account run at most `max_running_imports_per_own
 - **GIVEN** a server configured with `max_running_imports_per_owner = 2`, a signed-in owner A, and two imports of A whose bodies are only half sent
 - **WHEN** A sends a third valid `.ttufx` to the import route
 - **THEN** the answer is 429 `import-running` and A owns no new board
+
+#### Scenario: A limit of zero running imports is refused
+- **WHEN** the server reads a configuration file with `max_running_imports_per_owner = 0`
+- **THEN** it refuses the file with an error naming `max_running_imports_per_owner`
 
 #### Scenario: The import slot is freed when the import succeeds
 - **GIVEN** a signed-in owner A, an import of A of a valid `.ttufx` whose body is only half sent, and a second import of A answered 429 `import-running`

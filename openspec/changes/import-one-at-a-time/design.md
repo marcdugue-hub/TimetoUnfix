@@ -16,7 +16,7 @@ The refusal is **429 Too Many Requests** with the body `{"code":"import-running"
 
 ### D2. A limit of the configuration
 
-`Config` gains `max_running_imports_per_owner: usize` (serde default 1, documented next to `max_import_bytes`). The owner decided "one", and the batch rule says every limit lives in the configuration file; the default is that decision. The value is read as is: 0 would refuse every import, which is the operator's choice (no extra validation).
+`Config` gains `max_running_imports_per_owner: usize` (serde default 1, documented next to `max_import_bytes`). The owner decided "one", and the batch rule says every limit lives in the configuration file; the default is that decision. A value of 0 would refuse every import, which is never meant: `Config::check` refuses it when the configuration loads, with an error that names the field, like the other invalid limits (coordinator's decision, added after the proposal).
 
 ### D3. The slot: a counter per owner in `Hub`, freed by a drop guard
 
