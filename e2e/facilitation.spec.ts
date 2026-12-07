@@ -387,7 +387,7 @@ async function presentationBoard(browser: Browser, title: string, count: number)
 }
 
 test.describe('Online, only an owner starts the presentation', () => {
-	test("A guest's Present button is disabled", async ({ browser }) => {
+	test('A guest cannot present', async ({ browser }) => {
 		// The Presentation panel is not offered to a guest at all (spec `sharing`, "A guest or a
 		// reader has no Properties, settings or presentation panel button"): its Present button is
 		// out of reach, which the shortcut, the only way left, must not get around (design D5).
