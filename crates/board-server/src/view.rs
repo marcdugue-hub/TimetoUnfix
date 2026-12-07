@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 
-use board_model::{Document, Page, PageId, Patch, PatchOp, ShapeId};
+use board_model::{Document, Page, PageId, Patch, PatchOp, Shape, ShapeId};
 
 /// True when the page `id` is seen by a participant who sees the pages `shared`.
 fn seen(shared: Option<&[String]>, id: &PageId) -> bool {
@@ -43,12 +43,13 @@ pub(crate) fn view_document(
     }
     let mut view = doc.clone();
     view.pages.retain(|p| seen(shared, &p.id));
-    if let Some((lent, _frame)) = lent {
+    if let Some((lent, frame)) = lent {
         for page in view.pages.iter_mut().filter(|p| p.id.0 == lent) {
-            page.name = String::new();
+            *page = mask(page, frame);
         }
     }
-    let shapes = seen_shapes(doc, shared);
+    // The sequence and the assets follow the masked pages (design D1).
+    let shapes = seen_shapes(&view, shared);
     view.presentation.retain(|id| shapes.contains(id));
     let named = crate::store::named_assets(&view);
     view.assets.retain(|a| named.contains(&a.id));
@@ -103,9 +104,54 @@ pub(crate) fn view_patch(patch: &Patch, shared: Option<&[String]>, doc_after: &D
     }
 }
 
-/// The page `page` masked to its frame `frame` (change `slide-page-masking`, design D1).
+/// The axis-aligned box `(x0, y0, x1, y1)` of shape `s` (design D1): its turned corners about
+/// `(x, y)` for a kind that rotates, its upright box otherwise (an angle on another kind is never
+/// drawn).
+fn bounds(s: &Shape) -> (f64, f64, f64, f64) {
+    let rotatable = board_model::definitions::definition(&s.kind).is_some_and(|d| d.rotatable);
+    let angle = match s.angle {
+        Some(angle) if rotatable && angle != 0.0 => angle.to_radians(),
+        _ => return (s.x, s.y, s.x + s.w, s.y + s.h),
+    };
+    let (sin, cos) = angle.sin_cos();
+    let corners = [(0.0, 0.0), (s.w, 0.0), (0.0, s.h), (s.w, s.h)]
+        .map(|(u, v)| (s.x + u * cos - v * sin, s.y + u * sin + v * cos));
+    corners.iter().fold(
+        (
+            f64::INFINITY,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            f64::NEG_INFINITY,
+        ),
+        |(x0, y0, x1, y1), &(x, y)| (x0.min(x), y0.min(y), x1.max(x), y1.max(y)),
+    )
+}
+
+/// True when the box `s` reaches the box `f`: not entirely outside it, touching its edge at most
+/// (design D1).
+fn reaches(s: (f64, f64, f64, f64), f: (f64, f64, f64, f64)) -> bool {
+    !(s.2 <= f.0 || s.0 >= f.2 || s.3 <= f.1 || s.1 >= f.3)
+}
+
+/// The page `page` masked to its frame `frame` (change `slide-page-masking`, design D1): no name,
+/// and only the frame and the shapes whose box reaches the frame's box, in their order; no shape
+/// when the page no longer holds the frame.
 pub(crate) fn mask(page: &Page, frame: &str) -> Page {
-    todo!()
+    let frame_box = page.shapes.iter().find(|s| s.id.0 == frame).map(bounds);
+    let shapes = match frame_box {
+        None => Vec::new(),
+        Some(f) => page
+            .shapes
+            .iter()
+            .filter(|s| s.id.0 == frame || reaches(bounds(s), f))
+            .cloned()
+            .collect(),
+    };
+    Page {
+        name: String::new(),
+        shapes,
+        ..page.clone()
+    }
 }
 
 #[cfg(test)]
