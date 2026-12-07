@@ -13,8 +13,8 @@ Test levels: configuration → `cargo test -p board-server --test config`; facts
 
 ## 2. The facts route
 
-- [ ] 2.1 Write the failing tests `The server gives the facts of the privacy page from its configuration › The facts come from the configuration` (the exact set of members compared, the log lines captured as in `tests/auth.rs`) and `… › A server without a contact gives none` in new `crates/board-server/tests/privacy.rs`. Run `cargo test -p board-server --test privacy`; expected failure: `GET /privacy/facts` is answered 404, not 200 (no route).
-- [ ] 2.2 Implement it: new module `privacy.rs` with `facts` and its route in `lib.rs` (design D2: public, built from `Config` only, no store or session read, no log line, `Cache-Control: no-store`, trash, version and image days rounded up, no cookie).
+- [x] 2.1 Write the failing tests `The server gives the facts of the privacy page from its configuration › The facts come from the configuration` (the exact set of members compared, the log lines captured as in `tests/auth.rs`) and `… › A server without a contact gives none` in new `crates/board-server/tests/privacy.rs`. Run `cargo test -p board-server --test privacy`; expected failure: `GET /privacy/facts` is answered 404, not 200 (no route).
+- [x] 2.2 Implement it: new module `privacy.rs` with `facts` and its route in `lib.rs` (design D2: public, built from `Config` only, no store or session read, no log line, `Cache-Control: no-store`, trash, version and image days rounded up, no cookie).
 
 ## 3. The deletion route and its rights
 
