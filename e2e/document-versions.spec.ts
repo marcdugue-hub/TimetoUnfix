@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 import { type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
-import { boardTitled, onDocuments, row } from './helpers/documents'
+import { callServer, onDocuments, row } from './helpers/documents'
 import type { TestOwner } from './helpers/owners'
 
 /**
@@ -27,6 +27,20 @@ function versionsDialog(page: Page) {
 	return page.getByRole('dialog')
 }
 
+/**
+ * A new board of the owner of `page` titled `title` that holds no version: a copy of a new board
+ * (a copy starts without versions), since setting the title of a board is a write that keeps
+ * the untitled state as a version (design D1). Its name.
+ */
+async function newBoardTitled(page: Page, title: string): Promise<string> {
+	const created = await callServer(page, 'POST', '/documents')
+	expect(created.status).toBe(200)
+	const source = (created.json as { name: string }).name
+	const copy = await callServer(page, 'POST', `/board/${source}/duplicate`, { title })
+	expect(copy.status).toBe(200)
+	return (copy.json as { name: string }).name
+}
+
 test.beforeAll(async () => {
 	fake = await startFake()
 	server = await startSignedIn(
@@ -44,7 +58,7 @@ test.afterAll(async () => {
 test.describe('The documents page shows the versions of a board', () => {
 	test('A board without versions says so', async ({ browser }) => {
 		const page = await onDocuments(browser, server, owner(0))
-		await boardTitled(page, 'Plan')
+		await newBoardTitled(page, 'Plan')
 		await page.reload()
 		await row(page, 'My boards', 'Plan').getByRole('button', { name: 'Versions' }).click()
 		await expect(versionsDialog(page)).toContainText('Versions of Plan')
