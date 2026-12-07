@@ -69,8 +69,9 @@ export function PrivacyPage({
 				{section(
 					'privacy.where',
 					<p>
-						{read?.country &&
-							t('privacy.whereText').replace('{country}', countryName(language, read.country))}
+						{read?.country
+							? t('privacy.whereText').replace('{country}', countryName(language, read.country))
+							: t('privacy.whereUnknown')}
 					</p>,
 				)}
 				{section(
@@ -93,7 +94,7 @@ export function PrivacyPage({
 						<p>{t('privacy.deletingGuest')}</p>
 					</>,
 				)}
-				{section('privacy.contact', <p>{read?.contact}</p>)}
+				{section('privacy.contact', <p>{read?.contact ?? t('privacy.noContact')}</p>)}
 			</div>
 		</main>
 	)
