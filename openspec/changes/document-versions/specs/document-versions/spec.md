@@ -1,0 +1,145 @@
+# Spec Delta
+
+## Purpose
+
+Daily versions of an online document, kept a few days within the server's disk budget, that an owner lists and restores as a safety net against a bad workshop moment (decision of the owner, issue #242).
+
+## ADDED Requirements
+
+### Requirement: A changed document gets one version per rhythm
+
+When the server writes an online document whose newest version, of any kind, is older than `version_interval_seconds` of its configuration (default 86 400), or which has none, it SHALL first store the state it replaces as a daily version, dated with the time that state was written. A document that is not written gets no version. A version SHALL hold the document only, compressed with zstd; images SHALL NOT be copied.
+
+#### Scenario: A change after the rhythm keeps the state before it as a version
+- **GIVEN** a server with `version_interval_seconds = 1` and `snapshot_seconds = 1`, and an owner on "a" who placed a Post-it "A" that was written
+- **WHEN** 2 seconds pass and the owner places a Post-it "B", and 2 more seconds pass
+- **THEN** the database holds one daily version of "a", whose document holds "A" and not "B"
+
+#### Scenario: Changes within the rhythm give one version
+- **GIVEN** a server with `version_interval_seconds = 3600` and `snapshot_seconds = 1`, and an owner on "a" who placed a Post-it that was written
+- **WHEN** the owner places three more Post-its, each written before the next
+- **THEN** the database holds exactly one version of "a"
+
+#### Scenario: A document that does not change gets no version
+- **GIVEN** a server with `version_interval_seconds = 1`, and a stored document "a" holding a Post-it
+- **WHEN** an owner joins "a", sends no patch, and leaves, and the room is unloaded
+- **THEN** the database holds no version of "a"
+
+#### Scenario: A version is a compressed document without images
+- **GIVEN** a server with `version_interval_seconds = 1` and `snapshot_seconds = 1`, and an owner on "a" who uploaded a PNG and placed an image of it, written
+- **WHEN** 2 seconds pass and the owner places a Post-it, written
+- **THEN** the stored content of the version is a zstd frame whose decompressed text is the JSON of a document naming the image, and the database still holds one image of that id
+
+### Requirement: Versions are kept for the retention delay and within a count
+
+The server SHALL remove a version older than `version_retention_seconds` of its configuration (default 604 800) at its collection pass of unused images, and SHALL keep at most `max_versions_per_document` versions of a document (default 20), removing the oldest when a new one is stored. A board deleted for good SHALL lose its versions; a duplicated or imported board SHALL start without versions.
+
+#### Scenario: A version older than the retention is removed
+- **GIVEN** a server with `version_retention_seconds = 1` and `media_gc_seconds = 1`, and a board "a" holding one version
+- **WHEN** 3 seconds pass
+- **THEN** the database holds no version of "a"
+
+#### Scenario: A document keeps at most the configured number of versions
+- **GIVEN** a server with `max_versions_per_document = 2`, and a board "a" holding one daily version
+- **WHEN** its owner restores a version three times, each time the newest one
+- **THEN** the database holds two versions of "a", the two most recent
+
+#### Scenario: A board deleted for good loses its versions
+- **GIVEN** an owner A with a board "a" holding one version, in the trash
+- **WHEN** A deletes "a" forever
+- **THEN** the database holds no version of "a"
+
+#### Scenario: A duplicated board starts without versions
+- **GIVEN** an owner A with a board "a" holding one version
+- **WHEN** A duplicates "a"
+- **THEN** the copy has no version and "a" still has one
+
+### Requirement: An owner lists the versions of a board
+
+The server SHALL answer `GET /board/<name>/versions` with the versions of the board, newest first, each with its id, its time and its kind (`daily` or `before-restore`), only to an owner of the board's list with its session, its `X-CSRF-Token` and, when one is sent, the server's `Origin`; any other request SHALL be answered 403 `forbidden`, a board in the trash 400 `in-trash`. Guests and readers SHALL never receive a version.
+
+#### Scenario: An owner receives the versions of its board
+- **GIVEN** owners A and B, a board "a" of A with B as co-owner, holding a daily version and a version made by a restore
+- **WHEN** B asks the versions of "a" with its session and token
+- **THEN** the answer is 200 with two versions, the `before-restore` one first, each with an id and a time
+
+#### Scenario: The versions are refused outside the owners
+- **GIVEN** owners A and C signed in, a board "a" of A with a guest link and a reader link and one version, and a board "t" of A in the trash
+- **WHEN** the versions of "a" are asked without a session, with the guest token, with the reader token, with A's session and without its token, and by C with its session and token; then A asks the versions of "t"
+- **THEN** the first five answers are 403 `forbidden` and the last is 400 `in-trash`
+
+### Requirement: The version routes are rate-limited per owner
+
+The server SHALL count the requests of an owner account to the version routes, listing and restoring together, and SHALL answer 429 `rate-limited` to a request beyond `max_version_requests_per_minute` of its configuration (default 30) within one minute, changing nothing.
+
+#### Scenario: Version requests beyond the rate are refused
+- **GIVEN** a server with `max_version_requests_per_minute = 3`, and an owner A with a board "a"
+- **WHEN** A asks the versions of "a" four times at once
+- **THEN** the first three answers are 200 and the fourth is 429 `rate-limited`
+
+### Requirement: An owner restores a version
+
+The server SHALL answer `POST /board/<name>/versions/<id>/restore` only to an owner of the board with its session, its `X-CSRF-Token` and the server's `Origin` (else 403 `forbidden`; 400 `in-trash`; 404 `no-version` for a version the board does not hold). It SHALL store the current state as a `before-restore` version, then make the version's document current, keeping the title: sent to every participant as one patch, numbered like any other.
+
+#### Scenario: A restore reaches every participant as one patch
+- **GIVEN** an owner A and a guest G on "a", a daily version of "a" holding one Post-it "A", and the current document holding "A" and a Post-it "B" on a second page
+- **WHEN** A restores the version through the server
+- **THEN** A and G each receive exactly one patch, after which the document holds "A" on one page and no "B", the title of "a" is unchanged, and the versions of "a" hold a new `before-restore` version whose document holds "B"
+
+#### Scenario: A board nobody has open is restored in storage
+- **GIVEN** an owner A, a stored board "a" holding a daily version with one Post-it and a current document with two
+- **WHEN** A restores the version, then joins "a"
+- **THEN** the answer is 200 and the welcome holds one Post-it
+
+#### Scenario: A restore outside the owners is refused
+- **GIVEN** owners A and C signed in, a board "a" of A with a guest link and one version
+- **WHEN** the version is restored without a session, with the guest token, with A's session and without its token, with A's session, its token and the header `Origin: http://evil.example`, and by C with its session, token and origin
+- **THEN** the five answers are 403 `forbidden` and the document of "a" is unchanged
+
+#### Scenario: A version of another board is not found
+- **GIVEN** an owner A with boards "a" and "b", "b" holding a version
+- **WHEN** A restores on "a" the id of the version of "b", then an id no board holds
+- **THEN** both answers are 404 `no-version` and "a" is unchanged
+
+#### Scenario: A restore below the minimum free disk is refused
+- **GIVEN** a server whose minimum free disk is larger than the free space of its data directory, and an owner A with a board "a" holding one version
+- **WHEN** A restores the version
+- **THEN** the answer is 507 `disk-low`, the document and the versions of "a" are unchanged
+
+#### Scenario: A version beyond the shape limit is refused
+- **GIVEN** a board "a" holding a version of three Post-its, and the server restarted with `max_shapes_per_document = 2`
+- **WHEN** its owner restores the version
+- **THEN** the answer is 400 `too-many-shapes` and "a" is unchanged
+
+### Requirement: The documents page shows the versions of a board
+
+Each board under "My boards" and "Shared with me" SHALL have a Versions button that opens a dialog listing the board's versions, newest first, each with its date and time in the language of the browser, a version made by a restore marked "Before restore", and "No version yet." when there is none. Each version SHALL have a Restore button that asks for confirmation, restores it, says "Version restored." and lists the versions again.
+
+#### Scenario: The dialog lists the versions of a board
+- **GIVEN** a signed-in owner A on the documents page, and a board "Plan" of A holding one daily version
+- **WHEN** A presses Versions on "Plan"
+- **THEN** a dialog lists one version showing a date and a time, with a Restore button
+
+#### Scenario: A board without versions says so
+- **GIVEN** a signed-in owner A on the documents page, and a new board "Plan" of A
+- **WHEN** A presses Versions on "Plan"
+- **THEN** the dialog reads "No version yet."
+
+#### Scenario: Restore from the dialog changes the board for everyone
+- **GIVEN** a signed-in owner A on the documents page, a guest G on the board "Plan" of A, "Plan" holding a daily version with one Post-it and a current document with two
+- **WHEN** A presses Versions on "Plan", then Restore on the version, and confirms
+- **THEN** G's board shows one Post-it, and A's dialog reads "Version restored." and lists a version marked "Before restore" first
+
+#### Scenario: A board joined by a link offers no versions
+- **GIVEN** a guest G and a reader R on the board "Plan" through its links
+- **WHEN** they look at their board pages
+- **THEN** neither page holds a Versions control
+
+### Requirement: A restore is not an undo step
+
+A restore SHALL NOT be an undo step of any board: the patch it sends is a remote change, outside the history of every participant, its owner included. Restoring the `before-restore` version is the way back.
+
+#### Scenario: Undo after a restore undoes the gesture before
+- **GIVEN** a signed-in owner A on its board "Plan" in one tab, who placed a Post-it "C" after the newest version, and the documents page in another tab
+- **WHEN** A restores that version from the documents page, then presses Cmd/Ctrl+Z on the board, then Cmd/Ctrl+Shift+Z
+- **THEN** the board shows the restored state after the restore, the undo and the redo change nothing of it, and "C" does not come back
