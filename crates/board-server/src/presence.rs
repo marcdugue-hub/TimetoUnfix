@@ -68,6 +68,16 @@ pub(crate) fn cursor(
     now: Instant,
     interval: Duration,
 ) {
+    // A page outside the document or the sender's view, or a position not finite or beyond
+    // ±1e9, is dropped (design D4).
+    if let Some(page) = &page {
+        let known = room.doc.pages.iter().any(|p| &p.id.0 == page);
+        let seen = room.participants.get(from).is_some_and(|p| p.sees(page));
+        let sane = |v: f64| v.is_finite() && v.abs() <= 1e9;
+        if !known || !seen || !sane(x) || !sane(y) {
+            return;
+        }
+    }
     let Some(sender) = room.participants.get_mut(from) else {
         return;
     };
@@ -105,7 +115,7 @@ pub(crate) fn claim(room: &mut Room, from: &str, n: u64, page: &str, ids: &[Stri
     let Some(sender) = room.participants.get(from) else {
         return false;
     };
-    if matches!(sender.role, Role::Reader(_)) || !sender.sees(page) {
+    if matches!(sender.role, Role::Reader(_)) || !sender.sees(page) || n <= sender.select_n {
         return false;
     }
     let Some(on_page) = room.doc.pages.iter().find(|p| p.id.0 == page) else {
@@ -173,6 +183,16 @@ pub(crate) fn release_deleted(room: &mut Room, from: &str, patch: &Patch) {
             p.held.remove(&id.0);
         }
     }
+}
+
+/// True when the frame `text` is a presence message (`cursor` or `select`), which a full bucket
+/// drops silently (design D2).
+pub(crate) fn is_presence(text: &str) -> bool {
+    #[derive(serde::Deserialize)]
+    struct Tag<'a> {
+        t: &'a str,
+    }
+    serde_json::from_str::<Tag>(text).is_ok_and(|tag| tag.t == "cursor" || tag.t == "select")
 }
 
 #[cfg(test)]

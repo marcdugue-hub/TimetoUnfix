@@ -448,6 +448,8 @@ async fn participate(mut socket: WebSocket, name: String, joining: Joining, hub:
                 Some(Ok(Message::Text(text))) => {
                     if bucket.take() {
                         receive(&hub, &name, &board, &id, &text).await;
+                    } else if presence::is_presence(&text) {
+                        // A presence frame beyond the rate is dropped silently (design D2).
                     } else {
                         log::info("refused", serde_json::json!({ "board": name, "code": "rate-limited" }));
                         board.lock().await.refuse(&id, "rate-limited");
