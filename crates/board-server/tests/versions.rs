@@ -83,13 +83,26 @@ async fn an_owner_lists_the_versions_of_a_board_the_versions_are_refused_outside
 }
 
 /// A version row read from the database: its id, kind, time, taken time and document.
-#[derive(Debug)]
 struct Row {
     id: i64,
     kind: String,
     time: i64,
     taken: i64,
     content: Vec<u8>,
+}
+
+impl std::fmt::Debug for Row {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{} {} time {} taken {} {:?}",
+            self.id,
+            self.kind,
+            self.time,
+            self.taken,
+            shape_ids(&self.doc())
+        )
+    }
 }
 
 impl Row {
@@ -163,4 +176,21 @@ async fn a_changed_document_gets_one_version_per_rhythm_a_change_after_the_rhyth
     assert!(versions.iter().all(|v| v.kind == "daily"), "{versions:?}");
     assert_eq!(shape_ids(&versions[0].doc()), ids(&["A"]));
     assert_eq!(shape_ids(&versions[1].doc()), ids(&["A", "B"]));
+}
+
+/// A changed document gets one version per rhythm › Changes within the rhythm give one version
+#[tokio::test]
+async fn a_changed_document_gets_one_version_per_rhythm_changes_within_the_rhythm_give_one_version()
+{
+    let (_fake, config, a) =
+        signed_in_with(&[A], "version_interval_seconds = 3600\nsnapshot_seconds = 1").await;
+    let (mut socket, _) = a.join("a").await;
+    apply(&mut socket, vec![put("A", 0.0)]).await;
+    wait_ms(1500).await;
+    for (i, id) in ["B", "C", "D"].into_iter().enumerate() {
+        apply(&mut socket, vec![put(id, 200.0 * (i as f64 + 1.0))]).await;
+        wait_ms(1500).await;
+    }
+    let versions = rows(&config, "a");
+    assert_eq!(versions.len(), 1, "{versions:?}");
 }
