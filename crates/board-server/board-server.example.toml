@@ -52,7 +52,7 @@ max_import_bytes = 104857600
 max_import_entries = 10000
 max_import_unpacked_bytes = 268435456
 # The most imports one owner account runs at once; one more is answered 429 import-running before
-# its body is read.
+# its body is read (at least 1).
 max_running_imports_per_owner = 1
 
 # The presence of the participants (change presence). The interval of the pointer positions, in

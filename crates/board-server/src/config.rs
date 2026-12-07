@@ -245,6 +245,12 @@ impl Config {
         if self.providers.all().next().is_some() && self.public_url.is_none() {
             return Err("public_url: required with a provider".to_owned());
         }
+        if self.max_running_imports_per_owner == 0 {
+            return Err(
+                "max_running_imports_per_owner: at least 1 (0 would refuse every import)"
+                    .to_owned(),
+            );
+        }
         if self.owners.iter().filter(|o| o.admin).count() > 1 {
             return Err("owners: two admin entries (one `admin = true` at most)".to_owned());
         }
