@@ -138,7 +138,7 @@ When an owner starts the presentation of an online board, every other participan
 
 ### Requirement: The slides of a presentation do not share their pages
 
-A follower SHALL see the content of a slide on a page it does not share for the time of the presentation only: the page SHALL never be added to a link, the follower SHALL NOT change it (the server refuses its patch with `forbidden`), its page list SHALL NOT show it, it SHALL NOT hold an element of it (the server ignores its selection there), and the page SHALL leave the follower's board when the presentation ends, with any hold or pointer page of the follower on it, the list of participants being sent again.
+A follower SHALL see the content of a slide on a page it does not share for the time of the presentation only: the page SHALL never be added to a link, the follower SHALL NOT change it (the server refuses its patch with `forbidden`), its page list SHALL NOT show it, it SHALL hold nothing on it, and the page SHALL leave the follower's board when the presentation ends.
 
 #### Scenario: A guest sees a slide of a page it does not share
 - **GIVEN** a board whose sequence is "A" on page "Today" and "B" on page "Target", a guest link sharing "Today" only, Ada presenting "A" and Bob following
