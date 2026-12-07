@@ -106,6 +106,11 @@ On an online board, every element a participant selects SHALL be held by it, unl
 - **WHEN** Bob presses Cmd/Ctrl+Z
 - **THEN** the Post-it stays where Bob moved it on both pages; and once Ada deselected it (a click on the empty board), Bob's Cmd/Ctrl+Z moves it back on both pages
 
+#### Scenario: An Apply of the document colours that would recolour a held element changes nothing
+- **GIVEN** Ada has selected a Turf whose disc follows a document colour, and Bob's page shows the lock
+- **WHEN** Bob changes that document colour in the Properties dialog and applies
+- **THEN** the Turf and the document colours stay as they were, and Bob's page records no step
+
 #### Scenario: Deselecting releases the element
 - **GIVEN** Ada has selected the Post-it and Bob's page shows the lock
 - **WHEN** Ada deselects the Post-it (a click on the empty board) and Bob drags the Post-it 200 pixels to the right
@@ -130,6 +135,11 @@ On an online board, every element a participant selects SHALL be held by it, unl
 - **GIVEN** a server whose hold delay is one second, and a participant holding "s1" on board "a"
 - **WHEN** the participant sends nothing for two seconds
 - **THEN** the list of participants the server sends gives it nothing, and another participant's patch that moves "s1" is numbered
+
+#### Scenario: A guest's holds on a page its link no longer shares are released
+- **GIVEN** a guest of a link sharing page "p1" of board "a" holds the shape "s1" of "p1"
+- **WHEN** the owner changes the link to share only page "p2"
+- **THEN** the list of participants the owner receives gives the guest nothing held, and the owner's patch that moves "s1" is numbered
 
 #### Scenario: A reader holds nothing
 - **GIVEN** a reader and an owner on board "a" holding the shape "s1"
@@ -159,6 +169,16 @@ The server SHALL take the identity, name, role and colour of a presence message 
 - **GIVEN** a server whose rate is 5 messages a second and whose cursor interval is 1000 ms, and two participants on board "a"
 - **WHEN** the first sends one hundred positions at once
 - **THEN** the second receives exactly one position, the first receives no error and stays connected, and a patch it sends one second later is numbered
+
+#### Scenario: A selection of more ids than a document holds is dropped
+- **GIVEN** a server whose `max_shapes_per_document` is 2, and two participants on board "a" holding the shape "s1"
+- **WHEN** the first selects "s1" and two unknown ids
+- **THEN** the first holds nothing, and the second's patch that moves "s1" is numbered
+
+#### Scenario: A selection that changes nothing sends no list
+- **GIVEN** two participants on board "a", the first holding "s1" by its selection
+- **WHEN** the first sends the same selection again with a greater number
+- **THEN** the second receives no new list of participants
 
 ### Requirement: Presence is not an undo step
 

@@ -109,6 +109,11 @@ A scenario whose THEN is about the server (a relayed count, a `peers` content, a
 - The page drops its selection, when the server answers its last `select` with nothing (the timeout), through a session input `Input::ClearSelection` of the core (no step), since no other input clears the selection without a gesture (found during apply).
 - The page sends its pointer positions at least `cursorMs` plus a margin (a fifth of the interval, at least 10 ms) apart, so that the network jitter never brings a trailing position to the server less than one interval after the last one it relayed, which the server would drop (found during apply: the last position of a short move was lost).
 
+- Review fixes (found by the coordinator's review):
+  - `claim` drops a `select` of more than `max_shapes_per_document` ids before any change (the D4 validation: nothing held, `n` not taken), looks the asked ids up in a set in one pass over the page's shapes, and returns true only when the sender's holds or page changed, so a repeated selection sends no `peers` (the client's `keptSelection` then keeps its selection, which is right: nothing was cut).
+  - The Apply of the Properties dialog (`SetDocumentColors`, `ApplyDocumentStyle`) records through the guard of the holds (`record_unless_held`): a step that would recolour or resize a held element is taken back whole and records nothing, the same reading as every other guarded step (D5); it does not go through the guard of the lock, whose behaviour for the Apply is unchanged.
+  - `Room::set_link_pages` releases the holds (and the page) of a participant of the link whose page the link no longer shares; the `peers` sent at its end carries the release.
+
 None of these contradicts the brief of issue #240: "others cannot edit it while it is selected (their gesture is refused locally)" is met by a held element being neither selectable nor changeable on the other pages, and the timeout of the brief is `selection_hold_seconds`, counted on the server (the core has no clock).
 
 ## Risks / Trade-offs
