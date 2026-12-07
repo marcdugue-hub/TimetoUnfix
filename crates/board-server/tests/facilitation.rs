@@ -798,3 +798,21 @@ async fn a_lent_slide_page_holds_only_what_the_slide_shows_the_image_of_a_hidden
     assert_eq!(page.shapes[1].asset.as_deref(), Some("a-in"));
     holds_none(&raw, &["a-out"]);
 }
+
+/// A lent slide page holds only what the slide shows › A follower who joins during the
+/// presentation receives the masked page
+#[tokio::test]
+async fn a_lent_slide_page_holds_only_what_the_slide_shows_a_follower_who_joins_during_the_presentation_receives_the_masked_page()
+ {
+    let shapes = vec![f2(), note_at("out", 1000.0, 1000.0)];
+    let mut w = lent_board("Secret plan", shapes, &["f1", "f2"]).await;
+    send_present(&mut w.socket, Some("f2")).await;
+    frames_of_any(&mut w.socket).await;
+    let (mut guest, welcome) = w.guest("Dan", &["p1"]).await;
+    let mut raw = vec![welcome.to_string()];
+    raw.extend(raw_frames(&mut guest).await);
+    let page = lent_page(&[welcome]);
+    assert_eq!(page.name, "");
+    assert_eq!(shape_ids(&page), ["f2"]);
+    holds_none(&raw, &["Secret plan", "\"out\""]);
+}
