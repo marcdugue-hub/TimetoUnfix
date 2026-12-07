@@ -1,5 +1,16 @@
 import { type Browser, expect, type Page, test } from '@playwright/test'
-import { centerOf, make, pressEscape, toScreen } from './helpers'
+import {
+	centerOf,
+	click,
+	dragShapeBy,
+	make,
+	pressEscape,
+	readShape,
+	selectAllShortcut,
+	selectedIds,
+	toScreen,
+	undo,
+} from './helpers'
 import {
 	boardPage,
 	type Fake,
@@ -11,7 +22,7 @@ import {
 } from './helpers/auth'
 import { joinAs, linkAddress, makeLink, OWNER, openLink } from './helpers/links'
 import { createPage, pageIds, switchPage } from './helpers/pages'
-import { uniqueBoard } from './helpers/participants'
+import { idsOf, uniqueBoard } from './helpers/participants'
 
 /**
  * The presence of the participants of an online board (change `presence`): the fake provider and
@@ -195,6 +206,7 @@ async function adaAndBob(browser: Browser, title: string, pages = 1) {
 	const ada = await ownerNamed(browser, board, 'Ada')
 	const id = await make(ada, 'postIt', { x: 400, y: 300 })
 	await pressEscape(ada)
+	await deselect(ada)
 	for (let i = 1; i < pages; i += 1) await createPage(ada)
 	const first = (await pageIds(ada))[0] as string
 	if (pages > 1) await switchPage(ada, first)
@@ -270,5 +282,122 @@ test.describe("Each participant's pointer is shown with their name and colour", 
 		expect(await avatarOf('Ada')).toBe(adaColor)
 		expect(await avatarOf('Bob')).toBe(bobColor)
 		for (const page of [ada, bob, cleo]) await page.context().close()
+	})
+})
+
+/** The lock over an element held by `name`, on `page`. */
+function lock(page: Page, name: string) {
+	return page.getByRole('img', { name: `Selected by ${name}` })
+}
+
+/** The position of shape `id` on `page`. */
+async function positionOf(page: Page, id: string): Promise<{ x: number; y: number }> {
+	const s = await readShape(page, id)
+	return { x: s.x, y: s.y }
+}
+
+/** Ada selects the Post-it `id` until Bob's page shows the lock. */
+async function adaHolds(ada: Page, bob: Page, id: string): Promise<void> {
+	await click(ada, await centerOf(ada, id))
+	await expect.poll(() => selectedIds(ada)).toEqual([id])
+	await expect(lock(bob, 'Ada')).toBeVisible({ timeout: 1_000 })
+}
+
+/** Deselects by a click on the empty board (Escape keeps the selection in this editor). */
+async function deselect(page: Page): Promise<void> {
+	await click(page, { x: 100, y: 700 })
+	await expect.poll(() => selectedIds(page)).toEqual([])
+}
+
+/** Lets the pages exchange what a refused gesture could have sent. */
+async function settle(page: Page): Promise<void> {
+	await page.waitForTimeout(500)
+}
+
+test.describe('A selected element is held by its selector', () => {
+	test("Another participant's selection shows a lock with their name", async ({ browser }) => {
+		const { ada, bob, id } = await adaAndBob(browser, 'lock shown')
+		await adaHolds(ada, bob, id)
+		expect((await readShape(ada, id)).locked ?? false).toBe(false)
+		expect((await readShape(bob, id)).locked ?? false).toBe(false)
+		await ada.context().close()
+		await bob.context().close()
+	})
+
+	test('Another participant cannot move a held element', async ({ browser }) => {
+		const { ada, bob, id } = await adaAndBob(browser, 'lock no move')
+		const before = await positionOf(ada, id)
+		await adaHolds(ada, bob, id)
+		await dragShapeBy(bob, id, { x: 200, y: 0 })
+		await settle(bob)
+		expect(await positionOf(bob, id)).toEqual(before)
+		expect(await positionOf(ada, id)).toEqual(before)
+		expect(await selectedIds(bob)).toEqual([])
+		await ada.context().close()
+		await bob.context().close()
+	})
+
+	test('Another participant cannot delete a held element', async ({ browser }) => {
+		const { ada, bob, id } = await adaAndBob(browser, 'lock no delete')
+		const other = await make(ada, 'postIt', { x: 800, y: 300 })
+		await pressEscape(ada)
+		await deselect(ada)
+		await expect.poll(() => idsOf(bob), { timeout: 5_000 }).toEqual([id, other])
+		await adaHolds(ada, bob, id)
+		await bob.getByTestId('board').focus()
+		await selectAllShortcut(bob)
+		await bob.keyboard.press('Delete')
+		await expect.poll(() => idsOf(ada), { timeout: 2_000 }).toEqual([id])
+		await expect.poll(() => idsOf(bob), { timeout: 2_000 }).toEqual([id])
+		await ada.context().close()
+		await bob.context().close()
+	})
+
+	test('Undo does not change a held element', async ({ browser }) => {
+		const { ada, bob, id } = await adaAndBob(browser, 'lock undo')
+		const start = await positionOf(bob, id)
+		const moved = { x: start.x + 200, y: start.y }
+		await dragShapeBy(bob, id, { x: 200, y: 0 })
+		await deselect(bob)
+		await expect.poll(() => positionOf(ada, id), { timeout: 2_000 }).toEqual(moved)
+		await adaHolds(ada, bob, id)
+		await undo(bob)
+		await settle(bob)
+		expect(await positionOf(bob, id)).toEqual(moved)
+		expect(await positionOf(ada, id)).toEqual(moved)
+		await deselect(ada)
+		await expect(lock(bob, 'Ada')).toHaveCount(0, { timeout: 1_000 })
+		await undo(bob)
+		await expect.poll(() => positionOf(bob, id), { timeout: 2_000 }).toEqual(start)
+		await expect.poll(() => positionOf(ada, id), { timeout: 2_000 }).toEqual(start)
+		await ada.context().close()
+		await bob.context().close()
+	})
+
+	test('Deselecting releases the element', async ({ browser }) => {
+		const { ada, bob, id } = await adaAndBob(browser, 'lock deselect')
+		const before = await positionOf(ada, id)
+		await adaHolds(ada, bob, id)
+		await deselect(ada)
+		await expect(lock(bob, 'Ada')).toHaveCount(0, { timeout: 1_000 })
+		await dragShapeBy(bob, id, { x: 200, y: 0 })
+		const moved = { x: before.x + 200, y: before.y }
+		await expect.poll(() => positionOf(bob, id), { timeout: 2_000 }).toEqual(moved)
+		await expect.poll(() => positionOf(ada, id), { timeout: 2_000 }).toEqual(moved)
+		await ada.context().close()
+		await bob.context().close()
+	})
+
+	test('A participant who leaves releases its elements', async ({ browser }) => {
+		const { ada, bob, id } = await adaAndBob(browser, 'lock leave')
+		const before = await positionOf(bob, id)
+		await adaHolds(ada, bob, id)
+		await ada.context().close()
+		await expect(lock(bob, 'Ada')).toHaveCount(0, { timeout: 2_000 })
+		await dragShapeBy(bob, id, { x: 200, y: 0 })
+		await expect
+			.poll(() => positionOf(bob, id), { timeout: 2_000 })
+			.toEqual({ x: before.x + 200, y: before.y })
+		await bob.context().close()
 	})
 })
