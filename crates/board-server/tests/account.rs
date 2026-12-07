@@ -192,3 +192,53 @@ async fn an_owner_deletes_its_account_a_board_owned_alone_is_removed_with_its_ve
         );
     }
 }
+
+/// The id of the `nth` account created (from 0), read in the database.
+fn account_id(config: &Config, nth: i64) -> i64 {
+    count(
+        config,
+        &format!("SELECT id FROM owners ORDER BY id LIMIT 1 OFFSET {nth}"),
+    )
+}
+
+/// The rows naming the account `id`: owners, identities, sessions, owner lists, stored owners.
+fn account_rows(config: &Config, id: i64) -> Vec<(&'static str, i64)> {
+    let id = id.to_string();
+    [
+        ("owners", "id"),
+        ("identities", "owner_id"),
+        ("sessions", "owner_id"),
+        ("document_owners", "owner_id"),
+        ("documents", "owner"),
+    ]
+    .into_iter()
+    .map(|(table, column)| (table, rows(config, table, column, &id)))
+    .collect()
+}
+
+/// No row names the account.
+const NO_ROW: [(&str, i64); 5] = [
+    ("owners", 0),
+    ("identities", 0),
+    ("sessions", 0),
+    ("document_owners", 0),
+    ("documents", 0),
+];
+
+/// An owner deletes its account › The account leaves no row
+#[tokio::test]
+async fn an_owner_deletes_its_account_the_account_leaves_no_row() {
+    let (fake, config, addr) = server(&[A], "").await;
+    let a = Owner::sign_in(addr, &fake, &config, A).await;
+    let second = common::auth::sign_in(addr, &fake, A, "microsoft").await;
+    let id = account_id(&config, 0);
+    assert_eq!(rows(&config, "identities", "owner_id", &id.to_string()), 2);
+    let (socket, _) = a.join("a").await;
+    drop(socket);
+    let answer = delete_account(&a).await;
+    assert_eq!(answer.status, 204);
+    assert_eq!(account_rows(&config, id), NO_ROW.to_vec());
+    let (_socket, first) = common::auth::owner_join(addr, "a", &second, &a.origin).await;
+    assert_eq!(first["t"], "error", "{first}");
+    assert_eq!(first["code"], "sign-in-required", "{first}");
+}
