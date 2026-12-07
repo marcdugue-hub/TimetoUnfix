@@ -937,3 +937,21 @@ async fn a_lent_slide_page_holds_only_what_the_slide_shows_a_shape_moved_out_of_
     assert_eq!(ops_of(&ops, "put", "in"), Vec::<&Value>::new(), "{text}");
     holds_none(&raw, &["1000.0"]);
 }
+
+/// A lent slide page holds only what the slide shows › A shape moved into the slide reaches the
+/// follower
+#[tokio::test]
+async fn a_lent_slide_page_holds_only_what_the_slide_shows_a_shape_moved_into_the_slide_reaches_the_follower()
+ {
+    let (mut w, mut guest) =
+        presenting_f2(vec![f2(), note_at("out", 1000.0, 1000.0)], &["f1", "f2"]).await;
+    let seq = owner_applies(&mut w, vec![put_on(&p2(), note_at("out", 20.0, 20.0))]).await;
+    let raw = raw_frames(&mut guest).await;
+    let (text, ops) = numbered_in(&raw, seq);
+    let puts = ops_of(&ops, "put", "out");
+    assert_eq!(puts.len(), 1, "{text}");
+    assert_eq!(
+        serde_json::from_value::<board_model::Shape>(puts[0]["shape"].clone()).expect("a shape"),
+        note_at("out", 20.0, 20.0)
+    );
+}
