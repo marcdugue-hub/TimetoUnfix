@@ -156,7 +156,10 @@ test.describe("A reader's board is read-only", () => {
 		await page.waitForTimeout(500)
 		expect(await placesOf(page)).toEqual(before)
 		await expect(page.getByText('Reconnecting…')).toHaveCount(0)
-		expect(frames.slice(seen)).toEqual([])
+		// The reader's pointer and the list of participants are presence (change `presence`), shown
+		// to the owner by design; no change of the document reaches it.
+		const presence = /"t":"(peers|cursor)"/
+		expect(frames.slice(seen).filter((f) => !presence.test(f))).toEqual([])
 		await page.context().close()
 		await owner.context().close()
 	})

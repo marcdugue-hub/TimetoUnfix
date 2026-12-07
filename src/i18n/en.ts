@@ -532,6 +532,13 @@ export const en = {
 	'documents.restore': 'Restore',
 	'documents.forever': 'Delete forever',
 	'documents.foreverConfirm': 'Delete this board forever? This cannot be undone.',
+	'presence.list': 'Participants',
+	'presence.you': '{name} (you)',
+	'presence.owner': 'Owner',
+	'presence.guest': 'Guest',
+	'presence.reader': 'Reader',
+	'presence.more': '{n} more participants',
+	'presence.selectedBy': 'Selected by {name}',
 } as const
 
 export type Key = keyof typeof en

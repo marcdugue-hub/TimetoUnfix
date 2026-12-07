@@ -1,6 +1,8 @@
 //! Every limit comes from the configuration file (change `sync-server`, design D8): the reader of
 //! the file, its defaults and its refusals.
 
+mod common;
+
 use board_server::Config;
 
 #[test]
@@ -304,4 +306,24 @@ fn configuration_max_import_bytes_has_a_default_and_is_read() {
         ),
         (20_000, 50, 1_000_000)
     );
+}
+
+/// The presence limits come from the configuration file › The presence limits take their defaults
+#[tokio::test]
+async fn the_presence_limits_come_from_the_configuration_file_the_presence_limits_take_their_defaults()
+ {
+    let empty = Config::parse("").expect("an empty file");
+    assert_eq!(
+        (empty.cursor_interval_ms, empty.selection_hold_seconds),
+        (50, 120)
+    );
+    let set = Config::parse("cursor_interval_ms = 1000\nselection_hold_seconds = 1\n")
+        .expect("both fields");
+    assert_eq!(
+        (set.cursor_interval_ms, set.selection_hold_seconds),
+        (1000, 1)
+    );
+    let addr = common::start(common::config()).await;
+    let (_socket, welcome) = common::welcomed(addr, "a", "").await;
+    assert_eq!(welcome["cursorMs"], 50, "{welcome}");
 }

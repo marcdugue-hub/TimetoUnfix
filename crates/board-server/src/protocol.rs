@@ -21,7 +21,33 @@ pub(crate) fn error_text(code: &str) -> Utf8Bytes {
 #[derive(Deserialize)]
 #[serde(tag = "t", rename_all = "camelCase")]
 pub(crate) enum Incoming {
-    Patch { patch: Patch },
+    Patch {
+        patch: Patch,
+    },
+    /// The pointer of the sender on `page`, or its leave of the board (change `presence`, D1).
+    Cursor {
+        page: Option<String>,
+        #[serde(default)]
+        x: f64,
+        #[serde(default)]
+        y: f64,
+    },
+    /// The whole selection of the sender on `page`, numbered `n` (change `presence`, D1).
+    Select {
+        n: u64,
+        page: String,
+        ids: Vec<String>,
+    },
+}
+
+/// The pointer of `from` relayed to the others (change `presence`, design D1).
+pub(crate) fn cursor(from: &str, page: Option<&str>, x: f64, y: f64) -> Utf8Bytes {
+    match page {
+        Some(page) => json!({ "t": "cursor", "from": from, "page": page, "x": x, "y": y }),
+        None => json!({ "t": "cursor", "from": from, "page": null }),
+    }
+    .to_string()
+    .into()
 }
 
 /// A patch numbered `seq`, sent by `from`, for every participant of the room.
@@ -38,6 +64,7 @@ pub(crate) fn welcome(
     participant: &str,
     p: &Participant,
     seq: u64,
+    cursor_ms: u64,
     document: &Document,
 ) -> Utf8Bytes {
     let mut message = json!({
@@ -47,6 +74,9 @@ pub(crate) fn welcome(
         "role": p.role.name(),
         "seq": seq,
         "document": document,
+        // The presence of the participants (change `presence`, design D1).
+        "color": p.color,
+        "cursorMs": cursor_ms,
     });
     // The title, which the document JSON leaves out (change `documents-page`, design D13).
     if let Some(title) = &document.meta.title {

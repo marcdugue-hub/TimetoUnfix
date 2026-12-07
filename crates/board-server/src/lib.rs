@@ -8,6 +8,7 @@ mod links;
 mod log;
 mod media;
 mod owners;
+mod presence;
 mod protocol;
 mod rights;
 mod room;
@@ -436,8 +437,17 @@ async fn participate(mut socket: WebSocket, name: String, joining: Joining, hub:
         }
     };
     let mut bucket = Bucket::new(hub.config.max_messages_per_second);
+    // The timeout of the holds (change `presence`, design D4), checked every second.
+    let hold = std::time::Duration::from_secs(hub.config.selection_hold_seconds);
+    let mut tick = tokio::time::interval(std::time::Duration::from_secs(1));
     loop {
         tokio::select! {
+            _ = tick.tick() => {
+                let mut room = board.lock().await;
+                if presence::expire(&mut room, std::time::Instant::now(), hold) {
+                    presence::send_peers(&room);
+                }
+            },
             outgoing = queue.recv() => match outgoing {
                 Some(text) => if socket.send(Message::Text(text)).await.is_err() { break },
                 None => break,
@@ -447,6 +457,8 @@ async fn participate(mut socket: WebSocket, name: String, joining: Joining, hub:
                 Some(Ok(Message::Text(text))) => {
                     if bucket.take() {
                         receive(&hub, &name, &board, &id, &text).await;
+                    } else if presence::is_presence(&text) {
+                        // A presence frame beyond the rate is dropped silently (design D2).
                     } else {
                         log::info("refused", serde_json::json!({ "board": name, "code": "rate-limited" }));
                         board.lock().await.refuse(&id, "rate-limited");
@@ -458,6 +470,7 @@ async fn participate(mut socket: WebSocket, name: String, joining: Joining, hub:
     }
     let mut held = board.lock().await;
     held.participants.remove(&id);
+    presence::send_peers(&held);
     log::info(
         "leave",
         serde_json::json!({ "board": name, "participant": id, "participants": held.participants.len() }),
@@ -546,7 +559,10 @@ async fn join(
             .await
             .map_err(|_| "unavailable")?
             .map_err(|_| "unavailable")?;
-        let mut room = Room::default();
+        let mut room = Room {
+            cursor_ms: hub.config.cursor_interval_ms,
+            ..Room::default()
+        };
         if let Some(stored) = loaded {
             room.doc = stored.doc;
             room.seq = stored.seq;
@@ -580,6 +596,7 @@ async fn join(
         }
         return Err("no-shared-page");
     }
+    let color = presence::color(&held);
     held.joined += 1;
     held.generation += 1;
     let id = format!("p{}", held.joined);
@@ -604,12 +621,20 @@ async fn join(
             account: account.map(|a| a.name),
             link,
             name: guest_name,
+            color,
+            page: None,
+            last_cursor: None,
+            held: Default::default(),
+            select_n: 0,
+            last_seen: std::time::Instant::now(),
         },
     );
     // The welcome is the first message of the queue: any patch numbered later comes after.
     if let Some(welcome) = held.welcome(&id) {
         let _ = held.participants[&id].queue.try_send(welcome);
     }
+    // The list of participants follows each welcome, and reaches the others (change `presence`).
+    presence::send_peers(&held);
     let count = held.participants.len();
     drop(held);
     log::info(
@@ -645,15 +670,34 @@ async fn receive(hub: &Arc<Hub>, name: &str, shared: &Arc<Mutex<Room>>, from: &s
     } else {
         match serde_json::from_str::<Incoming>(text) {
             Ok(Incoming::Patch { patch }) => Ok(patch),
+            // Presence (change `presence`, design D4): relayed, never numbered, stored nor logged.
+            Ok(presence) => {
+                let interval = std::time::Duration::from_millis(config.cursor_interval_ms);
+                let mut room = room.lock().await;
+                presence::receive(
+                    &mut room,
+                    from,
+                    presence,
+                    std::time::Instant::now(),
+                    interval,
+                    config.max_shapes_per_document,
+                );
+                return;
+            }
             Err(_) => Err("bad-message"),
         }
     };
     let mut room = room.lock().await;
+    presence::seen(&mut room, from, std::time::Instant::now());
     let checked = parsed.and_then(|patch| {
         let role = room.participants.get(from).map(|p| &p.role);
         let Some(role) = role.filter(|role| rights::allowed(role, &room.doc, &patch)) else {
             return Err("forbidden");
         };
+        // An element another participant holds is not changed (change `presence`, design D4).
+        if presence::touches_held(&room, from, &patch) {
+            return Err("held");
+        }
         // A guest's slides become the full sequence (change `guest-links`, design D5).
         let patch = rights::rewritten(role, &room.doc, &patch);
         validate::validate(&room.doc, &patch, config.max_shapes_per_document).map(|()| patch)
@@ -662,6 +706,7 @@ async fn receive(hub: &Arc<Hub>, name: &str, shared: &Arc<Mutex<Room>>, from: &s
         Ok(patch) => {
             let seq = room.accept(&patch);
             room.broadcast(from, seq, &patch);
+            presence::release_deleted(&mut room, from, &patch);
             // A link left without any of its pages closes its participants (design D4).
             room.close_unshared();
             changed(hub, name, shared, &mut room);

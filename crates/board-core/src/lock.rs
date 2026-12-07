@@ -60,6 +60,9 @@ impl Editor {
             Op::Reorder { id, .. } => self.doc.find(id).is_some_and(|s| s.locked),
             _ => false,
         });
+        // A step that touches an element another participant holds is taken back whole (change
+        // `presence`, design D5).
+        let structural = structural || super::held::touches(&entry, &self.held_by_others);
         let regrouped = entry.ops.iter().any(|op| matches!(op, Op::Groups { .. }));
         let touched = entry.ops.iter().any(changes_locked);
         if structural || (touched && regrouped) {

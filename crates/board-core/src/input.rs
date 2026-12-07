@@ -682,4 +682,13 @@ pub enum Input {
     /// `online-client`, design D4). Session state, never a record.
     #[serde(rename_all = "camelCase")]
     SetReadOnly { on: bool, t: f64 },
+    /// The elements another participant of an online board holds by its selection (change
+    /// `presence`, design D5): they are neither selectable nor changeable here. Session state,
+    /// never a record; an empty list releases them all.
+    #[serde(rename_all = "camelCase")]
+    SetHeld { ids: Vec<ShapeId>, t: f64 },
+    /// Drops the selection, with no step (change `presence`, design D10): the page of an online
+    /// board whose hold the server ended. Session state, never a record.
+    #[serde(rename_all = "camelCase")]
+    ClearSelection { t: f64 },
 }

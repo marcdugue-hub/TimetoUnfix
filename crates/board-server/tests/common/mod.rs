@@ -83,7 +83,24 @@ pub async fn joined_with(addr: SocketAddr, board: &str, query: &str) -> Socket {
     welcomed(addr, board, query).await.0
 }
 
+/// True when `message` is a presence message (`peers` or `cursor`, change `presence`), which the
+/// tests written before presence skip, as an old page ignores them.
+pub fn is_presence(message: &Value) -> bool {
+    message["t"] == "peers" || message["t"] == "cursor"
+}
+
+/// The next text message that is not a presence message.
 pub async fn recv(socket: &mut Socket) -> Value {
+    loop {
+        let message = recv_any(socket).await;
+        if !is_presence(&message) {
+            return message;
+        }
+    }
+}
+
+/// The next text message, whatever its type (change `presence`).
+pub async fn recv_any(socket: &mut Socket) -> Value {
     loop {
         let message = tokio::time::timeout(WAIT, socket.next())
             .await
@@ -96,6 +113,71 @@ pub async fn recv(socket: &mut Socket) -> Value {
     }
 }
 
+/// The next message of type `t`, skipping the others (change `presence`).
+pub async fn next_of(socket: &mut Socket, t: &str) -> Value {
+    loop {
+        let message = recv_any(socket).await;
+        if message["t"] == t {
+            return message;
+        }
+    }
+}
+
+/// Every message of type `t` that arrives on `socket` until it stays silent for a while (change
+/// `presence`); the messages of other types are read and dropped.
+pub async fn frames_of(socket: &mut Socket, t: &str) -> Vec<Value> {
+    let mut found = Vec::new();
+    while let Ok(Some(Ok(message))) = tokio::time::timeout(SILENCE, socket.next()).await {
+        if let Message::Text(text) = message {
+            let value: Value = serde_json::from_str(&text).expect("a JSON message");
+            if value["t"] == t {
+                found.push(value);
+            }
+        }
+    }
+    found
+}
+
+/// Every text message that arrives on `socket` until it stays silent for a while.
+pub async fn frames_of_any(socket: &mut Socket) -> Vec<Value> {
+    let mut found = Vec::new();
+    while let Ok(Some(Ok(message))) = tokio::time::timeout(SILENCE, socket.next()).await {
+        if let Message::Text(text) = message {
+            found.push(serde_json::from_str(&text).expect("a JSON message"));
+        }
+    }
+    found
+}
+
+/// Sends the position `x`, `y` of the pointer on `page`, or its leave when `page` is `None`
+/// (change `presence`, design D1).
+pub async fn send_cursor(socket: &mut Socket, page: Option<&str>, x: f64, y: f64) {
+    let message = match page {
+        Some(page) => json!({ "t": "cursor", "page": page, "x": x, "y": y }),
+        None => json!({ "t": "cursor", "page": null }),
+    };
+    send(socket, message).await;
+}
+
+/// Sends the whole selection `ids` of `page`, numbered `n` (change `presence`, design D1).
+pub async fn send_select(socket: &mut Socket, n: u64, page: &str, ids: &[&str]) {
+    send(
+        socket,
+        json!({ "t": "select", "n": n, "page": page, "ids": ids }),
+    )
+    .await;
+}
+
+/// The held elements of `participant` in the last of the `peers` messages `lists` (none when
+/// there is no list or no entry of it).
+pub fn held_in(lists: &[Value], participant: &Value) -> Value {
+    lists
+        .last()
+        .and_then(|list| list["peers"].as_array())
+        .and_then(|peers| peers.iter().find(|p| &p["participant"] == participant))
+        .map_or(json!([]), |entry| entry["held"].clone())
+}
+
 pub async fn send(socket: &mut Socket, value: Value) {
     socket
         .send(Message::text(value.to_string()))
@@ -105,7 +187,15 @@ pub async fn send(socket: &mut Socket, value: Value) {
 
 /// True when nothing arrives on `socket` for a while.
 pub async fn silent(socket: &mut Socket) -> bool {
-    tokio::time::timeout(SILENCE, socket.next()).await.is_err()
+    // Presence messages do not count (change `presence`).
+    loop {
+        match tokio::time::timeout(SILENCE, socket.next()).await {
+            Err(_) => return true,
+            Ok(Some(Ok(Message::Text(text))))
+                if serde_json::from_str::<Value>(&text).is_ok_and(|m| is_presence(&m)) => {}
+            Ok(_) => return false,
+        }
+    }
 }
 
 pub fn first_page() -> PageId {

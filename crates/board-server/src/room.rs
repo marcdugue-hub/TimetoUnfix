@@ -29,6 +29,8 @@ pub(crate) struct Room {
     pub(crate) dirty: bool,
     /// Bumped by every join: an idle unload scheduled before a join does not happen (design D3).
     pub(crate) generation: u64,
+    /// The interval of the pointer positions given in the welcome (change `presence`, D1, D2).
+    pub(crate) cursor_ms: u64,
 }
 
 /// One participant of a room: its queue, and what its welcome repeats (design D7).
@@ -48,9 +50,27 @@ pub(crate) struct Participant {
     pub(crate) link: Option<String>,
     /// The name of a guest of a link, held in memory only, never stored nor logged (design D3).
     pub(crate) name: Option<String>,
+    /// The index of the participant's colour, 0 to 7 (change `presence`, design D3).
+    pub(crate) color: u8,
+    /// The page of the participant's last pointer position (change `presence`, design D4).
+    pub(crate) page: Option<String>,
+    /// When the last pointer position of the participant was relayed (design D2).
+    pub(crate) last_cursor: Option<std::time::Instant>,
+    /// The elements the participant holds by its selection (change `presence`, design D4).
+    pub(crate) held: BTreeSet<String>,
+    /// The number of the last `select` taken from the participant (design D4).
+    pub(crate) select_n: u64,
+    /// When the participant's last message came (design D4: the timeout of its holds).
+    pub(crate) last_seen: std::time::Instant,
 }
 
 impl Participant {
+    /// True when this participant sees the page `page` (change `presence`, design D4).
+    pub(crate) fn sees(&self, page: &str) -> bool {
+        self.view()
+            .is_none_or(|shared| shared.iter().any(|p| p == page))
+    }
+
     /// The pages this participant sees (change `guest-links`, design D4): the shared pages of a
     /// participant of a link; `None` (every page) for an owner and for a role of a trusted address.
     pub(crate) fn view(&self) -> Option<&[String]> {
@@ -88,6 +108,7 @@ impl Room {
             id,
             p,
             self.seq,
+            self.cursor_ms,
             &crate::view::view_document(&self.doc, p.view()),
         ))
     }
@@ -101,6 +122,7 @@ impl Room {
         let _ = p.queue.try_send(protocol::error_text(code));
         if let Some(welcome) = self.welcome(id) {
             let _ = p.queue.try_send(welcome);
+            let _ = p.queue.try_send(crate::presence::peers_for(self, id));
         }
     }
 
@@ -125,10 +147,13 @@ impl Room {
             .filter(|(_, p)| self.sees_nothing(p.view()))
             .map(|(id, _)| id.clone())
             .collect();
-        for id in gone {
-            if let Some(p) = self.participants.remove(&id) {
+        for id in &gone {
+            if let Some(p) = self.participants.remove(id) {
                 let _ = p.queue.try_send(protocol::error_text("no-shared-page"));
             }
+        }
+        if !gone.is_empty() {
+            crate::presence::send_peers(self);
         }
     }
 
@@ -144,6 +169,14 @@ impl Room {
                 Role::Guest(shared) | Role::Reader(shared) => *shared = Some(pages.to_vec()),
                 Role::Owner => continue,
             }
+            // Its holds on a page it no longer sees are released (change `presence`, design D4).
+            if p.page
+                .as_deref()
+                .is_some_and(|page| !pages.iter().any(|s| s == page))
+            {
+                p.held.clear();
+                p.page = None;
+            }
             ids.push(id.clone());
         }
         self.close_unshared();
@@ -152,6 +185,7 @@ impl Room {
                 let _ = p.queue.try_send(welcome);
             }
         }
+        crate::presence::send_peers(self);
     }
 
     /// Closes every participant of the link `kind` (change `guest-links`, design D6): the error
@@ -163,10 +197,13 @@ impl Room {
             .filter(|(_, p)| p.link.as_deref() == Some(kind))
             .map(|(id, _)| id.clone())
             .collect();
-        for id in gone {
-            if let Some(p) = self.participants.remove(&id) {
+        for id in &gone {
+            if let Some(p) = self.participants.remove(id) {
                 let _ = p.queue.try_send(protocol::error_text("link-revoked"));
             }
+        }
+        if !gone.is_empty() {
+            crate::presence::send_peers(self);
         }
     }
 
@@ -192,10 +229,13 @@ impl Room {
             .filter(|(_, p)| p.owner == Some(owner))
             .map(|(id, _)| id.clone())
             .collect();
-        for id in gone {
-            if let Some(p) = self.participants.remove(&id) {
+        for id in &gone {
+            if let Some(p) = self.participants.remove(id) {
                 let _ = p.queue.try_send(protocol::error_text("not-owner"));
             }
+        }
+        if !gone.is_empty() {
+            crate::presence::send_peers(self);
         }
     }
 

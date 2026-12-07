@@ -20,7 +20,7 @@ impl Editor {
             return;
         }
         let ops = self.document_color_ops(&colors);
-        self.history.record(Entry { ops });
+        self.record_unless_held(Entry { ops });
     }
 
     /// Writes the slots of the document colours and returns the operations of the change (none
