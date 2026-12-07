@@ -341,3 +341,42 @@ async fn the_slides_of_a_presentation_do_not_share_their_pages_the_server_lends_
     assert!(last.get("slide").is_none(), "{last}");
     assert_eq!(w.stored_pages("guest").await, vec!["p1"]);
 }
+
+/// The slides of a presentation do not share their pages › A guest cannot write on a lent slide
+/// page
+#[tokio::test]
+async fn the_slides_of_a_presentation_do_not_share_their_pages_a_guest_cannot_write_on_a_lent_slide_page()
+ {
+    let mut w = workshop(|_| {}).await;
+    let (mut guest, _) = w.guest("Bob", &["p1"]).await;
+    send_present(&mut w.socket, Some("f2")).await;
+    let started = frames_of_any(&mut guest).await;
+    assert!(
+        started.iter().any(|m| welcome_holds(m, "p2")),
+        "{started:?}"
+    );
+    frames_of_any(&mut w.socket).await;
+    send_patch(
+        &mut guest,
+        vec![put_on(&board_model::PageId::new("p2"), post_it("s2", 50.0))],
+    )
+    .await;
+    let error = next_of(&mut guest, "error").await;
+    assert_eq!(error["code"], "forbidden", "{error}");
+    assert_eq!(frames_of(&mut w.socket, "patch").await, Vec::<Value>::new());
+}
+
+/// The slides of a presentation do not share their pages › A goto during a presentation shares
+/// nothing
+#[tokio::test]
+async fn the_slides_of_a_presentation_do_not_share_their_pages_a_goto_during_a_presentation_shares_nothing()
+ {
+    let mut w = workshop(|_| {}).await;
+    let (mut guest, _) = w.guest("Bob", &["p1"]).await;
+    send_lead(&mut w.socket, true).await;
+    send_present(&mut w.socket, Some("f2")).await;
+    frames_of_any(&mut guest).await;
+    send_goto(&mut w.socket, "p2").await;
+    assert_eq!(frames_of(&mut guest, "goto").await, Vec::<Value>::new());
+    assert_eq!(w.stored_pages("guest").await, vec!["p1"]);
+}
