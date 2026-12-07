@@ -1445,3 +1445,86 @@ describe('Versions are named in both languages', () => {
 		expect(keys.sort()).toEqual(Object.keys(WORDS).sort())
 	})
 })
+
+describe('The privacy page is written in both languages', () => {
+	/** The keys of the privacy page and its link (change `account-deletion-privacy`). */
+	const KEYS = [
+		'privacy.link',
+		'privacy.title',
+		'privacy.stored',
+		'privacy.storedOwner',
+		'privacy.storedBoards',
+		'privacy.storedGuest',
+		'privacy.storedLogs',
+		'privacy.where',
+		'privacy.whereText',
+		'privacy.whereUnknown',
+		'privacy.howLong',
+		'privacy.howLongText',
+		'privacy.day',
+		'privacy.days',
+		'privacy.backups',
+		'privacy.backupsText',
+		'privacy.cookies',
+		'privacy.cookiesText',
+		'privacy.deleting',
+		'privacy.deletingOwner',
+		'privacy.deletingGuest',
+		'privacy.contact',
+		'privacy.noContact',
+	]
+
+	it('The privacy words are in both dictionaries', () => {
+		for (const language of ['en', 'fr'] as const) {
+			const dictionary = dictionaries[language] as Record<string, string>
+			for (const key of KEYS) {
+				expect(dictionary[key]?.trim() ?? '', `${language} ${key}`).not.toBe('')
+			}
+			const keys = Object.keys(dictionary).filter((k) => k.startsWith('privacy.'))
+			expect(keys.sort(), language).toEqual([...KEYS].sort())
+		}
+		const en = dictionaries.en as Record<string, string>
+		const fr = dictionaries.fr as Record<string, string>
+		expect([en['privacy.title'], fr['privacy.title']]).toEqual(['Privacy', 'Confidentialité'])
+		expect([en['privacy.noContact'], fr['privacy.noContact']]).toEqual([
+			'This server states no contact.',
+			"Ce serveur n'indique aucun contact.",
+		])
+	})
+})
+
+describe('The account deletion is written in both languages', () => {
+	/** The words of the Account section, its dialog and the message after it, English then French. */
+	const WORDS: Record<string, [string, string]> = {
+		'account.section': ['Account', 'Compte'],
+		'account.delete': ['Delete my account', 'Supprimer mon compte'],
+		'account.deleteTitle': ['Delete your account?', 'Supprimer votre compte ?'],
+		'account.deleteText': [
+			'Your account and every board you own alone, with its versions and images, will be deleted for good. Boards you share with other owners stay with them. This cannot be undone.',
+			"Votre compte et chaque tableau dont vous êtes le seul propriétaire, avec ses versions et ses images, seront supprimés définitivement. Les tableaux que vous partagez avec d'autres propriétaires leur restent. Cette action est irréversible.",
+		],
+		'account.deleteCancel': ['Cancel', 'Annuler'],
+		'account.deleteConfirm': ['Delete my account', 'Supprimer mon compte'],
+		'account.deleteFailed': [
+			'Your account could not be deleted. Try again.',
+			"Votre compte n'a pas pu être supprimé. Réessayez.",
+		],
+		'auth.accountDeleted': ['Your account has been deleted.', 'Votre compte a été supprimé.'],
+	}
+
+	it('The account deletion words are in both dictionaries', () => {
+		const en = dictionaries.en as Record<string, string>
+		const fr = dictionaries.fr as Record<string, string>
+		for (const [key, [english, french]] of Object.entries(WORDS)) {
+			expect(en[key], key).toBe(english)
+			expect(fr[key], key).toBe(french)
+		}
+		// The account menu of a board already holds `account.*` keys: compare the deletion's only.
+		const keys = Object.keys(en).filter((k) => /^account\.delete/.test(k))
+		expect(keys.sort()).toEqual(
+			Object.keys(WORDS)
+				.filter((k) => /^account\.delete/.test(k))
+				.sort(),
+		)
+	})
+})

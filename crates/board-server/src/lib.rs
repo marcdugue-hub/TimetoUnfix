@@ -2,6 +2,7 @@
 //! collab-spike: one room per open board, operations numbered, applied last writer wins per shape
 //! and rebroadcast to every participant of the board.
 
+mod account;
 mod config;
 mod documents;
 mod facilitation;
@@ -10,6 +11,7 @@ mod log;
 mod media;
 mod owners;
 mod presence;
+mod privacy;
 mod protocol;
 mod rights;
 mod room;
@@ -163,7 +165,9 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
             "/board/{name}/versions/{id}/restore",
             axum::routing::post(versions::restore),
         )
+        .route("/privacy/facts", get(privacy::facts))
         .route("/auth/session", get(session::info))
+        .route("/auth/account", axum::routing::delete(account::delete))
         .route("/auth/name", axum::routing::post(session::rename))
         .route("/auth/sign-out", axum::routing::post(session::sign_out))
         .with_state(Arc::clone(&hub));
@@ -249,7 +253,9 @@ fn changed(hub: &Arc<Hub>, name: &str, shared: &Arc<Mutex<Room>>, room: &mut Roo
 async fn write(hub: &Hub, name: &str, room: &Mutex<Room>) {
     let stored = {
         let mut room = room.lock().await;
-        if !room.dirty {
+        // A board removed with its owner's account is never written back (change
+        // `account-deletion-privacy`, design D3).
+        if !room.dirty || room.removed {
             return;
         }
         room.snapshot()

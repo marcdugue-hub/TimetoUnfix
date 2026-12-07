@@ -150,6 +150,8 @@ pub(crate) async fn upload(
                 json!({ "id": media.id, "mime": media.mime, "size": size }),
             )
         }
+        // The board was removed for good meanwhile, as a board deleted forever is gone.
+        Ok(Ok((_, Err("removed")))) => refused(StatusCode::GONE, "removed"),
         Ok(Ok((_, Err(code)))) => {
             log::warn("upload-refused", json!({ "board": name, "code": code }));
             refused(StatusCode::INSUFFICIENT_STORAGE, code)

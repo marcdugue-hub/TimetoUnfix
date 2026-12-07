@@ -80,6 +80,11 @@ pub struct Config {
     pub max_versions_per_document: usize,
     /// Requests to the version routes one owner account may make per minute (design D7).
     pub max_version_requests_per_minute: u32,
+    /// The contact of the data controller shown on the privacy page, as written (change
+    /// `account-deletion-privacy`, design D1); left out, the page says the server states none.
+    pub privacy_contact: Option<String>,
+    /// The country of the server, an ISO 3166-1 alpha-2 code stored in uppercase (design D1).
+    pub privacy_country: Option<String>,
 }
 
 fn default_cursor_interval_ms() -> u64 {
@@ -127,6 +132,8 @@ impl Default for Config {
             version_retention_seconds: 604_800,
             max_versions_per_document: 20,
             max_version_requests_per_minute: 30,
+            privacy_contact: None,
+            privacy_country: None,
         }
     }
 }
@@ -200,8 +207,16 @@ impl Providers {
 impl Config {
     /// Reads a configuration file (TOML).
     pub fn parse(text: &str) -> Result<Config, String> {
-        let config: Config = toml::from_str(text).map_err(|e| e.to_string())?;
+        let mut config: Config = toml::from_str(text).map_err(|e| e.to_string())?;
         config.check()?;
+        // The privacy fields (change `account-deletion-privacy`, design D1).
+        config.privacy_contact = config.privacy_contact.map(|c| c.trim().to_owned());
+        if let Some(country) = &config.privacy_country {
+            if country.len() != 2 || !country.bytes().all(|b| b.is_ascii_alphabetic()) {
+                return Err("privacy_country: two letters, ISO 3166-1".to_owned());
+            }
+            config.privacy_country = Some(country.to_ascii_uppercase());
+        }
         Ok(config)
     }
 

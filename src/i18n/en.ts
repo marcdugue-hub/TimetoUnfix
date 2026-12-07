@@ -552,6 +552,44 @@ export const en = {
 	'versions.readFailed': 'The versions could not be read.',
 	'versions.rateLimited': 'Too many requests. Try again in a minute.',
 	'versions.close': 'Close',
+	'privacy.link': 'Privacy',
+	'privacy.title': 'Privacy',
+	'privacy.stored': 'What is stored',
+	'privacy.storedOwner':
+		"For an owner: the sign-in provider and the provider's id of the account, a salted hash of its e-mail address (salted with a secret of the server, never the address itself), and its display name.",
+	'privacy.storedBoards': 'The boards of the owners, with their images and versions.',
+	'privacy.storedGuest':
+		"The name a guest types is kept in the guest's browser and shown to the participants of the board while the guest is there; the server neither stores nor logs it.",
+	'privacy.storedLogs': "The server's log lines hold no e-mail address and no name.",
+	'privacy.where': 'Where',
+	'privacy.whereText': 'On a rented virtual private server in {country}.',
+	'privacy.whereUnknown': 'On a rented virtual private server; this server states no country.',
+	'privacy.howLong': 'How long',
+	'privacy.howLongText':
+		'A deleted board stays in the trash for {trash}, a version is kept for {versions}, and an image no board nor version names any more is removed after {images}.',
+	'privacy.day': '1 day',
+	'privacy.days': '{n} days',
+	'privacy.backups': 'Backups',
+	'privacy.backupsText':
+		'The server keeps no backup: owners export their important boards with Download.',
+	'privacy.cookies': 'Cookies',
+	'privacy.cookiesText':
+		'No tracking or advertising cookie. A signed-in owner gets one session cookie, and a sign-in in progress one short cookie, both needed to sign in.',
+	'privacy.deleting': 'Deleting your data',
+	'privacy.deletingOwner':
+		'An owner deletes its account and the boards it owns alone with Delete my account on the documents page.',
+	'privacy.deletingGuest': 'A guest clears its name by clearing the site data of its browser.',
+	'privacy.contact': 'Contact',
+	'privacy.noContact': 'This server states no contact.',
+	'account.section': 'Account',
+	'account.delete': 'Delete my account',
+	'account.deleteTitle': 'Delete your account?',
+	'account.deleteText':
+		'Your account and every board you own alone, with its versions and images, will be deleted for good. Boards you share with other owners stay with them. This cannot be undone.',
+	'account.deleteCancel': 'Cancel',
+	'account.deleteConfirm': 'Delete my account',
+	'account.deleteFailed': 'Your account could not be deleted. Try again.',
+	'auth.accountDeleted': 'Your account has been deleted.',
 } as const
 
 export type Key = keyof typeof en

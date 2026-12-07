@@ -181,6 +181,17 @@ impl Store {
             )
             .map_err(failed)?;
         }
+        // Schema version 7 (change `account-deletion-privacy`, design D3): the names of the boards
+        // removed for good, so that a write taken before a removal never stores them again.
+        if version < 7 {
+            conn.execute_batch(
+                "BEGIN;
+                 CREATE TABLE IF NOT EXISTS removed_boards (name TEXT PRIMARY KEY);
+                 PRAGMA user_version=7;
+                 COMMIT;",
+            )
+            .map_err(failed)?;
+        }
         let salt: Vec<u8> = conn
             .query_row(
                 "SELECT value FROM meta WHERE key = 'email_salt'",
@@ -754,6 +765,11 @@ impl Store {
         let title = stored.doc.meta.title.clone().unwrap_or_default();
         let mut conn = self.conn.lock().map_err(failed)?;
         let conn = conn.transaction().map_err(failed)?;
+        // A board removed for good is never stored again by a write taken before its removal
+        // (change `account-deletion-privacy`, design D3).
+        if removed(&conn, name)? {
+            return Ok(());
+        }
         // The state it replaces becomes a daily version (change `document-versions`, design D1):
         // the stored zstd frame copied as is, never decoded.
         let replaced: Option<(i64, Vec<u8>, i64)> = conn
@@ -1345,6 +1361,11 @@ impl Store {
         if trashed == 0 {
             return Ok(());
         }
+        tx.execute(
+            "INSERT OR IGNORE INTO removed_boards (name) VALUES (?1)",
+            params![document],
+        )
+        .map_err(failed)?;
         for table in [
             "DELETE FROM document_owners WHERE document = ?1",
             "DELETE FROM links WHERE document = ?1",
@@ -1423,6 +1444,11 @@ impl Store {
     ) -> std::io::Result<Result<Put, &'static str>> {
         let mut conn = self.conn.lock().map_err(failed)?;
         let tx = conn.transaction().map_err(failed)?;
+        // A board removed for good after the upload was authorised takes no image (change
+        // `account-deletion-privacy`, design D3).
+        if removed(&tx, document)? {
+            return Ok(Err("removed"));
+        }
         // The account of a document is its creator, first of its owner list (change `owner-auth`,
         // design D5), else its stored owner; `''` is the admin's.
         let owner: String = tx
@@ -1654,6 +1680,16 @@ pub(crate) fn named_assets(doc: &Document) -> BTreeSet<String> {
         .collect()
 }
 
+/// True when board `name` was removed for good (change `account-deletion-privacy`, design D3).
+fn removed(conn: &rusqlite::Connection, name: &str) -> std::io::Result<bool> {
+    conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM removed_boards WHERE name = ?1)",
+        params![name],
+        |row| row.get(0),
+    )
+    .map_err(failed)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1683,5 +1719,222 @@ mod tests {
             "a is still stored"
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn removed_store(label: &str) -> (std::path::PathBuf, Store) {
+        let dir = std::env::temp_dir().join(format!(
+            "ttufx-store-{label}-{}-{}",
+            std::process::id(),
+            now_millis()
+        ));
+        std::fs::create_dir_all(&dir).expect("a data directory");
+        let store = Store::open(&dir).expect("a store");
+        assert!(
+            store
+                .create_board("a", 1, &Document::default(), &[])
+                .expect("a created")
+        );
+        store.trash("a").expect("a in the trash");
+        store.remove_board("a").expect("a removed");
+        (dir, store)
+    }
+
+    /// An owner deletes its account › A board owned alone is removed with its versions and links
+    ///
+    /// A snapshot taken before the removal and written after it (the room's write runs outside
+    /// the room's lock) never stores the board again.
+    #[test]
+    fn an_owner_deletes_its_account_a_board_owned_alone_is_removed_with_its_versions_and_links_a_late_snapshot_stores_nothing()
+     {
+        let (dir, store) = removed_store("late-snapshot");
+        let late = Stored {
+            seq: 3,
+            seeds: Vec::new(),
+            doc: Document::default(),
+        };
+        store.save("a", &late).expect("the late write");
+        assert!(
+            store.load("a").expect("a load").is_none(),
+            "a is stored again"
+        );
+        let conn = store.conn.lock().expect("the connection");
+        let owners: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM document_owners WHERE document = 'a'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("the owner list");
+        assert_eq!(owners, 0, "a has an owner list again");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// An owner deletes its account › The images of the removed boards are collected
+    ///
+    /// An upload checked before the removal and stored after it links nothing to the board.
+    #[test]
+    fn an_owner_deletes_its_account_the_images_of_the_removed_boards_are_collected_a_late_upload_stores_nothing()
+     {
+        let (dir, store) = removed_store("late-upload");
+        let media = Media {
+            id: "0".repeat(64),
+            mime: "image/png",
+            bytes: vec![1, 2, 3],
+        };
+        let _ = store
+            .put_media("a", &media, |_, _| u64::MAX, |_| true)
+            .expect("the late upload");
+        let conn = store.conn.lock().expect("the connection");
+        let linked: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM document_media WHERE document = 'a'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("the image links");
+        assert_eq!(linked, 0, "an image is linked to the removed board");
+        let held: i64 = conn
+            .query_row("SELECT COUNT(*) FROM media", [], |row| row.get(0))
+            .expect("the images");
+        assert_eq!(held, 0, "the image is stored");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+/// The boards of an account (change `account-deletion-privacy`, design D3): those whose list
+/// holds only it, and those whose list holds another account too.
+#[derive(Debug, Default)]
+pub(crate) struct AccountBoards {
+    pub(crate) alone: Vec<String>,
+    pub(crate) shared: Vec<String>,
+}
+
+impl Store {
+    /// Ends every session of `owner` (change `account-deletion-privacy`, design D3, step 1).
+    pub(crate) fn end_sessions(&self, owner: i64) -> std::io::Result<()> {
+        let conn = self.conn.lock().map_err(failed)?;
+        conn.execute("DELETE FROM sessions WHERE owner_id = ?1", params![owner])
+            .map_err(failed)?;
+        Ok(())
+    }
+
+    /// The boards whose owner list holds `owner`, in one read (design D3, step 2): owned alone or
+    /// shared with another account; for the admin entry's account (`admin`, its address hash)
+    /// also the boards stored before owner accounts, owned alone.
+    pub(crate) fn account_boards(
+        &self,
+        owner: i64,
+        admin: Option<&[u8]>,
+    ) -> std::io::Result<AccountBoards> {
+        let conn = self.conn.lock().map_err(failed)?;
+        let admin_id: Option<i64> = match admin {
+            Some(hash) => conn
+                .query_row(
+                    "SELECT id FROM owners WHERE email_hash = ?1",
+                    params![hash],
+                    |row| row.get(0),
+                )
+                .optional()
+                .map_err(failed)?,
+            None => None,
+        };
+        let mut statement = conn
+            .prepare(
+                "SELECT d.document, (SELECT COUNT(*) FROM document_owners o
+                                     WHERE o.document = d.document)
+                 FROM document_owners d WHERE d.owner_id = ?1 ORDER BY d.document",
+            )
+            .map_err(failed)?;
+        let listed: Vec<(String, i64)> = statement
+            .query_map(params![owner], |row| Ok((row.get(0)?, row.get(1)?)))
+            .map_err(failed)?
+            .collect::<Result<_, _>>()
+            .map_err(failed)?;
+        let mut boards = AccountBoards::default();
+        if admin_id == Some(owner) {
+            let mut statement = conn
+                .prepare(
+                    "SELECT d.name FROM documents d WHERE d.owner = '' AND NOT EXISTS (
+                       SELECT 1 FROM document_owners o WHERE o.document = d.name)
+                     ORDER BY d.name",
+                )
+                .map_err(failed)?;
+            let old: Vec<String> = statement
+                .query_map([], |row| row.get(0))
+                .map_err(failed)?
+                .collect::<Result<_, _>>()
+                .map_err(failed)?;
+            boards.alone.extend(old);
+        }
+        for (name, owners) in listed {
+            if owners == 1 {
+                boards.alone.push(name);
+            } else {
+                boards.shared.push(name);
+            }
+        }
+        Ok(boards)
+    }
+
+    /// Forgets the account `owner` in one transaction (design D3, step 3): its rows of the owner
+    /// lists, its identities, its sessions left and its owner row.
+    pub(crate) fn forget_owner(&self, owner: i64) -> std::io::Result<()> {
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        // The boards it created and still owns with others, and those it created and left
+        // (design D6).
+        let led: Vec<String> = {
+            let mut statement = tx
+                .prepare(
+                    "SELECT d.document FROM document_owners d WHERE d.owner_id = ?1 AND d.rank = 0
+                     AND EXISTS (SELECT 1 FROM document_owners o
+                                 WHERE o.document = d.document AND o.owner_id <> ?1)
+                     UNION
+                     SELECT name FROM documents WHERE owner = ?2",
+                )
+                .map_err(failed)?;
+            statement
+                .query_map(params![owner, owner.to_string()], |row| row.get(0))
+                .map_err(failed)?
+                .collect::<Result<_, _>>()
+                .map_err(failed)?
+        };
+        tx.execute(
+            "DELETE FROM document_owners WHERE owner_id = ?1",
+            params![owner],
+        )
+        .map_err(failed)?;
+        // The remaining owner of the lowest rank becomes the first owner, and the account its
+        // images count against.
+        for document in &led {
+            tx.execute(
+                "UPDATE document_owners SET rank = 0 WHERE document = ?1 AND owner_id = (
+                   SELECT owner_id FROM document_owners WHERE document = ?1
+                   ORDER BY rank LIMIT 1)
+                 AND NOT EXISTS (SELECT 1 FROM document_owners
+                                 WHERE document = ?1 AND rank = 0)",
+                params![document],
+            )
+            .map_err(failed)?;
+            tx.execute(
+                "UPDATE documents SET owner = (
+                   SELECT CAST(owner_id AS TEXT) FROM document_owners
+                   WHERE document = ?1 AND rank = 0)
+                 WHERE name = ?1 AND owner = ?2 AND EXISTS (
+                   SELECT 1 FROM document_owners WHERE document = ?1 AND rank = 0)",
+                params![document, owner.to_string()],
+            )
+            .map_err(failed)?;
+        }
+        for statement in [
+            "DELETE FROM identities WHERE owner_id = ?1",
+            "DELETE FROM sessions WHERE owner_id = ?1",
+            "DELETE FROM owners WHERE id = ?1",
+        ] {
+            tx.execute(statement, params![owner]).map_err(failed)?;
+        }
+        tx.commit().map_err(failed)
     }
 }

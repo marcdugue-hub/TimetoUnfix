@@ -155,7 +155,7 @@ pub(crate) async fn with_csrf(hub: &Hub, headers: &HeaderMap) -> Option<(String,
 
 /// The session of a state-changing request (design D4): a stored session, its CSRF token in
 /// `X-CSRF-Token`, and the server's origin; else `None`.
-async fn checked(hub: &Hub, headers: &HeaderMap) -> Option<(String, Session)> {
+pub(crate) async fn checked(hub: &Hub, headers: &HeaderMap) -> Option<(String, Session)> {
     with_csrf(hub, headers)
         .await
         .filter(|_| same_origin(hub, headers))

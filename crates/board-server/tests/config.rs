@@ -360,3 +360,38 @@ fn every_limit_comes_from_the_configuration_file_the_version_fields_are_read() {
         assert!(text.contains(field), "{field} missing in {text}");
     }
 }
+
+/// The server gives the facts of the privacy page from its configuration › The privacy fields
+/// take their defaults
+#[test]
+fn the_server_gives_the_facts_of_the_privacy_page_from_its_configuration_the_privacy_fields_take_their_defaults()
+ {
+    let text = format!("{:?}", Config::parse("").expect("an empty file"));
+    for field in ["privacy_contact: None", "privacy_country: None"] {
+        assert!(text.contains(field), "{field} missing in {text}");
+    }
+    let parsed =
+        Config::parse("privacy_country = \"ca\"\nprivacy_contact = \"  privacy@example.test \"\n");
+    assert!(parsed.is_ok(), "{parsed:?}");
+    let text = format!("{:?}", parsed.unwrap());
+    for field in [
+        "privacy_contact: Some(\"privacy@example.test\")",
+        "privacy_country: Some(\"CA\")",
+    ] {
+        assert!(text.contains(field), "{field} missing in {text}");
+    }
+}
+
+/// The server gives the facts of the privacy page from its configuration › A country that is not
+/// two letters is refused
+#[test]
+fn the_server_gives_the_facts_of_the_privacy_page_from_its_configuration_a_country_that_is_not_two_letters_is_refused()
+ {
+    for country in ["Canada", "C1", "c"] {
+        let error = Config::parse(&format!("privacy_country = \"{country}\"\n"))
+            .expect_err("a country that is not two letters");
+        assert!(error.contains("privacy_country"), "{error}");
+        // Refused by its check, not as an unknown field.
+        assert!(error.contains("two letters"), "{error}");
+    }
+}

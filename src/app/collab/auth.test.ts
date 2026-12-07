@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import { readSession, readSignInMarker, signOut, startAddress, storeName } from './auth'
+import {
+	deleteAccount,
+	readSession,
+	readSignInMarker,
+	signOut,
+	startAddress,
+	storeName,
+} from './auth'
 
 /** A fake `fetch` answering `status` with the JSON `body` (or a text that is not JSON). */
 function fakeFetch(status: number, body: unknown) {
@@ -88,5 +95,26 @@ describe('The account requests carry the CSRF token', () => {
 		expect(init?.method).toBe('POST')
 		expect(new Headers(init?.headers).get('X-CSRF-Token')).toBe('token-1')
 		expect(await signOut(fakeFetch(403, { code: 'forbidden' }), 'token-1')).toBe(false)
+	})
+})
+
+describe('The deletion of the account (change account-deletion-privacy, design D8)', () => {
+	it('deletes the account with the token', async () => {
+		const fetcher = fakeFetch(204, '')
+		expect(await deleteAccount(fetcher, 'token-1')).toBe(true)
+		const [address, init] = fetcher.mock.calls[0] ?? []
+		expect(address).toBe('/auth/account')
+		expect(init?.method).toBe('DELETE')
+		expect(init?.credentials).toBe('same-origin')
+		expect(new Headers(init?.headers).get('X-CSRF-Token')).toBe('token-1')
+	})
+
+	it('answers false when the deletion is refused or fails', async () => {
+		expect(await deleteAccount(fakeFetch(403, { code: 'forbidden' }), 'token-1')).toBe(false)
+		expect(await deleteAccount(fakeFetch(503, { code: 'unavailable' }), 'token-1')).toBe(false)
+		const failing = vi.fn(async () => {
+			throw new Error('offline')
+		})
+		expect(await deleteAccount(failing, 'token-1')).toBe(false)
 	})
 })

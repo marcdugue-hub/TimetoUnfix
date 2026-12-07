@@ -99,3 +99,18 @@ export async function signOut(fetcher: Fetcher, csrf: string): Promise<boolean> 
 		return false
 	}
 }
+
+/** Deletes the session's account on the server (change `account-deletion-privacy`, design D8):
+ * true when it did. */
+export async function deleteAccount(fetcher: Fetcher, csrf: string): Promise<boolean> {
+	try {
+		const answer = await fetcher('/auth/account', {
+			method: 'DELETE',
+			credentials: 'same-origin',
+			headers: { 'X-CSRF-Token': csrf },
+		})
+		return answer.status === 204
+	} catch {
+		return false
+	}
+}

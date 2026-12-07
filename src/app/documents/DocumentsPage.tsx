@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { type Key, translate } from '../../i18n'
+import { DeleteAccountDialog } from '../account/DeleteAccountDialog'
 import { screenLanguage } from '../account/language'
+import { PrivacyLink } from '../account/PrivacyLink'
 import { SignInScreen } from '../account/SignInScreen'
 import type { SessionInfo } from '../collab/auth'
 import type { BoardEntry, BoardPage, DocumentsList, Refused, TrashEntry } from '../collab/documents'
@@ -48,6 +50,8 @@ interface Props {
 	open: (address: string) => void
 	/** The verdict of the codec on a `.ttufx` file: `null` when it opens, else its code. */
 	checkFile: (bytes: Uint8Array) => Promise<string | null>
+	/** Deletes the account of the session with the CSRF token `csrf`: true when it did. */
+	deleteAccount: (csrf: string) => Promise<boolean>
 }
 
 /** The reason shown for the refusal `code` of an import, by the browser's codec or the server
@@ -87,6 +91,7 @@ export function DocumentsPage({
 	versions,
 	open,
 	checkFile,
+	deleteAccount,
 }: Props) {
 	const t = (key: Key) => translate(screenLanguage(navigator.language), key)
 	const [session, setSession] = useState<SessionInfo | null>(null)
@@ -102,6 +107,12 @@ export function DocumentsPage({
 	const chooser = useRef<HTMLInputElement>(null)
 	/** The message of the last refused import, if any. */
 	const [refusal, setRefusal] = useState<string | null>(null)
+	/** Whether the confirmation of Delete my account is open. */
+	const [deleting, setDeleting] = useState(false)
+	const closeDeleting = useCallback(() => setDeleting(false), [])
+	/** Whether the last deletion of the account was refused, and whether it was done. */
+	const [deleteFailed, setDeleteFailed] = useState(false)
+	const [deleted, setDeleted] = useState(false)
 
 	useEffect(() => {
 		let cancelled = false
@@ -197,9 +208,30 @@ export function DocumentsPage({
 		if (!('refused' in answer)) setSharing({ pages: answer.pages, calls: boardCalls })
 	}
 
+	/** Delete my account, confirmed (design D8): the sign-in screen once the server deleted it. */
+	const removeAccount = async () => {
+		if (csrf === null) return
+		setDeleteFailed(false)
+		if (!(await deleteAccount(csrf))) {
+			setDeleteFailed(true)
+			return
+		}
+		setDeleting(false)
+		setList(null)
+		setDeleted(true)
+		setSession({ signedIn: false, providers: session?.providers ?? [] })
+	}
+
 	if (session === null) return null
 	if (!session.signedIn) {
-		return <SignInScreen t={t} providers={session.providers} startOf={startOf} />
+		return (
+			<SignInScreen
+				t={t}
+				providers={session.providers}
+				startOf={startOf}
+				message={deleted ? 'auth.accountDeleted' : undefined}
+			/>
+		)
 	}
 	const date = new Intl.DateTimeFormat(navigator.language, { dateStyle: 'medium' })
 	const boards = (name: Key, entries: BoardEntry[]) => (
@@ -293,9 +325,12 @@ export function DocumentsPage({
 	)
 	return (
 		<main className="documents-page" data-testid="documents-page">
-			<p className="documents-banner" role="note">
-				{t('documents.banner')}
-			</p>
+			<div className="documents-top">
+				<p className="documents-banner" role="note">
+					{t('documents.banner')}
+				</p>
+				<PrivacyLink t={t} />
+			</div>
 			<div className="documents-toolbar">
 				<button type="button" onClick={() => void create()}>
 					{t('documents.new')}
@@ -334,6 +369,26 @@ export function DocumentsPage({
 					{boards('documents.shared', list.shared)}
 					{trash(list.trash)}
 				</div>
+			)}
+			<section className="documents-section documents-account" aria-label={t('account.section')}>
+				<h2>{t('account.section')}</h2>
+				<button
+					type="button"
+					onClick={() => {
+						setDeleteFailed(false)
+						setDeleting(true)
+					}}
+				>
+					{t('account.delete')}
+				</button>
+			</section>
+			{deleting && (
+				<DeleteAccountDialog
+					t={t}
+					failed={deleteFailed}
+					onConfirm={() => void removeAccount()}
+					onClose={closeDeleting}
+				/>
 			)}
 			{sharing && (
 				<ShareDialog

@@ -1,0 +1,101 @@
+import { type ReactNode, useEffect, useState } from 'react'
+import { type Key, type Language, translate } from '../../i18n'
+import type { PrivacyFacts } from '../collab/privacy'
+
+/** `n` days in `language`: "1 day", "30 days". */
+function days(t: (key: Key) => string, n: number): string {
+	return n === 1 ? t('privacy.day') : t('privacy.days').replace('{n}', String(n))
+}
+
+/** The country `code` (ISO 3166-1 alpha-2) named in `language`, or the code itself. */
+function countryName(language: Language, code: string): string {
+	try {
+		return new Intl.DisplayNames(language, { type: 'region' }).of(code) ?? code
+	} catch {
+		return code
+	}
+}
+
+/**
+ * The privacy page of the online server (change `account-deletion-privacy`, design D9): what the
+ * server keeps, where, how long, and how to delete it, in the browser's language, the facts of
+ * the server's configuration given as a promise. No network call of its own.
+ */
+export function PrivacyPage({
+	language,
+	facts,
+}: {
+	language: Language
+	facts: Promise<PrivacyFacts | null>
+}) {
+	const t = (key: Key) => translate(language, key)
+	/** The facts once read: `undefined` while they are read, `null` when the server gave none. */
+	const [read, setRead] = useState<PrivacyFacts | null | undefined>(undefined)
+
+	useEffect(() => {
+		let cancelled = false
+		void facts.then((answer) => {
+			if (!cancelled) setRead(answer)
+		})
+		return () => {
+			cancelled = true
+		}
+	}, [facts])
+
+	useEffect(() => {
+		document.title = t('privacy.title')
+	})
+
+	if (read === undefined) return null
+	const section = (name: Key, children: ReactNode) => (
+		<section className="privacy-section" aria-label={t(name)}>
+			<h2>{t(name)}</h2>
+			{children}
+		</section>
+	)
+	return (
+		<main className="privacy-page" data-testid="privacy-page">
+			<div className="privacy-content">
+				<h1>{t('privacy.title')}</h1>
+				{section(
+					'privacy.stored',
+					<>
+						<p>{t('privacy.storedOwner')}</p>
+						<p>{t('privacy.storedBoards')}</p>
+						<p>{t('privacy.storedGuest')}</p>
+						<p>{t('privacy.storedLogs')}</p>
+					</>,
+				)}
+				{section(
+					'privacy.where',
+					<p>
+						{read?.country
+							? t('privacy.whereText').replace('{country}', countryName(language, read.country))
+							: t('privacy.whereUnknown')}
+					</p>,
+				)}
+				{section(
+					'privacy.howLong',
+					read && (
+						<p>
+							{t('privacy.howLongText')
+								.replace('{trash}', days(t, read.trashDays))
+								.replace('{versions}', days(t, read.versionDays))
+								.replace('{images}', days(t, read.imageDays))}
+						</p>
+					),
+				)}
+				{section('privacy.backups', <p>{t('privacy.backupsText')}</p>)}
+				{section('privacy.cookies', <p>{t('privacy.cookiesText')}</p>)}
+				{section(
+					'privacy.deleting',
+					<>
+						<p>{t('privacy.deletingOwner')}</p>
+						<p>{t('privacy.deletingGuest')}</p>
+					</>,
+				)}
+				{section('privacy.contact', <p>{read?.contact ?? t('privacy.noContact')}</p>)}
+			</div>
+		</main>
+	)
+}

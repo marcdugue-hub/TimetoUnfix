@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Key } from '../../i18n'
+import { PrivacyLink } from '../account/PrivacyLink'
 
 /**
  * The name screen of a guest link (change `guest-links`, design D7): in place of the board, a
@@ -40,6 +41,7 @@ export function NameScreen({
 				<button type="submit" className="account-screen-provider" disabled={blank}>
 					{t('share.join')}
 				</button>
+				<PrivacyLink t={t} />
 			</form>
 		</main>
 	)
