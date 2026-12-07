@@ -2166,3 +2166,26 @@ button.account-screen-provider:disabled {
 	padding: 4px 0;
 	color: inherit;
 }
+
+/* The Versions dialog of the documents page (change document-versions). */
+.versions-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.versions-row {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	padding: 6px 0;
+}
+
+.versions-date {
+	flex: 1;
+}
+
+.versions-kind {
+	font-size: 0.85em;
+	opacity: 0.75;
+}

@@ -106,7 +106,7 @@ Test levels: configuration → `cargo test -p board-server --test config`; serve
 
 - [x] 16.1 Write the failing e2e test `The documents page shows the versions of a board › A board without versions says so` in new `e2e/document-versions.spec.ts` (`startSignedIn` gains an optional list of extra configuration lines in `e2e/helpers/auth.ts`, part of this test commit; the server of this file runs with `snapshot_seconds = 1` and `version_interval_seconds = 1`). Run `npx playwright test e2e/document-versions.spec.ts --project=chromium -g "A board without versions says so"`; expected failure: timeout waiting for the button "Versions".
 - [x] 16.2 Implement it: the Versions button on each board of My boards and Shared with me, `VersionsDialog.tsx` with its empty state, `readVersions`.
-- [ ] 16.3 Write the failing e2e test `The documents page shows the versions of a board › The dialog lists the versions of a board` (a version made by two Post-its placed on the board more than 2 seconds apart, each written). Run the file with `-g "The dialog lists the versions of a board"`; expected failure: no list item with a date and a Restore button.
+- [x] 16.3 Write the failing e2e test `The documents page shows the versions of a board › The dialog lists the versions of a board` (a version made by two Post-its placed on the board more than 2 seconds apart, each written). Run the file with `-g "The dialog lists the versions of a board"`; expected failure: no list item with a date and a Restore button.
 - [ ] 16.4 Implement it: the list, newest first, with `Intl.DateTimeFormat` of the browser's language and the "Before restore" mark.
 
 ## 17. Restore from the dialog

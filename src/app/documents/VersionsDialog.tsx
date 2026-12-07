@@ -55,6 +55,11 @@ export function VersionsDialog({ title, t, read, onClose }: Props) {
 		}
 	}, [read])
 
+	// The date and time of each version, in the browser's language (design D9).
+	const when = new Intl.DateTimeFormat(navigator.language, {
+		dateStyle: 'medium',
+		timeStyle: 'short',
+	})
 	return (
 		<dialog
 			ref={dialog}
@@ -76,6 +81,16 @@ export function VersionsDialog({ title, t, read, onClose }: Props) {
 			<div className="versions-body">
 				{message && <p role="status">{t(message)}</p>}
 				{versions?.length === 0 && <p>{t('versions.empty')}</p>}
+				{versions && versions.length > 0 && (
+					<ul className="versions-list">
+						{versions.map((version) => (
+							<li key={version.id} className="versions-row">
+								<span className="versions-date">{when.format(new Date(version.time))}</span>
+								<button type="button">{t('versions.restore')}</button>
+							</li>
+						))}
+					</ul>
+				)}
 			</div>
 		</dialog>
 	)
