@@ -656,3 +656,29 @@ async fn versions_are_kept_for_the_retention_delay_and_within_a_count_a_board_de
     let versions = rows(&config, "a");
     assert!(versions.is_empty(), "{versions:?}");
 }
+
+/// Versions are kept for the retention delay and within a count › A duplicated board starts without versions
+#[tokio::test]
+async fn versions_are_kept_for_the_retention_delay_and_within_a_count_a_duplicated_board_starts_without_versions()
+ {
+    let (_fake, config, a) = signed_in_with(&[A], QUICK).await;
+    let _socket = with_version(&a, "a", &["A"], &["B"]).await;
+    assert_eq!(rows(&config, "a").len(), 1);
+    let headers = a.headers_with(true, &a.origin);
+    let headers: Vec<(&str, &str)> = headers
+        .iter()
+        .map(|(n, v)| (n.as_str(), v.as_str()))
+        .collect();
+    let copy = http(
+        a.addr,
+        "POST",
+        "/board/a/duplicate",
+        &headers,
+        br#"{"title":"Copy"}"#,
+    )
+    .await;
+    assert_eq!(copy.status, 200, "{}", String::from_utf8_lossy(&copy.body));
+    let name = copy.json()["name"].as_str().expect("a name").to_owned();
+    assert!(rows(&config, &name).is_empty());
+    assert_eq!(rows(&config, "a").len(), 1);
+}
