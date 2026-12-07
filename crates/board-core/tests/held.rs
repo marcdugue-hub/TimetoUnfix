@@ -107,3 +107,56 @@ fn held_clear_selection_drops_the_selection_and_records_nothing() {
     assert_eq!(e.undo_count(), 1, "a step was recorded");
     assert_eq!(pos(&e, "a"), (0.0, 300.0));
 }
+
+/// A Turf whose disc follows the slot 2 of the document colours (`#336699`), held by another
+/// participant.
+fn held_turf_on_slot_2() -> board_core::Editor {
+    let mut turf = shape("T", "turfHouse", None, (100.0, 100.0, 400.0, 300.0));
+    turf.icon_fill = Some("#336699".to_owned());
+    turf.color_refs = Some(board_model::ColorRefs {
+        icon_fill: Some(2),
+        ..Default::default()
+    });
+    let mut e = Editor::new();
+    e.seed(board_core::Document {
+        shapes: vec![turf],
+        document_colors: vec![slot_2("#336699")],
+        ..board_core::Document::default()
+    });
+    held(&mut e, &["T"]);
+    e
+}
+
+fn slot_2(hex: &str) -> board_model::DocumentColor {
+    board_model::DocumentColor {
+        slot: 2,
+        hex: hex.to_owned(),
+        name: None,
+    }
+}
+
+/// A selected element is held by its selector › An Apply of the document colours that would
+/// recolour a held element changes nothing (design D5: such a step changes nothing on the board
+/// and sends nothing, like any other step that touches a held element).
+#[test]
+fn held_an_apply_of_the_document_colours_that_recolours_a_held_element_changes_nothing() {
+    let mut e = held_turf_on_slot_2();
+    e.handle(Input::SetDocumentColors {
+        colors: vec![slot_2("#ff0000")],
+        t: 0.0,
+    });
+    assert_eq!(get(&e, "T").icon_fill.as_deref(), Some("#336699"));
+    assert_eq!(e.document().document_colors, vec![slot_2("#336699")]);
+    assert_eq!(e.undo_count(), 0, "the refused Apply was recorded");
+
+    let mut e = held_turf_on_slot_2();
+    e.handle(Input::ApplyDocumentStyle {
+        colors: Some(vec![slot_2("#ff0000")]),
+        text_sizes: None,
+        heights: Vec::new(),
+        t: 0.0,
+    });
+    assert_eq!(get(&e, "T").icon_fill.as_deref(), Some("#336699"));
+    assert_eq!(e.document().document_colors, vec![slot_2("#336699")]);
+    assert_eq!(e.undo_count(), 0, "the refused Apply was recorded");
+}
