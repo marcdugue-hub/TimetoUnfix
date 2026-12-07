@@ -38,6 +38,18 @@ pub(crate) enum Incoming {
         page: String,
         ids: Vec<String>,
     },
+    /// An owner turns leading on or off (change `facilitation`, design D1).
+    Lead {
+        on: bool,
+    },
+    /// The facilitator's current page (change `facilitation`, design D1).
+    Goto {
+        page: String,
+    },
+    /// The presenter's current slide, `None` at the end (change `facilitation`, design D1).
+    Present {
+        frame: Option<String>,
+    },
 }
 
 /// The pointer of `from` relayed to the others (change `presence`, design D1).

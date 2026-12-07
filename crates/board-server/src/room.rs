@@ -31,6 +31,17 @@ pub(crate) struct Room {
     pub(crate) generation: u64,
     /// The interval of the pointer positions given in the welcome (change `presence`, D1, D2).
     pub(crate) cursor_ms: u64,
+    /// The participant id of the facilitator (change `facilitation`, design D2).
+    pub(crate) leader: Option<String>,
+    /// The presentation running, if any (change `facilitation`, design D2).
+    pub(crate) presenting: Option<Presenting>,
+}
+
+/// A presentation running on a board (change `facilitation`, design D2): its presenter and the
+/// frame it shows.
+pub(crate) struct Presenting {
+    pub(crate) by: String,
+    pub(crate) frame: String,
 }
 
 /// One participant of a room: its queue, and what its welcome repeats (design D7).
@@ -62,6 +73,8 @@ pub(crate) struct Participant {
     pub(crate) select_n: u64,
     /// When the participant's last message came (design D4: the timeout of its holds).
     pub(crate) last_seen: std::time::Instant,
+    /// The page lent to the participant for the presentation (change `facilitation`, design D2).
+    pub(crate) slide: Option<String>,
 }
 
 impl Participant {

@@ -220,7 +220,10 @@ pub(crate) fn receive(
                 send_peers(room);
             }
         }
-        Incoming::Patch { .. } => {}
+        Incoming::Patch { .. }
+        | Incoming::Lead { .. }
+        | Incoming::Goto { .. }
+        | Incoming::Present { .. } => {}
     }
 }
 
@@ -277,6 +280,7 @@ mod tests {
             held: Default::default(),
             select_n: 0,
             last_seen: Instant::now(),
+            slide: None,
         }
     }
 

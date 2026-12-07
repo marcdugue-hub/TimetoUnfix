@@ -4,6 +4,7 @@
 
 mod config;
 mod documents;
+mod facilitation;
 mod links;
 mod log;
 mod media;
@@ -627,6 +628,7 @@ async fn join(
             held: Default::default(),
             select_n: 0,
             last_seen: std::time::Instant::now(),
+            slide: None,
         },
     );
     // The welcome is the first message of the queue: any patch numbered later comes after.
@@ -670,6 +672,22 @@ async fn receive(hub: &Arc<Hub>, name: &str, shared: &Arc<Mutex<Room>>, from: &s
     } else {
         match serde_json::from_str::<Incoming>(text) {
             Ok(Incoming::Patch { patch }) => Ok(patch),
+            // Facilitation (change `facilitation`, design D2): never numbered, stored nor logged.
+            Ok(Incoming::Lead { on }) => {
+                let mut room = room.lock().await;
+                facilitation::lead(&mut room, from, on);
+                return;
+            }
+            Ok(Incoming::Goto { page }) => {
+                let mut room = room.lock().await;
+                facilitation::goto(&mut room, from, &page);
+                return;
+            }
+            Ok(Incoming::Present { frame }) => {
+                let mut room = room.lock().await;
+                facilitation::present(&mut room, from, frame);
+                return;
+            }
             // Presence (change `presence`, design D4): relayed, never numbered, stored nor logged.
             Ok(presence) => {
                 let interval = std::time::Duration::from_millis(config.cursor_interval_ms);

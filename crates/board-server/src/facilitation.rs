@@ -1,0 +1,102 @@
+//! The facilitation of a board (change `facilitation`, design D2): the facilitator an owner turns
+//! on, the page it leads to, the presentation every participant follows. Pure functions over the
+//! room; each validates before any change and returns what to send.
+
+use crate::room::Room;
+
+/// Takes the `lead` of `from` (design D2): true when the leader changed.
+pub(crate) fn lead(room: &mut Room, from: &str, on: bool) -> bool {
+    let _ = (room, from, on);
+    todo!()
+}
+
+/// Takes the `goto` of `from` to `page` (design D2): the link kinds to widen with `page`, `None`
+/// when the message is dropped.
+pub(crate) fn goto(room: &mut Room, from: &str, page: &str) -> Option<Vec<&'static str>> {
+    let _ = (room, from, page);
+    todo!()
+}
+
+/// Takes the `present` of `from` (design D2): the ids of the participants whose view changed,
+/// `None` when the message is dropped.
+pub(crate) fn present(room: &mut Room, from: &str, frame: Option<String>) -> Option<Vec<String>> {
+    let _ = (room, from, frame);
+    todo!()
+}
+
+/// What the leave of a participant changed (design D2).
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct Left {
+    /// True when the leader left.
+    pub(crate) leader: bool,
+    /// The ids of the participants whose view changed when the presenter left (a new welcome).
+    pub(crate) welcome: Vec<String>,
+}
+
+/// Takes the leave of `id` (design D2).
+pub(crate) fn left(room: &mut Room, id: &str) -> Left {
+    let _ = (room, id);
+    todo!()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::rights::Role;
+    use crate::room::Participant;
+    use tokio::sync::mpsc;
+
+    /// A participant of role `role`, of the link `link` when given; its queue is dropped.
+    fn participant(role: Role, link: Option<&str>) -> Participant {
+        let (queue, _) = mpsc::channel(1);
+        Participant {
+            queue,
+            seed: "abcd".to_owned(),
+            role,
+            upload: None,
+            account: None,
+            owner: None,
+            link: link.map(str::to_owned),
+            name: None,
+            color: 0,
+            page: None,
+            last_cursor: None,
+            held: Default::default(),
+            select_n: 0,
+            last_seen: std::time::Instant::now(),
+            slide: None,
+        }
+    }
+
+    /// A room of the owners "o1" and "o2", the guest "g" and the reader "r" of their links, both
+    /// sharing "page-0".
+    fn room() -> Room {
+        let mut room = Room {
+            doc: board_model::patch::fold(board_model::Document::default()),
+            ..Room::default()
+        };
+        let shared = || Some(vec!["page-0".to_owned()]);
+        for (id, p) in [
+            ("o1", participant(Role::Owner, None)),
+            ("o2", participant(Role::Owner, None)),
+            ("g", participant(Role::Guest(shared()), Some("guest"))),
+            ("r", participant(Role::Reader(shared()), Some("reader"))),
+        ] {
+            room.participants.insert(id.to_owned(), p);
+        }
+        room
+    }
+
+    #[test]
+    fn lead_a_second_owner_takes_over() {
+        let mut room = room();
+        assert!(lead(&mut room, "o1", true));
+        assert_eq!(room.leader.as_deref(), Some("o1"));
+        assert!(lead(&mut room, "o2", true));
+        assert_eq!(room.leader.as_deref(), Some("o2"));
+        assert!(!lead(&mut room, "o1", false), "o1 no longer leads");
+        assert_eq!(room.leader.as_deref(), Some("o2"));
+        assert!(lead(&mut room, "o2", false));
+        assert_eq!(room.leader, None);
+    }
+}
