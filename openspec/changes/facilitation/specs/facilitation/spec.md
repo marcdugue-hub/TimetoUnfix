@@ -192,7 +192,7 @@ The server SHALL take the sender of `lead`, `goto` and `present` from the connec
 #### Scenario: Facilitation messages take a token of the rate
 - **GIVEN** a server whose rate is 5 messages a second, an owner leading and a guest on board "a" of pages "p1" and "p2"
 - **WHEN** the owner sends twenty `goto` messages at once, alternating "p1" and "p2"
-- **THEN** the guest receives at most five messages `goto`
+- **THEN** the guest receives at most five messages `goto`, and the owner receives no error `rate-limited` and stays connected
 
 ### Requirement: Facilitation is not an undo step
 
