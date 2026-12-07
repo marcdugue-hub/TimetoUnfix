@@ -596,4 +596,14 @@ describe('The presence of an online page (change presence, design D6)', () => {
 			{ t: 'cursor', page: 'p1', x: 5, y: 5 },
 		])
 	})
+
+	it('sends the patch of a step before the selection it made, so that the server holds a new element', () => {
+		const { transport, gateway } = joined()
+		const delta = {
+			...selected(['n1']),
+			patch: { v: 1, base: 1, ops: [{ op: 'put', shape: { id: 'n1' } }] },
+		} as unknown as Delta
+		deltaOf(gateway, delta)
+		expect(transport.last.sent.map((text) => JSON.parse(text).t)).toEqual(['patch', 'select'])
+	})
 })
