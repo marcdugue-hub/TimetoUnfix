@@ -1,11 +1,13 @@
 import { expect, type Page, test } from '@playwright/test'
 import {
+	boardPage,
 	confirmAtProvider,
 	type Fake,
 	type SignedInServer,
 	signInWith,
 	startFake,
 	startSignedIn,
+	welcomeRoles,
 } from './helpers/auth'
 import { boardTitled, callServer, onDocuments, titles } from './helpers/documents'
 import type { TestOwner } from './helpers/owners'
@@ -103,5 +105,19 @@ test.describe('An owner deletes its account from the documents page', () => {
 		await expect(titles(a, 'Shared with me')).toHaveCount(0)
 		await a.context().close()
 		await b.context().close()
+	})
+	test('Another tab of the deleted owner shows the sign-in screen', async ({ browser }) => {
+		const a = await onDocuments(browser, server, owner(3))
+		const plan = await boardTitled(a, 'Plan')
+		const tab = await a.context().newPage()
+		const roles = welcomeRoles(tab)
+		await tab.goto(boardPage(server, plan))
+		await expect.poll(() => roles).toEqual(['owner'])
+		await expect(tab.getByTestId('board')).toBeVisible()
+		await deleteMyAccount(a)
+		await expect(a.getByRole('alert')).toHaveText('Your account has been deleted.')
+		// The sign-in screen covers the board, as for any sign-in-required (spec `owner-auth`).
+		await expect(tab.getByTestId('sign-in-screen')).toBeVisible()
+		await a.context().close()
 	})
 })

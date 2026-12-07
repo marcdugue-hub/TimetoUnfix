@@ -99,7 +99,7 @@ Test levels: configuration → `cargo test -p board-server --test config`; facts
 - [x] 16.2 Implement it: the Account section of `DocumentsPage.tsx` and `src/app/account/DeleteAccountDialog.tsx` with Cancel focused (design D8); the confirm button calls a `deleteAccount` prop of the page, wired to the server and followed by the sign-in screen only in 16.4.
 - [x] 16.3 Write the failing e2e test `… › Confirming deletes the account` (B signed in through a second context to make "Shared"). Run the file with `-g "Confirming deletes the account"`; expected failure: no text "Your account has been deleted.".
 - [x] 16.4 Implement it: `deleteAccount` wired in `main.tsx`, the sign-in screen with the message `auth.accountDeleted`, the refusal message in the dialog.
-- [ ] 16.5 Write the test `… › Another tab of the deleted owner shows the sign-in screen`. Run the file with `-g "Another tab"`; expected to pass at once (the server closes the account's connection with `sign-in-required`, 7.2, and the board page already shows the sign-in screen on it): commit it as a guard and say so; if it fails, its own Green follows.
+- [x] 16.5 Write the test `… › Another tab of the deleted owner shows the sign-in screen`. Run the file with `-g "Another tab"`; expected to pass at once (the server closes the account's connection with `sign-in-required`, 7.2, and the board page already shows the sign-in screen on it): commit it as a guard and say so; if it fails, its own Green follows.
 
 ## 17. Undo/redo impact
 
