@@ -349,3 +349,32 @@ async fn the_server_checks_every_presence_message_presence_floods_are_dropped() 
     let message = next_of(&mut first, "patch").await;
     assert!(message["seq"].is_u64(), "{message}");
 }
+
+/// A selected element is held by its selector › A held element is released after the timeout
+#[tokio::test]
+async fn a_selected_element_is_held_by_its_selector_a_held_element_is_released_after_the_timeout() {
+    let addr = start(Config {
+        selection_hold_seconds: 1,
+        ..config()
+    })
+    .await;
+    let ((mut first, first_welcome), (mut second, _)) = two_on_a_with_s1(addr, "", "").await;
+    send_select(&mut first, 1, "page-0", &["s1"]).await;
+    let lists = frames_of(&mut second, "peers").await;
+    assert_eq!(
+        held_in(&lists, &first_welcome["participant"]),
+        serde_json::json!(["s1"])
+    );
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    let lists = frames_of(&mut second, "peers").await;
+    assert!(!lists.is_empty(), "no list sent on the timeout");
+    assert_eq!(
+        held_in(&lists, &first_welcome["participant"]),
+        serde_json::json!([]),
+        "{lists:?}"
+    );
+    send_patch(&mut second, vec![put("s1", 200.0)]).await;
+    let message = recv(&mut second).await;
+    assert_eq!(message["t"], "patch", "{message}");
+    frames_of(&mut first, "peers").await;
+}
