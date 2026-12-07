@@ -23,14 +23,14 @@ See proposal.md. State after `owner-auth` (0111), `guest-links` (0112), `co-owne
 
 Two optional fields of `Config` (sync-server D8, every field has a default, an unknown field is refused):
 
-- `privacy_contact: Option<String>`, the contact of the data controller shown as written (an address or a URL), trimmed; left out, the page says that the server states no contact. Refused at parse when longer than 200 characters (`privacy_contact: at most 200 characters`).
+- `privacy_contact: Option<String>`, the contact of the data controller shown as written (an address or a URL), trimmed; left out, the page says that the server states no contact. No length limit: it is the operator's own value, read once at start.
 - `privacy_country: Option<String>`, the country of the server as an ISO 3166-1 alpha-2 code (`CA`); refused at parse unless two ASCII letters (`privacy_country: two letters, ISO 3166-1`), stored in uppercase. The page names the country in its language with `Intl.DisplayNames` (`Canada`, `Canada`), so the configuration holds no text to translate. Left out, the page says that the server states no country.
 
 The example file shows both commented out with placeholder values (`privacy@example.test`, `CA`). The real contact lives only in the operator's configuration (`/data/board-server.toml` in the image), never in the repository. Neither is a limit; no new limit is introduced (the deletion has no rate: it happens once per account and needs a session, its CSRF token and the server's origin).
 
 ### D2. `GET /privacy/facts`
 
-New module `privacy.rs`. A public route (no session, no cookie read, no cookie set), `Cache-Control: no-store`, answering `{"contact": string|null, "country": string|null, "trashDays": n, "versionDays": n}` where the days are `trash_seconds` and `version_retention_seconds` divided by 86 400, rounded up (a configuration of a few seconds, as in the tests, reads 1 day). Path `/privacy/facts`, not `/auth/…`: it is not an authentication route and guests read it too. The page itself lives at `/privacy`, served as `index.html` by the existing fallback of the web root (D12 of sync-server), so a link opens it without a new server route.
+New module `privacy.rs`. A public route (no session, no cookie read, no cookie set), `Cache-Control: no-store`, answering `{"contact": string|null, "country": string|null, "trashDays": n, "versionDays": n, "imageDays": n}` where the days are `trash_seconds`, `version_retention_seconds` and `media_grace_seconds` divided by 86 400, rounded up (a configuration of a few seconds, as in the tests, reads 1 day). Path `/privacy/facts`, not `/auth/…`: it is not an authentication route and guests read it too. The page itself lives at `/privacy`, served as `index.html` by the existing fallback of the web root (D12 of sync-server), so a link opens it without a new server route.
 
 ### D3. `DELETE /auth/account`
 
@@ -50,7 +50,7 @@ The answer is 204 with the session cookie cleared (`Max-Age=0`, as Sign out). If
 
 ### D5. Images
 
-The image rows of a removed board are not deleted at once: `remove_board` removes its `document_media` links and its versions, and the next passes of `media::collect` remove every image no stored document, room or version names after `media_grace_seconds` (default one day). An image that another board of another owner names stays (images are stored once by content). This is the brief's "images no one else references are deleted", with the existing grace delay; the privacy page states it ("removed within a day").
+The image rows of a removed board are not deleted at once: `remove_board` removes its `document_media` links and its versions, and the next passes of `media::collect` remove every image no stored document, room or version names after `media_grace_seconds` (default one day). An image that another board of another owner names stays (images are stored once by content). This is the brief's "images no one else references are deleted", with the existing grace delay; the privacy page states it with the image days of the facts (D2).
 
 ### D6. Co-owned boards
 

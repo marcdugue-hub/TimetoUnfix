@@ -9,12 +9,12 @@ Test levels: configuration → `cargo test -p board-server --test config`; facts
 ## 1. Configuration (first, so that later tests can set the fields)
 
 - [ ] 1.1 Write the failing tests `The server gives the facts of the privacy page from its configuration › The privacy fields take their defaults` and `… › A country that is not two letters is refused` in `crates/board-server/tests/config.rs`, written against the `Debug` text of the parsed `Config` and the error text (they compile before the fields exist): an empty file gives `privacy_contact: None` and `privacy_country: None`; a file with `privacy_country = "ca"` and `privacy_contact = "privacy@example.test"` is accepted with `Some("CA")` and the contact; `privacy_country = "Canada"` is refused with an error naming `privacy_country`. Run `cargo test -p board-server --test config privacy_fields`; expected failure: the assertion on the `Debug` text (no such field), the file setting them refused as an unknown field (assertion on `Ok`).
-- [ ] 1.2 Implement it: the two fields of design D1 in `Config` with their checks (two ASCII letters stored in uppercase; contact trimmed, at most 200 characters), and their commented lines in `crates/board-server/board-server.example.toml` with placeholder values only (`privacy@example.test`, `CA`) (the test `the_example_file_holds_the_defaults` stays green).
+- [ ] 1.2 Implement it: the two fields of design D1 in `Config` with their checks (two ASCII letters stored in uppercase; contact trimmed), and their commented lines in `crates/board-server/board-server.example.toml` with placeholder values only (`privacy@example.test`, `CA`) (the test `the_example_file_holds_the_defaults` stays green).
 
 ## 2. The facts route
 
 - [ ] 2.1 Write the failing tests `The server gives the facts of the privacy page from its configuration › The facts come from the configuration` and `… › A server without a contact gives none` in new `crates/board-server/tests/privacy.rs`. Run `cargo test -p board-server --test privacy`; expected failure: `GET /privacy/facts` is answered 404, not 200 (no route).
-- [ ] 2.2 Implement it: new module `privacy.rs` with `facts` and its route in `lib.rs` (design D2: public, `Cache-Control: no-store`, days rounded up, no cookie).
+- [ ] 2.2 Implement it: new module `privacy.rs` with `facts` and its route in `lib.rs` (design D2: public, `Cache-Control: no-store`, trash, version and image days rounded up, no cookie).
 
 ## 3. The deletion route and its rights
 

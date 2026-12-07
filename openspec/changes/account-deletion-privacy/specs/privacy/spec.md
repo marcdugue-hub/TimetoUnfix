@@ -2,7 +2,7 @@
 
 ### Requirement: The server gives the facts of the privacy page from its configuration
 
-The configuration file of the server SHALL hold two optional fields: `privacy_contact`, the contact of the data controller (at most 200 characters, shown as written), and `privacy_country`, the country of the server as an ISO 3166-1 alpha-2 code; a `privacy_country` that is not two letters SHALL stop the server at start with an error naming the field. The server SHALL answer `GET /privacy/facts` to anyone, without a session, with the contact, the country, and the time a board stays in the trash and a version is kept, in days rounded up (`trash_seconds`, `version_retention_seconds`), and SHALL set no cookie with it.
+The configuration file of the server SHALL hold two optional fields: `privacy_contact`, the contact of the data controller, shown as written, and `privacy_country`, the country of the server as an ISO 3166-1 alpha-2 code; a `privacy_country` that is not two letters SHALL stop the server at start with an error naming the field. The server SHALL answer `GET /privacy/facts` to anyone, without a session, with the contact, the country, and the time a board stays in the trash, a version is kept and an unused image waits before it is removed, in days rounded up (`trash_seconds`, `version_retention_seconds`, `media_grace_seconds`), and SHALL set no cookie with it.
 
 #### Scenario: The privacy fields take their defaults
 - **WHEN** the server reads an empty configuration file
@@ -13,9 +13,9 @@ The configuration file of the server SHALL hold two optional fields: `privacy_co
 - **THEN** it refuses the file with an error naming `privacy_country`
 
 #### Scenario: The facts come from the configuration
-- **GIVEN** a server configured with `privacy_contact = "privacy@example.test"`, `privacy_country = "ca"`, `trash_seconds = 2592000` and `version_retention_seconds = 604800`
+- **GIVEN** a server configured with `privacy_contact = "privacy@example.test"`, `privacy_country = "ca"`, `trash_seconds = 2592000`, `version_retention_seconds = 604800` and `media_grace_seconds = 86400`
 - **WHEN** a client without a cookie asks `GET /privacy/facts`
-- **THEN** the answer is 200 with the contact `privacy@example.test`, the country `CA`, 30 trash days and 7 version days, and holds no `Set-Cookie` header
+- **THEN** the answer is 200 with the contact `privacy@example.test`, the country `CA`, 30 trash days, 7 version days and 1 image day, and holds no `Set-Cookie` header
 
 #### Scenario: A server without a contact gives none
 - **GIVEN** a server whose configuration leaves out `privacy_contact` and `privacy_country`
@@ -27,7 +27,7 @@ The configuration file of the server SHALL hold two optional fields: `privacy_co
 The online page SHALL show at the address `/privacy`, to anyone and without a session, a privacy page in the language of the browser, titled "Privacy", with these sections and facts:
 - "What is stored": for an owner, the sign-in provider and the provider's id of the account, a hash of its e-mail address salted with a secret of the server (never the address), and its display name; the boards of the owners with their images and versions; the name a guest types, kept in the guest's browser and shown to the participants of the board while the guest is there, neither stored nor logged by the server. The server's log lines hold no e-mail address and no name.
 - "Where": on a rented virtual private server in the country of `privacy_country`, named in the language of the page.
-- "How long": a deleted board stays in the trash for the trash days of the server, a version is kept for its version days, an image no board names any more is removed within a day after that.
+- "How long": a deleted board stays in the trash for the trash days of the server, a version is kept for its version days, an image no board nor version names any more is removed after the image days of the server.
 - "Backups": the server keeps no backup; owners export their important boards.
 - "Cookies": no tracking or advertising cookie; a signed-in owner gets one session cookie, and a sign-in in progress one short cookie, both needed to sign in.
 - "Deleting your data": an owner deletes its account and the boards it owns alone with Delete my account on the documents page; a guest clears its name by clearing the site data of its browser.
