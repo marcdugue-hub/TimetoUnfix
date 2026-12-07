@@ -471,6 +471,17 @@ All of the above is `scripts/gate.sh [--desktop] [--pkg] "<spec files>"` (run it
     in two of the four changes: keep it for every online change; a "review and fix" agent on the proposal (one run that
     reviews against the brief and commits the fixes) catches TDD-order and layering defects before apply; ask apply
     agents for a hard stop time; `AGENT_LABEL` was missing from `online.env` (added).
+  - **Run of 2026-12-06 22:45 to 08:00 on 2026-12-07** (owner, watchdog cron at :07, :27, :47, stop job at 08:00):
+    `online-import-export` #250 merged (PR #275, 9a7a006b; decision 0115, next free 0116; apply 1 h 25 in one run, Red
+    21/21 + 4 guards; owner flags in the PR: D3 bad-image, no limit on parallel imports, ~1 GB peak per import, flaky
+    relay.rs data dir). `presence` #240 merged (PR #276, d03d5401; decision 0116, next free 0117; apply in two parts, review found three defects fixed test-first, one flaky test was a test race). 16 of 22 merged. `facilitation` #241: proposed (reviewed, 07c7f8bc), applied in three parts (server, B1 lead and follow,
+    B2 presentation; Red 16/16), review defect (a follower could hold shapes on a lent slide page) and races fixed
+    test-first; HEAD b8a8cdb7 on `change/facilitation`, NOT archived, NOT pushed. **Waiting for the owner** on three choices
+    (issue comment): following widens the guest/reader link durably; the whole slide page is lent to followers (readable in
+    devtools); guests see no Present button (hidden) rather than a disabled one. Then: archive, `gate.sh` (not touchy),
+    PR, merge, and `document-versions` #242. Lesson: a review-and-fix agent on the proposal plus a security read after
+    apply found a real defect in both online changes of this run; keep both. Playwright also needs
+    `TTUFX_SERVED_PORT=7183` (start-served.sh reuses 7172 otherwise).
 
 To run another batch, create an epic and one issue per change (body = brief, ending with the
 `## Progress` checklist), set `EPIC`, `MILESTONE`, `WORKTREE` and `REPORT` in `scripts/env.sh`, then follow
