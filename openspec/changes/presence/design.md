@@ -105,11 +105,15 @@ A scenario whose THEN is about the server (a relayed count, a `peers` content, a
 - Positions are dropped silently by the server beyond the interval (no `rate-limited`), since they are superseded by the next one; presence frames still take a token of the connection's bucket (D2).
 - An invalid presence message (unknown page, page outside the sender's links, older `n`, non-finite position) is dropped silently rather than answered with an error and the board: it carries no document change to take back.
 
+- Deselecting is a click on the empty board: in this editor Escape ends a text or cancels a gesture and keeps the selection, so the scenarios that said "presses Escape" say "deselects (a click on the empty board)" (found during apply).
+- The page drops its selection, when the server answers its last `select` with nothing (the timeout), through a session input `Input::ClearSelection` of the core (no step), since no other input clears the selection without a gesture (found during apply).
+- The page sends its pointer positions at least `cursorMs` plus a margin (a fifth of the interval, at least 10 ms) apart, so that the network jitter never brings a trailing position to the server less than one interval after the last one it relayed, which the server would drop (found during apply: the last position of a short move was lost).
+
 None of these contradicts the brief of issue #240: "others cannot edit it while it is selected (their gesture is refused locally)" is met by a held element being neither selectable nor changeable on the other pages, and the timeout of the brief is `selection_hold_seconds`, counted on the server (the core has no clock).
 
 ## Risks / Trade-offs
 
-- [A hold blocks another participant who did not notice it] → the badge names the holder; the timeout frees a forgotten selection; deselect is one Escape.
+- [A hold blocks another participant who did not notice it] → the badge names the holder; the timeout frees a forgotten selection; deselecting is one click on the empty board.
 - [Race: two participants select the same element at once] → the server orders the `select` messages; the later page drops the element on the `peers` answer, before any gesture can be sent (a drag sent before the answer is refused with `held` and the board comes back).
 - [Cursor traffic: 20 positions a second per participant, relayed to N−1 others] → at the default 20 participants, 7 600 small frames a second at most per board; the interval is configurable, the server does no work but a timestamp check and a queue push. A full queue drops the participant as today; cursor frames could fill it on a slow link → the client drops its own stale cursor positions (D6) and the server could be tuned later; recorded as a risk.
 - [The core input `SetHeld` touches every gesture path] → it reuses the existing guard and the read-only copy, and has its own core tests.

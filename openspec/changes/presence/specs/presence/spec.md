@@ -104,11 +104,11 @@ On an online board, every element a participant selects SHALL be held by it, unl
 #### Scenario: Undo does not change a held element
 - **GIVEN** Bob has moved a Post-it 200 pixels to the right, then Ada has selected it
 - **WHEN** Bob presses Cmd/Ctrl+Z
-- **THEN** the Post-it stays where Bob moved it on both pages; and once Ada pressed Escape, Bob's Cmd/Ctrl+Z moves it back on both pages
+- **THEN** the Post-it stays where Bob moved it on both pages; and once Ada deselected it (a click on the empty board), Bob's Cmd/Ctrl+Z moves it back on both pages
 
 #### Scenario: Deselecting releases the element
 - **GIVEN** Ada has selected the Post-it and Bob's page shows the lock
-- **WHEN** Ada presses Escape and Bob drags the Post-it 200 pixels to the right
+- **WHEN** Ada deselects the Post-it (a click on the empty board) and Bob drags the Post-it 200 pixels to the right
 - **THEN** the lock is gone from Bob's page and the Post-it has moved on both pages
 
 #### Scenario: A participant who leaves releases its elements
