@@ -9,7 +9,7 @@ use axum::response::Response;
 use serde_json::json;
 
 use crate::Hub;
-use crate::documents::{forbidden, refused_in_trash};
+use crate::documents::{forbidden, refused_in_trash, unavailable};
 use crate::session::{answer, owner_request};
 
 fn not_yet() -> Response {
@@ -28,5 +28,35 @@ pub(crate) async fn list(
     if let Some(refused) = refused_in_trash(&hub, &name).await {
         return refused;
     }
+    not_yet()
+}
+
+fn no_version() -> Response {
+    answer(StatusCode::NOT_FOUND, json!({ "code": "no-version" }))
+}
+
+/// `POST /board/{name}/versions/{id}/restore` (design D5): makes version `id` the board's document.
+pub(crate) async fn restore(
+    State(hub): State<Arc<Hub>>,
+    Path((name, id)): Path<(String, String)>,
+    headers: HeaderMap,
+) -> Response {
+    if owner_request(&hub, &headers, &name, true).await.is_none() {
+        return forbidden();
+    }
+    if let Some(refused) = refused_in_trash(&hub, &name).await {
+        return refused;
+    }
+    let Ok(id) = id.parse::<i64>() else {
+        return no_version();
+    };
+    let store = Arc::clone(&hub.store);
+    let key = name.clone();
+    let version = match tokio::task::spawn_blocking(move || store.version(&key, id)).await {
+        Ok(Ok(Some(doc))) => doc,
+        Ok(Ok(None)) => return no_version(),
+        _ => return unavailable(),
+    };
+    let _ = version;
     not_yet()
 }

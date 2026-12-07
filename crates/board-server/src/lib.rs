@@ -157,6 +157,10 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
             axum::routing::post(documents::duplicate),
         )
         .route("/board/{name}/versions", get(versions::list))
+        .route(
+            "/board/{name}/versions/{id}/restore",
+            axum::routing::post(versions::restore),
+        )
         .route("/auth/session", get(session::info))
         .route("/auth/name", axum::routing::post(session::rename))
         .route("/auth/sign-out", axum::routing::post(session::sign_out))

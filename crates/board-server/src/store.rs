@@ -814,6 +814,28 @@ impl Store {
     }
 }
 
+impl Store {
+    /// The document of version `id` of `document`, if `document` holds it (change
+    /// `document-versions`, design D5).
+    pub(crate) fn version(&self, document: &str, id: i64) -> std::io::Result<Option<Document>> {
+        let content: Option<Vec<u8>> = {
+            let conn = self.conn.lock().map_err(failed)?;
+            conn.query_row(
+                "SELECT content FROM versions WHERE id = ?1 AND document = ?2",
+                params![id, document],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(failed)?
+        };
+        let Some(content) = content else {
+            return Ok(None);
+        };
+        let text = zstd::decode_all(content.as_slice())?;
+        Ok(Some(serde_json::from_slice(&text).map_err(failed)?))
+    }
+}
+
 /// A board of the documents page (change `documents-page`, design D2).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Listed {

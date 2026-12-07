@@ -33,8 +33,8 @@ Test levels: configuration → `cargo test -p board-server --test config`; serve
 
 ## 5. The restore route and its rights
 
-- [ ] 5.1 Write the failing tests `An owner restores a version › A restore outside the owners is refused` and `… › A version of another board is not found` (versions made as in 3.1, their ids read from the database). Run `cargo test -p board-server --test versions an_owner_restores_a_version`; expected failure: `POST /board/a/versions/<id>/restore` is not answered 403 `forbidden` (no route), then not 404 `no-version`.
-- [ ] 5.2 Implement it: route `POST /board/{name}/versions/{id}/restore`, `versions::restore` with the checks of design D5 in order (owner with origin, in-trash, version of this board; the rate limit comes in section 8, disk and shapes in section 9), answering 501 to a checked request on a held version until 6.2.
+- [x] 5.1 Write the failing tests `An owner restores a version › A restore outside the owners is refused` and `… › A version of another board is not found` (versions made as in 3.1, their ids read from the database). Run `cargo test -p board-server --test versions an_owner_restores_a_version`; expected failure: `POST /board/a/versions/<id>/restore` is not answered 403 `forbidden` (no route), then not 404 `no-version`.
+- [x] 5.2 Implement it: route `POST /board/{name}/versions/{id}/restore`, `versions::restore` with the checks of design D5 in order (owner with origin, in-trash, version of this board; the rate limit comes in section 8, disk and shapes in section 9), answering 501 to a checked request on a held version until 6.2.
 
 ## 6. Restoring
 
