@@ -127,4 +127,4 @@ Test levels: configuration → `cargo test -p board-server --test config`; serve
 ## 20. Documentation and gate
 
 - [x] 20.1 Write `docs/decisions/0118-document-versions.md` (design D1 to D12, the reason the restore is not an undo step (D10), the choices made without the owner) and its row in `docs/decisions/README.md`; mention the version fields in the deployment notes where the configuration file is described (`README.md` or decision 0111 notes, as they are today).
-- [ ] 20.2 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npx playwright test e2e/document-versions.spec.ts e2e/documents-page.spec.ts e2e/online-import-export.spec.ts --project=chromium`, then the full `npm run test:e2e`; all green.
+- [x] 20.2 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npx playwright test e2e/document-versions.spec.ts e2e/documents-page.spec.ts e2e/online-import-export.spec.ts --project=chromium`, then the full `npm run test:e2e`; all green.
