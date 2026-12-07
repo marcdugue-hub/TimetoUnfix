@@ -3,8 +3,8 @@ import type { BoardLink, BoardTransport, UploadAnswer } from '../../host/online'
 import { retryDelay } from './backoff'
 import { type MediaAddresses, mediaAddresses } from './media'
 import { Pending } from './pending'
-import type { Peer } from './presence'
-import type { PatchMessage, Role, ServerMessage } from './protocol'
+import { heldByOthers, keptSelection, type Peer, Throttle } from './presence'
+import type { CursorMessage, PatchMessage, Role, SelectMessage, ServerMessage } from './protocol'
 
 /** What the views of the presence read (change `presence`, design D6). */
 export interface Presence {
@@ -166,6 +166,19 @@ export class OnlineClient {
 	private fetching = 0
 	/** The saves waiting until no picture is being fetched. */
 	private idle: (() => void)[] = []
+	/** The presence (change `presence`, design D6): the list of the last `peers`, the pointers of
+	 * the others, the colour and pointer interval of the last welcome. */
+	private peers: Peer[] = []
+	private readonly cursors = new Map<string, { page: string; x: number; y: number }>()
+	private color: number | null = null
+	private cursorMs = 50
+	private cursorThrottle = this.throttle()
+	private readonly presenceListeners = new Set<(presence: Presence) => void>()
+	/** The number of the last `select` sent, and the selection it sent. */
+	private selectN = 0
+	private sentSelection: { page: string; ids: string[] } | null = null
+	/** The held ids last given to the gateway, as a key. */
+	private givenHeld = ''
 
 	constructor(
 		private readonly gateway: OnlineGateway,
@@ -192,13 +205,19 @@ export class OnlineClient {
 	}
 
 	/** Follows the presence of the participants (change `presence`, design D6). */
-	onPresence(_listener: (presence: Presence) => void): () => void {
-		throw new Error('not implemented')
+	onPresence(listener: (presence: Presence) => void): () => void {
+		this.presenceListeners.add(listener)
+		return () => this.presenceListeners.delete(listener)
+	}
+
+	/** The presence as the views read it. */
+	presence(): Presence {
+		return { self: this.participant, color: this.color, peers: this.peers, cursors: this.cursors }
 	}
 
 	/** The pointer of the user over page `page` of the board, `null` when it left the board. */
-	cursor(_page: string, _x: number | null, _y?: number): void {
-		throw new Error('not implemented')
+	cursor(page: string, x: number | null, y = 0): void {
+		this.cursorThrottle.push(x === null ? { t: 'cursor', page: null } : { t: 'cursor', page, x, y })
 	}
 
 	/** The account of a signed-in owner, given by its welcome (change `owner-auth`, design D8). */
@@ -316,11 +335,69 @@ export class OnlineClient {
 		}, retryDelay(this.attempt))
 	}
 
+	private throttle(): Throttle<CursorMessage> {
+		return new Throttle<CursorMessage>(
+			this.cursorMs,
+			(message) => {
+				if (this.participant !== null) this.link?.send(JSON.stringify(message))
+			},
+			{ now: () => Date.now(), later: (run, ms) => setTimeout(run, ms) },
+		)
+	}
+
+	private presenceChanged(): void {
+		const presence = this.presence()
+		for (const listener of this.presenceListeners) listener(presence)
+	}
+
+	/** Gives the gateway the elements the others hold on the current page, when they changed. */
+	private giveHeld(): void {
+		const ids = [...heldByOthers(this.peers, this.participant, this.gateway.currentPage()).keys()]
+		const key = ids.join('\u0000')
+		if (key === this.givenHeld) return
+		this.givenHeld = key
+		this.gateway.setHeld(ids)
+	}
+
+	/** Sends the selection of `delta` when it changed since the last one sent (design D6). */
+	private sendSelection(delta: Delta): void {
+		if (this.participant === null || !this.link || this.currentRole === 'reader') return
+		const ids = (delta.selection ?? []).map((o) => o.id)
+		const sent = this.sentSelection
+		if (sent && sent.page === delta.page && sent.ids.join('\u0000') === ids.join('\u0000')) {
+			return
+		}
+		if (!sent && ids.length === 0) return
+		this.selectN += 1
+		const message: SelectMessage = { t: 'select', n: this.selectN, page: delta.page, ids }
+		this.sentSelection = { page: delta.page, ids }
+		this.link.send(JSON.stringify(message))
+	}
+
+	/** The list of the participants arrived (design D6). */
+	private peersArrived(peers: Peer[]): void {
+		this.peers = peers
+		this.giveHeld()
+		const self = peers.find((p) => p.participant === this.participant)
+		const selection = this.sentSelection?.ids ?? []
+		const kept = keptSelection(selection, self, this.selectN)
+		// The server gave nothing of the last selection (the hold timed out): the page drops it.
+		// The elements another participant won leave the selection through `setHeld`.
+		if (selection.length > 0 && kept.length === 0) {
+			this.gateway.send({ type: 'keyDown', key: 'Escape', mods: {}, t: 0 } as Input, false)
+		}
+		this.presenceChanged()
+	}
+
 	private changed(): void {
 		for (const listener of this.listeners) listener()
 	}
 
 	private local(delta: Delta): void {
+		if (!this.applying) {
+			this.sendSelection(delta)
+			this.giveHeld()
+		}
 		const patch = delta.patch
 		if (this.applying || this.participant === null || !patch || !this.link) return
 		const message: PatchMessage = { t: 'patch', patch }
@@ -348,6 +425,13 @@ export class OnlineClient {
 				this.applying = false
 			}
 			this.want(patchAssets(patch))
+		} else if (message.t === 'peers') {
+			this.peersArrived(message.peers)
+		} else if (message.t === 'cursor') {
+			if (message.page === null) this.cursors.delete(message.from)
+			else
+				this.cursors.set(message.from, { page: message.page, x: message.x ?? 0, y: message.y ?? 0 })
+			this.presenceChanged()
 		}
 	}
 
@@ -398,6 +482,11 @@ export class OnlineClient {
 		this.currentRole = message.role
 		this.key = message.upload ?? null
 		this.currentAccount = message.account ?? null
+		this.color = message.color ?? null
+		if (message.cursorMs !== undefined && message.cursorMs !== this.cursorMs) {
+			this.cursorMs = message.cursorMs
+			this.cursorThrottle = this.throttle()
+		}
 		this.gateway.setSharing(this.sharing())
 		this.current = 'joined'
 		this.attempt = 0

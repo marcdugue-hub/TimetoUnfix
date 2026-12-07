@@ -23,10 +23,10 @@ export type RoleNameKey = 'presence.owner' | 'presence.guest' | 'presence.reader
 /** The initials of a name: the first letters of its first two words, else the first two letters
  * of a one-word name, in capitals; the initial of the role when the name is blank. */
 export function initials(name: string, role: Role): string {
-	const words = name.trim().split(/\s+/).filter(Boolean)
-	if (words.length === 0) return role.charAt(0).toUpperCase()
+	const [first, second] = name.trim().split(/\s+/).filter(Boolean)
+	if (first === undefined) return role.charAt(0).toUpperCase()
 	const letters =
-		words.length > 1 ? `${[...words[0]][0]}${[...words[1]][0]}` : [...words[0]].slice(0, 2).join('')
+		second === undefined ? [...first].slice(0, 2).join('') : `${[...first][0]}${[...second][0]}`
 	return letters.toUpperCase()
 }
 

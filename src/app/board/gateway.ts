@@ -850,6 +850,14 @@ export class BoardGateway {
 		this.send({ type: 'setReadOnly', on, t: 0 }, false)
 	}
 
+	/**
+	 * The elements the other participants of an online board hold (change `presence`, design D5):
+	 * neither selectable nor changeable here. Session state, sent unrecorded.
+	 */
+	setHeld(ids: string[]): void {
+		this.send({ type: 'setHeld', ids, t: 0 }, false)
+	}
+
 	/** The camera of the board, as the core holds it. */
 	camera(): Camera {
 		return this.board.camera()
