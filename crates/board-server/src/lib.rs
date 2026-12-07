@@ -2,6 +2,7 @@
 //! collab-spike: one room per open board, operations numbered, applied last writer wins per shape
 //! and rebroadcast to every participant of the board.
 
+mod account;
 mod config;
 mod documents;
 mod facilitation;
@@ -166,6 +167,7 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
         )
         .route("/privacy/facts", get(privacy::facts))
         .route("/auth/session", get(session::info))
+        .route("/auth/account", axum::routing::delete(account::delete))
         .route("/auth/name", axum::routing::post(session::rename))
         .route("/auth/sign-out", axum::routing::post(session::sign_out))
         .with_state(Arc::clone(&hub));

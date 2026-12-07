@@ -18,8 +18,8 @@ Test levels: configuration → `cargo test -p board-server --test config`; facts
 
 ## 3. The deletion route and its rights
 
-- [ ] 3.1 Write the failing test `An owner deletes its account › A deletion without the token or from another origin is refused` in new `crates/board-server/tests/account.rs`. The six requests of the scenario (no session; the guest link token only; no token; a wrong token; no `Origin`; `Origin: http://evil.example`). Run `cargo test -p board-server --test account refused`; expected failure: the answers are 404 or 405 (no route), not 403 `forbidden`.
-- [ ] 3.2 Implement it: new module `account.rs` with `delete` and the route `DELETE /auth/account` in `lib.rs`, `session::checked` made `pub(crate)` and called first (design D3); a checked request is answered 501 until 4.2.
+- [x] 3.1 Write the failing test `An owner deletes its account › A deletion without the token or from another origin is refused` in new `crates/board-server/tests/account.rs`. The six requests of the scenario (no session; the guest link token only; no token; a wrong token; no `Origin`; `Origin: http://evil.example`). Run `cargo test -p board-server --test account refused`; expected failure: the answers are 404 or 405 (no route), not 403 `forbidden`.
+- [x] 3.2 Implement it: new module `account.rs` with `delete` and the route `DELETE /auth/account` in `lib.rs`, `session::checked` made `pub(crate)` and called first (design D3); a checked request is answered 501 until 4.2.
 
 ## 4. Boards owned alone
 
