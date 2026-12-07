@@ -350,3 +350,36 @@ async fn a_board_of_a_deleted_co_owner_stays_in_the_documents_page_of_the_others
     assert_eq!(listed(&c, "mine").await, Vec::<String>::new());
     assert_eq!(listed(&c, "shared").await, vec!["shared".to_owned()]);
 }
+
+/// An owner deletes its account › A board the account created and left names it no more
+#[tokio::test]
+async fn an_owner_deletes_its_account_a_board_the_account_created_and_left_names_it_no_more() {
+    let fake = board_oidc_fake::start().await.expect("the fake provider");
+    let text = format!(
+        "{}[[owners]]\nemail = {A:?}\n[[owners]]\nemail = {B:?}\nquota_bytes = 1000\n",
+        signed_in_text(&fake, &[], "snapshot_seconds = 1")
+    );
+    let config = Config::parse(&text).expect("a whitelist with a quota");
+    let addr = start(config.clone()).await;
+    let a = Owner::sign_in(addr, &fake, &config, A).await;
+    let b = Owner::sign_in(addr, &fake, &config, B).await;
+    let (id_a, id_b) = (account_id(&config, 0), account_id(&config, 1));
+    let (mut socket, welcome) = a.join("r").await;
+    assert_eq!(a.add_owner("r", B).await.status, 200);
+    apply(&mut socket, vec![put("P", 0.0)]).await;
+    wait_ms(2000).await;
+    let uploaded = upload(addr, "r", Some(&key_of(&welcome)), &png_of_size(800, 1)).await;
+    assert_eq!(uploaded.status, 201);
+    assert_eq!(b.remove_owner("r", id_a).await.status, 200);
+    assert_eq!(stored_owner(&config, "r"), id_a.to_string());
+    assert_eq!(delete_account(&a).await.status, 204);
+    assert_eq!(ranks(&config, "r"), vec![(id_b, 0)]);
+    assert_eq!(stored_owner(&config, "r"), id_b.to_string());
+    let (_b, welcome_b) = b.join("r").await;
+    let refused = upload(addr, "r", Some(&key_of(&welcome_b)), &png_of_size(300, 2)).await;
+    assert_eq!(
+        (refused.status, code_of(&refused)),
+        (507, Value::from("quota-exceeded")),
+        "the image of r counts against B"
+    );
+}
