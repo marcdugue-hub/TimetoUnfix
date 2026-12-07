@@ -1349,6 +1349,8 @@ impl Store {
             "DELETE FROM document_owners WHERE document = ?1",
             "DELETE FROM links WHERE document = ?1",
             "DELETE FROM document_media WHERE document = ?1",
+            // Its versions go with it (change `document-versions`, design D2).
+            "DELETE FROM versions WHERE document = ?1",
         ] {
             tx.execute(table, params![document]).map_err(failed)?;
         }

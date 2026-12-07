@@ -68,8 +68,8 @@ Test levels: configuration → `cargo test -p board-server --test config`; serve
 - [x] 10.3 Write the test `A changed document gets one version per rhythm › A version of an old state counts from when it was taken`. Run `cargo test -p board-server --test versions counts_from_when_it_was_taken`; expected to pass at once after 3.4 and 10.2, which count on `taken` (guard against counting the rhythm or the retention on `time`, design D1): commit it as a guard and say so; if it fails, its own Green follows.
 - [x] 10.4 Write the failing test `Versions are kept for the retention delay and within a count › A document keeps at most the configured number of versions`. Run `cargo test -p board-server --test versions at_most_the_configured_number`; expected failure: 4 versions, not 2.
 - [x] 10.5 Implement it: after each insert, the versions beyond `max_versions_per_document` deleted, `before-restore` ones first, oldest first (design D2).
-- [ ] 10.6 Write the failing test `Versions are kept for the retention delay and within a count › A board deleted for good loses its versions`. Run `cargo test -p board-server --test versions deleted_for_good`; expected failure: the count of versions of "a" is 1, not 0.
-- [ ] 10.7 Implement it: `remove_board` deletes the versions in its transaction (also reached by the trash purge).
+- [x] 10.6 Write the failing test `Versions are kept for the retention delay and within a count › A board deleted for good loses its versions`. Run `cargo test -p board-server --test versions deleted_for_good`; expected failure: the count of versions of "a" is 1, not 0.
+- [x] 10.7 Implement it: `remove_board` deletes the versions in its transaction (also reached by the trash purge).
 - [ ] 10.8 Write the test `Versions are kept for the retention delay and within a count › A duplicated board starts without versions`. Run `cargo test -p board-server --test versions duplicated_board`; expected to pass at once (`duplicate_board` copies only `documents`, owners and media links): commit it as a guard and say so.
 
 ## 11. Images named by versions
