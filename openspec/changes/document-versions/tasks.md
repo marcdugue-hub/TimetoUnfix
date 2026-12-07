@@ -25,7 +25,7 @@ Test levels: configuration → `cargo test -p board-server --test config`; serve
 ## 4. The rate limit
 
 - [ ] 4.1 Write the failing test `The version routes are rate-limited per owner › Version requests beyond the rate are refused`. Run `cargo test -p board-server --test versions beyond_the_rate`; expected failure: the fourth answer is 200, not 429 `rate-limited`.
-- [ ] 4.2 Implement it: the per-account window of design D7 in `Hub`, checked by `list` after the owner check (the restore route uses the same check from 6.2).
+- [ ] 4.2 Implement it: the per-account window of design D7 in `Hub`, checked by `list` after the owner check (the restore route gets the same check in 6.4).
 
 ## 5. The restore patch in `board-model`
 
@@ -36,8 +36,9 @@ Test levels: configuration → `cargo test -p board-server --test config`; serve
 ## 6. The restore route and its rights
 
 - [ ] 6.1 Write the failing tests `An owner restores a version › A restore outside the owners is refused` and `… › A version of another board is not found` (versions made as in 3.1). Run `cargo test -p board-server --test versions an_owner_restores_a_version`; expected failure: `POST /board/a/versions/<id>/restore` answers 404 without a code (no route) instead of 403 `forbidden`, then 404 without the code `no-version`.
-- [ ] 6.2 Implement it: route `POST /board/{name}/versions/{id}/restore`, `versions::restore` with the checks of design D5 in order (owner with origin, rate limit, in-trash, version of this board), answering 501 to a checked request on a held version until 7.2.
-- [ ] 6.3 Write the test `The version routes are rate-limited per owner › A restore beyond the rate is refused`. Run `cargo test -p board-server --test versions a_restore_beyond_the_rate`; expected to pass at once (6.2 puts the rate check of 4.2 in the restore route, design D5): commit it as a guard and say so; if it fails, its own Green follows.
+- [ ] 6.2 Implement it: route `POST /board/{name}/versions/{id}/restore`, `versions::restore` with the checks of design D5 in order (owner with origin, in-trash, version of this board; the rate limit comes in 6.4), answering 501 to a checked request on a held version until 7.2.
+- [ ] 6.3 Write the failing test `The version routes are rate-limited per owner › A restore beyond the rate is refused`. Run `cargo test -p board-server --test versions a_restore_beyond_the_rate`; expected failure: the restore is answered 501, not 429 `rate-limited`.
+- [ ] 6.4 Implement it: the rate check of 4.2 in the restore route, after the owner check (design D5).
 
 ## 7. Restoring
 
