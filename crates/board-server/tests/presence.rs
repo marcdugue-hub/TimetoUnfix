@@ -149,3 +149,18 @@ async fn a_selected_element_is_held_by_its_selector_the_first_selection_wins() {
         serde_json::json!(["s1"])
     );
 }
+
+/// A selected element is held by its selector › The server refuses a change of a held element
+#[tokio::test]
+async fn a_selected_element_is_held_by_its_selector_the_server_refuses_a_change_of_a_held_element()
+{
+    let addr = start(config()).await;
+    let ((mut first, _), (mut second, _)) = two_on_a_with_s1(addr, "", "").await;
+    send_select(&mut first, 1, "page-0", &["s1"]).await;
+    frames_of(&mut second, "peers").await;
+    send_patch(&mut second, vec![put("s1", 200.0)]).await;
+    let board = refused_with(&mut second, "held").await;
+    assert_eq!(board.pages[0].shapes, vec![post_it("s1", 0.0)]);
+    assert_eq!(frames_of(&mut first, "patch").await, Vec::<Value>::new());
+    assert_eq!(frames_of(&mut second, "patch").await, Vec::<Value>::new());
+}
