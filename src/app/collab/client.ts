@@ -325,6 +325,10 @@ export class OnlineClient {
 			this.attempt = 0
 			this.pending.clear()
 			this.gateway.setReadOnly(true)
+			// The pointers and holds of the others are hidden until the next welcome; the list stays.
+			this.cursors.clear()
+			this.giveHeld()
+			this.presenceChanged()
 			this.changed()
 		} else {
 			this.attempt += 1
@@ -354,7 +358,10 @@ export class OnlineClient {
 
 	/** Gives the gateway the elements the others hold on the current page, when they changed. */
 	private giveHeld(): void {
-		const ids = [...heldByOthers(this.peers, this.participant, this.gateway.currentPage()).keys()]
+		const ids =
+			this.current === 'reconnecting'
+				? []
+				: [...heldByOthers(this.peers, this.participant, this.gateway.currentPage()).keys()]
 		const key = ids.join('\u0000')
 		if (key === this.givenHeld) return
 		this.givenHeld = key
@@ -489,6 +496,9 @@ export class OnlineClient {
 		this.currentRole = message.role
 		this.key = message.upload ?? null
 		this.currentAccount = message.account ?? null
+		// The server released the selection of the lost connection: it is sent again on its next
+		// change (design D6).
+		this.sentSelection = null
 		this.color = message.color ?? null
 		if (message.cursorMs !== undefined && message.cursorMs !== this.cursorMs) {
 			this.cursorMs = message.cursorMs
