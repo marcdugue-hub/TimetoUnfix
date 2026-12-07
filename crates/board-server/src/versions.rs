@@ -59,7 +59,27 @@ pub(crate) async fn restore(
     };
     let boards = hub.boards.lock().await;
     let Some(shared) = boards.get(&name).map(Arc::clone) else {
-        return not_yet();
+        // A board nobody has open is restored in storage, under the lock of the rooms.
+        let store = Arc::clone(&hub.store);
+        let key = name.clone();
+        let written = tokio::task::spawn_blocking(move || -> std::io::Result<()> {
+            let mut stored = store.load(&key)?.unwrap_or_else(|| crate::store::Stored {
+                seq: 0,
+                seeds: Vec::new(),
+                doc: board_model::patch::fold(board_model::Document::default()),
+            });
+            store.add_version(&key, "before-restore", &stored.doc, stored.seq)?;
+            stored.doc = restored(&stored.doc, version);
+            stored.seq += 1;
+            store.save(&key, &stored)
+        })
+        .await;
+        drop(boards);
+        if !matches!(written, Ok(Ok(()))) {
+            return unavailable();
+        }
+        crate::log::info("version-restored", json!({ "board": name, "version": id }));
+        return answer(StatusCode::OK, json!({}));
     };
     let mut room = shared.lock().await;
     // The state before the restore is kept first, so that a failure loses nothing (design D5).
