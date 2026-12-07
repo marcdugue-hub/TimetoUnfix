@@ -221,3 +221,69 @@ async fn pointer_positions_are_throttled_and_never_stored_presence_is_never_stor
         );
     }
 }
+
+/// The entry of `participant` in the last of the `peers` messages `lists`.
+fn entry_in(lists: &[Value], participant: &Value) -> Value {
+    lists
+        .last()
+        .and_then(|list| list["peers"].as_array())
+        .and_then(|peers| peers.iter().find(|p| &p["participant"] == participant))
+        .cloned()
+        .unwrap_or_else(|| panic!("an entry of {participant} in {lists:?}"))
+}
+
+/// A selected element is held by its selector › A reader holds nothing
+#[tokio::test]
+async fn a_selected_element_is_held_by_its_selector_a_reader_holds_nothing() {
+    let addr = start(config()).await;
+    let ((mut owner, _), (mut reader, reader_welcome)) =
+        two_on_a_with_s1(addr, "", "role=reader").await;
+    send_select(&mut reader, 1, "page-0", &["s1"]).await;
+    let lists = frames_of(&mut owner, "peers").await;
+    assert_eq!(
+        held_in(&lists, &reader_welcome["participant"]),
+        serde_json::json!([])
+    );
+    send_patch(&mut owner, vec![put("s1", 200.0)]).await;
+    assert!(next_of(&mut owner, "patch").await["seq"].is_u64());
+    frames_of(&mut reader, "peers").await;
+}
+
+/// The server checks every presence message › A guest cannot hold an element of a page it cannot
+/// see
+#[tokio::test]
+async fn the_server_checks_every_presence_message_a_guest_cannot_hold_an_element_of_a_page_it_cannot_see()
+ {
+    let (_fake, (mut owner, _), (mut guest, guest_welcome)) =
+        owner_and_guest_of_p1(|_| {}, Vec::new(), vec![post_it("s2", 0.0)]).await;
+    frames_of(&mut owner, "peers").await;
+    send_select(&mut guest, 1, "p2", &["s2"]).await;
+    let lists = frames_of(&mut owner, "peers").await;
+    assert_eq!(
+        held_in(&lists, &guest_welcome["participant"]),
+        serde_json::json!([])
+    );
+    send_patch(
+        &mut owner,
+        vec![put_on(
+            &board_model::PageId::new("p2"),
+            post_it("s2", 200.0),
+        )],
+    )
+    .await;
+    let message = next_of(&mut owner, "patch").await;
+    assert!(message["seq"].is_u64(), "{message}");
+}
+
+/// The server checks every presence message › A guest sees no hold on a page it cannot see
+#[tokio::test]
+async fn the_server_checks_every_presence_message_a_guest_sees_no_hold_on_a_page_it_cannot_see() {
+    let (_fake, (mut owner, owner_welcome), (mut guest, _)) =
+        owner_and_guest_of_p1(|_| {}, Vec::new(), vec![post_it("s2", 0.0)]).await;
+    frames_of(&mut guest, "peers").await;
+    send_select(&mut owner, 1, "p2", &["s2"]).await;
+    let lists = frames_of(&mut guest, "peers").await;
+    let entry = entry_in(&lists, &owner_welcome["participant"]);
+    assert_eq!(entry["held"], serde_json::json!([]), "{entry}");
+    assert!(entry.get("page").is_none(), "{entry}");
+}
