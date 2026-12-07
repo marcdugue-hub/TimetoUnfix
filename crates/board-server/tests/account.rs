@@ -463,3 +463,45 @@ async fn an_owner_deletes_its_account_the_images_of_the_removed_boards_are_colle
     assert_eq!(media_status(addr, &x).await, 404, "X is collected");
     assert_eq!(media_status(addr, &y).await, 200, "Y stays for b");
 }
+
+/// The deletion of an account is final › A deleted owner signs in to a new empty account
+#[tokio::test]
+async fn the_deletion_of_an_account_is_final_a_deleted_owner_signs_in_to_a_new_empty_account() {
+    let (fake, config, addr) = server(&[A], "snapshot_seconds = 1").await;
+    let a = Owner::sign_in(addr, &fake, &config, A).await;
+    let renamed = common::auth::post(
+        addr,
+        "/auth/name",
+        &a.cookie,
+        &a.csrf,
+        &a.origin,
+        r#"{"name":"Ada"}"#,
+    )
+    .await;
+    assert_eq!(renamed.status, 200);
+    let (mut socket, _) = a.join("a").await;
+    apply(&mut socket, vec![put("P", 0.0)]).await;
+    wait_ms(2000).await;
+    assert_eq!(listed(&a, "mine").await, vec!["a".to_owned()]);
+    assert_eq!(delete_account(&a).await.status, 204);
+    let identity = board_oidc_fake::Identity {
+        name: "Ada Lovelace".to_owned(),
+        ..board_oidc_fake::Identity::of(A)
+    };
+    let cookie = common::auth::sign_in_as(addr, &fake, "google", "/", &identity)
+        .await
+        .cookie();
+    let session = common::auth::session_of(addr, &cookie).await;
+    assert_eq!(session["name"], "Ada Lovelace", "{session}");
+    let again = Owner {
+        addr,
+        cookie,
+        csrf: session["csrf"].as_str().expect("a CSRF token").to_owned(),
+        origin: a.origin.clone(),
+    };
+    assert_eq!(listed(&again, "mine").await, Vec::<String>::new());
+    assert_eq!(listed(&again, "shared").await, Vec::<String>::new());
+    let (_socket, welcome) = again.join("a").await;
+    assert_eq!(welcome["role"], "owner", "{welcome}");
+    assert_eq!(shape_ids(&document_of(&welcome)), Vec::<String>::new());
+}
