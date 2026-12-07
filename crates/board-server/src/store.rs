@@ -1735,17 +1735,20 @@ impl Store {
     pub(crate) fn forget_owner(&self, owner: i64) -> std::io::Result<()> {
         let mut conn = self.conn.lock().map_err(failed)?;
         let tx = conn.transaction().map_err(failed)?;
-        // The boards it created and still owns with others (design D6).
+        // The boards it created and still owns with others, and those it created and left
+        // (design D6).
         let led: Vec<String> = {
             let mut statement = tx
                 .prepare(
                     "SELECT d.document FROM document_owners d WHERE d.owner_id = ?1 AND d.rank = 0
                      AND EXISTS (SELECT 1 FROM document_owners o
-                                 WHERE o.document = d.document AND o.owner_id <> ?1)",
+                                 WHERE o.document = d.document AND o.owner_id <> ?1)
+                     UNION
+                     SELECT name FROM documents WHERE owner = ?2",
                 )
                 .map_err(failed)?;
             statement
-                .query_map(params![owner], |row| row.get(0))
+                .query_map(params![owner, owner.to_string()], |row| row.get(0))
                 .map_err(failed)?
                 .collect::<Result<_, _>>()
                 .map_err(failed)?
@@ -1761,7 +1764,9 @@ impl Store {
             tx.execute(
                 "UPDATE document_owners SET rank = 0 WHERE document = ?1 AND owner_id = (
                    SELECT owner_id FROM document_owners WHERE document = ?1
-                   ORDER BY rank LIMIT 1)",
+                   ORDER BY rank LIMIT 1)
+                 AND NOT EXISTS (SELECT 1 FROM document_owners
+                                 WHERE document = ?1 AND rank = 0)",
                 params![document],
             )
             .map_err(failed)?;
@@ -1769,7 +1774,8 @@ impl Store {
                 "UPDATE documents SET owner = (
                    SELECT CAST(owner_id AS TEXT) FROM document_owners
                    WHERE document = ?1 AND rank = 0)
-                 WHERE name = ?1 AND owner = ?2",
+                 WHERE name = ?1 AND owner = ?2 AND EXISTS (
+                   SELECT 1 FROM document_owners WHERE document = ?1 AND rank = 0)",
                 params![document, owner.to_string()],
             )
             .map_err(failed)?;
