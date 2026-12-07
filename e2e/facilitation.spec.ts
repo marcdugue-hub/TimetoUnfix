@@ -9,7 +9,7 @@ import {
 	welcomeRoles,
 } from './helpers/auth'
 import { setCamera } from './helpers/editor'
-import { make, pressEscape } from './helpers/gestures'
+import { make, pressEscape, redo, undo } from './helpers/gestures'
 import { installLink, linkOf } from './helpers/link'
 import { joinAs, linkAddress, makeLink, openLink, shareDialog } from './helpers/links'
 import { addOwner, openShare } from './helpers/owners'
@@ -24,7 +24,7 @@ import {
 	renamePage,
 	switchPage,
 } from './helpers/pages'
-import { uniqueBoard } from './helpers/participants'
+import { idsOf, uniqueBoard } from './helpers/participants'
 import { presentButton } from './helpers/presentation'
 import {
 	presentationNumber,
@@ -607,6 +607,52 @@ test.describe('A follower who reconnects comes back to the facilitation', () => 
 		await loseConnection(bob)
 		await restoreConnection(bob)
 		await expect(following(bob)).toHaveText('Following Ada', { timeout: 2_000 })
+		await ada.context().close()
+		await bob.context().close()
+	})
+})
+
+/** Waits until both pages hold exactly the shapes `ids` on their current page. */
+async function bothHold(a: Page, b: Page, ids: string[]): Promise<void> {
+	await expect.poll(() => idsOf(a)).toEqual(ids)
+	await expect.poll(() => idsOf(b)).toEqual(ids)
+}
+
+test.describe('Facilitation is not an undo step', () => {
+	test('Undo after being led undoes the gesture before', async ({ browser }) => {
+		const { ada, bob } = await workshop(browser, 'undo led', ['Today', 'Target'])
+		const postIt = await make(bob, 'postIt', { x: 400, y: 300 })
+		await pressEscape(bob)
+		await bothHold(ada, bob, [postIt])
+		await leadButton(ada).click()
+		await expect(following(bob)).toHaveText('Following Ada')
+		await choosePage(ada, 'Target')
+		await expect(pageControl(bob)).toContainText('Target', { timeout: 1_000 })
+		await choosePage(ada, 'Today')
+		await expect(pageControl(bob)).toContainText('Today', { timeout: 1_000 })
+		await bob.getByTestId('board').focus()
+		await undo(bob)
+		await bothHold(ada, bob, [])
+		await redo(bob)
+		await bothHold(ada, bob, [postIt])
+		await ada.context().close()
+		await bob.context().close()
+	})
+
+	test('Undo after leading undoes the gesture before', async ({ browser }) => {
+		const { ada, bob } = await workshop(browser, 'undo leading', ['Today', 'Target'])
+		const postIt = await make(ada, 'postIt', { x: 400, y: 300 })
+		await pressEscape(ada)
+		await bothHold(ada, bob, [postIt])
+		await leadButton(ada).click()
+		await expect(following(bob)).toHaveText('Following Ada')
+		await leadButton(ada).click()
+		await expect(following(bob)).toHaveCount(0)
+		await ada.getByTestId('board').focus()
+		await undo(ada)
+		await bothHold(ada, bob, [])
+		await redo(ada)
+		await bothHold(ada, bob, [postIt])
 		await ada.context().close()
 		await bob.context().close()
 	})
