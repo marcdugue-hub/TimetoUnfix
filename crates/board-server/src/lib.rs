@@ -683,8 +683,10 @@ async fn receive(hub: &Arc<Hub>, name: &str, shared: &Arc<Mutex<Room>>, from: &s
                 return;
             }
             Ok(Incoming::Goto { page }) => {
-                let mut room = room.lock().await;
-                facilitation::goto(&mut room, from, &page);
+                let kinds = facilitation::goto(&mut *room.lock().await, from, &page);
+                if let Some(kinds) = kinds {
+                    lead_to(hub, name, room, from, &page, kinds).await;
+                }
                 return;
             }
             Ok(Incoming::Present { frame }) => {
@@ -741,6 +743,33 @@ async fn receive(hub: &Arc<Hub>, name: &str, shared: &Arc<Mutex<Room>>, from: &s
             room.refuse(from, code);
         }
     }
+}
+
+/// Leads the participants of room `name` to the page `page` of the facilitator `from` (change
+/// `facilitation`, design D2): the page is added to the stored links `kinds` outside the lock of
+/// the room, their participants get their new view, then every other participant gets `goto`.
+async fn lead_to(
+    hub: &Arc<Hub>,
+    name: &str,
+    room: &Arc<Mutex<Room>>,
+    from: &str,
+    page: &str,
+    kinds: Vec<&'static str>,
+) {
+    for kind in kinds {
+        let store = Arc::clone(&hub.store);
+        let (board, p) = (name.to_owned(), page.to_owned());
+        let added =
+            tokio::task::spawn_blocking(move || store.add_link_page(&board, kind, &p)).await;
+        if let Ok(Ok(Some(pages))) = added {
+            room.lock().await.set_link_pages(kind, &pages);
+            log::info(
+                "link-set",
+                serde_json::json!({ "board": name, "kind": kind }),
+            );
+        }
+    }
+    facilitation::send_goto(&*room.lock().await, from, page);
 }
 
 /// The rate of one connection (design D7): a token bucket of capacity and refill

@@ -62,6 +62,13 @@ pub(crate) fn cursor(from: &str, page: Option<&str>, x: f64, y: f64) -> Utf8Byte
     .into()
 }
 
+/// The page `page` the facilitator `from` leads to (change `facilitation`, design D1).
+pub(crate) fn goto(from: &str, page: &str) -> Utf8Bytes {
+    json!({ "t": "goto", "from": from, "page": page })
+        .to_string()
+        .into()
+}
+
 /// A patch numbered `seq`, sent by `from`, for every participant of the room.
 pub(crate) fn numbered(from: &str, seq: u64, patch: &Patch) -> Utf8Bytes {
     json!({ "t": "patch", "from": from, "seq": seq, "patch": patch })

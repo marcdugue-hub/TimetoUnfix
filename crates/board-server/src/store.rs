@@ -586,6 +586,42 @@ impl Store {
             .ok_or_else(|| failed("the link was not stored"))
     }
 
+    /// Adds the page `page` to the link `kind` of `document` (change `facilitation`, design D2),
+    /// read and written in one transaction so that concurrent additions never lose a page; the
+    /// token is kept. The link's pages as stored, `None` when the document has no such link.
+    pub(crate) fn add_link_page(
+        &self,
+        document: &str,
+        kind: &str,
+        page: &str,
+    ) -> std::io::Result<Option<Vec<String>>> {
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        let stored: Option<String> = tx
+            .query_row(
+                "SELECT pages FROM links WHERE document = ?1 AND kind = ?2",
+                params![document, kind],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(failed)?;
+        let Some(stored) = stored else {
+            return Ok(None);
+        };
+        let mut pages: Vec<String> = serde_json::from_str(&stored).map_err(failed)?;
+        if !pages.iter().any(|p| p == page) {
+            pages.push(page.to_owned());
+            let pages_json = serde_json::to_string(&pages).map_err(failed)?;
+            tx.execute(
+                "UPDATE links SET pages = ?3 WHERE document = ?1 AND kind = ?2",
+                params![document, kind, pages_json],
+            )
+            .map_err(failed)?;
+        }
+        tx.commit().map_err(failed)?;
+        Ok(Some(pages))
+    }
+
     /// Gives the link `kind` of `document` the new token `token`, its pages kept (change
     /// `guest-links`, design D6): the link as stored, `None` when the document has no such link.
     pub(crate) fn new_token(

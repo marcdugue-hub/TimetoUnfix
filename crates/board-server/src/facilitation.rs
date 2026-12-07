@@ -2,6 +2,7 @@
 //! on, the page it leads to, the presentation every participant follows. Pure functions over the
 //! room; each validates before any change and returns what to send.
 
+use crate::protocol;
 use crate::rights::Role;
 use crate::room::Room;
 
@@ -30,8 +31,26 @@ pub(crate) fn lead(room: &mut Room, from: &str, on: bool) -> bool {
 /// Takes the `goto` of `from` to `page` (design D2): the link kinds to widen with `page`, `None`
 /// when the message is dropped.
 pub(crate) fn goto(room: &mut Room, from: &str, page: &str) -> Option<Vec<&'static str>> {
-    let _ = (room, from, page);
-    todo!()
+    let _ = from;
+    let kinds = ["guest", "reader"]
+        .into_iter()
+        .filter(|kind| {
+            room.participants
+                .values()
+                .any(|p| p.link.as_deref() == Some(*kind) && !p.sees(page))
+        })
+        .collect();
+    Some(kinds)
+}
+
+/// Sends the `goto` of `from` to `page` to every other participant of `room` (design D1).
+pub(crate) fn send_goto(room: &Room, from: &str, page: &str) {
+    let message = protocol::goto(from, page);
+    for (id, p) in &room.participants {
+        if id != from {
+            let _ = p.queue.try_send(message.clone());
+        }
+    }
 }
 
 /// Takes the `present` of `from` (design D2): the ids of the participants whose view changed,
