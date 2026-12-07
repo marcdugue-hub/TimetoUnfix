@@ -9,7 +9,7 @@ use common::*;
 
 fn held(e: &mut Editor, ids: &[&str]) {
     e.handle(Input::SetHeld {
-        ids: ids.iter().map(|s| ShapeId::new(*s)).collect(),
+        ids: ids.iter().map(|s| ShapeId::new(s)).collect(),
         t: 0.0,
     });
 }
@@ -84,7 +84,11 @@ fn held_an_undo_that_moves_a_held_element_waits_for_the_release() {
     assert_eq!(e.undo_count(), 1);
     held(&mut e, &["a"]);
     undo(&mut e);
-    assert_eq!(pos(&e, "a"), (0.0, 300.0), "the undo moved the held Post-it");
+    assert_eq!(
+        pos(&e, "a"),
+        (0.0, 300.0),
+        "the undo moved the held Post-it"
+    );
     assert_eq!(e.undo_count(), 1, "the undo left its stack");
     held(&mut e, &[]);
     undo(&mut e);
