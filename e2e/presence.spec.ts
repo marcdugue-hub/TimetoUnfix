@@ -6,6 +6,7 @@ import {
 	make,
 	pressEscape,
 	readShape,
+	redo,
 	selectAllShortcut,
 	selectedIds,
 	toScreen,
@@ -398,6 +399,29 @@ test.describe('A selected element is held by its selector', () => {
 		await expect
 			.poll(() => positionOf(bob, id), { timeout: 2_000 })
 			.toEqual({ x: before.x + 200, y: before.y })
+		await bob.context().close()
+	})
+})
+
+test.describe('Presence is not an undo step', () => {
+	test('Undo after selecting undoes the gesture before', async ({ browser }) => {
+		const { ada, bob, id } = await adaAndBob(browser, 'presence undo')
+		const created = await make(ada, 'postIt', { x: 800, y: 300 })
+		await pressEscape(ada)
+		await deselect(ada)
+		await expect.poll(() => idsOf(bob), { timeout: 2_000 }).toEqual([id, created])
+		await click(ada, await centerOf(ada, id))
+		await expect(lock(bob, 'Ada')).toBeVisible({ timeout: 1_000 })
+		await deselect(ada)
+		await expect(lock(bob, 'Ada')).toHaveCount(0, { timeout: 1_000 })
+		await pointTo(ada, { x: 200, y: 600 })
+		await undo(ada)
+		await expect.poll(() => idsOf(ada), { timeout: 2_000 }).toEqual([id])
+		await expect.poll(() => idsOf(bob), { timeout: 2_000 }).toEqual([id])
+		await redo(ada)
+		await expect.poll(() => idsOf(ada), { timeout: 2_000 }).toEqual([id, created])
+		await expect.poll(() => idsOf(bob), { timeout: 2_000 }).toEqual([id, created])
+		await ada.context().close()
 		await bob.context().close()
 	})
 })
