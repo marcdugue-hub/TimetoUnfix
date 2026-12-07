@@ -54,3 +54,93 @@ pub(crate) fn cursor(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::rights::Role;
+    use crate::room::Participant;
+    use serde_json::{Value, json};
+    use tokio::sync::mpsc;
+
+    fn participant(role: Role, color: u8) -> Participant {
+        let (queue, _) = mpsc::channel(1);
+        Participant {
+            queue,
+            seed: "abcd".to_owned(),
+            role,
+            upload: None,
+            account: None,
+            owner: None,
+            link: None,
+            name: None,
+            color,
+            page: None,
+            last_cursor: None,
+            held: Default::default(),
+            select_n: 0,
+        }
+    }
+
+    fn room_of(colors: &[u8], joined: u64) -> Room {
+        let mut room = Room {
+            joined,
+            ..Room::default()
+        };
+        for (i, c) in colors.iter().enumerate() {
+            room.participants
+                .insert(format!("p{}", i + 1), participant(Role::Owner, *c));
+        }
+        room
+    }
+
+    #[test]
+    fn color_is_the_first_index_no_participant_holds() {
+        assert_eq!(color(&room_of(&[], 0)), 0);
+        assert_eq!(color(&room_of(&[0, 1, 3], 3)), 2);
+    }
+
+    #[test]
+    fn color_is_the_rank_modulo_eight_when_all_eight_are_held() {
+        assert_eq!(color(&room_of(&[0, 1, 2, 3, 4, 5, 6, 7], 10)), 2);
+    }
+
+    #[test]
+    fn peers_for_gives_names_roles_colours_pages_and_holds_through_the_view() {
+        let mut room = Room::default();
+        let mut owner = participant(Role::Owner, 0);
+        owner.account = Some("Ada".to_owned());
+        owner.page = Some("p2".to_owned());
+        owner.held = ["s2".to_owned()].into();
+        owner.select_n = 3;
+        room.participants.insert("p1".to_owned(), owner);
+        let mut guest = participant(Role::Guest(Some(vec!["p1".to_owned()])), 1);
+        guest.link = Some("guest".to_owned());
+        guest.name = Some("Bob".to_owned());
+        guest.page = Some("p1".to_owned());
+        guest.held = ["s1".to_owned()].into();
+        guest.select_n = 1;
+        room.participants.insert("p2".to_owned(), guest);
+        room.participants
+            .insert("p3".to_owned(), participant(Role::Reader(None), 2));
+
+        let whole: Value = serde_json::from_str(&peers_for(&room, "p1")).expect("JSON");
+        assert_eq!(
+            whole,
+            json!({ "t": "peers", "peers": [
+                { "participant": "p1", "name": "Ada", "role": "owner", "color": 0,
+                  "page": "p2", "held": ["s2"], "n": 3 },
+                { "participant": "p2", "name": "Bob", "role": "guest", "color": 1,
+                  "page": "p1", "held": ["s1"], "n": 1 },
+                { "participant": "p3", "role": "reader", "color": 2, "held": [], "n": 0 },
+            ]})
+        );
+        let guest_view: Value = serde_json::from_str(&peers_for(&room, "p2")).expect("JSON");
+        assert_eq!(
+            guest_view["peers"][0],
+            json!({ "participant": "p1", "name": "Ada", "role": "owner", "color": 0,
+                    "held": [], "n": 3 })
+        );
+        assert_eq!(guest_view["peers"][1]["held"], json!(["s1"]));
+    }
+}

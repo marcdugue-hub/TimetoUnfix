@@ -612,6 +612,8 @@ async fn join(
             color,
             page: None,
             last_cursor: None,
+            held: Default::default(),
+            select_n: 0,
         },
     );
     // The welcome is the first message of the queue: any patch numbered later comes after.

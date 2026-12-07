@@ -56,6 +56,10 @@ pub(crate) struct Participant {
     pub(crate) page: Option<String>,
     /// When the last pointer position of the participant was relayed (design D2).
     pub(crate) last_cursor: Option<std::time::Instant>,
+    /// The elements the participant holds by its selection (change `presence`, design D4).
+    pub(crate) held: BTreeSet<String>,
+    /// The number of the last `select` taken from the participant (design D4).
+    pub(crate) select_n: u64,
 }
 
 impl Participant {

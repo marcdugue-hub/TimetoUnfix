@@ -319,7 +319,10 @@ async fn the_presence_limits_come_from_the_configuration_file_the_presence_limit
     );
     let set = Config::parse("cursor_interval_ms = 1000\nselection_hold_seconds = 1\n")
         .expect("both fields");
-    assert_eq!((set.cursor_interval_ms, set.selection_hold_seconds), (1000, 1));
+    assert_eq!(
+        (set.cursor_interval_ms, set.selection_hold_seconds),
+        (1000, 1)
+    );
     let addr = common::start(common::config()).await;
     let (_socket, welcome) = common::welcomed(addr, "a", "").await;
     assert_eq!(welcome["cursorMs"], 50, "{welcome}");

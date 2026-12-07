@@ -52,6 +52,12 @@ async fn join(addr: SocketAddr, board: &str) -> Socket {
     socket
 }
 
+/// True when the text `text` is a presence message (`peers` or `cursor`, change `presence`),
+/// which these tests skip, as an old page ignores them.
+fn is_presence(text: &str) -> bool {
+    serde_json::from_str::<Value>(text).is_ok_and(|m| m["t"] == "peers" || m["t"] == "cursor")
+}
+
 async fn recv(socket: &mut Socket) -> Value {
     loop {
         let message = tokio::time::timeout(WAIT, socket.next())
@@ -59,7 +65,9 @@ async fn recv(socket: &mut Socket) -> Value {
             .expect("a message in time")
             .expect("the connection stays open")
             .expect("a frame");
-        if let Message::Text(text) = message {
+        if let Message::Text(text) = message
+            && !is_presence(&text)
+        {
             return serde_json::from_str(&text).expect("a JSON message");
         }
     }
@@ -152,7 +160,13 @@ async fn recv_seqs(socket: &mut Socket, count: usize) -> Vec<u64> {
 
 /// True when nothing arrives on `socket` for a while.
 async fn silent(socket: &mut Socket) -> bool {
-    tokio::time::timeout(SILENCE, socket.next()).await.is_err()
+    loop {
+        match tokio::time::timeout(SILENCE, socket.next()).await {
+            Err(_) => return true,
+            Ok(Some(Ok(Message::Text(text)))) if is_presence(&text) => {}
+            Ok(_) => return false,
+        }
+    }
 }
 
 /// The document of a welcome.
@@ -447,6 +461,7 @@ async fn closed(socket: &mut Socket) -> bool {
         match tokio::time::timeout(WAIT, socket.next()).await {
             Err(_) => return false,
             Ok(None) | Ok(Some(Err(_))) | Ok(Some(Ok(Message::Close(_)))) => return true,
+            Ok(Some(Ok(Message::Text(text)))) if is_presence(&text) => {}
             Ok(Some(Ok(Message::Text(_)))) => return false,
             Ok(Some(Ok(_))) => {}
         }

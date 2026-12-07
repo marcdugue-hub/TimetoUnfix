@@ -89,3 +89,21 @@ async fn pointer_positions_are_throttled_and_never_stored_a_position_is_relayed_
     assert_eq!(positions[0]["page"], "p1");
     assert_eq!(positions[0]["x"], 20.0);
 }
+
+/// A participant sees who is present › A participant who leaves leaves the list (the server
+/// sends the list to the others on a join and on a leave)
+#[tokio::test]
+async fn a_participant_sees_who_is_present_a_participant_who_leaves_leaves_the_list() {
+    let addr = start(config()).await;
+    let mut first = joined_with(addr, "a", "").await;
+    frames_of(&mut first, "peers").await;
+    let second = joined_with(addr, "a", "").await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    drop(second);
+    let lists: Vec<usize> = frames_of(&mut first, "peers")
+        .await
+        .iter()
+        .map(|m| m["peers"].as_array().expect("a list").len())
+        .collect();
+    assert_eq!(lists, vec![2, 1]);
+}

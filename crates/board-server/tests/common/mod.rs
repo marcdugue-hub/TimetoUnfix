@@ -83,15 +83,18 @@ pub async fn joined_with(addr: SocketAddr, board: &str, query: &str) -> Socket {
     welcomed(addr, board, query).await.0
 }
 
+/// True when `message` is a presence message (`peers` or `cursor`, change `presence`), which the
+/// tests written before presence skip, as an old page ignores them.
+pub fn is_presence(message: &Value) -> bool {
+    message["t"] == "peers" || message["t"] == "cursor"
+}
+
+/// The next text message that is not a presence message.
 pub async fn recv(socket: &mut Socket) -> Value {
     loop {
-        let message = tokio::time::timeout(WAIT, socket.next())
-            .await
-            .expect("a message in time")
-            .expect("the connection stays open")
-            .expect("a frame");
-        if let Message::Text(text) = message {
-            return serde_json::from_str(&text).expect("a JSON message");
+        let message = recv_any(socket).await;
+        if !is_presence(&message) {
+            return message;
         }
     }
 }
@@ -154,7 +157,15 @@ pub async fn send(socket: &mut Socket, value: Value) {
 
 /// True when nothing arrives on `socket` for a while.
 pub async fn silent(socket: &mut Socket) -> bool {
-    tokio::time::timeout(SILENCE, socket.next()).await.is_err()
+    // Presence messages do not count (change `presence`).
+    loop {
+        match tokio::time::timeout(SILENCE, socket.next()).await {
+            Err(_) => return true,
+            Ok(Some(Ok(Message::Text(text))))
+                if serde_json::from_str::<Value>(&text).is_ok_and(|m| is_presence(&m)) => {}
+            Ok(_) => return false,
+        }
+    }
 }
 
 pub fn first_page() -> PageId {
