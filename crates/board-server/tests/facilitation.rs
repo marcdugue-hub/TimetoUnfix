@@ -978,3 +978,32 @@ async fn a_lent_slide_page_holds_only_what_the_slide_shows_moving_the_presented_
     assert_eq!(ops_of(&ops, "put", "out").len(), 1, "{text}");
     assert_eq!(ops_of(&ops, "delete", "in").len(), 1, "{text}");
 }
+
+/// A lent slide page holds only what the slide shows › Undoing the deletion of the lent page sends
+/// it masked
+#[tokio::test]
+async fn a_lent_slide_page_holds_only_what_the_slide_shows_undoing_the_deletion_of_the_lent_page_sends_it_masked()
+ {
+    let shapes = vec![f2(), note_at("out", 1000.0, 1000.0)];
+    let mut w = lent_board("Secret plan", shapes.clone(), &["f1", "f2"]).await;
+    let (mut guest, _) = present_f2_to_guest(&mut w).await;
+    frames_of_any(&mut w.socket).await;
+    owner_applies(&mut w, vec![PatchOp::PageDelete { id: p2() }]).await;
+    let seq = owner_applies(
+        &mut w,
+        vec![PatchOp::PageCreate {
+            page: named_page("p2", "Secret plan", shapes),
+            index: 1,
+        }],
+    )
+    .await;
+    let raw = raw_frames(&mut guest).await;
+    let (text, ops) = numbered_in(&raw, seq);
+    let created: Vec<&Value> = ops.iter().filter(|o| o["op"] == "pageCreate").collect();
+    assert_eq!(created.len(), 1, "{text}");
+    let page: board_model::Page =
+        serde_json::from_value(created[0]["page"].clone()).expect("a page");
+    assert_eq!(page.name, "", "{text}");
+    assert_eq!(shape_ids(&page), ["f2"], "{text}");
+    holds_none(&raw, &["Secret plan", "\"out\""]);
+}
