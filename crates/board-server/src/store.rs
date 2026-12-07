@@ -746,7 +746,28 @@ impl Store {
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_millis() as i64);
         let title = stored.doc.meta.title.clone().unwrap_or_default();
-        let conn = self.conn.lock().map_err(failed)?;
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let conn = conn.transaction().map_err(failed)?;
+        // The state it replaces becomes a daily version (change `document-versions`, design D1):
+        // the stored zstd frame copied as is, never decoded.
+        let replaced: Option<(i64, Vec<u8>, i64)> = conn
+            .query_row(
+                "SELECT seq, content, updated FROM documents WHERE name = ?1",
+                params![name],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .optional()
+            .map_err(failed)?;
+        if let Some((seq, old, time)) = replaced
+            && seq < stored.seq as i64
+        {
+            conn.execute(
+                "INSERT INTO versions (document, kind, time, taken, seq, content)
+                 VALUES (?1, 'daily', ?2, ?3, ?4, ?5)",
+                params![name, time, updated, seq, old],
+            )
+            .map_err(failed)?;
+        }
         conn.execute(
             "INSERT INTO documents (name, seq, seeds, content, updated, title)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6)
@@ -776,7 +797,7 @@ impl Store {
             )
             .map_err(failed)?;
         }
-        Ok(())
+        conn.commit().map_err(failed)
     }
 }
 
