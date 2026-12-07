@@ -380,3 +380,21 @@ describe('The facilitation views of the page', () => {
 		expect(offenders).toEqual([])
 	})
 })
+
+/**
+ * The privacy page (change `account-deletion-privacy`, design D10): only
+ * `src/app/collab/privacy.ts` names the `/privacy/facts` route of the server.
+ */
+describe('The privacy route of the page', () => {
+	const files = sourceFiles(SRC)
+	const rel = (f: string) => relative(SRC, f).split('\\').join('/')
+
+	it('names /privacy/facts in src/app/collab/privacy.ts only', () => {
+		const named = files
+			.filter((f) => !rel(f).endsWith('.test.ts'))
+			// A route is named in a string, not in a comment.
+			.filter((f) => /['"`]\/privacy\/facts\b/.test(readFileSync(f, 'utf8')))
+			.map(rel)
+		expect(named).toEqual(['app/collab/privacy.ts'])
+	})
+})
