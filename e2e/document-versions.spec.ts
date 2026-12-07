@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { make } from './helpers'
 import { boardPage, type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
 import { callServer, documentsPage, onDocuments, row } from './helpers/documents'
+import { joinAs, linkAddress, makeLink, openLink } from './helpers/links'
 import type { TestOwner } from './helpers/owners'
 
 /**
@@ -104,6 +105,32 @@ test.describe('The documents page shows the versions of a board', () => {
 		await expect(items.first()).toContainText(today())
 		await expect(items.first()).toContainText(/\d{1,2}:\d{2}/)
 		await expect(items.first().getByRole('button', { name: 'Restore' })).toBeVisible()
+		await page.context().close()
+	})
+
+	test('Restore from the dialog changes the board for everyone', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(2))
+		const board = await newBoardTitled(page, 'Plan')
+		await placePostIt(page, board, 300, 1)
+		// The second write keeps the state with one Post-it as the newest daily version.
+		await placePostIt(page, board, 500, 2)
+		await page.goto(boardPage(server, board))
+		await page.waitForFunction(() => window.__e2e?.ready === true)
+		const token = await makeLink(page, board, 'guest')
+		const guest = await openLink(browser, linkAddress(server, board, 'guest', token))
+		await joinAs(guest.page, 'Grace')
+		await expect(guest.page.locator('[data-kind="postIt"]')).toHaveCount(2)
+		await page.goto(documentsPage(server))
+		await row(page, 'My boards', 'Plan').getByRole('button', { name: 'Versions' }).click()
+		const items = versionsDialog(page).getByRole('listitem')
+		await expect(items).toHaveCount(2)
+		page.once('dialog', (dialog) => void dialog.accept())
+		await items.first().getByRole('button', { name: 'Restore' }).click()
+		await expect(guest.page.locator('[data-kind="postIt"]')).toHaveCount(1)
+		await expect(versionsDialog(page)).toContainText('Version restored.')
+		await expect(items).toHaveCount(3)
+		await expect(items.first()).toContainText('Before restore')
+		await guest.page.context().close()
 		await page.context().close()
 	})
 })
