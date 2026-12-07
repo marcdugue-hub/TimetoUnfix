@@ -1519,10 +1519,11 @@ describe('The account deletion is written in both languages', () => {
 			expect(en[key], key).toBe(english)
 			expect(fr[key], key).toBe(french)
 		}
-		const keys = Object.keys(en).filter((k) => k.startsWith('account.'))
+		// The account menu of a board already holds `account.*` keys: compare the deletion's only.
+		const keys = Object.keys(en).filter((k) => /^account\.delete/.test(k))
 		expect(keys.sort()).toEqual(
 			Object.keys(WORDS)
-				.filter((k) => k.startsWith('account.'))
+				.filter((k) => /^account\.delete/.test(k))
 				.sort(),
 		)
 	})
