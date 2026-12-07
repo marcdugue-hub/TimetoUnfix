@@ -259,7 +259,15 @@ describe('The documents routes of the page', () => {
 
 	it('names the documents routes in src/app/collab/documents.ts only', () => {
 		const offenders = files
-			.filter((f) => rel(f) !== 'app/collab/documents.ts' && !rel(f).endsWith('.test.ts'))
+			// `app/collab/versions.ts` names `/board/<name>/versions/<id>/restore`, the restore of a
+			// version (change `document-versions`), not the restore of a board from the trash; the
+			// version routes have their own rule below.
+			.filter(
+				(f) =>
+					rel(f) !== 'app/collab/documents.ts' &&
+					rel(f) !== 'app/collab/versions.ts' &&
+					!rel(f).endsWith('.test.ts'),
+			)
 			.filter((f) =>
 				/['"`]\/documents\b|\}\/(title|duplicate|restore|forever|pages)\b|\/board\/[^'"`\s]*\/(title|duplicate|restore|forever|pages)\b/.test(
 					readFileSync(f, 'utf8'),
@@ -298,6 +306,28 @@ describe('The documents routes of the page', () => {
 					/^import\s+(?!type\b)[^;]*core-pkg/m.test(text)
 				)
 			})
+			.map(rel)
+		expect(offenders).toEqual([])
+	})
+})
+
+/**
+ * The versions of a board (change `document-versions`, design D11): only
+ * `src/app/collab/versions.ts` names the `/versions` routes of the server.
+ */
+describe('The version routes of the page', () => {
+	const files = sourceFiles(SRC)
+	const rel = (f: string) => relative(SRC, f).split('\\').join('/')
+
+	it('names /versions in src/app/collab/versions.ts only', () => {
+		const offenders = files
+			.filter((f) => rel(f) !== 'app/collab/versions.ts' && !rel(f).endsWith('.test.ts'))
+			// A route is `/board/<name>/versions`, never an import path such as './collab/versions'.
+			.filter((f) =>
+				/\}\/versions\b|['"`]\/versions\b|\/board\/[^'"`\s]*\/versions\b/.test(
+					readFileSync(f, 'utf8'),
+				),
+			)
 			.map(rel)
 		expect(offenders).toEqual([])
 	})
