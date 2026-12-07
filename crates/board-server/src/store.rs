@@ -1764,6 +1764,38 @@ mod tests {
         drop(conn);
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    /// An owner deletes its account › The images of the removed boards are collected
+    ///
+    /// An upload checked before the removal and stored after it links nothing to the board.
+    #[test]
+    fn an_owner_deletes_its_account_the_images_of_the_removed_boards_are_collected_a_late_upload_stores_nothing()
+     {
+        let (dir, store) = removed_store("late-upload");
+        let media = Media {
+            id: "0".repeat(64),
+            mime: "image/png",
+            bytes: vec![1, 2, 3],
+        };
+        let _ = store
+            .put_media("a", &media, |_, _| u64::MAX, |_| true)
+            .expect("the late upload");
+        let conn = store.conn.lock().expect("the connection");
+        let linked: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM document_media WHERE document = 'a'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("the image links");
+        assert_eq!(linked, 0, "an image is linked to the removed board");
+        let held: i64 = conn
+            .query_row("SELECT COUNT(*) FROM media", [], |row| row.get(0))
+            .expect("the images");
+        assert_eq!(held, 0, "the image is stored");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
 
 /// The boards of an account (change `account-deletion-privacy`, design D3): those whose list
