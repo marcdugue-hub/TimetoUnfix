@@ -230,6 +230,111 @@ fn apply_op(doc: &mut Document, op: &PatchOp) {
 /// sequence number `base`, without an author (change `document-versions`, design D6): the restore
 /// of a version, sent to every page as one ordinary patch. The properties of `current` are kept.
 pub fn replacing(current: &Document, target: &Document, base: u64) -> Patch {
-    let _ = (current, target, base);
-    todo!()
+    let mut ops = Vec::new();
+    for (at, page) in target.pages.iter().enumerate() {
+        match current.pages.iter().find(|p| p.id == page.id) {
+            Some(now) => replacing_page(now, page, &mut ops),
+            None => ops.push(PatchOp::PageCreate {
+                page: page.clone(),
+                index: at,
+            }),
+        }
+    }
+    // The deletes after the creates, so that a page always remains.
+    for page in &current.pages {
+        if target.pages.iter().all(|p| p.id != page.id) {
+            ops.push(PatchOp::PageDelete {
+                id: page.id.clone(),
+            });
+        }
+    }
+    for (index, page) in target.pages.iter().enumerate() {
+        ops.push(PatchOp::PageMove {
+            id: page.id.clone(),
+            index,
+        });
+    }
+    ops.push(PatchOp::Slides {
+        ids: target.presentation.clone(),
+    });
+    ops.push(PatchOp::DocumentColors {
+        colors: target.document_colors.clone(),
+    });
+    ops.push(PatchOp::Settings {
+        settings: target.settings.clone(),
+    });
+    Patch {
+        v: PATCH_VERSION,
+        author: None,
+        base,
+        ops,
+    }
+}
+
+/// The operations that turn the page `now` into the page `then` of the same id.
+fn replacing_page(now: &Page, then: &Page, ops: &mut Vec<PatchOp>) {
+    let page = &then.id;
+    for shape in &now.shapes {
+        if then.shapes.iter().all(|s| s.id != shape.id) {
+            ops.push(PatchOp::Delete {
+                page: page.clone(),
+                id: shape.id.clone(),
+            });
+        }
+    }
+    for (index, shape) in then.shapes.iter().enumerate() {
+        ops.push(PatchOp::Put {
+            page: page.clone(),
+            shape: shape.clone(),
+            index: Some(index),
+        });
+    }
+    // A `put` keeps the place of a shape the page holds: the paint order is set after.
+    for (index, shape) in then.shapes.iter().enumerate() {
+        ops.push(PatchOp::Order {
+            page: page.clone(),
+            id: shape.id.clone(),
+            index,
+        });
+    }
+    // The groups kept stay in place and new ones are added last: when that is not the order of
+    // `then`, every group is taken out and given again in its order.
+    let kept: Vec<&Group> = now
+        .groups
+        .iter()
+        .filter(|g| then.groups.iter().any(|t| t.id == g.id))
+        .collect();
+    let mut order: Vec<&GroupId> = kept.iter().map(|g| &g.id).collect();
+    order.extend(
+        then.groups
+            .iter()
+            .filter(|g| kept.iter().all(|k| k.id != g.id))
+            .map(|g| &g.id),
+    );
+    let in_order = order.iter().copied().eq(then.groups.iter().map(|g| &g.id));
+    for group in &now.groups {
+        if !in_order || then.groups.iter().all(|g| g.id != group.id) {
+            ops.push(PatchOp::Ungroup {
+                page: page.clone(),
+                id: group.id.clone(),
+            });
+        }
+    }
+    for group in &then.groups {
+        ops.push(PatchOp::Group {
+            page: page.clone(),
+            group: group.clone(),
+        });
+    }
+    if now.name != then.name {
+        ops.push(PatchOp::PageRename {
+            id: page.clone(),
+            name: then.name.clone(),
+        });
+    }
+    ops.push(PatchOp::PageBackground {
+        id: page.clone(),
+        color: then.background.clone(),
+        slot: then.background_ref,
+    });
 }
