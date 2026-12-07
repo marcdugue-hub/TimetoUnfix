@@ -435,3 +435,16 @@ async fn the_presentation_of_an_owner_is_followed_by_every_participant_a_partici
         serde_json::json!({ "frame": "f2", "n": 2, "total": 2 })
     );
 }
+
+/// The server checks every facilitation message › An end of presentation when none runs is
+/// dropped (a guard of the check of `facilitation::present` added in Part A)
+#[tokio::test]
+async fn the_server_checks_every_facilitation_message_an_end_of_presentation_when_none_runs_is_dropped()
+ {
+    let mut w = workshop(|_| {}).await;
+    let (mut guest, _) = w.guest("Bob", &["p1"]).await;
+    frames_of_any(&mut w.socket).await;
+    send_present(&mut w.socket, None).await;
+    assert_eq!(frames_of(&mut guest, "slide").await, Vec::<Value>::new());
+    assert_eq!(frames_of(&mut guest, "welcome").await, Vec::<Value>::new());
+}
