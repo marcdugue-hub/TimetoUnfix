@@ -51,7 +51,13 @@ async fn call(owner: &Owner, method: &str, path: &str, headers: &[(String, Strin
 
 /// `method` on `path` by `owner` with its session, its token and the server's origin.
 async fn by(owner: &Owner, method: &str, path: &str) -> Answer {
-    call(owner, method, path, &owner.headers_with(true, &owner.origin)).await
+    call(
+        owner,
+        method,
+        path,
+        &owner.headers_with(true, &owner.origin),
+    )
+    .await
 }
 
 /// `GET /board/<board>/versions` by `owner`.
@@ -182,8 +188,11 @@ async fn a_changed_document_gets_one_version_per_rhythm_a_change_after_the_rhyth
 #[tokio::test]
 async fn a_changed_document_gets_one_version_per_rhythm_changes_within_the_rhythm_give_one_version()
 {
-    let (_fake, config, a) =
-        signed_in_with(&[A], "version_interval_seconds = 3600\nsnapshot_seconds = 1").await;
+    let (_fake, config, a) = signed_in_with(
+        &[A],
+        "version_interval_seconds = 3600\nsnapshot_seconds = 1",
+    )
+    .await;
     let (mut socket, _) = a.join("a").await;
     apply(&mut socket, vec![put("A", 0.0)]).await;
     wait_ms(1500).await;
@@ -228,7 +237,11 @@ async fn a_changed_document_gets_one_version_per_rhythm_a_version_is_a_compresse
     let answer = upload(a.addr, "a", Some(&key_of(&welcome)), &file).await;
     assert_eq!(answer.status, 201);
     let id = answer.json()["id"].as_str().expect("an id").to_owned();
-    apply(&mut socket, vec![put_on(&first_page(), image("I", 0.0, &id))]).await;
+    apply(
+        &mut socket,
+        vec![put_on(&first_page(), image("I", 0.0, &id))],
+    )
+    .await;
     wait_ms(2500).await;
     apply(&mut socket, vec![put("P", 200.0)]).await;
     wait_ms(1500).await;
@@ -236,8 +249,8 @@ async fn a_changed_document_gets_one_version_per_rhythm_a_version_is_a_compresse
     assert_eq!(versions.len(), 1, "{versions:?}");
     let content = &versions[0].content;
     assert_eq!(&content[..4], &[0x28, 0xb5, 0x2f, 0xfd], "a zstd frame");
-    let text = String::from_utf8(zstd::decode_all(content.as_slice()).expect("zstd"))
-        .expect("a text");
+    let text =
+        String::from_utf8(zstd::decode_all(content.as_slice()).expect("zstd")).expect("a text");
     assert!(text.contains(&id), "the JSON names the image: {text}");
     let doc = versions[0].doc();
     assert!(doc.assets.is_empty(), "no image copied in the version");
@@ -263,7 +276,11 @@ async fn with_version(owner: &Owner, board: &str, before: &[&str], after: &[&str
     }
     wait_ms(1500).await;
     for (i, id) in after.iter().enumerate() {
-        apply(&mut socket, vec![put(id, 150.0 * (before.len() + i) as f64)]).await;
+        apply(
+            &mut socket,
+            vec![put(id, 150.0 * (before.len() + i) as f64)],
+        )
+        .await;
     }
     wait_ms(1500).await;
     socket
@@ -271,16 +288,31 @@ async fn with_version(owner: &Owner, board: &str, before: &[&str], after: &[&str
 
 /// `POST /board/<board>/versions/<id>/restore` by `owner`.
 async fn restore(owner: &Owner, board: &str, id: i64) -> Answer {
-    by(owner, "POST", &format!("/board/{board}/versions/{id}/restore")).await
+    by(
+        owner,
+        "POST",
+        &format!("/board/{board}/versions/{id}/restore"),
+    )
+    .await
 }
 
-/// The document of `board` as `owner` downloads it now.
-async fn current_of(owner: &Owner, board: &str) -> Vec<String> {
+/// The document of `board` as `owner` downloads it now, folded.
+async fn downloaded(owner: &Owner, board: &str) -> board_model::Document {
     let answer = by(owner, "GET", &format!("/board/{board}/document")).await;
-    assert_eq!(answer.status, 200, "{}", String::from_utf8_lossy(&answer.body));
+    assert_eq!(
+        answer.status,
+        200,
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
     let doc: board_model::Document =
         serde_json::from_value(answer.json()["document"].clone()).expect("a document");
-    shape_ids(&doc)
+    board_model::patch::fold(doc)
+}
+
+/// The shapes of the document of `board` as `owner` downloads it now.
+async fn current_of(owner: &Owner, board: &str) -> Vec<String> {
+    shape_ids(&downloaded(owner, board).await)
 }
 
 /// An owner restores a version › A restore outside the owners is refused
@@ -321,4 +353,77 @@ async fn an_owner_restores_a_version_a_version_of_another_board_is_not_found() {
     assert_refused(&restore(&a, "a", 999_999).await, 404, "no-version");
     assert_eq!(current_of(&a, "a").await, ids(&["A"]));
     assert!(rows(&config, "a").is_empty());
+}
+
+/// The title of `board` in the documents list of `owner`.
+async fn title_of(owner: &Owner, board: &str) -> Value {
+    let list = by(owner, "GET", "/documents").await.json();
+    list["mine"]
+        .as_array()
+        .and_then(|boards| boards.iter().find(|b| b["name"] == board))
+        .unwrap_or_else(|| panic!("{board} in {list}"))["title"]
+        .clone()
+}
+
+/// An owner restores a version › A restore reaches every participant as one patch
+#[tokio::test]
+async fn an_owner_restores_a_version_a_restore_reaches_every_participant_as_one_patch() {
+    let (_fake, config, a) = signed_in_with(&[A], QUICK).await;
+    let (mut owner, _) = a.join("a").await;
+    apply(&mut owner, vec![put("A", 0.0)]).await;
+    let body = br#"{"title":"Plan"}"#;
+    let headers = a.headers_with(true, &a.origin);
+    let headers: Vec<(&str, &str)> = headers
+        .iter()
+        .map(|(n, v)| (n.as_str(), v.as_str()))
+        .collect();
+    assert_eq!(
+        http(a.addr, "PUT", "/board/a/title", &headers, body)
+            .await
+            .status,
+        200
+    );
+    wait_ms(2000).await;
+    let mut second = page("p2");
+    second.shapes.push(post_it("B", 0.0));
+    apply(
+        &mut owner,
+        vec![board_model::PatchOp::PageCreate {
+            page: second,
+            index: 1,
+        }],
+    )
+    .await;
+    wait_ms(1500).await;
+    let versions = rows(&config, "a");
+    assert_eq!(versions.len(), 1, "{versions:?}");
+    let token = a.token("a", "guest", &["page-0", "p2"]).await;
+    let (mut guest, _) = welcomed(a.addr, "a", &format!("link={token}&name=G")).await;
+    frames_of_any(&mut owner).await;
+    frames_of_any(&mut guest).await;
+    let answer = restore(&a, "a", versions[0].id).await;
+    assert_eq!(
+        answer.status,
+        200,
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
+    assert_eq!(
+        frames_of(&mut owner, "patch").await.len(),
+        1,
+        "one patch to A"
+    );
+    assert_eq!(
+        frames_of(&mut guest, "patch").await.len(),
+        1,
+        "one patch to G"
+    );
+    let doc = downloaded(&a, "a").await;
+    assert_eq!(doc.pages.len(), 1);
+    assert_eq!(shape_ids(&doc), ids(&["A"]));
+    assert_eq!(title_of(&a, "a").await, "Plan");
+    let versions = rows(&config, "a");
+    assert_eq!(versions.len(), 2, "{versions:?}");
+    assert_eq!(versions[1].kind, "before-restore");
+    assert_eq!(shape_ids(&versions[1].doc()), ids(&["A", "B"]));
 }
