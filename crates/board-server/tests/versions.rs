@@ -642,3 +642,17 @@ async fn versions_are_kept_for_the_retention_delay_and_within_a_count_a_document
     let newest = versions(&a, "a").await.json()["versions"][0]["id"].clone();
     assert_eq!(newest, kept[1].id);
 }
+
+/// Versions are kept for the retention delay and within a count › A board deleted for good loses its versions
+#[tokio::test]
+async fn versions_are_kept_for_the_retention_delay_and_within_a_count_a_board_deleted_for_good_loses_its_versions()
+ {
+    let (_fake, config, a) = signed_in_with(&[A], QUICK).await;
+    let _socket = with_version(&a, "a", &["A"], &["B"]).await;
+    assert_eq!(rows(&config, "a").len(), 1);
+    assert_eq!(by(&a, "DELETE", "/board/a").await.status, 204);
+    assert_eq!(rows(&config, "a").len(), 1, "the trash keeps the versions");
+    assert_eq!(by(&a, "DELETE", "/board/a/forever").await.status, 204);
+    let versions = rows(&config, "a");
+    assert!(versions.is_empty(), "{versions:?}");
+}
