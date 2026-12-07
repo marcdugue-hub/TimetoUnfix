@@ -59,11 +59,18 @@ import {
 	startAddress,
 	storeName,
 } from './collab/auth'
-import { isLinkRefusal, OnlineClient, type OnlineState, onlineAddress } from './collab/client'
+import {
+	isLinkRefusal,
+	OnlineClient,
+	type OnlineState,
+	onlineAddress,
+	type Presence,
+} from './collab/client'
 import { documentsAddress } from './collab/documents'
 import { rememberedName, rememberName } from './collab/guestName'
 import { type LinkKind, newLink, readLinks, setLink } from './collab/links'
 import { addOwner, readOwners, removeOwner } from './collab/owners'
+import { displayName, initials, ordered, visible } from './collab/presence'
 import { ReconnectBanner } from './collab/ReconnectBanner'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
 import { ExportDialog, type ExportInfo } from './export/ExportDialog'
@@ -77,6 +84,8 @@ import { ContextMenu } from './menu/ContextMenu'
 import { Palette } from './Palette'
 import { PostItToolbar } from './PostItToolbar'
 import { PageControl } from './pages/PageControl'
+import { presenceColor } from './presence/colors'
+import { PresenceList } from './presence/PresenceList'
 import { PresentationMode, type PresentFrom } from './presentation/mode'
 import { PresentationPanel } from './presentation/PresentationPanel'
 import { PresentationView } from './presentation/PresentationView'
@@ -321,6 +330,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const [exportable, setExportable] = useState(false)
 	// The state of the link of an online page (change `online-client`); `null` for a local page.
 	const [online, setOnline] = useState<OnlineState | null>(null)
+	// The presence of the participants of an online board (change `presence`, design D6).
+	const [presence, setPresence] = useState<Presence | null>(null)
 	// A guest or a reader of an online board cannot export (change `online-client`, design D7).
 	const [exportRefused, setExportRefused] = useState(false)
 	// The session of an online page on its server (change `owner-auth`, design D8).
@@ -676,6 +687,9 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						setExportRefused(exportRefusedRef.current)
 						c.setSaveRefused(exportRefusedRef.current)
 					})
+					joining.onPresence((p) =>
+						setPresence({ ...p, peers: [...p.peers], cursors: new Map(p.cursors) }),
+					)
 				}
 				const params = new URLSearchParams(window.location.search)
 				if (params.get('guest') !== null) {
@@ -828,6 +842,32 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 		requestAnimationFrame(() => shareButtonRef.current?.focus())
 	}, [])
 
+	// The list of the participants of an online board (change `presence`, design D7).
+	const presenceList = (() => {
+		if (!presence || presence.peers.length === 0) return null
+		const { shown, more } = visible(ordered(presence.peers, presence.self))
+		const avatars = shown.map((peer) => {
+			const name = displayName(peer, t)
+			return {
+				id: peer.participant,
+				label:
+					peer.participant === presence.self ? t('presence.you').replace('{name}', name) : name,
+				initials: initials(peer.name ?? '', peer.role),
+				color: presenceColor(peer.color),
+			}
+		})
+		return (
+			<PresenceList
+				label={t('presence.list')}
+				avatars={avatars}
+				more={
+					more > 0
+						? { label: t('presence.more').replace('{n}', String(more)), text: `+${more}` }
+						: null
+				}
+			/>
+		)
+	})()
 	const accountMenu = (menuT: (key: Key) => string) =>
 		account?.signedIn && account.name !== undefined ? (
 			<AccountMenu
@@ -907,7 +947,12 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				presentationButtonRef={presentationButtonRef}
 				onAgentSkill={host.installSkill ? openSkill : undefined}
 				agentSkillButtonRef={agentSkillButtonRef}
-				account={online === 'joined' ? accountMenu(t) : null}
+				account={
+					<>
+						{presenceList}
+						{online === 'joined' ? accountMenu(t) : null}
+					</>
+				}
 				agentBadge={
 					agentLive && host.installSkill ? (
 						<AgentBadge
