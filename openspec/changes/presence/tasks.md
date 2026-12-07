@@ -89,10 +89,10 @@ A test that passes the first time it runs is committed only with the justificati
 
 - [x] 12.1 Write the failing Vitest test `The presence is named in both languages › The presence words are in both dictionaries` (the keys `presence.*`) in `src/i18n/i18n.test.ts`, and the e2e tests `› The presence is written in English` and `› The presence is written in French` in `e2e/presence.spec.ts`. Run `npm run test:unit -- src/i18n` and the e2e file; expected failure: the French dictionary lacks keys, the French page shows "(you)" and "Selected by Ada".
 - [x] 12.2 Implement it: the French texts of the spec in `src/i18n/`.
-- [ ] 12.3 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit` and the full `npm run test:e2e`; fix what fails without weakening any test.
+- [x] 12.3 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit` and the full `npm run test:e2e`; fix what fails without weakening any test.
 
 ## 13. Documentation
 
 - [x] 13.1 Write the decision record `docs/decisions/0116-presence.md` (D1 to D10 of design.md, the choices of D10 for the owner to confirm, the traffic estimate of the risks) and its row in `docs/decisions/README.md`.
-- [ ] 13.2 Check the local mode: `npx playwright test e2e/presence.spec.ts --project=chromium -g "A local document shows no list"` green and no WebSocket opened by a page without `?board=` (the live-sync scenario `The board stays local without an online address` still green).
+- [x] 13.2 Check the local mode: `npx playwright test e2e/presence.spec.ts --project=chromium -g "A local document shows no list"` green and no WebSocket opened by a page without `?board=` (the live-sync scenario `The board stays local without an online address` still green).
 - [x] 13.3 Update `AGENTS.md` (Layers: `src/app/presence/` views without network, the presence messages through `src/app/collab/client.ts`; `crates/board-server` relays presence without storing it) and `crates/board-server/board-server.example.toml` if 1.2 left a gap.
