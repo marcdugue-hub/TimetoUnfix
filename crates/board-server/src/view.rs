@@ -288,7 +288,7 @@ pub(crate) fn mask(page: &Page, frame: &str) -> Page {
 
 #[cfg(test)]
 mod tests {
-    use super::{mask, view_document, view_patch};
+    use super::{diff, mask, view_document, view_patch};
     use board_model::{AssetRef, Document, Page, PageId, Patch, PatchOp, Settings, Shape, ShapeId};
     use serde_json::json;
 
@@ -661,5 +661,114 @@ mod tests {
         assert_eq!(assets, ["a2"]);
         let text = serde_json::to_string(&view).expect("JSON");
         assert!(!text.contains("a9") && !text.contains("i9"), "{text}");
+    }
+
+    // ---------------------------------------------------------- the diff (slide-page-masking, D2)
+
+    /// The page `old` once the operations `ops` applied, as the follower applies them.
+    fn applied(old: &Page, ops: Vec<PatchOp>) -> Page {
+        let mut doc = board_model::patch::fold(Document::default());
+        doc.pages = vec![old.clone(), page("other", Vec::new())];
+        board_model::patch::apply(&mut doc, &patch(ops));
+        doc.pages.remove(0)
+    }
+
+    fn group(id: &str, parent: Option<&str>) -> board_model::Group {
+        board_model::Group {
+            id: board_model::GroupId::new(id),
+            parent: parent.map(board_model::GroupId::new),
+        }
+    }
+
+    fn sorted_groups(page: &Page) -> Vec<board_model::Group> {
+        let mut groups = page.groups.clone();
+        groups.sort_by(|a, b| a.id.0.cmp(&b.id.0));
+        groups
+    }
+
+    #[test]
+    fn diff_orders_the_kept_shapes_among_the_sent_shapes() {
+        let old = page(
+            "p",
+            vec![
+                shape("f", "frame"),
+                shape("a", "postIt"),
+                shape("b", "postIt"),
+            ],
+        );
+        let new = page(
+            "p",
+            vec![
+                shape("b", "postIt"),
+                shape("c", "postIt"),
+                shape("f", "frame"),
+                shape("a", "postIt"),
+            ],
+        );
+        let ops = diff(&old, &new);
+        assert!(
+            ops.iter().any(|op| matches!(op, PatchOp::Order { .. })),
+            "{ops:?}"
+        );
+        assert_eq!(applied(&old, ops).shapes, new.shapes);
+    }
+
+    #[test]
+    fn diff_groups_and_ungroups() {
+        let mut old = page("p", vec![shape("a", "postIt")]);
+        old.groups = vec![group("g1", None), group("g2", None)];
+        let mut new = old.clone();
+        new.groups = vec![group("g1", Some("g3")), group("g3", None)];
+        let ops = diff(&old, &new);
+        assert!(
+            ops.contains(&PatchOp::Ungroup {
+                page: PageId::new("p"),
+                id: board_model::GroupId::new("g2"),
+            }),
+            "{ops:?}"
+        );
+        assert_eq!(sorted_groups(&applied(&old, ops)), sorted_groups(&new));
+    }
+
+    #[test]
+    fn diff_gives_the_new_background() {
+        let old = page("p", vec![shape("a", "postIt")]);
+        let mut new = old.clone();
+        new.background = Some("#112233".to_owned());
+        new.background_ref = Some(2);
+        let ops = diff(&old, &new);
+        assert_eq!(
+            ops,
+            vec![PatchOp::PageBackground {
+                id: PageId::new("p"),
+                color: Some("#112233".to_owned()),
+                slot: Some(2),
+            }]
+        );
+        assert_eq!(diff(&new, &new), Vec::<PatchOp>::new());
+    }
+
+    #[test]
+    fn diff_puts_a_kept_shape_whose_masked_form_changed() {
+        // The connector's end attached again once its shape entered the slide, and a parent
+        // given back.
+        let free: Shape = serde_json::from_value(json!({
+            "id": "c", "kind": "connector", "x": 0.0, "y": 0.0, "w": 10.0, "h": 10.0,
+            "connector": {
+                "from": { "x": 0.0, "y": 0.0 },
+                "to": { "x": 10.0, "y": 10.0 }
+            }
+        }))
+        .expect("a connector");
+        let mut attached = free.clone();
+        let end = &mut attached.connector.as_mut().expect("a connector").to;
+        end.shape = Some(ShapeId::new("n"));
+        end.anchor = Some(board_model::Anchor::Left);
+        let mut child = shape("k", "postIt");
+        let old = page("p", vec![free, child.clone()]);
+        child.parent = Some(ShapeId::new("n"));
+        let new = page("p", vec![attached, child, shape("n", "postIt")]);
+        let ops = diff(&old, &new);
+        assert_eq!(applied(&old, ops).shapes, new.shapes);
     }
 }
