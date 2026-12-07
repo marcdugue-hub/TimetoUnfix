@@ -378,3 +378,44 @@ async fn a_selected_element_is_held_by_its_selector_a_held_element_is_released_a
     assert_eq!(message["t"], "patch", "{message}");
     frames_of(&mut first, "peers").await;
 }
+
+/// The server checks every presence message › A selection of more ids than a document holds is
+/// dropped (design D4: `ids` at most `max_shapes_per_document` entries)
+#[tokio::test]
+async fn the_server_checks_every_presence_message_a_selection_of_more_ids_than_a_document_holds_is_dropped()
+ {
+    let addr = start(Config {
+        max_shapes_per_document: 2,
+        ..config()
+    })
+    .await;
+    let ((mut first, first_welcome), (mut second, _)) = two_on_a_with_s1(addr, "", "").await;
+    send_select(&mut first, 1, "page-0", &["s1", "x", "y"]).await;
+    let lists = frames_of(&mut second, "peers").await;
+    assert_eq!(
+        held_in(&lists, &first_welcome["participant"]),
+        serde_json::json!([]),
+        "{lists:?}"
+    );
+    send_patch(&mut second, vec![put("s1", 200.0)]).await;
+    let message = recv(&mut second).await;
+    assert_eq!(message["t"], "patch", "{message}");
+    frames_of(&mut first, "peers").await;
+}
+
+/// The server checks every presence message › A selection that changes nothing sends no list
+/// (design D4: `peers` goes to everyone on a change of holds only)
+#[tokio::test]
+async fn the_server_checks_every_presence_message_a_selection_that_changes_nothing_sends_no_list() {
+    let addr = start(config()).await;
+    let ((mut first, first_welcome), (mut second, _)) = two_on_a_with_s1(addr, "", "").await;
+    send_select(&mut first, 1, "page-0", &["s1"]).await;
+    let lists = frames_of(&mut second, "peers").await;
+    assert_eq!(
+        held_in(&lists, &first_welcome["participant"]),
+        serde_json::json!(["s1"])
+    );
+    send_select(&mut first, 2, "page-0", &["s1"]).await;
+    assert_eq!(frames_of(&mut second, "peers").await, Vec::<Value>::new());
+    frames_of(&mut first, "peers").await;
+}
