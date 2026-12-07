@@ -473,3 +473,31 @@ async fn a_restore_is_not_an_undo_step_the_before_restore_version_gives_back_the
     assert_eq!(before.len(), 2, "{before:?}");
     assert_eq!(shape_ids(&before[1].doc()), ids(&["A"]));
 }
+
+/// An owner lists the versions of a board › An owner receives the versions of its board
+#[tokio::test]
+async fn an_owner_lists_the_versions_of_a_board_an_owner_receives_the_versions_of_its_board() {
+    let (fake, config, a) = signed_in_with(&[A, B], QUICK).await;
+    let b = Owner::sign_in(a.addr, &fake, &config, B).await;
+    let _socket = with_version(&a, "a", &["A"], &["B"]).await;
+    assert_eq!(a.add_owner("a", B).await.status, 200);
+    let daily = rows(&config, "a");
+    assert_eq!(daily.len(), 1, "{daily:?}");
+    assert_eq!(restore(&a, "a", daily[0].id).await.status, 200);
+    let answer = versions(&b, "a").await;
+    assert_eq!(
+        answer.status,
+        200,
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
+    assert_eq!(answer.header("cache-control"), Some("no-store"));
+    let listed = answer.json()["versions"].clone();
+    let listed = listed.as_array().expect("a list of versions");
+    assert_eq!(listed.len(), 2, "{listed:?}");
+    assert_eq!(listed[0]["kind"], "before-restore");
+    assert_eq!(listed[1]["kind"], "daily");
+    assert_eq!(listed[1]["id"], daily[0].id);
+    assert_eq!(listed[1]["time"], daily[0].time);
+    assert!(listed.iter().all(|v| v["id"].is_i64() && v["time"].is_i64()));
+}
