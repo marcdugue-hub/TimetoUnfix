@@ -250,3 +250,75 @@ async fn a_changed_document_gets_one_version_per_rhythm_a_version_is_a_compresse
         1
     );
 }
+
+/// The configuration lines of a server whose versions come after two writes a second apart.
+const QUICK: &str = "version_interval_seconds = 1\nsnapshot_seconds = 1";
+
+/// Gives `board` of `owner` one daily version holding the Post-its `before`, its current document
+/// holding `before` and `after` (on the first page); the owner's socket stays open.
+async fn with_version(owner: &Owner, board: &str, before: &[&str], after: &[&str]) -> Socket {
+    let (mut socket, _) = owner.join(board).await;
+    for (i, id) in before.iter().enumerate() {
+        apply(&mut socket, vec![put(id, 150.0 * i as f64)]).await;
+    }
+    wait_ms(1500).await;
+    for (i, id) in after.iter().enumerate() {
+        apply(&mut socket, vec![put(id, 150.0 * (before.len() + i) as f64)]).await;
+    }
+    wait_ms(1500).await;
+    socket
+}
+
+/// `POST /board/<board>/versions/<id>/restore` by `owner`.
+async fn restore(owner: &Owner, board: &str, id: i64) -> Answer {
+    by(owner, "POST", &format!("/board/{board}/versions/{id}/restore")).await
+}
+
+/// The document of `board` as `owner` downloads it now.
+async fn current_of(owner: &Owner, board: &str) -> Vec<String> {
+    let answer = by(owner, "GET", &format!("/board/{board}/document")).await;
+    assert_eq!(answer.status, 200, "{}", String::from_utf8_lossy(&answer.body));
+    let doc: board_model::Document =
+        serde_json::from_value(answer.json()["document"].clone()).expect("a document");
+    shape_ids(&doc)
+}
+
+/// An owner restores a version › A restore outside the owners is refused
+#[tokio::test]
+async fn an_owner_restores_a_version_a_restore_outside_the_owners_is_refused() {
+    let (fake, config, a) = signed_in_with(&[A, C], QUICK).await;
+    let c = Owner::sign_in(a.addr, &fake, &config, C).await;
+    let _socket = with_version(&a, "a", &["A"], &["B"]).await;
+    let guest = a.token("a", "guest", &["page-0"]).await;
+    let reader = a.token("a", "reader", &["page-0"]).await;
+    let versions = rows(&config, "a");
+    assert_eq!(versions.len(), 1, "{versions:?}");
+    let path = format!("/board/a/versions/{}/restore", versions[0].id);
+    let refused = [
+        http(a.addr, "POST", &path, &[], b"").await,
+        http(a.addr, "POST", &format!("{path}?link={guest}"), &[], b"").await,
+        http(a.addr, "POST", &format!("{path}?link={reader}"), &[], b"").await,
+        call(&a, "POST", &path, &a.headers_with(false, &a.origin)).await,
+        call(&a, "POST", &path, &a.headers_with(true, EVIL)).await,
+        by(&c, "POST", &path).await,
+    ];
+    for answer in &refused {
+        assert_refused(answer, 403, "forbidden");
+    }
+    assert_eq!(current_of(&a, "a").await, ids(&["A", "B"]));
+    assert_eq!(rows(&config, "a").len(), 1);
+}
+
+/// An owner restores a version › A version of another board is not found
+#[tokio::test]
+async fn an_owner_restores_a_version_a_version_of_another_board_is_not_found() {
+    let (_fake, config, a) = signed_in_with(&[A], QUICK).await;
+    let _a = with_version(&a, "a", &["A"], &[]).await;
+    let _b = with_version(&a, "b", &["X"], &["Y"]).await;
+    let of_b = rows(&config, "b");
+    assert_eq!(of_b.len(), 1, "{of_b:?}");
+    assert_refused(&restore(&a, "a", of_b[0].id).await, 404, "no-version");
+    assert_refused(&restore(&a, "a", 999_999).await, 404, "no-version");
+    assert_eq!(current_of(&a, "a").await, ids(&["A"]));
+    assert!(rows(&config, "a").is_empty());
+}
