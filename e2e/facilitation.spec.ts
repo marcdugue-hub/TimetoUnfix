@@ -10,6 +10,7 @@ import {
 } from './helpers/auth'
 import { setCamera } from './helpers/editor'
 import { make, pressEscape } from './helpers/gestures'
+import { installLink, linkOf } from './helpers/link'
 import { joinAs, linkAddress, makeLink, openLink, shareDialog } from './helpers/links'
 import { addOwner, openShare } from './helpers/owners'
 import {
@@ -532,6 +533,80 @@ test.describe('The slides of a presentation do not share their pages', () => {
 		await ada.keyboard.press('Escape')
 		await expect(presentationRegion(bob)).toHaveCount(0, { timeout: 1_000 })
 		expect(await listedPages(bob)).toEqual(['Today'])
+		await ada.context().close()
+		await bob.context().close()
+	})
+})
+
+/**
+ * Ada on a new board holding `count` frames, and Bob, a guest of it whose connection is under the
+ * test's control (`e2e/helpers/link.ts`), both listed.
+ */
+async function withCuttableBob(browser: Browser, title: string, count: number) {
+	const board = uniqueBoard(title)
+	const ada = await ownerNamed(browser, board, ADA)
+	const frames = await makeFrames(ada, count)
+	const token = await makeLink(ada, board, 'guest')
+	const context = await browser.newContext({ locale: 'en-US' })
+	const bob = await context.newPage()
+	await installLink(bob)
+	await bob.goto(linkAddress(server, board, 'guest', token))
+	await joinAs(bob, 'Bob')
+	await listed(ada, 2)
+	await listed(bob, 2)
+	return { ada, bob, frames }
+}
+
+/** Loses the connection of `page` and keeps it lost until `restore`. */
+async function loseConnection(page: Page): Promise<void> {
+	const link = linkOf(page)
+	link.refuse(1_000)
+	await link.cut()
+	// Attached, not visible: a presentation hides the interface, the banner included.
+	await expect(page.getByTestId('reconnect-banner')).toBeAttached()
+}
+
+/** Gives `page` its connection back and waits until it joined again (the backoff is at most 10 s). */
+async function restoreConnection(page: Page): Promise<void> {
+	linkOf(page).refuse(0)
+	await expect(page.getByTestId('reconnect-banner')).toHaveCount(0, { timeout: 15_000 })
+}
+
+test.describe('A follower who reconnects comes back to the facilitation', () => {
+	test('A follower comes back to the current slide', async ({ browser }) => {
+		const { ada, bob, frames } = await withCuttableBob(browser, 'reconnects to slide', 3)
+		await presentFrom(ada)
+		await showsSlide(bob, frames[0] as string, '1 / 3')
+		await loseConnection(bob)
+		await ada.keyboard.press('ArrowRight')
+		await showsSlide(ada, frames[1] as string, '2 / 3')
+		await showsSlide(bob, frames[0] as string, '1 / 3')
+		await restoreConnection(bob)
+		await showsSlide(bob, frames[1] as string, '2 / 3', 2_000)
+		await ada.context().close()
+		await bob.context().close()
+	})
+
+	test('A follower comes back after the end of the presentation', async ({ browser }) => {
+		const { ada, bob, frames } = await withCuttableBob(browser, 'reconnects after end', 3)
+		await presentFrom(ada)
+		await showsSlide(bob, frames[0] as string, '1 / 3')
+		await loseConnection(bob)
+		await ada.keyboard.press('Escape')
+		await expect(presentationRegion(ada)).toHaveCount(0)
+		await restoreConnection(bob)
+		await expect(presentationRegion(bob)).toHaveCount(0, { timeout: 2_000 })
+		await ada.context().close()
+		await bob.context().close()
+	})
+
+	test('The follow status comes back after a reconnection', async ({ browser }) => {
+		const { ada, bob } = await withCuttableBob(browser, 'reconnects status', 0)
+		await leadButton(ada).click()
+		await expect(following(bob)).toHaveText('Following Ada')
+		await loseConnection(bob)
+		await restoreConnection(bob)
+		await expect(following(bob)).toHaveText('Following Ada', { timeout: 2_000 })
 		await ada.context().close()
 		await bob.context().close()
 	})

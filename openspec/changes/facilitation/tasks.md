@@ -88,8 +88,8 @@ Each Green below is the minimum its Red demands (protocol, rule 4): the checks o
 
 ## 11. Reconnection
 
-- [ ] 11.1 Write the failing Playwright tests `A follower who reconnects comes back to the facilitation › A follower comes back to the current slide`, `› A follower comes back after the end of the presentation` and `› The follow status comes back after a reconnection` in `e2e/facilitation.spec.ts` (the connection cut as in `e2e/online-client.spec.ts`). Run `npx playwright test e2e/facilitation.spec.ts --project=chromium -g "reconnects"`; expected failure: Bob's page stays on "A", or keeps the presentation after the end.
-- [ ] 11.2 Implement it: the welcome's `slide` field drives `follow` or `stopFollowing` after a reconnection (design D4).
+- [x] 11.1 Write the failing Playwright tests `A follower who reconnects comes back to the facilitation › A follower comes back to the current slide`, `› A follower comes back after the end of the presentation` and `› The follow status comes back after a reconnection` in `e2e/facilitation.spec.ts` (the connection cut as in `e2e/online-client.spec.ts`). Run `npx playwright test e2e/facilitation.spec.ts --project=chromium -g "reconnects"`; expected failure: Bob's page stays on "A", or keeps the presentation after the end.
+- [x] 11.2 Implement it: the welcome's `slide` field drives `follow` or `stopFollowing` after a reconnection (design D4).
 
 ## 12. Undo, languages and layering
 
