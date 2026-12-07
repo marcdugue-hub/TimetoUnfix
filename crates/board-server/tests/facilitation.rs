@@ -501,3 +501,21 @@ async fn the_slides_of_a_presentation_do_not_share_their_pages_the_end_of_a_pres
     assert!(entry.get("page").is_none(), "{entry}");
     owner_moves_f2(&mut w).await;
 }
+
+/// The slides of a presentation do not share their pages › A lent slide page grants no hold
+#[tokio::test]
+async fn the_slides_of_a_presentation_do_not_share_their_pages_a_lent_slide_page_grants_no_hold() {
+    let mut w = workshop(|_| {}).await;
+    let (mut guest, guest_welcome) = w.guest("Bob", &["p1"]).await;
+    send_present(&mut w.socket, Some("f2")).await;
+    frames_of_any(&mut guest).await;
+    frames_of_any(&mut w.socket).await;
+    send_select(&mut guest, 1, "p2", &["f2"]).await;
+    let lists = frames_of(&mut w.socket, "peers").await;
+    assert_eq!(
+        held_in(&lists, &guest_welcome["participant"]),
+        serde_json::json!([]),
+        "{lists:?}"
+    );
+    owner_moves_f2(&mut w).await;
+}
