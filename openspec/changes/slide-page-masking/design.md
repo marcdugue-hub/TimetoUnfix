@@ -104,3 +104,9 @@ None: a server change only, nothing stored changes. Rollback is the previous ser
 ## Open Questions
 
 None. (Whether `GET /media/{id}` should ever check the requester is a separate change, if the owner one day wants images to stop being capability addresses; see D6 and Risks.)
+
+## Notes of the apply (server part)
+
+- Online images are named by the `asset` field of their shape only: the document's list of assets is filled by an import, not by an upload. The wire test of "The image of a hidden shape is never named to the follower" therefore checks the shapes and the raw frames, and the inline test `view_document_masks_the_lent_page_and_its_assets` pins the filter of the welcome's list of assets (the case of an imported board).
+- The diff builds the follower's order as the operations apply (the kept shapes in their old order, each new shape inserted at its index) and emits an `order` only where that order differs from the new mask, so that applying it yields the new mask exactly.
+- The holds of the list of participants are filtered to the shapes of the follower's `masked` page (ids of groups are not kept on a lent page).

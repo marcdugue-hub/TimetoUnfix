@@ -58,9 +58,9 @@ The apply runs in two parts. **Server part**: sections 0 to 5, ending at the sto
 
 ## 5. Server gate and stop point
 
-- [ ] 5.1 Run `npm run lint:rust`, `npm run test:core` (the layering test `crates/board-core/tests/layering.rs` included: `board-server` still depends on no `board-core`): all green.
-- [ ] 5.2 Write the decision record `docs/decisions/NNNN-slide-page-masking.md` (next free number) with the rule of design D1, the diff of D2 (with `PageCreate` and `Slides`) and the accepted risk of D6 (images never named, `/media/{id}` unchanged, keyless reads accepted on 2026-12-03 in `online-images`), and its row in `docs/decisions/README.md` (the archived `facilitation` design is not edited). Verify: `npm run lint` passes.
-- [ ] 5.3 STOP POINT, end of the server part: stop the apply here and report (commit table: hash, Red command, how it failed, Green hash). The coordinator reviews the server diff closely, replays every Red command (`red-check.sh`) and checks the history (`tdd-check.sh`) before the page part starts. The e2e test of 0.1 may already pass at this point; it is not run as the gate of this part.
+- [x] 5.1 Run `npm run lint:rust`, `npm run test:core` (the layering test `crates/board-core/tests/layering.rs` included: `board-server` still depends on no `board-core`): all green.
+- [x] 5.2 Write the decision record `docs/decisions/NNNN-slide-page-masking.md` (next free number) with the rule of design D1, the diff of D2 (with `PageCreate` and `Slides`) and the accepted risk of D6 (images never named, `/media/{id}` unchanged, keyless reads accepted on 2026-12-03 in `online-images`), and its row in `docs/decisions/README.md` (the archived `facilitation` design is not edited). Verify: `npm run lint` passes.
+- [x] 5.3 STOP POINT, end of the server part: stop the apply here and report (commit table: hash, Red command, how it failed, Green hash). The coordinator reviews the server diff closely, replays every Red command (`red-check.sh`) and checks the history (`tdd-check.sh`) before the page part starts. The e2e test of 0.1 may already pass at this point; it is not run as the gate of this part.
 
 # Page part
 
