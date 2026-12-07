@@ -74,8 +74,8 @@ Test levels: configuration → `cargo test -p board-server --test config`; serve
 
 ## 11. Images named by versions
 
-- [ ] 11.1 Write the failing test `Unused images are collected › An image a version names is kept` in `crates/board-server/tests/media.rs`. Run `cargo test -p board-server --test media a_version_names`; expected failure: the PNG is answered 404 (collected) instead of 200.
-- [ ] 11.2 Implement it: `stored_assets` adds the assets of each document's versions under its name (design D3).
+- [x] 11.1 Write the failing test `Unused images are collected › An image a version names is kept` in `crates/board-server/tests/media.rs`. Run `cargo test -p board-server --test media a_version_names`; expected failure: the PNG is answered 404 (collected) instead of 200.
+- [x] 11.2 Implement it: `stored_assets` adds the assets of each document's versions under its name (design D3).
 - [ ] 11.3 Write the test `Unused images are collected › The image of an expired version is collected`. Run `cargo test -p board-server --test media expired_version`; expected to pass at once after 10.2 and 11.2 (the purge runs before the assets are read): commit it as a guard and say so; if it fails, its own Green follows.
 
 ## 12. Layering

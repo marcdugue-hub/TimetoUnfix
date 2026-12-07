@@ -244,6 +244,15 @@ pub(crate) async fn collect_unused(hub: Arc<Hub>) {
             let assets = crate::store::named_assets(&room.lock().await.doc);
             named.insert(name, assets);
         }
+        // The images a version names stay, counted against its document (design D3).
+        let store = Arc::clone(&hub.store);
+        let Ok(Ok(versions)) = tokio::task::spawn_blocking(move || store.version_assets()).await
+        else {
+            continue;
+        };
+        for (name, assets) in versions {
+            named.entry(name).or_default().extend(assets);
+        }
         let grace =
             i64::try_from(hub.config.media_grace_seconds.saturating_mul(1000)).unwrap_or(i64::MAX);
         let store = Arc::clone(&hub.store);

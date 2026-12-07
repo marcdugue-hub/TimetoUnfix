@@ -1545,6 +1545,29 @@ impl Store {
         Ok(out)
     }
 
+    /// The assets named by the versions of every document, by document name (change
+    /// `document-versions`, design D3).
+    pub(crate) fn version_assets(&self) -> std::io::Result<Vec<(String, BTreeSet<String>)>> {
+        let rows: Vec<(String, Vec<u8>)> = {
+            let conn = self.conn.lock().map_err(failed)?;
+            let mut statement = conn
+                .prepare("SELECT document, content FROM versions")
+                .map_err(failed)?;
+            statement
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+                .map_err(failed)?
+                .collect::<Result<_, _>>()
+                .map_err(failed)?
+        };
+        let mut out = Vec::with_capacity(rows.len());
+        for (name, content) in rows {
+            let text = zstd::decode_all(content.as_slice())?;
+            let doc: Document = serde_json::from_slice(&text).map_err(failed)?;
+            out.push((name, named_assets(&doc)));
+        }
+        Ok(out)
+    }
+
     /// One pass of the collection (design D7), given the assets each document names: marks the
     /// unnamed images, clears the mark of the named ones, removes the images unnamed for at least
     /// `grace_millis` with their links, and the links of documents that no longer name an image
