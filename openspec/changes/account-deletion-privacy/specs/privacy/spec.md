@@ -2,7 +2,7 @@
 
 ### Requirement: The server gives the facts of the privacy page from its configuration
 
-The configuration file of the server SHALL hold two optional fields: `privacy_contact`, the contact of the data controller, shown as written, and `privacy_country`, the country of the server as an ISO 3166-1 alpha-2 code; a `privacy_country` that is not two letters SHALL stop the server at start with an error naming the field. The server SHALL answer `GET /privacy/facts` to anyone, without a session, with the contact, the country, and the time a board stays in the trash, a version is kept and an unused image waits before it is removed, in days rounded up (`trash_seconds`, `version_retention_seconds`, `media_grace_seconds`), and SHALL set no cookie with it.
+The configuration file of the server SHALL hold two optional fields: `privacy_contact`, the contact of the data controller, shown as written, and `privacy_country`, the country of the server as an ISO 3166-1 alpha-2 code; a `privacy_country` that is not two letters SHALL stop the server at start with an error naming the field. The server SHALL answer `GET /privacy/facts` to anyone, without a session, with the contact, the country, and the time a board stays in the trash, a version is kept and an unused image waits before it is removed, in days rounded up (`trash_seconds`, `version_retention_seconds`, `media_grace_seconds`), and nothing else of the configuration (no secret, no address of the whitelist, no provider setting); it SHALL read no session, set no cookie, read nothing from the database and write no log line, so that answering it costs no more than `/health`.
 
 #### Scenario: The privacy fields take their defaults
 - **WHEN** the server reads an empty configuration file
@@ -15,7 +15,7 @@ The configuration file of the server SHALL hold two optional fields: `privacy_co
 #### Scenario: The facts come from the configuration
 - **GIVEN** a server configured with `privacy_contact = "privacy@example.test"`, `privacy_country = "ca"`, `trash_seconds = 2592000`, `version_retention_seconds = 604800` and `media_grace_seconds = 86400`
 - **WHEN** a client without a cookie asks `GET /privacy/facts`
-- **THEN** the answer is 200 with the contact `privacy@example.test`, the country `CA`, 30 trash days, 7 version days and 1 image day, and holds no `Set-Cookie` header
+- **THEN** the answer is 200 with exactly the members contact `privacy@example.test`, country `CA`, 30 trash days, 7 version days and 1 image day, it holds no `Set-Cookie` header, and the logs hold no line for it
 
 #### Scenario: A server without a contact gives none
 - **GIVEN** a server whose configuration leaves out `privacy_contact` and `privacy_country`

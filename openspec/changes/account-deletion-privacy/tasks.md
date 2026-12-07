@@ -13,45 +13,47 @@ Test levels: configuration → `cargo test -p board-server --test config`; facts
 
 ## 2. The facts route
 
-- [ ] 2.1 Write the failing tests `The server gives the facts of the privacy page from its configuration › The facts come from the configuration` and `… › A server without a contact gives none` in new `crates/board-server/tests/privacy.rs`. Run `cargo test -p board-server --test privacy`; expected failure: `GET /privacy/facts` is answered 404, not 200 (no route).
-- [ ] 2.2 Implement it: new module `privacy.rs` with `facts` and its route in `lib.rs` (design D2: public, `Cache-Control: no-store`, trash, version and image days rounded up, no cookie).
+- [ ] 2.1 Write the failing tests `The server gives the facts of the privacy page from its configuration › The facts come from the configuration` (the exact set of members compared, the log lines captured as in `tests/auth.rs`) and `… › A server without a contact gives none` in new `crates/board-server/tests/privacy.rs`. Run `cargo test -p board-server --test privacy`; expected failure: `GET /privacy/facts` is answered 404, not 200 (no route).
+- [ ] 2.2 Implement it: new module `privacy.rs` with `facts` and its route in `lib.rs` (design D2: public, built from `Config` only, no store or session read, no log line, `Cache-Control: no-store`, trash, version and image days rounded up, no cookie).
 
 ## 3. The deletion route and its rights
 
-- [ ] 3.1 Write the failing test `An owner deletes its account › A deletion without the token or from another origin is refused` in new `crates/board-server/tests/account.rs`. Run `cargo test -p board-server --test account refused`; expected failure: the answers are 404 or 405 (no route), not 403 `forbidden`.
-- [ ] 3.2 Implement it: new module `account.rs` with `delete` and the route `DELETE /auth/account` in `lib.rs`, `session::checked` made `pub(crate)` (design D3); a checked request is answered 501 until 4.2.
+- [ ] 3.1 Write the failing test `An owner deletes its account › A deletion without the token or from another origin is refused` in new `crates/board-server/tests/account.rs`. The six requests of the scenario (no session; the guest link token only; no token; a wrong token; no `Origin`; `Origin: http://evil.example`). Run `cargo test -p board-server --test account refused`; expected failure: the answers are 404 or 405 (no route), not 403 `forbidden`.
+- [ ] 3.2 Implement it: new module `account.rs` with `delete` and the route `DELETE /auth/account` in `lib.rs`, `session::checked` made `pub(crate)` and called first (design D3); a checked request is answered 501 until 4.2.
 
 ## 4. Boards owned alone
 
-- [ ] 4.1 Write the failing test `An owner deletes its account › A board owned alone is removed with its versions and links` (the version of "a" made with `snapshot_seconds = 1` and `version_interval_seconds = 1`, as in `tests/versions.rs`; the rows counted with `common::count`). Run `cargo test -p board-server --test account owned_alone`; expected failure: 501 instead of 204.
-- [ ] 4.2 Implement it: `Store::account_boards(owner, admin)` (the lists holding only the account; legacy boards come in 9.2), the sessions ended first, for each board the room taken out and dropped, `store.trash` when not in the trash, then `store.remove_board` (design D3, step 2, `alone` only); 204 with the cleared session cookie.
+- [ ] 4.1 Write the failing test `An owner deletes its account › A board owned alone is removed with its versions and links` (the version of "a" made with `snapshot_seconds = 1` and `version_interval_seconds = 1`, as in `tests/versions.rs`; A's Post-it placed through its connection right before the deletion; the rows counted with `common::count` after 3 seconds). Run `cargo test -p board-server --test account owned_alone`; expected failure: 501 instead of 204.
+- [ ] 4.2 Implement it: `Store::end_sessions(owner)`, `Store::account_boards(owner, admin)` (the lists holding only the account; legacy boards come in 9.2), the sessions ended first, for each board the room taken out of `hub.boards` and marked `removed` under its lock (new `Room` field; `write` returns at once for a removed room), `store.trash` when not in the trash, then `store.remove_board` (design D3, steps 1 and 2); 204 with the cleared session cookie. Without the `removed` field the pending snapshot of A's Post-it stores "a" again after 1 second, so the test needs it.
 
 ## 5. The account rows
 
-- [ ] 5.1 Write the failing test `An owner deletes its account › The account leaves no row` (a second identity of A through the Microsoft fake, in a second client). Run `cargo test -p board-server --test account leaves_no_row`; expected failure: the count of owner rows of A is 1, not 0.
-- [ ] 5.2 Implement it: `Store::delete_owner` (owner row, identities, sessions, one transaction), last step of the route (design D3, step 3).
+- [ ] 5.1 Write the failing test `An owner deletes its account › The account leaves no row` (a second identity of A through the Microsoft fake, in a second client). The test counts every row naming A's id: `owners`, `identities`, `sessions`, `document_owners` and `documents.owner`. Run `cargo test -p board-server --test account leaves_no_row`; expected failure: the count of owner rows of A is 1, not 0.
+- [ ] 5.2 Implement it: `Store::forget_owner` (one transaction: the account's rows of `document_owners`, its identities, its sessions left and its owner row), last step of the route (design D3, step 3).
 
 ## 6. Co-owned boards
 
 - [ ] 6.1 Write the failing test `An owner deletes its account › A co-owned board stays with the other owners` (B added through the owner routes; `documents.owner` of "s" read from the database). Run `cargo test -p board-server --test account co_owned`; expected failure: the owner list of "s" still holds A.
-- [ ] 6.2 Implement it: `Store::leave_board(document, owner)` (design D3 step 2 `shared`, design D6: the next owner by rank takes rank 0 and `documents.owner`).
+- [ ] 6.2 Implement it in `Store::forget_owner`, same transaction (design D3 step 3, design D6: the next owner by rank takes rank 0 and `documents.owner`), and close the account's connections of the loaded rooms of the `shared` boards with the existing `close_owner` (its code comes in 7.2).
 - [ ] 6.3 Write the failing test `A board of a deleted co-owner stays in the documents page of the others › The next owner finds the board in My boards` as a server test in `tests/account.rs` (three owners; `GET /documents` of B and C). Run `cargo test -p board-server --test account next_owner`; expected to pass at once after 6.2 (guard: it pins the rank rule of design D6 for a list of three): commit it as a guard and say so; if it fails, its own Green follows.
+- [ ] 6.4 Write the failing test `An owner deletes its account › A board the account created and left names it no more` (A removed from "r" by B through `DELETE /board/r/owners/{id}`; the image uploaded as in `tests/media.rs` before; `documents.owner` and the ranks read from the database; the image's account read through the quota as in `tests/media.rs`). Run `cargo test -p board-server --test account created_and_left`; expected failure: the stored owner of "r" is A's id, not B's.
+- [ ] 6.5 Implement it: `forget_owner` also gives every board whose `documents.owner` is the account to the owner of lowest rank of its list, which takes rank 0 (design D6).
 
 ## 7. Connections
 
-- [ ] 7.1 Write the failing test `An owner deletes its account › The connections of the account are closed`. Run `cargo test -p board-server --test account connections`; expected failure: A's connection to "s" receives no `sign-in-required` within the wait (the assertion on the received frame).
+- [ ] 7.1 Write the failing test `An owner deletes its account › The connections of the account are closed`. Run `cargo test -p board-server --test account connections`; expected failure: A's connection to "s" receives `not-owner` (6.2), not `sign-in-required`, and the guest of "a" no `link-invalid` within the wait (assertions on the received frames).
 - [ ] 7.2 Implement it: `Room::close_owner(owner, code)` (`not-owner` kept for `owners::remove`), and for a removed board every participant closed, links with `link-invalid` and the account with `sign-in-required` (design D4).
 
 ## 8. Images and finality
 
 - [ ] 8.1 Write the test `An owner deletes its account › The images of the removed boards are collected` (images uploaded as in `tests/media.rs`). Run `cargo test -p board-server --test account images`; expected to pass at once after 4.2 (guard: `remove_board` drops the image links and `media::collect` already removes unnamed images; it protects design D5 against a later direct delete of shared images): commit it as a guard and say so; if it fails, its own Green follows.
-- [ ] 8.2 Write the test `The deletion of an account is final › A deleted owner signs in to a new empty account`. Run `cargo test -p board-server --test account new_empty_account`; expected to pass at once after 5.2 (guard: no tombstone of the account is kept, design D3): commit it as a guard and say so; if it fails, its own Green follows.
+- [ ] 8.2 Write the test `The deletion of an account is final › A deleted owner signs in to a new empty account`. Run `cargo test -p board-server --test account new_empty_account`; expected to pass at once after 5.2 (guard: no tombstone of the account is kept and no row names the old id, design D3; it pins that a new account, possibly given the same id by SQLite, inherits nothing): commit it as a guard and say so; if it fails, its own Green follows.
 
 ## 9. The admin and the logs
 
 - [ ] 9.1 Write the failing test `An owner deletes its account › The admin's boards made before sign-in go with its account` (`common::version_2_database`, as the owner-auth test of the admin). Run `cargo test -p board-server --test account admin`; expected failure: the count of rows of "old" is 1, not 0.
 - [ ] 9.2 Implement it: `account_boards` adds, for the admin entry, the boards with no owner list (design D3).
-- [ ] 9.3 Write the failing test `An owner deletes its account › The logs of a deletion hold no address nor name` (the log lines captured as in `tests/auth.rs`). Run `cargo test -p board-server --test account logs`; expected failure: no `account-deleted` line.
+- [ ] 9.3 Write the failing test `An owner deletes its account › The logs of a deletion hold no address nor name` (the log lines captured as in `tests/auth.rs`). The lines written from the request to the answer are checked for A's address, its name and its id as a JSON number or string. Run `cargo test -p board-server --test account logs`; expected failure: no `account-deleted` line.
 - [ ] 9.4 Implement it: the `account-deleted` line with `removed` and `left`, and `board-removed` with `"reason": "account"` per removed board (design D7).
 
 ## 10. Layering
@@ -60,7 +62,7 @@ Test levels: configuration → `cargo test -p board-server --test config`; facts
 
 ## 11. Stop point of Part A
 
-- [ ] 11.1 Run `npm run lint:rust` and `npm run test:core`; all green. Check that every server scenario of the delta specs (`privacy` requirement 1, `owner-auth` both requirements, the server form of `documents-page` requirement 2) has its test and that no route answers 501.
+- [ ] 11.1 Run `npm run lint:rust` and `npm run test:core`; all green. Check that every server scenario of the delta specs (`privacy` requirement 1, `owner-auth` both requirements, the server form of `documents-page` requirement 2) has its test, that no route answers 501, and that a removed room cannot be written back (the `removed` field exists and `owned_alone` waits past `snapshot_seconds`).
 - [ ] 11.2 Stop point (no code): tick sections 1 to 11 (`docs:` commit). An apply that ends its window here leaves a coherent, tested server; Part B starts in the next window.
 
 # Part B: the page
@@ -69,8 +71,8 @@ Test levels: configuration → `cargo test -p board-server --test config`; facts
 
 - [ ] 12.1 Stub: `src/app/collab/privacy.ts` with `isPrivacyAddress(location)` and `readPrivacyFacts(fetcher)`, and `deleteAccount(fetcher, csrf)` in `src/app/collab/auth.ts`, whose bodies `throw new Error('not implemented')`, in their own commit with a `Stub:` line.
 - [ ] 12.2 Write the failing Vitest tests in `src/app/collab/privacy.test.ts` (`isPrivacyAddress` true for `/privacy` and `/privacy/`, false for `/documents` and `/`; `readPrivacyFacts` gets `/privacy/facts` and returns the facts, `null` on a failed answer) and in `src/app/collab/auth.test.ts` (`deleteAccount` sends `DELETE /auth/account` with `X-CSRF-Token` and `credentials: 'same-origin'`, `true` on 204, `false` otherwise). Run `npx vitest run src/app/collab/privacy.test.ts src/app/collab/auth.test.ts`; expected failure: the thrown `not implemented`.
-- [ ] 12.3 Implement them (design D8, D9).
-- [ ] 12.4 Write the layering rule in `src/layering.test.ts`: only `src/app/collab/privacy.ts` names `/privacy/facts`. Run `npx vitest run src/layering.test.ts`; it passes at once (only that module names it): commit it as a guard and say so.
+- [ ] 12.3 Write the failing layering rule in `src/layering.test.ts`: `src/app/collab/privacy.ts` names `/privacy/facts` and no other file does (as the rule of the documents routes). Run `npx vitest run src/layering.test.ts`; expected failure: the stub of 12.1 does not name the route (assertion on the list of files naming it).
+- [ ] 12.4 Implement them (design D8, D9): 12.2 and 12.3 green.
 
 ## 13. Dictionaries
 
