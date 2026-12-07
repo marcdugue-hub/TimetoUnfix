@@ -1,0 +1,55 @@
+import { useEffect, useLayoutEffect, useRef } from 'react'
+import type { Key } from '../../i18n'
+
+/**
+ * The confirmation of Delete my account (change `account-deletion-privacy`, design D8): what is
+ * deleted and what stays, Cancel focused first, and the button that confirms. A native `<dialog>`
+ * opened with `showModal()`; its call is a prop, so that it makes no network call.
+ */
+export function DeleteAccountDialog({
+	t,
+	onConfirm,
+	onClose,
+}: {
+	t: (key: Key) => string
+	/** Deletes the account. */
+	onConfirm: () => void
+	onClose: () => void
+}) {
+	const dialog = useRef<HTMLDialogElement>(null)
+
+	useLayoutEffect(() => {
+		const element = dialog.current
+		if (element && !element.open) element.showModal()
+	}, [])
+
+	useEffect(() => {
+		const element = dialog.current
+		if (!element) return
+		const closed = () => onClose()
+		element.addEventListener('close', closed)
+		return () => element.removeEventListener('close', closed)
+	}, [onClose])
+
+	return (
+		<dialog
+			ref={dialog}
+			className="help-dialog account-delete-dialog"
+			aria-label={t('account.deleteTitle')}
+		>
+			<div className="account-delete-body">
+				<h2>{t('account.deleteTitle')}</h2>
+				<p>{t('account.deleteText')}</p>
+				<div className="account-delete-buttons">
+					{/* biome-ignore lint/a11y/noAutofocus: Cancel is focused first (design D8) */}
+					<button type="button" autoFocus onClick={() => dialog.current?.close()}>
+						{t('account.deleteCancel')}
+					</button>
+					<button type="button" className="account-delete-confirm" onClick={onConfirm}>
+						{t('account.deleteConfirm')}
+					</button>
+				</div>
+			</div>
+		</dialog>
+	)
+}

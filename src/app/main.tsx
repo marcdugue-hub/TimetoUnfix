@@ -9,7 +9,7 @@ import { screenLanguage } from './account/language'
 import { PrivacyPage } from './account/PrivacyPage'
 import { BoardPage } from './BoardPage'
 import { buildFile, checkFile } from './board/gateway'
-import { readSession, startAddress } from './collab/auth'
+import { deleteAccount, readSession, startAddress } from './collab/auth'
 import * as boards from './collab/documents'
 import { newLink, readLinks, setLink } from './collab/links'
 import { addOwner, readOwners, removeOwner } from './collab/owners'
@@ -78,6 +78,7 @@ createRoot(root).render(
 				})}
 				open={(address) => window.location.assign(address)}
 				checkFile={checkFile}
+				deleteAccount={(csrf) => deleteAccount(fetcher, csrf)}
 			/>
 		) : (
 			<BoardPage host={host} />

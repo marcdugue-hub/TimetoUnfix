@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { type Key, translate } from '../../i18n'
+import { DeleteAccountDialog } from '../account/DeleteAccountDialog'
 import { screenLanguage } from '../account/language'
 import { PrivacyLink } from '../account/PrivacyLink'
 import { SignInScreen } from '../account/SignInScreen'
@@ -49,6 +50,8 @@ interface Props {
 	open: (address: string) => void
 	/** The verdict of the codec on a `.ttufx` file: `null` when it opens, else its code. */
 	checkFile: (bytes: Uint8Array) => Promise<string | null>
+	/** Deletes the account of the session with the CSRF token `csrf`: true when it did. */
+	deleteAccount: (csrf: string) => Promise<boolean>
 }
 
 /** The reason shown for the refusal `code` of an import, by the browser's codec or the server
@@ -88,6 +91,7 @@ export function DocumentsPage({
 	versions,
 	open,
 	checkFile,
+	deleteAccount,
 }: Props) {
 	const t = (key: Key) => translate(screenLanguage(navigator.language), key)
 	const [session, setSession] = useState<SessionInfo | null>(null)
@@ -103,6 +107,9 @@ export function DocumentsPage({
 	const chooser = useRef<HTMLInputElement>(null)
 	/** The message of the last refused import, if any. */
 	const [refusal, setRefusal] = useState<string | null>(null)
+	/** Whether the confirmation of Delete my account is open. */
+	const [deleting, setDeleting] = useState(false)
+	const closeDeleting = useCallback(() => setDeleting(false), [])
 
 	useEffect(() => {
 		let cancelled = false
@@ -338,6 +345,19 @@ export function DocumentsPage({
 					{boards('documents.shared', list.shared)}
 					{trash(list.trash)}
 				</div>
+			)}
+			<section className="documents-section documents-account" aria-label={t('account.section')}>
+				<h2>{t('account.section')}</h2>
+				<button type="button" onClick={() => setDeleting(true)}>
+					{t('account.delete')}
+				</button>
+			</section>
+			{deleting && (
+				<DeleteAccountDialog
+					t={t}
+					onConfirm={() => csrf !== null && void deleteAccount(csrf)}
+					onClose={closeDeleting}
+				/>
 			)}
 			{sharing && (
 				<ShareDialog

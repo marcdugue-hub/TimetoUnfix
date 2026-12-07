@@ -2239,3 +2239,35 @@ button.account-screen-provider:disabled {
 .privacy-section p {
 	margin: 0 0 8px;
 }
+
+/* The Account section of the documents page and the confirmation of Delete my account (change
+   account-deletion-privacy, design D8). */
+.documents-account {
+	max-width: 880px;
+	margin: 0 auto;
+	padding: 0 16px 32px;
+}
+
+.account-delete-body {
+	padding: 20px 24px;
+}
+
+.account-delete-body h2 {
+	margin: 0 0 12px;
+	font-size: 18px;
+}
+
+.account-delete-buttons {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+	margin-top: 16px;
+}
+
+.account-delete-confirm {
+	color: #fff;
+	background: #b3261e;
+	border: 1px solid #b3261e;
+	border-radius: 6px;
+	padding: 6px 12px;
+}
