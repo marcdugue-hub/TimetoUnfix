@@ -1052,3 +1052,39 @@ async fn a_lent_slide_page_holds_only_what_the_slide_shows_the_next_slide_on_the
     let page = lent_page(&messages[..slide]);
     assert_eq!(shape_ids(&page), ["f3", "n3"]);
 }
+
+/// A lent slide page holds only what the slide shows › The list of participants names no hidden
+/// shape to a follower
+#[tokio::test]
+async fn a_lent_slide_page_holds_only_what_the_slide_shows_the_list_of_participants_names_no_hidden_shape_to_a_follower()
+ {
+    let (mut w, mut guest) = presenting_f2(
+        vec![
+            f2(),
+            note_at("in", 10.0, 10.0),
+            note_at("out", 1000.0, 1000.0),
+        ],
+        &["f1", "f2"],
+    )
+    .await;
+    let owner = w.welcome["participant"].clone();
+    send_cursor(&mut w.socket, Some("p2"), 10.0, 10.0).await;
+    send_select(&mut w.socket, 1, "p2", &["in", "out"]).await;
+    let mine = frames_of(&mut w.socket, "peers").await;
+    assert_eq!(
+        held_in(&mine, &owner),
+        serde_json::json!(["in", "out"]),
+        "{mine:?}"
+    );
+    let raw = raw_frames(&mut guest).await;
+    let lists: Vec<Value> = parsed(&raw)
+        .into_iter()
+        .filter(|m| m["t"] == "peers")
+        .collect();
+    assert_eq!(
+        held_in(&lists, &owner),
+        serde_json::json!(["in"]),
+        "{lists:?}"
+    );
+    holds_none(&raw, &["\"out\""]);
+}
