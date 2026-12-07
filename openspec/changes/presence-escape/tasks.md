@@ -23,4 +23,4 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 ## 4. Records and gate
 
 - [x] 4.1 Write `docs/decisions/0121-presence-escape.md` (Escape deselects after the existing meanings of Escape, hold delay 60 s, document settings for guests and readers already hidden) and its row in `docs/decisions/README.md`.
-- [ ] 4.2 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npx playwright test e2e/board-interaction.spec.ts e2e/presence.spec.ts e2e/guest-links.spec.ts --project=chromium`, then the full `npm run test:e2e` and, the change being touchy, `npm run build && npm run test:desktop`.
+- [x] 4.2 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npx playwright test e2e/board-interaction.spec.ts e2e/presence.spec.ts e2e/guest-links.spec.ts --project=chromium`, then the full `npm run test:e2e` and, the change being touchy, `npm run build && npm run test:desktop`.
