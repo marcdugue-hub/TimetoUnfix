@@ -80,13 +80,13 @@ Test levels: configuration → `cargo test -p board-server --test config`; serve
 
 ## 12. Layering
 
-- [ ] 12.1 Run `cargo test -p board-core --test layering`: `board-server` still has no `board-core` dependency and `board-model` no new dependency; no change expected (no new crate). If it fails, fix in its own commit.
+- [x] 12.1 Run `cargo test -p board-core --test layering`: `board-server` still has no `board-core` dependency and `board-model` no new dependency; no change expected (no new crate). If it fails, fix in its own commit.
 
 ## 13. Stop point of Part A
 
-- [ ] 13.1 Run `npm run lint:rust` and `npm run test:core`; all green.
-- [ ] 13.2 Check that every server scenario of the delta specs (`document-versions` requirements 1 to 5 and the server scenario of requirement 7, `sync-server`) has its test, that no route answers 501, and that the restore patch carries no `author` (asserted by 4.2; the page side is proven by 18.1).
-- [ ] 13.3 Stop point (no code): tick sections 1 to 13 (`docs:` commit). An apply that ends its window here leaves a coherent, tested server; Part B starts in the next window. If the window is short, 9.2 is a second safe stop (restore, list and rate limit done; refusals, retention and images left).
+- [x] 13.1 Run `npm run lint:rust` and `npm run test:core`; all green.
+- [x] 13.2 Check that every server scenario of the delta specs (`document-versions` requirements 1 to 5 and the server scenario of requirement 7, `sync-server`) has its test, that no route answers 501, and that the restore patch carries no `author` (asserted by 4.2; the page side is proven by 18.1).
+- [x] 13.3 Stop point (no code): tick sections 1 to 13 (`docs:` commit). An apply that ends its window here leaves a coherent, tested server; Part B starts in the next window. If the window is short, 9.2 is a second safe stop (restore, list and rate limit done; refusals, retention and images left).
 
 # Part B: the page
 
