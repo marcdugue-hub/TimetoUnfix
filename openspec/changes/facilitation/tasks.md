@@ -83,8 +83,8 @@ Each Green below is the minimum its Red demands (protocol, rule 4): the checks o
 - [x] 10.4 Implement it: the follower mode of `PresentationMode` (`follow`, keys, click and Escape inert; design D5), the presenter's `onSlide` wired to `client.present`, `BoardPage` driving `follow` from `onFacilitation`.
 - [x] 10.4a Write the failing Playwright tests `The presentation of an owner is followed by every participant › The presentation ends for everyone`, `› The presentation ends when the presenter leaves` and `› A participant who joins during the presentation follows it`. Run `npx playwright test e2e/facilitation.spec.ts --project=chromium -g "ends|joins during"`; expected failure: Bob's page still shows the presentation after the end (the join scenario may pass at once once 10.4 follows the welcome's slide: a guard, say so).
 - [x] 10.4b Implement it: `stopFollowing` (the existing `end`, the page shown before the presentation given back) driven by `slide` null.
-- [ ] 10.5 Write the failing Playwright test `The slides of a presentation do not share their pages › A guest sees a slide of a page it does not share`. Run `npx playwright test e2e/facilitation.spec.ts --project=chromium -g "does not share"`; expected failure: Bob's slide "B" shows no Post-it, or "Target" stays in his page list after the end.
-- [ ] 10.6 Implement it: the page list hides a lent page during the presentation and the page leaves the board at the end (the new welcome), if 10.4 and 10.4b did not already make it pass.
+- [x] 10.5 Write the failing Playwright test `The slides of a presentation do not share their pages › A guest sees a slide of a page it does not share`. Run `npx playwright test e2e/facilitation.spec.ts --project=chromium -g "does not share"`; expected failure: Bob's slide "B" shows no Post-it, or "Target" stays in his page list after the end.
+- [x] 10.6 Implement it: the page list hides a lent page during the presentation and the page leaves the board at the end (the new welcome), if 10.4 and 10.4b did not already make it pass.
 
 ## 11. Reconnection
 
