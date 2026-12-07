@@ -16,11 +16,25 @@ export interface PrivacyFacts {
 }
 
 /** True when the page address is the privacy page, `/privacy` (trailing slashes ignored). */
-export function isPrivacyAddress(_location: { pathname: string }): boolean {
-	throw new Error('not implemented')
+export function isPrivacyAddress(location: { pathname: string }): boolean {
+	return location.pathname.replace(/\/+$/, '') === '/privacy'
 }
 
 /** The facts of the privacy page, or `null` when the server gives none. */
-export async function readPrivacyFacts(_fetcher: Fetcher): Promise<PrivacyFacts | null> {
-	throw new Error('not implemented')
+export async function readPrivacyFacts(fetcher: Fetcher): Promise<PrivacyFacts | null> {
+	try {
+		const answer = await fetcher('/privacy/facts', { cache: 'no-store' })
+		if (!answer.ok) return null
+		const body = (await answer.json()) as Partial<PrivacyFacts>
+		const days = (n: unknown) => (typeof n === 'number' ? n : 0)
+		return {
+			contact: typeof body.contact === 'string' ? body.contact : null,
+			country: typeof body.country === 'string' ? body.country : null,
+			trashDays: days(body.trashDays),
+			versionDays: days(body.versionDays),
+			imageDays: days(body.imageDays),
+		}
+	} catch {
+		return null
+	}
 }

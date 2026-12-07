@@ -69,10 +69,10 @@ Test levels: configuration → `cargo test -p board-server --test config`; facts
 
 ## 12. The page's calls
 
-- [ ] 12.1 Stub: `src/app/collab/privacy.ts` with `isPrivacyAddress(location)` and `readPrivacyFacts(fetcher)`, and `deleteAccount(fetcher, csrf)` in `src/app/collab/auth.ts`, whose bodies `throw new Error('not implemented')`, in their own commit with a `Stub:` line.
-- [ ] 12.2 Write the failing Vitest tests in `src/app/collab/privacy.test.ts` (`isPrivacyAddress` true for `/privacy` and `/privacy/`, false for `/documents` and `/`; `readPrivacyFacts` gets `/privacy/facts` and returns the facts, `null` on a failed answer) and in `src/app/collab/auth.test.ts` (`deleteAccount` sends `DELETE /auth/account` with `X-CSRF-Token` and `credentials: 'same-origin'`, `true` on 204, `false` otherwise). Run `npx vitest run src/app/collab/privacy.test.ts src/app/collab/auth.test.ts`; expected failure: the thrown `not implemented`.
-- [ ] 12.3 Write the failing layering rule in `src/layering.test.ts`: `src/app/collab/privacy.ts` names `/privacy/facts` and no other file does (as the rule of the documents routes). Run `npx vitest run src/layering.test.ts`; expected failure: the stub of 12.1 does not name the route (assertion on the list of files naming it).
-- [ ] 12.4 Implement them (design D8, D9): 12.2 and 12.3 green.
+- [x] 12.1 Stub: `src/app/collab/privacy.ts` with `isPrivacyAddress(location)` and `readPrivacyFacts(fetcher)`, and `deleteAccount(fetcher, csrf)` in `src/app/collab/auth.ts`, whose bodies `throw new Error('not implemented')`, in their own commit with a `Stub:` line.
+- [x] 12.2 Write the failing Vitest tests in `src/app/collab/privacy.test.ts` (`isPrivacyAddress` true for `/privacy` and `/privacy/`, false for `/documents` and `/`; `readPrivacyFacts` gets `/privacy/facts` and returns the facts, `null` on a failed answer) and in `src/app/collab/auth.test.ts` (`deleteAccount` sends `DELETE /auth/account` with `X-CSRF-Token` and `credentials: 'same-origin'`, `true` on 204, `false` otherwise). Run `npx vitest run src/app/collab/privacy.test.ts src/app/collab/auth.test.ts`; expected failure: the thrown `not implemented`.
+- [x] 12.3 Write the failing layering rule in `src/layering.test.ts`: `src/app/collab/privacy.ts` names `/privacy/facts` and no other file does (as the rule of the documents routes). Run `npx vitest run src/layering.test.ts`; expected failure: the stub of 12.1 does not name the route (assertion on the list of files naming it).
+- [x] 12.4 Implement them (design D8, D9): 12.2 and 12.3 green.
 
 ## 13. Dictionaries
 
