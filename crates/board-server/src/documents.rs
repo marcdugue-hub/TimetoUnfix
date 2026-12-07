@@ -155,6 +155,14 @@ pub(crate) async fn import(
     let Some(owner) = caller(&hub, &headers, true).await else {
         return forbidden();
     };
+    // One import at a time per owner, before the body is read (change `import-one-at-a-time`).
+    let Some(slot) = ImportSlot::take(&hub, owner) else {
+        return answer(
+            StatusCode::TOO_MANY_REQUESTS,
+            json!({ "code": "import-running" }),
+        );
+    };
+    let slot = Arc::new(slot);
     let Ok(bytes) = axum::body::to_bytes(body, hub.config.max_import_bytes).await else {
         return answer(
             StatusCode::PAYLOAD_TOO_LARGE,
@@ -167,7 +175,9 @@ pub(crate) async fn import(
         hub.config.max_import_entries,
         hub.config.max_import_unpacked_bytes,
     );
+    let held = Arc::clone(&slot);
     let decoded = tokio::task::spawn_blocking(move || {
+        let _held = held;
         let bounds = board_file::archive_bounds(&bytes).map_err(board_file::UnpackError::Open)?;
         if bounds.entries > entries || bounds.unpacked > unpacked {
             return Err(board_file::UnpackError::TooLarge);
@@ -218,7 +228,9 @@ pub(crate) async fn import(
                 .map(|bytes| (a.id.clone(), a.mime.clone(), bytes.clone()))
         })
         .collect();
+    let held = Arc::clone(&slot);
     let checked = tokio::task::spawn_blocking(move || {
+        let _held = held;
         declared
             .into_iter()
             .map(|(id, mime, bytes)| {
@@ -245,7 +257,9 @@ pub(crate) async fn import(
         let store = Arc::clone(&hub.store);
         let shared = Arc::clone(&hub);
         let (key, doc, media) = (name.clone(), doc.clone(), media.clone());
+        let held = Arc::clone(&slot);
         let made = tokio::task::spawn_blocking(move || {
+            let _held = held;
             let config = &shared.config;
             store.import_board(
                 &key,
@@ -280,6 +294,52 @@ pub(crate) async fn import(
             }
             Ok(Ok(Err(code))) => return bad_request(code),
             _ => return unavailable(),
+        }
+    }
+}
+
+/// A running import of an owner (change `import-one-at-a-time`, design D3): taken before the
+/// body is read, freed when the last holder drops it, whatever the outcome.
+struct ImportSlot {
+    hub: Arc<Hub>,
+    owner: i64,
+}
+
+impl ImportSlot {
+    /// The slot of a new import of `owner`, unless it already runs as many as the configuration
+    /// allows.
+    fn take(hub: &Arc<Hub>, owner: i64) -> Option<ImportSlot> {
+        let mut running = hub
+            .running_imports
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let count = running.entry(owner).or_insert(0);
+        if *count >= hub.config.max_running_imports_per_owner {
+            if *count == 0 {
+                running.remove(&owner);
+            }
+            return None;
+        }
+        *count += 1;
+        Some(ImportSlot {
+            hub: Arc::clone(hub),
+            owner,
+        })
+    }
+}
+
+impl Drop for ImportSlot {
+    fn drop(&mut self) {
+        let mut running = self
+            .hub
+            .running_imports
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(count) = running.get_mut(&self.owner) {
+            *count = count.saturating_sub(1);
+            if *count == 0 {
+                running.remove(&self.owner);
+            }
         }
     }
 }

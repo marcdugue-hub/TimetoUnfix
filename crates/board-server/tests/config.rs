@@ -395,3 +395,17 @@ fn the_server_gives_the_facts_of_the_privacy_page_from_its_configuration_a_count
         assert!(error.contains("two letters"), "{error}");
     }
 }
+
+/// An owner runs one import at a time › A limit of zero running imports is refused
+#[test]
+fn an_owner_runs_one_import_at_a_time_a_limit_of_zero_running_imports_is_refused() {
+    let error = Config::parse("max_running_imports_per_owner = 0\n")
+        .expect_err("a limit of zero running imports");
+    assert!(error.contains("max_running_imports_per_owner"), "{error}");
+    assert_eq!(
+        Config::parse("max_running_imports_per_owner = 3\n")
+            .expect("a limit of three")
+            .max_running_imports_per_owner,
+        3
+    );
+}

@@ -97,6 +97,7 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
         boards: Mutex::new(HashMap::new()),
         sign_ins: signin::SignIns::new(),
         version_requests: std::sync::Mutex::new(HashMap::new()),
+        running_imports: std::sync::Mutex::new(HashMap::new()),
     });
     log::info(
         "start",
@@ -294,6 +295,9 @@ pub(crate) struct Hub {
     /// The requests of each owner account to the version routes in its current minute (change
     /// `document-versions`, design D7).
     pub(crate) version_requests: std::sync::Mutex<HashMap<i64, (std::time::Instant, u32)>>,
+    /// The imports running for each owner account (change `import-one-at-a-time`, design D3); an
+    /// owner is listed only while one runs.
+    pub(crate) running_imports: std::sync::Mutex<HashMap<i64, usize>>,
 }
 
 async fn upgrade(

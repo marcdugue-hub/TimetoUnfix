@@ -522,6 +522,7 @@ export const fr: Record<Key, string> = {
 	'documents.importBadImage': "une de ses images n'est pas acceptée.",
 	'documents.importTooLarge': 'il est trop volumineux.',
 	'documents.importFailed': "le serveur n'a pas pu le recevoir.",
+	'documents.importRunning': "un import est déjà en cours ; attendez qu'il se termine.",
 	'account.myBoards': 'Mes tableaux',
 	'documents.search': 'Rechercher un tableau',
 	'documents.rename': 'Renommer',

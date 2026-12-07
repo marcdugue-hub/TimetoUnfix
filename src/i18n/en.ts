@@ -516,6 +516,7 @@ export const en = {
 	'documents.importBadImage': 'one of its images is not accepted.',
 	'documents.importTooLarge': 'it is too large.',
 	'documents.importFailed': 'the server could not take it.',
+	'documents.importRunning': 'an import is already running; wait for it to finish.',
 	'account.myBoards': 'My boards',
 	'documents.search': 'Search boards',
 	'documents.rename': 'Rename',

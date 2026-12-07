@@ -321,7 +321,7 @@ pub async fn http(
     headers: &[(&str, &str)],
     body: &[u8],
 ) -> Answer {
-    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::io::AsyncWriteExt;
     let mut tcp = TcpStream::connect(addr).await.expect("a connection");
     let mut head = format!(
         "{method} {path} HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\nContent-Length: {}\r\n",
@@ -336,6 +336,12 @@ pub async fn http(
         .expect("the head is sent");
     // The server may answer before the whole body is read (a refusal): a write error is not one.
     let _ = tcp.write_all(body).await;
+    read_answer(tcp).await
+}
+
+/// The answer read from `tcp` until the server closes it (`Connection: close`).
+pub async fn read_answer(mut tcp: TcpStream) -> Answer {
+    use tokio::io::AsyncReadExt;
     let mut raw = Vec::new();
     let _ = tokio::time::timeout(Duration::from_secs(30), tcp.read_to_end(&mut raw)).await;
     let split = raw

@@ -71,6 +71,8 @@ function importReason(code: string): Key {
 		case 'too-large':
 		case 'too-large-unpacked':
 			return 'documents.importTooLarge'
+		case 'import-running':
+			return 'documents.importRunning'
 		default:
 			return 'documents.importFailed'
 	}

@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { connect, type Socket } from 'node:net'
 import { type Browser, expect, type Page, test } from '@playwright/test'
 import { unzipSync } from 'fflate'
 import {
@@ -557,5 +558,87 @@ test.describe('Import and download are named in both languages', () => {
 			}
 			await page.context().close()
 		}
+	})
+})
+
+/**
+ * An import of `bytes` by the owner signed in on `page`, held open from Node (design D5): the
+ * head with its cookie, its CSRF token and the page's `Origin`, then only the first half of the
+ * body, over a raw connection to the page's origin. A Chromium `fetch` cannot hold a half-sent
+ * body. Close the socket it returns at the end of the test.
+ */
+async function holdImport(page: Page, bytes: Uint8Array): Promise<Socket> {
+	const csrf = await page.evaluate(async () => {
+		const session = await (await fetch('/auth/session', { cache: 'no-store' })).json()
+		return String(session.csrf)
+	})
+	const cookie = (await page.context().cookies(server.origin))
+		.map((c) => `${c.name}=${c.value}`)
+		.join('; ')
+	const url = new URL(server.origin)
+	const socket = connect({ host: url.hostname, port: Number(url.port) })
+	await new Promise<void>((resolve, reject) => {
+		socket.once('connect', resolve)
+		socket.once('error', reject)
+	})
+	const head = [
+		'POST /documents/import HTTP/1.1',
+		`Host: ${url.host}`,
+		`Content-Length: ${bytes.length}`,
+		'Content-Type: application/octet-stream',
+		`Cookie: ${cookie}`,
+		`X-CSRF-Token: ${csrf}`,
+		`Origin: ${server.origin}`,
+		'',
+		'',
+	].join('\r\n')
+	await new Promise<void>((resolve) => socket.write(head, () => resolve()))
+	await new Promise<void>((resolve) =>
+		socket.write(bytes.subarray(0, Math.floor(bytes.length / 2)), () => resolve()),
+	)
+	// Leave the server the time to take the request before the page imports.
+	await page.waitForTimeout(300)
+	return socket
+}
+
+test.describe('An owner runs one import at a time', () => {
+	test('A refused import while another runs is explained', async ({ browser }) => {
+		const file = await savedLocally(browser, 'Plan')
+		const page = await onDocuments(browser, server, owner(11))
+		await boardTitled(page, 'Kept')
+		await page.reload()
+		await expect(titles(page, 'My boards')).toHaveText(['Kept'])
+		const held = await holdImport(page, file.bytes)
+		try {
+			await chooseImport(page, file.bytes, 'plan.ttufx')
+			await expect(
+				page.getByText(
+					'plan.ttufx could not be imported: an import is already running; wait for it to finish.',
+				),
+			).toBeVisible()
+			await expect(titles(page, 'My boards')).toHaveText(['Kept'])
+		} finally {
+			held.destroy()
+		}
+		await page.context().close()
+	})
+})
+
+test.describe('The refusal of an import while another runs is named in both languages', () => {
+	test('The refusal of an import while another runs is written in French', async ({ browser }) => {
+		const file = await savedLocally(browser, 'Plan')
+		const page = await onDocuments(browser, server, owner(12), 'fr-FR')
+		const held = await holdImport(page, file.bytes)
+		try {
+			await importAs(page, WORDS.fr.import, file.bytes, 'plan.ttufx')
+			await expect(
+				page.getByText(
+					"plan.ttufx n'a pas pu être importé : un import est déjà en cours ; attendez qu'il se termine.",
+				),
+			).toBeVisible()
+		} finally {
+			held.destroy()
+		}
+		await page.context().close()
 	})
 })
