@@ -285,6 +285,34 @@ mod tests {
         assert_eq!(room.leader, None);
     }
 
+    /// Gives participant `id` of `room` a queue whose messages the test reads.
+    fn listen(room: &mut Room, id: &str) -> mpsc::Receiver<axum::extract::ws::Utf8Bytes> {
+        let (queue, rx) = mpsc::channel(8);
+        room.participants.get_mut(id).expect("a participant").queue = queue;
+        rx
+    }
+
+    #[test]
+    fn send_goto_rechecks_the_leader_under_the_lock() {
+        let mut room = room();
+        let mut guest = listen(&mut room, "g");
+        // The leader changed while the links were widened outside the lock.
+        room.leader = Some("o2".to_owned());
+        send_goto(&room, "o1", "page-0");
+        assert!(guest.try_recv().is_err(), "no goto of a former leader");
+        // A presentation started meanwhile.
+        room.leader = Some("o1".to_owned());
+        room.presenting = Some(Presenting {
+            by: "o2".to_owned(),
+            frame: "f".to_owned(),
+        });
+        send_goto(&room, "o1", "page-0");
+        assert!(guest.try_recv().is_err(), "no goto during a presentation");
+        room.presenting = None;
+        send_goto(&room, "o1", "page-0");
+        assert!(guest.try_recv().is_ok(), "the goto of the leader");
+    }
+
     #[test]
     fn left_the_presenter_leaving_ends_the_presentation() {
         let mut room = room();
