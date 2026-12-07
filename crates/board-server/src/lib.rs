@@ -83,6 +83,7 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
     let mut store = store::Store::open(std::path::Path::new(&config.data_dir))?;
     store.version_interval_ms =
         i64::try_from(config.version_interval_seconds.saturating_mul(1000)).unwrap_or(i64::MAX);
+    store.max_versions = config.max_versions_per_document;
     let store = Arc::new(store);
     let listener = tokio::net::TcpListener::bind(&config.listen).await?;
     let address = listener.local_addr()?;

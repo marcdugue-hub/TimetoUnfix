@@ -45,6 +45,8 @@ pub(crate) struct Store {
     salt: Vec<u8>,
     /// The rhythm of the versions, in ms (change `document-versions`, design D1).
     pub(crate) version_interval_ms: i64,
+    /// The most versions one document keeps (design D2).
+    pub(crate) max_versions: usize,
 }
 
 /// A stored session with its owner (change `owner-auth`, design D4).
@@ -190,6 +192,7 @@ impl Store {
             conn: Mutex::new(conn),
             salt,
             version_interval_ms: 86_400_000,
+            max_versions: 20,
         })
     }
 
@@ -780,6 +783,7 @@ impl Store {
                 params![name, time, updated, seq, old],
             )
             .map_err(failed)?;
+            trim_versions(&conn, name, self.max_versions)?;
         }
         conn.execute(
             "INSERT INTO documents (name, seq, seeds, content, updated, title)
@@ -897,8 +901,31 @@ impl Store {
             params![document, kind, now, seq as i64, content],
         )
         .map_err(failed)?;
-        Ok(())
+        trim_versions(&conn, document, self.max_versions)
     }
+}
+
+/// Removes the versions of `document` beyond `max` (design D2): the oldest `before-restore`
+/// versions first, then the oldest daily ones.
+fn trim_versions(conn: &Connection, document: &str, max: usize) -> std::io::Result<()> {
+    let held: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM versions WHERE document = ?1",
+            params![document],
+            |row| row.get(0),
+        )
+        .map_err(failed)?;
+    let excess = held - i64::try_from(max).unwrap_or(i64::MAX);
+    if excess > 0 {
+        conn.execute(
+            "DELETE FROM versions WHERE id IN (
+               SELECT id FROM versions WHERE document = ?1
+               ORDER BY kind = 'before-restore' DESC, taken, id LIMIT ?2)",
+            params![document, excess],
+        )
+        .map_err(failed)?;
+    }
+    Ok(())
 }
 
 /// A board of the documents page (change `documents-page`, design D2).
