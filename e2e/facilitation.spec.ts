@@ -8,9 +8,9 @@ import {
 	startSignedIn,
 	welcomeRoles,
 } from './helpers/auth'
-import { joinAs, linkAddress, makeLink, openLink, shareDialog } from './helpers/links'
 import { setCamera } from './helpers/editor'
 import { make, pressEscape } from './helpers/gestures'
+import { joinAs, linkAddress, makeLink, openLink, shareDialog } from './helpers/links'
 import { addOwner, openShare } from './helpers/owners'
 import {
 	createPage,
@@ -469,5 +469,37 @@ test.describe('The presentation of an owner is followed by every participant', (
 		await showsSlide(ada, frames[1] as string, '2 / 3')
 		await ada.context().close()
 		await bob.context().close()
+	})
+
+	test('The presentation ends for everyone', async ({ browser }) => {
+		const { ada, bob } = await presentationBoard(browser, 'ends for everyone', 3)
+		const before = await pageControl(bob).textContent()
+		await presentFrom(ada)
+		await expect(presentationRegion(bob)).toBeVisible({ timeout: 1_000 })
+		await ada.keyboard.press('Escape')
+		await expect(presentationRegion(ada)).toHaveCount(0)
+		await expect(presentationRegion(bob)).toHaveCount(0, { timeout: 1_000 })
+		await expect(pageControl(bob)).toHaveText(before ?? '')
+		await ada.context().close()
+		await bob.context().close()
+	})
+
+	test('The presentation ends when the presenter leaves', async ({ browser }) => {
+		const { ada, bob } = await presentationBoard(browser, 'ends when presenter leaves', 3)
+		await presentFrom(ada)
+		await expect(presentationRegion(bob)).toBeVisible({ timeout: 1_000 })
+		await ada.context().close()
+		await expect(presentationRegion(bob)).toHaveCount(0, { timeout: 2_000 })
+		await bob.context().close()
+	})
+
+	test('A participant who joins during the presentation follows it', async ({ browser }) => {
+		const { board, ada, bob, token, frames } = await presentationBoard(browser, 'joins during', 3)
+		await presentFrom(ada)
+		await ada.keyboard.press('ArrowRight')
+		await showsSlide(bob, frames[1] as string, '2 / 3')
+		const dan = await guestNamed(browser, board, token, 'Dan')
+		await showsSlide(dan, frames[1] as string, '2 / 3', 2_000)
+		for (const page of [ada, bob, dan]) await page.context().close()
 	})
 })
