@@ -769,3 +769,32 @@ async fn a_lent_slide_page_holds_only_what_the_slide_shows_a_group_is_sent_only_
     assert_eq!(group_ids(&page), ["g0", "g1"]);
     holds_none(&raw, &["\"g2\"", "\"o1\"", "\"o2\"", "\"out\""]);
 }
+
+/// An image `id` of the asset `asset` at `x`, `y`, of 100 by 100.
+fn image_at(id: &str, asset: &str, x: f64, y: f64) -> board_model::Shape {
+    serde_json::from_value(serde_json::json!({
+        "id": id, "kind": "image", "x": x, "y": y, "w": 100.0, "h": 100.0, "asset": asset
+    }))
+    .expect("an image")
+}
+
+/// A lent slide page holds only what the slide shows › The image of a hidden shape is never named
+/// to the follower (an online image is named by the `asset` of its shape; the welcome's list of
+/// assets, which an imported board fills, is pinned by the inline test
+/// `view_document_masks_the_lent_page_and_its_assets`)
+#[tokio::test]
+async fn a_lent_slide_page_holds_only_what_the_slide_shows_the_image_of_a_hidden_shape_is_never_named_to_the_follower()
+ {
+    let shapes = vec![
+        f2(),
+        image_at("i-in", "a-in", 10.0, 10.0),
+        image_at("i-out", "a-out", 1000.0, 1000.0),
+    ];
+    let mut w = lent_board("Two", shapes, &["f1", "f2"]).await;
+    let (_guest, raw) = present_f2_to_guest(&mut w).await;
+    let messages = parsed(&raw);
+    let page = lent_page(&messages);
+    assert_eq!(shape_ids(&page), ["f2", "i-in"]);
+    assert_eq!(page.shapes[1].asset.as_deref(), Some("a-in"));
+    holds_none(&raw, &["a-out"]);
+}

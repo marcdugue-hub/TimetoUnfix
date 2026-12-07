@@ -544,4 +544,27 @@ mod tests {
         assert_eq!(masked.shapes[1].parent, None);
         assert_eq!(masked.shapes[2].parent, Some(ShapeId::new("f")));
     }
+
+    #[test]
+    fn view_document_masks_the_lent_page_and_its_assets() {
+        // p2 lent for its frame f2 at (0, 0) of 100 by 100: the image i2 inside, i9 outside.
+        let mut doc = three_pages();
+        doc.pages[1].shapes = vec![
+            shape("f2", "frame"),
+            image("i2", "a2"),
+            serde_json::from_value(json!({
+                "id": "i9", "kind": "image", "x": 500.0, "y": 500.0, "w": 10.0, "h": 10.0,
+                "asset": "a9"
+            }))
+            .expect("an image"),
+        ];
+        doc.assets.push(asset("a9"));
+        let view = view_document(&doc, Some(&shared(&["p1", "p2"])), Some(("p2", "f2")));
+        assert_eq!(page_ids(&view), ["p1", "p2"]);
+        assert_eq!(view.pages[1].name, "");
+        let assets: Vec<&str> = view.assets.iter().map(|a| a.id.as_str()).collect();
+        assert_eq!(assets, ["a2"]);
+        let text = serde_json::to_string(&view).expect("JSON");
+        assert!(!text.contains("a9") && !text.contains("i9"), "{text}");
+    }
 }
