@@ -36,6 +36,9 @@ pub(crate) struct Room {
     pub(crate) leader: Option<String>,
     /// The presentation running, if any (change `facilitation`, design D2).
     pub(crate) presenting: Option<Presenting>,
+    /// True once the board was removed with its owner's account (change
+    /// `account-deletion-privacy`, design D3): the room is never written again.
+    pub(crate) removed: bool,
 }
 
 /// A presentation running on a board (change `facilitation`, design D2): its presenter and the

@@ -253,7 +253,9 @@ fn changed(hub: &Arc<Hub>, name: &str, shared: &Arc<Mutex<Room>>, room: &mut Roo
 async fn write(hub: &Hub, name: &str, room: &Mutex<Room>) {
     let stored = {
         let mut room = room.lock().await;
-        if !room.dirty {
+        // A board removed with its owner's account is never written back (change
+        // `account-deletion-privacy`, design D3).
+        if !room.dirty || room.removed {
             return;
         }
         room.snapshot()

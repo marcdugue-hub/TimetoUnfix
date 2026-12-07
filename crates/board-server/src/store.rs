@@ -1685,3 +1685,48 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+/// The boards of an account (change `account-deletion-privacy`, design D3): those whose list
+/// holds only it, and those whose list holds another account too.
+#[derive(Debug, Default)]
+pub(crate) struct AccountBoards {
+    pub(crate) alone: Vec<String>,
+    pub(crate) shared: Vec<String>,
+}
+
+impl Store {
+    /// Ends every session of `owner` (change `account-deletion-privacy`, design D3, step 1).
+    pub(crate) fn end_sessions(&self, owner: i64) -> std::io::Result<()> {
+        let conn = self.conn.lock().map_err(failed)?;
+        conn.execute("DELETE FROM sessions WHERE owner_id = ?1", params![owner])
+            .map_err(failed)?;
+        Ok(())
+    }
+
+    /// The boards whose owner list holds `owner`, in one read (design D3, step 2): owned alone or
+    /// shared with another account.
+    pub(crate) fn account_boards(&self, owner: i64) -> std::io::Result<AccountBoards> {
+        let conn = self.conn.lock().map_err(failed)?;
+        let mut statement = conn
+            .prepare(
+                "SELECT d.document, (SELECT COUNT(*) FROM document_owners o
+                                     WHERE o.document = d.document)
+                 FROM document_owners d WHERE d.owner_id = ?1 ORDER BY d.document",
+            )
+            .map_err(failed)?;
+        let listed: Vec<(String, i64)> = statement
+            .query_map(params![owner], |row| Ok((row.get(0)?, row.get(1)?)))
+            .map_err(failed)?
+            .collect::<Result<_, _>>()
+            .map_err(failed)?;
+        let mut boards = AccountBoards::default();
+        for (name, owners) in listed {
+            if owners == 1 {
+                boards.alone.push(name);
+            } else {
+                boards.shared.push(name);
+            }
+        }
+        Ok(boards)
+    }
+}

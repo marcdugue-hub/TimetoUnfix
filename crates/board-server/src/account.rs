@@ -5,21 +5,70 @@
 use std::sync::Arc;
 
 use axum::extract::State;
-use axum::http::{HeaderMap, StatusCode};
-use axum::response::Response;
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+use axum::response::{IntoResponse, Response};
 use serde_json::json;
 
 use crate::Hub;
-use crate::session::{answer, checked};
+use crate::session::{SESSION_COOKIE, answer, checked, set_cookie};
+
+fn unavailable() -> Response {
+    answer(
+        StatusCode::SERVICE_UNAVAILABLE,
+        json!({ "code": "unavailable" }),
+    )
+}
 
 /// `DELETE /auth/account` (design D3): refused 403 `forbidden` without the session, its CSRF
-/// token and the server's origin.
+/// token and the server's origin; else the account's sessions end, the boards it owns alone are
+/// removed for good, and the answer is 204 with the session cookie cleared.
 pub(crate) async fn delete(State(hub): State<Arc<Hub>>, headers: HeaderMap) -> Response {
-    let Some((_, _session)) = checked(&hub, &headers).await else {
+    let Some((_, session)) = checked(&hub, &headers).await else {
         return answer(StatusCode::FORBIDDEN, json!({ "code": "forbidden" }));
     };
-    answer(
-        StatusCode::NOT_IMPLEMENTED,
-        json!({ "code": "not-implemented" }),
-    )
+    let owner = session.owner;
+    // Under the lock of the rooms (the order of a join), so that no join of the account
+    // interleaves.
+    let mut boards = hub.boards.lock().await;
+    // 1. The sessions: no other tab of the account acts during the deletion.
+    let store = Arc::clone(&hub.store);
+    if !matches!(
+        tokio::task::spawn_blocking(move || store.end_sessions(owner)).await,
+        Ok(Ok(()))
+    ) {
+        return unavailable();
+    }
+    // 2. The boards owned alone, removed as a board deleted forever.
+    let store = Arc::clone(&hub.store);
+    let Ok(Ok(owned)) = tokio::task::spawn_blocking(move || store.account_boards(owner)).await
+    else {
+        return unavailable();
+    };
+    for name in &owned.alone {
+        if let Some(shared) = boards.remove(name) {
+            let mut room = shared.lock().await;
+            // Never written back: neither a scheduled snapshot nor the idle unload writes it.
+            room.removed = true;
+            room.dirty = false;
+            room.close_all();
+        }
+        let store = Arc::clone(&hub.store);
+        let key = name.clone();
+        let removed = tokio::task::spawn_blocking(move || {
+            if !store.in_trash(&key)? {
+                store.trash(&key)?;
+            }
+            store.remove_board(&key)
+        })
+        .await;
+        if !matches!(removed, Ok(Ok(()))) {
+            return unavailable();
+        }
+    }
+    drop(boards);
+    let mut response = StatusCode::NO_CONTENT.into_response();
+    if let Ok(value) = HeaderValue::from_str(&set_cookie(SESSION_COOKIE, "", 0)) {
+        response.headers_mut().insert(header::SET_COOKIE, value);
+    }
+    response
 }
