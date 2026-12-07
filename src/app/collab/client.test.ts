@@ -606,4 +606,37 @@ describe('The presence of an online page (change presence, design D6)', () => {
 		deltaOf(gateway, delta)
 		expect(transport.last.sent.map((text) => JSON.parse(text).t)).toEqual(['patch', 'select'])
 	})
+
+	it('hides the pointers and the holds of the others on a lost connection, keeps the list', () => {
+		const { transport, gateway, client } = joined()
+		const seen = vi.fn()
+		client.onPresence(seen)
+		transport.last.events.message(
+			peersMessage([
+				{ participant: 'u1', role: 'owner', color: 0, held: [], n: 0 },
+				{ participant: 'p2', role: 'guest', color: 1, page: 'p1', held: ['s1'], n: 1 },
+			]),
+		)
+		transport.last.events.message(
+			JSON.stringify({ t: 'cursor', from: 'p2', page: 'p1', x: 1, y: 2 }),
+		)
+		expect(gateway.setHeld).toHaveBeenLastCalledWith(['s1'])
+		transport.last.lose()
+		expect(gateway.setHeld).toHaveBeenLastCalledWith([])
+		const last = seen.mock.calls.at(-1)?.[0]
+		expect(last.cursors.size).toBe(0)
+		expect(last.peers).toHaveLength(2)
+	})
+
+	it('sends its selection again after a new welcome, the server having released it', () => {
+		const { transport, gateway } = joined()
+		deltaOf(gateway, selected(['s1']))
+		transport.last.lose()
+		vi.advanceTimersByTime(500)
+		transport.last.welcome({ pages: ['p1', 'p2'] })
+		deltaOf(gateway, selected(['s1']))
+		expect(sentOf(transport.last, 'select')).toEqual([
+			{ t: 'select', n: 2, page: 'p1', ids: ['s1'] },
+		])
+	})
 })

@@ -21,6 +21,7 @@ import {
 	startSignedIn,
 	welcomeRoles,
 } from './helpers/auth'
+import { installLink, type Link } from './helpers/link'
 import { joinAs, linkAddress, makeLink, OWNER, openLink } from './helpers/links'
 import { createPage, pageIds, switchPage } from './helpers/pages'
 import { idsOf, uniqueBoard } from './helpers/participants'
@@ -421,6 +422,81 @@ test.describe('Presence is not an undo step', () => {
 		await redo(ada)
 		await expect.poll(() => idsOf(ada), { timeout: 2_000 }).toEqual([id, created])
 		await expect.poll(() => idsOf(bob), { timeout: 2_000 }).toEqual([id, created])
+		await ada.context().close()
+		await bob.context().close()
+	})
+})
+
+/** Bob, a guest of `token` whose connection the test controls. */
+async function bobWithLink(
+	browser: Browser,
+	board: string,
+	token: string,
+): Promise<{ bob: Page; link: Link }> {
+	const context = await browser.newContext({ locale: 'en-US' })
+	const bob = await context.newPage()
+	const link = await installLink(bob)
+	await bob.goto(linkAddress(server, board, 'guest', token))
+	await joinAs(bob, 'Bob')
+	await expect.poll(() => names(bob), { timeout: 10_000 }).toEqual(['Bob (you)', 'Ada'])
+	return { bob, link }
+}
+
+/** Ada on a board with one Post-it, and Bob whose connection the test controls. */
+async function adaAndLinkedBob(browser: Browser, title: string) {
+	const board = uniqueBoard(title)
+	const ada = await ownerNamed(browser, board, 'Ada')
+	const id = await make(ada, 'postIt', { x: 400, y: 300 })
+	await pressEscape(ada)
+	await deselect(ada)
+	const token = await makeLink(ada, board, 'guest')
+	const { bob, link } = await bobWithLink(browser, board, token)
+	await expect.poll(() => idsOf(bob), { timeout: 5_000 }).toEqual([id])
+	return { ada, bob, link, id }
+}
+
+test.describe('The presence comes back after a reconnection', () => {
+	test('The participants come back after a reconnection', async ({ browser }) => {
+		const { ada, bob, link, id } = await adaAndLinkedBob(browser, 'presence reconnection')
+		await link.cut()
+		await expect.poll(() => names(bob), { timeout: 10_000 }).toEqual(['Bob (you)', 'Ada'])
+		await expect(bob.getByTestId('board')).toBeVisible()
+		await expect
+			.poll(
+				async () => {
+					await pointTo(ada, await centerOf(ada, id))
+					return near(await pointerAt(bob, 'Ada'), await centerOf(ada, id))
+				},
+				{ timeout: 10_000 },
+			)
+			.toBe(true)
+		await ada.context().close()
+		await bob.context().close()
+	})
+
+	test('A lost connection hides the pointers of the others', async ({ browser }) => {
+		const { ada, bob, link, id } = await adaAndLinkedBob(browser, 'presence lost pointers')
+		await bobSeesAda(ada, bob, id)
+		link.refuse(1000)
+		await link.cut()
+		await expect(pointer(bob, 'Ada')).toHaveCount(0, { timeout: 1_000 })
+		expect(await names(bob)).toEqual(['Bob (you)', 'Ada'])
+		await ada.context().close()
+		await bob.context().close()
+	})
+
+	test('A lost connection releases the holds of its page', async ({ browser }) => {
+		const { ada, bob, link, id } = await adaAndLinkedBob(browser, 'presence lost holds')
+		await click(bob, await centerOf(bob, id))
+		await expect(lock(ada, 'Bob')).toBeVisible({ timeout: 1_000 })
+		link.refuse(1000)
+		await link.cut()
+		await expect(lock(ada, 'Bob')).toHaveCount(0, { timeout: 2_000 })
+		const before = await positionOf(ada, id)
+		await dragShapeBy(ada, id, { x: 200, y: 0 })
+		await expect
+			.poll(() => positionOf(ada, id), { timeout: 2_000 })
+			.toEqual({ x: before.x + 200, y: before.y })
 		await ada.context().close()
 		await bob.context().close()
 	})
