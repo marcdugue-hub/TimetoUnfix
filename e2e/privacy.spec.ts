@@ -10,6 +10,8 @@ import { OWNER } from './helpers/links'
 let fake: Fake
 /** A server stating its contact and its country. */
 let server: SignedInServer
+/** A server whose configuration leaves out the privacy fields. */
+let bare: SignedInServer
 
 test.beforeAll(async () => {
 	fake = await startFake()
@@ -18,10 +20,12 @@ test.beforeAll(async () => {
 		[OWNER],
 		['privacy_contact = "privacy@example.test"', 'privacy_country = "CA"'],
 	)
+	bare = await startSignedIn(fake, [OWNER])
 })
 
 test.afterAll(async () => {
 	await server?.stop()
+	await bare?.stop()
 	await fake?.stop()
 })
 
@@ -64,6 +68,15 @@ test.describe('The privacy page tells what the server keeps', () => {
 		await expect(privacySection(page, 'Deleting your data')).toContainText('Delete my account')
 		await expect(privacySection(page, 'Contact')).toContainText('privacy@example.test')
 		await expect(page.getByTestId('board')).toHaveCount(0)
+		await context.close()
+	})
+
+	test('A page without a contact says so', async ({ browser }) => {
+		const context = await browser.newContext({ locale: 'en-US' })
+		const page = await context.newPage()
+		await page.goto(privacyPage(bare))
+		await expect(privacySection(page, 'Contact')).toContainText('This server states no contact.')
+		await expect(privacySection(page, 'Where')).toContainText('this server states no country')
 		await context.close()
 	})
 })
