@@ -644,3 +644,26 @@ async fn a_lent_slide_page_holds_only_what_the_slide_shows_the_server_sends_the_
     assert_eq!(page.name, "", "{page:?}");
     holds_none(&raw, &["Secret plan"]);
 }
+
+/// A lent slide page holds only what the slide shows › The server sends only the shapes that
+/// reach the frame
+#[tokio::test]
+async fn a_lent_slide_page_holds_only_what_the_slide_shows_the_server_sends_only_the_shapes_that_reach_the_frame()
+ {
+    let mut turned = note_at("turned", 330.0, 10.0);
+    turned.angle = Some(90.0);
+    let shapes = vec![
+        f2(),
+        note_at("in", 10.0, 10.0),
+        note_at("across", 300.0, 10.0),
+        note_at("out", 1000.0, 1000.0),
+        note_at("edge", 320.0, 10.0),
+        turned,
+    ];
+    let mut w = lent_board("Two", shapes, &["f1", "f2"]).await;
+    let (_guest, raw) = present_f2_to_guest(&mut w).await;
+    let page = lent_page(&parsed(&raw));
+    assert_eq!(shape_ids(&page), ["f2", "in", "across", "turned"]);
+    assert_eq!(page.shapes[2], note_at("across", 300.0, 10.0));
+    holds_none(&raw, &["\"out\"", "\"edge\""]);
+}

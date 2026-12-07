@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 
-use board_model::{Document, PageId, Patch, PatchOp, ShapeId};
+use board_model::{Document, Page, PageId, Patch, PatchOp, ShapeId};
 
 /// True when the page `id` is seen by a participant who sees the pages `shared`.
 fn seen(shared: Option<&[String]>, id: &PageId) -> bool {
@@ -103,9 +103,14 @@ pub(crate) fn view_patch(patch: &Patch, shared: Option<&[String]>, doc_after: &D
     }
 }
 
+/// The page `page` masked to its frame `frame` (change `slide-page-masking`, design D1).
+pub(crate) fn mask(page: &Page, frame: &str) -> Page {
+    todo!()
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{view_document, view_patch};
+    use super::{mask, view_document, view_patch};
     use board_model::{AssetRef, Document, Page, PageId, Patch, PatchOp, Settings, Shape, ShapeId};
     use serde_json::json;
 
@@ -362,5 +367,81 @@ mod tests {
             name: "Hidden".to_owned(),
         }];
         assert_eq!(view_patch(&patch(ops.clone()), None, &doc).ops, ops);
+    }
+
+    // ---------------------------------------------------------- the mask (slide-page-masking, D1)
+
+    fn boxed(id: &str, kind: &str, x: f64, y: f64, w: f64, h: f64) -> Shape {
+        serde_json::from_value(json!({
+            "id": id, "kind": kind, "x": x, "y": y, "w": w, "h": h
+        }))
+        .expect("a shape")
+    }
+
+    /// The frame "f" at (0, 0) of 320 by 180, then `shapes`, on the page "p".
+    fn framed(shapes: Vec<Shape>) -> Page {
+        let mut all = vec![boxed("f", "frame", 0.0, 0.0, 320.0, 180.0)];
+        all.extend(shapes);
+        page("p", all)
+    }
+
+    fn ids(page: &Page) -> Vec<&str> {
+        page.shapes.iter().map(|s| s.id.0.as_str()).collect()
+    }
+
+    #[test]
+    fn mask_a_shape_touching_the_edge_is_outside() {
+        let page = framed(vec![
+            boxed("right", "postIt", 320.0, 10.0, 50.0, 50.0),
+            boxed("left", "postIt", -50.0, 10.0, 50.0, 50.0),
+            boxed("top", "postIt", 10.0, -50.0, 50.0, 50.0),
+            boxed("bottom", "postIt", 10.0, 180.0, 50.0, 50.0),
+            boxed("inside", "postIt", 10.0, 10.0, 50.0, 50.0),
+        ]);
+        assert_eq!(ids(&mask(&page, "f")), ["f", "inside"]);
+    }
+
+    #[test]
+    fn mask_a_line_of_zero_height_inside_is_inside() {
+        let page = framed(vec![boxed("line", "connector", 10.0, 50.0, 100.0, 0.0)]);
+        assert_eq!(ids(&mask(&page, "f")), ["f", "line"]);
+    }
+
+    #[test]
+    fn mask_the_turned_box_of_a_rotatable_kind_counts() {
+        // Upright at 330..430 (outside); turned by 90 degrees about (330, 10): 230..330.
+        let mut turned = boxed("turned", "postIt", 330.0, 10.0, 100.0, 100.0);
+        turned.angle = Some(90.0);
+        let page = framed(vec![turned]);
+        assert_eq!(ids(&mask(&page, "f")), ["f", "turned"]);
+    }
+
+    #[test]
+    fn mask_an_angle_on_a_kind_that_does_not_rotate_is_ignored() {
+        let mut frame = boxed("other", "frame", 330.0, 10.0, 100.0, 100.0);
+        frame.angle = Some(90.0);
+        let page = framed(vec![frame]);
+        assert_eq!(ids(&mask(&page, "f")), ["f"]);
+    }
+
+    #[test]
+    fn mask_the_frame_is_always_kept() {
+        let page = page(
+            "p",
+            vec![
+                boxed("f", "frame", 0.0, 0.0, 0.0, 0.0),
+                boxed("n", "postIt", 500.0, 500.0, 10.0, 10.0),
+            ],
+        );
+        assert_eq!(ids(&mask(&page, "f")), ["f"]);
+    }
+
+    #[test]
+    fn mask_an_absent_frame_keeps_no_shape() {
+        let page = framed(vec![boxed("n", "postIt", 10.0, 10.0, 10.0, 10.0)]);
+        let masked = mask(&page, "gone");
+        assert_eq!(ids(&masked), Vec::<&str>::new());
+        assert_eq!(masked.name, "");
+        assert_eq!(masked.id, PageId::new("p"));
     }
 }
