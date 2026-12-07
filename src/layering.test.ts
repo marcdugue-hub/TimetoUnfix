@@ -302,3 +302,26 @@ describe('The documents routes of the page', () => {
 		expect(offenders).toEqual([])
 	})
 })
+
+/**
+ * The views of the presence (change `presence`, design D7): `src/app/presence/` draws what the
+ * page gives it; it neither fetches nor opens a socket, and takes only types from `src/app/collab/`.
+ */
+describe('The presence views of the page', () => {
+	const files = sourceFiles(SRC)
+	const rel = (f: string) => relative(SRC, f).split('\\').join('/')
+
+	it('keeps the presence views from the network', () => {
+		const offenders = files
+			.filter((f) => rel(f).startsWith('app/presence/'))
+			.filter((f) => {
+				const text = readFileSync(f, 'utf8')
+				return (
+					/\bfetch\s*\(|\bnew\s+WebSocket\b|\bXMLHttpRequest\b/.test(text) ||
+					imports(text).some((i) => /(^|\/)collab\//.test(i.from) && !i.typeOnly)
+				)
+			})
+			.map(rel)
+		expect(offenders).toEqual([])
+	})
+})

@@ -60,7 +60,7 @@ A test that passes the first time it runs is committed only with the justificati
 - [x] 7.2 Implement it.
 - [x] 7.3 Write the failing Vitest tests of the client in `src/app/collab/client.test.ts` (fake socket and gateway): a selection change sends one `select` with a growing `n` and none for a reader; a `peers` message calls `setHeld` with the ids others hold on the current page and trims the selection by `keptSelection`; a `cursor` message reaches `onPresence`; `cursor()` calls are throttled at the welcome's `cursorMs`. Add the protocol types (`peers`, `cursor`, welcome `color` and `cursorMs`) to `src/app/collab/protocol.ts` in the test commit. Run `npm run test:unit -- src/app/collab/client.test.ts`; expected failure: the fake socket receives no `select`, `setHeld` is never called.
 - [x] 7.4 Implement it in `src/app/collab/client.ts` (design D6, except the reconnection path, driven by 11.2) and `setHeld` in `OnlineGateway` and `BoardGateway`.
-- [ ] 7.5 Write the layering rule "keeps the presence views from the network" in `src/layering.test.ts` (design D7); it passes at once while `src/app/presence/` does not exist (a guard: `Red: n/a (layering guard of a folder created in 8.2)`).
+- [x] 7.5 Write the layering rule "keeps the presence views from the network" in `src/layering.test.ts` (design D7); it passes at once while `src/app/presence/` does not exist (a guard: `Red: n/a (layering guard of a folder created in 8.2)`).
 
 ## 8. The list of participants on the page
 
