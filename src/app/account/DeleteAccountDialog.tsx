@@ -8,10 +8,13 @@ import type { Key } from '../../i18n'
  */
 export function DeleteAccountDialog({
 	t,
+	failed,
 	onConfirm,
 	onClose,
 }: {
 	t: (key: Key) => string
+	/** Whether the last deletion was refused. */
+	failed: boolean
 	/** Deletes the account. */
 	onConfirm: () => void
 	onClose: () => void
@@ -40,6 +43,11 @@ export function DeleteAccountDialog({
 			<div className="account-delete-body">
 				<h2>{t('account.deleteTitle')}</h2>
 				<p>{t('account.deleteText')}</p>
+				{failed && (
+					<p role="alert" className="account-screen-message">
+						{t('account.deleteFailed')}
+					</p>
+				)}
 				<div className="account-delete-buttons">
 					{/* biome-ignore lint/a11y/noAutofocus: Cancel is focused first (design D8) */}
 					<button type="button" autoFocus onClick={() => dialog.current?.close()}>

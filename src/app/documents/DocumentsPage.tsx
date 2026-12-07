@@ -110,6 +110,9 @@ export function DocumentsPage({
 	/** Whether the confirmation of Delete my account is open. */
 	const [deleting, setDeleting] = useState(false)
 	const closeDeleting = useCallback(() => setDeleting(false), [])
+	/** Whether the last deletion of the account was refused, and whether it was done. */
+	const [deleteFailed, setDeleteFailed] = useState(false)
+	const [deleted, setDeleted] = useState(false)
 
 	useEffect(() => {
 		let cancelled = false
@@ -205,9 +208,30 @@ export function DocumentsPage({
 		if (!('refused' in answer)) setSharing({ pages: answer.pages, calls: boardCalls })
 	}
 
+	/** Delete my account, confirmed (design D8): the sign-in screen once the server deleted it. */
+	const removeAccount = async () => {
+		if (csrf === null) return
+		setDeleteFailed(false)
+		if (!(await deleteAccount(csrf))) {
+			setDeleteFailed(true)
+			return
+		}
+		setDeleting(false)
+		setList(null)
+		setDeleted(true)
+		setSession({ signedIn: false, providers: session?.providers ?? [] })
+	}
+
 	if (session === null) return null
 	if (!session.signedIn) {
-		return <SignInScreen t={t} providers={session.providers} startOf={startOf} />
+		return (
+			<SignInScreen
+				t={t}
+				providers={session.providers}
+				startOf={startOf}
+				message={deleted ? 'auth.accountDeleted' : undefined}
+			/>
+		)
 	}
 	const date = new Intl.DateTimeFormat(navigator.language, { dateStyle: 'medium' })
 	const boards = (name: Key, entries: BoardEntry[]) => (
@@ -348,14 +372,21 @@ export function DocumentsPage({
 			)}
 			<section className="documents-section documents-account" aria-label={t('account.section')}>
 				<h2>{t('account.section')}</h2>
-				<button type="button" onClick={() => setDeleting(true)}>
+				<button
+					type="button"
+					onClick={() => {
+						setDeleteFailed(false)
+						setDeleting(true)
+					}}
+				>
 					{t('account.delete')}
 				</button>
 			</section>
 			{deleting && (
 				<DeleteAccountDialog
 					t={t}
-					onConfirm={() => csrf !== null && void deleteAccount(csrf)}
+					failed={deleteFailed}
+					onConfirm={() => void removeAccount()}
 					onClose={closeDeleting}
 				/>
 			)}
