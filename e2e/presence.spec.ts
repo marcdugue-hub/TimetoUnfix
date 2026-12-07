@@ -1,4 +1,5 @@
 import { type Browser, expect, type Page, test } from '@playwright/test'
+import { centerOf, make, pressEscape, toScreen } from './helpers'
 import {
 	boardPage,
 	type Fake,
@@ -9,6 +10,7 @@ import {
 	welcomeRoles,
 } from './helpers/auth'
 import { joinAs, linkAddress, makeLink, OWNER, openLink } from './helpers/links'
+import { createPage, pageIds, switchPage } from './helpers/pages'
 import { uniqueBoard } from './helpers/participants'
 
 /**
@@ -157,5 +159,116 @@ test.describe('A participant sees who is present', () => {
 		await page.waitForFunction(() => window.__e2e?.ready === true)
 		await expect(page.getByTestId('board')).toBeVisible()
 		await expect(participantList(page)).toHaveCount(0)
+	})
+})
+
+/** The pointer labelled `name` on `page`. */
+function pointer(page: Page, name: string) {
+	return page.locator(`[data-testid="presence-cursor"][aria-label="${name}"]`)
+}
+
+/** The board position of the pointer labelled `name` on `page`, or null when none is shown. */
+async function pointerAt(page: Page, name: string): Promise<{ x: number; y: number } | null> {
+	const found = pointer(page, name)
+	if ((await found.count()) !== 1) return null
+	return {
+		x: Number(await found.getAttribute('data-x')),
+		y: Number(await found.getAttribute('data-y')),
+	}
+}
+
+/** True when `at` is within 2 board units of `to`. */
+function near(at: { x: number; y: number } | null, to: { x: number; y: number }): boolean {
+	return at !== null && Math.abs(at.x - to.x) <= 2 && Math.abs(at.y - to.y) <= 2
+}
+
+/** Moves the pointer of `page` over the board point `at`. */
+async function pointTo(page: Page, at: { x: number; y: number }): Promise<void> {
+	const s = await toScreen(page, at)
+	await page.mouse.move(s.x - 5, s.y - 5)
+	await page.mouse.move(s.x, s.y, { steps: 3 })
+}
+
+/** Ada (an owner named "Ada") on a new board holding one Post-it, and Bob a guest of it. */
+async function adaAndBob(browser: Browser, title: string, pages = 1) {
+	const board = uniqueBoard(title)
+	const ada = await ownerNamed(browser, board, 'Ada')
+	const id = await make(ada, 'postIt', { x: 400, y: 300 })
+	await pressEscape(ada)
+	for (let i = 1; i < pages; i += 1) await createPage(ada)
+	const first = (await pageIds(ada))[0] as string
+	if (pages > 1) await switchPage(ada, first)
+	const token = await makeLink(ada, board, 'guest')
+	const bob = await guestNamed(browser, board, token, 'Bob')
+	await expect.poll(() => names(ada), { timeout: 10_000 }).toEqual(['Ada (you)', 'Bob'])
+	return { board, ada, bob, id, token }
+}
+
+/** Ada points at the centre of the Post-it until Bob's page shows her pointer there. */
+async function bobSeesAda(ada: Page, bob: Page, id: string): Promise<void> {
+	const centre = await centerOf(ada, id)
+	await pointTo(ada, centre)
+	await expect
+		.poll(() => pointerAt(bob, 'Ada').then((at) => near(at, centre)), { timeout: 1_000 })
+		.toBe(true)
+}
+
+test.describe("Each participant's pointer is shown with their name and colour", () => {
+	test('A participant sees the pointer of another', async ({ browser }) => {
+		const { ada, bob, id } = await adaAndBob(browser, 'pointer seen')
+		await bobSeesAda(ada, bob, id)
+		await ada.context().close()
+		await bob.context().close()
+	})
+
+	test('A pointer on another page is not shown', async ({ browser }) => {
+		const { ada, bob, id } = await adaAndBob(browser, 'pointer other page', 2)
+		await bobSeesAda(ada, bob, id)
+		const second = (await pageIds(ada))[1] as string
+		await switchPage(ada, second)
+		await pointTo(ada, { x: 200, y: 200 })
+		await expect(pointer(bob, 'Ada')).toHaveCount(0, { timeout: 1_000 })
+		await ada.context().close()
+		await bob.context().close()
+	})
+
+	test('A pointer that leaves the board disappears', async ({ browser }) => {
+		const { ada, bob, id } = await adaAndBob(browser, 'pointer leaves board')
+		await bobSeesAda(ada, bob, id)
+		await participantList(ada).hover()
+		await expect(pointer(bob, 'Ada')).toHaveCount(0, { timeout: 1_000 })
+		await ada.context().close()
+		await bob.context().close()
+	})
+
+	test('A participant who leaves takes its pointer away', async ({ browser }) => {
+		const { ada, bob, id } = await adaAndBob(browser, 'pointer participant leaves')
+		await bobSeesAda(ada, bob, id)
+		await ada.context().close()
+		await expect(pointer(bob, 'Ada')).toHaveCount(0, { timeout: 2_000 })
+		await bob.context().close()
+	})
+
+	test('Two participants have two colours', async ({ browser }) => {
+		const { board, ada, bob, token } = await adaAndBob(browser, 'pointer colours')
+		const cleo = await guestNamed(browser, board, token, 'Cleo')
+		await expect.poll(() => names(cleo), { timeout: 10_000 }).toEqual(['Cleo (you)', 'Ada', 'Bob'])
+		await pointTo(ada, { x: 300, y: 200 })
+		await pointTo(bob, { x: 600, y: 200 })
+		await expect(pointer(cleo, 'Ada')).toHaveCount(1, { timeout: 2_000 })
+		await expect(pointer(cleo, 'Bob')).toHaveCount(1, { timeout: 2_000 })
+		const colorOf = (name: string) =>
+			pointer(cleo, name)
+				.locator('[data-part="arrow"]')
+				.evaluate((e) => getComputedStyle(e).fill)
+		const avatarOf = (name: string) =>
+			participantList(cleo)
+				.getByRole('listitem', { name, exact: true })
+				.evaluate((e) => getComputedStyle(e).backgroundColor)
+		const [adaColor, bobColor] = [await colorOf('Ada'), await colorOf('Bob')]
+		expect(adaColor).not.toBe(bobColor)
+		expect(await avatarOf('Ada')).toBe(adaColor)
+		expect(await avatarOf('Bob')).toBe(bobColor)
+		for (const page of [ada, bob, cleo]) await page.context().close()
 	})
 })
