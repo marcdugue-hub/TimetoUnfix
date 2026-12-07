@@ -519,3 +519,128 @@ async fn the_slides_of_a_presentation_do_not_share_their_pages_a_lent_slide_page
     );
     owner_moves_f2(&mut w).await;
 }
+
+/// A signed-in server and its first owner on board "a" of the pages "p1" (named "One", the frame
+/// "f1") and "p2" (named `name`, holding `shapes`), whose slides are `slides` (change
+/// `slide-page-masking`).
+async fn lent_board(name: &str, shapes: Vec<board_model::Shape>, slides: &[&str]) -> Workshop {
+    let fake = board_oidc_fake::start().await.expect("the fake provider");
+    let config = config_signed_in(&fake, &[A, B]);
+    let addr = start(config.clone()).await;
+    let owner = Owner::sign_in(addr, &fake, &config, A).await;
+    let (mut socket, welcome) = owner.join("a").await;
+    with_pages(
+        &mut socket,
+        vec![
+            named_page("p1", "One", vec![frame_at("f1", 0.0)]),
+            named_page("p2", name, shapes),
+        ],
+    )
+    .await;
+    apply(
+        &mut socket,
+        vec![PatchOp::Slides {
+            ids: slides.iter().map(|s| ShapeId::new(s)).collect(),
+        }],
+    )
+    .await;
+    Workshop {
+        fake,
+        config,
+        owner,
+        socket,
+        welcome,
+    }
+}
+
+/// A shape of `kind` `id` at `x`, `y` of `w` by `h`.
+fn shape_at(id: &str, kind: &str, x: f64, y: f64, w: f64, h: f64) -> board_model::Shape {
+    serde_json::from_value(serde_json::json!({
+        "id": id, "kind": kind, "x": x, "y": y, "w": w, "h": h
+    }))
+    .expect("a shape")
+}
+
+/// A Post-it `id` at `x`, `y`, of 100 by 100.
+fn note_at(id: &str, x: f64, y: f64) -> board_model::Shape {
+    shape_at(id, "postIt", x, y, 100.0, 100.0)
+}
+
+/// The frame "f2" at (0, 0) of 320 by 180.
+fn f2() -> board_model::Shape {
+    frame_at("f2", 0.0)
+}
+
+/// Every raw text frame that arrives on `socket` until it stays silent for a while.
+async fn raw_frames(socket: &mut Socket) -> Vec<String> {
+    let mut found = Vec::new();
+    while let Ok(Some(Ok(message))) = tokio::time::timeout(SILENCE, socket.next()).await {
+        if let Message::Text(text) = message {
+            found.push(text.to_string());
+        }
+    }
+    found
+}
+
+/// The parsed messages of the raw frames `raw`.
+fn parsed(raw: &[String]) -> Vec<Value> {
+    raw.iter()
+        .map(|text| serde_json::from_str(text).expect("a JSON message"))
+        .collect()
+}
+
+/// Asserts that no frame of `raw` holds any of `hidden`.
+fn holds_none(raw: &[String], hidden: &[&str]) {
+    for text in raw {
+        for h in hidden {
+            assert!(!text.contains(h), "a frame holds {h}: {text}");
+        }
+    }
+}
+
+/// The page "p2" of the last welcome of `messages` that holds it.
+fn lent_page(messages: &[Value]) -> board_model::Page {
+    let welcome = messages
+        .iter()
+        .rev()
+        .find(|m| welcome_holds(m, "p2"))
+        .unwrap_or_else(|| panic!("a welcome holding p2: {messages:?}"));
+    document_of(welcome)
+        .pages
+        .into_iter()
+        .find(|p| p.id.0 == "p2")
+        .expect("the page p2")
+}
+
+/// The ids of the shapes of `page`.
+fn shape_ids(page: &board_model::Page) -> Vec<String> {
+    page.shapes.iter().map(|s| s.id.0.clone()).collect()
+}
+
+/// The guest Bob of the link sharing "p1" of `w`, then the owner presents "f2": every raw frame
+/// the guest received, its first welcome included.
+async fn present_f2_to_guest(w: &mut Workshop) -> (Socket, Vec<String>) {
+    let (mut guest, welcome) = w.guest("Bob", &["p1"]).await;
+    let mut raw = vec![welcome.to_string()];
+    raw.extend(raw_frames(&mut guest).await);
+    send_present(&mut w.socket, Some("f2")).await;
+    raw.extend(raw_frames(&mut guest).await);
+    (guest, raw)
+}
+
+/// A lent slide page holds only what the slide shows › The server sends the lent page without its
+/// name
+#[tokio::test]
+async fn a_lent_slide_page_holds_only_what_the_slide_shows_the_server_sends_the_lent_page_without_its_name()
+ {
+    let mut w = lent_board(
+        "Secret plan",
+        vec![f2(), note_at("in", 10.0, 10.0)],
+        &["f1", "f2"],
+    )
+    .await;
+    let (_guest, raw) = present_f2_to_guest(&mut w).await;
+    let page = lent_page(&parsed(&raw));
+    assert_eq!(page.name, "", "{page:?}");
+    holds_none(&raw, &["Secret plan"]);
+}
