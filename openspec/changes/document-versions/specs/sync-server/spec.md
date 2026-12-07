@@ -77,12 +77,12 @@ The server SHALL remove a stored image that no stored document, no version of a 
 - **THEN** the image is still served
 
 #### Scenario: An image deleted from its board is collected after the delay
-- **GIVEN** a server with a grace delay of 2 seconds and a collection interval of 1 second, an owner on "a" whose only image names a PNG
+- **GIVEN** a server with a grace delay of 2 seconds, a collection interval of 1 second and `version_retention_seconds = 0` (no version holds the image), an owner on "a" whose only image names a PNG
 - **WHEN** it sends a patch that deletes the image, and 1 second passes, and then 3 more seconds pass
 - **THEN** the PNG is still served after the first second and answered 404 after the next three
 
 #### Scenario: An image a version names is kept
-- **GIVEN** a server with a grace delay of 0 seconds, a collection interval of 1 second, `version_interval_seconds = 1` and `snapshot_seconds = 1`, an owner on "a" who uploaded a PNG and placed an image naming it, written, and 2 seconds later deleted that image, written, so that a version of "a" names the PNG
+- **GIVEN** a server with a grace delay of 2 seconds (so that a collection pass between the delete and its write does not take the image), a collection interval of 1 second, `version_interval_seconds = 1` and `snapshot_seconds = 1`, an owner on "a" who uploaded a PNG and placed an image naming it, written, and 2 seconds later deleted that image, written, so that a version of "a" names the PNG
 - **WHEN** 3 seconds pass
 - **THEN** the PNG is still served
 
