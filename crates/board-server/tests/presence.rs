@@ -419,3 +419,52 @@ async fn the_server_checks_every_presence_message_a_selection_that_changes_nothi
     assert_eq!(frames_of(&mut second, "peers").await, Vec::<Value>::new());
     frames_of(&mut first, "peers").await;
 }
+
+/// A selected element is held by its selector › A guest's holds on a page its link no longer
+/// shares are released (design D4)
+#[tokio::test]
+async fn a_selected_element_is_held_by_its_selector_a_guests_holds_on_a_page_its_link_no_longer_shares_are_released()
+ {
+    let fake = board_oidc_fake::start().await.expect("the fake provider");
+    let config = config_signed_in(&fake, &["a@example.test"]);
+    let addr = start(config.clone()).await;
+    let owner = Owner::sign_in(addr, &fake, &config, "a@example.test").await;
+    let (mut socket, _) = owner.join("a").await;
+    with_pages(
+        &mut socket,
+        vec![
+            named_page("p1", "One", vec![post_it("s1", 0.0)]),
+            named_page("p2", "Two", Vec::new()),
+        ],
+    )
+    .await;
+    let token = owner.token("a", "guest", &["p1"]).await;
+    let mut guest = join_as(addr, "a", &format!("link={token}&name=Bob"), None, None).await;
+    let guest_welcome = next_of(&mut guest, "welcome").await;
+    frames_of(&mut socket, "peers").await;
+    send_select(&mut guest, 1, "p1", &["s1"]).await;
+    let lists = frames_of(&mut socket, "peers").await;
+    assert_eq!(
+        held_in(&lists, &guest_welcome["participant"]),
+        serde_json::json!(["s1"])
+    );
+    let answer = owner.set_link("a", "guest", &["p2"]).await;
+    assert_eq!(answer.status, 200, "{:?}", answer.body);
+    let lists = frames_of(&mut socket, "peers").await;
+    assert_eq!(
+        held_in(&lists, &guest_welcome["participant"]),
+        serde_json::json!([]),
+        "{lists:?}"
+    );
+    send_patch(
+        &mut socket,
+        vec![put_on(
+            &board_model::PageId::new("p1"),
+            post_it("s1", 200.0),
+        )],
+    )
+    .await;
+    let message = recv(&mut socket).await;
+    assert_eq!(message["t"], "patch", "{message}");
+    frames_of(&mut guest, "peers").await;
+}
