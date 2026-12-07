@@ -310,6 +310,9 @@ pub struct Editor {
     /// The board is read-only while an online page has lost its connection (change
     /// `online-client`, design D4). Session state, never a record.
     read_only: bool,
+    /// The elements another participant of an online board holds (change `presence`, design
+    /// D5). Session state, never a record.
+    held_by_others: BTreeSet<ShapeId>,
 }
 
 pub(crate) fn shape_polygon(s: &Shape) -> Poly {
@@ -592,27 +595,45 @@ impl Editor {
             self.read_only = on;
             return self.take_delta();
         }
-        if let Input::SetHeld { .. } = input {
-            todo!()
+        if let Input::SetHeld { ids, .. } = input {
+            self.set_held(ids);
+            return self.take_delta();
         }
         // While read-only (change `online-client`, design D4), every input but a remote change
         // and a page switch runs on a copy kept aside: when it changed the document, the document
         // and the history are given back, the restored shapes are redrawn and no patch is given.
-        if !self.read_only
-            || matches!(
-                input,
-                Input::RemotePatch { .. } | Input::RemoteShapes { .. } | Input::SwitchPage { .. }
-            )
-        {
-            return self.handle_input(input);
+        let exempt = matches!(
+            input,
+            Input::RemotePatch { .. } | Input::RemoteShapes { .. } | Input::SwitchPage { .. }
+        );
+        if self.read_only && !exempt {
+            return self.handle_on_copy(input, true);
         }
+        // An undo or a redo that would change a held element runs on a copy the same way (change
+        // `presence`, design D5): its step stays on its stack for after the hold.
+        if !self.held_by_others.is_empty()
+            && matches!(input, Input::KeyDown { .. } | Input::Command { .. })
+        {
+            return self.handle_on_copy(input, false);
+        }
+        self.handle_input(input)
+    }
+
+    /// Runs an input on a copy kept aside: when it changed the document (read-only) or a held
+    /// element, the document and the history are given back, the restored shapes are redrawn and
+    /// no patch is given.
+    fn handle_on_copy(&mut self, input: Input, read_only: bool) -> Delta {
         let doc = self.doc.clone();
         let history = self.history.clone();
         let slides = (self.slides_committed.clone(), self.slides_seen);
         let mut delta = self.handle_input(input);
-        delta.patch = None;
-        if self.doc == doc {
-            self.history = history;
+        if read_only {
+            delta.patch = None;
+            if self.doc == doc {
+                self.history = history;
+                return delta;
+            }
+        } else if self.held_unchanged(&doc) {
             return delta;
         }
         let touched: Vec<ShapeId> = delta
@@ -626,6 +647,7 @@ impl Editor {
         (self.slides_committed, self.slides_seen) = slides;
         let held = |id: &ShapeId, doc: &Document| doc.find(id).is_some();
         self.selection.retain(|id| held(id, &self.doc));
+        self.drop_held();
         if self.editing.as_ref().is_some_and(|id| !held(id, &self.doc)) {
             self.editing = None;
         }
@@ -896,9 +918,10 @@ impl Editor {
             Input::SetAuthorSeed { seed, .. } => self.set_author_seed(seed),
             Input::RemotePatch { patch, seq, .. } => self.remote_patch(&patch, seq),
             Input::SetReadOnly { .. } => {}
-            Input::SetHeld { .. } => todo!(),
+            Input::SetHeld { .. } => {}
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
+        self.drop_held();
         self.follow_gesture(remote);
         let mut delta = self.take_delta();
         if let Some(level) = level {
@@ -1299,6 +1322,12 @@ impl Editor {
         // The modifiers are read once, here, in this order (design D1): Control, then Alt on a
         // shape, then Shift, then the target of a plain press.
         let target = self.hit(press_doc);
+        // A press on an element another participant holds selects nothing and starts nothing
+        // (change `presence`, design D5).
+        if target.as_ref().is_some_and(|id| self.is_held(id)) {
+            self.selection.clear();
+            return;
+        }
         let before = self.selection.clone();
         if mods.ctrl {
             // Control wins over Alt and Shift: a lasso wherever the press lands, whose shapes are
@@ -2171,6 +2200,9 @@ mod stacking_edit;
 
 #[path = "lock.rs"]
 pub mod lock;
+
+#[path = "editor_held.rs"]
+mod held;
 
 #[path = "editor_shape_style.rs"]
 mod shape_style;
