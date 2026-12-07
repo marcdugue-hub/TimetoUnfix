@@ -25,7 +25,12 @@ import {
 } from './helpers/pages'
 import { uniqueBoard } from './helpers/participants'
 import { presentButton } from './helpers/presentation'
-import { presentationRegion, presentShortcut } from './helpers/presentation-mode'
+import {
+	presentationNumber,
+	presentationRegion,
+	presentShortcut,
+	shownSlide,
+} from './helpers/presentation-mode'
 
 /**
  * The facilitation of an online board (change `facilitation`): the fake provider and a signed-in
@@ -424,5 +429,45 @@ test.describe('Online, only an owner starts the presentation', () => {
 		await presentShortcut(ada)
 		await expect(presentationRegion(ada)).toBeVisible()
 		await ada.context().close()
+	})
+})
+
+/** `page` starts the presentation by its shortcut, the focus on the board. */
+async function presentFrom(page: Page): Promise<void> {
+	await page.getByTestId('board').click({ position: { x: 600, y: 500 } })
+	await presentShortcut(page)
+	await expect(presentationRegion(page)).toBeVisible()
+}
+
+/** Waits until `page` shows the presentation on the slide of the frame `id`, numbered `number`. */
+async function showsSlide(page: Page, id: string, number: string, timeout = 1_000): Promise<void> {
+	await expect(presentationRegion(page)).toBeVisible({ timeout })
+	await expect.poll(() => shownSlide(page), { timeout }).toBe(id)
+	await expect(presentationNumber(page)).toHaveText(number, { timeout })
+}
+
+test.describe('The presentation of an owner is followed by every participant', () => {
+	test("A guest follows the presenter's slides", async ({ browser }) => {
+		const { ada, bob, frames } = await presentationBoard(browser, 'follows slides', 3)
+		await presentFrom(ada)
+		await ada.keyboard.press('ArrowRight')
+		await showsSlide(ada, frames[1] as string, '2 / 3')
+		await showsSlide(bob, frames[1] as string, '2 / 3')
+		await ada.context().close()
+		await bob.context().close()
+	})
+
+	test('A follower cannot change the slide', async ({ browser }) => {
+		const { ada, bob, frames } = await presentationBoard(browser, 'cannot change slide', 3)
+		await presentFrom(ada)
+		await ada.keyboard.press('ArrowRight')
+		await showsSlide(bob, frames[1] as string, '2 / 3')
+		await bob.keyboard.press('ArrowRight')
+		await bob.keyboard.press('Escape')
+		await bob.waitForTimeout(500)
+		await showsSlide(bob, frames[1] as string, '2 / 3')
+		await showsSlide(ada, frames[1] as string, '2 / 3')
+		await ada.context().close()
+		await bob.context().close()
 	})
 })
