@@ -677,25 +677,11 @@ async fn receive(hub: &Arc<Hub>, name: &str, shared: &Arc<Mutex<Room>>, from: &s
         match serde_json::from_str::<Incoming>(text) {
             Ok(Incoming::Patch { patch }) => Ok(patch),
             // Facilitation (change `facilitation`, design D2): never numbered, stored nor logged.
-            Ok(Incoming::Lead { on }) => {
-                let mut room = room.lock().await;
-                if facilitation::lead(&mut room, from, on) {
-                    presence::send_peers(&room);
-                }
-                return;
-            }
-            Ok(Incoming::Goto { page }) => {
-                let kinds = facilitation::goto(&mut *room.lock().await, from, &page);
-                if let Some(kinds) = kinds {
-                    lead_to(hub, name, room, from, &page, kinds).await;
-                }
-                return;
-            }
-            Ok(Incoming::Present { frame }) => {
-                let mut room = room.lock().await;
-                if let Some(ids) = facilitation::present(&mut room, from, frame) {
-                    facilitation::send_slide(&room, from, &ids);
-                }
+            Ok(
+                message
+                @ (Incoming::Lead { .. } | Incoming::Goto { .. } | Incoming::Present { .. }),
+            ) => {
+                facilitate(hub, name, room, from, message).await;
                 return;
             }
             // Presence (change `presence`, design D4): relayed, never numbered, stored nor logged.
@@ -746,6 +732,39 @@ async fn receive(hub: &Arc<Hub>, name: &str, shared: &Arc<Mutex<Room>>, from: &s
             );
             room.refuse(from, code);
         }
+    }
+}
+
+/// Takes the facilitation message `message` of `from` on room `name` (change `facilitation`,
+/// design D2): a change of the leader sends the list of participants, a `goto` widens the links
+/// and leads, a `present` lends the slide page and sends the slide.
+async fn facilitate(
+    hub: &Arc<Hub>,
+    name: &str,
+    room: &Arc<Mutex<Room>>,
+    from: &str,
+    message: Incoming,
+) {
+    match message {
+        Incoming::Lead { on } => {
+            let room = &mut *room.lock().await;
+            if facilitation::lead(room, from, on) {
+                presence::send_peers(room);
+            }
+        }
+        Incoming::Goto { page } => {
+            let kinds = facilitation::goto(&mut *room.lock().await, from, &page);
+            if let Some(kinds) = kinds {
+                lead_to(hub, name, room, from, &page, kinds).await;
+            }
+        }
+        Incoming::Present { frame } => {
+            let room = &mut *room.lock().await;
+            if let Some(ids) = facilitation::present(room, from, frame) {
+                facilitation::send_slide(room, from, &ids);
+            }
+        }
+        Incoming::Patch { .. } | Incoming::Cursor { .. } | Incoming::Select { .. } => {}
     }
 }
 
