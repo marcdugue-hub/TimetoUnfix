@@ -160,7 +160,7 @@ async fn a_selected_element_is_held_by_its_selector_the_server_refuses_a_change_
     frames_of(&mut second, "peers").await;
     send_patch(&mut second, vec![put("s1", 200.0)]).await;
     let board = refused_with(&mut second, "held").await;
-    assert_eq!(board.pages[0].shapes, vec![post_it("s1", 0.0)]);
+    assert_eq!(board.shapes, vec![post_it("s1", 0.0)]);
     assert_eq!(frames_of(&mut first, "patch").await, Vec::<Value>::new());
     assert_eq!(frames_of(&mut second, "patch").await, Vec::<Value>::new());
 }
