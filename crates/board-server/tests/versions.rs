@@ -513,3 +513,19 @@ async fn the_version_routes_are_rate_limited_per_owner_version_requests_beyond_t
     }
     assert_refused(&versions(&a, "a").await, 429, "rate-limited");
 }
+
+/// The version routes are rate-limited per owner › A restore beyond the rate is refused
+#[tokio::test]
+async fn the_version_routes_are_rate_limited_per_owner_a_restore_beyond_the_rate_is_refused() {
+    let (_fake, config, a) =
+        signed_in_with(&[A], &format!("{QUICK}\nmax_version_requests_per_minute = 3")).await;
+    let _socket = with_version(&a, "a", &["A"], &["B"]).await;
+    let daily = rows(&config, "a");
+    assert_eq!(daily.len(), 1, "{daily:?}");
+    for _ in 0..3 {
+        assert_eq!(versions(&a, "a").await.status, 200);
+    }
+    assert_refused(&restore(&a, "a", daily[0].id).await, 429, "rate-limited");
+    assert_eq!(current_of(&a, "a").await, ids(&["A", "B"]));
+    assert_eq!(rows(&config, "a").len(), 1);
+}
