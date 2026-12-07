@@ -480,7 +480,17 @@ All of the above is `scripts/gate.sh [--desktop] [--pkg] "<spec files>"` (run it
     (issue comment): following widens the guest/reader link durably; the whole slide page is lent to followers (readable in
     devtools); guests see no Present button (hidden) rather than a disabled one. Then: archive, `gate.sh` (not touchy),
     PR, merge, and `document-versions` #242. Lesson: a review-and-fix agent on the proposal plus a security read after
-    apply found a real defect in both online changes of this run; keep both. Playwright also needs
+    apply found a real defect in both online changes of this run; keep both.
+  - **Run of 2026-12-07 08:00 to 19:00** (owner; watchdog cron at :07, :27, :47). Owner's answers at 08:00: facilitation
+    choices accepted; follow-ups added after #251: #278 import-one-at-a-time, #279 presence-escape, #280 slide-page-masking
+    (run order 20-22, then mobile-touch, cross-browser-smoke, server-packaging; 25 changes). Merged: `facilitation` #241
+    (PR #281, 0117), `document-versions` #242 (PR #282, 0118), `account-deletion-privacy` #251 (PR #283, 0119; review found
+    two races, fixed with a `removed_boards` tombstone), `import-one-at-a-time` #278 (PR #284, 0120), `presence-escape`
+    #279 (PR #285, 0121). Next free decision number: 0122. 21 of 25 merged; epics #230 complete. Next: `slide-page-masking`
+    #280 (worktree on `change/slide-page-masking`, nothing started; security-sensitive). `gate.sh` pins its own page port
+    (5199); `TTUFX_SERVED_PORT=7183` is also needed. Pattern that worked all day: propose, review-and-fix of the
+    proposal, apply in a server part then a page part, review with security read, a fix run when it finds defects,
+    archive, gate and merge in one agent. Playwright also needs
     `TTUFX_SERVED_PORT=7183` (start-served.sh reuses 7172 otherwise).
 
 To run another batch, create an epic and one issue per change (body = brief, ending with the
