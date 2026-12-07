@@ -32,6 +32,7 @@ import {
 	presentShortcut,
 	shownSlide,
 } from './helpers/presentation-mode'
+import { chooseLanguage } from './helpers/properties'
 
 /**
  * The facilitation of an online board (change `facilitation`): the fake provider and a signed-in
@@ -653,6 +654,30 @@ test.describe('Facilitation is not an undo step', () => {
 		await bothHold(ada, bob, [])
 		await redo(ada)
 		await bothHold(ada, bob, [postIt])
+		await ada.context().close()
+		await bob.context().close()
+	})
+})
+
+test.describe('The facilitation is named in both languages', () => {
+	test('The facilitation is written in English', async ({ browser }) => {
+		const { ada, bob } = await adaAndBob(browser, 'facilitation en')
+		await ada.getByRole('button', { name: 'Lead the workshop' }).click()
+		await expect(bob.getByRole('status').filter({ hasText: 'Following Ada' })).toBeVisible({
+			timeout: 2_000,
+		})
+		await ada.context().close()
+		await bob.context().close()
+	})
+
+	test('The facilitation is written in French', async ({ browser }) => {
+		const { ada, bob } = await adaAndBob(browser, 'facilitation fr')
+		// The language is the document's, chosen by the owner and shared with the guest.
+		await chooseLanguage(ada, 'fr')
+		await ada.getByRole('button', { name: "Animer l'atelier" }).click()
+		await expect(bob.getByRole('status').filter({ hasText: 'Vous suivez Ada' })).toBeVisible({
+			timeout: 2_000,
+		})
 		await ada.context().close()
 		await bob.context().close()
 	})

@@ -1386,3 +1386,22 @@ describe('The presence is named in both languages', () => {
 		expect(keys.sort()).toEqual(Object.keys(WORDS).sort())
 	})
 })
+
+describe('The facilitation is named in both languages', () => {
+	/** The words of the facilitation (change `facilitation`), English then French. */
+	const WORDS: Record<string, [string, string]> = {
+		'facilitation.lead': ['Lead the workshop', "Animer l'atelier"],
+		'facilitation.following': ['Following {name}', 'Vous suivez {name}'],
+	}
+
+	it('The facilitation words are in both dictionaries', () => {
+		const en = dictionaries.en as Record<string, string>
+		const fr = dictionaries.fr as Record<string, string>
+		for (const [key, [english, french]] of Object.entries(WORDS)) {
+			expect(en[key], key).toBe(english)
+			expect(fr[key], key).toBe(french)
+		}
+		const keys = Object.keys(en).filter((k) => k.startsWith('facilitation.'))
+		expect(keys.sort()).toEqual(Object.keys(WORDS).sort())
+	})
+})
