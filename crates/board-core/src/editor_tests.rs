@@ -7060,7 +7060,10 @@ fn escape_clears_the_selection() {
     let d = escape(&mut e);
 
     assert!(sel(&e).is_empty());
-    assert!(d.selection.is_empty(), "the delta carries the empty selection");
+    assert!(
+        d.selection.is_empty(),
+        "the delta carries the empty selection"
+    );
     assert_eq!(e.undo_count(), steps);
     assert_eq!(e.can_redo(), redo);
 }
