@@ -667,3 +667,46 @@ async fn a_lent_slide_page_holds_only_what_the_slide_shows_the_server_sends_only
     assert_eq!(page.shapes[2], note_at("across", 300.0, 10.0));
     holds_none(&raw, &["\"out\"", "\"edge\""]);
 }
+
+/// A connector `id` from the right side of `from` at (`x0`, `y0`) to the left side of `to` at
+/// (`x1`, `y1`), its box the bounds of its two ends.
+fn connector(id: &str, from: (&str, f64, f64), to: (&str, f64, f64)) -> board_model::Shape {
+    let (x, y) = (from.1.min(to.1), from.2.min(to.2));
+    serde_json::from_value(serde_json::json!({
+        "id": id, "kind": "connector", "x": x, "y": y,
+        "w": (to.1 - from.1).abs(), "h": (to.2 - from.2).abs(),
+        "connector": {
+            "from": { "x": from.1, "y": from.2, "shape": from.0, "anchor": "right" },
+            "to": { "x": to.1, "y": to.2, "shape": to.0, "anchor": "left" },
+            "route": "straight",
+            "points": []
+        }
+    }))
+    .expect("a connector")
+}
+
+/// A lent slide page holds only what the slide shows › A connector to a hidden shape reaches the
+/// follower with a free end
+#[tokio::test]
+async fn a_lent_slide_page_holds_only_what_the_slide_shows_a_connector_to_a_hidden_shape_reaches_the_follower_with_a_free_end()
+ {
+    let shapes = vec![
+        f2(),
+        note_at("in", 10.0, 10.0),
+        note_at("out", 1000.0, 1000.0),
+        note_at("far", 1500.0, 1000.0),
+        connector("c1", ("in", 110.0, 60.0), ("out", 1000.0, 1050.0)),
+        connector("c2", ("out", 1100.0, 1050.0), ("far", 1500.0, 1050.0)),
+    ];
+    let mut w = lent_board("Two", shapes, &["f1", "f2"]).await;
+    let (_guest, raw) = present_f2_to_guest(&mut w).await;
+    let page = lent_page(&parsed(&raw));
+    assert_eq!(shape_ids(&page), ["f2", "in", "c1"]);
+    let c1 = page.shapes[2].connector.as_ref().expect("a connector");
+    assert_eq!(c1.from.shape, Some(ShapeId::new("in")));
+    assert_eq!(c1.from.anchor, Some(board_model::Anchor::Right));
+    assert_eq!((c1.to.x, c1.to.y), (1000.0, 1050.0));
+    assert_eq!(c1.to.shape, None, "{c1:?}");
+    assert_eq!(c1.to.anchor, None, "{c1:?}");
+    holds_none(&raw, &["\"out\"", "\"c2\""]);
+}
