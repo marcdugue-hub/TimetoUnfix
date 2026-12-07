@@ -620,3 +620,25 @@ async fn a_changed_document_gets_one_version_per_rhythm_a_version_of_an_old_stat
         "dated about 4 seconds before it was taken: {versions:?}"
     );
 }
+
+/// Versions are kept for the retention delay and within a count › A document keeps at most the configured number of versions
+#[tokio::test]
+async fn versions_are_kept_for_the_retention_delay_and_within_a_count_a_document_keeps_at_most_the_configured_number_of_versions()
+ {
+    let (_fake, config, a) =
+        signed_in_with(&[A], &format!("{QUICK}\nmax_versions_per_document = 2")).await;
+    let _socket = with_version(&a, "a", &["A"], &["B"]).await;
+    let daily = rows(&config, "a");
+    assert_eq!(daily.len(), 1, "{daily:?}");
+    for _ in 0..3 {
+        let listed = versions(&a, "a").await.json();
+        let newest = listed["versions"][0]["id"].as_i64().expect("a version");
+        assert_eq!(restore(&a, "a", newest).await.status, 200);
+    }
+    let kept = rows(&config, "a");
+    assert_eq!(kept.len(), 2, "{kept:?}");
+    assert_eq!(kept[0].id, daily[0].id, "the daily version stays");
+    assert_eq!(kept[1].kind, "before-restore");
+    let newest = versions(&a, "a").await.json()["versions"][0]["id"].clone();
+    assert_eq!(newest, kept[1].id);
+}
