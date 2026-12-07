@@ -816,3 +816,38 @@ async fn a_lent_slide_page_holds_only_what_the_slide_shows_a_follower_who_joins_
     assert_eq!(shape_ids(&page), ["f2"]);
     holds_none(&raw, &["Secret plan", "\"out\""]);
 }
+
+/// A lent slide page holds only what the slide shows › A participant who shares the slide page
+/// receives it whole
+#[tokio::test]
+async fn a_lent_slide_page_holds_only_what_the_slide_shows_a_participant_who_shares_the_slide_page_receives_it_whole()
+ {
+    let shapes = vec![f2(), note_at("out", 1000.0, 1000.0)];
+    let mut w = lent_board("Secret plan", shapes, &["f1", "f2"]).await;
+    let (mut guest, _) = w.guest("Bob", &["p1", "p2"]).await;
+    frames_of_any(&mut guest).await;
+    send_present(&mut w.socket, Some("f2")).await;
+    frames_of_any(&mut guest).await;
+    frames_of_any(&mut w.socket).await;
+    // A refusal resends the welcome: the page as the guest sees it now.
+    send(
+        &mut guest,
+        serde_json::json!({ "t": "patch", "patch": "nonsense" }),
+    )
+    .await;
+    let page = lent_page(&frames_of(&mut guest, "welcome").await);
+    assert_eq!(page.name, "Secret plan");
+    assert_eq!(shape_ids(&page), ["f2", "out"]);
+    let p2 = board_model::PageId::new("p2");
+    send_patch(
+        &mut w.socket,
+        vec![put_on(&p2, note_at("out", 1200.0, 1000.0))],
+    )
+    .await;
+    let patch = next_of(&mut guest, "patch").await;
+    assert_eq!(
+        patch["patch"]["ops"],
+        serde_json::json!([put_on(&p2, note_at("out", 1200.0, 1000.0))]),
+        "{patch}"
+    );
+}
