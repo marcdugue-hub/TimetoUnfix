@@ -389,9 +389,10 @@ test.describe('The cards dialog is docked and leaves the board usable', () => {
 		await release(page)
 		expect((await readShape(page, 'C')).x).toBe(100)
 		await expect(cardsDialog(page)).toBeVisible()
-		// With nothing running, Escape on the board does not close the dialog either.
+		// With nothing running, Escape on the board does not close the dialog either: it clears
+		// the selection (board-interaction, "Escape clears the selection").
 		await page.keyboard.press('Escape')
-		expect(await selectedIds(page)).toEqual(['C'])
+		await expect.poll(() => selectedIds(page)).toEqual([])
 		await expect(cardsDialog(page)).toBeVisible()
 	})
 
