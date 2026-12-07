@@ -211,3 +211,61 @@ test.describe('A restore is not an undo step', () => {
 		await documents.context().close()
 	})
 })
+
+test.describe('Versions are named in both languages', () => {
+	const LANGUAGES = [
+		{
+			scenario: 'The versions are written in English',
+			locale: 'en-US',
+			title: 'Versions of Plan',
+			beforeRestore: 'Before restore',
+			restore: 'Restore',
+			confirm: 'Restore this version? The board changes for everyone connected.',
+			restored: 'Version restored.',
+		},
+		{
+			scenario: 'The versions are written in French',
+			locale: 'fr-FR',
+			title: 'Versions de Plan',
+			beforeRestore: 'Avant restauration',
+			restore: 'Restaurer',
+			confirm: 'Restaurer cette version ? Le tableau change pour toutes les personnes connectées.',
+			restored: 'Version restaurée.',
+		},
+	]
+	for (const [i, words] of LANGUAGES.entries()) {
+		test(words.scenario, async ({ browser }) => {
+			const page = await onDocuments(browser, server, owner(5 + i), words.locale)
+			const board = await newBoardTitled(page, 'Plan')
+			await placePostIt(page, board, 300, 1)
+			const plan = page.getByRole('listitem').filter({ hasText: 'Plan' })
+			await plan.getByRole('button', { name: 'Versions' }).click()
+			const dialog = versionsDialog(page)
+			await expect(dialog).toContainText(words.title)
+			const items = dialog.getByRole('listitem')
+			await expect(items).toHaveCount(1)
+			let confirmed = ''
+			page.once('dialog', (asked) => {
+				confirmed = asked.message()
+				void asked.accept()
+			})
+			await items.first().getByRole('button', { name: words.restore }).click()
+			await expect(dialog).toContainText(words.restored)
+			expect(confirmed).toBe(words.confirm)
+			await expect(items).toHaveCount(2)
+			await expect(items.first()).toContainText(words.beforeRestore)
+			await expect(items.first().getByRole('button', { name: words.restore })).toBeVisible()
+			const listed = await callServer(page, 'GET', `/board/${board}/versions`)
+			const time = (listed.json as { versions: { time: number }[] }).versions[0]?.time ?? 0
+			const written = await page.evaluate(
+				([locale, at]) =>
+					new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
+						new Date(at),
+					),
+				[words.locale, time] as const,
+			)
+			await expect(items.first()).toContainText(written)
+			await page.context().close()
+		})
+	}
+})
