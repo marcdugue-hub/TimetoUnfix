@@ -9,6 +9,8 @@ import {
 	welcomeRoles,
 } from './helpers/auth'
 import { joinAs, linkAddress, makeLink, openLink, shareDialog } from './helpers/links'
+import { setCamera } from './helpers/editor'
+import { make, pressEscape } from './helpers/gestures'
 import { addOwner, openShare } from './helpers/owners'
 import {
 	createPage,
@@ -22,6 +24,8 @@ import {
 	switchPage,
 } from './helpers/pages'
 import { uniqueBoard } from './helpers/participants'
+import { presentButton } from './helpers/presentation'
+import { presentationRegion, presentShortcut } from './helpers/presentation-mode'
 
 /**
  * The facilitation of an online board (change `facilitation`): the fake provider and a signed-in
@@ -346,5 +350,79 @@ test.describe('A guest moves freely between its shared pages outside a presentat
 		expect(frames.filter((f) => f.includes('Secret plan'))).toEqual([])
 		await ada.context().close()
 		await bob.context().close()
+	})
+})
+
+/**
+ * `count` frames made by `page` on its current page from the palette, side by side, in the order
+ * of the sequence: their ids.
+ */
+async function makeFrames(page: Page, count: number): Promise<string[]> {
+	await setCamera(page, { x: -1200, y: -1000, zoom: 0.2 })
+	const ids: string[] = []
+	for (let i = 0; i < count; i += 1) {
+		ids.push(await make(page, 'frame', { x: 640 + 1600 * i, y: 360 }))
+		await pressEscape(page)
+	}
+	return ids
+}
+
+/** Ada on a new board holding `count` frames, and Bob, a guest of it, both listed. */
+async function presentationBoard(browser: Browser, title: string, count: number) {
+	const board = uniqueBoard(title)
+	const ada = await ownerNamed(browser, board, ADA)
+	const frames = await makeFrames(ada, count)
+	const token = await makeLink(ada, board, 'guest')
+	const bob = await guestNamed(browser, board, token, 'Bob')
+	await listed(ada, 2)
+	await listed(bob, 2)
+	return { board, ada, bob, token, frames }
+}
+
+test.describe('Online, only an owner starts the presentation', () => {
+	test("A guest's Present button is disabled", async ({ browser }) => {
+		// The Presentation panel is not offered to a guest at all (spec `sharing`, "A guest or a
+		// reader has no Properties, settings or presentation panel button"): its Present button is
+		// out of reach, which the shortcut, the only way left, must not get around (design D5).
+		const { ada, bob } = await presentationBoard(browser, 'guest cannot present', 1)
+		await expect(bob.getByTestId('presentation-button')).toHaveCount(0)
+		await expect(presentButton(bob)).toHaveCount(0)
+		await bob.getByTestId('board').click({ position: { x: 600, y: 500 } })
+		await presentShortcut(bob)
+		await bob.waitForTimeout(500)
+		await expect(presentationRegion(bob)).toHaveCount(0)
+		await expect(presentationRegion(ada)).toHaveCount(0)
+		await ada.context().close()
+		await bob.context().close()
+	})
+
+	test("A reader's shortcut starts nothing", async ({ browser }) => {
+		const board = uniqueBoard('reader cannot present')
+		const ada = await ownerNamed(browser, board, ADA)
+		await makeFrames(ada, 1)
+		const token = await makeLink(ada, board, 'reader')
+		const { page: reader, roles } = await openLink(
+			browser,
+			linkAddress(server, board, 'reader', token),
+		)
+		await expect.poll(() => roles).toEqual(['reader'])
+		await listed(ada, 2)
+		await reader.getByTestId('board').click({ position: { x: 600, y: 500 } })
+		await presentShortcut(reader)
+		await reader.waitForTimeout(500)
+		await expect(presentationRegion(reader)).toHaveCount(0)
+		await expect(presentationRegion(ada)).toHaveCount(0)
+		await ada.context().close()
+		await reader.context().close()
+	})
+
+	test('An owner presents online', async ({ browser }) => {
+		const board = uniqueBoard('owner presents')
+		const ada = await ownerNamed(browser, board, ADA)
+		await makeFrames(ada, 1)
+		await ada.getByTestId('board').click({ position: { x: 600, y: 500 } })
+		await presentShortcut(ada)
+		await expect(presentationRegion(ada)).toBeVisible()
+		await ada.context().close()
 	})
 })
