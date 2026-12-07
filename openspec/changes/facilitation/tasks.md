@@ -97,8 +97,8 @@ Each Green below is the minimum its Red demands (protocol, rule 4): the checks o
 - [x] 12.2 Implement it only if 12.1 failed.
 - [x] 12.3 Write the failing tests `The facilitation is named in both languages › The facilitation words are in both dictionaries` (Vitest, `src/i18n/`) and `› The facilitation is written in English`, `› The facilitation is written in French` (Playwright, `locale`). Run `npm run test:unit -- src/i18n` and `npx playwright test e2e/facilitation.spec.ts --project=chromium -g "both languages"`; expected failure: a missing French key, or the English text shown in French.
 - [x] 12.4 Implement it: the missing keys and translations.
-- [ ] 12.5 Write the failing Vitest test "keeps the facilitation views from the network" in `src/layering.test.ts` (no `fetch`, `WebSocket` nor value import from `src/app/collab/` in `src/app/facilitation/`). Run `npm run test:unit -- src/layering.test.ts`; expected: passes at once if the views import types only (a guard: say so); a failure is fixed in 12.6.
-- [ ] 12.6 Implement it only if 12.5 failed: move the offending import behind `BoardPage.tsx`.
+- [x] 12.5 Write the failing Vitest test "keeps the facilitation views from the network" in `src/layering.test.ts` (no `fetch`, `WebSocket` nor value import from `src/app/collab/` in `src/app/facilitation/`). Run `npm run test:unit -- src/layering.test.ts`; expected: passes at once if the views import types only (a guard: say so); a failure is fixed in 12.6.
+- [x] 12.6 Implement it only if 12.5 failed: move the offending import behind `BoardPage.tsx`.
 
 ## 13. Refactor
 

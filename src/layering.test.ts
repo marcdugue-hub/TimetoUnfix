@@ -325,3 +325,28 @@ describe('The presence views of the page', () => {
 		expect(offenders).toEqual([])
 	})
 })
+
+/**
+ * The views of the facilitation (change `facilitation`, design D6): `src/app/facilitation/` draws
+ * what the page gives it; it neither fetches nor opens a socket, and takes only types from
+ * `src/app/collab/`.
+ */
+describe('The facilitation views of the page', () => {
+	const files = sourceFiles(SRC)
+	const rel = (f: string) => relative(SRC, f).split('\\').join('/')
+
+	it('keeps the facilitation views from the network', () => {
+		const views = files.filter((f) => rel(f).startsWith('app/facilitation/'))
+		expect(views.length).toBeGreaterThan(0)
+		const offenders = views
+			.filter((f) => {
+				const text = readFileSync(f, 'utf8')
+				return (
+					/\bfetch\s*\(|\bnew\s+WebSocket\b|\bXMLHttpRequest\b/.test(text) ||
+					imports(text).some((i) => /(^|\/)collab\//.test(i.from) && !i.typeOnly)
+				)
+			})
+			.map(rel)
+		expect(offenders).toEqual([])
+	})
+})
