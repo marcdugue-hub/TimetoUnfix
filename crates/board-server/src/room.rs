@@ -120,6 +120,7 @@ impl Room {
         let _ = p.queue.try_send(protocol::error_text(code));
         if let Some(welcome) = self.welcome(id) {
             let _ = p.queue.try_send(welcome);
+            let _ = p.queue.try_send(crate::presence::peers_for(self, id));
         }
     }
 
@@ -144,10 +145,13 @@ impl Room {
             .filter(|(_, p)| self.sees_nothing(p.view()))
             .map(|(id, _)| id.clone())
             .collect();
-        for id in gone {
-            if let Some(p) = self.participants.remove(&id) {
+        for id in &gone {
+            if let Some(p) = self.participants.remove(id) {
                 let _ = p.queue.try_send(protocol::error_text("no-shared-page"));
             }
+        }
+        if !gone.is_empty() {
+            crate::presence::send_peers(self);
         }
     }
 
@@ -171,6 +175,7 @@ impl Room {
                 let _ = p.queue.try_send(welcome);
             }
         }
+        crate::presence::send_peers(self);
     }
 
     /// Closes every participant of the link `kind` (change `guest-links`, design D6): the error
@@ -182,10 +187,13 @@ impl Room {
             .filter(|(_, p)| p.link.as_deref() == Some(kind))
             .map(|(id, _)| id.clone())
             .collect();
-        for id in gone {
-            if let Some(p) = self.participants.remove(&id) {
+        for id in &gone {
+            if let Some(p) = self.participants.remove(id) {
                 let _ = p.queue.try_send(protocol::error_text("link-revoked"));
             }
+        }
+        if !gone.is_empty() {
+            crate::presence::send_peers(self);
         }
     }
 
@@ -211,10 +219,13 @@ impl Room {
             .filter(|(_, p)| p.owner == Some(owner))
             .map(|(id, _)| id.clone())
             .collect();
-        for id in gone {
-            if let Some(p) = self.participants.remove(&id) {
+        for id in &gone {
+            if let Some(p) = self.participants.remove(id) {
                 let _ = p.queue.try_send(protocol::error_text("not-owner"));
             }
+        }
+        if !gone.is_empty() {
+            crate::presence::send_peers(self);
         }
     }
 

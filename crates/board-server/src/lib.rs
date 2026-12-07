@@ -459,6 +459,7 @@ async fn participate(mut socket: WebSocket, name: String, joining: Joining, hub:
     }
     let mut held = board.lock().await;
     held.participants.remove(&id);
+    presence::send_peers(&held);
     log::info(
         "leave",
         serde_json::json!({ "board": name, "participant": id, "participants": held.participants.len() }),
@@ -620,6 +621,8 @@ async fn join(
     if let Some(welcome) = held.welcome(&id) {
         let _ = held.participants[&id].queue.try_send(welcome);
     }
+    // The list of participants follows each welcome, and reaches the others (change `presence`).
+    presence::send_peers(&held);
     let count = held.participants.len();
     drop(held);
     log::info(

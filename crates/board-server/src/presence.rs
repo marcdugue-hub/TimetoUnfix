@@ -3,21 +3,55 @@
 
 use std::time::{Duration, Instant};
 
+use axum::extract::ws::Utf8Bytes;
+use serde_json::{Value, json};
+
 use crate::protocol;
 use crate::room::Room;
 
 /// The colour index of a participant who joins `room` (design D3): the first of the eight no
-/// participant holds.
+/// participant holds, else its rank (the participants joined before it) modulo eight.
 pub(crate) fn color(room: &Room) -> u8 {
     (0..8u8)
         .find(|c| !room.participants.values().any(|p| p.color == *c))
-        .unwrap_or(0)
+        .unwrap_or((room.joined % 8) as u8)
 }
 
-/// The `peers` message participant `viewer` receives (design D1, D4).
-#[allow(dead_code)]
-pub(crate) fn peers_for(_room: &Room, _viewer: &str) -> axum::extract::ws::Utf8Bytes {
-    todo!()
+/// The `peers` message participant `viewer` receives (design D1, D4): every participant with its
+/// name, role and colour; its page and held elements only when `viewer` sees that page.
+pub(crate) fn peers_for(room: &Room, viewer: &str) -> Utf8Bytes {
+    let Some(seer) = room.participants.get(viewer) else {
+        return json!({ "t": "peers", "peers": [] }).to_string().into();
+    };
+    let peers: Vec<Value> = room
+        .participants
+        .iter()
+        .map(|(id, p)| {
+            let mut entry = json!({
+                "participant": id,
+                "role": p.role.name(),
+                "color": p.color,
+                "held": [],
+                "n": p.select_n,
+            });
+            if let Some(name) = p.account.as_ref().or(p.name.as_ref()) {
+                entry["name"] = json!(name);
+            }
+            if let Some(page) = p.page.as_deref().filter(|page| seer.sees(page)) {
+                entry["page"] = json!(page);
+                entry["held"] = json!(p.held);
+            }
+            entry
+        })
+        .collect();
+    json!({ "t": "peers", "peers": peers }).to_string().into()
+}
+
+/// Sends every participant of `room` its `peers` message (design D4).
+pub(crate) fn send_peers(room: &Room) {
+    for (id, p) in &room.participants {
+        let _ = p.queue.try_send(peers_for(room, id));
+    }
 }
 
 /// Takes the pointer position of `from` at `now` (design D2, D4): dropped silently when it comes
@@ -43,7 +77,13 @@ pub(crate) fn cursor(
     }
     sender.last_cursor = Some(now);
     let seen = page.clone().or_else(|| sender.page.clone());
-    sender.page = page.clone();
+    let moved = page.is_some() && sender.page != page;
+    if page.is_some() {
+        sender.page = page.clone();
+    }
+    if moved {
+        send_peers(room);
+    }
     let Some(seen) = seen else {
         return;
     };
@@ -60,7 +100,6 @@ mod tests {
     use super::*;
     use crate::rights::Role;
     use crate::room::Participant;
-    use serde_json::{Value, json};
     use tokio::sync::mpsc;
 
     fn participant(role: Role, color: u8) -> Participant {
