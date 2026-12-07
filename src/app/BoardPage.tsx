@@ -290,6 +290,9 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	})
 	const present = useCallback((from: PresentFrom) => {
 		if (modalDialogOpen()) return
+		// Online, only an owner presents (change `facilitation`, design D5).
+		const role = onlineClient.current?.role()
+		if (role === 'guest' || role === 'reader') return
 		presentation.current?.start(from)
 	}, [])
 	const presentFirst = useCallback(() => present('first'), [present])
