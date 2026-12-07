@@ -73,6 +73,12 @@ pub(crate) async fn delete(State(hub): State<Arc<Hub>>, headers: HeaderMap) -> R
     ) {
         return unavailable();
     }
+    // The account's connections to the boards it shared close; the others stay.
+    for name in &owned.shared {
+        if let Some(room) = boards.get(name) {
+            room.lock().await.close_owner(owner);
+        }
+    }
     drop(boards);
     let mut response = StatusCode::NO_CONTENT.into_response();
     if let Ok(value) = HeaderValue::from_str(&set_cookie(SESSION_COOKIE, "", 0)) {

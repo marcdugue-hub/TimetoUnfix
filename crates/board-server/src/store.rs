@@ -1735,8 +1735,46 @@ impl Store {
     pub(crate) fn forget_owner(&self, owner: i64) -> std::io::Result<()> {
         let mut conn = self.conn.lock().map_err(failed)?;
         let tx = conn.transaction().map_err(failed)?;
-        for statement in [
+        // The boards it created and still owns with others (design D6).
+        let led: Vec<String> = {
+            let mut statement = tx
+                .prepare(
+                    "SELECT d.document FROM document_owners d WHERE d.owner_id = ?1 AND d.rank = 0
+                     AND EXISTS (SELECT 1 FROM document_owners o
+                                 WHERE o.document = d.document AND o.owner_id <> ?1)",
+                )
+                .map_err(failed)?;
+            statement
+                .query_map(params![owner], |row| row.get(0))
+                .map_err(failed)?
+                .collect::<Result<_, _>>()
+                .map_err(failed)?
+        };
+        tx.execute(
             "DELETE FROM document_owners WHERE owner_id = ?1",
+            params![owner],
+        )
+        .map_err(failed)?;
+        // The remaining owner of the lowest rank becomes the first owner, and the account its
+        // images count against.
+        for document in &led {
+            tx.execute(
+                "UPDATE document_owners SET rank = 0 WHERE document = ?1 AND owner_id = (
+                   SELECT owner_id FROM document_owners WHERE document = ?1
+                   ORDER BY rank LIMIT 1)",
+                params![document],
+            )
+            .map_err(failed)?;
+            tx.execute(
+                "UPDATE documents SET owner = (
+                   SELECT CAST(owner_id AS TEXT) FROM document_owners
+                   WHERE document = ?1 AND rank = 0)
+                 WHERE name = ?1 AND owner = ?2",
+                params![document, owner.to_string()],
+            )
+            .map_err(failed)?;
+        }
+        for statement in [
             "DELETE FROM identities WHERE owner_id = ?1",
             "DELETE FROM sessions WHERE owner_id = ?1",
             "DELETE FROM owners WHERE id = ?1",
