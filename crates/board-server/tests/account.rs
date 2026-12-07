@@ -243,6 +243,15 @@ async fn an_owner_deletes_its_account_the_account_leaves_no_row() {
     assert_eq!(first["code"], "sign-in-required", "{first}");
 }
 
+/// The ids of the shapes of a document, on the board or its pages.
+fn shape_ids(doc: &board_model::Document) -> Vec<String> {
+    doc.shapes
+        .iter()
+        .chain(doc.pages.iter().flat_map(|p| p.shapes.iter()))
+        .map(|s| s.id.0.clone())
+        .collect()
+}
+
 /// The owner ids of the list of `board` with their rank, in the order of the ranks.
 fn ranks(config: &Config, board: &str) -> Vec<(i64, i64)> {
     let path = std::path::Path::new(&config.data_dir).join("board-server.sqlite");
@@ -287,10 +296,5 @@ async fn an_owner_deletes_its_account_a_co_owned_board_stays_with_the_other_owne
     assert_eq!(stored_owner(&config, "s"), id_b.to_string());
     let (_b, welcome) = b.join("s").await;
     assert_eq!(welcome["role"], "owner", "{welcome}");
-    let shapes: Vec<String> = document_of(&welcome).pages[0]
-        .shapes
-        .iter()
-        .map(|s| s.id.0.clone())
-        .collect();
-    assert_eq!(shapes, vec!["P".to_owned()]);
+    assert_eq!(shape_ids(&document_of(&welcome)), vec!["P".to_owned()]);
 }
