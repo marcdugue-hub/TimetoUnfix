@@ -2099,4 +2099,25 @@ test.describe('Escape clears the selection', () => {
 		await pressEscape(page)
 		await expect.poll(() => selectedIds(page)).toEqual([])
 	})
+
+	test('Escape that closes the context menu keeps the selection', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200)] })
+		await click(page, { x: 200, y: 200 })
+		const at = await toScreen(page, { x: 200, y: 200 })
+		await page.mouse.click(at.x, at.y, { button: 'right' })
+		await expect(page.getByTestId('context-menu')).toBeVisible()
+		await pressEscape(page)
+		await expect(page.getByTestId('context-menu')).toHaveCount(0)
+		expect(await selectedIds(page)).toEqual(['P'])
+	})
+
+	test('Escape that closes the text editor keeps the shape selected', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200)] })
+		const at = await toScreen(page, { x: 200, y: 200 })
+		await page.mouse.dblclick(at.x, at.y)
+		await expect.poll(() => editingId(page)).toBe('P')
+		await pressEscape(page)
+		await expect.poll(() => editingId(page)).toBeNull()
+		expect(await selectedIds(page)).toEqual(['P'])
+	})
 })
