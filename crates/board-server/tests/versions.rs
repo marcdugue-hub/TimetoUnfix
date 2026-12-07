@@ -448,3 +448,28 @@ async fn an_owner_restores_a_version_a_board_nobody_has_open_is_restored_in_stor
     let (_socket, welcome) = a.join("a").await;
     assert_eq!(shape_ids(&document_of(&welcome)), ids(&["A"]));
 }
+
+/// A restore is not an undo step › The before-restore version gives back the state before the restore
+#[tokio::test]
+async fn a_restore_is_not_an_undo_step_the_before_restore_version_gives_back_the_state_before_the_restore()
+ {
+    let (_fake, config, a) = signed_in_with(&[A], QUICK).await;
+    let _socket = with_version(&a, "a", &["A"], &["B"]).await;
+    let daily = rows(&config, "a");
+    assert_eq!(daily.len(), 1, "{daily:?}");
+    assert_eq!(restore(&a, "a", daily[0].id).await.status, 200);
+    assert_eq!(current_of(&a, "a").await, ids(&["A"]));
+    let before: Vec<Row> = rows(&config, "a")
+        .into_iter()
+        .filter(|v| v.kind == "before-restore")
+        .collect();
+    assert_eq!(before.len(), 1, "{before:?}");
+    assert_eq!(restore(&a, "a", before[0].id).await.status, 200);
+    assert_eq!(current_of(&a, "a").await, ids(&["A", "B"]));
+    let before: Vec<Row> = rows(&config, "a")
+        .into_iter()
+        .filter(|v| v.kind == "before-restore")
+        .collect();
+    assert_eq!(before.len(), 2, "{before:?}");
+    assert_eq!(shape_ids(&before[1].doc()), ids(&["A"]));
+}
