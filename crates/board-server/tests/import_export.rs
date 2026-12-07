@@ -590,3 +590,162 @@ async fn a_board_survives_a_round_trip_through_the_server_the_server_keeps_the_d
         );
     }
 }
+
+/// An import of `owner` held open (design D5): its head and the first half of its body are sent,
+/// the rest waits in `rest`.
+struct Held {
+    tcp: tokio::net::TcpStream,
+    rest: Vec<u8>,
+}
+
+impl Held {
+    /// Sends the rest of the body and reads the answer.
+    async fn finish(mut self) -> Answer {
+        use tokio::io::AsyncWriteExt;
+        let _ = self.tcp.write_all(&self.rest).await;
+        read_answer(self.tcp).await
+    }
+}
+
+/// Sends the head of an import of `owner` declaring `declared` bytes, then `sent`, over a raw
+/// connection, and returns it.
+async fn send_import(owner: &Owner, declared: usize, sent: &[u8]) -> tokio::net::TcpStream {
+    use tokio::io::AsyncWriteExt;
+    let mut tcp = tokio::net::TcpStream::connect(owner.addr)
+        .await
+        .expect("a connection");
+    let mut head = format!(
+        "POST /documents/import HTTP/1.1\r\nHost: {}\r\nConnection: close\r\nContent-Length: {declared}\r\nContent-Type: application/octet-stream\r\n",
+        owner.addr
+    );
+    for (name, value) in owner.headers_with(true, &owner.origin) {
+        if name != "Content-Type" {
+            head.push_str(&format!("{name}: {value}\r\n"));
+        }
+    }
+    head.push_str("\r\n");
+    tcp.write_all(head.as_bytes())
+        .await
+        .expect("the head is sent");
+    tcp.write_all(sent).await.expect("the bytes are sent");
+    tcp.flush().await.expect("the bytes are flushed");
+    tcp
+}
+
+/// Starts an import of `bytes` by `owner` and sends only the first half of its body (design D5).
+/// It waits a moment so that the server has taken the request before the test goes on.
+async fn hold_import(owner: &Owner, bytes: &[u8]) -> Held {
+    let half = bytes.len() / 2;
+    let tcp = send_import(owner, bytes.len(), &bytes[..half]).await;
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    Held {
+        tcp,
+        rest: bytes[half..].to_vec(),
+    }
+}
+
+/// An import of `bytes` by `owner` that declares `declared` bytes but sends only `bytes`, then
+/// closes its side, and its answer.
+async fn import_declaring(owner: &Owner, declared: usize, bytes: &[u8]) -> Answer {
+    let mut tcp = send_import(owner, declared, bytes).await;
+    let _ = tokio::io::AsyncWriteExt::shutdown(&mut tcp).await;
+    read_answer(tcp).await
+}
+
+/// The boards of the owner `id`.
+fn boards_of(config: &board_server::Config, id: i64) -> i64 {
+    count(
+        config,
+        &format!("SELECT COUNT(*) FROM document_owners WHERE owner_id = {id}"),
+    )
+}
+
+/// Asserts that `answer` is a 200 with a board name.
+fn assert_imported(answer: &Answer) {
+    assert_eq!(
+        answer.status,
+        200,
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
+    assert!(answer.json()["name"].is_string(), "a board name");
+}
+
+/// An owner runs one import at a time › A second import of the same owner is refused while the first runs
+#[tokio::test]
+async fn an_owner_runs_one_import_at_a_time_a_second_import_of_the_same_owner_is_refused_while_the_first_runs()
+ {
+    let (fake, config, a) = signed_in(&[A, B]).await;
+    let b = Owner::sign_in(a.addr, &fake, &config, B).await;
+    let a_id = count(&config, "SELECT MIN(id) FROM owners");
+    let b_id = count(&config, "SELECT MAX(id) FROM owners");
+    let (file, _, _) = plan_file();
+    let (a_before, b_before) = (boards_of(&config, a_id), boards_of(&config, b_id));
+    let _held = hold_import(&a, &file).await;
+    let second = import_declaring(&a, config.max_import_bytes + 1, &file).await;
+    assert_refused(&second, 429, "import-running");
+    assert_eq!(boards_of(&config, a_id), a_before, "A owns no new board");
+    assert_imported(&import(&b, &file).await);
+    assert_eq!(boards_of(&config, b_id), b_before + 1, "a new board of B");
+}
+
+/// An owner runs one import at a time › The number of running imports follows the configuration
+#[tokio::test]
+async fn an_owner_runs_one_import_at_a_time_the_number_of_running_imports_follows_the_configuration()
+ {
+    let (_fake, config, a) = signed_in_with("max_running_imports_per_owner = 2").await;
+    let (file, _, _) = plan_file();
+    let stored = boards(&config);
+    let _first = hold_import(&a, &file).await;
+    let _second = hold_import(&a, &file).await;
+    assert_refused(&import(&a, &file).await, 429, "import-running");
+    assert_eq!(boards(&config), stored, "A owns no new board");
+}
+
+/// An owner runs one import at a time › The import slot is freed when the import succeeds
+#[tokio::test]
+async fn an_owner_runs_one_import_at_a_time_the_import_slot_is_freed_when_the_import_succeeds() {
+    let (_fake, config, a) = signed_in(&[A]).await;
+    let (file, _, _) = plan_file();
+    let stored = boards(&config);
+    let held = hold_import(&a, &file).await;
+    assert_refused(&import(&a, &file).await, 429, "import-running");
+    assert_imported(&held.finish().await);
+    assert_imported(&import(&a, &file).await);
+    assert_eq!(boards(&config), stored + 2, "a second new board of A");
+}
+
+/// An owner runs one import at a time › The import slot is freed when the import is refused
+#[tokio::test]
+async fn an_owner_runs_one_import_at_a_time_the_import_slot_is_freed_when_the_import_is_refused() {
+    let (_fake, config, a) = signed_in(&[A]).await;
+    let (file, _, _) = plan_file();
+    let stored = boards(&config);
+    let held = hold_import(&a, &[7u8; 1000]).await;
+    assert_refused(&import(&a, &file).await, 429, "import-running");
+    assert_refused(&held.finish().await, 400, "invalid-file");
+    assert_imported(&import(&a, &file).await);
+    assert_eq!(boards(&config), stored + 1, "a new board of A");
+}
+
+/// An owner runs one import at a time › The import slot is freed when the client goes away
+#[tokio::test]
+async fn an_owner_runs_one_import_at_a_time_the_import_slot_is_freed_when_the_client_goes_away() {
+    let (_fake, config, a) = signed_in(&[A]).await;
+    let (file, _, _) = plan_file();
+    let stored = boards(&config);
+    let held = hold_import(&a, &file).await;
+    assert_refused(&import(&a, &file).await, 429, "import-running");
+    drop(held);
+    // The server notices the closed connection asynchronously: poll for at most five seconds.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    let answer = loop {
+        let answer = import(&a, &file).await;
+        if answer.status == 200 || std::time::Instant::now() > deadline {
+            break answer;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    };
+    assert_imported(&answer);
+    assert_eq!(boards(&config), stored + 1, "a new board of A");
+}
