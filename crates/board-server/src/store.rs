@@ -1684,6 +1684,55 @@ mod tests {
         );
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    fn removed_store(label: &str) -> (std::path::PathBuf, Store) {
+        let dir = std::env::temp_dir().join(format!(
+            "ttufx-store-{label}-{}-{}",
+            std::process::id(),
+            now_millis()
+        ));
+        std::fs::create_dir_all(&dir).expect("a data directory");
+        let store = Store::open(&dir).expect("a store");
+        assert!(
+            store
+                .create_board("a", 1, &Document::default(), &[])
+                .expect("a created")
+        );
+        store.trash("a").expect("a in the trash");
+        store.remove_board("a").expect("a removed");
+        (dir, store)
+    }
+
+    /// An owner deletes its account › A board owned alone is removed with its versions and links
+    ///
+    /// A snapshot taken before the removal and written after it (the room's write runs outside
+    /// the room's lock) never stores the board again.
+    #[test]
+    fn an_owner_deletes_its_account_a_board_owned_alone_is_removed_with_its_versions_and_links_a_late_snapshot_stores_nothing()
+     {
+        let (dir, store) = removed_store("late-snapshot");
+        let late = Stored {
+            seq: 3,
+            seeds: Vec::new(),
+            doc: Document::default(),
+        };
+        store.save("a", &late).expect("the late write");
+        assert!(
+            store.load("a").expect("a load").is_none(),
+            "a is stored again"
+        );
+        let conn = store.conn.lock().expect("the connection");
+        let owners: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM document_owners WHERE document = 'a'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("the owner list");
+        assert_eq!(owners, 0, "a has an owner list again");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
 
 /// The boards of an account (change `account-deletion-privacy`, design D3): those whose list
