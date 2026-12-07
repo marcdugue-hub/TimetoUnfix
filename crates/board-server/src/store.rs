@@ -1444,6 +1444,11 @@ impl Store {
     ) -> std::io::Result<Result<Put, &'static str>> {
         let mut conn = self.conn.lock().map_err(failed)?;
         let tx = conn.transaction().map_err(failed)?;
+        // A board removed for good after the upload was authorised takes no image (change
+        // `account-deletion-privacy`, design D3).
+        if removed(&tx, document)? {
+            return Ok(Err("removed"));
+        }
         // The account of a document is its creator, first of its owner list (change `owner-auth`,
         // design D5), else its stored owner; `''` is the admin's.
         let owner: String = tx
