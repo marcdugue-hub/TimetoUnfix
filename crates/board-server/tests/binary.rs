@@ -458,13 +458,15 @@ async fn uploads_stay_within_the_quota_of_the_documents_owner_and_the_free_disk_
     );
 }
 
-/// A server that collects every second, after a grace delay of `grace` seconds.
+/// A server that collects every second, after a grace delay of `grace` seconds. Its versions
+/// (change `document-versions`) expire at once, so that an image a deleted shape named is not kept
+/// by the version its delete takes.
 fn collecting(grace: u64) -> Server {
     Server::start(
         &std::env::temp_dir(),
         &fresh_dir("data"),
         &format!(
-            "media_gc_seconds = 1\nmedia_grace_seconds = {grace}\nidle_unload_seconds = 0\nsnapshot_seconds = 1"
+            "media_gc_seconds = 1\nmedia_grace_seconds = {grace}\nidle_unload_seconds = 0\nsnapshot_seconds = 1\nversion_retention_seconds = 0"
         ),
     )
 }
