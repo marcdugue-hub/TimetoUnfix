@@ -558,3 +558,51 @@ async fn uploads_stay_within_the_quota_of_the_documents_owner_and_the_free_disk_
         "quota-exceeded",
     );
 }
+
+/// A server that collects every second with no grace delay, and takes a version of a document
+/// written two seconds apart (change `document-versions`), the versions kept `retention` seconds.
+fn versioned(retention: u64) -> board_server::Config {
+    board_server::Config {
+        media_gc_seconds: 1,
+        media_grace_seconds: 0,
+        version_interval_seconds: 1,
+        version_retention_seconds: retention,
+        snapshot_seconds: 1,
+        ..config()
+    }
+}
+
+/// An owner on "a" of the server at `addr` who uploaded a PNG and placed an image of it, written,
+/// and 2 seconds later deleted that image, written, so that a version of "a" names the PNG: its
+/// socket and the id of the PNG.
+async fn named_by_a_version(addr: std::net::SocketAddr) -> (Socket, String) {
+    let (mut owner, welcome) = welcomed(addr, "a", "").await;
+    let answer = upload(addr, "a", Some(&key_of(&welcome)), &png(&[6, 6, 6])).await;
+    assert_eq!(answer.status, 201);
+    let id = answer.json()["id"].as_str().expect("an id").to_owned();
+    apply(
+        &mut owner,
+        vec![put_on(&first_page(), image("i1", 0.0, &id))],
+    )
+    .await;
+    tokio::time::sleep(std::time::Duration::from_millis(2000)).await;
+    apply(
+        &mut owner,
+        vec![board_model::PatchOp::Delete {
+            page: first_page(),
+            id: board_model::ShapeId::new("i1"),
+        }],
+    )
+    .await;
+    tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+    (owner, id)
+}
+
+/// Unused images are collected › An image a version names is kept
+#[tokio::test]
+async fn unused_images_are_collected_an_image_a_version_names_is_kept() {
+    let addr = start(versioned(604_800)).await;
+    let (_owner, id) = named_by_a_version(addr).await;
+    tokio::time::sleep(std::time::Duration::from_millis(3000)).await;
+    assert_eq!(media_status(addr, &id).await, 200);
+}
