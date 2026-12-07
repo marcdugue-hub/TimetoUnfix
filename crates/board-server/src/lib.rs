@@ -680,6 +680,7 @@ async fn receive(hub: &Arc<Hub>, name: &str, shared: &Arc<Mutex<Room>>, from: &s
                     presence,
                     std::time::Instant::now(),
                     interval,
+                    config.max_shapes_per_document,
                 );
                 return;
             }

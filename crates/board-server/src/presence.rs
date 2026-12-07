@@ -108,37 +108,54 @@ pub(crate) fn cursor(
 }
 
 /// Takes the selection `ids` of `from` on `page`, numbered `n` (design D4): it holds the ids of
-/// that page that no other participant holds (the first selection wins). True when the list of
-/// participants changed.
-pub(crate) fn claim(room: &mut Room, from: &str, n: u64, page: &str, ids: &[String]) -> bool {
+/// that page that no other participant holds (the first selection wins). A selection of more than
+/// `cap` ids (`max_shapes_per_document`) is dropped. True when the list of participants changed:
+/// the holds or the page of `from`.
+pub(crate) fn claim(
+    room: &mut Room,
+    from: &str,
+    n: u64,
+    page: &str,
+    ids: &[String],
+    cap: usize,
+) -> bool {
     // A reader holds nothing; a page outside the document or the sender's view is dropped.
     let Some(sender) = room.participants.get(from) else {
         return false;
     };
-    if matches!(sender.role, Role::Reader(_)) || !sender.sees(page) || n <= sender.select_n {
+    if matches!(sender.role, Role::Reader(_))
+        || !sender.sees(page)
+        || n <= sender.select_n
+        || ids.len() > cap
+    {
         return false;
     }
     let Some(on_page) = room.doc.pages.iter().find(|p| p.id.0 == page) else {
         return false;
     };
-    let held: std::collections::BTreeSet<String> = ids
+    // One pass over the shapes of the page, the asked ids looked up in a set.
+    let asked: std::collections::HashSet<&str> = ids.iter().map(String::as_str).collect();
+    let held: std::collections::BTreeSet<String> = on_page
+        .shapes
         .iter()
-        .filter(|id| on_page.shapes.iter().any(|s| &s.id.0 == *id))
+        .map(|s| s.id.0.as_str())
+        .filter(|id| asked.contains(id))
         .filter(|id| {
             !room
                 .participants
                 .iter()
                 .any(|(other, p)| other != from && p.held.contains(*id))
         })
-        .cloned()
+        .map(str::to_owned)
         .collect();
     let Some(p) = room.participants.get_mut(from) else {
         return false;
     };
+    let changed = p.held != held || p.page.as_deref() != Some(page);
     p.held = held;
     p.select_n = n;
     p.page = Some(page.to_owned());
-    true
+    changed
 }
 
 /// True when `patch` puts, deletes, reorders, groups or ungroups an element another participant
@@ -193,12 +210,13 @@ pub(crate) fn receive(
     message: Incoming,
     now: Instant,
     interval: Duration,
+    cap: usize,
 ) {
     seen(room, from, now);
     match message {
         Incoming::Cursor { page, x, y } => cursor(room, from, page, x, y, now, interval),
         Incoming::Select { n, page, ids } => {
-            if claim(room, from, n, &page, &ids) {
+            if claim(room, from, n, &page, &ids, cap) {
                 send_peers(room);
             }
         }
@@ -329,9 +347,9 @@ mod tests {
     #[test]
     fn checks_a_selection_not_newer_than_the_last_is_dropped() {
         let (mut room, _kept) = room_with_pages();
-        assert!(claim(&mut room, "p1", 2, "page-0", &["s1".to_owned()]));
-        assert!(!claim(&mut room, "p1", 2, "page-0", &[]));
-        assert!(!claim(&mut room, "p1", 1, "page-0", &[]));
+        assert!(claim(&mut room, "p1", 2, "page-0", &["s1".to_owned()], 10));
+        assert!(!claim(&mut room, "p1", 2, "page-0", &[], 10));
+        assert!(!claim(&mut room, "p1", 1, "page-0", &[], 10));
         assert_eq!(room.participants["p1"].held, ["s1".to_owned()].into());
         assert_eq!(room.participants["p1"].select_n, 2);
     }
