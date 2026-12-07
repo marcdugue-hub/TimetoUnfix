@@ -675,7 +675,9 @@ async fn receive(hub: &Arc<Hub>, name: &str, shared: &Arc<Mutex<Room>>, from: &s
             // Facilitation (change `facilitation`, design D2): never numbered, stored nor logged.
             Ok(Incoming::Lead { on }) => {
                 let mut room = room.lock().await;
-                facilitation::lead(&mut room, from, on);
+                if facilitation::lead(&mut room, from, on) {
+                    presence::send_peers(&room);
+                }
                 return;
             }
             Ok(Incoming::Goto { page }) => {

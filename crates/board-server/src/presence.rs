@@ -39,6 +39,10 @@ pub(crate) fn peers_for(room: &Room, viewer: &str) -> Utf8Bytes {
             if let Some(name) = p.account.as_ref().or(p.name.as_ref()) {
                 entry["name"] = json!(name);
             }
+            // The facilitator (change `facilitation`, design D1).
+            if room.leader.as_deref() == Some(id.as_str()) {
+                entry["lead"] = json!(true);
+            }
             if let Some(page) = p.page.as_deref().filter(|page| seer.sees(page)) {
                 entry["page"] = json!(page);
                 entry["held"] = json!(p.held);

@@ -6,8 +6,16 @@ use crate::room::Room;
 
 /// Takes the `lead` of `from` (design D2): true when the leader changed.
 pub(crate) fn lead(room: &mut Room, from: &str, on: bool) -> bool {
-    let _ = (room, from, on);
-    todo!()
+    let leader = if on {
+        Some(from.to_owned())
+    } else if room.leader.as_deref() == Some(from) {
+        None
+    } else {
+        return false;
+    };
+    let changed = room.leader != leader;
+    room.leader = leader;
+    changed
 }
 
 /// Takes the `goto` of `from` to `page` (design D2): the link kinds to widen with `page`, `None`
