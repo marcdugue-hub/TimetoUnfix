@@ -132,4 +132,10 @@ test.describe('The privacy page is reachable from the sign-in, documents and gue
 		await page.context().close()
 		await owner.page.context().close()
 	})
+	test('A local document has no privacy link', async ({ page }) => {
+		await page.goto('/?e2e=1')
+		await page.waitForFunction(() => window.__e2e?.ready === true)
+		await expect(page.getByTestId('board')).toBeVisible()
+		await expect(page.getByRole('link', { name: 'Privacy' })).toHaveCount(0)
+	})
 })
