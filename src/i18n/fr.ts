@@ -540,10 +540,10 @@ export const fr: Record<Key, string> = {
 	'documents.foreverConfirm':
 		'Supprimer définitivement ce tableau ? Cette action est irréversible.',
 	'presence.list': 'Participants',
-	'presence.you': '{name} (you)',
-	'presence.owner': 'Owner',
-	'presence.guest': 'Guest',
-	'presence.reader': 'Reader',
-	'presence.more': '{n} more participants',
-	'presence.selectedBy': 'Selected by {name}',
+	'presence.you': '{name} (vous)',
+	'presence.owner': 'Propriétaire',
+	'presence.guest': 'Invité',
+	'presence.reader': 'Lecteur',
+	'presence.more': '{n} autres participants',
+	'presence.selectedBy': 'Sélectionné par {name}',
 }

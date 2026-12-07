@@ -87,8 +87,8 @@ A test that passes the first time it runs is committed only with the justificati
 
 ## 12. Languages
 
-- [ ] 12.1 Write the failing Vitest test `The presence is named in both languages › The presence words are in both dictionaries` (the keys `presence.*`) in `src/i18n/i18n.test.ts`, and the e2e tests `› The presence is written in English` and `› The presence is written in French` in `e2e/presence.spec.ts`. Run `npm run test:unit -- src/i18n` and the e2e file; expected failure: the French dictionary lacks keys, the French page shows "(you)" and "Selected by Ada".
-- [ ] 12.2 Implement it: the French texts of the spec in `src/i18n/`.
+- [x] 12.1 Write the failing Vitest test `The presence is named in both languages › The presence words are in both dictionaries` (the keys `presence.*`) in `src/i18n/i18n.test.ts`, and the e2e tests `› The presence is written in English` and `› The presence is written in French` in `e2e/presence.spec.ts`. Run `npm run test:unit -- src/i18n` and the e2e file; expected failure: the French dictionary lacks keys, the French page shows "(you)" and "Selected by Ada".
+- [x] 12.2 Implement it: the French texts of the spec in `src/i18n/`.
 - [ ] 12.3 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit` and the full `npm run test:e2e`; fix what fails without weakening any test.
 
 ## 13. Documentation
