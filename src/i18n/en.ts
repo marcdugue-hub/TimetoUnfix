@@ -541,6 +541,17 @@ export const en = {
 	'presence.selectedBy': 'Selected by {name}',
 	'facilitation.lead': 'Lead the workshop',
 	'facilitation.following': 'Following {name}',
+	'versions.button': 'Versions',
+	'versions.title': 'Versions of {title}',
+	'versions.empty': 'No version yet.',
+	'versions.beforeRestore': 'Before restore',
+	'versions.restore': 'Restore',
+	'versions.confirm': 'Restore this version? The board changes for everyone connected.',
+	'versions.restored': 'Version restored.',
+	'versions.restoreFailed': 'The version could not be restored.',
+	'versions.readFailed': 'The versions could not be read.',
+	'versions.rateLimited': 'Too many requests. Try again in a minute.',
+	'versions.close': 'Close',
 } as const
 
 export type Key = keyof typeof en

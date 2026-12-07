@@ -61,13 +61,21 @@ export interface SignedInServer extends OwnServer {
 	origin: string
 }
 
-/** Starts a server signed in through `fake`, whose whitelist is `owners` (the first the admin). */
-export async function startSignedIn(fake: Fake, owners: string[]): Promise<SignedInServer> {
+/**
+ * Starts a server signed in through `fake`, whose whitelist is `owners` (the first the admin),
+ * its configuration adding the TOML lines `extra` (change `document-versions`).
+ */
+export async function startSignedIn(
+	fake: Fake,
+	owners: string[],
+	extra: string[] = [],
+): Promise<SignedInServer> {
 	const server = await startServer(
 		(port) =>
 			[
 				`web_root = ${JSON.stringify(webRoot())}`,
 				`public_url = "http://localhost:${port}"`,
+				...extra,
 				'[providers.google]',
 				`issuer = "${fake.url}/google"`,
 				'client_id = "google-client"',

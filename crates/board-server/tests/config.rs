@@ -327,3 +327,36 @@ async fn the_presence_limits_come_from_the_configuration_file_the_presence_limit
     let (_socket, welcome) = common::welcomed(addr, "a", "").await;
     assert_eq!(welcome["cursorMs"], 50, "{welcome}");
 }
+
+/// Every limit comes from the configuration file › The version fields take their defaults
+#[test]
+fn every_limit_comes_from_the_configuration_file_the_version_fields_take_their_defaults() {
+    let text = format!("{:?}", Config::parse("").expect("an empty file"));
+    for field in [
+        "version_interval_seconds: 86400",
+        "version_retention_seconds: 604800",
+        "max_versions_per_document: 20",
+        "max_version_requests_per_minute: 30",
+    ] {
+        assert!(text.contains(field), "{field} missing in {text}");
+    }
+}
+
+/// Every limit comes from the configuration file › The version fields are read
+#[test]
+fn every_limit_comes_from_the_configuration_file_the_version_fields_are_read() {
+    let parsed = Config::parse(
+        "version_interval_seconds = 60\nversion_retention_seconds = 120\n\
+         max_versions_per_document = 3\nmax_version_requests_per_minute = 5\n",
+    );
+    assert!(parsed.is_ok(), "{parsed:?}");
+    let text = format!("{:?}", parsed.unwrap());
+    for field in [
+        "version_interval_seconds: 60",
+        "version_retention_seconds: 120",
+        "max_versions_per_document: 3",
+        "max_version_requests_per_minute: 5",
+    ] {
+        assert!(text.contains(field), "{field} missing in {text}");
+    }
+}

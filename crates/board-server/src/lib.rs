@@ -17,6 +17,7 @@ mod session;
 mod signin;
 mod store;
 mod validate;
+mod versions;
 mod view;
 mod whitelist;
 
@@ -79,7 +80,11 @@ impl Running {
 
 /// Starts the server on `config.listen`, its database opened in `config.data_dir`.
 pub async fn run(config: Config) -> std::io::Result<Running> {
-    let store = Arc::new(store::Store::open(std::path::Path::new(&config.data_dir))?);
+    let mut store = store::Store::open(std::path::Path::new(&config.data_dir))?;
+    store.version_interval_ms =
+        i64::try_from(config.version_interval_seconds.saturating_mul(1000)).unwrap_or(i64::MAX);
+    store.max_versions = config.max_versions_per_document;
+    let store = Arc::new(store);
     let listener = tokio::net::TcpListener::bind(&config.listen).await?;
     let address = listener.local_addr()?;
     let whitelist = whitelist::Whitelist::new(&config, store.salt());
@@ -89,6 +94,7 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
         store,
         boards: Mutex::new(HashMap::new()),
         sign_ins: signin::SignIns::new(),
+        version_requests: std::sync::Mutex::new(HashMap::new()),
     });
     log::info(
         "start",
@@ -151,6 +157,11 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
         .route(
             "/board/{name}/duplicate",
             axum::routing::post(documents::duplicate),
+        )
+        .route("/board/{name}/versions", get(versions::list))
+        .route(
+            "/board/{name}/versions/{id}/restore",
+            axum::routing::post(versions::restore),
         )
         .route("/auth/session", get(session::info))
         .route("/auth/name", axum::routing::post(session::rename))
@@ -274,6 +285,9 @@ pub(crate) struct Hub {
     pub(crate) whitelist: whitelist::Whitelist,
     /// The sign-ins of owners in progress (change `owner-auth`, design D3).
     pub(crate) sign_ins: signin::SignIns,
+    /// The requests of each owner account to the version routes in its current minute (change
+    /// `document-versions`, design D7).
+    pub(crate) version_requests: std::sync::Mutex<HashMap<i64, (std::time::Instant, u32)>>,
 }
 
 async fn upgrade(

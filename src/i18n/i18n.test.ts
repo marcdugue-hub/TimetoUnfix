@@ -1405,3 +1405,43 @@ describe('The facilitation is named in both languages', () => {
 		expect(keys.sort()).toEqual(Object.keys(WORDS).sort())
 	})
 })
+
+describe('Versions are named in both languages', () => {
+	/** The words of the versions (change `document-versions`), English then French. */
+	const WORDS: Record<string, [string, string]> = {
+		'versions.button': ['Versions', 'Versions'],
+		'versions.title': ['Versions of {title}', 'Versions de {title}'],
+		'versions.empty': ['No version yet.', 'Aucune version pour le moment.'],
+		'versions.beforeRestore': ['Before restore', 'Avant restauration'],
+		'versions.restore': ['Restore', 'Restaurer'],
+		'versions.confirm': [
+			'Restore this version? The board changes for everyone connected.',
+			'Restaurer cette version ? Le tableau change pour toutes les personnes connectées.',
+		],
+		'versions.restored': ['Version restored.', 'Version restaurée.'],
+		'versions.restoreFailed': [
+			'The version could not be restored.',
+			"La version n'a pas pu être restaurée.",
+		],
+		'versions.readFailed': [
+			'The versions could not be read.',
+			"Les versions n'ont pas pu être lues.",
+		],
+		'versions.rateLimited': [
+			'Too many requests. Try again in a minute.',
+			'Trop de demandes. Réessayez dans une minute.',
+		],
+		'versions.close': ['Close', 'Fermer'],
+	}
+
+	it('The version words are in both dictionaries', () => {
+		const en = dictionaries.en as Record<string, string>
+		const fr = dictionaries.fr as Record<string, string>
+		for (const [key, [english, french]] of Object.entries(WORDS)) {
+			expect(en[key], key).toBe(english)
+			expect(fr[key], key).toBe(french)
+		}
+		const keys = Object.keys(en).filter((k) => k.startsWith('versions.'))
+		expect(keys.sort()).toEqual(Object.keys(WORDS).sort())
+	})
+})

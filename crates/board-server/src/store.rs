@@ -43,6 +43,10 @@ pub(crate) struct ListedOwner {
 pub(crate) struct Store {
     conn: Mutex<Connection>,
     salt: Vec<u8>,
+    /// The rhythm of the versions, in ms (change `document-versions`, design D1).
+    pub(crate) version_interval_ms: i64,
+    /// The most versions one document keeps (design D2).
+    pub(crate) max_versions: usize,
 }
 
 /// A stored session with its owner (change `owner-auth`, design D4).
@@ -160,6 +164,23 @@ impl Store {
             )
             .map_err(failed)?;
         }
+        // Schema version 6 (change `document-versions`, design D2): the versions of the documents,
+        // each the zstd frame of a document, its time (`time`) and when it was stored (`taken`).
+        if version < 6 {
+            conn.execute_batch(
+                "BEGIN;
+                 CREATE TABLE IF NOT EXISTS versions (
+                   id INTEGER PRIMARY KEY, document TEXT NOT NULL, kind TEXT NOT NULL,
+                   time INTEGER NOT NULL, taken INTEGER NOT NULL, seq INTEGER NOT NULL,
+                   content BLOB NOT NULL
+                 );
+                 CREATE INDEX IF NOT EXISTS versions_document ON versions (document, taken);
+                 CREATE INDEX IF NOT EXISTS versions_taken ON versions (taken);
+                 PRAGMA user_version=6;
+                 COMMIT;",
+            )
+            .map_err(failed)?;
+        }
         let salt: Vec<u8> = conn
             .query_row(
                 "SELECT value FROM meta WHERE key = 'email_salt'",
@@ -170,6 +191,8 @@ impl Store {
         Ok(Store {
             conn: Mutex::new(conn),
             salt,
+            version_interval_ms: 86_400_000,
+            max_versions: 20,
         })
     }
 
@@ -729,7 +752,39 @@ impl Store {
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_millis() as i64);
         let title = stored.doc.meta.title.clone().unwrap_or_default();
-        let conn = self.conn.lock().map_err(failed)?;
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let conn = conn.transaction().map_err(failed)?;
+        // The state it replaces becomes a daily version (change `document-versions`, design D1):
+        // the stored zstd frame copied as is, never decoded.
+        let replaced: Option<(i64, Vec<u8>, i64)> = conn
+            .query_row(
+                "SELECT seq, content, updated FROM documents WHERE name = ?1",
+                params![name],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .optional()
+            .map_err(failed)?;
+        // The rhythm counts from when the newest version, of any kind, was taken (design D1).
+        let newest: Option<i64> = conn
+            .query_row(
+                "SELECT MAX(taken) FROM versions WHERE document = ?1",
+                params![name],
+                |row| row.get(0),
+            )
+            .map_err(failed)?;
+        let due = newest.is_none_or(|taken| updated - taken > self.version_interval_ms);
+        if let Some((seq, old, time)) = replaced
+            && seq < stored.seq as i64
+            && due
+        {
+            conn.execute(
+                "INSERT INTO versions (document, kind, time, taken, seq, content)
+                 VALUES (?1, 'daily', ?2, ?3, ?4, ?5)",
+                params![name, time, updated, seq, old],
+            )
+            .map_err(failed)?;
+            trim_versions(&conn, name, self.max_versions)?;
+        }
         conn.execute(
             "INSERT INTO documents (name, seq, seeds, content, updated, title)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6)
@@ -759,8 +814,118 @@ impl Store {
             )
             .map_err(failed)?;
         }
-        Ok(())
+        conn.commit().map_err(failed)
     }
+}
+
+impl Store {
+    /// The document of version `id` of `document`, if `document` holds it (change
+    /// `document-versions`, design D5).
+    pub(crate) fn version(&self, document: &str, id: i64) -> std::io::Result<Option<Document>> {
+        let content: Option<Vec<u8>> = {
+            let conn = self.conn.lock().map_err(failed)?;
+            conn.query_row(
+                "SELECT content FROM versions WHERE id = ?1 AND document = ?2",
+                params![id, document],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(failed)?
+        };
+        let Some(content) = content else {
+            return Ok(None);
+        };
+        let text = zstd::decode_all(content.as_slice())?;
+        Ok(Some(serde_json::from_slice(&text).map_err(failed)?))
+    }
+
+    /// The versions of `document`, newest first: id, time and kind (design D4), never decoded.
+    pub(crate) fn versions(&self, document: &str) -> std::io::Result<Vec<(i64, i64, String)>> {
+        let conn = self.conn.lock().map_err(failed)?;
+        let mut statement = conn
+            .prepare(
+                "SELECT id, time, kind FROM versions WHERE document = ?1
+                 ORDER BY taken DESC, id DESC",
+            )
+            .map_err(failed)?;
+        statement
+            .query_map(params![document], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+            })
+            .map_err(failed)?
+            .collect::<Result<_, _>>()
+            .map_err(failed)
+    }
+
+    /// Removes the versions taken before `before` (ms since the epoch, change
+    /// `document-versions`, design D3): the boards that lost some, with their counts.
+    pub(crate) fn remove_versions_taken_before(
+        &self,
+        before: i64,
+    ) -> std::io::Result<Vec<(String, i64)>> {
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        let expired: Vec<(String, i64)> = {
+            let mut statement = tx
+                .prepare(
+                    "SELECT document, COUNT(*) FROM versions WHERE taken < ?1 GROUP BY document",
+                )
+                .map_err(failed)?;
+            statement
+                .query_map(params![before], |row| Ok((row.get(0)?, row.get(1)?)))
+                .map_err(failed)?
+                .collect::<Result<_, _>>()
+                .map_err(failed)?
+        };
+        tx.execute("DELETE FROM versions WHERE taken < ?1", params![before])
+            .map_err(failed)?;
+        tx.commit().map_err(failed)?;
+        Ok(expired)
+    }
+
+    /// Stores `doc` at `seq` as a version of `document` of kind `kind`, taken now (design D5).
+    pub(crate) fn add_version(
+        &self,
+        document: &str,
+        kind: &str,
+        doc: &Document,
+        seq: u64,
+    ) -> std::io::Result<()> {
+        let json = serde_json::to_vec(doc).map_err(failed)?;
+        let content = zstd::encode_all(json.as_slice(), 3)?;
+        let now = now_millis();
+        let conn = self.conn.lock().map_err(failed)?;
+        conn.execute(
+            "INSERT INTO versions (document, kind, time, taken, seq, content)
+             VALUES (?1, ?2, ?3, ?3, ?4, ?5)",
+            params![document, kind, now, seq as i64, content],
+        )
+        .map_err(failed)?;
+        trim_versions(&conn, document, self.max_versions)
+    }
+}
+
+/// Removes the versions of `document` beyond `max` (design D2): the oldest `before-restore`
+/// versions first, then the oldest daily ones.
+fn trim_versions(conn: &Connection, document: &str, max: usize) -> std::io::Result<()> {
+    let held: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM versions WHERE document = ?1",
+            params![document],
+            |row| row.get(0),
+        )
+        .map_err(failed)?;
+    let excess = held - i64::try_from(max).unwrap_or(i64::MAX);
+    if excess > 0 {
+        conn.execute(
+            "DELETE FROM versions WHERE id IN (
+               SELECT id FROM versions WHERE document = ?1
+               ORDER BY kind = 'before-restore' DESC, taken, id LIMIT ?2)",
+            params![document, excess],
+        )
+        .map_err(failed)?;
+    }
+    Ok(())
 }
 
 /// A board of the documents page (change `documents-page`, design D2).
@@ -1184,6 +1349,8 @@ impl Store {
             "DELETE FROM document_owners WHERE document = ?1",
             "DELETE FROM links WHERE document = ?1",
             "DELETE FROM document_media WHERE document = ?1",
+            // Its versions go with it (change `document-versions`, design D2).
+            "DELETE FROM versions WHERE document = ?1",
         ] {
             tx.execute(table, params![document]).map_err(failed)?;
         }
@@ -1362,6 +1529,29 @@ impl Store {
             let conn = self.conn.lock().map_err(failed)?;
             let mut statement = conn
                 .prepare("SELECT name, content FROM documents")
+                .map_err(failed)?;
+            statement
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+                .map_err(failed)?
+                .collect::<Result<_, _>>()
+                .map_err(failed)?
+        };
+        let mut out = Vec::with_capacity(rows.len());
+        for (name, content) in rows {
+            let text = zstd::decode_all(content.as_slice())?;
+            let doc: Document = serde_json::from_slice(&text).map_err(failed)?;
+            out.push((name, named_assets(&doc)));
+        }
+        Ok(out)
+    }
+
+    /// The assets named by the versions of every document, by document name (change
+    /// `document-versions`, design D3).
+    pub(crate) fn version_assets(&self) -> std::io::Result<Vec<(String, BTreeSet<String>)>> {
+        let rows: Vec<(String, Vec<u8>)> = {
+            let conn = self.conn.lock().map_err(failed)?;
+            let mut statement = conn
+                .prepare("SELECT document, content FROM versions")
                 .map_err(failed)?;
             statement
                 .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))

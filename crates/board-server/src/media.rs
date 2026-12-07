@@ -208,6 +208,25 @@ pub(crate) async fn collect_unused(hub: Arc<Hub>) {
         let _ = tokio::task::spawn_blocking(move || store.remove_expired_sessions()).await;
         // The boards past their time in the trash go for good (change `documents-page`, D7).
         crate::documents::purge(&hub).await;
+        // The versions past their retention go before the images are read (change
+        // `document-versions`, design D3).
+        let retention = i64::try_from(hub.config.version_retention_seconds.saturating_mul(1000))
+            .unwrap_or(i64::MAX);
+        let before = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_millis() as i64)
+            .saturating_sub(retention);
+        let store = Arc::clone(&hub.store);
+        if let Ok(Ok(expired)) =
+            tokio::task::spawn_blocking(move || store.remove_versions_taken_before(before)).await
+        {
+            for (board, count) in expired {
+                log::info(
+                    "versions-expired",
+                    json!({ "board": board, "count": count }),
+                );
+            }
+        }
         let store = Arc::clone(&hub.store);
         let Ok(Ok(stored)) = tokio::task::spawn_blocking(move || store.stored_assets()).await
         else {
@@ -224,6 +243,15 @@ pub(crate) async fn collect_unused(hub: Arc<Hub>) {
         for (name, room) in rooms {
             let assets = crate::store::named_assets(&room.lock().await.doc);
             named.insert(name, assets);
+        }
+        // The images a version names stay, counted against its document (design D3).
+        let store = Arc::clone(&hub.store);
+        let Ok(Ok(versions)) = tokio::task::spawn_blocking(move || store.version_assets()).await
+        else {
+            continue;
+        };
+        for (name, assets) in versions {
+            named.entry(name).or_default().extend(assets);
         }
         let grace =
             i64::try_from(hub.config.media_grace_seconds.saturating_mul(1000)).unwrap_or(i64::MAX);

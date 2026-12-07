@@ -548,4 +548,16 @@ export const fr: Record<Key, string> = {
 	'presence.selectedBy': 'Sélectionné par {name}',
 	'facilitation.lead': "Animer l'atelier",
 	'facilitation.following': 'Vous suivez {name}',
+	'versions.button': 'Versions',
+	'versions.title': 'Versions de {title}',
+	'versions.empty': 'Aucune version pour le moment.',
+	'versions.beforeRestore': 'Avant restauration',
+	'versions.restore': 'Restaurer',
+	'versions.confirm':
+		'Restaurer cette version ? Le tableau change pour toutes les personnes connectées.',
+	'versions.restored': 'Version restaurée.',
+	'versions.restoreFailed': "La version n'a pas pu être restaurée.",
+	'versions.readFailed': "Les versions n'ont pas pu être lues.",
+	'versions.rateLimited': 'Trop de demandes. Réessayez dans une minute.',
+	'versions.close': 'Fermer',
 }
