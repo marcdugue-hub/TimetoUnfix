@@ -194,3 +194,59 @@ async fn a_changed_document_gets_one_version_per_rhythm_changes_within_the_rhyth
     let versions = rows(&config, "a");
     assert_eq!(versions.len(), 1, "{versions:?}");
 }
+
+/// A changed document gets one version per rhythm › A document that does not change gets no version
+#[tokio::test]
+async fn a_changed_document_gets_one_version_per_rhythm_a_document_that_does_not_change_gets_no_version()
+ {
+    let (_fake, config, a) = signed_in_with(
+        &[A],
+        "version_interval_seconds = 1\nsnapshot_seconds = 1\nidle_unload_seconds = 1",
+    )
+    .await;
+    let (mut socket, _) = a.join("a").await;
+    apply(&mut socket, vec![put("A", 0.0)]).await;
+    drop(socket);
+    wait_ms(3000).await;
+    assert_eq!(stored_documents(&config.data_dir, "a"), 1, "a is stored");
+    let (socket, welcome) = a.join("a").await;
+    assert_eq!(shape_ids(&document_of(&welcome)), ids(&["A"]));
+    drop(socket);
+    wait_ms(3000).await;
+    let versions = rows(&config, "a");
+    assert!(versions.is_empty(), "{versions:?}");
+}
+
+/// A changed document gets one version per rhythm › A version is a compressed document without images
+#[tokio::test]
+async fn a_changed_document_gets_one_version_per_rhythm_a_version_is_a_compressed_document_without_images()
+ {
+    let (_fake, config, a) =
+        signed_in_with(&[A], "version_interval_seconds = 1\nsnapshot_seconds = 1").await;
+    let (mut socket, welcome) = a.join("a").await;
+    let file = png(&[5, 6, 7]);
+    let answer = upload(a.addr, "a", Some(&key_of(&welcome)), &file).await;
+    assert_eq!(answer.status, 201);
+    let id = answer.json()["id"].as_str().expect("an id").to_owned();
+    apply(&mut socket, vec![put_on(&first_page(), image("I", 0.0, &id))]).await;
+    wait_ms(2500).await;
+    apply(&mut socket, vec![put("P", 200.0)]).await;
+    wait_ms(1500).await;
+    let versions = rows(&config, "a");
+    assert_eq!(versions.len(), 1, "{versions:?}");
+    let content = &versions[0].content;
+    assert_eq!(&content[..4], &[0x28, 0xb5, 0x2f, 0xfd], "a zstd frame");
+    let text = String::from_utf8(zstd::decode_all(content.as_slice()).expect("zstd"))
+        .expect("a text");
+    assert!(text.contains(&id), "the JSON names the image: {text}");
+    let doc = versions[0].doc();
+    assert!(doc.assets.is_empty(), "no image copied in the version");
+    assert_eq!(shape_ids(&doc), ids(&["I"]));
+    assert_eq!(
+        count(
+            &config,
+            &format!("SELECT COUNT(*) FROM media WHERE id = '{id}'")
+        ),
+        1
+    );
+}
