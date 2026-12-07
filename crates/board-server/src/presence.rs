@@ -185,6 +185,26 @@ pub(crate) fn release_deleted(room: &mut Room, from: &str, patch: &Patch) {
     }
 }
 
+/// Notes that a message of `from` came at `now` (design D4).
+pub(crate) fn seen(room: &mut Room, from: &str, now: Instant) {
+    if let Some(p) = room.participants.get_mut(from) {
+        p.last_seen = now;
+    }
+}
+
+/// Releases the holds of every participant whose last message is older than `hold` (design D4).
+/// True when the list of participants changed.
+pub(crate) fn expire(room: &mut Room, now: Instant, hold: Duration) -> bool {
+    let mut changed = false;
+    for p in room.participants.values_mut() {
+        if !p.held.is_empty() && now.duration_since(p.last_seen) >= hold {
+            p.held.clear();
+            changed = true;
+        }
+    }
+    changed
+}
+
 /// True when the frame `text` is a presence message (`cursor` or `select`), which a full bucket
 /// drops silently (design D2).
 pub(crate) fn is_presence(text: &str) -> bool {
@@ -217,6 +237,7 @@ mod tests {
             last_cursor: None,
             held: Default::default(),
             select_n: 0,
+            last_seen: Instant::now(),
         }
     }
 

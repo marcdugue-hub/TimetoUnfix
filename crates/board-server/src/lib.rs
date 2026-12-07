@@ -437,8 +437,17 @@ async fn participate(mut socket: WebSocket, name: String, joining: Joining, hub:
         }
     };
     let mut bucket = Bucket::new(hub.config.max_messages_per_second);
+    // The timeout of the holds (change `presence`, design D4), checked every second.
+    let hold = std::time::Duration::from_secs(hub.config.selection_hold_seconds);
+    let mut tick = tokio::time::interval(std::time::Duration::from_secs(1));
     loop {
         tokio::select! {
+            _ = tick.tick() => {
+                let mut room = board.lock().await;
+                if presence::expire(&mut room, std::time::Instant::now(), hold) {
+                    presence::send_peers(&room);
+                }
+            },
             outgoing = queue.recv() => match outgoing {
                 Some(text) => if socket.send(Message::Text(text)).await.is_err() { break },
                 None => break,
@@ -617,6 +626,7 @@ async fn join(
             last_cursor: None,
             held: Default::default(),
             select_n: 0,
+            last_seen: std::time::Instant::now(),
         },
     );
     // The welcome is the first message of the queue: any patch numbered later comes after.
@@ -664,6 +674,7 @@ async fn receive(hub: &Arc<Hub>, name: &str, shared: &Arc<Mutex<Room>>, from: &s
             Ok(Incoming::Cursor { page, x, y }) => {
                 let interval = std::time::Duration::from_millis(config.cursor_interval_ms);
                 let mut room = room.lock().await;
+                presence::seen(&mut room, from, std::time::Instant::now());
                 presence::cursor(
                     &mut room,
                     from,
@@ -677,6 +688,7 @@ async fn receive(hub: &Arc<Hub>, name: &str, shared: &Arc<Mutex<Room>>, from: &s
             }
             Ok(Incoming::Select { n, page, ids }) => {
                 let mut room = room.lock().await;
+                presence::seen(&mut room, from, std::time::Instant::now());
                 if presence::claim(&mut room, from, n, &page, &ids) {
                     presence::send_peers(&room);
                 }
@@ -686,6 +698,7 @@ async fn receive(hub: &Arc<Hub>, name: &str, shared: &Arc<Mutex<Room>>, from: &s
         }
     };
     let mut room = room.lock().await;
+    presence::seen(&mut room, from, std::time::Instant::now());
     let checked = parsed.and_then(|patch| {
         let role = room.participants.get(from).map(|p| &p.role);
         let Some(role) = role.filter(|role| rights::allowed(role, &room.doc, &patch)) else {

@@ -38,8 +38,8 @@ A test that passes the first time it runs is committed only with the justificati
 - [x] 4.6 Implement it: `claim` ignores a reader, and `select` validation (design D4: page in the document and in the sender's view, growing `n`).
 - [x] 4.7 Write the failing tests `The server checks every presence message › A participant cannot speak for another` and `› Presence floods are dropped`. Run `cargo test -p board-server --test presence checks`; expected failure: `› Presence floods are dropped` gets `rate-limited` errors for the cursor frames refused by the bucket; `› A participant cannot speak for another` passes at once when 2.2 already took `from` from the connection (a guard: say so in the body).
 - [x] 4.8 Implement it: a bucket refusal of a `cursor` or `select` is silent; `cursor` validation (page in the document and in the sender's view, finite position within ±1e9).
-- [ ] 4.9 Write the failing test `A selected element is held by its selector › A held element is released after the timeout` (a server with `selection_hold_seconds = 1`). Run `cargo test -p board-server --test presence timeout`; expected failure: the participant still holds "s1" after two seconds and the other's patch gets `held`.
-- [ ] 4.10 Implement it: `presence::expire`, `last_seen` updated by every message, the one-second tick in `participate` (design D4).
+- [x] 4.9 Write the failing test `A selected element is held by its selector › A held element is released after the timeout` (a server with `selection_hold_seconds = 1`). Run `cargo test -p board-server --test presence timeout`; expected failure: the participant still holds "s1" after two seconds and the other's patch gets `held`.
+- [x] 4.10 Implement it: `presence::expire`, `last_seen` updated by every message, the one-second tick in `participate` (design D4).
 
 ## 5. Refactor and the stop point of Part A
 

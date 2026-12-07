@@ -60,6 +60,8 @@ pub(crate) struct Participant {
     pub(crate) held: BTreeSet<String>,
     /// The number of the last `select` taken from the participant (design D4).
     pub(crate) select_n: u64,
+    /// When the participant's last message came (design D4: the timeout of its holds).
+    pub(crate) last_seen: std::time::Instant,
 }
 
 impl Participant {
