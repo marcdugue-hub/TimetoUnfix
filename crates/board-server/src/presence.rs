@@ -7,7 +7,7 @@ use axum::extract::ws::Utf8Bytes;
 use board_model::{Patch, PatchOp};
 use serde_json::{Value, json};
 
-use crate::protocol;
+use crate::protocol::{self, Incoming};
 use crate::rights::Role;
 use crate::room::Room;
 
@@ -182,6 +182,27 @@ pub(crate) fn release_deleted(room: &mut Room, from: &str, patch: &Patch) {
         if let PatchOp::Delete { id, .. } = op {
             p.held.remove(&id.0);
         }
+    }
+}
+
+/// Takes the presence message `message` of `from` at `now` (design D4): a pointer position or a
+/// selection; the list of participants goes to everyone when it changed. A patch is not one.
+pub(crate) fn receive(
+    room: &mut Room,
+    from: &str,
+    message: Incoming,
+    now: Instant,
+    interval: Duration,
+) {
+    seen(room, from, now);
+    match message {
+        Incoming::Cursor { page, x, y } => cursor(room, from, page, x, y, now, interval),
+        Incoming::Select { n, page, ids } => {
+            if claim(room, from, n, &page, &ids) {
+                send_peers(room);
+            }
+        }
+        Incoming::Patch { .. } => {}
     }
 }
 

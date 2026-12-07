@@ -671,27 +671,16 @@ async fn receive(hub: &Arc<Hub>, name: &str, shared: &Arc<Mutex<Room>>, from: &s
         match serde_json::from_str::<Incoming>(text) {
             Ok(Incoming::Patch { patch }) => Ok(patch),
             // Presence (change `presence`, design D4): relayed, never numbered, stored nor logged.
-            Ok(Incoming::Cursor { page, x, y }) => {
+            Ok(presence) => {
                 let interval = std::time::Duration::from_millis(config.cursor_interval_ms);
                 let mut room = room.lock().await;
-                presence::seen(&mut room, from, std::time::Instant::now());
-                presence::cursor(
+                presence::receive(
                     &mut room,
                     from,
-                    page,
-                    x,
-                    y,
+                    presence,
                     std::time::Instant::now(),
                     interval,
                 );
-                return;
-            }
-            Ok(Incoming::Select { n, page, ids }) => {
-                let mut room = room.lock().await;
-                presence::seen(&mut room, from, std::time::Instant::now());
-                if presence::claim(&mut room, from, n, &page, &ids) {
-                    presence::send_peers(&room);
-                }
                 return;
             }
             Err(_) => Err("bad-message"),
