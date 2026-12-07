@@ -18,14 +18,14 @@ Test levels: configuration → `cargo test -p board-server --test config`; serve
 
 ## 3. The daily version
 
-- [ ] 3.1 Write the failing test `A changed document gets one version per rhythm › A change after the rhythm keeps the state before it as a version` (the version row and its content read from the database in the test, decoded with `zstd` and `serde_json`). Run `cargo test -p board-server --test versions keeps_the_state_before_it`; expected failure: the count of versions of "a" is 0, not 1.
+- [ ] 3.1 Write the failing test `A changed document gets one version per rhythm › A change after the rhythm keeps the state before it as a version` (the version row and its content read from the database in the test, decoded with `zstd` and `serde_json`). Run `cargo test -p board-server --test versions keeps_the_state_before_it`; expected failure: the count of versions of "a" is 0, not 2. (The second version needs the rhythm, the first only an existing row: the minimum implementation must handle both.)
 - [ ] 3.2 Implement it: in `store.save`, in one transaction, the copy of the replaced row as a `daily` version when the newest version of the document is older than `version_interval_seconds` or missing (design D1); the store gets the interval from the configuration.
 - [ ] 3.3 Write the tests `A changed document gets one version per rhythm › Changes within the rhythm give one version`, `… › A document that does not change gets no version` and `… › A version is a compressed document without images`. Run `cargo test -p board-server --test versions one_version_per_rhythm`; they are expected to pass at once after 3.2 (they guard against a version per write, a version without change and a copy of images): commit them as guards and say so in the Red line. If one fails, its own Green follows.
 
 ## 4. The rate limit
 
 - [ ] 4.1 Write the failing test `The version routes are rate-limited per owner › Version requests beyond the rate are refused`. Run `cargo test -p board-server --test versions beyond_the_rate`; expected failure: the fourth answer is 200, not 429 `rate-limited`.
-- [ ] 4.2 Implement it: the per-account window of design D7 in `Hub`, checked by `list` after the owner check.
+- [ ] 4.2 Implement it: the per-account window of design D7 in `Hub`, checked by `list` after the owner check (the restore route uses the same check from 6.2).
 
 ## 5. The restore patch in `board-model`
 
@@ -37,6 +37,7 @@ Test levels: configuration → `cargo test -p board-server --test config`; serve
 
 - [ ] 6.1 Write the failing tests `An owner restores a version › A restore outside the owners is refused` and `… › A version of another board is not found` (versions made as in 3.1). Run `cargo test -p board-server --test versions an_owner_restores_a_version`; expected failure: `POST /board/a/versions/<id>/restore` answers 404 without a code (no route) instead of 403 `forbidden`, then 404 without the code `no-version`.
 - [ ] 6.2 Implement it: route `POST /board/{name}/versions/{id}/restore`, `versions::restore` with the checks of design D5 in order (owner with origin, rate limit, in-trash, version of this board), answering 501 to a checked request on a held version until 7.2.
+- [ ] 6.3 Write the test `The version routes are rate-limited per owner › A restore beyond the rate is refused`. Run `cargo test -p board-server --test versions a_restore_beyond_the_rate`; expected to pass at once (6.2 puts the rate check of 4.2 in the restore route, design D5): commit it as a guard and say so; if it fails, its own Green follows.
 
 ## 7. Restoring
 

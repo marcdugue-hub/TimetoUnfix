@@ -12,8 +12,8 @@ When the server writes an online document whose newest version, of any kind, is 
 
 #### Scenario: A change after the rhythm keeps the state before it as a version
 - **GIVEN** a server with `version_interval_seconds = 1` and `snapshot_seconds = 1`, and an owner on "a" who placed a Post-it "A" that was written
-- **WHEN** 2 seconds pass and the owner places a Post-it "B", and 2 more seconds pass
-- **THEN** the database holds one daily version of "a", whose document holds "A" and not "B"
+- **WHEN** the owner places a Post-it "B" 2 seconds later, then a Post-it "C" 2 seconds after that, and 2 more seconds pass
+- **THEN** the database holds two daily versions of "a": the older holds "A" only, the newer "A" and "B", and neither holds "C"
 
 #### Scenario: Changes within the rhythm give one version
 - **GIVEN** a server with `version_interval_seconds = 3600` and `snapshot_seconds = 1`, and an owner on "a" who placed a Post-it that was written
@@ -76,6 +76,11 @@ The server SHALL count the requests of an owner account to the version routes, l
 - **GIVEN** a server with `max_version_requests_per_minute = 3`, and an owner A with a board "a"
 - **WHEN** A asks the versions of "a" four times at once
 - **THEN** the first three answers are 200 and the fourth is 429 `rate-limited`
+
+#### Scenario: A restore beyond the rate is refused
+- **GIVEN** a server with `max_version_requests_per_minute = 3`, and an owner A with a board "a" holding one version
+- **WHEN** A asks the versions of "a" three times, then restores the version
+- **THEN** the restore is answered 429 `rate-limited` and the document and the versions of "a" are unchanged
 
 ### Requirement: An owner restores a version
 
