@@ -242,3 +242,55 @@ async fn an_owner_deletes_its_account_the_account_leaves_no_row() {
     assert_eq!(first["t"], "error", "{first}");
     assert_eq!(first["code"], "sign-in-required", "{first}");
 }
+
+/// The owner ids of the list of `board` with their rank, in the order of the ranks.
+fn ranks(config: &Config, board: &str) -> Vec<(i64, i64)> {
+    let path = std::path::Path::new(&config.data_dir).join("board-server.sqlite");
+    let conn = rusqlite::Connection::open(path).expect("the database");
+    let mut statement = conn
+        .prepare("SELECT owner_id, rank FROM document_owners WHERE document = ?1 ORDER BY rank")
+        .expect("a query");
+    statement
+        .query_map([board], |row| Ok((row.get(0)?, row.get(1)?)))
+        .expect("the ranks")
+        .collect::<Result<_, _>>()
+        .expect("the ranks")
+}
+
+/// The stored owner (`documents.owner`) of `board`.
+fn stored_owner(config: &Config, board: &str) -> String {
+    let path = std::path::Path::new(&config.data_dir).join("board-server.sqlite");
+    let conn = rusqlite::Connection::open(path).expect("the database");
+    conn.query_row(
+        "SELECT owner FROM documents WHERE name = ?1",
+        [board],
+        |row| row.get(0),
+    )
+    .expect("the stored owner")
+}
+
+/// An owner deletes its account › A co-owned board stays with the other owners
+#[tokio::test]
+async fn an_owner_deletes_its_account_a_co_owned_board_stays_with_the_other_owners() {
+    let (fake, config, addr) = server(&[A, B], "snapshot_seconds = 1").await;
+    let a = Owner::sign_in(addr, &fake, &config, A).await;
+    let b = Owner::sign_in(addr, &fake, &config, B).await;
+    let (id_a, id_b) = (account_id(&config, 0), account_id(&config, 1));
+    let (mut socket, _) = a.join("s").await;
+    assert_eq!(a.add_owner("s", B).await.status, 200);
+    apply(&mut socket, vec![put("P", 0.0)]).await;
+    wait_ms(2000).await;
+    assert_eq!(stored_owner(&config, "s"), id_a.to_string());
+    let answer = delete_account(&a).await;
+    assert_eq!(answer.status, 204);
+    assert_eq!(ranks(&config, "s"), vec![(id_b, 0)]);
+    assert_eq!(stored_owner(&config, "s"), id_b.to_string());
+    let (_b, welcome) = b.join("s").await;
+    assert_eq!(welcome["role"], "owner", "{welcome}");
+    let shapes: Vec<String> = document_of(&welcome).pages[0]
+        .shapes
+        .iter()
+        .map(|s| s.id.0.clone())
+        .collect();
+    assert_eq!(shapes, vec!["P".to_owned()]);
+}
