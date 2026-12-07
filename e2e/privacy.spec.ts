@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
-import { type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
+import { boardPage, type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
+import { onDocuments } from './helpers/documents'
 import { linkAddress, makeLink, nameField, OWNER, openLink, ownerOn } from './helpers/links'
 import { uniqueBoard } from './helpers/participants'
 
@@ -89,6 +90,45 @@ test.describe('The privacy page tells what the server keeps', () => {
 		await page.goto(linkAddress(server, board, 'guest', token))
 		await expect(nameField(page)).toBeVisible()
 		expect(await page.context().cookies()).toEqual([])
+		await page.context().close()
+		await owner.page.context().close()
+	})
+})
+
+/** Presses the link "Privacy" of `page`: the new tab it opens, once it shows the privacy page. */
+async function openPrivacyLink(page: Page, name = 'Privacy'): Promise<Page> {
+	const opened = page.context().waitForEvent('page')
+	await page.getByRole('link', { name, exact: true }).click()
+	const tab = await opened
+	await expect(tab.getByRole('heading', { level: 1, name })).toBeVisible()
+	expect(new URL(tab.url()).pathname).toBe('/privacy')
+	return tab
+}
+
+test.describe('The privacy page is reachable from the sign-in, documents and guest screens', () => {
+	test('The sign-in screen links to the privacy page', async ({ browser }) => {
+		const { page } = await openLink(browser, boardPage(server, 'a'))
+		await expect(page.getByTestId('sign-in-screen')).toBeVisible()
+		await openPrivacyLink(page)
+		await expect(page.getByTestId('sign-in-screen')).toBeVisible()
+		await page.context().close()
+	})
+
+	test('The documents page links to the privacy page', async ({ browser }) => {
+		const page = await onDocuments(browser, server, { email: OWNER, name: 'Ada' })
+		await openPrivacyLink(page)
+		await expect(page.getByTestId('documents-list')).toBeVisible()
+		await page.context().close()
+	})
+
+	test('The guest name screen links to the privacy page', async ({ browser }) => {
+		const board = uniqueBoard('privacy guest link')
+		const owner = await ownerOn(browser, server, board)
+		const token = await makeLink(owner.page, board, 'guest')
+		const { page } = await openLink(browser, linkAddress(server, board, 'guest', token))
+		await expect(nameField(page)).toBeVisible()
+		await openPrivacyLink(page)
+		await expect(nameField(page)).toBeVisible()
 		await page.context().close()
 		await owner.page.context().close()
 	})
