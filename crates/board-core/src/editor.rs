@@ -592,6 +592,9 @@ impl Editor {
             self.read_only = on;
             return self.take_delta();
         }
+        if let Input::SetHeld { .. } = input {
+            todo!()
+        }
         // While read-only (change `online-client`, design D4), every input but a remote change
         // and a page switch runs on a copy kept aside: when it changed the document, the document
         // and the history are given back, the restored shapes are redrawn and no patch is given.
@@ -893,6 +896,7 @@ impl Editor {
             Input::SetAuthorSeed { seed, .. } => self.set_author_seed(seed),
             Input::RemotePatch { patch, seq, .. } => self.remote_patch(&patch, seq),
             Input::SetReadOnly { .. } => {}
+            Input::SetHeld { .. } => todo!(),
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
         self.follow_gesture(remote);
