@@ -93,6 +93,6 @@ A test that passes the first time it runs is committed only with the justificati
 
 ## 13. Documentation
 
-- [ ] 13.1 Write the decision record `docs/decisions/0116-presence.md` (D1 to D10 of design.md, the choices of D10 for the owner to confirm, the traffic estimate of the risks) and its row in `docs/decisions/README.md`.
+- [x] 13.1 Write the decision record `docs/decisions/0116-presence.md` (D1 to D10 of design.md, the choices of D10 for the owner to confirm, the traffic estimate of the risks) and its row in `docs/decisions/README.md`.
 - [ ] 13.2 Check the local mode: `npx playwright test e2e/presence.spec.ts --project=chromium -g "A local document shows no list"` green and no WebSocket opened by a page without `?board=` (the live-sync scenario `The board stays local without an online address` still green).
-- [ ] 13.3 Update `AGENTS.md` (Layers: `src/app/presence/` views without network, the presence messages through `src/app/collab/client.ts`; `crates/board-server` relays presence without storing it) and `crates/board-server/board-server.example.toml` if 1.2 left a gap.
+- [x] 13.3 Update `AGENTS.md` (Layers: `src/app/presence/` views without network, the presence messages through `src/app/collab/client.ts`; `crates/board-server` relays presence without storing it) and `crates/board-server/board-server.example.toml` if 1.2 left a gap.
