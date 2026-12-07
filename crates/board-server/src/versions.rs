@@ -57,6 +57,40 @@ pub(crate) async fn restore(
         Ok(Ok(None)) => return no_version(),
         _ => return unavailable(),
     };
-    let _ = version;
-    not_yet()
+    let boards = hub.boards.lock().await;
+    let Some(shared) = boards.get(&name).map(Arc::clone) else {
+        return not_yet();
+    };
+    let mut room = shared.lock().await;
+    // The state before the restore is kept first, so that a failure loses nothing (design D5).
+    let store = Arc::clone(&hub.store);
+    let (key, before, seq) = (name.clone(), room.doc.clone(), room.seq);
+    let kept = tokio::task::spawn_blocking(move || {
+        store.add_version(&key, "before-restore", &before, seq)
+    })
+    .await;
+    if !matches!(kept, Ok(Ok(()))) {
+        return unavailable();
+    }
+    let target = restored(&room.doc, version);
+    let patch = board_model::patch::replacing(&room.doc, &target, room.seq);
+    let seq = room.accept(&patch);
+    room.broadcast("server", seq, &patch);
+    crate::changed(&hub, &name, &shared, &mut room);
+    drop(room);
+    crate::write(&hub, &name, &shared).await;
+    drop(boards);
+    crate::log::info("version-restored", json!({ "board": name, "version": id }));
+    answer(StatusCode::OK, json!({}))
+}
+
+/// The document of a version with the title and the properties of `current` (design D6).
+fn restored(
+    current: &board_model::Document,
+    mut version: board_model::Document,
+) -> board_model::Document {
+    version.meta = current.meta.clone();
+    version.description = current.description.clone();
+    version.language = current.language.clone();
+    version
 }

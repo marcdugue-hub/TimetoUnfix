@@ -834,6 +834,27 @@ impl Store {
         let text = zstd::decode_all(content.as_slice())?;
         Ok(Some(serde_json::from_slice(&text).map_err(failed)?))
     }
+
+    /// Stores `doc` at `seq` as a version of `document` of kind `kind`, taken now (design D5).
+    pub(crate) fn add_version(
+        &self,
+        document: &str,
+        kind: &str,
+        doc: &Document,
+        seq: u64,
+    ) -> std::io::Result<()> {
+        let json = serde_json::to_vec(doc).map_err(failed)?;
+        let content = zstd::encode_all(json.as_slice(), 3)?;
+        let now = now_millis();
+        let conn = self.conn.lock().map_err(failed)?;
+        conn.execute(
+            "INSERT INTO versions (document, kind, time, taken, seq, content)
+             VALUES (?1, ?2, ?3, ?3, ?4, ?5)",
+            params![document, kind, now, seq as i64, content],
+        )
+        .map_err(failed)?;
+        Ok(())
+    }
 }
 
 /// A board of the documents page (change `documents-page`, design D2).
