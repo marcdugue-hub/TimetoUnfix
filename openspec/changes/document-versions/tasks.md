@@ -95,12 +95,12 @@ Test levels: configuration → `cargo test -p board-server --test config`; serve
 - [x] 14.1 Stub: `src/app/collab/versions.ts` with `readVersions(name)` and `restoreVersion(name, id)` whose bodies `throw new Error('not implemented')`, in its own commit with a `Stub:` line.
 - [x] 14.2 Write the failing Vitest tests in `src/app/collab/versions.test.ts`: `readVersions` gets `/board/<name>/versions` with `X-CSRF-Token` and `credentials: 'same-origin'` and returns the versions or the refusal code; `restoreVersion` posts `/board/<name>/versions/<id>/restore` and returns `null` or the code (`rate-limited`, `no-version`, `disk-low`, `too-many-shapes`, `forbidden`). Run `npx vitest run src/app/collab/versions.test.ts`; expected failure: the thrown `not implemented`.
 - [x] 14.3 Implement them (design D9).
-- [ ] 14.4 Write the layering rule in `src/layering.test.ts`: only `src/app/collab/versions.ts` names `/versions`. Run `npx vitest run src/layering.test.ts`; it passes at once (only that module names it): commit it as a guard and say so.
+- [x] 14.4 Write the layering rule in `src/layering.test.ts`: only `src/app/collab/versions.ts` names `/versions`. Run `npx vitest run src/layering.test.ts`; it passes at once (only that module names it): commit it as a guard and say so.
 
 ## 15. Dictionaries
 
-- [ ] 15.1 Write the failing Vitest test `Versions are named in both languages › The version words are in both dictionaries` (the keys `versions.button`, `versions.title`, `versions.empty`, `versions.beforeRestore`, `versions.restore`, `versions.confirm`, `versions.restored`, `versions.restoreFailed`, `versions.readFailed`, `versions.rateLimited`, `versions.close` present and non-empty in `en` and `fr`). Run `npx vitest run src/i18n`; expected failure: the assertion naming the first missing key.
-- [ ] 15.2 Implement it: the keys in `src/i18n/en.ts` and `fr.ts` (texts of the spec `i18n` and design D9).
+- [x] 15.1 Write the failing Vitest test `Versions are named in both languages › The version words are in both dictionaries` (the keys `versions.button`, `versions.title`, `versions.empty`, `versions.beforeRestore`, `versions.restore`, `versions.confirm`, `versions.restored`, `versions.restoreFailed`, `versions.readFailed`, `versions.rateLimited`, `versions.close` present and non-empty in `en` and `fr`). Run `npx vitest run src/i18n`; expected failure: the assertion naming the first missing key.
+- [x] 15.2 Implement it: the keys in `src/i18n/en.ts` and `fr.ts` (texts of the spec `i18n` and design D9).
 
 ## 16. The Versions dialog
 
