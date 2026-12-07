@@ -258,9 +258,26 @@ impl Room {
         }
     }
 
+    /// Closes every participant of a board removed with its owner's account (change
+    /// `account-deletion-privacy`, design D4): a participant of a link gets `link-invalid`, the
+    /// account `sign-in-required`.
+    pub(crate) fn close_removed(&mut self) {
+        self.leader = None;
+        self.presenting = None;
+        for p in std::mem::take(&mut self.participants).into_values() {
+            let code = if p.link.is_some() {
+                "link-invalid"
+            } else {
+                "sign-in-required"
+            };
+            let _ = p.queue.try_send(protocol::error_text(code));
+        }
+    }
+
     /// Closes every participant of the signed-in owner `owner` (change `co-owners`, design D2):
-    /// the error `not-owner`, then its queue closes, its task ends and its upload key goes.
-    pub(crate) fn close_owner(&mut self, owner: i64) {
+    /// the error `code` (`not-owner` for a removal from the list, `sign-in-required` for an
+    /// account deletion), then its queue closes, its task ends and its upload key goes.
+    pub(crate) fn close_owner(&mut self, owner: i64, code: &str) {
         let gone: Vec<String> = self
             .participants
             .iter()
@@ -269,7 +286,7 @@ impl Room {
             .collect();
         for id in &gone {
             if let Some(p) = self.participants.remove(id) {
-                let _ = p.queue.try_send(protocol::error_text("not-owner"));
+                let _ = p.queue.try_send(protocol::error_text(code));
             }
             crate::facilitation::leave(self, id);
         }

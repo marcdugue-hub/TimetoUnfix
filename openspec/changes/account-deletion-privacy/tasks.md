@@ -41,8 +41,8 @@ Test levels: configuration → `cargo test -p board-server --test config`; facts
 
 ## 7. Connections
 
-- [ ] 7.1 Write the failing test `An owner deletes its account › The connections of the account are closed`. Run `cargo test -p board-server --test account connections`; expected failure: A's connection to "s" receives `not-owner` (6.2), not `sign-in-required`, and the guest of "a" no `link-invalid` within the wait (assertions on the received frames).
-- [ ] 7.2 Implement it: `Room::close_owner(owner, code)` (`not-owner` kept for `owners::remove`), and for a removed board every participant closed, links with `link-invalid` and the account with `sign-in-required` (design D4).
+- [x] 7.1 Write the failing test `An owner deletes its account › The connections of the account are closed`. Run `cargo test -p board-server --test account connections`; expected failure: A's connection to "s" receives `not-owner` (6.2), not `sign-in-required`, and the guest of "a" no `link-invalid` within the wait (assertions on the received frames).
+- [x] 7.2 Implement it: `Room::close_owner(owner, code)` (`not-owner` kept for `owners::remove`), and for a removed board every participant closed, links with `link-invalid` and the account with `sign-in-required` (design D4).
 
 ## 8. Images and finality
 

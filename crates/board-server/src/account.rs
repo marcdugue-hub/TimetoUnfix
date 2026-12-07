@@ -50,7 +50,7 @@ pub(crate) async fn delete(State(hub): State<Arc<Hub>>, headers: HeaderMap) -> R
             // Never written back: neither a scheduled snapshot nor the idle unload writes it.
             room.removed = true;
             room.dirty = false;
-            room.close_all();
+            room.close_removed();
         }
         let store = Arc::clone(&hub.store);
         let key = name.clone();
@@ -76,7 +76,7 @@ pub(crate) async fn delete(State(hub): State<Arc<Hub>>, headers: HeaderMap) -> R
     // The account's connections to the boards it shared close; the others stay.
     for name in &owned.shared {
         if let Some(room) = boards.get(name) {
-            room.lock().await.close_owner(owner);
+            room.lock().await.close_owner(owner, "sign-in-required");
         }
     }
     drop(boards);

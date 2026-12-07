@@ -125,7 +125,7 @@ pub(crate) async fn remove(
     {
         let boards = hub.boards.lock().await;
         if let Some(room) = boards.get(&name) {
-            room.lock().await.close_owner(id);
+            room.lock().await.close_owner(id, "not-owner");
         }
     }
     crate::log::info("owner-removed", json!({ "board": name }));
