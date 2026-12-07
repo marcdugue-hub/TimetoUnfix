@@ -164,3 +164,60 @@ async fn a_selected_element_is_held_by_its_selector_the_server_refuses_a_change_
     assert_eq!(frames_of(&mut first, "patch").await, Vec::<Value>::new());
     assert_eq!(frames_of(&mut second, "patch").await, Vec::<Value>::new());
 }
+
+/// Pointer positions are throttled and never stored › Presence is never stored
+#[tokio::test]
+async fn pointer_positions_are_throttled_and_never_stored_presence_is_never_stored() {
+    let fake = board_oidc_fake::start().await.expect("the fake provider");
+    let text = common::auth::signed_in_text(&fake, &["a@example.test"], "snapshot_seconds = 1");
+    let config = Config::parse(&text).expect("a configuration");
+    let mut server = common::process::Process::start(&text);
+    let owner = Owner::sign_in(server.addr, &fake, &config, "a@example.test").await;
+    let (mut socket, _) = owner.join("a").await;
+    for (i, id) in ["s1", "s2", "s3"].iter().enumerate() {
+        apply(&mut socket, vec![put(id, i as f64 * 200.0)]).await;
+    }
+    let token = owner.token("a", "guest", &["page-0"]).await;
+    let mut guest = join_as(
+        server.addr,
+        "a",
+        &format!("link={token}&name=Zebulon%20Quartz"),
+        None,
+        None,
+    )
+    .await;
+    let welcome = next_of(&mut guest, "welcome").await;
+    assert_eq!(welcome["seq"], 3, "{welcome}");
+    let before = document_of(&welcome);
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    let snapshots = server.events("snapshot").len();
+    for n in 1..=20u64 {
+        send_cursor(&mut guest, Some("page-0"), 4242.5, 4242.5).await;
+        let ids: &[&str] = if n % 2 == 0 { &["s1"] } else { &[] };
+        send_select(&mut guest, n, "page-0", ids).await;
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    let (_second, second_welcome) = owner.join("a").await;
+    assert_eq!(second_welcome["seq"], 3, "{second_welcome}");
+    assert_eq!(document_of(&second_welcome), before);
+    assert_eq!(
+        server.events("snapshot").len(),
+        snapshots,
+        "a snapshot after presence"
+    );
+    drop(guest);
+    server.stop();
+    for (path, bytes) in common::auth::data_files(&config) {
+        assert!(
+            !common::auth::holds(&bytes, "Zebulon Quartz"),
+            "{path} holds the name"
+        );
+    }
+    for line in server.lines() {
+        assert!(
+            !line.contains("Zebulon") && !line.contains("4242"),
+            "a log line holds a name or a position: {line}"
+        );
+    }
+}
