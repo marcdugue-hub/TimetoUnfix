@@ -427,3 +427,24 @@ async fn an_owner_restores_a_version_a_restore_reaches_every_participant_as_one_
     assert_eq!(versions[1].kind, "before-restore");
     assert_eq!(shape_ids(&versions[1].doc()), ids(&["A", "B"]));
 }
+
+/// An owner restores a version › A board nobody has open is restored in storage
+#[tokio::test]
+async fn an_owner_restores_a_version_a_board_nobody_has_open_is_restored_in_storage() {
+    let (_fake, config, a) =
+        signed_in_with(&[A], &format!("{QUICK}\nidle_unload_seconds = 1")).await;
+    let socket = with_version(&a, "a", &["A"], &["B"]).await;
+    drop(socket);
+    wait_ms(2500).await;
+    let versions = rows(&config, "a");
+    assert_eq!(versions.len(), 1, "{versions:?}");
+    let answer = restore(&a, "a", versions[0].id).await;
+    assert_eq!(
+        answer.status,
+        200,
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
+    let (_socket, welcome) = a.join("a").await;
+    assert_eq!(shape_ids(&document_of(&welcome)), ids(&["A"]));
+}
