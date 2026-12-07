@@ -42,7 +42,7 @@ Test levels: configuration → `cargo test -p board-server --test config`; serve
 - [x] 6.2 Implement it (loaded room only; a board not loaded still answers 501): the `before-restore` version, the target with the current title and properties, `replacing`, `accept`, `broadcast("server", …)`, `changed`, `write` at once, log `version-restored` (design D5).
 - [x] 6.3 Write the failing test `An owner restores a version › A board nobody has open is restored in storage`. Run `cargo test -p board-server --test versions restored_in_storage`; expected failure: 501 instead of 200.
 - [x] 6.4 Implement it: the stored path of design D5 (`spawn_blocking`, the before-restore version, `seq + 1`, `save`).
-- [ ] 6.5 Write the test `A restore is not an undo step › The before-restore version gives back the state before the restore`. Run `cargo test -p board-server --test versions gives_back_the_state`; expected to pass at once after 6.2 (guard: it proves the way back of design D10, which the AGENTS.md undo rule requires stated and tested): commit it as a guard and say so; if it fails, its own Green follows.
+- [x] 6.5 Write the test `A restore is not an undo step › The before-restore version gives back the state before the restore`. Run `cargo test -p board-server --test versions gives_back_the_state`; expected to pass at once after 6.2 (guard: it proves the way back of design D10, which the AGENTS.md undo rule requires stated and tested): commit it as a guard and say so; if it fails, its own Green follows.
 
 ## 7. The list
 
