@@ -181,6 +181,17 @@ impl Store {
             )
             .map_err(failed)?;
         }
+        // Schema version 7 (change `account-deletion-privacy`, design D3): the names of the boards
+        // removed for good, so that a write taken before a removal never stores them again.
+        if version < 7 {
+            conn.execute_batch(
+                "BEGIN;
+                 CREATE TABLE IF NOT EXISTS removed_boards (name TEXT PRIMARY KEY);
+                 PRAGMA user_version=7;
+                 COMMIT;",
+            )
+            .map_err(failed)?;
+        }
         let salt: Vec<u8> = conn
             .query_row(
                 "SELECT value FROM meta WHERE key = 'email_salt'",
@@ -754,6 +765,11 @@ impl Store {
         let title = stored.doc.meta.title.clone().unwrap_or_default();
         let mut conn = self.conn.lock().map_err(failed)?;
         let conn = conn.transaction().map_err(failed)?;
+        // A board removed for good is never stored again by a write taken before its removal
+        // (change `account-deletion-privacy`, design D3).
+        if removed(&conn, name)? {
+            return Ok(());
+        }
         // The state it replaces becomes a daily version (change `document-versions`, design D1):
         // the stored zstd frame copied as is, never decoded.
         let replaced: Option<(i64, Vec<u8>, i64)> = conn
@@ -1345,6 +1361,11 @@ impl Store {
         if trashed == 0 {
             return Ok(());
         }
+        tx.execute(
+            "INSERT OR IGNORE INTO removed_boards (name) VALUES (?1)",
+            params![document],
+        )
+        .map_err(failed)?;
         for table in [
             "DELETE FROM document_owners WHERE document = ?1",
             "DELETE FROM links WHERE document = ?1",
@@ -1652,6 +1673,16 @@ pub(crate) fn named_assets(doc: &Document) -> BTreeSet<String> {
         .chain(doc.pages.iter().flat_map(|p| p.shapes.iter()))
         .filter_map(|s| s.asset.clone())
         .collect()
+}
+
+/// True when board `name` was removed for good (change `account-deletion-privacy`, design D3).
+fn removed(conn: &rusqlite::Connection, name: &str) -> std::io::Result<bool> {
+    conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM removed_boards WHERE name = ?1)",
+        params![name],
+        |row| row.get(0),
+    )
+    .map_err(failed)
 }
 
 #[cfg(test)]
