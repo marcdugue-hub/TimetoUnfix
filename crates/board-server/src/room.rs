@@ -169,6 +169,14 @@ impl Room {
                 Role::Guest(shared) | Role::Reader(shared) => *shared = Some(pages.to_vec()),
                 Role::Owner => continue,
             }
+            // Its holds on a page it no longer sees are released (change `presence`, design D4).
+            if p.page
+                .as_deref()
+                .is_some_and(|page| !pages.iter().any(|s| s == page))
+            {
+                p.held.clear();
+                p.page = None;
+            }
             ids.push(id.clone());
         }
         self.close_unshared();
