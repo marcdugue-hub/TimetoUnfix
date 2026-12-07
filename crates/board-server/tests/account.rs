@@ -113,3 +113,82 @@ async fn an_owner_deletes_its_account_a_deletion_without_the_token_or_from_anoth
     assert_eq!(rows(&config, "documents", "name", "a"), 1);
     assert_eq!(rows(&config, "document_owners", "document", "a"), 1);
 }
+
+/// Waits `ms` milliseconds.
+async fn wait_ms(ms: u64) {
+    tokio::time::sleep(std::time::Duration::from_millis(ms)).await;
+}
+
+/// The rows naming the board `board` in the documents, the owner lists, the links and the
+/// versions.
+fn board_rows(config: &Config, board: &str) -> Vec<(&'static str, i64)> {
+    [
+        ("documents", "name"),
+        ("document_owners", "document"),
+        ("links", "document"),
+        ("versions", "document"),
+    ]
+    .into_iter()
+    .map(|(table, column)| (table, rows(config, table, column, board)))
+    .collect()
+}
+
+/// An owner deletes its account › A board owned alone is removed with its versions and links
+#[tokio::test]
+async fn an_owner_deletes_its_account_a_board_owned_alone_is_removed_with_its_versions_and_links() {
+    let (fake, config, addr) =
+        server(&[A], "snapshot_seconds = 1\nversion_interval_seconds = 1").await;
+    let a = Owner::sign_in(addr, &fake, &config, A).await;
+    let (mut socket, _) = a.join("a").await;
+    apply(&mut socket, vec![put("A", 0.0)]).await;
+    wait_ms(1500).await;
+    apply(&mut socket, vec![put("B", 200.0)]).await;
+    wait_ms(2000).await;
+    a.token("a", "guest", &["page-0"]).await;
+    assert!(
+        rows(&config, "versions", "document", "a") >= 1,
+        "a has a version"
+    );
+    assert_eq!(rows(&config, "links", "document", "a"), 1, "a has a link");
+    let (t, _) = a.join("t").await;
+    drop(t);
+    let trashed = http(
+        addr,
+        "DELETE",
+        "/board/t",
+        &[
+            ("Cookie", a.cookie.as_str()),
+            ("X-CSRF-Token", a.csrf.as_str()),
+            ("Origin", a.origin.as_str()),
+        ],
+        b"",
+    )
+    .await;
+    assert_eq!(trashed.status, 204, "t goes to the trash");
+    apply(&mut socket, vec![put("C", 400.0)]).await;
+    let answer = delete_account(&a).await;
+    assert_eq!(
+        answer.status,
+        204,
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
+    let cleared = answer.header("set-cookie").unwrap_or_default();
+    assert!(
+        cleared.starts_with("__Host-ttufx_session=;") && cleared.contains("Max-Age=0"),
+        "{cleared}"
+    );
+    wait_ms(3000).await;
+    for board in ["a", "t"] {
+        assert_eq!(
+            board_rows(&config, board),
+            vec![
+                ("documents", 0),
+                ("document_owners", 0),
+                ("links", 0),
+                ("versions", 0)
+            ],
+            "{board}"
+        );
+    }
+}
