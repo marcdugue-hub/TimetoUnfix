@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Key } from '../../i18n'
 import type { Refused } from '../collab/documents'
 import type { VersionEntry } from '../collab/versions'
@@ -6,6 +6,8 @@ import type { VersionEntry } from '../collab/versions'
 /** The calls of the Versions dialog of one board, bound to the session and the board. */
 export interface VersionsCalls {
 	read: () => Promise<{ versions: VersionEntry[] } | Refused>
+	/** Restores version `id`: `null` once done, or the code of the refusal. */
+	restore: (id: number) => Promise<string | null>
 }
 
 interface Props extends VersionsCalls {
@@ -20,7 +22,7 @@ interface Props extends VersionsCalls {
  * the versions of the board, newest first. A native `<dialog>` opened with `showModal()`; its
  * calls are props, so that it makes no network call.
  */
-export function VersionsDialog({ title, t, read, onClose }: Props) {
+export function VersionsDialog({ title, t, read, restore, onClose }: Props) {
 	const dialog = useRef<HTMLDialogElement>(null)
 	const [versions, setVersions] = useState<VersionEntry[] | null>(null)
 	const [message, setMessage] = useState<Key | null>(null)
@@ -38,10 +40,11 @@ export function VersionsDialog({ title, t, read, onClose }: Props) {
 		return () => element.removeEventListener('close', closed)
 	}, [onClose])
 
-	useEffect(() => {
-		let alive = true
-		void read().then((answer) => {
-			if (!alive) return
+	/** Reads the versions again; `alive` tells whether the dialog still wants the answer. */
+	const load = useCallback(
+		async (alive: () => boolean = () => true) => {
+			const answer = await read()
+			if (!alive()) return
 			if ('refused' in answer) {
 				setMessage(
 					answer.refused === 'rate-limited' ? 'versions.rateLimited' : 'versions.readFailed',
@@ -49,11 +52,29 @@ export function VersionsDialog({ title, t, read, onClose }: Props) {
 			} else {
 				setVersions(answer.versions)
 			}
-		})
+		},
+		[read],
+	)
+
+	useEffect(() => {
+		let alive = true
+		void load(() => alive)
 		return () => {
 			alive = false
 		}
-	}, [read])
+	}, [load])
+
+	/** Restore, confirmed: the version becomes the board's document for everyone (design D9). */
+	const restoreVersion = async (id: number) => {
+		if (!window.confirm(t('versions.confirm'))) return
+		const refused = await restore(id)
+		if (refused !== null) {
+			setMessage(refused === 'rate-limited' ? 'versions.rateLimited' : 'versions.restoreFailed')
+			return
+		}
+		setMessage('versions.restored')
+		await load()
+	}
 
 	// The date and time of each version, in the browser's language (design D9).
 	const when = new Intl.DateTimeFormat(navigator.language, {
@@ -86,7 +107,12 @@ export function VersionsDialog({ title, t, read, onClose }: Props) {
 						{versions.map((version) => (
 							<li key={version.id} className="versions-row">
 								<span className="versions-date">{when.format(new Date(version.time))}</span>
-								<button type="button">{t('versions.restore')}</button>
+								{version.kind === 'before-restore' && (
+									<span className="versions-kind">{t('versions.beforeRestore')}</span>
+								)}
+								<button type="button" onClick={() => void restoreVersion(version.id)}>
+									{t('versions.restore')}
+								</button>
 							</li>
 						))}
 					</ul>
