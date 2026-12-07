@@ -6,11 +6,12 @@ An online board is edited live by a whole workshop (decisions 0101, 0107): one b
 
 ## What Changes
 
-- The server keeps **at most one version per document per day** (rhythm `version_interval_seconds` of its configuration, default 86 400 s): when it writes a document whose newest daily version is older than the rhythm (or which has none), it first stores the state it is about to replace as a version. A document that does not change gets no version. A version is the document only, compressed with zstd like the stored document; images are not copied (they are stored once, by hash, and stay kept while a version names them).
-- Versions are **kept 7 days** (`version_retention_seconds`, default 604 800 s), removed by the existing collection pass, and at most `max_versions_per_document` (default 20) per document, the oldest removed first.
+- The server keeps **at most one version per document per day** (rhythm `version_interval_seconds` of its configuration, default 86 400 s): when it writes a document whose newest version was taken longer ago than the rhythm (or which has none), it first stores the state it is about to replace as a version, dated with the time that state was written; rhythm and retention count from when the version was taken. A document that does not change gets no version. A version is the document only, compressed with zstd like the stored document; images are not copied (they are stored once, by hash, and stay kept while a version names them).
+- Versions are **kept 7 days** (`version_retention_seconds`, default 604 800 s), removed by the existing collection pass, and at most `max_versions_per_document` (default 20) per document, the oldest `before-restore` versions removed first, so repeated restores never push out the daily ones (with the defaults a document holds at most 8 daily versions).
 - An owner sees the **list of versions** of a board (date and time, newest first, a version made by a restore marked "Before restore") from a new **Versions** button of each board on the documents page, and can **restore** one: the restored state becomes the current document for everyone connected, sent as one patch of the server, and the state before the restore becomes a version too. The title of the board is kept.
 - **Guests and readers never see versions**: both routes need an owner session (decision 0111), its CSRF token and the server's origin; link tokens are refused. Both routes are rate-limited per owner account (`max_version_requests_per_minute`, default 30, answered 429 `rate-limited`), and a restore is refused below the minimum free disk (507 `disk-low`).
-- A board deleted for good loses its versions; a duplicated or imported board starts without versions.
+- A restore is not an undo step (it is made by the server from the documents page, outside every board history); the way back is restoring the "Before restore" version.
+- A board deleted for good (by its owner or purged from the trash) loses its versions; a duplicated or imported board starts without versions.
 
 ## Capabilities
 

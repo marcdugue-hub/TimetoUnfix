@@ -8,7 +8,7 @@ Daily versions of an online document, kept a few days within the server's disk b
 
 ### Requirement: A changed document gets one version per rhythm
 
-When the server writes an online document whose newest version, of any kind, is older than `version_interval_seconds` of its configuration (default 86 400), or which has none, it SHALL first store the state it replaces as a daily version, dated with the time that state was written. A document that is not written gets no version. A version SHALL hold the document only, compressed with zstd; images SHALL NOT be copied.
+When the server writes an online document whose newest version, of any kind, was taken more than `version_interval_seconds` of its configuration ago (default 86 400), or which has none, it SHALL first store the state it replaces as a daily version, dated with the time that state was written. The rhythm and the retention SHALL count from the moment a version was taken, not from its date. A document that is not written gets no version. A version SHALL hold the document only, compressed with zstd; images SHALL NOT be copied.
 
 #### Scenario: A change after the rhythm keeps the state before it as a version
 - **GIVEN** a server with `version_interval_seconds = 1` and `snapshot_seconds = 1`, and an owner on "a" who placed a Post-it "A" that was written
@@ -25,6 +25,11 @@ When the server writes an online document whose newest version, of any kind, is 
 - **WHEN** an owner joins "a", sends no patch, and leaves, and the room is unloaded
 - **THEN** the database holds no version of "a"
 
+#### Scenario: A version of an old state counts from when it was taken
+- **GIVEN** a server with `version_interval_seconds = 2`, `version_retention_seconds = 3`, `media_gc_seconds = 1` and `snapshot_seconds = 1`, and an owner on "a" who placed a Post-it "A" that was written
+- **WHEN** 4 seconds pass, the owner places a Post-it "B", written, then at once a Post-it "C", written, and 1 more second passes
+- **THEN** the database holds exactly one version of "a", holding "A" only, dated at least 4 seconds before it was taken
+
 #### Scenario: A version is a compressed document without images
 - **GIVEN** a server with `version_interval_seconds = 1` and `snapshot_seconds = 1`, and an owner on "a" who uploaded a PNG and placed an image of it, written
 - **WHEN** 2 seconds pass and the owner places a Post-it, written
@@ -32,7 +37,7 @@ When the server writes an online document whose newest version, of any kind, is 
 
 ### Requirement: Versions are kept for the retention delay and within a count
 
-The server SHALL remove a version older than `version_retention_seconds` of its configuration (default 604 800) at its collection pass of unused images, and SHALL keep at most `max_versions_per_document` versions of a document (default 20), removing the oldest when a new one is stored. A board deleted for good SHALL lose its versions; a duplicated or imported board SHALL start without versions.
+The server SHALL remove a version older than `version_retention_seconds` of its configuration (default 604 800) at its collection pass of unused images, and SHALL keep at most `max_versions_per_document` versions of a document (default 20): when a new one is stored beyond the count, it SHALL remove the oldest `before-restore` versions first, and the oldest daily versions only when no `before-restore` version is left to remove. A board deleted for good, by its owner or purged from the trash, SHALL lose its versions; a duplicated or imported board SHALL start without versions.
 
 #### Scenario: A version older than the retention is removed
 - **GIVEN** a server with `version_retention_seconds = 1` and `media_gc_seconds = 1`, and a board "a" holding one version
@@ -42,7 +47,7 @@ The server SHALL remove a version older than `version_retention_seconds` of its 
 #### Scenario: A document keeps at most the configured number of versions
 - **GIVEN** a server with `max_versions_per_document = 2`, and a board "a" holding one daily version
 - **WHEN** its owner restores a version three times, each time the newest one
-- **THEN** the database holds two versions of "a", the two most recent
+- **THEN** the database holds two versions of "a": its daily version and the newest `before-restore` version
 
 #### Scenario: A board deleted for good loses its versions
 - **GIVEN** an owner A with a board "a" holding one version, in the trash
@@ -91,15 +96,20 @@ The server SHALL answer `POST /board/<name>/versions/<id>/restore` only to an ow
 - **WHEN** A restores the version through the server
 - **THEN** A and G each receive exactly one patch, after which the document holds "A" on one page and no "B", the title of "a" is unchanged, and the versions of "a" hold a new `before-restore` version whose document holds "B"
 
+#### Scenario: The restore patch turns the current document into the version
+- **GIVEN** a current document and the document of a version that share, add and remove pages, shapes, groups, a locked shape, slides, document colours and settings, and differ in their properties
+- **WHEN** the restore patch from the current document to the version's is applied to the current document
+- **THEN** the result equals the version's document with the properties of the current one, and the patch has no author
+
 #### Scenario: A board nobody has open is restored in storage
 - **GIVEN** an owner A, a stored board "a" holding a daily version with one Post-it and a current document with two
 - **WHEN** A restores the version, then joins "a"
 - **THEN** the answer is 200 and the welcome holds one Post-it
 
 #### Scenario: A restore outside the owners is refused
-- **GIVEN** owners A and C signed in, a board "a" of A with a guest link and one version
-- **WHEN** the version is restored without a session, with the guest token, with A's session and without its token, with A's session, its token and the header `Origin: http://evil.example`, and by C with its session, token and origin
-- **THEN** the five answers are 403 `forbidden` and the document of "a" is unchanged
+- **GIVEN** owners A and C signed in, a board "a" of A with a guest link, a reader link and one version
+- **WHEN** the version is restored without a session, with the guest token, with the reader token, with A's session and without its token, with A's session, its token and the header `Origin: http://evil.example`, and by C with its session, token and origin
+- **THEN** the six answers are 403 `forbidden` and the document and the versions of "a" are unchanged
 
 #### Scenario: A version of another board is not found
 - **GIVEN** an owner A with boards "a" and "b", "b" holding a version
@@ -142,9 +152,14 @@ Each board under "My boards" and "Shared with me" SHALL have a Versions button t
 
 ### Requirement: A restore is not an undo step
 
-A restore SHALL NOT be an undo step of any board: the patch it sends is a remote change, outside the history of every participant, its owner included. Restoring the `before-restore` version is the way back.
+A restore SHALL NOT be an undo step of any board: it is made by the server from the documents page, and the patch it sends has no author, so it is a remote change outside the history of every participant, its owner included (design D10 gives the reasons). Restoring the `before-restore` version SHALL be the way back: it gives back the state before the restore, and stores in turn the restored state as a new `before-restore` version.
 
-#### Scenario: Undo after a restore undoes the gesture before
-- **GIVEN** a signed-in owner A on its board "Plan" in one tab, who placed a Post-it "C" after the newest version, and the documents page in another tab
+#### Scenario: The before-restore version gives back the state before the restore
+- **GIVEN** an owner A on "a", a daily version of "a" holding one Post-it "A", and the current document holding "A" and "B"
+- **WHEN** A restores the daily version, then restores the `before-restore` version it made
+- **THEN** the document holds "A" and "B" again, and the versions of "a" hold two `before-restore` versions, the newer holding "A" only
+
+#### Scenario: Undo after a restore leaves the restored state
+- **GIVEN** a signed-in owner A, a board "Plan" holding a daily version with one Post-it "A", open by A in one tab whose history holds only A's gesture of placing a Post-it "C", and the documents page in another tab
 - **WHEN** A restores that version from the documents page, then presses Cmd/Ctrl+Z on the board, then Cmd/Ctrl+Shift+Z
-- **THEN** the board shows the restored state after the restore, the undo and the redo change nothing of it, and "C" does not come back
+- **THEN** the board shows "A" only after the restore, after the undo and after the redo, and "C" does not come back
