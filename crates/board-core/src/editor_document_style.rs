@@ -30,7 +30,7 @@ impl Editor {
         if let Some(sizes) = text_sizes {
             ops.extend(self.text_sizes_ops(sizes, heights));
         }
-        self.history.record(Entry { ops });
+        self.record_unless_held(Entry { ops });
     }
 
     /// The body of the text sizes of an Apply with no entry (shared with the command language,

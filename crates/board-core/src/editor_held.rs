@@ -36,6 +36,20 @@ impl Editor {
         self.selection.retain(|id| !held.contains(id));
     }
 
+    /// Records a step that skips the guard of the lock (an Apply of the Properties dialog), through
+    /// the guard of the holds alone: a step that touches a held element is taken back whole and
+    /// records nothing.
+    pub(super) fn record_unless_held(&mut self, entry: Entry) {
+        if touches(&entry, &self.held_by_others) {
+            for id in entry.revert(&mut self.doc) {
+                self.dirty.insert(id);
+            }
+            self.order_dirty = true;
+            return;
+        }
+        self.history.record(entry);
+    }
+
     pub(super) fn is_held(&self, id: &ShapeId) -> bool {
         self.held_by_others.contains(id)
     }
