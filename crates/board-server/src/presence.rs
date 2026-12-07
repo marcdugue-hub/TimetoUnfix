@@ -123,12 +123,15 @@ pub(crate) fn claim(
     ids: &[String],
     cap: usize,
 ) -> bool {
-    // A reader holds nothing; a page outside the document or the sender's view is dropped.
+    // A reader holds nothing; a page outside the document or the pages of the sender's link is
+    // dropped: a page lent for a presentation grants no hold (change `facilitation`, design D2).
     let Some(sender) = room.participants.get(from) else {
         return false;
     };
     if matches!(sender.role, Role::Reader(_))
-        || !sender.sees(page)
+        || !sender
+            .shared()
+            .is_none_or(|shared| shared.iter().any(|p| p == page))
         || n <= sender.select_n
         || ids.len() > cap
     {
