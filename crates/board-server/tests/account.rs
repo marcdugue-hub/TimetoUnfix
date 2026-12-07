@@ -423,3 +423,43 @@ async fn an_owner_deletes_its_account_the_connections_of_the_account_are_closed(
     );
     assert!(apply(&mut b_on_s, vec![put("P", 0.0)]).await > 0);
 }
+
+/// Uploads `bytes` to `board` with the upload key of `welcome` and places an image of it: its id.
+async fn placed_image(
+    addr: std::net::SocketAddr,
+    socket: &mut Socket,
+    welcome: &Value,
+    board: &str,
+    shape: &str,
+    bytes: &[u8],
+) -> String {
+    let answer = upload(addr, board, Some(&key_of(welcome)), bytes).await;
+    assert!(matches!(answer.status, 200 | 201), "{}", answer.status);
+    let id = answer.json()["id"].as_str().expect("an id").to_owned();
+    apply(socket, vec![put_on(&first_page(), image(shape, 0.0, &id))]).await;
+    id
+}
+
+/// An owner deletes its account › The images of the removed boards are collected
+#[tokio::test]
+async fn an_owner_deletes_its_account_the_images_of_the_removed_boards_are_collected() {
+    let (fake, config, addr) = server(
+        &[A, B],
+        "snapshot_seconds = 1\nmedia_gc_seconds = 1\nmedia_grace_seconds = 1",
+    )
+    .await;
+    let a = Owner::sign_in(addr, &fake, &config, A).await;
+    let b = Owner::sign_in(addr, &fake, &config, B).await;
+    let (mut on_a, welcome_a) = a.join("a").await;
+    let (mut on_b, welcome_b) = b.join("b").await;
+    let x = placed_image(addr, &mut on_a, &welcome_a, "a", "x", &png(&[1, 1, 1])).await;
+    let y = placed_image(addr, &mut on_a, &welcome_a, "a", "y", &png(&[2, 2, 2])).await;
+    let y_on_b = placed_image(addr, &mut on_b, &welcome_b, "b", "y", &png(&[2, 2, 2])).await;
+    assert_eq!(y, y_on_b, "one image stored once");
+    wait_ms(3000).await;
+    assert_eq!(media_status(addr, &x).await, 200);
+    assert_eq!(delete_account(&a).await.status, 204);
+    wait_ms(4000).await;
+    assert_eq!(media_status(addr, &x).await, 404, "X is collected");
+    assert_eq!(media_status(addr, &y).await, 200, "Y stays for b");
+}

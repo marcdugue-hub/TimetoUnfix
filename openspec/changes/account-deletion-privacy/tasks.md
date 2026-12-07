@@ -46,7 +46,7 @@ Test levels: configuration → `cargo test -p board-server --test config`; facts
 
 ## 8. Images and finality
 
-- [ ] 8.1 Write the test `An owner deletes its account › The images of the removed boards are collected` (images uploaded as in `tests/media.rs`). Run `cargo test -p board-server --test account images`; expected to pass at once after 4.2 (guard: `remove_board` drops the image links and `media::collect` already removes unnamed images; it protects design D5 against a later direct delete of shared images): commit it as a guard and say so; if it fails, its own Green follows.
+- [x] 8.1 Write the test `An owner deletes its account › The images of the removed boards are collected` (images uploaded as in `tests/media.rs`). Run `cargo test -p board-server --test account images`; expected to pass at once after 4.2 (guard: `remove_board` drops the image links and `media::collect` already removes unnamed images; it protects design D5 against a later direct delete of shared images): commit it as a guard and say so; if it fails, its own Green follows.
 - [ ] 8.2 Write the test `The deletion of an account is final › A deleted owner signs in to a new empty account`. Run `cargo test -p board-server --test account new_empty_account`; expected to pass at once after 5.2 (guard: no tombstone of the account is kept and no row names the old id, design D3; it pins that a new account, possibly given the same id by SQLite, inherits nothing): commit it as a guard and say so; if it fails, its own Green follows.
 
 ## 9. The admin and the logs
