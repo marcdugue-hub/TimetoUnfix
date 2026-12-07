@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { make } from './helpers'
+import { make, pressEscape, redo, undo } from './helpers'
 import { boardPage, type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
 import { callServer, documentsPage, onDocuments, row } from './helpers/documents'
 import { joinAs, linkAddress, makeLink, openLink } from './helpers/links'
@@ -63,6 +63,18 @@ async function placePostIt(page: Page, board: string, x: number, versions: numbe
 	await page.waitForTimeout(1_200)
 	await page.goto(documentsPage(server))
 	await expect(page.getByTestId('documents-list')).toBeVisible()
+}
+
+/** The ids of the shapes of the board shown by `page`, or null while it cannot be read. */
+async function shownIds(page: Page): Promise<string[] | null> {
+	try {
+		return (
+			(await page.evaluate(() => window.__e2e?.readDocument().shapes ?? null))?.map((s) => s.id) ??
+			null
+		)
+	} catch {
+		return null
+	}
 }
 
 /** Today's date as the dialog writes it in `locale`. */
@@ -153,5 +165,49 @@ test.describe('The documents page shows the versions of a board', () => {
 			await visitor.page.context().close()
 		}
 		await page.context().close()
+	})
+})
+
+test.describe('A restore is not an undo step', () => {
+	test('Undo after a restore leaves the restored state', async ({ browser }) => {
+		const documents = await onDocuments(browser, server, owner(4))
+		const name = await newBoardTitled(documents, 'Plan')
+		const board = await documents.context().newPage()
+		await board.goto(boardPage(server, name))
+		await board.waitForFunction(() => window.__e2e?.ready === true)
+		const a = await make(board, 'postIt', { x: 300, y: 300 })
+		await pressEscape(board)
+		await expect.poll(() => versionCount(documents, name), { timeout: 10_000 }).toBe(1)
+		await board.waitForTimeout(1_200)
+		// A fresh history: it holds only the placing of "C".
+		await board.reload()
+		await board.waitForFunction(() => window.__e2e?.ready === true)
+		await expect.poll(() => shownIds(board)).toEqual([a])
+		const c = await make(board, 'postIt', { x: 500, y: 300 })
+		await pressEscape(board)
+		await expect.poll(() => shownIds(board)).toEqual([a, c])
+		// The keys reach the board's history, which holds the placing of "C".
+		await undo(board)
+		await expect.poll(() => shownIds(board)).toEqual([a])
+		await redo(board)
+		await expect.poll(() => shownIds(board)).toEqual([a, c])
+		// The write of "C" keeps the state holding "A" only as the newest version.
+		await expect.poll(() => versionCount(documents, name), { timeout: 10_000 }).toBe(2)
+		await documents.reload()
+		await row(documents, 'My boards', 'Plan').getByRole('button', { name: 'Versions' }).click()
+		const items = versionsDialog(documents).getByRole('listitem')
+		await expect(items).toHaveCount(2)
+		documents.once('dialog', (dialog) => void dialog.accept())
+		await items.first().getByRole('button', { name: 'Restore' }).click()
+		await expect(versionsDialog(documents)).toContainText('Version restored.')
+		await expect.poll(() => shownIds(board)).toEqual([a])
+		await board.bringToFront()
+		await undo(board)
+		await board.waitForTimeout(500)
+		await expect.poll(() => shownIds(board)).toEqual([a])
+		await redo(board)
+		await board.waitForTimeout(500)
+		await expect.poll(() => shownIds(board)).toEqual([a])
+		await documents.context().close()
 	})
 })
