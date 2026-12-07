@@ -74,6 +74,13 @@ version_retention_seconds = 604800
 max_versions_per_document = 20
 max_version_requests_per_minute = 30
 
+# The privacy page (change `account-deletion-privacy`): the contact of the data controller, shown
+# as written, and the country of the server as an ISO 3166-1 alpha-2 code (two letters). Both are
+# optional; left out, the page says the server states none. The real contact lives only in the
+# configuration file of the deployment, never in the repository.
+# privacy_contact = "privacy@example.test"
+# privacy_country = "CA"
+
 # The sign-in of the owners (change owner-auth). The address of the server as the browsers reach
 # it: the redirect addresses given to the providers are <public_url>/auth/<provider>/callback, and
 # the sign out, the display name and the owner joins must come from its origin. Required with a
