@@ -559,12 +559,14 @@ async fn uploads_stay_within_the_quota_of_the_documents_owner_and_the_free_disk_
     );
 }
 
-/// A server that collects every second with no grace delay, and takes a version of a document
-/// written two seconds apart (change `document-versions`), the versions kept `retention` seconds.
+/// A server that collects every second, and takes a version of a document written two seconds
+/// apart (change `document-versions`), the versions kept `retention` seconds. The grace delay is
+/// 2 seconds rather than 0: with none, a pass that falls between the delete of the image and its
+/// write (the room no longer names it, the version is not taken yet) would collect it at once.
 fn versioned(retention: u64) -> board_server::Config {
     board_server::Config {
         media_gc_seconds: 1,
-        media_grace_seconds: 0,
+        media_grace_seconds: 2,
         version_interval_seconds: 1,
         version_retention_seconds: retention,
         snapshot_seconds: 1,
