@@ -112,5 +112,5 @@ Test levels: configuration → `cargo test -p board-server --test config`; facts
 
 ## 19. Documentation and gate
 
-- [ ] 19.1 Write `docs/decisions/0119-account-deletion-privacy.md` (design D1 to D12, the choices made without the owner) and its row in `docs/decisions/README.md`; add `privacy_contact` and `privacy_country` to the deployment notes where the configuration file is described (`README.md` or the notes of decision 0111), saying that the real contact lives only in the server's configuration file.
+- [x] 19.1 Write `docs/decisions/0119-account-deletion-privacy.md` (design D1 to D12, the choices made without the owner) and its row in `docs/decisions/README.md`; add `privacy_contact` and `privacy_country` to the deployment notes where the configuration file is described (`README.md` or the notes of decision 0111), saying that the real contact lives only in the server's configuration file.
 - [ ] 19.2 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npx playwright test e2e/privacy.spec.ts e2e/account-deletion.spec.ts e2e/documents-page.spec.ts e2e/owner-auth.spec.ts e2e/guest-links.spec.ts --project=chromium`, then the full `npm run test:e2e`; all green.
