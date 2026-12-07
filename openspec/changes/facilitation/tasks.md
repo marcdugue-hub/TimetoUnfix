@@ -107,7 +107,7 @@ Each Green below is the minimum its Red demands (protocol, rule 4): the checks o
 ## 14. Documentation and gate
 
 - [x] 14.1 Write the decision record `docs/decisions/0117-facilitation.md` (the choices of design D8 for the owner's review) and its row in `docs/decisions/README.md`; mention in `AGENTS.md`, Layers, that `src/app/facilitation/` makes no network call. Verify: `npm run lint` passes and the guard test of the docs stays green.
-- [ ] 14.2 Gate: run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, and the full `npm run test:e2e`; all green. Tick every task of this file (`docs:` commit).
+- [x] 14.2 Gate: run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, and the full `npm run test:e2e`; all green. Tick every task of this file (`docs:` commit).
 
 ## Workflow follow-up
 
