@@ -12,8 +12,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 2. The reason is in both dictionaries
 
-- [ ] 2.1 Write the failing test `The refusal of an import while another runs is named in both languages › The words of the refusal of an import while another runs are in both dictionaries` in `src/i18n/i18n.test.ts`: `documents.importRunning` reads "an import is already running; wait for it to finish." in `en` and "un import est déjà en cours ; attendez qu'il se termine." in `fr` (index the dictionaries as `Record<string, string>` so that the test commit still typechecks). Run `npx vitest run src/i18n/i18n.test.ts -t "while another runs are in both dictionaries"`; expected failure: `expected undefined to be 'an import is already running; wait for it to finish.'`. Commit with its `Red:` line.
-- [ ] 2.2 Implement it: add `documents.importRunning` to `src/i18n/en.ts` and `src/i18n/fr.ts`. Verify: the same command passes; `npm run typecheck` passes.
+- [x] 2.1 Write the failing test `The refusal of an import while another runs is named in both languages › The words of the refusal of an import while another runs are in both dictionaries` in `src/i18n/i18n.test.ts`: `documents.importRunning` reads "an import is already running; wait for it to finish." in `en` and "un import est déjà en cours ; attendez qu'il se termine." in `fr` (index the dictionaries as `Record<string, string>` so that the test commit still typechecks). Run `npx vitest run src/i18n/i18n.test.ts -t "while another runs are in both dictionaries"`; expected failure: `expected undefined to be 'an import is already running; wait for it to finish.'`. Commit with its `Red:` line.
+- [x] 2.2 Implement it: add `documents.importRunning` to `src/i18n/en.ts` and `src/i18n/fr.ts`. Verify: the same command passes; `npm run typecheck` passes.
 
 ## 3. The documents page explains the refusal
 
