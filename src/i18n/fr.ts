@@ -547,5 +547,5 @@ export const fr: Record<Key, string> = {
 	'presence.more': '{n} autres participants',
 	'presence.selectedBy': 'Sélectionné par {name}',
 	'facilitation.lead': "Animer l'atelier",
-	'facilitation.following': 'Suit {name}',
+	'facilitation.following': 'Vous suivez {name}',
 }
