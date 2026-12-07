@@ -68,6 +68,7 @@ import {
 	storeName,
 } from './collab/auth'
 import {
+	type Facilitation,
 	isLinkRefusal,
 	OnlineClient,
 	type OnlineState,
@@ -82,6 +83,8 @@ import { displayName, heldByOthers, initials, ordered, visible } from './collab/
 import { ReconnectBanner } from './collab/ReconnectBanner'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
 import { ExportDialog, type ExportInfo } from './export/ExportDialog'
+import { FollowStatus } from './facilitation/FollowStatus'
+import { LeadButton } from './facilitation/LeadButton'
 import { FrameNameField, type FrameNameSession } from './frames/FrameNameField'
 import { type FrameSession, FrameToolbar } from './frames/FrameToolbar'
 import { HelpDialog } from './help/HelpDialog'
@@ -342,6 +345,10 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const [online, setOnline] = useState<OnlineState | null>(null)
 	// The presence of the participants of an online board (change `presence`, design D6).
 	const [presence, setPresence] = useState<Presence | null>(null)
+	// The facilitation of an online board (change `facilitation`, design D6), and whether the page
+	// joined as an owner, who may lead.
+	const [facilitation, setFacilitation] = useState<Facilitation | null>(null)
+	const [onlineOwner, setOnlineOwner] = useState(false)
 	// The camera of the board, for the pointers of the others (change `presence`, design D7).
 	const [view, setView] = useState({ x: 0, y: 0, zoom: 1 })
 	// A guest or a reader of an online board cannot export (change `online-client`, design D7).
@@ -695,6 +702,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						setOnline(joining.state())
 						const role = joining.role()
 						setOwnerJoined(role === 'owner' && joining.account() !== null)
+						setOnlineOwner(role === 'owner')
 						exportRefusedRef.current = role === 'guest' || role === 'reader'
 						setExportRefused(exportRefusedRef.current)
 						c.setSaveRefused(exportRefusedRef.current)
@@ -709,6 +717,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					joining.onPresence((p) =>
 						setPresence({ ...p, peers: [...p.peers], cursors: new Map(p.cursors) }),
 					)
+					joining.onFacilitation(setFacilitation)
 				}
 				const params = new URLSearchParams(window.location.search)
 				if (params.get('guest') !== null) {
@@ -887,6 +896,21 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			/>
 		)
 	})()
+	// The Lead button of an owner and the follow status of the others (change `facilitation`,
+	// design D6).
+	const leadButton =
+		online === 'joined' && onlineOwner ? (
+			<LeadButton
+				label={t('facilitation.lead')}
+				pressed={facilitation?.selfLeads ?? false}
+				onToggle={(on) => onlineClient.current?.lead(on)}
+			/>
+		) : null
+	const followStatus = facilitation?.leader ? (
+		<FollowStatus
+			text={t('facilitation.following').replace('{name}', displayName(facilitation.leader, t))}
+		/>
+	) : null
 	// The pointers of the others on the current page, placed with the camera (design D7).
 	const pointers = !presence
 		? []
@@ -1021,7 +1045,9 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				agentSkillButtonRef={agentSkillButtonRef}
 				account={
 					<>
+						{leadButton}
 						{presenceList}
+						{followStatus}
 						{online === 'joined' ? accountMenu(t) : null}
 					</>
 				}
