@@ -1528,3 +1528,16 @@ describe('The account deletion is written in both languages', () => {
 		)
 	})
 })
+
+describe('The refusal of an import while another runs is named in both languages', () => {
+	it('The words of the refusal of an import while another runs are in both dictionaries', () => {
+		const en = dictionaries.en as Record<string, string>
+		const fr = dictionaries.fr as Record<string, string>
+		expect(en['documents.importRunning']).toBe(
+			'an import is already running; wait for it to finish.',
+		)
+		expect(fr['documents.importRunning']).toBe(
+			"un import est déjà en cours ; attendez qu'il se termine.",
+		)
+	})
+})
