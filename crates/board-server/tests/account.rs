@@ -518,3 +518,67 @@ async fn an_owner_deletes_its_account_the_admins_boards_made_before_sign_in_go_w
     assert_eq!(delete_account(&a).await.status, 204);
     assert_eq!(rows(&config, "documents", "name", "old"), 0);
 }
+
+/// True when `value` holds, at any depth, the number `id` or the string of it.
+fn names_id(value: &Value, id: i64) -> bool {
+    match value {
+        Value::Number(n) => n.as_i64() == Some(id),
+        Value::String(s) => s == &id.to_string(),
+        Value::Array(items) => items.iter().any(|v| names_id(v, id)),
+        Value::Object(fields) => fields.values().any(|v| names_id(v, id)),
+        _ => false,
+    }
+}
+
+/// An owner deletes its account › The logs of a deletion hold no address nor name
+#[tokio::test]
+async fn an_owner_deletes_its_account_the_logs_of_a_deletion_hold_no_address_nor_name() {
+    let fake = board_oidc_fake::start().await.expect("the fake provider");
+    // Four accounts made before A, so that A's id is not a small count of the lines.
+    let others = ["o1@example.test", "o2@example.test", "o3@example.test", B];
+    let mut whitelist = others.to_vec();
+    whitelist.push(A);
+    let text = signed_in_text(&fake, &whitelist, "");
+    let config = Config::parse(&text).expect("a configuration");
+    let server = common::process::Process::start(&text);
+    let addr = server.addr;
+    for email in others {
+        common::auth::sign_in(addr, &fake, email, "google").await;
+    }
+    let identity = board_oidc_fake::Identity {
+        name: "Ada Example".to_owned(),
+        ..board_oidc_fake::Identity::of(A)
+    };
+    let cookie = common::auth::sign_in_as(addr, &fake, "google", "/", &identity)
+        .await
+        .cookie();
+    let session = common::auth::session_of(addr, &cookie).await;
+    assert_eq!(session["name"], "Ada Example", "{session}");
+    let a = Owner {
+        addr,
+        cookie,
+        csrf: session["csrf"].as_str().expect("a CSRF token").to_owned(),
+        origin: common::auth::origin(&config),
+    };
+    let id = account_id(&config, 4);
+    assert!(id > 4, "A's id {id}");
+    let (_on_a, _) = a.join("a").await;
+    let (_on_s, _) = a.join("s").await;
+    assert_eq!(a.add_owner("s", B).await.status, 200);
+    wait_ms(300).await;
+    let before = server.lines().len();
+    assert_eq!(delete_account(&a).await.status, 204);
+    let deleted = server.wait_events("account-deleted").await;
+    assert_eq!(deleted.len(), 1, "{:?}", server.lines());
+    assert_eq!(deleted[0]["removed"], 1, "{}", deleted[0]);
+    assert_eq!(deleted[0]["left"], 1, "{}", deleted[0]);
+    for line in &server.lines()[before..] {
+        let lower = line.to_lowercase();
+        assert!(
+            !lower.contains(A) && !lower.contains("ada example"),
+            "{line}"
+        );
+        let value: Value = serde_json::from_str(line).expect("a JSON line");
+        assert!(!names_id(&value, id), "A's id {id} in {line}");
+    }
+}
