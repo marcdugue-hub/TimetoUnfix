@@ -107,3 +107,45 @@ async fn a_participant_sees_who_is_present_a_participant_who_leaves_leaves_the_l
         .collect();
     assert_eq!(lists, vec![2, 1]);
 }
+
+/// Two participants on board "a" of the trusted address roles `first` and `second`, the shape
+/// "s1" put by the first: their sockets and welcomes, every message before read.
+async fn two_on_a_with_s1(
+    addr: std::net::SocketAddr,
+    first: &str,
+    second: &str,
+) -> ((Socket, Value), (Socket, Value)) {
+    let (mut a, a_welcome) = welcomed(addr, "a", first).await;
+    let (mut b, b_welcome) = welcomed(addr, "a", second).await;
+    send_patch(&mut a, vec![put("s1", 0.0)]).await;
+    next_of(&mut a, "patch").await;
+    next_of(&mut b, "patch").await;
+    frames_of(&mut a, "peers").await;
+    frames_of(&mut b, "peers").await;
+    ((a, a_welcome), (b, b_welcome))
+}
+
+/// A selected element is held by its selector › The first selection wins
+#[tokio::test]
+async fn a_selected_element_is_held_by_its_selector_the_first_selection_wins() {
+    let addr = start(config()).await;
+    let ((mut first, first_welcome), (mut second, second_welcome)) =
+        two_on_a_with_s1(addr, "", "").await;
+    send_select(&mut first, 1, "page-0", &["s1"]).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    send_select(&mut second, 1, "page-0", &["s1"]).await;
+    let lists = frames_of(&mut second, "peers").await;
+    assert_eq!(
+        held_in(&lists, &first_welcome["participant"]),
+        serde_json::json!(["s1"])
+    );
+    assert_eq!(
+        held_in(&lists, &second_welcome["participant"]),
+        serde_json::json!([])
+    );
+    let lists = frames_of(&mut first, "peers").await;
+    assert_eq!(
+        held_in(&lists, &first_welcome["participant"]),
+        serde_json::json!(["s1"])
+    );
+}

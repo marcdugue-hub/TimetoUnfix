@@ -148,6 +148,25 @@ pub async fn send_cursor(socket: &mut Socket, page: Option<&str>, x: f64, y: f64
     send(socket, message).await;
 }
 
+/// Sends the whole selection `ids` of `page`, numbered `n` (change `presence`, design D1).
+pub async fn send_select(socket: &mut Socket, n: u64, page: &str, ids: &[&str]) {
+    send(
+        socket,
+        json!({ "t": "select", "n": n, "page": page, "ids": ids }),
+    )
+    .await;
+}
+
+/// The held elements of `participant` in the last of the `peers` messages `lists` (none when
+/// there is no list or no entry of it).
+pub fn held_in(lists: &[Value], participant: &Value) -> Value {
+    lists
+        .last()
+        .and_then(|list| list["peers"].as_array())
+        .and_then(|peers| peers.iter().find(|p| &p["participant"] == participant))
+        .map_or(json!([]), |entry| entry["held"].clone())
+}
+
 pub async fn send(socket: &mut Socket, value: Value) {
     socket
         .send(Message::text(value.to_string()))
