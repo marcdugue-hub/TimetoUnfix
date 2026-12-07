@@ -170,6 +170,26 @@ pub(crate) fn view_lent_patch(
                     ..m
                 });
             }
+            // The sequence names only the frames of the shared pages and of the new mask.
+            PatchOp::Slides { ids } => {
+                let sent: BTreeSet<&ShapeId> = doc_after
+                    .pages
+                    .iter()
+                    .filter(|p| !on(&p.id) && shared.contains(&p.id.0))
+                    .flat_map(|p| p.shapes.iter().map(|s| &s.id))
+                    .collect();
+                let lent_mask = doc_after
+                    .pages
+                    .iter()
+                    .find(|p| on(&p.id))
+                    .map(|p| mask(p, frame));
+                ids.retain(|id| {
+                    sent.contains(id)
+                        || lent_mask
+                            .as_ref()
+                            .is_some_and(|m| m.shapes.iter().any(|s| &s.id == id))
+                });
+            }
             _ => {}
         }
     }
