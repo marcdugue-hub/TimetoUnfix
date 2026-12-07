@@ -499,7 +499,11 @@ async fn an_owner_lists_the_versions_of_a_board_an_owner_receives_the_versions_o
     assert_eq!(listed[1]["kind"], "daily");
     assert_eq!(listed[1]["id"], daily[0].id);
     assert_eq!(listed[1]["time"], daily[0].time);
-    assert!(listed.iter().all(|v| v["id"].is_i64() && v["time"].is_i64()));
+    assert!(
+        listed
+            .iter()
+            .all(|v| v["id"].is_i64() && v["time"].is_i64())
+    );
 }
 
 /// The version routes are rate-limited per owner › Version requests beyond the rate are refused
@@ -517,8 +521,11 @@ async fn the_version_routes_are_rate_limited_per_owner_version_requests_beyond_t
 /// The version routes are rate-limited per owner › A restore beyond the rate is refused
 #[tokio::test]
 async fn the_version_routes_are_rate_limited_per_owner_a_restore_beyond_the_rate_is_refused() {
-    let (_fake, config, a) =
-        signed_in_with(&[A], &format!("{QUICK}\nmax_version_requests_per_minute = 3")).await;
+    let (_fake, config, a) = signed_in_with(
+        &[A],
+        &format!("{QUICK}\nmax_version_requests_per_minute = 3"),
+    )
+    .await;
     let _socket = with_version(&a, "a", &["A"], &["B"]).await;
     let daily = rows(&config, "a");
     assert_eq!(daily.len(), 1, "{daily:?}");
@@ -527,5 +534,46 @@ async fn the_version_routes_are_rate_limited_per_owner_a_restore_beyond_the_rate
     }
     assert_refused(&restore(&a, "a", daily[0].id).await, 429, "rate-limited");
     assert_eq!(current_of(&a, "a").await, ids(&["A", "B"]));
+    assert_eq!(rows(&config, "a").len(), 1);
+}
+
+/// An owner restores a version › A restore below the minimum free disk is refused
+#[tokio::test]
+async fn an_owner_restores_a_version_a_restore_below_the_minimum_free_disk_is_refused() {
+    let (_fake, config, a) =
+        signed_in_with(&[A], &format!("{QUICK}\nmin_free_disk_gb = 1000000000")).await;
+    let _socket = with_version(&a, "a", &["A"], &["B"]).await;
+    let daily = rows(&config, "a");
+    assert_eq!(daily.len(), 1, "{daily:?}");
+    assert_refused(&restore(&a, "a", daily[0].id).await, 507, "disk-low");
+    assert_eq!(current_of(&a, "a").await, ids(&["A", "B"]));
+    assert_eq!(rows(&config, "a").len(), 1);
+}
+
+/// An owner restores a version › A version beyond the shape limit is refused
+#[tokio::test]
+async fn an_owner_restores_a_version_a_version_beyond_the_shape_limit_is_refused() {
+    let (_fake, config, a) = signed_in_with(&[A], QUICK).await;
+    let socket = with_version(&a, "a", &["A", "B", "C"], &["D"]).await;
+    drop(socket);
+    let daily = rows(&config, "a");
+    assert_eq!(daily.len(), 1, "{daily:?}");
+    assert_eq!(shape_ids(&daily[0].doc()), ids(&["A", "B", "C"]));
+    // The server restarted on the same data directory with a lower shape limit.
+    let port = common::auth::free_port();
+    let again = Config {
+        listen: format!("127.0.0.1:{port}"),
+        public_url: Some(format!("http://127.0.0.1:{port}")),
+        max_shapes_per_document: 2,
+        ..config.clone()
+    };
+    let addr = start(again.clone()).await;
+    let a = Owner {
+        addr,
+        origin: format!("http://127.0.0.1:{port}"),
+        ..a
+    };
+    assert_refused(&restore(&a, "a", daily[0].id).await, 400, "too-many-shapes");
+    assert_eq!(current_of(&a, "a").await, ids(&["A", "B", "C", "D"]));
     assert_eq!(rows(&config, "a").len(), 1);
 }
