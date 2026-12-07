@@ -336,8 +336,10 @@ export class OnlineClient {
 	}
 
 	private throttle(): Throttle<CursorMessage> {
+		// A margin over the server's interval, so that the jitter of the network never brings a
+		// position to the server less than one interval after the last it relayed (design D10).
 		return new Throttle<CursorMessage>(
-			this.cursorMs,
+			this.cursorMs + Math.max(10, this.cursorMs / 5),
 			(message) => {
 				if (this.participant !== null) this.link?.send(JSON.stringify(message))
 			},
