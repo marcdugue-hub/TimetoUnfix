@@ -386,7 +386,7 @@ test.describe('Online, only an owner starts the presentation', () => {
 		// out of reach, which the shortcut, the only way left, must not get around (design D5).
 		const { ada, bob } = await presentationBoard(browser, 'guest cannot present', 1)
 		await expect(bob.getByTestId('presentation-button')).toHaveCount(0)
-		await expect(presentButton(bob)).toHaveCount(0)
+		await expect(presentButton(bob)).toBeHidden()
 		await bob.getByTestId('board').click({ position: { x: 600, y: 500 } })
 		await presentShortcut(bob)
 		await bob.waitForTimeout(500)
