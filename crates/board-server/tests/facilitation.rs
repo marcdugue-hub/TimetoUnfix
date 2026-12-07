@@ -287,3 +287,57 @@ async fn the_server_checks_every_facilitation_message_facilitation_messages_take
     tokio::time::sleep(std::time::Duration::from_secs(1).saturating_sub(started.elapsed())).await;
     still_connected(&mut w.socket, "s9").await;
 }
+
+/// Sends `present` of `frame`, or its end when `None`.
+async fn send_present(socket: &mut Socket, frame: Option<&str>) {
+    send(
+        socket,
+        serde_json::json!({ "t": "present", "frame": frame }),
+    )
+    .await;
+}
+
+/// True when the welcome `message` holds the page `page`.
+fn welcome_holds(message: &Value, page: &str) -> bool {
+    message["t"] == "welcome" && page_ids(&document_of(message)).iter().any(|p| p == page)
+}
+
+/// The slides of a presentation do not share their pages › The server lends the slide page for
+/// the presentation only
+#[tokio::test]
+async fn the_slides_of_a_presentation_do_not_share_their_pages_the_server_lends_the_slide_page_for_the_presentation_only()
+ {
+    let mut w = workshop(|_| {}).await;
+    let (mut guest, _) = w.guest("Bob", &["p1"]).await;
+    send_present(&mut w.socket, Some("f2")).await;
+    let started = frames_of_any(&mut guest).await;
+    let welcome = started
+        .iter()
+        .position(|m| welcome_holds(m, "p2") && m["slide"]["frame"] == "f2")
+        .unwrap_or_else(|| panic!("a welcome holding p2 and the slide f2: {started:?}"));
+    assert_eq!(started[welcome]["slide"]["n"], 2, "{started:?}");
+    assert_eq!(started[welcome]["slide"]["total"], 2, "{started:?}");
+    let slide = started
+        .iter()
+        .position(|m| m["t"] == "slide" && m["frame"] == "f2")
+        .unwrap_or_else(|| panic!("a message slide f2: {started:?}"));
+    assert!(welcome < slide, "{started:?}");
+    assert_eq!(started[slide]["n"], 2);
+    assert_eq!(started[slide]["total"], 2);
+    send_present(&mut w.socket, None).await;
+    let ended = frames_of_any(&mut guest).await;
+    assert!(
+        ended
+            .iter()
+            .any(|m| m["t"] == "slide" && m["frame"].is_null()),
+        "a message slide null: {ended:?}"
+    );
+    let last = ended
+        .iter()
+        .rev()
+        .find(|m| m["t"] == "welcome")
+        .unwrap_or_else(|| panic!("a welcome: {ended:?}"));
+    assert!(!welcome_holds(last, "p2"), "{last}");
+    assert!(last.get("slide").is_none(), "{last}");
+    assert_eq!(w.stored_pages("guest").await, vec!["p1"]);
+}
