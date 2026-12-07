@@ -78,7 +78,7 @@ import { documentsAddress } from './collab/documents'
 import { rememberedName, rememberName } from './collab/guestName'
 import { type LinkKind, newLink, readLinks, setLink } from './collab/links'
 import { addOwner, readOwners, removeOwner } from './collab/owners'
-import { displayName, initials, ordered, visible } from './collab/presence'
+import { displayName, heldByOthers, initials, ordered, visible } from './collab/presence'
 import { ReconnectBanner } from './collab/ReconnectBanner'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
 import { ExportDialog, type ExportInfo } from './export/ExportDialog'
@@ -94,6 +94,7 @@ import { PostItToolbar } from './PostItToolbar'
 import { PageControl } from './pages/PageControl'
 import { CursorLayer } from './presence/CursorLayer'
 import { presenceColor } from './presence/colors'
+import { HoldBadge } from './presence/HoldBadge'
 import { PresenceList } from './presence/PresenceList'
 import { PresentationMode, type PresentFrom } from './presentation/mode'
 import { PresentationPanel } from './presentation/PresentationPanel'
@@ -904,6 +905,24 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					},
 				]
 			})
+	// The locks over the elements the others hold on the current page (design D7).
+	const holds = !presence
+		? []
+		: [...heldByOthers(presence.peers, presence.self, currentPage)].flatMap(([id, peer]) => {
+				const box = gateway.current?.boxOf(id)
+				if (!box) return []
+				const name = displayName(peer, t)
+				return [
+					{
+						id,
+						name,
+						label: t('presence.selectedBy').replace('{name}', name),
+						color: presenceColor(peer.color),
+						sx: (box.x + box.w - view.x) * view.zoom,
+						sy: (box.y - view.y) * view.zoom,
+					},
+				]
+			})
 	// The pointer of the user over the board, sent in board coordinates (design D6).
 	const sendPointer = (e: PointerEvent<SVGSVGElement>) => {
 		const c = gateway.current
@@ -1076,6 +1095,9 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					onPointerLeave={leavePointer}
 				/>
 				{presence && <CursorLayer pointers={pointers} />}
+				{holds.map((hold) => (
+					<HoldBadge key={hold.id} hold={hold} />
+				))}
 				{laser && (
 					<LaserLayer t={t} area={areaRef} onLeave={leaveLaser} onPointer={registerLaserPointer} />
 				)}

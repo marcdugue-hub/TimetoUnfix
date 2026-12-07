@@ -76,8 +76,8 @@ A test that passes the first time it runs is committed only with the justificati
 
 ## 10. The selection lock on the page
 
-- [ ] 10.1 Write the failing e2e tests `A selected element is held by its selector › Another participant's selection shows a lock with their name`, `› Another participant cannot move a held element`, `› Another participant cannot delete a held element`, `› Undo does not change a held element`, `› Deselecting releases the element` and `› A participant who leaves releases its elements`. Run `npx playwright test e2e/presence.spec.ts --project=chromium -g "A selected element is held"`; expected failure: no element named "Selected by Ada" (every scenario waits for the lock in its THEN or its GIVEN), and, without the held ids in the gateway, the Post-it moves on Bob's page and Bob's undo moves it back.
-- [ ] 10.2 Implement it: `src/app/presence/HoldBadge.tsx` in the overlay, the held ids given to the gateway (6.2, 7.4).
+- [x] 10.1 Write the failing e2e tests `A selected element is held by its selector › Another participant's selection shows a lock with their name`, `› Another participant cannot move a held element`, `› Another participant cannot delete a held element`, `› Undo does not change a held element`, `› Deselecting releases the element` and `› A participant who leaves releases its elements`. Run `npx playwright test e2e/presence.spec.ts --project=chromium -g "A selected element is held"`; expected failure: no element named "Selected by Ada" (every scenario waits for the lock in its THEN or its GIVEN), and, without the held ids in the gateway, the Post-it moves on Bob's page and Bob's undo moves it back.
+- [x] 10.2 Implement it: `src/app/presence/HoldBadge.tsx` in the overlay, the held ids given to the gateway (6.2, 7.4).
 
 ## 11. Undo, reconnection
 

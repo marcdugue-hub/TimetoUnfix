@@ -538,6 +538,7 @@ export const en = {
 	'presence.guest': 'Guest',
 	'presence.reader': 'Reader',
 	'presence.more': '{n} more participants',
+	'presence.selectedBy': 'Selected by {name}',
 } as const
 
 export type Key = keyof typeof en
