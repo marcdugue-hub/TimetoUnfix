@@ -919,7 +919,7 @@ impl Editor {
             Input::RemotePatch { patch, seq, .. } => self.remote_patch(&patch, seq),
             Input::SetReadOnly { .. } => {}
             Input::SetHeld { .. } => {}
-            Input::ClearSelection { .. } => todo!(),
+            Input::ClearSelection { .. } => self.selection.clear(),
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
         self.drop_held();

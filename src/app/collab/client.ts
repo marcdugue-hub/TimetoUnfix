@@ -390,7 +390,7 @@ export class OnlineClient {
 		// The server gave nothing of the last selection (the hold timed out): the page drops it.
 		// The elements another participant won leave the selection through `setHeld`.
 		if (selection.length > 0 && kept.length === 0) {
-			this.gateway.send({ type: 'keyDown', key: 'Escape', mods: {}, t: 0 } as Input, false)
+			this.gateway.send({ type: 'clearSelection', t: 0 }, false)
 		}
 		this.presenceChanged()
 	}
