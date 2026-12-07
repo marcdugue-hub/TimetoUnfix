@@ -419,3 +419,19 @@ async fn the_server_checks_every_facilitation_message_a_present_of_an_unknown_fr
     send_present(&mut w.socket, Some("nowhere")).await;
     assert_eq!(frames_of(&mut guest, "slide").await, Vec::<Value>::new());
 }
+
+/// The presentation of an owner is followed by every participant › A participant who joins
+/// during the presentation follows it
+#[tokio::test]
+async fn the_presentation_of_an_owner_is_followed_by_every_participant_a_participant_who_joins_during_the_presentation_follows_it()
+ {
+    let mut w = workshop(|_| {}).await;
+    send_present(&mut w.socket, Some("f2")).await;
+    frames_of_any(&mut w.socket).await;
+    let (_dan, welcome) = w.guest("Dan", &["p1"]).await;
+    assert!(welcome_holds(&welcome, "p2"), "{welcome}");
+    assert_eq!(
+        welcome["slide"],
+        serde_json::json!({ "frame": "f2", "n": 2, "total": 2 })
+    );
+}

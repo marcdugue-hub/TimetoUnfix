@@ -244,4 +244,28 @@ mod tests {
         assert!(gone.leader, "{gone:?}");
         assert_eq!(room.leader, None);
     }
+
+    #[test]
+    fn left_the_presenter_leaving_ends_the_presentation() {
+        let mut room = room();
+        let mut second = room.doc.pages[0].clone();
+        second.id = board_model::PageId::new("p2");
+        second.shapes = vec![
+            serde_json::from_value(serde_json::json!({
+                "id": "f2", "kind": "frame", "x": 0.0, "y": 0.0, "w": 320.0, "h": 180.0
+            }))
+            .expect("a frame"),
+        ];
+        room.doc.pages.push(second);
+        room.doc.presentation = vec![board_model::ShapeId::new("f2")];
+        assert_eq!(
+            present(&mut room, "o1", Some("f2".to_owned())),
+            Some(vec!["g".to_owned(), "r".to_owned()])
+        );
+        room.participants.remove("o1");
+        let gone = left(&mut room, "o1");
+        assert_eq!(gone.welcome, vec!["g".to_owned(), "r".to_owned()]);
+        assert!(room.presenting.is_none());
+        assert!(room.participants.values().all(|p| p.slide.is_none()));
+    }
 }
