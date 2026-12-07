@@ -53,8 +53,8 @@ The apply runs in two parts. **Server part**: sections 0 to 5, ending at the sto
 
 ## 4. The list of participants
 
-- [ ] 4.1 Write the failing test `R › The list of participants names no hidden shape to a follower` (C). Expected failure: the guest's `peers` entry of the owner holds "in" and "out" (assertion; the owner's list is checked to hold both).
-- [ ] 4.2 Implement it: `presence::peers_for` filters the holds on the seer's lent page to its `masked` shapes (design D4). Verify: C green, `bash scripts/cargo.sh test -p board-server --test presence` green.
+- [x] 4.1 Write the failing test `R › The list of participants names no hidden shape to a follower` (C). Expected failure: the guest's `peers` entry of the owner holds "in" and "out" (assertion; the owner's list is checked to hold both).
+- [x] 4.2 Implement it: `presence::peers_for` filters the holds on the seer's lent page to its `masked` shapes (design D4). Verify: C green, `bash scripts/cargo.sh test -p board-server --test presence` green.
 
 ## 5. Server gate and stop point
 
