@@ -57,8 +57,8 @@ Each Green below is the minimum its Red demands (protocol, rule 4): the checks o
 
 ## 8. The client
 
-- [ ] 8.1 Write the failing Vitest tests in `src/app/collab/client.test.ts` (its fake socket and gateway): `lead(true)` sends `lead` then `goto` of the current page; a page change while leading sends one `goto`, none while presenting nor when not leading; a received `goto` switches the gateway to a page it holds and ignores one it does not; a guest's `lead` and `present` send nothing; `onFacilitation` gives the leader from `peers` and the slide from `slide` and from a welcome; a welcome without `slide` clears a followed slide. The test commit adds `lead`, `present` and `onFacilitation` throwing `new Error('not implemented')` (`Stub:` line). Run `npm run test:unit -- src/app/collab/client.test.ts`; expected failure: the thrown 'not implemented' and missing frames.
-- [ ] 8.2 Implement it (design D4).
+- [x] 8.1 Write the failing Vitest tests in `src/app/collab/client.test.ts` (its fake socket and gateway): `lead(true)` sends `lead` then `goto` of the current page; a page change while leading sends one `goto`, none while presenting nor when not leading; a received `goto` switches the gateway to a page it holds and ignores one it does not; a guest's `lead` and `present` send nothing; `onFacilitation` gives the leader from `peers` and the slide from `slide` and from a welcome; a welcome without `slide` clears a followed slide. The test commit adds `lead`, `present` and `onFacilitation` throwing `new Error('not implemented')` (`Stub:` line). Run `npm run test:unit -- src/app/collab/client.test.ts`; expected failure: the thrown 'not implemented' and missing frames.
+- [x] 8.2 Implement it (design D4).
 
 ## 9. Leading and following in the page
 
