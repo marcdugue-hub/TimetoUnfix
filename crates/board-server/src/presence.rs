@@ -39,6 +39,10 @@ pub(crate) fn peers_for(room: &Room, viewer: &str) -> Utf8Bytes {
             if let Some(name) = p.account.as_ref().or(p.name.as_ref()) {
                 entry["name"] = json!(name);
             }
+            // The facilitator (change `facilitation`, design D1).
+            if room.leader.as_deref() == Some(id.as_str()) {
+                entry["lead"] = json!(true);
+            }
             if let Some(page) = p.page.as_deref().filter(|page| seer.sees(page)) {
                 entry["page"] = json!(page);
                 entry["held"] = json!(p.held);
@@ -119,12 +123,15 @@ pub(crate) fn claim(
     ids: &[String],
     cap: usize,
 ) -> bool {
-    // A reader holds nothing; a page outside the document or the sender's view is dropped.
+    // A reader holds nothing; a page outside the document or the pages of the sender's link is
+    // dropped: a page lent for a presentation grants no hold (change `facilitation`, design D2).
     let Some(sender) = room.participants.get(from) else {
         return false;
     };
     if matches!(sender.role, Role::Reader(_))
-        || !sender.sees(page)
+        || !sender
+            .shared()
+            .is_none_or(|shared| shared.iter().any(|p| p == page))
         || n <= sender.select_n
         || ids.len() > cap
     {
@@ -220,7 +227,10 @@ pub(crate) fn receive(
                 send_peers(room);
             }
         }
-        Incoming::Patch { .. } => {}
+        Incoming::Patch { .. }
+        | Incoming::Lead { .. }
+        | Incoming::Goto { .. }
+        | Incoming::Present { .. } => {}
     }
 }
 
@@ -244,14 +254,16 @@ pub(crate) fn expire(room: &mut Room, now: Instant, hold: Duration) -> bool {
     changed
 }
 
-/// True when the frame `text` is a presence message (`cursor` or `select`), which a full bucket
-/// drops silently (design D2).
+/// True when the frame `text` is a presence message (`cursor` or `select`) or a facilitation
+/// message (`lead`, `goto`, `present`), which a full bucket drops silently (design D2).
 pub(crate) fn is_presence(text: &str) -> bool {
     #[derive(serde::Deserialize)]
     struct Tag<'a> {
         t: &'a str,
     }
-    serde_json::from_str::<Tag>(text).is_ok_and(|tag| tag.t == "cursor" || tag.t == "select")
+    // The facilitation messages too (change `facilitation`, design D3).
+    serde_json::from_str::<Tag>(text)
+        .is_ok_and(|tag| matches!(tag.t, "cursor" | "select" | "lead" | "goto" | "present"))
 }
 
 #[cfg(test)]
@@ -277,6 +289,7 @@ mod tests {
             held: Default::default(),
             select_n: 0,
             last_seen: Instant::now(),
+            slide: None,
         }
     }
 

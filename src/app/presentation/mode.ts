@@ -60,6 +60,18 @@ export interface PresentationOptions {
 	onEnd: () => void
 	/** Called whenever what the view shows changes. */
 	onChange: () => void
+	/**
+	 * Called with the frame of each slide the presenter shows, and `null` at the end (change
+	 * `facilitation`, design D5): the presentation of an online board is followed by the others.
+	 */
+	onSlide?: (frame: string | null) => void
+}
+
+/** The slide a follower shows, as the server numbers it (change `facilitation`, design D1). */
+export interface FollowedSlide {
+	frame: string
+	n: number
+	total: number
 }
 
 export class PresentationMode {
@@ -86,6 +98,9 @@ export class PresentationMode {
 	private strokesGroup: SVGGElement | null = null
 	/** The drawing of the laser pointer, fed by the presentation (design D9). */
 	private laser: LaserPointer | null = null
+	/** The slide followed, numbered by the server, while this page follows another's presentation
+	 * (change `facilitation`, design D5); null when this page presents or none runs. */
+	private followed: FollowedSlide | null = null
 
 	constructor(private readonly o: PresentationOptions) {}
 
@@ -148,12 +163,61 @@ export class PresentationMode {
 		window.addEventListener('resize', this.refit)
 		this.listen()
 		this.show(index, false)
+		this.o.onSlide?.(this.slides[this.index]?.id ?? null)
 		// A window that leaves full screen, by the system or the browser, ends the presentation.
 		this.stopLeave = this.o.host.onFullScreenLeft(() => this.end(true))
 		void this.o.host.setFullScreen(true).then((was) => {
 			this.wasFullScreen = was
 		})
 		this.o.onChange()
+	}
+
+	/**
+	 * Follows the presentation of another participant (change `facilitation`, design D5): starts it
+	 * on the slide `slide` when none runs, else goes to it with the document's transition. Its keys,
+	 * its click and Escape do nothing, and leaving full screen keeps it in the window. A frame this
+	 * page does not hold (yet) changes nothing.
+	 */
+	follow(slide: FollowedSlide): void {
+		if (this.running && this.followed === null) return
+		const { board } = this.o
+		const slides = board.slides()
+		const index = slides.findIndex((s) => s.id === slide.frame)
+		if (index < 0) return
+		this.followed = slide
+		this.slides = [...slides]
+		if (this.running) {
+			this.show(index, true)
+			this.o.onChange()
+			return
+		}
+		board.endEdit()
+		this.snapshot = { page: board.currentPage(), focus: document.activeElement }
+		this.o.onStart()
+		this.running = true
+		this.wasFullScreen = false
+		this.highlighting = false
+		this.highlighter.erase()
+		window.addEventListener('resize', this.refit)
+		this.listen()
+		this.show(index, false)
+		void this.o.host.setFullScreen(true).then((was) => {
+			this.wasFullScreen = was
+		})
+		this.o.onChange()
+	}
+
+	/**
+	 * Ends a followed presentation (the presenter ended it, or left): the session is given back as
+	 * at the end of one's own, the page shown before it included. Nothing when this page presents.
+	 */
+	stopFollowing(): void {
+		if (this.isFollowing()) this.end()
+	}
+
+	/** True while this page follows the presentation of another participant. */
+	isFollowing(): boolean {
+		return this.running && this.followed !== null
 	}
 
 	/**
@@ -164,6 +228,8 @@ export class PresentationMode {
 	 */
 	end(left = false): void {
 		if (!this.running) return
+		if (this.followed === null) this.o.onSlide?.(null)
+		this.followed = null
 		cancelAnimationFrame(this.frame)
 		this.glide = null
 		this.running = false
@@ -197,6 +263,7 @@ export class PresentationMode {
 		const target = Math.min(this.slides.length - 1, Math.max(0, index))
 		if (target === this.index) return
 		this.show(target, true)
+		this.o.onSlide?.(this.slides[this.index]?.id ?? null)
 		this.o.onChange()
 	}
 
@@ -240,6 +307,8 @@ export class PresentationMode {
 
 	private readonly keydown = (e: KeyboardEvent): void => {
 		this.consume(e)
+		// A follower's keys do nothing: the presenter moves the slides (change `facilitation`).
+		if (this.followed !== null) return
 		const action = presentationAction({
 			key: e.key,
 			code: e.code,
@@ -285,6 +354,7 @@ export class PresentationMode {
 
 	private readonly pointerdown = (e: PointerEvent): void => {
 		this.consume(e)
+		if (this.followed !== null) return
 		if (e.button !== 0) return
 		this.pressed = true
 		const view = this.viewNow()
@@ -317,6 +387,7 @@ export class PresentationMode {
 	 */
 	private readonly pointerup = (e: PointerEvent): void => {
 		this.consume(e)
+		if (this.followed !== null) return
 		if (e.button !== 0 || !this.pressed) return
 		this.pressed = false
 		if (this.highlighting) {
@@ -456,12 +527,13 @@ export class PresentationMode {
 	read(): PresentationReadout {
 		const slide = this.running ? this.slides[this.index] : undefined
 		const glide = this.glide
+		const followed = this.running ? this.followed : null
 		return {
 			running: this.running,
-			index: this.index,
+			index: followed ? followed.n - 1 : this.index,
 			slideId: slide?.id ?? null,
 			slideName: slide?.name ?? '',
-			total: this.running ? this.slides.length : 0,
+			total: followed ? followed.total : this.running ? this.slides.length : 0,
 			view: this.running ? this.viewNow() : null,
 			transitioning: glide !== null && performance.now() - glide.start < TRANSITION_MS,
 			highlighter: this.isHighlighting(),

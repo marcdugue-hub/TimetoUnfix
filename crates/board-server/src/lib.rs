@@ -4,6 +4,7 @@
 
 mod config;
 mod documents;
+mod facilitation;
 mod links;
 mod log;
 mod media;
@@ -470,6 +471,8 @@ async fn participate(mut socket: WebSocket, name: String, joining: Joining, hub:
     }
     let mut held = board.lock().await;
     held.participants.remove(&id);
+    // The leading and the presentation of a participant who leaves end (change `facilitation`).
+    facilitation::leave(&mut held, &id);
     presence::send_peers(&held);
     log::info(
         "leave",
@@ -627,8 +630,11 @@ async fn join(
             held: Default::default(),
             select_n: 0,
             last_seen: std::time::Instant::now(),
+            slide: None,
         },
     );
+    // A presentation running lends its slide page to the joiner (change `facilitation`, D2).
+    facilitation::joined(&mut held);
     // The welcome is the first message of the queue: any patch numbered later comes after.
     if let Some(welcome) = held.welcome(&id) {
         let _ = held.participants[&id].queue.try_send(welcome);
@@ -670,6 +676,14 @@ async fn receive(hub: &Arc<Hub>, name: &str, shared: &Arc<Mutex<Room>>, from: &s
     } else {
         match serde_json::from_str::<Incoming>(text) {
             Ok(Incoming::Patch { patch }) => Ok(patch),
+            // Facilitation (change `facilitation`, design D2): never numbered, stored nor logged.
+            Ok(
+                message
+                @ (Incoming::Lead { .. } | Incoming::Goto { .. } | Incoming::Present { .. }),
+            ) => {
+                facilitate(hub, name, room, from, message).await;
+                return;
+            }
             // Presence (change `presence`, design D4): relayed, never numbered, stored nor logged.
             Ok(presence) => {
                 let interval = std::time::Duration::from_millis(config.cursor_interval_ms);
@@ -719,6 +733,70 @@ async fn receive(hub: &Arc<Hub>, name: &str, shared: &Arc<Mutex<Room>>, from: &s
             room.refuse(from, code);
         }
     }
+}
+
+/// Takes the facilitation message `message` of `from` on room `name` (change `facilitation`,
+/// design D2): a change of the leader sends the list of participants, a `goto` widens the links
+/// and leads, a `present` lends the slide page and sends the slide.
+async fn facilitate(
+    hub: &Arc<Hub>,
+    name: &str,
+    room: &Arc<Mutex<Room>>,
+    from: &str,
+    message: Incoming,
+) {
+    match message {
+        Incoming::Lead { on } => {
+            let room = &mut *room.lock().await;
+            if facilitation::lead(room, from, on) {
+                presence::send_peers(room);
+            }
+        }
+        Incoming::Goto { page } => {
+            let kinds = facilitation::goto(&mut *room.lock().await, from, &page);
+            if let Some(kinds) = kinds {
+                lead_to(hub, name, room, from, &page, kinds).await;
+            }
+        }
+        Incoming::Present { frame } => {
+            let room = &mut *room.lock().await;
+            if let Some(ids) = facilitation::present(room, from, frame) {
+                facilitation::send_slide(room, from, &ids);
+                // The end takes back the lent pages and the holds on them (design D2).
+                if room.presenting.is_none() {
+                    presence::send_peers(room);
+                }
+            }
+        }
+        Incoming::Patch { .. } | Incoming::Cursor { .. } | Incoming::Select { .. } => {}
+    }
+}
+
+/// Leads the participants of room `name` to the page `page` of the facilitator `from` (change
+/// `facilitation`, design D2): the page is added to the stored links `kinds` outside the lock of
+/// the room, their participants get their new view, then every other participant gets `goto`.
+async fn lead_to(
+    hub: &Arc<Hub>,
+    name: &str,
+    room: &Arc<Mutex<Room>>,
+    from: &str,
+    page: &str,
+    kinds: Vec<&'static str>,
+) {
+    for kind in kinds {
+        let store = Arc::clone(&hub.store);
+        let (board, p) = (name.to_owned(), page.to_owned());
+        let added =
+            tokio::task::spawn_blocking(move || store.add_link_page(&board, kind, &p)).await;
+        if let Ok(Ok(Some(pages))) = added {
+            room.lock().await.set_link_pages(kind, &pages);
+            log::info(
+                "link-set",
+                serde_json::json!({ "board": name, "kind": kind }),
+            );
+        }
+    }
+    facilitation::send_goto(&*room.lock().await, from, page);
 }
 
 /// The rate of one connection (design D7): a token bucket of capacity and refill

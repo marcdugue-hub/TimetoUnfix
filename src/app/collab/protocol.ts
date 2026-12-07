@@ -28,6 +28,20 @@ export interface SelectMessage {
 	ids: string[]
 }
 
+/** The facilitation messages of an owner (change `facilitation`, design D1): turning leading on or
+ * off, the facilitator's current page, the presenter's current slide (`null` at the end). */
+export type FacilitationMessage =
+	| { t: 'lead'; on: boolean }
+	| { t: 'goto'; page: string }
+	| { t: 'present'; frame: string | null }
+
+/** The slide every participant but the presenter follows (change `facilitation`, design D1). */
+export interface Slide {
+	frame: string
+	n: number
+	total: number
+}
+
 /** The role of a participant on the document it joined (design D6). */
 export type Role = 'owner' | 'guest' | 'reader'
 
@@ -51,8 +65,13 @@ export type ServerMessage =
 			color?: number
 			/** The interval of the pointer positions, in ms (change `presence`, design D2). */
 			cursorMs?: number
+			/** The slide another participant presents (change `facilitation`, design D1). */
+			slide?: Slide
 	  }
 	| { t: 'peers'; peers: Peer[] }
 	| { t: 'cursor'; from: string; page: string | null; x?: number; y?: number }
 	| { t: 'patch'; from: string; seq: number; patch: Patch }
 	| { t: 'error'; code: string }
+	| { t: 'goto'; from: string; page: string }
+	| { t: 'slide'; from?: string; frame: string; n: number; total: number }
+	| { t: 'slide'; from?: string; frame: null }

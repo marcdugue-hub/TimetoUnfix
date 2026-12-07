@@ -1,6 +1,7 @@
 //! One room: the document of an open board held in memory, its sequence number, the author seeds
 //! given on it and its participants (design D3).
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 use axum::extract::ws::Utf8Bytes;
@@ -31,6 +32,17 @@ pub(crate) struct Room {
     pub(crate) generation: u64,
     /// The interval of the pointer positions given in the welcome (change `presence`, D1, D2).
     pub(crate) cursor_ms: u64,
+    /// The participant id of the facilitator (change `facilitation`, design D2).
+    pub(crate) leader: Option<String>,
+    /// The presentation running, if any (change `facilitation`, design D2).
+    pub(crate) presenting: Option<Presenting>,
+}
+
+/// A presentation running on a board (change `facilitation`, design D2): its presenter and the
+/// frame it shows.
+pub(crate) struct Presenting {
+    pub(crate) by: String,
+    pub(crate) frame: String,
 }
 
 /// One participant of a room: its queue, and what its welcome repeats (design D7).
@@ -62,6 +74,8 @@ pub(crate) struct Participant {
     pub(crate) select_n: u64,
     /// When the participant's last message came (design D4: the timeout of its holds).
     pub(crate) last_seen: std::time::Instant,
+    /// The page lent to the participant for the presentation (change `facilitation`, design D2).
+    pub(crate) slide: Option<String>,
 }
 
 impl Participant {
@@ -72,8 +86,23 @@ impl Participant {
     }
 
     /// The pages this participant sees (change `guest-links`, design D4): the shared pages of a
-    /// participant of a link; `None` (every page) for an owner and for a role of a trusted address.
-    pub(crate) fn view(&self) -> Option<&[String]> {
+    /// participant of a link, and the page lent to it for a presentation (change `facilitation`,
+    /// design D2); `None` (every page) for an owner and for a role of a trusted address.
+    pub(crate) fn view(&self) -> Option<Cow<'_, [String]>> {
+        let shared = self.shared()?;
+        match &self.slide {
+            Some(page) if !shared.contains(page) => {
+                let mut pages = shared.to_vec();
+                pages.push(page.clone());
+                Some(Cow::Owned(pages))
+            }
+            _ => Some(Cow::Borrowed(shared)),
+        }
+    }
+
+    /// The pages of the participant's link (change `guest-links`, design D4); `None` (every page)
+    /// for an owner and for a role of a trusted address.
+    pub(crate) fn shared(&self) -> Option<&[String]> {
         self.link.as_ref()?;
         match &self.role {
             Role::Guest(pages) | Role::Reader(pages) => pages.as_deref(),
@@ -109,7 +138,8 @@ impl Room {
             p,
             self.seq,
             self.cursor_ms,
-            &crate::view::view_document(&self.doc, p.view()),
+            &crate::view::view_document(&self.doc, p.view().as_deref()),
+            crate::facilitation::slide_of(self, id),
         ))
     }
 
@@ -144,13 +174,14 @@ impl Room {
         let gone: Vec<String> = self
             .participants
             .iter()
-            .filter(|(_, p)| self.sees_nothing(p.view()))
+            .filter(|(_, p)| self.sees_nothing(p.view().as_deref()))
             .map(|(id, _)| id.clone())
             .collect();
         for id in &gone {
             if let Some(p) = self.participants.remove(id) {
                 let _ = p.queue.try_send(protocol::error_text("no-shared-page"));
             }
+            crate::facilitation::leave(self, id);
         }
         if !gone.is_empty() {
             crate::presence::send_peers(self);
@@ -201,6 +232,7 @@ impl Room {
             if let Some(p) = self.participants.remove(id) {
                 let _ = p.queue.try_send(protocol::error_text("link-revoked"));
             }
+            crate::facilitation::leave(self, id);
         }
         if !gone.is_empty() {
             crate::presence::send_peers(self);
@@ -210,6 +242,9 @@ impl Room {
     /// Closes every participant of a board put in the trash (change `documents-page`, design D6):
     /// an owner gets `in-trash`, a participant of a link `link-invalid`.
     pub(crate) fn close_all(&mut self) {
+        // Nobody is left to lead nor to present (change `facilitation`, design D2).
+        self.leader = None;
+        self.presenting = None;
         for p in std::mem::take(&mut self.participants).into_values() {
             let code = if p.link.is_some() {
                 "link-invalid"
@@ -233,6 +268,7 @@ impl Room {
             if let Some(p) = self.participants.remove(id) {
                 let _ = p.queue.try_send(protocol::error_text("not-owner"));
             }
+            crate::facilitation::leave(self, id);
         }
         if !gone.is_empty() {
             crate::presence::send_peers(self);
@@ -251,7 +287,7 @@ impl Room {
                 Some(shared) => protocol::numbered(
                     from,
                     seq,
-                    &crate::view::view_patch(patch, Some(shared), doc),
+                    &crate::view::view_patch(patch, Some(&shared), doc),
                 ),
             };
             p.queue.try_send(message).is_ok()

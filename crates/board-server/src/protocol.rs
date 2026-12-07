@@ -38,6 +38,18 @@ pub(crate) enum Incoming {
         page: String,
         ids: Vec<String>,
     },
+    /// An owner turns leading on or off (change `facilitation`, design D1).
+    Lead {
+        on: bool,
+    },
+    /// The facilitator's current page (change `facilitation`, design D1).
+    Goto {
+        page: String,
+    },
+    /// The presenter's current slide, `None` at the end (change `facilitation`, design D1).
+    Present {
+        frame: Option<String>,
+    },
 }
 
 /// The pointer of `from` relayed to the others (change `presence`, design D1).
@@ -45,6 +57,26 @@ pub(crate) fn cursor(from: &str, page: Option<&str>, x: f64, y: f64) -> Utf8Byte
     match page {
         Some(page) => json!({ "t": "cursor", "from": from, "page": page, "x": x, "y": y }),
         None => json!({ "t": "cursor", "from": from, "page": null }),
+    }
+    .to_string()
+    .into()
+}
+
+/// The page `page` the facilitator `from` leads to (change `facilitation`, design D1).
+pub(crate) fn goto(from: &str, page: &str) -> Utf8Bytes {
+    json!({ "t": "goto", "from": from, "page": page })
+        .to_string()
+        .into()
+}
+
+/// The slide `frame` of the presenter `from`, numbered `n` of `total` (change `facilitation`,
+/// design D1); the end of the presentation when `frame` is `None`.
+pub(crate) fn slide(from: &str, frame: Option<&str>, n: usize, total: usize) -> Utf8Bytes {
+    match frame {
+        Some(frame) => {
+            json!({ "t": "slide", "from": from, "frame": frame, "n": n, "total": total })
+        }
+        None => json!({ "t": "slide", "from": from, "frame": null }),
     }
     .to_string()
     .into()
@@ -66,6 +98,7 @@ pub(crate) fn welcome(
     seq: u64,
     cursor_ms: u64,
     document: &Document,
+    slide: Option<serde_json::Value>,
 ) -> Utf8Bytes {
     let mut message = json!({
         "t": "welcome",
@@ -92,6 +125,10 @@ pub(crate) fn welcome(
     // The name of a guest of a link (change `guest-links`, design D3).
     if let Some(name) = &p.name {
         message["name"] = json!(name);
+    }
+    // The slide another participant presents (change `facilitation`, design D1).
+    if let Some(slide) = slide {
+        message["slide"] = slide;
     }
     message.to_string().into()
 }

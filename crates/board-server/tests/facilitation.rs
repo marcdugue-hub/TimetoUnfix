@@ -1,0 +1,521 @@
+//! The facilitation of an online board (change `facilitation`, spec `facilitation`): the
+//! facilitator an owner turns on, the pages it leads to, shared with the participants present, and
+//! the presentation every participant follows. Each test names its requirement and scenario in its
+//! doc line.
+
+mod common;
+
+use board_model::{PatchOp, ShapeId};
+use board_oidc_fake::FakeProvider;
+use board_server::Config;
+use common::auth::{config_signed_in, join_as};
+use common::links::*;
+use common::*;
+use futures_util::StreamExt;
+use serde_json::Value;
+use tokio_tungstenite::tungstenite::Message;
+
+const A: &str = "a@example.test";
+const B: &str = "b@example.test";
+
+/// A signed-in server and its first owner on board "a" of the pages "p1" (the frame "f1" and the
+/// Post-it "s1") and "p2" (the frame "f2" and the Post-it "s2"), whose slides are "f1" then "f2".
+struct Workshop {
+    fake: FakeProvider,
+    config: Config,
+    owner: Owner,
+    socket: Socket,
+    welcome: Value,
+}
+
+/// The workshop of a server whose configuration `adjust` gives.
+async fn workshop(adjust: impl FnOnce(&mut Config)) -> Workshop {
+    let fake = board_oidc_fake::start().await.expect("the fake provider");
+    let mut config = config_signed_in(&fake, &[A, B]);
+    adjust(&mut config);
+    let addr = start(config.clone()).await;
+    let owner = Owner::sign_in(addr, &fake, &config, A).await;
+    let (mut socket, welcome) = owner.join("a").await;
+    assert_eq!(welcome["role"], "owner", "{welcome}");
+    with_pages(
+        &mut socket,
+        vec![
+            named_page("p1", "One", vec![frame_at("f1", 0.0), post_it("s1", 10.0)]),
+            named_page("p2", "Two", vec![frame_at("f2", 0.0), post_it("s2", 10.0)]),
+        ],
+    )
+    .await;
+    apply(
+        &mut socket,
+        vec![PatchOp::Slides {
+            ids: vec![ShapeId::new("f1"), ShapeId::new("f2")],
+        }],
+    )
+    .await;
+    Workshop {
+        fake,
+        config,
+        owner,
+        socket,
+        welcome,
+    }
+}
+
+impl Workshop {
+    /// A guest named `name` of the guest link, set now to share `pages`: its socket and welcome.
+    async fn guest(&self, name: &str, pages: &[&str]) -> (Socket, Value) {
+        let token = self.owner.token("a", "guest", pages).await;
+        let mut socket = join_as(
+            self.owner.addr,
+            "a",
+            &format!("link={token}&name={name}"),
+            None,
+            None,
+        )
+        .await;
+        let welcome = next_of(&mut socket, "welcome").await;
+        (socket, welcome)
+    }
+
+    /// A reader of the reader link, set now to share `pages`: its socket and welcome.
+    async fn reader(&self, pages: &[&str]) -> (Socket, Value) {
+        let token = self.owner.token("a", "reader", pages).await;
+        let mut socket = join_as(self.owner.addr, "a", &format!("link={token}"), None, None).await;
+        let welcome = next_of(&mut socket, "welcome").await;
+        (socket, welcome)
+    }
+
+    /// The second owner, made a co-owner of "a" and joined: its socket and welcome.
+    async fn second_owner(&self) -> (Socket, Value) {
+        assert_eq!(self.owner.add_owner("a", B).await.status, 200);
+        let second = Owner::sign_in(self.owner.addr, &self.fake, &self.config, B).await;
+        second.join("a").await
+    }
+
+    /// The pages the stored link `kind` of "a" shares.
+    async fn stored_pages(&self, kind: &str) -> Vec<String> {
+        let links = self.owner.read_links("a").await.json();
+        links[kind]["pages"]
+            .as_array()
+            .unwrap_or_else(|| panic!("a {kind} link: {links}"))
+            .iter()
+            .map(|p| p.as_str().expect("a page id").to_owned())
+            .collect()
+    }
+}
+
+/// The participant ids a `peers` message marks as the facilitator.
+fn leaders_in(peers: &Value) -> Vec<Value> {
+    peers["peers"]
+        .as_array()
+        .expect("a list of participants")
+        .iter()
+        .filter(|entry| entry["lead"] == true)
+        .map(|entry| entry["participant"].clone())
+        .collect()
+}
+
+/// The first `peers` message that marks a facilitator, within the wait of a message that must
+/// come; `None` when none comes.
+async fn marked(socket: &mut Socket) -> Option<Value> {
+    let deadline = tokio::time::Instant::now() + WAIT;
+    loop {
+        let left = deadline.saturating_duration_since(tokio::time::Instant::now());
+        let Ok(Some(Ok(Message::Text(text)))) = tokio::time::timeout(left, socket.next()).await
+        else {
+            return None;
+        };
+        let message: Value = serde_json::from_str(&text).expect("a JSON message");
+        if message["t"] == "peers" && !leaders_in(&message).is_empty() {
+            return Some(message);
+        }
+    }
+}
+
+/// Sends `lead` on or off.
+async fn send_lead(socket: &mut Socket, on: bool) {
+    send(socket, serde_json::json!({ "t": "lead", "on": on })).await;
+}
+
+/// An owner leads the workshop › The server names the facilitator in the list of participants
+#[tokio::test]
+async fn an_owner_leads_the_workshop_the_server_names_the_facilitator_in_the_list_of_participants()
+{
+    let mut w = workshop(|_| {}).await;
+    let (mut guest, _) = w.guest("Bob", &["p1"]).await;
+    frames_of(&mut guest, "peers").await;
+    send_lead(&mut w.socket, true).await;
+    let peers = marked(&mut guest)
+        .await
+        .expect("a list of participants that marks the facilitator");
+    assert_eq!(leaders_in(&peers), vec![w.welcome["participant"].clone()]);
+}
+
+/// The server checks every facilitation message › A guest cannot lead
+#[tokio::test]
+async fn the_server_checks_every_facilitation_message_a_guest_cannot_lead() {
+    let mut w = workshop(|_| {}).await;
+    let (mut guest, _) = w.guest("Bob", &["p1"]).await;
+    frames_of(&mut w.socket, "peers").await;
+    send_lead(&mut guest, true).await;
+    let lists = frames_of(&mut w.socket, "peers").await;
+    let leaders: Vec<Value> = lists.iter().flat_map(leaders_in).collect();
+    assert_eq!(leaders, Vec::<Value>::new(), "{lists:?}");
+}
+
+/// Sends `goto` to `page`.
+async fn send_goto(socket: &mut Socket, page: &str) {
+    send(socket, serde_json::json!({ "t": "goto", "page": page })).await;
+}
+
+/// The places, in `frames`, of the first welcome whose document holds `page` and of the first
+/// message `goto` to `page`.
+fn welcome_then_goto(frames: &[Value], page: &str) -> (Option<usize>, Option<usize>) {
+    let welcome = frames
+        .iter()
+        .position(|m| m["t"] == "welcome" && page_ids(&document_of(m)).iter().any(|p| p == page));
+    let goto = frames
+        .iter()
+        .position(|m| m["t"] == "goto" && m["page"] == page);
+    (welcome, goto)
+}
+
+/// Asserts that `frames` hold a welcome holding `page`, then a message `goto` to `page`.
+fn assert_welcomed_then_led(frames: &[Value], page: &str) {
+    match welcome_then_goto(frames, page) {
+        (Some(welcome), Some(goto)) => assert!(welcome < goto, "{frames:?}"),
+        found => panic!("a welcome holding {page} then a goto {page}, found {found:?}: {frames:?}"),
+    }
+}
+
+/// The facilitator's page becomes shared with the participants present › The server adds the page
+/// to the links of the connected participants only
+#[tokio::test]
+async fn the_facilitators_page_becomes_shared_with_the_participants_present_the_server_adds_the_page_to_the_links_of_the_connected_participants_only()
+ {
+    let mut w = workshop(|_| {}).await;
+    w.owner.token("a", "reader", &["p1"]).await;
+    let (mut guest, _) = w.guest("Bob", &["p1"]).await;
+    send_lead(&mut w.socket, true).await;
+    send_goto(&mut w.socket, "p2").await;
+    let frames = frames_of_any(&mut guest).await;
+    assert_welcomed_then_led(&frames, "p2");
+    assert_eq!(w.stored_pages("guest").await, vec!["p1", "p2"]);
+    assert_eq!(w.stored_pages("reader").await, vec!["p1"]);
+}
+
+/// The facilitator's page becomes shared with the participants present › The reader link gains
+/// the page when a reader is connected
+#[tokio::test]
+async fn the_facilitators_page_becomes_shared_with_the_participants_present_the_reader_link_gains_the_page_when_a_reader_is_connected()
+ {
+    let mut w = workshop(|_| {}).await;
+    let (mut reader, _) = w.reader(&["p1"]).await;
+    send_lead(&mut w.socket, true).await;
+    send_goto(&mut w.socket, "p2").await;
+    let frames = frames_of_any(&mut reader).await;
+    assert_welcomed_then_led(&frames, "p2");
+    assert_eq!(w.stored_pages("reader").await, vec!["p1", "p2"]);
+}
+
+/// The facilitator's page becomes shared with the participants present › Following never
+/// unshares a page
+#[tokio::test]
+async fn the_facilitators_page_becomes_shared_with_the_participants_present_following_never_unshares_a_page()
+ {
+    let mut w = workshop(|_| {}).await;
+    let (mut guest, _) = w.guest("Bob", &["p1", "p2"]).await;
+    send_lead(&mut w.socket, true).await;
+    send_goto(&mut w.socket, "p1").await;
+    send_goto(&mut w.socket, "p2").await;
+    let led: Vec<Value> = frames_of(&mut guest, "goto")
+        .await
+        .iter()
+        .map(|m| m["page"].clone())
+        .collect();
+    assert_eq!(led, vec![Value::from("p1"), Value::from("p2")]);
+    assert_eq!(w.stored_pages("guest").await, vec!["p1", "p2"]);
+}
+
+/// Asserts that `socket` is still connected: a patch it sends comes back numbered.
+async fn still_connected(socket: &mut Socket, id: &str) {
+    send_patch(socket, vec![put(id, 0.0)]).await;
+    let message = next_of(socket, "patch").await;
+    assert!(message["seq"].is_u64(), "{message}");
+}
+
+/// The server checks every facilitation message › A goto of a participant who does not lead is
+/// dropped
+#[tokio::test]
+async fn the_server_checks_every_facilitation_message_a_goto_of_a_participant_who_does_not_lead_is_dropped()
+ {
+    let mut w = workshop(|_| {}).await;
+    let (_second, _) = w.second_owner().await;
+    let (mut guest, _) = w.guest("Bob", &["p1"]).await;
+    send_goto(&mut w.socket, "p2").await;
+    assert_eq!(frames_of(&mut guest, "goto").await, Vec::<Value>::new());
+    assert_eq!(w.stored_pages("guest").await, vec!["p1"]);
+}
+
+/// The server checks every facilitation message › A goto to an unknown page is dropped
+#[tokio::test]
+async fn the_server_checks_every_facilitation_message_a_goto_to_an_unknown_page_is_dropped() {
+    let mut w = workshop(|_| {}).await;
+    let (mut guest, _) = w.guest("Bob", &["p1"]).await;
+    send_lead(&mut w.socket, true).await;
+    send_goto(&mut w.socket, "nowhere").await;
+    assert_eq!(frames_of(&mut guest, "goto").await, Vec::<Value>::new());
+    assert_eq!(frames_of(&mut w.socket, "error").await, Vec::<Value>::new());
+    still_connected(&mut w.socket, "s9").await;
+}
+
+/// The server checks every facilitation message › Facilitation messages take a token of the rate
+#[tokio::test]
+async fn the_server_checks_every_facilitation_message_facilitation_messages_take_a_token_of_the_rate()
+ {
+    let mut w = workshop(|config| config.max_messages_per_second = 5).await;
+    let (mut guest, _) = w.guest("Bob", &["p1", "p2"]).await;
+    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    send_lead(&mut w.socket, true).await;
+    for i in 0..20 {
+        send_goto(&mut w.socket, if i % 2 == 0 { "p1" } else { "p2" }).await;
+    }
+    let started = std::time::Instant::now();
+    let led = frames_of(&mut guest, "goto").await;
+    assert!(led.len() <= 5, "{led:?}");
+    assert_eq!(frames_of(&mut w.socket, "error").await, Vec::<Value>::new());
+    tokio::time::sleep(std::time::Duration::from_secs(1).saturating_sub(started.elapsed())).await;
+    still_connected(&mut w.socket, "s9").await;
+}
+
+/// Sends `present` of `frame`, or its end when `None`.
+async fn send_present(socket: &mut Socket, frame: Option<&str>) {
+    send(
+        socket,
+        serde_json::json!({ "t": "present", "frame": frame }),
+    )
+    .await;
+}
+
+/// True when the welcome `message` holds the page `page`.
+fn welcome_holds(message: &Value, page: &str) -> bool {
+    message["t"] == "welcome" && page_ids(&document_of(message)).iter().any(|p| p == page)
+}
+
+/// The slides of a presentation do not share their pages › The server lends the slide page for
+/// the presentation only
+#[tokio::test]
+async fn the_slides_of_a_presentation_do_not_share_their_pages_the_server_lends_the_slide_page_for_the_presentation_only()
+ {
+    let mut w = workshop(|_| {}).await;
+    let (mut guest, _) = w.guest("Bob", &["p1"]).await;
+    send_present(&mut w.socket, Some("f2")).await;
+    let started = frames_of_any(&mut guest).await;
+    let welcome = started
+        .iter()
+        .position(|m| welcome_holds(m, "p2") && m["slide"]["frame"] == "f2")
+        .unwrap_or_else(|| panic!("a welcome holding p2 and the slide f2: {started:?}"));
+    assert_eq!(started[welcome]["slide"]["n"], 2, "{started:?}");
+    assert_eq!(started[welcome]["slide"]["total"], 2, "{started:?}");
+    let slide = started
+        .iter()
+        .position(|m| m["t"] == "slide" && m["frame"] == "f2")
+        .unwrap_or_else(|| panic!("a message slide f2: {started:?}"));
+    assert!(welcome < slide, "{started:?}");
+    assert_eq!(started[slide]["n"], 2);
+    assert_eq!(started[slide]["total"], 2);
+    send_present(&mut w.socket, None).await;
+    let ended = frames_of_any(&mut guest).await;
+    assert!(
+        ended
+            .iter()
+            .any(|m| m["t"] == "slide" && m["frame"].is_null()),
+        "a message slide null: {ended:?}"
+    );
+    let last = ended
+        .iter()
+        .rev()
+        .find(|m| m["t"] == "welcome")
+        .unwrap_or_else(|| panic!("a welcome: {ended:?}"));
+    assert!(!welcome_holds(last, "p2"), "{last}");
+    assert!(last.get("slide").is_none(), "{last}");
+    assert_eq!(w.stored_pages("guest").await, vec!["p1"]);
+}
+
+/// The slides of a presentation do not share their pages › A guest cannot write on a lent slide
+/// page
+#[tokio::test]
+async fn the_slides_of_a_presentation_do_not_share_their_pages_a_guest_cannot_write_on_a_lent_slide_page()
+ {
+    let mut w = workshop(|_| {}).await;
+    let (mut guest, _) = w.guest("Bob", &["p1"]).await;
+    send_present(&mut w.socket, Some("f2")).await;
+    let started = frames_of_any(&mut guest).await;
+    assert!(
+        started.iter().any(|m| welcome_holds(m, "p2")),
+        "{started:?}"
+    );
+    frames_of_any(&mut w.socket).await;
+    send_patch(
+        &mut guest,
+        vec![put_on(&board_model::PageId::new("p2"), post_it("s2", 50.0))],
+    )
+    .await;
+    let error = next_of(&mut guest, "error").await;
+    assert_eq!(error["code"], "forbidden", "{error}");
+    assert_eq!(frames_of(&mut w.socket, "patch").await, Vec::<Value>::new());
+}
+
+/// The slides of a presentation do not share their pages › A goto during a presentation shares
+/// nothing
+#[tokio::test]
+async fn the_slides_of_a_presentation_do_not_share_their_pages_a_goto_during_a_presentation_shares_nothing()
+ {
+    let mut w = workshop(|_| {}).await;
+    let (mut guest, _) = w.guest("Bob", &["p1"]).await;
+    send_lead(&mut w.socket, true).await;
+    send_present(&mut w.socket, Some("f2")).await;
+    frames_of_any(&mut guest).await;
+    send_goto(&mut w.socket, "p2").await;
+    assert_eq!(frames_of(&mut guest, "goto").await, Vec::<Value>::new());
+    assert_eq!(w.stored_pages("guest").await, vec!["p1"]);
+}
+
+/// The presentation of an owner is followed by every participant › A second owner cannot start
+/// another presentation
+#[tokio::test]
+async fn the_presentation_of_an_owner_is_followed_by_every_participant_a_second_owner_cannot_start_another_presentation()
+ {
+    let mut w = workshop(|_| {}).await;
+    let (mut second, _) = w.second_owner().await;
+    let (mut guest, _) = w.guest("Bob", &["p1", "p2"]).await;
+    send_present(&mut w.socket, Some("f1")).await;
+    assert_eq!(next_of(&mut guest, "slide").await["frame"], "f1");
+    frames_of_any(&mut second).await;
+    send_present(&mut second, Some("f2")).await;
+    for socket in [&mut w.socket, &mut guest] {
+        let slides = frames_of(socket, "slide").await;
+        assert_eq!(slides, Vec::<Value>::new());
+    }
+    let (_, joiner) = w.reader(&["p1"]).await;
+    assert_eq!(joiner["slide"]["frame"], "f1", "{joiner}");
+}
+
+/// The server checks every facilitation message › A guest cannot present
+#[tokio::test]
+async fn the_server_checks_every_facilitation_message_a_guest_cannot_present() {
+    let mut w = workshop(|_| {}).await;
+    let (mut guest, _) = w.guest("Bob", &["p1"]).await;
+    frames_of_any(&mut w.socket).await;
+    send_present(&mut guest, Some("f1")).await;
+    assert_eq!(frames_of(&mut w.socket, "slide").await, Vec::<Value>::new());
+}
+
+/// The server checks every facilitation message › A present of an unknown frame is dropped
+#[tokio::test]
+async fn the_server_checks_every_facilitation_message_a_present_of_an_unknown_frame_is_dropped() {
+    let mut w = workshop(|_| {}).await;
+    let (mut guest, _) = w.guest("Bob", &["p1"]).await;
+    send_present(&mut w.socket, Some("nowhere")).await;
+    assert_eq!(frames_of(&mut guest, "slide").await, Vec::<Value>::new());
+}
+
+/// The presentation of an owner is followed by every participant › A participant who joins
+/// during the presentation follows it
+#[tokio::test]
+async fn the_presentation_of_an_owner_is_followed_by_every_participant_a_participant_who_joins_during_the_presentation_follows_it()
+ {
+    let mut w = workshop(|_| {}).await;
+    send_present(&mut w.socket, Some("f2")).await;
+    frames_of_any(&mut w.socket).await;
+    let (_dan, welcome) = w.guest("Dan", &["p1"]).await;
+    assert!(welcome_holds(&welcome, "p2"), "{welcome}");
+    assert_eq!(
+        welcome["slide"],
+        serde_json::json!({ "frame": "f2", "n": 2, "total": 2 })
+    );
+}
+
+/// The server checks every facilitation message › An end of presentation when none runs is
+/// dropped (a guard of the check of `facilitation::present` added in Part A)
+#[tokio::test]
+async fn the_server_checks_every_facilitation_message_an_end_of_presentation_when_none_runs_is_dropped()
+ {
+    let mut w = workshop(|_| {}).await;
+    let (mut guest, _) = w.guest("Bob", &["p1"]).await;
+    frames_of_any(&mut w.socket).await;
+    send_present(&mut w.socket, None).await;
+    assert_eq!(frames_of(&mut guest, "slide").await, Vec::<Value>::new());
+    assert_eq!(frames_of(&mut guest, "welcome").await, Vec::<Value>::new());
+}
+
+/// Asserts that a patch of the owner that moves the frame "f2" of "p2" is applied.
+async fn owner_moves_f2(w: &mut Workshop) {
+    send_patch(
+        &mut w.socket,
+        vec![put_on(
+            &board_model::PageId::new("p2"),
+            frame_at("f2", 50.0),
+        )],
+    )
+    .await;
+    let message = next_of_either(&mut w.socket, &["patch", "error"]).await;
+    assert_eq!(message["t"], "patch", "{message}");
+}
+
+/// The next message of `socket` whose type is one of `types`.
+async fn next_of_either(socket: &mut Socket, types: &[&str]) -> Value {
+    loop {
+        let message = recv_any(socket).await;
+        if types.iter().any(|t| message["t"] == *t) {
+            return message;
+        }
+    }
+}
+
+/// The slides of a presentation do not share their pages › The end of a presentation releases a
+/// follower's hold on the lent page
+#[tokio::test]
+async fn the_slides_of_a_presentation_do_not_share_their_pages_the_end_of_a_presentation_releases_a_followers_hold_on_the_lent_page()
+ {
+    let mut w = workshop(|_| {}).await;
+    let (mut guest, guest_welcome) = w.guest("Bob", &["p1"]).await;
+    send_present(&mut w.socket, Some("f2")).await;
+    frames_of_any(&mut guest).await;
+    send_cursor(&mut guest, Some("p2"), 10.0, 10.0).await;
+    send_select(&mut guest, 1, "p2", &["f2"]).await;
+    frames_of_any(&mut w.socket).await;
+    send_present(&mut w.socket, None).await;
+    let lists = frames_of(&mut w.socket, "peers").await;
+    let entry = lists
+        .last()
+        .and_then(|list| list["peers"].as_array())
+        .and_then(|peers| {
+            peers
+                .iter()
+                .find(|p| p["participant"] == guest_welcome["participant"])
+        })
+        .unwrap_or_else(|| panic!("a list of participants after the end: {lists:?}"))
+        .clone();
+    assert_eq!(entry["held"], serde_json::json!([]), "{entry}");
+    assert!(entry.get("page").is_none(), "{entry}");
+    owner_moves_f2(&mut w).await;
+}
+
+/// The slides of a presentation do not share their pages › A lent slide page grants no hold
+#[tokio::test]
+async fn the_slides_of_a_presentation_do_not_share_their_pages_a_lent_slide_page_grants_no_hold() {
+    let mut w = workshop(|_| {}).await;
+    let (mut guest, guest_welcome) = w.guest("Bob", &["p1"]).await;
+    send_present(&mut w.socket, Some("f2")).await;
+    frames_of_any(&mut guest).await;
+    frames_of_any(&mut w.socket).await;
+    send_select(&mut guest, 1, "p2", &["f2"]).await;
+    let lists = frames_of(&mut w.socket, "peers").await;
+    assert_eq!(
+        held_in(&lists, &guest_welcome["participant"]),
+        serde_json::json!([]),
+        "{lists:?}"
+    );
+    owner_moves_f2(&mut w).await;
+}

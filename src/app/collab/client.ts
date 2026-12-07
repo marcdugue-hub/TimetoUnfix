@@ -1,10 +1,19 @@
 import type { Camera, Delta, Document, Input, Patch } from '../../core-pkg/board'
 import type { BoardLink, BoardTransport, UploadAnswer } from '../../host/online'
 import { retryDelay } from './backoff'
+import { leaderOf, selfLeads, shouldGoto, slideOf } from './facilitation'
 import { type MediaAddresses, mediaAddresses } from './media'
 import { Pending } from './pending'
 import { heldByOthers, keptSelection, type Peer, Throttle } from './presence'
-import type { CursorMessage, PatchMessage, Role, SelectMessage, ServerMessage } from './protocol'
+import type {
+	CursorMessage,
+	FacilitationMessage,
+	PatchMessage,
+	Role,
+	SelectMessage,
+	ServerMessage,
+	Slide,
+} from './protocol'
 
 /** What the views of the presence read (change `presence`, design D6). */
 export interface Presence {
@@ -12,6 +21,13 @@ export interface Presence {
 	color: number | null
 	peers: Peer[]
 	cursors: Map<string, { page: string; x: number; y: number }>
+}
+
+/** What the views of the facilitation read (change `facilitation`, design D4). */
+export interface Facilitation {
+	leader: Peer | null
+	selfLeads: boolean
+	slide: Slide | null
 }
 
 /** What the client needs of the gateway: the only path to the core (foundations, D1). */
@@ -179,6 +195,12 @@ export class OnlineClient {
 	private sentSelection: { page: string; ids: string[] } | null = null
 	/** The held ids last given to the gateway, as a key. */
 	private givenHeld = ''
+	/** The facilitation (change `facilitation`, design D4): the page of the last `goto` sent,
+	 * whether this page presents, the slide it follows. */
+	private sentGoto: string | null = null
+	private presenting = false
+	private slide: Slide | null = null
+	private readonly facilitationListeners = new Set<(facilitation: Facilitation) => void>()
 
 	constructor(
 		private readonly gateway: OnlineGateway,
@@ -218,6 +240,66 @@ export class OnlineClient {
 	/** The pointer of the user over page `page` of the board, `null` when it left the board. */
 	cursor(page: string, x: number | null, y = 0): void {
 		this.cursorThrottle.push(x === null ? { t: 'cursor', page: null } : { t: 'cursor', page, x, y })
+	}
+
+	/** Turns leading on or off, an owner only (change `facilitation`, design D4). */
+	lead(on: boolean): void {
+		if (!this.facilitates()) return
+		this.sendFacilitation({ t: 'lead', on })
+		if (!on) return
+		// Starting to lead takes the participants to the current page (design D8).
+		const page = this.gateway.currentPage()
+		this.sentGoto = page
+		this.sendFacilitation({ t: 'goto', page })
+	}
+
+	/** The presenter's current slide, `null` at the end, an owner only (design D4). */
+	present(frame: string | null): void {
+		if (!this.facilitates()) return
+		this.presenting = frame !== null
+		this.sendFacilitation({ t: 'present', frame })
+	}
+
+	/** Follows the facilitation: the leader, whether the page leads, the followed slide. */
+	onFacilitation(listener: (facilitation: Facilitation) => void): () => void {
+		this.facilitationListeners.add(listener)
+		return () => this.facilitationListeners.delete(listener)
+	}
+
+	/** The facilitation as the views read it. */
+	facilitation(): Facilitation {
+		return {
+			leader: leaderOf(this.peers, this.participant),
+			selfLeads: selfLeads(this.peers, this.participant),
+			slide: this.slide,
+		}
+	}
+
+	/** True when this page may lead and present: an owner who joined. */
+	private facilitates(): boolean {
+		return this.participant !== null && this.currentRole === 'owner'
+	}
+
+	private sendFacilitation(message: FacilitationMessage): void {
+		this.link?.send(JSON.stringify(message))
+	}
+
+	private facilitationChanged(): void {
+		const facilitation = this.facilitation()
+		for (const listener of this.facilitationListeners) listener(facilitation)
+	}
+
+	/** Sends the `goto` of the page of `delta` while the page leads and does not present. */
+	private sendGoto(delta: Delta): void {
+		const state = {
+			leading: selfLeads(this.peers, this.participant),
+			presenting: this.presenting,
+			page: delta.page,
+			sent: this.sentGoto,
+		}
+		if (!this.facilitates() || !shouldGoto(state)) return
+		this.sentGoto = delta.page
+		this.sendFacilitation({ t: 'goto', page: delta.page })
 	}
 
 	/** The account of a signed-in owner, given by its welcome (change `owner-auth`, design D8). */
@@ -400,6 +482,7 @@ export class OnlineClient {
 			this.gateway.send({ type: 'clearSelection', t: 0 }, false)
 		}
 		this.presenceChanged()
+		this.facilitationChanged()
 	}
 
 	private changed(): void {
@@ -416,6 +499,7 @@ export class OnlineClient {
 		// After the patch, so that the server holds an element the step made (design D6).
 		this.sendSelection(delta)
 		this.giveHeld()
+		this.sendGoto(delta)
 	}
 
 	private receive(text: string): void {
@@ -446,6 +530,14 @@ export class OnlineClient {
 			else
 				this.cursors.set(message.from, { page: message.page, x: message.x ?? 0, y: message.y ?? 0 })
 			this.presenceChanged()
+		} else if (message.t === 'goto') {
+			// The welcome that brings a newly shared page comes before (design D4).
+			if (this.gateway.pages().some((p) => p.id === message.page)) {
+				this.gateway.switchPage(message.page)
+			}
+		} else if (message.t === 'slide') {
+			this.slide = slideOf(message)
+			this.facilitationChanged()
 		}
 	}
 
@@ -508,6 +600,9 @@ export class OnlineClient {
 		this.current = 'joined'
 		this.attempt = 0
 		this.changed()
+		// A welcome without a slide ends a followed presentation (design D4).
+		this.slide = slideOf(message)
+		this.facilitationChanged()
 		this.want(namedAssets(message.document))
 	}
 }
