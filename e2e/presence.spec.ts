@@ -391,6 +391,21 @@ test.describe('A selected element is held by its selector', () => {
 		await bob.context().close()
 	})
 
+	test('Escape releases the element', async ({ browser }) => {
+		const { ada, bob, id } = await adaAndBob(browser, 'lock escape')
+		const before = await positionOf(ada, id)
+		await adaHolds(ada, bob, id)
+		await pressEscape(ada)
+		await expect(lock(bob, 'Ada')).toHaveCount(0, { timeout: 1_000 })
+		expect(await selectedIds(ada)).toEqual([])
+		await dragShapeBy(bob, id, { x: 200, y: 0 })
+		const moved = { x: before.x + 200, y: before.y }
+		await expect.poll(() => positionOf(bob, id), { timeout: 2_000 }).toEqual(moved)
+		await expect.poll(() => positionOf(ada, id), { timeout: 2_000 }).toEqual(moved)
+		await ada.context().close()
+		await bob.context().close()
+	})
+
 	test('A participant who leaves releases its elements', async ({ browser }) => {
 		const { ada, bob, id } = await adaAndBob(browser, 'lock leave')
 		const before = await positionOf(bob, id)
