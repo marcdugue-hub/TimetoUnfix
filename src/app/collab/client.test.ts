@@ -573,4 +573,27 @@ describe('The presence of an online page (change presence, design D6)', () => {
 		vi.advanceTimersByTime(100)
 		expect(sentOf(transport.last, 'cursor').at(-1)).toEqual({ t: 'cursor', page: null })
 	})
+
+	it('sends its positions one interval and a margin apart, so that the server keeps the last', () => {
+		const transport = new FakeTransport()
+		const gateway = fakeGateway()
+		const client = new OnlineClient(
+			gateway as unknown as OnlineGateway,
+			'ws://host/board/a',
+			transport,
+		)
+		transport.last.welcome({ cursorMs: 100 })
+		client.cursor('p1', 0, 0)
+		vi.advanceTimersByTime(5)
+		client.cursor('p1', 5, 5)
+		// The server drops a position less than one interval after the last it relayed: a trailing
+		// position sent exactly one interval later may arrive a little early.
+		vi.advanceTimersByTime(105)
+		expect(sentOf(transport.last, 'cursor')).toHaveLength(1)
+		vi.advanceTimersByTime(10)
+		expect(sentOf(transport.last, 'cursor')).toEqual([
+			{ t: 'cursor', page: 'p1', x: 0, y: 0 },
+			{ t: 'cursor', page: 'p1', x: 5, y: 5 },
+		])
+	})
 })
