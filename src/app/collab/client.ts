@@ -400,14 +400,15 @@ export class OnlineClient {
 	}
 
 	private local(delta: Delta): void {
-		if (!this.applying) {
-			this.sendSelection(delta)
-			this.giveHeld()
-		}
+		if (this.applying) return
 		const patch = delta.patch
-		if (this.applying || this.participant === null || !patch || !this.link) return
-		const message: PatchMessage = { t: 'patch', patch }
-		if (this.link.send(JSON.stringify(message))) this.pending.sent(patch)
+		if (this.participant !== null && patch && this.link) {
+			const message: PatchMessage = { t: 'patch', patch }
+			if (this.link.send(JSON.stringify(message))) this.pending.sent(patch)
+		}
+		// After the patch, so that the server holds an element the step made (design D6).
+		this.sendSelection(delta)
+		this.giveHeld()
 	}
 
 	private receive(text: string): void {
