@@ -301,3 +301,50 @@ test.describe('A page the facilitator leads to joins the page list of a guest', 
 		await bob.context().close()
 	})
 })
+
+test.describe('A guest moves freely between its shared pages outside a presentation', () => {
+	test('A led guest goes back to an earlier page', async ({ browser }) => {
+		const { ada, bob } = await workshop(browser, 'goes back', ['Today', 'Target'])
+		await leadButton(ada).click()
+		await expect(following(bob)).toHaveText('Following Ada')
+		await choosePage(ada, 'Target')
+		await expect(pageControl(bob)).toContainText('Target', { timeout: 1_000 })
+		await choosePage(bob, 'Today')
+		await expect(pageControl(bob)).toContainText('Today')
+		await expect(pageControl(ada)).toContainText('Target')
+		await ada.context().close()
+		await bob.context().close()
+	})
+
+	test('A led guest never sees the names of the other pages', async ({ browser }) => {
+		const board = uniqueBoard('never sees names')
+		const ada = await ownerNamed(browser, board, ADA)
+		await renamePage(ada, await pageAt(ada, 0), 'Today')
+		await createPage(ada, 'Target')
+		await createPage(ada, 'Secret plan')
+		await expect.poll(() => pageNames(ada)).toEqual(['Today', 'Target', 'Secret plan'])
+		const today = await pageAt(ada, 0)
+		await switchPage(ada, today)
+		const token = await makeLink(ada, board, 'guest', [today])
+		const { page: bob, roles } = await openLink(browser, linkAddress(server, board, 'guest', token))
+		const frames: string[] = []
+		bob.on('websocket', (socket) =>
+			socket.on('framereceived', (frame) => {
+				frames.push(String(frame.payload))
+			}),
+		)
+		await joinAs(bob, 'Bob')
+		await expect.poll(() => roles).toEqual(['guest'])
+		await listed(bob, 2)
+		await leadButton(ada).click()
+		await expect(following(bob)).toHaveText('Following Ada')
+		await choosePage(ada, 'Target')
+		await expect(pageControl(bob)).toContainText('Target', { timeout: 1_000 })
+		await choosePage(ada, 'Today')
+		await expect(pageControl(bob)).toContainText('Today', { timeout: 1_000 })
+		expect(frames.length).toBeGreaterThan(0)
+		expect(frames.filter((f) => f.includes('Secret plan'))).toEqual([])
+		await ada.context().close()
+		await bob.context().close()
+	})
+})
