@@ -505,3 +505,16 @@ async fn the_deletion_of_an_account_is_final_a_deleted_owner_signs_in_to_a_new_e
     assert_eq!(welcome["role"], "owner", "{welcome}");
     assert_eq!(shape_ids(&document_of(&welcome)), Vec::<String>::new());
 }
+
+/// An owner deletes its account › The admin's boards made before sign-in go with its account
+#[tokio::test]
+async fn an_owner_deletes_its_account_the_admins_boards_made_before_sign_in_go_with_its_account() {
+    let fake = board_oidc_fake::start().await.expect("the fake provider");
+    let config = config_signed_in(&fake, &[A, B]);
+    common::auth::version_2_database(&config.data_dir, "old");
+    let addr = start(config.clone()).await;
+    let a = Owner::sign_in(addr, &fake, &config, A).await;
+    assert_eq!(listed(&a, "mine").await, vec!["old".to_owned()]);
+    assert_eq!(delete_account(&a).await.status, 204);
+    assert_eq!(rows(&config, "documents", "name", "old"), 0);
+}
