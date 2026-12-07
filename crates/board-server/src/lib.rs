@@ -673,7 +673,13 @@ async fn receive(hub: &Arc<Hub>, name: &str, shared: &Arc<Mutex<Room>>, from: &s
                 );
                 return;
             }
-            Ok(Incoming::Select { .. }) => todo!(),
+            Ok(Incoming::Select { n, page, ids }) => {
+                let mut room = room.lock().await;
+                if presence::claim(&mut room, from, n, &page, &ids) {
+                    presence::send_peers(&room);
+                }
+                return;
+            }
             Err(_) => Err("bad-message"),
         }
     };

@@ -95,6 +95,33 @@ pub(crate) fn cursor(
     }
 }
 
+/// Takes the selection `ids` of `from` on `page`, numbered `n` (design D4): it holds the ids of
+/// that page that no other participant holds (the first selection wins). True when the list of
+/// participants changed.
+pub(crate) fn claim(room: &mut Room, from: &str, n: u64, page: &str, ids: &[String]) -> bool {
+    let Some(on_page) = room.doc.pages.iter().find(|p| p.id.0 == page) else {
+        return false;
+    };
+    let held: std::collections::BTreeSet<String> = ids
+        .iter()
+        .filter(|id| on_page.shapes.iter().any(|s| &s.id.0 == *id))
+        .filter(|id| {
+            !room
+                .participants
+                .iter()
+                .any(|(other, p)| other != from && p.held.contains(*id))
+        })
+        .cloned()
+        .collect();
+    let Some(p) = room.participants.get_mut(from) else {
+        return false;
+    };
+    p.held = held;
+    p.select_n = n;
+    p.page = Some(page.to_owned());
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
