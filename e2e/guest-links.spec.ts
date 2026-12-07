@@ -424,6 +424,19 @@ test.describe('A guest or a reader has no access to the document settings', () =
 		await guest.context().close()
 		await owner.context().close()
 	})
+
+	test('A reader sees no document settings', async ({ browser }) => {
+		const { owner, board, id } = await boardWithPostIt(browser, 'reader settings')
+		const token = await makeLink(owner, board, 'reader')
+		const { page: reader } = await openLink(browser, linkAddress(server, board, 'reader', token))
+		await expect.poll(() => shownIds(reader), { timeout: 15_000 }).toEqual([id])
+		for (const button of ['properties-button', 'behavior-button', 'presentation-button']) {
+			await expect(reader.getByTestId(button), button).toHaveCount(0)
+			await expect(owner.getByTestId(button), button).toBeVisible()
+		}
+		await reader.context().close()
+		await owner.context().close()
+	})
 })
 
 test.describe('A participant who joined by a link never exports', () => {

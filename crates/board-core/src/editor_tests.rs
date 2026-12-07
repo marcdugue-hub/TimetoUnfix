@@ -7026,3 +7026,62 @@ fn the_star_type_command_never_turns_a_star_into_a_badge_or_back() {
     );
     assert_eq!(e.undo_count(), steps);
 }
+
+// ---------------------------------------------------------------- Escape clears the selection
+
+fn one_post_it_selected() -> Editor {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![shape("P", "postIt", None, (100.0, 100.0, 160.0, 160.0))],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    click(&mut e, 180.0, 180.0);
+    assert_eq!(sel(&e), ["P"]);
+    e.take_delta();
+    e
+}
+
+fn escape(e: &mut Editor) -> Delta {
+    e.handle(Input::KeyDown {
+        key: "Escape".to_owned(),
+        mods: mods(),
+        t: 0.0,
+    })
+}
+
+/// Escape clears the selection › Escape clears the selection
+#[test]
+fn escape_clears_the_selection() {
+    let mut e = one_post_it_selected();
+    let steps = e.undo_count();
+    let redo = e.can_redo();
+
+    let d = escape(&mut e);
+
+    assert!(sel(&e).is_empty());
+    assert!(
+        d.selection.is_empty(),
+        "the delta carries the empty selection"
+    );
+    assert_eq!(e.undo_count(), steps);
+    assert_eq!(e.can_redo(), redo);
+}
+
+/// Escape clears the selection › Escape disarms an armed tool before it clears the selection
+#[test]
+fn escape_disarms_an_armed_tool_before_it_clears_the_selection() {
+    let mut e = one_post_it_selected();
+    e.handle(Input::SetTool {
+        kind: Some("crewGovernance".to_owned()),
+        t: 0.0,
+    });
+    assert_eq!(e.tool(), Some("crewGovernance"));
+
+    escape(&mut e);
+    assert_eq!(e.tool(), None);
+    assert_eq!(sel(&e), ["P"], "the first Escape only disarms the tool");
+
+    escape(&mut e);
+    assert!(sel(&e).is_empty());
+}

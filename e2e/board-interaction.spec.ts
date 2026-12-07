@@ -36,6 +36,7 @@ import {
 	press,
 	pressBehaviorSwitch,
 	pressEscape,
+	pressedTools,
 	readCamera,
 	readDocument,
 	readHistory,
@@ -2057,5 +2058,66 @@ test.describe('The board is read-only during a presentation', () => {
 		expect((await readPresentation(page)).running).toBe(false)
 		await click(page, { x: 250, y: 322 })
 		expect(await selectedIds(page)).toEqual(['K'])
+	})
+})
+
+test.describe('Escape clears the selection', () => {
+	test('Escape clears the selection', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200)] })
+		await click(page, { x: 200, y: 200 })
+		expect(await selectedIds(page)).toEqual(['P'])
+		await pressEscape(page)
+		await expect.poll(() => selectedIds(page)).toEqual([])
+	})
+
+	test('Escape records no undo step', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await armTool(page, 'postIt')
+		await click(page, { x: 400, y: 300 })
+		const created = (await readShapes(page))[0]?.id ?? ''
+		// A new Post-it opens its text editor: the first Escape closes it and keeps the selection.
+		await pressEscape(page)
+		await expect.poll(() => editingId(page)).toBeNull()
+		expect(await selectedIds(page)).toEqual([created])
+		await pressEscape(page)
+		await expect.poll(() => selectedIds(page)).toEqual([])
+		await undo(page)
+		await expect.poll(async () => (await readShapes(page)).map((s) => s.id)).toEqual([])
+		await redo(page)
+		await expect.poll(async () => (await readShapes(page)).map((s) => s.id)).toEqual([created])
+	})
+
+	test('Escape disarms an armed tool before it clears the selection', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200)] })
+		await click(page, { x: 200, y: 200 })
+		await armTool(page, 'crewBar')
+		expect(await pressedTools(page)).toEqual(['crewBar'])
+		expect(await selectedIds(page)).toEqual(['P'])
+		await pressEscape(page)
+		await expect.poll(() => pressedTools(page)).toEqual([])
+		expect(await selectedIds(page)).toEqual(['P'])
+		await pressEscape(page)
+		await expect.poll(() => selectedIds(page)).toEqual([])
+	})
+
+	test('Escape that closes the context menu keeps the selection', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200)] })
+		await click(page, { x: 200, y: 200 })
+		const at = await toScreen(page, { x: 200, y: 200 })
+		await page.mouse.click(at.x, at.y, { button: 'right' })
+		await expect(page.getByTestId('context-menu')).toBeVisible()
+		await pressEscape(page)
+		await expect(page.getByTestId('context-menu')).toHaveCount(0)
+		expect(await selectedIds(page)).toEqual(['P'])
+	})
+
+	test('Escape that closes the text editor keeps the shape selected', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200)] })
+		const at = await toScreen(page, { x: 200, y: 200 })
+		await page.mouse.dblclick(at.x, at.y)
+		await expect.poll(() => editingId(page)).toBe('P')
+		await pressEscape(page)
+		await expect.poll(() => editingId(page)).toBeNull()
+		expect(await selectedIds(page)).toEqual(['P'])
 	})
 })

@@ -62,7 +62,7 @@ max_running_imports_per_owner = 1
 cursor_interval_ms = 50
 # How long a selection holds its elements against the others when its holder sends nothing, in
 # seconds; the holder's deselect or leave releases them at once.
-selection_hold_seconds = 120
+selection_hold_seconds = 60
 
 # The versions of the online documents (change document-versions). A document written when its
 # newest version was taken more than version_interval_seconds ago (one day) first keeps the state it

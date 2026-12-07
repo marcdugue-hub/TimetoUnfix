@@ -315,7 +315,7 @@ async fn the_presence_limits_come_from_the_configuration_file_the_presence_limit
     let empty = Config::parse("").expect("an empty file");
     assert_eq!(
         (empty.cursor_interval_ms, empty.selection_hold_seconds),
-        (50, 120)
+        (50, 60)
     );
     let set = Config::parse("cursor_interval_ms = 1000\nselection_hold_seconds = 1\n")
         .expect("both fields");
