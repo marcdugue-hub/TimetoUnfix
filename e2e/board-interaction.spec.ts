@@ -33,6 +33,7 @@ import {
 	pasteShortcut,
 	postIt,
 	presentShortcut,
+	pressedTools,
 	press,
 	pressBehaviorSwitch,
 	pressEscape,
@@ -2057,5 +2058,42 @@ test.describe('The board is read-only during a presentation', () => {
 		expect((await readPresentation(page)).running).toBe(false)
 		await click(page, { x: 250, y: 322 })
 		expect(await selectedIds(page)).toEqual(['K'])
+	})
+})
+
+test.describe('Escape clears the selection', () => {
+	test('Escape clears the selection', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200)] })
+		await click(page, { x: 200, y: 200 })
+		expect(await selectedIds(page)).toEqual(['P'])
+		await pressEscape(page)
+		await expect.poll(() => selectedIds(page)).toEqual([])
+	})
+
+	test('Escape records no undo step', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await armTool(page, 'postIt')
+		await click(page, { x: 400, y: 300 })
+		const created = (await readShapes(page))[0]?.id ?? ''
+		expect(await selectedIds(page)).toEqual([created])
+		await pressEscape(page)
+		await expect.poll(() => selectedIds(page)).toEqual([])
+		await undo(page)
+		await expect.poll(async () => (await readShapes(page)).map((s) => s.id)).toEqual([])
+		await redo(page)
+		await expect.poll(async () => (await readShapes(page)).map((s) => s.id)).toEqual([created])
+	})
+
+	test('Escape disarms an armed tool before it clears the selection', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200)] })
+		await click(page, { x: 200, y: 200 })
+		await armTool(page, 'crewBar')
+		expect(await pressedTools(page)).toEqual(['crewBar'])
+		expect(await selectedIds(page)).toEqual(['P'])
+		await pressEscape(page)
+		await expect.poll(() => pressedTools(page)).toEqual([])
+		expect(await selectedIds(page)).toEqual(['P'])
+		await pressEscape(page)
+		await expect.poll(() => selectedIds(page)).toEqual([])
 	})
 })
