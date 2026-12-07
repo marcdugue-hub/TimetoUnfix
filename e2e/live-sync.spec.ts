@@ -275,6 +275,9 @@ test('Undo online leaves the changes of the others › Undo skips a shape anothe
 	browser,
 }, info) => {
 	const { first, second, id } = await pairWithPostIt(browser, info.title)
+	// The first deselects its new Post-it, which its selection would hold (change `presence`).
+	await click(first, { x: 100, y: 700 })
+	await expect.poll(() => selectedIds(first)).toEqual([])
 	const before = await readShape(second, id)
 	await dragShapeBy(second, id, { x: 200, y: 0 })
 	const moved = await readShape(second, id)
