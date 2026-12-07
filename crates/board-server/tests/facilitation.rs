@@ -710,3 +710,62 @@ async fn a_lent_slide_page_holds_only_what_the_slide_shows_a_connector_to_a_hidd
     assert_eq!(c1.to.anchor, None, "{c1:?}");
     holds_none(&raw, &["\"out\"", "\"c2\""]);
 }
+
+/// A Post-it `id` at `x`, `y` in the group `group`.
+fn grouped(id: &str, x: f64, y: f64, group: &str) -> board_model::Shape {
+    let mut shape = note_at(id, x, y);
+    shape.group = Some(board_model::GroupId::new(group));
+    shape
+}
+
+/// The ids of the groups of `page`.
+fn group_ids(page: &board_model::Page) -> Vec<String> {
+    page.groups.iter().map(|g| g.id.0.clone()).collect()
+}
+
+/// A lent slide page holds only what the slide shows › A group is sent only with a sent member
+#[tokio::test]
+async fn a_lent_slide_page_holds_only_what_the_slide_shows_a_group_is_sent_only_with_a_sent_member()
+{
+    let shapes = vec![
+        f2(),
+        grouped("in", 10.0, 10.0, "g1"),
+        grouped("out", 1000.0, 1000.0, "g1"),
+        grouped("o1", 1200.0, 1000.0, "g2"),
+        grouped("o2", 1400.0, 1000.0, "g2"),
+    ];
+    let mut page = named_page("p2", "Two", shapes);
+    page.groups = vec![
+        board_model::Group {
+            id: board_model::GroupId::new("g0"),
+            parent: None,
+        },
+        board_model::Group {
+            id: board_model::GroupId::new("g1"),
+            parent: Some(board_model::GroupId::new("g0")),
+        },
+        board_model::Group {
+            id: board_model::GroupId::new("g2"),
+            parent: None,
+        },
+    ];
+    let mut w = lent_board("Two", Vec::new(), &["f1"]).await;
+    apply(
+        &mut w.socket,
+        vec![
+            PatchOp::PageDelete {
+                id: board_model::PageId::new("p2"),
+            },
+            PatchOp::PageCreate { page, index: 1 },
+            PatchOp::Slides {
+                ids: vec![ShapeId::new("f1"), ShapeId::new("f2")],
+            },
+        ],
+    )
+    .await;
+    let (_guest, raw) = present_f2_to_guest(&mut w).await;
+    let page = lent_page(&parsed(&raw));
+    assert_eq!(shape_ids(&page), ["f2", "in"]);
+    assert_eq!(group_ids(&page), ["g0", "g1"]);
+    holds_none(&raw, &["\"g2\"", "\"o1\"", "\"o2\"", "\"out\""]);
+}
