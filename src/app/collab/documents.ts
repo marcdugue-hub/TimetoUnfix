@@ -46,13 +46,13 @@ const DOCUMENTS = '/documents'
 const IMPORT = '/documents/import'
 
 /** The address of the route `rest` of `board`. */
-function boardAddress(board: string, rest = ''): string {
+export function boardAddress(board: string, rest = ''): string {
 	return `/board/${encodeURIComponent(board)}${rest}`
 }
 
 /** A request with the CSRF token of the session: the JSON answer (`{ done: true }` for an empty
  * one), or the code of the refusal (`unavailable` when the server cannot be reached). */
-async function call(
+export async function call(
 	fetcher: Fetcher,
 	address: string,
 	csrf: string,
@@ -92,9 +92,9 @@ async function call(
 	}
 }
 
-const UNAVAILABLE: Refused = { refused: 'unavailable' }
+export const UNAVAILABLE: Refused = { refused: 'unavailable' }
 
-function isRefused(value: unknown): value is Refused {
+export function isRefused(value: unknown): value is Refused {
 	return typeof (value as Refused).refused === 'string'
 }
 

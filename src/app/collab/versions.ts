@@ -5,7 +5,7 @@
  */
 
 import type { Fetcher } from './auth'
-import type { Refused } from './documents'
+import { boardAddress, call, isRefused, type Refused, UNAVAILABLE } from './documents'
 
 /** A version of a board: its id, the time of the state it holds (ms) and its kind. */
 export interface VersionEntry {
@@ -14,21 +14,36 @@ export interface VersionEntry {
 	kind: 'daily' | 'before-restore'
 }
 
+function isVersion(value: unknown): value is VersionEntry {
+	const entry = value as Record<string, unknown> | null
+	return (
+		typeof entry === 'object' &&
+		entry !== null &&
+		typeof entry.id === 'number' &&
+		typeof entry.time === 'number' &&
+		(entry.kind === 'daily' || entry.kind === 'before-restore')
+	)
+}
+
 /** The versions of `board`, newest first. */
 export async function readVersions(
-	_fetcher: Fetcher,
-	_csrf: string,
-	_board: string,
+	fetcher: Fetcher,
+	csrf: string,
+	board: string,
 ): Promise<{ versions: VersionEntry[] } | Refused> {
-	throw new Error('not implemented')
+	const answer = await call(fetcher, boardAddress(board, '/versions'), csrf, 'GET')
+	if (isRefused(answer)) return answer
+	const { versions } = answer
+	return Array.isArray(versions) && versions.every(isVersion) ? { versions } : UNAVAILABLE
 }
 
 /** Restores version `id` of `board`: `null` once done, or the code of the refusal. */
 export async function restoreVersion(
-	_fetcher: Fetcher,
-	_csrf: string,
-	_board: string,
-	_id: number,
+	fetcher: Fetcher,
+	csrf: string,
+	board: string,
+	id: number,
 ): Promise<string | null> {
-	throw new Error('not implemented')
+	const answer = await call(fetcher, boardAddress(board, `/versions/${id}/restore`), csrf, 'POST')
+	return isRefused(answer) ? answer.refused : null
 }

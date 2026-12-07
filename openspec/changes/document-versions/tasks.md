@@ -92,9 +92,9 @@ Test levels: configuration → `cargo test -p board-server --test config`; serve
 
 ## 14. The page's calls
 
-- [ ] 14.1 Stub: `src/app/collab/versions.ts` with `readVersions(name)` and `restoreVersion(name, id)` whose bodies `throw new Error('not implemented')`, in its own commit with a `Stub:` line.
-- [ ] 14.2 Write the failing Vitest tests in `src/app/collab/versions.test.ts`: `readVersions` gets `/board/<name>/versions` with `X-CSRF-Token` and `credentials: 'same-origin'` and returns the versions or the refusal code; `restoreVersion` posts `/board/<name>/versions/<id>/restore` and returns `null` or the code (`rate-limited`, `no-version`, `disk-low`, `too-many-shapes`, `forbidden`). Run `npx vitest run src/app/collab/versions.test.ts`; expected failure: the thrown `not implemented`.
-- [ ] 14.3 Implement them (design D9).
+- [x] 14.1 Stub: `src/app/collab/versions.ts` with `readVersions(name)` and `restoreVersion(name, id)` whose bodies `throw new Error('not implemented')`, in its own commit with a `Stub:` line.
+- [x] 14.2 Write the failing Vitest tests in `src/app/collab/versions.test.ts`: `readVersions` gets `/board/<name>/versions` with `X-CSRF-Token` and `credentials: 'same-origin'` and returns the versions or the refusal code; `restoreVersion` posts `/board/<name>/versions/<id>/restore` and returns `null` or the code (`rate-limited`, `no-version`, `disk-low`, `too-many-shapes`, `forbidden`). Run `npx vitest run src/app/collab/versions.test.ts`; expected failure: the thrown `not implemented`.
+- [x] 14.3 Implement them (design D9).
 - [ ] 14.4 Write the layering rule in `src/layering.test.ts`: only `src/app/collab/versions.ts` names `/versions`. Run `npx vitest run src/layering.test.ts`; it passes at once (only that module names it): commit it as a guard and say so.
 
 ## 15. Dictionaries
