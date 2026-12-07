@@ -853,6 +853,32 @@ impl Store {
             .map_err(failed)
     }
 
+    /// Removes the versions taken before `before` (ms since the epoch, change
+    /// `document-versions`, design D3): the boards that lost some, with their counts.
+    pub(crate) fn remove_versions_taken_before(
+        &self,
+        before: i64,
+    ) -> std::io::Result<Vec<(String, i64)>> {
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        let expired: Vec<(String, i64)> = {
+            let mut statement = tx
+                .prepare(
+                    "SELECT document, COUNT(*) FROM versions WHERE taken < ?1 GROUP BY document",
+                )
+                .map_err(failed)?;
+            statement
+                .query_map(params![before], |row| Ok((row.get(0)?, row.get(1)?)))
+                .map_err(failed)?
+                .collect::<Result<_, _>>()
+                .map_err(failed)?
+        };
+        tx.execute("DELETE FROM versions WHERE taken < ?1", params![before])
+            .map_err(failed)?;
+        tx.commit().map_err(failed)?;
+        Ok(expired)
+    }
+
     /// Stores `doc` at `seq` as a version of `document` of kind `kind`, taken now (design D5).
     pub(crate) fn add_version(
         &self,
