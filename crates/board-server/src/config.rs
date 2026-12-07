@@ -65,7 +65,8 @@ pub struct Config {
     pub max_import_entries: usize,
     /// The most bytes an imported archive may unpack to (design D1b).
     pub max_import_unpacked_bytes: u64,
-    /// Stub (change `import-one-at-a-time`): read, not used yet.
+    /// The most imports one owner account runs at once; one more is answered 429 import-running
+    /// before its body is read (change `import-one-at-a-time`, design D2).
     pub max_running_imports_per_owner: usize,
     /// The interval of the pointer positions, in milliseconds (change `presence`, design D2).
     #[serde(default = "default_cursor_interval_ms")]
