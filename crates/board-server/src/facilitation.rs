@@ -61,6 +61,20 @@ pub(crate) fn send_goto(room: &Room, from: &str, page: &str) {
 /// Takes the `present` of `from` (design D2): the ids of the participants whose view changed,
 /// `None` when the message is dropped.
 pub(crate) fn present(room: &mut Room, from: &str, frame: Option<String>) -> Option<Vec<String>> {
+    // Only an owner presents, one at a time, a slide of the document's sequence; only the
+    // presenter ends it (design D2).
+    let owner = room
+        .participants
+        .get(from)
+        .is_some_and(|p| p.role == Role::Owner);
+    let other = room.presenting.as_ref().is_some_and(|p| p.by != from);
+    let slide = frame
+        .as_deref()
+        .is_none_or(|frame| room.doc.presentation.iter().any(|s| s.0 == frame));
+    let ending = frame.is_none() && room.presenting.is_none();
+    if !owner || other || !slide || ending {
+        return None;
+    }
     // The page of the slide, lent to every participant of a link that does not share it.
     let page = frame.as_deref().and_then(|frame| page_of(room, frame));
     room.presenting = frame.map(|frame| Presenting {
