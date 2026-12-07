@@ -490,4 +490,21 @@ mod tests {
         assert_eq!(masked.name, "");
         assert_eq!(masked.id, PageId::new("p"));
     }
+
+    #[test]
+    fn mask_a_parent_not_sent_is_removed() {
+        let mut child = boxed("child", "postIt", 10.0, 10.0, 50.0, 50.0);
+        child.parent = Some(ShapeId::new("away"));
+        let mut kept = boxed("kept", "postIt", 100.0, 10.0, 50.0, 50.0);
+        kept.parent = Some(ShapeId::new("f"));
+        let page = framed(vec![
+            child,
+            kept,
+            boxed("away", "postIt", 900.0, 900.0, 50.0, 50.0),
+        ]);
+        let masked = mask(&page, "f");
+        assert_eq!(ids(&masked), ["f", "child", "kept"]);
+        assert_eq!(masked.shapes[1].parent, None);
+        assert_eq!(masked.shapes[2].parent, Some(ShapeId::new("f")));
+    }
 }
