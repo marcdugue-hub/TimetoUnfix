@@ -762,6 +762,10 @@ async fn facilitate(
             let room = &mut *room.lock().await;
             if let Some(ids) = facilitation::present(room, from, frame) {
                 facilitation::send_slide(room, from, &ids);
+                // The end takes back the lent pages and the holds on them (design D2).
+                if room.presenting.is_none() {
+                    presence::send_peers(room);
+                }
             }
         }
         Incoming::Patch { .. } | Incoming::Cursor { .. } | Incoming::Select { .. } => {}

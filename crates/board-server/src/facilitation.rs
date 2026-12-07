@@ -83,8 +83,8 @@ pub(crate) fn present(room: &mut Room, from: &str, frame: Option<String>) -> Opt
 }
 
 /// Lends the page of the slide presented in `room` to every participant of a link that does not
-/// share it, and takes back a lent page when no presentation runs (design D2): the ids whose view
-/// changed.
+/// share it, and takes back a lent page when no presentation runs, with the participant's hold
+/// and pointer page on it (design D2): the ids whose view changed.
 fn lend(room: &mut Room) -> Vec<String> {
     let page = room
         .presenting
@@ -97,6 +97,12 @@ fn lend(room: &mut Room) -> Vec<String> {
             _ => None,
         };
         if p.slide != lent {
+            // Its hold and pointer page on the page taken back are released (review of the
+            // apply: the server lends a page to read, never to hold).
+            if p.page.is_some() && p.page == p.slide {
+                p.held.clear();
+                p.page = None;
+            }
             p.slide = lent;
             changed.push(id.clone());
         }

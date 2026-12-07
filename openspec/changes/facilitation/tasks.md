@@ -109,6 +109,13 @@ Each Green below is the minimum its Red demands (protocol, rule 4): the checks o
 - [x] 14.1 Write the decision record `docs/decisions/0117-facilitation.md` (the choices of design D8 for the owner's review) and its row in `docs/decisions/README.md`; mention in `AGENTS.md`, Layers, that `src/app/facilitation/` makes no network call. Verify: `npm run lint` passes and the guard test of the docs stays green.
 - [x] 14.2 Gate: run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, and the full `npm run test:e2e`; all green. Tick every task of this file (`docs:` commit).
 
+## 15. Fixes of the review
+
+- [x] 15.1 `The slides of a presentation do not share their pages › The end of a presentation releases a follower's hold on the lent page` (`crates/board-server/tests/facilitation.rs`): taking a lent page back releases the follower's hold and pointer page on it, and the end of a presentation sends the list of participants.
+- [ ] 15.2 `› A lent slide page grants no hold`: a selection on a lent page is ignored (the claim checks the link's own pages).
+- [ ] 15.3 `lead_to` rechecks under the lock of the room, after the store write, that the sender still leads and no presentation runs before it relays the `goto`.
+- [ ] 15.4 The `presentation` and `i18n` deltas describe the built behaviour: no Presentation button for a guest or a reader, no tooltip.
+
 ## Workflow follow-up
 
 - The coordinator reviews, replays the Red commands (`red-check.sh`), checks the history (`tdd-check.sh`), opens the pull request and merges once the local gate is green.
