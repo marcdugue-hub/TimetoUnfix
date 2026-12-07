@@ -251,14 +251,16 @@ pub(crate) fn expire(room: &mut Room, now: Instant, hold: Duration) -> bool {
     changed
 }
 
-/// True when the frame `text` is a presence message (`cursor` or `select`), which a full bucket
-/// drops silently (design D2).
+/// True when the frame `text` is a presence message (`cursor` or `select`) or a facilitation
+/// message (`lead`, `goto`, `present`), which a full bucket drops silently (design D2).
 pub(crate) fn is_presence(text: &str) -> bool {
     #[derive(serde::Deserialize)]
     struct Tag<'a> {
         t: &'a str,
     }
-    serde_json::from_str::<Tag>(text).is_ok_and(|tag| tag.t == "cursor" || tag.t == "select")
+    // The facilitation messages too (change `facilitation`, design D3).
+    serde_json::from_str::<Tag>(text)
+        .is_ok_and(|tag| matches!(tag.t, "cursor" | "select" | "lead" | "goto" | "present"))
 }
 
 #[cfg(test)]
