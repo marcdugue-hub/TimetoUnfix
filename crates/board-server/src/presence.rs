@@ -200,6 +200,80 @@ mod tests {
         }
     }
 
+    /// A room of a document of the pages "page-0" (the shape "s1") and "p2", an owner "p1", a
+    /// guest "p2" of a link sharing "page-0" only, and an owner "p3" whose queue is kept: the room
+    /// and that queue.
+    fn room_with_pages() -> (Room, mpsc::Receiver<Utf8Bytes>) {
+        let mut doc = board_model::patch::fold(board_model::Document::default());
+        doc.pages[0].shapes.push(
+            serde_json::from_value(json!({
+                "id": "s1", "kind": "postIt", "x": 0.0, "y": 0.0, "w": 120.0, "h": 120.0
+            }))
+            .expect("a Post-it"),
+        );
+        let mut second = doc.pages[0].clone();
+        second.id = board_model::PageId::new("p2");
+        second.shapes.clear();
+        doc.pages.push(second);
+        let mut room = Room {
+            doc,
+            ..Room::default()
+        };
+        room.participants
+            .insert("p1".to_owned(), participant(Role::Owner, 0));
+        let mut guest = participant(Role::Guest(Some(vec!["page-0".to_owned()])), 1);
+        guest.link = Some("guest".to_owned());
+        room.participants.insert("p2".to_owned(), guest);
+        let (queue, kept) = mpsc::channel(16);
+        let mut watcher = participant(Role::Owner, 2);
+        watcher.queue = queue;
+        room.participants.insert("p3".to_owned(), watcher);
+        (room, kept)
+    }
+
+    fn relayed(room: &mut Room, from: &str, page: &str, x: f64, y: f64) -> bool {
+        let (queue, mut watch) = mpsc::channel(16);
+        room.participants.get_mut("p3").expect("p3").queue = queue;
+        cursor(
+            room,
+            from,
+            Some(page.to_owned()),
+            x,
+            y,
+            Instant::now(),
+            Duration::ZERO,
+        );
+        watch.try_recv().is_ok()
+    }
+
+    #[test]
+    fn checks_a_position_on_a_page_outside_the_document_or_the_view_is_dropped() {
+        let (mut room, _kept) = room_with_pages();
+        assert!(relayed(&mut room, "p1", "page-0", 1.0, 1.0));
+        assert!(!relayed(&mut room, "p1", "nowhere", 1.0, 1.0));
+        assert!(!relayed(&mut room, "p2", "p2", 1.0, 1.0));
+        assert_eq!(room.participants["p2"].page, None);
+    }
+
+    #[test]
+    fn checks_a_position_that_is_not_finite_or_beyond_a_billion_is_dropped() {
+        let (mut room, _kept) = room_with_pages();
+        assert!(!relayed(&mut room, "p1", "page-0", f64::INFINITY, 1.0));
+        assert!(!relayed(&mut room, "p1", "page-0", 1.0, f64::NAN));
+        assert!(!relayed(&mut room, "p1", "page-0", 2e9, 1.0));
+        assert!(relayed(&mut room, "p1", "page-0", -1e9, 1e9));
+    }
+
+    #[test]
+    fn checks_a_selection_not_newer_than_the_last_is_dropped() {
+        let (mut room, _kept) = room_with_pages();
+        assert!(claim(&mut room, "p1", 2, "page-0", &["s1".to_owned()]));
+        assert!(!claim(&mut room, "p1", 2, "page-0", &[]));
+        assert!(!claim(&mut room, "p1", 1, "page-0", &[]));
+        assert_eq!(room.participants["p1"].held, ["s1".to_owned()].into());
+        assert_eq!(room.participants["p1"].select_n, 2);
+    }
+
     fn room_of(colors: &[u8], joined: u64) -> Room {
         let mut room = Room {
             joined,

@@ -138,6 +138,17 @@ pub async fn frames_of(socket: &mut Socket, t: &str) -> Vec<Value> {
     found
 }
 
+/// Every text message that arrives on `socket` until it stays silent for a while.
+pub async fn frames_of_any(socket: &mut Socket) -> Vec<Value> {
+    let mut found = Vec::new();
+    while let Ok(Some(Ok(message))) = tokio::time::timeout(SILENCE, socket.next()).await {
+        if let Message::Text(text) = message {
+            found.push(serde_json::from_str(&text).expect("a JSON message"));
+        }
+    }
+    found
+}
+
 /// Sends the position `x`, `y` of the pointer on `page`, or its leave when `page` is `None`
 /// (change `presence`, design D1).
 pub async fn send_cursor(socket: &mut Socket, page: Option<&str>, x: f64, y: f64) {

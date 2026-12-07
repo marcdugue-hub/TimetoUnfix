@@ -287,3 +287,65 @@ async fn the_server_checks_every_presence_message_a_guest_sees_no_hold_on_a_page
     assert_eq!(entry["held"], serde_json::json!([]), "{entry}");
     assert!(entry.get("page").is_none(), "{entry}");
 }
+
+/// The server checks every presence message › A participant cannot speak for another
+#[tokio::test]
+async fn the_server_checks_every_presence_message_a_participant_cannot_speak_for_another() {
+    let addr = start(config()).await;
+    let (mut first, first_welcome) = welcomed(addr, "a", "").await;
+    let (mut second, second_welcome) = welcomed(addr, "a", "").await;
+    frames_of(&mut first, "peers").await;
+    frames_of(&mut second, "peers").await;
+    send(
+        &mut first,
+        serde_json::json!({
+            "t": "cursor", "from": second_welcome["participant"], "color": 7,
+            "role": "owner", "name": "Mallory", "page": "page-0", "x": 1.0, "y": 2.0
+        }),
+    )
+    .await;
+    let messages = frames_of_any(&mut second).await;
+    let positions: Vec<&Value> = messages.iter().filter(|m| m["t"] == "cursor").collect();
+    assert_eq!(positions.len(), 1, "{messages:?}");
+    assert_eq!(positions[0]["from"], first_welcome["participant"]);
+    assert!(positions[0].get("name").is_none(), "{}", positions[0]);
+    let lists: Vec<Value> = messages
+        .iter()
+        .filter(|m| m["t"] == "peers")
+        .cloned()
+        .collect();
+    let first_entry = entry_in(&lists, &first_welcome["participant"]);
+    let second_entry = entry_in(&lists, &second_welcome["participant"]);
+    assert_eq!(
+        first_entry["color"], first_welcome["color"],
+        "{first_entry}"
+    );
+    assert_eq!(
+        second_entry["color"], second_welcome["color"],
+        "{second_entry}"
+    );
+    assert!(first_entry.get("name").is_none(), "{first_entry}");
+}
+
+/// The server checks every presence message › Presence floods are dropped
+#[tokio::test]
+async fn the_server_checks_every_presence_message_presence_floods_are_dropped() {
+    let addr = start(Config {
+        max_messages_per_second: 5,
+        cursor_interval_ms: 1000,
+        ..config()
+    })
+    .await;
+    let mut first = joined_with(addr, "a", "").await;
+    let mut second = joined_with(addr, "a", "").await;
+    for i in 0..100 {
+        send_cursor(&mut first, Some("page-0"), f64::from(i), 0.0).await;
+    }
+    let started = std::time::Instant::now();
+    assert_eq!(frames_of(&mut second, "cursor").await.len(), 1);
+    assert_eq!(frames_of(&mut first, "error").await, Vec::<Value>::new());
+    tokio::time::sleep(Duration::from_secs(1).saturating_sub(started.elapsed())).await;
+    send_patch(&mut first, vec![put("s1", 0.0)]).await;
+    let message = next_of(&mut first, "patch").await;
+    assert!(message["seq"].is_u64(), "{message}");
+}
