@@ -150,3 +150,15 @@ async fn an_owner_leads_the_workshop_the_server_names_the_facilitator_in_the_lis
         .expect("a list of participants that marks the facilitator");
     assert_eq!(leaders_in(&peers), vec![w.welcome["participant"].clone()]);
 }
+
+/// The server checks every facilitation message › A guest cannot lead
+#[tokio::test]
+async fn the_server_checks_every_facilitation_message_a_guest_cannot_lead() {
+    let mut w = workshop(|_| {}).await;
+    let (mut guest, _) = w.guest("Bob", &["p1"]).await;
+    frames_of(&mut w.socket, "peers").await;
+    send_lead(&mut guest, true).await;
+    let lists = frames_of(&mut w.socket, "peers").await;
+    let leaders: Vec<Value> = lists.iter().flat_map(leaders_in).collect();
+    assert_eq!(leaders, Vec::<Value>::new(), "{lists:?}");
+}

@@ -107,4 +107,24 @@ mod tests {
         assert!(lead(&mut room, "o2", false));
         assert_eq!(room.leader, None);
     }
+
+    #[test]
+    fn lead_a_reader_is_ignored() {
+        let mut room = room();
+        assert!(!lead(&mut room, "r", true));
+        assert!(!lead(&mut room, "g", true));
+        assert_eq!(room.leader, None);
+    }
+
+    #[test]
+    fn left_the_leader_leaving_clears_leader() {
+        let mut room = room();
+        room.leader = Some("o1".to_owned());
+        assert_eq!(left(&mut room, "o2"), Left::default());
+        assert_eq!(room.leader.as_deref(), Some("o1"));
+        room.participants.remove("o1");
+        let gone = left(&mut room, "o1");
+        assert!(gone.leader, "{gone:?}");
+        assert_eq!(room.leader, None);
+    }
 }
