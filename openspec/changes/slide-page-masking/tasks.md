@@ -48,8 +48,8 @@ The apply runs in two parts. **Server part**: sections 0 to 5, ending at the sto
 
 ## 3. A change of slide on the same page
 
-- [ ] 3.1 Write the failing test `R › The next slide on the same page cuts the page again` (C). Expected failure: the guest receives the message `slide` "f3" with no new welcome before it (assertion, after the wait for messages of the test helpers).
-- [ ] 3.2 Implement it: `facilitation::lend` counts a participant whose lent page stays while the frame changes as changed, so `send_slide` sends it a masked welcome first and resets its `masked` (design D3). Verify: C green, then the whole `bash scripts/cargo.sh test -p board-server` green.
+- [x] 3.1 Write the failing test `R › The next slide on the same page cuts the page again` (C). Expected failure: the guest receives the message `slide` "f3" with no new welcome before it (assertion, after the wait for messages of the test helpers).
+- [x] 3.2 Implement it: `facilitation::lend` counts a participant whose lent page stays while the frame changes as changed, so `send_slide` sends it a masked welcome first and resets its `masked` (design D3). Verify: C green, then the whole `bash scripts/cargo.sh test -p board-server` green.
 
 ## 4. The list of participants
 
