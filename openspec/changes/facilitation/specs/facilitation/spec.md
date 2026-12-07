@@ -78,6 +78,11 @@ When the facilitator leads to a page, the server SHALL add that page, durably, t
 - **WHEN** the owner sends `goto` "p2"
 - **THEN** the stored guest link shares "p1" and "p2", the stored reader link shares "p1" only, and the guest receives a welcome holding "p2" before the message `goto` "p2"
 
+#### Scenario: The reader link gains the page when a reader is connected
+- **GIVEN** board "a" of pages "p1" and "p2", a reader link sharing "p1", the owner leading and a reader of the link connected
+- **WHEN** the owner sends `goto` "p2"
+- **THEN** the stored reader link shares "p1" and "p2", and the reader receives a welcome holding "p2" before the message `goto` "p2"
+
 #### Scenario: Following never unshares a page
 - **GIVEN** a guest link sharing "p1" and "p2" of board "a", the owner leading and a guest connected
 - **WHEN** the owner sends `goto` "p1" then `goto` "p2"
@@ -200,5 +205,5 @@ Turning leading on or off, being taken to a page, and following a presentation S
 
 #### Scenario: Undo after leading undoes the gesture before
 - **GIVEN** Ada has created a Post-it from the toolbar, then pressed "Lead the workshop" twice
-- **WHEN** Ada presses Cmd/Ctrl+Z
-- **THEN** the Post-it is gone on both pages
+- **WHEN** Ada presses Cmd/Ctrl+Z then Cmd/Ctrl+Shift+Z
+- **THEN** the Post-it is gone on both pages after the undo, and back on both pages after the redo
