@@ -28,6 +28,8 @@ Escape keeps reaching the core through the gateway as today; the core's idle bra
 
 Alternative rejected: clear the selection in the page (`Input::ClearSelection` from the gateway on Escape). It would duplicate the order of D1 in TypeScript and need the gateway to know whether a tool is armed or a text box selected; the core already owns that state.
 
+A Post-it created from the toolbar opens its text editor (spec `text-editing`), so in the scenario "Escape records no undo step" the first Escape closes the editor and keeps the Post-it selected (D2), and the second clears the selection; the e2e test presses both.
+
 Why disarming before deselecting: the brief keeps "closing a tool" first, and one Escape that both disarms and deselects would lose the selection a user only wanted to keep while leaving the tool.
 
 ### D2. The page's owners of Escape are unchanged

@@ -2039,9 +2039,17 @@ impl Editor {
                     self.tool = None;
                     self.gesture = Gesture::Canceled;
                 }
+                // Idle: an armed tool is disarmed, else a selected text box is cleared, else the
+                // selection is cleared like a click on the empty board, with no history entry
+                // (`board-interaction`, "Escape clears the selection").
                 _ => {
-                    self.tool = None;
-                    self.text_box = None;
+                    if self.tool.is_some() {
+                        self.tool = None;
+                    } else if self.text_box.is_some() {
+                        self.text_box = None;
+                    } else {
+                        self.selection.clear();
+                    }
                 }
             }
             return;
