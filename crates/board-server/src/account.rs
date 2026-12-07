@@ -66,6 +66,10 @@ pub(crate) async fn delete(State(hub): State<Arc<Hub>>, headers: HeaderMap) -> R
         if !matches!(removed, Ok(Ok(()))) {
             return unavailable();
         }
+        crate::log::info(
+            "board-removed",
+            json!({ "board": name, "reason": "account" }),
+        );
     }
     // 3. The account, in one transaction.
     let store = Arc::clone(&hub.store);
@@ -82,6 +86,11 @@ pub(crate) async fn delete(State(hub): State<Arc<Hub>>, headers: HeaderMap) -> R
         }
     }
     drop(boards);
+    // No address, name nor account id in the line (design D7).
+    crate::log::info(
+        "account-deleted",
+        json!({ "removed": owned.alone.len(), "left": owned.shared.len() }),
+    );
     let mut response = StatusCode::NO_CONTENT.into_response();
     if let Ok(value) = HeaderValue::from_str(&set_cookie(SESSION_COOKIE, "", 0)) {
         response.headers_mut().insert(header::SET_COOKIE, value);
