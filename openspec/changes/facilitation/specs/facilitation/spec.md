@@ -138,7 +138,7 @@ When an owner starts the presentation of an online board, every other participan
 
 ### Requirement: The slides of a presentation do not share their pages
 
-A follower SHALL see the content of a slide on a page it does not share for the time of the presentation only: the page SHALL never be added to a link, the follower SHALL NOT change it (the server refuses its patch with `forbidden`), its page list SHALL NOT show it, and the page SHALL leave the follower's board when the presentation ends.
+A follower SHALL see the content of a slide on a page it does not share for the time of the presentation only: the page SHALL never be added to a link, the follower SHALL NOT change it (the server refuses its patch with `forbidden`), its page list SHALL NOT show it, it SHALL NOT hold an element of it (the server ignores its selection there), and the page SHALL leave the follower's board when the presentation ends, with any hold or pointer page of the follower on it, the list of participants being sent again.
 
 #### Scenario: A guest sees a slide of a page it does not share
 - **GIVEN** a board whose sequence is "A" on page "Today" and "B" on page "Target", a guest link sharing "Today" only, Ada presenting "A" and Bob following
@@ -154,6 +154,16 @@ A follower SHALL see the content of a slide on a page it does not share for the 
 - **GIVEN** the owner presents "f2" on "p2" and the guest sees "p2" for the presentation only
 - **WHEN** the guest sends a patch that moves a shape of "p2"
 - **THEN** the guest receives the error `forbidden` and no participant receives a numbered patch
+
+#### Scenario: A lent slide page grants no hold
+- **GIVEN** the owner presents "f2" on "p2" of board "a", a guest link sharing "p1" and a guest connected who sees "p2" for the presentation only
+- **WHEN** the guest sends `select` of "f2" on "p2"
+- **THEN** the list of participants shows the guest holding nothing, and a patch of the owner that moves "f2" is applied
+
+#### Scenario: The end of a presentation releases a follower's hold on the lent page
+- **GIVEN** the owner presents "f2" on "p2" of board "a", a guest link sharing "p1", and a guest connected who holds an element of "p2"
+- **WHEN** the owner ends the presentation
+- **THEN** the participants receive a list in which the guest holds nothing and is on no page of "p2", and a patch of the owner that moves "f2" is applied
 
 #### Scenario: A goto during a presentation shares nothing
 - **GIVEN** the owner leads and presents "f2" on "p2" of board "a", a guest link sharing "p1" and a guest connected
