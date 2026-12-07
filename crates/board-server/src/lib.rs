@@ -471,8 +471,8 @@ async fn participate(mut socket: WebSocket, name: String, joining: Joining, hub:
     }
     let mut held = board.lock().await;
     held.participants.remove(&id);
-    // The leading of a facilitator who leaves ends (change `facilitation`, design D2).
-    facilitation::left(&mut held, &id);
+    // The leading and the presentation of a participant who leaves end (change `facilitation`).
+    facilitation::leave(&mut held, &id);
     presence::send_peers(&held);
     log::info(
         "leave",
@@ -633,6 +633,8 @@ async fn join(
             slide: None,
         },
     );
+    // A presentation running lends its slide page to the joiner (change `facilitation`, D2).
+    facilitation::joined(&mut held);
     // The welcome is the first message of the queue: any patch numbered later comes after.
     if let Some(welcome) = held.welcome(&id) {
         let _ = held.participants[&id].queue.try_send(welcome);

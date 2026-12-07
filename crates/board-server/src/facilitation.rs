@@ -75,12 +75,21 @@ pub(crate) fn present(room: &mut Room, from: &str, frame: Option<String>) -> Opt
     if !owner || other || !slide || ending {
         return None;
     }
-    // The page of the slide, lent to every participant of a link that does not share it.
-    let page = frame.as_deref().and_then(|frame| page_of(room, frame));
     room.presenting = frame.map(|frame| Presenting {
         by: from.to_owned(),
         frame,
     });
+    Some(lend(room))
+}
+
+/// Lends the page of the slide presented in `room` to every participant of a link that does not
+/// share it, and takes back a lent page when no presentation runs (design D2): the ids whose view
+/// changed.
+fn lend(room: &mut Room) -> Vec<String> {
+    let page = room
+        .presenting
+        .as_ref()
+        .and_then(|presenting| page_of(room, &presenting.frame));
     let mut changed = Vec::new();
     for (id, p) in &mut room.participants {
         let lent = match (&page, p.shared()) {
@@ -92,7 +101,13 @@ pub(crate) fn present(room: &mut Room, from: &str, frame: Option<String>) -> Opt
             changed.push(id.clone());
         }
     }
-    Some(changed)
+    changed
+}
+
+/// Lends the slide page to a participant who joins during a presentation, before its
+/// welcome (design D2).
+pub(crate) fn joined(room: &mut Room) {
+    lend(room);
 }
 
 /// The id of the page that holds the shape `frame`.
@@ -149,6 +164,8 @@ pub(crate) fn send_slide(room: &Room, from: &str, ids: &[String]) {
 pub(crate) struct Left {
     /// True when the leader left.
     pub(crate) leader: bool,
+    /// True when the presenter left: the presentation ended.
+    pub(crate) ended: bool,
     /// The ids of the participants whose view changed when the presenter left (a new welcome).
     pub(crate) welcome: Vec<String>,
 }
@@ -159,9 +176,26 @@ pub(crate) fn left(room: &mut Room, id: &str) -> Left {
     if leader {
         room.leader = None;
     }
+    let ended = room.presenting.as_ref().is_some_and(|p| p.by == id);
+    let welcome = if ended {
+        room.presenting = None;
+        lend(room)
+    } else {
+        Vec::new()
+    };
     Left {
         leader,
-        ..Left::default()
+        ended,
+        welcome,
+    }
+}
+
+/// Takes the leave of `id` and sends what it changed but the list of participants, which every
+/// leave sends: the end of its presentation (design D2).
+pub(crate) fn leave(room: &mut Room, id: &str) {
+    let gone = left(room, id);
+    if gone.ended {
+        send_slide(room, id, &gone.welcome);
     }
 }
 
