@@ -539,6 +539,58 @@ test.describe('The slides of a presentation do not share their pages', () => {
 	})
 })
 
+/** `page` makes a Post-it at the document point `at` and types `text` in it: its id. */
+async function postItWith(page: Page, at: { x: number; y: number }, text: string): Promise<string> {
+	const id = await make(page, 'postIt', at)
+	await page.keyboard.type(text)
+	await pressEscape(page)
+	await pressEscape(page)
+	return id
+}
+
+test.describe('A lent slide page holds only what the slide shows', () => {
+	test('A follower receives nothing of the slide page outside the slide', async ({ browser }) => {
+		const board = uniqueBoard('masked slide page')
+		const ada = await ownerNamed(browser, board, ADA)
+		const today = await pageAt(ada, 0)
+		await renamePage(ada, today, 'Today')
+		await createPage(ada, 'Secret plan')
+		await expect.poll(() => pageNames(ada)).toEqual(['Today', 'Secret plan'])
+		const secret = await pageAt(ada, 1)
+		await switchPage(ada, today)
+		const [a] = await makeFrames(ada, 1)
+		await switchPage(ada, secret)
+		const [b] = await makeFrames(ada, 1)
+		const inside = await postItWith(ada, { x: 640, y: 360 }, 'Inside note')
+		await postItWith(ada, { x: 2400, y: 360 }, 'Outside note')
+		await switchPage(ada, today)
+		const token = await makeLink(ada, board, 'guest', [today])
+		const { page: bob, roles } = await openLink(browser, linkAddress(server, board, 'guest', token))
+		const frames: string[] = []
+		bob.on('websocket', (socket) =>
+			socket.on('framereceived', (frame) => {
+				frames.push(String(frame.payload))
+			}),
+		)
+		await joinAs(bob, 'Bob')
+		await expect.poll(() => roles).toEqual(['guest'])
+		await listed(ada, 2)
+		await listed(bob, 2)
+		await presentFrom(ada)
+		await showsSlide(bob, a as string, '1 / 2')
+		await ada.keyboard.press('ArrowRight')
+		await showsSlide(bob, b as string, '2 / 2')
+		await expect(bob.locator(`[data-shape-id="${inside}"]`)).toBeVisible()
+		await expect(bob.locator(`[data-shape-id="${inside}"]`)).toContainText('Inside note')
+		expect(frames.length).toBeGreaterThan(0)
+		expect(frames.filter((f) => f.includes('Secret plan') || f.includes('Outside note'))).toEqual(
+			[],
+		)
+		await ada.context().close()
+		await bob.context().close()
+	})
+})
+
 /**
  * Ada on a new board holding `count` frames, and Bob, a guest of it whose connection is under the
  * test's control (`e2e/helpers/link.ts`), both listed.
