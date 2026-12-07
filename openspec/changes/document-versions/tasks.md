@@ -70,7 +70,7 @@ Test levels: configuration → `cargo test -p board-server --test config`; serve
 - [x] 10.5 Implement it: after each insert, the versions beyond `max_versions_per_document` deleted, `before-restore` ones first, oldest first (design D2).
 - [x] 10.6 Write the failing test `Versions are kept for the retention delay and within a count › A board deleted for good loses its versions`. Run `cargo test -p board-server --test versions deleted_for_good`; expected failure: the count of versions of "a" is 1, not 0.
 - [x] 10.7 Implement it: `remove_board` deletes the versions in its transaction (also reached by the trash purge).
-- [ ] 10.8 Write the test `Versions are kept for the retention delay and within a count › A duplicated board starts without versions`. Run `cargo test -p board-server --test versions duplicated_board`; expected to pass at once (`duplicate_board` copies only `documents`, owners and media links): commit it as a guard and say so.
+- [x] 10.8 Write the test `Versions are kept for the retention delay and within a count › A duplicated board starts without versions`. Run `cargo test -p board-server --test versions duplicated_board`; expected to pass at once (`duplicate_board` copies only `documents`, owners and media links): commit it as a guard and say so.
 
 ## 11. Images named by versions
 
