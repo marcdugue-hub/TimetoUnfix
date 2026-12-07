@@ -65,6 +65,14 @@ pub(crate) async fn delete(State(hub): State<Arc<Hub>>, headers: HeaderMap) -> R
             return unavailable();
         }
     }
+    // 3. The account, in one transaction.
+    let store = Arc::clone(&hub.store);
+    if !matches!(
+        tokio::task::spawn_blocking(move || store.forget_owner(owner)).await,
+        Ok(Ok(()))
+    ) {
+        return unavailable();
+    }
     drop(boards);
     let mut response = StatusCode::NO_CONTENT.into_response();
     if let Ok(value) = HeaderValue::from_str(&set_cookie(SESSION_COOKIE, "", 0)) {

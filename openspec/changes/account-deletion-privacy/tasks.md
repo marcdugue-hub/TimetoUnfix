@@ -28,8 +28,8 @@ Test levels: configuration → `cargo test -p board-server --test config`; facts
 
 ## 5. The account rows
 
-- [ ] 5.1 Write the failing test `An owner deletes its account › The account leaves no row` (a second identity of A through the Microsoft fake, in a second client). The test counts every row naming A's id: `owners`, `identities`, `sessions`, `document_owners` and `documents.owner`. Run `cargo test -p board-server --test account leaves_no_row`; expected failure: the count of owner rows of A is 1, not 0.
-- [ ] 5.2 Implement it: `Store::forget_owner` (one transaction: the account's rows of `document_owners`, its identities, its sessions left and its owner row), last step of the route (design D3, step 3).
+- [x] 5.1 Write the failing test `An owner deletes its account › The account leaves no row` (a second identity of A through the Microsoft fake, in a second client). The test counts every row naming A's id: `owners`, `identities`, `sessions`, `document_owners` and `documents.owner`. Run `cargo test -p board-server --test account leaves_no_row`; expected failure: the count of owner rows of A is 1, not 0.
+- [x] 5.2 Implement it: `Store::forget_owner` (one transaction: the account's rows of `document_owners`, its identities, its sessions left and its owner row), last step of the route (design D3, step 3).
 
 ## 6. Co-owned boards
 
