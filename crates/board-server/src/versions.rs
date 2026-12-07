@@ -92,6 +92,25 @@ pub(crate) async fn restore(
         Ok(Ok(None)) => return no_version(),
         _ => return unavailable(),
     };
+    // A restore writes two documents: refused below the minimum free disk (design D5).
+    if !crate::media::room_for(&hub.config, 0) {
+        return answer(
+            StatusCode::INSUFFICIENT_STORAGE,
+            json!({ "code": "disk-low" }),
+        );
+    }
+    // The version is checked like an imported document, before any write.
+    let whole = board_model::Patch {
+        v: board_model::PATCH_VERSION,
+        author: None,
+        base: 0,
+        ops: Vec::new(),
+    };
+    if let Err(code) =
+        crate::validate::validate(&version, &whole, hub.config.max_shapes_per_document)
+    {
+        return answer(StatusCode::BAD_REQUEST, json!({ "code": code }));
+    }
     let boards = hub.boards.lock().await;
     let Some(shared) = boards.get(&name).map(Arc::clone) else {
         // A board nobody has open is restored in storage, under the lock of the rooms.

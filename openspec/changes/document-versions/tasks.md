@@ -58,8 +58,8 @@ Test levels: configuration → `cargo test -p board-server --test config`; serve
 
 ## 9. Refusals of a restore
 
-- [ ] 9.1 Write the failing tests `An owner restores a version › A restore below the minimum free disk is refused` and `… › A version beyond the shape limit is refused` (the second restarts the server on the same data directory with `max_shapes_per_document = 2`). Run `cargo test -p board-server --test versions an_owner_restores_a_version` (the earlier restore tests pass, the two new ones fail); expected failure: 200 instead of 507 `disk-low`, then 200 instead of 400 `too-many-shapes`.
-- [ ] 9.2 Implement it: the free disk check and the `validate` of the version's document before any write (design D5).
+- [x] 9.1 Write the failing tests `An owner restores a version › A restore below the minimum free disk is refused` and `… › A version beyond the shape limit is refused` (the second restarts the server on the same data directory with `max_shapes_per_document = 2`). Run `cargo test -p board-server --test versions an_owner_restores_a_version` (the earlier restore tests pass, the two new ones fail); expected failure: 200 instead of 507 `disk-low`, then 200 instead of 400 `too-many-shapes`.
+- [x] 9.2 Implement it: the free disk check and the `validate` of the version's document before any write (design D5).
 
 ## 10. Retention, count and life of a board
 
