@@ -160,6 +160,23 @@ impl Store {
             )
             .map_err(failed)?;
         }
+        // Schema version 6 (change `document-versions`, design D2): the versions of the documents,
+        // each the zstd frame of a document, its time (`time`) and when it was stored (`taken`).
+        if version < 6 {
+            conn.execute_batch(
+                "BEGIN;
+                 CREATE TABLE IF NOT EXISTS versions (
+                   id INTEGER PRIMARY KEY, document TEXT NOT NULL, kind TEXT NOT NULL,
+                   time INTEGER NOT NULL, taken INTEGER NOT NULL, seq INTEGER NOT NULL,
+                   content BLOB NOT NULL
+                 );
+                 CREATE INDEX IF NOT EXISTS versions_document ON versions (document, taken);
+                 CREATE INDEX IF NOT EXISTS versions_taken ON versions (taken);
+                 PRAGMA user_version=6;
+                 COMMIT;",
+            )
+            .map_err(failed)?;
+        }
         let salt: Vec<u8> = conn
             .query_row(
                 "SELECT value FROM meta WHERE key = 'email_salt'",

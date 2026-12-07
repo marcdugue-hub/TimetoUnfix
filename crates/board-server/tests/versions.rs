@@ -81,3 +81,86 @@ async fn an_owner_lists_the_versions_of_a_board_the_versions_are_refused_outside
     assert_refused(&versions(&c, "a").await, 403, "forbidden");
     assert_refused(&versions(&a, "t").await, 400, "in-trash");
 }
+
+/// A version row read from the database: its id, kind, time, taken time and document.
+#[derive(Debug)]
+struct Row {
+    id: i64,
+    kind: String,
+    time: i64,
+    taken: i64,
+    content: Vec<u8>,
+}
+
+impl Row {
+    /// The document the version holds, decoded from its zstd frame.
+    fn doc(&self) -> board_model::Document {
+        let text = zstd::decode_all(self.content.as_slice()).expect("a zstd frame");
+        serde_json::from_slice(&text).expect("the JSON of a document")
+    }
+}
+
+/// The versions of `board` in the database of `config`, oldest taken first.
+fn rows(config: &Config, board: &str) -> Vec<Row> {
+    let path = std::path::Path::new(&config.data_dir).join("board-server.sqlite");
+    let conn = rusqlite::Connection::open(path).expect("the database");
+    let mut statement = conn
+        .prepare(
+            "SELECT id, kind, time, taken, content FROM versions WHERE document = ?1
+             ORDER BY taken, id",
+        )
+        .expect("the versions table");
+    statement
+        .query_map([board], |row| {
+            Ok(Row {
+                id: row.get(0)?,
+                kind: row.get(1)?,
+                time: row.get(2)?,
+                taken: row.get(3)?,
+                content: row.get(4)?,
+            })
+        })
+        .expect("the rows")
+        .collect::<Result<_, _>>()
+        .expect("the rows")
+}
+
+/// The ids of the shapes of every page of `doc`, sorted.
+fn shape_ids(doc: &board_model::Document) -> Vec<String> {
+    let mut ids: Vec<String> = doc
+        .shapes
+        .iter()
+        .chain(doc.pages.iter().flat_map(|p| p.shapes.iter()))
+        .map(|s| s.id.0.clone())
+        .collect();
+    ids.sort();
+    ids
+}
+
+fn ids(names: &[&str]) -> Vec<String> {
+    names.iter().map(|n| (*n).to_owned()).collect()
+}
+
+async fn wait_ms(ms: u64) {
+    tokio::time::sleep(std::time::Duration::from_millis(ms)).await;
+}
+
+/// A changed document gets one version per rhythm › A change after the rhythm keeps the state before it as a version
+#[tokio::test]
+async fn a_changed_document_gets_one_version_per_rhythm_a_change_after_the_rhythm_keeps_the_state_before_it_as_a_version()
+ {
+    let (_fake, config, a) =
+        signed_in_with(&[A], "version_interval_seconds = 1\nsnapshot_seconds = 1").await;
+    let (mut socket, _) = a.join("a").await;
+    apply(&mut socket, vec![put("A", 0.0)]).await;
+    wait_ms(1500).await;
+    apply(&mut socket, vec![put("B", 200.0)]).await;
+    wait_ms(2000).await;
+    apply(&mut socket, vec![put("C", 400.0)]).await;
+    wait_ms(2000).await;
+    let versions = rows(&config, "a");
+    assert_eq!(versions.len(), 2, "{versions:?}");
+    assert!(versions.iter().all(|v| v.kind == "daily"), "{versions:?}");
+    assert_eq!(shape_ids(&versions[0].doc()), ids(&["A"]));
+    assert_eq!(shape_ids(&versions[1].doc()), ids(&["A", "B"]));
+}
