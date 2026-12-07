@@ -53,8 +53,8 @@ Test levels: configuration → `cargo test -p board-server --test config`; serve
 
 - [x] 8.1 Write the failing test `The version routes are rate-limited per owner › Version requests beyond the rate are refused`. Run `cargo test -p board-server --test versions beyond_the_rate`; expected failure: the fourth answer is 200, not 429 `rate-limited`.
 - [x] 8.2 Implement it: the per-account window of design D7 in `Hub`, checked by `list` after the owner check.
-- [ ] 8.3 Write the failing test `The version routes are rate-limited per owner › A restore beyond the rate is refused`. Run `cargo test -p board-server --test versions a_restore_beyond_the_rate`; expected failure: the restore is answered 200, not 429 `rate-limited`.
-- [ ] 8.4 Implement it: the same check in `restore`, after the owner check (design D5).
+- [x] 8.3 Write the failing test `The version routes are rate-limited per owner › A restore beyond the rate is refused`. Run `cargo test -p board-server --test versions a_restore_beyond_the_rate`; expected failure: the restore is answered 200, not 429 `rate-limited`.
+- [x] 8.4 Implement it: the same check in `restore`, after the owner check (design D5).
 
 ## 9. Refusals of a restore
 

@@ -73,8 +73,11 @@ pub(crate) async fn restore(
     Path((name, id)): Path<(String, String)>,
     headers: HeaderMap,
 ) -> Response {
-    if owner_request(&hub, &headers, &name, true).await.is_none() {
+    let Some(owner) = owner_request(&hub, &headers, &name, true).await else {
         return forbidden();
+    };
+    if !counted(&hub, owner) {
+        return rate_limited();
     }
     if let Some(refused) = refused_in_trash(&hub, &name).await {
         return refused;
