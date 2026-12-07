@@ -672,6 +672,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				},
 				// The interface comes back before the focus is given back to the element that had it.
 				onEnd: () => flushSync(() => setPresenting(false)),
+				// The others follow the presenter's slides (change `facilitation`, design D5).
+				onSlide: (frame) => onlineClient.current?.present(frame),
 				onChange: () => {
 					const state = presentation.current?.read()
 					if (state)
@@ -899,6 +901,12 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			/>
 		)
 	})()
+	// The presentation of another participant is followed slide by slide (change `facilitation`,
+	// design D5).
+	const followedSlide = facilitation?.slide ?? null
+	useEffect(() => {
+		if (followedSlide) presentation.current?.follow(followedSlide)
+	}, [followedSlide])
 	// The Lead button of an owner and the follow status of the others (change `facilitation`,
 	// design D6).
 	const leadButton =
