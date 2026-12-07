@@ -48,12 +48,12 @@ Each Green below is the minimum its Red demands (protocol, rule 4): the checks o
 
 ## 6. Wire types of the page
 
-- [ ] 6.1 Add to `src/app/collab/protocol.ts` the messages `lead`, `goto`, `present` (page → server), `goto`, `slide` and the welcome's `slide` field (server → page), and `lead?: boolean` to `Peer` (types only). Committed with the Red of 7.1 (no `Stub:` needed for types).
+- [x] 6.1 Add to `src/app/collab/protocol.ts` the messages `lead`, `goto`, `present` (page → server), `goto`, `slide` and the welcome's `slide` field (server → page), and `lead?: boolean` to `Peer` (types only). Committed with the Red of 7.1 (no `Stub:` needed for types).
 
 ## 7. The page model
 
-- [ ] 7.1 Write the failing Vitest tests of `src/app/collab/facilitation.ts` in `src/app/collab/facilitation.test.ts`: `leaderOf` (the other's entry with `lead`, named by `displayName`; none when self leads or nobody does), `selfLeads`, `slideOf` (a `slide` message and a welcome's field; null), `shouldGoto` (leading and not presenting and a page change only). The test commit adds the module with functions that throw `new Error('not implemented')` (`Stub:` line). Run `npm run test:unit -- src/app/collab/facilitation.test.ts`; expected failure: the thrown 'not implemented'.
-- [ ] 7.2 Implement it.
+- [x] 7.1 Write the failing Vitest tests of `src/app/collab/facilitation.ts` in `src/app/collab/facilitation.test.ts`: `leaderOf` (the other's entry with `lead`, named by `displayName`; none when self leads or nobody does), `selfLeads`, `slideOf` (a `slide` message and a welcome's field; null), `shouldGoto` (leading and not presenting and a page change only). The test commit adds the module with functions that throw `new Error('not implemented')` (`Stub:` line). Run `npm run test:unit -- src/app/collab/facilitation.test.ts`; expected failure: the thrown 'not implemented'.
+- [x] 7.2 Implement it.
 
 ## 8. The client
 
