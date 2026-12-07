@@ -42,7 +42,7 @@ Each Green below is the minimum its Red demands (protocol, rule 4): the checks o
 ## 5. Refactor and the stop point of Part A
 
 - [x] 5.1 Refactor: if `lib.rs::receive` grew past one screen, move the facilitation branch to a function of `facilitation.rs` that returns what to send and what links to write; the tests above stay green.
-- [ ] 5.2 Stop point of Part A (no code): run `npm run lint:rust`, `npm run test:core`, `npm run test:unit`, and `npx playwright test e2e/live-sync.spec.ts e2e/online-client.spec.ts e2e/guest-links.spec.ts e2e/presence.spec.ts e2e/owner-auth.spec.ts --project=chromium`; all green (an old page ignores `goto`, `slide` and the `lead` flag). Tick sections 1 to 5 in this file (`docs:` commit) and report the stop.
+- [x] 5.2 Stop point of Part A (no code): run `npm run lint:rust`, `npm run test:core`, `npm run test:unit`, and `npx playwright test e2e/live-sync.spec.ts e2e/online-client.spec.ts e2e/guest-links.spec.ts e2e/presence.spec.ts e2e/owner-auth.spec.ts --project=chromium`; all green (an old page ignores `goto`, `slide` and the `lead` flag). Tick sections 1 to 5 in this file (`docs:` commit) and report the stop.
 
 # Part B1: leading and following in the page
 
