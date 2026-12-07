@@ -225,3 +225,11 @@ fn apply_op(doc: &mut Document, op: &PatchOp) {
         }
     }
 }
+
+/// The patch that turns the folded document `current` into the folded document `target`, on the
+/// sequence number `base`, without an author (change `document-versions`, design D6): the restore
+/// of a version, sent to every page as one ordinary patch. The properties of `current` are kept.
+pub fn replacing(current: &Document, target: &Document, base: u64) -> Patch {
+    let _ = (current, target, base);
+    todo!()
+}

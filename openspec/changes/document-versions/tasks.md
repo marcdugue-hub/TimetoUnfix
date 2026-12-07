@@ -27,8 +27,8 @@ Test levels: configuration → `cargo test -p board-server --test config`; serve
 
 ## 4. The restore patch in `board-model`
 
-- [ ] 4.1 Stub: `board_model::patch::replacing(current, target, base) -> Patch` with the body `todo!()`, in its own commit with a `Stub:` line.
-- [ ] 4.2 Write the failing test `An owner restores a version › The restore patch turns the current document into the version` in new `crates/board-model/tests/replacing.rs`: `apply(current, replacing(current, target))` equals `target` with the properties of `current`, for documents that share, add and remove pages, shapes, groups, a locked shape, the slides, the colours and the settings, and the patch has no author. Run `cargo test -p board-model --test replacing`; expected failure: the `todo!()` panic of the stub, the accepted Red of a compiled stub (tdd-protocol.md, RED).
+- [x] 4.1 Stub: `board_model::patch::replacing(current, target, base) -> Patch` with the body `todo!()`, in its own commit with a `Stub:` line.
+- [x] 4.2 Write the failing test `An owner restores a version › The restore patch turns the current document into the version` in new `crates/board-model/tests/replacing.rs`: `apply(current, replacing(current, target))` equals `target` with the properties of `current`, for documents that share, add and remove pages, shapes, groups, a locked shape, the slides, the colours and the settings, and the patch has no author. Run `cargo test -p board-model --test replacing`; expected failure: the `todo!()` panic of the stub, the accepted Red of a compiled stub (tdd-protocol.md, RED).
 - [ ] 4.3 Implement it (design D6).
 
 ## 5. The restore route and its rights
