@@ -80,7 +80,10 @@ impl Running {
 
 /// Starts the server on `config.listen`, its database opened in `config.data_dir`.
 pub async fn run(config: Config) -> std::io::Result<Running> {
-    let store = Arc::new(store::Store::open(std::path::Path::new(&config.data_dir))?);
+    let mut store = store::Store::open(std::path::Path::new(&config.data_dir))?;
+    store.version_interval_ms =
+        i64::try_from(config.version_interval_seconds.saturating_mul(1000)).unwrap_or(i64::MAX);
+    let store = Arc::new(store);
     let listener = tokio::net::TcpListener::bind(&config.listen).await?;
     let address = listener.local_addr()?;
     let whitelist = whitelist::Whitelist::new(&config, store.salt());

@@ -43,6 +43,8 @@ pub(crate) struct ListedOwner {
 pub(crate) struct Store {
     conn: Mutex<Connection>,
     salt: Vec<u8>,
+    /// The rhythm of the versions, in ms (change `document-versions`, design D1).
+    pub(crate) version_interval_ms: i64,
 }
 
 /// A stored session with its owner (change `owner-auth`, design D4).
@@ -187,6 +189,7 @@ impl Store {
         Ok(Store {
             conn: Mutex::new(conn),
             salt,
+            version_interval_ms: 86_400_000,
         })
     }
 
@@ -758,8 +761,18 @@ impl Store {
             )
             .optional()
             .map_err(failed)?;
+        // The rhythm counts from when the newest version, of any kind, was taken (design D1).
+        let newest: Option<i64> = conn
+            .query_row(
+                "SELECT MAX(taken) FROM versions WHERE document = ?1",
+                params![name],
+                |row| row.get(0),
+            )
+            .map_err(failed)?;
+        let due = newest.is_none_or(|taken| updated - taken > self.version_interval_ms);
         if let Some((seq, old, time)) = replaced
             && seq < stored.seq as i64
+            && due
         {
             conn.execute(
                 "INSERT INTO versions (document, kind, time, taken, seq, content)
