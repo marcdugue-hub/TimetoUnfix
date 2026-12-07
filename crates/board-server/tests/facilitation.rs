@@ -171,9 +171,9 @@ async fn send_goto(socket: &mut Socket, page: &str) {
 /// The places, in `frames`, of the first welcome whose document holds `page` and of the first
 /// message `goto` to `page`.
 fn welcome_then_goto(frames: &[Value], page: &str) -> (Option<usize>, Option<usize>) {
-    let welcome = frames.iter().position(|m| {
-        m["t"] == "welcome" && page_ids(&document_of(m)).iter().any(|p| p == page)
-    });
+    let welcome = frames
+        .iter()
+        .position(|m| m["t"] == "welcome" && page_ids(&document_of(m)).iter().any(|p| p == page));
     let goto = frames
         .iter()
         .position(|m| m["t"] == "goto" && m["page"] == page);
@@ -235,4 +235,55 @@ async fn the_facilitators_page_becomes_shared_with_the_participants_present_foll
         .collect();
     assert_eq!(led, vec![Value::from("p1"), Value::from("p2")]);
     assert_eq!(w.stored_pages("guest").await, vec!["p1", "p2"]);
+}
+
+/// Asserts that `socket` is still connected: a patch it sends comes back numbered.
+async fn still_connected(socket: &mut Socket, id: &str) {
+    send_patch(socket, vec![put(id, 0.0)]).await;
+    let message = next_of(socket, "patch").await;
+    assert!(message["seq"].is_u64(), "{message}");
+}
+
+/// The server checks every facilitation message › A goto of a participant who does not lead is
+/// dropped
+#[tokio::test]
+async fn the_server_checks_every_facilitation_message_a_goto_of_a_participant_who_does_not_lead_is_dropped()
+ {
+    let mut w = workshop(|_| {}).await;
+    let (_second, _) = w.second_owner().await;
+    let (mut guest, _) = w.guest("Bob", &["p1"]).await;
+    send_goto(&mut w.socket, "p2").await;
+    assert_eq!(frames_of(&mut guest, "goto").await, Vec::<Value>::new());
+    assert_eq!(w.stored_pages("guest").await, vec!["p1"]);
+}
+
+/// The server checks every facilitation message › A goto to an unknown page is dropped
+#[tokio::test]
+async fn the_server_checks_every_facilitation_message_a_goto_to_an_unknown_page_is_dropped() {
+    let mut w = workshop(|_| {}).await;
+    let (mut guest, _) = w.guest("Bob", &["p1"]).await;
+    send_lead(&mut w.socket, true).await;
+    send_goto(&mut w.socket, "nowhere").await;
+    assert_eq!(frames_of(&mut guest, "goto").await, Vec::<Value>::new());
+    assert_eq!(frames_of(&mut w.socket, "error").await, Vec::<Value>::new());
+    still_connected(&mut w.socket, "s9").await;
+}
+
+/// The server checks every facilitation message › Facilitation messages take a token of the rate
+#[tokio::test]
+async fn the_server_checks_every_facilitation_message_facilitation_messages_take_a_token_of_the_rate()
+ {
+    let mut w = workshop(|config| config.max_messages_per_second = 5).await;
+    let (mut guest, _) = w.guest("Bob", &["p1", "p2"]).await;
+    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    send_lead(&mut w.socket, true).await;
+    for i in 0..20 {
+        send_goto(&mut w.socket, if i % 2 == 0 { "p1" } else { "p2" }).await;
+    }
+    let started = std::time::Instant::now();
+    let led = frames_of(&mut guest, "goto").await;
+    assert!(led.len() <= 5, "{led:?}");
+    assert_eq!(frames_of(&mut w.socket, "error").await, Vec::<Value>::new());
+    tokio::time::sleep(std::time::Duration::from_secs(1).saturating_sub(started.elapsed())).await;
+    still_connected(&mut w.socket, "s9").await;
 }
