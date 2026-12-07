@@ -501,3 +501,15 @@ async fn an_owner_lists_the_versions_of_a_board_an_owner_receives_the_versions_o
     assert_eq!(listed[1]["time"], daily[0].time);
     assert!(listed.iter().all(|v| v["id"].is_i64() && v["time"].is_i64()));
 }
+
+/// The version routes are rate-limited per owner › Version requests beyond the rate are refused
+#[tokio::test]
+async fn the_version_routes_are_rate_limited_per_owner_version_requests_beyond_the_rate_are_refused()
+ {
+    let (_fake, _config, a) = signed_in_with(&[A], "max_version_requests_per_minute = 3").await;
+    let (_socket, _) = a.join("a").await;
+    for _ in 0..3 {
+        assert_eq!(versions(&a, "a").await.status, 200);
+    }
+    assert_refused(&versions(&a, "a").await, 429, "rate-limited");
+}
