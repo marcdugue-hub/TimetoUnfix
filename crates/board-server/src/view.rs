@@ -138,7 +138,7 @@ fn reaches(s: (f64, f64, f64, f64), f: (f64, f64, f64, f64)) -> bool {
 /// when the page no longer holds the frame.
 pub(crate) fn mask(page: &Page, frame: &str) -> Page {
     let frame_box = page.shapes.iter().find(|s| s.id.0 == frame).map(bounds);
-    let shapes = match frame_box {
+    let mut shapes: Vec<Shape> = match frame_box {
         None => Vec::new(),
         Some(f) => page
             .shapes
@@ -147,6 +147,22 @@ pub(crate) fn mask(page: &Page, frame: &str) -> Page {
             .cloned()
             .collect(),
     };
+    // No field of a sent shape names a shape not sent: its parent goes, a connector end attached
+    // to it becomes a free end at its stored point.
+    let sent: BTreeSet<ShapeId> = shapes.iter().map(|s| s.id.clone()).collect();
+    for shape in &mut shapes {
+        if shape.parent.as_ref().is_some_and(|p| !sent.contains(p)) {
+            shape.parent = None;
+        }
+        if let Some(connector) = &mut shape.connector {
+            for end in [&mut connector.from, &mut connector.to] {
+                if end.shape.as_ref().is_some_and(|s| !sent.contains(s)) {
+                    end.shape = None;
+                    end.anchor = None;
+                }
+            }
+        }
+    }
     Page {
         name: String::new(),
         shapes,
