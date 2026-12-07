@@ -955,3 +955,26 @@ async fn a_lent_slide_page_holds_only_what_the_slide_shows_a_shape_moved_into_th
         note_at("out", 20.0, 20.0)
     );
 }
+
+/// A lent slide page holds only what the slide shows › Moving the presented frame cuts the page
+/// again
+#[tokio::test]
+async fn a_lent_slide_page_holds_only_what_the_slide_shows_moving_the_presented_frame_cuts_the_page_again()
+ {
+    let (mut w, mut guest) = presenting_f2(
+        vec![
+            f2(),
+            note_at("in", 10.0, 10.0),
+            note_at("out", 1000.0, 1000.0),
+        ],
+        &["f1", "f2"],
+    )
+    .await;
+    let moved = shape_at("f2", "frame", 900.0, 900.0, 320.0, 180.0);
+    let seq = owner_applies(&mut w, vec![put_on(&p2(), moved)]).await;
+    let raw = raw_frames(&mut guest).await;
+    let (text, ops) = numbered_in(&raw, seq);
+    assert_eq!(ops_of(&ops, "put", "f2").len(), 1, "{text}");
+    assert_eq!(ops_of(&ops, "put", "out").len(), 1, "{text}");
+    assert_eq!(ops_of(&ops, "delete", "in").len(), 1, "{text}");
+}
