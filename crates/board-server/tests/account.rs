@@ -298,3 +298,55 @@ async fn an_owner_deletes_its_account_a_co_owned_board_stays_with_the_other_owne
     assert_eq!(welcome["role"], "owner", "{welcome}");
     assert_eq!(shape_ids(&document_of(&welcome)), vec!["P".to_owned()]);
 }
+
+const C: &str = "cy@example.test";
+
+/// The names of the boards of `owner` under `section` (`mine`, `shared`) of `GET /documents`.
+async fn listed(owner: &Owner, section: &str) -> Vec<String> {
+    let answer = http(
+        owner.addr,
+        "GET",
+        "/documents",
+        &[
+            ("Cookie", owner.cookie.as_str()),
+            ("X-CSRF-Token", owner.csrf.as_str()),
+            ("Origin", owner.origin.as_str()),
+        ],
+        b"",
+    )
+    .await;
+    assert_eq!(
+        answer.status,
+        200,
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
+    answer.json()[section]
+        .as_array()
+        .expect("a list")
+        .iter()
+        .map(|b| b["name"].as_str().expect("a name").to_owned())
+        .collect()
+}
+
+/// A board of a deleted co-owner stays in the documents page of the others › The next owner
+/// finds the board in My boards
+#[tokio::test]
+async fn a_board_of_a_deleted_co_owner_stays_in_the_documents_page_of_the_others_the_next_owner_finds_the_board_in_my_boards()
+ {
+    let (fake, config, addr) = server(&[A, B, C], "snapshot_seconds = 1").await;
+    let a = Owner::sign_in(addr, &fake, &config, A).await;
+    let b = Owner::sign_in(addr, &fake, &config, B).await;
+    let c = Owner::sign_in(addr, &fake, &config, C).await;
+    let (mut socket, _) = a.join("shared").await;
+    assert_eq!(a.add_owner("shared", B).await.status, 200);
+    assert_eq!(a.add_owner("shared", C).await.status, 200);
+    apply(&mut socket, vec![put("P", 0.0)]).await;
+    wait_ms(2000).await;
+    assert_eq!(listed(&b, "shared").await, vec!["shared".to_owned()]);
+    assert_eq!(delete_account(&a).await.status, 204);
+    assert_eq!(listed(&b, "mine").await, vec!["shared".to_owned()]);
+    assert_eq!(listed(&b, "shared").await, Vec::<String>::new());
+    assert_eq!(listed(&c, "mine").await, Vec::<String>::new());
+    assert_eq!(listed(&c, "shared").await, vec!["shared".to_owned()]);
+}
