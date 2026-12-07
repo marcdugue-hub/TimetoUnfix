@@ -25,6 +25,7 @@ import { installLink, type Link } from './helpers/link'
 import { joinAs, linkAddress, makeLink, OWNER, openLink } from './helpers/links'
 import { createPage, pageIds, switchPage } from './helpers/pages'
 import { idsOf, uniqueBoard } from './helpers/participants'
+import { chooseLanguage } from './helpers/properties'
 
 /**
  * The presence of the participants of an online board (change `presence`): the fake provider and
@@ -499,5 +500,47 @@ test.describe('The presence comes back after a reconnection', () => {
 			.toEqual({ x: before.x + 200, y: before.y })
 		await ada.context().close()
 		await bob.context().close()
+	})
+})
+
+/** Ada and a reader on a board in `language` holding one Post-it; Ada selects it. */
+async function presenceIn(browser: Browser, language: 'en' | 'fr') {
+	const board = uniqueBoard(`presence ${language}`)
+	const ada = await ownerNamed(browser, board, 'Ada')
+	const id = await make(ada, 'postIt', { x: 400, y: 300 })
+	await pressEscape(ada)
+	await deselect(ada)
+	// The language is the document's, chosen by the owner and shared with the reader.
+	if (language === 'fr') await chooseLanguage(ada, 'fr')
+	const token = await makeLink(ada, board, 'reader')
+	const { page: reader, roles } = await openLink(
+		browser,
+		linkAddress(server, board, 'reader', token),
+	)
+	await expect.poll(() => roles).toEqual(['reader'])
+	await expect.poll(() => idsOf(reader), { timeout: 5_000 }).toEqual([id])
+	await click(ada, await centerOf(ada, id))
+	return { ada, reader }
+}
+
+test.describe('The presence is named in both languages', () => {
+	test('The presence is written in English', async ({ browser }) => {
+		const { ada, reader } = await presenceIn(browser, 'en')
+		await expect.poll(() => names(ada), { timeout: 10_000 }).toEqual(['Ada (you)', 'Reader'])
+		await expect(reader.getByRole('img', { name: 'Selected by Ada' })).toBeVisible({
+			timeout: 2_000,
+		})
+		await ada.context().close()
+		await reader.context().close()
+	})
+
+	test('The presence is written in French', async ({ browser }) => {
+		const { ada, reader } = await presenceIn(browser, 'fr')
+		await expect.poll(() => names(ada), { timeout: 10_000 }).toEqual(['Ada (vous)', 'Lecteur'])
+		await expect(reader.getByRole('img', { name: 'Sélectionné par Ada' })).toBeVisible({
+			timeout: 2_000,
+		})
+		await ada.context().close()
+		await reader.context().close()
 	})
 })

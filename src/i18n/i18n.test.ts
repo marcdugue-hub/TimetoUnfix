@@ -1362,3 +1362,27 @@ describe('Import and download are named in both languages', () => {
 		}
 	})
 })
+
+describe('The presence is named in both languages', () => {
+	/** The words of the presence (change `presence`), English then French. */
+	const WORDS: Record<string, [string, string]> = {
+		'presence.list': ['Participants', 'Participants'],
+		'presence.you': ['{name} (you)', '{name} (vous)'],
+		'presence.owner': ['Owner', 'Propriétaire'],
+		'presence.guest': ['Guest', 'Invité'],
+		'presence.reader': ['Reader', 'Lecteur'],
+		'presence.selectedBy': ['Selected by {name}', 'Sélectionné par {name}'],
+		'presence.more': ['{n} more participants', '{n} autres participants'],
+	}
+
+	it('The presence words are in both dictionaries', () => {
+		const en = dictionaries.en as Record<string, string>
+		const fr = dictionaries.fr as Record<string, string>
+		for (const [key, [english, french]] of Object.entries(WORDS)) {
+			expect(en[key], key).toBe(english)
+			expect(fr[key], key).toBe(french)
+		}
+		const keys = Object.keys(en).filter((k) => k.startsWith('presence.'))
+		expect(keys.sort()).toEqual(Object.keys(WORDS).sort())
+	})
+})
