@@ -76,8 +76,8 @@ Test levels: configuration → `cargo test -p board-server --test config`; facts
 
 ## 13. Dictionaries
 
-- [ ] 13.1 Write the failing Vitest tests `The privacy page is written in both languages › The privacy words are in both dictionaries` and `The account deletion is written in both languages › The account deletion words are in both dictionaries` (the keys `privacy.*`, `account.section`, `account.delete`, `account.deleteTitle`, `account.deleteText`, `account.deleteCancel`, `account.deleteConfirm`, `account.deleteFailed`, `auth.accountDeleted`, present and non-empty in `en` and `fr`). Run `npx vitest run src/i18n`; expected failure: the assertion naming the first missing key.
-- [ ] 13.2 Implement it: the keys in `src/i18n/en.ts` and `fr.ts` (texts of the specs `privacy`, `documents-page` and `i18n`).
+- [x] 13.1 Write the failing Vitest tests `The privacy page is written in both languages › The privacy words are in both dictionaries` and `The account deletion is written in both languages › The account deletion words are in both dictionaries` (the keys `privacy.*`, `account.section`, `account.delete`, `account.deleteTitle`, `account.deleteText`, `account.deleteCancel`, `account.deleteConfirm`, `account.deleteFailed`, `auth.accountDeleted`, present and non-empty in `en` and `fr`). Run `npx vitest run src/i18n`; expected failure: the assertion naming the first missing key.
+- [x] 13.2 Implement it: the keys in `src/i18n/en.ts` and `fr.ts` (texts of the specs `privacy`, `documents-page` and `i18n`).
 
 ## 14. The privacy page
 

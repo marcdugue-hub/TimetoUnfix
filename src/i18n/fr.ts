@@ -560,4 +560,44 @@ export const fr: Record<Key, string> = {
 	'versions.readFailed': "Les versions n'ont pas pu être lues.",
 	'versions.rateLimited': 'Trop de demandes. Réessayez dans une minute.',
 	'versions.close': 'Fermer',
+	'privacy.link': 'Confidentialité',
+	'privacy.title': 'Confidentialité',
+	'privacy.stored': 'Ce qui est conservé',
+	'privacy.storedOwner':
+		"Pour un propriétaire : le fournisseur de connexion et l'identifiant du compte chez ce fournisseur, une empreinte salée de son adresse e-mail (salée avec un secret du serveur, jamais l'adresse elle-même) et son nom affiché.",
+	'privacy.storedBoards': 'Les tableaux des propriétaires, avec leurs images et leurs versions.',
+	'privacy.storedGuest':
+		"Le nom qu'un invité saisit est gardé dans le navigateur de l'invité et montré aux participants du tableau pendant sa présence ; le serveur ne le conserve ni ne le journalise.",
+	'privacy.storedLogs':
+		'Les journaux du serveur ne contiennent aucune adresse e-mail ni aucun nom.',
+	'privacy.where': 'Où',
+	'privacy.whereText': 'Sur un serveur privé virtuel loué, situé dans ce pays : {country}.',
+	'privacy.whereUnknown': "Sur un serveur privé virtuel loué ; ce serveur n'indique aucun pays.",
+	'privacy.howLong': 'Combien de temps',
+	'privacy.howLongText':
+		"Un tableau supprimé reste dans la corbeille pendant {trash}, une version est gardée pendant {versions}, et une image qu'aucun tableau ni aucune version ne nomme plus est supprimée après {images}.",
+	'privacy.day': '1 jour',
+	'privacy.days': '{n} jours',
+	'privacy.backups': 'Sauvegardes',
+	'privacy.backupsText':
+		'Le serveur ne garde aucune sauvegarde : les propriétaires exportent leurs tableaux importants avec Télécharger.',
+	'privacy.cookies': 'Cookies',
+	'privacy.cookiesText':
+		'Aucun cookie de suivi ni de publicité. Un propriétaire connecté reçoit un cookie de session, et une connexion en cours un cookie de courte durée, tous deux nécessaires pour se connecter.',
+	'privacy.deleting': 'Supprimer vos données',
+	'privacy.deletingOwner':
+		'Un propriétaire supprime son compte et les tableaux dont il est le seul propriétaire avec Supprimer mon compte, sur la page des documents.',
+	'privacy.deletingGuest':
+		'Un invité efface son nom en effaçant les données du site dans son navigateur.',
+	'privacy.contact': 'Contact',
+	'privacy.noContact': "Ce serveur n'indique aucun contact.",
+	'account.section': 'Compte',
+	'account.delete': 'Supprimer mon compte',
+	'account.deleteTitle': 'Supprimer votre compte ?',
+	'account.deleteText':
+		"Votre compte et chaque tableau dont vous êtes le seul propriétaire, avec ses versions et ses images, seront supprimés définitivement. Les tableaux que vous partagez avec d'autres propriétaires leur restent. Cette action est irréversible.",
+	'account.deleteCancel': 'Annuler',
+	'account.deleteConfirm': 'Supprimer mon compte',
+	'account.deleteFailed': "Votre compte n'a pas pu être supprimé. Réessayez.",
+	'auth.accountDeleted': 'Votre compte a été supprimé.',
 }
