@@ -448,3 +448,56 @@ async fn the_server_checks_every_facilitation_message_an_end_of_presentation_whe
     assert_eq!(frames_of(&mut guest, "slide").await, Vec::<Value>::new());
     assert_eq!(frames_of(&mut guest, "welcome").await, Vec::<Value>::new());
 }
+
+/// Asserts that a patch of the owner that moves the frame "f2" of "p2" is applied.
+async fn owner_moves_f2(w: &mut Workshop) {
+    send_patch(
+        &mut w.socket,
+        vec![put_on(
+            &board_model::PageId::new("p2"),
+            frame_at("f2", 50.0),
+        )],
+    )
+    .await;
+    let message = next_of_either(&mut w.socket, &["patch", "error"]).await;
+    assert_eq!(message["t"], "patch", "{message}");
+}
+
+/// The next message of `socket` whose type is one of `types`.
+async fn next_of_either(socket: &mut Socket, types: &[&str]) -> Value {
+    loop {
+        let message = recv_any(socket).await;
+        if types.iter().any(|t| message["t"] == *t) {
+            return message;
+        }
+    }
+}
+
+/// The slides of a presentation do not share their pages › The end of a presentation releases a
+/// follower's hold on the lent page
+#[tokio::test]
+async fn the_slides_of_a_presentation_do_not_share_their_pages_the_end_of_a_presentation_releases_a_followers_hold_on_the_lent_page()
+ {
+    let mut w = workshop(|_| {}).await;
+    let (mut guest, guest_welcome) = w.guest("Bob", &["p1"]).await;
+    send_present(&mut w.socket, Some("f2")).await;
+    frames_of_any(&mut guest).await;
+    send_cursor(&mut guest, Some("p2"), 10.0, 10.0).await;
+    send_select(&mut guest, 1, "p2", &["f2"]).await;
+    frames_of_any(&mut w.socket).await;
+    send_present(&mut w.socket, None).await;
+    let lists = frames_of(&mut w.socket, "peers").await;
+    let entry = lists
+        .last()
+        .and_then(|list| list["peers"].as_array())
+        .and_then(|peers| {
+            peers
+                .iter()
+                .find(|p| p["participant"] == guest_welcome["participant"])
+        })
+        .unwrap_or_else(|| panic!("a list of participants after the end: {lists:?}"))
+        .clone();
+    assert_eq!(entry["held"], serde_json::json!([]), "{entry}");
+    assert!(entry.get("page").is_none(), "{entry}");
+    owner_moves_f2(&mut w).await;
+}
