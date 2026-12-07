@@ -12,14 +12,41 @@ use crate::Hub;
 use crate::documents::{forbidden, refused_in_trash, unavailable};
 use crate::session::{answer, owner_request};
 
+fn rate_limited() -> Response {
+    answer(
+        StatusCode::TOO_MANY_REQUESTS,
+        json!({ "code": "rate-limited" }),
+    )
+}
+
+/// Counts a request of `owner` to the version routes (design D7): a fixed one-minute window per
+/// account; false beyond `max_version_requests_per_minute` in the current window.
+fn counted(hub: &Hub, owner: i64) -> bool {
+    let minute = std::time::Duration::from_secs(60);
+    let now = std::time::Instant::now();
+    let Ok(mut windows) = hub.version_requests.lock() else {
+        return false;
+    };
+    windows.retain(|_, (start, _)| now.duration_since(*start) < minute);
+    let (_, count) = windows.entry(owner).or_insert((now, 0));
+    if *count >= hub.config.max_version_requests_per_minute {
+        return false;
+    }
+    *count += 1;
+    true
+}
+
 /// `GET /board/{name}/versions` (design D4): the versions of the board, newest first.
 pub(crate) async fn list(
     State(hub): State<Arc<Hub>>,
     Path(name): Path<String>,
     headers: HeaderMap,
 ) -> Response {
-    if owner_request(&hub, &headers, &name, false).await.is_none() {
+    let Some(owner) = owner_request(&hub, &headers, &name, false).await else {
         return forbidden();
+    };
+    if !counted(&hub, owner) {
+        return rate_limited();
     }
     if let Some(refused) = refused_in_trash(&hub, &name).await {
         return refused;

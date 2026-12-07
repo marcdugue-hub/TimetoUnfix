@@ -93,6 +93,7 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
         store,
         boards: Mutex::new(HashMap::new()),
         sign_ins: signin::SignIns::new(),
+        version_requests: std::sync::Mutex::new(HashMap::new()),
     });
     log::info(
         "start",
@@ -283,6 +284,9 @@ pub(crate) struct Hub {
     pub(crate) whitelist: whitelist::Whitelist,
     /// The sign-ins of owners in progress (change `owner-auth`, design D3).
     pub(crate) sign_ins: signin::SignIns,
+    /// The requests of each owner account to the version routes in its current minute (change
+    /// `document-versions`, design D7).
+    pub(crate) version_requests: std::sync::Mutex<HashMap<i64, (std::time::Instant, u32)>>,
 }
 
 async fn upgrade(
