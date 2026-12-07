@@ -1030,3 +1030,25 @@ async fn a_lent_slide_page_holds_only_what_the_slide_shows_a_change_of_the_seque
     );
     holds_none(&raw, &["\"f3\""]);
 }
+
+/// A lent slide page holds only what the slide shows › The next slide on the same page cuts the
+/// page again
+#[tokio::test]
+async fn a_lent_slide_page_holds_only_what_the_slide_shows_the_next_slide_on_the_same_page_cuts_the_page_again()
+ {
+    let shapes = vec![
+        f2(),
+        frame_at("f3", 2000.0),
+        note_at("n2", 10.0, 10.0),
+        note_at("n3", 2010.0, 10.0),
+    ];
+    let (mut w, mut guest) = presenting_f2(shapes, &["f1", "f2", "f3"]).await;
+    send_present(&mut w.socket, Some("f3")).await;
+    let messages = frames_of_any(&mut guest).await;
+    let slide = messages
+        .iter()
+        .position(|m| m["t"] == "slide" && m["frame"] == "f3")
+        .unwrap_or_else(|| panic!("a message slide f3: {messages:?}"));
+    let page = lent_page(&messages[..slide]);
+    assert_eq!(shape_ids(&page), ["f3", "n3"]);
+}
