@@ -640,3 +640,159 @@ describe('The presence of an online page (change presence, design D6)', () => {
 		])
 	})
 })
+
+/** The core gives the client a delta on page `page`, as after the user switched page. */
+function onPage(gateway: ReturnType<typeof fakeGateway>, page: string): void {
+	gateway.view(page, { x: 0, y: 0, zoom: 1 })
+	deltaOf(gateway, { page, selection: [] } as unknown as Delta)
+}
+
+/** The server marks `lead` on the entry of `leader` (none when `null`), of `u1` and `p2`. */
+function leadBy(link: FakeLink, leader: string | null): void {
+	link.events.message(
+		peersMessage(
+			['u1', 'p2'].map((participant) => ({
+				participant,
+				role: 'owner',
+				name: participant === 'p2' ? 'Cleo' : 'Ada',
+				color: 0,
+				held: [],
+				n: 0,
+				...(participant === leader ? { lead: true } : {}),
+			})),
+		),
+	)
+}
+
+describe('The facilitation of an online page (change facilitation, design D4)', () => {
+	beforeEach(() => {
+		vi.useFakeTimers()
+	})
+	afterEach(() => {
+		vi.useRealTimers()
+	})
+
+	it('lead(true) sends lead then the goto of the current page', () => {
+		const { transport, gateway, client } = joined()
+		gateway.view('p2', { x: 0, y: 0, zoom: 1 })
+		client.lead(true)
+		expect(
+			transport.last.sent.map((text) => JSON.parse(text)).filter((m) => m.t !== 'select'),
+		).toEqual([
+			{ t: 'lead', on: true },
+			{ t: 'goto', page: 'p2' },
+		])
+	})
+
+	it('sends one goto on a change of page while it leads', () => {
+		const { transport, gateway, client } = joined()
+		client.lead(true)
+		leadBy(transport.last, 'u1')
+		onPage(gateway, 'p2')
+		onPage(gateway, 'p2')
+		expect(sentOf(transport.last, 'goto')).toEqual([
+			{ t: 'goto', page: 'p1' },
+			{ t: 'goto', page: 'p2' },
+		])
+	})
+
+	it('sends no goto when it does not lead, nor while it presents', () => {
+		const { transport, gateway, client } = joined()
+		onPage(gateway, 'p2')
+		expect(sentOf(transport.last, 'goto')).toEqual([])
+		client.lead(true)
+		leadBy(transport.last, 'u1')
+		client.present('f1')
+		onPage(gateway, 'p1')
+		expect(sentOf(transport.last, 'goto')).toEqual([{ t: 'goto', page: 'p2' }])
+	})
+
+	it('stops sending goto once another owner took the lead over', () => {
+		const { transport, gateway, client } = joined()
+		client.lead(true)
+		leadBy(transport.last, 'u1')
+		leadBy(transport.last, 'p2')
+		onPage(gateway, 'p2')
+		expect(sentOf(transport.last, 'goto')).toEqual([{ t: 'goto', page: 'p1' }])
+	})
+
+	it('switches to the page of a received goto it holds, and ignores one it does not', () => {
+		const { transport, gateway } = joined()
+		transport.last.events.message(JSON.stringify({ t: 'goto', from: 'p2', page: 'p2' }))
+		expect(gateway.switchPage).toHaveBeenLastCalledWith('p2')
+		gateway.switchPage.mockClear()
+		transport.last.events.message(JSON.stringify({ t: 'goto', from: 'p2', page: 'p9' }))
+		expect(gateway.switchPage).not.toHaveBeenCalled()
+	})
+
+	it("sends nothing for a guest's lead and present", () => {
+		const transport = new FakeTransport()
+		const gateway = fakeGateway()
+		const client = new OnlineClient(
+			gateway as unknown as OnlineGateway,
+			'ws://host/board/a',
+			transport,
+		)
+		transport.last.welcome({ role: 'guest' })
+		client.lead(true)
+		client.present('f1')
+		expect(transport.last.sent).toEqual([])
+	})
+
+	it('present sends the slide of an owner, and null at the end', () => {
+		const { transport, client } = joined()
+		client.present('f1')
+		client.present(null)
+		expect(sentOf(transport.last, 'present')).toEqual([
+			{ t: 'present', frame: 'f1' },
+			{ t: 'present', frame: null },
+		])
+	})
+
+	it('gives the views the leader of the peers and the slide of a slide message', () => {
+		const { transport, client } = joined()
+		const seen = vi.fn()
+		client.onFacilitation(seen)
+		leadBy(transport.last, 'p2')
+		expect(seen.mock.calls.at(-1)?.[0]).toMatchObject({
+			leader: { participant: 'p2', name: 'Cleo' },
+			selfLeads: false,
+			slide: null,
+		})
+		transport.last.events.message(
+			JSON.stringify({ t: 'slide', from: 'p2', frame: 'f2', n: 2, total: 3 }),
+		)
+		expect(seen.mock.calls.at(-1)?.[0].slide).toEqual({ frame: 'f2', n: 2, total: 3 })
+		transport.last.events.message(JSON.stringify({ t: 'slide', frame: null }))
+		expect(seen.mock.calls.at(-1)?.[0].slide).toBeNull()
+		leadBy(transport.last, 'u1')
+		expect(seen.mock.calls.at(-1)?.[0]).toMatchObject({ leader: null, selfLeads: true })
+	})
+
+	it('gives the views the slide of a welcome, and a welcome without one ends it', () => {
+		const transport = new FakeTransport()
+		const gateway = fakeGateway()
+		const client = new OnlineClient(
+			gateway as unknown as OnlineGateway,
+			'ws://host/board/a',
+			transport,
+		)
+		const seen = vi.fn()
+		client.onFacilitation(seen)
+		transport.last.isOpen = true
+		transport.last.events.message(
+			JSON.stringify({
+				t: 'welcome',
+				participant: 'u1',
+				seed: 'ab',
+				role: 'guest',
+				seq: 1,
+				document: { shapes: [], pages: [{ id: 'p1', name: 'p1', shapes: [] }] },
+				slide: { frame: 'f2', n: 2, total: 2 },
+			}),
+		)
+		expect(seen.mock.calls.at(-1)?.[0].slide).toEqual({ frame: 'f2', n: 2, total: 2 })
+		transport.last.welcome({ role: 'guest' })
+		expect(seen.mock.calls.at(-1)?.[0].slide).toBeNull()
+	})
+})

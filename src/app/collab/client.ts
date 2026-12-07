@@ -4,7 +4,14 @@ import { retryDelay } from './backoff'
 import { type MediaAddresses, mediaAddresses } from './media'
 import { Pending } from './pending'
 import { heldByOthers, keptSelection, type Peer, Throttle } from './presence'
-import type { CursorMessage, PatchMessage, Role, SelectMessage, ServerMessage } from './protocol'
+import type {
+	CursorMessage,
+	PatchMessage,
+	Role,
+	SelectMessage,
+	ServerMessage,
+	Slide,
+} from './protocol'
 
 /** What the views of the presence read (change `presence`, design D6). */
 export interface Presence {
@@ -12,6 +19,13 @@ export interface Presence {
 	color: number | null
 	peers: Peer[]
 	cursors: Map<string, { page: string; x: number; y: number }>
+}
+
+/** What the views of the facilitation read (change `facilitation`, design D4). */
+export interface Facilitation {
+	leader: Peer | null
+	selfLeads: boolean
+	slide: Slide | null
 }
 
 /** What the client needs of the gateway: the only path to the core (foundations, D1). */
@@ -218,6 +232,21 @@ export class OnlineClient {
 	/** The pointer of the user over page `page` of the board, `null` when it left the board. */
 	cursor(page: string, x: number | null, y = 0): void {
 		this.cursorThrottle.push(x === null ? { t: 'cursor', page: null } : { t: 'cursor', page, x, y })
+	}
+
+	/** Turns leading on or off, an owner only (change `facilitation`, design D4). */
+	lead(_on: boolean): void {
+		throw new Error('not implemented')
+	}
+
+	/** The presenter's current slide, `null` at the end, an owner only (design D4). */
+	present(_frame: string | null): void {
+		throw new Error('not implemented')
+	}
+
+	/** Follows the facilitation: the leader, whether the page leads, the followed slide. */
+	onFacilitation(_listener: (facilitation: Facilitation) => void): () => void {
+		throw new Error('not implemented')
 	}
 
 	/** The account of a signed-in owner, given by its welcome (change `owner-auth`, design D8). */
