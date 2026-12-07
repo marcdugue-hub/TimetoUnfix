@@ -33,13 +33,24 @@ fn seen_index(doc: &Document, shared: Option<&[String]>, id: &PageId) -> usize {
 /// The wire document of a participant who sees the pages `shared` (all when `None`) of the
 /// folded `doc`; `lent`, the page lent to it for a presentation and the presented frame, is sent
 /// masked (change `slide-page-masking`, design D1).
+#[cfg(test)]
 pub(crate) fn view_document(
     doc: &Document,
     shared: Option<&[String]>,
     lent: Option<(&str, &str)>,
 ) -> Document {
+    board_model::patch::unfold(view_folded(doc, shared, lent))
+}
+
+/// The view of `view_document`, still folded: every page holds its own shapes, the lent page its
+/// mask (design D2: the masked page the follower was sent is read from it).
+pub(crate) fn view_folded(
+    doc: &Document,
+    shared: Option<&[String]>,
+    lent: Option<(&str, &str)>,
+) -> Document {
     if shared.is_none() {
-        return board_model::patch::unfold(doc.clone());
+        return doc.clone();
     }
     let mut view = doc.clone();
     view.pages.retain(|p| seen(shared, &p.id));
@@ -53,7 +64,7 @@ pub(crate) fn view_document(
     view.presentation.retain(|id| shapes.contains(id));
     let named = crate::store::named_assets(&view);
     view.assets.retain(|a| named.contains(&a.id));
-    board_model::patch::unfold(view)
+    view
 }
 
 /// The part of `patch` a participant who sees the pages `shared` (all when `None`) receives,
@@ -105,49 +116,87 @@ pub(crate) fn view_patch(patch: &Patch, shared: Option<&[String]>, doc_after: &D
 }
 
 /// The part of `patch` a follower who sees the pages `shared` receives while the page and frame
-/// `lent` are lent to it (change `slide-page-masking`, design D2): on the lent page, only the
-/// operations that name a shape or a group of its mask after the patch, never a rename.
+/// `lent` are lent to it, `masked` the masked page it was last sent (change `slide-page-masking`,
+/// design D2): the operations on the lent page are replaced by the difference between `masked`
+/// and the mask of the page after the patch, which becomes `masked`.
 pub(crate) fn view_lent_patch(
     patch: &Patch,
     shared: &[String],
     doc_after: &Document,
     lent: (&str, &str),
+    masked: &mut Option<Page>,
 ) -> Patch {
     let (lent_page, frame) = lent;
-    let masked = doc_after
-        .pages
-        .iter()
-        .find(|p| p.id.0 == lent_page)
-        .map(|p| mask(p, frame));
-    let shape = |id: &ShapeId| {
-        masked
-            .as_ref()
-            .is_some_and(|m| m.shapes.iter().any(|s| &s.id == id))
-    };
-    let group = |id: &GroupId| {
-        masked
-            .as_ref()
-            .is_some_and(|m| m.groups.iter().any(|g| &g.id == id))
-    };
     let on = |page: &PageId| page.0 == lent_page;
+    let mut touched = false;
     let ops = patch
         .ops
         .iter()
-        .filter(|op| match op {
-            PatchOp::Put { page, shape: s, .. } if on(page) => shape(&s.id),
-            PatchOp::Delete { page, id } | PatchOp::Order { page, id, .. } if on(page) => shape(id),
-            PatchOp::Group { page, group: g } if on(page) => group(&g.id),
-            PatchOp::Ungroup { page, id } if on(page) => group(id),
-            PatchOp::PageRename { id, .. } => !on(id),
-            _ => true,
+        .filter(|op| {
+            let lent_op = match op {
+                PatchOp::Put { page, .. }
+                | PatchOp::Delete { page, .. }
+                | PatchOp::Order { page, .. }
+                | PatchOp::Group { page, .. }
+                | PatchOp::Ungroup { page, .. } => on(page),
+                PatchOp::PageRename { id, .. } | PatchOp::PageBackground { id, .. } => on(id),
+                _ => false,
+            };
+            touched |= lent_op;
+            !lent_op
         })
         .cloned()
         .collect();
-    let kept = Patch {
-        ops,
-        ..patch.clone()
-    };
-    view_patch(&kept, Some(shared), doc_after)
+    let mut view = view_patch(
+        &Patch {
+            ops,
+            ..patch.clone()
+        },
+        Some(shared),
+        doc_after,
+    );
+    if touched && let Some(page) = doc_after.pages.iter().find(|p| p.id.0 == lent_page) {
+        let new = mask(page, frame);
+        let old = masked.take().unwrap_or_else(|| Page {
+            shapes: Vec::new(),
+            groups: Vec::new(),
+            ..new.clone()
+        });
+        view.ops.extend(diff(&old, &new));
+        *masked = Some(new);
+    }
+    view
+}
+
+/// The operations that turn the masked page `old` into the masked page `new` of the same id
+/// (design D2).
+pub(crate) fn diff(old: &Page, new: &Page) -> Vec<PatchOp> {
+    let page = &new.id;
+    let mut ops = Vec::new();
+    for shape in &old.shapes {
+        if new.shapes.iter().all(|s| s.id != shape.id) {
+            ops.push(PatchOp::Delete {
+                page: page.clone(),
+                id: shape.id.clone(),
+            });
+        }
+    }
+    for (index, shape) in new.shapes.iter().enumerate() {
+        match old.shapes.iter().find(|s| s.id == shape.id) {
+            Some(before) if before == shape => {}
+            Some(_) => ops.push(PatchOp::Put {
+                page: page.clone(),
+                shape: shape.clone(),
+                index: None,
+            }),
+            None => ops.push(PatchOp::Put {
+                page: page.clone(),
+                shape: shape.clone(),
+                index: Some(index),
+            }),
+        }
+    }
+    ops
 }
 
 /// The axis-aligned box `(x0, y0, x1, y1)` of shape `s` (design D1): its turned corners about

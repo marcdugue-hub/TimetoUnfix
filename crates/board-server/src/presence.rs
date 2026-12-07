@@ -290,6 +290,7 @@ mod tests {
             select_n: 0,
             last_seen: Instant::now(),
             slide: None,
+            masked: None,
         }
     }
 

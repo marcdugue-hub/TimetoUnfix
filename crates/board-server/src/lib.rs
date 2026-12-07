@@ -655,6 +655,7 @@ async fn join(
             select_n: 0,
             last_seen: std::time::Instant::now(),
             slide: None,
+            masked: None,
         },
     );
     // A presentation running lends its slide page to the joiner (change `facilitation`, D2).

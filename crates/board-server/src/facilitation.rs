@@ -149,9 +149,11 @@ pub(crate) fn slide_of(room: &Room, id: &str) -> Option<serde_json::Value> {
 
 /// Sends the new welcome of each participant of `ids`, then the current slide (or the end) to
 /// every participant but the presenter `from` (design D2).
-pub(crate) fn send_slide(room: &Room, from: &str, ids: &[String]) {
+pub(crate) fn send_slide(room: &mut Room, from: &str, ids: &[String]) {
     for id in ids {
-        if let (Some(p), Some(welcome)) = (room.participants.get(id), room.welcome(id)) {
+        if let Some(welcome) = room.welcome(id)
+            && let Some(p) = room.participants.get(id)
+        {
             let _ = p.queue.try_send(welcome);
         }
     }
@@ -234,6 +236,7 @@ mod tests {
             select_n: 0,
             last_seen: std::time::Instant::now(),
             slide: None,
+            masked: None,
         }
     }
 

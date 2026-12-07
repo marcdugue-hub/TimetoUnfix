@@ -79,6 +79,9 @@ pub(crate) struct Participant {
     pub(crate) last_seen: std::time::Instant,
     /// The page lent to the participant for the presentation (change `facilitation`, design D2).
     pub(crate) slide: Option<String>,
+    /// The masked lent page last sent to the participant (change `slide-page-masking`, design
+    /// D2), `None` when no page is lent.
+    pub(crate) masked: Option<board_model::Page>,
 }
 
 impl Participant {
@@ -143,17 +146,25 @@ impl Room {
         }
     }
 
-    /// The welcome of participant `id`: the room as it is now.
-    pub(crate) fn welcome(&self, id: &str) -> Option<Utf8Bytes> {
+    /// The welcome of participant `id`: the room as it is now. The masked lent page it holds is
+    /// kept as the participant's `masked` (change `slide-page-masking`, design D2).
+    pub(crate) fn welcome(&mut self, id: &str) -> Option<Utf8Bytes> {
         let p = self.participants.get(id)?;
-        Some(protocol::welcome(
+        let lent = self.lent(p);
+        let view = crate::view::view_folded(&self.doc, p.view().as_deref(), lent);
+        let masked = lent.and_then(|(page, _)| view.pages.iter().find(|v| v.id.0 == page).cloned());
+        let welcome = protocol::welcome(
             id,
             p,
             self.seq,
             self.cursor_ms,
-            &crate::view::view_document(&self.doc, p.view().as_deref(), self.lent(p)),
+            &board_model::patch::unfold(view),
             crate::facilitation::slide_of(self, id),
-        ))
+        );
+        if let Some(p) = self.participants.get_mut(id) {
+            p.masked = masked;
+        }
+        Some(welcome)
     }
 
     /// The page lent to participant `p` and the frame presented on it (change
@@ -164,12 +175,14 @@ impl Room {
 
     /// Refuses a message of participant `id` (design D7): the error `code`, then the board as the
     /// room holds it, through its queue so that they come after what is already queued for it.
-    pub(crate) fn refuse(&self, id: &str, code: &str) {
+    pub(crate) fn refuse(&mut self, id: &str, code: &str) {
         let Some(p) = self.participants.get(id) else {
             return;
         };
         let _ = p.queue.try_send(protocol::error_text(code));
-        if let Some(welcome) = self.welcome(id) {
+        if let Some(welcome) = self.welcome(id)
+            && let Some(p) = self.participants.get(id)
+        {
             let _ = p.queue.try_send(welcome);
             let _ = p.queue.try_send(crate::presence::peers_for(self, id));
         }
@@ -231,7 +244,9 @@ impl Room {
         }
         self.close_unshared();
         for id in ids {
-            if let (Some(p), Some(welcome)) = (self.participants.get(&id), self.welcome(&id)) {
+            if let Some(welcome) = self.welcome(&id)
+                && let Some(p) = self.participants.get(&id)
+            {
                 let _ = p.queue.try_send(welcome);
             }
         }
@@ -319,12 +334,21 @@ impl Room {
         let doc = &self.doc;
         let frame = self.presenting.as_ref().map(|p| p.frame.as_str());
         self.participants.retain(|_, p| {
-            let message = match (p.view(), p.lent(frame)) {
+            let lent = p
+                .lent(frame)
+                .map(|(page, frame)| (page.to_owned(), frame.to_owned()));
+            let message = match (p.view().map(|v| v.into_owned()), lent) {
                 (None, _) => whole.clone(),
-                (Some(shared), Some(lent)) => protocol::numbered(
+                (Some(shared), Some((page, frame))) => protocol::numbered(
                     from,
                     seq,
-                    &crate::view::view_lent_patch(patch, &shared, doc, lent),
+                    &crate::view::view_lent_patch(
+                        patch,
+                        &shared,
+                        doc,
+                        (&page, &frame),
+                        &mut p.masked,
+                    ),
                 ),
                 (Some(shared), None) => protocol::numbered(
                     from,
