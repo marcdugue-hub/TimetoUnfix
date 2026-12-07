@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { type Key, translate } from '../../i18n'
 import { screenLanguage } from '../account/language'
+import { PrivacyLink } from '../account/PrivacyLink'
 import { SignInScreen } from '../account/SignInScreen'
 import type { SessionInfo } from '../collab/auth'
 import type { BoardEntry, BoardPage, DocumentsList, Refused, TrashEntry } from '../collab/documents'
@@ -293,9 +294,12 @@ export function DocumentsPage({
 	)
 	return (
 		<main className="documents-page" data-testid="documents-page">
-			<p className="documents-banner" role="note">
-				{t('documents.banner')}
-			</p>
+			<div className="documents-top">
+				<p className="documents-banner" role="note">
+					{t('documents.banner')}
+				</p>
+				<PrivacyLink t={t} />
+			</div>
 			<div className="documents-toolbar">
 				<button type="button" onClick={() => void create()}>
 					{t('documents.new')}

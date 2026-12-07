@@ -2105,15 +2105,34 @@ button.account-screen-provider:disabled {
 		sans-serif;
 }
 
-.documents-banner {
+/* The link "Privacy" of the online screens (change account-deletion-privacy, design D9). */
+.privacy-link {
+	font-size: 13px;
+	color: #0b57d0;
+}
+
+/* The banner and the link "Privacy" (change account-deletion-privacy) stay at the top. */
+.documents-top {
 	position: sticky;
 	top: 0;
 	z-index: 1;
-	margin: 0;
-	padding: 10px 16px;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding-right: 16px;
 	background: #fff4ce;
 	color: #3d2f00;
 	border-bottom: 1px solid #e6d48a;
+}
+
+.documents-banner {
+	flex: 1;
+	margin: 0;
+	padding: 10px 16px;
+}
+
+.documents-top .privacy-link {
+	color: inherit;
 }
 
 .documents-list,

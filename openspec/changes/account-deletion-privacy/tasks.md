@@ -89,8 +89,8 @@ Test levels: configuration → `cargo test -p board-server --test config`; facts
 
 ## 15. The privacy links
 
-- [ ] 15.1 Write the failing e2e tests `The privacy page is reachable from the sign-in, documents and guest screens › The sign-in screen links to the privacy page`, `… › The documents page links to the privacy page` and `… › The guest name screen links to the privacy page` (the new tab taken with `context.waitForEvent('page')`). Run the file with `-g "links to the privacy page"`; expected failure: timeout waiting for the link "Privacy".
-- [ ] 15.2 Implement it: the link in `SignInScreen.tsx`, `DocumentsPage.tsx` and `src/app/share/NameScreen.tsx` (design D9).
+- [x] 15.1 Write the failing e2e tests `The privacy page is reachable from the sign-in, documents and guest screens › The sign-in screen links to the privacy page`, `… › The documents page links to the privacy page` and `… › The guest name screen links to the privacy page` (the new tab taken with `context.waitForEvent('page')`). Run the file with `-g "links to the privacy page"`; expected failure: timeout waiting for the link "Privacy".
+- [x] 15.2 Implement it: the link in `SignInScreen.tsx`, `DocumentsPage.tsx` and `src/app/share/NameScreen.tsx` (design D9).
 - [ ] 15.3 Write the test `… › A local document has no privacy link`. Run the file with `-g "local document"`; expected to pass at once (the links live only on the online screens): commit it as a guard and say so.
 
 ## 16. Delete my account

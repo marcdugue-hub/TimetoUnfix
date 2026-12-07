@@ -1,4 +1,5 @@
 import type { Key } from '../../i18n'
+import { PrivacyLink } from './PrivacyLink'
 
 /** The names of the providers, never translated (spec `i18n`). */
 const PROVIDER_NAMES: Record<string, string> = { google: 'Google', microsoft: 'Microsoft' }
@@ -38,6 +39,7 @@ export function SignInScreen({
 							</a>
 						))}
 				</div>
+				<PrivacyLink t={t} />
 			</div>
 		</main>
 	)
