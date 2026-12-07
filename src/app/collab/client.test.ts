@@ -510,7 +510,7 @@ describe('The presence of an online page (change presence, design D6)', () => {
 			peersMessage([{ participant: 'u1', role: 'owner', color: 0, page: 'p1', held: [], n: 1 }]),
 		)
 		expect(gateway.send).toHaveBeenCalledWith(
-			expect.objectContaining({ type: 'keyDown', key: 'Escape' }),
+			expect.objectContaining({ type: 'clearSelection' }),
 			false,
 		)
 	})
@@ -524,7 +524,7 @@ describe('The presence of an online page (change presence, design D6)', () => {
 			peersMessage([{ participant: 'u1', role: 'owner', color: 0, page: 'p1', held: [], n: 1 }]),
 		)
 		expect(gateway.send).not.toHaveBeenCalledWith(
-			expect.objectContaining({ type: 'keyDown' }),
+			expect.objectContaining({ type: 'clearSelection' }),
 			expect.anything(),
 		)
 	})

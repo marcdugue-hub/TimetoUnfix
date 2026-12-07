@@ -95,3 +95,15 @@ fn held_an_undo_that_moves_a_held_element_waits_for_the_release() {
     assert_eq!(pos(&e, "a"), (0.0, 0.0), "the undo after the release");
     assert_eq!(e.undo_count(), 0);
 }
+
+#[test]
+fn held_clear_selection_drops_the_selection_and_records_nothing() {
+    let mut e = two_notes();
+    drag(&mut e, (100.0, 100.0), (100.0, 400.0));
+    key(&mut e, "a", accel());
+    assert_eq!(sel(&e), ["a", "b"]);
+    e.handle(Input::ClearSelection { t: 0.0 });
+    assert!(sel(&e).is_empty(), "the selection is {:?}", sel(&e));
+    assert_eq!(e.undo_count(), 1, "a step was recorded");
+    assert_eq!(pos(&e, "a"), (0.0, 300.0));
+}

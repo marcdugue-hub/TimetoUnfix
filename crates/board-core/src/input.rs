@@ -687,4 +687,8 @@ pub enum Input {
     /// never a record; an empty list releases them all.
     #[serde(rename_all = "camelCase")]
     SetHeld { ids: Vec<ShapeId>, t: f64 },
+    /// Drops the selection, with no step (change `presence`, design D10): the page of an online
+    /// board whose hold the server ended. Session state, never a record.
+    #[serde(rename_all = "camelCase")]
+    ClearSelection { t: f64 },
 }
