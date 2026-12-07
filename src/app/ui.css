@@ -2189,3 +2189,34 @@ button.account-screen-provider:disabled {
 	font-size: 0.85em;
 	opacity: 0.75;
 }
+
+/* The privacy page of the online server (change account-deletion-privacy, design D9). */
+.privacy-page {
+	height: 100vh;
+	overflow-y: auto;
+	background: var(--panel-bg, #fff);
+	color: var(--text, #1d1d1f);
+	font:
+		15px / 1.5 system-ui,
+		sans-serif;
+}
+
+.privacy-content {
+	max-width: 720px;
+	margin: 0 auto;
+	padding: 24px 16px 48px;
+}
+
+.privacy-content h1 {
+	font-size: 24px;
+	margin: 0 0 8px;
+}
+
+.privacy-section h2 {
+	font-size: 17px;
+	margin: 24px 0 6px;
+}
+
+.privacy-section p {
+	margin: 0 0 8px;
+}

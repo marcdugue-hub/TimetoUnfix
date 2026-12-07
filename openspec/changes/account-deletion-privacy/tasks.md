@@ -81,8 +81,8 @@ Test levels: configuration → `cargo test -p board-server --test config`; facts
 
 ## 14. The privacy page
 
-- [ ] 14.1 Write the failing e2e test `The privacy page tells what the server keeps › The privacy page tells what is stored` in new `e2e/privacy.spec.ts` (`startSignedIn` with the extra configuration lines `privacy_contact = "privacy@example.test"`, `privacy_country = "CA"`). Run `npx playwright test e2e/privacy.spec.ts --project=chromium -g "tells what is stored"`; expected failure: timeout waiting for the heading "Privacy".
-- [ ] 14.2 Implement it: `src/app/account/PrivacyPage.tsx` (design D9) and its address in `src/app/main.tsx`.
+- [x] 14.1 Write the failing e2e test `The privacy page tells what the server keeps › The privacy page tells what is stored` in new `e2e/privacy.spec.ts` (`startSignedIn` with the extra configuration lines `privacy_contact = "privacy@example.test"`, `privacy_country = "CA"`). Run `npx playwright test e2e/privacy.spec.ts --project=chromium -g "tells what is stored"`; expected failure: timeout waiting for the heading "Privacy".
+- [x] 14.2 Implement it: `src/app/account/PrivacyPage.tsx` (design D9) and its address in `src/app/main.tsx`.
 - [ ] 14.3 Write the failing e2e test `… › A page without a contact says so` (a second server of the file without the privacy fields). Run the file with `-g "without a contact"`; expected failure: no text "This server states no contact." (unless 14.2 already shows it: then commit it as a guard and say so).
 - [ ] 14.4 Implement it, if needed.
 - [ ] 14.5 Write the test `… › The privacy page sets no cookie` (`context.cookies()` empty after `/privacy` and the name screen of a guest link). Run the file with `-g "sets no cookie"`; expected to pass at once (guard: the facts route sets no cookie and the guest name lives in local storage; it protects the "no tracking cookie" sentence of the page): commit it as a guard and say so.

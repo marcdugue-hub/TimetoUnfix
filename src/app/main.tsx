@@ -5,12 +5,15 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { electronHost } from '../host/electron'
 import { webHost } from '../host/web'
+import { screenLanguage } from './account/language'
+import { PrivacyPage } from './account/PrivacyPage'
 import { BoardPage } from './BoardPage'
 import { buildFile, checkFile } from './board/gateway'
 import { readSession, startAddress } from './collab/auth'
 import * as boards from './collab/documents'
 import { newLink, readLinks, setLink } from './collab/links'
 import { addOwner, readOwners, removeOwner } from './collab/owners'
+import { isPrivacyAddress, readPrivacyFacts } from './collab/privacy'
 import { readVersions, restoreVersion } from './collab/versions'
 import { DocumentsPage } from './documents/DocumentsPage'
 
@@ -22,9 +25,16 @@ const host = window.ttufx ? electronHost() : webHost()
 const fetcher = (input: string, init?: RequestInit) => fetch(input, init)
 // The documents page of the online server (change `documents-page`, design D8).
 const documents = !window.ttufx && boards.isDocumentsAddress(window.location)
+// The privacy page of the online server (change `account-deletion-privacy`, design D9).
+const privacy = !window.ttufx && isPrivacyAddress(window.location)
 createRoot(root).render(
 	<StrictMode>
-		{documents ? (
+		{privacy ? (
+			<PrivacyPage
+				language={screenLanguage(navigator.language)}
+				facts={readPrivacyFacts(fetcher)}
+			/>
+		) : documents ? (
 			<DocumentsPage
 				readSession={() => readSession(fetcher)}
 				startOf={(provider) => startAddress(provider, window.location)}
