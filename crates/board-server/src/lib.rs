@@ -689,6 +689,10 @@ async fn receive(hub: &Arc<Hub>, name: &str, shared: &Arc<Mutex<Room>>, from: &s
         let Some(role) = role.filter(|role| rights::allowed(role, &room.doc, &patch)) else {
             return Err("forbidden");
         };
+        // An element another participant holds is not changed (change `presence`, design D4).
+        if presence::touches_held(&room, from, &patch) {
+            return Err("held");
+        }
         // A guest's slides become the full sequence (change `guest-links`, design D5).
         let patch = rights::rewritten(role, &room.doc, &patch);
         validate::validate(&room.doc, &patch, config.max_shapes_per_document).map(|()| patch)
@@ -697,6 +701,7 @@ async fn receive(hub: &Arc<Hub>, name: &str, shared: &Arc<Mutex<Room>>, from: &s
         Ok(patch) => {
             let seq = room.accept(&patch);
             room.broadcast(from, seq, &patch);
+            presence::release_deleted(&mut room, from, &patch);
             // A link left without any of its pages closes its participants (design D4).
             room.close_unshared();
             changed(hub, name, shared, &mut room);

@@ -4,6 +4,7 @@
 use std::time::{Duration, Instant};
 
 use axum::extract::ws::Utf8Bytes;
+use board_model::{Patch, PatchOp};
 use serde_json::{Value, json};
 
 use crate::protocol;
@@ -120,6 +121,50 @@ pub(crate) fn claim(room: &mut Room, from: &str, n: u64, page: &str, ids: &[Stri
     p.select_n = n;
     p.page = Some(page.to_owned());
     true
+}
+
+/// True when `patch` puts, deletes, reorders, groups or ungroups an element another participant
+/// than `from` holds (design D4).
+pub(crate) fn touches_held(room: &Room, from: &str, patch: &Patch) -> bool {
+    let held = |id: &str| {
+        room.participants
+            .iter()
+            .any(|(other, p)| other != from && p.held.contains(id))
+    };
+    patch.ops.iter().any(|op| match op {
+        PatchOp::Put { shape, .. } => held(&shape.id.0),
+        PatchOp::Delete { id, .. } | PatchOp::Order { id, .. } => held(&id.0),
+        PatchOp::Group { page, group } => members(room, page, &group.id).any(held),
+        PatchOp::Ungroup { page, id } => members(room, page, id).any(held),
+        _ => false,
+    })
+}
+
+/// The ids of the shapes of `page` whose group is `group`.
+fn members<'a>(
+    room: &'a Room,
+    page: &'a board_model::PageId,
+    group: &'a board_model::GroupId,
+) -> impl Iterator<Item = &'a str> {
+    room.doc
+        .pages
+        .iter()
+        .filter(move |p| &p.id == page)
+        .flat_map(|p| p.shapes.iter())
+        .filter(move |s| s.group.as_ref() == Some(group))
+        .map(|s| s.id.0.as_str())
+}
+
+/// Drops from the holds of `from` the elements its own `patch` deletes (design D4).
+pub(crate) fn release_deleted(room: &mut Room, from: &str, patch: &Patch) {
+    let Some(p) = room.participants.get_mut(from) else {
+        return;
+    };
+    for op in &patch.ops {
+        if let PatchOp::Delete { id, .. } = op {
+            p.held.remove(&id.0);
+        }
+    }
 }
 
 #[cfg(test)]
