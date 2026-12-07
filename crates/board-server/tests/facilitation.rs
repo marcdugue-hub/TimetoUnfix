@@ -851,3 +851,67 @@ async fn a_lent_slide_page_holds_only_what_the_slide_shows_a_participant_who_sha
         "{patch}"
     );
 }
+
+/// The board "a" of `shapes` on "p2", the owner presenting "f2" and a guest of the link sharing
+/// "p1" connected, every frame read on both sides.
+async fn presenting_f2(shapes: Vec<board_model::Shape>, slides: &[&str]) -> (Workshop, Socket) {
+    let mut w = lent_board("Two", shapes, slides).await;
+    let (guest, _) = present_f2_to_guest(&mut w).await;
+    frames_of_any(&mut w.socket).await;
+    (w, guest)
+}
+
+/// Sends the patch `ops` of the owner of `w`: its number, once echoed.
+async fn owner_applies(w: &mut Workshop, ops: Vec<PatchOp>) -> u64 {
+    send_patch(&mut w.socket, ops).await;
+    let message = next_of_either(&mut w.socket, &["patch", "error"]).await;
+    assert_eq!(message["t"], "patch", "{message}");
+    message["seq"].as_u64().expect("a number")
+}
+
+/// The patch numbered `seq` among the raw frames `raw`: its raw text and its operations.
+fn numbered_in(raw: &[String], seq: u64) -> (String, Vec<Value>) {
+    let text = raw
+        .iter()
+        .find(|text| {
+            let m: Value = serde_json::from_str(text).expect("JSON");
+            m["t"] == "patch" && m["seq"] == seq
+        })
+        .unwrap_or_else(|| panic!("a patch numbered {seq}: {raw:?}"))
+        .clone();
+    let m: Value = serde_json::from_str(&text).expect("JSON");
+    let ops = m["patch"]["ops"].as_array().expect("operations").clone();
+    (text, ops)
+}
+
+fn p2() -> board_model::PageId {
+    board_model::PageId::new("p2")
+}
+
+/// A lent slide page holds only what the slide shows › The edit of a hidden shape reaches no
+/// follower
+#[tokio::test]
+async fn a_lent_slide_page_holds_only_what_the_slide_shows_the_edit_of_a_hidden_shape_reaches_no_follower()
+ {
+    let (mut w, mut guest) =
+        presenting_f2(vec![f2(), note_at("out", 1000.0, 1000.0)], &["f1", "f2"]).await;
+    let mut moved = note_at("out", 1200.0, 1000.0);
+    moved.text = Some("Hidden".to_owned());
+    let seq = owner_applies(
+        &mut w,
+        vec![
+            put_on(&p2(), moved),
+            PatchOp::PageRename {
+                id: p2(),
+                name: "Secret plan".to_owned(),
+            },
+        ],
+    )
+    .await;
+    let raw = raw_frames(&mut guest).await;
+    let (text, _) = numbered_in(&raw, seq);
+    for hidden in ["\"out\"", "Hidden", "Secret plan"] {
+        assert!(!text.contains(hidden), "the patch holds {hidden}: {text}");
+    }
+    holds_none(&raw, &["\"out\"", "Hidden", "Secret plan"]);
+}
