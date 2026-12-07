@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 
-use board_model::{Document, Page, PageId, Patch, PatchOp, Shape, ShapeId};
+use board_model::{Document, GroupId, Page, PageId, Patch, PatchOp, Shape, ShapeId};
 
 /// True when the page `id` is seen by a participant who sees the pages `shared`.
 fn seen(shared: Option<&[String]>, id: &PageId) -> bool {
@@ -163,8 +163,29 @@ pub(crate) fn mask(page: &Page, frame: &str) -> Page {
             }
         }
     }
+    // The groups of the sent shapes and their ancestors only.
+    let mut groups: BTreeSet<&GroupId> = shapes.iter().filter_map(|s| s.group.as_ref()).collect();
+    loop {
+        let parents: Vec<&GroupId> = page
+            .groups
+            .iter()
+            .filter(|g| groups.contains(&g.id))
+            .filter_map(|g| g.parent.as_ref())
+            .filter(|p| !groups.contains(p))
+            .collect();
+        if parents.is_empty() {
+            break;
+        }
+        groups.extend(parents);
+    }
     Page {
         name: String::new(),
+        groups: page
+            .groups
+            .iter()
+            .filter(|g| groups.contains(&g.id))
+            .cloned()
+            .collect(),
         shapes,
         ..page.clone()
     }
