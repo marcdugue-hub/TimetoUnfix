@@ -104,6 +104,52 @@ pub(crate) fn view_patch(patch: &Patch, shared: Option<&[String]>, doc_after: &D
     }
 }
 
+/// The part of `patch` a follower who sees the pages `shared` receives while the page and frame
+/// `lent` are lent to it (change `slide-page-masking`, design D2): on the lent page, only the
+/// operations that name a shape or a group of its mask after the patch, never a rename.
+pub(crate) fn view_lent_patch(
+    patch: &Patch,
+    shared: &[String],
+    doc_after: &Document,
+    lent: (&str, &str),
+) -> Patch {
+    let (lent_page, frame) = lent;
+    let masked = doc_after
+        .pages
+        .iter()
+        .find(|p| p.id.0 == lent_page)
+        .map(|p| mask(p, frame));
+    let shape = |id: &ShapeId| {
+        masked
+            .as_ref()
+            .is_some_and(|m| m.shapes.iter().any(|s| &s.id == id))
+    };
+    let group = |id: &GroupId| {
+        masked
+            .as_ref()
+            .is_some_and(|m| m.groups.iter().any(|g| &g.id == id))
+    };
+    let on = |page: &PageId| page.0 == lent_page;
+    let ops = patch
+        .ops
+        .iter()
+        .filter(|op| match op {
+            PatchOp::Put { page, shape: s, .. } if on(page) => shape(&s.id),
+            PatchOp::Delete { page, id } | PatchOp::Order { page, id, .. } if on(page) => shape(id),
+            PatchOp::Group { page, group: g } if on(page) => group(&g.id),
+            PatchOp::Ungroup { page, id } if on(page) => group(id),
+            PatchOp::PageRename { id, .. } => !on(id),
+            _ => true,
+        })
+        .cloned()
+        .collect();
+    let kept = Patch {
+        ops,
+        ..patch.clone()
+    };
+    view_patch(&kept, Some(shared), doc_after)
+}
+
 /// The axis-aligned box `(x0, y0, x1, y1)` of shape `s` (design D1): its turned corners about
 /// `(x, y)` for a kind that rotates, its upright box otherwise (an angle on another kind is never
 /// drawn).

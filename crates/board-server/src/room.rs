@@ -103,6 +103,16 @@ impl Participant {
         }
     }
 
+    /// The page lent to the participant and the frame `frame` presented on it (change
+    /// `slide-page-masking`, design D5): only a page its link does not share.
+    pub(crate) fn lent<'a>(&'a self, frame: Option<&'a str>) -> Option<(&'a str, &'a str)> {
+        let page = self.slide.as_deref()?;
+        if self.shared()?.iter().any(|s| s == page) {
+            return None;
+        }
+        Some((page, frame?))
+    }
+
     /// The pages of the participant's link (change `guest-links`, design D4); `None` (every page)
     /// for an owner and for a role of a trusted address.
     pub(crate) fn shared(&self) -> Option<&[String]> {
@@ -149,11 +159,7 @@ impl Room {
     /// The page lent to participant `p` and the frame presented on it (change
     /// `slide-page-masking`, design D5): only a page its link does not share.
     pub(crate) fn lent<'a>(&'a self, p: &'a Participant) -> Option<(&'a str, &'a str)> {
-        let page = p.slide.as_deref()?;
-        if p.shared()?.iter().any(|s| s == page) {
-            return None;
-        }
-        Some((page, self.presenting.as_ref()?.frame.as_str()))
+        p.lent(self.presenting.as_ref().map(|p| p.frame.as_str()))
     }
 
     /// Refuses a message of participant `id` (design D7): the error `code`, then the board as the
@@ -311,10 +317,16 @@ impl Room {
     pub(crate) fn broadcast(&mut self, from: &str, seq: u64, patch: &Patch) {
         let whole = protocol::numbered(from, seq, patch);
         let doc = &self.doc;
+        let frame = self.presenting.as_ref().map(|p| p.frame.as_str());
         self.participants.retain(|_, p| {
-            let message = match p.view() {
-                None => whole.clone(),
-                Some(shared) => protocol::numbered(
+            let message = match (p.view(), p.lent(frame)) {
+                (None, _) => whole.clone(),
+                (Some(shared), Some(lent)) => protocol::numbered(
+                    from,
+                    seq,
+                    &crate::view::view_lent_patch(patch, &shared, doc, lent),
+                ),
+                (Some(shared), None) => protocol::numbered(
                     from,
                     seq,
                     &crate::view::view_patch(patch, Some(&shared), doc),
