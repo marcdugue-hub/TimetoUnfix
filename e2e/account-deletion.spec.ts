@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { make, pressEscape, redo, undo } from './helpers'
 import {
 	boardPage,
 	confirmAtProvider,
@@ -11,6 +12,7 @@ import {
 } from './helpers/auth'
 import { boardTitled, callServer, onDocuments, titles } from './helpers/documents'
 import type { TestOwner } from './helpers/owners'
+import { placesOf } from './helpers/participants'
 
 /** Whitelisted owners, a few per test, so that each test sees only its own boards. */
 const OWNERS: readonly string[] = Array.from(
@@ -119,5 +121,30 @@ test.describe('An owner deletes its account from the documents page', () => {
 		// The sign-in screen covers the board, as for any sign-in-required (spec `owner-auth`).
 		await expect(tab.getByTestId('sign-in-screen')).toBeVisible()
 		await a.context().close()
+	})
+	test('Deleting the account is not an undo step', async ({ browser }) => {
+		const b = await onDocuments(browser, server, owner(5))
+		const a = await onDocuments(browser, server, owner(4))
+		const { shared } = await planAndShared(a, owner(5))
+		const tab = await b.context().newPage()
+		const roles = welcomeRoles(tab)
+		await tab.goto(boardPage(server, shared))
+		await expect.poll(() => roles).toEqual(['owner'])
+		const id = await make(tab, 'postIt', { x: 400, y: 300 })
+		await pressEscape(tab)
+		const ids = async () => (await placesOf(tab)).map((p) => p.id)
+		await expect.poll(ids).toEqual([id])
+		await deleteMyAccount(a)
+		await expect(a.getByRole('alert')).toHaveText('Your account has been deleted.')
+		await undo(tab)
+		await expect.poll(ids).toEqual([])
+		await redo(tab)
+		await expect.poll(ids).toEqual([id])
+		await expect(tab.getByTestId('board')).toBeVisible()
+		await expect(tab.getByTestId('sign-in-screen')).toHaveCount(0)
+		await expect(tab.getByTestId('owner-screen')).toHaveCount(0)
+		expect(roles).toEqual(['owner'])
+		await a.context().close()
+		await b.context().close()
 	})
 })

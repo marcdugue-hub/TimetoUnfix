@@ -103,7 +103,7 @@ Test levels: configuration → `cargo test -p board-server --test config`; facts
 
 ## 17. Undo/redo impact
 
-- [ ] 17.1 Write the test `An owner deletes its account from the documents page › Deleting the account is not an undo step` (`undo` and `redo` of `e2e/helpers/gestures.ts` in B's tab). Run the file with `-g "not an undo step"`; expected to pass at once (the deletion is no patch of the board; design D11): commit it as a guard and say so; if it fails, its own Green follows (a fix in the page, never in the test).
+- [x] 17.1 Write the test `An owner deletes its account from the documents page › Deleting the account is not an undo step` (`undo` and `redo` of `e2e/helpers/gestures.ts` in B's tab). Run the file with `-g "not an undo step"`; expected to pass at once (the deletion is no patch of the board; design D11): commit it as a guard and say so; if it fails, its own Green follows (a fix in the page, never in the test).
 
 ## 18. Languages
 
