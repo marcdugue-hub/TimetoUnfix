@@ -8,13 +8,14 @@ import {
 	startSignedIn,
 	welcomeRoles,
 } from './helpers/auth'
-import { joinAs, linkAddress, makeLink, openLink } from './helpers/links'
+import { joinAs, linkAddress, makeLink, openLink, shareDialog } from './helpers/links'
 import { addOwner, openShare } from './helpers/owners'
 import {
 	createPage,
 	openPageList,
 	pageAt,
 	pageControl,
+	pageListMenu,
 	pageNames,
 	pageRow,
 	renamePage,
@@ -215,6 +216,87 @@ test.describe("Every participant follows the facilitator's page", () => {
 		await choosePage(ada, 'Target')
 		await bob.waitForTimeout(1_000)
 		await expect(pageControl(bob)).toContainText('Today')
+		await ada.context().close()
+		await bob.context().close()
+	})
+})
+
+/** The names of the rows of the page list of `page`, once opened. */
+async function listedPages(page: Page): Promise<string[]> {
+	await openPageList(page)
+	return pageListMenu(page)
+		.getByRole('menuitemradio')
+		.evaluateAll((rows) => rows.map((row) => row.textContent?.trim() ?? ''))
+}
+
+test.describe("The facilitator's page becomes shared with the participants present", () => {
+	test('A guest is led to a page that was not shared', async ({ browser }) => {
+		const { ada, bob } = await workshop(browser, 'led unshared', ['Today', 'Target', 'Detail'], [0])
+		await leadButton(ada).click()
+		await expect(following(bob)).toHaveText('Following Ada')
+		await choosePage(ada, 'Target')
+		await expect(pageControl(bob)).toContainText('Target', { timeout: 1_000 })
+		expect(await listedPages(bob)).toEqual(['Today', 'Target'])
+		await ada.context().close()
+		await bob.context().close()
+	})
+
+	test('The shared page stays shared after the workshop', async ({ browser }) => {
+		const { board, ada, bob, token } = await workshop(
+			browser,
+			'stays shared',
+			['Today', 'Target', 'Detail'],
+			[0],
+		)
+		await leadButton(ada).click()
+		await expect(following(bob)).toHaveText('Following Ada')
+		await choosePage(ada, 'Target')
+		await expect(pageControl(bob)).toContainText('Target', { timeout: 1_000 })
+		await leadButton(ada).click()
+		await expect(leadButton(ada)).toHaveAttribute('aria-pressed', 'false')
+		const dan = await guestNamed(browser, board, token, 'Dan')
+		expect(await listedPages(dan)).toEqual(['Today', 'Target'])
+		await openShare(ada)
+		const dialog = shareDialog(ada)
+		await expect(dialog.getByRole('radio', { name: 'Guest (can edit)' })).toBeChecked()
+		await expect(dialog.getByRole('checkbox', { name: 'Target' })).toBeChecked()
+		for (const page of [ada, bob, dan]) await page.context().close()
+	})
+})
+
+test.describe('A page the facilitator leads to joins the page list of a guest', () => {
+	test("The led page takes its place in the guest's page list", async ({ browser }) => {
+		const { ada, bob } = await workshop(
+			browser,
+			'led page in list',
+			['Today', 'Target', 'Detail'],
+			[0, 2],
+		)
+		await leadButton(ada).click()
+		await expect(following(bob)).toHaveText('Following Ada')
+		await choosePage(ada, 'Target')
+		await expect(pageControl(bob)).toContainText('Target', { timeout: 1_000 })
+		expect(await listedPages(bob)).toEqual(['Today', 'Target', 'Detail'])
+		await expect(pageListMenu(bob).getByTestId('page-actions')).toHaveCount(0)
+		await ada.context().close()
+		await bob.context().close()
+	})
+
+	test('Page Down reaches the led page', async ({ browser }) => {
+		const { ada, bob } = await workshop(
+			browser,
+			'page down led',
+			['Today', 'Target', 'Detail'],
+			[0, 2],
+		)
+		await leadButton(ada).click()
+		await expect(following(bob)).toHaveText('Following Ada')
+		await choosePage(ada, 'Target')
+		await expect(pageControl(bob)).toContainText('Target', { timeout: 1_000 })
+		await choosePage(bob, 'Today')
+		await bob.getByTestId('board').click({ position: { x: 600, y: 500 } })
+		await bob.keyboard.press('PageDown')
+		await expect(pageControl(bob)).toContainText('Target')
 		await ada.context().close()
 		await bob.context().close()
 	})
