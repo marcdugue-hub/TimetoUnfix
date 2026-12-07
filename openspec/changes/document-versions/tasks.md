@@ -13,8 +13,8 @@ Test levels: configuration → `cargo test -p board-server --test config`; serve
 
 ## 2. The list route and its rights
 
-- [ ] 2.1 Write the failing test `An owner lists the versions of a board › The versions are refused outside the owners` in new `crates/board-server/tests/versions.rs` (owners A and C signed in through `tests/common`, guest and reader tokens from the link routes, board "t" put in the trash by `DELETE /board/t`; the version of "a" is not needed for the refusals and is left to section 3). Run `cargo test -p board-server --test versions refused_outside_the_owners`; expected failure: `GET /board/a/versions` is not answered 403 `forbidden` (no route yet).
-- [ ] 2.2 Implement it: new module `versions.rs` with `list` and its route in `lib.rs`, the checks of design D4 (owner, in-trash) only; a checked request is answered 501 until 7.2 (the rows are not listed yet, the rate limit comes in section 8).
+- [x] 2.1 Write the failing test `An owner lists the versions of a board › The versions are refused outside the owners` in new `crates/board-server/tests/versions.rs` (owners A and C signed in through `tests/common`, guest and reader tokens from the link routes, board "t" put in the trash by `DELETE /board/t`; the version of "a" is not needed for the refusals and is left to section 3). Run `cargo test -p board-server --test versions refused_outside_the_owners`; expected failure: `GET /board/a/versions` is not answered 403 `forbidden` (no route yet).
+- [x] 2.2 Implement it: new module `versions.rs` with `list` and its route in `lib.rs`, the checks of design D4 (owner, in-trash) only; a checked request is answered 501 until 7.2 (the rows are not listed yet, the rate limit comes in section 8).
 
 ## 3. The daily version
 

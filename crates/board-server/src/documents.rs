@@ -464,7 +464,7 @@ pub(crate) async fn in_trash(hub: &Hub, board: &str) -> Option<bool> {
 }
 
 /// The refusal of a board route on a board in the trash (design D2), else `None`.
-async fn refused_in_trash(hub: &Hub, board: &str) -> Option<Response> {
+pub(crate) async fn refused_in_trash(hub: &Hub, board: &str) -> Option<Response> {
     match in_trash(hub, board).await {
         Some(false) => None,
         Some(true) => Some(answer(

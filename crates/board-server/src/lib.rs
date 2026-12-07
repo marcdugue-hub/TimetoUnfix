@@ -17,6 +17,7 @@ mod session;
 mod signin;
 mod store;
 mod validate;
+mod versions;
 mod view;
 mod whitelist;
 
@@ -152,6 +153,7 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
             "/board/{name}/duplicate",
             axum::routing::post(documents::duplicate),
         )
+        .route("/board/{name}/versions", get(versions::list))
         .route("/auth/session", get(session::info))
         .route("/auth/name", axum::routing::post(session::rename))
         .route("/auth/sign-out", axum::routing::post(session::sign_out))
