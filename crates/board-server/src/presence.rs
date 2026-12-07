@@ -8,6 +8,7 @@ use board_model::{Patch, PatchOp};
 use serde_json::{Value, json};
 
 use crate::protocol;
+use crate::rights::Role;
 use crate::room::Room;
 
 /// The colour index of a participant who joins `room` (design D3): the first of the eight no
@@ -100,6 +101,13 @@ pub(crate) fn cursor(
 /// that page that no other participant holds (the first selection wins). True when the list of
 /// participants changed.
 pub(crate) fn claim(room: &mut Room, from: &str, n: u64, page: &str, ids: &[String]) -> bool {
+    // A reader holds nothing; a page outside the document or the sender's view is dropped.
+    let Some(sender) = room.participants.get(from) else {
+        return false;
+    };
+    if matches!(sender.role, Role::Reader(_)) || !sender.sees(page) {
+        return false;
+    }
     let Some(on_page) = room.doc.pages.iter().find(|p| p.id.0 == page) else {
         return false;
     };
@@ -170,7 +178,6 @@ pub(crate) fn release_deleted(room: &mut Room, from: &str, patch: &Patch) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::rights::Role;
     use crate::room::Participant;
     use tokio::sync::mpsc;
 
