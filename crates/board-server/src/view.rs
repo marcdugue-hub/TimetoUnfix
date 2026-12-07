@@ -31,13 +31,23 @@ fn seen_index(doc: &Document, shared: Option<&[String]>, id: &PageId) -> usize {
 }
 
 /// The wire document of a participant who sees the pages `shared` (all when `None`) of the
-/// folded `doc`.
-pub(crate) fn view_document(doc: &Document, shared: Option<&[String]>) -> Document {
+/// folded `doc`; `lent`, the page lent to it for a presentation and the presented frame, is sent
+/// masked (change `slide-page-masking`, design D1).
+pub(crate) fn view_document(
+    doc: &Document,
+    shared: Option<&[String]>,
+    lent: Option<(&str, &str)>,
+) -> Document {
     if shared.is_none() {
         return board_model::patch::unfold(doc.clone());
     }
     let mut view = doc.clone();
     view.pages.retain(|p| seen(shared, &p.id));
+    if let Some((lent, _frame)) = lent {
+        for page in view.pages.iter_mut().filter(|p| p.id.0 == lent) {
+            page.name = String::new();
+        }
+    }
     let shapes = seen_shapes(doc, shared);
     view.presentation.retain(|id| shapes.contains(id));
     let named = crate::store::named_assets(&view);
@@ -183,7 +193,7 @@ mod tests {
 
     #[test]
     fn view_document_keeps_the_shared_pages_only() {
-        let view = view_document(&three_pages(), Some(&shared(&["p2"])));
+        let view = view_document(&three_pages(), Some(&shared(&["p2"])), None);
         assert_eq!(page_ids(&view), ["p2"]);
         let ids: Vec<&str> = view.shapes.iter().map(|s| s.id.0.as_str()).collect();
         assert_eq!(ids, ["n2", "f2", "i2"], "the shapes of p2, unfolded");
@@ -198,7 +208,7 @@ mod tests {
 
     #[test]
     fn view_document_filters_the_presentation_and_the_assets() {
-        let view = view_document(&three_pages(), Some(&shared(&["p1", "p3"])));
+        let view = view_document(&three_pages(), Some(&shared(&["p1", "p3"])), None);
         assert_eq!(page_ids(&view), ["p1", "p3"]);
         assert_eq!(slides(&view), ["f1", "f3"]);
         let assets: Vec<&str> = view.assets.iter().map(|a| a.id.as_str()).collect();
@@ -207,7 +217,7 @@ mod tests {
 
     #[test]
     fn view_document_of_none_keeps_every_page() {
-        let view = view_document(&three_pages(), None);
+        let view = view_document(&three_pages(), None, None);
         assert_eq!(page_ids(&view), ["p1", "p2", "p3"]);
         assert_eq!(slides(&view), ["f1", "f2", "f3"]);
     }

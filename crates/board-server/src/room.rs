@@ -141,9 +141,19 @@ impl Room {
             p,
             self.seq,
             self.cursor_ms,
-            &crate::view::view_document(&self.doc, p.view().as_deref()),
+            &crate::view::view_document(&self.doc, p.view().as_deref(), self.lent(p)),
             crate::facilitation::slide_of(self, id),
         ))
+    }
+
+    /// The page lent to participant `p` and the frame presented on it (change
+    /// `slide-page-masking`, design D5): only a page its link does not share.
+    pub(crate) fn lent<'a>(&'a self, p: &'a Participant) -> Option<(&'a str, &'a str)> {
+        let page = p.slide.as_deref()?;
+        if p.shared()?.iter().any(|s| s == page) {
+            return None;
+        }
+        Some((page, self.presenting.as_ref()?.frame.as_str()))
     }
 
     /// Refuses a message of participant `id` (design D7): the error `code`, then the board as the
