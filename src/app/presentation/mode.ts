@@ -207,6 +207,14 @@ export class PresentationMode {
 		this.o.onChange()
 	}
 
+	/**
+	 * Ends a followed presentation (the presenter ended it, or left): the session is given back as
+	 * at the end of one's own, the page shown before it included. Nothing when this page presents.
+	 */
+	stopFollowing(): void {
+		if (this.isFollowing()) this.end()
+	}
+
 	/** True while this page follows the presentation of another participant. */
 	isFollowing(): boolean {
 		return this.running && this.followed !== null

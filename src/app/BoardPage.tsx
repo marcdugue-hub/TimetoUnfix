@@ -906,6 +906,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const followedSlide = facilitation?.slide ?? null
 	useEffect(() => {
 		if (followedSlide) presentation.current?.follow(followedSlide)
+		else presentation.current?.stopFollowing()
 	}, [followedSlide])
 	// The Lead button of an owner and the follow status of the others (change `facilitation`,
 	// design D6).
