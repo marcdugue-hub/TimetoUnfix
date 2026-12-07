@@ -71,8 +71,8 @@ A test that passes the first time it runs is committed only with the justificati
 
 ## 9. Named cursors on the page
 
-- [ ] 9.1 Write the failing e2e tests `Each participant's pointer is shown with their name and colour › A participant sees the pointer of another`, `› A pointer on another page is not shown`, `› A pointer that leaves the board disappears`, `› A participant who leaves takes its pointer away`, `› Two participants have two colours` (the pointer's board position read through the e2e hook and compared with the Post-it's centre within 2 board units). Run `npx playwright test e2e/presence.spec.ts --project=chromium`; expected failure: no pointer named "Ada" (every scenario first waits for a pointer, in its THEN or its GIVEN).
-- [ ] 9.2 Implement it: pointer events of the board area send `client.cursor(page, x, y)` and `null` on leave and on a page switch; `src/app/presence/CursorLayer.tsx` placed with the camera.
+- [x] 9.1 Write the failing e2e tests `Each participant's pointer is shown with their name and colour › A participant sees the pointer of another`, `› A pointer on another page is not shown`, `› A pointer that leaves the board disappears`, `› A participant who leaves takes its pointer away`, `› Two participants have two colours` (the pointer's board position read through the e2e hook and compared with the Post-it's centre within 2 board units). Run `npx playwright test e2e/presence.spec.ts --project=chromium`; expected failure: no pointer named "Ada" (every scenario first waits for a pointer, in its THEN or its GIVEN).
+- [x] 9.2 Implement it: pointer events of the board area send `client.cursor(page, x, y)` and `null` on leave and on a page switch; `src/app/presence/CursorLayer.tsx` placed with the camera.
 
 ## 10. The selection lock on the page
 

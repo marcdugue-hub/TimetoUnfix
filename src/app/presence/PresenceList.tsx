@@ -23,6 +23,8 @@ const LIST: CSSProperties = {
 	margin: 0,
 	padding: '0 4px',
 	listStyle: 'none',
+	// The top bar lets the pointer through outside its groups; the list takes it, like a group.
+	pointerEvents: 'auto',
 }
 
 const AVATAR: CSSProperties = {

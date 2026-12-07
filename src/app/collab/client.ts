@@ -377,6 +377,10 @@ export class OnlineClient {
 	/** The list of the participants arrived (design D6). */
 	private peersArrived(peers: Peer[]): void {
 		this.peers = peers
+		// A participant who left takes its pointer away.
+		for (const id of [...this.cursors.keys()]) {
+			if (!peers.some((p) => p.participant === id)) this.cursors.delete(id)
+		}
 		this.giveHeld()
 		const self = peers.find((p) => p.participant === this.participant)
 		const selection = this.sentSelection?.ids ?? []

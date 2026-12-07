@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+	type PointerEvent,
+	useCallback,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from 'react'
 import { flushSync } from 'react-dom'
 import type {
 	DocumentColor,
@@ -84,6 +92,7 @@ import { ContextMenu } from './menu/ContextMenu'
 import { Palette } from './Palette'
 import { PostItToolbar } from './PostItToolbar'
 import { PageControl } from './pages/PageControl'
+import { CursorLayer } from './presence/CursorLayer'
 import { presenceColor } from './presence/colors'
 import { PresenceList } from './presence/PresenceList'
 import { PresentationMode, type PresentFrom } from './presentation/mode'
@@ -332,6 +341,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const [online, setOnline] = useState<OnlineState | null>(null)
 	// The presence of the participants of an online board (change `presence`, design D6).
 	const [presence, setPresence] = useState<Presence | null>(null)
+	// The camera of the board, for the pointers of the others (change `presence`, design D7).
+	const [view, setView] = useState({ x: 0, y: 0, zoom: 1 })
 	// A guest or a reader of an online board cannot export (change `online-client`, design D7).
 	const [exportRefused, setExportRefused] = useState(false)
 	// The session of an online page on its server (change `owner-auth`, design D8).
@@ -687,6 +698,13 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						setExportRefused(exportRefusedRef.current)
 						c.setSaveRefused(exportRefusedRef.current)
 					})
+					c.onDelta((delta) =>
+						setView((v) =>
+							v.x === delta.camera.x && v.y === delta.camera.y && v.zoom === delta.camera.zoom
+								? v
+								: delta.camera,
+						),
+					)
 					joining.onPresence((p) =>
 						setPresence({ ...p, peers: [...p.peers], cursors: new Map(p.cursors) }),
 					)
@@ -868,6 +886,41 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			/>
 		)
 	})()
+	// The pointers of the others on the current page, placed with the camera (design D7).
+	const pointers = !presence
+		? []
+		: presence.peers.flatMap((peer) => {
+				const at = presence.cursors.get(peer.participant)
+				if (!at || peer.participant === presence.self || at.page !== currentPage) return []
+				return [
+					{
+						id: peer.participant,
+						label: displayName(peer, t),
+						color: presenceColor(peer.color),
+						x: at.x,
+						y: at.y,
+						sx: (at.x - view.x) * view.zoom,
+						sy: (at.y - view.y) * view.zoom,
+					},
+				]
+			})
+	// The pointer of the user over the board, sent in board coordinates (design D6).
+	const sendPointer = (e: PointerEvent<SVGSVGElement>) => {
+		const c = gateway.current
+		const client = onlineClient.current
+		if (!c || !client) return
+		const rect = e.currentTarget.getBoundingClientRect()
+		const camera = c.camera()
+		client.cursor(
+			c.currentPage(),
+			(e.clientX - rect.left) / camera.zoom + camera.x,
+			(e.clientY - rect.top) / camera.zoom + camera.y,
+		)
+	}
+	const leavePointer = () => {
+		const c = gateway.current
+		if (c) onlineClient.current?.cursor(c.currentPage(), null)
+	}
 	const accountMenu = (menuT: (key: Key) => string) =>
 		account?.signedIn && account.name !== undefined ? (
 			<AccountMenu
@@ -1019,7 +1072,10 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						// Over the drawing area the mode replaces the system cursor with its dot.
 						cursor: laser ? 'none' : undefined,
 					}}
+					onPointerMove={sendPointer}
+					onPointerLeave={leavePointer}
 				/>
+				{presence && <CursorLayer pointers={pointers} />}
 				{laser && (
 					<LaserLayer t={t} area={areaRef} onLeave={leaveLaser} onPointer={registerLaserPointer} />
 				)}
