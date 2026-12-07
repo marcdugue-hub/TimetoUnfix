@@ -84,6 +84,7 @@ Server first, each scenario with its Red in new `crates/board-server/tests/versi
 ### Choices made without the owner (the brief was silent)
 
 - The version holds the state before the first change of a rhythm (D1), not the state at a fixed hour nor at the end of the day. Consequence the owner should weigh: on a board created and filled during one workshop, the only version of that day is the state after its first write (nearly empty); the safety net covers the days before, not the hours of the same workshop.
+- Setting the title of a new board is a write (D1): a new board titled from the documents page already holds one version, its untitled empty state. The e2e board "without versions" is therefore a copy (a duplicate starts without versions, D2).
 - The rhythm is a sliding interval, not a calendar day (D1).
 - A cap of 20 versions per document (D2, `before-restore` versions removed first so that restores never push out the daily ones) and 30 version requests per minute per owner (D7), so that repeated restores cannot fill the disk or load the server; both configurable.
 - The Versions dialog lives on the documents page only (D9), not on the board page.
