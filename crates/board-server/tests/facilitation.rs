@@ -1007,3 +1007,26 @@ async fn a_lent_slide_page_holds_only_what_the_slide_shows_undoing_the_deletion_
     assert_eq!(shape_ids(&page), ["f2"], "{text}");
     holds_none(&raw, &["Secret plan", "\"out\""]);
 }
+
+/// A lent slide page holds only what the slide shows › A change of the sequence names no hidden
+/// frame to a follower
+#[tokio::test]
+async fn a_lent_slide_page_holds_only_what_the_slide_shows_a_change_of_the_sequence_names_no_hidden_frame_to_a_follower()
+ {
+    let (mut w, mut guest) = presenting_f2(vec![f2(), frame_at("f3", 1000.0)], &["f1", "f2"]).await;
+    let seq = owner_applies(
+        &mut w,
+        vec![PatchOp::Slides {
+            ids: ["f2", "f3", "f1"].iter().map(|f| ShapeId::new(f)).collect(),
+        }],
+    )
+    .await;
+    let raw = raw_frames(&mut guest).await;
+    let (text, ops) = numbered_in(&raw, seq);
+    assert_eq!(
+        ops,
+        vec![serde_json::json!({ "op": "slides", "ids": ["f2", "f1"] })],
+        "{text}"
+    );
+    holds_none(&raw, &["\"f3\""]);
+}
