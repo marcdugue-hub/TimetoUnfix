@@ -95,7 +95,7 @@ fn default_cursor_interval_ms() -> u64 {
 }
 
 fn default_selection_hold_seconds() -> u64 {
-    120
+    60
 }
 
 impl Default for Config {
