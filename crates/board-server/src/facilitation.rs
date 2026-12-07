@@ -48,8 +48,12 @@ pub(crate) fn goto(room: &mut Room, from: &str, page: &str) -> Option<Vec<&'stat
     Some(kinds)
 }
 
-/// Sends the `goto` of `from` to `page` to every other participant of `room` (design D1).
+/// Sends the `goto` of `from` to `page` to every other participant of `room` (design D1), only
+/// while `from` still leads and no presentation runs: the links were widened outside the lock.
 pub(crate) fn send_goto(room: &Room, from: &str, page: &str) {
+    if room.leader.as_deref() != Some(from) || room.presenting.is_some() {
+        return;
+    }
     let message = protocol::goto(from, page);
     for (id, p) in &room.participants {
         if id != from {

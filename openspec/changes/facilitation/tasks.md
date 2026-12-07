@@ -113,7 +113,7 @@ Each Green below is the minimum its Red demands (protocol, rule 4): the checks o
 
 - [x] 15.1 `The slides of a presentation do not share their pages › The end of a presentation releases a follower's hold on the lent page` (`crates/board-server/tests/facilitation.rs`): taking a lent page back releases the follower's hold and pointer page on it, and the end of a presentation sends the list of participants.
 - [x] 15.2 `› A lent slide page grants no hold`: a selection on a lent page is ignored (the claim checks the link's own pages).
-- [ ] 15.3 `lead_to` rechecks under the lock of the room, after the store write, that the sender still leads and no presentation runs before it relays the `goto`.
+- [x] 15.3 `lead_to` rechecks under the lock of the room, after the store write, that the sender still leads and no presentation runs before it relays the `goto`.
 - [ ] 15.4 The `presentation` and `i18n` deltas describe the built behaviour: no Presentation button for a guest or a reader, no tooltip.
 
 ## Workflow follow-up
