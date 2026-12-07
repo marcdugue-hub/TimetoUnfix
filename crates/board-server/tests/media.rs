@@ -608,3 +608,19 @@ async fn unused_images_are_collected_an_image_a_version_names_is_kept() {
     tokio::time::sleep(std::time::Duration::from_millis(3000)).await;
     assert_eq!(media_status(addr, &id).await, 200);
 }
+
+/// Unused images are collected › The image of an expired version is collected
+#[tokio::test]
+async fn unused_images_are_collected_the_image_of_an_expired_version_is_collected() {
+    let config = versioned(1);
+    let addr = start(config.clone()).await;
+    let (_owner, id) = named_by_a_version(addr).await;
+    tokio::time::sleep(std::time::Duration::from_millis(4000)).await;
+    let path = std::path::Path::new(&config.data_dir).join("board-server.sqlite");
+    let conn = rusqlite::Connection::open(path).expect("the database");
+    let versions: i64 = conn
+        .query_row("SELECT COUNT(*) FROM versions", [], |row| row.get(0))
+        .expect("the versions");
+    assert_eq!(versions, 0, "the version is removed");
+    assert_eq!(media_status(addr, &id).await, 404);
+}
