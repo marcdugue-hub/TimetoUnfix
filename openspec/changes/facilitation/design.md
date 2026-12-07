@@ -104,6 +104,12 @@ Choices of the apply (Part B2): the archived spec `sharing` already hides the bu
 - **Following widens the link itself.** The brief asks that the page become shared "durably" with the guests and readers connected at that moment. A guest or a reader has no identity beyond its link (a name and a token, no account), so the only durable record of their access is the link; the page is therefore added to the guest link (and the reader link) when one of its participants is connected, and every later visitor of that link sees it too. This is the narrowest durable reading: only the links that have a connected participant are widened, only by the page led to, never by a goto during a presentation, and nothing is unshared. A per-connection reading (the page shared for those connections only, lost at their next join) would not be durable; the owner may still choose it.
 - **A lent slide page is lent whole.** The brief says that followers see the slides' content without the underlying pages being shared. The follower's browser receives the whole page holding the slide (its shapes outside the frame, its name, its pictures) for the time of the presentation, hidden by the presentation cover and the page list but readable in the developer tools. Cutting the page to the frame would need geometry and a filter of every patch on the server (against the owner's frugality constraint) and does not fit this change. A cheap partial mitigation, not built unless the owner asks: send a lent page with an empty name.
 
+Answers of the owner (2026-12-07):
+
+- Following widens the link durably: accepted as built.
+- A guest or a reader has no Present button (no tooltip, no disabled button): accepted as built.
+- Masking the lent slide page (an empty name, or cutting it to the frame): follow-up issue #280, not part of this change.
+
 ## Risks / Trade-offs
 
 - [A follower's page holds the whole slide page during the presentation; a curious guest could read it in the developer tools] → recorded in D8 as a choice; the page is lent only while the presentation runs and is never written; cutting to the frame is a later change if the owner asks.
