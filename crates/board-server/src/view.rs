@@ -181,6 +181,14 @@ pub(crate) fn diff(old: &Page, new: &Page) -> Vec<PatchOp> {
             });
         }
     }
+    // The order the follower holds, followed as the operations apply: the kept shapes in their
+    // old order, then each new shape inserted at its index.
+    let mut order: Vec<&ShapeId> = old
+        .shapes
+        .iter()
+        .map(|s| &s.id)
+        .filter(|id| new.shapes.iter().any(|s| &s.id == *id))
+        .collect();
     for (index, shape) in new.shapes.iter().enumerate() {
         match old.shapes.iter().find(|s| s.id == shape.id) {
             Some(before) if before == shape => {}
@@ -189,12 +197,52 @@ pub(crate) fn diff(old: &Page, new: &Page) -> Vec<PatchOp> {
                 shape: shape.clone(),
                 index: None,
             }),
-            None => ops.push(PatchOp::Put {
-                page: page.clone(),
-                shape: shape.clone(),
-                index: Some(index),
-            }),
+            None => {
+                order.insert(index.min(order.len()), &shape.id);
+                ops.push(PatchOp::Put {
+                    page: page.clone(),
+                    shape: shape.clone(),
+                    index: Some(index),
+                });
+            }
         }
+    }
+    // Indices count the sent shapes only (design D1).
+    for (index, shape) in new.shapes.iter().enumerate() {
+        if order[index] != &shape.id {
+            if let Some(at) = order.iter().position(|id| *id == &shape.id) {
+                let id = order.remove(at);
+                order.insert(index, id);
+            }
+            ops.push(PatchOp::Order {
+                page: page.clone(),
+                id: shape.id.clone(),
+                index,
+            });
+        }
+    }
+    for group in &old.groups {
+        if new.groups.iter().all(|g| g.id != group.id) {
+            ops.push(PatchOp::Ungroup {
+                page: page.clone(),
+                id: group.id.clone(),
+            });
+        }
+    }
+    for group in &new.groups {
+        if !old.groups.contains(group) {
+            ops.push(PatchOp::Group {
+                page: page.clone(),
+                group: group.clone(),
+            });
+        }
+    }
+    if (&old.background, old.background_ref) != (&new.background, new.background_ref) {
+        ops.push(PatchOp::PageBackground {
+            id: page.clone(),
+            color: new.background.clone(),
+            slot: new.background_ref,
+        });
     }
     ops
 }
