@@ -15,6 +15,8 @@ export interface Peer {
 	page?: string
 	held: string[]
 	n: number
+	/** True on the facilitator's entry (change `facilitation`, design D1). */
+	lead?: boolean
 }
 
 /** The keys of the fallback names, by role. */
