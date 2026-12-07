@@ -915,3 +915,25 @@ async fn a_lent_slide_page_holds_only_what_the_slide_shows_the_edit_of_a_hidden_
     }
     holds_none(&raw, &["\"out\"", "Hidden", "Secret plan"]);
 }
+
+/// The operations of `ops` of kind `op` naming the shape `id` (by `id` or by `shape.id`).
+fn ops_of<'a>(ops: &'a [Value], op: &str, id: &str) -> Vec<&'a Value> {
+    ops.iter()
+        .filter(|o| o["op"] == op && (o["id"] == id || o["shape"]["id"] == id))
+        .collect()
+}
+
+/// A lent slide page holds only what the slide shows › A shape moved out of the slide leaves the
+/// follower's board
+#[tokio::test]
+async fn a_lent_slide_page_holds_only_what_the_slide_shows_a_shape_moved_out_of_the_slide_leaves_the_followers_board()
+ {
+    let (mut w, mut guest) =
+        presenting_f2(vec![f2(), note_at("in", 10.0, 10.0)], &["f1", "f2"]).await;
+    let seq = owner_applies(&mut w, vec![put_on(&p2(), note_at("in", 1000.0, 1000.0))]).await;
+    let raw = raw_frames(&mut guest).await;
+    let (text, ops) = numbered_in(&raw, seq);
+    assert_eq!(ops_of(&ops, "delete", "in").len(), 1, "{text}");
+    assert_eq!(ops_of(&ops, "put", "in"), Vec::<&Value>::new(), "{text}");
+    holds_none(&raw, &["1000.0"]);
+}
