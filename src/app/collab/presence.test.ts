@@ -60,10 +60,7 @@ describe('The presence of the participants (change presence, design D6)', () => 
 		// The timeout: the server gives nothing any more.
 		expect(keptSelection(['s1'], peer('p1', { held: [], n: 3 }), 3)).toEqual([])
 		// A stale answer, to an older select, keeps the selection.
-		expect(keptSelection(['s1', 's2'], peer('p1', { held: ['s1'], n: 2 }), 3)).toEqual([
-			's1',
-			's2',
-		])
+		expect(keptSelection(['s1', 's2'], peer('p1', { held: ['s1'], n: 2 }), 3)).toEqual(['s1', 's2'])
 		expect(keptSelection(['s1'], undefined, 3)).toEqual(['s1'])
 	})
 
