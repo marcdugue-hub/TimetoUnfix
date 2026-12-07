@@ -164,6 +164,7 @@ impl Room {
             if let Some(p) = self.participants.remove(id) {
                 let _ = p.queue.try_send(protocol::error_text("no-shared-page"));
             }
+            crate::facilitation::left(self, id);
         }
         if !gone.is_empty() {
             crate::presence::send_peers(self);
@@ -214,6 +215,7 @@ impl Room {
             if let Some(p) = self.participants.remove(id) {
                 let _ = p.queue.try_send(protocol::error_text("link-revoked"));
             }
+            crate::facilitation::left(self, id);
         }
         if !gone.is_empty() {
             crate::presence::send_peers(self);
@@ -223,6 +225,8 @@ impl Room {
     /// Closes every participant of a board put in the trash (change `documents-page`, design D6):
     /// an owner gets `in-trash`, a participant of a link `link-invalid`.
     pub(crate) fn close_all(&mut self) {
+        // Nobody is left to lead (change `facilitation`, design D2).
+        self.leader = None;
         for p in std::mem::take(&mut self.participants).into_values() {
             let code = if p.link.is_some() {
                 "link-invalid"
@@ -246,6 +250,7 @@ impl Room {
             if let Some(p) = self.participants.remove(id) {
                 let _ = p.queue.try_send(protocol::error_text("not-owner"));
             }
+            crate::facilitation::left(self, id);
         }
         if !gone.is_empty() {
             crate::presence::send_peers(self);

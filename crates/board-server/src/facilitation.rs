@@ -2,10 +2,19 @@
 //! on, the page it leads to, the presentation every participant follows. Pure functions over the
 //! room; each validates before any change and returns what to send.
 
+use crate::rights::Role;
 use crate::room::Room;
 
 /// Takes the `lead` of `from` (design D2): true when the leader changed.
 pub(crate) fn lead(room: &mut Room, from: &str, on: bool) -> bool {
+    // Only an owner leads (design D2).
+    if !room
+        .participants
+        .get(from)
+        .is_some_and(|p| p.role == Role::Owner)
+    {
+        return false;
+    }
     let leader = if on {
         Some(from.to_owned())
     } else if room.leader.as_deref() == Some(from) {
@@ -43,14 +52,19 @@ pub(crate) struct Left {
 
 /// Takes the leave of `id` (design D2).
 pub(crate) fn left(room: &mut Room, id: &str) -> Left {
-    let _ = (room, id);
-    todo!()
+    let leader = room.leader.as_deref() == Some(id);
+    if leader {
+        room.leader = None;
+    }
+    Left {
+        leader,
+        ..Left::default()
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::rights::Role;
     use crate::room::Participant;
     use tokio::sync::mpsc;
 

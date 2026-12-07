@@ -471,6 +471,8 @@ async fn participate(mut socket: WebSocket, name: String, joining: Joining, hub:
     }
     let mut held = board.lock().await;
     held.participants.remove(&id);
+    // The leading of a facilitator who leaves ends (change `facilitation`, design D2).
+    facilitation::left(&mut held, &id);
     presence::send_peers(&held);
     log::info(
         "leave",
