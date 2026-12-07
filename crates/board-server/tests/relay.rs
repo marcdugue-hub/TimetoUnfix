@@ -207,7 +207,10 @@ async fn a_participant_who_joins_an_empty_board_gets_an_id_and_no_shape() {
     );
     assert_eq!(
         welcome,
-        json!({ "t": "welcome", "participant": "p1", "role": "owner", "seq": 0 })
+        json!({
+            "t": "welcome", "participant": "p1", "role": "owner", "seq": 0,
+            "color": 0, "cursorMs": 50
+        })
     );
 }
 
