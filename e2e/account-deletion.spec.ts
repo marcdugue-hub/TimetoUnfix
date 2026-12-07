@@ -10,7 +10,7 @@ import {
 	startSignedIn,
 	welcomeRoles,
 } from './helpers/auth'
-import { boardTitled, callServer, onDocuments, titles } from './helpers/documents'
+import { boardTitled, callServer, onDocuments, section, titles } from './helpers/documents'
 import type { TestOwner } from './helpers/owners'
 import { placesOf } from './helpers/participants'
 
@@ -146,5 +146,32 @@ test.describe('An owner deletes its account from the documents page', () => {
 		expect(roles).toEqual(['owner'])
 		await a.context().close()
 		await b.context().close()
+	})
+})
+
+test.describe('The account deletion is written in both languages', () => {
+	test('The account deletion is written in English', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(6), 'en-US')
+		await expect(section(page, 'Account')).toBeVisible()
+		await expect(section(page, 'Account').getByRole('heading', { name: 'Account' })).toBeVisible()
+		await page.getByRole('button', { name: 'Delete my account' }).click()
+		const dialog = deleteDialog(page)
+		await expect(dialog.getByRole('heading', { name: 'Delete your account?' })).toBeVisible()
+		await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeVisible()
+		await expect(dialog.getByRole('button', { name: 'Delete my account' })).toBeVisible()
+		await page.context().close()
+	})
+
+	test('The account deletion is written in French', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(7), 'fr-FR')
+		await expect(section(page, 'Compte').getByRole('heading', { name: 'Compte' })).toBeVisible()
+		await page.getByRole('button', { name: 'Supprimer mon compte' }).click()
+		const dialog = page.getByRole('dialog', { name: 'Supprimer votre compte ?' })
+		await expect(dialog.getByRole('heading', { name: 'Supprimer votre compte ?' })).toBeVisible()
+		await expect(dialog.getByRole('button', { name: 'Annuler', exact: true })).toBeVisible()
+		await dialog.getByRole('button', { name: 'Supprimer mon compte' }).click()
+		await expect(page.getByTestId('sign-in-screen')).toBeVisible()
+		await expect(page.getByRole('alert')).toHaveText('Votre compte a été supprimé.')
+		await page.context().close()
 	})
 })

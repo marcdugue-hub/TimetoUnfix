@@ -14,6 +14,8 @@ let fake: Fake
 let server: SignedInServer
 /** A server whose configuration leaves out the privacy fields. */
 let bare: SignedInServer
+/** A server in Germany stating no contact. */
+let german: SignedInServer
 
 test.beforeAll(async () => {
 	fake = await startFake()
@@ -23,11 +25,13 @@ test.beforeAll(async () => {
 		['privacy_contact = "privacy@example.test"', 'privacy_country = "CA"'],
 	)
 	bare = await startSignedIn(fake, [OWNER])
+	german = await startSignedIn(fake, [OWNER], ['privacy_country = "DE"'])
 })
 
 test.afterAll(async () => {
 	await server?.stop()
 	await bare?.stop()
+	await german?.stop()
 	await fake?.stop()
 })
 
@@ -137,5 +141,48 @@ test.describe('The privacy page is reachable from the sign-in, documents and gue
 		await page.waitForFunction(() => window.__e2e?.ready === true)
 		await expect(page.getByTestId('board')).toBeVisible()
 		await expect(page.getByRole('link', { name: 'Privacy' })).toHaveCount(0)
+	})
+})
+
+test.describe('The privacy page is written in both languages', () => {
+	test('The privacy page is written in English', async ({ browser }) => {
+		const { page } = await openLink(browser, privacyPage(german), 'en-US')
+		await expect(page.getByRole('heading', { level: 1, name: 'Privacy' })).toBeVisible()
+		for (const name of SECTIONS) await expect(privacySection(page, name)).toBeVisible()
+		await expect(privacySection(page, 'Where')).toContainText('Germany')
+		await expect(privacySection(page, 'How long')).toContainText('30 days')
+		await expect(privacySection(page, 'How long')).toContainText('7 days')
+		await page.context().close()
+	})
+
+	test('The privacy page is written in French', async ({ browser }) => {
+		const { page } = await openLink(browser, privacyPage(german), 'fr-FR')
+		await expect(page.getByRole('heading', { level: 1, name: 'Confidentialité' })).toBeVisible()
+		for (const name of [
+			'Ce qui est conservé',
+			'Où',
+			'Combien de temps',
+			'Sauvegardes',
+			'Cookies',
+			'Supprimer vos données',
+			'Contact',
+		]) {
+			await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeVisible()
+			await expect(privacySection(page, name)).toBeVisible()
+		}
+		await expect(privacySection(page, 'Où')).toContainText('Allemagne')
+		await expect(privacySection(page, 'Combien de temps')).toContainText('30 jours')
+		await expect(privacySection(page, 'Combien de temps')).toContainText('7 jours')
+		await expect(privacySection(page, 'Contact')).toContainText(
+			"Ce serveur n'indique aucun contact.",
+		)
+		await page.context().close()
+	})
+
+	test('The privacy link follows the language', async ({ browser }) => {
+		const { page } = await openLink(browser, boardPage(server, 'a'), 'fr-FR')
+		await expect(page.getByTestId('sign-in-screen')).toBeVisible()
+		await expect(page.getByRole('link', { name: 'Confidentialité', exact: true })).toBeVisible()
+		await page.context().close()
 	})
 })

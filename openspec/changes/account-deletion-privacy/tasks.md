@@ -107,8 +107,8 @@ Test levels: configuration → `cargo test -p board-server --test config`; facts
 
 ## 18. Languages
 
-- [ ] 18.1 Write the e2e tests `The privacy page is written in both languages › The privacy page is written in English`, `… › The privacy page is written in French` and `… › The privacy link follows the language` in `e2e/privacy.spec.ts`, and `The account deletion is written in both languages › The account deletion is written in English` and `… › The account deletion is written in French` in `e2e/account-deletion.spec.ts` (Playwright `locale` `en-US` and `fr-FR`). Run `npx playwright test e2e/privacy.spec.ts e2e/account-deletion.spec.ts --project=chromium -g "written in|follows the language"`; expected failure: none if 13.2, 14.2 and 16.4 already give both languages — then commit them as guards and say so; a missing French word or an English country name in the French page fails on its text.
-- [ ] 18.2 Implement what 18.1 shows missing, if anything.
+- [x] 18.1 Write the e2e tests `The privacy page is written in both languages › The privacy page is written in English`, `… › The privacy page is written in French` and `… › The privacy link follows the language` in `e2e/privacy.spec.ts`, and `The account deletion is written in both languages › The account deletion is written in English` and `… › The account deletion is written in French` in `e2e/account-deletion.spec.ts` (Playwright `locale` `en-US` and `fr-FR`). Run `npx playwright test e2e/privacy.spec.ts e2e/account-deletion.spec.ts --project=chromium -g "written in|follows the language"`; expected failure: none if 13.2, 14.2 and 16.4 already give both languages — then commit them as guards and say so; a missing French word or an English country name in the French page fails on its text.
+- [x] 18.2 Implement what 18.1 shows missing, if anything.
 
 ## 19. Documentation and gate
 
