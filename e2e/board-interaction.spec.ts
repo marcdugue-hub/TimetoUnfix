@@ -2075,6 +2075,9 @@ test.describe('Escape clears the selection', () => {
 		await armTool(page, 'postIt')
 		await click(page, { x: 400, y: 300 })
 		const created = (await readShapes(page))[0]?.id ?? ''
+		// A new Post-it opens its text editor: the first Escape closes it and keeps the selection.
+		await pressEscape(page)
+		await expect.poll(() => editingId(page)).toBeNull()
 		expect(await selectedIds(page)).toEqual([created])
 		await pressEscape(page)
 		await expect.poll(() => selectedIds(page)).toEqual([])
