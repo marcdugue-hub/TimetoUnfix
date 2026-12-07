@@ -51,8 +51,8 @@ Test levels: configuration → `cargo test -p board-server --test config`; facts
 
 ## 9. The admin and the logs
 
-- [ ] 9.1 Write the failing test `An owner deletes its account › The admin's boards made before sign-in go with its account` (`common::version_2_database`, as the owner-auth test of the admin). Run `cargo test -p board-server --test account admin`; expected failure: the count of rows of "old" is 1, not 0.
-- [ ] 9.2 Implement it: `account_boards` adds, for the admin entry, the boards with no owner list (design D3).
+- [x] 9.1 Write the failing test `An owner deletes its account › The admin's boards made before sign-in go with its account` (`common::version_2_database`, as the owner-auth test of the admin). Run `cargo test -p board-server --test account admin`; expected failure: the count of rows of "old" is 1, not 0.
+- [x] 9.2 Implement it: `account_boards` adds, for the admin entry, the boards with no owner list (design D3).
 - [ ] 9.3 Write the failing test `An owner deletes its account › The logs of a deletion hold no address nor name` (the log lines captured as in `tests/auth.rs`). The lines written from the request to the answer are checked for A's address, its name and its id as a JSON number or string. Run `cargo test -p board-server --test account logs`; expected failure: no `account-deleted` line.
 - [ ] 9.4 Implement it: the `account-deleted` line with `removed` and `left`, and `board-removed` with `"reason": "account"` per removed board (design D7).
 

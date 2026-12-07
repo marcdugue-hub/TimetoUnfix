@@ -40,7 +40,9 @@ pub(crate) async fn delete(State(hub): State<Arc<Hub>>, headers: HeaderMap) -> R
     }
     // 2. The boards owned alone, removed as a board deleted forever.
     let store = Arc::clone(&hub.store);
-    let Ok(Ok(owned)) = tokio::task::spawn_blocking(move || store.account_boards(owner)).await
+    let admin = hub.whitelist.admin().map(<[u8]>::to_vec);
+    let Ok(Ok(owned)) =
+        tokio::task::spawn_blocking(move || store.account_boards(owner, admin.as_deref())).await
     else {
         return unavailable();
     };

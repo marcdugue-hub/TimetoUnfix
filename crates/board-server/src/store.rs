@@ -1704,9 +1704,25 @@ impl Store {
     }
 
     /// The boards whose owner list holds `owner`, in one read (design D3, step 2): owned alone or
-    /// shared with another account.
-    pub(crate) fn account_boards(&self, owner: i64) -> std::io::Result<AccountBoards> {
+    /// shared with another account; for the admin entry's account (`admin`, its address hash)
+    /// also the boards stored before owner accounts, owned alone.
+    pub(crate) fn account_boards(
+        &self,
+        owner: i64,
+        admin: Option<&[u8]>,
+    ) -> std::io::Result<AccountBoards> {
         let conn = self.conn.lock().map_err(failed)?;
+        let admin_id: Option<i64> = match admin {
+            Some(hash) => conn
+                .query_row(
+                    "SELECT id FROM owners WHERE email_hash = ?1",
+                    params![hash],
+                    |row| row.get(0),
+                )
+                .optional()
+                .map_err(failed)?,
+            None => None,
+        };
         let mut statement = conn
             .prepare(
                 "SELECT d.document, (SELECT COUNT(*) FROM document_owners o
@@ -1720,6 +1736,21 @@ impl Store {
             .collect::<Result<_, _>>()
             .map_err(failed)?;
         let mut boards = AccountBoards::default();
+        if admin_id == Some(owner) {
+            let mut statement = conn
+                .prepare(
+                    "SELECT d.name FROM documents d WHERE d.owner = '' AND NOT EXISTS (
+                       SELECT 1 FROM document_owners o WHERE o.document = d.name)
+                     ORDER BY d.name",
+                )
+                .map_err(failed)?;
+            let old: Vec<String> = statement
+                .query_map([], |row| row.get(0))
+                .map_err(failed)?
+                .collect::<Result<_, _>>()
+                .map_err(failed)?;
+            boards.alone.extend(old);
+        }
         for (name, owners) in listed {
             if owners == 1 {
                 boards.alone.push(name);
