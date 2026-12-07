@@ -835,6 +835,24 @@ impl Store {
         Ok(Some(serde_json::from_slice(&text).map_err(failed)?))
     }
 
+    /// The versions of `document`, newest first: id, time and kind (design D4), never decoded.
+    pub(crate) fn versions(&self, document: &str) -> std::io::Result<Vec<(i64, i64, String)>> {
+        let conn = self.conn.lock().map_err(failed)?;
+        let mut statement = conn
+            .prepare(
+                "SELECT id, time, kind FROM versions WHERE document = ?1
+                 ORDER BY taken DESC, id DESC",
+            )
+            .map_err(failed)?;
+        statement
+            .query_map(params![document], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+            })
+            .map_err(failed)?
+            .collect::<Result<_, _>>()
+            .map_err(failed)
+    }
+
     /// Stores `doc` at `seq` as a version of `document` of kind `kind`, taken now (design D5).
     pub(crate) fn add_version(
         &self,

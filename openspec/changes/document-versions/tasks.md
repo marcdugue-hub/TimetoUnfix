@@ -46,8 +46,8 @@ Test levels: configuration → `cargo test -p board-server --test config`; serve
 
 ## 7. The list
 
-- [ ] 7.1 Write the failing test `An owner lists the versions of a board › An owner receives the versions of its board` (co-owner B added through the owner routes, the `before-restore` version made by a restore). Run `cargo test -p board-server --test versions receives_the_versions`; expected failure: 501 instead of 200.
-- [ ] 7.2 Implement it: the rows of the board newest first (`id`, `time`, `kind`), `Cache-Control: no-store` (design D4); no content decoded.
+- [x] 7.1 Write the failing test `An owner lists the versions of a board › An owner receives the versions of its board` (co-owner B added through the owner routes, the `before-restore` version made by a restore). Run `cargo test -p board-server --test versions receives_the_versions`; expected failure: 501 instead of 200.
+- [x] 7.2 Implement it: the rows of the board newest first (`id`, `time`, `kind`), `Cache-Control: no-store` (design D4); no content decoded.
 
 ## 8. The rate limit
 

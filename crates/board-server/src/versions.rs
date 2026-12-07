@@ -12,10 +12,6 @@ use crate::Hub;
 use crate::documents::{forbidden, refused_in_trash, unavailable};
 use crate::session::{answer, owner_request};
 
-fn not_yet() -> Response {
-    answer(StatusCode::NOT_IMPLEMENTED, json!({ "code": "not-yet" }))
-}
-
 /// `GET /board/{name}/versions` (design D4): the versions of the board, newest first.
 pub(crate) async fn list(
     State(hub): State<Arc<Hub>>,
@@ -28,7 +24,16 @@ pub(crate) async fn list(
     if let Some(refused) = refused_in_trash(&hub, &name).await {
         return refused;
     }
-    not_yet()
+    let store = Arc::clone(&hub.store);
+    let key = name.clone();
+    let Ok(Ok(rows)) = tokio::task::spawn_blocking(move || store.versions(&key)).await else {
+        return unavailable();
+    };
+    let listed: Vec<_> = rows
+        .into_iter()
+        .map(|(id, time, kind)| json!({ "id": id, "time": time, "kind": kind }))
+        .collect();
+    answer(StatusCode::OK, json!({ "versions": listed }))
 }
 
 fn no_version() -> Response {
