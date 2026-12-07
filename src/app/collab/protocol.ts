@@ -1,4 +1,5 @@
 import type { Document, Patch } from '../../core-pkg/board'
+import type { Peer } from './presence'
 
 /**
  * The wire format of an online board (change `sync-server`, design D2): JSON text frames, one
@@ -10,6 +11,21 @@ import type { Document, Patch } from '../../core-pkg/board'
 export interface PatchMessage {
 	t: 'patch'
 	patch: Patch
+}
+
+/** The pointer of a participant over a page of the board, `page: null` when it left the board
+ * (change `presence`, design D1). */
+export type CursorMessage =
+	| { t: 'cursor'; page: string; x: number; y: number }
+	| { t: 'cursor'; page: null }
+
+/** The whole selection of a participant after a change of it, `n` counting up from 1 (change
+ * `presence`, design D1). */
+export interface SelectMessage {
+	t: 'select'
+	n: number
+	page: string
+	ids: string[]
 }
 
 /** The role of a participant on the document it joined (design D6). */
@@ -31,6 +47,12 @@ export type ServerMessage =
 			/** The title of the board, which the document JSON leaves out (change `documents-page`,
 			 * design D13). */
 			title?: string
+			/** The colour index of the participant, 0 to 7 (change `presence`, design D3). */
+			color?: number
+			/** The interval of the pointer positions, in ms (change `presence`, design D2). */
+			cursorMs?: number
 	  }
+	| { t: 'peers'; peers: Peer[] }
+	| { t: 'cursor'; from: string; page: string | null; x?: number; y?: number }
 	| { t: 'patch'; from: string; seq: number; patch: Patch }
 	| { t: 'error'; code: string }

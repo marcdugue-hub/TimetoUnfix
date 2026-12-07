@@ -3,7 +3,16 @@ import type { BoardLink, BoardTransport, UploadAnswer } from '../../host/online'
 import { retryDelay } from './backoff'
 import { type MediaAddresses, mediaAddresses } from './media'
 import { Pending } from './pending'
+import type { Peer } from './presence'
 import type { PatchMessage, Role, ServerMessage } from './protocol'
+
+/** What the views of the presence read (change `presence`, design D6). */
+export interface Presence {
+	self: string | null
+	color: number | null
+	peers: Peer[]
+	cursors: Map<string, { page: string; x: number; y: number }>
+}
 
 /** What the client needs of the gateway: the only path to the core (foundations, D1). */
 export interface OnlineGateway {
@@ -12,6 +21,8 @@ export interface OnlineGateway {
 	onDelta(listener: (delta: Delta) => void): () => void
 	/** Turns the board read-only while the link is lost (change `online-client`, design D4). */
 	setReadOnly(on: boolean): void
+	/** The elements the other participants hold (change `presence`, design D5). */
+	setHeld(ids: string[]): void
 	currentPage(): string
 	pages(): readonly { id: string }[]
 	switchPage(id: string): void
@@ -178,6 +189,16 @@ export class OnlineClient {
 	/** The role of the last welcome, `null` before the first. */
 	role(): Role | null {
 		return this.currentRole
+	}
+
+	/** Follows the presence of the participants (change `presence`, design D6). */
+	onPresence(_listener: (presence: Presence) => void): () => void {
+		throw new Error('not implemented')
+	}
+
+	/** The pointer of the user over page `page` of the board, `null` when it left the board. */
+	cursor(_page: string, _x: number | null, _y?: number): void {
+		throw new Error('not implemented')
 	}
 
 	/** The account of a signed-in owner, given by its welcome (change `owner-auth`, design D8). */

@@ -64,6 +64,7 @@ class FakeLink implements BoardLink {
 			pages: string[]
 			upload: string
 			assets: string[]
+			cursorMs: number
 		}> = {},
 	): void {
 		this.isOpen = true
@@ -91,6 +92,8 @@ class FakeLink implements BoardLink {
 				seq: fields.seq ?? 1,
 				document: { shapes: images, pages },
 				...(fields.upload ? { upload: fields.upload } : {}),
+				color: 0,
+				cursorMs: fields.cursorMs ?? 50,
 			}),
 		)
 	}
@@ -151,8 +154,9 @@ function fakeGateway() {
 		}),
 		discardAsset: vi.fn(),
 		redraw: vi.fn(),
-		onDelta: vi.fn(() => () => {}),
+		onDelta: vi.fn((_listener: (delta: Delta) => void) => () => {}),
 		setReadOnly: vi.fn(),
+		setHeld: vi.fn((_ids: string[]) => {}),
 		currentPage: () => page,
 		pages: () => pages.map((id) => ({ id })),
 		switchPage: vi.fn((id: string) => {
@@ -430,5 +434,143 @@ describe("A reader's board is read-only (change guest-links, design D7)", () => 
 		new OnlineClient(gateway as unknown as OnlineGateway, 'ws://host/board/a', transport)
 		transport.last.welcome({ role: 'owner' })
 		expect(gateway.setReadOnly).not.toHaveBeenCalledWith(true)
+	})
+})
+
+/** A delta of the core whose selection is `ids` on page `page`. */
+function selected(ids: string[], page = 'p1'): Delta {
+	return {
+		page,
+		selection: ids.map((id) => ({ id, kind: 'postIt', x: 0, y: 0, w: 10, h: 10, angle: 0 })),
+	} as unknown as Delta
+}
+
+/** The core gives the client a delta, as after a gesture of the user. */
+function deltaOf(gateway: ReturnType<typeof fakeGateway>, delta: Delta): void {
+	const listener = gateway.onDelta.mock.calls[0]?.[0]
+	if (!listener) throw new Error('the client follows no delta')
+	listener(delta)
+}
+
+/** The messages of type `t` the page sent. */
+function sentOf(link: FakeLink, t: string): Record<string, unknown>[] {
+	return link.sent.map((text) => JSON.parse(text)).filter((m) => m.t === t)
+}
+
+function peersMessage(peers: unknown[]): string {
+	return JSON.stringify({ t: 'peers', peers })
+}
+
+describe('The presence of an online page (change presence, design D6)', () => {
+	beforeEach(() => {
+		vi.useFakeTimers()
+	})
+	afterEach(() => {
+		vi.useRealTimers()
+	})
+
+	it('sends one select with a growing n on each change of the selection', () => {
+		const { transport, gateway } = joined()
+		deltaOf(gateway, selected(['s1']))
+		deltaOf(gateway, selected(['s1']))
+		deltaOf(gateway, selected(['s1', 's2']))
+		deltaOf(gateway, selected([]))
+		expect(sentOf(transport.last, 'select')).toEqual([
+			{ t: 'select', n: 1, page: 'p1', ids: ['s1'] },
+			{ t: 'select', n: 2, page: 'p1', ids: ['s1', 's2'] },
+			{ t: 'select', n: 3, page: 'p1', ids: [] },
+		])
+	})
+
+	it('sends no select for a reader', () => {
+		const transport = new FakeTransport()
+		const gateway = fakeGateway()
+		new OnlineClient(gateway as unknown as OnlineGateway, 'ws://host/board/a', transport)
+		transport.last.welcome({ role: 'reader' })
+		deltaOf(gateway, selected(['s1']))
+		expect(sentOf(transport.last, 'select')).toEqual([])
+	})
+
+	it('gives the core the elements the others hold on the current page', () => {
+		const { transport, gateway } = joined()
+		transport.last.events.message(
+			peersMessage([
+				{ participant: 'u1', role: 'owner', color: 0, held: [], n: 0 },
+				{ participant: 'p2', role: 'guest', color: 1, page: 'p1', held: ['s1', 's2'], n: 1 },
+				{ participant: 'p3', role: 'guest', color: 2, page: 'p2', held: ['s9'], n: 1 },
+			]),
+		)
+		expect(gateway.setHeld).toHaveBeenLastCalledWith(['s1', 's2'])
+	})
+
+	it('drops its selection when the server answers its last select with nothing', () => {
+		const { transport, gateway } = joined()
+		deltaOf(gateway, selected(['s1']))
+		transport.last.events.message(
+			peersMessage([{ participant: 'u1', role: 'owner', color: 0, page: 'p1', held: [], n: 1 }]),
+		)
+		expect(gateway.send).toHaveBeenCalledWith(
+			expect.objectContaining({ type: 'keyDown', key: 'Escape' }),
+			false,
+		)
+	})
+
+	it('keeps its selection on an answer to an older select', () => {
+		const { transport, gateway } = joined()
+		deltaOf(gateway, selected(['s1']))
+		deltaOf(gateway, selected(['s1', 's2']))
+		gateway.send.mockClear()
+		transport.last.events.message(
+			peersMessage([{ participant: 'u1', role: 'owner', color: 0, page: 'p1', held: [], n: 1 }]),
+		)
+		expect(gateway.send).not.toHaveBeenCalledWith(
+			expect.objectContaining({ type: 'keyDown' }),
+			expect.anything(),
+		)
+	})
+
+	it('gives the views the list and the pointers of the others', () => {
+		const { transport, client } = joined()
+		const seen = vi.fn()
+		client.onPresence(seen)
+		transport.last.events.message(
+			peersMessage([
+				{ participant: 'u1', role: 'owner', color: 0, held: [], n: 0 },
+				{ participant: 'p2', role: 'guest', name: 'Bob', color: 1, held: [], n: 0 },
+			]),
+		)
+		transport.last.events.message(
+			JSON.stringify({ t: 'cursor', from: 'p2', page: 'p1', x: 10, y: 20 }),
+		)
+		const last = seen.mock.calls.at(-1)?.[0]
+		expect(last.self).toBe('u1')
+		expect(last.peers.map((p: { participant: string }) => p.participant)).toEqual(['u1', 'p2'])
+		expect(last.cursors.get('p2')).toEqual({ page: 'p1', x: 10, y: 20 })
+		transport.last.events.message(JSON.stringify({ t: 'cursor', from: 'p2', page: null }))
+		expect(seen.mock.calls.at(-1)?.[0].cursors.has('p2')).toBe(false)
+	})
+
+	it("throttles the pointer positions at the welcome's cursorMs", () => {
+		const transport = new FakeTransport()
+		const gateway = fakeGateway()
+		const client = new OnlineClient(
+			gateway as unknown as OnlineGateway,
+			'ws://host/board/a',
+			transport,
+		)
+		transport.last.welcome({ cursorMs: 100 })
+		for (let i = 0; i < 10; i += 1) {
+			client.cursor('p1', i, i)
+			vi.advanceTimersByTime(5)
+		}
+		expect(sentOf(transport.last, 'cursor')).toEqual([{ t: 'cursor', page: 'p1', x: 0, y: 0 }])
+		vi.advanceTimersByTime(100)
+		expect(sentOf(transport.last, 'cursor')).toEqual([
+			{ t: 'cursor', page: 'p1', x: 0, y: 0 },
+			{ t: 'cursor', page: 'p1', x: 9, y: 9 },
+		])
+		client.cursor('p1', null)
+		vi.advanceTimersByTime(100)
+		expect(sentOf(transport.last, 'cursor').at(-1)).toEqual({ t: 'cursor', page: null })
 	})
 })
