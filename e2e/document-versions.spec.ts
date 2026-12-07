@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
-import { type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
-import { callServer, onDocuments, row } from './helpers/documents'
+import { make } from './helpers'
+import { boardPage, type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
+import { callServer, documentsPage, onDocuments, row } from './helpers/documents'
 import type { TestOwner } from './helpers/owners'
 
 /**
@@ -41,6 +42,33 @@ async function newBoardTitled(page: Page, title: string): Promise<string> {
 	return (copy.json as { name: string }).name
 }
 
+/** The number of versions of `board`, read through the server with the session of `page`. */
+async function versionCount(page: Page, board: string): Promise<number> {
+	const answer = await callServer(page, 'GET', `/board/${board}/versions`)
+	return (answer.json as { versions: unknown[] }).versions.length
+}
+
+/**
+ * The owner of `page` opens `board`, places a Post-it at `x` and waits until the server wrote it
+ * and kept the state before it as the version number `versions`, then goes back to the documents
+ * page. Two calls more than the rhythm apart give two versions.
+ */
+async function placePostIt(page: Page, board: string, x: number, versions: number): Promise<void> {
+	await page.goto(boardPage(server, board))
+	await page.waitForFunction(() => window.__e2e?.ready === true)
+	await make(page, 'postIt', { x, y: 300 })
+	await expect.poll(() => versionCount(page, board), { timeout: 10_000 }).toBe(versions)
+	// The next version needs a write after the rhythm of 1 second.
+	await page.waitForTimeout(1_200)
+	await page.goto(documentsPage(server))
+	await expect(page.getByTestId('documents-list')).toBeVisible()
+}
+
+/** Today's date as the dialog writes it in `locale`. */
+function today(locale = 'en-US'): string {
+	return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date())
+}
+
 test.beforeAll(async () => {
 	fake = await startFake()
 	server = await startSignedIn(
@@ -63,6 +91,19 @@ test.describe('The documents page shows the versions of a board', () => {
 		await row(page, 'My boards', 'Plan').getByRole('button', { name: 'Versions' }).click()
 		await expect(versionsDialog(page)).toContainText('Versions of Plan')
 		await expect(versionsDialog(page)).toContainText('No version yet.')
+		await page.context().close()
+	})
+
+	test('The dialog lists the versions of a board', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(1))
+		const board = await newBoardTitled(page, 'Plan')
+		await placePostIt(page, board, 300, 1)
+		await row(page, 'My boards', 'Plan').getByRole('button', { name: 'Versions' }).click()
+		const items = versionsDialog(page).getByRole('listitem')
+		await expect(items).toHaveCount(1)
+		await expect(items.first()).toContainText(today())
+		await expect(items.first()).toContainText(/\d{1,2}:\d{2}/)
+		await expect(items.first().getByRole('button', { name: 'Restore' })).toBeVisible()
 		await page.context().close()
 	})
 })
