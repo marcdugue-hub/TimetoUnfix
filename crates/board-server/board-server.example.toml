@@ -61,6 +61,19 @@ cursor_interval_ms = 50
 # seconds; the holder's deselect or leave releases them at once.
 selection_hold_seconds = 120
 
+# The versions of the online documents (change document-versions). A document written when its
+# newest version was taken more than version_interval_seconds ago (one day) first keeps the state it
+# replaces as a daily version; a version is removed version_retention_seconds after it was taken
+# (seven days), at the collection of unused images. A document keeps at most
+# max_versions_per_document versions: beyond, the oldest before-restore versions (made by a restore)
+# go first, then the oldest daily ones; a retention holding more rhythms than this count is cut by
+# the count. An owner account may make max_version_requests_per_minute requests to the version
+# routes (list and restore together) per minute; beyond, they are answered 429 rate-limited.
+version_interval_seconds = 86400
+version_retention_seconds = 604800
+max_versions_per_document = 20
+max_version_requests_per_minute = 30
+
 # The sign-in of the owners (change owner-auth). The address of the server as the browsers reach
 # it: the redirect addresses given to the providers are <public_url>/auth/<provider>/callback, and
 # the sign out, the display name and the owner joins must come from its origin. Required with a

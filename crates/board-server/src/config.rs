@@ -72,6 +72,14 @@ pub struct Config {
     /// (change `presence`, design D4).
     #[serde(default = "default_selection_hold_seconds")]
     pub selection_hold_seconds: u64,
+    /// The rhythm of the document versions, in seconds (change `document-versions`, design D1).
+    pub version_interval_seconds: u64,
+    /// How long a version is kept, in seconds (design D3).
+    pub version_retention_seconds: u64,
+    /// The most versions one document keeps (design D2).
+    pub max_versions_per_document: usize,
+    /// Requests to the version routes one owner account may make per minute (design D7).
+    pub max_version_requests_per_minute: u32,
 }
 
 fn default_cursor_interval_ms() -> u64 {
@@ -115,6 +123,10 @@ impl Default for Config {
             max_import_unpacked_bytes: 268_435_456,
             cursor_interval_ms: default_cursor_interval_ms(),
             selection_hold_seconds: default_selection_hold_seconds(),
+            version_interval_seconds: 86_400,
+            version_retention_seconds: 604_800,
+            max_versions_per_document: 20,
+            max_version_requests_per_minute: 30,
         }
     }
 }
