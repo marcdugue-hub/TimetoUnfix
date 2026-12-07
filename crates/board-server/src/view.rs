@@ -155,6 +155,24 @@ pub(crate) fn view_lent_patch(
         Some(shared),
         doc_after,
     );
+    // A creation of the lent page (an undo of its deletion, a restored version) is sent masked,
+    // its deletion leaves an empty mask (design D2).
+    for op in &mut view.ops {
+        match op {
+            PatchOp::PageCreate { page, .. } if on(&page.id) => {
+                *page = mask(page, frame);
+                *masked = Some(page.clone());
+            }
+            PatchOp::PageDelete { id } if on(id) => {
+                *masked = masked.take().map(|m| Page {
+                    shapes: Vec::new(),
+                    groups: Vec::new(),
+                    ..m
+                });
+            }
+            _ => {}
+        }
+    }
     if touched && let Some(page) = doc_after.pages.iter().find(|p| p.id.0 == lent_page) {
         let new = mask(page, frame);
         let old = masked.take().unwrap_or_else(|| Page {

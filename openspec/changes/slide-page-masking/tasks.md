@@ -41,8 +41,8 @@ The apply runs in two parts. **Server part**: sections 0 to 5, ending at the sto
 - [x] 2.6 Write the test `R › Moving the presented frame cuts the page again` (C). Expected: passes at once for the same reason (the diff compares whole masks, not the shapes the patch names): regression guard, justified so. If either 2.5 or 2.6 fails, its Green follows it at once.
 - [x] 2.7 Write the failing inline unit tests of `diff` in `view.rs` (`Inline:`) for what 2.4 did not build: `order` (indices among the sent shapes), `group` / `ungroup`, `pageBackground`, and a kept shape whose masked form changed (a connector end attached again when its shape enters the slide, a `parent` given back). Expected failure: the missing operations (assertions). Then 2.8.
 - [x] 2.8 Implement them: the rest of the diff of design D2. Verify: `bash scripts/cargo.sh test -p board-server view::` and C green.
-- [ ] 2.9 Write the failing test `R › Undoing the deletion of the lent page sends it masked` (C). Expected failure: the `pageCreate` of "p2" the guest receives holds "Secret plan" and "out" (assertion on the raw frame).
-- [ ] 2.10 Implement it: a `PageCreate` of the lent page is replaced by the `PageCreate` of its mask, a `PageDelete` of it sets the empty mask (design D2). Verify: C green.
+- [x] 2.9 Write the failing test `R › Undoing the deletion of the lent page sends it masked` (C). Expected failure: the `pageCreate` of "p2" the guest receives holds "Secret plan" and "out" (assertion on the raw frame).
+- [x] 2.10 Implement it: a `PageCreate` of the lent page is replaced by the `PageCreate` of its mask, a `PageDelete` of it sets the empty mask (design D2). Verify: C green.
 - [ ] 2.11 Write the failing test `R › A change of the sequence names no hidden frame to a follower` (C), the frame "f3" added to "p2" outside "f2" by the fixture. Expected failure: the guest's `slides` operation names "f3" (assertion).
 - [ ] 2.12 Implement it: for a follower with a lent page, the `Slides` operation is filtered against its shared pages' shapes and the new mask (design D2). Verify: C green, `bash scripts/cargo.sh test -p board-server` green.
 
