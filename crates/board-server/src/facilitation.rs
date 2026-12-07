@@ -31,9 +31,10 @@ pub(crate) fn lead(room: &mut Room, from: &str, on: bool) -> bool {
 /// Takes the `goto` of `from` to `page` (design D2): the link kinds to widen with `page`, `None`
 /// when the message is dropped.
 pub(crate) fn goto(room: &mut Room, from: &str, page: &str) -> Option<Vec<&'static str>> {
-    // Only the leader leads, and only to a page of the document (design D2).
+    // Only the leader leads, only to a page of the document, and never during a presentation
+    // (design D2).
     let known = room.doc.pages.iter().any(|p| p.id.0 == page);
-    if room.leader.as_deref() != Some(from) || !known {
+    if room.leader.as_deref() != Some(from) || !known || room.presenting.is_some() {
         return None;
     }
     let kinds = ["guest", "reader"]
