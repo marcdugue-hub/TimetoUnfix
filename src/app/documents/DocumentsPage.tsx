@@ -6,6 +6,7 @@ import type { SessionInfo } from '../collab/auth'
 import type { BoardEntry, BoardPage, DocumentsList, Refused, TrashEntry } from '../collab/documents'
 import { ShareDialog, type ShareDialogProps } from '../share/ShareDialog'
 import { matches } from './search'
+import { type VersionsCalls, VersionsDialog } from './VersionsDialog'
 
 /** The calls of the documents page, bound to the session's CSRF token by the wiring. */
 export interface DocumentsCalls {
@@ -41,6 +42,8 @@ interface Props {
 	boardAddress: (name: string) => string
 	/** The calls of the Share dialog of `board` with the CSRF token `csrf`. */
 	share: (csrf: string, board: string) => BoardShare
+	/** The calls of the Versions dialog of `board` with the CSRF token `csrf`. */
+	versions: (csrf: string, board: string) => VersionsCalls
 	/** Opens the address `address` in place of the page. */
 	open: (address: string) => void
 	/** The verdict of the codec on a `.ttufx` file: `null` when it opens, else its code. */
@@ -81,6 +84,7 @@ export function DocumentsPage({
 	calls,
 	boardAddress,
 	share,
+	versions,
 	open,
 	checkFile,
 }: Props) {
@@ -91,6 +95,8 @@ export function DocumentsPage({
 	const [query, setQuery] = useState('')
 	/** The board whose Share dialog is open, with its pages and calls. */
 	const [sharing, setSharing] = useState<{ pages: BoardPage[]; calls: BoardShare } | null>(null)
+	/** The board whose Versions dialog is open, with its title shown and its calls. */
+	const [versioning, setVersioning] = useState<{ title: string; calls: VersionsCalls } | null>(null)
 	const [editing, setEditing] = useState<{ name: string; title: string } | null>(null)
 	/** The hidden file field of Import a board. */
 	const chooser = useRef<HTMLInputElement>(null)
@@ -242,6 +248,15 @@ export function DocumentsPage({
 							<button type="button" onClick={() => void openShare(entry)}>
 								{t('documents.share')}
 							</button>
+							<button
+								type="button"
+								onClick={() =>
+									csrf !== null &&
+									setVersioning({ title: shown(entry), calls: versions(csrf, entry.name) })
+								}
+							>
+								{t('versions.button')}
+							</button>
 							<button type="button" onClick={() => void download(entry)}>
 								{t('documents.download')}
 							</button>
@@ -328,6 +343,14 @@ export function DocumentsPage({
 					pages={sharing.pages}
 					currentPage={sharing.pages[0]?.id ?? ''}
 					onClose={() => setSharing(null)}
+				/>
+			)}
+			{versioning && (
+				<VersionsDialog
+					{...versioning.calls}
+					title={versioning.title}
+					t={t}
+					onClose={() => setVersioning(null)}
 				/>
 			)}
 		</main>
