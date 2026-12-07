@@ -594,3 +594,29 @@ async fn versions_are_kept_for_the_retention_delay_and_within_a_count_a_version_
     let versions = rows(&config, "a");
     assert!(versions.is_empty(), "{versions:?}");
 }
+
+/// A changed document gets one version per rhythm › A version of an old state counts from when it was taken
+#[tokio::test]
+async fn a_changed_document_gets_one_version_per_rhythm_a_version_of_an_old_state_counts_from_when_it_was_taken()
+ {
+    let (_fake, config, a) = signed_in_with(
+        &[A],
+        "version_interval_seconds = 2\nversion_retention_seconds = 3\nmedia_gc_seconds = 1\n\
+         snapshot_seconds = 1",
+    )
+    .await;
+    let (mut socket, _) = a.join("a").await;
+    apply(&mut socket, vec![put("A", 0.0)]).await;
+    wait_ms(4000).await;
+    apply(&mut socket, vec![put("B", 200.0)]).await;
+    wait_ms(1500).await;
+    apply(&mut socket, vec![put("C", 400.0)]).await;
+    wait_ms(1200).await;
+    let versions = rows(&config, "a");
+    assert_eq!(versions.len(), 1, "{versions:?}");
+    assert_eq!(shape_ids(&versions[0].doc()), ids(&["A"]));
+    assert!(
+        versions[0].taken - versions[0].time >= 3500,
+        "dated about 4 seconds before it was taken: {versions:?}"
+    );
+}
