@@ -1,6 +1,13 @@
 import { expect, type Page, test } from '@playwright/test'
-import { type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
-import { boardTitled, onDocuments, titles } from './helpers/documents'
+import {
+	confirmAtProvider,
+	type Fake,
+	type SignedInServer,
+	signInWith,
+	startFake,
+	startSignedIn,
+} from './helpers/auth'
+import { boardTitled, callServer, onDocuments, titles } from './helpers/documents'
 import type { TestOwner } from './helpers/owners'
 
 /** Whitelisted owners, a few per test, so that each test sees only its own boards. */
@@ -33,6 +40,25 @@ test.afterAll(async () => {
 	await fake?.stop()
 })
 
+/** The name of the session cookie of the server. */
+const SESSION_COOKIE = '__Host-ttufx_session'
+
+/** A board "Plan" of `a` alone and a board "Shared" made by `a` with `b` as co-owner. */
+async function planAndShared(a: Page, b: TestOwner): Promise<{ plan: string; shared: string }> {
+	const plan = await boardTitled(a, 'Plan')
+	const shared = await boardTitled(a, 'Shared')
+	expect((await callServer(a, 'POST', `/board/${shared}/owners`, { email: b.email })).status).toBe(
+		200,
+	)
+	return { plan, shared }
+}
+
+/** Presses Delete my account on the documents page `page`, then confirms in the dialog. */
+async function deleteMyAccount(page: Page): Promise<void> {
+	await page.getByRole('button', { name: 'Delete my account' }).click()
+	await deleteDialog(page).getByRole('button', { name: 'Delete my account' }).click()
+}
+
 /** The confirmation dialog of the deletion. */
 function deleteDialog(page: Page) {
 	return page.getByRole('dialog', { name: 'Delete your account?' })
@@ -57,5 +83,25 @@ test.describe('An owner deletes its account from the documents page', () => {
 		await page.reload()
 		await expect(titles(page, 'My boards')).toHaveText(['Plan'])
 		await page.context().close()
+	})
+
+	test('Confirming deletes the account', async ({ browser }) => {
+		const b = await onDocuments(browser, server, owner(2))
+		const a = await onDocuments(browser, server, owner(1))
+		await planAndShared(a, owner(2))
+		await a.reload()
+		await expect(titles(a, 'My boards')).toHaveText(['Shared', 'Plan'])
+		await deleteMyAccount(a)
+		await expect(a.getByTestId('sign-in-screen')).toBeVisible()
+		await expect(a.getByRole('alert')).toHaveText('Your account has been deleted.')
+		const cookies = await a.context().cookies()
+		expect(cookies.filter((c) => c.name === SESSION_COOKIE)).toEqual([])
+		await signInWith(a, 'Google').click()
+		await confirmAtProvider(a, owner(1).email, { name: owner(1).name })
+		await expect(a.getByTestId('documents-list')).toBeVisible()
+		await expect(titles(a, 'My boards')).toHaveCount(0)
+		await expect(titles(a, 'Shared with me')).toHaveCount(0)
+		await a.context().close()
+		await b.context().close()
 	})
 })
