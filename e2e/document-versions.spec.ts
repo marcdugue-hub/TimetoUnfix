@@ -133,4 +133,25 @@ test.describe('The documents page shows the versions of a board', () => {
 		await guest.page.context().close()
 		await page.context().close()
 	})
+
+	test('A board joined by a link offers no versions', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(3))
+		const board = await newBoardTitled(page, 'Plan')
+		await placePostIt(page, board, 300, 1)
+		await page.goto(boardPage(server, board))
+		await page.waitForFunction(() => window.__e2e?.ready === true)
+		for (const kind of ['guest', 'reader'] as const) {
+			const token = await makeLink(page, board, kind)
+			const visitor = await openLink(browser, linkAddress(server, board, kind, token))
+			// A guest gives a name first; a reader joins at once.
+			if (kind === 'guest') await joinAs(visitor.page, 'Grace')
+			await expect.poll(() => visitor.roles).toEqual([kind])
+			await expect(visitor.page.locator('[data-kind="postIt"]')).toHaveCount(1)
+			await expect(visitor.page.getByRole('button', { name: /versions/i })).toHaveCount(0)
+			await expect(visitor.page.getByRole('menuitem', { name: /versions/i })).toHaveCount(0)
+			await expect(visitor.page.getByText(/versions/i)).toHaveCount(0)
+			await visitor.page.context().close()
+		}
+		await page.context().close()
+	})
 })
