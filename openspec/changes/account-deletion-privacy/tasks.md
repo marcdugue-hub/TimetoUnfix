@@ -58,12 +58,12 @@ Test levels: configuration → `cargo test -p board-server --test config`; facts
 
 ## 10. Layering
 
-- [ ] 10.1 Run `cargo test -p board-core --test layering`: `board-server` still has no `board-core` dependency; no change expected (no new crate). If it fails, fix in its own commit.
+- [x] 10.1 Run `cargo test -p board-core --test layering`: `board-server` still has no `board-core` dependency; no change expected (no new crate). If it fails, fix in its own commit.
 
 ## 11. Stop point of Part A
 
-- [ ] 11.1 Run `npm run lint:rust` and `npm run test:core`; all green. Check that every server scenario of the delta specs (`privacy` requirement 1, `owner-auth` both requirements, the server form of `documents-page` requirement 2) has its test, that no route answers 501, and that a removed room cannot be written back (the `removed` field exists and `owned_alone` waits past `snapshot_seconds`).
-- [ ] 11.2 Stop point (no code): tick sections 1 to 11 (`docs:` commit). An apply that ends its window here leaves a coherent, tested server; Part B starts in the next window.
+- [x] 11.1 Run `npm run lint:rust` and `npm run test:core`; all green. Check that every server scenario of the delta specs (`privacy` requirement 1, `owner-auth` both requirements, the server form of `documents-page` requirement 2) has its test, that no route answers 501, and that a removed room cannot be written back (the `removed` field exists and `owned_alone` waits past `snapshot_seconds`).
+- [x] 11.2 Stop point (no code): tick sections 1 to 11 (`docs:` commit). An apply that ends its window here leaves a coherent, tested server; Part B starts in the next window.
 
 # Part B: the page
 
