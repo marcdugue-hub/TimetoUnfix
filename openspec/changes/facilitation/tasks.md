@@ -77,8 +77,8 @@ Each Green below is the minimum its Red demands (protocol, rule 4): the checks o
 
 ## 10. The followed presentation in the page
 
-- [x] 10.1 Write the failing Playwright tests `Online, only an owner starts the presentation › A guest's Present button is disabled`, `› A reader's shortcut starts nothing` and `› An owner presents online` in `e2e/facilitation.spec.ts`. Run `npx playwright test e2e/facilitation.spec.ts --project=chromium -g "only an owner"`; expected failure: the guest's Present button is enabled and its press starts a presentation (the owner's scenario passes at once: a guard).
-- [x] 10.2 Implement it: `PresentButton` disabled with its tooltip for a guest or a reader, the shortcut and `present()` checking `client.role()` (design D5), the tooltip key in `src/i18n/`.
+- [x] 10.1 Write the failing Playwright tests `Online, only an owner starts the presentation › A guest cannot present` (named "A guest's Present button is disabled" before the review), `› A reader's shortcut starts nothing` and `› An owner presents online` in `e2e/facilitation.spec.ts`. Run `npx playwright test e2e/facilitation.spec.ts --project=chromium -g "only an owner"`; expected failure: the guest's shortcut starts a presentation (the owner's scenario passes at once: a guard).
+- [x] 10.2 Implement it: the shortcut and `present()` checking `client.role()` (design D5); the Presentation button stays hidden from a guest or a reader (archived spec `sharing`), so no disabled Present button nor tooltip is built.
 - [x] 10.3 Write the failing Playwright tests `The presentation of an owner is followed by every participant › A guest follows the presenter's slides` and `› A follower cannot change the slide` in `e2e/facilitation.spec.ts`. Run `npx playwright test e2e/facilitation.spec.ts --project=chromium -g "slides|cannot change"`; expected failure: a timeout on Bob's missing presentation region. No stub: the e2e test reaches nothing new by name.
 - [x] 10.4 Implement it: the follower mode of `PresentationMode` (`follow`, keys, click and Escape inert; design D5), the presenter's `onSlide` wired to `client.present`, `BoardPage` driving `follow` from `onFacilitation`.
 - [x] 10.4a Write the failing Playwright tests `The presentation of an owner is followed by every participant › The presentation ends for everyone`, `› The presentation ends when the presenter leaves` and `› A participant who joins during the presentation follows it`. Run `npx playwright test e2e/facilitation.spec.ts --project=chromium -g "ends|joins during"`; expected failure: Bob's page still shows the presentation after the end (the join scenario may pass at once once 10.4 follows the welcome's slide: a guard, say so).
@@ -114,7 +114,7 @@ Each Green below is the minimum its Red demands (protocol, rule 4): the checks o
 - [x] 15.1 `The slides of a presentation do not share their pages › The end of a presentation releases a follower's hold on the lent page` (`crates/board-server/tests/facilitation.rs`): taking a lent page back releases the follower's hold and pointer page on it, and the end of a presentation sends the list of participants.
 - [x] 15.2 `› A lent slide page grants no hold`: a selection on a lent page is ignored (the claim checks the link's own pages).
 - [x] 15.3 `lead_to` rechecks under the lock of the room, after the store write, that the sender still leads and no presentation runs before it relays the `goto`.
-- [ ] 15.4 The `presentation` and `i18n` deltas describe the built behaviour: no Presentation button for a guest or a reader, no tooltip.
+- [x] 15.4 The `presentation` and `i18n` deltas describe the built behaviour: no Presentation button for a guest or a reader, no tooltip.
 
 ## Workflow follow-up
 

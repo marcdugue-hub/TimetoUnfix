@@ -23,7 +23,7 @@ A live workshop is led by one person: the participants should see the page the f
 - **Following widens the link itself**: the page led to is added to the guest link (and the reader link) when one of its participants is connected, so every later visitor of that link sees it too. Nothing is ever unshared by following.
 - **A lent slide page is lent whole** to a follower for the time of the presentation (hidden by the presentation cover and the page list, but readable in the developer tools); cutting it to the frame was rejected for frugality.
 - A follower cannot leave the presentation; a `goto` during a presentation is ignored.
-- A guest or a reader has no Presentation panel at all (archived spec `sharing`), so the delta's disabled Present button with the tooltip "Only an owner can present" is out of reach and was not built; the shortcut is the path the tests check.
+- A guest or a reader has no Presentation panel at all (archived spec `sharing`), so no disabled Present button nor tooltip is built; the `presentation` delta says so ("A guest cannot present") and the shortcut is the path the tests check.
 - Invalid facilitation messages are dropped silently, like presence messages.
 
 ## Consequences
