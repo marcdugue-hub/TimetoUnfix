@@ -69,6 +69,19 @@ pub(crate) fn goto(from: &str, page: &str) -> Utf8Bytes {
         .into()
 }
 
+/// The slide `frame` of the presenter `from`, numbered `n` of `total` (change `facilitation`,
+/// design D1); the end of the presentation when `frame` is `None`.
+pub(crate) fn slide(from: &str, frame: Option<&str>, n: usize, total: usize) -> Utf8Bytes {
+    match frame {
+        Some(frame) => {
+            json!({ "t": "slide", "from": from, "frame": frame, "n": n, "total": total })
+        }
+        None => json!({ "t": "slide", "from": from, "frame": null }),
+    }
+    .to_string()
+    .into()
+}
+
 /// A patch numbered `seq`, sent by `from`, for every participant of the room.
 pub(crate) fn numbered(from: &str, seq: u64, patch: &Patch) -> Utf8Bytes {
     json!({ "t": "patch", "from": from, "seq": seq, "patch": patch })
@@ -85,6 +98,7 @@ pub(crate) fn welcome(
     seq: u64,
     cursor_ms: u64,
     document: &Document,
+    slide: Option<serde_json::Value>,
 ) -> Utf8Bytes {
     let mut message = json!({
         "t": "welcome",
@@ -111,6 +125,10 @@ pub(crate) fn welcome(
     // The name of a guest of a link (change `guest-links`, design D3).
     if let Some(name) = &p.name {
         message["name"] = json!(name);
+    }
+    // The slide another participant presents (change `facilitation`, design D1).
+    if let Some(slide) = slide {
+        message["slide"] = slide;
     }
     message.to_string().into()
 }

@@ -691,7 +691,9 @@ async fn receive(hub: &Arc<Hub>, name: &str, shared: &Arc<Mutex<Room>>, from: &s
             }
             Ok(Incoming::Present { frame }) => {
                 let mut room = room.lock().await;
-                facilitation::present(&mut room, from, frame);
+                if let Some(ids) = facilitation::present(&mut room, from, frame) {
+                    facilitation::send_slide(&room, from, &ids);
+                }
                 return;
             }
             // Presence (change `presence`, design D4): relayed, never numbered, stored nor logged.

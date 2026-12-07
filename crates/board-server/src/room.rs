@@ -1,6 +1,7 @@
 //! One room: the document of an open board held in memory, its sequence number, the author seeds
 //! given on it and its participants (design D3).
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 use axum::extract::ws::Utf8Bytes;
@@ -85,8 +86,23 @@ impl Participant {
     }
 
     /// The pages this participant sees (change `guest-links`, design D4): the shared pages of a
-    /// participant of a link; `None` (every page) for an owner and for a role of a trusted address.
-    pub(crate) fn view(&self) -> Option<&[String]> {
+    /// participant of a link, and the page lent to it for a presentation (change `facilitation`,
+    /// design D2); `None` (every page) for an owner and for a role of a trusted address.
+    pub(crate) fn view(&self) -> Option<Cow<'_, [String]>> {
+        let shared = self.shared()?;
+        match &self.slide {
+            Some(page) if !shared.contains(page) => {
+                let mut pages = shared.to_vec();
+                pages.push(page.clone());
+                Some(Cow::Owned(pages))
+            }
+            _ => Some(Cow::Borrowed(shared)),
+        }
+    }
+
+    /// The pages of the participant's link (change `guest-links`, design D4); `None` (every page)
+    /// for an owner and for a role of a trusted address.
+    pub(crate) fn shared(&self) -> Option<&[String]> {
         self.link.as_ref()?;
         match &self.role {
             Role::Guest(pages) | Role::Reader(pages) => pages.as_deref(),
@@ -122,7 +138,8 @@ impl Room {
             p,
             self.seq,
             self.cursor_ms,
-            &crate::view::view_document(&self.doc, p.view()),
+            &crate::view::view_document(&self.doc, p.view().as_deref()),
+            crate::facilitation::slide_of(self, id),
         ))
     }
 
@@ -157,7 +174,7 @@ impl Room {
         let gone: Vec<String> = self
             .participants
             .iter()
-            .filter(|(_, p)| self.sees_nothing(p.view()))
+            .filter(|(_, p)| self.sees_nothing(p.view().as_deref()))
             .map(|(id, _)| id.clone())
             .collect();
         for id in &gone {
@@ -269,7 +286,7 @@ impl Room {
                 Some(shared) => protocol::numbered(
                     from,
                     seq,
-                    &crate::view::view_patch(patch, Some(shared), doc),
+                    &crate::view::view_patch(patch, Some(&shared), doc),
                 ),
             };
             p.queue.try_send(message).is_ok()

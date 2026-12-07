@@ -4,7 +4,7 @@
 
 use crate::protocol;
 use crate::rights::Role;
-use crate::room::Room;
+use crate::room::{Presenting, Room};
 
 /// Takes the `lead` of `from` (design D2): true when the leader changed.
 pub(crate) fn lead(room: &mut Room, from: &str, on: bool) -> bool {
@@ -60,8 +60,73 @@ pub(crate) fn send_goto(room: &Room, from: &str, page: &str) {
 /// Takes the `present` of `from` (design D2): the ids of the participants whose view changed,
 /// `None` when the message is dropped.
 pub(crate) fn present(room: &mut Room, from: &str, frame: Option<String>) -> Option<Vec<String>> {
-    let _ = (room, from, frame);
-    todo!()
+    // The page of the slide, lent to every participant of a link that does not share it.
+    let page = frame.as_deref().and_then(|frame| page_of(room, frame));
+    room.presenting = frame.map(|frame| Presenting {
+        by: from.to_owned(),
+        frame,
+    });
+    let mut changed = Vec::new();
+    for (id, p) in &mut room.participants {
+        let lent = match (&page, p.shared()) {
+            (Some(page), Some(shared)) if !shared.contains(page) => Some(page.clone()),
+            _ => None,
+        };
+        if p.slide != lent {
+            p.slide = lent;
+            changed.push(id.clone());
+        }
+    }
+    Some(changed)
+}
+
+/// The id of the page that holds the shape `frame`.
+fn page_of(room: &Room, frame: &str) -> Option<String> {
+    room.doc
+        .pages
+        .iter()
+        .find(|p| p.shapes.iter().any(|s| s.id.0 == frame))
+        .map(|p| p.id.0.clone())
+}
+
+/// The number (1-based) of the slide `frame` and the number of slides of the document's sequence.
+fn number_of(room: &Room, frame: &str) -> (usize, usize) {
+    let slides = &room.doc.presentation;
+    let n = slides
+        .iter()
+        .position(|s| s.0 == frame)
+        .map_or(0, |i| i + 1);
+    (n, slides.len())
+}
+
+/// The `slide` field of the welcome of participant `id` (design D1): the current slide while
+/// another participant presents.
+pub(crate) fn slide_of(room: &Room, id: &str) -> Option<serde_json::Value> {
+    let presenting = room.presenting.as_ref().filter(|p| p.by != id)?;
+    let (n, total) = number_of(room, &presenting.frame);
+    Some(serde_json::json!({ "frame": presenting.frame, "n": n, "total": total }))
+}
+
+/// Sends the new welcome of each participant of `ids`, then the current slide (or the end) to
+/// every participant but the presenter `from` (design D2).
+pub(crate) fn send_slide(room: &Room, from: &str, ids: &[String]) {
+    for id in ids {
+        if let (Some(p), Some(welcome)) = (room.participants.get(id), room.welcome(id)) {
+            let _ = p.queue.try_send(welcome);
+        }
+    }
+    let message = match &room.presenting {
+        Some(presenting) => {
+            let (n, total) = number_of(room, &presenting.frame);
+            protocol::slide(from, Some(&presenting.frame), n, total)
+        }
+        None => protocol::slide(from, None, 0, 0),
+    };
+    for (id, p) in &room.participants {
+        if id != from {
+            let _ = p.queue.try_send(message.clone());
+        }
+    }
 }
 
 /// What the leave of a participant changed (design D2).
