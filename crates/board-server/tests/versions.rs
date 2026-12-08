@@ -739,3 +739,36 @@ async fn an_owner_creates_a_version_by_hand_creating_a_version_below_the_minimum
     let versions = rows(&config, "a");
     assert!(versions.is_empty(), "{versions:?}");
 }
+
+/// An owner creates a version by hand › An owner keeps the current state as a version
+#[tokio::test]
+async fn an_owner_creates_a_version_by_hand_an_owner_keeps_the_current_state_as_a_version() {
+    let (_fake, config, a) =
+        signed_in_with(&[A], "snapshot_seconds = 1\nidle_unload_seconds = 1").await;
+    let (mut socket, _) = a.join("a").await;
+    apply(&mut socket, vec![put("A", 0.0)]).await;
+    drop(socket);
+    wait_ms(2500).await;
+    assert_eq!(stored_documents(&config.data_dir, "a"), 1, "a is stored");
+    let answer = create(&a, "a").await;
+    assert_eq!(
+        answer.status,
+        201,
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
+    assert_eq!(answer.header("cache-control"), Some("no-store"));
+    let body = answer.json();
+    assert_eq!(body["kind"], "manual", "{body}");
+    assert!(body["id"].is_i64() && body["time"].is_i64(), "{body}");
+    let stored = rows(&config, "a");
+    assert_eq!(stored.len(), 1, "{stored:?}");
+    assert_eq!(stored[0].kind, "manual");
+    assert_eq!(body["id"], stored[0].id);
+    assert_eq!(body["time"], stored[0].time);
+    assert_eq!(shape_ids(&stored[0].doc()), ids(&["A"]));
+    let listed = versions(&a, "a").await.json()["versions"].clone();
+    assert_eq!(listed[0]["kind"], "manual", "{listed}");
+    assert_eq!(listed[0]["id"], stored[0].id, "{listed}");
+    assert_eq!(current_of(&a, "a").await, ids(&["A"]));
+}
