@@ -125,4 +125,28 @@ test.describe('Two fingers zoom and pan the board', () => {
 		expect(after.y).toBeCloseTo(before.y + 80, 0)
 		await page.context().close()
 	})
+
+	test('A pinch stops at the zoom bounds', async ({ browser }) => {
+		const page = await tabletPage(browser)
+		await seed(page, { shapes: [] })
+		const box = await page.getByTestId('board').boundingBox()
+		if (!box) throw new Error('the board is not drawn')
+		const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+		const zooms: number[] = []
+		for (let i = 0; i < 4; i++) {
+			await pinch(page, centre, 400, 40)
+			zooms.push((await readCamera(page)).zoom)
+		}
+		expect(zooms[0]).toBeCloseTo(0.1, 3)
+		expect(zooms.slice(1)).toEqual([0.05, 0.05, 0.05])
+		zooms.length = 0
+		for (let i = 0; i < 5; i++) {
+			await pinch(page, centre, 40, 400)
+			zooms.push((await readCamera(page)).zoom)
+		}
+		expect(zooms[0]).toBeCloseTo(0.5, 3)
+		expect(zooms[1]).toBeCloseTo(5, 3)
+		expect(zooms.slice(2)).toEqual([8, 8, 8])
+		await page.context().close()
+	})
 })
