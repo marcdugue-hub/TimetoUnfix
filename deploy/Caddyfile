@@ -1,1 +1,26 @@
-# The Caddy site file of the online server (change server-packaging): not written yet.
+# Example Caddy site file of the online server (change server-packaging, design D5). Placeholder
+# domains only: replace example.org by the real domain. Caddy runs on the host or in a container
+# attached to the external network `edge`, where it reaches the server as board-server:7171, and
+# gets the certificates itself.
+#
+# Headers: the server already sends its security policy and Referrer-Policy with the page, and a
+# stricter policy with nosniff on /media/. Every header below is a default (`?`): set only when the
+# response has none, so that the proxy never forces nor removes what the server sends. The
+# Content-Security-Policy default equals the server's own (CONTENT_SECURITY_POLICY in
+# crates/board-server/src/lib.rs, checked by crates/board-server/tests/deploy.rs). No HSTS here:
+# a deployment decision left to the owner (README).
+
+timetounfix.example.org {
+	encode zstd gzip
+	header ?Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' wss:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+	header ?X-Content-Type-Options nosniff
+	header ?Referrer-Policy no-referrer
+	# Every request, with no path filter: reverse_proxy passes the WebSocket upgrades of /board/
+	# through by itself.
+	reverse_proxy board-server:7171
+}
+
+# The short name redirects to the same path on the main site.
+ttufx.example.org {
+	redir https://timetounfix.example.org{uri} permanent
+}

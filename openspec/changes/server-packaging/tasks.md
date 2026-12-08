@@ -33,9 +33,9 @@ Test levels and commands (nothing needs Docker, GHCR or a server):
 
 ## 5. The Caddy example
 
-- [ ] 5.1 Write the failing tests `The Caddy example proxies the server › The main site proxies the server and its WebSockets` and `… › The short name redirects to the main site` in the Vitest file. Run it; expected failure: no `timetounfix.example.org` site in the stub.
-- [ ] 5.2 Write the failing Rust test `the_caddy_example_proxies_the_server_the_proxy_keeps_the_servers_security_policy` in `crates/board-server/tests/deploy.rs` (the `?Content-Security-Policy` value of `deploy/Caddyfile` equals `board_server::CONTENT_SECURITY_POLICY` and holds `connect-src 'self' wss:`; every `header` line's field starts with `?`). Run the Rust file; expected failure: `assert_eq!` with `None` on the left (no such header line in the stub).
-- [ ] 5.3 Implement `deploy/Caddyfile` (design D5); 5.1 and 5.2 green.
+- [x] 5.1 Write the failing tests `The Caddy example proxies the server › The main site proxies the server and its WebSockets` and `… › The short name redirects to the main site` in the Vitest file. Run it; expected failure: no `timetounfix.example.org` site in the stub.
+- [x] 5.2 Write the failing Rust test `the_caddy_example_proxies_the_server_the_proxy_keeps_the_servers_security_policy` in `crates/board-server/tests/deploy.rs` (the `?Content-Security-Policy` value of `deploy/Caddyfile` equals `board_server::CONTENT_SECURITY_POLICY` and holds `connect-src 'self' wss:`; every `header` line's field starts with `?`). Run the Rust file; expected failure: `assert_eq!` with `None` on the left (no such header line in the stub).
+- [x] 5.3 Implement `deploy/Caddyfile` (design D5); 5.1 and 5.2 green.
 
 ## 6. The example configuration
 
