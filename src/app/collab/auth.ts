@@ -4,6 +4,8 @@
  * as a parameter, so that tests drive it without a server.
  */
 
+import { documentsAddress } from './documents'
+
 /** The marker a refused or failed sign-in leaves in the page address. */
 export type SignInMarker = 'refused' | 'failed'
 
@@ -132,7 +134,8 @@ const ACCOUNT_MARKER = 'account'
 /** The address that re-authenticates the session at `provider` and comes back to the deletion
  * dialog of the documents page (change `privacy-reauth-retention`, design D6). */
 export function reauthAddress(provider: string): string {
-	return `/auth/${encodeURIComponent(provider)}/start?reauth=1&return=${encodeURIComponent('/documents?account=delete')}`
+	const back = `${documentsAddress()}?${ACCOUNT_MARKER}=delete`
+	return `/auth/${encodeURIComponent(provider)}/start?reauth=1&return=${encodeURIComponent(back)}`
 }
 
 /** Whether the page address holds the marker `account=delete`, removed from it with `replace`
