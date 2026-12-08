@@ -496,4 +496,17 @@ test.describe('A tablet has a minimal touch toolbar', () => {
 		await expect(undoButton(bob)).toBeDisabled()
 		await leave([ada, bob])
 	})
+
+	test("A reader's tablet shows no touch toolbar", async ({ browser }) => {
+		const board = uniqueBoard('reader tablet')
+		const ada = await joinBoard(browser, board, { role: 'owner' })
+		const reader = await joinBoard(browser, board, { role: 'reader', device: TABLET })
+		await expect(touchTools(reader)).toHaveCount(0)
+		const before = await toScreen(reader, { x: 0, y: 0 })
+		const from = await toScreen(reader, { x: 600, y: 600 })
+		await swipe(reader, from, { x: from.x - 100, y: from.y })
+		const after = await toScreen(reader, { x: 0, y: 0 })
+		expect(after.x).toBeCloseTo(before.x - 100, 0)
+		await leave([ada, reader])
+	})
 })
