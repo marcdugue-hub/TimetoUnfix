@@ -202,6 +202,7 @@ export function BoardPage({ host, shell = false }: { host: HostAdapter; shell?: 
 	const [zoom, setZoom] = useState(1)
 	// What Undo and Redo of the touch toolbar can do (change `mobile-touch`, design D8).
 	const [history, setHistory] = useState({ undo: 0, redo: 0 })
+	const [textSelected, setTextSelected] = useState(false)
 	// The pages of the document and the current one, published by the gateway (change `pages-ui`).
 	const [pages, setPages] = useState<readonly PageInfo[]>([])
 	const [currentPage, setCurrentPage] = useState('')
@@ -661,6 +662,7 @@ export function BoardPage({ host, shell = false }: { host: HostAdapter; shell?: 
 				setLockBar(s.lockBar)
 				setZoom(s.zoom)
 				setHistory(s.history)
+				setTextSelected(s.textSelected)
 				setLanguage(s.language)
 				setPages(s.pages)
 				setCurrentPage(s.currentPage)
@@ -1373,6 +1375,8 @@ export function BoardPage({ host, shell = false }: { host: HostAdapter; shell?: 
 						onRedo={() => gateway.current?.redo()}
 						postIt={tool === 'postIt'}
 						onPostIt={() => gateway.current?.setTool(tool === 'postIt' ? null : 'postIt')}
+						canEditText={textSelected}
+						onEditText={() => gateway.current?.editSelection()}
 					/>
 				)}
 			</div>

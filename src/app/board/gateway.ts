@@ -483,6 +483,11 @@ export interface UiState {
 	 * toolbar enables its buttons from it.
 	 */
 	history: HistoryCounts
+	/**
+	 * The selection is one shape whose kind carries a text (design D8): Edit text of the touch
+	 * toolbar opens it.
+	 */
+	textSelected: boolean
 	/** The pages of the document, in order, and the id of the current one (change `pages-ui`). */
 	pages: readonly PageInfo[]
 	currentPage: string
@@ -2644,6 +2649,13 @@ export class BoardGateway {
 		this.publish()
 	}
 
+	/** One shape selected, whose kind carries a text (change `mobile-touch`, design D8). */
+	private textSelected(delta: Delta): boolean {
+		const [one, ...more] = delta.selection
+		if (!one || more.length > 0) return false
+		return this.definitions.find((d) => d.key === one.kind)?.text !== undefined
+	}
+
 	private lastFrameName: FrameNameSession | null = null
 	private lastFrameBar: FrameSession | null = null
 
@@ -3446,6 +3458,7 @@ export class BoardGateway {
 			blockedWindow: this.blocked ? ('document' in this.blocked ? 'document' : 'blank') : null,
 			imageRefusals: this.refusals,
 			history: this.board.history(),
+			textSelected: this.textSelected(delta),
 			pages: delta.pages,
 			currentPage: delta.page,
 			slides: this.slides,
