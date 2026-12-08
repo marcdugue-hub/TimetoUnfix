@@ -728,3 +728,14 @@ async fn an_owner_creates_a_version_by_hand_creating_a_version_outside_the_owner
     let of_t = rows(&config, "t");
     assert!(of_t.is_empty(), "{of_t:?}");
 }
+
+/// An owner creates a version by hand › Creating a version below the minimum free disk is refused
+#[tokio::test]
+async fn an_owner_creates_a_version_by_hand_creating_a_version_below_the_minimum_free_disk_is_refused()
+ {
+    let (_fake, config, a) = signed_in_with(&[A], "min_free_disk_gb = 1000000000").await;
+    let (_socket, _) = a.join("a").await;
+    assert_refused(&create(&a, "a").await, 507, "disk-low");
+    let versions = rows(&config, "a");
+    assert!(versions.is_empty(), "{versions:?}");
+}
