@@ -295,3 +295,38 @@ test.describe('A phone is view only', () => {
 		await leave([ada, bob])
 	})
 })
+
+test.describe('A finger edits on a tablet', () => {
+	test('A tap on a shape selects it on a tablet', async ({ browser }) => {
+		const page = await tabletPage(browser)
+		await seed(page, ONE_NOTE)
+		await tap(page, await toScreen(page, await centerOf(page, 'P')))
+		expect(await selectedIds(page)).toEqual(['P'])
+		await page.context().close()
+	})
+
+	test('A finger drags a shape on a tablet', async ({ browser }) => {
+		const board = uniqueBoard('finger drags on a tablet')
+		const ada = await joinBoard(browser, board, { role: 'owner' })
+		const bob = await joinBoard(browser, board, { role: 'guest', device: TABLET })
+		const id = await make(ada, 'postIt', { x: 400, y: 300 })
+		await pressEscape(ada)
+		await pressEscape(ada)
+		await expect.poll(async () => (await placesOf(bob)).map((s) => s.id)).toEqual([id])
+		const before = await readShape(bob, id)
+		const corner = await toScreen(bob, { x: before.x, y: before.y })
+		const from = await toScreen(bob, await centerOf(bob, id))
+		await swipe(bob, from, { x: from.x + 150, y: from.y })
+		const after = await readShape(bob, id)
+		const moved = await toScreen(bob, { x: after.x, y: after.y })
+		expect(moved.x).toBeCloseTo(corner.x + 150, 0)
+		expect(moved.y).toBeCloseTo(corner.y, 0)
+		await expect
+			.poll(async () => {
+				const seen = await readShape(ada, id)
+				return { x: seen.x, y: seen.y }
+			})
+			.toEqual({ x: after.x, y: after.y })
+		await leave([ada, bob])
+	})
+})
