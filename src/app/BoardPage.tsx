@@ -968,6 +968,8 @@ export function BoardPage({ host, shell = false }: { host: HostAdapter; shell?: 
 			})
 	// The pointer of the user over the board, sent in board coordinates (design D6).
 	const sendPointer = (e: PointerEvent<SVGSVGElement>) => {
+		// A finger has no hover: it sends no pointer (change `mobile-touch`, design D6).
+		if (e.pointerType === 'touch') return
 		const c = gateway.current
 		const client = onlineClient.current
 		if (!c || !client) return

@@ -57,8 +57,8 @@ Test levels and commands:
 
 ## 8. No pointer from a finger
 
-- [ ] 8.1 Write the failing e2e test `A finger shows no pointer to the others › A swipe of a guest shows no pointer` (owner on a desktop context, guest on a tablet context, joined with `joinBoard`). Run the touch file with `-g "A swipe of a guest shows no pointer"`; expected failure: Ada's page shows the pointer labelled "Bob".
-- [ ] 8.2 Implement it: `sendPointer` ignores touch pointers (design D6).
+- [x] 8.1 Write the failing e2e test `A finger shows no pointer to the others › A swipe of a guest shows no pointer` (owner on a desktop context, guest on a tablet context, joined with `joinBoard`). Run the touch file with `-g "A swipe of a guest shows no pointer"`; expected failure: Ada's page shows the pointer labelled "Bob".
+- [x] 8.2 Implement it: `sendPointer` ignores touch pointers (design D6).
 
 ## 9. The view-only phone
 
