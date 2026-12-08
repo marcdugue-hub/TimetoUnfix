@@ -70,8 +70,11 @@ pub(crate) async fn create(
     Path(name): Path<String>,
     headers: HeaderMap,
 ) -> Response {
-    if owner_request(&hub, &headers, &name, true).await.is_none() {
+    let Some(owner) = owner_request(&hub, &headers, &name, true).await else {
         return forbidden();
+    };
+    if !counted(&hub, owner) {
+        return rate_limited();
     }
     if let Some(refused) = refused_in_trash(&hub, &name).await {
         return refused;

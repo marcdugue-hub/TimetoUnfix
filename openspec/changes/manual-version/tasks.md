@@ -32,8 +32,8 @@ Test levels: server → `cargo test -p board-server --test versions` and `--test
 
 ## 4. Rate limit
 
-- [ ] 4.1 Write the failing test `The version routes are rate-limited per owner › Creating a version beyond the rate is refused`. Run `cargo test -p board-server --test versions creating_a_version_beyond_the_rate`; expected failure: 201, not 429 `rate-limited`, and one version stored.
-- [ ] 4.2 Implement it: `counted` in `create`, right after the owner check (design D5).
+- [x] 4.1 Write the failing test `The version routes are rate-limited per owner › Creating a version beyond the rate is refused`. Run `cargo test -p board-server --test versions creating_a_version_beyond_the_rate`; expected failure: 201, not 429 `rate-limited`, and one version stored.
+- [x] 4.2 Implement it: `counted` in `create`, right after the owner check (design D5).
 
 ## 5. The same rules as the other versions (guards)
 
