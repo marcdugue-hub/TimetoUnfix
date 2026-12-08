@@ -3661,6 +3661,9 @@ export class BoardGateway {
 			case 'pinch':
 				this.placeCamera(action.camera)
 				break
+			case 'cancelPress':
+				this.send({ type: 'cancelPress', t: e.timeStamp })
+				break
 			case 'click':
 				this.send({ type: 'pointerDown', ...at, button: 0, mods: modsOf(e), t: e.timeStamp })
 				this.send({ type: 'pointerUp', ...at, button: 0, mods: modsOf(e), t: e.timeStamp })
