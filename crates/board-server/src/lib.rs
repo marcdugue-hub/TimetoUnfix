@@ -478,8 +478,11 @@ async fn participate(mut socket: WebSocket, name: String, joining: Joining, hub:
     let (board, id) = match join(&hub, &name, joining, sender).await {
         Ok(joined) => joined,
         Err(code) => {
-            let _ = socket.send(error(code)).await;
-            let _ = socket.send(Message::Close(None)).await;
+            // Nothing of the board is held while the handshake completes: `join` released the
+            // rooms and dropped the sender; the queue and the hub go too.
+            drop(queue);
+            drop(hub);
+            refuse_and_close(socket, code).await;
             return;
         }
     };

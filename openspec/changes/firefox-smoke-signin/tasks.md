@@ -10,9 +10,9 @@ Ports for every Playwright command below: `TTUFX_PORT=5191 TTUFX_SERVER_PORT=718
 
 ## 2. A refusal of the server reaches the page at its first connection: a link that does not work
 
-- [ ] 2.1 Write the failing test A refusal of the server reaches the page at its first connection › A link that does not work is explained at once in every browser, in `e2e/cross-browser.spec.ts` (twenty fresh contexts, `linkAddress(server, board, 'guest', <unknown token>)`, `joinAs(page, 'Bob')`, wait for the link screen text of spec `sharing`, count the `/board/` WebSockets of the page and expect exactly 1). Run `FF -g "A link that does not work is explained at once"`; expected failure: `Expected: 1`, `Received: 2` (or more) on the count. If it passes on the code of task 1.3 because `participate` was already covered, write that down and still keep the test.
-- [ ] 2.2 Write the failing server test of the same scenario (design D3): the same raw-client check for a join by a link with an unknown token (`link-invalid`, the `Err` branch of `participate`). Run it with `bash scripts/cargo.sh test -p board-server --test <file> <test name>`; expected failure: the connection is ended at once.
-- [ ] 2.3 Implement it: the `Err(code)` branch of `participate` uses the closing function of 1.3. Verify 2.1 (`FF … --repeat-each 5`, and Chromium, WebKit) and 2.2 pass.
+- [x] 2.1 Write the failing test A refusal of the server reaches the page at its first connection › A link that does not work is explained at once in every browser, in `e2e/cross-browser.spec.ts` (twenty fresh contexts, `linkAddress(server, board, 'guest', <unknown token>)`, `joinAs(page, 'Bob')`, wait for the link screen text of spec `sharing`, count the `/board/` WebSockets of the page and expect exactly 1). Run `FF -g "A link that does not work is explained at once"`; expected failure: `Expected: 1`, `Received: 2` (or more) on the count. If it passes on the code of task 1.3 because `participate` was already covered, write that down and still keep the test.
+- [x] 2.2 Write the failing server test of the same scenario (design D3): the same raw-client check for a join by a link with an unknown token (`link-invalid`, the `Err` branch of `participate`). Run it with `bash scripts/cargo.sh test -p board-server --test <file> <test name>`; expected failure: the connection is ended at once.
+- [x] 2.3 Implement it: the `Err(code)` branch of `participate` uses the closing function of 1.3. Verify 2.1 (`FF … --repeat-each 5`, and Chromium, WebKit) and 2.2 pass.
 
 ## 3. Refactor and the smoke
 
