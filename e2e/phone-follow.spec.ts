@@ -8,6 +8,7 @@ import {
 	startSignedIn,
 	welcomeRoles,
 } from './helpers/auth'
+import { readDocument, setCamera } from './helpers/editor'
 import { make, pressEscape } from './helpers/gestures'
 import { joinAs, linkAddress, makeLink } from './helpers/links'
 import {
@@ -21,6 +22,14 @@ import {
 	switchPage,
 } from './helpers/pages'
 import { idsOf, uniqueBoard } from './helpers/participants'
+import {
+	frameOnScreen,
+	presentationNumber,
+	presentationRegion,
+	presentShortcut,
+	readPresentation,
+	shownSlide,
+} from './helpers/presentation-mode'
 import { PHONE } from './helpers/touch'
 
 /**
@@ -117,6 +126,46 @@ test.describe('A participant follows an online board from a phone', () => {
 		await pageRow(ada, 'Target').click()
 		await expect(pageControl(ada)).toContainText('Target')
 		await expect(pageControl(bob)).toContainText('Target', { timeout: 1_000 })
+		await ada.context().close()
+		await bob.context().close()
+	})
+
+	test('A phone follows the presentation', async ({ browser }) => {
+		const board = uniqueBoard('phone follows presentation')
+		const ada = await adaOn(browser, board)
+		await setCamera(ada, { x: -1200, y: -1000, zoom: 0.2 })
+		const frames: string[] = []
+		// The slides "A" and "B": two frames, in the order of the sequence (their names are not read).
+		for (const i of [0, 1]) {
+			frames.push(await make(ada, 'frame', { x: 640 + 1600 * i, y: 360 }))
+			await pressEscape(ada)
+		}
+		const token = await makeLink(ada, board, 'guest')
+		const bob = await bobOnPhone(browser, board, token)
+		await expect.poll(() => idsOf(bob)).toEqual(expect.arrayContaining(frames))
+		const before = await readDocument(bob)
+		await ada.getByTestId('board').click({ position: { x: 600, y: 500 } })
+		await presentShortcut(ada)
+		await expect(presentationRegion(ada)).toBeVisible()
+		await ada.keyboard.press('ArrowRight')
+		await expect(presentationRegion(bob)).toBeVisible({ timeout: 2_000 })
+		await expect.poll(() => shownSlide(bob), { timeout: 2_000 }).toBe(frames[1])
+		await expect(presentationNumber(bob)).toHaveText('2 / 2', { timeout: 2_000 })
+		// The move from "A" to "B" glides: the slide is measured once the transition is over.
+		await expect.poll(async () => (await readPresentation(bob)).transitioning).toBe(false)
+		const slide = await frameOnScreen(bob, frames[1] as string)
+		const screen = bob.viewportSize()
+		if (!screen) throw new Error('no viewport')
+		expect(slide.left).toBeGreaterThanOrEqual(-0.5)
+		expect(slide.top).toBeGreaterThanOrEqual(-0.5)
+		expect(slide.left + slide.w).toBeLessThanOrEqual(screen.width + 0.5)
+		expect(slide.top + slide.h).toBeLessThanOrEqual(screen.height + 0.5)
+		// Still view only: a mouse drag across the phone changes nothing.
+		await bob.mouse.move(100, 300)
+		await bob.mouse.down()
+		await bob.mouse.move(250, 350, { steps: 5 })
+		await bob.mouse.up()
+		expect((await readDocument(bob)).shapes).toEqual(before.shapes)
 		await ada.context().close()
 		await bob.context().close()
 	})
