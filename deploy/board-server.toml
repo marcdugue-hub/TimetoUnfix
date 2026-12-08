@@ -1,1 +1,141 @@
-# The configuration of a deployed online server (change server-packaging): not written yet.
+# The configuration of a deployed online server (change server-packaging, design D6): the file an
+# operator copies into the data volume as /data/board-server.toml, then fills in. Placeholders only:
+# the real domain, client ids, client secrets and addresses live in that copy, never in the
+# repository. Every field of the server is here, set or commented out; a field left out takes its
+# default (crates/board-server/board-server.example.toml); an unknown field stops the server at
+# start. Read once, at start: restart the container after an edit.
+
+# Every interface of the container: Caddy reaches it on the network `edge`; no port is published.
+listen = "0.0.0.0:7171"
+# The data volume (database, images): the server writes nowhere else.
+data_dir = "/data"
+# The web page copied into the image.
+web_root = "/srv/web"
+
+# Joins beyond this number of participants on one board are refused with `board-full`.
+max_participants_per_board = 20
+# Boards held in memory at once; a join that would load one more is refused with `too-many-boards`.
+max_boards = 100
+# The largest message accepted, in bytes; a larger one is refused with `too-large`.
+max_message_bytes = 262144
+# Messages queued for one participant before it is disconnected.
+queue_per_participant = 1024
+# Messages one connection may send per second; beyond, refused with `rate-limited`.
+max_messages_per_second = 50
+# How long a board without participant stays in memory before it is written and unloaded, in s.
+idle_unload_seconds = 30
+# The longest a changed board waits before it is written, in seconds.
+snapshot_seconds = 5
+# Shapes one document may hold; a patch beyond is refused with `too-many-shapes`.
+max_shapes_per_document = 10000
+# Free disk of the data directory under which a warning is logged, in GB.
+min_free_disk_gb = 10
+# The share of a limit at which a warning is logged (participants of a board, boards held).
+warn_ratio = 0.8
+
+# Bytes of images the server's admin account may hold (its own documents and the documents made
+# before owner accounts existed), and any other owner account, when its whitelist entry sets no
+# quota; an upload beyond is refused with `quota-exceeded`. The size limit of
+# one image is the one of the desktop (20 MiB), not configured.
+admin_quota_bytes = 5000000000
+# The quota of any other owner account.
+owner_quota_bytes = 1000000000
+# The interval of the collection of unused images, and how long an image stays unused before it is
+# removed, in seconds.
+media_gc_seconds = 3600
+# How long an image stays unused before it is removed.
+media_grace_seconds = 86400
+# How long a deleted board stays in the trash before it is removed for good, in seconds (30 days);
+# checked at each collection of unused images.
+trash_seconds = 2592000
+# The longest title of a board, in characters.
+max_title_chars = 200
+# The largest .ttufx file an owner may import, in bytes (100 MiB); a larger body is answered 413.
+max_import_bytes = 104857600
+# The most entries an imported archive may list, and the most bytes it may unpack to (256 MiB);
+# beyond either, the import is answered 400 too-large-unpacked.
+max_import_entries = 10000
+# The most bytes an imported archive may unpack to.
+max_import_unpacked_bytes = 268435456
+# The most imports one owner account runs at once; one more is answered 429 import-running before
+# its body is read (at least 1).
+max_running_imports_per_owner = 1
+
+# The presence of the participants (change presence). The interval of the pointer positions, in
+# milliseconds: a page sends at most one position per interval and the server relays at most one per
+# participant and interval, dropping the others silently. 1000 / cursor_interval_ms must stay well
+# below max_messages_per_second (20 against 50 by default), so that pointers leave room for patches.
+cursor_interval_ms = 50
+# How long a selection holds its elements against the others when its holder sends nothing, in
+# seconds; the holder's deselect or leave releases them at once.
+selection_hold_seconds = 60
+
+# The versions of the online documents (change document-versions). A document written when its
+# newest version was taken more than version_interval_seconds ago (one day) first keeps the state it
+# replaces as a daily version; an owner may also keep the current state at once as a manual version
+# (POST /board/<name>/versions, change manual-version), which restarts that rhythm. A version is
+# removed version_retention_seconds after it was taken (seven days), at the collection of unused
+# images. A document keeps at most max_versions_per_document versions: beyond, the oldest
+# before-restore versions (made by a restore) go first, then the oldest of the daily and manual ones
+# together; a retention holding more rhythms than this count is cut by the count. An owner account
+# may make max_version_requests_per_minute requests to the version routes (list, create and restore
+# together) per minute; beyond, they are answered 429 rate-limited.
+version_interval_seconds = 86400
+# How long a version is kept, in seconds (seven days).
+version_retention_seconds = 604800
+# The most versions one document keeps.
+max_versions_per_document = 20
+# Requests to the version routes one owner account may make per minute.
+max_version_requests_per_minute = 30
+
+# The privacy page (change `account-deletion-privacy`): the contact of the data controller, shown
+# as written, and the country of the server as an ISO 3166-1 alpha-2 code (two letters). Both are
+# optional; left out, the page says the server states none. The real contact lives only in the
+# configuration file of the deployment, never in the repository.
+# privacy_contact = "privacy@example.org"
+# privacy_country = "CA"
+# How long the host keeps the server's log lines, in days, as the operator states it for the
+# privacy page (change `privacy-reauth-retention`). The server writes its JSON lines to stdout and
+# keeps none; the rotation is the host's. Left out, the page says the host decides. Not 0.
+# log_retention_days = 14
+
+# The sign-in of the owners (change owner-auth). The address of the server as the browsers reach
+# it: the redirect addresses given to the providers are <public_url>/auth/<provider>/callback, and
+# the sign out, the display name and the owner joins must come from its origin. Required with a
+# provider.
+public_url = "https://timetounfix.example.org"
+# The lifetime of an owner's session, in seconds (30 days; it does not slide).
+session_seconds = 2592000
+# How recent the sign-in at the provider must be to delete an account, in seconds (change
+# `privacy-reauth-retention`); an older one is confirmed again at the provider first. Not 0.
+reauth_seconds = 300
+# Sign-ins in progress held at once; beyond, a new sign-in is answered 503.
+max_pending_sign_ins = 1000
+# Trust the join address for the owner role, as before owner sign-in: for local development and
+# tests only. Never on a deployed server (refused anyway unless `listen` is a loopback address).
+trust_address_roles = false
+
+# The OpenID Connect providers (Google, Microsoft), registered by the operator. The secrets live in
+# this file of the data volume only, never in the repository. The issuer must use https.
+# Redirect addresses to register: <public_url>/auth/google/callback and
+# <public_url>/auth/microsoft/callback (README, "Deploying the online server").
+# Google: a web OAuth client of the Google Cloud console.
+[providers.google]
+issuer = "https://accounts.google.com"
+client_id = "<client id of the Google client>"
+client_secret = "<client secret of the Google client>"
+
+# Microsoft: an app registration of Microsoft Entra ID, any account type (common).
+[providers.microsoft]
+issuer = "https://login.microsoftonline.com/common/v2.0"
+client_id = "<client id of the Microsoft client>"
+client_secret = "<client secret of the Microsoft client>"
+
+# The whitelist: the addresses allowed to become owners, compared without case and spaces. One
+# entry may be the admin's (`admin = true`). An entry without `quota_bytes` takes the admin quota
+# (admin entry) or the owner quota. Nobody else can create an account.
+# Replace by the admin's real address in the copy of the volume.
+[[owners]]
+email = "admin@example.org"
+admin = true
+# quota_bytes = 5000000000

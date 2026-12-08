@@ -39,9 +39,9 @@ Test levels and commands (nothing needs Docker, GHCR or a server):
 
 ## 6. The example configuration
 
-- [ ] 6.1 Write the failing Rust test `the_example_configuration_documents_every_guard_the_server_accepts_the_example_configuration` in `crates/board-server/tests/deploy.rs`. Run the Rust file; expected failure: the `listen` assertion (`127.0.0.1:7171`, the default of the comment-only stub, against `0.0.0.0:7171`).
-- [ ] 6.2 Write the failing test `The example configuration documents every guard › Every field of the configuration is documented` in the Vitest file (the `pub <field>:` lines of `struct Config` in `crates/board-server/src/config.rs`, each found in `deploy/board-server.toml` as `<field> =` or `# <field> =`, the line before it a comment; `owners` and `providers` found as their tables `[[owners]]` and `[providers.google]`, `[providers.microsoft]`). Run it; expected failure: the message naming the first missing field, `listen`.
-- [ ] 6.3 Implement `deploy/board-server.toml` (design D6); 6.1 and 6.2 green.
+- [x] 6.1 Write the failing Rust test `the_example_configuration_documents_every_guard_the_server_accepts_the_example_configuration` in `crates/board-server/tests/deploy.rs`. Run the Rust file; expected failure: the `listen` assertion (`127.0.0.1:7171`, the default of the comment-only stub, against `0.0.0.0:7171`).
+- [x] 6.2 Write the failing test `The example configuration documents every guard › Every field of the configuration is documented` in the Vitest file (the `pub <field>:` lines of `struct Config` in `crates/board-server/src/config.rs`, each found in `deploy/board-server.toml` as `<field> =` or `# <field> =`, the line before it a comment; `owners` and `providers` found as their tables `[[owners]]` and `[providers.google]`, `[providers.microsoft]`). Run it; expected failure: the message naming the first missing field, `listen`.
+- [x] 6.3 Implement `deploy/board-server.toml` (design D6); 6.1 and 6.2 green.
 
 ## 7. No personal data, the README
 
