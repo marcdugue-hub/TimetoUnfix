@@ -799,3 +799,17 @@ async fn an_owner_creates_a_version_by_hand_a_co_owner_keeps_the_unwritten_state
     let patches = frames_of(&mut socket, "patch").await;
     assert!(patches.is_empty(), "A receives no patch: {patches:?}");
 }
+
+/// The version routes are rate-limited per owner › Creating a version beyond the rate is refused
+#[tokio::test]
+async fn the_version_routes_are_rate_limited_per_owner_creating_a_version_beyond_the_rate_is_refused()
+ {
+    let (_fake, config, a) = signed_in_with(&[A], "max_version_requests_per_minute = 3").await;
+    let (_socket, _) = a.join("a").await;
+    for _ in 0..3 {
+        assert_eq!(versions(&a, "a").await.status, 200);
+    }
+    assert_refused(&create(&a, "a").await, 429, "rate-limited");
+    let stored = rows(&config, "a");
+    assert!(stored.is_empty(), "{stored:?}");
+}
