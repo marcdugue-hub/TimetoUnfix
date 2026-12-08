@@ -1,4 +1,4 @@
-import { type Browser, expect, type Page, test } from '@playwright/test'
+import { type Browser, chromium, expect, type Page, test } from '@playwright/test'
 import {
 	boardPage,
 	type Fake,
@@ -9,7 +9,19 @@ import {
 	startSignedIn,
 	welcomeRoles,
 } from './helpers/auth'
-import { readShape, selectedIds } from './helpers/editor'
+import { pasteText } from './helpers/clipboard'
+import {
+	brokenWords,
+	centerOf,
+	openEditor,
+	readShape,
+	readShapes,
+	screenBox,
+	seed,
+	selectedIds,
+	toScreen,
+} from './helpers/editor'
+import { postIt } from './helpers/fixtures'
 import { click, dragShapeBy, make, pressEscape, redo, undo } from './helpers/gestures'
 import { installLink, type Link } from './helpers/link'
 import { joinAs, linkAddress, makeLink } from './helpers/links'
@@ -110,6 +122,71 @@ async function deselect(page: Page): Promise<void> {
 	await expect.poll(() => selectedIds(page)).toEqual([])
 }
 
+/** What a page drew for the text of a Post-it: font size, lines, and whether all fit inside. */
+interface FitReadout {
+	size: number
+	lines: number
+	inside: boolean
+	broken: string[]
+}
+
+/**
+ * The fit of the text of the shape `id` as `page` drew it: the fitted font size, the number of
+ * rendered lines (the line boxes of its text merged by their top), whether every line box lies
+ * inside the shape on the screen, and the words cut across two lines.
+ */
+async function fitOf(page: Page, id: string): Promise<FitReadout> {
+	const shape = await screenBox(page, id)
+	const drawn = await page.evaluate((shapeId) => {
+		const root = document.querySelector(`[data-testid="text-${shapeId}"]`)
+		if (!root) return null
+		const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+		const boxes: { left: number; top: number; right: number; bottom: number }[] = []
+		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+			if (!(node.textContent ?? '').trim()) continue
+			const range = document.createRange()
+			range.selectNodeContents(node)
+			for (const r of range.getClientRects()) {
+				if (r.width > 0) boxes.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom })
+			}
+		}
+		return { size: Number(root.getAttribute('data-fontsize')), boxes }
+	}, id)
+	if (!drawn) throw new Error(`no text is drawn for ${id}`)
+	const tops: number[] = []
+	for (const b of drawn.boxes) if (!tops.some((t) => Math.abs(t - b.top) <= 2)) tops.push(b.top)
+	const inside = drawn.boxes.every(
+		(b) =>
+			b.left >= shape.x - 0.5 &&
+			b.top >= shape.y - 0.5 &&
+			b.right <= shape.x + shape.w + 0.5 &&
+			b.bottom <= shape.y + shape.h + 0.5,
+	)
+	return {
+		size: drawn.size,
+		lines: tops.length,
+		inside,
+		broken: await brokenWords(page, `[data-testid="text-${id}"]`),
+	}
+}
+
+/** The fit of `id` once the fonts are loaded and two reads agree (no fixed sleep). */
+async function settledFit(page: Page, id: string): Promise<FitReadout> {
+	await page.evaluate(() => document.fonts.ready.then(() => undefined))
+	let last = JSON.stringify(await fitOf(page, id))
+	for (let i = 0; i < 50; i++) {
+		await page.waitForTimeout(100)
+		const next = JSON.stringify(await fitOf(page, id))
+		if (next === last) return JSON.parse(next) as FitReadout
+		last = next
+	}
+	throw new Error(`the fit of ${id} never settled`)
+}
+
+/** A text of twenty words, for a Post-it of the default size. */
+const TWENTY_WORDS =
+	'Our customers reach the team through one shared backlog, and every crew picks the next valuable item together each week'
+
 async function closeAll(pages: Page[]): Promise<void> {
 	for (const page of pages) await page.context().close()
 }
@@ -160,6 +237,63 @@ test.describe('The online board works the same in Firefox and Safari', () => {
 		await redo(bob)
 		await expect.poll(() => placeOf(bob, id)).toEqual({ ...before, x: before.x + 200 })
 		await expect.poll(() => placeOf(ada, id)).toEqual({ ...before, x: before.x + 200 })
+		await closeAll([ada, bob])
+	})
+
+	test('A guest edits the text of a Post-it in every browser', async ({ browser }) => {
+		const { ada, bob, id } = await adaAndBob(browser, 'cross edit', { postIt: true })
+		if (!id) throw new Error('no Post-it')
+		const at = await toScreen(bob, await centerOf(bob, id))
+		await bob.mouse.dblclick(at.x, at.y)
+		await bob.keyboard.type('Customer journey')
+		await click(bob, { x: 100, y: 700 })
+		await expect.poll(async () => (await readShape(bob, id)).text).toBe('Customer journey')
+		await expect.poll(async () => (await readShape(ada, id)).text).toBe('Customer journey')
+		await closeAll([ada, bob])
+	})
+
+	test('The text of a Post-it fits and wraps as in Chromium', async ({ browser }, info) => {
+		const baseURL = info.project.use.baseURL
+		const reference = await chromium.launch()
+		try {
+			for (const font of [undefined, 'inter']) {
+				const shape = {
+					...postIt('P', 200, 200, 200, 200, TWENTY_WORDS),
+					...(font ? { font } : {}),
+				}
+				const fits: FitReadout[] = []
+				for (const b of [browser, reference]) {
+					const page = await (await b.newContext({ baseURL, locale: 'en-US' })).newPage()
+					await openEditor(page)
+					await seed(page, { shapes: [shape] })
+					fits.push(await settledFit(page, 'P'))
+					await page.context().close()
+				}
+				const [tested, chromed] = fits as [FitReadout, FitReadout]
+				expect(Math.abs(tested.size - chromed.size)).toBeLessThanOrEqual(chromed.size * 0.1)
+				if (tested.size === chromed.size) expect(tested.lines).toBe(chromed.lines)
+				else expect(Math.abs(tested.lines - chromed.lines)).toBeLessThanOrEqual(1)
+				expect(tested.inside).toBe(true)
+				expect(tested.broken).toEqual([])
+			}
+		} finally {
+			await reference.close()
+		}
+	})
+
+	test('A guest pastes a text in every browser', async ({ browser }) => {
+		const { ada, bob } = await adaAndBob(browser, 'cross paste')
+		const board = await bob.getByTestId('board').boundingBox()
+		if (!board) throw new Error('the board is not drawn')
+		await bob.mouse.move(board.x + 500, board.y + 300)
+		await pasteText(bob, 'Team of teams')
+		await expect.poll(async () => (await readShapes(bob)).length).toBe(1)
+		const [pasted] = await readShapes(bob)
+		expect(pasted).toMatchObject({ kind: 'text', text: 'Team of teams' })
+		const id = pasted?.id as string
+		await expect.poll(() => idsOf(ada)).toEqual([id])
+		expect(await readShape(ada, id)).toMatchObject({ kind: 'text', text: 'Team of teams' })
+		expect(await placeOf(ada, id)).toEqual(await placeOf(bob, id))
 		await closeAll([ada, bob])
 	})
 })
