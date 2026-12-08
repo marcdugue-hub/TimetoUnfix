@@ -912,3 +912,42 @@ async fn an_owner_re_authenticates_at_its_provider_a_re_authentication_callback_
     assert_eq!(deletion(&a).await, reauth_required());
     assert_eq!(deletion(&b).await, reauth_required());
 }
+
+/// An owner re-authenticates at its provider › A re-authentication without `auth_time` counts from
+/// its start
+#[tokio::test]
+async fn an_owner_re_authenticates_at_its_provider_a_re_authentication_without_auth_time_counts_from_its_start()
+ {
+    let (fake, config, addr) = server(&[A, B], "reauth_seconds = 2").await;
+    let a = owner_of(addr, &fake, &config, "google", &aged(A, None)).await;
+    let b = owner_of(addr, &fake, &config, "microsoft", &aged(B, None)).await;
+    let back = reauthenticate(&a, &fake, "google", "/documents", &aged(A, None)).await;
+    assert_eq!(back.location, "/documents");
+    let back = reauthenticate(&b, &fake, "microsoft", "/documents", &aged(B, None)).await;
+    assert_eq!(back.location, "/documents");
+    assert_eq!(deletion(&a).await.0, 204);
+    assert_eq!(deletion(&b).await.0, 204);
+}
+
+/// An owner re-authenticates at its provider › A replayed re-authentication callback is refused
+#[tokio::test]
+async fn an_owner_re_authenticates_at_its_provider_a_replayed_re_authentication_callback_is_refused()
+ {
+    let (fake, config, addr) = server(&[A], "reauth_seconds = 2").await;
+    let a = owner_of(addr, &fake, &config, "google", &aged(A, None)).await;
+    let (status, authorize, signin) =
+        common::auth::start_reauth(addr, "google", "/documents", &a.cookie).await;
+    assert_eq!(status, 303, "{authorize}");
+    let back_to = common::auth::confirm(&fake, &authorize, &aged(A, Some(0))).await;
+    let cookies = format!("{signin}; {}", a.cookie);
+    let first = common::auth::callback(addr, &back_to, &cookies).await;
+    assert_eq!(first.location, "/documents");
+    wait_ms(3000).await;
+    let again = common::auth::callback(addr, &back_to, &cookies).await;
+    assert!(
+        again.location.ends_with("sign-in=refused"),
+        "{}",
+        again.location
+    );
+    assert_eq!(deletion(&a).await, reauth_required());
+}
