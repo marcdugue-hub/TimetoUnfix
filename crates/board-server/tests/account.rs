@@ -582,3 +582,130 @@ async fn an_owner_deletes_its_account_the_logs_of_a_deletion_hold_no_address_nor
         assert!(!names_id(&value, id), "A's id {id} in {line}");
     }
 }
+
+// Change `privacy-reauth-retention`: a deletion needs a recent sign-in at the provider (design
+// D2, D3), and the re-authentication that makes a session fresh (design D4, D11).
+
+use board_oidc_fake::Identity;
+use common::auth::{SignedOwner, delete_account as delete_as, sign_in_identity};
+
+/// A signed-in `identity` of `provider` as an `Owner` of the server at `addr` of `config`.
+async fn owner_of(
+    addr: std::net::SocketAddr,
+    fake: &FakeProvider,
+    config: &Config,
+    provider: &str,
+    identity: &Identity,
+) -> Owner {
+    let SignedOwner { cookie, csrf } = sign_in_identity(addr, fake, provider, identity).await;
+    Owner {
+        addr,
+        cookie,
+        csrf,
+        origin: common::auth::origin(config),
+    }
+}
+
+/// `identity` of `email` with an `auth_time` `age` seconds old (`None`: no claim).
+fn aged(email: &str, age: Option<i64>) -> Identity {
+    Identity {
+        auth_age: age,
+        ..Identity::of(email)
+    }
+}
+
+/// The status and code of `owner`'s deletion with its cookie, its token and the server's origin.
+async fn deletion(owner: &Owner) -> (u16, Value) {
+    delete_as(
+        owner.addr,
+        &owner.cookie,
+        &owner.csrf,
+        Some(&owner.origin),
+        "/auth/account",
+        &[],
+        "",
+    )
+    .await
+}
+
+fn reauth_required() -> (u16, Value) {
+    (403, Value::from("reauth-required"))
+}
+
+/// Deleting an account needs a recent sign-in at the provider › A deletion long after the sign-in
+/// asks for a fresh one
+#[tokio::test]
+async fn deleting_an_account_needs_a_recent_sign_in_at_the_provider_a_deletion_long_after_the_sign_in_asks_for_a_fresh_one()
+ {
+    let fake = board_oidc_fake::start().await.expect("the fake provider");
+    let text = signed_in_text(&fake, &[A], "reauth_seconds = 1\nsnapshot_seconds = 1");
+    let config = Config::parse(&text).expect("a configuration");
+    let server = common::process::Process::start(&text);
+    let addr = server.addr;
+    let a = owner_of(addr, &fake, &config, "google", &aged(A, Some(0))).await;
+    let (_socket, welcome) = a.join("a").await;
+    assert_eq!(welcome["role"], "owner", "{welcome}");
+    wait_ms(2000).await;
+    assert_eq!(deletion(&a).await, reauth_required());
+    let (_again, welcome) = a.join("a").await;
+    assert_eq!(welcome["role"], "owner", "{welcome}");
+    assert_eq!(rows(&config, "documents", "name", "a"), 1);
+    assert_eq!(server.wait_events("account-delete-reauth").await.len(), 1);
+    assert!(server.events("account-deleted").is_empty());
+}
+
+/// Deleting an account needs a recent sign-in at the provider › A sign-in without `auth_time` is
+/// not fresh
+#[tokio::test]
+async fn deleting_an_account_needs_a_recent_sign_in_at_the_provider_a_sign_in_without_auth_time_is_not_fresh()
+ {
+    let (fake, config, addr) = server(&[A], "snapshot_seconds = 1").await;
+    let a = owner_of(addr, &fake, &config, "google", &aged(A, None)).await;
+    let (_socket, welcome) = a.join("a").await;
+    assert_eq!(welcome["role"], "owner", "{welcome}");
+    assert_eq!(deletion(&a).await, reauth_required());
+    wait_ms(1500).await;
+    assert_eq!(rows(&config, "documents", "name", "a"), 1);
+}
+
+/// Deleting an account needs a recent sign-in at the provider › A sign-in whose `auth_time` is old
+/// is not fresh
+#[tokio::test]
+async fn deleting_an_account_needs_a_recent_sign_in_at_the_provider_a_sign_in_whose_auth_time_is_old_is_not_fresh()
+ {
+    let (fake, config, addr) = server(&[A], "").await;
+    let a = owner_of(addr, &fake, &config, "google", &aged(A, Some(3600))).await;
+    assert_eq!(deletion(&a).await, reauth_required());
+}
+
+/// Deleting an account needs a recent sign-in at the provider › A request cannot claim freshness
+#[tokio::test]
+async fn deleting_an_account_needs_a_recent_sign_in_at_the_provider_a_request_cannot_claim_freshness()
+ {
+    let (fake, config, addr) = server(&[A], "").await;
+    let a = owner_of(addr, &fake, &config, "google", &aged(A, Some(3600))).await;
+    let answer = delete_as(
+        addr,
+        &a.cookie,
+        &a.csrf,
+        Some(&a.origin),
+        "/auth/account?reauth=1",
+        &[("X-Reauth", "1"), ("Content-Type", "application/json")],
+        r#"{"fresh": true}"#,
+    )
+    .await;
+    assert_eq!(answer, reauth_required());
+    assert_eq!(count(&config, "SELECT COUNT(*) FROM owners"), 1);
+}
+
+/// Deleting an account needs a recent sign-in at the provider › A fresh session elsewhere does not
+/// make a session fresh
+#[tokio::test]
+async fn deleting_an_account_needs_a_recent_sign_in_at_the_provider_a_fresh_session_elsewhere_does_not_make_a_session_fresh()
+ {
+    let (fake, config, addr) = server(&[A], "").await;
+    let first = owner_of(addr, &fake, &config, "google", &aged(A, Some(3600))).await;
+    let second = owner_of(addr, &fake, &config, "google", &aged(A, Some(0))).await;
+    assert_eq!(deletion(&first).await, reauth_required());
+    assert_eq!(deletion(&second).await.0, 204);
+}
