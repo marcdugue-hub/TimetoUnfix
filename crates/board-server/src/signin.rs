@@ -402,6 +402,12 @@ async fn signed_in(
     let claims = token
         .claims(&verifier, &pending.nonce)
         .map_err(|_| Outcome::Refused("token"))?;
+    // The time of the credential entry at the provider, read after the crate's checks; a time
+    // more than a minute ahead is refused (change `privacy-reauth-retention`, design D2).
+    let auth_time = claims.auth_time().map(|t| t.timestamp());
+    if auth_time.is_some_and(|t| t > now_seconds() + 60) {
+        return Err(Outcome::Refused("auth-time"));
+    }
     if kind == Kind::Microsoft {
         // The issuer must be the template with the tenant of the token (design D1).
         let tenant = claims
