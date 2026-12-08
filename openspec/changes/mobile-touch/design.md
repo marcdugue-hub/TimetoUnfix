@@ -107,6 +107,18 @@ During apply, `docs/decisions/0125-mobile-touch.md` (next free number when apply
 - Lifting one of two fingers ends the gesture instead of switching to a pan (D3).
 - The WebKit iPhone and iPad runs are delivered by `cross-browser-smoke` (D11).
 
+## Choices made during apply (part A, sections 1 to 8)
+
+- The shells of section 1 are not separate commits: the TDD check needs every `test` commit to touch a test file and carry a `Red:` line, so each stub travels in the first test commit that needs it, with its `Stub:` line (the Rust inputs and query with the first `touch.rs` tests, `deviceClass` with `device.test.ts`, the tracker with `gestures.test.ts`). The views, the hook and the gateway methods that no test imports got no stub: they were written in the Green commit whose e2e test needed them. `Board::touches_background` of `board-wasm` came with 6.2, its first user.
+- `Editor::touches_background(x, y)` takes the screen point as two numbers (as `to_screen` does), so the public surface needs no `Pt`. The hit tests are shared, not copied: each handle press (`text box`, `rotation`, `resize`, `connector end`, `connection`) is split into a finder without state changes (`*_handle_at`) that the press and the query both call.
+- `CancelPress` on a press still under the drag threshold (no gesture for Escape to cancel) gives back the selection of before the press and ignores the rest of the press; it has its own core test. A second finger often lands before the first moved 4 pixels.
+- The `Undo` and `Redo` inputs follow the key in every respect: they wait for the end of a gesture, belong to an open text (as Cmd/Ctrl+Z does), and run on a copy while another participant holds an element. Their core tests use a drag, since a placed Post-it opens for editing.
+- The tracker takes its context as three functions (`deviceClass`, `touchesBackground`, `camera`) and returns one action per event; a background tap is the action `click`, which the gateway sends as a press and a release at the finger's point. The release of a forwarded finger is always forwarded, even after a pinch, so that the core leaves its canceled state.
+- On a phone, the participants, the follow status and the account menu that the main toolbar carries are shown in a narrow top bar of their own (`phone-bar`) with the notice.
+- The Undo and Redo pictograms are Lucide `undo-2` and `redo-2` (`assets/pictos/ui-undo.svg`, `ui-redo.svg`); the Post-it button shows the Post-it tile (`note`), Edit text the pencil (`ui-pencil`).
+- "A swipe of a guest shows no pointer": the guest joins by its address (`joinBoard` with a `device` option) and has no name, so the test checks that the owner's page shows no pointer at all, while the finger is still down (a lifted finger also leaves the board, which already takes a pointer away).
+- Playwright runs of this apply use `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 TTUFX_SERVED_PORT=7183` (the ports the coordinator gave this run).
+
 ## Risks / Trade-offs
 
 - [The on-screen keyboard and real finger jitter cannot be emulated] → the focus is asserted, D9 keeps the focus in the gesture, and the WebKit smoke on the iPad descriptor checks the same flows; the owner checks on a real device before the workshop.
