@@ -10,6 +10,16 @@ import {
 } from './helpers/auth'
 import { make, pressEscape } from './helpers/gestures'
 import { joinAs, linkAddress, makeLink } from './helpers/links'
+import {
+	createPage,
+	openPageList,
+	pageAt,
+	pageControl,
+	pageNames,
+	pageRow,
+	renamePage,
+	switchPage,
+} from './helpers/pages'
 import { idsOf, uniqueBoard } from './helpers/participants'
 import { PHONE } from './helpers/touch'
 
@@ -84,6 +94,29 @@ test.describe('A participant follows an online board from a phone', () => {
 		await expect(bob.locator('[data-testid="presence-cursor"][aria-label="Ada"]')).toHaveCount(1, {
 			timeout: 2_000,
 		})
+		await ada.context().close()
+		await bob.context().close()
+	})
+
+	test("A phone follows the facilitator's page", async ({ browser }) => {
+		const board = uniqueBoard('phone follows page')
+		const ada = await adaOn(browser, board)
+		await renamePage(ada, await pageAt(ada, 0), 'Today')
+		await createPage(ada, 'Target')
+		await expect.poll(() => pageNames(ada)).toEqual(['Today', 'Target'])
+		const today = await pageAt(ada, 0)
+		await switchPage(ada, today)
+		const token = await makeLink(ada, board, 'guest')
+		const bob = await bobOnPhone(browser, board, token)
+		await expect(pageControl(bob)).toContainText('Today')
+		await ada.getByRole('button', { name: 'Lead the workshop' }).click()
+		await expect(bob.getByRole('status').filter({ hasText: /^Following / })).toHaveText(
+			'Following Ada',
+		)
+		await openPageList(ada)
+		await pageRow(ada, 'Target').click()
+		await expect(pageControl(ada)).toContainText('Target')
+		await expect(pageControl(bob)).toContainText('Target', { timeout: 1_000 })
 		await ada.context().close()
 		await bob.context().close()
 	})
