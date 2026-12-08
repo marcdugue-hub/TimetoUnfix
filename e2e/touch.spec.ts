@@ -47,7 +47,9 @@ const zoomControls = (page: Page) => page.getByTestId('zoom-controls')
 const ONE_NOTE = { shapes: [postIt('P', 200, 200)] }
 
 test.describe('The page knows whether it runs on a phone, a tablet or a desktop', () => {
-	test('A phone shows the view-only notice and no editing toolbar', async ({ browser }) => {
+	test('A phone shows the view-only notice and no editing toolbar', { tag: '@tap-only' }, async ({
+		browser,
+	}) => {
 		const page = await phonePage(browser)
 		await expect(notice(page)).toBeVisible()
 		await expect(mainToolbar(page)).toHaveCount(0)
@@ -57,7 +59,9 @@ test.describe('The page knows whether it runs on a phone, a tablet or a desktop'
 		await page.context().close()
 	})
 
-	test('A tablet shows the touch toolbar instead of the shape palette', async ({ browser }) => {
+	test('A tablet shows the touch toolbar instead of the shape palette', {
+		tag: '@tap-only',
+	}, async ({ browser }) => {
 		const page = await tabletPage(browser)
 		await seed(page, ONE_NOTE)
 		await tap(page, await toScreen(page, await centerOf(page, 'P')))
@@ -72,7 +76,7 @@ test.describe('The page knows whether it runs on a phone, a tablet or a desktop'
 		await page.context().close()
 	})
 
-	test('A desktop keeps its toolbars', async ({ page }) => {
+	test('A desktop keeps its toolbars', { tag: '@tap-only' }, async ({ page }) => {
 		await openEditor(page)
 		await expect(mainToolbar(page)).toBeVisible()
 		await expect(palette(page)).toBeVisible()
@@ -119,7 +123,9 @@ test.describe('One finger on the background pans the board', () => {
 		await page.context().close()
 	})
 
-	test('A tap on the background clears the selection', async ({ browser }) => {
+	test('A tap on the background clears the selection', { tag: '@tap-only' }, async ({
+		browser,
+	}) => {
 		const page = await tabletWithSelectedNote(browser)
 		await tap(page, await toScreen(page, { x: 600, y: 600 }))
 		expect(await selectedIds(page)).toEqual([])
@@ -249,7 +255,7 @@ async function ownerAndPhone(
 const anyLock = (page: Page) => page.getByRole('img', { name: /^Selected by/ })
 
 test.describe('A phone is view only', () => {
-	test('A tap on a phone selects nothing', async ({ browser }) => {
+	test('A tap on a phone selects nothing', { tag: '@tap-only' }, async ({ browser }) => {
 		const { ada, bob, id } = await ownerAndPhone(browser, 'tap on a phone')
 		await tap(bob, await toScreen(bob, await centerOf(bob, id)))
 		await bob.waitForTimeout(1_000)
@@ -275,7 +281,7 @@ test.describe('A phone is view only', () => {
 		await leave([ada, bob])
 	})
 
-	test('A double tap on a phone opens no text', async ({ browser }) => {
+	test('A double tap on a phone opens no text', { tag: '@tap-only' }, async ({ browser }) => {
 		const page = await phonePage(browser)
 		await seed(page, ONE_NOTE)
 		await doubleTap(page, await toScreen(page, await centerOf(page, 'P')))
@@ -285,7 +291,9 @@ test.describe('A phone is view only', () => {
 		await page.context().close()
 	})
 
-	test('A phone stays view only after a reconnection', async ({ browser }) => {
+	test('A phone stays view only after a reconnection', { tag: '@tap-only' }, async ({
+		browser,
+	}) => {
 		const { ada, bob, id } = await ownerAndPhone(browser, 'phone reconnects', { link: true })
 		const link = linkOf(bob)
 		link.refuse(1_000)
@@ -311,7 +319,7 @@ test.describe('A phone is view only', () => {
 })
 
 test.describe('A finger edits on a tablet', () => {
-	test('A tap on a shape selects it on a tablet', async ({ browser }) => {
+	test('A tap on a shape selects it on a tablet', { tag: '@tap-only' }, async ({ browser }) => {
 		const page = await tabletPage(browser)
 		await seed(page, ONE_NOTE)
 		await tap(page, await toScreen(page, await centerOf(page, 'P')))
@@ -363,7 +371,7 @@ test.describe('A finger edits on a tablet', () => {
 		await page.context().close()
 	})
 
-	test('A double tap opens the text of a Post-it', async ({ browser }) => {
+	test('A double tap opens the text of a Post-it', { tag: '@tap-only' }, async ({ browser }) => {
 		const page = await tabletPage(browser)
 		await seed(page, { shapes: [postIt('P', 200, 200, 200, 200, 'A')] })
 		await doubleTap(page, await toScreen(page, await centerOf(page, 'P')))
@@ -376,7 +384,7 @@ test.describe('A finger edits on a tablet', () => {
 		await page.context().close()
 	})
 
-	test('Undo takes back a text typed on a tablet', async ({ browser }) => {
+	test('Undo takes back a text typed on a tablet', { tag: '@tap-only' }, async ({ browser }) => {
 		const page = await tabletPage(browser)
 		await seed(page, { shapes: [postIt('P', 200, 200, 200, 200, 'A')] })
 		await doubleTap(page, await toScreen(page, await centerOf(page, 'P')))
@@ -398,7 +406,9 @@ const postItButton = (page: Page) =>
 	touchTools(page).getByRole('button', { name: 'Post-it', exact: true })
 
 test.describe('A tablet has a minimal touch toolbar', () => {
-	test('The Post-it button creates a Post-it at the next tap', async ({ browser }) => {
+	test('The Post-it button creates a Post-it at the next tap', { tag: '@tap-only' }, async ({
+		browser,
+	}) => {
 		const page = await tabletPage(browser)
 		await seed(page, { shapes: [] })
 		await tap(page, await buttonCentre(postItButton(page)))
@@ -419,7 +429,9 @@ test.describe('A tablet has a minimal touch toolbar', () => {
 		await page.context().close()
 	})
 
-	test('Undo removes the created Post-it and Redo brings it back', async ({ browser }) => {
+	test('Undo removes the created Post-it and Redo brings it back', { tag: '@tap-only' }, async ({
+		browser,
+	}) => {
 		const page = await tabletPage(browser)
 		await seed(page, { shapes: [] })
 		await tap(page, await buttonCentre(postItButton(page)))
@@ -438,7 +450,9 @@ test.describe('A tablet has a minimal touch toolbar', () => {
 		await page.context().close()
 	})
 
-	test('Edit text opens the text of the selected shape', async ({ browser }) => {
+	test('Edit text opens the text of the selected shape', { tag: '@tap-only' }, async ({
+		browser,
+	}) => {
 		const page = await tabletPage(browser)
 		await seed(page, ONE_NOTE)
 		await tap(page, await toScreen(page, await centerOf(page, 'P')))
@@ -452,7 +466,7 @@ test.describe('A tablet has a minimal touch toolbar', () => {
 		await page.context().close()
 	})
 
-	test('Edit text is disabled with no selection', async ({ browser }) => {
+	test('Edit text is disabled with no selection', { tag: '@tap-only' }, async ({ browser }) => {
 		const page = await tabletPage(browser)
 		await seed(page, ONE_NOTE)
 		expect(await selectedIds(page)).toEqual([])
@@ -460,7 +474,9 @@ test.describe('A tablet has a minimal touch toolbar', () => {
 		await page.context().close()
 	})
 
-	test('Undo and Redo are disabled with nothing to take back', async ({ browser }) => {
+	test('Undo and Redo are disabled with nothing to take back', { tag: '@tap-only' }, async ({
+		browser,
+	}) => {
 		const page = await tabletPage(browser)
 		await expect(undoButton(page)).toBeDisabled()
 		await expect(redoButton(page)).toBeDisabled()
@@ -551,7 +567,7 @@ test.describe('The touch input is named in both languages', () => {
 			.getByRole('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
 
-	test('The touch toolbar is written in English', async ({ browser }) => {
+	test('The touch toolbar is written in English', { tag: '@tap-only' }, async ({ browser }) => {
 		const page = await tabletPage(browser, { locale: 'en-US' })
 		await expect(page.getByRole('toolbar', { name: 'Touch tools' })).toBeVisible()
 		expect(await buttonsOf(page, 'Touch tools')).toEqual(['Post-it', 'Edit text', 'Undo', 'Redo'])
@@ -560,7 +576,7 @@ test.describe('The touch input is named in both languages', () => {
 
 	// The window speaks the language its document records, English by default whatever the locale
 	// (spec `i18n`): the French pages hold a French document, as a French user's board does.
-	test('The touch toolbar is written in French', async ({ browser }) => {
+	test('The touch toolbar is written in French', { tag: '@tap-only' }, async ({ browser }) => {
 		const page = await tabletPage(browser, { locale: 'fr-FR' })
 		await seed(page, { shapes: [], language: 'fr' })
 		await expect(page.getByRole('toolbar', { name: 'Outils tactiles' })).toBeVisible()
@@ -573,7 +589,7 @@ test.describe('The touch input is named in both languages', () => {
 		await page.context().close()
 	})
 
-	test('The phone notice is written in French', async ({ browser }) => {
+	test('The phone notice is written in French', { tag: '@tap-only' }, async ({ browser }) => {
 		const page = await phonePage(browser, { locale: 'fr-FR' })
 		await seed(page, { shapes: [], language: 'fr' })
 		await expect(page.getByText('Lecture seule sur un téléphone')).toBeVisible()
