@@ -432,6 +432,16 @@ pub enum Input {
     /// What the Delete key does: deletes the selection. The Delete button of a toolbar sends it.
     #[serde(rename_all = "camelCase")]
     DeleteSelection { t: f64 },
+    /// A second finger landed during a press (spec `touch-input`, design D4): cancels the press in
+    /// progress as Escape cancels a gesture, and does nothing when no press is open.
+    #[serde(rename_all = "camelCase")]
+    CancelPress { t: f64 },
+    /// The Undo button of the touch toolbar: what Cmd/Ctrl+Z does.
+    #[serde(rename_all = "camelCase")]
+    Undo { t: f64 },
+    /// The Redo button of the touch toolbar: what Cmd/Ctrl+Shift+Z does.
+    #[serde(rename_all = "camelCase")]
+    Redo { t: f64 },
     /// The reset button of the text box (spec `text-box`, design D7): removes the `textBox` field
     /// of the only selected shape, one history entry; nothing without a box or for two shapes.
     #[serde(rename_all = "camelCase")]

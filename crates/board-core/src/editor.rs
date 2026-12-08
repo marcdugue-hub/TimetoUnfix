@@ -853,6 +853,7 @@ impl Editor {
             Input::ReduceToMarker { .. } => self.reduce_to_marker(),
             Input::EnlargeBase { .. } => self.enlarge_base(),
             Input::ResetTextBox { .. } => self.reset_text_box(),
+            Input::CancelPress { .. } | Input::Undo { .. } | Input::Redo { .. } => {}
             Input::SetShapeStyle {
                 change,
                 preview,
@@ -1260,6 +1261,12 @@ impl Editor {
             };
             hit.then(|| s.id.clone())
         })
+    }
+
+    /// Whether a touch press at this screen point would start a rectangle on the background
+    /// (spec `touch-input`, design D4).
+    pub fn touches_background(&self, _x: f64, _y: f64) -> bool {
+        false
     }
 
     // ------------------------------------------------------------------ pointer
