@@ -45,9 +45,9 @@ Test levels: server → `cargo test -p board-server --test versions` and `--test
 
 ## 6. Stop point of Part A
 
-- [ ] 6.1 Run `cargo test -p board-core --test layering`, `npm run lint:rust`, `npm run test:core`, `npm run lint`, `npm run typecheck` and `npm run test:unit`; all green (no new crate, no new dependency, design D9).
-- [ ] 6.2 Check that every server scenario of the `document-versions` delta has its test and that `create` answers 501 nowhere.
-- [ ] 6.3 Stop point (no code): tick sections 0 to 6 (`docs:` commit). An apply that ends its window here leaves a coherent, tested server; Part B starts in the next window.
+- [x] 6.1 Run `cargo test -p board-core --test layering`, `npm run lint:rust`, `npm run test:core`, `npm run lint`, `npm run typecheck` and `npm run test:unit`; all green (no new crate, no new dependency, design D9).
+- [x] 6.2 Check that every server scenario of the `document-versions` delta has its test and that `create` answers 501 nowhere.
+- [x] 6.3 Stop point (no code): tick sections 0 to 6 (`docs:` commit). An apply that ends its window here leaves a coherent, tested server; Part B starts in the next window.
 
 # Part B: the page
 
