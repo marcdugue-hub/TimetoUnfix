@@ -5,6 +5,7 @@ import {
 	keepLoopbackCookies,
 	type SignedInServer,
 	signIn,
+	signInWith,
 	startFake,
 	startSignedIn,
 	welcomeRoles,
@@ -378,5 +379,39 @@ test.describe('The online board works the same in Firefox and Safari', () => {
 		await expect.poll(() => idsOf(bob)).toEqual([id, created])
 		expect(await placeOf(bob, created)).toEqual(await placeOf(ada, created))
 		await closeAll([ada, bob])
+	})
+})
+
+/**
+ * A fresh context of the project's browser that opens `address`: the page, and the number of
+ * connections it opened to a board so far (change `firefox-smoke-signin`, design D2).
+ */
+async function freshOn(
+	browser: Browser,
+	address: string,
+): Promise<{ page: Page; boards: () => number }> {
+	const context = await browser.newContext({ locale: 'en-US' })
+	const page = await context.newPage()
+	let opened = 0
+	page.on('websocket', (socket) => {
+		if (socket.url().includes('/board/')) opened += 1
+	})
+	await page.goto(address)
+	return { page, boards: () => opened }
+}
+
+/** How many fresh pages each refusal scenario draws (design D2). */
+const DRAWS = 20
+
+test.describe('A refusal of the server reaches the page at its first connection', () => {
+	test('An owner without a session sees the sign-in screen at once in every browser', async ({
+		browser,
+	}) => {
+		for (let i = 0; i < DRAWS; i += 1) {
+			const { page, boards } = await freshOn(browser, boardPage(server, uniqueBoard('refused')))
+			await expect(signInWith(page, 'Google')).toBeVisible()
+			expect(boards(), `page ${i + 1} of ${DRAWS}`).toBe(1)
+			await page.context().close()
+		}
 	})
 })
