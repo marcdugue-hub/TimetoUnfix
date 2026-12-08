@@ -9,7 +9,7 @@ import {
 	selectedIds,
 	toScreen,
 } from './helpers'
-import { phonePage, pinch, swipe, tabletPage, tap } from './helpers/touch'
+import { phonePage, pinch, secondFinger, swipe, tabletPage, tap } from './helpers/touch'
 
 /**
  * The touch input of the board page (change `mobile-touch`, spec `touch-input`): phone and tablet
@@ -147,6 +147,19 @@ test.describe('Two fingers zoom and pan the board', () => {
 		expect(zooms[0]).toBeCloseTo(0.5, 3)
 		expect(zooms[1]).toBeCloseTo(5, 3)
 		expect(zooms.slice(2)).toEqual([8, 8, 8])
+		await page.context().close()
+	})
+
+	test('A second finger cancels the drag of a shape', async ({ browser }) => {
+		const page = await tabletPage(browser)
+		await seed(page, ONE_NOTE)
+		const from = await toScreen(page, await centerOf(page, 'P'))
+		const to = { x: from.x + 100, y: from.y }
+		await swipe(page, from, to, { lift: false })
+		await secondFinger(page, to, { x: to.x + 150, y: to.y + 150 })
+		const p = await readShape(page, 'P')
+		expect({ x: p.x, y: p.y }).toEqual({ x: 200, y: 200 })
+		await expect(undoButton(page)).toBeDisabled()
 		await page.context().close()
 	})
 })
