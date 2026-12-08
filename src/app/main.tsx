@@ -14,7 +14,7 @@ import * as boards from './collab/documents'
 import { newLink, readLinks, setLink } from './collab/links'
 import { addOwner, readOwners, removeOwner } from './collab/owners'
 import { isPrivacyAddress, readPrivacyFacts } from './collab/privacy'
-import { readVersions, restoreVersion } from './collab/versions'
+import { createVersion, readVersions, restoreVersion } from './collab/versions'
 import { DocumentsPage } from './documents/DocumentsPage'
 
 const root = document.getElementById('root')
@@ -75,6 +75,7 @@ createRoot(root).render(
 				versions={(csrf, board) => ({
 					read: () => readVersions(fetcher, csrf, board),
 					restore: (id) => restoreVersion(fetcher, csrf, board, id),
+					create: () => createVersion(fetcher, csrf, board),
 				})}
 				open={(address) => window.location.assign(address)}
 				checkFile={checkFile}

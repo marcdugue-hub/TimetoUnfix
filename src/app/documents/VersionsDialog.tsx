@@ -8,6 +8,8 @@ export interface VersionsCalls {
 	read: () => Promise<{ versions: VersionEntry[] } | Refused>
 	/** Restores version `id`: `null` once done, or the code of the refusal. */
 	restore: (id: number) => Promise<string | null>
+	/** Creates a version of the board's current state: `null` once done, or the refusal code. */
+	create: () => Promise<string | null>
 }
 
 interface Props extends VersionsCalls {
@@ -22,7 +24,7 @@ interface Props extends VersionsCalls {
  * the versions of the board, newest first. A native `<dialog>` opened with `showModal()`; its
  * calls are props, so that it makes no network call.
  */
-export function VersionsDialog({ title, t, read, restore, onClose }: Props) {
+export function VersionsDialog({ title, t, read, restore, create, onClose }: Props) {
 	const dialog = useRef<HTMLDialogElement>(null)
 	const [versions, setVersions] = useState<VersionEntry[] | null>(null)
 	const [message, setMessage] = useState<Key | null>(null)
@@ -76,6 +78,17 @@ export function VersionsDialog({ title, t, read, restore, onClose }: Props) {
 		await load()
 	}
 
+	/** Create a version, without confirmation: nothing is lost (change `manual-version`, D6). */
+	const createVersion = async () => {
+		const refused = await create()
+		if (refused !== null) {
+			setMessage('versions.createFailed')
+			return
+		}
+		setMessage('versions.created')
+		await load()
+	}
+
 	// The date and time of each version, in the browser's language (design D9).
 	const when = new Intl.DateTimeFormat(navigator.language, {
 		dateStyle: 'medium',
@@ -101,6 +114,11 @@ export function VersionsDialog({ title, t, read, restore, onClose }: Props) {
 			</header>
 			<div className="versions-body">
 				{message && <p role="status">{t(message)}</p>}
+				{versions && (
+					<button type="button" onClick={() => void createVersion()}>
+						{t('versions.create')}
+					</button>
+				)}
 				{versions?.length === 0 && <p>{t('versions.empty')}</p>}
 				{versions && versions.length > 0 && (
 					<ul className="versions-list">
@@ -109,6 +127,9 @@ export function VersionsDialog({ title, t, read, restore, onClose }: Props) {
 								<span className="versions-date">{when.format(new Date(version.time))}</span>
 								{version.kind === 'before-restore' && (
 									<span className="versions-kind">{t('versions.beforeRestore')}</span>
+								)}
+								{version.kind === 'manual' && (
+									<span className="versions-kind">{t('versions.manual')}</span>
 								)}
 								<button type="button" onClick={() => void restoreVersion(version.id)}>
 									{t('versions.restore')}
