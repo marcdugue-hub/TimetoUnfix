@@ -853,7 +853,10 @@ impl Editor {
             Input::ReduceToMarker { .. } => self.reduce_to_marker(),
             Input::EnlargeBase { .. } => self.enlarge_base(),
             Input::ResetTextBox { .. } => self.reset_text_box(),
-            Input::CancelPress { .. } | Input::Undo { .. } | Input::Redo { .. } => {}
+            Input::CancelPress { .. } => {
+                self.cancel_gesture();
+            }
+            Input::Undo { .. } | Input::Redo { .. } => {}
             Input::SetShapeStyle {
                 change,
                 preview,
@@ -2007,69 +2010,81 @@ impl Editor {
         };
     }
 
+    /// Cancels the gesture in progress, as Escape does during a gesture and as `CancelPress` does
+    /// (change `mobile-touch`, design D4): false, with the gesture left as it was, when there is
+    /// none to cancel.
+    fn cancel_gesture(&mut self) -> bool {
+        match std::mem::take(&mut self.gesture) {
+            Gesture::Translating(t) => {
+                for s in &t.snapshot {
+                    if let Some(d) = self.doc.find_mut(&s.id) {
+                        *d = s.clone();
+                        self.dirty.insert(s.id.clone());
+                    }
+                }
+                self.gesture = Gesture::Canceled;
+            }
+            Gesture::Resizing(r) => {
+                self.cancel_resize(&r);
+                self.gesture = Gesture::Canceled;
+            }
+            Gesture::MovingTextBox(m) => {
+                self.cancel_text_box(&m.snapshot);
+                self.gesture = Gesture::Canceled;
+            }
+            Gesture::ResizingTextBox(r) => {
+                self.cancel_text_box(&r.snapshot);
+                self.gesture = Gesture::Canceled;
+            }
+            Gesture::Rotating(r) => {
+                self.cancel_rotating(&r);
+                self.gesture = Gesture::Canceled;
+            }
+            Gesture::Connecting(c) => {
+                self.cancel_connecting(c);
+                self.gesture = Gesture::Canceled;
+            }
+            Gesture::SlideLabel(g) => {
+                self.cancel_slide(&g);
+                self.gesture = Gesture::Canceled;
+            }
+            Gesture::Brushing(b) => self.cancel_brushing(b),
+            Gesture::Duplicating(d) => {
+                self.cancel_duplicating(d);
+                self.gesture = Gesture::Canceled;
+            }
+            // A drawing is removed with no step, and the tool is disarmed (shapes-core, D12).
+            Gesture::Drawing(d) => {
+                self.cancel_drawing(d);
+                self.gesture = Gesture::Canceled;
+            }
+            // The press already started is canceled, so its release creates nothing.
+            Gesture::Creating(_) => {
+                self.tool = None;
+                self.gesture = Gesture::Canceled;
+            }
+            other => {
+                self.gesture = other;
+                return false;
+            }
+        }
+        true
+    }
+
     fn key_down(&mut self, key: &str, mods: Mods) {
         let key = key.to_lowercase();
         if key == "escape" {
-            match std::mem::take(&mut self.gesture) {
-                Gesture::Translating(t) => {
-                    for s in &t.snapshot {
-                        if let Some(d) = self.doc.find_mut(&s.id) {
-                            *d = s.clone();
-                            self.dirty.insert(s.id.clone());
-                        }
-                    }
-                    self.gesture = Gesture::Canceled;
-                }
-                Gesture::Resizing(r) => {
-                    self.cancel_resize(&r);
-                    self.gesture = Gesture::Canceled;
-                }
-                Gesture::MovingTextBox(m) => {
-                    self.cancel_text_box(&m.snapshot);
-                    self.gesture = Gesture::Canceled;
-                }
-                Gesture::ResizingTextBox(r) => {
-                    self.cancel_text_box(&r.snapshot);
-                    self.gesture = Gesture::Canceled;
-                }
-                Gesture::Rotating(r) => {
-                    self.cancel_rotating(&r);
-                    self.gesture = Gesture::Canceled;
-                }
-                Gesture::Connecting(c) => {
-                    self.cancel_connecting(c);
-                    self.gesture = Gesture::Canceled;
-                }
-                Gesture::SlideLabel(g) => {
-                    self.cancel_slide(&g);
-                    self.gesture = Gesture::Canceled;
-                }
-                Gesture::Brushing(b) => self.cancel_brushing(b),
-                Gesture::Duplicating(d) => {
-                    self.cancel_duplicating(d);
-                    self.gesture = Gesture::Canceled;
-                }
-                // A drawing is removed with no step, and the tool is disarmed (shapes-core, D12).
-                Gesture::Drawing(d) => {
-                    self.cancel_drawing(d);
-                    self.gesture = Gesture::Canceled;
-                }
-                // The press already started is canceled, so its release creates nothing.
-                Gesture::Creating(_) => {
+            // Idle: an armed tool is disarmed, else a selected text box is cleared, else the
+            // selection is cleared like a click on the empty board, with no history entry
+            // (`board-interaction`, "Escape clears the selection").
+            if !self.cancel_gesture() {
+                self.gesture = Gesture::Idle;
+                if self.tool.is_some() {
                     self.tool = None;
-                    self.gesture = Gesture::Canceled;
-                }
-                // Idle: an armed tool is disarmed, else a selected text box is cleared, else the
-                // selection is cleared like a click on the empty board, with no history entry
-                // (`board-interaction`, "Escape clears the selection").
-                _ => {
-                    if self.tool.is_some() {
-                        self.tool = None;
-                    } else if self.text_box.is_some() {
-                        self.text_box = None;
-                    } else {
-                        self.selection.clear();
-                    }
+                } else if self.text_box.is_some() {
+                    self.text_box = None;
+                } else {
+                    self.selection.clear();
                 }
             }
             return;

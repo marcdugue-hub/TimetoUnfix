@@ -18,8 +18,8 @@ Test levels and commands:
 
 - [x] 2.1 Write the failing Rust tests in `crates/board-core/tests/touch.rs`: `touches background on an empty place`, `does not touch background on a shape`, `does not touch background inside a Base`, `does not touch background on a resize handle of the selection`, `does not touch background on a locked shape`, `does not touch background with a tool armed`. Run the core command; expected failure: the `assert!` of the first test (the stub returns `false`).
 - [x] 2.2 Implement `touches_background` with the tests `pointer_down` runs, shared with it, never copied (design D4).
-- [ ] 2.3 Write the failing Rust tests `cancel press restores a drag`, `cancel press drops a rectangle and gives back the selection`, `cancel press with no press keeps the selection`. Run the core command; expected failure: the position assertion of the first (the stub leaves the shape moved).
-- [ ] 2.4 Implement `CancelPress`: move the gesture branch of Escape in `key_down` into a private `cancel_gesture()` called by both (design D4), nothing without a press.
+- [x] 2.3 Write the failing Rust tests `cancel press restores a drag`, `cancel press drops a rectangle and gives back the selection`, `cancel press with no press keeps the selection`. Run the core command; expected failure: the position assertion of the first (the stub leaves the shape moved).
+- [x] 2.4 Implement `CancelPress`: move the gesture branch of Escape in `key_down` into a private `cancel_gesture()` called by both (design D4), nothing without a press.
 - [ ] 2.5 Write the failing Rust tests `undo input takes back the last gesture` and `redo input replays it` (a placed Post-it, then `Undo`, then `Redo`). Run the core command; expected failure: the shape count assertion after `Undo`.
 - [ ] 2.6 Implement `Undo` and `Redo`: the `z` branch of `key_down` and the two inputs call the same private `undo()` / `redo()` (design D4).
 
