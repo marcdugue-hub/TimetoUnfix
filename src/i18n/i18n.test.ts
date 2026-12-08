@@ -1482,11 +1482,23 @@ describe('The privacy page is written in both languages', () => {
 		'privacy.storedBoards',
 		'privacy.storedGuest',
 		'privacy.storedLogs',
+		'privacy.storedSession',
+		'privacy.used',
+		'privacy.usedOnly',
+		'privacy.usedNot',
 		'privacy.where',
 		'privacy.whereText',
 		'privacy.whereUnknown',
 		'privacy.howLong',
 		'privacy.howLongText',
+		'privacy.keepAccount',
+		'privacy.keepSession',
+		'privacy.keepBoard',
+		'privacy.keepVersion',
+		'privacy.keepImage',
+		'privacy.keepLink',
+		'privacy.keepLogs',
+		'privacy.keepLogsHost',
 		'privacy.day',
 		'privacy.days',
 		'privacy.backups',
@@ -1516,6 +1528,26 @@ describe('The privacy page is written in both languages', () => {
 			'This server states no contact.',
 			"Ce serveur n'indique aucun contact.",
 		])
+		expect([en['privacy.used'], fr['privacy.used']]).toEqual([
+			'What it is used for',
+			'À quoi elles servent',
+		])
+		expect(en['privacy.keepLogsHost']).toContain(
+			'The host of this server decides how long it keeps them.',
+		)
+		expect(fr['privacy.keepLogsHost']).toContain(
+			"L'hébergeur de ce serveur décide combien de temps il les garde.",
+		)
+	})
+
+	it('The purpose of the data is written in French', () => {
+		const fr = dictionaries.fr as Record<string, string>
+		expect(fr['privacy.usedOnly']).toBe(
+			"Les données servent uniquement à faire fonctionner l'application : la connexion, la conservation et le partage des tableaux, et la collaboration en direct.",
+		)
+		expect(fr['privacy.usedNot']).toBe(
+			"Aucun usage commercial, aucune publicité, aucune vente ni transmission à des tiers, aucun pistage ni mesure d'audience.",
+		)
 	})
 })
 
@@ -1536,6 +1568,15 @@ describe('The account deletion is written in both languages', () => {
 			"Votre compte n'a pas pu être supprimé. Réessayez.",
 		],
 		'auth.accountDeleted': ['Your account has been deleted.', 'Votre compte a été supprimé.'],
+		// Change `privacy-reauth-retention`, design D6.
+		'account.deleteNote': [
+			'You may be asked to sign in again to confirm.',
+			'Vous devrez peut-être vous reconnecter pour confirmer.',
+		],
+		'account.reauthFailed': [
+			'Your sign-in could not be confirmed. Your account was not deleted.',
+			"Votre connexion n'a pas pu être confirmée. Votre compte n'a pas été supprimé.",
+		],
 	}
 
 	it('The account deletion words are in both dictionaries', () => {
@@ -1551,6 +1592,14 @@ describe('The account deletion is written in both languages', () => {
 			Object.keys(WORDS)
 				.filter((k) => /^account\.delete/.test(k))
 				.sort(),
+		)
+	})
+
+	it('The re-authentication messages are written in French', () => {
+		const fr = dictionaries.fr as Record<string, string>
+		expect(fr['account.deleteNote']).toBe('Vous devrez peut-être vous reconnecter pour confirmer.')
+		expect(fr['account.reauthFailed']).toBe(
+			"Votre connexion n'a pas pu être confirmée. Votre compte n'a pas été supprimé.",
 		)
 	})
 })
