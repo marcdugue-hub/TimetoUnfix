@@ -167,6 +167,25 @@ fn every_limit_comes_from_the_configuration_file_the_sign_in_fields_take_their_d
     assert_eq!(set, Config::parse("").expect("an empty file"));
     let changed = Config::parse("session_seconds = 60").expect("a lifetime");
     assert_ne!(changed, set, "the session lifetime is read from the file");
+    // Change `privacy-reauth-retention`, design D1: read through the `Debug` text, so that the
+    // test compiles before the fields exist.
+    let text = format!("{:?}", Config::parse("").expect("an empty file"));
+    for field in ["reauth_seconds: 300", "log_retention_days: None"] {
+        assert!(text.contains(field), "{field} missing in {text}");
+    }
+}
+
+/// Every limit comes from the configuration file › The re-authentication delay and the log
+/// retention are read
+#[test]
+fn every_limit_comes_from_the_configuration_file_the_re_authentication_delay_and_the_log_retention_are_read()
+ {
+    let parsed = Config::parse("reauth_seconds = 60\nlog_retention_days = 14\n");
+    assert!(parsed.is_ok(), "{parsed:?}");
+    let text = format!("{:?}", parsed.unwrap());
+    for field in ["reauth_seconds: 60", "log_retention_days: Some(14)"] {
+        assert!(text.contains(field), "{field} missing in {text}");
+    }
 }
 
 /// Every limit comes from the configuration file › A whitelist entry takes the quota of its kind
