@@ -1446,7 +1446,29 @@ describe('Versions are named in both languages', () => {
 			expect(fr[key], key).toBe(french)
 		}
 		const keys = Object.keys(en).filter((k) => k.startsWith('versions.'))
-		expect(keys.sort()).toEqual(Object.keys(WORDS).sort())
+		expect(keys.sort()).toEqual([...Object.keys(WORDS), ...Object.keys(CREATE_WORDS)].sort())
+	})
+})
+
+/** The words of creating a version (change `manual-version`), English then French. */
+const CREATE_WORDS: Record<string, [string, string]> = {
+	'versions.create': ['Create a version', 'Créer une version'],
+	'versions.created': ['Version created.', 'Version créée.'],
+	'versions.createFailed': [
+		'The version could not be created.',
+		"La version n'a pas pu être créée.",
+	],
+	'versions.manual': ['Created by hand', 'Créée à la main'],
+}
+
+describe('Creating a version is named in both languages', () => {
+	it('The words of creating a version are in both dictionaries', () => {
+		const en = dictionaries.en as Record<string, string>
+		const fr = dictionaries.fr as Record<string, string>
+		for (const [key, [english, french]] of Object.entries(CREATE_WORDS)) {
+			expect(en[key], key).toBe(english)
+			expect(fr[key], key).toBe(french)
+		}
 	})
 })
 
