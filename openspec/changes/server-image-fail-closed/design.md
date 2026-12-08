@@ -31,3 +31,8 @@ The brief names the existing Vitest file `scripts/server-packaging.test.ts`. Rat
 ## Risks / Trade-offs
 
 - [buildx changes its "not found" wording] → the workflow then stops on a free version, which is the safe side; the error prints the output so the owner can see it and the pattern can be extended.
+
+## Notes of the apply step
+
+- The "not found" wording was checked locally (2026-12-08): `docker buildx imagetools inspect` of a missing tag answers `ERROR: <image>: not found`, exit 1, both for `docker.io/library/alpine` and for a public GHCR image. An anonymous query of a GHCR repository that does not exist answers `403 Forbidden` instead; the workflow is signed in, and if GHCR answered the first push of the package that way the job would stop (safe side), the owner would see the output.
+- The existing helper `runScripts` cuts a `run: |` block whose body is indented by two spaces under a keyed `run:` (it keeps only ` |`); the new tests use their own extraction (`stepScript`) and `runScripts` is left as is (out of scope).
