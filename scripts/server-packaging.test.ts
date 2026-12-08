@@ -189,6 +189,21 @@ describe('The server image is published only by hand or by a server tag', () => 
 	})
 })
 
+describe('The server image is published only by hand or by a server tag', () => {
+	it('The version check stops the workflow when the registry cannot answer', () => {
+		for (const answer of [
+			'ERROR: failed to do request: Head "https://ghcr.io/v2/": dial tcp: lookup ghcr.io: no such host',
+			'ERROR: unexpected status from HEAD request: 401 Unauthorized: unauthorized: authentication required',
+			'ERROR: unexpected status from HEAD request: 429 Too Many Requests: toomanyrequests: retry later',
+		]) {
+			const check = versionCheck(answer, 1)
+			expect(check.status, answer).not.toBe(0)
+			expect(check.output, answer).toContain('could not check whether')
+			expect(check.output, answer).toContain(answer)
+		}
+	})
+})
+
 const SHIP = ['scripts/ship-server-image.ts']
 const HOST = 'deploy@server.example.org'
 const IMAGE = 'ghcr.io/your-account/ttufx-board-server'
