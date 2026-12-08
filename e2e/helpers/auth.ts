@@ -2,7 +2,7 @@ import { type ChildProcess, spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, type Page } from '@playwright/test'
+import { type BrowserContext, expect, type Page } from '@playwright/test'
 import { freePort, type OwnServer, startServer } from './server'
 
 /**
@@ -144,4 +144,39 @@ export async function signIn(
 	await signInWith(page, provider).click()
 	await confirmAtProvider(page, email, fields)
 	await page.waitForFunction(() => window.__e2e?.ready === true)
+}
+
+/**
+ * Keeps the session cookies of `origin` in a WebKit context (change `cross-browser-smoke`, design
+ * D10). The server sets them `Secure` (design D4 of `owner-auth`), and Playwright's WebKit, unlike
+ * Chromium and Firefox, drops a `Secure` cookie of `http://localhost`: the test servers serve no
+ * TLS, a real server does. Every answer of the sign-in routes goes through the test: its cookies
+ * are written into the context without `Secure` (or cleared), and a redirect is followed by the
+ * page itself, since WebKit cannot be handed a redirect.
+ */
+export async function keepLoopbackCookies(context: BrowserContext, origin: string): Promise<void> {
+	await context.route(`${origin}/auth/**`, async (route) => {
+		const response = await route.fetch({ maxRedirects: 0 })
+		for (const header of response.headersArray()) {
+			if (header.name.toLowerCase() !== 'set-cookie') continue
+			const [pair = '', ...attributes] = header.value.split(';')
+			const eq = pair.indexOf('=')
+			const name = pair.slice(0, eq).trim()
+			const value = pair.slice(eq + 1).trim()
+			const cleared = attributes.some((a) => a.trim().toLowerCase() === 'max-age=0')
+			if (cleared || value === '') await context.clearCookies({ name })
+			else
+				await context.addCookies([
+					{ name, value, url: origin, httpOnly: true, secure: false, sameSite: 'Lax' },
+				])
+		}
+		const location = response.headers().location
+		if (response.status() >= 300 && response.status() < 400 && location) {
+			await route.fulfill({
+				status: 200,
+				contentType: 'text/html',
+				body: `<script>location.replace(${JSON.stringify(location)})</script>`,
+			})
+		} else await route.fulfill({ response })
+	})
 }

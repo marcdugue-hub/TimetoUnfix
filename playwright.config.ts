@@ -17,6 +17,31 @@ const SERVER_PORT = process.env.TTUFX_SERVER_PORT ?? '7171'
  * (change `online-client`, design D9). 7172 by default; `TTUFX_SERVED_PORT` moves it.
  */
 const SERVED_PORT = process.env.TTUFX_SERVED_PORT ?? '7172'
+/**
+ * The cross-browser smoke (change `cross-browser-smoke`, design D1): Firefox and WebKit run the
+ * smoke suite, WebKit with the iPhone and iPad profiles runs the tap-only touch tests. The three
+ * projects exist only under `TTUFX_CROSS_BROWSER=1`, so that every other run stays on Chromium.
+ */
+const CROSS_BROWSER = process.env.TTUFX_CROSS_BROWSER === '1'
+const crossBrowserProjects = [
+	{
+		name: 'firefox',
+		testMatch: '**/cross-browser.spec.ts',
+		use: { ...devices['Desktop Firefox'] },
+	},
+	{
+		name: 'webkit',
+		testMatch: '**/cross-browser.spec.ts',
+		use: { ...devices['Desktop Safari'] },
+	},
+	{
+		// The contexts set their own device (`PHONE`, `TABLET` of `e2e/helpers/touch.ts`).
+		name: 'webkit-touch',
+		testMatch: ['**/touch.spec.ts', '**/phone-follow.spec.ts'],
+		grep: /@tap-only/,
+		use: { ...devices['Desktop Safari'] },
+	},
+]
 
 export default defineConfig({
 	testDir: 'e2e',
@@ -43,6 +68,7 @@ export default defineConfig({
 			fullyParallel: false,
 			use: { ...devices['Desktop Chrome'] },
 		},
+		...(CROSS_BROWSER ? crossBrowserProjects : []),
 	],
 	webServer: [
 		{
