@@ -772,3 +772,30 @@ async fn an_owner_creates_a_version_by_hand_an_owner_keeps_the_current_state_as_
     assert_eq!(listed[0]["id"], stored[0].id, "{listed}");
     assert_eq!(current_of(&a, "a").await, ids(&["A"]));
 }
+
+/// An owner creates a version by hand › A co-owner keeps the unwritten state of an open board
+#[tokio::test]
+async fn an_owner_creates_a_version_by_hand_a_co_owner_keeps_the_unwritten_state_of_an_open_board()
+{
+    let (fake, config, a) = signed_in_with(&[A, B], "snapshot_seconds = 3600").await;
+    let b = Owner::sign_in(a.addr, &fake, &config, B).await;
+    let (mut socket, _) = a.join("a").await;
+    apply(&mut socket, vec![put("A", 0.0)]).await;
+    assert_eq!(a.add_owner("a", B).await.status, 200);
+    frames_of_any(&mut socket).await;
+    let answer = create(&b, "a").await;
+    assert_eq!(
+        answer.status,
+        201,
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
+    let manual: Vec<Row> = rows(&config, "a")
+        .into_iter()
+        .filter(|v| v.kind == "manual")
+        .collect();
+    assert_eq!(manual.len(), 1, "{manual:?}");
+    assert_eq!(shape_ids(&manual[0].doc()), ids(&["A"]));
+    let patches = frames_of(&mut socket, "patch").await;
+    assert!(patches.is_empty(), "A receives no patch: {patches:?}");
+}
