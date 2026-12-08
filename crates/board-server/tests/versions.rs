@@ -855,3 +855,26 @@ async fn versions_are_kept_for_the_retention_delay_and_within_a_count_a_version_
     let versions = rows(&config, "a");
     assert!(versions.is_empty(), "{versions:?}");
 }
+
+/// An owner creates a version by hand › A version made by hand counts in the rhythm
+#[tokio::test]
+async fn an_owner_creates_a_version_by_hand_a_version_made_by_hand_counts_in_the_rhythm() {
+    let (_fake, config, a) = signed_in_with(
+        &[A],
+        "version_interval_seconds = 3600\nsnapshot_seconds = 1",
+    )
+    .await;
+    let (mut socket, _) = a.join("a").await;
+    apply(&mut socket, vec![put("A", 0.0)]).await;
+    wait_ms(1500).await;
+    let created = create(&a, "a").await;
+    assert_eq!(created.status, 201);
+    apply(&mut socket, vec![put("B", 200.0)]).await;
+    wait_ms(1500).await;
+    assert_eq!(current_of(&a, "a").await, ids(&["A", "B"]), "B is written");
+    let versions = rows(&config, "a");
+    let newest = versions.last().expect("a version");
+    assert_eq!(newest.kind, "manual", "{versions:?}");
+    assert_eq!(newest.id, created.json()["id"], "{versions:?}");
+    assert_eq!(shape_ids(&newest.doc()), ids(&["A"]));
+}
