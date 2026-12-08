@@ -114,7 +114,6 @@ struct Pending {
 struct Reauth {
     token_hash: Vec<u8>,
     owner: i64,
-    #[allow(dead_code)]
     email_hash: Vec<u8>,
 }
 
@@ -395,7 +394,8 @@ pub(crate) async fn callback(
     let back = pending.back.clone();
     // The sign-in cookie binds the state to the browser that started it (login CSRF, design D3).
     let outcome = if cookie(&headers, SIGN_IN_COOKIE).as_deref() == Some(state.as_str()) {
-        signed_in(&hub, kind, code, pending).await
+        let browser = cookie(&headers, SESSION_COOKIE).map(|t| token_hash(&t));
+        signed_in(&hub, kind, code, pending, browser).await
     } else {
         Err(Outcome::Refused("browser"))
     };
@@ -434,8 +434,15 @@ pub(crate) async fn callback(
 }
 
 /// The exchange of `code` and the checks of the ID token; the `Set-Cookie` of the new session, or
-/// for a re-authentication the bound session made fresh (design D4).
-async fn signed_in(hub: &Hub, kind: Kind, code: String, pending: Pending) -> Result<Done, Outcome> {
+/// for a re-authentication the bound session made fresh (design D4). `browser` is the hash of the
+/// session cookie the browser of the callback carries.
+async fn signed_in(
+    hub: &Hub,
+    kind: Kind,
+    code: String,
+    pending: Pending,
+    browser: Option<Vec<u8>>,
+) -> Result<Done, Outcome> {
     let (client, issuer) = client(hub, kind).await?;
     let answer = client
         .exchange_code(AuthorizationCode::new(code))
@@ -490,8 +497,20 @@ async fn signed_in(hub: &Hub, kind: Kind, code: String, pending: Pending) -> Res
         return Err(Outcome::Refused("not-on-whitelist"));
     }
     if let Some(reauth) = pending.reauth {
-        // The time of the re-authentication: `auth_time`, else the start (design D11).
+        // The browser of the callback carries the bound session (design D4).
+        if browser.as_deref() != Some(reauth.token_hash.as_slice()) {
+            return Err(Outcome::Refused("browser"));
+        }
+        // The same account, never another one, even a whitelisted one.
+        if hash != reauth.email_hash {
+            return Err(Outcome::Refused("other-account"));
+        }
+        // The time of the re-authentication: `auth_time`, else the start (design D11), no older
+        // than `reauth_seconds` at the callback.
         let at = auth_time.unwrap_or(pending.started);
+        if now_seconds() - at > hub.config.reauth_seconds as i64 {
+            return Err(Outcome::Refused("stale"));
+        }
         let store = Arc::clone(&hub.store);
         let refreshed = tokio::task::spawn_blocking(move || {
             store.refresh_session(&reauth.token_hash, reauth.owner, at)
