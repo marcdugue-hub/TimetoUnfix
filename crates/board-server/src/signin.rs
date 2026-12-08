@@ -497,32 +497,9 @@ async fn signed_in(
         return Err(Outcome::Refused("not-on-whitelist"));
     }
     if let Some(reauth) = pending.reauth {
-        // The browser of the callback carries the bound session (design D4).
-        if browser.as_deref() != Some(reauth.token_hash.as_slice()) {
-            return Err(Outcome::Refused("browser"));
-        }
-        // The same account, never another one, even a whitelisted one.
-        if hash != reauth.email_hash {
-            return Err(Outcome::Refused("other-account"));
-        }
-        // The time of the re-authentication: `auth_time`, else the start (design D11), no older
-        // than `reauth_seconds` at the callback.
+        // The time of the re-authentication: `auth_time`, else the start (design D11).
         let at = auth_time.unwrap_or(pending.started);
-        if now_seconds() - at > hub.config.reauth_seconds as i64 {
-            return Err(Outcome::Refused("stale"));
-        }
-        let store = Arc::clone(&hub.store);
-        let refreshed = tokio::task::spawn_blocking(move || {
-            store.refresh_session(&reauth.token_hash, reauth.owner, at)
-        })
-        .await
-        .map_err(|_| Outcome::Failed)?
-        .map_err(|_| Outcome::Failed)?;
-        return if refreshed {
-            Ok(Done::Reauth)
-        } else {
-            Err(Outcome::Refused("browser"))
-        };
+        return made_fresh(hub, reauth, &hash, browser, at).await;
     }
     let store = Arc::clone(&hub.store);
     let token = drawn_token();
@@ -542,6 +519,44 @@ async fn signed_in(
         &token,
         hub.config.session_seconds,
     )))
+}
+
+/// The callback of a re-authentication that passed every check of a sign-in (change
+/// `privacy-reauth-retention`, design D4, D11): the browser carries the bound session, the token
+/// confirms the bound account, and `at`, the time of the re-authentication, is no older than
+/// `reauth_seconds`; then the bound session is made fresh from `at` (design D2, read by the
+/// deletion, design D3). No session opened, no owner nor identity changed.
+async fn made_fresh(
+    hub: &Hub,
+    reauth: Reauth,
+    hash: &[u8],
+    browser: Option<Vec<u8>>,
+    at: i64,
+) -> Result<Done, Outcome> {
+    // The browser of the callback carries the bound session.
+    if browser.as_deref() != Some(reauth.token_hash.as_slice()) {
+        return Err(Outcome::Refused("browser"));
+    }
+    // The same account, never another one, even a whitelisted one.
+    if hash != reauth.email_hash.as_slice() {
+        return Err(Outcome::Refused("other-account"));
+    }
+    if now_seconds() - at > hub.config.reauth_seconds as i64 {
+        return Err(Outcome::Refused("stale"));
+    }
+    let store = Arc::clone(&hub.store);
+    let refreshed = tokio::task::spawn_blocking(move || {
+        store.refresh_session(&reauth.token_hash, reauth.owner, at)
+    })
+    .await
+    .map_err(|_| Outcome::Failed)?
+    .map_err(|_| Outcome::Failed)?;
+    // A session ended, expired or deleted between the start and the callback changes nothing.
+    if refreshed {
+        Ok(Done::Reauth)
+    } else {
+        Err(Outcome::Refused("browser"))
+    }
 }
 
 /// True when the provider `kind` states the address of the token verified (design D2).

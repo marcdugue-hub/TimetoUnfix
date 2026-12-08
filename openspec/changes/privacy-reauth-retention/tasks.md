@@ -53,7 +53,7 @@ Test levels: configuration → `cargo test -p board-server --test config`; sessi
 
 ## 8. Server review
 
-- [ ] 8.1 Refactor if needed (no behaviour change): the reauth branch of `callback` in a function of its own; comments name design D2 to D4.
+- [x] 8.1 Refactor if needed (no behaviour change): the reauth branch of `callback` in a function of its own; comments name design D2 to D4.
 - [ ] 8.2 Run `npm run lint:rust` and `npm run test:core` (all green); `crates/board-core/tests/layering.rs` unchanged and green.
 - [ ] 8.3 No regression of the page with Part A alone: run `npm run build`, then `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 TTUFX_SERVED_PORT=7183 npx playwright test e2e/account-deletion.spec.ts e2e/privacy.spec.ts e2e/owner-auth.spec.ts --project=chromium` (all green, unchanged: the fake's default `auth_time` is now and `reauth_seconds` defaults to 300, so the current deletion flow still deletes; the extra members of `/auth/session` and `/privacy/facts` are ignored by the page).
 
