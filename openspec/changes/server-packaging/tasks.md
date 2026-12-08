@@ -51,6 +51,6 @@ Test levels and commands (nothing needs Docker, GHCR or a server):
 
 ## 8. Decision record and gate
 
-- [ ] 8.1 Write `docs/decisions/0127-server-packaging.md` and its row in `docs/decisions/README.md` (docs commit, no test).
+- [x] 8.1 Write `docs/decisions/0127-server-packaging.md` and its row in `docs/decisions/README.md` (docs commit, no test).
 - [ ] 8.2 Gate smoke (design D8, not a test, nothing pushed): when Docker is available, `npm run build`, `docker buildx build --platform linux/amd64 -f crates/board-server/Dockerfile -t ttufx-board-server:gate --load .`, `docker compose -f deploy/compose.yml config --quiet`, and `docker run --rm -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 caddy validate --config /etc/caddy/Caddyfile`; report each result (or that Docker is missing). A failure is fixed in the file, with a test first when a test could have caught it.
 - [ ] 8.3 Run the gate: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit` (no page or e2e change: no Playwright run needed; the change is not touchy).

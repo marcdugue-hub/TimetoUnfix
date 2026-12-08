@@ -53,6 +53,8 @@ The main part checks the arguments first (on an error: the message, exit code 1,
 
 **D11. Docs.** `README.md`: a section "Deploying the online server" (OIDC clients from decision 0111's steps with the redirect addresses, `deploy/` files, the configuration in the volume at `/data/board-server.toml`, the volume `ttufx-data`, publishing by tag `server-vX.Y.Z` or by hand, shipping without GitHub, upgrade = change the exact tag then `docker compose pull && docker compose up -d`, rollback = put the previous tag back then the same; a backup of the volume before an upgrade). The stale sentence of the development section saying not to expose the server publicly (written before owner sign-in) is corrected to point at the new section. Decision record `docs/decisions/0127-server-packaging.md` and its row in `docs/decisions/README.md`.
 
+**D12. Choices made during apply.** The `docker/*` majors were read from the public GitHub API (`gh` is not available to the agent): `setup-buildx-action@v4`, `login-action@v4`, `build-push-action@v7`. In `deploy/board-server.toml` every field has its own comment line right above it (fields grouped under one comment in the example of the defaults got a short line each). The README's upgrade and rollback paragraphs are the subsections `### Upgrade` and `### Rollback`. The ship script also refuses an unknown flag (D3), checked in the refusal test.
+
 ## Risks / Trade-offs
 
 - [Text tests can pass on a file that a real tool rejects] → the gate smoke of D8 runs the real `docker compose config`, `caddy validate` and image build.
