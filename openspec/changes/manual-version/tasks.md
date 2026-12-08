@@ -13,7 +13,7 @@ Test levels: server → `cargo test -p board-server --test versions` and `--test
 
 ## 1. Shells (first, so that every server Red fails on an assertion)
 
-- [ ] 1.1 Stub: the route `POST /board/{name}/versions` in `crates/board-server/src/lib.rs` (beside the `GET` of the list) to a new `versions::create` that answers 501 `{}` to every request, and `store.add_version` returning the id of the new row (its two callers in `restore` ignore it, design D2), in its own commit with a `Stub:` line. Run `cargo test -p board-server --test versions`: all existing tests stay green.
+- [x] 1.1 Stub: the route `POST /board/{name}/versions` in `crates/board-server/src/lib.rs` (beside the `GET` of the list) to a new `versions::create` that answers 501 `{}` to every request, and `store.add_version` returning the id of the new row (its two callers in `restore` ignore it, design D2), in its own commit with a `Stub:` line. Run `cargo test -p board-server --test versions`: all existing tests stay green.
 - [ ] 1.2 Test helpers only, in the first test commit that needs them (2.1): `create(owner, board)` and `create_with(owner, board, headers)` in `crates/board-server/tests/versions.rs`, beside `restore` and `versions`, posting with the session, the token and the server's origin unless told otherwise.
 
 ## 2. Rights and refusals

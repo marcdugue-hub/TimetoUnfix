@@ -63,6 +63,16 @@ pub(crate) async fn list(
     answer(StatusCode::OK, json!({ "versions": listed }))
 }
 
+/// `POST /board/{name}/versions` (change `manual-version`, design D2): keeps the board's current
+/// state as a version made by hand.
+pub(crate) async fn create(
+    State(_hub): State<Arc<Hub>>,
+    Path(_name): Path<String>,
+    _headers: HeaderMap,
+) -> Response {
+    answer(StatusCode::NOT_IMPLEMENTED, json!({}))
+}
+
 fn no_version() -> Response {
     answer(StatusCode::NOT_FOUND, json!({ "code": "no-version" }))
 }
@@ -143,7 +153,7 @@ pub(crate) async fn restore(
         store.add_version(&key, "before-restore", &before, seq)
     })
     .await;
-    if !matches!(kept, Ok(Ok(()))) {
+    if !matches!(kept, Ok(Ok(_))) {
         return unavailable();
     }
     let target = restored(&room.doc, version);

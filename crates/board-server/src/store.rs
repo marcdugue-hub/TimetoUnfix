@@ -906,7 +906,7 @@ impl Store {
         kind: &str,
         doc: &Document,
         seq: u64,
-    ) -> std::io::Result<()> {
+    ) -> std::io::Result<i64> {
         let json = serde_json::to_vec(doc).map_err(failed)?;
         let content = zstd::encode_all(json.as_slice(), 3)?;
         let now = now_millis();
@@ -917,7 +917,9 @@ impl Store {
             params![document, kind, now, seq as i64, content],
         )
         .map_err(failed)?;
-        trim_versions(&conn, document, self.max_versions)
+        let id = conn.last_insert_rowid();
+        trim_versions(&conn, document, self.max_versions)?;
+        Ok(id)
     }
 }
 

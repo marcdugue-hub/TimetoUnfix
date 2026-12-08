@@ -161,7 +161,10 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
             "/board/{name}/duplicate",
             axum::routing::post(documents::duplicate),
         )
-        .route("/board/{name}/versions", get(versions::list))
+        .route(
+            "/board/{name}/versions",
+            get(versions::list).post(versions::create),
+        )
         .route(
             "/board/{name}/versions/{id}/restore",
             axum::routing::post(versions::restore),
