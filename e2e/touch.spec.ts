@@ -79,4 +79,11 @@ test.describe('One finger on the background pans the board', () => {
 		await expect(undoButton(page)).toBeDisabled()
 		await page.context().close()
 	})
+
+	test('A tap on the background clears the selection', async ({ browser }) => {
+		const page = await tabletWithSelectedNote(browser)
+		await tap(page, await toScreen(page, { x: 600, y: 600 }))
+		expect(await selectedIds(page)).toEqual([])
+		await page.context().close()
+	})
 })

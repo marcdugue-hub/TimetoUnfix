@@ -45,7 +45,7 @@ Test levels and commands:
 
 - [x] 6.1 Write the failing e2e test `One finger on the background pans the board › A swipe on the background pans the board`. Run the touch file with `-g "A swipe on the background pans"`; expected failure: the Post-it appears at the same screen position (a rectangle was drawn instead of a pan).
 - [x] 6.2 Implement it: the gateway sends `pointerType === 'touch'` to the tracker, asks `touchesBackground`, and turns `pan` into a recorded `setCamera` input (design D3). (The "Undo button is disabled" part of the scenario holds since 5.2; it becomes meaningful once 10.3 enables the button.)
-- [ ] 6.3 Write the test `One finger on the background pans the board › A tap on the background clears the selection`. Run the touch file with `-g "A tap on the background clears"`; expected to pass at once after 6.2 (the tap is forwarded as a click): guard.
+- [x] 6.3 Write the test `One finger on the background pans the board › A tap on the background clears the selection`. Run the touch file with `-g "A tap on the background clears"`; expected to pass at once after 6.2 (the tap is forwarded as a click): guard.
 
 ## 7. Two fingers
 
