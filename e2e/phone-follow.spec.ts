@@ -71,4 +71,20 @@ test.describe('A participant follows an online board from a phone', () => {
 		await ada.context().close()
 		await bob.context().close()
 	})
+
+	test('A phone shows the pointers of the others', async ({ browser }) => {
+		const board = uniqueBoard('phone pointers')
+		const ada = await adaOn(browser, board)
+		const token = await makeLink(ada, board, 'guest')
+		const bob = await bobOnPhone(browser, board, token)
+		const box = await ada.getByTestId('board').boundingBox()
+		if (!box) throw new Error('the board is not drawn')
+		await ada.mouse.move(box.x + 200, box.y + 200)
+		await ada.mouse.move(box.x + 260, box.y + 240, { steps: 5 })
+		await expect(bob.locator('[data-testid="presence-cursor"][aria-label="Ada"]')).toHaveCount(1, {
+			timeout: 2_000,
+		})
+		await ada.context().close()
+		await bob.context().close()
+	})
 })
