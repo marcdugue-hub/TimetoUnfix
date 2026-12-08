@@ -112,15 +112,20 @@ export function welcomeRoles(page: Page): string[] {
 	return roles
 }
 
-/** The person confirms `email` in the form of the fake provider (the default: verified, no fault). */
+/**
+ * The person confirms `email` in the form of the fake provider (the default: verified, no fault,
+ * signed in now). `authAge` fills "Auth age": seconds ago, or `none` for a token without
+ * `auth_time` (change `privacy-reauth-retention`, design D8).
+ */
 export async function confirmAtProvider(
 	page: Page,
 	email: string,
-	fields: { name?: string } = {},
+	fields: { name?: string; authAge?: string } = {},
 ): Promise<void> {
 	await expect(page.getByRole('heading', { name: 'Fake provider' })).toBeVisible()
 	await page.getByLabel('E-mail').fill(email)
 	if (fields.name !== undefined) await page.getByLabel('Name').fill(fields.name)
+	if (fields.authAge !== undefined) await page.getByLabel('Auth age').fill(fields.authAge)
 	await page.getByRole('button', { name: 'Continue' }).click()
 }
 

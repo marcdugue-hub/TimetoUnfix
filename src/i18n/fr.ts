@@ -575,12 +575,28 @@ export const fr: Record<Key, string> = {
 		"Le nom qu'un invité saisit est gardé dans le navigateur de l'invité et montré aux participants du tableau pendant sa présence ; le serveur ne le conserve ni ne le journalise.",
 	'privacy.storedLogs':
 		'Les journaux du serveur ne contiennent aucune adresse e-mail ni aucun nom.',
+	'privacy.storedSession':
+		"Avec chaque session d'un propriétaire : le fournisseur de sa connexion et l'heure de sa dernière connexion chez ce fournisseur, utilisés uniquement pour confirmer la suppression du compte.",
+	'privacy.used': 'À quoi elles servent',
+	'privacy.usedOnly':
+		"Les données servent uniquement à faire fonctionner l'application : la connexion, la conservation et le partage des tableaux, et la collaboration en direct.",
+	'privacy.usedNot':
+		"Aucun usage commercial, aucune publicité, aucune vente ni transmission à des tiers, aucun pistage ni mesure d'audience.",
 	'privacy.where': 'Où',
 	'privacy.whereText': 'Sur un serveur privé virtuel loué, situé dans ce pays : {country}.',
 	'privacy.whereUnknown': "Sur un serveur privé virtuel loué ; ce serveur n'indique aucun pays.",
 	'privacy.howLong': 'Combien de temps',
-	'privacy.howLongText':
-		"Un tableau supprimé reste dans la corbeille pendant {trash}, une version est gardée pendant {versions}, et une image qu'aucun tableau ni aucune version ne nomme plus est supprimée après {images}.",
+	'privacy.keepAccount': "Un compte : jusqu'à ce que son propriétaire le supprime.",
+	'privacy.keepSession': 'Une session : {days}.',
+	'privacy.keepBoard': "Un tableau : jusqu'à sa suppression, puis {days} dans la corbeille.",
+	'privacy.keepVersion': 'Une version : {days}.',
+	'privacy.keepImage':
+		"Une image : jusqu'à ce qu'aucun tableau ni aucune version ne la nomme, puis {days}.",
+	'privacy.keepLink':
+		"Un lien d'invité ou de lecteur : jusqu'à sa révocation ou la suppression de son tableau.",
+	'privacy.keepLogs': 'Les journaux du serveur : {days}.',
+	'privacy.keepLogsHost':
+		"Les journaux du serveur. L'hébergeur de ce serveur décide combien de temps il les garde.",
 	'privacy.day': '1 jour',
 	'privacy.days': '{n} jours',
 	'privacy.backups': 'Sauvegardes',
@@ -604,5 +620,8 @@ export const fr: Record<Key, string> = {
 	'account.deleteCancel': 'Annuler',
 	'account.deleteConfirm': 'Supprimer mon compte',
 	'account.deleteFailed': "Votre compte n'a pas pu être supprimé. Réessayez.",
+	'account.deleteNote': 'Vous devrez peut-être vous reconnecter pour confirmer.',
+	'account.reauthFailed':
+		"Votre connexion n'a pas pu être confirmée. Votre compte n'a pas été supprimé.",
 	'auth.accountDeleted': 'Votre compte a été supprimé.',
 }

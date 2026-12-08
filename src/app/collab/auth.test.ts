@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
 	deleteAccount,
+	readAccountMarker,
 	readSession,
 	readSignInMarker,
+	reauthAddress,
 	signOut,
 	startAddress,
 	storeName,
@@ -101,7 +103,7 @@ describe('The account requests carry the CSRF token', () => {
 describe('The deletion of the account (change account-deletion-privacy, design D8)', () => {
 	it('deletes the account with the token', async () => {
 		const fetcher = fakeFetch(204, '')
-		expect(await deleteAccount(fetcher, 'token-1')).toBe(true)
+		expect(await deleteAccount(fetcher, 'token-1')).toBe('deleted')
 		const [address, init] = fetcher.mock.calls[0] ?? []
 		expect(address).toBe('/auth/account')
 		expect(init?.method).toBe('DELETE')
@@ -109,12 +111,57 @@ describe('The deletion of the account (change account-deletion-privacy, design D
 		expect(new Headers(init?.headers).get('X-CSRF-Token')).toBe('token-1')
 	})
 
-	it('answers false when the deletion is refused or fails', async () => {
-		expect(await deleteAccount(fakeFetch(403, { code: 'forbidden' }), 'token-1')).toBe(false)
-		expect(await deleteAccount(fakeFetch(503, { code: 'unavailable' }), 'token-1')).toBe(false)
+	it('answers failed when the deletion is refused or fails', async () => {
+		expect(await deleteAccount(fakeFetch(403, { code: 'forbidden' }), 'token-1')).toBe('failed')
+		expect(await deleteAccount(fakeFetch(503, { code: 'unavailable' }), 'token-1')).toBe('failed')
 		const failing = vi.fn(async () => {
 			throw new Error('offline')
 		})
-		expect(await deleteAccount(failing, 'token-1')).toBe(false)
+		expect(await deleteAccount(failing, 'token-1')).toBe('failed')
+	})
+
+	it('answers reauth when the server asks for a fresh sign-in (change privacy-reauth-retention)', async () => {
+		expect(await deleteAccount(fakeFetch(403, { code: 'reauth-required' }), 'token-1')).toBe(
+			'reauth',
+		)
+	})
+})
+
+describe('The re-authentication before a deletion (change privacy-reauth-retention, design D6)', () => {
+	it('starts at the provider and comes back to the deletion dialog', () => {
+		expect(reauthAddress('microsoft')).toBe(
+			'/auth/microsoft/start?reauth=1&return=%2Fdocuments%3Faccount%3Ddelete',
+		)
+		expect(reauthAddress('google')).toBe(
+			'/auth/google/start?reauth=1&return=%2Fdocuments%3Faccount%3Ddelete',
+		)
+	})
+
+	it('reads account=delete, removes it and keeps sign-in for readSignInMarker', () => {
+		const replace = vi.fn()
+		const location = {
+			pathname: '/documents',
+			search: '?account=delete&sign-in=refused',
+			hash: '',
+		}
+		expect(readAccountMarker(location, replace)).toBe(true)
+		expect(replace).toHaveBeenCalledWith('/documents?sign-in=refused')
+	})
+
+	it('reads nothing and changes nothing without the marker', () => {
+		const replace = vi.fn()
+		expect(readAccountMarker({ pathname: '/documents', search: '', hash: '' }, replace)).toBe(false)
+		expect(replace).not.toHaveBeenCalled()
+	})
+
+	it('keeps the provider of the session', async () => {
+		const answer = {
+			signedIn: true,
+			name: 'Ada',
+			csrf: 'token-1',
+			providers: ['google', 'microsoft'],
+			provider: 'microsoft',
+		}
+		expect((await readSession(fakeFetch(200, answer))).provider).toBe('microsoft')
 	})
 })

@@ -17,7 +17,8 @@ fn days(seconds: u64) -> u64 {
 }
 
 /// `GET /privacy/facts` (design D2): the contact, the country and the days of the trash, the
-/// versions and the unused images, nothing else of the configuration.
+/// versions, the unused images and the sessions, and the log days the operator states (change
+/// `privacy-reauth-retention`, design D7), nothing else of the configuration.
 pub(crate) async fn facts(State(hub): State<Arc<Hub>>) -> Response {
     let config = &hub.config;
     answer(
@@ -28,6 +29,8 @@ pub(crate) async fn facts(State(hub): State<Arc<Hub>>) -> Response {
             "trashDays": days(config.trash_seconds),
             "versionDays": days(config.version_retention_seconds),
             "imageDays": days(config.media_grace_seconds),
+            "sessionDays": days(config.session_seconds),
+            "logDays": config.log_retention_days,
         }),
     )
 }

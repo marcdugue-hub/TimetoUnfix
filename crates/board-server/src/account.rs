@@ -10,13 +10,23 @@ use axum::response::{IntoResponse, Response};
 use serde_json::json;
 
 use crate::Hub;
-use crate::session::{SESSION_COOKIE, answer, checked, set_cookie};
+use crate::session::{SESSION_COOKIE, answer, checked, now_seconds, set_cookie};
+use crate::store::Session;
 
 fn unavailable() -> Response {
     answer(
         StatusCode::SERVICE_UNAVAILABLE,
         json!({ "code": "unavailable" }),
     )
+}
+
+/// True when the owner of `session` entered its credentials at the provider no more than
+/// `reauth_seconds` ago (change `privacy-reauth-retention`, design D2): decided from the stored
+/// session only, never from the request.
+fn fresh(session: &Session, reauth_seconds: u64) -> bool {
+    session
+        .authenticated_at
+        .is_some_and(|at| now_seconds() - at <= reauth_seconds as i64)
 }
 
 /// `DELETE /auth/account` (design D3): refused 403 `forbidden` without the session, its CSRF
@@ -26,6 +36,12 @@ pub(crate) async fn delete(State(hub): State<Arc<Hub>>, headers: HeaderMap) -> R
     let Some((_, session)) = checked(&hub, &headers).await else {
         return answer(StatusCode::FORBIDDEN, json!({ "code": "forbidden" }));
     };
+    // After the session, CSRF and origin checks, before any change (change
+    // `privacy-reauth-retention`, design D3); the line names no address, name nor id.
+    if !fresh(&session, hub.config.reauth_seconds) {
+        crate::log::info("account-delete-reauth", json!({}));
+        return answer(StatusCode::FORBIDDEN, json!({ "code": "reauth-required" }));
+    }
     let owner = session.owner;
     // Under the lock of the rooms (the order of a join), so that no join of the account
     // interleaves.

@@ -18,7 +18,8 @@ function countryName(language: Language, code: string): string {
 
 /**
  * The privacy page of the online server (change `account-deletion-privacy`, design D9): what the
- * server keeps, where, how long, and how to delete it, in the browser's language, the facts of
+ * server keeps, what it is used for, where, how long each kind of data is kept (change
+ * `privacy-reauth-retention`, design D7), and how to delete it, in the browser's language, the facts of
  * the server's configuration given as a promise. No network call of its own.
  */
 export function PrivacyPage({
@@ -63,7 +64,15 @@ export function PrivacyPage({
 						<p>{t('privacy.storedOwner')}</p>
 						<p>{t('privacy.storedBoards')}</p>
 						<p>{t('privacy.storedGuest')}</p>
+						<p>{t('privacy.storedSession')}</p>
 						<p>{t('privacy.storedLogs')}</p>
+					</>,
+				)}
+				{section(
+					'privacy.used',
+					<>
+						<p>{t('privacy.usedOnly')}</p>
+						<p>{t('privacy.usedNot')}</p>
 					</>,
 				)}
 				{section(
@@ -77,12 +86,19 @@ export function PrivacyPage({
 				{section(
 					'privacy.howLong',
 					read && (
-						<p>
-							{t('privacy.howLongText')
-								.replace('{trash}', days(t, read.trashDays))
-								.replace('{versions}', days(t, read.versionDays))
-								.replace('{images}', days(t, read.imageDays))}
-						</p>
+						<ul>
+							<li>{t('privacy.keepAccount')}</li>
+							<li>{t('privacy.keepSession').replace('{days}', days(t, read.sessionDays))}</li>
+							<li>{t('privacy.keepBoard').replace('{days}', days(t, read.trashDays))}</li>
+							<li>{t('privacy.keepVersion').replace('{days}', days(t, read.versionDays))}</li>
+							<li>{t('privacy.keepImage').replace('{days}', days(t, read.imageDays))}</li>
+							<li>{t('privacy.keepLink')}</li>
+							<li>
+								{read.logDays === null
+									? t('privacy.keepLogsHost')
+									: t('privacy.keepLogs').replace('{days}', days(t, read.logDays))}
+							</li>
+						</ul>
 					),
 				)}
 				{section('privacy.backups', <p>{t('privacy.backupsText')}</p>)}

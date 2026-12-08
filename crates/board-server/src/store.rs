@@ -55,6 +55,12 @@ pub(crate) struct Session {
     pub(crate) csrf: String,
     pub(crate) email_hash: Vec<u8>,
     pub(crate) name: String,
+    /// The provider of the sign-in that opened the session; `None` for an older row (change
+    /// `privacy-reauth-retention`, design D2).
+    pub(crate) provider: Option<String>,
+    /// When its owner last entered its credentials at the provider, in Unix seconds; `None`,
+    /// unknown (design D2).
+    pub(crate) authenticated_at: Option<i64>,
 }
 
 fn failed(e: impl std::fmt::Display) -> std::io::Error {
@@ -192,6 +198,19 @@ impl Store {
             )
             .map_err(failed)?;
         }
+        // Schema version 8 (change `privacy-reauth-retention`, design D2): the provider of the
+        // sign-in that opened each session and the time its owner last entered its credentials at
+        // the provider (Unix seconds); both NULL for the rows of an older schema.
+        if version < 8 {
+            conn.execute_batch(
+                "BEGIN;
+                 ALTER TABLE sessions ADD COLUMN provider TEXT;
+                 ALTER TABLE sessions ADD COLUMN authenticated_at INTEGER;
+                 PRAGMA user_version=8;
+                 COMMIT;",
+            )
+            .map_err(failed)?;
+        }
         let salt: Vec<u8> = conn
             .query_row(
                 "SELECT value FROM meta WHERE key = 'email_salt'",
@@ -261,22 +280,46 @@ impl Store {
         Ok(owner)
     }
 
-    /// Stores a session of `owner` (design D4): the hash of its token, its CSRF token and the
-    /// second it ends.
+    /// Stores a session of `owner` (design D4): the hash of its token, its CSRF token, the
+    /// second it ends, the provider of its sign-in and the time of the credential entry at the
+    /// provider, if known (change `privacy-reauth-retention`, design D2).
     pub(crate) fn create_session(
         &self,
         token_hash: &[u8],
         owner: i64,
         csrf: &str,
         expires: i64,
+        provider: &str,
+        authenticated_at: Option<i64>,
     ) -> std::io::Result<()> {
         let conn = self.conn.lock().map_err(failed)?;
         conn.execute(
-            "INSERT INTO sessions (token_hash, owner_id, csrf, expires) VALUES (?1, ?2, ?3, ?4)",
-            params![token_hash, owner, csrf, expires],
+            "INSERT INTO sessions (token_hash, owner_id, csrf, expires, provider, authenticated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![token_hash, owner, csrf, expires, provider, authenticated_at],
         )
         .map_err(failed)?;
         Ok(())
+    }
+
+    /// Sets the time `owner` of the session `token_hash` last entered its credentials at the
+    /// provider (change `privacy-reauth-retention`, design D4): only a stored, unexpired session
+    /// of that owner changes. True when one did.
+    pub(crate) fn refresh_session(
+        &self,
+        token_hash: &[u8],
+        owner: i64,
+        at: i64,
+    ) -> std::io::Result<bool> {
+        let conn = self.conn.lock().map_err(failed)?;
+        let changed = conn
+            .execute(
+                "UPDATE sessions SET authenticated_at = ?3
+                 WHERE token_hash = ?1 AND owner_id = ?2 AND expires > ?4",
+                params![token_hash, owner, at, now_millis() / 1000],
+            )
+            .map_err(failed)?;
+        Ok(changed == 1)
     }
 
     /// Removes the sessions past their end (design D4); the number removed.
@@ -704,7 +747,7 @@ impl Store {
     pub(crate) fn session(&self, token_hash: &[u8]) -> std::io::Result<Option<Session>> {
         let conn = self.conn.lock().map_err(failed)?;
         conn.query_row(
-            "SELECT s.owner_id, s.csrf, o.email_hash, o.name
+            "SELECT s.owner_id, s.csrf, o.email_hash, o.name, s.provider, s.authenticated_at
              FROM sessions s JOIN owners o ON o.id = s.owner_id
              WHERE s.token_hash = ?1 AND s.expires > ?2",
             params![token_hash, now_millis() / 1000],
@@ -714,6 +757,8 @@ impl Store {
                     csrf: row.get(1)?,
                     email_hash: row.get(2)?,
                     name: row.get(3)?,
+                    provider: row.get(4)?,
+                    authenticated_at: row.get(5)?,
                 })
             },
         )

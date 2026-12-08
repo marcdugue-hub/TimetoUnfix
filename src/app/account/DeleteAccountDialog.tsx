@@ -9,12 +9,16 @@ import type { Key } from '../../i18n'
 export function DeleteAccountDialog({
 	t,
 	failed,
+	reauthFailed,
 	onConfirm,
 	onClose,
 }: {
 	t: (key: Key) => string
 	/** Whether the last deletion was refused. */
 	failed: boolean
+	/** Whether the re-authentication before the deletion was refused or failed (change
+	 * `privacy-reauth-retention`, design D6). */
+	reauthFailed: boolean
 	/** Deletes the account. */
 	onConfirm: () => void
 	onClose: () => void
@@ -43,6 +47,12 @@ export function DeleteAccountDialog({
 			<div className="account-delete-body">
 				<h2>{t('account.deleteTitle')}</h2>
 				<p>{t('account.deleteText')}</p>
+				<p>{t('account.deleteNote')}</p>
+				{reauthFailed && (
+					<p role="alert" className="account-screen-message">
+						{t('account.reauthFailed')}
+					</p>
+				)}
 				{failed && (
 					<p role="alert" className="account-screen-message">
 						{t('account.deleteFailed')}

@@ -582,3 +582,372 @@ async fn an_owner_deletes_its_account_the_logs_of_a_deletion_hold_no_address_nor
         assert!(!names_id(&value, id), "A's id {id} in {line}");
     }
 }
+
+// Change `privacy-reauth-retention`: a deletion needs a recent sign-in at the provider (design
+// D2, D3), and the re-authentication that makes a session fresh (design D4, D11).
+
+use board_oidc_fake::Identity;
+use common::auth::{SignedOwner, delete_account as delete_as, sign_in_identity};
+
+/// A signed-in `identity` of `provider` as an `Owner` of the server at `addr` of `config`.
+async fn owner_of(
+    addr: std::net::SocketAddr,
+    fake: &FakeProvider,
+    config: &Config,
+    provider: &str,
+    identity: &Identity,
+) -> Owner {
+    let SignedOwner { cookie, csrf } = sign_in_identity(addr, fake, provider, identity).await;
+    Owner {
+        addr,
+        cookie,
+        csrf,
+        origin: common::auth::origin(config),
+    }
+}
+
+/// `identity` of `email` with an `auth_time` `age` seconds old (`None`: no claim).
+fn aged(email: &str, age: Option<i64>) -> Identity {
+    Identity {
+        auth_age: age,
+        ..Identity::of(email)
+    }
+}
+
+/// The status and code of `owner`'s deletion with its cookie, its token and the server's origin.
+async fn deletion(owner: &Owner) -> (u16, Value) {
+    delete_as(
+        owner.addr,
+        &owner.cookie,
+        &owner.csrf,
+        Some(&owner.origin),
+        "/auth/account",
+        &[],
+        "",
+    )
+    .await
+}
+
+fn reauth_required() -> (u16, Value) {
+    (403, Value::from("reauth-required"))
+}
+
+/// Deleting an account needs a recent sign-in at the provider › A deletion long after the sign-in
+/// asks for a fresh one
+#[tokio::test]
+async fn deleting_an_account_needs_a_recent_sign_in_at_the_provider_a_deletion_long_after_the_sign_in_asks_for_a_fresh_one()
+ {
+    let fake = board_oidc_fake::start().await.expect("the fake provider");
+    let text = signed_in_text(&fake, &[A], "reauth_seconds = 1\nsnapshot_seconds = 1");
+    let config = Config::parse(&text).expect("a configuration");
+    let server = common::process::Process::start(&text);
+    let addr = server.addr;
+    let a = owner_of(addr, &fake, &config, "google", &aged(A, Some(0))).await;
+    let (_socket, welcome) = a.join("a").await;
+    assert_eq!(welcome["role"], "owner", "{welcome}");
+    wait_ms(2000).await;
+    assert_eq!(deletion(&a).await, reauth_required());
+    let (_again, welcome) = a.join("a").await;
+    assert_eq!(welcome["role"], "owner", "{welcome}");
+    assert_eq!(rows(&config, "documents", "name", "a"), 1);
+    assert_eq!(server.wait_events("account-delete-reauth").await.len(), 1);
+    assert!(server.events("account-deleted").is_empty());
+}
+
+/// Deleting an account needs a recent sign-in at the provider › A sign-in without `auth_time` is
+/// not fresh
+#[tokio::test]
+async fn deleting_an_account_needs_a_recent_sign_in_at_the_provider_a_sign_in_without_auth_time_is_not_fresh()
+ {
+    let (fake, config, addr) = server(&[A], "snapshot_seconds = 1").await;
+    let a = owner_of(addr, &fake, &config, "google", &aged(A, None)).await;
+    let (_socket, welcome) = a.join("a").await;
+    assert_eq!(welcome["role"], "owner", "{welcome}");
+    assert_eq!(deletion(&a).await, reauth_required());
+    wait_ms(1500).await;
+    assert_eq!(rows(&config, "documents", "name", "a"), 1);
+}
+
+/// Deleting an account needs a recent sign-in at the provider › A sign-in whose `auth_time` is old
+/// is not fresh
+#[tokio::test]
+async fn deleting_an_account_needs_a_recent_sign_in_at_the_provider_a_sign_in_whose_auth_time_is_old_is_not_fresh()
+ {
+    let (fake, config, addr) = server(&[A], "").await;
+    let a = owner_of(addr, &fake, &config, "google", &aged(A, Some(3600))).await;
+    assert_eq!(deletion(&a).await, reauth_required());
+}
+
+/// Deleting an account needs a recent sign-in at the provider › A request cannot claim freshness
+#[tokio::test]
+async fn deleting_an_account_needs_a_recent_sign_in_at_the_provider_a_request_cannot_claim_freshness()
+ {
+    let (fake, config, addr) = server(&[A], "").await;
+    let a = owner_of(addr, &fake, &config, "google", &aged(A, Some(3600))).await;
+    let answer = delete_as(
+        addr,
+        &a.cookie,
+        &a.csrf,
+        Some(&a.origin),
+        "/auth/account?reauth=1",
+        &[("X-Reauth", "1"), ("Content-Type", "application/json")],
+        r#"{"fresh": true}"#,
+    )
+    .await;
+    assert_eq!(answer, reauth_required());
+    assert_eq!(count(&config, "SELECT COUNT(*) FROM owners"), 1);
+}
+
+/// Deleting an account needs a recent sign-in at the provider › A fresh session elsewhere does not
+/// make a session fresh
+#[tokio::test]
+async fn deleting_an_account_needs_a_recent_sign_in_at_the_provider_a_fresh_session_elsewhere_does_not_make_a_session_fresh()
+ {
+    let (fake, config, addr) = server(&[A], "").await;
+    let first = owner_of(addr, &fake, &config, "google", &aged(A, Some(3600))).await;
+    let second = owner_of(addr, &fake, &config, "google", &aged(A, Some(0))).await;
+    assert_eq!(deletion(&first).await, reauth_required());
+    assert_eq!(deletion(&second).await.0, 204);
+}
+
+/// Deleting an account needs a recent sign-in at the provider › Freshness is not told without the
+/// token and the origin
+#[tokio::test]
+async fn deleting_an_account_needs_a_recent_sign_in_at_the_provider_freshness_is_not_told_without_the_token_and_the_origin()
+ {
+    let (fake, config, addr) = server(&[A], "reauth_seconds = 1").await;
+    let a = owner_of(addr, &fake, &config, "google", &aged(A, Some(0))).await;
+    wait_ms(2000).await;
+    let forbidden = (403, Value::from("forbidden"));
+    let without_token = delete_as(
+        addr,
+        &a.cookie,
+        "",
+        Some(&a.origin),
+        "/auth/account",
+        &[],
+        "",
+    )
+    .await;
+    assert_eq!(without_token, forbidden);
+    let other_origin = delete_as(
+        addr,
+        &a.cookie,
+        &a.csrf,
+        Some("http://evil.example"),
+        "/auth/account",
+        &[],
+        "",
+    )
+    .await;
+    assert_eq!(other_origin, forbidden);
+}
+
+/// The value of the parameter `name` in the query of `url`, if any.
+fn param(url: &str, name: &str) -> Option<String> {
+    url.split_once('?')?
+        .1
+        .split('&')
+        .filter_map(|pair| pair.split_once('='))
+        .find(|(n, _)| *n == name)
+        .map(|(_, v)| v.to_owned())
+}
+
+/// An owner re-authenticates at its provider › A re-authentication asks the provider for a fresh
+/// sign-in
+#[tokio::test]
+async fn an_owner_re_authenticates_at_its_provider_a_re_authentication_asks_the_provider_for_a_fresh_sign_in()
+ {
+    let (fake, config, addr) = server(&[A], "").await;
+    let a = owner_of(addr, &fake, &config, "google", &aged(A, Some(0))).await;
+    let provider = fake.url.as_str();
+    let (status, microsoft, _) =
+        common::auth::start_reauth(addr, "microsoft", "/documents", &a.cookie).await;
+    assert_eq!(status, 303, "{microsoft}");
+    assert!(microsoft.starts_with(provider), "{microsoft}");
+    assert_eq!(param(&microsoft, "max_age").as_deref(), Some("300"));
+    assert_eq!(param(&microsoft, "prompt").as_deref(), Some("login"));
+    let (status, google, _) =
+        common::auth::start_reauth(addr, "google", "/documents", &a.cookie).await;
+    assert_eq!(status, 303, "{google}");
+    assert!(google.starts_with(provider), "{google}");
+    assert_eq!(param(&google, "max_age").as_deref(), Some("300"));
+    assert_eq!(param(&google, "prompt"), None, "{google}");
+    let (plain, _) = common::auth::start_sign_in(addr, "google", "/documents").await;
+    assert_eq!(param(&plain, "max_age"), None, "{plain}");
+    assert_eq!(param(&plain, "prompt"), None, "{plain}");
+}
+
+/// An owner re-authenticates at its provider › A re-authentication without a session goes nowhere
+#[tokio::test]
+async fn an_owner_re_authenticates_at_its_provider_a_re_authentication_without_a_session_goes_nowhere()
+ {
+    let (_fake, _config, addr) = server(&[A], "").await;
+    let (status, location, signin) =
+        common::auth::start_reauth(addr, "google", "/documents", "").await;
+    assert_eq!(
+        (status, location.as_str()),
+        (303, "/documents?sign-in=refused")
+    );
+    assert_eq!(signin, "", "a sign-in cookie was set");
+}
+
+/// A re-authentication of `owner` with `provider` and the return path `back`, confirmed at the
+/// provider as `identity`: what the callback, opened with the sign-in cookie of the start and
+/// `owner`'s session cookie, left in the browser.
+async fn reauthenticate(
+    owner: &Owner,
+    fake: &FakeProvider,
+    provider: &str,
+    back: &str,
+    identity: &Identity,
+) -> common::auth::Signed {
+    let (status, authorize, signin) =
+        common::auth::start_reauth(owner.addr, provider, back, &owner.cookie).await;
+    assert_eq!(status, 303, "{authorize}");
+    assert!(!signin.is_empty(), "a sign-in cookie");
+    let back_to = common::auth::confirm(fake, &authorize, identity).await;
+    common::auth::callback(owner.addr, &back_to, &format!("{signin}; {}", owner.cookie)).await
+}
+
+/// An owner re-authenticates at its provider › A re-authentication makes the session fresh
+#[tokio::test]
+async fn an_owner_re_authenticates_at_its_provider_a_re_authentication_makes_the_session_fresh() {
+    let fake = board_oidc_fake::start().await.expect("the fake provider");
+    let text = signed_in_text(&fake, &[A], "reauth_seconds = 2");
+    let config = Config::parse(&text).expect("a configuration");
+    let server = common::process::Process::start(&text);
+    let addr = server.addr;
+    let a = owner_of(addr, &fake, &config, "google", &aged(A, Some(0))).await;
+    let (_socket, welcome) = a.join("a").await;
+    assert_eq!(welcome["role"], "owner", "{welcome}");
+    wait_ms(3000).await;
+    assert_eq!(deletion(&a).await, reauth_required());
+    let sessions = count(&config, "SELECT COUNT(*) FROM sessions");
+    let back = reauthenticate(
+        &a,
+        &fake,
+        "google",
+        "/documents?account=delete",
+        &aged(A, Some(0)),
+    )
+    .await;
+    assert_eq!(back.location, "/documents?account=delete");
+    assert_eq!(back.session(), None, "a session cookie was set");
+    assert_eq!(count(&config, "SELECT COUNT(*) FROM sessions"), sessions);
+    assert_eq!(
+        server.wait_events("reauth").await.len(),
+        1,
+        "{:?}",
+        server.lines()
+    );
+    for line in server.lines() {
+        assert!(!line.to_lowercase().contains(A), "{line}");
+    }
+    assert_eq!(deletion(&a).await.0, 204);
+}
+
+/// An owner re-authenticates at its provider › A re-authentication without `auth_time` that comes
+/// back late is refused
+#[tokio::test]
+async fn an_owner_re_authenticates_at_its_provider_a_re_authentication_without_auth_time_that_comes_back_late_is_refused()
+ {
+    let (fake, config, addr) = server(&[A], "reauth_seconds = 1").await;
+    let a = owner_of(addr, &fake, &config, "google", &aged(A, None)).await;
+    let (status, authorize, signin) =
+        common::auth::start_reauth(addr, "google", "/documents", &a.cookie).await;
+    assert_eq!(status, 303, "{authorize}");
+    wait_ms(2000).await;
+    let back_to = common::auth::confirm(&fake, &authorize, &aged(A, None)).await;
+    let back = common::auth::callback(addr, &back_to, &format!("{signin}; {}", a.cookie)).await;
+    assert_eq!(back.location, "/documents?sign-in=refused");
+    assert_eq!(deletion(&a).await, reauth_required());
+}
+
+/// An owner re-authenticates at its provider › A re-authentication whose `auth_time` is old is
+/// refused
+#[tokio::test]
+async fn an_owner_re_authenticates_at_its_provider_a_re_authentication_whose_auth_time_is_old_is_refused()
+ {
+    let (fake, config, addr) = server(&[A], "").await;
+    let a = owner_of(addr, &fake, &config, "google", &aged(A, Some(3600))).await;
+    let back = reauthenticate(&a, &fake, "google", "/documents", &aged(A, Some(3600))).await;
+    assert_eq!(back.location, "/documents?sign-in=refused");
+    assert_eq!(deletion(&a).await, reauth_required());
+}
+
+/// An owner re-authenticates at its provider › A re-authentication as another account is refused
+#[tokio::test]
+async fn an_owner_re_authenticates_at_its_provider_a_re_authentication_as_another_account_is_refused()
+ {
+    let (fake, config, addr) = server(&[A, B], "").await;
+    let a = owner_of(addr, &fake, &config, "google", &aged(A, Some(3600))).await;
+    let sessions = count(&config, "SELECT COUNT(*) FROM sessions");
+    let back = reauthenticate(&a, &fake, "google", "/documents", &aged(B, Some(0))).await;
+    assert_eq!(back.location, "/documents?sign-in=refused");
+    assert_eq!(back.session(), None, "a session cookie was set");
+    assert_eq!(
+        count(&config, "SELECT COUNT(*) FROM owners"),
+        1,
+        "B's owner row"
+    );
+    assert_eq!(count(&config, "SELECT COUNT(*) FROM sessions"), sessions);
+    assert_eq!(deletion(&a).await, reauth_required());
+}
+
+/// An owner re-authenticates at its provider › A re-authentication callback with another session
+/// is refused
+#[tokio::test]
+async fn an_owner_re_authenticates_at_its_provider_a_re_authentication_callback_with_another_session_is_refused()
+ {
+    let (fake, config, addr) = server(&[A, B], "").await;
+    let a = owner_of(addr, &fake, &config, "google", &aged(A, Some(3600))).await;
+    let b = owner_of(addr, &fake, &config, "google", &aged(B, Some(3600))).await;
+    let (status, authorize, signin) =
+        common::auth::start_reauth(addr, "google", "/documents", &a.cookie).await;
+    assert_eq!(status, 303, "{authorize}");
+    let back_to = common::auth::confirm(&fake, &authorize, &aged(A, Some(0))).await;
+    let back = common::auth::callback(addr, &back_to, &format!("{signin}; {}", b.cookie)).await;
+    assert_eq!(back.location, "/documents?sign-in=refused");
+    assert_eq!(deletion(&a).await, reauth_required());
+    assert_eq!(deletion(&b).await, reauth_required());
+}
+
+/// An owner re-authenticates at its provider › A re-authentication without `auth_time` counts from
+/// its start
+#[tokio::test]
+async fn an_owner_re_authenticates_at_its_provider_a_re_authentication_without_auth_time_counts_from_its_start()
+ {
+    let (fake, config, addr) = server(&[A, B], "reauth_seconds = 2").await;
+    let a = owner_of(addr, &fake, &config, "google", &aged(A, None)).await;
+    let b = owner_of(addr, &fake, &config, "microsoft", &aged(B, None)).await;
+    let back = reauthenticate(&a, &fake, "google", "/documents", &aged(A, None)).await;
+    assert_eq!(back.location, "/documents");
+    let back = reauthenticate(&b, &fake, "microsoft", "/documents", &aged(B, None)).await;
+    assert_eq!(back.location, "/documents");
+    assert_eq!(deletion(&a).await.0, 204);
+    assert_eq!(deletion(&b).await.0, 204);
+}
+
+/// An owner re-authenticates at its provider › A replayed re-authentication callback is refused
+#[tokio::test]
+async fn an_owner_re_authenticates_at_its_provider_a_replayed_re_authentication_callback_is_refused()
+ {
+    let (fake, config, addr) = server(&[A], "reauth_seconds = 2").await;
+    let a = owner_of(addr, &fake, &config, "google", &aged(A, None)).await;
+    let (status, authorize, signin) =
+        common::auth::start_reauth(addr, "google", "/documents", &a.cookie).await;
+    assert_eq!(status, 303, "{authorize}");
+    let back_to = common::auth::confirm(&fake, &authorize, &aged(A, Some(0))).await;
+    let cookies = format!("{signin}; {}", a.cookie);
+    let first = common::auth::callback(addr, &back_to, &cookies).await;
+    assert_eq!(first.location, "/documents");
+    wait_ms(3000).await;
+    let again = common::auth::callback(addr, &back_to, &cookies).await;
+    assert!(
+        again.location.ends_with("sign-in=refused"),
+        "{}",
+        again.location
+    );
+    assert_eq!(deletion(&a).await, reauth_required());
+}

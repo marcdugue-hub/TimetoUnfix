@@ -22,7 +22,8 @@ async fn the_server_gives_the_facts_of_the_privacy_page_from_its_configuration_t
  {
     let server = Process::start(&text_with(
         "privacy_contact = \"privacy@example.test\"\nprivacy_country = \"ca\"\n\
-         trash_seconds = 2592000\nversion_retention_seconds = 604800\nmedia_grace_seconds = 86400",
+         trash_seconds = 2592000\nversion_retention_seconds = 604800\nmedia_grace_seconds = 86400\n\
+         session_seconds = 2592000\nlog_retention_days = 14",
     ));
     tokio::time::sleep(SILENCE).await;
     let before = server.lines().len();
@@ -41,6 +42,8 @@ async fn the_server_gives_the_facts_of_the_privacy_page_from_its_configuration_t
             "trashDays": 30,
             "versionDays": 7,
             "imageDays": 1,
+            "sessionDays": 30,
+            "logDays": 14,
         })
     );
     assert_eq!(answer.header("set-cookie"), None);
@@ -73,6 +76,12 @@ async fn the_server_gives_the_facts_of_the_privacy_page_from_its_configuration_a
     let facts = answer.json();
     assert_eq!(facts["contact"], serde_json::Value::Null);
     assert_eq!(facts["country"], serde_json::Value::Null);
+    // Given as null, not left out (change `privacy-reauth-retention`, design D7).
+    assert_eq!(
+        facts.get("logDays"),
+        Some(&serde_json::Value::Null),
+        "{facts}"
+    );
     // A few seconds read as one day, rounded up.
     assert_eq!(facts["trashDays"], 1);
 }

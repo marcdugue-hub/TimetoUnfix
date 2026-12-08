@@ -102,6 +102,25 @@ struct Pending {
     verifier: PkceCodeVerifier,
     back: String,
     until: Instant,
+    /// A re-authentication (change `privacy-reauth-retention`, design D4): the session it is
+    /// bound to. Kept server side only.
+    reauth: Option<Reauth>,
+    /// The server's Unix seconds at the start (design D11).
+    started: i64,
+}
+
+/// The session a re-authentication is bound to (design D4): the hash of its token, its owner and
+/// the email hash of that owner.
+struct Reauth {
+    token_hash: Vec<u8>,
+    owner: i64,
+    email_hash: Vec<u8>,
+}
+
+/// What a callback that passed did: a new session (its `Set-Cookie`), or a session made fresh.
+enum Done {
+    Session(String),
+    Reauth,
 }
 
 /// The sign-ins in progress and the HTTP client of the providers.
@@ -271,19 +290,39 @@ fn redirect(location: &str, cookies: &[String]) -> Response {
 pub(crate) async fn start(
     Path(provider): Path<String>,
     RawQuery(query): RawQuery,
+    headers: HeaderMap,
     State(hub): State<Arc<Hub>>,
 ) -> Response {
     let Some(kind) = Kind::of(&provider) else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let back = own_path(query_value(query.as_deref(), "return").unwrap_or_default());
+    // A re-authentication (change `privacy-reauth-retention`, design D4) is bound to the stored
+    // session of the browser; without one it never reaches the provider.
+    let reauth = if query_value(query.as_deref(), "reauth").as_deref() == Some("1") {
+        let Some((token, session)) = crate::session::current(&hub, &headers).await else {
+            log::info(
+                "sign-in-refused",
+                serde_json::json!({ "provider": kind.key(), "reason": "reauth-without-session" }),
+            );
+            let separator = if back.contains('?') { '&' } else { '?' };
+            return redirect(&format!("{back}{separator}sign-in=refused"), &[]);
+        };
+        Some(Reauth {
+            token_hash: token_hash(&token),
+            owner: session.owner,
+            email_hash: session.email_hash,
+        })
+    } else {
+        None
+    };
     let client = match client(&hub, kind).await {
         Ok((client, _)) => client,
         Err(Outcome::Refused(_)) => return StatusCode::NOT_FOUND.into_response(),
         Err(Outcome::Failed) => return StatusCode::BAD_GATEWAY.into_response(),
     };
     let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
-    let (url, state, nonce) = client
+    let mut request = client
         .authorize_url(
             CoreAuthenticationFlow::AuthorizationCode,
             CsrfToken::new_random,
@@ -291,8 +330,16 @@ pub(crate) async fn start(
         )
         .add_scope(Scope::new("email".to_owned()))
         .add_scope(Scope::new("profile".to_owned()))
-        .set_pkce_challenge(challenge)
-        .url();
+        .set_pkce_challenge(challenge);
+    if reauth.is_some() {
+        // `max_age` for both providers (the provider then returns `auth_time`); `prompt=login`
+        // for Microsoft only, Google documents no such value (design D4).
+        request = request.set_max_age(Duration::from_secs(hub.config.reauth_seconds));
+        if kind == Kind::Microsoft {
+            request = request.add_prompt(CoreAuthPrompt::Login);
+        }
+    }
+    let (url, state, nonce) = request.url();
     {
         let mut pending = hub.sign_ins.pending.lock().expect("the sign-ins");
         let now = Instant::now();
@@ -308,6 +355,8 @@ pub(crate) async fn start(
                 verifier,
                 back,
                 until: now + Duration::from_secs(SIGN_IN_SECONDS),
+                reauth,
+                started: now_seconds(),
             },
         );
     }
@@ -345,14 +394,20 @@ pub(crate) async fn callback(
     let back = pending.back.clone();
     // The sign-in cookie binds the state to the browser that started it (login CSRF, design D3).
     let outcome = if cookie(&headers, SIGN_IN_COOKIE).as_deref() == Some(state.as_str()) {
-        signed_in(&hub, kind, code, pending).await
+        let browser = cookie(&headers, SESSION_COOKIE).map(|t| token_hash(&t));
+        signed_in(&hub, kind, code, pending, browser).await
     } else {
         Err(Outcome::Refused("browser"))
     };
     match outcome {
-        Ok(session) => {
+        Ok(Done::Session(session)) => {
             log::info("sign-in", serde_json::json!({ "provider": kind.key() }));
             redirect(&back, &[clear, session])
+        }
+        // No new session nor cookie: the bound session was made fresh (design D4).
+        Ok(Done::Reauth) => {
+            log::info("reauth", serde_json::json!({ "provider": kind.key() }));
+            redirect(&back, &[clear])
         }
         Err(outcome) => {
             // The provider and the reason only: never an address (design D5).
@@ -378,13 +433,16 @@ pub(crate) async fn callback(
     }
 }
 
-/// The exchange of `code` and the checks of the ID token; the `Set-Cookie` of the new session.
+/// The exchange of `code` and the checks of the ID token; the `Set-Cookie` of the new session, or
+/// for a re-authentication the bound session made fresh (design D4). `browser` is the hash of the
+/// session cookie the browser of the callback carries.
 async fn signed_in(
     hub: &Hub,
     kind: Kind,
     code: String,
     pending: Pending,
-) -> Result<String, Outcome> {
+    browser: Option<Vec<u8>>,
+) -> Result<Done, Outcome> {
     let (client, issuer) = client(hub, kind).await?;
     let answer = client
         .exchange_code(AuthorizationCode::new(code))
@@ -402,6 +460,13 @@ async fn signed_in(
     let claims = token
         .claims(&verifier, &pending.nonce)
         .map_err(|_| Outcome::Refused("token"))?;
+    // The time of the credential entry at the provider, read after the crate's checks; a time
+    // more than a minute ahead is refused. Stored as is, or unknown: never the time of the
+    // callback (change `privacy-reauth-retention`, design D2).
+    let auth_time = claims.auth_time().map(|t| t.timestamp());
+    if auth_time.is_some_and(|t| t > now_seconds() + 60) {
+        return Err(Outcome::Refused("auth-time"));
+    }
     if kind == Kind::Microsoft {
         // The issuer must be the template with the tenant of the token (design D1).
         let tenant = claims
@@ -431,6 +496,11 @@ async fn signed_in(
     if !hub.whitelist.holds(&hash) {
         return Err(Outcome::Refused("not-on-whitelist"));
     }
+    if let Some(reauth) = pending.reauth {
+        // The time of the re-authentication: `auth_time`, else the start (design D11).
+        let at = auth_time.unwrap_or(pending.started);
+        return made_fresh(hub, reauth, &hash, browser, at).await;
+    }
     let store = Arc::clone(&hub.store);
     let token = drawn_token();
     let csrf = drawn_token();
@@ -439,16 +509,54 @@ async fn signed_in(
     let provider = kind.key();
     tokio::task::spawn_blocking(move || {
         let owner = store.owner_signed_in(provider, &subject, &hash, &name)?;
-        store.create_session(&stored_hash, owner, &csrf, expires)
+        store.create_session(&stored_hash, owner, &csrf, expires, provider, auth_time)
     })
     .await
     .map_err(|_| Outcome::Failed)?
     .map_err(|_| Outcome::Failed)?;
-    Ok(set_cookie(
+    Ok(Done::Session(set_cookie(
         SESSION_COOKIE,
         &token,
         hub.config.session_seconds,
-    ))
+    )))
+}
+
+/// The callback of a re-authentication that passed every check of a sign-in (change
+/// `privacy-reauth-retention`, design D4, D11): the browser carries the bound session, the token
+/// confirms the bound account, and `at`, the time of the re-authentication, is no older than
+/// `reauth_seconds`; then the bound session is made fresh from `at` (design D2, read by the
+/// deletion, design D3). No session opened, no owner nor identity changed.
+async fn made_fresh(
+    hub: &Hub,
+    reauth: Reauth,
+    hash: &[u8],
+    browser: Option<Vec<u8>>,
+    at: i64,
+) -> Result<Done, Outcome> {
+    // The browser of the callback carries the bound session.
+    if browser.as_deref() != Some(reauth.token_hash.as_slice()) {
+        return Err(Outcome::Refused("browser"));
+    }
+    // The same account, never another one, even a whitelisted one.
+    if hash != reauth.email_hash.as_slice() {
+        return Err(Outcome::Refused("other-account"));
+    }
+    if now_seconds() - at > hub.config.reauth_seconds as i64 {
+        return Err(Outcome::Refused("stale"));
+    }
+    let store = Arc::clone(&hub.store);
+    let refreshed = tokio::task::spawn_blocking(move || {
+        store.refresh_session(&reauth.token_hash, reauth.owner, at)
+    })
+    .await
+    .map_err(|_| Outcome::Failed)?
+    .map_err(|_| Outcome::Failed)?;
+    // A session ended, expired or deleted between the start and the callback changes nothing.
+    if refreshed {
+        Ok(Done::Reauth)
+    } else {
+        Err(Outcome::Refused("browser"))
+    }
 }
 
 /// True when the provider `kind` states the address of the token verified (design D2).

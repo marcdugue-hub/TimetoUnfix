@@ -77,6 +77,9 @@ pub struct Identity {
     pub tenant: String,
     /// `none`, `wrong-audience`, `wrong-signature`, `wrong-nonce` or `issuer-other-tenant`.
     pub fault: String,
+    /// The age of the `auth_time` claim in seconds (negative: in the future); `None`, no claim
+    /// (design D8 of privacy-reauth-retention). `Some(0)` by default: the person signed in now.
+    pub auth_age: Option<i64>,
 }
 
 impl Identity {
@@ -89,6 +92,7 @@ impl Identity {
             verified: true,
             tenant: WORK_TENANT.to_owned(),
             fault: "none".to_owned(),
+            auth_age: Some(0),
         }
     }
 
@@ -104,6 +108,11 @@ impl Identity {
         );
         if self.verified {
             out.push_str("&verified=on");
+        }
+        match self.auth_age {
+            Some(0) => {}
+            Some(age) => out.push_str(&format!("&auth_age={age}")),
+            None => out.push_str("&auth_age=none"),
         }
         out
     }
@@ -249,6 +258,15 @@ impl Fake {
         if !field("name").is_empty() {
             claims["name"] = json!(field("name"));
         }
+        // `auth_age`: empty, now; `none`, no claim; a whole number, that many seconds ago.
+        match field("auth_age").trim() {
+            "" => claims["auth_time"] = json!(now),
+            "none" => {}
+            age => {
+                let age: i64 = age.parse().unwrap_or(0);
+                claims["auth_time"] = json!(now as i64 - age);
+            }
+        }
         let key = if fault == "wrong-signature" {
             &self.rogue
         } else {
@@ -305,7 +323,7 @@ async fn discovery(State(fake): State<Arc<Fake>>, kind: Kind) -> Json<Value> {
         "id_token_signing_alg_values_supported": ["RS256"],
         "scopes_supported": ["openid", "email", "profile"],
         "token_endpoint_auth_methods_supported": ["client_secret_post", "client_secret_basic"],
-        "claims_supported": ["sub", "iss", "aud", "exp", "iat", "nonce", "email", "name"],
+        "claims_supported": ["sub", "iss", "aud", "exp", "iat", "nonce", "email", "name", "auth_time"],
         "code_challenge_methods_supported": ["S256"],
     }))
 }
@@ -343,6 +361,7 @@ async fn form(Query(request): Query<HashMap<String, String>>) -> Html<String> {
          <p><label>Name <input name=\"name\" type=\"text\"></label></p>\
          <p><label><input name=\"verified\" type=\"checkbox\" checked> Verified</label></p>\
          <p><label>Tenant <input name=\"tenant\" type=\"text\" value=\"{WORK_TENANT}\"></label></p>\
+         <p><label>Auth age <input name=\"auth_age\" type=\"text\"></label></p>\
          <p><label>Fault <select name=\"fault\">\
          <option value=\"none\">none</option>\
          <option value=\"wrong-audience\">wrong audience</option>\
