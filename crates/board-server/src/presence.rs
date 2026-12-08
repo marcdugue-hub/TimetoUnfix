@@ -46,6 +46,16 @@ pub(crate) fn peers_for(room: &Room, viewer: &str) -> Utf8Bytes {
             if let Some(page) = p.page.as_deref().filter(|page| seer.sees(page)) {
                 entry["page"] = json!(page);
                 entry["held"] = json!(p.held);
+                // On the seer's lent page, only the shapes it was sent (change
+                // `slide-page-masking`, design D4).
+                if let Some(masked) = seer.masked.as_ref().filter(|m| m.id.0 == page) {
+                    let held: Vec<&String> = p
+                        .held
+                        .iter()
+                        .filter(|id| masked.shapes.iter().any(|s| &s.id.0 == *id))
+                        .collect();
+                    entry["held"] = json!(held);
+                }
             }
             entry
         })
@@ -290,6 +300,7 @@ mod tests {
             select_n: 0,
             last_seen: Instant::now(),
             slide: None,
+            masked: None,
         }
     }
 

@@ -519,3 +519,572 @@ async fn the_slides_of_a_presentation_do_not_share_their_pages_a_lent_slide_page
     );
     owner_moves_f2(&mut w).await;
 }
+
+/// A signed-in server and its first owner on board "a" of the pages "p1" (named "One", the frame
+/// "f1") and "p2" (named `name`, holding `shapes`), whose slides are `slides` (change
+/// `slide-page-masking`).
+async fn lent_board(name: &str, shapes: Vec<board_model::Shape>, slides: &[&str]) -> Workshop {
+    let fake = board_oidc_fake::start().await.expect("the fake provider");
+    let config = config_signed_in(&fake, &[A, B]);
+    let addr = start(config.clone()).await;
+    let owner = Owner::sign_in(addr, &fake, &config, A).await;
+    let (mut socket, welcome) = owner.join("a").await;
+    with_pages(
+        &mut socket,
+        vec![
+            named_page("p1", "One", vec![frame_at("f1", 0.0)]),
+            named_page("p2", name, shapes),
+        ],
+    )
+    .await;
+    apply(
+        &mut socket,
+        vec![PatchOp::Slides {
+            ids: slides.iter().map(|s| ShapeId::new(s)).collect(),
+        }],
+    )
+    .await;
+    Workshop {
+        fake,
+        config,
+        owner,
+        socket,
+        welcome,
+    }
+}
+
+/// A shape of `kind` `id` at `x`, `y` of `w` by `h`.
+fn shape_at(id: &str, kind: &str, x: f64, y: f64, w: f64, h: f64) -> board_model::Shape {
+    serde_json::from_value(serde_json::json!({
+        "id": id, "kind": kind, "x": x, "y": y, "w": w, "h": h
+    }))
+    .expect("a shape")
+}
+
+/// A Post-it `id` at `x`, `y`, of 100 by 100.
+fn note_at(id: &str, x: f64, y: f64) -> board_model::Shape {
+    shape_at(id, "postIt", x, y, 100.0, 100.0)
+}
+
+/// The frame "f2" at (0, 0) of 320 by 180.
+fn f2() -> board_model::Shape {
+    frame_at("f2", 0.0)
+}
+
+/// Every raw text frame that arrives on `socket` until it stays silent for a while.
+async fn raw_frames(socket: &mut Socket) -> Vec<String> {
+    let mut found = Vec::new();
+    while let Ok(Some(Ok(message))) = tokio::time::timeout(SILENCE, socket.next()).await {
+        if let Message::Text(text) = message {
+            found.push(text.to_string());
+        }
+    }
+    found
+}
+
+/// The parsed messages of the raw frames `raw`.
+fn parsed(raw: &[String]) -> Vec<Value> {
+    raw.iter()
+        .map(|text| serde_json::from_str(text).expect("a JSON message"))
+        .collect()
+}
+
+/// Asserts that no frame of `raw` holds any of `hidden`.
+fn holds_none(raw: &[String], hidden: &[&str]) {
+    for text in raw {
+        for h in hidden {
+            assert!(!text.contains(h), "a frame holds {h}: {text}");
+        }
+    }
+}
+
+/// The page "p2" of the last welcome of `messages` that holds it.
+fn lent_page(messages: &[Value]) -> board_model::Page {
+    let welcome = messages
+        .iter()
+        .rev()
+        .find(|m| welcome_holds(m, "p2"))
+        .unwrap_or_else(|| panic!("a welcome holding p2: {messages:?}"));
+    document_of(welcome)
+        .pages
+        .into_iter()
+        .find(|p| p.id.0 == "p2")
+        .expect("the page p2")
+}
+
+/// The ids of the shapes of `page`.
+fn shape_ids(page: &board_model::Page) -> Vec<String> {
+    page.shapes.iter().map(|s| s.id.0.clone()).collect()
+}
+
+/// The guest Bob of the link sharing "p1" of `w`, then the owner presents "f2": every raw frame
+/// the guest received, its first welcome included.
+async fn present_f2_to_guest(w: &mut Workshop) -> (Socket, Vec<String>) {
+    let (mut guest, welcome) = w.guest("Bob", &["p1"]).await;
+    let mut raw = vec![welcome.to_string()];
+    raw.extend(raw_frames(&mut guest).await);
+    send_present(&mut w.socket, Some("f2")).await;
+    raw.extend(raw_frames(&mut guest).await);
+    (guest, raw)
+}
+
+/// A lent slide page holds only what the slide shows › The server sends the lent page without its
+/// name
+#[tokio::test]
+async fn a_lent_slide_page_holds_only_what_the_slide_shows_the_server_sends_the_lent_page_without_its_name()
+ {
+    let mut w = lent_board(
+        "Secret plan",
+        vec![f2(), note_at("in", 10.0, 10.0)],
+        &["f1", "f2"],
+    )
+    .await;
+    let (_guest, raw) = present_f2_to_guest(&mut w).await;
+    let page = lent_page(&parsed(&raw));
+    assert_eq!(page.name, "", "{page:?}");
+    holds_none(&raw, &["Secret plan"]);
+}
+
+/// A lent slide page holds only what the slide shows › The server sends only the shapes that
+/// reach the frame
+#[tokio::test]
+async fn a_lent_slide_page_holds_only_what_the_slide_shows_the_server_sends_only_the_shapes_that_reach_the_frame()
+ {
+    let mut turned = note_at("turned", 330.0, 10.0);
+    turned.angle = Some(90.0);
+    let shapes = vec![
+        f2(),
+        note_at("in", 10.0, 10.0),
+        note_at("across", 300.0, 10.0),
+        note_at("out", 1000.0, 1000.0),
+        note_at("edge", 320.0, 10.0),
+        turned,
+    ];
+    let mut w = lent_board("Two", shapes, &["f1", "f2"]).await;
+    let (_guest, raw) = present_f2_to_guest(&mut w).await;
+    let page = lent_page(&parsed(&raw));
+    assert_eq!(shape_ids(&page), ["f2", "in", "across", "turned"]);
+    assert_eq!(page.shapes[2], note_at("across", 300.0, 10.0));
+    holds_none(&raw, &["\"out\"", "\"edge\""]);
+}
+
+/// A connector `id` from the right side of `from` at (`x0`, `y0`) to the left side of `to` at
+/// (`x1`, `y1`), its box the bounds of its two ends.
+fn connector(id: &str, from: (&str, f64, f64), to: (&str, f64, f64)) -> board_model::Shape {
+    let (x, y) = (from.1.min(to.1), from.2.min(to.2));
+    serde_json::from_value(serde_json::json!({
+        "id": id, "kind": "connector", "x": x, "y": y,
+        "w": (to.1 - from.1).abs(), "h": (to.2 - from.2).abs(),
+        "connector": {
+            "from": { "x": from.1, "y": from.2, "shape": from.0, "anchor": "right" },
+            "to": { "x": to.1, "y": to.2, "shape": to.0, "anchor": "left" },
+            "route": "straight",
+            "points": []
+        }
+    }))
+    .expect("a connector")
+}
+
+/// A lent slide page holds only what the slide shows › A connector to a hidden shape reaches the
+/// follower with a free end
+#[tokio::test]
+async fn a_lent_slide_page_holds_only_what_the_slide_shows_a_connector_to_a_hidden_shape_reaches_the_follower_with_a_free_end()
+ {
+    let shapes = vec![
+        f2(),
+        note_at("in", 10.0, 10.0),
+        note_at("out", 1000.0, 1000.0),
+        note_at("far", 1500.0, 1000.0),
+        connector("c1", ("in", 110.0, 60.0), ("out", 1000.0, 1050.0)),
+        connector("c2", ("out", 1100.0, 1050.0), ("far", 1500.0, 1050.0)),
+    ];
+    let mut w = lent_board("Two", shapes, &["f1", "f2"]).await;
+    let (_guest, raw) = present_f2_to_guest(&mut w).await;
+    let page = lent_page(&parsed(&raw));
+    assert_eq!(shape_ids(&page), ["f2", "in", "c1"]);
+    let c1 = page.shapes[2].connector.as_ref().expect("a connector");
+    assert_eq!(c1.from.shape, Some(ShapeId::new("in")));
+    assert_eq!(c1.from.anchor, Some(board_model::Anchor::Right));
+    assert_eq!((c1.to.x, c1.to.y), (1000.0, 1050.0));
+    assert_eq!(c1.to.shape, None, "{c1:?}");
+    assert_eq!(c1.to.anchor, None, "{c1:?}");
+    holds_none(&raw, &["\"out\"", "\"c2\""]);
+}
+
+/// A Post-it `id` at `x`, `y` in the group `group`.
+fn grouped(id: &str, x: f64, y: f64, group: &str) -> board_model::Shape {
+    let mut shape = note_at(id, x, y);
+    shape.group = Some(board_model::GroupId::new(group));
+    shape
+}
+
+/// The ids of the groups of `page`.
+fn group_ids(page: &board_model::Page) -> Vec<String> {
+    page.groups.iter().map(|g| g.id.0.clone()).collect()
+}
+
+/// A lent slide page holds only what the slide shows › A group is sent only with a sent member
+#[tokio::test]
+async fn a_lent_slide_page_holds_only_what_the_slide_shows_a_group_is_sent_only_with_a_sent_member()
+{
+    let shapes = vec![
+        f2(),
+        grouped("in", 10.0, 10.0, "g1"),
+        grouped("out", 1000.0, 1000.0, "g1"),
+        grouped("o1", 1200.0, 1000.0, "g2"),
+        grouped("o2", 1400.0, 1000.0, "g2"),
+    ];
+    let mut page = named_page("p2", "Two", shapes);
+    page.groups = vec![
+        board_model::Group {
+            id: board_model::GroupId::new("g0"),
+            parent: None,
+        },
+        board_model::Group {
+            id: board_model::GroupId::new("g1"),
+            parent: Some(board_model::GroupId::new("g0")),
+        },
+        board_model::Group {
+            id: board_model::GroupId::new("g2"),
+            parent: None,
+        },
+    ];
+    let mut w = lent_board("Two", Vec::new(), &["f1"]).await;
+    apply(
+        &mut w.socket,
+        vec![
+            PatchOp::PageDelete {
+                id: board_model::PageId::new("p2"),
+            },
+            PatchOp::PageCreate { page, index: 1 },
+            PatchOp::Slides {
+                ids: vec![ShapeId::new("f1"), ShapeId::new("f2")],
+            },
+        ],
+    )
+    .await;
+    let (_guest, raw) = present_f2_to_guest(&mut w).await;
+    let page = lent_page(&parsed(&raw));
+    assert_eq!(shape_ids(&page), ["f2", "in"]);
+    assert_eq!(group_ids(&page), ["g0", "g1"]);
+    holds_none(&raw, &["\"g2\"", "\"o1\"", "\"o2\"", "\"out\""]);
+}
+
+/// An image `id` of the asset `asset` at `x`, `y`, of 100 by 100.
+fn image_at(id: &str, asset: &str, x: f64, y: f64) -> board_model::Shape {
+    serde_json::from_value(serde_json::json!({
+        "id": id, "kind": "image", "x": x, "y": y, "w": 100.0, "h": 100.0, "asset": asset
+    }))
+    .expect("an image")
+}
+
+/// A lent slide page holds only what the slide shows › The image of a hidden shape is never named
+/// to the follower (an online image is named by the `asset` of its shape; the welcome's list of
+/// assets, which an imported board fills, is pinned by the inline test
+/// `view_document_masks_the_lent_page_and_its_assets`)
+#[tokio::test]
+async fn a_lent_slide_page_holds_only_what_the_slide_shows_the_image_of_a_hidden_shape_is_never_named_to_the_follower()
+ {
+    let shapes = vec![
+        f2(),
+        image_at("i-in", "a-in", 10.0, 10.0),
+        image_at("i-out", "a-out", 1000.0, 1000.0),
+    ];
+    let mut w = lent_board("Two", shapes, &["f1", "f2"]).await;
+    let (_guest, raw) = present_f2_to_guest(&mut w).await;
+    let messages = parsed(&raw);
+    let page = lent_page(&messages);
+    assert_eq!(shape_ids(&page), ["f2", "i-in"]);
+    assert_eq!(page.shapes[1].asset.as_deref(), Some("a-in"));
+    holds_none(&raw, &["a-out"]);
+}
+
+/// A lent slide page holds only what the slide shows › A follower who joins during the
+/// presentation receives the masked page
+#[tokio::test]
+async fn a_lent_slide_page_holds_only_what_the_slide_shows_a_follower_who_joins_during_the_presentation_receives_the_masked_page()
+ {
+    let shapes = vec![f2(), note_at("out", 1000.0, 1000.0)];
+    let mut w = lent_board("Secret plan", shapes, &["f1", "f2"]).await;
+    send_present(&mut w.socket, Some("f2")).await;
+    frames_of_any(&mut w.socket).await;
+    let (mut guest, welcome) = w.guest("Dan", &["p1"]).await;
+    let mut raw = vec![welcome.to_string()];
+    raw.extend(raw_frames(&mut guest).await);
+    let page = lent_page(&[welcome]);
+    assert_eq!(page.name, "");
+    assert_eq!(shape_ids(&page), ["f2"]);
+    holds_none(&raw, &["Secret plan", "\"out\""]);
+}
+
+/// A lent slide page holds only what the slide shows › A participant who shares the slide page
+/// receives it whole
+#[tokio::test]
+async fn a_lent_slide_page_holds_only_what_the_slide_shows_a_participant_who_shares_the_slide_page_receives_it_whole()
+ {
+    let shapes = vec![f2(), note_at("out", 1000.0, 1000.0)];
+    let mut w = lent_board("Secret plan", shapes, &["f1", "f2"]).await;
+    let (mut guest, _) = w.guest("Bob", &["p1", "p2"]).await;
+    frames_of_any(&mut guest).await;
+    send_present(&mut w.socket, Some("f2")).await;
+    frames_of_any(&mut guest).await;
+    frames_of_any(&mut w.socket).await;
+    // A refusal resends the welcome: the page as the guest sees it now.
+    send(
+        &mut guest,
+        serde_json::json!({ "t": "patch", "patch": "nonsense" }),
+    )
+    .await;
+    let page = lent_page(&frames_of(&mut guest, "welcome").await);
+    assert_eq!(page.name, "Secret plan");
+    assert_eq!(shape_ids(&page), ["f2", "out"]);
+    let p2 = board_model::PageId::new("p2");
+    send_patch(
+        &mut w.socket,
+        vec![put_on(&p2, note_at("out", 1200.0, 1000.0))],
+    )
+    .await;
+    let patch = next_of(&mut guest, "patch").await;
+    assert_eq!(
+        patch["patch"]["ops"],
+        serde_json::json!([put_on(&p2, note_at("out", 1200.0, 1000.0))]),
+        "{patch}"
+    );
+}
+
+/// The board "a" of `shapes` on "p2", the owner presenting "f2" and a guest of the link sharing
+/// "p1" connected, every frame read on both sides.
+async fn presenting_f2(shapes: Vec<board_model::Shape>, slides: &[&str]) -> (Workshop, Socket) {
+    let mut w = lent_board("Two", shapes, slides).await;
+    let (guest, _) = present_f2_to_guest(&mut w).await;
+    frames_of_any(&mut w.socket).await;
+    (w, guest)
+}
+
+/// Sends the patch `ops` of the owner of `w`: its number, once echoed.
+async fn owner_applies(w: &mut Workshop, ops: Vec<PatchOp>) -> u64 {
+    send_patch(&mut w.socket, ops).await;
+    let message = next_of_either(&mut w.socket, &["patch", "error"]).await;
+    assert_eq!(message["t"], "patch", "{message}");
+    message["seq"].as_u64().expect("a number")
+}
+
+/// The patch numbered `seq` among the raw frames `raw`: its raw text and its operations.
+fn numbered_in(raw: &[String], seq: u64) -> (String, Vec<Value>) {
+    let text = raw
+        .iter()
+        .find(|text| {
+            let m: Value = serde_json::from_str(text).expect("JSON");
+            m["t"] == "patch" && m["seq"] == seq
+        })
+        .unwrap_or_else(|| panic!("a patch numbered {seq}: {raw:?}"))
+        .clone();
+    let m: Value = serde_json::from_str(&text).expect("JSON");
+    let ops = m["patch"]["ops"].as_array().expect("operations").clone();
+    (text, ops)
+}
+
+fn p2() -> board_model::PageId {
+    board_model::PageId::new("p2")
+}
+
+/// A lent slide page holds only what the slide shows › The edit of a hidden shape reaches no
+/// follower
+#[tokio::test]
+async fn a_lent_slide_page_holds_only_what_the_slide_shows_the_edit_of_a_hidden_shape_reaches_no_follower()
+ {
+    let (mut w, mut guest) =
+        presenting_f2(vec![f2(), note_at("out", 1000.0, 1000.0)], &["f1", "f2"]).await;
+    let mut moved = note_at("out", 1200.0, 1000.0);
+    moved.text = Some("Hidden".to_owned());
+    let seq = owner_applies(
+        &mut w,
+        vec![
+            put_on(&p2(), moved),
+            PatchOp::PageRename {
+                id: p2(),
+                name: "Secret plan".to_owned(),
+            },
+        ],
+    )
+    .await;
+    let raw = raw_frames(&mut guest).await;
+    let (text, _) = numbered_in(&raw, seq);
+    for hidden in ["\"out\"", "Hidden", "Secret plan"] {
+        assert!(!text.contains(hidden), "the patch holds {hidden}: {text}");
+    }
+    holds_none(&raw, &["\"out\"", "Hidden", "Secret plan"]);
+}
+
+/// The operations of `ops` of kind `op` naming the shape `id` (by `id` or by `shape.id`).
+fn ops_of<'a>(ops: &'a [Value], op: &str, id: &str) -> Vec<&'a Value> {
+    ops.iter()
+        .filter(|o| o["op"] == op && (o["id"] == id || o["shape"]["id"] == id))
+        .collect()
+}
+
+/// A lent slide page holds only what the slide shows › A shape moved out of the slide leaves the
+/// follower's board
+#[tokio::test]
+async fn a_lent_slide_page_holds_only_what_the_slide_shows_a_shape_moved_out_of_the_slide_leaves_the_followers_board()
+ {
+    let (mut w, mut guest) =
+        presenting_f2(vec![f2(), note_at("in", 10.0, 10.0)], &["f1", "f2"]).await;
+    let seq = owner_applies(&mut w, vec![put_on(&p2(), note_at("in", 1000.0, 1000.0))]).await;
+    let raw = raw_frames(&mut guest).await;
+    let (text, ops) = numbered_in(&raw, seq);
+    assert_eq!(ops_of(&ops, "delete", "in").len(), 1, "{text}");
+    assert_eq!(ops_of(&ops, "put", "in"), Vec::<&Value>::new(), "{text}");
+    holds_none(&raw, &["1000.0"]);
+}
+
+/// A lent slide page holds only what the slide shows › A shape moved into the slide reaches the
+/// follower
+#[tokio::test]
+async fn a_lent_slide_page_holds_only_what_the_slide_shows_a_shape_moved_into_the_slide_reaches_the_follower()
+ {
+    let (mut w, mut guest) =
+        presenting_f2(vec![f2(), note_at("out", 1000.0, 1000.0)], &["f1", "f2"]).await;
+    let seq = owner_applies(&mut w, vec![put_on(&p2(), note_at("out", 20.0, 20.0))]).await;
+    let raw = raw_frames(&mut guest).await;
+    let (text, ops) = numbered_in(&raw, seq);
+    let puts = ops_of(&ops, "put", "out");
+    assert_eq!(puts.len(), 1, "{text}");
+    assert_eq!(
+        serde_json::from_value::<board_model::Shape>(puts[0]["shape"].clone()).expect("a shape"),
+        note_at("out", 20.0, 20.0)
+    );
+}
+
+/// A lent slide page holds only what the slide shows › Moving the presented frame cuts the page
+/// again
+#[tokio::test]
+async fn a_lent_slide_page_holds_only_what_the_slide_shows_moving_the_presented_frame_cuts_the_page_again()
+ {
+    let (mut w, mut guest) = presenting_f2(
+        vec![
+            f2(),
+            note_at("in", 10.0, 10.0),
+            note_at("out", 1000.0, 1000.0),
+        ],
+        &["f1", "f2"],
+    )
+    .await;
+    let moved = shape_at("f2", "frame", 900.0, 900.0, 320.0, 180.0);
+    let seq = owner_applies(&mut w, vec![put_on(&p2(), moved)]).await;
+    let raw = raw_frames(&mut guest).await;
+    let (text, ops) = numbered_in(&raw, seq);
+    assert_eq!(ops_of(&ops, "put", "f2").len(), 1, "{text}");
+    assert_eq!(ops_of(&ops, "put", "out").len(), 1, "{text}");
+    assert_eq!(ops_of(&ops, "delete", "in").len(), 1, "{text}");
+}
+
+/// A lent slide page holds only what the slide shows › Undoing the deletion of the lent page sends
+/// it masked
+#[tokio::test]
+async fn a_lent_slide_page_holds_only_what_the_slide_shows_undoing_the_deletion_of_the_lent_page_sends_it_masked()
+ {
+    let shapes = vec![f2(), note_at("out", 1000.0, 1000.0)];
+    let mut w = lent_board("Secret plan", shapes.clone(), &["f1", "f2"]).await;
+    let (mut guest, _) = present_f2_to_guest(&mut w).await;
+    frames_of_any(&mut w.socket).await;
+    owner_applies(&mut w, vec![PatchOp::PageDelete { id: p2() }]).await;
+    let seq = owner_applies(
+        &mut w,
+        vec![PatchOp::PageCreate {
+            page: named_page("p2", "Secret plan", shapes),
+            index: 1,
+        }],
+    )
+    .await;
+    let raw = raw_frames(&mut guest).await;
+    let (text, ops) = numbered_in(&raw, seq);
+    let created: Vec<&Value> = ops.iter().filter(|o| o["op"] == "pageCreate").collect();
+    assert_eq!(created.len(), 1, "{text}");
+    let page: board_model::Page =
+        serde_json::from_value(created[0]["page"].clone()).expect("a page");
+    assert_eq!(page.name, "", "{text}");
+    assert_eq!(shape_ids(&page), ["f2"], "{text}");
+    holds_none(&raw, &["Secret plan", "\"out\""]);
+}
+
+/// A lent slide page holds only what the slide shows › A change of the sequence names no hidden
+/// frame to a follower
+#[tokio::test]
+async fn a_lent_slide_page_holds_only_what_the_slide_shows_a_change_of_the_sequence_names_no_hidden_frame_to_a_follower()
+ {
+    let (mut w, mut guest) = presenting_f2(vec![f2(), frame_at("f3", 1000.0)], &["f1", "f2"]).await;
+    let seq = owner_applies(
+        &mut w,
+        vec![PatchOp::Slides {
+            ids: ["f2", "f3", "f1"].iter().map(|f| ShapeId::new(f)).collect(),
+        }],
+    )
+    .await;
+    let raw = raw_frames(&mut guest).await;
+    let (text, ops) = numbered_in(&raw, seq);
+    assert_eq!(
+        ops,
+        vec![serde_json::json!({ "op": "slides", "ids": ["f2", "f1"] })],
+        "{text}"
+    );
+    holds_none(&raw, &["\"f3\""]);
+}
+
+/// A lent slide page holds only what the slide shows › The next slide on the same page cuts the
+/// page again
+#[tokio::test]
+async fn a_lent_slide_page_holds_only_what_the_slide_shows_the_next_slide_on_the_same_page_cuts_the_page_again()
+ {
+    let shapes = vec![
+        f2(),
+        frame_at("f3", 2000.0),
+        note_at("n2", 10.0, 10.0),
+        note_at("n3", 2010.0, 10.0),
+    ];
+    let (mut w, mut guest) = presenting_f2(shapes, &["f1", "f2", "f3"]).await;
+    send_present(&mut w.socket, Some("f3")).await;
+    let messages = frames_of_any(&mut guest).await;
+    let slide = messages
+        .iter()
+        .position(|m| m["t"] == "slide" && m["frame"] == "f3")
+        .unwrap_or_else(|| panic!("a message slide f3: {messages:?}"));
+    let page = lent_page(&messages[..slide]);
+    assert_eq!(shape_ids(&page), ["f3", "n3"]);
+}
+
+/// A lent slide page holds only what the slide shows › The list of participants names no hidden
+/// shape to a follower
+#[tokio::test]
+async fn a_lent_slide_page_holds_only_what_the_slide_shows_the_list_of_participants_names_no_hidden_shape_to_a_follower()
+ {
+    let (mut w, mut guest) = presenting_f2(
+        vec![
+            f2(),
+            note_at("in", 10.0, 10.0),
+            note_at("out", 1000.0, 1000.0),
+        ],
+        &["f1", "f2"],
+    )
+    .await;
+    let owner = w.welcome["participant"].clone();
+    send_cursor(&mut w.socket, Some("p2"), 10.0, 10.0).await;
+    send_select(&mut w.socket, 1, "p2", &["in", "out"]).await;
+    let mine = frames_of(&mut w.socket, "peers").await;
+    assert_eq!(
+        held_in(&mine, &owner),
+        serde_json::json!(["in", "out"]),
+        "{mine:?}"
+    );
+    let raw = raw_frames(&mut guest).await;
+    let lists: Vec<Value> = parsed(&raw)
+        .into_iter()
+        .filter(|m| m["t"] == "peers")
+        .collect();
+    assert_eq!(
+        held_in(&lists, &owner),
+        serde_json::json!(["in"]),
+        "{lists:?}"
+    );
+    holds_none(&raw, &["\"out\""]);
+}

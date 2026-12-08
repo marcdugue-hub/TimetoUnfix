@@ -79,17 +79,20 @@ pub(crate) fn present(room: &mut Room, from: &str, frame: Option<String>) -> Opt
     if !owner || other || !slide || ending {
         return None;
     }
+    let moved = room.presenting.as_ref().map(|p| &p.frame) != frame.as_ref();
     room.presenting = frame.map(|frame| Presenting {
         by: from.to_owned(),
         frame,
     });
-    Some(lend(room))
+    Some(lend(room, moved))
 }
 
 /// Lends the page of the slide presented in `room` to every participant of a link that does not
 /// share it, and takes back a lent page when no presentation runs, with the participant's hold
-/// and pointer page on it (design D2): the ids whose view changed.
-fn lend(room: &mut Room) -> Vec<String> {
+/// and pointer page on it (design D2): the ids whose view changed. When the presented frame
+/// `moved`, a participant who keeps its lent page is counted as changed too: its mask changed
+/// (change `slide-page-masking`, design D3).
+fn lend(room: &mut Room, moved: bool) -> Vec<String> {
     let page = room
         .presenting
         .as_ref()
@@ -109,6 +112,8 @@ fn lend(room: &mut Room) -> Vec<String> {
             }
             p.slide = lent;
             changed.push(id.clone());
+        } else if moved && lent.is_some() {
+            changed.push(id.clone());
         }
     }
     changed
@@ -117,7 +122,7 @@ fn lend(room: &mut Room) -> Vec<String> {
 /// Lends the slide page to a participant who joins during a presentation, before its
 /// welcome (design D2).
 pub(crate) fn joined(room: &mut Room) {
-    lend(room);
+    lend(room, false);
 }
 
 /// The id of the page that holds the shape `frame`.
@@ -149,9 +154,11 @@ pub(crate) fn slide_of(room: &Room, id: &str) -> Option<serde_json::Value> {
 
 /// Sends the new welcome of each participant of `ids`, then the current slide (or the end) to
 /// every participant but the presenter `from` (design D2).
-pub(crate) fn send_slide(room: &Room, from: &str, ids: &[String]) {
+pub(crate) fn send_slide(room: &mut Room, from: &str, ids: &[String]) {
     for id in ids {
-        if let (Some(p), Some(welcome)) = (room.participants.get(id), room.welcome(id)) {
+        if let Some(welcome) = room.welcome(id)
+            && let Some(p) = room.participants.get(id)
+        {
             let _ = p.queue.try_send(welcome);
         }
     }
@@ -189,7 +196,7 @@ pub(crate) fn left(room: &mut Room, id: &str) -> Left {
     let ended = room.presenting.as_ref().is_some_and(|p| p.by == id);
     let welcome = if ended {
         room.presenting = None;
-        lend(room)
+        lend(room, false)
     } else {
         Vec::new()
     };
@@ -234,6 +241,7 @@ mod tests {
             select_n: 0,
             last_seen: std::time::Instant::now(),
             slide: None,
+            masked: None,
         }
     }
 
