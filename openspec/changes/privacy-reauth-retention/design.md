@@ -64,7 +64,7 @@ Its answer for a signed-in browser gains `provider` (`google`, `microsoft`, or n
 
 `GET /privacy/facts` gains `sessionDays` (`session_seconds` in days rounded up) and `logDays` (`log_retention_days`, or null). It stays public, sessionless, cookieless, without store read nor log line.
 
-"How long" becomes a list, one item per kind of data: account (until the owner deletes it), sessions (`sessionDays`), boards (until deleted, then `trashDays` in the trash), versions (`versionDays`), images (until no board nor version names them, then `imageDays`), guest and reader links (until revoked or the board removed), log lines (`logDays`, or "The host of this server decides how long it keeps them."). A new section "What it is used for" (French "À quoi elles servent"), placed after "What is stored", says: "The data is used only to run the application: signing in, storing and sharing boards, and live collaboration." and "No commercial use, no advertising, no sale or transfer to third parties, no tracking or analytics." `src/app/collab/privacy.ts` reads the two new facts (missing or wrong type: session days 0 is never shown; `logDays` null).
+"How long" becomes a list, one item per kind of data: account (until the owner deletes it), sessions (`sessionDays`), boards (until deleted, then `trashDays` in the trash), versions (`versionDays`), images (until no board nor version names them, then `imageDays`), guest and reader links (until revoked or the board removed), log lines (`logDays`, or "The host of this server decides how long it keeps them."). "What is stored" gains one sentence (asked by the coordinator during apply, since the session now keeps it): "With each session of an owner: the provider of its sign-in and the time it last signed in at the provider, used only to confirm a deletion of the account." (French: "Avec chaque session d'un propriétaire : le fournisseur de sa connexion et l'heure de sa dernière connexion chez ce fournisseur, utilisés uniquement pour confirmer la suppression du compte."). A new section "What it is used for" (French "À quoi elles servent"), placed after "What is stored", says: "The data is used only to run the application: signing in, storing and sharing boards, and live collaboration." and "No commercial use, no advertising, no sale or transfer to third parties, no tracking or analytics." `src/app/collab/privacy.ts` reads the two new facts (missing or wrong type: session days 0 is never shown; `logDays` null).
 
 ### D8. Fake provider
 
@@ -91,6 +91,9 @@ Alternative (rejected for now, owner to confirm): fail closed, refusing a re-aut
 - `reauth_seconds` measures from the credential entry, not from the callback: a slow owner who waits more than five minutes in the dialog re-authenticates again.
 
 ## Choices made without the owner (to confirm)
+
+- During apply, `deleteAccount` kept its boolean in the stub of task 10.2 and was widened to `'deleted' | 'reauth' | 'failed'` only by the implementation of 11.2, after its failing test (a stub never changes behaviour); the two existing assertions of `auth.test.ts` were updated in the test commit.
+- "How long" items read "A session: 30 days." and so on; the log item without `log_retention_days` reads "The server's log lines. The host of this server decides how long it keeps them."
 
 - Freshness unknown (no `auth_time`) on a normal sign-in counts as stale, not as "now".
 - The re-authentication must confirm the same account (same address); another whitelisted account is refused rather than switched to.
