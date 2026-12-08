@@ -383,46 +383,44 @@ test.describe('The online board works the same in Firefox and Safari', () => {
 })
 
 /**
- * A fresh context of the project's browser that opens `address`: the page, and the number of
- * connections it opened to a board so far (change `firefox-smoke-signin`, design D2).
+ * Opens each of the `DRAWS` addresses of `address(i)` in turn in one page of a fresh context of the
+ * project's browser, runs `refused(page)` until the screen of the refusal shows, and expects that
+ * the page opened exactly one connection to a board for that address (change
+ * `firefox-smoke-signin`, design D2). Every navigation starts a new page with a new connection, so
+ * each address is a new draw; one page keeps the twenty within the budget of a test in Firefox.
  */
-async function freshOn(
+async function drawRefusals(
 	browser: Browser,
-	address: string,
-): Promise<{ page: Page; boards: () => number }> {
+	address: (i: number) => string,
+	refused: (page: Page) => Promise<void>,
+): Promise<void> {
 	const context = await browser.newContext({ locale: 'en-US' })
 	const page = await context.newPage()
 	let opened = 0
 	page.on('websocket', (socket) => {
 		if (socket.url().includes('/board/')) opened += 1
 	})
-	await page.goto(address)
-	return { page, boards: () => opened }
-}
-
-/** How many fresh pages each refusal scenario draws (design D2). */
-const DRAWS = 20
-/** How many of them run at once, so that the twenty fit the budget of a test in Firefox. */
-const AT_ONCE = 5
-
-/** Runs `draw` for each of the `DRAWS` pages, `AT_ONCE` at a time. */
-async function drawAll(draw: (i: number) => Promise<void>): Promise<void> {
-	for (let start = 0; start < DRAWS; start += AT_ONCE) {
-		const batch = Array.from({ length: Math.min(AT_ONCE, DRAWS - start) }, (_, k) => start + k)
-		await Promise.all(batch.map(draw))
+	for (let i = 0; i < DRAWS; i += 1) {
+		opened = 0
+		await page.goto(address(i))
+		await refused(page)
+		expect(opened, `page ${i + 1} of ${DRAWS}`).toBe(1)
 	}
+	await context.close()
 }
+
+/** How many addresses each refusal scenario draws (design D2). */
+const DRAWS = 20
 
 test.describe('A refusal of the server reaches the page at its first connection', () => {
 	test('An owner without a session sees the sign-in screen at once in every browser', async ({
 		browser,
 	}) => {
-		await drawAll(async (i) => {
-			const { page, boards } = await freshOn(browser, boardPage(server, uniqueBoard('refused')))
-			await expect(signInWith(page, 'Google')).toBeVisible()
-			expect(boards(), `page ${i + 1} of ${DRAWS}`).toBe(1)
-			await page.context().close()
-		})
+		await drawRefusals(
+			browser,
+			() => boardPage(server, uniqueBoard('refused')),
+			(page) => expect(signInWith(page, 'Google')).toBeVisible(),
+		)
 	})
 
 	test('A link that does not work is explained at once in every browser', async ({ browser }) => {
@@ -430,15 +428,16 @@ test.describe('A refusal of the server reaches the page at its first connection'
 		const ada = await adaOn(browser, board)
 		// A token of the shape of a real one that the server never issued.
 		const unknown = 'Kle_q0rmuCQ5Ofo0rFdqEJwGbwSR0Wbsjg1ztn3vjhE'
-		await drawAll(async (i) => {
-			const { page, boards } = await freshOn(browser, linkAddress(server, board, 'guest', unknown))
-			await joinAs(page, 'Bob')
-			await expect(
-				page.getByText('This link no longer works. Ask the owner of the board for a new one.'),
-			).toBeVisible()
-			expect(boards(), `page ${i + 1} of ${DRAWS}`).toBe(1)
-			await page.context().close()
-		})
+		await drawRefusals(
+			browser,
+			() => linkAddress(server, board, 'guest', unknown),
+			async (page) => {
+				await joinAs(page, 'Bob')
+				await expect(
+					page.getByText('This link no longer works. Ask the owner of the board for a new one.'),
+				).toBeVisible()
+			},
+		)
 		await closeAll([ada])
 	})
 })
