@@ -472,6 +472,12 @@ impl Board {
         Ok(self.editor.set_camera(camera.to_rust()?).into_ts()?)
     }
 
+    /// Whether a touch press at this screen point (relative to the board) lands on the background
+    /// (change `mobile-touch`, design D4). A query, not an input: nothing is recorded.
+    pub fn touches_background(&self, x: f64, y: f64) -> bool {
+        self.editor.touches_background(x, y)
+    }
+
     pub fn camera(&self) -> Result<Ts<Camera>, JsError> {
         Ok(self.editor.camera().into_ts()?)
     }

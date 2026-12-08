@@ -64,6 +64,7 @@ import type { ExportInfo, ExportScope } from '../export/ExportDialog'
 import { frameBox, frameParts, partsOfIds, type ScopeShape, selectionIds } from '../export/scope'
 import type { FrameNameSession } from '../frames/FrameNameField'
 import type { FrameSession } from '../frames/FrameToolbar'
+import { TouchTracker } from '../touch/gestures'
 
 /** The height of the name field of a frame, in pixels (its CSS). */
 const FRAME_FIELD_HEIGHT = 20
@@ -625,6 +626,12 @@ export class BoardGateway {
 	private imports = 0
 	/** The last point of the board the pointer was over, in screen pixels relative to the board. */
 	private pointer: { x: number; y: number } | null = null
+	/** The fingers on the board (change `mobile-touch`, design D3). */
+	private readonly touch = new TouchTracker({
+		deviceClass: () => 'desktop',
+		touchesBackground: (x, y) => this.board.touches_background(x, y),
+		camera: () => this.board.camera(),
+	})
 	private lastDelta: Delta | undefined
 	/**
 	 * The three properties of the document, read from the core when it is seeded or opened and
@@ -3623,9 +3630,67 @@ export class BoardGateway {
 		})
 	}
 
+	/**
+	 * A finger on the board (change `mobile-touch`, design D3): the tracker decides, and the
+	 * gateway forwards the press as a mouse press, moves the camera through recorded `setCamera`
+	 * inputs, or turns a tap on the background into a click.
+	 */
+	private touchInput(
+		e: PointerEvent,
+		phase: 'down' | 'move' | 'up' | 'cancel',
+		forward: (e: PointerEvent) => void,
+	): void {
+		const at = this.local(e)
+		const action =
+			phase === 'down'
+				? this.touch.down(e.pointerId, at.x, at.y)
+				: phase === 'move'
+					? this.touch.move(e.pointerId, at.x, at.y)
+					: phase === 'up'
+						? this.touch.up(e.pointerId, at.x, at.y)
+						: this.touch.cancel(e.pointerId)
+		switch (action.type) {
+			case 'forward':
+				forward(e)
+				break
+			case 'pan':
+				this.panBy(action.dx, action.dy)
+				break
+			case 'click':
+				this.send({ type: 'pointerDown', ...at, button: 0, mods: modsOf(e), t: e.timeStamp })
+				this.send({ type: 'pointerUp', ...at, button: 0, mods: modsOf(e), t: e.timeStamp })
+				break
+			default:
+				break
+		}
+	}
+
+	/** Moves the camera by a screen displacement, as one recorded `setCamera` input. */
+	private panBy(dx: number, dy: number): void {
+		const c = this.board.camera()
+		const r = this.root.getBoundingClientRect()
+		this.send({
+			type: 'setCamera',
+			centerX: c.x - dx / c.zoom + r.width / (2 * c.zoom),
+			centerY: c.y - dy / c.zoom + r.height / (2 * c.zoom),
+			zoom: c.zoom,
+			width: r.width,
+			height: r.height,
+			t: performance.now(),
+		})
+	}
+
 	attach(): () => void {
 		const root = this.root
+		const touchDown = (e: PointerEvent) => {
+			e.preventDefault()
+			this.touchInput(e, 'down', mouseDown)
+		}
 		const down = (e: PointerEvent) => {
+			if (e.pointerType === 'touch') return touchDown(e)
+			mouseDown(e)
+		}
+		const mouseDown = (e: PointerEvent) => {
 			if (e.button !== 0) return
 			this.openLinkAt(e)
 			e.preventDefault()
@@ -3649,6 +3714,10 @@ export class BoardGateway {
 			})
 		}
 		const move = (e: PointerEvent) => {
+			if (e.pointerType === 'touch') return this.touchInput(e, 'move', mouseMove)
+			mouseMove(e)
+		}
+		const mouseMove = (e: PointerEvent) => {
 			this.pointer = this.local(e)
 			if (!this.pressed) return
 			const start = this.perfOn ? performance.now() : 0
@@ -3656,6 +3725,10 @@ export class BoardGateway {
 			if (this.perfOn) this.perfMoves.push(performance.now() - start)
 		}
 		const up = (e: PointerEvent) => {
+			if (e.pointerType === 'touch') return this.touchInput(e, 'up', mouseUp)
+			mouseUp(e)
+		}
+		const mouseUp = (e: PointerEvent) => {
 			if (e.button !== 0 || !this.pressed) return
 			this.pressed = false
 			if (root.hasPointerCapture(e.pointerId)) root.releasePointerCapture(e.pointerId)
@@ -3670,6 +3743,10 @@ export class BoardGateway {
 		// A browser that cancels the pointer (a system gesture) must never leave a gesture open: the
 		// cancel is a release at the last point.
 		const cancel = (e: PointerEvent) => {
+			if (e.pointerType === 'touch') return this.touchInput(e, 'cancel', mouseCancel)
+			mouseCancel(e)
+		}
+		const mouseCancel = (e: PointerEvent) => {
 			if (!this.pressed) return
 			this.pressed = false
 			if (root.hasPointerCapture(e.pointerId)) root.releasePointerCapture(e.pointerId)
