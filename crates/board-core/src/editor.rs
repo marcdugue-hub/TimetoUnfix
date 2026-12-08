@@ -612,7 +612,13 @@ impl Editor {
         // An undo or a redo that would change a held element runs on a copy the same way (change
         // `presence`, design D5): its step stays on its stack for after the hold.
         if !self.held_by_others.is_empty()
-            && matches!(input, Input::KeyDown { .. } | Input::Command { .. })
+            && matches!(
+                input,
+                Input::KeyDown { .. }
+                    | Input::Command { .. }
+                    | Input::Undo { .. }
+                    | Input::Redo { .. }
+            )
         {
             return self.handle_on_copy(input, false);
         }
@@ -693,6 +699,8 @@ impl Editor {
                     | Input::EnlargeBase { .. }
                     | Input::EditSelection { .. }
                     | Input::DeleteSelection { .. }
+                    | Input::Undo { .. }
+                    | Input::Redo { .. }
                     | Input::Compose { .. }
                     | Input::Paste { .. }
                     | Input::PasteText { .. }
@@ -863,7 +871,11 @@ impl Editor {
                     self.gesture = Gesture::Canceled;
                 }
             }
-            Input::Undo { .. } | Input::Redo { .. } => {}
+            Input::Undo { .. } | Input::Redo { .. } => {
+                if matches!(self.gesture, Gesture::Idle) {
+                    self.undo_redo(matches!(input, Input::Undo { .. }));
+                }
+            }
             Input::SetShapeStyle {
                 change,
                 preview,
@@ -2140,9 +2152,15 @@ impl Editor {
         }
         let redo = (key == "z" && mods.accel && mods.shift) || (key == "y" && mods.ctrl);
         let undo = key == "z" && mods.accel && !mods.shift;
-        if !undo && !redo {
-            return;
+        if undo || redo {
+            self.undo_redo(undo);
         }
+    }
+
+    /// Undoes (or redoes) one step: what Cmd/Ctrl+Z and Cmd/Ctrl+Shift+Z do, and what the `Undo`
+    /// and `Redo` inputs of the touch toolbar do (change `mobile-touch`, design D4).
+    fn undo_redo(&mut self, undo: bool) {
+        let redo = !undo;
         // The steps another participant overtook are dropped first, so that a skipped step of
         // another page switches no page (change `author-undo`, design D2).
         self.history.drop_overtaken(undo);
