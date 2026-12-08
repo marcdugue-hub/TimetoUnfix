@@ -83,16 +83,29 @@ pub(crate) async fn create(
     let boards = hub.boards.lock().await;
     let store = Arc::clone(&hub.store);
     let key = name.clone();
-    let kept = tokio::task::spawn_blocking(move || -> std::io::Result<(i64, i64)> {
-        let stored = store.load(&key)?.unwrap_or_else(|| crate::store::Stored {
-            seq: 0,
-            seeds: Vec::new(),
-            doc: board_model::patch::fold(board_model::Document::default()),
-        });
-        let id = store.add_version(&key, "manual", &stored.doc, stored.seq)?;
-        Ok((id, time_of(&store, &key, id)?))
-    })
-    .await;
+    let kept = if let Some(shared) = boards.get(&name).map(Arc::clone) {
+        // An open board: the room's document, changes not yet written included; no patch.
+        let room = shared.lock().await;
+        let (doc, seq) = (room.doc.clone(), room.seq);
+        let kept = tokio::task::spawn_blocking(move || -> std::io::Result<(i64, i64)> {
+            let id = store.add_version(&key, "manual", &doc, seq)?;
+            Ok((id, time_of(&store, &key, id)?))
+        })
+        .await;
+        drop(room);
+        kept
+    } else {
+        tokio::task::spawn_blocking(move || -> std::io::Result<(i64, i64)> {
+            let stored = store.load(&key)?.unwrap_or_else(|| crate::store::Stored {
+                seq: 0,
+                seeds: Vec::new(),
+                doc: board_model::patch::fold(board_model::Document::default()),
+            });
+            let id = store.add_version(&key, "manual", &stored.doc, stored.seq)?;
+            Ok((id, time_of(&store, &key, id)?))
+        })
+        .await
+    };
     drop(boards);
     let Ok(Ok((id, time))) = kept else {
         return unavailable();
