@@ -142,3 +142,27 @@ fn cancel_press_before_the_drag_threshold_selects_nothing() {
     assert!(sel(&e).is_empty(), "the selection of before the press");
     assert_eq!(pos(&e, "P"), (100.0, 100.0));
 }
+
+// ------------------------------------------------------------------ Undo and Redo
+
+#[test]
+fn undo_input_takes_back_the_last_gesture() {
+    let mut e = one_note();
+    create(&mut e, "postIt", 600.0, 600.0);
+    assert_eq!(ids(&e).len(), 2, "a Post-it was placed");
+    e.handle(Input::Undo { t: 0.0 });
+    assert_eq!(ids(&e), ["P"]);
+    assert_eq!(e.redo_count(), 1);
+}
+
+#[test]
+fn redo_input_replays_it() {
+    let mut e = one_note();
+    create(&mut e, "postIt", 600.0, 600.0);
+    let placed = ids(&e);
+    e.handle(Input::Undo { t: 0.0 });
+    assert_eq!(ids(&e), ["P"], "the Undo input took it back");
+    e.handle(Input::Redo { t: 0.0 });
+    assert_eq!(ids(&e), placed);
+    assert_eq!(e.undo_count(), 1);
+}
