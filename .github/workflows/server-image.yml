@@ -1,0 +1,10 @@
+# The image of the online server (change server-packaging): not written yet.
+name: Server image
+
+on: workflow_dispatch
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "not written yet"
