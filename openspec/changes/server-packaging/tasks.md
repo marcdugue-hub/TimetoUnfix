@@ -20,8 +20,8 @@ Test levels and commands (nothing needs Docker, GHCR or a server):
 
 ## 3. The ship script
 
-- [ ] 3.1 Write the failing test `The owner ships the image from a Mac without GitHub › A dry run prints the build and the transfer` (calls `shipCommands`, expecting argument arrays and the pipe step, and spawns `node scripts/ship-server-image.ts --host deploy@server.example.org --image ghcr.io/your-account/ttufx-board-server --version 1.2.3 --dry-run`). Run the Vitest file; expected failure: `expected [] to deeply equal [...]` (the stub returns no command).
-- [ ] 3.2 Implement `shipCommands` and the dry-run printing (design D3).
+- [x] 3.1 Write the failing test `The owner ships the image from a Mac without GitHub › A dry run prints the build and the transfer` (calls `shipCommands`, expecting argument arrays and the pipe step, and spawns `node scripts/ship-server-image.ts --host deploy@server.example.org --image ghcr.io/your-account/ttufx-board-server --version 1.2.3 --dry-run`). Run the Vitest file; expected failure: `expected [] to deeply equal [...]` (the stub returns no command).
+- [x] 3.2 Implement `shipCommands` and the dry-run printing (design D3).
 - [ ] 3.3 Write the test `… › A dry run runs nothing` (fake `docker`, `ssh` and `npm` first on `PATH`, each appending its name to a log file in a temporary directory). Run the Vitest file; expected to pass at once after 3.2 (the dry run only prints): guard, said in the Red line.
 - [ ] 3.4 Write the failing test `… › The script refuses a missing host or a version that is not exact` (no `--host`; `--host -oProxyCommand=x`; `--image 'Ghcr.io/x'`, `--image 'a b'` and `--image a:1`; `--version latest`; the fakes of 3.3 on `PATH`, the log stays empty). Run the Vitest file; expected failure: exit code 0 instead of a failure.
 - [ ] 3.5 Implement `checkArguments` (formats of design D3) and its use before anything runs; then the real run (each step spawned with its argument array, never a shell string; the pipe as two child processes; stop at the first failure), not covered by a test on purpose (it would build and send an image; the gate of 8.2 covers the build).
