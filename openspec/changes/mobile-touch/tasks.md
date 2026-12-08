@@ -39,7 +39,7 @@ Test levels and commands:
 
 - [x] 5.1 Write the failing e2e tests `The page knows whether it runs on a phone, a tablet or a desktop › A phone shows the view-only notice and no editing toolbar` and `… › A tablet shows the touch toolbar instead of the shape palette`. Run the touch file with `-g "The page knows whether"`; expected failure: timeout waiting for the notice "View only on a phone" (and for the toolbar "Touch tools").
 - [x] 5.2 Implement it: `useDeviceClass` (`matchMedia('(pointer: coarse)')`, the short side, the `shell` flag from `main.tsx`, recomputed on `resize`); `BoardPage.tsx` reads it; phone hides the main toolbar, the palette, the style and text bars and the zoom controls and shows `ViewOnlyNotice`; tablet hides the palette and the style and text bars and shows `TouchToolbar` with its four labelled buttons, Edit text, Undo and Redo disabled and the Post-it button not pressed (no behaviour yet, design D7, D8); CSS of the narrow top bar.
-- [ ] 5.3 Write the test `… › A desktop keeps its toolbars`. Run the touch file with `-g "A desktop keeps its toolbars"`; expected to pass at once (the desktop layout is unchanged): guard.
+- [x] 5.3 Write the test `… › A desktop keeps its toolbars`. Run the touch file with `-g "A desktop keeps its toolbars"`; expected to pass at once (the desktop layout is unchanged): guard.
 
 ## 6. One finger on the background
 

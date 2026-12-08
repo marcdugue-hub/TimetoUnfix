@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { centerOf, postIt, seed, selectedIds, toScreen } from './helpers'
+import { centerOf, openEditor, postIt, seed, selectedIds, toScreen } from './helpers'
 import { phonePage, tabletPage, tap } from './helpers/touch'
 
 /**
@@ -40,5 +40,14 @@ test.describe('The page knows whether it runs on a phone, a tablet or a desktop'
 		await expect(page.getByTestId('post-it-toolbar')).toHaveCount(0)
 		await expect(notice(page)).toHaveCount(0)
 		await page.context().close()
+	})
+
+	test('A desktop keeps its toolbars', async ({ page }) => {
+		await openEditor(page)
+		await expect(mainToolbar(page)).toBeVisible()
+		await expect(palette(page)).toBeVisible()
+		await expect(zoomControls(page)).toBeVisible()
+		await expect(touchTools(page)).toHaveCount(0)
+		await expect(notice(page)).toHaveCount(0)
 	})
 })
