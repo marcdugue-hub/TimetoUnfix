@@ -71,12 +71,13 @@ function runScripts(workflow: string): string[] {
 	const lines = workflow.split('\n')
 	const scripts: string[] = []
 	lines.forEach((line, i) => {
-		const match = /^(\s*)(?:- )?run:(.*)$/.exec(line)
+		const match = /^(\s*)(- )?run:(.*)$/.exec(line)
 		if (!match) return
-		const indent = (match[1] ?? '').length
-		const body = [match[2] ?? '']
+		// The column of the `run` key: the body of a block goes on while it is indented deeper.
+		const column = (match[1] ?? '').length + (match[2] ?? '').length
+		const body = [match[3] ?? '']
 		for (const next of lines.slice(i + 1)) {
-			if (next.trim() !== '' && next.length - next.trimStart().length <= indent + 2) break
+			if (next.trim() !== '' && next.length - next.trimStart().length <= column) break
 			body.push(next)
 		}
 		scripts.push(body.join('\n'))
