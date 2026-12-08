@@ -59,8 +59,8 @@ Test levels: server → `cargo test -p board-server --test versions` and `--test
 
 ## 8. Dictionaries
 
-- [ ] 8.1 Write the failing Vitest test `Creating a version is named in both languages › The words of creating a version are in both dictionaries` in `src/i18n/i18n.test.ts` (the keys `versions.create`, `versions.created`, `versions.createFailed`, `versions.manual` with their English and French texts). Run `npx vitest run src/i18n`; expected failure: the assertion naming the first missing key.
-- [ ] 8.2 Implement it: the keys in `src/i18n/en.ts` and `fr.ts`.
+- [x] 8.1 Write the failing Vitest test `Creating a version is named in both languages › The words of creating a version are in both dictionaries` in `src/i18n/i18n.test.ts` (the keys `versions.create`, `versions.created`, `versions.createFailed`, `versions.manual` with their English and French texts). Run `npx vitest run src/i18n`; expected failure: the assertion naming the first missing key.
+- [x] 8.2 Implement it: the keys in `src/i18n/en.ts` and `fr.ts`.
 
 ## 9. The Create a version button
 
