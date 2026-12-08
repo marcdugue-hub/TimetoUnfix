@@ -3656,6 +3656,20 @@ export class BoardGateway {
 			case 'pan':
 				this.panBy(action.dx, action.dy)
 				break
+			case 'pinch': {
+				const { x, y, zoom } = action.camera
+				const r = this.root.getBoundingClientRect()
+				this.send({
+					type: 'setCamera',
+					centerX: x + r.width / (2 * zoom),
+					centerY: y + r.height / (2 * zoom),
+					zoom,
+					width: r.width,
+					height: r.height,
+					t: performance.now(),
+				})
+				break
+			}
 			case 'click':
 				this.send({ type: 'pointerDown', ...at, button: 0, mods: modsOf(e), t: e.timeStamp })
 				this.send({ type: 'pointerUp', ...at, button: 0, mods: modsOf(e), t: e.timeStamp })

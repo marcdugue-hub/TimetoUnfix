@@ -49,8 +49,8 @@ Test levels and commands:
 
 ## 7. Two fingers
 
-- [ ] 7.1 Write the failing e2e tests `Two fingers zoom and pan the board › Spreading two fingers zooms in about their midpoint` and `… › Moving two fingers together pans the board`. Run the touch file with `-g "two fingers"`; expected failure: the zoom is still 100 % (the gateway of 6.2 ignores the tracker's pinch action).
-- [ ] 7.2 Implement it: the tracker's pinch through `setCamera` (design D3).
+- [x] 7.1 Write the failing e2e tests `Two fingers zoom and pan the board › Spreading two fingers zooms in about their midpoint` and `… › Moving two fingers together pans the board`. Run the touch file with `-g "two fingers"`; expected failure: the zoom is still 100 % (the gateway of 6.2 ignores the tracker's pinch action).
+- [x] 7.2 Implement it: the tracker's pinch through `setCamera` (design D3).
 - [ ] 7.3 Write the test `… › A pinch stops at the zoom bounds`. Run the touch file with `-g "A pinch stops at the zoom bounds"`; expected to pass at once after 7.2 (the clamp of 3.4): guard.
 - [ ] 7.4 Write the failing e2e test `… › A second finger cancels the drag of a shape`. Run the touch file with `-g "A second finger cancels"`; expected failure: the Post-it stays 100 pixels to the right.
 - [ ] 7.5 Implement it: `cancelPress` sends the `CancelPress` input before the pinch.
