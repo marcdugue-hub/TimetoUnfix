@@ -1615,3 +1615,22 @@ describe('The refusal of an import while another runs is named in both languages
 		)
 	})
 })
+
+describe('The touch input is named in both languages', () => {
+	it('The touch input is named in both languages › The words of the touch input are in both dictionaries', () => {
+		const en = dictionaries.en as Record<string, string>
+		const fr = dictionaries.fr as Record<string, string>
+		const words: [string, string, string][] = [
+			['touch.toolbar', 'Touch tools', 'Outils tactiles'],
+			['touch.postIt', 'Post-it', 'Post-it'],
+			['touch.editText', 'Edit text', 'Modifier le texte'],
+			['touch.undo', 'Undo', 'Annuler'],
+			['touch.redo', 'Redo', 'Rétablir'],
+			['touch.viewOnly', 'View only on a phone', 'Lecture seule sur un téléphone'],
+		]
+		for (const [key, english, french] of words) {
+			expect(en[key], key).toBe(english)
+			expect(fr[key], key).toBe(french)
+		}
+	})
+})
