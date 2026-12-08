@@ -321,3 +321,84 @@ pub fn version_2_database(data_dir: &str, name: &str) {
     )
     .expect("the old board");
 }
+
+/// A signed-in browser of the re-authentication tests (change `privacy-reauth-retention`): its
+/// session cookie and the CSRF token of its session.
+pub struct SignedOwner {
+    pub cookie: String,
+    pub csrf: String,
+}
+
+/// A sign-in of `identity` with `provider`: its session cookie and CSRF token.
+pub async fn sign_in_identity(
+    addr: SocketAddr,
+    fake: &FakeProvider,
+    provider: &str,
+    identity: &Identity,
+) -> SignedOwner {
+    let cookie = sign_in_as(addr, fake, provider, "/", identity)
+        .await
+        .cookie();
+    let csrf = session_of(addr, &cookie).await["csrf"]
+        .as_str()
+        .expect("a CSRF token")
+        .to_owned();
+    SignedOwner { cookie, csrf }
+}
+
+/// The start of a re-authentication with `provider` and the return path `back`, from a browser
+/// holding `cookie` (none when empty): the status, the `Location` and the sign-in cookie
+/// (`name=value`, empty when none was set).
+pub async fn start_reauth(
+    addr: SocketAddr,
+    provider: &str,
+    back: &str,
+    cookie: &str,
+) -> (u16, String, String) {
+    let headers: Vec<(&str, &str)> = if cookie.is_empty() {
+        Vec::new()
+    } else {
+        vec![("Cookie", cookie)]
+    };
+    let started = http(
+        addr,
+        "GET",
+        &format!("/auth/{provider}/start?reauth=1&return={}", encode(back)),
+        &headers,
+        &[],
+    )
+    .await;
+    let location = started.header("location").unwrap_or_default().to_owned();
+    let signin = set_cookies(&started)
+        .iter()
+        .map(|c| c.split(';').next().unwrap_or_default().trim().to_owned())
+        .find(|c| c.starts_with("__Host-ttufx_signin=") && c.len() > "__Host-ttufx_signin=".len())
+        .unwrap_or_default();
+    (started.status, location, signin)
+}
+
+/// `DELETE <path>` with `cookie`, the CSRF token `csrf` (none when empty), `origin` (none when
+/// `None`), the `extra` headers and `body`: the status and the `code` of the answer (null when
+/// none).
+pub async fn delete_account(
+    addr: SocketAddr,
+    cookie: &str,
+    csrf: &str,
+    origin: Option<&str>,
+    path: &str,
+    extra: &[(&str, &str)],
+    body: &str,
+) -> (u16, serde_json::Value) {
+    let mut headers = vec![("Cookie", cookie)];
+    if !csrf.is_empty() {
+        headers.push(("X-CSRF-Token", csrf));
+    }
+    if let Some(origin) = origin {
+        headers.push(("Origin", origin));
+    }
+    headers.extend_from_slice(extra);
+    let answer = http(addr, "DELETE", path, &headers, body.as_bytes()).await;
+    let code = serde_json::from_slice::<serde_json::Value>(&answer.body)
+        .map_or(serde_json::Value::Null, |v| v["code"].clone());
+    (answer.status, code)
+}
