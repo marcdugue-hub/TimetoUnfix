@@ -147,6 +147,7 @@ export function BoardPage({ host, shell = false }: { host: HostAdapter; shell?: 
 	const gateway = useRef<BoardGateway | null>(null)
 	useEffect(() => {
 		gateway.current?.setDeviceClass(device)
+		gateway.current?.setDeviceViewOnly(device === 'phone')
 	}, [device])
 	const [nonOverlap, setNonOverlap] = useState(true)
 	const [memberNonOverlap, setMemberNonOverlap] = useState(true)
@@ -623,6 +624,7 @@ export function BoardPage({ host, shell = false }: { host: HostAdapter; shell?: 
 			if (cancelled) return
 			gateway.current = c
 			c.setDeviceClass(deviceRef.current)
+			c.setDeviceViewOnly(deviceRef.current === 'phone')
 			setDefinitions(c.definitions)
 			setStages(c.stages)
 			setTextCodec(c.textCodec())

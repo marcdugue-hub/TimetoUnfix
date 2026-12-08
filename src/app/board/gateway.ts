@@ -629,6 +629,10 @@ export class BoardGateway {
 	private pointer: { x: number; y: number } | null = null
 	/** The class of the device the page runs on (change `mobile-touch`, design D1, D2). */
 	private deviceClass: DeviceClass = 'desktop'
+	/** The board is view only on this device (a phone, design D5), whatever `setReadOnly` asks. */
+	private deviceViewOnly = false
+	/** What `setReadOnly` last asked (the connection, the role). */
+	private readOnlyAsked = false
 	/** The fingers on the board (change `mobile-touch`, design D3). */
 	private readonly touch = new TouchTracker({
 		deviceClass: () => this.deviceClass,
@@ -865,7 +869,17 @@ export class BoardGateway {
 	 * (change `online-client`, design D4). Session state, sent unrecorded.
 	 */
 	setReadOnly(on: boolean): void {
-		this.send({ type: 'setReadOnly', on, t: 0 }, false)
+		this.readOnlyAsked = on
+		this.send({ type: 'setReadOnly', on: on || this.deviceViewOnly, t: 0 }, false)
+	}
+
+	/**
+	 * Makes the board view only for the device (change `mobile-touch`, design D5): a phone. The
+	 * flag holds whatever `setReadOnly` is asked afterwards, so that a reconnection keeps it.
+	 */
+	setDeviceViewOnly(on: boolean): void {
+		this.deviceViewOnly = on
+		this.setReadOnly(this.readOnlyAsked)
 	}
 
 	/**

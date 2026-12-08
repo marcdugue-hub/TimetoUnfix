@@ -64,9 +64,9 @@ Test levels and commands:
 
 - [x] 9.1 Write the failing e2e tests `A phone is view only › A tap on a phone selects nothing` and `… › A swipe from a shape on a phone pans the board`. Run the touch file with `-g "on a phone"`; expected failure: the Post-it is selected on Bob's page (the tap was forwarded) and the Post-it moved.
 - [x] 9.2 Implement it: the gateway tells the tracker the class; on a phone the tracker pans every first finger and forwards nothing (design D2, D3).
-- [ ] 9.3 Write the tests `… › A double tap on a phone opens no text` and `Two fingers zoom and pan the board › Two fingers zoom a phone page`. Run the touch file with `-g "A double tap on a phone|Two fingers zoom a phone"`; expected to pass at once after 9.2 and 7.2: guards.
-- [ ] 9.4 Write the failing e2e test `A phone is view only › A phone stays view only after a reconnection` (the phone joined with `link: true`, its connection cut and restored through `linkOf`, then a mouse drag on the phone's Post-it, since after 9.2 a finger never reaches the core). Run the touch file with `-g "A phone stays view only"`; expected failure: the Post-it moved in the phone's document and the owner received the patch (nothing makes a phone read-only to a mouse yet).
-- [ ] 9.5 Implement it: `gateway.setDeviceViewOnly(on)` keeps the flag and makes the board read-only at once, `setReadOnly(on)` sends `on || deviceViewOnly`, and `BoardPage.tsx` calls `setDeviceViewOnly(true)` for the phone class (design D5).
+- [x] 9.3 Write the tests `… › A double tap on a phone opens no text` and `Two fingers zoom and pan the board › Two fingers zoom a phone page`. Run the touch file with `-g "A double tap on a phone|Two fingers zoom a phone"`; expected to pass at once after 9.2 and 7.2: guards.
+- [x] 9.4 Write the failing e2e test `A phone is view only › A phone stays view only after a reconnection` (the phone joined with `link: true`, its connection cut and restored through `linkOf`, then a mouse drag on the phone's Post-it, since after 9.2 a finger never reaches the core). Run the touch file with `-g "A phone stays view only"`; expected failure: the Post-it moved in the phone's document and the owner received the patch (nothing makes a phone read-only to a mouse yet).
+- [x] 9.5 Implement it: `gateway.setDeviceViewOnly(on)` keeps the flag and makes the board read-only at once, `setReadOnly(on)` sends `on || deviceViewOnly`, and `BoardPage.tsx` calls `setDeviceViewOnly(true)` for the phone class (design D5).
 
 ## 10. Finger editing on a tablet
 
