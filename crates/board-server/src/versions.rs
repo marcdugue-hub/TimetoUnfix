@@ -79,7 +79,39 @@ pub(crate) async fn create(
     if !crate::media::room_for(&hub.config, 0) {
         return disk_low();
     }
-    answer(StatusCode::NOT_IMPLEMENTED, json!({}))
+    // Under the lock of the rooms, so that a version never races a room loaded or dropped.
+    let boards = hub.boards.lock().await;
+    let store = Arc::clone(&hub.store);
+    let key = name.clone();
+    let kept = tokio::task::spawn_blocking(move || -> std::io::Result<(i64, i64)> {
+        let stored = store.load(&key)?.unwrap_or_else(|| crate::store::Stored {
+            seq: 0,
+            seeds: Vec::new(),
+            doc: board_model::patch::fold(board_model::Document::default()),
+        });
+        let id = store.add_version(&key, "manual", &stored.doc, stored.seq)?;
+        Ok((id, time_of(&store, &key, id)?))
+    })
+    .await;
+    drop(boards);
+    let Ok(Ok((id, time))) = kept else {
+        return unavailable();
+    };
+    crate::log::info("version-created", json!({ "board": name, "version": id }));
+    answer(
+        StatusCode::CREATED,
+        json!({ "id": id, "time": time, "kind": "manual" }),
+    )
+}
+
+/// The time of version `id` of `document`, as the list gives it.
+fn time_of(store: &crate::store::Store, document: &str, id: i64) -> std::io::Result<i64> {
+    store
+        .versions(document)?
+        .into_iter()
+        .find(|(version, _, _)| *version == id)
+        .map(|(_, time, _)| time)
+        .ok_or_else(|| std::io::Error::other("the version just stored"))
 }
 
 fn disk_low() -> Response {

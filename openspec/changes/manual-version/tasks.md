@@ -25,8 +25,8 @@ Test levels: server → `cargo test -p board-server --test versions` and `--test
 
 ## 3. Creating
 
-- [ ] 3.1 Write the failing test `An owner creates a version by hand › An owner keeps the current state as a version` (the board written then unloaded, the status, body and rows checked, the list read with `versions`, the document read with `downloaded`). Run `cargo test -p board-server --test versions an_owner_keeps_the_current_state`; expected failure: 501, not 201.
-- [ ] 3.2 Implement it: the stored path of design D2 (under `hub.boards`, `load` or the empty document, `add_version(…, "manual", …)`, 201 `{id, time, kind}`, `Cache-Control: no-store`, log `version-created`).
+- [x] 3.1 Write the failing test `An owner creates a version by hand › An owner keeps the current state as a version` (the board written then unloaded, the status, body and rows checked, the list read with `versions`, the document read with `downloaded`). Run `cargo test -p board-server --test versions an_owner_keeps_the_current_state`; expected failure: 501, not 201.
+- [x] 3.2 Implement it: the stored path of design D2 (under `hub.boards`, `load` or the empty document, `add_version(…, "manual", …)`, 201 `{id, time, kind}`, `Cache-Control: no-store`, log `version-created`).
 - [ ] 3.3 Write the failing test `An owner creates a version by hand › A co-owner keeps the unwritten state of an open board` (`snapshot_seconds = 3600`; co-owner B added through the owner routes; A's socket counts the patches it receives after the creation). Run `cargo test -p board-server --test versions a_co_owner_keeps_the_unwritten_state`; expected failure: the `manual` version holds no "A" (the stored row was copied, not the room).
 - [ ] 3.4 Implement it: the open-room path of design D2 (`room.doc` and `room.seq` under the room's lock; no patch, no write).
 
