@@ -709,3 +709,36 @@ async fn deleting_an_account_needs_a_recent_sign_in_at_the_provider_a_fresh_sess
     assert_eq!(deletion(&first).await, reauth_required());
     assert_eq!(deletion(&second).await.0, 204);
 }
+
+/// Deleting an account needs a recent sign-in at the provider › Freshness is not told without the
+/// token and the origin
+#[tokio::test]
+async fn deleting_an_account_needs_a_recent_sign_in_at_the_provider_freshness_is_not_told_without_the_token_and_the_origin()
+ {
+    let (fake, config, addr) = server(&[A], "reauth_seconds = 1").await;
+    let a = owner_of(addr, &fake, &config, "google", &aged(A, Some(0))).await;
+    wait_ms(2000).await;
+    let forbidden = (403, Value::from("forbidden"));
+    let without_token = delete_as(
+        addr,
+        &a.cookie,
+        "",
+        Some(&a.origin),
+        "/auth/account",
+        &[],
+        "",
+    )
+    .await;
+    assert_eq!(without_token, forbidden);
+    let other_origin = delete_as(
+        addr,
+        &a.cookie,
+        &a.csrf,
+        Some("http://evil.example"),
+        "/auth/account",
+        &[],
+        "",
+    )
+    .await;
+    assert_eq!(other_origin, forbidden);
+}
