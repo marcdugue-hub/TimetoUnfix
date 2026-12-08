@@ -14,12 +14,12 @@ Test levels: server → `cargo test -p board-server --test versions` and `--test
 ## 1. Shells (first, so that every server Red fails on an assertion)
 
 - [x] 1.1 Stub: the route `POST /board/{name}/versions` in `crates/board-server/src/lib.rs` (beside the `GET` of the list) to a new `versions::create` that answers 501 `{}` to every request, and `store.add_version` returning the id of the new row (its two callers in `restore` ignore it, design D2), in its own commit with a `Stub:` line. Run `cargo test -p board-server --test versions`: all existing tests stay green.
-- [ ] 1.2 Test helpers only, in the first test commit that needs them (2.1): `create(owner, board)` and `create_with(owner, board, headers)` in `crates/board-server/tests/versions.rs`, beside `restore` and `versions`, posting with the session, the token and the server's origin unless told otherwise.
+- [x] 1.2 Test helpers only, in the first test commit that needs them (2.1): `create(owner, board)` and `create_with(owner, board, headers)` in `crates/board-server/tests/versions.rs`, beside `restore` and `versions`, posting with the session, the token and the server's origin unless told otherwise.
 
 ## 2. Rights and refusals
 
-- [ ] 2.1 Write the failing test `An owner creates a version by hand › Creating a version outside the owners is refused` (guest and reader tokens from the link routes, a request without an `Origin` header and one with a foreign `Origin`, board "t" put in the trash by `DELETE /board/t`, rows read with `rows`). Run `cargo test -p board-server --test versions creating_a_version_outside_the_owners`; expected failure: the first answer is 501, not 403 `forbidden`.
-- [ ] 2.2 Implement it: in `versions::create`, `owner_request(…, true)` → 403, then `refused_in_trash` → 400; a checked request still answers 501 (design D2).
+- [x] 2.1 Write the failing test `An owner creates a version by hand › Creating a version outside the owners is refused` (guest and reader tokens from the link routes, a request without an `Origin` header and one with a foreign `Origin`, board "t" put in the trash by `DELETE /board/t`, rows read with `rows`). Run `cargo test -p board-server --test versions creating_a_version_outside_the_owners`; expected failure: the first answer is 501, not 403 `forbidden`.
+- [x] 2.2 Implement it: in `versions::create`, `owner_request(…, true)` → 403, then `refused_in_trash` → 400; a checked request still answers 501 (design D2).
 - [ ] 2.3 Write the failing test `An owner creates a version by hand › Creating a version below the minimum free disk is refused` (`min_free_disk_gb = 1000000000`, as the restore test). Run `cargo test -p board-server --test versions creating_a_version_below_the_minimum_free_disk`; expected failure: 501, not 507 `disk-low`.
 - [ ] 2.4 Implement it: the `media::room_for` check after the trash check.
 

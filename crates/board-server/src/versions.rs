@@ -66,10 +66,16 @@ pub(crate) async fn list(
 /// `POST /board/{name}/versions` (change `manual-version`, design D2): keeps the board's current
 /// state as a version made by hand.
 pub(crate) async fn create(
-    State(_hub): State<Arc<Hub>>,
-    Path(_name): Path<String>,
-    _headers: HeaderMap,
+    State(hub): State<Arc<Hub>>,
+    Path(name): Path<String>,
+    headers: HeaderMap,
 ) -> Response {
+    if owner_request(&hub, &headers, &name, true).await.is_none() {
+        return forbidden();
+    }
+    if let Some(refused) = refused_in_trash(&hub, &name).await {
+        return refused;
+    }
     answer(StatusCode::NOT_IMPLEMENTED, json!({}))
 }
 
