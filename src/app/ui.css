@@ -2271,3 +2271,65 @@ button.account-screen-provider:disabled {
 	border-radius: 6px;
 	padding: 6px 12px;
 }
+
+/* The device classes of the page (change `mobile-touch`, design D7). A phone keeps a narrow top
+   bar: the notice, the participants, the follow status and the account menu, on wrapping rows
+   no wider than the screen. */
+.phone-bar {
+	max-width: calc(100vw - 24px);
+	box-sizing: border-box;
+	align-items: center;
+	gap: 8px;
+}
+
+.phone-bar-account {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	max-width: 100%;
+	pointer-events: auto;
+}
+
+.view-only-notice {
+	margin: 0;
+	padding: 6px 10px;
+	border-radius: 8px;
+	background: #fff;
+	border: 1px solid #d0d0d0;
+	font-size: 14px;
+	pointer-events: auto;
+}
+
+/* The touch toolbar of a tablet, at the bottom centre, buttons of at least 44 by 44 pixels. */
+.touch-toolbar {
+	position: absolute;
+	bottom: 12px;
+	left: 50%;
+	transform: translateX(-50%);
+	z-index: 6;
+	display: flex;
+	gap: 4px;
+	padding: 4px;
+	border-radius: 12px;
+	background: #fff;
+	border: 1px solid #d0d0d0;
+}
+
+.touch-toolbar .touch-button {
+	min-width: 44px;
+	min-height: 44px;
+	width: auto;
+	height: auto;
+	padding: 4px 10px;
+	display: inline-flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 2px;
+}
+
+.touch-label {
+	font-size: 12px;
+	white-space: nowrap;
+}

@@ -117,6 +117,9 @@ import { TeamToolbar } from './TeamToolbar'
 import { Toolbar } from './Toolbar'
 import type { TextCodec } from './text/layout'
 import { TextToolbar } from './text/TextToolbar'
+import { TouchToolbar } from './touch/TouchToolbar'
+import { useDeviceClass } from './touch/useDeviceClass'
+import { ViewOnlyNotice } from './touch/ViewOnlyNotice'
 import { ZoomControls } from './ZoomControls'
 
 /** The default board background (V1) and the width of the column on its left that the palette
@@ -128,7 +131,11 @@ const PALETTE_COLUMN = 128
 const PRESENTATION_PANEL_ID = 'presentation-panel'
 
 /** `host` is what the shell around the page gives (`main.tsx`): the desktop shell, or a plain browser. */
-export function BoardPage({ host }: { host: HostAdapter }) {
+export function BoardPage({ host, shell = false }: { host: HostAdapter; shell?: boolean }) {
+	// The class of the device (change `mobile-touch`, design D1, D7): a phone and a tablet show
+	// another set of bars; the desktop shell is always a desktop.
+	const device = useDeviceClass(shell)
+	const desktop = device === 'desktop'
 	const svgRef = useRef<SVGSVGElement>(null)
 	const areaRef = useRef<HTMLDivElement>(null)
 	const pageRef = useRef<HTMLDivElement>(null)
@@ -996,84 +1003,96 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 		>
 			{/* The bar comes first, so that the keyboard path follows the reading order of the page:
 			    the File group, the Display group, then the board and the palette (design D4). */}
-			<Toolbar
-				ref={barRef}
-				t={t}
-				onNew={() => void gateway.current?.newDocument()}
-				onOpen={() => void gateway.current?.open()}
-				onSave={() => void gateway.current?.save()}
-				onSaveAs={() => void gateway.current?.save('saveAs')}
-				onProperties={openProperties}
-				onExport={openExport}
-				canExport={exportable && !exportRefused}
-				canSave={!exportRefused}
-				exportButtonRef={exportButtonRef}
-				propertiesButtonRef={propertiesButtonRef}
-				onShare={canShare ? openShare : undefined}
-				documentSettings={!exportRefused}
-				shareButtonRef={shareButtonRef}
-				alert={
-					imageRefusals.length > 0
-						? imageRefusals.map((r) => refusalLine(r.name, t(refusalKey(r.reason)))).join('\n')
-						: alertCode === 'exportFailed' && alertName !== null
-							? refusalLine(alertName, t('error.exportFailed'))
-							: alertCode
-								? t(`error.${alertCode}`)
-								: null
-				}
-				alertLink={
-					alertCode === 'windowBlocked'
-						? {
-								label: t(
-									blockedWindow === 'blank'
-										? 'error.windowBlockedNewLink'
-										: 'error.windowBlockedLink',
-								),
-								onClick: () => gateway.current?.openBlocked(),
-							}
-						: undefined
-				}
-				nonOverlap={nonOverlap}
-				onNonOverlap={(enabled) => gateway.current?.setNonOverlap(enabled)}
-				memberNonOverlap={memberNonOverlap}
-				onMemberNonOverlap={(enabled) => gateway.current?.setMemberNonOverlap(enabled)}
-				scaleMembers={scaleMembers}
-				onScaleMembers={(enabled) => gateway.current?.setScaleMembers(enabled)}
-				shadows={shadows}
-				onShadows={(enabled) => gateway.current?.setShadows(enabled)}
-				grid={grid}
-				onGrid={(enabled) => gateway.current?.setGrid(enabled)}
-				snap={snap}
-				onSnap={(enabled) => gateway.current?.setSnap(enabled)}
-				guides={guides}
-				onGuides={(enabled) => gateway.current?.setGuides(enabled)}
-				onHelp={openHelp}
-				helpButtonRef={helpButtonRef}
-				presentationOpen={presentationOpen}
-				onPresentation={togglePresentation}
-				presentationPanelId={PRESENTATION_PANEL_ID}
-				presentationButtonRef={presentationButtonRef}
-				onAgentSkill={host.installSkill ? openSkill : undefined}
-				agentSkillButtonRef={agentSkillButtonRef}
-				account={
-					<>
+			{device === 'phone' ? (
+				<div ref={barRef} className="top-bar phone-bar" data-testid="phone-bar">
+					<ViewOnlyNotice t={t} />
+					<div className="phone-bar-account">
 						{leadButton}
 						{presenceList}
 						{followStatus}
 						{online === 'joined' ? accountMenu(t) : null}
-					</>
-				}
-				agentBadge={
-					agentLive && host.installSkill ? (
-						<AgentBadge
-							ref={agentBadgeRef}
-							t={t}
-							sessions={agentLive.sessions}
-							onOpen={openSkillFromBadge}
-						/>
-					) : undefined
-				}
-			/>
+					</div>
+				</div>
+			) : (
+				<Toolbar
+					ref={barRef}
+					t={t}
+					onNew={() => void gateway.current?.newDocument()}
+					onOpen={() => void gateway.current?.open()}
+					onSave={() => void gateway.current?.save()}
+					onSaveAs={() => void gateway.current?.save('saveAs')}
+					onProperties={openProperties}
+					onExport={openExport}
+					canExport={exportable && !exportRefused}
+					canSave={!exportRefused}
+					exportButtonRef={exportButtonRef}
+					propertiesButtonRef={propertiesButtonRef}
+					onShare={canShare ? openShare : undefined}
+					documentSettings={!exportRefused}
+					shareButtonRef={shareButtonRef}
+					alert={
+						imageRefusals.length > 0
+							? imageRefusals.map((r) => refusalLine(r.name, t(refusalKey(r.reason)))).join('\n')
+							: alertCode === 'exportFailed' && alertName !== null
+								? refusalLine(alertName, t('error.exportFailed'))
+								: alertCode
+									? t(`error.${alertCode}`)
+									: null
+					}
+					alertLink={
+						alertCode === 'windowBlocked'
+							? {
+									label: t(
+										blockedWindow === 'blank'
+											? 'error.windowBlockedNewLink'
+											: 'error.windowBlockedLink',
+									),
+									onClick: () => gateway.current?.openBlocked(),
+								}
+							: undefined
+					}
+					nonOverlap={nonOverlap}
+					onNonOverlap={(enabled) => gateway.current?.setNonOverlap(enabled)}
+					memberNonOverlap={memberNonOverlap}
+					onMemberNonOverlap={(enabled) => gateway.current?.setMemberNonOverlap(enabled)}
+					scaleMembers={scaleMembers}
+					onScaleMembers={(enabled) => gateway.current?.setScaleMembers(enabled)}
+					shadows={shadows}
+					onShadows={(enabled) => gateway.current?.setShadows(enabled)}
+					grid={grid}
+					onGrid={(enabled) => gateway.current?.setGrid(enabled)}
+					snap={snap}
+					onSnap={(enabled) => gateway.current?.setSnap(enabled)}
+					guides={guides}
+					onGuides={(enabled) => gateway.current?.setGuides(enabled)}
+					onHelp={openHelp}
+					helpButtonRef={helpButtonRef}
+					presentationOpen={presentationOpen}
+					onPresentation={togglePresentation}
+					presentationPanelId={PRESENTATION_PANEL_ID}
+					presentationButtonRef={presentationButtonRef}
+					onAgentSkill={host.installSkill ? openSkill : undefined}
+					agentSkillButtonRef={agentSkillButtonRef}
+					account={
+						<>
+							{leadButton}
+							{presenceList}
+							{followStatus}
+							{online === 'joined' ? accountMenu(t) : null}
+						</>
+					}
+					agentBadge={
+						agentLive && host.installSkill ? (
+							<AgentBadge
+								ref={agentBadgeRef}
+								t={t}
+								sessions={agentLive.sessions}
+								onOpen={openSkillFromBadge}
+							/>
+						) : undefined
+					}
+				/>
+			)}
 			{/* The board has its own area, to the right of the palette column: the text editor and its
 			    toolbar are placed in it, so that they follow the board and not the page. */}
 			<div
@@ -1085,7 +1104,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					right: 0,
 					bottom: 0,
 					// A presentation covers the whole window (change `presentation-mode`, design D4).
-					left: presenting ? 0 : PALETTE_COLUMN,
+					left: presenting || !desktop ? 0 : PALETTE_COLUMN,
 				}}
 			>
 				{/* The page control comes first in the area, so that the keyboard path goes from the
@@ -1139,205 +1158,214 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				{laser && (
 					<LaserLayer t={t} area={areaRef} onLeave={leaveLaser} onPointer={registerLaserPointer} />
 				)}
-				{session && (
-					<TextToolbar
-						session={session}
-						documentColors={paletteColors}
+				{desktop && (
+					<>
+						{session && (
+							<TextToolbar
+								session={session}
+								documentColors={paletteColors}
+								t={t}
+								onFont={(font) => gateway.current?.setFont(font)}
+								onTextColor={(color, slot) => gateway.current?.setTextColor(color, slot)}
+								onVerticalAlign={(value) => gateway.current?.setVerticalAlign(value)}
+								onTextSize={(gesture) => gateway.current?.setTextSize(gesture)}
+							/>
+						)}
+						{styleBars && textToolbar && (
+							<PostItToolbar
+								key={textToolbar.id}
+								session={textToolbar}
+								documentColors={paletteColors}
+								t={t}
+								onFill={(fill) => gateway.current?.setFill(fill)}
+								onFont={(font) => gateway.current?.setFont(font)}
+								onTextColor={(color, slot) => gateway.current?.setTextColor(color, slot)}
+								onTextSize={(gesture) => gateway.current?.setTextSize(gesture)}
+								onLock={() => gateway.current?.setLocked(true)}
+							/>
+						)}
+						{styleBars && avatar && (
+							<AvatarToolbar
+								key={avatar.id}
+								session={avatar}
+								language={language}
+								documentColors={paletteColors}
+								t={t}
+								onFace={(face) => gateway.current?.setAvatarFace(face)}
+								onRole={(lead) => gateway.current?.setAvatarLead(lead)}
+								onName={() => gateway.current?.editSelection()}
+								onDelete={() => gateway.current?.deleteSelection()}
+								onFont={(font) => gateway.current?.setFont(font)}
+								onTextColor={(color, slot) => gateway.current?.setTextColor(color, slot)}
+								onTextSize={(gesture) => gateway.current?.setTextSize(gesture)}
+								onResetTextBox={() => gateway.current?.resetTextBox()}
+								onLock={() => gateway.current?.setLocked(true)}
+							/>
+						)}
+						{styleBars && frameBar && (
+							<FrameToolbar
+								key={frameBar.id}
+								session={frameBar}
+								t={t}
+								onExport={(id) => openExport(id)}
+								onLock={() => gateway.current?.setLocked(true)}
+							/>
+						)}
+						{styleBars && connectorStyle && (
+							// After the composition palette, so that the bar is placed once that palette is.
+							<ConnectorStyleToolbar
+								key={connectorStyle.ids.join(',')}
+								session={connectorStyle}
+								documentColors={paletteColors}
+								t={t}
+								onStroke={(value, slot) =>
+									gateway.current?.setConnectorStyle({ field: 'stroke', value }, slot)
+								}
+								onDash={(value) => gateway.current?.setConnectorStyle({ field: 'dash', value })}
+								onHead={(end, value) =>
+									gateway.current?.setConnectorStyle({
+										field: end === 'start' ? 'startHead' : 'endHead',
+										value,
+									})
+								}
+								onRoute={(value) => gateway.current?.setConnectorStyle({ field: 'route', value })}
+								onLock={() => gateway.current?.setLocked(true)}
+							/>
+						)}
+						{styleBars && base && (
+							<BaseToolbar
+								key={base.id}
+								session={base}
+								definitions={definitions}
+								documentColors={paletteColors}
+								t={t}
+								onKind={(kind) => gateway.current?.setBaseKind(kind)}
+								onFill={(fill) => gateway.current?.setFill(fill)}
+								onIconFill={(fill, slot) => gateway.current?.setIconFill(fill, slot)}
+								onFont={(font) => gateway.current?.setFont(font)}
+								onTextColor={(color, slot) => gateway.current?.setTextColor(color, slot)}
+								onTextSize={(gesture) => gateway.current?.setTextSize(gesture)}
+								onMarker={() =>
+									base.markerCommand === 'enlarge'
+										? gateway.current?.enlargeBase()
+										: gateway.current?.reduceToMarker()
+								}
+								onResetTextBox={() => gateway.current?.resetTextBox()}
+								onLock={() => gateway.current?.setLocked(true)}
+							/>
+						)}
+						{styleBars && starToolbar && (
+							<StarToolbar
+								key={starToolbar.id}
+								session={starToolbar}
+								definitions={definitions}
+								t={t}
+								onKind={(kind) => gateway.current?.setStarKind(kind)}
+								onLock={() => gateway.current?.setLocked(true)}
+							/>
+						)}
+						{styleBars && teamToolbar && (
+							<TeamToolbar
+								key={teamToolbar.id}
+								session={teamToolbar}
+								definitions={definitions}
+								t={t}
+								onKind={(kind) => gateway.current?.setTeamKind(kind)}
+								onLock={() => gateway.current?.setLocked(true)}
+							/>
+						)}
+						{styleBars && badgeToolbar && (
+							<BadgeToolbar
+								key={badgeToolbar.id}
+								session={badgeToolbar}
+								t={t}
+								onNumber={(id, number) => gateway.current?.setBadgeNumber(id, number)}
+								onLock={() => gateway.current?.setLocked(true)}
+							/>
+						)}
+						{styleBars && shapeToolbar && (
+							<ShapeToolbar
+								key={shapeToolbar.id}
+								session={shapeToolbar}
+								definitions={definitions}
+								documentColors={paletteColors}
+								t={t}
+								onKind={(kind) => gateway.current?.setTurfKind(kind)}
+								onIconFill={(fill, slot) => gateway.current?.setIconFill(fill, slot)}
+								onFont={(font) => gateway.current?.setFont(font)}
+								onTextColor={(color, slot) => gateway.current?.setTextColor(color, slot)}
+								onTextSize={(gesture) => gateway.current?.setTextSize(gesture)}
+								onResetTextBox={() => gateway.current?.resetTextBox()}
+								onLock={() => gateway.current?.setLocked(true)}
+							/>
+						)}
+						{composition && (
+							<CompositionPalette
+								session={composition}
+								t={t}
+								onCommand={(command) => gateway.current?.compose(command)}
+								onGroup={() => gateway.current?.groupSelection()}
+								onUngroup={() => gateway.current?.ungroupSelection()}
+								onTextSize={(gesture) => gateway.current?.setTextSize(gesture)}
+							/>
+						)}
+						{styleBars && shapeStyle && (
+							// After the composition palette, so that the bar is placed once that palette is.
+							<ShapeStyleToolbar
+								key={shapeStyle.ids.join(',')}
+								session={shapeStyle}
+								documentColors={paletteColors}
+								t={t}
+								onStroke={(value, slot) =>
+									gateway.current?.setShapeStyle({ field: 'stroke', value }, false, slot)
+								}
+								onFill={(value, slot) =>
+									gateway.current?.setShapeStyle({ field: 'fill', value }, false, slot)
+								}
+								onNoFill={(value) => gateway.current?.setShapeStyle({ field: 'noFill', value })}
+								onWidth={(value) => gateway.current?.setShapeStyle({ field: 'width', value })}
+								onDash={(value) => gateway.current?.setShapeStyle({ field: 'dash', value })}
+								onRadius={(value, preview) =>
+									gateway.current?.setShapeStyle({ field: 'radius', value }, preview)
+								}
+								onResetTextBox={() => gateway.current?.resetTextBox()}
+								onLock={() => gateway.current?.setLocked(true)}
+							/>
+						)}
+						{lockBar && lockBarShown && (
+							// After the composition palette, so that the bar is placed once that palette is.
+							<LockBar
+								session={lockBar}
+								t={t}
+								onLock={() => gateway.current?.setLocked(!lockBar.locked)}
+							/>
+						)}
+					</>
+				)}
+				{device !== 'phone' && (
+					<ZoomControls
+						zoom={zoom}
 						t={t}
-						onFont={(font) => gateway.current?.setFont(font)}
-						onTextColor={(color, slot) => gateway.current?.setTextColor(color, slot)}
-						onVerticalAlign={(value) => gateway.current?.setVerticalAlign(value)}
-						onTextSize={(gesture) => gateway.current?.setTextSize(gesture)}
+						onZoomTo={(level) => gateway.current?.zoomTo(level)}
+						laser={laser}
+						onLaser={setLaserMode}
 					/>
 				)}
-				{styleBars && textToolbar && (
-					<PostItToolbar
-						key={textToolbar.id}
-						session={textToolbar}
-						documentColors={paletteColors}
-						t={t}
-						onFill={(fill) => gateway.current?.setFill(fill)}
-						onFont={(font) => gateway.current?.setFont(font)}
-						onTextColor={(color, slot) => gateway.current?.setTextColor(color, slot)}
-						onTextSize={(gesture) => gateway.current?.setTextSize(gesture)}
-						onLock={() => gateway.current?.setLocked(true)}
-					/>
-				)}
-				{styleBars && avatar && (
-					<AvatarToolbar
-						key={avatar.id}
-						session={avatar}
-						language={language}
-						documentColors={paletteColors}
-						t={t}
-						onFace={(face) => gateway.current?.setAvatarFace(face)}
-						onRole={(lead) => gateway.current?.setAvatarLead(lead)}
-						onName={() => gateway.current?.editSelection()}
-						onDelete={() => gateway.current?.deleteSelection()}
-						onFont={(font) => gateway.current?.setFont(font)}
-						onTextColor={(color, slot) => gateway.current?.setTextColor(color, slot)}
-						onTextSize={(gesture) => gateway.current?.setTextSize(gesture)}
-						onResetTextBox={() => gateway.current?.resetTextBox()}
-						onLock={() => gateway.current?.setLocked(true)}
-					/>
-				)}
-				{styleBars && frameBar && (
-					<FrameToolbar
-						key={frameBar.id}
-						session={frameBar}
-						t={t}
-						onExport={(id) => openExport(id)}
-						onLock={() => gateway.current?.setLocked(true)}
-					/>
-				)}
-				{styleBars && connectorStyle && (
-					// After the composition palette, so that the bar is placed once that palette is.
-					<ConnectorStyleToolbar
-						key={connectorStyle.ids.join(',')}
-						session={connectorStyle}
-						documentColors={paletteColors}
-						t={t}
-						onStroke={(value, slot) =>
-							gateway.current?.setConnectorStyle({ field: 'stroke', value }, slot)
-						}
-						onDash={(value) => gateway.current?.setConnectorStyle({ field: 'dash', value })}
-						onHead={(end, value) =>
-							gateway.current?.setConnectorStyle({
-								field: end === 'start' ? 'startHead' : 'endHead',
-								value,
-							})
-						}
-						onRoute={(value) => gateway.current?.setConnectorStyle({ field: 'route', value })}
-						onLock={() => gateway.current?.setLocked(true)}
-					/>
-				)}
-				{styleBars && base && (
-					<BaseToolbar
-						key={base.id}
-						session={base}
-						definitions={definitions}
-						documentColors={paletteColors}
-						t={t}
-						onKind={(kind) => gateway.current?.setBaseKind(kind)}
-						onFill={(fill) => gateway.current?.setFill(fill)}
-						onIconFill={(fill, slot) => gateway.current?.setIconFill(fill, slot)}
-						onFont={(font) => gateway.current?.setFont(font)}
-						onTextColor={(color, slot) => gateway.current?.setTextColor(color, slot)}
-						onTextSize={(gesture) => gateway.current?.setTextSize(gesture)}
-						onMarker={() =>
-							base.markerCommand === 'enlarge'
-								? gateway.current?.enlargeBase()
-								: gateway.current?.reduceToMarker()
-						}
-						onResetTextBox={() => gateway.current?.resetTextBox()}
-						onLock={() => gateway.current?.setLocked(true)}
-					/>
-				)}
-				{styleBars && starToolbar && (
-					<StarToolbar
-						key={starToolbar.id}
-						session={starToolbar}
-						definitions={definitions}
-						t={t}
-						onKind={(kind) => gateway.current?.setStarKind(kind)}
-						onLock={() => gateway.current?.setLocked(true)}
-					/>
-				)}
-				{styleBars && teamToolbar && (
-					<TeamToolbar
-						key={teamToolbar.id}
-						session={teamToolbar}
-						definitions={definitions}
-						t={t}
-						onKind={(kind) => gateway.current?.setTeamKind(kind)}
-						onLock={() => gateway.current?.setLocked(true)}
-					/>
-				)}
-				{styleBars && badgeToolbar && (
-					<BadgeToolbar
-						key={badgeToolbar.id}
-						session={badgeToolbar}
-						t={t}
-						onNumber={(id, number) => gateway.current?.setBadgeNumber(id, number)}
-						onLock={() => gateway.current?.setLocked(true)}
-					/>
-				)}
-				{styleBars && shapeToolbar && (
-					<ShapeToolbar
-						key={shapeToolbar.id}
-						session={shapeToolbar}
-						definitions={definitions}
-						documentColors={paletteColors}
-						t={t}
-						onKind={(kind) => gateway.current?.setTurfKind(kind)}
-						onIconFill={(fill, slot) => gateway.current?.setIconFill(fill, slot)}
-						onFont={(font) => gateway.current?.setFont(font)}
-						onTextColor={(color, slot) => gateway.current?.setTextColor(color, slot)}
-						onTextSize={(gesture) => gateway.current?.setTextSize(gesture)}
-						onResetTextBox={() => gateway.current?.resetTextBox()}
-						onLock={() => gateway.current?.setLocked(true)}
-					/>
-				)}
-				{composition && (
-					<CompositionPalette
-						session={composition}
-						t={t}
-						onCommand={(command) => gateway.current?.compose(command)}
-						onGroup={() => gateway.current?.groupSelection()}
-						onUngroup={() => gateway.current?.ungroupSelection()}
-						onTextSize={(gesture) => gateway.current?.setTextSize(gesture)}
-					/>
-				)}
-				{styleBars && shapeStyle && (
-					// After the composition palette, so that the bar is placed once that palette is.
-					<ShapeStyleToolbar
-						key={shapeStyle.ids.join(',')}
-						session={shapeStyle}
-						documentColors={paletteColors}
-						t={t}
-						onStroke={(value, slot) =>
-							gateway.current?.setShapeStyle({ field: 'stroke', value }, false, slot)
-						}
-						onFill={(value, slot) =>
-							gateway.current?.setShapeStyle({ field: 'fill', value }, false, slot)
-						}
-						onNoFill={(value) => gateway.current?.setShapeStyle({ field: 'noFill', value })}
-						onWidth={(value) => gateway.current?.setShapeStyle({ field: 'width', value })}
-						onDash={(value) => gateway.current?.setShapeStyle({ field: 'dash', value })}
-						onRadius={(value, preview) =>
-							gateway.current?.setShapeStyle({ field: 'radius', value }, preview)
-						}
-						onResetTextBox={() => gateway.current?.resetTextBox()}
-						onLock={() => gateway.current?.setLocked(true)}
-					/>
-				)}
-				{lockBar && lockBarShown && (
-					// After the composition palette, so that the bar is placed once that palette is.
-					<LockBar
-						session={lockBar}
-						t={t}
-						onLock={() => gateway.current?.setLocked(!lockBar.locked)}
-					/>
-				)}
-				<ZoomControls
-					zoom={zoom}
-					t={t}
-					onZoomTo={(level) => gateway.current?.zoomTo(level)}
-					laser={laser}
-					onLaser={setLaserMode}
-				/>
+				{device === 'tablet' && <TouchToolbar t={t} />}
 			</div>
-			<Palette
-				t={t}
-				definitions={definitions}
-				stages={stages}
-				tool={tool}
-				onTool={(kind) => gateway.current?.setTool(kind)}
-				onLegend={() => gateway.current?.showLegend()}
-				onCards={toggleCards}
-				onImportImage={() => void gateway.current?.importImages()}
-				cardsButtonRef={cardsButtonRef}
-			/>
+			{desktop && (
+				<Palette
+					t={t}
+					definitions={definitions}
+					stages={stages}
+					tool={tool}
+					onTool={(kind) => gateway.current?.setTool(kind)}
+					onLegend={() => gateway.current?.showLegend()}
+					onCards={toggleCards}
+					onImportImage={() => void gateway.current?.importImages()}
+					cardsButtonRef={cardsButtonRef}
+				/>
+			)}
 			<PresentationPanel
 				id={PRESENTATION_PANEL_ID}
 				open={presentationOpen}

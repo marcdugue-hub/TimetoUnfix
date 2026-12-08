@@ -101,6 +101,8 @@ redistributed in this repository.
 | `ui-text-size-auto.svg` | Auto button of the text size control | `a-large-small` | Lucide 1.55.0 | ISC |
 | `ui-zoom-out.svg` | Zoom out button of the zoom controls | `zoom-out` | Lucide 1.55.0 | ISC |
 | `ui-zoom-in.svg` | Zoom in button of the zoom controls | `zoom-in` | Lucide 1.55.0 | ISC |
+| `ui-undo.svg` | Undo button of the touch toolbar of a tablet (change `mobile-touch`) | `undo-2` | Lucide 1.55.0 | ISC |
+| `ui-redo.svg` | Redo button of the touch toolbar of a tablet (change `mobile-touch`) | `redo-2` | Lucide 1.55.0 | ISC |
 | `ui-compose-same-width.svg` | Composition palette, same width | `stretch-horizontal` | Lucide 1.55.0 | ISC |
 | `ui-compose-same-height.svg` | Composition palette, same height | `stretch-vertical` | Lucide 1.55.0 | ISC |
 | `ui-compose-align-left.svg` | Composition palette, align left | `align-start-vertical` | Lucide 1.55.0 | ISC |
