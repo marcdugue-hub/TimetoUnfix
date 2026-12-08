@@ -83,10 +83,10 @@ Test levels and commands:
 - [x] 11.3 Write the test `… › Undo removes the created Post-it and Redo brings it back`. Run the touch file with `-g "Undo removes the created Post-it"`; expected to pass at once after 10.3 and 11.2: guard.
 - [x] 11.4 Write the failing e2e tests `… › Edit text opens the text of the selected shape` and `… › Edit text is disabled with no selection`. The first asserts `toBeEnabled()` on "Edit text" after the tap on the Post-it. Run the touch file with `-g "Edit text"`; expected failure: the "Edit text" button stays disabled (the assertion `toBeEnabled`); the second passes on the disabled button of 5.2: a guard in the same commit, said in the Red line.
 - [x] 11.5 Implement it: Edit text calls `gateway.editSelection()`, enabled when one shape with a text is selected.
-- [ ] 11.6 Write the test `… › Undo and Redo are disabled with nothing to take back`. Run the touch file with `-g "disabled with nothing to take back"`; expected to pass at once after 10.3 (the buttons are enabled from the history since then): guard.
-- [ ] 11.7 Write the test `… › Undo on a tablet takes back only its own gesture` (owner desktop, guest tablet, joined with `joinBoard`). Run the touch file with `-g "takes back only its own gesture"`; expected to pass at once after 10.3 (the history records no remote patch, design D4, D10): guard; if "X" moves back, its Green follows in the core, never in the test.
-- [ ] 11.8 Write the failing e2e test `… › A reader's tablet shows no touch toolbar`. Run the touch file with `-g "A reader's tablet"`; expected failure: the toolbar "Touch tools" is visible on the reader's page.
-- [ ] 11.9 Implement it: `TouchToolbar` not rendered for the reader role.
+- [x] 11.6 Write the test `… › Undo and Redo are disabled with nothing to take back`. Run the touch file with `-g "disabled with nothing to take back"`; expected to pass at once after 10.3 (the buttons are enabled from the history since then): guard.
+- [x] 11.7 Write the test `… › Undo on a tablet takes back only its own gesture` (owner desktop, guest tablet, joined with `joinBoard`). Run the touch file with `-g "takes back only its own gesture"`; expected to pass at once after 10.3 (the history records no remote patch, design D4, D10): guard; if "X" moves back, its Green follows in the core, never in the test.
+- [x] 11.8 Write the failing e2e test `… › A reader's tablet shows no touch toolbar`. Run the touch file with `-g "A reader's tablet"`; expected failure: the toolbar "Touch tools" is visible on the reader's page.
+- [x] 11.9 Implement it: `TouchToolbar` not rendered for the reader role.
 
 ## 12. Undo/redo impact
 

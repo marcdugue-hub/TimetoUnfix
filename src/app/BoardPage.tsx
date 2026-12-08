@@ -368,6 +368,8 @@ export function BoardPage({ host, shell = false }: { host: HostAdapter; shell?: 
 	// joined as an owner, who may lead.
 	const [facilitation, setFacilitation] = useState<Facilitation | null>(null)
 	const [onlineOwner, setOnlineOwner] = useState(false)
+	// A reader of an online board: its tablet shows no touch toolbar (change `mobile-touch`, D7).
+	const [reader, setReader] = useState(false)
 	// The camera of the board, for the pointers of the others (change `presence`, design D7).
 	const [view, setView] = useState({ x: 0, y: 0, zoom: 1 })
 	// A guest or a reader of an online board cannot export (change `online-client`, design D7).
@@ -728,6 +730,7 @@ export function BoardPage({ host, shell = false }: { host: HostAdapter; shell?: 
 						const role = joining.role()
 						setOwnerJoined(role === 'owner' && joining.account() !== null)
 						setOnlineOwner(role === 'owner')
+						setReader(role === 'reader')
 						exportRefusedRef.current = role === 'guest' || role === 'reader'
 						setExportRefused(exportRefusedRef.current)
 						c.setSaveRefused(exportRefusedRef.current)
@@ -1366,7 +1369,7 @@ export function BoardPage({ host, shell = false }: { host: HostAdapter; shell?: 
 						onLaser={setLaserMode}
 					/>
 				)}
-				{device === 'tablet' && (
+				{device === 'tablet' && !reader && (
 					<TouchToolbar
 						t={t}
 						canUndo={history.undo > 0}
