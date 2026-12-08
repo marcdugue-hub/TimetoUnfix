@@ -4,7 +4,7 @@ import { DeleteAccountDialog } from '../account/DeleteAccountDialog'
 import { screenLanguage } from '../account/language'
 import { PrivacyLink } from '../account/PrivacyLink'
 import { SignInScreen } from '../account/SignInScreen'
-import type { SessionInfo } from '../collab/auth'
+import type { Deletion, SessionInfo } from '../collab/auth'
 import type { BoardEntry, BoardPage, DocumentsList, Refused, TrashEntry } from '../collab/documents'
 import { ShareDialog, type ShareDialogProps } from '../share/ShareDialog'
 import { matches } from './search'
@@ -50,8 +50,8 @@ interface Props {
 	open: (address: string) => void
 	/** The verdict of the codec on a `.ttufx` file: `null` when it opens, else its code. */
 	checkFile: (bytes: Uint8Array) => Promise<string | null>
-	/** Deletes the account of the session with the CSRF token `csrf`: true when it did. */
-	deleteAccount: (csrf: string) => Promise<boolean>
+	/** Deletes the account of the session with the CSRF token `csrf`. */
+	deleteAccount: (csrf: string) => Promise<Deletion>
 }
 
 /** The reason shown for the refusal `code` of an import, by the browser's codec or the server
@@ -214,7 +214,7 @@ export function DocumentsPage({
 	const removeAccount = async () => {
 		if (csrf === null) return
 		setDeleteFailed(false)
-		if (!(await deleteAccount(csrf))) {
+		if ((await deleteAccount(csrf)) !== 'deleted') {
 			setDeleteFailed(true)
 			return
 		}

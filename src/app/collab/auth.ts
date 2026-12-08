@@ -103,32 +103,48 @@ export async function signOut(fetcher: Fetcher, csrf: string): Promise<boolean> 
 	}
 }
 
-/** Deletes the session's account on the server (change `account-deletion-privacy`, design D8):
- * true when it did. */
-export async function deleteAccount(fetcher: Fetcher, csrf: string): Promise<boolean> {
+/** What a deletion of the account came to: done, refused for a sign-in that is not recent
+ * (change `privacy-reauth-retention`, design D6), or refused or failed otherwise. */
+export type Deletion = 'deleted' | 'reauth' | 'failed'
+
+/** Deletes the session's account on the server (change `account-deletion-privacy`, design D8). */
+export async function deleteAccount(fetcher: Fetcher, csrf: string): Promise<Deletion> {
 	try {
 		const answer = await fetcher('/auth/account', {
 			method: 'DELETE',
 			credentials: 'same-origin',
 			headers: { 'X-CSRF-Token': csrf },
 		})
-		return answer.status === 204
+		if (answer.status === 204) return 'deleted'
+		if (answer.status === 403) {
+			const body = (await answer.json().catch(() => null)) as { code?: unknown } | null
+			if (body?.code === 'reauth-required') return 'reauth'
+		}
+		return 'failed'
 	} catch {
-		return false
+		return 'failed'
 	}
 }
 
+/** The marker of the address that brings the owner back to the deletion dialog. */
+const ACCOUNT_MARKER = 'account'
+
 /** The address that re-authenticates the session at `provider` and comes back to the deletion
  * dialog of the documents page (change `privacy-reauth-retention`, design D6). */
-export function reauthAddress(_provider: string): string {
-	throw new Error('not implemented')
+export function reauthAddress(provider: string): string {
+	return `/auth/${encodeURIComponent(provider)}/start?reauth=1&return=${encodeURIComponent('/documents?account=delete')}`
 }
 
 /** Whether the page address holds the marker `account=delete`, removed from it with `replace`
- * (design D6). */
+ * (design D6); the other parameters, `sign-in` among them, stay. */
 export function readAccountMarker(
-	_location: { pathname: string; search: string; hash: string },
-	_replace: (address: string) => void,
+	location: { pathname: string; search: string; hash: string },
+	replace: (address: string) => void,
 ): boolean {
-	throw new Error('not implemented')
+	const params = new URLSearchParams(location.search)
+	if (params.get(ACCOUNT_MARKER) !== 'delete') return false
+	params.delete(ACCOUNT_MARKER)
+	const query = params.toString()
+	replace(`${location.pathname}${query ? `?${query}` : ''}${location.hash}`)
+	return true
 }
