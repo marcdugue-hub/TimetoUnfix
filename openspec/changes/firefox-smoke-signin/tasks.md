@@ -16,7 +16,7 @@ Ports for every Playwright command below: `TTUFX_PORT=5191 TTUFX_SERVER_PORT=718
 
 ## 3. Refactor and the smoke
 
-- [ ] 3.1 Refactor if needed (one closing function, no duplicated send of error and Close in `lib.rs`), with `npm run lint:rust` and `bash scripts/cargo.sh test -p board-server` green.
+- [x] 3.1 Refactor if needed (one closing function, no duplicated send of error and Close in `lib.rs`), with `npm run lint:rust` and `bash scripts/cargo.sh test -p board-server` green.
 - [ ] 3.2 Verify the smoke is reliable: `npm run test:smoke` 5 times in a row from a cold start of the servers (42 + 6 new tests passed each time, ports above), and once with `--workers=12`; write down every result and, for any failure, read its trace before anything else (design Risks). No timeout, retry, skip or fixme is added.
 - [ ] 3.3 Run the online suites that touch refusals in Chromium: `npx playwright test e2e/owner-auth.spec.ts e2e/guest-links.spec.ts e2e/cross-browser.spec.ts --project=chromium`, all passed.
 
