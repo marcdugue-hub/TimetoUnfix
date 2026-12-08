@@ -12,6 +12,7 @@ import {
 	selectedIds,
 	toScreen,
 } from './helpers'
+import { linkOf } from './helpers/link'
 import { joinBoard, leave, placesOf, uniqueBoard } from './helpers/participants'
 import {
 	doubleTap,
@@ -268,5 +269,29 @@ test.describe('A phone is view only', () => {
 		expect(await editingId(page)).toBeNull()
 		expect(await selectedIds(page)).toEqual([])
 		await page.context().close()
+	})
+
+	test('A phone stays view only after a reconnection', async ({ browser }) => {
+		const { ada, bob, id } = await ownerAndPhone(browser, 'phone reconnects', { link: true })
+		const link = linkOf(bob)
+		link.refuse(1_000)
+		await link.cut()
+		await expect(bob.getByTestId('reconnect-banner')).toBeVisible()
+		link.refuse(0)
+		await expect(bob.getByTestId('reconnect-banner')).toHaveCount(0, { timeout: 15_000 })
+		const before = await readShape(bob, id)
+		// A mouse paired with the phone: a finger never reaches the core on a phone.
+		const from = await toScreen(bob, await centerOf(bob, id))
+		await bob.mouse.move(from.x, from.y)
+		await bob.mouse.down()
+		await bob.mouse.move(from.x + 50, from.y, { steps: 5 })
+		await bob.mouse.move(from.x + 100, from.y, { steps: 5 })
+		await bob.mouse.up()
+		const after = await readShape(bob, id)
+		expect({ x: after.x, y: after.y }).toEqual({ x: before.x, y: before.y })
+		await ada.waitForTimeout(1_000)
+		const seen = await readShape(ada, id)
+		expect({ x: seen.x, y: seen.y }).toEqual({ x: before.x, y: before.y })
+		await leave([ada, bob])
 	})
 })
