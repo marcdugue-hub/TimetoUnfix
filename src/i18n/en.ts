@@ -566,12 +566,28 @@ export const en = {
 	'privacy.storedGuest':
 		"The name a guest types is kept in the guest's browser and shown to the participants of the board while the guest is there; the server neither stores nor logs it.",
 	'privacy.storedLogs': "The server's log lines hold no e-mail address and no name.",
+	'privacy.storedSession':
+		'With each session of an owner: the provider of its sign-in and the time it last signed in at the provider, used only to confirm a deletion of the account.',
+	'privacy.used': 'What it is used for',
+	'privacy.usedOnly':
+		'The data is used only to run the application: signing in, storing and sharing boards, and live collaboration.',
+	'privacy.usedNot':
+		'No commercial use, no advertising, no sale or transfer to third parties, no tracking or analytics.',
 	'privacy.where': 'Where',
 	'privacy.whereText': 'On a rented virtual private server in {country}.',
 	'privacy.whereUnknown': 'On a rented virtual private server; this server states no country.',
 	'privacy.howLong': 'How long',
 	'privacy.howLongText':
 		'A deleted board stays in the trash for {trash}, a version is kept for {versions}, and an image no board nor version names any more is removed after {images}.',
+	'privacy.keepAccount': 'An account: until its owner deletes it.',
+	'privacy.keepSession': 'A session: {days}.',
+	'privacy.keepBoard': 'A board: until it is deleted, then {days} in the trash.',
+	'privacy.keepVersion': 'A version: {days}.',
+	'privacy.keepImage': 'An image: until no board nor version names it, then {days}.',
+	'privacy.keepLink': 'A guest or reader link: until it is revoked or its board is removed.',
+	'privacy.keepLogs': "The server's log lines: {days}.",
+	'privacy.keepLogsHost':
+		"The server's log lines. The host of this server decides how long it keeps them.",
 	'privacy.day': '1 day',
 	'privacy.days': '{n} days',
 	'privacy.backups': 'Backups',
@@ -594,6 +610,8 @@ export const en = {
 	'account.deleteCancel': 'Cancel',
 	'account.deleteConfirm': 'Delete my account',
 	'account.deleteFailed': 'Your account could not be deleted. Try again.',
+	'account.deleteNote': 'You may be asked to sign in again to confirm.',
+	'account.reauthFailed': 'Your sign-in could not be confirmed. Your account was not deleted.',
 	'auth.accountDeleted': 'Your account has been deleted.',
 } as const
 
