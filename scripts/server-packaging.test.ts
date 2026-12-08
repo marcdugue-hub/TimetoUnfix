@@ -140,6 +140,55 @@ describe('The server image is published only by hand or by a server tag', () => 
 	})
 })
 
+/** The script of the step named `name`, without its `run: |` line and dedented. */
+function stepScript(workflow: string, name: string): string {
+	const lines = (steps(workflow).find((text) => text.includes(`name: ${name}`)) ?? '').split('\n')
+	const start = lines.findIndex((line) => /^ +run: \|$/.test(line))
+	if (start === -1) return ''
+	const runIndent = (lines[start] ?? '').length - (lines[start] ?? '').trimStart().length
+	const rest = lines.slice(start + 1)
+	const end = rest.findIndex(
+		(line) => line.trim() !== '' && line.length - line.trimStart().length <= runIndent,
+	)
+	const body = end === -1 ? rest : rest.slice(0, end)
+	const indent = Math.min(
+		...body.filter((line) => line.trim()).map((line) => line.length - line.trimStart().length),
+	)
+	return body.map((line) => line.slice(indent)).join('\n')
+}
+
+const CHECKED = 'ghcr.io/your-account/ttufx-board-server:1.2.3'
+
+/** Runs the existing-version step with a fake `docker` that prints `output` and exits `status`. */
+function versionCheck(output: string, status: number) {
+	const script = stepScript(read(WORKFLOW), 'Refuse a version that already exists')
+	expect(script).toContain('docker buildx imagetools inspect')
+	const dir = mkdtempSync(join(tmpdir(), 'inspect-fake-'))
+	writeFileSync(join(dir, 'output.txt'), output)
+	const docker = join(dir, 'docker')
+	writeFileSync(docker, `#!/bin/sh\ncat "${join(dir, 'output.txt')}" >&2\nexit ${status}\n`)
+	chmodSync(docker, 0o755)
+	const run = spawnSync('bash', ['-e', '-c', script], {
+		encoding: 'utf8',
+		env: { ...process.env, PATH: `${dir}${delimiter}${process.env.PATH ?? ''}`, IMAGE: CHECKED },
+	})
+	return { status: run.status, output: `${run.stdout}${run.stderr}` }
+}
+
+describe('The server image is published only by hand or by a server tag', () => {
+	it('The version check lets the push go on only after a not-found answer', () => {
+		const existing = versionCheck(`Name: ${CHECKED}\nDigest: sha256:0\n`, 0)
+		expect(existing.status).toBe(1)
+		expect(existing.output).toContain('already exists')
+		for (const answer of [
+			`ERROR: ${CHECKED}: not found`,
+			`ERROR: ${CHECKED}: MANIFEST_UNKNOWN: manifest unknown`,
+		]) {
+			expect(versionCheck(answer, 1).status, answer).toBe(0)
+		}
+	})
+})
+
 const SHIP = ['scripts/ship-server-image.ts']
 const HOST = 'deploy@server.example.org'
 const IMAGE = 'ghcr.io/your-account/ttufx-board-server'
