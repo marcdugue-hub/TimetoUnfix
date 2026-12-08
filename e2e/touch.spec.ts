@@ -1,17 +1,20 @@
 import { type Browser, expect, type Page, test } from '@playwright/test'
 import {
 	centerOf,
+	make,
 	openEditor,
 	postIt,
+	pressEscape,
 	readCamera,
 	readShape,
 	seed,
 	selectedIds,
 	toScreen,
 } from './helpers'
-import { joinBoard, leave, uniqueBoard } from './helpers/participants'
+import { joinBoard, leave, placesOf, uniqueBoard } from './helpers/participants'
 import {
 	endTouches,
+	PHONE,
 	phonePage,
 	pinch,
 	secondFinger,
@@ -188,6 +191,59 @@ test.describe('A finger shows no pointer to the others', () => {
 		await ada.waitForTimeout(1_000)
 		await expect(ada.getByTestId('presence-cursor')).toHaveCount(0)
 		await endTouches(bob)
+		await leave([ada, bob])
+	})
+})
+
+/**
+ * An owner on a desktop who made a Post-it, and a guest on a phone that holds it, on one online
+ * board. Returns both pages and the id of the Post-it.
+ */
+async function ownerAndPhone(
+	browser: Browser,
+	title: string,
+	opts: { link?: boolean } = {},
+): Promise<{ ada: Page; bob: Page; id: string }> {
+	const board = uniqueBoard(title)
+	const ada = await joinBoard(browser, board, { role: 'owner' })
+	const bob = await joinBoard(browser, board, { role: 'guest', device: PHONE, link: opts.link })
+	// Within the 390 pixels of the phone's width.
+	const id = await make(ada, 'postIt', { x: 150, y: 300 })
+	// The first Escape closes the text, the second clears the selection: Ada holds nothing.
+	await pressEscape(ada)
+	await pressEscape(ada)
+	expect(await selectedIds(ada)).toEqual([])
+	await expect.poll(async () => (await placesOf(bob)).map((s) => s.id)).toEqual([id])
+	return { ada, bob, id }
+}
+
+/** Any lock badge "Selected by …" on a page. */
+const anyLock = (page: Page) => page.getByRole('img', { name: /^Selected by/ })
+
+test.describe('A phone is view only', () => {
+	test('A tap on a phone selects nothing', async ({ browser }) => {
+		const { ada, bob, id } = await ownerAndPhone(browser, 'tap on a phone')
+		await tap(bob, await toScreen(bob, await centerOf(bob, id)))
+		await bob.waitForTimeout(1_000)
+		expect(await selectedIds(bob)).toEqual([])
+		await expect(anyLock(ada)).toHaveCount(0)
+		await leave([ada, bob])
+	})
+
+	test('A swipe from a shape on a phone pans the board', async ({ browser }) => {
+		const { ada, bob, id } = await ownerAndPhone(browser, 'swipe on a phone')
+		const before = await readShape(bob, id)
+		const corner = await toScreen(bob, { x: before.x, y: before.y })
+		const from = await toScreen(bob, await centerOf(bob, id))
+		await swipe(bob, from, { x: from.x + 100, y: from.y })
+		const now = await toScreen(bob, { x: before.x, y: before.y })
+		expect(now.x).toBeCloseTo(corner.x + 100, 0)
+		expect(now.y).toBeCloseTo(corner.y, 0)
+		const after = await readShape(bob, id)
+		expect({ x: after.x, y: after.y }).toEqual({ x: before.x, y: before.y })
+		await ada.waitForTimeout(1_000)
+		const seen = await readShape(ada, id)
+		expect({ x: seen.x, y: seen.y }).toEqual({ x: before.x, y: before.y })
 		await leave([ada, bob])
 	})
 })
