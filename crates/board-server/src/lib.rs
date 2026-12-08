@@ -446,10 +446,29 @@ pub(crate) struct Account {
     pub(crate) name: String,
 }
 
+/// How long a refused connection waits for the client's Close after its own (change
+/// `firefox-smoke-signin`, design D1).
+const CLOSE_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
+
 /// Refuses a join: the error `code`, then the close; nothing is stored.
-async fn refuse(mut socket: WebSocket, code: &str) {
+async fn refuse(socket: WebSocket, code: &str) {
+    refuse_and_close(socket, code).await;
+}
+
+/// Sends the error `code` and a Close, then completes the closing handshake (design D1): reads
+/// until the client's Close, an error or the end of the stream, at most `CLOSE_WAIT`, every frame
+/// discarded. The caller holds no room, lock or counter while it waits: only this socket.
+async fn refuse_and_close(mut socket: WebSocket, code: &str) {
     let _ = socket.send(error(code)).await;
     let _ = socket.send(Message::Close(None)).await;
+    let _ = tokio::time::timeout(CLOSE_WAIT, async {
+        while let Some(Ok(message)) = socket.recv().await {
+            if matches!(message, Message::Close(_)) {
+                break;
+            }
+        }
+    })
+    .await;
 }
 
 /// The life of one participant: it joins, receives its welcome and the operations of the board
