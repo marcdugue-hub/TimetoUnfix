@@ -878,3 +878,22 @@ async fn an_owner_creates_a_version_by_hand_a_version_made_by_hand_counts_in_the
     assert_eq!(newest.id, created.json()["id"], "{versions:?}");
     assert_eq!(shape_ids(&newest.doc()), ids(&["A"]));
 }
+
+/// An owner creates a version by hand › A version made by hand is restored like the others
+#[tokio::test]
+async fn an_owner_creates_a_version_by_hand_a_version_made_by_hand_is_restored_like_the_others() {
+    let (_fake, config, a) = signed_in_with(&[A], "").await;
+    let (mut socket, _) = a.join("a").await;
+    apply(&mut socket, vec![put("A", 0.0)]).await;
+    let created = create(&a, "a").await;
+    assert_eq!(created.status, 201);
+    let id = created.json()["id"].as_i64().expect("an id");
+    apply(&mut socket, vec![put("B", 200.0)]).await;
+    assert_eq!(restore(&a, "a", id).await.status, 200);
+    assert_eq!(current_of(&a, "a").await, ids(&["A"]));
+    let versions = rows(&config, "a");
+    let kinds: Vec<&str> = versions.iter().map(|v| v.kind.as_str()).collect();
+    assert_eq!(kinds, ["manual", "before-restore"], "{versions:?}");
+    assert_eq!(shape_ids(&versions[0].doc()), ids(&["A"]));
+    assert_eq!(shape_ids(&versions[1].doc()), ids(&["A", "B"]));
+}
