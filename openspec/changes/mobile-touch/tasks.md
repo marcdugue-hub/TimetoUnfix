@@ -111,7 +111,7 @@ Test levels and commands:
 
 - [x] 16.1 Write the Vitest test in `src/layering.test.ts` (a block "The touch views of the page" modelled on the presence block): `src/app/touch/` imports no value from `src/app/collab/` and calls no `fetch`, `WebSocket` or `XMLHttpRequest` (design D12). Run `npx vitest run src/layering.test.ts`; expected to pass at once if sections 1 to 11 kept the folder clean: guard; if it fails, the Green moves the offending code out. (It may be written right after 1.2 instead, so that it guards every later commit.)
 - [x] 16.2 Write `docs/decisions/0125-mobile-touch.md` (next free number at that time; design D1 to D12 and the choices made without the owner) and its row in `docs/decisions/README.md`; a line for `src/app/touch/` in the Layers section of `AGENTS.md`.
-- [ ] 16.3 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `TTUFX_PORT=5193 TTUFX_SERVER_PORT=7185 TTUFX_SERVED_PORT=7187 npx playwright test e2e/touch.spec.ts e2e/phone-follow.spec.ts e2e/presence.spec.ts e2e/facilitation.spec.ts --project=chromium`, then the full `npm run test:e2e` with the same ports; all green. Tick the tasks in a `docs:` commit.
+- [x] 16.3 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `TTUFX_PORT=5193 TTUFX_SERVER_PORT=7185 TTUFX_SERVED_PORT=7187 npx playwright test e2e/touch.spec.ts e2e/phone-follow.spec.ts e2e/presence.spec.ts e2e/facilitation.spec.ts --project=chromium`, then the full `npm run test:e2e` with the same ports; all green. Tick the tasks in a `docs:` commit.
 
 ## Workflow follow-up
 
