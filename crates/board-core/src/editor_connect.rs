@@ -100,23 +100,7 @@ impl Editor {
     /// Starts the drag of an end of a selected connector when a press hits its end handle (design
     /// D3).
     pub(super) fn press_on_end_handle(&mut self, screen: Pt) -> bool {
-        let press = self.screen_to_doc(screen);
-        let zoom = self.camera.zoom;
-        let mut best: Option<(f64, &Shape, bool)> = None;
-        for s in self.selection.iter().filter_map(|id| self.doc.find(id)) {
-            let Some(c) = s.connector.as_ref() else {
-                continue;
-            };
-            let ends = [(c.points.first(), true), (c.points.last(), false)];
-            for (point, start) in ends {
-                let Some(p) = point else { continue };
-                let d = libm::hypot(p[0] - press.x, p[1] - press.y) * zoom;
-                if d <= CONNECT_HANDLE_HIT && best.is_none_or(|(b, _, _)| d < b) {
-                    best = Some((d, s, start));
-                }
-            }
-        }
-        let Some((_, s, start)) = best else {
+        let Some((s, start)) = self.end_handle_at(screen) else {
             return false;
         };
         let snapshot = s.clone();
@@ -133,25 +117,33 @@ impl Editor {
         true
     }
 
+    /// The selected connector whose end handle lies under a screen point, and whether it is its
+    /// start; no state changes (shared with `touches_background`, change `mobile-touch`).
+    pub(super) fn end_handle_at(&self, screen: Pt) -> Option<(&Shape, bool)> {
+        let press = self.screen_to_doc(screen);
+        let zoom = self.camera.zoom;
+        let mut best: Option<(f64, &Shape, bool)> = None;
+        for s in self.selection.iter().filter_map(|id| self.doc.find(id)) {
+            let Some(c) = s.connector.as_ref() else {
+                continue;
+            };
+            let ends = [(c.points.first(), true), (c.points.last(), false)];
+            for (point, start) in ends {
+                let Some(p) = point else { continue };
+                let d = libm::hypot(p[0] - press.x, p[1] - press.y) * zoom;
+                if d <= CONNECT_HANDLE_HIT && best.is_none_or(|(b, _, _)| d < b) {
+                    best = Some((d, s, start));
+                }
+            }
+        }
+        best.map(|(_, s, start)| (s, start))
+    }
+
     /// Starts drawing a connector when a press lands within `CONNECT_HANDLE_HIT` screen pixels of
     /// a connection handle of the source shape, the nearest one winning (design D3). Modifiers
     /// change nothing to it.
     pub(super) fn press_on_connection_handle(&mut self, screen: Pt) -> bool {
-        let Some(source) = self.connection_source() else {
-            return false;
-        };
-        let zoom = self.camera.zoom;
-        let press = self.screen_to_doc(screen);
-        let nearest = self
-            .handles_of(source)
-            .into_iter()
-            .map(|h| (libm::hypot(h.x - press.x, h.y - press.y) * zoom, h))
-            .filter(|(d, _)| *d <= CONNECT_HANDLE_HIT)
-            .fold(None::<(f64, ConnectionHandle)>, |best, (d, h)| match best {
-                Some((b, _)) if b <= d => best,
-                _ => Some((d, h)),
-            });
-        let Some((_, h)) = nearest else {
+        let Some(h) = self.connection_handle_at(screen) else {
             return false;
         };
         self.gesture = Gesture::Connecting(Connecting {
@@ -168,6 +160,24 @@ impl Editor {
             targets: Vec::new(),
         });
         true
+    }
+
+    /// The connection handle under a screen point, the nearest one winning; no state changes
+    /// (shared with `touches_background`, change `mobile-touch`, design D4).
+    pub(super) fn connection_handle_at(&self, screen: Pt) -> Option<ConnectionHandle> {
+        let source = self.connection_source()?;
+        let zoom = self.camera.zoom;
+        let press = self.screen_to_doc(screen);
+        let nearest = self
+            .handles_of(source)
+            .into_iter()
+            .map(|h| (libm::hypot(h.x - press.x, h.y - press.y) * zoom, h))
+            .filter(|(d, _)| *d <= CONNECT_HANDLE_HIT)
+            .fold(None::<(f64, ConnectionHandle)>, |best, (d, h)| match best {
+                Some((b, _)) if b <= d => best,
+                _ => Some((d, h)),
+            });
+        nearest.map(|(_, h)| h)
     }
 
     /// A move of a connector gesture (design D4): past the threshold the connector is created,

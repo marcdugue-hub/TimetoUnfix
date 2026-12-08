@@ -1265,8 +1265,21 @@ impl Editor {
 
     /// Whether a touch press at this screen point would start a rectangle on the background
     /// (spec `touch-input`, design D4).
-    pub fn touches_background(&self, _x: f64, _y: f64) -> bool {
-        false
+    /// The same tests as `pointer_down`, in its order, without changing any state: an armed tool,
+    /// the text box, the handles of the selection, then the shapes, held and locked ones included.
+    pub fn touches_background(&self, x: f64, y: f64) -> bool {
+        let screen = pt(x, y);
+        if !matches!(self.gesture, Gesture::Idle) || self.tool.is_some() {
+            return false;
+        }
+        let press_doc = self.screen_to_doc(screen);
+        self.text_box_handle_at(screen).is_none()
+            && !self.press_inside_selected_text_box(press_doc)
+            && self.rotate_handle_at(screen).is_none()
+            && self.resize_handle_at(screen).is_none()
+            && self.end_handle_at(screen).is_none()
+            && self.connection_handle_at(screen).is_none()
+            && self.hit(press_doc).is_none()
     }
 
     // ------------------------------------------------------------------ pointer

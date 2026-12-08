@@ -226,10 +226,40 @@ impl Editor {
     /// Starts a resize when a press hits a handle. Corners are tested before edges, and the
     /// nearest of the handles hit wins.
     pub(super) fn press_on_handle(&mut self, screen: Pt, mods: Mods) -> bool {
-        let Some(shape) = self.resizable() else {
+        let Some((snapshot, handle)) = self.resize_handle_at(screen) else {
             return false;
         };
-        let snapshot = shape.clone();
+        // A container carries its whole subtree: every shape it holds, at every depth, is taken
+        // once at the press, so that a pointer move applies the factors to the same boxes.
+        let subtree: Vec<Shape> = if contains(&snapshot) {
+            descendants_of(&self.doc, &snapshot.id).cloned().collect()
+        } else {
+            Vec::new()
+        };
+        let scale_members = self.doc.settings.scale_members;
+        self.gesture = Gesture::Resizing(Resizing {
+            handle,
+            snapshot,
+            subtree,
+            scale_members,
+            press_screen: screen,
+            press_doc: self.screen_to_doc(screen),
+            started: false,
+            text_min: 0.0,
+            last: screen,
+            mods,
+            clamp: None,
+            accepted: pt(0.0, 0.0),
+            guides: Vec::new(),
+            size_guides: Vec::new(),
+        });
+        true
+    }
+
+    /// The resize handle of the only selected shape under a screen point, with that shape; no
+    /// state changes (shared with `touches_background`, change `mobile-touch`, design D4).
+    pub(super) fn resize_handle_at(&self, screen: Pt) -> Option<(Shape, Handle)> {
+        let snapshot = self.resizable()?.clone();
         let rect = Rect {
             x: snapshot.x,
             y: snapshot.y,
@@ -264,34 +294,8 @@ impl Editor {
             .and_then(|d| d.resize)
             .is_some_and(|r| r.corners_only);
         let edges: &[Handle] = if corners_only { &[] } else { &Handle::EDGES };
-        let Some(handle) = nearest(&Handle::CORNERS).or_else(|| nearest(edges)) else {
-            return false;
-        };
-        // A container carries its whole subtree: every shape it holds, at every depth, is taken
-        // once at the press, so that a pointer move applies the factors to the same boxes.
-        let subtree: Vec<Shape> = if contains(&snapshot) {
-            descendants_of(&self.doc, &snapshot.id).cloned().collect()
-        } else {
-            Vec::new()
-        };
-        let scale_members = self.doc.settings.scale_members;
-        self.gesture = Gesture::Resizing(Resizing {
-            handle,
-            snapshot,
-            subtree,
-            scale_members,
-            press_screen: screen,
-            press_doc: self.screen_to_doc(screen),
-            started: false,
-            text_min: 0.0,
-            last: screen,
-            mods,
-            clamp: None,
-            accepted: pt(0.0, 0.0),
-            guides: Vec::new(),
-            size_guides: Vec::new(),
-        });
-        true
+        let handle = nearest(&Handle::CORNERS).or_else(|| nearest(edges))?;
+        Some((snapshot, handle))
     }
 
     pub(super) fn resize_move(&mut self, r: &mut Resizing, screen: Pt, mods: Mods) {
