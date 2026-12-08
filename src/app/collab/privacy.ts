@@ -14,9 +14,9 @@ export interface PrivacyFacts {
 	versionDays: number
 	imageDays: number
 	/** The days a session lives (change `privacy-reauth-retention`, design D7). */
-	sessionDays?: number
+	sessionDays: number
 	/** The days the host keeps the log lines, or null when the server states none. */
-	logDays?: number | null
+	logDays: number | null
 }
 
 /** True when the page address is the privacy page, `/privacy` (trailing slashes ignored). */
@@ -37,6 +37,8 @@ export async function readPrivacyFacts(fetcher: Fetcher): Promise<PrivacyFacts |
 			trashDays: days(body.trashDays),
 			versionDays: days(body.versionDays),
 			imageDays: days(body.imageDays),
+			sessionDays: days(body.sessionDays),
+			logDays: typeof body.logDays === 'number' ? body.logDays : null,
 		}
 	} catch {
 		return null

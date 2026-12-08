@@ -72,8 +72,8 @@ Test levels: configuration → `cargo test -p board-server --test config`; sessi
 
 - [x] 11.1 Write the failing tests in `src/app/collab/auth.test.ts`: `deleteAccount` gives `'reauth'` for 403 `{"code":"reauth-required"}`, `'failed'` for 403 `forbidden`; `reauthAddress('microsoft')` is `/auth/microsoft/start?reauth=1&return=%2Fdocuments%3Faccount%3Ddelete`; `readAccountMarker` reads and removes `account=delete` and keeps `sign-in` for `readSignInMarker`; `readSession` keeps `provider`. Run `npx vitest run src/app/collab/auth.test.ts`; expected failure: `'failed'` received instead of `'reauth'`, and the stubs throw `not implemented`.
 - [x] 11.2 Implement it (design D6).
-- [ ] 11.3 Write the failing test in `src/app/collab/privacy.test.ts`: `readPrivacyFacts` keeps `sessionDays` and `logDays` (null when missing or not a number). Run `npx vitest run src/app/collab/privacy.test.ts`; expected failure: `undefined` received.
-- [ ] 11.4 Implement it.
+- [x] 11.3 Write the failing test in `src/app/collab/privacy.test.ts`: `readPrivacyFacts` keeps `sessionDays` and `logDays` (null when missing or not a number). Run `npx vitest run src/app/collab/privacy.test.ts`; expected failure: `undefined` received.
+- [x] 11.4 Implement it.
 - [ ] 11.5 Write the failing tests `The privacy page is written in both languages › The privacy words are in both dictionaries` and `The account deletion is written in both languages › The account deletion words are in both dictionaries` (updated to list the new keys: the purpose section, each retention item, the host-decides text, the dialog note, the re-authentication refusal) and `The account deletion is written in both languages › The re-authentication messages are written in French`, in the dictionary tests of `src/i18n/`. Run `npx vitest run src/i18n`; expected failure: the new keys are missing (assertion).
 - [ ] 11.6 Implement it: the keys in `src/i18n/en.ts` and `fr.ts` with the texts of the delta specs (design D7 for the English, the French of the i18n scenarios).
 
