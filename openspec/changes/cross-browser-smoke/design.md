@@ -73,7 +73,13 @@ The first apply commit is the `test` commit that adds the projects to `playwrigh
 
 ### D7. Scripts and GitHub Actions
 
-`package.json`: `"test:smoke": "TTUFX_CROSS_BROWSER=1 playwright test --project=firefox --project=webkit --project=webkit-touch"` (a POSIX environment prefix: the smoke runs on the Mac and on a macOS runner). A new workflow `.github/workflows/cross-browser.yml`, `workflow_dispatch` only, on `macos-latest` (closest to Safari, the repository is public so the minutes are free): checkout, Node, Rust toolchain 1.98.0 with the WASM target, `npm ci`, `npx playwright install --with-deps chromium firefox webkit` (Chromium for D4), `npm run test:smoke`, upload the report on failure. It is not triggered by pull requests or pushes. `README.md` (Releasing): run the workflow "Cross-browser smoke" on the commit to tag before pushing the `v<version>` tag; plus a section "Cross-browser smoke" (install the browsers, `npm run test:smoke`, browsers covered: Firefox and WebKit desktop, WebKit iPhone and iPad for the tap-only tests).
+`package.json`: `"test:smoke": "node scripts/test-smoke.ts"`. The script (pure `smokeRun`, tested by Vitest in `scripts/test-smoke.test.ts`) sets `TTUFX_CROSS_BROWSER=1` in the environment of `npx playwright test --project=firefox --project=webkit --project=webkit-touch` plus the arguments it is given, through `npx.cmd` and a shell on Windows. Decided at apply (coordinator): a POSIX `VAR=1 cmd` prefix does not run on Windows, and the repository already runs its `.ts` scripts with Node. A new workflow `.github/workflows/cross-browser.yml`, `workflow_dispatch` only, on `macos-latest` (closest to Safari, the repository is public so the minutes are free): checkout, Node, Rust toolchain 1.98.0 with the WASM target, `npm ci`, `npx playwright install --with-deps chromium firefox webkit` (Chromium for D4), `npm run test:smoke`, upload the report on failure. It is not triggered by pull requests or pushes. `README.md` (Releasing): run the workflow "Cross-browser smoke" on the commit to tag before pushing the `v<version>` tag; plus a section "Cross-browser smoke" (install the browsers, `npm run test:smoke`, browsers covered: Firefox and WebKit desktop, WebKit iPhone and iPad for the tap-only tests).
+
+### D10. Test helpers that differ by browser (found at apply)
+
+- Playwright's WebKit drops a `Secure` cookie of `http://localhost` (Chromium and Firefox keep it), and the server sets its session cookies `Secure`: an owner signed in on a loopback test server was never welcomed. `keepLoopbackCookies(context, origin)` of `e2e/helpers/auth.ts`, used for WebKit contexts only, routes the sign-in routes (`/auth/**`) through the test: it fetches each answer, writes its cookies into the context without `Secure` (or clears them), and turns a redirect into a page that follows it (WebKit cannot be handed a redirect). Not a difference of the app: a real server is served over TLS.
+- Firefox gives a constructed `ClipboardEvent` an empty `clipboardData` whatever its init says: `pasteText` defines `clipboardData` on the event.
+- D2's rule "no mouse gesture on a touch page" is read as "no API WebKit lacks": Playwright's mouse works in WebKit, so the candidates that pair a mouse with a phone stay tagged.
 
 ### D8. Ports
 
@@ -103,3 +109,5 @@ None: tests, configuration and docs only, plus page fixes for differences found.
 - "With the owner's review" is satisfied by writing the entry in `docs/open-questions.md` in the change's pull request, which the owner reviews; per the coordinator's ruling an entry is only for a difference the app cannot fix (D6), every other difference is fixed here.
 - The three projects are gated by `TTUFX_CROSS_BROWSER=1` (D1), so no Chromium run can pick them up.
 - The fit is compared in the default font and in the bundled Inter, with a tolerance of one line when the fitted sizes differ by a step (D4).
+- `npm run test:smoke` goes through `node scripts/test-smoke.ts` so that it runs on Windows too (D7, coordinator's note at apply).
+- The WebKit cookie and Firefox paste differences of the helpers are fixed in the helpers, in `test` commits (D10).

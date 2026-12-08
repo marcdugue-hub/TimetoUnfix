@@ -166,14 +166,26 @@ Every limit is in `/data/board-server.toml` (edit it in the volume, then restart
 
 A board opens at `https://<server>/?board=<name>` (decision 0108). When the connection is lost (a network drop, a restart of the server), the page shows "Reconnecting…", turns read-only and joins again on its own, then shows the board as the server holds it. The server sends a content security policy with the page.
 
+## Cross-browser smoke
+
+The whole end-to-end suite runs on Chromium. A small smoke (decision 0126) checks that guests of an online board on Firefox and Safari get the same board: join by a guest link, create, move and edit a Post-it, undo and redo, the fit of its text against Chromium, paste a text, follow the facilitator's page and the presentation, the reconnection banner. It also runs the tap-only touch tests in WebKit with the iPhone and iPad profiles. Browsers covered: Firefox and WebKit (Safari's engine) on the desktop, WebKit iPhone and iPad for the tap-only tests.
+
+```sh
+npx playwright install firefox webkit   # once per machine (Chromium is already installed for the suite)
+npm run test:smoke
+```
+
+It runs locally (on a Mac, closest to Safari) and through the `Cross-browser smoke` workflow, started by hand; never on pull requests.
+
 ## Releasing
 
 The version of the app is the `version` of `package.json`; a release is the tag `v<version>`.
 
 1. In a pull request, bump the version: `npm version <version> --no-git-tag-version` (for example `0.2.0`, or `0.2.0-rc.1` for a pre-release). Merge it.
-2. Tag the merge commit and push the tag: `git tag v<version> && git push origin v<version>`.
-3. The `Package` workflow checks that the tag and `package.json` agree, builds the page and the core once on Linux, packages and smoke-tests the three systems, and creates a **draft** GitHub Release with the installers and `SHA256SUMS.txt`. A tag with a suffix (`v0.2.0-rc.1`) is marked as a pre-release.
-4. Download and try an artifact, read the draft, then publish it by hand. The workflow never publishes.
+2. Run the `Cross-browser smoke` workflow by hand on the merge commit (Actions tab, Run workflow) and wait for it to pass.
+3. Tag the merge commit and push the tag: `git tag v<version> && git push origin v<version>`.
+4. The `Package` workflow checks that the tag and `package.json` agree, builds the page and the core once on Linux, packages and smoke-tests the three systems, and creates a **draft** GitHub Release with the installers and `SHA256SUMS.txt`. A tag with a suffix (`v0.2.0-rc.1`) is marked as a pre-release.
+5. Download and try an artifact, read the draft, then publish it by hand. The workflow never publishes.
 
 To test the packaging without releasing, run the `Package` workflow by hand (Actions tab, Run workflow): it packages and smoke-tests the three systems and keeps the files with their checksums as the artifact `release-files`, and publishes nothing. The repository is public since 2026-12-02 (decision 0099), so its hosted runners are not billed.
 
