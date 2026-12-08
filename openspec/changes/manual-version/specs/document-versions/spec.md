@@ -16,8 +16,8 @@ The server SHALL answer `POST /board/<name>/versions` only to an owner of the bo
 
 #### Scenario: Creating a version outside the owners is refused
 - **GIVEN** owners A and C signed in, a board "a" of A with a guest link and a reader link, and a board "t" of A in the trash
-- **WHEN** a version of "a" is created without a session, with the guest token, with the reader token, with A's session and without its token, with A's session, its token and the header `Origin: http://evil.example`, and by C with its session, token and origin; then A creates a version of "t"
-- **THEN** the first six answers are 403 `forbidden`, the last is 400 `in-trash`, and the database holds no version of "a" nor of "t"
+- **WHEN** a version of "a" is created without a session, with the guest token, with the reader token, with A's session and without its token, with A's session and its token but no `Origin` header, with A's session, its token and the header `Origin: http://evil.example`, and by C with its session, token and origin; then A creates a version of "t"
+- **THEN** the first seven answers are 403 `forbidden`, the last is 400 `in-trash`, and the database holds no version of "a" nor of "t"
 
 #### Scenario: Creating a version below the minimum free disk is refused
 - **GIVEN** a server whose minimum free disk is larger than the free space of its data directory, and an owner A with a board "a"
@@ -27,7 +27,7 @@ The server SHALL answer `POST /board/<name>/versions` only to an owner of the bo
 #### Scenario: A version made by hand counts in the rhythm
 - **GIVEN** a server with `version_interval_seconds = 3600` and `snapshot_seconds = 1`, and an owner A on "a" who placed a Post-it "A" that was written
 - **WHEN** A creates a version of "a", then places a Post-it "B", written
-- **THEN** the database holds exactly one version of "a", the `manual` one holding "A"
+- **THEN** no version of "a" was taken after the `manual` one: the newest version of "a" is the `manual` one, holding "A" and not "B"
 
 #### Scenario: A version made by hand keeps the images it names
 - **GIVEN** a server with `media_gc_seconds = 1` and `media_grace_seconds = 1`, and an owner A on "a" who uploaded a PNG and placed an image of it, written

@@ -33,6 +33,8 @@ On the path the list already uses (a POST to the collection creates an item). Or
 
 Answer 201 `{"id", "time", "kind": "manual"}`, `Cache-Control: no-store`; log line `version-created` with the board and the id (never the owner). `add_version` returns the id of the new row (today it returns `()`; it gains the id, its two callers in `restore` ignore it).
 
+Concurrent creations (two tabs, two co-owners) are serialised by the lock of `hub.boards`, then by the store's connection lock that `add_version` and its `trim_versions` hold together, so the cap is never exceeded and each creation gets its own row; each one is counted by the rate limit of its owner.
+
 Two identical versions in a row are allowed (no comparison of contents: it would need a decode, and the owner asked for "at once"); the rate limit and the cap bound them.
 
 ### D3. The cap: `before-restore` first, then daily and `manual` together by age
@@ -57,7 +59,8 @@ Chosen: 3. It is the rule already written, it keeps the most recent history, whi
 
 ### D6. The page
 
-- `src/app/collab/versions.ts`: `createVersion(fetcher, csrf, board)` posts `/board/<name>/versions` and returns `null` once done or the refusal code; `VersionEntry.kind` and `isVersion` accept `manual` (else a list holding a hand-made version would be answered UNAVAILABLE and the dialog would read "The versions could not be read.").
+- `src/app/collab/versions.ts`: `VersionEntry.kind` and `isVersion` accept `manual` (else a list holding a hand-made version would be answered UNAVAILABLE and the dialog would read "The versions could not be read."). This tolerance comes **first**, before the server route (tasks section 0), so that the page never breaks on a `manual` row even if only the server part is in: until Part B, such a row is listed without a mark, with its Restore button.
+- `src/app/collab/versions.ts`: `createVersion(fetcher, csrf, board)` posts `/board/<name>/versions` and returns `null` once done or the refusal code.
 - `VersionsCalls` gains `create: () => Promise<string | null>`, bound by the documents page like `read` and `restore`.
 - `VersionsDialog.tsx`: a "Create a version" button above the list (shown once the list is read, also when it is empty); no confirmation (nothing is lost by creating a version). On success: "Version created." and the list read again; on a refusal: `rate-limited` → "Too many requests. Try again in a minute.", any other code → "The version could not be created.". A `manual` row shows the mark "Created by hand" where a `before-restore` row shows "Before restore".
 - Keys: `versions.create`, `versions.created`, `versions.createFailed`, `versions.manual` (en and fr, texts of the `i18n` delta).
@@ -90,4 +93,4 @@ No new crate, module or dependency. `board-server` still never uses `board-core`
 ## Risks / Trade-offs
 
 - An owner creating many versions pushes out older daily versions sooner (D3). Bounded by the rate limit; the cap is configurable.
-- If Part A ships without Part B, an owner who creates a version through the route directly would make the current page read the list as unavailable (D6). Part A alone is never deployed: the coordinator merges the change whole.
+- If Part A ships without Part B, the page already reads a `manual` version (tasks section 0, D6): it is listed without its mark and can be restored; only the button is missing.

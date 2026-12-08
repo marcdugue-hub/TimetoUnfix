@@ -6,6 +6,11 @@ Test levels: server → `cargo test -p board-server --test versions` and `--test
 
 # Part A: the server
 
+## 0. The page reads the new kind (first, so that the page never breaks on a `manual` version, design D6)
+
+- [ ] 0.1 Write the failing Vitest test `reads a version made by hand` in `src/app/collab/versions.test.ts` (beside `reads the versions of a board`: an answer holding a version of kind `manual` resolves to that list). Run `npx vitest run src/app/collab/versions.test.ts`; expected failure: the `toEqual` assertion, the call resolving to the unavailable refusal instead of the versions.
+- [ ] 0.2 Implement it: `manual` in `VersionEntry.kind` and `isVersion` (nothing else of the page: the dialog lists such a row without a mark until 9.2).
+
 ## 1. Shells (first, so that every server Red fails on an assertion)
 
 - [ ] 1.1 Stub: the route `POST /board/{name}/versions` in `crates/board-server/src/lib.rs` (beside the `GET` of the list) to a new `versions::create` that answers 501 `{}` to every request, and `store.add_version` returning the id of the new row (its two callers in `restore` ignore it, design D2), in its own commit with a `Stub:` line. Run `cargo test -p board-server --test versions`: all existing tests stay green.
@@ -13,7 +18,7 @@ Test levels: server → `cargo test -p board-server --test versions` and `--test
 
 ## 2. Rights and refusals
 
-- [ ] 2.1 Write the failing test `An owner creates a version by hand › Creating a version outside the owners is refused` (guest and reader tokens from the link routes, board "t" put in the trash by `DELETE /board/t`, rows read with `rows`). Run `cargo test -p board-server --test versions creating_a_version_outside_the_owners`; expected failure: the first answer is 501, not 403 `forbidden`.
+- [ ] 2.1 Write the failing test `An owner creates a version by hand › Creating a version outside the owners is refused` (guest and reader tokens from the link routes, a request without an `Origin` header and one with a foreign `Origin`, board "t" put in the trash by `DELETE /board/t`, rows read with `rows`). Run `cargo test -p board-server --test versions creating_a_version_outside_the_owners`; expected failure: the first answer is 501, not 403 `forbidden`.
 - [ ] 2.2 Implement it: in `versions::create`, `owner_request(…, true)` → 403, then `refused_in_trash` → 400; a checked request still answers 501 (design D2).
 - [ ] 2.3 Write the failing test `An owner creates a version by hand › Creating a version below the minimum free disk is refused` (`min_free_disk_gb = 1000000000`, as the restore test). Run `cargo test -p board-server --test versions creating_a_version_below_the_minimum_free_disk`; expected failure: 501, not 507 `disk-low`.
 - [ ] 2.4 Implement it: the `media::room_for` check after the trash check.
@@ -40,17 +45,17 @@ Test levels: server → `cargo test -p board-server --test versions` and `--test
 
 ## 6. Stop point of Part A
 
-- [ ] 6.1 Run `cargo test -p board-core --test layering`, `npm run lint:rust` and `npm run test:core`; all green (no new crate, no new dependency, design D9).
+- [ ] 6.1 Run `cargo test -p board-core --test layering`, `npm run lint:rust`, `npm run test:core`, `npm run lint`, `npm run typecheck` and `npm run test:unit`; all green (no new crate, no new dependency, design D9).
 - [ ] 6.2 Check that every server scenario of the `document-versions` delta has its test and that `create` answers 501 nowhere.
-- [ ] 6.3 Stop point (no code): tick sections 1 to 6 (`docs:` commit). An apply that ends its window here leaves a coherent, tested server; Part B starts in the next window.
+- [ ] 6.3 Stop point (no code): tick sections 0 to 6 (`docs:` commit). An apply that ends its window here leaves a coherent, tested server; Part B starts in the next window.
 
 # Part B: the page
 
 ## 7. The page's call
 
 - [ ] 7.1 Stub: `createVersion(fetcher, csrf, board)` in `src/app/collab/versions.ts` whose body throws `new Error('not implemented')`, in its own commit with a `Stub:` line.
-- [ ] 7.2 Write the failing Vitest tests in `src/app/collab/versions.test.ts`: `createVersion` posts `/board/<name>/versions` with `X-CSRF-Token` and `credentials: 'same-origin'` and resolves to `null` on 201, or to the refusal code (`rate-limited`, `disk-low`, `in-trash`, `forbidden`); `readVersions` accepts a version of kind `manual`. Written with `await expect(…).resolves.toBe(…)` / `.toEqual(…)`. Run `npx vitest run src/app/collab/versions.test.ts`; expected failure: the `resolves` assertion (the promise rejected with `not implemented`), and the list holding a `manual` version resolves to the unavailable refusal instead of the versions.
-- [ ] 7.3 Implement it (design D6): `createVersion`, and `manual` in `VersionEntry.kind` and `isVersion`.
+- [ ] 7.2 Write the failing Vitest tests in `src/app/collab/versions.test.ts`: `createVersion` posts `/board/<name>/versions` with `X-CSRF-Token` and `credentials: 'same-origin'` and resolves to `null` on 201, or to the refusal code (`rate-limited`, `disk-low`, `in-trash`, `forbidden`). Written with `await expect(…).resolves.toBe(…)` / `.toEqual(…)`. Run `npx vitest run src/app/collab/versions.test.ts`; expected failure: the `resolves` assertion (the promise rejected with `not implemented`).
+- [ ] 7.3 Implement it (design D6): `createVersion` (the `manual` kind is read since 0.2).
 
 ## 8. Dictionaries
 
@@ -60,9 +65,9 @@ Test levels: server → `cargo test -p board-server --test versions` and `--test
 ## 9. The Create a version button
 
 - [ ] 9.1 Write the failing e2e test `The documents page creates a version by hand › Create a version from the dialog lists it marked by hand` in `e2e/document-versions.spec.ts`. Run the e2e file with `-g "Create a version from the dialog"`; expected failure: timeout waiting for the button "Create a version".
-- [ ] 9.2 Implement it: `create` in `VersionsCalls`, bound by the documents page with `createVersion`; the button, "Version created.", the list read again, the "Created by hand" mark (design D6).
-- [ ] 9.3 Write the failing e2e test `The documents page creates a version by hand › Creating too many versions is refused in the dialog` (a second server of its own started in the test with `startSignedIn` and the extra line `max_version_requests_per_minute = 1`, stopped at its end). Run the e2e file with `-g "Creating too many versions"`; expected failure: the dialog does not read "Too many requests. Try again in a minute." (9.2 gives the generic failure message only if it maps no code; if 9.2 already maps `rate-limited`, the test passes at once and is committed as a guard, saying so).
-- [ ] 9.4 Implement it, if 9.3 failed: `rate-limited` → `versions.rateLimited`, any other code → `versions.createFailed`.
+- [ ] 9.2 Implement it: `create` in `VersionsCalls`, bound by the documents page with `createVersion`; the button, "Version created.", the list read again, the "Created by hand" mark; any refusal reads `versions.createFailed` (the `rate-limited` message comes with 9.4, after its own Red).
+- [ ] 9.3 Write the failing e2e test `The documents page creates a version by hand › Creating too many versions is refused in the dialog` (a second server of its own started in the test with `startSignedIn` and the extra line `max_version_requests_per_minute = 1`, stopped at its end). Run the e2e file with `-g "Creating too many versions"`; expected failure: the dialog reads "The version could not be created.", not "Too many requests. Try again in a minute." (9.2 maps no code).
+- [ ] 9.4 Implement it: `rate-limited` → `versions.rateLimited`, any other code → `versions.createFailed`.
 - [ ] 9.5 Write the test `The documents page creates a version by hand › A version made by hand is restored from the dialog` (board and documents page in two tabs of A; confirmation accepted with `page.once('dialog')`). Run the e2e file with `-g "restored from the dialog"`; expected to pass at once after 9.2 (the Restore button of 0118 serves every row): guard.
 
 ## 10. Undo/redo impact
