@@ -622,3 +622,26 @@ async fn the_server_keeps_the_least_personal_data_the_logs_hold_no_e_mail_addres
         );
     }
 }
+
+/// A session knows when its owner signed in at the provider › The session names its provider
+#[tokio::test]
+async fn a_session_knows_when_its_owner_signed_in_at_the_provider_the_session_names_its_provider() {
+    let fake = fake_provider().await.expect("the fake provider");
+    let config = config_signed_in(&fake, &["ada@example.test"]);
+    let addr = start(config).await;
+    let cookie = sign_in(addr, &fake, "ada@example.test", "microsoft").await;
+    let session = session_of(addr, &cookie).await;
+    let mut members: Vec<&str> = session
+        .as_object()
+        .expect("an object")
+        .keys()
+        .map(String::as_str)
+        .collect();
+    members.sort_unstable();
+    assert_eq!(
+        members,
+        vec!["csrf", "name", "provider", "providers", "signedIn"],
+        "{session}"
+    );
+    assert_eq!(session["provider"], "microsoft", "{session}");
+}
