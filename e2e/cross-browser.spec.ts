@@ -414,4 +414,21 @@ test.describe('A refusal of the server reaches the page at its first connection'
 			await page.context().close()
 		}
 	})
+
+	test('A link that does not work is explained at once in every browser', async ({ browser }) => {
+		const board = uniqueBoard('refused link')
+		const ada = await adaOn(browser, board)
+		// A token of the shape of a real one that the server never issued.
+		const unknown = 'Kle_q0rmuCQ5Ofo0rFdqEJwGbwSR0Wbsjg1ztn3vjhE'
+		for (let i = 0; i < DRAWS; i += 1) {
+			const { page, boards } = await freshOn(browser, linkAddress(server, board, 'guest', unknown))
+			await joinAs(page, 'Bob')
+			await expect(
+				page.getByText('This link no longer works. Ask the owner of the board for a new one.'),
+			).toBeVisible()
+			expect(boards(), `page ${i + 1} of ${DRAWS}`).toBe(1)
+			await page.context().close()
+		}
+		await closeAll([ada])
+	})
 })
