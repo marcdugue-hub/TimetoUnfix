@@ -357,4 +357,17 @@ test.describe('A finger edits on a tablet', () => {
 		expect((await toScreen(page, { x: redone.x, y: redone.y })).x).toBeCloseTo(corner.x + 150, 0)
 		await page.context().close()
 	})
+
+	test('A double tap opens the text of a Post-it', async ({ browser }) => {
+		const page = await tabletPage(browser)
+		await seed(page, { shapes: [postIt('P', 200, 200, 200, 200, 'A')] })
+		await doubleTap(page, await toScreen(page, await centerOf(page, 'P')))
+		await expect(page.getByTestId('text-editor-input')).toBeFocused()
+		await page.keyboard.type('B')
+		await expect(page.getByTestId('text-editor-input')).toBeFocused()
+		await tap(page, await toScreen(page, { x: 700, y: 700 }))
+		expect(await editingId(page)).toBeNull()
+		expect((await readShape(page, 'P')).text).toBe('AB')
+		await page.context().close()
+	})
 })
