@@ -2,6 +2,7 @@ import { type Browser, expect, type Page, test } from '@playwright/test'
 import {
 	boardPage,
 	type Fake,
+	keepLoopbackCookies,
 	type SignedInServer,
 	signIn,
 	startFake,
@@ -56,6 +57,8 @@ test.afterAll(async () => {
 /** Ada signed in on `board` in a desktop browser of her own. */
 async function adaOn(browser: Browser, board: string): Promise<Page> {
 	const context = await browser.newContext({ locale: 'en-US' })
+	// WebKit drops the Secure cookie of the loopback test server (change `cross-browser-smoke`).
+	if (browser.browserType().name() === 'webkit') await keepLoopbackCookies(context, server.origin)
 	const page = await context.newPage()
 	const roles = welcomeRoles(page)
 	await page.goto(boardPage(server, board))
@@ -76,7 +79,7 @@ async function bobOnPhone(browser: Browser, board: string, token: string): Promi
 }
 
 test.describe('A participant follows an online board from a phone', () => {
-	test('A phone joins a board by its guest link', async ({ browser }) => {
+	test('A phone joins a board by its guest link', { tag: '@tap-only' }, async ({ browser }) => {
 		const board = uniqueBoard('phone joins')
 		const ada = await adaOn(browser, board)
 		const id = await make(ada, 'postIt', { x: 400, y: 300 })
@@ -91,7 +94,7 @@ test.describe('A participant follows an online board from a phone', () => {
 		await bob.context().close()
 	})
 
-	test('A phone shows the pointers of the others', async ({ browser }) => {
+	test('A phone shows the pointers of the others', { tag: '@tap-only' }, async ({ browser }) => {
 		const board = uniqueBoard('phone pointers')
 		const ada = await adaOn(browser, board)
 		const token = await makeLink(ada, board, 'guest')
@@ -107,7 +110,7 @@ test.describe('A participant follows an online board from a phone', () => {
 		await bob.context().close()
 	})
 
-	test("A phone follows the facilitator's page", async ({ browser }) => {
+	test("A phone follows the facilitator's page", { tag: '@tap-only' }, async ({ browser }) => {
 		const board = uniqueBoard('phone follows page')
 		const ada = await adaOn(browser, board)
 		await renamePage(ada, await pageAt(ada, 0), 'Today')
@@ -130,7 +133,7 @@ test.describe('A participant follows an online board from a phone', () => {
 		await bob.context().close()
 	})
 
-	test('A phone follows the presentation', async ({ browser }) => {
+	test('A phone follows the presentation', { tag: '@tap-only' }, async ({ browser }) => {
 		const board = uniqueBoard('phone follows presentation')
 		const ada = await adaOn(browser, board)
 		await setCamera(ada, { x: -1200, y: -1000, zoom: 0.2 })
