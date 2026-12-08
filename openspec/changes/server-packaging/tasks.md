@@ -45,9 +45,9 @@ Test levels and commands (nothing needs Docker, GHCR or a server):
 
 ## 7. No personal data, the README
 
-- [ ] 7.1 Write the test `The deployment files hold no personal data and no secret › Only placeholders in the deployment files` (scans `deploy/*`, `.github/workflows/server-image.yml` and `scripts/ship-server-image.ts`: e-mail addresses and site domains under `example.org`, `example.com` or `example.test`; IP addresses only `127.0.0.1`, `0.0.0.0` or in `192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`; every `client_id` and `client_secret` value in angle brackets). Run the Vitest file; expected to pass at once (the files of 2 to 6 were written with placeholders): guard, said in the Red line. To prove it can fail, it is first run against a temporary copy holding a non-example address (not committed), and that failure is quoted in the Red line.
-- [ ] 7.2 Write the failing test `The README explains the deployment › The README covers setup, upgrade and rollback`. Run the Vitest file; expected failure: no deployment section in `README.md`.
-- [ ] 7.3 Implement the README section "Deploying the online server" and correct the stale sentence of the development section (design D11).
+- [x] 7.1 Write the test `The deployment files hold no personal data and no secret › Only placeholders in the deployment files` (scans `deploy/*`, `.github/workflows/server-image.yml` and `scripts/ship-server-image.ts`: e-mail addresses and site domains under `example.org`, `example.com` or `example.test`; IP addresses only `127.0.0.1`, `0.0.0.0` or in `192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`; every `client_id` and `client_secret` value in angle brackets). Run the Vitest file; expected to pass at once (the files of 2 to 6 were written with placeholders): guard, said in the Red line. To prove it can fail, it is first run against a temporary copy holding a non-example address (not committed), and that failure is quoted in the Red line.
+- [x] 7.2 Write the failing test `The README explains the deployment › The README covers setup, upgrade and rollback`. Run the Vitest file; expected failure: no deployment section in `README.md`.
+- [x] 7.3 Implement the README section "Deploying the online server" and correct the stale sentence of the development section (design D11).
 
 ## 8. Decision record and gate
 

@@ -162,9 +162,43 @@ docker build -f crates/board-server/Dockerfile -t ttufx-board-server .
 docker run --read-only --tmpfs /tmp -v ttufx-data:/data -p 7171:7171 ttufx-board-server
 ```
 
-Every limit is in `/data/board-server.toml` (edit it in the volume, then restart); the documents are in `/data/board-server.sqlite`; `/healthz` answers `ok`; the log is JSON lines on the standard output. A deleted board stays in the trash of the documents page for `trash_seconds` (30 days by default), then is removed for good at the next collection of unused images. The server keeps versions of each changed board for its owners (Versions on the documents page): one before the first change of every `version_interval_seconds` (one day by default), kept `version_retention_seconds` (7 days), at most `max_versions_per_document` (20) per board, the version requests limited by `max_version_requests_per_minute` (30) per owner. The privacy page (`https://<server>/privacy`, linked from the sign-in, documents and guest name screens) shows the contact of `privacy_contact` and the country of `privacy_country` (two letters, ISO 3166-1, such as `CA`): set both in `/data/board-server.toml` only, never in the repository (decision 0119); an owner deletes its account and the boards it owns alone with Delete my account on the documents page. An owner imports a `.ttufx` file as a new board from the documents page: `max_import_bytes` (100 MiB by default) bounds the file, `max_import_entries` (10 000) and `max_import_unpacked_bytes` (256 MiB) bound what its archive unpacks to. Until sign-in, the role of a participant (owner, guest, reader) is read from the address of the board: anyone who knows the address can claim any role, so do not expose this server to the public yet.
+Every limit is in `/data/board-server.toml` (edit it in the volume, then restart); the documents are in `/data/board-server.sqlite`; `/healthz` answers `ok`; the log is JSON lines on the standard output. A deleted board stays in the trash of the documents page for `trash_seconds` (30 days by default), then is removed for good at the next collection of unused images. The server keeps versions of each changed board for its owners (Versions on the documents page): one before the first change of every `version_interval_seconds` (one day by default), kept `version_retention_seconds` (7 days), at most `max_versions_per_document` (20) per board, the version requests limited by `max_version_requests_per_minute` (30) per owner. The privacy page (`https://<server>/privacy`, linked from the sign-in, documents and guest name screens) shows the contact of `privacy_contact` and the country of `privacy_country` (two letters, ISO 3166-1, such as `CA`): set both in `/data/board-server.toml` only, never in the repository (decision 0119); an owner deletes its account and the boards it owns alone with Delete my account on the documents page. An owner imports a `.ttufx` file as a new board from the documents page: `max_import_bytes` (100 MiB by default) bounds the file, `max_import_entries` (10 000) and `max_import_unpacked_bytes` (256 MiB) bound what its archive unpacks to. Owners sign in with Google or Microsoft (decision 0111) and guests and readers join by the links of the Share dialog (decision 0112); to put the server on the internet, follow [Deploying the online server](#deploying-the-online-server).
 
 A board opens at `https://<server>/?board=<name>` (decision 0108). When the connection is lost (a network drop, a restart of the server), the page shows "Reconnecting…", turns read-only and joins again on its own, then shows the board as the server holds it. The server sends a content security policy with the page.
+
+## Deploying the online server
+
+The repository holds what a deployment needs, with placeholders only (decision 0127): `deploy/compose.yml` (the hardened container: external network `edge`, no published port, no capability, read-only root file system, 2 vCPU and 2 GB of RAM, the named volume `ttufx-data`), `deploy/Caddyfile` (the proxy: TLS, WebSockets, `ttufx.` redirected to `timetounfix.`, the server's own security policy as a default) and `deploy/board-server.toml` (the configuration of a deployed server, every guard documented). Copy them to the server and replace the placeholders there, never in the repository: the domain `example.org`, the account `your-account`, the client ids and secrets, the admin's address.
+
+### OpenID Connect clients
+
+Owners sign in with Google or Microsoft (decision 0111). Register one client per provider, with the public address of the server (`public_url`, such as `https://timetounfix.example.org`):
+
+1. **Google**: in the Google Cloud console, create an OAuth client of type "Web application", with the authorised redirect URI `<public_url>/auth/google/callback`.
+2. **Microsoft**: in Microsoft Entra, register an application for "Accounts in any organizational directory and personal Microsoft accounts", with the Web redirect URI `<public_url>/auth/microsoft/callback`; create a client secret; under Token configuration, add the optional ID claims `email` and `xms_edov` (without `xms_edov` a work account is refused as unverified).
+
+Write each client id and secret under `[providers.google]` and `[providers.microsoft]` of the configuration file.
+
+### Configuration and data
+
+The container reads `/data/board-server.toml` in the volume `ttufx-data` (mounted on `/data`), next to the database `/data/board-server.sqlite` and the images. A new volume receives a minimal file from the image: replace it with a filled-in copy of `deploy/board-server.toml` (`public_url`, the providers, the `[[owners]]` whitelist with one `admin = true`, `trust_address_roles = false`, the privacy contact and country), then restart the container. The secrets live only in that file. HSTS is left out of the Caddy example on purpose: add it once the domain is settled.
+
+### Publishing the image
+
+The workflow `Server image` (`.github/workflows/server-image.yml`) builds `crates/board-server/Dockerfile` for `linux/amd64` and pushes `ghcr.io/<account>/ttufx-board-server:<version>`, one exact version tag, never `latest`, and refuses a version that already exists. Start it by pushing a tag `server-v1.2.3` or by hand with the version `1.2.3`. Without GitHub, when the owner asks for it, the same image is built on the Mac and loaded on the server over SSH:
+
+```sh
+node scripts/ship-server-image.ts --host <ssh host> --image ghcr.io/<account>/ttufx-board-server --version 1.2.3 --dry-run   # prints the steps
+node scripts/ship-server-image.ts --host <ssh host> --image ghcr.io/<account>/ttufx-board-server --version 1.2.3
+```
+
+### Upgrade
+
+Back up the volume first (for example `docker run --rm -v ttufx-data:/data -v "$PWD":/backup busybox tar czf /backup/ttufx-data.tgz /data`). Set the new exact version in the `image:` line of `compose.yml`, then run `docker compose pull && docker compose up -d`. A weekly `docker compose pull` never moves the server, since its tag is exact.
+
+### Rollback
+
+Put the previous exact version back in the `image:` line of `compose.yml`, then run `docker compose pull && docker compose up -d`. If the newer server changed the database, restore the backup of the volume taken before the upgrade.
 
 ## Cross-browser smoke
 
