@@ -791,3 +791,58 @@ async fn an_owner_re_authenticates_at_its_provider_a_re_authentication_without_a
     );
     assert_eq!(signin, "", "a sign-in cookie was set");
 }
+
+/// A re-authentication of `owner` with `provider` and the return path `back`, confirmed at the
+/// provider as `identity`: what the callback, opened with the sign-in cookie of the start and
+/// `owner`'s session cookie, left in the browser.
+async fn reauthenticate(
+    owner: &Owner,
+    fake: &FakeProvider,
+    provider: &str,
+    back: &str,
+    identity: &Identity,
+) -> common::auth::Signed {
+    let (status, authorize, signin) =
+        common::auth::start_reauth(owner.addr, provider, back, &owner.cookie).await;
+    assert_eq!(status, 303, "{authorize}");
+    assert!(!signin.is_empty(), "a sign-in cookie");
+    let back_to = common::auth::confirm(fake, &authorize, identity).await;
+    common::auth::callback(owner.addr, &back_to, &format!("{signin}; {}", owner.cookie)).await
+}
+
+/// An owner re-authenticates at its provider › A re-authentication makes the session fresh
+#[tokio::test]
+async fn an_owner_re_authenticates_at_its_provider_a_re_authentication_makes_the_session_fresh() {
+    let fake = board_oidc_fake::start().await.expect("the fake provider");
+    let text = signed_in_text(&fake, &[A], "reauth_seconds = 2");
+    let config = Config::parse(&text).expect("a configuration");
+    let server = common::process::Process::start(&text);
+    let addr = server.addr;
+    let a = owner_of(addr, &fake, &config, "google", &aged(A, Some(0))).await;
+    let (_socket, welcome) = a.join("a").await;
+    assert_eq!(welcome["role"], "owner", "{welcome}");
+    wait_ms(3000).await;
+    assert_eq!(deletion(&a).await, reauth_required());
+    let sessions = count(&config, "SELECT COUNT(*) FROM sessions");
+    let back = reauthenticate(
+        &a,
+        &fake,
+        "google",
+        "/documents?account=delete",
+        &aged(A, Some(0)),
+    )
+    .await;
+    assert_eq!(back.location, "/documents?account=delete");
+    assert_eq!(back.session(), None, "a session cookie was set");
+    assert_eq!(count(&config, "SELECT COUNT(*) FROM sessions"), sessions);
+    assert_eq!(
+        server.wait_events("reauth").await.len(),
+        1,
+        "{:?}",
+        server.lines()
+    );
+    for line in server.lines() {
+        assert!(!line.to_lowercase().contains(A), "{line}");
+    }
+    assert_eq!(deletion(&a).await.0, 204);
+}
