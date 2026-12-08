@@ -82,7 +82,7 @@ export function VersionsDialog({ title, t, read, restore, create, onClose }: Pro
 	const createVersion = async () => {
 		const refused = await create()
 		if (refused !== null) {
-			setMessage('versions.createFailed')
+			setMessage(refused === 'rate-limited' ? 'versions.rateLimited' : 'versions.createFailed')
 			return
 		}
 		setMessage('versions.created')
