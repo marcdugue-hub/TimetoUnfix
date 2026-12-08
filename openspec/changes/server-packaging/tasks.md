@@ -15,16 +15,16 @@ Test levels and commands (nothing needs Docker, GHCR or a server):
 
 - [ ] 2.1 Write the failing test `The server image is published only by hand or by a server tag › The workflow starts only by hand or on a server tag` in `scripts/server-packaging.test.ts`. Run the Vitest file; expected failure: no `server-v*` tag trigger and no required `version` input in the stub.
 - [ ] 2.2 Implement the triggers of `server-image.yml` (design D2).
-- [ ] 2.3 Write the failing tests `… › The image is built for linux/amd64 from the existing image definition` and `… › The image carries its exact version only`. Run the Vitest file; expected failure: no `platforms: linux/amd64` and no `crates/board-server/Dockerfile` in the stub job.
-- [ ] 2.4 Implement the job (design D2): checkout, Node, `npm ci`, `./.github/actions/setup-rust`, `npm run build`, the version step with its `^[0-9]+\.[0-9]+\.[0-9]+$` check, the lowercase owner, buildx, the GHCR login, the build and push with the one exact tag.
+- [ ] 2.3 Write the failing tests `… › The image is built for linux/amd64 from the existing image definition`, `… › The image carries its exact version only` and `… › The workflow holds the least permissions and no injectable expression`. Run the Vitest file; expected failures: no `platforms: linux/amd64` and no `crates/board-server/Dockerfile` in the stub job; no version check nor existing-tag step; no `permissions` block in the stub (the stub of 1.1 has none).
+- [ ] 2.4 Implement the job (design D2): checkout (`persist-credentials: false`), Node, `npm ci`, `./.github/actions/setup-rust`, `npm run build`, the version step with its `^[0-9]+\.[0-9]+\.[0-9]+$` check (inputs through `env:` only), the lowercase owner, buildx, the GHCR login, the step that fails when the version already exists, the build and push with the one exact tag.
 
 ## 3. The ship script
 
-- [ ] 3.1 Write the failing test `The owner ships the image from a Mac without GitHub › A dry run prints the build and the transfer` (calls `shipCommands` and spawns `node scripts/ship-server-image.ts --host deploy@server.example.org --image ghcr.io/your-account/ttufx-board-server --version 1.2.3 --dry-run`). Run the Vitest file; expected failure: `expected [] to deeply equal [...]` (the stub returns no command).
+- [ ] 3.1 Write the failing test `The owner ships the image from a Mac without GitHub › A dry run prints the build and the transfer` (calls `shipCommands`, expecting argument arrays and the pipe step, and spawns `node scripts/ship-server-image.ts --host deploy@server.example.org --image ghcr.io/your-account/ttufx-board-server --version 1.2.3 --dry-run`). Run the Vitest file; expected failure: `expected [] to deeply equal [...]` (the stub returns no command).
 - [ ] 3.2 Implement `shipCommands` and the dry-run printing (design D3).
 - [ ] 3.3 Write the test `… › A dry run runs nothing` (fake `docker`, `ssh` and `npm` first on `PATH`, each appending its name to a log file in a temporary directory). Run the Vitest file; expected to pass at once after 3.2 (the dry run only prints): guard, said in the Red line.
-- [ ] 3.4 Write the failing test `… › The script refuses a missing host or a version that is not exact` (no `--host`; `--version latest`; the fakes of 3.3 on `PATH`). Run the Vitest file; expected failure: exit code 0 instead of a failure.
-- [ ] 3.5 Implement `checkArguments` and its use before anything runs; then the real run (each command through a shell, stop at the first failure), not covered by a test on purpose (it would build and send an image; the gate of 8.2 covers the build).
+- [ ] 3.4 Write the failing test `… › The script refuses a missing host or a version that is not exact` (no `--host`; `--host -oProxyCommand=x`; `--image 'Ghcr.io/x'`, `--image 'a b'` and `--image a:1`; `--version latest`; the fakes of 3.3 on `PATH`, the log stays empty). Run the Vitest file; expected failure: exit code 0 instead of a failure.
+- [ ] 3.5 Implement `checkArguments` (formats of design D3) and its use before anything runs; then the real run (each step spawned with its argument array, never a shell string; the pipe as two child processes; stop at the first failure), not covered by a test on purpose (it would build and send an image; the gate of 8.2 covers the build).
 
 ## 4. The compose example
 
@@ -34,7 +34,7 @@ Test levels and commands (nothing needs Docker, GHCR or a server):
 ## 5. The Caddy example
 
 - [ ] 5.1 Write the failing tests `The Caddy example proxies the server › The main site proxies the server and its WebSockets` and `… › The short name redirects to the main site` in the Vitest file. Run it; expected failure: no `timetounfix.example.org` site in the stub.
-- [ ] 5.2 Write the failing Rust test `the_caddy_example_proxies_the_server_the_proxy_keeps_the_servers_security_policy` in `crates/board-server/tests/deploy.rs` (the `?Content-Security-Policy` value of `deploy/Caddyfile` equals `board_server::CONTENT_SECURITY_POLICY` and holds `connect-src 'self' wss:`). Run the Rust file; expected failure: `assert_eq!` with `None` on the left (no such header line in the stub).
+- [ ] 5.2 Write the failing Rust test `the_caddy_example_proxies_the_server_the_proxy_keeps_the_servers_security_policy` in `crates/board-server/tests/deploy.rs` (the `?Content-Security-Policy` value of `deploy/Caddyfile` equals `board_server::CONTENT_SECURITY_POLICY` and holds `connect-src 'self' wss:`; every `header` line's field starts with `?`). Run the Rust file; expected failure: `assert_eq!` with `None` on the left (no such header line in the stub).
 - [ ] 5.3 Implement `deploy/Caddyfile` (design D5); 5.1 and 5.2 green.
 
 ## 6. The example configuration

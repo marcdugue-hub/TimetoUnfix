@@ -8,7 +8,7 @@ Defines how the image of the online server is built, published and shipped, and 
 
 ### Requirement: The server image is published only by hand or by a server tag
 
-The repository SHALL hold a workflow that builds the image of the online server from the existing image definition, for `linux/amd64` only, and pushes it to the GitHub container registry. It SHALL start only by hand (with a version input) or on a pushed tag `server-v<version>`, never on a pull request or a push to a branch. The image SHALL be tagged with its exact version only, never `latest`.
+A workflow SHALL build the online server's image from the existing image definition, for `linux/amd64` only, and push it to GHCR, started only by hand (version input) or by a pushed `server-v<version>` tag. The image SHALL carry its exact version only, never pushed twice, never `latest`. The workflow SHALL hold only `contents: read` and `packages: write`, and SHALL never expand its inputs inside a script.
 
 #### Scenario: The workflow starts only by hand or on a server tag
 - **WHEN** the triggers of the server image workflow are read
@@ -20,22 +20,26 @@ The repository SHALL hold a workflow that builds the image of the online server 
 
 #### Scenario: The image carries its exact version only
 - **WHEN** the tags pushed by the server image workflow are read
-- **THEN** the only tag is the version taken from the `server-v` tag or the manual input, checked to be `<major>.<minor>.<patch>`, and no tag `latest` or other moving tag is pushed
+- **THEN** the only tag is the version taken from the `server-v` tag or the manual input, checked to be `<major>.<minor>.<patch>`, no tag `latest` or other moving tag is pushed, and a step before the push fails when that version already exists in the registry
+
+#### Scenario: The workflow holds the least permissions and no injectable expression
+- **WHEN** the server image workflow is read
+- **THEN** its permissions are exactly `contents: read` and `packages: write`, the checkout does not persist its credentials, and no `run:` script contains an expression of `inputs.`, `github.ref_name` or `github.repository_owner`
 
 ### Requirement: The owner ships the image from a Mac without GitHub
 
-The repository SHALL hold a script that builds the same image on the owner's machine for `linux/amd64` and loads it on a server over SSH, without GitHub. It SHALL require the SSH host, the image repository and an exact version, and SHALL offer a dry run that prints every command in order and runs none.
+The repository SHALL hold a script that builds the same image on the owner's machine for `linux/amd64` and loads it on a server over SSH, without GitHub. It SHALL require the SSH host, the image repository and an exact version, each checked against its format, SHALL run every command as an argument list without a shell, and SHALL offer a dry run that prints every command in order and runs none.
 
 #### Scenario: A dry run prints the build and the transfer
 - **WHEN** the ship script is run with a host, an image repository, the version `1.2.3` and the dry run flag
-- **THEN** it prints, in order, the build of the page, a `docker buildx build` for `--platform linux/amd64` with `crates/board-server/Dockerfile` tagged `<repository>:1.2.3` and loaded locally, and a `docker save` of that tag piped to `ssh <host> docker load`, and exits with success
+- **THEN** it prints, in order, the build of the page, a `docker buildx build` for `--platform linux/amd64` with `crates/board-server/Dockerfile` tagged `<repository>:1.2.3` and loaded locally, and a `docker save` of that tag piped to `ssh -- <host> docker load`, each command given as a list of arguments, and exits with success
 
 #### Scenario: A dry run runs nothing
 - **WHEN** the ship script is run with the dry run flag while `docker`, `ssh` and `npm` on its path record every call
 - **THEN** none of them was called
 
 #### Scenario: The script refuses a missing host or a version that is not exact
-- **WHEN** the ship script is run without a host, or with the version `latest`
+- **WHEN** the ship script is run without a host, with a host starting with `-`, with an image holding a space, an upper-case letter or a `:`, or with the version `latest`
 - **THEN** it exits with a failure, names the missing or wrong argument, and runs nothing
 
 ### Requirement: The compose example runs the server hardened
@@ -56,7 +60,7 @@ The repository SHALL hold an example compose file for the server with placeholde
 
 ### Requirement: The Caddy example proxies the server
 
-The repository SHALL hold an example Caddy site file with placeholder domains: the `timetounfix.` site proxies every request, WebSocket upgrades included, to the server service on its port; the `ttufx.` site redirects permanently to the same path on the `timetounfix.` site; and a content security policy allowing `wss:` connections is set only when the server sent none, equal to the server's own policy.
+The repository SHALL hold an example Caddy site file with placeholder domains: the `timetounfix.` site proxies every request, WebSocket upgrades included, to the server service on its port; the `ttufx.` site redirects permanently to the same path on the `timetounfix.` site; and a content security policy allowing `wss:` connections is set only when the server sent none, equal to the server's own policy. The proxy SHALL never force or remove a header the server sends.
 
 #### Scenario: The main site proxies the server and its WebSockets
 - **WHEN** the Caddy example is read
@@ -68,11 +72,11 @@ The repository SHALL hold an example Caddy site file with placeholder domains: t
 
 #### Scenario: The proxy keeps the server's security policy
 - **WHEN** the Caddy example is read
-- **THEN** it sets a default `Content-Security-Policy` that does not replace one sent by the server, and its value equals the server's policy, which allows `connect-src 'self' wss:`
+- **THEN** it sets a default `Content-Security-Policy` that does not replace one sent by the server, its value equals the server's policy, which allows `connect-src 'self' wss:`, and every `header` line of the file sets a default only (prefixed by `?`), none forcing or deleting a header
 
 ### Requirement: The example configuration documents every guard
 
-The repository SHALL hold an example configuration of a deployed server, the file an operator copies into the data volume: it SHALL be accepted by the server's own configuration reader, SHALL name every field of the server's configuration (set or commented out, each with a comment), and SHALL keep the values of a container behind a proxy.
+The repository SHALL hold an example configuration of a deployed server, the file an operator copies into the data volume: it SHALL be accepted by the server's own configuration reader, SHALL never trust the join address for roles, SHALL name every field of the server's configuration (set or commented out, each with a comment), and SHALL keep the values of a container behind a proxy.
 
 #### Scenario: The server accepts the example configuration
 - **WHEN** the server's configuration reader parses the example configuration
