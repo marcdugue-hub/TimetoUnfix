@@ -19,13 +19,30 @@ import {
 	screenBox,
 	seed,
 	selectedIds,
+	setCamera,
 	toScreen,
 } from './helpers/editor'
 import { postIt } from './helpers/fixtures'
 import { click, dragShapeBy, make, pressEscape, redo, undo } from './helpers/gestures'
 import { installLink, type Link } from './helpers/link'
 import { joinAs, linkAddress, makeLink } from './helpers/links'
+import {
+	createPage,
+	openPageList,
+	pageAt,
+	pageControl,
+	pageNames,
+	pageRow,
+	renamePage,
+	switchPage,
+} from './helpers/pages'
 import { idsOf, uniqueBoard } from './helpers/participants'
+import {
+	presentationNumber,
+	presentationRegion,
+	presentShortcut,
+	shownSlide,
+} from './helpers/presentation-mode'
 
 /**
  * The online board works the same in Firefox and Safari (change `cross-browser-smoke`, spec
@@ -294,6 +311,72 @@ test.describe('The online board works the same in Firefox and Safari', () => {
 		await expect.poll(() => idsOf(ada)).toEqual([id])
 		expect(await readShape(ada, id)).toMatchObject({ kind: 'text', text: 'Team of teams' })
 		expect(await placeOf(ada, id)).toEqual(await placeOf(bob, id))
+		await closeAll([ada, bob])
+	})
+
+	test("A guest follows the facilitator's page change in every browser", async ({ browser }) => {
+		const board = uniqueBoard('cross follow page')
+		const ada = await adaOn(browser, board)
+		await renamePage(ada, await pageAt(ada, 0), 'Today')
+		await createPage(ada, 'Target')
+		await expect.poll(() => pageNames(ada)).toEqual(['Today', 'Target'])
+		await switchPage(ada, await pageAt(ada, 0))
+		const token = await makeLink(ada, board, 'guest')
+		const { bob } = await bobOn(browser, board, token)
+		await expect(pageControl(bob)).toContainText('Today')
+		await ada.getByRole('button', { name: 'Lead the workshop' }).click()
+		await openPageList(ada)
+		await pageRow(ada, 'Target').click()
+		await expect(pageControl(ada)).toContainText('Target')
+		await expect(pageControl(bob)).toContainText('Target', { timeout: 1_000 })
+		await expect(bob.getByRole('status').filter({ hasText: /^Following / })).toHaveText(
+			'Following Ada',
+		)
+		await closeAll([ada, bob])
+	})
+
+	test('A guest follows the presentation in every browser', async ({ browser }) => {
+		const board = uniqueBoard('cross presentation')
+		const ada = await adaOn(browser, board)
+		await setCamera(ada, { x: -1200, y: -1000, zoom: 0.2 })
+		// The slides "A" and "B": two frames, in the order of the sequence.
+		const frames: string[] = []
+		for (const i of [0, 1]) {
+			frames.push(await make(ada, 'frame', { x: 640 + 1600 * i, y: 360 }))
+			await pressEscape(ada)
+		}
+		const token = await makeLink(ada, board, 'guest')
+		const { bob } = await bobOn(browser, board, token)
+		await expect.poll(() => idsOf(bob)).toEqual(expect.arrayContaining(frames))
+		await ada.getByTestId('board').click({ position: { x: 600, y: 500 } })
+		await presentShortcut(ada)
+		await expect(presentationRegion(ada)).toBeVisible()
+		await ada.keyboard.press('ArrowRight')
+		await expect(presentationRegion(bob)).toBeVisible({ timeout: 2_000 })
+		await expect.poll(() => shownSlide(bob), { timeout: 2_000 }).toBe(frames[1])
+		await expect(presentationNumber(bob)).toHaveText('2 / 2', { timeout: 2_000 })
+		await closeAll([ada, bob])
+	})
+
+	test('The reconnection banner shows and goes in every browser', async ({ browser }) => {
+		const { ada, bob, link, id } = await adaAndBob(browser, 'cross reconnect', {
+			postIt: true,
+			link: true,
+		})
+		if (!link || !id) throw new Error('no link or no Post-it')
+		const banner = bob.getByTestId('reconnect-banner')
+		await expect(banner).toHaveCount(0)
+		// The connection is lost and stays lost: every attempt to join again is refused.
+		link.refuse(1_000)
+		await link.cut()
+		await expect(banner).toHaveText('Reconnecting…', { timeout: 1_000 })
+		const created = await make(ada, 'postIt', { x: 900, y: 300 })
+		await pressEscape(ada)
+		// The connection comes back: the next attempt reaches the server (the backoff is at most 10 s).
+		link.refuse(0)
+		await expect(banner).toHaveCount(0, { timeout: 15_000 })
+		await expect.poll(() => idsOf(bob)).toEqual([id, created])
+		expect(await placeOf(bob, created)).toEqual(await placeOf(ada, created))
 		await closeAll([ada, bob])
 	})
 })
