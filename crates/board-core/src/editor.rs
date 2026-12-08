@@ -854,7 +854,14 @@ impl Editor {
             Input::EnlargeBase { .. } => self.enlarge_base(),
             Input::ResetTextBox { .. } => self.reset_text_box(),
             Input::CancelPress { .. } => {
-                self.cancel_gesture();
+                if !self.cancel_gesture()
+                    && matches!(self.gesture, Gesture::Pointing(_))
+                    && let Gesture::Pointing(p) = std::mem::take(&mut self.gesture)
+                {
+                    // A press under the threshold gives back the selection of before it.
+                    self.selection = p.before;
+                    self.gesture = Gesture::Canceled;
+                }
             }
             Input::Undo { .. } | Input::Redo { .. } => {}
             Input::SetShapeStyle {
