@@ -840,3 +840,18 @@ async fn versions_are_kept_for_the_retention_delay_and_within_a_count_versions_m
     assert_eq!(kept[0].id, first.json()["id"]);
     assert_eq!(kept[1].id, second.json()["id"]);
 }
+
+/// Versions are kept for the retention delay and within a count › A version made by hand older than the retention is removed
+#[tokio::test]
+async fn versions_are_kept_for_the_retention_delay_and_within_a_count_a_version_made_by_hand_older_than_the_retention_is_removed()
+ {
+    // A retention of 2 seconds rather than 1, so that the version is seen before it expires.
+    let (_fake, config, a) =
+        signed_in_with(&[A], "version_retention_seconds = 2\nmedia_gc_seconds = 1").await;
+    let (_socket, _) = a.join("a").await;
+    assert_eq!(create(&a, "a").await.status, 201);
+    assert_eq!(rows(&config, "a").len(), 1);
+    wait_ms(4000).await;
+    let versions = rows(&config, "a");
+    assert!(versions.is_empty(), "{versions:?}");
+}
