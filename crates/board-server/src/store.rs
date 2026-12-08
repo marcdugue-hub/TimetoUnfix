@@ -58,6 +58,9 @@ pub(crate) struct Session {
     /// The provider of the sign-in that opened the session; `None` for an older row (change
     /// `privacy-reauth-retention`, design D2).
     pub(crate) provider: Option<String>,
+    /// When its owner last entered its credentials at the provider, in Unix seconds; `None`,
+    /// unknown (design D2).
+    pub(crate) authenticated_at: Option<i64>,
 }
 
 fn failed(e: impl std::fmt::Display) -> std::io::Error {
@@ -278,7 +281,8 @@ impl Store {
     }
 
     /// Stores a session of `owner` (design D4): the hash of its token, its CSRF token, the
-    /// second it ends and the provider of its sign-in (change `privacy-reauth-retention`, D2).
+    /// second it ends, the provider of its sign-in and the time of the credential entry at the
+    /// provider, if known (change `privacy-reauth-retention`, design D2).
     pub(crate) fn create_session(
         &self,
         token_hash: &[u8],
@@ -286,12 +290,13 @@ impl Store {
         csrf: &str,
         expires: i64,
         provider: &str,
+        authenticated_at: Option<i64>,
     ) -> std::io::Result<()> {
         let conn = self.conn.lock().map_err(failed)?;
         conn.execute(
-            "INSERT INTO sessions (token_hash, owner_id, csrf, expires, provider)
-             VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![token_hash, owner, csrf, expires, provider],
+            "INSERT INTO sessions (token_hash, owner_id, csrf, expires, provider, authenticated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![token_hash, owner, csrf, expires, provider, authenticated_at],
         )
         .map_err(failed)?;
         Ok(())
@@ -722,7 +727,7 @@ impl Store {
     pub(crate) fn session(&self, token_hash: &[u8]) -> std::io::Result<Option<Session>> {
         let conn = self.conn.lock().map_err(failed)?;
         conn.query_row(
-            "SELECT s.owner_id, s.csrf, o.email_hash, o.name, s.provider
+            "SELECT s.owner_id, s.csrf, o.email_hash, o.name, s.provider, s.authenticated_at
              FROM sessions s JOIN owners o ON o.id = s.owner_id
              WHERE s.token_hash = ?1 AND s.expires > ?2",
             params![token_hash, now_millis() / 1000],
@@ -733,6 +738,7 @@ impl Store {
                     email_hash: row.get(2)?,
                     name: row.get(3)?,
                     provider: row.get(4)?,
+                    authenticated_at: row.get(5)?,
                 })
             },
         )

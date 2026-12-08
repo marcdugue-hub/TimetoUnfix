@@ -403,7 +403,8 @@ async fn signed_in(
         .claims(&verifier, &pending.nonce)
         .map_err(|_| Outcome::Refused("token"))?;
     // The time of the credential entry at the provider, read after the crate's checks; a time
-    // more than a minute ahead is refused (change `privacy-reauth-retention`, design D2).
+    // more than a minute ahead is refused. Stored as is, or unknown: never the time of the
+    // callback (change `privacy-reauth-retention`, design D2).
     let auth_time = claims.auth_time().map(|t| t.timestamp());
     if auth_time.is_some_and(|t| t > now_seconds() + 60) {
         return Err(Outcome::Refused("auth-time"));
@@ -445,7 +446,7 @@ async fn signed_in(
     let provider = kind.key();
     tokio::task::spawn_blocking(move || {
         let owner = store.owner_signed_in(provider, &subject, &hash, &name)?;
-        store.create_session(&stored_hash, owner, &csrf, expires, provider)
+        store.create_session(&stored_hash, owner, &csrf, expires, provider, auth_time)
     })
     .await
     .map_err(|_| Outcome::Failed)?
