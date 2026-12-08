@@ -72,7 +72,7 @@ Test levels: server → `cargo test -p board-server --test versions` and `--test
 
 ## 10. Undo/redo impact
 
-- [ ] 10.1 Write the test `Creating a version is not an undo step › Undo after creating a version takes back the gesture before it` (`undo` and `redo` of `e2e/helpers/gestures.ts`; the board tab's history holds only the placing of "C"). Run the e2e file with `-g "Undo after creating a version"`; expected to pass at once (creating sends no patch, design D8): commit it as a guard and say so; if it fails, its own Green follows (a fix in the page, never in the test).
+- [x] 10.1 Write the test `Creating a version is not an undo step › Undo after creating a version takes back the gesture before it` (`undo` and `redo` of `e2e/helpers/gestures.ts`; the board tab's history holds only the placing of "C"). Run the e2e file with `-g "Undo after creating a version"`; expected to pass at once (creating sends no patch, design D8): commit it as a guard and say so; if it fails, its own Green follows (a fix in the page, never in the test).
 
 ## 11. Languages
 

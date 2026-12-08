@@ -344,3 +344,35 @@ test.describe('The documents page creates a version by hand', () => {
 		await documents.context().close()
 	})
 })
+
+test.describe('Creating a version is not an undo step', () => {
+	test('Undo after creating a version takes back the gesture before it', async ({ browser }) => {
+		const documents = await onDocuments(browser, server, owner(9))
+		const name = await newBoardTitled(documents, 'Plan')
+		const board = await documents.context().newPage()
+		await board.goto(boardPage(server, name))
+		await board.waitForFunction(() => window.__e2e?.ready === true)
+		// The board's history holds only the placing of "C".
+		const c = await make(board, 'postIt', { x: 300, y: 300 })
+		await pressEscape(board)
+		await expect.poll(() => shownIds(board)).toEqual([c])
+		await documents.bringToFront()
+		await documents.reload()
+		await row(documents, 'My boards', 'Plan').getByRole('button', { name: 'Versions' }).click()
+		const dialog = versionsDialog(documents)
+		await dialog.getByRole('button', { name: 'Create a version' }).click()
+		await expect(dialog).toContainText('Version created.')
+		await board.bringToFront()
+		await undo(board)
+		await expect.poll(() => shownIds(board)).toEqual([])
+		await redo(board)
+		await expect.poll(() => shownIds(board)).toEqual([c])
+		await documents.bringToFront()
+		await documents.reload()
+		await row(documents, 'My boards', 'Plan').getByRole('button', { name: 'Versions' }).click()
+		await expect(
+			versionsDialog(documents).getByRole('listitem').filter({ hasText: 'Created by hand' }),
+		).toHaveCount(1)
+		await documents.context().close()
+	})
+})
