@@ -245,12 +245,14 @@ pub(crate) fn diff(old: &Page, new: &Page) -> Vec<PatchOp> {
             }
         }
     }
-    // Indices count the sent shapes only (design D1).
+    // Indices count the sent shapes only (design D1). A page holding an id twice (a page creation
+    // does not refuse it) leaves `order` shorter than `new`: never indexed, an id moved to the end
+    // at most, and only ids of `new` are named.
     for (index, shape) in new.shapes.iter().enumerate() {
-        if order[index] != &shape.id {
+        if order.get(index) != Some(&&shape.id) {
             if let Some(at) = order.iter().position(|id| *id == &shape.id) {
                 let id = order.remove(at);
-                order.insert(index, id);
+                order.insert(index.min(order.len()), id);
             }
             ops.push(PatchOp::Order {
                 page: page.clone(),
