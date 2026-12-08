@@ -256,3 +256,48 @@ describe('The owner ships the image from a Mac without GitHub', () => {
 		expect(fake.log()).toEqual([])
 	})
 })
+
+/** The service `board-server` of the compose example, and the whole file. */
+function compose(): { file: string; service: string } {
+	const file = read('deploy/compose.yml')
+	return { file, service: block(block(file, 'services'), 'board-server', 2) }
+}
+
+/** The items of a list `key:` of the service, at 4 spaces, without quotes. */
+function items(service: string, key: string): string[] {
+	return block(service, key, 4)
+		.split('\n')
+		.map((line) => line.trim())
+		.filter((line) => line.startsWith('- '))
+		.map((line) => line.slice(2).replace(/^"(.*)"$/, '$1'))
+}
+
+describe('The compose example runs the server hardened', () => {
+	it('The server is reachable only through the edge network', () => {
+		const { file, service } = compose()
+		expect(service).toMatch(/^ {4}image: /m)
+		expect(service).not.toMatch(/^ {4}(ports|expose|network_mode):/m)
+		expect(items(service, 'networks')).toEqual(['edge'])
+		expect(block(block(file, 'networks'), 'edge', 2)).toMatch(/^ {4}external: true$/m)
+	})
+
+	it('The container runs with the least privileges', () => {
+		const { service } = compose()
+		expect(items(service, 'cap_drop')).toEqual(['ALL'])
+		expect(service).not.toMatch(/^ {4}(cap_add|privileged):/m)
+		expect(items(service, 'security_opt')).toEqual(['no-new-privileges:true'])
+		expect(service).toMatch(/^ {4}read_only: true$/m)
+		expect(items(service, 'tmpfs')).toEqual(['/tmp'])
+	})
+
+	it('The container restarts and stays within its limits', () => {
+		const { file, service } = compose()
+		expect(service).toMatch(/^ {4}restart: unless-stopped$/m)
+		expect(service).toMatch(/^ {4}cpus: "?2(\.0)?"?$/m)
+		expect(service).toMatch(/^ {4}mem_limit: "?2g"?$/m)
+		expect(items(service, 'volumes')).toEqual(['ttufx-data:/data'])
+		expect(keys(block(file, 'volumes'), 2)).toEqual(['ttufx-data'])
+		expect(service).toMatch(/^ {4}image: \S+\/ttufx-board-server:[0-9]+\.[0-9]+\.[0-9]+$/m)
+		expect(file).not.toMatch(/latest/)
+	})
+})
