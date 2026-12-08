@@ -47,3 +47,13 @@ export async function restoreVersion(
 	const answer = await call(fetcher, boardAddress(board, `/versions/${id}/restore`), csrf, 'POST')
 	return isRefused(answer) ? answer.refused : null
 }
+
+/** Creates a version of `board` by hand (change `manual-version`, design D6): `null` once done, or
+ * the code of the refusal. */
+export async function createVersion(
+	_fetcher: Fetcher,
+	_csrf: string,
+	_board: string,
+): Promise<string | null> {
+	throw new Error('not implemented')
+}

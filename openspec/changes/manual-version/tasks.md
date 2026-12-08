@@ -53,7 +53,7 @@ Test levels: server → `cargo test -p board-server --test versions` and `--test
 
 ## 7. The page's call
 
-- [ ] 7.1 Stub: `createVersion(fetcher, csrf, board)` in `src/app/collab/versions.ts` whose body throws `new Error('not implemented')`, in its own commit with a `Stub:` line.
+- [x] 7.1 Stub: `createVersion(fetcher, csrf, board)` in `src/app/collab/versions.ts` whose body throws `new Error('not implemented')`, in its own commit with a `Stub:` line.
 - [ ] 7.2 Write the failing Vitest tests in `src/app/collab/versions.test.ts`: `createVersion` posts `/board/<name>/versions` with `X-CSRF-Token` and `credentials: 'same-origin'` and resolves to `null` on 201, or to the refusal code (`rate-limited`, `disk-low`, `in-trash`, `forbidden`). Written with `await expect(…).resolves.toBe(…)` / `.toEqual(…)`. Run `npx vitest run src/app/collab/versions.test.ts`; expected failure: the `resolves` assertion (the promise rejected with `not implemented`).
 - [ ] 7.3 Implement it (design D6): `createVersion` (the `manual` kind is read since 0.2).
 
