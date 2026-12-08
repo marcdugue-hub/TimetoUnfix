@@ -9,8 +9,8 @@ import {
 	startSignedIn,
 	welcomeRoles,
 } from './helpers/auth'
-import { readShape } from './helpers/editor'
-import { make, pressEscape } from './helpers/gestures'
+import { readShape, selectedIds } from './helpers/editor'
+import { click, dragShapeBy, make, pressEscape, redo, undo } from './helpers/gestures'
 import { installLink, type Link } from './helpers/link'
 import { joinAs, linkAddress, makeLink } from './helpers/links'
 import { idsOf, uniqueBoard } from './helpers/participants'
@@ -84,6 +84,32 @@ async function placeOf(page: Page, id: string) {
 	return { x: s.x, y: s.y, w: s.w, h: s.h }
 }
 
+/** Ada on a new board and the guest Bob joined by its link; with `postIt`, Ada first made one. */
+async function adaAndBob(
+	browser: Browser,
+	title: string,
+	opts: { postIt?: boolean; link?: boolean } = {},
+): Promise<{ ada: Page; bob: Page; link: Link | null; id: string | null }> {
+	const board = uniqueBoard(title)
+	const ada = await adaOn(browser, board)
+	let id: string | null = null
+	if (opts.postIt) {
+		id = await make(ada, 'postIt', { x: 400, y: 300 })
+		await pressEscape(ada)
+		await deselect(ada)
+	}
+	const token = await makeLink(ada, board, 'guest')
+	const { bob, link } = await bobOn(browser, board, token, { link: opts.link })
+	await expect.poll(() => idsOf(bob)).toEqual(id ? [id] : [])
+	return { ada, bob, link, id }
+}
+
+/** Deselects by a click on the empty board (Escape keeps the selection, which holds a lock). */
+async function deselect(page: Page): Promise<void> {
+	await click(page, { x: 100, y: 700 })
+	await expect.poll(() => selectedIds(page)).toEqual([])
+}
+
 async function closeAll(pages: Page[]): Promise<void> {
 	for (const page of pages) await page.context().close()
 }
@@ -99,6 +125,41 @@ test.describe('The online board works the same in Firefox and Safari', () => {
 		await expect.poll(() => idsOf(bob)).toEqual([id])
 		expect(await placeOf(bob, id)).toEqual(await placeOf(ada, id))
 		await expect.poll(() => names(bob), { timeout: 10_000 }).toEqual(['Bob (you)', 'Ada'])
+		await closeAll([ada, bob])
+	})
+
+	test('A guest creates a Post-it in every browser', async ({ browser }) => {
+		const { ada, bob } = await adaAndBob(browser, 'cross create')
+		const id = await make(bob, 'postIt', { x: 600, y: 300 })
+		await pressEscape(bob)
+		await expect.poll(() => idsOf(ada)).toEqual([id])
+		expect(await placeOf(ada, id)).toEqual(await placeOf(bob, id))
+		await closeAll([ada, bob])
+	})
+
+	test('A guest moves a Post-it in every browser', async ({ browser }) => {
+		const { ada, bob, id } = await adaAndBob(browser, 'cross move', { postIt: true })
+		if (!id) throw new Error('no Post-it')
+		const before = await placeOf(ada, id)
+		await dragShapeBy(bob, id, { x: 200, y: 0 })
+		await expect.poll(async () => (await placeOf(ada, id)).x).toBe(before.x + 200)
+		expect(await placeOf(ada, id)).toEqual({ ...before, x: before.x + 200 })
+		expect(await placeOf(bob, id)).toEqual(await placeOf(ada, id))
+		await closeAll([ada, bob])
+	})
+
+	test('Undo and Redo of a guest work in every browser', async ({ browser }) => {
+		const { ada, bob, id } = await adaAndBob(browser, 'cross undo', { postIt: true })
+		if (!id) throw new Error('no Post-it')
+		const before = await placeOf(ada, id)
+		await dragShapeBy(bob, id, { x: 200, y: 0 })
+		await expect.poll(async () => (await placeOf(ada, id)).x).toBe(before.x + 200)
+		await undo(bob)
+		await expect.poll(() => placeOf(bob, id)).toEqual(before)
+		await expect.poll(() => placeOf(ada, id)).toEqual(before)
+		await redo(bob)
+		await expect.poll(() => placeOf(bob, id)).toEqual({ ...before, x: before.x + 200 })
+		await expect.poll(() => placeOf(ada, id)).toEqual({ ...before, x: before.x + 200 })
 		await closeAll([ada, bob])
 	})
 })
