@@ -402,17 +402,27 @@ async function freshOn(
 
 /** How many fresh pages each refusal scenario draws (design D2). */
 const DRAWS = 20
+/** How many of them run at once, so that the twenty fit the budget of a test in Firefox. */
+const AT_ONCE = 5
+
+/** Runs `draw` for each of the `DRAWS` pages, `AT_ONCE` at a time. */
+async function drawAll(draw: (i: number) => Promise<void>): Promise<void> {
+	for (let start = 0; start < DRAWS; start += AT_ONCE) {
+		const batch = Array.from({ length: Math.min(AT_ONCE, DRAWS - start) }, (_, k) => start + k)
+		await Promise.all(batch.map(draw))
+	}
+}
 
 test.describe('A refusal of the server reaches the page at its first connection', () => {
 	test('An owner without a session sees the sign-in screen at once in every browser', async ({
 		browser,
 	}) => {
-		for (let i = 0; i < DRAWS; i += 1) {
+		await drawAll(async (i) => {
 			const { page, boards } = await freshOn(browser, boardPage(server, uniqueBoard('refused')))
 			await expect(signInWith(page, 'Google')).toBeVisible()
 			expect(boards(), `page ${i + 1} of ${DRAWS}`).toBe(1)
 			await page.context().close()
-		}
+		})
 	})
 
 	test('A link that does not work is explained at once in every browser', async ({ browser }) => {
@@ -420,7 +430,7 @@ test.describe('A refusal of the server reaches the page at its first connection'
 		const ada = await adaOn(browser, board)
 		// A token of the shape of a real one that the server never issued.
 		const unknown = 'Kle_q0rmuCQ5Ofo0rFdqEJwGbwSR0Wbsjg1ztn3vjhE'
-		for (let i = 0; i < DRAWS; i += 1) {
+		await drawAll(async (i) => {
 			const { page, boards } = await freshOn(browser, linkAddress(server, board, 'guest', unknown))
 			await joinAs(page, 'Bob')
 			await expect(
@@ -428,7 +438,7 @@ test.describe('A refusal of the server reaches the page at its first connection'
 			).toBeVisible()
 			expect(boards(), `page ${i + 1} of ${DRAWS}`).toBe(1)
 			await page.context().close()
-		}
+		})
 		await closeAll([ada])
 	})
 })
