@@ -49,7 +49,7 @@ The server SHALL consider a session fresh only when the time its owner last ente
 
 ### Requirement: An owner re-authenticates at its provider
 
-A sign-in started with `reauth=1` (`GET /auth/{provider}/start?reauth=1&return=<path>`) SHALL be a re-authentication of the session of the browser: without a stored session of a whitelisted owner it SHALL redirect to the return path with `sign-in=refused` and never to the provider; else it SHALL bind the sign-in in progress, in the server's memory, to that session and its account, and ask the provider for a fresh sign-in, with `max_age` set to `reauth_seconds` for both providers and `prompt=login` for Microsoft. Its callback SHALL run every check of a sign-in (requirements "The sign-in checks the answer of the provider" and "Only the addresses of the whitelist become owners"), and SHALL then require that the browser carries the session cookie of the bound session, that the confirmed address is the address of the bound account, and that the token's `auth_time`, when present, is no older than `reauth_seconds`; a token without `auth_time` SHALL be accepted from Microsoft, to which `prompt=login` was sent, and refused from Google. A re-authentication that passes SHALL make the bound session fresh from its `auth_time` (from the time of the callback for Microsoft without `auth_time`), SHALL open no other session, set no session cookie and keep the CSRF token of the session, SHALL be logged as `reauth` with the provider and no address, and SHALL redirect to the return path. Any other outcome SHALL leave every session as it was and redirect to the return path with `sign-in=refused` (`sign-in=failed` when the provider cannot be reached). The `state` of a sign-in SHALL be used once: a callback opened again SHALL be refused.
+A sign-in started with `reauth=1` (`GET /auth/{provider}/start?reauth=1&return=<path>`) SHALL be a re-authentication of the session of the browser: without a stored session of a whitelisted owner it SHALL redirect to the return path with `sign-in=refused` and never to the provider; else it SHALL bind the sign-in in progress, in the server's memory, to that session and its account, and ask the provider for a fresh sign-in, with `max_age` set to `reauth_seconds` for both providers and `prompt=login` for Microsoft. Its callback SHALL run every check of a sign-in (requirements "The sign-in checks the answer of the provider" and "Only the addresses of the whitelist become owners"), and SHALL then require that the browser carries the session cookie of the bound session, that the bound session is still stored and unexpired, that the confirmed address is the address of the bound account, and that the time of the re-authentication is no older than `reauth_seconds`: the token's `auth_time` when present, else, for both providers, the time the server recorded when that re-authentication started (never a time the request carries). A re-authentication that passes SHALL make the bound session fresh from that time, SHALL open no other session, set no session cookie, create or change no owner nor identity, and keep the CSRF token of the session, SHALL be logged as `reauth` with the provider and no address, and SHALL redirect to the return path. Any other outcome SHALL leave every session as it was and redirect to the return path with `sign-in=refused` (`sign-in=failed` when the provider cannot be reached). The `state` of a sign-in SHALL be used once: a callback opened again SHALL be refused.
 
 #### Scenario: A re-authentication asks the provider for a fresh sign-in
 - **GIVEN** an owner A signed in, and a server with `reauth_seconds` left out
@@ -65,14 +65,14 @@ A sign-in started with `reauth=1` (`GET /auth/{provider}/start?reauth=1&return=<
 - **WHEN** A's client starts a re-authentication with Google with the return path `/documents?account=delete` and the provider confirms A's address with an `auth_time` of now
 - **THEN** the callback redirects to `/documents?account=delete` without setting a session cookie, the database holds as many sessions as before, the logs hold a `reauth` line and no line holds A's address, and A's deletion with the same session cookie and CSRF token is answered 204
 
-#### Scenario: A Microsoft re-authentication without `auth_time` is accepted
-- **GIVEN** a server configured with `reauth_seconds = 2`, an owner A signed in with Microsoft, and 3 seconds passed
-- **WHEN** A re-authenticates with Microsoft and the provider confirms A's address without `auth_time`
-- **THEN** the callback redirects to the return path without `sign-in=refused`, and A's deletion is answered 204
+#### Scenario: A re-authentication without `auth_time` counts from its start
+- **GIVEN** a server configured with `reauth_seconds = 2`, an owner A signed in with Google and an owner B signed in with Microsoft, both with tokens without `auth_time`
+- **WHEN** A re-authenticates with Google and B with Microsoft, each confirmed at once by the provider without `auth_time`
+- **THEN** both callbacks redirect to the return path without `sign-in=refused`, and the deletions of A and of B are both answered 204
 
-#### Scenario: A Google re-authentication without `auth_time` is refused
-- **GIVEN** a server configured with `reauth_seconds = 2`, an owner A signed in with Google, and 3 seconds passed
-- **WHEN** A re-authenticates with Google and the provider confirms A's address without `auth_time`
+#### Scenario: A re-authentication without `auth_time` that comes back late is refused
+- **GIVEN** a server configured with `reauth_seconds = 1`, and an owner A signed in with Google with a token without `auth_time`
+- **WHEN** A's client starts a re-authentication with Google, 2 seconds pass, and the provider confirms A's address without `auth_time`
 - **THEN** the callback redirects to the return path with `sign-in=refused`, and A's deletion is answered 403 `reauth-required`
 
 #### Scenario: A re-authentication whose `auth_time` is old is refused
