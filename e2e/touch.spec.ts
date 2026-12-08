@@ -1,6 +1,7 @@
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test'
 import {
 	centerOf,
+	dragShapeBy,
 	editingId,
 	editorText,
 	make,
@@ -455,5 +456,44 @@ test.describe('A tablet has a minimal touch toolbar', () => {
 		expect(await selectedIds(page)).toEqual([])
 		await expect(editTextButton(page)).toBeDisabled()
 		await page.context().close()
+	})
+
+	test('Undo and Redo are disabled with nothing to take back', async ({ browser }) => {
+		const page = await tabletPage(browser)
+		await expect(undoButton(page)).toBeDisabled()
+		await expect(redoButton(page)).toBeDisabled()
+		await page.context().close()
+	})
+
+	test('Undo on a tablet takes back only its own gesture', async ({ browser }) => {
+		const board = uniqueBoard('tablet undo own gesture')
+		const ada = await joinBoard(browser, board, { role: 'owner' })
+		const bob = await joinBoard(browser, board, { role: 'guest', device: TABLET })
+		const x = await make(ada, 'postIt', { x: 250, y: 300 })
+		await pressEscape(ada)
+		const y = await make(ada, 'postIt', { x: 600, y: 300 })
+		await pressEscape(ada)
+		await pressEscape(ada)
+		await expect.poll(async () => (await placesOf(bob)).length).toBe(2)
+		const place = async (page: Page, id: string) => {
+			const s = await readShape(page, id)
+			return { x: s.x, y: s.y }
+		}
+		const x0 = await place(ada, x)
+		const y0 = await place(ada, y)
+		await dragShapeBy(ada, x, { x: 0, y: 100 })
+		const x1 = { x: x0.x, y: x0.y + 100 }
+		expect(await place(ada, x)).toEqual(x1)
+		await expect.poll(() => place(bob, x)).toEqual(x1)
+		const from = await toScreen(bob, await centerOf(bob, y))
+		await swipe(bob, from, { x: from.x + 150, y: from.y })
+		await expect.poll(() => place(ada, y)).toEqual({ x: y0.x + 150, y: y0.y })
+		await tap(bob, await buttonCentre(undoButton(bob)))
+		await expect.poll(() => place(bob, y)).toEqual(y0)
+		await expect.poll(() => place(ada, y)).toEqual(y0)
+		expect(await place(bob, x)).toEqual(x1)
+		expect(await place(ada, x)).toEqual(x1)
+		await expect(undoButton(bob)).toBeDisabled()
+		await leave([ada, bob])
 	})
 })
