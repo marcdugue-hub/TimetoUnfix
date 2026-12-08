@@ -70,9 +70,9 @@ Test levels and commands:
 
 ## 10. Finger editing on a tablet
 
-- [ ] 10.1 Write the tests `A finger edits on a tablet › A tap on a shape selects it on a tablet` and `… › A finger drags a shape on a tablet` (owner desktop, guest tablet). Run the touch file with `-g "on a tablet"`; expected to pass at once after 6.2 (a press on a shape is forwarded): guards.
-- [ ] 10.2 Write the failing e2e test `… › Undo and Redo take back and replay the drag of a finger` (it asserts `toBeEnabled()` on the Undo button before tapping it). Run the touch file with `-g "Undo and Redo take back and replay the drag"`; expected failure: the Undo button is disabled (the assertion `toBeEnabled`).
-- [ ] 10.3 Implement it: the Undo and Redo buttons are enabled from the `history()` counts, read on each delta, and call `gateway.undo()` / `redo()`, which send the `Undo` / `Redo` inputs (design D8).
+- [x] 10.1 Write the tests `A finger edits on a tablet › A tap on a shape selects it on a tablet` and `… › A finger drags a shape on a tablet` (owner desktop, guest tablet). Run the touch file with `-g "on a tablet"`; expected to pass at once after 6.2 (a press on a shape is forwarded): guards.
+- [x] 10.2 Write the failing e2e test `… › Undo and Redo take back and replay the drag of a finger` (it asserts `toBeEnabled()` on the Undo button before tapping it). Run the touch file with `-g "Undo and Redo take back and replay the drag"`; expected failure: the Undo button is disabled (the assertion `toBeEnabled`).
+- [x] 10.3 Implement it: the Undo and Redo buttons are enabled from the `history()` counts, read on each delta, and call `gateway.undo()` / `redo()`, which send the `Undo` / `Redo` inputs (design D8).
 - [ ] 10.4 Write the test `… › A double tap opens the text of a Post-it`. Run the touch file with `-g "A double tap opens the text"`; expected to pass at once if the core's double click and the overlay's focus serve a finger; if it fails (focus outside the gesture, design D9), its Green follows.
 - [ ] 10.5 Write the test `… › Undo takes back a text typed on a tablet`. Run the touch file with `-g "Undo takes back a text typed"`; expected to pass at once after 10.3 (the commit of a text is one undo step): guard.
 

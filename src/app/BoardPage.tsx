@@ -200,6 +200,8 @@ export function BoardPage({ host, shell = false }: { host: HostAdapter; shell?: 
 	const lockBarShown = lockBar !== null && (lockBar.locked || (lockBar.single && !formattingBar))
 	// The zoom of the camera, published by the gateway: the controls keep no copy of the camera.
 	const [zoom, setZoom] = useState(1)
+	// What Undo and Redo of the touch toolbar can do (change `mobile-touch`, design D8).
+	const [history, setHistory] = useState({ undo: 0, redo: 0 })
 	// The pages of the document and the current one, published by the gateway (change `pages-ui`).
 	const [pages, setPages] = useState<readonly PageInfo[]>([])
 	const [currentPage, setCurrentPage] = useState('')
@@ -658,6 +660,7 @@ export function BoardPage({ host, shell = false }: { host: HostAdapter; shell?: 
 				setLockState(s.lockState)
 				setLockBar(s.lockBar)
 				setZoom(s.zoom)
+				setHistory(s.history)
 				setLanguage(s.language)
 				setPages(s.pages)
 				setCurrentPage(s.currentPage)
@@ -1361,7 +1364,15 @@ export function BoardPage({ host, shell = false }: { host: HostAdapter; shell?: 
 						onLaser={setLaserMode}
 					/>
 				)}
-				{device === 'tablet' && <TouchToolbar t={t} />}
+				{device === 'tablet' && (
+					<TouchToolbar
+						t={t}
+						canUndo={history.undo > 0}
+						canRedo={history.redo > 0}
+						onUndo={() => gateway.current?.undo()}
+						onRedo={() => gateway.current?.redo()}
+					/>
+				)}
 			</div>
 			{desktop && (
 				<Palette

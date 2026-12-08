@@ -3,18 +3,23 @@ import { IconButton, UiIcon } from '../IconButton'
 
 interface Props {
 	t: (key: Key) => string
+	/** There is a gesture to take back, or to replay (the history of the page). */
+	canUndo: boolean
+	canRedo: boolean
+	onUndo: () => void
+	onRedo: () => void
 }
 
 /**
  * The touch toolbar of a tablet (spec `touch-input`, "A tablet has a minimal touch toolbar",
  * design D8): Post-it, Edit text, Undo and Redo, with visible labels, at the bottom centre.
  */
-export function TouchToolbar({ t }: Props) {
+export function TouchToolbar({ t, canUndo, canRedo, onUndo, onRedo }: Props) {
 	const button = (
 		key: Key,
 		icon: string,
 		testId: string,
-		extra: { disabled?: boolean; pressed?: boolean },
+		extra: { disabled?: boolean; pressed?: boolean; onClick?: () => void },
 	) => (
 		<IconButton
 			label={t(key)}
@@ -23,6 +28,7 @@ export function TouchToolbar({ t }: Props) {
 			placement="below"
 			pressed={extra.pressed}
 			disabled={extra.disabled}
+			onClick={extra.onClick}
 			// The press never takes the focus from an open text (design D8).
 			onPointerDown={(e) => e.preventDefault()}
 		>
@@ -34,8 +40,8 @@ export function TouchToolbar({ t }: Props) {
 		<div className="touch-toolbar" role="toolbar" aria-label={t('touch.toolbar')}>
 			{button('touch.postIt', 'note', 'touch-post-it', { pressed: false })}
 			{button('touch.editText', 'ui-pencil', 'touch-edit-text', { disabled: true })}
-			{button('touch.undo', 'ui-undo', 'touch-undo', { disabled: true })}
-			{button('touch.redo', 'ui-redo', 'touch-redo', { disabled: true })}
+			{button('touch.undo', 'ui-undo', 'touch-undo', { disabled: !canUndo, onClick: onUndo })}
+			{button('touch.redo', 'ui-redo', 'touch-redo', { disabled: !canRedo, onClick: onRedo })}
 		</div>
 	)
 }

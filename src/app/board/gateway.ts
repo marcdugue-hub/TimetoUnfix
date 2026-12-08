@@ -12,6 +12,7 @@ import type {
 	DocumentColor,
 	DocumentProperties,
 	FrameRatio,
+	HistoryCounts,
 	ImageCode,
 	ImageItem,
 	ImageResult,
@@ -477,6 +478,11 @@ export interface UiState {
 	 * window when it is shown, so that a change of language rewrites it.
 	 */
 	imageRefusals: readonly ImageRefusal[]
+	/**
+	 * What Undo and Redo can take back and replay (change `mobile-touch`, design D8): the touch
+	 * toolbar enables its buttons from it.
+	 */
+	history: HistoryCounts
 	/** The pages of the document, in order, and the id of the current one (change `pages-ui`). */
 	pages: readonly PageInfo[]
 	currentPage: string
@@ -2394,6 +2400,16 @@ export class BoardGateway {
 	}
 
 	/** What Enter does: opens the name of the selected avatar. */
+	/** Takes back the last gesture, as Cmd/Ctrl+Z does (change `mobile-touch`, design D4, D8). */
+	undo(): void {
+		this.send({ type: 'undo', t: performance.now() })
+	}
+
+	/** Replays the gesture taken back, as Cmd/Ctrl+Shift+Z does (design D4, D8). */
+	redo(): void {
+		this.send({ type: 'redo', t: performance.now() })
+	}
+
 	editSelection(): void {
 		this.send({ type: 'editSelection', t: performance.now() })
 	}
@@ -3429,6 +3445,7 @@ export class BoardGateway {
 			exportable: delta.exportable,
 			blockedWindow: this.blocked ? ('document' in this.blocked ? 'document' : 'blank') : null,
 			imageRefusals: this.refusals,
+			history: this.board.history(),
 			pages: delta.pages,
 			currentPage: delta.page,
 			slides: this.slides,
