@@ -13,6 +13,9 @@ export interface SessionInfo {
 	name?: string
 	csrf?: string
 	providers: string[]
+	/** The provider of the session's sign-in; null for an older session (change
+	 * `privacy-reauth-retention`, design D5). */
+	provider?: string | null
 }
 
 /** The `fetch` the module is given. */
@@ -113,4 +116,19 @@ export async function deleteAccount(fetcher: Fetcher, csrf: string): Promise<boo
 	} catch {
 		return false
 	}
+}
+
+/** The address that re-authenticates the session at `provider` and comes back to the deletion
+ * dialog of the documents page (change `privacy-reauth-retention`, design D6). */
+export function reauthAddress(_provider: string): string {
+	throw new Error('not implemented')
+}
+
+/** Whether the page address holds the marker `account=delete`, removed from it with `replace`
+ * (design D6). */
+export function readAccountMarker(
+	_location: { pathname: string; search: string; hash: string },
+	_replace: (address: string) => void,
+): boolean {
+	throw new Error('not implemented')
 }

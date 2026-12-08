@@ -13,6 +13,10 @@ export interface PrivacyFacts {
 	trashDays: number
 	versionDays: number
 	imageDays: number
+	/** The days a session lives (change `privacy-reauth-retention`, design D7). */
+	sessionDays?: number
+	/** The days the host keeps the log lines, or null when the server states none. */
+	logDays?: number | null
 }
 
 /** True when the page address is the privacy page, `/privacy` (trailing slashes ignored). */
