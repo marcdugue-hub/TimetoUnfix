@@ -6,22 +6,27 @@ Defines how the board page answers fingers: which device class it runs on (phone
 
 ### Requirement: The page knows whether it runs on a phone, a tablet or a desktop
 
-The page SHALL classify its device when it loads and again whenever the size of its window changes: a **phone** when the primary pointer is coarse and the shorter side of the window is under 600 CSS pixels, a **tablet** when the primary pointer is coarse and the shorter side is 600 CSS pixels or more, and a **desktop** otherwise. A phone SHALL hide the main toolbar, the shape palette and every style and text toolbar, and SHALL show the notice "View only on a phone". A tablet SHALL hide the shape palette and every style and text toolbar, and SHALL show the touch toolbar (see "A tablet has a minimal touch toolbar"). A desktop SHALL show its toolbars as before, with no touch toolbar and no notice.
+The page SHALL classify its device when it loads and again whenever the size of its window changes: a **phone** when the primary pointer is coarse and the shorter side of the window is under 600 CSS pixels, a **tablet** when the primary pointer is coarse and the shorter side is 600 CSS pixels or more, and a **desktop** otherwise. A page in the desktop shell (spec `desktop-shell`) SHALL always be a desktop, whatever its pointer and its size, so that the local desktop app never changes. A phone SHALL hide the main toolbar, the shape palette, the zoom controls and every style and text toolbar, and SHALL show the notice "View only on a phone". A tablet SHALL hide the shape palette and every style and text toolbar, and SHALL show the touch toolbar (see "A tablet has a minimal touch toolbar"). A desktop SHALL show its toolbars as before, with no touch toolbar and no notice.
 
 #### Scenario: A phone shows the view-only notice and no editing toolbar
 - **GIVEN** a browser emulating a phone (touch, coarse pointer, a window of 390 by 664 CSS pixels)
 - **WHEN** it opens the board page
-- **THEN** the page shows the notice "View only on a phone", and shows no main toolbar, no shape palette and no touch toolbar
+- **THEN** the page shows the notice "View only on a phone", and shows no main toolbar, no shape palette, no zoom controls and no touch toolbar
 
 #### Scenario: A tablet shows the touch toolbar instead of the shape palette
 - **GIVEN** a browser emulating a tablet (touch, coarse pointer, a window of 810 by 1080 CSS pixels)
-- **WHEN** it opens the board page
-- **THEN** the page shows the touch toolbar with the buttons "Post-it", "Edit text", "Undo" and "Redo", shows no shape palette and no view-only notice
+- **WHEN** it opens the board page holding a selected Post-it
+- **THEN** the page shows the touch toolbar with the buttons "Post-it", "Edit text", "Undo" and "Redo", and shows no shape palette, no style or text toolbar of the Post-it and no view-only notice
 
 #### Scenario: A desktop keeps its toolbars
 - **GIVEN** a desktop browser (fine pointer, no touch)
 - **WHEN** it opens the board page
-- **THEN** the page shows the main toolbar and the shape palette, and shows no touch toolbar and no view-only notice
+- **THEN** the page shows the main toolbar, the shape palette and the zoom controls, and shows no touch toolbar and no view-only notice
+
+#### Scenario: The desktop app is always a desktop
+- **GIVEN** the page runs in the desktop shell
+- **WHEN** its class is computed for a coarse pointer and a short side of 390, then of 810 CSS pixels
+- **THEN** the class is a desktop both times
 
 ### Requirement: One finger on the background pans the board
 
@@ -55,6 +60,11 @@ Two fingers on the board SHALL move the camera on every device class: the zoom S
 - **GIVEN** a tablet page at a zoom of 100 %
 - **WHEN** two fingers pinch in repeatedly, then spread repeatedly
 - **THEN** the zoom stops at 5 % while pinching in, and stops at 800 % while spreading
+
+#### Scenario: Two fingers zoom a phone page
+- **GIVEN** a phone page at a zoom of 100 % holding a Post-it
+- **WHEN** two fingers press 100 pixels apart and spread to 200 pixels apart about the same centre
+- **THEN** the zoom is 200 % and the position of the Post-it in the document is unchanged
 
 #### Scenario: A second finger cancels the drag of a shape
 - **GIVEN** a tablet page holding a Post-it
@@ -136,6 +146,11 @@ A page of the tablet class SHALL show a touch toolbar with four buttons, in this
 - **GIVEN** a tablet page where the "Post-it" button and a tap created a Post-it, then a tap on the background closed it
 - **WHEN** the user taps the Undo button, then the Redo button
 - **THEN** after Undo the board holds no Post-it, and after Redo it holds the Post-it at the same position
+
+#### Scenario: Undo on a tablet takes back only its own gesture
+- **GIVEN** an owner "Ada" on a desktop and a guest "Bob" on a tablet, on the same online board holding the Post-its "X" and "Y"; Ada drags "X" 100 pixels down, then Bob drags "Y" 150 pixels to the right with a finger
+- **WHEN** Bob taps the Undo button
+- **THEN** on both pages "Y" is back at its position from before Bob's drag and "X" stays where Ada put it, and Bob's Undo button is disabled
 
 #### Scenario: Edit text opens the text of the selected shape
 - **GIVEN** a tablet page holding a Post-it
