@@ -71,12 +71,13 @@ function runScripts(workflow: string): string[] {
 	const lines = workflow.split('\n')
 	const scripts: string[] = []
 	lines.forEach((line, i) => {
-		const match = /^(\s*)(?:- )?run:(.*)$/.exec(line)
+		const match = /^(\s*)(- )?run:(.*)$/.exec(line)
 		if (!match) return
-		const indent = (match[1] ?? '').length
-		const body = [match[2] ?? '']
+		// The column of the `run` key: the body of a block goes on while it is indented deeper.
+		const column = (match[1] ?? '').length + (match[2] ?? '').length
+		const body = [match[3] ?? '']
 		for (const next of lines.slice(i + 1)) {
-			if (next.trim() !== '' && next.length - next.trimStart().length <= indent + 2) break
+			if (next.trim() !== '' && next.length - next.trimStart().length <= column) break
 			body.push(next)
 		}
 		scripts.push(body.join('\n'))
@@ -136,6 +137,70 @@ describe('The server image is published only by hand or by a server tag', () => 
 		expect(checkout).toMatch(/^ +persist-credentials: false$/m)
 		for (const script of runScripts(workflow)) {
 			expect(script).not.toMatch(/\$\{\{[^}]*(inputs\.|github\.ref_name|github\.repository_owner)/)
+		}
+	})
+})
+
+/** The script of the step named `name`, without its `run: |` line and dedented. */
+function stepScript(workflow: string, name: string): string {
+	const lines = (steps(workflow).find((text) => text.includes(`name: ${name}`)) ?? '').split('\n')
+	const start = lines.findIndex((line) => /^ +run: \|$/.test(line))
+	if (start === -1) return ''
+	const runIndent = (lines[start] ?? '').length - (lines[start] ?? '').trimStart().length
+	const rest = lines.slice(start + 1)
+	const end = rest.findIndex(
+		(line) => line.trim() !== '' && line.length - line.trimStart().length <= runIndent,
+	)
+	const body = end === -1 ? rest : rest.slice(0, end)
+	const indent = Math.min(
+		...body.filter((line) => line.trim()).map((line) => line.length - line.trimStart().length),
+	)
+	return body.map((line) => line.slice(indent)).join('\n')
+}
+
+const CHECKED = 'ghcr.io/your-account/ttufx-board-server:1.2.3'
+
+/** Runs the existing-version step with a fake `docker` that prints `output` and exits `status`. */
+function versionCheck(output: string, status: number) {
+	const script = stepScript(read(WORKFLOW), 'Refuse a version that already exists')
+	expect(script).toContain('docker buildx imagetools inspect')
+	const dir = mkdtempSync(join(tmpdir(), 'inspect-fake-'))
+	writeFileSync(join(dir, 'output.txt'), output)
+	const docker = join(dir, 'docker')
+	writeFileSync(docker, `#!/bin/sh\ncat "${join(dir, 'output.txt')}" >&2\nexit ${status}\n`)
+	chmodSync(docker, 0o755)
+	const run = spawnSync('bash', ['-e', '-c', script], {
+		encoding: 'utf8',
+		env: { ...process.env, PATH: `${dir}${delimiter}${process.env.PATH ?? ''}`, IMAGE: CHECKED },
+	})
+	return { status: run.status, output: `${run.stdout}${run.stderr}` }
+}
+
+describe('The server image is published only by hand or by a server tag', () => {
+	it('The version check lets the push go on only after a not-found answer', () => {
+		const existing = versionCheck(`Name: ${CHECKED}\nDigest: sha256:0\n`, 0)
+		expect(existing.status).toBe(1)
+		expect(existing.output).toContain('already exists')
+		for (const answer of [
+			`ERROR: ${CHECKED}: not found`,
+			`ERROR: ${CHECKED}: MANIFEST_UNKNOWN: manifest unknown`,
+		]) {
+			expect(versionCheck(answer, 1).status, answer).toBe(0)
+		}
+	})
+})
+
+describe('The server image is published only by hand or by a server tag', () => {
+	it('The version check stops the workflow when the registry cannot answer', () => {
+		for (const answer of [
+			'ERROR: failed to do request: Head "https://ghcr.io/v2/": dial tcp: lookup ghcr.io: no such host',
+			'ERROR: unexpected status from HEAD request: 401 Unauthorized: unauthorized: authentication required',
+			'ERROR: unexpected status from HEAD request: 429 Too Many Requests: toomanyrequests: retry later',
+		]) {
+			const check = versionCheck(answer, 1)
+			expect(check.status, answer).not.toBe(0)
+			expect(check.output, answer).toContain('could not check whether')
+			expect(check.output, answer).toContain(answer)
 		}
 	})
 })
