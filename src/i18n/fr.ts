@@ -586,8 +586,6 @@ export const fr: Record<Key, string> = {
 	'privacy.whereText': 'Sur un serveur privé virtuel loué, situé dans ce pays : {country}.',
 	'privacy.whereUnknown': "Sur un serveur privé virtuel loué ; ce serveur n'indique aucun pays.",
 	'privacy.howLong': 'Combien de temps',
-	'privacy.howLongText':
-		"Un tableau supprimé reste dans la corbeille pendant {trash}, une version est gardée pendant {versions}, et une image qu'aucun tableau ni aucune version ne nomme plus est supprimée après {images}.",
 	'privacy.keepAccount': "Un compte : jusqu'à ce que son propriétaire le supprime.",
 	'privacy.keepSession': 'Une session : {days}.',
 	'privacy.keepBoard': "Un tableau : jusqu'à sa suppression, puis {days} dans la corbeille.",

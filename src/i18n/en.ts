@@ -577,8 +577,6 @@ export const en = {
 	'privacy.whereText': 'On a rented virtual private server in {country}.',
 	'privacy.whereUnknown': 'On a rented virtual private server; this server states no country.',
 	'privacy.howLong': 'How long',
-	'privacy.howLongText':
-		'A deleted board stays in the trash for {trash}, a version is kept for {versions}, and an image no board nor version names any more is removed after {images}.',
 	'privacy.keepAccount': 'An account: until its owner deletes it.',
 	'privacy.keepSession': 'A session: {days}.',
 	'privacy.keepBoard': 'A board: until it is deleted, then {days} in the trash.',
