@@ -301,3 +301,35 @@ describe('The compose example runs the server hardened', () => {
 		expect(file).not.toMatch(/latest/)
 	})
 })
+
+/** The body of the site block `name { ... }` of the Caddy example, or '' when there is none. */
+function site(name: string): string {
+	const lines = read('deploy/Caddyfile').split('\n')
+	const start = lines.indexOf(`${name} {`)
+	if (start === -1) return ''
+	const end = lines.findIndex((line, i) => i > start && line === '}')
+	return lines.slice(start + 1, end).join('\n')
+}
+
+/** The lines of a Caddy block that are directives, without comments and blank lines. */
+const directives = (body: string) =>
+	body
+		.split('\n')
+		.map((line) => line.trim())
+		.filter((line) => line.length > 0 && !line.startsWith('#'))
+
+describe('The Caddy example proxies the server', () => {
+	it('The main site proxies the server and its WebSockets', () => {
+		const main = directives(site('timetounfix.example.org'))
+		expect(main.filter((line) => line.startsWith('reverse_proxy'))).toEqual([
+			'reverse_proxy board-server:7171',
+		])
+		expect(main.filter((line) => /^(handle|handle_path|route|@)/.test(line))).toEqual([])
+	})
+
+	it('The short name redirects to the main site', () => {
+		expect(directives(site('ttufx.example.org'))).toEqual([
+			'redir https://timetounfix.example.org{uri} permanent',
+		])
+	})
+})
