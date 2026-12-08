@@ -81,4 +81,4 @@ Test levels: server → `cargo test -p board-server --test versions` and `--test
 ## 12. Documentation and gate
 
 - [x] 12.1 Write `docs/decisions/0123-manual-version.md` (design D1 to D10, the cap order of D3 and the choices made without the owner) and its row in `docs/decisions/README.md`; add the `manual` kind and the creation route to the comment on versions in `crates/board-server/board-server.example.toml` (the test `the_example_file_holds_the_defaults` stays green).
-- [ ] 12.2 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 TTUFX_SERVED_PORT=7183 npx playwright test e2e/document-versions.spec.ts e2e/documents-page.spec.ts --project=chromium`, then the full `npm run test:e2e` with the same ports; all green.
+- [x] 12.2 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 TTUFX_SERVED_PORT=7183 npx playwright test e2e/document-versions.spec.ts e2e/documents-page.spec.ts --project=chromium`, then the full `npm run test:e2e` with the same ports; all green.
