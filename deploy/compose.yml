@@ -1,1 +1,36 @@
-services: {}
+# Example compose file of the online server (change server-packaging, design D4). Placeholders
+# only: copy it to the server, replace `your-account` by the GHCR account (lowercase) and set the
+# exact version to run. Upgrade or roll back by changing that version, then
+#   docker compose pull && docker compose up -d
+# The server publishes no port: Caddy reaches it as board-server:7171 on the external network
+# `edge` (create it once with `docker network create edge`, Caddy attached to it).
+# No health check: the distroless image has no shell nor curl; /healthz answers through Caddy.
+services:
+  board-server:
+    # An exact version, never a moving tag, so that a weekly `docker compose pull` cannot move it.
+    image: ghcr.io/your-account/ttufx-board-server:1.0.0
+    restart: unless-stopped
+    networks:
+      - edge
+    # The least privileges: no capability, no privilege gained, a read-only root file system.
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    read_only: true
+    tmpfs:
+      - /tmp
+    # The limits of the server (owner's decision): 2 vCPU and 2 GB of RAM.
+    cpus: 2
+    mem_limit: 2g
+    # The database and the configuration (/data/board-server.toml, a filled-in copy of
+    # deploy/board-server.toml) live in this named volume.
+    volumes:
+      - ttufx-data:/data
+
+networks:
+  edge:
+    external: true
+
+volumes:
+  ttufx-data:

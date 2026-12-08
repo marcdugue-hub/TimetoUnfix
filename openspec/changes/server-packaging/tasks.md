@@ -28,8 +28,8 @@ Test levels and commands (nothing needs Docker, GHCR or a server):
 
 ## 4. The compose example
 
-- [ ] 4.1 Write the failing tests `The compose example runs the server hardened › The server is reachable only through the edge network`, `… › The container runs with the least privileges` and `… › The container restarts and stays within its limits`. Run the Vitest file; expected failure: no `board-server` service in `services: {}`.
-- [ ] 4.2 Implement `deploy/compose.yml` (design D4).
+- [x] 4.1 Write the failing tests `The compose example runs the server hardened › The server is reachable only through the edge network`, `… › The container runs with the least privileges` and `… › The container restarts and stays within its limits`. Run the Vitest file; expected failure: no `board-server` service in `services: {}`.
+- [x] 4.2 Implement `deploy/compose.yml` (design D4).
 
 ## 5. The Caddy example
 
