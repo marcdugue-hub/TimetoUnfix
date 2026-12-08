@@ -22,8 +22,8 @@ Test levels: configuration → `cargo test -p board-server --test config`; sessi
 
 ## 3. What a session records
 
-- [ ] 3.1 Write the failing test `A session knows when its owner signed in at the provider › The session names its provider` in `crates/board-server/tests/auth.rs` (the member set of `/auth/session` compared: `signedIn`, `name`, `csrf`, `providers`, `provider`). Run `cargo test -p board-server --test auth session_names_its_provider`; expected failure: the answer has no `provider` member (assertion).
-- [ ] 3.2 Implement it: schema version 8 of `board-server.sqlite` (`sessions.provider TEXT`, `sessions.authenticated_at INTEGER`, both NULL for older rows; design D2), `create_session` stores the provider, `Session` reads it, `session::info` gives it. `authenticated_at` stays NULL until 4.2.
+- [x] 3.1 Write the failing test `A session knows when its owner signed in at the provider › The session names its provider` in `crates/board-server/tests/auth.rs` (the member set of `/auth/session` compared: `signedIn`, `name`, `csrf`, `providers`, `provider`). Run `cargo test -p board-server --test auth session_names_its_provider`; expected failure: the answer has no `provider` member (assertion).
+- [x] 3.2 Implement it: schema version 8 of `board-server.sqlite` (`sessions.provider TEXT`, `sessions.authenticated_at INTEGER`, both NULL for older rows; design D2), `create_session` stores the provider, `Session` reads it, `session::info` gives it. `authenticated_at` stays NULL until 4.2.
 - [ ] 3.3 Write the failing test `A session knows when its owner signed in at the provider › A token from the future is refused` (fake `auth_age = -3600`). Run `cargo test -p board-server --test auth token_from_the_future`; expected failure: the callback redirects to the return path without `sign-in=refused` and sets a session cookie (assertions).
 - [ ] 3.4 Implement it: read `claims.auth_time()` after the crate's checks; more than 60 seconds ahead → `Outcome::Refused("auth-time")` (design D2).
 

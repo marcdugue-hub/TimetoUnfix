@@ -171,6 +171,9 @@ pub(crate) async fn info(State(hub): State<Arc<Hub>>, headers: HeaderMap) -> Res
             "name": session.name,
             "csrf": session.csrf,
             "providers": providers,
+            // The provider only: never the time of the sign-in nor its freshness (change
+            // `privacy-reauth-retention`, design D5).
+            "provider": session.provider,
         }),
         None => json!({ "signedIn": false, "providers": providers }),
     };

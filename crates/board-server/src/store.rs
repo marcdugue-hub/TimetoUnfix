@@ -55,6 +55,9 @@ pub(crate) struct Session {
     pub(crate) csrf: String,
     pub(crate) email_hash: Vec<u8>,
     pub(crate) name: String,
+    /// The provider of the sign-in that opened the session; `None` for an older row (change
+    /// `privacy-reauth-retention`, design D2).
+    pub(crate) provider: Option<String>,
 }
 
 fn failed(e: impl std::fmt::Display) -> std::io::Error {
@@ -192,6 +195,19 @@ impl Store {
             )
             .map_err(failed)?;
         }
+        // Schema version 8 (change `privacy-reauth-retention`, design D2): the provider of the
+        // sign-in that opened each session and the time its owner last entered its credentials at
+        // the provider (Unix seconds); both NULL for the rows of an older schema.
+        if version < 8 {
+            conn.execute_batch(
+                "BEGIN;
+                 ALTER TABLE sessions ADD COLUMN provider TEXT;
+                 ALTER TABLE sessions ADD COLUMN authenticated_at INTEGER;
+                 PRAGMA user_version=8;
+                 COMMIT;",
+            )
+            .map_err(failed)?;
+        }
         let salt: Vec<u8> = conn
             .query_row(
                 "SELECT value FROM meta WHERE key = 'email_salt'",
@@ -261,19 +277,21 @@ impl Store {
         Ok(owner)
     }
 
-    /// Stores a session of `owner` (design D4): the hash of its token, its CSRF token and the
-    /// second it ends.
+    /// Stores a session of `owner` (design D4): the hash of its token, its CSRF token, the
+    /// second it ends and the provider of its sign-in (change `privacy-reauth-retention`, D2).
     pub(crate) fn create_session(
         &self,
         token_hash: &[u8],
         owner: i64,
         csrf: &str,
         expires: i64,
+        provider: &str,
     ) -> std::io::Result<()> {
         let conn = self.conn.lock().map_err(failed)?;
         conn.execute(
-            "INSERT INTO sessions (token_hash, owner_id, csrf, expires) VALUES (?1, ?2, ?3, ?4)",
-            params![token_hash, owner, csrf, expires],
+            "INSERT INTO sessions (token_hash, owner_id, csrf, expires, provider)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![token_hash, owner, csrf, expires, provider],
         )
         .map_err(failed)?;
         Ok(())
@@ -704,7 +722,7 @@ impl Store {
     pub(crate) fn session(&self, token_hash: &[u8]) -> std::io::Result<Option<Session>> {
         let conn = self.conn.lock().map_err(failed)?;
         conn.query_row(
-            "SELECT s.owner_id, s.csrf, o.email_hash, o.name
+            "SELECT s.owner_id, s.csrf, o.email_hash, o.name, s.provider
              FROM sessions s JOIN owners o ON o.id = s.owner_id
              WHERE s.token_hash = ?1 AND s.expires > ?2",
             params![token_hash, now_millis() / 1000],
@@ -714,6 +732,7 @@ impl Store {
                     csrf: row.get(1)?,
                     email_hash: row.get(2)?,
                     name: row.get(3)?,
+                    provider: row.get(4)?,
                 })
             },
         )

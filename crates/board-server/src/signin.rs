@@ -439,7 +439,7 @@ async fn signed_in(
     let provider = kind.key();
     tokio::task::spawn_blocking(move || {
         let owner = store.owner_signed_in(provider, &subject, &hash, &name)?;
-        store.create_session(&stored_hash, owner, &csrf, expires)
+        store.create_session(&stored_hash, owner, &csrf, expires, provider)
     })
     .await
     .map_err(|_| Outcome::Failed)?
