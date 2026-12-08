@@ -413,3 +413,26 @@ describe('The deployment files hold no personal data and no secret', () => {
 		expect(read('deploy/board-server.toml').match(/client_secret = "</g)).toHaveLength(2)
 	})
 })
+
+describe('The README explains the deployment', () => {
+	it('The README covers setup, upgrade and rollback', () => {
+		const readme = read('README.md')
+		const start = readme.indexOf('\n## Deploying the online server\n')
+		expect(start).toBeGreaterThanOrEqual(0)
+		const rest = readme.slice(start + 1)
+		const next = rest.indexOf('\n## ')
+		const section = next === -1 ? rest : rest.slice(0, next)
+		for (const needed of [
+			'/auth/google/callback',
+			'/auth/microsoft/callback',
+			'deploy/compose.yml',
+			'deploy/Caddyfile',
+			'deploy/board-server.toml',
+			'/data/board-server.toml',
+		]) {
+			expect(section, needed).toContain(needed)
+		}
+		expect(section).toMatch(/^### Upgrade$/m)
+		expect(section).toMatch(/^### Rollback$/m)
+	})
+})
