@@ -333,3 +333,39 @@ describe('The Caddy example proxies the server', () => {
 		])
 	})
 })
+
+/** The fields of `struct Config` in the server's configuration reader. */
+function configFields(): string[] {
+	const source = read('crates/board-server/src/config.rs')
+	const body = source.slice(source.indexOf('pub struct Config {'))
+	return body
+		.slice(0, body.indexOf('\n}'))
+		.split('\n')
+		.map((line) => /^ {4}pub (\w+):/.exec(line)?.[1])
+		.filter((field): field is string => field !== undefined)
+}
+
+describe('The example configuration documents every guard', () => {
+	it('Every field of the configuration is documented', () => {
+		const lines = read('deploy/board-server.toml').split('\n')
+		const fields = configFields()
+		expect(fields.length).toBeGreaterThan(30)
+		const tables: Record<string, string[]> = {
+			owners: ['[[owners]]'],
+			providers: ['[providers.google]', '[providers.microsoft]'],
+		}
+		const documented = (pattern: (line: string) => boolean) => {
+			const index = lines.findIndex(pattern)
+			return index > 0 && (lines[index - 1] ?? '').startsWith('#')
+		}
+		const missing = fields.filter((field) => {
+			const wanted = tables[field]
+			if (wanted)
+				return !wanted.every((table) =>
+					documented((line) => line === table || line === `# ${table}`),
+				)
+			return !documented((line) => line.startsWith(`${field} =`) || line.startsWith(`# ${field} =`))
+		})
+		expect(missing).toEqual([])
+	})
+})
