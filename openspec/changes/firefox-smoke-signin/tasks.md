@@ -1,0 +1,26 @@
+# Tasks
+
+Ports for every Playwright command below: `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 TTUFX_SERVED_PORT=7183` (5173 may belong to the owner). `FF` stands for `TTUFX_CROSS_BROWSER=1 npx playwright test e2e/cross-browser.spec.ts --project=firefox`. Run `npm run build:core` once before the first Playwright run. Each test is committed alone with its `Red:` line (command and failure seen), each implementation alone with its `Green:` line (design D4).
+
+## 1. A refusal of the server reaches the page at its first connection: the owner without a session
+
+- [ ] 1.1 Write the failing test A refusal of the server reaches the page at its first connection › An owner without a session sees the sign-in screen at once in every browser, in `e2e/cross-browser.spec.ts` (twenty fresh contexts, a new board each, `boardPage(server, …)`, wait for `signInWith(page, 'Google')` visible, count the WebSockets of the page whose URL holds `/board/` and expect exactly 1; design D2). Run `FF -g "An owner without a session sees the sign-in screen at once"`; expected failure: `expect(received).toBe(expected)` on the count of connections, `Expected: 1`, `Received: 2` (or more), not a test timeout. Also run it with `--project=chromium` and write down that it passes there (the defect does not show in Chromium).
+- [ ] 1.2 Write the failing server test of the same scenario (design D3) in `crates/board-server/tests/` (a raw TCP client, owner join without a session on a server with a provider and `trust_address_roles` off): after reading the error `sign-in-required` and the Close frame, the server keeps the TCP connection open for `SILENCE` while the client has not answered, and ends it after the client's masked Close. Run `bash scripts/cargo.sh test -p board-server --test <file> <test name>`; expected failure: the assertion that the connection is still open (the read returns 0 bytes at once).
+- [ ] 1.3 Implement it: one function in `crates/board-server/src/lib.rs` that sends the error, sends `Close(None)` and reads until the client's Close, an error or the end of the stream, at most `CLOSE_WAIT` = 2 s (design D1); `refuse` uses it. Verify 1.2 passes, then `FF -g "An owner without a session sees the sign-in screen at once" --repeat-each 5` (5 passed) and the same with `--project=chromium` and `--project=webkit`.
+
+## 2. A refusal of the server reaches the page at its first connection: a link that does not work
+
+- [ ] 2.1 Write the failing test A refusal of the server reaches the page at its first connection › A link that does not work is explained at once in every browser, in `e2e/cross-browser.spec.ts` (twenty fresh contexts, `linkAddress(server, board, 'guest', <unknown token>)`, `joinAs(page, 'Bob')`, wait for the link screen text of spec `sharing`, count the `/board/` WebSockets of the page and expect exactly 1). Run `FF -g "A link that does not work is explained at once"`; expected failure: `Expected: 1`, `Received: 2` (or more) on the count. If it passes on the code of task 1.3 because `participate` was already covered, write that down and still keep the test.
+- [ ] 2.2 Write the failing server test of the same scenario (design D3): the same raw-client check for a join by a link with an unknown token (`link-invalid`, the `Err` branch of `participate`). Run it with `bash scripts/cargo.sh test -p board-server --test <file> <test name>`; expected failure: the connection is ended at once.
+- [ ] 2.3 Implement it: the `Err(code)` branch of `participate` uses the closing function of 1.3. Verify 2.1 (`FF … --repeat-each 5`, and Chromium, WebKit) and 2.2 pass.
+
+## 3. Refactor and the smoke
+
+- [ ] 3.1 Refactor if needed (one closing function, no duplicated send of error and Close in `lib.rs`), with `npm run lint:rust` and `bash scripts/cargo.sh test -p board-server` green.
+- [ ] 3.2 Verify the smoke is reliable: `npm run test:smoke` 5 times in a row from a cold start of the servers (42 + 6 new tests passed each time, ports above), and once with `--workers=12`; write down every result and, for any failure, read its trace before anything else (design Risks). No timeout, retry, skip or fixme is added.
+- [ ] 3.3 Run the online suites that touch refusals in Chromium: `npx playwright test e2e/owner-auth.spec.ts e2e/guest-links.spec.ts e2e/cross-browser.spec.ts --project=chromium`, all passed.
+
+## 4. Decision record and gate
+
+- [ ] 4.1 Write `docs/decisions/0129-firefox-smoke-signin.md` (the cause, the measures of design Context, D1 to D3, the non-goal of the server-ended joined participants as a possible follow-up) and its row in `docs/decisions/README.md`; commit as `docs(decisions): …`.
+- [ ] 4.2 Run the gate: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npm run test:e2e`, `npm run build`, `npm run test:smoke` (all green).
