@@ -2404,7 +2404,6 @@ export class BoardGateway {
 		this.send({ type: 'arrange', command, t: performance.now() })
 	}
 
-	/** What Enter does: opens the name of the selected avatar. */
 	/** Takes back the last gesture, as Cmd/Ctrl+Z does (change `mobile-touch`, design D4, D8). */
 	undo(): void {
 		this.send({ type: 'undo', t: performance.now() })
@@ -2415,6 +2414,7 @@ export class BoardGateway {
 		this.send({ type: 'redo', t: performance.now() })
 	}
 
+	/** What Enter does: opens the name of the selected avatar. */
 	editSelection(): void {
 		this.send({ type: 'editSelection', t: performance.now() })
 	}
