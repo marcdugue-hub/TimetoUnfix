@@ -269,3 +269,24 @@ test.describe('Versions are named in both languages', () => {
 		})
 	}
 })
+
+test.describe('The documents page creates a version by hand', () => {
+	test('Create a version from the dialog lists it marked by hand', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(7))
+		const board = await newBoardTitled(page, 'Plan')
+		await placePostIt(page, board, 300, 1)
+		await row(page, 'My boards', 'Plan').getByRole('button', { name: 'Versions' }).click()
+		const dialog = versionsDialog(page)
+		const items = dialog.getByRole('listitem')
+		await expect(items).toHaveCount(1)
+		await dialog.getByRole('button', { name: 'Create a version' }).click()
+		await expect(dialog).toContainText('Version created.')
+		await expect(items).toHaveCount(2)
+		await expect(items.first()).toContainText('Created by hand')
+		await expect(items.first()).toContainText(today())
+		await expect(items.first()).toContainText(/\d{1,2}:\d{2}/)
+		await expect(items.first().getByRole('button', { name: 'Restore' })).toBeVisible()
+		await expect(items.nth(1)).not.toContainText('Created by hand')
+		await page.context().close()
+	})
+})
