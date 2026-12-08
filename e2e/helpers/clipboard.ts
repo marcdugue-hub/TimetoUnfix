@@ -80,9 +80,15 @@ export async function pasteText(page: Page, text: string): Promise<void> {
 	await page.evaluate((t) => {
 		const data = new DataTransfer()
 		data.setData('text/plain', t)
-		document.dispatchEvent(
-			new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
-		)
+		const event = new ClipboardEvent('paste', {
+			clipboardData: data,
+			bubbles: true,
+			cancelable: true,
+		})
+		// Firefox gives a constructed paste event an empty `clipboardData` whatever the init says
+		// (change `cross-browser-smoke`): the event carries the data the test chose in every browser.
+		Object.defineProperty(event, 'clipboardData', { value: data })
+		document.dispatchEvent(event)
 	}, text)
 }
 
