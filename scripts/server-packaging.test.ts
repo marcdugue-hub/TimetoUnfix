@@ -51,3 +51,88 @@ describe('The server image is published only by hand or by a server tag', () => 
 		expect(workflow).not.toMatch(/pull_request|branches:|schedule:|workflow_run/)
 	})
 })
+
+/** The steps of the jobs of a workflow, each as its text, in order. */
+function steps(workflow: string): string[] {
+	const result: string[] = []
+	for (const line of block(workflow, 'jobs').split('\n')) {
+		if (/^ {6}- /.test(line)) result.push(line)
+		else if (result.length > 0 && (line.startsWith('        ') || line.trim() === ''))
+			result[result.length - 1] += `\n${line}`
+	}
+	return result
+}
+
+/** The scripts of the `run:` keys of a workflow, inline or as a block. */
+function runScripts(workflow: string): string[] {
+	const lines = workflow.split('\n')
+	const scripts: string[] = []
+	lines.forEach((line, i) => {
+		const match = /^(\s*)(?:- )?run:(.*)$/.exec(line)
+		if (!match) return
+		const indent = (match[1] ?? '').length
+		const body = [match[2] ?? '']
+		for (const next of lines.slice(i + 1)) {
+			if (next.trim() !== '' && next.length - next.trimStart().length <= indent + 2) break
+			body.push(next)
+		}
+		scripts.push(body.join('\n'))
+	})
+	return scripts
+}
+
+const VERSION_PATTERN = '^[0-9]+\\.[0-9]+\\.[0-9]+$'
+
+describe('The server image is published only by hand or by a server tag', () => {
+	it('The image is built for linux/amd64 from the existing image definition', () => {
+		const all = steps(read(WORKFLOW))
+		const build = all.findIndex((step) => /run: npm run build$/m.test(step))
+		const push = all.findIndex((step) => step.includes('uses: docker/build-push-action@v'))
+		expect(build).toBeGreaterThanOrEqual(0)
+		expect(push).toBeGreaterThan(build)
+		const pushStep = all[push] ?? ''
+		expect(pushStep).toMatch(/^ +file: crates\/board-server\/Dockerfile$/m)
+		expect(pushStep).toMatch(/^ +context: \.$/m)
+		expect(pushStep).toMatch(/^ +platforms: linux\/amd64$/m)
+		expect(pushStep).toMatch(/^ +push: true$/m)
+		expect(pushStep).toMatch(/^ +tags: ghcr\.io\//m)
+		const login = all.find((step) => step.includes('uses: docker/login-action@v')) ?? ''
+		expect(login).toMatch(/^ +registry: ghcr\.io$/m)
+	})
+
+	it('The image carries its exact version only', () => {
+		const workflow = read(WORKFLOW)
+		const all = steps(workflow)
+		const version = all.find((step) => step.includes(VERSION_PATTERN)) ?? ''
+		expect(version).toMatch(/REF_NAME#server-v/)
+		expect(version).toMatch(/VERSION_INPUT/)
+		const push = all.findIndex((step) => step.includes('uses: docker/build-push-action@v'))
+		const tags = (all[push] ?? '').split('\n').filter((line) => /^ +tags:/.test(line))
+		expect(tags).toEqual([
+			// biome-ignore lint/suspicious/noTemplateCurlyInString: a GitHub Actions expression
+			'          tags: ghcr.io/${{ steps.version.outputs.owner }}/ttufx-board-server:${{ steps.version.outputs.version }}',
+		])
+		expect(workflow).not.toMatch(/latest|docker\/metadata-action/)
+		const exists = all.findIndex((step) => step.includes('docker buildx imagetools inspect'))
+		expect(exists).toBeGreaterThanOrEqual(0)
+		expect(exists).toBeLessThan(push)
+		expect(all[exists]).toMatch(/exit 1/)
+	})
+
+	it('The workflow holds the least permissions and no injectable expression', () => {
+		const workflow = read(WORKFLOW)
+		const permissions = block(workflow, 'permissions')
+		expect(
+			permissions
+				.split('\n')
+				.map((line) => line.trim())
+				.filter(Boolean),
+		).toEqual(['contents: read', 'packages: write'])
+		expect(workflow.match(/^ +permissions:/gm)).toBeNull()
+		const checkout = steps(workflow).find((step) => step.includes('uses: actions/checkout@v')) ?? ''
+		expect(checkout).toMatch(/^ +persist-credentials: false$/m)
+		for (const script of runScripts(workflow)) {
+			expect(script).not.toMatch(/\$\{\{[^}]*(inputs\.|github\.ref_name|github\.repository_owner)/)
+		}
+	})
+})
