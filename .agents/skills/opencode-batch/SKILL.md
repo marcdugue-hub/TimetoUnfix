@@ -57,7 +57,7 @@ folder; they read `scripts/env.sh` (paths and defaults, overridable by environme
 
 The state lives in GitHub, git and `$STATE` (`~/.cache/ttufx-batch`), never in a conversation. In a new session:
 
-1. `scripts/preflight.sh` (must end without FAIL), then `scripts/status.sh` (epic, issues, PRs, worktree, last lines of the report).
+1. `scripts/preflight.sh` (must end without FAIL), `scripts/clean-worktree.sh` (disk, below), then `scripts/status.sh` (epic, issues, PRs, worktree, last lines of the report).
 2. Read the "State of the batches" section below (the last `Update` paragraph says what is merged and what is next) and the owner's report (`$REPORT`).
 3. The worktree `$WORKTREE` must be on `change/<next>` with a clean `git status` (an untracked `openspec/changes/<next>/` left by a stopped agent is scratch: delete it and start the step again).
 4. Per change: `scripts/step-prompt.sh <name> <step> <n>` writes the prompt; start one `Agent` (`general-purpose`, `model: "sonnet"`, `run_in_background: true`, prompt = "Read <prompt file> and do exactly what it says. Work only in <worktree>."); wait for its notification; read its report; `scripts/review-gate.sh <name>` after apply; log with `log-report.sh`, `tick.sh`; `scripts/red-check.sh` on sampled test commits; later `scripts/gate.sh` then PR then `finish.sh`.
@@ -70,7 +70,13 @@ The state lives in GitHub, git and `$STATE` (`~/.cache/ttufx-batch`), never in a
 2. `scripts/preflight.sh` : must end without FAIL. Typical fixes: `orca open --json`; the worktree
    (below); `npm ci` and `npm run build:core` in the worktree (`export PATH="$(brew --prefix rustup)/bin:$PATH"`);
    `find <main checkout> -flags +dataless -type f -print0 | xargs -0 -n 50 -P 4 brctl download`.
-3. `scripts/status.sh`, then decide where to resume (table below).
+3. **Disk** (decision of the owner, 2026-12-08): never let the worktree eat the disk. At the start of every session, before
+   any agent runs, `scripts/clean-worktree.sh` (deletes `target/*/incremental`, regenerable; it refuses while a build or a
+   test runs in the worktree). If `preflight.sh` still warns (under 30 GB free or `target/` over 40 GB), run
+   `scripts/clean-worktree.sh --full` (`cargo clean`; the next build takes about 10 minutes) and say so in the report. In a
+   long run, check `df -h /` between two changes and clean again when it is low, never during a step. Under 10 GB free
+   the server tests answer 507 `disk-low`: that is the disk, not the change.
+4. `scripts/status.sh`, then decide where to resume (table below).
 
 ### Setup of the worktree (only if missing)
 
@@ -492,6 +498,17 @@ All of the above is `scripts/gate.sh [--desktop] [--pkg] "<spec files>"` (run it
     proposal, apply in a server part then a page part, review with security read, a fix run when it finds defects,
     archive, gate and merge in one agent. Playwright also needs
     `TTUFX_SERVED_PORT=7183` (start-served.sh reuses 7172 otherwise).
+  - **Run of 2026-12-07 23:05 to 08:00 on 2026-12-08** (owner; watchdog cron at :07, :27, :47, stop job at 08:02).
+    `slide-page-masking` #280 merged (PR #289, c4c4e95f; decision 0122, next free 0123; propose + review-and-fix, apply in
+    a server part and a page part, Red 13/13 + 5 guards, security read found no leak and one panic of `diff` on duplicate
+    ids, fixed test-first; gate 202 e2e with 4 live-sync connection-timeout flakes passing 3/3 alone). 22 of 27 merged.
+    `manual-version` #287 merged (PR #290, 8b9df98f; decision 0123, next free 0124; apply in two parts, Red 10/10 + 8
+    guards, review OK; gate 233 e2e, 0 failed). 23 of 27 merged.     `privacy-reauth-retention` #288: proposed, applied (server then page), reviewed (Red 14/14, no defect), archived
+    (bbb86496) and local gate green (233 e2e) on `change/privacy-reauth-retention`, NOT pushed: the owner must first
+    confirm D11 (Google without auth_time: freshness counted from the server-side start of the re-authentication). Then
+    push, PR, `finish.sh` (decision 0124, next free 0125), and mobile-touch #243, cross-browser-smoke #244,
+    server-packaging #245. Lesson: the worktree's `target/` reached 77 GB; under 10 GB free the server tests answer 507
+    disk-low: delete `target/debug/incremental` (regenerable) when `df` is low.
 
 To run another batch, create an epic and one issue per change (body = brief, ending with the
 `## Progress` checklist), set `EPIC`, `MILESTONE`, `WORKTREE` and `REPORT` in `scripts/env.sh`, then follow

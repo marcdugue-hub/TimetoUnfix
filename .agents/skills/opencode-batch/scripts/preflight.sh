@@ -14,4 +14,7 @@ n=$(find "$REPO_ROOT" -path "$REPO_ROOT/node_modules" -prune -o -flags +dataless
 [ "$n" = 0 ] && ok "no iCloud-evicted file in the main checkout" || bad "$n iCloud-evicted files in the main checkout (find ... -flags +dataless | xargs brctl download)"
 gh auth status >/dev/null 2>&1 && ok "gh is authenticated" || bad "gh is not authenticated"
 if lsof -i :5173 -sTCP:LISTEN >/dev/null 2>&1; then echo "WARN a process listens on :5173 (a dev server of the owner?). Playwright reuses it and would test the wrong checkout: do not kill it, run the tests on another port."; fi
+free_gb=$(df -g / | awk 'NR==2 {print $4}')
+target_gb=$(du -sg "$WORKTREE/target" 2>/dev/null | cut -f1)
+if [ "${free_gb:-0}" -lt 30 ] || [ "${target_gb:-0}" -gt 40 ]; then echo "WARN disk: ${free_gb} GB free, worktree target ${target_gb:-0} GB: run scripts/clean-worktree.sh (--full if still under 30 GB free); the server refuses writes under 10 GB free (507 disk-low)"; else ok "disk: ${free_gb} GB free, worktree target ${target_gb:-0} GB"; fi
 exit $fail
