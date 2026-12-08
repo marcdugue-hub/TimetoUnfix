@@ -543,3 +543,40 @@ test.describe('The mouse and pen gestures stay the same on every device', () => 
 		await page.context().close()
 	})
 })
+
+test.describe('The touch input is named in both languages', () => {
+	const buttonsOf = (page: Page, toolbar: string) =>
+		page
+			.getByRole('toolbar', { name: toolbar })
+			.getByRole('button')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
+
+	test('The touch toolbar is written in English', async ({ browser }) => {
+		const page = await tabletPage(browser, { locale: 'en-US' })
+		await expect(page.getByRole('toolbar', { name: 'Touch tools' })).toBeVisible()
+		expect(await buttonsOf(page, 'Touch tools')).toEqual(['Post-it', 'Edit text', 'Undo', 'Redo'])
+		await page.context().close()
+	})
+
+	// The window speaks the language its document records, English by default whatever the locale
+	// (spec `i18n`): the French pages hold a French document, as a French user's board does.
+	test('The touch toolbar is written in French', async ({ browser }) => {
+		const page = await tabletPage(browser, { locale: 'fr-FR' })
+		await seed(page, { shapes: [], language: 'fr' })
+		await expect(page.getByRole('toolbar', { name: 'Outils tactiles' })).toBeVisible()
+		expect(await buttonsOf(page, 'Outils tactiles')).toEqual([
+			'Post-it',
+			'Modifier le texte',
+			'Annuler',
+			'Rétablir',
+		])
+		await page.context().close()
+	})
+
+	test('The phone notice is written in French', async ({ browser }) => {
+		const page = await phonePage(browser, { locale: 'fr-FR' })
+		await seed(page, { shapes: [], language: 'fr' })
+		await expect(page.getByText('Lecture seule sur un téléphone')).toBeVisible()
+		await page.context().close()
+	})
+})
