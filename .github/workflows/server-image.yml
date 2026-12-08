@@ -74,14 +74,26 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # Fails closed (decision 0128): the push goes on only when the registry answers "not found"
+      # (buildx prints `ERROR: <image>: not found` for a missing tag); a network error, a refused
+      # login or a rate limit stops the workflow, since it cannot tell whether the version exists.
       - name: Refuse a version that already exists
         env:
           IMAGE: ghcr.io/${{ steps.version.outputs.owner }}/ttufx-board-server:${{ steps.version.outputs.version }}
         run: |
-          if docker buildx imagetools inspect "$IMAGE" > /dev/null 2>&1; then
+          status=0
+          output="$(docker buildx imagetools inspect "$IMAGE" 2>&1)" || status=$?
+          if [ "$status" -eq 0 ]; then
             echo "::error::$IMAGE already exists: publish a new patch version instead"
             exit 1
           fi
+          if printf '%s' "$output" | grep -Eqi 'not found|manifest unknown'; then
+            echo "$IMAGE does not exist yet: it can be pushed"
+            exit 0
+          fi
+          echo "::error::could not check whether $IMAGE exists, nothing is pushed:"
+          printf '%s\n' "$output"
+          exit 1
 
       - uses: docker/build-push-action@v7
         with:
