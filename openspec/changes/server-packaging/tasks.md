@@ -9,12 +9,12 @@ Test levels and commands (nothing needs Docker, GHCR or a server):
 
 ## 1. Shells (first, so that every Red fails on an assertion)
 
-- [ ] 1.1 Stub: `deploy/compose.yml` (`services: {}`), `deploy/Caddyfile` (a comment line only), `deploy/board-server.toml` (a comment line only), `.github/workflows/server-image.yml` (`on: workflow_dispatch` only, one job with a single `echo` step), and `scripts/ship-server-image.ts` exporting `shipCommands()` returning `[]` and `checkArguments()` returning no error, its main part doing nothing. Own commit with a `Stub:` line. Run `npm run lint`, `npm run typecheck` and `npm run test:unit`: green.
+- [x] 1.1 Stub: `deploy/compose.yml` (`services: {}`), `deploy/Caddyfile` (a comment line only), `deploy/board-server.toml` (a comment line only), `.github/workflows/server-image.yml` (`on: workflow_dispatch` only, one job with a single `echo` step), and `scripts/ship-server-image.ts` exporting `shipCommands()` returning `[]` and `checkArguments()` returning no error, its main part doing nothing. Own commit with a `Stub:` line. Run `npm run lint`, `npm run typecheck` and `npm run test:unit`: green.
 
 ## 2. The workflow
 
-- [ ] 2.1 Write the failing test `The server image is published only by hand or by a server tag › The workflow starts only by hand or on a server tag` in `scripts/server-packaging.test.ts`. Run the Vitest file; expected failure: no `server-v*` tag trigger and no required `version` input in the stub.
-- [ ] 2.2 Implement the triggers of `server-image.yml` (design D2).
+- [x] 2.1 Write the failing test `The server image is published only by hand or by a server tag › The workflow starts only by hand or on a server tag` in `scripts/server-packaging.test.ts`. Run the Vitest file; expected failure: no `server-v*` tag trigger and no required `version` input in the stub.
+- [x] 2.2 Implement the triggers of `server-image.yml` (design D2).
 - [ ] 2.3 Write the failing tests `… › The image is built for linux/amd64 from the existing image definition`, `… › The image carries its exact version only` and `… › The workflow holds the least permissions and no injectable expression`. Run the Vitest file; expected failures: no `platforms: linux/amd64` and no `crates/board-server/Dockerfile` in the stub job; no version check nor existing-tag step; no `permissions` block in the stub (the stub of 1.1 has none).
 - [ ] 2.4 Implement the job (design D2): checkout (`persist-credentials: false`), Node, `npm ci`, `./.github/actions/setup-rust`, `npm run build`, the version step with its `^[0-9]+\.[0-9]+\.[0-9]+$` check (inputs through `env:` only), the lowercase owner, buildx, the GHCR login, the step that fails when the version already exists, the build and push with the one exact tag.
 

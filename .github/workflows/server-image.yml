@@ -1,7 +1,17 @@
 # The image of the online server (change server-packaging): not written yet.
 name: Server image
 
-on: workflow_dispatch
+# Only by hand or on a pushed server tag (design D2): never on a pull request, a branch or a schedule.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The exact version of the image, <major>.<minor>.<patch> (no v prefix)"
+        required: true
+        type: string
+  push:
+    tags:
+      - "server-v*"
 
 jobs:
   image:
