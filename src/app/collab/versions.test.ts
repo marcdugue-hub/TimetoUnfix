@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { readVersions, restoreVersion } from './versions'
+import { createVersion, readVersions, restoreVersion } from './versions'
 
 /** A fake `fetch` answering `status` with the JSON `body` (no body for 204). */
 function fakeFetch(status: number, body?: unknown) {
@@ -32,6 +32,12 @@ describe('The versions of a board on the page (change document-versions, design 
 		expect(init?.method ?? 'GET').toBe('GET')
 	})
 
+	it('reads a version made by hand', async () => {
+		const versions = [{ id: 9, time: 3000, kind: 'manual' }, ...VERSIONS]
+		const fetcher = fakeFetch(200, { versions })
+		expect(await readVersions(fetcher, 'csrf-1', 'a')).toEqual({ versions })
+	})
+
 	it('gives the code of a refused list', async () => {
 		const fetcher = fakeFetch(429, { code: 'rate-limited' })
 		expect(await readVersions(fetcher, 'csrf-1', 'a')).toEqual({ refused: 'rate-limited' })
@@ -59,6 +65,24 @@ describe('The versions of a board on the page (change document-versions, design 
 	])('gives the code of a restore answered %i', async (status, code) => {
 		const fetcher = fakeFetch(status, { code })
 		expect(await restoreVersion(fetcher, 'csrf-1', 'a', 7)).toBe(code)
+	})
+
+	it('creates a version with a POST', async () => {
+		const fetcher = fakeFetch(201, { id: 9, time: 3000, kind: 'manual' })
+		await expect(createVersion(fetcher, 'csrf-1', 'my board')).resolves.toBeNull()
+		const { address, init } = onlyCall(fetcher)
+		expect(address).toBe('/board/my%20board/versions')
+		expect(init?.method).toBe('POST')
+	})
+
+	it.each([
+		[429, 'rate-limited'],
+		[507, 'disk-low'],
+		[400, 'in-trash'],
+		[403, 'forbidden'],
+	])('gives the code of a creation answered %i', async (status, code) => {
+		const fetcher = fakeFetch(status, { code })
+		await expect(createVersion(fetcher, 'csrf-1', 'a')).resolves.toBe(code)
 	})
 
 	it('gives unavailable when the server cannot be reached', async () => {

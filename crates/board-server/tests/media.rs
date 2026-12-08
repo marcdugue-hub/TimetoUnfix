@@ -624,3 +624,54 @@ async fn unused_images_are_collected_the_image_of_an_expired_version_is_collecte
     assert_eq!(versions, 0, "the version is removed");
     assert_eq!(media_status(addr, &id).await, 404);
 }
+
+/// An owner creates a version by hand › A version made by hand keeps the images it names
+#[tokio::test]
+async fn an_owner_creates_a_version_by_hand_a_version_made_by_hand_keeps_the_images_it_names() {
+    use common::auth::*;
+    let fake = board_oidc_fake::start().await.expect("the fake provider");
+    let text = signed_in_text(
+        &fake,
+        &["a@example.test"],
+        "media_gc_seconds = 1\nmedia_grace_seconds = 1\nsnapshot_seconds = 1",
+    );
+    let config = board_server::Config::parse(&text).expect("a configuration");
+    let addr = start(config.clone()).await;
+    let a = common::links::Owner::sign_in(addr, &fake, &config, "a@example.test").await;
+    let (mut socket, welcome) = a.join("a").await;
+    let answer = upload(addr, "a", Some(&key_of(&welcome)), &png(&[8, 8, 8])).await;
+    assert_eq!(answer.status, 201);
+    let id = answer.json()["id"].as_str().expect("an id").to_owned();
+    apply(
+        &mut socket,
+        vec![put_on(&first_page(), image("i1", 0.0, &id))],
+    )
+    .await;
+    tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+    let headers = a.headers_with(true, &a.origin);
+    let headers: Vec<(&str, &str)> = headers
+        .iter()
+        .map(|(n, v)| (n.as_str(), v.as_str()))
+        .collect();
+    let created = http(addr, "POST", "/board/a/versions", &headers, b"").await;
+    assert_eq!(created.status, 201);
+    apply(
+        &mut socket,
+        vec![board_model::PatchOp::Delete {
+            page: first_page(),
+            id: board_model::ShapeId::new("i1"),
+        }],
+    )
+    .await;
+    tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+    tokio::time::sleep(std::time::Duration::from_millis(3000)).await;
+    assert_eq!(
+        count(
+            &config,
+            "SELECT COUNT(*) FROM versions WHERE kind <> 'manual'"
+        ),
+        0,
+        "only the version made by hand names the PNG"
+    );
+    assert_eq!(media_status(addr, &id).await, 200);
+}

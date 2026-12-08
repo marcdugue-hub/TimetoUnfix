@@ -63,6 +63,80 @@ pub(crate) async fn list(
     answer(StatusCode::OK, json!({ "versions": listed }))
 }
 
+/// `POST /board/{name}/versions` (change `manual-version`, design D2): keeps the board's current
+/// state as a version made by hand.
+pub(crate) async fn create(
+    State(hub): State<Arc<Hub>>,
+    Path(name): Path<String>,
+    headers: HeaderMap,
+) -> Response {
+    let Some(owner) = owner_request(&hub, &headers, &name, true).await else {
+        return forbidden();
+    };
+    if !counted(&hub, owner) {
+        return rate_limited();
+    }
+    if let Some(refused) = refused_in_trash(&hub, &name).await {
+        return refused;
+    }
+    if !crate::media::room_for(&hub.config, 0) {
+        return disk_low();
+    }
+    // Under the lock of the rooms, so that a version never races a room loaded or dropped.
+    let boards = hub.boards.lock().await;
+    let store = Arc::clone(&hub.store);
+    let key = name.clone();
+    let kept = if let Some(shared) = boards.get(&name).map(Arc::clone) {
+        // An open board: the room's document, changes not yet written included; no patch.
+        let room = shared.lock().await;
+        let (doc, seq) = (room.doc.clone(), room.seq);
+        let kept = tokio::task::spawn_blocking(move || -> std::io::Result<(i64, i64)> {
+            let id = store.add_version(&key, "manual", &doc, seq)?;
+            Ok((id, time_of(&store, &key, id)?))
+        })
+        .await;
+        drop(room);
+        kept
+    } else {
+        tokio::task::spawn_blocking(move || -> std::io::Result<(i64, i64)> {
+            let stored = store.load(&key)?.unwrap_or_else(|| crate::store::Stored {
+                seq: 0,
+                seeds: Vec::new(),
+                doc: board_model::patch::fold(board_model::Document::default()),
+            });
+            let id = store.add_version(&key, "manual", &stored.doc, stored.seq)?;
+            Ok((id, time_of(&store, &key, id)?))
+        })
+        .await
+    };
+    drop(boards);
+    let Ok(Ok((id, time))) = kept else {
+        return unavailable();
+    };
+    crate::log::info("version-created", json!({ "board": name, "version": id }));
+    answer(
+        StatusCode::CREATED,
+        json!({ "id": id, "time": time, "kind": "manual" }),
+    )
+}
+
+/// The time of version `id` of `document`, as the list gives it.
+fn time_of(store: &crate::store::Store, document: &str, id: i64) -> std::io::Result<i64> {
+    store
+        .versions(document)?
+        .into_iter()
+        .find(|(version, _, _)| *version == id)
+        .map(|(_, time, _)| time)
+        .ok_or_else(|| std::io::Error::other("the version just stored"))
+}
+
+fn disk_low() -> Response {
+    answer(
+        StatusCode::INSUFFICIENT_STORAGE,
+        json!({ "code": "disk-low" }),
+    )
+}
+
 fn no_version() -> Response {
     answer(StatusCode::NOT_FOUND, json!({ "code": "no-version" }))
 }
@@ -94,10 +168,7 @@ pub(crate) async fn restore(
     };
     // A restore writes two documents: refused below the minimum free disk (design D5).
     if !crate::media::room_for(&hub.config, 0) {
-        return answer(
-            StatusCode::INSUFFICIENT_STORAGE,
-            json!({ "code": "disk-low" }),
-        );
+        return disk_low();
     }
     // The version is checked like an imported document, before any write.
     let whole = board_model::Patch {
@@ -143,7 +214,7 @@ pub(crate) async fn restore(
         store.add_version(&key, "before-restore", &before, seq)
     })
     .await;
-    if !matches!(kept, Ok(Ok(()))) {
+    if !matches!(kept, Ok(Ok(_))) {
         return unavailable();
     }
     let target = restored(&room.doc, version);

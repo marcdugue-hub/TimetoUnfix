@@ -682,3 +682,218 @@ async fn versions_are_kept_for_the_retention_delay_and_within_a_count_a_duplicat
     assert!(rows(&config, &name).is_empty());
     assert_eq!(rows(&config, "a").len(), 1);
 }
+
+/// `POST /board/<board>/versions` with `headers` (change `manual-version`, design D2).
+async fn create_with(owner: &Owner, board: &str, headers: &[(String, String)]) -> Answer {
+    call(owner, "POST", &format!("/board/{board}/versions"), headers).await
+}
+
+/// `POST /board/<board>/versions` by `owner` with its session, its token and the server's origin.
+async fn create(owner: &Owner, board: &str) -> Answer {
+    create_with(owner, board, &owner.headers_with(true, &owner.origin)).await
+}
+
+/// An owner creates a version by hand › Creating a version outside the owners is refused
+#[tokio::test]
+async fn an_owner_creates_a_version_by_hand_creating_a_version_outside_the_owners_is_refused() {
+    let (fake, config, a) = signed_in_with(&[A, C], "").await;
+    let c = Owner::sign_in(a.addr, &fake, &config, C).await;
+    let (_socket, _) = a.join("a").await;
+    let guest = a.token("a", "guest", &["page-0"]).await;
+    let reader = a.token("a", "reader", &["page-0"]).await;
+    let (socket_t, _) = a.join("t").await;
+    drop(socket_t);
+    assert_eq!(by(&a, "DELETE", "/board/t").await.status, 204);
+    let path = "/board/a/versions";
+    let without_origin: Vec<(String, String)> = a
+        .headers_with(true, &a.origin)
+        .into_iter()
+        .filter(|(name, _)| name != "Origin")
+        .collect();
+    let refused = [
+        http(a.addr, "POST", path, &[], b"").await,
+        http(a.addr, "POST", &format!("{path}?link={guest}"), &[], b"").await,
+        http(a.addr, "POST", &format!("{path}?link={reader}"), &[], b"").await,
+        create_with(&a, "a", &a.headers_with(false, &a.origin)).await,
+        create_with(&a, "a", &without_origin).await,
+        create_with(&a, "a", &a.headers_with(true, EVIL)).await,
+        create(&c, "a").await,
+    ];
+    for answer in &refused {
+        assert_refused(answer, 403, "forbidden");
+    }
+    assert_refused(&create(&a, "t").await, 400, "in-trash");
+    let of_a = rows(&config, "a");
+    assert!(of_a.is_empty(), "{of_a:?}");
+    let of_t = rows(&config, "t");
+    assert!(of_t.is_empty(), "{of_t:?}");
+}
+
+/// An owner creates a version by hand › Creating a version below the minimum free disk is refused
+#[tokio::test]
+async fn an_owner_creates_a_version_by_hand_creating_a_version_below_the_minimum_free_disk_is_refused()
+ {
+    let (_fake, config, a) = signed_in_with(&[A], "min_free_disk_gb = 1000000000").await;
+    let (_socket, _) = a.join("a").await;
+    assert_refused(&create(&a, "a").await, 507, "disk-low");
+    let versions = rows(&config, "a");
+    assert!(versions.is_empty(), "{versions:?}");
+}
+
+/// An owner creates a version by hand › An owner keeps the current state as a version
+#[tokio::test]
+async fn an_owner_creates_a_version_by_hand_an_owner_keeps_the_current_state_as_a_version() {
+    let (_fake, config, a) =
+        signed_in_with(&[A], "snapshot_seconds = 1\nidle_unload_seconds = 1").await;
+    let (mut socket, _) = a.join("a").await;
+    apply(&mut socket, vec![put("A", 0.0)]).await;
+    drop(socket);
+    wait_ms(2500).await;
+    assert_eq!(stored_documents(&config.data_dir, "a"), 1, "a is stored");
+    let answer = create(&a, "a").await;
+    assert_eq!(
+        answer.status,
+        201,
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
+    assert_eq!(answer.header("cache-control"), Some("no-store"));
+    let body = answer.json();
+    assert_eq!(body["kind"], "manual", "{body}");
+    assert!(body["id"].is_i64() && body["time"].is_i64(), "{body}");
+    let stored = rows(&config, "a");
+    assert_eq!(stored.len(), 1, "{stored:?}");
+    assert_eq!(stored[0].kind, "manual");
+    assert_eq!(body["id"], stored[0].id);
+    assert_eq!(body["time"], stored[0].time);
+    assert_eq!(shape_ids(&stored[0].doc()), ids(&["A"]));
+    let listed = versions(&a, "a").await.json()["versions"].clone();
+    assert_eq!(listed[0]["kind"], "manual", "{listed}");
+    assert_eq!(listed[0]["id"], stored[0].id, "{listed}");
+    assert_eq!(current_of(&a, "a").await, ids(&["A"]));
+}
+
+/// An owner creates a version by hand › A co-owner keeps the unwritten state of an open board
+#[tokio::test]
+async fn an_owner_creates_a_version_by_hand_a_co_owner_keeps_the_unwritten_state_of_an_open_board()
+{
+    let (fake, config, a) = signed_in_with(&[A, B], "snapshot_seconds = 3600").await;
+    let b = Owner::sign_in(a.addr, &fake, &config, B).await;
+    let (mut socket, _) = a.join("a").await;
+    apply(&mut socket, vec![put("A", 0.0)]).await;
+    assert_eq!(a.add_owner("a", B).await.status, 200);
+    frames_of_any(&mut socket).await;
+    let answer = create(&b, "a").await;
+    assert_eq!(
+        answer.status,
+        201,
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
+    let manual: Vec<Row> = rows(&config, "a")
+        .into_iter()
+        .filter(|v| v.kind == "manual")
+        .collect();
+    assert_eq!(manual.len(), 1, "{manual:?}");
+    assert_eq!(shape_ids(&manual[0].doc()), ids(&["A"]));
+    let patches = frames_of(&mut socket, "patch").await;
+    assert!(patches.is_empty(), "A receives no patch: {patches:?}");
+}
+
+/// The version routes are rate-limited per owner › Creating a version beyond the rate is refused
+#[tokio::test]
+async fn the_version_routes_are_rate_limited_per_owner_creating_a_version_beyond_the_rate_is_refused()
+ {
+    let (_fake, config, a) = signed_in_with(&[A], "max_version_requests_per_minute = 3").await;
+    let (_socket, _) = a.join("a").await;
+    for _ in 0..3 {
+        assert_eq!(versions(&a, "a").await.status, 200);
+    }
+    assert_refused(&create(&a, "a").await, 429, "rate-limited");
+    let stored = rows(&config, "a");
+    assert!(stored.is_empty(), "{stored:?}");
+}
+
+/// Versions are kept for the retention delay and within a count › Versions made by hand follow the cap
+#[tokio::test]
+async fn versions_are_kept_for_the_retention_delay_and_within_a_count_versions_made_by_hand_follow_the_cap()
+ {
+    let (_fake, config, a) =
+        signed_in_with(&[A], &format!("{QUICK}\nmax_versions_per_document = 2")).await;
+    let _socket = with_version(&a, "a", &["A"], &["B"]).await;
+    let daily = rows(&config, "a");
+    assert_eq!(daily.len(), 1, "{daily:?}");
+    assert_eq!(restore(&a, "a", daily[0].id).await.status, 200);
+    let first = create(&a, "a").await;
+    assert_eq!(first.status, 201);
+    let kinds: Vec<String> = rows(&config, "a").into_iter().map(|v| v.kind).collect();
+    assert_eq!(
+        kinds,
+        ["daily", "manual"],
+        "the before-restore version goes first"
+    );
+    let second = create(&a, "a").await;
+    assert_eq!(second.status, 201);
+    let kept = rows(&config, "a");
+    assert_eq!(kept.len(), 2, "{kept:?}");
+    assert!(kept.iter().all(|v| v.kind == "manual"), "{kept:?}");
+    assert_eq!(kept[0].id, first.json()["id"]);
+    assert_eq!(kept[1].id, second.json()["id"]);
+}
+
+/// Versions are kept for the retention delay and within a count › A version made by hand older than the retention is removed
+#[tokio::test]
+async fn versions_are_kept_for_the_retention_delay_and_within_a_count_a_version_made_by_hand_older_than_the_retention_is_removed()
+ {
+    // A retention of 2 seconds rather than 1, so that the version is seen before it expires.
+    let (_fake, config, a) =
+        signed_in_with(&[A], "version_retention_seconds = 2\nmedia_gc_seconds = 1").await;
+    let (_socket, _) = a.join("a").await;
+    assert_eq!(create(&a, "a").await.status, 201);
+    assert_eq!(rows(&config, "a").len(), 1);
+    wait_ms(4000).await;
+    let versions = rows(&config, "a");
+    assert!(versions.is_empty(), "{versions:?}");
+}
+
+/// An owner creates a version by hand › A version made by hand counts in the rhythm
+#[tokio::test]
+async fn an_owner_creates_a_version_by_hand_a_version_made_by_hand_counts_in_the_rhythm() {
+    let (_fake, config, a) = signed_in_with(
+        &[A],
+        "version_interval_seconds = 3600\nsnapshot_seconds = 1",
+    )
+    .await;
+    let (mut socket, _) = a.join("a").await;
+    apply(&mut socket, vec![put("A", 0.0)]).await;
+    wait_ms(1500).await;
+    let created = create(&a, "a").await;
+    assert_eq!(created.status, 201);
+    apply(&mut socket, vec![put("B", 200.0)]).await;
+    wait_ms(1500).await;
+    assert_eq!(current_of(&a, "a").await, ids(&["A", "B"]), "B is written");
+    let versions = rows(&config, "a");
+    let newest = versions.last().expect("a version");
+    assert_eq!(newest.kind, "manual", "{versions:?}");
+    assert_eq!(newest.id, created.json()["id"], "{versions:?}");
+    assert_eq!(shape_ids(&newest.doc()), ids(&["A"]));
+}
+
+/// An owner creates a version by hand › A version made by hand is restored like the others
+#[tokio::test]
+async fn an_owner_creates_a_version_by_hand_a_version_made_by_hand_is_restored_like_the_others() {
+    let (_fake, config, a) = signed_in_with(&[A], "").await;
+    let (mut socket, _) = a.join("a").await;
+    apply(&mut socket, vec![put("A", 0.0)]).await;
+    let created = create(&a, "a").await;
+    assert_eq!(created.status, 201);
+    let id = created.json()["id"].as_i64().expect("an id");
+    apply(&mut socket, vec![put("B", 200.0)]).await;
+    assert_eq!(restore(&a, "a", id).await.status, 200);
+    assert_eq!(current_of(&a, "a").await, ids(&["A"]));
+    let versions = rows(&config, "a");
+    let kinds: Vec<&str> = versions.iter().map(|v| v.kind.as_str()).collect();
+    assert_eq!(kinds, ["manual", "before-restore"], "{versions:?}");
+    assert_eq!(shape_ids(&versions[0].doc()), ids(&["A"]));
+    assert_eq!(shape_ids(&versions[1].doc()), ids(&["A", "B"]));
+}

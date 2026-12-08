@@ -11,7 +11,7 @@ import { boardAddress, call, isRefused, type Refused, UNAVAILABLE } from './docu
 export interface VersionEntry {
 	id: number
 	time: number
-	kind: 'daily' | 'before-restore'
+	kind: 'daily' | 'before-restore' | 'manual'
 }
 
 function isVersion(value: unknown): value is VersionEntry {
@@ -21,7 +21,7 @@ function isVersion(value: unknown): value is VersionEntry {
 		entry !== null &&
 		typeof entry.id === 'number' &&
 		typeof entry.time === 'number' &&
-		(entry.kind === 'daily' || entry.kind === 'before-restore')
+		(entry.kind === 'daily' || entry.kind === 'before-restore' || entry.kind === 'manual')
 	)
 }
 
@@ -45,5 +45,16 @@ export async function restoreVersion(
 	id: number,
 ): Promise<string | null> {
 	const answer = await call(fetcher, boardAddress(board, `/versions/${id}/restore`), csrf, 'POST')
+	return isRefused(answer) ? answer.refused : null
+}
+
+/** Creates a version of `board` by hand (change `manual-version`, design D6): `null` once done, or
+ * the code of the refusal. */
+export async function createVersion(
+	fetcher: Fetcher,
+	csrf: string,
+	board: string,
+): Promise<string | null> {
+	const answer = await call(fetcher, boardAddress(board, '/versions'), csrf, 'POST')
 	return isRefused(answer) ? answer.refused : null
 }

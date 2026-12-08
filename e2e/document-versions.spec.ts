@@ -269,3 +269,145 @@ test.describe('Versions are named in both languages', () => {
 		})
 	}
 })
+
+test.describe('The documents page creates a version by hand', () => {
+	test('Create a version from the dialog lists it marked by hand', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(7))
+		const board = await newBoardTitled(page, 'Plan')
+		await placePostIt(page, board, 300, 1)
+		await row(page, 'My boards', 'Plan').getByRole('button', { name: 'Versions' }).click()
+		const dialog = versionsDialog(page)
+		const items = dialog.getByRole('listitem')
+		await expect(items).toHaveCount(1)
+		await dialog.getByRole('button', { name: 'Create a version' }).click()
+		await expect(dialog).toContainText('Version created.')
+		await expect(items).toHaveCount(2)
+		await expect(items.first()).toContainText('Created by hand')
+		await expect(items.first()).toContainText(today())
+		await expect(items.first()).toContainText(/\d{1,2}:\d{2}/)
+		await expect(items.first().getByRole('button', { name: 'Restore' })).toBeVisible()
+		await expect(items.nth(1)).not.toContainText('Created by hand')
+		await page.context().close()
+	})
+
+	test('Creating too many versions is refused in the dialog', async ({ browser }) => {
+		// A server of its own whose version routes take one request a minute.
+		const limited = await startSignedIn(
+			fake,
+			[owner(12).email],
+			['snapshot_seconds = 1', 'max_version_requests_per_minute = 1'],
+		)
+		try {
+			const page = await onDocuments(browser, limited, owner(12))
+			await newBoardTitled(page, 'Plan')
+			await page.reload()
+			await row(page, 'My boards', 'Plan').getByRole('button', { name: 'Versions' }).click()
+			const dialog = versionsDialog(page)
+			// The list was the one request of the minute.
+			await expect(dialog).toContainText('No version yet.')
+			await dialog.getByRole('button', { name: 'Create a version' }).click()
+			await expect(dialog).toContainText('Too many requests. Try again in a minute.')
+			await expect(dialog).not.toContainText('Version created.')
+			await expect(dialog.getByRole('listitem')).toHaveCount(0)
+			await page.context().close()
+		} finally {
+			await limited.stop()
+		}
+	})
+
+	test('A version made by hand is restored from the dialog', async ({ browser }) => {
+		const documents = await onDocuments(browser, server, owner(8))
+		const name = await newBoardTitled(documents, 'Plan')
+		const board = await documents.context().newPage()
+		await board.goto(boardPage(server, name))
+		await board.waitForFunction(() => window.__e2e?.ready === true)
+		await make(board, 'postIt', { x: 300, y: 300 })
+		await pressEscape(board)
+		await expect(board.locator('[data-kind="postIt"]')).toHaveCount(1)
+		await documents.bringToFront()
+		await documents.reload()
+		await row(documents, 'My boards', 'Plan').getByRole('button', { name: 'Versions' }).click()
+		const dialog = versionsDialog(documents)
+		await dialog.getByRole('button', { name: 'Create a version' }).click()
+		await expect(dialog).toContainText('Version created.')
+		const byHand = dialog.getByRole('listitem').filter({ hasText: 'Created by hand' })
+		await expect(byHand).toHaveCount(1)
+		await board.bringToFront()
+		await make(board, 'postIt', { x: 500, y: 300 })
+		await pressEscape(board)
+		await expect(board.locator('[data-kind="postIt"]')).toHaveCount(2)
+		await documents.bringToFront()
+		documents.once('dialog', (asked) => void asked.accept())
+		await byHand.getByRole('button', { name: 'Restore' }).click()
+		await expect(dialog).toContainText('Version restored.')
+		await expect(board.locator('[data-kind="postIt"]')).toHaveCount(1)
+		await documents.context().close()
+	})
+})
+
+test.describe('Creating a version is not an undo step', () => {
+	test('Undo after creating a version takes back the gesture before it', async ({ browser }) => {
+		const documents = await onDocuments(browser, server, owner(9))
+		const name = await newBoardTitled(documents, 'Plan')
+		const board = await documents.context().newPage()
+		await board.goto(boardPage(server, name))
+		await board.waitForFunction(() => window.__e2e?.ready === true)
+		// The board's history holds only the placing of "C".
+		const c = await make(board, 'postIt', { x: 300, y: 300 })
+		await pressEscape(board)
+		await expect.poll(() => shownIds(board)).toEqual([c])
+		await documents.bringToFront()
+		await documents.reload()
+		await row(documents, 'My boards', 'Plan').getByRole('button', { name: 'Versions' }).click()
+		const dialog = versionsDialog(documents)
+		await dialog.getByRole('button', { name: 'Create a version' }).click()
+		await expect(dialog).toContainText('Version created.')
+		await board.bringToFront()
+		await undo(board)
+		await expect.poll(() => shownIds(board)).toEqual([])
+		await redo(board)
+		await expect.poll(() => shownIds(board)).toEqual([c])
+		await documents.bringToFront()
+		await documents.reload()
+		await row(documents, 'My boards', 'Plan').getByRole('button', { name: 'Versions' }).click()
+		await expect(
+			versionsDialog(documents).getByRole('listitem').filter({ hasText: 'Created by hand' }),
+		).toHaveCount(1)
+		await documents.context().close()
+	})
+})
+
+test.describe('Creating a version is named in both languages', () => {
+	const LANGUAGES = [
+		{
+			scenario: 'Creating a version is written in English',
+			locale: 'en-US',
+			create: 'Create a version',
+			created: 'Version created.',
+			manual: 'Created by hand',
+		},
+		{
+			scenario: 'Creating a version is written in French',
+			locale: 'fr-FR',
+			create: 'Créer une version',
+			created: 'Version créée.',
+			manual: 'Créée à la main',
+		},
+	]
+	for (const [i, words] of LANGUAGES.entries()) {
+		test(words.scenario, async ({ browser }) => {
+			const page = await onDocuments(browser, server, owner(10 + i), words.locale)
+			await newBoardTitled(page, 'Plan')
+			await page.reload()
+			const plan = page.getByRole('listitem').filter({ hasText: 'Plan' })
+			await plan.getByRole('button', { name: 'Versions' }).click()
+			const dialog = versionsDialog(page)
+			await dialog.getByRole('button', { name: words.create }).click()
+			await expect(dialog).toContainText(words.created)
+			const items = dialog.getByRole('listitem')
+			await expect(items).toHaveCount(1)
+			await expect(items.first()).toContainText(words.manual)
+			await page.context().close()
+		})
+	}
+})
