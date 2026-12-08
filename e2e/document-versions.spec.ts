@@ -376,3 +376,38 @@ test.describe('Creating a version is not an undo step', () => {
 		await documents.context().close()
 	})
 })
+
+test.describe('Creating a version is named in both languages', () => {
+	const LANGUAGES = [
+		{
+			scenario: 'Creating a version is written in English',
+			locale: 'en-US',
+			create: 'Create a version',
+			created: 'Version created.',
+			manual: 'Created by hand',
+		},
+		{
+			scenario: 'Creating a version is written in French',
+			locale: 'fr-FR',
+			create: 'Créer une version',
+			created: 'Version créée.',
+			manual: 'Créée à la main',
+		},
+	]
+	for (const [i, words] of LANGUAGES.entries()) {
+		test(words.scenario, async ({ browser }) => {
+			const page = await onDocuments(browser, server, owner(10 + i), words.locale)
+			await newBoardTitled(page, 'Plan')
+			await page.reload()
+			const plan = page.getByRole('listitem').filter({ hasText: 'Plan' })
+			await plan.getByRole('button', { name: 'Versions' }).click()
+			const dialog = versionsDialog(page)
+			await dialog.getByRole('button', { name: words.create }).click()
+			await expect(dialog).toContainText(words.created)
+			const items = dialog.getByRole('listitem')
+			await expect(items).toHaveCount(1)
+			await expect(items.first()).toContainText(words.manual)
+			await page.context().close()
+		})
+	}
+})

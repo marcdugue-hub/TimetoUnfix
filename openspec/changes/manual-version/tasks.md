@@ -76,7 +76,7 @@ Test levels: server → `cargo test -p board-server --test versions` and `--test
 
 ## 11. Languages
 
-- [ ] 11.1 Write the e2e tests `Creating a version is named in both languages › Creating a version is written in English` and `… › Creating a version is written in French` (Playwright `locale` `en-US` and `fr-FR`). Run the e2e file with `-g "Creating a version is written"`; expected to pass at once if 8.2 and 9.2 give both languages: commit them as guards and say so; a missing French word fails on its text, and its Green follows.
+- [x] 11.1 Write the e2e tests `Creating a version is named in both languages › Creating a version is written in English` and `… › Creating a version is written in French` (Playwright `locale` `en-US` and `fr-FR`). Run the e2e file with `-g "Creating a version is written"`; expected to pass at once if 8.2 and 9.2 give both languages: commit them as guards and say so; a missing French word fails on its text, and its Green follows.
 
 ## 12. Documentation and gate
 
