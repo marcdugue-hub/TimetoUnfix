@@ -11,4 +11,4 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 ## 2. Decision record and gate
 
 - [x] 2.1 Write `docs/decisions/0128-server-image-fail-closed.md` and its row in `docs/decisions/README.md` (docs commit, no test).
-- [ ] 2.2 Run the gate: `npm run lint`, `npm run typecheck`, `npm run test:unit` (no Rust, page or e2e change; not touchy).
+- [x] 2.2 Run the gate: `npm run lint`, `npm run typecheck`, `npm run test:unit` (no Rust, page or e2e change; not touchy).
