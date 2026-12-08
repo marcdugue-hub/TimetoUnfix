@@ -32,6 +32,12 @@ describe('The versions of a board on the page (change document-versions, design 
 		expect(init?.method ?? 'GET').toBe('GET')
 	})
 
+	it('reads a version made by hand', async () => {
+		const versions = [{ id: 9, time: 3000, kind: 'manual' }, ...VERSIONS]
+		const fetcher = fakeFetch(200, { versions })
+		expect(await readVersions(fetcher, 'csrf-1', 'a')).toEqual({ versions })
+	})
+
 	it('gives the code of a refused list', async () => {
 		const fetcher = fakeFetch(429, { code: 'rate-limited' })
 		expect(await readVersions(fetcher, 'csrf-1', 'a')).toEqual({ refused: 'rate-limited' })
