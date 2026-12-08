@@ -32,15 +32,23 @@ function owner(i: number): TestOwner {
  */
 let fake: Fake
 let server: SignedInServer
+/** A server whose sign-ins grow old after 2 seconds (change `privacy-reauth-retention`). */
+let quick: SignedInServer
 
 test.beforeAll(async () => {
 	fake = await startFake()
 	// The first address is the admin's; no test deletes it.
 	server = await startSignedIn(fake, ['deleting-admin@example.test', ...OWNERS])
+	quick = await startSignedIn(
+		fake,
+		['deleting-admin@example.test', ...OWNERS],
+		['reauth_seconds = 2'],
+	)
 })
 
 test.afterAll(async () => {
 	await server?.stop()
+	await quick?.stop()
 	await fake?.stop()
 })
 
@@ -173,5 +181,53 @@ test.describe('The account deletion is written in both languages', () => {
 		await expect(page.getByTestId('sign-in-screen')).toBeVisible()
 		await expect(page.getByRole('alert')).toHaveText('Votre compte a été supprimé.')
 		await page.context().close()
+	})
+})
+
+/** The name of the session of `page`, read from the server. */
+async function sessionName(page: Page): Promise<unknown> {
+	return page.evaluate(async () => {
+		const answer = await fetch('/auth/session', { credentials: 'same-origin' })
+		return ((await answer.json()) as { name?: unknown }).name
+	})
+}
+
+test.describe('An owner deletes its account from the documents page', () => {
+	test('An old sign-in is confirmed at the provider before the deletion', async ({ browser }) => {
+		const a = await onDocuments(browser, quick, owner(20))
+		await boardTitled(a, 'Plan')
+		await a.reload()
+		await expect(titles(a, 'My boards')).toHaveText(['Plan'])
+		// The only way to age a sign-in at the server: wait beyond `reauth_seconds`.
+		await a.waitForTimeout(3000)
+		await deleteMyAccount(a)
+		await confirmAtProvider(a, owner(20).email)
+		const dialog = deleteDialog(a)
+		await expect(dialog).toBeVisible()
+		await expect(titles(a, 'My boards')).toHaveText(['Plan'])
+		await dialog.getByRole('button', { name: 'Delete my account' }).click()
+		await expect(a.getByTestId('sign-in-screen')).toBeVisible()
+		await expect(a.getByRole('alert')).toHaveText('Your account has been deleted.')
+		await a.context().close()
+	})
+
+	test('A re-authentication as another account deletes nothing', async ({ browser }) => {
+		const a = await onDocuments(browser, quick, owner(21))
+		await boardTitled(a, 'Plan')
+		await a.reload()
+		await expect(titles(a, 'My boards')).toHaveText(['Plan'])
+		await a.waitForTimeout(3000)
+		await deleteMyAccount(a)
+		await confirmAtProvider(a, owner(22).email)
+		const dialog = deleteDialog(a)
+		await expect(dialog).toBeVisible()
+		await expect(dialog.getByRole('alert')).toHaveText(
+			'Your sign-in could not be confirmed. Your account was not deleted.',
+		)
+		await dialog.getByRole('button', { name: 'Cancel' }).click()
+		await expect(dialog).toHaveCount(0)
+		await expect(titles(a, 'My boards')).toHaveText(['Plan'])
+		expect(await sessionName(a)).toBe(owner(21).name)
+		await a.context().close()
 	})
 })
