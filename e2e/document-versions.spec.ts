@@ -289,4 +289,29 @@ test.describe('The documents page creates a version by hand', () => {
 		await expect(items.nth(1)).not.toContainText('Created by hand')
 		await page.context().close()
 	})
+
+	test('Creating too many versions is refused in the dialog', async ({ browser }) => {
+		// A server of its own whose version routes take one request a minute.
+		const limited = await startSignedIn(
+			fake,
+			[owner(12).email],
+			['snapshot_seconds = 1', 'max_version_requests_per_minute = 1'],
+		)
+		try {
+			const page = await onDocuments(browser, limited, owner(12))
+			await newBoardTitled(page, 'Plan')
+			await page.reload()
+			await row(page, 'My boards', 'Plan').getByRole('button', { name: 'Versions' }).click()
+			const dialog = versionsDialog(page)
+			// The list was the one request of the minute.
+			await expect(dialog).toContainText('No version yet.')
+			await dialog.getByRole('button', { name: 'Create a version' }).click()
+			await expect(dialog).toContainText('Too many requests. Try again in a minute.')
+			await expect(dialog).not.toContainText('Version created.')
+			await expect(dialog.getByRole('listitem')).toHaveCount(0)
+			await page.context().close()
+		} finally {
+			await limited.stop()
+		}
+	})
 })
