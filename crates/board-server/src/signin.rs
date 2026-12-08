@@ -102,6 +102,10 @@ struct Pending {
     verifier: PkceCodeVerifier,
     back: String,
     until: Instant,
+    /// A re-authentication (change `privacy-reauth-retention`, design D4): the token hash of the
+    /// session it is bound to and the email hash of that session's owner. Kept server side only.
+    #[allow(dead_code)]
+    reauth: Option<(Vec<u8>, Vec<u8>)>,
 }
 
 /// The sign-ins in progress and the HTTP client of the providers.
@@ -271,19 +275,35 @@ fn redirect(location: &str, cookies: &[String]) -> Response {
 pub(crate) async fn start(
     Path(provider): Path<String>,
     RawQuery(query): RawQuery,
+    headers: HeaderMap,
     State(hub): State<Arc<Hub>>,
 ) -> Response {
     let Some(kind) = Kind::of(&provider) else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let back = own_path(query_value(query.as_deref(), "return").unwrap_or_default());
+    // A re-authentication (change `privacy-reauth-retention`, design D4) is bound to the stored
+    // session of the browser; without one it never reaches the provider.
+    let reauth = if query_value(query.as_deref(), "reauth").as_deref() == Some("1") {
+        let Some((token, session)) = crate::session::current(&hub, &headers).await else {
+            log::info(
+                "sign-in-refused",
+                serde_json::json!({ "provider": kind.key(), "reason": "reauth-without-session" }),
+            );
+            let separator = if back.contains('?') { '&' } else { '?' };
+            return redirect(&format!("{back}{separator}sign-in=refused"), &[]);
+        };
+        Some((token_hash(&token), session.email_hash))
+    } else {
+        None
+    };
     let client = match client(&hub, kind).await {
         Ok((client, _)) => client,
         Err(Outcome::Refused(_)) => return StatusCode::NOT_FOUND.into_response(),
         Err(Outcome::Failed) => return StatusCode::BAD_GATEWAY.into_response(),
     };
     let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
-    let (url, state, nonce) = client
+    let mut request = client
         .authorize_url(
             CoreAuthenticationFlow::AuthorizationCode,
             CsrfToken::new_random,
@@ -291,8 +311,16 @@ pub(crate) async fn start(
         )
         .add_scope(Scope::new("email".to_owned()))
         .add_scope(Scope::new("profile".to_owned()))
-        .set_pkce_challenge(challenge)
-        .url();
+        .set_pkce_challenge(challenge);
+    if reauth.is_some() {
+        // `max_age` for both providers (the provider then returns `auth_time`); `prompt=login`
+        // for Microsoft only, Google documents no such value (design D4).
+        request = request.set_max_age(Duration::from_secs(hub.config.reauth_seconds));
+        if kind == Kind::Microsoft {
+            request = request.add_prompt(CoreAuthPrompt::Login);
+        }
+    }
+    let (url, state, nonce) = request.url();
     {
         let mut pending = hub.sign_ins.pending.lock().expect("the sign-ins");
         let now = Instant::now();
@@ -308,6 +336,7 @@ pub(crate) async fn start(
                 verifier,
                 back,
                 until: now + Duration::from_secs(SIGN_IN_SECONDS),
+                reauth,
             },
         );
     }
