@@ -82,3 +82,52 @@ fn does_not_touch_background_with_a_tool_armed() {
     arm(&mut e, "postIt");
     assert!(!e.touches_background(600.0, 600.0));
 }
+
+// ------------------------------------------------------------------ CancelPress
+
+fn cancel(e: &mut Editor) {
+    e.handle(Input::CancelPress { t: 0.0 });
+}
+
+#[test]
+fn cancel_press_restores_a_drag() {
+    let mut e = one_note();
+    down(&mut e, 200.0, 200.0);
+    for i in 1..=10 {
+        mv(&mut e, 200.0 + 10.0 * f64::from(i), 200.0);
+    }
+    assert_eq!(pos(&e, "P"), (200.0, 100.0), "the drag moved the Post-it");
+    cancel(&mut e);
+    assert_eq!(pos(&e, "P"), (100.0, 100.0));
+    up(&mut e, 300.0, 200.0);
+    assert_eq!(pos(&e, "P"), (100.0, 100.0), "the release moves nothing");
+    assert_eq!(e.undo_count(), 0, "no step");
+}
+
+#[test]
+fn cancel_press_drops_a_rectangle_and_gives_back_the_selection() {
+    let mut e = one_note();
+    click(&mut e, 200.0, 200.0);
+    assert_eq!(sel(&e), ["P"]);
+    down(&mut e, 500.0, 500.0);
+    mv(&mut e, 550.0, 550.0);
+    mv(&mut e, 600.0, 600.0);
+    cancel(&mut e);
+    up(&mut e, 600.0, 600.0);
+    assert_eq!(sel(&e), ["P"]);
+}
+
+#[test]
+fn cancel_press_with_no_press_keeps_the_selection() {
+    let mut e = one_note();
+    click(&mut e, 200.0, 200.0);
+    cancel(&mut e);
+    assert_eq!(sel(&e), ["P"]);
+    arm(&mut e, "postIt");
+    cancel(&mut e);
+    assert_eq!(
+        tool(&mut e).as_deref(),
+        Some("postIt"),
+        "the tool stays armed"
+    );
+}
