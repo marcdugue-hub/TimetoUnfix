@@ -1,7 +1,9 @@
+import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { shipCommands } from './ship-server-image.ts'
 
 /**
  * The packaging of the online server (spec `server-packaging`): the image workflow, the ship
@@ -134,5 +136,54 @@ describe('The server image is published only by hand or by a server tag', () => 
 		for (const script of runScripts(workflow)) {
 			expect(script).not.toMatch(/\$\{\{[^}]*(inputs\.|github\.ref_name|github\.repository_owner)/)
 		}
+	})
+})
+
+const SHIP = ['scripts/ship-server-image.ts']
+const HOST = 'deploy@server.example.org'
+const IMAGE = 'ghcr.io/your-account/ttufx-board-server'
+
+/** Runs the ship script with `args` from the repository root, `env` added to the environment. */
+function ship(args: string[], env: Record<string, string> = {}) {
+	return spawnSync(process.execPath, [...SHIP, ...args], {
+		cwd: ROOT,
+		encoding: 'utf8',
+		env: { ...process.env, ...env },
+	})
+}
+
+describe('The owner ships the image from a Mac without GitHub', () => {
+	it('A dry run prints the build and the transfer', () => {
+		const tag = `${IMAGE}:1.2.3`
+		expect(shipCommands({ host: HOST, image: IMAGE, version: '1.2.3' })).toEqual([
+			['npm', 'run', 'build'],
+			[
+				'docker',
+				'buildx',
+				'build',
+				'--platform',
+				'linux/amd64',
+				'-f',
+				'crates/board-server/Dockerfile',
+				'-t',
+				tag,
+				'--load',
+				'.',
+			],
+			{
+				pipe: [
+					['docker', 'save', tag],
+					['ssh', '--', HOST, 'docker', 'load'],
+				],
+			},
+		])
+		const run = ship(['--host', HOST, '--image', IMAGE, '--version', '1.2.3', '--dry-run'])
+		expect(run.status).toBe(0)
+		const printed = run.stdout.split('\n').filter((line) => line.trim().length > 0)
+		expect(printed.slice(0, 3)).toEqual([
+			'npm run build',
+			`docker buildx build --platform linux/amd64 -f crates/board-server/Dockerfile -t ${tag} --load .`,
+			`docker save ${tag} | ssh -- ${HOST} docker load`,
+		])
 	})
 })
