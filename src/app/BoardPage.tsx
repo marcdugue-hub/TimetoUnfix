@@ -1371,6 +1371,8 @@ export function BoardPage({ host, shell = false }: { host: HostAdapter; shell?: 
 						canRedo={history.redo > 0}
 						onUndo={() => gateway.current?.undo()}
 						onRedo={() => gateway.current?.redo()}
+						postIt={tool === 'postIt'}
+						onPostIt={() => gateway.current?.setTool(tool === 'postIt' ? null : 'postIt')}
 					/>
 				)}
 			</div>
