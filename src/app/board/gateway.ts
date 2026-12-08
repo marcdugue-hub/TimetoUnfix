@@ -3653,23 +3653,14 @@ export class BoardGateway {
 			case 'forward':
 				forward(e)
 				break
-			case 'pan':
-				this.panBy(action.dx, action.dy)
-				break
-			case 'pinch': {
-				const { x, y, zoom } = action.camera
-				const r = this.root.getBoundingClientRect()
-				this.send({
-					type: 'setCamera',
-					centerX: x + r.width / (2 * zoom),
-					centerY: y + r.height / (2 * zoom),
-					zoom,
-					width: r.width,
-					height: r.height,
-					t: performance.now(),
-				})
+			case 'pan': {
+				const c = this.board.camera()
+				this.placeCamera({ x: c.x - action.dx / c.zoom, y: c.y - action.dy / c.zoom, zoom: c.zoom })
 				break
 			}
+			case 'pinch':
+				this.placeCamera(action.camera)
+				break
 			case 'click':
 				this.send({ type: 'pointerDown', ...at, button: 0, mods: modsOf(e), t: e.timeStamp })
 				this.send({ type: 'pointerUp', ...at, button: 0, mods: modsOf(e), t: e.timeStamp })
@@ -3679,15 +3670,14 @@ export class BoardGateway {
 		}
 	}
 
-	/** Moves the camera by a screen displacement, as one recorded `setCamera` input. */
-	private panBy(dx: number, dy: number): void {
-		const c = this.board.camera()
+	/** Puts the top left corner of the board at a document point, as one recorded `setCamera` input. */
+	private placeCamera({ x, y, zoom }: { x: number; y: number; zoom: number }): void {
 		const r = this.root.getBoundingClientRect()
 		this.send({
 			type: 'setCamera',
-			centerX: c.x - dx / c.zoom + r.width / (2 * c.zoom),
-			centerY: c.y - dy / c.zoom + r.height / (2 * c.zoom),
-			zoom: c.zoom,
+			centerX: x + r.width / (2 * zoom),
+			centerY: y + r.height / (2 * zoom),
+			zoom,
 			width: r.width,
 			height: r.height,
 			t: performance.now(),
