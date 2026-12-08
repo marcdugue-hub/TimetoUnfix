@@ -91,5 +91,5 @@ Test levels: configuration → `cargo test -p board-server --test config`; sessi
 
 ## 14. Decision and gate
 
-- [ ] 14.1 Write `docs/decisions/0124-privacy-reauth-retention.md` (design D1 to D10, deployment notes: Google "Session age claims" in the Google Auth Platform, Microsoft `prompt=login`, `reauth_seconds` and `log_retention_days` in `/data/board-server.toml`; the choices of 0119 it overrules; the choices made without the owner) and its row in `docs/decisions/README.md`.
+- [x] 14.1 Write `docs/decisions/0124-privacy-reauth-retention.md` (design D1 to D10, deployment notes: Google "Session age claims" in the Google Auth Platform, Microsoft `prompt=login`, `reauth_seconds` and `log_retention_days` in `/data/board-server.toml`; the choices of 0119 it overrules; the choices made without the owner) and its row in `docs/decisions/README.md`.
 - [ ] 14.2 Gate: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, then the full `npm run test:e2e` with the Playwright environment above; all green.
