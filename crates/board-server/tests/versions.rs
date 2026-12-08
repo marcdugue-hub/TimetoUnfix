@@ -813,3 +813,30 @@ async fn the_version_routes_are_rate_limited_per_owner_creating_a_version_beyond
     let stored = rows(&config, "a");
     assert!(stored.is_empty(), "{stored:?}");
 }
+
+/// Versions are kept for the retention delay and within a count › Versions made by hand follow the cap
+#[tokio::test]
+async fn versions_are_kept_for_the_retention_delay_and_within_a_count_versions_made_by_hand_follow_the_cap()
+ {
+    let (_fake, config, a) =
+        signed_in_with(&[A], &format!("{QUICK}\nmax_versions_per_document = 2")).await;
+    let _socket = with_version(&a, "a", &["A"], &["B"]).await;
+    let daily = rows(&config, "a");
+    assert_eq!(daily.len(), 1, "{daily:?}");
+    assert_eq!(restore(&a, "a", daily[0].id).await.status, 200);
+    let first = create(&a, "a").await;
+    assert_eq!(first.status, 201);
+    let kinds: Vec<String> = rows(&config, "a").into_iter().map(|v| v.kind).collect();
+    assert_eq!(
+        kinds,
+        ["daily", "manual"],
+        "the before-restore version goes first"
+    );
+    let second = create(&a, "a").await;
+    assert_eq!(second.status, 201);
+    let kept = rows(&config, "a");
+    assert_eq!(kept.len(), 2, "{kept:?}");
+    assert!(kept.iter().all(|v| v.kind == "manual"), "{kept:?}");
+    assert_eq!(kept[0].id, first.json()["id"]);
+    assert_eq!(kept[1].id, second.json()["id"]);
+}
