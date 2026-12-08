@@ -2,6 +2,7 @@ import { type Browser, expect, type Locator, type Page, test } from '@playwright
 import {
 	centerOf,
 	dragShapeBy,
+	drawnBrush,
 	editingId,
 	editorText,
 	make,
@@ -14,6 +15,7 @@ import {
 	seed,
 	selectedIds,
 	toScreen,
+	undo,
 } from './helpers'
 import { linkOf } from './helpers/link'
 import { joinBoard, leave, placesOf, uniqueBoard } from './helpers/participants'
@@ -508,5 +510,36 @@ test.describe('A tablet has a minimal touch toolbar', () => {
 		const after = await toScreen(reader, { x: 0, y: 0 })
 		expect(after.x).toBeCloseTo(before.x - 100, 0)
 		await leave([ada, reader])
+	})
+})
+
+test.describe('The mouse and pen gestures stay the same on every device', () => {
+	test('A mouse drag on the background of a tablet page draws a rectangle', async ({ browser }) => {
+		const page = await tabletPage(browser)
+		await seed(page, ONE_NOTE)
+		const camera = await readCamera(page)
+		const from = await toScreen(page, { x: 100, y: 100 })
+		const to = await toScreen(page, { x: 500, y: 500 })
+		await page.mouse.move(from.x, from.y)
+		await page.mouse.down()
+		await page.mouse.move(to.x, to.y, { steps: 10 })
+		expect(await drawnBrush(page)).toBe('rectangle')
+		await page.mouse.up()
+		expect(await selectedIds(page)).toEqual(['P'])
+		expect(await readCamera(page)).toEqual(camera)
+		await page.context().close()
+	})
+
+	test('A mouse drag on a shape of a tablet page moves it', async ({ browser }) => {
+		const page = await tabletPage(browser)
+		await seed(page, ONE_NOTE)
+		const corner = await toScreen(page, { x: 200, y: 200 })
+		await dragShapeBy(page, 'P', { x: 40, y: 0 })
+		const p = await readShape(page, 'P')
+		expect((await toScreen(page, { x: p.x, y: p.y })).x).toBeCloseTo(corner.x + 40, 0)
+		await undo(page)
+		const back = await readShape(page, 'P')
+		expect({ x: back.x, y: back.y }).toEqual({ x: 200, y: 200 })
+		await page.context().close()
 	})
 })
