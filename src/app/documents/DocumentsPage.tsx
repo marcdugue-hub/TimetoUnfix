@@ -52,6 +52,12 @@ interface Props {
 	checkFile: (bytes: Uint8Array) => Promise<string | null>
 	/** Deletes the account of the session with the CSRF token `csrf`. */
 	deleteAccount: (csrf: string) => Promise<Deletion>
+	/** The address that re-authenticates the session at `provider` before a deletion (change
+	 * `privacy-reauth-retention`, design D6). */
+	reauthOf: (provider: string) => string
+	/** What the address of the page brought back from a re-authentication: whether to open the
+	 * deletion dialog again, and whether the re-authentication was refused or failed. */
+	returned: { reopen: boolean; refused: boolean }
 }
 
 /** The reason shown for the refusal `code` of an import, by the browser's codec or the server
@@ -94,6 +100,8 @@ export function DocumentsPage({
 	open,
 	checkFile,
 	deleteAccount,
+	reauthOf,
+	returned,
 }: Props) {
 	const t = (key: Key) => translate(screenLanguage(navigator.language), key)
 	const [session, setSession] = useState<SessionInfo | null>(null)
@@ -109,8 +117,11 @@ export function DocumentsPage({
 	const chooser = useRef<HTMLInputElement>(null)
 	/** The message of the last refused import, if any. */
 	const [refusal, setRefusal] = useState<string | null>(null)
-	/** Whether the confirmation of Delete my account is open. */
-	const [deleting, setDeleting] = useState(false)
+	/** Whether the confirmation of Delete my account is open: again on the way back from a
+	 * re-authentication (design D6). */
+	const [deleting, setDeleting] = useState(returned.reopen)
+	/** Whether the re-authentication of the deletion came back refused or failed. */
+	const [reauthFailed, setReauthFailed] = useState(returned.refused)
 	const closeDeleting = useCallback(() => setDeleting(false), [])
 	/** Whether the last deletion of the account was refused, and whether it was done. */
 	const [deleteFailed, setDeleteFailed] = useState(false)
@@ -214,7 +225,14 @@ export function DocumentsPage({
 	const removeAccount = async () => {
 		if (csrf === null) return
 		setDeleteFailed(false)
-		if ((await deleteAccount(csrf)) !== 'deleted') {
+		setReauthFailed(false)
+		const deletion = await deleteAccount(csrf)
+		if (deletion === 'reauth') {
+			// The provider confirms the sign-in, then the page comes back with the dialog open.
+			open(reauthOf(session?.provider ?? session?.providers[0] ?? 'google'))
+			return
+		}
+		if (deletion !== 'deleted') {
 			setDeleteFailed(true)
 			return
 		}
@@ -388,6 +406,7 @@ export function DocumentsPage({
 				<DeleteAccountDialog
 					t={t}
 					failed={deleteFailed}
+					reauthFailed={reauthFailed}
 					onConfirm={() => void removeAccount()}
 					onClose={closeDeleting}
 				/>

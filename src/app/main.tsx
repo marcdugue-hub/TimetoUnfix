@@ -9,7 +9,14 @@ import { screenLanguage } from './account/language'
 import { PrivacyPage } from './account/PrivacyPage'
 import { BoardPage } from './BoardPage'
 import { buildFile, checkFile } from './board/gateway'
-import { deleteAccount, readSession, startAddress } from './collab/auth'
+import {
+	deleteAccount,
+	readAccountMarker,
+	readSession,
+	readSignInMarker,
+	reauthAddress,
+	startAddress,
+} from './collab/auth'
 import * as boards from './collab/documents'
 import { newLink, readLinks, setLink } from './collab/links'
 import { addOwner, readOwners, removeOwner } from './collab/owners'
@@ -25,6 +32,14 @@ const host = window.ttufx ? electronHost() : webHost()
 const fetcher = (input: string, init?: RequestInit) => fetch(input, init)
 // The documents page of the online server (change `documents-page`, design D8).
 const documents = !window.ttufx && boards.isDocumentsAddress(window.location)
+// The way back from a re-authentication before a deletion (change `privacy-reauth-retention`,
+// design D6): the markers read once and removed from the address.
+const replaceAddress = (address: string) => window.history.replaceState(null, '', address)
+const reopen = documents && readAccountMarker(window.location, replaceAddress)
+const returned = {
+	reopen,
+	refused: reopen && readSignInMarker(window.location, replaceAddress) !== null,
+}
 // The privacy page of the online server (change `account-deletion-privacy`, design D9).
 const privacy = !window.ttufx && isPrivacyAddress(window.location)
 createRoot(root).render(
@@ -80,6 +95,8 @@ createRoot(root).render(
 				open={(address) => window.location.assign(address)}
 				checkFile={checkFile}
 				deleteAccount={(csrf) => deleteAccount(fetcher, csrf)}
+				reauthOf={reauthAddress}
+				returned={returned}
 			/>
 		) : (
 			<BoardPage host={host} />
