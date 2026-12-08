@@ -2,6 +2,7 @@ import { type Browser, expect, type Locator, type Page, test } from '@playwright
 import {
 	centerOf,
 	editingId,
+	editorText,
 	make,
 	openEditor,
 	postIt,
@@ -388,6 +389,8 @@ test.describe('A finger edits on a tablet', () => {
 	})
 })
 
+const editTextButton = (page: Page) =>
+	touchTools(page).getByRole('button', { name: 'Edit text', exact: true })
 const postItButton = (page: Page) =>
 	touchTools(page).getByRole('button', { name: 'Post-it', exact: true })
 
@@ -429,6 +432,28 @@ test.describe('A tablet has a minimal touch toolbar', () => {
 		expect(back.map(({ id, x, y }) => ({ id, x, y }))).toEqual(
 			created.map(({ id, x, y }) => ({ id, x, y })),
 		)
+		await page.context().close()
+	})
+
+	test('Edit text opens the text of the selected shape', async ({ browser }) => {
+		const page = await tabletPage(browser)
+		await seed(page, ONE_NOTE)
+		await tap(page, await toScreen(page, await centerOf(page, 'P')))
+		expect(await selectedIds(page)).toEqual(['P'])
+		await expect(editTextButton(page)).toBeEnabled()
+		await tap(page, await buttonCentre(editTextButton(page)))
+		await expect(page.getByTestId('text-editor-input')).toBeFocused()
+		await page.keyboard.type('B')
+		await expect(page.getByTestId('text-editor-input')).toBeFocused()
+		expect(await editorText(page)).toBe('B')
+		await page.context().close()
+	})
+
+	test('Edit text is disabled with no selection', async ({ browser }) => {
+		const page = await tabletPage(browser)
+		await seed(page, ONE_NOTE)
+		expect(await selectedIds(page)).toEqual([])
+		await expect(editTextButton(page)).toBeDisabled()
 		await page.context().close()
 	})
 })
