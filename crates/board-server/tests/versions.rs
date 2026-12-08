@@ -682,3 +682,49 @@ async fn versions_are_kept_for_the_retention_delay_and_within_a_count_a_duplicat
     assert!(rows(&config, &name).is_empty());
     assert_eq!(rows(&config, "a").len(), 1);
 }
+
+/// `POST /board/<board>/versions` with `headers` (change `manual-version`, design D2).
+async fn create_with(owner: &Owner, board: &str, headers: &[(String, String)]) -> Answer {
+    call(owner, "POST", &format!("/board/{board}/versions"), headers).await
+}
+
+/// `POST /board/<board>/versions` by `owner` with its session, its token and the server's origin.
+async fn create(owner: &Owner, board: &str) -> Answer {
+    create_with(owner, board, &owner.headers_with(true, &owner.origin)).await
+}
+
+/// An owner creates a version by hand › Creating a version outside the owners is refused
+#[tokio::test]
+async fn an_owner_creates_a_version_by_hand_creating_a_version_outside_the_owners_is_refused() {
+    let (fake, config, a) = signed_in_with(&[A, C], "").await;
+    let c = Owner::sign_in(a.addr, &fake, &config, C).await;
+    let (_socket, _) = a.join("a").await;
+    let guest = a.token("a", "guest", &["page-0"]).await;
+    let reader = a.token("a", "reader", &["page-0"]).await;
+    let (socket_t, _) = a.join("t").await;
+    drop(socket_t);
+    assert_eq!(by(&a, "DELETE", "/board/t").await.status, 204);
+    let path = "/board/a/versions";
+    let without_origin: Vec<(String, String)> = a
+        .headers_with(true, &a.origin)
+        .into_iter()
+        .filter(|(name, _)| name != "Origin")
+        .collect();
+    let refused = [
+        http(a.addr, "POST", path, &[], b"").await,
+        http(a.addr, "POST", &format!("{path}?link={guest}"), &[], b"").await,
+        http(a.addr, "POST", &format!("{path}?link={reader}"), &[], b"").await,
+        create_with(&a, "a", &a.headers_with(false, &a.origin)).await,
+        create_with(&a, "a", &without_origin).await,
+        create_with(&a, "a", &a.headers_with(true, EVIL)).await,
+        create(&c, "a").await,
+    ];
+    for answer in &refused {
+        assert_refused(answer, 403, "forbidden");
+    }
+    assert_refused(&create(&a, "t").await, 400, "in-trash");
+    let of_a = rows(&config, "a");
+    assert!(of_a.is_empty(), "{of_a:?}");
+    let of_t = rows(&config, "t");
+    assert!(of_t.is_empty(), "{of_t:?}");
+}
