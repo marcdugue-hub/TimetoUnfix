@@ -224,3 +224,35 @@ describe('The owner ships the image from a Mac without GitHub', () => {
 		expect(fake.log()).toEqual([])
 	})
 })
+
+describe('The owner ships the image from a Mac without GitHub', () => {
+	it('The script refuses a missing host or a version that is not exact', () => {
+		const valid = { '--host': HOST, '--image': IMAGE, '--version': '1.2.3' }
+		const cases: [Record<string, string | undefined>, string][] = [
+			[{ '--host': undefined }, '--host'],
+			[{ '--host': '-oProxyCommand=x' }, '--host'],
+			[{ '--image': 'Ghcr.io/x' }, '--image'],
+			[{ '--image': 'a b' }, '--image'],
+			[{ '--image': 'a:1' }, '--image'],
+			[{ '--version': 'latest' }, '--version'],
+		]
+		for (const [change, named] of cases) {
+			const fake = fakes()
+			const args = Object.entries({ ...valid, ...change }).flatMap(([flag, value]) =>
+				value === undefined ? [] : [flag, value],
+			)
+			const run = ship(args, fake.env)
+			expect(run.status, args.join(' ')).toBe(1)
+			expect(run.stderr, args.join(' ')).toContain(named)
+			expect(fake.log(), args.join(' ')).toEqual([])
+		}
+		const fake = fakes()
+		const unknown = ship(
+			['--host', HOST, '--image', IMAGE, '--version', '1.2.3', '--force'],
+			fake.env,
+		)
+		expect(unknown.status).toBe(1)
+		expect(unknown.stderr).toContain('--force')
+		expect(fake.log()).toEqual([])
+	})
+})
