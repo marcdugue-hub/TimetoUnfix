@@ -131,3 +131,14 @@ fn cancel_press_with_no_press_keeps_the_selection() {
         "the tool stays armed"
     );
 }
+
+#[test]
+fn cancel_press_before_the_drag_threshold_selects_nothing() {
+    let mut e = one_note();
+    down(&mut e, 200.0, 200.0);
+    mv(&mut e, 201.0, 200.0);
+    cancel(&mut e);
+    up(&mut e, 201.0, 200.0);
+    assert!(sel(&e).is_empty(), "the selection of before the press");
+    assert_eq!(pos(&e, "P"), (100.0, 100.0));
+}
