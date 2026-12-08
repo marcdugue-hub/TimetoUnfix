@@ -1,6 +1,7 @@
 import { type Browser, expect, type Page, test } from '@playwright/test'
 import {
 	centerOf,
+	editingId,
 	make,
 	openEditor,
 	postIt,
@@ -13,6 +14,7 @@ import {
 } from './helpers'
 import { joinBoard, leave, placesOf, uniqueBoard } from './helpers/participants'
 import {
+	doubleTap,
 	endTouches,
 	PHONE,
 	phonePage,
@@ -163,6 +165,17 @@ test.describe('Two fingers zoom and pan the board', () => {
 		await page.context().close()
 	})
 
+	test('Two fingers zoom a phone page', async ({ browser }) => {
+		const page = await phonePage(browser)
+		await seed(page, ONE_NOTE)
+		expect((await readCamera(page)).zoom).toBe(1)
+		await pinch(page, await toScreen(page, await centerOf(page, 'P')), 100, 200)
+		expect((await readCamera(page)).zoom).toBeCloseTo(2, 2)
+		const p = await readShape(page, 'P')
+		expect({ x: p.x, y: p.y }).toEqual({ x: 200, y: 200 })
+		await page.context().close()
+	})
+
 	test('A second finger cancels the drag of a shape', async ({ browser }) => {
 		const page = await tabletPage(browser)
 		await seed(page, ONE_NOTE)
@@ -245,5 +258,15 @@ test.describe('A phone is view only', () => {
 		const seen = await readShape(ada, id)
 		expect({ x: seen.x, y: seen.y }).toEqual({ x: before.x, y: before.y })
 		await leave([ada, bob])
+	})
+
+	test('A double tap on a phone opens no text', async ({ browser }) => {
+		const page = await phonePage(browser)
+		await seed(page, ONE_NOTE)
+		await doubleTap(page, await toScreen(page, await centerOf(page, 'P')))
+		await page.waitForTimeout(300)
+		expect(await editingId(page)).toBeNull()
+		expect(await selectedIds(page)).toEqual([])
+		await page.context().close()
 	})
 })
