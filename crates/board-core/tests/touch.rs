@@ -145,24 +145,26 @@ fn cancel_press_before_the_drag_threshold_selects_nothing() {
 
 // ------------------------------------------------------------------ Undo and Redo
 
+// A drag, not a placed Post-it: a created Post-it opens for editing, and while a text is open the
+// keyboard and these inputs belong to the text, as Cmd/Ctrl+Z does.
+
 #[test]
 fn undo_input_takes_back_the_last_gesture() {
     let mut e = one_note();
-    create(&mut e, "postIt", 600.0, 600.0);
-    assert_eq!(ids(&e).len(), 2, "a Post-it was placed");
+    drag(&mut e, (200.0, 200.0), (400.0, 200.0));
+    assert_eq!(pos(&e, "P"), (300.0, 100.0), "the drag moved the Post-it");
     e.handle(Input::Undo { t: 0.0 });
-    assert_eq!(ids(&e), ["P"]);
+    assert_eq!(pos(&e, "P"), (100.0, 100.0));
     assert_eq!(e.redo_count(), 1);
 }
 
 #[test]
 fn redo_input_replays_it() {
     let mut e = one_note();
-    create(&mut e, "postIt", 600.0, 600.0);
-    let placed = ids(&e);
+    drag(&mut e, (200.0, 200.0), (400.0, 200.0));
     e.handle(Input::Undo { t: 0.0 });
-    assert_eq!(ids(&e), ["P"], "the Undo input took it back");
+    assert_eq!(pos(&e, "P"), (100.0, 100.0), "the Undo input took it back");
     e.handle(Input::Redo { t: 0.0 });
-    assert_eq!(ids(&e), placed);
+    assert_eq!(pos(&e, "P"), (300.0, 100.0));
     assert_eq!(e.undo_count(), 1);
 }
