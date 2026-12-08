@@ -302,6 +302,26 @@ impl Store {
         Ok(())
     }
 
+    /// Sets the time `owner` of the session `token_hash` last entered its credentials at the
+    /// provider (change `privacy-reauth-retention`, design D4): only a stored, unexpired session
+    /// of that owner changes. True when one did.
+    pub(crate) fn refresh_session(
+        &self,
+        token_hash: &[u8],
+        owner: i64,
+        at: i64,
+    ) -> std::io::Result<bool> {
+        let conn = self.conn.lock().map_err(failed)?;
+        let changed = conn
+            .execute(
+                "UPDATE sessions SET authenticated_at = ?3
+                 WHERE token_hash = ?1 AND owner_id = ?2 AND expires > ?4",
+                params![token_hash, owner, at, now_millis() / 1000],
+            )
+            .map_err(failed)?;
+        Ok(changed == 1)
+    }
+
     /// Removes the sessions past their end (design D4); the number removed.
     pub(crate) fn remove_expired_sessions(&self) -> std::io::Result<usize> {
         let conn = self.conn.lock().map_err(failed)?;

@@ -102,10 +102,26 @@ struct Pending {
     verifier: PkceCodeVerifier,
     back: String,
     until: Instant,
-    /// A re-authentication (change `privacy-reauth-retention`, design D4): the token hash of the
-    /// session it is bound to and the email hash of that session's owner. Kept server side only.
+    /// A re-authentication (change `privacy-reauth-retention`, design D4): the session it is
+    /// bound to. Kept server side only.
+    reauth: Option<Reauth>,
+    /// The server's Unix seconds at the start (design D11).
+    started: i64,
+}
+
+/// The session a re-authentication is bound to (design D4): the hash of its token, its owner and
+/// the email hash of that owner.
+struct Reauth {
+    token_hash: Vec<u8>,
+    owner: i64,
     #[allow(dead_code)]
-    reauth: Option<(Vec<u8>, Vec<u8>)>,
+    email_hash: Vec<u8>,
+}
+
+/// What a callback that passed did: a new session (its `Set-Cookie`), or a session made fresh.
+enum Done {
+    Session(String),
+    Reauth,
 }
 
 /// The sign-ins in progress and the HTTP client of the providers.
@@ -293,7 +309,11 @@ pub(crate) async fn start(
             let separator = if back.contains('?') { '&' } else { '?' };
             return redirect(&format!("{back}{separator}sign-in=refused"), &[]);
         };
-        Some((token_hash(&token), session.email_hash))
+        Some(Reauth {
+            token_hash: token_hash(&token),
+            owner: session.owner,
+            email_hash: session.email_hash,
+        })
     } else {
         None
     };
@@ -337,6 +357,7 @@ pub(crate) async fn start(
                 back,
                 until: now + Duration::from_secs(SIGN_IN_SECONDS),
                 reauth,
+                started: now_seconds(),
             },
         );
     }
@@ -379,9 +400,14 @@ pub(crate) async fn callback(
         Err(Outcome::Refused("browser"))
     };
     match outcome {
-        Ok(session) => {
+        Ok(Done::Session(session)) => {
             log::info("sign-in", serde_json::json!({ "provider": kind.key() }));
             redirect(&back, &[clear, session])
+        }
+        // No new session nor cookie: the bound session was made fresh (design D4).
+        Ok(Done::Reauth) => {
+            log::info("reauth", serde_json::json!({ "provider": kind.key() }));
+            redirect(&back, &[clear])
         }
         Err(outcome) => {
             // The provider and the reason only: never an address (design D5).
@@ -407,13 +433,9 @@ pub(crate) async fn callback(
     }
 }
 
-/// The exchange of `code` and the checks of the ID token; the `Set-Cookie` of the new session.
-async fn signed_in(
-    hub: &Hub,
-    kind: Kind,
-    code: String,
-    pending: Pending,
-) -> Result<String, Outcome> {
+/// The exchange of `code` and the checks of the ID token; the `Set-Cookie` of the new session, or
+/// for a re-authentication the bound session made fresh (design D4).
+async fn signed_in(hub: &Hub, kind: Kind, code: String, pending: Pending) -> Result<Done, Outcome> {
     let (client, issuer) = client(hub, kind).await?;
     let answer = client
         .exchange_code(AuthorizationCode::new(code))
@@ -467,6 +489,22 @@ async fn signed_in(
     if !hub.whitelist.holds(&hash) {
         return Err(Outcome::Refused("not-on-whitelist"));
     }
+    if let Some(reauth) = pending.reauth {
+        // The time of the re-authentication: `auth_time`, else the start (design D11).
+        let at = auth_time.unwrap_or(pending.started);
+        let store = Arc::clone(&hub.store);
+        let refreshed = tokio::task::spawn_blocking(move || {
+            store.refresh_session(&reauth.token_hash, reauth.owner, at)
+        })
+        .await
+        .map_err(|_| Outcome::Failed)?
+        .map_err(|_| Outcome::Failed)?;
+        return if refreshed {
+            Ok(Done::Reauth)
+        } else {
+            Err(Outcome::Refused("browser"))
+        };
+    }
     let store = Arc::clone(&hub.store);
     let token = drawn_token();
     let csrf = drawn_token();
@@ -480,11 +518,11 @@ async fn signed_in(
     .await
     .map_err(|_| Outcome::Failed)?
     .map_err(|_| Outcome::Failed)?;
-    Ok(set_cookie(
+    Ok(Done::Session(set_cookie(
         SESSION_COOKIE,
         &token,
         hub.config.session_seconds,
-    ))
+    )))
 }
 
 /// True when the provider `kind` states the address of the token verified (design D2).
