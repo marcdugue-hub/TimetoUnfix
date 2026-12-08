@@ -1,4 +1,4 @@
-import { type Browser, expect, type Page, test } from '@playwright/test'
+import { type Browser, expect, type Locator, type Page, test } from '@playwright/test'
 import {
 	centerOf,
 	editingId,
@@ -79,6 +79,15 @@ test.describe('The page knows whether it runs on a phone, a tablet or a desktop'
 
 const undoButton = (page: Page) =>
 	touchTools(page).getByRole('button', { name: 'Undo', exact: true })
+const redoButton = (page: Page) =>
+	touchTools(page).getByRole('button', { name: 'Redo', exact: true })
+
+/** The centre of a button on the screen, for a tap of a finger. */
+async function buttonCentre(button: Locator): Promise<{ x: number; y: number }> {
+	const box = await button.boundingBox()
+	if (!box) throw new Error('the button is not shown')
+	return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+}
 
 /** A tablet page holding the Post-it "P" at (200, 200), selected by a tap. */
 async function tabletWithSelectedNote(browser: Browser): Promise<Page> {
@@ -328,5 +337,24 @@ test.describe('A finger edits on a tablet', () => {
 			})
 			.toEqual({ x: after.x, y: after.y })
 		await leave([ada, bob])
+	})
+
+	test('Undo and Redo take back and replay the drag of a finger', async ({ browser }) => {
+		const page = await tabletPage(browser)
+		await seed(page, ONE_NOTE)
+		const corner = await toScreen(page, { x: 200, y: 200 })
+		const from = await toScreen(page, await centerOf(page, 'P'))
+		await swipe(page, from, { x: from.x + 150, y: from.y })
+		const dragged = await readShape(page, 'P')
+		expect((await toScreen(page, { x: dragged.x, y: dragged.y })).x).toBeCloseTo(corner.x + 150, 0)
+		await expect(undoButton(page)).toBeEnabled()
+		await tap(page, await buttonCentre(undoButton(page)))
+		const undone = await readShape(page, 'P')
+		expect({ x: undone.x, y: undone.y }).toEqual({ x: 200, y: 200 })
+		await expect(redoButton(page)).toBeEnabled()
+		await tap(page, await buttonCentre(redoButton(page)))
+		const redone = await readShape(page, 'P')
+		expect((await toScreen(page, { x: redone.x, y: redone.y })).x).toBeCloseTo(corner.x + 150, 0)
+		await page.context().close()
 	})
 })
