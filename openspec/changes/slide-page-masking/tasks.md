@@ -66,9 +66,9 @@ The apply runs in two parts. **Server part**: sections 0 to 5, ending at the sto
 
 ## 6. Through the page (e2e), green
 
-- [ ] 6.1 Run the e2e test of 0.1 (same command): green. The follower's page accepts a page with an empty name and draws the slide "B" with "Inside note"; if it fails on the empty name, a Red/Green pair in `src/` fixes it, with a Vitest test first (and the page's network stays in `src/app/collab/`, `src/layering.test.ts`).
-- [ ] 6.2 No new user gesture, so no undo task; run the whole `e2e/facilitation.spec.ts` and `e2e/presentation.spec.ts` with the ports of 0.1 (the existing undo scenarios included), then the full `npm run test:e2e` before the apply ends: all green.
+- [x] 6.1 Run the e2e test of 0.1 (same command): green. The follower's page accepts a page with an empty name and draws the slide "B" with "Inside note"; if it fails on the empty name, a Red/Green pair in `src/` fixes it, with a Vitest test first (and the page's network stays in `src/app/collab/`, `src/layering.test.ts`).
+- [x] 6.2 No new user gesture, so no undo task; run the whole `e2e/facilitation.spec.ts` and `e2e/presentation.spec.ts` with the ports of 0.1 (the existing undo scenarios included), then the full `npm run test:e2e` before the apply ends: all green.
 
 ## 7. Gate
 
-- [ ] 7.1 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`: all green.
+- [x] 7.1 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`: all green.
