@@ -846,3 +846,69 @@ async fn an_owner_re_authenticates_at_its_provider_a_re_authentication_makes_the
     }
     assert_eq!(deletion(&a).await.0, 204);
 }
+
+/// An owner re-authenticates at its provider › A re-authentication without `auth_time` that comes
+/// back late is refused
+#[tokio::test]
+async fn an_owner_re_authenticates_at_its_provider_a_re_authentication_without_auth_time_that_comes_back_late_is_refused()
+ {
+    let (fake, config, addr) = server(&[A], "reauth_seconds = 1").await;
+    let a = owner_of(addr, &fake, &config, "google", &aged(A, None)).await;
+    let (status, authorize, signin) =
+        common::auth::start_reauth(addr, "google", "/documents", &a.cookie).await;
+    assert_eq!(status, 303, "{authorize}");
+    wait_ms(2000).await;
+    let back_to = common::auth::confirm(&fake, &authorize, &aged(A, None)).await;
+    let back = common::auth::callback(addr, &back_to, &format!("{signin}; {}", a.cookie)).await;
+    assert_eq!(back.location, "/documents?sign-in=refused");
+    assert_eq!(deletion(&a).await, reauth_required());
+}
+
+/// An owner re-authenticates at its provider › A re-authentication whose `auth_time` is old is
+/// refused
+#[tokio::test]
+async fn an_owner_re_authenticates_at_its_provider_a_re_authentication_whose_auth_time_is_old_is_refused()
+ {
+    let (fake, config, addr) = server(&[A], "").await;
+    let a = owner_of(addr, &fake, &config, "google", &aged(A, Some(3600))).await;
+    let back = reauthenticate(&a, &fake, "google", "/documents", &aged(A, Some(3600))).await;
+    assert_eq!(back.location, "/documents?sign-in=refused");
+    assert_eq!(deletion(&a).await, reauth_required());
+}
+
+/// An owner re-authenticates at its provider › A re-authentication as another account is refused
+#[tokio::test]
+async fn an_owner_re_authenticates_at_its_provider_a_re_authentication_as_another_account_is_refused()
+ {
+    let (fake, config, addr) = server(&[A, B], "").await;
+    let a = owner_of(addr, &fake, &config, "google", &aged(A, Some(3600))).await;
+    let sessions = count(&config, "SELECT COUNT(*) FROM sessions");
+    let back = reauthenticate(&a, &fake, "google", "/documents", &aged(B, Some(0))).await;
+    assert_eq!(back.location, "/documents?sign-in=refused");
+    assert_eq!(back.session(), None, "a session cookie was set");
+    assert_eq!(
+        count(&config, "SELECT COUNT(*) FROM owners"),
+        1,
+        "B's owner row"
+    );
+    assert_eq!(count(&config, "SELECT COUNT(*) FROM sessions"), sessions);
+    assert_eq!(deletion(&a).await, reauth_required());
+}
+
+/// An owner re-authenticates at its provider › A re-authentication callback with another session
+/// is refused
+#[tokio::test]
+async fn an_owner_re_authenticates_at_its_provider_a_re_authentication_callback_with_another_session_is_refused()
+ {
+    let (fake, config, addr) = server(&[A, B], "").await;
+    let a = owner_of(addr, &fake, &config, "google", &aged(A, Some(3600))).await;
+    let b = owner_of(addr, &fake, &config, "google", &aged(B, Some(3600))).await;
+    let (status, authorize, signin) =
+        common::auth::start_reauth(addr, "google", "/documents", &a.cookie).await;
+    assert_eq!(status, 303, "{authorize}");
+    let back_to = common::auth::confirm(&fake, &authorize, &aged(A, Some(0))).await;
+    let back = common::auth::callback(addr, &back_to, &format!("{signin}; {}", b.cookie)).await;
+    assert_eq!(back.location, "/documents?sign-in=refused");
+    assert_eq!(deletion(&a).await, reauth_required());
+    assert_eq!(deletion(&b).await, reauth_required());
+}
