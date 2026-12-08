@@ -1,6 +1,6 @@
-import { expect, type Page, test } from '@playwright/test'
-import { centerOf, openEditor, postIt, seed, selectedIds, toScreen } from './helpers'
-import { phonePage, tabletPage, tap } from './helpers/touch'
+import { type Browser, expect, type Page, test } from '@playwright/test'
+import { centerOf, openEditor, postIt, readShape, seed, selectedIds, toScreen } from './helpers'
+import { phonePage, swipe, tabletPage, tap } from './helpers/touch'
 
 /**
  * The touch input of the board page (change `mobile-touch`, spec `touch-input`): phone and tablet
@@ -49,5 +49,34 @@ test.describe('The page knows whether it runs on a phone, a tablet or a desktop'
 		await expect(zoomControls(page)).toBeVisible()
 		await expect(touchTools(page)).toHaveCount(0)
 		await expect(notice(page)).toHaveCount(0)
+	})
+})
+
+const undoButton = (page: Page) =>
+	touchTools(page).getByRole('button', { name: 'Undo', exact: true })
+
+/** A tablet page holding the Post-it "P" at (200, 200), selected by a tap. */
+async function tabletWithSelectedNote(browser: Browser): Promise<Page> {
+	const page = await tabletPage(browser)
+	await seed(page, ONE_NOTE)
+	await tap(page, await toScreen(page, await centerOf(page, 'P')))
+	expect(await selectedIds(page)).toEqual(['P'])
+	return page
+}
+
+test.describe('One finger on the background pans the board', () => {
+	test('A swipe on the background pans the board', async ({ browser }) => {
+		const page = await tabletWithSelectedNote(browser)
+		const before = await toScreen(page, { x: 200, y: 200 })
+		const from = await toScreen(page, { x: 600, y: 600 })
+		await swipe(page, from, { x: from.x - 100, y: from.y })
+		const after = await toScreen(page, { x: 200, y: 200 })
+		expect(after.x).toBeCloseTo(before.x - 100, 0)
+		expect(after.y).toBeCloseTo(before.y, 0)
+		const p = await readShape(page, 'P')
+		expect({ x: p.x, y: p.y }).toEqual({ x: 200, y: 200 })
+		expect(await selectedIds(page)).toEqual(['P'])
+		await expect(undoButton(page)).toBeDisabled()
+		await page.context().close()
 	})
 })
