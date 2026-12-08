@@ -88,6 +88,12 @@ pub struct Config {
     pub privacy_contact: Option<String>,
     /// The country of the server, an ISO 3166-1 alpha-2 code stored in uppercase (design D1).
     pub privacy_country: Option<String>,
+    /// How recent the sign-in at the provider must be to delete an account, in seconds (change
+    /// `privacy-reauth-retention`, design D1).
+    pub reauth_seconds: u64,
+    /// How long the host keeps the server's log lines, in days, as the operator states it for the
+    /// privacy page (design D1); left out, the page says the host decides.
+    pub log_retention_days: Option<u64>,
 }
 
 fn default_cursor_interval_ms() -> u64 {
@@ -138,6 +144,8 @@ impl Default for Config {
             max_version_requests_per_minute: 30,
             privacy_contact: None,
             privacy_country: None,
+            reauth_seconds: 300,
+            log_retention_days: None,
         }
     }
 }

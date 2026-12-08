@@ -85,6 +85,10 @@ max_version_requests_per_minute = 30
 # configuration file of the deployment, never in the repository.
 # privacy_contact = "privacy@example.test"
 # privacy_country = "CA"
+# How long the host keeps the server's log lines, in days, as the operator states it for the
+# privacy page (change `privacy-reauth-retention`). The server writes its JSON lines to stdout and
+# keeps none; the rotation is the host's. Left out, the page says the host decides. Not 0.
+# log_retention_days = 14
 
 # The sign-in of the owners (change owner-auth). The address of the server as the browsers reach
 # it: the redirect addresses given to the providers are <public_url>/auth/<provider>/callback, and
@@ -93,6 +97,9 @@ max_version_requests_per_minute = 30
 # public_url = "https://board.example.test"
 # The lifetime of an owner's session, in seconds (30 days; it does not slide).
 session_seconds = 2592000
+# How recent the sign-in at the provider must be to delete an account, in seconds (change
+# `privacy-reauth-retention`); an older one is confirmed again at the provider first. Not 0.
+reauth_seconds = 300
 # Sign-ins in progress held at once; beyond, a new sign-in is answered 503.
 max_pending_sign_ins = 1000
 # Trust the join address for the owner role, as before owner sign-in: for local development and
