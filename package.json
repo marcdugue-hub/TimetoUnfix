@@ -19,6 +19,7 @@
 		"lint:fix": "biome check --write .",
 		"test:unit": "vitest run",
 		"test:e2e": "playwright test",
+		"test:smoke": "node scripts/test-smoke.ts",
 		"build:core": "bash scripts/build-core.sh",
 		"test:core": "bash scripts/cargo.sh test --workspace",
 		"lint:rust": "bash scripts/cargo.sh fmt --check && bash scripts/cargo.sh clippy --workspace --all-targets -- -D warnings",
