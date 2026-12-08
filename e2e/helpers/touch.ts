@@ -138,3 +138,8 @@ export async function secondFinger(page: Page, held: Pt, at: Pt): Promise<void> 
 	])
 	await touch(page, 'touchEnd', [])
 }
+
+/** Lifts every finger still down. */
+export async function endTouches(page: Page): Promise<void> {
+	await touch(page, 'touchEnd', [])
+}

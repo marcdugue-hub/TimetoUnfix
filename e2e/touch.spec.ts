@@ -9,7 +9,17 @@ import {
 	selectedIds,
 	toScreen,
 } from './helpers'
-import { phonePage, pinch, secondFinger, swipe, tabletPage, tap } from './helpers/touch'
+import { joinBoard, leave, uniqueBoard } from './helpers/participants'
+import {
+	endTouches,
+	phonePage,
+	pinch,
+	secondFinger,
+	swipe,
+	TABLET,
+	tabletPage,
+	tap,
+} from './helpers/touch'
 
 /**
  * The touch input of the board page (change `mobile-touch`, spec `touch-input`): phone and tablet
@@ -161,5 +171,23 @@ test.describe('Two fingers zoom and pan the board', () => {
 		expect({ x: p.x, y: p.y }).toEqual({ x: 200, y: 200 })
 		await expect(undoButton(page)).toBeDisabled()
 		await page.context().close()
+	})
+})
+
+test.describe('A finger shows no pointer to the others', () => {
+	test('A swipe of a guest shows no pointer', async ({ browser }) => {
+		const board = uniqueBoard('swipe shows no pointer')
+		const ada = await joinBoard(browser, board, { role: 'owner' })
+		const bob = await joinBoard(browser, board, { role: 'guest', device: TABLET })
+		const from = await toScreen(bob, { x: 600, y: 600 })
+		// The finger stays down: the release of a finger also leaves the board, which takes a
+		// pointer away, so a pointer sent by the swipe shows while the finger is down.
+		await swipe(bob, from, { x: from.x - 100, y: from.y + 50 }, { lift: false })
+		// The guest of an address has no name: its pointer would be labelled "Guest". Ada's page
+		// must show no pointer at all, a moment after the swipe.
+		await ada.waitForTimeout(1_000)
+		await expect(ada.getByTestId('presence-cursor')).toHaveCount(0)
+		await endTouches(bob)
+		await leave([ada, bob])
 	})
 })
