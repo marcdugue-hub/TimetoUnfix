@@ -742,3 +742,52 @@ async fn deleting_an_account_needs_a_recent_sign_in_at_the_provider_freshness_is
     .await;
     assert_eq!(other_origin, forbidden);
 }
+
+/// The value of the parameter `name` in the query of `url`, if any.
+fn param(url: &str, name: &str) -> Option<String> {
+    url.split_once('?')?
+        .1
+        .split('&')
+        .filter_map(|pair| pair.split_once('='))
+        .find(|(n, _)| *n == name)
+        .map(|(_, v)| v.to_owned())
+}
+
+/// An owner re-authenticates at its provider › A re-authentication asks the provider for a fresh
+/// sign-in
+#[tokio::test]
+async fn an_owner_re_authenticates_at_its_provider_a_re_authentication_asks_the_provider_for_a_fresh_sign_in()
+ {
+    let (fake, config, addr) = server(&[A], "").await;
+    let a = owner_of(addr, &fake, &config, "google", &aged(A, Some(0))).await;
+    let provider = fake.url.as_str();
+    let (status, microsoft, _) =
+        common::auth::start_reauth(addr, "microsoft", "/documents", &a.cookie).await;
+    assert_eq!(status, 303, "{microsoft}");
+    assert!(microsoft.starts_with(provider), "{microsoft}");
+    assert_eq!(param(&microsoft, "max_age").as_deref(), Some("300"));
+    assert_eq!(param(&microsoft, "prompt").as_deref(), Some("login"));
+    let (status, google, _) =
+        common::auth::start_reauth(addr, "google", "/documents", &a.cookie).await;
+    assert_eq!(status, 303, "{google}");
+    assert!(google.starts_with(provider), "{google}");
+    assert_eq!(param(&google, "max_age").as_deref(), Some("300"));
+    assert_eq!(param(&google, "prompt"), None, "{google}");
+    let (plain, _) = common::auth::start_sign_in(addr, "google", "/documents").await;
+    assert_eq!(param(&plain, "max_age"), None, "{plain}");
+    assert_eq!(param(&plain, "prompt"), None, "{plain}");
+}
+
+/// An owner re-authenticates at its provider › A re-authentication without a session goes nowhere
+#[tokio::test]
+async fn an_owner_re_authenticates_at_its_provider_a_re_authentication_without_a_session_goes_nowhere()
+ {
+    let (_fake, _config, addr) = server(&[A], "").await;
+    let (status, location, signin) =
+        common::auth::start_reauth(addr, "google", "/documents", "").await;
+    assert_eq!(
+        (status, location.as_str()),
+        (303, "/documents?sign-in=refused")
+    );
+    assert_eq!(signin, "", "a sign-in cookie was set");
+}
