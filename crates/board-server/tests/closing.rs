@@ -136,3 +136,17 @@ async fn a_refusal_of_the_server_reaches_the_page_at_its_first_connection_an_own
     let addr = start(config_signed_in(&fake, &["ada@example.test"])).await;
     refused_with_handshake(addr, "/board/a", "sign-in-required").await;
 }
+
+/// A refusal of the server reaches the page at its first connection › A link that does not work is explained at once in every browser
+#[tokio::test]
+async fn a_refusal_of_the_server_reaches_the_page_at_its_first_connection_a_link_that_does_not_work_is_explained_at_once_in_every_browser()
+ {
+    let fake = fake_provider().await.expect("the fake provider");
+    let addr = start(config_signed_in(&fake, &["ada@example.test"])).await;
+    refused_with_handshake(
+        addr,
+        "/board/a?link=Kle_q0rmuCQ5Ofo0rFdqEJwGbwSR0Wbsjg1ztn3vjhE&name=Bob",
+        "link-invalid",
+    )
+    .await;
+}
