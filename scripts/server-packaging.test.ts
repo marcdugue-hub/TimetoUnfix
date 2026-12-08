@@ -369,3 +369,47 @@ describe('The example configuration documents every guard', () => {
 		expect(missing).toEqual([])
 	})
 })
+
+/** The files of the deployment that must hold placeholders only. */
+const DEPLOYMENT_FILES = [
+	'deploy/compose.yml',
+	'deploy/Caddyfile',
+	'deploy/board-server.toml',
+	WORKFLOW,
+	'scripts/ship-server-image.ts',
+]
+/** The public addresses of the registry and of the providers, the only real hosts allowed. */
+const PUBLIC_HOSTS = ['ghcr.io', 'accounts.google.com', 'login.microsoftonline.com']
+const EXAMPLE_DOMAIN = /(^|\.)example\.(org|com|test)$/
+/** Documentation, loopback and unspecified addresses (RFC 5737, RFC 1122). */
+const ALLOWED_IP = /^(127\.0\.0\.1|0\.0\.0\.0|192\.0\.2\.\d+|198\.51\.100\.\d+|203\.0\.113\.\d+)$/
+
+describe('The deployment files hold no personal data and no secret', () => {
+	it('Only placeholders in the deployment files', () => {
+		const wrong: string[] = []
+		for (const path of DEPLOYMENT_FILES) {
+			const text = read(path)
+			for (const [, domain = ''] of text.matchAll(/[\w.+-]+@((?:[\w-]+\.)+[a-z]{2,})/g)) {
+				if (!EXAMPLE_DOMAIN.test(domain)) wrong.push(`${path}: e-mail domain ${domain}`)
+			}
+			for (const [host] of text.matchAll(
+				/\b(?:[a-z0-9-]+\.)+(?:org|com|net|io|fr|de|eu|dev|app|cloud|info|me)\b/gi,
+			)) {
+				const lower = host.toLowerCase()
+				if (!EXAMPLE_DOMAIN.test(lower) && !PUBLIC_HOSTS.includes(lower))
+					wrong.push(`${path}: host ${host}`)
+			}
+			for (const [ip] of text.matchAll(/\b\d{1,3}(?:\.\d{1,3}){3}\b/g)) {
+				if (!ALLOWED_IP.test(ip)) wrong.push(`${path}: IP address ${ip}`)
+			}
+			for (const [, key, value = ''] of text.matchAll(
+				/(client_id|client_secret)\s*=\s*"([^"]*)"/g,
+			)) {
+				if (!/^<[^<>]+>$/.test(value)) wrong.push(`${path}: ${key} ${value}`)
+			}
+		}
+		expect(wrong).toEqual([])
+		// The scan sees the providers' secrets (both providers are in the example configuration).
+		expect(read('deploy/board-server.toml').match(/client_secret = "</g)).toHaveLength(2)
+	})
+})
