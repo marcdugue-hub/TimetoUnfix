@@ -612,7 +612,13 @@ impl Editor {
         // An undo or a redo that would change a held element runs on a copy the same way (change
         // `presence`, design D5): its step stays on its stack for after the hold.
         if !self.held_by_others.is_empty()
-            && matches!(input, Input::KeyDown { .. } | Input::Command { .. })
+            && matches!(
+                input,
+                Input::KeyDown { .. }
+                    | Input::Command { .. }
+                    | Input::Undo { .. }
+                    | Input::Redo { .. }
+            )
         {
             return self.handle_on_copy(input, false);
         }
@@ -693,6 +699,8 @@ impl Editor {
                     | Input::EnlargeBase { .. }
                     | Input::EditSelection { .. }
                     | Input::DeleteSelection { .. }
+                    | Input::Undo { .. }
+                    | Input::Redo { .. }
                     | Input::Compose { .. }
                     | Input::Paste { .. }
                     | Input::PasteText { .. }
@@ -853,6 +861,21 @@ impl Editor {
             Input::ReduceToMarker { .. } => self.reduce_to_marker(),
             Input::EnlargeBase { .. } => self.enlarge_base(),
             Input::ResetTextBox { .. } => self.reset_text_box(),
+            Input::CancelPress { .. } => {
+                if !self.cancel_gesture()
+                    && matches!(self.gesture, Gesture::Pointing(_))
+                    && let Gesture::Pointing(p) = std::mem::take(&mut self.gesture)
+                {
+                    // A press under the threshold gives back the selection of before it.
+                    self.selection = p.before;
+                    self.gesture = Gesture::Canceled;
+                }
+            }
+            Input::Undo { .. } | Input::Redo { .. } => {
+                if matches!(self.gesture, Gesture::Idle) {
+                    self.undo_redo(matches!(input, Input::Undo { .. }));
+                }
+            }
             Input::SetShapeStyle {
                 change,
                 preview,
@@ -1260,6 +1283,25 @@ impl Editor {
             };
             hit.then(|| s.id.clone())
         })
+    }
+
+    /// Whether a touch press at this screen point would start a rectangle on the background
+    /// (spec `touch-input`, design D4).
+    /// The same tests as `pointer_down`, in its order, without changing any state: an armed tool,
+    /// the text box, the handles of the selection, then the shapes, held and locked ones included.
+    pub fn touches_background(&self, x: f64, y: f64) -> bool {
+        let screen = pt(x, y);
+        if !matches!(self.gesture, Gesture::Idle) || self.tool.is_some() {
+            return false;
+        }
+        let press_doc = self.screen_to_doc(screen);
+        self.text_box_handle_at(screen).is_none()
+            && !self.press_inside_selected_text_box(press_doc)
+            && self.rotate_handle_at(screen).is_none()
+            && self.resize_handle_at(screen).is_none()
+            && self.end_handle_at(screen).is_none()
+            && self.connection_handle_at(screen).is_none()
+            && self.hit(press_doc).is_none()
     }
 
     // ------------------------------------------------------------------ pointer
@@ -1987,69 +2029,81 @@ impl Editor {
         };
     }
 
+    /// Cancels the gesture in progress, as Escape does during a gesture and as `CancelPress` does
+    /// (change `mobile-touch`, design D4): false, with the gesture left as it was, when there is
+    /// none to cancel.
+    fn cancel_gesture(&mut self) -> bool {
+        match std::mem::take(&mut self.gesture) {
+            Gesture::Translating(t) => {
+                for s in &t.snapshot {
+                    if let Some(d) = self.doc.find_mut(&s.id) {
+                        *d = s.clone();
+                        self.dirty.insert(s.id.clone());
+                    }
+                }
+                self.gesture = Gesture::Canceled;
+            }
+            Gesture::Resizing(r) => {
+                self.cancel_resize(&r);
+                self.gesture = Gesture::Canceled;
+            }
+            Gesture::MovingTextBox(m) => {
+                self.cancel_text_box(&m.snapshot);
+                self.gesture = Gesture::Canceled;
+            }
+            Gesture::ResizingTextBox(r) => {
+                self.cancel_text_box(&r.snapshot);
+                self.gesture = Gesture::Canceled;
+            }
+            Gesture::Rotating(r) => {
+                self.cancel_rotating(&r);
+                self.gesture = Gesture::Canceled;
+            }
+            Gesture::Connecting(c) => {
+                self.cancel_connecting(c);
+                self.gesture = Gesture::Canceled;
+            }
+            Gesture::SlideLabel(g) => {
+                self.cancel_slide(&g);
+                self.gesture = Gesture::Canceled;
+            }
+            Gesture::Brushing(b) => self.cancel_brushing(b),
+            Gesture::Duplicating(d) => {
+                self.cancel_duplicating(d);
+                self.gesture = Gesture::Canceled;
+            }
+            // A drawing is removed with no step, and the tool is disarmed (shapes-core, D12).
+            Gesture::Drawing(d) => {
+                self.cancel_drawing(d);
+                self.gesture = Gesture::Canceled;
+            }
+            // The press already started is canceled, so its release creates nothing.
+            Gesture::Creating(_) => {
+                self.tool = None;
+                self.gesture = Gesture::Canceled;
+            }
+            other => {
+                self.gesture = other;
+                return false;
+            }
+        }
+        true
+    }
+
     fn key_down(&mut self, key: &str, mods: Mods) {
         let key = key.to_lowercase();
         if key == "escape" {
-            match std::mem::take(&mut self.gesture) {
-                Gesture::Translating(t) => {
-                    for s in &t.snapshot {
-                        if let Some(d) = self.doc.find_mut(&s.id) {
-                            *d = s.clone();
-                            self.dirty.insert(s.id.clone());
-                        }
-                    }
-                    self.gesture = Gesture::Canceled;
-                }
-                Gesture::Resizing(r) => {
-                    self.cancel_resize(&r);
-                    self.gesture = Gesture::Canceled;
-                }
-                Gesture::MovingTextBox(m) => {
-                    self.cancel_text_box(&m.snapshot);
-                    self.gesture = Gesture::Canceled;
-                }
-                Gesture::ResizingTextBox(r) => {
-                    self.cancel_text_box(&r.snapshot);
-                    self.gesture = Gesture::Canceled;
-                }
-                Gesture::Rotating(r) => {
-                    self.cancel_rotating(&r);
-                    self.gesture = Gesture::Canceled;
-                }
-                Gesture::Connecting(c) => {
-                    self.cancel_connecting(c);
-                    self.gesture = Gesture::Canceled;
-                }
-                Gesture::SlideLabel(g) => {
-                    self.cancel_slide(&g);
-                    self.gesture = Gesture::Canceled;
-                }
-                Gesture::Brushing(b) => self.cancel_brushing(b),
-                Gesture::Duplicating(d) => {
-                    self.cancel_duplicating(d);
-                    self.gesture = Gesture::Canceled;
-                }
-                // A drawing is removed with no step, and the tool is disarmed (shapes-core, D12).
-                Gesture::Drawing(d) => {
-                    self.cancel_drawing(d);
-                    self.gesture = Gesture::Canceled;
-                }
-                // The press already started is canceled, so its release creates nothing.
-                Gesture::Creating(_) => {
+            // Idle: an armed tool is disarmed, else a selected text box is cleared, else the
+            // selection is cleared like a click on the empty board, with no history entry
+            // (`board-interaction`, "Escape clears the selection").
+            if !self.cancel_gesture() {
+                self.gesture = Gesture::Idle;
+                if self.tool.is_some() {
                     self.tool = None;
-                    self.gesture = Gesture::Canceled;
-                }
-                // Idle: an armed tool is disarmed, else a selected text box is cleared, else the
-                // selection is cleared like a click on the empty board, with no history entry
-                // (`board-interaction`, "Escape clears the selection").
-                _ => {
-                    if self.tool.is_some() {
-                        self.tool = None;
-                    } else if self.text_box.is_some() {
-                        self.text_box = None;
-                    } else {
-                        self.selection.clear();
-                    }
+                } else if self.text_box.is_some() {
+                    self.text_box = None;
+                } else {
+                    self.selection.clear();
                 }
             }
             return;
@@ -2098,9 +2152,15 @@ impl Editor {
         }
         let redo = (key == "z" && mods.accel && mods.shift) || (key == "y" && mods.ctrl);
         let undo = key == "z" && mods.accel && !mods.shift;
-        if !undo && !redo {
-            return;
+        if undo || redo {
+            self.undo_redo(undo);
         }
+    }
+
+    /// Undoes (or redoes) one step: what Cmd/Ctrl+Z and Cmd/Ctrl+Shift+Z do, and what the `Undo`
+    /// and `Redo` inputs of the touch toolbar do (change `mobile-touch`, design D4).
+    fn undo_redo(&mut self, undo: bool) {
+        let redo = !undo;
         // The steps another participant overtook are dropped first, so that a skipped step of
         // another page switches no page (change `author-undo`, design D2).
         self.history.drop_overtaken(undo);

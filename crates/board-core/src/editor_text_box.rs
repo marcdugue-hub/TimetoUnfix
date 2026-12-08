@@ -100,12 +100,30 @@ impl Editor {
     /// A press on one of the eight handles of the selected text box. Corners are tested before
     /// edges, and the nearest of the handles hit wins, as for the handles of a shape.
     pub(super) fn press_on_text_box_handle(&mut self, screen: Pt) -> bool {
-        let Some(id) = self.text_box_visible().cloned() else {
+        let Some((snapshot, rect, handle)) = self.text_box_handle_at(screen) else {
             return false;
         };
-        let Some(snapshot) = self.doc.find(&id).cloned() else {
-            return false;
-        };
+        // The first gesture stores the box the user sees: the tight box of an auto label (design
+        // D6), or the stored box as it is.
+        let start = textbox::store(&snapshot, rect);
+        self.gesture = Gesture::ResizingTextBox(ResizingTextBox {
+            snapshot,
+            start,
+            handle,
+            press_screen: screen,
+            started: false,
+        });
+        true
+    }
+
+    /// The handle of the selected text box under a screen point, with the shape and its box; no
+    /// state changes (shared with `touches_background`, change `mobile-touch`, design D4).
+    pub(super) fn text_box_handle_at(
+        &self,
+        screen: Pt,
+    ) -> Option<(Shape, crate::resize::Rect, Handle)> {
+        let id = self.text_box_visible()?;
+        let snapshot = self.doc.find(id).cloned()?;
         let rect = self.resolved_box(&snapshot);
         let nearest = |handles: &[Handle]| {
             handles
@@ -120,20 +138,8 @@ impl Editor {
                 .min_by(|a, b| a.1.total_cmp(&b.1))
                 .map(|(h, _)| h)
         };
-        let Some(handle) = nearest(&Handle::CORNERS).or_else(|| nearest(&Handle::EDGES)) else {
-            return false;
-        };
-        // The first gesture stores the box the user sees: the tight box of an auto label (design
-        // D6), or the stored box as it is.
-        let start = textbox::store(&snapshot, rect);
-        self.gesture = Gesture::ResizingTextBox(ResizingTextBox {
-            snapshot,
-            start,
-            handle,
-            press_screen: screen,
-            started: false,
-        });
-        true
+        let handle = nearest(&Handle::CORNERS).or_else(|| nearest(&Handle::EDGES))?;
+        Some((snapshot, rect, handle))
     }
 
     /// The drag of the box starts with the press point and the box the shape had: the shape

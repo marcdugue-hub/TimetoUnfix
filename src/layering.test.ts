@@ -398,3 +398,28 @@ describe('The privacy route of the page', () => {
 		expect(named).toEqual(['app/collab/privacy.ts'])
 	})
 })
+
+/**
+ * The touch views of the page (change `mobile-touch`, design D12): `src/app/touch/` classifies the
+ * device, tracks the fingers and draws the touch toolbar and the phone notice; it neither fetches
+ * nor opens a socket, and takes only types from `src/app/collab/`.
+ */
+describe('The touch views of the page', () => {
+	const files = sourceFiles(SRC)
+	const rel = (f: string) => relative(SRC, f).split('\\').join('/')
+
+	it('keeps the touch views from the network', () => {
+		const views = files.filter((f) => rel(f).startsWith('app/touch/'))
+		expect(views.length).toBeGreaterThan(0)
+		const offenders = views
+			.filter((f) => {
+				const text = readFileSync(f, 'utf8')
+				return (
+					/\bfetch\s*\(|\bnew\s+WebSocket\b|\bXMLHttpRequest\b/.test(text) ||
+					imports(text).some((i) => /(^|\/)collab\//.test(i.from) && !i.typeOnly)
+				)
+			})
+			.map(rel)
+		expect(offenders).toEqual([])
+	})
+})

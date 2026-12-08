@@ -71,17 +71,20 @@ impl Editor {
         })
     }
 
+    /// The shape whose rotation handle lies under a screen point; no state changes (shared with
+    /// `touches_background`, change `mobile-touch`, design D4).
+    pub(super) fn rotate_handle_at(&self, screen: Pt) -> Option<&Shape> {
+        let shape = self.rotatable()?;
+        rotation::hit(shape, self.screen_to_doc(screen), self.camera.zoom).then_some(shape)
+    }
+
     /// Starts a rotation when a press hits the handle of the only selected note, or turns the
     /// shape upright when it is the second press of a double click. Never selects, moves or
     /// resizes anything else.
     pub(super) fn press_on_rotate_handle(&mut self, screen: Pt, mods: Mods, t: f64) -> bool {
-        let Some(shape) = self.rotatable() else {
+        let Some(shape) = self.rotate_handle_at(screen) else {
             return false;
         };
-        let press = self.screen_to_doc(screen);
-        if !rotation::hit(shape, press, self.camera.zoom) {
-            return false;
-        }
         let snapshot = shape.clone();
         // The second press of a double click resets the angle, as one entry, and the gesture then
         // turns the upright shape from 0 (design D5).

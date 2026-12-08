@@ -1,4 +1,4 @@
-import type { Browser, Page } from '@playwright/test'
+import type { Browser, BrowserContextOptions, Page } from '@playwright/test'
 import type { Shape } from '../../src/core-pkg/board'
 import { installLink } from './link'
 
@@ -37,9 +37,11 @@ export async function joinBoard(
 		before?: (page: Page) => unknown
 		/** The port of another board-server than the shared one (`startServer`). */
 		port?: string
+		/** The options of a device for the context: a phone or a tablet (change `mobile-touch`). */
+		device?: BrowserContextOptions
 	} = {},
 ): Promise<Page> {
-	const context = await browser.newContext()
+	const context = await browser.newContext(opts.device)
 	const page = await context.newPage()
 	if (opts.delayMs) await delayBoard(page, opts.delayMs)
 	if (opts.link) await installLink(page)

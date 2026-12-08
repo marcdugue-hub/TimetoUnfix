@@ -611,6 +611,12 @@ export const en = {
 	'account.deleteNote': 'You may be asked to sign in again to confirm.',
 	'account.reauthFailed': 'Your sign-in could not be confirmed. Your account was not deleted.',
 	'auth.accountDeleted': 'Your account has been deleted.',
+	'touch.toolbar': 'Touch tools',
+	'touch.postIt': 'Post-it',
+	'touch.editText': 'Edit text',
+	'touch.undo': 'Undo',
+	'touch.redo': 'Redo',
+	'touch.viewOnly': 'View only on a phone',
 } as const
 
 export type Key = keyof typeof en

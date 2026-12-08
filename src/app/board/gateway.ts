@@ -12,6 +12,7 @@ import type {
 	DocumentColor,
 	DocumentProperties,
 	FrameRatio,
+	HistoryCounts,
 	ImageCode,
 	ImageItem,
 	ImageResult,
@@ -64,6 +65,8 @@ import type { ExportInfo, ExportScope } from '../export/ExportDialog'
 import { frameBox, frameParts, partsOfIds, type ScopeShape, selectionIds } from '../export/scope'
 import type { FrameNameSession } from '../frames/FrameNameField'
 import type { FrameSession } from '../frames/FrameToolbar'
+import type { DeviceClass } from '../touch/device'
+import { TouchTracker } from '../touch/gestures'
 
 /** The height of the name field of a frame, in pixels (its CSS). */
 const FRAME_FIELD_HEIGHT = 20
@@ -475,6 +478,16 @@ export interface UiState {
 	 * window when it is shown, so that a change of language rewrites it.
 	 */
 	imageRefusals: readonly ImageRefusal[]
+	/**
+	 * What Undo and Redo can take back and replay (change `mobile-touch`, design D8): the touch
+	 * toolbar enables its buttons from it.
+	 */
+	history: HistoryCounts
+	/**
+	 * The selection is one shape whose kind carries a text (design D8): Edit text of the touch
+	 * toolbar opens it.
+	 */
+	textSelected: boolean
 	/** The pages of the document, in order, and the id of the current one (change `pages-ui`). */
 	pages: readonly PageInfo[]
 	currentPage: string
@@ -625,6 +638,18 @@ export class BoardGateway {
 	private imports = 0
 	/** The last point of the board the pointer was over, in screen pixels relative to the board. */
 	private pointer: { x: number; y: number } | null = null
+	/** The class of the device the page runs on (change `mobile-touch`, design D1, D2). */
+	private deviceClass: DeviceClass = 'desktop'
+	/** The board is view only on this device (a phone, design D5), whatever `setReadOnly` asks. */
+	private deviceViewOnly = false
+	/** What `setReadOnly` last asked (the connection, the role). */
+	private readOnlyAsked = false
+	/** The fingers on the board (change `mobile-touch`, design D3). */
+	private readonly touch = new TouchTracker({
+		deviceClass: () => this.deviceClass,
+		touchesBackground: (x, y) => this.board.touches_background(x, y),
+		camera: () => this.board.camera(),
+	})
 	private lastDelta: Delta | undefined
 	/**
 	 * The three properties of the document, read from the core when it is seeded or opened and
@@ -843,11 +868,29 @@ export class BoardGateway {
 	}
 
 	/**
+	 * The class of the device (change `mobile-touch`, design D2): on a phone the tracker pans
+	 * every first finger and forwards no touch press to the core.
+	 */
+	setDeviceClass(cls: DeviceClass): void {
+		this.deviceClass = cls
+	}
+
+	/**
 	 * Turns the board read-only while an online page has lost its connection, or editable again
 	 * (change `online-client`, design D4). Session state, sent unrecorded.
 	 */
 	setReadOnly(on: boolean): void {
-		this.send({ type: 'setReadOnly', on, t: 0 }, false)
+		this.readOnlyAsked = on
+		this.send({ type: 'setReadOnly', on: on || this.deviceViewOnly, t: 0 }, false)
+	}
+
+	/**
+	 * Makes the board view only for the device (change `mobile-touch`, design D5): a phone. The
+	 * flag holds whatever `setReadOnly` is asked afterwards, so that a reconnection keeps it.
+	 */
+	setDeviceViewOnly(on: boolean): void {
+		this.deviceViewOnly = on
+		this.setReadOnly(this.readOnlyAsked)
 	}
 
 	/**
@@ -2361,6 +2404,16 @@ export class BoardGateway {
 		this.send({ type: 'arrange', command, t: performance.now() })
 	}
 
+	/** Takes back the last gesture, as Cmd/Ctrl+Z does (change `mobile-touch`, design D4, D8). */
+	undo(): void {
+		this.send({ type: 'undo', t: performance.now() })
+	}
+
+	/** Replays the gesture taken back, as Cmd/Ctrl+Shift+Z does (design D4, D8). */
+	redo(): void {
+		this.send({ type: 'redo', t: performance.now() })
+	}
+
 	/** What Enter does: opens the name of the selected avatar. */
 	editSelection(): void {
 		this.send({ type: 'editSelection', t: performance.now() })
@@ -2594,6 +2647,13 @@ export class BoardGateway {
 		this.modified = delta.modified
 		this.reportModified()
 		this.publish()
+	}
+
+	/** One shape selected, whose kind carries a text (change `mobile-touch`, design D8). */
+	private textSelected(delta: Delta): boolean {
+		const [one, ...more] = delta.selection
+		if (!one || more.length > 0) return false
+		return this.definitions.find((d) => d.key === one.kind)?.text !== undefined
 	}
 
 	private lastFrameName: FrameNameSession | null = null
@@ -3397,6 +3457,8 @@ export class BoardGateway {
 			exportable: delta.exportable,
 			blockedWindow: this.blocked ? ('document' in this.blocked ? 'document' : 'blank') : null,
 			imageRefusals: this.refusals,
+			history: this.board.history(),
+			textSelected: this.textSelected(delta),
 			pages: delta.pages,
 			currentPage: delta.page,
 			slides: this.slides,
@@ -3623,9 +3685,74 @@ export class BoardGateway {
 		})
 	}
 
+	/**
+	 * A finger on the board (change `mobile-touch`, design D3): the tracker decides, and the
+	 * gateway forwards the press as a mouse press, moves the camera through recorded `setCamera`
+	 * inputs, or turns a tap on the background into a click.
+	 */
+	private touchInput(
+		e: PointerEvent,
+		phase: 'down' | 'move' | 'up' | 'cancel',
+		forward: (e: PointerEvent) => void,
+	): void {
+		const at = this.local(e)
+		const action =
+			phase === 'down'
+				? this.touch.down(e.pointerId, at.x, at.y)
+				: phase === 'move'
+					? this.touch.move(e.pointerId, at.x, at.y)
+					: phase === 'up'
+						? this.touch.up(e.pointerId, at.x, at.y)
+						: this.touch.cancel(e.pointerId)
+		switch (action.type) {
+			case 'forward':
+				forward(e)
+				break
+			case 'pan': {
+				const c = this.board.camera()
+				this.placeCamera({ x: c.x - action.dx / c.zoom, y: c.y - action.dy / c.zoom, zoom: c.zoom })
+				break
+			}
+			case 'pinch':
+				this.placeCamera(action.camera)
+				break
+			case 'cancelPress':
+				this.send({ type: 'cancelPress', t: e.timeStamp })
+				break
+			case 'click':
+				this.send({ type: 'pointerDown', ...at, button: 0, mods: modsOf(e), t: e.timeStamp })
+				this.send({ type: 'pointerUp', ...at, button: 0, mods: modsOf(e), t: e.timeStamp })
+				break
+			default:
+				break
+		}
+	}
+
+	/** Puts the top left corner of the board at a document point, as one recorded `setCamera` input. */
+	private placeCamera({ x, y, zoom }: { x: number; y: number; zoom: number }): void {
+		const r = this.root.getBoundingClientRect()
+		this.send({
+			type: 'setCamera',
+			centerX: x + r.width / (2 * zoom),
+			centerY: y + r.height / (2 * zoom),
+			zoom,
+			width: r.width,
+			height: r.height,
+			t: performance.now(),
+		})
+	}
+
 	attach(): () => void {
 		const root = this.root
+		const touchDown = (e: PointerEvent) => {
+			e.preventDefault()
+			this.touchInput(e, 'down', mouseDown)
+		}
 		const down = (e: PointerEvent) => {
+			if (e.pointerType === 'touch') return touchDown(e)
+			mouseDown(e)
+		}
+		const mouseDown = (e: PointerEvent) => {
 			if (e.button !== 0) return
 			this.openLinkAt(e)
 			e.preventDefault()
@@ -3649,6 +3776,10 @@ export class BoardGateway {
 			})
 		}
 		const move = (e: PointerEvent) => {
+			if (e.pointerType === 'touch') return this.touchInput(e, 'move', mouseMove)
+			mouseMove(e)
+		}
+		const mouseMove = (e: PointerEvent) => {
 			this.pointer = this.local(e)
 			if (!this.pressed) return
 			const start = this.perfOn ? performance.now() : 0
@@ -3656,6 +3787,10 @@ export class BoardGateway {
 			if (this.perfOn) this.perfMoves.push(performance.now() - start)
 		}
 		const up = (e: PointerEvent) => {
+			if (e.pointerType === 'touch') return this.touchInput(e, 'up', mouseUp)
+			mouseUp(e)
+		}
+		const mouseUp = (e: PointerEvent) => {
 			if (e.button !== 0 || !this.pressed) return
 			this.pressed = false
 			if (root.hasPointerCapture(e.pointerId)) root.releasePointerCapture(e.pointerId)
@@ -3670,6 +3805,10 @@ export class BoardGateway {
 		// A browser that cancels the pointer (a system gesture) must never leave a gesture open: the
 		// cancel is a release at the last point.
 		const cancel = (e: PointerEvent) => {
+			if (e.pointerType === 'touch') return this.touchInput(e, 'cancel', mouseCancel)
+			mouseCancel(e)
+		}
+		const mouseCancel = (e: PointerEvent) => {
 			if (!this.pressed) return
 			this.pressed = false
 			if (root.hasPointerCapture(e.pointerId)) root.releasePointerCapture(e.pointerId)

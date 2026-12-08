@@ -99,7 +99,7 @@ createRoot(root).render(
 				returned={returned}
 			/>
 		) : (
-			<BoardPage host={host} />
+			<BoardPage host={host} shell={!!window.ttufx} />
 		)}
 	</StrictMode>,
 )
