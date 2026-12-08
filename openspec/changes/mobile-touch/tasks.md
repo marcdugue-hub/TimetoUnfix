@@ -90,27 +90,27 @@ Test levels and commands:
 
 ## 12. Undo/redo impact
 
-- [ ] 12.1 Check that every touch gesture that changes the document has its e2e undo and redo test with the touch toolbar buttons: the drag (10.2), the text (10.5), the created Post-it (11.3); that Undo in an online document touches only the page's own gesture (11.7); and that the camera gestures and the cancel leave Undo disabled (6.1, 7.1, 7.4). No code: tick it in the `docs:` commit of section 16.
+- [x] 12.1 Check that every touch gesture that changes the document has its e2e undo and redo test with the touch toolbar buttons: the drag (10.2), the text (10.5), the created Post-it (11.3); that Undo in an online document touches only the page's own gesture (11.7); and that the camera gestures and the cancel leave Undo disabled (6.1, 7.1, 7.4). No code: tick it in the `docs:` commit of section 16.
 
 ## 13. The mouse stays the mouse
 
-- [ ] 13.1 Write the tests `The mouse and pen gestures stay the same on every device › A mouse drag on the background of a tablet page draws a rectangle` and `… › A mouse drag on a shape of a tablet page moves it` (tablet context, `page.mouse`). Run the touch file with `-g "A mouse drag"`; expected to pass at once (the mouse path is untouched, design D2): guards.
+- [x] 13.1 Write the tests `The mouse and pen gestures stay the same on every device › A mouse drag on the background of a tablet page draws a rectangle` and `… › A mouse drag on a shape of a tablet page moves it` (tablet context, `page.mouse`). Run the touch file with `-g "A mouse drag"`; expected to pass at once (the mouse path is untouched, design D2): guards.
 
 ## 14. A phone in an online workshop
 
-- [ ] 14.1 Write the test `A participant follows an online board from a phone › A phone joins a board by its guest link` in `e2e/phone-follow.spec.ts` (the signed-in server of `startSignedIn`, the guest link made by the owner in the Share dialog and opened in a phone context; `document.documentElement.scrollWidth <= innerWidth`). Run the phone file with `-g "A phone joins"`; expected to pass at once after 5.2 if the narrow top bar fits; if the page is wider, its Green follows (CSS of the top bar).
-- [ ] 14.2 Write the test `… › A phone shows the pointers of the others` (signed-in server of `startSignedIn`, Bob by the guest link on a phone context). Run the phone file with `-g "A phone shows the pointers"`; expected to pass at once (the cursor layer is not hidden on a phone): guard.
-- [ ] 14.3 Write the test `… › A phone follows the facilitator's page` (helpers of `e2e/facilitation.spec.ts`). Run the phone file with `-g "A phone follows the facilitator"`; expected to pass at once if the page control of the phone shows the page name; if it fails, its Green follows.
-- [ ] 14.4 Write the test `… › A phone follows the presentation` (the slide's box within the viewport, then a mouse drag on a shape of Bob's page changes nothing). Run the phone file with `-g "A phone follows the presentation"`; expected to pass at once if the presentation view fits its slide to the viewport; if it fails, its Green follows.
+- [x] 14.1 Write the test `A participant follows an online board from a phone › A phone joins a board by its guest link` in `e2e/phone-follow.spec.ts` (the signed-in server of `startSignedIn`, the guest link made by the owner in the Share dialog and opened in a phone context; `document.documentElement.scrollWidth <= innerWidth`). Run the phone file with `-g "A phone joins"`; expected to pass at once after 5.2 if the narrow top bar fits; if the page is wider, its Green follows (CSS of the top bar).
+- [x] 14.2 Write the test `… › A phone shows the pointers of the others` (signed-in server of `startSignedIn`, Bob by the guest link on a phone context). Run the phone file with `-g "A phone shows the pointers"`; expected to pass at once (the cursor layer is not hidden on a phone): guard.
+- [x] 14.3 Write the test `… › A phone follows the facilitator's page` (helpers of `e2e/facilitation.spec.ts`). Run the phone file with `-g "A phone follows the facilitator"`; expected to pass at once if the page control of the phone shows the page name; if it fails, its Green follows.
+- [x] 14.4 Write the test `… › A phone follows the presentation` (the slide's box within the viewport, then a mouse drag on a shape of Bob's page changes nothing). Run the phone file with `-g "A phone follows the presentation"`; expected to pass at once if the presentation view fits its slide to the viewport; if it fails, its Green follows.
 
 ## 15. Languages
 
-- [ ] 15.1 Write the tests `The touch input is named in both languages › The touch toolbar is written in English`, `… › The touch toolbar is written in French` and `… › The phone notice is written in French` (Playwright `locale`). Run the touch file with `-g "is written in"`; expected to pass at once after 4.2 and 5.2: guards; a missing French word fails on its text, and its Green follows.
+- [x] 15.1 Write the tests `The touch input is named in both languages › The touch toolbar is written in English`, `… › The touch toolbar is written in French` and `… › The phone notice is written in French` (Playwright `locale`). Run the touch file with `-g "is written in"`; expected to pass at once after 4.2 and 5.2: guards; a missing French word fails on its text, and its Green follows.
 
 ## 16. Layering, documentation and gate
 
-- [ ] 16.1 Write the Vitest test in `src/layering.test.ts` (a block "The touch views of the page" modelled on the presence block): `src/app/touch/` imports no value from `src/app/collab/` and calls no `fetch`, `WebSocket` or `XMLHttpRequest` (design D12). Run `npx vitest run src/layering.test.ts`; expected to pass at once if sections 1 to 11 kept the folder clean: guard; if it fails, the Green moves the offending code out. (It may be written right after 1.2 instead, so that it guards every later commit.)
-- [ ] 16.2 Write `docs/decisions/0125-mobile-touch.md` (next free number at that time; design D1 to D12 and the choices made without the owner) and its row in `docs/decisions/README.md`; a line for `src/app/touch/` in the Layers section of `AGENTS.md`.
+- [x] 16.1 Write the Vitest test in `src/layering.test.ts` (a block "The touch views of the page" modelled on the presence block): `src/app/touch/` imports no value from `src/app/collab/` and calls no `fetch`, `WebSocket` or `XMLHttpRequest` (design D12). Run `npx vitest run src/layering.test.ts`; expected to pass at once if sections 1 to 11 kept the folder clean: guard; if it fails, the Green moves the offending code out. (It may be written right after 1.2 instead, so that it guards every later commit.)
+- [x] 16.2 Write `docs/decisions/0125-mobile-touch.md` (next free number at that time; design D1 to D12 and the choices made without the owner) and its row in `docs/decisions/README.md`; a line for `src/app/touch/` in the Layers section of `AGENTS.md`.
 - [ ] 16.3 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `TTUFX_PORT=5193 TTUFX_SERVER_PORT=7185 TTUFX_SERVED_PORT=7187 npx playwright test e2e/touch.spec.ts e2e/phone-follow.spec.ts e2e/presence.spec.ts e2e/facilitation.spec.ts --project=chromium`, then the full `npm run test:e2e` with the same ports; all green. Tick the tasks in a `docs:` commit.
 
 ## Workflow follow-up

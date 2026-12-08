@@ -119,6 +119,16 @@ During apply, `docs/decisions/0125-mobile-touch.md` (next free number when apply
 - "A swipe of a guest shows no pointer": the guest joins by its address (`joinBoard` with a `device` option) and has no name, so the test checks that the owner's page shows no pointer at all, while the finger is still down (a lifted finger also leaves the board, which already takes a pointer away).
 - Playwright runs of this apply use `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 TTUFX_SERVED_PORT=7183` (the ports the coordinator gave this run).
 
+## Choices made during apply (part B, sections 9 to 16)
+
+- The gateway learns the class through `setDeviceClass(cls)` and the view-only flag through `setDeviceViewOnly(on)`, both called by `BoardPage.tsx` when the gateway is created and whenever the class changes (a resize).
+- The touch toolbar takes callbacks and flags as props (`canUndo`, `canRedo`, `postIt`, `canEditText` and their handlers) instead of the gateway itself; `BoardPage.tsx` wires them to `gateway.undo()`, `redo()`, `setTool()` and `editSelection()`. The `UiState` gains `history` (the counts, read with every delta) and `textSelected` (one selected shape whose kind carries a text, from the kind table's `text`).
+- The reader role reaches the toolbar as a `reader` state of `BoardPage.tsx`, set from the client's role on every change.
+- The French scenarios of the touch input (`i18n`, "is written in French") seed a document that records French: the window speaks the language of its document, English by default whatever the locale (spec `i18n`, "The interface speaks English unless the document records French"). "The language of the browser" of the delta spec is read as the language of the window.
+- The phone scenarios of `touch-input` with an online board place the Post-it within the 390 pixels of the phone and have the owner clear her selection first (a selected shape is held for the others).
+- "A phone follows the presentation" measures the slide once the glide from the first slide is over: during the transition the view is between the two slides.
+- "A phone shows the pointers of the others" checks that the pointer labelled "Ada" exists on Bob's page; Ada's and Bob's cameras differ, so it is not asserted within the phone's screen.
+
 ## Risks / Trade-offs
 
 - [The on-screen keyboard and real finger jitter cannot be emulated] → the focus is asserted, D9 keeps the focus in the gesture, and the WebKit smoke on the iPad descriptor checks the same flows; the owner checks on a real device before the workshop.
