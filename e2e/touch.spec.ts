@@ -1,6 +1,15 @@
 import { type Browser, expect, type Page, test } from '@playwright/test'
-import { centerOf, openEditor, postIt, readShape, seed, selectedIds, toScreen } from './helpers'
-import { phonePage, swipe, tabletPage, tap } from './helpers/touch'
+import {
+	centerOf,
+	openEditor,
+	postIt,
+	readCamera,
+	readShape,
+	seed,
+	selectedIds,
+	toScreen,
+} from './helpers'
+import { phonePage, pinch, swipe, tabletPage, tap } from './helpers/touch'
 
 /**
  * The touch input of the board page (change `mobile-touch`, spec `touch-input`): phone and tablet
@@ -84,6 +93,36 @@ test.describe('One finger on the background pans the board', () => {
 		const page = await tabletWithSelectedNote(browser)
 		await tap(page, await toScreen(page, { x: 600, y: 600 }))
 		expect(await selectedIds(page)).toEqual([])
+		await page.context().close()
+	})
+})
+
+test.describe('Two fingers zoom and pan the board', () => {
+	test('Spreading two fingers zooms in about their midpoint', async ({ browser }) => {
+		const page = await tabletPage(browser)
+		await seed(page, ONE_NOTE)
+		expect((await readCamera(page)).zoom).toBe(1)
+		const point = { x: 300, y: 300 }
+		const centre = await toScreen(page, point)
+		await pinch(page, centre, 100, 200)
+		expect((await readCamera(page)).zoom).toBeCloseTo(2, 2)
+		const now = await toScreen(page, point)
+		expect(now.x).toBeCloseTo(centre.x, 0)
+		expect(now.y).toBeCloseTo(centre.y, 0)
+		await expect(undoButton(page)).toBeDisabled()
+		await page.context().close()
+	})
+
+	test('Moving two fingers together pans the board', async ({ browser }) => {
+		const page = await tabletPage(browser)
+		await seed(page, ONE_NOTE)
+		const before = await toScreen(page, { x: 200, y: 200 })
+		const centre = await toScreen(page, { x: 600, y: 500 })
+		await pinch(page, centre, 100, 100, { to: { x: centre.x, y: centre.y + 80 } })
+		expect((await readCamera(page)).zoom).toBeCloseTo(1, 3)
+		const after = await toScreen(page, { x: 200, y: 200 })
+		expect(after.x).toBeCloseTo(before.x, 0)
+		expect(after.y).toBeCloseTo(before.y + 80, 0)
 		await page.context().close()
 	})
 })
