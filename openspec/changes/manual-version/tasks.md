@@ -8,8 +8,8 @@ Test levels: server → `cargo test -p board-server --test versions` and `--test
 
 ## 0. The page reads the new kind (first, so that the page never breaks on a `manual` version, design D6)
 
-- [ ] 0.1 Write the failing Vitest test `reads a version made by hand` in `src/app/collab/versions.test.ts` (beside `reads the versions of a board`: an answer holding a version of kind `manual` resolves to that list). Run `npx vitest run src/app/collab/versions.test.ts`; expected failure: the `toEqual` assertion, the call resolving to the unavailable refusal instead of the versions.
-- [ ] 0.2 Implement it: `manual` in `VersionEntry.kind` and `isVersion` (nothing else of the page: the dialog lists such a row without a mark until 9.2).
+- [x] 0.1 Write the failing Vitest test `reads a version made by hand` in `src/app/collab/versions.test.ts` (beside `reads the versions of a board`: an answer holding a version of kind `manual` resolves to that list). Run `npx vitest run src/app/collab/versions.test.ts`; expected failure: the `toEqual` assertion, the call resolving to the unavailable refusal instead of the versions.
+- [x] 0.2 Implement it: `manual` in `VersionEntry.kind` and `isVersion` (nothing else of the page: the dialog lists such a row without a mark until 9.2).
 
 ## 1. Shells (first, so that every server Red fails on an assertion)
 

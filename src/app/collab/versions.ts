@@ -11,7 +11,7 @@ import { boardAddress, call, isRefused, type Refused, UNAVAILABLE } from './docu
 export interface VersionEntry {
 	id: number
 	time: number
-	kind: 'daily' | 'before-restore'
+	kind: 'daily' | 'before-restore' | 'manual'
 }
 
 function isVersion(value: unknown): value is VersionEntry {
@@ -21,7 +21,7 @@ function isVersion(value: unknown): value is VersionEntry {
 		entry !== null &&
 		typeof entry.id === 'number' &&
 		typeof entry.time === 'number' &&
-		(entry.kind === 'daily' || entry.kind === 'before-restore')
+		(entry.kind === 'daily' || entry.kind === 'before-restore' || entry.kind === 'manual')
 	)
 }
 
