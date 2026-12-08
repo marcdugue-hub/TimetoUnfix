@@ -412,4 +412,23 @@ test.describe('A tablet has a minimal touch toolbar', () => {
 		expect((await readShape(page, created.id)).text).toBe('Idea')
 		await page.context().close()
 	})
+
+	test('Undo removes the created Post-it and Redo brings it back', async ({ browser }) => {
+		const page = await tabletPage(browser)
+		await seed(page, { shapes: [] })
+		await tap(page, await buttonCentre(postItButton(page)))
+		await tap(page, await toScreen(page, { x: 500, y: 500 }))
+		await tap(page, await toScreen(page, { x: 800, y: 800 }))
+		expect(await editingId(page)).toBeNull()
+		const created = await readShapes(page)
+		expect(created.map((s) => s.kind)).toEqual(['postIt'])
+		await tap(page, await buttonCentre(undoButton(page)))
+		expect(await readShapes(page)).toEqual([])
+		await tap(page, await buttonCentre(redoButton(page)))
+		const back = await readShapes(page)
+		expect(back.map(({ id, x, y }) => ({ id, x, y }))).toEqual(
+			created.map(({ id, x, y }) => ({ id, x, y })),
+		)
+		await page.context().close()
+	})
 })
