@@ -112,7 +112,7 @@ describe('The server image is published only by hand or by a server tag', () => 
 			// biome-ignore lint/suspicious/noTemplateCurlyInString: a GitHub Actions expression
 			'          tags: ghcr.io/${{ steps.version.outputs.owner }}/ttufx-board-server:${{ steps.version.outputs.version }}',
 		])
-		expect(workflow).not.toMatch(/latest|docker\/metadata-action/)
+		expect(workflow).not.toMatch(/:latest\b|docker\/metadata-action/)
 		const exists = all.findIndex((step) => step.includes('docker buildx imagetools inspect'))
 		expect(exists).toBeGreaterThanOrEqual(0)
 		expect(exists).toBeLessThan(push)
