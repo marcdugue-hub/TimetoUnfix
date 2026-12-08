@@ -20,8 +20,8 @@ Test levels: server → `cargo test -p board-server --test versions` and `--test
 
 - [x] 2.1 Write the failing test `An owner creates a version by hand › Creating a version outside the owners is refused` (guest and reader tokens from the link routes, a request without an `Origin` header and one with a foreign `Origin`, board "t" put in the trash by `DELETE /board/t`, rows read with `rows`). Run `cargo test -p board-server --test versions creating_a_version_outside_the_owners`; expected failure: the first answer is 501, not 403 `forbidden`.
 - [x] 2.2 Implement it: in `versions::create`, `owner_request(…, true)` → 403, then `refused_in_trash` → 400; a checked request still answers 501 (design D2).
-- [ ] 2.3 Write the failing test `An owner creates a version by hand › Creating a version below the minimum free disk is refused` (`min_free_disk_gb = 1000000000`, as the restore test). Run `cargo test -p board-server --test versions creating_a_version_below_the_minimum_free_disk`; expected failure: 501, not 507 `disk-low`.
-- [ ] 2.4 Implement it: the `media::room_for` check after the trash check.
+- [x] 2.3 Write the failing test `An owner creates a version by hand › Creating a version below the minimum free disk is refused` (`min_free_disk_gb = 1000000000`, as the restore test). Run `cargo test -p board-server --test versions creating_a_version_below_the_minimum_free_disk`; expected failure: 501, not 507 `disk-low`.
+- [x] 2.4 Implement it: the `media::room_for` check after the trash check.
 
 ## 3. Creating
 

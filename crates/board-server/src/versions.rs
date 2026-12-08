@@ -76,7 +76,17 @@ pub(crate) async fn create(
     if let Some(refused) = refused_in_trash(&hub, &name).await {
         return refused;
     }
+    if !crate::media::room_for(&hub.config, 0) {
+        return disk_low();
+    }
     answer(StatusCode::NOT_IMPLEMENTED, json!({}))
+}
+
+fn disk_low() -> Response {
+    answer(
+        StatusCode::INSUFFICIENT_STORAGE,
+        json!({ "code": "disk-low" }),
+    )
 }
 
 fn no_version() -> Response {
@@ -110,10 +120,7 @@ pub(crate) async fn restore(
     };
     // A restore writes two documents: refused below the minimum free disk (design D5).
     if !crate::media::room_for(&hub.config, 0) {
-        return answer(
-            StatusCode::INSUFFICIENT_STORAGE,
-            json!({ "code": "disk-low" }),
-        );
+        return disk_low();
     }
     // The version is checked like an imported document, before any write.
     let whole = board_model::Patch {
