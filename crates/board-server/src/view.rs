@@ -374,7 +374,7 @@ pub(crate) fn mask(page: &Page, frame: &str) -> Page {
 
 #[cfg(test)]
 mod tests {
-    use super::{diff, mask, view_document, view_patch};
+    use super::{diff, mask, view_document, view_lent_patch, view_patch};
     use board_model::{AssetRef, Document, Page, PageId, Patch, PatchOp, Settings, Shape, ShapeId};
     use serde_json::json;
 
@@ -856,5 +856,45 @@ mod tests {
         let new = page("p", vec![attached, child, shape("n", "postIt")]);
         let ops = diff(&old, &new);
         assert_eq!(applied(&old, ops).shapes, new.shapes);
+    }
+    /// A lent slide page holds only what the slide shows › A shape moved into the slide reaches
+    /// the follower (regression: a page holding two shapes of the same id, which a page creation
+    /// can bring, never panics the diff and never names a hidden shape).
+    #[test]
+    fn diff_of_a_page_with_two_shapes_of_the_same_id_never_panics() {
+        let mut doc = three_pages();
+        doc.pages[1] = framed(vec![
+            boxed("x", "postIt", 900.0, 900.0, 50.0, 50.0),
+            boxed("x", "postIt", 10.0, 10.0, 50.0, 50.0),
+            boxed("hidden", "postIt", 700.0, 700.0, 50.0, 50.0),
+        ]);
+        doc.pages[1].id = PageId::new("p2");
+        let mut masked = Some(mask(&doc.pages[1], "f"));
+        // The first x is put into the frame: the page now holds both x inside it.
+        let put = patch(vec![PatchOp::Put {
+            page: PageId::new("p2"),
+            shape: boxed("x", "postIt", 20.0, 20.0, 50.0, 50.0),
+            index: None,
+        }]);
+        board_model::patch::apply(&mut doc, &put);
+        let view = view_lent_patch(&put, &shared(&["p2"]), &doc, ("p2", "f"), &mut masked);
+        let text = serde_json::to_string(&view).expect("JSON");
+        assert!(!text.contains("hidden"), "{text}");
+        assert_eq!(masked.map(|m| ids(&m).len()), Some(3), "f and both x");
+        // Both pages of the diff hold the same id twice, the new one more often.
+        let old = page("p", vec![shape("x", "postIt")]);
+        let new = page("p", vec![shape("x", "postIt"), shape("x", "postIt")]);
+        let ops = diff(&old, &new);
+        assert!(
+            ops.iter().all(|op| match op {
+                PatchOp::Order { id, .. }
+                | PatchOp::Put {
+                    shape: Shape { id, .. },
+                    ..
+                } => id.0 == "x",
+                _ => true,
+            }),
+            "{ops:?}"
+        );
     }
 }
