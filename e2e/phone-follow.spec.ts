@@ -1,0 +1,74 @@
+import { type Browser, expect, type Page, test } from '@playwright/test'
+import {
+	boardPage,
+	type Fake,
+	type SignedInServer,
+	signIn,
+	startFake,
+	startSignedIn,
+	welcomeRoles,
+} from './helpers/auth'
+import { make, pressEscape } from './helpers/gestures'
+import { joinAs, linkAddress, makeLink } from './helpers/links'
+import { idsOf, uniqueBoard } from './helpers/participants'
+import { PHONE } from './helpers/touch'
+
+/**
+ * A participant follows an online board from a phone (change `mobile-touch`, spec
+ * `online-client`): the fake provider and a signed-in server of their own for each worker, the
+ * owner "Ada" signed in on a desktop, the guest "Bob" by the guest link on a phone context of
+ * Chromium (design D11).
+ */
+let fake: Fake
+let server: SignedInServer
+
+const ADA = { email: 'ada@example.test', name: 'Ada' }
+
+test.beforeAll(async () => {
+	fake = await startFake()
+	server = await startSignedIn(fake, [ADA.email])
+})
+
+test.afterAll(async () => {
+	await server?.stop()
+	await fake?.stop()
+})
+
+/** Ada signed in on `board` in a desktop browser of her own. */
+async function adaOn(browser: Browser, board: string): Promise<Page> {
+	const context = await browser.newContext({ locale: 'en-US' })
+	const page = await context.newPage()
+	const roles = welcomeRoles(page)
+	await page.goto(boardPage(server, board))
+	await signIn(page, 'Google', ADA.email, { name: ADA.name })
+	await expect.poll(() => roles).toEqual(['owner'])
+	return page
+}
+
+/** Bob, who opens the guest link `token` of `board` on a phone and joins under his name. */
+async function bobOnPhone(browser: Browser, board: string, token: string): Promise<Page> {
+	const context = await browser.newContext({ ...PHONE, locale: 'en-US' })
+	const page = await context.newPage()
+	const roles = welcomeRoles(page)
+	await page.goto(linkAddress(server, board, 'guest', token))
+	await joinAs(page, 'Bob')
+	await expect.poll(() => roles).toEqual(['guest'])
+	return page
+}
+
+test.describe('A participant follows an online board from a phone', () => {
+	test('A phone joins a board by its guest link', async ({ browser }) => {
+		const board = uniqueBoard('phone joins')
+		const ada = await adaOn(browser, board)
+		const id = await make(ada, 'postIt', { x: 400, y: 300 })
+		await pressEscape(ada)
+		const token = await makeLink(ada, board, 'guest')
+		const bob = await bobOnPhone(browser, board, token)
+		await expect.poll(() => idsOf(bob)).toContain(id)
+		await expect(bob.getByText('View only on a phone')).toBeVisible()
+		const fits = await bob.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+		expect(fits).toBe(true)
+		await ada.context().close()
+		await bob.context().close()
+	})
+})
