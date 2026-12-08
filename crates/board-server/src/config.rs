@@ -259,6 +259,13 @@ impl Config {
                     .to_owned(),
             );
         }
+        // Change `privacy-reauth-retention`, design D1.
+        if self.reauth_seconds == 0 {
+            return Err("reauth_seconds: at least 1 (0 would refuse every deletion)".to_owned());
+        }
+        if self.log_retention_days == Some(0) {
+            return Err("log_retention_days: at least 1, or left out".to_owned());
+        }
         if self.owners.iter().filter(|o| o.admin).count() > 1 {
             return Err("owners: two admin entries (one `admin = true` at most)".to_owned());
         }

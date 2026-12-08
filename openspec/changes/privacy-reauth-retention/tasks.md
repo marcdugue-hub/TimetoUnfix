@@ -17,8 +17,8 @@ Test levels: configuration → `cargo test -p board-server --test config`; sessi
 
 - [x] 2.1 Write the failing tests `Every limit comes from the configuration file › The sign-in fields take their defaults` (updated: `reauth_seconds` is 300 and `log_retention_days` left out) and `… › The re-authentication delay and the log retention are read` in `crates/board-server/tests/config.rs`, written against the `Debug` text of the parsed `Config` (they compile before the fields exist). Run `cargo test -p board-server --test config`; expected failure: the assertion on the `Debug` text (no field `reauth_seconds`), and the file setting the fields refused as holding an unknown field (assertion on `Ok`).
 - [x] 2.2 Implement it: `reauth_seconds` (default 300) and `log_retention_days` (optional) in `Config` (design D1), and their lines in `crates/board-server/board-server.example.toml` (`the_example_file_holds_the_defaults` stays green).
-- [ ] 2.3 Write the failing tests `… › A re-authentication delay of zero is refused` and `… › A log retention of zero days is refused` (written after 2.2 on purpose: before the fields exist, the unknown-field error already names them and the tests would pass for the wrong reason). Run `cargo test -p board-server --test config zero`; expected failure: both files are accepted (assertion on `Err`).
-- [ ] 2.4 Implement it: 0 refused for both fields, with an error naming the field (design D1).
+- [x] 2.3 Write the failing tests `… › A re-authentication delay of zero is refused` and `… › A log retention of zero days is refused` (written after 2.2 on purpose: before the fields exist, the unknown-field error already names them and the tests would pass for the wrong reason). Run `cargo test -p board-server --test config zero`; expected failure: both files are accepted (assertion on `Err`).
+- [x] 2.4 Implement it: 0 refused for both fields, with an error naming the field (design D1).
 
 ## 3. What a session records
 
