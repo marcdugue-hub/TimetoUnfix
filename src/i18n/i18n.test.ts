@@ -1490,7 +1490,6 @@ describe('The privacy page is written in both languages', () => {
 		'privacy.whereText',
 		'privacy.whereUnknown',
 		'privacy.howLong',
-		'privacy.howLongText',
 		'privacy.keepAccount',
 		'privacy.keepSession',
 		'privacy.keepBoard',

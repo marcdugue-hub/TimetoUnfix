@@ -16,6 +16,8 @@ let server: SignedInServer
 let bare: SignedInServer
 /** A server in Germany stating no contact. */
 let german: SignedInServer
+/** A server stating how long its host keeps the log lines (change `privacy-reauth-retention`). */
+let retained: SignedInServer
 
 test.beforeAll(async () => {
 	fake = await startFake()
@@ -26,12 +28,14 @@ test.beforeAll(async () => {
 	)
 	bare = await startSignedIn(fake, [OWNER])
 	german = await startSignedIn(fake, [OWNER], ['privacy_country = "DE"'])
+	retained = await startSignedIn(fake, [OWNER], ['log_retention_days = 14'])
 })
 
 test.afterAll(async () => {
 	await server?.stop()
 	await bare?.stop()
 	await german?.stop()
+	await retained?.stop()
 	await fake?.stop()
 })
 
@@ -48,6 +52,7 @@ function privacySection(page: Page, name: string) {
 /** The sections of the privacy page in English. */
 const SECTIONS = [
 	'What is stored',
+	'What it is used for',
 	'Where',
 	'How long',
 	'Backups',
@@ -67,6 +72,9 @@ test.describe('The privacy page tells what the server keeps', () => {
 			await expect(privacySection(page, name)).toBeVisible()
 		}
 		await expect(privacySection(page, 'What is stored')).toContainText('salted hash')
+		await expect(privacySection(page, 'What is stored')).toContainText(
+			'last signed in at the provider',
+		)
 		await expect(privacySection(page, 'Where')).toContainText('Canada')
 		await expect(privacySection(page, 'How long')).toContainText('30 days')
 		await expect(privacySection(page, 'How long')).toContainText('7 days')
@@ -75,6 +83,47 @@ test.describe('The privacy page tells what the server keeps', () => {
 		await expect(privacySection(page, 'Contact')).toContainText('privacy@example.test')
 		await expect(page.getByTestId('board')).toHaveCount(0)
 		await context.close()
+	})
+
+	test('The privacy page tells how long each kind of data is kept', async ({ browser }) => {
+		const { page } = await openLink(browser, privacyPage(retained), 'en-US')
+		const items = privacySection(page, 'How long').getByRole('listitem')
+		const item = (text: string) => items.filter({ hasText: text })
+		await expect(item('An account')).toContainText('until its owner deletes it')
+		await expect(item('A session')).toContainText('30 days')
+		await expect(item('A board')).toContainText('until it is deleted')
+		await expect(item('A board')).toContainText('30 days')
+		await expect(item('A version')).toContainText('7 days')
+		await expect(item('An image')).toContainText('until no board nor version names it')
+		await expect(item('An image')).toContainText('1 day')
+		await expect(item('A guest or reader link')).toContainText(
+			'until it is revoked or its board is removed',
+		)
+		await expect(item('log lines')).toContainText('14 days')
+		await expect(items).toHaveCount(7)
+		await page.context().close()
+	})
+
+	test('A server that states no log retention leaves it to the host', async ({ browser }) => {
+		const { page } = await openLink(browser, privacyPage(bare), 'en-US')
+		await expect(
+			privacySection(page, 'How long').getByRole('listitem').filter({ hasText: 'log lines' }),
+		).toContainText('The host of this server decides how long it keeps them.')
+		await page.context().close()
+	})
+
+	test('The privacy page tells what the data is used for', async ({ browser }) => {
+		const { page } = await openLink(browser, privacyPage(server), 'en-US')
+		const used = privacySection(page, 'What it is used for')
+		await expect(used).toContainText(
+			'The data is used only to run the application: signing in, storing and sharing boards, and live collaboration.',
+		)
+		await expect(used).toContainText(
+			'No commercial use, no advertising, no sale or transfer to third parties, no tracking or analytics.',
+		)
+		const headings = await page.getByRole('heading', { level: 2 }).allTextContents()
+		expect(headings.indexOf('What it is used for')).toBe(headings.indexOf('What is stored') + 1)
+		await page.context().close()
 	})
 
 	test('A page without a contact says so', async ({ browser }) => {
@@ -160,6 +209,7 @@ test.describe('The privacy page is written in both languages', () => {
 		await expect(page.getByRole('heading', { level: 1, name: 'Confidentialité' })).toBeVisible()
 		for (const name of [
 			'Ce qui est conservé',
+			'À quoi elles servent',
 			'Où',
 			'Combien de temps',
 			'Sauvegardes',
@@ -175,6 +225,21 @@ test.describe('The privacy page is written in both languages', () => {
 		await expect(privacySection(page, 'Combien de temps')).toContainText('7 jours')
 		await expect(privacySection(page, 'Contact')).toContainText(
 			"Ce serveur n'indique aucun contact.",
+		)
+		await expect(privacySection(page, 'Combien de temps')).toContainText(
+			"L'hébergeur de ce serveur décide combien de temps il les garde.",
+		)
+		await page.context().close()
+	})
+
+	test('The purpose of the data is written in French', async ({ browser }) => {
+		const { page } = await openLink(browser, privacyPage(german), 'fr-FR')
+		const used = privacySection(page, 'À quoi elles servent')
+		await expect(used).toContainText(
+			"Les données servent uniquement à faire fonctionner l'application : la connexion, la conservation et le partage des tableaux, et la collaboration en direct.",
+		)
+		await expect(used).toContainText(
+			"Aucun usage commercial, aucune publicité, aucune vente ni transmission à des tiers, aucun pistage ni mesure d'audience.",
 		)
 		await page.context().close()
 	})
