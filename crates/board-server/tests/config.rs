@@ -428,3 +428,19 @@ fn an_owner_runs_one_import_at_a_time_a_limit_of_zero_running_imports_is_refused
         3
     );
 }
+
+/// Every limit comes from the configuration file › A re-authentication delay of zero is refused
+#[test]
+fn every_limit_comes_from_the_configuration_file_a_re_authentication_delay_of_zero_is_refused() {
+    let error =
+        Config::parse("reauth_seconds = 0\n").expect_err("a re-authentication delay of zero");
+    assert!(error.contains("reauth_seconds"), "{error}");
+}
+
+/// Every limit comes from the configuration file › A log retention of zero days is refused
+#[test]
+fn every_limit_comes_from_the_configuration_file_a_log_retention_of_zero_days_is_refused() {
+    let error =
+        Config::parse("log_retention_days = 0\n").expect_err("a log retention of zero days");
+    assert!(error.contains("log_retention_days"), "{error}");
+}
