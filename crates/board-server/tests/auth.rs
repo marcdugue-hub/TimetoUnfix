@@ -645,3 +645,20 @@ async fn a_session_knows_when_its_owner_signed_in_at_the_provider_the_session_na
     );
     assert_eq!(session["provider"], "microsoft", "{session}");
 }
+
+/// A session knows when its owner signed in at the provider › A token from the future is refused
+#[tokio::test]
+async fn a_session_knows_when_its_owner_signed_in_at_the_provider_a_token_from_the_future_is_refused()
+ {
+    let fake = fake_provider().await.expect("the fake provider");
+    let config = config_signed_in(&fake, &["ada@example.test"]);
+    let addr = start(config.clone()).await;
+    let identity = Identity {
+        auth_age: Some(-3600),
+        ..Identity::of("ada@example.test")
+    };
+    let signed = sign_in_as(addr, &fake, "google", "/?board=a", &identity).await;
+    assert_eq!(signed.location, "/?board=a&sign-in=refused");
+    assert_eq!(signed.session(), None, "a session cookie was set");
+    assert_eq!(count(&config, "SELECT COUNT(*) FROM sessions"), 0);
+}
