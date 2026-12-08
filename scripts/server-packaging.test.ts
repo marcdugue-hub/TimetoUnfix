@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { delimiter, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { shipCommands } from './ship-server-image.ts'
@@ -185,5 +186,41 @@ describe('The owner ships the image from a Mac without GitHub', () => {
 			`docker buildx build --platform linux/amd64 -f crates/board-server/Dockerfile -t ${tag} --load .`,
 			`docker save ${tag} | ssh -- ${HOST} docker load`,
 		])
+	})
+})
+
+/**
+ * A directory of fake `docker`, `ssh` and `npm` that append their name to the file `$SHIP_LOG`,
+ * and the environment that puts it first on the path with its log.
+ */
+function fakes(): { env: Record<string, string>; log: () => string[]; dir: string } {
+	const dir = mkdtempSync(join(tmpdir(), 'ship-fakes-'))
+	for (const name of ['docker', 'ssh', 'npm']) {
+		const path = join(dir, name)
+		writeFileSync(path, `#!/bin/sh\necho ${name} >> "$SHIP_LOG"\n`)
+		chmodSync(path, 0o755)
+	}
+	const logPath = join(dir, 'calls.log')
+	return {
+		dir,
+		env: { PATH: `${dir}${delimiter}${process.env.PATH ?? ''}`, SHIP_LOG: logPath },
+		log: () =>
+			existsSync(logPath) ? readFileSync(logPath, 'utf8').split('\n').filter(Boolean) : [],
+	}
+}
+
+describe('The owner ships the image from a Mac without GitHub', () => {
+	it('A dry run runs nothing', () => {
+		const fake = fakes()
+		// The fakes record a call when one is made (a probe, in a log of its own).
+		const probe = join(fake.dir, 'probe.log')
+		spawnSync('docker', ['version'], { env: { ...process.env, ...fake.env, SHIP_LOG: probe } })
+		expect(readFileSync(probe, 'utf8').trim()).toBe('docker')
+		const run = ship(
+			['--host', HOST, '--image', IMAGE, '--version', '1.2.3', '--dry-run'],
+			fake.env,
+		)
+		expect(run.status).toBe(0)
+		expect(fake.log()).toEqual([])
 	})
 })
