@@ -624,4 +624,10 @@ export const fr: Record<Key, string> = {
 	'account.reauthFailed':
 		"Votre connexion n'a pas pu être confirmée. Votre compte n'a pas été supprimé.",
 	'auth.accountDeleted': 'Votre compte a été supprimé.',
+	'touch.toolbar': 'Outils tactiles',
+	'touch.postIt': 'Post-it',
+	'touch.editText': 'Modifier le texte',
+	'touch.undo': 'Annuler',
+	'touch.redo': 'Rétablir',
+	'touch.viewOnly': 'Lecture seule sur un téléphone',
 }

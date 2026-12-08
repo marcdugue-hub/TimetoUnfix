@@ -32,8 +32,8 @@ Test levels and commands:
 
 ## 4. Dictionaries
 
-- [ ] 4.1 Write the failing Vitest test `The touch input is named in both languages › The words of the touch input are in both dictionaries` in `src/i18n/i18n.test.ts` (keys `touch.toolbar`, `touch.postIt`, `touch.editText`, `touch.undo`, `touch.redo`, `touch.viewOnly` with their English and French texts). Run `npx vitest run src/i18n`; expected failure: the assertion naming the first missing key.
-- [ ] 4.2 Implement the keys in `src/i18n/en.ts` and `src/i18n/fr.ts`.
+- [x] 4.1 Write the failing Vitest test `The touch input is named in both languages › The words of the touch input are in both dictionaries` in `src/i18n/i18n.test.ts` (keys `touch.toolbar`, `touch.postIt`, `touch.editText`, `touch.undo`, `touch.redo`, `touch.viewOnly` with their English and French texts). Run `npx vitest run src/i18n`; expected failure: the assertion naming the first missing key.
+- [x] 4.2 Implement the keys in `src/i18n/en.ts` and `src/i18n/fr.ts`.
 
 ## 5. The device class on the page
 
