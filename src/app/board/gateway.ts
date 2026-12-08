@@ -64,6 +64,7 @@ import type { ExportInfo, ExportScope } from '../export/ExportDialog'
 import { frameBox, frameParts, partsOfIds, type ScopeShape, selectionIds } from '../export/scope'
 import type { FrameNameSession } from '../frames/FrameNameField'
 import type { FrameSession } from '../frames/FrameToolbar'
+import type { DeviceClass } from '../touch/device'
 import { TouchTracker } from '../touch/gestures'
 
 /** The height of the name field of a frame, in pixels (its CSS). */
@@ -626,9 +627,11 @@ export class BoardGateway {
 	private imports = 0
 	/** The last point of the board the pointer was over, in screen pixels relative to the board. */
 	private pointer: { x: number; y: number } | null = null
+	/** The class of the device the page runs on (change `mobile-touch`, design D1, D2). */
+	private deviceClass: DeviceClass = 'desktop'
 	/** The fingers on the board (change `mobile-touch`, design D3). */
 	private readonly touch = new TouchTracker({
-		deviceClass: () => 'desktop',
+		deviceClass: () => this.deviceClass,
 		touchesBackground: (x, y) => this.board.touches_background(x, y),
 		camera: () => this.board.camera(),
 	})
@@ -847,6 +850,14 @@ export class BoardGateway {
 		this.measureExtents(delta)
 		this.measureFrameNames(delta)
 		this.readProperties()
+	}
+
+	/**
+	 * The class of the device (change `mobile-touch`, design D2): on a phone the tracker pans
+	 * every first finger and forwards no touch press to the core.
+	 */
+	setDeviceClass(cls: DeviceClass): void {
+		this.deviceClass = cls
 	}
 
 	/**

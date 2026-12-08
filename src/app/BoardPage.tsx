@@ -136,6 +136,8 @@ export function BoardPage({ host, shell = false }: { host: HostAdapter; shell?: 
 	// another set of bars; the desktop shell is always a desktop.
 	const device = useDeviceClass(shell)
 	const desktop = device === 'desktop'
+	const deviceRef = useRef(device)
+	deviceRef.current = device
 	const svgRef = useRef<SVGSVGElement>(null)
 	const areaRef = useRef<HTMLDivElement>(null)
 	const pageRef = useRef<HTMLDivElement>(null)
@@ -143,6 +145,9 @@ export function BoardPage({ host, shell = false }: { host: HostAdapter; shell?: 
 	const helpButtonRef = useRef<HTMLButtonElement>(null)
 	const agentSkillButtonRef = useRef<HTMLButtonElement>(null)
 	const gateway = useRef<BoardGateway | null>(null)
+	useEffect(() => {
+		gateway.current?.setDeviceClass(device)
+	}, [device])
 	const [nonOverlap, setNonOverlap] = useState(true)
 	const [memberNonOverlap, setMemberNonOverlap] = useState(true)
 	const [scaleMembers, setScaleMembers] = useState(true)
@@ -617,6 +622,7 @@ export function BoardPage({ host, shell = false }: { host: HostAdapter; shell?: 
 		Promise.all([created, initial, job]).then(([c, file, renderJob]) => {
 			if (cancelled) return
 			gateway.current = c
+			c.setDeviceClass(deviceRef.current)
 			setDefinitions(c.definitions)
 			setStages(c.stages)
 			setTextCodec(c.textCodec())
