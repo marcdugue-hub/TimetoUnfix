@@ -8,6 +8,7 @@ import {
 	pressEscape,
 	readCamera,
 	readShape,
+	readShapes,
 	seed,
 	selectedIds,
 	toScreen,
@@ -383,6 +384,32 @@ test.describe('A finger edits on a tablet', () => {
 		expect((await readShape(page, 'P')).text).toBe('A')
 		await tap(page, await buttonCentre(redoButton(page)))
 		expect((await readShape(page, 'P')).text).toBe('AB')
+		await page.context().close()
+	})
+})
+
+const postItButton = (page: Page) =>
+	touchTools(page).getByRole('button', { name: 'Post-it', exact: true })
+
+test.describe('A tablet has a minimal touch toolbar', () => {
+	test('The Post-it button creates a Post-it at the next tap', async ({ browser }) => {
+		const page = await tabletPage(browser)
+		await seed(page, { shapes: [] })
+		await tap(page, await buttonCentre(postItButton(page)))
+		await expect(postItButton(page)).toHaveAttribute('aria-pressed', 'true')
+		await tap(page, await toScreen(page, { x: 500, y: 500 }))
+		const shapes = await readShapes(page)
+		expect(shapes.map((s) => s.kind)).toEqual(['postIt'])
+		const [created] = shapes
+		if (!created) throw new Error('no Post-it')
+		expect(created.x + created.w / 2).toBeCloseTo(500, 0)
+		expect(created.y + created.h / 2).toBeCloseTo(500, 0)
+		expect(await selectedIds(page)).toEqual([created.id])
+		await expect(page.getByTestId('text-editor-input')).toBeFocused()
+		await page.keyboard.type('Idea')
+		await expect(postItButton(page)).toHaveAttribute('aria-pressed', 'false')
+		await tap(page, await toScreen(page, { x: 800, y: 800 }))
+		expect((await readShape(page, created.id)).text).toBe('Idea')
 		await page.context().close()
 	})
 })
