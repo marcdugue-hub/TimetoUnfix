@@ -45,8 +45,10 @@ export function TouchToolbar({
 			pressed={extra.pressed}
 			disabled={extra.disabled}
 			onClick={extra.onClick}
-			// The press never takes the focus from an open text (design D8).
-			onPointerDown={(e) => e.preventDefault()}
+			// The press never takes the focus from an open text (design D8). On the mouse event, not
+			// the pointer event: WebKit drops the click of a tap whose `pointerdown` was canceled
+			// (change `cross-browser-smoke`).
+			onMouseDown={(e) => e.preventDefault()}
 		>
 			<UiIcon name={icon} />
 			<span className="touch-label">{t(key)}</span>
