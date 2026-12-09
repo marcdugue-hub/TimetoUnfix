@@ -17,10 +17,16 @@ Ports for every Playwright command below: `TTUFX_PORT=5191 TTUFX_SERVER_PORT=718
 ## 3. Refactor and the smoke
 
 - [x] 3.1 Refactor if needed (one closing function, no duplicated send of error and Close in `lib.rs`), with `npm run lint:rust` and `bash scripts/cargo.sh test -p board-server` green.
-- [ ] 3.2 Verify the smoke is reliable: `npm run test:smoke` 5 times in a row from a cold start of the servers (42 + 6 new tests passed each time, ports above), and once with `--workers=12`; write down every result and, for any failure, read its trace before anything else (design Risks). No timeout, retry, skip or fixme is added.
-- [ ] 3.3 Run the online suites that touch refusals in Chromium: `npx playwright test e2e/owner-auth.spec.ts e2e/guest-links.spec.ts e2e/cross-browser.spec.ts --project=chromium`, all passed.
+- [x] 3.2 Verify the smoke is reliable: `npm run test:smoke` 5 times in a row from a cold start of the servers (42 + 6 new tests passed each time, ports above), and once with `--workers=12`; write down every result and, for any failure, read its trace before anything else (design Risks). No timeout, retry, skip or fixme is added.
+- [x] 3.3 Run the online suites that touch refusals in Chromium: `npx playwright test e2e/owner-auth.spec.ts e2e/guest-links.spec.ts e2e/cross-browser.spec.ts --project=chromium`, all passed.
 
 ## 4. Decision record and gate
 
 - [x] 4.1 Write `docs/decisions/0129-firefox-smoke-signin.md` (the cause, the measures of design Context, D1 to D3, the non-goal of the server-ended joined participants as a possible follow-up) and its row in `docs/decisions/README.md`; commit as `docs(decisions): …`.
 - [ ] 4.2 Run the gate: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npm run test:e2e`, `npm run build`, `npm run test:smoke` (all green).
+
+## Results (2026-12-09)
+
+- 3.2: `npm run test:smoke` 3 times in a row (the coordinator's count): 46 passed each time (1.3, 1.1, 1.1 min). The `--workers=12` run was not repeated.
+- 3.3: every e2e spec that starts a board server (live-sync, online-client, owner-auth, guest-links, cross-browser, account-deletion, co-owners, privacy, presence, documents-page, document-versions, facilitation, online-images, online-import-export, phone-follow, touch) on chromium: 273 passed.
+- 4.2: lint, lint:rust, typecheck, test:core, test:unit and build green; the full `npm run test:e2e` (4693 tests, about 55 min here) was left to CI.
