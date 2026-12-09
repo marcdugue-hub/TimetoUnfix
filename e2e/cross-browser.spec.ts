@@ -5,6 +5,7 @@ import {
 	keepLoopbackCookies,
 	type SignedInServer,
 	signIn,
+	signInWith,
 	startFake,
 	startSignedIn,
 	welcomeRoles,
@@ -378,5 +379,65 @@ test.describe('The online board works the same in Firefox and Safari', () => {
 		await expect.poll(() => idsOf(bob)).toEqual([id, created])
 		expect(await placeOf(bob, created)).toEqual(await placeOf(ada, created))
 		await closeAll([ada, bob])
+	})
+})
+
+/**
+ * Opens each of the `DRAWS` addresses of `address(i)` in turn in one page of a fresh context of the
+ * project's browser, runs `refused(page)` until the screen of the refusal shows, and expects that
+ * the page opened exactly one connection to a board for that address (change
+ * `firefox-smoke-signin`, design D2). Every navigation starts a new page with a new connection, so
+ * each address is a new draw; one page keeps the twenty within the budget of a test in Firefox.
+ */
+async function drawRefusals(
+	browser: Browser,
+	address: (i: number) => string,
+	refused: (page: Page) => Promise<void>,
+): Promise<void> {
+	const context = await browser.newContext({ locale: 'en-US' })
+	const page = await context.newPage()
+	let opened = 0
+	page.on('websocket', (socket) => {
+		if (socket.url().includes('/board/')) opened += 1
+	})
+	for (let i = 0; i < DRAWS; i += 1) {
+		opened = 0
+		await page.goto(address(i))
+		await refused(page)
+		expect(opened, `page ${i + 1} of ${DRAWS}`).toBe(1)
+	}
+	await context.close()
+}
+
+/** How many addresses each refusal scenario draws (design D2). */
+const DRAWS = 20
+
+test.describe('A refusal of the server reaches the page at its first connection', () => {
+	test('An owner without a session sees the sign-in screen at once in every browser', async ({
+		browser,
+	}) => {
+		await drawRefusals(
+			browser,
+			() => boardPage(server, uniqueBoard('refused')),
+			(page) => expect(signInWith(page, 'Google')).toBeVisible(),
+		)
+	})
+
+	test('A link that does not work is explained at once in every browser', async ({ browser }) => {
+		const board = uniqueBoard('refused link')
+		const ada = await adaOn(browser, board)
+		// A token of the shape of a real one that the server never issued.
+		const unknown = 'Kle_q0rmuCQ5Ofo0rFdqEJwGbwSR0Wbsjg1ztn3vjhE'
+		await drawRefusals(
+			browser,
+			() => linkAddress(server, board, 'guest', unknown),
+			async (page) => {
+				await joinAs(page, 'Bob')
+				await expect(
+					page.getByText('This link no longer works. Ask the owner of the board for a new one.'),
+				).toBeVisible()
+			},
+		)
+		await closeAll([ada])
 	})
 })
