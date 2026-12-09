@@ -1,6 +1,6 @@
 # 0124 - A fresh sign-in before an account is deleted, and the retention and purpose of the data on the privacy page
 
-**Status**: Proposed (owner's decisions of issue #288, 2026-12-07; change `privacy-reauth-retention`). Follows 0119 (account deletion and the privacy page) and 0111 (owner sign-in); overrules two "choices made without the owner" of 0119: the deletion "asks for no fresh sign-in at the provider", and the page "says nothing of how long the host keeps the server's log lines".
+**Status**: Accepted (owner's decisions of issue #288, 2026-12-07, D11 confirmed by the owner on 2026-12-08: without `auth_time`, freshness counts from the server-side start of the re-authentication; change `privacy-reauth-retention`). Follows 0119 (account deletion and the privacy page) and 0111 (owner sign-in); overrules two "choices made without the owner" of 0119: the deletion "asks for no fresh sign-in at the provider", and the page "says nothing of how long the host keeps the server's log lines".
 
 ## Context
 
