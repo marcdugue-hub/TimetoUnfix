@@ -509,6 +509,19 @@ All of the above is `scripts/gate.sh [--desktop] [--pkg] "<spec files>"` (run it
     push, PR, `finish.sh` (decision 0124, next free 0125), and mobile-touch #243, cross-browser-smoke #244,
     server-packaging #245. Lesson: the worktree's `target/` reached 77 GB; under 10 GB free the server tests answer 507
     disk-low: delete `target/debug/incremental` (regenerable) when `df` is low.
+  - **Run of 2026-12-08 08:00 to 2026-12-09 (owner; watchdog cron at :07, :27, :47)**: the owner confirmed D11 (without
+    `auth_time`, freshness counts from the server-side start of the re-authentication). Merged `privacy-reauth-retention`
+    #288 (PR #293, decision 0124), `mobile-touch` #243 (PR #294, decision 0125; apply in two parts, Red 19/19),
+    `cross-browser-smoke` #244 (PR #295, decision 0126; one real WebKit bug fixed in the tablet toolbar), `server-packaging`
+    #245 (PR #296, decision 0127; Red 11/11), and two follow-ups: `server-image-fail-closed` #297 (PR #298, decision 0128;
+    it also made the injection guard of the workflow test effective: it read only the `run: |` line) and
+    `firefox-smoke-signin` #299 (PR #300, decision 0129; a real server defect: a refused join closed the WebSocket without
+    waiting for the client's Close, and Firefox lost the refusal 76 times in 200). **The batch is complete: 27 of 27 plus 2
+    follow-ups.** End-of-batch check on `main` 3f10467d: chromium 4676 passed, 1 failed (the known Caveat test of this
+    Mac), fluidity 13, desktop 358/0, smoke 41/42 (the Firefox flake fixed by #299). Next free decision number: 0130.
+    Lessons: the owner wants no questions during a run (decide, record the choices in design.md and the PR, group the
+    destructive actions at the end); a review that finds a vacuous guard or a flake is worth a follow-up change;
+    `finish.sh` prints an awk error when the archive was done without an agent log (harmless).
 
 To run another batch, create an epic and one issue per change (body = brief, ending with the
 `## Progress` checklist), set `EPIC`, `MILESTONE`, `WORKTREE` and `REPORT` in `scripts/env.sh`, then follow
@@ -574,3 +587,5 @@ From batch 3 (Claude subagents, 2026-10-28 and 2026-10-29):
   is not green to meet a deadline.
 - **The scenario check lists a few old titles** (`The avatar is a new kind with no new rule`, the "created at its default
   size" ones): they have no test of the same title on `main` either; it is not the change's fault.
+- **`npm run test:e2e --shard` reruns everything because fluidity depends on chromium**: shard with `--project=chromium`,
+  then fluidity with `--no-deps`.
