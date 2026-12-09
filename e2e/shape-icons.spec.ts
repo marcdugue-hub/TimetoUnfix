@@ -529,6 +529,9 @@ test.describe('The label fits its area and never changes the shape', () => {
 	})
 
 	test('A very long label does not grow the shape', async ({ page }) => {
+		// About 2,000 keys typed one by one, each refitting the label: 17 s alone, beyond the default
+		// 30 s when the runner's workers share its processors (change ci-online, design D8).
+		test.slow()
 		const id = await make(page, 'crewBar', HERE)
 		await typeLabel(page, id, words(300))
 		expect(await readShape(page, id)).toMatchObject({ w: 452, h: 44 })
