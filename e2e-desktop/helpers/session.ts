@@ -143,13 +143,14 @@ export async function modifyWindow(page: Page): Promise<void> {
 
 /**
  * The document-edited state of the window of a page, or `null` on a platform that has no such
- * state (spec `desktop-shell`, "A modified window shows it in its title"). macOS is the only one.
+ * state (spec `desktop-shell`, "A modified window shows it in its title"). macOS is the only one:
+ * elsewhere Electron's `isDocumentEdited` exists but always answers false (change ci-online,
+ * design D4).
  */
 export async function editedStateOf(app: ElectronApplication, page: Page): Promise<boolean | null> {
+	if ((await app.evaluate(() => process.platform)) !== 'darwin') return null
 	const win = await app.browserWindow(page)
-	return win.evaluate((w) =>
-		typeof w.isDocumentEdited === 'function' ? w.isDocumentEdited() : null,
-	)
+	return win.evaluate((w) => w.isDocumentEdited())
 }
 
 /**

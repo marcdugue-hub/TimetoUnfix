@@ -27,7 +27,7 @@ Order: this change touches workflows, test helpers and tests only, with no new b
 
 ## 6. No edited state off macOS (design D4)
 
-- [ ] 6.1 In `e2e-desktop/helpers/session.ts`, `editedStateOf` returns `null` when the main process is not on macOS; verify `npm run build && npm run test:desktop -- e2e-desktop/window-lifecycle.spec.ts` passes on the Mac and the CI desktop job passes on #302.
+- [x] 6.1 In `e2e-desktop/helpers/session.ts`, `editedStateOf` returns `null` when the main process is not on macOS; verify `npm run build && npm run test:desktop -- e2e-desktop/window-lifecycle.spec.ts` passes on the Mac and the CI desktop job passes on #302.
 
 ## 7. Full checks
 
