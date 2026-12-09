@@ -87,7 +87,17 @@ const between = (a: Pt, b: Pt, t: number): Pt => ({
 	y: a.y + (b.y - a.y) * t,
 })
 
-/** One finger pressed at `from` (client point), moved to `to` in `steps` steps, then lifted. */
+/**
+ * How long a lifted finger waits before the next touch: Chromium on Linux makes no click for a tap
+ * within its double-tap delay (300 ms) after a swipe, and a real finger never taps that fast
+ * (change ci-online, design D3).
+ */
+const AFTER_LIFT_MS = 350
+
+/**
+ * One finger pressed at `from` (client point), moved to `to` in `steps` steps, then lifted, and
+ * the double-tap delay waited out.
+ */
 export async function swipe(
 	page: Page,
 	from: Pt,
@@ -99,7 +109,10 @@ export async function swipe(
 	for (let i = 1; i <= steps; i++) {
 		await touch(page, 'touchMove', [{ ...between(from, to, i / steps), id: 1 }])
 	}
-	if (opts.lift !== false) await touch(page, 'touchEnd', [])
+	if (opts.lift !== false) {
+		await touch(page, 'touchEnd', [])
+		await page.waitForTimeout(AFTER_LIFT_MS)
+	}
 }
 
 /**

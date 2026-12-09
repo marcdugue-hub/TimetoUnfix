@@ -23,7 +23,7 @@ Order: this change touches workflows, test helpers and tests only, with no new b
 
 ## 5. A tap after a swipe waits for the double-tap delay (design D3)
 
-- [ ] 5.1 In `e2e/helpers/touch.ts`, `swipe` waits 350 ms after lifting the finger, with a comment that cites Chromium's double-tap delay; verify `npm run test:e2e:linux -- e2e/touch.spec.ts` passes (both failing tests included) and `npx playwright test e2e/touch.spec.ts e2e/phone-follow.spec.ts --project=chromium` passes on the Mac.
+- [x] 5.1 In `e2e/helpers/touch.ts`, `swipe` waits 350 ms after lifting the finger, with a comment that cites Chromium's double-tap delay; verify `npm run test:e2e:linux -- e2e/touch.spec.ts` passes (both failing tests included) and `npx playwright test e2e/touch.spec.ts e2e/phone-follow.spec.ts --project=chromium` passes on the Mac.
 
 ## 6. No edited state off macOS (design D4)
 
