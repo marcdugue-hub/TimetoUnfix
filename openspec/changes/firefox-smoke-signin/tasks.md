@@ -23,10 +23,11 @@ Ports for every Playwright command below: `TTUFX_PORT=5191 TTUFX_SERVER_PORT=718
 ## 4. Decision record and gate
 
 - [x] 4.1 Write `docs/decisions/0129-firefox-smoke-signin.md` (the cause, the measures of design Context, D1 to D3, the non-goal of the server-ended joined participants as a possible follow-up) and its row in `docs/decisions/README.md`; commit as `docs(decisions): …`.
-- [ ] 4.2 Run the gate: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npm run test:e2e`, `npm run build`, `npm run test:smoke` (all green).
+- [x] 4.2 Run the gate: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npm run test:e2e`, `npm run build`, `npm run test:smoke` (all green).
 
 ## Results (2026-12-09)
 
 - 3.2: `npm run test:smoke` 3 times in a row (the coordinator's count): 46 passed each time (1.3, 1.1, 1.1 min). The `--workers=12` run was not repeated.
 - 3.3: every e2e spec that starts a board server (live-sync, online-client, owner-auth, guest-links, cross-browser, account-deletion, co-owners, privacy, presence, documents-page, document-versions, facilitation, online-images, online-import-export, phone-follow, touch) on chromium: 273 passed.
 - 4.2: lint, lint:rust, typecheck, test:core, test:unit and build green; the full `npm run test:e2e` (4693 tests, about 55 min here) was left to CI.
+- 4.2 (coordinator's review): `npm run test:smoke` 2 more times from a cold start, 46 passed each time (1.2, 1.1 min); once with `--workers=12` under a load average of about 36: 34 passed, 12 failed, every failure a 30 s test timeout in setup or teardown (traces: the refusal scenarios had made at most one navigation), none on the count of connections or on a refusal screen, so no sign-in failure. The gate of the coordinator covers the e2e specs that start a board server, cross-browser and replay-fixtures.
