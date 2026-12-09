@@ -14,8 +14,8 @@ Order: this change touches workflows, test helpers and tests only, with no new b
 
 ## 3. The rectangle starts away from the page tab (design D1)
 
-- [ ] 3.1 In `e2e/board-interaction.spec.ts` "Selecting with a rectangle moves nothing", draw the rectangle from (310, 310) to (90, 90); verify `npm run test:e2e:linux -- e2e/board-interaction.spec.ts:792` passes and `npx playwright test e2e/board-interaction.spec.ts --project=chromium` passes on the Mac.
-- [ ] 3.2 In `e2e/clipboard.spec.ts` (`selectAllThree`), `e2e/shape-lifecycle.spec.ts` ("A connector deleted with both its elements is deleted once" and any other drag of that file from (90, 90)) and `e2e/connectors.spec.ts` ("A connector moved with its two elements keeps them"), drag from (570, 410) to (90, 90); first check with `grep -n "x: 90, y: 90" e2e/*.spec.ts` which other drags start there and treat each the same way; verify each test passes with `npm run test:e2e:linux -- <file>:<line>` and the three files pass on the Mac.
+- [x] 3.1 In `e2e/board-interaction.spec.ts` "Selecting with a rectangle moves nothing", draw the rectangle from (310, 310) to (90, 90); verify `npm run test:e2e:linux -- e2e/board-interaction.spec.ts:792` passes and `npx playwright test e2e/board-interaction.spec.ts --project=chromium` passes on the Mac.
+- [x] 3.2 In `e2e/clipboard.spec.ts` (`selectAllThree`), `e2e/shape-lifecycle.spec.ts` ("A connector deleted with both its elements is deleted once" and any other drag of that file from (90, 90)) and `e2e/connectors.spec.ts` ("A connector moved with its two elements keeps them"), drag from (570, 410) to (90, 90); first check with `grep -n "x: 90, y: 90" e2e/*.spec.ts` which other drags start there and treat each the same way; verify each test passes with `npm run test:e2e:linux -- <file>:<line>` and the three files pass on the Mac.
 
 ## 4. The context menu events are counted at the capture phase (design D2)
 

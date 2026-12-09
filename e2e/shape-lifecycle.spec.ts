@@ -1027,7 +1027,7 @@ test.describe('Deleting an element deletes the connectors attached to it', () =>
 
 	test('A connector deleted with both its elements is deleted once', async ({ page }) => {
 		await twoJoined(page)
-		await drag(page, { x: 90, y: 90 }, { x: 570, y: 410 })
+		await drag(page, { x: 570, y: 410 }, { x: 90, y: 90 })
 		expect((await selectedIds(page)).sort()).toEqual(['A', 'B', 'k'])
 		const history = await readHistory(page)
 		await page.keyboard.press('Delete')

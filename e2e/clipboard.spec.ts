@@ -2695,7 +2695,7 @@ test.describe('A copied connector keeps the attachments it can', () => {
 	})
 
 	const selectAllThree = async (page: import('@playwright/test').Page) => {
-		await drag(page, { x: 90, y: 90 }, { x: 570, y: 410 })
+		await drag(page, { x: 570, y: 410 }, { x: 90, y: 90 })
 		expect((await selectedIds(page)).sort()).toEqual(['A', 'B', 'k'])
 	}
 

@@ -791,7 +791,7 @@ test.describe('Selecting with a rectangle', () => {
 
 	test('Selecting with a rectangle moves nothing', async ({ page }) => {
 		const before = await readShapes(page)
-		await dragRect(page, { x: 90, y: 90 }, { x: 310, y: 310 })
+		await dragRect(page, { x: 310, y: 310 }, { x: 90, y: 90 })
 		expect((await selectedIds(page)).sort()).toEqual(['A', 'm1', 'o1'])
 		expect(await readShapes(page)).toEqual(before)
 	})
