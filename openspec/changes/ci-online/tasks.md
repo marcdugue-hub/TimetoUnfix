@@ -37,6 +37,10 @@ Order: this change touches workflows, test helpers and tests only, with no new b
 
 - [x] 6c.1 Add `escapePageListAfterDialog` to `e2e/helpers/pages.ts` and use it in `e2e/i18n.spec.ts` ("The background dialog follows the language") and the three tests of `e2e/pages-ui.spec.ts` that press Escape after the background dialog closes; verify they pass five times in a row with `npm run test:e2e:linux -- <file>:<line> --repeat-each=5`, and `npx playwright test e2e/i18n.spec.ts e2e/pages-ui.spec.ts --project=chromium` passes on the Mac.
 
+## 6d. The test that types 2,000 keys is marked slow (design D8)
+
+- [x] 6d.1 Mark "A very long label does not grow the shape" of `e2e/shape-icons.spec.ts` with `test.slow()` and a comment; verify `npx playwright test e2e/shape-icons.spec.ts --project=chromium` passes on the Mac and shard 3 passes on #302.
+
 ## 7. Full checks
 
 - [x] 7.1 Run `npm run lint`, `npm run typecheck` and `npm run test:unit`; verify all pass.
