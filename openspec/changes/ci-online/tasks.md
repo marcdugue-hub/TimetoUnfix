@@ -19,7 +19,7 @@ Order: this change touches workflows, test helpers and tests only, with no new b
 
 ## 4. The context menu events are counted at the capture phase (design D2)
 
-- [ ] 4.1 In `e2e/board-interaction.spec.ts` "A Control press does not open the browser menu", record the events at the capture phase and read `defaultPrevented` after the presses; verify `npm run test:e2e:linux -- e2e/board-interaction.spec.ts:938` passes, and that the test still fails when the line `e.preventDefault()` of the board's `contextmenu` handler in `src/app/board/gateway.ts` is removed locally (revert that line afterwards, never commit it).
+- [x] 4.1 In `e2e/board-interaction.spec.ts` "A Control press does not open the browser menu", record the events at the capture phase and read `defaultPrevented` after the presses; verify `npm run test:e2e:linux -- e2e/board-interaction.spec.ts:938` passes, and that the test still fails when the line `e.preventDefault()` of the board's `contextmenu` handler in `src/app/board/gateway.ts` is removed locally (revert that line afterwards, never commit it).
 
 ## 5. A tap after a swipe waits for the double-tap delay (design D3)
 
