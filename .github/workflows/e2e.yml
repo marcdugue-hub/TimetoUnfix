@@ -162,6 +162,13 @@ jobs:
       - name: Build the page and the core
         run: npm run build
 
+      # Ubuntu 24.04 refuses unprivileged user namespaces through AppArmor, so the Chromium sandbox
+      # of the Electron processes a test starts itself (the render mode, a second instance) aborts;
+      # Playwright's own launch is not affected. Lift the restriction on the runner only: the app
+      # keeps its sandbox.
+      - name: Allow the Chromium sandbox on the runner
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
       - name: Desktop smoke
         run: xvfb-run -a npm run test:desktop
 
