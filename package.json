@@ -19,6 +19,7 @@
 		"lint:fix": "biome check --write .",
 		"test:unit": "vitest run",
 		"test:e2e": "playwright test",
+		"test:e2e:linux": "bash scripts/e2e-linux.sh",
 		"test:smoke": "node scripts/test-smoke.ts",
 		"build:core": "bash scripts/build-core.sh",
 		"test:core": "bash scripts/cargo.sh test --workspace",

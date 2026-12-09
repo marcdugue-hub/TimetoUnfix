@@ -9,8 +9,8 @@ Order: this change touches workflows, test helpers and tests only, with no new b
 
 ## 2. The local Linux run
 
-- [ ] 2.1 Add `scripts/e2e-linux/Dockerfile` (Playwright's image at the version of `package-lock.json` plus `fonts-dejavu-core`), the proxy `scripts/e2e-linux/proxy.mjs` and `scripts/e2e-linux.sh` (design D5), and the script `test:e2e:linux` in `package.json`; verify that `npm run test:e2e:linux -- e2e/board-interaction.spec.ts:792` runs that one test in Linux Chromium and fails with "Expected [A, m1, o1], received []", and that `npm run lint` passes.
-- [ ] 2.2 Document the command in `AGENTS.md` (Commands, next to `test:e2e`) in one line; verify with `grep -n "test:e2e:linux" AGENTS.md`.
+- [x] 2.1 Add `scripts/e2e-linux/Dockerfile` (Playwright's image at the version of `package-lock.json` plus `fonts-dejavu-core`), the proxy `scripts/e2e-linux/proxy.mjs` and `scripts/e2e-linux.sh` (design D5), and the script `test:e2e:linux` in `package.json`; verify that `npm run test:e2e:linux -- e2e/board-interaction.spec.ts:792` runs that one test in Linux Chromium and fails with "Expected [A, m1, o1], received []", and that `npm run lint` passes.
+- [x] 2.2 Document the command in `AGENTS.md` (Commands, next to `test:e2e`) in one line; verify with `grep -n "test:e2e:linux" AGENTS.md`.
 
 ## 3. The rectangle starts away from the page tab (design D1)
 
