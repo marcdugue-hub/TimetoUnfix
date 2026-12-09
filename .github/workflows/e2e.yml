@@ -1,4 +1,4 @@
-# End-to-end tests (decision 0009): Chromium only, the scenarios split in two Playwright shards that
+# End-to-end tests (decision 0009): Chromium only, the scenarios split in four Playwright shards that
 # run in parallel, the fluidity measures in a job of their own, and the desktop smoke in another.
 # Skipped when a change cannot alter what the browser runs: the folders ci.yml ignores, plus the
 # files that only configure lint, git hooks or the other workflows. A deny-list on purpose: a new,
@@ -45,6 +45,8 @@ on:
       - ".github/workflows/package.yml"
       - ".github/workflows/package-smoke.yml"
       - ".github/workflows/package-linux.yml"
+  # A full run by hand, for example on main before a production release.
+  workflow_dispatch:
 
 concurrency:
   group: e2e-${{ github.ref }}
@@ -57,11 +59,12 @@ jobs:
   e2e:
     name: End-to-end (shard ${{ matrix.shard }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Each shard also compiles and starts the online server (playwright.config.ts, webServer).
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        shard: ["1/2", "2/2"]
+        shard: ["1/4", "2/4", "3/4", "4/4"]
     steps:
       - uses: actions/checkout@v7
 
