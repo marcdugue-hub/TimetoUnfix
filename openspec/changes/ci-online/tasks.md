@@ -29,6 +29,10 @@ Order: this change touches workflows, test helpers and tests only, with no new b
 
 - [x] 6.1 In `e2e-desktop/helpers/session.ts`, `editedStateOf` returns `null` when the main process is not on macOS; verify `npm run build && npm run test:desktop -- e2e-desktop/window-lifecycle.spec.ts` passes on the Mac and the CI desktop job passes on #302.
 
+## 6b. A focused window is focused before a menu item is chosen (design D6)
+
+- [x] 6b.1 In `e2e-desktop/helpers/menu.ts`, `focusWindow` waits until the focused window is the one asked or none; verify `npm run test:desktop -- e2e-desktop/view-menu.spec.ts` passes on the Mac and the CI desktop job passes on #302.
+
 ## 7. Full checks
 
 - [x] 7.1 Run `npm run lint`, `npm run typecheck` and `npm run test:unit`; verify all pass.
