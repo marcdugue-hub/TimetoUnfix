@@ -45,7 +45,7 @@ Order: this change touches workflows, test helpers and tests only, with no new b
 
 - [x] 7.1 Run `npm run lint`, `npm run typecheck` and `npm run test:unit`; verify all pass.
 - [x] 7.2 Run the ten tests together with `npm run test:e2e:linux` and the four spec files on the Mac; verify all pass.
-- [ ] 7.3 Push and verify on #302 that every job passes except the end-to-end tests of the text measure (listed in proposal.md, out of scope), and that no other test fails.
+- [x] 7.3 Push and verify on #302 that every job passes except the end-to-end tests of the text measure (listed in proposal.md, out of scope), and that no other test fails.
 
 ## Workflow follow-up
 
