@@ -25,6 +25,7 @@ import {
 	editingId,
 	editorSelection,
 	editorText,
+	escapePageListAfterDialog,
 	exportAs,
 	exportButton,
 	exportCancel,
@@ -2941,8 +2942,7 @@ test.describe('The background dialog of a page is named in both languages', () =
 		await expect(dialog.getByRole('textbox', { name: 'Code hexadécimal' })).toBeVisible()
 		await dialog.getByRole('button', { name: 'Fermer' }).click()
 		await expect(dialog).toBeHidden()
-		await page.keyboard.press('Escape')
-		await expect(pageListMenu(page)).toBeHidden()
+		await escapePageListAfterDialog(page)
 		await chooseLanguage(page, 'en')
 		dialog = await openBackgroundDialog(page, 'Cible')
 		await expect(

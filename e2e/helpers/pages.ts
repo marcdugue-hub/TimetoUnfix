@@ -123,6 +123,21 @@ export function pageListMenu(page: Page): Locator {
 	return page.getByTestId('page-list')
 }
 
+/**
+ * Closes the page list with Escape once a dialog of a page has closed: the focus comes back to the
+ * list after the dialog closes (spec `pages`), and only then does Escape reach the list, so the
+ * press waits for it (change ci-online, design D7).
+ */
+export async function escapePageListAfterDialog(page: Page): Promise<void> {
+	await expect
+		.poll(() =>
+			page.evaluate(() => document.activeElement?.closest('[data-testid="page-list"]') != null),
+		)
+		.toBe(true)
+	await page.keyboard.press('Escape')
+	await expect(pageListMenu(page)).toBeHidden()
+}
+
 /** Opens the page list with a press on the control, when it is closed. */
 export async function openPageList(page: Page): Promise<void> {
 	if ((await pageControl(page).getAttribute('aria-expanded')) !== 'true') {

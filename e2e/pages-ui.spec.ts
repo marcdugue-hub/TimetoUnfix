@@ -11,6 +11,7 @@ import {
 	currentPage,
 	drag,
 	editingId,
+	escapePageListAfterDialog,
 	installHostCommands,
 	modifier,
 	openBackgroundDialog,
@@ -1605,7 +1606,7 @@ test.describe('A background chosen among the document colors follows its slot', 
 		const dialog = await openBackgroundDialog(page, 'Page 1')
 		await dialog.getByTestId('doc-color-2').click()
 		await expect(dialog).toBeHidden()
-		await page.keyboard.press('Escape')
+		await escapePageListAfterDialog(page)
 		await openProperties(page)
 		await colorClear(page, 2).click()
 		await applyProperties(page)
@@ -1623,7 +1624,7 @@ test.describe('A background chosen among the document colors follows its slot', 
 		dialog = await openBackgroundDialog(page, 'Page 1')
 		await dialog.getByRole('button', { name: 'Light red', exact: true }).click()
 		await expect(dialog).toBeHidden()
-		await page.keyboard.press('Escape')
+		await escapePageListAfterDialog(page)
 		await setDocumentColors(page, [{ slot: 2, hex: '#aa3300' }])
 		await expect.poll(async () => (await readDocumentColors(page))[0]?.hex).toBe('#aa3300')
 		expect(await boardBackground(page)).toBe('#ffe2df')
@@ -1635,7 +1636,7 @@ test.describe('A background chosen among the document colors follows its slot', 
 		await dialog.getByTestId('page-background-hex').fill('#336699')
 		await dialog.getByTestId('page-background-hex').press('Enter')
 		await expect(dialog).toBeHidden()
-		await page.keyboard.press('Escape')
+		await escapePageListAfterDialog(page)
 		await setDocumentColors(page, [{ slot: 2, hex: '#aa3300' }])
 		await expect.poll(async () => (await readDocumentColors(page))[0]?.hex).toBe('#aa3300')
 		expect(await boardBackground(page)).toBe('#336699')
