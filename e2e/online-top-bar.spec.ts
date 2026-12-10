@@ -1,4 +1,11 @@
-import { type Browser, expect, type Locator, type Page, test } from '@playwright/test'
+import {
+	type Browser,
+	type BrowserContextOptions,
+	expect,
+	type Locator,
+	type Page,
+	test,
+} from '@playwright/test'
 import {
 	boardPage,
 	type Fake,
@@ -10,6 +17,7 @@ import {
 } from './helpers/auth'
 import { joinAs, linkAddress, makeLink, openLink } from './helpers/links'
 import { uniqueBoard } from './helpers/participants'
+import { PHONE } from './helpers/touch'
 
 /**
  * The top bar of an online board (change `online-top-bar`): the fake provider and a signed-in
@@ -31,13 +39,14 @@ test.afterAll(async () => {
 	await fake?.stop()
 })
 
-/** Ada signed in on `board` in a browser of her own, its window `viewport`. */
+/** Ada signed in on `board` in a browser of her own, its window `viewport`, on `device`. */
 async function adaOn(
 	browser: Browser,
 	board: string,
 	viewport = { width: 1280, height: 720 },
+	device: BrowserContextOptions = {},
 ): Promise<Page> {
-	const context = await browser.newContext({ locale: 'en-US', viewport })
+	const context = await browser.newContext({ ...device, locale: 'en-US', viewport })
 	const page = await context.newPage()
 	const roles = welcomeRoles(page)
 	await page.goto(boardPage(server, board))
@@ -210,5 +219,32 @@ test.describe('The Share button opens the Share dialog', () => {
 		await expect(fileGroup(ada).getByRole('button', { name: 'Share', exact: true })).toHaveCount(0)
 		await ada.context().close()
 		await bob.context().close()
+	})
+})
+
+/** Ada signed in on a new board on a phone (a coarse pointer, a window of 390 by 844). */
+async function adaOnPhone(browser: Browser, title: string): Promise<Page> {
+	const page = await adaOn(browser, uniqueBoard(title), { width: 390, height: 844 }, PHONE)
+	await listed(page, 1)
+	return page
+}
+
+const phoneBar = (page: Page) => page.getByTestId('phone-bar')
+
+test.describe('A phone keeps the Lead button and the account menu', () => {
+	test('A phone owner opens the account menu from its avatar', async ({ browser }) => {
+		const ada = await adaOnPhone(browser, 'phone account menu')
+		const avatar = ada
+			.getByRole('list', { name: 'Participants' })
+			.getByRole('listitem', { name: 'Ada (you)' })
+		await expect(avatar).toHaveText('AD')
+		await avatar.tap()
+		await expect(ada.getByRole('textbox', { name: 'Display name' })).toBeVisible()
+		await expect(ada.getByRole('button', { name: 'Sign out' })).toBeVisible()
+		await expect(phoneBar(ada).getByRole('button', { name: 'Account: Ada' })).toHaveCount(1)
+		await expect(avatar.getByRole('button', { name: 'Account: Ada' })).toHaveCount(1)
+		const width = await ada.evaluate(() => document.documentElement.scrollWidth)
+		expect(width).toBeLessThanOrEqual(390)
+		await ada.context().close()
 	})
 })
