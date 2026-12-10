@@ -1,0 +1,149 @@
+import { type Browser, expect, type Locator, type Page, test } from '@playwright/test'
+import {
+	boardPage,
+	type Fake,
+	type SignedInServer,
+	signIn,
+	startFake,
+	startSignedIn,
+	welcomeRoles,
+} from './helpers/auth'
+import { joinAs, linkAddress, makeLink, openLink } from './helpers/links'
+import { uniqueBoard } from './helpers/participants'
+
+/**
+ * The top bar of an online board (change `online-top-bar`): the fake provider and a signed-in
+ * server of their own for each worker, the owner "Ada" signed in with her display name, the guest
+ * "Bob" by link in a fresh browser.
+ */
+let fake: Fake
+let server: SignedInServer
+
+const ADA = { email: 'ada@example.test', name: 'Ada' }
+
+test.beforeAll(async () => {
+	fake = await startFake()
+	server = await startSignedIn(fake, [ADA.email])
+})
+
+test.afterAll(async () => {
+	await server?.stop()
+	await fake?.stop()
+})
+
+/** Ada signed in on `board` in a browser of her own, its window `viewport`. */
+async function adaOn(
+	browser: Browser,
+	board: string,
+	viewport = { width: 1280, height: 720 },
+): Promise<Page> {
+	const context = await browser.newContext({ locale: 'en-US', viewport })
+	const page = await context.newPage()
+	const roles = welcomeRoles(page)
+	await page.goto(boardPage(server, board))
+	await signIn(page, 'Google', ADA.email, { name: ADA.name })
+	await expect.poll(() => roles).toEqual(['owner'])
+	return page
+}
+
+/** Bob, a guest who joins `board` by its guest link `token`. */
+async function bobOn(browser: Browser, board: string, token: string): Promise<Page> {
+	const { page, roles } = await openLink(browser, linkAddress(server, board, 'guest', token))
+	await joinAs(page, 'Bob')
+	await expect.poll(() => roles).toEqual(['guest'])
+	return page
+}
+
+/** Waits until `page` lists `count` participants. */
+async function listed(page: Page, count: number): Promise<void> {
+	await expect(page.getByRole('list', { name: 'Participants' }).getByRole('listitem')).toHaveCount(
+		count,
+		{ timeout: 10_000 },
+	)
+}
+
+/** Ada on a new board and Bob, a guest of it, both listed. */
+async function adaAndBob(
+	browser: Browser,
+	title: string,
+	viewport?: { width: number; height: number },
+) {
+	const board = uniqueBoard(title)
+	const ada = await adaOn(browser, board, viewport)
+	const token = await makeLink(ada, board, 'guest')
+	const bob = await bobOn(browser, board, token)
+	await listed(ada, 2)
+	await listed(bob, 2)
+	return { board, ada, bob }
+}
+
+const displayGroup = (page: Page) => page.getByTestId('display-group')
+const fileGroup = (page: Page) => page.getByTestId('file-group')
+
+/** The accessible names of the buttons of `group`, from left to right. */
+async function buttonNames(group: Locator): Promise<string[]> {
+	const buttons = group.getByRole('button')
+	const named = await buttons.evaluateAll((nodes) =>
+		nodes.map((n) => ({
+			name: n.getAttribute('aria-label') ?? '',
+			x: n.getBoundingClientRect().x,
+		})),
+	)
+	return named.sort((a, b) => a.x - b.x).map((b) => b.name)
+}
+
+test.describe('The toolbar shows icons, not text', () => {
+	test('The Lead the workshop button is an icon', async ({ browser }) => {
+		const { ada, bob } = await adaAndBob(browser, 'lead is an icon')
+		const lead = displayGroup(ada).getByRole('button', { name: 'Lead the workshop' })
+		await expect(lead).toHaveCount(1)
+		await expect(lead).toHaveText('')
+		const icon = await lead.locator('svg').getAttribute('data-icon')
+		expect(icon).not.toBeNull()
+		expect(icon).not.toBe('ui-role-lead')
+		await expect(lead).toHaveAttribute('aria-pressed', 'false')
+		await lead.hover()
+		await expect(ada.getByRole('tooltip')).toHaveText('Lead the workshop')
+		await ada.context().close()
+		await bob.context().close()
+	})
+})
+
+test.describe('The top bar is split into a File group and a Display group', () => {
+	test('The Display group of an online owner holds Share and Lead after Presentation', async ({
+		browser,
+	}) => {
+		const { ada, bob } = await adaAndBob(browser, 'owner display group')
+		expect(await buttonNames(displayGroup(ada))).toEqual([
+			'Agent skill',
+			'Presentation',
+			'Share',
+			'Lead the workshop',
+			'Behavior settings',
+		])
+		expect(await buttonNames(fileGroup(ada))).toEqual([
+			'New',
+			'Open',
+			'Save',
+			'Save As',
+			'Properties',
+			'Export',
+			'Help',
+		])
+		await ada.context().close()
+		await bob.context().close()
+	})
+})
+
+test.describe('The Share button opens the Share dialog', () => {
+	test('The Share button sits in the Display group after Presentation', async ({ browser }) => {
+		const { ada, bob } = await adaAndBob(browser, 'share in display group')
+		const names = await buttonNames(displayGroup(ada))
+		expect(names[names.indexOf('Presentation') + 1]).toBe('Share')
+		const share = displayGroup(ada).getByRole('button', { name: 'Share', exact: true })
+		await expect(share).toHaveText('')
+		await expect(fileGroup(ada).getByRole('button', { name: 'Share', exact: true })).toHaveCount(0)
+		await ada.context().close()
+		await bob.context().close()
+	})
+})
