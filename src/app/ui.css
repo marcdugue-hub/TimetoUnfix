@@ -2096,6 +2096,37 @@ button.account-screen-provider:disabled {
 	border-radius: 6px;
 }
 
+/* The own avatar as the trigger of the account menu (change online-top-bar, design D4): a round
+   button that fills the avatar, its panel floating under it, outside the bar. */
+.account-avatar {
+	width: 100%;
+	height: 100%;
+}
+
+.account-avatar-button {
+	width: 100%;
+	height: 100%;
+	padding: 0;
+	border: none;
+	border-radius: 50%;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.account-avatar-button:focus-visible {
+	outline: 2px solid #0b57d0;
+	outline-offset: 3px;
+}
+
+.account-menu-panel-floating {
+	position: fixed;
+	z-index: 40;
+	max-width: calc(100vw - 16px);
+	box-sizing: border-box;
+	align-items: flex-start;
+}
+
 .account-menu-panel[hidden] {
 	display: none;
 }
