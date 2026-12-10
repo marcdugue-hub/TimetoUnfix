@@ -2333,3 +2333,11 @@ button.account-screen-provider:disabled {
 	font-size: 12px;
 	white-space: nowrap;
 }
+
+/*
+ * The shadows rest while the camera moves (change `online-pan-fluidity`, design D2): a CSS
+ * declaration overrides the `filter` presentation attribute of every body, which stays in place.
+ */
+svg[data-camera-moving] [filter] {
+	filter: none;
+}
