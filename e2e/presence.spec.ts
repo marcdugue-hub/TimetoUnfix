@@ -554,3 +554,41 @@ test.describe('The presence is named in both languages', () => {
 		await reader.context().close()
 	})
 })
+
+/**
+ * The renders of the board page of `page` so far (change `online-pan-fluidity`, design D5), read
+ * through a cast so that a hook without the reader fails the assertion, not the compiler.
+ */
+function renders(page: Page): Promise<number | undefined> {
+	return page.evaluate(() =>
+		(window.__e2e as unknown as { renders?: () => number } | undefined)?.renders?.(),
+	)
+}
+
+test.describe('Presence does not redraw the board page', () => {
+	test('A received pointer does not render the board page', async ({ browser }) => {
+		const { ada, bob, id } = await adaAndBob(browser, 'pointer no render')
+		const start = { x: 150, y: 150 }
+		await pointTo(ada, start)
+		await expect
+			.poll(() => pointerAt(bob, 'Ada').then((at) => near(at, start)), { timeout: 2_000 })
+			.toBe(true)
+		await bob.waitForTimeout(300)
+		const before = await renders(bob)
+		expect(typeof before).toBe('number')
+		// 20 steps over two seconds, ending over the centre of the Post-it.
+		const centre = await centerOf(ada, id)
+		const from = await toScreen(ada, start)
+		const to = await toScreen(ada, centre)
+		for (let i = 1; i <= 20; i += 1) {
+			await ada.mouse.move(from.x + ((to.x - from.x) * i) / 20, from.y + ((to.y - from.y) * i) / 20)
+			await ada.waitForTimeout(100)
+		}
+		await expect
+			.poll(() => pointerAt(bob, 'Ada').then((at) => near(at, centre)), { timeout: 1_000 })
+			.toBe(true)
+		expect(await renders(bob)).toBe(before)
+		await ada.context().close()
+		await bob.context().close()
+	})
+})
