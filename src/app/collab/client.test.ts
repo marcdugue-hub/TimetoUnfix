@@ -796,3 +796,59 @@ describe('The facilitation of an online page (change facilitation, design D4)', 
 		expect(seen.mock.calls.at(-1)?.[0].slide).toBeNull()
 	})
 })
+
+type Cursors = Map<string, { page: string; x: number; y: number }>
+
+/**
+ * Subscribes to the pointers of the others (change `online-pan-fluidity`, design D4), read through
+ * a cast so that a client without `onCursors` fails the assertions rather than the compiler.
+ */
+function watchCursors(client: OnlineClient) {
+	const seen = vi.fn<(cursors: Cursors) => void>()
+	const subscribe = (client as unknown as { onCursors?: (l: (c: Cursors) => void) => unknown })
+		.onCursors
+	subscribe?.call(client, (cursors) => seen(new Map(cursors)))
+	return seen
+}
+
+describe('Presence does not redraw the board page', () => {
+	const twoPeers = peersMessage([
+		{ participant: 'u1', role: 'owner', color: 0, held: [], n: 0 },
+		{ participant: 'p2', role: 'guest', name: 'Bob', color: 1, held: [], n: 0 },
+	])
+
+	it('A received pointer calls the pointer listeners, not the presence listeners', () => {
+		const { transport, client } = joined()
+		transport.last.events.message(twoPeers)
+		const presence = vi.fn()
+		client.onPresence(presence)
+		const cursors = watchCursors(client)
+		transport.last.events.message(
+			JSON.stringify({ t: 'cursor', from: 'p2', page: 'p1', x: 10, y: 20 }),
+		)
+		expect(cursors).toHaveBeenCalledTimes(1)
+		expect(cursors.mock.calls[0]?.[0].get('p2')).toEqual({ page: 'p1', x: 10, y: 20 })
+		expect(presence).not.toHaveBeenCalled()
+	})
+
+	it('A list of the participants calls the presence listeners', () => {
+		const { transport, client } = joined()
+		const presence = vi.fn()
+		client.onPresence(presence)
+		transport.last.events.message(twoPeers)
+		expect(presence).toHaveBeenCalledTimes(1)
+	})
+
+	it('A participant who leaves takes its pointer from the pointer listeners', () => {
+		const { transport, client } = joined()
+		transport.last.events.message(twoPeers)
+		const cursors = watchCursors(client)
+		transport.last.events.message(
+			JSON.stringify({ t: 'cursor', from: 'p2', page: 'p1', x: 10, y: 20 }),
+		)
+		transport.last.events.message(
+			peersMessage([{ participant: 'u1', role: 'owner', color: 0, held: [], n: 0 }]),
+		)
+		expect(cursors.mock.calls.at(-1)?.[0].has('p2')).toBe(false)
+	})
+})
