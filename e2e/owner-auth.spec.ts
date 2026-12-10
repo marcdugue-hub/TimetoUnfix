@@ -301,6 +301,46 @@ test.describe("The account menu opens from the owner's own avatar", () => {
 		await expect(button).toHaveAttribute('aria-expanded', 'true')
 		await page.context().close()
 	})
+
+	test('A press outside closes the account menu', async ({ browser }) => {
+		const { page } = await signedIn(browser, 'avatar outside', NAMED[10] as string, 'Ada')
+		await ownAvatar(page, 'Ada').click()
+		const field = page.getByRole('textbox', { name: 'Display name' })
+		await expect(field).toBeVisible()
+		await page.getByTestId('board').click({ position: { x: 700, y: 500 } })
+		await expect(field).toBeHidden()
+		await expect(
+			ownAvatar(page, 'Ada').getByRole('button', { name: 'Account: Ada' }),
+		).toHaveAttribute('aria-expanded', 'false')
+		await page.context().close()
+	})
+
+	test('The account menu holds no Share entry', async ({ browser }) => {
+		const { page } = await signedIn(browser, 'avatar no share', NAMED[11] as string, 'Ada')
+		const button = ownAvatar(page, 'Ada').getByRole('button', { name: 'Account: Ada' })
+		await button.click()
+		const menu = page.locator(`[id="${await button.getAttribute('aria-controls')}"]`)
+		await expect(menu.getByRole('button', { name: 'Sign out' })).toBeVisible()
+		await expect(menu.getByRole('button', { name: 'Share' })).toHaveCount(0)
+		await expect(menu.getByRole('link', { name: 'Share' })).toHaveCount(0)
+		await page.context().close()
+	})
+
+	test("The screen of another owner's board keeps its account button", async ({ browser }) => {
+		const { page: owner, board } = await signedIn(
+			browser,
+			'another owner menu',
+			NAMED[12] as string,
+			'Grace',
+		)
+		const { page } = await visitor(browser, board)
+		await signIn(page, 'Google', NAMED[7] as string, { name: 'Ada' })
+		await expect(page.getByText('This board belongs to another owner.')).toBeVisible()
+		await page.getByRole('button', { name: 'Account: Ada' }).click()
+		await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
+		await owner.context().close()
+		await page.context().close()
+	})
 })
 
 /** The French texts of the screens (spec `i18n`). */
