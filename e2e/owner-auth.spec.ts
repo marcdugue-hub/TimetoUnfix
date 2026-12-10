@@ -284,6 +284,23 @@ test.describe("The account menu opens from the owner's own avatar", () => {
 		expect(texts).not.toContain('Ada')
 		await page.context().close()
 	})
+
+	test('The keyboard opens and Escape closes the account menu', async ({ browser }) => {
+		const { page } = await signedIn(browser, 'avatar keyboard', NAMED[9] as string, 'Ada')
+		const button = ownAvatar(page, 'Ada').getByRole('button', { name: 'Account: Ada' })
+		const field = page.getByRole('textbox', { name: 'Display name' })
+		await button.focus()
+		await page.keyboard.press('Enter')
+		await expect(field).toBeFocused()
+		await page.keyboard.press('Escape')
+		await expect(field).toBeHidden()
+		await expect(button).toBeFocused()
+		await expect(button).toHaveAttribute('aria-expanded', 'false')
+		await page.keyboard.press('Space')
+		await expect(field).toBeFocused()
+		await expect(button).toHaveAttribute('aria-expanded', 'true')
+		await page.context().close()
+	})
 })
 
 /** The French texts of the screens (spec `i18n`). */
