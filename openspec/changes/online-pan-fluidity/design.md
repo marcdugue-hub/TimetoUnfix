@@ -56,6 +56,8 @@ The hold badges (`HoldBadge`) are placed in the same way: `BoardPage` computes t
 
 `BoardPage` drops its `view` state and its `onDelta` listener for it; the camera reaches the layers through `subscribeCamera`, a thin wrapper of `gateway.onDelta` filtered to camera changes. The zoom controls keep their `zoom` state: a zoom step still renders the page (unchanged, local and online), a pan step does not.
 
+Apply step: instead of writing the `transform` of each arrow directly, each layer (`CursorLayer`, and a new `HoldLayer` for the badges) keeps a small state of its own, set at most once per animation frame from its subscriptions: a React render of the layer only, never of `BoardPage`, with the DOM unchanged. The gateway publishes the same `history` and `pages` objects while their content is unchanged, since new objects at each camera-only delta rendered the page at each pan step (found by the scenario "A camera step online does not render the board page").
+
 ### D5. The render count of the board page
 
 `exposeE2E` gets one more reader, `renders(): number`, the count of the renders of `BoardPage` (a ref incremented in its body, read only under `?e2e=1`). It changes no behaviour and is read-only state, the way the hook reads the history. The presence scenarios read it before and after the gesture.
@@ -72,7 +74,7 @@ No new user gesture: camera inputs are session state and never an undo step (dec
 
 - [A short visible flicker: the shadows disappear at the second step of a pan and come back 150 ms after it] → accepted by the owner (candidate (a)); a single step keeps them.
 - [Existing tests that zoom with several wheel steps then read pixels of a shadow could read during the rest delay] → a helper `cameraRested(page)` (waits until the board root has no `data-camera-moving`) is called before such a read; no assertion changes. The task list names the check over the shadow tests.
-- [The CSS override might not skip the filter work in WebKit] → the fallback of D2; the coordinator's WebKit rerun tells.
+- [The CSS override might not skip the filter work in WebKit] → the fallback of D2; the coordinator's WebKit rerun tells. Measured at the apply step: 14.7 fps on `main`, 56 fps with the override (median frame 17 ms); the fallback is not needed.
 - [Another state of `BoardPage` could still change at each pointer or pan step (hover, toolbars)] → the render-count scenarios show it; the implementation removes what they reveal, without changing a behaviour.
 - [A pointer drawn one frame late] → at most one frame (16 ms), below the server's cursor interval.
 
