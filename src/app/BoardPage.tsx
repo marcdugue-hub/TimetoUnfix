@@ -742,9 +742,12 @@ export function BoardPage({ host, shell = false }: { host: HostAdapter; shell?: 
 								: delta.camera,
 						),
 					)
-					joining.onPresence((p) =>
-						setPresence({ ...p, peers: [...p.peers], cursors: new Map(p.cursors) }),
-					)
+					const copyPresence = () => {
+						const p = joining.presence()
+						setPresence({ ...p, peers: [...p.peers], cursors: new Map(p.cursors) })
+					}
+					joining.onPresence(copyPresence)
+					joining.onCursors(copyPresence)
 					joining.onFacilitation(setFacilitation)
 				}
 				const params = new URLSearchParams(window.location.search)
