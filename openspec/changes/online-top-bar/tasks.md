@@ -11,7 +11,7 @@ No existing test moves (design D8): the locators `Lead the workshop`, `Account: 
 
 ## 2. The Lead the workshop icon
 
-- [ ] 2.1 Copy Lucide `megaphone` (ISC, Lucide 1.55.0) to `assets/pictos/ui-lead.svg` and record it in the table of `assets/pictos/README.md` ("Lead the workshop button of the Display group", design D2). Asset only, no behaviour: commit it with `chore(assets)`, no Red or Green line.
+- [x] 2.1 Copy Lucide `megaphone` (ISC, Lucide 1.55.0) to `assets/pictos/ui-lead.svg` and record it in the table of `assets/pictos/README.md` ("Lead the workshop button of the Display group", design D2). Asset only, no behaviour: commit it with `chore(assets)`, no Red or Green line.
 - [ ] 2.2 Write the failing e2e test `An owner leads the workshop › The Lead button shows its pressed state as an icon` in `e2e/facilitation.spec.ts`. Run `npx playwright test e2e/facilitation.spec.ts --project=chromium -g "The Lead button shows its pressed state as an icon"`; expected failure: the button shows the visible text "Lead the workshop".
 - [ ] 2.3 Implement: `ui-lead` in `UI_ICON_KEYS` (`src/app/icons/keys.ts`), a `LEAD_BUTTON` entry in `src/app/topBar.ts`, `LeadButton` rendered as an `IconButton` with `pressed` and `UiIcon name="ui-lead"` (design D2). Verify 2.2, the whole of `e2e/facilitation.spec.ts` and `npm run test:unit` (`src/layering.test.ts`, the icon keys) pass.
 
