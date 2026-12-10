@@ -81,6 +81,11 @@ export interface ToolbarProps {
 	agentBadge?: React.ReactNode
 	/** The account menu of a signed-in owner of an online board (change `owner-auth`, D8). */
 	account?: React.ReactNode
+	/**
+	 * The Lead the workshop toggle of an owner of an online board (change `online-top-bar`, design
+	 * D2), in the Display group after Share.
+	 */
+	lead?: React.ReactNode
 	/** The container of the two groups, measured by the page to place the palette under it. */
 	ref?: React.Ref<HTMLDivElement>
 }
@@ -164,6 +169,7 @@ export function Toolbar({
 	agentSkillButtonRef,
 	agentBadge,
 	account,
+	lead,
 	ref,
 }: ToolbarProps) {
 	// What a command of the File group does, by its test id: a later command adds its entry here.
@@ -196,62 +202,43 @@ export function Toolbar({
 					data-testid="file-group"
 					style={BAR}
 				>
-					{FILE_COMMANDS.filter((command) => documentSettings || command.id !== 'properties-button')
-						.map((command) => (
-							<IconButton
-								key={command.id}
-								ref={
-									command.id === 'properties-button'
-										? propertiesButtonRef
-										: command.id === 'export-button'
-											? exportButtonRef
-											: command.id === 'help-button'
-												? helpButtonRef
-												: undefined
-								}
-								label={t(command.label)}
-								// An empty document has nothing to export: the button stays in its place and in
-								// the keyboard path (aria-disabled), and its tooltip says why (spec `export`).
-								hint={
-									command.id === 'export-button' && !canExport
-										? t('toolbar.exportEmpty')
-										: undefined
-								}
-								aria-disabled={
-									(command.id === 'export-button' && !canExport) ||
-									(SAVE_COMMANDS.has(command.id) && !canSave)
-										? true
-										: undefined
-								}
-								testId={command.id}
-								onClick={
-									(command.id === 'export-button' && !canExport) ||
-									(SAVE_COMMANDS.has(command.id) && !canSave)
-										? undefined
-										: fileActions[command.id]
-								}
-							>
-								<UiIcon name={command.icon} />
-							</IconButton>
-						))
-						.flatMap((button) =>
-							// The Share command follows Export, for a signed-in owner online only.
-							button.key === 'export-button' && onShare
-								? [
-										button,
-										<IconButton
-											key={SHARE_COMMAND.id}
-											ref={shareButtonRef}
-											label={t(SHARE_COMMAND.label)}
-											aria-haspopup="dialog"
-											testId={SHARE_COMMAND.id}
-											onClick={onShare}
-										>
-											<UiIcon name={SHARE_COMMAND.icon} />
-										</IconButton>,
-									]
-								: [button],
-						)}
+					{FILE_COMMANDS.filter(
+						(command) => documentSettings || command.id !== 'properties-button',
+					).map((command) => (
+						<IconButton
+							key={command.id}
+							ref={
+								command.id === 'properties-button'
+									? propertiesButtonRef
+									: command.id === 'export-button'
+										? exportButtonRef
+										: command.id === 'help-button'
+											? helpButtonRef
+											: undefined
+							}
+							label={t(command.label)}
+							// An empty document has nothing to export: the button stays in its place and in
+							// the keyboard path (aria-disabled), and its tooltip says why (spec `export`).
+							hint={
+								command.id === 'export-button' && !canExport ? t('toolbar.exportEmpty') : undefined
+							}
+							aria-disabled={
+								(command.id === 'export-button' && !canExport) ||
+								(SAVE_COMMANDS.has(command.id) && !canSave)
+									? true
+									: undefined
+							}
+							testId={command.id}
+							onClick={
+								(command.id === 'export-button' && !canExport) ||
+								(SAVE_COMMANDS.has(command.id) && !canSave)
+									? undefined
+									: fileActions[command.id]
+							}
+						>
+							<UiIcon name={command.icon} />
+						</IconButton>
+					))}
 				</div>
 				{alert && (
 					<div role="alert" data-testid="file-alert" style={ALERT}>
@@ -304,6 +291,20 @@ export function Toolbar({
 						<UiIcon name={PRESENTATION_BUTTON.icon} />
 					</IconButton>
 				)}
+				{/* Share and Lead the workshop, for a signed-in owner online only (change
+				`online-top-bar`, design D2 and D3). */}
+				{onShare && (
+					<IconButton
+						ref={shareButtonRef}
+						label={t(SHARE_COMMAND.label)}
+						aria-haspopup="dialog"
+						testId={SHARE_COMMAND.id}
+						onClick={onShare}
+					>
+						<UiIcon name={SHARE_COMMAND.icon} />
+					</IconButton>
+				)}
+				{lead}
 				{documentSettings && <BehaviorMenu t={t} switches={switches} />}
 			</div>
 			{agentBadge}

@@ -1106,9 +1106,9 @@ export function BoardPage({ host, shell = false }: { host: HostAdapter; shell?: 
 					presentationButtonRef={presentationButtonRef}
 					onAgentSkill={host.installSkill ? openSkill : undefined}
 					agentSkillButtonRef={agentSkillButtonRef}
+					lead={leadButton}
 					account={
 						<>
-							{leadButton}
 							{presenceList}
 							{followStatus}
 							{online === 'joined' ? accountMenu(t) : null}
