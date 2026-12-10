@@ -164,6 +164,42 @@ test.describe('The top bar is split into a File group and a Display group', () =
 	})
 })
 
+test.describe('The top bar is split into a File group and a Display group', () => {
+	test('The Display group sits next to the avatars at the right edge', async ({ browser }) => {
+		const { ada, bob } = await adaAndBob(browser, 'group by the avatars', {
+			width: 1280,
+			height: 800,
+		})
+		for (const page of [ada, bob]) {
+			const group = await displayGroup(page).boundingBox()
+			const list = await page.getByTestId('presence-list').boundingBox()
+			if (!group || !list) throw new Error('the Display group or the list is not shown')
+			expect(Math.round(list.x + list.width)).toBe(1280 - 12)
+			const gap = list.x - (group.x + group.width)
+			expect(gap).toBeGreaterThanOrEqual(0)
+			expect(gap).toBeLessThanOrEqual(8)
+			// The same row: the middle of the list lies within the height of the group.
+			const middle = list.y + list.height / 2
+			expect(middle).toBeGreaterThan(group.y)
+			expect(middle).toBeLessThan(group.y + group.height)
+			// No control between them.
+			const between = await page.evaluate(
+				([left, right, top, bottom]) =>
+					[...document.querySelectorAll('button, [role="status"], a, input')].filter((n) => {
+						const r = n.getBoundingClientRect()
+						const x = r.x + r.width / 2
+						const y = r.y + r.height / 2
+						return r.width > 0 && x > left && x < right && y > top && y < bottom
+					}).length,
+				[group.x + group.width, list.x, group.y, group.y + group.height] as const,
+			)
+			expect(between).toBe(0)
+		}
+		await ada.context().close()
+		await bob.context().close()
+	})
+})
+
 test.describe('The Share button opens the Share dialog', () => {
 	test('The Share button sits in the Display group after Presentation', async ({ browser }) => {
 		const { ada, bob } = await adaAndBob(browser, 'share in display group')
