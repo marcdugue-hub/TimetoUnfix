@@ -88,12 +88,21 @@ export function AccountMenu({ t, name, onRename, onSignOut, documentsAddress, av
 	}
 
 	const menu = (
+		// biome-ignore lint/a11y/noStaticElementInteractions: it only listens for Escape, the controls inside are the interactive elements
 		<div
 			ref={panel}
 			id={menuId}
 			className={avatar ? 'account-menu-panel account-menu-panel-floating' : 'account-menu-panel'}
 			hidden={!open}
 			style={avatar ? (place ?? { visibility: 'hidden' }) : undefined}
+			onKeyDown={(event) => {
+				// Escape from any entry of the panel folds it, even from the portal at the end of
+				// the page, where no key of the trigger is heard.
+				if (event.key === 'Escape') {
+					event.stopPropagation()
+					fold()
+				}
+			}}
 		>
 			<label className="account-menu-field">
 				{t('account.name')}
@@ -112,6 +121,12 @@ export function AccountMenu({ t, name, onRename, onSignOut, documentsAddress, av
 						}
 						if (event.key === 'Escape') {
 							setDraft(name)
+							fold()
+						}
+						// The floating panel is not after its trigger in the page order: Shift+Tab
+						// from its first field goes back to the avatar.
+						if (event.key === 'Tab' && event.shiftKey && floating) {
+							event.preventDefault()
 							fold()
 						}
 					}}
