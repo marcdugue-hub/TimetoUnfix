@@ -97,7 +97,7 @@ import { PostItToolbar } from './PostItToolbar'
 import { PageControl } from './pages/PageControl'
 import { CursorLayer } from './presence/CursorLayer'
 import { presenceColor } from './presence/colors'
-import { HoldBadge } from './presence/HoldBadge'
+import { HoldLayer } from './presence/HoldLayer'
 import { PresenceList } from './presence/PresenceList'
 import { PresentationMode, type PresentFrom } from './presentation/mode'
 import { PresentationPanel } from './presentation/PresentationPanel'
@@ -373,8 +373,6 @@ export function BoardPage({ host, shell = false }: { host: HostAdapter; shell?: 
 	const [onlineOwner, setOnlineOwner] = useState(false)
 	// A reader of an online board: its tablet shows no touch toolbar (change `mobile-touch`, D7).
 	const [reader, setReader] = useState(false)
-	// The camera of the board, for the pointers of the others (change `presence`, design D7).
-	const [view, setView] = useState({ x: 0, y: 0, zoom: 1 })
 	// A guest or a reader of an online board cannot export (change `online-client`, design D7).
 	const [exportRefused, setExportRefused] = useState(false)
 	// The session of an online page on its server (change `owner-auth`, design D8).
@@ -738,13 +736,6 @@ export function BoardPage({ host, shell = false }: { host: HostAdapter; shell?: 
 						setExportRefused(exportRefusedRef.current)
 						c.setSaveRefused(exportRefusedRef.current)
 					})
-					c.onDelta((delta) =>
-						setView((v) =>
-							v.x === delta.camera.x && v.y === delta.camera.y && v.zoom === delta.camera.zoom
-								? v
-								: delta.camera,
-						),
-					)
 					joining.onPresence((p) =>
 						setPresence({ ...p, peers: [...p.peers], cursors: new Map(p.cursors) }),
 					)
@@ -985,23 +976,28 @@ export function BoardPage({ host, shell = false }: { host: HostAdapter; shell?: 
 		})
 	}, [])
 	// The locks over the elements the others hold on the current page (design D7).
-	const holds = !presence
-		? []
-		: [...heldByOthers(presence.peers, presence.self, currentPage)].flatMap(([id, peer]) => {
-				const box = gateway.current?.boxOf(id)
-				if (!box) return []
-				const name = displayName(peer, t)
-				return [
-					{
-						id,
-						name,
-						label: t('presence.selectedBy').replace('{name}', name),
-						color: presenceColor(peer.color),
-						sx: (box.x + box.w - view.x) * view.zoom,
-						sy: (box.y - view.y) * view.zoom,
-					},
-				]
-			})
+	// The locks over the elements the others hold on the current page (design D7), placed by the
+	// hold layer with the camera (change `online-pan-fluidity`, design D4).
+	const holds = useMemo(
+		() =>
+			!presence
+				? []
+				: [...heldByOthers(presence.peers, presence.self, currentPage)].map(([id, peer]) => {
+						const name = displayName(peer, (key: Key) => translate(language, key))
+						return {
+							id,
+							name,
+							label: translate(language, 'presence.selectedBy').replace('{name}', name),
+							color: presenceColor(peer.color),
+						}
+					}),
+		[presence, currentPage, language],
+	)
+	const boxOf = useCallback((id: string) => gateway.current?.boxOf(id) ?? null, [])
+	const subscribeBoard = useCallback(
+		(listener: () => void) => gateway.current?.onDelta(listener) ?? (() => {}),
+		[],
+	)
 	// The pointer of the user over the board, sent in board coordinates (design D6).
 	const sendPointer = (e: PointerEvent<SVGSVGElement>) => {
 		// A finger has no hover: it sends no pointer (change `mobile-touch`, design D6).
@@ -1199,9 +1195,14 @@ export function BoardPage({ host, shell = false }: { host: HostAdapter; shell?: 
 						subscribeCamera={subscribeCamera}
 					/>
 				)}
-				{holds.map((hold) => (
-					<HoldBadge key={hold.id} hold={hold} />
-				))}
+				{presence && (
+					<HoldLayer
+						holds={holds}
+						boxOf={boxOf}
+						camera={boardCamera}
+						subscribeBoard={subscribeBoard}
+					/>
+				)}
 				{laser && (
 					<LaserLayer t={t} area={areaRef} onLeave={leaveLaser} onPointer={registerLaserPointer} />
 				)}

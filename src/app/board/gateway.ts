@@ -3422,6 +3422,18 @@ export class BoardGateway {
 		return this.lastColors
 	}
 
+	/**
+	 * The same value as the last one published while its content did not change, so that a delta
+	 * that changes only the camera renders no page (change `online-pan-fluidity`, design D4).
+	 */
+	private readonly published = new Map<string, unknown>()
+	private stable<T>(key: string, value: T): T {
+		const last = this.published.get(key) as T | undefined
+		if (last !== undefined && JSON.stringify(last) === JSON.stringify(value)) return last
+		this.published.set(key, value)
+		return value
+	}
+
 	private publish(): void {
 		const delta = this.lastDelta
 		if (!delta) return
@@ -3457,9 +3469,9 @@ export class BoardGateway {
 			exportable: delta.exportable,
 			blockedWindow: this.blocked ? ('document' in this.blocked ? 'document' : 'blank') : null,
 			imageRefusals: this.refusals,
-			history: this.board.history(),
+			history: this.stable('history', this.board.history()),
 			textSelected: this.textSelected(delta),
-			pages: delta.pages,
+			pages: this.stable('pages', delta.pages),
 			currentPage: delta.page,
 			slides: this.slides,
 			transition: delta.transition === 'cut' ? 'cut' : 'animated',
