@@ -159,6 +159,40 @@ test.describe('An owner leads the workshop', () => {
 		await expect(following(bob)).toHaveCount(0, { timeout: 2_000 })
 		await bob.context().close()
 	})
+
+	test('The Lead button shows its pressed state as an icon', async ({ browser }) => {
+		const { ada, bob } = await adaAndBob(browser, 'lead icon')
+		const lead = leadButton(ada)
+		const presentation = ada.getByRole('button', { name: 'Presentation' })
+		/** The visible text, the pictogram and the look of `button`, the pointer away from it. */
+		const look = async (button: typeof lead) => {
+			await ada.mouse.move(640, 600)
+			return button.evaluate((node) => {
+				const style = getComputedStyle(node)
+				return {
+					text: node.textContent?.trim() ?? '',
+					icon: node.querySelector('svg') !== null,
+					background: style.backgroundColor,
+					border: style.borderColor,
+				}
+			})
+		}
+		const idle = await look(presentation)
+		expect(await look(lead)).toEqual(idle)
+		await lead.click()
+		await expect(lead).toHaveAttribute('aria-pressed', 'true')
+		await expect(following(bob)).toHaveText('Following Ada', { timeout: 1_000 })
+		const pressed = await look(lead)
+		expect(pressed.text).toBe('')
+		expect(pressed.icon).toBe(true)
+		expect(pressed.background).not.toBe(idle.background)
+		await lead.click()
+		await expect(lead).toHaveAttribute('aria-pressed', 'false')
+		await expect(following(bob)).toHaveCount(0, { timeout: 1_000 })
+		expect(await look(lead)).toEqual(idle)
+		await ada.context().close()
+		await bob.context().close()
+	})
 })
 
 /**
