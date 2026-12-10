@@ -110,6 +110,20 @@ html {
 	pointer-events: auto;
 }
 
+/* The right cluster of the bar (change online-top-bar, design D1): the follow status, the Display
+   group, the agent badge and the participants, one flex item of the bar, so that `space-between`
+   ends it at the right edge and the Display group sits directly left of the avatars. */
+.top-bar-right {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	pointer-events: none;
+}
+
+.top-bar-right > * {
+	pointer-events: auto;
+}
+
 .palette {
 	position: absolute;
 	/* The measured bottom of the whole bar, so that a wrapped bar never covers a tile. */

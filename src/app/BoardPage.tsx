@@ -1107,13 +1107,9 @@ export function BoardPage({ host, shell = false }: { host: HostAdapter; shell?: 
 					onAgentSkill={host.installSkill ? openSkill : undefined}
 					agentSkillButtonRef={agentSkillButtonRef}
 					lead={leadButton}
-					account={
-						<>
-							{presenceList}
-							{followStatus}
-							{online === 'joined' ? accountMenu(t) : null}
-						</>
-					}
+					status={followStatus}
+					participants={presenceList}
+					account={online === 'joined' ? accountMenu(t) : null}
 					agentBadge={
 						agentLive && host.installSkill ? (
 							<AgentBadge

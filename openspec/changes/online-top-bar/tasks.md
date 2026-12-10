@@ -26,8 +26,8 @@ No existing test moves (design D8): the locators `Lead the workshop`, `Account: 
 
 ## 4. The Display group sits next to the avatars
 
-- [ ] 4.1 Write the failing e2e test `The top bar is split into a File group and a Display group › The Display group sits next to the avatars at the right edge` in `e2e/online-top-bar.spec.ts` (window 1280 by 800, bounding boxes of `display-group` and `presence-list`). Run it with `-g "next to the avatars"`; expected failure: the gap between the right edge of the Display group and the list is hundreds of pixels (the group sits in the middle).
-- [ ] 4.2 Implement: `.top-bar-right` in `src/app/ui.css` and `Toolbar` (follow status, Display group, agent badge, participants), the slots `status` and `participants` replacing `account`, `BoardPage` wiring (design D1). Verify 4.1 passes, and `npx playwright test e2e/icon-toolbar.spec.ts e2e/pages-ui.spec.ts e2e/presence.spec.ts e2e/facilitation.spec.ts --project=chromium` passes unchanged (corners, 440 and 400 pixel windows, keyboard path, palette under the bar).
+- [x] 4.1 Write the failing e2e test `The top bar is split into a File group and a Display group › The Display group sits next to the avatars at the right edge` in `e2e/online-top-bar.spec.ts` (window 1280 by 800, bounding boxes of `display-group` and `presence-list`). Run it with `-g "next to the avatars"`; expected failure: the gap between the right edge of the Display group and the list is hundreds of pixels (the group sits in the middle).
+- [x] 4.2 Implement: `.top-bar-right` in `src/app/ui.css` and `Toolbar` (follow status, Display group, agent badge, participants), the slots `status` and `participants` replacing `account`, `BoardPage` wiring (design D1). Verify 4.1 passes, and `npx playwright test e2e/icon-toolbar.spec.ts e2e/pages-ui.spec.ts e2e/presence.spec.ts e2e/facilitation.spec.ts --project=chromium` passes unchanged (corners, 440 and 400 pixel windows, keyboard path, palette under the bar).
 
 ## 5. The account menu on the own avatar
 

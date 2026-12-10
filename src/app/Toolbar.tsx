@@ -81,6 +81,10 @@ export interface ToolbarProps {
 	agentBadge?: React.ReactNode
 	/** The account menu of a signed-in owner of an online board (change `owner-auth`, D8). */
 	account?: React.ReactNode
+	/** The follow status of an online board (change `facilitation`), left of the Display group. */
+	status?: React.ReactNode
+	/** The list of the participants of an online board, which ends the row at the right edge. */
+	participants?: React.ReactNode
 	/**
 	 * The Lead the workshop toggle of an owner of an online board (change `online-top-bar`, design
 	 * D2), in the Display group after Share.
@@ -170,6 +174,8 @@ export function Toolbar({
 	agentBadge,
 	account,
 	lead,
+	status,
+	participants,
 	ref,
 }: ToolbarProps) {
 	// What a command of the File group does, by its test id: a later command adds its entry here.
@@ -259,56 +265,62 @@ export function Toolbar({
 					</div>
 				)}
 			</div>
-			<div
-				role="toolbar"
-				aria-label={t('toolbar.displayGroup')}
-				data-testid="display-group"
-				style={BAR}
-			>
-				{/* Without an install function (the web build) the button keeps its place and its keyboard
-				path, and its tooltip says why it does nothing (spec `agent-skill`). */}
-				<IconButton
-					ref={agentSkillButtonRef}
-					label={t(AGENT_SKILL_BUTTON.label)}
-					hint={onAgentSkill ? undefined : t('toolbar.agentSkillNeedsDesktop')}
-					aria-disabled={onAgentSkill ? undefined : true}
-					aria-haspopup={onAgentSkill ? 'dialog' : undefined}
-					testId={AGENT_SKILL_BUTTON.id}
-					onClick={onAgentSkill}
+			{/* The right cluster (change `online-top-bar`, design D1): the follow status, the Display
+			group, the agent badge and the participants, ending the row at the right edge. */}
+			<div className="top-bar-right">
+				{status}
+				<div
+					role="toolbar"
+					aria-label={t('toolbar.displayGroup')}
+					data-testid="display-group"
+					style={BAR}
 				>
-					<UiIcon name={AGENT_SKILL_BUTTON.icon} />
-				</IconButton>
-				{/* A toggle that is never shown as pressed: `aria-expanded` tells the state. */}
-				{documentSettings && (
+					{/* Without an install function (the web build) the button keeps its place and its keyboard
+					path, and its tooltip says why it does nothing (spec `agent-skill`). */}
 					<IconButton
-						ref={presentationButtonRef}
-						label={t(PRESENTATION_BUTTON.label)}
-						testId={PRESENTATION_BUTTON.id}
-						aria-expanded={presentationOpen}
-						aria-controls={presentationPanelId}
-						onClick={onPresentation}
+						ref={agentSkillButtonRef}
+						label={t(AGENT_SKILL_BUTTON.label)}
+						hint={onAgentSkill ? undefined : t('toolbar.agentSkillNeedsDesktop')}
+						aria-disabled={onAgentSkill ? undefined : true}
+						aria-haspopup={onAgentSkill ? 'dialog' : undefined}
+						testId={AGENT_SKILL_BUTTON.id}
+						onClick={onAgentSkill}
 					>
-						<UiIcon name={PRESENTATION_BUTTON.icon} />
+						<UiIcon name={AGENT_SKILL_BUTTON.icon} />
 					</IconButton>
-				)}
-				{/* Share and Lead the workshop, for a signed-in owner online only (change
-				`online-top-bar`, design D2 and D3). */}
-				{onShare && (
-					<IconButton
-						ref={shareButtonRef}
-						label={t(SHARE_COMMAND.label)}
-						aria-haspopup="dialog"
-						testId={SHARE_COMMAND.id}
-						onClick={onShare}
-					>
-						<UiIcon name={SHARE_COMMAND.icon} />
-					</IconButton>
-				)}
-				{lead}
-				{documentSettings && <BehaviorMenu t={t} switches={switches} />}
+					{/* A toggle that is never shown as pressed: `aria-expanded` tells the state. */}
+					{documentSettings && (
+						<IconButton
+							ref={presentationButtonRef}
+							label={t(PRESENTATION_BUTTON.label)}
+							testId={PRESENTATION_BUTTON.id}
+							aria-expanded={presentationOpen}
+							aria-controls={presentationPanelId}
+							onClick={onPresentation}
+						>
+							<UiIcon name={PRESENTATION_BUTTON.icon} />
+						</IconButton>
+					)}
+					{/* Share and Lead the workshop, for a signed-in owner online only (change
+					`online-top-bar`, design D2 and D3). */}
+					{onShare && (
+						<IconButton
+							ref={shareButtonRef}
+							label={t(SHARE_COMMAND.label)}
+							aria-haspopup="dialog"
+							testId={SHARE_COMMAND.id}
+							onClick={onShare}
+						>
+							<UiIcon name={SHARE_COMMAND.icon} />
+						</IconButton>
+					)}
+					{lead}
+					{documentSettings && <BehaviorMenu t={t} switches={switches} />}
+				</div>
+				{agentBadge}
+				{participants}
+				{account}
 			</div>
-			{agentBadge}
-			{account}
 		</div>
 	)
 }
