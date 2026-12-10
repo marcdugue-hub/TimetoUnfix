@@ -598,6 +598,11 @@ test.describe('Presence does not redraw the board page', () => {
 		const { ada, bob, id } = await adaAndBob(browser, 'pan no render')
 		await adaHolds(ada, bob, id)
 		await bobSeesAda(ada, bob, id)
+		// Bob's pointer comes over the board before the pan: its first position tells the others his
+		// page, a change of the participants that renders the page once, outside the pan.
+		const board = await bob.getByTestId('board').boundingBox()
+		if (!board) throw new Error('no board')
+		await bob.mouse.move(board.x + board.width / 2, board.y + board.height - 40)
 		await bob.waitForTimeout(300)
 		const camera0 = await readCamera(bob)
 		const pointer0 = await pointerAt(bob, 'Ada')
@@ -605,9 +610,6 @@ test.describe('Presence does not redraw the board page', () => {
 		const lockBox0 = await lock(bob, 'Ada').boundingBox()
 		const before = await renders(bob)
 		expect(typeof before).toBe('number')
-		const board = await bob.getByTestId('board').boundingBox()
-		if (!board) throw new Error('no board')
-		await bob.mouse.move(board.x + board.width / 2, board.y + board.height - 40)
 		for (let i = 0; i < 20; i += 1) {
 			await bob.mouse.wheel(10, 6)
 			await bob.waitForTimeout(16)
