@@ -498,6 +498,9 @@ test.describe('A connector casts no shadow', () => {
 	})
 })
 
+/** The shadow filter as `getComputedStyle` gives it. */
+const COMPUTED = 'url("#shape-shadow")'
+
 /** The filter each body of the board is drawn with now, as the engine computes it. */
 const computedFilters = (page: Page, ids: readonly string[]) =>
 	page.evaluate(
@@ -552,5 +555,30 @@ test.describe('The shadows rest while the camera moves', () => {
 			before: () => computedFilters(page, ['P']),
 		})
 		expect(during).toEqual(['none'])
+	})
+
+	test('The shadows come back when the camera rests', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				postIt('P', 400, 200),
+				{ id: 'C', kind: 'crewGovernance', x: 100, y: 100, w: 200, h: 44 },
+			],
+		})
+		await wheelSteps(page, 20)
+		const last = Date.now()
+		// No shadow during the first 100 ms after the last step.
+		expect(await computedFilters(page, ['P', 'C'])).toEqual(['none', 'none'])
+		await page.waitForTimeout(Math.max(0, 100 - (Date.now() - last)))
+		const at100 = await computedFilters(page, ['P', 'C'])
+		if (Date.now() - last <= 140) expect(at100).toEqual(['none', 'none'])
+		// Within 500 ms of it, each body refers to the shadow filter again.
+		await expect
+			.poll(() => computedFilters(page, ['P', 'C']), { timeout: 500 - (Date.now() - last) })
+			.toEqual([COMPUTED, COMPUTED])
+		// And draws the shadow down and to the right: right of the Post-it is darker than left of it.
+		const box = await screenBox(page, 'P')
+		const right = await pixelAt(page, { x: box.x + box.w + 6, y: box.y + box.h / 2 })
+		const left = await pixelAt(page, { x: box.x - 6, y: box.y + box.h / 2 })
+		expect(right.r).toBeLessThan(left.r)
 	})
 })
