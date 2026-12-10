@@ -77,6 +77,10 @@ Every locator named in the brief keeps working, so no existing test moves:
 - `display-group` and the local Display group tests of `e2e/icon-toolbar.spec.ts` (three buttons, corners, narrow widths, keyboard path): unchanged on a local board (D1).
 - `presence-list` items: name and text unchanged (D4).
 
+### D9. A guest's Display group (found at apply)
+
+The proposed scenario "A guest's Display group holds neither Share nor Lead" expected three buttons for a guest, but the archived spec `sharing` ("A guest or a reader has no access to the document settings") hides the Presentation and settings buttons from a guest: its Display group holds the Agent skill button alone. The scenario and the requirement text were corrected to that (the simplest reading: this change does not touch the rights of a guest).
+
 ## Risks / Trade-offs
 
 - [The account button appears only once the participants' list is shown] → presence arrives with the join, before the board is usable; tests already wait for `ready` and auto-wait on the role. If the session is known and presence is not, the menu is unreachable for a moment; acceptable.
