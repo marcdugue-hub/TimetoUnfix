@@ -1054,7 +1054,6 @@ export function BoardPage({ host, shell = false }: { host: HostAdapter; shell?: 
 						{leadButton}
 						{presenceList}
 						{followStatus}
-						{online === 'joined' ? accountMenu(t) : null}
 					</div>
 				</div>
 			) : (
