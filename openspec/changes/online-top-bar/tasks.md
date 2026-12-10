@@ -37,7 +37,7 @@ No existing test moves (design D8): the locators `Lead the workshop`, `Account: 
 - [x] 5.4 Implement: Escape in the field and on the open trigger closes the menu and focuses the trigger (design D4). Verify 5.3 passes.
 - [x] 5.5 Write the e2e tests `› A press outside closes the account menu`, `› The account menu holds no Share entry` and `› The screen of another owner's board keeps its account button`. Expected: they pass at once after 5.2 (the outside handler covers trigger and panel, the menu has no Share, `OwnerScreen` keeps the pill); commit them as guards, with that reason. If the press outside fails because the portal panel is outside the root, it is a real Red: implement the check of both elements (5.6).
 - [x] 5.6 Implement whatever 5.5 reveals; verify it passes.
-- [ ] 5.7 Write the e2e test `A participant sees who is present › Another participant's avatar does nothing on a press` in `e2e/presence.spec.ts`. Expected: it passes at once (no other avatar became a button); commit it as a guard.
+- [x] 5.7 Write the e2e test `A participant sees who is present › Another participant's avatar does nothing on a press` in `e2e/presence.spec.ts`. Expected: it passes at once (no other avatar became a button); commit it as a guard.
 
 ## 6. The phone bar
 
