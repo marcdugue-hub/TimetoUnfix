@@ -36,6 +36,8 @@ const NAMED = [
 	'named-11',
 	'named-12',
 	'named-13',
+	'named-14',
+	'named-15',
 ].map((n) => `${n}@example.test`)
 
 let fake: Fake
@@ -299,6 +301,45 @@ test.describe("The account menu opens from the owner's own avatar", () => {
 		await page.keyboard.press('Space')
 		await expect(field).toBeFocused()
 		await expect(button).toHaveAttribute('aria-expanded', 'true')
+		await page.context().close()
+	})
+
+	test('Escape from a menu entry closes the account menu', async ({ browser }) => {
+		const { page } = await signedIn(browser, 'avatar entry escape', NAMED[13] as string, 'Ada')
+		const button = ownAvatar(page, 'Ada').getByRole('button', { name: 'Account: Ada' })
+		const field = page.getByRole('textbox', { name: 'Display name' })
+		const myBoards = page.getByRole('link', { name: 'My boards' })
+		const signOut = page.getByRole('button', { name: 'Sign out' })
+		await button.focus()
+		await page.keyboard.press('Enter')
+		await expect(field).toBeFocused()
+		await page.keyboard.press('Tab')
+		await expect(myBoards).toBeFocused()
+		await page.keyboard.press('Escape')
+		await expect(field).toBeHidden()
+		await expect(button).toHaveAttribute('aria-expanded', 'false')
+		await expect(button).toBeFocused()
+		await page.keyboard.press('Enter')
+		await expect(field).toBeFocused()
+		await page.keyboard.press('Tab')
+		await page.keyboard.press('Tab')
+		await expect(signOut).toBeFocused()
+		await page.keyboard.press('Escape')
+		await expect(field).toBeHidden()
+		await expect(button).toHaveAttribute('aria-expanded', 'false')
+		await expect(button).toBeFocused()
+		await page.context().close()
+	})
+
+	test('Shift+Tab from the name field returns to the avatar', async ({ browser }) => {
+		const { page } = await signedIn(browser, 'avatar shift tab', NAMED[14] as string, 'Ada')
+		const button = ownAvatar(page, 'Ada').getByRole('button', { name: 'Account: Ada' })
+		const field = page.getByRole('textbox', { name: 'Display name' })
+		await button.focus()
+		await page.keyboard.press('Enter')
+		await expect(field).toBeFocused()
+		await page.keyboard.press('Shift+Tab')
+		await expect(button).toBeFocused()
 		await page.context().close()
 	})
 
