@@ -33,7 +33,7 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 ## 4. Decision and integration
 
 - [x] 4.1 Update decision `docs/decisions/0130-online-pan-fluidity.md` (written at the propose step) if the implementation departs from it (for example the fallback of design D2); verify its row in `docs/decisions/README.md` still matches.
-- [ ] 4.2 Run `npm run lint`, `npm run typecheck`, `npm run test:unit`, `npm run test:e2e` (in the background, ports of the brief) and `npm run build && npm run test:desktop` (touchy change); verify all pass. Undo/redo: no new gesture (design D7), covered by 2.7.
+- [x] 4.2 Run `npm run lint`, `npm run typecheck`, `npm run test:unit`, `npm run test:e2e` (in the background, ports of the brief) and `npm run build && npm run test:desktop` (touchy change); verify all pass. Undo/redo: no new gesture (design D7), covered by 2.7.
 
 ## Workflow follow-up
 
