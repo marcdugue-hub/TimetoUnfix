@@ -566,17 +566,45 @@ test.describe('The shadows rest while the camera moves', () => {
 				{ id: 'C', kind: 'crewGovernance', x: 100, y: 100, w: 200, h: 44 },
 			],
 		})
+		// The page keeps the time of each wheel step and samples the filters at every frame, so that
+		// the delays are read in the page and a slow test runner cannot shift them.
+		await page.evaluate(() => {
+			const board = document.querySelector('[data-testid="board"]') as Element
+			const timeline = { wheel: 0, samples: [] as { t: number; filters: string[] }[] }
+			;(window as unknown as { timeline: typeof timeline }).timeline = timeline
+			board.addEventListener('wheel', () => (timeline.wheel = performance.now()), true)
+			const sample = () => {
+				timeline.samples.push({
+					t: performance.now(),
+					filters: ['P', 'C'].map((id) => {
+						const body = document.querySelector(`[data-testid="shape-${id}"] [data-part="surface"]`)
+						return body ? getComputedStyle(body).filter : 'missing'
+					}),
+				})
+				requestAnimationFrame(sample)
+			}
+			requestAnimationFrame(sample)
+		})
 		await wheelSteps(page, 20)
-		const last = Date.now()
+		await page.waitForTimeout(600)
+		const { wheel, samples } = await page.evaluate(
+			() =>
+				(
+					window as unknown as {
+						timeline: { wheel: number; samples: { t: number; filters: string[] }[] }
+					}
+				).timeline,
+		)
+		const after = samples.filter((s) => s.t > wheel)
 		// No shadow during the first 100 ms after the last step.
-		expect(await computedFilters(page, ['P', 'C'])).toEqual(['none', 'none'])
-		await page.waitForTimeout(Math.max(0, 100 - (Date.now() - last)))
-		const at100 = await computedFilters(page, ['P', 'C'])
-		if (Date.now() - last <= 140) expect(at100).toEqual(['none', 'none'])
+		const first100 = after.filter((s) => s.t <= wheel + 100)
+		expect(first100.length).toBeGreaterThan(0)
+		for (const s of first100) expect(s.filters).toEqual(['none', 'none'])
 		// Within 500 ms of it, each body refers to the shadow filter again.
-		await expect
-			.poll(() => computedFilters(page, ['P', 'C']), { timeout: 500 - (Date.now() - last) })
-			.toEqual([COMPUTED, COMPUTED])
+		const back = after.find((s) => s.filters.every((f) => f === COMPUTED))
+		expect(back).toBeDefined()
+		expect((back?.t ?? Number.POSITIVE_INFINITY) - wheel).toBeLessThanOrEqual(500)
+		expect(await computedFilters(page, ['P', 'C'])).toEqual([COMPUTED, COMPUTED])
 		// And draws the shadow down and to the right: right of the Post-it is darker than left of it.
 		const box = await screenBox(page, 'P')
 		const right = await pixelAt(page, { x: box.x + box.w + 6, y: box.y + box.h / 2 })
