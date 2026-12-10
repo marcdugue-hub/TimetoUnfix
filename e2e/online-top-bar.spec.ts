@@ -262,3 +262,39 @@ test.describe('A phone keeps the Lead button and the account menu', () => {
 		await ada.context().close()
 	})
 })
+
+/** The computed font family of every element `locator` matches. */
+function families(locator: Locator): Promise<string[]> {
+	return locator.evaluateAll((nodes) => nodes.map((n) => getComputedStyle(n).fontFamily))
+}
+
+test.describe('The page has a base font', () => {
+	test('No control of the top bar is written in a serif font', async ({ browser }) => {
+		const { ada, bob } = await adaAndBob(browser, 'no serif')
+		await displayGroup(ada).getByRole('button', { name: 'Lead the workshop' }).click()
+		const status = bob.getByRole('status').filter({ hasText: /^Following / })
+		await expect(status).toHaveText('Following Ada')
+		await ada
+			.getByRole('listitem', { name: 'Ada (you)' })
+			.getByRole('button', { name: 'Account: Ada' })
+			.click()
+		const field = ada.getByRole('textbox', { name: 'Display name' })
+		await expect(field).toBeVisible()
+		const menu = ada.locator(
+			`[id="${await ada.getByRole('button', { name: 'Account: Ada' }).getAttribute('aria-controls')}"]`,
+		)
+		const found = [
+			...(await families(ada.locator('html'))),
+			...(await families(ada.getByTestId('toolbar').getByRole('button'))),
+			...(await families(menu)),
+			...(await families(menu.locator('*'))),
+			...(await families(status)),
+			...(await families(bob.getByTestId('toolbar').getByRole('button'))),
+		]
+		expect(found.length).toBeGreaterThan(15)
+		const serif = found.filter((family) => !family.startsWith('system-ui'))
+		expect(serif).toEqual([])
+		await ada.context().close()
+		await bob.context().close()
+	})
+})
