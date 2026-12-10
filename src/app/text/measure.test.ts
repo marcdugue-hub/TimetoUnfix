@@ -36,4 +36,17 @@ describe('The rectangle a laid-out text takes', () => {
 		const used = usedOf([centred], { ...block, top: 0, bottom: 18.2 })
 		expect(used.width).toBeCloseTo(38.2, 6)
 	})
+
+	it('used height is the height of the line boxes when the letters start below them', () => {
+		// A font whose ascent and descent are smaller than the line height (DejaVu Sans at 14 px):
+		// the rect of each line starts a half-leading of 1 below the top of its line box.
+		const one = usedOf([line(1, 38.2)], { ...block, top: 0, bottom: 18.2 })
+		expect(one.height).toBeCloseTo(18.2, 6)
+		expect(one.width).toBeCloseTo(38.2, 6)
+		expect(one.left).toBeCloseTo(0, 6)
+		const three = usedOf([line(1, 140), line(19.2, 120), line(37.4, 60)], block)
+		expect(three.height).toBeCloseTo(54.6, 6)
+		expect(three.width).toBeCloseTo(140, 6)
+		expect(three.left).toBeCloseTo(0, 6)
+	})
 })
