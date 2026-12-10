@@ -10,6 +10,7 @@ import {
 	rect as box160,
 	chooseFill,
 	click,
+	drag,
 	freeText,
 	images,
 	importImages,
@@ -24,6 +25,7 @@ import {
 	pressedTools,
 	pressLegend,
 	readDocument,
+	readHistory,
 	readShape,
 	readShapes,
 	rotateTo,
@@ -610,5 +612,21 @@ test.describe('The shadows rest while the camera moves', () => {
 		await page.mouse.up()
 		expect((await readShape(page, 'A')).x).toBeGreaterThan(250)
 		for (const sample of samples) expect(sample).toEqual([COMPUTED, COMPUTED])
+	})
+
+	test('Resting shadows change nothing else', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		// One step in the history: the Post-it moved by a drag, which leaves it selected.
+		await drag(page, { x: 200, y: 200 }, { x: 260, y: 200 })
+		expect(await selectedIds(page)).toEqual(['P'])
+		const history = await readHistory(page)
+		expect(history.undo).toBe(1)
+		const before = await readDocument(page)
+		await wheelSteps(page, 20)
+		await expect.poll(() => computedFilters(page, ['P'])).toEqual([COMPUTED])
+		expect(await readDocument(page)).toEqual(before)
+		expect(await selectedIds(page)).toEqual(['P'])
+		expect(await readHistory(page)).toEqual(history)
+		await expect(shadowsSwitch(page)).toHaveAttribute('aria-checked', 'true')
 	})
 })
