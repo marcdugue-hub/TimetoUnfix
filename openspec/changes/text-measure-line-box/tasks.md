@@ -4,8 +4,8 @@ Order: strict TDD (`tdd-protocol.md`). The behavior is the arithmetic of `usedOf
 
 ## 1. The used height is the height of the line boxes (design D1)
 
-- [ ] 1.1 Write the failing Vitest test in `src/app/text/measure.test.ts`: lines whose rectangles start below the top of the block (a half-leading of 1 above the first line, as DejaVu Sans gives) have a used height equal to the block's (one line: 18.2; three lines: 54.6), and the width and left are unchanged; run `npx vitest run src/app/text/measure.test.ts` and see it fail on the height (17.2 received, 18.2 expected); commit it alone with its `Red:` line.
-- [ ] 1.2 In `usedOf`, take the height from the top of the block and update its comment; run the same command until it passes, then `npm run test:e2e:linux -- e2e/connector-label.spec.ts e2e/export.spec.ts:1305 e2e/text-box.spec.ts:406 e2e/text-box.spec.ts:1533` and check the eight tests of the measure pass in Linux Chromium; commit alone with its `Green:` line.
+- [x] 1.1 Write the failing Vitest test in `src/app/text/measure.test.ts`: lines whose rectangles start below the top of the block (a half-leading of 1 above the first line, as DejaVu Sans gives) have a used height equal to the block's (one line: 18.2; three lines: 54.6), and the width and left are unchanged; run `npx vitest run src/app/text/measure.test.ts` and see it fail on the height (17.2 received, 18.2 expected); commit it alone with its `Red:` line.
+- [x] 1.2 In `usedOf`, take the height from the top of the block and update its comment; run the same command until it passes, then `npm run test:e2e:linux -- e2e/connector-label.spec.ts e2e/export.spec.ts:1305 e2e/text-box.spec.ts:406 e2e/text-box.spec.ts:1533` and check the eight tests of the measure pass in Linux Chromium; commit alone with its `Green:` line.
 
 ## 2. The centring tests read the line box (design D2)
 

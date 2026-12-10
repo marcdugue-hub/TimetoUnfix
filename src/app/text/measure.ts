@@ -10,9 +10,8 @@ export interface LineRect {
 
 /**
  * The rectangle a laid-out text takes inside its content box (`text-box-autofit`, design D3): the
- * union of its lines — the widest line, not the box around it — and the height of its block from
- * the first line's top. The lines are the rects of the text nodes only: the rect of a paragraph is
- * as wide as the box.
+ * union of its lines — the widest line, not the box around it — and the height of its block. The
+ * lines are the rects of the text nodes only: the rect of a paragraph is as wide as the box.
  */
 export function usedOf(
 	lines: readonly LineRect[],
@@ -20,18 +19,18 @@ export function usedOf(
 ): { width: number; height: number; left: number } {
 	let left = Number.POSITIVE_INFINITY
 	let right = Number.NEGATIVE_INFINITY
-	let top = Number.POSITIVE_INFINITY
 	for (const line of lines) {
 		left = Math.min(left, line.left)
 		right = Math.max(right, line.right)
-		top = Math.min(top, line.top)
 	}
 	return {
 		// A centred line does not start at the content left: the width is the one of the letters.
 		width: Number.isFinite(left) ? Math.max(0, right - left) : 0,
 		// The block height is the height the fit reads at the same width, so the tight box finds the
-		// same font size again; the first line's top is the top of the block.
-		height: Number.isFinite(top) ? block.bottom - top : 0,
+		// same font size again. It is the height of the line boxes, not from the first line's rect:
+		// the rect of a font whose ascent and descent are smaller than the line height (DejaVu Sans)
+		// starts a half-leading below the top of its line box.
+		height: Number.isFinite(left) ? block.bottom - block.top : 0,
 		// Where the widest line starts in the content box: the label of a connector is drawn so
 		// that its letters land on the field the measure gives (connector-label, design D7).
 		left: Number.isFinite(left) ? left - block.left : 0,
