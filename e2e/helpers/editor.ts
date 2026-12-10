@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import type { Camera, Document, HistoryCounts, Input, Shape } from '../../src/core-pkg/board'
 
 export interface Pt {
@@ -58,6 +58,14 @@ export async function seed(page: Page, doc: Document): Promise<void> {
 /** Fixture: places the camera. */
 export async function setCamera(page: Page, camera: Camera): Promise<void> {
 	await page.evaluate((c) => window.__e2e?.setCamera(c), camera)
+}
+
+/**
+ * Waits until the camera rests (change `online-pan-fluidity`, design D3): the board root no longer
+ * carries `data-camera-moving`, so that every shadow is drawn again.
+ */
+export async function cameraRested(page: Page): Promise<void> {
+	await expect(page.getByTestId('board')).not.toHaveAttribute('data-camera-moving', /.*/)
 }
 
 /**

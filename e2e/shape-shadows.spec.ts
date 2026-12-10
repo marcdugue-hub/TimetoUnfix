@@ -8,6 +8,7 @@ import {
 	base,
 	baselineDocument,
 	rect as box160,
+	cameraRested,
 	chooseFill,
 	click,
 	drag,
@@ -369,6 +370,7 @@ test.describe('One filter draws every shadow, in document units', () => {
 		const at100 = await shadowBandUnder(page, await screenBox(page, 'P'))
 		expect(at100).toBeGreaterThan(4)
 		await setCamera(page, { x: 0, y: 0, zoom: 2 })
+		await cameraRested(page)
 		const at200 = await shadowBandUnder(page, await screenBox(page, 'P'))
 		// Twice as large on the screen, so the shadow reaches twice as far under the shape.
 		expect(Math.abs(at200 - 2 * at100)).toBeLessThanOrEqual(3)

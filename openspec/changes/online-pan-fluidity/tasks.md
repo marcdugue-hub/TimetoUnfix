@@ -17,7 +17,7 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 - [x] 2.6 Implement the single-step rule if 2.5 failed; verify 2.5 passes.
 - [x] 2.7 Write the failing e2e test `› Resting shadows change nothing else` (document, selection, `readHistory()` and the switch before and after a 20-step pan). Record it as a guard if it passes at once.
 - [ ] 2.8 Write the failing test of the MODIFIED requirement `The shadows keep the board fluid › Free drag with every shadow at baseline size` only if its body must change (it should not: a drag does not move the camera); run `npx playwright test e2e/fluidity.spec.ts --project=fluidity -g "The shadows keep the board fluid"` (or the project the configuration names) and verify it still passes unchanged.
-- [ ] 2.9 Refactor: add `cameraRested(page)` to `e2e/helpers/` (waits until the board root has no `data-camera-moving`) and call it before the pixel reads of the existing shadow tests that zoom or pan with several steps (`e2e/shape-shadows.spec.ts`, "The shadow follows the zoom"), with no assertion changed; run `npx playwright test e2e/shape-shadows.spec.ts e2e/zoom-controls.spec.ts --project=chromium` and verify every test passes.
+- [x] 2.9 Refactor: add `cameraRested(page)` to `e2e/helpers/` (waits until the board root has no `data-camera-moving`) and call it before the pixel reads of the existing shadow tests that zoom or pan with several steps (`e2e/shape-shadows.spec.ts`, "The shadow follows the zoom"), with no assertion changed; run `npx playwright test e2e/shape-shadows.spec.ts e2e/zoom-controls.spec.ts --project=chromium` and verify every test passes.
 
 ## 3. Presence does not redraw the board page
 
