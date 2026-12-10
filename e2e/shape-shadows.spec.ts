@@ -497,3 +497,60 @@ test.describe('A connector casts no shadow', () => {
 		await expect(page.locator('[data-shape-id="k"][filter]')).toHaveCount(0)
 	})
 })
+
+/** The filter each body of the board is drawn with now, as the engine computes it. */
+const computedFilters = (page: Page, ids: readonly string[]) =>
+	page.evaluate(
+		(ids) =>
+			ids.map((id) => {
+				const body = document.querySelector(`[data-testid="shape-${id}"] [data-part="surface"]`)
+				return body ? getComputedStyle(body).filter : 'missing'
+			}),
+		ids,
+	)
+
+/**
+ * Moves the camera with `steps` wheel steps over the middle of the board, one every 16 ms, with
+ * the control key held for a zoom; `before` runs before the last step and returns what it read.
+ */
+async function wheelSteps<T>(
+	page: Page,
+	steps: number,
+	options: { zoom?: boolean; before?: () => Promise<T> } = {},
+): Promise<T | undefined> {
+	const box = await page.getByTestId('board').boundingBox()
+	if (!box) throw new Error('no board')
+	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+	if (options.zoom) await page.keyboard.down('Control')
+	let read: T | undefined
+	for (let i = 0; i < steps; i++) {
+		if (i === steps - 1 && options.before) read = await options.before()
+		await page.mouse.wheel(options.zoom ? 0 : 12, options.zoom ? -10 : 8)
+		await page.waitForTimeout(16)
+	}
+	if (options.zoom) await page.keyboard.up('Control')
+	return read
+}
+
+test.describe('The shadows rest while the camera moves', () => {
+	test('The shadows rest during a wheel pan', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				postIt('P', 400, 200),
+				{ id: 'C', kind: 'crewGovernance', x: 100, y: 100, w: 200, h: 44 },
+			],
+		})
+		const during = await wheelSteps(page, 20, { before: () => computedFilters(page, ['P', 'C']) })
+		expect(during).toEqual(['none', 'none'])
+		await expect(shadowsSwitch(page)).toHaveAttribute('aria-checked', 'true')
+	})
+
+	test('The shadows rest during a wheel zoom', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 400, 200)] })
+		const during = await wheelSteps(page, 20, {
+			zoom: true,
+			before: () => computedFilters(page, ['P']),
+		})
+		expect(during).toEqual(['none'])
+	})
+})
