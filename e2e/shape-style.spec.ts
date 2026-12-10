@@ -9,6 +9,7 @@ import {
 	drag,
 	editingId,
 	lettersOf,
+	lineBlockOf,
 	moveTo,
 	openEditor,
 	openFile,
@@ -569,7 +570,10 @@ test.describe('No fill makes a free shape transparent', () => {
 		})
 		const letters = await lettersOf(page, 'R')
 		expect((letters?.x ?? 0) + (letters?.w ?? 0) / 2).toBeCloseTo(380, 0)
-		expect((letters?.y ?? 0) + (letters?.h ?? 0) / 2).toBeCloseTo(350, 0)
+		// The block of lines is centred, not the glyphs: their rect is not centred in the line box
+		// with every font (DejaVu Sans on Linux).
+		const block = await lineBlockOf(page, 'R')
+		expect((block?.y ?? 0) + (block?.h ?? 0) / 2).toBeCloseTo(350, 0)
 		// On the left edge of the outline, away from the resize handles of the selected shape.
 		const at = await toScreen(page, { x: 301, y: 325 })
 		await page.mouse.dblclick(at.x, at.y)

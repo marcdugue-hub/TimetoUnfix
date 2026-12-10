@@ -14,6 +14,7 @@ import {
 	labelGaps,
 	letterBox,
 	lettersOf,
+	lineBlockOf,
 	make,
 	moveTo,
 	openEditor,
@@ -1273,7 +1274,10 @@ test.describe('A shape with a text box offers to reset it', () => {
 		expect(await readShape(page, 'R')).not.toHaveProperty('textBox')
 		const letters = await lettersOf(page, 'R')
 		expect((letters?.x ?? 0) + (letters?.w ?? 0) / 2).toBeCloseTo(380, 0)
-		expect((letters?.y ?? 0) + (letters?.h ?? 0) / 2).toBeCloseTo(350, 0)
+		// The block of lines is centred, not the glyphs: their rect is not centred in the line box
+		// with every font (DejaVu Sans on Linux).
+		const block = await lineBlockOf(page, 'R')
+		expect((block?.y ?? 0) + (block?.h ?? 0) / 2).toBeCloseTo(350, 0)
 		await expect(bar).toBeVisible()
 		await expect(bar.getByTestId('reset-text-box')).toHaveCount(0)
 	})
