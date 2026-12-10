@@ -22,9 +22,21 @@ const ADA = 'ada@example.test'
 const GRACE = 'grace@example.test'
 
 /** Addresses of the whitelist that each name test signs in for the first time. */
-const NAMED = ['named-1', 'named-2', 'named-3', 'named-4', 'named-5', 'named-6', 'named-7'].map(
-	(n) => `${n}@example.test`,
-)
+const NAMED = [
+	'named-1',
+	'named-2',
+	'named-3',
+	'named-4',
+	'named-5',
+	'named-6',
+	'named-7',
+	'named-8',
+	'named-9',
+	'named-10',
+	'named-11',
+	'named-12',
+	'named-13',
+].map((n) => `${n}@example.test`)
 
 let fake: Fake
 let server: SignedInServer
@@ -231,6 +243,45 @@ test.describe('An owner has a display name it can change', () => {
 		await redo(page)
 		await expect.poll(async () => (await placesOf(page)).map((s) => s.id)).toEqual([id])
 		await expect(accountButton(page, 'Ada')).toBeVisible()
+		await page.context().close()
+	})
+})
+
+/** The own avatar of `page` in the list of participants, named after `name`. */
+function ownAvatar(page: Page, name: string) {
+	return page
+		.getByRole('list', { name: 'Participants' })
+		.getByRole('listitem', { name: `${name} (you)` })
+}
+
+test.describe("The account menu opens from the owner's own avatar", () => {
+	test('A press on the own avatar opens the account menu', async ({ browser }) => {
+		const { page } = await signedIn(browser, 'avatar menu', NAMED[7] as string, 'Ada')
+		const avatar = ownAvatar(page, 'Ada')
+		await expect(avatar).toHaveText('AD')
+		await avatar.click()
+		await expect(page.getByRole('textbox', { name: 'Display name' })).toHaveValue('Ada')
+		await expect(page.getByRole('link', { name: 'My boards' })).toBeVisible()
+		await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
+		await expect(avatar.getByRole('button', { name: 'Account: Ada' })).toHaveAttribute(
+			'aria-expanded',
+			'true',
+		)
+		await page.context().close()
+	})
+
+	test('The top bar has no separate account button', async ({ browser }) => {
+		const { page } = await signedIn(browser, 'no account pill', NAMED[8] as string, 'Ada')
+		await expect(ownAvatar(page, 'Ada')).toBeVisible()
+		await expect(page.getByRole('button', { name: 'Account: Ada' })).toHaveCount(1)
+		await expect(ownAvatar(page, 'Ada').getByRole('button', { name: 'Account: Ada' })).toHaveCount(
+			1,
+		)
+		const texts = await page
+			.getByTestId('toolbar')
+			.getByRole('button')
+			.evaluateAll((nodes) => nodes.map((n) => n.textContent?.trim() ?? ''))
+		expect(texts).not.toContain('Ada')
 		await page.context().close()
 	})
 })
