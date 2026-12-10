@@ -46,7 +46,7 @@ No existing test moves (design D8): the locators `Lead the workshop`, `Account: 
 
 ## 7. No control in a serif font
 
-- [ ] 7.1 Write the e2e test `The page has a base font › No control of the top bar is written in a serif font` in `e2e/online-top-bar.spec.ts` (owner leads, guest shows "Following …", owner opens the account menu; read every computed `font-family`). Expected: it passes at once after 1.2; commit it as a guard of the online controls, with that reason.
+- [x] 7.1 Write the e2e test `The page has a base font › No control of the top bar is written in a serif font` in `e2e/online-top-bar.spec.ts` (owner leads, guest shows "Following …", owner opens the account menu; read every computed `font-family`). Expected: it passes at once after 1.2; commit it as a guard of the online controls, with that reason.
 
 ## 8. Undo, refactor, decision and integration
 

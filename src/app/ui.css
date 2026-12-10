@@ -11,6 +11,14 @@
 html {
 	font-family: system-ui, sans-serif;
 }
+
+/* The browser gives its controls a font of its own (Arial in Chromium); they take the page's. */
+button,
+input,
+select,
+textarea {
+	font-family: inherit;
+}
 .icon-button {
 	position: relative;
 	display: inline-flex;
