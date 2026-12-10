@@ -1,10 +1,12 @@
 import { type Browser, expect, type Page, test } from '@playwright/test'
 import {
+	cameraRested,
 	centerOf,
 	click,
 	dragShapeBy,
 	make,
 	pressEscape,
+	readCamera,
 	readShape,
 	redo,
 	selectAllShortcut,
@@ -588,6 +590,42 @@ test.describe('Presence does not redraw the board page', () => {
 			.poll(() => pointerAt(bob, 'Ada').then((at) => near(at, centre)), { timeout: 1_000 })
 			.toBe(true)
 		expect(await renders(bob)).toBe(before)
+		await ada.context().close()
+		await bob.context().close()
+	})
+
+	test('A camera step online does not render the board page', async ({ browser }) => {
+		const { ada, bob, id } = await adaAndBob(browser, 'pan no render')
+		await adaHolds(ada, bob, id)
+		await bobSeesAda(ada, bob, id)
+		await bob.waitForTimeout(300)
+		const camera0 = await readCamera(bob)
+		const pointer0 = await pointerAt(bob, 'Ada')
+		const pointerBox0 = await pointer(bob, 'Ada').boundingBox()
+		const lockBox0 = await lock(bob, 'Ada').boundingBox()
+		const before = await renders(bob)
+		expect(typeof before).toBe('number')
+		const board = await bob.getByTestId('board').boundingBox()
+		if (!board) throw new Error('no board')
+		await bob.mouse.move(board.x + board.width / 2, board.y + board.height - 40)
+		for (let i = 0; i < 20; i += 1) {
+			await bob.mouse.wheel(10, 6)
+			await bob.waitForTimeout(16)
+		}
+		expect(await renders(bob)).toBe(before)
+		await cameraRested(bob)
+		const camera1 = await readCamera(bob)
+		expect(camera1.x).not.toBe(camera0.x)
+		// Same board positions, moved on the screen by the pan.
+		const dx = (camera0.x - camera1.x) * camera0.zoom
+		const dy = (camera0.y - camera1.y) * camera0.zoom
+		await expect.poll(() => pointerAt(bob, 'Ada')).toEqual(pointer0)
+		const pointerBox1 = await pointer(bob, 'Ada').boundingBox()
+		const lockBox1 = await lock(bob, 'Ada').boundingBox()
+		expect(Math.abs((pointerBox1?.x ?? 0) - (pointerBox0?.x ?? 0) - dx)).toBeLessThanOrEqual(1)
+		expect(Math.abs((pointerBox1?.y ?? 0) - (pointerBox0?.y ?? 0) - dy)).toBeLessThanOrEqual(1)
+		expect(Math.abs((lockBox1?.x ?? 0) - (lockBox0?.x ?? 0) - dx)).toBeLessThanOrEqual(1)
+		expect(Math.abs((lockBox1?.y ?? 0) - (lockBox0?.y ?? 0) - dy)).toBeLessThanOrEqual(1)
 		await ada.context().close()
 		await bob.context().close()
 	})
