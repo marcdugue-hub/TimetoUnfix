@@ -213,8 +213,9 @@ export async function textBox(page: Page, id: string): Promise<Rect | null> {
 }
 
 /**
- * The box of the letters drawn for a shape, in client pixels: the union of the boxes of its text
- * nodes, so that the box of the paragraph around them does not count. Null when no text is drawn.
+ * The box of the letters drawn for a shape, in client pixels: the union of the boxes of the runs of
+ * non-space characters of its text nodes, so that neither the box of the paragraph around them nor
+ * a space hanging past a wrap counts. Null when no text is drawn.
  */
 export async function letterBox(page: Page, id: string): Promise<Rect | null> {
 	return page.evaluate((shapeId) => {
@@ -226,14 +227,18 @@ export async function letterBox(page: Page, id: string): Promise<Rect | null> {
 		let right = Number.NEGATIVE_INFINITY
 		let bottom = Number.NEGATIVE_INFINITY
 		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-			if (!(node.textContent ?? '').trim()) continue
-			const range = document.createRange()
-			range.selectNodeContents(node)
-			for (const r of range.getClientRects()) {
-				left = Math.min(left, r.left)
-				top = Math.min(top, r.top)
-				right = Math.max(right, r.right)
-				bottom = Math.max(bottom, r.bottom)
+			// One range per run of non-space characters: a space that hangs past the end of a
+			// wrapped line is not a letter.
+			for (const run of (node.textContent ?? '').matchAll(/\S+/g)) {
+				const range = document.createRange()
+				range.setStart(node, run.index)
+				range.setEnd(node, run.index + run[0].length)
+				for (const r of range.getClientRects()) {
+					left = Math.min(left, r.left)
+					top = Math.min(top, r.top)
+					right = Math.max(right, r.right)
+					bottom = Math.max(bottom, r.bottom)
+				}
 			}
 		}
 		if (left === Number.POSITIVE_INFINITY) return null

@@ -13,7 +13,7 @@ Order: strict TDD (`tdd-protocol.md`). The behavior is the arithmetic of `usedOf
 
 ## 3. The letters helper skips spaces (design D3)
 
-- [ ] 3.1 In `e2e/helpers/editor.ts`, `letterBox` unions the rectangles of the runs of non-space characters; verify `npm run test:e2e:linux -- e2e/connector-label.spec.ts:363` passes (it failed with 431 for at most 430.5) and that every spec that uses `lettersOf`, `letterBox` or `textPoint` passes on the Mac (`grep -l` them, run them with `--project=chromium`); commit as a `test(...)` commit.
+- [x] 3.1 In `e2e/helpers/editor.ts`, `letterBox` unions the rectangles of the runs of non-space characters; verify `npm run test:e2e:linux -- e2e/connector-label.spec.ts:363` passes (it failed with 431 for at most 430.5) and that every spec that uses `lettersOf`, `letterBox` or `textPoint` passes on the Mac (`grep -l` them, run them with `--project=chromium`); commit as a `test(...)` commit.
 
 ## 4. Full checks
 
