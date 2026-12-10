@@ -877,7 +877,7 @@ test.describe('Moving a connector moves its free ends only', () => {
 
 	test('A connector moved with its two elements keeps them', async ({ page }) => {
 		await seed(page, joined([400, 300]))
-		await drag(page, { x: 90, y: 90 }, { x: 570, y: 410 })
+		await drag(page, { x: 570, y: 410 }, { x: 90, y: 90 })
 		expect((await selectedIds(page)).sort()).toEqual(['A', 'B', 'k'])
 		await drag(page, { x: 180, y: 150 }, { x: 280, y: 150 })
 		expect((await readShape(page, 'A')).x).toBe(200)

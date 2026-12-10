@@ -21,6 +21,19 @@ export async function focusWindow(app: ElectronApplication, page: Page): Promise
 		win.focus()
 		app.emit('browser-window-focus', {}, win)
 	}, id)
+	// On Linux the window server moves the focus after the call returns: wait for it, so that a
+	// menu item chosen next reaches this window. A locked session reports no focused window at all
+	// (change ci-online, design D6).
+	await expect
+		.poll(
+			() =>
+				app.evaluate(({ BrowserWindow }, target) => {
+					const focused = BrowserWindow.getFocusedWindow()
+					return focused === null || focused.id === target
+				}, id),
+			{ timeout: 2000 },
+		)
+		.toBe(true)
 }
 
 /**

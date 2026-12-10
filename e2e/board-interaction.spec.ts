@@ -791,7 +791,7 @@ test.describe('Selecting with a rectangle', () => {
 
 	test('Selecting with a rectangle moves nothing', async ({ page }) => {
 		const before = await readShapes(page)
-		await dragRect(page, { x: 90, y: 90 }, { x: 310, y: 310 })
+		await dragRect(page, { x: 310, y: 310 }, { x: 90, y: 90 })
 		expect((await selectedIds(page)).sort()).toEqual(['A', 'm1', 'o1'])
 		expect(await readShapes(page)).toEqual(before)
 	})
@@ -936,10 +936,13 @@ test.describe('Selecting with a lasso from anywhere', () => {
 	})
 
 	test('A Control press does not open the browser menu', async ({ page }) => {
+		// Every event is caught at the capture phase, the first listener of its dispatch, and read
+		// once the dispatches have ended: off macOS a Control press opens the application's menu,
+		// which swallows the next press outside it before the event bubbles.
 		await page.evaluate(() => {
-			const seen: boolean[] = []
-			;(window as unknown as { __menus: boolean[] }).__menus = seen
-			window.addEventListener('contextmenu', (e) => seen.push(e.defaultPrevented))
+			const seen: Event[] = []
+			;(window as unknown as { __menus: Event[] }).__menus = seen
+			window.addEventListener('contextmenu', (e) => seen.push(e), true)
 		})
 		// Wherever the press lands: the background, a shape, the inside of a Base.
 		const presses = [
@@ -950,7 +953,9 @@ test.describe('Selecting with a lasso from anywhere', () => {
 		await page.keyboard.down('Control')
 		for (const at of presses) await page.mouse.click(at.x, at.y, { button: 'right' })
 		await page.keyboard.up('Control')
-		const seen = await page.evaluate(() => (window as unknown as { __menus: boolean[] }).__menus)
+		const seen = await page.evaluate(() =>
+			(window as unknown as { __menus: Event[] }).__menus.map((e) => e.defaultPrevented),
+		)
 		expect(seen).toEqual([true, true, true])
 	})
 })

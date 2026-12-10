@@ -28,6 +28,8 @@ on:
       - ".agents/**"
       - ".opencode/**"
       - "**/*.md"
+  # A full run by hand, for example on main before a production release.
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -40,7 +42,9 @@ jobs:
   quality:
     name: Lint, typecheck, build, unit tests
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # The workspace now holds the online server (axum, tokio, openidconnect, SQLite): a cold
+    # cache compiles it twice (clippy, then the tests).
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
 
