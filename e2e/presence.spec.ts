@@ -1,10 +1,12 @@
 import { type Browser, expect, type Page, test } from '@playwright/test'
 import {
+	cameraRested,
 	centerOf,
 	click,
 	dragShapeBy,
 	make,
 	pressEscape,
+	readCamera,
 	readShape,
 	redo,
 	selectAllShortcut,
@@ -552,5 +554,92 @@ test.describe('The presence is named in both languages', () => {
 		})
 		await ada.context().close()
 		await reader.context().close()
+	})
+})
+
+/**
+ * The renders of the board page of `page` so far (change `online-pan-fluidity`, design D5), read
+ * through a cast so that a hook without the reader fails the assertion, not the compiler.
+ */
+function renders(page: Page): Promise<number | undefined> {
+	return page.evaluate(() =>
+		(window.__e2e as unknown as { renders?: () => number } | undefined)?.renders?.(),
+	)
+}
+
+test.describe('Presence does not redraw the board page', () => {
+	test('A received pointer does not render the board page', async ({ browser }) => {
+		const { ada, bob, id } = await adaAndBob(browser, 'pointer no render')
+		const start = { x: 150, y: 150 }
+		await pointTo(ada, start)
+		await expect
+			.poll(() => pointerAt(bob, 'Ada').then((at) => near(at, start)), { timeout: 2_000 })
+			.toBe(true)
+		await bob.waitForTimeout(300)
+		const before = await renders(bob)
+		expect(typeof before).toBe('number')
+		// 20 steps over two seconds, ending over the centre of the Post-it.
+		const centre = await centerOf(ada, id)
+		const from = await toScreen(ada, start)
+		const to = await toScreen(ada, centre)
+		for (let i = 1; i <= 20; i += 1) {
+			await ada.mouse.move(from.x + ((to.x - from.x) * i) / 20, from.y + ((to.y - from.y) * i) / 20)
+			await ada.waitForTimeout(100)
+		}
+		await expect
+			.poll(() => pointerAt(bob, 'Ada').then((at) => near(at, centre)), { timeout: 1_000 })
+			.toBe(true)
+		expect(await renders(bob)).toBe(before)
+		await ada.context().close()
+		await bob.context().close()
+	})
+
+	test('A camera step online does not render the board page', async ({ browser }) => {
+		const { ada, bob, id } = await adaAndBob(browser, 'pan no render')
+		await adaHolds(ada, bob, id)
+		await bobSeesAda(ada, bob, id)
+		// Bob's pointer comes over the board before the pan: its first position tells the others his
+		// page, a change of the participants that renders the page once, outside the pan.
+		const board = await bob.getByTestId('board').boundingBox()
+		if (!board) throw new Error('no board')
+		await bob.mouse.move(board.x + board.width / 2, board.y + board.height - 40)
+		await bob.waitForTimeout(300)
+		const camera0 = await readCamera(bob)
+		const pointer0 = await pointerAt(bob, 'Ada')
+		const pointerBox0 = await pointer(bob, 'Ada').boundingBox()
+		const lockBox0 = await lock(bob, 'Ada').boundingBox()
+		const before = await renders(bob)
+		expect(typeof before).toBe('number')
+		for (let i = 0; i < 20; i += 1) {
+			await bob.mouse.wheel(10, 6)
+			await bob.waitForTimeout(16)
+		}
+		expect(await renders(bob)).toBe(before)
+		await cameraRested(bob)
+		const camera1 = await readCamera(bob)
+		expect(camera1.x).not.toBe(camera0.x)
+		// Same board positions, moved on the screen by the pan.
+		const dx = (camera0.x - camera1.x) * camera0.zoom
+		const dy = (camera0.y - camera1.y) * camera0.zoom
+		await expect.poll(() => pointerAt(bob, 'Ada')).toEqual(pointer0)
+		const pointerBox1 = await pointer(bob, 'Ada').boundingBox()
+		const lockBox1 = await lock(bob, 'Ada').boundingBox()
+		expect(Math.abs((pointerBox1?.x ?? 0) - (pointerBox0?.x ?? 0) - dx)).toBeLessThanOrEqual(1)
+		expect(Math.abs((pointerBox1?.y ?? 0) - (pointerBox0?.y ?? 0) - dy)).toBeLessThanOrEqual(1)
+		expect(Math.abs((lockBox1?.x ?? 0) - (lockBox0?.x ?? 0) - dx)).toBeLessThanOrEqual(1)
+		expect(Math.abs((lockBox1?.y ?? 0) - (lockBox0?.y ?? 0) - dy)).toBeLessThanOrEqual(1)
+		await ada.context().close()
+		await bob.context().close()
+	})
+
+	test('A change of the participants still renders the board page', async ({ browser }) => {
+		const { board, ada, bob, id, token } = await adaAndBob(browser, 'participants render')
+		const before = await renders(bob)
+		const cleo = await guestNamed(browser, board, token, 'Cleo')
+		await expect.poll(() => names(bob), { timeout: 1_000 }).toEqual(['Bob (you)', 'Ada', 'Cleo'])
+		await click(ada, await centerOf(ada, id))
+		await expect(lock(bob, 'Ada')).toBeVisible({ timeout: 1_000 })
+		expect(await renders(bob)).toBeGreaterThan(before ?? Number.POSITIVE_INFINITY)
+		for (const page of [ada, bob, cleo]) await page.context().close()
 	})
 })

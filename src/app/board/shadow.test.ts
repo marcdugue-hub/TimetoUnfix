@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { ShapeDef } from '../../core-pkg/board'
 import init, { Board } from '../../core-pkg/board'
+import * as shadowModule from './shadow'
 import { bodyOf, SHADOW, shadowTransforms } from './shadow'
 
 /**
@@ -83,5 +84,115 @@ describe('The shadow keeps its direction when the element turns', () => {
 		expect(shadowTransforms(30)).toEqual({ outer: 'rotate(-30)', inner: 'rotate(30)' })
 		// An upright shape gets no transform: its drawing is the one it had before.
 		expect(shadowTransforms(0)).toBeUndefined()
+	})
+})
+
+/**
+ * The rest timer of "The shadows rest while the camera moves" (change `online-pan-fluidity`,
+ * design D3), driven by a fake clock: each `step` is one drawn camera step, and `moving` lists the
+ * changes it reports. Read through the module namespace, so that a missing export fails an
+ * assertion rather than the compiler.
+ */
+type Rest = { step(): void }
+type RestClass = new (
+	onChange: (moving: boolean) => void,
+	clock: {
+		now(): number
+		setTimeout(run: () => void, ms: number): number
+		clearTimeout(handle: number): void
+	},
+) => Rest
+
+function fakeClock() {
+	let now = 0
+	let next = 1
+	const timers = new Map<number, { at: number; run: () => void }>()
+	return {
+		now: () => now,
+		setTimeout(run: () => void, ms: number) {
+			const handle = next++
+			timers.set(handle, { at: now + ms, run })
+			return handle
+		},
+		clearTimeout(handle: number) {
+			timers.delete(handle)
+		},
+		advance(ms: number) {
+			const until = now + ms
+			for (;;) {
+				const due = [...timers.entries()]
+					.filter(([, t]) => t.at <= until)
+					.sort((a, b) => a[1].at - b[1].at)[0]
+				if (!due) break
+				timers.delete(due[0])
+				now = due[1].at
+				due[1].run()
+			}
+			now = until
+		},
+	}
+}
+
+function restTimer() {
+	const exported = (shadowModule as Record<string, unknown>).CameraRest as RestClass | undefined
+	expect(exported).toBeTypeOf('function')
+	const clock = fakeClock()
+	const moving: boolean[] = []
+	const rest = new (exported as RestClass)((m) => moving.push(m), clock)
+	return { rest, clock, moving }
+}
+
+describe('The shadows rest while the camera moves', () => {
+	it('The rest delay is 150 ms', () => {
+		expect((shadowModule as Record<string, unknown>).REST_MS).toBe(150)
+	})
+
+	it('A single step never starts a motion', () => {
+		const { rest, clock, moving } = restTimer()
+		rest.step()
+		clock.advance(1000)
+		expect(moving).toEqual([])
+	})
+
+	it('A step within 150 ms of the previous one starts the motion', () => {
+		const { rest, clock, moving } = restTimer()
+		rest.step()
+		clock.advance(16)
+		rest.step()
+		expect(moving).toEqual([true])
+	})
+
+	it('Each step re-arms the rest', () => {
+		const { rest, clock, moving } = restTimer()
+		rest.step()
+		for (let i = 0; i < 10; i++) {
+			clock.advance(100)
+			rest.step()
+		}
+		clock.advance(140)
+		expect(moving).toEqual([true])
+	})
+
+	it('The motion ends 150 ms after the last step', () => {
+		const { rest, clock, moving } = restTimer()
+		rest.step()
+		clock.advance(16)
+		rest.step()
+		clock.advance(149)
+		expect(moving).toEqual([true])
+		clock.advance(1)
+		expect(moving).toEqual([true, false])
+	})
+
+	it('A new single step after the end does not start a motion', () => {
+		const { rest, clock, moving } = restTimer()
+		rest.step()
+		clock.advance(16)
+		rest.step()
+		clock.advance(150)
+		clock.advance(500)
+		rest.step()
+		clock.advance(1000)
+		expect(moving).toEqual([true, false])
 	})
 })

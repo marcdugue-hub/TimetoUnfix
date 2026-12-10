@@ -8,8 +8,10 @@ import {
 	base,
 	baselineDocument,
 	rect as box160,
+	cameraRested,
 	chooseFill,
 	click,
+	drag,
 	freeText,
 	images,
 	importImages,
@@ -24,6 +26,7 @@ import {
 	pressedTools,
 	pressLegend,
 	readDocument,
+	readHistory,
 	readShape,
 	readShapes,
 	rotateTo,
@@ -367,6 +370,7 @@ test.describe('One filter draws every shadow, in document units', () => {
 		const at100 = await shadowBandUnder(page, await screenBox(page, 'P'))
 		expect(at100).toBeGreaterThan(4)
 		await setCamera(page, { x: 0, y: 0, zoom: 2 })
+		await cameraRested(page)
 		const at200 = await shadowBandUnder(page, await screenBox(page, 'P'))
 		// Twice as large on the screen, so the shadow reaches twice as far under the shape.
 		expect(Math.abs(at200 - 2 * at100)).toBeLessThanOrEqual(3)
@@ -495,5 +499,164 @@ test.describe('A connector casts no shadow', () => {
 		}
 		await expect(page.locator('[data-shape-id="k"] [filter]')).toHaveCount(0)
 		await expect(page.locator('[data-shape-id="k"][filter]')).toHaveCount(0)
+	})
+})
+
+/** The shadow filter as `getComputedStyle` gives it. */
+const COMPUTED = 'url("#shape-shadow")'
+
+/** The filter each body of the board is drawn with now, as the engine computes it. */
+const computedFilters = (page: Page, ids: readonly string[]) =>
+	page.evaluate(
+		(ids) =>
+			ids.map((id) => {
+				const body = document.querySelector(`[data-testid="shape-${id}"] [data-part="surface"]`)
+				return body ? getComputedStyle(body).filter : 'missing'
+			}),
+		ids,
+	)
+
+/**
+ * Moves the camera with `steps` wheel steps over the middle of the board, one every 16 ms, with
+ * the control key held for a zoom; `before` runs before the last step and returns what it read.
+ */
+async function wheelSteps<T>(
+	page: Page,
+	steps: number,
+	options: { zoom?: boolean; before?: () => Promise<T> } = {},
+): Promise<T | undefined> {
+	const box = await page.getByTestId('board').boundingBox()
+	if (!box) throw new Error('no board')
+	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+	if (options.zoom) await page.keyboard.down('Control')
+	let read: T | undefined
+	for (let i = 0; i < steps; i++) {
+		if (i === steps - 1 && options.before) read = await options.before()
+		await page.mouse.wheel(options.zoom ? 0 : 12, options.zoom ? -10 : 8)
+		await page.waitForTimeout(16)
+	}
+	if (options.zoom) await page.keyboard.up('Control')
+	return read
+}
+
+test.describe('The shadows rest while the camera moves', () => {
+	test('The shadows rest during a wheel pan', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				postIt('P', 400, 200),
+				{ id: 'C', kind: 'crewGovernance', x: 100, y: 100, w: 200, h: 44 },
+			],
+		})
+		const during = await wheelSteps(page, 20, { before: () => computedFilters(page, ['P', 'C']) })
+		expect(during).toEqual(['none', 'none'])
+		await expect(shadowsSwitch(page)).toHaveAttribute('aria-checked', 'true')
+	})
+
+	test('The shadows rest during a wheel zoom', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 400, 200)] })
+		const during = await wheelSteps(page, 20, {
+			zoom: true,
+			before: () => computedFilters(page, ['P']),
+		})
+		expect(during).toEqual(['none'])
+	})
+
+	test('The shadows come back when the camera rests', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				postIt('P', 400, 200),
+				{ id: 'C', kind: 'crewGovernance', x: 100, y: 100, w: 200, h: 44 },
+			],
+		})
+		// The page keeps the time of each wheel step and samples the filters at every frame, so that
+		// the delays are read in the page and a slow test runner cannot shift them.
+		await page.evaluate(() => {
+			const board = document.querySelector('[data-testid="board"]') as Element
+			const timeline = { wheel: 0, samples: [] as { t: number; filters: string[] }[] }
+			;(window as unknown as { timeline: typeof timeline }).timeline = timeline
+			board.addEventListener('wheel', () => (timeline.wheel = performance.now()), true)
+			const sample = () => {
+				timeline.samples.push({
+					t: performance.now(),
+					filters: ['P', 'C'].map((id) => {
+						const body = document.querySelector(`[data-testid="shape-${id}"] [data-part="surface"]`)
+						return body ? getComputedStyle(body).filter : 'missing'
+					}),
+				})
+				requestAnimationFrame(sample)
+			}
+			requestAnimationFrame(sample)
+		})
+		await wheelSteps(page, 20)
+		await page.waitForTimeout(600)
+		const { wheel, samples } = await page.evaluate(
+			() =>
+				(
+					window as unknown as {
+						timeline: { wheel: number; samples: { t: number; filters: string[] }[] }
+					}
+				).timeline,
+		)
+		const after = samples.filter((s) => s.t > wheel)
+		// No shadow during the first 100 ms after the last step.
+		const first100 = after.filter((s) => s.t <= wheel + 100)
+		expect(first100.length).toBeGreaterThan(0)
+		for (const s of first100) expect(s.filters).toEqual(['none', 'none'])
+		// Within 500 ms of it, each body refers to the shadow filter again.
+		const back = after.find((s) => s.filters.every((f) => f === COMPUTED))
+		expect(back).toBeDefined()
+		expect((back?.t ?? Number.POSITIVE_INFINITY) - wheel).toBeLessThanOrEqual(500)
+		expect(await computedFilters(page, ['P', 'C'])).toEqual([COMPUTED, COMPUTED])
+		// And draws the shadow down and to the right: right of the Post-it is darker than left of it.
+		const box = await screenBox(page, 'P')
+		const right = await pixelAt(page, { x: box.x + box.w + 6, y: box.y + box.h / 2 })
+		const left = await pixelAt(page, { x: box.x - 6, y: box.y + box.h / 2 })
+		expect(right.r).toBeLessThan(left.r)
+	})
+
+	test('A single camera step keeps the shadows', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 400, 200)] })
+		await page.waitForTimeout(300)
+		await page.getByTestId('zoom-in').click()
+		const samples: string[][] = []
+		const start = Date.now()
+		while (Date.now() - start <= 300) {
+			samples.push(await computedFilters(page, ['P']))
+			await page.waitForTimeout(30)
+		}
+		expect(samples.length).toBeGreaterThan(5)
+		for (const sample of samples) expect(sample).toEqual([COMPUTED])
+	})
+
+	test('A drag keeps its shadows', async ({ page }) => {
+		await seed(page, { shapes: [postIt('A', 100, 100), postIt('B', 400, 100)] })
+		const from = await toScreen(page, { x: 200, y: 200 })
+		await page.mouse.move(from.x, from.y)
+		await page.mouse.down()
+		const samples: string[][] = []
+		for (let i = 1; i <= 30; i++) {
+			await page.mouse.move(from.x + (200 * i) / 30, from.y)
+			await page.waitForTimeout(16)
+			samples.push(await computedFilters(page, ['A', 'B']))
+		}
+		await page.mouse.up()
+		expect((await readShape(page, 'A')).x).toBeGreaterThan(250)
+		for (const sample of samples) expect(sample).toEqual([COMPUTED, COMPUTED])
+	})
+
+	test('Resting shadows change nothing else', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		// One step in the history: the Post-it moved by a drag, which leaves it selected.
+		await drag(page, { x: 200, y: 200 }, { x: 260, y: 200 })
+		expect(await selectedIds(page)).toEqual(['P'])
+		const history = await readHistory(page)
+		expect(history.undo).toBe(1)
+		const before = await readDocument(page)
+		await wheelSteps(page, 20)
+		await expect.poll(() => computedFilters(page, ['P'])).toEqual([COMPUTED])
+		expect(await readDocument(page)).toEqual(before)
+		expect(await selectedIds(page)).toEqual(['P'])
+		expect(await readHistory(page)).toEqual(history)
+		await expect(shadowsSwitch(page)).toHaveAttribute('aria-checked', 'true')
 	})
 })

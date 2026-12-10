@@ -21,6 +21,8 @@ import type { PresentationReadout } from './presentation/mode'
  */
 export interface E2EHook {
 	ready: boolean
+	/** How many times the board page rendered so far (change `online-pan-fluidity`, design D5). */
+	renders(): number
 	/** Replaces the document, bypassing every rule, and resets the history and the log. */
 	seed(doc: Document): void
 	/** Fixture: places the camera (zoom is kept within bounds). */
@@ -133,10 +135,12 @@ export function exposeE2E(
 	c: BoardGateway,
 	laser: () => LaserReadout,
 	presentation: () => PresentationReadout,
+	renders: () => number,
 ): void {
 	if (!isE2E()) return
 	window.__e2e = {
 		ready: true,
+		renders,
 		seed: (doc) => c.seed(doc),
 		setCamera: (camera) => c.setCamera(camera),
 		readDocument: () => c.board.document(),

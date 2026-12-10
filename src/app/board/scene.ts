@@ -45,7 +45,7 @@ import type { LegendLayout } from './legend'
 import { legendLayer } from './legend-layer'
 import { isMarker } from './marker'
 import { cornersOf, turnedPoint } from './rotation'
-import { bodyOf, SHADOW, SHADOW_FILTER, SHADOW_ID, shadowTransforms } from './shadow'
+import { bodyOf, CameraRest, SHADOW, SHADOW_FILTER, SHADOW_ID, shadowTransforms } from './shadow'
 
 const XHTML_NS = 'http://www.w3.org/1999/xhtml'
 
@@ -296,6 +296,8 @@ export class Scene {
 	private readonly measuredNames = new Map<string, string>()
 	private readonly outlines = new Map<string, Outlined>()
 	private cameraSignature = ''
+	/** Tells when the camera moves, to rest the shadows meanwhile (design D3). */
+	private readonly cameraRest: CameraRest
 	/** The camera of the last delta, drawn again when the view of a presentation is cleared. */
 	private lastCamera: Camera | null = null
 	/**
@@ -359,6 +361,12 @@ export class Scene {
 		stages: readonly Stage[] = [],
 	) {
 		this.stages = stages
+		// The shadows rest while the camera moves (change `online-pan-fluidity`, design D2): one
+		// attribute on the root, which a rule of the stylesheet reads to draw no filter.
+		this.cameraRest = new CameraRest((moving) => {
+			if (moving) root.setAttribute('data-camera-moving', '')
+			else root.removeAttribute('data-camera-moving')
+		})
 		for (const def of definitions) this.definitions.set(def.key, def)
 		this.gridLayer = svg('rect', {
 			x: 0,
@@ -1824,6 +1832,7 @@ export class Scene {
 		if (signature === this.cameraSignature) return
 		this.cameraSignature = signature
 		this.camera.setAttribute('transform', `scale(${c.zoom}) translate(${-c.x} ${-c.y})`)
+		this.cameraRest.step()
 	}
 }
 

@@ -190,6 +190,7 @@ export class OnlineClient {
 	private cursorMs = 50
 	private cursorThrottle = this.throttle()
 	private readonly presenceListeners = new Set<(presence: Presence) => void>()
+	private readonly cursorListeners = new Set<(cursors: Presence['cursors']) => void>()
 	/** The number of the last `select` sent, and the selection it sent. */
 	private selectN = 0
 	private sentSelection: { page: string; ids: string[] } | null = null
@@ -226,7 +227,20 @@ export class OnlineClient {
 		return this.currentRole
 	}
 
-	/** Follows the presence of the participants (change `presence`, design D6). */
+	/**
+	 * Follows the pointers of the others (change `online-pan-fluidity`, design D4): called at each
+	 * received position and when a pointer goes, with the current pointers. A received position
+	 * calls no presence listener, so that it renders no page.
+	 */
+	onCursors(listener: (cursors: Presence['cursors']) => void): () => void {
+		this.cursorListeners.add(listener)
+		return () => this.cursorListeners.delete(listener)
+	}
+
+	/**
+	 * Follows the presence of the participants (change `presence`, design D6): the participants,
+	 * their names, colours, selections and holds, not their pointers (see `onCursors`).
+	 */
 	onPresence(listener: (presence: Presence) => void): () => void {
 		this.presenceListeners.add(listener)
 		return () => this.presenceListeners.delete(listener)
@@ -411,6 +425,7 @@ export class OnlineClient {
 			this.cursors.clear()
 			this.giveHeld()
 			this.presenceChanged()
+			this.cursorsChanged()
 			this.changed()
 		} else {
 			this.attempt += 1
@@ -431,6 +446,10 @@ export class OnlineClient {
 			},
 			{ now: () => Date.now(), later: (run, ms) => setTimeout(run, ms) },
 		)
+	}
+
+	private cursorsChanged(): void {
+		for (const listener of this.cursorListeners) listener(this.cursors)
 	}
 
 	private presenceChanged(): void {
@@ -469,8 +488,9 @@ export class OnlineClient {
 	private peersArrived(peers: Peer[]): void {
 		this.peers = peers
 		// A participant who left takes its pointer away.
+		let gone = false
 		for (const id of [...this.cursors.keys()]) {
-			if (!peers.some((p) => p.participant === id)) this.cursors.delete(id)
+			if (!peers.some((p) => p.participant === id)) gone = this.cursors.delete(id)
 		}
 		this.giveHeld()
 		const self = peers.find((p) => p.participant === this.participant)
@@ -482,6 +502,7 @@ export class OnlineClient {
 			this.gateway.send({ type: 'clearSelection', t: 0 }, false)
 		}
 		this.presenceChanged()
+		if (gone) this.cursorsChanged()
 		this.facilitationChanged()
 	}
 
@@ -529,7 +550,7 @@ export class OnlineClient {
 			if (message.page === null) this.cursors.delete(message.from)
 			else
 				this.cursors.set(message.from, { page: message.page, x: message.x ?? 0, y: message.y ?? 0 })
-			this.presenceChanged()
+			this.cursorsChanged()
 		} else if (message.t === 'goto') {
 			// The welcome that brings a newly shared page comes before (design D4).
 			if (this.gateway.pages().some((p) => p.id === message.page)) {
