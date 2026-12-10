@@ -6,8 +6,8 @@ No existing test moves (design D8): the locators `Lead the workshop`, `Account: 
 
 ## 1. The base font
 
-- [ ] 1.1 Write the failing e2e test `The page has a base font › A local board has the base font` in `e2e/icon-toolbar.spec.ts` (read `getComputedStyle(document.body).fontFamily`). Run `npx playwright test e2e/icon-toolbar.spec.ts --project=chromium -g "The page has a base font"`; expected failure: the family is the browser default (`Times New Roman` or `serif`), not one starting with `system-ui`.
-- [ ] 1.2 Implement: `html { font-family: system-ui, sans-serif; }` in `src/app/ui.css` (design D5). Verify 1.1 passes.
+- [x] 1.1 Write the failing e2e test `The page has a base font › A local board has the base font` in `e2e/icon-toolbar.spec.ts` (read `getComputedStyle(document.body).fontFamily`). Run `npx playwright test e2e/icon-toolbar.spec.ts --project=chromium -g "The page has a base font"`; expected failure: the family is the browser default (`Times New Roman` or `serif`), not one starting with `system-ui`.
+- [x] 1.2 Implement: `html { font-family: system-ui, sans-serif; }` in `src/app/ui.css` (design D5). Verify 1.1 passes.
 
 ## 2. The Lead the workshop icon
 

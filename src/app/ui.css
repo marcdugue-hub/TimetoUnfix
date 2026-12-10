@@ -2,6 +2,15 @@
  * The look of the icon toolbar, the side palette and the tooltip (unfix-shapes-icon-toolbar,
  * design D8). Sizes are in screen pixels: none of it follows the zoom of the board.
  */
+
+/*
+ * The base font of the page (change online-top-bar, design D5): the system stack of the tooltip, so
+ * that a control that sets `font: inherit` or no font never falls back to the browser's serif
+ * default. The text of the shapes sets its own stack (`fontStack` of src/app/text/fonts.ts).
+ */
+html {
+	font-family: system-ui, sans-serif;
+}
 .icon-button {
 	position: relative;
 	display: inline-flex;
