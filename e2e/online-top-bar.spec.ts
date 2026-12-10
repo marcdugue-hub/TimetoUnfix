@@ -135,6 +135,35 @@ test.describe('The top bar is split into a File group and a Display group', () =
 	})
 })
 
+test.describe('The top bar is split into a File group and a Display group', () => {
+	test("A guest's Display group holds neither Share nor Lead", async ({ browser }) => {
+		const { ada, bob } = await adaAndBob(browser, 'guest display group')
+		// The Presentation and settings buttons are document settings, which a guest does not have
+		// (spec `sharing`, design D9).
+		expect(await buttonNames(displayGroup(ada))).toContain('Share')
+		expect(await buttonNames(displayGroup(bob))).toEqual(['Agent skill'])
+		await expect(bob.getByRole('button', { name: 'Share', exact: true })).toHaveCount(0)
+		await expect(bob.getByRole('button', { name: 'Lead the workshop' })).toHaveCount(0)
+		await ada.context().close()
+		await bob.context().close()
+	})
+
+	test('The keyboard path of an online owner crosses Share and Lead', async ({ browser }) => {
+		const { ada, bob } = await adaAndBob(browser, 'owner keyboard path')
+		await displayGroup(ada).getByRole('button', { name: 'Presentation' }).focus()
+		const reached: string[] = []
+		for (let i = 0; i < 3; i++) {
+			await ada.keyboard.press('Tab')
+			reached.push(
+				await ada.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? 'nothing'),
+			)
+		}
+		expect(reached).toEqual(['Share', 'Lead the workshop', 'Behavior settings'])
+		await ada.context().close()
+		await bob.context().close()
+	})
+})
+
 test.describe('The Share button opens the Share dialog', () => {
 	test('The Share button sits in the Display group after Presentation', async ({ browser }) => {
 		const { ada, bob } = await adaAndBob(browser, 'share in display group')
