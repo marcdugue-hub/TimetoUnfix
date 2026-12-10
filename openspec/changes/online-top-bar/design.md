@@ -55,7 +55,7 @@ The press-outside handler checks both the trigger and the panel. Escape in the f
 
 ### D5. The base font
 
-`src/app/ui.css` (loaded by `main.tsx` in the web build and in Electron) sets `html { font-family: system-ui, sans-serif; }`, the stack of `.tooltip`. Controls that set `font: inherit` now get it. Shape text is unaffected: the drawing, the editor overlay and the measure always set their own stack (`fontStack` of `src/app/text/fonts.ts`). The rule is written so #312 can turn it into a token.
+`src/app/ui.css` (loaded by `main.tsx` in the web build and in Electron) sets `html { font-family: system-ui, sans-serif; }`, the stack of `.tooltip`. Controls that set `font: inherit` now get it. Shape text is unaffected: the drawing, the editor overlay and the measure always set their own stack (`fontStack` of `src/app/text/fonts.ts`). The rule is written so #312 can turn it into a token. Found at apply: Chromium writes `button`, `input`, `select` and `textarea` in a font of its own (Arial), which ignores the base font; `font-family: inherit` on those four elements makes them take it (scenario "No control of the top bar is written in a serif font").
 
 ### D6. Phone, tablet and the screen of another owner
 
