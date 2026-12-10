@@ -63,6 +63,16 @@ On an online board, the top bar SHALL hold no account button besides the list of
 - **WHEN** it presses Enter, then Escape, then Space
 - **THEN** the menu opens with the focus in the name field, then closes with the focus back on the own avatar, then opens again
 
+#### Scenario: Escape from a menu entry closes the account menu
+- **GIVEN** a signed-in owner with the account menu open from its own avatar
+- **WHEN** it moves the focus with Tab to "My boards", presses Escape, opens the menu again, moves the focus to "Sign out" and presses Escape
+- **THEN** each time the menu closes and the focus is back on the own avatar
+
+#### Scenario: Shift+Tab from the name field returns to the avatar
+- **GIVEN** a signed-in owner with the account menu open from its own avatar, the focus in the name field
+- **WHEN** it presses Shift+Tab
+- **THEN** the focus is on the own avatar
+
 #### Scenario: A press outside closes the account menu
 - **GIVEN** a signed-in owner with the account menu open
 - **WHEN** it presses the empty board
