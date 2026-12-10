@@ -17,8 +17,8 @@ Order: strict TDD (`tdd-protocol.md`). The behavior is the arithmetic of `usedOf
 
 ## 4. Full checks
 
-- [ ] 4.1 Run `npm run lint`, `npm run typecheck`, `npm run test:unit`, `npm run test:core` and `npx playwright test e2e/replay-fixtures.spec.ts --project=chromium`; verify all pass.
-- [ ] 4.2 Run the eleven tests with `npm run test:e2e:linux` and the full Chromium suite on the Mac (`npm run test:e2e`); verify all pass.
+- [x] 4.1 Run `npm run lint`, `npm run typecheck`, `npm run test:unit`, `npm run test:core` and `npx playwright test e2e/replay-fixtures.spec.ts --project=chromium`; verify all pass.
+- [x] 4.2 Run the eleven tests with `npm run test:e2e:linux` and the full Chromium suite on the Mac (`npm run test:e2e`); verify all pass.
 - [ ] 4.3 Push, open the pull request and verify that every CI job passes on it, the eleven tests included.
 
 ## Workflow follow-up
