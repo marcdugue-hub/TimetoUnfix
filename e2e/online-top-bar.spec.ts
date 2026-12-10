@@ -247,4 +247,18 @@ test.describe('A phone keeps the Lead button and the account menu', () => {
 		expect(width).toBeLessThanOrEqual(390)
 		await ada.context().close()
 	})
+
+	test('A phone owner sees the Lead button as an icon', async ({ browser }) => {
+		const ada = await adaOnPhone(browser, 'phone lead icon')
+		const lead = phoneBar(ada).getByRole('button', { name: 'Lead the workshop' })
+		await expect(lead).toHaveCount(1)
+		await expect(lead).toHaveText('')
+		await expect(lead.locator('svg')).toHaveCount(1)
+		const list = await ada.getByTestId('presence-list').boundingBox()
+		const button = await lead.boundingBox()
+		if (!list || !button) throw new Error('the Lead button or the list is not shown')
+		expect(button.x + button.width).toBeLessThanOrEqual(list.x)
+		await expect(ada.getByRole('button', { name: 'Share', exact: true })).toHaveCount(0)
+		await ada.context().close()
+	})
 })

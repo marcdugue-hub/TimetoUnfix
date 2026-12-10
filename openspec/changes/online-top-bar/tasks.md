@@ -41,8 +41,8 @@ No existing test moves (design D8): the locators `Lead the workshop`, `Account: 
 
 ## 6. The phone bar
 
-- [ ] 6.1 Write the failing e2e tests `A phone keeps the Lead button and the account menu › A phone owner opens the account menu from its avatar` and `› A phone owner sees the Lead button as an icon` in `e2e/online-top-bar.spec.ts` (a signed-in owner on a Chromium phone page; not `@tap-only`, so they run on Chromium in CI). Run them with `-g "A phone keeps the Lead button"`; expected failure: the own avatar holds no button and the phone bar holds the pill "Account: Ada" — if 5.2 already changed the phone bar, the first is a guard; the second fails only if the phone bar still shows text on Lead (otherwise a guard after 2.3).
-- [ ] 6.2 Implement: `.phone-bar-account` holds `LeadButton`, the presence list with the avatar menu and the follow status, without the pill; the portal panel stays inside the width of the phone (design D6). Verify 6.1 passes and `npx playwright test e2e/touch.spec.ts e2e/phone-follow.spec.ts --project=chromium` passes unchanged.
+- [x] 6.1 Write the failing e2e tests `A phone keeps the Lead button and the account menu › A phone owner opens the account menu from its avatar` and `› A phone owner sees the Lead button as an icon` in `e2e/online-top-bar.spec.ts` (a signed-in owner on a Chromium phone page; not `@tap-only`, so they run on Chromium in CI). Run them with `-g "A phone keeps the Lead button"`; expected failure: the own avatar holds no button and the phone bar holds the pill "Account: Ada" — if 5.2 already changed the phone bar, the first is a guard; the second fails only if the phone bar still shows text on Lead (otherwise a guard after 2.3).
+- [x] 6.2 Implement: `.phone-bar-account` holds `LeadButton`, the presence list with the avatar menu and the follow status, without the pill; the portal panel stays inside the width of the phone (design D6). Verify 6.1 passes and `npx playwright test e2e/touch.spec.ts e2e/phone-follow.spec.ts --project=chromium` passes unchanged.
 
 ## 7. No control in a serif font
 
