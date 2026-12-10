@@ -109,8 +109,7 @@ textarea {
 	pointer-events: auto;
 }
 
-.top-bar-left > [role="toolbar"],
-.top-bar > [role="toolbar"] {
+.top-bar-left > [role="toolbar"] {
 	pointer-events: auto;
 }
 
@@ -2056,22 +2055,14 @@ button.account-screen-provider:disabled {
 	border-radius: 6px;
 }
 
-/* The account menu of a signed-in owner (change owner-auth, design D8): under the Display group,
-   out of the flow of the bar, so that the bar keeps its measured height. */
+/* The account menu of a signed-in owner (change owner-auth, design D8). In the top bar it opens
+   from the own avatar (change online-top-bar, design D4); the pill below is the account button of
+   the screen of another owner's board. */
 .account-menu {
-	position: absolute;
-	top: calc(100% + 8px);
-	right: 0;
 	display: flex;
 	flex-direction: column;
-	align-items: flex-end;
-	gap: 6px;
-	pointer-events: auto;
-}
-
-.owner-screen-account .account-menu {
-	position: static;
 	align-items: flex-start;
+	gap: 6px;
 }
 
 .account-menu-button {

@@ -125,8 +125,8 @@ export const PRESENTATION_BUTTON: BehaviorButton = {
 }
 
 /**
- * The Share command (change `guest-links`, design D7): after Export in the File group, only on the
- * online board of a signed-in owner.
+ * The Share command (change `guest-links`, design D7): in the Display group after Presentation
+ * (change `online-top-bar`, design D3), only on the online board of a signed-in owner.
  */
 export const SHARE_COMMAND: FileCommand = {
 	id: 'share-button',

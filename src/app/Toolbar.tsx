@@ -79,8 +79,6 @@ export interface ToolbarProps {
 	agentSkillButtonRef?: React.Ref<HTMLButtonElement>
 	/** The agent badge (change `agent-mcp`), after the Display group, while an agent is connected. */
 	agentBadge?: React.ReactNode
-	/** The account menu of a signed-in owner of an online board (change `owner-auth`, D8). */
-	account?: React.ReactNode
 	/** The follow status of an online board (change `facilitation`), left of the Display group. */
 	status?: React.ReactNode
 	/** The list of the participants of an online board, which ends the row at the right edge. */
@@ -172,7 +170,6 @@ export function Toolbar({
 	onAgentSkill,
 	agentSkillButtonRef,
 	agentBadge,
-	account,
 	lead,
 	status,
 	participants,
@@ -319,7 +316,6 @@ export function Toolbar({
 				</div>
 				{agentBadge}
 				{participants}
-				{account}
 			</div>
 		</div>
 	)

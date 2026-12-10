@@ -50,7 +50,7 @@ No existing test moves (design D8): the locators `Lead the workshop`, `Account: 
 
 ## 8. Undo, refactor, decision and integration
 
-- [ ] 8.1 Undo/redo: no new undoable gesture (design D7). Run `npx playwright test e2e/facilitation.spec.ts e2e/owner-auth.spec.ts --project=chromium -g "not an undo step|Undo after leading"` and verify that "Facilitation is not an undo step" and "The name change is not an undo step" pass unchanged.
-- [ ] 8.2 Refactor: remove the unused `account` prop of `Toolbar`, the `font: inherit` and pill styles that only the top bar used, and the dead inline styles of `LeadButton`; run `npm run typecheck`, `npm run lint` and `npm run test:unit`; verify all pass.
+- [x] 8.1 Undo/redo: no new undoable gesture (design D7). Run `npx playwright test e2e/facilitation.spec.ts e2e/owner-auth.spec.ts --project=chromium -g "not an undo step|Undo after leading"` and verify that "Facilitation is not an undo step" and "The name change is not an undo step" pass unchanged.
+- [x] 8.2 Refactor: remove the unused `account` prop of `Toolbar`, the `font: inherit` and pill styles that only the top bar used, and the dead inline styles of `LeadButton`; run `npm run typecheck`, `npm run lint` and `npm run test:unit`; verify all pass.
 - [ ] 8.3 Update decision `docs/decisions/0131-online-top-bar.md` (written at the propose step) if the implementation departs from it; verify its row in `docs/decisions/README.md` still matches.
 - [ ] 8.4 Run `npm run lint`, `npm run typecheck`, `npm run test:unit`, `npm run test:e2e` (in the background, ports of the brief) and `npm run build && npm run test:desktop` (touchy change: the top bar and the desktop icon-toolbar tests); verify all pass.
