@@ -134,6 +134,16 @@ export const SHARE_COMMAND: FileCommand = {
 	icon: 'ui-share',
 }
 
+/**
+ * The Lead the workshop toggle of the Display group (change `online-top-bar`, design D2): only on
+ * the online board of a signed-in owner, after Share and before the settings button.
+ */
+export const LEAD_BUTTON: BehaviorButton = {
+	id: 'lead-button',
+	label: 'facilitation.lead',
+	icon: 'ui-lead',
+}
+
 /** The settings button of the Display group (change `top-bar-tidy`, design D1). */
 export const BEHAVIOR_BUTTON: BehaviorButton = {
 	id: 'behavior-button',

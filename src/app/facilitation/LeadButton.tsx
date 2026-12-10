@@ -1,4 +1,5 @@
-import type { CSSProperties } from 'react'
+import { IconButton, UiIcon } from '../IconButton'
+import { LEAD_BUTTON } from '../topBar'
 
 interface Props {
 	/** The name of the button ("Lead the workshop"). */
@@ -8,35 +9,22 @@ interface Props {
 	onToggle: (on: boolean) => void
 }
 
-const BUTTON: CSSProperties = {
-	height: 32,
-	padding: '0 12px',
-	font: 'inherit',
-	borderRadius: 16,
-	border: '1px solid #d0d0d0',
-	cursor: 'pointer',
-	whiteSpace: 'nowrap',
-	// The top bar lets the pointer through outside its groups; the button takes it.
-	pointerEvents: 'auto',
-}
-
 /**
  * The toggle of an owner of an online board that makes it the facilitator (change
- * `facilitation`, design D6). Data and a callback only: it makes no network call.
+ * `facilitation`, design D6): an icon button of the Display group (change `online-top-bar`,
+ * design D2), its state told by `aria-pressed`. Data and a callback only: it makes no network call.
  */
 export function LeadButton({ label, pressed, onToggle }: Props) {
 	return (
-		<button
-			type="button"
-			aria-pressed={pressed}
+		<IconButton
+			label={label}
+			testId={LEAD_BUTTON.id}
+			pressed={pressed}
 			onClick={() => onToggle(!pressed)}
-			style={{
-				...BUTTON,
-				color: pressed ? '#fff' : '#1a1a1a',
-				background: pressed ? '#0b57d0' : '#fff',
-			}}
+			// The phone bar lets the pointer through outside its controls; the button takes it.
+			style={{ pointerEvents: 'auto' }}
 		>
-			{label}
-		</button>
+			<UiIcon name={LEAD_BUTTON.icon} />
+		</IconButton>
 	)
 }
