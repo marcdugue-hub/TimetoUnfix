@@ -27,7 +27,7 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 - [x] 3.4 Implement: `renders()` in `src/app/e2e-hook.ts` (design D5), `CursorLayer` placing its arrows from `subscribeCursors` and `subscribeCamera` in a `requestAnimationFrame` callback, `BoardPage` without the pointer list in its render (design D4). Verify 3.3 and the scenarios of "Each participant's pointer is shown with their name and colour" pass.
 - [x] 3.5 Write the failing e2e test `› A camera step online does not render the board page` (Ada holds the Post-it, Bob pans with 20 wheel steps, then `cameraRested`; the pointer's `data-x`/`data-y` and the lock's board position unchanged, their screen positions moved by the pan). Expected failure: the render count grows at each pan step (the `view` state).
 - [x] 3.6 Implement: drop the `view` state and its `onDelta` listener of `BoardPage`, place the hold badges from `boxOf` and the camera in the frame callback, re-run at each delta (design D4). Verify 3.5 and the scenarios of "A selected element is held by its selector" pass.
-- [ ] 3.7 Write the e2e test `› A change of the participants still renders the board page` (Cleo joins, then Ada selects); record it as a guard if it passes at once.
+- [x] 3.7 Write the e2e test `› A change of the participants still renders the board page` (Cleo joins, then Ada selects); record it as a guard if it passes at once.
 - [ ] 3.8 Refactor: remove what is left of the old pointer and hold computation in `BoardPage.tsx`; run `npm run typecheck`, `npm run lint`, `npm run test:unit` and `npx playwright test e2e/presence.spec.ts e2e/facilitation.spec.ts e2e/phone-follow.spec.ts --project=chromium`; verify every one passes.
 
 ## 4. Decision and integration

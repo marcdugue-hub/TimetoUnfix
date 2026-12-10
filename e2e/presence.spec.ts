@@ -631,4 +631,15 @@ test.describe('Presence does not redraw the board page', () => {
 		await ada.context().close()
 		await bob.context().close()
 	})
+
+	test('A change of the participants still renders the board page', async ({ browser }) => {
+		const { board, ada, bob, id, token } = await adaAndBob(browser, 'participants render')
+		const before = await renders(bob)
+		const cleo = await guestNamed(browser, board, token, 'Cleo')
+		await expect.poll(() => names(bob), { timeout: 1_000 }).toEqual(['Bob (you)', 'Ada', 'Cleo'])
+		await click(ada, await centerOf(ada, id))
+		await expect(lock(bob, 'Ada')).toBeVisible({ timeout: 1_000 })
+		expect(await renders(bob)).toBeGreaterThan(before ?? Number.POSITIVE_INFINITY)
+		for (const page of [ada, bob, cleo]) await page.context().close()
+	})
 })
