@@ -22,7 +22,7 @@ No existing test moves (design D8): the locators `Lead the workshop`, `Account: 
 - [x] 3.3 Write the e2e test `The top bar is split into a File group and a Display group › A guest's Display group holds neither Share nor Lead` in `e2e/online-top-bar.spec.ts`. Expected: it passes at once (the conditions already hold); commit it as a guard, with that reason.
 - [x] 3.4 Write the failing e2e test `The top bar is split into a File group and a Display group › The keyboard path of an online owner crosses Share and Lead`. Run it with `-g "crosses Share and Lead"`; expected failure: Tab from Presentation reaches the settings button (Share and Lead are elsewhere) — if 3.2 already gives the right path, it is a guard and is committed as such.
 - [x] 3.5 Implement whatever 3.4 reveals; verify it passes.
-- [ ] 3.6 Write the e2e test `The Share button opens the Share dialog › The focus returns to the Share button when the dialog closes` in `e2e/guest-links.spec.ts`. Expected: it passes at once (`closeShare` already restores the focus, design D3); commit it as a guard.
+- [x] 3.6 Write the e2e test `The Share button opens the Share dialog › The focus returns to the Share button when the dialog closes` in `e2e/guest-links.spec.ts`. Expected: it passes at once (`closeShare` already restores the focus, design D3); commit it as a guard.
 
 ## 4. The Display group sits next to the avatars
 
