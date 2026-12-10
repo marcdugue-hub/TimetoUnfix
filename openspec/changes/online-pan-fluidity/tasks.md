@@ -4,8 +4,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 1. The rest timer (Vitest)
 
-- [ ] 1.1 Write the failing Vitest tests of `CameraRest` in `src/app/board/shadow.test.ts` (injected clock and timeout): a single step never starts a motion; a step within 150 ms of the previous one starts it; each step re-arms the rest; the motion ends 150 ms after the last step; a new single step after the end does not start one. Run `npx vitest run src/app/board/shadow.test.ts`; expected failure: `CameraRest` is not exported (an assertion on the import's value, not a type error: import through the module namespace).
-- [ ] 1.2 Implement `CameraRest` and `REST_MS = 150` in `src/app/board/shadow.ts` (design D3); verify 1.1 passes.
+- [x] 1.1 Write the failing Vitest tests of `CameraRest` in `src/app/board/shadow.test.ts` (injected clock and timeout): a single step never starts a motion; a step within 150 ms of the previous one starts it; each step re-arms the rest; the motion ends 150 ms after the last step; a new single step after the end does not start one. Run `npx vitest run src/app/board/shadow.test.ts`; expected failure: `CameraRest` is not exported (an assertion on the import's value, not a type error: import through the module namespace).
+- [x] 1.2 Implement `CameraRest` and `REST_MS = 150` in `src/app/board/shadow.ts` (design D3); verify 1.1 passes.
 
 ## 2. The shadows rest while the camera moves
 

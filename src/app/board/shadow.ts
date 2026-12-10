@@ -55,3 +55,54 @@ export function shadowTransforms(angle: number): { outer: string; inner: string 
 	if (angle === 0) return undefined
 	return { outer: `rotate(${-angle})`, inner: `rotate(${angle})` }
 }
+
+/**
+ * How long the camera must stay still before the shadows are drawn again (`shape-shadows`, "The
+ * shadows rest while the camera moves"; change `online-pan-fluidity`, design D3).
+ */
+export const REST_MS = 150
+
+/** The clock a `CameraRest` reads, injected so that its tests drive the time. */
+export interface RestClock {
+	now(): number
+	setTimeout(run: () => void, ms: number): number
+	clearTimeout(handle: number): void
+}
+
+const windowClock: RestClock = {
+	now: () => performance.now(),
+	setTimeout: (run, ms) => window.setTimeout(run, ms),
+	clearTimeout: (handle) => window.clearTimeout(handle),
+}
+
+/**
+ * Tells when the camera moves (design D3): `step` is called at each drawn camera step. A step that
+ * comes within `REST_MS` of the previous one starts the motion; the motion ends once no step came
+ * for `REST_MS`. A single step after a rest never starts one, so a discrete jump keeps the shadows.
+ */
+export class CameraRest {
+	private last = Number.NEGATIVE_INFINITY
+	private moving = false
+	private timer: number | undefined
+
+	constructor(
+		private readonly onChange: (moving: boolean) => void,
+		private readonly clock: RestClock = windowClock,
+	) {}
+
+	step(): void {
+		const now = this.clock.now()
+		if (!this.moving && now - this.last < REST_MS) {
+			this.moving = true
+			this.onChange(true)
+		}
+		this.last = now
+		if (this.timer !== undefined) this.clock.clearTimeout(this.timer)
+		this.timer = this.clock.setTimeout(() => {
+			this.timer = undefined
+			if (!this.moving) return
+			this.moving = false
+			this.onChange(false)
+		}, REST_MS)
+	}
+}
