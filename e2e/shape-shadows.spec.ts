@@ -581,4 +581,34 @@ test.describe('The shadows rest while the camera moves', () => {
 		const left = await pixelAt(page, { x: box.x - 6, y: box.y + box.h / 2 })
 		expect(right.r).toBeLessThan(left.r)
 	})
+
+	test('A single camera step keeps the shadows', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 400, 200)] })
+		await page.waitForTimeout(300)
+		await page.getByTestId('zoom-in').click()
+		const samples: string[][] = []
+		const start = Date.now()
+		while (Date.now() - start <= 300) {
+			samples.push(await computedFilters(page, ['P']))
+			await page.waitForTimeout(30)
+		}
+		expect(samples.length).toBeGreaterThan(5)
+		for (const sample of samples) expect(sample).toEqual([COMPUTED])
+	})
+
+	test('A drag keeps its shadows', async ({ page }) => {
+		await seed(page, { shapes: [postIt('A', 100, 100), postIt('B', 400, 100)] })
+		const from = await toScreen(page, { x: 200, y: 200 })
+		await page.mouse.move(from.x, from.y)
+		await page.mouse.down()
+		const samples: string[][] = []
+		for (let i = 1; i <= 30; i++) {
+			await page.mouse.move(from.x + (200 * i) / 30, from.y)
+			await page.waitForTimeout(16)
+			samples.push(await computedFilters(page, ['A', 'B']))
+		}
+		await page.mouse.up()
+		expect((await readShape(page, 'A')).x).toBeGreaterThan(250)
+		for (const sample of samples) expect(sample).toEqual([COMPUTED, COMPUTED])
+	})
 })
