@@ -736,9 +736,8 @@ export function BoardPage({ host, shell = false }: { host: HostAdapter; shell?: 
 						setExportRefused(exportRefusedRef.current)
 						c.setSaveRefused(exportRefusedRef.current)
 					})
-					joining.onPresence((p) =>
-						setPresence({ ...p, peers: [...p.peers], cursors: new Map(p.cursors) }),
-					)
+					// The pointers are not copied: the cursor layer reads them from the client (design D4).
+					joining.onPresence((p) => setPresence({ ...p, peers: [...p.peers] }))
 					joining.onFacilitation(setFacilitation)
 				}
 				const params = new URLSearchParams(window.location.search)
