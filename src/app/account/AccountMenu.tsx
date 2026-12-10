@@ -40,9 +40,16 @@ export function AccountMenu({ t, name, onRename, onSignOut, documentsAddress, av
 	const field = useRef<HTMLInputElement>(null)
 
 	useEffect(() => setDraft(name), [name])
+	// The field takes the focus once the panel is shown: a floating panel once it is placed.
+	const shown = open && (avatar === undefined || place !== null)
 	useEffect(() => {
-		if (open) field.current?.focus()
-	}, [open])
+		if (shown) field.current?.focus()
+	}, [shown])
+	/** Folds the menu and gives the focus back to its trigger. */
+	const fold = () => {
+		setOpen(false)
+		trigger.current?.focus()
+	}
 	useEffect(() => {
 		if (!open) return
 		const away = (event: PointerEvent) => {
@@ -105,7 +112,7 @@ export function AccountMenu({ t, name, onRename, onSignOut, documentsAddress, av
 						}
 						if (event.key === 'Escape') {
 							setDraft(name)
-							setOpen(false)
+							fold()
 						}
 					}}
 				/>
@@ -137,6 +144,12 @@ export function AccountMenu({ t, name, onRename, onSignOut, documentsAddress, av
 				aria-haspopup={avatar ? 'true' : undefined}
 				style={avatar ? { background: avatar.color } : undefined}
 				onClick={() => setOpen((o) => !o)}
+				onKeyDown={(event) => {
+					if (event.key === 'Escape' && open) {
+						event.stopPropagation()
+						fold()
+					}
+				}}
 			>
 				{avatar ? avatar.initials : name}
 			</button>
