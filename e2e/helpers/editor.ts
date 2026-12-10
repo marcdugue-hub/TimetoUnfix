@@ -247,7 +247,37 @@ export async function letterBox(page: Page, id: string): Promise<Rect | null> {
  * text box hugs (`text-box-autofit`).
  */
 export async function lettersOf(page: Page, id: string): Promise<Rect | null> {
-	const box = await letterBox(page, id)
+	return toDocRect(page, await letterBox(page, id))
+}
+
+/**
+ * The block of lines drawn for a shape, in document units: the union of the boxes of its
+ * paragraphs, whose height is the one of their line boxes. It is what the vertical alignment of a
+ * label places; the letters are not centred in their line box with every font (in Chromium the
+ * rect of DejaVu Sans glyphs starts at the top of the line). Null when no text is drawn.
+ */
+export async function lineBlockOf(page: Page, id: string): Promise<Rect | null> {
+	const box = await page.evaluate((shapeId) => {
+		const root = document.querySelector(`[data-testid="text-${shapeId}"]`)
+		if (!root || root.children.length === 0) return null
+		let top = Number.POSITIVE_INFINITY
+		let bottom = Number.NEGATIVE_INFINITY
+		let left = Number.POSITIVE_INFINITY
+		let right = Number.NEGATIVE_INFINITY
+		for (const child of root.children) {
+			const r = child.getBoundingClientRect()
+			left = Math.min(left, r.left)
+			top = Math.min(top, r.top)
+			right = Math.max(right, r.right)
+			bottom = Math.max(bottom, r.bottom)
+		}
+		return { x: left, y: top, w: right - left, h: bottom - top }
+	}, id)
+	return toDocRect(page, box)
+}
+
+/** A rectangle of client pixels in the document units of the board. */
+async function toDocRect(page: Page, box: Rect | null): Promise<Rect | null> {
 	if (!box) return null
 	const camera = await readCamera(page)
 	const board = await page.getByTestId('board').boundingBox()

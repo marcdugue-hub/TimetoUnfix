@@ -9,7 +9,7 @@ Order: strict TDD (`tdd-protocol.md`). The behavior is the arithmetic of `usedOf
 
 ## 2. The centring tests read the line box (design D2)
 
-- [ ] 2.1 In `e2e/shape-style.spec.ts` ("A shape with no fill keeps its label") and `e2e/text-box.spec.ts` ("The shape style bar resets the text box of a free shape"), check the vertical centre of the drawn paragraph's box instead of the letters' (a helper in `e2e/helpers/editor.ts` if both need it); verify both pass with `npm run test:e2e:linux -- <file>:<line>` (they failed before with 349.09 for 350) and on the Mac; commit as a `test(...)` commit that says why the glyph rectangle is not the line.
+- [x] 2.1 In `e2e/shape-style.spec.ts` ("A shape with no fill keeps its label") and `e2e/text-box.spec.ts` ("The shape style bar resets the text box of a free shape"), check the vertical centre of the drawn paragraph's box instead of the letters' (a helper in `e2e/helpers/editor.ts` if both need it); verify both pass with `npm run test:e2e:linux -- <file>:<line>` (they failed before with 349.09 for 350) and on the Mac; commit as a `test(...)` commit that says why the glyph rectangle is not the line.
 
 ## 3. The letters helper skips spaces (design D3)
 
