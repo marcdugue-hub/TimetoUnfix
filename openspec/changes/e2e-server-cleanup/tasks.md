@@ -12,8 +12,8 @@ Ports for every Playwright run: `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 TTUFX_SE
 
 ## 3. Decision, verification
 
-- [ ] 3.1 Set decision 0134 to what was built if the apply changed it.
-- [ ] 3.2 Run `npm run lint`, `npm run typecheck`, the e2e specs that use the helpers (`e2e/owner-auth.spec.ts`, `e2e/online-images.spec.ts`, `e2e/document-versions.spec.ts`, `e2e/guest-links.spec.ts`) and `e2e/server-cleanup.spec.ts`; all green, and `pgrep -fl 'board-server-own-|board-oidc-fake'` finds no process of the run afterwards.
+- [x] 3.1 Set decision 0134 to what was built if the apply changed it.
+- [x] 3.2 Run `npm run lint`, `npm run typecheck`, the e2e specs that use the helpers (`e2e/owner-auth.spec.ts`, `e2e/online-images.spec.ts`, `e2e/document-versions.spec.ts`, `e2e/guest-links.spec.ts`) and `e2e/server-cleanup.spec.ts`; all green, and `pgrep -fl 'board-server-own-|board-oidc-fake'` finds no process of the run afterwards.
 
 ## Workflow follow-up
 
