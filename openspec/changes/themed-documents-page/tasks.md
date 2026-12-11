@@ -19,8 +19,8 @@ Ports for Playwright in this worktree: `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 T
 
 ## 4. Sections as cards
 
-- [ ] 4.1 Write the failing test `The documents page and its dialogs wear the tokens › The board sections are cards on the page background`; run `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 TTUFX_SERVED_PORT=7183 npx playwright test e2e/themed-documents-page.spec.ts --project=chromium -g "cards on the page background"`, expected failure: the background of `documents-page` is `rgb(255, 255, 255)`, not `rgb(244, 244, 244)`. Commit with its `Red:` line.
-- [ ] 4.2 Implement it: the page and section rules of design D4 (header unchanged). Commit with its `Green:` line.
+- [x] 4.1 Write the failing test `The documents page and its dialogs wear the tokens › The board sections are cards on the page background`; run `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 TTUFX_SERVED_PORT=7183 npx playwright test e2e/themed-documents-page.spec.ts --project=chromium -g "cards on the page background"`, expected failure: the background of `documents-page` is `rgb(255, 255, 255)`, not `rgb(244, 244, 244)`. Commit with its `Red:` line.
+- [x] 4.2 Implement it: the page and section rules of design D4 (header unchanged). Commit with its `Green:` line.
 
 ## 5. Dialogs
 

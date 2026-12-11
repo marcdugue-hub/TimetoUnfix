@@ -367,7 +367,7 @@ button.account-screen-provider:disabled {
 .documents-page {
 	height: 100vh;
 	overflow-y: auto;
-	background: var(--ttufx-color-background);
+	background: var(--ttufx-color-background-alt);
 	color: var(--ttufx-color-text);
 	font: var(--ttufx-font-size-body) / var(--ttufx-line-height-body) var(--ttufx-font-body);
 }
@@ -409,10 +409,21 @@ button.account-screen-provider:disabled {
 	padding: 0 var(--ttufx-space-7);
 }
 
+/* Each section is a card on the page background (change themed-documents-page, design D4). */
+.documents-section {
+	box-sizing: border-box;
+	margin-top: var(--ttufx-space-7);
+	padding: var(--ttufx-space-5) var(--ttufx-space-7);
+	background: var(--ttufx-color-surface);
+	border: 1px solid var(--ttufx-color-border);
+	border-radius: var(--ttufx-radius-card);
+	box-shadow: var(--ttufx-shadow-card);
+}
+
 .documents-section h2 {
 	font-family: var(--ttufx-font-heading);
-	font-size: var(--ttufx-font-size-title);
-	margin: var(--ttufx-space-8) 0 var(--ttufx-space-3);
+	font-size: var(--ttufx-font-size-section);
+	margin: 0 0 var(--ttufx-space-3);
 }
 
 .documents-section ul {
@@ -444,7 +455,7 @@ button.account-screen-provider:disabled {
 
 .documents-row > a,
 .documents-title {
-	flex: 1 1 200px;
+	flex: 1 1 120px;
 	font-weight: var(--ttufx-font-weight-strong);
 	color: inherit;
 }
@@ -580,9 +591,9 @@ button.account-screen-provider:disabled {
 /* The Account section of the documents page and the confirmation of Delete my account (change
    account-deletion-privacy, design D8). */
 .documents-account {
-	max-width: 880px;
-	margin: 0 auto;
-	padding: 0 var(--ttufx-space-7) var(--ttufx-space-11);
+	width: calc(100% - 2 * var(--ttufx-space-7));
+	max-width: calc(880px - 2 * var(--ttufx-space-7));
+	margin: var(--ttufx-space-7) auto var(--ttufx-space-11);
 }
 
 .account-delete-body {
