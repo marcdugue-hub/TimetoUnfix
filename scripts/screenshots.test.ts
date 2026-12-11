@@ -93,7 +93,7 @@ describe('The screenshot command captures the declared screens', () => {
 			'--config',
 			'playwright.screens.config.ts',
 			'--grep',
-			'^(sign-in|privacy) \\[',
+			' (sign-in|privacy) \\[',
 		])
 		expect(run.env).toEqual({
 			PATH: '/bin',
