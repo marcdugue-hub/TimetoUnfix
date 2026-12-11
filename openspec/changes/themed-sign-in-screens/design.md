@@ -60,6 +60,8 @@ None: a page change shipped with the next release; servers without a theme look 
 - The theme scenario lives in `e2e/server-theme.spec.ts` (it needs `themed`), under the describe of the `owner-auth` requirement; it is a guard (the brand values read no token), shown failing with a scratch `var(--ttufx-button-background)`.
 - The focus scenario presses Tab until the Google link has the focus (the board's toolbar behind the screen holds tabbable controls before it), as the scenario's "presses Tab until" says.
 - The marks were written from the standard paths and colours, not downloaded during the step (no network use by the agent); `assets/brands/README.md` names the official pages. Doubt for the owner: check them against the providers' asset packs.
+- Gate (3.1): lint, lint:rust, typecheck, test:core, test:unit green; full e2e 4739 passed, 1 failed: `e2e/text-style.spec.ts` "A font that fails to load leaves the board usable", which fails the same way on the sources of the proposal commit, because Caveat is installed in `~/Library/Fonts` of the machine (`document.fonts.check` finds the local face); not caused by this change, left unchanged. The 14 fluidity tests skipped by that failure ran with `--no-deps`: 13 passed.
+- 3.3 (screenshots for the pull request) is left to the coordinator.
 - Google hover: `#F2F2F2` (the 8% `#1F1F1F` state layer over white, flattened).
 
 ## Open Questions
