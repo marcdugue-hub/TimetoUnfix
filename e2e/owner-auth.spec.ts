@@ -173,6 +173,30 @@ test.describe("The provider buttons follow the provider's guidelines", () => {
 		await expectMarkBeforeLabel(page, 'Microsoft', 'microsoft')
 		await page.context().close()
 	})
+
+	test('A provider button focused from the keyboard shows the focus ring', async ({ browser }) => {
+		const { page } = await visitor(browser, uniqueBoard('provider focus ring'))
+		const google = signInWith(page, 'Google')
+		const microsoft = signInWith(page, 'Microsoft')
+		await expect(google).toBeVisible()
+		const outline = (link: typeof google) =>
+			link.evaluate((element) => {
+				const style = getComputedStyle(element)
+				return [style.outlineWidth, style.outlineStyle, style.outlineColor].join(' ')
+			})
+		for (let i = 0; i < 150; i++) {
+			if (await google.evaluate((element) => element === document.activeElement)) break
+			await page.keyboard.press('Tab')
+		}
+		await expect(google).toBeFocused()
+		expect(await outline(google)).toBe('2px solid rgb(11, 87, 208)')
+		await page.keyboard.press('Tab')
+		await expect(microsoft).toBeFocused()
+		expect(await outline(microsoft)).toBe('2px solid rgb(11, 87, 208)')
+		await page.keyboard.press('Enter')
+		await expect(page.getByRole('heading', { name: 'Fake provider' })).toBeVisible()
+		await page.context().close()
+	})
 })
 
 const EVE = 'eve@example.test'
