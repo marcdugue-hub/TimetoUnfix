@@ -7,7 +7,7 @@ use axum::extract::{Path, State};
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 
-use crate::Hub;
+use crate::{Hub, log};
 use crate::media::MEDIA_POLICY;
 
 /// The allowed extensions and their content types (design D2).
@@ -57,9 +57,17 @@ pub(crate) async fn serve(Path(name): Path<String>, State(hub): State<Arc<Hub>>)
     let Some(kind) = content_type(&name) else {
         return not_found();
     };
-    let path = std::path::Path::new(dir).join(&name);
-    match tokio::task::spawn_blocking(move || read_regular(&path)).await {
-        Ok(Some(bytes)) => (
+    let (dir, file_cap, theme_cap) = (
+        std::path::PathBuf::from(dir),
+        hub.config.max_theme_file_bytes,
+        hub.config.max_theme_bytes,
+    );
+    let read = {
+        let name = name.clone();
+        tokio::task::spawn_blocking(move || read_file(&dir, &name, file_cap, theme_cap)).await
+    };
+    match read {
+        Ok(Ok(bytes)) => (
             StatusCode::OK,
             [
                 (header::CONTENT_TYPE, kind),
@@ -71,8 +79,53 @@ pub(crate) async fn serve(Path(name): Path<String>, State(hub): State<Arc<Hub>>)
             bytes,
         )
             .into_response(),
+        Ok(Err(Some(reason))) => {
+            log::warn(
+                "theme-refused",
+                serde_json::json!({ "name": name, "reason": reason }),
+            );
+            not_found()
+        }
         _ => not_found(),
     }
+}
+
+/// Why a theme file is not served: `None` when it is simply missing (or not a regular file),
+/// else the reason logged with `theme-refused` (design D2, D3).
+type Refusal = Option<&'static str>;
+
+/// The bytes of the theme file `name` of `dir` (design D2, D3): a regular file within the file
+/// cap, in a theme within the theme cap.
+fn read_file(
+    dir: &std::path::Path,
+    name: &str,
+    file_cap: u64,
+    theme_cap: u64,
+) -> Result<Vec<u8>, Refusal> {
+    if theme_size(dir) > theme_cap {
+        return Err(Some("theme-too-large"));
+    }
+    read_regular(&dir.join(name), file_cap)
+}
+
+/// The size of the theme of `dir` (design D3): the sum of the sizes of the regular files with an
+/// allowed extension at its top level.
+fn theme_size(dir: &std::path::Path) -> u64 {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return 0;
+    };
+    entries
+        .filter_map(Result::ok)
+        .filter(|entry| {
+            entry
+                .file_name()
+                .to_str()
+                .is_some_and(|name| content_type(name).is_some())
+        })
+        .filter_map(|entry| std::fs::symlink_metadata(entry.path()).ok())
+        .filter(|meta| meta.file_type().is_file())
+        .map(|meta| meta.len())
+        .fold(0u64, u64::saturating_add)
 }
 
 /// `GET`/`HEAD /theme/`: the theme directory is never listed (design D2).
@@ -80,23 +133,32 @@ pub(crate) async fn listing() -> Response {
     not_found()
 }
 
-/// The bytes of `path` when it is a regular file and not a symbolic link (design D2), else
-/// `None`. The file opened is checked to be the one inspected, so that a link put in its place
+/// The bytes of `path` when it is a regular file, not a symbolic link, within `cap` bytes
+/// (design D2). The file opened is checked to be the one inspected, so that a link put in its place
 /// between the two is not followed.
-fn read_regular(path: &std::path::Path) -> Option<Vec<u8>> {
+fn read_regular(path: &std::path::Path, cap: u64) -> Result<Vec<u8>, Refusal> {
     use std::io::Read;
-    let inspected = std::fs::symlink_metadata(path).ok()?;
+    let inspected = std::fs::symlink_metadata(path).map_err(|_| None)?;
     if !inspected.file_type().is_file() {
-        return None;
+        return Err(None);
     }
-    let mut file = std::fs::File::open(path).ok()?;
-    let opened = file.metadata().ok()?;
+    if inspected.len() > cap {
+        return Err(Some("file-too-large"));
+    }
+    let file = std::fs::File::open(path).map_err(|_| None)?;
+    let opened = file.metadata().map_err(|_| None)?;
     if !same_file(&inspected, &opened) {
-        return None;
+        return Err(None);
     }
+    // A file grown since it was inspected is read up to one byte over the cap, and refused.
     let mut bytes = Vec::new();
-    file.read_to_end(&mut bytes).ok()?;
-    Some(bytes)
+    file.take(cap.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .map_err(|_| None)?;
+    if bytes.len() as u64 > cap {
+        return Err(Some("file-too-large"));
+    }
+    Ok(bytes)
 }
 
 #[cfg(unix)]
