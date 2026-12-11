@@ -184,6 +184,15 @@
 	color: var(--ttufx-color-success);
 }
 
+.share-button:hover:not(:disabled) {
+	background: var(--ttufx-color-hover);
+}
+
+.share-button:focus-visible {
+	outline: var(--ttufx-focus-ring-width) solid var(--ttufx-focus-ring-color);
+	outline-offset: 2px;
+}
+
 .share-button:disabled {
 	color: var(--ttufx-color-text-disabled);
 	cursor: default;
