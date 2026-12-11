@@ -328,6 +328,19 @@ test.describe('The provider buttons render in a bundled font', () => {
 		await page.context().close()
 	})
 
+	test('The licence notices carry both fonts', async ({ browser }) => {
+		const { page } = await visitor(browser, uniqueBoard('font notices'))
+		const response = await page.request.get(new URL('/THIRD_PARTY_NOTICES', page.url()).href)
+		expect(response.status()).toBe(200)
+		const blocks = (await response.text()).split(/\n\n(?=\S[^\n]*\nhttps:\/\/)/)
+		const block = (name: string) => blocks.find((text) => text.startsWith(name)) ?? ''
+		expect(block('Roboto')).toContain('The Roboto Project Authors')
+		expect(block('Roboto')).toContain('SIL Open Font License, Version 1.1')
+		expect(block('Selawik')).toContain('Microsoft Corporation')
+		expect(block('Selawik')).toContain('SIL Open Font License, Version 1.1')
+		await page.context().close()
+	})
+
 	test('The sign-in screen loads no font from another origin', async ({ browser }) => {
 		const context = await browser.newContext({ locale: 'en-US' })
 		const page = await context.newPage()

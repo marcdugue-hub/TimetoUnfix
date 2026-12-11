@@ -38,6 +38,7 @@ Choice recorded: the "Show text=No" Light **Square** file (the Pill differs only
 - Stacks: Google `500 14px/20px Roboto, Arial, sans-serif` (unchanged); Microsoft `600 15px Selawik, "Segoe UI", system-ui, sans-serif` (Selawik first, so that every system shows the same face; Segoe UI stays as a fallback if the file fails).
 - `font-display: swap` (not `block` as the board fonts): a sign-in label has no measure to protect.
 - Vite emits both files into `dist/assets/` with a hashed name; they are fetched only when a sign-in button is drawn. The desktop package carries them (the page build is shared) but never requests them: nothing to change in `electron-builder.yml` or the desktop CSP.
+- Choice recorded at apply: the brief asks that "the licence notices list both fonts". Besides the two credits (D4), the build's `THIRD_PARTY_NOTICES` (plugin of `vite.config.ts`, which already carries the four text fonts) gets one block per font with its licence text unmodified (the `LICENSE` of `@fontsource/roboto`, `assets/fonts/selawik/LICENSE.txt`), as the OFL asks of a redistributed font; scenario "The licence notices carry both fonts", tasks 3.3 and 3.4.
 - `assets/README.md` lists Selawik (and the brand files' folder already listed stays); `credits.test.ts` checks the licence of `node_modules/@fontsource/roboto/package.json` and the "SIL Open Font License, Version 1.1" line of `assets/fonts/selawik/LICENSE.txt`.
 
 ### D4. Two credits, Roboto and Selawik, after the fonts

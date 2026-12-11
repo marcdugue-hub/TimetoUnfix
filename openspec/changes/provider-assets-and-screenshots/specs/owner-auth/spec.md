@@ -46,7 +46,7 @@ The mark of each provider button SHALL be the provider's official file, unmodifi
 
 ### Requirement: The provider buttons render in a bundled font
 
-The label of the Google button SHALL render in Roboto of weight 500 and the label of the Microsoft button in Selawik of weight 600, each loaded as a woff2 file from the origin of the page. The page SHALL load no font from another origin, and its content security policy SHALL keep `font-src 'self' data:`.
+The label of the Google button SHALL render in Roboto of weight 500 and the label of the Microsoft button in Selawik of weight 600, each loaded as a woff2 file from the origin of the page. The page SHALL load no font from another origin, and its content security policy SHALL keep `font-src 'self' data:`. The licence notices that the build ships (`THIRD_PARTY_NOTICES`) SHALL carry the licence of both fonts, as the SIL Open Font License asks.
 
 #### Scenario: The Google button renders in the bundled Roboto
 - **GIVEN** a server with the providers Google and Microsoft and no theme
@@ -62,3 +62,8 @@ The label of the Google button SHALL render in Roboto of weight 500 and the labe
 - **GIVEN** the same server
 - **WHEN** a visitor without a session opens the address of a board and the sign-in screen has finished loading its fonts
 - **THEN** every font request of the page went to the origin of the page, and the response of the page carries a content security policy with `font-src 'self' data:`
+
+#### Scenario: The licence notices carry both fonts
+- **GIVEN** the same server
+- **WHEN** a visitor reads `THIRD_PARTY_NOTICES` from the origin of the page
+- **THEN** it holds a block for Roboto with the copyright line of the Roboto Project Authors and a block for Selawik with the copyright line of Microsoft, each followed by the SIL Open Font License, Version 1.1
