@@ -183,6 +183,16 @@ Write each client id and secret under `[providers.google]` and `[providers.micro
 
 The container reads `/data/board-server.toml` in the volume `ttufx-data` (mounted on `/data`), next to the database `/data/board-server.sqlite` and the images. A new volume receives a minimal file from the image: replace it with a filled-in copy of `deploy/board-server.toml` (`public_url`, the providers, the `[[owners]]` whitelist with one `admin = true`, `trust_address_roles = false`, the privacy contact and country), then restart the container. The secrets live only in that file. HSTS is left out of the Caddy example on purpose: add it once the domain is settled.
 
+### Theme
+
+A server may give the screens outside the board (sign-in, documents page, privacy page, the dialogs of those screens) its own colours, fonts and logo, without a fork and without a release (decision 0135). Copy the placeholder theme `deploy/theme/` into the volume, for example to `/data/theme`, change it there, and set `theme_dir = "/data/theme"` in `/data/board-server.toml` (the theme directory may not be the data directory nor hold it). Its top level may hold:
+
+- `theme.css`: any CSS, trusted like the configuration, meant to set the public tokens of decision 0132 (`src/app/theme/tokens.ts` lists them; a renamed token is a breaking change). It never sets `--ttufx-font-base`, the font of the boards: the server refuses a `theme.css` that names it (`theme-refused`, reason `font-base`). A theme styles the online screens only, never the board, its toolbars or the desktop app.
+- fonts (`.woff2`) with their `@font-face` in `theme.css`, and a logo (`.svg`, `.png` or `.webp`), referenced by relative URLs: the page's security policy allows styles, fonts and images from the server only, so a remote URL is blocked by the browser.
+- `theme.json`: `{ "logo": "logo.svg", "logoAlt": "<name of the organisation>", "logoLink": "https://<its site>" }`, `logoLink` optional and `https` only. The logo shows on the sign-in screen, at the start of the documents page header and above the privacy page title; its alt text names it (and its link) for assistive technologies. An invalid `theme.json` drops the logo only.
+
+The server serves only those top-level files with the extensions `.css`, `.json`, `.woff2`, `.svg`, `.png`, `.webp` and `.ico`, never a sub-directory, a hidden file or a symbolic link, each at most `max_theme_file_bytes` (1 MiB by default) and the whole theme at most `max_theme_bytes` (5 MiB; beyond, no theme is served). Refused files are logged as `theme-refused`, a missing `theme_dir` as `theme-missing` at start. The files are read at each request and sent with `Cache-Control: no-cache`: a changed theme shows at the next load of the page, without a restart. Remove `theme_dir` to go back to the neutral default.
+
 ### Publishing the image
 
 The workflow `Server image` (`.github/workflows/server-image.yml`) builds `crates/board-server/Dockerfile` for `linux/amd64` and pushes `ghcr.io/<account>/ttufx-board-server:<version>`, one exact version tag, never `latest`, and refuses a version that already exists. Start it by pushing a tag `server-v1.2.3` or by hand with the version `1.2.3`. Without GitHub, when the owner asks for it, the same image is built on the Mac and loaded on the server over SSH:

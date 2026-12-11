@@ -74,6 +74,18 @@ Nothing goes through the HostAdapter: the theme is an online-server feature; the
 
 None: without `theme_dir` the server and the page behave as before. Rollback is removing `theme_dir`.
 
+## Apply notes (server part, 2026-12-11)
+
+Choices made while applying sections 1 to 4, without a question to the owner:
+
+- **Logged refusals**: D2 said a linked file is worth a `theme-refused` line; the apply logs only the refusals an operator must act on and that carry a reason the tests check (`file-too-large`, `theme-too-large`, `font-base`, and the reasons of an invalid `theme.json`: `invalid`, `logo-alt`, `logo-link`, `logo-name`, `logo-missing`). A symbolic link, a hidden file, a sub-directory and a missing file are an unlogged empty 404, the same answer as a missing file, so that a probe of the address fills no log.
+- **Swap between check and read**: the file opened must have the device and inode that `symlink_metadata` saw, and it is read at most one byte over the file cap; a file replaced by a link or grown between the two is refused. No `O_NOFOLLOW` flag (it would need `libc` for a per-system constant).
+- **Theme size**: counts the regular files with an allowed extension at the top level, hidden ones included (D3 as written), so a hidden file cannot carry a theme over its cap unnoticed.
+- **`logoLink`**: besides `https://`, a host and no `@` in the authority, a link with a space, a control character or a backslash is refused.
+- **Order of the TDD cycles**: 2.2 left the `/theme/` route and `symlink_metadata` to 2.4, and 3.2 left `deny_unknown_fields` to 3.4, so that 2.3 and 3.3 had real red tests; the one shared judging function of 3.5 was written in 3.2, where the logo needed the file rule. The deploy comment of `theme.css` does not spell the base-font token: the server's own guard (D6) refuses any `theme.css` whose text names it, comments included.
+- **`scripts/server-packaging.test.ts`**: its check that every configuration field is documented in `deploy/board-server.toml` failed between 1.2 and 4.2 (the new fields), and passes again from 4.2.
+- **README**: the Theme subsection describes the whole change, the page part included (sections 5 to 8); if the server part is merged alone, the page does not read the theme until the page part lands.
+
 ## Open Questions
 
 - A favicon from the theme (`.ico` is already served): left for a follow-up.
