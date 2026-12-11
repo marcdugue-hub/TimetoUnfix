@@ -19,12 +19,14 @@ const packageJson = JSON.parse(read('package.json')) as {
 }
 
 describe('The credits of the Help dialog', () => {
-	it('lists the eight credits in the order of the spec', () => {
+	it('lists the ten credits in the order of the spec', () => {
 		expect(CREDITS.map((credit) => credit.id)).toEqual([
 			'application',
 			'unfix',
 			'cards',
 			'fonts',
+			'roboto',
+			'selawik',
 			'avatars',
 			'lucide',
 			'tabler',
@@ -80,6 +82,30 @@ describe('The credits of the Help dialog', () => {
 		const row = assets.split('\n').find((line) => line.includes('avatars/smyley/'))
 		expect(row, 'the row of the avatars in assets/README.md').toBeDefined()
 		expect(row).toContain(avatars?.license ?? 'no license')
+	})
+
+	it('credits the fonts of the sign-in buttons under the licenses the repository holds', () => {
+		const roboto = CREDITS.find((credit) => credit.id === 'roboto')
+		expect(roboto).toMatchObject({
+			name: 'Roboto',
+			source: '@fontsource',
+			license: 'SIL OFL 1.1',
+			url: 'https://fontsource.org/fonts/roboto',
+		})
+		const robotoPackage = JSON.parse(read('node_modules/@fontsource/roboto/package.json')) as {
+			license: string
+		}
+		expect(robotoPackage.license).toBe('OFL-1.1')
+		const selawik = CREDITS.find((credit) => credit.id === 'selawik')
+		expect(selawik).toMatchObject({
+			name: 'Selawik',
+			source: 'Microsoft',
+			license: 'SIL OFL 1.1',
+			url: 'https://github.com/microsoft/Selawik',
+		})
+		expect(read('assets/fonts/selawik/LICENSE.txt')).toContain('SIL Open Font License, Version 1.1')
+		expect(assets).toContain('Roboto')
+		expect(assets).toContain('Selawik')
 	})
 
 	it('names the licenses of the two pictogram sets and of the drawings', () => {
