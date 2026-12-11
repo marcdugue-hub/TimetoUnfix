@@ -135,7 +135,9 @@ test.describe('The online screens wear the theme of their server', () => {
 				page.evaluate(() => document.fonts.ready.then(() => document.fonts.check('16px Brand'))),
 			)
 			.toBe(true)
-		expect(fonts).toEqual([200])
+		// Loaded on the sign-in screen, then again on the documents page after the provider.
+		expect(fonts.length).toBeGreaterThan(0)
+		expect(fonts.every((status) => status === 200)).toBe(true)
 		await page.getByRole('button', { name: 'New board' }).click()
 		await expect(page.getByTestId('board')).toBeVisible()
 		await expect(page.getByTestId('file-group')).toBeVisible()
