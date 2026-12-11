@@ -182,19 +182,11 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
             let files = tower_http::services::ServeDir::new(root).fallback(
                 tower_http::services::ServeFile::new(root.join("index.html")),
             );
-            // The policy goes with the files of the page only (change `online-client`, D8).
-            let files = tower_http::set_header::SetResponseHeader::overriding(
-                files,
-                axum::http::header::CONTENT_SECURITY_POLICY,
-                axum::http::HeaderValue::from_static(CONTENT_SECURITY_POLICY),
-            );
-            // No address of the page, a link's token included, leaves with a referrer (change
-            // `guest-links`, design D8).
-            app.fallback_service(tower_http::set_header::SetResponseHeader::overriding(
-                files,
-                axum::http::header::REFERRER_POLICY,
-                axum::http::HeaderValue::from_static("no-referrer"),
-            ))
+            // A missing file of the built page's assets is not found, never `index.html` (change
+            // `assets-not-found`, design D1).
+            let assets = tower_http::services::ServeDir::new(root.join("assets"));
+            app.fallback_service(page_headers(files))
+                .nest_service("/assets", page_headers(assets))
         }
         None => app,
     };
@@ -208,6 +200,27 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
         let _ = axum::serve(listener, app).await;
     });
     Ok(running)
+}
+
+/// A file service of the web page with the page's headers: the policy goes with the files of the
+/// page only (change `online-client`, D8), and no address of the page, a link's token included,
+/// leaves with a referrer (change `guest-links`, design D8).
+fn page_headers<S>(
+    files: S,
+) -> tower_http::set_header::SetResponseHeader<
+    tower_http::set_header::SetResponseHeader<S, axum::http::HeaderValue>,
+    axum::http::HeaderValue,
+> {
+    let files = tower_http::set_header::SetResponseHeader::overriding(
+        files,
+        axum::http::header::CONTENT_SECURITY_POLICY,
+        axum::http::HeaderValue::from_static(CONTENT_SECURITY_POLICY),
+    );
+    tower_http::set_header::SetResponseHeader::overriding(
+        files,
+        axum::http::header::REFERRER_POLICY,
+        axum::http::HeaderValue::from_static("no-referrer"),
+    )
 }
 
 /// The count from which a limit `max` is approached: ⌈`ratio` × `max`⌉ (design D11).
