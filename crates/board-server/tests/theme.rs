@@ -206,3 +206,49 @@ async fn the_server_serves_the_files_of_its_theme_the_theme_directory_is_not_lis
     let answer = get(addr, "/theme/").await;
     assert_empty_not_found(&answer, "/theme/");
 }
+
+/// The server serves the files of its theme › A file over the file cap is not found
+#[tokio::test]
+async fn the_server_serves_the_files_of_its_theme_a_file_over_the_file_cap_is_not_found() {
+    let folders = Folders::new();
+    folders.put("big.woff2", vec![7u8; 1001]);
+    folders.put("small.woff2", vec![7u8; 1000]);
+    let server = common::process::Process::start(&folders.toml("max_theme_file_bytes = 1000"));
+    let big = get(server.addr, "/theme/big.woff2").await;
+    assert_empty_not_found(&big, "/theme/big.woff2");
+    let small = get(server.addr, "/theme/small.woff2").await;
+    assert_eq!(small.status, 200);
+    assert_eq!(small.body.len(), 1000);
+    let refused = server.wait_events("theme-refused").await;
+    assert!(
+        refused
+            .iter()
+            .any(|line| line["level"] == "warn" && line["name"] == "big.woff2"),
+        "{refused:?}"
+    );
+    assert!(
+        refused.iter().all(|line| line["name"] != "small.woff2"),
+        "{refused:?}"
+    );
+}
+
+/// The server serves the files of its theme › A theme over the theme cap is not served
+#[tokio::test]
+async fn the_server_serves_the_files_of_its_theme_a_theme_over_the_theme_cap_is_not_served() {
+    let folders = Folders::new();
+    folders.put("theme.css", vec![b'a'; 900]);
+    folders.put("one.woff2", vec![7u8; 900]);
+    folders.put("two.woff2", vec![7u8; 900]);
+    let server = common::process::Process::start(
+        &folders.toml("max_theme_file_bytes = 1000\nmax_theme_bytes = 2500"),
+    );
+    let answer = get(server.addr, "/theme/theme.css").await;
+    assert_empty_not_found(&answer, "/theme/theme.css");
+    let refused = server.wait_events("theme-refused").await;
+    assert!(
+        refused
+            .iter()
+            .any(|line| line["level"] == "warn" && line["reason"] == "theme-too-large"),
+        "{refused:?}"
+    );
+}
