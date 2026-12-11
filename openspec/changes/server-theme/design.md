@@ -86,6 +86,15 @@ Choices made while applying sections 1 to 4, without a question to the owner:
 - **`scripts/server-packaging.test.ts`**: its check that every configuration field is documented in `deploy/board-server.toml` failed between 1.2 and 4.2 (the new fields), and passes again from 4.2.
 - **README**: the Theme subsection describes the whole change, the page part included (sections 5 to 8); if the server part is merged alone, the page does not read the theme until the page part lands.
 
+## Apply notes (page part, 2026-12-11)
+
+- **Build of the server alone**: `GET /theme` answered with `axum::Json`, whose `json` feature only the fake provider (a dev-dependency) enables, so `cargo test` passed while `cargo build -p board-server` (the e2e web servers, the Docker image) failed. The answer is now serialised with `serde_json` like the other JSON routes (commit `fix(server)`, caught by the e2e web server start, no Rust test can build the binary without its dev-dependencies).
+- **Online mode**: `main.tsx` reads the theme when the page is not in the desktop shell and is the privacy page, the documents page or an address with a `board` parameter (D7); the stylesheet link is appended once the description arrives.
+- **The logo as a promise**: `main.tsx` passes `theme.then((t) => t.logo)` to `PrivacyPage`, `DocumentsPage` and `BoardPage` (which give it to `SignInScreen`); `ServerLogo` resolves it itself, so the three screens hold no state of their own for it. This is the one place of task 7.3: no refactor commit.
+- **`readTheme`**: besides D7, a logo with an empty or blank alt text is dropped (the server already refuses it), and a prefix alone (`/theme/`, `https://`) is not a value.
+- **Fonts in `theme.css`**: their URLs are relative to `/theme/theme.css` (`url("brand.woff2")`), which the e2e test uses; the documents page fetches the font on the sign-in screen and again after the provider, so the test requires every fetch to answer 200 rather than exactly one fetch.
+- Decision 0135 and the README already described the page part as built; unchanged.
+
 ## Open Questions
 
 - A favicon from the theme (`.ico` is already served): left for a follow-up.

@@ -56,7 +56,7 @@ Sections 1 to 4 are the server part: they can be applied, verified (4.4) and mer
 
 - [ ] 8.1 Run `npm run lint`, `npm run typecheck`, `npm run test:unit`, `npm run test:core`, the e2e of the screens (`e2e/screen-theme.spec.ts`, `e2e/owner-auth.spec.ts`, `e2e/documents-page.spec.ts`, `e2e/privacy.spec.ts`, `e2e/guest-links.spec.ts`) and the full `npm run test:e2e`; all green.
 - [ ] 8.2 The desktop app never asks for a theme: `npm run build` then `npm run test:desktop`; green.
-- [ ] 8.3 Update decision 0135 if the page part changed a choice; README checked against what was built.
+- [x] 8.3 Update decision 0135 if the page part changed a choice; README checked against what was built.
 
 ## Workflow follow-up
 
