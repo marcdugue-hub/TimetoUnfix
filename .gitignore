@@ -35,3 +35,6 @@ release/
 
 # Personal notes of the owner, never leave this machine
 _Marc/
+
+# The pictures of `npm run screenshots` (decision 0141), for review only
+screenshots/

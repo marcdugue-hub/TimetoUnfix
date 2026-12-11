@@ -47,8 +47,8 @@ The apply runs in two parts with a stop point between them: **part A** (groups 1
 
 ## 6. Out of git and out of CI
 
-- [ ] 6.1 Write the failing tests `The screenshots stay out of git and out of CI › The pictures are not proposed to git` (Vitest: `git check-ignore -q screenshots/x/sign-in.png` exits 0) and `… › The e2e suite does not run the captures` (Vitest: `e2e/screens/` holds at least one `*.screen.ts` and no `*.spec.ts`; `playwright.screens.config.ts` exists with `testDir` `e2e/screens`; no file of `.github/workflows/` contains `screenshots`); run `npx vitest run scripts/screenshots.test.ts -t "out of git"`, expected failure: `git check-ignore` exits 1. Commit with its `Red:` line.
-- [ ] 6.2 Implement it: `screenshots/` in `.gitignore`, `playwright.screens.config.ts` (design D5), and `e2e/screens/capture.ts` with `capture` throwing `'not implemented'`, plus an empty `e2e/screens/online.screen.ts` skeleton (`beforeAll`/`afterAll` only). Rerun: green. Commit with its `Green:` line.
+- [x] 6.1 Write the failing tests `The screenshots stay out of git and out of CI › The pictures are not proposed to git` (Vitest: `git check-ignore -q screenshots/x/sign-in.png` exits 0) and `… › The e2e suite does not run the captures` (Vitest: `e2e/screens/` holds at least one `*.screen.ts` and no `*.spec.ts`; `playwright.screens.config.ts` exists with `testDir` `e2e/screens`; no file of `.github/workflows/` contains `screenshots`); run `npx vitest run scripts/screenshots.test.ts -t "out of git"`, expected failure: `git check-ignore` exits 1. Commit with its `Red:` line.
+- [x] 6.2 Implement it: `screenshots/` in `.gitignore`, `playwright.screens.config.ts` (design D5), and `e2e/screens/capture.ts` with `capture` throwing `'not implemented'`, plus an empty `e2e/screens/online.screen.ts` skeleton (`beforeAll`/`afterAll` only). Rerun: green. Commit with its `Green:` line.
 
 ## 7. The captures
 
