@@ -48,6 +48,20 @@ export const CREDITS: readonly Credit[] = [
 		url: 'https://fontsource.org/',
 	},
 	{
+		id: 'roboto',
+		name: 'Roboto',
+		source: '@fontsource',
+		license: 'SIL OFL 1.1',
+		url: 'https://fontsource.org/fonts/roboto',
+	},
+	{
+		id: 'selawik',
+		name: 'Selawik',
+		source: 'Microsoft',
+		license: 'SIL OFL 1.1',
+		url: 'https://github.com/microsoft/Selawik',
+	},
+	{
 		id: 'avatars',
 		name: 'Fluent Emoji',
 		source: 'Microsoft',

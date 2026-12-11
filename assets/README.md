@@ -13,8 +13,9 @@ Images used or considered by the editor, with the license of each set. Read this
 | `avatars/dicebear/` | Drawn people avatars, 4 styles x 24 samples | CC0 1.0 (no obligation) |
 | `avatars/robots/` | Twelve robot faces drawn for the project, `robot-01` to `robot-12`. **Bundled in the application** (the AI tab of the face grid) | MIT OR Apache-2.0 (the license of the project code) |
 | `build/icon.svg` | The icon of the application, "the bars over the Base": an original drawing of the project (no unFIX logo, no pictogram of `pictos/`, no Microsoft Office icon), in the Crew colors of the visual norm. **Bundled in the application** (the icon files generated from it, see below) | MIT OR Apache-2.0 (the license of the project code) |
-| [`brands/`](brands/README.md) | The marks of the sign-in providers: the Google "G" and the four-square Microsoft logo, for their sign-in buttons only (decision 0137). **Bundled in the application** (as inline SVG in the page) | Trademarks of Google and Microsoft, used as their sign-in button guidelines allow; not an open license |
+| [`brands/`](brands/README.md) | The marks of the sign-in providers: the Google "G" and the four-square Microsoft logo, the providers' official files unmodified, for their sign-in buttons only (decisions 0137, 0140). **Bundled in the application** (as image files of the page) | Trademarks of Google and Microsoft, used as their sign-in button guidelines allow; not an open license |
 | [`fonts/`](#fonts) | Licenses of the four bundled text fonts: Inter, Lora, Caveat, JetBrains Mono. **Bundled in the application** (`@fontsource/*`, latin woff2 only; the build ships their notices in `THIRD_PARTY_NOTICES`) | SIL OFL 1.1 |
+| [`fonts/selawik/`](fonts/selawik/README.md) | Selawik Semibold (`selawksb.woff2`), Microsoft's open stand-in of Segoe UI, for the label of the "Sign in with Microsoft" button (decision 0140), with its `LICENSE.txt`. **Bundled in the application** (self-hosted, no npm package exists) | SIL OFL 1.1 |
 
 Rules of the project (see `AGENTS.md`): official unFIX images are documentation only and are never bundled, except the official cards in `assets/cards/` (decision 0027); Microsoft Office icons are never used.
 
@@ -31,6 +32,7 @@ Rules of the project (see `AGENTS.md`): official unFIX images are documentation 
 | Robot faces (`robots/`) | the project license applies | no | no | Original work, no third-party obligation |
 | Official unFIX cards (`cards/`) | yes | **yes** | **yes**, and non-commercial | CC BY-NC-SA. The attribution travels with every card on the board (a banner drawn under it) and in the exports; see [Official unFIX cards](#official-unfix-cards) |
 | Inter, Lora, Caveat, JetBrains Mono (`fonts/`) | yes, with the copyright line | no | no | SIL OFL 1.1. A copy of the license ships with the files and in `THIRD_PARTY_NOTICES`; the fonts are never modified and never sold on their own |
+| Roboto (`@fontsource/roboto`), Selawik (`fonts/selawik/`) | yes, with the copyright line | no | no | SIL OFL 1.1, fonts of the sign-in buttons (decision 0140). Selawik is a Reserved Font Name: the file ships unmodified under its own name |
 
 ### Attribution text, ready to paste
 
@@ -126,6 +128,14 @@ they are not committed here, and the npm packages are devDependencies that never
 
 Total shipped: 14 faces, about 375 KiB of woff2 plus a small stylesheet (sizes in the `text-style`
 design, D3).
+
+The two sign-in buttons of the online mode have a font of their own (decision 0140), declared in
+`src/app/theme/providers.css` and fetched only when a sign-in button is drawn: **Roboto** Medium
+(500) for Google, from `@fontsource/roboto` (5.3.1, OFL-1.1, latin woff2), and **Selawik**
+Semibold (600) for Microsoft, Microsoft's open, metric-compatible stand-in of Segoe UI (which
+cannot be redistributed), self-hosted in `fonts/selawik/` from release 1.01 of
+https://github.com/microsoft/Selawik with its `LICENSE.txt` (SIL OFL 1.1). Neither is ever loaded
+from Google's servers.
 
 ## Application icon
 
