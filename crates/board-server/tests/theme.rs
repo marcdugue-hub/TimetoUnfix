@@ -360,3 +360,77 @@ async fn the_server_describes_its_theme_a_logo_without_a_link_is_described_witho
         })
     );
 }
+
+/// The `theme-refused` lines of `server` naming `name`, waiting up to two seconds for at least
+/// `count` of them.
+async fn refusals_of(
+    server: &common::process::Process,
+    name: &str,
+    count: usize,
+) -> Vec<serde_json::Value> {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    loop {
+        let found: Vec<_> = server
+            .events("theme-refused")
+            .into_iter()
+            .filter(|line| line["name"] == name)
+            .collect();
+        if found.len() >= count || std::time::Instant::now() > deadline {
+            return found;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+}
+
+/// The server describes its theme › An invalid theme description drops the logo only
+#[tokio::test]
+async fn the_server_describes_its_theme_an_invalid_theme_description_drops_the_logo_only() {
+    let folders = Folders::new();
+    folders.put("theme.css", ":root { --ttufx-color-surface: #102030; }");
+    folders.put("logo.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\"/>");
+    let server = common::process::Process::start(&folders.toml(""));
+    let invalid = [
+        "{ not json",
+        r#"{ "logo": "logo.svg" }"#,
+        r#"{ "logo": "logo.svg", "logoAlt": "Example", "logoLink": "http://example.org" }"#,
+        r#"{ "logo": "logo.svg", "logoAlt": "Example", "logoLink": "javascript:alert(1)" }"#,
+        r#"{ "logo": "theme.css", "logoAlt": "Example" }"#,
+        r#"{ "logo": "../logo.svg", "logoAlt": "Example" }"#,
+        r#"{ "logo": "missing.svg", "logoAlt": "Example" }"#,
+        r#"{ "logo": "logo.svg", "logoAlt": "Example", "favicon": "logo.svg" }"#,
+    ];
+    for (index, json) in invalid.iter().enumerate() {
+        folders.put("theme.json", json);
+        assert_eq!(
+            description(server.addr).await,
+            serde_json::json!({ "stylesheet": "/theme/theme.css", "logo": null }),
+            "{json}"
+        );
+        let refused = refusals_of(&server, "theme.json", index + 1).await;
+        assert_eq!(refused.len(), index + 1, "{json}: {refused:?}");
+        assert_eq!(refused[index]["level"], "warn", "{json}");
+    }
+}
+
+/// The server describes its theme › A theme stylesheet cannot set the base font
+#[tokio::test]
+async fn the_server_describes_its_theme_a_theme_stylesheet_cannot_set_the_base_font() {
+    let folders = Folders::new();
+    folders.put("theme.css", ":root { --ttufx-font-base: monospace; }");
+    let server = common::process::Process::start(&folders.toml(""));
+    assert_eq!(
+        description(server.addr).await,
+        serde_json::json!({ "stylesheet": null, "logo": null })
+    );
+    assert_empty_not_found(
+        &get(server.addr, "/theme/theme.css").await,
+        "/theme/theme.css",
+    );
+    let refused = refusals_of(&server, "theme.css", 1).await;
+    assert!(
+        refused
+            .iter()
+            .any(|line| line["level"] == "warn" && line["reason"] == "font-base"),
+        "{refused:?}"
+    );
+}
