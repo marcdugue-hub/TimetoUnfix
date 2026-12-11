@@ -26,9 +26,11 @@ describe("The provider marks are the providers' official files", () => {
 
 		const google = readFileSync(resolve(BRANDS, 'google-g.svg'), 'utf8').toUpperCase()
 		for (const colour of ['#3186FF', '#FF4641']) expect(google).toContain(colour)
-		for (const colour of ['#EA4335', '#4285F4', '#FBBC05', '#34A853']) expect(google).not.toContain(colour)
+		for (const colour of ['#EA4335', '#4285F4', '#FBBC05', '#34A853'])
+			expect(google).not.toContain(colour)
 
 		const microsoft = readFileSync(resolve(BRANDS, 'microsoft.svg'), 'utf8')
-		for (const colour of ['#f25022', '#7fba00', '#00a4ef', '#ffb900']) expect(microsoft).toContain(colour)
+		for (const colour of ['#f25022', '#7fba00', '#00a4ef', '#ffb900'])
+			expect(microsoft).toContain(colour)
 	})
 })

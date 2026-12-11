@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, type Page, test } from '@playwright/test'
 import { make, pressEscape, redo, undo } from './helpers'
 import {
@@ -195,6 +197,53 @@ test.describe("The provider buttons follow the provider's guidelines", () => {
 		expect(await outline(microsoft)).toBe('2px solid rgb(11, 87, 208)')
 		await page.keyboard.press('Enter')
 		await expect(page.getByRole('heading', { name: 'Fake provider' })).toBeVisible()
+		await page.context().close()
+	})
+})
+
+/**
+ * The mark of `provider` is an image of the official file `file` of `assets/brands/`: inside the
+ * mark `provider-mark-<id>`, which is hidden from assistive technology, an `img` with an empty
+ * alternative whose bytes are those of the file on disk, and the mark shows `size` by `size` pixels.
+ */
+async function expectOfficialMark(
+	page: Page,
+	provider: 'Google' | 'Microsoft',
+	id: string,
+	file: string,
+	size: number,
+): Promise<void> {
+	const mark = signInWith(page, provider).getByTestId(`provider-mark-${id}`)
+	await expect(mark).toHaveCount(1)
+	await expect(mark).toHaveAttribute('aria-hidden', 'true')
+	const image = mark.locator('img')
+	await expect(image).toHaveCount(1)
+	await expect(image).toHaveAttribute('alt', '')
+	await expect
+		.poll(() =>
+			image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0),
+		)
+		.toBe(true)
+	const src = await image.evaluate((element: HTMLImageElement) => element.currentSrc)
+	const response = await page.request.get(src)
+	expect(response.status()).toBe(200)
+	const official = readFileSync(join(process.cwd(), 'assets/brands', file))
+	expect(Buffer.from(await response.body()).equals(official)).toBe(true)
+	const box = await mark.boundingBox()
+	expect(box).not.toBeNull()
+	expect([box?.width, box?.height]).toEqual([size, size])
+}
+
+test.describe("The provider marks are the providers' official files", () => {
+	test("The Google button draws Google's official file", async ({ browser }) => {
+		const { page } = await visitor(browser, uniqueBoard('google official file'))
+		await expectOfficialMark(page, 'Google', 'google', 'google-g.svg', 20)
+		await page.context().close()
+	})
+
+	test("The Microsoft button draws Microsoft's official file", async ({ browser }) => {
+		const { page } = await visitor(browser, uniqueBoard('microsoft official file'))
+		await expectOfficialMark(page, 'Microsoft', 'microsoft', 'microsoft.svg', 21)
 		await page.context().close()
 	})
 })
