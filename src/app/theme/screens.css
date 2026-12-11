@@ -1,0 +1,542 @@
+/*
+ * The screens outside the board (change design-tokens, decision 0132): sign-in and its states,
+ * owner, trash, guest link and name screens, documents page and its dialogs, privacy page, Share
+ * dialog, account menu. Every colour, font, size, spacing, radius, shadow and motion comes from a
+ * `--ttufx-` token of tokens.css (checked by screens.test.ts), so a server theme restyles them.
+ */
+
+/* Buttons and links of the screens follow the motion tokens; reduced motion stops them. */
+.account-screen-provider,
+.account-menu-button,
+.account-menu-sign-out,
+.account-delete-confirm,
+.share-button,
+.privacy-link,
+.share-dialog .help-close,
+.versions-dialog .help-close,
+.account-delete-dialog .help-close {
+	transition-property: background-color, border-color, color;
+	transition-duration: var(--ttufx-motion-duration);
+	transition-timing-function: var(--ttufx-motion-easing);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.account-screen-provider,
+	.account-menu-button,
+	.account-menu-sign-out,
+	.account-delete-confirm,
+	.share-button,
+	.privacy-link,
+	.share-dialog .help-close,
+	.versions-dialog .help-close,
+	.account-delete-dialog .help-close {
+		transition-duration: 0s;
+	}
+}
+
+/*
+ * The chrome of the Share, Versions and Delete account dialogs (design D2): they reuse the Help
+ * dialog's classes, which stay raw in ui.css for the Help dialog; their own class restates the
+ * colours, border, font and radius on tokens (same specificity, later stylesheet).
+ */
+.share-dialog,
+.versions-dialog,
+.account-delete-dialog {
+	border: 1px solid var(--ttufx-color-border);
+	border-radius: var(--ttufx-radius-card);
+	background: var(--ttufx-color-surface);
+	color: var(--ttufx-color-text);
+	font: var(--ttufx-font-size-body) / var(--ttufx-line-height-body) var(--ttufx-font-body);
+	box-shadow: var(--ttufx-shadow-dialog);
+}
+
+.share-dialog::backdrop,
+.versions-dialog::backdrop,
+.account-delete-dialog::backdrop {
+	background: var(--ttufx-color-backdrop);
+}
+
+.share-dialog .help-header,
+.versions-dialog .help-header,
+.account-delete-dialog .help-header {
+	border-bottom: 1px solid var(--ttufx-color-divider);
+}
+
+.share-dialog .help-title,
+.versions-dialog .help-title,
+.account-delete-dialog .help-title {
+	font-family: var(--ttufx-font-heading);
+	font-size: var(--ttufx-font-size-title);
+}
+
+.share-dialog .help-close,
+.versions-dialog .help-close,
+.account-delete-dialog .help-close {
+	border-radius: var(--ttufx-radius-control);
+	color: var(--ttufx-color-text);
+	font-size: var(--ttufx-font-size-screen-heading);
+}
+
+.share-dialog .help-close:hover,
+.versions-dialog .help-close:hover,
+.account-delete-dialog .help-close:hover {
+	background: var(--ttufx-color-hover);
+}
+
+.share-dialog .help-close:focus-visible,
+.versions-dialog .help-close:focus-visible,
+.account-delete-dialog .help-close:focus-visible {
+	outline: var(--ttufx-focus-ring-width) solid var(--ttufx-focus-ring-color);
+}
+
+/* The Share dialog (change guest-links). */
+.share-body {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ttufx-space-6);
+	padding: var(--ttufx-space-6) var(--ttufx-space-7) var(--ttufx-space-7);
+}
+
+.share-group {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ttufx-space-2);
+	margin: 0;
+	padding: 0;
+	border: none;
+}
+
+.share-group legend {
+	margin-bottom: var(--ttufx-space-1);
+	font-weight: var(--ttufx-font-weight-strong);
+}
+
+.share-choice {
+	display: flex;
+	align-items: center;
+	gap: var(--ttufx-space-3);
+}
+
+.share-owners {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ttufx-space-1);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.share-owner {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--ttufx-space-3);
+}
+
+.share-email {
+	flex: 1;
+	min-width: 0;
+}
+
+.share-actions {
+	display: flex;
+	align-items: center;
+	gap: var(--ttufx-space-3);
+}
+
+.share-button {
+	padding: var(--ttufx-button-padding);
+	font: inherit;
+	color: var(--ttufx-button-text);
+	border: 1px solid var(--ttufx-button-border);
+	border-radius: var(--ttufx-button-radius);
+	background: var(--ttufx-button-background);
+	cursor: pointer;
+}
+
+.share-confirm {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ttufx-space-3);
+	padding: var(--ttufx-space-4) var(--ttufx-space-5);
+	background: var(--ttufx-color-notice);
+	border: 1px solid var(--ttufx-color-notice-border);
+	border-radius: var(--ttufx-radius-control);
+}
+
+.share-confirm p {
+	margin: 0;
+}
+
+.share-status {
+	color: var(--ttufx-color-success);
+}
+
+.share-button:disabled {
+	color: var(--ttufx-color-text-disabled);
+	cursor: default;
+}
+
+/* The screens that come before an online board (change owner-auth, design D8): the sign-in, the
+   refusal and the board of another owner, over the whole page. */
+.account-screen {
+	position: fixed;
+	inset: 0;
+	z-index: 100;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: var(--ttufx-color-background-alt);
+	color: var(--ttufx-color-text);
+	font-family: var(--ttufx-font-body);
+}
+
+.account-screen-card {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ttufx-space-7);
+	max-width: 420px;
+	padding: var(--ttufx-space-10) var(--ttufx-space-11);
+	background: var(--ttufx-color-surface);
+	border: 1px solid var(--ttufx-color-border);
+	border-radius: var(--ttufx-radius-card);
+	box-shadow: var(--ttufx-shadow-card);
+}
+
+.account-screen-card h1 {
+	margin: 0;
+	font-family: var(--ttufx-font-heading);
+	font-size: var(--ttufx-font-size-screen-heading);
+}
+
+.account-screen-providers {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ttufx-space-3);
+}
+
+.account-screen-provider {
+	display: block;
+	padding: var(--ttufx-space-4) var(--ttufx-space-6);
+	text-align: center;
+	color: var(--ttufx-button-text);
+	text-decoration: none;
+	background: var(--ttufx-button-background);
+	border: 1px solid var(--ttufx-button-border);
+	border-radius: var(--ttufx-button-radius);
+}
+
+.account-screen-provider:hover,
+.account-screen-provider:focus-visible {
+	background: var(--ttufx-color-accent-soft);
+	border-color: var(--ttufx-color-accent);
+}
+
+.account-screen-field {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ttufx-space-2);
+}
+
+.account-screen-field input {
+	padding: var(--ttufx-field-padding);
+	font: inherit;
+	color: var(--ttufx-field-text);
+	background: var(--ttufx-field-background);
+	border: 1px solid var(--ttufx-field-border);
+	border-radius: var(--ttufx-field-radius);
+}
+
+button.account-screen-provider {
+	font: inherit;
+	cursor: pointer;
+}
+
+button.account-screen-provider:disabled {
+	color: var(--ttufx-color-text-disabled);
+	cursor: default;
+}
+
+.account-screen-message {
+	margin: 0;
+	padding: var(--ttufx-space-3) var(--ttufx-space-5);
+	background: var(--ttufx-color-danger-soft);
+	color: var(--ttufx-color-danger-soft-text);
+	border: 1px solid var(--ttufx-color-danger-soft-border);
+	border-radius: var(--ttufx-radius-control);
+}
+
+/* The account menu of a signed-in owner (change owner-auth, design D8). In the top bar it opens
+   from the own avatar (change online-top-bar, design D4); the pill below is the account button of
+   the screen of another owner's board. */
+.account-menu {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--ttufx-space-2);
+}
+
+.account-menu-button {
+	height: 32px;
+	max-width: 220px;
+	padding: 0 var(--ttufx-space-5);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font: inherit;
+	font-family: var(--ttufx-font-body);
+	color: var(--ttufx-button-text);
+	background: var(--ttufx-button-background);
+	border: 1px solid var(--ttufx-button-border);
+	border-radius: var(--ttufx-radius-pill);
+	cursor: pointer;
+}
+
+.account-menu-button:focus-visible {
+	outline: var(--ttufx-focus-ring-width) solid var(--ttufx-focus-ring-color);
+	outline-offset: 1px;
+}
+
+.account-menu-panel {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ttufx-space-3);
+	padding: var(--ttufx-space-4);
+	color: var(--ttufx-color-text);
+	font-family: var(--ttufx-font-body);
+	background: var(--ttufx-color-surface);
+	border: 1px solid var(--ttufx-color-border);
+	border-radius: var(--ttufx-radius-control);
+	box-shadow: var(--ttufx-shadow-menu);
+}
+
+/* The own avatar as the trigger of the account menu (change online-top-bar, design D4): a round
+   button that fills the avatar, its panel floating under it, outside the bar. */
+.account-avatar {
+	width: 100%;
+	height: 100%;
+}
+
+.account-avatar-button {
+	width: 100%;
+	height: 100%;
+	padding: 0;
+	border: none;
+	border-radius: var(--ttufx-radius-round);
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.account-avatar-button:focus-visible {
+	outline: var(--ttufx-focus-ring-width) solid var(--ttufx-focus-ring-color);
+	outline-offset: 3px;
+}
+
+.account-menu-panel-floating {
+	position: fixed;
+	z-index: 40;
+	max-width: calc(100vw - 16px);
+	box-sizing: border-box;
+	align-items: flex-start;
+}
+
+.account-menu-panel[hidden] {
+	display: none;
+}
+
+.account-menu-field {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ttufx-space-1);
+	font-size: var(--ttufx-font-size-small);
+}
+
+.account-menu-sign-out {
+	padding: var(--ttufx-space-2) var(--ttufx-space-4);
+	font: inherit;
+	color: var(--ttufx-button-text);
+	background: var(--ttufx-button-background);
+	border: 1px solid var(--ttufx-button-border);
+	border-radius: var(--ttufx-button-radius);
+	cursor: pointer;
+}
+
+/* The documents page of the online server (change documents-page): the backup banner stays at
+   the top while the list scrolls. */
+.documents-page {
+	height: 100vh;
+	overflow-y: auto;
+	background: var(--ttufx-color-background);
+	color: var(--ttufx-color-text);
+	font: var(--ttufx-font-size-body) / var(--ttufx-line-height-body) var(--ttufx-font-body);
+}
+
+/* The link "Privacy" of the online screens (change account-deletion-privacy, design D9). */
+.privacy-link {
+	font-size: var(--ttufx-font-size-small);
+	color: var(--ttufx-color-link);
+}
+
+/* The banner and the link "Privacy" (change account-deletion-privacy) stay at the top. */
+.documents-top {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	display: flex;
+	align-items: center;
+	gap: var(--ttufx-space-5);
+	padding-right: var(--ttufx-space-7);
+	background: var(--ttufx-color-notice);
+	color: var(--ttufx-color-notice-text);
+	border-bottom: 1px solid var(--ttufx-color-notice-border);
+}
+
+.documents-banner {
+	flex: 1;
+	margin: 0;
+	padding: var(--ttufx-space-4) var(--ttufx-space-7);
+}
+
+.documents-top .privacy-link {
+	color: inherit;
+}
+
+.documents-list,
+.documents-toolbar {
+	max-width: 880px;
+	margin: 0 auto;
+	padding: 0 var(--ttufx-space-7);
+}
+
+.documents-section h2 {
+	font-family: var(--ttufx-font-heading);
+	font-size: var(--ttufx-font-size-title);
+	margin: var(--ttufx-space-8) 0 var(--ttufx-space-3);
+}
+
+.documents-section ul {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.documents-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--ttufx-space-3);
+	padding: var(--ttufx-space-2) 0;
+	border-bottom: 1px solid var(--ttufx-color-divider);
+}
+
+.documents-row > a,
+.documents-title {
+	flex: 1 1 200px;
+	font-weight: var(--ttufx-font-weight-strong);
+	color: inherit;
+}
+
+.documents-date {
+	color: var(--ttufx-color-text-muted);
+}
+
+.documents-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--ttufx-space-3);
+	padding-top: var(--ttufx-space-7);
+}
+
+.account-menu-documents {
+	display: block;
+	padding: var(--ttufx-space-1) 0;
+	color: inherit;
+}
+
+/* The Versions dialog of the documents page (change document-versions). */
+.versions-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.versions-row {
+	display: flex;
+	gap: var(--ttufx-space-5);
+	align-items: center;
+	padding: var(--ttufx-space-2) 0;
+}
+
+.versions-date {
+	flex: 1;
+}
+
+.versions-kind {
+	font-size: 0.85em;
+	opacity: 0.75;
+}
+
+/* The privacy page of the online server (change account-deletion-privacy, design D9). */
+.privacy-page {
+	height: 100vh;
+	overflow-y: auto;
+	background: var(--ttufx-color-background);
+	color: var(--ttufx-color-text);
+	font: var(--ttufx-font-size-reading) / var(--ttufx-line-height-reading) var(--ttufx-font-body);
+}
+
+.privacy-content {
+	max-width: 720px;
+	margin: 0 auto;
+	padding: var(--ttufx-space-9) var(--ttufx-space-7) var(--ttufx-space-12);
+}
+
+.privacy-content h1 {
+	font-family: var(--ttufx-font-heading);
+	font-size: var(--ttufx-font-size-page-heading);
+	margin: 0 0 var(--ttufx-space-3);
+}
+
+.privacy-section h2 {
+	font-family: var(--ttufx-font-heading);
+	font-size: var(--ttufx-font-size-section);
+	margin: var(--ttufx-space-9) 0 var(--ttufx-space-2);
+}
+
+.privacy-section p {
+	margin: 0 0 var(--ttufx-space-3);
+}
+
+/* The Account section of the documents page and the confirmation of Delete my account (change
+   account-deletion-privacy, design D8). */
+.documents-account {
+	max-width: 880px;
+	margin: 0 auto;
+	padding: 0 var(--ttufx-space-7) var(--ttufx-space-11);
+}
+
+.account-delete-body {
+	padding: var(--ttufx-space-8) var(--ttufx-space-9);
+}
+
+.account-delete-body h2 {
+	margin: 0 0 var(--ttufx-space-5);
+	font-family: var(--ttufx-font-heading);
+	font-size: var(--ttufx-font-size-dialog-heading);
+}
+
+.account-delete-buttons {
+	display: flex;
+	justify-content: flex-end;
+	gap: var(--ttufx-space-3);
+	margin-top: var(--ttufx-space-7);
+}
+
+.account-delete-confirm {
+	color: var(--ttufx-color-danger-text);
+	background: var(--ttufx-color-danger);
+	border: 1px solid var(--ttufx-color-danger);
+	border-radius: var(--ttufx-button-radius);
+	padding: var(--ttufx-button-padding);
+}
