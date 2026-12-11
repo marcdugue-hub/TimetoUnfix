@@ -321,6 +321,12 @@ test.describe('The provider buttons render in a bundled font', () => {
 		await expectBundledFont(page, fonts, 'Google', 'roboto', 'Roboto', '500', '500 14px Roboto')
 		await page.context().close()
 	})
+
+	test('The Microsoft button renders in the bundled Selawik', async ({ browser }) => {
+		const { page, fonts } = await fontVisitor(browser, uniqueBoard('bundled selawik'))
+		await expectBundledFont(page, fonts, 'Microsoft', 'selaw', 'Selawik', '600', '600 15px Selawik')
+		await page.context().close()
+	})
 })
 
 const EVE = 'eve@example.test'
