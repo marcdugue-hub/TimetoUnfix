@@ -1,0 +1,56 @@
+# review-screenshots Specification
+
+## Purpose
+
+Lets a change that touches the interface come with screenshots of the screens it changed, made by one command, so that someone looks at them before the pull request is merged.
+
+## Requirements
+
+### Requirement: The screenshot command captures the declared screens
+
+`npm run screenshots` SHALL capture every declared screen at 1280 by 800 pixels into `screenshots/<change>/`: `<screen>.png` in the default look and, for an online screen, also `<screen>--themed.png` with the example theme of `deploy/theme/`. `<change>` SHALL be `TTUFX_SCREENS_CHANGE` when set, else the current branch without its `change/` prefix. Screen names given as arguments SHALL restrict the run to those screens.
+
+#### Scenario: One picture per declared screen and look
+- **GIVEN** the branch `change/provider-assets-and-screenshots` and a built page
+- **WHEN** `npm run screenshots` runs with no argument
+- **THEN** it exits with the status 0, and `screenshots/provider-assets-and-screenshots/` holds exactly one PNG per declared screen and look, each 1280 by 800 pixels
+
+#### Scenario: The names given restrict the run
+- **GIVEN** the same branch and a built page
+- **WHEN** `npm run screenshots -- sign-in` runs
+- **THEN** it writes `sign-in.png` and `sign-in--themed.png` only, and exits with the status 0
+
+#### Scenario: The change folder can be named
+- **GIVEN** `TTUFX_SCREENS_CHANGE=review-test`
+- **WHEN** `npm run screenshots -- sign-in` runs
+- **THEN** the pictures are written into `screenshots/review-test/`
+
+#### Scenario: An unknown screen name is refused
+- **WHEN** `npm run screenshots -- no-such-screen` runs
+- **THEN** it captures nothing, names the unknown screen and the declared ones, and exits with a status other than 0
+
+#### Scenario: A missing or wrong picture fails the command
+- **GIVEN** a run after which a declared picture is missing or is not 1280 by 800 pixels
+- **WHEN** the command checks the folder of the change
+- **THEN** it names each missing or wrong file and exits with a status other than 0
+
+### Requirement: The themed online screens are declared
+
+The declared screens SHALL include, all online: `sign-in` (the sign-in screen with both provider buttons), `owner-screen` (a signed-in owner on the board of another owner), `documents` (the documents page of a signed-in owner), `share-dialog` (the Share dialog open on a board), `account-menu` (the account menu open on a board) and `privacy` (the privacy page).
+
+#### Scenario: The six screens of the themed online pages are declared
+- **GIVEN** the branch `change/provider-assets-and-screenshots` and a built page
+- **WHEN** `npm run screenshots` runs with no argument
+- **THEN** the folder of the change holds `sign-in.png`, `owner-screen.png`, `documents.png`, `share-dialog.png`, `account-menu.png` and `privacy.png`, and the same six names ending in `--themed.png`
+
+### Requirement: The screenshots stay out of git and out of CI
+
+The folder `screenshots/` SHALL be ignored by git, and the screen captures SHALL NOT run in `npm run test:e2e`, in `npm run test:unit` or in any workflow of CI.
+
+#### Scenario: The pictures are not proposed to git
+- **WHEN** a run has written pictures into `screenshots/`
+- **THEN** `git status --porcelain` lists no path under `screenshots/`
+
+#### Scenario: The e2e suite does not run the captures
+- **WHEN** the default Playwright configuration lists its tests
+- **THEN** no file of `e2e/screens/` is among them, and no workflow of `.github/workflows/` runs `npm run screenshots`

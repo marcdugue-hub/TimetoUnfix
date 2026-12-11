@@ -273,7 +273,7 @@ language, and the dialog of each window follows the language of that window.
 #### Scenario: The words around the credits follow the language
 
 - **WHEN** the Help dialog is open on the Licenses and credits tab in French and then in English
-- **THEN** the labels of the source, of the license and of the version are in French, then in English, and the eight credits are written the same way in both languages
+- **THEN** the labels of the source, of the license and of the version are in French, then in English, and the ten credits are written the same way in both languages
 
 #### Scenario: The page rows of the Help dialog follow the language
 
