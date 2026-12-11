@@ -16,4 +16,5 @@ Rules of the history, which the coordinator checks with a script and by re-runni
 - Never edit a test to make it pass. A wrong test is fixed in its own `test` commit that says why.
 - Give every `Red:` command exactly as it can be pasted and run from the repository root (one test file or one `-g` filter, one `cargo test` filter), so that it can be replayed alone.
 - Rust tests and Vitest tests first for logic with no browser; Playwright tests for every user-visible scenario, named `<Requirement> › <Scenario>`.
-- Your final report ends with a table: commit hash, Red command, how it failed, Green commit hash.
+- Your final report ends with a table: commit hash, Red command, how it failed, Green commit hash. Copy every hash from `git log --oneline`, never from memory.
+- A change that touches the interface: your final report lists the screens you touched (the review captures them for its visual check). Never draw a third-party mark or logo from memory: take it from its owner's official asset pack, or report it as missing.
