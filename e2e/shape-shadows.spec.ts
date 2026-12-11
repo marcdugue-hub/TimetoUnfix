@@ -615,15 +615,66 @@ test.describe('The shadows rest while the camera moves', () => {
 	})
 
 	test('A single camera step keeps the shadows', async ({ page }) => {
+		// The page keeps the time of the last camera step it drew, the time of the click and a sample
+		// of the filter at every frame (change `flaky-tests-batch7`, design D2): a slow test runner
+		// can neither make the click the second step of a motion nor thin out the samples.
+		await page.evaluate(() => {
+			const board = document.querySelector('[data-testid="board"]') as Element
+			const timeline = {
+				camera: performance.now(),
+				click: Number.POSITIVE_INFINITY,
+				samples: [] as { t: number; filters: string[] }[],
+			}
+			;(window as unknown as { timeline: typeof timeline }).timeline = timeline
+			new MutationObserver((records) => {
+				for (const r of records)
+					if ((r.target as Element).getAttribute('transform')?.startsWith('scale('))
+						timeline.camera = performance.now()
+			}).observe(board, { attributes: true, subtree: true, attributeFilter: ['transform'] })
+			board.ownerDocument.addEventListener(
+				'click',
+				() => {
+					timeline.click = performance.now()
+				},
+				true,
+			)
+			const sample = () => {
+				const body = document.querySelector('[data-testid="shape-P"] [data-part="surface"]')
+				timeline.samples.push({
+					t: performance.now(),
+					filters: [body ? getComputedStyle(body).filter : 'missing'],
+				})
+				requestAnimationFrame(sample)
+			}
+			requestAnimationFrame(sample)
+		})
 		await seed(page, { shapes: [postIt('P', 400, 200)] })
-		await page.waitForTimeout(300)
+		// The camera has rested longer than the rest delay (150 ms): the click is a single step.
+		await expect
+			.poll(() =>
+				page.evaluate(() => {
+					const { camera } = (window as unknown as { timeline: { camera: number } }).timeline
+					return performance.now() - camera
+				}),
+			)
+			.toBeGreaterThan(200)
 		await page.getByTestId('zoom-in').click()
-		const samples: string[][] = []
-		const start = Date.now()
-		while (Date.now() - start <= 300) {
-			samples.push(await computedFilters(page, ['P']))
-			await page.waitForTimeout(30)
-		}
+		await expect
+			.poll(() =>
+				page.evaluate(() => {
+					const { click } = (window as unknown as { timeline: { click: number } }).timeline
+					return performance.now() - click
+				}),
+			)
+			.toBeGreaterThan(300)
+		const samples = await page.evaluate(() => {
+			const { click, samples } = (
+				window as unknown as {
+					timeline: { click: number; samples: { t: number; filters: string[] }[] }
+				}
+			).timeline
+			return samples.filter((s) => s.t >= click && s.t <= click + 300).map((s) => s.filters)
+		})
 		expect(samples.length).toBeGreaterThan(5)
 		for (const sample of samples) expect(sample).toEqual([COMPUTED])
 	})
