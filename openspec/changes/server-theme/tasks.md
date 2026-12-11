@@ -37,8 +37,8 @@ Sections 1 to 4 are the server part: they can be applied, verified (4.4) and mer
 
 ## 5. Reading the theme on the page
 
-- [ ] 5.1 Write the failing Vitest tests of `readTheme` in `src/app/collab/theme.test.ts` (an answer with stylesheet and logo kept; a logo `src` outside `/theme/`, a `link` that is not `https`, a non-OK status, an HTML body, a network error each give `{ stylesheet: null, logo: null }` or drop the bad part, design D7), with a `Stub:` line for a `theme.ts` whose `readTheme` returns the empty theme; run `npx vitest run src/app/collab/theme.test.ts`, expected failure: the kept stylesheet and logo are null. Commit with its `Red:` line.
-- [ ] 5.2 Implement it: `readTheme` of design D7. Commit with its `Green:` line.
+- [x] 5.1 Write the failing Vitest tests of `readTheme` in `src/app/collab/theme.test.ts` (an answer with stylesheet and logo kept; a logo `src` outside `/theme/`, a `link` that is not `https`, a non-OK status, an HTML body, a network error each give `{ stylesheet: null, logo: null }` or drop the bad part, design D7), with a `Stub:` line for a `theme.ts` whose `readTheme` returns the empty theme; run `npx vitest run src/app/collab/theme.test.ts`, expected failure: the kept stylesheet and logo are null. Commit with its `Red:` line.
+- [x] 5.2 Implement it: `readTheme` of design D7. Commit with its `Green:` line.
 - [ ] 5.3 Write the layering guards `names /theme in src/app/collab/theme.ts only` and `src/app/theme/ takes only types from src/app/collab/` in `src/layering.test.ts`; they pass once written (nothing else names `/theme`): show each failing for the right reason with a scratch edit (a line naming `'/theme'` in `src/app/main.tsx`, a value import from `../collab/theme` in a file of `src/app/theme/`), revert it, run `npx vitest run src/layering.test.ts` green, and commit the tests alone with a `Red:` line naming the scratch edits (a guard, no `Green:` commit).
 
 ## 6. The stylesheet of the theme on the page
