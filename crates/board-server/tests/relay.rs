@@ -727,14 +727,24 @@ async fn serves_the_root_gives_the_page() {
 
 /// A server whose web page folder holds an `index.html`, and the raw answer to `GET path`.
 async fn get_with_web(path: &str) -> String {
+    get_with_web_files(path, &[]).await
+}
+
+/// The `index.html` of the web page folder of `get_with_web_files`.
+const WEB_PAGE: &str = "<!doctype html><title>TimeToUnfix</title>";
+
+/// A server whose web page folder holds an `index.html` and `files` (relative path, content),
+/// and the raw answer to `GET path`.
+async fn get_with_web_files(path: &str, files: &[(&str, &str)]) -> String {
     let base = config();
     let web = std::path::PathBuf::from(format!("{}-web", base.data_dir));
     std::fs::create_dir_all(&web).expect("a web folder");
-    std::fs::write(
-        web.join("index.html"),
-        "<!doctype html><title>TimeToUnfix</title>",
-    )
-    .expect("the page is written");
+    std::fs::write(web.join("index.html"), WEB_PAGE).expect("the page is written");
+    for (name, content) in files {
+        let file = web.join(name);
+        std::fs::create_dir_all(file.parent().expect("a folder")).expect("the folder is made");
+        std::fs::write(file, content).expect("the file is written");
+    }
     let addr = start(Config {
         web_root: Some(web.display().to_string()),
         ..base
@@ -752,6 +762,30 @@ async fn get_with_web(path: &str) -> String {
         .expect("an answer in time")
         .expect("an answer");
     answer
+}
+
+/// The server serves the web page › A missing file of the assets folder is not found
+#[tokio::test]
+async fn serves_a_missing_file_of_the_assets_folder_is_not_found() {
+    let answer =
+        get_with_web_files("/assets/app-old.js", &[("assets/app-1234.js", "app();")]).await;
+    assert!(answer.starts_with("HTTP/1.1 404"), "{answer}");
+    assert!(!answer.contains(WEB_PAGE), "{answer}");
+    assert_eq!(header_of(&answer, "cache-control"), None, "{answer}");
+}
+
+/// The value of the header `name` of a raw answer, if any.
+fn header_of(answer: &str, name: &str) -> Option<String> {
+    answer
+        .split("\r\n\r\n")
+        .next()
+        .unwrap_or_default()
+        .lines()
+        .find_map(|line| {
+            let (key, value) = line.split_once(':')?;
+            key.eq_ignore_ascii_case(name)
+                .then(|| value.trim().to_owned())
+        })
 }
 
 /// The value of the `Content-Security-Policy` header of a raw answer, if any.
