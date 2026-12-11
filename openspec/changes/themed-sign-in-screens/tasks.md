@@ -6,7 +6,7 @@ Ports for Playwright in this worktree: `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 T
 - [x] 1.2 Implement it: a `logo` prop on `OwnerScreen` and `TrashScreen` rendering `<ServerLogo>` before the `h1` (design D1), passed by `BoardPage.tsx`. Commit with its `Green:` line.
 - [x] 1.3 Write the failing test `The online screens show the logo of the theme › The logo shows on the guest link and name screens` (helpers of `e2e/helpers/links.ts`: `ownerOn`, `makeLink`, `linkAddress`, `openLink`, `joinAs`; an unknown token for the link screen); run the same command with `-g "guest link and name screens"`, expected failure: `name-screen` holds 0 `img.server-logo`. Commit with its `Red:` line.
 - [x] 1.4 Implement it: the same `logo` prop on `LinkScreen` and `NameScreen` (inside the form card, before its `h1`), passed by `BoardPage.tsx`. Commit with its `Green:` line.
-- [ ] 1.5 Refactor if needed (a shared card header for the five screens); run `npx playwright test e2e/server-theme.spec.ts e2e/owner-auth.spec.ts e2e/guest-links.spec.ts e2e/co-owners.spec.ts e2e/documents-page.spec.ts --project=chromium` with the ports above: all green, tests unchanged.
+- [x] 1.5 Refactor if needed (a shared card header for the five screens); run `npx playwright test e2e/server-theme.spec.ts e2e/owner-auth.spec.ts e2e/guest-links.spec.ts e2e/co-owners.spec.ts e2e/documents-page.spec.ts --project=chromium` with the ports above: all green, tests unchanged.
 
 ## 2. Provider buttons after the providers' guidelines
 
@@ -21,5 +21,5 @@ Ports for Playwright in this worktree: `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 T
 ## 3. Checks and documentation
 
 - [ ] 3.1 Run `npm run test:unit`, `npm run lint`, `npm run typecheck` and `npx playwright test e2e/server-theme.spec.ts e2e/owner-auth.spec.ts e2e/guest-links.spec.ts e2e/co-owners.spec.ts e2e/documents-page.spec.ts e2e/account-deletion.spec.ts e2e/i18n.spec.ts --project=chromium` with the ports above: all green, no existing test changed.
-- [ ] 3.2 Write decision 0137 `docs/decisions/0137-themed-sign-in-screens.md` (logo on the five screens, provider buttons fixed to the guidelines in `providers.css` outside the token contract, inline decorative marks with recorded terms, fonts named not bundled) and its row in `docs/decisions/README.md`, status Proposed. Commit as `docs:`.
+- [x] 3.2 Write decision 0137 `docs/decisions/0137-themed-sign-in-screens.md` (logo on the five screens, provider buttons fixed to the guidelines in `providers.css` outside the token contract, inline decorative marks with recorded terms, fonts named not bundled) and its row in `docs/decisions/README.md`, status Proposed. Commit as `docs:`.
 - [ ] 3.3 Look at the sign-in screen with the neutral default and with `deploy/theme` (`npm run dev:online`, a `theme_dir` pointing at `deploy/theme` in a scratch copy of the configuration): card centred, logo above the title, white provider buttons; attach the two screenshots to the pull request, not to the repository.

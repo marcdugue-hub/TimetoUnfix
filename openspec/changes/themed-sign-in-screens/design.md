@@ -52,6 +52,16 @@ Playwright only (the behaviour is visual and needs a server): `e2e/server-theme.
 
 None: a page change shipped with the next release; servers without a theme look as before except the provider buttons.
 
+## Choices made during the apply step
+
+- 1.5: no shared card header for the five screens (each gained one line); the listed e2e set ran green, 94 tests.
+- The unknown guest link of the name/link scenario first shows the name screen: the server refuses the token only when the visitor joins, so the test joins as `Bob` before looking for the link screen (fixed in its own test commit).
+- The owner/trash scenario reuses one themed server with two owners (`themed` takes an optional owner list); the trashed board is created and deleted through the server routes of the documents page (`callServer`), then opened by its address.
+- The theme scenario lives in `e2e/server-theme.spec.ts` (it needs `themed`), under the describe of the `owner-auth` requirement; it is a guard (the brand values read no token), shown failing with a scratch `var(--ttufx-button-background)`.
+- The focus scenario presses Tab until the Google link has the focus (the board's toolbar behind the screen holds tabbable controls before it), as the scenario's "presses Tab until" says.
+- The marks were written from the standard paths and colours, not downloaded during the step (no network use by the agent); `assets/brands/README.md` names the official pages. Doubt for the owner: check them against the providers' asset packs.
+- Google hover: `#F2F2F2` (the 8% `#1F1F1F` state layer over white, flattened).
+
 ## Open Questions
 
 None blocking. Doubts for the owner: bundling Roboto (D2), dark variants of the buttons under a dark theme.
