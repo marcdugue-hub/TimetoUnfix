@@ -2,6 +2,7 @@ import type { Key } from '../../i18n'
 import type { ServerLogo as Logo } from '../collab/theme'
 import { ServerLogo } from '../theme/ServerLogo'
 import { PrivacyLink } from './PrivacyLink'
+import { ProviderMark } from './ProviderMark'
 
 /** The names of the providers, never translated (spec `i18n`). */
 const PROVIDER_NAMES: Record<string, string> = { google: 'Google', microsoft: 'Microsoft' }
@@ -40,7 +41,12 @@ export function SignInScreen({
 					{providers
 						.filter((p) => p in PROVIDER_NAMES)
 						.map((provider) => (
-							<a key={provider} className="account-screen-provider" href={startOf(provider)}>
+							<a
+								key={provider}
+								className={`account-screen-provider sign-in-provider sign-in-provider-${provider}`}
+								href={startOf(provider)}
+							>
+								<ProviderMark provider={provider} />
 								{t('auth.signInWith').replace('{provider}', PROVIDER_NAMES[provider] ?? provider)}
 							</a>
 						))}
