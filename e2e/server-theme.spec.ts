@@ -328,3 +328,34 @@ test.describe('The online screens show the logo of the theme', () => {
 		await owner.page.context().close()
 	})
 })
+
+test.describe("The provider buttons follow the provider's guidelines", () => {
+	test('A theme leaves the provider buttons as their guidelines ask', async ({ page }) => {
+		const server = await themed({
+			'theme.css': [
+				':root {',
+				'	--ttufx-color-surface: #102030;',
+				'	--ttufx-color-text: #ffffff;',
+				'	--ttufx-button-background: #ff0000;',
+				'	--ttufx-button-text: #00ff00;',
+				'}',
+			].join('\n'),
+		})
+		const card = await onSignIn(page, server)
+		await expect.poll(() => computed(card, 'background-color')).toBe('rgb(16, 32, 48)')
+		await expect
+			.poll(() => computed(card.getByRole('heading', { level: 1 }), 'color'))
+			.toBe('rgb(255, 255, 255)')
+		const expected = {
+			Google: ['rgb(255, 255, 255)', 'rgb(116, 119, 117)', 'rgb(31, 31, 31)'],
+			Microsoft: ['rgb(255, 255, 255)', 'rgb(140, 140, 140)', 'rgb(94, 94, 94)'],
+		} as const
+		for (const provider of ['Google', 'Microsoft'] as const) {
+			const link = signInWith(page, provider)
+			const seen = await Promise.all(
+				['background-color', 'border-top-color', 'color'].map((name) => computed(link, name)),
+			)
+			expect(seen).toEqual([...expected[provider]])
+		}
+	})
+})
