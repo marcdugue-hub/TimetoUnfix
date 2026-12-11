@@ -589,3 +589,21 @@ From batch 3 (Claude subagents, 2026-10-28 and 2026-10-29):
   size" ones): they have no test of the same title on `main` either; it is not the change's fault.
 - **`npm run test:e2e --shard` reruns everything because fluidity depends on chromium**: shard with `--project=chromium`,
   then fluidity with `--no-deps`.
+
+- **Batch 2026-12-10** (epic #316, milestone "Batch 2026-12-10", env `~/.cache/ttufx-batch/b20261210.env`, report
+  `_Marc/20261210_batch7_report.md`; run order #306, #305, #312, #307, #308, #309, #310, #314, #315; #311, the lesensdelia
+  theme, lives in the private repo `theme-sensdelia-timetounfix` and is done by a subagent once #307 is merged, then put in
+  production: new image tag `server-v1.1.0`, compose bump and `theme_dir` in web-lesensdelia). GitHub Actions are enabled
+  again (since #302): the gate is GitHub CI (`wait-ci.sh`), plus local `test:desktop` for touchy changes.
+  - **Run of 2026-12-10 21:10 to 2026-12-11 06:20** (owner): merged `online-pan-fluidity` #306 (PR #317, decision 0130;
+    WebKit pan 14.7 -> 56 fps), `online-top-bar` #305 (PR #318, 0131; the review found Escape not closing the account menu
+    from its entries, fixed test-first), `design-tokens` #312 (PR #319, 0132; apply attempt 1 rejected: test commits held
+    real non-test content; attempt 2 put only empty stubs with `Stub:` lines in the Red commits), `assets-not-found` #314
+    (PR #320, 0133), `e2e-server-cleanup` #315 (PR #321, 0134). `server-theme` #307 PROPOSED (242e2086 on
+    `change/server-theme`, local to the worktree, decision 0135); next: its apply (server sections 1-4, stop point 4.4,
+    then page 5-8; security-sensitive file serving: security read in the review), then #308, #309, #310. Next free
+    decision number: 0136. Pattern used: propose, apply, then ONE agent for review + archive + gate + merge that stops
+    without merging at the first doubt. Known flakes: `e2e/shape-shadows.spec.ts` "A single camera step keeps the
+    shadows" (new with #317), `crates/board-server/tests/relay.rs` data dir collision ("duplicate column name", already on
+    main), desktop `recent-files` "A recent file that no longer exists". Script issues: `finish.sh` line 12 `git pull`
+    misfires from the worktree (harmless); `review-gate.sh` counts `e2e/helpers/` as test files.
