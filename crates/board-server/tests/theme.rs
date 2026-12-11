@@ -252,3 +252,47 @@ async fn the_server_serves_the_files_of_its_theme_a_theme_over_the_theme_cap_is_
         "{refused:?}"
     );
 }
+
+/// The server serves the files of its theme › No theme serves nothing
+#[tokio::test]
+async fn the_server_serves_the_files_of_its_theme_no_theme_serves_nothing() {
+    let folders = Folders::new();
+    folders.put("theme.css", "the style");
+    let addr = common::start(Config {
+        theme_dir: None,
+        ..folders.config()
+    })
+    .await;
+    assert_empty_not_found(&get(addr, "/theme/theme.css").await, "/theme/theme.css");
+}
+
+/// The server serves the files of its theme › A changed theme file is served at the next request
+#[tokio::test]
+async fn the_server_serves_the_files_of_its_theme_a_changed_theme_file_is_served_at_the_next_request()
+ {
+    let folders = Folders::new();
+    folders.put("theme.css", "the first style");
+    let addr = folders.start().await;
+    assert_eq!(text(&get(addr, "/theme/theme.css").await), "the first style");
+    folders.put("theme.css", "the second style, longer");
+    assert_eq!(
+        text(&get(addr, "/theme/theme.css").await),
+        "the second style, longer"
+    );
+}
+
+/// The theme comes from the configuration › A missing theme directory leaves the neutral default
+#[tokio::test]
+async fn the_theme_comes_from_the_configuration_a_missing_theme_directory_leaves_the_neutral_default()
+ {
+    let folders = Folders::new();
+    std::fs::remove_dir(folders.theme()).expect("the theme directory is removed");
+    let server = common::process::Process::start(&folders.toml(""));
+    assert_empty_not_found(
+        &get(server.addr, "/theme/theme.css").await,
+        "/theme/theme.css",
+    );
+    let missing = server.wait_events("theme-missing").await;
+    assert_eq!(missing.len(), 1, "{:?}", server.lines());
+    assert_eq!(missing[0]["level"], "warn");
+}
