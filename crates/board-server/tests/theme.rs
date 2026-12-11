@@ -133,3 +133,76 @@ async fn the_server_serves_the_files_of_its_theme_a_theme_svg_carries_a_restrict
     assert!(policy.contains("sandbox"), "{policy}");
     assert!(!policy.contains("script-src"), "{policy}");
 }
+
+/// Asserts that `answer` (to `path`) is a 404 with an empty body.
+fn assert_empty_not_found(answer: &Answer, path: &str) {
+    assert_eq!(answer.status, 404, "{path}: {}", text(answer));
+    assert!(answer.body.is_empty(), "{path}: {}", text(answer));
+}
+
+/// The server serves the files of its theme › A disallowed extension is not found
+#[tokio::test]
+async fn the_server_serves_the_files_of_its_theme_a_disallowed_extension_is_not_found() {
+    let folders = Folders::new();
+    let names = ["page.html", "run.js", "notes.txt", "font.ttf", "noextension"];
+    for name in names {
+        folders.put(name, format!("content of {name}"));
+    }
+    let addr = folders.start().await;
+    for name in names {
+        let path = format!("/theme/{name}");
+        assert_empty_not_found(&get(addr, &path).await, &path);
+    }
+}
+
+/// The server serves the files of its theme › A path traversal is not found
+#[tokio::test]
+async fn the_server_serves_the_files_of_its_theme_a_path_traversal_is_not_found() {
+    let folders = Folders::new();
+    folders.put("sub/theme.css", "a style");
+    folders.put("theme.css", "the style");
+    let addr = folders.start().await;
+    // The server is running: its database is in the data directory, beside the theme directory.
+    assert!(
+        folders.root.join("data/board-server.sqlite").exists(),
+        "the database is in the data directory"
+    );
+    for path in [
+        "/theme/../data/board-server.sqlite",
+        "/theme/..%2Fdata%2Fboard-server.sqlite",
+        "/theme/%2e%2e/index.html",
+        "/theme/..%5Cconfig.css",
+        "/theme/sub/theme.css",
+        "/theme/sub%2Ftheme.css",
+    ] {
+        let answer = get(addr, path).await;
+        assert_empty_not_found(&answer, path);
+        assert!(!text(&answer).contains(WEB_PAGE), "{path}");
+    }
+}
+
+/// The server serves the files of its theme › A hidden file and a symbolic link are not found
+#[tokio::test]
+async fn the_server_serves_the_files_of_its_theme_a_hidden_file_and_a_symbolic_link_are_not_found()
+{
+    let folders = Folders::new();
+    folders.put(".secret.css", "a secret");
+    let outside = folders.root.join("outside.css");
+    std::fs::write(&outside, "outside the theme").expect("a file outside the theme");
+    std::os::unix::fs::symlink(&outside, folders.theme().join("link.css"))
+        .expect("a symbolic link");
+    let addr = folders.start().await;
+    for path in ["/theme/.secret.css", "/theme/link.css"] {
+        assert_empty_not_found(&get(addr, path).await, path);
+    }
+}
+
+/// The server serves the files of its theme › The theme directory is not listed
+#[tokio::test]
+async fn the_server_serves_the_files_of_its_theme_the_theme_directory_is_not_listed() {
+    let folders = Folders::new();
+    folders.put("theme.css", "the style");
+    let addr = folders.start().await;
+    let answer = get(addr, "/theme/").await;
+    assert_empty_not_found(&answer, "/theme/");
+}
