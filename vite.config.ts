@@ -7,7 +7,8 @@ const { version } = JSON.parse(readFileSync(new URL('./package.json', import.met
 /**
  * The faces of the avatars and the four text fonts are bundled in the page, so the build ships the
  * license notices that travel with them (Fluent Emoji, MIT: avatar-smileys, design D8; Inter,
- * Lora, Caveat and JetBrains Mono, SIL OFL 1.1: spec `text-style`, design D10). The official
+ * Lora, Caveat and JetBrains Mono, SIL OFL 1.1: spec `text-style`, design D10; Roboto and Selawik,
+ * the fonts of the sign-in buttons, SIL OFL 1.1: decision 0140). The official
  * unFIX cards are bundled too, so their notice (origin, copyright, license) is written here
  * (spec `unfix-cards`, decision 0027).
  */
@@ -20,6 +21,19 @@ function thirdPartyNotices(): Plugin {
 		['Caveat', 'https://github.com/googlefonts/caveat', 'LICENSE-caveat.txt'],
 		['JetBrains Mono', 'https://github.com/JetBrains/JetBrainsMono', 'LICENSE-jetbrains-mono.txt'],
 	] as const
+	/** The fonts of the sign-in buttons (decision 0140), each with its licence file unmodified. */
+	const signInFonts = [
+		[
+			'Roboto (font of the Google sign-in button)',
+			'https://github.com/googlefonts/roboto-classic',
+			'./node_modules/@fontsource/roboto/LICENSE',
+		],
+		[
+			'Selawik (font of the Microsoft sign-in button)',
+			'https://github.com/microsoft/Selawik',
+			'./assets/fonts/selawik/LICENSE.txt',
+		],
+	] as const
 	return {
 		name: 'third-party-notices',
 		generateBundle() {
@@ -29,6 +43,9 @@ function thirdPartyNotices(): Plugin {
 			for (const [name, url, file] of fonts) {
 				const license = readFileSync(new URL(`./assets/fonts/${file}`, import.meta.url), 'utf8')
 				blocks.push(`${name} (text font)\n${url}\n\n${license}`)
+			}
+			for (const [name, url, file] of signInFonts) {
+				blocks.push(`${name}\n${url}\n\n${readFileSync(new URL(file, import.meta.url), 'utf8')}`)
 			}
 			blocks.push(
 				[
