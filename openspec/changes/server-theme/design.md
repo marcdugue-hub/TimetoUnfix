@@ -98,3 +98,5 @@ Choices made while applying sections 1 to 4, without a question to the owner:
 ## Open Questions
 
 - A favicon from the theme (`.ico` is already served): left for a follow-up.
+
+Gate of the page part (2026-12-11): lint, lint:rust, typecheck, test:unit (1292), test:core green; full e2e on Chromium 4733 passed, 1 failed: `text-style.spec.ts` › A font that fails to load leaves the board usable, which also fails on 4ea73afb (before the page part) on this Mac only, because Caveat is installed in `~/Library/Fonts` (`document.fonts.check` finds the system face); not caused by this change. test:desktop 358 passed, 7 skipped.
