@@ -486,6 +486,21 @@ button.account-screen-provider:disabled {
 	border: 1px solid var(--ttufx-button-primary-border);
 }
 
+/* A destructive action (design D2): Delete, Delete forever, Delete my account. */
+.documents-button-danger {
+	background: var(--ttufx-button-background);
+	color: var(--ttufx-color-danger);
+	border: 1px solid var(--ttufx-color-danger);
+	border-radius: var(--ttufx-button-radius);
+	padding: var(--ttufx-button-padding);
+	font: inherit;
+	cursor: pointer;
+}
+
+.documents-button-danger:hover {
+	background: var(--ttufx-color-danger-soft);
+}
+
 /* A destructive action, the last of a row, set apart from the others (design D3). */
 .documents-actions > .documents-button-danger {
 	margin-left: var(--ttufx-space-7);

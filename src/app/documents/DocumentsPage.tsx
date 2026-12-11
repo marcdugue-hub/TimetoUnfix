@@ -432,6 +432,7 @@ export function DocumentsPage({
 				<h2>{t('account.section')}</h2>
 				<button
 					type="button"
+					className="documents-button-danger"
 					onClick={() => {
 						setDeleteFailed(false)
 						setDeleting(true)

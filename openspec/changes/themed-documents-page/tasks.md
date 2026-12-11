@@ -14,8 +14,8 @@ Ports for Playwright in this worktree: `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 T
 
 ## 3. Destructive actions
 
-- [ ] 3.1 Write the failing test `The documents page sets its primary and destructive actions apart › The destructive actions wear the danger colour` (a board "Plan", a board "Old" in the trash, then Delete my account opens the dialog; Cancel closes it at the end); run `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 TTUFX_SERVED_PORT=7183 npx playwright test e2e/themed-documents-page.spec.ts --project=chromium -g "danger colour"`, expected failure: the text colour of Delete is `rgb(26, 26, 26)`, not `rgb(179, 38, 30)`. Commit with its `Red:` line.
-- [ ] 3.2 Implement it: the colours of `documents-button-danger` (design D2), the class on Delete my account of the Account section. Commit with its `Green:` line.
+- [x] 3.1 Write the failing test `The documents page sets its primary and destructive actions apart › The destructive actions wear the danger colour` (a board "Plan", a board "Old" in the trash, then Delete my account opens the dialog; Cancel closes it at the end); run `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 TTUFX_SERVED_PORT=7183 npx playwright test e2e/themed-documents-page.spec.ts --project=chromium -g "danger colour"`, expected failure: the text colour of Delete is `rgb(26, 26, 26)`, not `rgb(179, 38, 30)`. Commit with its `Red:` line.
+- [x] 3.2 Implement it: the colours of `documents-button-danger` (design D2), the class on Delete my account of the Account section. Commit with its `Green:` line.
 
 ## 4. Sections as cards
 

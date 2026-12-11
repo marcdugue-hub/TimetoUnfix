@@ -59,8 +59,13 @@ export function DeleteAccountDialog({
 					</p>
 				)}
 				<div className="account-delete-buttons">
-					{/* biome-ignore lint/a11y/noAutofocus: Cancel is focused first (design D8) */}
-					<button type="button" autoFocus onClick={() => dialog.current?.close()}>
+					<button
+						type="button"
+						className="documents-button"
+						// biome-ignore lint/a11y/noAutofocus: Cancel is focused first (design D8)
+						autoFocus
+						onClick={() => dialog.current?.close()}
+					>
 						{t('account.deleteCancel')}
 					</button>
 					<button type="button" className="account-delete-confirm" onClick={onConfirm}>
