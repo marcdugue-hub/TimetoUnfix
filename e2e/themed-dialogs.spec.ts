@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
 import { type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
+import { onDocuments } from './helpers/documents'
 import { openShare, signedInOn, type TestOwner } from './helpers/owners'
 import { uniqueBoard } from './helpers/participants'
 
@@ -113,6 +114,19 @@ test.describe('The account menu wears the tokens', () => {
 		await page.keyboard.press('Tab')
 		await expect(signOut).toBeFocused()
 		await expectFocusRing(signOut)
+		await page.context().close()
+	})
+})
+
+test.describe('The Privacy link shows the focus ring', () => {
+	test('The Privacy link of the documents page focused from the keyboard shows the focus ring', async ({
+		browser,
+	}) => {
+		const page = await onDocuments(browser, server, OWNER)
+		const privacy = page.getByRole('link', { name: 'Privacy', exact: true })
+		await expect(privacy).toBeVisible()
+		await tabTo(privacy)
+		await expectFocusRing(privacy)
 		await page.context().close()
 	})
 })
