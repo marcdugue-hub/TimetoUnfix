@@ -10,6 +10,9 @@
 .account-menu-button,
 .account-menu-sign-out,
 .account-delete-confirm,
+.documents-button,
+.documents-button-primary,
+.documents-button-danger,
 .share-button,
 .privacy-link,
 .share-dialog .help-close,
@@ -25,6 +28,9 @@
 	.account-menu-button,
 	.account-menu-sign-out,
 	.account-delete-confirm,
+	.documents-button,
+	.documents-button-primary,
+	.documents-button-danger,
 	.share-button,
 	.privacy-link,
 	.share-dialog .help-close,
@@ -367,7 +373,7 @@ button.account-screen-provider:disabled {
 .documents-page {
 	height: 100vh;
 	overflow-y: auto;
-	background: var(--ttufx-color-background);
+	background: var(--ttufx-color-background-alt);
 	color: var(--ttufx-color-text);
 	font: var(--ttufx-font-size-body) / var(--ttufx-line-height-body) var(--ttufx-font-body);
 }
@@ -409,10 +415,21 @@ button.account-screen-provider:disabled {
 	padding: 0 var(--ttufx-space-7);
 }
 
+/* Each section is a card on the page background (change themed-documents-page, design D4). */
+.documents-section {
+	box-sizing: border-box;
+	margin-top: var(--ttufx-space-7);
+	padding: var(--ttufx-space-5) var(--ttufx-space-7);
+	background: var(--ttufx-color-surface);
+	border: 1px solid var(--ttufx-color-border);
+	border-radius: var(--ttufx-radius-card);
+	box-shadow: var(--ttufx-shadow-card);
+}
+
 .documents-section h2 {
 	font-family: var(--ttufx-font-heading);
-	font-size: var(--ttufx-font-size-title);
-	margin: var(--ttufx-space-8) 0 var(--ttufx-space-3);
+	font-size: var(--ttufx-font-size-section);
+	margin: 0 0 var(--ttufx-space-3);
 }
 
 .documents-section ul {
@@ -426,13 +443,25 @@ button.account-screen-provider:disabled {
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--ttufx-space-3);
-	padding: var(--ttufx-space-2) 0;
+	padding: var(--ttufx-space-3) var(--ttufx-space-5);
 	border-bottom: 1px solid var(--ttufx-color-divider);
+}
+
+.documents-row:hover {
+	background: var(--ttufx-color-hover);
+}
+
+/* The actions of a board row, grouped at its right end (change themed-documents-page, D1). */
+.documents-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--ttufx-space-3);
+	margin-left: auto;
 }
 
 .documents-row > a,
 .documents-title {
-	flex: 1 1 200px;
+	flex: 1 1 120px;
 	font-weight: var(--ttufx-font-weight-strong);
 	color: inherit;
 }
@@ -446,6 +475,72 @@ button.account-screen-provider:disabled {
 	flex-wrap: wrap;
 	gap: var(--ttufx-space-3);
 	padding-top: var(--ttufx-space-7);
+}
+
+/* The buttons of the documents page and its dialogs (change themed-documents-page, design D2):
+   secondary and primary. */
+.documents-button,
+.documents-button-primary {
+	border-radius: var(--ttufx-button-radius);
+	padding: var(--ttufx-button-padding);
+	font: inherit;
+	cursor: pointer;
+}
+
+.documents-button {
+	background: var(--ttufx-button-background);
+	color: var(--ttufx-button-text);
+	border: 1px solid var(--ttufx-button-border);
+}
+
+.documents-button:hover {
+	background: var(--ttufx-color-hover);
+}
+
+.documents-button-primary {
+	background: var(--ttufx-button-primary-background);
+	color: var(--ttufx-button-primary-text);
+	border: 1px solid var(--ttufx-button-primary-border);
+}
+
+/* A destructive action (design D2): Delete, Delete forever, Delete my account. */
+.documents-button-danger {
+	background: var(--ttufx-button-background);
+	color: var(--ttufx-color-danger);
+	border: 1px solid var(--ttufx-color-danger);
+	border-radius: var(--ttufx-button-radius);
+	padding: var(--ttufx-button-padding);
+	font: inherit;
+	cursor: pointer;
+}
+
+.documents-button-danger:hover {
+	background: var(--ttufx-color-danger-soft);
+}
+
+/* A destructive action, the last of a row, set apart from the others (design D3). */
+.documents-actions > .documents-button-danger {
+	margin-left: var(--ttufx-space-7);
+}
+
+/* The focus ring of the buttons of the documents page and its dialogs (design D5). */
+.documents-button:focus-visible,
+.documents-button-primary:focus-visible,
+.documents-button-danger:focus-visible,
+.account-delete-confirm:focus-visible {
+	outline: var(--ttufx-focus-ring-width) solid var(--ttufx-focus-ring-color);
+	outline-offset: 2px;
+}
+
+/* The search field of the toolbar, on the field tokens, at the right end. */
+.documents-search {
+	margin-left: auto;
+	background: var(--ttufx-field-background);
+	color: var(--ttufx-field-text);
+	border: 1px solid var(--ttufx-field-border);
+	border-radius: var(--ttufx-field-radius);
+	padding: var(--ttufx-field-padding);
+	font: inherit;
 }
 
 .account-menu-documents {
@@ -511,9 +606,9 @@ button.account-screen-provider:disabled {
 /* The Account section of the documents page and the confirmation of Delete my account (change
    account-deletion-privacy, design D8). */
 .documents-account {
-	max-width: 880px;
-	margin: 0 auto;
-	padding: 0 var(--ttufx-space-7) var(--ttufx-space-11);
+	width: calc(100% - 2 * var(--ttufx-space-7));
+	max-width: calc(880px - 2 * var(--ttufx-space-7));
+	margin: var(--ttufx-space-7) auto var(--ttufx-space-11);
 }
 
 .account-delete-body {

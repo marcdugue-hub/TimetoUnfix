@@ -294,33 +294,53 @@ export function DocumentsPage({
 								</a>
 							)}
 							<span className="documents-date">{date.format(new Date(entry.updated))}</span>
-							<button
-								type="button"
-								onClick={() => setEditing({ name: entry.name, title: entry.title })}
-							>
-								{t('documents.rename')}
-							</button>
-							<button type="button" onClick={() => void duplicate(entry)}>
-								{t('documents.duplicate')}
-							</button>
-							<button type="button" onClick={() => void openShare(entry)}>
-								{t('documents.share')}
-							</button>
-							<button
-								type="button"
-								onClick={() =>
-									csrf !== null &&
-									setVersioning({ title: shown(entry), calls: versions(csrf, entry.name) })
-								}
-							>
-								{t('versions.button')}
-							</button>
-							<button type="button" onClick={() => void download(entry)}>
-								{t('documents.download')}
-							</button>
-							<button type="button" onClick={() => void remove(entry)}>
-								{t('documents.delete')}
-							</button>
+							<div className="documents-actions">
+								<button
+									type="button"
+									className="documents-button"
+									onClick={() => setEditing({ name: entry.name, title: entry.title })}
+								>
+									{t('documents.rename')}
+								</button>
+								<button
+									type="button"
+									className="documents-button"
+									onClick={() => void duplicate(entry)}
+								>
+									{t('documents.duplicate')}
+								</button>
+								<button
+									type="button"
+									className="documents-button"
+									onClick={() => void openShare(entry)}
+								>
+									{t('documents.share')}
+								</button>
+								<button
+									type="button"
+									className="documents-button"
+									onClick={() =>
+										csrf !== null &&
+										setVersioning({ title: shown(entry), calls: versions(csrf, entry.name) })
+									}
+								>
+									{t('versions.button')}
+								</button>
+								<button
+									type="button"
+									className="documents-button"
+									onClick={() => void download(entry)}
+								>
+									{t('documents.download')}
+								</button>
+								<button
+									type="button"
+									className="documents-button documents-button-danger"
+									onClick={() => void remove(entry)}
+								>
+									{t('documents.delete')}
+								</button>
+							</div>
 						</li>
 					))}
 			</ul>
@@ -338,12 +358,22 @@ export function DocumentsPage({
 								{shown(entry)}
 							</span>
 							<span className="documents-date">{date.format(new Date(entry.deleted))}</span>
-							<button type="button" onClick={() => void restore(entry)}>
-								{t('documents.restore')}
-							</button>
-							<button type="button" onClick={() => void forever(entry)}>
-								{t('documents.forever')}
-							</button>
+							<div className="documents-actions">
+								<button
+									type="button"
+									className="documents-button"
+									onClick={() => void restore(entry)}
+								>
+									{t('documents.restore')}
+								</button>
+								<button
+									type="button"
+									className="documents-button documents-button-danger"
+									onClick={() => void forever(entry)}
+								>
+									{t('documents.forever')}
+								</button>
+							</div>
 						</li>
 					))}
 			</ul>
@@ -359,10 +389,10 @@ export function DocumentsPage({
 				<PrivacyLink t={t} />
 			</div>
 			<div className="documents-toolbar">
-				<button type="button" onClick={() => void create()}>
+				<button type="button" className="documents-button-primary" onClick={() => void create()}>
 					{t('documents.new')}
 				</button>
-				<button type="button" onClick={() => chooser.current?.click()}>
+				<button type="button" className="documents-button" onClick={() => chooser.current?.click()}>
 					{t('documents.import')}
 				</button>
 				<input
@@ -379,6 +409,7 @@ export function DocumentsPage({
 				/>
 				<input
 					type="search"
+					className="documents-search"
 					aria-label={t('documents.search')}
 					placeholder={t('documents.search')}
 					value={query}
@@ -401,6 +432,7 @@ export function DocumentsPage({
 				<h2>{t('account.section')}</h2>
 				<button
 					type="button"
+					className="documents-button-danger"
 					onClick={() => {
 						setDeleteFailed(false)
 						setDeleting(true)
