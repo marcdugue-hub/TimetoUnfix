@@ -1,0 +1,63 @@
+/*
+ * The sign-in buttons of the providers (change `themed-sign-in-screens`, decision 0137): white
+ * buttons with the provider's mark and label, in the colours, border and font that Google's and
+ * Microsoft's sign-in button guidelines ask. These values are fixed on purpose: a theme must not
+ * restyle a provider's button, so they are raw values, outside the token contract of decision 0132
+ * (which `screens.test.ts` checks on `screens.css` only). Imported after `screens.css`, whose
+ * `.account-screen-provider` rules they override.
+ */
+.account-screen-provider.sign-in-provider {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 12px;
+	padding: 0 12px;
+	background: #ffffff;
+	text-decoration: none;
+}
+
+.sign-in-provider-mark {
+	flex: none;
+}
+
+/* Google: light theme of the "Sign in with Google" branding guidelines. */
+.account-screen-provider.sign-in-provider-google {
+	height: 40px;
+	box-sizing: border-box;
+	color: #1f1f1f;
+	font:
+		500 14px / 20px Roboto,
+		Arial,
+		sans-serif;
+	border: 1px solid #747775;
+	border-radius: 4px;
+}
+
+.account-screen-provider.sign-in-provider-google:hover {
+	background: #f2f2f2;
+	border-color: #747775;
+}
+
+/* Microsoft: light theme of the Microsoft identity platform sign-in branding guidelines. */
+.account-screen-provider.sign-in-provider-microsoft {
+	height: 41px;
+	box-sizing: border-box;
+	color: #5e5e5e;
+	font:
+		600 15px "Segoe UI",
+		system-ui,
+		sans-serif;
+	border: 1px solid #8c8c8c;
+	border-radius: 0;
+}
+
+.account-screen-provider.sign-in-provider-microsoft:hover {
+	background: #f3f3f3;
+	border-color: #8c8c8c;
+}
+
+/* The focus ring of the tokens: keyboard focus follows the theme like every other control. */
+.account-screen-provider.sign-in-provider:focus-visible {
+	outline: var(--ttufx-focus-ring-width) solid var(--ttufx-focus-ring-color);
+	outline-offset: 2px;
+}

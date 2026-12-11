@@ -105,6 +105,100 @@ test.describe('Owners sign in with Google or Microsoft', () => {
 	})
 })
 
+/** The colours and border of a provider button, as computed, with no pointer over it. */
+async function providerStyle(page: Page, provider: 'Google' | 'Microsoft') {
+	const link = signInWith(page, provider)
+	await expect(link).toBeVisible()
+	return link.evaluate((element) => {
+		const style = getComputedStyle(element)
+		const sides = ['top', 'right', 'bottom', 'left'].map((side) =>
+			[
+				style.getPropertyValue(`border-${side}-width`),
+				style.getPropertyValue(`border-${side}-style`),
+				style.getPropertyValue(`border-${side}-color`),
+			].join(' '),
+		)
+		return { background: style.backgroundColor, color: style.color, borders: sides }
+	})
+}
+
+/**
+ * The mark `id` of the provider button of `provider`: inside the link, hidden from assistive
+ * technology, the link still named by its label alone, and left of the label's text.
+ */
+async function expectMarkBeforeLabel(
+	page: Page,
+	provider: 'Google' | 'Microsoft',
+	id: string,
+): Promise<void> {
+	const link = page.getByRole('link', { name: `Sign in with ${provider}`, exact: true })
+	await expect(link).toHaveCount(1)
+	const mark = link.getByTestId(`provider-mark-${id}`)
+	await expect(mark).toHaveCount(1)
+	await expect(mark).toHaveAttribute('aria-hidden', 'true')
+	const markBox = await mark.boundingBox()
+	const labelLeft = await link.evaluate((element) => {
+		const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+		let node = walker.nextNode()
+		while (node && (node.textContent ?? '').trim() === '') node = walker.nextNode()
+		if (!node) return null
+		const range = document.createRange()
+		range.selectNodeContents(node)
+		return range.getBoundingClientRect().left
+	})
+	expect(markBox).not.toBeNull()
+	expect(labelLeft).not.toBeNull()
+	expect((markBox?.x ?? 0) + (markBox?.width ?? 0)).toBeLessThanOrEqual(labelLeft ?? 0)
+}
+
+test.describe("The provider buttons follow the provider's guidelines", () => {
+	test("The Google button follows Google's guidelines", async ({ browser }) => {
+		const { page } = await visitor(browser, uniqueBoard('google button'))
+		expect(await providerStyle(page, 'Google')).toEqual({
+			background: 'rgb(255, 255, 255)',
+			color: 'rgb(31, 31, 31)',
+			borders: Array(4).fill('1px solid rgb(116, 119, 117)'),
+		})
+		await expectMarkBeforeLabel(page, 'Google', 'google')
+		await page.context().close()
+	})
+
+	test("The Microsoft button follows Microsoft's guidelines", async ({ browser }) => {
+		const { page } = await visitor(browser, uniqueBoard('microsoft button'))
+		expect(await providerStyle(page, 'Microsoft')).toEqual({
+			background: 'rgb(255, 255, 255)',
+			color: 'rgb(94, 94, 94)',
+			borders: Array(4).fill('1px solid rgb(140, 140, 140)'),
+		})
+		await expectMarkBeforeLabel(page, 'Microsoft', 'microsoft')
+		await page.context().close()
+	})
+
+	test('A provider button focused from the keyboard shows the focus ring', async ({ browser }) => {
+		const { page } = await visitor(browser, uniqueBoard('provider focus ring'))
+		const google = signInWith(page, 'Google')
+		const microsoft = signInWith(page, 'Microsoft')
+		await expect(google).toBeVisible()
+		const outline = (link: typeof google) =>
+			link.evaluate((element) => {
+				const style = getComputedStyle(element)
+				return [style.outlineWidth, style.outlineStyle, style.outlineColor].join(' ')
+			})
+		for (let i = 0; i < 150; i++) {
+			if (await google.evaluate((element) => element === document.activeElement)) break
+			await page.keyboard.press('Tab')
+		}
+		await expect(google).toBeFocused()
+		expect(await outline(google)).toBe('2px solid rgb(11, 87, 208)')
+		await page.keyboard.press('Tab')
+		await expect(microsoft).toBeFocused()
+		expect(await outline(microsoft)).toBe('2px solid rgb(11, 87, 208)')
+		await page.keyboard.press('Enter')
+		await expect(page.getByRole('heading', { name: 'Fake provider' })).toBeVisible()
+		await page.context().close()
+	})
+})
+
 const EVE = 'eve@example.test'
 
 /** The refusal of an address outside the whitelist, in English. */
