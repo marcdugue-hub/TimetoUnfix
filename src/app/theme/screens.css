@@ -9,6 +9,7 @@
 .account-screen-provider,
 .account-menu-button,
 .account-menu-sign-out,
+.account-menu-documents,
 .account-delete-confirm,
 .documents-button,
 .documents-button-primary,
@@ -27,6 +28,7 @@
 	.account-screen-provider,
 	.account-menu-button,
 	.account-menu-sign-out,
+	.account-menu-documents,
 	.account-delete-confirm,
 	.documents-button,
 	.documents-button-primary,
@@ -142,6 +144,12 @@
 .share-email {
 	flex: 1;
 	min-width: 0;
+	padding: var(--ttufx-space-2) var(--ttufx-space-3);
+	font: inherit;
+	color: var(--ttufx-field-text);
+	background: var(--ttufx-field-background);
+	border: 1px solid var(--ttufx-field-border);
+	border-radius: var(--ttufx-field-radius);
 }
 
 .share-actions {
@@ -176,6 +184,15 @@
 
 .share-status {
 	color: var(--ttufx-color-success);
+}
+
+.share-button:hover:not(:disabled) {
+	background: var(--ttufx-color-hover);
+}
+
+.share-button:focus-visible {
+	outline: var(--ttufx-focus-ring-width) solid var(--ttufx-focus-ring-color);
+	outline-offset: 2px;
 }
 
 .share-button:disabled {
@@ -358,6 +375,15 @@ button.account-screen-provider:disabled {
 	font-size: var(--ttufx-font-size-small);
 }
 
+.account-menu-field input {
+	padding: var(--ttufx-space-2) var(--ttufx-space-3);
+	font: inherit;
+	color: var(--ttufx-field-text);
+	background: var(--ttufx-field-background);
+	border: 1px solid var(--ttufx-field-border);
+	border-radius: var(--ttufx-field-radius);
+}
+
 .account-menu-sign-out {
 	padding: var(--ttufx-space-2) var(--ttufx-space-4);
 	font: inherit;
@@ -382,6 +408,11 @@ button.account-screen-provider:disabled {
 .privacy-link {
 	font-size: var(--ttufx-font-size-small);
 	color: var(--ttufx-color-link);
+}
+
+.privacy-link:focus-visible {
+	outline: var(--ttufx-focus-ring-width) solid var(--ttufx-focus-ring-color);
+	outline-offset: 2px;
 }
 
 /* The banner and the link "Privacy" (change account-deletion-privacy) stay at the top. */
@@ -546,7 +577,17 @@ button.account-screen-provider:disabled {
 .account-menu-documents {
 	display: block;
 	padding: var(--ttufx-space-1) 0;
-	color: inherit;
+	color: var(--ttufx-color-link);
+}
+
+.account-menu-documents:focus-visible,
+.account-menu-sign-out:focus-visible {
+	outline: var(--ttufx-focus-ring-width) solid var(--ttufx-focus-ring-color);
+	outline-offset: 2px;
+}
+
+.account-menu-sign-out:hover {
+	background: var(--ttufx-color-hover);
 }
 
 /* The Versions dialog of the documents page (change document-versions). */
