@@ -150,4 +150,22 @@ test.describe('The documents page sets its primary and destructive actions apart
 		expect((await box(importing)).y).toBeLessThan(top)
 		await page.context().close()
 	})
+
+	test('Delete is set apart at the end of a board row', async ({ browser }) => {
+		const page = await openPage(browser, owner(2), async (p) => {
+			await boardTitled(p, 'Plan')
+		})
+		const plan = row(page, 'My boards', 'Plan')
+		const actions = plan.getByRole('button')
+		await expect(actions.last()).toHaveText('Delete')
+		/** The space between the right edge of `before` and the left edge of `after`. */
+		const space = async (before: string, after: string) => {
+			const left = await box(button(plan, before))
+			return (await box(button(plan, after))).x - (left.x + left.width)
+		}
+		const usual = await space('Rename', 'Duplicate')
+		expect(usual).toBeGreaterThan(0)
+		expect(await space('Download', 'Delete')).toBeGreaterThanOrEqual(2 * usual)
+		await page.context().close()
+	})
 })
