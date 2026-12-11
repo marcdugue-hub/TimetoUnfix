@@ -103,7 +103,17 @@ pub(crate) async fn describe(State(hub): State<Arc<Hub>>) -> Response {
         stylesheet: None,
         logo: None,
     });
-    ([(header::CACHE_CONTROL, "no-cache")], axum::Json(described)).into_response()
+    // Serialised by `serde_json`: the binary builds `axum` without its `json` feature (only the
+    // fake provider of the tests enables it).
+    let body = serde_json::to_string(&described).unwrap_or_default();
+    (
+        [
+            (header::CONTENT_TYPE, "application/json"),
+            (header::CACHE_CONTROL, "no-cache"),
+        ],
+        body,
+    )
+        .into_response()
 }
 
 /// The logo named by `theme.json`, when that file is served and valid (design D5); an invalid
