@@ -45,6 +45,22 @@ const FONT = 'node_modules/@fontsource/inter/files/inter-latin-400-normal.woff2'
 const LOGO_SVG =
 	'<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20" viewBox="0 0 40 20"><rect width="40" height="20" fill="#336699"/></svg>'
 
+/** A 1x1 PNG. */
+const LOGO_PNG = Buffer.from(
+	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+	'base64',
+)
+
+/** The theme of the logo scenarios: `logo.svg`, `Example organisation`, `https://example.org`. */
+const LOGO_THEME = {
+	'logo.svg': LOGO_SVG,
+	'theme.json': JSON.stringify({
+		logo: 'logo.svg',
+		logoAlt: 'Example organisation',
+		logoLink: 'https://example.org',
+	}),
+}
+
 /**
  * A server whose theme directory holds `files` (name, content; a content `{ copy }` copies a file
  * of the repository), or a server without `theme_dir` when `files` is null.
@@ -172,5 +188,67 @@ test.describe('The online screens wear the theme of their server', () => {
 		await expect(page.getByTestId('board')).toBeVisible()
 		expect(faults.errors).toEqual([])
 		await context.close()
+	})
+})
+
+test.describe('The online screens show the logo of the theme', () => {
+	test('The logo shows on the sign-in screen', async ({ page }) => {
+		const server = await themed(LOGO_THEME)
+		const card = await onSignIn(page, server)
+		const link = card.getByRole('link', { name: 'Example organisation' })
+		await expect(link).toHaveAttribute('href', 'https://example.org')
+		await expect(link).toHaveAttribute('target', '_blank')
+		await expect(link).toHaveAttribute('rel', /noopener/)
+		const image = link.getByRole('img', { name: 'Example organisation' })
+		await expect(image).toHaveAttribute('src', '/theme/logo.svg')
+		await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(40)
+	})
+
+	test('The logo shows in the documents page header', async ({ page }) => {
+		const server = await themed(LOGO_THEME)
+		await signInOnDocuments(page, server)
+		const header = page.locator('.documents-top')
+		await expect(header.getByRole('img', { name: 'Example organisation' })).toHaveAttribute(
+			'src',
+			'/theme/logo.svg',
+		)
+		const first = header.locator(':scope > *').first()
+		await expect(first.locator('img.server-logo')).toHaveCount(1)
+	})
+
+	test('The logo shows on the privacy page', async ({ page }) => {
+		const server = await themed(LOGO_THEME)
+		await page.goto(`${server.origin}/privacy`)
+		const title = page.getByRole('heading', { level: 1 })
+		await expect(title).toBeVisible()
+		const image = page.getByRole('img', { name: 'Example organisation' })
+		await expect(image).toHaveAttribute('src', '/theme/logo.svg')
+		const [logoBox, titleBox] = await Promise.all([image.boundingBox(), title.boundingBox()])
+		expect(logoBox && titleBox && logoBox.y + logoBox.height <= titleBox.y).toBe(true)
+	})
+
+	test('A logo without a link is an image only', async ({ page }) => {
+		const server = await themed({
+			'logo.png': LOGO_PNG,
+			'theme.json': JSON.stringify({ logo: 'logo.png', logoAlt: 'Example' }),
+		})
+		const card = await onSignIn(page, server)
+		const image = card.getByRole('img', { name: 'Example' })
+		await expect(image).toHaveAttribute('src', '/theme/logo.png')
+		await expect(card.locator('a:has(img.server-logo)')).toHaveCount(0)
+	})
+
+	test('A logo that fails to load leaves nothing', async ({ page }) => {
+		const server = await themed({ ...LOGO_THEME, 'logo.svg': 'this is not an image' })
+		const tried: number[] = []
+		page.on('response', (response) => {
+			if (new URL(response.url()).pathname === '/theme/logo.svg') tried.push(response.status())
+		})
+		const card = await onSignIn(page, server)
+		// The description names the logo, so the screen tries it, then hides it.
+		await expect.poll(() => tried).toEqual([200])
+		await expect(card.getByRole('img', { name: 'Example organisation' })).toHaveCount(0)
+		await expect(card.getByRole('link', { name: 'Example organisation' })).toHaveCount(0)
+		await expect(card.locator('.server-logo')).toHaveCount(0)
 	})
 })
