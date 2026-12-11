@@ -52,6 +52,18 @@ folder; they read `scripts/env.sh` (paths and defaults, overridable by environme
   Every agent prompt asks for a final report of at most about 15 lines (verdict, numbers, flags for
   the owner). Never print whole logs, gate files or diffs into the coordinator's context: read them
   through a subagent, or with a targeted grep of a few lines at most.
+- **Visual check** (decision of the owner, 2026-12-11): a change that touches the interface is not merged
+  without a visual verdict, and its screenshots are in the PR. For every change that touches the page
+  (`src/app/`, `src/i18n/`, CSS, icons, assets drawn on screen) or the desktop windows, the review agent runs
+  the screenshot command of `AGENTS.md` on the screens the change touches (the default look, and the example
+  theme for online screens), LOOKS at every image itself (the Read tool shows PNGs) against the brief and the
+  design (alignment, overflow or clipped text, colours, contrast, logos and marks official and current,
+  language, focus rings), and writes a visual verdict: OK, or the defects. A visible defect blocks the merge
+  exactly like a red test (a fix run, test-first, or stop). The screenshots are pushed to the dedicated orphan
+  branch `screenshots` (never to `main`, never in the change's branch), under `<change>/`, and shown in the PR
+  body with `raw.githubusercontent.com` links. The check is never skipped to meet a deadline: past the
+  deadline, leave the PR open. The screenshot tool comes with change #336 `provider-assets-and-screenshots`;
+  until it is merged, the review agent takes the screenshots with an ad hoc Playwright `page.screenshot` run.
 
 ## Resuming in a fresh session (read this first)
 
@@ -116,7 +128,7 @@ All commands from the skill folder (`$S` = `.agents/skills/opencode-batch/script
 4. **Archive**: same with `step-prompt.sh <name> archive <n>` (background, about 10 min). Check that
    `openspec/changes/` has no `<name>` left and `openspec/specs/` has the new requirements.
    **Review and merge are delegated** (small coordinator context): one subagent, or two ("review"
-   after apply: `review-gate.sh` and `red-check.sh`; "gate and merge" after archive: `gate.sh` or
+   after apply: `review-gate.sh`, `red-check.sh` and, for an interface change, the visual check; "gate and merge" after archive: `gate.sh` or
    `wait-ci.sh`, push, PR, `finish.sh`). Its prompt sets the batch environment
    (`source ~/.cache/ttufx-batch/online.env`, `EPIC=$(epic_of <n>)`, `REPO_ROOT=$W` for `finish.sh`),
    applies the rules of the review gate section below, and tells it to **stop without merging** if
@@ -148,6 +160,11 @@ that the new UI now covers) with the same intention. Check that each scenario of
 a test named `<Requirement> › <Scenario>`, that only the expected fixtures changed, that nothing
 outside the brief was touched, and that an undo test exists for each new gesture. If the gate fails:
 rerun the apply step once with the problem written in the report; second failure means stop.
+
+After the Red replay, for a change that touches the interface: the **visual check** (see the decisions of the
+owner). Capture the screens the change touches (the apply report lists them), look at every image, write the
+visual verdict, push the images to the orphan branch `screenshots` under `<change>/` and put their links in the
+PR body. A visible defect fails the gate like a red test.
 
 ## Known pitfalls (all met in the first run)
 
@@ -589,6 +606,13 @@ From batch 3 (Claude subagents, 2026-10-28 and 2026-10-29):
   size" ones): they have no test of the same title on `main` either; it is not the change's fault.
 - **`npm run test:e2e --shard` reruns everything because fluidity depends on chromium**: shard with `--project=chromium`,
   then fluidity with `--no-deps`.
+
+From batch 7 (2026-12-11):
+
+- **Screenshots skipped for #308 let an outdated, drawn-from-memory Google mark through**: the tests check computed
+  values, not the look. Hence the visual check (decisions of the owner). Marks and logos of third parties come from
+  their official asset packs, never drawn from memory.
+- **The apply report of #309 gave wrong commit hashes**: agents copy hashes from `git log --oneline`, never from memory.
 
 - **Batch 2026-12-10** (epic #316, milestone "Batch 2026-12-10", env `~/.cache/ttufx-batch/b20261210.env`, report
   `_Marc/20261210_batch7_report.md`; run order #306, #305, #312, #307, #308, #309, #310, #314, #315; #311, the lesensdelia
