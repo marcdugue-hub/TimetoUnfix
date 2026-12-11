@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn } from 'node:child_process'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -82,6 +82,16 @@ export async function startServer(
 			stdio: 'ignore',
 		}),
 	)
+	// Stops the process, then removes its configuration and data (design D3).
+	const stop = async (): Promise<void> => {
+		if (child.exitCode === null && child.signalCode === null) {
+			await new Promise<void>((resolve) => {
+				child.once('exit', () => resolve())
+				child.kill('SIGTERM')
+			})
+		}
+		rmSync(dir, { recursive: true, force: true })
+	}
 	const deadline = Date.now() + 15_000
 	for (;;) {
 		try {
@@ -91,18 +101,10 @@ export async function startServer(
 			// not listening yet
 		}
 		if (Date.now() > deadline) {
-			child.kill()
+			await stop()
 			throw new Error(`the board-server on ${port} did not start`)
 		}
 		await new Promise((r) => setTimeout(r, 100))
 	}
-	return {
-		port: String(port),
-		stop: () =>
-			new Promise<void>((resolve) => {
-				if (child.exitCode !== null) return resolve()
-				child.once('exit', () => resolve())
-				child.kill('SIGTERM')
-			}),
-	}
+	return { port: String(port), stop }
 }

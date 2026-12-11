@@ -7,8 +7,8 @@ Ports for every Playwright run: `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 TTUFX_SE
 
 ## 2. Stopping a server removes its temporary directory
 
-- [ ] 2.1 Write the failing test `Stopping a server removes its temporary directory › Stop removes the server directory` in `e2e/server-cleanup.spec.ts` (directory read from the `--config` argument of the server's command line, the child sends `stop` and waits for `stopped`); run the test command with `-g "Stop removes the server directory"`, expected failure: the directory still exists after `stop()` resolved. Commit with its `Red:` line.
-- [ ] 2.2 Implement it: `stop()` and the start-timeout path of `startServer` remove the directory (design D3); the test passes. Commit with its `Green:` line.
+- [x] 2.1 Write the failing test `Stopping a server removes its temporary directory › Stop removes the server directory` in `e2e/server-cleanup.spec.ts` (directory read from the `--config` argument of the server's command line, the child sends `stop` and waits for `stopped`); run the test command with `-g "Stop removes the server directory"`, expected failure: the directory still exists after `stop()` resolved. Commit with its `Red:` line.
+- [x] 2.2 Implement it: `stop()` and the start-timeout path of `startServer` remove the directory (design D3); the test passes. Commit with its `Green:` line.
 
 ## 3. Decision, verification
 
