@@ -168,4 +168,35 @@ test.describe('The documents page sets its primary and destructive actions apart
 		expect(await space('Download', 'Delete')).toBeGreaterThanOrEqual(2 * usual)
 		await page.context().close()
 	})
+
+	test('The destructive actions wear the danger colour', async ({ browser }) => {
+		const page = await openPage(browser, owner(3), planAndOld)
+		const danger = 'rgb(179, 38, 30)'
+		const text = 'rgb(26, 26, 26)'
+		/** Checks that `locator` wears the danger colour: its text or background, and its border. */
+		const wearsDanger = async (locator: Locator) => {
+			const colours = [
+				await computed(locator, 'color'),
+				await computed(locator, 'background-color'),
+			]
+			expect(colours).toContain(danger)
+			expect(await computed(locator, 'border-top-color')).toBe(danger)
+		}
+		const plan = row(page, 'My boards', 'Plan')
+		const old = row(page, 'Trash', 'Old')
+		await wearsDanger(button(plan, 'Delete'))
+		await wearsDanger(button(old, 'Delete forever'))
+		const account = section(page, 'Account')
+		await wearsDanger(button(account, 'Delete my account'))
+		expect(await computed(button(plan, 'Rename'), 'color')).toBe(text)
+		expect(await computed(button(old, 'Restore'), 'color')).toBe(text)
+		await button(account, 'Delete my account').click()
+		const dialog = page.getByRole('dialog', { name: 'Delete your account?' })
+		await expect(dialog).toBeVisible()
+		await wearsDanger(button(dialog, 'Delete my account'))
+		expect(await computed(button(dialog, 'Cancel'), 'color')).toBe(text)
+		await button(dialog, 'Cancel').click()
+		await expect(dialog).toBeHidden()
+		await page.context().close()
+	})
 })
