@@ -508,6 +508,8 @@ export const fr: Record<Key, string> = {
 	'share.linkGone':
 		'Ce lien ne fonctionne plus. Demandez-en un nouveau au propriétaire du tableau.',
 	// The documents page (change documents-page).
+	'about.title': 'À propos',
+	'about.createdBy': 'Créé par {creator}',
 	'documents.banner':
 		"Ce serveur ne fait pas l'objet d'une politique de sauvegarde. Pensez à exporter vos boards importants en local.",
 	'documents.mine': 'Mes tableaux',

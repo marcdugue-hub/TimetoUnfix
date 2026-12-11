@@ -502,6 +502,8 @@ export const en = {
 	'share.join': 'Join',
 	'share.linkGone': 'This link no longer works. Ask the owner of the board for a new one.',
 	// The documents page (change documents-page).
+	'about.title': 'About',
+	'about.createdBy': 'Created by {creator}',
 	'documents.banner':
 		'This server has no backup policy. Remember to export your important boards locally.',
 	'documents.mine': 'My boards',

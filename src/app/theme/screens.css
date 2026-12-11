@@ -18,7 +18,8 @@
 .privacy-link,
 .share-dialog .help-close,
 .versions-dialog .help-close,
-.account-delete-dialog .help-close {
+.account-delete-dialog .help-close,
+.documents-about-dialog .help-close {
 	transition-property: background-color, border-color, color;
 	transition-duration: var(--ttufx-motion-duration);
 	transition-timing-function: var(--ttufx-motion-easing);
@@ -37,7 +38,8 @@
 	.privacy-link,
 	.share-dialog .help-close,
 	.versions-dialog .help-close,
-	.account-delete-dialog .help-close {
+	.account-delete-dialog .help-close,
+	.documents-about-dialog .help-close {
 		transition-duration: 0s;
 	}
 }
@@ -49,7 +51,8 @@
  */
 .share-dialog,
 .versions-dialog,
-.account-delete-dialog {
+.account-delete-dialog,
+.documents-about-dialog {
 	border: 1px solid var(--ttufx-color-border);
 	border-radius: var(--ttufx-radius-card);
 	background: var(--ttufx-color-surface);
@@ -60,26 +63,30 @@
 
 .share-dialog::backdrop,
 .versions-dialog::backdrop,
-.account-delete-dialog::backdrop {
+.account-delete-dialog::backdrop,
+.documents-about-dialog::backdrop {
 	background: var(--ttufx-color-backdrop);
 }
 
 .share-dialog .help-header,
 .versions-dialog .help-header,
-.account-delete-dialog .help-header {
+.account-delete-dialog .help-header,
+.documents-about-dialog .help-header {
 	border-bottom: 1px solid var(--ttufx-color-divider);
 }
 
 .share-dialog .help-title,
 .versions-dialog .help-title,
-.account-delete-dialog .help-title {
+.account-delete-dialog .help-title,
+.documents-about-dialog .help-title {
 	font-family: var(--ttufx-font-heading);
 	font-size: var(--ttufx-font-size-title);
 }
 
 .share-dialog .help-close,
 .versions-dialog .help-close,
-.account-delete-dialog .help-close {
+.account-delete-dialog .help-close,
+.documents-about-dialog .help-close {
 	border-radius: var(--ttufx-radius-control);
 	color: var(--ttufx-color-text);
 	font-size: var(--ttufx-font-size-screen-heading);
@@ -87,13 +94,15 @@
 
 .share-dialog .help-close:hover,
 .versions-dialog .help-close:hover,
-.account-delete-dialog .help-close:hover {
+.account-delete-dialog .help-close:hover,
+.documents-about-dialog .help-close:hover {
 	background: var(--ttufx-color-hover);
 }
 
 .share-dialog .help-close:focus-visible,
 .versions-dialog .help-close:focus-visible,
-.account-delete-dialog .help-close:focus-visible {
+.account-delete-dialog .help-close:focus-visible,
+.documents-about-dialog .help-close:focus-visible {
 	outline: var(--ttufx-focus-ring-width) solid var(--ttufx-focus-ring-color);
 }
 
@@ -442,6 +451,41 @@ button.account-screen-provider:disabled {
 	font-family: var(--ttufx-font-heading);
 	font-size: var(--ttufx-font-size-page-heading);
 	font-weight: var(--ttufx-font-weight-heading);
+}
+
+.documents-about-button {
+	margin-inline-start: auto;
+}
+
+.documents-about-dialog .help-close {
+	margin-inline-start: auto;
+}
+
+.documents-about-body {
+	padding: var(--ttufx-space-7);
+}
+
+.documents-about-body p {
+	margin: 0 0 var(--ttufx-space-4);
+}
+
+.documents-about-body dl {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: var(--ttufx-space-3) var(--ttufx-space-7);
+	margin: var(--ttufx-space-7) 0 0;
+}
+
+.documents-about-body dd {
+	margin: 0;
+}
+
+.documents-about-body a {
+	color: var(--ttufx-color-link);
+}
+
+.documents-about-body a:focus-visible {
+	outline: var(--ttufx-focus-ring-width) solid var(--ttufx-focus-ring-color);
 }
 
 .documents-logo-placeholder {

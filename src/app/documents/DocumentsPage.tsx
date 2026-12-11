@@ -9,6 +9,7 @@ import type { BoardEntry, BoardPage, DocumentsList, Refused, TrashEntry } from '
 import type { ServerLogo as Logo } from '../collab/theme'
 import { ShareDialog, type ShareDialogProps } from '../share/ShareDialog'
 import { ServerLogo } from '../theme/ServerLogo'
+import { DocumentsAbout } from './DocumentsAbout'
 import { matches } from './search'
 import { type VersionsCalls, VersionsDialog } from './VersionsDialog'
 
@@ -395,6 +396,7 @@ export function DocumentsPage({
 						}
 					/>
 					<h1 id="documents-title">TimeToUnfix</h1>
+					<DocumentsAbout t={t} />
 				</header>
 				<div className="documents-notice">
 					<p className="documents-banner" role="note">

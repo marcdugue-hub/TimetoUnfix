@@ -7,8 +7,8 @@
 
 ## 2. About dialog
 
-- [ ] 2.1 Write and run the About scenarios in `e2e/server-theme.spec.ts`. Expect the localized action to be absent.
-- [ ] 2.2 Implement the dialog, localized labels and shared credits. Rerun the scenarios. Opening and closing About is view navigation and does not create an undo step.
+- [x] 2.1 Write and run the About scenarios in `e2e/server-theme.spec.ts`. Expect the localized action to be absent.
+- [x] 2.2 Implement the dialog, localized labels and shared credits. Rerun the scenarios. Opening and closing About is view navigation and does not create an undo step.
 
 ## 3. Verification
 
