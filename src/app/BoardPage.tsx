@@ -1550,9 +1550,14 @@ export function BoardPage({
 					}
 				/>
 			)}
-			{online !== null && isLinkRefusal(online) && <LinkScreen t={screenT} />}
+			{online !== null && isLinkRefusal(online) && <LinkScreen t={screenT} logo={logo} />}
 			{nameRequest && (
-				<NameScreen t={screenT} initial={rememberedName(browserStorage())} onJoin={nameRequest} />
+				<NameScreen
+					t={screenT}
+					initial={rememberedName(browserStorage())}
+					onJoin={nameRequest}
+					logo={logo}
+				/>
 			)}
 			{online === 'in-trash' && <TrashScreen t={screenT} logo={logo} />}
 			{online === 'not-owner' && (
