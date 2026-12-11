@@ -6,6 +6,30 @@
  * (which `screens.test.ts` checks on `screens.css` only). Imported after `screens.css`, whose
  * `.account-screen-provider` rules they override.
  */
+
+/*
+ * The fonts of the provider buttons, self-hosted (decision 0140): Roboto from `@fontsource`, and
+ * Selawik standing in for Segoe UI, which cannot be shipped. Never loaded from Google's servers:
+ * the policy of the page keeps `font-src 'self' data:`. No `local()`, so every visitor gets the
+ * same file. `swap`: a sign-in label has no measure to protect.
+ */
+@font-face {
+	font-family: "Roboto";
+	font-style: normal;
+	font-weight: 500;
+	font-display: swap;
+	src: url("../../../node_modules/@fontsource/roboto/files/roboto-latin-500-normal.woff2")
+		format("woff2");
+}
+
+@font-face {
+	font-family: "Selawik";
+	font-style: normal;
+	font-weight: 600;
+	font-display: swap;
+	src: url("../../../assets/fonts/selawik/selawksb.woff2") format("woff2");
+}
+
 .account-screen-provider.sign-in-provider {
 	display: flex;
 	align-items: center;
@@ -18,6 +42,35 @@
 
 .sign-in-provider-mark {
 	flex: none;
+	display: block;
+}
+
+.sign-in-provider-mark img {
+	display: block;
+}
+
+/*
+ * Google's official file is the whole 40×40 icon button (decision 0140): a 20×20 window shows the
+ * "G" at its centre, the file itself unmodified. `multiply` lets the white of the window take the
+ * grey of the hovered button instead of showing as a white square.
+ */
+.sign-in-provider-mark-google {
+	width: 20px;
+	height: 20px;
+	overflow: hidden;
+	mix-blend-mode: multiply;
+}
+
+.sign-in-provider-mark-google img {
+	width: 40px;
+	height: 40px;
+	margin: -10px 0 0 -10px;
+}
+
+.sign-in-provider-mark-microsoft,
+.sign-in-provider-mark-microsoft img {
+	width: 21px;
+	height: 21px;
 }
 
 /* Google: light theme of the "Sign in with Google" branding guidelines. */
@@ -44,7 +97,8 @@
 	box-sizing: border-box;
 	color: #5e5e5e;
 	font:
-		600 15px "Segoe UI",
+		600 15px Selawik,
+		"Segoe UI",
 		system-ui,
 		sans-serif;
 	border: 1px solid #8c8c8c;

@@ -558,6 +558,8 @@ test.describe('The Licenses tab credits every part of the application', () => {
 			'help-credit-unfix',
 			'help-credit-cards',
 			'help-credit-fonts',
+			'help-credit-roboto',
+			'help-credit-selawik',
 			'help-credit-avatars',
 			'help-credit-lucide',
 			'help-credit-tabler',
@@ -571,6 +573,8 @@ test.describe('The Licenses tab credits every part of the application', () => {
 			'unfix',
 			'cards',
 			'fonts',
+			'roboto',
+			'selawik',
 			'avatars',
 			'lucide',
 			'tabler',
@@ -612,6 +616,18 @@ test.describe('The Licenses tab credits every part of the application', () => {
 		for (const font of ['Inter', 'Lora', 'Caveat', 'JetBrains Mono'])
 			await expect(name).toContainText(font)
 		await expect(page.getByTestId('help-credit-license-fonts')).toHaveText('SIL OFL 1.1')
+	})
+
+	test('The sign-in fonts credits name Roboto and Selawik', async ({ page }) => {
+		const credits = page.getByTestId('help-credits').locator('li')
+		await expect(credits.nth(4)).toHaveAttribute('data-testid', 'help-credit-roboto')
+		await expect(credits.nth(5)).toHaveAttribute('data-testid', 'help-credit-selawik')
+		await expect(page.getByTestId('help-credit-name-roboto')).toHaveText('Roboto')
+		await expect(page.getByTestId('help-credit-source-roboto')).toHaveText('@fontsource')
+		await expect(page.getByTestId('help-credit-license-roboto')).toHaveText('SIL OFL 1.1')
+		await expect(page.getByTestId('help-credit-name-selawik')).toHaveText('Selawik')
+		await expect(page.getByTestId('help-credit-source-selawik')).toHaveText('Microsoft')
+		await expect(page.getByTestId('help-credit-license-selawik')).toHaveText('SIL OFL 1.1')
 	})
 
 	test('The avatars credit names Fluent Emoji', async ({ page }) => {
@@ -694,6 +710,8 @@ test.describe('The credits open their links outside the application', () => {
 			'https://unfix.com/',
 			'https://unfix.com/',
 			'https://fontsource.org/',
+			'https://fontsource.org/fonts/roboto',
+			'https://github.com/microsoft/Selawik',
 			'https://github.com/microsoft/fluentui-emoji',
 			'https://lucide.dev/',
 			'https://tabler.io/icons',

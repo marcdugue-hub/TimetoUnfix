@@ -1,0 +1,22 @@
+/**
+ * The screens that `npm run screenshots` captures (change `provider-assets-and-screenshots`,
+ * design D5, decision 0141): data only, read by `scripts/screenshots.ts` and captured by
+ * `online.screen.ts`, so that the list cannot differ from what is captured.
+ */
+export interface Screen {
+	/** The name of the picture and of the capture test (`<name> [default]`). */
+	name: string
+	/** An online screen is also captured with the example theme of `deploy/theme/`. */
+	online: boolean
+	/** What the picture shows. */
+	title: string
+}
+
+export const SCREENS: readonly Screen[] = [
+	{ name: 'sign-in', online: true, title: 'The sign-in screen with both provider buttons' },
+	{ name: 'owner-screen', online: true, title: 'A signed-in owner on the board of another owner' },
+	{ name: 'documents', online: true, title: 'The documents page of a signed-in owner' },
+	{ name: 'share-dialog', online: true, title: 'The Share dialog open on a board' },
+	{ name: 'account-menu', online: true, title: 'The account menu open on a board' },
+	{ name: 'privacy', online: true, title: 'The privacy page' },
+]

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, type Page, test } from '@playwright/test'
 import { make, pressEscape, redo, undo } from './helpers'
 import {
@@ -196,6 +198,166 @@ test.describe("The provider buttons follow the provider's guidelines", () => {
 		await page.keyboard.press('Enter')
 		await expect(page.getByRole('heading', { name: 'Fake provider' })).toBeVisible()
 		await page.context().close()
+	})
+})
+
+/**
+ * The mark of `provider` is an image of the official file `file` of `assets/brands/`: inside the
+ * mark `provider-mark-<id>`, which is hidden from assistive technology, an `img` with an empty
+ * alternative whose bytes are those of the file on disk, and the mark shows `size` by `size` pixels.
+ */
+async function expectOfficialMark(
+	page: Page,
+	provider: 'Google' | 'Microsoft',
+	id: string,
+	file: string,
+	size: number,
+): Promise<void> {
+	const mark = signInWith(page, provider).getByTestId(`provider-mark-${id}`)
+	await expect(mark).toHaveCount(1)
+	await expect(mark).toHaveAttribute('aria-hidden', 'true')
+	const image = mark.locator('img')
+	await expect(image).toHaveCount(1)
+	await expect(image).toHaveAttribute('alt', '')
+	await expect
+		.poll(() =>
+			image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0),
+		)
+		.toBe(true)
+	const src = await image.evaluate((element: HTMLImageElement) => element.currentSrc)
+	const response = await page.request.get(src)
+	expect(response.status()).toBe(200)
+	const official = readFileSync(join(process.cwd(), 'assets/brands', file))
+	expect(Buffer.from(await response.body()).equals(official)).toBe(true)
+	const box = await mark.boundingBox()
+	expect(box).not.toBeNull()
+	expect([box?.width, box?.height]).toEqual([size, size])
+}
+
+test.describe("The provider marks are the providers' official files", () => {
+	test("The Google button draws Google's official file", async ({ browser }) => {
+		const { page } = await visitor(browser, uniqueBoard('google official file'))
+		await expectOfficialMark(page, 'Google', 'google', 'google-g.svg', 20)
+		await page.context().close()
+	})
+
+	test("The Microsoft button draws Microsoft's official file", async ({ browser }) => {
+		const { page } = await visitor(browser, uniqueBoard('microsoft official file'))
+		await expectOfficialMark(page, 'Microsoft', 'microsoft', 'microsoft.svg', 21)
+		await page.context().close()
+	})
+})
+
+/** A font response of the page: its address, status and type. */
+type FontResponse = { url: string; status: number; type: string }
+
+/**
+ * A visitor without a session on a new board, recording every response of the page whose type
+ * starts with `font/`, with the sign-in screen shown and its fonts loaded.
+ */
+async function fontVisitor(
+	browser: import('@playwright/test').Browser,
+	board: string,
+): Promise<{ page: Page; fonts: FontResponse[] }> {
+	const context = await browser.newContext({ locale: 'en-US' })
+	const page = await context.newPage()
+	const fonts: FontResponse[] = []
+	page.on('response', (response) => {
+		const type = response.headers()['content-type'] ?? ''
+		if (type.startsWith('font/'))
+			fonts.push({ url: response.url(), status: response.status(), type })
+	})
+	await page.goto(boardPage(server, board))
+	await expect(signInWith(page, 'Google')).toBeVisible()
+	await expect(signInWith(page, 'Microsoft')).toBeVisible()
+	await page.evaluate(() => document.fonts.ready.then(() => undefined))
+	return { page, fonts }
+}
+
+/**
+ * The label of `provider` renders in the bundled `family` of `weight`: one woff2 file whose
+ * address holds `needle` answered 200 from the page's origin, a loaded face of that family and
+ * weight, `document.fonts.check(check)` true, and the link's font family starting with it.
+ */
+async function expectBundledFont(
+	page: Page,
+	fonts: FontResponse[],
+	provider: 'Google' | 'Microsoft',
+	needle: string,
+	family: string,
+	weight: string,
+	check: string,
+): Promise<void> {
+	const origin = new URL(page.url()).origin
+	await expect
+		.poll(() =>
+			fonts
+				.filter((font) => font.url.toLowerCase().includes(needle))
+				.map((font) => ({
+					origin: new URL(font.url).origin,
+					status: font.status,
+					type: font.type,
+				})),
+		)
+		.toEqual([{ origin, status: 200, type: 'font/woff2' }])
+	const faces = await page.evaluate(() =>
+		[...document.fonts].map((face) => ({
+			family: face.family.replace(/["']/g, ''),
+			weight: face.weight,
+			status: face.status,
+		})),
+	)
+	expect(faces).toContainEqual({ family, weight, status: 'loaded' })
+	expect(await page.evaluate((font) => document.fonts.check(font), check)).toBe(true)
+	const fontFamily = await signInWith(page, provider).evaluate(
+		(element) => getComputedStyle(element).fontFamily,
+	)
+	expect(fontFamily.replace(/["']/g, '').startsWith(family)).toBe(true)
+}
+
+test.describe('The provider buttons render in a bundled font', () => {
+	test('The Google button renders in the bundled Roboto', async ({ browser }) => {
+		const { page, fonts } = await fontVisitor(browser, uniqueBoard('bundled roboto'))
+		await expectBundledFont(page, fonts, 'Google', 'roboto', 'Roboto', '500', '500 14px Roboto')
+		await page.context().close()
+	})
+
+	test('The Microsoft button renders in the bundled Selawik', async ({ browser }) => {
+		const { page, fonts } = await fontVisitor(browser, uniqueBoard('bundled selawik'))
+		await expectBundledFont(page, fonts, 'Microsoft', 'selaw', 'Selawik', '600', '600 15px Selawik')
+		await page.context().close()
+	})
+
+	test('The licence notices carry both fonts', async ({ browser }) => {
+		const { page } = await visitor(browser, uniqueBoard('font notices'))
+		const response = await page.request.get(new URL('/THIRD_PARTY_NOTICES', page.url()).href)
+		expect(response.status()).toBe(200)
+		const blocks = (await response.text()).split(/\n\n(?=\S[^\n]*\nhttps:\/\/)/)
+		const block = (name: string) => blocks.find((text) => text.startsWith(name)) ?? ''
+		expect(block('Roboto')).toContain('The Roboto Project Authors')
+		expect(block('Roboto')).toContain('SIL Open Font License, Version 1.1')
+		expect(block('Selawik')).toContain('Microsoft Corporation')
+		expect(block('Selawik')).toContain('SIL Open Font License, Version 1.1')
+		await page.context().close()
+	})
+
+	test('The sign-in screen loads no font from another origin', async ({ browser }) => {
+		const context = await browser.newContext({ locale: 'en-US' })
+		const page = await context.newPage()
+		const requests: string[] = []
+		page.on('request', (request) => {
+			if (request.resourceType() === 'font' || /\.(woff2?|ttf|otf)(\?|#|$)/i.test(request.url()))
+				requests.push(request.url())
+		})
+		const response = await page.goto(boardPage(server, uniqueBoard('no foreign font')))
+		await expect(signInWith(page, 'Google')).toBeVisible()
+		await expect(signInWith(page, 'Microsoft')).toBeVisible()
+		await page.evaluate(() => document.fonts.ready.then(() => undefined))
+		const origin = new URL(page.url()).origin
+		expect(requests.length).toBeGreaterThan(0)
+		expect(requests.filter((url) => new URL(url).origin !== origin)).toEqual([])
+		expect(response?.headers()['content-security-policy'] ?? '').toContain("font-src 'self' data:")
+		await context.close()
 	})
 })
 
