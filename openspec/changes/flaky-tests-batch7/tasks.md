@@ -28,5 +28,5 @@ Ports for every Playwright run: `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 TTUFX_SE
 ## 4. Decision record and gate
 
 - [x] 4.1 Write `docs/decisions/0136-flaky-tests-batch7.md` (the three causes found, the fixes, the before/after numbers, any flake left as is) and its row in `docs/decisions/README.md`; `npm run lint` passes; commit as `docs(decisions): …`
-- [ ] 4.2 Run the gate and verify each command passes: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npm run test:e2e`, `npm run build`, `npm run test:desktop` (touchy: desktop run required)
-- [ ] 4.3 Write in the final report the exact repetition commands of 1.5, 2.5 and 3.4 with their before and after numbers, and whether a product defect was found (2.3, 3.2)
+- [x] 4.2 Run the gate and verify each command passes: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npm run test:e2e`, `npm run build`, `npm run test:desktop` (touchy: desktop run required)
+- [x] 4.3 Write in the final report the exact repetition commands of 1.5, 2.5 and 3.4 with their before and after numbers, and whether a product defect was found (2.3, 3.2)
