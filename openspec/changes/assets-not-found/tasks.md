@@ -14,7 +14,7 @@ Order: strict TDD (`.agents/skills/opencode-batch/scripts/tdd-protocol.md`). The
 
 ## 3. Decision and full checks
 
-- [ ] 3.1 Write decision record `docs/decisions/0133-assets-not-found.md` (Proposed, issue #314) and its row in `docs/decisions/README.md`; verify the row links the file; commit as `docs(decisions):`.
+- [x] 3.1 Write decision record `docs/decisions/0133-assets-not-found.md` (Proposed, issue #314) and its row in `docs/decisions/README.md`; verify the row links the file; commit as `docs(decisions):`.
 - [ ] 3.2 Run `npm run lint:rust`, `npm run test:core` and the online e2e specs that load the served page (`TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 TTUFX_SERVED_PORT=7183 npx playwright test e2e/live-sync.spec.ts --project=chromium`); verify all pass.
 
 ## Workflow follow-up
