@@ -12,7 +12,7 @@ import {
 	startSignedIn,
 } from './helpers/auth'
 import { callServer } from './helpers/documents'
-import { OWNER, ownerOn } from './helpers/links'
+import { joinAs, linkAddress, makeLink, OWNER, openLink, ownerOn } from './helpers/links'
 import { ADA } from './helpers/owners'
 import { uniqueBoard } from './helpers/participants'
 
@@ -114,6 +114,9 @@ async function watchFaults(page: Page): Promise<{ violations: string[]; errors: 
 	})
 	return faults
 }
+
+/** A token no link of the server holds. */
+const INVENTED = 'Kle_q0rmuCQ5Ofo0rFdqEJwGbwSR0Wbsjg1ztn3vjhE'
 
 /** A second owner of the logo scenarios. */
 const GRACE = 'grace@example.test'
@@ -297,6 +300,29 @@ test.describe('The online screens show the logo of the theme', () => {
 		const trashScreen = owner.page.getByTestId('trash-screen')
 		await expect(trashScreen).toBeVisible()
 		await expectLogoAboveTitle(trashScreen)
+		await owner.page.context().close()
+	})
+
+	test('The logo shows on the guest link and name screens', async ({ browser }) => {
+		const server = await themed(LOGO_THEME)
+		const board = uniqueBoard('logo guest screens')
+		const owner = await ownerOn(browser, server, board)
+		const token = await makeLink(owner.page, board, 'guest')
+
+		const guest = await openLink(browser, linkAddress(server, board, 'guest', token))
+		const nameScreen = guest.page.getByTestId('name-screen')
+		await expect(nameScreen).toBeVisible()
+		await expectLogoAboveTitle(nameScreen)
+		await joinAs(guest.page, 'Ada')
+		await expect.poll(() => guest.roles).toEqual(['guest'])
+		await expect(guest.page.getByTestId('board')).toBeVisible()
+		await guest.page.context().close()
+
+		const lost = await openLink(browser, linkAddress(server, board, 'guest', INVENTED))
+		const linkScreen = lost.page.getByTestId('link-screen')
+		await expect(linkScreen).toBeVisible()
+		await expectLogoAboveTitle(linkScreen)
+		await lost.page.context().close()
 		await owner.page.context().close()
 	})
 })
