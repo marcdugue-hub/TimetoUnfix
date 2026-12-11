@@ -18,6 +18,7 @@
 		"lint": "biome check .",
 		"lint:fix": "biome check --write .",
 		"test:unit": "vitest run",
+		"screenshots": "node scripts/screenshots.ts",
 		"test:e2e": "playwright test",
 		"test:e2e:linux": "bash scripts/e2e-linux.sh",
 		"test:smoke": "node scripts/test-smoke.ts",

@@ -2,9 +2,11 @@
 // `provider-assets-and-screenshots`, design D5, decision 0141):
 //   npm run screenshots [-- <screen>...]
 // Pure logic first (tested by Vitest), a small CLI entry below.
-import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import type { Screen } from '../e2e/screens/screens.ts'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { SCREENS, type Screen } from '../e2e/screens/screens.ts'
 
 /** The size of every picture (design D5). */
 export const WIDTH = 1280
@@ -70,10 +72,52 @@ export interface ScreensRun {
 
 /** The Playwright run that captures `selection` into `screenshots/<change>/` on `platform`. */
 export function screensRun(
-	_selection: readonly Screen[],
-	_change: string,
-	_env: Record<string, string | undefined>,
-	_platform: string,
+	selection: readonly Screen[],
+	change: string,
+	env: Record<string, string | undefined>,
+	platform: string,
 ): ScreensRun {
-	throw new Error('not implemented')
+	const windows = platform === 'win32'
+	// The capture tests are titled `<name> [default]` and `<name> [themed]`.
+	const grep = `^(${selection.map((s) => s.name).join('|')}) \\[`
+	return {
+		// npx is a .cmd file on Windows, which only a shell starts; cmd.exe reads `^` and `|`
+		// literally between double quotes.
+		command: windows ? 'npx.cmd' : 'npx',
+		args: [
+			'playwright',
+			'test',
+			'--config',
+			'playwright.screens.config.ts',
+			'--grep',
+			windows ? `"${grep}"` : grep,
+		],
+		env: { ...env, TTUFX_SCREENS_CHANGE: change, TTUFX_SCREENS_DIR: `screenshots/${change}` },
+		shell: windows,
+	}
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+	let selection: Screen[]
+	try {
+		selection = selectScreens(SCREENS, process.argv.slice(2))
+	} catch (error) {
+		console.error(error instanceof Error ? error.message : String(error))
+		process.exit(2)
+	}
+	const branch = spawnSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8' })
+	const change = changeName(process.env, branch.status === 0 ? branch.stdout : '')
+	const run = screensRun(selection, change, process.env, process.platform)
+	const dir = String(run.env.TTUFX_SCREENS_DIR)
+	rmSync(dir, { recursive: true, force: true })
+	mkdirSync(dir, { recursive: true })
+	const result = spawnSync(run.command, run.args, {
+		env: run.env,
+		shell: run.shell,
+		stdio: 'inherit',
+	})
+	const faults = checkShots(dir, expectedShots(selection))
+	for (const fault of faults) console.error(`screenshots: ${fault}`)
+	console.log(`screenshots: ${resolve(dir)}`)
+	process.exit(result.status !== 0 ? (result.status ?? 1) : faults.length > 0 ? 1 : 0)
 }
