@@ -10,6 +10,9 @@
 .account-menu-button,
 .account-menu-sign-out,
 .account-delete-confirm,
+.documents-button,
+.documents-button-primary,
+.documents-button-danger,
 .share-button,
 .privacy-link,
 .share-dialog .help-close,
@@ -25,6 +28,9 @@
 	.account-menu-button,
 	.account-menu-sign-out,
 	.account-delete-confirm,
+	.documents-button,
+	.documents-button-primary,
+	.documents-button-danger,
 	.share-button,
 	.privacy-link,
 	.share-dialog .help-close,
@@ -515,6 +521,15 @@ button.account-screen-provider:disabled {
 /* A destructive action, the last of a row, set apart from the others (design D3). */
 .documents-actions > .documents-button-danger {
 	margin-left: var(--ttufx-space-7);
+}
+
+/* The focus ring of the buttons of the documents page and its dialogs (design D5). */
+.documents-button:focus-visible,
+.documents-button-primary:focus-visible,
+.documents-button-danger:focus-visible,
+.account-delete-confirm:focus-visible {
+	outline: var(--ttufx-focus-ring-width) solid var(--ttufx-focus-ring-color);
+	outline-offset: 2px;
 }
 
 /* The search field of the toolbar, on the field tokens, at the right end. */

@@ -29,9 +29,9 @@ Ports for Playwright in this worktree: `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 T
 
 ## 6. Focus ring
 
-- [ ] 6.1 Write the failing test `The documents page and its dialogs wear the tokens › A button of the documents page focused from the keyboard shows the focus ring` (Tab until New board, then until Rename of "Plan", has the focus; read `outline-width`, `outline-style`, `outline-color`); run `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 TTUFX_SERVED_PORT=7183 npx playwright test e2e/themed-documents-page.spec.ts --project=chromium -g "focus ring"`, expected failure: the outline style is `auto` (browser default), not `solid`. Commit with its `Red:` line.
-- [ ] 6.2 Implement it: the `:focus-visible` rules and the motion rule of design D5. Commit with its `Green:` line.
-- [ ] 6.3 Refactor if needed (merge the three button rules with the token buttons of the other screens only if no selector of an existing test changes); run `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 TTUFX_SERVED_PORT=7183 npx playwright test e2e/themed-documents-page.spec.ts --project=chromium`: all green.
+- [x] 6.1 Write the failing test `The documents page and its dialogs wear the tokens › A button of the documents page focused from the keyboard shows the focus ring` (Tab until New board, then until Rename of "Plan", has the focus; read `outline-width`, `outline-style`, `outline-color`); run `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 TTUFX_SERVED_PORT=7183 npx playwright test e2e/themed-documents-page.spec.ts --project=chromium -g "focus ring"`, expected failure: the outline style is `auto` (browser default), not `solid`. Commit with its `Red:` line.
+- [x] 6.2 Implement it: the `:focus-visible` rules and the motion rule of design D5. Commit with its `Green:` line.
+- [x] 6.3 Refactor if needed (merge the three button rules with the token buttons of the other screens only if no selector of an existing test changes); run `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 TTUFX_SERVED_PORT=7183 npx playwright test e2e/themed-documents-page.spec.ts --project=chromium`: all green.
 
 ## 7. Checks and documentation
 
