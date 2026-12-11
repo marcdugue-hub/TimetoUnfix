@@ -774,6 +774,30 @@ async fn serves_a_missing_file_of_the_assets_folder_is_not_found() {
     assert_eq!(header_of(&answer, "cache-control"), None, "{answer}");
 }
 
+/// The server serves the web page › A file of the assets folder is served
+#[tokio::test]
+async fn serves_a_file_of_the_assets_folder_is_served() {
+    let answer =
+        get_with_web_files("/assets/app-1234.js", &[("assets/app-1234.js", "app();")]).await;
+    assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+    assert!(answer.ends_with("app();"), "{answer}");
+    assert_eq!(
+        header_of(&answer, "content-security-policy").as_deref(),
+        Some(board_server::CONTENT_SECURITY_POLICY),
+        "{answer}"
+    );
+}
+
+/// The server serves the web page › A page route still gives the page
+#[tokio::test]
+async fn serves_a_page_route_still_gives_the_page() {
+    for path in ["/privacy", "/some/page"] {
+        let answer = get_with_web(path).await;
+        assert!(answer.starts_with("HTTP/1.1 200"), "{path}: {answer}");
+        assert!(answer.ends_with(WEB_PAGE), "{path}: {answer}");
+    }
+}
+
 /// The value of the header `name` of a raw answer, if any.
 fn header_of(answer: &str, name: &str) -> Option<String> {
     answer
