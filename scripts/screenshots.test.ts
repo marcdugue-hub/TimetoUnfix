@@ -1,4 +1,5 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -105,5 +106,33 @@ describe('The screenshot command captures the declared screens', () => {
 		expect(windows.shell).toBe(true)
 		const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 		expect(pkg.scripts.screenshots).toBe('node scripts/screenshots.ts')
+	})
+})
+
+/** A path of the repository. */
+function repo(path: string): string {
+	return new URL(`../${path}`, import.meta.url).pathname
+}
+
+describe('The screenshots stay out of git and out of CI', () => {
+	it('The pictures are not proposed to git', () => {
+		const ignored = spawnSync('git', ['check-ignore', '-q', 'screenshots/x/sign-in.png'], {
+			cwd: repo(''),
+		})
+		expect(ignored.status).toBe(0)
+	})
+
+	it('The e2e suite does not run the captures', () => {
+		const files = readdirSync(repo('e2e/screens'))
+		expect(files.filter((f) => f.endsWith('.screen.ts')).length).toBeGreaterThan(0)
+		expect(files.filter((f) => f.endsWith('.spec.ts'))).toEqual([])
+		expect(existsSync(repo('playwright.screens.config.ts'))).toBe(true)
+		expect(readFileSync(repo('playwright.screens.config.ts'), 'utf8')).toMatch(
+			/testDir: 'e2e\/screens'/,
+		)
+		for (const workflow of readdirSync(repo('.github/workflows')))
+			expect(readFileSync(repo(`.github/workflows/${workflow}`), 'utf8')).not.toContain(
+				'screenshots',
+			)
 	})
 })
