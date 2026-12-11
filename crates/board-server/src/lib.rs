@@ -190,11 +190,27 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
             );
             // No address of the page, a link's token included, leaves with a referrer (change
             // `guest-links`, design D8).
-            app.fallback_service(tower_http::set_header::SetResponseHeader::overriding(
+            let app = app.fallback_service(tower_http::set_header::SetResponseHeader::overriding(
                 files,
                 axum::http::header::REFERRER_POLICY,
                 axum::http::HeaderValue::from_static("no-referrer"),
-            ))
+            ));
+            // A missing file of the built page's assets is not found, never `index.html` (change
+            // `assets-not-found`, design D1).
+            let assets = tower_http::services::ServeDir::new(root.join("assets"));
+            let assets = tower_http::set_header::SetResponseHeader::overriding(
+                assets,
+                axum::http::header::CONTENT_SECURITY_POLICY,
+                axum::http::HeaderValue::from_static(CONTENT_SECURITY_POLICY),
+            );
+            app.nest_service(
+                "/assets",
+                tower_http::set_header::SetResponseHeader::overriding(
+                    assets,
+                    axum::http::header::REFERRER_POLICY,
+                    axum::http::HeaderValue::from_static("no-referrer"),
+                ),
+            )
         }
         None => app,
     };

@@ -4,8 +4,8 @@ Order: strict TDD (`.agents/skills/opencode-batch/scripts/tdd-protocol.md`). The
 
 ## 1. A missing file under /assets/ is not found (design D1, D3)
 
-- [ ] 1.1 Write the failing test `The server serves the web page › A missing file of the assets folder is not found` in `crates/board-server/tests/relay.rs` (a web folder with `index.html` and an `assets/` folder, `GET /assets/app-old.js`, function `serves_a_missing_file_of_the_assets_folder_is_not_found`; extend `get_with_web` to take extra files if needed); run `bash scripts/cargo.sh test -p board-server --test relay serves_a_missing_file` and see it fail on the status assertion (200 with the content of `index.html` received, 404 expected); commit it alone with its `Red:` line.
-- [ ] 1.2 Implement it: nest a `ServeDir` on `<web_root>/assets` at `/assets` without fallback, wrapped by the `Content-Security-Policy` and `Referrer-Policy` headers, in `crates/board-server/src/lib.rs`; run the same command until it passes; commit alone with its `Green:` line.
+- [x] 1.1 Write the failing test `The server serves the web page › A missing file of the assets folder is not found` in `crates/board-server/tests/relay.rs` (a web folder with `index.html` and an `assets/` folder, `GET /assets/app-old.js`, function `serves_a_missing_file_of_the_assets_folder_is_not_found`; extend `get_with_web` to take extra files if needed); run `bash scripts/cargo.sh test -p board-server --test relay serves_a_missing_file` and see it fail on the status assertion (200 with the content of `index.html` received, 404 expected); commit it alone with its `Red:` line.
+- [x] 1.2 Implement it: nest a `ServeDir` on `<web_root>/assets` at `/assets` without fallback, wrapped by the `Content-Security-Policy` and `Referrer-Policy` headers, in `crates/board-server/src/lib.rs`; run the same command until it passes; commit alone with its `Green:` line.
 
 ## 2. Existing assets and page routes keep today's answers
 
