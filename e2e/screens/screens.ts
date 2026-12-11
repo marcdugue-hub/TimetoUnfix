@@ -12,4 +12,11 @@ export interface Screen {
 	title: string
 }
 
-export const SCREENS: readonly Screen[] = []
+export const SCREENS: readonly Screen[] = [
+	{ name: 'sign-in', online: true, title: 'The sign-in screen with both provider buttons' },
+	{ name: 'owner-screen', online: true, title: 'A signed-in owner on the board of another owner' },
+	{ name: 'documents', online: true, title: 'The documents page of a signed-in owner' },
+	{ name: 'share-dialog', online: true, title: 'The Share dialog open on a board' },
+	{ name: 'account-menu', online: true, title: 'The account menu open on a board' },
+	{ name: 'privacy', online: true, title: 'The privacy page' },
+]

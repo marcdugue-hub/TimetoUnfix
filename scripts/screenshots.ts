@@ -5,16 +5,28 @@
 import type { Screen } from '../e2e/screens/screens.ts'
 
 /** The folder name of the pictures: `TTUFX_SCREENS_CHANGE`, else the branch without `change/`. */
-export function changeName(_env: Record<string, string | undefined>, _branch: string): string {
-	throw new Error('not implemented')
+export function changeName(env: Record<string, string | undefined>, branch: string): string {
+	const named = env.TTUFX_SCREENS_CHANGE?.trim()
+	if (named) return named
+	const bare = branch.trim().replace(/^change\//, '')
+	return bare === '' ? 'local' : bare
 }
 
 /** The declared screens named `names` (all of them when `names` is empty). */
-export function selectScreens(_declared: readonly Screen[], _names: string[]): Screen[] {
-	throw new Error('not implemented')
+export function selectScreens(declared: readonly Screen[], names: string[]): Screen[] {
+	if (names.length === 0) return [...declared]
+	const known = new Set(declared.map((s) => s.name))
+	const unknown = names.filter((n) => !known.has(n))
+	if (unknown.length > 0)
+		throw new Error(
+			`unknown screen ${unknown.join(', ')}; the declared screens are ${[...known].join(', ')}`,
+		)
+	return declared.filter((s) => names.includes(s.name))
 }
 
 /** The file names of the pictures of `selection`. */
-export function expectedShots(_selection: readonly Screen[]): string[] {
-	throw new Error('not implemented')
+export function expectedShots(selection: readonly Screen[]): string[] {
+	return selection.flatMap((s) =>
+		s.online ? [`${s.name}.png`, `${s.name}--themed.png`] : [`${s.name}.png`],
+	)
 }
