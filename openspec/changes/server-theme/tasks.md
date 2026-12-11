@@ -6,8 +6,8 @@ Sections 1 to 4 are the server part: they can be applied, verified (4.4) and mer
 
 - [x] 1.1 Write the failing tests `The theme comes from the configuration › The theme fields take their defaults` and `› The theme fields are read` in `crates/board-server/tests/config.rs`; run `bash scripts/cargo.sh test -p board-server --test config theme_fields`, expected failure: the TOML with `theme_dir` is refused as an unknown field (`Config::parse` returns `Err`), and the defaults test fails to find the fields: declare the three fields on `Config` with wrong defaults (`None`, 0, 0) in a `Stub:` line so that the failure is an assertion, not a compile error. Commit with its `Red:` line.
 - [x] 1.2 Implement it: `theme_dir`, `max_theme_file_bytes` (1 048 576), `max_theme_bytes` (5 242 880) in `Config` and `Default`, documented in `crates/board-server/board-server.example.toml` (`the_example_file_holds_the_defaults` keeps passing). Commit with its `Green:` line.
-- [ ] 1.3 Write the failing tests `The theme comes from the configuration › A theme directory over the data directory stops the server` and `› A theme cap of zero stops the server` in `config.rs` (through `refused_by_the_binary`); run `bash scripts/cargo.sh test -p board-server --test config stops_the_server`, expected failure: the binary starts (no error naming the field). Commit with its `Red:` line.
-- [ ] 1.4 Implement it: the checks of design D1 in `Config::check` (canonical paths when both exist, else normalised text). Commit with its `Green:` line.
+- [x] 1.3 Write the failing tests `The theme comes from the configuration › A theme directory over the data directory stops the server` and `› A theme cap of zero stops the server` in `config.rs` (through `refused_by_the_binary`); run `bash scripts/cargo.sh test -p board-server --test config stops_the_server`, expected failure: the binary starts (no error naming the field). Commit with its `Red:` line.
+- [x] 1.4 Implement it: the checks of design D1 in `Config::check` (canonical paths when both exist, else normalised text). Commit with its `Green:` line.
 
 ## 2. Serving the theme files
 

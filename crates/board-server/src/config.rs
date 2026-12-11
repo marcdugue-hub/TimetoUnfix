@@ -213,6 +213,38 @@ pub(crate) fn host_of(url: &str) -> &str {
     }
 }
 
+/// True when `outer` is `inner` or one of its ancestors (change `server-theme`, design D1):
+/// compared on canonical paths when both exist, else on the normalised text of their absolute
+/// paths.
+fn holds(outer: &std::path::Path, inner: &std::path::Path) -> bool {
+    match (outer.canonicalize(), inner.canonicalize()) {
+        (Ok(outer), Ok(inner)) => inner.starts_with(outer),
+        _ => lexical(inner).starts_with(lexical(outer)),
+    }
+}
+
+/// `path` made absolute against the current directory, its `.` dropped and its `..` resolved on
+/// the text.
+fn lexical(path: &std::path::Path) -> std::path::PathBuf {
+    use std::path::Component;
+    let absolute = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        std::env::current_dir().unwrap_or_default().join(path)
+    };
+    let mut out = std::path::PathBuf::new();
+    for part in absolute.components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                out.pop();
+            }
+            other => out.push(other),
+        }
+    }
+    out
+}
+
 /// The example configuration file: every field with its default, documented.
 pub const EXAMPLE: &str = include_str!("../board-server.example.toml");
 
@@ -274,6 +306,23 @@ impl Config {
         }
         if self.log_retention_days == Some(0) {
             return Err("log_retention_days: at least 1, or left out".to_owned());
+        }
+        // Change `server-theme`, design D1.
+        for (field, cap) in [
+            ("max_theme_file_bytes", self.max_theme_file_bytes),
+            ("max_theme_bytes", self.max_theme_bytes),
+        ] {
+            if cap == 0 {
+                return Err(format!("{field}: at least 1 (0 would refuse every theme file)"));
+            }
+        }
+        if let Some(theme) = &self.theme_dir
+            && holds(std::path::Path::new(theme), std::path::Path::new(&self.data_dir))
+        {
+            return Err(
+                "theme_dir: the theme directory may not be the data directory nor hold it"
+                    .to_owned(),
+            );
         }
         if self.owners.iter().filter(|o| o.admin).count() > 1 {
             return Err("owners: two admin entries (one `admin = true` at most)".to_owned());
