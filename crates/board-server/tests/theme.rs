@@ -296,3 +296,67 @@ async fn the_theme_comes_from_the_configuration_a_missing_theme_directory_leaves
     assert_eq!(missing.len(), 1, "{:?}", server.lines());
     assert_eq!(missing[0]["level"], "warn");
 }
+
+/// The answer to `GET /theme`, checked to be a 200 JSON answer with `Cache-Control: no-cache`.
+async fn description(addr: SocketAddr) -> serde_json::Value {
+    let answer = get(addr, "/theme").await;
+    assert_eq!(answer.status, 200, "{}", text(&answer));
+    assert_eq!(answer.header("cache-control"), Some("no-cache"));
+    answer.json()
+}
+
+/// The server describes its theme › Without a theme the description is empty
+#[tokio::test]
+async fn the_server_describes_its_theme_without_a_theme_the_description_is_empty() {
+    let folders = Folders::new();
+    folders.put("theme.css", "the style");
+    let addr = common::start(Config {
+        theme_dir: None,
+        ..folders.config()
+    })
+    .await;
+    assert_eq!(
+        description(addr).await,
+        serde_json::json!({ "stylesheet": null, "logo": null })
+    );
+}
+
+/// The server describes its theme › The description names the stylesheet and the logo
+#[tokio::test]
+async fn the_server_describes_its_theme_the_description_names_the_stylesheet_and_the_logo() {
+    let folders = Folders::new();
+    folders.put("theme.css", ":root { --ttufx-color-surface: #102030; }");
+    folders.put("logo.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\"/>");
+    folders.put(
+        "theme.json",
+        r#"{ "logo": "logo.svg", "logoAlt": "Example organisation", "logoLink": "https://example.org" }"#,
+    );
+    let addr = folders.start().await;
+    assert_eq!(
+        description(addr).await,
+        serde_json::json!({
+            "stylesheet": "/theme/theme.css",
+            "logo": {
+                "src": "/theme/logo.svg",
+                "alt": "Example organisation",
+                "link": "https://example.org"
+            }
+        })
+    );
+}
+
+/// The server describes its theme › A logo without a link is described without one
+#[tokio::test]
+async fn the_server_describes_its_theme_a_logo_without_a_link_is_described_without_one() {
+    let folders = Folders::new();
+    folders.put("logo.png", [0x89u8, b'P', b'N', b'G']);
+    folders.put("theme.json", r#"{ "logo": "logo.png", "logoAlt": "Example" }"#);
+    let addr = folders.start().await;
+    assert_eq!(
+        description(addr).await,
+        serde_json::json!({
+            "stylesheet": null,
+            "logo": { "src": "/theme/logo.png", "alt": "Example", "link": null }
+        })
+    );
+}
