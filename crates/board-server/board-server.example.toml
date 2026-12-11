@@ -90,6 +90,16 @@ max_version_requests_per_minute = 30
 # keeps none; the rotation is the host's. Left out, the page says the host decides. Not 0.
 # log_retention_days = 14
 
+# The theme of the online screens (change `server-theme`, decision 0135): a directory whose top
+# level holds theme.css, theme.json, fonts (.woff2) and a logo (.svg, .png, .webp), served at
+# /theme/<file>. Left out, the neutral default. It may not be the data directory nor hold it; a
+# directory that does not exist is logged as `theme-missing` and serves nothing until it exists.
+# theme_dir = "/data/theme"
+# The largest theme file served, in bytes (1 MiB); a larger one is not found.
+max_theme_file_bytes = 1048576
+# The largest theme served, the sum of its files, in bytes (5 MiB); beyond, no theme is served.
+max_theme_bytes = 5242880
+
 # The sign-in of the owners (change owner-auth). The address of the server as the browsers reach
 # it: the redirect addresses given to the providers are <public_url>/auth/<provider>/callback, and
 # the sign out, the display name and the owner joins must come from its origin. Required with a

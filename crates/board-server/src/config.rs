@@ -94,12 +94,11 @@ pub struct Config {
     /// How long the host keeps the server's log lines, in days, as the operator states it for the
     /// privacy page (design D1); left out, the page says the host decides.
     pub log_retention_days: Option<u64>,
-    /// Stub (change `server-theme`, task 1.1): not read from the file yet.
-    #[serde(skip)]
+    /// The directory of the server's theme (change `server-theme`, design D1); left out, no theme.
     pub theme_dir: Option<String>,
-    #[serde(skip)]
+    /// The largest theme file served, in bytes (design D2).
     pub max_theme_file_bytes: u64,
-    #[serde(skip)]
+    /// The largest theme served, the sum of its files, in bytes (design D3).
     pub max_theme_bytes: u64,
 }
 
@@ -154,8 +153,8 @@ impl Default for Config {
             reauth_seconds: 300,
             log_retention_days: None,
             theme_dir: None,
-            max_theme_file_bytes: 0,
-            max_theme_bytes: 0,
+            max_theme_file_bytes: 1_048_576,
+            max_theme_bytes: 5_242_880,
         }
     }
 }
