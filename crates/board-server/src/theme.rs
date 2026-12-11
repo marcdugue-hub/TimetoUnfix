@@ -81,8 +81,9 @@ struct Logo {
     link: Option<String>,
 }
 
-/// The fields of `theme.json` (design D5).
+/// The fields of `theme.json` (design D5); an unknown field refuses the file.
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct ThemeJson {
     logo: String,
     #[serde(rename = "logoAlt")]
@@ -109,20 +110,61 @@ pub(crate) async fn describe(State(hub): State<Arc<Hub>>) -> Response {
         .into_response()
 }
 
-/// The logo named by `theme.json`, when that file is served, parses, and names a served file
-/// (design D5).
+/// The logo named by `theme.json`, when that file is served and valid (design D5); an invalid
+/// `theme.json` is logged and drops the logo only.
 fn logo(config: &crate::Config) -> Option<Logo> {
     let (_, bytes) = theme_file(config, "theme.json")?;
-    let Ok(json) = serde_json::from_slice::<ThemeJson>(&bytes) else {
-        refused("theme.json", "invalid");
-        return None;
-    };
-    theme_file(config, &json.logo)?;
-    Some(Logo {
+    match valid_logo(config, &bytes) {
+        Ok(logo) => Some(logo),
+        Err(reason) => {
+            refused("theme.json", reason);
+            None
+        }
+    }
+}
+
+/// The logo of the `theme.json` holding `bytes`, or why it is refused (design D5).
+fn valid_logo(config: &crate::Config, bytes: &[u8]) -> Result<Logo, &'static str> {
+    let json: ThemeJson = serde_json::from_slice(bytes).map_err(|_| "invalid")?;
+    let alt = json.logo_alt.trim();
+    if alt.is_empty() || alt.chars().count() > 200 {
+        return Err("logo-alt");
+    }
+    if let Some(link) = &json.logo_link
+        && !is_secure_link(link)
+    {
+        return Err("logo-link");
+    }
+    let image = json
+        .logo
+        .rsplit_once('.')
+        .is_some_and(|(_, ext)| matches!(ext.to_ascii_lowercase().as_str(), "svg" | "png" | "webp"));
+    if !image || !is_name(&json.logo) {
+        return Err("logo-name");
+    }
+    if theme_file(config, &json.logo).is_none() {
+        return Err("logo-missing");
+    }
+    Ok(Logo {
         src: format!("/theme/{}", json.logo),
-        alt: json.logo_alt,
+        alt: alt.to_owned(),
         link: json.logo_link,
     })
+}
+
+/// True when `link` is an absolute `https` address with a host and no credentials, without
+/// spaces, control characters or backslashes (design D5).
+fn is_secure_link(link: &str) -> bool {
+    let Some(rest) = link.strip_prefix("https://") else {
+        return false;
+    };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let host = authority.split(':').next().unwrap_or_default();
+    !host.is_empty()
+        && !authority.contains('@')
+        && !link
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control() || c == '\\')
 }
 
 /// Logs the refusal of the theme file `name` for `reason` (design D2).
@@ -147,6 +189,11 @@ fn theme_file(config: &crate::Config, name: &str) -> Option<(&'static str, Vec<u
         config.max_theme_file_bytes,
         config.max_theme_bytes,
     ) {
+        // The board font stays the product's (design D6).
+        Ok(bytes) if name == "theme.css" && contains(&bytes, b"--ttufx-font-base") => {
+            refused(name, "font-base");
+            None
+        }
         Ok(bytes) => Some((kind, bytes)),
         Err(Some(reason)) => {
             refused(name, reason);
@@ -154,6 +201,11 @@ fn theme_file(config: &crate::Config, name: &str) -> Option<(&'static str, Vec<u
         }
         Err(None) => None,
     }
+}
+
+/// True when `bytes` hold `needle`.
+fn contains(bytes: &[u8], needle: &[u8]) -> bool {
+    bytes.windows(needle.len()).any(|window| window == needle)
 }
 
 /// Why a theme file is not served: `None` when it is simply missing (or not a regular file),
