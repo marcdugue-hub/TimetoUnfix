@@ -13,6 +13,7 @@ Images used or considered by the editor, with the license of each set. Read this
 | `avatars/dicebear/` | Drawn people avatars, 4 styles x 24 samples | CC0 1.0 (no obligation) |
 | `avatars/robots/` | Twelve robot faces drawn for the project, `robot-01` to `robot-12`. **Bundled in the application** (the AI tab of the face grid) | MIT OR Apache-2.0 (the license of the project code) |
 | `build/icon.svg` | The icon of the application, "the bars over the Base": an original drawing of the project (no unFIX logo, no pictogram of `pictos/`, no Microsoft Office icon), in the Crew colors of the visual norm. **Bundled in the application** (the icon files generated from it, see below) | MIT OR Apache-2.0 (the license of the project code) |
+| [`brands/`](brands/README.md) | The marks of the sign-in providers: the Google "G" and the four-square Microsoft logo, for their sign-in buttons only (decision 0137). **Bundled in the application** (as inline SVG in the page) | Trademarks of Google and Microsoft, used as their sign-in button guidelines allow; not an open license |
 | [`fonts/`](#fonts) | Licenses of the four bundled text fonts: Inter, Lora, Caveat, JetBrains Mono. **Bundled in the application** (`@fontsource/*`, latin woff2 only; the build ships their notices in `THIRD_PARTY_NOTICES`) | SIL OFL 1.1 |
 
 Rules of the project (see `AGENTS.md`): official unFIX images are documentation only and are never bundled, except the official cards in `assets/cards/` (decision 0027); Microsoft Office icons are never used.
