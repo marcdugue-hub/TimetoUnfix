@@ -18,21 +18,27 @@ export interface Credit {
 	url: string
 }
 
+export const CREATOR_NAME = 'Marc Dugué'
+
+export const APPLICATION_CREDIT: Credit = {
+	id: 'application',
+	name: 'TimeToUnfix',
+	source: `${CREATOR_NAME}, Le sens de l'IA`,
+	license: 'MIT OR Apache-2.0',
+	url: 'https://github.com/marcdugue-hub/TimetoUnfix',
+}
+
+export const UNFIX_CREDIT: Credit = {
+	id: 'unfix',
+	name: 'unFIX content and diagram conventions',
+	source: 'unFIX / M3K',
+	license: 'CC BY-NC-SA',
+	url: 'https://unfix.com/',
+}
+
 export const CREDITS: readonly Credit[] = [
-	{
-		id: 'application',
-		name: 'TimeToUnfix',
-		source: "Marc Dugué, Le sens de l'IA",
-		license: 'MIT OR Apache-2.0',
-		url: 'https://github.com/marcdugue-hub/TimetoUnfix',
-	},
-	{
-		id: 'unfix',
-		name: 'unFIX content and diagram conventions',
-		source: 'unFIX / M3K',
-		license: 'CC BY-NC-SA',
-		url: 'https://unfix.com/',
-	},
+	APPLICATION_CREDIT,
+	UNFIX_CREDIT,
 	{
 		id: 'cards',
 		name: 'Official unFIX cards',

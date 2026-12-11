@@ -9,6 +9,7 @@ import type { BoardEntry, BoardPage, DocumentsList, Refused, TrashEntry } from '
 import type { ServerLogo as Logo } from '../collab/theme'
 import { ShareDialog, type ShareDialogProps } from '../share/ShareDialog'
 import { ServerLogo } from '../theme/ServerLogo'
+import { DocumentsAbout } from './DocumentsAbout'
 import { matches } from './search'
 import { type VersionsCalls, VersionsDialog } from './VersionsDialog'
 
@@ -380,94 +381,116 @@ export function DocumentsPage({
 		</section>
 	)
 	return (
-		<main className="documents-page" data-testid="documents-page">
-			<div className="documents-top">
-				<ServerLogo logo={logo} />
-				<p className="documents-banner" role="note">
-					{t('documents.banner')}
-				</p>
-				<PrivacyLink t={t} />
-			</div>
-			<div className="documents-toolbar">
-				<button type="button" className="documents-button-primary" onClick={() => void create()}>
-					{t('documents.new')}
-				</button>
-				<button type="button" className="documents-button" onClick={() => chooser.current?.click()}>
-					{t('documents.import')}
-				</button>
-				<input
-					ref={chooser}
-					type="file"
-					accept=".ttufx"
-					hidden
-					data-testid="import-file"
-					onChange={(event) => {
-						const file = event.target.files?.[0]
-						event.target.value = ''
-						if (file) void importFile(file)
-					}}
-				/>
-				<input
-					type="search"
-					className="documents-search"
-					aria-label={t('documents.search')}
-					placeholder={t('documents.search')}
-					value={query}
-					onChange={(event) => setQuery(event.target.value)}
-				/>
-			</div>
-			{refusal && (
-				<p className="documents-refusal" role="alert">
-					{refusal}
-				</p>
-			)}
-			{list && (
-				<div className="documents-list" data-testid="documents-list">
-					{boards('documents.mine', list.mine)}
-					{boards('documents.shared', list.shared)}
-					{trash(list.trash)}
+		<div className="documents-page" data-testid="documents-page">
+			<div className="documents-sticky">
+				{/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: This header is outside main and has the implicit banner role. */}
+				<header className="documents-top" aria-labelledby="documents-title">
+					<ServerLogo
+						logo={logo}
+						fallback={
+							<span
+								className="documents-logo-placeholder"
+								data-testid="documents-logo-placeholder"
+								aria-hidden="true"
+							/>
+						}
+					/>
+					<h1 id="documents-title">TimeToUnfix</h1>
+					<DocumentsAbout t={t} />
+				</header>
+				<div className="documents-notice">
+					<p className="documents-banner" role="note">
+						{t('documents.banner')}
+					</p>
+					<PrivacyLink t={t} />
 				</div>
-			)}
-			<section className="documents-section documents-account" aria-label={t('account.section')}>
-				<h2>{t('account.section')}</h2>
-				<button
-					type="button"
-					className="documents-button-danger"
-					onClick={() => {
-						setDeleteFailed(false)
-						setDeleting(true)
-					}}
-				>
-					{t('account.delete')}
-				</button>
-			</section>
-			{deleting && (
-				<DeleteAccountDialog
-					t={t}
-					failed={deleteFailed}
-					reauthFailed={reauthFailed}
-					onConfirm={() => void removeAccount()}
-					onClose={closeDeleting}
-				/>
-			)}
-			{sharing && (
-				<ShareDialog
-					{...sharing.calls}
-					open
-					t={t}
-					pages={sharing.pages}
-					currentPage={sharing.pages[0]?.id ?? ''}
-					onClose={() => setSharing(null)}
-				/>
-			)}
-			{versioning && (
-				<VersionsDialog
-					{...versioning.calls}
-					title={versioning.title}
-					t={t}
-					onClose={() => setVersioning(null)}
-				/>
-			)}
-		</main>
+			</div>
+			<main>
+				<div className="documents-toolbar">
+					<button type="button" className="documents-button-primary" onClick={() => void create()}>
+						{t('documents.new')}
+					</button>
+					<button
+						type="button"
+						className="documents-button"
+						onClick={() => chooser.current?.click()}
+					>
+						{t('documents.import')}
+					</button>
+					<input
+						ref={chooser}
+						type="file"
+						accept=".ttufx"
+						hidden
+						data-testid="import-file"
+						onChange={(event) => {
+							const file = event.target.files?.[0]
+							event.target.value = ''
+							if (file) void importFile(file)
+						}}
+					/>
+					<input
+						type="search"
+						className="documents-search"
+						aria-label={t('documents.search')}
+						placeholder={t('documents.search')}
+						value={query}
+						onChange={(event) => setQuery(event.target.value)}
+					/>
+				</div>
+				{refusal && (
+					<p className="documents-refusal" role="alert">
+						{refusal}
+					</p>
+				)}
+				{list && (
+					<div className="documents-list" data-testid="documents-list">
+						{boards('documents.mine', list.mine)}
+						{boards('documents.shared', list.shared)}
+						{trash(list.trash)}
+					</div>
+				)}
+				<section className="documents-section documents-account" aria-label={t('account.section')}>
+					<h2>{t('account.section')}</h2>
+					<button
+						type="button"
+						className="documents-button-danger"
+						onClick={() => {
+							setDeleteFailed(false)
+							setDeleting(true)
+						}}
+					>
+						{t('account.delete')}
+					</button>
+				</section>
+				{deleting && (
+					<DeleteAccountDialog
+						t={t}
+						failed={deleteFailed}
+						reauthFailed={reauthFailed}
+						onConfirm={() => void removeAccount()}
+						onClose={closeDeleting}
+					/>
+				)}
+				{sharing && (
+					<ShareDialog
+						{...sharing.calls}
+						open
+						t={t}
+						pages={sharing.pages}
+						currentPage={sharing.pages[0]?.id ?? ''}
+						onClose={() => setSharing(null)}
+					/>
+				)}
+				{versioning && (
+					<VersionsDialog
+						{...versioning.calls}
+						title={versioning.title}
+						t={t}
+						onClose={() => setVersioning(null)}
+					/>
+				)}
+			</main>
+		</div>
 	)
 }

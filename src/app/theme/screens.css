@@ -18,7 +18,8 @@
 .privacy-link,
 .share-dialog .help-close,
 .versions-dialog .help-close,
-.account-delete-dialog .help-close {
+.account-delete-dialog .help-close,
+.documents-about-dialog .help-close {
 	transition-property: background-color, border-color, color;
 	transition-duration: var(--ttufx-motion-duration);
 	transition-timing-function: var(--ttufx-motion-easing);
@@ -37,7 +38,8 @@
 	.privacy-link,
 	.share-dialog .help-close,
 	.versions-dialog .help-close,
-	.account-delete-dialog .help-close {
+	.account-delete-dialog .help-close,
+	.documents-about-dialog .help-close {
 		transition-duration: 0s;
 	}
 }
@@ -49,7 +51,8 @@
  */
 .share-dialog,
 .versions-dialog,
-.account-delete-dialog {
+.account-delete-dialog,
+.documents-about-dialog {
 	border: 1px solid var(--ttufx-color-border);
 	border-radius: var(--ttufx-radius-card);
 	background: var(--ttufx-color-surface);
@@ -60,26 +63,30 @@
 
 .share-dialog::backdrop,
 .versions-dialog::backdrop,
-.account-delete-dialog::backdrop {
+.account-delete-dialog::backdrop,
+.documents-about-dialog::backdrop {
 	background: var(--ttufx-color-backdrop);
 }
 
 .share-dialog .help-header,
 .versions-dialog .help-header,
-.account-delete-dialog .help-header {
+.account-delete-dialog .help-header,
+.documents-about-dialog .help-header {
 	border-bottom: 1px solid var(--ttufx-color-divider);
 }
 
 .share-dialog .help-title,
 .versions-dialog .help-title,
-.account-delete-dialog .help-title {
+.account-delete-dialog .help-title,
+.documents-about-dialog .help-title {
 	font-family: var(--ttufx-font-heading);
 	font-size: var(--ttufx-font-size-title);
 }
 
 .share-dialog .help-close,
 .versions-dialog .help-close,
-.account-delete-dialog .help-close {
+.account-delete-dialog .help-close,
+.documents-about-dialog .help-close {
 	border-radius: var(--ttufx-radius-control);
 	color: var(--ttufx-color-text);
 	font-size: var(--ttufx-font-size-screen-heading);
@@ -87,13 +94,15 @@
 
 .share-dialog .help-close:hover,
 .versions-dialog .help-close:hover,
-.account-delete-dialog .help-close:hover {
+.account-delete-dialog .help-close:hover,
+.documents-about-dialog .help-close:hover {
 	background: var(--ttufx-color-hover);
 }
 
 .share-dialog .help-close:focus-visible,
 .versions-dialog .help-close:focus-visible,
-.account-delete-dialog .help-close:focus-visible {
+.account-delete-dialog .help-close:focus-visible,
+.documents-about-dialog .help-close:focus-visible {
 	outline: var(--ttufx-focus-ring-width) solid var(--ttufx-focus-ring-color);
 }
 
@@ -415,11 +424,84 @@ button.account-screen-provider:disabled {
 	outline-offset: 2px;
 }
 
-/* The banner and the link "Privacy" (change account-deletion-privacy) stay at the top. */
-.documents-top {
+/* Keep the themed header and the backup notice together while the list scrolls. */
+.documents-sticky {
 	position: sticky;
 	top: 0;
 	z-index: 1;
+	padding-top: var(--ttufx-space-3);
+}
+
+.documents-top {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--ttufx-space-5);
+	margin: 0 var(--ttufx-space-3) var(--ttufx-space-3);
+	padding: var(--ttufx-space-4) var(--ttufx-space-7);
+	background: var(--ttufx-color-surface);
+	color: var(--ttufx-color-text);
+	border: 1px solid var(--ttufx-color-border);
+	border-radius: var(--ttufx-radius-card);
+	box-shadow: var(--ttufx-shadow-card);
+}
+
+.documents-top h1 {
+	margin: 0;
+	font-family: var(--ttufx-font-heading);
+	font-size: var(--ttufx-font-size-page-heading);
+	font-weight: var(--ttufx-font-weight-heading);
+}
+
+.documents-about-button {
+	margin-inline-start: auto;
+}
+
+.documents-about-dialog .help-close {
+	margin-inline-start: auto;
+}
+
+.documents-about-body {
+	padding: var(--ttufx-space-7);
+}
+
+.documents-about-body p {
+	margin: 0 0 var(--ttufx-space-4);
+}
+
+.documents-about-body dl {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: var(--ttufx-space-3) var(--ttufx-space-7);
+	margin: var(--ttufx-space-7) 0 0;
+}
+
+.documents-about-body dd {
+	margin: 0;
+}
+
+.documents-about-body a {
+	color: var(--ttufx-color-link);
+}
+
+.documents-about-body a:focus-visible {
+	outline: var(--ttufx-focus-ring-width) solid var(--ttufx-focus-ring-color);
+}
+
+.documents-logo-placeholder {
+	display: block;
+	width: clamp(72px, 22vw, 112px);
+	height: var(--ttufx-space-10);
+	border-radius: var(--ttufx-radius-control);
+	background:
+		linear-gradient(var(--ttufx-color-border-strong), var(--ttufx-color-border-strong)) 12px center
+		/ 12px 12px no-repeat,
+		linear-gradient(var(--ttufx-color-border), var(--ttufx-color-border)) 32px center /
+		calc(100% - 44px) 6px no-repeat,
+		var(--ttufx-color-background-alt);
+}
+
+.documents-notice {
 	display: flex;
 	align-items: center;
 	gap: var(--ttufx-space-5);
@@ -435,7 +517,7 @@ button.account-screen-provider:disabled {
 	padding: var(--ttufx-space-4) var(--ttufx-space-7);
 }
 
-.documents-top .privacy-link {
+.documents-notice .privacy-link {
 	color: inherit;
 }
 
@@ -704,7 +786,16 @@ button.account-screen-provider:disabled {
 	margin-bottom: var(--ttufx-space-7);
 }
 
-.documents-top > .server-logo,
+.documents-top .server-logo,
 .documents-top > .server-logo-link {
 	flex: none;
+	max-width: min(240px, 36vw);
+}
+
+.documents-top > .server-logo-link {
+	align-self: center;
+}
+
+.documents-top > .server-logo-link > .server-logo {
+	max-width: 100%;
 }
