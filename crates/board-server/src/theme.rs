@@ -6,6 +6,7 @@ use std::sync::Arc;
 use axum::extract::{Path, State};
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use serde::{Deserialize, Serialize};
 
 use crate::{Hub, log};
 use crate::media::MEDIA_POLICY;
@@ -48,26 +49,8 @@ fn not_found() -> Response {
 /// `GET`/`HEAD /theme/{*name}` (design D2, D4): the file `name` of the theme directory, read at
 /// each request.
 pub(crate) async fn serve(Path(name): Path<String>, State(hub): State<Arc<Hub>>) -> Response {
-    let Some(dir) = &hub.config.theme_dir else {
-        return not_found();
-    };
-    if !is_name(&name) {
-        return not_found();
-    }
-    let Some(kind) = content_type(&name) else {
-        return not_found();
-    };
-    let (dir, file_cap, theme_cap) = (
-        std::path::PathBuf::from(dir),
-        hub.config.max_theme_file_bytes,
-        hub.config.max_theme_bytes,
-    );
-    let read = {
-        let name = name.clone();
-        tokio::task::spawn_blocking(move || read_file(&dir, &name, file_cap, theme_cap)).await
-    };
-    match read {
-        Ok(Ok(bytes)) => (
+    match tokio::task::spawn_blocking(move || theme_file(&hub.config, &name)).await {
+        Ok(Some((kind, bytes))) => (
             StatusCode::OK,
             [
                 (header::CONTENT_TYPE, kind),
@@ -79,14 +62,97 @@ pub(crate) async fn serve(Path(name): Path<String>, State(hub): State<Arc<Hub>>)
             bytes,
         )
             .into_response(),
-        Ok(Err(Some(reason))) => {
-            log::warn(
-                "theme-refused",
-                serde_json::json!({ "name": name, "reason": reason }),
-            );
-            not_found()
-        }
         _ => not_found(),
+    }
+}
+
+/// The description of the theme (design D5).
+#[derive(Serialize)]
+struct Description {
+    stylesheet: Option<&'static str>,
+    logo: Option<Logo>,
+}
+
+/// The logo of the description (design D5).
+#[derive(Serialize)]
+struct Logo {
+    src: String,
+    alt: String,
+    link: Option<String>,
+}
+
+/// The fields of `theme.json` (design D5).
+#[derive(Deserialize)]
+struct ThemeJson {
+    logo: String,
+    #[serde(rename = "logoAlt")]
+    logo_alt: String,
+    #[serde(rename = "logoLink")]
+    logo_link: Option<String>,
+}
+
+/// `GET /theme` (design D5): what the theme holds, checked once, for the page.
+pub(crate) async fn describe(State(hub): State<Arc<Hub>>) -> Response {
+    let described = tokio::task::spawn_blocking(move || Description {
+        stylesheet: theme_file(&hub.config, "theme.css").map(|_| "/theme/theme.css"),
+        logo: logo(&hub.config),
+    })
+    .await
+    .unwrap_or(Description {
+        stylesheet: None,
+        logo: None,
+    });
+    (
+        [(header::CACHE_CONTROL, "no-cache")],
+        axum::Json(described),
+    )
+        .into_response()
+}
+
+/// The logo named by `theme.json`, when that file is served, parses, and names a served file
+/// (design D5).
+fn logo(config: &crate::Config) -> Option<Logo> {
+    let (_, bytes) = theme_file(config, "theme.json")?;
+    let Ok(json) = serde_json::from_slice::<ThemeJson>(&bytes) else {
+        refused("theme.json", "invalid");
+        return None;
+    };
+    theme_file(config, &json.logo)?;
+    Some(Logo {
+        src: format!("/theme/{}", json.logo),
+        alt: json.logo_alt,
+        link: json.logo_link,
+    })
+}
+
+/// Logs the refusal of the theme file `name` for `reason` (design D2).
+fn refused(name: &str, reason: &str) {
+    log::warn(
+        "theme-refused",
+        serde_json::json!({ "name": name, "reason": reason }),
+    );
+}
+
+/// The theme file `name` of the configuration (design D2, D3): its content type and its bytes,
+/// or `None` when it is missing or refused (a refusal is logged).
+fn theme_file(config: &crate::Config, name: &str) -> Option<(&'static str, Vec<u8>)> {
+    let dir = config.theme_dir.as_ref()?;
+    if !is_name(name) {
+        return None;
+    }
+    let kind = content_type(name)?;
+    match read_file(
+        std::path::Path::new(dir),
+        name,
+        config.max_theme_file_bytes,
+        config.max_theme_bytes,
+    ) {
+        Ok(bytes) => Some((kind, bytes)),
+        Err(Some(reason)) => {
+            refused(name, reason);
+            None
+        }
+        Err(None) => None,
     }
 }
 

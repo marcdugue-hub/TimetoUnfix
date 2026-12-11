@@ -22,8 +22,8 @@ Sections 1 to 4 are the server part: they can be applied, verified (4.4) and mer
 
 ## 3. The theme description
 
-- [ ] 3.1 Write the failing tests `The server describes its theme › Without a theme the description is empty`, `› The description names the stylesheet and the logo` and `› A logo without a link is described without one` in `tests/theme.rs`; run `bash scripts/cargo.sh test -p board-server --test theme describes`, expected failure: `/theme` answers `index.html` (no route), not JSON. Commit with its `Red:` line.
-- [ ] 3.2 Implement it: `GET /theme` of design D5 (`serde` struct of `theme.json` with `deny_unknown_fields`, the logo checked by the file rule of 2.2), `Cache-Control: no-cache`. Commit with its `Green:` line.
+- [x] 3.1 Write the failing tests `The server describes its theme › Without a theme the description is empty`, `› The description names the stylesheet and the logo` and `› A logo without a link is described without one` in `tests/theme.rs`; run `bash scripts/cargo.sh test -p board-server --test theme describes`, expected failure: `/theme` answers `index.html` (no route), not JSON. Commit with its `Red:` line.
+- [x] 3.2 Implement it: `GET /theme` of design D5 (`serde` struct of `theme.json` with `deny_unknown_fields`, the logo checked by the file rule of 2.2), `Cache-Control: no-cache`. Commit with its `Green:` line.
 - [ ] 3.3 Write the failing tests `› An invalid theme description drops the logo only` and `› A theme stylesheet cannot set the base font`; run `bash scripts/cargo.sh test -p board-server --test theme describes`, expected failure: the `http` and `javascript:` links and the `theme.css` logo are accepted, `theme.css` with `--ttufx-font-base` is described and served, no `theme-refused` line. Commit with its `Red:` line.
 - [ ] 3.4 Implement it: the checks of `logoAlt` (trimmed, 1 to 200 characters), `logoLink` (absolute `https`, a host, no credentials), the logo extension, the `font-base` refusal of design D6 shared by both routes, each refusal logged. Commit with its `Green:` line.
 - [ ] 3.5 Refactor if needed: one function judges a theme file for both routes (D2, D3, D6); tests unchanged and green.
