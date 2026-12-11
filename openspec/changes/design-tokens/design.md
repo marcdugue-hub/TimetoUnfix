@@ -12,7 +12,6 @@ See proposal.md (Why). Today the rules of the screens of epic #313 sit in `src/a
 **Non-Goals:**
 - Restyling the screens (#308 to #310), loading a theme from the server, a logo (#307).
 - Any change to the board, its toolbars, the Help dialog or the desktop app; no dark mode.
-- Non-text contrast (WCAG 1.4.11) of the field borders (`#b0b0b0` on white, 2.1:1): today's look, kept; #308 to #310 may raise it through `--ttufx-field-border`.
 
 ## Decisions
 
@@ -30,7 +29,7 @@ See proposal.md (Why). Today the rules of the screens of epic #313 sit in `src/a
 
 ### D4. The token set (decision 0132 lists it; 75 public tokens)
 
-- Colours (24): `background` `#ffffff`, `background-alt` `#f4f4f4`, `surface` `#ffffff`, `border` `#d0d0d0`, `border-strong` `#b0b0b0`, `divider` `#e0e0e0`, `text` `#1a1a1a`, `text-muted` `#6b6b70`, `text-disabled` `#767676`, `link` `#0b57d0`, `accent` `#0b57d0`, `accent-text` `#ffffff`, `accent-soft` `#f0f4ff`, `hover` `#eef2f8`, `success` `#1b5e20`, `danger` `#b3261e`, `danger-text` `#ffffff`, `danger-soft` `#fdecea`, `danger-soft-text` `#611a15`, `danger-soft-border` `#f5c6c2`, `notice` `#fff4ce`, `notice-text` `#3d2f00`, `notice-border` `#e6d48a`, `backdrop` `rgba(0, 0, 0, 0.28)`; each named `--ttufx-color-<name>`.
+- Colours (24): `background` `#ffffff`, `background-alt` `#f4f4f4`, `surface` `#ffffff`, `border` `#d0d0d0`, `border-strong` `#8a8a8a`, `divider` `#e0e0e0`, `text` `#1a1a1a`, `text-muted` `#6b6b70`, `text-disabled` `#767676`, `link` `#0b57d0`, `accent` `#0b57d0`, `accent-text` `#ffffff`, `accent-soft` `#f0f4ff`, `hover` `#eef2f8`, `success` `#1b5e20`, `danger` `#b3261e`, `danger-text` `#ffffff`, `danger-soft` `#fdecea`, `danger-soft-text` `#611a15`, `danger-soft-border` `#f5c6c2`, `notice` `#fff4ce`, `notice-text` `#3d2f00`, `notice-border` `#e6d48a`, `backdrop` `rgba(0, 0, 0, 0.28)`; each named `--ttufx-color-<name>`.
 - Typography (15): `--ttufx-font-heading`, `--ttufx-font-body` (`system-ui, sans-serif`), `--ttufx-font-mono` (`ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`); `--ttufx-font-weight-strong` 600, `--ttufx-font-weight-heading` 700; `--ttufx-line-height-body` 1.4, `--ttufx-line-height-reading` 1.5; sizes `--ttufx-font-size-small` 13px, `-body` 14px, `-reading` 15px, `-title` 16px, `-section` 17px, `-dialog-heading` 18px, `-screen-heading` 20px, `-page-heading` 24px.
 - Spacing (12): `--ttufx-space-1` to `-12` = 4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 48 px (every gap, padding and margin of the screens today).
 - Radii (4): `--ttufx-radius-control` 6px, `-card` 8px, `-pill` 16px, `-round` 50%.
@@ -47,14 +46,15 @@ Component tokens default to `var()` of the base tokens, so a theme can set only 
 - The Share confirmation box `#fff8e1` / `#f0d58c` takes the notice tokens `#fff4ce` / `#e6d48a`.
 - The dialogs' font stack `system-ui, -apple-system, "Segoe UI", Roboto, sans-serif` becomes `system-ui, sans-serif` (same rendered font in Chromium, Firefox and WebKit).
 - Disabled text `#8a8a8a` (3.45:1 on white) becomes `#767676` (4.54:1). WCAG 1.4.3 exempts inactive controls, but the brief asks every pair at AA; the darkest grey that still reads as disabled next to `#1a1a1a` was chosen.
+- Control boundaries (coordinator's decision, last comment of #312): field borders, button borders and the focus ring meet 3:1 against their background (WCAG 1.4.11). `border-strong` (the default of `--ttufx-field-border` and `--ttufx-button-border`) goes from `#b0b0b0` (2.1:1 on white) to `#8a8a8a` (3.45:1 on white, 3.14:1 on `background-alt`); the focus ring `#0b57d0` is already 6.39:1. The Vitest check reads `BOUNDARY_PAIRS` from `tokens.ts`.
 - `.versions-kind` keeps `opacity: 0.75` (≈ 7:1 on white), not a colour.
 
-Checked pairs (ratio): text on surface 17.4, text on background-alt 15.8, text on notice 15.8, text on hover 15.5, text on accent-soft 15.8, text-muted on surface 5.30, text-muted on background-alt 4.82, text-disabled on surface 4.54, link on surface 6.39, link on accent-soft 5.81, accent-text on accent 6.39, success on surface 7.87, danger-text on danger 6.54, danger-soft-text on danger-soft 11.0, notice-text on notice 11.9. The Vitest check reads this list from `tokens.ts` (`TEXT_PAIRS`).
+Checked pairs (ratio): text on surface 17.4, text on background-alt 15.8, text on notice 15.8, text on hover 15.5, text on accent-soft 15.8, text-muted on surface 5.30, text-muted on background-alt 4.82, text-disabled on surface 4.54, link on surface 6.39, link on accent-soft 5.81, accent-text on accent 6.39, success on surface 7.87, danger-text on danger 6.54, danger-soft-text on danger-soft 11.0, notice-text on notice 11.9. The Vitest check reads this list from `tokens.ts` (`TEXT_PAIRS`). Boundary pairs (3:1): field-border on field-background and on surface, button-border on button-background and on surface, focus-ring-color on surface and on background-alt, button-primary-border on surface.
 
 ### D6. Checks
 
 - `src/app/theme/screens.test.ts` (Vitest): parses `screens.css` with a small regex reader (declarations only, comments stripped) and fails on a hex colour, `rgb(`/`rgba(`/`hsl(`/`hsla(`, a CSS named colour other than `transparent`, `currentColor` and `inherit`, a `font-family` or `font` shorthand family that is not a `var(--ttufx-…)` or `inherit`, and a `var(--ttufx-…)` not in `THEME_TOKENS`.
-- `src/app/theme/tokens.test.ts` (Vitest): `tokens.css` defines exactly `THEME_TOKENS` plus `--ttufx-font-base`; every `TEXT_PAIRS` pair, resolved through `var()` chains, is at least 4.5:1.
+- `src/app/theme/tokens.test.ts` (Vitest): `tokens.css` defines exactly `THEME_TOKENS` plus `--ttufx-font-base`; every `TEXT_PAIRS` pair, resolved through `var()` chains, is at least 4.5:1, and every `BOUNDARY_PAIRS` pair at least 3:1.
 - `e2e/screen-theme.spec.ts` (Playwright): the UI scenarios, setting tokens with `page.addStyleTag({ content: ':root { … }' })` and reading `getComputedStyle`. The signed-in scenarios use the fake provider (`e2e/helpers/auth.ts`), the name screen a guest link (`e2e/helpers/links.ts`).
 - Scenario names are those of the spec; the two source checks are Vitest by the brief's choice, not gestures.
 

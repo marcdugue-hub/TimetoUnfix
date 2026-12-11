@@ -80,6 +80,20 @@ Every pair of a text colour and the background it is shown on in the default the
 - **WHEN** the guest empties the name field
 - **THEN** the Join button is disabled and its text is `#767676` on white
 
+### Requirement: Control boundaries of the default theme meet WCAG 1.4.11
+
+Every boundary that identifies a control of the screens outside the board in the default theme (field borders, button borders, the focus ring) SHALL have a contrast ratio of at least 3 to 1 against the background it is shown on.
+
+#### Scenario: Every control boundary reaches 3 to 1
+- **GIVEN** the default values of the tokens and the list of boundary and background pairs of decision 0132
+- **WHEN** the contrast ratio of each pair is computed with the WCAG 2.1 formula
+- **THEN** every ratio is at least 3
+
+#### Scenario: The name field border reads at 3 to 1
+- **GIVEN** a guest opening a guest link, on the name screen
+- **WHEN** the screen is shown with the default theme
+- **THEN** the name field has a border `#8a8a8a` on white
+
 ### Requirement: The token names are a public contract
 
 Every token named in decision 0132 SHALL have a default value in the default theme, and the screens outside the board SHALL use no `--ttufx-` token outside that list.
