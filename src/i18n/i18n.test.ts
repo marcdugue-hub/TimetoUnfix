@@ -98,8 +98,8 @@ describe('Dictionaries', () => {
 	)
 
 	it('holds the name of every defined kind in both languages', () => {
-		// 51 kinds since `frames` (spec `shape-definitions` changed).
-		expect(kinds).toHaveLength(51)
+		// Includes Start and Subprocess.
+		expect(kinds).toHaveLength(53)
 		for (const def of kinds) {
 			expect(dictionaries.en, def.nameKey).toHaveProperty([def.nameKey])
 			expect(dictionaries.fr, def.nameKey).toHaveProperty([def.nameKey])
@@ -112,9 +112,9 @@ describe('Dictionaries', () => {
 		expect(names.filter((k) => !defined.has(k))).toEqual([])
 	})
 
-	it.each(['en', 'fr'] as const)('gives the 51 kinds 51 different names in %s', (language) => {
+	it.each(['en', 'fr'] as const)('gives the 53 kinds 53 different names in %s', (language) => {
 		const names = kinds.map((d) => nameOf(language, d))
-		expect(new Set(names).size).toBe(51)
+		expect(new Set(names).size).toBe(53)
 		expect(names.filter((n) => !n)).toEqual([])
 	})
 
@@ -945,10 +945,12 @@ describe('The free shapes and the Shapes group are named in both languages', () 
 		'kind.shapeRect': ['Rectangle', 'Rectangle'],
 		'kind.shapeDiamond': ['Diamond', 'Losange'],
 		'kind.shapeTriangle': ['Triangle', 'Triangle'],
+		'kind.shapeStart': ['Start', 'Début'],
+		'kind.shapeSubprocess': ['Subprocess', 'Sous-processus'],
 		'palette.family.shapes': ['Shapes', 'Formes'],
 	} as const
 
-	it('names the four free shapes and the Shapes group in English and in French', () => {
+	it('names the six free shapes and the Shapes group in English and in French', () => {
 		for (const [key, [en, fr]] of Object.entries(NAMES)) {
 			expect(dictionaries.en[key as Key], key).toBe(en)
 			expect(dictionaries.fr[key as Key], key).toBe(fr)
@@ -962,6 +964,8 @@ describe('The free shapes and the Shapes group are named in both languages', () 
 			'kind.shapeRect',
 			'kind.shapeDiamond',
 			'kind.shapeTriangle',
+			'kind.shapeStart',
+			'kind.shapeSubprocess',
 		])
 	})
 })
