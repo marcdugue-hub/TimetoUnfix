@@ -410,6 +410,11 @@ button.account-screen-provider:disabled {
 	color: var(--ttufx-color-link);
 }
 
+.privacy-link:focus-visible {
+	outline: var(--ttufx-focus-ring-width) solid var(--ttufx-focus-ring-color);
+	outline-offset: 2px;
+}
+
 /* The banner and the link "Privacy" (change account-deletion-privacy) stay at the top. */
 .documents-top {
 	position: sticky;
