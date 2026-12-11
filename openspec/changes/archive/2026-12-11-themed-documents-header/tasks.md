@@ -12,4 +12,4 @@
 
 ## 3. Verification
 
-- [ ] 3.1 Run the relevant Documents and server theme suites, lint and type checking. Inspect screenshots in the default and example themes.
+- [x] 3.1 Run the relevant Documents and server theme suites, lint and type checking. Inspect screenshots in the default and example themes.

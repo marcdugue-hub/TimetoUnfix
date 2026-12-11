@@ -145,11 +145,11 @@ In the online mode, the page SHALL ask the server for its theme description once
 #### Scenario: A broken theme leaves a working page
 - **GIVEN** a server whose `theme.css` holds `:root { --ttufx-color-surface: #102030` followed by text that is not CSS, and whose `theme.json` is not JSON
 - **WHEN** a signed-in owner opens the documents page and creates a board
-- **THEN** the documents page shows no logo, the new board opens, and no uncaught error is raised in the page
+- **THEN** the Documents page shows its neutral placeholder instead of a server logo, the new board opens, and no uncaught error is raised in the page
 
 ### Requirement: The online screens show the logo of the theme
 
-When the theme description names a logo, the page SHALL show it with its alt text on the sign-in screen, above the title of each other screen shown in place of a board (the owner screen of a board of another owner, the trash screen, the guest link screen and the name screen), at the start of the documents page header and above the title of the privacy page; with a link, the logo SHALL be a link to that address opening in a new tab, whose accessible name is the alt text. Without a logo, or when the logo fails to load, nothing SHALL show in its place.
+When the theme description names a logo, the page SHALL show it with its alt text on the sign-in screen, above the title of each other screen shown in place of a board (the owner screen of a board of another owner, the trash screen, the guest link screen and the name screen), at the start of the documents page header and above the title of the privacy page; with a link, the logo SHALL be a link to that address opening in a new tab, whose accessible name is the alt text. Without a logo, or when the logo fails to load, the Documents page SHALL show its neutral placeholder. The other screens SHALL leave the logo area empty.
 
 #### Scenario: The logo shows on the sign-in screen
 - **GIVEN** a server whose theme describes `logo.svg` with alt text `Example organisation` and link `https://example.org`
