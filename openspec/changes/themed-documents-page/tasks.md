@@ -24,8 +24,8 @@ Ports for Playwright in this worktree: `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 T
 
 ## 5. Dialogs
 
-- [ ] 5.1 Write the failing test `The documents page and its dialogs wear the tokens › The dialogs of the documents page use the buttons of the page` (a version made by hand through the dialog's Create a version or `callServer`, as in `e2e/document-versions.spec.ts`); run `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 TTUFX_SERVED_PORT=7183 npx playwright test e2e/themed-documents-page.spec.ts --project=chromium -g "dialogs of the documents page"`, expected failure: the background of Create a version is `rgb(239, 239, 239)`, not `rgb(11, 87, 208)`. Commit with its `Red:` line.
-- [ ] 5.2 Implement it: `documents-button-primary` on Create a version, `documents-button` on Restore of `VersionsDialog.tsx` and on Cancel of `DeleteAccountDialog.tsx`. Commit with its `Green:` line.
+- [x] 5.1 Write the failing test `The documents page and its dialogs wear the tokens › The dialogs of the documents page use the buttons of the page` (a version made by hand through the dialog's Create a version or `callServer`, as in `e2e/document-versions.spec.ts`); run `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 TTUFX_SERVED_PORT=7183 npx playwright test e2e/themed-documents-page.spec.ts --project=chromium -g "dialogs of the documents page"`, expected failure: the background of Create a version is `rgb(239, 239, 239)`, not `rgb(11, 87, 208)`. Commit with its `Red:` line.
+- [x] 5.2 Implement it: `documents-button-primary` on Create a version, `documents-button` on Restore of `VersionsDialog.tsx` and on Cancel of `DeleteAccountDialog.tsx`. Commit with its `Green:` line.
 
 ## 6. Focus ring
 

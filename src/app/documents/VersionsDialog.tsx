@@ -115,7 +115,11 @@ export function VersionsDialog({ title, t, read, restore, create, onClose }: Pro
 			<div className="versions-body">
 				{message && <p role="status">{t(message)}</p>}
 				{versions && (
-					<button type="button" onClick={() => void createVersion()}>
+					<button
+						type="button"
+						className="documents-button-primary"
+						onClick={() => void createVersion()}
+					>
 						{t('versions.create')}
 					</button>
 				)}
@@ -131,7 +135,11 @@ export function VersionsDialog({ title, t, read, restore, create, onClose }: Pro
 								{version.kind === 'manual' && (
 									<span className="versions-kind">{t('versions.manual')}</span>
 								)}
-								<button type="button" onClick={() => void restoreVersion(version.id)}>
+								<button
+									type="button"
+									className="documents-button"
+									onClick={() => void restoreVersion(version.id)}
+								>
 									{t('versions.restore')}
 								</button>
 							</li>
