@@ -8,8 +8,8 @@ use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde::{Deserialize, Serialize};
 
-use crate::{Hub, log};
 use crate::media::MEDIA_POLICY;
+use crate::{Hub, log};
 
 /// The allowed extensions and their content types (design D2).
 const TYPES: [(&str, &str); 7] = [
@@ -103,11 +103,7 @@ pub(crate) async fn describe(State(hub): State<Arc<Hub>>) -> Response {
         stylesheet: None,
         logo: None,
     });
-    (
-        [(header::CACHE_CONTROL, "no-cache")],
-        axum::Json(described),
-    )
-        .into_response()
+    ([(header::CACHE_CONTROL, "no-cache")], axum::Json(described)).into_response()
 }
 
 /// The logo named by `theme.json`, when that file is served and valid (design D5); an invalid
@@ -135,10 +131,9 @@ fn valid_logo(config: &crate::Config, bytes: &[u8]) -> Result<Logo, &'static str
     {
         return Err("logo-link");
     }
-    let image = json
-        .logo
-        .rsplit_once('.')
-        .is_some_and(|(_, ext)| matches!(ext.to_ascii_lowercase().as_str(), "svg" | "png" | "webp"));
+    let image = json.logo.rsplit_once('.').is_some_and(|(_, ext)| {
+        matches!(ext.to_ascii_lowercase().as_str(), "svg" | "png" | "webp")
+    });
     if !image || !is_name(&json.logo) {
         return Err("logo-name");
     }

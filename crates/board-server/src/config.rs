@@ -313,11 +313,16 @@ impl Config {
             ("max_theme_bytes", self.max_theme_bytes),
         ] {
             if cap == 0 {
-                return Err(format!("{field}: at least 1 (0 would refuse every theme file)"));
+                return Err(format!(
+                    "{field}: at least 1 (0 would refuse every theme file)"
+                ));
             }
         }
         if let Some(theme) = &self.theme_dir
-            && holds(std::path::Path::new(theme), std::path::Path::new(&self.data_dir))
+            && holds(
+                std::path::Path::new(theme),
+                std::path::Path::new(&self.data_dir),
+            )
         {
             return Err(
                 "theme_dir: the theme directory may not be the data directory nor hold it"
