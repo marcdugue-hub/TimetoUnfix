@@ -607,3 +607,10 @@ From batch 3 (Claude subagents, 2026-10-28 and 2026-10-29):
     shadows" (new with #317), `crates/board-server/tests/relay.rs` data dir collision ("duplicate column name", already on
     main), desktop `recent-files` "A recent file that no longer exists". Script issues: `finish.sh` line 12 `git pull`
     misfires from the worktree (harmless); `review-gate.sh` counts `e2e/helpers/` as test files.
+  - **Run 2 of 2026-12-11 08:15, stopped at once by the owner (coordinator context at 37 %)**: the owner asked to fix the
+    flaky tests first: issue #323 `flaky-tests-batch7` (shape-shadows:617, relay.rs data dir, desktop recent-files),
+    inserted BEFORE #307, decision 0136. Its propose agent was stopped before any commit (probe file removed). State to
+    resume from: worktree `ui-batch-2` clean on `change/flaky-tests-batch7` = origin/main 54c0640b (no commit); local
+    branch `change/server-theme` holds the #307 proposal 242e2086 (not pushed, based on 10bc9e89: rebase it on main
+    after #323 merges). **Next: propose of #323**, then its apply, review-archive-merge; then #307 apply, #308, #309, #310;
+    then the lesensdelia theme subagent and production (see the report). Start a fresh coordinator session for it.
