@@ -1,6 +1,8 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import { type Key, type Language, translate } from '../../i18n'
 import type { PrivacyFacts } from '../collab/privacy'
+import type { ServerLogo as Logo } from '../collab/theme'
+import { ServerLogo } from '../theme/ServerLogo'
 
 /** `n` days in `language`: "1 day", "30 days". */
 function days(t: (key: Key) => string, n: number): string {
@@ -25,9 +27,12 @@ function countryName(language: Language, code: string): string {
 export function PrivacyPage({
 	language,
 	facts,
+	logo,
 }: {
 	language: Language
 	facts: Promise<PrivacyFacts | null>
+	/** The logo of the server's theme (change `server-theme`, design D8), shown above the title. */
+	logo?: Promise<Logo | null>
 }) {
 	const t = (key: Key) => translate(language, key)
 	/** The facts once read: `undefined` while they are read, `null` when the server gave none. */
@@ -57,6 +62,7 @@ export function PrivacyPage({
 	return (
 		<main className="privacy-page" data-testid="privacy-page">
 			<div className="privacy-content">
+				<ServerLogo logo={logo} />
 				<h1>{t('privacy.title')}</h1>
 				{section(
 					'privacy.stored',

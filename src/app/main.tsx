@@ -58,12 +58,14 @@ void theme?.then(({ stylesheet }) => {
 	link.href = stylesheet
 	document.head.append(link)
 })
+const logo = theme?.then((read) => read.logo)
 createRoot(root).render(
 	<StrictMode>
 		{privacy ? (
 			<PrivacyPage
 				language={screenLanguage(navigator.language)}
 				facts={readPrivacyFacts(fetcher)}
+				logo={logo}
 			/>
 		) : documents ? (
 			<DocumentsPage
@@ -113,9 +115,10 @@ createRoot(root).render(
 				deleteAccount={(csrf) => deleteAccount(fetcher, csrf)}
 				reauthOf={reauthAddress}
 				returned={returned}
+				logo={logo}
 			/>
 		) : (
-			<BoardPage host={host} shell={!!window.ttufx} />
+			<BoardPage host={host} shell={!!window.ttufx} logo={logo} />
 		)}
 	</StrictMode>,
 )

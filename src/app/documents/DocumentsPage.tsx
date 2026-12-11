@@ -6,7 +6,9 @@ import { PrivacyLink } from '../account/PrivacyLink'
 import { SignInScreen } from '../account/SignInScreen'
 import type { Deletion, SessionInfo } from '../collab/auth'
 import type { BoardEntry, BoardPage, DocumentsList, Refused, TrashEntry } from '../collab/documents'
+import type { ServerLogo as Logo } from '../collab/theme'
 import { ShareDialog, type ShareDialogProps } from '../share/ShareDialog'
+import { ServerLogo } from '../theme/ServerLogo'
 import { matches } from './search'
 import { type VersionsCalls, VersionsDialog } from './VersionsDialog'
 
@@ -58,6 +60,8 @@ interface Props {
 	/** What the address of the page brought back from a re-authentication: whether to open the
 	 * deletion dialog again, and whether the re-authentication was refused or failed. */
 	returned: { reopen: boolean; refused: boolean }
+	/** The logo of the server's theme (change `server-theme`, design D8). */
+	logo?: Promise<Logo | null>
 }
 
 /** The reason shown for the refusal `code` of an import, by the browser's codec or the server
@@ -102,6 +106,7 @@ export function DocumentsPage({
 	deleteAccount,
 	reauthOf,
 	returned,
+	logo,
 }: Props) {
 	const t = (key: Key) => translate(screenLanguage(navigator.language), key)
 	const [session, setSession] = useState<SessionInfo | null>(null)
@@ -250,6 +255,7 @@ export function DocumentsPage({
 				providers={session.providers}
 				startOf={startOf}
 				message={deleted ? 'auth.accountDeleted' : undefined}
+				logo={logo}
 			/>
 		)
 	}
@@ -346,6 +352,7 @@ export function DocumentsPage({
 	return (
 		<main className="documents-page" data-testid="documents-page">
 			<div className="documents-top">
+				<ServerLogo logo={logo} />
 				<p className="documents-banner" role="note">
 					{t('documents.banner')}
 				</p>

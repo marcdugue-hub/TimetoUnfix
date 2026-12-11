@@ -48,9 +48,9 @@ Sections 1 to 4 are the server part: they can be applied, verified (4.4) and mer
 
 ## 7. The logo on the page
 
-- [ ] 7.1 Write the failing e2e tests `The online screens show the logo of the theme › The logo shows on the sign-in screen`, `› The logo shows in the documents page header`, `› The logo shows on the privacy page`, `› A logo without a link is an image only` and `› A logo that fails to load leaves nothing` in `e2e/server-theme.spec.ts`; run the e2e command, expected failure: no image with the alt text `Example organisation` is found. Commit with its `Red:` line.
-- [ ] 7.2 Implement it: `src/app/theme/ServerLogo.tsx` (design D8, hidden on `error`), the logo prop through `main.tsx` to `SignInScreen` (board page and documents page), the documents header and `PrivacyPage`; `.server-logo` rules in `src/app/theme/screens.css` (the raw-colour check of `screen-theme` keeps passing). Commit with its `Green:` line.
-- [ ] 7.3 Refactor if needed (one place passes the theme to the three screens); tests unchanged and green.
+- [x] 7.1 Write the failing e2e tests `The online screens show the logo of the theme › The logo shows on the sign-in screen`, `› The logo shows in the documents page header`, `› The logo shows on the privacy page`, `› A logo without a link is an image only` and `› A logo that fails to load leaves nothing` in `e2e/server-theme.spec.ts`; run the e2e command, expected failure: no image with the alt text `Example organisation` is found. Commit with its `Red:` line.
+- [x] 7.2 Implement it: `src/app/theme/ServerLogo.tsx` (design D8, hidden on `error`), the logo prop through `main.tsx` to `SignInScreen` (board page and documents page), the documents header and `PrivacyPage`; `.server-logo` rules in `src/app/theme/screens.css` (the raw-colour check of `screen-theme` keeps passing). Commit with its `Green:` line.
+- [x] 7.3 Refactor if needed (one place passes the theme to the three screens); tests unchanged and green.
 
 ## 8. Verification
 

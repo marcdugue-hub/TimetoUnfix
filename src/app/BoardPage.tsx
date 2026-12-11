@@ -81,6 +81,7 @@ import { type LinkKind, newLink, readLinks, setLink } from './collab/links'
 import { addOwner, readOwners, removeOwner } from './collab/owners'
 import { displayName, heldByOthers, initials, ordered, visible } from './collab/presence'
 import { ReconnectBanner } from './collab/ReconnectBanner'
+import type { ServerLogo } from './collab/theme'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
 import { ExportDialog, type ExportInfo } from './export/ExportDialog'
 import { FollowStatus } from './facilitation/FollowStatus'
@@ -130,8 +131,19 @@ const PALETTE_COLUMN = 128
 /** The id of the Presentation panel, which the Presentation button controls (`aria-controls`). */
 const PRESENTATION_PANEL_ID = 'presentation-panel'
 
-/** `host` is what the shell around the page gives (`main.tsx`): the desktop shell, or a plain browser. */
-export function BoardPage({ host, shell = false }: { host: HostAdapter; shell?: boolean }) {
+/**
+ * `host` is what the shell around the page gives (`main.tsx`): the desktop shell, or a plain browser.
+ * `logo` is the logo of the online server's theme, for the sign-in screen (change `server-theme`).
+ */
+export function BoardPage({
+	host,
+	shell = false,
+	logo,
+}: {
+	host: HostAdapter
+	shell?: boolean
+	logo?: Promise<ServerLogo | null>
+}) {
 	// The class of the device (change `mobile-touch`, design D1, D7): a phone and a tablet show
 	// another set of bars; the desktop shell is always a desktop.
 	const device = useDeviceClass(shell)
@@ -1527,6 +1539,7 @@ export function BoardPage({ host, shell = false }: { host: HostAdapter; shell?: 
 					t={screenT}
 					providers={account?.providers ?? ['google', 'microsoft']}
 					startOf={(provider) => startAddress(provider, window.location)}
+					logo={logo}
 					message={
 						signInMarker === 'refused'
 							? 'auth.refused'
