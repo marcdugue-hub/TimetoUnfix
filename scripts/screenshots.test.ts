@@ -1,9 +1,9 @@
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { SCREENS } from '../e2e/screens/screens'
-import { changeName, checkShots, expectedShots, selectScreens } from './screenshots'
+import { changeName, checkShots, expectedShots, screensRun, selectScreens } from './screenshots'
 
 /** The start of a PNG file of `width` by `height` pixels: its signature and its IHDR chunk. */
 function pngHeader(width: number, height: number): Buffer {
@@ -78,5 +78,32 @@ describe('The themed online screens are declared', () => {
 		expect(expectedShots(selectScreens(SCREENS, [])).sort()).toEqual(
 			names.flatMap((n) => [`${n}.png`, `${n}--themed.png`]).sort(),
 		)
+	})
+})
+
+describe('The screenshot command captures the declared screens', () => {
+	it('One picture per declared screen and look', () => {
+		const selection = selectScreens(SCREENS, ['sign-in', 'privacy'])
+		const run = screensRun(selection, 'x', { PATH: '/bin' }, 'darwin')
+		expect(run.command).toBe('npx')
+		expect(run.args).toEqual([
+			'playwright',
+			'test',
+			'--config',
+			'playwright.screens.config.ts',
+			'--grep',
+			'^(sign-in|privacy) \\[',
+		])
+		expect(run.env).toEqual({
+			PATH: '/bin',
+			TTUFX_SCREENS_CHANGE: 'x',
+			TTUFX_SCREENS_DIR: 'screenshots/x',
+		})
+		expect(run.shell).toBe(false)
+		const windows = screensRun(selection, 'x', {}, 'win32')
+		expect(windows.command).toBe('npx.cmd')
+		expect(windows.shell).toBe(true)
+		const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+		expect(pkg.scripts.screenshots).toBe('node scripts/screenshots.ts')
 	})
 })

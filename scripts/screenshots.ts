@@ -59,3 +59,21 @@ export function checkShots(dir: string, expected: readonly string[]): string[] {
 	}
 	return faults
 }
+
+/** A command to start: the program, its arguments, its environment, through a shell or not. */
+export interface ScreensRun {
+	command: string
+	args: string[]
+	env: Record<string, string | undefined>
+	shell: boolean
+}
+
+/** The Playwright run that captures `selection` into `screenshots/<change>/` on `platform`. */
+export function screensRun(
+	_selection: readonly Screen[],
+	_change: string,
+	_env: Record<string, string | undefined>,
+	_platform: string,
+): ScreensRun {
+	throw new Error('not implemented')
+}
