@@ -247,4 +247,30 @@ test.describe('The documents page and its dialogs wear the tokens', () => {
 		await cancel.click()
 		await page.context().close()
 	})
+
+	test('A button of the documents page focused from the keyboard shows the focus ring', async ({
+		browser,
+	}) => {
+		const page = await openPage(browser, owner(6), async (p) => {
+			await boardTitled(p, 'Plan')
+		})
+		/** Presses Tab until `target` has the focus, at most 40 times. */
+		const tabTo = async (target: Locator) => {
+			for (let i = 0; i < 40; i++) {
+				if (await target.evaluate((element) => element === document.activeElement)) return
+				await page.keyboard.press('Tab')
+			}
+			await expect(target).toBeFocused()
+		}
+		for (const target of [
+			button(page, 'New board'),
+			button(row(page, 'My boards', 'Plan'), 'Rename'),
+		]) {
+			await tabTo(target)
+			expect(await computed(target, 'outline-style')).toBe('solid')
+			expect(await computed(target, 'outline-width')).toBe('2px')
+			expect(await computed(target, 'outline-color')).toBe('rgb(11, 87, 208)')
+		}
+		await page.context().close()
+	})
 })
