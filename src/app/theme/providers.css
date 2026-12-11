@@ -55,3 +55,9 @@
 	background: #f3f3f3;
 	border-color: #8c8c8c;
 }
+
+/* The focus ring of the tokens: keyboard focus follows the theme like every other control. */
+.account-screen-provider.sign-in-provider:focus-visible {
+	outline: var(--ttufx-focus-ring-width) solid var(--ttufx-focus-ring-color);
+	outline-offset: 2px;
+}
