@@ -23,6 +23,7 @@ import * as boards from './collab/documents'
 import { newLink, readLinks, setLink } from './collab/links'
 import { addOwner, readOwners, removeOwner } from './collab/owners'
 import { isPrivacyAddress, readPrivacyFacts } from './collab/privacy'
+import { readTheme } from './collab/theme'
 import { createVersion, readVersions, restoreVersion } from './collab/versions'
 import { DocumentsPage } from './documents/DocumentsPage'
 
@@ -44,6 +45,19 @@ const returned = {
 }
 // The privacy page of the online server (change `account-deletion-privacy`, design D9).
 const privacy = !window.ttufx && isPrivacyAddress(window.location)
+// The theme of the online server (change `server-theme`, design D7): read once in the online mode
+// only, never by the desktop app; its stylesheet goes after the page's own.
+const online =
+	!window.ttufx &&
+	(privacy || documents || new URLSearchParams(window.location.search).has('board'))
+const theme = online ? readTheme(fetcher) : null
+void theme?.then(({ stylesheet }) => {
+	if (stylesheet === null) return
+	const link = document.createElement('link')
+	link.rel = 'stylesheet'
+	link.href = stylesheet
+	document.head.append(link)
+})
 createRoot(root).render(
 	<StrictMode>
 		{privacy ? (
