@@ -17,8 +17,8 @@ Sections 1 to 4 are the server part: they can be applied, verified (4.4) and mer
 - [x] 2.4 Implement it: whatever 2.3 showed missing (the `/theme/` route, `symlink_metadata`, the one-segment rule), every refusal an empty 404, never `index.html`. Commit with its `Green:` line.
 - [x] 2.5 Write the failing tests `› A file over the file cap is not found` and `› A theme over the theme cap is not served` (through `tests/common/process.rs` to read the log lines); run `bash scripts/cargo.sh test -p board-server --test theme cap`, expected failure: the oversized file answers 200 and no `theme-refused` line is logged. Commit with its `Red:` line.
 - [x] 2.6 Implement it: the per-file and per-theme caps of design D2 and D3 with their `theme-refused` warnings (`log::warn`). Commit with its `Green:` line.
-- [ ] 2.7 Write the failing tests `› No theme serves nothing`, `› A changed theme file is served at the next request` and `The theme comes from the configuration › A missing theme directory leaves the neutral default`; run `bash scripts/cargo.sh test -p board-server --test theme`, expected failure: no `theme-missing` warning at start (the other two may already pass after 2.2: name them as guards in the commit with the scratch edit that showed each fail, such as caching the file at start). Commit with its `Red:` line.
-- [ ] 2.8 Implement it: the `theme-missing` warning at start. Commit with its `Green:` line.
+- [x] 2.7 Write the failing tests `› No theme serves nothing`, `› A changed theme file is served at the next request` and `The theme comes from the configuration › A missing theme directory leaves the neutral default`; run `bash scripts/cargo.sh test -p board-server --test theme`, expected failure: no `theme-missing` warning at start (the other two may already pass after 2.2: name them as guards in the commit with the scratch edit that showed each fail, such as caching the file at start). Commit with its `Red:` line.
+- [x] 2.8 Implement it: the `theme-missing` warning at start. Commit with its `Green:` line.
 
 ## 3. The theme description
 

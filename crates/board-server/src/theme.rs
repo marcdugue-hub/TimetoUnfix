@@ -128,6 +128,16 @@ fn theme_size(dir: &std::path::Path) -> u64 {
         .fold(0u64, u64::saturating_add)
 }
 
+/// Logs `theme-missing` at start when the theme directory of the configuration is not a
+/// directory (design D1): the server runs and serves no theme until it exists.
+pub(crate) fn check_dir(config: &crate::Config) {
+    if let Some(dir) = &config.theme_dir
+        && !std::path::Path::new(dir).is_dir()
+    {
+        log::warn("theme-missing", serde_json::json!({ "themeDir": dir }));
+    }
+}
+
 /// `GET`/`HEAD /theme/`: the theme directory is never listed (design D2).
 pub(crate) async fn listing() -> Response {
     not_found()

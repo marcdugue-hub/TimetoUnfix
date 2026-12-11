@@ -109,6 +109,7 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
         log::warn("address-roles-trusted", serde_json::json!({}));
     }
     check_disk(&hub.config);
+    theme::check_dir(&hub.config);
     tokio::spawn(media::collect_unused(Arc::clone(&hub)));
     let running = Running {
         address,
