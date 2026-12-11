@@ -200,3 +200,21 @@ test.describe('The documents page sets its primary and destructive actions apart
 		await page.context().close()
 	})
 })
+
+test.describe('The documents page and its dialogs wear the tokens', () => {
+	test('The board sections are cards on the page background', async ({ browser }) => {
+		const page = await openPage(browser, owner(4), async (p) => {
+			await boardTitled(p, 'Plan')
+		})
+		expect(await computed(page.getByTestId('documents-page'), 'background-color')).toBe(
+			'rgb(244, 244, 244)',
+		)
+		for (const name of ['My boards', 'Account']) {
+			const card = section(page, name)
+			expect(await computed(card, 'background-color')).toBe('rgb(255, 255, 255)')
+			await border(card, 'rgb(208, 208, 208)')
+			expect(await computed(card, 'border-top-left-radius')).toBe('8px')
+		}
+		await page.context().close()
+	})
+})
