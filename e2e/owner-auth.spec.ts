@@ -327,6 +327,25 @@ test.describe('The provider buttons render in a bundled font', () => {
 		await expectBundledFont(page, fonts, 'Microsoft', 'selaw', 'Selawik', '600', '600 15px Selawik')
 		await page.context().close()
 	})
+
+	test('The sign-in screen loads no font from another origin', async ({ browser }) => {
+		const context = await browser.newContext({ locale: 'en-US' })
+		const page = await context.newPage()
+		const requests: string[] = []
+		page.on('request', (request) => {
+			if (request.resourceType() === 'font' || /\.(woff2?|ttf|otf)(\?|#|$)/i.test(request.url()))
+				requests.push(request.url())
+		})
+		const response = await page.goto(boardPage(server, uniqueBoard('no foreign font')))
+		await expect(signInWith(page, 'Google')).toBeVisible()
+		await expect(signInWith(page, 'Microsoft')).toBeVisible()
+		await page.evaluate(() => document.fonts.ready.then(() => undefined))
+		const origin = new URL(page.url()).origin
+		expect(requests.length).toBeGreaterThan(0)
+		expect(requests.filter((url) => new URL(url).origin !== origin)).toEqual([])
+		expect(response?.headers()['content-security-policy'] ?? '').toContain("font-src 'self' data:")
+		await context.close()
+	})
 })
 
 const EVE = 'eve@example.test'
