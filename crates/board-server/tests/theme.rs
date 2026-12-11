@@ -144,7 +144,13 @@ fn assert_empty_not_found(answer: &Answer, path: &str) {
 #[tokio::test]
 async fn the_server_serves_the_files_of_its_theme_a_disallowed_extension_is_not_found() {
     let folders = Folders::new();
-    let names = ["page.html", "run.js", "notes.txt", "font.ttf", "noextension"];
+    let names = [
+        "page.html",
+        "run.js",
+        "notes.txt",
+        "font.ttf",
+        "noextension",
+    ];
     for name in names {
         folders.put(name, format!("content of {name}"));
     }
@@ -273,7 +279,10 @@ async fn the_server_serves_the_files_of_its_theme_a_changed_theme_file_is_served
     let folders = Folders::new();
     folders.put("theme.css", "the first style");
     let addr = folders.start().await;
-    assert_eq!(text(&get(addr, "/theme/theme.css").await), "the first style");
+    assert_eq!(
+        text(&get(addr, "/theme/theme.css").await),
+        "the first style"
+    );
     folders.put("theme.css", "the second style, longer");
     assert_eq!(
         text(&get(addr, "/theme/theme.css").await),
@@ -350,7 +359,10 @@ async fn the_server_describes_its_theme_the_description_names_the_stylesheet_and
 async fn the_server_describes_its_theme_a_logo_without_a_link_is_described_without_one() {
     let folders = Folders::new();
     folders.put("logo.png", [0x89u8, b'P', b'N', b'G']);
-    folders.put("theme.json", r#"{ "logo": "logo.png", "logoAlt": "Example" }"#);
+    folders.put(
+        "theme.json",
+        r#"{ "logo": "logo.png", "logoAlt": "Example" }"#,
+    );
     let addr = folders.start().await;
     assert_eq!(
         description(addr).await,
