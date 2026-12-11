@@ -2,8 +2,8 @@ Ports for every Playwright run: `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 TTUFX_SE
 
 ## 1. The token contract
 
-- [ ] 1.1 Write the failing tests `The token names are a public contract › Every listed token has a default` in `src/app/theme/tokens.test.ts`, with `src/app/theme/tokens.ts` exporting `THEME_TOKENS` (the 75 names of design D4) and an empty `tokens.css`; run `npx vitest run src/app/theme/tokens.test.ts`, expected failure: the assertion lists the 75 missing tokens and `--ttufx-font-base`. Commit with its `Red:` line.
-- [ ] 1.2 Implement it: write `src/app/theme/tokens.css` (`:root`, the default values of D4 and `--ttufx-font-base: system-ui, sans-serif`), imported by `src/app/main.tsx` after `ui.css`; the test of 1.1 passes. Commit with its `Green:` line.
+- [x] 1.1 Write the failing tests `The token names are a public contract › Every listed token has a default` in `src/app/theme/tokens.test.ts`, with `src/app/theme/tokens.ts` exporting `THEME_TOKENS` (the 75 names of design D4) and an empty `tokens.css`; run `npx vitest run src/app/theme/tokens.test.ts`, expected failure: the assertion lists the 75 missing tokens and `--ttufx-font-base`. Commit with its `Red:` line.
+- [x] 1.2 Implement it: write `src/app/theme/tokens.css` (`:root`, the default values of D4 and `--ttufx-font-base: system-ui, sans-serif`), imported by `src/app/main.tsx` after `ui.css`; the test of 1.1 passes. Commit with its `Green:` line.
 
 ## 2. AA contrast of the default theme
 

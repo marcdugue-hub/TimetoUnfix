@@ -1,0 +1,101 @@
+/*
+ * The default theme of the screens outside the board (decision 0132).
+ * A server theme overrides these custom properties; the names are a public contract.
+ */
+:root {
+	/* Base font of the page, outside the contract: the board keeps it under any theme. */
+	--ttufx-font-base: system-ui, sans-serif;
+
+	/* Colours */
+	--ttufx-color-background: #ffffff;
+	--ttufx-color-background-alt: #f4f4f4;
+	--ttufx-color-surface: #ffffff;
+	--ttufx-color-border: #d0d0d0;
+	--ttufx-color-border-strong: #b0b0b0;
+	--ttufx-color-divider: #e0e0e0;
+	--ttufx-color-text: #1a1a1a;
+	--ttufx-color-text-muted: #6b6b70;
+	--ttufx-color-text-disabled: #8a8a8a;
+	--ttufx-color-link: #0b57d0;
+	--ttufx-color-accent: #0b57d0;
+	--ttufx-color-accent-text: #ffffff;
+	--ttufx-color-accent-soft: #f0f4ff;
+	--ttufx-color-hover: #eef2f8;
+	--ttufx-color-success: #1b5e20;
+	--ttufx-color-danger: #b3261e;
+	--ttufx-color-danger-text: #ffffff;
+	--ttufx-color-danger-soft: #fdecea;
+	--ttufx-color-danger-soft-text: #611a15;
+	--ttufx-color-danger-soft-border: #f5c6c2;
+	--ttufx-color-notice: #fff4ce;
+	--ttufx-color-notice-text: #3d2f00;
+	--ttufx-color-notice-border: #e6d48a;
+	--ttufx-color-backdrop: rgba(0, 0, 0, 0.28);
+
+	/* Typography */
+	--ttufx-font-body: system-ui, sans-serif;
+	--ttufx-font-heading: var(--ttufx-font-body);
+	--ttufx-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	--ttufx-font-weight-strong: 600;
+	--ttufx-font-weight-heading: 700;
+	--ttufx-line-height-body: 1.4;
+	--ttufx-line-height-reading: 1.5;
+	--ttufx-font-size-small: 13px;
+	--ttufx-font-size-body: 14px;
+	--ttufx-font-size-reading: 15px;
+	--ttufx-font-size-title: 16px;
+	--ttufx-font-size-section: 17px;
+	--ttufx-font-size-dialog-heading: 18px;
+	--ttufx-font-size-screen-heading: 20px;
+	--ttufx-font-size-page-heading: 24px;
+
+	/* Spacing */
+	--ttufx-space-1: 4px;
+	--ttufx-space-2: 6px;
+	--ttufx-space-3: 8px;
+	--ttufx-space-4: 10px;
+	--ttufx-space-5: 12px;
+	--ttufx-space-6: 14px;
+	--ttufx-space-7: 16px;
+	--ttufx-space-8: 20px;
+	--ttufx-space-9: 24px;
+	--ttufx-space-10: 28px;
+	--ttufx-space-11: 32px;
+	--ttufx-space-12: 48px;
+
+	/* Radii */
+	--ttufx-radius-control: 6px;
+	--ttufx-radius-card: 8px;
+	--ttufx-radius-pill: 16px;
+	--ttufx-radius-round: 50%;
+
+	/* Shadows */
+	--ttufx-shadow-card: none;
+	--ttufx-shadow-dialog: none;
+	--ttufx-shadow-menu: none;
+
+	/* Motion */
+	--ttufx-motion-duration: 0s;
+	--ttufx-motion-easing: ease;
+
+	/* Buttons */
+	--ttufx-button-background: var(--ttufx-color-surface);
+	--ttufx-button-text: var(--ttufx-color-text);
+	--ttufx-button-border: var(--ttufx-color-border-strong);
+	--ttufx-button-radius: var(--ttufx-radius-control);
+	--ttufx-button-padding: 6px 12px;
+	--ttufx-button-primary-background: var(--ttufx-color-accent);
+	--ttufx-button-primary-text: var(--ttufx-color-accent-text);
+	--ttufx-button-primary-border: var(--ttufx-color-accent);
+
+	/* Fields */
+	--ttufx-field-background: var(--ttufx-color-surface);
+	--ttufx-field-text: var(--ttufx-color-text);
+	--ttufx-field-border: var(--ttufx-color-border-strong);
+	--ttufx-field-radius: var(--ttufx-radius-control);
+	--ttufx-field-padding: 8px 10px;
+
+	/* Focus ring */
+	--ttufx-focus-ring-color: var(--ttufx-color-accent);
+	--ttufx-focus-ring-width: 2px;
+}

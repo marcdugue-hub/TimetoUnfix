@@ -1,6 +1,7 @@
 import './text/fonts.css'
 import './text/rich-text.css'
 import './ui.css'
+import './theme/tokens.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { electronHost } from '../host/electron'
