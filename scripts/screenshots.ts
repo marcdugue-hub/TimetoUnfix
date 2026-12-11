@@ -78,8 +78,9 @@ export function screensRun(
 	platform: string,
 ): ScreensRun {
 	const windows = platform === 'win32'
-	// The capture tests are titled `<name> [default]` and `<name> [themed]`.
-	const grep = `^(${selection.map((s) => s.name).join('|')}) \\[`
+	// The capture tests are titled `<name> [default]` and `<name> [themed]`; Playwright matches the
+	// grep against the whole title path (project, file, title), where a space comes before the title.
+	const grep = ` (${selection.map((s) => s.name).join('|')}) \\[`
 	return {
 		// npx is a .cmd file on Windows, which only a shell starts; cmd.exe reads `^` and `|`
 		// literally between double quotes.
