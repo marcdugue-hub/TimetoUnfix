@@ -1,9 +1,9 @@
-import { type ChildProcess, spawn } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { type BrowserContext, expect, type Page } from '@playwright/test'
-import { freePort, type OwnServer, startServer } from './server'
+import { freePort, type OwnServer, startServer, track } from './server'
 
 /**
  * The sign-in of the owners in the browser (change `owner-auth`, design D10): the fake OpenID
@@ -20,9 +20,11 @@ export interface Fake {
 /** Starts the fake provider on a free port and waits for its discovery document. */
 export async function startFake(): Promise<Fake> {
 	const port = await freePort()
-	const child: ChildProcess = spawn('target/debug/board-oidc-fake', ['--port', String(port)], {
-		stdio: 'ignore',
-	})
+	const child = track(
+		spawn('target/debug/board-oidc-fake', ['--port', String(port)], {
+			stdio: 'ignore',
+		}),
+	)
 	const url = `http://127.0.0.1:${port}`
 	const deadline = Date.now() + 15_000
 	for (;;) {

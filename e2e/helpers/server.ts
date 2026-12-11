@@ -14,6 +14,40 @@ export interface OwnServer {
 	stop(): Promise<void>
 }
 
+/** The children spawned by the helpers and still running (change `e2e-server-cleanup`, D1). */
+const children = new Set<ChildProcess>()
+let hooked = false
+
+function killChildren(): void {
+	for (const child of children) child.kill('SIGTERM')
+}
+
+/**
+ * Registers a spawned server so that it dies with the process that started it: on `exit` (a
+ * normal exit, an uncaught error), `SIGINT` and `SIGTERM`. A signal keeps its default outcome
+ * (exit `128 + signal`) only when no other listener handles it, so a Playwright worker keeps its
+ * own shutdown (design D2).
+ */
+export function track(child: ChildProcess): ChildProcess {
+	if (!hooked) {
+		hooked = true
+		process.on('exit', killChildren)
+		for (const [signal, code] of [
+			['SIGINT', 130],
+			['SIGTERM', 143],
+		] as const) {
+			const onSignal = () => {
+				killChildren()
+				if (process.listenerCount(signal) === 1) process.exit(code)
+			}
+			process.on(signal, onSignal)
+		}
+	}
+	children.add(child)
+	child.once('exit', () => children.delete(child))
+	return child
+}
+
 export async function freePort(): Promise<number> {
 	return new Promise((resolve, reject) => {
 		const probe = createServer()
@@ -43,9 +77,11 @@ export async function startServer(
 		config,
 		`listen = "127.0.0.1:${port}"\ndata_dir = ${JSON.stringify(join(dir, 'data'))}\nmax_messages_per_second = 1000\ntrust_address_roles = ${trustAddressRoles}\n${lines}\n`,
 	)
-	const child: ChildProcess = spawn('target/debug/board-server', ['--config', config], {
-		stdio: 'ignore',
-	})
+	const child = track(
+		spawn('target/debug/board-server', ['--config', config], {
+			stdio: 'ignore',
+		}),
+	)
 	const deadline = Date.now() + 15_000
 	for (;;) {
 		try {
