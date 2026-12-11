@@ -624,3 +624,12 @@ From batch 3 (Claude subagents, 2026-10-28 and 2026-10-29):
     `finish.sh <pr> <n> <name> <next>` recreates `change/<next>` from origin/main and OVERWRITES a local proposal on that
     branch (the #307 proposal was recovered by cherry-pick): pass `none` when the next branch already holds work. The
     pattern "propose, apply, one review-archive-CI-merge agent" ran three changes in five hours.
+  - **Run 4 of 2026-12-11 14:30 to 16:50** (owner): merged `themed-documents-page` #309 (PR #329, decision 0138; Red
+    7/7; the apply report gave wrong hashes for five test commits: ask agents to copy hashes from `git log --oneline`)
+    and `themed-dialogs` #310 (PR #330, 0139; Red 5/5; CSS only, most of #310 was already on main). **All the changes of
+    this repository in epic #316 are merged.** Next free decision number: 0140. Left: #311, the lesensdelia theme (outside
+    this repository: private theme repository, then the VPS repository `web-lesensdelia`) and its production (image tag
+    `server-v1.1.0`, compose bump, `theme_dir`), not started: it touches the owner's brand and production, done with the
+    owner. Owner flags of this run: #308 provider marks to check against the providers' packs, Roboto/Segoe UI not
+    bundled, no dark button variant, screenshots; #309 seven buttons per row vs a "more" menu, header above the banner,
+    title min width 120 px; #310 Share dialog neutral, privacy page without cards, no field focus style.
