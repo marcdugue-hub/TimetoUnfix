@@ -94,6 +94,12 @@ pub struct Config {
     /// How long the host keeps the server's log lines, in days, as the operator states it for the
     /// privacy page (design D1); left out, the page says the host decides.
     pub log_retention_days: Option<u64>,
+    /// The directory of the server's theme (change `server-theme`, design D1); left out, no theme.
+    pub theme_dir: Option<String>,
+    /// The largest theme file served, in bytes (design D2).
+    pub max_theme_file_bytes: u64,
+    /// The largest theme served, the sum of its files, in bytes (design D3).
+    pub max_theme_bytes: u64,
 }
 
 fn default_cursor_interval_ms() -> u64 {
@@ -146,6 +152,9 @@ impl Default for Config {
             privacy_country: None,
             reauth_seconds: 300,
             log_retention_days: None,
+            theme_dir: None,
+            max_theme_file_bytes: 1_048_576,
+            max_theme_bytes: 5_242_880,
         }
     }
 }
@@ -202,6 +211,38 @@ pub(crate) fn host_of(url: &str) -> &str {
         Some(v6) => v6.split(']').next().unwrap_or(v6),
         None => authority.split(':').next().unwrap_or(authority),
     }
+}
+
+/// True when `outer` is `inner` or one of its ancestors (change `server-theme`, design D1):
+/// compared on canonical paths when both exist, else on the normalised text of their absolute
+/// paths.
+fn holds(outer: &std::path::Path, inner: &std::path::Path) -> bool {
+    match (outer.canonicalize(), inner.canonicalize()) {
+        (Ok(outer), Ok(inner)) => inner.starts_with(outer),
+        _ => lexical(inner).starts_with(lexical(outer)),
+    }
+}
+
+/// `path` made absolute against the current directory, its `.` dropped and its `..` resolved on
+/// the text.
+fn lexical(path: &std::path::Path) -> std::path::PathBuf {
+    use std::path::Component;
+    let absolute = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        std::env::current_dir().unwrap_or_default().join(path)
+    };
+    let mut out = std::path::PathBuf::new();
+    for part in absolute.components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                out.pop();
+            }
+            other => out.push(other),
+        }
+    }
+    out
 }
 
 /// The example configuration file: every field with its default, documented.
@@ -265,6 +306,28 @@ impl Config {
         }
         if self.log_retention_days == Some(0) {
             return Err("log_retention_days: at least 1, or left out".to_owned());
+        }
+        // Change `server-theme`, design D1.
+        for (field, cap) in [
+            ("max_theme_file_bytes", self.max_theme_file_bytes),
+            ("max_theme_bytes", self.max_theme_bytes),
+        ] {
+            if cap == 0 {
+                return Err(format!(
+                    "{field}: at least 1 (0 would refuse every theme file)"
+                ));
+            }
+        }
+        if let Some(theme) = &self.theme_dir
+            && holds(
+                std::path::Path::new(theme),
+                std::path::Path::new(&self.data_dir),
+            )
+        {
+            return Err(
+                "theme_dir: the theme directory may not be the data directory nor hold it"
+                    .to_owned(),
+            );
         }
         if self.owners.iter().filter(|o| o.admin).count() > 1 {
             return Err("owners: two admin entries (one `admin = true` at most)".to_owned());

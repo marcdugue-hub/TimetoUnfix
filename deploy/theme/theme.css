@@ -1,0 +1,13 @@
+/*
+ * A placeholder theme of the online screens (change server-theme, decision 0135). Copy this
+ * folder into the data volume (for example /data/theme), set theme_dir in board-server.toml, then
+ * change the values. Set only the public tokens of decision 0132 (src/app/theme/tokens.ts lists
+ * them); never the base font of the page (font-base), which the server refuses. No remote URL: the
+ * page's security policy allows fonts and images from the server only (put them in this folder).
+ */
+:root {
+	--ttufx-color-background: #f4f6f8;
+	--ttufx-color-accent: #2f5d8a;
+	--ttufx-color-accent-text: #ffffff;
+	--ttufx-color-link: #2f5d8a;
+}

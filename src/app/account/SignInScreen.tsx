@@ -1,4 +1,6 @@
 import type { Key } from '../../i18n'
+import type { ServerLogo as Logo } from '../collab/theme'
+import { ServerLogo } from '../theme/ServerLogo'
 import { PrivacyLink } from './PrivacyLink'
 
 /** The names of the providers, never translated (spec `i18n`). */
@@ -14,16 +16,20 @@ export function SignInScreen({
 	providers,
 	startOf,
 	message,
+	logo,
 }: {
 	t: (key: Key) => string
 	providers: readonly string[]
 	startOf: (provider: string) => string
 	/** Why the last sign-in did not open the board: the refusal screen, or a failure. */
 	message?: Key
+	/** The logo of the server's theme (change `server-theme`, design D8), shown above the title. */
+	logo?: Promise<Logo | null>
 }) {
 	return (
 		<main className="account-screen" data-testid="sign-in-screen">
 			<div className="account-screen-card">
+				<ServerLogo logo={logo} />
 				<h1>{t('auth.signInTitle')}</h1>
 				{message && (
 					<p role="alert" className="account-screen-message">

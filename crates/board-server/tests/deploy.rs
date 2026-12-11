@@ -1,6 +1,8 @@
 //! The deployment examples of the server (change `server-packaging`, design D7): only the server's
 //! own configuration reader and security policy are the truth, so these checks are Rust tests.
 
+mod common;
+
 use board_server::{CONTENT_SECURITY_POLICY, Config};
 
 const CADDYFILE: &str = include_str!("../../../deploy/Caddyfile");
@@ -47,4 +49,27 @@ fn the_example_configuration_documents_every_guard_the_server_accepts_the_exampl
         "the Microsoft provider"
     );
     assert!(!config.trust_address_roles);
+}
+
+/// The deployment example holds a placeholder theme › The example theme is served whole
+#[tokio::test]
+async fn the_deployment_example_holds_a_placeholder_theme_the_example_theme_is_served_whole() {
+    // Read at run time, so that a missing example theme fails an assertion.
+    let theme = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../deploy/theme");
+    assert!(theme.is_dir(), "the example theme {}", theme.display());
+    let addr = common::start(Config {
+        theme_dir: Some(theme.display().to_string()),
+        ..common::config()
+    })
+    .await;
+    let described = common::http(addr, "GET", "/theme", &[], b"").await.json();
+    let stylesheet = described["stylesheet"].as_str().expect("a stylesheet");
+    let logo = described["logo"]["src"].as_str().expect("a logo");
+    let alt = described["logo"]["alt"].as_str().expect("an alt text");
+    assert!(!alt.trim().is_empty(), "{described}");
+    for path in [stylesheet, logo] {
+        let answer = common::http(addr, "GET", path, &[], b"").await;
+        assert_eq!(answer.status, 200, "{path}");
+        assert!(!answer.body.is_empty(), "{path}");
+    }
 }

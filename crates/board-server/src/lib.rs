@@ -18,6 +18,7 @@ mod room;
 mod session;
 mod signin;
 mod store;
+mod theme;
 mod validate;
 mod versions;
 mod view;
@@ -108,6 +109,7 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
         log::warn("address-roles-trusted", serde_json::json!({}));
     }
     check_disk(&hub.config);
+    theme::check_dir(&hub.config);
     tokio::spawn(media::collect_unused(Arc::clone(&hub)));
     let running = Running {
         address,
@@ -170,6 +172,9 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
             axum::routing::post(versions::restore),
         )
         .route("/privacy/facts", get(privacy::facts))
+        .route("/theme", get(theme::describe))
+        .route("/theme/", get(theme::listing))
+        .route("/theme/{*name}", get(theme::serve))
         .route("/auth/session", get(session::info))
         .route("/auth/account", axum::routing::delete(account::delete))
         .route("/auth/name", axum::routing::post(session::rename))

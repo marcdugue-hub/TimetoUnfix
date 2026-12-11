@@ -540,3 +540,35 @@ button.account-screen-provider:disabled {
 	border-radius: var(--ttufx-button-radius);
 	padding: var(--ttufx-button-padding);
 }
+
+/*
+ * The logo of the server's theme (change `server-theme`, design D8): above the title of the
+ * sign-in card and of the privacy page, at the start of the documents page header. Raw sizes, not
+ * tokens (the contract of decision 0132 is unchanged); a theme may override them.
+ */
+.server-logo {
+	display: block;
+	max-width: 240px;
+	max-height: 48px;
+	width: auto;
+	height: auto;
+}
+
+.server-logo-link {
+	display: inline-block;
+	align-self: flex-start;
+}
+
+.account-screen-card > .server-logo {
+	align-self: flex-start;
+}
+
+.privacy-content > .server-logo,
+.privacy-content > .server-logo-link {
+	margin-bottom: var(--ttufx-space-7);
+}
+
+.documents-top > .server-logo,
+.documents-top > .server-logo-link {
+	flex: none;
+}

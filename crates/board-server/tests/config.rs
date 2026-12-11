@@ -109,7 +109,12 @@ fn a_misspelt_image_limit_is_refused() {
 /// The message of the binary started with a configuration file of `listen`, a fresh data
 /// directory and the `extra` lines, which must refuse it.
 fn refused_by_the_binary(extra: &str) -> String {
-    let dir = common::fresh_dir("config");
+    refused_by_the_binary_in(&common::fresh_dir("config"), extra)
+}
+
+/// `refused_by_the_binary` with the configuration file in `dir` and the data directory
+/// `<dir>/data`.
+fn refused_by_the_binary_in(dir: &std::path::Path, extra: &str) -> String {
     let config = dir.join("board-server.toml");
     std::fs::write(
         &config,
@@ -435,4 +440,51 @@ fn every_limit_comes_from_the_configuration_file_a_log_retention_of_zero_days_is
     let error =
         Config::parse("log_retention_days = 0\n").expect_err("a log retention of zero days");
     assert!(error.contains("log_retention_days"), "{error}");
+}
+
+/// The theme comes from the configuration › The theme fields take their defaults
+#[test]
+fn the_theme_comes_from_the_configuration_the_theme_fields_take_their_defaults() {
+    let config = Config::parse("").expect("an empty file");
+    assert_eq!(config.theme_dir, None);
+    assert_eq!(config.max_theme_file_bytes, 1_048_576);
+    assert_eq!(config.max_theme_bytes, 5_242_880);
+}
+
+/// The theme comes from the configuration › The theme fields are read
+#[test]
+fn the_theme_comes_from_the_configuration_the_theme_fields_are_read() {
+    let config = Config::parse(
+        "theme_dir = \"/data/theme\"\nmax_theme_file_bytes = 2000\nmax_theme_bytes = 9000\n",
+    )
+    .expect("the theme fields are fields of the file");
+    assert_eq!(config.theme_dir.as_deref(), Some("/data/theme"));
+    assert_eq!(config.max_theme_file_bytes, 2000);
+    assert_eq!(config.max_theme_bytes, 9000);
+}
+
+/// The theme comes from the configuration › A theme directory over the data directory stops the
+/// server
+#[test]
+fn the_theme_comes_from_the_configuration_a_theme_directory_over_the_data_directory_stops_the_server()
+ {
+    // `refused_by_the_binary` puts the data directory at `<fresh>/data`: the theme directory is
+    // given as that directory itself, then as its parent, each through a path that names it.
+    for theme in ["data", "."] {
+        let dir = common::fresh_dir("config");
+        let data = dir.join("data");
+        std::fs::create_dir_all(&data).expect("the data directory");
+        let theme_dir = dir.join(theme).display().to_string();
+        let said = refused_by_the_binary_in(&dir, &format!("theme_dir = {theme_dir:?}"));
+        assert!(said.contains("theme_dir"), "{theme}: {said}");
+    }
+}
+
+/// The theme comes from the configuration › A theme cap of zero stops the server
+#[test]
+fn the_theme_comes_from_the_configuration_a_theme_cap_of_zero_stops_the_server() {
+    for field in ["max_theme_file_bytes", "max_theme_bytes"] {
+        let said = refused_by_the_binary(&format!("{field} = 0"));
+        assert!(said.contains(field), "{field}: {said}");
+    }
 }

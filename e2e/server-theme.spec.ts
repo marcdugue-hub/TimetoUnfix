@@ -1,0 +1,254 @@
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { expect, type Locator, type Page, test } from '@playwright/test'
+import {
+	boardPage,
+	confirmAtProvider,
+	type Fake,
+	type SignedInServer,
+	signInWith,
+	startFake,
+	startSignedIn,
+} from './helpers/auth'
+import { OWNER } from './helpers/links'
+import { ADA } from './helpers/owners'
+import { uniqueBoard } from './helpers/participants'
+
+/**
+ * The theme of an online server (change `server-theme`, spec `server-theme`): the fake provider,
+ * and per test a signed-in server of its own whose `theme_dir` is a temporary directory holding
+ * the files the test writes.
+ */
+let fake: Fake
+const started: { server: SignedInServer; dir: string | null }[] = []
+
+test.beforeAll(async () => {
+	fake = await startFake()
+})
+
+test.afterEach(async () => {
+	for (const { server, dir } of started.splice(0)) {
+		await server.stop()
+		if (dir) rmSync(dir, { recursive: true, force: true })
+	}
+})
+
+test.afterAll(async () => {
+	await fake?.stop()
+})
+
+/** A woff2 font of the repository, served by a theme under another name. */
+const FONT = 'node_modules/@fontsource/inter/files/inter-latin-400-normal.woff2'
+
+/** A plain logo. */
+const LOGO_SVG =
+	'<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20" viewBox="0 0 40 20"><rect width="40" height="20" fill="#336699"/></svg>'
+
+/** A 1x1 PNG. */
+const LOGO_PNG = Buffer.from(
+	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+	'base64',
+)
+
+/** The theme of the logo scenarios: `logo.svg`, `Example organisation`, `https://example.org`. */
+const LOGO_THEME = {
+	'logo.svg': LOGO_SVG,
+	'theme.json': JSON.stringify({
+		logo: 'logo.svg',
+		logoAlt: 'Example organisation',
+		logoLink: 'https://example.org',
+	}),
+}
+
+/**
+ * A server whose theme directory holds `files` (name, content; a content `{ copy }` copies a file
+ * of the repository), or a server without `theme_dir` when `files` is null.
+ */
+async function themed(
+	files: Record<string, string | Buffer | { copy: string }> | null,
+): Promise<SignedInServer> {
+	let dir: string | null = null
+	const extra: string[] = []
+	if (files) {
+		dir = mkdtempSync(join(tmpdir(), 'ttufx-theme-'))
+		for (const [name, content] of Object.entries(files)) {
+			if (typeof content === 'object' && !Buffer.isBuffer(content))
+				copyFileSync(content.copy, join(dir, name))
+			else writeFileSync(join(dir, name), content)
+		}
+		extra.push(`theme_dir = ${JSON.stringify(dir)}`)
+	}
+	const server = await startSignedIn(fake, [OWNER], extra)
+	started.push({ server, dir })
+	return server
+}
+
+/** The computed value of the CSS property `property` of `locator`. */
+function computed(locator: Locator, property: string): Promise<string> {
+	return locator.evaluate(
+		(element, name) => getComputedStyle(element).getPropertyValue(name),
+		property,
+	)
+}
+
+/** A visitor without a session on the sign-in screen of a new board of `server`. */
+async function onSignIn(page: Page, server: SignedInServer): Promise<Locator> {
+	await page.goto(boardPage(server, uniqueBoard('server theme')))
+	await expect(signInWith(page, 'Google')).toBeVisible()
+	return page.locator('.account-screen-card')
+}
+
+/** The security policy violations and uncaught errors of `page`, collected from now on. */
+async function watchFaults(page: Page): Promise<{ violations: string[]; errors: string[] }> {
+	const faults = { violations: [] as string[], errors: [] as string[] }
+	page.on('pageerror', (error) => faults.errors.push(error.message))
+	await page.exposeFunction('__themeViolation', (text: string) => faults.violations.push(text))
+	await page.addInitScript(() => {
+		document.addEventListener('securitypolicyviolation', (event) => {
+			const report = (window as unknown as { __themeViolation(t: string): void }).__themeViolation
+			report(`${event.violatedDirective} ${event.blockedURI}`)
+		})
+	})
+	return faults
+}
+
+/** `ADA` signs in on the documents page of `server` in `page`. */
+async function signInOnDocuments(page: Page, server: SignedInServer): Promise<void> {
+	await page.goto(`${server.origin}/documents`)
+	await signInWith(page, 'Google').click()
+	await confirmAtProvider(page, ADA.email, { name: ADA.name })
+	await expect(page.getByTestId('documents-list')).toBeVisible()
+}
+
+test.describe('The online screens wear the theme of their server', () => {
+	test('A theme stylesheet restyles the sign-in screen', async ({ page }) => {
+		const server = await themed({ 'theme.css': ':root { --ttufx-color-surface: #102030; }' })
+		const card = await onSignIn(page, server)
+		await expect.poll(() => computed(card, 'background-color')).toBe('rgb(16, 32, 48)')
+	})
+
+	test('A theme font reaches the documents page and not the board font', async ({ browser }) => {
+		const server = await themed({
+			'brand.woff2': { copy: FONT },
+			'theme.css': [
+				'@font-face { font-family: "Brand"; src: url("brand.woff2") format("woff2"); }',
+				':root { --ttufx-font-body: Brand, monospace; }',
+			].join('\n'),
+		})
+		const context = await browser.newContext({ locale: 'en-US' })
+		const page = await context.newPage()
+		const faults = await watchFaults(page)
+		const fonts: number[] = []
+		page.on('response', (response) => {
+			if (new URL(response.url()).pathname === '/theme/brand.woff2') fonts.push(response.status())
+		})
+		await signInOnDocuments(page, server)
+		const documents = page.getByTestId('documents-page')
+		await expect.poll(() => computed(documents, 'font-family')).toBe('Brand, monospace')
+		await expect
+			.poll(() =>
+				page.evaluate(() => document.fonts.ready.then(() => document.fonts.check('16px Brand'))),
+			)
+			.toBe(true)
+		// Loaded on the sign-in screen, then again on the documents page after the provider.
+		expect(fonts.length).toBeGreaterThan(0)
+		expect(fonts.every((status) => status === 200)).toBe(true)
+		await page.getByRole('button', { name: 'New board' }).click()
+		await expect(page.getByTestId('board')).toBeVisible()
+		await expect(page.getByTestId('file-group')).toBeVisible()
+		expect(await computed(page.getByTestId('file-group'), 'font-family')).toBe(
+			'system-ui, sans-serif',
+		)
+		expect(faults.violations).toEqual([])
+		await context.close()
+	})
+
+	test('Without a theme the screens keep the default look', async ({ page }) => {
+		const server = await themed(null)
+		const card = await onSignIn(page, server)
+		expect(await page.locator('link[rel="stylesheet"][href^="/theme/"]').count()).toBe(0)
+		expect(await computed(card, 'background-color')).toBe('rgb(255, 255, 255)')
+		expect(await computed(card, 'color')).toBe('rgb(26, 26, 26)')
+	})
+
+	test('A broken theme leaves a working page', async ({ browser }) => {
+		const server = await themed({
+			'theme.css': ':root { --ttufx-color-surface: #102030 }} this is ]] not { css',
+			'theme.json': '{ not json',
+			'logo.svg': LOGO_SVG,
+		})
+		const context = await browser.newContext({ locale: 'en-US' })
+		const page = await context.newPage()
+		const faults = await watchFaults(page)
+		await signInOnDocuments(page, server)
+		await expect(page.locator('.server-logo')).toHaveCount(0)
+		await page.getByRole('button', { name: 'New board' }).click()
+		await expect(page).toHaveURL(/\?board=[A-Za-z0-9_-]{22}$/)
+		await expect(page.getByTestId('board')).toBeVisible()
+		expect(faults.errors).toEqual([])
+		await context.close()
+	})
+})
+
+test.describe('The online screens show the logo of the theme', () => {
+	test('The logo shows on the sign-in screen', async ({ page }) => {
+		const server = await themed(LOGO_THEME)
+		const card = await onSignIn(page, server)
+		const link = card.getByRole('link', { name: 'Example organisation' })
+		await expect(link).toHaveAttribute('href', 'https://example.org')
+		await expect(link).toHaveAttribute('target', '_blank')
+		await expect(link).toHaveAttribute('rel', /noopener/)
+		const image = link.getByRole('img', { name: 'Example organisation' })
+		await expect(image).toHaveAttribute('src', '/theme/logo.svg')
+		await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(40)
+	})
+
+	test('The logo shows in the documents page header', async ({ page }) => {
+		const server = await themed(LOGO_THEME)
+		await signInOnDocuments(page, server)
+		const header = page.locator('.documents-top')
+		await expect(header.getByRole('img', { name: 'Example organisation' })).toHaveAttribute(
+			'src',
+			'/theme/logo.svg',
+		)
+		const first = header.locator(':scope > *').first()
+		await expect(first.locator('img.server-logo')).toHaveCount(1)
+	})
+
+	test('The logo shows on the privacy page', async ({ page }) => {
+		const server = await themed(LOGO_THEME)
+		await page.goto(`${server.origin}/privacy`)
+		const title = page.getByRole('heading', { level: 1 })
+		await expect(title).toBeVisible()
+		const image = page.getByRole('img', { name: 'Example organisation' })
+		await expect(image).toHaveAttribute('src', '/theme/logo.svg')
+		const [logoBox, titleBox] = await Promise.all([image.boundingBox(), title.boundingBox()])
+		expect(logoBox && titleBox && logoBox.y + logoBox.height <= titleBox.y).toBe(true)
+	})
+
+	test('A logo without a link is an image only', async ({ page }) => {
+		const server = await themed({
+			'logo.png': LOGO_PNG,
+			'theme.json': JSON.stringify({ logo: 'logo.png', logoAlt: 'Example' }),
+		})
+		const card = await onSignIn(page, server)
+		const image = card.getByRole('img', { name: 'Example' })
+		await expect(image).toHaveAttribute('src', '/theme/logo.png')
+		await expect(card.locator('a:has(img.server-logo)')).toHaveCount(0)
+	})
+
+	test('A logo that fails to load leaves nothing', async ({ page }) => {
+		const server = await themed({ ...LOGO_THEME, 'logo.svg': 'this is not an image' })
+		const tried: number[] = []
+		page.on('response', (response) => {
+			if (new URL(response.url()).pathname === '/theme/logo.svg') tried.push(response.status())
+		})
+		const card = await onSignIn(page, server)
+		// The description names the logo, so the screen tries it, then hides it.
+		await expect.poll(() => tried).toEqual([200])
+		await expect(card.getByRole('img', { name: 'Example organisation' })).toHaveCount(0)
+		await expect(card.getByRole('link', { name: 'Example organisation' })).toHaveCount(0)
+		await expect(card.locator('.server-logo')).toHaveCount(0)
+	})
+})
