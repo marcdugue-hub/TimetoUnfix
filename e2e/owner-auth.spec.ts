@@ -248,6 +248,81 @@ test.describe("The provider marks are the providers' official files", () => {
 	})
 })
 
+/** A font response of the page: its address, status and type. */
+type FontResponse = { url: string; status: number; type: string }
+
+/**
+ * A visitor without a session on a new board, recording every response of the page whose type
+ * starts with `font/`, with the sign-in screen shown and its fonts loaded.
+ */
+async function fontVisitor(
+	browser: import('@playwright/test').Browser,
+	board: string,
+): Promise<{ page: Page; fonts: FontResponse[] }> {
+	const context = await browser.newContext({ locale: 'en-US' })
+	const page = await context.newPage()
+	const fonts: FontResponse[] = []
+	page.on('response', (response) => {
+		const type = response.headers()['content-type'] ?? ''
+		if (type.startsWith('font/'))
+			fonts.push({ url: response.url(), status: response.status(), type })
+	})
+	await page.goto(boardPage(server, board))
+	await expect(signInWith(page, 'Google')).toBeVisible()
+	await expect(signInWith(page, 'Microsoft')).toBeVisible()
+	await page.evaluate(() => document.fonts.ready.then(() => undefined))
+	return { page, fonts }
+}
+
+/**
+ * The label of `provider` renders in the bundled `family` of `weight`: one woff2 file whose
+ * address holds `needle` answered 200 from the page's origin, a loaded face of that family and
+ * weight, `document.fonts.check(check)` true, and the link's font family starting with it.
+ */
+async function expectBundledFont(
+	page: Page,
+	fonts: FontResponse[],
+	provider: 'Google' | 'Microsoft',
+	needle: string,
+	family: string,
+	weight: string,
+	check: string,
+): Promise<void> {
+	const origin = new URL(page.url()).origin
+	await expect
+		.poll(() =>
+			fonts
+				.filter((font) => font.url.toLowerCase().includes(needle))
+				.map((font) => ({
+					origin: new URL(font.url).origin,
+					status: font.status,
+					type: font.type,
+				})),
+		)
+		.toEqual([{ origin, status: 200, type: 'font/woff2' }])
+	const faces = await page.evaluate(() =>
+		[...document.fonts].map((face) => ({
+			family: face.family.replace(/["']/g, ''),
+			weight: face.weight,
+			status: face.status,
+		})),
+	)
+	expect(faces).toContainEqual({ family, weight, status: 'loaded' })
+	expect(await page.evaluate((font) => document.fonts.check(font), check)).toBe(true)
+	const fontFamily = await signInWith(page, provider).evaluate(
+		(element) => getComputedStyle(element).fontFamily,
+	)
+	expect(fontFamily.replace(/["']/g, '').startsWith(family)).toBe(true)
+}
+
+test.describe('The provider buttons render in a bundled font', () => {
+	test('The Google button renders in the bundled Roboto', async ({ browser }) => {
+		const { page, fonts } = await fontVisitor(browser, uniqueBoard('bundled roboto'))
+		await expectBundledFont(page, fonts, 'Google', 'roboto', 'Roboto', '500', '500 14px Roboto')
+		await page.context().close()
+	})
+})
+
 const EVE = 'eve@example.test'
 
 /** The refusal of an address outside the whitelist, in English. */
