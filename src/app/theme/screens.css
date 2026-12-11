@@ -142,6 +142,12 @@
 .share-email {
 	flex: 1;
 	min-width: 0;
+	padding: var(--ttufx-space-2) var(--ttufx-space-3);
+	font: inherit;
+	color: var(--ttufx-field-text);
+	background: var(--ttufx-field-background);
+	border: 1px solid var(--ttufx-field-border);
+	border-radius: var(--ttufx-field-radius);
 }
 
 .share-actions {

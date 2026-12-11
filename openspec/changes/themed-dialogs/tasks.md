@@ -2,8 +2,8 @@ Ports for Playwright in this worktree: `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 T
 
 ## 1. Share dialog
 
-- [ ] 1.1 Write the failing test `The Share dialog wears the tokens › The e-mail field of the Share dialog uses the field tokens` (create the spec file with its `beforeAll`/`afterAll`; `signedInOn` and `openShare` of `e2e/helpers/owners.ts`); run `PW -g "e-mail field"`, expected failure: the border width or colour of the field is the browser default (for example `rgb(118, 118, 118)` or `2px`), not `1px` `rgb(138, 138, 138)`. Commit with its `Red:` line.
-- [ ] 1.2 Implement it: the rule of `.share-email` of design D2 in `screens.css` (tokens only). Verify `npm run test:unit` (token check of `screens.css`). Commit with its `Green:` line.
+- [x] 1.1 Write the failing test `The Share dialog wears the tokens › The e-mail field of the Share dialog uses the field tokens` (create the spec file with its `beforeAll`/`afterAll`; `signedInOn` and `openShare` of `e2e/helpers/owners.ts`); run `PW -g "e-mail field"`, expected failure: the border width or colour of the field is the browser default (for example `rgb(118, 118, 118)` or `2px`), not `1px` `rgb(138, 138, 138)`. Commit with its `Red:` line.
+- [x] 1.2 Implement it: the rule of `.share-email` of design D2 in `screens.css` (tokens only). Verify `npm run test:unit` (token check of `screens.css`). Commit with its `Green:` line.
 - [ ] 1.3 Write the failing test `The Share dialog wears the tokens › A button of the Share dialog focused from the keyboard shows the focus ring` (Tab from the opened dialog until Copy link of the guest link is `document.activeElement`; read `outline-width`, `outline-style`, `outline-color`); run `PW -g "Share dialog focused"`, expected failure: the outline style is `auto`, not `solid`. Commit with its `Red:` line.
 - [ ] 1.4 Implement it: `.share-button:focus-visible` and `.share-button:hover:not(:disabled)` of design D3. Commit with its `Green:` line.
 
