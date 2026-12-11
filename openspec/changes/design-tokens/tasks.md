@@ -26,7 +26,7 @@ Ports for every Playwright run: `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 TTUFX_SE
 
 ## 5. Decision, verification
 
-- [ ] 5.1 Set decision 0132 to its final token list if the apply changed any name or value; `npx vitest run src/app/theme` passes.
+- [x] 5.1 Set decision 0132 to its final token list if the apply changed any name or value; `npx vitest run src/app/theme` passes.
 - [ ] 5.2 Run `npm run lint`, `npm run typecheck`, `npm run test:unit`, the existing e2e of the screens (`e2e/owner-auth.spec.ts`, `e2e/guest-links.spec.ts`, `e2e/documents-page.spec.ts`, `e2e/document-versions.spec.ts`, `e2e/account-deletion.spec.ts`, `e2e/privacy.spec.ts`, `e2e/co-owners.spec.ts`, `e2e/online-top-bar.spec.ts` if present, `e2e/help-dialog.spec.ts` if present) and the full `npm run test:e2e`; all green.
 - [ ] 5.3 The stylesheets load in the desktop page too: `npm run build` then `npm run test:desktop`; green.
 - [ ] 5.4 Compare screenshots of the sign-in, name, documents, privacy, Share and account menu screens before and after (from `main`); the only differences are those of design D5.
