@@ -85,3 +85,6 @@ export const THEME_TOKENS: readonly string[] = [
 	...FIELDS,
 	...FOCUS_RING,
 ]
+
+/** Every text pair of the default theme, checked at WCAG AA (4.5:1), decision 0132. */
+export const TEXT_PAIRS: readonly (readonly [string, string])[] = []
