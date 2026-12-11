@@ -436,3 +436,24 @@ fn every_limit_comes_from_the_configuration_file_a_log_retention_of_zero_days_is
         Config::parse("log_retention_days = 0\n").expect_err("a log retention of zero days");
     assert!(error.contains("log_retention_days"), "{error}");
 }
+
+/// The theme comes from the configuration › The theme fields take their defaults
+#[test]
+fn the_theme_comes_from_the_configuration_the_theme_fields_take_their_defaults() {
+    let config = Config::parse("").expect("an empty file");
+    assert_eq!(config.theme_dir, None);
+    assert_eq!(config.max_theme_file_bytes, 1_048_576);
+    assert_eq!(config.max_theme_bytes, 5_242_880);
+}
+
+/// The theme comes from the configuration › The theme fields are read
+#[test]
+fn the_theme_comes_from_the_configuration_the_theme_fields_are_read() {
+    let config = Config::parse(
+        "theme_dir = \"/data/theme\"\nmax_theme_file_bytes = 2000\nmax_theme_bytes = 9000\n",
+    )
+    .expect("the theme fields are fields of the file");
+    assert_eq!(config.theme_dir.as_deref(), Some("/data/theme"));
+    assert_eq!(config.max_theme_file_bytes, 2000);
+    assert_eq!(config.max_theme_bytes, 9000);
+}

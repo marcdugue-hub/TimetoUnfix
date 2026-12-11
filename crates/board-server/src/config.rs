@@ -94,6 +94,13 @@ pub struct Config {
     /// How long the host keeps the server's log lines, in days, as the operator states it for the
     /// privacy page (design D1); left out, the page says the host decides.
     pub log_retention_days: Option<u64>,
+    /// Stub (change `server-theme`, task 1.1): not read from the file yet.
+    #[serde(skip)]
+    pub theme_dir: Option<String>,
+    #[serde(skip)]
+    pub max_theme_file_bytes: u64,
+    #[serde(skip)]
+    pub max_theme_bytes: u64,
 }
 
 fn default_cursor_interval_ms() -> u64 {
@@ -146,6 +153,9 @@ impl Default for Config {
             privacy_country: None,
             reauth_seconds: 300,
             log_retention_days: None,
+            theme_dir: None,
+            max_theme_file_bytes: 0,
+            max_theme_bytes: 0,
         }
     }
 }
