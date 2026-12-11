@@ -614,3 +614,13 @@ From batch 3 (Claude subagents, 2026-10-28 and 2026-10-29):
     branch `change/server-theme` holds the #307 proposal 242e2086 (not pushed, based on 10bc9e89: rebase it on main
     after #323 merges). **Next: propose of #323**, then its apply, review-archive-merge; then #307 apply, #308, #309, #310;
     then the lesensdelia theme subagent and production (see the report). Start a fresh coordinator session for it.
+  - **Run 3 of 2026-12-11 08:30 to 13:35** (owner, Opus 5.5 agents, watchdog cron): merged `flaky-tests-batch7` #323
+    (PR #325, decision 0136; relay.rs 8/20 -> 0/20, shape-shadows waits for a still camera, recent-files waits for the
+    closing window), `server-theme` #307 (PR #326, 0135; apply in a server part and a page part, Red 12/12, security read
+    clean; a build fix: board-server did not compile alone), `themed-sign-in-screens` #308 (PR #327, 0137; Red 4/4 + 1
+    guard; owner to check the Google and Microsoft marks against the providers' packs, Roboto/Segoe UI not bundled, no
+    dark button variant, screenshots). Next free decision number: 0138. **Next: #309 `themed-documents-page`**, then
+    #310, then the lesensdelia theme (#311) and production. Worktree detached on origin/main 0a2227e5. Lesson:
+    `finish.sh <pr> <n> <name> <next>` recreates `change/<next>` from origin/main and OVERWRITES a local proposal on that
+    branch (the #307 proposal was recovered by cherry-pick): pass `none` when the next branch already holds work. The
+    pattern "propose, apply, one review-archive-CI-merge agent" ran three changes in five hours.
