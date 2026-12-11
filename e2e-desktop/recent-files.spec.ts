@@ -128,7 +128,11 @@ test.describe('The File menu opens the recent files', () => {
 		const plan = await writeDoc(s.dialogs.dir, 'plan.ttufx', { document: PLAN })
 		const opened = await openThrough(s, s.page, plan)
 		// The window that held the file closes, so that the entry, not the window, is what answers.
+		// An entry chosen before that window is gone would bring the closing window to the front
+		// (change `flaky-tests-batch7`, design D3): wait until it is gone, as "Choosing a recent file
+		// opens it" does.
 		await closeWindow(s.app, opened)
+		await expect.poll(() => s.app.windows()).toHaveLength(1)
 		await rm(plan)
 		await expect.poll(() => entryNames(s.app)).toEqual(['plan.ttufx'])
 
@@ -145,6 +149,7 @@ test.describe('The File menu opens the recent files', () => {
 		// No window was opened, and the entry is gone.
 		expect(s.app.windows()).toHaveLength(1)
 		await expect.poll(() => entryNames(s.app)).toEqual([])
+		expect(s.app.windows()).toHaveLength(1)
 		expect((await recentMenu(s.app)).clear.enabled).toBe(false)
 	})
 

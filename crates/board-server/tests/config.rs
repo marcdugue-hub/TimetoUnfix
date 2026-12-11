@@ -109,15 +109,7 @@ fn a_misspelt_image_limit_is_refused() {
 /// The message of the binary started with a configuration file of `listen`, a fresh data
 /// directory and the `extra` lines, which must refuse it.
 fn refused_by_the_binary(extra: &str) -> String {
-    let dir = std::env::temp_dir().join(format!(
-        "board-server-config-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .expect("a clock")
-            .as_nanos()
-    ));
-    std::fs::create_dir_all(&dir).expect("a temporary directory");
+    let dir = common::fresh_dir("config");
     let config = dir.join("board-server.toml");
     std::fs::write(
         &config,
