@@ -2,8 +2,8 @@ Ports for Playwright in this worktree: `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 T
 
 ## 1. Primary actions
 
-- [ ] 1.1 Write the failing test `The documents page sets its primary and destructive actions apart › New board and Import a board lead the page` (create the spec file with its `beforeAll`/`afterAll`, a board "Plan" made through `callServer`); run `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 TTUFX_SERVED_PORT=7183 npx playwright test e2e/themed-documents-page.spec.ts --project=chromium -g "lead the page"`, expected failure: the background of New board is `rgb(239, 239, 239)` (browser default), not `rgb(11, 87, 208)`. Commit with its `Red:` line.
-- [ ] 1.2 Implement it: the classes `documents-button-primary` (New board) and `documents-button` (Import a board) with their rules in `screens.css` (design D2, tokens only), the search field on the field tokens pushed to the right. Verify `npm run test:unit` (token check of `screens.css`). Commit with its `Green:` line.
+- [x] 1.1 Write the failing test `The documents page sets its primary and destructive actions apart › New board and Import a board lead the page` (create the spec file with its `beforeAll`/`afterAll`, a board "Plan" made through `callServer`); run `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 TTUFX_SERVED_PORT=7183 npx playwright test e2e/themed-documents-page.spec.ts --project=chromium -g "lead the page"`, expected failure: the background of New board is `rgb(239, 239, 239)` (browser default), not `rgb(11, 87, 208)`. Commit with its `Red:` line.
+- [x] 1.2 Implement it: the classes `documents-button-primary` (New board) and `documents-button` (Import a board) with their rules in `screens.css` (design D2, tokens only), the search field on the field tokens pushed to the right. Verify `npm run test:unit` (token check of `screens.css`). Commit with its `Green:` line.
 
 ## 2. Board rows
 

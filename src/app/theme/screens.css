@@ -448,6 +448,43 @@ button.account-screen-provider:disabled {
 	padding-top: var(--ttufx-space-7);
 }
 
+/* The buttons of the documents page and its dialogs (change themed-documents-page, design D2):
+   secondary and primary. */
+.documents-button,
+.documents-button-primary {
+	border-radius: var(--ttufx-button-radius);
+	padding: var(--ttufx-button-padding);
+	font: inherit;
+	cursor: pointer;
+}
+
+.documents-button {
+	background: var(--ttufx-button-background);
+	color: var(--ttufx-button-text);
+	border: 1px solid var(--ttufx-button-border);
+}
+
+.documents-button:hover {
+	background: var(--ttufx-color-hover);
+}
+
+.documents-button-primary {
+	background: var(--ttufx-button-primary-background);
+	color: var(--ttufx-button-primary-text);
+	border: 1px solid var(--ttufx-button-primary-border);
+}
+
+/* The search field of the toolbar, on the field tokens, at the right end. */
+.documents-search {
+	margin-left: auto;
+	background: var(--ttufx-field-background);
+	color: var(--ttufx-field-text);
+	border: 1px solid var(--ttufx-field-border);
+	border-radius: var(--ttufx-field-radius);
+	padding: var(--ttufx-field-padding);
+	font: inherit;
+}
+
 .account-menu-documents {
 	display: block;
 	padding: var(--ttufx-space-1) 0;

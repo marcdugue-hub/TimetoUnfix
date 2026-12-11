@@ -359,10 +359,10 @@ export function DocumentsPage({
 				<PrivacyLink t={t} />
 			</div>
 			<div className="documents-toolbar">
-				<button type="button" onClick={() => void create()}>
+				<button type="button" className="documents-button-primary" onClick={() => void create()}>
 					{t('documents.new')}
 				</button>
-				<button type="button" onClick={() => chooser.current?.click()}>
+				<button type="button" className="documents-button" onClick={() => chooser.current?.click()}>
 					{t('documents.import')}
 				</button>
 				<input
@@ -379,6 +379,7 @@ export function DocumentsPage({
 				/>
 				<input
 					type="search"
+					className="documents-search"
 					aria-label={t('documents.search')}
 					placeholder={t('documents.search')}
 					value={query}
