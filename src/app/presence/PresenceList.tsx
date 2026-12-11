@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 
 /** One avatar of the list: the name it is read by, the initials it shows, its colour. */
 export interface Avatar {
@@ -6,6 +6,8 @@ export interface Avatar {
 	label: string
 	initials: string
 	color: string
+	/** The participant itself. */
+	you?: boolean
 }
 
 interface Props {
@@ -14,6 +16,11 @@ interface Props {
 	avatars: readonly Avatar[]
 	/** The avatar that counts the others beyond eight, if any. */
 	more: { label: string; text: string } | null
+	/**
+	 * What the participant's own avatar holds instead of its bare initials (change
+	 * `online-top-bar`, design D4): the account menu of a signed-in owner, given by the page.
+	 */
+	self?: ReactNode
 }
 
 const LIST: CSSProperties = {
@@ -45,7 +52,7 @@ const AVATAR: CSSProperties = {
  * The list of the participants of an online board in the top bar (change `presence`, design D7):
  * round avatars with their initials on their colour, named by the participant's name.
  */
-export function PresenceList({ label, avatars, more }: Props) {
+export function PresenceList({ label, avatars, more, self }: Props) {
 	return (
 		<ul aria-label={label} data-testid="presence-list" style={LIST}>
 			{avatars.map((a) => (
@@ -55,7 +62,7 @@ export function PresenceList({ label, avatars, more }: Props) {
 					title={a.label}
 					style={{ ...AVATAR, background: a.color }}
 				>
-					{a.initials}
+					{a.you && self ? self : a.initials}
 				</li>
 			))}
 			{more && (

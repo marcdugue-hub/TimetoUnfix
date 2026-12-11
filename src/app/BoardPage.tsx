@@ -903,12 +903,21 @@ export function BoardPage({ host, shell = false }: { host: HostAdapter; shell?: 
 					peer.participant === presence.self ? t('presence.you').replace('{name}', name) : name,
 				initials: initials(peer.name ?? '', peer.role),
 				color: presenceColor(peer.color),
+				you: peer.participant === presence.self,
 			}
 		})
+		const own = avatars.find((a) => a.you)
 		return (
 			<PresenceList
 				label={t('presence.list')}
 				avatars={avatars}
+				// The own avatar of a signed-in owner opens the account menu (change `online-top-bar`,
+				// design D4).
+				self={
+					online === 'joined' && own
+						? accountMenu(t, { initials: own.initials, color: own.color })
+						: undefined
+				}
 				more={
 					more > 0
 						? { label: t('presence.more').replace('{n}', String(more)), text: `+${more}` }
@@ -1016,16 +1025,18 @@ export function BoardPage({ host, shell = false }: { host: HostAdapter; shell?: 
 		const c = gateway.current
 		if (c) onlineClient.current?.cursor(c.currentPage(), null)
 	}
-	const accountMenu = (menuT: (key: Key) => string) =>
-		account?.signedIn && account.name !== undefined ? (
+	function accountMenu(menuT: (key: Key) => string, avatar?: { initials: string; color: string }) {
+		return account?.signedIn && account.name !== undefined ? (
 			<AccountMenu
 				t={menuT}
+				avatar={avatar}
 				name={account.name}
 				onRename={renameAccount}
 				onSignOut={() => void signOutAccount()}
 				documentsAddress={documentsAddress()}
 			/>
 		) : null
+	}
 
 	return (
 		<div
@@ -1043,7 +1054,6 @@ export function BoardPage({ host, shell = false }: { host: HostAdapter; shell?: 
 						{leadButton}
 						{presenceList}
 						{followStatus}
-						{online === 'joined' ? accountMenu(t) : null}
 					</div>
 				</div>
 			) : (
@@ -1106,14 +1116,9 @@ export function BoardPage({ host, shell = false }: { host: HostAdapter; shell?: 
 					presentationButtonRef={presentationButtonRef}
 					onAgentSkill={host.installSkill ? openSkill : undefined}
 					agentSkillButtonRef={agentSkillButtonRef}
-					account={
-						<>
-							{leadButton}
-							{presenceList}
-							{followStatus}
-							{online === 'joined' ? accountMenu(t) : null}
-						</>
-					}
+					lead={leadButton}
+					status={followStatus}
+					participants={presenceList}
 					agentBadge={
 						agentLive && host.installSkill ? (
 							<AgentBadge

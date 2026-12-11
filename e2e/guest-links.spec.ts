@@ -227,6 +227,19 @@ test.describe('The Share button opens the Share dialog', () => {
 		await owner.context().close()
 	})
 
+	test('The focus returns to the Share button when the dialog closes', async ({ browser }) => {
+		const { owner } = await boardWithPostIt(browser, 'share focus back')
+		const share = owner
+			.getByTestId('display-group')
+			.getByRole('button', { name: 'Share', exact: true })
+		await share.click()
+		await expect(shareDialog(owner)).toBeVisible()
+		await owner.keyboard.press('Escape')
+		await expect(shareDialog(owner)).toHaveCount(0)
+		await expect(share).toBeFocused()
+		await owner.context().close()
+	})
+
 	test('A local document has no Share button', async ({ page }) => {
 		await page.goto('/?e2e=1')
 		await page.waitForFunction(() => window.__e2e?.ready === true)

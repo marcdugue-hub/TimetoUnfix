@@ -22,9 +22,23 @@ const ADA = 'ada@example.test'
 const GRACE = 'grace@example.test'
 
 /** Addresses of the whitelist that each name test signs in for the first time. */
-const NAMED = ['named-1', 'named-2', 'named-3', 'named-4', 'named-5', 'named-6', 'named-7'].map(
-	(n) => `${n}@example.test`,
-)
+const NAMED = [
+	'named-1',
+	'named-2',
+	'named-3',
+	'named-4',
+	'named-5',
+	'named-6',
+	'named-7',
+	'named-8',
+	'named-9',
+	'named-10',
+	'named-11',
+	'named-12',
+	'named-13',
+	'named-14',
+	'named-15',
+].map((n) => `${n}@example.test`)
 
 let fake: Fake
 let server: SignedInServer
@@ -231,6 +245,141 @@ test.describe('An owner has a display name it can change', () => {
 		await redo(page)
 		await expect.poll(async () => (await placesOf(page)).map((s) => s.id)).toEqual([id])
 		await expect(accountButton(page, 'Ada')).toBeVisible()
+		await page.context().close()
+	})
+})
+
+/** The own avatar of `page` in the list of participants, named after `name`. */
+function ownAvatar(page: Page, name: string) {
+	return page
+		.getByRole('list', { name: 'Participants' })
+		.getByRole('listitem', { name: `${name} (you)` })
+}
+
+test.describe("The account menu opens from the owner's own avatar", () => {
+	test('A press on the own avatar opens the account menu', async ({ browser }) => {
+		const { page } = await signedIn(browser, 'avatar menu', NAMED[7] as string, 'Ada')
+		const avatar = ownAvatar(page, 'Ada')
+		await expect(avatar).toHaveText('AD')
+		await avatar.click()
+		await expect(page.getByRole('textbox', { name: 'Display name' })).toHaveValue('Ada')
+		await expect(page.getByRole('link', { name: 'My boards' })).toBeVisible()
+		await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
+		await expect(avatar.getByRole('button', { name: 'Account: Ada' })).toHaveAttribute(
+			'aria-expanded',
+			'true',
+		)
+		await page.context().close()
+	})
+
+	test('The top bar has no separate account button', async ({ browser }) => {
+		const { page } = await signedIn(browser, 'no account pill', NAMED[8] as string, 'Ada')
+		await expect(ownAvatar(page, 'Ada')).toBeVisible()
+		await expect(page.getByRole('button', { name: 'Account: Ada' })).toHaveCount(1)
+		await expect(ownAvatar(page, 'Ada').getByRole('button', { name: 'Account: Ada' })).toHaveCount(
+			1,
+		)
+		const texts = await page
+			.getByTestId('toolbar')
+			.getByRole('button')
+			.evaluateAll((nodes) => nodes.map((n) => n.textContent?.trim() ?? ''))
+		expect(texts).not.toContain('Ada')
+		await page.context().close()
+	})
+
+	test('The keyboard opens and Escape closes the account menu', async ({ browser }) => {
+		const { page } = await signedIn(browser, 'avatar keyboard', NAMED[9] as string, 'Ada')
+		const button = ownAvatar(page, 'Ada').getByRole('button', { name: 'Account: Ada' })
+		const field = page.getByRole('textbox', { name: 'Display name' })
+		await button.focus()
+		await page.keyboard.press('Enter')
+		await expect(field).toBeFocused()
+		await page.keyboard.press('Escape')
+		await expect(field).toBeHidden()
+		await expect(button).toBeFocused()
+		await expect(button).toHaveAttribute('aria-expanded', 'false')
+		await page.keyboard.press('Space')
+		await expect(field).toBeFocused()
+		await expect(button).toHaveAttribute('aria-expanded', 'true')
+		await page.context().close()
+	})
+
+	test('Escape from a menu entry closes the account menu', async ({ browser }) => {
+		const { page } = await signedIn(browser, 'avatar entry escape', NAMED[13] as string, 'Ada')
+		const button = ownAvatar(page, 'Ada').getByRole('button', { name: 'Account: Ada' })
+		const field = page.getByRole('textbox', { name: 'Display name' })
+		const myBoards = page.getByRole('link', { name: 'My boards' })
+		const signOut = page.getByRole('button', { name: 'Sign out' })
+		await button.focus()
+		await page.keyboard.press('Enter')
+		await expect(field).toBeFocused()
+		await page.keyboard.press('Tab')
+		await expect(myBoards).toBeFocused()
+		await page.keyboard.press('Escape')
+		await expect(field).toBeHidden()
+		await expect(button).toHaveAttribute('aria-expanded', 'false')
+		await expect(button).toBeFocused()
+		await page.keyboard.press('Enter')
+		await expect(field).toBeFocused()
+		await page.keyboard.press('Tab')
+		await page.keyboard.press('Tab')
+		await expect(signOut).toBeFocused()
+		await page.keyboard.press('Escape')
+		await expect(field).toBeHidden()
+		await expect(button).toHaveAttribute('aria-expanded', 'false')
+		await expect(button).toBeFocused()
+		await page.context().close()
+	})
+
+	test('Shift+Tab from the name field returns to the avatar', async ({ browser }) => {
+		const { page } = await signedIn(browser, 'avatar shift tab', NAMED[14] as string, 'Ada')
+		const button = ownAvatar(page, 'Ada').getByRole('button', { name: 'Account: Ada' })
+		const field = page.getByRole('textbox', { name: 'Display name' })
+		await button.focus()
+		await page.keyboard.press('Enter')
+		await expect(field).toBeFocused()
+		await page.keyboard.press('Shift+Tab')
+		await expect(button).toBeFocused()
+		await page.context().close()
+	})
+
+	test('A press outside closes the account menu', async ({ browser }) => {
+		const { page } = await signedIn(browser, 'avatar outside', NAMED[10] as string, 'Ada')
+		await ownAvatar(page, 'Ada').click()
+		const field = page.getByRole('textbox', { name: 'Display name' })
+		await expect(field).toBeVisible()
+		await page.getByTestId('board').click({ position: { x: 700, y: 500 } })
+		await expect(field).toBeHidden()
+		await expect(
+			ownAvatar(page, 'Ada').getByRole('button', { name: 'Account: Ada' }),
+		).toHaveAttribute('aria-expanded', 'false')
+		await page.context().close()
+	})
+
+	test('The account menu holds no Share entry', async ({ browser }) => {
+		const { page } = await signedIn(browser, 'avatar no share', NAMED[11] as string, 'Ada')
+		const button = ownAvatar(page, 'Ada').getByRole('button', { name: 'Account: Ada' })
+		await button.click()
+		const menu = page.locator(`[id="${await button.getAttribute('aria-controls')}"]`)
+		await expect(menu.getByRole('button', { name: 'Sign out' })).toBeVisible()
+		await expect(menu.getByRole('button', { name: 'Share' })).toHaveCount(0)
+		await expect(menu.getByRole('link', { name: 'Share' })).toHaveCount(0)
+		await page.context().close()
+	})
+
+	test("The screen of another owner's board keeps its account button", async ({ browser }) => {
+		const { page: owner, board } = await signedIn(
+			browser,
+			'another owner menu',
+			NAMED[12] as string,
+			'Grace',
+		)
+		const { page } = await visitor(browser, board)
+		await signIn(page, 'Google', NAMED[7] as string, { name: 'Ada' })
+		await expect(page.getByText('This board belongs to another owner.')).toBeVisible()
+		await page.getByRole('button', { name: 'Account: Ada' }).click()
+		await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
+		await owner.context().close()
 		await page.context().close()
 	})
 })

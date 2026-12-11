@@ -170,6 +170,26 @@ test.describe('A participant sees who is present', () => {
 		await ada.context().close()
 	})
 
+	test("Another participant's avatar does nothing on a press", async ({ browser }) => {
+		const board = uniqueBoard('presence avatar press')
+		const ada = await ownerNamed(browser, board, 'Ada')
+		const token = await makeLink(ada, board, 'guest')
+		const bob = await guestNamed(browser, board, token, 'Bob')
+		await expect.poll(() => names(ada), { timeout: 10_000 }).toEqual(['Ada (you)', 'Bob'])
+		await expect.poll(() => names(bob), { timeout: 10_000 }).toEqual(['Bob (you)', 'Ada'])
+		const bobInAda = participantList(ada).getByRole('listitem', { name: 'Bob', exact: true })
+		await bobInAda.click()
+		await expect(bobInAda.getByRole('button')).toHaveCount(0)
+		for (const item of await participantList(bob).getByRole('listitem').all()) await item.click()
+		await expect(participantList(bob).getByRole('button')).toHaveCount(0)
+		for (const page of [ada, bob]) {
+			await expect(page.getByRole('textbox', { name: 'Display name' })).toBeHidden()
+			await expect(page.getByRole('menu')).toHaveCount(0)
+		}
+		await ada.context().close()
+		await bob.context().close()
+	})
+
 	test('A local document shows no list', async ({ page }) => {
 		await page.goto('/?e2e=1')
 		await page.waitForFunction(() => window.__e2e?.ready === true)

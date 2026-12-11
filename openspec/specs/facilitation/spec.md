@@ -8,7 +8,7 @@ The workshop flow of an online board: an owner present leads, every participant 
 
 ### Requirement: An owner leads the workshop
 
-The top bar of an online board joined as an owner SHALL show a toggle button "Lead the workshop" (`aria-pressed`). Turning it on makes that owner the facilitator of the board; a board has at most one: an owner who turns it on while another leads takes over, and the other's button turns off. Turning it off, or leaving the board, ends the leading. The other participants SHALL see the status "Following <name>" while someone leads. A guest or a reader SHALL see no Lead button.
+The Display group of the top bar of an online board joined as an owner SHALL show a toggle "Lead the workshop" (`aria-pressed`): an icon button like the other buttons of the group, its pictogram from `assets/pictos/` and distinct from the crown of the avatar role button, its name and tooltip "Lead the workshop" in the language of the interface, immediately after the Share button and before the settings button (see `icon-toolbar`, "The top bar is split into a File group and a Display group"); on a phone, which has no Display group, the same icon button sits in the bar of the phone before the list of participants (see `touch-input`). Turning it on makes that owner the facilitator of the board; a board has at most one: an owner who turns it on while another leads takes over, and the other's button turns off. Turning it off, or leaving the board, ends the leading. The other participants SHALL see the status "Following <name>" while someone leads. A guest or a reader SHALL see no Lead button.
 
 #### Scenario: An owner turns leading on
 - **GIVEN** a signed-in owner named "Ada" and a guest named "Bob" on the same online board
@@ -34,6 +34,11 @@ The top bar of an online board joined as an owner SHALL show a toggle button "Le
 - **GIVEN** an owner and a guest on board "a"
 - **WHEN** the owner sends `lead` on
 - **THEN** the list of participants the guest receives marks the owner as the facilitator, and no other entry
+
+#### Scenario: The Lead button shows its pressed state as an icon
+- **GIVEN** a signed-in owner and a guest on the same online board
+- **WHEN** the owner presses "Lead the workshop", then presses it again
+- **THEN** the button shows no visible text throughout, carries `aria-pressed="true"` and a pressed look after the first press, and `aria-pressed="false"` and the look of the other buttons of the Display group after the second, and the guest's top bar shows "Following <name>" and then no "Following" status
 
 ### Requirement: Every participant follows the facilitator's page
 

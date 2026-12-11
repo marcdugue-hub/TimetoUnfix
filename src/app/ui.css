@@ -2,6 +2,23 @@
  * The look of the icon toolbar, the side palette and the tooltip (unfix-shapes-icon-toolbar,
  * design D8). Sizes are in screen pixels: none of it follows the zoom of the board.
  */
+
+/*
+ * The base font of the page (change online-top-bar, design D5): the system stack of the tooltip, so
+ * that a control that sets `font: inherit` or no font never falls back to the browser's serif
+ * default. The text of the shapes sets its own stack (`fontStack` of src/app/text/fonts.ts).
+ */
+html {
+	font-family: system-ui, sans-serif;
+}
+
+/* The browser gives its controls a font of its own (Arial in Chromium); they take the page's. */
+button,
+input,
+select,
+textarea {
+	font-family: inherit;
+}
 .icon-button {
 	position: relative;
 	display: inline-flex;
@@ -92,12 +109,25 @@
 	pointer-events: auto;
 }
 
-.top-bar-left > [role="toolbar"],
-.top-bar > [role="toolbar"] {
+.top-bar-left > [role="toolbar"] {
 	pointer-events: auto;
 }
 
 .top-bar-left > [role="alert"] {
+	pointer-events: auto;
+}
+
+/* The right cluster of the bar (change online-top-bar, design D1): the follow status, the Display
+   group, the agent badge and the participants, one flex item of the bar, so that `space-between`
+   ends it at the right edge and the Display group sits directly left of the avatars. */
+.top-bar-right {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	pointer-events: none;
+}
+
+.top-bar-right > * {
 	pointer-events: auto;
 }
 
@@ -2025,22 +2055,14 @@ button.account-screen-provider:disabled {
 	border-radius: 6px;
 }
 
-/* The account menu of a signed-in owner (change owner-auth, design D8): under the Display group,
-   out of the flow of the bar, so that the bar keeps its measured height. */
+/* The account menu of a signed-in owner (change owner-auth, design D8). In the top bar it opens
+   from the own avatar (change online-top-bar, design D4); the pill below is the account button of
+   the screen of another owner's board. */
 .account-menu {
-	position: absolute;
-	top: calc(100% + 8px);
-	right: 0;
 	display: flex;
 	flex-direction: column;
-	align-items: flex-end;
-	gap: 6px;
-	pointer-events: auto;
-}
-
-.owner-screen-account .account-menu {
-	position: static;
 	align-items: flex-start;
+	gap: 6px;
 }
 
 .account-menu-button {
@@ -2071,6 +2093,37 @@ button.account-screen-provider:disabled {
 	background: #fff;
 	border: 1px solid #d0d0d0;
 	border-radius: 6px;
+}
+
+/* The own avatar as the trigger of the account menu (change online-top-bar, design D4): a round
+   button that fills the avatar, its panel floating under it, outside the bar. */
+.account-avatar {
+	width: 100%;
+	height: 100%;
+}
+
+.account-avatar-button {
+	width: 100%;
+	height: 100%;
+	padding: 0;
+	border: none;
+	border-radius: 50%;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.account-avatar-button:focus-visible {
+	outline: 2px solid #0b57d0;
+	outline-offset: 3px;
+}
+
+.account-menu-panel-floating {
+	position: fixed;
+	z-index: 40;
+	max-width: calc(100vw - 16px);
+	box-sizing: border-box;
+	align-items: flex-start;
 }
 
 .account-menu-panel[hidden] {

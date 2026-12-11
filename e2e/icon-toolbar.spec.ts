@@ -1899,3 +1899,10 @@ test.describe('The Frame tile shows a dashed rectangle', () => {
 		expect(await pressedTools(page)).toEqual([])
 	})
 })
+
+test.describe('The page has a base font', () => {
+	test('A local board has the base font', async ({ page }) => {
+		const family = await page.evaluate(() => getComputedStyle(document.body).fontFamily)
+		expect(family).toMatch(/^system-ui/)
+	})
+})
