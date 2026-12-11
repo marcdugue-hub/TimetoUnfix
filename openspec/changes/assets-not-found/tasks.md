@@ -9,8 +9,8 @@ Order: strict TDD (`.agents/skills/opencode-batch/scripts/tdd-protocol.md`). The
 
 ## 2. Existing assets and page routes keep today's answers
 
-- [ ] 2.1 Write the tests `The server serves the web page › A file of the assets folder is served` (status 200, the file's content, the page's `Content-Security-Policy`) and `The server serves the web page › A page route still gives the page` (`/privacy` and `/some/page` give 200 and `index.html`); run `bash scripts/cargo.sh test -p board-server --test relay serves_` and check they pass already (guards of today's behaviour, no new behaviour: if one fails, it is a regression of 1.2 to fix before going on); commit them as a `test(server):` commit.
-- [ ] 2.2 Refactor: one helper applies the two header layers to both file services (design D1); run `bash scripts/cargo.sh test -p board-server` and check all pass; commit as a `refactor(server):` commit.
+- [x] 2.1 Write the tests `The server serves the web page › A file of the assets folder is served` (status 200, the file's content, the page's `Content-Security-Policy`) and `The server serves the web page › A page route still gives the page` (`/privacy` and `/some/page` give 200 and `index.html`); run `bash scripts/cargo.sh test -p board-server --test relay serves_` and check they pass already (guards of today's behaviour, no new behaviour: if one fails, it is a regression of 1.2 to fix before going on); commit them as a `test(server):` commit.
+- [x] 2.2 Refactor: one helper applies the two header layers to both file services (design D1); run `bash scripts/cargo.sh test -p board-server` and check all pass; commit as a `refactor(server):` commit.
 
 ## 3. Decision and full checks
 
