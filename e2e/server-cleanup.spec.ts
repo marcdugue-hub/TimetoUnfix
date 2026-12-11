@@ -1,5 +1,6 @@
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process'
-import { rmSync } from 'node:fs'
+import { existsSync, rmSync } from 'node:fs'
+import { dirname } from 'node:path'
 import { expect, test } from '@playwright/test'
 
 /**
@@ -96,5 +97,29 @@ test.describe('Spawned servers die with their worker', () => {
 		worker.kill('SIGTERM')
 		await ended(worker)
 		for (const pid of servers) await expect.poll(() => alive(pid), { timeout: 5_000 }).toBe(false)
+	})
+})
+
+test.describe('Stopping a server removes its temporary directory', () => {
+	test('Stop removes the server directory', async () => {
+		const { worker, servers } = await startWorker()
+		const serverPid = servers.find((pid) =>
+			execFileSync('ps', ['-o', 'args=', '-p', String(pid)], { encoding: 'utf8' }).includes(
+				'--config',
+			),
+		)
+		expect(serverPid).toBeDefined()
+		const args = execFileSync('ps', ['-o', 'args=', '-p', String(serverPid)], {
+			encoding: 'utf8',
+		})
+		const config = args.trim().split(/\s+/).at(-1) ?? ''
+		const dir = dirname(config)
+		dirs = [dir]
+		expect(existsSync(dir)).toBe(true)
+		const stopped = waitForLine(worker, 'stopped')
+		worker.stdin?.write('stop\n')
+		await stopped
+		expect(alive(serverPid ?? 0)).toBe(false)
+		expect(existsSync(dir)).toBe(false)
 	})
 })
