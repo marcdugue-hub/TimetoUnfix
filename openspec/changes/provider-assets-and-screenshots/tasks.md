@@ -30,9 +30,9 @@ The apply runs in two parts with a stop point between them: **part A** (groups 1
 
 ## 4. Checks and decision 0140 (stop point A)
 
-- [ ] 4.1 Run `npm run test:unit`, `npm run lint`, `npm run typecheck`, `node --test scripts/old-name.test.ts` if it applies, and `PW e2e/owner-auth.spec.ts e2e/help-dialog.spec.ts e2e/i18n.spec.ts e2e/server-theme.spec.ts e2e/screen-theme.spec.ts`: all green, no existing test weakened.
-- [ ] 4.2 Write decision 0140 `docs/decisions/0140-provider-assets.md` (official files byte for byte drawn as images, the Google window, Roboto from `@fontsource`, Selawik self-hosted, no font from Google's servers, two credits; amends the "Fonts named, not bundled" and "Marks" points of 0137) and its row in `docs/decisions/README.md`, status Proposed. Commit as `docs:`.
-- [ ] 4.3 **Stop point A**: report to the coordinator (commits, test results). Part B starts on a new request, on the same branch.
+- [x] 4.1 Run `npm run test:unit`, `npm run lint`, `npm run typecheck`, `node --test scripts/old-name.test.ts` if it applies, and `PW e2e/owner-auth.spec.ts e2e/help-dialog.spec.ts e2e/i18n.spec.ts e2e/server-theme.spec.ts e2e/screen-theme.spec.ts`: all green, no existing test weakened.
+- [x] 4.2 Write decision 0140 `docs/decisions/0140-provider-assets.md` (official files byte for byte drawn as images, the Google window, Roboto from `@fontsource`, Selawik self-hosted, no font from Google's servers, two credits; amends the "Fonts named, not bundled" and "Marks" points of 0137) and its row in `docs/decisions/README.md`, status Proposed. Commit as `docs:`.
+- [x] 4.3 **Stop point A**: report to the coordinator (commits, test results). Part B starts on a new request, on the same branch.
 
 # Part B: the screenshot tool
 
