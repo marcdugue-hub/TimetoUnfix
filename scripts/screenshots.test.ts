@@ -1,6 +1,22 @@
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { SCREENS } from '../e2e/screens/screens'
-import { changeName, expectedShots, selectScreens } from './screenshots'
+import { changeName, checkShots, expectedShots, selectScreens } from './screenshots'
+
+/** The start of a PNG file of `width` by `height` pixels: its signature and its IHDR chunk. */
+function pngHeader(width: number, height: number): Buffer {
+	const header = Buffer.alloc(33)
+	Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(header, 0)
+	header.writeUInt32BE(13, 8)
+	header.write('IHDR', 12, 'ascii')
+	header.writeUInt32BE(width, 16)
+	header.writeUInt32BE(height, 20)
+	header.writeUInt8(8, 24)
+	header.writeUInt8(6, 25)
+	return header
+}
 
 /** The review screenshots (change `provider-assets-and-screenshots`, spec `review-screenshots`). */
 describe('The screenshot command captures the declared screens', () => {
@@ -33,5 +49,34 @@ describe('The screenshot command captures the declared screens', () => {
 			'privacy',
 		])
 			expect(message).toContain(name)
+	})
+})
+
+describe('The screenshot command captures the declared screens', () => {
+	it('A missing or wrong picture fails the command', () => {
+		const dir = mkdtempSync(join(tmpdir(), 'ttufx-shots-'))
+		writeFileSync(join(dir, 'right.png'), pngHeader(1280, 800))
+		writeFileSync(join(dir, 'small.png'), pngHeader(800, 600))
+		const faults = checkShots(dir, ['right.png', 'small.png', 'missing.png'])
+		expect(faults).toHaveLength(2)
+		expect(faults.find((f) => f.includes('small.png'))).toMatch(/800.600/)
+		expect(faults.find((f) => f.includes('missing.png'))).toMatch(/missing/)
+		expect(faults.some((f) => f.includes('right.png'))).toBe(false)
+	})
+})
+
+describe('The themed online screens are declared', () => {
+	it('The six screens of the themed online pages are declared', () => {
+		const names = [
+			'sign-in',
+			'owner-screen',
+			'documents',
+			'share-dialog',
+			'account-menu',
+			'privacy',
+		]
+		expect(expectedShots(selectScreens(SCREENS, [])).sort()).toEqual(
+			names.flatMap((n) => [`${n}.png`, `${n}--themed.png`]).sort(),
+		)
 	})
 })

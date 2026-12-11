@@ -30,3 +30,8 @@ export function expectedShots(selection: readonly Screen[]): string[] {
 		s.online ? [`${s.name}.png`, `${s.name}--themed.png`] : [`${s.name}.png`],
 	)
 }
+
+/** The faults of the folder `dir`: each picture of `expected` missing or not a 1280×800 PNG. */
+export function checkShots(_dir: string, _expected: readonly string[]): string[] {
+	throw new Error('not implemented')
+}
