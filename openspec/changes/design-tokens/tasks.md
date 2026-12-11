@@ -10,8 +10,8 @@ Ports for every Playwright run: `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 TTUFX_SE
 - [x] 2.1 Write the failing test `Text colours of the default theme meet WCAG AA › Every text pair reaches 4.5 to 1` in `tokens.test.ts`, with an empty `TEXT_PAIRS` stub in `tokens.ts` (`Stub:` line); the list of design D5 is written in 2.2; run `npx vitest run src/app/theme/tokens.test.ts`, expected failure: the list is empty; with the list, `text-disabled on surface` is at 3.45 (`#8a8a8a`, today's value, written in 1.2). Commit with its `Red:` line.
 - [x] 2.2 Implement it: `TEXT_PAIRS` of D5 and `--ttufx-color-text-disabled: #767676`; the test passes. Commit with its `Green:` line.
 
-- [ ] 2.3 Write the failing test `Control boundaries of the default theme meet WCAG 1.4.11 › Every control boundary reaches 3 to 1` in `tokens.test.ts`, with an empty `BOUNDARY_PAIRS` stub in `tokens.ts` (`Stub:` line); run `npx vitest run src/app/theme/tokens.test.ts`, expected failure: the list is empty; with the list, `field-border on field-background` is at 2.17 (`border-strong` `#b0b0b0`). Commit with its `Red:` line.
-- [ ] 2.4 Implement it: `BOUNDARY_PAIRS` and `--ttufx-color-border-strong: #8a8a8a`; the test passes. Commit with its `Green:` line.
+- [x] 2.3 Write the failing test `Control boundaries of the default theme meet WCAG 1.4.11 › Every control boundary reaches 3 to 1` in `tokens.test.ts`, with an empty `BOUNDARY_PAIRS` stub in `tokens.ts` (`Stub:` line); run `npx vitest run src/app/theme/tokens.test.ts`, expected failure: the list is empty; with the list, `field-border on field-background` is at 2.17 (`border-strong` `#b0b0b0`). Commit with its `Red:` line.
+- [x] 2.4 Implement it: `BOUNDARY_PAIRS` and `--ttufx-color-border-strong: #8a8a8a`; the test passes. Commit with its `Green:` line.
 
 ## 3. The screens read only tokens
 

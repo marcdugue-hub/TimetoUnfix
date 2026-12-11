@@ -113,4 +113,12 @@ export const TEXT_PAIRS: readonly ColorPair[] = [
 ]
 
 /** Every control boundary of the default theme and its background, checked at 3:1 (WCAG 1.4.11). */
-export const BOUNDARY_PAIRS: readonly ColorPair[] = []
+export const BOUNDARY_PAIRS: readonly ColorPair[] = [
+	['--ttufx-field-border', '--ttufx-field-background'],
+	['--ttufx-field-border', '--ttufx-color-surface'],
+	['--ttufx-button-border', '--ttufx-button-background'],
+	['--ttufx-button-border', '--ttufx-color-surface'],
+	['--ttufx-button-primary-border', '--ttufx-color-surface'],
+	['--ttufx-focus-ring-color', '--ttufx-color-surface'],
+	['--ttufx-focus-ring-color', '--ttufx-color-background-alt'],
+]
