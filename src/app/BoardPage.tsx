@@ -133,7 +133,8 @@ const PRESENTATION_PANEL_ID = 'presentation-panel'
 
 /**
  * `host` is what the shell around the page gives (`main.tsx`): the desktop shell, or a plain browser.
- * `logo` is the logo of the online server's theme, for the sign-in screen (change `server-theme`).
+ * `logo` is the logo of the online server's theme, for the screens shown in place of a board
+ * (changes `server-theme`, `themed-sign-in-screens`).
  */
 export function BoardPage({
 	host,
@@ -1553,9 +1554,9 @@ export function BoardPage({
 			{nameRequest && (
 				<NameScreen t={screenT} initial={rememberedName(browserStorage())} onJoin={nameRequest} />
 			)}
-			{online === 'in-trash' && <TrashScreen t={screenT} />}
+			{online === 'in-trash' && <TrashScreen t={screenT} logo={logo} />}
 			{online === 'not-owner' && (
-				<OwnerScreen t={screenT}>
+				<OwnerScreen t={screenT} logo={logo}>
 					<div className="owner-screen-account">{accountMenu(screenT)}</div>
 				</OwnerScreen>
 			)}
