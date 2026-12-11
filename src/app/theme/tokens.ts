@@ -86,5 +86,28 @@ export const THEME_TOKENS: readonly string[] = [
 	...FOCUS_RING,
 ]
 
+/** A text colour and the background it is shown on, both token names. */
+export type ColorPair = readonly [foreground: string, background: string]
+
 /** Every text pair of the default theme, checked at WCAG AA (4.5:1), decision 0132. */
-export const TEXT_PAIRS: readonly (readonly [string, string])[] = []
+export const TEXT_PAIRS: readonly ColorPair[] = [
+	['--ttufx-color-text', '--ttufx-color-surface'],
+	['--ttufx-color-text', '--ttufx-color-background'],
+	['--ttufx-color-text', '--ttufx-color-background-alt'],
+	['--ttufx-color-text', '--ttufx-color-notice'],
+	['--ttufx-color-text', '--ttufx-color-hover'],
+	['--ttufx-color-text', '--ttufx-color-accent-soft'],
+	['--ttufx-color-text-muted', '--ttufx-color-surface'],
+	['--ttufx-color-text-muted', '--ttufx-color-background-alt'],
+	['--ttufx-color-text-disabled', '--ttufx-color-surface'],
+	['--ttufx-color-link', '--ttufx-color-surface'],
+	['--ttufx-color-link', '--ttufx-color-accent-soft'],
+	['--ttufx-color-accent-text', '--ttufx-color-accent'],
+	['--ttufx-color-success', '--ttufx-color-surface'],
+	['--ttufx-color-danger-text', '--ttufx-color-danger'],
+	['--ttufx-color-danger-soft-text', '--ttufx-color-danger-soft'],
+	['--ttufx-color-notice-text', '--ttufx-color-notice'],
+	['--ttufx-button-text', '--ttufx-button-background'],
+	['--ttufx-button-primary-text', '--ttufx-button-primary-background'],
+	['--ttufx-field-text', '--ttufx-field-background'],
+]
