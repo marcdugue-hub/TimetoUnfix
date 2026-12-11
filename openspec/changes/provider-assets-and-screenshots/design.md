@@ -63,6 +63,18 @@ Ports for Playwright in this worktree: `TTUFX_PORT=5196 TTUFX_SERVER_PORT=7196 T
 
 Nothing goes through the `HostAdapter`: the sign-in screens exist only in the online mode, the fonts and marks are static files of the page build, and the screenshot command is a development tool outside the application.
 
+### D8. Choices made at apply (part B)
+
+- The grep of a run is ` (sign-in|privacy) \[`, not `^(sign-in|privacy) \[` as D5 first said: Playwright matches `--grep` against the whole title path (project, file, title), so `^` never matched and the first run found no test. The title follows a space in that path. On Windows the pattern is wrapped in double quotes, since the command goes through `cmd.exe`, which otherwise reads `^` and `|`.
+- An unknown screen name exits with the status 2 (an error of usage, before any capture); a failed capture keeps Playwright's status, and a missing or wrong picture after a green run exits 1.
+- The change folder is emptied before each run, so a picture of a previous run never passes the check.
+- `playwright.screens.config.ts` also sets `locale: 'en-US'` on its project, so that the pictures do not depend on the language of the machine; `capture` waits for the `load` event and `document.fonts.ready`.
+- Ports of this run: `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 TTUFX_SERVED_PORT=7183` (the coordinator's, which replace those of D6 for part B).
+
+### D9. Visual verdict (apply, 2026-12-11)
+
+The twelve pictures of `screenshots/provider-assets-and-screenshots/` were opened and looked at, `sign-in` also zoomed four times on its buttons. Sign-in: the Google button shows the gradient "G" alone, no white square and no grey frame around it, centred on the label's line; its label is visibly Roboto Medium (the flat-topped "G" and round "o" of Roboto, not the system font of the heading); the Microsoft button shows the four squares and a Selawik Semibold label (Segoe-like humanist letters, grey `#5E5E5E`), aligned with its mark. The themed look adds the example logo above the heading, the buttons unchanged. Owner screen, documents page, Share dialog, account menu and privacy page are shown whole in both looks, the theme's colours (button, links, logo) on the themed ones. No defect seen.
+
 ## Risks / Trade-offs
 
 - [The Google file uses a Figma `foreignObject` for its gradient] → Chromium, Firefox and WebKit draw `foreignObject` inside an SVG image; if one does not, the mask still clips to the "G" shape and the blurred ellipses show the main colours. The screenshot of `sign-in` is where someone looks.
