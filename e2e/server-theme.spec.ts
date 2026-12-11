@@ -147,6 +147,45 @@ async function signInOnDocuments(page: Page, server: SignedInServer): Promise<vo
 	await expect(page.getByTestId('documents-list')).toBeVisible()
 }
 
+test.describe('The documents page has a floating themed header', () => {
+	test('The default header stays visible when scrolling', async ({ page }) => {
+		const server = await themed(null)
+		await signInOnDocuments(page, server)
+		await page.setViewportSize({ width: 390, height: 360 })
+		const header = page.getByRole('banner', { name: 'TimeToUnfix' })
+		await expect(header.getByRole('heading', { name: 'TimeToUnfix' })).toBeVisible()
+		const placeholder = header.getByTestId('documents-logo-placeholder')
+		await expect(placeholder).toBeVisible()
+		const logoBox = await placeholder.boundingBox()
+		expect(logoBox?.width).toBeGreaterThan((logoBox?.height ?? 0) * 2)
+		const documents = page.getByTestId('documents-page')
+		await documents.hover({ position: { x: 180, y: 250 } })
+		await page.mouse.wheel(0, 400)
+		await expect.poll(() => documents.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+		await expect(header).toBeInViewport()
+		await expect(page.getByRole('note')).toBeInViewport()
+		expect(await documents.evaluate((element) => element.scrollWidth)).toBe(390)
+	})
+
+	test('The server logo and CSS style the header', async ({ page }) => {
+		const server = await themed({
+			...LOGO_THEME,
+			'theme.css': ':root { --ttufx-color-surface: #ede5d6; --ttufx-color-text: #28201c; }',
+		})
+		await signInOnDocuments(page, server)
+		const header = page.getByRole('banner', { name: 'TimeToUnfix' })
+		const logo = header.getByRole('link', { name: 'Example organisation' })
+		await expect(logo).toHaveAttribute('href', 'https://example.org')
+		await expect(logo.getByRole('img')).toHaveAttribute('src', '/theme/logo.svg')
+		await expect(header.getByTestId('documents-logo-placeholder')).toHaveCount(0)
+		const logoBox = await logo.boundingBox()
+		const titleBox = await header.getByRole('heading', { name: 'TimeToUnfix' }).boundingBox()
+		expect(logoBox && titleBox && logoBox.x + logoBox.width <= titleBox.x).toBe(true)
+		await expect(header).toHaveCSS('background-color', 'rgb(237, 229, 214)')
+		await expect(header).toHaveCSS('color', 'rgb(40, 32, 28)')
+	})
+})
+
 test.describe('The online screens wear the theme of their server', () => {
 	test('A theme stylesheet restyles the sign-in screen', async ({ page }) => {
 		const server = await themed({ 'theme.css': ':root { --ttufx-color-surface: #102030; }' })
@@ -209,6 +248,7 @@ test.describe('The online screens wear the theme of their server', () => {
 		const faults = await watchFaults(page)
 		await signInOnDocuments(page, server)
 		await expect(page.locator('.server-logo')).toHaveCount(0)
+		await expect(page.getByTestId('documents-logo-placeholder')).toBeVisible()
 		await page.getByRole('button', { name: 'New board' }).click()
 		await expect(page).toHaveURL(/\?board=[A-Za-z0-9_-]{22}$/)
 		await expect(page.getByTestId('board')).toBeVisible()
