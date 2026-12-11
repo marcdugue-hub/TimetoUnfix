@@ -1,13 +1,19 @@
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import type { ServerLogo as Logo } from '../collab/theme'
 
 /**
  * The logo of the server's theme (change `server-theme`, design D8): the image with its alt text,
  * inside a link opening in a new tab when the theme gives one, so that the link is named by the
  * alt text. The logo comes as a promise from the wiring; nothing shows while it is read, without
- * one, or once the image fails to load. No network call of its own.
+ * one, or once the image fails to load, unless the screen supplies a fallback.
  */
-export function ServerLogo({ logo }: { logo?: Promise<Logo | null> }) {
+export function ServerLogo({
+	logo,
+	fallback = null,
+}: {
+	logo?: Promise<Logo | null>
+	fallback?: ReactNode
+}) {
 	const [read, setRead] = useState<Logo | null>(null)
 	const [failed, setFailed] = useState(false)
 
@@ -21,7 +27,7 @@ export function ServerLogo({ logo }: { logo?: Promise<Logo | null> }) {
 		}
 	}, [logo])
 
-	if (read === null || failed) return null
+	if (read === null || failed) return fallback
 	const image = (
 		<img className="server-logo" src={read.src} alt={read.alt} onError={() => setFailed(true)} />
 	)

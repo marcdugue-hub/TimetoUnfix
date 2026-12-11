@@ -2,8 +2,8 @@
 
 ## 1. Floating header
 
-- [ ] 1.1 Write and run the header scenarios in `e2e/server-theme.spec.ts`. Expect the named header to be absent. Check the existing backup notice assertion against its own container.
-- [ ] 1.2 Implement the themed header, backup notice stack and logo fallback. Rerun the scenarios and the notice regression check.
+- [x] 1.1 Write and run the header scenarios in `e2e/server-theme.spec.ts`. Expect the named header to be absent. Check the existing backup notice assertion against its own container.
+- [x] 1.2 Implement the themed header, backup notice stack and logo fallback. Rerun the scenarios and the notice regression check.
 
 ## 2. About dialog
 
