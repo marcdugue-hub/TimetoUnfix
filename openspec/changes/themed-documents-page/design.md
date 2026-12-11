@@ -58,3 +58,11 @@ None: a page change shipped with the next release of the server image.
 ## Open Questions
 
 None blocking. Doubts for the owner: an overflow menu for the row actions; a separate surface header above the banner (needs the banner test to read the banner itself instead of its parent).
+
+## Choices made while applying (2026-12-11)
+
+- **Title basis 120px, not 200px** (D1): inside a card (its padding plus the row's) a row of six actions no longer held on one line at 1280 pixels with a 200px basis; the row scenario caught it.
+- **Cancel of the Delete my account dialog became secondary in 3.2, not 5.2**: the scenario "The destructive actions wear the danger colour" wants its text `#1a1a1a`, which the browser default (`#000000`) is not; 5.2 then only touched the Versions dialog.
+- **Row danger buttons carry both classes** (`documents-button documents-button-danger`): the danger rule comes later in `screens.css` and overrides the colours; Delete my account of the Account section carries `documents-button-danger` alone.
+- **The Account card** is as wide as the cards of the list (`max-width: calc(880px - 2 * space-7)`, `width: calc(100% - 2 * space-7)`), since it sits outside `documents-list`.
+- **Section headings** use `--ttufx-font-size-section` (17px) and lose their top margin (the card's padding replaces it).
