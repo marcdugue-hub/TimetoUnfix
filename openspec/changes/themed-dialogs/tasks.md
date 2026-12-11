@@ -9,8 +9,8 @@ Ports for Playwright in this worktree: `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 T
 
 ## 2. Account menu
 
-- [ ] 2.1 Write the failing test `The account menu wears the tokens › The name field and My boards of the account menu use the tokens` (open the menu by its trigger, the avatar of the top bar); run `PW -g "My boards of the account menu"`, expected failure: the border of the name field is the browser default, not `1px` `rgb(138, 138, 138)` (and My boards is `rgb(26, 26, 26)`, not `rgb(11, 87, 208)`). Commit with its `Red:` line.
-- [ ] 2.2 Implement it: the rule of `.account-menu-field input` of design D2 and the link colour of `.account-menu-documents` of design D4. Commit with its `Green:` line.
+- [x] 2.1 Write the failing test `The account menu wears the tokens › The name field and My boards of the account menu use the tokens` (open the menu by its trigger, the avatar of the top bar); run `PW -g "My boards of the account menu"`, expected failure: the border of the name field is the browser default, not `1px` `rgb(138, 138, 138)` (and My boards is `rgb(26, 26, 26)`, not `rgb(11, 87, 208)`). Commit with its `Red:` line.
+- [x] 2.2 Implement it: the rule of `.account-menu-field input` of design D2 and the link colour of `.account-menu-documents` of design D4. Commit with its `Green:` line.
 - [ ] 2.3 Write the failing test `The account menu wears the tokens › Sign out focused from the keyboard shows the focus ring` (the field has the focus once the menu opens; Tab to My boards, then to Sign out); run `PW -g "Sign out focused"`, expected failure: the outline style of My boards is `auto`, not `solid`. Commit with its `Red:` line.
 - [ ] 2.4 Implement it: `.account-menu-documents:focus-visible`, `.account-menu-sign-out:focus-visible`, `.account-menu-sign-out:hover` of design D3, and `.account-menu-documents` in the motion rule. Commit with its `Green:` line.
 

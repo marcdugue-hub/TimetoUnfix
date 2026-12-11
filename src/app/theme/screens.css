@@ -373,6 +373,15 @@ button.account-screen-provider:disabled {
 	font-size: var(--ttufx-font-size-small);
 }
 
+.account-menu-field input {
+	padding: var(--ttufx-space-2) var(--ttufx-space-3);
+	font: inherit;
+	color: var(--ttufx-field-text);
+	background: var(--ttufx-field-background);
+	border: 1px solid var(--ttufx-field-border);
+	border-radius: var(--ttufx-field-radius);
+}
+
 .account-menu-sign-out {
 	padding: var(--ttufx-space-2) var(--ttufx-space-4);
 	font: inherit;
@@ -561,7 +570,7 @@ button.account-screen-provider:disabled {
 .account-menu-documents {
 	display: block;
 	padding: var(--ttufx-space-1) 0;
-	color: inherit;
+	color: var(--ttufx-color-link);
 }
 
 /* The Versions dialog of the documents page (change document-versions). */
