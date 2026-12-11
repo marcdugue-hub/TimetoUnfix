@@ -18,6 +18,35 @@
 
 .sign-in-provider-mark {
 	flex: none;
+	display: block;
+}
+
+.sign-in-provider-mark img {
+	display: block;
+}
+
+/*
+ * Google's official file is the whole 40×40 icon button (decision 0140): a 20×20 window shows the
+ * "G" at its centre, the file itself unmodified. `multiply` lets the white of the window take the
+ * grey of the hovered button instead of showing as a white square.
+ */
+.sign-in-provider-mark-google {
+	width: 20px;
+	height: 20px;
+	overflow: hidden;
+	mix-blend-mode: multiply;
+}
+
+.sign-in-provider-mark-google img {
+	width: 40px;
+	height: 40px;
+	margin: -10px 0 0 -10px;
+}
+
+.sign-in-provider-mark-microsoft,
+.sign-in-provider-mark-microsoft img {
+	width: 21px;
+	height: 21px;
 }
 
 /* Google: light theme of the "Sign in with Google" branding guidelines. */
