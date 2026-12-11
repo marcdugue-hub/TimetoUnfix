@@ -186,6 +186,51 @@ test.describe('The documents page has a floating themed header', () => {
 	})
 })
 
+test.describe('About explains the project and its credits', () => {
+	test('The owner reads and closes About', async ({ page }) => {
+		const server = await themed(null)
+		await signInOnDocuments(page, server)
+		const button = page.getByRole('banner').getByRole('button', { name: 'About', exact: true })
+		await expect(button).toBeVisible()
+		await button.press('Enter')
+		const dialog = page.getByRole('dialog', { name: 'About' })
+		await expect(dialog.getByText('Created by Marc Dugué')).toBeVisible()
+		await expect(dialog.getByRole('link', { name: 'Le Sens de l’IA' })).toHaveAttribute(
+			'href',
+			'https://lesensdelia.fr/',
+		)
+		await expect(dialog.getByText('MIT OR Apache-2.0')).toBeVisible()
+		await expect(dialog.getByText('CC BY-NC-SA')).toBeVisible()
+		await expect(dialog.getByRole('link', { name: 'unFIX / M3K' })).toHaveAttribute(
+			'href',
+			'https://unfix.com/',
+		)
+		await page.keyboard.press('Escape')
+		await expect(dialog).not.toBeVisible()
+		await expect(button).toBeFocused()
+	})
+
+	test('About uses French in a French browser', async ({ browser }) => {
+		const server = await themed(null)
+		const context = await browser.newContext({ locale: 'fr-FR' })
+		try {
+			const page = await context.newPage()
+			await page.goto(`${server.origin}/documents`)
+			await page.getByRole('link', { name: 'Se connecter avec Google' }).click()
+			await confirmAtProvider(page, ADA.email, { name: ADA.name })
+			const button = page.getByRole('banner').getByRole('button', { name: 'À propos' })
+			await expect(button).toBeVisible()
+			await button.click()
+			const dialog = page.getByRole('dialog', { name: 'À propos' })
+			await expect(dialog.getByText('Créé par Marc Dugué')).toBeVisible()
+			await dialog.getByRole('button', { name: 'Fermer' }).click()
+			await expect(dialog).not.toBeVisible()
+		} finally {
+			await context.close()
+		}
+	})
+})
+
 test.describe('The online screens wear the theme of their server', () => {
 	test('A theme stylesheet restyles the sign-in screen', async ({ page }) => {
 		const server = await themed({ 'theme.css': ':root { --ttufx-color-surface: #102030; }' })
