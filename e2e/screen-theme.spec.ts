@@ -160,3 +160,42 @@ test.describe('Control boundaries of the default theme meet WCAG 1.4.11', () => 
 		await page.context().close()
 	})
 })
+
+/** The background, colour and font family of `locator`. */
+async function look(locator: Locator): Promise<string[]> {
+	return Promise.all(
+		['background-color', 'color', 'font-family'].map((name) => computed(locator, name)),
+	)
+}
+
+/** A theme that changes the surface, the text and the body font. */
+const DARK_MONOSPACE = {
+	'color-surface': '#102030',
+	'color-text': '#f0f0f0',
+	'font-body': 'monospace',
+}
+
+test.describe('The board keeps its look under a theme', () => {
+	test('A theme leaves the top bar unchanged', async ({ browser }) => {
+		const { page } = await signedInOn(browser, server, uniqueBoard('theme top bar'), ADA)
+		const group = page.getByTestId('file-group')
+		const palette = page.getByTestId('palette')
+		const parts = [group, group.getByTestId('help-button'), palette]
+		await expect(palette).toBeVisible()
+		const before = await Promise.all(parts.map(look))
+		await theme(page, DARK_MONOSPACE)
+		expect(await Promise.all(parts.map(look))).toEqual(before)
+		await page.context().close()
+	})
+
+	test('A theme leaves the Help dialog unchanged', async ({ browser }) => {
+		const { page } = await signedInOn(browser, server, uniqueBoard('theme help'), ADA)
+		await page.getByTestId('file-group').getByTestId('help-button').click()
+		const dialog = page.getByTestId('help-dialog')
+		await expect(dialog).toBeVisible()
+		await theme(page, DARK_MONOSPACE)
+		expect(await computed(dialog, 'background-color')).toBe('rgb(255, 255, 255)')
+		expect(await computed(dialog, 'color')).toBe('rgb(31, 31, 31)')
+		await page.context().close()
+	})
+})
