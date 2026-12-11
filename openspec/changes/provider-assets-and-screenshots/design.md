@@ -33,7 +33,7 @@ Choice recorded: the "Show text=No" Light **Square** file (the Pill differs only
 
 ### D3. Roboto from `@fontsource/roboto`, Selawik self-hosted (decision 0140)
 
-- `@fontsource/roboto` pinned to `5.3.1` in `dependencies` like the other `@fontsource/*`. One `@font-face` in `providers.css`: family `"Roboto"`, weight 500, normal, `font-display: swap`, `src: url("../../../node_modules/@fontsource/roboto/files/roboto-latin-500-normal.woff2") format("woff2")`. No `local()`: a declared face shadows an installed Roboto, so every visitor gets the same file.
+- `@fontsource/roboto` pinned to `5.3.1` next to the other `@fontsource/*` (choice recorded at apply: they are in `devDependencies`, Vite bundles the files, so Roboto goes there too). One `@font-face` in `providers.css`: family `"Roboto"`, weight 500, normal, `font-display: swap`, `src: url("../../../node_modules/@fontsource/roboto/files/roboto-latin-500-normal.woff2") format("woff2")`. No `local()`: a declared face shadows an installed Roboto, so every visitor gets the same file.
 - `assets/fonts/selawik/selawksb.woff2` (the release file as is), `LICENSE.txt` (the repository's licence as is) and a short `README.md` (source, release 1.01, date read, SHA-256). `@font-face` family `"Selawik"`, weight 600, `src: url("../../../assets/fonts/selawik/selawksb.woff2") format("woff2")`. Only the woff2 ships (Chromium main target; Firefox and WebKit read woff2 too).
 - Stacks: Google `500 14px/20px Roboto, Arial, sans-serif` (unchanged); Microsoft `600 15px Selawik, "Segoe UI", system-ui, sans-serif` (Selawik first, so that every system shows the same face; Segoe UI stays as a fallback if the file fails).
 - `font-display: swap` (not `block` as the board fonts): a sign-in label has no measure to protect.

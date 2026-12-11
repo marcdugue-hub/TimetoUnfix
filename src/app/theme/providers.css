@@ -6,6 +6,20 @@
  * (which `screens.test.ts` checks on `screens.css` only). Imported after `screens.css`, whose
  * `.account-screen-provider` rules they override.
  */
+/*
+ * The fonts of the provider buttons, self-hosted (decision 0140): never loaded from Google's
+ * servers, the policy of the page keeps `font-src 'self' data:`. No `local()`, so every visitor
+ * gets the same file. `swap`: a sign-in label has no measure to protect.
+ */
+@font-face {
+	font-family: "Roboto";
+	font-style: normal;
+	font-weight: 500;
+	font-display: swap;
+	src: url("../../../node_modules/@fontsource/roboto/files/roboto-latin-500-normal.woff2")
+		format("woff2");
+}
+
 .account-screen-provider.sign-in-provider {
 	display: flex;
 	align-items: center;
