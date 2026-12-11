@@ -9,6 +9,7 @@
 .account-screen-provider,
 .account-menu-button,
 .account-menu-sign-out,
+.account-menu-documents,
 .account-delete-confirm,
 .documents-button,
 .documents-button-primary,
@@ -27,6 +28,7 @@
 	.account-screen-provider,
 	.account-menu-button,
 	.account-menu-sign-out,
+	.account-menu-documents,
 	.account-delete-confirm,
 	.documents-button,
 	.documents-button-primary,
@@ -571,6 +573,16 @@ button.account-screen-provider:disabled {
 	display: block;
 	padding: var(--ttufx-space-1) 0;
 	color: var(--ttufx-color-link);
+}
+
+.account-menu-documents:focus-visible,
+.account-menu-sign-out:focus-visible {
+	outline: var(--ttufx-focus-ring-width) solid var(--ttufx-focus-ring-color);
+	outline-offset: 2px;
+}
+
+.account-menu-sign-out:hover {
+	background: var(--ttufx-color-hover);
 }
 
 /* The Versions dialog of the documents page (change document-versions). */
