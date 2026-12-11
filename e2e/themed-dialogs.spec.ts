@@ -41,6 +41,23 @@ async function expectFieldTokens(locator: Locator): Promise<void> {
 	expect(await computed(locator, 'border-top-left-radius')).toBe('6px')
 }
 
+/** `locator` shows the focus ring of the default theme. */
+async function expectFocusRing(locator: Locator): Promise<void> {
+	expect(await computed(locator, 'outline-style')).toBe('solid')
+	expect(await computed(locator, 'outline-width')).toBe('2px')
+	expect(await computed(locator, 'outline-color')).toBe('rgb(11, 87, 208)')
+}
+
+/** Presses Tab on the page of `target` until `target` has the focus (at most `limit` times). */
+async function tabTo(target: Locator, limit = 40): Promise<void> {
+	const page = target.page()
+	for (let i = 0; i < limit; i++) {
+		if (await target.evaluate((element) => element === document.activeElement)) return
+		await page.keyboard.press('Tab')
+	}
+	await expect(target).toBeFocused()
+}
+
 test.describe('The Share dialog wears the tokens', () => {
 	test('The e-mail field of the Share dialog uses the field tokens', async ({ browser }) => {
 		const { page } = await signedInOn(browser, server, uniqueBoard('themed share field'), OWNER)
@@ -48,6 +65,18 @@ test.describe('The Share dialog wears the tokens', () => {
 		const field = page.getByRole('dialog').getByRole('textbox', { name: "Owner's e-mail address" })
 		await expect(field).toBeVisible()
 		await expectFieldTokens(field)
+		await page.context().close()
+	})
+
+	test('A button of the Share dialog focused from the keyboard shows the focus ring', async ({
+		browser,
+	}) => {
+		const { page } = await signedInOn(browser, server, uniqueBoard('themed share focus'), OWNER)
+		await openShare(page)
+		const copy = page.getByRole('dialog').getByRole('button', { name: 'Copy link', exact: true })
+		await expect(copy).toBeEnabled()
+		await tabTo(copy)
+		await expectFocusRing(copy)
 		await page.context().close()
 	})
 })
