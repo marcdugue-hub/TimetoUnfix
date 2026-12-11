@@ -11,7 +11,8 @@ import {
 	startFake,
 	startSignedIn,
 } from './helpers/auth'
-import { OWNER } from './helpers/links'
+import { callServer } from './helpers/documents'
+import { OWNER, ownerOn } from './helpers/links'
 import { ADA } from './helpers/owners'
 import { uniqueBoard } from './helpers/participants'
 
@@ -67,6 +68,7 @@ const LOGO_THEME = {
  */
 async function themed(
 	files: Record<string, string | Buffer | { copy: string }> | null,
+	owners: string[] = [OWNER],
 ): Promise<SignedInServer> {
 	let dir: string | null = null
 	const extra: string[] = []
@@ -79,7 +81,7 @@ async function themed(
 		}
 		extra.push(`theme_dir = ${JSON.stringify(dir)}`)
 	}
-	const server = await startSignedIn(fake, [OWNER], extra)
+	const server = await startSignedIn(fake, owners, extra)
 	started.push({ server, dir })
 	return server
 }
@@ -111,6 +113,27 @@ async function watchFaults(page: Page): Promise<{ violations: string[]; errors: 
 		})
 	})
 	return faults
+}
+
+/** A second owner of the logo scenarios. */
+const GRACE = 'grace@example.test'
+
+/**
+ * The logo of `LOGO_THEME` inside `screen`: an image of `/theme/logo.svg` named
+ * `Example organisation`, in a link to `https://example.org`, above the title of the screen.
+ */
+async function expectLogoAboveTitle(screen: Locator): Promise<void> {
+	const link = screen.getByRole('link', { name: 'Example organisation' })
+	await expect(link).toHaveAttribute('href', 'https://example.org')
+	await expect(link).toHaveAttribute('target', '_blank')
+	const image = link.locator('img.server-logo')
+	await expect(image).toHaveCount(1)
+	await expect(image).toHaveAttribute('src', '/theme/logo.svg')
+	await expect(image).toHaveAttribute('alt', 'Example organisation')
+	await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(40)
+	const title = screen.getByRole('heading', { level: 1 })
+	const [logoBox, titleBox] = await Promise.all([image.boundingBox(), title.boundingBox()])
+	expect(logoBox && titleBox && logoBox.y + logoBox.height <= titleBox.y).toBe(true)
 }
 
 /** `ADA` signs in on the documents page of `server` in `page`. */
@@ -250,5 +273,30 @@ test.describe('The online screens show the logo of the theme', () => {
 		await expect(card.getByRole('img', { name: 'Example organisation' })).toHaveCount(0)
 		await expect(card.getByRole('link', { name: 'Example organisation' })).toHaveCount(0)
 		await expect(card.locator('.server-logo')).toHaveCount(0)
+	})
+
+	test('The logo shows on the owner and trash screens', async ({ browser }) => {
+		const server = await themed(LOGO_THEME, [OWNER, GRACE])
+		const board = uniqueBoard('logo owner screen')
+		const owner = await ownerOn(browser, server, board)
+		const context = await browser.newContext({ locale: 'en-US' })
+		const other = await context.newPage()
+		await other.goto(boardPage(server, board))
+		await signInWith(other, 'Google').click()
+		await confirmAtProvider(other, GRACE)
+		const ownerScreen = other.getByTestId('owner-screen')
+		await expect(ownerScreen).toBeVisible()
+		await expectLogoAboveTitle(ownerScreen)
+		await context.close()
+
+		const created = await callServer(owner.page, 'POST', '/documents')
+		expect(created.status).toBe(200)
+		const name = (created.json as { name: string }).name
+		expect((await callServer(owner.page, 'DELETE', `/board/${name}`)).status).toBe(204)
+		await owner.page.goto(boardPage(server, name))
+		const trashScreen = owner.page.getByTestId('trash-screen')
+		await expect(trashScreen).toBeVisible()
+		await expectLogoAboveTitle(trashScreen)
+		await owner.page.context().close()
 	})
 })
