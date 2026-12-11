@@ -426,8 +426,20 @@ button.account-screen-provider:disabled {
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--ttufx-space-3);
-	padding: var(--ttufx-space-2) 0;
+	padding: var(--ttufx-space-3) var(--ttufx-space-5);
 	border-bottom: 1px solid var(--ttufx-color-divider);
+}
+
+.documents-row:hover {
+	background: var(--ttufx-color-hover);
+}
+
+/* The actions of a board row, grouped at its right end (change themed-documents-page, D1). */
+.documents-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--ttufx-space-3);
+	margin-left: auto;
 }
 
 .documents-row > a,
