@@ -111,3 +111,6 @@ export const TEXT_PAIRS: readonly ColorPair[] = [
 	['--ttufx-button-primary-text', '--ttufx-button-primary-background'],
 	['--ttufx-field-text', '--ttufx-field-background'],
 ]
+
+/** Every control boundary of the default theme and its background, checked at 3:1 (WCAG 1.4.11). */
+export const BOUNDARY_PAIRS: readonly ColorPair[] = []

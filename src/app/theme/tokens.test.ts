@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { TEXT_PAIRS, THEME_TOKENS } from './tokens'
+import { BOUNDARY_PAIRS, TEXT_PAIRS, THEME_TOKENS } from './tokens'
 
 /** The base font of the page, outside the contract (decision 0132). */
 const BASE_FONT_TOKEN = '--ttufx-font-base'
@@ -80,5 +80,12 @@ describe('Text colours of the default theme meet WCAG AA', () => {
 	it('Text colours of the default theme meet WCAG AA › Every text pair reaches 4.5 to 1', () => {
 		expect(TEXT_PAIRS.length).toBeGreaterThan(0)
 		expect(pairsUnder(TEXT_PAIRS, 4.5)).toEqual([])
+	})
+})
+
+describe('Control boundaries of the default theme meet WCAG 1.4.11', () => {
+	it('Control boundaries of the default theme meet WCAG 1.4.11 › Every control boundary reaches 3 to 1', () => {
+		expect(BOUNDARY_PAIRS.length).toBeGreaterThan(0)
+		expect(pairsUnder(BOUNDARY_PAIRS, 3)).toEqual([])
 	})
 })
