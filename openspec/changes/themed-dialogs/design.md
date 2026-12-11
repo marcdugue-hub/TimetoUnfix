@@ -42,3 +42,8 @@ Nothing goes through the HostAdapter. The Share dialog, the account menu and the
 ## Open Questions
 
 None blocking. Doubts for the owner: primary and danger kinds in the Share dialog; a card layout for the privacy page.
+
+## Choices made during apply
+
+- `.share-email` was not added to the motion rule (D3): the field has no hover or colour change to animate, and no scenario asks for it; only `.account-menu-documents` joined it (task 2.4).
+- Task 3.3: no refactor. The new `:focus-visible` rules stay next to the rules of their screen; grouping them with the existing ones would only move lines.

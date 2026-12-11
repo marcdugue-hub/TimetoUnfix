@@ -18,9 +18,9 @@ Ports for Playwright in this worktree: `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 T
 
 - [x] 3.1 Write the failing test `The Privacy link shows the focus ring › The Privacy link of the documents page focused from the keyboard shows the focus ring` (`onDocuments` of `e2e/helpers/documents.ts`; Tab until the link Privacy is `document.activeElement`); run `PW -g "Privacy link of the documents page"`, expected failure: the outline style is `auto`, not `solid`. Commit with its `Red:` line.
 - [x] 3.2 Implement it: `.privacy-link:focus-visible` of design D3. Commit with its `Green:` line.
-- [ ] 3.3 Refactor if needed (group the new `:focus-visible` selectors with the existing ones of `screens.css` only if no selector of an existing test changes); run `PW`: all green.
+- [x] 3.3 Refactor if needed (group the new `:focus-visible` selectors with the existing ones of `screens.css` only if no selector of an existing test changes); run `PW`: all green.
 
 ## 4. Checks and documentation
 
 - [ ] 4.1 Run `npm run test:unit`, `npm run lint`, `npm run typecheck` and `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 TTUFX_SERVED_PORT=7183 npx playwright test e2e/themed-dialogs.spec.ts e2e/screen-theme.spec.ts e2e/server-theme.spec.ts e2e/co-owners.spec.ts e2e/privacy.spec.ts e2e/online-top-bar.spec.ts e2e/owner-auth.spec.ts --project=chromium` (drop a file name that does not exist): all green, no existing test changed.
-- [ ] 4.2 Write decision 0139 `docs/decisions/0139-themed-dialogs.md` (finish, not redesign: the two fields on the field tokens, the token focus ring and hover on the buttons of the Share dialog and the account menu and on the Privacy link, My boards in the link colour, no primary or danger kind in the Share dialog, privacy page and its logo unchanged) and its row in `docs/decisions/README.md`, status Proposed. Commit as `docs:`.
+- [x] 4.2 Write decision 0139 `docs/decisions/0139-themed-dialogs.md` (finish, not redesign: the two fields on the field tokens, the token focus ring and hover on the buttons of the Share dialog and the account menu and on the Privacy link, My boards in the link colour, no primary or danger kind in the Share dialog, privacy page and its logo unchanged) and its row in `docs/decisions/README.md`, status Proposed. Commit as `docs:`.
