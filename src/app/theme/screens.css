@@ -486,6 +486,11 @@ button.account-screen-provider:disabled {
 	border: 1px solid var(--ttufx-button-primary-border);
 }
 
+/* A destructive action, the last of a row, set apart from the others (design D3). */
+.documents-actions > .documents-button-danger {
+	margin-left: var(--ttufx-space-7);
+}
+
 /* The search field of the toolbar, on the field tokens, at the right end. */
 .documents-search {
 	margin-left: auto;

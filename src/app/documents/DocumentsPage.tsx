@@ -335,7 +335,7 @@ export function DocumentsPage({
 								</button>
 								<button
 									type="button"
-									className="documents-button"
+									className="documents-button documents-button-danger"
 									onClick={() => void remove(entry)}
 								>
 									{t('documents.delete')}
@@ -368,7 +368,7 @@ export function DocumentsPage({
 								</button>
 								<button
 									type="button"
-									className="documents-button"
+									className="documents-button documents-button-danger"
 									onClick={() => void forever(entry)}
 								>
 									{t('documents.forever')}
