@@ -16,6 +16,8 @@ use tokio::net::TcpStream;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async};
 
+mod common;
+
 type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
 /// How long a test waits for a message that must come.
@@ -25,16 +27,12 @@ const SILENCE: Duration = Duration::from_millis(300);
 
 /// The configuration of an in-process server: a free port, a fresh data directory of the
 /// temporary folder (the server stores its documents there, design D4).
+/// The directory comes from `common::fresh_dir`, whose counter keeps two servers started in the
+/// same clock tick apart (change `flaky-tests-batch7`, design D1).
 fn config() -> Config {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .expect("a clock")
-        .as_nanos();
-    let data =
-        std::env::temp_dir().join(format!("board-server-relay-{}-{nanos}", std::process::id()));
     Config {
         listen: "127.0.0.1:0".to_owned(),
-        data_dir: data.display().to_string(),
+        data_dir: common::fresh_dir("relay").display().to_string(),
         // The join address gives the roles (change `owner-auth`, design D10).
         trust_address_roles: true,
         ..Config::default()
