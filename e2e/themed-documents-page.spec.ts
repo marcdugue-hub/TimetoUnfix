@@ -1,6 +1,6 @@
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test'
 import { type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
-import { boardTitled, onDocuments, section } from './helpers/documents'
+import { boardTitled, callServer, onDocuments, row, section } from './helpers/documents'
 import type { TestOwner } from './helpers/owners'
 
 /**
@@ -65,6 +65,70 @@ async function box(locator: Locator) {
 	if (found === null) throw new Error('no box')
 	return found
 }
+
+/** Makes a board "Plan" and a board "Old" moved to the trash, through the server. */
+async function planAndOld(page: Page): Promise<void> {
+	await boardTitled(page, 'Plan')
+	const old = await boardTitled(page, 'Old')
+	expect((await callServer(page, 'DELETE', `/board/${old}`)).status).toBe(204)
+}
+
+/** The vertical centre of `locator`. */
+async function middle(locator: Locator): Promise<number> {
+	const found = await box(locator)
+	return found.y + found.height / 2
+}
+
+/** Checks that `items` sit left to right in this order, centred on the line of `items[0]`. */
+async function oneLine(items: Locator[]): Promise<void> {
+	const centre = await middle(items[0] as Locator)
+	let left = Number.NEGATIVE_INFINITY
+	for (const item of items) {
+		expect(Math.abs((await middle(item)) - centre)).toBeLessThanOrEqual(2)
+		const x = (await box(item)).x
+		expect(x).toBeGreaterThan(left)
+		left = x
+	}
+}
+
+/** Checks that the right edge of `last` is at the right end of `line`, within its padding. */
+async function atRightEnd(line: Locator, last: Locator): Promise<void> {
+	const outer = await box(line)
+	const inner = await box(last)
+	const padding = Number.parseFloat(await computed(line, 'padding-right'))
+	expect(outer.x + outer.width - (inner.x + inner.width)).toBeLessThanOrEqual(padding + 1)
+}
+
+/** Checks that `locator` has a 1px solid border of the colour `colour` (an `rgb()` string). */
+async function border(locator: Locator, colour: string): Promise<void> {
+	expect(await computed(locator, 'border-top-width')).toBe('1px')
+	expect(await computed(locator, 'border-top-style')).toBe('solid')
+	expect(await computed(locator, 'border-top-color')).toBe(colour)
+}
+
+test.describe('The documents page shows each board as a row', () => {
+	test('A board row holds its title, its date and its actions on one line', async ({ browser }) => {
+		const page = await openPage(browser, owner(1), planAndOld)
+		const plan = row(page, 'My boards', 'Plan')
+		const planActions = ['Rename', 'Duplicate', 'Share', 'Versions', 'Download', 'Delete'].map(
+			(name) => button(plan, name),
+		)
+		const planDate = plan.locator('.documents-date')
+		expect(await computed(planDate, 'color')).toBe('rgb(107, 107, 112)')
+		await oneLine([plan.getByTestId('board-title'), planDate, ...planActions])
+		await atRightEnd(plan, button(plan, 'Delete'))
+		const old = row(page, 'Trash', 'Old')
+		const oldActions = [button(old, 'Restore'), button(old, 'Delete forever')]
+		await oneLine([old.getByTestId('board-title'), old.locator('.documents-date'), ...oldActions])
+		await atRightEnd(old, button(old, 'Delete forever'))
+		for (const action of [...planActions, ...oldActions]) {
+			expect(await computed(action, 'background-color')).toBe('rgb(255, 255, 255)')
+		}
+		await border(button(plan, 'Rename'), 'rgb(138, 138, 138)')
+		await border(button(old, 'Restore'), 'rgb(138, 138, 138)')
+		await page.context().close()
+	})
+})
 
 test.describe('The documents page sets its primary and destructive actions apart', () => {
 	test('New board and Import a board lead the page', async ({ browser }) => {
