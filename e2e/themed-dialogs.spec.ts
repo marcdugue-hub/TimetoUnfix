@@ -1,4 +1,4 @@
-import { expect, type Locator, test } from '@playwright/test'
+import { expect, type Locator, type Page, test } from '@playwright/test'
 import { type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
 import { openShare, signedInOn, type TestOwner } from './helpers/owners'
 import { uniqueBoard } from './helpers/participants'
@@ -58,6 +58,16 @@ async function tabTo(target: Locator, limit = 40): Promise<void> {
 	await expect(target).toBeFocused()
 }
 
+/** Opens the account menu of `page` by its trigger, the avatar of the owner in the top bar. */
+async function openAccountMenu(page: Page): Promise<void> {
+	await page
+		.getByRole('list', { name: 'Participants' })
+		.getByRole('listitem', { name: `${OWNER.name} (you)` })
+		.getByRole('button', { name: `Account: ${OWNER.name}` })
+		.click()
+	await expect(page.getByRole('textbox', { name: 'Display name' })).toBeVisible()
+}
+
 test.describe('The Share dialog wears the tokens', () => {
 	test('The e-mail field of the Share dialog uses the field tokens', async ({ browser }) => {
 		const { page } = await signedInOn(browser, server, uniqueBoard('themed share field'), OWNER)
@@ -77,6 +87,17 @@ test.describe('The Share dialog wears the tokens', () => {
 		await expect(copy).toBeEnabled()
 		await tabTo(copy)
 		await expectFocusRing(copy)
+		await page.context().close()
+	})
+})
+
+test.describe('The account menu wears the tokens', () => {
+	test('The name field and My boards of the account menu use the tokens', async ({ browser }) => {
+		const { page } = await signedInOn(browser, server, uniqueBoard('themed menu field'), OWNER)
+		await openAccountMenu(page)
+		await expectFieldTokens(page.getByRole('textbox', { name: 'Display name' }))
+		const boards = page.getByRole('link', { name: 'My boards', exact: true })
+		expect(await computed(boards, 'color')).toBe('rgb(11, 87, 208)')
 		await page.context().close()
 	})
 })
