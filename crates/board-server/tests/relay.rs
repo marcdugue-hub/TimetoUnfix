@@ -852,3 +852,29 @@ async fn policy_the_health_check_carries_no_policy() {
     assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
     assert_eq!(policy_of(&answer), None, "{answer}");
 }
+
+/// Every test server gets its own data directory › Servers started in the same clock tick get two
+/// data directories (change `flaky-tests-batch7`, design D1).
+#[test]
+fn servers_started_in_the_same_clock_tick_get_two_data_directories() {
+    let dirs: Vec<String> = (0..1000).map(|_| config().data_dir).collect();
+    let distinct: std::collections::HashSet<&String> = dirs.iter().collect();
+    let result = std::panic::catch_unwind(|| {
+        assert_eq!(
+            distinct.len(),
+            dirs.len(),
+            "a thousand configurations give a thousand data directories"
+        );
+        for dir in &dirs {
+            let entries = std::fs::read_dir(dir)
+                .unwrap_or_else(|e| panic!("the data directory {dir} exists: {e}"));
+            assert_eq!(entries.count(), 0, "the data directory {dir} is empty");
+        }
+    });
+    for dir in &distinct {
+        let _ = std::fs::remove_dir_all(dir);
+    }
+    if let Err(panic) = result {
+        std::panic::resume_unwind(panic);
+    }
+}
