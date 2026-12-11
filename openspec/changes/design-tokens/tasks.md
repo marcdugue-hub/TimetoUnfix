@@ -21,8 +21,8 @@ Ports for every Playwright run: `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 TTUFX_SE
 
 ## 4. The board keeps its look
 
-- [ ] 4.1 Write the e2e tests `The board keeps its look under a theme › A theme leaves the top bar unchanged` and `› A theme leaves the Help dialog unchanged`, and switch `html` to `font-family: var(--ttufx-font-body)` in a scratch edit (not committed) to see the first fail for the right reason (the top bar font becomes `monospace`); the Help dialog one guards D2 and passes once 3.3 is in: show its failure the same way by pointing `.help-dialog` at `--ttufx-color-surface` in a scratch edit. Revert the scratch edits; commit the tests alone with a `Red:` line that names the scratch edits.
-- [ ] 4.2 Implement it: `html { font-family: var(--ttufx-font-base) }` in `ui.css` (decision 0131's base font on a token outside the contract); the Help dialog's chrome stays raw; the tests pass. Commit with its `Green:` line.
+- [x] 4.1 Write the e2e tests `The board keeps its look under a theme › A theme leaves the top bar unchanged` and `› A theme leaves the Help dialog unchanged`, and switch `html` to `font-family: var(--ttufx-font-body)` in a scratch edit (not committed) to see the first fail for the right reason (the top bar font becomes `monospace`); the Help dialog one guards D2 and passes once 3.3 is in: show its failure the same way by pointing `.help-dialog` at `--ttufx-color-surface` in a scratch edit. Revert the scratch edits; commit the tests alone with a `Red:` line that names the scratch edits.
+- [x] 4.2 Implement it: `html { font-family: var(--ttufx-font-base) }` in `ui.css` (decision 0131's base font on a token outside the contract); the Help dialog's chrome stays raw; the tests pass. Commit with its `Green:` line.
 
 ## 5. Decision, verification
 

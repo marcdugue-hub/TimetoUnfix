@@ -6,10 +6,12 @@
 /*
  * The base font of the page (change online-top-bar, design D5): the system stack of the tooltip, so
  * that a control that sets `font: inherit` or no font never falls back to the browser's serif
- * default. The text of the shapes sets its own stack (`fontStack` of src/app/text/fonts.ts).
+ * default. The text of the shapes sets its own stack (`fontStack` of src/app/text/fonts.ts). Its
+ * value is `--ttufx-font-base` (src/app/theme/tokens.css), outside the theme contract of decision
+ * 0132, so that a server theme never reaches the board.
  */
 html {
-	font-family: system-ui, sans-serif;
+	font-family: var(--ttufx-font-base);
 }
 
 /* The browser gives its controls a font of its own (Arial in Chromium); they take the page's. */
