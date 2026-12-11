@@ -57,8 +57,9 @@ pub(crate) async fn serve(Path(name): Path<String>, State(hub): State<Arc<Hub>>)
     let Some(kind) = content_type(&name) else {
         return not_found();
     };
-    match tokio::fs::read(std::path::Path::new(dir).join(&name)).await {
-        Ok(bytes) => (
+    let path = std::path::Path::new(dir).join(&name);
+    match tokio::task::spawn_blocking(move || read_regular(&path)).await {
+        Ok(Some(bytes)) => (
             StatusCode::OK,
             [
                 (header::CONTENT_TYPE, kind),
@@ -70,6 +71,41 @@ pub(crate) async fn serve(Path(name): Path<String>, State(hub): State<Arc<Hub>>)
             bytes,
         )
             .into_response(),
-        Err(_) => not_found(),
+        _ => not_found(),
     }
+}
+
+/// `GET`/`HEAD /theme/`: the theme directory is never listed (design D2).
+pub(crate) async fn listing() -> Response {
+    not_found()
+}
+
+/// The bytes of `path` when it is a regular file and not a symbolic link (design D2), else
+/// `None`. The file opened is checked to be the one inspected, so that a link put in its place
+/// between the two is not followed.
+fn read_regular(path: &std::path::Path) -> Option<Vec<u8>> {
+    use std::io::Read;
+    let inspected = std::fs::symlink_metadata(path).ok()?;
+    if !inspected.file_type().is_file() {
+        return None;
+    }
+    let mut file = std::fs::File::open(path).ok()?;
+    let opened = file.metadata().ok()?;
+    if !same_file(&inspected, &opened) {
+        return None;
+    }
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes).ok()?;
+    Some(bytes)
+}
+
+#[cfg(unix)]
+fn same_file(a: &std::fs::Metadata, b: &std::fs::Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    a.dev() == b.dev() && a.ino() == b.ino()
+}
+
+#[cfg(not(unix))]
+fn same_file(a: &std::fs::Metadata, b: &std::fs::Metadata) -> bool {
+    b.is_file() && a.len() == b.len()
 }

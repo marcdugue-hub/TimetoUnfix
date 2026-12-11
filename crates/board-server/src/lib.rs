@@ -171,6 +171,7 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
             axum::routing::post(versions::restore),
         )
         .route("/privacy/facts", get(privacy::facts))
+        .route("/theme/", get(theme::listing))
         .route("/theme/{*name}", get(theme::serve))
         .route("/auth/session", get(session::info))
         .route("/auth/account", axum::routing::delete(account::delete))
