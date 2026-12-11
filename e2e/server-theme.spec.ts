@@ -318,7 +318,9 @@ test.describe('The online screens show the logo of the theme', () => {
 		await expect(guest.page.getByTestId('board')).toBeVisible()
 		await guest.page.context().close()
 
+		// An unknown guest link first asks for a name; the server refuses it once the visitor joins.
 		const lost = await openLink(browser, linkAddress(server, board, 'guest', INVENTED))
+		await joinAs(lost.page, 'Bob')
 		const linkScreen = lost.page.getByTestId('link-screen')
 		await expect(linkScreen).toBeVisible()
 		await expectLogoAboveTitle(linkScreen)
