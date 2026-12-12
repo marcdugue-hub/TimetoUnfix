@@ -239,3 +239,55 @@ test.describe('Subprocess is a rectangle with two inset lines', () => {
 		}
 	})
 })
+
+test.describe('Flowchart labels use their symbol placement', () => {
+	test('Start opens a label below its circle', async ({ page }) => {
+		const id = await place(page, START, center)
+		await editAt(page, center.x, center.y, id)
+		const frame = await page.getByTestId('text-editor-input').boundingBox()
+		const ring = await part(page, id, 'body').boundingBox()
+		if (!frame || !ring) throw new Error('Start did not open a label under its ring')
+		expect(frame.y).toBeGreaterThan(ring.y + ring.height)
+		await writeLabel(page, 'Begin')
+		await expect(page.getByTestId(`text-${id}`)).toHaveText('Begin')
+		const before = await labelFrame(page, id)
+		expect(before.x + before.w / 2).toBeCloseTo(center.x, 3)
+		expect(before.y).toBeGreaterThan(center.y + 32)
+		await dragShapeBy(page, id, { x: 40, y: 30 })
+		const moved = await readShape(page, id)
+		const after = await labelFrame(page, id)
+		expect(after.x - before.x).toBeCloseTo(40, 3)
+		expect(after.y - before.y).toBeCloseTo(30, 3)
+		await drag(
+			page,
+			{ x: moved.x + moved.w, y: moved.y + moved.h / 2 },
+			{ x: moved.x + moved.w + 30, y: moved.y + moved.h / 2 },
+		)
+		const resized = await readShape(page, id)
+		const resizedFrame = await labelFrame(page, id)
+		expect(resizedFrame.x + resizedFrame.w / 2).toBeCloseTo(resized.x + resized.w / 2, 3)
+		expect(resizedFrame.y).toBeGreaterThan(resized.y + resized.h)
+		await editAt(page, resized.x + resized.w / 2, resized.y + resized.h / 2, id)
+		await page.getByTestId('text-editor-input').press('ControlOrMeta+a')
+		await page.keyboard.press('Backspace')
+		await page.keyboard.press('Escape')
+		await expect(page.getByTestId(`text-${id}`)).toHaveCount(0)
+		await expectCircles(page, id, resized.w)
+		expect(await readShape(page, id)).toMatchObject({ w: resized.w, h: resized.h })
+	})
+
+	test('Subprocess opens a label inside its rectangle', async ({ page }) => {
+		const comparison = await make(page, 'shapeRect', { x: 700, y: 300 })
+		await page.keyboard.press('Enter')
+		await writeLabel(page, 'Work')
+		const id = await place(page, SUBPROCESS, center)
+		await page.keyboard.press('Enter')
+		await expect.poll(() => editingId(page)).toBe(id)
+		await writeLabel(page, 'Work')
+		await expect(page.getByTestId(`text-${id}`)).toHaveText('Work')
+		const frame = await labelFrame(page, id)
+		const rectangle = await labelFrame(page, comparison)
+		expect(frame).toEqual({ ...rectangle, x: rectangle.x - 300 })
+		expect(await readShape(page, id)).toMatchObject({ w: 160, h: 100 })
+	})
+})
