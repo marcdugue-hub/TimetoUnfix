@@ -458,6 +458,32 @@ mod flowchart {
         assert!(sel(&e).is_empty(), "No fill hides the disc from the brush");
     }
 
+    /// Flowchart labels use their symbol placement › Start opens a label below its circle.
+    #[test]
+    fn clearing_the_centered_label_removes_it_and_keeps_the_start() {
+        let mut start = shape("S", "shapeStart", None, (300.0, 300.0, 64.0, 64.0));
+        start.text = Some("::center:: Begin".into());
+        let mut e = editor(vec![start.clone()]);
+        click(&mut e, 332.0, 332.0);
+        key(&mut e, "Enter", mods());
+        e.handle(board_core::Input::CommitText {
+            text: "::center::".into(),
+            min_height: 0.0,
+            t: 0.0,
+        });
+        let cleared = get(&e, "S");
+        assert_eq!(
+            cleared.text, None,
+            "an empty centered paragraph is not a label"
+        );
+        assert_eq!(boxed(cleared), boxed(&start));
+        assert_eq!(e.undo_count(), 1);
+        undo(&mut e);
+        assert_eq!(get(&e, "S"), &start);
+        redo(&mut e);
+        assert_eq!(get(&e, "S").text, None);
+    }
+
     /// Subprocess is a rectangle with two inset lines › Subprocess keeps the insets while it is resized and zoomed.
     #[test]
     fn subprocess_keeps_its_normal_rectangular_box() {
