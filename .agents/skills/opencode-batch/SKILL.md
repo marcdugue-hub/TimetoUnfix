@@ -1,6 +1,6 @@
 ---
 name: opencode-batch
-description: Coordinate a batch of OpenSpec changes that subagents implement one step at a time in a dedicated Orca worktree, tracked by GitHub (milestone, epics, one issue per change whose body is the brief), one pull request per change, strict TDD, unattended runs that survive the usage limit through an Orca automation that wakes the coordinator. Provider-agnostic - the coordinator and its subagents can each be Claude, Codex or OpenCode, mixed. Use to plan, start, resume or continue a batch, or when the user says "relève le batch", "continue le batch", "lance le batch", "opencode-batch" (historical name).
+description: Coordinate a batch of OpenSpec changes that subagents implement one step at a time in a dedicated Orca worktree, tracked by GitHub (milestone, epics, one issue per change whose body is the brief), one pull request per change, strict TDD, unattended runs that survive the usage limit through an Orca automation that wakes the coordinator. Provider-agnostic - the coordinator and its subagents can each be Claude, Codex or OpenCode, mixed. Use to plan, start, resume or continue a batch, or when the user says "relève le batch", "continue le batch", "lance le batch", "opencode-batch".
 ---
 
 # Batch coordinator
@@ -47,9 +47,9 @@ other way round. The guard shims work for any agent, since the step prompt puts 
 `step-prompt.sh` writes the attribution line as `Co-Authored-By: $AGENT_LABEL <noreply@anthropic.com>`: for a Codex or
 OpenCode subagent, set `AGENT_LABEL` accordingly and correct the address in the prompt file.
 
-The state of a batch lives in **GitHub, git and `$STATE`** (`~/.cache/ttufx-batch`), never in a conversation. A
-fresh session must be able to resume from those three alone. This file holds no session log: progress goes to the
-GitHub issues and the owner's report.
+The state of a batch lives in **GitHub, git and `$STATE`** (`.cache/batch/` of the main checkout), never in a conversation. A
+fresh session must be able to resume from those three alone. Progress goes to the GitHub issues and the owner's
+report, never to this file.
 
 ## 1. GitHub tracking: milestone, epics, issues
 
@@ -92,35 +92,17 @@ has validated the briefs.
 
 ## 2. Unattended runs and the usage limit
 
-### What really happens when the quota runs out
-
-Checked in the Claude Code session transcripts (`~/.claude/projects/<project>/*.jsonl`, November 2026); a Codex or
-OpenCode coordinator is in the same position (no model call goes through, its own CLI writes the message):
-
-- The coordinator **cannot read anything** once the limit is reached: no model call goes through. The line
-  `You've hit your session limit · resets 8pm (Europe/Paris)` is written by the **harness** (Claude Code), not read by
-  the model. "Read the reset time in the error message" was never something the coordinator did.
-- Claude Code itself shows `Usage limit reached · continuing automatically at <time>` and, at the reset, injects
-  `Your claude.ai usage limit has reset. Continue the task…` into the **same, still open** session (seen on
-  2026-11-27, 19:05). That only works if the session is still alive.
-- The old watchdog was a `CronCreate` job at :07, :27, :47. It fires whatever the quota: before the reset each fire
-  fails the same way (seen on 2026-11-25 12:55 and every 20 minutes on 2026-11-27 with `Login expired`); the first
-  fire after the reset goes through. Its limits: it lives **inside the session** (it dies with the session or a
-  closed terminal), and it cannot recover a `Login expired` (only `/login` by the owner can).
-- Subagents run inside the coordinator's session. When the limit is hit they stop too, and **nothing wakes them but
-  the coordinator** (section 0, "resume a cut agent"). A subagent never schedules its own wake-up.
-
-### The mechanism to use: an Orca automation wakes the coordinator, the coordinator wakes the subagents
-
-Do not use `CronCreate`, `ScheduleWakeup`, `sleep` loops or launchd scripts for the run window. Use one **Orca
-automation** (see the `orca-cli` skill, `references/automations.md`), which lives outside the session: Orca's
-scheduler survives a closed session and can start a fresh one.
+The coordinator cannot do anything while its quota is exhausted, and its subagents stop with it. An **Orca
+automation** wakes the coordinator; the coordinator wakes its subagents (section 0, "resume a cut agent"). A subagent
+never schedules its own wake-up. Do not use `CronCreate`, `ScheduleWakeup`, `sleep` loops or launchd scripts: they live
+inside the session. The automation (see the `orca-cli` skill, `references/automations.md`) survives a closed session
+and can start a fresh one.
 
 1. Before the run, write the deadline and clear the stop flag:
 
    ```
-   date -j -f "%Y-%m-%d %H:%M" "2026-12-13 08:00" +%s > ~/.cache/ttufx-batch/deadline
-   rm -f ~/.cache/ttufx-batch/STOP
+   date -j -f "%Y-%m-%d %H:%M" "<YYYY-MM-DD HH:MM>" +%s > "$STATE/deadline"
+   rm -f "$STATE/STOP"
    ```
 
 2. Create the automation on the **main checkout** workspace (find the selector with `orca worktree list --json`; it is
@@ -130,7 +112,7 @@ scheduler survives a closed session and can start a fresh one.
    orca automations create --name "ttufx batch coordinator" \
      --provider <claude|codex|opencode: the coordinator's type> --workspace "path:$REPO_ROOT" --reuse-session \
      --trigger "7,27,47 * * * *" --timezone Europe/Paris \
-     --precheck 'test "$(date +%s)" -lt "$(cat ~/.cache/ttufx-batch/deadline 2>/dev/null || echo 0)" && test ! -e ~/.cache/ttufx-batch/STOP' \
+     --precheck "test \$(date +%s) -lt \$(cat $STATE/deadline 2>/dev/null || echo 0) && test ! -e $STATE/STOP" \
      --prompt "<wake prompt below>" --json
    ```
 
@@ -154,25 +136,24 @@ scheduler survives a closed session and can start a fresh one.
    end-of-run summary when the deadline is past.
    ```
 
-5. End of the run (deadline, batch finished or stopped): `touch ~/.cache/ttufx-batch/STOP`, then
+5. End of the run (deadline, batch finished or stopped): `touch "$STATE/STOP"`, then
    `orca automations remove <id> --json`. Write the automation id in the report when you create it, so that any
    session can remove it.
 
-What this covers: a quota reset (the first fire after the reset goes through), a closed coordinator session (the next
-fire starts a fresh session, which resumes from GitHub and git), a machine that slept. What it does not cover: an
-expired login (fires fail until the owner runs `/login`) and the weekly limit (fires fail until it resets; the owner
-accepted reaching 100 %).
+Covered: a quota reset (the first fire after the reset goes through), a closed coordinator session (the next fire
+starts a fresh session, which resumes from GitHub and git), a machine that slept. Not covered: an expired login (fires
+fail until the owner runs `/login`) and the weekly limit (fires fail until it resets; reaching 100 % is accepted).
 
-To check at the first use (not yet observed in this project): what a fire does when the coordinator is mid-turn
-(queued or refused), and that a reused session keeps its running subagents. Write the result here.
+Unverified: what a fire does when the coordinator is mid-turn (queued or refused), and whether a reused session keeps
+its running subagents. Record the answer here once known.
 
 ### Waking up (what the coordinator does on each wake)
 
 1. `date`; deadline passed, `STOP` present or an item labelled `blocked` waiting for the owner: end-of-run summary,
    remove the automation, stop.
 2. Same session (your agents are listed) or Orca workers (they survive your session: `worker-list`): for each step
-   agent cut by the limit or an API error, resume it (section 0) with "The usage limit has reset. Continue your step where you stopped; do not redo committed
-   work."). It keeps its context, and the interruption does **not** count as one of the two attempts.
+   agent cut by the limit or an API error, resume it (section 0): "The usage limit has reset. Continue your step where
+   you stopped; do not redo committed work." It keeps its context, and the interruption does **not** count as one of the two attempts.
 3. Fresh session (no agent known): the previous agents are gone with their session. `ps -ef | grep -E
    "playwright|vite|cargo|gate.sh"` for orphan processes in the worktree, then `scripts/status.sh` and the
    worktree's `git status` / `git log`, and relaunch the step the table of section 5 gives. An apply relaunched on a
@@ -183,13 +164,13 @@ To check at the first use (not yet observed in this project): what a fire does w
 
 ## 3. Environment and state
 
-- **Batch env file**, `~/.cache/ttufx-batch/<batch>.env`, sourced before every script (model:
-  `b20261211-diagrams-pages.env`). It exports `REPO_ROOT`, `WORKTREE`, `MILESTONE`, `REPORT`, `MODEL`, `AGENT_LABEL`,
+- **Batch env file**, `$STATE/<batch>.env`, sourced before every script. It exports `REPO_ROOT`, `WORKTREE`, `MILESTONE`, `REPORT`, `MODEL`, `AGENT_LABEL`,
   `EPIC`, `PATH` with rustup first, the test ports `TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 TTUFX_SERVED_PORT=7183`
-  (5173 is often held by another program), and defines `S` (scripts), `W` (worktree), `BATCH_ISSUES` and `epic_of`.
+  (5173 may be held by another program), and defines `S` (scripts), `W` (worktree), `BATCH_ISSUES` and `epic_of`.
   `scripts/env.sh` holds the defaults the env file overrides.
-- **`$STATE`** = `~/.cache/ttufx-batch`: `briefs/<n>.md`, `runs/<change>-<step>.prompt.md` and `.log`, gate results,
-  `deadline`, `STOP`. Outside the repo and outside the scratchpad (wiped between sessions).
+- **`$STATE`** = `<main checkout>/.cache/batch` (git-ignored; `scripts/env.sh` finds the main checkout from any
+  worktree): the env files, `briefs/<n>.md`, `runs/<change>-<step>.prompt.md` and `.log`, gate results, `deadline`,
+  `STOP`. Never in the agent's scratchpad (wiped between sessions).
 - **Worktree**: one dedicated Orca worktree, `~/orca/workspaces/TimetoUnfix/ui-batch-2`, outside iCloud Drive,
   reused, strictly sequential. If missing: `orca worktree create --repo id:<repoId> --name ui-batch-2 --no-parent
   --base-branch origin/main --setup skip --json`, then `npm ci && npx playwright install chromium && npm run
@@ -197,9 +178,9 @@ To check at the first use (not yet observed in this project): what a fire does w
 - **Report**: `$REPORT` in `_Marc/` of the main checkout (git-ignored), in French, appended after every step. It is
   what the owner reads in the morning.
 
-## 4. Tools actually used
+## 4. Tools
 
-Scripts in `scripts/` (run from anywhere, they read the env). The list is what the batch reports show was used.
+Scripts in `scripts/` (run from anywhere, they read the env).
 
 | Script | When | What it does |
 |---|---|---|
@@ -210,8 +191,8 @@ Scripts in `scripts/` (run from anywhere, they read the env). The list is what t
 | `review-gate.sh <name>` | after apply | runs `tdd-check.sh`, lists commits, stat, added `skip`/`only`/`fixme`, removed test lines, package/electron/fixture changes, scenarios without a test of the same title. |
 | `tdd-check.sh [range]` | inside `review-gate.sh` | checks the commit history against `tdd-protocol.md` (test commit first, `Red:`/`Green:` lines, no mixed commit). |
 | `red-check.sh <commits…>` | after apply | replays each Red command on its own commit: `RED CONFIRMED`, `PARTLY RED` or `NOT RED`. |
-| `wait-ci.sh change/<name>` | after the push | waits for every run of the pushed commit, reruns failed jobs once, `CI GREEN` or `CI RED after retry`. GitHub Actions are on again since #302: this is the gate. |
-| `gate.sh [--desktop] [--pkg] "<specs>"` | only when Actions are off, and for the local desktop suite of a touchy change | typecheck, lint, unit, rust lint, core, given e2e specs, fluidity; `--desktop`, `--pkg` add the Electron and packaging suites. Run in the background with `timeout: 7200000`. |
+| `wait-ci.sh change/<name>` | after the push | waits for every run of the pushed commit, reruns failed jobs once, `CI GREEN` or `CI RED after retry`. This is the gate. |
+| `gate.sh [--desktop] [--pkg] "<specs>"` | when GitHub Actions are off, and for the local desktop suite of a touchy change | typecheck, lint, unit, rust lint, core, given e2e specs, fluidity; `--desktop`, `--pkg` add the Electron and packaging suites. Run in the background with `timeout: 7200000`. |
 | `finish.sh <pr> <n> <name> <next\|none> "<note>"` | merge | squash-merges, updates `main`, puts the worktree on `change/<next>`, ticks the issue, logs the report (`log-report.sh`), ticks the epic. Run with `REPO_ROOT=$W`. |
 | `tick.sh`, `log-report.sh` | through `finish.sh`, and by hand after propose/apply | tick a Progress line; append the agent's report and the verdict to `$REPORT`. |
 | `shims/git`, `shims/gh` | in the agents' `PATH` (set by the step prompt) | refuse `git push/remote/clean`, switching to `main`, `reset --hard`, all of `gh`. |
@@ -221,7 +202,7 @@ screenshots -- <screen>` for the visual check (`AGENTS.md`).
 
 ## 5. The loop for one change `<name>`, issue `#<n>`
 
-The pattern that worked (batches 6 and 7): **propose → apply → one review agent → archive, push, CI, merge**, with
+**Propose → apply → one review agent → archive, push, CI, merge**, with
 the coordinator only reading short verdicts.
 
 1. **Branch**: in the worktree, `git fetch origin && git checkout -B change/<name> origin/main` (or rebase an
@@ -276,11 +257,11 @@ Where to resume:
 - End of run: French summary for the owner (merged, next, every owner flag), the report updated, the automation
   removed. End of batch: full `npm run test:e2e` on `main` and a reminder of the manual checks listed in the epics.
 
-## 7. Pitfalls still valid
+## 7. Pitfalls
 
 - **`finish.sh <…> <next>` recreates `change/<next>` from `origin/main`** and overwrites a proposal already on that
   branch: pass `none` when the next branch holds work. Run with `REPO_ROOT=$W`; its `git checkout main` / `pull` error
-  from the worktree is harmless. Its issue comment still says Actions are disabled: correct it by hand if it matters.
+  from the worktree is harmless. Its issue comment says Actions are disabled: correct it by hand.
 - **Red replay of desktop or packaged tests** reports a false `NOT RED` (it runs the `dist/` of the branch head):
   replay by hand: `git checkout --detach <commit>`, `npm run build:core`, `npx vite build`, `npm run build:electron`
   (and `cargo build -p board-cli` if needed), the Red command, back to the branch.
@@ -289,19 +270,17 @@ Where to resume:
 - **Background limits**: an agent's background command is cut at 30 minutes (ask for the full e2e in groups);
   `gate.sh` needs `timeout: 7200000`.
 - **Hung agent** (no transcript line for an hour): stop it, then resume it (section 0). **Repeated identical
-  reports** (seen with Claude Code subagents): a background monitor of the agent is still alive; stop the agent if it
-  keeps waking. A stopped
-  propose agent leaves an untracked `openspec/changes/<name>/`: delete it.
-- **Agents give wrong commit hashes from memory**: the prompts ask them to copy from `git log --oneline`.
+  reports**: a background monitor of the agent is still alive; stop the agent if it
+  keeps waking. A stopped propose agent leaves an untracked `openspec/changes/<name>/`: delete it.
+- Agents copy commit hashes from `git log --oneline`, never from memory.
 - **iCloud** (main checkout under `~/Documents`): evicted files (`Resource deadlock avoided`) are fixed with
   `brctl download <file>`; duplicate refs named `<ref> 2` under `.git/refs` break `git fetch`: delete them after checking.
 - **Port 5173** may serve another checkout: never kill it, use the env ports.
 - **After a merge that edits `package.json`**, run `npm install` in every checkout that serves the app.
 - **`main` moved during a change**: rebase before the gate and run the specs of the arrived commits.
-- `openspec validate` without `--strict` (OpenSpec 2.1.1 fails every long requirement in strict mode).
+- `openspec validate` without `--strict` (strict mode fails every requirement over 500 characters).
 - Known failure on this Mac only: `e2e/text-style.spec.ts` "A font that fails to load…" (Caveat in `~/Library/Fonts`).
 - A high load after a wake (`sysctl -n vm.loadavg`) makes local suites fail in unrelated tests and skews fluidity:
   let CI judge.
 - macOS shell: `sed -i ''`, no `timeout`, zsh arrays start at 1 and do not word-split variables.
 
-The former version of this skill, with every session log, is `SKILL.old` next to this file.
