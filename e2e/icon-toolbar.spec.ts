@@ -70,10 +70,12 @@ const KINDS = [
 	'shapeRect',
 	'shapeDiamond',
 	'shapeTriangle',
+	'shapeStart',
+	'shapeSubprocess',
 ]
 
-/** The four tiles of the Shapes group, in their order (spec `icon-toolbar`, change `shapes-core`). */
-const SHAPES = KINDS.slice(29, 33)
+/** The six tiles of the Shapes group, in their order (spec `icon-toolbar`, change `shapes-core`). */
+const SHAPES = KINDS.slice(29)
 
 /** The ten Forum tiles and the four Avatar tiles, by their place in `KINDS`. */
 const FORUMS = KINDS.slice(9, 19)
@@ -93,8 +95,7 @@ const GROUPS = [
 	// Import image buttons, which are commands (spec `legend`, spec `unfix-cards`, spec
 	// `image-import`).
 	['palette-group-facilitation', 6],
-	// The four free shapes (change `shapes-core`).
-	['palette-group-shapes', 4],
+	['palette-group-shapes', 6],
 ] as const
 
 const tile = (page: Page, kind: string) => page.getByTestId(`palette-${kind}`)
@@ -174,11 +175,11 @@ test.describe('The toolbar shows icons, not text', () => {
 		// Change `top-bar-tidy`: the seven switches are in the panel of the settings button, which
 		// adds one button (7 + 1 + 7 in the top bar).
 		// Change `shapes-core`: the four tiles of the Shapes group join the palette (32 tiles).
-		// Change `frames`: the Frame tile joins the Facilitation tools group (33 tiles).
+		// Change `frames`: the Frame tile joins the Facilitation tools group. Start and Subprocess bring the count to 35.
 		// Change `presentation-sequence`: the Presentation button joins the Display group (7 + 2 + 7
 		// in the top bar). Change `agent-skill`: the Agent skill button joins the Display group (7 + 3 +
 		// 7 in the top bar).
-		expect(names).toHaveLength(17 + 33 + 3)
+		expect(names).toHaveLength(17 + 35 + 3)
 		expect(names.every((n) => n.trim() !== '')).toBe(true)
 		await expect(behaviorButton(page)).toHaveAttribute('aria-label', 'Behavior settings')
 		await expect(presentationButton(page)).toHaveAttribute('aria-label', 'Presentation')
@@ -193,8 +194,8 @@ test.describe('The toolbar shows icons, not text', () => {
 		).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Help', exact: true })).toBeVisible()
-		await expect(paletteButtons(page)).toHaveCount(33 + 3)
-		expect(await tiles(page).count()).toBe(33)
+		await expect(paletteButtons(page)).toHaveCount(35 + 3)
+		expect(await tiles(page).count()).toBe(35)
 		// The seven switches are named once the panel is unfolded.
 		await openBehaviorPanel(page)
 		const switches = page.getByRole('switch')
@@ -1001,10 +1002,10 @@ test.describe('The palette is a side panel of tiles in family groups', () => {
 	})
 
 	test('The palette holds no laser pointer tile', async ({ page }) => {
-		// The 33 shape tiles (the Frame tile since `frames`), the Legend, Cards and Import image
+		// The 35 shape tiles, the Legend, Cards and Import image
 		// buttons, nothing else: the laser pointer is a page mode, not a kind.
-		await expect(tiles(page)).toHaveCount(33)
-		await expect(paletteButtons(page)).toHaveCount(33 + 3)
+		await expect(tiles(page)).toHaveCount(35)
+		await expect(paletteButtons(page)).toHaveCount(35 + 3)
 		await expect(page.getByTestId('palette').locator('[data-laser-tile]')).toHaveCount(0)
 		await expect(page.getByTestId('palette-group-laser')).toHaveCount(0)
 		const names = await paletteButtons(page).evaluateAll((nodes) =>
@@ -1195,7 +1196,7 @@ test.describe('The palette is a side panel of tiles in family groups', () => {
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
 		expect(ids).toEqual(SHAPES.map((k) => `palette-${k}`))
-		// Four tiles and no button: every item shows a pressed state.
+		// Six tiles and no command: every item shows a pressed state.
 		for (const id of ids)
 			await expect(page.getByTestId(id ?? ''), id ?? '').toHaveAttribute('aria-pressed', 'false')
 	})
@@ -1328,8 +1329,8 @@ test.describe('A tile looks like the shape it creates', () => {
 			'data-icon',
 			'turf-team-of-teams',
 		)
-		// No other Turf type has a tile (33 tiles since `frames`, spec `icon-toolbar` changed).
-		await expect(tiles(page)).toHaveCount(33)
+		// No other Turf type has a tile.
+		await expect(tiles(page)).toHaveCount(35)
 		for (const kind of ['turf', 'turfHouse', 'turfProductArea', 'turfBusinessUnit']) {
 			await expect(tile(page, kind), kind).toHaveCount(0)
 		}
@@ -1707,8 +1708,8 @@ test.describe('The Text tile shows lines on a transparent square', () => {
 		const keys = await tiles(page).evaluateAll((nodes) =>
 			nodes.map((n) => n.getAttribute('data-testid')?.replace('palette-', '') ?? ''),
 		)
-		// 33 shape tiles since `frames` (spec `icon-toolbar` changed).
-		expect(keys).toHaveLength(33)
+		// 35 shape tiles, including Start and Subprocess.
+		expect(keys).toHaveLength(35)
 		expect(keys.indexOf('text')).toBe(keys.indexOf('postIt') + 1)
 		await expect(page.getByTestId('palette-group-facilitation').locator('button')).toHaveCount(6)
 	})
@@ -1803,7 +1804,7 @@ test.describe('A palette tile shows the default disc of its kind', () => {
 test.describe('The Shapes tiles show the outline of their shape', () => {
 	test('The four Shapes tiles are four outlines', async ({ page }) => {
 		const drawings: string[] = []
-		for (const kind of SHAPES) {
+		for (const kind of SHAPES.slice(0, 4)) {
 			const button = tile(page, kind)
 			await expect(button, kind).toHaveText('')
 			const facts = await button.evaluate((n) => {
@@ -1832,11 +1833,57 @@ test.describe('The Shapes tiles show the outline of their shape', () => {
 
 	test('The Shapes tiles are named', async ({ page }) => {
 		const names = ['Oval', 'Rectangle', 'Diamond', 'Triangle']
-		for (const [i, kind] of SHAPES.entries()) {
+		for (const [i, kind] of SHAPES.slice(0, 4).entries()) {
 			await expect(tile(page, kind)).toHaveAttribute('aria-label', names[i] ?? '')
 			await tile(page, kind).hover()
 			await expect(tooltip(page)).toHaveText(names[i] ?? '')
 		}
+	})
+
+	test('The flowchart tiles show their defining marks', async ({ page }) => {
+		const start = tile(page, 'shapeStart')
+		const subprocess = tile(page, 'shapeSubprocess')
+		await start.scrollIntoViewIfNeeded()
+		for (const [button, name] of [
+			[start, 'Start'],
+			[subprocess, 'Subprocess'],
+		] as const) {
+			await expect(button).toHaveText('')
+			await expect(button).toHaveAccessibleName(name)
+			await button.hover()
+			await expect(tooltip(page)).toHaveText(name)
+		}
+		const rings = start.locator('svg circle')
+		await expect(rings).toHaveCount(2)
+		const circles = await rings.evaluateAll((nodes) =>
+			nodes.map((node) => [
+				node.getAttribute('cx'),
+				node.getAttribute('cy'),
+				getComputedStyle(node).fill,
+			]),
+		)
+		expect(circles[0]?.slice(0, 2)).toEqual(circles[1]?.slice(0, 2))
+		expect(circles[0]?.[2]).toBe('none')
+		expect(circles[1]?.[2]).not.toBe('none')
+		await expect(subprocess.locator('svg rect')).toHaveCount(1)
+		await expect(subprocess.locator('svg line')).toHaveCount(2)
+	})
+
+	test('The flowchart tiles work with the keyboard', async ({ page }) => {
+		for (const [kind, key, x] of [
+			['shapeStart', 'Enter', 400],
+			['shapeSubprocess', 'Space', 650],
+		] as const) {
+			await tile(page, kind).focus()
+			await page.keyboard.press(key)
+			expect(await pressedTools(page)).toEqual([kind])
+			await click(page, { x, y: 360 })
+			expect(await pressedTools(page)).toEqual([])
+		}
+		expect((await readShapes(page)).map((shape) => shape.kind)).toEqual([
+			'shapeStart',
+			'shapeSubprocess',
+		])
 	})
 
 	test('A Shapes tile works with the keyboard', async ({ page }) => {
