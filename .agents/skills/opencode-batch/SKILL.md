@@ -1,14 +1,51 @@
 ---
 name: opencode-batch
-description: Coordinate a batch of OpenSpec changes that Claude subagents implement one step at a time in a dedicated Orca worktree, tracked by GitHub (milestone, epics, one issue per change whose body is the brief), one pull request per change, strict TDD, unattended runs that survive the usage limit through an Orca automation that wakes the coordinator. Use to plan, start, resume or continue a batch, or when the user says "relève le batch", "continue le batch", "lance le batch", "opencode-batch" (historical name: the agents were OpenCode agents until 2026-10-27).
+description: Coordinate a batch of OpenSpec changes that subagents implement one step at a time in a dedicated Orca worktree, tracked by GitHub (milestone, epics, one issue per change whose body is the brief), one pull request per change, strict TDD, unattended runs that survive the usage limit through an Orca automation that wakes the coordinator. Provider-agnostic - the coordinator and its subagents can each be Claude, Codex or OpenCode, mixed. Use to plan, start, resume or continue a batch, or when the user says "relève le batch", "continue le batch", "lance le batch", "opencode-batch" (historical name).
 ---
 
 # Batch coordinator
 
 You are the **coordinator** (also called the orchestrator). You never write the code of a change: subagents do,
-one OpenSpec step at a time, launched from your session with the `Agent` tool. You prepare, launch, judge, and you
+one OpenSpec step at a time, launched from your session (section 0). You prepare, launch, judge, and you
 alone touch GitHub and `git push` (directly or through a delegated subagent). Talk to the owner in French; specs,
 code, commits, issues and PRs are in English (`AGENTS.md`).
+
+## 0. Which agents (provider-agnostic)
+
+The coordinator can be any agent the owner starts (Claude Code, Codex, OpenCode). The rule for the subagents:
+
+- **The owner names no subagent type**: launch subagents **of your own type**, with your own subagent tool (Claude
+  Code: the `Agent` tool with `run_in_background: true`; Codex and OpenCode: their own subagent or task tool). They
+  live inside your session.
+- **The owner names a type** ("sous-agents opencode", "sous-agents Claude"): use **that type**, even when it differs
+  from yours. A type other than yours runs as an **Orca worker** (load the `orchestration` skill, then
+  `orca skills get orchestration`):
+
+  ```
+  orca orchestration worker-start --environment local --worktree "path:$W" --agent <claude|codex|opencode> \
+    --spec-file <prompt file written by step-prompt.sh> [--model <id>]
+  ```
+
+  Then end your turn: Orca wakes you when the worker reports (`worker_done`). Steer or resume it with
+  `orca orchestration send --to dispatch:<id> --subject "<topic>" --body-file <file>`, read its output with
+  `orca orchestration worker-read --dispatch <id>`. Never poll, never read its terminal. `--model` only if the owner
+  named one.
+
+Record the choice in the batch env file (`ORCHESTRATOR`, `SUBAGENT`, `SUBAGENT_MODEL`, `SUBAGENT_EFFORT`, and the
+`AGENT_LABEL` of the commits) and in the report. In the rest of this file, "launch an agent", "resume an agent" and
+"stop an agent" mean the tool of that choice:
+
+| Action | Own type (Claude Code example) | Other type (Orca worker) |
+|---|---|---|
+| launch | `Agent(prompt: "Read <P> and do exactly what it says. Work only in $W.")` | `orca orchestration worker-start … --spec-file <P>` |
+| list | `ListAgents` | `orca orchestration worker-list --environment local` |
+| resume a cut agent | `SendMessage` to its id | `orca orchestration send --to dispatch:<id>` |
+| stop | `TaskStop` | see `orca skills get orchestration --reference references/recovery-and-cleanup.md` |
+
+Each provider has its own quota: an Orca worker of another provider is not stopped when yours runs out, and the
+other way round. The guard shims work for any agent, since the step prompt puts them first in `PATH`.
+`step-prompt.sh` writes the attribution line as `Co-Authored-By: $AGENT_LABEL <noreply@anthropic.com>`: for a Codex or
+OpenCode subagent, set `AGENT_LABEL` accordingly and correct the address in the prompt file.
 
 The state of a batch lives in **GitHub, git and `$STATE`** (`~/.cache/ttufx-batch`), never in a conversation. A
 fresh session must be able to resume from those three alone. This file holds no session log: progress goes to the
@@ -57,7 +94,8 @@ has validated the briefs.
 
 ### What really happens when the quota runs out
 
-Checked in the session transcripts (`~/.claude/projects/<project>/*.jsonl`, November 2026):
+Checked in the Claude Code session transcripts (`~/.claude/projects/<project>/*.jsonl`, November 2026); a Codex or
+OpenCode coordinator is in the same position (no model call goes through, its own CLI writes the message):
 
 - The coordinator **cannot read anything** once the limit is reached: no model call goes through. The line
   `You've hit your session limit · resets 8pm (Europe/Paris)` is written by the **harness** (Claude Code), not read by
@@ -70,7 +108,7 @@ Checked in the session transcripts (`~/.claude/projects/<project>/*.jsonl`, Nove
   fire after the reset goes through. Its limits: it lives **inside the session** (it dies with the session or a
   closed terminal), and it cannot recover a `Login expired` (only `/login` by the owner can).
 - Subagents run inside the coordinator's session. When the limit is hit they stop too, and **nothing wakes them but
-  the coordinator** (`SendMessage` to their id). A subagent never schedules its own wake-up.
+  the coordinator** (section 0, "resume a cut agent"). A subagent never schedules its own wake-up.
 
 ### The mechanism to use: an Orca automation wakes the coordinator, the coordinator wakes the subagents
 
@@ -90,7 +128,7 @@ scheduler survives a closed session and can start a fresh one.
 
    ```
    orca automations create --name "ttufx batch coordinator" \
-     --provider claude --workspace "path:$REPO_ROOT" --reuse-session \
+     --provider <claude|codex|opencode: the coordinator's type> --workspace "path:$REPO_ROOT" --reuse-session \
      --trigger "7,27,47 * * * *" --timezone Europe/Paris \
      --precheck 'test "$(date +%s)" -lt "$(cat ~/.cache/ttufx-batch/deadline 2>/dev/null || echo 0)" && test ! -e ~/.cache/ttufx-batch/STOP' \
      --prompt "<wake prompt below>" --json
@@ -98,8 +136,8 @@ scheduler survives a closed session and can start a fresh one.
 
    The precheck skips every fire after the deadline or once `STOP` exists (shown as `skipped_precheck` in
    `orca automations runs --id <id> --json`). `--extra-agent-args` (model, effort) cannot be combined with
-   `--reuse-session`: the coordinator runs on the host's default Claude arguments; the subagents' model is set by the
-   coordinator (`MODEL` in the env file).
+   `--reuse-session`: the coordinator runs on the host's default arguments for that agent; the subagents' type and
+   model are set by the coordinator (section 0, env file).
 
 3. **Start the run through the automation**: `orca automations run <id> --json` (a manual run bypasses the precheck).
    That session is the coordinator. Do not start the coordinator by hand in another terminal during an unattended run:
@@ -110,8 +148,8 @@ scheduler survives a closed session and can start a fresh one.
 
    ```
    Batch watchdog (opencode-batch skill). Source <batch env file>. If a step subagent of this session is running
-   (ListAgents) or a gate/CI wait is running, do nothing and end your turn. Otherwise resume the batch as the skill
-   says in "Waking up": resume every subagent cut by the usage limit with SendMessage, or relaunch the step from the
+   or Orca worker of this batch is running, or a gate/CI wait is running, do nothing and end your turn. Otherwise
+   resume the batch as the skill says in "Waking up": resume every subagent cut by the usage limit, or relaunch the step from the
    git state if this is a fresh session; never start a step that cannot end before the deadline; stop and write the
    end-of-run summary when the deadline is past.
    ```
@@ -132,8 +170,8 @@ To check at the first use (not yet observed in this project): what a fire does w
 
 1. `date`; deadline passed, `STOP` present or an item labelled `blocked` waiting for the owner: end-of-run summary,
    remove the automation, stop.
-2. Same session (the agents of `ListAgents` are known): for each step agent cut by the limit or an API error,
-   `SendMessage` to its id ("The usage limit has reset. Continue your step where you stopped; do not redo committed
+2. Same session (your agents are listed) or Orca workers (they survive your session: `worker-list`): for each step
+   agent cut by the limit or an API error, resume it (section 0) with "The usage limit has reset. Continue your step where you stopped; do not redo committed
    work."). It keeps its context, and the interruption does **not** count as one of the two attempts.
 3. Fresh session (no agent known): the previous agents are gone with their session. `ps -ef | grep -E
    "playwright|vite|cargo|gate.sh"` for orphan processes in the worktree, then `scripts/status.sh` and the
@@ -178,8 +216,7 @@ Scripts in `scripts/` (run from anywhere, they read the env). The list is what t
 | `tick.sh`, `log-report.sh` | through `finish.sh`, and by hand after propose/apply | tick a Progress line; append the agent's report and the verdict to `$REPORT`. |
 | `shims/git`, `shims/gh` | in the agents' `PATH` (set by the step prompt) | refuse `git push/remote/clean`, switching to `main`, `reset --hard`, all of `gh`. |
 
-Harness tools: `Agent` (`general-purpose`, `model` from `MODEL`, `run_in_background: true`), `SendMessage` (resume a
-cut agent), `ListAgents`, `TaskStop` (stop a hung or runaway agent), `orca automations` (section 2). `npm run
+Agent tools: those of section 0 (own subagent tool or `orca orchestration`), `orca automations` (section 2). `npm run
 screenshots -- <screen>` for the visual check (`AGENTS.md`).
 
 ## 5. The loop for one change `<name>`, issue `#<n>`
@@ -189,8 +226,7 @@ the coordinator only reading short verdicts.
 
 1. **Branch**: in the worktree, `git fetch origin && git checkout -B change/<name> origin/main` (or rebase an
    existing proposal branch on it). Tell the owner. Comment on the issue.
-2. **Propose**: `P=$($S/step-prompt.sh <name> propose <n>)`, then `Agent(prompt: "Read $P and do exactly what it
-   says. Work only in $W.")`. Then a **review-and-fix agent on the proposal** (against the brief: TDD order of
+2. **Propose**: `P=$($S/step-prompt.sh <name> propose <n>)`, then launch an agent on `$P` (section 0). Then a **review-and-fix agent on the proposal** (against the brief: TDD order of
    `tasks.md`, layering, every scenario testable, interface screens listed); it commits its fixes. Tick `propose`.
 3. **Apply**: `step-prompt.sh <name> apply <n>`, 30 min to 3 h. Give the agent a **hard stop time** (the deadline
    minus the time to review and merge). A large change is applied in parts with a stop point (server part, then page
@@ -252,8 +288,9 @@ Where to resume:
   `->` of a Red line: check by hand before calling it a violation.
 - **Background limits**: an agent's background command is cut at 30 minutes (ask for the full e2e in groups);
   `gate.sh` needs `timeout: 7200000`.
-- **Hung agent** (no transcript line for an hour): `TaskStop`, then `SendMessage` resumes it. **Repeated identical
-  reports**: a background monitor of the agent is still alive; `ListAgents`, `TaskStop` if it keeps waking. A stopped
+- **Hung agent** (no transcript line for an hour): stop it, then resume it (section 0). **Repeated identical
+  reports** (seen with Claude Code subagents): a background monitor of the agent is still alive; stop the agent if it
+  keeps waking. A stopped
   propose agent leaves an untracked `openspec/changes/<name>/`: delete it.
 - **Agents give wrong commit hashes from memory**: the prompts ask them to copy from `git log --oneline`.
 - **iCloud** (main checkout under `~/Documents`): evicted files (`Resource deadlock avoided`) are fixed with
