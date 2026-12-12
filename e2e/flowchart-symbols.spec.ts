@@ -190,12 +190,33 @@ test.describe('Subprocess is a rectangle with two inset lines', () => {
 		for (const zoom of [1, 2]) {
 			await setCamera(page, { x: 0, y: 0, zoom })
 			await expectInsets(page, shape.id, 225, 105)
-			const body = await part(page, shape.id, 'body').boundingBox()
-			const left = await insets(page, shape.id).first().boundingBox()
-			const right = await insets(page, shape.id).last().boundingBox()
-			if (!body || !left || !right) throw new Error('Subprocess is missing its inset lines')
-			expect(left.x - body.x).toBeCloseTo(5 * zoom, 5)
-			expect(body.x + body.width - right.x).toBeCloseTo(5 * zoom, 5)
+			// Compare centerlines, independently of the visible stroke width of each SVG element.
+			const [leftEdge, rightEdge, leftLine, rightLine] = await page
+				.locator(
+					`[data-shape-id="${shape.id}"] [data-part="body"], [data-shape-id="${shape.id}"] [data-part="subprocess-inset"]`,
+				)
+				.evaluateAll(([body, left, right]) => {
+					if (
+						!(body instanceof SVGRectElement) ||
+						!(left instanceof SVGLineElement) ||
+						!(right instanceof SVGLineElement)
+					)
+						throw new Error('Subprocess is missing its rectangle or inset lines')
+					const screenX = (element: SVGGraphicsElement, x: number) => {
+						const matrix = element.getScreenCTM()
+						if (!matrix) throw new Error('Subprocess has no screen transform')
+						return new DOMPoint(x, 0).matrixTransform(matrix).x
+					}
+					const x = body.x.baseVal.value
+					return [
+						screenX(body, x),
+						screenX(body, x + body.width.baseVal.value),
+						screenX(left, left.x1.baseVal.value),
+						screenX(right, right.x1.baseVal.value),
+					] as const
+				})
+			expect(leftLine - leftEdge).toBeCloseTo(5 * zoom, 5)
+			expect(rightEdge - rightLine).toBeCloseTo(5 * zoom, 5)
 		}
 	})
 

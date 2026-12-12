@@ -4073,7 +4073,7 @@ test.describe('Changing the text sizes of the document is one undo step', () => 
 test.describe('Flowchart symbol gestures use the edit history', () => {
 	test.beforeEach(async ({ page }) => {
 		await openEditor(page)
-		await seed(page, { shapes: [], settings: { ...WORLD.settings, guides: false, snap: false } })
+		await seed(page, { shapes: [], settings: { nonOverlap: true, guides: false, snap: false } })
 		await expect(page.getByTestId('palette-shapeStart')).toBeVisible()
 	})
 
@@ -4133,7 +4133,8 @@ test.describe('Flowchart symbol gestures use the edit history', () => {
 			await expect.poll(() => editingId(page)).toBe(id)
 			await page.keyboard.type(label)
 			await page.keyboard.press('Escape')
-			expect((await readShape(page, id)).text).toBe(label)
+			await expect(page.getByTestId(`text-${id}`)).toHaveText(label)
+			expect((await readShape(page, id)).text).toBe(`::center:: ${label}`)
 			states.push(await readShapes(page))
 		}
 		await selectAllShortcut(page)

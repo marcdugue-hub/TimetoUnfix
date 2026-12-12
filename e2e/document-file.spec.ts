@@ -3284,7 +3284,7 @@ test.describe('The style of a free shape travels in the file', () => {
 				w: width + 40,
 				h: kind === 'shapeStart' ? height + 40 : height,
 				x: x + 30 - width / 2,
-				text: label,
+				text: `::center:: ${label}`,
 			})
 		}
 		const [start, styledStart, subprocess] = ids as [string, string, string]
@@ -3311,7 +3311,9 @@ test.describe('The style of a free shape travels in the file', () => {
 		const file = await saveFile(page)
 		const saved = readTtufx(file.bytes)
 		expect(saved.manifest.formatVersion).toBe(2)
-		expect(saved.document.shapes).toEqual(before)
+		expect(saved.document.shapes).toEqual(
+			before.map((shape) => ({ ...shape, parent: shape.parent ?? null })),
+		)
 		const opened = await openFile(page, file.bytes, file.name)
 		expect(await readShapes(opened)).toEqual(before)
 		await expect(part(opened, start, 'flowchart-disc')).toHaveAttribute('fill', '#000000')
