@@ -79,4 +79,5 @@ export const SCREENS: readonly Screen[] = [
 		online: true,
 		title: 'The screen of context-menu-board in French',
 	},
+	{ name: 'flowchart-symbols', online: false, title: 'The Start and Subprocess tools and shapes' },
 ]

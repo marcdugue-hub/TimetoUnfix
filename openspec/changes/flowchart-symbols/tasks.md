@@ -56,6 +56,6 @@ For each Red task, use the exact requirement and scenario names shown below, obs
 
 ## 3. Visual review
 
-- [ ] 3.1 Write a failing capture check for `npm run screenshots -- flowchart-symbols`. Expect the named local screen to be missing before adding it. In the capture, assert that the Shapes group and both symbols with labels are visible before writing the image.
+- [x] 3.1 Write a failing capture check for `npm run screenshots -- flowchart-symbols`. Expect the named local screen to be missing before adding it. In the capture, assert that the Shapes group and both symbols with labels are visible before writing the image.
 
-- [ ] 3.2 Implement it. Add the local declaration and capture using the conventions in `e2e/screens/`. Run `npm run screenshots -- flowchart-symbols`, open `screenshots/flowchart-symbols/flowchart-symbols.png` and review the two tiles, the transparent ring, the inset lines and both labels. Link the capture in the pull request.
+- [x] 3.2 Implement it. Add the local declaration and capture using the conventions in `e2e/screens/`. Run `npm run screenshots -- flowchart-symbols`, open `screenshots/flowchart-symbols/flowchart-symbols.png` and review the two tiles, the transparent ring, the inset lines and both labels. Link the capture in the pull request.
