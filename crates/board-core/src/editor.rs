@@ -12,8 +12,9 @@ use self::text_edit::Click;
 use crate::brush::Path;
 use crate::delta::{Camera, Composition, Delta, GroupOutline, Guide, Outline};
 use crate::geometry::{
-    Bounds, BoxSpec, Part, Poly, Pt, TranslateClamp, diamond_polygon, distance_to_outline,
-    ellipse_polygon, point_in_convex, polygon_bounds, pt, rect_polygon, triangle_polygon,
+    Bounds, BoxSpec, Part, Poly, Pt, TranslateClamp, circle_polygon, diamond_polygon,
+    distance_to_outline, ellipse_polygon, point_in_convex, polygon_bounds, pt, rect_polygon,
+    triangle_polygon,
 };
 use crate::grid;
 use crate::groups;
@@ -315,17 +316,23 @@ pub struct Editor {
     held_by_others: BTreeSet<ShapeId>,
 }
 
+fn shape_box(s: &Shape) -> BoxSpec {
+    BoxSpec {
+        x: s.x,
+        y: s.y,
+        w: s.w,
+        h: s.h,
+        rotation: rotation::shape_radians(s),
+    }
+}
+
 pub(crate) fn shape_polygon(s: &Shape) -> Poly {
-    kind_polygon(
-        &s.kind,
-        &BoxSpec {
-            x: s.x,
-            y: s.y,
-            w: s.w,
-            h: s.h,
-            rotation: rotation::shape_radians(s),
-        },
-    )
+    kind_polygon(&s.kind, &shape_box(s))
+}
+
+/// The inner disc is the only filled surface of a ring, and No fill hides it.
+fn painted_disc(s: &Shape, inner_ratio: f64) -> Option<Poly> {
+    (s.no_fill != Some(true)).then(|| circle_polygon(&shape_box(s), inner_ratio))
 }
 
 /// The axis-aligned box of the turned outline of a shape: what a guide, a magnet, a group box and
@@ -414,6 +421,7 @@ fn normalize_page(doc: &mut Document, legacy: bool) {
 pub(super) fn kind_polygon(kind: &KindId, b: &BoxSpec) -> Poly {
     match definition(kind).map(|d| d.primitive) {
         Some(Primitive::Ellipse) => ellipse_polygon(b),
+        Some(Primitive::RingWithDisc { .. }) => circle_polygon(b, 1.0),
         // The two polygons of the free shapes (shapes-core, design D2): convex, as the hit test
         // and the brush need.
         Some(Primitive::Diamond) => diamond_polygon(b),
@@ -424,6 +432,7 @@ pub(super) fn kind_polygon(kind: &KindId, b: &BoxSpec) -> Poly {
         Some(
             Primitive::RoundedRect { .. }
             | Primitive::Rect
+            | Primitive::InsetRect { .. }
             | Primitive::Star8
             | Primitive::Badge
             | Primitive::Team { .. }
@@ -1253,6 +1262,16 @@ impl Editor {
         let margin = HIT_MARGIN / self.camera.zoom;
         self.doc.shapes.iter().rev().find_map(|s| {
             let poly = shape_polygon(s);
+            if let Some(def) = definition(&s.kind)
+                && let Primitive::RingWithDisc { inner_ratio } = def.primitive
+            {
+                let width = s.stroke_width.unwrap_or(def.style.stroke_width);
+                let band = (TRANSPARENT_BAND / self.camera.zoom).max(width / 2.0);
+                let hit = distance_to_outline(p, &poly) <= band
+                    || painted_disc(s, inner_ratio).is_some_and(|disc| point_in_convex(p, &disc))
+                    || self.name_hit(s, p, margin);
+                return hit.then(|| s.id.clone());
+            }
             // A free shape with no fill is hit by its outline only, in a band of 4 screen pixels
             // or half of its drawn stroke (shape-style, design D5): a click inside goes on to the
             // shapes behind it.

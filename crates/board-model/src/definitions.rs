@@ -201,6 +201,15 @@ pub enum Primitive {
     /// An isosceles triangle, its apex at the middle of the top side of its box and its base along
     /// the bottom side (shapes-core, D2).
     Triangle,
+    /// A circular outline and a concentric fillable disc, with a transparent gap.
+    RingWithDisc {
+        #[serde(rename = "innerRatio")]
+        inner_ratio: f64,
+    },
+    /// A rectangle with a line inset from each vertical edge, in document units.
+    InsetRect {
+        inset: f64,
+    },
     /// An open line through the points of a route (connectors-model, design D1).
     Connector,
 }
@@ -642,6 +651,11 @@ pub struct ShapeDef {
 
 // ---------------------------------------------------------------------- rows
 
+const AVATAR_NAME_PLACEMENT: TextPlacement = TextPlacement::Below {
+    gap: 4.0,
+    width: 96.0,
+};
+
 const BLACK: &str = "#000";
 const WHITE: &str = "#fff";
 /// Space between a pictogram and the edge of the shape, and between a pictogram and the label.
@@ -1060,10 +1074,7 @@ const fn avatar(
             color: BLACK,
             grow: false,
             opens_on_create: false,
-            placement: TextPlacement::Below {
-                gap: 4.0,
-                width: 96.0,
-            },
+            placement: AVATAR_NAME_PLACEMENT,
             plain: true,
             auto_font: None,
             vertical_align: None,
@@ -2069,6 +2080,46 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         },
         Some(insets(0.5, 0.25, 0.0, 0.25)),
         "shape-triangle",
+    ),
+    // The flowchart symbols reuse the free stack and its editing capabilities.
+    {
+        let mut start = free_shape(
+            "shapeStart",
+            "kind.shapeStart",
+            Primitive::RingWithDisc {
+                inner_ratio: 5.0 / 8.0,
+            },
+            Size { w: 64.0, h: 64.0 },
+            DrawSpec {
+                ratio: 1.0,
+                corner_radius: false,
+                radius: 0.0,
+            },
+            None,
+            "shape-start",
+        );
+        start.style.fill = Some("#000000");
+        if let Some(text) = &mut start.text {
+            text.placement = AVATAR_NAME_PLACEMENT;
+            text.vertical_align = None;
+        }
+        if let Some(resize) = &mut start.resize {
+            resize.keep_ratio = Some(1.0);
+        }
+        start
+    },
+    free_shape(
+        "shapeSubprocess",
+        "kind.shapeSubprocess",
+        Primitive::InsetRect { inset: 5.0 },
+        Size { w: 160.0, h: 100.0 },
+        DrawSpec {
+            ratio: 1.0,
+            corner_radius: true,
+            radius: 4.0,
+        },
+        None,
+        "shape-subprocess",
     ),
     // The connector (connectors-model, design D1): a line between two ends, each free or attached
     // at an anchor of a connectable shape. Not an unFIX symbol: the norm draws no arrows and no

@@ -130,6 +130,8 @@ export const fr: Record<Key, string> = {
 	'kind.shapeRect': 'Rectangle',
 	'kind.shapeDiamond': 'Losange',
 	'kind.shapeTriangle': 'Triangle',
+	'kind.shapeStart': 'Début',
+	'kind.shapeSubprocess': 'Sous-processus',
 	'kind.connector': 'Connecteur',
 	'kind.frame': 'Cadre',
 	'frame.defaultName': 'Cadre',
