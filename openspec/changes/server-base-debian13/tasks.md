@@ -4,12 +4,12 @@ Strict TDD (AGENTS.md, Workflow): the test is committed alone with its `Red:` li
 
 ## 1. The pinned base
 
-- [ ] 1.1 Write the failing test `The server image runs on a pinned distroless base › The runtime base is distroless Debian 13 pinned by digest`. Expected failure: the last `FROM` is `gcr.io/distroless/cc-debian12:nonroot`, no digest.
-- [ ] 1.2 Implement: the runtime `FROM` of `crates/board-server/Dockerfile` (design D1, D2); 1.1 green.
+- [x] 1.1 Write the failing test `The server image runs on a pinned distroless base › The runtime base is distroless Debian 13 pinned by digest`. Expected failure: the last `FROM` is `gcr.io/distroless/cc-debian12:nonroot`, no digest.
+- [x] 1.2 Implement: the runtime `FROM` of `crates/board-server/Dockerfile` (design D1, D2); 1.1 green.
 
 ## 2. Decision record and gate
 
-- [ ] 2.1 Write `docs/decisions/0142-server-base-debian13.md` and its row in `docs/decisions/README.md` (docs commit, no test).
+- [x] 2.1 Write `docs/decisions/0142-server-base-debian13.md` and its row in `docs/decisions/README.md` (docs commit, no test).
 - [ ] 2.2 Run the gate: `npm run lint`, `npm run typecheck`, `npm run test:unit`; build the image locally and smoke-start it with the production options; Grype `--only-fixed` on the local image.
 
 ## 3. Release
