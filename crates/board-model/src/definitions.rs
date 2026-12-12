@@ -2396,7 +2396,7 @@ mod tests {
     }
 
     #[test]
-    fn only_the_annotations_keep_a_ratio_and_leave_the_footprint() {
+    fn the_annotations_keep_a_ratio_and_leave_the_footprint() {
         // The four stars and the lifecycle badge keep a square box, the four teaming options a
         // two to one box (investment-stars, lifecycle-badges, teaming-options): no part in the
         // footprint of a Base for any of them.
@@ -2404,7 +2404,7 @@ mod tests {
             let annotation = matches!(d.family, Family::Annotation | Family::Teaming);
             let ratio = if d.family == Family::Teaming {
                 Some(2.0)
-            } else if annotation {
+            } else if annotation || d.key == "shapeStart" {
                 Some(1.0)
             } else {
                 None
@@ -3485,13 +3485,13 @@ mod tests {
                     d.key
                 ),
                 Family::Note => {}
-                // A free shape stops at 20 by 20 and keeps no ratio (shapes-core, design D1).
+                // The free shapes stop at 20 by 20. Start always keeps a square box.
                 Family::Shape => assert_eq!(
                     d.resize,
                     Some(ResizeSpec {
                         min_w: 20.0,
                         min_h: 20.0,
-                        keep_ratio: None,
+                        keep_ratio: (d.key == "shapeStart").then_some(1.0),
                         keep_own_ratio: false,
                         corners_only: false
                     }),
@@ -3646,7 +3646,7 @@ mod tests {
     }
 
     #[test]
-    fn every_other_kind_keeps_its_text_inside_and_rich() {
+    fn only_start_among_the_rich_labels_sits_below_its_figure() {
         for d in DEFINITIONS.iter().filter(|d| {
             d.layout.is_none()
                 && d.image.is_none()
@@ -3660,7 +3660,15 @@ mod tests {
                 )
         }) {
             let text = d.text.unwrap();
-            assert_eq!(text.placement, TextPlacement::Inside, "{}", d.key);
+            let placement = if d.key == "shapeStart" {
+                TextPlacement::Below {
+                    gap: 4.0,
+                    width: 96.0,
+                }
+            } else {
+                TextPlacement::Inside
+            };
+            assert_eq!(text.placement, placement, "{}", d.key);
             assert!(!text.plain, "{}", d.key);
         }
     }
@@ -3939,6 +3947,16 @@ mod tests {
         assert_eq!(get("shapeRect").primitive, Primitive::Rect);
         assert_eq!(get("shapeDiamond").primitive, Primitive::Diamond);
         assert_eq!(get("shapeTriangle").primitive, Primitive::Triangle);
+        let start = get("shapeStart");
+        assert_eq!(
+            serde_json::to_value(start.primitive).unwrap(),
+            serde_json::json!({"type": "ringWithDisc", "innerRatio": 0.625})
+        );
+        assert_eq!(start.resize.unwrap().keep_ratio, Some(1.0));
+        assert_eq!(
+            serde_json::to_value(get("shapeSubprocess").primitive).unwrap(),
+            serde_json::json!({"type": "insetRect", "inset": 5.0})
+        );
         // The free-shape rows follow the free text in palette order.
         let at = |key: &str| DEFINITIONS.iter().position(|d| d.key == key).unwrap();
         assert_eq!(at("shapeOval"), at("text") + 1);
