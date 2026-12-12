@@ -156,3 +156,86 @@ test.describe('Start is a ring with a fillable disc', () => {
 		expect(await readShape(page, id)).not.toHaveProperty('fill')
 	})
 })
+
+test.describe('Subprocess is a rectangle with two inset lines', () => {
+	test('Clicking places Subprocess at its default size', async ({ page }) => {
+		const id = await place(page, SUBPROCESS, center)
+		expect(await readShape(page, id)).toMatchObject({
+			kind: SUBPROCESS,
+			x: 320,
+			y: 250,
+			w: 160,
+			h: 100,
+		})
+		expect(await selectedIds(page)).toEqual([id])
+		const outline = part(page, id, 'body')
+		await expect(outline).toHaveAttribute('fill', '#ffffff')
+		await expect(outline).toHaveAttribute('stroke', '#000000')
+		await expect(outline).toHaveAttribute('rx', '4')
+		await expectInsets(page, id, 160, 100)
+		for (const line of await insets(page, id).all()) {
+			await expect(line).toHaveAttribute('stroke', '#000000')
+		}
+	})
+
+	test('Subprocess keeps the insets while it is resized and zoomed', async ({ page }) => {
+		await expect(page.getByTestId(`palette-${SUBPROCESS}`)).toBeVisible()
+		await armTool(page, SUBPROCESS)
+		await drag(page, { x: 220, y: 170 }, { x: 400, y: 275 })
+		const [shape] = await readShapes(page)
+		expect(shape).toMatchObject({ kind: SUBPROCESS, x: 220, y: 170, w: 180, h: 105 })
+		if (!shape) throw new Error('Subprocess was not drawn')
+		await drag(page, { x: 400, y: 222.5 }, { x: 445, y: 222.5 })
+		expect(await readShape(page, shape.id)).toMatchObject({ x: 220, y: 170, w: 225, h: 105 })
+		for (const zoom of [1, 2]) {
+			await setCamera(page, { x: 0, y: 0, zoom })
+			await expectInsets(page, shape.id, 225, 105)
+			const body = await part(page, shape.id, 'body').boundingBox()
+			const left = await insets(page, shape.id).first().boundingBox()
+			const right = await insets(page, shape.id).last().boundingBox()
+			if (!body || !left || !right) throw new Error('Subprocess is missing its inset lines')
+			expect(left.x - body.x).toBeCloseTo(5 * zoom, 5)
+			expect(body.x + body.width - right.x).toBeCloseTo(5 * zoom, 5)
+		}
+	})
+
+	test('Subprocess uses the rectangle style controls', async ({ page }) => {
+		const id = await place(page, SUBPROCESS, center)
+		for (const [trigger, option] of [
+			['shape-stroke', 'color-bf3a39'],
+			['shape-thickness', 'thickness-thick'],
+			['shape-dash', 'dash-dotted'],
+			['shape-fill', 'color-d6edfe'],
+		] as const) {
+			await choose(page, trigger, option)
+		}
+		const radius = page.getByTestId('shape-radius')
+		const slider = await radius.boundingBox()
+		if (!slider) throw new Error('Subprocess does not have a radius slider')
+		await page.mouse.move(slider.x + slider.width * 0.15, slider.y + slider.height / 2)
+		await page.mouse.down()
+		await page.mouse.move(slider.x + slider.width * 0.65, slider.y + slider.height / 2, {
+			steps: 8,
+		})
+		const value = Number(await radius.inputValue())
+		expect(value).toBeGreaterThan(5)
+		const body = part(page, id, 'body')
+		await expect(body).toHaveAttribute('rx', String(value))
+		await page.mouse.up()
+		await expect(body).toHaveAttribute('fill', '#d6edfe')
+		await page.getByTestId('shape-no-fill').click()
+		await expect(body).toHaveAttribute('fill', 'none')
+		for (const node of [body, ...(await insets(page, id).all())]) {
+			await expect(node).toHaveAttribute('stroke', '#bf3a39')
+			await expect(node).toHaveAttribute('stroke-width', '5')
+			await expect(node).toHaveAttribute('stroke-dasharray', '5 20')
+			await expect(node).toHaveAttribute('stroke-linecap', 'round')
+		}
+		await expect(insets(page, id)).toHaveCount(2)
+		const insetOffset = value - Math.sqrt(value ** 2 - (value - 5) ** 2)
+		for (const line of await insets(page, id).all()) {
+			expect(Number(await line.getAttribute('y1'))).toBeCloseTo(insetOffset, 6)
+			expect(Number(await line.getAttribute('y2'))).toBeCloseTo(100 - insetOffset, 6)
+		}
+	})
+})
