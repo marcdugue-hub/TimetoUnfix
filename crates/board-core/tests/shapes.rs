@@ -395,3 +395,83 @@ fn shift_on_a_corner_of_a_turned_rectangle_makes_a_square_in_its_frame() {
     close(s.h, 200.0);
     assert_eq!(s.angle, Some(30.0));
 }
+
+mod flowchart {
+    use super::*;
+
+    /// Start is a ring with a fillable disc › Drawing and resizing keep Start circular.
+    #[test]
+    fn drawing_and_resizing_keep_start_circular() {
+        let mut e = editor(vec![]);
+        guides_off(&mut e);
+        arm(&mut e, "shapeStart");
+        drag(&mut e, (300.0, 300.0), (420.0, 360.0));
+        let drawn = of_kind(&e, "shapeStart");
+        assert_eq!(drawn.len(), 1, "the tool places a Start");
+        assert_eq!(boxed(drawn[0]), (300.0, 300.0, 120.0, 120.0));
+        let id = drawn[0].id.0.clone();
+        drag(&mut e, (420.0, 360.0), (460.0, 360.0));
+        let resized = get(&e, &id);
+        assert_eq!((resized.w, resized.h), (160.0, 160.0));
+
+        let mut e = editor(vec![]);
+        guides_off(&mut e);
+        e.handle(board_core::Input::SetSnap {
+            enabled: true,
+            t: 0.0,
+        });
+        arm(&mut e, "shapeStart");
+        drag(&mut e, (303.0, 302.0), (245.0, 180.0));
+        assert_eq!(
+            boxed(of_kind(&e, "shapeStart")[0]),
+            (180.0, 180.0, 120.0, 120.0)
+        );
+    }
+
+    /// Start is a ring with a fillable disc › Start picks on its painted figure.
+    #[test]
+    fn start_picks_on_its_painted_figure() {
+        let start = shape("S", "shapeStart", None, (300.0, 300.0, 64.0, 64.0));
+        let behind = shape("B", "shapeRect", None, (250.0, 250.0, 160.0, 160.0));
+        let mut e = editor(vec![behind, start.clone()]);
+        click(&mut e, 332.0, 332.0);
+        assert_eq!(sel(&e), vec!["S"]);
+        click(&mut e, 450.0, 330.0);
+        click(&mut e, 357.0, 332.0);
+        assert_eq!(sel(&e), vec!["B"], "the annulus allows click-through");
+        click(&mut e, 450.0, 330.0);
+        click(&mut e, 364.0, 332.0);
+        assert_eq!(sel(&e), vec!["S"], "the ring is hit on its outline");
+
+        let mut e = editor(vec![start.clone()]);
+        drag(&mut e, (356.0, 329.0), (359.0, 336.0));
+        assert!(sel(&e).is_empty(), "the annulus is left out");
+        drag(&mut e, (372.0, 327.0), (350.0, 337.0));
+        assert_eq!(sel(&e), vec!["S"], "a region can reach the figure");
+
+        let mut unfilled = start;
+        unfilled.no_fill = Some(true);
+        let mut e = editor(vec![unfilled]);
+        click(&mut e, 332.0, 332.0);
+        assert!(sel(&e).is_empty(), "No fill hides the disc from picking");
+        drag(&mut e, (312.0, 320.0), (350.0, 345.0));
+        assert!(sel(&e).is_empty(), "No fill hides the disc from the brush");
+    }
+
+    /// Subprocess is a rectangle with two inset lines › Subprocess keeps the insets while it is resized and zoomed.
+    #[test]
+    fn subprocess_keeps_its_normal_rectangular_box() {
+        let mut e = editor(vec![]);
+        guides_off(&mut e);
+        arm(&mut e, "shapeSubprocess");
+        drag(&mut e, (300.0, 300.0), (480.0, 405.0));
+        let drawn = of_kind(&e, "shapeSubprocess");
+        assert_eq!(drawn.len(), 1, "the tool places a Subprocess");
+        assert_eq!(boxed(drawn[0]), (300.0, 300.0, 180.0, 105.0));
+        let id = drawn[0].id.0.clone();
+        drag(&mut e, (480.0, 352.5), (525.0, 352.5));
+        assert_eq!(boxed(get(&e, &id)), (300.0, 300.0, 225.0, 105.0));
+        shift_drag_from(&mut e, &id, (525.0, 405.0), 25.0, 0.0);
+        assert_eq!(boxed(get(&e, &id)), (300.0, 300.0, 250.0, 250.0));
+    }
+}
