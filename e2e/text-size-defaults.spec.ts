@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import type { Settings, Shape, TextSizes } from '../src/core-pkg/board'
 import {
+	applyProperties,
 	avatar,
 	base,
 	click,
@@ -10,17 +11,21 @@ import {
 	exportAs,
 	fontSizeOf,
 	freeText,
+	labelFrame,
 	letterBox,
 	make,
 	openEditor,
+	openProperties,
 	postIt,
 	readShape,
 	rect,
 	seed,
 	selectedIds,
+	sizeRow,
 	svgQuery,
 	svgText,
 	toScreen,
+	typeRowSize,
 } from './helpers'
 
 /**
@@ -95,6 +100,61 @@ async function select(page: Page, at: { x: number; y: number }, id: string): Pro
 const EIGHT = 'a\nb\nc\nd\ne\nf\ng\nh'
 
 test.describe('The document gives a text size to each family of elements', () => {
+	const flowchartSymbols = [
+		['shapeStart', { x: 350, y: 300 }, 'Begin'],
+		['shapeSubprocess', { x: 650, y: 300 }, 'Work'],
+	] as const
+
+	test('Both flowchart labels take the Free shapes size', async ({ page }) => {
+		await openProperties(page)
+		await expect(sizeRow(page, 'shapeLabel')).toContainText('Free shapes')
+		await typeRowSize(page, 'shapeLabel', '28')
+		await applyProperties(page)
+		for (const [kind, at, label] of flowchartSymbols) {
+			await expect(page.getByTestId(`palette-${kind}`)).toBeVisible()
+			const id = await make(page, kind, at)
+			await page.keyboard.press('Enter')
+			await expect.poll(() => editingId(page)).toBe(id)
+			await page.keyboard.type(label)
+			await page.keyboard.press('Escape')
+			expect(await fontSizeOf(page, id)).toBe(28)
+			const shape = await readShape(page, id)
+			expect(shape.fontSize).toBeUndefined()
+			const frame = await labelFrame(page, id)
+			expect(frame.x + frame.w / 2).toBeCloseTo(at.x, 3)
+			if (kind === 'shapeStart') expect(frame.y).toBeGreaterThan(shape.y + shape.h)
+			else expect(frame.y + frame.h / 2).toBeCloseTo(at.y, 3)
+		}
+	})
+
+	test('Individual flowchart label sizes override the family', async ({ page }) => {
+		const ids: string[] = []
+		for (const [kind, at, label] of flowchartSymbols) {
+			await expect(page.getByTestId(`palette-${kind}`)).toBeVisible()
+			const id = await make(page, kind, at)
+			ids.push(id)
+			await page.keyboard.press('Enter')
+			await expect.poll(() => editingId(page)).toBe(id)
+			await page.keyboard.type(label)
+			await field(page).fill('20')
+			await field(page).press('Enter')
+			await page.keyboard.press('Escape')
+			expect(await fontSizeOf(page, id)).toBe(20)
+		}
+		await openProperties(page)
+		await expect(sizeRow(page, 'shapeLabel')).toContainText('Free shapes')
+		await typeRowSize(page, 'shapeLabel', '28')
+		await applyProperties(page)
+		for (const id of ids) {
+			expect(await fontSizeOf(page, id)).toBe(20)
+			await openText(page, id)
+			await auto(page).click()
+			await page.keyboard.press('Escape')
+			expect(await fontSizeOf(page, id)).toBe(28)
+			expect((await readShape(page, id)).fontSize).toBeUndefined()
+		}
+	})
+
 	test('A new document gives no family size', async ({ page }) => {
 		await seed(page, {
 			shapes: [
