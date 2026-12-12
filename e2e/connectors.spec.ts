@@ -166,7 +166,8 @@ test.describe('The connector is a free element of the table', () => {
 		)) {
 			expect(d.connectable, d.key).toBe(true)
 		}
-		for (const key of ['image', 'postIt', 'text', 'card']) expect(connectable(key), key).toBe(true)
+		for (const key of ['image', 'postIt', 'text', 'card', 'shapeStart', 'shapeSubprocess'])
+			expect(connectable(key), key).toBe(true)
 		for (const d of kinds.filter((x) => ['person', 'annotation', 'teaming'].includes(x.family))) {
 			expect(d.connectable, d.key).toBe(false)
 		}
