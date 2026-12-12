@@ -291,3 +291,106 @@ test.describe('Flowchart labels use their symbol placement', () => {
 		expect(await readShape(page, id)).toMatchObject({ w: 160, h: 100 })
 	})
 })
+
+test.describe('Flowchart symbols survive clipboard and export', () => {
+	async function placeAndLabel(page: Page) {
+		const start = await place(page, START, { x: 350, y: 450 })
+		await page.keyboard.press('Enter')
+		await writeLabel(page, 'Begin')
+		const sub = await place(page, SUBPROCESS, { x: 625, y: 280 })
+		await page.keyboard.press('Enter')
+		await writeLabel(page, 'Work')
+		return { start, sub }
+	}
+
+	test('Clipboard paste preserves both flowchart symbols', async ({ page }) => {
+		await watchClipboard(page)
+		const { start, sub } = await placeAndLabel(page)
+		await choose(page, 'shape-stroke', 'color-bf3a39')
+		await page.getByTestId('shape-radius').fill('20')
+		await click(page, { x: 350, y: 450 })
+		await choose(page, 'shape-fill', 'color-d6edfe')
+		await selectAllShortcut(page)
+		await copyShortcut(page)
+		await pasteShortcut(page)
+		const shapes = await readShapes(page)
+		expect(shapes).toHaveLength(4)
+		for (const id of [start, sub]) {
+			const { id: originalId, x, y, ...original } = await readShape(page, id)
+			const copy = shapes.find((s) => s.kind === original.kind && s.id !== originalId)
+			expect(copy).toMatchObject(original)
+			if (!copy) throw new Error('Pasted symbol is missing')
+			const frame = await labelFrame(page, id)
+			const pasted = await labelFrame(page, copy.id)
+			expect(pasted.x - copy.x).toBeCloseTo(frame.x - x, 3)
+			expect(pasted.y - copy.y).toBeCloseTo(frame.y - y, 3)
+		}
+	})
+
+	test('SVG export includes the drawings and both labels', async ({ page }) => {
+		const { start, sub } = await placeAndLabel(page)
+		await selectAllShortcut(page)
+		const file = await exportScoped(page, 'selection', { format: 'svg', background: false })
+		const xml = svgText(file)
+		const [ring] = await svgQuery(page, xml, `[data-shape-id="${start}"] [data-part="body"]`)
+		expect(ring?.attrs).toMatchObject({ fill: 'none', r: '32', cx: '32', cy: '32' })
+		const [inner] = await svgQuery(
+			page,
+			xml,
+			`[data-shape-id="${start}"] [data-part="flowchart-disc"]`,
+		)
+		expect(inner?.attrs).toMatchObject({ fill: '#000000', r: '20', cx: '32', cy: '32' })
+		const lines = await svgQuery(
+			page,
+			xml,
+			`[data-shape-id="${sub}"] [data-part="subprocess-inset"]`,
+		)
+		expect(lines.map((line) => [line.attrs.x1, line.attrs.x2])).toEqual([
+			['5', '5'],
+			['155', '155'],
+		])
+		const [startLabel] = await svgQuery(page, xml, `[data-shape-id="${start}"] [data-part="label"]`)
+		const [subLabel] = await svgQuery(page, xml, `[data-shape-id="${sub}"] [data-part="label"]`)
+		expect(startLabel?.text).toBe('Begin')
+		expect(subLabel?.text).toBe('Work')
+		expect(Number(startLabel?.attrs.y)).toBeGreaterThan(64)
+		expect(Number(subLabel?.attrs.y)).toBeLessThan(100)
+		const bounds = await viewBoxOfFile(page, file)
+		expect(bounds.y + bounds.h).toBeGreaterThanOrEqual(
+			418 + Number(startLabel?.attrs.y) + Number(startLabel?.attrs.height),
+		)
+	})
+
+	test('Image export includes the drawings and both labels', async ({ page }) => {
+		const { start, sub } = await placeAndLabel(page)
+		await selectAllShortcut(page)
+		const svg = await exportScoped(page, 'selection', { format: 'svg', background: false })
+		const bounds = await viewBoxOfFile(page, svg)
+		const png = await exportScoped(page, 'selection', {
+			format: 'png',
+			background: false,
+			scale: 1,
+		})
+		const img = await decodePng(page, png.bytes)
+		const pixel = (x: number, y: number) => {
+			const i = (Math.floor(y - bounds.y) * img.w + Math.floor(x - bounds.x)) * 4
+			return img.data.slice(i, i + 4)
+		}
+		expect(pixel(350, 450)).toEqual([0, 0, 0, 255])
+		expect(pixel(376, 450)).toEqual([0, 0, 0, 0])
+		expect(pixel(382, 450)).toEqual([0, 0, 0, 255])
+		expect(pixel(550, 265)).toEqual([0, 0, 0, 255])
+		expect(pixel(700, 265)).toEqual([0, 0, 0, 255])
+		for (const id of [start, sub]) {
+			const shape = await readShape(page, id)
+			const frame = await labelFrame(page, id)
+			const x0 = Math.ceil(shape.x + shape.w / 2 - 30)
+			const glyphs = Array.from({ length: Math.floor(frame.h) }, (_, row) =>
+				Array.from({ length: 60 }, (_, col) => pixel(x0 + col, frame.y + row)).filter(
+					([r, g, b, a]) => r === 0 && g === 0 && b === 0 && (a ?? 0) > 160,
+				),
+			).flat()
+			expect(glyphs.length, `ink for ${id}`).toBeGreaterThan(30)
+		}
+	})
+})
