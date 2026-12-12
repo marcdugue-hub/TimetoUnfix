@@ -587,3 +587,14 @@ describe('The README explains how the catalogue ships', () => {
 		expect(sub).toMatch(/roll(s|ed)? back/i)
 	})
 })
+
+describe('The server image runs on a pinned distroless base', () => {
+	it('The runtime base is distroless Debian 13 pinned by digest', () => {
+		const froms = read('crates/board-server/Dockerfile')
+			.split('\n')
+			.filter((line) => line.startsWith('FROM '))
+		expect(froms.at(-1)).toMatch(
+			/^FROM gcr\.io\/distroless\/cc-debian13:nonroot@sha256:[0-9a-f]{64}$/,
+		)
+	})
+})
