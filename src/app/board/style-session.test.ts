@@ -169,3 +169,19 @@ describe('The stroke and the fill of a free shape can be document colors', () =>
 		expect(connectorStyleValues([line('a', ref(3)), line('b')], kinds).lineSlot).toBeUndefined()
 	})
 })
+
+describe('Start is a ring with a fillable disc', () => {
+	it('Fill affects only the disc of Start', () => {
+		const start = free('S', 'shapeStart')
+		const other = free('P', 'shapeSubprocess')
+		expect(shapeStyleValues([start], kinds)).toMatchObject({
+			fill: '#000000',
+			fillShown: '#000000',
+		})
+		expect(shapeStyleValues([start, other], kinds)).toMatchObject({
+			fill: 'mixed',
+			fillShown: '#000000',
+			radius: 4,
+		})
+	})
+})
