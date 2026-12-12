@@ -13,9 +13,9 @@ Nobody could answer questions during this step: every choice below is the simple
 - Tests that check all of it locally, without Docker, GHCR or a server.
 
 **Non-Goals:**
-- Deploying, provisioning the VPS, installing Caddy, the `edge` network or the weekly `docker compose pull` (done with the owner, by hand).
+- Deploying, provisioning the server, installing Caddy, the `edge` network or the weekly `docker compose pull` (done with the owner, by hand).
 - Changing the server, its configuration fields, its `Dockerfile` or its security policy.
-- Multi-architecture images (`linux/amd64` only, the VPS's).
+- Multi-architecture images (`linux/amd64` only, the target server's).
 - Signing or attesting the image.
 
 ## Decisions

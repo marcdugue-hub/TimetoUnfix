@@ -2,7 +2,7 @@
 
 ## Why
 
-Decision 0101 makes TimeToUnfix also an online, multi-user web application built on architecture A: a Rust server that orders and relays per-shape operations, last writer wins per shape, up to 20 participants on one board, on a container capped at 2 vCPU and 2 GB. Like `core-spike` (decision 0011) and `electron-spike` (0017), the riskiest assumptions are cheap to measure now and costly to discover halfway through the batch: that per-shape operations relayed by a frugal server keep two browsers in step, that 20 participants dragging shapes fit easily in the container, and what the 100 ms round trip between the server (Canada) and the users (France) costs. This change builds a minimal, tested relay and client, measures them, and ends on a go or no go (decision 0102) before the rest of the batch builds on them.
+Decision 0101 makes TimeToUnfix also an online, multi-user web application built on architecture A: a Rust server that orders and relays per-shape operations, last writer wins per shape, up to 20 participants on one board, on a container capped at 2 vCPU and 2 GB. Like `core-spike` (decision 0011) and `electron-spike` (0017), the riskiest assumptions are cheap to measure now and costly to discover halfway through the batch: that per-shape operations relayed by a frugal server keep two browsers in step, that 20 participants dragging shapes fit easily in the container, and what the 100 ms round trip between the server and users on another continent costs. This change builds a minimal, tested relay and client, measures them, and ends on a go or no go (decision 0102) before the rest of the batch builds on them.
 
 ## What Changes
 

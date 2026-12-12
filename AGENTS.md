@@ -11,8 +11,11 @@ Project context for all coding agents. Keep it short: domain knowledge lives in 
 
 ## Production server
 
-- The reference production instance of the online server is operated by **VestalIA**, a private ops agent (decision 0142). Never perform an operation on that server: no SSH, no deployment (`scripts/ship-server-image.ts` included), no edit of its configuration, theme or data.
+- The reference production instance of the online server is operated **exclusively by VestalIA**, a private ops agent (decision 0142). Every operation on production goes through VestalIA.
+- Agents working here never touch that server: no SSH, no deployment (`scripts/ship-server-image.ts` included), no edit of its configuration, theme or data, no container restart, no reading of its data or logs.
+- Any production need (deploy a `server-vX.Y.Z` tag, a configuration change, logs, diagnostics, a measure) is a request to VestalIA through Orca; it acts and reports back.
 - To ship: cut a `server-vX.Y.Z` tag on `main` (the `Server image` workflow publishes the exact image) with a GitHub Release whose "Operator notes" list configuration changes, migrations, rollback safety, proxy or network changes and new endpoints, then ask VestalIA through Orca to deploy it.
+- This repository is public and holds nothing of that server: no address, IP, provider, location, host name, path, SSH alias, account, e-mail, private repository or deployed version. Its facts live with VestalIA. `deploy/` and the README's deployment guide stay generic, for any self-hoster.
 
 ## Collaboration
 
