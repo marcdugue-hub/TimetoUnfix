@@ -4069,3 +4069,82 @@ test.describe('Changing the text sizes of the document is one undo step', () => 
 		expect(await readShapes(page)).toEqual([])
 	})
 })
+
+test.describe('Flowchart symbol gestures use the edit history', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+		await seed(page, { shapes: [], settings: { ...WORLD.settings, guides: false, snap: false } })
+		await expect(page.getByTestId('palette-shapeStart')).toBeVisible()
+	})
+
+	async function replay(page: Page, states: Shape[][]) {
+		for (const state of states.slice(0, -1).reverse()) {
+			await undo(page)
+			expect(await readShapes(page)).toEqual(state)
+		}
+		for (const state of states.slice(1)) {
+			await redo(page)
+			expect(await readShapes(page)).toEqual(state)
+		}
+	}
+
+	test('Undo and redo each flowchart placement and geometry gesture', async ({ page }) => {
+		const states: Shape[][] = [await readShapes(page)]
+		const start = await make(page, 'shapeStart', { x: 400, y: 300 })
+		states.push(await readShapes(page))
+		await armTool(page, 'shapeSubprocess')
+		await drag(page, { x: 620, y: 250 }, { x: 780, y: 360 })
+		const [sub] = await selectedIds(page)
+		if (!sub) throw new Error('Subprocess was not selected')
+		states.push(await readShapes(page))
+		for (const [id, delta] of [
+			[start, { x: 40, y: 38 }],
+			[sub, { x: -30, y: 30 }],
+		] as const) {
+			const before = await readShape(page, id)
+			await dragShapeBy(page, id, delta)
+			expect(await readShape(page, id)).toMatchObject({
+				x: before.x + delta.x,
+				y: before.y + delta.y,
+			})
+			states.push(await readShapes(page))
+		}
+		for (const id of [start, sub]) {
+			const shape = await readShape(page, id)
+			const y = shape.y + shape.h / 2
+			await click(page, { x: shape.x + shape.w / 2, y })
+			await drag(page, { x: shape.x + shape.w, y }, { x: shape.x + shape.w + 40, y })
+			expect((await readShape(page, id)).w).toBeGreaterThan(shape.w)
+			states.push(await readShapes(page))
+		}
+		await replay(page, states)
+	})
+
+	test('Undo and redo each flowchart label style and deletion gesture', async ({ page }) => {
+		const start = await make(page, 'shapeStart', { x: 400, y: 300 })
+		const sub = await make(page, 'shapeSubprocess', { x: 650, y: 300 })
+		const states = [await readShapes(page)]
+		for (const [id, x, label] of [
+			[start, 400, 'Begin'],
+			[sub, 650, 'Work'],
+		] as const) {
+			await click(page, { x, y: 300 })
+			await page.keyboard.press('Enter')
+			await expect.poll(() => editingId(page)).toBe(id)
+			await page.keyboard.type(label)
+			await page.keyboard.press('Escape')
+			expect((await readShape(page, id)).text).toBe(label)
+			states.push(await readShapes(page))
+		}
+		await selectAllShortcut(page)
+		await page.getByTestId('shape-fill').click()
+		await page.getByTestId('color-d6edfe').click()
+		const filled = await readShapes(page)
+		expect(filled.map((shape) => shape.fill)).toEqual(['#d6edfe', '#d6edfe'])
+		states.push(filled)
+		await page.keyboard.press('Delete')
+		expect(await readShapes(page)).toEqual([])
+		states.push([])
+		await replay(page, states)
+	})
+})
