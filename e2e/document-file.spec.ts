@@ -25,6 +25,7 @@ import {
 	currentPage,
 	drag,
 	drag as dragOf,
+	dragShapeBy,
 	duplicateShortcut,
 	type ExportChoices,
 	editingId,
@@ -43,6 +44,7 @@ import {
 	keyCanceled,
 	labelGaps,
 	lettersOf,
+	make,
 	makeBadge,
 	makeStar,
 	makeTeam,
@@ -3257,6 +3259,71 @@ test.describe('Files that are refused (pages)', () => {
 
 test.describe('The style of a free shape travels in the file', () => {
 	const STYLE_KEYS = ['stroke', 'strokeWidth', 'dash', 'radius', 'fill', 'noFill']
+
+	test('Flowchart kinds and styles survive a save and reopen', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [] })
+		const ids: string[] = []
+		for (const [kind, label, x, y, width, height] of [
+			['shapeStart', 'Begin', 340, 250, 64, 64],
+			['shapeStart', 'Again', 340, 460, 64, 64],
+			['shapeSubprocess', 'Work', 650, 310, 160, 100],
+		] as const) {
+			await expect(page.getByTestId(`palette-${kind}`)).toBeVisible()
+			const id = await make(page, kind, { x, y })
+			ids.push(id)
+			await dragShapeBy(page, id, { x: 30, y: 20 })
+			const edge = { x: x + 30 + width / 2, y: y + 20 }
+			await drag(page, edge, { x: edge.x + 40, y: edge.y })
+			await page.keyboard.press('Enter')
+			await expect.poll(() => editingId(page)).toBe(id)
+			await page.keyboard.type(label)
+			await page.keyboard.press('Escape')
+			expect((await readShapes(page)).find((shape) => shape.id === id)).toMatchObject({
+				kind,
+				w: width + 40,
+				h: kind === 'shapeStart' ? height + 40 : height,
+				x: x + 30 - width / 2,
+				text: label,
+			})
+		}
+		const [start, styledStart, subprocess] = ids as [string, string, string]
+		await page.getByTestId('shape-stroke').click()
+		await page.getByTestId('color-bf3a39').click()
+		await page.getByTestId('shape-radius').fill('20')
+		await click(page, { x: 390, y: 480 })
+		await page.getByTestId('shape-fill').click()
+		await page.getByTestId('color-d6edfe').click()
+		await page.getByTestId('shape-no-fill').click()
+
+		const before = await readShapes(page)
+		for (const key of STYLE_KEYS) {
+			expect(before.find((shape) => shape.id === start)).not.toHaveProperty(key)
+		}
+		expect(before.find((shape) => shape.id === styledStart)).toMatchObject({
+			fill: '#d6edfe',
+			noFill: true,
+		})
+		expect(before.find((shape) => shape.id === subprocess)).toMatchObject({
+			stroke: '#bf3a39',
+			radius: 20,
+		})
+		const file = await saveFile(page)
+		const saved = readTtufx(file.bytes)
+		expect(saved.manifest.formatVersion).toBe(2)
+		expect(saved.document.shapes).toEqual(before)
+		const opened = await openFile(page, file.bytes, file.name)
+		expect(await readShapes(opened)).toEqual(before)
+		await expect(part(opened, start, 'flowchart-disc')).toHaveAttribute('fill', '#000000')
+		await expect(part(opened, start, 'body')).toHaveAttribute('fill', 'none')
+		await expect(part(opened, styledStart, 'flowchart-disc')).toHaveAttribute('fill', 'none')
+		await expect(part(opened, subprocess, 'subprocess-inset')).toHaveCount(2)
+		await expect(part(opened, subprocess, 'body')).toHaveAttribute('rx', '20')
+		await click(opened, { x: 442, y: 480 })
+		await expect.poll(() => selectedIds(opened)).toEqual([styledStart])
+		await opened.getByTestId('shape-no-fill').click()
+		await expect(part(opened, styledStart, 'flowchart-disc')).toHaveAttribute('fill', '#d6edfe')
+	})
 
 	test('A free shape with no style writes no style field', async ({ page }) => {
 		await fresh(page)
