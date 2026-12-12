@@ -9,6 +9,11 @@ Project context for all coding agents. Keep it short: domain knowledge lives in 
 - Document file: `.ttufx`, a ZIP archive (manifest, `document.json`, README, assets), written and read by the Rust codec; the page only moves bytes through a `HostAdapter` (decision 0012).
 - v1 scope: Base level only. Product intent: `docs/prd.md`. Open product questions: `docs/open-questions.md`.
 
+## Production server
+
+- The reference production instance of the online server is operated by **VestalIA**, a private ops agent (decision 0142). Never perform an operation on that server: no SSH, no deployment (`scripts/ship-server-image.ts` included), no edit of its configuration, theme or data.
+- To ship: cut a `server-vX.Y.Z` tag on `main` (the `Server image` workflow publishes the exact image) with a GitHub Release whose "Operator notes" list configuration changes, migrations, rollback safety, proxy or network changes and new endpoints, then ask VestalIA through Orca to deploy it.
+
 ## Collaboration
 
 - Challenge technical requests. When a request looks suboptimal, say so and propose a better-suited alternative, with its trade-offs, before implementing.

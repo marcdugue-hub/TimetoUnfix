@@ -170,6 +170,8 @@ A board opens at `https://<server>/?board=<name>` (decision 0108). When the conn
 
 The repository holds what a deployment needs, with placeholders only (decision 0127): `deploy/compose.yml` (the hardened container: external network `edge`, no published port, no capability, read-only root file system, 2 vCPU and 2 GB of RAM, the named volume `ttufx-data`), `deploy/Caddyfile` (the proxy: TLS, WebSockets, `ttufx.` redirected to `timetounfix.`, the server's own security policy as a default) and `deploy/board-server.toml` (the configuration of a deployed server, every guard documented). Copy them to the server and replace the placeholders there, never in the repository: the domain `example.org`, the account `your-account`, the client ids and secrets, the admin's address.
 
+This guide is for any self-hoster. The reference production instance is not deployed from this repository: its operator deploys a published `server-vX.Y.Z` release, following the Operator notes of its GitHub Release (decision 0142).
+
 ### OpenID Connect clients
 
 Owners sign in with Google or Microsoft (decision 0111). Register one client per provider, with the public address of the server (`public_url`, such as `https://timetounfix.example.org`):
