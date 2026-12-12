@@ -26,7 +26,7 @@ Decision numbers: `docs/decisions/` on `main` ends at 0099; 0100 is taken by the
 **Non-Goals:**
 
 - No requirement, no scenario, no code, no test, no file format change. The online behavior (operations, the server crate, presence, the selection lock, roles, sign-in, reconnection, the browser smoke suites) is specified by the later changes of the batch.
-- No deployment document: the deployment is done by hand with the owner after the batch, and the VPS configuration lives in the owner's separate repository.
+- No deployment document: the deployment is done by hand with the owner after the batch, and the server configuration lives outside this repository.
 
 ## Decisions
 
@@ -64,7 +64,7 @@ The table of candidate capabilities at the top of the file gets one row, "Online
 
 **D7. No shell-dependent part.** This change touches no code, so nothing goes through the `HostAdapter`. For the record (written in 0101 as a consequence, not decided here): an online document is opened in a browser by its URL, not through the desktop shell, so its loading and saving do not go through a file path of the `HostAdapter`; how the page talks to the server is designed by the later changes.
 
-**D8. No personal data.** The documents name the public subdomains (`timetounfix.lesensdelia.fr`, `ttufx.lesensdelia.fr`) that the brief names, and nothing else of the server: no IP address, no e-mail address, no client secret, no whitelist entry.
+**D8. No personal data.** The documents name nothing of the production server (its host names were later removed too, decision 0142): no IP address, no e-mail address, no client secret, no whitelist entry.
 
 ## Risks / Trade-offs
 
