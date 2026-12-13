@@ -95,66 +95,95 @@ has validated the briefs.
 The coordinator cannot do anything while its quota is exhausted, and its subagents stop with it. An **Orca
 automation** wakes the coordinator; the coordinator wakes its subagents (section 0, "resume a cut agent"). A subagent
 never schedules its own wake-up. Do not use `CronCreate`, `ScheduleWakeup`, `sleep` loops or launchd scripts: they live
-inside the session. The automation (see the `orca-cli` skill, `references/automations.md`) survives a closed session
-and can start a fresh one.
+inside the session. The automation (see the `orca-cli` skill, `orca skills get orca-cli --reference automations`)
+survives a closed session.
 
-1. Before the run, write the deadline and clear the stop flag:
+**Wake the existing coordinator, never start a second one.** An automation cannot be pointed at a session it did not
+start (`--reuse-session` only reuses the automation's own previous session, and not reliably), so a coordinator started
+by hand would get a fresh agent beside it at the first fire. The automation therefore wakes the coordinator through its
+**precheck**, `scripts/wake.sh`: the coordinator records its terminal handle in `$STATE/coordinator.terminal`, and on
+each fire `wake.sh` mails it the wake prompt with `orca orchestration send --to <handle> --type handoff` (a `status`
+message wakes no one). Orca queues the mail and types "You have 1 orchestration message" into the coordinator's input
+as soon as it is idle. `wake.sh` then fails, so Orca starts no session. Only when the recorded terminal is closed, holds
+no agent any more or is unknown to Orca (restart) does `wake.sh` succeed: the automation then starts a fresh coordinator
+with its own prompt, which records its own handle, and the next fires go to it.
+
+1. Before the run, write the deadline, the wake prompt and your own terminal, and clear the stop flag:
 
    ```
    date -j -f "%Y-%m-%d %H:%M" "<YYYY-MM-DD HH:MM>" +%s > "$STATE/deadline"
+   cp <wake prompt file, step 4> "$STATE/wake-prompt.md"
+   echo "$ORCA_TERMINAL_HANDLE" > "$STATE/coordinator.terminal"
    rm -f "$STATE/STOP"
    ```
 
+   `ORCA_TERMINAL_HANDLE` is set in every Orca terminal (Claude Code, Codex and OpenCode alike). Empty means you do not
+   run in an Orca terminal: tell the owner, the automation cannot reach you.
+
 2. Create the automation on the **main checkout** workspace (find the selector with `orca worktree list --json`; it is
-   `path:<main checkout>`), with session reuse so that each fire goes to the coordinator's own session while it lives:
+   `path:<main checkout>`), **without** `--reuse-session`:
 
    ```
    orca automations create --name "ttufx batch coordinator" \
-     --provider <claude|codex|opencode: the coordinator's type> --workspace "path:$REPO_ROOT" --reuse-session \
+     --provider <claude|codex|opencode: the coordinator's type> --workspace "path:$REPO_ROOT" \
      --trigger "7,27,47 * * * *" --timezone Europe/Paris \
-     --precheck "test \$(date +%s) -lt \$(cat $STATE/deadline 2>/dev/null || echo 0) && test ! -e $STATE/STOP" \
-     --prompt "<wake prompt below>" --json
+     --precheck "$S/wake.sh" \
+     --prompt "<fresh-session prompt, step 4>" --json
    ```
 
-   The precheck skips every fire after the deadline or once `STOP` exists (shown as `skipped_precheck` in
-   `orca automations runs --id <id> --json`). `--extra-agent-args` (model, effort) cannot be combined with
-   `--reuse-session`: the coordinator runs on the host's default arguments for that agent; the subagents' type and
-   model are set by the coordinator (section 0, env file).
+   Precheck outcomes appear in `orca automations runs --id <id> --json`: `skipped_precheck` is the normal case (deadline
+   past, `STOP`, or the coordinator was mailed or still has an unread wake); a `completed` run is a fresh coordinator.
+   Without `--reuse-session`, `--extra-agent-args="--model <id> --effort <level>"` may set the model of a fresh
+   coordinator.
 
-3. **Start the run through the automation**: `orca automations run <id> --json` (a manual run bypasses the precheck).
-   That session is the coordinator. Do not start the coordinator by hand in another terminal during an unattended run:
-   `--reuse-session` only targets the automation's own previous session, so a hand-started coordinator would get a
-   second one beside it at the next fire.
+3. Test it once: `bash "$S/wake.sh"; echo $?` must print `wake mailed to <your handle>` and `1`, and the mail reaches
+   you at the end of your turn (read it with `orca orchestration check --terminal $ORCA_TERMINAL_HANDLE`). Never use
+   `orca automations run <id>`: a manual run bypasses the precheck and starts a second coordinator.
 
-4. Wake prompt (idempotent: it does nothing when work is in progress):
+4. Prompts. Both are idempotent: they do nothing when work is in progress.
 
-   ```
-   Batch watchdog (opencode-batch skill). Source <batch env file>. If a step subagent of this session is running
-   or Orca worker of this batch is running, or a gate/CI wait is running, do nothing and end your turn. Otherwise
-   resume the batch as the skill says in "Waking up": resume every subagent cut by the usage limit, or relaunch the step from the
-   git state if this is a fresh session; never start a step that cannot end before the deadline; stop and write the
-   end-of-run summary when the deadline is past.
-   ```
+   - **Wake prompt** (`$STATE/wake-prompt.md`, mailed to the live coordinator):
+
+     ```
+     Batch watchdog (opencode-batch skill). Source <batch env file>. If a step subagent of this session is running
+     or Orca worker of this batch is running, or a gate/CI wait is running, do nothing and end your turn. Otherwise
+     resume the batch as the skill says in "Waking up": resume every subagent cut by the usage limit; never start a
+     step that cannot end before the deadline; stop and write the end-of-run summary when the deadline is past.
+     ```
+
+   - **Fresh-session prompt** (`--prompt` of the automation, started by Orca when the recorded coordinator is gone):
+
+     ```
+     Batch coordinator, fresh session (opencode-batch skill). First record your terminal so that the next wakes
+     reach you: echo "$ORCA_TERMINAL_HANDLE" > <absolute $STATE>/coordinator.terminal. Then source <batch env file>
+     and resume the batch as the skill says in "Waking up" for a fresh session: relaunch the step from the git state;
+     never start a step that cannot end before the deadline; stop and write the end-of-run summary when the deadline
+     is past.
+     ```
 
 5. End of the run (deadline, batch finished or stopped): `touch "$STATE/STOP"`, then
-   `orca automations remove <id> --json`. Write the automation id in the report when you create it, so that any
-   session can remove it.
+   `orca automations remove <id> --json` and `rm -f "$STATE/coordinator.terminal"`. Write the automation id in the
+   report when you create it, so that any session can remove it.
 
-Covered: a quota reset (the first fire after the reset goes through), a closed coordinator session (the next fire
-starts a fresh session, which resumes from GitHub and git), a machine that slept. Not covered: an expired login (fires
-fail until the owner runs `/login`) and the weekly limit (fires fail until it resets; reaching 100 % is accepted).
+Covered: a quota reset (the mail waits in the queue, or the next fire mails again), a busy coordinator (one queued wake,
+never one per fire), a closed coordinator session or an Orca restart (the next fire starts a fresh coordinator, which
+resumes from GitHub and git), a machine that slept. Not covered: an expired login (fires fail until the owner runs
+`/login`) and the weekly limit (fires fail until it resets; reaching 100 % is accepted).
 
-Unverified: what a fire does when the coordinator is mid-turn (queued or refused), and whether a reused session keeps
-its running subagents. Record the answer here once known.
+Unverified: whether a coordinator stuck on its provider's usage-limit screen (Codex shows a menu) takes the queued mail
+once the limit resets. Record the answer here once known.
 
 ### Waking up (what the coordinator does on each wake)
 
+0. A wake arrives as "You have 1 orchestration message": always read it first with `orca orchestration check
+   --terminal $ORCA_TERMINAL_HANDLE`. An unread wake blocks every later one (`wake.sh` mails one at a time).
 1. `date`; deadline passed, `STOP` present or an item labelled `blocked` waiting for the owner: end-of-run summary,
    remove the automation, stop.
 2. Same session (your agents are listed) or Orca workers (they survive your session: `worker-list`): for each step
    agent cut by the limit or an API error, resume it (section 0): "The usage limit has reset. Continue your step where
    you stopped; do not redo committed work." It keeps its context, and the interruption does **not** count as one of the two attempts.
-3. Fresh session (no agent known): the previous agents are gone with their session. `ps -ef | grep -E
+3. Fresh session (no agent known): check that `$STATE/coordinator.terminal` holds your `$ORCA_TERMINAL_HANDLE`
+   (write it if not). The previous agents are gone with their session. `ps -ef | grep -E
    "playwright|vite|cargo|gate.sh"` for orphan processes in the worktree, then `scripts/status.sh` and the
    worktree's `git status` / `git log`, and relaunch the step the table of section 5 gives. An apply relaunched on a
    branch with ticked tasks continues from there; uncommitted work left by a cut agent is either committed by the
@@ -170,7 +199,7 @@ its running subagents. Record the answer here once known.
   `scripts/env.sh` holds the defaults the env file overrides.
 - **`$STATE`** = `<main checkout>/.cache/batch` (git-ignored; `scripts/env.sh` finds the main checkout from any
   worktree): the env files, `briefs/<n>.md`, `runs/<change>-<step>.prompt.md` and `.log`, gate results, `deadline`,
-  `STOP`. Never in the agent's scratchpad (wiped between sessions).
+  `STOP`, and for the wake relay `wake-prompt.md` and `coordinator.terminal` (section 2). Never in the agent's scratchpad (wiped between sessions).
 - **Worktree**: one dedicated Orca worktree, `~/orca/workspaces/TimetoUnfix/ui-batch-2`, outside iCloud Drive,
   reused, strictly sequential. If missing: `orca worktree create --repo id:<repoId> --name ui-batch-2 --no-parent
   --base-branch origin/main --setup skip --json`, then `npm ci && npx playwright install chromium && npm run
@@ -195,6 +224,7 @@ Scripts in `scripts/` (run from anywhere, they read the env).
 | `gate.sh [--desktop] [--pkg] "<specs>"` | when GitHub Actions are off, and for the local desktop suite of a touchy change | typecheck, lint, unit, rust lint, core, given e2e specs, fluidity; `--desktop`, `--pkg` add the Electron and packaging suites. Run in the background with `timeout: 7200000`. |
 | `finish.sh <pr> <n> <name> <next\|none> "<note>"` | merge | squash-merges, updates `main`, puts the worktree on `change/<next>`, ticks the issue, logs the report (`log-report.sh`), ticks the epic. Run with `REPO_ROOT=$W`. |
 | `tick.sh`, `log-report.sh` | through `finish.sh`, and by hand after propose/apply | tick a Progress line; append the agent's report and the verdict to `$REPORT`. |
+| `wake.sh` | precheck of the batch automation (section 2), and once by hand to test it | mails the wake prompt to the coordinator recorded in `coordinator.terminal` and exits 1 (no new session); exits 0 (fresh coordinator) only when that terminal is gone; exits 1 after the deadline or with `STOP`. |
 | `shims/git`, `shims/gh` | in the agents' `PATH` (set by the step prompt) | refuse `git push/remote/clean`, switching to `main`, `reset --hard`, all of `gh`. |
 
 Agent tools: those of section 0 (own subagent tool or `orca orchestration`), `orca automations` (section 2). `npm run
