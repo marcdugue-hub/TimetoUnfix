@@ -75,6 +75,11 @@ describe('The themed online screens are declared', () => {
 			'share-dialog',
 			'account-menu',
 			'privacy',
+			// The navigation screens (change `mouse-wheel-zoom`, spec `review-screenshots`).
+			'navigation-trackpad',
+			'navigation-mouse',
+			'navigation-mouse-fr',
+			'navigation-hand',
 		]
 		expect(expectedShots(selectScreens(SCREENS, [])).sort()).toEqual(
 			names.flatMap((n) => [`${n}.png`, `${n}--themed.png`]).sort(),
