@@ -316,3 +316,14 @@ test.describe('The mouse and pen gestures stay the same on every device', () => 
 		await page.context().close()
 	})
 })
+
+test.describe('The number shows the current zoom', () => {
+	test('The number follows a Mouse mode wheel zoom', async ({ page }) => {
+		await openInMouseMode(page)
+		await expect(page.getByTestId('zoom-level')).toHaveText('100 %')
+		await wheel(page, IN_A, { y: -100 })
+		const zoom = (await readCamera(page)).zoom
+		await expect(page.getByTestId('zoom-level')).toHaveText(`${Math.round(zoom * 100)} %`)
+		await expect(page.getByTestId('zoom-level')).not.toHaveText('100 %')
+	})
+})
