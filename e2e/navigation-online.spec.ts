@@ -1,6 +1,6 @@
 import { resolve } from 'node:path'
 import { type Browser, expect, type Page, test } from '@playwright/test'
-import { make, pressEscape, readCamera, setCamera, toScreen } from './helpers'
+import { make, pressEscape, readCamera, readDocument, setCamera, toScreen } from './helpers'
 import {
 	boardPage,
 	type Fake,
@@ -199,5 +199,38 @@ test.describe('The board is read-only during a presentation', () => {
 		await showsSlide(bob, frames[0] as string, '1 / 2')
 		await ada.context().close()
 		await bob.context().close()
+	})
+})
+
+test.describe('The mouse and pen gestures stay the same on every device', () => {
+	test('A reader zooms with the wheel and pans with the Hand', async ({ browser }) => {
+		const board = uniqueBoard('reader navigates')
+		const ada = await adaOn(browser, board)
+		await make(ada, 'postIt', { x: 300, y: 300 })
+		await pressEscape(ada)
+		const token = await makeLink(ada, board, 'reader')
+		const reader = await visitor(browser, board, 'reader', token, 'Rita')
+		await listed(ada, 2)
+		const adaDocument = await readDocument(ada)
+		await reader.getByTestId('navigation-mouse').click()
+		expect(await shownMode(reader)).toBe('mouse')
+		const at = await toScreen(reader, { x: 300, y: 300 })
+		await reader.mouse.move(at.x, at.y)
+		await reader.mouse.wheel(0, -100)
+		const zoomed = await readCamera(reader)
+		expect(zoomed.zoom).toBeGreaterThan(1)
+		const mark = await toScreen(reader, { x: 300, y: 300 })
+		await reader.keyboard.down('Space')
+		await reader.mouse.down()
+		await reader.mouse.move(at.x + 80, at.y, { steps: 8 })
+		await reader.mouse.up()
+		await reader.keyboard.up('Space')
+		const panned = await toScreen(reader, { x: 300, y: 300 })
+		expect(panned.x).toBeCloseTo(mark.x + 80, 0)
+		expect((await readCamera(reader)).zoom).toBe(zoomed.zoom)
+		await reader.waitForTimeout(200)
+		expect(await readDocument(ada)).toEqual(adaDocument)
+		await ada.context().close()
+		await reader.context().close()
 	})
 })
