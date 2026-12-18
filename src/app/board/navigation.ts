@@ -16,6 +16,13 @@ export interface WheelFacts {
 }
 
 /** The `wheel` input to send for a wheel event in a mode, or `null` when it does nothing. */
-export function wheelInput(_mode: NavigationMode, _e: WheelFacts): Input | null {
-	throw new Error('not implemented')
+export function wheelInput(mode: NavigationMode, e: WheelFacts): Input | null {
+	const lines = e.deltaMode === 1 ? 16 : 1
+	const dx = e.deltaX * lines
+	const dy = e.deltaY * lines
+	const at = { type: 'wheel' as const, x: e.x, y: e.y, t: e.t }
+	if (mode === 'trackpad') return { ...at, dx, dy, mods: e.mods }
+	// Mouse: the vertical delta zooms as Ctrl with the wheel does, the horizontal one is ignored.
+	if (dy === 0) return null
+	return { ...at, dx: 0, dy, mods: { ...e.mods, ctrl: true } }
 }
