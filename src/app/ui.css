@@ -243,6 +243,15 @@ textarea {
 	box-sizing: border-box;
 }
 
+/*
+ * The navigation button that is not the current mode (change mouse-wheel-zoom, design D3): drawn
+ * lighter, never disabled, so that a press on it still switches the mode. The cluster's own colours
+ * are not restyled by a server theme, so it stays legible there.
+ */
+.zoom-cluster .icon-button.navigation-muted {
+	opacity: 0.5;
+}
+
 /* The line between the zoom commands and the laser toggle: a line, not a command. */
 .zoom-separator {
 	width: 1px;

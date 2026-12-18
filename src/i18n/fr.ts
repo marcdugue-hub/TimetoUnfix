@@ -310,6 +310,8 @@ export const fr: Record<Key, string> = {
 	'zoom.navigation': 'Navigation',
 	'zoom.navigation.trackpad': 'Navigation au pavé tactile',
 	'zoom.navigation.mouse': 'Navigation à la souris',
+	'zoom.navigation.toTrackpad': 'Passer à la navigation au pavé tactile',
+	'zoom.navigation.toMouse': 'Passer à la navigation à la souris',
 	'help.dialog': 'Aide',
 	'help.close': 'Fermer',
 	'cards.title': 'Cartes unFIX',

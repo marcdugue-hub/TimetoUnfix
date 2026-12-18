@@ -99,6 +99,8 @@ export function ZoomControls({
 				<IconButton
 					label={t('zoom.navigation.trackpad')}
 					testId="navigation-trackpad"
+					hint={navigation === 'trackpad' ? undefined : t('zoom.navigation.toTrackpad')}
+					className={navigation === 'trackpad' ? '' : 'navigation-muted'}
 					pressed={navigation === 'trackpad'}
 					onClick={() => onNavigation('trackpad')}
 				>
@@ -107,6 +109,8 @@ export function ZoomControls({
 				<IconButton
 					label={t('zoom.navigation.mouse')}
 					testId="navigation-mouse"
+					hint={navigation === 'mouse' ? undefined : t('zoom.navigation.toMouse')}
+					className={navigation === 'mouse' ? '' : 'navigation-muted'}
 					pressed={navigation === 'mouse'}
 					onClick={() => onNavigation('mouse')}
 				>
