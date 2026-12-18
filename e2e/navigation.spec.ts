@@ -757,3 +757,45 @@ test.describe('Space and a drag pan the board with a temporary Hand', () => {
 		expect((await toScreen(page, MARK)).x).toBeCloseTo(mark.x + 50, 0)
 	})
 })
+
+/** Drags from a client point by `dx`, `dy` with the middle button. */
+async function middleDrag(
+	page: Page,
+	from: { x: number; y: number },
+	dx: number,
+	dy: number,
+): Promise<void> {
+	await page.mouse.move(from.x, from.y)
+	await page.mouse.down({ button: 'middle' })
+	await page.mouse.move(from.x + dx, from.y + dy, { steps: 8 })
+	await page.mouse.up({ button: 'middle' })
+}
+
+test.describe('A middle-button drag pans the board', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('A middle click on a shape changes nothing', async ({ page }) => {
+		await seed(page, { ...WORLD, shapes: [...WORLD.shapes, postIt('P', 600, 300)] })
+		await click(page, A_OUTLINE)
+		expect(await selectedIds(page)).toEqual(['A'])
+		const history = await readHistory(page)
+		const document = await readDocument(page)
+		const at = await toScreen(page, { x: 700, y: 400 })
+		await page.mouse.click(at.x, at.y, { button: 'middle' })
+		expect(await selectedIds(page)).toEqual(['A'])
+		expect(await editingId(page)).toBeNull()
+		expect(await readHistory(page)).toEqual(history)
+		expect(await readDocument(page)).toEqual(document)
+	})
+
+	test('A middle press on a control keeps its behavior', async ({ page }) => {
+		await seed(page, WORLD)
+		const camera = await readCamera(page)
+		const box = await page.getByTestId('zoom-in').boundingBox()
+		if (!box) throw new Error('the plus button is not drawn')
+		await middleDrag(page, { x: box.x + box.width / 2, y: box.y + box.height / 2 }, -80, -10)
+		expect(await readCamera(page)).toEqual(camera)
+	})
+})
