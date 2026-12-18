@@ -71,8 +71,8 @@ The Camera group of `src/app/help/shortcuts.ts` gets six rows: `pan` (`wheel`), 
 ### D6. Tests and fixtures
 
 - Vitest first for the pure modules: `navigation.test.ts` (wheel rule per mode, line deltas, horizontal-only, storage fallbacks) and `hand.test.ts` (every transition above).
-- Playwright `e2e/navigation.spec.ts` for the browser scenarios of `board-interaction` and `zoom-controls`, with real `page.mouse.wheel`, `page.keyboard.down('Space')` and `page.mouse.down({ button: 'middle' })`; the cursor is read from the computed style of the board root; "no patch" uses the hook's `patches()`; replay uses `eventLog()` and `replay()` in a page whose storage holds the other mode. Online scenarios (reader, led participant, followed slide, private preference, theme) go in `e2e/live-sync/` beside their peers; the desktop window scenario in `e2e-desktop/`.
-- Existing tests that use wheel panning need no change, since Trackpad is the default and each Playwright context starts with empty storage. The parity fixtures are not re-recorded; they are replayed unchanged.
+- Playwright `e2e/navigation.spec.ts` for the browser scenarios of `board-interaction` and `zoom-controls`, with real `page.mouse.wheel`, `page.keyboard.down('Space')` and `page.mouse.down({ button: 'middle' })`; the cursor is read from the computed style of the board root; "no patch" uses the hook's `patches()`; replay uses `eventLog()` and `replay()` in a page whose storage holds the other mode. Online scenarios (reader, led participant, followed slide, private preference, theme, no patch) go in `e2e/navigation-online.spec.ts` (the e2e config starts the server with `e2e/live-sync/start-server.sh`); the desktop window scenario in `e2e-desktop/navigation.spec.ts`.
+- Existing tests that use wheel panning need no change, since Trackpad is the default and each Playwright context starts with empty storage. One existing test changes with its modified scenario: `The laser toggle sits at the end of the cluster` asserted the exact list of the cluster's buttons; it now asserts the last four and nothing after the toggle (tasks 2.1). The parity fixtures are not re-recorded; they are replayed unchanged.
 - Native middle-click checks on the available desktop platforms are a manual task, recorded in the pull request.
 - Screens: four online screens in `e2e/screens/screens.ts`. A screenshot does not show the system cursor, so the `navigation-hand` capture draws the computed cursor of the board (the open hand) as an overlay image at the pointer position, in the capture only.
 
@@ -87,3 +87,13 @@ The Camera group of `src/app/help/shortcuts.ts` gets six rows: `pan` (`wheel`), 
 ## Migration Plan
 
 None: a profile without a stored value gets Trackpad, which is today's behavior; files, sessions, fixtures and servers are unchanged. When the specs are synced, the Purpose of `zoom-controls` should mention the navigation buttons and the Mouse-mode wheel zoom. The pull request flags the batch interpretations: Space during a gesture is ignored until pressed again (D4), Shift+wheel on horizontal-reporting browsers (D1), the help row of the navigation choice shows "Click" (D5), and the Hand screenshot draws the cursor (D6).
+
+## Review decisions (batch)
+
+Recorded by the review of the proposal, against the TDD protocol of the batch (`.agents/skills/opencode-batch/scripts/tdd-protocol.md`):
+
+- No test of new behavior is committed as a passing "guard". `tasks.md` groups each scenario with a Red task that runs before the implementation it needs (for example the keyboard and "keeps the camera" scenarios of the navigation buttons are written while the buttons do not exist; the Mouse-mode number, open text, tablet and replay-in-Trackpad scenarios are written while the wheel still pans), and each Green task names what it must leave out so that the next Red task fails for the right reason (no storage before 4.4, no wheel routing before 3.4, no focus-loss listeners before 5.8, no `auxclick` cancellation before 6.8).
+- `Red: n/a` is kept only for regression tests of behavior that holds today and that the brief explicitly requires kept (Trackpad panning on both axes, replay of historical wheel inputs, touch pan, Space in texts and controls, Space during a gesture, the presentation consuming input, the mode outside the document and the participants, middle presses ignored by the board and the controls), each written before the Green task it protects.
+- Stubs of the pure modules throw `not implemented` with a `Stub:` line, as the protocol allows; they no longer return a plausible value.
+- Three scenarios were tightened so that they fail before their implementation: "Pressing Mouse switches the mode" no longer checks the wheel (that is "Mouse mode zooms around the pointer" in `board-interaction`), "Navigating keeps the redo stack" also checks the camera, and "Navigating sends no patch" also checks that Bob's camera moved.
+

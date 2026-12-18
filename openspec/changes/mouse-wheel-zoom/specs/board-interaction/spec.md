@@ -257,12 +257,12 @@ The system SHALL treat every pan and zoom made with the wheel, the trackpad, the
 
 #### Scenario: Navigating keeps the redo stack
 - **WHEN** the user drags a Base, presses the undo shortcut, pans with the wheel, with Space and a drag and with the middle button, and presses the redo shortcut
-- **THEN** the Base is at its dragged position again
+- **THEN** the Base is at its dragged position again and the camera is the one the last pan left
 
 #### Scenario: Navigating sends no patch
 - **GIVEN** an online board opened by Ada and Bob
 - **WHEN** Bob zooms with the wheel in Mouse mode, pans with Space and a drag and pans with the middle button
-- **THEN** Bob's page sent no document patch and Ada's camera and document are unchanged
+- **THEN** Bob's camera zoomed and then panned by both drags, Bob's page sent no document patch, and Ada's camera and document are unchanged
 
 #### Scenario: A led participant navigates its own camera
 - **GIVEN** Ada leads an online board of the pages "Today" and "Target", both shared with the guest link, and Bob, a guest whose profile chose Mouse, follows her on "Today"

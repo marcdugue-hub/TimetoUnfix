@@ -119,7 +119,7 @@ The system SHALL open the zoom cluster with two adjacent icon buttons, Trackpad 
 
 #### Scenario: Pressing Mouse switches the mode
 - **WHEN** the user presses the Mouse button
-- **THEN** the Mouse button is marked `aria-pressed="true"`, the Trackpad button `aria-pressed="false"`, and a wheel turn over the board zooms
+- **THEN** the Mouse button is marked `aria-pressed="true"` and the Trackpad button `aria-pressed="false"` (what the wheel then does is "Mouse mode zooms around the pointer" in `board-interaction`)
 
 #### Scenario: Pressing the current mode keeps it
 - **WHEN** the Trackpad button is pressed and the user presses it again
