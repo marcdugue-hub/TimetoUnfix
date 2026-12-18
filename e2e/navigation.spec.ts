@@ -927,10 +927,17 @@ async function spaceDrag(
 	await page.keyboard.up('Space')
 }
 
-/** Middle-drags the background by `dx` and checks that the board point `MARK` followed it. */
+/** A client point at the middle of the visible board area, whatever the camera. */
+async function areaCentre(page: Page): Promise<{ x: number; y: number }> {
+	const area = await page.getByTestId('board-area').boundingBox()
+	if (!area) throw new Error('the board area is not drawn')
+	return { x: area.x + area.width / 2, y: area.y + area.height / 2 }
+}
+
+/** Middle-drags the board by `dx` and checks that the board point `MARK` followed it. */
 async function middlePan(page: Page, dx: number): Promise<void> {
 	const mark = await toScreen(page, MARK)
-	await middleDrag(page, await toScreen(page, EMPTY), dx, 0)
+	await middleDrag(page, await areaCentre(page), dx, 0)
 	expect((await toScreen(page, MARK)).x).toBeCloseTo(mark.x + dx, 0)
 }
 
@@ -945,7 +952,7 @@ test.describe('Navigating is camera state and never an undo step', () => {
 		expect((await readHistory(page)).undo).toBe(1)
 		await chooseMouse(page)
 		await wheel(page, IN_A, { y: -100 })
-		await spaceDrag(page, await toScreen(page, EMPTY), 40, 20)
+		await spaceDrag(page, await areaCentre(page), 40, 20)
 		await middlePan(page, 60)
 		const camera = await readCamera(page)
 		expect((await readHistory(page)).undo).toBe(1)
@@ -959,7 +966,7 @@ test.describe('Navigating is camera state and never an undo step', () => {
 		await undo(page)
 		expect((await readHistory(page)).redo).toBe(1)
 		await wheel(page, IN_A, { x: 20, y: 30 })
-		await spaceDrag(page, await toScreen(page, EMPTY), 40, 20)
+		await spaceDrag(page, await areaCentre(page), 40, 20)
 		await middlePan(page, 60)
 		const camera = await readCamera(page)
 		expect((await readHistory(page)).redo).toBe(1)
