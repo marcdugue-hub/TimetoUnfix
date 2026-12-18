@@ -304,6 +304,19 @@ test.describe('Camera', () => {
 })
 
 test.describe('The mouse and pen gestures stay the same on every device', () => {
+	test('A Mouse mode wheel zooms on a tablet page', async ({ browser }) => {
+		const page = await tabletPage(browser)
+		await chooseMouse(page)
+		await seed(page, WORLD)
+		const at = await toScreen(page, IN_A)
+		await wheel(page, IN_A, { y: -100 })
+		expect((await readCamera(page)).zoom).toBeGreaterThan(1)
+		const after = await toScreen(page, IN_A)
+		expect(after.x).toBeCloseTo(at.x, 0)
+		expect(after.y).toBeCloseTo(at.y, 0)
+		await page.context().close()
+	})
+
 	test('A finger pan is the same in both navigation modes', async ({ browser }) => {
 		const page = await tabletPage(browser)
 		await mouse(page).click()
