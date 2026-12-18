@@ -156,6 +156,34 @@ test.describe('The cluster opens with the navigation choice', () => {
 	})
 })
 
+/** A point of the Base A of `WORLD`, away from its handles and its members. */
+const IN_A = { x: 130, y: 130 }
+
+/** Presses the Mouse button and checks that Mouse is the mode. */
+async function chooseMouse(page: Page): Promise<void> {
+	await mouse(page).click()
+	expect(await shownMode(page)).toBe('mouse')
+}
+
+/** The board page holding `WORLD`, with Mouse as the mode. */
+async function openInMouseMode(page: Page): Promise<void> {
+	await openEditor(page)
+	await seed(page, WORLD)
+	await chooseMouse(page)
+}
+
+/** The zoom that Ctrl and a wheel turn of `dy` give in Trackpad mode, in a fresh page. */
+async function trackpadCtrlZoom(page: Page, dy: number): Promise<number> {
+	const fresh = await page.context().browser()?.newPage()
+	if (!fresh) throw new Error('no browser')
+	await openEditor(fresh)
+	await seed(fresh, WORLD)
+	await wheel(fresh, IN_A, { y: dy }, { ctrl: true })
+	const zoom = (await readCamera(fresh)).zoom
+	await fresh.close()
+	return zoom
+}
+
 test.describe('Camera', () => {
 	test('Trackpad mode pans on both axes', async ({ page }) => {
 		await openEditor(page)
@@ -185,6 +213,85 @@ test.describe('Camera', () => {
 		await openEditor(replaying)
 		await mouse(replaying).click()
 		expect(await shownMode(replaying)).toBe('mouse')
+		await seed(replaying, WORLD)
+		await replaying.evaluate((l) => window.__e2e?.replay(l), log)
+		expect(await readCamera(replaying)).toEqual(recorded)
+		await replaying.close()
+	})
+
+	test('Mouse mode zooms around the pointer', async ({ page }) => {
+		await openInMouseMode(page)
+		const at = await toScreen(page, IN_A)
+		await wheel(page, IN_A, { y: -100 })
+		const zoom = (await readCamera(page)).zoom
+		expect(zoom).toBeGreaterThan(1)
+		const after = await toScreen(page, IN_A)
+		expect(after.x).toBeCloseTo(at.x, 0)
+		expect(after.y).toBeCloseTo(at.y, 0)
+		expect(zoom).toBeCloseTo(await trackpadCtrlZoom(page, -100), 10)
+	})
+
+	test('Mouse mode zooms out on a wheel turn down', async ({ page }) => {
+		await openInMouseMode(page)
+		const at = await toScreen(page, IN_A)
+		await wheel(page, IN_A, { y: 100 })
+		expect((await readCamera(page)).zoom).toBeLessThan(1)
+		const after = await toScreen(page, IN_A)
+		expect(after.x).toBeCloseTo(at.x, 0)
+		expect(after.y).toBeCloseTo(at.y, 0)
+	})
+
+	test('Mouse mode zooms with a modifier held', async ({ page }) => {
+		await openInMouseMode(page)
+		const document = await readDocument(page)
+		const at = await toScreen(page, IN_A)
+		const zooms = [(await readCamera(page)).zoom]
+		for (const key of ['Shift', 'Control', 'Alt']) {
+			await page.mouse.move(at.x, at.y)
+			await page.keyboard.down(key)
+			await page.mouse.wheel(0, -100)
+			await page.keyboard.up(key)
+			zooms.push((await readCamera(page)).zoom)
+			const after = await toScreen(page, IN_A)
+			expect(after.x).toBeCloseTo(at.x, 0)
+			expect(after.y).toBeCloseTo(at.y, 0)
+		}
+		const factors = zooms.slice(1).map((z, i) => z / (zooms[i] ?? 1))
+		expect(factors[0]).toBeGreaterThan(1)
+		for (const f of factors) expect(f).toBeCloseTo(factors[0] ?? 0, 10)
+		expect(await selectedIds(page)).toEqual([])
+		expect(await readDocument(page)).toEqual(document)
+	})
+
+	test('Mouse mode ignores a horizontal scroll', async ({ page }) => {
+		await openInMouseMode(page)
+		const camera = await readCamera(page)
+		await wheel(page, IN_A, { x: 100 })
+		expect(await readCamera(page)).toEqual(camera)
+	})
+
+	test('Mouse mode zoom is bounded', async ({ page }) => {
+		await openInMouseMode(page)
+		for (let i = 0; i < 20; i++) await wheel(page, IN_A, { y: 100 })
+		expect((await readCamera(page)).zoom).toBeCloseTo(0.05, 10)
+		for (let i = 0; i < 20; i++) await wheel(page, IN_A, { y: -100 })
+		expect((await readCamera(page)).zoom).toBeCloseTo(8, 10)
+	})
+
+	test('A Mouse mode zoom replays in Trackpad mode', async ({ browser }) => {
+		const recording = await browser.newPage()
+		await openEditor(recording)
+		await seed(recording, WORLD)
+		await chooseMouse(recording)
+		await wheel(recording, IN_A, { y: -100 })
+		const recorded = await readCamera(recording)
+		expect(recorded.zoom).toBeGreaterThan(1)
+		const log = await eventLog(recording)
+		await recording.close()
+
+		const replaying = await browser.newPage()
+		await openEditor(replaying)
+		expect(await shownMode(replaying)).toBe('trackpad')
 		await seed(replaying, WORLD)
 		await replaying.evaluate((l) => window.__e2e?.replay(l), log)
 		expect(await readCamera(replaying)).toEqual(recorded)
