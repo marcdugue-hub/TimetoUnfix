@@ -11,7 +11,18 @@ import {
 	welcomeRoles,
 } from './helpers/auth'
 import { joinAs, linkAddress, makeLink, OWNER, openLink, ownerOn } from './helpers/links'
+import {
+	createPage,
+	openPageList,
+	pageAt,
+	pageControl,
+	pageNames,
+	pageRow,
+	renamePage,
+	switchPage,
+} from './helpers/pages'
 import { leave, openPair, uniqueBoard } from './helpers/participants'
+import { patches } from './helpers/patches'
 import {
 	presentationNumber,
 	presentationRegion,
@@ -232,5 +243,85 @@ test.describe('The mouse and pen gestures stay the same on every device', () => 
 		expect(await readDocument(ada)).toEqual(adaDocument)
 		await ada.context().close()
 		await reader.context().close()
+	})
+})
+
+/** Holds Space over a client point and drags by `dx` with the primary button. */
+async function spaceDrag(page: Page, from: { x: number; y: number }, dx: number): Promise<void> {
+	await page.mouse.move(from.x, from.y)
+	await page.keyboard.down('Space')
+	await page.mouse.down()
+	await page.mouse.move(from.x + dx, from.y, { steps: 8 })
+	await page.mouse.up()
+	await page.keyboard.up('Space')
+}
+
+/** Ada on a new board of the pages `names`, shown on the first, and Bob, a guest of every page. */
+async function workshop(browser: Browser, title: string, names: string[]) {
+	const board = uniqueBoard(title)
+	const ada = await adaOn(browser, board)
+	await renamePage(ada, await pageAt(ada, 0), names[0] as string)
+	for (const name of names.slice(1)) await createPage(ada, name)
+	await expect.poll(() => pageNames(ada)).toEqual(names)
+	const ids = await Promise.all(names.map((_, i) => pageAt(ada, i)))
+	await switchPage(ada, ids[0] as string)
+	const token = await makeLink(ada, board, 'guest', ids)
+	const bob = await visitor(browser, board, 'guest', token, 'Bob')
+	await listed(ada, 2)
+	await listed(bob, 2)
+	return { ada, bob }
+}
+
+test.describe('Navigating is camera state and never an undo step', () => {
+	test('Navigating sends no patch', async ({ browser }) => {
+		const [ada, bob] = await openPair(browser, uniqueBoard('navigation no patch'))
+		const adaCamera = await readCamera(ada)
+		const adaDocument = await readDocument(ada)
+		const sent = (await patches(bob)).length
+		await bob.getByTestId('navigation-mouse').click()
+		const start = await readCamera(bob)
+		const at = await toScreen(bob, { x: 300, y: 300 })
+		await bob.mouse.move(at.x, at.y)
+		await bob.mouse.wheel(0, -100)
+		const zoomed = await readCamera(bob)
+		expect(zoomed.zoom).toBeGreaterThan(start.zoom)
+		let mark = await toScreen(bob, { x: 300, y: 300 })
+		await spaceDrag(bob, at, 60)
+		expect((await toScreen(bob, { x: 300, y: 300 })).x).toBeCloseTo(mark.x + 60, 0)
+		mark = await toScreen(bob, { x: 300, y: 300 })
+		await middleDrag(bob, at, 50, 0)
+		expect((await toScreen(bob, { x: 300, y: 300 })).x).toBeCloseTo(mark.x + 50, 0)
+		expect((await patches(bob)).length).toBe(sent)
+		await bob.waitForTimeout(300)
+		expect(await readCamera(ada)).toEqual(adaCamera)
+		expect(await readDocument(ada)).toEqual(adaDocument)
+		await leave([ada, bob])
+	})
+
+	test('A led participant navigates its own camera', async ({ browser }) => {
+		const { ada, bob } = await workshop(browser, 'led navigation', ['Today', 'Target'])
+		await ada.getByRole('button', { name: 'Lead the workshop' }).click()
+		await expect(bob.getByRole('status').filter({ hasText: /^Following / })).toHaveText(
+			'Following Ada',
+		)
+		await expect(pageControl(bob)).toContainText('Today')
+		await bob.getByTestId('navigation-mouse').click()
+		expect(await shownMode(bob)).toBe('mouse')
+		const adaCamera = await readCamera(ada)
+		const start = await readCamera(bob)
+		const at = await toScreen(bob, { x: 300, y: 300 })
+		await bob.mouse.move(at.x, at.y)
+		await bob.mouse.wheel(0, -100)
+		expect((await readCamera(bob)).zoom).toBeGreaterThan(start.zoom)
+		const mark = await toScreen(bob, { x: 300, y: 300 })
+		await middleDrag(bob, at, 80, 0)
+		expect((await toScreen(bob, { x: 300, y: 300 })).x).toBeCloseTo(mark.x + 80, 0)
+		expect(await readCamera(ada)).toEqual(adaCamera)
+		await openPageList(ada)
+		await pageRow(ada, 'Target').click()
+		await expect(pageControl(ada)).toContainText('Target')
+		await expect(pageControl(bob)).toContainText('Target', { timeout: 1_000 })
+		await ada.context().close()
+		await bob.context().close()
 	})
 })
