@@ -84,8 +84,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 9. Review screens (`review-screenshots`)
 
-- [ ] 9.1 Red: declare `navigation-trackpad`, `navigation-mouse`, `navigation-mouse-fr` and `navigation-hand` in `e2e/screens/screens.ts` with no capture step yet. Run `npm run build && npm run screenshots -- navigation-trackpad navigation-mouse navigation-mouse-fr navigation-hand`, expected failure: the command names the missing pictures and exits non-zero.
-- [ ] 9.2 Green: the capture steps in `e2e/screens/online.screen.ts` (the Hand capture draws the open-hand cursor as an overlay at the pointer, design D6) until the command exits 0 with the eight pictures. Look at the pictures (both modes, the tooltips in English and French, the Hand) and link them in the pull request, not in the repository.
+- [x] 9.1 Red: declare `navigation-trackpad`, `navigation-mouse`, `navigation-mouse-fr` and `navigation-hand` in `e2e/screens/screens.ts` with no capture step yet. Run `npm run build && npm run screenshots -- navigation-trackpad navigation-mouse navigation-mouse-fr navigation-hand`, expected failure: the command names the missing pictures and exits non-zero.
+- [x] 9.2 Green: the capture steps in `e2e/screens/online.screen.ts` (the Hand capture draws the open-hand cursor as an overlay at the pointer, design D6) until the command exits 0 with the eight pictures. Look at the pictures (both modes, the tooltips in English and French, the Hand) and link them in the pull request, not in the repository.
 
 ## 10. Integration gates
 

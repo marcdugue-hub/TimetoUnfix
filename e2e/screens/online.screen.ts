@@ -12,6 +12,7 @@ import {
 import { onDocuments } from '../helpers/documents'
 import { ADA, openShare, signedInOn } from '../helpers/owners'
 import { uniqueBoard } from '../helpers/participants'
+import { chooseLanguage } from '../helpers/properties'
 import { capture, type Look } from './capture'
 
 /**
@@ -45,6 +46,19 @@ test.afterAll(async () => {
 /** The server of `look`. */
 function serverOf(look: Look): SignedInServer {
 	return look === 'themed' ? themed : plain
+}
+
+/**
+ * The open hand that the board shows while Space is held (Lucide `hand`, ISC, lucide-static
+ * 1.55.0): a screenshot never shows the system cursor, so the capture draws it at the pointer.
+ */
+const OPEN_HAND =
+	'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="#fff" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2" /><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2" /><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8" /><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" /></svg>'
+
+/** Rests the pointer on the button `testId` until its tooltip shows `text`. */
+async function restOn(page: Page, testId: string, text: string): Promise<void> {
+	await page.getByTestId(testId).hover()
+	await expect(page.getByRole('tooltip')).toHaveText(text)
 }
 
 /** A new page in a context of its own (the viewport and locale of the screens config). */
@@ -106,6 +120,61 @@ for (const look of ['default', 'themed'] as const) {
 		await page.goto(`${serverOf(look).origin}/privacy`)
 		await expect(page.getByRole('heading', { level: 1, name: 'Privacy' })).toBeVisible()
 		await capture(page, 'privacy', look)
+		await page.context().close()
+	})
+
+	test(`navigation-trackpad [${look}]`, async ({ browser }) => {
+		const { page } = await signedInOn(browser, serverOf(look), uniqueBoard('screen trackpad'), ADA)
+		await expect(page.getByTestId('navigation-trackpad')).toHaveAttribute('aria-pressed', 'true')
+		await restOn(page, 'navigation-mouse', 'Switch to mouse navigation')
+		await capture(page, 'navigation-trackpad', look)
+		await page.context().close()
+	})
+
+	test(`navigation-mouse [${look}]`, async ({ browser }) => {
+		const { page } = await signedInOn(browser, serverOf(look), uniqueBoard('screen mouse'), ADA)
+		await page.getByTestId('navigation-mouse').click()
+		await expect(page.getByTestId('navigation-mouse')).toHaveAttribute('aria-pressed', 'true')
+		await restOn(page, 'navigation-trackpad', 'Switch to trackpad navigation')
+		await capture(page, 'navigation-mouse', look)
+		await page.context().close()
+	})
+
+	test(`navigation-mouse-fr [${look}]`, async ({ browser }) => {
+		const { page } = await signedInOn(browser, serverOf(look), uniqueBoard('screen mouse fr'), ADA)
+		await chooseLanguage(page, 'fr')
+		await page.getByTestId('navigation-mouse').click()
+		await expect(page.getByTestId('navigation-mouse')).toHaveAttribute('aria-pressed', 'true')
+		await restOn(page, 'navigation-trackpad', 'Passer à la navigation au pavé tactile')
+		await capture(page, 'navigation-mouse-fr', look)
+		await page.context().close()
+	})
+
+	test(`navigation-hand [${look}]`, async ({ browser }) => {
+		const { page } = await signedInOn(browser, serverOf(look), uniqueBoard('screen hand'), ADA)
+		const area = await page.getByTestId('board-area').boundingBox()
+		if (!area) throw new Error('the board area is not drawn')
+		const at = { x: area.x + area.width / 2, y: area.y + area.height / 2 }
+		await page.mouse.move(at.x, at.y)
+		await page.keyboard.down('Space')
+		const cursor = await page.evaluate(({ x, y }) => {
+			const element = document.elementFromPoint(x, y)
+			return element ? getComputedStyle(element).cursor : ''
+		}, at)
+		expect(cursor).toBe('grab')
+		// The capture draws the cursor of the board: a screenshot never shows the system cursor.
+		await page.evaluate(
+			({ x, y, svg }) => {
+				const hand = document.createElement('div')
+				hand.setAttribute('data-screen-cursor', '')
+				hand.style.cssText = `position:fixed;left:${x - 8}px;top:${y - 4}px;width:24px;height:24px;pointer-events:none;z-index:2147483647`
+				hand.innerHTML = svg
+				document.body.append(hand)
+			},
+			{ ...at, svg: OPEN_HAND },
+		)
+		await capture(page, 'navigation-hand', look)
+		await page.keyboard.up('Space')
 		await page.context().close()
 	})
 }
