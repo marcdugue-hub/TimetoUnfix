@@ -362,3 +362,19 @@ test.describe('Zooming is camera state and never an undo step', () => {
 		expect((await readHistory(page)).undo).toBe(1)
 	})
 })
+
+test.describe('The navigation choice is remembered on the device', () => {
+	test('Navigation is remembered on the device', async ({ page, context }) => {
+		await openEditor(page)
+		await chooseMouse(page)
+		await page.reload()
+		await page.waitForFunction(() => window.__e2e?.ready === true)
+		await expect(mouse(page)).toHaveAttribute('aria-pressed', 'true')
+		expect(await shownMode(page)).toBe('mouse')
+		const other = await context.newPage()
+		await openEditor(other)
+		await expect(mouse(other)).toHaveAttribute('aria-pressed', 'true')
+		expect(await shownMode(other)).toBe('mouse')
+		await other.close()
+	})
+})
