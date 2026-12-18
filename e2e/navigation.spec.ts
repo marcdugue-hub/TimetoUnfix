@@ -820,6 +820,29 @@ test.describe('A middle-button drag pans the board', () => {
 		expect(await readCamera(page)).toEqual(camera)
 	})
 
+	test('The browser does not act on a middle press over the board', async ({ page }) => {
+		await seed(page, WORLD)
+		await page.evaluate(() => {
+			const w = window as unknown as { __middle?: [string, boolean][] }
+			w.__middle = []
+			for (const name of ['mousedown', 'auxclick'])
+				window.addEventListener(
+					name,
+					(e) => {
+						if ((e as MouseEvent).button !== 1) return
+						setTimeout(() => w.__middle?.push([e.type, e.defaultPrevented]))
+					},
+					{ capture: true, passive: true },
+				)
+		})
+		const at = await toScreen(page, EMPTY)
+		await page.mouse.click(at.x, at.y, { button: 'middle' })
+		const seen = () =>
+			page.evaluate(() => (window as unknown as { __middle?: [string, boolean][] }).__middle ?? [])
+		await expect.poll(async () => (await seen()).some(([type]) => type === 'auxclick')).toBe(true)
+		for (const [, prevented] of await seen()) expect(prevented).toBe(true)
+	})
+
 	test('A middle drag pans the board in Trackpad mode', async ({ page }) => {
 		await seed(page, WORLD)
 		expect(await shownMode(page)).toBe('trackpad')
