@@ -890,3 +890,60 @@ test.describe('A middle-button drag pans the board', () => {
 		expect(crews).toHaveLength(1)
 	})
 })
+
+/** Holds Space over a client point, drags by `dx`, `dy` with the primary button, and releases both. */
+async function spaceDrag(
+	page: Page,
+	from: { x: number; y: number },
+	dx: number,
+	dy: number,
+): Promise<void> {
+	await page.mouse.move(from.x, from.y)
+	await page.keyboard.down('Space')
+	await page.mouse.down()
+	await page.mouse.move(from.x + dx, from.y + dy, { steps: 8 })
+	await page.mouse.up()
+	await page.keyboard.up('Space')
+}
+
+/** Middle-drags the background by `dx` and checks that the board point `MARK` followed it. */
+async function middlePan(page: Page, dx: number): Promise<void> {
+	const mark = await toScreen(page, MARK)
+	await middleDrag(page, await toScreen(page, EMPTY), dx, 0)
+	expect((await toScreen(page, MARK)).x).toBeCloseTo(mark.x + dx, 0)
+}
+
+test.describe('Navigating is camera state and never an undo step', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+		await seed(page, WORLD)
+	})
+
+	test('Navigating adds no undo step', async ({ page }) => {
+		await drag(page, A_OUTLINE, { x: 130, y: 200 })
+		expect((await readHistory(page)).undo).toBe(1)
+		await chooseMouse(page)
+		await wheel(page, IN_A, { y: -100 })
+		await spaceDrag(page, await toScreen(page, EMPTY), 40, 20)
+		await middlePan(page, 60)
+		const camera = await readCamera(page)
+		expect((await readHistory(page)).undo).toBe(1)
+		await undo(page)
+		expect((await readDocument(page)).shapes.find((s) => s.id === 'A')?.x).toBe(100)
+		expect(await readCamera(page)).toEqual(camera)
+	})
+
+	test('Navigating keeps the redo stack', async ({ page }) => {
+		await drag(page, A_OUTLINE, { x: 130, y: 200 })
+		await undo(page)
+		expect((await readHistory(page)).redo).toBe(1)
+		await wheel(page, IN_A, { x: 20, y: 30 })
+		await spaceDrag(page, await toScreen(page, EMPTY), 40, 20)
+		await middlePan(page, 60)
+		const camera = await readCamera(page)
+		expect((await readHistory(page)).redo).toBe(1)
+		await redo(page)
+		expect((await readDocument(page)).shapes.find((s) => s.id === 'A')?.x).toBe(130)
+		expect(await readCamera(page)).toEqual(camera)
+	})
+})
