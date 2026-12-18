@@ -15,8 +15,11 @@ export interface WheelFacts {
 	t: number
 }
 
+/** The recorded `wheel` input of the core. */
+export type WheelInput = Extract<Input, { type: 'wheel' }>
+
 /** The `wheel` input to send for a wheel event in a mode, or `null` when it does nothing. */
-export function wheelInput(mode: NavigationMode, e: WheelFacts): Input | null {
+export function wheelInput(mode: NavigationMode, e: WheelFacts): WheelInput | null {
 	const lines = e.deltaMode === 1 ? 16 : 1
 	const dx = e.deltaX * lines
 	const dy = e.deltaY * lines
