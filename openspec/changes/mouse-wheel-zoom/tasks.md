@@ -70,8 +70,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 7. The laser (`laser-pointer`)
 
-- [ ] 7.1 Red (`e2e/laser-pointer.spec.ts`): `The board is inert while the mode is on › Space and a middle drag pan in laser mode without a ring` (the hook's `laser()` readout for rings). Run `$PORTS npx playwright test e2e/laser-pointer.spec.ts --project=chromium -g "without a ring"`, expected failure: a ring is drawn by the Space press and the view did not pan (the laser's window capture listener takes the press first).
-- [ ] 7.2 Green: `LaserPointer` asks the gateway's `handActive()` and leaves Hand and middle presses alone (design D4).
+- [x] 7.1 Red (`e2e/laser-pointer.spec.ts`): `The board is inert while the mode is on › Space and a middle drag pan in laser mode without a ring` (the hook's `laser()` readout for rings). Run `$PORTS npx playwright test e2e/laser-pointer.spec.ts --project=chromium -g "without a ring"`, expected failure: a ring is drawn by the Space press and the view did not pan (the laser's window capture listener takes the press first).
+- [x] 7.2 Green: `LaserPointer` asks the gateway's `handActive()` and leaves Hand and middle presses alone (design D4).
 
 ## 8. Help and dictionaries (`help-dialog`, `i18n`)
 

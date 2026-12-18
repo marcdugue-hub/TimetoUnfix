@@ -92,7 +92,7 @@ import { type FrameSession, FrameToolbar } from './frames/FrameToolbar'
 import { HelpDialog } from './help/HelpDialog'
 import { LockBar } from './LockBar'
 import { LaserLayer } from './laser/LaserLayer'
-import type { LaserPointer } from './laser/LaserPointer'
+import type { LaserHand, LaserPointer } from './laser/LaserPointer'
 import { ContextMenu } from './menu/ContextMenu'
 import { Palette } from './Palette'
 import { PostItToolbar } from './PostItToolbar'
@@ -441,6 +441,14 @@ export function BoardPage({
 	// blocked (design D2).
 	const [navigation, setNavigation] = useState<NavigationMode>(() =>
 		readNavigation(browserStorage()),
+	)
+	// The laser asks the temporary Hand before it takes a press or Space (`mouse-wheel-zoom`).
+	const laserHand = useMemo<LaserHand>(
+		() => ({
+			active: () => gateway.current?.handActive() ?? false,
+			takesSpace: (target) => gateway.current?.handTakesSpace(target) ?? false,
+		}),
+		[],
 	)
 	const navigationRef = useRef(navigation)
 	useEffect(() => {
@@ -1238,7 +1246,13 @@ export function BoardPage({
 					/>
 				)}
 				{laser && (
-					<LaserLayer t={t} area={areaRef} onLeave={leaveLaser} onPointer={registerLaserPointer} />
+					<LaserLayer
+						t={t}
+						area={areaRef}
+						onLeave={leaveLaser}
+						onPointer={registerLaserPointer}
+						hand={laserHand}
+					/>
 				)}
 				{desktop && (
 					<>

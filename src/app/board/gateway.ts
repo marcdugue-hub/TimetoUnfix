@@ -3803,6 +3803,16 @@ export class BoardGateway {
 		return !target.closest('[data-text-ui]')
 	}
 
+	/** The Hand is armed or pans: the laser leaves the presses to it (design D4). */
+	handActive(): boolean {
+		return this.hand.mode !== 'off'
+	}
+
+	/** Space with the focus on `target` turns the Hand on: the laser leaves the key to it. */
+	handTakesSpace(target: EventTarget | null): boolean {
+		return this.handEligible(target instanceof Element ? target : null)
+	}
+
 	/** Moves the Hand to a new state and shows its cursor over the board. */
 	private setHand(hand: Hand): void {
 		this.hand = hand
