@@ -438,6 +438,11 @@ export function BoardPage({
 	const [laser, setLaser] = useState(false)
 	// The navigation mode of the wheel (change `mouse-wheel-zoom`, design D2).
 	const [navigation, setNavigation] = useState<NavigationMode>('trackpad')
+	const navigationRef = useRef(navigation)
+	useEffect(() => {
+		navigationRef.current = navigation
+		gateway.current?.setNavigation(navigation)
+	}, [navigation])
 	const laserOn = useRef(false)
 	const laserPointer = useRef<LaserPointer | null>(null)
 	const setLaserMode = (on: boolean) => {
@@ -647,6 +652,7 @@ export function BoardPage({
 			gateway.current = c
 			c.setDeviceClass(deviceRef.current)
 			c.setDeviceViewOnly(deviceRef.current === 'phone')
+			c.setNavigation(navigationRef.current)
 			setDefinitions(c.definitions)
 			setStages(c.stages)
 			setTextCodec(c.textCodec())

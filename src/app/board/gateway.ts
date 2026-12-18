@@ -119,6 +119,7 @@ import { commandFor, type KeyCommand, platformNow } from './key-bindings'
 import { boardOwnsKeyEvent, isBoardKey, pageKeyOwner } from './keyboard-events'
 import { isMarker } from './marker'
 import { modalDialogOpen } from './modal-dialog'
+import { type NavigationMode, wheelInput } from './navigation'
 import { type PasteFile, planPaste } from './paste-plan'
 import { boundsOf } from './rotation'
 import { Scene } from './scene'
@@ -606,6 +607,8 @@ export class BoardGateway {
 	/** The listeners of every delta an input gave (the online client, collab-spike design D6). */
 	private readonly deltaListeners = new Set<(delta: Delta) => void>()
 	private pressed = false
+	/** The navigation mode of the wheel, a preference of the page (change `mouse-wheel-zoom`). */
+	private navigation: NavigationMode = 'trackpad'
 	private perfOn = false
 	private perfMoves: number[] = []
 	private perfHandles: number[] = []
@@ -882,6 +885,14 @@ export class BoardGateway {
 	setReadOnly(on: boolean): void {
 		this.readOnlyAsked = on
 		this.send({ type: 'setReadOnly', on: on || this.deviceViewOnly, t: 0 }, false)
+	}
+
+	/**
+	 * The navigation mode that decides what the wheel does (change `mouse-wheel-zoom`, design D1).
+	 * A preference of the page, not an input: it is neither recorded nor replayed.
+	 */
+	setNavigation(mode: NavigationMode): void {
+		this.navigation = mode
 	}
 
 	/**
@@ -3683,18 +3694,21 @@ export class BoardGateway {
 		if (href && link_address(href) === href) this.host.openExternal(href)
 	}
 
-	/** The wheel and the zoom gesture move the camera, over the board and over an open shape. */
+	/**
+	 * The wheel and the zoom gesture move the camera, over the board and over an open shape, by the
+	 * rule of the navigation mode (change `mouse-wheel-zoom`, design D1).
+	 */
 	private forwardWheel(e: WheelEvent): void {
 		e.preventDefault()
-		const lines = e.deltaMode === 1 ? 16 : 1
-		this.send({
-			type: 'wheel',
+		const input = wheelInput(this.navigation, {
 			...this.local(e),
-			dx: e.deltaX * lines,
-			dy: e.deltaY * lines,
+			deltaX: e.deltaX,
+			deltaY: e.deltaY,
+			deltaMode: e.deltaMode,
 			mods: modsOf(e),
 			t: e.timeStamp,
 		})
+		if (input) this.send(input)
 	}
 
 	/**
