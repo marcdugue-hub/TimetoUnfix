@@ -65,8 +65,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 - [x] 6.4 Red (`e2e/navigation.spec.ts`, phone describe): `The mouse and pen gestures stay the same on every device › A mouse wheel zooms and a middle drag pans on a phone page`. Run with `-g "on a phone page"`, expected failure: the camera did not pan with the middle drag.
 - [x] 6.5 Red (`e2e/navigation-online.spec.ts`): `Navigating is camera state and never an undo step › Navigating sends no patch` (`patches()` of Bob's hook) and `› A led participant navigates its own camera` (the facilitation helpers of `e2e/facilitation.spec.ts`; Bob's storage set to `mouse`). Run `$PORTS npx playwright test e2e/navigation-online.spec.ts --project=chromium -g "Navigating sends|led participant"`, expected failure: Bob's camera did not pan with the middle drag.
 - [x] 6.6 Green: a middle press over the board root starts the Hand pan in both modes, on every page class (design D4), the `outside` handler leaves an open text open on a middle press. Keep out the cancellation of `mousedown` and `auxclick` (6.8). Run the commands of 6.1–6.5.
-- [ ] 6.7 Red (`e2e/navigation.spec.ts`): `› The browser does not act on a middle press over the board` (listeners that record `defaultPrevented` of `mousedown` and `auxclick` with button 1). Run with `-g "browser does not act"`, expected failure: `auxclick` is not default-prevented.
-- [ ] 6.8 Green: cancel `mousedown` and `auxclick` with button 1 when the press started over the board root, leave them alone over controls.
+- [x] 6.7 Red (`e2e/navigation.spec.ts`): `› The browser does not act on a middle press over the board` (listeners that record `defaultPrevented` of `mousedown` and `auxclick` with button 1). Run with `-g "browser does not act"`, expected failure: `auxclick` is not default-prevented.
+- [x] 6.8 Green: cancel `mousedown` and `auxclick` with button 1 when the press started over the board root, leave them alone over controls.
 
 ## 7. The laser (`laser-pointer`)
 

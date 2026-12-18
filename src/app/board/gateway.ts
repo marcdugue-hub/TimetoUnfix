@@ -4145,6 +4145,11 @@ export class BoardGateway {
 			// Enter opened a shape: the key must not reach the text that now has the focus.
 			if (k === 'enter' && this.editing() !== null) e.preventDefault()
 		}
+		// A middle press over the board is the Hand's: no autoscroll, no paste of the primary
+		// selection of Linux (design D4). Over a control, outside the board, it is left alone.
+		const middleDefault = (e: MouseEvent) => {
+			if (e.button === 1) e.preventDefault()
+		}
 		// A lost focus or a canceled pointer never leaves the Hand on: the pan ends where it is.
 		const handOff = () => {
 			if (this.hand !== HAND_OFF) this.setHand(handBlur(this.hand))
@@ -4198,6 +4203,8 @@ export class BoardGateway {
 		root.addEventListener('pointermove', handMove, true)
 		root.addEventListener('pointerup', handUp, true)
 		root.addEventListener('pointercancel', handCanceled, true)
+		root.addEventListener('mousedown', middleDefault)
+		root.addEventListener('auxclick', middleDefault)
 		window.addEventListener('blur', handOff)
 		document.addEventListener('visibilitychange', hidden)
 		root.addEventListener('pointerdown', down)
@@ -4220,6 +4227,8 @@ export class BoardGateway {
 			root.removeEventListener('pointermove', handMove, true)
 			root.removeEventListener('pointerup', handUp, true)
 			root.removeEventListener('pointercancel', handCanceled, true)
+			root.removeEventListener('mousedown', middleDefault)
+			root.removeEventListener('auxclick', middleDefault)
 			window.removeEventListener('blur', handOff)
 			document.removeEventListener('visibilitychange', hidden)
 			root.removeEventListener('pointerdown', down)
