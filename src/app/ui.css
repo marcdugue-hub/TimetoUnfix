@@ -208,9 +208,9 @@ textarea {
 
 /*
  * The zoom cluster (changes zoom-controls and top-bar-split, design D5). It is one container: the
- * group named after the zoom, a small vertical separator, then the laser pointer toggle. Its size
- * is asserted by the geometry of `src/app/zoom.ts`: the padding, the borders, the gaps, the 32 px
- * buttons and the 1 px separator make 175 by 42.
+ * group of the navigation choice (change mouse-wheel-zoom), a small vertical separator, the group
+ * named after the zoom, a small vertical separator, then the laser pointer toggle. Its size is
+ * asserted by the geometry of `src/app/zoom.ts`.
  */
 .zoom-cluster {
 	position: absolute;
@@ -312,8 +312,8 @@ textarea {
 	bottom: 12px;
 	z-index: 6;
 	box-sizing: border-box;
-	/* The cluster's footprint is 177 wide (see `src/app/zoom.ts`); the hint stops 34 pixels short of it. */
-	max-width: calc(100% - 12px - 12px - 12px - 211px);
+	/* The cluster's footprint is 256 wide (see `src/app/zoom.ts`); the hint stops 34 pixels short of it. */
+	max-width: calc(100% - 12px - 12px - 12px - 290px);
 	margin: 0;
 	padding: 6px 12px;
 	border-radius: 999px;

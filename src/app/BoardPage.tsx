@@ -54,6 +54,7 @@ import {
 import { type ImageRefusal, refusalKey, refusalLine } from './board/image'
 import { platformNow } from './board/key-bindings'
 import { modalDialogOpen } from './board/modal-dialog'
+import type { NavigationMode } from './board/navigation'
 import { lockMenuItem, stackMenuItems } from './board/stack-menu'
 import { CompositionPalette } from './CompositionPalette'
 import { ConnectorStyleToolbar } from './ConnectorStyleToolbar'
@@ -435,6 +436,8 @@ export function BoardPage({
 	// The laser pointer is session state of the page too (`laser-pointer`, design D6): its state
 	// lives in a ref as well, so that the test hook reads the value of the click that just ran.
 	const [laser, setLaser] = useState(false)
+	// The navigation mode of the wheel (change `mouse-wheel-zoom`, design D2).
+	const [navigation, setNavigation] = useState<NavigationMode>('trackpad')
 	const laserOn = useRef(false)
 	const laserPointer = useRef<LaserPointer | null>(null)
 	const setLaserMode = (on: boolean) => {
@@ -1414,6 +1417,8 @@ export function BoardPage({
 						onZoomTo={(level) => gateway.current?.zoomTo(level)}
 						laser={laser}
 						onLaser={setLaserMode}
+						navigation={navigation}
+						onNavigation={setNavigation}
 					/>
 				)}
 				{device === 'tablet' && !reader && (

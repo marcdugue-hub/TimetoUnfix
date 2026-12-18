@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Key } from '../i18n'
+import type { NavigationMode } from './board/navigation'
 import { IconButton, UiIcon } from './IconButton'
 import { useTooltip } from './Tooltip'
 import { atZoomMax, atZoomMin, stepZoom, wholePercentText } from './zoom'
@@ -16,18 +17,30 @@ interface Props {
 	/** The laser pointer mode: a state of the page, not a kind, not a zoom (`laser-pointer`). */
 	laser: boolean
 	onLaser: (on: boolean) => void
+	/** The navigation mode of the wheel, a preference of the local profile (`mouse-wheel-zoom`). */
+	navigation: NavigationMode
+	onNavigation: (mode: NavigationMode) => void
 }
 
 /**
  * The cluster fixed at the bottom right of the board area (changes `zoom-controls` and
- * `top-bar-split`, design D5): a group named after the zoom — minus, the current zoom as a whole
+ * `top-bar-split`, design D5): the group of the navigation choice, Trackpad then Mouse (change
+ * `mouse-wheel-zoom`, design D3), a small vertical separator, a group named after the zoom — minus, the current zoom as a whole
  * percentage with its menu of four levels, plus — then a small vertical separator and the laser
  * pointer toggle, which closes the cluster. The container is what the spec calls the cluster; the
  * zoom commands keep a group of their own, so that a control that does not zoom never sits in it.
  * The cluster keeps `data-text-ui` around the zoom group, so that a zoom neither ends an open text
  * nor becomes an undo step: a command here relays a camera input and nothing else.
  */
-export function ZoomControls({ zoom, t, onZoomTo, laser, onLaser }: Props) {
+export function ZoomControls({
+	zoom,
+	t,
+	onZoomTo,
+	laser,
+	onLaser,
+	navigation,
+	onNavigation,
+}: Props) {
 	const [open, setOpen] = useState(false)
 	const root = useRef<HTMLDivElement>(null)
 	const button = useRef<HTMLButtonElement>(null)
@@ -82,6 +95,25 @@ export function ZoomControls({ zoom, t, onZoomTo, laser, onLaser }: Props) {
 
 	return (
 		<div ref={root} data-testid="zoom-controls" className="zoom-cluster">
+			<fieldset aria-label={t('zoom.navigation')} data-text-ui="" className="zoom-controls">
+				<IconButton
+					label={t('zoom.navigation.trackpad')}
+					testId="navigation-trackpad"
+					pressed={navigation === 'trackpad'}
+					onClick={() => onNavigation('trackpad')}
+				>
+					<UiIcon name="ui-navigation-trackpad" />
+				</IconButton>
+				<IconButton
+					label={t('zoom.navigation.mouse')}
+					testId="navigation-mouse"
+					pressed={navigation === 'mouse'}
+					onClick={() => onNavigation('mouse')}
+				>
+					<UiIcon name="ui-navigation-mouse" />
+				</IconButton>
+			</fieldset>
+			<span className="zoom-separator" data-testid="zoom-navigation-separator" aria-hidden="true" />
 			<fieldset aria-label={t('zoom.group')} data-text-ui="" className="zoom-controls">
 				<IconButton
 					label={t('zoom.out')}
