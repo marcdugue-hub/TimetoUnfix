@@ -7,14 +7,19 @@ import {
 	editingId,
 	editorText,
 	eventLog,
+	modifier,
 	openEditor,
 	openFile,
+	openPageList,
+	pageNameField,
+	pageRow,
 	postIt,
 	pressEscape,
 	pressedTools,
 	readCamera,
 	readDocument,
 	readHistory,
+	readShape,
 	readTtufx,
 	redo,
 	saveFile,
@@ -170,6 +175,27 @@ const IN_A = { x: 130, y: 130 }
 async function chooseMouse(page: Page): Promise<void> {
 	await mouse(page).click()
 	expect(await shownMode(page)).toBe('mouse')
+}
+
+/** The cursor the pointer shows at a client point: the computed cursor of the element under it. */
+async function cursorAt(page: Page, at: { x: number; y: number }): Promise<string> {
+	return page.evaluate(({ x, y }) => {
+		const element = document.elementFromPoint(x, y)
+		return element ? getComputedStyle(element).cursor : ''
+	}, at)
+}
+
+/** True when the cursor at a client point is a hand, open or closed. */
+async function handShown(page: Page, at: { x: number; y: number }): Promise<boolean> {
+	return ['grab', 'grabbing'].includes(await cursorAt(page, at))
+}
+
+/** The document point under the centre of the visible board area. */
+async function centreInDocument(page: Page): Promise<{ x: number; y: number }> {
+	const area = await page.getByTestId('board-area').boundingBox()
+	if (!area) throw new Error('the board area is not drawn')
+	const camera = await readCamera(page)
+	return { x: camera.x + area.width / 2 / camera.zoom, y: camera.y + area.height / 2 / camera.zoom }
 }
 
 /** The board page holding `WORLD`, with Mouse as the mode. */
@@ -405,5 +431,81 @@ test.describe('The navigation choice is remembered on the device', () => {
 		})
 		await openEditor(page)
 		expect(await shownMode(page)).toBe('trackpad')
+	})
+})
+
+test.describe('Space and a drag pan the board with a temporary Hand', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('Space in an open text types a space', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 400, 300, 200, 200, 'Plan')] })
+		await click(page, { x: 500, y: 400 })
+		await page.keyboard.press('Enter')
+		expect(await editingId(page)).toBe('P')
+		await page.keyboard.press('End')
+		const over = await toScreen(page, { x: 450, y: 350 })
+		await page.mouse.move(over.x, over.y)
+		await page.keyboard.down('Space')
+		expect(await handShown(page, over)).toBe(false)
+		await page.keyboard.up('Space')
+		await page.keyboard.type('B')
+		expect(await editorText(page)).toBe('Plan B')
+	})
+
+	test('Space on a focused button presses it', async ({ page }) => {
+		await page.getByTestId('zoom-in').focus()
+		const over = await toScreen(page, { x: 300, y: 300 })
+		await page.mouse.move(over.x, over.y)
+		await page.keyboard.down('Space')
+		expect(await handShown(page, over)).toBe(false)
+		await page.keyboard.up('Space')
+		expect((await readCamera(page)).zoom).toBeCloseTo(1.1, 10)
+	})
+
+	test('Space in a text field types a space', async ({ page }) => {
+		await openPageList(page)
+		await pageRow(page, 'Page 1').locator('.page-row-name').dblclick()
+		await expect(pageNameField(page)).toBeFocused()
+		await page.keyboard.press(`${await modifier(page)}+a`)
+		await page.keyboard.type('My')
+		await page.keyboard.down('Space')
+		const over = await toScreen(page, { x: 300, y: 300 })
+		expect(await handShown(page, over)).toBe(false)
+		await page.keyboard.up('Space')
+		await page.keyboard.type('page')
+		await expect(pageNameField(page)).toHaveValue('My page')
+	})
+
+	test('A control still works while Space is held', async ({ page }) => {
+		await seed(page, WORLD)
+		await click(page, { x: 700, y: 500 })
+		const centre = await centreInDocument(page)
+		await page.keyboard.down('Space')
+		await page.getByTestId('zoom-in').click()
+		await page.keyboard.up('Space')
+		expect((await readCamera(page)).zoom).toBeCloseTo(1.1, 10)
+		const after = await centreInDocument(page)
+		expect(after.x).toBeCloseTo(centre.x, 5)
+		expect(after.y).toBeCloseTo(centre.y, 5)
+	})
+
+	test('Space during a drag leaves the drag in control', async ({ page }) => {
+		await seed(page, WORLD)
+		const camera = await readCamera(page)
+		const before = await readShape(page, 'm1')
+		const from = await toScreen(page, { x: 200, y: 200 })
+		await page.mouse.move(from.x, from.y)
+		await page.mouse.down()
+		await page.mouse.move(from.x + 40, from.y, { steps: 5 })
+		await page.keyboard.down('Space')
+		expect(await handShown(page, { x: from.x + 40, y: from.y })).toBe(false)
+		await page.mouse.move(from.x + 80, from.y, { steps: 5 })
+		expect(await handShown(page, { x: from.x + 80, y: from.y })).toBe(false)
+		await page.mouse.up()
+		await page.keyboard.up('Space')
+		expect((await readShape(page, 'm1')).x).toBeCloseTo(before.x + 80, 5)
+		expect(await readCamera(page)).toEqual(camera)
 	})
 })
