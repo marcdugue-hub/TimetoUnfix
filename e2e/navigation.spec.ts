@@ -102,6 +102,24 @@ test.describe('The cluster opens with the navigation choice', () => {
 		expect(await shownMode(page)).toBe('trackpad')
 	})
 
+	test('The inactive button is muted and enabled', async ({ page }) => {
+		const opacity = (button: ReturnType<typeof mouse>) =>
+			button.evaluate((n) => Number(getComputedStyle(n).opacity))
+		expect(await opacity(mouse(page))).toBeLessThan(await opacity(trackpad(page)))
+		await expect(mouse(page)).not.toHaveAttribute('disabled', /.*/)
+		await expect(mouse(page)).not.toHaveAttribute('aria-disabled', /.*/)
+		await mouse(page).click()
+		expect(await shownMode(page)).toBe('mouse')
+		expect(await opacity(trackpad(page))).toBeLessThan(await opacity(mouse(page)))
+	})
+
+	test('The tooltip of the inactive button names the target mode', async ({ page }) => {
+		await mouse(page).hover()
+		await expect(tooltip(page)).toHaveText('Switch to mouse navigation')
+		await trackpad(page).hover()
+		await expect(tooltip(page)).toHaveText('Trackpad navigation')
+	})
+
 	test('Switching the mode keeps the camera, the selection and the tool', async ({ page }) => {
 		await seed(page, WORLD)
 		await setCamera(page, { x: -40, y: -20, zoom: 1.5 })
