@@ -4,8 +4,12 @@ import {
 	armTool,
 	click,
 	drag,
+	editingId,
+	editorText,
 	eventLog,
 	openEditor,
+	postIt,
+	pressEscape,
 	pressedTools,
 	readCamera,
 	readDocument,
@@ -325,5 +329,23 @@ test.describe('The number shows the current zoom', () => {
 		const zoom = (await readCamera(page)).zoom
 		await expect(page.getByTestId('zoom-level')).toHaveText(`${Math.round(zoom * 100)} %`)
 		await expect(page.getByTestId('zoom-level')).not.toHaveText('100 %')
+	})
+})
+
+test.describe('Zooming is camera state and never an undo step', () => {
+	test('A Mouse mode wheel zoom keeps an open text open', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, { shapes: [postIt('P', 400, 300)], settings: { nonOverlap: true } })
+		await chooseMouse(page)
+		await click(page, { x: 500, y: 400 })
+		await page.keyboard.press('Enter')
+		await page.keyboard.type('Plan')
+		await wheel(page, { x: 500, y: 400 }, { y: -100 })
+		expect(await editingId(page)).toBe('P')
+		expect(await editorText(page)).toBe('Plan')
+		expect((await readCamera(page)).zoom).toBeGreaterThan(1)
+		await pressEscape(page)
+		expect(await editingId(page)).toBeNull()
+		expect((await readHistory(page)).undo).toBe(1)
 	})
 })
