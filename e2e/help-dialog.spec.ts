@@ -419,7 +419,7 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 				'delete',
 				'cancel-drag',
 			],
-			'help-group-camera': ['pan', 'zoom'],
+			'help-group-camera': ['pan', 'zoom', 'zoom-mouse', 'navigation', 'hand-pan', 'middle-pan'],
 			'help-group-pages': ['previous-page', 'next-page'],
 			'help-group-presentation': [
 				'present',
