@@ -4,6 +4,7 @@ import {
 	armTool,
 	click,
 	drag,
+	eventLog,
 	openEditor,
 	pressedTools,
 	readCamera,
@@ -13,9 +14,12 @@ import {
 	seed,
 	selectedIds,
 	setCamera,
+	toScreen,
 	undo,
 	WORLD,
+	wheel,
 } from './helpers'
+import { swipe, tabletPage } from './helpers/touch'
 
 /**
  * The navigation modes, the temporary Hand and the middle-button pan (change `mouse-wheel-zoom`).
@@ -149,5 +153,59 @@ test.describe('The cluster opens with the navigation choice', () => {
 		expect(await shownMode(page)).toBe('trackpad')
 		await redo(page)
 		expect((await readDocument(page)).shapes.find((s) => s.id === 'A')?.x).toBe(moved)
+	})
+})
+
+test.describe('Camera', () => {
+	test('Trackpad mode pans on both axes', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, WORLD)
+		expect(await shownMode(page)).toBe('trackpad')
+		const before = await toScreen(page, { x: 100, y: 100 })
+		const zoom = (await readCamera(page)).zoom
+		await wheel(page, { x: 400, y: 300 }, { x: 60, y: 100 })
+		const after = await toScreen(page, { x: 100, y: 100 })
+		expect(after.x).toBeCloseTo(before.x - 60, 5)
+		expect(after.y).toBeCloseTo(before.y - 100, 5)
+		expect((await readCamera(page)).zoom).toBe(zoom)
+	})
+
+	test('A recorded wheel pan replays as a pan in Mouse mode', async ({ browser }) => {
+		const recording = await browser.newPage()
+		await openEditor(recording)
+		await seed(recording, WORLD)
+		await wheel(recording, { x: 400, y: 300 }, { x: 30, y: 120 })
+		const recorded = await readCamera(recording)
+		expect(recorded.zoom).toBe(1)
+		const log = await eventLog(recording)
+		expect(log.some((input) => input.type === 'wheel')).toBe(true)
+		await recording.close()
+
+		const replaying = await browser.newPage()
+		await openEditor(replaying)
+		await mouse(replaying).click()
+		expect(await shownMode(replaying)).toBe('mouse')
+		await seed(replaying, WORLD)
+		await replaying.evaluate((l) => window.__e2e?.replay(l), log)
+		expect(await readCamera(replaying)).toEqual(recorded)
+		await replaying.close()
+	})
+})
+
+test.describe('The mouse and pen gestures stay the same on every device', () => {
+	test('A finger pan is the same in both navigation modes', async ({ browser }) => {
+		const page = await tabletPage(browser)
+		await mouse(page).click()
+		expect(await shownMode(page)).toBe('mouse')
+		await seed(page, WORLD)
+		const zoom = (await readCamera(page)).zoom
+		const before = await toScreen(page, { x: 100, y: 100 })
+		const from = await toScreen(page, { x: 600, y: 600 })
+		await swipe(page, from, { x: from.x - 80, y: from.y })
+		const after = await toScreen(page, { x: 100, y: 100 })
+		expect(after.x).toBeCloseTo(before.x - 80, 0)
+		expect(after.y).toBeCloseTo(before.y, 0)
+		expect((await readCamera(page)).zoom).toBe(zoom)
+		await page.context().close()
 	})
 })
