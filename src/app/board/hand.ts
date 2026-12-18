@@ -26,38 +26,55 @@ export interface SpaceDown {
 	gestureRunning: boolean
 }
 
-export function spaceDown(_hand: Hand, _key: SpaceDown): Hand {
-	throw new Error('not implemented')
+export function spaceDown(hand: Hand, key: SpaceDown): Hand {
+	// A repeat, or a Space already down, changes nothing.
+	if (key.repeat || hand.space !== 'up') return hand
+	// Space during another gesture, or with the focus elsewhere, is ignored until pressed again.
+	if (!key.eligible || key.gestureRunning || hand.mode !== 'off')
+		return { ...hand, space: 'ignored' }
+	return { mode: 'armed', space: 'held', button: null }
 }
 
-export function spaceUp(_hand: Hand): Hand {
-	throw new Error('not implemented')
+export function spaceUp(hand: Hand): Hand {
+	if (hand.mode === 'armed') return HAND_OFF
+	return { ...hand, space: 'up' }
 }
 
 /** A press of `button` over the board: whether the Hand takes it, and its new state. */
 export function press(
-	_hand: Hand,
-	_button: number,
-	_opts: { gestureRunning: boolean },
+	hand: Hand,
+	button: number,
+	opts: { gestureRunning: boolean },
 ): { hand: Hand; taken: boolean } {
-	throw new Error('not implemented')
+	// While a pan runs, no other press reaches the board.
+	if (hand.mode === 'panning') return { hand, taken: true }
+	const startsPan =
+		(button === 0 && hand.mode === 'armed') || (button === 1 && !opts.gestureRunning)
+	if (!startsPan) return { hand, taken: false }
+	return { hand: { ...hand, mode: 'panning', button }, taken: true }
 }
 
-export function release(_hand: Hand, _button: number): Hand {
-	throw new Error('not implemented')
+export function release(hand: Hand, button: number): Hand {
+	if (hand.mode !== 'panning' || hand.button !== button) return hand
+	// Space still held (and not ignored) keeps the Hand for another drag.
+	return hand.space === 'held'
+		? { mode: 'armed', space: 'held', button: null }
+		: { mode: 'off', space: hand.space, button: null }
 }
 
 /** The browser canceled the pointer. */
-export function cancel(_hand: Hand): Hand {
-	throw new Error('not implemented')
+export function cancel(hand: Hand): Hand {
+	return { mode: 'off', space: hand.space === 'up' ? 'up' : 'ignored', button: null }
 }
 
 /** The window lost the focus: a `keyup` may never come. */
 export function blur(_hand: Hand): Hand {
-	throw new Error('not implemented')
+	return HAND_OFF
 }
 
 /** The cursor over the board: an open hand, a closed hand, or the cursor of before. */
-export function handCursor(_hand: Hand): 'grab' | 'grabbing' | null {
-	throw new Error('not implemented')
+export function handCursor(hand: Hand): 'grab' | 'grabbing' | null {
+	if (hand.mode === 'armed') return 'grab'
+	if (hand.mode === 'panning') return 'grabbing'
+	return null
 }
