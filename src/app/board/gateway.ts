@@ -117,6 +117,8 @@ import { boardOwnsClipboardEvent } from './clipboard-events'
 import {
 	HAND_OFF,
 	type Hand,
+	blur as handBlur,
+	cancel as handCancel,
 	handCursor,
 	press as handPress,
 	release as handRelease,
@@ -4140,6 +4142,19 @@ export class BoardGateway {
 			// Enter opened a shape: the key must not reach the text that now has the focus.
 			if (k === 'enter' && this.editing() !== null) e.preventDefault()
 		}
+		// A lost focus or a canceled pointer never leaves the Hand on: the pan ends where it is.
+		const handOff = () => {
+			if (this.hand !== HAND_OFF) this.setHand(handBlur(this.hand))
+		}
+		const hidden = () => {
+			if (document.visibilityState === 'hidden') handOff()
+		}
+		const handCanceled = (e: PointerEvent) => {
+			if (this.hand.mode !== 'panning' || e.pointerType === 'touch') return
+			e.stopImmediatePropagation()
+			this.setHand(handCancel(this.hand))
+			if (root.hasPointerCapture(e.pointerId)) root.releasePointerCapture(e.pointerId)
+		}
 		const focusin = (e: FocusEvent) => {
 			const target = e.target instanceof Element ? e.target : null
 			this.pointerFocus = target && !target.matches(':focus-visible') ? target : null
@@ -4179,6 +4194,9 @@ export class BoardGateway {
 		root.addEventListener('pointerdown', handDown, true)
 		root.addEventListener('pointermove', handMove, true)
 		root.addEventListener('pointerup', handUp, true)
+		root.addEventListener('pointercancel', handCanceled, true)
+		window.addEventListener('blur', handOff)
+		document.addEventListener('visibilitychange', hidden)
 		root.addEventListener('pointerdown', down)
 		root.addEventListener('pointermove', move)
 		root.addEventListener('pointerup', up)
@@ -4198,6 +4216,9 @@ export class BoardGateway {
 			root.removeEventListener('pointerdown', handDown, true)
 			root.removeEventListener('pointermove', handMove, true)
 			root.removeEventListener('pointerup', handUp, true)
+			root.removeEventListener('pointercancel', handCanceled, true)
+			window.removeEventListener('blur', handOff)
+			document.removeEventListener('visibilitychange', hidden)
 			root.removeEventListener('pointerdown', down)
 			root.removeEventListener('pointermove', move)
 			root.removeEventListener('pointerup', up)
