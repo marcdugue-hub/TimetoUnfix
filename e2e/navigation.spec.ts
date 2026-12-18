@@ -4,9 +4,11 @@ import {
 	armTool,
 	click,
 	drag,
+	drawnBrush,
 	editingId,
 	editorText,
 	eventLog,
+	handlePoint,
 	modifier,
 	openEditor,
 	openFile,
@@ -175,6 +177,29 @@ const IN_A = { x: 130, y: 130 }
 async function chooseMouse(page: Page): Promise<void> {
 	await mouse(page).click()
 	expect(await shownMode(page)).toBe('mouse')
+}
+
+/** An empty place of the background of `WORLD`, and a document point whose screen place tells the pan. */
+const EMPTY = { x: 700, y: 500 }
+const MARK = { x: 100, y: 100 }
+
+/** Counts the repeated Space keydowns that reach the window from now on. */
+async function watchRepeats(page: Page): Promise<void> {
+	await page.evaluate(() => {
+		const w = window as unknown as { __repeats?: number }
+		w.__repeats = 0
+		window.addEventListener(
+			'keydown',
+			(e) => {
+				if (e.key === ' ' && e.repeat) w.__repeats = (w.__repeats ?? 0) + 1
+			},
+			true,
+		)
+	})
+}
+
+async function repeats(page: Page): Promise<number> {
+	return page.evaluate(() => (window as unknown as { __repeats?: number }).__repeats ?? 0)
 }
 
 /** The cursor the pointer shows at a client point: the computed cursor of the element under it. */
@@ -507,5 +532,184 @@ test.describe('Space and a drag pan the board with a temporary Hand', () => {
 		await page.keyboard.up('Space')
 		expect((await readShape(page, 'm1')).x).toBeCloseTo(before.x + 80, 5)
 		expect(await readCamera(page)).toEqual(camera)
+	})
+
+	test('Holding Space shows an open hand', async ({ page }) => {
+		await seed(page, WORLD)
+		const over = await toScreen(page, EMPTY)
+		await page.mouse.move(over.x, over.y)
+		const before = await cursorAt(page, over)
+		await page.keyboard.down('Space')
+		expect(await cursorAt(page, over)).toBe('grab')
+		await page.keyboard.up('Space')
+		expect(await cursorAt(page, over)).toBe(before)
+	})
+
+	test('A Space drag on the background pans the board', async ({ page }) => {
+		await seed(page, WORLD)
+		const mark = await toScreen(page, MARK)
+		const from = await toScreen(page, EMPTY)
+		await page.mouse.move(from.x, from.y)
+		await page.keyboard.down('Space')
+		await page.mouse.down()
+		await page.mouse.move(from.x + 120, from.y + 40, { steps: 8 })
+		expect(await cursorAt(page, { x: from.x + 120, y: from.y + 40 })).toBe('grabbing')
+		expect(await drawnBrush(page)).toBeNull()
+		await page.mouse.up()
+		await page.keyboard.up('Space')
+		const after = await toScreen(page, MARK)
+		expect(after.x).toBeCloseTo(mark.x + 120, 0)
+		expect(after.y).toBeCloseTo(mark.y + 40, 0)
+	})
+
+	test('A Space drag on a shape pans and moves nothing', async ({ page }) => {
+		await seed(page, WORLD)
+		await click(page, A_OUTLINE)
+		expect(await selectedIds(page)).toEqual(['A'])
+		const document = await readDocument(page)
+		const mark = await toScreen(page, MARK)
+		const from = await toScreen(page, { x: 200, y: 200 })
+		await page.mouse.move(from.x, from.y)
+		await page.keyboard.down('Space')
+		await page.mouse.down()
+		await page.mouse.move(from.x + 100, from.y, { steps: 8 })
+		await page.mouse.up()
+		await page.keyboard.up('Space')
+		expect((await toScreen(page, MARK)).x).toBeCloseTo(mark.x + 100, 0)
+		expect(await readDocument(page)).toEqual(document)
+		expect(await selectedIds(page)).toEqual(['A'])
+	})
+
+	test('A Space drag from a handle resizes nothing', async ({ page }) => {
+		await seed(page, WORLD)
+		await click(page, A_OUTLINE)
+		expect(await selectedIds(page)).toEqual(['A'])
+		const a = await readShape(page, 'A')
+		const mark = await toScreen(page, MARK)
+		const from = await toScreen(page, handlePoint('br', a))
+		await page.mouse.move(from.x, from.y)
+		await page.keyboard.down('Space')
+		await page.mouse.down()
+		await page.mouse.move(from.x + 80, from.y, { steps: 8 })
+		await page.mouse.up()
+		await page.keyboard.up('Space')
+		expect((await toScreen(page, MARK)).x).toBeCloseTo(mark.x + 80, 0)
+		expect(await readShape(page, 'A')).toEqual(a)
+	})
+
+	test('The Space pan follows the pointer at any zoom', async ({ page }) => {
+		await seed(page, WORLD)
+		await setCamera(page, { x: 0, y: 0, zoom: 2 })
+		const from = await toScreen(page, IN_A)
+		await page.mouse.move(from.x, from.y)
+		await page.keyboard.down('Space')
+		await page.mouse.down()
+		await page.mouse.move(from.x + 100, from.y, { steps: 8 })
+		await page.mouse.up()
+		await page.keyboard.up('Space')
+		expect((await readCamera(page)).zoom).toBe(2)
+		const after = await toScreen(page, IN_A)
+		expect(after.x).toBeCloseTo(from.x + 100, 0)
+		expect(after.y).toBeCloseTo(from.y, 0)
+	})
+
+	test('A Space press without a drag keeps the selection', async ({ page }) => {
+		await seed(page, WORLD)
+		await click(page, A_OUTLINE)
+		expect(await selectedIds(page)).toEqual(['A'])
+		await page.keyboard.down('Space')
+		await click(page, EMPTY)
+		await click(page, { x: 200, y: 200 })
+		await page.keyboard.up('Space')
+		expect(await selectedIds(page)).toEqual(['A'])
+	})
+
+	test('A Space double press and right press do nothing on the board', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 400, 300)] })
+		const at = await toScreen(page, { x: 500, y: 400 })
+		await page.mouse.move(at.x, at.y)
+		await page.keyboard.down('Space')
+		await page.mouse.dblclick(at.x, at.y)
+		await page.mouse.click(at.x, at.y, { button: 'right' })
+		await page.keyboard.up('Space')
+		expect(await editingId(page)).toBeNull()
+		await expect(page.getByTestId('context-menu')).toHaveCount(0)
+	})
+
+	test('Releasing Space restores the armed tool', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await armTool(page, 'crewBar')
+		const mark = await toScreen(page, MARK)
+		const at = await toScreen(page, EMPTY)
+		await page.mouse.move(at.x, at.y)
+		await page.keyboard.down('Space')
+		await page.mouse.click(at.x, at.y)
+		await page.mouse.down()
+		await page.mouse.move(at.x + 60, at.y, { steps: 6 })
+		await page.mouse.up()
+		await page.keyboard.up('Space')
+		expect((await readDocument(page)).shapes).toEqual([])
+		expect((await toScreen(page, MARK)).x).toBeCloseTo(mark.x + 60, 0)
+		expect(await pressedTools(page)).toEqual(['crewBar'])
+		await page.mouse.click(at.x - 200, at.y)
+		const crews = (await readDocument(page)).shapes.filter((s) => s.kind === 'crewBar')
+		expect(crews).toHaveLength(1)
+	})
+
+	test('Releasing Space during a pan finishes the pan', async ({ page }) => {
+		await seed(page, WORLD)
+		const mark = await toScreen(page, MARK)
+		const from = await toScreen(page, EMPTY)
+		await page.mouse.move(from.x, from.y)
+		await page.keyboard.down('Space')
+		await page.mouse.down()
+		await page.mouse.move(from.x + 50, from.y, { steps: 5 })
+		await page.keyboard.up('Space')
+		await page.mouse.move(from.x + 100, from.y, { steps: 5 })
+		await page.mouse.up()
+		expect((await toScreen(page, MARK)).x).toBeCloseTo(mark.x + 100, 0)
+		expect(await handShown(page, { x: from.x + 100, y: from.y })).toBe(false)
+		await page.mouse.move(from.x, from.y + 40)
+		await page.mouse.down()
+		await page.mouse.move(from.x + 80, from.y + 80, { steps: 5 })
+		expect(await drawnBrush(page)).toBe('rectangle')
+		await page.mouse.up()
+	})
+
+	test('The Hand stays while Space is held', async ({ page }) => {
+		await seed(page, WORLD)
+		const mark = await toScreen(page, MARK)
+		const from = await toScreen(page, EMPTY)
+		await page.mouse.move(from.x, from.y)
+		await page.keyboard.down('Space')
+		await page.mouse.down()
+		await page.mouse.move(from.x + 50, from.y, { steps: 5 })
+		await page.mouse.up()
+		await page.mouse.down()
+		await page.mouse.move(from.x + 100, from.y, { steps: 5 })
+		await page.mouse.up()
+		expect((await toScreen(page, MARK)).x).toBeCloseTo(mark.x + 100, 0)
+		expect(await cursorAt(page, { x: from.x + 100, y: from.y })).toBe('grab')
+		await page.keyboard.up('Space')
+	})
+
+	test('A repeated Space keeps the Hand', async ({ page }) => {
+		await seed(page, WORLD)
+		const mark = await toScreen(page, MARK)
+		const from = await toScreen(page, EMPTY)
+		await page.mouse.move(from.x, from.y)
+		await watchRepeats(page)
+		await page.keyboard.down('Space')
+		await page.keyboard.down('Space')
+		await page.keyboard.down('Space')
+		expect(await repeats(page)).toBeGreaterThan(0)
+		expect(await cursorAt(page, from)).toBe('grab')
+		await page.mouse.down()
+		await page.mouse.move(from.x + 60, from.y, { steps: 6 })
+		await page.mouse.up()
+		expect((await toScreen(page, MARK)).x).toBeCloseTo(mark.x + 60, 0)
+		expect(await cursorAt(page, { x: from.x + 60, y: from.y })).toBe('grab')
+		await page.keyboard.up('Space')
+		expect(await handShown(page, { x: from.x + 60, y: from.y })).toBe(false)
 	})
 })
