@@ -27,12 +27,23 @@ export function wheelInput(mode: NavigationMode, e: WheelFacts): Input | null {
 	return { ...at, dx: 0, dy, mods: { ...e.mods, ctrl: true } }
 }
 
+/** The key of the mode in the storage of the local profile. */
+const NAVIGATION_KEY = 'ttufx.navigation'
+
 /** The mode stored in the local profile, Trackpad when none can be read (design D2). */
-export function readNavigation(_storage: Storage | null): NavigationMode {
-	throw new Error('not implemented')
+export function readNavigation(storage: Storage | null): NavigationMode {
+	try {
+		return storage?.getItem(NAVIGATION_KEY) === 'mouse' ? 'mouse' : 'trackpad'
+	} catch {
+		return 'trackpad'
+	}
 }
 
 /** Stores the mode in the local profile; a storage that refuses is ignored (design D2). */
-export function writeNavigation(_storage: Storage | null, _mode: NavigationMode): void {
-	throw new Error('not implemented')
+export function writeNavigation(storage: Storage | null, mode: NavigationMode): void {
+	try {
+		storage?.setItem(NAVIGATION_KEY, mode)
+	} catch {
+		// A blocked storage: the mode still holds for the open page.
+	}
 }
