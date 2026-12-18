@@ -2055,6 +2055,21 @@ test.describe('The board is read-only during a presentation', () => {
 		expect(await readCamera(page)).toEqual(camera)
 	})
 
+	test('The Mouse mode wheel does nothing during a presentation', async ({ page }) => {
+		await seed(page, slideWith([bar('K', undefined, 100, 100, 300, 44)]))
+		await setCamera(page, { x: 10, y: 20, zoom: 0.5 })
+		await page.getByTestId('navigation-mouse').click()
+		await expect(page.getByTestId('navigation-mouse')).toHaveAttribute('aria-pressed', 'true')
+		const camera = await readCamera(page)
+		await presentA(page)
+		const view = (await readPresentation(page)).view
+		await page.mouse.move(640, 360)
+		await page.mouse.wheel(0, -300)
+		expect((await readPresentation(page)).view).toEqual(view)
+		await page.keyboard.press('Escape')
+		expect(await readCamera(page)).toEqual(camera)
+	})
+
 	test('The board reacts again after a presentation', async ({ page }) => {
 		await seed(page, slideWith([bar('K', undefined, 100, 300, 300, 44)]))
 		await setCamera(page, { x: 0, y: 0, zoom: 1 })
