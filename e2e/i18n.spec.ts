@@ -3067,3 +3067,19 @@ test.describe('The Text sizes section is named in both languages', () => {
 		])
 	})
 })
+
+test.describe('The navigation choice is named in both languages', () => {
+	test('The navigation buttons are named in both languages', async ({ page }) => {
+		await openEditorInFrench(page)
+		const trackpad = page.getByTestId('navigation-trackpad')
+		const mouse = page.getByTestId('navigation-mouse')
+		const group = page.getByTestId('zoom-controls').locator('fieldset').first()
+		await expect(trackpad).toHaveAttribute('aria-label', 'Navigation au pavé tactile')
+		await expect(mouse).toHaveAttribute('aria-label', 'Navigation à la souris')
+		await expect(group).toHaveAttribute('aria-label', 'Navigation')
+		await chooseLanguage(page, 'en')
+		await expect(trackpad).toHaveAttribute('aria-label', 'Trackpad navigation')
+		await expect(mouse).toHaveAttribute('aria-label', 'Mouse navigation')
+		await expect(group).toHaveAttribute('aria-label', 'Navigation')
+	})
+})
