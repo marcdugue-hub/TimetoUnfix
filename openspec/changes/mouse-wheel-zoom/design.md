@@ -97,3 +97,14 @@ Recorded by the review of the proposal, against the TDD protocol of the batch (`
 - Stubs of the pure modules throw `not implemented` with a `Stub:` line, as the protocol allows; they no longer return a plausible value.
 - Three scenarios were tightened so that they fail before their implementation: "Pressing Mouse switches the mode" no longer checks the wheel (that is "Mouse mode zooms around the pointer" in `board-interaction`), "Navigating keeps the redo stack" also checks the camera, and "Navigating sends no patch" also checks that Bob's camera moved.
 
+
+## Apply decisions (batch)
+
+Recorded during the apply step, where the brief and the design left a choice:
+
+- **A mouse-focused button gives Space to the board.** A click on a palette tile leaves the focus on that tile, and "Releasing Space restores the armed tool" arms the Crew tile with a click before holding Space. The gateway records, on `focusin`, the control that took the focus without `:focus-visible` (a pointer press); Space with the focus on that control arms the Hand and the control is blurred, while a control reached with the keyboard keeps Space (it presses it). `:focus-visible` is read at `focusin` because a later key press makes any focused control `:focus-visible` in Chromium.
+- **The cluster's footprint grows to 256 pixels** (`CLUSTER_WIDTH` of `src/app/zoom.ts`, the laser hint's `max-width`), so that the floating toolbars and the hint keep clear of the whole cluster with the navigation buttons in it.
+- **The navigation tooltips show above the cluster** (a new `above` placement of `useTooltip`): below it they were cut by the window. The tooltips of the zoom and laser buttons keep their placement (unchanged by this change).
+- **The presentation scenarios** (`The Mouse mode wheel does nothing during a presentation`, `Space and a middle drag pan nothing during a presentation`) are in `e2e/board-interaction.spec.ts`, beside the other scenarios of their requirement, not in `e2e/presentation-mode.spec.ts`.
+- **A finger gesture is not counted as a running gesture for Space** (only a mouse or pen press is): a tablet with a keyboard is not covered by a scenario, and the touch tracker exposes no state for it.
+- **No refactor of the Hand wiring** (task 5.9): it stays a few listeners of the gateway around the pure state machine of `hand.ts`.
