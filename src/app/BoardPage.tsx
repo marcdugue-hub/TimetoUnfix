@@ -54,7 +54,7 @@ import {
 import { type ImageRefusal, refusalKey, refusalLine } from './board/image'
 import { platformNow } from './board/key-bindings'
 import { modalDialogOpen } from './board/modal-dialog'
-import type { NavigationMode } from './board/navigation'
+import { type NavigationMode, readNavigation, writeNavigation } from './board/navigation'
 import { lockMenuItem, stackMenuItems } from './board/stack-menu'
 import { CompositionPalette } from './CompositionPalette'
 import { ConnectorStyleToolbar } from './ConnectorStyleToolbar'
@@ -437,12 +437,20 @@ export function BoardPage({
 	// lives in a ref as well, so that the test hook reads the value of the click that just ran.
 	const [laser, setLaser] = useState(false)
 	// The navigation mode of the wheel (change `mouse-wheel-zoom`, design D2).
-	const [navigation, setNavigation] = useState<NavigationMode>('trackpad')
+	// Read once from the local profile; the state still holds for the page when the storage is
+	// blocked (design D2).
+	const [navigation, setNavigation] = useState<NavigationMode>(() =>
+		readNavigation(browserStorage()),
+	)
 	const navigationRef = useRef(navigation)
 	useEffect(() => {
 		navigationRef.current = navigation
 		gateway.current?.setNavigation(navigation)
 	}, [navigation])
+	const chooseNavigation = (mode: NavigationMode) => {
+		setNavigation(mode)
+		writeNavigation(browserStorage(), mode)
+	}
 	const laserOn = useRef(false)
 	const laserPointer = useRef<LaserPointer | null>(null)
 	const setLaserMode = (on: boolean) => {
@@ -1424,7 +1432,7 @@ export function BoardPage({
 						laser={laser}
 						onLaser={setLaserMode}
 						navigation={navigation}
-						onNavigation={setNavigation}
+						onNavigation={chooseNavigation}
 					/>
 				)}
 				{device === 'tablet' && !reader && (
