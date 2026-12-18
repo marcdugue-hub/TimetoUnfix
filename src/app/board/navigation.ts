@@ -26,3 +26,13 @@ export function wheelInput(mode: NavigationMode, e: WheelFacts): Input | null {
 	if (dy === 0) return null
 	return { ...at, dx: 0, dy, mods: { ...e.mods, ctrl: true } }
 }
+
+/** The mode stored in the local profile, Trackpad when none can be read (design D2). */
+export function readNavigation(_storage: Storage | null): NavigationMode {
+	throw new Error('not implemented')
+}
+
+/** Stores the mode in the local profile; a storage that refuses is ignored (design D2). */
+export function writeNavigation(_storage: Storage | null, _mode: NavigationMode): void {
+	throw new Error('not implemented')
+}

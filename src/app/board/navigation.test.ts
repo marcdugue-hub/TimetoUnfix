@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type WheelFacts, wheelInput } from './navigation'
+import { readNavigation, type WheelFacts, wheelInput, writeNavigation } from './navigation'
 
 /**
  * The wheel rule of the navigation modes (change `mouse-wheel-zoom`, design D1): a pure function of
@@ -79,5 +79,73 @@ describe('wheelInput', () => {
 			dx: 0,
 			dy: 48,
 		})
+	})
+})
+
+/** A storage held in a map, as `localStorage` is, that can be made to throw. */
+function memory(initial: Record<string, string> = {}, throws = false): Storage {
+	const items = new Map(Object.entries(initial))
+	const guard = () => {
+		if (throws) throw new Error('blocked')
+	}
+	return {
+		get length() {
+			return items.size
+		},
+		clear: () => items.clear(),
+		key: (i: number) => [...items.keys()][i] ?? null,
+		getItem: (k: string) => {
+			guard()
+			return items.get(k) ?? null
+		},
+		setItem: (k: string, v: string) => {
+			guard()
+			items.set(k, v)
+		},
+		removeItem: (k: string) => {
+			items.delete(k)
+		},
+	}
+}
+
+describe('readNavigation', () => {
+	it('reads trackpad when nothing is stored', () => {
+		expect(readNavigation(memory())).toBe('trackpad')
+	})
+
+	it('reads a stored mouse', () => {
+		expect(readNavigation(memory({ 'ttufx.navigation': 'mouse' }))).toBe('mouse')
+	})
+
+	it('reads a stored trackpad', () => {
+		expect(readNavigation(memory({ 'ttufx.navigation': 'trackpad' }))).toBe('trackpad')
+	})
+
+	it('reads trackpad for a value that is not a mode', () => {
+		expect(readNavigation(memory({ 'ttufx.navigation': 'wheel' }))).toBe('trackpad')
+	})
+
+	it('reads trackpad from a storage that throws', () => {
+		expect(readNavigation(memory({ 'ttufx.navigation': 'mouse' }, true))).toBe('trackpad')
+	})
+
+	it('reads trackpad with no storage', () => {
+		expect(readNavigation(null)).toBe('trackpad')
+	})
+})
+
+describe('writeNavigation', () => {
+	it('stores the mode under ttufx.navigation', () => {
+		const storage = memory()
+		writeNavigation(storage, 'mouse')
+		expect(storage.getItem('ttufx.navigation')).toBe('mouse')
+	})
+
+	it('does not throw when the storage throws', () => {
+		expect(() => writeNavigation(memory({}, true), 'mouse')).not.toThrow()
+	})
+
+	it('does not throw with no storage', () => {
+		expect(() => writeNavigation(null, 'mouse')).not.toThrow()
 	})
 })
