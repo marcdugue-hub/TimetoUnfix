@@ -3818,7 +3818,8 @@ export class BoardGateway {
 		// pointer input, no link and no click of the board (design D4).
 		const handDown = (e: PointerEvent) => {
 			if (e.pointerType === 'touch') return
-			if (e.button !== 0) {
+			// The primary button pans while Space holds the Hand; the middle one pans in any mode.
+			if (e.button !== 0 && e.button !== 1) {
 				if (this.hand.mode !== 'off') {
 					e.preventDefault()
 					e.stopImmediatePropagation()
@@ -3947,6 +3948,8 @@ export class BoardGateway {
 		// A press outside the text ends the edit session first, then acts as it would have.
 		const outside = (e: PointerEvent) => {
 			if (this.editing() === null) return
+			// A middle press over the board pans and leaves the text open (design D4).
+			if (e.button === 1 && e.target instanceof Node && root.contains(e.target)) return
 			if (e.target instanceof Element && e.target.closest('[data-text-ui]')) return
 			this.endEdit()
 		}
