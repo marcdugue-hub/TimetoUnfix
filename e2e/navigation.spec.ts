@@ -50,6 +50,17 @@ const minus = (page: Page) => page.getByTestId('zoom-out')
 const navigationSeparator = (page: Page) => page.getByTestId('zoom-navigation-separator')
 const tooltip = (page: Page) => page.getByRole('tooltip')
 
+/** The tooltip is shown whole, inside the window (the cluster sits at the bottom of the board). */
+async function expectInWindow(page: Page): Promise<void> {
+	const box = await tooltip(page).boundingBox()
+	const size = page.viewportSize()
+	if (!box || !size) throw new Error('the tooltip is not drawn')
+	expect(box.y).toBeGreaterThanOrEqual(0)
+	expect(box.y + box.height).toBeLessThanOrEqual(size.height)
+	expect(box.x).toBeGreaterThanOrEqual(0)
+	expect(box.x + box.width).toBeLessThanOrEqual(size.width)
+}
+
 /** The mode the buttons show: the one marked pressed, after checking that exactly one is. */
 async function shownMode(page: Page): Promise<'trackpad' | 'mouse'> {
 	const t = await trackpad(page).getAttribute('aria-pressed')
@@ -134,8 +145,10 @@ test.describe('The cluster opens with the navigation choice', () => {
 	test('The tooltip of the inactive button names the target mode', async ({ page }) => {
 		await mouse(page).hover()
 		await expect(tooltip(page)).toHaveText('Switch to mouse navigation')
+		await expectInWindow(page)
 		await trackpad(page).hover()
 		await expect(tooltip(page)).toHaveText('Trackpad navigation')
+		await expectInWindow(page)
 	})
 
 	test('Switching the mode keeps the camera, the selection and the tool', async ({ page }) => {
