@@ -8,13 +8,16 @@ import {
 	editorText,
 	eventLog,
 	openEditor,
+	openFile,
 	postIt,
 	pressEscape,
 	pressedTools,
 	readCamera,
 	readDocument,
 	readHistory,
+	readTtufx,
 	redo,
+	saveFile,
 	seed,
 	selectedIds,
 	setCamera,
@@ -376,5 +379,31 @@ test.describe('The navigation choice is remembered on the device', () => {
 		await expect(mouse(other)).toHaveAttribute('aria-pressed', 'true')
 		expect(await shownMode(other)).toBe('mouse')
 		await other.close()
+	})
+
+	test('Navigation is not part of the document', async ({ page, browser }) => {
+		await openEditor(page)
+		await expect(page).toHaveTitle('TimeToUnfix')
+		await chooseMouse(page)
+		// The press did not mark the document modified.
+		await expect(page).toHaveTitle('TimeToUnfix')
+		const saved = await saveFile(page)
+		const content = readTtufx(saved.bytes)
+		const written = JSON.stringify([content.manifest, content.document, content.readme])
+		expect(written).not.toMatch(/navigation|trackpad|"mouse"/i)
+		const other = await browser.newContext()
+		const fresh = await other.newPage()
+		await openEditor(fresh)
+		const opened = await openFile(fresh, saved.bytes)
+		expect(await shownMode(opened)).toBe('trackpad')
+		await other.close()
+	})
+
+	test('An unreadable stored mode falls back to Trackpad', async ({ page }) => {
+		await page.addInitScript(() => {
+			window.localStorage.setItem('ttufx.navigation', 'wheel')
+		})
+		await openEditor(page)
+		expect(await shownMode(page)).toBe('trackpad')
 	})
 })
