@@ -143,7 +143,10 @@ test.describe('The cluster holds the laser toggle', () => {
 		const ids = await cluster(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids).toEqual(['zoom-out', 'zoom-level', 'zoom-in', 'laser-tile'])
+		// The navigation buttons open the cluster (`mouse-wheel-zoom`): the zoom commands and the
+		// toggle are its last four buttons, and nothing follows the toggle.
+		expect(ids.slice(-4)).toEqual(['zoom-out', 'zoom-level', 'zoom-in', 'laser-tile'])
+		expect(ids.indexOf('laser-tile')).toBe(ids.length - 1)
 		// A visible vertical separator stands between the plus button and the toggle.
 		await expect(separator(page)).toBeVisible()
 		const plusBox = await plus(page).boundingBox()
