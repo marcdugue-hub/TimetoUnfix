@@ -3098,4 +3098,35 @@ test.describe('The navigation choice is named in both languages', () => {
 		await trackpad.hover()
 		await expect(tip).toHaveText('Trackpad navigation')
 	})
+
+	test('The Camera rows of the Help dialog follow the language', async ({ page }) => {
+		await openEditorInFrench(page)
+		const dialog = page.getByTestId('help-dialog')
+		const open = async () => {
+			await page.getByTestId('file-group').getByTestId('help-button').click()
+			await expect(dialog).toBeVisible()
+		}
+		const rows = page.getByTestId('help-group-camera').locator('[data-testid^="help-shortcut-"]')
+		await open()
+		await expect(rows.locator('dt')).toHaveText([
+			'Déplacer la vue (pavé tactile)',
+			'Zoom (pavé tactile)',
+			'Zoom (souris)',
+			'Choisir la navigation au pavé tactile ou à la souris (boutons en bas à droite)',
+			'Déplacer la vue avec la main',
+			'Déplacer la vue avec le bouton du milieu',
+		])
+		await page.keyboard.press('Escape')
+		await expect(dialog).toBeHidden()
+		await chooseLanguage(page, 'en')
+		await open()
+		await expect(rows.locator('dt')).toHaveText([
+			'Pan (trackpad)',
+			'Zoom (trackpad)',
+			'Zoom (mouse)',
+			'Choose trackpad or mouse navigation (buttons at the bottom right)',
+			'Pan with the hand',
+			'Pan with the middle button',
+		])
+	})
 })
