@@ -27,7 +27,7 @@ interface Props
 	pressed?: boolean
 	/** Set on a switch: the button then has the role `switch`. */
 	checked?: boolean
-	placement?: 'below' | 'right'
+	placement?: 'below' | 'above' | 'right'
 	className?: string
 	ref?: Ref<HTMLButtonElement>
 	children: ReactNode
