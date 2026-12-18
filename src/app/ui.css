@@ -1965,3 +1965,19 @@ textarea {
 svg[data-camera-moving] [filter] {
 	filter: none;
 }
+
+/*
+ * The temporary Hand (change mouse-wheel-zoom, design D4): an open hand while Space is held over
+ * the board, a closed hand during its pan. It wins over the hover cursors of the shapes while set.
+ */
+svg[data-board].hand-open,
+svg[data-board].hand-open * {
+	/* biome-ignore lint/complexity/noImportantStyles: the handles set their cursor inline. */
+	cursor: grab !important;
+}
+
+svg[data-board].hand-closed,
+svg[data-board].hand-closed * {
+	/* biome-ignore lint/complexity/noImportantStyles: the handles set their cursor inline. */
+	cursor: grabbing !important;
+}
