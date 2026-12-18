@@ -712,4 +712,48 @@ test.describe('Space and a drag pan the board with a temporary Hand', () => {
 		await page.keyboard.up('Space')
 		expect(await handShown(page, { x: from.x + 60, y: from.y })).toBe(false)
 	})
+
+	test('Focus loss turns the Hand off', async ({ page }) => {
+		await seed(page, WORLD)
+		const mark = await toScreen(page, MARK)
+		const from = await toScreen(page, EMPTY)
+		await page.mouse.move(from.x, from.y)
+		await page.keyboard.down('Space')
+		await page.mouse.down()
+		await page.mouse.move(from.x + 50, from.y, { steps: 5 })
+		// The window loses the focus; Space is released elsewhere, so no keyup reaches the page.
+		await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+		await page.mouse.move(from.x + 90, from.y, { steps: 4 })
+		await page.mouse.up()
+		expect((await toScreen(page, MARK)).x).toBeCloseTo(mark.x + 50, 0)
+		expect(await handShown(page, { x: from.x + 90, y: from.y })).toBe(false)
+		await page.mouse.move(from.x, from.y + 40)
+		await page.mouse.down()
+		await page.mouse.move(from.x + 80, from.y + 80, { steps: 5 })
+		expect(await drawnBrush(page)).toBe('rectangle')
+		await page.mouse.up()
+		await page.keyboard.up('Space')
+	})
+
+	test('A canceled pointer ends the Hand pan', async ({ page }) => {
+		await seed(page, WORLD)
+		const mark = await toScreen(page, MARK)
+		const from = await toScreen(page, EMPTY)
+		await page.mouse.move(from.x, from.y)
+		await page.keyboard.down('Space')
+		await page.mouse.down()
+		await page.mouse.move(from.x + 50, from.y, { steps: 5 })
+		await page
+			.getByTestId('board')
+			.evaluate((board) =>
+				board.dispatchEvent(
+					new PointerEvent('pointercancel', { pointerId: 1, pointerType: 'mouse', bubbles: true }),
+				),
+			)
+		await page.mouse.move(from.x + 120, from.y, { steps: 5 })
+		expect((await toScreen(page, MARK)).x).toBeCloseTo(mark.x + 50, 0)
+		await page.mouse.up()
+		await page.keyboard.up('Space')
+		expect((await toScreen(page, MARK)).x).toBeCloseTo(mark.x + 50, 0)
+	})
 })
