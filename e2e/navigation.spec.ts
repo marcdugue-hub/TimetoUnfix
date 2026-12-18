@@ -33,7 +33,7 @@ import {
 	WORLD,
 	wheel,
 } from './helpers'
-import { swipe, tabletPage } from './helpers/touch'
+import { PHONE, swipe, tabletPage } from './helpers/touch'
 
 /**
  * The navigation modes, the temporary Hand and the middle-button pan (change `mouse-wheel-zoom`).
@@ -369,6 +369,27 @@ test.describe('The mouse and pen gestures stay the same on every device', () => 
 		expect(after.x).toBeCloseTo(at.x, 0)
 		expect(after.y).toBeCloseTo(at.y, 0)
 		await page.context().close()
+	})
+
+	test('A mouse wheel zooms and a middle drag pans on a phone page', async ({ browser }) => {
+		const context = await browser.newContext({ ...PHONE, locale: 'en-US' })
+		await context.addInitScript(() => {
+			window.localStorage.setItem('ttufx.navigation', 'mouse')
+		})
+		const page = await context.newPage()
+		await openEditor(page)
+		await seed(page, WORLD)
+		const document = await readDocument(page)
+		await wheel(page, IN_A, { y: -100 })
+		const zoomed = await readCamera(page)
+		expect(zoomed.zoom).toBeGreaterThan(1)
+		const mark = await toScreen(page, IN_A)
+		await middleDrag(page, mark, 80, 0)
+		const after = await toScreen(page, IN_A)
+		expect(after.x).toBeCloseTo(mark.x + 80, 0)
+		expect((await readCamera(page)).zoom).toBe(zoomed.zoom)
+		expect(await readDocument(page)).toEqual(document)
+		await context.close()
 	})
 
 	test('A finger pan is the same in both navigation modes', async ({ browser }) => {
