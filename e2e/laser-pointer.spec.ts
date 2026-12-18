@@ -505,6 +505,22 @@ test.describe('The board is inert while the mode is on', () => {
 		expect((await laser(page)).on).toBe(true)
 	})
 
+	test('The Mouse mode wheel zooms in laser mode', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100)] })
+		const document = await readDocument(page)
+		await page.getByTestId('navigation-mouse').click()
+		await expect(page.getByTestId('navigation-mouse')).toHaveAttribute('aria-pressed', 'true')
+		await turnOn(page)
+		const at = await toScreen(page, { x: 150, y: 150 })
+		await wheel(page, { x: 150, y: 150 }, { x: 0, y: -100 })
+		expect((await readCamera(page)).zoom).toBeGreaterThan(1)
+		const after = await toScreen(page, { x: 150, y: 150 })
+		expect(after.x).toBeCloseTo(at.x, 0)
+		expect(after.y).toBeCloseTo(at.y, 0)
+		expect((await laser(page)).on).toBe(true)
+		expect(await readDocument(page)).toEqual(document)
+	})
+
 	test('An Alt drag duplicates nothing', async ({ page }) => {
 		await seed(page, { shapes: [base('A', 100, 100), bar('L', 'A', 160, 180, 100, 40)] })
 		const document = await readDocument(page)
