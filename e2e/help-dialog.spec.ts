@@ -282,6 +282,32 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 		await expect(page.getByTestId('help-shortcut-export').locator('dt')).toHaveText('Export')
 	})
 
+	test('The Camera group lists the navigation gestures', async ({ page }) => {
+		await openHelp(page)
+		const rows = await page
+			.getByTestId('help-group-camera')
+			.locator('[data-testid^="help-shortcut-"]')
+			.evaluateAll((nodes) =>
+				nodes.map((node) => ({
+					id: (node.getAttribute('data-testid') ?? '').replace('help-shortcut-', ''),
+					label: node.querySelector('dt')?.textContent?.trim() ?? '',
+					keys: node.querySelector('dd')?.textContent?.trim() ?? '',
+				})),
+			)
+		expect(rows).toEqual([
+			{ id: 'pan', label: 'Pan (trackpad)', keys: 'Wheel' },
+			{ id: 'zoom', label: 'Zoom (trackpad)', keys: 'Control+Wheel' },
+			{ id: 'zoom-mouse', label: 'Zoom (mouse)', keys: 'Wheel' },
+			{
+				id: 'navigation',
+				label: 'Choose trackpad or mouse navigation (buttons at the bottom right)',
+				keys: 'Click',
+			},
+			{ id: 'hand-pan', label: 'Pan with the hand', keys: 'Space+Drag' },
+			{ id: 'middle-pan', label: 'Pan with the middle button', keys: 'Middle drag' },
+		])
+	})
+
 	test('The Pages group lists the page shortcuts', async ({ page }) => {
 		await openHelp(page)
 		const ids = await shortcutsPanel(page)
