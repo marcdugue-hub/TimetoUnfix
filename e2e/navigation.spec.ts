@@ -82,6 +82,7 @@ test.describe('The zoom controls sit at the bottom right of the board area', () 
 			'zoom-out',
 			'zoom-level',
 			'zoom-in',
+			'hand-tool',
 			'laser-tile',
 		])
 		await expect(navigationSeparator(page)).toBeVisible()
