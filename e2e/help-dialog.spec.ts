@@ -305,6 +305,8 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 			},
 			{ id: 'hand-pan', label: 'Pan with the hand', keys: 'Space+Drag' },
 			{ id: 'middle-pan', label: 'Pan with the middle button', keys: 'Middle drag' },
+			{ id: 'hand-tool', label: 'Hand tool', keys: 'H' },
+			{ id: 'select-tool', label: 'Back to the selection tool', keys: 'V' },
 		])
 	})
 
@@ -419,7 +421,16 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 				'delete',
 				'cancel-drag',
 			],
-			'help-group-camera': ['pan', 'zoom', 'zoom-mouse', 'navigation', 'hand-pan', 'middle-pan'],
+			'help-group-camera': [
+				'pan',
+				'zoom',
+				'zoom-mouse',
+				'navigation',
+				'hand-pan',
+				'middle-pan',
+				'hand-tool',
+				'select-tool',
+			],
 			'help-group-pages': ['previous-page', 'next-page'],
 			'help-group-presentation': [
 				'present',
