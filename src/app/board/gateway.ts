@@ -3841,6 +3841,8 @@ export class BoardGateway {
 	 */
 	setHandTool(on: boolean): void {
 		if (on === this.hand.tool) return
+		// Turning the Hand on disarms an armed creation tool.
+		if (on && this.lastDelta?.tool) this.setTool(null)
 		this.setHand(on ? toolOn(this.hand) : toolOff(this.hand))
 		this.handToolListener?.(on)
 	}
@@ -4155,6 +4157,27 @@ export class BoardGateway {
 				}
 				return
 			}
+			// H turns the Hand tool on, V goes back to the selection tool (change `hand-tool`, design
+			// D2), on the board and the buttons of the page; a text field and a menu keep the letters.
+			// The core never sees them.
+			if (command === 'handTool' || command === 'selectTool') {
+				if (!pageKeyOwner(e.target instanceof Element ? e.target : null)) return
+				e.preventDefault()
+				if (!e.repeat) this.setHandTool(command === 'handTool')
+				return
+			}
+			// Escape with the Hand tool on leaves it and keeps the selection (design D2): the meanings
+			// Escape had before (a dialog, a menu, an open text, the laser, the presentation) come first.
+			if (
+				k === 'escape' &&
+				this.hand.tool &&
+				!this.contextMenu?.isOpen() &&
+				pageKeyOwner(e.target instanceof Element ? e.target : null)
+			) {
+				e.preventDefault()
+				this.setHandTool(false)
+				return
+			}
 			// Page Up and Page Down change the page (change `pages-ui`, design D6), with no modifier,
 			// on the board and the buttons of the page; a text field and the page list keep them.
 			if (command === 'previousPage' || command === 'nextPage') {
@@ -4197,15 +4220,8 @@ export class BoardGateway {
 				e.preventDefault()
 			}
 			// Select all is decided with the controls of the page (`isBoardKey` above); every other
-			// command of the table blocks the browser's own accelerator. H and V carry no accelerator:
-			// a text field keeps them as letters.
-			if (
-				command !== null &&
-				command !== 'selectAll' &&
-				command !== 'handTool' &&
-				command !== 'selectTool'
-			)
-				e.preventDefault()
+			// command of the table blocks the browser's own accelerator.
+			if (command !== null && command !== 'selectAll') e.preventDefault()
 			// Safari goes back in the page history on Backspace, which would drop the board.
 			if (k === 'backspace' || k === 'delete') e.preventDefault()
 			this.send({ type: 'keyDown', key: e.key, mods, t: e.timeStamp })
