@@ -107,3 +107,6 @@ The brief left these choices; the pull request lists them:
 13. The laser hint keeps its 34-pixel distance from the wider cluster (`max-width` 290 + 34 in `ui.css`).
 14. The read-only presentation scenario of the Hand presents one slide: the release of a drag is a click of the presentation, which goes to the next slide when there is one.
 15. H and V are prevented and never reach the core where the page owns the key; Escape that leaves the Hand is not sent to the core either, so it keeps the selection.
+16. H and V keep the Hand state while a menu owns focus. The gateway checks for the menu only for these two shortcuts; the shared page-navigation ownership rule stays as it is.
+17. The existing bilingual Camera inventory and the full capture inventory add the new rows and screen names, respectively. The exact counts and ordering remain checked. The color-palette bounds scenario selects the same Crew on its visible side because its center now sits under the cluster; the fixture and the four bounds assertions stay as they are.
+18. The Mac used for the batch has Caveat faces installed locally. The font-load failure test returns true from `document.fonts.check` on both the base commit and this branch in that environment. Keep the same assertion and require the complete Chromium suite to pass in a clean environment.
