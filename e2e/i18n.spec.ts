@@ -3130,3 +3130,19 @@ test.describe('The navigation choice is named in both languages', () => {
 		])
 	})
 })
+
+test.describe('The Hand tool is named in both languages', () => {
+	test('The Hand toggle is named in both languages', async ({ page }) => {
+		await openEditorInFrench(page)
+		const hand = page.getByTestId('hand-tool')
+		const tip = page.getByRole('tooltip')
+		await expect(hand).toHaveAttribute('aria-label', 'Main (H)')
+		await hand.hover()
+		await expect(tip).toHaveText('Main (H)')
+		await chooseLanguage(page, 'en')
+		await expect(hand).toHaveAttribute('aria-label', 'Hand (H)')
+		await page.mouse.move(0, 0)
+		await hand.hover()
+		await expect(tip).toHaveText('Hand (H)')
+	})
+})
