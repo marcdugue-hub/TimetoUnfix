@@ -93,6 +93,20 @@ describe('The navigation screens are declared', () => {
 		expect(expectedShots(selectScreens(SCREENS, names)).sort()).toEqual(
 			names.flatMap((n) => [`${n}.png`, `${n}--themed.png`]).sort(),
 		)
+		// The whole declared list, exactly and in declared order: the six themed screens, then these four.
+		const declared = [
+			'sign-in',
+			'owner-screen',
+			'documents',
+			'share-dialog',
+			'account-menu',
+			'privacy',
+			...names,
+		]
+		expect(SCREENS.map((s) => s.name)).toEqual(declared)
+		expect(expectedShots(selectScreens(SCREENS, []))).toEqual(
+			declared.flatMap((n) => [`${n}.png`, `${n}--themed.png`]),
+		)
 	})
 })
 
