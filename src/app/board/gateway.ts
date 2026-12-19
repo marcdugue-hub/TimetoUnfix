@@ -4163,7 +4163,8 @@ export class BoardGateway {
 			// D2), on the board and the buttons of the page; a text field and a menu keep the letters.
 			// The core never sees them.
 			if (command === 'handTool' || command === 'selectTool') {
-				if (!pageKeyOwner(e.target instanceof Element ? e.target : null)) return
+				const target = e.target instanceof Element ? e.target : null
+				if (target?.closest('[role="menu"]') || !pageKeyOwner(target)) return
 				e.preventDefault()
 				if (!e.repeat) this.setHandTool(command === 'handTool')
 				return
