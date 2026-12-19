@@ -466,6 +466,8 @@ export function BoardPage({
 	const setLaserMode = (on: boolean) => {
 		// Entering the mode closes an open text exactly as Escape does, and keeps its undo step.
 		if (on) gateway.current?.endEdit()
+		// The laser and the Hand tool exclude each other (change `hand-tool`, design D3).
+		if (on) gateway.current?.setHandTool(false)
 		laserOn.current = on
 		setLaser(on)
 	}

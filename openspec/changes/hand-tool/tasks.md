@@ -45,9 +45,9 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 5. Leaving for a creation tool or the laser (`board-interaction`)
 
-- [ ] 5.1 Red (`e2e/hand-tool.spec.ts`): `The Hand tool is left for the selection tool or a creation tool ›` `A creation tile leaves the Hand and arms its tool` and `The laser toggle turns the Hand off`. Run `$PORTS npx playwright test e2e/hand-tool.spec.ts --project=chromium -g "creation tile leaves|laser toggle turns the Hand off"`, expected failure: the Hand toggle is still pressed, and the click after the Crew tile pans instead of creating a Crew.
-- [ ] 5.2 Green: `gateway.setTool(kind)` with a kind turns the tool off first; `setLaserMode(true)` in `BoardPage.tsx` turns it off (design D3). Run the command of 5.1 and of 3.2.
-- [ ] 5.3 Refactor only if the wiring calls for it (for example the tool rules of the gateway in one small method), in a `refactor:` commit with its `Green:` line: `npx vitest run src/app/board/hand.test.ts` and `$PORTS npx playwright test e2e/hand-tool.spec.ts --project=chromium`, all green, tests unchanged.
+- [x] 5.1 Red (`e2e/hand-tool.spec.ts`): `The Hand tool is left for the selection tool or a creation tool ›` `A creation tile leaves the Hand and arms its tool` and `The laser toggle turns the Hand off`. Run `$PORTS npx playwright test e2e/hand-tool.spec.ts --project=chromium -g "creation tile leaves|laser toggle turns the Hand off"`, expected failure: the Hand toggle is still pressed, and the click after the Crew tile pans instead of creating a Crew.
+- [x] 5.2 Green: `gateway.setTool(kind)` with a kind turns the tool off first; `setLaserMode(true)` in `BoardPage.tsx` turns it off (design D3). Run the command of 5.1 and of 3.2.
+- [x] 5.3 Refactor only if the wiring calls for it (for example the tool rules of the gateway in one small method), in a `refactor:` commit with its `Green:` line: `npx vitest run src/app/board/hand.test.ts` and `$PORTS npx playwright test e2e/hand-tool.spec.ts --project=chromium`, all green, tests unchanged.
 
 ## 6. Help and dictionaries (`help-dialog`, `i18n`)
 

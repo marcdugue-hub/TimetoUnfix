@@ -2655,6 +2655,8 @@ export class BoardGateway {
 
 	/** Arms the creation tool for a kind, or disarms it. The core owns the tool; this relays. */
 	setTool(kind: string | null): void {
+		// Choosing a creation tool leaves the Hand tool (change `hand-tool`, design D3).
+		if (kind !== null) this.setHandTool(false)
 		this.send({ type: 'setTool', kind: kind ?? undefined, t: performance.now() })
 	}
 
