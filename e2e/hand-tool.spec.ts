@@ -224,6 +224,27 @@ test.describe('The Hand tool pans the board with a primary drag', () => {
 		await expect(handToggle(page)).toHaveAttribute('aria-pressed', 'false')
 	})
 
+	test('H and V leave the Hand unchanged in the zoom menu', async ({ page }) => {
+		const menu = page.getByTestId('zoom-menu')
+		const checkedLevel = menu.getByRole('menuitemradio', { checked: true })
+
+		await openEditor(page)
+		await expect(handToggle(page)).toHaveAttribute('aria-pressed', 'false')
+		await page.getByTestId('zoom-level').click()
+		await expect(checkedLevel).toBeFocused()
+		await page.keyboard.press('h')
+		await expect.soft(handToggle(page)).toHaveAttribute('aria-pressed', 'false')
+		await expect(checkedLevel).toBeFocused()
+
+		await openEditor(page)
+		await handOn(page)
+		await page.getByTestId('zoom-level').click()
+		await expect(checkedLevel).toBeFocused()
+		await page.keyboard.press('v')
+		await expect.soft(handToggle(page)).toHaveAttribute('aria-pressed', 'true')
+		await expect(checkedLevel).toBeFocused()
+	})
+
 	test('H with the accelerator does not turn the Hand on', async ({ page }) => {
 		await openEditor(page)
 		await seed(page, WORLD)
