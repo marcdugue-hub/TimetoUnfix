@@ -1,18 +1,35 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import {
+	centerOf,
 	click,
+	copyShortcut,
 	drag,
+	drawnBrush,
 	editingId,
 	editorText,
+	expectShown,
+	frame,
+	modifier,
 	openEditor,
+	openPageList,
+	pageNameField,
+	pageRow,
+	pasteShortcut,
 	postIt,
+	presentShortcut,
+	readCamera,
 	readDocument,
 	readHistory,
+	readPresentation,
+	readShape,
 	seed,
+	selectedIds,
+	toScreen,
 	undo,
 	WORLD,
 } from './helpers'
+import { swipe, tabletPage, tap } from './helpers/touch'
 
 /**
  * The permanent Hand tool (change `hand-tool`): the Hand toggle of the zoom cluster, the H and V
@@ -23,12 +40,38 @@ import {
 
 test.use({ locale: 'en-US' })
 
-/** A point of the outline of the Base A of `WORLD`. */
+/** A point of the outline of the Base A of `WORLD`, an empty place of its background. */
 const A_OUTLINE = { x: 100, y: 200 }
+const EMPTY = { x: 700, y: 500 }
 
 const handToggle = (page: Page) => page.getByTestId('hand-tool')
 const laserToggle = (page: Page) => page.getByTestId('laser-tile')
 const tooltip = (page: Page) => page.getByRole('tooltip')
+
+/** The document point under the centre of the visible board area. */
+async function centreInDocument(page: Page): Promise<{ x: number; y: number }> {
+	const area = await page.getByTestId('board-area').boundingBox()
+	if (!area) throw new Error('the board area is not drawn')
+	const camera = await readCamera(page)
+	return { x: camera.x + area.width / 2 / camera.zoom, y: camera.y + area.height / 2 / camera.zoom }
+}
+
+/** Opens the text of the Post-it under a document point and waits for the editor to take the keys. */
+async function openText(page: Page, at: { x: number; y: number }): Promise<void> {
+	await click(page, at)
+	await page.keyboard.press('Enter')
+	await expect(page.getByTestId('text-editor-input')).toBeFocused()
+}
+
+/** Two frames of 1280 by 720, the slides "A" and "B" of a presentation. */
+const DECK = {
+	nextId: 100,
+	settings: { nonOverlap: true, guides: false },
+	shapes: [
+		frame({ id: 'A', x: 0, y: 0, w: 1280, h: 720, name: 'A' }),
+		frame({ id: 'B', x: 2000, y: 0, w: 1280, h: 720, name: 'B' }),
+	],
+}
 
 function overlap(
 	a: { x: number; y: number; width: number; height: number },
@@ -98,5 +141,125 @@ test.describe('The cluster holds the Hand toggle', () => {
 		expect(overlap(drawn, laser)).toBe(false)
 		expect(await editingId(page)).toBe('P')
 		expect(await editorText(page)).toBe('Alpha')
+	})
+})
+
+test.describe('The Hand tool pans the board with a primary drag', () => {
+	test('A control still works with the Hand on', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, WORLD)
+		await handToggle(page).click()
+		await expect(handToggle(page)).toHaveAttribute('aria-pressed', 'true')
+		const centre = await centreInDocument(page)
+		await page.getByTestId('zoom-in').click()
+		expect((await readCamera(page)).zoom).toBeCloseTo(1.1, 10)
+		const after = await centreInDocument(page)
+		expect(after.x).toBeCloseTo(centre.x, 5)
+		expect(after.y).toBeCloseTo(centre.y, 5)
+		await expect(handToggle(page)).toHaveAttribute('aria-pressed', 'true')
+	})
+
+	test('H in an open text types a letter', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, { shapes: [postIt('P', 400, 300, 200, 200, 'Plan')] })
+		await openText(page, { x: 500, y: 400 })
+		await page.keyboard.press('End')
+		await page.keyboard.type(' H')
+		expect(await editorText(page)).toBe('Plan H')
+		await expect(handToggle(page)).toHaveAttribute('aria-pressed', 'false')
+	})
+
+	test('H and V in a text field type letters', async ({ page }) => {
+		await openEditor(page)
+		await openPageList(page)
+		await pageRow(page, 'Page 1').locator('.page-row-name').dblclick()
+		await expect(pageNameField(page)).toBeFocused()
+		await page.keyboard.press(`${await modifier(page)}+a`)
+		await page.keyboard.type('HV')
+		await expect(pageNameField(page)).toHaveValue('HV')
+		await expect(handToggle(page)).toHaveAttribute('aria-pressed', 'false')
+	})
+
+	test('H with the accelerator does not turn the Hand on', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, WORLD)
+		const over = await toScreen(page, EMPTY)
+		await page.mouse.move(over.x, over.y)
+		await page.keyboard.press(`${await modifier(page)}+h`)
+		await expect(handToggle(page)).toHaveAttribute('aria-pressed', 'false')
+	})
+
+	test('The paste shortcut keeps its role with the Hand on', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, { shapes: [postIt('P', 300, 300)] })
+		await click(page, { x: 400, y: 400 })
+		expect(await selectedIds(page)).toEqual(['P'])
+		await copyShortcut(page)
+		await handToggle(page).click()
+		const over = await toScreen(page, EMPTY)
+		await page.mouse.move(over.x, over.y)
+		await pasteShortcut(page)
+		await expect
+			.poll(async () => (await readDocument(page)).shapes.filter((s) => s.kind === 'postIt').length)
+			.toBe(2)
+		await expect(handToggle(page)).toHaveAttribute('aria-pressed', 'true')
+	})
+
+	test('A reload starts with the selection tool', async ({ page }) => {
+		await openEditor(page)
+		await handToggle(page).click()
+		await expect(handToggle(page)).toHaveAttribute('aria-pressed', 'true')
+		await page.reload()
+		await page.waitForFunction(() => window.__e2e?.ready === true)
+		await expect(handToggle(page)).toHaveAttribute('aria-pressed', 'false')
+		await seed(page, WORLD)
+		const from = await toScreen(page, EMPTY)
+		await page.mouse.move(from.x, from.y)
+		await page.mouse.down()
+		await page.mouse.move(from.x + 80, from.y + 60, { steps: 5 })
+		expect(await drawnBrush(page)).toBe('rectangle')
+		await page.mouse.up()
+	})
+
+	test('H during a presentation is the highlighter', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, DECK)
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		await page.keyboard.press('h')
+		expect((await readPresentation(page)).highlighter).toBe(true)
+		await page.keyboard.press('Escape')
+		await expect.poll(async () => (await readPresentation(page)).running).toBe(false)
+		await expect(handToggle(page)).toHaveAttribute('aria-pressed', 'false')
+	})
+
+	test('A finger drag on a shape keeps its touch behavior with the Hand on', async ({
+		browser,
+	}) => {
+		const page = await tabletPage(browser)
+		await seed(page, { shapes: [postIt('P', 200, 200)] })
+		await tap(page, await toScreen(page, await centerOf(page, 'P')))
+		expect(await selectedIds(page)).toEqual(['P'])
+		// The move `touch-input` gives a finger drag of 40 pixels, the Hand off.
+		const start = await readShape(page, 'P')
+		let from = await toScreen(page, await centerOf(page, 'P'))
+		await swipe(page, from, { x: from.x + 40, y: from.y })
+		const moved = await readShape(page, 'P')
+		const expected = { dx: moved.x - start.x, dy: moved.y - start.y }
+		await tap(
+			page,
+			await (async () => {
+				const box = await handToggle(page).boundingBox()
+				if (!box) throw new Error('the Hand toggle is not drawn')
+				return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+			})(),
+		)
+		await expect(handToggle(page)).toHaveAttribute('aria-pressed', 'true')
+		from = await toScreen(page, await centerOf(page, 'P'))
+		await swipe(page, from, { x: from.x + 40, y: from.y })
+		const after = await readShape(page, 'P')
+		expect({ dx: after.x - moved.x, dy: after.y - moved.y }).toEqual(expected)
+		await expect(handToggle(page)).toHaveAttribute('aria-pressed', 'true')
+		await page.context().close()
 	})
 })
