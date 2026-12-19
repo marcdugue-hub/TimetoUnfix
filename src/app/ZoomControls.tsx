@@ -196,6 +196,7 @@ export function ZoomControls({
 			<IconButton
 				label={t('zoom.hand')}
 				testId="hand-tool"
+				placement="above"
 				pressed={handTool}
 				data-text-ui=""
 				onClick={() => onHandTool(!handTool)}
