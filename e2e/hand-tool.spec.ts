@@ -644,3 +644,25 @@ test.describe('Navigating is camera state and never an undo step', () => {
 		expect(await readCamera(page)).toEqual(camera)
 	})
 })
+
+test.describe('The Hand tool is left for the selection tool or a creation tool', () => {
+	test('A creation tile leaves the Hand and arms its tool', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, { shapes: [] })
+		await handOn(page)
+		await armTool(page, 'crewBar')
+		await expect(handToggle(page)).toHaveAttribute('aria-pressed', 'false')
+		expect(await pressedTools(page)).toEqual(['crewBar'])
+		const at = await toScreen(page, EMPTY)
+		await page.mouse.click(at.x, at.y)
+		expect((await readDocument(page)).shapes.filter((s) => s.kind === 'crewBar')).toHaveLength(1)
+	})
+
+	test('The laser toggle turns the Hand off', async ({ page }) => {
+		await openEditor(page)
+		await handOn(page)
+		await laserToggle(page).click()
+		await expect(laserToggle(page)).toHaveAttribute('aria-pressed', 'true')
+		await expect(handToggle(page)).toHaveAttribute('aria-pressed', 'false')
+	})
+})
