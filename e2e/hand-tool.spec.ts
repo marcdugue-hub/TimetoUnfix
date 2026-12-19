@@ -20,6 +20,7 @@ import {
 	pasteShortcut,
 	postIt,
 	presentShortcut,
+	pressedTools,
 	readCamera,
 	readDocument,
 	readHistory,
@@ -564,5 +565,38 @@ test.describe('The Hand tool pans the board with a primary drag', () => {
 		await page.keyboard.press('h')
 		await expect(handToggle(page)).toHaveAttribute('aria-pressed', 'true')
 		expect(await cursorAt(page, over)).toBe('grab')
+	})
+})
+
+test.describe('The Hand tool is left for the selection tool or a creation tool', () => {
+	test('V returns to the selection tool', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, { shapes: [postIt('P', 300, 300)] })
+		await handOn(page)
+		const from = await toScreen(page, { x: 200, y: 200 })
+		await page.mouse.move(from.x, from.y)
+		await page.keyboard.press('v')
+		await expect(handToggle(page)).toHaveAttribute('aria-pressed', 'false')
+		await page.mouse.down()
+		await page.mouse.move(from.x + 350, from.y + 350, { steps: 8 })
+		expect(await drawnBrush(page)).toBe('rectangle')
+		await page.mouse.up()
+		expect(await selectedIds(page)).toEqual(['P'])
+	})
+
+	test('Turning the Hand on disarms the armed tool', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, { shapes: [] })
+		await armTool(page, 'crewBar')
+		const mark = await toScreen(page, MARK)
+		const at = await toScreen(page, EMPTY)
+		await page.mouse.move(at.x, at.y)
+		await page.keyboard.press('h')
+		await dragBy(page, at, 60, 0)
+		await page.keyboard.press('v')
+		await page.mouse.click(at.x - 200, at.y)
+		expect((await readDocument(page)).shapes.filter((s) => s.kind === 'crewBar')).toHaveLength(0)
+		expect(await pressedTools(page)).toEqual([])
+		expect((await toScreen(page, MARK)).x).toBeCloseTo(mark.x + 60, 0)
 	})
 })
