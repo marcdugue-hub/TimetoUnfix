@@ -15,7 +15,8 @@ import {
 
 /**
  * A key of a combination: the accelerator is `mod` (Cmd on macOS, Ctrl elsewhere), the physical
- * Control key is `control`, the mouse gestures are `click`, `drag`, `wheel` and `doubleclick`, and
+ * Control key is `control`, the mouse gestures are `click`, `drag`, `wheel`, `doubleclick` and
+ * `middledrag` (a drag with the middle button), and
  * any other token is a letter or a digit written on its key.
  */
 export type Token = string
@@ -78,6 +79,7 @@ const KEY_NAMES: Record<string, string> = {
 	click: 'Click',
 	drag: 'Drag',
 	wheel: 'Wheel',
+	middledrag: 'Middle drag',
 	doubleclick: 'Double click',
 	pageup: 'Page Up',
 	pagedown: 'Page Down',
@@ -177,6 +179,11 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
 		shortcuts: [
 			{ id: 'pan', label: 'help.shortcut.pan', keys: [['wheel']] },
 			{ id: 'zoom', label: 'help.shortcut.zoom', keys: [['control', 'wheel']] },
+			// The navigation modes, the temporary Hand and the middle pan (change `mouse-wheel-zoom`).
+			{ id: 'zoom-mouse', label: 'help.shortcut.zoomMouse', keys: [['wheel']] },
+			{ id: 'navigation', label: 'help.shortcut.navigation', keys: [['click']] },
+			{ id: 'hand-pan', label: 'help.shortcut.handPan', keys: [['space', 'drag']] },
+			{ id: 'middle-pan', label: 'help.shortcut.middlePan', keys: [['middledrag']] },
 		],
 	},
 	{

@@ -259,7 +259,7 @@ test.describe('The four Turf types are four grey bands', () => {
 		const turfBefore = await readShape(page, turfId)
 		const crewBefore = await readShape(page, crewId)
 		// The top band of the Turf, above the label area of the crew.
-		await click(page, { x: 900, y: 700 })
+		await click(page, { x: 900, y: 560 })
 		await drag(
 			page,
 			{ x: turfBefore.x + turfBefore.w / 2, y: turfBefore.y + 6 },

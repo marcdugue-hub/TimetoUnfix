@@ -114,11 +114,23 @@ import { effectiveVerticalAlign } from '../text/valign'
 import { sessionSeed } from './authorSeed'
 import { badgeNumber } from './badge'
 import { boardOwnsClipboardEvent } from './clipboard-events'
+import {
+	HAND_OFF,
+	type Hand,
+	blur as handBlur,
+	cancel as handCancel,
+	handCursor,
+	press as handPress,
+	release as handRelease,
+	spaceDown,
+	spaceUp,
+} from './hand'
 import { type ImageReason, type ImageRefusal, ImageUrls, sniffMime } from './image'
 import { commandFor, type KeyCommand, platformNow } from './key-bindings'
 import { boardOwnsKeyEvent, isBoardKey, pageKeyOwner } from './keyboard-events'
 import { isMarker } from './marker'
 import { modalDialogOpen } from './modal-dialog'
+import { type NavigationMode, wheelInput } from './navigation'
 import { type PasteFile, planPaste } from './paste-plan'
 import { boundsOf } from './rotation'
 import { Scene } from './scene'
@@ -606,6 +618,24 @@ export class BoardGateway {
 	/** The listeners of every delta an input gave (the online client, collab-spike design D6). */
 	private readonly deltaListeners = new Set<(delta: Delta) => void>()
 	private pressed = false
+	/** The navigation mode of the wheel, a preference of the page (change `mouse-wheel-zoom`). */
+	private navigation: NavigationMode = 'trackpad'
+	/** The temporary Hand and the middle pan (change `mouse-wheel-zoom`, design D4). */
+	private hand: Hand = HAND_OFF
+	/** The board point of the pointer at the last step of a running Hand pan. */
+	private panAt: { x: number; y: number } | null = null
+	/**
+	 * A middle press began over the board and its release has not finished: the paste of the
+	 * primary selection that Chromium on Linux makes on that release is dropped (design D4). The
+	 * prevented pointerdown suppresses the compatibility mousedown, so preventing it cannot stop
+	 * that paste.
+	 */
+	private middleHeld = false
+	/**
+	 * The control that last took the focus from a press of the pointer, not from the keyboard: it
+	 * leaves Space to the board (a key pressed later would make it `:focus-visible`).
+	 */
+	private pointerFocus: Element | null = null
 	private perfOn = false
 	private perfMoves: number[] = []
 	private perfHandles: number[] = []
@@ -882,6 +912,14 @@ export class BoardGateway {
 	setReadOnly(on: boolean): void {
 		this.readOnlyAsked = on
 		this.send({ type: 'setReadOnly', on: on || this.deviceViewOnly, t: 0 }, false)
+	}
+
+	/**
+	 * The navigation mode that decides what the wheel does (change `mouse-wheel-zoom`, design D1).
+	 * A preference of the page, not an input: it is neither recorded nor replayed.
+	 */
+	setNavigation(mode: NavigationMode): void {
+		this.navigation = mode
 	}
 
 	/**
@@ -3683,18 +3721,21 @@ export class BoardGateway {
 		if (href && link_address(href) === href) this.host.openExternal(href)
 	}
 
-	/** The wheel and the zoom gesture move the camera, over the board and over an open shape. */
+	/**
+	 * The wheel and the zoom gesture move the camera, over the board and over an open shape, by the
+	 * rule of the navigation mode (change `mouse-wheel-zoom`, design D1).
+	 */
 	private forwardWheel(e: WheelEvent): void {
 		e.preventDefault()
-		const lines = e.deltaMode === 1 ? 16 : 1
-		this.send({
-			type: 'wheel',
+		const input = wheelInput(this.navigation, {
 			...this.local(e),
-			dx: e.deltaX * lines,
-			dy: e.deltaY * lines,
+			deltaX: e.deltaX,
+			deltaY: e.deltaY,
+			deltaMode: e.deltaMode,
 			mods: modsOf(e),
 			t: e.timeStamp,
 		})
+		if (input) this.send(input)
 	}
 
 	/**
@@ -3754,8 +3795,100 @@ export class BoardGateway {
 		})
 	}
 
+	/**
+	 * True when Space may turn the Hand on: the focus is on the board, not in a text, a field, a
+	 * dialog, a menu, a control reached with the keyboard, an open shape or under a modal dialog
+	 * (design D4). A button that only holds the focus of a mouse click gives Space to the board.
+	 */
+	private handEligible(target: Element | null): boolean {
+		if (modalDialogOpen() || this.editing() !== null) return false
+		if (!pageKeyOwner(target)) return false
+		if (!target) return true
+		if (target.closest('[role="dialog"], [role="menu"]')) return false
+		const control = target.closest('button, [role="menuitemradio"]')
+		if (control) return control === this.pointerFocus
+		return !target.closest('[data-text-ui]')
+	}
+
+	/** The Hand is armed or pans: the laser leaves the presses to it (design D4). */
+	handActive(): boolean {
+		return this.hand.mode !== 'off'
+	}
+
+	/** Space with the focus on `target` turns the Hand on: the laser leaves the key to it. */
+	handTakesSpace(target: EventTarget | null): boolean {
+		return this.handEligible(target instanceof Element ? target : null)
+	}
+
+	/** Moves the Hand to a new state and shows its cursor over the board. */
+	private setHand(hand: Hand): void {
+		this.hand = hand
+		const cursor = handCursor(hand)
+		this.root.classList.toggle('hand-open', cursor === 'grab')
+		this.root.classList.toggle('hand-closed', cursor === 'grabbing')
+		if (hand.mode !== 'panning') this.panAt = null
+	}
+
 	attach(): () => void {
 		const root = this.root
+		// The Hand takes its presses before the board (capture phase): a press it takes reaches no
+		// pointer input, no link and no click of the board (design D4).
+		const handDown = (e: PointerEvent) => {
+			if (e.pointerType === 'touch') return
+			this.middleHeld = e.button === 1
+			// The primary button pans while Space holds the Hand; the middle one pans in any mode.
+			if (e.button !== 0 && e.button !== 1) {
+				if (this.hand.mode !== 'off') {
+					e.preventDefault()
+					e.stopImmediatePropagation()
+				}
+				return
+			}
+			const { hand, taken } = handPress(this.hand, e.button, { gestureRunning: this.pressed })
+			if (!taken) return
+			e.preventDefault()
+			e.stopImmediatePropagation()
+			const starts = hand.mode === 'panning' && this.hand.mode !== 'panning'
+			this.setHand(hand)
+			if (starts) {
+				root.setPointerCapture(e.pointerId)
+				this.panAt = this.local(e)
+			}
+		}
+		// A pan moves the camera so that the board point under the pointer stays under it.
+		const handMove = (e: PointerEvent) => {
+			if (this.hand.mode !== 'panning' || !this.panAt || e.pointerType === 'touch') return
+			e.stopImmediatePropagation()
+			const at = this.local(e)
+			const c = this.board.camera()
+			this.placeCamera({
+				x: c.x - (at.x - this.panAt.x) / c.zoom,
+				y: c.y - (at.y - this.panAt.y) / c.zoom,
+				zoom: c.zoom,
+			})
+			this.panAt = at
+		}
+		// The paste of the primary selection comes in the same task as the release: the flag stays
+		// on until that task is over.
+		const middleUp = (e: PointerEvent) => {
+			if (e.button === 1 && this.middleHeld)
+				setTimeout(() => {
+					this.middleHeld = false
+				}, 0)
+		}
+		// Taken before any other listener, the open text's included (capture phase on the window).
+		const middlePaste = (e: ClipboardEvent) => {
+			if (!this.middleHeld) return
+			e.preventDefault()
+			e.stopImmediatePropagation()
+		}
+		const handUp = (e: PointerEvent) => {
+			if (this.hand.mode !== 'panning' || e.pointerType === 'touch') return
+			e.stopImmediatePropagation()
+			this.setHand(handRelease(this.hand, e.button))
+			if (this.hand.mode !== 'panning' && root.hasPointerCapture(e.pointerId))
+				root.releasePointerCapture(e.pointerId)
+		}
 		const touchDown = (e: PointerEvent) => {
 			e.preventDefault()
 			this.touchInput(e, 'down', mouseDown)
@@ -3837,6 +3970,7 @@ export class BoardGateway {
 		// right click, but a Control press is the lasso: it opens no menu.
 		const menu = (e: MouseEvent) => {
 			e.preventDefault()
+			if (this.hand.mode !== 'off') return
 			if (IS_MAC && e.ctrlKey) return
 			if (this.contextMenu?.isOpen() || modalDialogOpen() || this.pressed) return
 			const delta = this.send({ type: 'contextPress', ...this.local(e), t: e.timeStamp })
@@ -3846,6 +3980,8 @@ export class BoardGateway {
 		// A press outside the text ends the edit session first, then acts as it would have.
 		const outside = (e: PointerEvent) => {
 			if (this.editing() === null) return
+			// A middle press over the board pans and leaves the text open (design D4).
+			if (e.button === 1 && e.target instanceof Node && root.contains(e.target)) return
 			if (e.target instanceof Element && e.target.closest('[data-text-ui]')) return
 			this.endEdit()
 		}
@@ -3959,6 +4095,21 @@ export class BoardGateway {
 			// The keys of the number field of the badge toolbar are the field's: Delete and Backspace
 			// edit the number, the arrows move the caret, and the board does not see them.
 			if (e.target instanceof Element && e.target.closest('[data-badge-field]')) return
+			// Space on the board turns the temporary Hand on (change `mouse-wheel-zoom`, design D4):
+			// the page never scrolls and the core never sees the key. Elsewhere Space keeps its role.
+			if (k === ' ') {
+				const target = e.target instanceof Element ? e.target : null
+				const eligible = this.handEligible(target)
+				this.setHand(
+					spaceDown(this.hand, { repeat: e.repeat, eligible, gestureRunning: this.pressed }),
+				)
+				if (eligible) {
+					e.preventDefault()
+					const control = target?.closest('button, [role="menuitemradio"]')
+					if (control instanceof HTMLElement) control.blur()
+					return
+				}
+			}
 			// Enter and Space on a button or a menu entry press it: the board does not take them.
 			if (
 				(k === 'enter' || k === ' ') &&
@@ -4026,7 +4177,30 @@ export class BoardGateway {
 			// Enter opened a shape: the key must not reach the text that now has the focus.
 			if (k === 'enter' && this.editing() !== null) e.preventDefault()
 		}
+		// A middle press over the board is the Hand's: no autoscroll, no paste of the primary
+		// selection of Linux (design D4). Over a control, outside the board, it is left alone.
+		const middleDefault = (e: MouseEvent) => {
+			if (e.button === 1) e.preventDefault()
+		}
+		// A lost focus or a canceled pointer never leaves the Hand on: the pan ends where it is.
+		const handOff = () => {
+			if (this.hand !== HAND_OFF) this.setHand(handBlur(this.hand))
+		}
+		const hidden = () => {
+			if (document.visibilityState === 'hidden') handOff()
+		}
+		const handCanceled = (e: PointerEvent) => {
+			if (this.hand.mode !== 'panning' || e.pointerType === 'touch') return
+			e.stopImmediatePropagation()
+			this.setHand(handCancel(this.hand))
+			if (root.hasPointerCapture(e.pointerId)) root.releasePointerCapture(e.pointerId)
+		}
+		const focusin = (e: FocusEvent) => {
+			const target = e.target instanceof Element ? e.target : null
+			this.pointerFocus = target && !target.matches(':focus-visible') ? target : null
+		}
 		const keyup = (e: KeyboardEvent) => {
+			if (e.key === ' ') this.setHand(spaceUp(this.hand))
 			if (this.editing() !== null) return
 			if (e.target instanceof Element && e.target.closest('[data-badge-field]')) return
 			this.send({ type: 'keyUp', key: e.key, mods: modsOf(e), t: e.timeStamp })
@@ -4057,6 +4231,16 @@ export class BoardGateway {
 				}
 			})()
 		}
+		root.addEventListener('pointerdown', handDown, true)
+		window.addEventListener('pointerup', middleUp, true)
+		window.addEventListener('paste', middlePaste, true)
+		root.addEventListener('pointermove', handMove, true)
+		root.addEventListener('pointerup', handUp, true)
+		root.addEventListener('pointercancel', handCanceled, true)
+		root.addEventListener('mousedown', middleDefault)
+		root.addEventListener('auxclick', middleDefault)
+		window.addEventListener('blur', handOff)
+		document.addEventListener('visibilitychange', hidden)
 		root.addEventListener('pointerdown', down)
 		root.addEventListener('pointermove', move)
 		root.addEventListener('pointerup', up)
@@ -4071,7 +4255,18 @@ export class BoardGateway {
 		document.addEventListener('paste', paste)
 		window.addEventListener('keydown', keydown)
 		window.addEventListener('keyup', keyup)
+		window.addEventListener('focusin', focusin, true)
 		return () => {
+			root.removeEventListener('pointerdown', handDown, true)
+			window.removeEventListener('pointerup', middleUp, true)
+			window.removeEventListener('paste', middlePaste, true)
+			root.removeEventListener('pointermove', handMove, true)
+			root.removeEventListener('pointerup', handUp, true)
+			root.removeEventListener('pointercancel', handCanceled, true)
+			root.removeEventListener('mousedown', middleDefault)
+			root.removeEventListener('auxclick', middleDefault)
+			window.removeEventListener('blur', handOff)
+			document.removeEventListener('visibilitychange', hidden)
 			root.removeEventListener('pointerdown', down)
 			root.removeEventListener('pointermove', move)
 			root.removeEventListener('pointerup', up)
@@ -4086,6 +4281,7 @@ export class BoardGateway {
 			document.removeEventListener('paste', paste)
 			window.removeEventListener('keydown', keydown)
 			window.removeEventListener('keyup', keyup)
+			window.removeEventListener('focusin', focusin, true)
 		}
 	}
 }

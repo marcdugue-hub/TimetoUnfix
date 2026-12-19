@@ -53,6 +53,8 @@ export const UI_ICON_KEYS = [
 	'ui-text-strike',
 	'ui-zoom-out',
 	'ui-zoom-in',
+	'ui-navigation-trackpad',
+	'ui-navigation-mouse',
 	'ui-compose-same-width',
 	'ui-compose-same-height',
 	'ui-compose-align-left',

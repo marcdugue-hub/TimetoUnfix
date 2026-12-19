@@ -2055,6 +2055,51 @@ test.describe('The board is read-only during a presentation', () => {
 		expect(await readCamera(page)).toEqual(camera)
 	})
 
+	test('The Mouse mode wheel does nothing during a presentation', async ({ page }) => {
+		await seed(page, slideWith([bar('K', undefined, 100, 100, 300, 44)]))
+		await setCamera(page, { x: 10, y: 20, zoom: 0.5 })
+		await page.getByTestId('navigation-mouse').click()
+		await expect(page.getByTestId('navigation-mouse')).toHaveAttribute('aria-pressed', 'true')
+		const camera = await readCamera(page)
+		await presentA(page)
+		const view = (await readPresentation(page)).view
+		await page.mouse.move(640, 360)
+		await page.mouse.wheel(0, -300)
+		expect((await readPresentation(page)).view).toEqual(view)
+		await page.keyboard.press('Escape')
+		expect(await readCamera(page)).toEqual(camera)
+	})
+
+	test('Space and a middle drag pan nothing during a presentation', async ({ page }) => {
+		await seed(page, slideWith([bar('K', undefined, 100, 100, 300, 44)]))
+		await setCamera(page, { x: 10, y: 20, zoom: 0.5 })
+		const camera = await readCamera(page)
+		await presentA(page)
+		const view = (await readPresentation(page)).view
+		const cursor = () =>
+			page.evaluate(() => {
+				const element = document.elementFromPoint(640, 360)
+				return element ? getComputedStyle(element).cursor : ''
+			})
+		await page.mouse.move(640, 360)
+		await page.keyboard.down('Space')
+		expect(['grab', 'grabbing']).not.toContain(await cursor())
+		await page.mouse.down()
+		await page.mouse.move(740, 360, { steps: 5 })
+		expect(['grab', 'grabbing']).not.toContain(await cursor())
+		await page.mouse.up()
+		await page.keyboard.up('Space')
+		await page.mouse.move(640, 360)
+		await page.mouse.down({ button: 'middle' })
+		await page.mouse.move(740, 360, { steps: 5 })
+		expect(['grab', 'grabbing']).not.toContain(await cursor())
+		await page.mouse.up({ button: 'middle' })
+		expect((await readPresentation(page)).slideId).toBe('A')
+		expect((await readPresentation(page)).view).toEqual(view)
+		await page.keyboard.press('Escape')
+		expect(await readCamera(page)).toEqual(camera)
+	})
+
 	test('The board reacts again after a presentation', async ({ page }) => {
 		await seed(page, slideWith([bar('K', undefined, 100, 300, 300, 44)]))
 		await setCamera(page, { x: 0, y: 0, zoom: 1 })

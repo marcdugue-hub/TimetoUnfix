@@ -46,7 +46,7 @@ function tokensOf(binding: KeyBinding): Token[] {
 const CODES: Record<string, string> = { ']': 'BracketRight', '[': 'BracketLeft' }
 
 /** The pointer gestures: a row may list them beside its keys, no key binding stands for them. */
-const GESTURES = new Set(['click', 'doubleclick', 'drag', 'wheel', 'rightclick'])
+const GESTURES = new Set(['click', 'doubleclick', 'drag', 'wheel', 'rightclick', 'middledrag'])
 const isKeys = (tokens: readonly Token[]) => !tokens.some((token) => GESTURES.has(token))
 
 /** The key press that types a list of tokens on a platform. */
@@ -67,10 +67,10 @@ describe('The shortcut table', () => {
 		expect(SHORTCUT_GROUPS.map((group) => group.id)).toEqual(GROUPS)
 	})
 
-	it('has 53 rows, with no repeated id', () => {
+	it('has 57 rows, with no repeated id', () => {
 		const ids = rows().map((row) => row.id)
-		expect(ids).toHaveLength(53)
-		expect(new Set(ids).size).toBe(53)
+		expect(ids).toHaveLength(57)
+		expect(new Set(ids).size).toBe(57)
 	})
 
 	it('lists the lock shortcut in the Selection group, between ungroup and delete', () => {
@@ -246,6 +246,28 @@ describe('The labels of the shortcut table', () => {
 })
 
 describe('The Shortcuts tab lists the commands in groups', () => {
+	it('The Camera group lists the navigation gestures', () => {
+		const camera = SHORTCUT_GROUPS.find((group) => group.id === 'camera')
+		expect(camera?.shortcuts.map((row) => [row.id, row.label])).toEqual([
+			['pan', 'help.shortcut.pan'],
+			['zoom', 'help.shortcut.zoom'],
+			['zoom-mouse', 'help.shortcut.zoomMouse'],
+			['navigation', 'help.shortcut.navigation'],
+			['hand-pan', 'help.shortcut.handPan'],
+			['middle-pan', 'help.shortcut.middlePan'],
+		])
+		for (const platform of PLATFORMS)
+			expect(camera?.shortcuts.map((row) => renderKeys(row.keys, platform))).toEqual([
+				'Wheel',
+				'Control+Wheel',
+				'Wheel',
+				'Click',
+				'Space+Drag',
+				'Middle drag',
+			])
+		expect(renderKeys([['middledrag']], 'darwin')).toBe('Middle drag')
+	})
+
 	it('The Presentation group lists the presentation keys', () => {
 		const ids = SHORTCUT_GROUPS.map((group) => group.id)
 		expect(ids.indexOf('presentation')).toBe(ids.indexOf('pages') + 1)

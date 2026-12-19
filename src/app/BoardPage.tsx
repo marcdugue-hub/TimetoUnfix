@@ -54,6 +54,7 @@ import {
 import { type ImageRefusal, refusalKey, refusalLine } from './board/image'
 import { platformNow } from './board/key-bindings'
 import { modalDialogOpen } from './board/modal-dialog'
+import { type NavigationMode, readNavigation, writeNavigation } from './board/navigation'
 import { lockMenuItem, stackMenuItems } from './board/stack-menu'
 import { CompositionPalette } from './CompositionPalette'
 import { ConnectorStyleToolbar } from './ConnectorStyleToolbar'
@@ -91,7 +92,7 @@ import { type FrameSession, FrameToolbar } from './frames/FrameToolbar'
 import { HelpDialog } from './help/HelpDialog'
 import { LockBar } from './LockBar'
 import { LaserLayer } from './laser/LaserLayer'
-import type { LaserPointer } from './laser/LaserPointer'
+import type { LaserHand, LaserPointer } from './laser/LaserPointer'
 import { ContextMenu } from './menu/ContextMenu'
 import { Palette } from './Palette'
 import { PostItToolbar } from './PostItToolbar'
@@ -435,6 +436,29 @@ export function BoardPage({
 	// The laser pointer is session state of the page too (`laser-pointer`, design D6): its state
 	// lives in a ref as well, so that the test hook reads the value of the click that just ran.
 	const [laser, setLaser] = useState(false)
+	// The navigation mode of the wheel (change `mouse-wheel-zoom`, design D2).
+	// Read once from the local profile; the state still holds for the page when the storage is
+	// blocked (design D2).
+	const [navigation, setNavigation] = useState<NavigationMode>(() =>
+		readNavigation(browserStorage()),
+	)
+	// The laser asks the temporary Hand before it takes a press or Space (`mouse-wheel-zoom`).
+	const laserHand = useMemo<LaserHand>(
+		() => ({
+			active: () => gateway.current?.handActive() ?? false,
+			takesSpace: (target) => gateway.current?.handTakesSpace(target) ?? false,
+		}),
+		[],
+	)
+	const navigationRef = useRef(navigation)
+	useEffect(() => {
+		navigationRef.current = navigation
+		gateway.current?.setNavigation(navigation)
+	}, [navigation])
+	const chooseNavigation = (mode: NavigationMode) => {
+		setNavigation(mode)
+		writeNavigation(browserStorage(), mode)
+	}
 	const laserOn = useRef(false)
 	const laserPointer = useRef<LaserPointer | null>(null)
 	const setLaserMode = (on: boolean) => {
@@ -644,6 +668,7 @@ export function BoardPage({
 			gateway.current = c
 			c.setDeviceClass(deviceRef.current)
 			c.setDeviceViewOnly(deviceRef.current === 'phone')
+			c.setNavigation(navigationRef.current)
 			setDefinitions(c.definitions)
 			setStages(c.stages)
 			setTextCodec(c.textCodec())
@@ -1221,7 +1246,13 @@ export function BoardPage({
 					/>
 				)}
 				{laser && (
-					<LaserLayer t={t} area={areaRef} onLeave={leaveLaser} onPointer={registerLaserPointer} />
+					<LaserLayer
+						t={t}
+						area={areaRef}
+						onLeave={leaveLaser}
+						onPointer={registerLaserPointer}
+						hand={laserHand}
+					/>
 				)}
 				{desktop && (
 					<>
@@ -1414,6 +1445,8 @@ export function BoardPage({
 						onZoomTo={(level) => gateway.current?.zoomTo(level)}
 						laser={laser}
 						onLaser={setLaserMode}
+						navigation={navigation}
+						onNavigation={chooseNavigation}
 					/>
 				)}
 				{device === 'tablet' && !reader && (

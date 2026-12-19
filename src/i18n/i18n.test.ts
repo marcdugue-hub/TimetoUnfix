@@ -1634,3 +1634,37 @@ describe('The touch input is named in both languages', () => {
 		}
 	})
 })
+
+describe('The navigation choice is named in both languages', () => {
+	it('The words of the navigation are in both dictionaries', () => {
+		const words: Record<string, [string, string]> = {
+			'zoom.navigation': ['Navigation', 'Navigation'],
+			'zoom.navigation.trackpad': ['Trackpad navigation', 'Navigation au pavé tactile'],
+			'zoom.navigation.mouse': ['Mouse navigation', 'Navigation à la souris'],
+			'zoom.navigation.toTrackpad': [
+				'Switch to trackpad navigation',
+				'Passer à la navigation au pavé tactile',
+			],
+			'zoom.navigation.toMouse': [
+				'Switch to mouse navigation',
+				'Passer à la navigation à la souris',
+			],
+			'help.shortcut.pan': ['Pan (trackpad)', 'Déplacer la vue (pavé tactile)'],
+			'help.shortcut.zoom': ['Zoom (trackpad)', 'Zoom (pavé tactile)'],
+			'help.shortcut.zoomMouse': ['Zoom (mouse)', 'Zoom (souris)'],
+			'help.shortcut.navigation': [
+				'Choose trackpad or mouse navigation (buttons at the bottom right)',
+				'Choisir la navigation au pavé tactile ou à la souris (boutons en bas à droite)',
+			],
+			'help.shortcut.handPan': ['Pan with the hand', 'Déplacer la vue avec la main'],
+			'help.shortcut.middlePan': [
+				'Pan with the middle button',
+				'Déplacer la vue avec le bouton du milieu',
+			],
+		}
+		for (const [key, [en, fr]] of Object.entries(words)) {
+			expect(dictionaries.en[key as Key], key).toBe(en)
+			expect(dictionaries.fr[key as Key], key).toBe(fr)
+		}
+	})
+})

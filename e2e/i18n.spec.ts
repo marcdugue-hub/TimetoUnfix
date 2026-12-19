@@ -3067,3 +3067,66 @@ test.describe('The Text sizes section is named in both languages', () => {
 		])
 	})
 })
+
+test.describe('The navigation choice is named in both languages', () => {
+	test('The navigation buttons are named in both languages', async ({ page }) => {
+		await openEditorInFrench(page)
+		const trackpad = page.getByTestId('navigation-trackpad')
+		const mouse = page.getByTestId('navigation-mouse')
+		const group = page.getByTestId('zoom-controls').locator('fieldset').first()
+		await expect(trackpad).toHaveAttribute('aria-label', 'Navigation au pavé tactile')
+		await expect(mouse).toHaveAttribute('aria-label', 'Navigation à la souris')
+		await expect(group).toHaveAttribute('aria-label', 'Navigation')
+		await chooseLanguage(page, 'en')
+		await expect(trackpad).toHaveAttribute('aria-label', 'Trackpad navigation')
+		await expect(mouse).toHaveAttribute('aria-label', 'Mouse navigation')
+		await expect(group).toHaveAttribute('aria-label', 'Navigation')
+	})
+
+	test('The navigation tooltips are written in both languages', async ({ page }) => {
+		await openEditorInFrench(page)
+		const trackpad = page.getByTestId('navigation-trackpad')
+		const mouse = page.getByTestId('navigation-mouse')
+		const tip = page.getByRole('tooltip')
+		await mouse.hover()
+		await expect(tip).toHaveText('Passer à la navigation à la souris')
+		await trackpad.hover()
+		await expect(tip).toHaveText('Navigation au pavé tactile')
+		await chooseLanguage(page, 'en')
+		await mouse.hover()
+		await expect(tip).toHaveText('Switch to mouse navigation')
+		await trackpad.hover()
+		await expect(tip).toHaveText('Trackpad navigation')
+	})
+
+	test('The Camera rows of the Help dialog follow the language', async ({ page }) => {
+		await openEditorInFrench(page)
+		const dialog = page.getByTestId('help-dialog')
+		const open = async () => {
+			await page.getByTestId('file-group').getByTestId('help-button').click()
+			await expect(dialog).toBeVisible()
+		}
+		const rows = page.getByTestId('help-group-camera').locator('[data-testid^="help-shortcut-"]')
+		await open()
+		await expect(rows.locator('dt')).toHaveText([
+			'Déplacer la vue (pavé tactile)',
+			'Zoom (pavé tactile)',
+			'Zoom (souris)',
+			'Choisir la navigation au pavé tactile ou à la souris (boutons en bas à droite)',
+			'Déplacer la vue avec la main',
+			'Déplacer la vue avec le bouton du milieu',
+		])
+		await page.keyboard.press('Escape')
+		await expect(dialog).toBeHidden()
+		await chooseLanguage(page, 'en')
+		await open()
+		await expect(rows.locator('dt')).toHaveText([
+			'Pan (trackpad)',
+			'Zoom (trackpad)',
+			'Zoom (mouse)',
+			'Choose trackpad or mouse navigation (buttons at the bottom right)',
+			'Pan with the hand',
+			'Pan with the middle button',
+		])
+	})
+})

@@ -19,4 +19,20 @@ export const SCREENS: readonly Screen[] = [
 	{ name: 'share-dialog', online: true, title: 'The Share dialog open on a board' },
 	{ name: 'account-menu', online: true, title: 'The account menu open on a board' },
 	{ name: 'privacy', online: true, title: 'The privacy page' },
+	{
+		name: 'navigation-trackpad',
+		online: true,
+		title: 'A board in Trackpad mode, the pointer on the Mouse button and its switch tooltip',
+	},
+	{
+		name: 'navigation-mouse',
+		online: true,
+		title: 'A board in Mouse mode, the pointer on the Trackpad button and its switch tooltip',
+	},
+	{ name: 'navigation-mouse-fr', online: true, title: 'The board of navigation-mouse in French' },
+	{
+		name: 'navigation-hand',
+		online: true,
+		title: 'Space held over the board, the open hand cursor drawn by the capture',
+	},
 ]
