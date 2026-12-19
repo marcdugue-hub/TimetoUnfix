@@ -507,6 +507,7 @@ test.describe('The board is read-only during a presentation', () => {
 		const camera = await readCamera(page)
 		await presentShortcut(page)
 		await expectShown(page, 'A')
+		await expect.poll(async () => (await readPresentation(page)).transitioning).toBe(false)
 		const view = (await readPresentation(page)).view
 		expect(['grab', 'grabbing']).not.toContain(await boardCursor(page))
 		await page.mouse.move(400, 300)
