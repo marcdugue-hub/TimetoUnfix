@@ -58,8 +58,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 7. Review screens (`review-screenshots`)
 
-- [ ] 7.1 Red: declare `hand-tool-off`, `hand-tool-on` and `hand-tool-drag` in `e2e/screens/screens.ts` with no capture step yet. Run `npm run build && npm run screenshots -- hand-tool-off hand-tool-on hand-tool-drag`, expected failure: the command names the missing pictures and exits non-zero.
-- [ ] 7.2 Green: the capture steps in `e2e/screens/online.screen.ts` (the cursor drawn as an overlay at the pointer, as `navigation-hand` does) until the command exits 0 with the six pictures. Look at them (toggle off with its tooltip, toggle on with the open hand, the closed hand during a drag, each themed) and link them in the pull request, not in the repository.
+- [x] 7.1 Red: declare `hand-tool-off`, `hand-tool-on` and `hand-tool-drag` in `e2e/screens/screens.ts` with no capture step yet. Run `npm run build && npm run screenshots -- hand-tool-off hand-tool-on hand-tool-drag`, expected failure: the command names the missing pictures and exits non-zero.
+- [x] 7.2 Green: the capture steps in `e2e/screens/online.screen.ts` (the cursor drawn as an overlay at the pointer, as `navigation-hand` does) until the command exits 0 with the six pictures. Look at them (toggle off with its tooltip, toggle on with the open hand, the closed hand during a drag, each themed) and link them in the pull request, not in the repository.
 
 ## 8. Checks before the pull request
 
