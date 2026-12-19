@@ -32,7 +32,7 @@ import {
 	undo,
 	WORLD,
 } from './helpers'
-import { swipe, tabletPage, tap } from './helpers/touch'
+import { phonePage, swipe, tabletPage, tap } from './helpers/touch'
 
 /**
  * The permanent Hand tool (change `hand-tool`): the Hand toggle of the zoom cluster, the H and V
@@ -522,5 +522,22 @@ test.describe('The board is read-only during a presentation', () => {
 		await page.keyboard.press('Escape')
 		await expect.poll(async () => (await readPresentation(page)).running).toBe(false)
 		expect(await readCamera(page)).toEqual(camera)
+	})
+})
+
+test.describe('The Hand tool pans the board with a primary drag', () => {
+	test('A finger pan on a phone is the same after H', async ({ browser }) => {
+		const page = await phonePage(browser)
+		await seed(page, { shapes: [postIt('P', 200, 200)] })
+		const document = await readDocument(page)
+		const before = await toScreen(page, { x: 200, y: 200 })
+		const from = await toScreen(page, { x: 100, y: 500 })
+		await page.keyboard.press('h')
+		await swipe(page, from, { x: from.x + 80, y: from.y })
+		const after = await toScreen(page, { x: 200, y: 200 })
+		expect(after.x).toBeCloseTo(before.x + 80, 0)
+		expect(after.y).toBeCloseTo(before.y, 0)
+		expect(await readDocument(page)).toEqual(document)
+		await page.context().close()
 	})
 })
