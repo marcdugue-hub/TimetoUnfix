@@ -67,10 +67,10 @@ describe('The shortcut table', () => {
 		expect(SHORTCUT_GROUPS.map((group) => group.id)).toEqual(GROUPS)
 	})
 
-	it('has 57 rows, with no repeated id', () => {
+	it('has 59 rows, with no repeated id', () => {
 		const ids = rows().map((row) => row.id)
-		expect(ids).toHaveLength(57)
-		expect(new Set(ids).size).toBe(57)
+		expect(ids).toHaveLength(59)
+		expect(new Set(ids).size).toBe(59)
 	})
 
 	it('lists the lock shortcut in the Selection group, between ungroup and delete', () => {
