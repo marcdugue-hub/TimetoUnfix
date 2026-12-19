@@ -20,6 +20,16 @@ function pngHeader(width: number, height: number): Buffer {
 }
 
 /** The review screenshots (change `provider-assets-and-screenshots`, spec `review-screenshots`). */
+describe('The Hand tool screens are declared', () => {
+	it('The Hand tool screens are declared', () => {
+		const names = ['hand-tool-off', 'hand-tool-on', 'hand-tool-drag']
+		for (const name of names) expect(SCREENS.find((s) => s.name === name)?.online, name).toBe(true)
+		expect(expectedShots(selectScreens(SCREENS, names)).sort()).toEqual(
+			names.flatMap((n) => [`${n}.png`, `${n}--themed.png`]).sort(),
+		)
+	})
+})
+
 describe('The screenshot command captures the declared screens', () => {
 	it('The names given restrict the run', () => {
 		const selection = selectScreens(SCREENS, ['sign-in'])
@@ -93,7 +103,8 @@ describe('The navigation screens are declared', () => {
 		expect(expectedShots(selectScreens(SCREENS, names)).sort()).toEqual(
 			names.flatMap((n) => [`${n}.png`, `${n}--themed.png`]).sort(),
 		)
-		// The whole declared list, exactly and in declared order: the six themed screens, then these four.
+		// The whole declared list, exactly and in declared order: the six themed screens, these four,
+		// then the three of the Hand tool (change `hand-tool`).
 		const declared = [
 			'sign-in',
 			'owner-screen',
@@ -102,6 +113,9 @@ describe('The navigation screens are declared', () => {
 			'account-menu',
 			'privacy',
 			...names,
+			'hand-tool-off',
+			'hand-tool-on',
+			'hand-tool-drag',
 		]
 		expect(SCREENS.map((s) => s.name)).toEqual(declared)
 		expect(expectedShots(selectScreens(SCREENS, []))).toEqual(
