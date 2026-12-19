@@ -2150,6 +2150,20 @@ test.describe('Escape clears the selection', () => {
 		await expect.poll(() => selectedIds(page)).toEqual([])
 	})
 
+	test('Escape leaves the Hand before it clears the selection', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200)] })
+		await click(page, { x: 200, y: 200 })
+		const hand = page.getByTestId('hand-tool')
+		await hand.click()
+		await expect(hand).toHaveAttribute('aria-pressed', 'true')
+		expect(await selectedIds(page)).toEqual(['P'])
+		await pressEscape(page)
+		await expect(hand).toHaveAttribute('aria-pressed', 'false')
+		expect(await selectedIds(page)).toEqual(['P'])
+		await pressEscape(page)
+		await expect.poll(() => selectedIds(page)).toEqual([])
+	})
+
 	test('Escape that closes the context menu keeps the selection', async ({ page }) => {
 		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200)] })
 		await click(page, { x: 200, y: 200 })
