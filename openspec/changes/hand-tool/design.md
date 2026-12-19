@@ -35,6 +35,8 @@ Key check (brief: "Check that H and V are free on the board"): the core's `key_d
 - `cancel` and `blur`: end the pan; the tool stays on (`armed`, Space `up`), because a lost focus cannot leave a stuck permanent tool: it was chosen, not held.
 - `press` and `handCursor` need no change: `armed` already takes a primary press and shows `grab`.
 
+Red stub (review): the Red commit of these rules adds only the throwing `toolOn` and `toolOff` and the type-only optional field `tool?: boolean`, the compile minimum the protocol allows (`tdd-protocol.md`: "the empty minimum a compiled language needs to compile"), so that the tests, which build `{ ...state, tool: true }`, typecheck. Adding `tool: false` to `HAND_OFF` in that commit would be runtime implementation, and would break the existing `toEqual(HAND_OFF)` tests because the other functions build their states without the field; the Green makes the field required and carries it through every function.
+
 Alternative rejected: a second state machine for the permanent Hand. One machine keeps a single owner of the presses and the cursor, and the existing gateway wiring (capture `pointerdown`, `placeCamera`, cursor classes) works unchanged for it.
 
 ### D2. H and V are page commands of the key table
@@ -52,14 +54,14 @@ The Help table (`src/app/help/shortcuts.ts`) gets the rows `hand-tool` (`h`) and
 - `setLaserMode(true)` in `BoardPage.tsx` turns the tool off; a press on the Hand toggle while the laser is on already leaves the laser (`laser-pointer`, "A press on a control leaves the mode and still acts") and then turns the Hand on. H while the laser is on does nothing, because the laser swallows the key; recorded, not specified.
 - The toggle carries `data-text-ui` like the rest of the cluster, so pressing it leaves an open text open. The `outside` listener that ends an open text on a board press skips a press the Hand takes (as it already skips the middle press), so a Hand drag keeps the text open.
 - A press the Hand takes while the tool is on goes through the existing `handDown` (`press` with `armed`), so the board receives no `pointerDown`, `click`, `dblclick`, `contextmenu`, link opening or creation. The page controls are outside the board root and keep working. A touch press is routed to `touchInput` before the Hand, so touch follows `touch-input` with the Hand on, on a tablet and on a phone.
-- The presentation consumes every input first, so the Hand neither pans nor sees H during it; the cursor classes are scoped out of `[data-presenting]` in `ui.css` so no hand cursor shows on a slide. The tool state is untouched by a presentation, so it is still on after (the presentation gives back "the session as it was").
+- The presentation consumes every input first, so the Hand neither pans nor sees H during it, presented or followed (a follower runs the same `PresentationMode` through `follow`, which sets `data-presenting` too), as #363 made every Hand gesture of the board do nothing during a presentation; the board stays visible under the slide, so the cursor classes are scoped out of `[data-presenting]` in `ui.css` so that no hand cursor shows on a slide (its own Red task after the cursor exists, since before it the test would pass at once). The tool state is untouched by a presentation, so it is still on after (the presentation gives back "the session as it was").
 - The state is not stored and not sent: a reload starts with the selection tool; nothing reaches the document, the patches, the history or the server. Toggling is not a core input, so it is not recorded; the pans are the recorded `setCamera` inputs of the temporary Hand. Readers and read-only boards accept camera inputs, so the Hand works there.
 
 **HostAdapter:** no shell-dependent part; nothing goes through the HostAdapter, the preload or IPC.
 
 ### D4. The toggle sits between the zoom group and the laser
 
-`ZoomControls` gains `handTool` and `onHandTool` props and renders, after the existing `zoom-laser-separator`, an `IconButton` `hand-tool` with `pressed`, label `t('zoom.hand')`, then the laser toggle; the Hand and the laser share the space after the separator with no separator between them, because both are pointer modes of the board while the separators split the cluster's groups (navigation, zoom, pointer modes). The separator keeps its `data-testid` (`zoom-laser-separator`) since it is still the separator before the laser group. `CLUSTER_WIDTH` grows by one button and its gap (the measure of the laser button) so that the floating toolbars and the laser hint keep clear of the whole cluster. Pictogram: Lucide `hand` (ISC, Lucide 1.55.0 like the cluster's others), taken from the official `lucide-static` package of that version (never drawn from memory), as `assets/pictos/ui-hand.svg`, with its row in `assets/pictos/README.md` and its name in the `UiIcon` set.
+`ZoomControls` gains `handTool` and `onHandTool` props and renders, after the existing `zoom-laser-separator`, an `IconButton` `hand-tool` with `pressed`, label `t('zoom.hand')`, then the laser toggle; the Hand and the laser share the space after the separator with no separator between them, because both are pointer modes of the board while the separators split the cluster's groups (navigation, zoom, pointer modes). The separator keeps its `data-testid` (`zoom-laser-separator`) since it is still the separator before the laser group. `CLUSTER_WIDTH` grows by one button and its gap (the measure of the laser button) so that the floating toolbars and the laser hint keep clear of the whole cluster. Pictogram: Lucide `hand` (ISC, Lucide 1.55.0 like the cluster's others), taken from `icons/hand.svg` of the official `lucide-static@1.55.0` package (never drawn from memory) with its `<!-- @license lucide-static v1.55.0 - ISC -->` header, exactly as `mouse-wheel-zoom` added `touchpad` and `mouse` (`ui-navigation-*.svg`), as `assets/pictos/ui-hand.svg`, with its row in `assets/pictos/README.md` and `ui-hand` in `UI_ICON_KEYS` (`src/app/icons/keys.ts`), which `UiIcon` reads.
 
 ### D5. Dictionaries
 
@@ -91,8 +93,9 @@ The brief left these choices; the pull request lists them:
 2. V with the Hand off does nothing; it does not disarm an armed creation tool (D2).
 3. Escape with the Hand on only leaves the Hand and keeps the selection (D2).
 4. A lost window focus ends a running Hand pan but keeps the tool on (D1).
-5. The Hand stays on through a presentation and is on after it; H during a presentation is the highlighter (D3).
+5. The Hand's state (the toggle) is kept through a presentation and is on after it, but no Hand gesture pans and no hand cursor shows during a presentation, presented or followed, as #363 requires (`The board is read-only during a presentation` is modified for it); H during a presentation is the highlighter (D3).
 6. The laser and the Hand exclude each other; H in laser mode does nothing (D3).
-7. A phone has no toggle; H there turns the Hand on for a mouse, and touch is unchanged (D3).
+7. A phone has no toggle; H there turns the Hand on for a mouse (scenario `A mouse drag pans with the Hand tool on a phone page`, `The mouse and pen gestures stay the same on every device` modified), and touch is unchanged (D3).
 8. The Help dialog gets two Camera rows, "Hand tool" (H) and "Back to the selection tool" (V) (D2, D5).
 9. The toggle's accessible name is the whole "Hand (H)" / "Main (H)", as the brief writes the names and tooltips (D5).
+10. The Red stub of the Hand rules is the throwing `toolOn`/`toolOff` and the type-only `tool?: boolean`, nothing at runtime (D1).

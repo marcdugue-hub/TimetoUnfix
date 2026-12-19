@@ -21,7 +21,7 @@ Issue #363 (`mouse-wheel-zoom`, decision 0142) gave mouse users a temporary Hand
 
 ### Modified Capabilities
 
-- `board-interaction`: new requirements for the permanent Hand and for leaving it; Escape leaves the Hand before its other meanings; navigation with the Hand is camera state and never an undo step.
+- `board-interaction`: new requirements for the permanent Hand and for leaving it; Escape leaves the Hand before its other meanings; navigation with the Hand is camera state and never an undo step; the board read-only during a presentation, presented or followed, refuses the Hand's pan and cursor; the mouse Hand pans on a phone too.
 - `zoom-controls`: the cluster holds the Hand toggle between the zoom group and the laser toggle; the list of the cluster's commands includes it.
 - `laser-pointer`: a press on the Hand toggle leaves the laser mode and turns the Hand on.
 - `help-dialog`: the Camera group lists the Hand (H) and the selection tool (V).
