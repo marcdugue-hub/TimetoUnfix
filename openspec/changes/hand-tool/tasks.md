@@ -43,6 +43,9 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 - [x] 4.4 Red (`e2e/board-interaction.spec.ts`): `Escape clears the selection › Escape leaves the Hand before it clears the selection`. Run `$PORTS npx playwright test e2e/board-interaction.spec.ts --project=chromium -g "Escape leaves the Hand"`, expected failure: after the first Escape the toggle is still pressed and the Post-it is no longer selected.
 - [x] 4.5 Green: the `keydown` of the gateway runs `handTool` and `selectTool` where `pageKeyOwner` gives the key to the board, with no modal dialog, no open text and no repeat, and Escape with the tool on turns it off without reaching the core; turning the tool on sends `setTool(null)` when a tool is armed (design D2, D3). Leave out the creation tiles and the laser exclusion (section 5). Run the commands of 4.1–4.4 and of 2.2.
 
+- [ ] 4.6 Red (`e2e/hand-tool.spec.ts`): `The Hand tool pans the board with a primary drag › H and V leave the Hand unchanged in the zoom menu`. Run `$PORTS npx playwright test e2e/hand-tool.spec.ts --project=chromium -g "H and V leave the Hand unchanged in the zoom menu"`; H incorrectly turns the Hand on and V turns it off.
+- [ ] 4.7 Green: H and V leave the Hand state to the focused menu, without changing page navigation keyboard ownership. Rerun 4.6 and the other Hand and zoom-menu shortcut scenarios.
+
 ## 5. Leaving for a creation tool or the laser (`board-interaction`)
 
 - [x] 5.1 Red (`e2e/hand-tool.spec.ts`): `The Hand tool is left for the selection tool or a creation tool ›` `A creation tile leaves the Hand and arms its tool` and `The laser toggle turns the Hand off`. Run `$PORTS npx playwright test e2e/hand-tool.spec.ts --project=chromium -g "creation tile leaves|laser toggle turns the Hand off"`, expected failure: the Hand toggle is still pressed, and the click after the Crew tile pans instead of creating a Crew.

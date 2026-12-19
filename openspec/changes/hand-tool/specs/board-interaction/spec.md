@@ -2,7 +2,7 @@
 
 ### Requirement: The Hand tool pans the board with a primary drag
 
-The system SHALL offer a Hand tool, turned on by the Hand toggle of the zoom cluster (see "The cluster holds the Hand toggle" in `zoom-controls`) or by the H key with no modifier and the focus on the board. While it is on, the cursor over the board SHALL be an open hand, and a primary mouse or pen press anywhere on the board SHALL pan exactly as the temporary Hand does (see "Space and a drag pan the board with a temporary Hand"), with the same cursors, and SHALL NOT select, deselect, open, create, resize, turn, connect or move anything. The controls of the page SHALL keep working. A touch pointer SHALL follow `touch-input`. While a presentation runs, presented or followed, the Hand tool SHALL NOT pan, SHALL show no hand cursor and H SHALL keep the role the presentation gives it (see "The board is read-only during a presentation"); the Hand tool SHALL keep its state through the presentation, so that it is on again when the presentation ends if it was on when it started.
+The system SHALL offer a Hand tool, turned on by the Hand toggle of the zoom cluster (see "The cluster holds the Hand toggle" in `zoom-controls`) or by the H key with no modifier and the focus on the board. While it is on, the cursor over the board SHALL be an open hand, and a primary mouse or pen press anywhere on the board SHALL pan exactly as the temporary Hand does (see "Space and a drag pan the board with a temporary Hand"), with the same cursors, and SHALL NOT select, deselect, open, create, resize, turn, connect or move anything. The controls of the page SHALL keep working. H and V SHALL leave the Hand state unchanged when focus is inside a menu. A touch pointer SHALL follow `touch-input`. While a presentation runs, presented or followed, the Hand tool SHALL NOT pan, SHALL show no hand cursor and H SHALL keep the role the presentation gives it (see "The board is read-only during a presentation"); the Hand tool SHALL keep its state through the presentation, so that it is on again when the presentation ends if it was on when it started.
 
 #### Scenario: H turns the Hand on
 - **WHEN** the pointer is over the board and the user presses H
@@ -59,6 +59,10 @@ The system SHALL offer a Hand tool, turned on by the Hand toggle of the zoom clu
 #### Scenario: H and V in a text field type letters
 - **WHEN** the rename field of a page has the focus and the user types "HV"
 - **THEN** the field holds "HV" and the Hand toggle is not pressed
+
+#### Scenario: H and V leave the Hand unchanged in the zoom menu
+- **WHEN** a zoom menu item has focus and the user presses H with the Hand off, then presses V in the zoom menu with the Hand on
+- **THEN** the Hand stays off after H and on after V, and the zoom menu stays open and keeps focus after each key
 
 #### Scenario: H with the accelerator does not turn the Hand on
 - **WHEN** the user presses the accelerator key with H over the board
