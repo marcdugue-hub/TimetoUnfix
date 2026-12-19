@@ -625,6 +625,13 @@ export class BoardGateway {
 	/** The board point of the pointer at the last step of a running Hand pan. */
 	private panAt: { x: number; y: number } | null = null
 	/**
+	 * A middle press began over the board and its release has not finished: the paste of the
+	 * primary selection that Chromium on Linux makes on that release is dropped (design D4). The
+	 * prevented pointerdown suppresses the compatibility mousedown, so preventing it cannot stop
+	 * that paste.
+	 */
+	private middleHeld = false
+	/**
 	 * The control that last took the focus from a press of the pointer, not from the keyboard: it
 	 * leaves Space to the board (a key pressed later would make it `:focus-visible`).
 	 */
@@ -3828,6 +3835,7 @@ export class BoardGateway {
 		// pointer input, no link and no click of the board (design D4).
 		const handDown = (e: PointerEvent) => {
 			if (e.pointerType === 'touch') return
+			this.middleHeld = e.button === 1
 			// The primary button pans while Space holds the Hand; the middle one pans in any mode.
 			if (e.button !== 0 && e.button !== 1) {
 				if (this.hand.mode !== 'off') {
@@ -3859,6 +3867,20 @@ export class BoardGateway {
 				zoom: c.zoom,
 			})
 			this.panAt = at
+		}
+		// The paste of the primary selection comes in the same task as the release: the flag stays
+		// on until that task is over.
+		const middleUp = (e: PointerEvent) => {
+			if (e.button === 1 && this.middleHeld)
+				setTimeout(() => {
+					this.middleHeld = false
+				}, 0)
+		}
+		// Taken before any other listener, the open text's included (capture phase on the window).
+		const middlePaste = (e: ClipboardEvent) => {
+			if (!this.middleHeld) return
+			e.preventDefault()
+			e.stopImmediatePropagation()
 		}
 		const handUp = (e: PointerEvent) => {
 			if (this.hand.mode !== 'panning' || e.pointerType === 'touch') return
@@ -4210,6 +4232,8 @@ export class BoardGateway {
 			})()
 		}
 		root.addEventListener('pointerdown', handDown, true)
+		window.addEventListener('pointerup', middleUp, true)
+		window.addEventListener('paste', middlePaste, true)
 		root.addEventListener('pointermove', handMove, true)
 		root.addEventListener('pointerup', handUp, true)
 		root.addEventListener('pointercancel', handCanceled, true)
@@ -4234,6 +4258,8 @@ export class BoardGateway {
 		window.addEventListener('focusin', focusin, true)
 		return () => {
 			root.removeEventListener('pointerdown', handDown, true)
+			window.removeEventListener('pointerup', middleUp, true)
+			window.removeEventListener('paste', middlePaste, true)
 			root.removeEventListener('pointermove', handMove, true)
 			root.removeEventListener('pointerup', handUp, true)
 			root.removeEventListener('pointercancel', handCanceled, true)
