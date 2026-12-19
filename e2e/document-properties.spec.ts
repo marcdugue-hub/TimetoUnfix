@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 import {
 	applyProperties,
 	armTool,
@@ -349,6 +349,30 @@ test.describe('The properties are written when the dialog is applied', () => {
 })
 
 test.describe('The description is formatted with the text toolbar', () => {
+	/**
+	 * Clicks the description and waits until ProseMirror is done taking the focus: 20 ms after the
+	 * editor takes it, `handlers.focus` of `prosemirror-view` puts the last selection back, which
+	 * undoes a key pressed before (seen on a loaded Linux runner). A page timer set after that one
+	 * runs after it.
+	 */
+	async function focusDescription(page: Page): Promise<void> {
+		await propertiesDescription(page).click()
+		await expect(propertiesDescription(page)).toBeFocused()
+		await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)))
+	}
+
+	/** The text of the description between its start and the caret. */
+	async function textBeforeCaret(page: Page): Promise<string> {
+		return propertiesDescription(page).evaluate((element) => {
+			const selection = window.getSelection()
+			if (!selection || selection.rangeCount === 0 || !selection.isCollapsed) return ''
+			const range = document.createRange()
+			range.setStart(element, 0)
+			range.setEnd(selection.focusNode as Node, selection.focusOffset)
+			return range.toString()
+		})
+	}
+
 	test('The toolbar of the dialog formats the description', async ({ page }) => {
 		await openProperties(page)
 		await typeDescription(page, 'La revue de mars')
@@ -359,9 +383,10 @@ test.describe('The description is formatted with the text toolbar', () => {
 		await openProperties(page)
 		await expect(propertiesDescription(page).locator('strong')).toHaveText('mars')
 		// The bold button is pressed when the caret is inside the bold text.
-		await propertiesDescription(page).click()
+		await focusDescription(page)
 		await page.keyboard.press('End')
 		await page.keyboard.press('ArrowLeft')
+		await expect.poll(() => textBeforeCaret(page)).toBe('La revue de mar')
 		await expect(propertiesFormat(page, 'bold')).toHaveAttribute('aria-pressed', 'true')
 	})
 
@@ -423,9 +448,10 @@ test.describe('The description is formatted with the text toolbar', () => {
 		const { document } = readTtufx((await saveFile(page)).bytes)
 		expect(document.description).toBe('~~ancien~~ plan')
 		await openProperties(page)
-		await propertiesDescription(page).click()
+		await focusDescription(page)
 		await page.keyboard.press('Home')
 		for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight')
+		await expect.poll(() => textBeforeCaret(page)).toBe('anc')
 		await expect(propertiesFormat(page, 'strike')).toHaveAttribute('aria-pressed', 'true')
 	})
 
