@@ -1,5 +1,5 @@
 import { type Browser, expect, type Page, test } from '@playwright/test'
-import { make, pressEscape, readDocument, toScreen } from './helpers'
+import { make, pressEscape, readCamera, readDocument, toScreen } from './helpers'
 import {
 	boardPage,
 	type Fake,
@@ -10,7 +10,8 @@ import {
 	welcomeRoles,
 } from './helpers/auth'
 import { joinAs, linkAddress, makeLink, OWNER, openLink } from './helpers/links'
-import { uniqueBoard } from './helpers/participants'
+import { leave, openPair, uniqueBoard } from './helpers/participants'
+import { patches } from './helpers/patches'
 
 /**
  * The permanent Hand tool on an online board (change `hand-tool`): readers, patches and followed
@@ -94,5 +95,24 @@ test.describe('The Hand tool pans the board with a primary drag', () => {
 		expect(await readDocument(ada)).toEqual(adaDocument)
 		await ada.context().close()
 		await reader.context().close()
+	})
+})
+
+test.describe('Navigating is camera state and never an undo step', () => {
+	test('A Hand tool pan sends no patch', async ({ browser }) => {
+		const [ada, bob] = await openPair(browser, uniqueBoard('hand tool no patch'))
+		const adaCamera = await readCamera(ada)
+		const adaDocument = await readDocument(ada)
+		const sent = (await patches(bob)).length
+		await handToggle(bob).click()
+		await expect(handToggle(bob)).toHaveAttribute('aria-pressed', 'true')
+		const mark = await toScreen(bob, { x: 300, y: 300 })
+		await dragBy(bob, await toScreen(bob, { x: 700, y: 500 }), 80)
+		expect((await toScreen(bob, { x: 300, y: 300 })).x).toBeCloseTo(mark.x + 80, 0)
+		expect((await patches(bob)).length).toBe(sent)
+		await bob.waitForTimeout(300)
+		expect(await readCamera(ada)).toEqual(adaCamera)
+		expect(await readDocument(ada)).toEqual(adaDocument)
+		await leave([ada, bob])
 	})
 })
