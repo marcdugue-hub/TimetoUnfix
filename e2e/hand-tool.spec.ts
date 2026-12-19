@@ -600,3 +600,21 @@ test.describe('The Hand tool is left for the selection tool or a creation tool',
 		expect((await toScreen(page, MARK)).x).toBeCloseTo(mark.x + 60, 0)
 	})
 })
+
+test.describe('The mouse and pen gestures stay the same on every device', () => {
+	test('A mouse drag pans with the Hand tool on a phone page', async ({ browser }) => {
+		const page = await phonePage(browser)
+		await seed(page, { shapes: [postIt('P', 100, 200)] })
+		const document = await readDocument(page)
+		const corner = await toScreen(page, { x: 100, y: 200 })
+		const on = await toScreen(page, await centerOf(page, 'P'))
+		await page.mouse.move(on.x, on.y)
+		await page.keyboard.press('h')
+		await dragBy(page, on, 80, 0)
+		const after = await toScreen(page, { x: 100, y: 200 })
+		expect(after.x).toBeCloseTo(corner.x + 80, 0)
+		expect(after.y).toBeCloseTo(corner.y, 0)
+		expect(await readDocument(page)).toEqual(document)
+		await page.context().close()
+	})
+})
