@@ -90,9 +90,9 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 ## 10. Integration gates
 
 - [x] 10.1 Run `npm run typecheck`, `npm run lint`, `npm run lint:rust`, `npm run test:unit` and `npm run test:core`: all green.
-- [ ] 10.2 Replay the historical fixtures without re-recording: `$PORTS npx playwright test e2e/replay-fixtures.spec.ts --project=chromium` and `npm run test:core`; `git status crates/board-core/tests/fixtures/` shows no change.
-- [ ] 10.3 Run the full Chromium suite and the fluidity suite: `$PORTS npm run test:e2e` (including `e2e/fluidity.spec.ts`): all green.
-- [ ] 10.4 Run the full Electron suite: `npm run build && npm run test:desktop`: all green.
+- [x] 10.2 Replay the historical fixtures without re-recording: `$PORTS npx playwright test e2e/replay-fixtures.spec.ts --project=chromium` and `npm run test:core`; `git status crates/board-core/tests/fixtures/` shows no change.
+- [x] 10.3 Run the full Chromium suite and the fluidity suite: `$PORTS npm run test:e2e` (including `e2e/fluidity.spec.ts`): all green.
+- [x] 10.4 Run the full Electron suite: `npm run build && npm run test:desktop`: all green.
 - [ ] 10.5 Check native middle-click on the desktop platforms available (macOS here; Linux under `xvfb-run` or the Linux e2e image if available): a middle drag over the board pans, no autoscroll or paste happens, a middle press on a control keeps its behavior; record what was and was not checked in the pull request.
 - [x] 10.6 Write decision `docs/decisions/<next>-navigation-modes.md` (explicit Trackpad/Mouse choice instead of device detection, Mouse zoom recorded as the existing Ctrl wheel input, the Hand as a page state sending `setCamera` inputs, the preference in renderer storage with no HostAdapter part) and its row in `docs/decisions/README.md`. Commit as `docs:`.
 
