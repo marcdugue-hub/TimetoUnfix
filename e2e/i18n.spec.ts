@@ -3115,6 +3115,8 @@ test.describe('The navigation choice is named in both languages', () => {
 			'Choisir la navigation au pavé tactile ou à la souris (boutons en bas à droite)',
 			'Déplacer la vue avec la main',
 			'Déplacer la vue avec le bouton du milieu',
+			'Outil main',
+			"Revenir à l'outil de sélection",
 		])
 		await page.keyboard.press('Escape')
 		await expect(dialog).toBeHidden()
@@ -3127,6 +3129,8 @@ test.describe('The navigation choice is named in both languages', () => {
 			'Choose trackpad or mouse navigation (buttons at the bottom right)',
 			'Pan with the hand',
 			'Pan with the middle button',
+			'Hand tool',
+			'Back to the selection tool',
 		])
 	})
 })
@@ -3144,5 +3148,27 @@ test.describe('The Hand tool is named in both languages', () => {
 		await page.mouse.move(0, 0)
 		await hand.hover()
 		await expect(tip).toHaveText('Hand (H)')
+	})
+})
+
+test.describe('The Hand tool is named in both languages', () => {
+	test('The Hand rows of the Help dialog follow the language', async ({ page }) => {
+		await openEditorInFrench(page)
+		const dialog = page.getByTestId('help-dialog')
+		const open = async () => {
+			await page.getByTestId('file-group').getByTestId('help-button').click()
+			await expect(dialog).toBeVisible()
+		}
+		const labels = page
+			.getByTestId('help-group-camera')
+			.locator('[data-testid^="help-shortcut-"] dt')
+		const lastTwo = async () => (await labels.allTextContents()).slice(-2)
+		await open()
+		await expect.poll(lastTwo).toEqual(['Outil main', "Revenir à l'outil de sélection"])
+		await page.keyboard.press('Escape')
+		await expect(dialog).toBeHidden()
+		await chooseLanguage(page, 'en')
+		await open()
+		await expect.poll(lastTwo).toEqual(['Hand tool', 'Back to the selection tool'])
 	})
 })
