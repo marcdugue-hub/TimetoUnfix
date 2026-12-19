@@ -1,5 +1,5 @@
 import { type Browser, expect, type Page, test } from '@playwright/test'
-import { make, pressEscape, readCamera, readDocument, toScreen } from './helpers'
+import { make, pressEscape, readCamera, readDocument, setCamera, toScreen } from './helpers'
 import {
 	boardPage,
 	type Fake,
@@ -12,6 +12,13 @@ import {
 import { joinAs, linkAddress, makeLink, OWNER, openLink } from './helpers/links'
 import { leave, openPair, uniqueBoard } from './helpers/participants'
 import { patches } from './helpers/patches'
+import {
+	presentationNumber,
+	presentationRegion,
+	presentShortcut,
+	readPresentation,
+	shownSlide,
+} from './helpers/presentation-mode'
 
 /**
  * The permanent Hand tool on an online board (change `hand-tool`): readers, patches and followed
@@ -114,5 +121,53 @@ test.describe('Navigating is camera state and never an undo step', () => {
 		expect(await readCamera(ada)).toEqual(adaCamera)
 		expect(await readDocument(ada)).toEqual(adaDocument)
 		await leave([ada, bob])
+	})
+})
+
+/** `count` frames made by `page` side by side from the palette: their ids. */
+async function makeFrames(page: Page, count: number): Promise<string[]> {
+	await setCamera(page, { x: -1200, y: -1000, zoom: 0.2 })
+	const ids: string[] = []
+	for (let i = 0; i < count; i += 1) {
+		ids.push(await make(page, 'frame', { x: 640 + 1600 * i, y: 360 }))
+		await pressEscape(page)
+	}
+	return ids
+}
+
+/** Waits until `page` shows the presentation on the slide of the frame `id`, numbered `number`. */
+async function showsSlide(page: Page, id: string, number: string): Promise<void> {
+	await expect(presentationRegion(page)).toBeVisible()
+	await expect.poll(() => shownSlide(page)).toBe(id)
+	await expect(presentationNumber(page)).toHaveText(number)
+}
+
+test.describe('The board is read-only during a presentation', () => {
+	test('The Hand pans nothing on a followed slide', async ({ browser }) => {
+		const board = uniqueBoard('followed hand tool')
+		const ada = await adaOn(browser, board)
+		const frames = await makeFrames(ada, 2)
+		const token = await makeLink(ada, board, 'guest')
+		const bob = await visitor(browser, board, 'guest', token, 'Bob')
+		await listed(ada, 2)
+		await listed(bob, 2)
+		await handToggle(bob).click()
+		await expect(handToggle(bob)).toHaveAttribute('aria-pressed', 'true')
+		await ada.getByTestId('board').click({ position: { x: 600, y: 500 } })
+		await presentShortcut(ada)
+		await expect(presentationRegion(ada)).toBeVisible()
+		await showsSlide(bob, frames[0] as string, '1 / 2')
+		const view = (await readPresentation(bob)).view
+		await bob.mouse.move(400, 300)
+		await bob.mouse.down()
+		await bob.mouse.move(500, 300, { steps: 8 })
+		const cursor = await bob.getByTestId('board').evaluate((n) => getComputedStyle(n).cursor)
+		await bob.mouse.up()
+		await bob.waitForTimeout(200)
+		expect((await readPresentation(bob)).view).toEqual(view)
+		await showsSlide(bob, frames[0] as string, '1 / 2')
+		expect(['grab', 'grabbing']).not.toContain(cursor)
+		await ada.context().close()
+		await bob.context().close()
 	})
 })
