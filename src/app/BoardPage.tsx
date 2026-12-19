@@ -749,6 +749,7 @@ export function BoardPage({
 				},
 			})
 			c.setPresentOpener(present)
+			c.setHandToolListener(setHandTool)
 			c.setContextMenu({ open: openContextMenu, isOpen: () => contextMenuOpen.current })
 			// A window opened for a document starts on it; a window without a file starts on the
 			// starting board (one Base, framed once), except the test hook alone, which stays empty.
@@ -1448,7 +1449,7 @@ export function BoardPage({
 						laser={laser}
 						onLaser={setLaserMode}
 						handTool={handTool}
-						onHandTool={setHandTool}
+						onHandTool={(on) => gateway.current?.setHandTool(on)}
 						navigation={navigation}
 						onNavigation={chooseNavigation}
 					/>

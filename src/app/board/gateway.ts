@@ -124,6 +124,8 @@ import {
 	release as handRelease,
 	spaceDown,
 	spaceUp,
+	toolOff,
+	toolOn,
 } from './hand'
 import { type ImageReason, type ImageRefusal, ImageUrls, sniffMime } from './image'
 import { commandFor, type KeyCommand, platformNow } from './key-bindings'
@@ -3820,6 +3822,29 @@ export class BoardGateway {
 		return this.handEligible(target instanceof Element ? target : null)
 	}
 
+	/** Tells the page when the Hand tool turns on or off (change `hand-tool`, design D3). */
+	private handToolListener: ((on: boolean) => void) | null = null
+
+	setHandToolListener(listener: ((on: boolean) => void) | null): void {
+		this.handToolListener = listener
+	}
+
+	/** The permanent Hand tool is on. */
+	handToolOn(): boolean {
+		return this.hand.tool
+	}
+
+	/**
+	 * Turns the permanent Hand tool on or off (change `hand-tool`, design D3): the same machine as
+	 * the temporary Hand, so its presses, its pan and its cursors are the temporary Hand's. Local
+	 * state of the page: no input of the core, no patch, no undo step.
+	 */
+	setHandTool(on: boolean): void {
+		if (on === this.hand.tool) return
+		this.setHand(on ? toolOn(this.hand) : toolOff(this.hand))
+		this.handToolListener?.(on)
+	}
+
 	/** Moves the Hand to a new state and shows its cursor over the board. */
 	private setHand(hand: Hand): void {
 		this.hand = hand
@@ -3980,8 +4005,11 @@ export class BoardGateway {
 		// A press outside the text ends the edit session first, then acts as it would have.
 		const outside = (e: PointerEvent) => {
 			if (this.editing() === null) return
-			// A middle press over the board pans and leaves the text open (design D4).
-			if (e.button === 1 && e.target instanceof Node && root.contains(e.target)) return
+			// A middle press over the board pans and leaves the text open (design D4), and so does a
+			// primary mouse or pen press the Hand tool takes (change `hand-tool`, design D3).
+			const handTakes =
+				e.button === 1 || (e.button === 0 && this.hand.tool && e.pointerType !== 'touch')
+			if (handTakes && e.target instanceof Node && root.contains(e.target)) return
 			if (e.target instanceof Element && e.target.closest('[data-text-ui]')) return
 			this.endEdit()
 		}
