@@ -99,3 +99,11 @@ The brief left these choices; the pull request lists them:
 8. The Help dialog gets two Camera rows, "Hand tool" (H) and "Back to the selection tool" (V) (D2, D5).
 9. The toggle's accessible name is the whole "Hand (H)" / "Main (H)", as the brief writes the names and tooltips (D5).
 10. The Red stub of the Hand rules is the throwing `toolOn`/`toolOff` and the type-only `tool?: boolean`, nothing at runtime (D1).
+
+## Apply notes (batch, owner rule: decide and record)
+
+11. The tablet and phone scenarios sit in the `describe` of their requirement, each opening its own emulated context (`tabletPage`, `phonePage`), as `e2e/navigation.spec.ts` does, so that every test keeps the name `<Requirement> › <Scenario>`.
+12. The tooltip of the Hand toggle is placed above it, like the navigation buttons: below it, the review picture `hand-tool-off` showed it cut by the bottom of the window (scenario `A tooltip names the Hand toggle` checks it lies inside the window).
+13. The laser hint keeps its 34-pixel distance from the wider cluster (`max-width` 290 + 34 in `ui.css`).
+14. The read-only presentation scenario of the Hand presents one slide: the release of a drag is a click of the presentation, which goes to the next slide when there is one.
+15. H and V are prevented and never reach the core where the page owns the key; Escape that leaves the Hand is not sent to the core either, so it keeps the selection.
