@@ -26,6 +26,7 @@ import {
 	readHistory,
 	readPresentation,
 	readShape,
+	redo,
 	seed,
 	selectedIds,
 	setCamera,
@@ -616,5 +617,30 @@ test.describe('The mouse and pen gestures stay the same on every device', () => 
 		expect(after.y).toBeCloseTo(corner.y, 0)
 		expect(await readDocument(page)).toEqual(document)
 		await page.context().close()
+	})
+})
+
+test.describe('Navigating is camera state and never an undo step', () => {
+	test('The Hand tool adds no undo step', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, WORLD)
+		await drag(page, A_OUTLINE, { x: 130, y: 200 })
+		expect((await readDocument(page)).shapes.find((s) => s.id === 'A')?.x).toBe(130)
+		expect((await readHistory(page)).undo).toBe(1)
+		const at = await toScreen(page, EMPTY)
+		await page.mouse.move(at.x, at.y)
+		await page.keyboard.press('h')
+		const mark = await toScreen(page, MARK)
+		await dragBy(page, at, 80, 0)
+		expect((await toScreen(page, MARK)).x).toBeCloseTo(mark.x + 80, 0)
+		await page.keyboard.press('v')
+		const camera = await readCamera(page)
+		expect((await readHistory(page)).undo).toBe(1)
+		await undo(page)
+		expect((await readDocument(page)).shapes.find((s) => s.id === 'A')?.x).toBe(100)
+		expect(await readCamera(page)).toEqual(camera)
+		await redo(page)
+		expect((await readDocument(page)).shapes.find((s) => s.id === 'A')?.x).toBe(130)
+		expect(await readCamera(page)).toEqual(camera)
 	})
 })
