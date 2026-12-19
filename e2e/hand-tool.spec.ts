@@ -286,18 +286,6 @@ test.describe('The Hand tool pans the board with a primary drag', () => {
 		await page.mouse.up()
 	})
 
-	test('H during a presentation is the highlighter', async ({ page }) => {
-		await openEditor(page)
-		await seed(page, DECK)
-		await presentShortcut(page)
-		await expectShown(page, 'A')
-		await page.keyboard.press('h')
-		expect((await readPresentation(page)).highlighter).toBe(true)
-		await page.keyboard.press('Escape')
-		await expect.poll(async () => (await readPresentation(page)).running).toBe(false)
-		await expect(handToggle(page)).toHaveAttribute('aria-pressed', 'false')
-	})
-
 	test('A finger drag on a shape keeps its touch behavior with the Hand on', async ({
 		browser,
 	}) => {
@@ -599,6 +587,18 @@ test.describe('The Hand tool pans the board with a primary drag', () => {
 })
 
 test.describe('The Hand tool is left for the selection tool or a creation tool', () => {
+	test('H during a presentation is the highlighter', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, DECK)
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		await page.keyboard.press('h')
+		expect((await readPresentation(page)).highlighter).toBe(true)
+		await page.keyboard.press('Escape')
+		await expect.poll(async () => (await readPresentation(page)).running).toBe(false)
+		await expect(handToggle(page)).toHaveAttribute('aria-pressed', 'false')
+	})
+
 	test('V returns to the selection tool', async ({ page }) => {
 		await openEditor(page)
 		await seed(page, { shapes: [postIt('P', 300, 300)] })
