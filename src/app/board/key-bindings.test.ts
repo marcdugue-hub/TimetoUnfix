@@ -221,3 +221,24 @@ describe('The highlighter draws over the slides until the end', () => {
 		expect(presentationAction({ key: 'h', code: 'KeyJ' })).toBeNull()
 	})
 })
+
+/** H and V, the keys of the Hand tool (change `hand-tool`, design D2). */
+describe('The Hand tool keys', () => {
+	it('H is the Hand tool and V the selection tool on both platforms', () => {
+		for (const platform of ['darwin', 'other'] as const) {
+			expect(commandFor({ key: 'h' }, platform)).toBe('handTool')
+			expect(commandFor({ key: 'H' }, platform)).toBe('handTool')
+			expect(commandFor({ key: 'v' }, platform)).toBe('selectTool')
+		}
+	})
+
+	it('H or V with a modifier is neither', () => {
+		for (const platform of ['darwin', 'other'] as const) {
+			for (const key of ['h', 'v']) {
+				for (const mod of [{ accel: true }, { ctrl: true }, { shift: true }, { alt: true }]) {
+					expect(commandFor({ key, ...mod }, platform), `${key} ${JSON.stringify(mod)}`).toBeNull()
+				}
+			}
+		}
+	})
+})
