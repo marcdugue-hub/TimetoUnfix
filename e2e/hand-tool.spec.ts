@@ -499,10 +499,13 @@ async function boardCursor(page: Page): Promise<string> {
 	return page.getByTestId('board').evaluate((n) => getComputedStyle(n).cursor)
 }
 
+/** One slide only: a click of the presentation, which shows the next slide, then has none to show. */
+const ONE_SLIDE = { ...DECK, shapes: DECK.shapes.slice(0, 1) }
+
 test.describe('The board is read-only during a presentation', () => {
 	test('The Hand pans nothing during a presentation', async ({ page }) => {
 		await openEditor(page)
-		await seed(page, DECK)
+		await seed(page, ONE_SLIDE)
 		await handOn(page)
 		const camera = await readCamera(page)
 		await presentShortcut(page)
