@@ -263,7 +263,7 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 			'Text',
 			'Files',
 		])
-		expect(groups.map((group) => group.rows)).toEqual([11, 6, 2, 8, 2, 4, 2, 5, 12, 5])
+		expect(groups.map((group) => group.rows)).toEqual([11, 8, 2, 8, 2, 4, 2, 5, 12, 5])
 	})
 
 	test('The Files group has a row for export', async ({ page }) => {
