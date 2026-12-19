@@ -493,3 +493,30 @@ test.describe('The Hand tool pans the board with a primary drag', () => {
 		await page.context().close()
 	})
 })
+
+/** The computed cursor of the board root, whatever lies over it. */
+async function boardCursor(page: Page): Promise<string> {
+	return page.getByTestId('board').evaluate((n) => getComputedStyle(n).cursor)
+}
+
+test.describe('The board is read-only during a presentation', () => {
+	test('The Hand pans nothing during a presentation', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, DECK)
+		await handOn(page)
+		const camera = await readCamera(page)
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		const view = (await readPresentation(page)).view
+		expect(['grab', 'grabbing']).not.toContain(await boardCursor(page))
+		await page.mouse.move(400, 300)
+		await page.mouse.down()
+		await page.mouse.move(500, 300, { steps: 8 })
+		expect(['grab', 'grabbing']).not.toContain(await boardCursor(page))
+		await page.mouse.up()
+		expect((await readPresentation(page)).view).toEqual(view)
+		await page.keyboard.press('Escape')
+		await expect.poll(async () => (await readPresentation(page)).running).toBe(false)
+		expect(await readCamera(page)).toEqual(camera)
+	})
+})
