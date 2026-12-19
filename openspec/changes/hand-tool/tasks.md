@@ -63,7 +63,7 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 8. Checks before the pull request
 
-- [ ] 8.1 `npm run lint`, `npm run typecheck`, `npm run test:unit`, `npm run test:core`: green.
+- [x] 8.1 `npm run lint`, `npm run typecheck`, `npm run test:unit`, `npm run test:core`: green.
 - [ ] 8.2 `$PORTS npm run test:e2e` (the full Chromium suite, replay fixtures included, not re-recorded): green; no existing test changed besides the modified scenarios of 2.1 and 6.1–6.2.
 
 ## Workflow follow-up
