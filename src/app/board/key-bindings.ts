@@ -27,6 +27,8 @@ export type KeyCommand =
 	| 'sendToBack'
 	| 'contextMenu'
 	| 'present'
+	| 'handTool'
+	| 'selectTool'
 
 /** The two families of keyboards the interface names: macOS and the others. */
 export type Platform = 'darwin' | 'other'
@@ -110,6 +112,10 @@ export const KEY_BINDINGS: readonly CommandBinding[] = [
 	// elsewhere, with no Shift and no Alt. The gateway matches it before the core, which would open
 	// the selected shape on Enter whatever the modifiers.
 	{ command: 'present', keys: [{ key: 'enter', accel: true }] },
+	// The Hand tool and the way back to the selection tool (change `hand-tool`, design D2): no
+	// modifier, like the page keys; Cmd/Ctrl+H and Cmd/Ctrl+V keep their system and paste roles.
+	{ command: 'handTool', keys: [{ key: 'h', accel: false, ctrl: false }] },
+	{ command: 'selectTool', keys: [{ key: 'v', accel: false, ctrl: false }] },
 ]
 
 /**

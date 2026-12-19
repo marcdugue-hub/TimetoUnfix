@@ -4169,8 +4169,15 @@ export class BoardGateway {
 				e.preventDefault()
 			}
 			// Select all is decided with the controls of the page (`isBoardKey` above); every other
-			// command of the table blocks the browser's own accelerator.
-			if (command !== null && command !== 'selectAll') e.preventDefault()
+			// command of the table blocks the browser's own accelerator. H and V carry no accelerator:
+			// a text field keeps them as letters.
+			if (
+				command !== null &&
+				command !== 'selectAll' &&
+				command !== 'handTool' &&
+				command !== 'selectTool'
+			)
+				e.preventDefault()
 			// Safari goes back in the page history on Backspace, which would drop the board.
 			if (k === 'backspace' || k === 'delete') e.preventDefault()
 			this.send({ type: 'keyDown', key: e.key, mods, t: e.timeStamp })
