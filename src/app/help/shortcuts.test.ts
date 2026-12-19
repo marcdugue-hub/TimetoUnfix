@@ -255,6 +255,8 @@ describe('The Shortcuts tab lists the commands in groups', () => {
 			['navigation', 'help.shortcut.navigation'],
 			['hand-pan', 'help.shortcut.handPan'],
 			['middle-pan', 'help.shortcut.middlePan'],
+			['hand-tool', 'help.shortcut.handTool'],
+			['select-tool', 'help.shortcut.selectTool'],
 		])
 		for (const platform of PLATFORMS)
 			expect(camera?.shortcuts.map((row) => renderKeys(row.keys, platform))).toEqual([
@@ -264,6 +266,8 @@ describe('The Shortcuts tab lists the commands in groups', () => {
 				'Click',
 				'Space+Drag',
 				'Middle drag',
+				'H',
+				'V',
 			])
 		expect(renderKeys([['middledrag']], 'darwin')).toBe('Middle drag')
 	})
