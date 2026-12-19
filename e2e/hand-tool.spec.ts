@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import {
+	armTool,
 	centerOf,
 	click,
 	copyShortcut,
@@ -47,6 +48,14 @@ const EMPTY = { x: 700, y: 500 }
 const handToggle = (page: Page) => page.getByTestId('hand-tool')
 const laserToggle = (page: Page) => page.getByTestId('laser-tile')
 const tooltip = (page: Page) => page.getByRole('tooltip')
+
+/** The cursor the pointer shows at a client point: the computed cursor of the element under it. */
+async function cursorAt(page: Page, at: { x: number; y: number }): Promise<string> {
+	return page.evaluate(({ x, y }) => {
+		const element = document.elementFromPoint(x, y)
+		return element ? getComputedStyle(element).cursor : ''
+	}, at)
+}
 
 /** The document point under the centre of the visible board area. */
 async function centreInDocument(page: Page): Promise<{ x: number; y: number }> {
@@ -261,5 +270,36 @@ test.describe('The Hand tool pans the board with a primary drag', () => {
 		expect({ dx: after.x - moved.x, dy: after.y - moved.y }).toEqual(expected)
 		await expect(handToggle(page)).toHaveAttribute('aria-pressed', 'true')
 		await page.context().close()
+	})
+})
+
+test.describe('The Hand tool is left for the selection tool or a creation tool', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('A second press on the toggle leaves the Hand', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 300, 300)] })
+		await click(page, { x: 400, y: 400 })
+		expect(await selectedIds(page)).toEqual(['P'])
+		const over = await toScreen(page, EMPTY)
+		const before = await cursorAt(page, over)
+		await handToggle(page).click()
+		await handToggle(page).click()
+		await expect(handToggle(page)).toHaveAttribute('aria-pressed', 'false')
+		expect(await cursorAt(page, over)).toBe(before)
+		expect(await selectedIds(page)).toEqual(['P'])
+	})
+
+	test('V with the Hand off keeps the armed tool', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await armTool(page, 'crewBar')
+		const at = await toScreen(page, EMPTY)
+		await page.mouse.move(at.x, at.y)
+		await page.keyboard.press('v')
+		await page.mouse.click(at.x, at.y)
+		const crews = (await readDocument(page)).shapes.filter((s) => s.kind === 'crewBar')
+		expect(crews).toHaveLength(1)
+		await expect(handToggle(page)).toHaveAttribute('aria-pressed', 'false')
 	})
 })
