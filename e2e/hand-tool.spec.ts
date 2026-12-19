@@ -146,6 +146,14 @@ test.describe('The cluster holds the Hand toggle', () => {
 	test('A tooltip names the Hand toggle', async ({ page }) => {
 		await handToggle(page).hover()
 		await expect(tooltip(page)).toHaveText('Hand (H)')
+		// Shown whole, inside the window: the cluster sits at the bottom of the board.
+		const box = await tooltip(page).boundingBox()
+		const size = page.viewportSize()
+		if (!box || !size) throw new Error('the tooltip is not drawn')
+		expect(box.y).toBeGreaterThanOrEqual(0)
+		expect(box.y + box.height).toBeLessThanOrEqual(size.height)
+		expect(box.x).toBeGreaterThanOrEqual(0)
+		expect(box.x + box.width).toBeLessThanOrEqual(size.width)
 	})
 
 	test('The Hand toggle adds no undo step', async ({ page }) => {
