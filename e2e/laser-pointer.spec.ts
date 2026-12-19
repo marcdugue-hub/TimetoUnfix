@@ -648,6 +648,25 @@ test.describe('A press on a control leaves the mode and still acts', () => {
 	})
 })
 
+test.describe('A press on a control leaves the mode and still acts', () => {
+	test('A press on the Hand toggle leaves the mode and turns the Hand on', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100)] })
+		await turnOn(page)
+		const hand = page.getByTestId('hand-tool')
+		await hand.click()
+		expect((await laser(page)).on).toBe(false)
+		await expect(hand).toHaveAttribute('aria-pressed', 'true')
+		const mark = await at(page, 100, 100)
+		const from = await at(page, 700, 500)
+		await page.mouse.move(from.x, from.y)
+		await page.mouse.down()
+		await page.mouse.move(from.x + 60, from.y, { steps: 6 })
+		await page.mouse.up()
+		expect((await laser(page)).rings).toBe(0)
+		expect((await at(page, 100, 100)).x).toBeCloseTo(mark.x + 60, 0)
+	})
+})
+
 test.describe('The hint says how to leave', () => {
 	test('The hint is shown only in the mode', async ({ page }) => {
 		await expect(hint(page)).toHaveCount(0)
