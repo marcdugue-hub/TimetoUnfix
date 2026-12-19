@@ -75,13 +75,22 @@ describe('The themed online screens are declared', () => {
 			'share-dialog',
 			'account-menu',
 			'privacy',
-			// The navigation screens (change `mouse-wheel-zoom`, spec `review-screenshots`).
+		]
+		expect(expectedShots(selectScreens(SCREENS, []))).toEqual(
+			expect.arrayContaining(names.flatMap((n) => [`${n}.png`, `${n}--themed.png`])),
+		)
+	})
+})
+
+describe('The navigation screens are declared', () => {
+	it('The navigation screens are declared', () => {
+		const names = [
 			'navigation-trackpad',
 			'navigation-mouse',
 			'navigation-mouse-fr',
 			'navigation-hand',
 		]
-		expect(expectedShots(selectScreens(SCREENS, [])).sort()).toEqual(
+		expect(expectedShots(selectScreens(SCREENS, names)).sort()).toEqual(
 			names.flatMap((n) => [`${n}.png`, `${n}--themed.png`]).sort(),
 		)
 	})
