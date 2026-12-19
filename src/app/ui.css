@@ -1969,15 +1969,17 @@ svg[data-camera-moving] [filter] {
 /*
  * The temporary Hand (change mouse-wheel-zoom, design D4): an open hand while Space is held over
  * the board, a closed hand during its pan. It wins over the hover cursors of the shapes while set.
+ * The permanent Hand tool (change hand-tool) shows the same cursors. No hand cursor shows while a
+ * presentation runs, presented or followed (design D3): the board under the slide is read-only.
  */
-svg[data-board].hand-open,
-svg[data-board].hand-open * {
+svg[data-board].hand-open:not([data-presenting] *),
+svg[data-board].hand-open:not([data-presenting] *) * {
 	/* biome-ignore lint/complexity/noImportantStyles: the handles set their cursor inline. */
 	cursor: grab !important;
 }
 
-svg[data-board].hand-closed,
-svg[data-board].hand-closed * {
+svg[data-board].hand-closed:not([data-presenting] *),
+svg[data-board].hand-closed:not([data-presenting] *) * {
 	/* biome-ignore lint/complexity/noImportantStyles: the handles set their cursor inline. */
 	cursor: grabbing !important;
 }
