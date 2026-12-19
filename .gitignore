@@ -38,3 +38,6 @@ _Marc/
 
 # The pictures of `npm run screenshots` (decision 0141), for review only
 screenshots/
+
+# Batch state of the opencode-batch skill (env files, briefs, logs), never committed.
+/.cache/
