@@ -184,6 +184,15 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
 			{ id: 'navigation', label: 'help.shortcut.navigation', keys: [['click']] },
 			{ id: 'hand-pan', label: 'help.shortcut.handPan', keys: [['space', 'drag']] },
 			{ id: 'middle-pan', label: 'help.shortcut.middlePan', keys: [['middledrag']] },
+			// The permanent Hand and the way back (change `hand-tool`, design D2): the keys of the
+			// `handTool` and `selectTool` bindings.
+			{ id: 'hand-tool', command: 'handTool', label: 'help.shortcut.handTool', keys: [['h']] },
+			{
+				id: 'select-tool',
+				command: 'selectTool',
+				label: 'help.shortcut.selectTool',
+				keys: [['v']],
+			},
 		],
 	},
 	{

@@ -312,6 +312,8 @@ export const fr: Record<Key, string> = {
 	'zoom.navigation.mouse': 'Navigation à la souris',
 	'zoom.navigation.toTrackpad': 'Passer à la navigation au pavé tactile',
 	'zoom.hand': 'Main (H)',
+	'help.shortcut.handTool': 'Outil main',
+	'help.shortcut.selectTool': "Revenir à l'outil de sélection",
 	'zoom.navigation.toMouse': 'Passer à la navigation à la souris',
 	'help.dialog': 'Aide',
 	'help.close': 'Fermer',
