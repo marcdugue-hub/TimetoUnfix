@@ -12,6 +12,8 @@ export interface Hand {
 	space: HandSpace
 	/** The button that started the running pan, `null` when no pan runs. */
 	button: number | null
+	/** The permanent Hand tool is on (change `hand-tool`, design D1). */
+	tool?: boolean
 }
 
 /** No Hand, Space up. */
@@ -77,4 +79,14 @@ export function handCursor(hand: Hand): 'grab' | 'grabbing' | null {
 	if (hand.mode === 'armed') return 'grab'
 	if (hand.mode === 'panning') return 'grabbing'
 	return null
+}
+
+/** Turn the permanent Hand tool on (change `hand-tool`, design D1). */
+export function toolOn(_hand: Hand): Hand {
+	throw new Error('not implemented')
+}
+
+/** Turn the permanent Hand tool off (change `hand-tool`, design D1). */
+export function toolOff(_hand: Hand): Hand {
+	throw new Error('not implemented')
 }
