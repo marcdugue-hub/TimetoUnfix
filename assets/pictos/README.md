@@ -104,6 +104,7 @@ redistributed in this repository.
 | `ui-zoom-in.svg` | Zoom in button of the zoom controls | `zoom-in` | Lucide 1.55.0 | ISC |
 | `ui-navigation-trackpad.svg` | Trackpad navigation button of the zoom controls (change `mouse-wheel-zoom`) | `touchpad` | Lucide 1.55.0 | ISC |
 | `ui-navigation-mouse.svg` | Mouse navigation button of the zoom controls (change `mouse-wheel-zoom`) | `mouse` | Lucide 1.55.0 | ISC |
+| `ui-hand.svg` | Hand toggle of the zoom controls (change `hand-tool`) | `hand` | Lucide 1.55.0 | ISC |
 | `ui-undo.svg` | Undo button of the touch toolbar of a tablet (change `mobile-touch`) | `undo-2` | Lucide 1.55.0 | ISC |
 | `ui-redo.svg` | Redo button of the touch toolbar of a tablet (change `mobile-touch`) | `redo-2` | Lucide 1.55.0 | ISC |
 | `ui-compose-same-width.svg` | Composition palette, same width | `stretch-horizontal` | Lucide 1.55.0 | ISC |

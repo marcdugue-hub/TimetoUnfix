@@ -321,8 +321,8 @@ textarea {
 	bottom: 12px;
 	z-index: 6;
 	box-sizing: border-box;
-	/* The cluster's footprint is 256 wide (see `src/app/zoom.ts`); the hint stops 34 pixels short of it. */
-	max-width: calc(100% - 12px - 12px - 12px - 290px);
+	/* The cluster's footprint is 290 wide (see `src/app/zoom.ts`); the hint stops 34 pixels short of it. */
+	max-width: calc(100% - 12px - 12px - 12px - 324px);
 	margin: 0;
 	padding: 6px 12px;
 	border-radius: 999px;

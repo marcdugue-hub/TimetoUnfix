@@ -436,6 +436,8 @@ export function BoardPage({
 	// The laser pointer is session state of the page too (`laser-pointer`, design D6): its state
 	// lives in a ref as well, so that the test hook reads the value of the click that just ran.
 	const [laser, setLaser] = useState(false)
+	// The permanent Hand tool (change `hand-tool`, design D3): session state, never stored.
+	const [handTool, setHandTool] = useState(false)
 	// The navigation mode of the wheel (change `mouse-wheel-zoom`, design D2).
 	// Read once from the local profile; the state still holds for the page when the storage is
 	// blocked (design D2).
@@ -1445,6 +1447,8 @@ export function BoardPage({
 						onZoomTo={(level) => gateway.current?.zoomTo(level)}
 						laser={laser}
 						onLaser={setLaserMode}
+						handTool={handTool}
+						onHandTool={setHandTool}
 						navigation={navigation}
 						onNavigation={chooseNavigation}
 					/>

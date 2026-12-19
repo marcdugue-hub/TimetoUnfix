@@ -308,6 +308,7 @@ export const en = {
 	'zoom.navigation.mouse': 'Mouse navigation',
 	'zoom.navigation.toTrackpad': 'Switch to trackpad navigation',
 	'zoom.navigation.toMouse': 'Switch to mouse navigation',
+	'zoom.hand': 'Hand (H)',
 	'help.dialog': 'Help',
 	'help.close': 'Close',
 	'cards.title': 'unFIX cards',
