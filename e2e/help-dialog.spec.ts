@@ -479,7 +479,7 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 				)
 			expect(ids, group).toEqual(rows)
 		}
-		expect(await shortcutsPanel(page).locator('[data-testid^="help-shortcut-"]').count()).toBe(57)
+		expect(await shortcutsPanel(page).locator('[data-testid^="help-shortcut-"]').count()).toBe(59)
 	})
 
 	test('Every row shows a label and its keys', async ({ page }) => {
