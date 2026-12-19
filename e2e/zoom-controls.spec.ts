@@ -164,12 +164,12 @@ test.describe('The cluster holds the laser toggle', () => {
 				'[data-testid="zoom-controls"] [aria-hidden="true"], [data-testid="zoom-controls"] [role="separator"]',
 			)
 			.evaluateAll(
-				(nodes, [left, right]) =>
+				(nodes, { left, right }) =>
 					nodes.filter((n) => {
 						const r = n.getBoundingClientRect()
 						return r.width > 0 && r.height > 0 && r.left >= left && r.right <= right
 					}).length,
-				[handBox.x + handBox.width, button.x],
+				{ left: handBox.x + handBox.width, right: button.x },
 			)
 		expect(between).toBe(0)
 		// It is a line, not a command: no button, no text, no pointer.
