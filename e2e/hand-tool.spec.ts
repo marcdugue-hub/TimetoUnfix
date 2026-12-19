@@ -541,3 +541,16 @@ test.describe('The Hand tool pans the board with a primary drag', () => {
 		await page.context().close()
 	})
 })
+
+test.describe('The cluster holds the Hand toggle', () => {
+	test('The H key presses the Hand toggle and V releases it', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, WORLD)
+		const over = await toScreen(page, EMPTY)
+		await page.mouse.move(over.x, over.y)
+		await page.keyboard.press('h')
+		await expect(handToggle(page)).toHaveAttribute('aria-pressed', 'true')
+		await page.keyboard.press('v')
+		await expect(handToggle(page)).toHaveAttribute('aria-pressed', 'false')
+	})
+})
