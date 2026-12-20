@@ -29,6 +29,11 @@ export type KeyCommand =
 	| 'present'
 	| 'handTool'
 	| 'selectTool'
+	| 'zoomIn'
+	| 'zoomOut'
+	| 'zoomReset'
+	| 'fitContent'
+	| 'fitSelection'
 
 /** The two families of keyboards the interface names: macOS and the others. */
 export type Platform = 'darwin' | 'other'
@@ -47,6 +52,8 @@ export interface KeyBinding {
 	/** The accelerator key of the platform (Cmd on macOS, Ctrl elsewhere). */
 	accel?: boolean
 	shift?: boolean
+	/** Shift is ignored, pressed or not (a US keyboard types `+` with it, an AZERTY one `0`). */
+	anyShift?: true
 	alt?: boolean
 	/** The physical Control key, whatever the platform. */
 	ctrl?: boolean
@@ -116,6 +123,43 @@ export const KEY_BINDINGS: readonly CommandBinding[] = [
 	// modifier, like the page keys; Cmd/Ctrl+H and Cmd/Ctrl+V keep their system and paste roles.
 	{ command: 'handTool', keys: [{ key: 'h', accel: false, ctrl: false }] },
 	{ command: 'selectTool', keys: [{ key: 'v', accel: false, ctrl: false }] },
+	// The zoom keys (change `zoom-shortcuts-fit`, design D1): the accelerator with =, - and 0, Shift
+	// ignored, typed or physical (so that any layout reaches them, the numpad included).
+	{
+		command: 'zoomIn',
+		keys: [
+			{ key: '=', accel: true, anyShift: true },
+			{ key: '+', accel: true, anyShift: true },
+			{ key: '=', code: 'equal', accel: true, anyShift: true },
+			{ key: '+', code: 'numpadadd', accel: true, anyShift: true },
+		],
+	},
+	{
+		command: 'zoomOut',
+		keys: [
+			{ key: '-', accel: true, anyShift: true },
+			{ key: '-', code: 'minus', accel: true, anyShift: true },
+			{ key: '-', code: 'numpadsubtract', accel: true, anyShift: true },
+		],
+	},
+	{
+		command: 'zoomReset',
+		keys: [
+			{ key: '0', accel: true, anyShift: true },
+			{ key: '0', code: 'digit0', accel: true, anyShift: true },
+			{ key: '0', code: 'numpad0', accel: true, anyShift: true },
+		],
+	},
+	// The fit keys (design D1): Shift and the physical keys 1 and 2, whatever they type (an AZERTY
+	// keyboard types & and é there), with no accelerator and no Alt.
+	{
+		command: 'fitContent',
+		keys: [{ key: '1', code: 'digit1', shift: true, accel: false, ctrl: false }],
+	},
+	{
+		command: 'fitSelection',
+		keys: [{ key: '2', code: 'digit2', shift: true, accel: false, ctrl: false }],
+	},
 ]
 
 /**
@@ -134,7 +178,7 @@ function matches(binding: KeyBinding, press: KeyPress, platform: Platform): bool
 		const altGr = platform === 'other' && press.ctrl === true && press.alt === true
 		return !(press.accel ?? false) || altGr
 	}
-	if ((binding.shift ?? false) !== (press.shift ?? false)) return false
+	if (!binding.anyShift && (binding.shift ?? false) !== (press.shift ?? false)) return false
 	if ((binding.alt ?? false) !== (press.alt ?? false)) return false
 	if (binding.accel !== undefined && binding.accel !== (press.accel ?? false)) return false
 	if (binding.ctrl !== undefined && binding.ctrl !== (press.ctrl ?? false)) return false
