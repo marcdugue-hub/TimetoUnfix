@@ -272,7 +272,7 @@ describe('The zoom shortcuts step and reset the zoom', () => {
 		for (const platform of PLATFORMS) {
 			for (const press of [
 				{ key: '-' },
-				{ key: '_', shift: true },
+				{ key: '_', code: 'Minus', shift: true },
 				{ key: '–', code: 'Minus' },
 				{ key: '-', code: 'NumpadSubtract' },
 			]) {
