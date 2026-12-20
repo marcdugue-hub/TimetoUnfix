@@ -67,7 +67,7 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 ## 8. Checks before the pull request
 
 - [x] 8.1 `npm run lint`, `npm run typecheck`, `npm run test:unit`, `npm run test:core`: green.
-- [ ] 8.2 `$PORTS npm run test:e2e` (the full Chromium suite, replay fixtures included, not re-recorded): green. Preserve existing coverage. Update the exact navigation and Help inventories from 2.1 and 6.1–6.2, the translated Camera inventory from 6.3, the screen inventory from 7.1, and the selection point of the color-palette bounds scenario (design, Apply notes).
+- [x] 8.2 `$PORTS npm run test:e2e` (the full Chromium suite, replay fixtures included, not re-recorded): green. Preserve existing coverage. Update the exact navigation and Help inventories from 2.1 and 6.1–6.2, the translated Camera inventory from 6.3, the screen inventory from 7.1, and the selection point of the color-palette bounds scenario (design, Apply notes).
 
 ## Workflow follow-up
 
