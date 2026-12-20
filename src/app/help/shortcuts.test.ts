@@ -43,7 +43,12 @@ function tokensOf(binding: KeyBinding): Token[] {
 }
 
 /** The physical key of the tokens that a binding reads by its code (change `stacking-order`). */
-const CODES: Record<string, string> = { ']': 'BracketRight', '[': 'BracketLeft' }
+const CODES: Record<string, string> = {
+	']': 'BracketRight',
+	'[': 'BracketLeft',
+	'1': 'Digit1',
+	'2': 'Digit2',
+}
 
 /** The pointer gestures: a row may list them beside its keys, no key binding stands for them. */
 const GESTURES = new Set(['click', 'doubleclick', 'drag', 'wheel', 'rightclick', 'middledrag'])
@@ -67,10 +72,10 @@ describe('The shortcut table', () => {
 		expect(SHORTCUT_GROUPS.map((group) => group.id)).toEqual(GROUPS)
 	})
 
-	it('has 59 rows, with no repeated id', () => {
+	it('has 64 rows, with no repeated id', () => {
 		const ids = rows().map((row) => row.id)
-		expect(ids).toHaveLength(59)
-		expect(new Set(ids).size).toBe(59)
+		expect(ids).toHaveLength(64)
+		expect(new Set(ids).size).toBe(64)
 	})
 
 	it('lists the lock shortcut in the Selection group, between ungroup and delete', () => {
@@ -255,6 +260,11 @@ describe('The Shortcuts tab lists the commands in groups', () => {
 			['navigation', 'help.shortcut.navigation'],
 			['hand-pan', 'help.shortcut.handPan'],
 			['middle-pan', 'help.shortcut.middlePan'],
+			['zoom-in', 'help.shortcut.zoomIn'],
+			['zoom-out', 'help.shortcut.zoomOut'],
+			['zoom-reset', 'help.shortcut.zoomReset'],
+			['fit-content', 'help.shortcut.fitContent'],
+			['fit-selection', 'help.shortcut.fitSelection'],
 			['hand-tool', 'help.shortcut.handTool'],
 			['select-tool', 'help.shortcut.selectTool'],
 		])
@@ -266,10 +276,53 @@ describe('The Shortcuts tab lists the commands in groups', () => {
 				'Click',
 				'Space+Drag',
 				'Middle drag',
+				platform === 'darwin' ? 'Cmd+=' : 'Ctrl+=',
+				platform === 'darwin' ? 'Cmd+-' : 'Ctrl+-',
+				platform === 'darwin' ? 'Cmd+0' : 'Ctrl+0',
+				'Shift+1',
+				'Shift+2',
 				'H',
 				'V',
 			])
 		expect(renderKeys([['middledrag']], 'darwin')).toBe('Middle drag')
+	})
+
+	it('The Camera group lists the zoom and fit shortcuts', () => {
+		const camera = SHORTCUT_GROUPS.find((group) => group.id === 'camera')
+		const ids = camera?.shortcuts.map((row) => row.id) ?? []
+		const from = ids.indexOf('middle-pan')
+		const zoomRows = camera?.shortcuts.slice(from + 1, from + 6)
+		expect(zoomRows?.map((row) => row.id)).toEqual([
+			'zoom-in',
+			'zoom-out',
+			'zoom-reset',
+			'fit-content',
+			'fit-selection',
+		])
+		expect(zoomRows?.map((row) => row.command)).toEqual([
+			'zoomIn',
+			'zoomOut',
+			'zoomReset',
+			'fitContent',
+			'fitSelection',
+		])
+		expect(ids[from + 6]).toBe('hand-tool')
+		for (const [platform, mod] of [
+			['darwin', 'Cmd'],
+			['other', 'Ctrl'],
+		] as const) {
+			expect(zoomRows?.map((row) => renderKeys(row.keys, platform))).toEqual([
+				`${mod}+=`,
+				`${mod}+-`,
+				`${mod}+0`,
+				'Shift+1',
+				'Shift+2',
+			])
+		}
+		for (const language of ['en', 'fr'] as const) {
+			for (const row of zoomRows ?? [])
+				expect(dictionaries[language][row.label], row.id).toBeTruthy()
+		}
 	})
 
 	it('The Presentation group lists the presentation keys', () => {
