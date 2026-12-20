@@ -49,6 +49,7 @@ interface Rect {
 }
 
 const level = (page: Page) => page.getByTestId('zoom-level')
+const plus = (page: Page) => page.getByTestId('zoom-in')
 
 /** The size of the visible board area, in screen pixels. */
 async function areaSize(page: Page): Promise<{ w: number; h: number }> {
@@ -320,5 +321,32 @@ test.describe('Shift and 2 fits the selection', () => {
 		const box = { x: 300, y: 200, w: 1620, h: 1240 }
 		await expectFitted(page, box)
 		await expectCentred(page, box)
+	})
+})
+
+test.describe('The fit keys are the physical keys and act on the board', () => {
+	test('The fit keys work on an AZERTY keyboard', async ({ page }) => {
+		await seed(page, FAR)
+		await setCamera(page, AWAY)
+		// An AZERTY keyboard types & on the physical key Digit1 with no Shift; with Shift it types 1.
+		// The press the page receives is key `&` (the character a French layout gives there), code
+		// Digit1, Shift held.
+		await page.getByTestId('board').dispatchEvent('keydown', {
+			key: '&',
+			code: 'Digit1',
+			shiftKey: true,
+		})
+		await expectFitted(page, FAR_BOX)
+		await expectCentred(page, FAR_BOX)
+	})
+
+	test('A fit key works with a button of the page focused', async ({ page }) => {
+		await seed(page, FAR)
+		await setCamera(page, AWAY)
+		await plus(page).focus()
+		await expect(plus(page)).toBeFocused()
+		await page.keyboard.press('Shift+1')
+		await expectFitted(page, FAR_BOX)
+		await expect(plus(page)).toBeFocused()
 	})
 })
