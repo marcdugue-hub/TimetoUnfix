@@ -439,10 +439,9 @@ test.describe('Zooming is camera state and never an undo step', () => {
 		await click(page, A_OUTLINE)
 		const document = await readDocument(page)
 		const history = await readHistory(page)
-		const key = await modifier(page)
-		await page.keyboard.down(key)
+		// No accelerator key held: only the accelerator with these keys zooms (change
+		// `zoom-shortcuts-fit`).
 		for (const pressed of ['+', '-', '0']) await page.keyboard.press(pressed)
-		await page.keyboard.up(key)
 		expect((await readCamera(page)).zoom).toBe(1)
 		expect(await readDocument(page)).toEqual(document)
 		expect(await readHistory(page)).toEqual(history)
