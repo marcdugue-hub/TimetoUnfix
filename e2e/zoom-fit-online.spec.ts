@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 import { make, pressEscape, readCamera, readDocument, setCamera } from './helpers'
-import { idsOf, leave, openPair, uniqueBoard } from './helpers/participants'
+import { idsOf, joinBoard, leave, openPair, uniqueBoard } from './helpers/participants'
 import { patches } from './helpers/patches'
 
 /**
@@ -59,5 +59,19 @@ test.describe('The fit keys are the physical keys and act on the board', () => {
 		expect(await readCamera(ada)).toEqual(adaCamera)
 		expect(await readDocument(ada)).toEqual(adaDocument)
 		await leave([ada, bob])
+	})
+
+	test('A reader fits the content', async ({ browser }) => {
+		const board = uniqueBoard('reader fit')
+		const ada = await joinBoard(browser, board, { role: 'owner' })
+		await makeTwoFarApart(ada)
+		const reader = await joinBoard(browser, board, { role: 'reader' })
+		await expect.poll(async () => (await idsOf(reader)).length).toBe(2)
+		await setCamera(reader, { x: -6000, y: -5000, zoom: 1 })
+		await reader.getByTestId('board').click({ position: { x: 600, y: 500 } })
+		await reader.keyboard.press('Shift+1')
+		expect(await slackOfContent(reader)).toBeGreaterThanOrEqual(47.99)
+		expect(await slackOfContent(reader)).toBeLessThanOrEqual(49)
+		await leave([ada, reader])
 	})
 })
