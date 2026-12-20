@@ -15,9 +15,11 @@ import {
 	postIt,
 	presentShortcut,
 	readCamera,
+	readDocument,
 	readHistory,
 	readPresentation,
 	seed,
+	selectedIds,
 	setCamera,
 } from './helpers'
 
@@ -99,5 +101,23 @@ test.describe('The fit keys are the physical keys and act on the board', () => {
 		await page.keyboard.press('Escape')
 		expect((await readPresentation(page)).running).toBe(false)
 		expect(await readCamera(page)).toEqual(before)
+	})
+})
+
+test.describe('Shift and 2 fits the selection', () => {
+	test('Shift and 2 with an empty selection does nothing', async ({ page }) => {
+		await seed(page, {
+			shapes: [base('A', 100, 100), base('B', 600, 100), base('C', 3000, 1800)],
+			settings: FAR.settings,
+		})
+		await setCamera(page, { x: 50, y: 60, zoom: 1.3 })
+		expect(await selectedIds(page)).toEqual([])
+		const document = await readDocument(page)
+		const history = await readHistory(page)
+		await page.keyboard.press('Shift+2')
+		expect(await readCamera(page)).toEqual({ x: 50, y: 60, zoom: 1.3 })
+		expect(await selectedIds(page)).toEqual([])
+		expect(await readDocument(page)).toEqual(document)
+		expect(await readHistory(page)).toEqual(history)
 	})
 })
