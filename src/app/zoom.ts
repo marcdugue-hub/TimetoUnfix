@@ -97,14 +97,39 @@ export interface FitCamera {
 /** The margin of a fit, in screen pixels on each side of the content. */
 export const FIT_MARGIN = 48
 
+/**
+ * The camera that fits a box in the board area (change `zoom-shortcuts-fit`, design D4): the box
+ * centred, at the largest zoom at which it fits with `margin` screen pixels on each side, within
+ * the bounds of the zoom and not rounded. `box` is in document units, `area` in screen pixels. A
+ * box with a zero side fits by the other side, and with two zero sides the upper bound; no box (an
+ * empty page) gives 100 % about the origin.
+ */
 export function fitCamera(
-	_box: ZoomRect | null,
-	_area: { w: number; h: number },
-	_margin: number = FIT_MARGIN,
+	box: ZoomRect | null,
+	area: { w: number; h: number },
+	margin: number = FIT_MARGIN,
 ): FitCamera {
-	throw new Error('not implemented')
+	if (box === null) return { centerX: 0, centerY: 0, zoom: 1 }
+	const fit = Math.min((area.w - 2 * margin) / box.w, (area.h - 2 * margin) / box.h)
+	return {
+		centerX: box.x + box.w / 2,
+		centerY: box.y + box.h / 2,
+		zoom: Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, fit)),
+	}
 }
 
-export function unionBox(_boxes: readonly ZoomRect[]): ZoomRect | null {
-	throw new Error('not implemented')
+/** The smallest box that holds every box, or `null` for none. */
+export function unionBox(boxes: readonly ZoomRect[]): ZoomRect | null {
+	if (boxes.length === 0) return null
+	let left = Number.POSITIVE_INFINITY
+	let top = Number.POSITIVE_INFINITY
+	let right = Number.NEGATIVE_INFINITY
+	let bottom = Number.NEGATIVE_INFINITY
+	for (const b of boxes) {
+		left = Math.min(left, b.x)
+		top = Math.min(top, b.y)
+		right = Math.max(right, b.x + b.w)
+		bottom = Math.max(bottom, b.y + b.h)
+	}
+	return { x: left, y: top, w: right - left, h: bottom - top }
 }
