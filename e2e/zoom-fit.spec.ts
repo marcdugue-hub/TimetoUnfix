@@ -4,6 +4,7 @@ import {
 	base,
 	click,
 	connector,
+	drag,
 	editingId,
 	editorText,
 	expectShown,
@@ -21,10 +22,14 @@ import {
 	readDocument,
 	readHistory,
 	readPresentation,
+	readShape,
+	redo,
 	seed,
 	selectedIds,
 	setCamera,
 	switchPage,
+	undo,
+	WORLD,
 } from './helpers'
 
 /**
@@ -348,5 +353,41 @@ test.describe('The fit keys are the physical keys and act on the board', () => {
 		await page.keyboard.press('Shift+1')
 		await expectFitted(page, FAR_BOX)
 		await expect(plus(page)).toBeFocused()
+	})
+})
+
+test.describe('The fit keys are the physical keys and act on the board', () => {
+	/** The world of the fixture with a Base far from the others, so that a fit moves the camera. */
+	const WORLD_FAR = {
+		...WORLD,
+		shapes: [...WORLD.shapes, base('Z', 3000, 2400, 200, 200)],
+	}
+
+	test('A fit adds no undo step', async ({ page }) => {
+		await seed(page, WORLD_FAR)
+		await drag(page, { x: 100, y: 200 }, { x: 130, y: 200 })
+		expect((await readHistory(page)).undo).toBe(1)
+		await page.keyboard.press('Shift+1')
+		const fitted = await readCamera(page)
+		expect(fitted.zoom).toBeLessThan(0.5)
+		expect((await readHistory(page)).undo).toBe(1)
+		await undo(page)
+		expect((await readShape(page, 'A')).x).toBe(100)
+		expect(await readCamera(page)).toEqual(fitted)
+	})
+
+	test('A fit keeps the redo stack and the selection', async ({ page }) => {
+		await seed(page, WORLD_FAR)
+		await drag(page, { x: 100, y: 200 }, { x: 130, y: 200 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await undo(page)
+		expect((await readHistory(page)).redo).toBe(1)
+		await page.keyboard.press('Shift+1')
+		expect((await readCamera(page)).zoom).toBeLessThan(0.5)
+		expect((await readHistory(page)).redo).toBe(1)
+		expect(await selectedIds(page)).toEqual(['A'])
+		await redo(page)
+		expect((await readShape(page, 'A')).x).toBe(130)
+		expect(await selectedIds(page)).toEqual(['A'])
 	})
 })
