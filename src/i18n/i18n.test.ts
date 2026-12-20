@@ -1682,3 +1682,19 @@ describe('The Hand tool is named in both languages', () => {
 		}
 	})
 })
+
+describe('The fit and the zoom shortcuts are named in both languages', () => {
+	it('names the five Help rows in both languages', () => {
+		const words: Record<string, [string, string]> = {
+			'help.shortcut.zoomIn': ['Zoom in', 'Zoom avant'],
+			'help.shortcut.zoomOut': ['Zoom out', 'Zoom arrière'],
+			'help.shortcut.zoomReset': ['Zoom to 100 %', 'Zoom à 100 %'],
+			'help.shortcut.fitContent': ['Fit to content', 'Ajuster au contenu'],
+			'help.shortcut.fitSelection': ['Fit to the selection', 'Ajuster à la sélection'],
+		}
+		for (const [key, [en, fr]] of Object.entries(words)) {
+			expect(dictionaries.en[key as Key], key).toBe(en)
+			expect(dictionaries.fr[key as Key], key).toBe(fr)
+		}
+	})
+})
