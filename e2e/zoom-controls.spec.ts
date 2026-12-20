@@ -143,19 +143,35 @@ test.describe('The cluster holds the laser toggle', () => {
 		const ids = await cluster(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		// The navigation buttons open the cluster (`mouse-wheel-zoom`): the zoom commands and the
-		// toggle are its last four buttons, and nothing follows the toggle.
-		expect(ids.slice(-4)).toEqual(['zoom-out', 'zoom-level', 'zoom-in', 'laser-tile'])
+		// The navigation buttons open the cluster (`mouse-wheel-zoom`): the zoom commands, the Hand
+		// toggle and the laser toggle are its last five buttons (`hand-tool`), nothing follows the laser.
+		expect(ids.slice(-5)).toEqual(['zoom-out', 'zoom-level', 'zoom-in', 'hand-tool', 'laser-tile'])
 		expect(ids.indexOf('laser-tile')).toBe(ids.length - 1)
-		// A visible vertical separator stands between the plus button and the toggle.
+		// A visible vertical separator stands between the plus button and the Hand toggle, none
+		// between the Hand toggle and the laser toggle.
 		await expect(separator(page)).toBeVisible()
+		const hand = page.getByTestId('hand-tool')
 		const plusBox = await plus(page).boundingBox()
+		const handBox = await hand.boundingBox()
 		const button = await laserToggle(page).boundingBox()
 		const bar = await separator(page).boundingBox()
-		if (!plusBox || !button || !bar) throw new Error('the cluster is not drawn')
+		if (!plusBox || !handBox || !button || !bar) throw new Error('the cluster is not drawn')
 		expect(bar.x).toBeGreaterThanOrEqual(plusBox.x + plusBox.width)
-		expect(bar.x + bar.width).toBeLessThanOrEqual(button.x)
+		expect(bar.x + bar.width).toBeLessThanOrEqual(handBox.x)
 		expect(bar.height).toBeGreaterThan(bar.width)
+		const between = await page
+			.locator(
+				'[data-testid="zoom-controls"] [aria-hidden="true"], [data-testid="zoom-controls"] [role="separator"]',
+			)
+			.evaluateAll(
+				(nodes, { left, right }) =>
+					nodes.filter((n) => {
+						const r = n.getBoundingClientRect()
+						return r.width > 0 && r.height > 0 && r.left >= left && r.right <= right
+					}).length,
+				{ left: handBox.x + handBox.width, right: button.x },
+			)
+		expect(between).toBe(0)
 		// It is a line, not a command: no button, no text, no pointer.
 		expect(await separator(page).evaluate((n) => n.tagName.toLowerCase())).not.toBe('button')
 		expect(((await separator(page).textContent()) ?? '').trim()).toBe('')

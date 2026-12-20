@@ -10,6 +10,8 @@ import {
 	type SpaceDown,
 	spaceDown,
 	spaceUp,
+	toolOff,
+	toolOn,
 } from './hand'
 
 /**
@@ -152,5 +154,81 @@ describe('A middle-button drag pans the board', () => {
 
 	it('A right press is never taken by the Hand off', () => {
 		expect(press(HAND_OFF, 2, IDLE).taken).toBe(false)
+	})
+})
+
+/** The permanent Hand (change `hand-tool`, design D1): the same machine with a `tool` flag. */
+describe('The Hand tool', () => {
+	const on = (): Hand => ({ ...HAND_OFF, tool: true, mode: 'armed' })
+
+	it('toolOn turns the Hand off into armed with the tool on', () => {
+		const h = toolOn(HAND_OFF)
+		expect(h.mode).toBe('armed')
+		expect(h.tool).toBe(true)
+		expect(h.space).toBe('up')
+	})
+
+	it('toolOn keeps a running pan', () => {
+		const panning = press(HAND_OFF, MIDDLE, IDLE).hand
+		const h = toolOn(panning)
+		expect(h.mode).toBe('panning')
+		expect(h.button).toBe(MIDDLE)
+		expect(h.tool).toBe(true)
+	})
+
+	it('toolOff turns armed into off', () => {
+		const h = toolOff(on())
+		expect(h.mode).toBe('off')
+		expect(h.tool).toBe(false)
+		expect(handCursor(h)).toBeNull()
+	})
+
+	it('toolOff keeps armed while Space is held', () => {
+		const h = toolOff({ ...on(), space: 'held' })
+		expect(h.mode).toBe('armed')
+		expect(h.tool).toBe(false)
+	})
+
+	it('toolOff lets a running pan go on until the release', () => {
+		let h = toolOff(press(on(), PRIMARY, IDLE).hand)
+		expect(h.mode).toBe('panning')
+		expect(h.tool).toBe(false)
+		h = release(h, PRIMARY)
+		expect(h.mode).toBe('off')
+	})
+
+	it('Space down then up with the tool on stays armed', () => {
+		let h = spaceDown(on(), KEY)
+		expect(h.mode).toBe('armed')
+		expect(h.space).toBe('held')
+		h = spaceUp(h)
+		expect(h.mode).toBe('armed')
+		expect(h.tool).toBe(true)
+	})
+
+	it('A release with the tool on goes back to armed', () => {
+		const h = release(press(on(), PRIMARY, IDLE).hand, PRIMARY)
+		expect(h.mode).toBe('armed')
+		expect(h.tool).toBe(true)
+		expect(handCursor(h)).toBe('grab')
+	})
+
+	it('A canceled pointer keeps the tool on, Space up', () => {
+		const h = cancel(press({ ...on(), space: 'held' }, PRIMARY, IDLE).hand)
+		expect(h.mode).toBe('armed')
+		expect(h.space).toBe('up')
+		expect(h.tool).toBe(true)
+	})
+
+	it('Focus loss ends the pan and keeps the tool on, Space up', () => {
+		const h = blur(press({ ...on(), space: 'held' }, PRIMARY, IDLE).hand)
+		expect(h.mode).toBe('armed')
+		expect(h.space).toBe('up')
+		expect(h.button).toBeNull()
+		expect(h.tool).toBe(true)
+	})
+
+	it('The cursor of the Hand tool is an open hand', () => {
+		expect(handCursor(toolOn(HAND_OFF))).toBe('grab')
 	})
 })

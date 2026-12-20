@@ -127,7 +127,7 @@ The system SHALL show the commands of the editor on the Shortcuts tab as ten gro
 order, each with a heading and a list of rows made of a label and its keys: **Selection**: select
 (click), add to the selection (Shift and a click), rectangle selection (a drag on the board), lasso
 selection (Control and a drag), duplicate by drag (Alt and a drag), select all, group, ungroup,
-lock or unlock (the accelerator, Shift and L, see `shape-lock`), delete and cancel the drag (Escape); **Camera**: pan in Trackpad mode (the wheel), zoom in Trackpad mode (Control and the wheel), zoom in Mouse mode (the wheel), choose the navigation (a click on the Trackpad or Mouse button of the zoom controls, see `zoom-controls`), pan with the Hand (Space and a drag) and pan with the middle button (a middle-button drag), in that order (see `board-interaction`, "Camera", "Space and a drag pan the board with a temporary Hand" and "A middle-button drag pans the board"); **Pages**: previous page (Page Up)
+lock or unlock (the accelerator, Shift and L, see `shape-lock`), delete and cancel the drag (Escape); **Camera**: pan in Trackpad mode (the wheel), zoom in Trackpad mode (Control and the wheel), zoom in Mouse mode (the wheel), choose the navigation (a click on the Trackpad or Mouse button of the zoom controls, see `zoom-controls`), pan with the Hand (Space and a drag), pan with the middle button (a middle-button drag), the Hand tool (H) and back to the selection tool (V), in that order (see `board-interaction`, "Camera", "Space and a drag pan the board with a temporary Hand", "A middle-button drag pans the board", "The Hand tool pans the board with a primary drag" and "The Hand tool is left for the selection tool or a creation tool"); **Pages**: previous page (Page Up)
 and next page (Page Down) (see `pages`, "Page Up and Page Down change the page"); **Presentation**:
 start the presentation (the accelerator and Enter), next slide (Right, Down, Page Down, Space and a
 click), previous slide (Left, Up, Page Up and Backspace), first slide (Home), last slide (End),
@@ -181,7 +181,7 @@ group SHALL come from the same table as the keys that the presentation applies.
 
 #### Scenario: The Camera group lists the navigation gestures
 - **WHEN** the Help dialog is open on the Shortcuts tab in English
-- **THEN** the Camera group holds six rows, in that order: pan in Trackpad mode showing "Wheel", zoom in Trackpad mode showing "Control+Wheel", zoom in Mouse mode showing "Wheel", the navigation choice showing "Click" with a label that names the Trackpad and Mouse buttons at the bottom right, pan with the Hand showing "Space+Drag", and pan with the middle button showing "Middle drag"
+- **THEN** the Camera group holds eight rows, in that order: pan in Trackpad mode showing "Wheel", zoom in Trackpad mode showing "Control+Wheel", zoom in Mouse mode showing "Wheel", the navigation choice showing "Click" with a label that names the Trackpad and Mouse buttons at the bottom right, pan with the Hand showing "Space+Drag", pan with the middle button showing "Middle drag", the Hand tool showing "H", and back to the selection tool showing "V" on every system
 
 ### Requirement: The shortcut keys are the ones of the platform
 

@@ -321,8 +321,8 @@ textarea {
 	bottom: 12px;
 	z-index: 6;
 	box-sizing: border-box;
-	/* The cluster's footprint is 256 wide (see `src/app/zoom.ts`); the hint stops 34 pixels short of it. */
-	max-width: calc(100% - 12px - 12px - 12px - 290px);
+	/* The cluster's footprint is 290 wide (see `src/app/zoom.ts`); the hint stops 34 pixels short of it. */
+	max-width: calc(100% - 12px - 12px - 12px - 324px);
 	margin: 0;
 	padding: 6px 12px;
 	border-radius: 999px;
@@ -1969,15 +1969,17 @@ svg[data-camera-moving] [filter] {
 /*
  * The temporary Hand (change mouse-wheel-zoom, design D4): an open hand while Space is held over
  * the board, a closed hand during its pan. It wins over the hover cursors of the shapes while set.
+ * The permanent Hand tool (change hand-tool) shows the same cursors. No hand cursor shows while a
+ * presentation runs, presented or followed (design D3): the board under the slide is read-only.
  */
-svg[data-board].hand-open,
-svg[data-board].hand-open * {
+svg[data-board].hand-open:not([data-presenting] *),
+svg[data-board].hand-open:not([data-presenting] *) * {
 	/* biome-ignore lint/complexity/noImportantStyles: the handles set their cursor inline. */
 	cursor: grab !important;
 }
 
-svg[data-board].hand-closed,
-svg[data-board].hand-closed * {
+svg[data-board].hand-closed:not([data-presenting] *),
+svg[data-board].hand-closed:not([data-presenting] *) * {
 	/* biome-ignore lint/complexity/noImportantStyles: the handles set their cursor inline. */
 	cursor: grabbing !important;
 }

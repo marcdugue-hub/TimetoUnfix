@@ -10,12 +10,13 @@ export const ZOOM_MAX = 8
 
 /**
  * The footprint of the cluster, in screen pixels, used by both its style and the clearance. The
- * cluster measures 255.875 wide with today's buttons — the navigation group (two 32-pixel buttons
+ * cluster measured 255.875 wide before the Hand toggle — the navigation group (two 32-pixel buttons
  * and their gap, 66) and its separator with its margins (9), the zoom group (121.875, the number's
  * text being wider than its 52-pixel minimum), the separator of the laser (9), the 32-pixel laser
- * toggle, the gaps and the padding — so 256 covers all of it.
+ * toggle, the gaps and the padding; the 32-pixel Hand toggle and its 2-pixel gap (change
+ * `hand-tool`, design D4) add 34, so 290 covers all of it.
  */
-export const CLUSTER_WIDTH = 256
+export const CLUSTER_WIDTH = 290
 export const CLUSTER_HEIGHT = 42
 export const CLUSTER_MARGIN = 12
 

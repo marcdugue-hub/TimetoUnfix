@@ -67,10 +67,10 @@ describe('The shortcut table', () => {
 		expect(SHORTCUT_GROUPS.map((group) => group.id)).toEqual(GROUPS)
 	})
 
-	it('has 57 rows, with no repeated id', () => {
+	it('has 59 rows, with no repeated id', () => {
 		const ids = rows().map((row) => row.id)
-		expect(ids).toHaveLength(57)
-		expect(new Set(ids).size).toBe(57)
+		expect(ids).toHaveLength(59)
+		expect(new Set(ids).size).toBe(59)
 	})
 
 	it('lists the lock shortcut in the Selection group, between ungroup and delete', () => {
@@ -255,6 +255,8 @@ describe('The Shortcuts tab lists the commands in groups', () => {
 			['navigation', 'help.shortcut.navigation'],
 			['hand-pan', 'help.shortcut.handPan'],
 			['middle-pan', 'help.shortcut.middlePan'],
+			['hand-tool', 'help.shortcut.handTool'],
+			['select-tool', 'help.shortcut.selectTool'],
 		])
 		for (const platform of PLATFORMS)
 			expect(camera?.shortcuts.map((row) => renderKeys(row.keys, platform))).toEqual([
@@ -264,6 +266,8 @@ describe('The Shortcuts tab lists the commands in groups', () => {
 				'Click',
 				'Space+Drag',
 				'Middle drag',
+				'H',
+				'V',
 			])
 		expect(renderKeys([['middledrag']], 'darwin')).toBe('Middle drag')
 	})

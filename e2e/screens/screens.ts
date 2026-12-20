@@ -35,4 +35,20 @@ export const SCREENS: readonly Screen[] = [
 		online: true,
 		title: 'Space held over the board, the open hand cursor drawn by the capture',
 	},
+	{
+		name: 'hand-tool-off',
+		online: true,
+		title: 'A board with the Hand off, the pointer on the Hand toggle and its tooltip',
+	},
+	{
+		name: 'hand-tool-on',
+		online: true,
+		title:
+			'The Hand tool on, the pointer over the board, the open hand cursor drawn by the capture',
+	},
+	{
+		name: 'hand-tool-drag',
+		online: true,
+		title: 'A Hand tool drag held over the board, the closed hand cursor drawn by the capture',
+	},
 ]

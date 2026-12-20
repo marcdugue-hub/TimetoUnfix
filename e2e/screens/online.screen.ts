@@ -55,6 +55,42 @@ function serverOf(look: Look): SignedInServer {
 const OPEN_HAND =
 	'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="#fff" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2" /><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2" /><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8" /><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" /></svg>'
 
+/**
+ * The closed hand that the board shows during a Hand pan (Lucide `hand-grab`, ISC, lucide-static
+ * 1.55.0), drawn by the capture like `OPEN_HAND`.
+ */
+const CLOSED_HAND =
+	'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="#fff" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11.5V9a2 2 0 0 0-2-2a2 2 0 0 0-2 2v1.4" /><path d="M14 10V8a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2" /><path d="M10 9.9V9a2 2 0 0 0-2-2a2 2 0 0 0-2 2v5" /><path d="M6 14a2 2 0 0 0-2-2a2 2 0 0 0-2 2" /><path d="M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-4a8 8 0 0 1-8-8 2 2 0 1 1 4 0" /></svg>'
+
+/** The cursor at a client point: the computed cursor of the element under it. */
+async function cursorAt(page: Page, at: { x: number; y: number }): Promise<string> {
+	return page.evaluate(({ x, y }) => {
+		const element = document.elementFromPoint(x, y)
+		return element ? getComputedStyle(element).cursor : ''
+	}, at)
+}
+
+/** Draws a cursor at a client point: a screenshot never shows the system cursor. */
+async function drawCursor(page: Page, at: { x: number; y: number }, svg: string): Promise<void> {
+	await page.evaluate(
+		({ x, y, svg }) => {
+			const hand = document.createElement('div')
+			hand.setAttribute('data-screen-cursor', '')
+			hand.style.cssText = `position:fixed;left:${x - 8}px;top:${y - 4}px;width:24px;height:24px;pointer-events:none;z-index:2147483647`
+			hand.innerHTML = svg
+			document.body.append(hand)
+		},
+		{ ...at, svg },
+	)
+}
+
+/** The client point at the middle of the visible board area. */
+async function areaCentre(page: Page): Promise<{ x: number; y: number }> {
+	const area = await page.getByTestId('board-area').boundingBox()
+	if (!area) throw new Error('the board area is not drawn')
+	return { x: area.x + area.width / 2, y: area.y + area.height / 2 }
+}
+
 /** Rests the pointer on the button `testId` until its tooltip shows `text`. */
 async function restOn(page: Page, testId: string, text: string): Promise<void> {
 	await page.getByTestId(testId).hover()
@@ -175,6 +211,42 @@ for (const look of ['default', 'themed'] as const) {
 		)
 		await capture(page, 'navigation-hand', look)
 		await page.keyboard.up('Space')
+		await page.context().close()
+	})
+
+	test(`hand-tool-off [${look}]`, async ({ browser }) => {
+		const { page } = await signedInOn(browser, serverOf(look), uniqueBoard('screen hand off'), ADA)
+		await expect(page.getByTestId('hand-tool')).toHaveAttribute('aria-pressed', 'false')
+		await restOn(page, 'hand-tool', 'Hand (H)')
+		await capture(page, 'hand-tool-off', look)
+		await page.context().close()
+	})
+
+	test(`hand-tool-on [${look}]`, async ({ browser }) => {
+		const { page } = await signedInOn(browser, serverOf(look), uniqueBoard('screen hand on'), ADA)
+		await page.getByTestId('hand-tool').click()
+		await expect(page.getByTestId('hand-tool')).toHaveAttribute('aria-pressed', 'true')
+		const at = await areaCentre(page)
+		await page.mouse.move(at.x, at.y)
+		expect(await cursorAt(page, at)).toBe('grab')
+		await drawCursor(page, at, OPEN_HAND)
+		await capture(page, 'hand-tool-on', look)
+		await page.context().close()
+	})
+
+	test(`hand-tool-drag [${look}]`, async ({ browser }) => {
+		const { page } = await signedInOn(browser, serverOf(look), uniqueBoard('screen hand drag'), ADA)
+		await page.getByTestId('hand-tool').click()
+		await expect(page.getByTestId('hand-tool')).toHaveAttribute('aria-pressed', 'true')
+		const from = await areaCentre(page)
+		const at = { x: from.x + 60, y: from.y + 20 }
+		await page.mouse.move(from.x, from.y)
+		await page.mouse.down()
+		await page.mouse.move(at.x, at.y, { steps: 6 })
+		expect(await cursorAt(page, at)).toBe('grabbing')
+		await drawCursor(page, at, CLOSED_HAND)
+		await capture(page, 'hand-tool-drag', look)
+		await page.mouse.up()
 		await page.context().close()
 	})
 }

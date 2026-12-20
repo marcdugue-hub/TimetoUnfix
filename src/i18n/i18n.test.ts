@@ -1668,3 +1668,17 @@ describe('The navigation choice is named in both languages', () => {
 		}
 	})
 })
+
+describe('The Hand tool is named in both languages', () => {
+	it('The words of the Hand tool are in both dictionaries', () => {
+		const words: Record<string, [string, string]> = {
+			'zoom.hand': ['Hand (H)', 'Main (H)'],
+			'help.shortcut.handTool': ['Hand tool', 'Outil main'],
+			'help.shortcut.selectTool': ['Back to the selection tool', "Revenir à l'outil de sélection"],
+		}
+		for (const [key, [en, fr]] of Object.entries(words)) {
+			expect(dictionaries.en[key as Key], key).toBe(en)
+			expect(dictionaries.fr[key as Key], key).toBe(fr)
+		}
+	})
+})

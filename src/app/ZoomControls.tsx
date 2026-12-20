@@ -17,6 +17,9 @@ interface Props {
 	/** The laser pointer mode: a state of the page, not a kind, not a zoom (`laser-pointer`). */
 	laser: boolean
 	onLaser: (on: boolean) => void
+	/** The permanent Hand tool: a state of the page, not a kind (change `hand-tool`). */
+	handTool: boolean
+	onHandTool: (on: boolean) => void
 	/** The navigation mode of the wheel, a preference of the local profile (`mouse-wheel-zoom`). */
 	navigation: NavigationMode
 	onNavigation: (mode: NavigationMode) => void
@@ -26,8 +29,9 @@ interface Props {
  * The cluster fixed at the bottom right of the board area (changes `zoom-controls` and
  * `top-bar-split`, design D5): the group of the navigation choice, Trackpad then Mouse (change
  * `mouse-wheel-zoom`, design D3), a small vertical separator, a group named after the zoom — minus, the current zoom as a whole
- * percentage with its menu of four levels, plus — then a small vertical separator and the laser
- * pointer toggle, which closes the cluster. The container is what the spec calls the cluster; the
+ * percentage with its menu of four levels, plus — then a small vertical separator, the Hand toggle
+ * (change `hand-tool`, design D4) and the laser pointer toggle, which closes the cluster; the two
+ * pointer modes of the board share the space after the separator with no line between them. The container is what the spec calls the cluster; the
  * zoom commands keep a group of their own, so that a control that does not zoom never sits in it.
  * The cluster keeps `data-text-ui` around the zoom group, so that a zoom neither ends an open text
  * nor becomes an undo step: a command here relays a camera input and nothing else.
@@ -38,6 +42,8 @@ export function ZoomControls({
 	onZoomTo,
 	laser,
 	onLaser,
+	handTool,
+	onHandTool,
 	navigation,
 	onNavigation,
 }: Props) {
@@ -187,6 +193,16 @@ export function ZoomControls({
 				{tooltip}
 			</fieldset>
 			<span className="zoom-separator" data-testid="zoom-laser-separator" aria-hidden="true" />
+			<IconButton
+				label={t('zoom.hand')}
+				testId="hand-tool"
+				placement="above"
+				pressed={handTool}
+				data-text-ui=""
+				onClick={() => onHandTool(!handTool)}
+			>
+				<UiIcon name="ui-hand" />
+			</IconButton>
 			<IconButton
 				label={t('toolbar.laser')}
 				testId="laser-tile"

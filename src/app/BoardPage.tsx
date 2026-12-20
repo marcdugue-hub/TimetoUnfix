@@ -436,6 +436,8 @@ export function BoardPage({
 	// The laser pointer is session state of the page too (`laser-pointer`, design D6): its state
 	// lives in a ref as well, so that the test hook reads the value of the click that just ran.
 	const [laser, setLaser] = useState(false)
+	// The permanent Hand tool (change `hand-tool`, design D3): session state, never stored.
+	const [handTool, setHandTool] = useState(false)
 	// The navigation mode of the wheel (change `mouse-wheel-zoom`, design D2).
 	// Read once from the local profile; the state still holds for the page when the storage is
 	// blocked (design D2).
@@ -464,6 +466,8 @@ export function BoardPage({
 	const setLaserMode = (on: boolean) => {
 		// Entering the mode closes an open text exactly as Escape does, and keeps its undo step.
 		if (on) gateway.current?.endEdit()
+		// The laser and the Hand tool exclude each other (change `hand-tool`, design D3).
+		if (on) gateway.current?.setHandTool(false)
 		laserOn.current = on
 		setLaser(on)
 	}
@@ -747,6 +751,7 @@ export function BoardPage({
 				},
 			})
 			c.setPresentOpener(present)
+			c.setHandToolListener(setHandTool)
 			c.setContextMenu({ open: openContextMenu, isOpen: () => contextMenuOpen.current })
 			// A window opened for a document starts on it; a window without a file starts on the
 			// starting board (one Base, framed once), except the test hook alone, which stays empty.
@@ -1445,6 +1450,8 @@ export function BoardPage({
 						onZoomTo={(level) => gateway.current?.zoomTo(level)}
 						laser={laser}
 						onLaser={setLaserMode}
+						handTool={handTool}
+						onHandTool={(on) => gateway.current?.setHandTool(on)}
 						navigation={navigation}
 						onNavigation={chooseNavigation}
 					/>
