@@ -2,7 +2,7 @@
 
 ### Requirement: Shift and 1 fits the content of the page
 
-The system SHALL fit the content of the current page in the visible board area when the user presses Shift and 1: the camera SHALL show the union of the boxes of every shape and connector of the page at the largest zoom at which that union fits the area with 48 screen pixels on each side, within 5 % to 800 %, centred in the area. A page with no shape SHALL be fitted to exactly 100 % with the document origin at the centre of the area. The same fit SHALL be available from the zoom menu (see `zoom-controls`).
+The system SHALL fit the content of the current page in the visible board area (the board area to the right of the palette column, the rectangle about whose centre the zoom controls zoom, see `zoom-controls`; the top bar and the zoom cluster float over it and are not deducted) when the user presses Shift and 1: the camera SHALL show the union of the boxes of every shape and connector of the page at the largest zoom at which that union fits the area with 48 screen pixels on each side, within 5 % to 800 %, centred in the area. A page with no shape SHALL be fitted to exactly 100 % with the document origin at the centre of the area. The same fit SHALL be available from the zoom menu (see `zoom-controls`).
 
 #### Scenario: Shift and 1 fits the content of the page
 - **WHEN** a page holds two Bases far apart, the camera is at 100 % far from both, and the user presses Shift and 1

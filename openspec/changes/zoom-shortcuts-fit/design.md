@@ -22,7 +22,7 @@ What exists today, read from the code:
 
 **Non-Goals:**
 
-- Entries in the desktop menu (View) for these commands; a fit that deducts the palette, the top bar or the cluster from the area; a fit animation; the `Cmd+Shift+1` family or any other key; zoom keys on a phone or a tablet's soft keyboard.
+- Entries in the desktop menu (View) for these commands; a fit that deducts the top bar or the cluster from the board area; a fit animation; the `Cmd+Shift+1` family or any other key; zoom keys on a phone or a tablet's soft keyboard.
 
 ## Decisions
 
@@ -47,7 +47,7 @@ In the `keydown` of the gateway, after the file commands and the presentation sh
 
 A pure `fitCamera(box | null, area, margin = 48)` in `src/app/zoom.ts` (Vitest, first; a stub that throws is the compile minimum of its Red): for a box in document units and the board area in screen pixels it returns `{ centerX, centerY, zoom }` with `zoom = clamp(min((area.w - 2m) / box.w, (area.h - 2m) / box.h), 5 %, 800 %)`, the centre of the box as the centre; a box with a zero side gives the other side's fit, and both zero the 800 % bound; `null` (an empty page) gives zoom 1 and centre (0, 0). It is not rounded: the number shows the rounded percentage, as after a wheel zoom. `presentation/fit.ts` is left alone (a 24-pixel margin and a visible part that excludes the panel are its own rules).
 
-The area is the board root (`getBoundingClientRect`), as for `zoomTo`: the palette, the top bar and the cluster are not deducted, the 48 pixels being the margin the brief gives. The gateway computes the box, converts and calls `setCamera` through a method like `placeCamera` (recorded, no patch, no history). The same method serves the keys and the menu entry (`fitContent()` and `fitSelection()` on the gateway; the menu entry is `onFit` in `ZoomControls`).
+The area is the visible board area as the code already defines it: the board root (`getBoundingClientRect` of the board element, filling `data-testid="board-area"`), which lies to the right of the palette column (the palette is outside it, and the area is not the window). It is the very rectangle that `zoomTo` takes its centre from (the buttons' "centre of the visible board area") and that `starterFrame` and `placeCamera` measure, so a fit and a zoom step share one centre. The top bar and the zoom cluster float over that area and are not deducted from it (as `starterFrame` does not deduct them; only a slide, `goToSlide`, frames itself in the part they leave), the 48 pixels being the margin the brief gives. The gateway computes the box, converts and calls `setCamera` through a method like `placeCamera` (recorded, no patch, no history). The same method serves the keys and the menu entry (`fitContent()` and `fitSelection()` on the gateway; the menu entry is `onFit` in `ZoomControls`).
 
 The box is the union of the rotated boxes (`boundsOf`) of every shape of the current page; a connector contributes by the box of its route, free ends included. How the page reads those boxes (the scene's shape data and the route of the connector) is left to the Apply step, which checks it with the scenario "A connector with a free end is part of the content" first; if the scene exposes only shape boxes, the free ends are read from the connector data. For the selection, the union of the boxes of the selected shapes and connectors (the selected members of a group included, as the selection toolbar's anchor already does); empty selection returns early before any `setCamera`.
 
@@ -76,12 +76,12 @@ Decided without the owner, from the brief's rule "simplest reading":
 
 1. The plus accepted as `=` or `+` also on the numpad (`NumpadAdd`, `NumpadSubtract`, `Numpad0`), and the zoom keys ignore Shift; Help documents `=`, `-`, `0` only.
 2. Held `=` and `-` repeat; reset and fit do not.
-3. The fit area is the whole board root (nothing deducted for the palette, the top bar or the cluster), the 48-pixel margin as the brief says; no cap at 100 %, so a tiny content fits to 800 %.
+3. The fit area is the board area that `zoomTo` and `starterFrame` measure (the board root, right of the palette column, not the window); the top bar and the zoom cluster that float over it are not deducted, the 48-pixel margin being the brief's only clearance (a slide's `goToSlide` frames itself in the part they leave, a fit does not); no cap at 100 %, so a tiny content fits to 800 %.
 4. The content of a page is every shape and connector (a connector by its route, free ends included); the selection fit the same for the selected elements. Locked elements count like the others.
 5. The fit zoom is exact, not rounded to a whole percent or to ten points; the number shows the rounded value.
 6. In an open text the zoom keys are left to the text and the browser (nothing prevents the default there), as the brief says "which keep them".
 7. The fit entry of the menu shows "Shift+1" and is a `menuitem`, not part of the radio group; the four levels do not show shortcuts.
-8. The zoom and fit keys do nothing while the laser is on (its existing key capture), and act with the zoom menu open.
+8. The zoom and fit keys do nothing while the laser is on (its existing key capture), and act with the zoom menu open. During a presentation none of them acts on the board, as the brief requires: the presentation's window listener in the capture phase (`presentation/mode.ts`) consumes every key and cancels its default before the gateway's `keydown` runs, so no gateway code is needed; the scenarios "A presentation leaves the camera alone" and "The fit keys do nothing during a presentation" guard it.
 9. No new entry in the desktop View menu.
 10. The new Help rows sit between "Pan with the middle button" and "Hand tool", so the Hand rows stay last.
 
