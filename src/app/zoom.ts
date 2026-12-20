@@ -86,3 +86,25 @@ export function clearOfZoomCluster(rect: ZoomRect, room: ZoomRoom): ZoomRect {
 	if (above >= BOARD_MARGIN) return { ...rect, y: above }
 	return { ...rect, x: room.width - CLUSTER_MARGIN - CLUSTER_WIDTH - GAP - rect.w }
 }
+
+/** The camera of a fit: the document point at the centre of the board area, and the zoom. */
+export interface FitCamera {
+	centerX: number
+	centerY: number
+	zoom: number
+}
+
+/** The margin of a fit, in screen pixels on each side of the content. */
+export const FIT_MARGIN = 48
+
+export function fitCamera(
+	_box: ZoomRect | null,
+	_area: { w: number; h: number },
+	_margin: number = FIT_MARGIN,
+): FitCamera {
+	throw new Error('not implemented')
+}
+
+export function unionBox(_boxes: readonly ZoomRect[]): ZoomRect | null {
+	throw new Error('not implemented')
+}
