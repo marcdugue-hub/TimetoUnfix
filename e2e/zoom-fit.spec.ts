@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 import {
+	bar,
 	base,
 	click,
 	connector,
@@ -281,5 +282,43 @@ test.describe('Shift and 1 fits the content of the page', () => {
 		await page.keyboard.press('Shift+1')
 		await expectFitted(page, { x: 900, y: 900, w: 200, h: 200 })
 		await expectCentred(page, { x: 900, y: 900, w: 200, h: 200 })
+	})
+})
+
+test.describe('Shift and 2 fits the selection', () => {
+	test('Shift and 2 fits the selection', async ({ page }) => {
+		await seed(page, {
+			shapes: [base('A', 100, 100), base('B', 700, 100), base('C', 3000, 1800)],
+			settings: FAR.settings,
+		})
+		await click(page, { x: 100, y: 200 })
+		await click(page, { x: 700, y: 200 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['A', 'B'])
+		await page.keyboard.press('Shift+2')
+		const box = { x: 100, y: 100, w: 800, h: 200 }
+		await expectFitted(page, box)
+		await expectCentred(page, box)
+		const area = await areaSize(page)
+		const c = await inArea(page, { x: 3000, y: 1800, w: 200, h: 200 })
+		expect(c.x >= area.w || c.y >= area.h).toBe(true)
+		expect(await selectedIds(page)).toEqual(['A', 'B'])
+	})
+
+	test('Shift and 2 fits a selected group', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ ...bar('a', undefined, 300, 200, 120, 40), group: 'g' },
+				{ ...bar('b', undefined, 1800, 1400, 120, 40), group: 'g' },
+				bar('f', undefined, 4000, 3000, 120, 40),
+			],
+			groups: [{ id: 'g' }],
+			settings: FAR.settings,
+		})
+		await click(page, { x: 360, y: 220 })
+		expect((await selectedIds(page)).sort()).toEqual(['a', 'b'])
+		await page.keyboard.press('Shift+2')
+		const box = { x: 300, y: 200, w: 1620, h: 1240 }
+		await expectFitted(page, box)
+		await expectCentred(page, box)
 	})
 })
