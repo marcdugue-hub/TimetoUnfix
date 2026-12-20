@@ -4,6 +4,7 @@ import {
 	badgeControls,
 	base,
 	click,
+	drag,
 	editingId,
 	editorText,
 	expectShown,
@@ -19,8 +20,13 @@ import {
 	readCamera,
 	readHistory,
 	readPresentation,
+	readShape,
+	redo,
 	seed,
+	selectedIds,
 	setCamera,
+	undo,
+	WORLD,
 } from './helpers'
 
 /**
@@ -209,5 +215,41 @@ test.describe('The zoom shortcuts step and reset the zoom', () => {
 		await page.keyboard.press('Escape')
 		expect((await readPresentation(page)).running).toBe(false)
 		expect(await readCamera(page)).toEqual(before)
+	})
+})
+
+test.describe('The zoom shortcuts step and reset the zoom', () => {
+	test.beforeEach(async ({ page }) => {
+		await installHostCommands(page)
+		await openEditor(page)
+	})
+
+	test('A shortcut adds no undo step', async ({ page }) => {
+		await seed(page, WORLD)
+		await drag(page, { x: 100, y: 200 }, { x: 130, y: 200 })
+		expect((await readHistory(page)).undo).toBe(1)
+		await accel(page, '=')
+		expect((await readCamera(page)).zoom).toBeCloseTo(1.1, 10)
+		expect((await readHistory(page)).undo).toBe(1)
+		await undo(page)
+		expect((await readShape(page, 'A')).x).toBe(100)
+		expect((await readCamera(page)).zoom).toBeCloseTo(1.1, 10)
+	})
+
+	test('A shortcut keeps the redo stack and the selection', async ({ page }) => {
+		await seed(page, WORLD)
+		await drag(page, { x: 100, y: 200 }, { x: 130, y: 200 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await undo(page)
+		expect((await readHistory(page)).redo).toBe(1)
+		await accel(page, '=')
+		expect((await readCamera(page)).zoom).toBeCloseTo(1.1, 10)
+		await accel(page, '0')
+		expect((await readHistory(page)).redo).toBe(1)
+		expect(await selectedIds(page)).toEqual(['A'])
+		await redo(page)
+		expect((await readShape(page, 'A')).x).toBe(130)
+		expect(await selectedIds(page)).toEqual(['A'])
+		expect((await readCamera(page)).zoom).toBe(1)
 	})
 })
