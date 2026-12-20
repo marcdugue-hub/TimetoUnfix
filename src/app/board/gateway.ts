@@ -111,6 +111,7 @@ import {
 } from '../text/size'
 import { textSpecFor } from '../text/spec'
 import { effectiveVerticalAlign } from '../text/valign'
+import { atZoomMax, atZoomMin, stepZoom } from '../zoom'
 import { sessionSeed } from './authorSeed'
 import { badgeNumber } from './badge'
 import { boardOwnsClipboardEvent } from './clipboard-events'
@@ -2669,6 +2670,17 @@ export class BoardGateway {
 		this.send({ type: 'zoomTo', level, x: r.width / 2, y: r.height / 2, t: performance.now() })
 	}
 
+	/**
+	 * One ten-point step of the zoom, as the plus and minus buttons and the zoom keys take it
+	 * (change `zoom-shortcuts-fit`, design D3): about the centre of the visible board area, and
+	 * nothing at a bound.
+	 */
+	zoomStep(direction: 1 | -1): void {
+		const zoom = this.board.camera().zoom
+		if (direction === 1 ? atZoomMax(zoom) : atZoomMin(zoom)) return
+		this.zoomTo(stepZoom(zoom, direction))
+	}
+
 	subscribe(listener: (state: UiState) => void): () => void {
 		this.listeners.add(listener)
 		return () => this.listeners.delete(listener)
@@ -4167,6 +4179,18 @@ export class BoardGateway {
 				if (target?.closest('[role="menu"]') || !pageKeyOwner(target)) return
 				e.preventDefault()
 				if (!e.repeat) this.setHandTool(command === 'handTool')
+				return
+			}
+			// The zoom keys (change `zoom-shortcuts-fit`, design D2 and D3): on the board and the buttons
+			// of the page, with the default prevented so that the browser does not zoom the page; a
+			// text field, an editable element and a dialog keep them, and the core never sees them. A
+			// held key repeats the steps, the reset does not.
+			if (command === 'zoomIn' || command === 'zoomOut' || command === 'zoomReset') {
+				if (!pageKeyOwner(e.target instanceof Element ? e.target : null)) return
+				e.preventDefault()
+				if (command === 'zoomReset') {
+					if (!e.repeat) this.zoomTo(1)
+				} else this.zoomStep(command === 'zoomIn' ? 1 : -1)
 				return
 			}
 			// Escape with the Hand tool on leaves it and keeps the selection (design D2): the meanings
