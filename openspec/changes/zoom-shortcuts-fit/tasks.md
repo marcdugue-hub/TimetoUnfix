@@ -55,8 +55,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 ## 8. Records and checks before the pull request
 
 - [x] 8.1 Docs: `docs/decisions/0143-zoom-shortcuts-and-fit.md` (it lifts the exclusion of decision 0020 and lists the hypotheses of design.md), its line in `docs/decisions/README.md`, and a note in `docs/decisions/0020-zoom-controls.md`; a documentation-only commit.
-- [ ] 8.2 `npm run lint`, `npm run typecheck`, `npm run test:unit`, `npm run test:core`: green.
-- [ ] 8.3 `$PORTS npm run test:e2e` (the full Chromium suite, replay fixtures included, not re-recorded) and `$PORTS npm run test:desktop` if the Electron binary is available: green. Preserve existing coverage; update the exact menu, Help and screen inventories from 6.2, 3.3 and 7.1.
+- [x] 8.2 `npm run lint`, `npm run typecheck`, `npm run test:unit`, `npm run test:core`: green.
+- [x] 8.3 `$PORTS npm run test:e2e` (the full Chromium suite, replay fixtures included, not re-recorded) and `$PORTS npm run test:desktop` if the Electron binary is available: green. Preserve existing coverage; update the exact menu, Help and screen inventories from 6.2, 3.3 and 7.1.
 
 ## Workflow follow-up
 
