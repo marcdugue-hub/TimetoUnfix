@@ -427,3 +427,49 @@ test.describe('The context menu runs the clipboard commands', () => {
 		expect(await steps(page)).toBe(before)
 	})
 })
+
+test.describe('Paste from a menu lands at the point of the menu', () => {
+	test('Paste from the board menu lands at the right click', async ({ page }) => {
+		await grantClipboard(page)
+		await seed(page, { shapes: [bar('K', undefined, 100, 100, 452, 44)] })
+		await click(page, { x: 200, y: 120 })
+		await copyShortcut(page)
+		await expect.poll(() => copiedKinds(page)).toEqual(['crewBar'])
+		for (const [zoom, at] of [
+			[1, { x: 700, y: 420 }],
+			[1.5, { x: 520, y: 330 }],
+		] as const) {
+			await setCamera(page, { x: 0, y: 0, zoom })
+			const before = await readShapes(page)
+			await rightClick(page, at)
+			// The pointer leaves the point of the right click for the menu before the choice.
+			const box = await menu(page).boundingBox()
+			await page.mouse.move((box?.x ?? 0) + 40, (box?.y ?? 0) + 10)
+			await item(page, 'paste').click()
+			await expect.poll(async () => (await addedSince(page, before)).length).toBe(1)
+			const [pasted] = (await addedSince(page, before)) as [Shape]
+			expect(pasted.kind).toBe('crewBar')
+			expect(pasted.x + pasted.w / 2).toBeCloseTo(at.x, 2)
+			expect(pasted.y + pasted.h / 2).toBeCloseTo(at.y, 2)
+		}
+	})
+
+	test('Paste from a menu opened by the keyboard lands on the selection', async ({ page }) => {
+		await grantClipboard(page)
+		await seed(page, { shapes: [bar('K', undefined, 100, 100, 452, 44), postIt('P', 700, 300)] })
+		await click(page, { x: 200, y: 120 })
+		await copyShortcut(page)
+		await expect.poll(() => copiedKinds(page)).toEqual(['crewBar'])
+		await click(page, { x: 800, y: 400 })
+		expect(await selectedIds(page)).toEqual(['P'])
+		const post = await readShape(page, 'P')
+		await page.mouse.move(10, 10)
+		await page.keyboard.press('Shift+F10')
+		const before = await readShapes(page)
+		await item(page, 'paste').click()
+		await expect.poll(async () => (await addedSince(page, before)).length).toBe(1)
+		const [pasted] = (await addedSince(page, before)) as [Shape]
+		expect(pasted.x + pasted.w / 2).toBeCloseTo(post.x + post.w / 2, 2)
+		expect(pasted.y + pasted.h / 2).toBeCloseTo(post.y + post.h / 2, 2)
+	})
+})
