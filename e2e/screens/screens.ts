@@ -51,4 +51,11 @@ export const SCREENS: readonly Screen[] = [
 		online: true,
 		title: 'A Hand tool drag held over the board, the closed hand cursor drawn by the capture',
 	},
+	{
+		name: 'zoom-menu-fit',
+		online: true,
+		title:
+			'The zoom menu open above the number on a board with a few shapes: four levels, a separator and Fit to content',
+	},
+	{ name: 'zoom-menu-fit-fr', online: true, title: 'The screen of zoom-menu-fit in French' },
 ]

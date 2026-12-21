@@ -49,8 +49,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 7. Review screens (`review-screenshots`)
 
-- [ ] 7.1 Red: declare `zoom-menu-fit` and `zoom-menu-fit-fr` in `e2e/screens/screens.ts` with no capture step yet. Run `npm run build && npm run screenshots -- zoom-menu-fit zoom-menu-fit-fr`, expected failure: the command names the missing pictures and exits non-zero.
-- [ ] 7.2 Green: the capture steps in `e2e/screens/online.screen.ts` (a board with a few shapes, the zoom menu open above the number, in English, and the same in French) until the command exits 0 with the four pictures (each also `--themed`). Look at them (the four levels, the separator, the fit entry with "Shift+1", in both languages) and link them in the pull request, not in the repository.
+- [x] 7.1 Red: declare `zoom-menu-fit` and `zoom-menu-fit-fr` in `e2e/screens/screens.ts` with no capture step yet. Run `npm run build && npm run screenshots -- zoom-menu-fit zoom-menu-fit-fr`, expected failure: the command names the missing pictures and exits non-zero.
+- [x] 7.2 Green: the capture steps in `e2e/screens/online.screen.ts` (a board with a few shapes, the zoom menu open above the number, in English, and the same in French) until the command exits 0 with the four pictures (each also `--themed`). Look at them (the four levels, the separator, the fit entry with "Shift+1", in both languages) and link them in the pull request, not in the repository.
 
 ## 8. Records and checks before the pull request
 
