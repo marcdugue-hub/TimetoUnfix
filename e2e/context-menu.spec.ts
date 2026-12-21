@@ -6,10 +6,15 @@ import {
 	base,
 	cameraRested,
 	click,
+	copyShortcut,
+	fileAlert,
 	freeText,
 	isMac,
 	make,
 	openEditor,
+	pasteShortcut,
+	pasteText,
+	png200x100,
 	postIt,
 	pressEscape,
 	readCamera,
@@ -345,5 +350,80 @@ test.describe('The context menu runs the clipboard commands', () => {
 		expect(copy?.kind).toBe('crewBar')
 		expect([copy?.x, copy?.y, copy?.w, copy?.h]).toEqual([124, 124, 452, 44])
 		expect(await selectedIds(page)).toEqual([copy?.id])
+	})
+})
+
+/** Puts a PNG picture on the system clipboard, as another application would. */
+async function putPictureOnClipboard(page: Page, bytes: Buffer): Promise<void> {
+	await page.evaluate(async (data) => {
+		const blob = new Blob([new Uint8Array(data)], { type: 'image/png' })
+		await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
+	}, Array.from(bytes))
+}
+
+/** The shapes added since a list of shapes was read. */
+async function addedSince(page: Page, before: Shape[]): Promise<Shape[]> {
+	const ids = new Set(before.map((s) => s.id))
+	return (await readShapes(page)).filter((s) => !ids.has(s.id))
+}
+
+test.describe('The context menu runs the clipboard commands', () => {
+	test('Paste from the menu pastes a copy of this application', async ({ page }) => {
+		await grantClipboard(page)
+		await seed(page, { shapes: [{ ...postIt('P', 100, 100), fill: '#ffd966' }] })
+		await click(page, { x: 200, y: 200 })
+		await copyShortcut(page)
+		await expect.poll(() => copiedKinds(page)).toEqual(['postIt'])
+		await rightClick(page, { x: 200, y: 200 })
+		await item(page, 'paste').click()
+		await expect(menu(page)).toHaveCount(0)
+		await expect.poll(async () => (await readShapes(page)).length).toBe(2)
+		const original = (await readShapes(page))[0] as Shape
+		const copy = (await readShapes(page)).find((s) => s.id !== 'P')
+		expect(copy?.kind).toBe('postIt')
+		expect([copy?.w, copy?.h, copy?.fill]).toEqual([original.w, original.h, original.fill])
+		expect(await selectedIds(page)).toEqual([copy?.id])
+	})
+
+	test('Paste from the menu pastes a text', async ({ page }) => {
+		await grantClipboard(page)
+		await putOnClipboard(page, 'Plan de la semaine')
+		const before = await readShapes(page)
+		await rightClick(page, EMPTY)
+		await item(page, 'paste').click()
+		await expect(menu(page)).toHaveCount(0)
+		await expect.poll(async () => (await addedSince(page, before)).length).toBe(1)
+		const [pasted] = (await addedSince(page, before)) as [Shape]
+		expect(pasted).toMatchObject({ kind: 'text', text: 'Plan de la semaine' })
+		expect(await selectedIds(page)).toEqual([pasted.id])
+	})
+
+	test('Paste from the menu pastes a picture', async ({ page }) => {
+		await grantClipboard(page)
+		await putPictureOnClipboard(page, png200x100().buffer)
+		await rightClick(page, EMPTY)
+		await item(page, 'paste').click()
+		await expect(menu(page)).toHaveCount(0)
+		await expect.poll(async () => (await readShapes(page)).length).toBe(1)
+		const [image] = (await readShapes(page)) as [Shape]
+		expect(image).toMatchObject({ kind: 'image', w: 200, h: 100 })
+		expect(await selectedIds(page)).toEqual([image.id])
+	})
+
+	test('Paste from the menu does nothing with nothing to paste', async ({ page }) => {
+		await grantClipboard(page)
+		await putOnClipboard(page, '   ')
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await click(page, { x: 200, y: 200 })
+		const before = await steps(page)
+		await rightClick(page, { x: 200, y: 200 })
+		await expect(item(page, 'paste')).toHaveAttribute('aria-disabled', 'false')
+		await item(page, 'paste').click()
+		await expect(menu(page)).toHaveCount(0)
+		// Give the read of the clipboard the time to answer.
+		await page.waitForTimeout(300)
+		expect((await readShapes(page)).map((s) => s.id)).toEqual(['P'])
+		expect(await selectedIds(page)).toEqual(['P'])
+		expect(await steps(page)).toBe(before)
 	})
 })
