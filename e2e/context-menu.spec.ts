@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import type { Shape } from '../src/core-pkg/board'
 import {
+	bar,
 	base,
 	cameraRested,
 	click,
@@ -246,5 +247,74 @@ test.describe('A command chosen in a menu is the undo step of its shortcut', () 
 		expect(await readHistory(page)).toEqual(history)
 		await redo(page)
 		expect((await readShapes(page)).map((s) => s.kind)).toEqual(['postIt'])
+	})
+})
+
+/** Lets the page read and write the system clipboard, as the user's grant does. */
+async function grantClipboard(page: Page): Promise<void> {
+	await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+}
+
+/** The text of the system clipboard. */
+async function systemClipboard(page: Page): Promise<string> {
+	return page.evaluate(() => navigator.clipboard.readText())
+}
+
+/** The kinds of the shapes of a copy of this application on the system clipboard, or null. */
+async function copiedKinds(page: Page): Promise<string[] | null> {
+	const text = await systemClipboard(page)
+	try {
+		const parsed = JSON.parse(text) as { shapes?: { kind: string }[] }
+		return parsed.shapes ? parsed.shapes.map((s) => s.kind) : null
+	} catch {
+		return null
+	}
+}
+
+/** Puts a text on the system clipboard, as another application would. */
+async function putOnClipboard(page: Page, text: string): Promise<void> {
+	await page.evaluate((t) => navigator.clipboard.writeText(t), text)
+}
+
+test.describe('The context menu runs the clipboard commands', () => {
+	test('Copy from the menu puts the shapes on the clipboard', async ({ page }) => {
+		await grantClipboard(page)
+		await putOnClipboard(page, 'before')
+		await seed(page, { shapes: [bar('K', undefined, 100, 100, 452, 44)] })
+		await click(page, { x: 200, y: 120 })
+		const before = await steps(page)
+		await rightClick(page, { x: 200, y: 120 })
+		await item(page, 'copy').click()
+		await expect(menu(page)).toHaveCount(0)
+		await expect.poll(() => copiedKinds(page)).toEqual(['crewBar'])
+		expect(await selectedIds(page)).toEqual(['K'])
+		expect(await steps(page)).toBe(before)
+	})
+
+	test('Cut from the menu moves the shapes to the clipboard', async ({ page }) => {
+		await grantClipboard(page)
+		await putOnClipboard(page, 'before')
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await click(page, { x: 200, y: 200 })
+		await rightClick(page, { x: 200, y: 200 })
+		await item(page, 'cut').click()
+		await expect(menu(page)).toHaveCount(0)
+		await expect.poll(async () => (await readShapes(page)).length).toBe(0)
+		expect(await selectedIds(page)).toEqual([])
+		expect(await copiedKinds(page)).toEqual(['postIt'])
+	})
+
+	test('Duplicate from the menu makes an offset copy', async ({ page }) => {
+		await seed(page, { shapes: [bar('K', undefined, 100, 100, 452, 44)] })
+		await click(page, { x: 200, y: 120 })
+		await rightClick(page, { x: 200, y: 120 })
+		await item(page, 'duplicate').click()
+		await expect(menu(page)).toHaveCount(0)
+		await expect.poll(async () => (await readShapes(page)).length).toBe(2)
+		const shapes = await readShapes(page)
+		const copy = shapes.find((s) => s.id !== 'K')
+		expect(copy?.kind).toBe('crewBar')
+		expect([copy?.x, copy?.y, copy?.w, copy?.h]).toEqual([124, 124, 452, 44])
+		expect(await selectedIds(page)).toEqual([copy?.id])
 	})
 })
