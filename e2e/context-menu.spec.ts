@@ -231,6 +231,35 @@ test.describe('A right click on an empty place opens the board menu', () => {
 })
 
 test.describe('A command chosen in a menu is the undo step of its shortcut', () => {
+	test('Cut from the menu is undone in one step', async ({ page }) => {
+		await grantClipboard(page)
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await click(page, { x: 200, y: 200 })
+		const before = await steps(page)
+		await rightClick(page, { x: 200, y: 200 })
+		await item(page, 'cut').click()
+		await expect.poll(async () => (await readShapes(page)).length).toBe(0)
+		expect(await steps(page)).toBe(before + 1)
+		await undo(page)
+		expect((await readShapes(page)).map((s) => [s.id, s.x, s.y])).toEqual([['P', 100, 100]])
+		await redo(page)
+		expect(await readShapes(page)).toEqual([])
+	})
+
+	test('Duplicate from the menu is undone in one step', async ({ page }) => {
+		await seed(page, { shapes: [bar('K', undefined, 100, 100, 452, 44)] })
+		await click(page, { x: 200, y: 120 })
+		const before = await steps(page)
+		await rightClick(page, { x: 200, y: 120 })
+		await item(page, 'duplicate').click()
+		await expect.poll(async () => (await readShapes(page)).length).toBe(2)
+		expect(await steps(page)).toBe(before + 1)
+		await undo(page)
+		expect((await readShapes(page)).map((s) => s.id)).toEqual(['K'])
+		await redo(page)
+		expect((await readShapes(page)).map((s) => s.kind)).toEqual(['crewBar', 'crewBar'])
+	})
+
 	test('The view commands of the board menu add no step', async ({ page }) => {
 		await make(page, 'postIt', { x: 200, y: 200 })
 		await pressEscape(page)
