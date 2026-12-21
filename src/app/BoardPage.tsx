@@ -446,6 +446,11 @@ export function BoardPage({
 						if (written) g.deleteSelection()
 					})
 			} else if (command === 'duplicate') g.duplicate()
+			// Paste reads the clipboard through the host and lands where the menu was opened (D5).
+			else if (command === 'paste') {
+				const at = g.menuPoint() ?? undefined
+				void host.readClipboard().then((read) => g.pasteFromHost(read, at))
+			}
 			// The view commands of the board menu, as their keys run them.
 			else if (command === 'selectAll') g.selectAll()
 			else if (command === 'fitContent') g.fitContent()

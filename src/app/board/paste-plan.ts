@@ -53,6 +53,14 @@ export function planPaste<F extends PasteFile>(
  * What a paste chosen in a menu holds (change `board-context-menu`, design D5): the read of the
  * clipboard through the host, the pictures as files with their name and type.
  */
-export function pasteDataOfRead(_read: ClipboardRead): PasteData<File & PasteFile> {
-	throw new Error('not implemented')
+export function pasteDataOfRead(read: ClipboardRead): PasteData<File & PasteFile> {
+	return {
+		text: read.text,
+		html: read.html,
+		files: read.pictures.map(
+			(picture) =>
+				new File([picture.bytes as BlobPart], picture.name, { type: picture.type }) as File &
+					PasteFile,
+		),
+	}
 }

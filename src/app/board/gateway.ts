@@ -53,6 +53,7 @@ import init, {
 	write_text,
 } from '../../core-pkg/board'
 import type {
+	ClipboardRead,
 	HostAdapter,
 	HostCommand,
 	HostFile,
@@ -136,7 +137,7 @@ import { boardOwnsKeyEvent, isBoardKey, pageKeyOwner } from './keyboard-events'
 import { isMarker } from './marker'
 import { modalDialogOpen } from './modal-dialog'
 import { type NavigationMode, wheelInput } from './navigation'
-import { type PasteFile, planPaste } from './paste-plan'
+import { type PasteFile, type PastePlan, pasteDataOfRead, planPaste } from './paste-plan'
 import { boundsOf } from './rotation'
 import { Scene } from './scene'
 import {
@@ -677,6 +678,8 @@ export class BoardGateway {
 	private presentOpener: ((from: 'first' | 'here') => void) | null = null
 	/** The context menu of the page: opens it at a client point, and says whether it is open. */
 	private contextMenu: ContextMenuHost | null = null
+	/** The board point where the last menu was opened, where a paste from it goes. */
+	private menuAt: { x: number; y: number } | null = null
 	/** The files the last import refused, shown as the lines of the alert. */
 	private refusals: ImageRefusal[] = []
 	/** The blob URL of each asset an image shows, revoked when the document is replaced. */
@@ -1416,16 +1419,57 @@ export class BoardGateway {
 	 * Pastes the copy that a clipboard text holds where the pointer last was over the board, or at
 	 * the center of the board. A text that is not a copy of this application is ignored.
 	 */
-	pasteText(text: string): void {
+	pasteText(text: string, at?: { x: number; y: number }): void {
 		const fragment = read_clipboard(text)
 		if (!fragment) return
-		this.send({ type: 'paste', fragment, ...this.pasteAt(), t: performance.now() })
+		this.send({ type: 'paste', fragment, ...this.pasteAt(at), t: performance.now() })
 	}
 
-	/** Where a paste goes: the last point of the board the pointer was over, or the center. */
-	private pasteAt(): { x: number; y: number } {
+	/**
+	 * Where a paste goes: the point given (where a menu was opened, change `board-context-menu`,
+	 * design D5), else the last point of the board the pointer was over, or the center.
+	 */
+	private pasteAt(at?: { x: number; y: number }): { x: number; y: number } {
 		const r = this.root.getBoundingClientRect()
-		return this.pointer ?? { x: r.width / 2, y: r.height / 2 }
+		return at ?? this.pointer ?? { x: r.width / 2, y: r.height / 2 }
+	}
+
+	/** The board point where the last menu was opened. */
+	menuPoint(): { x: number; y: number } | null {
+		return this.menuAt
+	}
+
+	/**
+	 * Pastes what a menu read from the clipboard through the host (change `board-context-menu`,
+	 * design D5): the branch the paste event runs, centered on the point of the menu. A refused
+	 * read says so in the alert and changes nothing else.
+	 */
+	pasteFromHost(read: ClipboardRead | 'refused', at?: { x: number; y: number }): void {
+		if (read === 'refused') {
+			this.refusals = []
+			this.blocked = null
+			this.alert = 'clipboardRefused'
+			this.publish()
+			return
+		}
+		this.pastePlan(planPaste<File & PasteFile>(pasteDataOfRead(read), is_marked_copy), at)
+	}
+
+	/** Runs what a paste holds, at a point or where `pasteAt` puts it. */
+	private pastePlan(plan: PastePlan<File & PasteFile>, at?: { x: number; y: number }): void {
+		switch (plan.kind) {
+			case 'copy':
+				this.pasteText(plan.text, at)
+				break
+			case 'pictures':
+				void this.pastePictures(plan.files, at)
+				break
+			case 'text':
+				this.pasteForeignText(plan.text, plan.html, at)
+				break
+			case 'none':
+				break
+		}
 	}
 
 	/**
@@ -1437,7 +1481,7 @@ export class BoardGateway {
 	 * kind. A blank text pastes nothing. A text that was cut says so in the alert, which any other
 	 * successful paste or import takes away.
 	 */
-	pasteForeignText(text: string, html: string): void {
+	pasteForeignText(text: string, html: string, at?: { x: number; y: number }): void {
 		const structure = pastedStructure(text, html, { pastedPlain: pasted_plain_structure })
 		if (!structure) return
 		const pasted = structure.html ? pasted_rich(structure.text) : pasted_plain(text)
@@ -1450,7 +1494,7 @@ export class BoardGateway {
 			type: 'pasteText',
 			text: pasted.text,
 			minHeight,
-			...this.pasteAt(),
+			...this.pasteAt(at),
 			t: performance.now(),
 		})
 		this.publish()
@@ -1462,13 +1506,13 @@ export class BoardGateway {
 	 * the first one centered under the pointer, or on the center of the view when the pointer was
 	 * never over the board. A picture with no name is called `image` in the alert.
 	 */
-	async pastePictures(files: readonly File[]): Promise<void> {
+	async pastePictures(files: readonly File[], at?: { x: number; y: number }): Promise<void> {
 		try {
 			const images = (await readImageFiles(files)).map((f) => ({
 				...f,
 				name: f.name === '' ? 'image' : f.name,
 			}))
-			await this.importImageFiles(images, this.pointer ?? undefined)
+			await this.importImageFiles(images, at ?? this.pointer ?? undefined)
 		} finally {
 			this.imports++
 		}
@@ -1673,6 +1717,7 @@ export class BoardGateway {
 		const right = Math.max(...boxes.map((b) => b.x + b.w))
 		const bottom = Math.max(...boxes.map((b) => b.y + b.h))
 		const at = { x: (left + right) / 2, y: (top + bottom) / 2 }
+		this.menuAt = at
 		this.contextMenu?.open(this.toClient(at), 'selection')
 	}
 
@@ -4148,8 +4193,10 @@ export class BoardGateway {
 			if (this.contextMenu?.isOpen() || modalDialogOpen() || this.pressed) return
 			const at = this.local(e)
 			const delta = this.send({ type: 'contextPress', ...at, t: e.timeStamp })
-			if (delta.contextMenu)
+			if (delta.contextMenu) {
+				this.menuAt = at
 				this.contextMenu?.open({ x: e.clientX, y: e.clientY }, delta.contextMenu)
+			}
 		}
 		const wheel = (e: WheelEvent) => this.forwardWheel(e)
 		// A press outside the text ends the edit session first, then acts as it would have.
@@ -4205,19 +4252,7 @@ export class BoardGateway {
 				},
 				is_marked_copy,
 			)
-			switch (plan.kind) {
-				case 'copy':
-					this.pasteText(plan.text)
-					break
-				case 'pictures':
-					void this.pastePictures(plan.files)
-					break
-				case 'text':
-					this.pasteForeignText(plan.text, plan.html)
-					break
-				case 'none':
-					break
-			}
+			this.pastePlan(plan)
 		}
 		const keydown = (e: KeyboardEvent) => {
 			// A modal dialog of the page owns the keyboard while it is open: the board is silent
