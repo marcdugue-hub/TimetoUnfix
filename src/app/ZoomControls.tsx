@@ -3,7 +3,7 @@ import type { Key } from '../i18n'
 import type { NavigationMode } from './board/navigation'
 import { IconButton, UiIcon } from './IconButton'
 import { useTooltip } from './Tooltip'
-import { atZoomMax, atZoomMin, stepZoom, wholePercentText } from './zoom'
+import { atZoomMax, atZoomMin, wholePercentText } from './zoom'
 
 /** The four levels of the menu, in the order they are shown. */
 const LEVELS = [0.25, 0.5, 1, 1.5] as const
@@ -14,6 +14,8 @@ interface Props {
 	t: (key: Key) => string
 	/** Zooms to a level about the centre of the visible board area. */
 	onZoomTo: (level: number) => void
+	/** One ten-point step, the one the zoom keys take; nothing at a bound. */
+	onStep: (direction: 1 | -1) => void
 	/** Fits the content of the current page in the board area (change `zoom-shortcuts-fit`). */
 	onFit: () => void
 	/** The laser pointer mode: a state of the page, not a kind, not a zoom (`laser-pointer`). */
@@ -42,6 +44,7 @@ export function ZoomControls({
 	zoom,
 	t,
 	onZoomTo,
+	onStep,
 	onFit,
 	laser,
 	onLaser,
@@ -136,9 +139,7 @@ export function ZoomControls({
 					label={t('zoom.out')}
 					testId="zoom-out"
 					aria-disabled={atZoomMin(zoom)}
-					onClick={() => {
-						if (!atZoomMin(zoom)) onZoomTo(stepZoom(zoom, -1))
-					}}
+					onClick={() => onStep(-1)}
 				>
 					<UiIcon name="ui-zoom-out" />
 				</IconButton>
@@ -208,9 +209,7 @@ export function ZoomControls({
 					label={t('zoom.in')}
 					testId="zoom-in"
 					aria-disabled={atZoomMax(zoom)}
-					onClick={() => {
-						if (!atZoomMax(zoom)) onZoomTo(stepZoom(zoom, 1))
-					}}
+					onClick={() => onStep(1)}
 				>
 					<UiIcon name="ui-zoom-in" />
 				</IconButton>
