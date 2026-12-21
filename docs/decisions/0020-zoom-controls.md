@@ -50,3 +50,5 @@ Cluster at 12 px from the right and bottom edges of the board area, 130 by 42 px
 - The parity fixture `zoom-controls` records a step up, a step down and the 150 % level: the camera replays bit for bit natively and in Chromium, and the seven older fixtures are unchanged.
 - One existing e2e test (`board-interaction`, "A rectangle over nothing clears the selection") used the bottom-right corner, now held by the cluster; its rectangle moved to empty board just left of and above the cluster, and its intent (a region over nothing clears the selection) is unchanged.
 - Out of this change: a keyboard shortcut, fit to content, zoom to the selection, animated zoom, a movable or resizable cluster, a user setting for its position.
+
+> Note (2026-12-21): the exclusion of a keyboard shortcut and of a fit to content, in the status line and in Decision 6, is lifted by [decision 0143](0143-zoom-shortcuts-and-fit.md).
