@@ -962,6 +962,9 @@ test.describe('The Base keeps its ellipse in any box', () => {
 
 	test('A Base made tall keeps its house at the bottom', async ({ page }) => {
 		await seed(page, { shapes: [base('A', 100, 100, 416, 400)] })
+		// The camera keeps the drag out of the band of the bottom edge, where the board would
+		// scroll by itself (spec `board-interaction`).
+		await setCamera(page, { x: 0, y: 100, zoom: 1 })
 		const before = await iconBox(page, 'A')
 		await click(page, { x: 100, y: 300 })
 		expect(await selectedIds(page)).toEqual(['A'])

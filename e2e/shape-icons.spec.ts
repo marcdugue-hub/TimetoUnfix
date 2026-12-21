@@ -25,6 +25,7 @@ import {
 	screenBox,
 	seed,
 	selectedIds,
+	setCamera,
 	textBox,
 	textColorOf,
 	toScreen,
@@ -254,6 +255,9 @@ test.describe('The pictogram has a fixed size and an anchor', () => {
 		const id = await make(page, 'crewGovernance', HERE)
 		const before = await iconBox(page, id)
 		const s = await readShape(page, id)
+		// The camera keeps the drag inside the board area, out of the band of its edge, where the
+		// board would scroll by itself (spec `board-interaction`).
+		await setCamera(page, { x: Math.round(s.x + s.w - 300), y: 0, zoom: 1 })
 		await drag(page, { x: s.x + s.w, y: s.y + s.h / 2 }, { x: s.x + 2 * s.w, y: s.y + s.h / 2 })
 		const after = await readShape(page, id)
 		expect(after.w).toBeCloseTo(2 * s.w, 3)
@@ -618,6 +622,9 @@ test.describe('Every kind with a pictogram draws a disc behind it', () => {
 		const id = await make(page, 'crewGovernance', HERE)
 		const before = await discBox(page, id)
 		const s = await readShape(page, id)
+		// The camera keeps the drag inside the board area, out of the band of its edge, where the
+		// board would scroll by itself (spec `board-interaction`).
+		await setCamera(page, { x: Math.round(s.x + s.w - 300), y: 0, zoom: 1 })
 		await drag(page, { x: s.x + s.w, y: s.y + s.h / 2 }, { x: s.x + 2 * s.w, y: s.y + s.h / 2 })
 		const after = await readShape(page, id)
 		expect(after.w).toBeCloseTo(2 * s.w, 3)
