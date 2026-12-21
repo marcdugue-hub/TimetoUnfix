@@ -583,6 +583,10 @@ test.describe('The selection has a context menu with the four commands', () => {
 	test('A right click on an empty place opens no menu', async ({ page }) => {
 		await seed(page, { shapes: [postIt('P', 100, 100)] })
 		await click(page, { x: 200, y: 200 })
+		// The Hand tool takes the right click (change `board-context-menu`: with the Hand off, the
+		// same right click opens the board menu).
+		await page.getByTestId('hand-tool').click()
+		await expect(page.getByTestId('hand-tool')).toHaveAttribute('aria-pressed', 'true')
 		await rightClick(page, { x: 700, y: 500 })
 		await expect(menu(page)).toHaveCount(0)
 		expect(await selectedIds(page)).toEqual(['P'])
