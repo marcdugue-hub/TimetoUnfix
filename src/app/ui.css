@@ -206,6 +206,27 @@ textarea {
 	background: #dbe8fb;
 }
 
+/* A command of a menu of levels (change zoom-shortcuts-fit): its key at the right. */
+.menu-separator {
+	border: 0;
+	height: 0;
+	margin: 4px 0;
+	border-top: 1px solid #d0d0d0;
+	pointer-events: none;
+}
+
+.menu-item-keyed {
+	display: flex;
+	justify-content: space-between;
+	gap: 16px;
+	white-space: nowrap;
+}
+
+.menu-key {
+	color: #6b6b6b;
+	font-size: 12px;
+}
+
 /*
  * The zoom cluster (changes zoom-controls and top-bar-split, design D5). It is one container: the
  * group of the navigation choice (change mouse-wheel-zoom), a small vertical separator, the group

@@ -14,6 +14,8 @@ interface Props {
 	t: (key: Key) => string
 	/** Zooms to a level about the centre of the visible board area. */
 	onZoomTo: (level: number) => void
+	/** Fits the content of the current page in the board area (change `zoom-shortcuts-fit`). */
+	onFit: () => void
 	/** The laser pointer mode: a state of the page, not a kind, not a zoom (`laser-pointer`). */
 	laser: boolean
 	onLaser: (on: boolean) => void
@@ -40,6 +42,7 @@ export function ZoomControls({
 	zoom,
 	t,
 	onZoomTo,
+	onFit,
 	laser,
 	onLaser,
 	handTool,
@@ -72,7 +75,7 @@ export function ZoomControls({
 	}, [open])
 
 	// The keys of the open menu: Escape closes it and does not reach the board, the arrows move
-	// between the four entries. Enter and Space are the native press of the focused entry.
+	// between the entries (the four levels and the fit entry). Enter and Space are the native press of the focused entry.
 	useEffect(() => {
 		const element = root.current
 		if (!open || !element) return
@@ -84,7 +87,9 @@ export function ZoomControls({
 				button.current?.focus()
 			} else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
 				e.preventDefault()
-				const items = [...element.querySelectorAll<HTMLElement>('[role="menuitemradio"]')]
+				const items = [
+					...element.querySelectorAll<HTMLElement>('[role="menuitemradio"], [role="menuitem"]'),
+				]
 				const at = items.indexOf(document.activeElement as HTMLElement)
 				const step = e.key === 'ArrowDown' ? 1 : -1
 				items[(at + step + items.length) % items.length]?.focus()
@@ -177,6 +182,25 @@ export function ZoomControls({
 									{wholePercentText(level)}
 								</button>
 							))}
+							{/* biome-ignore lint/a11y/useSemanticElements: an hr inside role=menu is not a menu child */}
+							<div role="separator" className="menu-separator" data-testid="zoom-fit-separator" />
+							<button
+								type="button"
+								role="menuitem"
+								className="menu-item menu-item-keyed"
+								data-testid="zoom-fit"
+								data-text-ui=""
+								aria-keyshortcuts="Shift+1"
+								onClick={() => {
+									onFit()
+									close()
+								}}
+							>
+								<span>{t('zoom.fit')}</span>
+								<span className="menu-key" aria-hidden="true">
+									Shift+1
+								</span>
+							</button>
 						</div>
 					)}
 				</div>

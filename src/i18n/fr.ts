@@ -307,6 +307,7 @@ export const fr: Record<Key, string> = {
 	'zoom.in': 'Agrandir le zoom',
 	'zoom.level': 'Niveau de zoom',
 	'zoom.levels': 'Niveaux de zoom',
+	'zoom.fit': 'Ajuster au contenu',
 	'zoom.navigation': 'Navigation',
 	'zoom.navigation.trackpad': 'Navigation au pavé tactile',
 	'zoom.navigation.mouse': 'Navigation à la souris',

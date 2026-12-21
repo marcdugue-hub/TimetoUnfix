@@ -303,6 +303,7 @@ export const en = {
 	'zoom.in': 'Zoom in',
 	'zoom.level': 'Zoom level',
 	'zoom.levels': 'Zoom levels',
+	'zoom.fit': 'Fit to content',
 	'zoom.navigation': 'Navigation',
 	'zoom.navigation.trackpad': 'Trackpad navigation',
 	'zoom.navigation.mouse': 'Mouse navigation',
