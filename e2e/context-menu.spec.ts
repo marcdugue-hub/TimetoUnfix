@@ -7,8 +7,10 @@ import {
 	click,
 	freeText,
 	isMac,
+	make,
 	openEditor,
 	postIt,
+	pressEscape,
 	readCamera,
 	readHistory,
 	readShape,
@@ -223,5 +225,24 @@ test.describe('A right click on an empty place opens the board menu', () => {
 		await expect(menu(page)).toHaveCount(0)
 		expect(await selectedIds(page)).toEqual([])
 		expect(await steps(page)).toBe(before)
+	})
+})
+
+test.describe('A command chosen in a menu is the undo step of its shortcut', () => {
+	test('The view commands of the board menu add no step', async ({ page }) => {
+		await make(page, 'postIt', { x: 200, y: 200 })
+		await pressEscape(page)
+		await expect.poll(async () => (await readShapes(page)).length).toBe(1)
+		await undo(page)
+		await expect.poll(async () => (await readShapes(page)).length).toBe(0)
+		const history = await readHistory(page)
+		for (const id of ['selectAll', 'fitContent', 'zoomReset']) {
+			await rightClick(page, EMPTY)
+			await item(page, id).click()
+			await expect(menu(page)).toHaveCount(0)
+		}
+		expect(await readHistory(page)).toEqual(history)
+		await redo(page)
+		expect((await readShapes(page)).map((s) => s.kind)).toEqual(['postIt'])
 	})
 })
