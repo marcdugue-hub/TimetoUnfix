@@ -2,15 +2,21 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import type { Shape } from '../src/core-pkg/board'
 import {
+	base,
+	cameraRested,
 	click,
+	freeText,
+	isMac,
 	openEditor,
 	postIt,
+	readCamera,
 	readHistory,
 	readShape,
 	readShapes,
 	redo,
 	seed,
 	selectedIds,
+	setCamera,
 	toScreen,
 	undo,
 } from './helpers'
@@ -107,5 +113,104 @@ test.describe('A command chosen in a menu is the undo step of its shortcut', () 
 		])
 		await redo(page)
 		expect(await readShapes(page)).toEqual([])
+	})
+})
+
+/** A document point where nothing lies in the boards of these tests. */
+const EMPTY = { x: 800, y: 450 }
+
+/** The ids of the items of the open menu, in order. */
+async function itemIds(page: Page): Promise<string[]> {
+	return menu(page)
+		.getByRole('menuitem')
+		.evaluateAll((els) =>
+			els.map((el) => (el.getAttribute('data-testid') ?? '').replace('context-menu-', '')),
+		)
+}
+
+test.describe('A right click on an empty place opens the board menu', () => {
+	test('A right click on an empty place opens the board menu', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await click(page, { x: 200, y: 200 })
+		const at = await rightClick(page, EMPTY)
+		await expect(menu(page)).toBeVisible()
+		expect(await selectedIds(page)).toEqual([])
+		const box = await menu(page).boundingBox()
+		expect(Math.abs((box?.x ?? 0) - at.x)).toBeLessThanOrEqual(1)
+		expect(Math.abs((box?.y ?? 0) - at.y)).toBeLessThanOrEqual(1)
+		expect(await itemIds(page)).toEqual(['paste', 'selectAll', 'fitContent', 'zoomReset'])
+		const labels = ['Paste', 'Select all', 'Fit to content', 'Zoom to 100 %']
+		const accel = (await isMac(page)) ? 'Cmd' : 'Ctrl'
+		const keys = [`${accel}+V`, `${accel}+A`, 'Shift+1', `${accel}+0`]
+		for (const [i, id] of ['paste', 'selectAll', 'fitContent', 'zoomReset'].entries()) {
+			await expect(item(page, id).locator('[data-part="label"]')).toHaveText(labels[i] ?? '')
+			await expect(item(page, id).locator('[data-part="shortcut"]')).toHaveText(keys[i] ?? '')
+		}
+	})
+
+	test('Select all from the board menu selects the page', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('B', 100, 100, 200, 200),
+				postIt('P', 400, 100),
+				freeText('T', 400, 400, { text: 'Plan' }),
+			],
+		})
+		await rightClick(page, EMPTY)
+		await item(page, 'selectAll').click()
+		await expect(menu(page)).toHaveCount(0)
+		expect((await selectedIds(page)).sort()).toEqual(['B', 'P', 'T'])
+	})
+
+	test('Fit to content from the board menu fits the page', async ({ page }) => {
+		await seed(page, { shapes: [postIt('A', 100, 100), postIt('Z', 3000, 2000)] })
+		const start = await readCamera(page)
+		await rightClick(page, EMPTY)
+		await item(page, 'fitContent').click()
+		await expect(menu(page)).toHaveCount(0)
+		await cameraRested(page)
+		const fitted = await readCamera(page)
+		expect(fitted).not.toEqual(start)
+		// The camera the key gives, from the same start.
+		await setCamera(page, start)
+		await page.keyboard.press('Shift+1')
+		await cameraRested(page)
+		const byKey = await readCamera(page)
+		expect(fitted.x).toBeCloseTo(byKey.x, 3)
+		expect(fitted.y).toBeCloseTo(byKey.y, 3)
+		expect(fitted.zoom).toBeCloseTo(byKey.zoom, 5)
+	})
+
+	test('Zoom to 100 % from the board menu resets the zoom', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await setCamera(page, { x: 0, y: 0, zoom: 2.5 })
+		await expect(page.getByTestId('zoom-level')).toHaveText('250 %')
+		await rightClick(page, { x: 400, y: 200 })
+		await item(page, 'zoomReset').click()
+		await expect(menu(page)).toHaveCount(0)
+		await expect(page.getByTestId('zoom-level')).toHaveText('100 %')
+	})
+
+	test('The board menu works with the keyboard', async ({ page }) => {
+		await seed(page, { shapes: [postIt('A', 100, 100), postIt('B', 400, 100)] })
+		await rightClick(page, EMPTY)
+		await expect(item(page, 'paste')).toBeFocused()
+		await page.keyboard.press('ArrowDown')
+		await expect(item(page, 'selectAll')).toBeFocused()
+		await page.keyboard.press('Enter')
+		await expect(menu(page)).toHaveCount(0)
+		expect((await selectedIds(page)).sort()).toEqual(['A', 'B'])
+	})
+
+	test('Escape closes the board menu', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await click(page, { x: 200, y: 200 })
+		const before = await steps(page)
+		await rightClick(page, EMPTY)
+		await expect(menu(page)).toBeVisible()
+		await page.keyboard.press('Escape')
+		await expect(menu(page)).toHaveCount(0)
+		expect(await selectedIds(page)).toEqual([])
+		expect(await steps(page)).toBe(before)
 	})
 })
