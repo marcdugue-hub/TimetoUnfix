@@ -88,3 +88,24 @@ test.describe('Cut and Delete of the context menu are disabled on a locked selec
 		await expect(item(page, 'delete')).toHaveAttribute('aria-disabled', 'false')
 	})
 })
+
+test.describe('A command chosen in a menu is the undo step of its shortcut', () => {
+	test('Delete from the menu is undone in one step', async ({ page }) => {
+		await seed(page, { shapes: [postIt('A', 100, 100), postIt('B', 500, 100)] })
+		await click(page, { x: 200, y: 200 })
+		await click(page, { x: 600, y: 200 }, { shift: true })
+		const before = await steps(page)
+		await rightClick(page, { x: 200, y: 200 })
+		await item(page, 'delete').click()
+		expect(await readShapes(page)).toEqual([])
+		expect(await steps(page)).toBe(before + 1)
+		await undo(page)
+		const back = await readShapes(page)
+		expect(back.map((s) => [s.id, s.x, s.y])).toEqual([
+			['A', 100, 100],
+			['B', 500, 100],
+		])
+		await redo(page)
+		expect(await readShapes(page)).toEqual([])
+	})
+})
