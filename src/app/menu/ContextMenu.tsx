@@ -11,8 +11,19 @@ export interface ContextMenuItem {
 	disabled: boolean
 }
 
+/** A line between two sections of a menu: drawn, never focused, never chosen. */
+export interface ContextMenuSeparator {
+	separator: true
+}
+
+/** One entry of a menu: an item or a separator. */
+export type ContextMenuEntry = ContextMenuItem | ContextMenuSeparator
+
+const isSeparator = (entry: ContextMenuEntry): entry is ContextMenuSeparator => 'separator' in entry
+
 interface Props {
-	items: readonly ContextMenuItem[]
+	/** The items and the separators, in order (change `board-context-menu`, design D3). */
+	entries: readonly ContextMenuEntry[]
 	/** Where the top left corner goes, in client pixels, before it is moved inside the window. */
 	at: { x: number; y: number }
 	/** An enabled entry was chosen; the owner runs it and closes the menu. */
@@ -27,7 +38,9 @@ interface Props {
  * go to the ends, Enter and Space choose, Escape closes. A press outside closes it and goes no
  * further: it is caught on the document before the board sees it.
  */
-export function ContextMenu({ items, at, onChoose, onClose }: Props) {
+export function ContextMenu({ entries, at, onChoose, onClose }: Props) {
+	// The focus list holds the items only: the arrows skip the separators by construction.
+	const items = entries.filter((entry): entry is ContextMenuItem => !isSeparator(entry))
 	const menu = useRef<HTMLDivElement>(null)
 	const buttons = useRef<(HTMLButtonElement | null)[]>([])
 	const [place, setPlace] = useState<{ left: number; top: number } | null>(null)
@@ -102,28 +115,45 @@ export function ContextMenu({ items, at, onChoose, onClose }: Props) {
 				buttons.current[to]?.focus()
 			}}
 		>
-			{items.map((item, index) => (
-				<button
-					key={item.id}
-					ref={(el) => {
-						buttons.current[index] = el
-					}}
-					type="button"
-					role="menuitem"
-					data-testid={`context-menu-${item.id}`}
-					className="context-menu-item"
-					aria-disabled={item.disabled}
-					tabIndex={-1}
-					onClick={() => choose(index)}
-				>
-					<span data-part="label">{item.label}</span>
-					{item.shortcut !== undefined && (
-						<span data-part="shortcut" className="context-menu-shortcut">
-							{item.shortcut}
-						</span>
-					)}
-				</button>
-			))}
+			{entries.map((entry, position) => {
+				if (isSeparator(entry)) {
+					// A separator follows an item: its key is the id of that item.
+					const before = entries[position - 1]
+					const key = before && !isSeparator(before) ? before.id : 'start'
+					return (
+						// biome-ignore lint/a11y/useSemanticElements: an explicit role, as the items carry theirs, read alike by tests and assistive tools.
+						<div
+							key={`separator-after-${key}`}
+							role="separator"
+							className="context-menu-separator"
+						/>
+					)
+				}
+				const item = entry
+				const index = items.indexOf(item)
+				return (
+					<button
+						key={item.id}
+						ref={(el) => {
+							buttons.current[index] = el
+						}}
+						type="button"
+						role="menuitem"
+						data-testid={`context-menu-${item.id}`}
+						className="context-menu-item"
+						aria-disabled={item.disabled}
+						tabIndex={-1}
+						onClick={() => choose(index)}
+					>
+						<span data-part="label">{item.label}</span>
+						{item.shortcut !== undefined && (
+							<span data-part="shortcut" className="context-menu-shortcut">
+								{item.shortcut}
+							</span>
+						)}
+					</button>
+				)
+			})}
 		</div>
 	)
 }

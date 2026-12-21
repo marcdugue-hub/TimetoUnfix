@@ -1374,6 +1374,13 @@ textarea {
 	color: #595959;
 }
 
+/* A line between two sections of a menu (change `board-context-menu`, design D3). */
+.context-menu-separator {
+	height: 1px;
+	margin: 4px 6px;
+	background: #e0e0e0;
+}
+
 /* The field of the name of a frame (spec `frames`, design D7): over the drawn name. */
 .frame-name-field {
 	position: fixed;
