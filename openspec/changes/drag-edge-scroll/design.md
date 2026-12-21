@@ -46,13 +46,13 @@ The speed is per displayed frame, as the brief states, not per millisecond: on a
 
 ### D5. Undo, redo and online
 
-Nothing new: `setCamera` is not a step and sends no patch (`Navigating is camera state…`), the gesture's history entry is made at the release from its snapshot as today, so the scrolled gesture is one step; undo and redo already leave the camera alone. The pointer moves of the loop make the same live patches a real pointer move makes on an online board. Presence pointers are not sent by the loop: the other participants see the pointer again at the next real move (accepted, see Risks).
+Nothing new: `setCamera` is not a step and sends no patch (`Navigating is camera state…`), the gesture's history entry is made at the release from its snapshot as today, so the scrolled gesture is one step; undo and redo already leave the camera alone. An e2e test per gesture family (move, rectangle selection, connector from a handle, resize) pins it. The pointer moves of the loop make the same live patches a real pointer move makes on an online board. Presence pointers are not sent by the loop: the other participants see the pointer again at the next real move (accepted, see Risks).
 
 ### D6. HostAdapter and layering
 
 Nothing shell-dependent: no HostAdapter function, no preload or Electron change. `edgeScroll.ts` imports nothing; the gateway stays the only module importing values from `src/core-pkg`.
 
-## Choices made without the owner (to confirm)
+## Owner flags: choices made without the owner (to confirm in the pull request)
 
 1. A pointer beyond the edge of the area (the button held, the pointer captured) scrolls at the cap; "leaves the zone" is read as going back towards the inside.
 2. The cap is 20 screen pixels per frame and the speed grows linearly over the 32 pixel band; per frame, not per millisecond (D3).

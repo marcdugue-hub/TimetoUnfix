@@ -113,6 +113,14 @@ The scroll of the board during a gesture SHALL be a change of the camera of the 
 - **WHEN** the user resizes a Base by its bottom right handle near the bottom right corner until the board scrolls, releases, and presses the undo shortcut once
 - **THEN** the Base has its size and place from before the press
 
+#### Scenario: A rectangle selection that scrolled the board adds no undo step
+- **WHEN** a Post-it was created, a Crew bar lies outside the view to the right, and the user draws a rectangle from the background to the right edge until the board scrolled past the Crew bar, releases, and presses the undo shortcut once
+- **THEN** the Crew bar was selected by the rectangle, the undo removed the Post-it (the selection made no step), and the camera is the one the scroll left
+
+#### Scenario: A connector drawn while the board scrolled is one undo step
+- **WHEN** a rectangle A is selected, a rectangle B lies outside the view to the right, the user draws a connector from the right connection handle of A to the right edge until B comes into view, drops it on the left connection handle of B, and presses the undo shortcut once
+- **THEN** the connector is gone, A and B are unchanged, the camera is the one the scroll left, and the redo shortcut gives back the connector attached to both anchors
+
 #### Scenario: A gesture that scrolled the board replays from its log
 - **WHEN** the user drags a Crew bar near the right edge until the board scrolls and releases, and the recorded log of the session is replayed on the starting document in a fresh board
 - **THEN** the replayed document, history, selection and camera are exactly those of the session
