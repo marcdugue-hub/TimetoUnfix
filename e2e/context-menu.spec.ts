@@ -202,6 +202,17 @@ test.describe('A right click on an empty place opens the board menu', () => {
 		expect((await selectedIds(page)).sort()).toEqual(['A', 'B'])
 	})
 
+	test('A Control press on the background opens no board menu', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		const at = await toScreen(page, EMPTY)
+		await page.keyboard.down('Control')
+		await page.mouse.click(at.x, at.y)
+		await page.keyboard.up('Control')
+		// Give a menu the time to open, were it to open.
+		await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(null))))
+		await expect(menu(page)).toHaveCount(0)
+	})
+
 	test('Escape closes the board menu', async ({ page }) => {
 		await seed(page, { shapes: [postIt('P', 100, 100)] })
 		await click(page, { x: 200, y: 200 })
