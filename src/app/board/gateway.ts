@@ -2487,6 +2487,11 @@ export class BoardGateway {
 		this.sendAccelerator('a')
 	}
 
+	/** Duplicate as the shortcut runs it: the recorded key input of the accelerator with D. */
+	duplicate(): void {
+		this.sendAccelerator('d')
+	}
+
 	/** The key input the accelerator with a letter sends, pressed on the board. */
 	private sendAccelerator(key: string): void {
 		const mods = { shift: false, alt: false, ctrl: !IS_MAC, meta: IS_MAC, accel: true }

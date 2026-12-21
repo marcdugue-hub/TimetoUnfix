@@ -434,13 +434,25 @@ export function BoardPage({
 			// The lock command (change `shape-lock`, design D4) and Delete (`board-context-menu`, D4).
 			if (command === 'lock') g.setLocked()
 			else if (command === 'delete') g.deleteSelection()
+			// The clipboard commands (change `board-context-menu`, design D4): what their shortcuts do,
+			// the clipboard written through the host. Cut deletes only once the write succeeded.
+			else if (command === 'copy') {
+				const text = g.copyText()
+				if (text !== undefined) void host.writeClipboardText(text)
+			} else if (command === 'cut') {
+				const text = g.copyText()
+				if (text !== undefined)
+					void host.writeClipboardText(text).then((written) => {
+						if (written) g.deleteSelection()
+					})
+			} else if (command === 'duplicate') g.duplicate()
 			// The view commands of the board menu, as their keys run them.
 			else if (command === 'selectAll') g.selectAll()
 			else if (command === 'fitContent') g.fitContent()
 			else if (command === 'zoomReset') g.zoomTo(1)
 			else if (STACK_ITEMS.some((item) => item.id === command)) g.arrange(command as StackCommand)
 		},
-		[closeContextMenu],
+		[closeContextMenu, host],
 	)
 
 	// The laser pointer is session state of the page too (`laser-pointer`, design D6): its state
