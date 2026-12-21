@@ -460,6 +460,19 @@ const menu = (page: Page) => page.getByTestId('context-menu')
 const item = (page: Page, id: string) => page.getByTestId(`context-menu-${id}`)
 const ITEMS = ['bringToFront', 'bringForward', 'sendBackward', 'sendToBack']
 
+/** The entries of the open menu in order: the id of each item, `|` for a separator. */
+async function entries(page: Page): Promise<string[]> {
+	return menu(page)
+		.locator('[role="menuitem"], [role="separator"]')
+		.evaluateAll((els) =>
+			els.map((el) =>
+				el.getAttribute('role') === 'separator'
+					? '|'
+					: (el.getAttribute('data-testid') ?? '').replace('context-menu-', ''),
+			),
+		)
+}
+
 /** A right click at a document point; returns the client point it pressed. */
 async function rightClick(
 	page: Page,
@@ -488,35 +501,64 @@ test.describe('The selection has a context menu with the four commands', () => {
 		const box = await menu(page).boundingBox()
 		expect(Math.abs((box?.x ?? 0) - at.x)).toBeLessThanOrEqual(1)
 		expect(Math.abs((box?.y ?? 0) - at.y)).toBeLessThanOrEqual(1)
-		await expect(menu(page).getByRole('menuitem')).toHaveCount(5)
+		// Three sections set apart by two separators (change `board-context-menu`).
+		expect(await entries(page)).toEqual([
+			'cut',
+			'copy',
+			'paste',
+			'duplicate',
+			'|',
+			...ITEMS,
+			'lock',
+			'|',
+			'delete',
+		])
+		await expect(menu(page).getByRole('menuitem')).toHaveCount(10)
+		const firsts = ['Cut', 'Copy', 'Paste', 'Duplicate']
+		for (const [i, id] of ['cut', 'copy', 'paste', 'duplicate'].entries())
+			await expect(item(page, id).locator('[data-part="label"]')).toHaveText(firsts[i] ?? '')
 		const labels = ['Bring to front', 'Bring forward', 'Send backward', 'Send to back']
 		const keys = [']', 'Alt+]', 'Alt+[', '[']
 		for (const [i, id] of ITEMS.entries()) {
-			await expect(menu(page).getByRole('menuitem').nth(i)).toHaveAttribute(
-				'data-testid',
-				`context-menu-${id}`,
-			)
 			await expect(item(page, id)).toContainText(labels[i] ?? '')
 			await expect(item(page, id).locator('[data-part="shortcut"]')).toHaveText(keys[i] ?? '')
 		}
-		// The fifth item is the lock command of `shape-lock`, with the accelerator of the platform.
-		await expect(menu(page).getByRole('menuitem').nth(4)).toHaveAttribute(
-			'data-testid',
-			'context-menu-lock',
-		)
+		// After the four stacking items, the lock command of `shape-lock`, with the accelerator.
 		await expect(item(page, 'lock')).toContainText('Lock')
 		const accel = (await isMac(page)) ? 'Cmd' : 'Ctrl'
 		await expect(item(page, 'lock').locator('[data-part="shortcut"]')).toHaveText(
 			`Shift+${accel}+L`,
 		)
+		await expect(item(page, 'delete').locator('[data-part="label"]')).toHaveText('Delete')
 		expect(await selectedIds(page)).toEqual(['P'])
+	})
+
+	test('The clipboard items show their shortcuts', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await click(page, { x: 200, y: 200 })
+		await rightClick(page, { x: 200, y: 200 })
+		const accel = (await isMac(page)) ? 'Cmd' : 'Ctrl'
+		const keys: Record<string, string> = {
+			cut: `${accel}+X`,
+			copy: `${accel}+C`,
+			paste: `${accel}+V`,
+			duplicate: `${accel}+D`,
+			delete: 'Delete, Backspace',
+		}
+		for (const [id, shortcut] of Object.entries(keys))
+			await expect(item(page, id).locator('[data-part="shortcut"]')).toHaveText(shortcut)
 	})
 
 	test('The lock item reads Unlock on a locked selection', async ({ page }) => {
 		await seed(page, { shapes: [{ ...postIt('P', 100, 100), locked: true }] })
 		await click(page, { x: 200, y: 200 })
 		await rightClick(page, { x: 200, y: 200 })
-		await expect(menu(page).getByRole('menuitem').nth(4)).toContainText('Unlock')
+		// The ninth item, after Send to back (change `board-context-menu`).
+		await expect(menu(page).getByRole('menuitem').nth(8)).toContainText('Unlock')
+		await expect(menu(page).getByRole('menuitem').nth(8)).toHaveAttribute(
+			'data-testid',
+			'context-menu-lock',
+		)
 		await item(page, 'lock').click()
 		await expect.poll(async () => (await readShape(page, 'P')).locked === true).toBe(false)
 		await expect(menu(page)).toHaveCount(0)
@@ -557,7 +599,7 @@ test.describe('The selection has a context menu with the four commands', () => {
 		expect(box?.x ?? 0).toBeLessThanOrEqual(shape.x + shape.w)
 		expect(box?.y ?? 0).toBeGreaterThanOrEqual(shape.y)
 		expect(box?.y ?? 0).toBeLessThanOrEqual(shape.y + shape.h)
-		await expect(item(page, 'bringToFront')).toBeFocused()
+		await expect(item(page, 'cut')).toBeFocused()
 		await expect(menu(page)).toHaveCount(1)
 	})
 
@@ -566,7 +608,7 @@ test.describe('The selection has a context menu with the four commands', () => {
 		await click(page, { x: 200, y: 200 })
 		await page.keyboard.press('ContextMenu')
 		await expect(menu(page)).toBeVisible()
-		await expect(item(page, 'bringToFront')).toBeFocused()
+		await expect(item(page, 'cut')).toBeFocused()
 	})
 
 	test('The keyboard opens no menu without a selection', async ({ page }) => {
@@ -588,12 +630,23 @@ test.describe('The selection has a context menu with the four commands', () => {
 		await seed(page, UNDER)
 		await click(page, ON_P)
 		await page.keyboard.press('Shift+F10')
-		await expect(item(page, 'bringToFront')).toBeFocused()
-		await page.keyboard.press('ArrowDown')
+		await expect(item(page, 'cut')).toBeFocused()
+		for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown')
 		await expect(item(page, 'bringForward')).toBeFocused()
 		await page.keyboard.press('Enter')
 		expect(await order(page)).toEqual(['I', 'P'])
 		await expect(menu(page)).toHaveCount(0)
+	})
+
+	test('The arrows skip the separators', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await click(page, { x: 200, y: 200 })
+		await page.keyboard.press('Shift+F10')
+		await expect(item(page, 'cut')).toBeFocused()
+		await page.keyboard.press('ArrowUp')
+		await expect(item(page, 'delete')).toBeFocused()
+		await page.keyboard.press('ArrowUp')
+		await expect(item(page, 'lock')).toBeFocused()
 	})
 
 	test('Escape closes the context menu', async ({ page }) => {
@@ -636,6 +689,16 @@ test.describe('The selection has a context menu with the four commands', () => {
 		expect(box?.y ?? -1).toBeGreaterThanOrEqual(0)
 		expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(viewport?.width ?? 0)
 		expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(viewport?.height ?? 0)
+	})
+
+	test('Delete from the menu deletes the selection', async ({ page }) => {
+		await seed(page, { shapes: [postIt('A', 100, 100), postIt('B', 500, 100)] })
+		await select(page, { x: 200, y: 200 }, { x: 600, y: 200 })
+		await rightClick(page, { x: 200, y: 200 })
+		await item(page, 'delete').click()
+		await expect(menu(page)).toHaveCount(0)
+		expect(await readShapes(page)).toEqual([])
+		expect(await selectedIds(page)).toEqual([])
 	})
 
 	test('A Control press draws a lasso and opens no menu', async ({ page }) => {
