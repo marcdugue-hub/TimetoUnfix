@@ -36,3 +36,8 @@ The loop of section 4 makes every scenario of the three requirements pass at onc
 
 - [x] 5.1 Run `npm run lint`, `npm run typecheck`, `npm run test:unit`, `npm run test:core`, `npm run lint:rust`, and the full `npm run test:e2e` (in the background, with the batch ports exported); fix only what this change broke, each fix with its own Red test when it is a behavior.
 - [x] 5.2 Run `bash .agents/skills/opencode-batch/scripts/tdd-check.sh` on the branch and fix any commit that mixes tests and implementation.
+
+## 6. Review fix: a lost focus, a hidden page or a closed board stops the scroll
+
+- [ ] 6.1 Red (`e2e/drag-edge-scroll.spec.ts`, one commit): `Dragging near the edge of the board area scrolls the board ›` `The scroll stops when the window loses focus` (a `blur` dispatched on the window) and `The scroll stops when the page is hidden` (`document.visibilityState` forced to `hidden` and a `visibilitychange` dispatched), each asserting first that the board scrolled. Run `npx playwright test e2e/drag-edge-scroll.spec.ts --project=chromium -g "The scroll stops when the (window loses focus|page is hidden)"`, expected failure: the camera still moves after the focus loss.
+- [ ] 6.2 Green: the blur and hidden handlers of `BoardGateway.attach` and its teardown call `stopEdgeScroll()` (the teardown has no e2e test: the page offers no cheap way to close the board in the middle of a drag). Run the command of 6.1, then `npx playwright test e2e/drag-edge-scroll.spec.ts --project=chromium --repeat-each=3`, `npm run lint`, `npm run typecheck`, `npx vitest run src/layering.test.ts`.
