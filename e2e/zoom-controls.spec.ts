@@ -562,4 +562,22 @@ test.describe('Zooming is camera state and never an undo step', () => {
 		expect(await editingId(page)).toBeNull()
 		expect((await readHistory(page)).undo).toBe(1)
 	})
+
+	test('A fit from the menu keeps an open text open', async ({ page }) => {
+		await seed(page, {
+			shapes: [postIt('P', 400, 300), base('B', 3000, 1800, 200, 200)],
+			settings: { nonOverlap: true },
+		})
+		await click(page, { x: 500, y: 400 })
+		await page.keyboard.press('Enter')
+		await page.keyboard.type('Plan')
+		await level(page).click()
+		await fitEntry(page).click()
+		expect(await editingId(page)).toBe('P')
+		expect(await editorText(page)).toBe('Plan')
+		expect((await readCamera(page)).zoom).toBeLessThan(0.5)
+		await pressEscape(page)
+		expect(await editingId(page)).toBeNull()
+		expect((await readHistory(page)).undo).toBe(1)
+	})
 })
