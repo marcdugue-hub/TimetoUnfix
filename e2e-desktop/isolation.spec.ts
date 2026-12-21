@@ -31,6 +31,8 @@ const API = [
 	// The Import image command (change `image-import`, design D6).
 	'openImages',
 	'openInNewWindow',
+	// The clipboard of the menus (change `board-context-menu`, design D5).
+	'readClipboard',
 	'regenerateAgentToken',
 	// The job of a render window (change `agent-render`, design D5).
 	'renderJob',
@@ -45,6 +47,7 @@ const API = [
 	// The title of the document (change `document-properties`, design D6).
 	'setDocumentTitle',
 	'setFullScreen',
+	'writeClipboardText',
 ]
 
 test.describe('The page is isolated from the system', () => {
