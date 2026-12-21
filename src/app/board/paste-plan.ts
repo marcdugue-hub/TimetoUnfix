@@ -1,3 +1,5 @@
+import type { ClipboardRead } from '../../host'
+
 /**
  * What a paste holds, decided from a minimal view of the clipboard data (spec `clipboard`,
  * "Pasting what this application did not copy"). Pure and free of the core: whether a text is a
@@ -45,4 +47,12 @@ export function planPaste<F extends PasteFile>(
 	if (data.text.trim() !== '' || data.html !== '')
 		return { kind: 'text', text: data.text, html: data.html }
 	return { kind: 'none' }
+}
+
+/**
+ * What a paste chosen in a menu holds (change `board-context-menu`, design D5): the read of the
+ * clipboard through the host, the pictures as files with their name and type.
+ */
+export function pasteDataOfRead(_read: ClipboardRead): PasteData<File & PasteFile> {
+	throw new Error('not implemented')
 }
