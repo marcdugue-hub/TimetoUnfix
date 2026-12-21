@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { make, pressEscape, readDocument, toScreen } from './helpers'
+import { make, pressEscape, readDocument, selectedIds, toScreen } from './helpers'
 import { idsOf, joinBoard, leave, uniqueBoard } from './helpers/participants'
 import { patches } from './helpers/patches'
 
@@ -34,6 +34,10 @@ async function ownerAndReader(
 	const owner = await joinBoard(browser, board, { role: 'owner' })
 	await make(owner, 'postIt', { x: 300, y: 300 })
 	await pressEscape(owner)
+	// The owner lets go of the Post-it, which its selection holds (spec `presence`): the reader may
+	// select it.
+	await pressEscape(owner)
+	await expect.poll(() => selectedIds(owner)).toEqual([])
 	const reader = await joinBoard(browser, board, { role: 'reader' })
 	await expect.poll(async () => (await idsOf(reader)).length).toBe(1)
 	const shape = (await readDocument(reader)).shapes[0]
