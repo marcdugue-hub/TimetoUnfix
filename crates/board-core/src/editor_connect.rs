@@ -67,6 +67,12 @@ pub(super) fn attachable(s: &Shape) -> bool {
 }
 
 impl Editor {
+    /// A connector is drawn or one of its ends is dragged past the threshold (change
+    /// `drag-edge-scroll`, design D1).
+    pub(super) fn connecting_started(&self) -> bool {
+        matches!(&self.gesture, Gesture::Connecting(c) if c.started)
+    }
+
     /// The shape whose connection handles are shown (design D2): the only selected shape, when it
     /// is attachable, no gesture runs, no creation tool is armed and no text is open.
     pub(super) fn connection_source(&self) -> Option<&Shape> {
