@@ -414,13 +414,16 @@ export function BoardPage({
 		commands: StackCommands
 		/** The menu of the selection or the board menu (change `board-context-menu`, design D1). */
 		target: MenuTarget
+		/** The board is read-only: the menus show only what changes nothing (design D7). */
+		readOnly: boolean
 	} | null>(null)
 	const contextMenuOpen = useRef(false)
 	const openContextMenu = useCallback((at: { x: number; y: number }, target: MenuTarget) => {
-		const commands = gateway.current?.stackCommands()
-		if (!commands || modalDialogOpen()) return
+		const g = gateway.current
+		const commands = g?.stackCommands()
+		if (!g || !commands || modalDialogOpen()) return
 		contextMenuOpen.current = true
-		setContextMenu({ at, commands, target })
+		setContextMenu({ at, commands, target, readOnly: g.readOnly() })
 	}, [])
 	const closeContextMenu = useCallback(() => {
 		contextMenuOpen.current = false
@@ -1598,12 +1601,16 @@ export function BoardPage({
 				<ContextMenu
 					entries={
 						contextMenu.target === 'board'
-							? boardMenu(t, { platform: platformNow(), readOnly: false, pasteKnownEmpty: false })
+							? boardMenu(t, {
+									platform: platformNow(),
+									readOnly: contextMenu.readOnly,
+									pasteKnownEmpty: false,
+								})
 							: selectionMenu(t, {
 									commands: contextMenu.commands,
 									lockState,
 									platform: platformNow(),
-									readOnly: false,
+									readOnly: contextMenu.readOnly,
 									pasteKnownEmpty: false,
 								})
 					}

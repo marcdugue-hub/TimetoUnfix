@@ -931,6 +931,14 @@ export class BoardGateway {
 	 * Turns the board read-only while an online page has lost its connection, or editable again
 	 * (change `online-client`, design D4). Session state, sent unrecorded.
 	 */
+	/**
+	 * The board is read-only here (change `board-context-menu`, design D7): asked for a reader or a
+	 * lost connection, or a phone that only views.
+	 */
+	readOnly(): boolean {
+		return this.readOnlyAsked || this.deviceViewOnly
+	}
+
 	setReadOnly(on: boolean): void {
 		this.readOnlyAsked = on
 		this.send({ type: 'setReadOnly', on: on || this.deviceViewOnly, t: 0 }, false)

@@ -53,8 +53,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 7. Read-only menus (`stacking-order`; design D7)
 
-- [ ] 7.1 Red (`e2e/context-menu-online.spec.ts`, one commit per scenario; the e2e config starts the server): `A read-only board shows only the menu items that change nothing ›` `A reader's menu of the selection holds Copy only`, `A reader's board menu holds the view items`, `A reader copies from the menu`. Run `$PORTS npx playwright test e2e/context-menu-online.spec.ts --project=chromium -g "<scenario name>"`, expected failure: the reader's menu holds `context-menu-cut`.
-- [ ] 7.2 Green: a `readOnly()` getter of the gateway (the asked read-only state or the phone's), passed to both builders when the menu opens. Run the commands of 7.1 and `$PORTS npx playwright test e2e/online-client.spec.ts e2e/touch.spec.ts --project=chromium`.
+- [x] 7.1 Red (`e2e/context-menu-online.spec.ts`, one commit per scenario; the e2e config starts the server): `A read-only board shows only the menu items that change nothing ›` `A reader's menu of the selection holds Copy only`, `A reader's board menu holds the view items`, `A reader copies from the menu`. Run `$PORTS npx playwright test e2e/context-menu-online.spec.ts --project=chromium -g "<scenario name>"`, expected failure: the reader's menu holds `context-menu-cut`.
+- [x] 7.2 Green: a `readOnly()` getter of the gateway (the asked read-only state or the phone's), passed to both builders when the menu opens. Run the commands of 7.1 and `$PORTS npx playwright test e2e/online-client.spec.ts e2e/touch.spec.ts --project=chromium`.
 
 ## 8. The desktop app (`desktop-shell`; design D5)
 
