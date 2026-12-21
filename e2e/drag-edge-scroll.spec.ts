@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import type { Document, Shape } from '../src/core-pkg/board'
+import type { Camera, Document, Shape } from '../src/core-pkg/board'
 import {
 	bar,
 	centerOf,
@@ -77,6 +77,48 @@ async function moveClient(page: Page, to: Pt, steps = 10): Promise<void> {
 /** Waits without moving the pointer. */
 async function rest(page: Page, ms = 500): Promise<void> {
 	await page.waitForTimeout(ms)
+}
+
+/** Presses on the centre of a shape and returns that client point. */
+async function grab(page: Page, id: string): Promise<Pt> {
+	const at = await toScreen(page, await centerOf(page, id))
+	await pressAt(page, at)
+	return at
+}
+
+/**
+ * The steps of the camera along x between consecutive displayed frames during `ms` milliseconds,
+ * sampled in `requestAnimationFrame`, in screen pixels at the zoom of the camera.
+ */
+async function framesSteps(page: Page, ms: number): Promise<number[]> {
+	return page.evaluate(
+		(duration) =>
+			new Promise<number[]>((resolve) => {
+				const hook = window.__e2e
+				if (!hook) throw new Error('hook not ready')
+				const xs: number[] = []
+				const begin = performance.now()
+				const tick = (now: number) => {
+					const c = hook.readCamera()
+					xs.push(c.x * c.zoom)
+					if (now - begin < duration) requestAnimationFrame(tick)
+					else resolve(xs.slice(1).map((x, i) => x - (xs[i] ?? x)))
+				}
+				requestAnimationFrame(tick)
+			}),
+		ms,
+	)
+}
+
+function mean(values: number[]): number {
+	return values.reduce((a, b) => a + b, 0) / Math.max(1, values.length)
+}
+
+/** The board scrolled right since `before`: the camera moved right, not up or down, same zoom. */
+function expectScrolledRight(before: Camera, now: Camera): void {
+	expect(now.x, 'the board scrolled right').toBeGreaterThan(before.x)
+	expect(now.y).toBe(before.y)
+	expect(now.zoom).toBe(before.zoom)
 }
 
 /** A Crew bar "K" at (300, 300), 300 by 44. */
@@ -172,5 +214,120 @@ test.describe('Dragging near the edge of the board area scrolls the board', () =
 		expect((await readShape(page, 'P')).x, 'the finger moved the Post-it').toBeGreaterThan(200)
 		await endTouches(page)
 		await page.context().close()
+	})
+	test('A shape dragged near the right edge scrolls the board', async ({ page }) => {
+		await start(page, [K, bar('O', undefined, 300, 500, 200, 44)])
+		const area = await areaOf(page)
+		const before = await readCamera(page)
+		const other = await toScreen(page, { x: 300, y: 500 })
+		const from = await grab(page, 'K')
+		await moveClient(page, nearRight(area, from.y))
+		await rest(page)
+		expectScrolledRight(before, await readCamera(page))
+		expect((await toScreen(page, { x: 300, y: 500 })).x).toBeLessThan(other.x)
+		await page.mouse.up()
+	})
+
+	test('The scroll is faster deeper in the band', async ({ page }) => {
+		await start(page, [K])
+		const area = await areaOf(page)
+		const from = await grab(page, 'K')
+		await moveClient(page, nearRight(area, from.y, 24))
+		const shallow = mean(await framesSteps(page, 500))
+		expect(shallow, 'the board scrolled').toBeGreaterThan(0)
+		await moveClient(page, nearRight(area, from.y, 4), 1)
+		const deep = mean(await framesSteps(page, 500))
+		expect(deep).toBeGreaterThan(shallow)
+		await page.mouse.up()
+	})
+
+	test('The scroll is capped at 20 pixels per frame', async ({ page }) => {
+		await start(page, [K])
+		const area = await areaOf(page)
+		const from = await grab(page, 'K')
+		await moveClient(page, { x: area.x + area.width + 100, y: from.y })
+		const steps = await framesSteps(page, 500)
+		expect(mean(steps), 'the board scrolled').toBeGreaterThan(0)
+		for (const step of steps) {
+			expect(step).toBeLessThanOrEqual(20 + 1e-9)
+			expect(step).toBeGreaterThan(0)
+		}
+		await page.mouse.up()
+	})
+
+	test('Each edge scrolls its own way', async ({ page }) => {
+		await start(page, [K])
+		const area = await areaOf(page)
+		const before = await readCamera(page)
+		await grab(page, 'K')
+		await moveClient(page, { x: area.x + 10, y: area.y + area.height - 10 })
+		await rest(page)
+		const now = await readCamera(page)
+		expect(now.x, 'the board scrolled left').toBeLessThan(before.x)
+		expect(now.y, 'the board scrolled down').toBeGreaterThan(before.y)
+		await page.mouse.up()
+	})
+
+	test('The band is measured from the board area and not the window', async ({ page }) => {
+		await start(page, [K])
+		const area = await areaOf(page)
+		// The palette column lies left of the area: its left edge is not the edge of the window.
+		expect(area.x).toBeGreaterThan(40)
+		const before = await readCamera(page)
+		const from = await grab(page, 'K')
+		await moveClient(page, { x: area.x + 40, y: from.y })
+		await rest(page)
+		expect(await readCamera(page)).toEqual(before)
+		await moveClient(page, { x: area.x + 10, y: from.y }, 2)
+		await rest(page)
+		expect((await readCamera(page)).x, 'the board scrolled left').toBeLessThan(before.x)
+		await page.mouse.up()
+	})
+
+	test('The scroll stops when the pointer leaves the band', async ({ page }) => {
+		await start(page, [K])
+		const area = await areaOf(page)
+		const before = await readCamera(page)
+		const from = await grab(page, 'K')
+		await moveClient(page, nearRight(area, from.y))
+		await rest(page, 300)
+		expectScrolledRight(before, await readCamera(page))
+		await moveClient(page, { x: area.x + area.width / 2, y: from.y })
+		const left = await readCamera(page)
+		await rest(page)
+		expect(await readCamera(page)).toEqual(left)
+		await page.mouse.up()
+	})
+
+	test('The scroll stops at the release', async ({ page }) => {
+		await start(page, [K])
+		const area = await areaOf(page)
+		const before = await readCamera(page)
+		const from = await grab(page, 'K')
+		await moveClient(page, nearRight(area, from.y))
+		await rest(page, 300)
+		expectScrolledRight(before, await readCamera(page))
+		await page.mouse.up()
+		const released = await readCamera(page)
+		await rest(page)
+		expect(await readCamera(page)).toEqual(released)
+	})
+
+	test('Escape stops the scroll and gives back the shapes', async ({ page }) => {
+		await start(page, [K])
+		const area = await areaOf(page)
+		const before = await readCamera(page)
+		const from = await grab(page, 'K')
+		await moveClient(page, nearRight(area, from.y))
+		await rest(page, 300)
+		expectScrolledRight(before, await readCamera(page))
+		await page.keyboard.press('Escape')
+		const canceled = await readCamera(page)
+		await rest(page)
+		expect(await readCamera(page)).toEqual(canceled)
+		expect(canceled.x, 'the scroll made before Escape stays').toBeGreaterThan(before.x)
+		await page.mouse.up()
+		const k = await readShape(page, 'K')
+		expect({ x: k.x, y: k.y }).toEqual({ x: 300, y: 300 })
 	})
 })
