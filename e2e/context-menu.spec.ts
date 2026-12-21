@@ -473,3 +473,39 @@ test.describe('Paste from a menu lands at the point of the menu', () => {
 		expect(pasted.y + pasted.h / 2).toBeCloseTo(post.y + post.h / 2, 2)
 	})
 })
+
+test.describe('A refused read of the clipboard shows a notice', () => {
+	// No grant of the clipboard: headless Chromium refuses the page the read.
+
+	/** The notice, with the keys of the paste shortcut of the system the test runs on. */
+	async function notice(page: Page): Promise<string> {
+		const keys = (await isMac(page)) ? 'Cmd+V' : 'Ctrl+V'
+		return `The browser does not let the page read the clipboard: paste with ${keys}.`
+	}
+
+	test('A refused read shows the notice', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await click(page, { x: 200, y: 200 })
+		const before = await steps(page)
+		await rightClick(page, EMPTY)
+		await item(page, 'paste').click()
+		await expect(menu(page)).toHaveCount(0)
+		await expect.poll(() => fileAlert(page)).toBe(await notice(page))
+		expect((await readShapes(page)).map((s) => s.id)).toEqual(['P'])
+		expect(await steps(page)).toBe(before)
+	})
+
+	test('The notice goes away after a paste', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await rightClick(page, EMPTY)
+		await item(page, 'paste').click()
+		await expect.poll(() => fileAlert(page)).toBe(await notice(page))
+		const before = await readShapes(page)
+		await page.mouse.move(400, 400)
+		await pasteText(page, 'Plan')
+		await expect.poll(async () => (await addedSince(page, before)).length).toBe(1)
+		const [pasted] = (await addedSince(page, before)) as [Shape]
+		expect(pasted).toMatchObject({ kind: 'text', text: 'Plan' })
+		await expect.poll(() => fileAlert(page)).toBeNull()
+	})
+})
