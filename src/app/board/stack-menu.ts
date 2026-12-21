@@ -1,6 +1,6 @@
 import type { LockState, StackCommand, StackCommands } from '../../core-pkg/board'
 import type { Key } from '../../i18n'
-import { type Alternative, renderKeys } from '../help/shortcuts'
+import { type Alternative, renderKeys, SHORTCUT_GROUPS } from '../help/shortcuts'
 import type { Platform } from './key-bindings'
 
 /** One item of the context menu of the board: data that the generic menu draws. */
@@ -87,12 +87,68 @@ export interface BoardMenuContext {
 	pasteKnownEmpty: boolean
 }
 
-/** The menu of the selection. */
-export function selectionMenu(_t: (key: Key) => string, _ctx: SelectionMenuContext): MenuEntry[] {
-	throw new Error('not implemented')
+/** The keys of a row of the Help table, so that the menus and the Help never disagree. */
+function rowKeys(id: string): readonly Alternative[] {
+	for (const group of SHORTCUT_GROUPS)
+		for (const row of group.shortcuts) if (row.id === id) return row.keys
+	throw new Error(`no row ${id} in the Help table`)
 }
 
-/** The board menu, opened on an empty place. */
-export function boardMenu(_t: (key: Key) => string, _ctx: BoardMenuContext): MenuEntry[] {
-	throw new Error('not implemented')
+/** An item whose keys are those of a row of the Help table. */
+function rowItem(
+	id: string,
+	label: string,
+	row: string,
+	platform: Platform,
+	disabled: boolean,
+): MenuEntry {
+	return { id, label, shortcut: renderKeys(rowKeys(row), platform), disabled }
+}
+
+/** Sections joined by separators; an empty section is dropped with its separator. */
+function sections(...parts: MenuEntry[][]): MenuEntry[] {
+	const kept = parts.filter((part) => part.length > 0)
+	return kept.flatMap((part, index) =>
+		index === 0 ? part : [{ separator: true } as MenuEntry, ...part],
+	)
+}
+
+/**
+ * The menu of the selection: the clipboard commands, the four stacking commands and the lock, then
+ * Delete. Cut and Delete are disabled when every selected element is locked, Paste when the
+ * clipboard is known to hold nothing the board can paste. A read-only board keeps Copy only.
+ */
+export function selectionMenu(t: (key: Key) => string, ctx: SelectionMenuContext): MenuEntry[] {
+	const { platform, readOnly } = ctx
+	const locked = ctx.lockState === 'locked'
+	const copy = rowItem('copy', t('help.shortcut.copy'), 'copy', platform, false)
+	if (readOnly) return sections([copy])
+	return sections(
+		[
+			rowItem('cut', t('help.shortcut.cut'), 'cut', platform, locked),
+			copy,
+			rowItem('paste', t('help.shortcut.paste'), 'paste', platform, ctx.pasteKnownEmpty),
+			rowItem('duplicate', t('help.shortcut.duplicate'), 'duplicate', platform, false),
+		],
+		[...stackMenuItems(t, ctx.commands), lockMenuItem(t, ctx.lockState, platform)],
+		[rowItem('delete', t('help.shortcut.delete'), 'delete', platform, locked)],
+	)
+}
+
+/**
+ * The board menu, opened on an empty place: Paste, Select all, Fit to content and Zoom to 100 %.
+ * A read-only board drops Paste.
+ */
+export function boardMenu(t: (key: Key) => string, ctx: BoardMenuContext): MenuEntry[] {
+	const { platform, readOnly } = ctx
+	const view = [
+		rowItem('selectAll', t('help.shortcut.selectAll'), 'select-all', platform, false),
+		rowItem('fitContent', t('zoom.fit'), 'fit-content', platform, false),
+		rowItem('zoomReset', t('help.shortcut.zoomReset'), 'zoom-reset', platform, false),
+	]
+	if (readOnly) return sections(view)
+	return sections([
+		rowItem('paste', t('help.shortcut.paste'), 'paste', platform, ctx.pasteKnownEmpty),
+		...view,
+	])
 }
