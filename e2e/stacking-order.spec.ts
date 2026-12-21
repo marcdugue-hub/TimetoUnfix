@@ -720,6 +720,9 @@ test.describe('An item of the context menu is disabled when it would do nothing'
 		await rightClick(page, { x: 200, y: 120 })
 		await expect(menu(page)).toBeVisible()
 		expect(await disabled(page)).toEqual(['true', 'true', 'true', 'true'])
+		// Only the four stacking items: the others follow their own rules (`board-context-menu`).
+		for (const id of ['cut', 'copy', 'duplicate', 'lock', 'delete'])
+			await expect(item(page, id)).toHaveAttribute('aria-disabled', 'false')
 	})
 
 	test('The items that would do nothing are disabled on the topmost free element', async ({
