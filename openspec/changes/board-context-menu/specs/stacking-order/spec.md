@@ -28,7 +28,7 @@ A right click on an empty place of the board SHALL open the board menu instead (
 
 #### Scenario: A right click on an empty place opens no menu
 - **WHEN** a Post-it is selected, the Hand tool is on and the user right clicks an empty place of the board
-- **THEN** no menu is open and the Post-it is still selected (without the Hand tool, the board menu opens, see "A right click on an empty place opens the board menu")
+- **THEN** no menu is open and the Post-it is still selected: the Hand tool takes the right click (with the Hand tool off, the same right click opens the board menu, see "A right click on an empty place opens the board menu")
 
 #### Scenario: Shift and F10 open the menu over the selection
 - **WHEN** a Post-it is selected and the user presses Shift+F10
@@ -48,7 +48,7 @@ A right click on an empty place of the board SHALL open the board menu instead (
 
 #### Scenario: The context menu works with the keyboard
 - **WHEN** a Post-it lies under an image that overlaps it, the user selects the Post-it, presses Shift+F10, presses Down five times and presses Enter
-- **THEN** the Post-it is after the image in the paint order, since Bring forward was chosen, and the menu is closed
+- **THEN** the item Bring forward had the keyboard focus when Enter was pressed, the Post-it is after the image in the paint order and the menu is closed
 
 #### Scenario: The arrows skip the separators
 - **WHEN** a Post-it is selected, the user presses Shift+F10 and presses Up once
@@ -72,7 +72,7 @@ A right click on an empty place of the board SHALL open the board menu instead (
 
 #### Scenario: The lock item reads Unlock on a locked selection
 - **WHEN** a locked Post-it is selected and the user right clicks it
-- **THEN** the item after Send to back reads Unlock, and choosing it unlocks the Post-it and closes the menu
+- **THEN** the ninth item of the menu, the one after Send to back, reads Unlock, and choosing it unlocks the Post-it and closes the menu
 
 #### Scenario: Delete from the menu deletes the selection
 - **WHEN** two Post-its are selected, the user right clicks one of them and chooses Delete

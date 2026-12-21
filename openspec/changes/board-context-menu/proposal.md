@@ -23,8 +23,8 @@ Issue #367 (part of #362, after #365 `zoom-shortcuts-fit`, whose fit command the
 - `clipboard`: cut, copy, paste and duplicate from the context menu, the paste point of a menu, the read through the host and the notice of a refused read.
 - `shape-lock`: Cut and Delete of the menu are disabled on a fully locked selection.
 - `undo-redo`: a command chosen in a menu is the undo step its shortcut is.
-- `i18n`: the new items and the notice are named in both languages.
-- `desktop-shell`: the menus read and write the clipboard of the system through the shell; Paste is disabled on an empty clipboard.
+- `i18n`: the new items and the notice are named in both languages; "The lock is named in French" names the lock item as the ninth item, after Mettre à l'arrière-plan.
+- `desktop-shell`: the menus read and write the clipboard of the system through the shell; Paste is disabled on an empty clipboard; the desktop context-menu requirement lists the ten items and the board menu. Touchy: the desktop suite runs (`npm run build && npm run test:desktop`).
 - `review-screenshots`: the four screens of the menus (selection and board, English and French).
 
 ## Impact

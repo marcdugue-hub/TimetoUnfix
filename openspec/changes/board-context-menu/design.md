@@ -48,7 +48,7 @@ Issue #367 (part of #362, after #365 `zoom-shortcuts-fit`). What exists today, r
 - `duplicate` and `selectAll`: new `gateway.duplicate()` and `gateway.selectAll()`, which send the recorded `keyDown` input the shortcut sends (the accelerator with `d`, with `a`), so that a replay and the undo step are those of the shortcut;
 - `fitContent`, `zoomReset`: `gateway.fitContent()`, `gateway.zoomTo(1)` (camera only, no step, as their keys);
 - `copy`: `host.writeClipboardText(gateway.copyText())`;
-- `cut`: the same write, then `gateway.deleteSelection()` once the write succeeded;
+- `cut`: what the `cut` listener of the gateway does today, in the same order: `copyText()`, nothing when it is `undefined`, else the write, then `gateway.deleteSelection()` once the write succeeded (one undo step, the step of the Delete key, as for the shortcut);
 - `paste`: `gateway.pasteFromHost(read, at)` with the result of `host.readClipboard()`, see D5.
 
 ### D5. Paste from a menu: read through the host, plan, paste at the point of the menu
@@ -69,7 +69,7 @@ Paste disabled (desktop only): when the menu opens and `host.peeksClipboard`, th
 
 ### D6. Write refusals are silent
 
-Browsers allow `writeText` in a click handler (user activation), so a refusal is not expected. If it happens, Copy changes nothing and Cut deletes nothing (it deletes only after a successful write, so no shape is lost); no notice, since the brief asks one only for Paste.
+Browsers allow `writeText` in a click handler (user activation), so a refusal is not expected. If it happens, Copy changes nothing and Cut deletes nothing (it deletes only after a successful write, so no shape is lost); no notice, since the brief asks one only for Paste. This does not make Cut differ from Cmd/Ctrl+X: the shortcut writes with `setData` inside the `cut` event, which cannot be refused, and deletes right after; on every outcome the shortcut can meet, the menu does the same (write, then the same deletion, one step). A refused write is a case only the menu can meet, and deleting nothing there is the only choice that loses no shape.
 
 ### D7. Read-only and the other rules
 
@@ -90,7 +90,11 @@ Pure rules with Vitest (`stack-menu.test.ts`, `paste-plan.test.ts` for the conve
 - [Changing the delta type] → `context_menu` is read in one place of the gateway; the TypeScript types come from Rust (Tsify), so the compiler finds every use.
 - [Paste enabled for a frame in the desktop app] → see D5; accepted.
 
-## Choices the brief left open (hypotheses)
+## Desktop suite
+
+The change is touchy (SKILL.md of `opencode-batch`, "Desktop tests only when touchy"): it adds `HostAdapter` members, two IPC channels, preload functions and a handler in `electron/`, and modifies two requirements of `desktop-shell`. `npm run build && npm run test:desktop` runs in section 8 and, on the whole suite, as the last check (task 10.4); the gate is `gate.sh --desktop`.
+
+## Owner flags (choices the brief left open, taken as hypotheses; flag them in the pull request)
 
 1. The menus stay in `stacking-order` (the menu requirement keeps its name so that existing test names stay stable); no new `context-menu` capability.
 2. Delete shows `Delete, Backspace`, the exact text of the Help table.
@@ -102,4 +106,7 @@ Pure rules with Vitest (`stack-menu.test.ts`, `paste-plan.test.ts` for the conve
 8. The notice uses the alert of the page with the lifetime of the cut-text alert (D8).
 9. Item labels reuse the existing words of the Help table and the zoom menu; the only new key is the notice.
 10. The review screens are captured online, like the zoom menu screens, so that each also has a themed picture.
-11. OpenSpec cannot drop a scenario from a modified requirement, so `A right click on an empty place opens no menu` keeps its name and now states the case that still opens no menu on an empty place: the Hand tool on (behavior of today). The lifted rule lives in the new requirement "A right click on an empty place opens the board menu".
+11. The scenario name is kept for test-name stability; OpenSpec cannot drop a scenario from a modified requirement, so `A right click on an empty place opens no menu` keeps its name and now states the case that still opens no menu on an empty place: the Hand tool on (behavior of today). The lifted rule lives in the new requirement "A right click on an empty place opens the board menu".
+12. Cut via the menu deletes only after the write succeeded; a refused write (a case the shortcut cannot meet) deletes nothing and shows nothing (D6).
+13. Scenarios that located the lock item as "the fifth item" (`stacking-order` "The lock item reads Unlock on a locked selection", `i18n` "The lock is named in French") now name it the ninth item, after Send to back, and the desktop scenario "A right click opens the page's context menu in the desktop app" counts the ten items, so that each rewritten test fails before the change.
+14. The scenario name "Every item is disabled for a selection with no free element" is kept for test-name stability although Cut, Copy, Duplicate, Lock and Delete are now enabled there; its text says that only the four stacking items are disabled. A rename is left to the owner.

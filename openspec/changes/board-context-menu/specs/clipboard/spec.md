@@ -2,7 +2,7 @@
 
 ### Requirement: The context menu runs the clipboard commands
 
-Cut, Copy, Paste and Duplicate of the context menu (see `stacking-order`) SHALL do exactly what their shortcuts do: the same text on the system clipboard, the same shapes deleted, pasted or duplicated, the same selection after, and the same undo step. Copy, Cut and Paste SHALL go through the clipboard of the system. Paste SHALL be disabled only where the page reads the clipboard without asking (the desktop app) and it holds nothing the board can paste; elsewhere it stays enabled.
+Cut, Copy, Paste and Duplicate of the context menu (see `stacking-order`) SHALL do exactly what their shortcuts do: the same text on the system clipboard, the same shapes deleted, pasted or duplicated, the same selection after, and the same undo step. Copy, Cut and Paste SHALL go through the clipboard of the system. Cut SHALL act as the cut shortcut: it writes the copy of the selection on the clipboard, then deletes what the Delete key deletes, as one undo step; with nothing to copy it does nothing. The shortcut's write cannot be refused; when the browser refuses the menu's write, Cut SHALL delete nothing and show nothing, so that no shape is lost. Paste SHALL be disabled only where the page reads the clipboard without asking (the desktop app) and it holds nothing the board can paste; elsewhere it stays enabled.
 
 #### Scenario: Copy from the menu puts the shapes on the clipboard
 - **WHEN** the user selects a Crew bar, right clicks it and chooses Copy
