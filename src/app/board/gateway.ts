@@ -115,6 +115,7 @@ import { atZoomMax, atZoomMin, fitCamera, stepZoom, unionBox, type ZoomRect } fr
 import { sessionSeed } from './authorSeed'
 import { badgeNumber } from './badge'
 import { boardOwnsClipboardEvent } from './clipboard-events'
+import { edgeScrollStep } from './edgeScroll'
 import {
 	HAND_OFF,
 	type Hand,
@@ -621,6 +622,16 @@ export class BoardGateway {
 	/** The listeners of every delta an input gave (the online client, collab-spike design D6). */
 	private readonly deltaListeners = new Set<(delta: Delta) => void>()
 	private pressed = false
+	/**
+	 * The edge scroll of a mouse or pen drag (change `drag-edge-scroll`, design D2): the pointer
+	 * type of the press, the last board point and modifiers of the pointer while the button is
+	 * down, the pending frame, and whether a presentation runs.
+	 */
+	private pressType = 'mouse'
+	private edgeAt: { x: number; y: number } | null = null
+	private edgeMods: Mods = { shift: false, alt: false, ctrl: false, meta: false, accel: false }
+	private edgeFrame = 0
+	private presenting = false
 	/** The navigation mode of the wheel, a preference of the page (change `mouse-wheel-zoom`). */
 	private navigation: NavigationMode = 'trackpad'
 	/** The temporary Hand and the middle pan (change `mouse-wheel-zoom`, design D4). */
@@ -1695,6 +1706,7 @@ export class BoardGateway {
 	 * (change `presentation-mode`, design D1): no input, nothing recorded.
 	 */
 	setViewOverride(view: Camera | null): void {
+		this.presenting = view !== null
 		this.scene.setViewOverride(view)
 	}
 
@@ -3844,6 +3856,49 @@ export class BoardGateway {
 		}
 	}
 
+	/**
+	 * The step of the next edge scroll frame (design D2, D3, D4), or null when the board must not
+	 * scroll: no mouse or pen button down, a gesture that does not scroll, a presentation, or the
+	 * pointer away from the band.
+	 */
+	private edgeStep(): { dx: number; dy: number } | null {
+		if (!this.pressed || this.pressType === 'touch' || this.presenting) return null
+		if (!this.lastDelta?.edgeScroll || !this.edgeAt) return null
+		const r = this.root.getBoundingClientRect()
+		const step = edgeScrollStep(this.edgeAt, { width: r.width, height: r.height })
+		return step.dx === 0 && step.dy === 0 ? null : step
+	}
+
+	/** Starts the frames of the edge scroll after a pointer event, when the board must scroll. */
+	private edgeScroll(e: PointerEvent): void {
+		this.edgeAt = this.local(e)
+		this.edgeMods = modsOf(e)
+		if (this.edgeFrame === 0 && this.edgeStep())
+			this.edgeFrame = requestAnimationFrame(this.edgeTick)
+	}
+
+	/**
+	 * One frame of the edge scroll: one recorded `setCamera` that moves the camera by the step at
+	 * the same zoom, then one recorded `pointerMove` at the same screen point, so that the gesture
+	 * follows the document under the pointer. It stops at the first frame where the board must not
+	 * scroll.
+	 */
+	private readonly edgeTick = (): void => {
+		this.edgeFrame = 0
+		const step = this.edgeStep()
+		if (!step || !this.edgeAt) return
+		const c = this.board.camera()
+		this.placeCamera({ x: c.x + step.dx / c.zoom, y: c.y + step.dy / c.zoom, zoom: c.zoom })
+		this.send({ type: 'pointerMove', ...this.edgeAt, mods: this.edgeMods, t: performance.now() })
+		this.edgeFrame = requestAnimationFrame(this.edgeTick)
+	}
+
+	/** Cancels the pending frame of the edge scroll at once (a release, a canceled pointer). */
+	private stopEdgeScroll(): void {
+		if (this.edgeFrame !== 0) cancelAnimationFrame(this.edgeFrame)
+		this.edgeFrame = 0
+	}
+
 	/** Puts the top left corner of the board at a document point, as one recorded `setCamera` input. */
 	private placeCamera({ x, y, zoom }: { x: number; y: number; zoom: number }): void {
 		const r = this.root.getBoundingClientRect()
@@ -3999,6 +4054,7 @@ export class BoardGateway {
 			)
 				active.blur()
 			this.pressed = true
+			this.pressType = e.pointerType
 			root.setPointerCapture(e.pointerId)
 			this.send({
 				type: 'pointerDown',
@@ -4007,6 +4063,7 @@ export class BoardGateway {
 				mods: modsOf(e),
 				t: e.timeStamp,
 			})
+			this.edgeScroll(e)
 		}
 		const move = (e: PointerEvent) => {
 			if (e.pointerType === 'touch') return this.touchInput(e, 'move', mouseMove)
@@ -4018,6 +4075,7 @@ export class BoardGateway {
 			const start = this.perfOn ? performance.now() : 0
 			this.send({ type: 'pointerMove', ...this.local(e), mods: modsOf(e), t: e.timeStamp })
 			if (this.perfOn) this.perfMoves.push(performance.now() - start)
+			this.edgeScroll(e)
 		}
 		const up = (e: PointerEvent) => {
 			if (e.pointerType === 'touch') return this.touchInput(e, 'up', mouseUp)
@@ -4026,6 +4084,7 @@ export class BoardGateway {
 		const mouseUp = (e: PointerEvent) => {
 			if (e.button !== 0 || !this.pressed) return
 			this.pressed = false
+			this.stopEdgeScroll()
 			if (root.hasPointerCapture(e.pointerId)) root.releasePointerCapture(e.pointerId)
 			this.send({
 				type: 'pointerUp',
@@ -4044,6 +4103,7 @@ export class BoardGateway {
 		const mouseCancel = (e: PointerEvent) => {
 			if (!this.pressed) return
 			this.pressed = false
+			this.stopEdgeScroll()
 			if (root.hasPointerCapture(e.pointerId)) root.releasePointerCapture(e.pointerId)
 			this.send({
 				type: 'pointerUp',
@@ -4317,8 +4377,10 @@ export class BoardGateway {
 		const middleDefault = (e: MouseEvent) => {
 			if (e.button === 1) e.preventDefault()
 		}
-		// A lost focus or a canceled pointer never leaves the Hand on: the pan ends where it is.
+		// A lost focus or a canceled pointer never leaves the Hand on: the pan ends where it is. A
+		// lost focus or a hidden page also stops the edge scroll.
 		const handOff = () => {
+			this.stopEdgeScroll()
 			if (this.hand !== HAND_OFF) this.setHand(handBlur(this.hand))
 		}
 		const hidden = () => {
@@ -4392,6 +4454,7 @@ export class BoardGateway {
 		window.addEventListener('keyup', keyup)
 		window.addEventListener('focusin', focusin, true)
 		return () => {
+			this.stopEdgeScroll()
 			root.removeEventListener('pointerdown', handDown, true)
 			window.removeEventListener('pointerup', middleUp, true)
 			window.removeEventListener('paste', middlePaste, true)

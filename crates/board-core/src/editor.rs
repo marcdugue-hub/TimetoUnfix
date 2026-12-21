@@ -1208,6 +1208,13 @@ impl Editor {
                     | Gesture::Rotating(_)
             ) || self.sliding_label(),
             connecting: matches!(self.gesture, Gesture::Connecting(_)),
+            // The gestures the owner listed, past their threshold (change `drag-edge-scroll`,
+            // design D1).
+            edge_scroll: matches!(
+                self.gesture,
+                Gesture::Translating(_) | Gesture::Duplicating(_) | Gesture::Brushing(_)
+            ) || self.resizing_shape().is_some()
+                || self.connecting_started(),
             brush: self.brush_view(),
             measure,
             composition,

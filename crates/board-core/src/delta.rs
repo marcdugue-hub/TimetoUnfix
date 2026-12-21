@@ -275,6 +275,9 @@ pub struct Delta {
     /// (connector-style, design D7), so that the page hides the connector style bar until the
     /// gesture ends.
     pub connecting: bool,
+    /// The running gesture may scroll the board near the edge of the board area (change
+    /// `drag-edge-scroll`, design D1). Session view data, like `dragging`.
+    pub edge_scroll: bool,
     /// The rectangle or lasso being drawn, while a selection by region runs.
     pub brush: Option<Brush>,
     /// The shapes whose drawn text the page must measure and report (`Input::TextExtent`): a kind
