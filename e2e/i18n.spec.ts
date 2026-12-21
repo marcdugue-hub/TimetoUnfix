@@ -3290,3 +3290,18 @@ test.describe('The items of the context menus are named in both languages', () =
 		])
 	})
 })
+
+test.describe('The notice of a refused clipboard is translated', () => {
+	test('The notice of a refused clipboard is in French', async ({ page }) => {
+		// No grant of the clipboard: headless Chromium refuses the page the read.
+		await openEditorInFrench(page)
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		const s = await toScreen(page, { x: 800, y: 450 })
+		await page.mouse.click(s.x, s.y, { button: 'right' })
+		await page.getByTestId('context-menu-paste').click()
+		const keys = (await isMac(page)) ? 'Cmd+V' : 'Ctrl+V'
+		await expect(page.getByTestId('file-alert')).toHaveText(
+			`Le navigateur ne laisse pas la page lire le presse-papiers : collez avec ${keys}.`,
+		)
+	})
+})
