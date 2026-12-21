@@ -64,7 +64,9 @@ test.describe('Bases do not overlap by default', () => {
 		const gaps: number[] = []
 		for (const zoom of [0.5, 4]) {
 			await seed(page, world)
-			await setCamera(page, { x: 80, y: 60, zoom })
+			// At 50 % the press stays out of the band of the left edge, where the board would
+			// scroll by itself (spec `board-interaction`).
+			await setCamera(page, { x: 0, y: 60, zoom })
 			await drag(page, { x: 100, y: 200 }, { x: 200, y: 200 })
 			gaps.push(await gap(page, 'A', 'B'))
 		}
