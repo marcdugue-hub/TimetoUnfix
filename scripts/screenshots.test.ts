@@ -20,6 +20,16 @@ function pngHeader(width: number, height: number): Buffer {
 }
 
 /** The review screenshots (change `provider-assets-and-screenshots`, spec `review-screenshots`). */
+describe('The zoom menu screens are declared', () => {
+	it('The zoom menu screens are declared', () => {
+		const names = ['zoom-menu-fit', 'zoom-menu-fit-fr']
+		for (const name of names) expect(SCREENS.find((s) => s.name === name)?.online, name).toBe(true)
+		expect(expectedShots(selectScreens(SCREENS, names)).sort()).toEqual(
+			names.flatMap((n) => [`${n}.png`, `${n}--themed.png`]).sort(),
+		)
+	})
+})
+
 describe('The Hand tool screens are declared', () => {
 	it('The Hand tool screens are declared', () => {
 		const names = ['hand-tool-off', 'hand-tool-on', 'hand-tool-drag']
@@ -104,7 +114,8 @@ describe('The navigation screens are declared', () => {
 			names.flatMap((n) => [`${n}.png`, `${n}--themed.png`]).sort(),
 		)
 		// The whole declared list, exactly and in declared order: the six themed screens, these four,
-		// then the three of the Hand tool (change `hand-tool`).
+		// the three of the Hand tool (change `hand-tool`), then the two of the zoom menu (change
+		// `zoom-shortcuts-fit`).
 		const declared = [
 			'sign-in',
 			'owner-screen',
@@ -116,6 +127,8 @@ describe('The navigation screens are declared', () => {
 			'hand-tool-off',
 			'hand-tool-on',
 			'hand-tool-drag',
+			'zoom-menu-fit',
+			'zoom-menu-fit-fr',
 		]
 		expect(SCREENS.map((s) => s.name)).toEqual(declared)
 		expect(expectedShots(selectScreens(SCREENS, []))).toEqual(
