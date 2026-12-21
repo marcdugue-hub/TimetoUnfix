@@ -19,6 +19,7 @@ import type {
 	Input,
 	KindInfo,
 	LockState,
+	MenuTarget,
 	Mods,
 	OpenCode,
 	OpenResult,
@@ -161,8 +162,11 @@ const STACK_KEYS: Partial<Record<KeyCommand, StackCommand>> = {
 
 /** What the page gives the gateway for its context menu (change `stacking-order`, design D8). */
 export interface ContextMenuHost {
-	/** Opens the menu with its top left corner at a client point. */
-	open(at: { x: number; y: number }): void
+	/**
+	 * Opens the menu with its top left corner at a client point: the menu of the selection or the
+	 * board menu (change `board-context-menu`, design D1).
+	 */
+	open(at: { x: number; y: number }, target: MenuTarget): void
 	/** The menu is open: the browser's own context menu event opens no second one. */
 	isOpen(): boolean
 }
@@ -1668,7 +1672,8 @@ export class BoardGateway {
 		const top = Math.min(...boxes.map((b) => b.y))
 		const right = Math.max(...boxes.map((b) => b.x + b.w))
 		const bottom = Math.max(...boxes.map((b) => b.y + b.h))
-		this.contextMenu?.open(this.toClient({ x: (left + right) / 2, y: (top + bottom) / 2 }))
+		const at = { x: (left + right) / 2, y: (top + bottom) / 2 }
+		this.contextMenu?.open(this.toClient(at), 'selection')
 	}
 
 	/** A guest or a reader of an online board never gets the board as a file (change
@@ -2474,6 +2479,20 @@ export class BoardGateway {
 	}
 
 	/** What the Delete key does. */
+	/**
+	 * Select all as the shortcut runs it (change `board-context-menu`, design D4): the recorded key
+	 * input of the accelerator with A, so that a replay and the history are those of the key.
+	 */
+	selectAll(): void {
+		this.sendAccelerator('a')
+	}
+
+	/** The key input the accelerator with a letter sends, pressed on the board. */
+	private sendAccelerator(key: string): void {
+		const mods = { shift: false, alt: false, ctrl: !IS_MAC, meta: IS_MAC, accel: true }
+		this.send({ type: 'keyDown', key, mods, t: performance.now() })
+	}
+
 	deleteSelection(): void {
 		this.send({ type: 'deleteSelection', t: performance.now() })
 	}
@@ -4122,8 +4141,10 @@ export class BoardGateway {
 			if (this.hand.mode !== 'off') return
 			if (IS_MAC && e.ctrlKey) return
 			if (this.contextMenu?.isOpen() || modalDialogOpen() || this.pressed) return
-			const delta = this.send({ type: 'contextPress', ...this.local(e), t: e.timeStamp })
-			if (delta.contextMenu) this.contextMenu?.open({ x: e.clientX, y: e.clientY })
+			const at = this.local(e)
+			const delta = this.send({ type: 'contextPress', ...at, t: e.timeStamp })
+			if (delta.contextMenu)
+				this.contextMenu?.open({ x: e.clientX, y: e.clientY }, delta.contextMenu)
 		}
 		const wheel = (e: WheelEvent) => this.forwardWheel(e)
 		// A press outside the text ends the edit session first, then acts as it would have.

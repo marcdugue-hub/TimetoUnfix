@@ -43,6 +43,16 @@ pub struct Outline {
     pub angle: f64,
 }
 
+/// The menu a right click asks the page to open (change `board-context-menu`, design D1): the
+/// menu of the selection on a shape, the board menu on an empty place.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub enum MenuTarget {
+    Selection,
+    Board,
+}
+
 /// The command the marker button of the Base toolbar offers for the only selected shape (spec
 /// `base-marker`, design D6): the core counts the descendants, the page only renders the slot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -309,9 +319,12 @@ pub struct Delta {
     pub pages: Vec<PageInfo>,
     /// The id of the current page, the one `changed` and `order` describe.
     pub page: String,
-    /// A right click hit a shape: the page opens the context menu (`stacking-order`, design D5).
-    /// Transient session view, true only in the delta of that input.
-    pub context_menu: bool,
+    /// A right click asks for a menu (`stacking-order`, design D5; `board-context-menu`, design
+    /// D1): the menu of the selection on a shape, the board menu on an empty place. Transient
+    /// session view, only in the delta of that input.
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub context_menu: Option<MenuTarget>,
     /// The connection handles to draw (connectors-draw, design D6): the four of the only selected
     /// connectable shape when idle, those of the lit elements while a connector end is dragged.
     pub connection_handles: Vec<ConnectionHandle>,

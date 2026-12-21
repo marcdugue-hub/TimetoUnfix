@@ -13,6 +13,7 @@ import type {
 	DocumentProperties,
 	FrameRatio,
 	LockState,
+	MenuTarget,
 	PageInfo,
 	ShapeDef,
 	SlideInfo,
@@ -55,7 +56,7 @@ import { type ImageRefusal, refusalKey, refusalLine } from './board/image'
 import { platformNow } from './board/key-bindings'
 import { modalDialogOpen } from './board/modal-dialog'
 import { type NavigationMode, readNavigation, writeNavigation } from './board/navigation'
-import { pasteKeys, STACK_ITEMS, selectionMenu } from './board/stack-menu'
+import { boardMenu, pasteKeys, STACK_ITEMS, selectionMenu } from './board/stack-menu'
 import { CompositionPalette } from './CompositionPalette'
 import { ConnectorStyleToolbar } from './ConnectorStyleToolbar'
 import { CardsDialog } from './cards/CardsDialog'
@@ -411,13 +412,15 @@ export function BoardPage({
 	const [contextMenu, setContextMenu] = useState<{
 		at: { x: number; y: number }
 		commands: StackCommands
+		/** The menu of the selection or the board menu (change `board-context-menu`, design D1). */
+		target: MenuTarget
 	} | null>(null)
 	const contextMenuOpen = useRef(false)
-	const openContextMenu = useCallback((at: { x: number; y: number }) => {
+	const openContextMenu = useCallback((at: { x: number; y: number }, target: MenuTarget) => {
 		const commands = gateway.current?.stackCommands()
 		if (!commands || modalDialogOpen()) return
 		contextMenuOpen.current = true
-		setContextMenu({ at, commands })
+		setContextMenu({ at, commands, target })
 	}, [])
 	const closeContextMenu = useCallback(() => {
 		contextMenuOpen.current = false
@@ -431,6 +434,10 @@ export function BoardPage({
 			// The lock command (change `shape-lock`, design D4) and Delete (`board-context-menu`, D4).
 			if (command === 'lock') g.setLocked()
 			else if (command === 'delete') g.deleteSelection()
+			// The view commands of the board menu, as their keys run them.
+			else if (command === 'selectAll') g.selectAll()
+			else if (command === 'fitContent') g.fitContent()
+			else if (command === 'zoomReset') g.zoomTo(1)
 			else if (STACK_ITEMS.some((item) => item.id === command)) g.arrange(command as StackCommand)
 		},
 		[closeContextMenu],
@@ -1572,13 +1579,17 @@ export function BoardPage({
 			)}
 			{contextMenu && (
 				<ContextMenu
-					entries={selectionMenu(t, {
-						commands: contextMenu.commands,
-						lockState,
-						platform: platformNow(),
-						readOnly: false,
-						pasteKnownEmpty: false,
-					})}
+					entries={
+						contextMenu.target === 'board'
+							? boardMenu(t, { platform: platformNow(), readOnly: false, pasteKnownEmpty: false })
+							: selectionMenu(t, {
+									commands: contextMenu.commands,
+									lockState,
+									platform: platformNow(),
+									readOnly: false,
+									pasteKnownEmpty: false,
+								})
+					}
 					at={contextMenu.at}
 					onChoose={chooseStackCommand}
 					onClose={closeContextMenu}

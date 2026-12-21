@@ -286,9 +286,9 @@ pub struct Editor {
     /// The camera and the selection each page had when it was left, by page (spec `pages`, design
     /// D4). Session state: never in the document, never saved, dropped at a seed and an open.
     views: BTreeMap<board_model::PageId, pages_edit::PageView>,
-    /// A right click hit a shape since the last delta (`stacking-order`, design D5): the page
-    /// opens the context menu. Session view, never a record.
-    context_menu: bool,
+    /// The menu a right click asked for since the last delta (`stacking-order`, design D5;
+    /// `board-context-menu`, design D1). Session view, never a record.
+    context_menu: Option<crate::delta::MenuTarget>,
     /// The free shapes as they were before the first preview of the corner radius slider, while a
     /// drag of it runs (shape-style, design D3). Session state: the commit records one entry from
     /// them, and any other input finalises them first.
