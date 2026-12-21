@@ -4377,8 +4377,10 @@ export class BoardGateway {
 		const middleDefault = (e: MouseEvent) => {
 			if (e.button === 1) e.preventDefault()
 		}
-		// A lost focus or a canceled pointer never leaves the Hand on: the pan ends where it is.
+		// A lost focus or a canceled pointer never leaves the Hand on: the pan ends where it is. A
+		// lost focus or a hidden page also stops the edge scroll.
 		const handOff = () => {
+			this.stopEdgeScroll()
 			if (this.hand !== HAND_OFF) this.setHand(handBlur(this.hand))
 		}
 		const hidden = () => {
@@ -4452,6 +4454,7 @@ export class BoardGateway {
 		window.addEventListener('keyup', keyup)
 		window.addEventListener('focusin', focusin, true)
 		return () => {
+			this.stopEdgeScroll()
 			root.removeEventListener('pointerdown', handDown, true)
 			window.removeEventListener('pointerup', middleUp, true)
 			window.removeEventListener('paste', middlePaste, true)
