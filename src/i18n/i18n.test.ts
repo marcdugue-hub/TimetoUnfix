@@ -1720,3 +1720,16 @@ describe('The fit and the zoom shortcuts are named in both languages', () => {
 		}
 	})
 })
+
+describe('The notice of a refused clipboard is translated', () => {
+	it('names the notice in both languages', () => {
+		const en = dictionaries.en as Record<string, string>
+		const fr = dictionaries.fr as Record<string, string>
+		expect(en['error.clipboardRefused']).toBe(
+			'The browser does not let the page read the clipboard: paste with {keys}.',
+		)
+		expect(fr['error.clipboardRefused']).toBe(
+			'Le navigateur ne laisse pas la page lire le presse-papiers : collez avec {keys}.',
+		)
+	})
+})
