@@ -166,6 +166,9 @@ test.describe('Bases do not overlap by default', () => {
 
 	test('Overlapping pair can be separated', async ({ page }) => {
 		await seed(page, { shapes: [base('A', 100, 100), base('B', 250, 100)] })
+		// The drop point stays out of the band of the left edge, where the board would scroll by
+		// itself (spec `board-interaction`).
+		await setCamera(page, { x: -100, y: 0, zoom: 1 })
 		await drag(page, A_OUTLINE, { x: 0, y: 200 })
 		expect((await readShape(page, 'A')).x).toBeCloseTo(0, 6)
 	})

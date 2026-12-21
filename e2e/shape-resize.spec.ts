@@ -308,7 +308,9 @@ test.describe('Dragging a handle resizes the shape', () => {
 	})
 
 	test('The resize is exact at another zoom', async ({ page }) => {
-		await setCamera(page, { x: 0, y: 0, zoom: 2 })
+		// The camera keeps the drag out of the band of the bottom edge, where the board would
+		// scroll by itself (spec `board-interaction`).
+		await setCamera(page, { x: 0, y: 50, zoom: 2 })
 		// 100 screen pixels at 200 % are 50 document units.
 		await drag(page, { x: 300, y: 300 }, { x: 350, y: 350 })
 		expect(await SIZE(page)).toEqual({ x: 100, y: 100, w: 250, h: 250 })
@@ -1214,6 +1216,9 @@ test.describe('The text box of a shape scales with the shape', () => {
 				},
 			],
 		})
+		// At 50 % the drag ends inside the board area, out of the band of its edge, where the
+		// board would scroll by itself (spec `board-interaction`).
+		await setCamera(page, { x: 0, y: 0, zoom: 0.5 })
 		await click(page, { x: 200, y: 300 })
 		expect(await selectedIds(page)).toEqual(['A'])
 		await drag(page, { x: 516, y: 500 }, { x: 932, y: 900 })
