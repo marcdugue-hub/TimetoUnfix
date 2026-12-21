@@ -12,7 +12,6 @@ import {
 	isMac,
 	make,
 	openEditor,
-	pasteShortcut,
 	pasteText,
 	png200x100,
 	postIt,
@@ -263,6 +262,24 @@ test.describe('A command chosen in a menu is the undo step of its shortcut', () 
 		expect((await readShapes(page)).map((s) => s.id)).toEqual(['K'])
 		await redo(page)
 		expect((await readShapes(page)).map((s) => s.kind)).toEqual(['crewBar', 'crewBar'])
+	})
+
+	test('Paste from the menu is undone in one step', async ({ page }) => {
+		await grantClipboard(page)
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await click(page, { x: 200, y: 200 })
+		await copyShortcut(page)
+		await expect.poll(() => copiedKinds(page)).toEqual(['postIt'])
+		const before = await steps(page)
+		await rightClick(page, EMPTY)
+		await item(page, 'paste').click()
+		await expect.poll(async () => (await readShapes(page)).length).toBe(2)
+		const pasted = (await readShapes(page)).find((s) => s.id !== 'P')
+		expect(await steps(page)).toBe(before + 1)
+		await undo(page)
+		expect((await readShapes(page)).map((s) => s.id)).toEqual(['P'])
+		await redo(page)
+		expect((await readShapes(page)).map((s) => s.id)).toEqual(['P', pasted?.id])
 	})
 
 	test('The view commands of the board menu add no step', async ({ page }) => {
