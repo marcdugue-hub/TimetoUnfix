@@ -63,4 +63,29 @@ test.describe('A read-only board shows only the menu items that change nothing',
 		expect(await entries(reader)).toEqual(['selectAll', 'fitContent', 'zoomReset'])
 		await leave([owner, reader])
 	})
+
+	test('A reader copies from the menu', async ({ browser }) => {
+		const { owner, reader, center } = await ownerAndReader(browser, 'reader copy')
+		await reader.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+		await reader.evaluate(() => navigator.clipboard.writeText('before'))
+		const ownerDocument = await readDocument(owner)
+		const received = (await patches(owner)).length
+		await rightClick(reader, center)
+		await reader.getByTestId('context-menu-copy').click()
+		await expect(menu(reader)).toHaveCount(0)
+		await expect
+			.poll(async () => {
+				const text = await reader.evaluate(() => navigator.clipboard.readText())
+				try {
+					return (JSON.parse(text) as { shapes?: { kind: string }[] }).shapes?.map((s) => s.kind)
+				} catch {
+					return null
+				}
+			})
+			.toEqual(['postIt'])
+		await owner.waitForTimeout(300)
+		expect((await patches(owner)).length).toBe(received)
+		expect(await readDocument(owner)).toEqual(ownerDocument)
+		await leave([owner, reader])
+	})
 })
