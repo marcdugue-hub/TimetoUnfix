@@ -513,7 +513,9 @@ test.describe('The lock is named in both languages', () => {
 		const at = await toScreen(page, { x: 200, y: 200 })
 		await page.mouse.click(at.x, at.y, { button: 'right' })
 		const menu = page.getByTestId('context-menu')
-		await expect(menu.getByRole('menuitem').nth(4)).toContainText('Déverrouiller')
+		// The ninth item, after Mettre à l'arrière-plan (change `board-context-menu`).
+		await expect(menu.getByRole('menuitem').nth(7)).toContainText("Mettre à l'arrière-plan")
+		await expect(menu.getByRole('menuitem').nth(8)).toContainText('Déverrouiller')
 		await expect(padlock(page, 'P')).toHaveAttribute('aria-label', 'Verrouillé')
 	})
 
