@@ -455,3 +455,80 @@ describe('The host adapter carries the live mode', () => {
 		}
 	})
 })
+
+describe('The context menu runs the clipboard commands', () => {
+	afterEach(() => {
+		vi.unstubAllGlobals()
+	})
+
+	/** A clipboard item of the asynchronous Clipboard API, holding blobs by type. */
+	function clipboardItem(blobs: Record<string, Blob>) {
+		return {
+			types: Object.keys(blobs),
+			getType: async (type: string) => {
+				const blob = blobs[type]
+				if (!blob) throw new Error('no such type')
+				return blob
+			},
+		}
+	}
+
+	it('writes a text on the clipboard and answers true', async () => {
+		const writeText = vi.fn(async () => undefined)
+		vi.stubGlobal('navigator', { clipboard: { writeText } })
+		expect(await webHost().writeClipboardText('copy')).toBe(true)
+		expect(writeText).toHaveBeenCalledExactlyOnceWith('copy')
+	})
+
+	it('answers false when the browser refuses the write', async () => {
+		const writeText = vi.fn(async () => {
+			throw new DOMException('refused', 'NotAllowedError')
+		})
+		vi.stubGlobal('navigator', { clipboard: { writeText } })
+		expect(await webHost().writeClipboardText('copy')).toBe(false)
+		vi.stubGlobal('navigator', {})
+		expect(await webHost().writeClipboardText('copy')).toBe(false)
+	})
+
+	it('reads the text, the HTML and the pictures of the clipboard', async () => {
+		const png = new Uint8Array([137, 80, 78, 71])
+		const read = vi.fn(async () => [
+			clipboardItem({
+				'text/plain': new Blob(['Plan'], { type: 'text/plain' }),
+				'text/html': new Blob(['<b>Plan</b>'], { type: 'text/html' }),
+			}),
+			clipboardItem({ 'image/png': new Blob([png], { type: 'image/png' }) }),
+		])
+		vi.stubGlobal('navigator', { clipboard: { read } })
+		const answer = await webHost().readClipboard()
+		expect(answer).not.toBe('refused')
+		if (answer === 'refused') return
+		expect(answer.text).toBe('Plan')
+		expect(answer.html).toBe('<b>Plan</b>')
+		expect(answer.pictures).toHaveLength(1)
+		expect(answer.pictures[0]?.type).toBe('image/png')
+		expect(Array.from(answer.pictures[0]?.bytes ?? [])).toEqual(Array.from(png))
+	})
+
+	it('answers an empty read for an empty clipboard', async () => {
+		vi.stubGlobal('navigator', { clipboard: { read: async () => [] } })
+		expect(await webHost().readClipboard()).toEqual({ text: '', html: '', pictures: [] })
+	})
+
+	it('answers refused when the browser refuses the read or has no API', async () => {
+		vi.stubGlobal('navigator', {
+			clipboard: {
+				read: async () => {
+					throw new DOMException('refused', 'NotAllowedError')
+				},
+			},
+		})
+		expect(await webHost().readClipboard()).toBe('refused')
+		vi.stubGlobal('navigator', {})
+		expect(await webHost().readClipboard()).toBe('refused')
+	})
+
+	it('a browser does not peek at the clipboard', () => {
+		expect(webHost().peeksClipboard).toBe(false)
+	})
+})

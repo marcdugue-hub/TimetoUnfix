@@ -159,6 +159,20 @@ export type RenderResult =
  * every shell. The web implementation (the test and dev bench) uses a file input and a download;
  * the desktop shell uses native dialogs behind the same interface.
  */
+/** A picture of the system clipboard (change `board-context-menu`, design D5): its type and bytes. */
+export interface ClipboardPicture {
+	name: string
+	type: string
+	bytes: Uint8Array
+}
+
+/** What the system clipboard holds, as a menu reads it: its plain text, its HTML, its pictures. */
+export interface ClipboardRead {
+	text: string
+	html: string
+	pictures: ClipboardPicture[]
+}
+
 export interface HostAdapter {
 	/** Asks the user for a file; `null` when they cancel. */ openFile(): Promise<HostFile | null>
 	/**
@@ -294,4 +308,13 @@ export interface HostAdapter {
 	 * the desktop shell never joins a board.
 	 */
 	boardTransport?: BoardTransport
+	/**
+	 * Reads the system clipboard for a Paste chosen in a menu (change `board-context-menu`, design
+	 * D5); `'refused'` when the browser does not let the page read it.
+	 */
+	readClipboard(): Promise<ClipboardRead | 'refused'>
+	/** Writes a plain text on the system clipboard; `false` when it was refused. */
+	writeClipboardText(text: string): Promise<boolean>
+	/** Reading the clipboard asks the user nothing (the desktop app). */
+	readonly peeksClipboard: boolean
 }

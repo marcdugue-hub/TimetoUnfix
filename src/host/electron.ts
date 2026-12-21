@@ -171,6 +171,15 @@ export function electronHost(api: TtufxApi | undefined = window.ttufx): HostAdap
 						checkedInstall(await api.installSkill?.(destination)),
 				}
 			: {}),
+		readClipboard: () => {
+			throw new Error('not implemented')
+		},
+		writeClipboardText: () => {
+			throw new Error('not implemented')
+		},
+		get peeksClipboard(): boolean {
+			throw new Error('not implemented')
+		},
 		renderJob: async () => (await api.renderJob?.()) ?? null,
 		finishRender: async (result) => {
 			await api.finishRender?.(result)

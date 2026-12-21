@@ -56,6 +56,15 @@ export function webHost(): HostAdapter {
 		// A browser tab is never a render window (change `agent-render`).
 		renderJob: async () => null,
 		finishRender: async () => {},
+		readClipboard: () => {
+			throw new Error('not implemented')
+		},
+		writeClipboardText: () => {
+			throw new Error('not implemented')
+		},
+		get peeksClipboard(): boolean {
+			throw new Error('not implemented')
+		},
 	}
 }
 
