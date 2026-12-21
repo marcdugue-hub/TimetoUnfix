@@ -405,3 +405,33 @@ describe('Electron host', () => {
 		})
 	})
 })
+
+describe('The menus use the clipboard of the system in the desktop app', () => {
+	const read = { text: 'Plan', html: '<b>Plan</b>', pictures: [] }
+
+	function clipboardApi() {
+		const readClipboard = vi.fn(async () => read)
+		const writeClipboardText = vi.fn(async () => true)
+		return {
+			api: fakeApi({ readClipboard, writeClipboardText } as unknown as Partial<TtufxApi>),
+			readClipboard,
+			writeClipboardText,
+		}
+	}
+
+	it('the wrapper reads the clipboard of the system through the shell', async () => {
+		const { api, readClipboard } = clipboardApi()
+		expect(await electronHost(api).readClipboard()).toEqual(read)
+		expect(readClipboard).toHaveBeenCalledOnce()
+	})
+
+	it('the wrapper writes a text through the shell', async () => {
+		const { api, writeClipboardText } = clipboardApi()
+		expect(await electronHost(api).writeClipboardText('copy')).toBe(true)
+		expect(writeClipboardText).toHaveBeenCalledExactlyOnceWith('copy')
+	})
+
+	it('the desktop app peeks at the clipboard', () => {
+		expect(electronHost(clipboardApi().api).peeksClipboard).toBe(true)
+	})
+})
