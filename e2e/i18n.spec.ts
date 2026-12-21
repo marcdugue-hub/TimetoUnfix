@@ -3249,6 +3249,27 @@ test.describe('The items of the context menus are named in both languages', () =
 		await page.mouse.click(s.x, s.y, { button: 'right' })
 	}
 
+	test('The board menu is labelled in French', async ({ page }) => {
+		await openEditorInFrench(page)
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await rightClick(page, { x: 800, y: 450 })
+		await expect(page.getByTestId('context-menu')).toBeVisible()
+		expect(await labels(page)).toEqual([
+			'Coller',
+			'Tout sélectionner',
+			'Ajuster au contenu',
+			'Zoom à 100 %',
+		])
+	})
+
+	test('The board menu is labelled in English', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await rightClick(page, { x: 800, y: 450 })
+		await expect(page.getByTestId('context-menu')).toBeVisible()
+		expect(await labels(page)).toEqual(['Paste', 'Select all', 'Fit to content', 'Zoom to 100 %'])
+	})
+
 	test('The menu of the selection is labelled in French', async ({ page }) => {
 		await openEditorInFrench(page)
 		await seed(page, { shapes: [postIt('P', 100, 100)] })
