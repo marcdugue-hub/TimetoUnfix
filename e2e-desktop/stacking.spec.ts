@@ -24,10 +24,26 @@ test.describe('The context menu and the stacking keys work in the desktop app', 
 			await page.mouse.click(at.x, at.y, { button: 'right' })
 			const menu = page.getByTestId('context-menu')
 			await expect(menu).toBeVisible()
-			// The four stacking items, then the lock item of `shape-lock`.
-			await expect(menu.getByRole('menuitem')).toHaveCount(5)
-			for (const id of ['bringToFront', 'bringForward', 'sendBackward', 'sendToBack', 'lock']) {
-				await expect(page.getByTestId(`context-menu-${id}`)).toBeVisible()
+			// The clipboard items, the four stacking items, the lock item of `shape-lock` and Delete
+			// (change `board-context-menu`).
+			await expect(menu.getByRole('menuitem')).toHaveCount(10)
+			const ids = [
+				'cut',
+				'copy',
+				'paste',
+				'duplicate',
+				'bringToFront',
+				'bringForward',
+				'sendBackward',
+				'sendToBack',
+				'lock',
+				'delete',
+			]
+			for (const [i, id] of ids.entries()) {
+				await expect(menu.getByRole('menuitem').nth(i)).toHaveAttribute(
+					'data-testid',
+					`context-menu-${id}`,
+				)
 			}
 			// The shell shows no native menu: no handler of the window listens for one.
 			const listeners = await (await app.browserWindow(page)).evaluate((w) =>
