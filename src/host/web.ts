@@ -1,5 +1,13 @@
 import { isOpenedForFile, receiveFile, serveFile } from './handover'
-import type { ExportSetResult, HostAdapter, HostFile, HostImage, SavedFile } from './index'
+import type {
+	ClipboardPicture,
+	ClipboardRead,
+	ExportSetResult,
+	HostAdapter,
+	HostFile,
+	HostImage,
+	SavedFile,
+} from './index'
 import { webBoardTransport } from './online'
 import { readImageFiles } from './read-images'
 
@@ -56,15 +64,10 @@ export function webHost(): HostAdapter {
 		// A browser tab is never a render window (change `agent-render`).
 		renderJob: async () => null,
 		finishRender: async () => {},
-		readClipboard: () => {
-			throw new Error('not implemented')
-		},
-		writeClipboardText: () => {
-			throw new Error('not implemented')
-		},
-		get peeksClipboard(): boolean {
-			throw new Error('not implemented')
-		},
+		readClipboard,
+		writeClipboardText,
+		// Reading the clipboard asks the user (a prompt or a Paste button): never on opening a menu.
+		peeksClipboard: false,
 	}
 }
 
@@ -232,4 +235,43 @@ async function saveExports(
 		written.push(file.name)
 	}
 	return { written, failed: null }
+}
+
+/**
+ * Reads the system clipboard with the asynchronous Clipboard API (change `board-context-menu`,
+ * design D5): the plain text, the HTML and the pictures. Any refusal, or a browser with no API,
+ * answers `'refused'`.
+ */
+async function readClipboard(): Promise<ClipboardRead | 'refused'> {
+	try {
+		const items = await navigator.clipboard.read()
+		const read: ClipboardRead = { text: '', html: '', pictures: [] }
+		for (const item of items)
+			for (const type of item.types) {
+				const blob = await item.getType(type)
+				if (type === 'text/plain' && read.text === '') read.text = await blob.text()
+				else if (type === 'text/html' && read.html === '') read.html = await blob.text()
+				else if (type.toLowerCase().startsWith('image/')) {
+					const picture: ClipboardPicture = {
+						name: '',
+						type,
+						bytes: new Uint8Array(await blob.arrayBuffer()),
+					}
+					read.pictures.push(picture)
+				}
+			}
+		return read
+	} catch {
+		return 'refused'
+	}
+}
+
+/** Writes a plain text on the system clipboard; `false` on a refusal or with no API. */
+async function writeClipboardText(text: string): Promise<boolean> {
+	try {
+		await navigator.clipboard.writeText(text)
+		return true
+	} catch {
+		return false
+	}
 }
