@@ -55,4 +55,12 @@ test.describe('A read-only board shows only the menu items that change nothing',
 		expect(await entries(reader)).toEqual(['copy'])
 		await leave([owner, reader])
 	})
+
+	test("A reader's board menu holds the view items", async ({ browser }) => {
+		const { owner, reader } = await ownerAndReader(browser, 'reader board menu')
+		await rightClick(reader, { x: 900, y: 600 })
+		await expect(menu(reader)).toBeVisible()
+		expect(await entries(reader)).toEqual(['selectAll', 'fitContent', 'zoomReset'])
+		await leave([owner, reader])
+	})
 })
