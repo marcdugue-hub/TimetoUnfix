@@ -10,23 +10,29 @@ import {
 	connector,
 	connectorIds,
 	drawnBrush,
+	eventLog,
 	expectShown,
 	frame,
 	handleBox,
 	leftOf,
+	make,
 	openEditor,
 	postIt,
 	presentShortcut,
 	readCamera,
+	readDocument,
+	readHistory,
 	readPresentation,
 	readShape,
 	readShapes,
 	rect,
+	redo,
 	rotationHandle,
 	seed,
 	selectedIds,
 	setCamera,
 	toScreen,
+	undo,
 } from './helpers'
 import { endTouches, swipe, tabletPage, tap } from './helpers/touch'
 
@@ -553,5 +559,138 @@ test.describe('The gesture follows the pointer while the board scrolls', () => {
 		const k = await readShape(page, 'K')
 		expect(k.x % 20).toBe(0)
 		expect(k.y % 20).toBe(0)
+	})
+})
+
+/** Drags "K" near the right edge, rests until the board scrolled, and releases there. */
+async function dragKAndScroll(page: Page, ms = 500): Promise<void> {
+	const area = await areaOf(page)
+	const before = await readCamera(page)
+	const from = await grab(page, 'K')
+	await moveClient(page, nearRight(area, from.y))
+	await rest(page, ms)
+	expectScrolledRight(before, await readCamera(page))
+	await page.mouse.up()
+}
+
+/** Resizes the selected Base "B" by its bottom right handle near the bottom right corner. */
+async function resizeAcross(page: Page): Promise<void> {
+	const area = await areaOf(page)
+	const before = await readCamera(page)
+	const handle = await handleBox(page, 'br')
+	if (!handle) throw new Error('no handle')
+	await pressAt(page, { x: handle.x + handle.width / 2, y: handle.y + handle.height / 2 })
+	await moveClient(page, { x: area.x + area.width - 10, y: area.y + area.height - 10 })
+	await rest(page)
+	const now = await readCamera(page)
+	expect(now.x, 'the board scrolled right').toBeGreaterThan(before.x)
+	expect(now.y, 'the board scrolled down').toBeGreaterThan(before.y)
+	await page.mouse.up()
+}
+
+async function endState(page: Page) {
+	return {
+		document: await readDocument(page),
+		history: await readHistory(page),
+		selection: await selectedIds(page),
+		camera: await readCamera(page),
+	}
+}
+
+test.describe('An edge scroll is camera state inside the one undo step of its gesture', () => {
+	test('A move that scrolled the board is one undo step', async ({ page }) => {
+		await start(page, [K])
+		await dragKAndScroll(page)
+		const dropped = await readShape(page, 'K')
+		await undo(page)
+		const undone = await readShape(page, 'K')
+		expect({ x: undone.x, y: undone.y }).toEqual({ x: 300, y: 300 })
+		await redo(page)
+		const redone = await readShape(page, 'K')
+		expect({ x: redone.x, y: redone.y }).toEqual({ x: dropped.x, y: dropped.y })
+	})
+
+	test('Undo after a scrolled gesture leaves the camera', async ({ page }) => {
+		await start(page, [K])
+		await dragKAndScroll(page, 300)
+		const left = await readCamera(page)
+		await undo(page)
+		expect(await readCamera(page)).toEqual(left)
+		await redo(page)
+		expect(await readCamera(page)).toEqual(left)
+	})
+
+	test('A resize that scrolled the board is one undo step', async ({ page }) => {
+		const b = base('B', 300, 100, 300, 300)
+		await start(page, [b])
+		await click(page, leftOf(b))
+		expect(await selectedIds(page)).toEqual(['B'])
+		await resizeAcross(page)
+		await undo(page)
+		const s = await readShape(page, 'B')
+		expect({ x: s.x, y: s.y, w: s.w, h: s.h }).toEqual({ x: 300, y: 100, w: 300, h: 300 })
+	})
+
+	test('A rectangle selection that scrolled the board adds no undo step', async ({ page }) => {
+		await start(page, [FAR])
+		const note = await make(page, 'postIt', { x: 300, y: 550 })
+		await page.keyboard.press('Escape')
+		const area = await areaOf(page)
+		const before = await readCamera(page)
+		const from = await toScreen(page, { x: 400, y: 200 })
+		await pressAt(page, from)
+		await moveClient(page, nearRight(area, area.y + 420))
+		await rest(page, 300)
+		expectScrolledRight(before, await readCamera(page))
+		await waitDrawnLeftOf(page, { x: 1720, y: 322 }, area.x + area.width - 10)
+		await page.mouse.up()
+		expect(await selectedIds(page)).toEqual(['far'])
+		const left = await readCamera(page)
+		await undo(page)
+		expect((await readShapes(page)).map((s) => s.id)).not.toContain(note)
+		expect(await readCamera(page)).toEqual(left)
+	})
+
+	test('A connector drawn while the board scrolled is one undo step', async ({ page }) => {
+		const shapes = [rect('A', 300, 300), rect('B', 1500, 300)]
+		await start(page, shapes)
+		const area = await areaOf(page)
+		const before = await readCamera(page)
+		await connectAcross(page, area, before)
+		expect(await connectorIds(page)).toHaveLength(1)
+		const left = await readCamera(page)
+		await undo(page)
+		expect(await connectorIds(page)).toEqual([])
+		const after = await readShapes(page)
+		for (const s of shapes) {
+			const now = after.find((x) => x.id === s.id)
+			expect({ x: now?.x, y: now?.y, w: now?.w, h: now?.h }).toEqual({
+				x: s.x,
+				y: s.y,
+				w: s.w,
+				h: s.h,
+			})
+		}
+		expect(await readCamera(page)).toEqual(left)
+		await redo(page)
+		const [id] = await connectorIds(page)
+		if (!id) throw new Error('no connector after redo')
+		expect(await attachmentOf(page, id, 'from')).toBe('A:right')
+		expect(await attachmentOf(page, id, 'to')).toBe('B:left')
+	})
+
+	test('A gesture that scrolled the board replays from its log', async ({ page }) => {
+		const document: Document = { nextId: 100, settings: FREE, shapes: [K] }
+		await openEditor(page)
+		await seed(page, document)
+		await dragKAndScroll(page)
+		const log = await eventLog(page)
+		expect(log.some((input) => input.type === 'setCamera')).toBe(true)
+		const expected = await endState(page)
+		await page.reload()
+		await page.waitForFunction(() => window.__e2e?.ready === true)
+		await seed(page, document)
+		await page.evaluate((l) => window.__e2e?.replay(l), log)
+		expect(await endState(page)).toEqual(expected)
 	})
 })
