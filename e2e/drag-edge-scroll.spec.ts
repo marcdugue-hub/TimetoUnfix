@@ -351,6 +351,42 @@ test.describe('Dragging near the edge of the board area scrolls the board', () =
 		expect(await readCamera(page)).toEqual(released)
 	})
 
+	test('The scroll stops when the window loses focus', async ({ page }) => {
+		await start(page, [K])
+		const area = await areaOf(page)
+		const before = await readCamera(page)
+		const from = await grab(page, 'K')
+		await moveClient(page, nearRight(area, from.y))
+		await rest(page, 300)
+		expectScrolledRight(before, await readCamera(page))
+		await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+		const blurred = await readCamera(page)
+		await rest(page)
+		expect(await readCamera(page), 'the camera after the focus loss').toEqual(blurred)
+		await page.mouse.up()
+	})
+
+	test('The scroll stops when the page is hidden', async ({ page }) => {
+		await start(page, [K])
+		const area = await areaOf(page)
+		const before = await readCamera(page)
+		const from = await grab(page, 'K')
+		await moveClient(page, nearRight(area, from.y))
+		await rest(page, 300)
+		expectScrolledRight(before, await readCamera(page))
+		await page.evaluate(() => {
+			Object.defineProperty(document, 'visibilityState', {
+				configurable: true,
+				get: () => 'hidden',
+			})
+			document.dispatchEvent(new Event('visibilitychange'))
+		})
+		const hidden = await readCamera(page)
+		await rest(page)
+		expect(await readCamera(page), 'the camera after the page was hidden').toEqual(hidden)
+		await page.mouse.up()
+	})
+
 	test('Escape stops the scroll and gives back the shapes', async ({ page }) => {
 		await start(page, [K])
 		const area = await areaOf(page)
