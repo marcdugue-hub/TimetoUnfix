@@ -30,9 +30,9 @@ The loop of section 4 makes every scenario of the three requirements pass at onc
 ## 4. The frame loop (gateway, design D2 and D4)
 
 - [x] 4.1 Green: in `BoardGateway`, the pointer type of the press kept; the loop started after a mouse or pen `pointerDown` or `pointerMove` whose delta has `edgeScroll` and whose step (`edgeScrollStep` over the root's rectangle) is not zero; each frame one recorded `setCamera` through `placeCamera` (zoom unchanged) and one recorded `pointerMove` at the last pointer point with the last modifiers; stopped at the first frame where a condition fails, canceled at once by `pointerup` and `pointercancel`; never for `touch`, never while presenting. Run the commands of 3.1 to 3.5 until they pass.
-- [ ] 4.2 Refactor if needed (the loop in a small private section of the gateway, no behavior change), then run `npx playwright test e2e/replay-fixtures.spec.ts --project=chromium` and `npm run test:core` (fixtures not re-recorded, all still replay), and the e2e files of the gestures concerned (moves, rectangle, lasso, duplicate, connectors, resize, hand, touch) on Chromium: the gestures away from the edge are unchanged.
+- [x] 4.2 Refactor if needed (the loop in a small private section of the gateway, no behavior change), then run `npx playwright test e2e/replay-fixtures.spec.ts --project=chromium` and `npm run test:core` (fixtures not re-recorded, all still replay), and the e2e files of the gestures concerned (moves, rectangle, lasso, duplicate, connectors, resize, hand, touch) on Chromium: the gestures away from the edge are unchanged.
 
 ## 5. Checks
 
-- [ ] 5.1 Run `npm run lint`, `npm run typecheck`, `npm run test:unit`, `npm run test:core`, `npm run lint:rust`, and the full `npm run test:e2e` (in the background, with the batch ports exported); fix only what this change broke, each fix with its own Red test when it is a behavior.
-- [ ] 5.2 Run `bash .agents/skills/opencode-batch/scripts/tdd-check.sh` on the branch and fix any commit that mixes tests and implementation.
+- [x] 5.1 Run `npm run lint`, `npm run typecheck`, `npm run test:unit`, `npm run test:core`, `npm run lint:rust`, and the full `npm run test:e2e` (in the background, with the batch ports exported); fix only what this change broke, each fix with its own Red test when it is a behavior.
+- [x] 5.2 Run `bash .agents/skills/opencode-batch/scripts/tdd-check.sh` on the branch and fix any commit that mixes tests and implementation.

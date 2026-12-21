@@ -62,6 +62,8 @@ Nothing shell-dependent: no HostAdapter function, no preload or Electron change.
 6. The modifiers of the scrolled steps are those of the last pointer event (a resize with Shift keeps its ratio while scrolling).
 7. The presence pointer is not refreshed by the scrolled steps.
 8. The `unfix-model` skill was not loaded: the change adds no unFIX semantics (the shapes of the scenarios — Base with members, Crew bar — are used as the existing specs use them).
+9. Apply step: the gateway knows a presentation runs from `setViewOverride` (a view given, not null); no refactor was needed (4.2), the loop is a small private section next to `placeCamera`.
+10. Apply step: seven older e2e tests dragged into the new band or past the edge of the area (base-non-overlap "Overlapping pair can be separated", alignment-guides "A guide is one screen pixel wide at every zoom", shape-resize "The resize is exact at another zoom" and "The avatar name keeps its place when its Base is resized", shape-definitions "A Base made tall keeps its house at the bottom", shape-icons "The pictogram keeps its size…" and "The disc keeps its size…"): their fixture camera (and for the guide, the window size) now keeps the pointer inside the area, every assertion unchanged.
 
 ## Risks / Trade-offs
 
