@@ -235,3 +235,71 @@ fn the_release_does_not_scroll() {
     });
     assert!(!delta.edge_scroll);
 }
+
+// ------------------------------------------------------------------ the scroll in the log
+
+/// The log of a move that scrolled the board, as the page records it: a press on the Crew bar,
+/// moves past the threshold to the right, three frames that each move the camera 20 pixels right
+/// (`SetCamera` on a 1000 by 800 view) and repeat the pointer at the same screen point, the
+/// release.
+fn scrolled_move_log() -> Vec<Input> {
+    let mv = |x: f64| Input::PointerMove {
+        x,
+        y: 120.0,
+        mods: mods(),
+        t: 0.0,
+    };
+    let mut log = vec![Input::PointerDown {
+        x: 200.0,
+        y: 120.0,
+        button: 0,
+        mods: mods(),
+        t: 0.0,
+    }];
+    for x in [220.0, 240.0, 250.0] {
+        log.push(mv(x));
+    }
+    for frame in 1..=3 {
+        let shift = 20.0 * f64::from(frame);
+        log.push(Input::SetCamera {
+            center_x: 500.0 + shift,
+            center_y: 400.0,
+            zoom: 1.0,
+            width: 1000.0,
+            height: 800.0,
+            t: 0.0,
+        });
+        log.push(mv(250.0));
+    }
+    log.push(Input::PointerUp {
+        x: 250.0,
+        y: 120.0,
+        button: 0,
+        mods: mods(),
+        t: 0.0,
+    });
+    log
+}
+
+/// board-interaction / An edge scroll is camera state inside the one undo step of its gesture / A
+/// gesture that scrolled the board replays from its log.
+#[test]
+fn a_gesture_that_scrolled_the_board_replays_from_its_log() {
+    let mut e = world();
+    for input in scrolled_move_log() {
+        e.handle(input);
+    }
+    assert_eq!(e.undo_count(), 1, "the gesture is one step");
+    // The drag moved the bar 50 pixels, the three frames 60 more.
+    assert_eq!(pos(&e, "C"), (210.0, 100.0));
+    assert_eq!(e.camera().x, 60.0);
+
+    let mut fresh = world();
+    for input in scrolled_move_log() {
+        fresh.handle(input);
+    }
+    assert_eq!(fresh.document(), e.document());
+    assert_eq!(fresh.camera(), e.camera());
+    assert_eq!(fresh.undo_count(), e.undo_count());
+    assert_eq!(fresh.redo_count(), e.redo_count());
+}
