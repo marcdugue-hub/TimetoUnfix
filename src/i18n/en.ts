@@ -454,6 +454,8 @@ export const en = {
 	'error.imageForbidden': 'You cannot add images to this board.',
 	'error.imageUnreachable': 'The image could not be sent to the server.',
 	'error.textCut': 'The text was cut to 10 000 characters.',
+	'error.clipboardRefused':
+		'The browser does not let the page read the clipboard: paste with {keys}.',
 	'error.windowBlocked': 'Your browser blocked the new window.',
 	'error.windowBlockedLink': 'Open the document',
 	'error.windowBlockedNewLink': 'Open the window',

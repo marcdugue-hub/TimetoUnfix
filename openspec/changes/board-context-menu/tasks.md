@@ -24,8 +24,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 3. The notice and its words (`clipboard`, `i18n`; design D8)
 
-- [ ] 3.1 Red: in `src/i18n/i18n.test.ts`, `describe('The notice of a refused clipboard is translated')`, `it('names the notice in both languages')`: `error.clipboardRefused` exists in both dictionaries with the texts of design D8 and the `{keys}` placeholder. Run `npx vitest run src/i18n/i18n.test.ts -t "notice of a refused clipboard"`, expected failure: the key is missing from both dictionaries.
-- [ ] 3.2 Green: the key in `en.ts` and `fr.ts`, the `clipboardRefused` value of `Alert` and its rendering with the `paste` row's keys in `BoardPage.tsx`. Leave out any read of the clipboard (section 6). Run the command of 3.1 and `npm run test:unit`.
+- [x] 3.1 Red: in `src/i18n/i18n.test.ts`, `describe('The notice of a refused clipboard is translated')`, `it('names the notice in both languages')`: `error.clipboardRefused` exists in both dictionaries with the texts of design D8 and the `{keys}` placeholder. Run `npx vitest run src/i18n/i18n.test.ts -t "notice of a refused clipboard"`, expected failure: the key is missing from both dictionaries.
+- [x] 3.2 Green: the key in `en.ts` and `fr.ts`, the `clipboardRefused` value of `Alert` and its rendering with the `paste` row's keys in `BoardPage.tsx`. Leave out any read of the clipboard (section 6). Run the command of 3.1 and `npm run test:unit`.
 
 ## 4. The board menu (`stacking-order`, `undo-redo`, `i18n`; design D1, D4)
 

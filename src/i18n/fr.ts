@@ -459,6 +459,8 @@ export const fr: Record<Key, string> = {
 	'error.imageForbidden': "Vous ne pouvez pas ajouter d'images à ce tableau.",
 	'error.imageUnreachable': "L'image n'a pas pu être envoyée au serveur.",
 	'error.textCut': 'Le texte a été coupé à 10 000 caractères.',
+	'error.clipboardRefused':
+		'Le navigateur ne laisse pas la page lire le presse-papiers : collez avec {keys}.',
 	'error.windowBlocked': 'Votre navigateur a bloqué la nouvelle fenêtre.',
 	'error.windowBlockedLink': 'Ouvrir le document',
 	'error.windowBlockedNewLink': 'Ouvrir la fenêtre',

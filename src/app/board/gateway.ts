@@ -396,6 +396,7 @@ export type Alert =
 	| 'saveFailed'
 	| 'readFailed'
 	| 'textCut'
+	| 'clipboardRefused'
 	| 'exportFailed'
 	| 'imagesLoading'
 

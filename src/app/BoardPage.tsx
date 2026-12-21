@@ -55,7 +55,7 @@ import { type ImageRefusal, refusalKey, refusalLine } from './board/image'
 import { platformNow } from './board/key-bindings'
 import { modalDialogOpen } from './board/modal-dialog'
 import { type NavigationMode, readNavigation, writeNavigation } from './board/navigation'
-import { STACK_ITEMS, selectionMenu } from './board/stack-menu'
+import { pasteKeys, STACK_ITEMS, selectionMenu } from './board/stack-menu'
 import { CompositionPalette } from './CompositionPalette'
 import { ConnectorStyleToolbar } from './ConnectorStyleToolbar'
 import { CardsDialog } from './cards/CardsDialog'
@@ -1124,9 +1124,11 @@ export function BoardPage({
 							? imageRefusals.map((r) => refusalLine(r.name, t(refusalKey(r.reason)))).join('\n')
 							: alertCode === 'exportFailed' && alertName !== null
 								? refusalLine(alertName, t('error.exportFailed'))
-								: alertCode
-									? t(`error.${alertCode}`)
-									: null
+								: alertCode === 'clipboardRefused'
+									? t('error.clipboardRefused').replace('{keys}', pasteKeys(platformNow()))
+									: alertCode
+										? t(`error.${alertCode}`)
+										: null
 					}
 					alertLink={
 						alertCode === 'windowBlocked'

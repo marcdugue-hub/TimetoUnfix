@@ -152,3 +152,8 @@ export function boardMenu(t: (key: Key) => string, ctx: BoardMenuContext): MenuE
 		...view,
 	])
 }
+
+/** The keys of the paste shortcut, as the Help table writes them (the notice of a refused read). */
+export function pasteKeys(platform: Platform): string {
+	return renderKeys(rowKeys('paste'), platform)
+}
