@@ -65,3 +65,34 @@ export function lockMenuItem(
 		disabled: false,
 	}
 }
+
+/** One entry of a menu of the board (change `board-context-menu`, design D2): an item or a separator. */
+export type MenuEntry =
+	| { id: string; label: string; shortcut: string; disabled: boolean }
+	| { separator: true }
+
+/** What the menu of the selection depends on when it opens. */
+export interface SelectionMenuContext {
+	commands: StackCommands
+	lockState: LockState
+	platform: Platform
+	readOnly: boolean
+	pasteKnownEmpty: boolean
+}
+
+/** What the board menu depends on when it opens. */
+export interface BoardMenuContext {
+	platform: Platform
+	readOnly: boolean
+	pasteKnownEmpty: boolean
+}
+
+/** The menu of the selection. */
+export function selectionMenu(_t: (key: Key) => string, _ctx: SelectionMenuContext): MenuEntry[] {
+	throw new Error('not implemented')
+}
+
+/** The board menu, opened on an empty place. */
+export function boardMenu(_t: (key: Key) => string, _ctx: BoardMenuContext): MenuEntry[] {
+	throw new Error('not implemented')
+}
