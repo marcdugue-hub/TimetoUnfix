@@ -1,19 +1,30 @@
 import { expect, type Page, test } from '@playwright/test'
 import type { Camera, Document, Shape } from '../src/core-pkg/board'
 import {
+	attachmentOf,
 	bar,
+	base,
 	centerOf,
 	click,
+	connectionPoint,
+	connector,
+	connectorIds,
+	drawnBrush,
 	expectShown,
 	frame,
+	handleBox,
+	leftOf,
 	openEditor,
 	postIt,
 	presentShortcut,
 	readCamera,
 	readPresentation,
 	readShape,
+	readShapes,
+	rect,
 	rotationHandle,
 	seed,
+	selectedIds,
 	setCamera,
 	toScreen,
 } from './helpers'
@@ -119,6 +130,27 @@ function expectScrolledRight(before: Camera, now: Camera): void {
 	expect(now.x, 'the board scrolled right').toBeGreaterThan(before.x)
 	expect(now.y).toBe(before.y)
 	expect(now.zoom).toBe(before.zoom)
+}
+
+/**
+ * Waits, frame by frame, until the document point `doc` is drawn left of the client abscissa
+ * `x`: the board scrolled far enough to the right.
+ */
+async function waitDrawnLeftOf(page: Page, doc: Pt, x: number): Promise<void> {
+	await page.waitForFunction(
+		([p, limit]) => {
+			const hook = window.__e2e
+			return hook !== undefined && hook.toScreen(p).x < limit
+		},
+		[doc, x] as const,
+		{ polling: 'raf', timeout: 15_000 },
+	)
+}
+
+/** Expects two client points to be within a pixel and a half. */
+function expectNear(got: Pt, want: Pt, what: string): void {
+	expect(Math.abs(got.x - want.x), `${what} x`).toBeLessThan(1.5)
+	expect(Math.abs(got.y - want.y), `${what} y`).toBeLessThan(1.5)
 }
 
 /** A Crew bar "K" at (300, 300), 300 by 44. */
@@ -329,5 +361,197 @@ test.describe('Dragging near the edge of the board area scrolls the board', () =
 		await page.mouse.up()
 		const k = await readShape(page, 'K')
 		expect({ x: k.x, y: k.y }).toEqual({ x: 300, y: 300 })
+	})
+})
+
+/** A Crew bar "far" lying outside the first view, to the right, at the height of "K". */
+const FAR = bar('far', undefined, 1500, 300, 200, 44)
+
+/** Draws a connector from the right handle of the selected rectangle "A" (300, 300) to the left
+ * handle of the rectangle "B" (1500, 300), lying outside the first view, scrolling on the way. */
+async function connectAcross(page: Page, area: Box, before: Camera): Promise<void> {
+	await click(page, await centerOf(page, 'A'))
+	const from = await toScreen(page, connectionPoint({ x: 300, y: 300, w: 160, h: 100 }, 'right'))
+	await pressAt(page, from)
+	await moveClient(page, nearRight(area, from.y))
+	await rest(page, 300)
+	expectScrolledRight(before, await readCamera(page))
+	const target = connectionPoint({ x: 1500, y: 300, w: 160, h: 100 }, 'left')
+	await waitDrawnLeftOf(page, target, area.x + area.width - 300)
+	// Back out of the band, then onto the handle of B.
+	await moveClient(page, { x: area.x + area.width - 200, y: from.y }, 2)
+	await moveClient(page, await toScreen(page, target), 5)
+	await page.mouse.up()
+}
+
+test.describe('The gesture follows the pointer while the board scrolls', () => {
+	test('A dragged shape stays under the pointer while the board scrolls', async ({ page }) => {
+		await start(page, [K])
+		const area = await areaOf(page)
+		const before = await readCamera(page)
+		const from = await grab(page, 'K')
+		const to = nearRight(area, from.y)
+		await moveClient(page, to)
+		await rest(page)
+		expectScrolledRight(before, await readCamera(page))
+		await page.mouse.up()
+		const after = await readCamera(page)
+		const k = await readShape(page, 'K')
+		expectNear(await toScreen(page, await centerOf(page, 'K')), to, 'the bar under the pointer')
+		expect(k.x - 300).toBeCloseTo(to.x - from.x + (after.x - before.x), 0)
+	})
+
+	test('A Base carries its members while the board scrolls', async ({ page }) => {
+		const b = base('B', 300, 100, 300, 300)
+		await start(page, [b, bar('m1', 'B', 350, 150, 100, 40), bar('m2', 'B', 350, 250, 100, 40)])
+		const area = await areaOf(page)
+		const before = await readCamera(page)
+		const from = await toScreen(page, leftOf(b))
+		await pressAt(page, from)
+		await moveClient(page, { x: from.x, y: area.y + area.height - 10 })
+		await rest(page)
+		const now = await readCamera(page)
+		expect(now.y, 'the board scrolled down').toBeGreaterThan(before.y)
+		await page.mouse.up()
+		const shapes = await readShapes(page)
+		const start0 = { B: [300, 100], m1: [350, 150], m2: [350, 250] } as const
+		const offsets = (['B', 'm1', 'm2'] as const).map((id) => {
+			const s = shapes.find((x) => x.id === id)
+			if (!s) throw new Error(`no ${id}`)
+			return { dx: s.x - start0[id][0], dy: s.y - start0[id][1] }
+		})
+		expect(offsets[1]).toEqual(offsets[0])
+		expect(offsets[2]).toEqual(offsets[0])
+		expect(offsets[0]?.dy ?? 0).toBeGreaterThan(area.y + area.height - 10 - from.y)
+	})
+
+	test('The copies of an Alt drag follow the scroll', async ({ page }) => {
+		await start(page, [K])
+		const area = await areaOf(page)
+		const before = await readCamera(page)
+		await page.keyboard.down('Alt')
+		const from = await grab(page, 'K')
+		const to = nearRight(area, from.y)
+		await moveClient(page, to)
+		await rest(page)
+		expectScrolledRight(before, await readCamera(page))
+		await page.mouse.up()
+		await page.keyboard.up('Alt')
+		const shapes = await readShapes(page)
+		const copy = shapes.find((s) => s.id !== 'K')
+		if (!copy) throw new Error('no copy')
+		const k = shapes.find((s) => s.id === 'K')
+		expect({ x: k?.x, y: k?.y }).toEqual({ x: 300, y: 300 })
+		expectNear(
+			await toScreen(page, { x: copy.x + copy.w / 2, y: copy.y + copy.h / 2 }),
+			to,
+			'the copy under the pointer',
+		)
+		expect(copy.x).toBeGreaterThan(300 + (to.x - from.x))
+	})
+
+	test('A rectangle grows while the board scrolls', async ({ page }) => {
+		// "J" lies just right of the press: the rectangle holds it only if it starts at the
+		// document point of the press.
+		await start(page, [FAR, bar('J', undefined, 420, 260, 60, 30)])
+		const area = await areaOf(page)
+		const before = await readCamera(page)
+		const from = await toScreen(page, { x: 400, y: 200 })
+		await pressAt(page, from)
+		await moveClient(page, nearRight(area, area.y + 420))
+		expect(await drawnBrush(page)).toBe('rectangle')
+		await rest(page, 300)
+		expectScrolledRight(before, await readCamera(page))
+		await waitDrawnLeftOf(page, { x: 1720, y: 322 }, area.x + area.width - 10)
+		await page.mouse.up()
+		expect((await selectedIds(page)).sort()).toEqual(['J', 'far'])
+	})
+
+	test('A lasso grows while the board scrolls', async ({ page }) => {
+		await start(page, [FAR])
+		const area = await areaOf(page)
+		const before = await readCamera(page)
+		const from = await toScreen(page, { x: 400, y: 200 })
+		await page.keyboard.down('Control')
+		await pressAt(page, from)
+		await moveClient(page, nearRight(area, area.y + 420))
+		expect(await drawnBrush(page)).toBe('lasso')
+		await rest(page, 300)
+		expectScrolledRight(before, await readCamera(page))
+		// The press point of the screen has passed the far bar in the document.
+		await waitDrawnLeftOf(page, { x: 1720, y: 322 }, from.x)
+		await moveClient(page, from)
+		await page.mouse.up()
+		await page.keyboard.up('Control')
+		expect(await selectedIds(page)).toEqual(['far'])
+	})
+
+	test('A connector drawn from a handle follows the scroll', async ({ page }) => {
+		await start(page, [rect('A', 300, 300), rect('B', 1500, 300)])
+		const area = await areaOf(page)
+		const before = await readCamera(page)
+		await connectAcross(page, area, before)
+		const [id] = await connectorIds(page)
+		if (!id) throw new Error('no connector')
+		expect(await attachmentOf(page, id, 'from')).toBe('A:right')
+		expect(await attachmentOf(page, id, 'to')).toBe('B:left')
+	})
+
+	test('A connector end follows the scroll', async ({ page }) => {
+		await start(page, [
+			rect('A', 300, 200),
+			connector('k', { shape: 'A', anchor: 'right' }, { x: 700, y: 250 }, 'straight'),
+		])
+		const area = await areaOf(page)
+		await click(page, { x: 580, y: 250 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		const before = await readCamera(page)
+		const from = await toScreen(page, { x: 700, y: 250 })
+		await pressAt(page, from)
+		const to = { x: from.x, y: area.y + area.height - 10 }
+		await moveClient(page, to)
+		await rest(page)
+		expect((await readCamera(page)).y, 'the board scrolled down').toBeGreaterThan(before.y)
+		await page.mouse.up()
+		const k = (await readShape(page, 'k')) as Shape & { connector: { to: Pt } }
+		expectNear(await toScreen(page, k.connector.to), to, 'the end under the pointer')
+		expect(k.connector.to.y).toBeGreaterThan(before.y + area.height)
+	})
+
+	test('A resize follows the scroll', async ({ page }) => {
+		const b = base('B', 300, 100, 300, 300)
+		await start(page, [b])
+		await click(page, leftOf(b))
+		expect(await selectedIds(page)).toEqual(['B'])
+		const area = await areaOf(page)
+		const before = await readCamera(page)
+		const handle = await handleBox(page, 'br')
+		if (!handle) throw new Error('no handle')
+		await pressAt(page, { x: handle.x + handle.width / 2, y: handle.y + handle.height / 2 })
+		const to = { x: area.x + area.width - 10, y: area.y + area.height - 10 }
+		await moveClient(page, to)
+		await rest(page)
+		const now = await readCamera(page)
+		expect(now.x, 'the board scrolled right').toBeGreaterThan(before.x)
+		expect(now.y, 'the board scrolled down').toBeGreaterThan(before.y)
+		await page.mouse.up()
+		const s = await readShape(page, 'B')
+		expectNear(await toScreen(page, { x: s.x + s.w, y: s.y + s.h }), to, 'the corner')
+		expect(s.x + s.w).toBeGreaterThan(before.x + area.width)
+		expect(s.y + s.h).toBeGreaterThan(before.y + area.height)
+	})
+
+	test('The magnet still snaps a shape moved by the scroll', async ({ page }) => {
+		await start(page, [K], { ...FREE, snap: true })
+		const area = await areaOf(page)
+		const before = await readCamera(page)
+		const from = await grab(page, 'K')
+		await moveClient(page, nearRight(area, from.y))
+		await rest(page)
+		expectScrolledRight(before, await readCamera(page))
+		await page.mouse.up()
+		const k = await readShape(page, 'K')
+		expect(k.x % 20).toBe(0)
+		expect(k.y % 20).toBe(0)
 	})
 })
