@@ -263,7 +263,7 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 			'Text',
 			'Files',
 		])
-		expect(groups.map((group) => group.rows)).toEqual([11, 8, 2, 8, 2, 4, 2, 5, 12, 5])
+		expect(groups.map((group) => group.rows)).toEqual([11, 13, 2, 8, 2, 4, 2, 5, 12, 5])
 	})
 
 	test('The Files group has a row for export', async ({ page }) => {
@@ -284,6 +284,7 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 
 	test('The Camera group lists the navigation gestures', async ({ page }) => {
 		await openHelp(page)
+		const accelerator = (await isMac(page)) ? 'Cmd' : 'Ctrl'
 		const rows = await page
 			.getByTestId('help-group-camera')
 			.locator('[data-testid^="help-shortcut-"]')
@@ -305,8 +306,36 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 			},
 			{ id: 'hand-pan', label: 'Pan with the hand', keys: 'Space+Drag' },
 			{ id: 'middle-pan', label: 'Pan with the middle button', keys: 'Middle drag' },
+			{ id: 'zoom-in', label: 'Zoom in', keys: `${accelerator}+=` },
+			{ id: 'zoom-out', label: 'Zoom out', keys: `${accelerator}+-` },
+			{ id: 'zoom-reset', label: 'Zoom to 100 %', keys: `${accelerator}+0` },
+			{ id: 'fit-content', label: 'Fit to content', keys: 'Shift+1' },
+			{ id: 'fit-selection', label: 'Fit to the selection', keys: 'Shift+2' },
 			{ id: 'hand-tool', label: 'Hand tool', keys: 'H' },
 			{ id: 'select-tool', label: 'Back to the selection tool', keys: 'V' },
+		])
+	})
+
+	test('The Camera group lists the zoom and fit shortcuts', async ({ page }) => {
+		await openHelp(page)
+		const accelerator = (await isMac(page)) ? 'Cmd' : 'Ctrl'
+		const rows = await page
+			.getByTestId('help-group-camera')
+			.locator('[data-testid^="help-shortcut-"]')
+			.evaluateAll((nodes) =>
+				nodes.map((node) => ({
+					id: (node.getAttribute('data-testid') ?? '').replace('help-shortcut-', ''),
+					keys: node.querySelector('dd')?.textContent?.trim() ?? '',
+				})),
+			)
+		const from = rows.findIndex((row) => row.id === 'middle-pan')
+		expect(rows.slice(from + 1, from + 7)).toEqual([
+			{ id: 'zoom-in', keys: `${accelerator}+=` },
+			{ id: 'zoom-out', keys: `${accelerator}+-` },
+			{ id: 'zoom-reset', keys: `${accelerator}+0` },
+			{ id: 'fit-content', keys: 'Shift+1' },
+			{ id: 'fit-selection', keys: 'Shift+2' },
+			{ id: 'hand-tool', keys: 'H' },
 		])
 	})
 
@@ -428,6 +457,11 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 				'navigation',
 				'hand-pan',
 				'middle-pan',
+				'zoom-in',
+				'zoom-out',
+				'zoom-reset',
+				'fit-content',
+				'fit-selection',
 				'hand-tool',
 				'select-tool',
 			],
@@ -479,7 +513,7 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 				)
 			expect(ids, group).toEqual(rows)
 		}
-		expect(await shortcutsPanel(page).locator('[data-testid^="help-shortcut-"]').count()).toBe(59)
+		expect(await shortcutsPanel(page).locator('[data-testid^="help-shortcut-"]').count()).toBe(64)
 	})
 
 	test('Every row shows a label and its keys', async ({ page }) => {

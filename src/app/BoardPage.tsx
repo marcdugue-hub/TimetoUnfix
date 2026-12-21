@@ -1448,6 +1448,8 @@ export function BoardPage({
 						zoom={zoom}
 						t={t}
 						onZoomTo={(level) => gateway.current?.zoomTo(level)}
+						onStep={(direction) => gateway.current?.zoomStep(direction)}
+						onFit={() => gateway.current?.fitContent()}
 						laser={laser}
 						onLaser={setLaserMode}
 						handTool={handTool}

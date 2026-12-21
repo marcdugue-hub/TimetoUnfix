@@ -242,3 +242,121 @@ describe('The Hand tool keys', () => {
 		}
 	})
 })
+
+/** The accelerator with `=`, `-` and `0` (change `zoom-shortcuts-fit`, design D1). */
+describe('The zoom shortcuts step and reset the zoom', () => {
+	const PLATFORMS: Platform[] = ['darwin', 'other']
+	// On Windows and Linux the accelerator is the physical Control key, so a real press carries both.
+	const accel = (platform: Platform) =>
+		platform === 'darwin' ? { accel: true } : { accel: true, ctrl: true }
+
+	it('zooms in with the accelerator and = or +, typed or physical, with or without Shift', () => {
+		for (const platform of PLATFORMS) {
+			for (const press of [
+				{ key: '=' },
+				{ key: '+' },
+				{ key: '+', shift: true },
+				{ key: '=', shift: true },
+				{ key: '≠', code: 'Equal' },
+				{ key: '+', code: 'NumpadAdd' },
+			]) {
+				expect(
+					commandFor({ ...press, ...accel(platform) }, platform),
+					`${platform} ${JSON.stringify(press)}`,
+				).toBe('zoomIn')
+			}
+		}
+	})
+
+	it('zooms out with the accelerator and -, typed or physical', () => {
+		for (const platform of PLATFORMS) {
+			for (const press of [
+				{ key: '-' },
+				{ key: '_', code: 'Minus', shift: true },
+				{ key: '–', code: 'Minus' },
+				{ key: '-', code: 'NumpadSubtract' },
+			]) {
+				expect(
+					commandFor({ ...press, ...accel(platform) }, platform),
+					`${platform} ${JSON.stringify(press)}`,
+				).toBe('zoomOut')
+			}
+		}
+	})
+
+	it('sets 100 % with the accelerator and 0, typed or physical', () => {
+		for (const platform of PLATFORMS) {
+			for (const press of [
+				{ key: '0' },
+				{ key: 'à', code: 'Digit0' },
+				{ key: '0', shift: true },
+				{ key: '0', code: 'Numpad0' },
+			]) {
+				expect(
+					commandFor({ ...press, ...accel(platform) }, platform),
+					`${platform} ${JSON.stringify(press)}`,
+				).toBe('zoomReset')
+			}
+		}
+	})
+
+	it('is no zoom shortcut with Alt, with no accelerator or with the Control key alone on macOS', () => {
+		// These pass as soon as they are written: they pin the boundary the binding must not cross.
+		for (const key of ['=', '+', '-', '0']) {
+			for (const platform of PLATFORMS) {
+				expect(
+					commandFor({ key, ...accel(platform), alt: true }, platform),
+					`${key} Alt`,
+				).toBeNull()
+				expect(commandFor({ key }, platform), `${key} plain`).toBeNull()
+			}
+			expect(commandFor({ key, ctrl: true }, 'darwin'), `${key} Control on macOS`).toBeNull()
+		}
+	})
+})
+
+/** Shift with the physical keys 1 and 2 (change `zoom-shortcuts-fit`, design D1). */
+describe('The fit keys are the physical keys and act on the board', () => {
+	const PLATFORMS: Platform[] = ['darwin', 'other']
+
+	it('fits the content with Shift and the physical key 1, whatever it types', () => {
+		for (const platform of PLATFORMS) {
+			for (const key of ['!', '&', '1']) {
+				expect(
+					commandFor({ key, code: 'Digit1', shift: true }, platform),
+					`${platform} ${key}`,
+				).toBe('fitContent')
+			}
+		}
+	})
+
+	it('fits the selection with Shift and the physical key 2, whatever it types', () => {
+		for (const platform of PLATFORMS) {
+			for (const key of ['@', 'é', '2']) {
+				expect(
+					commandFor({ key, code: 'Digit2', shift: true }, platform),
+					`${platform} ${key}`,
+				).toBe('fitSelection')
+			}
+		}
+	})
+
+	it('is no fit key without Shift, with the accelerator, with Alt, or on another key', () => {
+		// These pass as soon as they are written: they pin the boundary the binding must not cross.
+		for (const platform of PLATFORMS) {
+			for (const code of ['Digit1', 'Digit2']) {
+				const key = code === 'Digit1' ? '1' : '2'
+				expect(commandFor({ key, code }, platform), `${platform} ${code} plain`).toBeNull()
+				expect(
+					commandFor({ key, code, shift: true, accel: true, ctrl: platform === 'other' }, platform),
+					`${platform} ${code} accelerator`,
+				).toBeNull()
+				expect(
+					commandFor({ key, code, shift: true, alt: true }, platform),
+					`${platform} ${code} Alt`,
+				).toBeNull()
+			}
+			expect(commandFor({ key: '#', code: 'Digit3', shift: true }, platform), platform).toBeNull()
+		}
+	})
+})

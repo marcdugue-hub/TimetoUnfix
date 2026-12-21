@@ -184,6 +184,28 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
 			{ id: 'navigation', label: 'help.shortcut.navigation', keys: [['click']] },
 			{ id: 'hand-pan', label: 'help.shortcut.handPan', keys: [['space', 'drag']] },
 			{ id: 'middle-pan', label: 'help.shortcut.middlePan', keys: [['middledrag']] },
+			// The zoom and the fit (change `zoom-shortcuts-fit`, design D6): the keys of the five
+			// bindings of `key-bindings.ts`; zoom in shows `=` only, `+` presses it too.
+			{ id: 'zoom-in', command: 'zoomIn', label: 'help.shortcut.zoomIn', keys: [['mod', '=']] },
+			{ id: 'zoom-out', command: 'zoomOut', label: 'help.shortcut.zoomOut', keys: [['mod', '-']] },
+			{
+				id: 'zoom-reset',
+				command: 'zoomReset',
+				label: 'help.shortcut.zoomReset',
+				keys: [['mod', '0']],
+			},
+			{
+				id: 'fit-content',
+				command: 'fitContent',
+				label: 'help.shortcut.fitContent',
+				keys: [['shift', '1']],
+			},
+			{
+				id: 'fit-selection',
+				command: 'fitSelection',
+				label: 'help.shortcut.fitSelection',
+				keys: [['shift', '2']],
+			},
 			// The permanent Hand and the way back (change `hand-tool`, design D2): the keys of the
 			// `handTool` and `selectTool` bindings.
 			{ id: 'hand-tool', command: 'handTool', label: 'help.shortcut.handTool', keys: [['h']] },

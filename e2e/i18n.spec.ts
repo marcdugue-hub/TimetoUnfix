@@ -3115,6 +3115,11 @@ test.describe('The navigation choice is named in both languages', () => {
 			'Choisir la navigation au pavé tactile ou à la souris (boutons en bas à droite)',
 			'Déplacer la vue avec la main',
 			'Déplacer la vue avec le bouton du milieu',
+			'Zoom avant',
+			'Zoom arrière',
+			'Zoom à 100 %',
+			'Ajuster au contenu',
+			'Ajuster à la sélection',
 			'Outil main',
 			"Revenir à l'outil de sélection",
 		])
@@ -3129,6 +3134,11 @@ test.describe('The navigation choice is named in both languages', () => {
 			'Choose trackpad or mouse navigation (buttons at the bottom right)',
 			'Pan with the hand',
 			'Pan with the middle button',
+			'Zoom in',
+			'Zoom out',
+			'Zoom to 100 %',
+			'Fit to content',
+			'Fit to the selection',
 			'Hand tool',
 			'Back to the selection tool',
 		])
@@ -3170,5 +3180,56 @@ test.describe('The Hand tool is named in both languages', () => {
 		await chooseLanguage(page, 'en')
 		await open()
 		await expect.poll(lastTwo).toEqual(['Hand tool', 'Back to the selection tool'])
+	})
+})
+
+test.describe('The fit and the zoom shortcuts are named in both languages', () => {
+	test('The zoom and fit rows of the Help dialog follow the language', async ({ page }) => {
+		await openEditorInFrench(page)
+		const dialog = page.getByTestId('help-dialog')
+		const open = async () => {
+			await page.getByTestId('file-group').getByTestId('help-button').click()
+			await expect(dialog).toBeVisible()
+		}
+		const ids = ['zoom-in', 'zoom-out', 'zoom-reset', 'fit-content', 'fit-selection']
+		const rows = ids.map((id) => page.getByTestId(`help-shortcut-${id}`))
+		const labels = async () => Promise.all(rows.map((row) => row.locator('dt').textContent()))
+		const keys = async () => Promise.all(rows.map((row) => row.locator('dd').textContent()))
+		await open()
+		await expect
+			.poll(labels)
+			.toEqual([
+				'Zoom avant',
+				'Zoom arrière',
+				'Zoom à 100 %',
+				'Ajuster au contenu',
+				'Ajuster à la sélection',
+			])
+		const keysInFrench = await keys()
+		await page.keyboard.press('Escape')
+		await expect(dialog).toBeHidden()
+		await chooseLanguage(page, 'en')
+		await open()
+		await expect
+			.poll(labels)
+			.toEqual(['Zoom in', 'Zoom out', 'Zoom to 100 %', 'Fit to content', 'Fit to the selection'])
+		expect(await keys()).toEqual(keysInFrench)
+	})
+
+	test('The fit entry is named in both languages', async ({ page }) => {
+		await openEditorInFrench(page)
+		const level = page.getByTestId('zoom-level')
+		const menu = page.getByTestId('zoom-menu')
+		const entry = menu.locator('[role="menuitem"]')
+		await level.click()
+		await expect(menu).toBeVisible()
+		await expect(page.getByTestId('zoom-fit')).toHaveText(/^Ajuster au contenu\s*Shift\+1$/)
+		await expect(entry.last()).toHaveAccessibleName('Ajuster au contenu')
+		await page.keyboard.press('Escape')
+		await expect(menu).toHaveCount(0)
+		await chooseLanguage(page, 'en')
+		await level.click()
+		await expect(page.getByTestId('zoom-fit')).toHaveText(/^Fit to content\s*Shift\+1$/)
+		await expect(entry.last()).toHaveAccessibleName('Fit to content')
 	})
 })

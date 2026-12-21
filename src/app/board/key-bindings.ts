@@ -29,6 +29,11 @@ export type KeyCommand =
 	| 'present'
 	| 'handTool'
 	| 'selectTool'
+	| 'zoomIn'
+	| 'zoomOut'
+	| 'zoomReset'
+	| 'fitContent'
+	| 'fitSelection'
 
 /** The two families of keyboards the interface names: macOS and the others. */
 export type Platform = 'darwin' | 'other'
@@ -42,11 +47,19 @@ export interface KeyBinding {
 	 * `key` is then the character the Help dialog names.
 	 */
 	code?: string
+	/**
+	 * Other characters and other physical keys that press the same binding, lowercased: they are
+	 * not documented apart (the zoom keys, design D1), so the Help dialog keeps one row, one
+	 * alternative, per binding.
+	 */
+	also?: { keys?: readonly string[]; codes?: readonly string[] }
 	/** The binding matches the character typed (`key`), whatever Shift or Alt the layout needs. */
 	typed?: true
 	/** The accelerator key of the platform (Cmd on macOS, Ctrl elsewhere). */
 	accel?: boolean
 	shift?: boolean
+	/** Shift is ignored, pressed or not (a US keyboard types `+` with it, an AZERTY one `0`). */
+	anyShift?: true
 	alt?: boolean
 	/** The physical Control key, whatever the platform. */
 	ctrl?: boolean
@@ -116,6 +129,39 @@ export const KEY_BINDINGS: readonly CommandBinding[] = [
 	// modifier, like the page keys; Cmd/Ctrl+H and Cmd/Ctrl+V keep their system and paste roles.
 	{ command: 'handTool', keys: [{ key: 'h', accel: false, ctrl: false }] },
 	{ command: 'selectTool', keys: [{ key: 'v', accel: false, ctrl: false }] },
+	// The zoom keys (change `zoom-shortcuts-fit`, design D1): the accelerator with =, - and 0, Shift
+	// ignored. The Help dialog shows the one key; the others press the same binding, so that any
+	// layout reaches it (+ typed or on the numpad, the physical keys under a layout that types
+	// another character).
+	{
+		command: 'zoomIn',
+		keys: [
+			{
+				key: '=',
+				accel: true,
+				anyShift: true,
+				also: { keys: ['+'], codes: ['equal', 'numpadadd'] },
+			},
+		],
+	},
+	{
+		command: 'zoomOut',
+		keys: [{ key: '-', accel: true, anyShift: true, also: { codes: ['minus', 'numpadsubtract'] } }],
+	},
+	{
+		command: 'zoomReset',
+		keys: [{ key: '0', accel: true, anyShift: true, also: { codes: ['digit0', 'numpad0'] } }],
+	},
+	// The fit keys (design D1): Shift and the physical keys 1 and 2, whatever they type (an AZERTY
+	// keyboard types & and é there), with no accelerator and no Alt.
+	{
+		command: 'fitContent',
+		keys: [{ key: '1', code: 'digit1', shift: true, accel: false, ctrl: false }],
+	},
+	{
+		command: 'fitSelection',
+		keys: [{ key: '2', code: 'digit2', shift: true, accel: false, ctrl: false }],
+	},
 ]
 
 /**
@@ -129,12 +175,16 @@ export const KEY_BINDINGS: readonly CommandBinding[] = [
 function matches(binding: KeyBinding, press: KeyPress, platform: Platform): boolean {
 	if (binding.code !== undefined) {
 		if (binding.code !== (press.code ?? '').toLowerCase()) return false
-	} else if (binding.key !== press.key.toLowerCase()) return false
+	} else if (binding.key !== press.key.toLowerCase()) {
+		const typed = binding.also?.keys?.includes(press.key.toLowerCase()) ?? false
+		const physical = binding.also?.codes?.includes((press.code ?? '').toLowerCase()) ?? false
+		if (!typed && !physical) return false
+	}
 	if (binding.typed) {
 		const altGr = platform === 'other' && press.ctrl === true && press.alt === true
 		return !(press.accel ?? false) || altGr
 	}
-	if ((binding.shift ?? false) !== (press.shift ?? false)) return false
+	if (!binding.anyShift && (binding.shift ?? false) !== (press.shift ?? false)) return false
 	if ((binding.alt ?? false) !== (press.alt ?? false)) return false
 	if (binding.accel !== undefined && binding.accel !== (press.accel ?? false)) return false
 	if (binding.ctrl !== undefined && binding.ctrl !== (press.ctrl ?? false)) return false

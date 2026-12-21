@@ -72,3 +72,12 @@ The declared screens SHALL include, all online so that each is also captured wit
 - **GIVEN** the branch `change/hand-tool` and a built page
 - **WHEN** `npm run screenshots -- hand-tool-off hand-tool-on hand-tool-drag` runs
 - **THEN** it exits with the status 0, and the folder of the change holds `hand-tool-off.png`, `hand-tool-on.png` and `hand-tool-drag.png`, and the same three names ending in `--themed.png`
+
+### Requirement: The zoom menu screens are declared
+
+The declared screens SHALL include, both online so that each is also captured with the example theme, `zoom-menu-fit` (the zoom menu open above the number on a board that holds a few shapes, with its four levels, its separator and its fit entry, in English) and `zoom-menu-fit-fr` (the same screen in French).
+
+#### Scenario: The zoom menu screens are declared
+- **GIVEN** the branch `change/zoom-shortcuts-fit` and a built page
+- **WHEN** `npm run screenshots -- zoom-menu-fit zoom-menu-fit-fr` runs
+- **THEN** it exits with the status 0, and the folder of the change holds `zoom-menu-fit.png` and `zoom-menu-fit-fr.png`, and the same two names ending in `--themed.png`

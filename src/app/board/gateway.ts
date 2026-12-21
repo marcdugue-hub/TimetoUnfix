@@ -111,6 +111,7 @@ import {
 } from '../text/size'
 import { textSpecFor } from '../text/spec'
 import { effectiveVerticalAlign } from '../text/valign'
+import { atZoomMax, atZoomMin, fitCamera, stepZoom, unionBox, type ZoomRect } from '../zoom'
 import { sessionSeed } from './authorSeed'
 import { badgeNumber } from './badge'
 import { boardOwnsClipboardEvent } from './clipboard-events'
@@ -2669,6 +2670,64 @@ export class BoardGateway {
 		this.send({ type: 'zoomTo', level, x: r.width / 2, y: r.height / 2, t: performance.now() })
 	}
 
+	/**
+	 * One ten-point step of the zoom, as the plus and minus buttons and the zoom keys take it
+	 * (change `zoom-shortcuts-fit`, design D3): about the centre of the visible board area, and
+	 * nothing at a bound.
+	 */
+	zoomStep(direction: 1 | -1): void {
+		const zoom = this.board.camera().zoom
+		if (direction === 1 ? atZoomMax(zoom) : atZoomMin(zoom)) return
+		this.zoomTo(stepZoom(zoom, direction))
+	}
+
+	/**
+	 * Fits the content of the current page in the visible board area (change `zoom-shortcuts-fit`,
+	 * design D4): every shape and connector of the page, an empty page giving 100 % about the
+	 * origin. One recorded `setCamera` input: camera state, no undo step and no patch.
+	 */
+	fitContent(): void {
+		const boxes = this.board.document().shapes.flatMap((s) => this.contentBoxes(s))
+		this.fitTo(unionBox(boxes))
+	}
+
+	/**
+	 * Fits the selection in the visible board area, as `fitContent` does the page; an empty
+	 * selection does nothing, before any input.
+	 */
+	fitSelection(): void {
+		const selection = this.lastDelta?.selection ?? []
+		if (selection.length === 0) return
+		const boxes = selection.flatMap((o) => {
+			const data = this.scene.dataOf(o.id)
+			return data ? this.contentBoxes(data) : [boundsOf(o)]
+		})
+		this.fitTo(unionBox(boxes))
+	}
+
+	/** The boxes a shape adds to a fit: its turned box, and the points of the route of a connector. */
+	private contentBoxes(s: Shape): ZoomRect[] {
+		const rotates = this.definitions.find((d) => d.key === s.kind)?.rotatable === true
+		const boxes: ZoomRect[] = [boundsOf(rotates ? s : { x: s.x, y: s.y, w: s.w, h: s.h })]
+		for (const [x, y] of s.connector?.points ?? []) boxes.push({ x, y, w: 0, h: 0 })
+		return boxes
+	}
+
+	/** Places the camera on a fit of a box of the document (`null`: an empty page). */
+	private fitTo(box: ZoomRect | null): void {
+		const r = this.root.getBoundingClientRect()
+		const { centerX, centerY, zoom } = fitCamera(box, { w: r.width, h: r.height })
+		this.send({
+			type: 'setCamera',
+			centerX,
+			centerY,
+			zoom,
+			width: r.width,
+			height: r.height,
+			t: performance.now(),
+		})
+	}
+
 	subscribe(listener: (state: UiState) => void): () => void {
 		this.listeners.add(listener)
 		return () => this.listeners.delete(listener)
@@ -4167,6 +4226,28 @@ export class BoardGateway {
 				if (target?.closest('[role="menu"]') || !pageKeyOwner(target)) return
 				e.preventDefault()
 				if (!e.repeat) this.setHandTool(command === 'handTool')
+				return
+			}
+			// The zoom keys (change `zoom-shortcuts-fit`, design D2 and D3): on the board and the buttons
+			// of the page, with the default prevented so that the browser does not zoom the page; a
+			// text field, an editable element and a dialog keep them, and the core never sees them. A
+			// held key repeats the steps, the reset does not.
+			if (command === 'zoomIn' || command === 'zoomOut' || command === 'zoomReset') {
+				if (!pageKeyOwner(e.target instanceof Element ? e.target : null)) return
+				e.preventDefault()
+				if (command === 'zoomReset') {
+					if (!e.repeat) this.zoomTo(1)
+				} else this.zoomStep(command === 'zoomIn' ? 1 : -1)
+				return
+			}
+			// The fit keys (design D2 and D4): the same rule as the zoom keys, no repeat.
+			if (command === 'fitContent' || command === 'fitSelection') {
+				if (!pageKeyOwner(e.target instanceof Element ? e.target : null)) return
+				e.preventDefault()
+				if (!e.repeat) {
+					if (command === 'fitContent') this.fitContent()
+					else this.fitSelection()
+				}
 				return
 			}
 			// Escape with the Hand tool on leaves it and keeps the selection (design D2): the meanings

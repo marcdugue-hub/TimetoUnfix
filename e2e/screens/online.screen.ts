@@ -1,5 +1,6 @@
 import { resolve } from 'node:path'
 import { type Browser, expect, type Page, test } from '@playwright/test'
+import { make, pressEscape } from '../helpers'
 import {
 	boardPage,
 	type Fake,
@@ -249,4 +250,35 @@ for (const look of ['default', 'themed'] as const) {
 		await page.mouse.up()
 		await page.context().close()
 	})
+
+	test(`zoom-menu-fit [${look}]`, async ({ browser }) => {
+		const { page } = await signedInOn(browser, serverOf(look), uniqueBoard('screen zoom'), ADA)
+		await shapesForZoomMenu(page)
+		await page.getByTestId('zoom-level').click()
+		await expect(page.getByTestId('zoom-fit')).toHaveText(/Fit to content/)
+		await capture(page, 'zoom-menu-fit', look)
+		await page.context().close()
+	})
+
+	test(`zoom-menu-fit-fr [${look}]`, async ({ browser }) => {
+		const { page } = await signedInOn(browser, serverOf(look), uniqueBoard('screen zoom fr'), ADA)
+		await chooseLanguage(page, 'fr')
+		await shapesForZoomMenu(page)
+		await page.getByTestId('zoom-level').click()
+		await expect(page.getByTestId('zoom-fit')).toHaveText(/Ajuster au contenu/)
+		await capture(page, 'zoom-menu-fit-fr', look)
+		await page.context().close()
+	})
+}
+
+/** A few shapes on the board, so that the menu is shown over a drawing. */
+async function shapesForZoomMenu(page: Page): Promise<void> {
+	for (const at of [
+		{ x: 300, y: 260 },
+		{ x: 560, y: 380 },
+		{ x: 820, y: 300 },
+	]) {
+		await make(page, 'postIt', at)
+		await pressEscape(page)
+	}
 }
