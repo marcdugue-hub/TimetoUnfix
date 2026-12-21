@@ -14,8 +14,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 2. The step of a frame (pure, Vitest, design D3)
 
-- [ ] 2.1 Red: tests in `src/app/board/edgeScroll.test.ts`, `describe('Dragging near the edge of the board area scrolls the board')`: `edgeScrollStep` gives `{ dx: 0, dy: 0 }` in the middle of an 800 by 600 area and exactly 32 pixels from an edge; `dx = 10` at 16 pixels from the right edge, `dx = 20` at the edge and 100 pixels beyond it, `dx = -10` at 16 pixels from the left edge; `dy` likewise at the top and bottom; both axes in a corner; the speed grows with the depth (strictly larger at 4 than at 24 pixels). Stub: `edgeScrollStep`, `EDGE_ZONE = 32` and `EDGE_SPEED_MAX = 20` exported from `src/app/board/edgeScroll.ts`, the function throwing `new Error('not implemented')`. Run `npx vitest run src/app/board/edgeScroll.test.ts`, expected failure: `Error: not implemented` in each.
-- [ ] 2.2 Green: `edgeScrollStep` (no import, no DOM). Leave out the gateway loop. Run the command of 2.1 and `npm run test:unit` (the layering test included).
+- [x] 2.1 Red: tests in `src/app/board/edgeScroll.test.ts`, `describe('Dragging near the edge of the board area scrolls the board')`: `edgeScrollStep` gives `{ dx: 0, dy: 0 }` in the middle of an 800 by 600 area and exactly 32 pixels from an edge; `dx = 10` at 16 pixels from the right edge, `dx = 20` at the edge and 100 pixels beyond it, `dx = -10` at 16 pixels from the left edge; `dy` likewise at the top and bottom; both axes in a corner; the speed grows with the depth (strictly larger at 4 than at 24 pixels). Stub: `edgeScrollStep`, `EDGE_ZONE = 32` and `EDGE_SPEED_MAX = 20` exported from `src/app/board/edgeScroll.ts`, the function throwing `new Error('not implemented')`. Run `npx vitest run src/app/board/edgeScroll.test.ts`, expected failure: `Error: not implemented` in each.
+- [x] 2.2 Green: `edgeScrollStep` (no import, no DOM). Leave out the gateway loop. Run the command of 2.1 and `npm run test:unit` (the layering test included).
 
 ## 3. The page tests, all before the loop exists (e2e and Rust)
 
