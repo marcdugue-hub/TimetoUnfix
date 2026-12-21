@@ -21,6 +21,7 @@ import {
 	setCamera,
 	toScreen,
 	undo,
+	viewCenter,
 } from './helpers'
 
 /**
@@ -237,7 +238,8 @@ test.describe('A command chosen in a menu is the undo step of its shortcut', () 
 		await expect.poll(async () => (await readShapes(page)).length).toBe(0)
 		const history = await readHistory(page)
 		for (const id of ['selectAll', 'fitContent', 'zoomReset']) {
-			await rightClick(page, EMPTY)
+			// The center of the view: Fit to content moves the camera, the page is empty.
+			await rightClick(page, await viewCenter(page))
 			await item(page, id).click()
 			await expect(menu(page)).toHaveCount(0)
 		}
