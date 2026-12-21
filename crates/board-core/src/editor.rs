@@ -1208,6 +1208,7 @@ impl Editor {
                     | Gesture::Rotating(_)
             ) || self.sliding_label(),
             connecting: matches!(self.gesture, Gesture::Connecting(_)),
+            edge_scroll: false,
             brush: self.brush_view(),
             measure,
             composition,
