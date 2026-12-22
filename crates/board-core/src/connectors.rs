@@ -207,13 +207,22 @@ pub fn route(start: &EndGeom, end: &EndGeom, kind: Route) -> Vec<Pt> {
 /// The route of a connector from `start` to `end` with its manual path (edit-bezier-connectors,
 /// design D1 and D2): for a curve holding a path, the chain of cubic segments `start, start +
 /// path.start, k1 + in, k1, k1 + out, ..., end + path.end, end`; otherwise `route`. A path held by
-/// a route that is not a curve is ignored.
+/// a route that is not a curve is ignored. For a right angle holding waypoints
+/// (edit-orthogonal-connectors, design D2), the route is `start, w1, ..., wn, end`; waypoints held
+/// by a route that is not a right angle are ignored.
 pub fn route_with_path(
     start: &EndGeom,
     end: &EndGeom,
     kind: Route,
     path: Option<&ManualPath>,
+    waypoints: Option<&[[f64; 2]]>,
 ) -> Vec<Pt> {
+    if let (Route::Elbow, Some(w)) = (kind, waypoints) {
+        let mut points = vec![start.point];
+        points.extend(w.iter().map(|p| pt(p[0], p[1])));
+        points.push(end.point);
+        return points;
+    }
     let Some(path) = path.filter(|_| kind == Route::Curve) else {
         return route(start, end, kind);
     };

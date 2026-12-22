@@ -66,7 +66,13 @@ pub(crate) fn settled(shapes: &[Shape], s: &Shape) -> Option<Shape> {
     let c = s.connector.as_ref()?;
     let start = end_geom(shapes, &c.from);
     let end = end_geom(shapes, &c.to);
-    let points = route_with_path(&start, &end, c.route, c.path.as_ref());
+    let points = route_with_path(
+        &start,
+        &end,
+        c.route,
+        c.path.as_ref(),
+        c.waypoints.as_deref(),
+    );
     let b = route_bounds(c.route, &points);
     let at = |e: &End, g: &EndGeom| End {
         x: g.point.x,
