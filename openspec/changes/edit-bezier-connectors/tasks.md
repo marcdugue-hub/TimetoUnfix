@@ -85,10 +85,10 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 10. Integration
 
-- [ ] 10.1 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:unit`, `npm run test:core` and `$PORTS npx playwright test e2e/connectors.spec.ts e2e/connector-style.spec.ts e2e/connector-label.spec.ts e2e/board-interaction.spec.ts e2e/clipboard.spec.ts e2e/undo-redo.spec.ts e2e/export.spec.ts e2e/document-file.spec.ts e2e/pages.spec.ts e2e/live-sync.spec.ts e2e/touch.spec.ts e2e/i18n.spec.ts e2e/replay-fixtures.spec.ts --project=chromium` (fixtures not re-recorded); all pass.
+- [x] 10.1 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:unit`, `npm run test:core` and `$PORTS npx playwright test e2e/connectors.spec.ts e2e/connector-style.spec.ts e2e/connector-label.spec.ts e2e/board-interaction.spec.ts e2e/clipboard.spec.ts e2e/undo-redo.spec.ts e2e/export.spec.ts e2e/document-file.spec.ts e2e/pages.spec.ts e2e/live-sync.spec.ts e2e/touch.spec.ts e2e/i18n.spec.ts e2e/replay-fixtures.spec.ts --project=chromium` (fixtures not re-recorded); all pass.
 - [x] 10.2 Declare the screen `connector-path` (an edited curve selected, its knot, handles and `path-hint`) in `e2e/screens/screens.ts` with a test in `e2e/screens/connector-path.screen.ts`, run `$PORTS npm run screenshots -- connector-path`, and verify the picture exists in `screenshots/edit-bezier-connectors/` for the pull request.
 
-- [ ] 10.3 The change touches a gesture shared by every connector and the file format: run `npm run build && npm run test:desktop`; all pass.
+- [x] 10.3 The change touches a gesture shared by every connector and the file format: run `npm run build && npm run test:desktop`; all pass.
 
 ## Workflow follow-up
 
