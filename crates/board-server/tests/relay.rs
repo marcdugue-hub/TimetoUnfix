@@ -961,3 +961,57 @@ mod an_edited_path_travels_with_its_connector {
         assert!(connector.get("path").is_none(), "{connector}");
     }
 }
+
+// ------------------------------------------------------------- edit-orthogonal-connectors (D9)
+
+/// A `patch` message that puts a right-angle connector of the first page whose `connector` field
+/// holds the raw `waypoints` given, built as JSON so that the field travels whatever the model
+/// reads.
+fn elbow_patch_with_waypoints(waypoints: Value) -> Value {
+    let shape: Shape = serde_json::from_value(json!({
+        "id": "c1", "kind": "connector", "x": 260.0, "y": 150.0, "w": 140.0, "h": 200.0,
+        "connector": {
+            "from": {"x": 260.0, "y": 150.0},
+            "to": {"x": 400.0, "y": 350.0},
+            "route": "elbow",
+            "points": [[260.0, 150.0], [370.0, 150.0], [370.0, 350.0], [400.0, 350.0]]
+        }
+    }))
+    .expect("a connector");
+    let mut message = patch_message(vec![put_shape(shape)]);
+    message["patch"]["ops"][0]["shape"]["connector"]["waypoints"] = waypoints;
+    message
+}
+
+/// Sends a right-angle connector holding the raw `waypoints`, and checks that the patch is
+/// accepted, relayed with no `waypoints`, and stored with none for a later participant.
+async fn waypoints_dropped(waypoints: Value) {
+    let addr = start(config()).await;
+    let mut first = joined(addr, "a").await;
+    send(&mut first, elbow_patch_with_waypoints(waypoints)).await;
+    let echo = recv_patch(&mut first).await;
+    let relayed = &echo["patch"]["ops"][0]["shape"]["connector"];
+    assert_eq!(relayed["route"], "elbow", "{echo}");
+    assert!(relayed.get("waypoints").is_none(), "{echo}");
+    let connector = late_connector(addr, "a").await;
+    assert_eq!(connector["route"], "elbow", "{connector}");
+    assert!(connector.get("waypoints").is_none(), "{connector}");
+}
+
+mod an_edited_right_angle_route_travels_with_its_connector {
+    use super::*;
+
+    /// An edited right-angle route travels with its connector › The server drops waypoints that
+    /// cannot be read
+    #[tokio::test]
+    async fn the_server_drops_waypoints_that_cannot_be_read() {
+        waypoints_dropped(json!("left")).await;
+    }
+
+    /// An edited right-angle route travels with its connector › The server drops waypoints that
+    /// are not orthogonal
+    #[tokio::test]
+    async fn the_server_drops_waypoints_that_are_not_orthogonal() {
+        waypoints_dropped(json!([[330.0, 150.0], [360.0, 350.0]])).await;
+    }
+}
