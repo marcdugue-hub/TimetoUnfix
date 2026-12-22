@@ -70,13 +70,21 @@ impl Editor {
             let Some(before) = self
                 .doc
                 .find(&id)
-                .filter(|s| is_line(s) && s.connector.as_ref().is_some_and(|c| c.path.is_some()))
+                .filter(|s| {
+                    is_line(s)
+                        && s.connector
+                            .as_ref()
+                            .is_some_and(|c| c.path.is_some() || c.waypoints.is_some())
+                })
                 .cloned()
             else {
                 continue;
             };
             let mut after = before.clone();
-            with(&mut after, |c| c.path = None);
+            with(&mut after, |c| {
+                c.path = None;
+                c.waypoints = None;
+            });
             if let Some(next) = settled(&self.doc.shapes, &after) {
                 after = next;
             }
@@ -150,6 +158,7 @@ fn apply(shape: &mut Shape, change: &ConnectorStyleChange, slot: Option<u8>) {
         ConnectorStyleChange::Route(route) => with(shape, |c| {
             if c.route != *route {
                 c.path = None;
+                c.waypoints = None;
             }
             c.route = *route;
         }),
