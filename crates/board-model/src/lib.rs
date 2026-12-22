@@ -770,6 +770,59 @@ pub struct Connector {
     )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub label_at: Option<f64>,
+    /// The manual path of an edited curve (edit-bezier-connectors, design D1), written only when
+    /// the connector holds one; a path that cannot be read drops whole (`manual_path`).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "manual_path"
+    )]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub path: Option<ManualPath>,
+}
+
+/// The manual path of an edited curve (edit-bezier-connectors, design D1): the offsets of the two
+/// end control handles from their ends and the interior knots, in document axes. The route is then
+/// `start, start + start offset, k1 + in, k1, k1 + out, ..., end + end offset, end`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct ManualPath {
+    pub start: [f64; 2],
+    pub end: [f64; 2],
+    #[serde(default)]
+    pub knots: Vec<Knot>,
+}
+
+/// An interior knot of a manual path: its point and the offsets of its two control handles.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct Knot {
+    pub x: f64,
+    pub y: f64,
+    #[serde(rename = "in")]
+    pub handle_in: [f64; 2],
+    #[serde(rename = "out")]
+    pub handle_out: [f64; 2],
+}
+
+/// A manual path, or `None` when any part of it cannot be read (edit-bezier-connectors, design
+/// D1): the connector opens as its automatic curve and the file is not refused for it.
+fn manual_path<'de, D>(deserializer: D) -> Result<Option<ManualPath>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Lenient {
+        Known(ManualPath),
+        Other(serde::de::IgnoredAny),
+    }
+    Ok(match Option::<Lenient>::deserialize(deserializer)? {
+        Some(Lenient::Known(value)) => Some(value),
+        _ => None,
+    })
 }
 
 impl Connector {
@@ -1816,6 +1869,7 @@ mod tests {
             start_head: None,
             end_head: None,
             label_at: None,
+            path: None,
         });
         s
     }

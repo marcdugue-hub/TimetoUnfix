@@ -134,6 +134,7 @@ pub(crate) fn normalise_ends(doc: &mut Document) {
             start_head: None,
             end_head: None,
             label_at: None,
+            path: None,
         });
         for end in [&mut c.from, &mut c.to] {
             let kept = end.attachment().is_some_and(|(id, _)| held.contains(id));
