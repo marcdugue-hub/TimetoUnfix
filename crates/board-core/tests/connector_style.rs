@@ -365,4 +365,58 @@ mod choosing_a_path_drops_the_manual_path {
         assert_eq!(connector_of(&e, "k").path, path);
         assert_eq!(e.undo_count(), steps);
     }
+
+    /// Choosing a path drops the manual path › Choosing right angle for an edited right-angle
+    /// route changes nothing.
+    #[test]
+    fn choosing_right_angle_for_an_edited_right_angle_route_changes_nothing() {
+        let mut e = edited_elbow();
+        assert_eq!(route_of(&e, "k"), EDITED_ELBOW);
+        let waypoints = connector_of(&e, "k").waypoints;
+        assert!(waypoints.is_some());
+        let steps = e.undo_count();
+        style(&mut e, ConnectorStyleChange::Route(Route::Elbow));
+        assert_eq!(route_of(&e, "k"), EDITED_ELBOW);
+        assert_eq!(connector_of(&e, "k").waypoints, waypoints);
+        assert_eq!(e.undo_count(), steps);
+    }
 }
+
+/// Rectangles A at (100, 100) and B at (400, 300) joined by the right-angle connector `k` from the
+/// right anchor of A to the left anchor of B holding the manual route (260, 150), (370, 150),
+/// (370, 350), (400, 350) (change `edit-orthogonal-connectors`), drawn red and dashed with the
+/// label "Yes" at the fraction 0.25; opened as a file opens it, `k` selected.
+fn edited_elbow() -> Editor {
+    let doc: Document = serde_json::from_value(serde_json::json!({
+        "shapes": [
+            {"id": "A", "kind": "shapeRect", "x": 100.0, "y": 100.0, "w": 160.0, "h": 100.0},
+            {"id": "B", "kind": "shapeRect", "x": 400.0, "y": 300.0, "w": 160.0, "h": 100.0},
+            {"id": "k", "kind": "connector", "x": 0.0, "y": 0.0, "w": 0.0, "h": 0.0,
+             "text": "::center:: Yes", "stroke": "#bf3a39", "dash": "dashed",
+             "connector": {
+                "from": {"x": 260.0, "y": 150.0, "shape": "A", "anchor": "right"},
+                "to": {"x": 400.0, "y": 350.0, "shape": "B", "anchor": "left"},
+                "route": "elbow",
+                "points": [],
+                "labelAt": 0.25,
+                "waypoints": [[370.0, 150.0], [370.0, 350.0]]
+             }}
+        ],
+        "settings": {"nonOverlap": false}
+    }))
+    .expect("the document reads");
+    let mut e = Editor::new();
+    e.open(doc, std::collections::BTreeMap::new());
+    // A point of the middle segment, away from its handle and the label.
+    click(&mut e, 370.0, 320.0);
+    assert_eq!(sel(&e), ["k"]);
+    e
+}
+
+/// The manual right-angle route of `edited_elbow`.
+const EDITED_ELBOW: [(f64, f64); 4] = [
+    (260.0, 150.0),
+    (370.0, 150.0),
+    (370.0, 350.0),
+    (400.0, 350.0),
+];
