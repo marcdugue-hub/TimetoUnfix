@@ -102,6 +102,10 @@ The system SHALL group the elements that carry text into eleven **text size fami
 - **WHEN** the user gives Free shapes the size 28 in Document Properties, then creates and labels a Start and Subprocess
 - **THEN** both new labels draw at 28 in their normal positions with neither shape holding an individual size
 
+#### Scenario: Default flowchart labels draw at the Free shapes default size
+- **WHEN** the document gives Free shapes no size and the user creates and labels a Start, a Subprocess and a rectangle with the same short text
+- **THEN** the three labels are drawn at the same size, 16, none of the shapes holds an individual size, and the label of Start is still placed below its circle
+
 #### Scenario: Individual flowchart label sizes override the family
 - **WHEN** the user sets size 20 on each new symbol's label, changes Free shapes to 28 in Document Properties and then uses Auto for each label
 - **THEN** both labels initially stay at 20, and Auto makes each use 28 and clears its individual size
