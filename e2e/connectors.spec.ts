@@ -1987,3 +1987,20 @@ test.describe('A selected curve connector shows its knots and control handles', 
 		expect(sizes[1]).toBeCloseTo(sizes[0] ?? 0, 1)
 	})
 })
+
+test.describe('Dragging an end of a selected connector detaches and attaches it', () => {
+	test('A press on an end handle over an element drags the end of a curve', async ({ page }) => {
+		const opened = await openCurveAB(page, SPEC_PATH)
+		await click(opened, { x: 289.77, y: 156.88 })
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await drawFrom(opened, { x: 380, y: 310 }, { x: 380, y: 410 }, { release: false })
+		const to = (await endsOf(opened, 'k')).to
+		expect(to.x).toBeCloseTo(380, 0)
+		expect(to.y).toBeCloseTo(410, 0)
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await release(opened)
+		expect(await selectedIds(opened)).toEqual(['k'])
+		const b = await readShape(opened, 'B')
+		expect([b.x, b.y]).toEqual([380, 260])
+	})
+})
