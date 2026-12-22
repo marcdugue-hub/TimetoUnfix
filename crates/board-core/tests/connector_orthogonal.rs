@@ -606,3 +606,70 @@ mod dragging_a_point_of_a_right_angle_connector_keeps_the_route_orthogonal {
         assert_eq!(e.undo_count(), steps);
     }
 }
+
+/// A click with Alt held, and Shift when `shift` is true.
+fn alt_click(e: &mut Editor, x: f64, y: f64, shift: bool) {
+    let m = board_core::Mods {
+        alt: true,
+        shift,
+        ..board_core::Mods::default()
+    };
+    e.handle(board_core::Input::PointerDown {
+        x,
+        y,
+        button: 0,
+        mods: m,
+        t: 0.0,
+    });
+    e.handle(board_core::Input::PointerUp {
+        x,
+        y,
+        button: 0,
+        mods: m,
+        t: 0.0,
+    });
+}
+
+mod an_alt_click_on_a_segment_of_a_right_angle_connector_inserts_a_point {
+    use super::*;
+
+    /// An Alt click on a segment of a right-angle connector inserts a point › An Alt click on an
+    /// unselected right-angle connector only selects it.
+    #[test]
+    fn an_alt_click_on_an_unselected_right_angle_connector_only_selects_it() {
+        let mut e = ab("elbow", json!({}));
+        alt_click(&mut e, ON_MIDDLE.0, ON_MIDDLE.1, false);
+        assert_eq!(sel(&e), ["c"]);
+        assert_eq!(route_of(&e, "c"), AUTO_AB);
+        assert_eq!(e.document().shapes.len(), 3);
+    }
+
+    /// An Alt click on a segment of a right-angle connector inserts a point › An Alt click on a
+    /// right-angle connector selected with another shape inserts nothing.
+    #[test]
+    fn an_alt_click_on_a_right_angle_connector_selected_with_another_shape_inserts_nothing() {
+        let mut e = ab("elbow", json!({}));
+        click(&mut e, ON_MIDDLE.0, ON_MIDDLE.1);
+        shift_click(&mut e, 180.0, 130.0);
+        assert_eq!(sel(&e), ["c", "A"]);
+        alt_click(&mut e, ON_MIDDLE.0, ON_MIDDLE.1, false);
+        assert_eq!(route_of(&e, "c"), AUTO_AB);
+        assert_eq!(sel(&e), ["c"]);
+    }
+}
+
+mod an_alt_shift_click_on_a_point_of_a_right_angle_connector_removes_it {
+    use super::*;
+
+    /// An Alt Shift click on a point of a right-angle connector removes it › An Alt Shift click on
+    /// the line of a right-angle connector removes nothing.
+    #[test]
+    fn an_alt_shift_click_on_the_line_of_a_right_angle_connector_removes_nothing() {
+        let mut e = selected(ab("elbow", json!({})), ON_MIDDLE);
+        let steps = e.undo_count();
+        alt_click(&mut e, ON_MIDDLE.0, ON_MIDDLE.1, true);
+        assert_eq!(route_of(&e, "c"), AUTO_AB);
+        assert_eq!(e.document().shapes.len(), 3);
+        assert_eq!(e.undo_count(), steps);
+    }
+}
