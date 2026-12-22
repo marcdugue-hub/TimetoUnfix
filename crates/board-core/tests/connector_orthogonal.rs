@@ -166,3 +166,47 @@ mod an_edited_right_angle_route_is_the_line_of_the_connector_everywhere {
         assert!(sel(&e).is_empty(), "the click on the chord");
     }
 }
+
+/// The path handles the delta of a no-op input lists, as JSON (`null` when none).
+fn path_handles(e: &mut Editor) -> Value {
+    let delta = e.handle(board_core::Input::KeyUp {
+        key: "Shift".to_owned(),
+        mods: mods(),
+        t: 0.0,
+    });
+    serde_json::to_value(&delta).expect("the delta writes")["pathHandles"].clone()
+}
+
+/// A point of the middle segment of the route from A to B, away from its middle and its ends.
+const ON_MIDDLE: (f64, f64) = (330.0, 200.0);
+
+mod a_selected_right_angle_connector_shows_its_points_and_segment_handles {
+    use super::*;
+
+    /// A selected right-angle connector shows its points and segment handles › A right-angle
+    /// connector selected with another shape shows no path handle.
+    #[test]
+    fn a_right_angle_connector_selected_with_another_shape_shows_no_path_handle() {
+        let mut e = ab("elbow", json!({}));
+        click(&mut e, ON_MIDDLE.0, ON_MIDDLE.1);
+        assert_eq!(sel(&e), ["c"]);
+        shift_click(&mut e, 180.0, 130.0);
+        assert_eq!(sel(&e), ["c", "A"]);
+        assert!(path_handles(&mut e).is_null());
+    }
+
+    /// A selected right-angle connector shows its points and segment handles › A locked
+    /// right-angle connector shows no path handle.
+    #[test]
+    fn a_locked_right_angle_connector_shows_no_path_handle() {
+        let mut e = ab("elbow", json!({}));
+        click(&mut e, ON_MIDDLE.0, ON_MIDDLE.1);
+        e.handle(board_core::Input::SetLocked {
+            locked: Some(true),
+            t: 0.0,
+        });
+        assert!(get(&e, "c").locked);
+        assert_eq!(sel(&e), ["c"]);
+        assert!(path_handles(&mut e).is_null());
+    }
+}
