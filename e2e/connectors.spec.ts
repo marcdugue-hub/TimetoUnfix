@@ -2847,3 +2847,38 @@ test.describe('Dragging a point of a right-angle connector keeps the route ortho
 		expect(await readHistory(opened)).toEqual(before)
 	})
 })
+
+test.describe('An Alt click on a segment of a right-angle connector inserts a point', () => {
+	test('An Alt click on an unselected right-angle connector only selects it', async ({ page }) => {
+		const opened = await openElbowAB(page)
+		await altClick(opened, ON_MIDDLE)
+		expect(await selectedIds(opened)).toEqual(['k'])
+		expect(await readRoute(opened, 'k')).toEqual(ELBOW_AB)
+		expect(await readShapes(opened)).toHaveLength(3)
+	})
+
+	test('An Alt click on a right-angle connector selected with another shape inserts nothing', async ({
+		page,
+	}) => {
+		const opened = await openElbowAB(page)
+		await click(opened, ON_MIDDLE)
+		await click(opened, { x: 180, y: 130 }, { shift: true })
+		expect(await selectedIds(opened)).toEqual(['k', 'A'])
+		await altClick(opened, ON_MIDDLE)
+		expect(await readRoute(opened, 'k')).toEqual(ELBOW_AB)
+		expect(await selectedIds(opened)).toEqual(['k'])
+	})
+})
+
+test.describe('An Alt Shift click on a point of a right-angle connector removes it', () => {
+	test('An Alt Shift click on the line of a right-angle connector removes nothing', async ({
+		page,
+	}) => {
+		const opened = await selectedElbowAB(page)
+		const before = await readHistory(opened)
+		await altClick(opened, ON_MIDDLE, true)
+		await expectRoute(opened, 'k', Z)
+		expect(await readShapes(opened)).toHaveLength(3)
+		expect(await readHistory(opened)).toEqual(before)
+	})
+})
