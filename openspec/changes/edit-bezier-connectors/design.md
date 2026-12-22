@@ -1,0 +1,80 @@
+# Design
+
+## Context
+
+A curve connector is today a pure function of its ends: `connectors::route` in `board-core` returns four points (start, two control points, end), and `curve_point`, `line_points`, `point_at`, `fraction_of` and `route_bounds` read exactly four points. The page draws it in `src/app/board/connector.ts` (`connectorPath`, one `C`) and `arrowheads.ts` (`headDirections`), and the end handles in `scene.ts`. The Alt drag that duplicates is decided in `editor.rs` (the press with `mods.alt` on a target). The `Connector` of `board-model` holds `from`, `to`, `route`, `points` (never trusted on reading), the heads and `labelAt`; the server applies patches with `board_model::patch::apply` and never reaches `board-core`. See `proposal.md` for the why.
+
+## Goals / Non-Goals
+
+**Goals**
+
+- One representation of an edited curve, shared by the core, the file, the clipboard, the patches and the page.
+- Gesture rules (which press wins, what Alt and Alt Shift do, the reminder, the undo steps) written so that the orthogonal path editing can reuse them for the elbow route.
+
+**Non-Goals**
+
+- Sharp (corner) joins, editing the elbow or the straight route, snapping knots to the grid or the guides, touch gestures that insert or remove knots, a context-menu entry for Reset path.
+
+## Decisions
+
+### D1. The manual path is relative and optional
+
+`Connector` gains `path: Option<ManualPath>`, written only when present:
+
+```
+path: { start: [dx, dy], end: [dx, dy], knots: [{ x, y, in: [dx, dy], out: [dx, dy] }] }
+```
+
+`start` and `end` are the offsets of the end control handles from their ends, in document axes; each knot holds its absolute point and the offsets of its two handles from it. The route of an edited curve is then the 3n+1 points `start, start+s, k1+in1, k1, k1+out1, …, end+e, end` (n = knots + 1 segments), which is what `points` holds in the file.
+
+Why relative: a knot drag carries its handles for free; an attached end carries its end handle when its shape moves (spec "An edited curve keeps its attachments as its shapes move") without the core tracking anything; copy, paste and page duplication only translate the knots. Alternatives considered: storing the whole absolute control polygon (every attachment move would have to rewrite the end handles and could not tell which points are knots), and offsets in the frame of the anchor (the handle would turn with the shape, but a detach or a re-attachment would need a frame conversion; kept out for simplicity, Reset path gives the automatic curve back).
+
+A Tsify type regenerates the page and agent schema types. `serde` reads `path` leniently: any field that cannot be read drops the whole path (automatic curve, no step, not modified), and the normalisation on opening drops a `path` on a route that is not `curve`. A knot whose handles are not opposite is kept as written (agents may write files); the next drag of one of its handles makes the other opposite. Older builds ignore the unknown field and draw the automatic curve.
+
+### D2. The geometry is a chain of cubic segments in the core
+
+`connectors::route` takes the optional path: with a path, the curve is the chain of D1; without, the automatic curve as today. `curve_point`, `line_points` (each segment flattened at `CURVE_SEGMENTS`), `point_at`, `fraction_of` and `route_bounds` (union of the exact box of each segment) read `points` as overlapping groups of four (`[0..4]`, `[3..7]`, …). The page's `connectorPath` writes one `C` per segment and `headDirections` takes the tangent from the first and the last control point (falling back to the next distinct point when a handle lies on its end, as today). The label, the hit band, the box, the heads and the export all read the same points, so the spec "An edited curve is the line of the connector everywhere" holds by construction.
+
+### D3. Insertion splits exactly, removal merges
+
+An Alt click finds the nearest point of the flattened line (within the hit band), maps it to a segment and a parameter (refined by a few Newton or bisection steps on the segment), and splits that segment with de Casteljau: the drawn curve is unchanged within floating error, and the new knot is smooth (its handles are collinear by construction). Removal replaces the two segments that meet at the knot by one cubic from the previous knot through its `out` handle and the next knot's `in` handle (or the end handles). No least-squares fit: simple, predictable, and reversible by undo.
+
+### D4. Gestures, hit order and smooth joins in the core
+
+The core decides every press, as for the end handles (`editor_connect.rs`). A new `editor_connector_path.rs` holds the path gesture (`PathDrag { id, target: Knot(i) | Control(i), before }`) and the Alt click. The hit order of a press on a selected curve connector is: end handle, knot, control handle (all within 7 screen pixels), then the line, the label and the shapes. A drag of a control handle of an interior knot sets the opposite handle to the opposite direction at its own length (smooth join). The first drag of a control handle of an automatic curve creates the path from the four automatic points. The magnet and the guides are not applied to path points. Escape restores `before` and records nothing; a press without a move records nothing. The delta lists the path handles (`pathHandles`: knots and controls with their route index and document point) only for a single, unlocked, editable curve, and not while the label is open or another gesture runs; the page draws them in `scene.ts` (`data-part="path-knot"`, `"path-control"`, `"path-arm"`, `data-index`), in screen pixels, in the same layer as the end handles, so they never reach an export.
+
+### D5. Alt on a connector no longer duplicates
+
+In the press of `editor.rs`, a target that is a connector skips the Alt duplicate and falls through to the press without Alt; on release under the drag threshold, an Alt click (Alt without Shift) on the line of the single selected curve inserts a knot, and an Alt Shift click on a knot removes it. An Alt drag that starts on another shape duplicates the selection as before, connectors included (clipboard unchanged).
+
+### D6. Moves carry the knots when the connector moves
+
+The move of a selection already moves the free ends of a moved connector; the same offset is applied to its knots (their handle offsets are relative). A connector that is not in the moved set but whose two attached shapes are moved by the same offset in the same move (a Base carrying its members) gets the same offset on its knots. Any other change of an attached shape recomputes the route from the new end point and the unchanged offsets, so only the end and its handle move.
+
+### D7. Reset path and the route switch are commands of the connector style
+
+`editor_connector_style.rs` gains `reset_path` (drops `path` on every selected connector that holds one, one step) and the route choice drops `path` when the chosen route differs; choosing the route a connector already holds leaves its path and adds no step (the existing "same value adds no step" rule). The style bar shows the Reset path button (Lucide `rotate-ccw` glyph, `data-testid="connector-reset-path"`, before the lock button) when the delta says a selected connector holds a path. The label keeps `labelAt`.
+
+### D8. The reminder is a page overlay
+
+`BoardPage.tsx` shows `path-hint`, centred at the bottom of the board area, `pointer-events: none`, outside the SVG of the scene (never exported), when the delta lists path handles and the device class is `desktop`. Its text is `connectorPath.hint` in `en.ts` and `fr.ts` with an `{alt}` placeholder filled with `Option` on macOS and `Alt` elsewhere (the platform the help dialog already reads).
+
+### D9. Travel: file, clipboard, pages, server
+
+The codec writes the shape through `serde`, so `board-file` and `board-io` need no code, only tests. The clipboard text holds the `connector` field; the paste and duplicate translate the knots with the ends. Page duplication copies shapes with new ids and needs no change beyond a test. The server relays patches of the shape and validates them with `board_model`; a reader's board is read-only, which already hides every handle. No part of this change goes through the `HostAdapter`: no file dialog, clipboard path or native menu is involved, and Option is a normal modifier in Electron.
+
+### D10. Tablet
+
+The path handles are drawn on a tablet too and a finger drag on a knot or a handle moves it (the gateway already turns one finger on a shape into a primary pointer). Insertion and removal need a modifier, so they are desktop only in this change; the reminder is not shown on a tablet or a phone. A phone is view only.
+
+## Risks / Trade-offs
+
+- [Every reader of a curve assumed four points] → Grep `Route::Curve`, `route === 'curve'` and `points.length === 4` in the core, the page and the export; the Red tasks cover heads, label, box, hit and export on an edited curve.
+- [An end handle with a fixed document offset looks wrong after the shape is turned or the end is re-attached to another side] → Accepted (D1); Reset path gives the automatic curve back.
+- [The press order changes near the ends] → The end handle still wins; a regression guard keeps "A press on an end handle over an element drags the end".
+- [Removing Alt duplication of connectors breaks tests that Alt-drag a connector] → Only scenarios that press on a rectangle are kept as they are; any test that pressed a connector is rewritten under a Red task, never deleted.
+- [Replay fixtures] → No fixture is re-recorded; the new gestures are covered by native tests in `crates/board-core/tests/connector_path.rs`.
+
+## Migration Plan
+
+No migration: `path` is optional, absent from every existing file, and the format version stays. Rollback: older builds ignore the field and draw the automatic curve.
