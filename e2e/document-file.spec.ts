@@ -25,14 +25,14 @@ import {
 	createShape,
 	currentPage,
 	curveAB,
-	ELBOW_AB,
-	elbowAB,
 	drag,
 	drag as dragOf,
 	dragShapeBy,
 	duplicateShortcut,
+	ELBOW_AB,
 	type ExportChoices,
 	editingId,
+	elbowAB,
 	expectRows,
 	exportAs,
 	fontFamilyOf,
@@ -4681,6 +4681,23 @@ test.describe('The edited right-angle route of a connector travels in the file',
 	const twoRects = () => [box160('A', 100, 100), box160('B', 400, 300)]
 	const openWith = (page: Page, k: Shape) =>
 		openFile(page, buildTtufx({ document: { shapes: [...twoRects(), k] } as unknown as Document }))
+
+	test('Waypoints on a curve connector are dropped', async ({ page }) => {
+		await fresh(page)
+		const k = curveAB('k')
+		k.connector.waypoints = [
+			[330, 150],
+			[330, 350],
+		]
+		const opened = await openWith(page, k)
+		const route = await routeOf(opened, 'k')
+		expect(route).toHaveLength(4)
+		expect(route[0]).toEqual({ x: 260, y: 150 })
+		expect(route[3]).toEqual({ x: 400, y: 350 })
+		const saved = savedConnector((await saveFile(opened)).bytes, 'k')
+		expect(saved?.route).toBe('curve')
+		expect(saved).not.toHaveProperty('waypoints')
+	})
 
 	test('Waypoints that cannot be read open as the automatic route', async ({ page }) => {
 		await fresh(page)
