@@ -73,6 +73,85 @@ mod the_edited_path_of_a_connector_travels_in_the_file {
     }
 }
 
+/// The curve with free ends at (300, 300) and (500, 300) holding the knot (400, 200) with the
+/// handles (375, 200) and (425, 200) and the end handles (350, 300) and (450, 300), as `c`.
+fn free_edited(extra: Value) -> Value {
+    let mut connector = json!({
+        "from": {"x": 300.0, "y": 300.0},
+        "to": {"x": 500.0, "y": 300.0},
+        "route": "curve",
+        "points": [],
+        "path": {
+            "start": [50.0, 0.0],
+            "end": [-50.0, 0.0],
+            "knots": [{"x": 400.0, "y": 200.0, "in": [-25.0, 0.0], "out": [25.0, 0.0]}]
+        }
+    });
+    if let (Some(c), Value::Object(more)) = (connector.as_object_mut(), extra) {
+        c.extend(more);
+    }
+    json!({"id": "c", "kind": "connector", "x": 300.0, "y": 300.0, "w": 200.0, "h": 0.0,
+           "text": "::center:: Yes", "connector": connector})
+}
+
+/// The route of the free edited curve.
+const FREE_ROUTE: [(f64, f64); 7] = [
+    (300.0, 300.0),
+    (350.0, 300.0),
+    (375.0, 200.0),
+    (400.0, 200.0),
+    (425.0, 200.0),
+    (450.0, 300.0),
+    (500.0, 300.0),
+];
+
+mod an_edited_curve_is_the_line_of_the_connector_everywhere {
+    use super::*;
+
+    /// An edited curve is the line of the connector everywhere › The box of an edited curve holds
+    /// the curve.
+    #[test]
+    fn the_box_of_an_edited_curve_holds_the_curve() {
+        let e = opened(vec![free_edited(json!({}))]);
+        assert_eq!(route_of(&e, "c"), FREE_ROUTE);
+        let s = get(&e, "c");
+        let b = (s.x, s.y, s.x + s.w, s.y + s.h);
+        for (got, want) in [b.0, b.1, b.2, b.3]
+            .into_iter()
+            .zip([300.0, 200.0, 500.0, 300.0])
+        {
+            assert!((got - want).abs() < 1e-6, "box {b:?}");
+        }
+    }
+
+    /// An edited curve is the line of the connector everywhere › The label sits at its fraction of
+    /// the edited curve.
+    #[test]
+    fn the_label_sits_at_its_fraction_of_the_edited_curve() {
+        let e = opened(vec![free_edited(json!({}))]);
+        assert_eq!(route_of(&e, "c"), FREE_ROUTE);
+        let c = connector_of(&e, "c");
+        let centre = board_core::connectors::point_at(c.route, &c.points, c.label_at());
+        assert!(
+            (centre.x - 400.0).abs() <= 0.5 && (centre.y - 200.0).abs() <= 0.5,
+            "{centre:?}"
+        );
+    }
+
+    /// An edited curve is the line of the connector everywhere › An edited curve is hit along its
+    /// length and not along its chord.
+    #[test]
+    fn an_edited_curve_is_hit_along_its_length_and_not_along_its_chord() {
+        let mut e = opened(vec![free_edited(json!({}))]);
+        click(&mut e, 359.38, 250.0);
+        assert_eq!(sel(&e), ["c"], "the click on the curve");
+        click(&mut e, 900.0, 900.0);
+        assert!(sel(&e).is_empty());
+        click(&mut e, 400.0, 299.0);
+        assert!(sel(&e).is_empty(), "the click on the chord");
+    }
+}
+
 mod path_editing_keeps_the_automatic_curve_and_the_other_routes {
     use super::*;
 
