@@ -88,3 +88,17 @@ mod the_edited_right_angle_route_of_a_connector_travels_in_the_file {
         assert_eq!(e.undo_count(), 0);
     }
 }
+
+mod path_editing_keeps_the_automatic_curve_and_the_other_routes {
+    use super::*;
+
+    /// Path editing keeps the automatic curve and the other routes › A right-angle connector saved
+    /// without waypoints opens as the automatic route.
+    #[test]
+    fn a_right_angle_connector_saved_without_waypoints_opens_as_the_automatic_route() {
+        let e = ab("elbow", json!({}));
+        assert_eq!(route_of(&e, "c"), AUTO_AB);
+        assert!(!e.modified());
+        assert_eq!(e.undo_count(), 0);
+    }
+}
