@@ -762,3 +762,120 @@ mod an_alt_shift_click_on_a_point_of_a_right_angle_connector_removes_it {
         assert_eq!(e.undo_count(), steps);
     }
 }
+
+/// The magnet and the guides off, as the scenarios of the moves say.
+fn free_moves(e: &mut Editor) {
+    e.handle(board_core::Input::SetSnap {
+        enabled: false,
+        t: 0.0,
+    });
+    guides_off(e);
+}
+
+/// `route` moved by (`dx`, `dy`).
+fn shifted(route: &[(f64, f64)], dx: f64, dy: f64) -> Vec<(f64, f64)> {
+    route.iter().map(|p| (p.0 + dx, p.1 + dy)).collect()
+}
+
+/// The manual route of the scenarios of the attachments: (370, 150), (370, 350) between A and B.
+fn edited_ab() -> Editor {
+    ab(
+        "elbow",
+        json!({"waypoints": [[370.0, 150.0], [370.0, 350.0]]}),
+    )
+}
+
+const EDITED_AB: [(f64, f64); 4] = [
+    (260.0, 150.0),
+    (370.0, 150.0),
+    (370.0, 350.0),
+    (400.0, 350.0),
+];
+
+mod an_edited_right_angle_route_keeps_its_attachments_as_its_shapes_move {
+    use super::*;
+
+    /// An edited right-angle route keeps its attachments as its shapes move › An attached shape
+    /// carries its end and the point next to it.
+    #[test]
+    fn an_attached_shape_carries_its_end_and_the_point_next_to_it() {
+        let mut e = edited_ab();
+        free_moves(&mut e);
+        assert_eq!(route_of(&e, "c"), EDITED_AB);
+        let want = [
+            (260.0, 150.0),
+            (370.0, 150.0),
+            (370.0, 450.0),
+            (400.0, 450.0),
+        ];
+        drag_without_release(&mut e, (500.0, 380.0), (500.0, 480.0));
+        assert_eq!(pos(&e, "B"), (400.0, 400.0));
+        assert_eq!(route_of(&e, "c"), want, "during the drag");
+        up(&mut e, 500.0, 480.0);
+        assert_eq!(route_of(&e, "c"), want, "after the release");
+        assert_eq!(attachments(&e).1, Some("B:Left".to_owned()));
+    }
+
+    /// An edited right-angle route keeps its attachments as its shapes move › An end moved to
+    /// another anchor keeps leaving along its direction.
+    #[test]
+    fn an_end_moved_to_another_anchor_keeps_leaving_along_its_direction() {
+        let mut e = selected(edited_ab(), (300.0, 150.0));
+        drag(&mut e, (400.0, 350.0), (480.0, 300.0));
+        assert_eq!(
+            route_of(&e, "c"),
+            [
+                (260.0, 150.0),
+                (370.0, 150.0),
+                (370.0, 280.0),
+                (480.0, 280.0),
+                (480.0, 300.0)
+            ]
+        );
+        assert_eq!(attachments(&e).1, Some("B:Top".to_owned()));
+    }
+
+    /// An edited right-angle route keeps its attachments as its shapes move › A moved edited
+    /// right-angle route carries its points.
+    #[test]
+    fn a_moved_edited_right_angle_route_carries_its_points() {
+        let mut e = opened(vec![free_u()]);
+        free_moves(&mut e);
+        click(&mut e, 300.0, 270.0);
+        assert_eq!(sel(&e), ["c"]);
+        key(&mut e, "ArrowRight", shift());
+        assert_eq!(route_of(&e, "c"), shifted(&FREE_U, 10.0, 0.0));
+        undo(&mut e);
+        assert_eq!(route_of(&e, "c"), FREE_U);
+    }
+
+    /// An edited right-angle route keeps its attachments as its shapes move › The points of a
+    /// right-angle route between members follow their Base.
+    #[test]
+    fn the_points_of_a_right_angle_route_between_members_follow_their_base() {
+        let mut e = opened(vec![
+            json!({"id": "B", "kind": "base", "x": 100.0, "y": 100.0, "w": 600.0, "h": 400.0}),
+            json!({"id": "C1", "kind": "crewBar", "parent": "B",
+                   "x": 200.0, "y": 250.0, "w": 100.0, "h": 44.0}),
+            json!({"id": "C2", "kind": "crewBar", "parent": "B",
+                   "x": 450.0, "y": 250.0, "w": 100.0, "h": 44.0}),
+            json!({"id": "c", "kind": "connector", "x": 0.0, "y": 0.0, "w": 0.0, "h": 0.0,
+            "connector": {
+                "from": {"x": 300.0, "y": 272.0, "shape": "C1", "anchor": "right"},
+                "to": {"x": 450.0, "y": 272.0, "shape": "C2", "anchor": "left"},
+                "route": "elbow",
+                "points": [],
+                "waypoints": [[375.0, 272.0]]
+            }}),
+        ]);
+        free_moves(&mut e);
+        let before = route_of(&e, "c");
+        assert_eq!(before, [(300.0, 272.0), (375.0, 272.0), (450.0, 272.0)]);
+        drag(&mut e, (400.0, 450.0), (500.0, 450.0));
+        assert_eq!(pos(&e, "B"), (200.0, 100.0));
+        assert_eq!(route_of(&e, "c"), shifted(&before, 100.0, 0.0));
+        undo(&mut e);
+        assert_eq!(pos(&e, "B"), (100.0, 100.0));
+        assert_eq!(route_of(&e, "c"), before);
+    }
+}
