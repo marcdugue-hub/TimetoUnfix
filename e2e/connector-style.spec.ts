@@ -8,6 +8,7 @@ import {
 	connector,
 	connectorIds,
 	copyShortcut,
+	curveAB,
 	drawFrom,
 	duplicateShortcut,
 	type HeadWord,
@@ -16,6 +17,7 @@ import {
 	openFile,
 	pasteShortcut,
 	press,
+	readCamera,
 	readHead,
 	readHistory,
 	readShape,
@@ -24,6 +26,7 @@ import {
 	rect,
 	redo,
 	release,
+	SPEC_PATH,
 	saveFile,
 	screenBox,
 	seed,
@@ -870,5 +873,76 @@ test.describe('The line color of a connector can be a document color', () => {
 		await setDocumentColors(page, [{ slot: 2, hex: '#aa3300' }])
 		await expect(lineOf(page, 'k')).toHaveAttribute('stroke', '#227901')
 		expect(await readShape(page, 'k')).not.toHaveProperty('colorRefs')
+	})
+})
+
+// ------------------------------------------------------------- change `edit-bezier-connectors`
+
+/** A point of the first segment of the edited curve of `SPEC_PATH`, away from its handles. */
+const ON_FIRST = { x: 289.77, y: 156.88 }
+
+/** The window of an opened file holding A, B and the edited curve `k` of `SPEC_PATH`, selected. */
+async function selectedEditedCurve(page: Page, label?: { at: number }): Promise<Page> {
+	const k = curveAB('k', SPEC_PATH)
+	if (label) {
+		k.connector.labelAt = label.at
+		k.text = '::center:: Yes'
+	}
+	const opened = await openFile(page, fileOf([rect('A', 100, 100), rect('B', 380, 260), k]))
+	await click(opened, ON_FIRST)
+	expect(await selectedIds(opened)).toEqual(['k'])
+	expect(await routeOf(opened, 'k')).toHaveLength(7)
+	return opened
+}
+
+/** The route of the edited curve of `SPEC_PATH`. */
+const EDITED: P[] = [
+	[260, 150],
+	[310, 150],
+	[315, 190],
+	[320, 230],
+	[325, 270],
+	[330, 310],
+	[380, 310],
+]
+
+test.describe('Reset path gives the automatic curve back', () => {
+
+	test('Reset path is not shown for an automatic curve', async ({ page }) => {
+		await seed(page, joined([380, 260], 'curve'))
+		await click(page, { x: 320, y: 230 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await expect(styleBar(page)).toBeVisible()
+		await expect(page.getByTestId('connector-reset-path')).toHaveCount(0)
+	})
+})
+
+test.describe('Choosing a path drops the manual path', () => {
+
+	test('The label keeps its fraction when the path is dropped', async ({ page }) => {
+		const opened = await selectedEditedCurve(page, { at: 0.25 })
+		await choose(opened, 'connector-route', 'route-straight')
+		expect((await connectorField(opened, 'k')).labelAt).toBe(0.25)
+		const label = opened.locator('[data-shape-id="k"] [data-part="label"]')
+		await expect(label).toHaveCount(1)
+		const box = await label.boundingBox()
+		if (!box) throw new Error('no label drawn')
+		const camera = await readCamera(opened)
+		const board = await opened.getByTestId('board').boundingBox()
+		if (!board) throw new Error('no board')
+		const cx = (box.x + box.width / 2 - board.x) / camera.zoom + camera.x
+		const cy = (box.y + box.height / 2 - board.y) / camera.zoom + camera.y
+		expect(Math.abs(cx - 290)).toBeLessThanOrEqual(0.5)
+		expect(Math.abs(cy - 190)).toBeLessThanOrEqual(0.5)
+	})
+
+	test('Choosing curve for an edited curve changes nothing', async ({ page }) => {
+		const opened = await selectedEditedCurve(page)
+		const before = await readHistory(opened)
+		const path = (await connectorField(opened, 'k')).path
+		await choose(opened, 'connector-route', 'route-curve')
+		expect(await routeOf(opened, 'k')).toEqual(EDITED)
+		expect((await connectorField(opened, 'k')).path).toEqual(path)
+		expect(await readHistory(opened)).toEqual(before)
 	})
 })
