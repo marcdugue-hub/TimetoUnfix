@@ -15,7 +15,9 @@ import {
 	curveAB,
 	drag,
 	drawFrom,
+	ELBOW_AB,
 	editingId,
+	elbowAB,
 	exportAs,
 	freeText,
 	type HeadWord,
@@ -1865,6 +1867,20 @@ test.describe('Path editing keeps the automatic curve and the other routes', () 
 	test('A curve saved without a path opens as the automatic curve', async ({ page }) => {
 		const opened = await openShapes(page, [...rectsAB(), curveAB('k')])
 		expect(await readRoute(opened, 'k')).toEqual(AUTO_ROUTE)
+		expect(await readHistory(opened)).toMatchObject({ undo: 0, redo: 0 })
+		expect(await opened.title()).toBe('TimeToUnfix')
+	})
+})
+
+/** Rectangles A at (100, 100) and B at (400, 300), both 160 by 100 (edit-orthogonal-connectors). */
+const rectsAB2 = () => [rect('A', 100, 100), rect('B', 400, 300)]
+
+test.describe('Path editing keeps the automatic curve and the other routes', () => {
+	test('A right-angle connector saved without waypoints opens as the automatic route', async ({
+		page,
+	}) => {
+		const opened = await openShapes(page, [...rectsAB2(), elbowAB('k')])
+		expect(await readRoute(opened, 'k')).toEqual(ELBOW_AB)
 		expect(await readHistory(opened)).toMatchObject({ undo: 0, redo: 0 })
 		expect(await opened.title()).toBe('TimeToUnfix')
 	})
