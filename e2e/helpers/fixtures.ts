@@ -34,6 +34,11 @@ export interface ConnectorData {
 	endHead?: HeadWord
 	/** The manual path of an edited curve (change `edit-bezier-connectors`), absent for none. */
 	path?: PathData
+	/**
+	 * The manual route of an edited right-angle connector (change `edit-orthogonal-connectors`):
+	 * its interior points, absent for none.
+	 */
+	waypoints?: [number, number][]
 }
 
 /** A knot of a manual path: its point and the offsets of its two control handles. */
@@ -93,6 +98,30 @@ export function curveAB(id: string, path?: PathData): Shape & { connector: Conne
 	if (path) c.connector.path = path
 	return c
 }
+
+/**
+ * A right-angle connector `id` from the right anchor of `A` to the left anchor of `B` (change
+ * `edit-orthogonal-connectors`), holding the waypoints given (none for the automatic route).
+ */
+export function elbowAB(
+	id: string,
+	waypoints?: [number, number][],
+): Shape & { connector: ConnectorData } {
+	const c = connector(id, { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }, 'elbow')
+	if (waypoints) c.connector.waypoints = waypoints
+	return c
+}
+
+/**
+ * The automatic right-angle route from the right anchor of A at (100, 100) to the left anchor of B
+ * at (400, 300), both 160 by 100 (change `edit-orthogonal-connectors`).
+ */
+export const ELBOW_AB = [
+	{ x: 260, y: 150 },
+	{ x: 330, y: 150 },
+	{ x: 330, y: 350 },
+	{ x: 400, y: 350 },
+]
 
 /** An arrowhead word of a connector (spec `connectors`, change `connector-style`). */
 export type HeadWord = 'none' | 'arrow' | 'triangle' | 'circle' | 'diamond'

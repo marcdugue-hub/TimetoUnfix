@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import type { Document } from '../src/core-pkg/board'
+import type { Document, Shape } from '../src/core-pkg/board'
 import {
 	AUTO_ROUTE,
 	applyProperties,
@@ -25,6 +25,8 @@ import {
 	createShape,
 	currentPage,
 	curveAB,
+	ELBOW_AB,
+	elbowAB,
 	drag,
 	drag as dragOf,
 	dragShapeBy,
@@ -4666,5 +4668,52 @@ test.describe('The edited path of a connector travels in the file', () => {
 		const saved = savedConnector(first.bytes, 'k')
 		expect(saved?.route).toBe('curve')
 		expect(saved).not.toHaveProperty('path')
+	})
+})
+
+test.describe('The edited right-angle route of a connector travels in the file', () => {
+	type Saved = { id: string; connector?: { route: string; waypoints?: unknown } }
+	const savedConnector = (bytes: Uint8Array, id: string) =>
+		(
+			(readTtufx(bytes).document as unknown as { pages: { shapes: Saved[] }[] }).pages[0]?.shapes ??
+			[]
+		).find((s) => s.id === id)?.connector
+	const twoRects = () => [box160('A', 100, 100), box160('B', 400, 300)]
+	const openWith = (page: Page, k: Shape) =>
+		openFile(page, buildTtufx({ document: { shapes: [...twoRects(), k] } as unknown as Document }))
+
+	test('Waypoints that cannot be read open as the automatic route', async ({ page }) => {
+		await fresh(page)
+		const k = elbowAB('k')
+		;(k.connector as unknown as { waypoints: unknown }).waypoints = 'left'
+		const opened = await openWith(page, k)
+		expect(await routeOf(opened, 'k')).toEqual(ELBOW_AB)
+		expect(await readHistory(opened)).toMatchObject({ undo: 0, redo: 0 })
+		expect(await opened.title()).toBe('TimeToUnfix')
+	})
+
+	test('Waypoints that are not orthogonal are dropped on opening', async ({ page }) => {
+		await fresh(page)
+		const opened = await openWith(
+			page,
+			elbowAB('k', [
+				[330, 150],
+				[360, 350],
+			]),
+		)
+		expect(await routeOf(opened, 'k')).toEqual(ELBOW_AB)
+		expect(await readHistory(opened)).toMatchObject({ undo: 0, redo: 0 })
+		expect(await opened.title()).toBe('TimeToUnfix')
+	})
+
+	test('A right-angle connector with no manual route writes no waypoints', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [...twoRects(), elbowAB('k')] } as Document)
+		const first = await saveFile(page)
+		const second = await saveFile(page)
+		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
+		const saved = savedConnector(first.bytes, 'k')
+		expect(saved?.route).toBe('elbow')
+		expect(saved).not.toHaveProperty('waypoints')
 	})
 })
