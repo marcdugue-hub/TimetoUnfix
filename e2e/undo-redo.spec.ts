@@ -4322,6 +4322,54 @@ test.describe('Editing a right-angle route is one undo step per gesture', () => 
 		expect(await waypointsOf(page, 'k')).toBeUndefined()
 	})
 
+	/** A click at a document point with Alt held, and Shift when `shift` is true. */
+	const altClick = async (page: Page, at: { x: number; y: number }, shift = false) => {
+		await page.keyboard.down('Alt')
+		if (shift) await page.keyboard.down('Shift')
+		await click(page, at)
+		if (shift) await page.keyboard.up('Shift')
+		await page.keyboard.up('Alt')
+	}
+
+	test('Inserting a point on a right-angle route is one undo step', async ({ page }) => {
+		await selectedElbow(page)
+		await altClick(page, { x: 332, y: 220 })
+		const after = await readRoute(page, 'k')
+		expect(after).toHaveLength(5)
+		await undo(page)
+		expect(await readRoute(page, 'k')).toEqual(ELBOW_AB)
+		expect(await waypointsOf(page, 'k')).toBeUndefined()
+		await redo(page)
+		expect(await readRoute(page, 'k')).toEqual(after)
+		expect(await waypointsOf(page, 'k')).toBeTruthy()
+	})
+
+	test('Removing a point of a right-angle route is one undo step', async ({ page }) => {
+		const inserted: [number, number][] = [
+			[330, 150],
+			[330, 220],
+			[330, 350],
+		]
+		await selectedElbow(page, inserted)
+		await altClick(page, { x: 330, y: 220 }, true)
+		expect(await readRoute(page, 'k')).toHaveLength(4)
+		await undo(page)
+		expect(await readRoute(page, 'k')).toContainEqual({ x: 330, y: 220 })
+		expect(await waypointsOf(page, 'k')).toEqual(inserted)
+	})
+
+	test('A canceled segment drag records no step', async ({ page }) => {
+		await selectedElbow(page)
+		await altClick(page, { x: 332, y: 220 })
+		expect(await readRoute(page, 'k')).toHaveLength(5)
+		await drawFrom(page, { x: 295, y: 150 }, { x: 295, y: 180 }, { release: false })
+		await page.keyboard.press('Escape')
+		await page.mouse.up()
+		await undo(page)
+		expect(await readRoute(page, 'k')).toEqual(ELBOW_AB)
+		expect(await waypointsOf(page, 'k')).toBeUndefined()
+	})
+
 	test('Dragging an elbow is one undo step', async ({ page }) => {
 		await selectedElbow(page)
 		await drawFrom(page, { x: 330, y: 350 }, { x: 330, y: 380 })
