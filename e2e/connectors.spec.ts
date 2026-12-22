@@ -1800,7 +1800,7 @@ test.describe('An edited curve is the line of the connector everywhere', () => {
 		const opened = await openShapes(page, [freeEdited()])
 		await click(opened, { x: 359.38, y: 250 })
 		expect(await selectedIds(opened)).toEqual(['c'])
-		await click(opened, { x: 900, y: 700 })
+		await click(opened, { x: 700, y: 500 })
 		expect(await selectedIds(opened)).toEqual([])
 		await click(opened, { x: 400, y: 299 })
 		expect(await selectedIds(opened)).toEqual([])
