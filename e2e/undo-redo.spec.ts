@@ -4194,4 +4194,59 @@ test.describe('Editing the path of a connector is one undo step per gesture', ()
 		expect(await readRoute(page, 'k')).toEqual(AUTO_ROUTE)
 		expect(await pathOf(page, 'k')).toBeUndefined()
 	})
+
+	/** A click at a document point with Alt held, and Shift when `shift` is true. */
+	const altClick = async (page: Page, at: { x: number; y: number }, shift = false) => {
+		await page.keyboard.down('Alt')
+		if (shift) await page.keyboard.down('Shift')
+		await click(page, at)
+		if (shift) await page.keyboard.up('Shift')
+		await page.keyboard.up('Alt')
+	}
+
+	test('Inserting a knot is one undo step', async ({ page }) => {
+		await seed(page, {
+			shapes: [...twoRects(), curveAB('k')],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 320, y: 230 })
+		await altClick(page, { x: 320, y: 230 })
+		const after = await readRoute(page, 'k')
+		expect(after).toHaveLength(7)
+		await undo(page)
+		expect(await readRoute(page, 'k')).toEqual(AUTO_ROUTE)
+		expect(await pathOf(page, 'k')).toBeUndefined()
+		await redo(page)
+		expect(await readRoute(page, 'k')).toEqual(after)
+		expect(await pathOf(page, 'k')).toBeTruthy()
+	})
+
+	test('Removing a knot is one undo step', async ({ page }) => {
+		await seed(page, {
+			shapes: [...twoRects(), curveAB('k', SPEC_PATH)],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 289.77, y: 156.88 })
+		await altClick(page, { x: 320, y: 230 }, true)
+		expect(await readRoute(page, 'k')).toHaveLength(4)
+		await undo(page)
+		expect(await readRoute(page, 'k')).toEqual(SPEC_ROUTE)
+		expect(await pathOf(page, 'k')).toEqual(SPEC_PATH)
+	})
+
+	test('A canceled knot drag records no step', async ({ page }) => {
+		await seed(page, {
+			shapes: [...twoRects(), curveAB('k')],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 320, y: 230 })
+		await altClick(page, { x: 320, y: 230 })
+		expect(await readRoute(page, 'k')).toHaveLength(7)
+		await drawFrom(page, { x: 320, y: 230 }, { x: 420, y: 230 }, { release: false })
+		await page.keyboard.press('Escape')
+		await page.mouse.up()
+		await undo(page)
+		expect(await readRoute(page, 'k')).toEqual(AUTO_ROUTE)
+		expect(await pathOf(page, 'k')).toBeUndefined()
+	})
 })
