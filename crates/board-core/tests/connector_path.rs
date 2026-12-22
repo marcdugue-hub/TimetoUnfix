@@ -756,18 +756,18 @@ mod an_edited_curve_keeps_its_attachments_as_its_shapes_move {
             json!({"id": "C2", "kind": "crewBar", "parent": "B",
                    "x": 450.0, "y": 250.0, "w": 100.0, "h": 44.0}),
             json!({"id": "c", "kind": "connector", "x": 0.0, "y": 0.0, "w": 0.0, "h": 0.0,
-                   "connector": {
-                       "from": {"x": 300.0, "y": 272.0, "shape": "C1", "anchor": "right"},
-                       "to": {"x": 450.0, "y": 272.0, "shape": "C2", "anchor": "left"},
-                       "route": "curve",
-                       "points": [],
-                       "path": {
-                           "start": [50.0, 0.0],
-                           "end": [-50.0, 0.0],
-                           "knots": [{"x": 375.0, "y": 200.0, "in": [-25.0, 0.0],
-                                      "out": [25.0, 0.0]}]
-                       }
-                   }}),
+            "connector": {
+                "from": {"x": 300.0, "y": 272.0, "shape": "C1", "anchor": "right"},
+                "to": {"x": 450.0, "y": 272.0, "shape": "C2", "anchor": "left"},
+                "route": "curve",
+                "points": [],
+                "path": {
+                    "start": [50.0, 0.0],
+                    "end": [-50.0, 0.0],
+                    "knots": [{"x": 375.0, "y": 200.0, "in": [-25.0, 0.0],
+                               "out": [25.0, 0.0]}]
+                }
+            }}),
         ]);
         free_moves(&mut e);
         let before = route_of(&e, "c");
