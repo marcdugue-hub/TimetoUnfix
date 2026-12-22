@@ -2183,6 +2183,39 @@ test.describe('An Alt click on the line of the curve inserts a knot', () => {
 		expect(Math.abs((knots[1]?.[0] ?? 0) - 333.13)).toBeLessThanOrEqual(0.01)
 		expect(Math.abs((knots[1]?.[1] ?? 0) - 285)).toBeLessThanOrEqual(0.01)
 	})
+	test('An Alt click on an unselected connector only selects it', async ({ page }) => {
+		const opened = await openCurveAB(page)
+		await altClick(opened, { x: 320, y: 230 })
+		expect(await selectedIds(opened)).toEqual(['k'])
+		expect(await readRoute(opened, 'k')).toEqual(AUTO_ROUTE)
+		expect(await readShapes(opened)).toHaveLength(3)
+	})
+
+	test('An Alt click on a straight connector inserts nothing', async ({ page }) => {
+		const opened = await openShapes(page, [
+			...rectsAB(),
+			connector('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }, 'straight'),
+		])
+		await click(opened, { x: 320, y: 230 })
+		expect(await selectedIds(opened)).toEqual(['k'])
+		const before = await readHistory(opened)
+		await altClick(opened, { x: 320, y: 230 })
+		await expectRoute(opened, 'k', [
+			[260, 150],
+			[380, 310],
+		])
+		expect(await readHistory(opened)).toEqual(before)
+	})
+
+	test('An Alt click on a curve selected with another shape inserts nothing', async ({ page }) => {
+		const opened = await openCurveAB(page)
+		await click(opened, { x: 320, y: 230 })
+		await click(opened, { x: 180, y: 130 }, { shift: true })
+		expect(await selectedIds(opened)).toEqual(['k', 'A'])
+		await altClick(opened, { x: 320, y: 230 })
+		expect(await readRoute(opened, 'k')).toEqual(AUTO_ROUTE)
+		expect(await selectedIds(opened)).toEqual(['k'])
+	})
 })
 
 test.describe('An Alt Shift click on an interior knot removes it', () => {
@@ -2198,5 +2231,31 @@ test.describe('An Alt Shift click on an interior knot removes it', () => {
 		await expect(opened.locator('[data-part="path-knot"]')).toHaveCount(0)
 		const k = (await readShape(opened, 'k')) as { connector?: { path?: unknown } }
 		expect(k.connector?.path).toBeTruthy()
+	})
+
+	test('An Alt Shift click on the line removes nothing', async ({ page }) => {
+		const opened = await selectedEdited(page)
+		const before = await readHistory(opened)
+		await altClick(opened, ON_FIRST, true)
+		await expectRoute(opened, 'k', SPEC)
+		expect(await readShapes(opened)).toHaveLength(3)
+		expect(await readHistory(opened)).toEqual(before)
+	})
+})
+
+test.describe('Path editing keeps the automatic curve and the other routes', () => {
+	test('A straight connector stays one segment', async ({ page }) => {
+		const opened = await openShapes(page, [
+			rect('A', 100, 100),
+			rect('B', 400, 300),
+			connector('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }, 'straight'),
+		])
+		await click(opened, { x: 330, y: 250 })
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await altClick(opened, { x: 330, y: 250 })
+		await expectRoute(opened, 'k', [
+			[260, 150],
+			[400, 350],
+		])
 	})
 })
