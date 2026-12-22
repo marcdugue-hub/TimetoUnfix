@@ -37,6 +37,7 @@ import {
 	redo,
 	release,
 	rotateTo,
+	SPEC_PATH,
 	saveFile,
 	seed,
 	selectAllShortcut,
@@ -1857,5 +1858,132 @@ test.describe('Path editing keeps the automatic curve and the other routes', () 
 		expect(await readRoute(opened, 'k')).toEqual(AUTO_ROUTE)
 		expect(await readHistory(opened)).toMatchObject({ undo: 0, redo: 0 })
 		expect(await opened.title()).toBe('TimeToUnfix')
+	})
+})
+
+/** The path handles of `part` (`path-knot` or `path-control`) as their document points, rounded. */
+async function pathPoints(page: Page, part: 'path-knot' | 'path-control'): Promise<P[]> {
+	return page
+		.locator(`[data-part="${part}"]`)
+		.evaluateAll((nodes) =>
+			nodes.map((n) => [Number(n.getAttribute('data-x')), Number(n.getAttribute('data-y'))]),
+		)
+		.then((list) => list.map(([x, y]): P => [round(x ?? 0), round(y ?? 0)]))
+}
+
+/** The window of an opened file holding A and B joined by the curve `k` with `path`. */
+async function openCurveAB(page: Page, path?: typeof SPEC_PATH): Promise<Page> {
+	return openShapes(page, [...rectsAB(), curveAB('k', path)])
+}
+
+test.describe('A selected curve connector shows its knots and control handles', () => {
+	test('An automatic curve shows its two control handles', async ({ page }) => {
+		const opened = await openCurveAB(page)
+		await click(opened, { x: 320, y: 230 })
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await expect(opened.locator('[data-part="path-control"]')).toHaveCount(2)
+		expect(await pathPoints(opened, 'path-control')).toEqual([
+			[360, 150],
+			[280, 310],
+		])
+		await expect(opened.locator('[data-part="path-arm"]')).toHaveCount(2)
+		await expect(opened.locator('[data-part="path-knot"]')).toHaveCount(0)
+		await expect(opened.locator('[data-part="end-handle"]')).toHaveCount(2)
+	})
+
+	test('An edited curve shows its knots and all its control handles', async ({ page }) => {
+		const opened = await openCurveAB(page, SPEC_PATH)
+		await click(opened, { x: 289.77, y: 156.88 })
+		expect(await selectedIds(opened)).toEqual(['k'])
+		const knot = opened.locator('[data-part="path-knot"]')
+		await expect(knot).toHaveCount(1)
+		expect(await pathPoints(opened, 'path-knot')).toEqual([[320, 230]])
+		expect(await knot.evaluate((n) => n.tagName.toLowerCase())).toBe('rect')
+		await expect(knot).toHaveAttribute('fill', '#fff')
+		await expect(knot).toHaveAttribute('stroke', '#2f80ed')
+		expect(await pathPoints(opened, 'path-control')).toEqual([
+			[310, 150],
+			[315, 190],
+			[325, 270],
+			[330, 310],
+		])
+	})
+
+	test('An elbow or a straight connector shows no path handle', async ({ page }) => {
+		const opened = await openShapes(page, [
+			...rectsAB(),
+			curveAB('k'),
+			connector('e', { x: 300, y: 500 }, { x: 500, y: 600 }),
+			connector('s', { x: 300, y: 700 }, { x: 500, y: 700 }, 'straight'),
+		])
+		// The curve shows them, then neither the elbow nor the straight connector does.
+		await click(opened, { x: 320, y: 230 })
+		await expect(opened.locator('[data-part="path-control"]')).toHaveCount(2)
+		for (const [id, at] of [
+			['e', { x: 400, y: 500 }],
+			['s', { x: 400, y: 700 }],
+		] as const) {
+			await click(opened, at)
+			expect(await selectedIds(opened)).toEqual([id])
+			await expect(opened.locator('[data-part="end-handle"]'), id).toHaveCount(2)
+			await expect(opened.locator('[data-part="path-control"]'), id).toHaveCount(0)
+			await expect(opened.locator('[data-part="path-knot"]'), id).toHaveCount(0)
+		}
+	})
+
+	test('A connector selected with another shape shows no path handle', async ({ page }) => {
+		const opened = await openCurveAB(page)
+		await click(opened, { x: 320, y: 230 })
+		await expect(opened.locator('[data-part="path-control"]')).toHaveCount(2)
+		await opened.keyboard.down('Shift')
+		await click(opened, { x: 180, y: 130 })
+		await opened.keyboard.up('Shift')
+		expect(await selectedIds(opened)).toEqual(['k', 'A'])
+		await expect(opened.locator('[data-part="path-control"]')).toHaveCount(0)
+		await expect(opened.locator('[data-part="path-knot"]')).toHaveCount(0)
+	})
+
+	test('A locked curve shows no path handle', async ({ page }) => {
+		const locked = {
+			...connector('l', { x: 300, y: 500 }, { x: 500, y: 600 }, 'curve'),
+			locked: true,
+		}
+		const opened = await openShapes(page, [...rectsAB(), curveAB('k'), locked])
+		// The unlocked curve shows them, then the locked one does not.
+		await click(opened, { x: 320, y: 230 })
+		await expect(opened.locator('[data-part="path-control"]')).toHaveCount(2)
+		await click(opened, { x: 400, y: 550 })
+		expect(await selectedIds(opened)).toEqual(['l'])
+		await expect(opened.locator('[data-part="end-handle"]')).toHaveCount(2)
+		await expect(opened.locator('[data-part="path-control"]')).toHaveCount(0)
+		await expect(opened.locator('[data-part="path-knot"]')).toHaveCount(0)
+	})
+
+	test('The path handles hide while the label is open', async ({ page }) => {
+		const opened = await openCurveAB(page)
+		await click(opened, { x: 320, y: 230 })
+		await expect(opened.locator('[data-part="path-control"]')).toHaveCount(2)
+		const at = await toScreen(opened, { x: 320, y: 230 })
+		await opened.mouse.dblclick(at.x, at.y)
+		expect(await editingId(opened)).toBe('k')
+		await expect(opened.locator('[data-part="path-control"]')).toHaveCount(0)
+		await expect(opened.locator('[data-part="path-knot"]')).toHaveCount(0)
+	})
+
+	test('The path handles keep their size at every zoom', async ({ page }) => {
+		const opened = await openCurveAB(page)
+		const sizes: number[] = []
+		for (const zoom of [0.5, 2]) {
+			await setCamera(opened, { x: 0, y: 0, zoom })
+			await click(opened, { x: 320, y: 230 })
+			expect(await selectedIds(opened)).toEqual(['k'])
+			const control = opened.locator('[data-part="path-control"]').first()
+			await expect(control).toHaveCount(1)
+			const box = await control.boundingBox()
+			sizes.push(box?.width ?? 0)
+			await click(opened, { x: 900, y: 100 })
+		}
+		expect(sizes[0]).toBeGreaterThan(0)
+		expect(sizes[1]).toBeCloseTo(sizes[0] ?? 0, 1)
 	})
 })
