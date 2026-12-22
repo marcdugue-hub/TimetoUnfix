@@ -799,7 +799,8 @@ pub const WAYPOINT_ALIGNED: f64 = 1e-6;
 /// Whether each pair of consecutive points lies on one horizontal or one vertical line.
 pub fn orthogonal(points: &[[f64; 2]]) -> bool {
     points.windows(2).all(|w| {
-        (w[0][0] - w[1][0]).abs() <= WAYPOINT_ALIGNED || (w[0][1] - w[1][1]).abs() <= WAYPOINT_ALIGNED
+        (w[0][0] - w[1][0]).abs() <= WAYPOINT_ALIGNED
+            || (w[0][1] - w[1][1]).abs() <= WAYPOINT_ALIGNED
     })
 }
 
@@ -817,11 +818,7 @@ where
         Other(serde::de::IgnoredAny),
     }
     Ok(match Option::<Lenient>::deserialize(deserializer)? {
-        Some(Lenient::Known(points))
-            if !points.is_empty() && orthogonal(&points) =>
-        {
-            Some(points)
-        }
+        Some(Lenient::Known(points)) if !points.is_empty() && orthogonal(&points) => Some(points),
         _ => None,
     })
 }
