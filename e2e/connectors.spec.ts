@@ -2667,12 +2667,151 @@ async function selectedElbowAB(page: Page, waypoints?: P[], at = ON_MIDDLE): Pro
 }
 
 test.describe('Dragging a segment of a right-angle connector moves it perpendicular to itself', () => {
+	test('Dragging the middle segment moves it sideways', async ({ page }) => {
+		const opened = await selectedElbowAB(page)
+		await drawFrom(opened, { x: 330, y: 250 }, { x: 370, y: 280 })
+		await expectRoute(opened, 'k', [
+			[260, 150],
+			[370, 150],
+			[370, 350],
+			[400, 350],
+		])
+		expect(await attachmentOf(opened, 'k', 'from')).toBe('A:right')
+		expect(await attachmentOf(opened, 'k', 'to')).toBe('B:left')
+	})
+
+	test('A segment that meets an attached end gets a stub and a corner', async ({ page }) => {
+		const opened = await selectedElbowAB(page)
+		await drawFrom(opened, { x: 365, y: 350 }, { x: 365, y: 380 })
+		await expectRoute(opened, 'k', [
+			[260, 150],
+			[330, 150],
+			[330, 380],
+			[380, 380],
+			[380, 350],
+			[400, 350],
+		])
+		expect(await attachmentOf(opened, 'k', 'to')).toBe('B:left')
+	})
+
+	test('Dragging the one segment of an aligned connector makes a detour', async ({ page }) => {
+		const opened = await openShapes(page, [
+			rect('A', 100, 100),
+			rect('B', 400, 100),
+			connector('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }),
+		])
+		await click(opened, { x: 300, y: 150 })
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await expect(opened.locator('[data-part="path-segment"]')).toHaveCount(1)
+		await drawFrom(opened, { x: 330, y: 150 }, { x: 330, y: 200 })
+		await expectRoute(opened, 'k', [
+			[260, 150],
+			[280, 150],
+			[280, 200],
+			[380, 200],
+			[380, 150],
+			[400, 150],
+		])
+	})
+
+	test('A free end turns where it is', async ({ page }) => {
+		const opened = await openShapes(page, [connector('k', { x: 300, y: 300 }, { x: 500, y: 400 })])
+		await click(opened, { x: 340, y: 300 })
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await expect(opened.locator('[data-part="path-segment"]')).toHaveCount(2)
+		await drawFrom(opened, { x: 400, y: 300 }, { x: 400, y: 350 })
+		await expectRoute(opened, 'k', [
+			[300, 300],
+			[300, 350],
+			[500, 350],
+			[500, 400],
+		])
+		expect(await startOf(opened, 'k')).toEqual({ x: 300, y: 300 })
+	})
+
+	test('The route follows a segment during the drag', async ({ page }) => {
+		const opened = await selectedElbowAB(page)
+		await drawFrom(opened, { x: 330, y: 250 }, { x: 370, y: 250 }, { release: false })
+		const route = await readRoute(opened, 'k')
+		expect(route).toContainEqual({ x: 370, y: 150 })
+		expect(route).toContainEqual({ x: 370, y: 350 })
+		const s = await readShape(opened, 'k')
+		await expect(line(opened, 'k')).toHaveAttribute(
+			'd',
+			new RegExp(` L ${370 - s.x} ${150 - s.y} L ${370 - s.x} ${350 - s.y} `),
+		)
+		await release(opened)
+	})
+
+	test('Escape gives the route back during a segment drag', async ({ page }) => {
+		const opened = await selectedElbowAB(page)
+		const before = await readHistory(opened)
+		await drawFrom(opened, { x: 330, y: 250 }, { x: 370, y: 250 }, { release: false })
+		expect(await readRoute(opened, 'k')).toContainEqual({ x: 370, y: 150 })
+		await opened.keyboard.press('Escape')
+		await release(opened)
+		await expectRoute(opened, 'k', Z)
+		expect(await readHistory(opened)).toEqual(before)
+	})
+
 	test('A press on a segment handle without moving changes nothing', async ({ page }) => {
 		const opened = await selectedElbowAB(page)
 		const before = await readHistory(opened)
 		await click(opened, { x: 330, y: 250 })
 		await expectRoute(opened, 'k', Z)
 		expect(await selectedIds(opened)).toEqual(['k'])
+		expect(await readHistory(opened)).toEqual(before)
+	})
+})
+
+test.describe('Dragging a point of a right-angle connector keeps the route orthogonal', () => {
+	test('Dragging an elbow moves its two segments', async ({ page }) => {
+		const opened = await selectedElbowAB(page)
+		await drawFrom(opened, { x: 330, y: 350 }, { x: 360, y: 380 })
+		await expectRoute(opened, 'k', [
+			[260, 150],
+			[360, 150],
+			[360, 380],
+			[380, 380],
+			[380, 350],
+			[400, 350],
+		])
+		expect(await attachmentOf(opened, 'k', 'from')).toBe('A:right')
+		expect(await attachmentOf(opened, 'k', 'to')).toBe('B:left')
+	})
+
+	test('Moving an inserted point makes an orthogonal detour', async ({ page }) => {
+		const opened = await selectedElbowAB(
+			page,
+			[
+				[330, 150],
+				[330, 250],
+				[330, 350],
+			],
+			{ x: 330, y: 180 },
+		)
+		await drawFrom(opened, { x: 330, y: 250 }, { x: 300, y: 280 })
+		await expectRoute(opened, 'k', [
+			[260, 150],
+			[330, 150],
+			[330, 280],
+			[300, 280],
+			[300, 350],
+			[400, 350],
+		])
+		await expect(opened.locator('[data-part="path-knot"][data-x="300"][data-y="280"]')).toHaveCount(
+			1,
+		)
+	})
+
+	test('Escape gives the route back during a point drag', async ({ page }) => {
+		const opened = await selectedElbowAB(page)
+		const before = await readHistory(opened)
+		await drawFrom(opened, { x: 330, y: 350 }, { x: 330, y: 380 }, { release: false })
+		expect(await readRoute(opened, 'k')).toContainEqual({ x: 330, y: 380 })
+		await opened.keyboard.press('Escape')
+		await release(opened)
+		await expectRoute(opened, 'k', Z)
 		expect(await readHistory(opened)).toEqual(before)
 	})
 })
