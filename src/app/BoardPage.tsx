@@ -56,6 +56,7 @@ import { type ImageRefusal, refusalKey, refusalLine } from './board/image'
 import { platformNow } from './board/key-bindings'
 import { modalDialogOpen } from './board/modal-dialog'
 import { type NavigationMode, readNavigation, writeNavigation } from './board/navigation'
+import { pathHint } from './board/path-hint'
 import { boardMenu, pasteKeys, STACK_ITEMS, selectionMenu } from './board/stack-menu'
 import { CompositionPalette } from './CompositionPalette'
 import { ConnectorStyleToolbar } from './ConnectorStyleToolbar'
@@ -130,6 +131,25 @@ import { ZoomControls } from './ZoomControls'
 const DEFAULT_BACKGROUND = '#f2f2f2'
 const PALETTE_COLUMN = 128
 
+/**
+ * The reminder of the path shortcuts (change `edit-bezier-connectors`, design D8): centred at the
+ * bottom of the board area, taking no pointer events.
+ */
+const PATH_HINT = {
+	position: 'absolute',
+	bottom: 16,
+	left: '50%',
+	transform: 'translateX(-50%)',
+	padding: '4px 10px',
+	borderRadius: 6,
+	background: 'rgba(255, 255, 255, 0.92)',
+	border: '1px solid #d0d5dd',
+	color: '#333',
+	fontSize: 12,
+	whiteSpace: 'nowrap',
+	pointerEvents: 'none',
+} as const
+
 /** The id of the Presentation panel, which the Presentation button controls (`aria-controls`). */
 const PRESENTATION_PANEL_ID = 'presentation-panel'
 
@@ -196,6 +216,8 @@ export function BoardPage({
 	const [composition, setComposition] = useState<CompositionSession | null>(null)
 	const [shapeStyle, setShapeStyle] = useState<ShapeStyleSession | null>(null)
 	const [connectorStyle, setConnectorStyle] = useState<ConnectorStyleSession | null>(null)
+	/** A curve shows its path handles: the reminder of the path shortcuts (edit-bezier-connectors). */
+	const [pathHandles, setPathHandles] = useState(false)
 	// A selection of locked elements shows the lock bar instead of its formatting bars (changes
 	// `shape-lock` and `lock-button-placement`, design D2).
 	const [lockState, setLockState] = useState<LockState>('none')
@@ -748,6 +770,7 @@ export function BoardPage({
 				setComposition(s.composition)
 				setShapeStyle(s.shapeStyle)
 				setConnectorStyle(s.connectorStyle)
+				setPathHandles(s.pathHandles)
 				setLockState(s.lockState)
 				setLockBar(s.lockBar)
 				setZoom(s.zoom)
@@ -1279,6 +1302,13 @@ export function BoardPage({
 					onPointerMove={sendPointer}
 					onPointerLeave={leavePointer}
 				/>
+				{pathHandles && desktop && (
+					// The reminder of the path shortcuts (change `edit-bezier-connectors`, design D8):
+					// outside the scene, so never exported, and never in the way of the pointer.
+					<div data-testid="path-hint" style={PATH_HINT}>
+						{pathHint(t, platformNow())}
+					</div>
+				)}
 				{presence && (
 					<CursorLayer
 						owners={pointerOwners}

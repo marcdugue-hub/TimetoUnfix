@@ -6,6 +6,6 @@ import type { Platform } from './key-bindings'
  * `connectors`, change `edit-bezier-connectors`, design D8), in the language of `t`, naming the Alt
  * key Option on macOS.
  */
-export function pathHint(_t: (key: Key) => string, _platform: Platform): string {
-	throw new Error('not implemented')
+export function pathHint(t: (key: Key) => string, platform: Platform): string {
+	return t('connectorPath.hint').replaceAll('{alt}', platform === 'darwin' ? 'Option' : 'Alt')
 }
