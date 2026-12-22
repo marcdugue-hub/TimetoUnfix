@@ -928,10 +928,6 @@ export class BoardGateway {
 	}
 
 	/**
-	 * Turns the board read-only while an online page has lost its connection, or editable again
-	 * (change `online-client`, design D4). Session state, sent unrecorded.
-	 */
-	/**
 	 * The board is read-only here (change `board-context-menu`, design D7): asked for a reader or a
 	 * lost connection, or a phone that only views.
 	 */
@@ -939,6 +935,10 @@ export class BoardGateway {
 		return this.readOnlyAsked || this.deviceViewOnly
 	}
 
+	/**
+	 * Turns the board read-only while an online page has lost its connection, or editable again
+	 * (change `online-client`, design D4). Session state, sent unrecorded.
+	 */
 	setReadOnly(on: boolean): void {
 		this.readOnlyAsked = on
 		this.send({ type: 'setReadOnly', on: on || this.deviceViewOnly, t: 0 }, false)
@@ -2536,7 +2536,6 @@ export class BoardGateway {
 		this.send({ type: 'editSelection', t: performance.now() })
 	}
 
-	/** What the Delete key does. */
 	/**
 	 * Select all as the shortcut runs it (change `board-context-menu`, design D4): the recorded key
 	 * input of the accelerator with A, so that a replay and the history are those of the key.
@@ -2556,6 +2555,7 @@ export class BoardGateway {
 		this.send({ type: 'keyDown', key, mods, t: performance.now() })
 	}
 
+	/** What the Delete key does. */
 	deleteSelection(): void {
 		this.send({ type: 'deleteSelection', t: performance.now() })
 	}
