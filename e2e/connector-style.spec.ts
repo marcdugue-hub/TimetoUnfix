@@ -907,6 +907,16 @@ const EDITED: P[] = [
 ]
 
 test.describe('Reset path gives the automatic curve back', () => {
+	test('Reset path gives the automatic curve back', async ({ page }) => {
+		const opened = await selectedEditedCurve(page)
+		expect(await controls(opened)).toEqual([...CONTROLS, 'connector-reset-path', 'lock-button'])
+		await opened.getByTestId('connector-reset-path').click()
+		expect(await routeOf(opened, 'k')).toEqual(CURVE)
+		await expect(opened.locator('[data-part="path-knot"]')).toHaveCount(0)
+		expect(await connectorField(opened, 'k')).not.toHaveProperty('path')
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await expect(opened.getByTestId('connector-reset-path')).toHaveCount(0)
+	})
 
 	test('Reset path is not shown for an automatic curve', async ({ page }) => {
 		await seed(page, joined([380, 260], 'curve'))
@@ -915,9 +925,41 @@ test.describe('Reset path gives the automatic curve back', () => {
 		await expect(styleBar(page)).toBeVisible()
 		await expect(page.getByTestId('connector-reset-path')).toHaveCount(0)
 	})
+
+	test.describe('in French', () => {
+		test.use({ locale: 'fr-FR' })
+
+		test('Reset path is named in French', async ({ page }) => {
+			const opened = await selectedEditedCurve(page)
+			const button = opened.getByTestId('connector-reset-path')
+			await expect(button).toHaveAttribute('aria-label', 'Réinitialiser le tracé')
+			expect((await button.innerText()).trim()).toBe('')
+			await button.hover()
+			await expect(opened.getByRole('tooltip')).toHaveText('Réinitialiser le tracé')
+		})
+	})
 })
 
 test.describe('Choosing a path drops the manual path', () => {
+	test('Choosing straight drops the manual path', async ({ page }) => {
+		const opened = await selectedEditedCurve(page)
+		await choose(opened, 'connector-route', 'route-straight')
+		expect(await routeOf(opened, 'k')).toEqual([
+			[260, 150],
+			[380, 310],
+		])
+		const c = await connectorField(opened, 'k')
+		expect(c.route).toBe('straight')
+		expect(c).not.toHaveProperty('path')
+	})
+
+	test('Back to curve gives the automatic curve', async ({ page }) => {
+		const opened = await selectedEditedCurve(page)
+		await choose(opened, 'connector-route', 'route-straight')
+		await choose(opened, 'connector-route', 'route-curve')
+		expect(await routeOf(opened, 'k')).toEqual(CURVE)
+		expect(await connectorField(opened, 'k')).not.toHaveProperty('path')
+	})
 
 	test('The label keeps its fraction when the path is dropped', async ({ page }) => {
 		const opened = await selectedEditedCurve(page, { at: 0.25 })
