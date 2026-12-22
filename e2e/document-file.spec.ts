@@ -4682,6 +4682,36 @@ test.describe('The edited right-angle route of a connector travels in the file',
 	const openWith = (page: Page, k: Shape) =>
 		openFile(page, buildTtufx({ document: { shapes: [...twoRects(), k] } as unknown as Document }))
 
+	test('An edited right-angle route survives a save and an open', async ({ page }) => {
+		await fresh(page)
+		const first = await openWith(
+			page,
+			elbowAB('k', [
+				[330, 150],
+				[330, 250],
+				[330, 350],
+			]),
+		)
+		const saved = await saveFile(first)
+		const opened = await openFile(first, saved.bytes, saved.name)
+		expect(await routeOf(opened, 'k')).toEqual([
+			{ x: 260, y: 150 },
+			{ x: 330, y: 150 },
+			{ x: 330, y: 250 },
+			{ x: 330, y: 350 },
+			{ x: 400, y: 350 },
+		])
+		const k = (await shapeOf(opened, 'k')) as unknown as {
+			connector: { from: { shape?: string }; to: { shape?: string } }
+		}
+		expect([k.connector.from.shape, k.connector.to.shape]).toEqual(['A', 'B'])
+		await click(opened, { x: 275, y: 150 })
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await expect(opened.locator('[data-part="path-knot"][data-x="330"][data-y="250"]')).toHaveCount(
+			1,
+		)
+	})
+
 	test('Waypoints on a curve connector are dropped', async ({ page }) => {
 		await fresh(page)
 		const k = curveAB('k')
