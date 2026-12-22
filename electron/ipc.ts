@@ -31,6 +31,8 @@ export const CHANNELS = {
 	agentLiveChanged: 'ttufx:agent-live',
 	agentRequest: 'ttufx:agent-request',
 	agentReply: 'ttufx:agent-reply',
+	readClipboard: 'ttufx:read-clipboard',
+	writeClipboardText: 'ttufx:write-clipboard-text',
 }
 
 /** The largest file that crosses the bridge, either way. IPC copies it, so the limit is a bound. */
@@ -416,6 +418,8 @@ export function parseAgentReply(args: unknown[]): { id: number; reply: AgentRepl
 }
 
 /** The text of a write of the clipboard (change `board-context-menu`, design D5). */
-export function parseClipboardText(_args: unknown[]): string | null {
-	throw new Error('not implemented')
+export function parseClipboardText(args: unknown[]): string | null {
+	if (args.length !== 1) return null
+	const [text] = args
+	return typeof text === 'string' && text.length <= MAX_FILE_BYTES ? text : null
 }

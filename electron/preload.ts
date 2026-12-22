@@ -30,6 +30,8 @@ const CHANNELS = {
 	agentLiveChanged: 'ttufx:agent-live',
 	agentRequest: 'ttufx:agent-request',
 	agentReply: 'ttufx:agent-reply',
+	readClipboard: 'ttufx:read-clipboard',
+	writeClipboardText: 'ttufx:write-clipboard-text',
 }
 
 /**
@@ -113,6 +115,11 @@ contextBridge.exposeInMainWorld(
 		disconnectAgents: (): Promise<unknown> => ipcRenderer.invoke(CHANNELS.disconnectAgents),
 		copyAgentText: (...args: unknown[]): Promise<unknown> =>
 			ipcRenderer.invoke(CHANNELS.copyAgentText, ...args),
+		// The clipboard of the system for the menus of the board (change `board-context-menu`): the
+		// calls go as they come; the shell checks the sender and the arguments.
+		readClipboard: (): Promise<unknown> => ipcRenderer.invoke(CHANNELS.readClipboard),
+		writeClipboardText: (...args: unknown[]): Promise<unknown> =>
+			ipcRenderer.invoke(CHANNELS.writeClipboardText, ...args),
 		// The state the shell pushes on each change, without the IPC event.
 		onAgentLive: (listener: unknown): (() => void) => {
 			if (typeof listener !== 'function') return () => undefined

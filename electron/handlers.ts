@@ -28,6 +28,7 @@ import {
 	parseAgentCopy,
 	parseAgentLiveSwitch,
 	parseAgentReply,
+	parseClipboardText,
 	parseExport,
 	parseExports,
 	parseFile,
@@ -565,6 +566,33 @@ export function registerIpc(shellState: Shell): void {
 		const text = agentOf().text(what)
 		if (text === null) refuse()
 		clipboard.writeText(text)
+	})
+
+	// The clipboard of the system for the menus of the board (change `board-context-menu`, design
+	// D5): read without asking the user, its text, its HTML and its picture; written as a text.
+	handle(CHANNELS.readClipboard, async (_event, ...args) => {
+		if (args.length !== 0) refuse()
+		const read = {
+			text: '',
+			html: '',
+			pictures: [] as { name: string; type: string; bytes: Uint8Array }[],
+		}
+		for (const item of await clipboard.read())
+			for (const type of item.types) {
+				const blob = await item.getType(type)
+				if (!(blob instanceof Blob)) continue
+				if (type === 'text/plain' && read.text === '') read.text = await blob.text()
+				else if (type === 'text/html' && read.html === '') read.html = await blob.text()
+				else if (type.toLowerCase().startsWith('image/'))
+					read.pictures.push({ name: '', type, bytes: new Uint8Array(await blob.arrayBuffer()) })
+			}
+		return read
+	})
+	handle(CHANNELS.writeClipboardText, async (_event, ...args) => {
+		const text = parseClipboardText(args)
+		if (text === null) refuse()
+		await clipboard.writeText(text)
+		return true
 	})
 
 	// The answer of a page to a request of an agent (design D4): the relay keeps it only when it

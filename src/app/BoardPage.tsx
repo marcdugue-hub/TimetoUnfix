@@ -416,15 +416,30 @@ export function BoardPage({
 		target: MenuTarget
 		/** The board is read-only: the menus show only what changes nothing (design D7). */
 		readOnly: boolean
+		/** The clipboard holds nothing the board can paste, as the desktop app knows (D5). */
+		pasteKnownEmpty: boolean
 	} | null>(null)
+	// The menus opened so far: a late answer of the clipboard updates only the menu that asked.
+	const menuCount = useRef(0)
 	const contextMenuOpen = useRef(false)
-	const openContextMenu = useCallback((at: { x: number; y: number }, target: MenuTarget) => {
-		const g = gateway.current
-		const commands = g?.stackCommands()
-		if (!g || !commands || modalDialogOpen()) return
-		contextMenuOpen.current = true
-		setContextMenu({ at, commands, target, readOnly: g.readOnly() })
-	}, [])
+	const openContextMenu = useCallback(
+		(at: { x: number; y: number }, target: MenuTarget) => {
+			const g = gateway.current
+			const commands = g?.stackCommands()
+			if (!g || !commands || modalDialogOpen()) return
+			contextMenuOpen.current = true
+			const opened = ++menuCount.current
+			setContextMenu({ at, commands, target, readOnly: g.readOnly(), pasteKnownEmpty: false })
+			// Where the clipboard is read without asking (the desktop app), Paste turns disabled once
+			// the shell answers that it holds nothing to paste; a browser would prompt, so it never asks.
+			if (host.peeksClipboard)
+				void host.readClipboard().then((read) => {
+					if (read === 'refused' || g.pastes(read) || menuCount.current !== opened) return
+					setContextMenu((menu) => menu && { ...menu, pasteKnownEmpty: true })
+				})
+		},
+		[host],
+	)
 	const closeContextMenu = useCallback(() => {
 		contextMenuOpen.current = false
 		setContextMenu(null)
@@ -1604,14 +1619,14 @@ export function BoardPage({
 							? boardMenu(t, {
 									platform: platformNow(),
 									readOnly: contextMenu.readOnly,
-									pasteKnownEmpty: false,
+									pasteKnownEmpty: contextMenu.pasteKnownEmpty,
 								})
 							: selectionMenu(t, {
 									commands: contextMenu.commands,
 									lockState,
 									platform: platformNow(),
 									readOnly: contextMenu.readOnly,
-									pasteKnownEmpty: false,
+									pasteKnownEmpty: contextMenu.pasteKnownEmpty,
 								})
 					}
 					at={contextMenu.at}

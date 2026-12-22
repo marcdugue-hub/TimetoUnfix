@@ -1463,6 +1463,11 @@ export class BoardGateway {
 		this.pastePlan(planPaste<File & PasteFile>(pasteDataOfRead(read), is_marked_copy), at)
 	}
 
+	/** A read of the clipboard holds something the board can paste (the disabled Paste, D5). */
+	pastes(read: ClipboardRead): boolean {
+		return planPaste<File & PasteFile>(pasteDataOfRead(read), is_marked_copy).kind !== 'none'
+	}
+
 	/** Runs what a paste holds, at a point or where `pasteAt` puts it. */
 	private pastePlan(plan: PastePlan<File & PasteFile>, at?: { x: number; y: number }): void {
 		switch (plan.kind) {
