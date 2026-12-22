@@ -84,6 +84,19 @@ Choices made beyond the brief (issue #344), for the owner to confirm or overturn
 11. **File** (D1): format version unchanged; an unreadable path or a path on a non-curve route is dropped silently on opening; an older build draws the automatic curve and its save drops the path.
 12. **Server** (D9): no new validation rule; an unreadable path in a patch is dropped, the patch accepted.
 
+## Choices made during the apply (Part A)
+
+Settled by the apply agent where the design left them open; for the owner to confirm at review:
+
+- **The route function**: `connectors::route` is unchanged; `route_with_path` adds the manual path and falls back to it, so the parity fixtures and every other caller keep their route.
+- **`headDirections` is unchanged**: on the 3n+1 points of an edited curve the rule of the polyline, the previous distinct point, already is the last control handle (and the previous distinct point when the handle lies on its end).
+- **The delta** lists `pathHandles` as `{ id, knots: [{ index, x, y }], controls: [{ index, x, y, knotX, knotY }] }`, absent when none; the page draws the arm of a control handle to `knotX, knotY`.
+- **The handles stay drawn during a path drag** (they follow the knot); they hide during every other gesture, as the design says.
+- **Sizes**: a knot is a white square of 9 screen pixels with a blue outline of 1.5, a control handle a blue disc of radius 4 with a white ring of 1, an arm a blue line of 1 pixel.
+- **Alt and Shift on a connector**: an Alt press on a connector is the plain press, Shift included (no additive rectangle), so that an Alt Shift click on the line changes nothing and keeps the selection.
+- **The nearest parameter of an insertion**: the best of 64 steps per segment refined by a golden section search; an insertion that would land within 1e-6 of a knot or an end does nothing (a press there hits the knot or the end handle first anyway).
+- **Tests**: the `Connector` literals of the existing tests take the fields they do not name from a connector read from JSON (one test commit before the apply), so that adding `path` needed no test change in an implementation commit.
+
 ## Risks / Trade-offs
 
 - [Every reader of a curve assumed four points] → Grep `Route::Curve`, `route === 'curve'` and `points.length === 4` in the core, the page and the export; the Red tasks cover heads, label, box, hit and export on an edited curve.
