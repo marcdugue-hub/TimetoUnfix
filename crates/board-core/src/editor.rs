@@ -85,6 +85,9 @@ struct Pointing {
     inside_text_box: bool,
     /// A release under the drag distance selects the text box of the pressed shape.
     selects_text_box: bool,
+    /// An Alt press (without Shift) on the line of the curve that shows its path handles: a
+    /// release under the drag distance inserts a knot there (edit-bezier-connectors, design D3).
+    insert_knot: bool,
 }
 
 /// The unit a Shift press toggles when it is released as a click (`groups`, design D2).
@@ -1373,6 +1376,7 @@ impl Editor {
                 before: self.selection.clone(),
                 inside_text_box: true,
                 selects_text_box: true,
+                insert_knot: false,
             });
             return;
         }
@@ -1392,7 +1396,7 @@ impl Editor {
         }
         // A knot, then a control handle of the selected curve, win over its line, its label and
         // the shapes under them (edit-bezier-connectors, design D4).
-        if self.press_on_path_handle(screen) {
+        if self.press_on_path_handle(screen, mods) {
             return;
         }
         if self.press_on_connection_handle(screen) {
@@ -1424,6 +1428,7 @@ impl Editor {
                 before,
                 inside_text_box: false,
                 selects_text_box: false,
+                insert_knot: false,
             });
             return;
         }
@@ -1434,7 +1439,15 @@ impl Editor {
         {
             return;
         }
-        if let (true, Some(id)) = (mods.alt, &target) {
+        // Alt on a connector never duplicates it (edit-bezier-connectors, design D5): the press is
+        // the press without a modifier, and an Alt click on the line of the curve that shows its
+        // path handles inserts a knot at the release.
+        let on_connector = target
+            .as_ref()
+            .and_then(|id| self.doc.find(id))
+            .is_some_and(connectors_edit::is_line);
+        let alt_on_connector = mods.alt && on_connector;
+        if let (true, false, Some(id)) = (mods.alt, on_connector, &target) {
             // Alt on a shape duplicates: the selection when the pressed shape belongs to it, the
             // pressed shape alone otherwise. Shift changes nothing to it, and nothing is selected
             // before the release.
@@ -1456,10 +1469,11 @@ impl Editor {
                 before,
                 inside_text_box: false,
                 selects_text_box: false,
+                insert_knot: false,
             });
             return;
         }
-        if mods.shift {
+        if mods.shift && !alt_on_connector {
             // Shift starts an additive rectangle wherever the press lands. A release under the
             // threshold toggles the unit of the pressed shape instead, so nothing changes yet.
             let toggle = target.as_ref().map(|id| {
@@ -1480,11 +1494,17 @@ impl Editor {
                 before,
                 inside_text_box: false,
                 selects_text_box: false,
+                insert_knot: false,
             });
             return;
         }
         // A plain press (Alt on the background included) keeps today's behaviour: a click selects,
         // a drag on a shape moves, a drag on the background draws a replacing rectangle.
+        let insert_knot = alt_on_connector
+            && !mods.shift
+            && self
+                .path_handles()
+                .is_some_and(|h| Some(&h.id) == target.as_ref());
         let selects_text_box = target
             .as_ref()
             .is_some_and(|id| self.text_box_click(id, press_doc));
@@ -1509,6 +1529,7 @@ impl Editor {
             before,
             inside_text_box: false,
             selects_text_box,
+            insert_knot,
         });
     }
 
@@ -1654,6 +1675,11 @@ impl Editor {
             }
             return;
         };
+        if p.insert_knot {
+            // An Alt click on the line of the curve showing its path handles (design D3).
+            self.insert_knot(&id, p.press_doc);
+            return;
+        }
         if p.duplicate.is_some() {
             // An Alt press released on the spot is a click without a copy: it selects the pressed
             // shape as a click does, going down one level when it is part of the selection.

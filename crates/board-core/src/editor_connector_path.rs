@@ -9,6 +9,7 @@ use crate::connectors::CONNECT_HANDLE_HIT;
 use crate::delta::{PathControl, PathHandles, PathKnot};
 use crate::geometry::Pt;
 use crate::history::Entry;
+use crate::input::Mods;
 
 /// What a press on a path handle drags: the knot or the control handle of that index in the route.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,6 +27,8 @@ pub(super) struct PathDrag {
     press_screen: Pt,
     press_doc: Pt,
     started: bool,
+    /// Alt and Shift were held at the press: a release on the spot removes the knot (design D3).
+    remove: bool,
     /// The connector at the press, which Escape gives back and the step starts from.
     before: Shape,
     /// The manual path at the press, or the one of its automatic curve.
@@ -155,8 +158,9 @@ impl Editor {
         Some((handles.id, target))
     }
 
-    /// Starts the drag of a knot or a control handle when a press hits one (design D4).
-    pub(super) fn press_on_path_handle(&mut self, screen: Pt) -> bool {
+    /// Starts the drag of a knot or a control handle when a press hits one (design D4); with Alt
+    /// and Shift held, a release on the spot removes the knot (design D3).
+    pub(super) fn press_on_path_handle(&mut self, screen: Pt, mods: Mods) -> bool {
         let Some((id, target)) = self.path_handle_at(screen) else {
             return false;
         };
@@ -175,6 +179,7 @@ impl Editor {
             press_screen: screen,
             press_doc: self.screen_to_doc(screen),
             started: false,
+            remove: mods.alt && mods.shift,
             before,
             path,
         });
@@ -234,6 +239,9 @@ impl Editor {
     /// The release of a path drag: one step from the press, none for a press without a move.
     pub(super) fn finish_path_drag(&mut self, g: PathDrag) {
         if !g.started {
+            if let (true, PathTarget::Knot(i)) = (g.remove, g.target) {
+                self.remove_knot(g, i);
+            }
             return;
         }
         self.settle_connectors();
@@ -248,4 +256,103 @@ impl Editor {
         }
         self.dirty.insert(g.id);
     }
+
+    /// An Alt Shift click on an interior knot (design D3): the two segments that meet there become
+    /// one, from the knot before it through its outer handle to the knot after it through its
+    /// outer handle; one step.
+    fn remove_knot(&mut self, g: PathDrag, index: usize) {
+        let mut path = g.path;
+        if index / 3 == 0 || index / 3 > path.knots.len() {
+            return;
+        }
+        path.knots.remove(index / 3 - 1);
+        if let Some(c) = self.doc.find_mut(&g.id).and_then(|s| s.connector.as_mut()) {
+            c.path = Some(path);
+        }
+        self.dirty.insert(g.id.clone());
+        self.settle_connectors();
+        let entry = Entry::between(std::slice::from_ref(&g.before), &self.doc);
+        self.record_step(entry);
+    }
+
+    /// An Alt click on the line of the selected curve (design D3): the segment nearest the press is
+    /// split at its nearest parameter by de Casteljau, so that the drawn curve does not change and
+    /// the new knot is smooth; one step.
+    pub(super) fn insert_knot(&mut self, id: &ShapeId, at: Pt) {
+        let Some(before) = self.doc.find(id).cloned() else {
+            return;
+        };
+        let Some(points) = before.connector.as_ref().map(|c| c.points.clone()) else {
+            return;
+        };
+        if !is_chain(points.len()) {
+            return;
+        }
+        let Some((segment, t)) = nearest_parameter(&points, at) else {
+            return;
+        };
+        if t <= 1e-6 || t >= 1.0 - 1e-6 {
+            return;
+        }
+        let i = 3 * segment;
+        let lerp = |a: [f64; 2], b: [f64; 2]| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        let (p0, p1, p2, p3) = (points[i], points[i + 1], points[i + 2], points[i + 3]);
+        let (q0, q1, q2) = (lerp(p0, p1), lerp(p1, p2), lerp(p2, p3));
+        let (r0, r1) = (lerp(q0, q1), lerp(q1, q2));
+        let split = lerp(r0, r1);
+        let mut route = points[..=i].to_vec();
+        route.extend([q0, r0, split, r1, q2]);
+        route.extend_from_slice(&points[i + 3..]);
+        if let Some(c) = self.doc.find_mut(id).and_then(|s| s.connector.as_mut()) {
+            c.path = Some(path_of_route(&route));
+        }
+        self.dirty.insert(id.clone());
+        self.settle_connectors();
+        let entry = Entry::between(std::slice::from_ref(&before), &self.doc);
+        self.record_step(entry);
+    }
+}
+
+/// The point of a cubic segment at the parameter `t`.
+fn cubic(s: &[[f64; 2]], t: f64) -> [f64; 2] {
+    let u = 1.0 - t;
+    let (a, b, c, d) = (u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t);
+    [
+        a * s[0][0] + b * s[1][0] + c * s[2][0] + d * s[3][0],
+        a * s[0][1] + b * s[1][1] + c * s[2][1] + d * s[3][1],
+    ]
+}
+
+/// The segment of a chain of cubic segments and the parameter on it of the point nearest `at`:
+/// the best of 64 steps on each segment, refined by a golden section search around it.
+fn nearest_parameter(points: &[[f64; 2]], at: Pt) -> Option<(usize, f64)> {
+    let distance = |s: &[[f64; 2]], t: f64| {
+        let p = cubic(s, t);
+        (p[0] - at.x).powi(2) + (p[1] - at.y).powi(2)
+    };
+    let steps = f64::from(crate::connectors::CURVE_SEGMENTS);
+    let mut best: Option<(f64, usize, f64)> = None;
+    for (segment, s) in points.windows(4).step_by(3).enumerate() {
+        for k in 0..=crate::connectors::CURVE_SEGMENTS {
+            let t = f64::from(k) / steps;
+            let d = distance(s, t);
+            if best.is_none_or(|(b, _, _)| d < b) {
+                best = Some((d, segment, t));
+            }
+        }
+    }
+    let (_, segment, t) = best?;
+    let s = &points[3 * segment..3 * segment + 4];
+    let (mut lo, mut hi) = ((t - 1.0 / steps).max(0.0), (t + 1.0 / steps).min(1.0));
+    let ratio = (libm::sqrt(5.0) - 1.0) / 2.0;
+    for _ in 0..60 {
+        let a = hi - ratio * (hi - lo);
+        let b = lo + ratio * (hi - lo);
+        if distance(s, a) < distance(s, b) {
+            hi = b;
+        } else {
+            lo = a;
+        }
+    }
+    Some((segment, (lo + hi) / 2.0))
 }
