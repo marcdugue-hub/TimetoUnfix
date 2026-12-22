@@ -31,9 +31,11 @@ import {
 	drawnOrder,
 	duplicatePage,
 	duplicateShortcut,
+	ELBOW_AB,
 	editingId,
 	editorSelection,
 	editorText,
+	elbowAB,
 	fontFamilyOf,
 	fontSizeOf,
 	frame,
@@ -4282,5 +4284,53 @@ test.describe('Editing the path of a connector is one undo step per gesture', ()
 		expect(c?.route).toBe('curve')
 		expect(await pathOf(page, 'k')).toEqual(SPEC_PATH)
 		expect(await readRoute(page, 'k')).toEqual(SPEC_ROUTE)
+	})
+})
+
+test.describe('Editing a right-angle route is one undo step per gesture', () => {
+	/** The waypoints of the connector `id`, as the document holds them. */
+	const waypointsOf = async (page: Page, id: string) =>
+		((await readShape(page, id)) as { connector?: { waypoints?: unknown } }).connector?.waypoints
+	const twoRects = (): Shape[] => [
+		{ id: 'A', kind: 'shapeRect', x: 100, y: 100, w: 160, h: 100 },
+		{ id: 'B', kind: 'shapeRect', x: 400, y: 300, w: 160, h: 100 },
+	]
+	/** A and B joined by the right-angle connector `k` holding `waypoints`, selected. */
+	const selectedElbow = async (page: Page, waypoints?: [number, number][]) => {
+		await seed(page, {
+			shapes: [...twoRects(), elbowAB('k', waypoints)],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 330, y: 200 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await expect(page.locator('[data-part="path-segment"]').first()).toBeVisible()
+	}
+
+	test('Dragging a segment is one undo step', async ({ page }) => {
+		await selectedElbow(page)
+		const before = await readHistory(page)
+		await drawFrom(page, { x: 330, y: 250 }, { x: 370, y: 250 })
+		expect(await readRoute(page, 'k')).toEqual([
+			{ x: 260, y: 150 },
+			{ x: 370, y: 150 },
+			{ x: 370, y: 350 },
+			{ x: 400, y: 350 },
+		])
+		expect((await readHistory(page)).undo).toBe(before.undo + 1)
+		await undo(page)
+		expect(await readRoute(page, 'k')).toEqual(ELBOW_AB)
+		expect(await waypointsOf(page, 'k')).toBeUndefined()
+	})
+
+	test('Dragging an elbow is one undo step', async ({ page }) => {
+		await selectedElbow(page)
+		await drawFrom(page, { x: 330, y: 350 }, { x: 330, y: 380 })
+		const after = await readRoute(page, 'k')
+		expect(after).not.toEqual(ELBOW_AB)
+		expect(after).toContainEqual({ x: 330, y: 380 })
+		await undo(page)
+		expect(await readRoute(page, 'k')).toEqual(ELBOW_AB)
+		await redo(page)
+		expect(await readRoute(page, 'k')).toEqual(after)
 	})
 })
