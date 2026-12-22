@@ -4397,6 +4397,19 @@ test.describe('Editing a right-angle route is one undo step per gesture', () => 
 		{ x: 400, y: 350 },
 	]
 
+	test('Reset path of a right-angle route is one undo step', async ({ page }) => {
+		await selectedElbow(page, manual, { x: 370, y: 320 })
+		expect(await readRoute(page, 'k')).toEqual(MANUAL_ROUTE)
+		const before = await readHistory(page)
+		await page.getByTestId('connector-reset-path').click()
+		expect(await readRoute(page, 'k')).toEqual(ELBOW_AB)
+		expect((await readHistory(page)).undo).toBe(before.undo + 1)
+		await undo(page)
+		expect(await readRoute(page, 'k')).toEqual(MANUAL_ROUTE)
+		expect(await waypointsOf(page, 'k')).toEqual(manual)
+		await expect(page.locator('[data-part="path-knot"]')).toHaveCount(2)
+	})
+
 	test('Undoing a path choice gives the right-angle route back', async ({ page }) => {
 		await selectedElbow(page, manual, { x: 370, y: 320 })
 		await page.getByTestId('connector-route').click()
