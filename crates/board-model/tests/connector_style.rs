@@ -28,6 +28,9 @@ fn a_connector(start_head: Option<Head>, end_head: Option<Head>) -> Shape {
         start_head,
         end_head,
         label_at: None,
+        // Every field a later change adds takes its default (`path` of edit-bezier-connectors).
+        ..serde_json::from_str::<Connector>(r#"{"from":{"x":0,"y":0},"to":{"x":0,"y":0}}"#)
+            .expect("a connector")
     });
     s
 }
