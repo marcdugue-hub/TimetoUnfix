@@ -1956,7 +1956,10 @@ test.describe('An edited right-angle route is the line of the connector everywhe
 })
 
 /** The path handles of `part` (`path-knot` or `path-control`) as their document points, rounded. */
-async function pathPoints(page: Page, part: 'path-knot' | 'path-control'): Promise<P[]> {
+async function pathPoints(
+	page: Page,
+	part: 'path-knot' | 'path-control' | 'path-segment',
+): Promise<P[]> {
 	return page
 		.locator(`[data-part="${part}"]`)
 		.evaluateAll((nodes) =>
@@ -2083,6 +2086,37 @@ test.describe('A selected curve connector shows its knots and control handles', 
 		}
 		expect(sizes[0]).toBeGreaterThan(0)
 		expect(sizes[1]).toBeCloseTo(sizes[0] ?? 0, 1)
+	})
+})
+
+/** The window of an opened file holding A and B joined by the right-angle connector `k`. */
+async function openElbowAB(page: Page, waypoints?: P[]): Promise<Page> {
+	return openShapes(page, [...rectsAB2(), elbowAB('k', waypoints)])
+}
+
+/** A point of the middle segment of the route from A to B, away from its middle and its ends. */
+const ON_MIDDLE = { x: 330, y: 200 }
+
+test.describe('A selected right-angle connector shows its points and segment handles', () => {
+	test('A right-angle connector selected with another shape shows no path handle', async ({
+		page,
+	}) => {
+		const opened = await openElbowAB(page)
+		await click(opened, ON_MIDDLE)
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await click(opened, { x: 180, y: 130 }, { shift: true })
+		expect(await selectedIds(opened)).toEqual(['k', 'A'])
+		await expect(opened.locator('[data-part="path-knot"]')).toHaveCount(0)
+		await expect(opened.locator('[data-part="path-segment"]')).toHaveCount(0)
+	})
+
+	test('A locked right-angle connector shows no path handle', async ({ page }) => {
+		const opened = await openShapes(page, [...rectsAB2(), { ...elbowAB('k'), locked: true }])
+		await click(opened, ON_MIDDLE)
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await expect(opened.locator('[data-part="end-handle"]')).toHaveCount(2)
+		await expect(opened.locator('[data-part="path-knot"]')).toHaveCount(0)
+		await expect(opened.locator('[data-part="path-segment"]')).toHaveCount(0)
 	})
 })
 
