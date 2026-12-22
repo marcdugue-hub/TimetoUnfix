@@ -633,6 +633,27 @@ fn alt_click(e: &mut Editor, x: f64, y: f64, shift: bool) {
 mod an_alt_click_on_a_segment_of_a_right_angle_connector_inserts_a_point {
     use super::*;
 
+    /// An Alt click on a segment of a right-angle connector inserts a point › An Alt click inserts
+    /// a point without changing the route.
+    #[test]
+    fn an_alt_click_inserts_a_point_without_changing_the_route() {
+        let mut e = selected(ab("elbow", json!({})), ON_MIDDLE);
+        alt_click(&mut e, 332.0, 220.0, false);
+        assert_eq!(
+            route_of(&e, "c"),
+            [
+                (260.0, 150.0),
+                (330.0, 150.0),
+                (330.0, 220.0),
+                (330.0, 350.0),
+                (400.0, 350.0)
+            ]
+        );
+        let h = path_handles(&mut e);
+        assert!(points_of(&h, "knots").contains(&(330.0, 220.0)), "{h}");
+        assert_eq!(sel(&e), ["c"]);
+    }
+
     /// An Alt click on a segment of a right-angle connector inserts a point › An Alt click on an
     /// unselected right-angle connector only selects it.
     #[test]
@@ -660,6 +681,74 @@ mod an_alt_click_on_a_segment_of_a_right_angle_connector_inserts_a_point {
 
 mod an_alt_shift_click_on_a_point_of_a_right_angle_connector_removes_it {
     use super::*;
+
+    /// An Alt Shift click on a point of a right-angle connector removes it › Removing an inserted
+    /// point gives the former route back.
+    #[test]
+    fn removing_an_inserted_point_gives_the_former_route_back() {
+        let e = ab(
+            "elbow",
+            json!({"waypoints": [[330.0, 150.0], [330.0, 220.0], [330.0, 350.0]]}),
+        );
+        let mut e = selected(e, (330.0, 180.0));
+        alt_click(&mut e, 330.0, 220.0, true);
+        assert_eq!(route_of(&e, "c"), AUTO_AB);
+    }
+
+    /// An Alt Shift click on a point of a right-angle connector removes it › Removing a moved point
+    /// joins its neighbours orthogonally.
+    #[test]
+    fn removing_a_moved_point_joins_its_neighbours_orthogonally() {
+        let e = ab(
+            "elbow",
+            json!({"waypoints": [[330.0, 150.0], [330.0, 280.0], [300.0, 280.0], [300.0, 350.0]]}),
+        );
+        let mut e = selected(e, (330.0, 180.0));
+        alt_click(&mut e, 300.0, 280.0, true);
+        assert_eq!(route_of(&e, "c"), AUTO_AB);
+    }
+
+    /// An Alt Shift click on a point of a right-angle connector removes it › Removing a point keeps
+    /// the points the user inserted.
+    #[test]
+    fn removing_a_point_keeps_the_points_the_user_inserted() {
+        let e = ab(
+            "elbow",
+            json!({"waypoints": [[330.0, 150.0], [330.0, 200.0], [330.0, 300.0], [330.0, 350.0]]}),
+        );
+        let mut e = selected(e, (330.0, 180.0));
+        alt_click(&mut e, 330.0, 200.0, true);
+        assert_eq!(
+            route_of(&e, "c"),
+            [
+                (260.0, 150.0),
+                (330.0, 150.0),
+                (330.0, 300.0),
+                (330.0, 350.0),
+                (400.0, 350.0)
+            ]
+        );
+        let h = path_handles(&mut e);
+        assert!(points_of(&h, "knots").contains(&(330.0, 300.0)), "{h}");
+    }
+
+    /// An Alt Shift click on a point of a right-angle connector removes it › Removing an elbow next
+    /// to an attached end keeps its direction.
+    #[test]
+    fn removing_an_elbow_next_to_an_attached_end_keeps_its_direction() {
+        let mut e = selected(ab("elbow", json!({})), ON_MIDDLE);
+        alt_click(&mut e, 330.0, 150.0, true);
+        assert_eq!(
+            route_of(&e, "c"),
+            [
+                (260.0, 150.0),
+                (280.0, 150.0),
+                (280.0, 350.0),
+                (400.0, 350.0)
+            ]
+        );
+        assert_eq!(attachments(&e).0, Some("A:Right".to_owned()));
+    }
 
     /// An Alt Shift click on a point of a right-angle connector removes it › An Alt Shift click on
     /// the line of a right-angle connector removes nothing.
