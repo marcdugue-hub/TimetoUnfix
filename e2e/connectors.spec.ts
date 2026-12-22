@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test'
 import type { Document } from '../src/core-pkg/board'
 import {
 	type Anchor,
+	AUTO_ROUTE,
 	armTool,
 	attachmentOf,
 	bar,
@@ -11,6 +12,7 @@ import {
 	connectionHandlePoints,
 	connector,
 	connectorIds,
+	curveAB,
 	drag,
 	drawFrom,
 	editingId,
@@ -22,6 +24,7 @@ import {
 	paged,
 	pointSet,
 	postIt,
+	readCamera,
 	readConnectionHandles,
 	readGuides,
 	readHead,
@@ -1747,5 +1750,56 @@ test.describe('The curve route leaves each anchor perpendicular to its side', ()
 		expect([round(s.x), round(s.y), round(s.x + s.w), round(s.y + s.h)]).toEqual([
 			260, 150, 335, 350,
 		])
+	})
+})
+
+// ------------------------------------------------------------- change `edit-bezier-connectors`
+
+/** Rectangles A at (100, 100) and B at (380, 260), both 160 by 100. */
+const rectsAB = () => [rect('A', 100, 100), rect('B', 380, 260)]
+
+/**
+ * The curve `id` with free ends at (300, 300) and (500, 300) holding the knot (400, 200) with the
+ * handles (375, 200) and (425, 200), the start handle (350, 300) and the end handle at `end` from
+ * its end ((450, 300) by default).
+ */
+function freeEdited(id = 'c', end: P = [-50, 0], text?: string): Document['shapes'][number] {
+	const c = connector(id, { x: 300, y: 300 }, { x: 500, y: 300 }, 'curve')
+	c.connector.path = {
+		start: [50, 0],
+		end,
+		knots: [{ x: 400, y: 200, in: [-25, 0], out: [25, 0] }],
+	}
+	return text === undefined ? c : { ...c, text }
+}
+
+/** Opens a file holding `shapes` (guides and non-overlap off) and returns the window it opens in. */
+async function openShapes(page: Page, shapes: Document['shapes']): Promise<Page> {
+	await openEditor(page)
+	return openFile(page, buildTtufx({ document: free(shapes) }))
+}
+
+/** A client rectangle of the board in document units. */
+async function inDocument(
+	page: Page,
+	box: { x: number; y: number; width: number; height: number },
+): Promise<{ x: number; y: number; w: number; h: number }> {
+	const camera = await readCamera(page)
+	const board = await page.getByTestId('board').boundingBox()
+	if (!board) throw new Error('no board')
+	return {
+		x: (box.x - board.x) / camera.zoom + camera.x,
+		y: (box.y - board.y) / camera.zoom + camera.y,
+		w: box.width / camera.zoom,
+		h: box.height / camera.zoom,
+	}
+}
+
+test.describe('Path editing keeps the automatic curve and the other routes', () => {
+	test('A curve saved without a path opens as the automatic curve', async ({ page }) => {
+		const opened = await openShapes(page, [...rectsAB(), curveAB('k')])
+		expect(await readRoute(opened, 'k')).toEqual(AUTO_ROUTE)
+		expect(await readHistory(opened)).toMatchObject({ undo: 0, redo: 0 })
+		expect(await opened.title()).toBe('TimeToUnfix')
 	})
 })
