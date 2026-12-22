@@ -2010,7 +2010,9 @@ test.describe('A selected curve connector shows its knots and control handles', 
 			connector('e', { x: 300, y: 500 }, { x: 500, y: 600 }),
 			connector('s', { x: 300, y: 700 }, { x: 500, y: 700 }, 'straight'),
 		])
-		// The curve shows them, then neither the elbow nor the straight connector does.
+		// The curve shows them, then neither the elbow nor the straight connector shows a control
+		// handle or an arm; the straight connector shows no point and no segment handle either (the
+		// elbow shows its own, change `edit-orthogonal-connectors`).
 		await click(opened, { x: 320, y: 230 })
 		await expect(opened.locator('[data-part="path-control"]')).toHaveCount(2)
 		for (const [id, at] of [
@@ -2021,8 +2023,10 @@ test.describe('A selected curve connector shows its knots and control handles', 
 			expect(await selectedIds(opened)).toEqual([id])
 			await expect(opened.locator('[data-part="end-handle"]'), id).toHaveCount(2)
 			await expect(opened.locator('[data-part="path-control"]'), id).toHaveCount(0)
-			await expect(opened.locator('[data-part="path-knot"]'), id).toHaveCount(0)
+			await expect(opened.locator('[data-part="path-arm"]'), id).toHaveCount(0)
 		}
+		await expect(opened.locator('[data-part="path-knot"]'), 's').toHaveCount(0)
+		await expect(opened.locator('[data-part="path-segment"]'), 's').toHaveCount(0)
 	})
 
 	test('A connector selected with another shape shows no path handle', async ({ page }) => {
