@@ -688,3 +688,46 @@ mod an_alt_shift_click_on_an_interior_knot_removes_it {
         assert_eq!(e.undo_count(), steps);
     }
 }
+
+/// Each point of `route` moved by (`dx`, `dy`).
+fn shifted(route: &[(f64, f64)], dx: f64, dy: f64) -> Vec<(f64, f64)> {
+    route.iter().map(|p| (p.0 + dx, p.1 + dy)).collect()
+}
+
+/// The magnet and the guides off, as the scenarios of the moves say.
+fn free_moves(e: &mut Editor) {
+    e.handle(board_core::Input::SetSnap {
+        enabled: false,
+        t: 0.0,
+    });
+    guides_off(e);
+}
+
+mod an_edited_curve_keeps_its_attachments_as_its_shapes_move {
+    use super::*;
+
+    /// An edited curve keeps its attachments as its shapes move › An attached shape carries its end
+    /// and its end handle only.
+    #[test]
+    fn an_attached_shape_carries_its_end_and_its_end_handle_only() {
+        let mut e = edited_ab();
+        free_moves(&mut e);
+        assert_eq!(route_of(&e, "c"), SPEC_ROUTE);
+        let want = [
+            (260.0, 150.0),
+            (310.0, 150.0),
+            (315.0, 190.0),
+            (320.0, 230.0),
+            (325.0, 270.0),
+            (330.0, 410.0),
+            (380.0, 410.0),
+        ];
+        drag_without_release(&mut e, (500.0, 330.0), (500.0, 430.0));
+        assert_eq!(pos(&e, "B"), (380.0, 360.0));
+        assert_near(&route_of(&e, "c"), &want);
+        up(&mut e, 500.0, 430.0);
+        assert_near(&route_of(&e, "c"), &want);
+        let c = connector_of(&e, "c");
+        assert_eq!(c.to.shape.as_ref().map(|s| s.0.as_str()), Some("B"));
+    }
+}
