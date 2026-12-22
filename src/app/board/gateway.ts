@@ -2584,6 +2584,14 @@ export class BoardGateway {
 		this.send({ type: 'setConnectorStyle', change, slot, t: performance.now() })
 	}
 
+	/**
+	 * Reset path of the connector style bar (change `edit-bezier-connectors`, design D7): every
+	 * selected connector drops its manual path, one history entry.
+	 */
+	resetPath(): void {
+		this.send({ type: 'resetPath', t: performance.now() })
+	}
+
 	/** The Group command: Cmd+G / Ctrl+G and the Group button. One input, one history entry. */
 	groupSelection(): void {
 		this.send({ type: 'groupUnits', t: performance.now() })

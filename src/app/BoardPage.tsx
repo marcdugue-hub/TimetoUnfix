@@ -1377,6 +1377,7 @@ export function BoardPage({
 									})
 								}
 								onRoute={(value) => gateway.current?.setConnectorStyle({ field: 'route', value })}
+								onResetPath={() => gateway.current?.resetPath()}
 								onLock={() => gateway.current?.setLocked(true)}
 							/>
 						)}

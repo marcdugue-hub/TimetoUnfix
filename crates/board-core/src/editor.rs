@@ -904,6 +904,7 @@ impl Editor {
             Input::SetConnectorStyle { change, slot, .. } => {
                 self.set_connector_style(change, slot);
             }
+            Input::ResetPath { .. } => self.reset_path(),
             Input::Paste { fragment, x, y, .. } => {
                 if matches!(self.gesture, Gesture::Idle) {
                     self.paste_fragment(&fragment, pt(x, y));

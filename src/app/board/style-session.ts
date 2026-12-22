@@ -98,6 +98,8 @@ export interface ConnectorStyleValues {
 	strokeShown: string
 	/** The slot every selected line references, under the rule of `strokeSlot`. */
 	lineSlot?: number
+	/** Set when a selected connector holds a manual path (change `edit-bezier-connectors`, D7). */
+	hasPath?: true
 }
 
 export function connectorStyleValues(
@@ -122,5 +124,6 @@ export function connectorStyleValues(
 		route: shared<Route>(resolved.map((r) => r.route)),
 		strokeShown: resolved[0]?.stroke ?? '#000000',
 		lineSlot: commonSlot(shapes, 'stroke'),
+		...(shapes.some((s) => s.connector?.path !== undefined) && { hasPath: true }),
 	}
 }
