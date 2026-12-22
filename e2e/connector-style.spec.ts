@@ -1050,6 +1050,23 @@ const AUTOMATIC_ELBOW: P[] = [
 ]
 
 test.describe('Reset path gives the automatic curve back', () => {
+	test('Reset path gives the automatic right-angle route back', async ({ page }) => {
+		const opened = await selectedElbow(page, { styled: true })
+		expect(await routeOf(opened, 'k')).toEqual(EDITED_ELBOW)
+		await opened.getByTestId('connector-reset-path').click()
+		expect(await routeOf(opened, 'k')).toEqual(AUTOMATIC_ELBOW)
+		const c = await connectorField(opened, 'k')
+		expect(c).not.toHaveProperty('waypoints')
+		expect(c.route).toBe('elbow')
+		expect(c.labelAt).toBe(0.25)
+		const k = await readShape(opened, 'k')
+		expect(k.stroke).toBe('#bf3a39')
+		expect(k.dash).toBe('dashed')
+		await expect(lineOf(opened, 'k')).toHaveAttribute('stroke', '#bf3a39')
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await expect(opened.getByTestId('connector-reset-path')).toHaveCount(0)
+	})
+
 	test('Reset path is not shown for an automatic right-angle route', async ({ page }) => {
 		const opened = await selectedElbow(page, { automatic: true })
 		await expect(styleBar(opened)).toBeVisible()
