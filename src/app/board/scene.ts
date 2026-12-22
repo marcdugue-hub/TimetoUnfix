@@ -7,6 +7,7 @@ import type {
 	Guide,
 	LegendRow,
 	Outline,
+	PathHandles,
 	Shape,
 	ShapeDef,
 	SizeGuide,
@@ -182,6 +183,9 @@ const FRAME_FONT =
 	'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
 /** The radius of the disc on each end of a selected connector, in screen pixels (design D12). */
 const END_HANDLE_RADIUS = 5
+/** The radius of a control handle of a curve and the side of a knot, in screen pixels. */
+const PATH_CONTROL_RADIUS = 4
+const PATH_KNOT_SIZE = 9
 /** A connection handle (connectors-draw, design D7): a disc 10 screen pixels wide, ringed white. */
 const CONNECT_HANDLE_RADIUS = 5
 const CONNECT_HANDLE_RING = 1.5
@@ -1373,10 +1377,15 @@ export class Scene {
 			ends.push({ id: o.id, end: 'from', x: first[0], y: first[1] })
 			ends.push({ id: o.id, end: 'to', x: last[0], y: last[1] })
 		}
-		const signature = `${ends.map((e) => `${e.id},${e.end},${e.x},${e.y}`).join('|')}#${c.x},${c.y},${c.zoom}`
+		const path = delta.pathHandles
+		const pathSignature = path
+			? `${path.knots.map((k) => `${k.x},${k.y}`).join(';')}/${path.controls.map((h) => `${h.x},${h.y},${h.knotX},${h.knotY}`).join(';')}`
+			: ''
+		const signature = `${ends.map((e) => `${e.id},${e.end},${e.x},${e.y}`).join('|')}#${pathSignature}#${c.x},${c.y},${c.zoom}`
 		if (signature === this.endHandlesSignature) return
 		this.endHandlesSignature = signature
 		this.endHandles.replaceChildren(
+			...(path ? this.pathHandleNodes(path, c) : []),
 			...ends.map((e) => {
 				const node = svg('circle', {
 					cx: (e.x - c.x) * c.zoom,
@@ -1392,6 +1401,75 @@ export class Scene {
 				return node
 			}),
 		)
+	}
+
+	/**
+	 * The path handles of the only selected curve connector (change `edit-bezier-connectors`,
+	 * design D4), in screen pixels under the end handles: a thin arm from each control handle to
+	 * its knot or end, a blue disc per control handle and a white square with a blue outline per
+	 * interior knot. Each carries its index in the route and its document point as data; the press
+	 * on them goes to the core, which decides.
+	 */
+	private pathHandleNodes(path: PathHandles, c: Camera): SVGElement[] {
+		const sx = (x: number) => (x - c.x) * c.zoom
+		const sy = (y: number) => (y - c.y) * c.zoom
+		const tag = (node: SVGElement, part: string, index: number, x: number, y: number) => {
+			node.setAttribute('data-part', part)
+			node.setAttribute('data-index', String(index))
+			node.setAttribute('data-x', String(x))
+			node.setAttribute('data-y', String(y))
+			return node
+		}
+		const arms = path.controls.map((h) =>
+			tag(
+				svg('line', {
+					x1: sx(h.x),
+					y1: sy(h.y),
+					x2: sx(h.knotX),
+					y2: sy(h.knotY),
+					stroke: HANDLE_COLOR,
+					'stroke-width': 1,
+				}),
+				'path-arm',
+				h.index,
+				h.x,
+				h.y,
+			),
+		)
+		const controls = path.controls.map((h) =>
+			tag(
+				svg('circle', {
+					cx: sx(h.x),
+					cy: sy(h.y),
+					r: PATH_CONTROL_RADIUS,
+					fill: HANDLE_COLOR,
+					stroke: '#fff',
+					'stroke-width': 1,
+				}),
+				'path-control',
+				h.index,
+				h.x,
+				h.y,
+			),
+		)
+		const knots = path.knots.map((k) =>
+			tag(
+				svg('rect', {
+					x: sx(k.x) - PATH_KNOT_SIZE / 2,
+					y: sy(k.y) - PATH_KNOT_SIZE / 2,
+					width: PATH_KNOT_SIZE,
+					height: PATH_KNOT_SIZE,
+					fill: '#fff',
+					stroke: HANDLE_COLOR,
+					'stroke-width': 1.5,
+				}),
+				'path-knot',
+				k.index,
+				k.x,
+				k.y,
+			),
+		)
+		return [...arms, ...controls, ...knots]
 	}
 
 	/**

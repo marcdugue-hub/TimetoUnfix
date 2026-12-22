@@ -42,7 +42,7 @@ pub use board_model::{
 };
 pub use delta::{
     Brush, Camera, Composition, ConnectionHandle, Delta, GroupOutline, MenuTarget, Outline,
-    PageInfo, SlideInfo,
+    PageInfo, PathControl, PathHandles, PathKnot, SlideInfo,
 };
 pub use editor::Editor;
 pub use editor::lock::LockState;

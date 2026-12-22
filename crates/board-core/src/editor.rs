@@ -1249,6 +1249,7 @@ impl Editor {
             fit: self.take_fit(),
             patch,
             lock_state: self.lock_state(),
+            path_handles: self.path_handles(),
         }
     }
 
@@ -2310,6 +2311,9 @@ mod connector_style;
 
 #[path = "editor_connector_label.rs"]
 mod connector_label;
+
+#[path = "editor_connector_path.rs"]
+mod connector_path;
 
 #[path = "editor_connectors.rs"]
 pub(crate) mod connectors_edit;
