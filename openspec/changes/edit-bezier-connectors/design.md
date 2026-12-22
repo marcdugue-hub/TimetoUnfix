@@ -29,7 +29,7 @@ path: { start: [dx, dy], end: [dx, dy], knots: [{ x, y, in: [dx, dy], out: [dx, 
 
 Why relative: a knot drag carries its handles for free; an attached end carries its end handle when its shape moves (spec "An edited curve keeps its attachments as its shapes move") without the core tracking anything; copy, paste and page duplication only translate the knots. Alternatives considered: storing the whole absolute control polygon (every attachment move would have to rewrite the end handles and could not tell which points are knots), and offsets in the frame of the anchor (the handle would turn with the shape, but a detach or a re-attachment would need a frame conversion; kept out for simplicity, Reset path gives the automatic curve back).
 
-A Tsify type regenerates the page and agent schema types. `serde` reads `path` leniently: any field that cannot be read drops the whole path (automatic curve, no step, not modified), and the normalisation on opening drops a `path` on a route that is not `curve`. A knot whose handles are not opposite is kept as written (agents may write files); the next drag of one of its handles makes the other opposite. Older builds ignore the unknown field and draw the automatic curve.
+A Tsify type regenerates the page and agent schema types. `serde` reads `path` leniently: any field that cannot be read drops the whole path (automatic curve, no step, not modified), and the normalisation on opening drops a `path` on a route that is not `curve`. A knot whose handles are not opposite is kept as written (agents may write files); the next drag of one of its handles makes the other opposite. Older builds ignore the unknown field (`Connector` has no `deny_unknown_fields`) and recompute `points`, so they draw the automatic curve; a save from an older build drops the `path` (documented loss, the manual shape only, the connector and its attachments are kept). `connectors::route` reads the path only when the route is `curve`, so a path that reaches a straight or elbow connector by a patch is ignored by the drawing before any normalisation.
 
 ### D2. The geometry is a chain of cubic segments in the core
 
@@ -61,11 +61,28 @@ The move of a selection already moves the free ends of a moved connector; the sa
 
 ### D9. Travel: file, clipboard, pages, server
 
-The codec writes the shape through `serde`, so `board-file` and `board-io` need no code, only tests. The clipboard text holds the `connector` field; the paste and duplicate translate the knots with the ends. Page duplication copies shapes with new ids and needs no change beyond a test. The server relays patches of the shape and validates them with `board_model`; a reader's board is read-only, which already hides every handle. No part of this change goes through the `HostAdapter`: no file dialog, clipboard path or native menu is involved, and Option is a normal modifier in Electron.
+The codec writes the shape through `serde`, so `board-file` and `board-io` need no code, only tests. The clipboard text holds the `connector` field; the paste and duplicate translate the knots with the ends. Page duplication copies shapes with new ids and needs no change beyond a test. The server parses every patch into `board_model` types: a `Put` carries the whole `Shape`, so the `path` travels as soon as `Connector` holds it, and is read leniently (an unreadable path is dropped, the patch is accepted). Until then the server drops the unknown field when it parses and stores the patch, so its Rust tests (`crates/board-server/tests/relay.rs`, through `serde_json::Value`) are Red before D1 is implemented. `validate.rs` gets no new rule: the size of a path is bounded by `max_message_bytes` and by `max_shapes` like any shape field. A reader's board is read-only, which already hides every handle. No part of this change goes through the `HostAdapter`: no file dialog, clipboard path or native menu is involved, and Option is a normal modifier in Electron.
 
 ### D10. Tablet
 
 The path handles are drawn on a tablet too and a finger drag on a knot or a handle moves it (the gateway already turns one finger on a shape into a primary pointer). Insertion and removal need a modifier, so they are desktop only in this change; the reminder is not shown on a tablet or a phone. A phone is view only.
+
+## Owner flags
+
+Choices made beyond the brief (issue #344), for the owner to confirm or overturn at review:
+
+1. **Relative offsets in document axes** (D1): an end control handle keeps its offset when its shape is turned or the end re-attached to another side, so the curve may look odd until Reset path; a frame relative to the anchor was rejected for simplicity.
+2. **Removal merges without a fit** (D3): removing a knot keeps the two outer handles, so the curve changes visibly; no least-squares fit.
+3. **Hit order and radius** (D4): end handle, then knot, then control handle, each within 7 screen pixels.
+4. **No magnet and no guides** on knots and control handles (D4).
+5. **The automatic curve shows its two control handles** and the first drag of one creates the manual path (D4).
+6. **An Alt click on an unselected connector only selects it**; insertion needs the connector already selected (spec).
+7. **Knots follow a Base** when both attached shapes move by the same offset in one move (D6); any other move of one end keeps the knots.
+8. **Reset path** is an icon-only button of the connector style bar (Lucide `rotate-ccw`), applies to every selected connector holding a path, and has no context-menu entry (D7).
+9. **Reminder wording** (D8): "Alt-click the line: add a point · Alt-Shift-click a point: remove it" (Option on macOS); French "Alt-clic sur la ligne : ajouter un point · Alt-Maj-clic sur un point : le retirer" (Option on macOS); desktop device class only.
+10. **Tablet** (D10): a finger drags knots and handles; insertion and removal stay desktop only.
+11. **File** (D1): format version unchanged; an unreadable path or a path on a non-curve route is dropped silently on opening; an older build draws the automatic curve and its save drops the path.
+12. **Server** (D9): no new validation rule; an unreadable path in a patch is dropped, the patch accepted.
 
 ## Risks / Trade-offs
 
@@ -77,4 +94,4 @@ The path handles are drawn on a tablet too and a finger drag on a knot or a hand
 
 ## Migration Plan
 
-No migration: `path` is optional, absent from every existing file, and the format version stays. Rollback: older builds ignore the field and draw the automatic curve.
+No migration: `path` is optional, absent from every existing file, and the format version stays. Rollback: older builds ignore the field and draw the automatic curve; a file they save loses the manual path (owner flag 11). The parity fixtures (`crates/board-core/tests/fixtures`) hold no curve connector and no Alt press on a connector, and a connector without a path writes no `path`, so they replay unchanged; the core gains no clock and no random source (insertion is a deterministic split).

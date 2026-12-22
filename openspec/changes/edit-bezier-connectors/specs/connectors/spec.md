@@ -112,6 +112,10 @@ The system SHALL remove an interior knot when the user clicks it with Alt and Sh
 
 The system SHALL draw an edited curve as one cubic segment per pair of consecutive knots (the start, the interior knots, the end), each through its two control handles, and SHALL use that same line for the hit band, the box of the connector (the box of the curve, not of its control points), the direction of the arrowheads (the tangent at each end), the place of the label (its fraction of the whole length) and the exports.
 
+#### Scenario: An edited curve is drawn as one cubic segment per pair of knots
+- **WHEN** the route of a curve connector is (260, 150), (310, 150), (315, 190), (320, 230), (325, 270), (330, 310), (380, 310)
+- **THEN** its line is drawn as two cubic curves, `M 260 150 C 310 150 315 190 320 230 C 325 270 330 310 380 310`, and an automatic curve of four points is still drawn as one cubic curve
+
 #### Scenario: An edited curve is hit along its length and not along its chord
 - **WHEN** a curve connector with free ends at (300, 300) and (500, 300) holds the knot (400, 200) with the handles (375, 200) and (425, 200) and the end handles (350, 300) and (450, 300), nothing is selected, and the user clicks (359.38, 250), on the curve, then the empty canvas, then (400, 299), on the chord
 - **THEN** the first click selects the connector and the last click selects nothing
@@ -172,6 +176,10 @@ The system SHALL give a connector that holds a manual path the automatic route o
 - **WHEN** the user then chooses the curve entry
 - **THEN** the route is (260, 150), (360, 150), (280, 310), (380, 310), the automatic curve
 
+#### Scenario: The label keeps its fraction when the path is dropped
+- **WHEN** the edited curve from the right anchor of A at (100, 100) to the left anchor of B at (380, 260) carries the label "Yes" at the fraction 0.25 and the user chooses the straight entry of the path palette
+- **THEN** the connector still holds `labelAt` 0.25 and the field of the label is centred on (290, 190), a quarter of the way along the straight line, within half a document unit
+
 #### Scenario: Choosing curve for an edited curve changes nothing
 - **WHEN** an edited curve is selected and the user chooses the curve entry
 - **THEN** the route and the manual path have not changed and the history holds no new step
@@ -192,6 +200,10 @@ The system SHALL show at the bottom of the board, while a connector shows its pa
 - **WHEN** the interface is in French on a system other than macOS and the user selects a curve connector
 - **THEN** `path-hint` reads "Alt-clic sur la ligne : ajouter un point · Alt-Maj-clic sur un point : le retirer"
 
+#### Scenario: The reminder names Option and Maj in French on macOS
+- **WHEN** the interface is in French on macOS and the user selects a curve connector
+- **THEN** `path-hint` reads "Option-clic sur la ligne : ajouter un point · Option-Maj-clic sur un point : le retirer"
+
 #### Scenario: The reminder goes with the path handles
 - **WHEN** a curve connector is selected and the user clicks the empty canvas, then selects a straight connector
 - **THEN** `path-hint` is not shown after either click
@@ -202,7 +214,7 @@ The system SHALL show at the bottom of the board, while a connector shows its pa
 
 ### Requirement: An edited path travels with its connector
 
-The system SHALL keep the manual path of a connector through a save and an open, a copy, a duplicate, the duplication of its page and the patches of an online board, so that each copy and each participant draws the same curve.
+The system SHALL keep the manual path of a connector through a save and an open, a copy, a duplicate, the duplication of its page and the patches of an online board, so that each copy and each participant draws the same curve. The server of an online board SHALL read the path of a connector put by a patch with the lenient reading of the file (an unreadable path is dropped, the rest of the patch applies), store it with the document and send it to every participant, including one who joins later. A path held by a connector whose route is not `curve`, from a file or from a patch, SHALL be ignored by the drawing.
 
 #### Scenario: A duplicated page keeps the edited curve
 - **WHEN** a page holds two rectangles joined by an edited curve that holds one knot, and the user duplicates the page
@@ -211,6 +223,14 @@ The system SHALL keep the manual path of a connector through a save and an open,
 #### Scenario: Another participant sees the reshaped curve
 - **WHEN** two participants join the same online board holding a curve connector, and the first inserts a knot and drags it 100 pixels to the right
 - **THEN** the second participant's board draws the connector through the same route, knot included
+
+#### Scenario: The server keeps the edited path for a later participant
+- **WHEN** a participant's patch puts a curve connector holding the `path` with the knot (320, 230) on an online board, and a second participant joins the board afterwards
+- **THEN** the patch is accepted and the document the second participant receives holds the same `path`
+
+#### Scenario: The server drops a path that cannot be read
+- **WHEN** a participant's patch puts a curve connector holding the `path` `{"start": [50, 0], "end": "left", "knots": 7}`
+- **THEN** the patch is accepted, and the connector stored and sent to the participants holds no `path`
 
 #### Scenario: A reader sees no path handle
 - **WHEN** a reader of the same online board clicks the line of the curve connector
