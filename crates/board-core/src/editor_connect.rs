@@ -308,6 +308,7 @@ impl Editor {
             end_head: None,
             label_at: None,
             path: None,
+            waypoints: None,
         });
         let index = self.paint_index(def.layer);
         self.doc.shapes.insert(index, shape);

@@ -140,6 +140,7 @@ pub(crate) fn normalise_ends(doc: &mut Document) {
             end_head: None,
             label_at: None,
             path: None,
+            waypoints: None,
         });
         // A manual path belongs to a curve only (edit-bezier-connectors, design D1).
         if c.route != Route::Curve {
