@@ -72,3 +72,27 @@ mod the_edited_path_of_a_connector_travels_in_the_file {
         assert_eq!(e.undo_count(), 0);
     }
 }
+
+mod path_editing_keeps_the_automatic_curve_and_the_other_routes {
+    use super::*;
+
+    /// Path editing keeps the automatic curve and the other routes › A curve saved without a path
+    /// opens as the automatic curve.
+    #[test]
+    fn a_curve_saved_without_a_path_opens_as_the_automatic_curve() {
+        let mut shapes = rects();
+        shapes.push(joined("curve", json!({})));
+        let e = opened(shapes);
+        assert_eq!(
+            route_of(&e, "c"),
+            [
+                (260.0, 150.0),
+                (360.0, 150.0),
+                (280.0, 310.0),
+                (380.0, 310.0)
+            ]
+        );
+        assert!(!e.modified());
+        assert_eq!(e.undo_count(), 0);
+    }
+}
