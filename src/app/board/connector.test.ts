@@ -152,3 +152,33 @@ describe('The label of a connector wraps at 200 units', () => {
 		expect(labelWidth([])).toBe(0)
 	})
 })
+
+/** Spec `connectors` (change `edit-bezier-connectors`, design D2): the drawing of an edited curve. */
+describe('An edited curve is the line of the connector everywhere', () => {
+	it('An edited curve is drawn as one cubic segment per pair of knots', () => {
+		const route: [number, number][] = [
+			[260, 150],
+			[310, 150],
+			[315, 190],
+			[320, 230],
+			[325, 270],
+			[330, 310],
+			[380, 310],
+		]
+		expect(connectorPath(route, { x: 0, y: 0 }, 'curve')).toBe(
+			'M 260 150 C 310 150 315 190 320 230 C 325 270 330 310 380 310',
+		)
+		expect(
+			connectorPath(
+				[
+					[260, 150],
+					[360, 150],
+					[280, 310],
+					[380, 310],
+				],
+				{ x: 0, y: 0 },
+				'curve',
+			),
+		).toBe('M 260 150 C 360 150 280 310 380 310')
+	})
+})
