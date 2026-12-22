@@ -4295,13 +4295,17 @@ test.describe('Editing a right-angle route is one undo step per gesture', () => 
 		{ id: 'A', kind: 'shapeRect', x: 100, y: 100, w: 160, h: 100 },
 		{ id: 'B', kind: 'shapeRect', x: 400, y: 300, w: 160, h: 100 },
 	]
-	/** A and B joined by the right-angle connector `k` holding `waypoints`, selected. */
-	const selectedElbow = async (page: Page, waypoints?: [number, number][]) => {
+	/** A and B joined by the right-angle connector `k` holding `waypoints`, selected by a click at `at`. */
+	const selectedElbow = async (
+		page: Page,
+		waypoints?: [number, number][],
+		at = { x: 330, y: 200 },
+	) => {
 		await seed(page, {
 			shapes: [...twoRects(), elbowAB('k', waypoints)],
 			settings: { nonOverlap: false, guides: false },
 		} as Document)
-		await click(page, { x: 330, y: 200 })
+		await click(page, at)
 		expect(await selectedIds(page)).toEqual(['k'])
 		await expect(page.locator('[data-part="path-segment"]').first()).toBeVisible()
 	}
@@ -4380,5 +4384,30 @@ test.describe('Editing a right-angle route is one undo step per gesture', () => 
 		expect(await readRoute(page, 'k')).toEqual(ELBOW_AB)
 		await redo(page)
 		expect(await readRoute(page, 'k')).toEqual(after)
+	})
+	/** The manual route (370, 150), (370, 350) between A and B. */
+	const manual: [number, number][] = [
+		[370, 150],
+		[370, 350],
+	]
+	const MANUAL_ROUTE = [
+		{ x: 260, y: 150 },
+		{ x: 370, y: 150 },
+		{ x: 370, y: 350 },
+		{ x: 400, y: 350 },
+	]
+
+	test('Undoing a path choice gives the right-angle route back', async ({ page }) => {
+		await selectedElbow(page, manual, { x: 370, y: 320 })
+		await page.getByTestId('connector-route').click()
+		await page.getByTestId('route-curve').click()
+		expect(await readRoute(page, 'k')).toHaveLength(4)
+		// The choice dropped the waypoints: the undo must give them back.
+		expect(await waypointsOf(page, 'k')).toBeUndefined()
+		await undo(page)
+		const c = ((await readShape(page, 'k')) as { connector?: { route?: string } }).connector
+		expect(c?.route).toBe('elbow')
+		expect(await waypointsOf(page, 'k')).toEqual(manual)
+		expect(await readRoute(page, 'k')).toEqual(MANUAL_ROUTE)
 	})
 })
