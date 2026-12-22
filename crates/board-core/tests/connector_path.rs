@@ -450,6 +450,42 @@ mod dragging_a_knot_or_a_control_handle_reshapes_the_curve {
         assert_eq!(route_of(&e, "c"), SPEC_ROUTE);
         assert_eq!(e.undo_count(), steps);
     }
+
+    /// Dragging a knot or a control handle reshapes the curve › An end handle wins over a control
+    /// handle on it.
+    #[test]
+    fn an_end_handle_wins_over_a_control_handle_on_it() {
+        let mut shapes = rects();
+        shapes.push(joined(
+            "curve",
+            json!({"path": {"start": [3.0, 0.0], "end": [-50.0, 0.0], "knots": []}}),
+        ));
+        let mut e = opened(shapes);
+        // The point of the parameter one half of its one segment.
+        click(&mut e, 302.375, 230.0);
+        assert_eq!(sel(&e), ["c"]);
+        drag(&mut e, (260.0, 150.0), (600.0, 500.0));
+        let c = connector_of(&e, "c");
+        assert_eq!(c.from.shape, None, "the start is detached");
+        assert_eq!((c.from.x, c.from.y), (600.0, 500.0));
+        assert_eq!(
+            route_of(&e, "c")[1],
+            (603.0, 500.0),
+            "the handle kept its offset"
+        );
+    }
+
+    /// Dragging a knot or a control handle reshapes the curve › A press on a knot without moving
+    /// changes nothing.
+    #[test]
+    fn a_press_on_a_knot_without_moving_changes_nothing() {
+        let mut e = selected_edited();
+        let steps = e.undo_count();
+        click(&mut e, 320.0, 230.0);
+        assert_eq!(route_of(&e, "c"), SPEC_ROUTE);
+        assert_eq!(sel(&e), ["c"]);
+        assert_eq!(e.undo_count(), steps);
+    }
 }
 
 mod an_interior_knot_is_a_smooth_join {
