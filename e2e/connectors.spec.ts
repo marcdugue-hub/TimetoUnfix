@@ -2098,6 +2098,76 @@ async function openElbowAB(page: Page, waypoints?: P[]): Promise<Page> {
 const ON_MIDDLE = { x: 330, y: 200 }
 
 test.describe('A selected right-angle connector shows its points and segment handles', () => {
+	test('An automatic right-angle route shows its elbows and segment handles', async ({ page }) => {
+		const opened = await openElbowAB(page)
+		await click(opened, ON_MIDDLE)
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await expect(opened.locator('[data-part="path-segment"]')).toHaveCount(3)
+		expect(await pathPoints(opened, 'path-segment')).toEqual([
+			[295, 150],
+			[330, 250],
+			[365, 350],
+		])
+		expect(await pathPoints(opened, 'path-knot')).toEqual([
+			[330, 150],
+			[330, 350],
+		])
+		await expect(opened.locator('[data-part="path-control"]')).toHaveCount(0)
+		await expect(opened.locator('[data-part="end-handle"]')).toHaveCount(2)
+	})
+
+	test('An edited right-angle route shows its inserted points', async ({ page }) => {
+		const opened = await openElbowAB(page, [
+			[330, 150],
+			[330, 250],
+			[330, 350],
+		])
+		await click(opened, ON_MIDDLE)
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await expect(opened.locator('[data-part="path-segment"]')).toHaveCount(4)
+		expect(await pathPoints(opened, 'path-knot')).toEqual([
+			[330, 150],
+			[330, 250],
+			[330, 350],
+		])
+		expect(await pathPoints(opened, 'path-segment')).toEqual([
+			[295, 150],
+			[330, 200],
+			[330, 300],
+			[365, 350],
+		])
+	})
+
+	test('The segment handles keep their size at every zoom', async ({ page }) => {
+		const opened = await openElbowAB(page)
+		const sizes: { w: number; h: number }[] = []
+		for (const zoom of [0.5, 2]) {
+			await setCamera(opened, { x: 0, y: 0, zoom })
+			await click(opened, ON_MIDDLE)
+			expect(await selectedIds(opened)).toEqual(['k'])
+			const segment = opened.locator('[data-part="path-segment"]').first()
+			await expect(segment).toHaveCount(1)
+			const box = await segment.boundingBox()
+			sizes.push({ w: box?.width ?? 0, h: box?.height ?? 0 })
+			await click(opened, { x: 900, y: 100 })
+		}
+		expect(sizes[0]?.w).toBeGreaterThan(0)
+		expect(sizes[1]?.w).toBeCloseTo(sizes[0]?.w ?? 0, 1)
+		expect(sizes[1]?.h).toBeCloseTo(sizes[0]?.h ?? 0, 1)
+	})
+
+	test('The reminder appears with the handles of a right-angle connector', async ({ page }) => {
+		const opened = await openElbowAB(page)
+		const alt = (await isMac(opened)) ? 'Option' : 'Alt'
+		await expect(opened.getByTestId('path-hint')).toHaveCount(0)
+		await click(opened, ON_MIDDLE)
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await expectHintAtBottom(opened)
+		await expect(opened.getByTestId('path-hint')).toHaveText(
+			`${alt}-click the line: add a point · ${alt}-Shift-click a point: remove it`,
+		)
+	})
+
 	test('A right-angle connector selected with another shape shows no path handle', async ({
 		page,
 	}) => {
