@@ -16,6 +16,7 @@ import {
 	type WebContents,
 } from 'electron'
 import type { AgentLive } from './agent-live'
+import { readClipboardItems } from './clipboard'
 import { externalAddress } from './external'
 import { EXTENSION, withExportExtension, withExtension, writeAtomic } from './files'
 import { IMAGE_EXTENSIONS, readImages } from './images'
@@ -572,21 +573,7 @@ export function registerIpc(shellState: Shell): void {
 	// D5): read without asking the user, its text, its HTML and its picture; written as a text.
 	handle(CHANNELS.readClipboard, async (_event, ...args) => {
 		if (args.length !== 0) refuse()
-		const read = {
-			text: '',
-			html: '',
-			pictures: [] as { name: string; type: string; bytes: Uint8Array }[],
-		}
-		for (const item of await clipboard.read())
-			for (const type of item.types) {
-				const blob = await item.getType(type)
-				if (!(blob instanceof Blob)) continue
-				if (type === 'text/plain' && read.text === '') read.text = await blob.text()
-				else if (type === 'text/html' && read.html === '') read.html = await blob.text()
-				else if (type.toLowerCase().startsWith('image/'))
-					read.pictures.push({ name: '', type, bytes: new Uint8Array(await blob.arrayBuffer()) })
-			}
-		return read
+		return readClipboardItems(await clipboard.read())
 	})
 	handle(CHANNELS.writeClipboardText, async (_event, ...args) => {
 		const text = parseClipboardText(args)
