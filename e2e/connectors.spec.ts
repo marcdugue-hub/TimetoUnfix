@@ -2849,6 +2849,27 @@ test.describe('Dragging a point of a right-angle connector keeps the route ortho
 })
 
 test.describe('An Alt click on a segment of a right-angle connector inserts a point', () => {
+	test('An Alt click inserts a point without changing the route', async ({ page }) => {
+		const opened = await selectedElbowAB(page)
+		await altClick(opened, { x: 332, y: 220 })
+		await expectRoute(opened, 'k', [
+			[260, 150],
+			[330, 150],
+			[330, 220],
+			[330, 350],
+			[400, 350],
+		])
+		await expect(opened.locator('[data-part="path-knot"][data-x="330"][data-y="220"]')).toHaveCount(
+			1,
+		)
+		const s = await readShape(opened, 'k')
+		await expect(line(opened, 'k')).toHaveAttribute(
+			'd',
+			`M ${260 - s.x} ${150 - s.y} L ${330 - s.x} ${150 - s.y} L ${330 - s.x} ${220 - s.y} L ${330 - s.x} ${350 - s.y} L ${400 - s.x} ${350 - s.y}`,
+		)
+		expect(await selectedIds(opened)).toEqual(['k'])
+	})
+
 	test('An Alt click on an unselected right-angle connector only selects it', async ({ page }) => {
 		const opened = await openElbowAB(page)
 		await altClick(opened, ON_MIDDLE)
@@ -2871,6 +2892,71 @@ test.describe('An Alt click on a segment of a right-angle connector inserts a po
 })
 
 test.describe('An Alt Shift click on a point of a right-angle connector removes it', () => {
+	test('Removing an inserted point gives the former route back', async ({ page }) => {
+		const opened = await selectedElbowAB(
+			page,
+			[
+				[330, 150],
+				[330, 220],
+				[330, 350],
+			],
+			{ x: 330, y: 180 },
+		)
+		await altClick(opened, { x: 330, y: 220 }, true)
+		await expectRoute(opened, 'k', Z)
+	})
+
+	test('Removing a moved point joins its neighbours orthogonally', async ({ page }) => {
+		const opened = await selectedElbowAB(
+			page,
+			[
+				[330, 150],
+				[330, 280],
+				[300, 280],
+				[300, 350],
+			],
+			{ x: 330, y: 180 },
+		)
+		await altClick(opened, { x: 300, y: 280 }, true)
+		await expectRoute(opened, 'k', Z)
+	})
+
+	test('Removing a point keeps the points the user inserted', async ({ page }) => {
+		const opened = await selectedElbowAB(
+			page,
+			[
+				[330, 150],
+				[330, 200],
+				[330, 300],
+				[330, 350],
+			],
+			{ x: 330, y: 180 },
+		)
+		await altClick(opened, { x: 330, y: 200 }, true)
+		await expectRoute(opened, 'k', [
+			[260, 150],
+			[330, 150],
+			[330, 300],
+			[330, 350],
+			[400, 350],
+		])
+		await expect(opened.locator('[data-part="path-knot"][data-x="330"][data-y="300"]')).toHaveCount(
+			1,
+		)
+	})
+
+	test('Removing an elbow next to an attached end keeps its direction', async ({ page }) => {
+		const opened = await selectedElbowAB(page)
+		await altClick(opened, { x: 330, y: 150 }, true)
+		await expectRoute(opened, 'k', [
+			[260, 150],
+			[280, 150],
+			[280, 350],
+			[400, 350],
+		])
+		expect(await attachmentOf(opened, 'k', 'from')).toBe('A:right')
+	})
+
 	test('An Alt Shift click on the line of a right-angle connector removes nothing', async ({
 		page,
 	}) => {
