@@ -177,11 +177,64 @@ fn path_handles(e: &mut Editor) -> Value {
     serde_json::to_value(&delta).expect("the delta writes")["pathHandles"].clone()
 }
 
+/// The points of the `part` (`knots` or `segments`) of path handles, rounded to a hundredth.
+fn points_of(handles: &Value, part: &str) -> Vec<(f64, f64)> {
+    let r = |v: &Value| (v.as_f64().unwrap_or(f64::NAN) * 100.0).round() / 100.0;
+    handles[part]
+        .as_array()
+        .map(|list| list.iter().map(|h| (r(&h["x"]), r(&h["y"]))).collect())
+        .unwrap_or_default()
+}
+
 /// A point of the middle segment of the route from A to B, away from its middle and its ends.
 const ON_MIDDLE: (f64, f64) = (330.0, 200.0);
 
 mod a_selected_right_angle_connector_shows_its_points_and_segment_handles {
     use super::*;
+
+    /// A selected right-angle connector shows its points and segment handles › An automatic
+    /// right-angle route shows its elbows and segment handles.
+    #[test]
+    fn an_automatic_right_angle_route_shows_its_elbows_and_segment_handles() {
+        let mut e = ab("elbow", json!({}));
+        click(&mut e, ON_MIDDLE.0, ON_MIDDLE.1);
+        assert_eq!(sel(&e), ["c"]);
+        let h = path_handles(&mut e);
+        assert_eq!(h["id"], "c", "{h}");
+        assert_eq!(points_of(&h, "knots"), [(330.0, 150.0), (330.0, 350.0)]);
+        assert_eq!(
+            points_of(&h, "segments"),
+            [(295.0, 150.0), (330.0, 250.0), (365.0, 350.0)]
+        );
+        let horizontal: Vec<bool> = h["segments"]
+            .as_array()
+            .map(|l| l.iter().map(|s| s["horizontal"] == true).collect())
+            .unwrap_or_default();
+        assert_eq!(horizontal, [true, false, true], "{h}");
+        assert_eq!(points_of(&h, "controls"), []);
+    }
+
+    /// A selected right-angle connector shows its points and segment handles › An edited
+    /// right-angle route shows its inserted points.
+    #[test]
+    fn an_edited_right_angle_route_shows_its_inserted_points() {
+        let mut e = ab(
+            "elbow",
+            json!({"waypoints": [[330.0, 150.0], [330.0, 250.0], [330.0, 350.0]]}),
+        );
+        click(&mut e, ON_MIDDLE.0, ON_MIDDLE.1);
+        assert_eq!(sel(&e), ["c"]);
+        let h = path_handles(&mut e);
+        assert_eq!(
+            points_of(&h, "knots"),
+            [(330.0, 150.0), (330.0, 250.0), (330.0, 350.0)],
+            "{h}"
+        );
+        assert_eq!(
+            points_of(&h, "segments"),
+            [(295.0, 150.0), (330.0, 200.0), (330.0, 300.0), (365.0, 350.0)]
+        );
+    }
 
     /// A selected right-angle connector shows its points and segment handles › A right-angle
     /// connector selected with another shape shows no path handle.
