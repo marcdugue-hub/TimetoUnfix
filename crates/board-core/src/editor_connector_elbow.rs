@@ -143,6 +143,52 @@ pub(super) fn is_inserted(route: &[Pt], i: usize) -> bool {
     in_run(route[i - 1], route[i], route[i + 1])
 }
 
+/// The route without the interior point `i`: its neighbours joined by one segment when they are
+/// aligned, else by the opposite corner of the rectangle they span.
+pub(super) fn remove_point(route: &[Pt], i: usize) -> Vec<Pt> {
+    let (a, removed, b) = (route[i - 1], route[i], route[i + 1]);
+    let mut out = route[..i].to_vec();
+    if (a.x - b.x).abs() > SAME && (a.y - b.y).abs() > SAME {
+        let (c1, c2) = (pt(a.x, b.y), pt(b.x, a.y));
+        out.push(if same(removed, c1) { c2 } else { c1 });
+    }
+    out.extend_from_slice(&route[i + 1..]);
+    out
+}
+
+/// The route that still leaves each attached end along its direction: when the first (last)
+/// segment runs across the direction, a stub of `STUB` is added and the next (previous) point
+/// moves to its level.
+pub(super) fn ends_kept(route: &[Pt], start: Option<Dir>, end: Option<Dir>) -> Vec<Pt> {
+    let mut out = route.to_vec();
+    if let Some(d) = start
+        && out.len() >= 3
+        && is_horizontal(out[0], out[1]) != matches!(d, Dir::Left | Dir::Right)
+    {
+        let s = along(out[0], d, STUB);
+        if matches!(d, Dir::Left | Dir::Right) {
+            out[1].x = s.x;
+        } else {
+            out[1].y = s.y;
+        }
+        out.insert(1, s);
+    }
+    let n = out.len();
+    if let Some(d) = end
+        && n >= 3
+        && is_horizontal(out[n - 2], out[n - 1]) != matches!(d, Dir::Left | Dir::Right)
+    {
+        let s = along(out[n - 1], d, STUB);
+        if matches!(d, Dir::Left | Dir::Right) {
+            out[n - 2].x = s.x;
+        } else {
+            out[n - 2].y = s.y;
+        }
+        out.insert(n - 1, s);
+    }
+    out
+}
+
 /// The route `after` without the points left on their neighbour, in the middle of a straight run
 /// or where the route turns back on itself, except the two ends, `keep` (the dragged point) and
 /// the points that lay in the middle of a straight run in `before` (points the user inserted).

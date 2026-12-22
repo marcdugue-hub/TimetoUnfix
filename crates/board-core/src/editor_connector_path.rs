@@ -5,7 +5,8 @@
 use board_model::{Knot, ManualPath, Route, Shape, ShapeId};
 
 use super::connector_elbow::{
-    detour, is_horizontal, is_inserted, move_elbow, shift_segment, simplified,
+    detour, ends_kept, is_horizontal, is_inserted, move_elbow, remove_point, shift_segment,
+    simplified,
 };
 use super::connectors_edit::end_geom;
 use super::{Editor, Gesture};
@@ -37,6 +38,9 @@ pub(super) struct PathDrag {
     started: bool,
     /// Alt and Shift were held at the press: a release on the spot removes the knot (design D3).
     remove: bool,
+    /// Alt without Shift was held at the press: a release on the spot of a segment handle inserts
+    /// a point there (edit-orthogonal-connectors, design D6).
+    insert: bool,
     /// The connector at the press, which Escape gives back and the step starts from.
     before: Shape,
     /// The manual path at the press, or the one of its automatic curve.
@@ -319,6 +323,7 @@ impl Editor {
             press_doc: self.screen_to_doc(screen),
             started: false,
             remove: mods.alt && mods.shift,
+            insert: mods.alt && !mods.shift,
             before,
             path,
             route,
@@ -424,6 +429,11 @@ impl Editor {
         if !g.started {
             match (g.remove, g.target) {
                 (true, PathTarget::Knot(i)) => self.remove_knot(g, i),
+                (true, PathTarget::Point(i)) => self.remove_point(g, i),
+                (false, PathTarget::Segment(_)) if g.insert => {
+                    let id = g.id.clone();
+                    self.insert_knot(&id, g.press_doc);
+                }
                 // A press on a handle of a right-angle route without a move is a click on the
                 // connector, the first or the second of a double click.
                 (_, PathTarget::Point(_) | PathTarget::Segment(_)) => {
@@ -444,6 +454,74 @@ impl Editor {
             *s = g.before;
         }
         self.dirty.insert(g.id);
+    }
+
+    /// The waypoints of the connector `id` set to the interior points of `route`, none when it has
+    /// none left; the route is settled and the change is one step from `before`.
+    fn set_route(&mut self, id: &ShapeId, before: &Shape, route: &[Pt]) {
+        let interior: Vec<[f64; 2]> = route[1..route.len() - 1]
+            .iter()
+            .map(|p| [p.x, p.y])
+            .collect();
+        if let Some(c) = self.doc.find_mut(id).and_then(|s| s.connector.as_mut()) {
+            c.waypoints = (!interior.is_empty()).then_some(interior);
+        }
+        self.dirty.insert(id.clone());
+        self.settle_connectors();
+        let entry = Entry::between(std::slice::from_ref(before), &self.doc);
+        self.record_step(entry);
+    }
+
+    /// An Alt Shift click on an interior point of a right-angle route (edit-orthogonal-connectors,
+    /// design D6): its neighbours are joined, each attached end is still left along its direction,
+    /// and the route is simplified; one step.
+    fn remove_point(&mut self, g: PathDrag, index: usize) {
+        if index == 0 || index + 1 >= g.route.len() {
+            return;
+        }
+        let (start, end) = g.ends;
+        let after = ends_kept(&remove_point(&g.route, index), start, end);
+        let after = simplified(&g.route, &after, None);
+        self.set_route(&g.id, &g.before, &after);
+    }
+
+    /// An Alt click on the line of a right-angle route (edit-orthogonal-connectors, design D6):
+    /// a point at the projection of the press on the nearest segment, so that the drawn route does
+    /// not change; nothing when it would land on a point of the route; one step.
+    fn insert_point(&mut self, before: Shape, at: Pt) {
+        let Some(c) = before.connector.as_ref() else {
+            return;
+        };
+        let route: Vec<Pt> = c.points.iter().map(|p| pt(p[0], p[1])).collect();
+        let nearest = route
+            .windows(2)
+            .enumerate()
+            .map(|(i, w)| {
+                let (a, b) = (w[0], w[1]);
+                let (dx, dy) = (b.x - a.x, b.y - a.y);
+                let length = dx * dx + dy * dy;
+                let t = if length > 0.0 {
+                    (((at.x - a.x) * dx + (at.y - a.y) * dy) / length).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                let p = pt(a.x + t * dx, a.y + t * dy);
+                (libm::hypot(p.x - at.x, p.y - at.y), i, p)
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0));
+        let Some((_, i, p)) = nearest else {
+            return;
+        };
+        if route
+            .iter()
+            .any(|q| (q.x - p.x).abs() <= 1e-6 && (q.y - p.y).abs() <= 1e-6)
+        {
+            return;
+        }
+        let mut after = route.clone();
+        after.insert(i + 1, p);
+        let id = before.id.clone();
+        self.set_route(&id, &before, &after);
     }
 
     /// An Alt Shift click on an interior knot (design D3): the two segments that meet there become
@@ -471,6 +549,14 @@ impl Editor {
         let Some(before) = self.doc.find(id).cloned() else {
             return;
         };
+        if before
+            .connector
+            .as_ref()
+            .is_some_and(|c| c.route == Route::Elbow)
+        {
+            self.insert_point(before, at);
+            return;
+        }
         let Some(points) = before
             .connector
             .as_ref()
