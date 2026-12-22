@@ -117,7 +117,8 @@ pub(crate) fn settle_document(doc: &mut Document) {
 /// The normalisation of the ends of an opened page (design D11): an attached end whose shape is
 /// not on the page or is not connectable, or whose anchor is missing, becomes a free end at its
 /// point; a shape of a line kind that holds no readable connector gets two free ends at the
-/// corners of its box, top left to bottom right. In memory only, never a step.
+/// corners of its box, top left to bottom right; a manual path on a route that is not a curve is
+/// dropped. In memory only, never a step.
 pub(crate) fn normalise_ends(doc: &mut Document) {
     let held: BTreeSet<ShapeId> = doc
         .shapes
@@ -136,6 +137,10 @@ pub(crate) fn normalise_ends(doc: &mut Document) {
             label_at: None,
             path: None,
         });
+        // A manual path belongs to a curve only (edit-bezier-connectors, design D1).
+        if c.route != Route::Curve {
+            c.path = None;
+        }
         for end in [&mut c.from, &mut c.to] {
             let kept = end.attachment().is_some_and(|(id, _)| held.contains(id));
             if !kept {
