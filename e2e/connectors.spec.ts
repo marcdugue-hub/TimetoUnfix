@@ -2153,3 +2153,50 @@ test.describe('An interior knot is a smooth join', () => {
 		)
 	})
 })
+
+/** A click at a document point with Alt held, and Shift when `shift` is true. */
+async function altClick(page: Page, at: { x: number; y: number }, shift = false): Promise<void> {
+	await page.keyboard.down('Alt')
+	if (shift) await page.keyboard.down('Shift')
+	await click(page, at)
+	if (shift) await page.keyboard.up('Shift')
+	await page.keyboard.up('Alt')
+}
+
+test.describe('An Alt click on the line of the curve inserts a knot', () => {
+	test('An Alt click inserts a knot without changing the curve', async ({ page }) => {
+		const opened = await openCurveAB(page)
+		await click(opened, { x: 320, y: 230 })
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await altClick(opened, { x: 320, y: 230 })
+		await expectRouteNear(opened, 'k', SPEC)
+		expect(await pathPoints(opened, 'path-knot')).toEqual([[320, 230]])
+		expect(await selectedIds(opened)).toEqual(['k'])
+	})
+
+	test('A knot is inserted on the segment that was clicked', async ({ page }) => {
+		const opened = await selectedEdited(page)
+		await altClick(opened, { x: 333.13, y: 285 })
+		await expect(opened.locator('[data-part="path-knot"]')).toHaveCount(2)
+		const knots = await pathPoints(opened, 'path-knot')
+		expect(knots[0]).toEqual([320, 230])
+		expect(Math.abs((knots[1]?.[0] ?? 0) - 333.13)).toBeLessThanOrEqual(0.01)
+		expect(Math.abs((knots[1]?.[1] ?? 0) - 285)).toBeLessThanOrEqual(0.01)
+	})
+})
+
+test.describe('An Alt Shift click on an interior knot removes it', () => {
+	test('An Alt Shift click removes a knot', async ({ page }) => {
+		const opened = await selectedEdited(page)
+		await altClick(opened, { x: 320, y: 230 }, true)
+		await expectRoute(opened, 'k', [
+			[260, 150],
+			[310, 150],
+			[330, 310],
+			[380, 310],
+		])
+		await expect(opened.locator('[data-part="path-knot"]')).toHaveCount(0)
+		const k = (await readShape(opened, 'k')) as { connector?: { path?: unknown } }
+		expect(k.connector?.path).toBeTruthy()
+	})
+})
