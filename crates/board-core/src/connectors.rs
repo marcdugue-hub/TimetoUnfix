@@ -231,7 +231,7 @@ pub fn route_with_path(
 
 /// True when `points` is a chain of cubic segments: 3n + 1 points, n at least one.
 fn is_chain(points_len: usize) -> bool {
-    points_len >= 4 && (points_len - 1) % 3 == 0
+    points_len >= 4 && (points_len - 1).is_multiple_of(3)
 }
 
 /// The pull of a curve, the distance of each control point from its end, is half of the distance

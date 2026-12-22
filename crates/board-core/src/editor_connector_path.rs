@@ -67,7 +67,7 @@ fn opposite(moved: [f64; 2], length: f64, fallback: [f64; 2]) -> [f64; 2] {
 
 /// True when the points are a chain of cubic segments of a curve.
 fn is_chain(len: usize) -> bool {
-    len >= 4 && (len - 1) % 3 == 0
+    len >= 4 && (len - 1).is_multiple_of(3)
 }
 
 impl Editor {
@@ -104,7 +104,7 @@ impl Editor {
             })
             .collect();
         let controls = (1..last)
-            .filter(|i| i % 3 != 0)
+            .filter(|i| !i.is_multiple_of(3))
             .map(|index| {
                 let knot = if index % 3 == 1 { index - 1 } else { index + 1 };
                 PathControl {
