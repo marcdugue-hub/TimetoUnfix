@@ -2398,7 +2398,9 @@ test.describe('A reminder of the path shortcuts is shown while a path is edited'
 		await click(opened, { x: 900, y: 500 })
 		expect(await selectedIds(opened)).toEqual([])
 		await expect(pathHint(opened)).toHaveCount(0)
-		await click(opened, { x: 320, y: 230 })
+		// Another point of the curve: a second click on the same point would open its label.
+		await click(opened, { x: 306.88, y: 175 })
+		expect(await selectedIds(opened)).toEqual(['k'])
 		await expect(pathHint(opened)).toBeVisible()
 		await click(opened, { x: 400, y: 700 })
 		expect(await selectedIds(opened)).toEqual(['s'])
