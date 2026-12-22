@@ -64,8 +64,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 9. Review screens (`review-screenshots`)
 
-- [ ] 9.1 Red: declare `context-menu-selection`, `context-menu-selection-fr`, `context-menu-board` and `context-menu-board-fr` in `e2e/screens/screens.ts` with no capture step yet. Run `npm run build && $PORTS npm run screenshots -- context-menu-selection context-menu-selection-fr context-menu-board context-menu-board-fr`, expected failure: the command names the missing pictures and exits non-zero.
-- [ ] 9.2 Green: the capture steps in `e2e/screens/online.screen.ts` (a board with a few shapes; the menu of a selected Post-it; the board menu on an empty place; English and French) until the command exits 0 with the eight pictures. Look at them (three sections and separators, disabled items greyed, shortcuts aligned, both languages) and link them in the pull request, not in the repository.
+- [x] 9.1 Red: declare `context-menu-selection`, `context-menu-selection-fr`, `context-menu-board` and `context-menu-board-fr` in `e2e/screens/screens.ts` with no capture step yet. Run `npm run build && $PORTS npm run screenshots -- context-menu-selection context-menu-selection-fr context-menu-board context-menu-board-fr`, expected failure: the command names the missing pictures and exits non-zero.
+- [x] 9.2 Green: the capture steps in `e2e/screens/online.screen.ts` (a board with a few shapes; the menu of a selected Post-it; the board menu on an empty place; English and French) until the command exits 0 with the eight pictures. Look at them (three sections and separators, disabled items greyed, shortcuts aligned, both languages) and link them in the pull request, not in the repository.
 
 ## 10. Records and checks before the pull request
 
