@@ -2259,3 +2259,41 @@ test.describe('Path editing keeps the automatic curve and the other routes', () 
 		])
 	})
 })
+
+/** Each point of `route` moved by (`dx`, `dy`). */
+const shiftedBy = (route: P[], dx: number, dy: number): P[] =>
+	route.map(([x, y]): P => [x + dx, y + dy])
+
+/** The route of the free edited curve of `freeEdited`. */
+const FREE: P[] = [
+	[300, 300],
+	[350, 300],
+	[375, 200],
+	[400, 200],
+	[425, 200],
+	[450, 300],
+	[500, 300],
+]
+
+test.describe('An edited curve keeps its attachments as its shapes move', () => {
+	test('An attached shape carries its end and its end handle only', async ({ page }) => {
+		const opened = await openShapes(page, [...rectsAB(), curveAB('k', SPEC_PATH)], { snap: false })
+		await expectRoute(opened, 'k', SPEC)
+		const want: P[] = [
+			[260, 150],
+			[310, 150],
+			[315, 190],
+			[320, 230],
+			[325, 270],
+			[330, 410],
+			[380, 410],
+		]
+		await drawFrom(opened, { x: 500, y: 330 }, { x: 500, y: 430 }, { release: false })
+		await expectRouteNear(opened, 'k', want)
+		await release(opened)
+		const b = await readShape(opened, 'B')
+		expect([b.x, b.y]).toEqual([380, 360])
+		await expectRouteNear(opened, 'k', want)
+		expect((await endsOf(opened, 'k')).to.shape).toBe('B')
+	})
+})
