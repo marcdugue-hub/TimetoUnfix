@@ -1830,7 +1830,8 @@ test.describe('A connector is selected by its line or by both of its ends', () =
 	test('The band does not follow the zoom', async ({ page }) => {
 		await seed(page, { shapes: [flat()] })
 		await setCamera(page, { x: 200, y: 200, zoom: 2 })
-		const on = await toScreen(page, { x: 400, y: 300 })
+		// Away from the middle of the line, where the selected connector shows a segment handle.
+		const on = await toScreen(page, { x: 350, y: 300 })
 		await page.mouse.click(on.x, on.y + 3)
 		expect(await selectedIds(page)).toEqual(['k'])
 		await page.mouse.click(on.x, on.y + 7)

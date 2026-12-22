@@ -615,10 +615,11 @@ fn the_band_does_not_follow_the_zoom() {
         y: 0.0,
         zoom: 2.0,
     });
-    // The line is at y = 600 on the screen; 3 then 7 screen pixels below it.
-    click(&mut e, 800.0, 603.0);
+    // The line is at y = 600 on the screen; 3 then 7 screen pixels below it, away from its
+    // middle, where the selected connector shows a segment handle.
+    click(&mut e, 700.0, 603.0);
     assert_eq!(sel(&e), ["k"]);
-    click(&mut e, 800.0, 607.0);
+    click(&mut e, 700.0, 607.0);
     assert!(sel(&e).is_empty());
 }
 

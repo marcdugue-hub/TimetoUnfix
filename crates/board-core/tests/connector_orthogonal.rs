@@ -250,7 +250,10 @@ mod a_selected_right_angle_connector_shows_its_points_and_segment_handles {
         drag(&mut e, (330.0, 250.0), (330.0, 310.0));
         assert_eq!(route_of(&e, "c"), AUTO_AB);
         let at = connector_of(&e, "c").label_at();
-        assert!((at - 230.0 / 340.0).abs() < 1e-6, "the label slid down: {at}");
+        assert!(
+            (at - 230.0 / 340.0).abs() < 1e-6,
+            "the label slid down: {at}"
+        );
         outside(&mut e, 310.0);
     }
 
