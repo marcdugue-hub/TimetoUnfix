@@ -22,6 +22,7 @@ import {
 	duplicateShortcut,
 	editingId,
 	editorText,
+	elbowAB,
 	eventLog,
 	fileAlert,
 	fontFamilyOf,
@@ -3082,6 +3083,108 @@ test.describe('A copied connector keeps its edited path', () => {
 		const e = await ends(page, k)
 		expect([e.from.shape, e.to.shape]).toEqual([fresh[0], fresh[1]])
 		expectShifted(await routeOf(page, k), SPEC, 200, 0)
+		expect(await readShape(page, 'k')).toEqual(original)
+	})
+})
+
+test.describe('A copied connector keeps its edited right-angle route', () => {
+	type Route = [number, number][]
+	const routeOf = async (page: import('@playwright/test').Page, id: string): Promise<Route> =>
+		((await readShape(page, id)) as unknown as { connector: { points: Route } }).connector.points
+	const waypointsOf = async (page: import('@playwright/test').Page, id: string) =>
+		((await readShape(page, id)) as unknown as { connector: { waypoints?: Route } }).connector
+			.waypoints
+	const ends = async (page: import('@playwright/test').Page, id: string) =>
+		(
+			(await readShape(page, id)) as unknown as {
+				connector: { from: { shape?: string }; to: { shape?: string } }
+			}
+		).connector
+	const ids = async (page: import('@playwright/test').Page) =>
+		(await readShapes(page)).map((s) => s.id)
+	const added = async (page: import('@playwright/test').Page, before: string[]) =>
+		(await ids(page)).filter((id) => !before.includes(id))
+	const shifted = (route: Route, dx: number, dy: number): Route =>
+		route.map(([x, y]): [number, number] => [x + dx, y + dy])
+	/** The manual route with one inserted point (330, 220) between A and B. */
+	const INSERTED: Route = [
+		[330, 150],
+		[330, 220],
+		[330, 350],
+	]
+	const ROUTE: Route = [[260, 150], ...INSERTED, [400, 350]]
+
+	/** A and B joined by the edited right-angle connector k, all three selected; magnet off. */
+	const allThree = async (page: import('@playwright/test').Page) => {
+		await seed(page, {
+			shapes: [rect('A', 100, 100), rect('B', 400, 300), elbowAB('k', INSERTED)],
+			settings: { nonOverlap: false, guides: false, snap: false },
+		} as Document)
+		expect(await routeOf(page, 'k')).toEqual(ROUTE)
+		await drag(page, { x: 590, y: 430 }, { x: 90, y: 90 })
+		expect((await selectedIds(page)).sort()).toEqual(['A', 'B', 'k'])
+	}
+
+	test('A duplicate keeps the edited right-angle route', async ({ page }) => {
+		const elbow = connector('k', { x: 300, y: 300 }, { x: 500, y: 300 })
+		elbow.connector.waypoints = [
+			[300, 200],
+			[500, 200],
+		]
+		await seed(page, {
+			shapes: [elbow],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 300, y: 270 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		const original = await readShape(page, 'k')
+		const route = await routeOf(page, 'k')
+		expect(route).toEqual([
+			[300, 300],
+			[300, 200],
+			[500, 200],
+			[500, 300],
+		])
+		const before = await ids(page)
+		await duplicateShortcut(page)
+		const fresh = await added(page, before)
+		expect(fresh).toHaveLength(1)
+		expect(await routeOf(page, fresh[0] ?? '')).toEqual(shifted(route, 24, 24))
+		expect(await readShape(page, 'k')).toEqual(original)
+	})
+
+	test('Copy and paste keep the edited right-angle route', async ({ page }) => {
+		await allThree(page)
+		await copyShortcut(page)
+		expect(await copiedText(page)).toContain('"waypoints"')
+		const before = await ids(page)
+		await hover(page, { x: 900, y: 700 })
+		await pasteShortcut(page)
+		const fresh = await added(page, before)
+		expect(fresh).toHaveLength(3)
+		const k = fresh[2] ?? ''
+		const e = await ends(page, k)
+		expect([e.from.shape, e.to.shape]).toEqual([fresh[0], fresh[1]])
+		const a = await readShape(page, fresh[0] ?? '')
+		const [dx, dy] = [a.x - 100, a.y - 100]
+		expect(dx !== 0 || dy !== 0).toBe(true)
+		expect(await waypointsOf(page, k)).toContainEqual([330 + dx, 220 + dy])
+		expect(await routeOf(page, k)).toEqual(shifted(ROUTE, dx, dy))
+	})
+
+	test('An Alt drag on another shape keeps the edited right-angle route', async ({ page }) => {
+		await allThree(page)
+		const original = await readShape(page, 'k')
+		const before = await ids(page)
+		await page.keyboard.down('Alt')
+		await drag(page, { x: 180, y: 130 }, { x: 380, y: 130 })
+		await page.keyboard.up('Alt')
+		const fresh = await added(page, before)
+		expect(fresh).toHaveLength(3)
+		const k = fresh[2] ?? ''
+		const e = await ends(page, k)
+		expect([e.from.shape, e.to.shape]).toEqual([fresh[0], fresh[1]])
+		expect(await routeOf(page, k)).toEqual(shifted(ROUTE, 200, 0))
 		expect(await readShape(page, 'k')).toEqual(original)
 	})
 })
