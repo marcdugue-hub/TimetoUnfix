@@ -922,6 +922,23 @@ async fn late_connector(addr: SocketAddr, board: &str) -> Value {
 mod an_edited_path_travels_with_its_connector {
     use super::*;
 
+    /// An edited path travels with its connector › The server keeps the edited path for a later
+    /// participant
+    #[tokio::test]
+    async fn the_server_keeps_the_edited_path_for_a_later_participant() {
+        let addr = start(config()).await;
+        let mut first = joined(addr, "a").await;
+        let path = json!({
+            "start": [50.0, 0.0],
+            "end": [-50.0, 0.0],
+            "knots": [{"x": 320.0, "y": 230.0, "in": [-5.0, -40.0], "out": [5.0, 40.0]}]
+        });
+        send(&mut first, curve_patch_with_path(path.clone())).await;
+        recv_patch(&mut first).await;
+        let connector = late_connector(addr, "a").await;
+        assert_eq!(connector["path"], path, "{connector}");
+    }
+
     /// An edited path travels with its connector › The server drops a path that cannot be read
     #[tokio::test]
     async fn the_server_drops_a_path_that_cannot_be_read() {
