@@ -2168,6 +2168,31 @@ test.describe('A selected right-angle connector shows its points and segment han
 		)
 	})
 
+	test('A press on the line away from the handles moves the selected right-angle connector', async ({
+		page,
+	}) => {
+		const opened = await openShapes(page, [connector('k', { x: 300, y: 300 }, { x: 500, y: 400 })])
+		await expectRoute(opened, 'k', [
+			[300, 300],
+			[500, 300],
+			[500, 400],
+		])
+		await click(opened, { x: 340, y: 300 })
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await expect(opened.locator('[data-part="path-segment"]')).toHaveCount(2)
+		await drawFrom(opened, { x: 340, y: 300 }, { x: 440, y: 300 })
+		const ends = await endsOf(opened, 'k')
+		expect([round(ends.from.x), round(ends.from.y)]).toEqual([400, 300])
+		expect([round(ends.to.x), round(ends.to.y)]).toEqual([600, 400])
+		await expectRoute(opened, 'k', [
+			[400, 300],
+			[600, 300],
+			[600, 400],
+		])
+		const k = (await readShape(opened, 'k')) as { connector?: { waypoints?: unknown } }
+		expect(k.connector).not.toHaveProperty('waypoints')
+	})
+
 	test('A right-angle connector selected with another shape shows no path handle', async ({
 		page,
 	}) => {

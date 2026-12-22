@@ -59,7 +59,12 @@ fn written(e: &Editor, id: &str) -> Value {
 }
 
 /// The automatic right-angle route from A to B.
-const AUTO_AB: [(f64, f64); 4] = [(260.0, 150.0), (330.0, 150.0), (330.0, 350.0), (400.0, 350.0)];
+const AUTO_AB: [(f64, f64); 4] = [
+    (260.0, 150.0),
+    (330.0, 150.0),
+    (330.0, 350.0),
+    (400.0, 350.0),
+];
 
 mod the_edited_right_angle_route_of_a_connector_travels_in_the_file {
     use super::*;
@@ -68,7 +73,10 @@ mod the_edited_right_angle_route_of_a_connector_travels_in_the_file {
     /// connector are dropped.
     #[test]
     fn waypoints_on_a_curve_connector_are_dropped() {
-        let e = ab("curve", json!({"waypoints": [[330.0, 150.0], [330.0, 350.0]]}));
+        let e = ab(
+            "curve",
+            json!({"waypoints": [[330.0, 150.0], [330.0, 350.0]]}),
+        );
         let c = written(&e, "c");
         assert_eq!(c["route"], "curve", "{c}");
         assert!(c.get("waypoints").is_none(), "{c}");
@@ -80,7 +88,10 @@ mod the_edited_right_angle_route_of_a_connector_travels_in_the_file {
     /// orthogonal are dropped on opening.
     #[test]
     fn waypoints_that_are_not_orthogonal_are_dropped_on_opening() {
-        let e = ab("elbow", json!({"waypoints": [[330.0, 150.0], [360.0, 350.0]]}));
+        let e = ab(
+            "elbow",
+            json!({"waypoints": [[330.0, 150.0], [360.0, 350.0]]}),
+        );
         let c = written(&e, "c");
         assert!(c.get("waypoints").is_none(), "{c}");
         assert_eq!(route_of(&e, "c"), AUTO_AB);
@@ -107,18 +118,23 @@ mod path_editing_keeps_the_automatic_curve_and_the_other_routes {
 /// route (300, 300), (300, 200), (500, 200), (500, 300), with the label "Yes".
 fn free_u() -> Value {
     json!({"id": "c", "kind": "connector", "x": 300.0, "y": 300.0, "w": 200.0, "h": 0.0,
-           "text": "::center:: Yes",
-           "connector": {
-               "from": {"x": 300.0, "y": 300.0},
-               "to": {"x": 500.0, "y": 300.0},
-               "route": "elbow",
-               "points": [],
-               "waypoints": [[300.0, 200.0], [500.0, 200.0]]
-           }})
+    "text": "::center:: Yes",
+    "connector": {
+        "from": {"x": 300.0, "y": 300.0},
+        "to": {"x": 500.0, "y": 300.0},
+        "route": "elbow",
+        "points": [],
+        "waypoints": [[300.0, 200.0], [500.0, 200.0]]
+    }})
 }
 
 /// The route of `free_u`.
-const FREE_U: [(f64, f64); 4] = [(300.0, 300.0), (300.0, 200.0), (500.0, 200.0), (500.0, 300.0)];
+const FREE_U: [(f64, f64); 4] = [
+    (300.0, 300.0),
+    (300.0, 200.0),
+    (500.0, 200.0),
+    (500.0, 300.0),
+];
 
 mod an_edited_right_angle_route_is_the_line_of_the_connector_everywhere {
     use super::*;
@@ -192,6 +208,39 @@ const ON_MIDDLE: (f64, f64) = (330.0, 200.0);
 mod a_selected_right_angle_connector_shows_its_points_and_segment_handles {
     use super::*;
 
+    /// A selected right-angle connector shows its points and segment handles › A press on the
+    /// line away from the handles moves the selected right-angle connector.
+    #[test]
+    fn a_press_on_the_line_away_from_the_handles_moves_the_selected_right_angle_connector() {
+        let mut e = opened(vec![json!({
+            "id": "c", "kind": "connector", "x": 300.0, "y": 300.0, "w": 200.0, "h": 100.0,
+            "connector": {"from": {"x": 300.0, "y": 300.0}, "to": {"x": 500.0, "y": 400.0},
+                          "route": "elbow", "points": []}
+        })]);
+        e.handle(board_core::Input::SetSnap {
+            enabled: false,
+            t: 0.0,
+        });
+        assert_eq!(
+            route_of(&e, "c"),
+            [(300.0, 300.0), (500.0, 300.0), (500.0, 400.0)]
+        );
+        click(&mut e, 340.0, 300.0);
+        assert_eq!(sel(&e), ["c"]);
+        assert!(!path_handles(&mut e).is_null(), "it shows its handles");
+        drag(&mut e, (340.0, 300.0), (440.0, 300.0));
+        let c = connector_of(&e, "c");
+        assert_eq!(
+            (c.from.x, c.from.y, c.to.x, c.to.y),
+            (400.0, 300.0, 600.0, 400.0)
+        );
+        assert_eq!(
+            route_of(&e, "c"),
+            [(400.0, 300.0), (600.0, 300.0), (600.0, 400.0)]
+        );
+        assert!(c.waypoints.is_none(), "no manual route");
+    }
+
     /// A selected right-angle connector shows its points and segment handles › An automatic
     /// right-angle route shows its elbows and segment handles.
     #[test]
@@ -232,7 +281,12 @@ mod a_selected_right_angle_connector_shows_its_points_and_segment_handles {
         );
         assert_eq!(
             points_of(&h, "segments"),
-            [(295.0, 150.0), (330.0, 200.0), (330.0, 300.0), (365.0, 350.0)]
+            [
+                (295.0, 150.0),
+                (330.0, 200.0),
+                (330.0, 300.0),
+                (365.0, 350.0)
+            ]
         );
     }
 
