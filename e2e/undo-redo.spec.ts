@@ -4249,4 +4249,38 @@ test.describe('Editing the path of a connector is one undo step per gesture', ()
 		expect(await readRoute(page, 'k')).toEqual(AUTO_ROUTE)
 		expect(await pathOf(page, 'k')).toBeUndefined()
 	})
+
+	test('Reset path is one undo step', async ({ page }) => {
+		await seed(page, {
+			shapes: [...twoRects(), curveAB('k', SPEC_PATH)],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 289.77, y: 156.88 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await page.getByTestId('connector-reset-path').click()
+		expect(await readRoute(page, 'k')).toEqual(AUTO_ROUTE)
+		await undo(page)
+		expect(await readRoute(page, 'k')).toEqual(SPEC_ROUTE)
+		expect(await pathOf(page, 'k')).toEqual(SPEC_PATH)
+		await expect(page.locator('[data-part="path-knot"]')).toHaveCount(1)
+	})
+
+	test('Undoing a path choice gives the manual path back', async ({ page }) => {
+		await seed(page, {
+			shapes: [...twoRects(), curveAB('k', SPEC_PATH)],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 289.77, y: 156.88 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await page.getByTestId('connector-route').click()
+		await page.getByTestId('route-straight').click()
+		expect(await readRoute(page, 'k')).toHaveLength(2)
+		// The choice dropped the path: the undo must give it back.
+		expect(await pathOf(page, 'k')).toBeUndefined()
+		await undo(page)
+		const c = ((await readShape(page, 'k')) as { connector?: { route?: string } }).connector
+		expect(c?.route).toBe('curve')
+		expect(await pathOf(page, 'k')).toEqual(SPEC_PATH)
+		expect(await readRoute(page, 'k')).toEqual(SPEC_ROUTE)
+	})
 })
