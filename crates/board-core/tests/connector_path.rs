@@ -595,6 +595,49 @@ mod an_alt_click_on_the_line_of_the_curve_inserts_a_knot {
         assert_near(&knots, &[(320.0, 230.0), (333.13, 285.0)]);
         assert_on(&drawn(&e, "c"), &former);
     }
+
+    /// An Alt click on the line of the curve inserts a knot › An Alt click on an unselected
+    /// connector only selects it.
+    #[test]
+    fn an_alt_click_on_an_unselected_connector_only_selects_it() {
+        let mut e = automatic_ab();
+        let route = route_of(&e, "c");
+        let count = ids(&e).len();
+        alt_click(&mut e, MIDDLE.0, MIDDLE.1, false);
+        assert_eq!(sel(&e), ["c"]);
+        assert_eq!(route_of(&e, "c"), route);
+        assert_eq!(ids(&e).len(), count);
+    }
+
+    /// An Alt click on the line of the curve inserts a knot › An Alt click on a straight connector
+    /// inserts nothing.
+    #[test]
+    fn an_alt_click_on_a_straight_connector_inserts_nothing() {
+        let mut shapes = rects();
+        shapes.push(joined("straight", json!({})));
+        let mut e = opened(shapes);
+        // The middle of the segment from (260, 150) to (380, 310).
+        click(&mut e, 320.0, 230.0);
+        assert_eq!(sel(&e), ["c"]);
+        let steps = e.undo_count();
+        alt_click(&mut e, 320.0, 230.0, false);
+        assert_eq!(route_of(&e, "c"), [(260.0, 150.0), (380.0, 310.0)]);
+        assert_eq!(e.undo_count(), steps);
+    }
+
+    /// An Alt click on the line of the curve inserts a knot › An Alt click on a curve selected with
+    /// another shape inserts nothing.
+    #[test]
+    fn an_alt_click_on_a_curve_selected_with_another_shape_inserts_nothing() {
+        let mut e = automatic_ab();
+        click(&mut e, MIDDLE.0, MIDDLE.1);
+        shift_click(&mut e, 180.0, 130.0);
+        assert_eq!(sel(&e), ["c", "A"]);
+        let route = route_of(&e, "c");
+        alt_click(&mut e, MIDDLE.0, MIDDLE.1, false);
+        assert_eq!(route_of(&e, "c"), route);
+        assert_eq!(sel(&e), ["c"]);
+    }
 }
 
 mod an_alt_shift_click_on_an_interior_knot_removes_it {
@@ -616,5 +659,18 @@ mod an_alt_shift_click_on_an_interior_knot_removes_it {
         );
         assert_eq!(points_of(&path_handles(&mut e), "knots"), []);
         assert!(connector_of(&e, "c").path.is_some(), "still a manual path");
+    }
+
+    /// An Alt Shift click on an interior knot removes it › An Alt Shift click on the line removes
+    /// nothing.
+    #[test]
+    fn an_alt_shift_click_on_the_line_removes_nothing() {
+        let mut e = selected_edited();
+        let steps = e.undo_count();
+        let count = ids(&e).len();
+        alt_click(&mut e, ON_FIRST.0, ON_FIRST.1, true);
+        assert_eq!(route_of(&e, "c"), SPEC_ROUTE);
+        assert_eq!(ids(&e).len(), count);
+        assert_eq!(e.undo_count(), steps);
     }
 }
