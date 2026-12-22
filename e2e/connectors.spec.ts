@@ -1775,9 +1775,17 @@ function freeEdited(id = 'c', end: P = [-50, 0], text?: string): Document['shape
 }
 
 /** Opens a file holding `shapes` (guides and non-overlap off) and returns the window it opens in. */
-async function openShapes(page: Page, shapes: Document['shapes']): Promise<Page> {
+async function openShapes(
+	page: Page,
+	shapes: Document['shapes'],
+	settings: Record<string, boolean> = {},
+): Promise<Page> {
 	await openEditor(page)
-	return openFile(page, buildTtufx({ document: free(shapes) }))
+	const doc = free(shapes)
+	return openFile(
+		page,
+		buildTtufx({ document: { ...doc, settings: { ...doc.settings, ...settings } } as Document }),
+	)
 }
 
 /** A client rectangle of the board in document units. */
@@ -2002,5 +2010,125 @@ test.describe('Dragging an end of a selected connector detaches and attaches it'
 		expect(await selectedIds(opened)).toEqual(['k'])
 		const b = await readShape(opened, 'B')
 		expect([b.x, b.y]).toEqual([380, 260])
+	})
+})
+
+/** The route of the spec path, as pairs. */
+const SPEC: P[] = [
+	[260, 150],
+	[310, 150],
+	[315, 190],
+	[320, 230],
+	[325, 270],
+	[330, 310],
+	[380, 310],
+]
+
+/** A point of the first segment of the edited curve, away from its knot and its handles. */
+const ON_FIRST = { x: 289.77, y: 156.88 }
+
+/** The window of an opened file holding the edited curve from A to B, selected, magnet on. */
+async function selectedEdited(page: Page): Promise<Page> {
+	const opened = await openShapes(page, [...rectsAB(), curveAB('k', SPEC_PATH)], { snap: true })
+	await click(opened, ON_FIRST)
+	expect(await selectedIds(opened)).toEqual(['k'])
+	await expect(opened.locator('[data-part="path-knot"]')).toHaveCount(1)
+	return opened
+}
+
+/** The route of `id` equals `expected`, each point within a hundredth. */
+async function expectRouteNear(page: Page, id: string, expected: P[]): Promise<void> {
+	const route = await readRoute(page, id)
+	expect(route).toHaveLength(expected.length)
+	for (const [i, [x, y]] of expected.entries()) {
+		expect(Math.abs((route[i]?.x ?? 0) - x), `x of ${i}`).toBeLessThanOrEqual(0.01)
+		expect(Math.abs((route[i]?.y ?? 0) - y), `y of ${i}`).toBeLessThanOrEqual(0.01)
+	}
+}
+
+test.describe('Dragging a knot or a control handle reshapes the curve', () => {
+	test('Dragging a knot moves it with its handles', async ({ page }) => {
+		const opened = await selectedEdited(page)
+		await drawFrom(opened, { x: 320, y: 230 }, { x: 420, y: 230 })
+		await expectRoute(opened, 'k', [
+			[260, 150],
+			[310, 150],
+			[415, 190],
+			[420, 230],
+			[425, 270],
+			[330, 310],
+			[380, 310],
+		])
+		expect(await attachmentOf(opened, 'k', 'from')).toBe('A:right')
+		expect(await attachmentOf(opened, 'k', 'to')).toBe('B:left')
+	})
+
+	test('Dragging the control handle of an automatic curve edits it', async ({ page }) => {
+		const opened = await openCurveAB(page)
+		await click(opened, { x: 320, y: 230 })
+		await expect(opened.locator('[data-part="path-control"]')).toHaveCount(2)
+		await drawFrom(opened, { x: 360, y: 150 }, { x: 360, y: 210 })
+		await expectRoute(opened, 'k', [
+			[260, 150],
+			[360, 210],
+			[280, 310],
+			[380, 310],
+		])
+		const s = await readShape(opened, 'k')
+		await expect(line(opened, 'k')).toHaveAttribute(
+			'd',
+			`M ${260 - s.x} ${150 - s.y} C ${360 - s.x} ${210 - s.y} ${280 - s.x} ${310 - s.y} ${380 - s.x} ${310 - s.y}`,
+		)
+		expect((s as { connector?: { path?: unknown } }).connector?.path).toBeTruthy()
+	})
+
+	test('The route follows a knot during the drag', async ({ page }) => {
+		const opened = await selectedEdited(page)
+		await drawFrom(opened, { x: 320, y: 230 }, { x: 420, y: 230 }, { release: false })
+		const route = await readRoute(opened, 'k')
+		expect(route[3]).toEqual({ x: 420, y: 230 })
+		const s = await readShape(opened, 'k')
+		await expect(line(opened, 'k')).toHaveAttribute(
+			'd',
+			new RegExp(` ${420 - s.x} ${230 - s.y} C `),
+		)
+		await release(opened)
+	})
+
+	test('Escape gives the curve back during a knot drag', async ({ page }) => {
+		const opened = await selectedEdited(page)
+		const before = await readHistory(opened)
+		await drawFrom(opened, { x: 320, y: 230 }, { x: 420, y: 230 }, { release: false })
+		expect((await readRoute(opened, 'k'))[3]).toEqual({ x: 420, y: 230 })
+		await opened.keyboard.press('Escape')
+		await release(opened)
+		await expectRoute(opened, 'k', SPEC)
+		expect(await readHistory(opened)).toEqual(before)
+	})
+})
+
+test.describe('An interior knot is a smooth join', () => {
+	test('Dragging a handle turns the opposite handle', async ({ page }) => {
+		const opened = await selectedEdited(page)
+		await drawFrom(opened, { x: 325, y: 270 }, { x: 365, y: 230 })
+		await expectRouteNear(opened, 'k', [
+			[260, 150],
+			[310, 150],
+			[279.69, 230],
+			[320, 230],
+			[365, 230],
+			[330, 310],
+			[380, 310],
+		])
+	})
+
+	test('The end control handles turn nothing', async ({ page }) => {
+		const opened = await selectedEdited(page)
+		await drawFrom(opened, { x: 310, y: 150 }, { x: 310, y: 100 })
+		await expectRoute(
+			opened,
+			'k',
+			SPEC.map((p, i): P => (i === 1 ? [310, 100] : p)),
+		)
 	})
 })
