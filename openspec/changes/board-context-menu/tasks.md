@@ -69,7 +69,7 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 10. Records and checks before the pull request
 
-- [ ] 10.1 Docs: `docs/decisions/0144-board-context-menu.md` (the owner's decision of 2026-12-14, the read through the host, and the hypotheses of design.md), its line in `docs/decisions/README.md`; a documentation-only commit.
+- [x] 10.1 Docs: `docs/decisions/0144-board-context-menu.md` (the owner's decision of 2026-12-14, the read through the host, and the hypotheses of design.md), its line in `docs/decisions/README.md`; a documentation-only commit.
 - [ ] 10.2 `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:unit`, `npm run test:core`: green.
 - [ ] 10.3 `$PORTS npm run test:e2e` (the full Chromium suite, replay fixtures included, not re-recorded): green.
 - [ ] 10.4 Touchy change (design, "Desktop suite": `HostAdapter`, `electron/`, `desktop-shell`): `npm run build && npm run test:desktop`, the whole Electron suite: green (known environment failures named in the report).
