@@ -2206,6 +2206,38 @@ test.describe('A selected right-angle connector shows its points and segment han
 		await expect(opened.locator('[data-part="path-segment"]')).toHaveCount(0)
 	})
 
+	test('The label wins over the segment handle it covers', async ({ page }) => {
+		const opened = await openShapes(page, [
+			...rectsAB2(),
+			{ ...elbowAB('k'), text: '::center:: Yes' },
+		])
+		const label = opened.locator('[data-shape-id="k"] [data-part="label"]')
+		await expect(label).toHaveCount(1)
+		await click(opened, ON_MIDDLE)
+		expect(await selectedIds(opened)).toEqual(['k'])
+		/** The handle of the middle segment lies on it and outside the cut of the label. */
+		const expectOutsideTheCut = async () => {
+			const box = await label.boundingBox()
+			if (!box) throw new Error('no label drawn')
+			const field = await inDocument(opened, box)
+			const middle = opened.locator('[data-part="path-segment"][data-index="1"]')
+			await expect(middle).toHaveCount(1)
+			const x = Number(await middle.getAttribute('data-x'))
+			const y = Number(await middle.getAttribute('data-y'))
+			expect(x).toBeCloseTo(330, 2)
+			expect(y).toBeGreaterThanOrEqual(150)
+			expect(y).toBeLessThanOrEqual(350)
+			const inCut = y >= field.y - 4 && y <= field.y + field.h + 4
+			expect(inCut, `handle at ${y}, label from ${field.y} to ${field.y + field.h}`).toBe(false)
+		}
+		await expectOutsideTheCut()
+		await drawFrom(opened, { x: 330, y: 250 }, { x: 330, y: 310 })
+		await expectRoute(opened, 'k', Z)
+		const k = (await readShape(opened, 'k')) as { connector?: { labelAt?: number } }
+		expect(k.connector?.labelAt ?? 0.5).toBeGreaterThan(0.5)
+		await expectOutsideTheCut()
+	})
+
 	test('A right-angle connector selected with another shape shows no path handle', async ({
 		page,
 	}) => {
