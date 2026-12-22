@@ -1795,6 +1795,62 @@ async function inDocument(
 	}
 }
 
+test.describe('An edited curve is the line of the connector everywhere', () => {
+	test('An edited curve is hit along its length and not along its chord', async ({ page }) => {
+		const opened = await openShapes(page, [freeEdited()])
+		await click(opened, { x: 359.38, y: 250 })
+		expect(await selectedIds(opened)).toEqual(['c'])
+		await click(opened, { x: 900, y: 700 })
+		expect(await selectedIds(opened)).toEqual([])
+		await click(opened, { x: 400, y: 299 })
+		expect(await selectedIds(opened)).toEqual([])
+	})
+
+	test('The box of an edited curve holds the curve', async ({ page }) => {
+		const opened = await openShapes(page, [freeEdited()])
+		await expectRoute(opened, 'c', [
+			[300, 300],
+			[350, 300],
+			[375, 200],
+			[400, 200],
+			[425, 200],
+			[450, 300],
+			[500, 300],
+		])
+		const s = await readShape(opened, 'c')
+		expect([round(s.x), round(s.y), round(s.x + s.w), round(s.y + s.h)]).toEqual([
+			300, 200, 500, 300,
+		])
+		// The board draws the two segments relative to the corner of the box.
+		await expect(line(opened, 'c')).toHaveAttribute(
+			'd',
+			'M 0 100 C 50 100 75 0 100 0 C 125 0 150 100 200 100',
+		)
+	})
+
+	test('The label sits at its fraction of the edited curve', async ({ page }) => {
+		const opened = await openShapes(page, [freeEdited('c', [-50, 0], '::center:: Yes')])
+		const label = opened.locator('[data-shape-id="c"] [data-part="label"]')
+		await expect(label).toHaveCount(1)
+		const box = await label.boundingBox()
+		if (!box) throw new Error('no label drawn')
+		const field = await inDocument(opened, box)
+		expect(Math.abs(field.x + field.w / 2 - 400)).toBeLessThanOrEqual(0.5)
+		expect(Math.abs(field.y + field.h / 2 - 200)).toBeLessThanOrEqual(0.5)
+	})
+
+	test('The end arrowhead follows the last control handle', async ({ page }) => {
+		const opened = await openShapes(page, [freeEdited('c', [-50, -50])])
+		const head = await readHead(opened, 'c', 'end')
+		expect(head?.kind).toBe('arrow')
+		expect(pointSet(head?.points ?? [])).toEqual([
+			[489.39, 296.46],
+			[496.46, 289.39],
+			[500, 300],
+		])
+	})
+})
+
 test.describe('Path editing keeps the automatic curve and the other routes', () => {
 	test('A curve saved without a path opens as the automatic curve', async ({ page }) => {
 		const opened = await openShapes(page, [...rectsAB(), curveAB('k')])
