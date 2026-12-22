@@ -208,6 +208,52 @@ const ON_MIDDLE: (f64, f64) = (330.0, 200.0);
 mod a_selected_right_angle_connector_shows_its_points_and_segment_handles {
     use super::*;
 
+    /// A selected right-angle connector shows its points and segment handles › The label wins
+    /// over the segment handle it covers: the handle of the middle segment is drawn outside the
+    /// cut of the label (the field grown by 4) before and after the label slides, and a press on
+    /// the label slides it without changing the route.
+    #[test]
+    fn the_label_wins_over_the_segment_handle_it_covers() {
+        let mut shapes = rects();
+        let mut c = joined("elbow", json!({}));
+        c["text"] = json!("::center:: Yes");
+        shapes.push(c);
+        let mut e = opened(shapes);
+        e.full_delta();
+        let text = get(&e, "c").text.clone().expect("c carries a label");
+        e.handle(board_core::Input::TextExtent {
+            id: "c".to_owned(),
+            text,
+            width: 24.0,
+            height: 18.2,
+            t: 0.0,
+        });
+        let mut e = selected(e, (330.0, 180.0));
+        // The handle of the middle segment lies on it and outside the cut around `centre`.
+        let outside = |e: &mut Editor, centre: f64| {
+            let h = path_handles(e);
+            let middle = h["segments"]
+                .as_array()
+                .and_then(|l| l.iter().find(|g| g["index"] == 1).cloned())
+                .unwrap_or(Value::Null);
+            let (x, y) = (
+                middle["x"].as_f64().unwrap_or(f64::NAN),
+                middle["y"].as_f64().unwrap_or(f64::NAN),
+            );
+            assert!(
+                (x - 330.0).abs() < 1e-6 && (150.0..=350.0).contains(&y),
+                "{h}"
+            );
+            assert!((y - centre).abs() > 18.2 / 2.0 + 4.0, "in the cut: {h}");
+        };
+        outside(&mut e, 250.0);
+        drag(&mut e, (330.0, 250.0), (330.0, 310.0));
+        assert_eq!(route_of(&e, "c"), AUTO_AB);
+        let at = connector_of(&e, "c").label_at();
+        assert!((at - 230.0 / 340.0).abs() < 1e-6, "the label slid down: {at}");
+        outside(&mut e, 310.0);
+    }
+
     /// A selected right-angle connector shows its points and segment handles › A press on the
     /// line away from the handles moves the selected right-angle connector.
     #[test]
