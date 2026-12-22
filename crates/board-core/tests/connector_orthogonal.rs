@@ -329,8 +329,152 @@ fn selected(mut e: Editor, at: (f64, f64)) -> Editor {
     e
 }
 
+/// Press at `from`, move to `to` in 20 steps, no release.
+fn drag_without_release(e: &mut Editor, from: (f64, f64), to: (f64, f64)) {
+    down(e, from.0, from.1);
+    for i in 1..=20 {
+        let t = f64::from(i) / 20.0;
+        mv(
+            e,
+            from.0 + (to.0 - from.0) * t,
+            from.1 + (to.1 - from.1) * t,
+        );
+    }
+}
+
+/// The attachments of the connector `c`, as `shape:anchor` words.
+fn attachments(e: &Editor) -> (Option<String>, Option<String>) {
+    let c = connector_of(e, "c");
+    let word = |end: &board_core::End| {
+        end.attachment()
+            .map(|(id, anchor)| format!("{}:{anchor:?}", id.0))
+    };
+    (word(&c.from), word(&c.to))
+}
+
 mod dragging_a_segment_of_a_right_angle_connector_moves_it_perpendicular_to_itself {
     use super::*;
+
+    /// Dragging a segment of a right-angle connector moves it perpendicular to itself › Dragging
+    /// the middle segment moves it sideways.
+    #[test]
+    fn dragging_the_middle_segment_moves_it_sideways() {
+        let mut e = selected(ab("elbow", json!({})), ON_MIDDLE);
+        drag(&mut e, (330.0, 250.0), (370.0, 280.0));
+        assert_eq!(
+            route_of(&e, "c"),
+            [
+                (260.0, 150.0),
+                (370.0, 150.0),
+                (370.0, 350.0),
+                (400.0, 350.0)
+            ]
+        );
+        assert_eq!(
+            attachments(&e),
+            (Some("A:Right".to_owned()), Some("B:Left".to_owned()))
+        );
+    }
+
+    /// Dragging a segment of a right-angle connector moves it perpendicular to itself › A segment
+    /// that meets an attached end gets a stub and a corner.
+    #[test]
+    fn a_segment_that_meets_an_attached_end_gets_a_stub_and_a_corner() {
+        let mut e = selected(ab("elbow", json!({})), ON_MIDDLE);
+        drag(&mut e, (365.0, 350.0), (365.0, 380.0));
+        assert_eq!(
+            route_of(&e, "c"),
+            [
+                (260.0, 150.0),
+                (330.0, 150.0),
+                (330.0, 380.0),
+                (380.0, 380.0),
+                (380.0, 350.0),
+                (400.0, 350.0)
+            ]
+        );
+        assert_eq!(attachments(&e).1, Some("B:Left".to_owned()));
+    }
+
+    /// Dragging a segment of a right-angle connector moves it perpendicular to itself › Dragging
+    /// the one segment of an aligned connector makes a detour.
+    #[test]
+    fn dragging_the_one_segment_of_an_aligned_connector_makes_a_detour() {
+        let mut shapes = vec![
+            json!({"id": "A", "kind": "shapeRect", "x": 100.0, "y": 100.0, "w": 160.0, "h": 100.0}),
+            json!({"id": "B", "kind": "shapeRect", "x": 400.0, "y": 100.0, "w": 160.0, "h": 100.0}),
+        ];
+        let mut c = joined("elbow", json!({}));
+        c["connector"]["to"] = json!({"x": 400.0, "y": 150.0, "shape": "B", "anchor": "left"});
+        shapes.push(c);
+        let mut e = selected(opened(shapes), (300.0, 150.0));
+        assert_eq!(route_of(&e, "c"), [(260.0, 150.0), (400.0, 150.0)]);
+        drag(&mut e, (330.0, 150.0), (330.0, 200.0));
+        assert_eq!(
+            route_of(&e, "c"),
+            [
+                (260.0, 150.0),
+                (280.0, 150.0),
+                (280.0, 200.0),
+                (380.0, 200.0),
+                (380.0, 150.0),
+                (400.0, 150.0)
+            ]
+        );
+    }
+
+    /// Dragging a segment of a right-angle connector moves it perpendicular to itself › A free end
+    /// turns where it is.
+    #[test]
+    fn a_free_end_turns_where_it_is() {
+        let e = opened(vec![json!({
+            "id": "c", "kind": "connector", "x": 300.0, "y": 300.0, "w": 200.0, "h": 100.0,
+            "connector": {"from": {"x": 300.0, "y": 300.0}, "to": {"x": 500.0, "y": 400.0},
+                          "route": "elbow", "points": []}
+        })]);
+        let mut e = selected(e, (340.0, 300.0));
+        drag(&mut e, (400.0, 300.0), (400.0, 350.0));
+        assert_eq!(
+            route_of(&e, "c"),
+            [
+                (300.0, 300.0),
+                (300.0, 350.0),
+                (500.0, 350.0),
+                (500.0, 400.0)
+            ]
+        );
+        let c = connector_of(&e, "c");
+        assert_eq!((c.from.x, c.from.y), (300.0, 300.0));
+    }
+
+    /// Dragging a segment of a right-angle connector moves it perpendicular to itself › The route
+    /// follows a segment during the drag.
+    #[test]
+    fn the_route_follows_a_segment_during_the_drag() {
+        let mut e = selected(ab("elbow", json!({})), ON_MIDDLE);
+        drag_without_release(&mut e, (330.0, 250.0), (370.0, 250.0));
+        let route = route_of(&e, "c");
+        assert!(route.contains(&(370.0, 150.0)), "{route:?}");
+        assert!(route.contains(&(370.0, 350.0)), "{route:?}");
+        up(&mut e, 370.0, 250.0);
+    }
+
+    /// Dragging a segment of a right-angle connector moves it perpendicular to itself › Escape
+    /// gives the route back during a segment drag (the segment first follows the pointer).
+    #[test]
+    fn escape_gives_the_route_back_during_a_segment_drag() {
+        let mut e = selected(ab("elbow", json!({})), ON_MIDDLE);
+        let steps = e.undo_count();
+        drag_without_release(&mut e, (330.0, 250.0), (370.0, 250.0));
+        assert!(
+            route_of(&e, "c").contains(&(370.0, 150.0)),
+            "during the drag"
+        );
+        key(&mut e, "Escape", mods());
+        up(&mut e, 370.0, 250.0);
+        assert_eq!(route_of(&e, "c"), AUTO_AB);
+        assert_eq!(e.undo_count(), steps);
+    }
 
     /// Dragging a segment of a right-angle connector moves it perpendicular to itself › A press
     /// on a segment handle without moving changes nothing.
@@ -341,6 +485,75 @@ mod dragging_a_segment_of_a_right_angle_connector_moves_it_perpendicular_to_itse
         click(&mut e, 330.0, 250.0);
         assert_eq!(route_of(&e, "c"), AUTO_AB);
         assert_eq!(sel(&e), ["c"]);
+        assert_eq!(e.undo_count(), steps);
+    }
+}
+
+mod dragging_a_point_of_a_right_angle_connector_keeps_the_route_orthogonal {
+    use super::*;
+
+    /// Dragging a point of a right-angle connector keeps the route orthogonal › Dragging an elbow
+    /// moves its two segments.
+    #[test]
+    fn dragging_an_elbow_moves_its_two_segments() {
+        let mut e = selected(ab("elbow", json!({})), ON_MIDDLE);
+        drag(&mut e, (330.0, 350.0), (360.0, 380.0));
+        assert_eq!(
+            route_of(&e, "c"),
+            [
+                (260.0, 150.0),
+                (360.0, 150.0),
+                (360.0, 380.0),
+                (380.0, 380.0),
+                (380.0, 350.0),
+                (400.0, 350.0)
+            ]
+        );
+        assert_eq!(
+            attachments(&e),
+            (Some("A:Right".to_owned()), Some("B:Left".to_owned()))
+        );
+    }
+
+    /// Dragging a point of a right-angle connector keeps the route orthogonal › Moving an inserted
+    /// point makes an orthogonal detour.
+    #[test]
+    fn moving_an_inserted_point_makes_an_orthogonal_detour() {
+        let e = ab(
+            "elbow",
+            json!({"waypoints": [[330.0, 150.0], [330.0, 250.0], [330.0, 350.0]]}),
+        );
+        let mut e = selected(e, (330.0, 180.0));
+        drag(&mut e, (330.0, 250.0), (300.0, 280.0));
+        assert_eq!(
+            route_of(&e, "c"),
+            [
+                (260.0, 150.0),
+                (330.0, 150.0),
+                (330.0, 280.0),
+                (300.0, 280.0),
+                (300.0, 350.0),
+                (400.0, 350.0)
+            ]
+        );
+        let h = path_handles(&mut e);
+        assert!(points_of(&h, "knots").contains(&(300.0, 280.0)), "{h}");
+    }
+
+    /// Dragging a point of a right-angle connector keeps the route orthogonal › Escape gives the
+    /// route back during a point drag (the point first follows the pointer).
+    #[test]
+    fn escape_gives_the_route_back_during_a_point_drag() {
+        let mut e = selected(ab("elbow", json!({})), ON_MIDDLE);
+        let steps = e.undo_count();
+        drag_without_release(&mut e, (330.0, 350.0), (330.0, 380.0));
+        assert!(
+            route_of(&e, "c").contains(&(330.0, 380.0)),
+            "during the drag"
+        );
+        key(&mut e, "Escape", mods());
+        up(&mut e, 330.0, 380.0);
+        assert_eq!(route_of(&e, "c"), AUTO_AB);
         assert_eq!(e.undo_count(), steps);
     }
 }
