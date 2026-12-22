@@ -1024,6 +1024,8 @@ describe('The connector style bar is named in both languages', () => {
 		'connectorStyle.route.elbow': ['Right angle', 'Angle droit'],
 		'connectorStyle.route.straight': ['Straight', 'Ligne droite'],
 		'connectorStyle.route.curve': ['Curve', 'Courbe'],
+		// Change `edit-bezier-connectors`: the Reset path button.
+		'connectorStyle.resetPath': ['Reset path', 'Réinitialiser le tracé'],
 	}
 
 	it('The connector style bar words are in both dictionaries', () => {
