@@ -2193,6 +2193,19 @@ test.describe('A selected right-angle connector shows its points and segment han
 		expect(k.connector).not.toHaveProperty('waypoints')
 	})
 
+	test('A double click on a segment handle opens the label', async ({ page }) => {
+		const opened = await openElbowAB(page)
+		await click(opened, ON_MIDDLE)
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await expect(opened.locator('[data-part="path-segment"]')).toHaveCount(3)
+		const at = await toScreen(opened, { x: 330, y: 250 })
+		await opened.mouse.dblclick(at.x, at.y)
+		expect(await editingId(opened)).toBe('k')
+		await expectRoute(opened, 'k', Z)
+		await expect(opened.locator('[data-part="path-knot"]')).toHaveCount(0)
+		await expect(opened.locator('[data-part="path-segment"]')).toHaveCount(0)
+	})
+
 	test('A right-angle connector selected with another shape shows no path handle', async ({
 		page,
 	}) => {
