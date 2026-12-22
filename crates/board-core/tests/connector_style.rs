@@ -311,6 +311,32 @@ const AUTOMATIC: [(f64, f64); 4] = [
 mod choosing_a_path_drops_the_manual_path {
     use super::*;
 
+    /// Choosing a path drops the manual path › Choosing straight drops the manual path.
+    #[test]
+    fn choosing_straight_drops_the_manual_path() {
+        let mut e = edited_curve(None);
+        assert_eq!(route_of(&e, "k").len(), 7);
+        style(&mut e, ConnectorStyleChange::Route(Route::Straight));
+        assert_eq!(route_of(&e, "k"), [(260.0, 150.0), (380.0, 310.0)]);
+        let written = serde_json::to_value(get(&e, "k")).expect("the shape writes");
+        assert_eq!(written["connector"]["route"], "straight");
+        assert!(
+            written["connector"].get("path").is_none(),
+            "{}",
+            written["connector"]
+        );
+    }
+
+    /// Choosing a path drops the manual path › Back to curve gives the automatic curve.
+    #[test]
+    fn back_to_curve_gives_the_automatic_curve() {
+        let mut e = edited_curve(None);
+        style(&mut e, ConnectorStyleChange::Route(Route::Straight));
+        style(&mut e, ConnectorStyleChange::Route(Route::Curve));
+        assert_eq!(route_of(&e, "k"), AUTOMATIC);
+        assert!(connector_of(&e, "k").path.is_none());
+    }
+
     /// Choosing a path drops the manual path › The label keeps its fraction when the path is
     /// dropped.
     #[test]
