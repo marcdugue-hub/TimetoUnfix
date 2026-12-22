@@ -8,7 +8,9 @@ use std::collections::BTreeSet;
 use board_model::{Connector, Document, End, HitArea, Route, Shape, ShapeId, definition};
 
 use super::Editor;
-use crate::connectors::{EndGeom, anchor_direction, anchor_point, outward, route, route_bounds};
+use crate::connectors::{
+    EndGeom, anchor_direction, anchor_point, outward, route_bounds, route_with_path,
+};
 use crate::geometry::{BoxSpec, Pt, pt, rect_polygon};
 use crate::rotation;
 
@@ -62,7 +64,7 @@ pub(crate) fn settled(shapes: &[Shape], s: &Shape) -> Option<Shape> {
     let c = s.connector.as_ref()?;
     let start = end_geom(shapes, &c.from);
     let end = end_geom(shapes, &c.to);
-    let points = route(&start, &end, c.route);
+    let points = route_with_path(&start, &end, c.route, c.path.as_ref());
     let b = route_bounds(c.route, &points);
     let at = |e: &End, g: &EndGeom| End {
         x: g.point.x,
