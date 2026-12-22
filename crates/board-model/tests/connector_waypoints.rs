@@ -33,6 +33,17 @@ fn written_connector(json: Value) -> Value {
 mod the_edited_right_angle_route_of_a_connector_travels_in_the_file {
     use super::*;
 
+    /// The edited right-angle route of a connector travels in the file › An edited right-angle
+    /// route is written with its waypoints: a `connector` read with `waypoints` writes the same
+    /// `waypoints` back.
+    #[test]
+    fn an_edited_right_angle_route_is_written_with_its_waypoints() {
+        let waypoints = json!([[330.0, 150.0], [330.0, 250.0], [330.0, 350.0]]);
+        let written = written_connector(elbow_with(json!({ "waypoints": waypoints })));
+        assert_eq!(written["waypoints"], waypoints, "{written}");
+        assert_eq!(written["route"], "elbow");
+    }
+
     /// The edited right-angle route of a connector travels in the file › A right-angle connector
     /// with no manual route writes no waypoints
     #[test]
