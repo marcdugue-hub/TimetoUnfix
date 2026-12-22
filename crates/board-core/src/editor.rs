@@ -219,6 +219,9 @@ enum Gesture {
     /// A press on the label of a connector, which slides it along its line past the threshold
     /// (see `editor_connector_label.rs`).
     SlideLabel(connector_label::SlideLabel),
+    /// A press on a knot or a control handle of the selected curve (see
+    /// `editor_connector_path.rs`).
+    PathDrag(connector_path::PathDrag),
     /// Escape was pressed: ignore everything until the pointer is released.
     Canceled,
 }
@@ -1327,6 +1330,7 @@ impl Editor {
             && self.rotate_handle_at(screen).is_none()
             && self.resize_handle_at(screen).is_none()
             && self.end_handle_at(screen).is_none()
+            && self.path_handle_at(screen).is_none()
             && self.connection_handle_at(screen).is_none()
             && self.hit(press_doc).is_none()
     }
@@ -1384,6 +1388,11 @@ impl Editor {
         // An end handle of a selected connector, then a connection handle, win over the shape
         // under them, whatever modifier is held (connectors-draw, design D3).
         if self.press_on_end_handle(screen) {
+            return;
+        }
+        // A knot, then a control handle of the selected curve, win over its line, its label and
+        // the shapes under them (edit-bezier-connectors, design D4).
+        if self.press_on_path_handle(screen) {
             return;
         }
         if self.press_on_connection_handle(screen) {
@@ -1579,6 +1588,10 @@ impl Editor {
                 self.slide_move(&mut g, screen);
                 self.gesture = Gesture::SlideLabel(g);
             }
+            Gesture::PathDrag(mut g) => {
+                self.path_drag_move(&mut g, screen);
+                self.gesture = Gesture::PathDrag(g);
+            }
             Gesture::Creating(c) => {
                 let (dx, dy) = (screen.x - c.press_screen.x, screen.y - c.press_screen.y);
                 // A press that becomes a drag draws a kind drawn by a drag; for any other kind it
@@ -1625,6 +1638,7 @@ impl Editor {
             Gesture::Rotating(r) => self.finish_rotating(r),
             Gesture::Connecting(c) => self.finish_connecting(c),
             Gesture::SlideLabel(g) => self.finish_slide(g),
+            Gesture::PathDrag(g) => self.finish_path_drag(g),
             Gesture::Pointing(p) => self.finish_pointing(p),
             Gesture::Brushing(_) | Gesture::Canceled | Gesture::Idle => {}
         }
@@ -2092,6 +2106,10 @@ impl Editor {
             }
             Gesture::SlideLabel(g) => {
                 self.cancel_slide(&g);
+                self.gesture = Gesture::Canceled;
+            }
+            Gesture::PathDrag(g) => {
+                self.cancel_path_drag(g);
                 self.gesture = Gesture::Canceled;
             }
             Gesture::Brushing(b) => self.cancel_brushing(b),
