@@ -105,6 +105,7 @@ import {
 	reorderPage,
 	rotateTo,
 	readRoute as routeOf,
+	SPEC_PATH,
 	saveFile,
 	saveFile as saveOf,
 	scaleOption,
@@ -4572,6 +4573,28 @@ test.describe('The edited path of a connector travels in the file', () => {
 		expect(await routeOf(opened, 'k')).toEqual(AUTO_ROUTE)
 		expect(await readHistory(opened)).toMatchObject({ undo: 0, redo: 0 })
 		expect(await opened.title()).toBe('TimeToUnfix')
+	})
+
+	test('A path on a straight connector is dropped', async ({ page }) => {
+		await fresh(page)
+		const k = joint(
+			'k',
+			{ shape: 'A', anchor: 'right' },
+			{ shape: 'B', anchor: 'left' },
+			'straight',
+		)
+		k.connector.path = SPEC_PATH
+		const opened = await openFile(
+			page,
+			buildTtufx({ document: { shapes: [...twoRects(), k] } as unknown as Document }),
+		)
+		expect(await routeOf(opened, 'k')).toEqual([
+			{ x: 260, y: 150 },
+			{ x: 380, y: 310 },
+		])
+		const saved = savedConnector((await saveFile(opened)).bytes, 'k')
+		expect(saved?.route).toBe('straight')
+		expect(saved).not.toHaveProperty('path')
 	})
 
 	test('A curve with no path writes no path', async ({ page }) => {
