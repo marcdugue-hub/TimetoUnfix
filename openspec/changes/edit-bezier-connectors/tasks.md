@@ -59,9 +59,9 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 6. Attachments and moves (`connectors`; design D6)
 
-- [ ] 6.1 Red (`crates/board-core/tests/connector_path.rs`): `An edited curve keeps its attachments as its shapes move ›` the three scenarios. Run `bash scripts/cargo.sh test -p board-core --test connector_path keeps_its_attachments`, expected failure: the knot did not move with the arrow key or the Base (`assertion left == right failed`), and the end handle did not follow B.
-- [ ] 6.2 Red (`e2e/connectors.spec.ts`): the same three scenarios. Run `$PORTS npx playwright test e2e/connectors.spec.ts --project=chromium -g "keeps its attachments as its shapes move"`, expected failure: the route read from the hook differs from the spec.
-- [ ] 6.3 Green: the move of a selection offsets the knots of a moved connector and of a connector whose two attached shapes move by the same offset; the route of an attached change keeps the offsets. Run the commands of 6.1 and 6.2, `npm run test:core`, `$PORTS npx playwright test e2e/connectors.spec.ts e2e/base-non-overlap.spec.ts --project=chromium`.
+- [x] 6.1 Red (`crates/board-core/tests/connector_path.rs`): `An edited curve keeps its attachments as its shapes move ›` the three scenarios. Run `bash scripts/cargo.sh test -p board-core --test connector_path keeps_its_attachments`, expected failure: the knot did not move with the arrow key or the Base (`assertion left == right failed`), and the end handle did not follow B.
+- [x] 6.2 Red (`e2e/connectors.spec.ts`): the same three scenarios. Run `$PORTS npx playwright test e2e/connectors.spec.ts --project=chromium -g "keeps its attachments as its shapes move"`, expected failure: the route read from the hook differs from the spec.
+- [x] 6.3 Green: the move of a selection offsets the knots of a moved connector and of a connector whose two attached shapes move by the same offset; the route of an attached change keeps the offsets. Run the commands of 6.1 and 6.2, `npm run test:core`, `$PORTS npx playwright test e2e/connectors.spec.ts e2e/base-non-overlap.spec.ts --project=chromium`.
 
 ## 7. Reset path and the route switch (`connectors`, `undo-redo`, `i18n` words; design D7)
 

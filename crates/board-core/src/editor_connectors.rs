@@ -5,7 +5,9 @@
 
 use std::collections::BTreeSet;
 
-use board_model::{Connector, Document, End, HitArea, Route, Shape, ShapeId, definition};
+use board_model::{
+    Connector, Document, End, HitArea, Knot, ManualPath, Route, Shape, ShapeId, definition,
+};
 
 use super::Editor;
 use crate::connectors::{
@@ -211,6 +213,20 @@ pub(crate) fn moved(c: &Connector, offset: Pt) -> Connector {
             .iter()
             .map(|p| [p[0] + offset.x, p[1] + offset.y])
             .collect(),
+        // The knots of a manual path move with it; their handles are relative (edit-bezier-
+        // connectors, design D6).
+        path: c.path.as_ref().map(|path| ManualPath {
+            knots: path
+                .knots
+                .iter()
+                .map(|k| Knot {
+                    x: k.x + offset.x,
+                    y: k.y + offset.y,
+                    ..k.clone()
+                })
+                .collect(),
+            ..path.clone()
+        }),
         ..c.clone()
     }
 }

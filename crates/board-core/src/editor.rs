@@ -164,6 +164,10 @@ struct Translating {
     /// do not move, but their parent is recomputed when the move ends and the change belongs to
     /// its undo step (crews-stay-on-move, design D3).
     stay: Vec<Shape>,
+    /// The edited curves outside the moved set whose two ends are attached to moved shapes, as
+    /// they were at the press: their knots move by the same offset (edit-bezier-connectors, design
+    /// D6), and they belong to the step of the move.
+    carried: Vec<Shape>,
     /// Built on the first move that needs the non-overlap rule.
     clamp: Option<TranslateClamp>,
     /// Offset currently applied to the moving shapes.
@@ -1812,11 +1816,19 @@ impl Editor {
             .filter(|s| left.contains(&s.id))
             .cloned()
             .collect();
+        let carried = self
+            .doc
+            .shapes
+            .iter()
+            .filter(|s| !moving.contains(&s.id) && knots_carried(s, &moving))
+            .cloned()
+            .collect();
         Translating {
             press_doc,
             snapshot,
             moving,
             stay,
+            carried,
             clamp: None,
             accepted: pt(0.0, 0.0),
             guides: Vec::new(),
@@ -2042,7 +2054,13 @@ impl Editor {
     /// The history entry of a move: the moved shapes and the ones it left in place, so that the
     /// new parents are part of the same step.
     fn move_entry(&self, t: &Translating) -> Entry {
-        let before: Vec<Shape> = t.snapshot.iter().chain(&t.stay).cloned().collect();
+        let before: Vec<Shape> = t
+            .snapshot
+            .iter()
+            .chain(&t.stay)
+            .chain(&t.carried)
+            .cloned()
+            .collect();
         Entry::between(&before, &self.doc)
     }
 
@@ -2056,6 +2074,13 @@ impl Editor {
                 if let Some(c) = &s.connector {
                     d.connector = Some(connectors_edit::moved(c, t.accepted));
                 }
+                self.dirty.insert(s.id.clone());
+            }
+        }
+        // An edited curve whose two ends move by the same offset carries its knots (design D6).
+        for s in &t.carried {
+            if let (Some(d), Some(c)) = (self.doc.find_mut(&s.id), &s.connector) {
+                d.connector = Some(connectors_edit::moved(c, t.accepted));
                 self.dirty.insert(s.id.clone());
             }
         }
@@ -2102,7 +2127,7 @@ impl Editor {
     fn cancel_gesture(&mut self) -> bool {
         match std::mem::take(&mut self.gesture) {
             Gesture::Translating(t) => {
-                for s in &t.snapshot {
+                for s in t.snapshot.iter().chain(&t.carried) {
                     if let Some(d) = self.doc.find_mut(&s.id) {
                         *d = s.clone();
                         self.dirty.insert(s.id.clone());
@@ -2377,3 +2402,14 @@ mod document_style_edit;
 #[cfg(test)]
 #[path = "editor_tests.rs"]
 mod tests;
+
+/// True when `s` is an edited curve whose two ends are attached to shapes of `moving`
+/// (edit-bezier-connectors, design D6): a move carries its knots.
+fn knots_carried(s: &Shape, moving: &BTreeSet<ShapeId>) -> bool {
+    s.connector.as_ref().is_some_and(|c| {
+        c.path.is_some()
+            && c.ends()
+                .into_iter()
+                .all(|e| e.attachment().is_some_and(|(id, _)| moving.contains(id)))
+    })
+}
