@@ -971,11 +971,11 @@ where
     #[derive(Deserialize)]
     #[serde(untagged)]
     enum Lenient {
-        Known(Connector),
+        Known(Box<Connector>),
         Other(serde::de::IgnoredAny),
     }
     Ok(match Option::<Lenient>::deserialize(deserializer)? {
-        Some(Lenient::Known(value)) => Some(value),
+        Some(Lenient::Known(value)) => Some(*value),
         _ => None,
     })
 }
