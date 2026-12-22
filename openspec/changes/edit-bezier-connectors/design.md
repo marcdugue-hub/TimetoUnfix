@@ -97,6 +97,18 @@ Settled by the apply agent where the design left them open; for the owner to con
 - **The nearest parameter of an insertion**: the best of 64 steps per segment refined by a golden section search; an insertion that would land within 1e-6 of a knot or an end does nothing (a press there hits the knot or the end handle first anyway).
 - **Tests**: the `Connector` literals of the existing tests take the fields they do not name from a connector read from JSON (one test commit before the apply), so that adding `path` needed no test change in an implementation commit.
 
+## Choices made during the apply (Part B)
+
+Settled by the apply agent where the design left them open; for the owner to confirm at review:
+
+- **Carried curves** (D6): a move carries an edited curve outside the moved set only when both its ends are attached to moved shapes and it holds a path; it is kept apart from the moved shapes, so it changes neither the guides nor the magnet of the move, and it belongs to the step of the move (undo gives the knots back). An automatic curve needs nothing: its route follows its ends.
+- **Reset path is its own input** (`ResetPath`), not a value of `ConnectorStyleChange`, so that the command language of the agents and its schema are unchanged.
+- **`hasPath` is computed by the page** from the selected shapes (`connectorStyleValues`, set only when true), not sent by the core: the style bar already reads its values from the shapes.
+- **The button** sits after the path palette, before the divider of the lock button; its glyph `assets/pictos/ui-reset-path.svg` is `rotate-ccw` copied from `lucide-static` 1.55.0 (the version of the other Lucide glyphs), listed in `assets/pictos/README.md`.
+- **The reminder** is a white pill with a grey border, 12 px text, 16 px above the bottom of the board area, centred on it; the page reads `delta.pathHandles` through a `pathHandles` flag of its UI state.
+- **Section 9 needed no implementation**: the copies go through `connectors_edit::moved`, which carries the knots since task 6.3, a page duplicate copies the connector field, and the patch of a path gesture holds the whole connector. Its tests are committed as regression tests and say so.
+- **Tests**: the reminder tests of the other system are skipped with a reason (the Mac runs the Option texts, CI on Linux the Alt texts; `path-hint.test.ts` checks all four texts everywhere). The online test places its curve with a paste, a real gesture, since a seed sends no patch.
+
 ## Risks / Trade-offs
 
 - [Every reader of a curve assumed four points] → Grep `Route::Curve`, `route === 'curve'` and `points.length === 4` in the core, the page and the export; the Red tasks cover heads, label, box, hit and export on an edited curve.
