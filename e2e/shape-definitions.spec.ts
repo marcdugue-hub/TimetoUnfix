@@ -42,7 +42,7 @@ test.describe('Every kind has one definition in the table', () => {
 
 	test('Every definition but the connector and the frame casts the shadow', async ({ page }) => {
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-		expect(kinds.length).toBeGreaterThan(0)
+		expect(kinds).toHaveLength(53)
 		// Every one but the connector since `connectors-model`, and but the frame since `frames`
 		// (spec `shape-definitions` changed).
 		expect(
@@ -57,7 +57,7 @@ test.describe('Every kind has one definition in the table', () => {
 		page,
 	}) => {
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-		// The name is historic: eight definitions rotate since `shapes-core` (spec changed).
+		// Start and Subprocess rotate like the other free shapes.
 		expect(kinds.filter((d) => d.rotatable).map((d) => d.key)).toEqual(
 			expect.arrayContaining([
 				'postIt',
@@ -68,19 +68,21 @@ test.describe('Every kind has one definition in the table', () => {
 				'shapeRect',
 				'shapeDiamond',
 				'shapeTriangle',
+				'shapeStart',
+				'shapeSubprocess',
 			]),
 		)
-		expect(kinds.filter((d) => d.rotatable)).toHaveLength(8)
+		expect(kinds.filter((d) => d.rotatable)).toHaveLength(10)
 		// The connector is never turned (connectors-model), nor the frame (frames).
 		expect(kinds.find((d) => d.key === 'connector')?.rotatable).toBe(false)
 		expect(kinds.find((d) => d.key === 'frame')?.rotatable).toBe(false)
 	})
 
 	test('The table holds the shown and the hidden kinds', async ({ page }) => {
-		// The name of the scenario is historic: the table holds 51 kinds since `frames`.
+		// Start and Subprocess add two visible rows.
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-		expect(kinds).toHaveLength(51)
-		expect(kinds.filter((d) => d.inPalette)).toHaveLength(33)
+		expect(kinds).toHaveLength(53)
+		expect(kinds.filter((d) => d.inPalette)).toHaveLength(35)
 		expect(kinds.find((d) => d.key === 'frame')?.inPalette).toBe(true)
 		expect(kinds.filter((d) => !d.inPalette)).toHaveLength(18)
 		// The eighteen hidden kinds: the three Base types the palette does not show, the three other
@@ -120,8 +122,8 @@ test.describe('Every kind has one definition in the table', () => {
 			.evaluateAll((nodes) =>
 				nodes.map((n) => n.getAttribute('data-testid')?.replace('palette-', '') ?? ''),
 			)
-		// 33 since `frames` adds the Frame tile (spec `shape-definitions` changed).
-		expect(keys).toHaveLength(33)
+		// Includes both flowchart symbols.
+		expect(keys).toHaveLength(35)
 		const groups = await page
 			.getByTestId('palette')
 			.locator('fieldset')
@@ -138,12 +140,19 @@ test.describe('Every kind has one definition in the table', () => {
 			// Legend, Cards and Import image buttons after them (spec `legend`, spec `unfix-cards`,
 			// spec `image-import`).
 			['palette-group-facilitation', 6],
-			// The four free shapes close the palette (change `shapes-core`).
-			['palette-group-shapes', 4],
+			// The six free shapes close the palette.
+			['palette-group-shapes', 6],
 		])
 		expect(keys.slice(0, 2)).toEqual(['baseStronglyAligned', 'turfTeamOfTeams'])
-		expect(keys.slice(-7, -4)).toEqual(['postIt', 'text', 'frame'])
-		expect(keys.slice(-4)).toEqual(['shapeOval', 'shapeRect', 'shapeDiamond', 'shapeTriangle'])
+		expect(keys.slice(-9, -6)).toEqual(['postIt', 'text', 'frame'])
+		expect(keys.slice(-6)).toEqual([
+			'shapeOval',
+			'shapeRect',
+			'shapeDiamond',
+			'shapeTriangle',
+			'shapeStart',
+			'shapeSubprocess',
+		])
 		// No tile for the connector (connectors-model).
 		expect(keys).not.toContain('connector')
 	})
@@ -362,8 +371,8 @@ test.describe('Every kind has one definition in the table', () => {
 
 	test('Only the legend has an automatic size', async ({ page }) => {
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-		// 51 kinds since `frames` (spec `shape-definitions` changed).
-		expect(kinds).toHaveLength(51)
+		// Includes Start and Subprocess.
+		expect(kinds).toHaveLength(53)
 		expect(kinds.filter((d) => d.layout).map((d) => d.key)).toEqual(['legend'])
 		expect(kinds.filter((d) => d.unique).map((d) => d.key)).toEqual(['legend'])
 	})
@@ -377,6 +386,12 @@ test.describe('Every kind has one definition in the table', () => {
 		const stated = (key: string) => kinds.find((d) => d.key === key)?.legendHeading
 		expect(stated('lifecycleBadge')).toBe('stage')
 		expect(stated('starDisruption')).toBe('star')
+		for (const key of ['shapeStart', 'shapeSubprocess']) {
+			expect(
+				kinds.some((d) => d.key === key),
+				key,
+			).toBe(true)
+		}
 		for (const key of [
 			'avatar',
 			'avatarLead',
@@ -389,6 +404,8 @@ test.describe('Every kind has one definition in the table', () => {
 			'shapeRect',
 			'shapeDiamond',
 			'shapeTriangle',
+			'shapeStart',
+			'shapeSubprocess',
 			'connector',
 			'frame',
 		]) {
@@ -587,6 +604,8 @@ test.describe('Every kind has one definition in the table', () => {
 			shapeRect: 100,
 			shapeDiamond: 100,
 			shapeTriangle: 100,
+			shapeStart: 100,
+			shapeSubprocess: 100,
 			// The connector is new (connectors-model): no document before the free stack holds one.
 			connector: 100,
 		}
@@ -612,7 +631,14 @@ test.describe('Every kind has one definition in the table', () => {
 		await openEditor(page)
 	})
 
-	const SHAPES = ['shapeOval', 'shapeRect', 'shapeDiamond', 'shapeTriangle']
+	const SHAPES = [
+		'shapeOval',
+		'shapeRect',
+		'shapeDiamond',
+		'shapeTriangle',
+		'shapeStart',
+		'shapeSubprocess',
+	]
 
 	test('The four free shapes are drawn by a drag with their proportion', async ({ page }) => {
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
@@ -623,9 +649,14 @@ test.describe('Every kind has one definition in the table', () => {
 		expect(ratio('shapeRect')).toBe(1)
 		expect(ratio('shapeDiamond')).toBe(1)
 		expect(ratio('shapeTriangle')).toBeCloseTo(2 / Math.sqrt(3), 9)
-		expect(drawn.filter((d) => d.draw?.cornerRadius).map((d) => d.key)).toEqual(['shapeRect'])
+		expect(ratio('shapeStart')).toBe(1)
+		expect(ratio('shapeSubprocess')).toBe(1)
+		expect(drawn.filter((d) => d.draw?.cornerRadius).map((d) => d.key)).toEqual([
+			'shapeRect',
+			'shapeSubprocess',
+		])
 		// The default radius 4 of the rectangle (spec `shape-definitions` changed by shape-style).
-		expect(drawn.map((d) => d.draw?.radius)).toEqual([0, 4, 0, 0])
+		expect(drawn.map((d) => d.draw?.radius)).toEqual([0, 4, 0, 0, 0, 4])
 		// The frame is drawn by a drag too, with the ratio of the document and no proportion of
 		// its own (frames).
 		const frame = kinds.find((d) => d.key === 'frame')
@@ -683,9 +714,9 @@ test.describe('Every kind has one definition in the table', () => {
 		expect(new Set(connectable.map((d) => d.family))).toEqual(
 			new Set(['base', 'turf', 'crew', 'forum', 'shape', 'note']),
 		)
-		// The four Bases, five Turfs, seven Crews, ten Forums, four free shapes, and in the Note
+		// The four Bases, five Turfs, seven Crews, ten Forums, six free shapes, and in the Note
 		// family the image, the card, the Post-it and the free text (not the legend).
-		expect(connectable).toHaveLength(4 + 5 + 7 + 10 + 4 + 4)
+		expect(connectable).toHaveLength(4 + 5 + 7 + 10 + 6 + 4)
 		expect(
 			connectable
 				.filter((d) => d.family === 'note')
@@ -730,9 +761,13 @@ test.describe('Every kind has one definition in the table', () => {
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
 		for (const key of SHAPES) {
 			const d = kinds.find((x) => x.key === key)
-			expect(d?.style, key).toMatchObject({ stroke: '#000000', fill: '#ffffff', strokeWidth: 3 })
+			expect(d?.style, key).toMatchObject({
+				stroke: '#000000',
+				fill: key === 'shapeStart' ? '#000000' : '#ffffff',
+				strokeWidth: 3,
+			})
 			expect(d?.style.dash ?? null, key).toBeNull()
-			expect(d?.draw?.radius, key).toBe(key === 'shapeRect' ? 4 : 0)
+			expect(d?.draw?.radius, key).toBe(['shapeRect', 'shapeSubprocess'].includes(key) ? 4 : 0)
 		}
 	})
 })
@@ -741,10 +776,19 @@ test.describe('A definition says whether the text of a kind offers a vertical al
 	test('The free shapes opt in with middle', async ({ page }) => {
 		await openEditor(page)
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-		for (const key of ['shapeOval', 'shapeRect', 'shapeDiamond', 'shapeTriangle']) {
+		for (const key of [
+			'shapeOval',
+			'shapeRect',
+			'shapeDiamond',
+			'shapeTriangle',
+			'shapeSubprocess',
+		]) {
 			const d = kinds.find((x) => x.key === key)
 			expect(d?.text?.verticalAlign, key).toBe('middle')
 		}
+		const start = kinds.find((d) => d.key === 'shapeStart')
+		expect(start?.text?.placement?.type).toBe('below')
+		expect(start?.text?.verticalAlign).toBeUndefined()
 	})
 })
 
@@ -1103,15 +1147,15 @@ test.describe('A definition says whether a kind is a Crew or a Forum for the car
 
 	test('Every Crew and every Forum says it', async ({ page }) => {
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-		// 51 kinds since `frames` (spec `shape-definitions` changed).
-		expect(kinds).toHaveLength(51)
+		// Includes Start and Subprocess.
+		expect(kinds).toHaveLength(53)
 		const peers = kinds
 			.filter((d) => d.role.peer)
 			.map((d) => d.key)
 			.sort()
 		expect(peers).toEqual([...CREWS, ...FORUMS].sort())
-		// 34 since `frames` adds the frame, which is no peer.
-		expect(kinds.filter((d) => !d.role.peer)).toHaveLength(34)
+		// Start and Subprocess are also non-peers.
+		expect(kinds.filter((d) => !d.role.peer)).toHaveLength(36)
 	})
 
 	test('A kind of the class leaves its inner Crews in place', async ({ page }) => {
@@ -1198,13 +1242,16 @@ test.describe('A definition names the text size family of its kind', () => {
 
 	test('Every kind with text has a family', async ({ page }) => {
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-		expect(kinds.length).toBe(51)
+		expect(kinds.length).toBe(53)
 		for (const d of kinds) {
 			const carries = d.text !== undefined || d.frame !== undefined || d.layout !== undefined
 			expect(d.textFamily !== undefined && d.textFamily !== null, d.key).toBe(carries)
 			if (d.marker) expect(d.marker.textFamily, d.key).toBe('markerName')
 		}
-		expect(kinds.filter((d) => d.textFamily).length).toBe(40)
+		expect(kinds.filter((d) => d.textFamily).length).toBe(42)
+		for (const key of ['shapeStart', 'shapeSubprocess']) {
+			expect(kinds.find((d) => d.key === key)?.textFamily, key).toBe('shapeLabel')
+		}
 		for (const key of [
 			'base',
 			'baseStronglyAligned',

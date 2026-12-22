@@ -649,8 +649,7 @@ test.describe('Each kind takes the layer rank of the norm', () => {
 
 	test('The five free kinds share one rank above every unFIX rank', async ({ page }) => {
 		const defs = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-		// The name is historic: the four free shapes of `shapes-core` share the rank too (spec
-		// `stacking-order` changed: they are free elements).
+		// The Shapes tools and the connector also belong to the free stack.
 		const free = [
 			'postIt',
 			'text',
@@ -661,6 +660,8 @@ test.describe('Each kind takes the layer rank of the norm', () => {
 			'shapeRect',
 			'shapeDiamond',
 			'shapeTriangle',
+			'shapeStart',
+			'shapeSubprocess',
 			// The connector of `connectors-model` is a free element too (spec `stacking-order`).
 			'connector',
 		]

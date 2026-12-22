@@ -47,6 +47,12 @@ describe('The screenshot command captures the declared screens', () => {
 		expect(expectedShots(selection)).toEqual(['sign-in.png', 'sign-in--themed.png'])
 	})
 
+	it('The flowchart screen has one local review picture', () => {
+		const selection = selectScreens(SCREENS, ['flowchart-symbols'])
+		expect(selection.map((screen) => screen.online)).toEqual([false])
+		expect(expectedShots(selection)).toEqual(['flowchart-symbols.png'])
+	})
+
 	it('The change folder can be named', () => {
 		expect(changeName({ TTUFX_SCREENS_CHANGE: 'review-test' }, 'change/x')).toBe('review-test')
 		expect(changeName({}, 'change/x')).toBe('x')
@@ -115,7 +121,8 @@ describe('The navigation screens are declared', () => {
 		)
 		// The whole declared list, exactly and in declared order: the six themed screens, these four,
 		// the three of the Hand tool (change `hand-tool`), the two of the zoom menu (change
-		// `zoom-shortcuts-fit`), then the four of the context menus (change `board-context-menu`).
+		// `zoom-shortcuts-fit`), the four of the context menus (change `board-context-menu`), then the
+		// local flowchart review screen (change `flowchart-symbols`, one picture, no themed look).
 		const declared = [
 			'sign-in',
 			'owner-screen',
@@ -133,10 +140,13 @@ describe('The navigation screens are declared', () => {
 			'context-menu-selection-fr',
 			'context-menu-board',
 			'context-menu-board-fr',
+			'flowchart-symbols',
 		]
 		expect(SCREENS.map((s) => s.name)).toEqual(declared)
 		expect(expectedShots(selectScreens(SCREENS, []))).toEqual(
-			declared.flatMap((n) => [`${n}.png`, `${n}--themed.png`]),
+			declared.flatMap((n) =>
+				n === 'flowchart-symbols' ? [`${n}.png`] : [`${n}.png`, `${n}--themed.png`],
+			),
 		)
 	})
 })

@@ -111,3 +111,12 @@ describe('A free shape is drawn black on white by default', () => {
 		expect(attrs['vector-effect']).toBeUndefined()
 	})
 })
+
+describe('Start is a ring with a fillable disc', () => {
+	it('Fill affects only the disc of Start', () => {
+		const definition = kind('shapeStart')
+		expect(freeShapeAttributes(definition, undefined, {}, 64, 64).fill).toBe('#000000')
+		expect(freeShapeAttributes(definition, '#d6edfe', {}, 64, 64).fill).toBe('#d6edfe')
+		expect(freeShapeAttributes(definition, '#d6edfe', { noFill: true }, 64, 64).fill).toBe('none')
+	})
+})

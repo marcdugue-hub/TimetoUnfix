@@ -39,6 +39,29 @@ export function svg<K extends keyof SVGElementTagNameMap>(
 	return node
 }
 
+function circleGeometry(w: number, h: number, ratio = 1) {
+	return { cx: w / 2, cy: h / 2, r: (Math.min(w, h) * ratio) / 2 }
+}
+
+/** The inner lines meet the straight edge or the rounded corner above and below them. */
+function insetLines(
+	w: number,
+	h: number,
+	inset: number,
+	attributes: Record<string, string | number>,
+): SVGLineElement[] {
+	const x = Math.min(inset, w / 2)
+	const radius = Number(attributes.rx ?? 0)
+	const cornerX = Math.max(0, radius - x)
+	const y = radius - Math.sqrt(radius ** 2 - cornerX ** 2)
+	const stroke = Object.fromEntries(
+		Object.entries(attributes).filter(([name]) => name.startsWith('stroke')),
+	)
+	return [x, w - x].map((x) =>
+		svg('line', { ...stroke, 'data-part': 'subprocess-inset', x1: x, x2: x, y1: y, y2: h - y }),
+	)
+}
+
 /** The primitive of a definition as one SVG element, with the attributes given. */
 function primitive(
 	def: ShapeDef,
@@ -50,9 +73,12 @@ function primitive(
 	switch (p.type) {
 		case 'ellipse':
 			return svg('ellipse', { ...attrs, cx: w / 2, cy: h / 2, rx: w / 2, ry: h / 2 })
+		case 'ringWithDisc':
+			return svg('circle', { ...attrs, ...circleGeometry(w, h) })
 		case 'roundedRect':
 			return svg('rect', { ...attrs, width: w, height: h, rx: p.radius })
 		case 'rect':
+		case 'insetRect':
 			return svg('rect', { ...attrs, width: w, height: h })
 		// The diamond and the triangle of the free shapes (shapes-core, design D2).
 		case 'diamond':
@@ -123,7 +149,9 @@ export function figure(
 	}
 	if (selected) {
 		const dashed: Record<string, string> =
-			def.primitive.type === 'ellipse' ? {} : { 'stroke-dasharray': SELECTED_DASH }
+			def.primitive.type === 'ellipse' || def.primitive.type === 'ringWithDisc'
+				? {}
+				: { 'stroke-dasharray': SELECTED_DASH }
 		// A star, a badge and a team stamp are selected and hit by their box, not by their points,
 		// their disc or their circle: the outline is the box.
 		const outline =
@@ -159,6 +187,17 @@ export function figure(
 		const attrs = freeShapeAttributes(def, fill, shapeStyle, w, h)
 		const body = primitive(def, w, h, attrs)
 		body.setAttribute('data-part', 'body')
+		const p = def.primitive
+		if (p.type === 'ringWithDisc') {
+			body.setAttribute('fill', 'none')
+			const disc = svg('circle', {
+				...circleGeometry(w, h, p.innerRatio),
+				fill: attrs.fill ?? 'none',
+				'data-part': 'flowchart-disc',
+			})
+			return [body, disc]
+		}
+		if (p.type === 'insetRect') return [body, ...insetLines(w, h, p.inset, attrs)]
 		return [body]
 	}
 	// The fill of the shape replaces the pair of the kind, and its border follows the fill. A fill

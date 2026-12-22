@@ -480,10 +480,10 @@ A Post-it or a free text whose text was set by a command, or read from a file wr
 
 ### Requirement: A free shape is created with its style
 
-`create` SHALL accept the four free shapes of `shapes` with their style: `stroke` and `fill` (a hex, a document colour or `null`), `noFill`, `strokeWidth` (0.5 to 20), `dash` (`solid`, `dashed`, `dotted`) and, for the rectangle only, `radius` (0 to 32), each stored as the shape style bar stores it.
+`create` SHALL accept the free shapes of `shapes` with their style: `stroke` and `fill` (a hex, a document colour or `null`), `noFill`, `strokeWidth` (0.5 to 20), `dash` (`solid`, `dashed`, `dotted`) and, for the rectangle and Subprocess, `radius` (0 to 32), each stored as the shape style bar stores it.
 
 #### Scenario: Every free shape can be created
-- **WHEN** one element of each of `shapeOval`, `shapeRect`, `shapeDiamond` and `shapeTriangle` is created
+- **WHEN** one element of each of `shapeOval`, `shapeRect`, `shapeDiamond`, `shapeTriangle`, `shapeStart` and `shapeSubprocess` is created
 - **THEN** each command succeeds, each element has the kind it named and the default size of its kind, and each is in the free stack
 
 #### Scenario: A rectangle is created with its style

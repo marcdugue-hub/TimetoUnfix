@@ -138,6 +138,8 @@ pub const NAMES: &[(&str, &str, &str)] = &[
     ("kind.shapeRect", "Rectangle", "Rectangle"),
     ("kind.shapeDiamond", "Diamond", "Losange"),
     ("kind.shapeTriangle", "Triangle", "Triangle"),
+    ("kind.shapeStart", "Start", "Début"),
+    ("kind.shapeSubprocess", "Subprocess", "Sous-processus"),
     ("kind.connector", "Connector", "Connecteur"),
 ];
 

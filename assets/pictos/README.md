@@ -35,6 +35,8 @@ redistributed in this repository.
 | `shape-rect.svg` | Rectangle tile of the Shapes group (a free shape, not an unFIX symbol) | `original drawing` (a rectangle outline) | TimeToUnfix | MIT |
 | `shape-diamond.svg` | Diamond tile of the Shapes group (a free shape, not an unFIX symbol) | `original drawing` (a square standing on a corner) | TimeToUnfix | MIT |
 | `shape-triangle.svg` | Triangle tile of the Shapes group (a free shape, not an unFIX symbol) | `original drawing` (a triangle pointing up) | TimeToUnfix | MIT |
+| `shape-start.svg` | Start tile of the Shapes group | `original drawing` (an outlined circle with a filled disc) | TimeToUnfix | MIT |
+| `shape-subprocess.svg` | Subprocess tile of the Shapes group | `original drawing` (a rectangle with two inset lines) | TimeToUnfix | MIT |
 | `star.svg` | Annotations tile and star toolbar buttons (Investment Horizon stars, tinted with the colour of the kind) | `original drawing` (a filled 8-point star; Lucide and Tabler hold only 5-point stars) | TimeToUnfix | MIT |
 | `badge-initiation.svg` | Lifecycle badge, stage 1 Initiation (a light bulb) | `lightbulb` | Lucide 0.517.0 | ISC |
 | `badge-expedition.svg` | Lifecycle badge, stage 2 Expedition (a magnifier) | `search` | Lucide 0.517.0 | ISC |

@@ -51,7 +51,7 @@ describe('The palette groups', () => {
 			'lifecycleBadge',
 			'teamSteady',
 		])
-		expect(groups.flatMap((g) => g.tiles)).toHaveLength(33)
+		expect(groups.flatMap((g) => g.tiles)).toHaveLength(35)
 	})
 
 	it('the_annotations_group_holds_the_star_the_badge_and_the_steady_team', () => {
@@ -62,7 +62,7 @@ describe('The palette groups', () => {
 			'lifecycleBadge',
 			'teamSteady',
 		])
-		expect(groups.flatMap((g) => g.tiles)).toHaveLength(33)
+		expect(groups.flatMap((g) => g.tiles)).toHaveLength(35)
 	})
 
 	it('the_facilitation_group_holds_its_tiles_and_commands_in_order', () => {
@@ -85,10 +85,17 @@ describe('The palette groups', () => {
 		expect(keys('facilitation')).toEqual(['postIt', 'text', 'frame'])
 		expect(keys('person')).toEqual(['avatar', 'avatarSlightlySmiling', 'avatarRobot', 'avatarLead'])
 		expect(keys('annotation')).toEqual(['starMaintenance', 'lifecycleBadge', 'teamSteady'])
-		expect(keys('shapes')).toEqual(['shapeOval', 'shapeRect', 'shapeDiamond', 'shapeTriangle'])
-		// 33 shape tiles in all since `frames` (the Frame tile), and no hidden or legacy kind among them.
+		expect(keys('shapes')).toEqual([
+			'shapeOval',
+			'shapeRect',
+			'shapeDiamond',
+			'shapeTriangle',
+			'shapeStart',
+			'shapeSubprocess',
+		])
+		// 35 shape tiles, including both flowchart symbols, and no hidden or legacy kind among them.
 		const tiles = groups.flatMap((g) => g.tiles)
-		expect(tiles).toHaveLength(33)
+		expect(tiles).toHaveLength(35)
 		expect(tiles.map((t) => t.key)).not.toContain('starExtension')
 		expect(tiles.map((t) => t.key)).not.toContain('teamDynamic')
 		expect(tiles.map((t) => t.key)).not.toContain('base')
@@ -117,6 +124,8 @@ describe('The palette is a side panel of tiles in family groups', () => {
 			'shapeRect',
 			'shapeDiamond',
 			'shapeTriangle',
+			'shapeStart',
+			'shapeSubprocess',
 		])
 		expect(groups.at(-2)?.key).toBe('facilitation')
 	})

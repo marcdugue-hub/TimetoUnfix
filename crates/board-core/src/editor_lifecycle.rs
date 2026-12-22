@@ -174,8 +174,9 @@ impl Editor {
             return;
         };
         let (mut min_w, mut min_h) = def.resize.map_or((1.0, 1.0), |r| (r.min_w, r.min_h));
-        let mut ratio = def.draw.map_or(1.0, |p| p.ratio);
-        let mut shift = mods.shift;
+        let fixed_ratio = def.resize.and_then(|r| r.keep_ratio);
+        let mut ratio = fixed_ratio.or(def.draw.map(|p| p.ratio)).unwrap_or(1.0);
+        let mut shift = mods.shift || fixed_ratio.is_some();
         // A frame forces the ratio of the document whatever Shift is, from its minimum width
         // (frames, design D5).
         if let Some(f) = def.frame {

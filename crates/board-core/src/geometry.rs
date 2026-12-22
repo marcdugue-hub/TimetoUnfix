@@ -63,12 +63,20 @@ pub fn rect_polygon(b: &BoxSpec) -> Poly {
 }
 
 pub fn ellipse_polygon(b: &BoxSpec) -> Poly {
-    let rx = b.w / 2.0;
-    let ry = b.h / 2.0;
+    oval_polygon(b, b.w / 2.0, b.h / 2.0)
+}
+
+/// A circle centered in the box, with the given fraction of the smaller side as its diameter.
+pub fn circle_polygon(b: &BoxSpec, share: f64) -> Poly {
+    let radius = b.w.min(b.h) * share / 2.0;
+    oval_polygon(b, radius, radius)
+}
+
+fn oval_polygon(b: &BoxSpec, rx: f64, ry: f64) -> Poly {
     let local: Vec<Pt> = (0..ELLIPSE_SEGMENTS)
         .map(|i| {
             let a = (i as f64 / ELLIPSE_SEGMENTS as f64) * std::f64::consts::TAU;
-            pt(rx + rx * libm::cos(a), ry + ry * libm::sin(a))
+            pt(b.w / 2.0 + rx * libm::cos(a), b.h / 2.0 + ry * libm::sin(a))
         })
         .collect();
     place(&local, b)

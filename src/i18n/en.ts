@@ -126,6 +126,8 @@ export const en = {
 	'kind.shapeRect': 'Rectangle',
 	'kind.shapeDiamond': 'Diamond',
 	'kind.shapeTriangle': 'Triangle',
+	'kind.shapeStart': 'Start',
+	'kind.shapeSubprocess': 'Subprocess',
 	'kind.connector': 'Connector',
 	'kind.frame': 'Frame',
 	'frame.defaultName': 'Frame',

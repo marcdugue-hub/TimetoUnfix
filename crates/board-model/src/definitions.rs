@@ -201,6 +201,15 @@ pub enum Primitive {
     /// An isosceles triangle, its apex at the middle of the top side of its box and its base along
     /// the bottom side (shapes-core, D2).
     Triangle,
+    /// A circular outline and a concentric fillable disc, with a transparent gap.
+    RingWithDisc {
+        #[serde(rename = "innerRatio")]
+        inner_ratio: f64,
+    },
+    /// A rectangle with a line inset from each vertical edge, in document units.
+    InsetRect {
+        inset: f64,
+    },
     /// An open line through the points of a route (connectors-model, design D1).
     Connector,
 }
@@ -642,6 +651,11 @@ pub struct ShapeDef {
 
 // ---------------------------------------------------------------------- rows
 
+const AVATAR_NAME_PLACEMENT: TextPlacement = TextPlacement::Below {
+    gap: 4.0,
+    width: 96.0,
+};
+
 const BLACK: &str = "#000";
 const WHITE: &str = "#fff";
 /// Space between a pictogram and the edge of the shape, and between a pictogram and the label.
@@ -1060,10 +1074,7 @@ const fn avatar(
             color: BLACK,
             grow: false,
             opens_on_create: false,
-            placement: TextPlacement::Below {
-                gap: 4.0,
-                width: 96.0,
-            },
+            placement: AVATAR_NAME_PLACEMENT,
             plain: true,
             auto_font: None,
             vertical_align: None,
@@ -2070,6 +2081,50 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         Some(insets(0.5, 0.25, 0.0, 0.25)),
         "shape-triangle",
     ),
+    // The flowchart symbols reuse the free stack and its editing capabilities.
+    {
+        let mut start = free_shape(
+            "shapeStart",
+            "kind.shapeStart",
+            Primitive::RingWithDisc {
+                inner_ratio: 5.0 / 8.0,
+            },
+            Size { w: 64.0, h: 64.0 },
+            DrawSpec {
+                ratio: 1.0,
+                corner_radius: false,
+                radius: 0.0,
+            },
+            None,
+            "shape-start",
+        );
+        start.style.fill = Some("#000000");
+        if let Some(text) = &mut start.text {
+            text.placement = AVATAR_NAME_PLACEMENT;
+            // The one-line field below the circle is exactly one line of the largest size high: a
+            // padding would make the fit shrink an ordinary label to 9 instead of the size of the
+            // other free shapes.
+            text.padding = 0.0;
+            text.vertical_align = None;
+        }
+        if let Some(resize) = &mut start.resize {
+            resize.keep_ratio = Some(1.0);
+        }
+        start
+    },
+    free_shape(
+        "shapeSubprocess",
+        "kind.shapeSubprocess",
+        Primitive::InsetRect { inset: 5.0 },
+        Size { w: 160.0, h: 100.0 },
+        DrawSpec {
+            ratio: 1.0,
+            corner_radius: true,
+            radius: 4.0,
+        },
+        None,
+        "shape-subprocess",
+    ),
     // The connector (connectors-model, design D1): a line between two ends, each free or attached
     // at an anchor of a connectable shape. Not an unFIX symbol: the norm draws no arrows and no
     // connectors, relations being read from position and overlap (V9,
@@ -2171,7 +2226,7 @@ mod tests {
     }
 
     /// The palette groups of the page, in their order, as the kinds the tests name them by.
-    const KEYS: [&str; 51] = [
+    const KEYS: [&str; 53] = [
         "frame",
         "base",
         "baseStronglyAligned",
@@ -2222,11 +2277,20 @@ mod tests {
         "shapeRect",
         "shapeDiamond",
         "shapeTriangle",
+        "shapeStart",
+        "shapeSubprocess",
         "connector",
     ];
 
-    /// The four free shapes of the Shapes group, in the order of the palette (spec `shapes`).
-    const SHAPES: [&str; 4] = ["shapeOval", "shapeRect", "shapeDiamond", "shapeTriangle"];
+    /// The six free shapes of the Shapes group, in the order of the palette (spec `shapes`).
+    const SHAPES: [&str; 6] = [
+        "shapeOval",
+        "shapeRect",
+        "shapeDiamond",
+        "shapeTriangle",
+        "shapeStart",
+        "shapeSubprocess",
+    ];
 
     /// The four Turf types, in the order of the Turf toolbar (`unfix/05-base-turf-gouvernance.md`).
     const TURF_TYPES: [&str; 4] = [
@@ -2256,9 +2320,9 @@ mod tests {
     ];
 
     #[test]
-    fn the_table_holds_51_kinds_and_33_in_the_palette() {
-        // Spec `shape-definitions` changed by `frames`: 51 kinds, 33 shown, 18 hidden.
-        assert_eq!(DEFINITIONS.len(), 51);
+    fn the_table_holds_53_kinds_and_35_in_the_palette() {
+        // Spec `shape-definitions` changed by `flowchart-symbols`: 53 kinds, 35 shown, 18 hidden.
+        assert_eq!(DEFINITIONS.len(), 53);
         for (i, a) in DEFINITIONS.iter().enumerate() {
             for b in &DEFINITIONS[i + 1..] {
                 assert_ne!(a.key, b.key);
@@ -2270,13 +2334,15 @@ mod tests {
             .filter(|d| d.in_palette)
             .map(|d| d.key)
             .collect();
-        assert_eq!(visible.len(), 33);
+        assert_eq!(visible.len(), 35);
         for key in [
             "frame",
             "shapeOval",
             "shapeRect",
             "shapeDiamond",
             "shapeTriangle",
+            "shapeStart",
+            "shapeSubprocess",
             "baseStronglyAligned",
             "turfTeamOfTeams",
             "avatar",
@@ -2385,7 +2451,7 @@ mod tests {
     }
 
     #[test]
-    fn only_the_annotations_keep_a_ratio_and_leave_the_footprint() {
+    fn the_annotations_keep_a_ratio_and_leave_the_footprint() {
         // The four stars and the lifecycle badge keep a square box, the four teaming options a
         // two to one box (investment-stars, lifecycle-badges, teaming-options): no part in the
         // footprint of a Base for any of them.
@@ -2393,7 +2459,7 @@ mod tests {
             let annotation = matches!(d.family, Family::Annotation | Family::Teaming);
             let ratio = if d.family == Family::Teaming {
                 Some(2.0)
-            } else if annotation {
+            } else if annotation || d.key == "shapeStart" {
                 Some(1.0)
             } else {
                 None
@@ -2598,13 +2664,15 @@ mod tests {
                         | "shapeRect"
                         | "shapeDiamond"
                         | "shapeTriangle"
+                        | "shapeStart"
+                        | "shapeSubprocess"
                 ),
                 "{} rotates or not",
                 d.key
             );
         }
-        // Since `shapes-core` the four free shapes turn too: eight definitions rotate.
-        assert_eq!(DEFINITIONS.iter().filter(|d| d.rotatable).count(), 8);
+        // Since `shapes-core` free shapes turn too, including Start and Subprocess.
+        assert_eq!(DEFINITIONS.iter().filter(|d| d.rotatable).count(), 10);
         for key in ["postIt", "text", "image", "card"] {
             assert!(get(key).rotatable, "{key}");
         }
@@ -2730,7 +2798,7 @@ mod tests {
             [
                 10, 20, 20, 20, 20, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 40, 40, 40, 40, 40, 50,
                 60, 60, 70, 70, 70, 70, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80,
-                100, 100, 100, 100, 100, 100, 100, 100, 100, 100
+                100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100
             ]
         );
         assert!(layers.windows(2).all(|w| w[0] <= w[1]));
@@ -2773,6 +2841,8 @@ mod tests {
             ("shapeRect", 100),
             ("shapeDiamond", 100),
             ("shapeTriangle", 100),
+            ("shapeStart", 100),
+            ("shapeSubprocess", 100),
             // The connector is new: no document written before the free stack holds one.
             ("connector", 100),
         ];
@@ -2899,8 +2969,8 @@ mod tests {
             let expected = matches!(d.family, Family::Forum | Family::Crew);
             assert_eq!(d.role.peer, expected, "{}", d.key);
         }
-        // 34 since `frames` adds the frame, which is no peer.
-        assert_eq!(DEFINITIONS.iter().filter(|d| !d.role.peer).count(), 34);
+        // Start and Subprocess are also non-peers.
+        assert_eq!(DEFINITIONS.iter().filter(|d| !d.role.peer).count(), 36);
     }
 
     #[test]
@@ -3470,13 +3540,13 @@ mod tests {
                     d.key
                 ),
                 Family::Note => {}
-                // A free shape stops at 20 by 20 and keeps no ratio (shapes-core, design D1).
+                // The free shapes stop at 20 by 20. Start always keeps a square box.
                 Family::Shape => assert_eq!(
                     d.resize,
                     Some(ResizeSpec {
                         min_w: 20.0,
                         min_h: 20.0,
-                        keep_ratio: None,
+                        keep_ratio: (d.key == "shapeStart").then_some(1.0),
                         keep_own_ratio: false,
                         corners_only: false
                     }),
@@ -3631,7 +3701,7 @@ mod tests {
     }
 
     #[test]
-    fn every_other_kind_keeps_its_text_inside_and_rich() {
+    fn only_start_among_the_rich_labels_sits_below_its_figure() {
         for d in DEFINITIONS.iter().filter(|d| {
             d.layout.is_none()
                 && d.image.is_none()
@@ -3645,7 +3715,15 @@ mod tests {
                 )
         }) {
             let text = d.text.unwrap();
-            assert_eq!(text.placement, TextPlacement::Inside, "{}", d.key);
+            let placement = if d.key == "shapeStart" {
+                TextPlacement::Below {
+                    gap: 4.0,
+                    width: 96.0,
+                }
+            } else {
+                TextPlacement::Inside
+            };
+            assert_eq!(text.placement, placement, "{}", d.key);
             assert!(!text.plain, "{}", d.key);
         }
     }
@@ -3924,16 +4002,30 @@ mod tests {
         assert_eq!(get("shapeRect").primitive, Primitive::Rect);
         assert_eq!(get("shapeDiamond").primitive, Primitive::Diamond);
         assert_eq!(get("shapeTriangle").primitive, Primitive::Triangle);
-        // The four rows come last, after the free text, in the order of the Shapes group.
+        let start = get("shapeStart");
+        assert_eq!(
+            serde_json::to_value(start.primitive).unwrap(),
+            serde_json::json!({"type": "ringWithDisc", "innerRatio": 0.625})
+        );
+        assert_eq!(start.resize.unwrap().keep_ratio, Some(1.0));
+        assert_eq!(
+            serde_json::to_value(get("shapeSubprocess").primitive).unwrap(),
+            serde_json::json!({"type": "insetRect", "inset": 5.0})
+        );
+        // The free-shape rows follow the free text in palette order.
         let at = |key: &str| DEFINITIONS.iter().position(|d| d.key == key).unwrap();
         assert_eq!(at("shapeOval"), at("text") + 1);
         assert!(at("shapeOval") < at("shapeRect"));
         assert!(at("shapeRect") < at("shapeDiamond"));
         assert!(at("shapeDiamond") < at("shapeTriangle"));
+        assert!(at("shapeTriangle") < at("shapeStart"));
+        assert!(at("shapeStart") < at("shapeSubprocess"));
         assert_eq!(get("shapeOval").tile_icon, Some("shape-oval"));
         assert_eq!(get("shapeRect").tile_icon, Some("shape-rect"));
         assert_eq!(get("shapeDiamond").tile_icon, Some("shape-diamond"));
         assert_eq!(get("shapeTriangle").tile_icon, Some("shape-triangle"));
+        assert_eq!(get("shapeStart").tile_icon, Some("shape-start"));
+        assert_eq!(get("shapeSubprocess").tile_icon, Some("shape-subprocess"));
         for d in DEFINITIONS.iter().filter(|d| d.family != Family::Shape) {
             assert_eq!(d.tile_icon, None, "{}", d.key);
         }
@@ -3948,6 +4040,8 @@ mod tests {
         assert_eq!(size("shapeRect"), (160.0, 100.0));
         assert_eq!(size("shapeDiamond"), (140.0, 100.0));
         assert_eq!(size("shapeTriangle"), (120.0, 104.0));
+        assert_eq!(size("shapeStart"), (64.0, 64.0));
+        assert_eq!(size("shapeSubprocess"), (160.0, 100.0));
     }
 
     /// Spec `shape-definitions`, "Every kind has one definition in the table › The four free shapes
@@ -3960,8 +4054,15 @@ mod tests {
         assert_eq!(draw("shapeDiamond").ratio, 1.0);
         assert!((draw("shapeTriangle").ratio - 2.0 / 3f64.sqrt()).abs() < 1e-12);
         for key in SHAPES {
-            assert_eq!(draw(key).corner_radius, key == "shapeRect", "{key}");
-            assert!(get(key).text.expect(key).area_share.is_some() || key == "shapeRect");
+            assert_eq!(
+                draw(key).corner_radius,
+                matches!(key, "shapeRect" | "shapeSubprocess"),
+                "{key}"
+            );
+            assert!(
+                get(key).text.expect(key).area_share.is_some()
+                    || matches!(key, "shapeRect" | "shapeStart" | "shapeSubprocess")
+            );
         }
         for d in DEFINITIONS.iter().filter(|d| d.family != Family::Shape) {
             assert!(d.draw.is_none(), "{}", d.key);
@@ -3998,7 +4099,15 @@ mod tests {
         for key in SHAPES {
             let style = get(key).style;
             assert_eq!(style.stroke, "#000000", "{key}");
-            assert_eq!(style.fill, Some("#ffffff"), "{key}");
+            assert_eq!(
+                style.fill,
+                Some(if key == "shapeStart" {
+                    "#000000"
+                } else {
+                    "#ffffff"
+                }),
+                "{key}"
+            );
             assert_eq!(style.stroke_width, 3.0, "{key}");
             assert_eq!(style.dash, None, "{key}");
             assert_eq!(style.fill_source, FillSource::ShapeOrKind, "{key}");
@@ -4016,7 +4125,12 @@ mod tests {
             assert_eq!(text.align, TextAlign::Center, "{key}");
             assert_eq!(text.color, "#000000", "{key}");
             assert!(!text.grow && !text.opens_on_create && !text.plain, "{key}");
-            assert_eq!(text.placement, TextPlacement::Inside, "{key}");
+            let placement = if key == "shapeStart" {
+                get("avatar").text.unwrap().placement
+            } else {
+                TextPlacement::Inside
+            };
+            assert_eq!(text.placement, placement, "{key}");
         }
         let share = |key: &str| get(key).text.unwrap().area_share;
         assert_eq!(share("shapeRect"), None);
@@ -4094,10 +4208,16 @@ mod tests {
     /// are marked in the table".
     #[test]
     fn the_connectable_kinds_are_marked_in_the_table() {
-        for key in CONNECTABLE
-            .iter()
-            .chain(["shapeRect", "shapeDiamond", "shapeTriangle"].iter())
-        {
+        for key in CONNECTABLE.iter().chain(
+            [
+                "shapeRect",
+                "shapeDiamond",
+                "shapeTriangle",
+                "shapeStart",
+                "shapeSubprocess",
+            ]
+            .iter(),
+        ) {
             assert!(get(key).connectable, "{key} is connectable");
         }
         for key in AVATARS
@@ -4175,7 +4295,13 @@ mod tests {
             .map(|d| d.key)
             .collect();
         let mut expected: Vec<&str> = CONNECTABLE.to_vec();
-        expected.extend(["shapeRect", "shapeDiamond", "shapeTriangle"]);
+        expected.extend([
+            "shapeRect",
+            "shapeDiamond",
+            "shapeTriangle",
+            "shapeStart",
+            "shapeSubprocess",
+        ]);
         let mut sorted = connectable.clone();
         sorted.sort_unstable();
         expected.sort_unstable();
@@ -4196,12 +4322,12 @@ mod tests {
         assert!(definition(&KindId::new("nope")).is_none());
     }
 
-    // Spec `shape-definitions` changed by `frames`: "Every kind has one definition in the table".
+    // Spec `shape-definitions` changed by `flowchart-symbols`: "Every kind has one definition in the table".
 
     #[test]
-    fn the_table_holds_51_kinds_33_shown() {
-        assert_eq!(DEFINITIONS.len(), 51);
-        assert_eq!(DEFINITIONS.iter().filter(|d| d.in_palette).count(), 33);
+    fn the_table_holds_53_kinds_35_shown() {
+        assert_eq!(DEFINITIONS.len(), 53);
+        assert_eq!(DEFINITIONS.iter().filter(|d| d.in_palette).count(), 35);
         assert_eq!(DEFINITIONS.iter().filter(|d| !d.in_palette).count(), 18);
         assert!(get("frame").in_palette);
     }
@@ -4297,8 +4423,8 @@ mod tests {
                 assert_eq!(m.text_family, TextFamily::MarkerName, "{}", d.key);
             }
         }
-        assert_eq!(named, 40);
-        assert_eq!(DEFINITIONS.len(), 51);
+        assert_eq!(named, 42);
+        assert_eq!(DEFINITIONS.len(), 53);
     }
 
     /// A definition names the text size family of its kind › The Capability Crew is a Crew title
