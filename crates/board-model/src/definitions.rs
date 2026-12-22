@@ -2101,6 +2101,10 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         start.style.fill = Some("#000000");
         if let Some(text) = &mut start.text {
             text.placement = AVATAR_NAME_PLACEMENT;
+            // The one-line field below the circle is exactly one line of the largest size high: a
+            // padding would make the fit shrink an ordinary label to 9 instead of the size of the
+            // other free shapes.
+            text.padding = 0.0;
             text.vertical_align = None;
         }
         if let Some(resize) = &mut start.resize {
