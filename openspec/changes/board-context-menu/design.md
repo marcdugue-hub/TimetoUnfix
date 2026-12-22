@@ -110,3 +110,11 @@ The change is touchy (SKILL.md of `opencode-batch`, "Desktop tests only when tou
 12. Cut via the menu deletes only after the write succeeded; a refused write (a case the shortcut cannot meet) deletes nothing and shows nothing (D6).
 13. Scenarios that located the lock item as "the fifth item" (`stacking-order` "The lock item reads Unlock on a locked selection", `i18n` "The lock is named in French") now name it the ninth item, after Send to back, and the desktop scenario "A right click opens the page's context menu in the desktop app" counts the ten items, so that each rewritten test fails before the change.
 14. The scenario name "Every item is disabled for a selection with no free element" is kept for test-name stability although Cut, Copy, Duplicate, Lock and Delete are now enabled there; its text says that only the four stacking items are disabled. A rename is left to the owner.
+
+## Choices made during the apply step
+
+15. `HostImage` has no media type, so the read of the clipboard carries its own `ClipboardPicture` (name, type, bytes); a picture read from a clipboard has an empty name, which the paste names `image`.
+16. Electron 45 exposes only the asynchronous `clipboard.read()` (W3C items) in its types: the read handler takes `text/plain`, `text/html` and the `image/*` blobs of the items, as the web host does.
+17. The separator is a `div` with an explicit `role="separator"` (Biome's semantic-element rule is silenced there), so that tests and assistive tools find it as they find the items.
+18. The online reader scenarios start with the owner deselecting its new Post-it: the owner's selection holds it (`presence`), and a held element is not selectable by the reader.
+19. Full Chromium suite: one known environment failure, `text-style.spec.ts` "A font that fails to load leaves the board usable", because Caveat is installed in the user fonts of this Mac (`document.fonts.check` answers true); unrelated to the change.
