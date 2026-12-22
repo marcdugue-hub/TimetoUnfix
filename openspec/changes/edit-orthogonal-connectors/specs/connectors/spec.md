@@ -90,11 +90,15 @@ The system SHALL let the user drag a point handle of a selected right-angle conn
 
 ### Requirement: An Alt click on a segment of a right-angle connector inserts a point
 
-The system SHALL insert a point when the user Alt-clicks (Option-clicks on macOS) the line of a right-angle connector that shows its path handles, at the point of the segment nearest the press, so that the drawn route does not change; the connector then holds a manual route. A press that moves 4 screen pixels or more, or that lands on an end handle, a point handle, a segment handle or the label, SHALL insert nothing.
+The system SHALL insert a point when the user Alt-clicks (Option-clicks on macOS) the line of a right-angle connector that shows its path handles, at the point of the segment nearest the press, so that the drawn route does not change; the connector then holds a manual route. An Alt click on a segment handle SHALL insert the point at the press as well. A press that moves 4 screen pixels or more, or that lands on an end handle, a point handle or the label, SHALL insert nothing.
 
 #### Scenario: An Alt click inserts a point without changing the route
 - **WHEN** rectangles A at (100, 100) and B at (400, 300), both 160 by 100, are joined by a right-angle connector from the right anchor of A to the left anchor of B, route (260, 150), (330, 150), (330, 350), (400, 350), the connector is selected, and the user holds Alt and clicks (332, 220)
 - **THEN** the route is (260, 150), (330, 150), (330, 220), (330, 350), (400, 350), a point handle is drawn at (330, 220), the line is drawn through the same corners as before, and the connector is still the only selected shape
+
+#### Scenario: An Alt click on a segment handle inserts a point
+- **WHEN** the same connector holds its automatic route and is selected, and the user holds Alt and clicks its segment handle at (330, 250)
+- **THEN** the route is (260, 150), (330, 150), (330, 250), (330, 350), (400, 350) and a point handle is drawn at (330, 250)
 
 #### Scenario: An Alt click on an unselected right-angle connector only selects it
 - **WHEN** the right-angle connector is not selected and the user Alt-clicks its line
@@ -150,11 +154,15 @@ The system SHALL draw a right-angle connector that holds a manual route through 
 
 ### Requirement: An edited right-angle route keeps its attachments as its shapes move
 
-The system SHALL keep each end of a right-angle connector that holds a manual route on its anchor when its shape moves, is resized or is turned, and when the end is moved to another anchor by its end handle: the point next to that end SHALL slide to stay in line with it, so that the first (or last) segment stays horizontal or vertical, and the other points SHALL stay. When the direction of the anchor no longer lies along that segment, the route SHALL leave the end over a stub of 20 document units along its direction and the next point SHALL move to the level of the stub. When the connector itself is moved, or both its ends move by the same offset in one move, every point SHALL move by that offset. A manual route that has no interior point left SHALL be dropped, and the connector takes its automatic route again.
+The system SHALL keep each end of a right-angle connector that holds a manual route on its anchor when its shape moves, is resized or is turned, and when the end is moved to another anchor by its end handle: the point next to that end SHALL slide to stay in line with it, so that the first (or last) segment stays horizontal or vertical, together with the points that lay on one straight line with it along the slide (a point the user inserted on the first or last segment and the elbow after it), so that every segment stays horizontal or vertical, and the other points SHALL stay. When the direction of the anchor no longer lies along that segment, the route SHALL leave the end over a stub of 20 document units along its direction and the next point SHALL move to the level of the stub. When the connector itself is moved, or both its ends move by the same offset in one move, every point SHALL move by that offset. A manual route that has no interior point left SHALL be dropped, and the connector takes its automatic route again.
 
 #### Scenario: An attached shape carries its end and the point next to it
 - **WHEN** the right-angle connector from the right anchor of A at (100, 100) to the left anchor of B at (400, 300), both 160 by 100, holds the manual route (260, 150), (370, 150), (370, 350), (400, 350), the magnet is off, and the user drags B 100 pixels down at 100 % zoom and releases
 - **THEN** the route is (260, 150), (370, 150), (370, 450), (400, 450), during the drag as after the release, and the connector is still attached to B
+
+#### Scenario: A point inserted next to an attached end keeps the route at right angles when the shape moves
+- **WHEN** the same connector holds the manual route (260, 150), (300, 150), (330, 150), (330, 350), (400, 350), the point (300, 150) inserted on its first segment, the magnet is off, and the user drags A 30 pixels down at 100 % zoom and releases
+- **THEN** the route is (260, 180), (300, 180), (330, 180), (330, 350), (400, 350) and every segment is horizontal or vertical
 
 #### Scenario: An end moved to another anchor keeps leaving along its direction
 - **WHEN** the same connector holds the manual route (260, 150), (370, 150), (370, 350), (400, 350) and the user drags its end handle from the left anchor of B to the top anchor of B at (480, 300)

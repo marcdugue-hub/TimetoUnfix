@@ -83,6 +83,13 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 - [x] 9.2 Declare the screen `connector-orthogonal` (an edited right-angle connector selected, its point handles, segment handles and `path-hint`) in `e2e/screens/screens.ts` with a test in `e2e/screens/connector-orthogonal.screen.ts`, run `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294 npm run screenshots -- connector-orthogonal`, and verify the picture exists in `screenshots/edit-orthogonal-connectors/` for the pull request.
 - [x] 9.3 The change touches a gesture shared by every connector and the file format: run `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294 npm run build` then `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294 npm run test:desktop`; all pass.
 
+## 10. Review fixes
+
+- [ ] 10.1 Red (`crates/board-core/tests/connector_orthogonal.rs`): `An edited right-angle route keeps its attachments as its shapes move › A point inserted next to an attached end keeps the route at right angles when the shape moves`. Run `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294 bash scripts/cargo.sh test -p board-core --test connector_orthogonal a_point_inserted_next_to_an_attached_end`, expected failure: the route after the drag is (260, 180), (300, 180), (330, 150), …, its second segment diagonal.
+- [ ] 10.2 Green: the follow rule slides with the point next to an end the points that lay on one straight line with it along the slide. Run the command of 10.1, `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294 bash scripts/cargo.sh test -p board-core` and the connector e2e specs.
+- [ ] 10.3 Guard (`crates/board-core/tests/connector_orthogonal.rs`): `An Alt click on a segment of a right-angle connector inserts a point › An Alt click on a segment handle inserts a point` (behaviour already implemented in Part A, design note 14).
+- [ ] 10.4 Rerun `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294 bash scripts/cargo.sh test -p board-core`, `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294 npm run test:unit`, `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294 npm run lint`, `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294 npm run lint:rust`, `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294 npm run typecheck`, the connector e2e specs and `e2e/replay-fixtures.spec.ts` (fixtures not re-recorded); all pass.
+
 ## Workflow follow-up
 
 - Archive the change after the pull request is merged and verify the archived specs.
