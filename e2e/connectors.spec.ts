@@ -2095,6 +2095,27 @@ test.describe('Dragging a knot or a control handle reshapes the curve', () => {
 		await release(opened)
 	})
 
+	test('An end handle wins over a control handle on it', async ({ page }) => {
+		const opened = await openCurveAB(page, { start: [3, 0], end: [-50, 0], knots: [] })
+		// The point of the parameter one half of its one segment.
+		await click(opened, { x: 302.38, y: 230 })
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await drawFrom(opened, { x: 260, y: 150 }, { x: 600, y: 500 })
+		expect(await attachmentOf(opened, 'k', 'from')).toBe('free')
+		const route = await readRoute(opened, 'k')
+		expect(route[0]).toEqual({ x: 600, y: 500 })
+		expect(route[1]).toEqual({ x: 603, y: 500 })
+	})
+
+	test('A press on a knot without moving changes nothing', async ({ page }) => {
+		const opened = await selectedEdited(page)
+		const before = await readHistory(opened)
+		await click(opened, { x: 320, y: 230 })
+		await expectRoute(opened, 'k', SPEC)
+		expect(await selectedIds(opened)).toEqual(['k'])
+		expect(await readHistory(opened)).toEqual(before)
+	})
+
 	test('Escape gives the curve back during a knot drag', async ({ page }) => {
 		const opened = await selectedEdited(page)
 		const before = await readHistory(opened)
