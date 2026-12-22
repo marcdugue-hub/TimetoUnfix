@@ -80,4 +80,10 @@ export const SCREENS: readonly Screen[] = [
 		title: 'The screen of context-menu-board in French',
 	},
 	{ name: 'flowchart-symbols', online: false, title: 'The Start and Subprocess tools and shapes' },
+	{
+		name: 'connector-path',
+		online: false,
+		title:
+			'An edited curve selected: its knot, its control handles, the Reset path button and the reminder of the path shortcuts',
+	},
 ]
