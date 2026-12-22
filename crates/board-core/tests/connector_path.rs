@@ -730,4 +730,64 @@ mod an_edited_curve_keeps_its_attachments_as_its_shapes_move {
         let c = connector_of(&e, "c");
         assert_eq!(c.to.shape.as_ref().map(|s| s.0.as_str()), Some("B"));
     }
+
+    /// An edited curve keeps its attachments as its shapes move › A moved edited curve carries its
+    /// knots.
+    #[test]
+    fn a_moved_edited_curve_carries_its_knots() {
+        let mut e = opened(vec![free_edited(json!({}))]);
+        free_moves(&mut e);
+        click(&mut e, 359.38, 250.0);
+        assert_eq!(sel(&e), ["c"]);
+        key(&mut e, "ArrowRight", shift());
+        assert_near(&route_of(&e, "c"), &shifted(&FREE_ROUTE, 10.0, 0.0));
+        undo(&mut e);
+        assert_near(&route_of(&e, "c"), &FREE_ROUTE);
+    }
+
+    /// An edited curve keeps its attachments as its shapes move › The knots of a curve between
+    /// members follow their Base.
+    #[test]
+    fn the_knots_of_a_curve_between_members_follow_their_base() {
+        let mut e = opened(vec![
+            json!({"id": "B", "kind": "base", "x": 100.0, "y": 100.0, "w": 600.0, "h": 400.0}),
+            json!({"id": "C1", "kind": "crewBar", "parent": "B",
+                   "x": 200.0, "y": 250.0, "w": 100.0, "h": 44.0}),
+            json!({"id": "C2", "kind": "crewBar", "parent": "B",
+                   "x": 450.0, "y": 250.0, "w": 100.0, "h": 44.0}),
+            json!({"id": "c", "kind": "connector", "x": 0.0, "y": 0.0, "w": 0.0, "h": 0.0,
+                   "connector": {
+                       "from": {"x": 300.0, "y": 272.0, "shape": "C1", "anchor": "right"},
+                       "to": {"x": 450.0, "y": 272.0, "shape": "C2", "anchor": "left"},
+                       "route": "curve",
+                       "points": [],
+                       "path": {
+                           "start": [50.0, 0.0],
+                           "end": [-50.0, 0.0],
+                           "knots": [{"x": 375.0, "y": 200.0, "in": [-25.0, 0.0],
+                                      "out": [25.0, 0.0]}]
+                       }
+                   }}),
+        ]);
+        free_moves(&mut e);
+        let before = route_of(&e, "c");
+        assert_eq!(
+            before,
+            [
+                (300.0, 272.0),
+                (350.0, 272.0),
+                (350.0, 200.0),
+                (375.0, 200.0),
+                (400.0, 200.0),
+                (400.0, 272.0),
+                (450.0, 272.0)
+            ]
+        );
+        drag(&mut e, (400.0, 450.0), (500.0, 450.0));
+        assert_eq!(pos(&e, "B"), (200.0, 100.0));
+        assert_near(&route_of(&e, "c"), &shifted(&before, 100.0, 0.0));
+        undo(&mut e);
+        assert_eq!(pos(&e, "B"), (100.0, 100.0));
+        assert_near(&route_of(&e, "c"), &before);
+    }
 }
