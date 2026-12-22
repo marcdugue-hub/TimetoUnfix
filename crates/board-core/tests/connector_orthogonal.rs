@@ -102,3 +102,67 @@ mod path_editing_keeps_the_automatic_curve_and_the_other_routes {
         assert_eq!(e.undo_count(), 0);
     }
 }
+
+/// The right-angle connector `c` with free ends at (300, 300) and (500, 300) holding the manual
+/// route (300, 300), (300, 200), (500, 200), (500, 300), with the label "Yes".
+fn free_u() -> Value {
+    json!({"id": "c", "kind": "connector", "x": 300.0, "y": 300.0, "w": 200.0, "h": 0.0,
+           "text": "::center:: Yes",
+           "connector": {
+               "from": {"x": 300.0, "y": 300.0},
+               "to": {"x": 500.0, "y": 300.0},
+               "route": "elbow",
+               "points": [],
+               "waypoints": [[300.0, 200.0], [500.0, 200.0]]
+           }})
+}
+
+/// The route of `free_u`.
+const FREE_U: [(f64, f64); 4] = [(300.0, 300.0), (300.0, 200.0), (500.0, 200.0), (500.0, 300.0)];
+
+mod an_edited_right_angle_route_is_the_line_of_the_connector_everywhere {
+    use super::*;
+
+    /// An edited right-angle route is the line of the connector everywhere › The box of an edited
+    /// right-angle route holds the route.
+    #[test]
+    fn the_box_of_an_edited_right_angle_route_holds_the_route() {
+        let e = opened(vec![free_u()]);
+        assert_eq!(route_of(&e, "c"), FREE_U);
+        let s = get(&e, "c");
+        let b = (s.x, s.y, s.x + s.w, s.y + s.h);
+        for (got, want) in [b.0, b.1, b.2, b.3]
+            .into_iter()
+            .zip([300.0, 200.0, 500.0, 300.0])
+        {
+            assert!((got - want).abs() < 1e-6, "box {b:?}");
+        }
+    }
+
+    /// An edited right-angle route is the line of the connector everywhere › The label sits at its
+    /// fraction of the edited right-angle route.
+    #[test]
+    fn the_label_sits_at_its_fraction_of_the_edited_right_angle_route() {
+        let e = opened(vec![free_u()]);
+        assert_eq!(route_of(&e, "c"), FREE_U);
+        let c = connector_of(&e, "c");
+        let centre = board_core::connectors::point_at(c.route, &c.points, c.label_at());
+        assert!(
+            (centre.x - 400.0).abs() <= 0.5 && (centre.y - 200.0).abs() <= 0.5,
+            "{centre:?}"
+        );
+    }
+
+    /// An edited right-angle route is the line of the connector everywhere › An edited right-angle
+    /// route is hit along its length and not along its chord.
+    #[test]
+    fn an_edited_right_angle_route_is_hit_along_its_length_and_not_along_its_chord() {
+        let mut e = opened(vec![free_u()]);
+        click(&mut e, 400.0, 201.0);
+        assert_eq!(sel(&e), ["c"], "the click on the route");
+        click(&mut e, 900.0, 900.0);
+        assert!(sel(&e).is_empty());
+        click(&mut e, 400.0, 299.0);
+        assert!(sel(&e).is_empty(), "the click on the chord");
+    }
+}
