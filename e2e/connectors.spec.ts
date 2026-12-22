@@ -2968,3 +2968,94 @@ test.describe('An Alt Shift click on a point of a right-angle connector removes 
 		expect(await readHistory(opened)).toEqual(before)
 	})
 })
+
+/** The manual route of the scenarios of the attachments, between A and B. */
+const EDITED_AB: P[] = [
+	[260, 150],
+	[370, 150],
+	[370, 350],
+	[400, 350],
+]
+
+test.describe('An edited right-angle route keeps its attachments as its shapes move', () => {
+	test('An attached shape carries its end and the point next to it', async ({ page }) => {
+		const opened = await openShapes(
+			page,
+			[
+				...rectsAB2(),
+				elbowAB('k', [
+					[370, 150],
+					[370, 350],
+				]),
+			],
+			{ snap: false },
+		)
+		await expectRoute(opened, 'k', EDITED_AB)
+		const want: P[] = [
+			[260, 150],
+			[370, 150],
+			[370, 450],
+			[400, 450],
+		]
+		await drawFrom(opened, { x: 500, y: 380 }, { x: 500, y: 480 }, { release: false })
+		await expectRoute(opened, 'k', want)
+		await release(opened)
+		const b = await readShape(opened, 'B')
+		expect([b.x, b.y]).toEqual([400, 400])
+		await expectRoute(opened, 'k', want)
+		expect(await attachmentOf(opened, 'k', 'to')).toBe('B:left')
+	})
+
+	test('An end moved to another anchor keeps leaving along its direction', async ({ page }) => {
+		const opened = await selectedElbowAB(
+			page,
+			[
+				[370, 150],
+				[370, 350],
+			],
+			{ x: 300, y: 150 },
+		)
+		await drawFrom(opened, { x: 400, y: 350 }, { x: 480, y: 300 })
+		await expectRoute(opened, 'k', [
+			[260, 150],
+			[370, 150],
+			[370, 280],
+			[480, 280],
+			[480, 300],
+		])
+		expect(await attachmentOf(opened, 'k', 'to')).toBe('B:top')
+	})
+
+	test('A moved edited right-angle route carries its points', async ({ page }) => {
+		const opened = await openShapes(page, [freeU()], { snap: false })
+		await click(opened, { x: 300, y: 270 })
+		expect(await selectedIds(opened)).toEqual(['c'])
+		await opened.keyboard.press('Shift+ArrowRight')
+		await expectRoute(opened, 'c', shiftedBy(FREE_U, 10, 0))
+	})
+
+	test('The points of a right-angle route between members follow their Base', async ({ page }) => {
+		const elbow = connector('k', { shape: 'C1', anchor: 'right' }, { shape: 'C2', anchor: 'left' })
+		elbow.connector.waypoints = [[375, 272]]
+		const opened = await openShapes(
+			page,
+			[
+				base('B', 100, 100, 600, 400),
+				bar('C1', 'B', 200, 250, 100, 44),
+				bar('C2', 'B', 450, 250, 100, 44),
+				elbow,
+			],
+			{ snap: false },
+		)
+		const before: P[] = [
+			[300, 272],
+			[375, 272],
+			[450, 272],
+		]
+		await expectRoute(opened, 'k', before)
+		await drawFrom(opened, { x: 400, y: 450 }, { x: 500, y: 450 })
+		const b = await readShape(opened, 'B')
+		expect([b.x, b.y]).toEqual([200, 100])
+		await expectRoute(opened, 'k', shiftedBy(before, 100, 0))
+	})
+})
