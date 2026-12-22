@@ -520,3 +520,101 @@ mod an_interior_knot_is_a_smooth_join {
         assert_eq!(route_of(&e, "c"), want);
     }
 }
+
+/// A click with Alt held, and Shift when `shift` is true.
+fn alt_click(e: &mut Editor, x: f64, y: f64, shift: bool) {
+    let m = board_core::Mods {
+        alt: true,
+        shift,
+        ..board_core::Mods::default()
+    };
+    e.handle(board_core::Input::PointerDown {
+        x,
+        y,
+        button: 0,
+        mods: m,
+        t: 0.0,
+    });
+    e.handle(board_core::Input::PointerUp {
+        x,
+        y,
+        button: 0,
+        mods: m,
+        t: 0.0,
+    });
+}
+
+/// The line the connector `id` draws, sampled at 64 points of each segment.
+fn drawn(e: &Editor, id: &str) -> Vec<(f64, f64)> {
+    let c = connector_of(e, id);
+    board_core::connectors::line_points(c.route, &c.points)
+        .into_iter()
+        .map(|p| (p[0], p[1]))
+        .collect()
+}
+
+/// Every point of `line` lies within a hundredth of a document unit of the line `former`.
+fn assert_on(line: &[(f64, f64)], former: &[(f64, f64)]) {
+    let former: Vec<[f64; 2]> = former.iter().map(|p| [p.0, p.1]).collect();
+    // The former line is a fine flattening: its points are within the tolerance of the curve,
+    // so a point of the new line is compared with the polyline of the former one.
+    for p in line {
+        let d = board_core::connectors::distance_to_polyline(
+            board_core::Pt { x: p.0, y: p.1 },
+            &former,
+        );
+        assert!(d <= 0.01, "{p:?} is {d} away from the former curve");
+    }
+}
+
+mod an_alt_click_on_the_line_of_the_curve_inserts_a_knot {
+    use super::*;
+
+    /// An Alt click on the line of the curve inserts a knot › An Alt click inserts a knot without
+    /// changing the curve.
+    #[test]
+    fn an_alt_click_inserts_a_knot_without_changing_the_curve() {
+        let mut e = automatic_ab();
+        click(&mut e, MIDDLE.0, MIDDLE.1);
+        let former = drawn(&e, "c");
+        alt_click(&mut e, 320.0, 230.0, false);
+        assert_near(&route_of(&e, "c"), &SPEC_ROUTE);
+        assert_eq!(points_of(&path_handles(&mut e), "knots"), [(320.0, 230.0)]);
+        assert_on(&drawn(&e, "c"), &former);
+        assert_eq!(sel(&e), ["c"]);
+    }
+
+    /// An Alt click on the line of the curve inserts a knot › A knot is inserted on the segment
+    /// that was clicked.
+    #[test]
+    fn a_knot_is_inserted_on_the_segment_that_was_clicked() {
+        let mut e = selected_edited();
+        let former = drawn(&e, "c");
+        alt_click(&mut e, 333.13, 285.0, false);
+        let knots = points_of(&path_handles(&mut e), "knots");
+        assert_near(&knots, &[(320.0, 230.0), (333.13, 285.0)]);
+        assert_on(&drawn(&e, "c"), &former);
+    }
+}
+
+mod an_alt_shift_click_on_an_interior_knot_removes_it {
+    use super::*;
+
+    /// An Alt Shift click on an interior knot removes it › An Alt Shift click removes a knot.
+    #[test]
+    fn an_alt_shift_click_removes_a_knot() {
+        let mut e = selected_edited();
+        alt_click(&mut e, 320.0, 230.0, true);
+        assert_eq!(
+            route_of(&e, "c"),
+            [
+                (260.0, 150.0),
+                (310.0, 150.0),
+                (330.0, 310.0),
+                (380.0, 310.0)
+            ]
+        );
+        assert_eq!(points_of(&path_handles(&mut e), "knots"), []);
+        assert!(connector_of(&e, "c").path.is_some(), "still a manual path");
+    }
+}
