@@ -4682,6 +4682,35 @@ test.describe('The edited right-angle route of a connector travels in the file',
 	const openWith = (page: Page, k: Shape) =>
 		openFile(page, buildTtufx({ document: { shapes: [...twoRects(), k] } as unknown as Document }))
 
+	test('An edited right-angle route is written with its waypoints', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [...twoRects(), elbowAB('k')],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 330, y: 200 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await page.keyboard.down('Alt')
+		await click(page, { x: 330, y: 250 })
+		await page.keyboard.up('Alt')
+		const saved = savedConnector((await saveFile(page)).bytes, 'k') as
+			| { route: string; waypoints?: [number, number][]; points?: [number, number][] }
+			| undefined
+		expect(saved?.route).toBe('elbow')
+		expect(saved?.waypoints).toEqual([
+			[330, 150],
+			[330, 250],
+			[330, 350],
+		])
+		expect(saved?.points).toEqual([
+			[260, 150],
+			[330, 150],
+			[330, 250],
+			[330, 350],
+			[400, 350],
+		])
+	})
+
 	test('An edited right-angle route survives a save and an open', async ({ page }) => {
 		await fresh(page)
 		const first = await openWith(
