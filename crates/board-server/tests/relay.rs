@@ -1001,6 +1001,19 @@ async fn waypoints_dropped(waypoints: Value) {
 mod an_edited_right_angle_route_travels_with_its_connector {
     use super::*;
 
+    /// An edited right-angle route travels with its connector › The server keeps the waypoints
+    /// for a later participant
+    #[tokio::test]
+    async fn the_server_keeps_the_waypoints_for_a_later_participant() {
+        let addr = start(config()).await;
+        let mut first = joined(addr, "a").await;
+        let waypoints = json!([[370.0, 150.0], [370.0, 350.0]]);
+        send(&mut first, elbow_patch_with_waypoints(waypoints.clone())).await;
+        recv_patch(&mut first).await;
+        let connector = late_connector(addr, "a").await;
+        assert_eq!(connector["waypoints"], waypoints, "{connector}");
+    }
+
     /// An edited right-angle route travels with its connector › The server drops waypoints that
     /// cannot be read
     #[tokio::test]
