@@ -1,6 +1,6 @@
 import { resolve } from 'node:path'
 import { type Browser, expect, type Page, test } from '@playwright/test'
-import { make, pressEscape } from '../helpers'
+import { make, pressEscape, toScreen } from '../helpers'
 import {
 	boardPage,
 	type Fake,
@@ -269,6 +269,42 @@ for (const look of ['default', 'themed'] as const) {
 		await capture(page, 'zoom-menu-fit-fr', look)
 		await page.context().close()
 	})
+
+	for (const [name, language] of [
+		['context-menu-selection', 'en'],
+		['context-menu-selection-fr', 'fr'],
+	] as const) {
+		test(`${name} [${look}]`, async ({ browser }) => {
+			const { page } = await signedInOn(browser, serverOf(look), uniqueBoard(`screen ${name}`), ADA)
+			if (language === 'fr') await chooseLanguage(page, 'fr')
+			await shapesForZoomMenu(page)
+			await rightClickAt(page, { x: 300, y: 260 })
+			await expect(page.getByTestId('context-menu-delete')).toBeVisible()
+			await capture(page, name, look)
+			await page.context().close()
+		})
+	}
+
+	for (const [name, language] of [
+		['context-menu-board', 'en'],
+		['context-menu-board-fr', 'fr'],
+	] as const) {
+		test(`${name} [${look}]`, async ({ browser }) => {
+			const { page } = await signedInOn(browser, serverOf(look), uniqueBoard(`screen ${name}`), ADA)
+			if (language === 'fr') await chooseLanguage(page, 'fr')
+			await shapesForZoomMenu(page)
+			await rightClickAt(page, { x: 300, y: 560 })
+			await expect(page.getByTestId('context-menu-zoomReset')).toBeVisible()
+			await capture(page, name, look)
+			await page.context().close()
+		})
+	}
+}
+
+/** A right click at a document point. */
+async function rightClickAt(page: Page, at: { x: number; y: number }): Promise<void> {
+	const s = await toScreen(page, at)
+	await page.mouse.click(s.x, s.y, { button: 'right' })
 }
 
 /** A few shapes on the board, so that the menu is shown over a drawing. */

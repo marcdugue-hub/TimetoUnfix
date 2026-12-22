@@ -3,6 +3,7 @@ import {
 	type AgentLiveState,
 	type AgentPageReply,
 	type AgentPageRequest,
+	type ClipboardRead,
 	type ExportSetResult,
 	type HostAdapter,
 	type HostFile,
@@ -58,6 +59,9 @@ export interface TtufxApi {
 	disconnectAgents?(): Promise<unknown>
 	copyAgentText?(what: 'token' | 'config'): Promise<unknown>
 	onAgentLive?(listener: (state: unknown) => void): () => void
+	/** The clipboard of the system (change `board-context-menu`); the shell answers what it holds. */
+	readClipboard?(): Promise<unknown>
+	writeClipboardText?(text: string): Promise<unknown>
 	onAgentRequest?(handler: (request: AgentPageRequest) => Promise<AgentPageReply>): () => void
 }
 
@@ -171,9 +175,30 @@ export function electronHost(api: TtufxApi | undefined = window.ttufx): HostAdap
 						checkedInstall(await api.installSkill?.(destination)),
 				}
 			: {}),
+		// The shell reads and writes the clipboard of the system (change `board-context-menu`, design
+		// D5): the page has no clipboard permission, and the read asks the user nothing.
+		readClipboard: async () => checkedRead(await api.readClipboard?.()),
+		writeClipboardText: async (text) => (await api.writeClipboardText?.(text)) === true,
+		peeksClipboard: true,
 		renderJob: async () => (await api.renderJob?.()) ?? null,
 		finishRender: async (result) => {
 			await api.finishRender?.(result)
 		},
 	}
+}
+
+/** A read of the clipboard as the shell answers it, checked; a wrong shape reads as refused. */
+function checkedRead(answer: unknown): ClipboardRead | 'refused' {
+	if (typeof answer !== 'object' || answer === null) return 'refused'
+	const { text, html, pictures } = answer as Record<string, unknown>
+	if (typeof text !== 'string' || typeof html !== 'string' || !Array.isArray(pictures))
+		return 'refused'
+	const checked: ClipboardRead = { text, html, pictures: [] }
+	for (const picture of pictures) {
+		const { name, type, bytes } = (picture ?? {}) as Record<string, unknown>
+		if (typeof name !== 'string' || typeof type !== 'string' || !(bytes instanceof Uint8Array))
+			return 'refused'
+		checked.pictures.push({ name, type, bytes })
+	}
+	return checked
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type PasteData, planPaste } from './paste-plan'
+import { type PasteData, pasteDataOfRead, planPaste } from './paste-plan'
 
 /** A text is marked when it opens like a copy of the application: the stand-in for the core. */
 const marked = (text: string): boolean => text.startsWith('{"ttufx":"clipboard"')
@@ -98,5 +98,33 @@ describe('Pasting what this application did not copy', () => {
 		const png = file('a.png', 'image/png')
 		const plan = planPaste(data({ text: 'Plan', html: '<b>Plan</b>', files: [png] }), marked)
 		expect(plan).toEqual({ kind: 'pictures', files: [png] })
+	})
+})
+
+describe('The context menu runs the clipboard commands', () => {
+	it('turns a read of the clipboard into what a paste holds', async () => {
+		const bytes = new Uint8Array([137, 80, 78, 71])
+		const pasted = pasteDataOfRead({
+			text: 'Plan',
+			html: '<b>Plan</b>',
+			pictures: [{ name: 'capture.png', type: 'image/png', bytes }],
+		})
+		expect(pasted.text).toBe('Plan')
+		expect(pasted.html).toBe('<b>Plan</b>')
+		expect(pasted.files).toHaveLength(1)
+		const picture = pasted.files[0]
+		expect(picture).toBeInstanceOf(File)
+		expect(picture?.name).toBe('capture.png')
+		expect(picture?.type).toBe('image/png')
+		expect(picture?.size).toBe(4)
+		expect(
+			Array.from(new Uint8Array((await picture?.arrayBuffer()) ?? new ArrayBuffer(0))),
+		).toEqual(Array.from(bytes))
+		expect(planPaste(pasted, marked)).toEqual({ kind: 'pictures', files: [picture] })
+	})
+
+	it('a read holding only spaces pastes nothing', () => {
+		const pasted = pasteDataOfRead({ text: '   ', html: '', pictures: [] })
+		expect(planPaste(pasted, marked)).toEqual({ kind: 'none' })
 	})
 })

@@ -16,6 +16,7 @@ import {
 	type WebContents,
 } from 'electron'
 import type { AgentLive } from './agent-live'
+import { readClipboardItems } from './clipboard'
 import { externalAddress } from './external'
 import { EXTENSION, withExportExtension, withExtension, writeAtomic } from './files'
 import { IMAGE_EXTENSIONS, readImages } from './images'
@@ -28,6 +29,7 @@ import {
 	parseAgentCopy,
 	parseAgentLiveSwitch,
 	parseAgentReply,
+	parseClipboardText,
 	parseExport,
 	parseExports,
 	parseFile,
@@ -565,6 +567,19 @@ export function registerIpc(shellState: Shell): void {
 		const text = agentOf().text(what)
 		if (text === null) refuse()
 		clipboard.writeText(text)
+	})
+
+	// The clipboard of the system for the menus of the board (change `board-context-menu`, design
+	// D5): read without asking the user, its text, its HTML and its picture; written as a text.
+	handle(CHANNELS.readClipboard, async (_event, ...args) => {
+		if (args.length !== 0) refuse()
+		return readClipboardItems(await clipboard.read())
+	})
+	handle(CHANNELS.writeClipboardText, async (_event, ...args) => {
+		const text = parseClipboardText(args)
+		if (text === null) refuse()
+		await clipboard.writeText(text)
+		return true
 	})
 
 	// The answer of a page to a request of an agent (design D4): the relay keeps it only when it

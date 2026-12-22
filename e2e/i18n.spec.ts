@@ -90,6 +90,7 @@ import {
 	setProperties,
 	slideButton,
 	thumb,
+	toScreen,
 	valignButton,
 	valignGroup,
 	withoutLanguage,
@@ -3231,5 +3232,76 @@ test.describe('The fit and the zoom shortcuts are named in both languages', () =
 		await level.click()
 		await expect(page.getByTestId('zoom-fit')).toHaveText(/^Fit to content\s*Shift\+1$/)
 		await expect(entry.last()).toHaveAccessibleName('Fit to content')
+	})
+})
+
+test.describe('The items of the context menus are named in both languages', () => {
+	/** The labels of the open context menu, in order. */
+	const labels = (page: Page) =>
+		page
+			.getByTestId('context-menu')
+			.locator('[role="menuitem"] [data-part="label"]')
+			.allTextContents()
+
+	/** A right click at a document point. */
+	async function rightClick(page: Page, at: { x: number; y: number }): Promise<void> {
+		const s = await toScreen(page, at)
+		await page.mouse.click(s.x, s.y, { button: 'right' })
+	}
+
+	test('The board menu is labelled in French', async ({ page }) => {
+		await openEditorInFrench(page)
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await rightClick(page, { x: 800, y: 450 })
+		await expect(page.getByTestId('context-menu')).toBeVisible()
+		expect(await labels(page)).toEqual([
+			'Coller',
+			'Tout sélectionner',
+			'Ajuster au contenu',
+			'Zoom à 100 %',
+		])
+	})
+
+	test('The board menu is labelled in English', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await rightClick(page, { x: 800, y: 450 })
+		await expect(page.getByTestId('context-menu')).toBeVisible()
+		expect(await labels(page)).toEqual(['Paste', 'Select all', 'Fit to content', 'Zoom to 100 %'])
+	})
+
+	test('The menu of the selection is labelled in French', async ({ page }) => {
+		await openEditorInFrench(page)
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await click(page, { x: 200, y: 200 })
+		await rightClick(page, { x: 200, y: 200 })
+		await expect(page.getByTestId('context-menu')).toBeVisible()
+		expect(await labels(page)).toEqual([
+			'Couper',
+			'Copier',
+			'Coller',
+			'Dupliquer',
+			'Mettre au premier plan',
+			'Avancer',
+			'Reculer',
+			"Mettre à l'arrière-plan",
+			'Verrouiller',
+			'Supprimer',
+		])
+	})
+})
+
+test.describe('The notice of a refused clipboard is translated', () => {
+	test('The notice of a refused clipboard is in French', async ({ page }) => {
+		// No grant of the clipboard: headless Chromium refuses the page the read.
+		await openEditorInFrench(page)
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		const s = await toScreen(page, { x: 800, y: 450 })
+		await page.mouse.click(s.x, s.y, { button: 'right' })
+		await page.getByTestId('context-menu-paste').click()
+		const keys = (await isMac(page)) ? 'Cmd+V' : 'Ctrl+V'
+		await expect(page.getByTestId('file-alert')).toHaveText(
+			`Le navigateur ne laisse pas la page lire le presse-papiers : collez avec ${keys}.`,
+		)
 	})
 })

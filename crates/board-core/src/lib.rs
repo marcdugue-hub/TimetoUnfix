@@ -41,7 +41,8 @@ pub use board_model::{
     ShapeId, TextBox, definition,
 };
 pub use delta::{
-    Brush, Camera, Composition, ConnectionHandle, Delta, GroupOutline, Outline, PageInfo, SlideInfo,
+    Brush, Camera, Composition, ConnectionHandle, Delta, GroupOutline, MenuTarget, Outline,
+    PageInfo, SlideInfo,
 };
 pub use editor::Editor;
 pub use editor::lock::LockState;

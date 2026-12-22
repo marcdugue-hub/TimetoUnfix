@@ -13,6 +13,7 @@ import type {
 	DocumentProperties,
 	FrameRatio,
 	LockState,
+	MenuTarget,
 	PageInfo,
 	ShapeDef,
 	SlideInfo,
@@ -55,7 +56,7 @@ import { type ImageRefusal, refusalKey, refusalLine } from './board/image'
 import { platformNow } from './board/key-bindings'
 import { modalDialogOpen } from './board/modal-dialog'
 import { type NavigationMode, readNavigation, writeNavigation } from './board/navigation'
-import { lockMenuItem, stackMenuItems } from './board/stack-menu'
+import { boardMenu, pasteKeys, STACK_ITEMS, selectionMenu } from './board/stack-menu'
 import { CompositionPalette } from './CompositionPalette'
 import { ConnectorStyleToolbar } from './ConnectorStyleToolbar'
 import { CardsDialog } from './cards/CardsDialog'
@@ -411,14 +412,34 @@ export function BoardPage({
 	const [contextMenu, setContextMenu] = useState<{
 		at: { x: number; y: number }
 		commands: StackCommands
+		/** The menu of the selection or the board menu (change `board-context-menu`, design D1). */
+		target: MenuTarget
+		/** The board is read-only: the menus show only what changes nothing (design D7). */
+		readOnly: boolean
+		/** The clipboard holds nothing the board can paste, as the desktop app knows (D5). */
+		pasteKnownEmpty: boolean
 	} | null>(null)
+	// The menus opened so far: a late answer of the clipboard updates only the menu that asked.
+	const menuCount = useRef(0)
 	const contextMenuOpen = useRef(false)
-	const openContextMenu = useCallback((at: { x: number; y: number }) => {
-		const commands = gateway.current?.stackCommands()
-		if (!commands || modalDialogOpen()) return
-		contextMenuOpen.current = true
-		setContextMenu({ at, commands })
-	}, [])
+	const openContextMenu = useCallback(
+		(at: { x: number; y: number }, target: MenuTarget) => {
+			const g = gateway.current
+			const commands = g?.stackCommands()
+			if (!g || !commands || modalDialogOpen()) return
+			contextMenuOpen.current = true
+			const opened = ++menuCount.current
+			setContextMenu({ at, commands, target, readOnly: g.readOnly(), pasteKnownEmpty: false })
+			// Where the clipboard is read without asking (the desktop app), Paste turns disabled once
+			// the shell answers that it holds nothing to paste; a browser would prompt, so it never asks.
+			if (host.peeksClipboard)
+				void host.readClipboard().then((read) => {
+					if (read === 'refused' || g.pastes(read) || menuCount.current !== opened) return
+					setContextMenu((menu) => menu && { ...menu, pasteKnownEmpty: true })
+				})
+		},
+		[host],
+	)
 	const closeContextMenu = useCallback(() => {
 		contextMenuOpen.current = false
 		setContextMenu(null)
@@ -426,11 +447,35 @@ export function BoardPage({
 	const chooseStackCommand = useCallback(
 		(command: string) => {
 			closeContextMenu()
-			// The fifth item is the lock command (change `shape-lock`, design D4).
-			if (command === 'lock') gateway.current?.setLocked()
-			else gateway.current?.arrange(command as StackCommand)
+			const g = gateway.current
+			if (!g) return
+			// The lock command (change `shape-lock`, design D4) and Delete (`board-context-menu`, D4).
+			if (command === 'lock') g.setLocked()
+			else if (command === 'delete') g.deleteSelection()
+			// The clipboard commands (change `board-context-menu`, design D4): what their shortcuts do,
+			// the clipboard written through the host. Cut deletes only once the write succeeded.
+			else if (command === 'copy') {
+				const text = g.copyText()
+				if (text !== undefined) void host.writeClipboardText(text)
+			} else if (command === 'cut') {
+				const text = g.copyText()
+				if (text !== undefined)
+					void host.writeClipboardText(text).then((written) => {
+						if (written) g.deleteSelection()
+					})
+			} else if (command === 'duplicate') g.duplicate()
+			// Paste reads the clipboard through the host and lands where the menu was opened (D5).
+			else if (command === 'paste') {
+				const at = g.menuPoint() ?? undefined
+				void host.readClipboard().then((read) => g.pasteFromHost(read, at))
+			}
+			// The view commands of the board menu, as their keys run them.
+			else if (command === 'selectAll') g.selectAll()
+			else if (command === 'fitContent') g.fitContent()
+			else if (command === 'zoomReset') g.zoomTo(1)
+			else if (STACK_ITEMS.some((item) => item.id === command)) g.arrange(command as StackCommand)
 		},
-		[closeContextMenu],
+		[closeContextMenu, host],
 	)
 
 	// The laser pointer is session state of the page too (`laser-pointer`, design D6): its state
@@ -1121,9 +1166,11 @@ export function BoardPage({
 							? imageRefusals.map((r) => refusalLine(r.name, t(refusalKey(r.reason)))).join('\n')
 							: alertCode === 'exportFailed' && alertName !== null
 								? refusalLine(alertName, t('error.exportFailed'))
-								: alertCode
-									? t(`error.${alertCode}`)
-									: null
+								: alertCode === 'clipboardRefused'
+									? t('error.clipboardRefused').replace('{keys}', pasteKeys(platformNow()))
+									: alertCode
+										? t(`error.${alertCode}`)
+										: null
 					}
 					alertLink={
 						alertCode === 'windowBlocked'
@@ -1567,10 +1614,21 @@ export function BoardPage({
 			)}
 			{contextMenu && (
 				<ContextMenu
-					items={[
-						...stackMenuItems(t, contextMenu.commands),
-						lockMenuItem(t, lockState, platformNow()),
-					]}
+					entries={
+						contextMenu.target === 'board'
+							? boardMenu(t, {
+									platform: platformNow(),
+									readOnly: contextMenu.readOnly,
+									pasteKnownEmpty: contextMenu.pasteKnownEmpty,
+								})
+							: selectionMenu(t, {
+									commands: contextMenu.commands,
+									lockState,
+									platform: platformNow(),
+									readOnly: contextMenu.readOnly,
+									pasteKnownEmpty: contextMenu.pasteKnownEmpty,
+								})
+					}
 					at={contextMenu.at}
 					onChoose={chooseStackCommand}
 					onClose={closeContextMenu}
