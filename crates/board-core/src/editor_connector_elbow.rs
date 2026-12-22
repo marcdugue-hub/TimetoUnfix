@@ -1,0 +1,168 @@
+//! Editing the route of a right-angle connector (spec `connectors`, change
+//! `edit-orthogonal-connectors`, design D3): pure functions on a route of points, start and end
+//! included, that keep every segment horizontal or vertical. The gestures of
+//! `editor_connector_path.rs` recompute from the route at the press at each move.
+
+use crate::connectors::{Dir, STUB};
+use crate::geometry::{Pt, pt};
+
+/// Below this, two coordinates are the same.
+const SAME: f64 = 1e-6;
+
+fn same(a: Pt, b: Pt) -> bool {
+    (a.x - b.x).abs() <= SAME && (a.y - b.y).abs() <= SAME
+}
+
+/// True when the segment from `a` to `b` is horizontal (a segment with no length is horizontal).
+pub(super) fn is_horizontal(a: Pt, b: Pt) -> bool {
+    (b.y - a.y).abs() <= (b.x - a.x).abs()
+}
+
+/// True when `b` lies on one horizontal or vertical line with `a` and `c`.
+fn collinear(a: Pt, b: Pt, c: Pt) -> bool {
+    ((a.x - b.x).abs() <= SAME && (b.x - c.x).abs() <= SAME)
+        || ((a.y - b.y).abs() <= SAME && (b.y - c.y).abs() <= SAME)
+}
+
+/// True when `b` lies in the middle of a straight run from `a` to `c`, in one direction.
+fn in_run(a: Pt, b: Pt, c: Pt) -> bool {
+    collinear(a, b, c)
+        && !same(a, b)
+        && !same(b, c)
+        && (b.x - a.x) * (c.x - b.x) >= 0.0
+        && (b.y - a.y) * (c.y - b.y) >= 0.0
+}
+
+fn along(p: Pt, d: Dir, length: f64) -> Pt {
+    let v = d.vector();
+    pt(p.x + length * v.x, p.y + length * v.y)
+}
+
+/// The route with the segment `i` (from point `i` to point `i + 1`) moved by `d` across its axis,
+/// and the number of points added before the moved segment. Each end of the segment that is an
+/// elbow slides with it; an attached end of the connector (`start` or `end`, the direction its
+/// anchor is left along) keeps a stub of `STUB` and gets a corner; a free end of the connector and
+/// a point inserted on a straight run get a corner where they are.
+pub(super) fn shift_segment(
+    route: &[Pt],
+    i: usize,
+    d: f64,
+    start: Option<Dir>,
+    end: Option<Dir>,
+) -> (Vec<Pt>, usize) {
+    let last = route.len() - 1;
+    let (a, b) = (route[i], route[i + 1]);
+    let horizontal = is_horizontal(a, b);
+    let moved = |p: Pt| {
+        if horizontal {
+            pt(p.x, p.y + d)
+        } else {
+            pt(p.x + d, p.y)
+        }
+    };
+    // An interior point slides when its other segment is perpendicular to the moved one.
+    let slides = |other: Pt, p: Pt| is_horizontal(other, p) != horizontal;
+    let mut out: Vec<Pt> = route[..i].to_vec();
+    let before = if i == 0 {
+        match start {
+            Some(dir) => {
+                let s = along(a, dir, STUB);
+                out.extend([a, s, moved(s)]);
+                2
+            }
+            None => {
+                out.extend([a, moved(a)]);
+                1
+            }
+        }
+    } else if slides(route[i - 1], a) {
+        out.push(moved(a));
+        0
+    } else {
+        out.extend([a, moved(a)]);
+        1
+    };
+    if i + 1 == last {
+        match end {
+            Some(dir) => {
+                let s = along(b, dir, STUB);
+                out.extend([moved(s), s, b]);
+            }
+            None => out.extend([moved(b), b]),
+        }
+    } else if slides(route[i + 2], b) {
+        out.push(moved(b));
+    } else {
+        out.extend([moved(b), b]);
+    }
+    out.extend_from_slice(&route[i + 2..]);
+    (out, before)
+}
+
+/// The route with the elbow `i` moved to `p`: its two segments, each moved across its axis.
+pub(super) fn move_elbow(
+    route: &[Pt],
+    i: usize,
+    p: Pt,
+    start: Option<Dir>,
+    end: Option<Dir>,
+) -> Vec<Pt> {
+    let across = |a: Pt, b: Pt, at: Pt| {
+        if is_horizontal(a, b) {
+            p.y - at.y
+        } else {
+            p.x - at.x
+        }
+    };
+    let d = across(route[i - 1], route[i], route[i]);
+    let (first, added) = shift_segment(route, i - 1, d, start, end);
+    let j = i + added;
+    let d = across(first[j], first[j + 1], first[j]);
+    shift_segment(&first, j, d, start, end).0
+}
+
+/// The route with the point `i`, inserted on a straight run from the point before it to the point
+/// after it, moved to `p` by an orthogonal detour: along the run up to the level of `p`, to `p`,
+/// parallel to the run up to the level of the next point, and back to it.
+pub(super) fn detour(route: &[Pt], i: usize, p: Pt) -> Vec<Pt> {
+    let (q, n) = (route[i - 1], route[i + 1]);
+    let (level, parallel) = if is_horizontal(q, route[i]) {
+        (pt(p.x, q.y), pt(n.x, p.y))
+    } else {
+        (pt(q.x, p.y), pt(p.x, n.y))
+    };
+    let mut out = route[..i].to_vec();
+    out.extend([level, p, parallel]);
+    out.extend_from_slice(&route[i + 1..]);
+    out
+}
+
+/// True when the interior point `i` lies in the middle of a straight run (a point the user
+/// inserted), false for an elbow.
+pub(super) fn is_inserted(route: &[Pt], i: usize) -> bool {
+    in_run(route[i - 1], route[i], route[i + 1])
+}
+
+/// The route `after` without the points left on their neighbour, in the middle of a straight run
+/// or where the route turns back on itself, except the two ends, `keep` (the dragged point) and
+/// the points that lay in the middle of a straight run in `before` (points the user inserted).
+pub(super) fn simplified(before: &[Pt], after: &[Pt], keep: Option<Pt>) -> Vec<Pt> {
+    let inserted: Vec<Pt> = (1..before.len().saturating_sub(1))
+        .filter(|&j| is_inserted(before, j))
+        .map(|j| before[j])
+        .collect();
+    let kept = |p: Pt| keep.is_some_and(|k| same(k, p)) || inserted.iter().any(|q| same(*q, p));
+    let mut out = after.to_vec();
+    loop {
+        let drop = (1..out.len().saturating_sub(1)).find(|&k| {
+            let (a, b, c) = (out[k - 1], out[k], out[k + 1]);
+            !kept(b) && (same(a, b) || same(b, c) || collinear(a, b, c))
+        });
+        match drop {
+            Some(k) => {
+                out.remove(k);
+            }
+            None => return out,
+        }
+    }
+}

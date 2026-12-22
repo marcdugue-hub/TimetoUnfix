@@ -29,7 +29,7 @@ fn connectable(s: &Shape) -> bool {
 
 /// The geometry of an end on the shapes of a page: on its anchor when it is attached to a shape
 /// of the page, at its point otherwise.
-fn end_geom(shapes: &[Shape], end: &End) -> EndGeom {
+pub(crate) fn end_geom(shapes: &[Shape], end: &End) -> EndGeom {
     let target = end
         .attachment()
         .and_then(|(id, anchor)| Some((shapes.iter().find(|s| &s.id == id)?, anchor)));
