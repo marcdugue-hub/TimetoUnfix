@@ -2656,3 +2656,23 @@ test.describe('A reminder of the path shortcuts is shown while a path is edited'
 		await expect(pathHint(opened)).toHaveCount(0)
 	})
 })
+
+/** The window of an opened file holding A and B joined by the elbow `k`, selected, magnet on. */
+async function selectedElbowAB(page: Page, waypoints?: P[], at = ON_MIDDLE): Promise<Page> {
+	const opened = await openShapes(page, [...rectsAB2(), elbowAB('k', waypoints)], { snap: true })
+	await click(opened, at)
+	expect(await selectedIds(opened)).toEqual(['k'])
+	await expect(opened.locator('[data-part="path-segment"]').first()).toBeVisible()
+	return opened
+}
+
+test.describe('Dragging a segment of a right-angle connector moves it perpendicular to itself', () => {
+	test('A press on a segment handle without moving changes nothing', async ({ page }) => {
+		const opened = await selectedElbowAB(page)
+		const before = await readHistory(opened)
+		await click(opened, { x: 330, y: 250 })
+		await expectRoute(opened, 'k', Z)
+		expect(await selectedIds(opened)).toEqual(['k'])
+		expect(await readHistory(opened)).toEqual(before)
+	})
+})
