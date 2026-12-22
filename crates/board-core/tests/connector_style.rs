@@ -366,6 +366,34 @@ mod choosing_a_path_drops_the_manual_path {
         assert_eq!(e.undo_count(), steps);
     }
 
+    /// Choosing a path drops the manual path › Choosing straight drops the manual right-angle
+    /// route.
+    #[test]
+    fn choosing_straight_drops_the_manual_right_angle_route() {
+        let mut e = edited_elbow();
+        assert_eq!(route_of(&e, "k"), EDITED_ELBOW);
+        style(&mut e, ConnectorStyleChange::Route(Route::Straight));
+        assert_eq!(route_of(&e, "k"), [(260.0, 150.0), (400.0, 350.0)]);
+        let written = serde_json::to_value(get(&e, "k")).expect("the shape writes");
+        assert_eq!(written["connector"]["route"], "straight");
+        assert!(
+            written["connector"].get("waypoints").is_none(),
+            "{}",
+            written["connector"]
+        );
+    }
+
+    /// Choosing a path drops the manual path › Back to right angle gives the automatic right-angle
+    /// route.
+    #[test]
+    fn back_to_right_angle_gives_the_automatic_right_angle_route() {
+        let mut e = edited_elbow();
+        style(&mut e, ConnectorStyleChange::Route(Route::Straight));
+        style(&mut e, ConnectorStyleChange::Route(Route::Elbow));
+        assert_eq!(route_of(&e, "k"), AUTOMATIC_ELBOW);
+        assert!(connector_of(&e, "k").waypoints.is_none());
+    }
+
     /// Choosing a path drops the manual path › Choosing right angle for an edited right-angle
     /// route changes nothing.
     #[test]
@@ -418,5 +446,13 @@ const EDITED_ELBOW: [(f64, f64); 4] = [
     (260.0, 150.0),
     (370.0, 150.0),
     (370.0, 350.0),
+    (400.0, 350.0),
+];
+
+/// The automatic right-angle route from the right anchor of A to the left anchor of B at (400, 300).
+const AUTOMATIC_ELBOW: [(f64, f64); 4] = [
+    (260.0, 150.0),
+    (330.0, 150.0),
+    (330.0, 350.0),
     (400.0, 350.0),
 ];
