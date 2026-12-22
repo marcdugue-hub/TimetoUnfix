@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import type { Document } from '../src/core-pkg/board'
 import {
+	AUTO_ROUTE,
 	applyProperties,
 	armTool,
 	avatar,
@@ -23,6 +24,7 @@ import {
 	createPage,
 	createShape,
 	currentPage,
+	curveAB,
 	drag,
 	drag as dragOf,
 	dragShapeBy,
@@ -4547,5 +4549,39 @@ test.describe('The text sizes of the document travel in the file', () => {
 		const second = await saveFile(page)
 		expect(readTtufx(second.bytes).document).toEqual(readTtufx(first.bytes).document)
 		expect(second.bytes).toEqual(first.bytes)
+	})
+})
+
+test.describe('The edited path of a connector travels in the file', () => {
+	type Saved = { id: string; connector?: { route: string; path?: unknown } }
+	const savedConnector = (bytes: Uint8Array, id: string) =>
+		(
+			(readTtufx(bytes).document as unknown as { pages: { shapes: Saved[] }[] }).pages[0]?.shapes ??
+			[]
+		).find((s) => s.id === id)?.connector
+	const twoRects = () => [box160('A', 100, 100), box160('B', 380, 260)]
+
+	test('A path that cannot be read opens as the automatic curve', async ({ page }) => {
+		await fresh(page)
+		const k = curveAB('k')
+		;(k.connector as unknown as { path: unknown }).path = { start: [50, 0], end: 'left', knots: 7 }
+		const opened = await openFile(
+			page,
+			buildTtufx({ document: { shapes: [...twoRects(), k] } as unknown as Document }),
+		)
+		expect(await routeOf(opened, 'k')).toEqual(AUTO_ROUTE)
+		expect(await readHistory(opened)).toMatchObject({ undo: 0, redo: 0 })
+		expect(await opened.title()).toBe('TimeToUnfix')
+	})
+
+	test('A curve with no path writes no path', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [...twoRects(), curveAB('k')] } as Document)
+		const first = await saveFile(page)
+		const second = await saveFile(page)
+		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
+		const saved = savedConnector(first.bytes, 'k')
+		expect(saved?.route).toBe('curve')
+		expect(saved).not.toHaveProperty('path')
 	})
 })
