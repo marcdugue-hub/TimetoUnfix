@@ -3006,6 +3006,34 @@ test.describe('An edited right-angle route keeps its attachments as its shapes m
 		expect(await attachmentOf(opened, 'k', 'to')).toBe('B:left')
 	})
 
+	test('A point inserted next to an attached end keeps the route at right angles when the shape moves', async ({
+		page,
+	}) => {
+		const opened = await openShapes(
+			page,
+			[
+				...rectsAB2(),
+				elbowAB('k', [
+					[300, 150],
+					[330, 150],
+					[330, 350],
+				]),
+			],
+			{ snap: false },
+		)
+		await drawFrom(opened, { x: 180, y: 130 }, { x: 180, y: 160 })
+		const a = await readShape(opened, 'A')
+		expect([a.x, a.y]).toEqual([100, 130])
+		await expectRoute(opened, 'k', [
+			[260, 180],
+			[300, 180],
+			[330, 180],
+			[330, 350],
+			[400, 350],
+		])
+		expect(await attachmentOf(opened, 'k', 'from')).toBe('A:right')
+	})
+
 	test('An end moved to another anchor keeps leaving along its direction', async ({ page }) => {
 		const opened = await selectedElbowAB(
 			page,

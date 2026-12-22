@@ -816,6 +816,38 @@ mod an_edited_right_angle_route_keeps_its_attachments_as_its_shapes_move {
         assert_eq!(attachments(&e).1, Some("B:Left".to_owned()));
     }
 
+    /// An edited right-angle route keeps its attachments as its shapes move › A point inserted
+    /// next to an attached end keeps the route at right angles when the shape moves.
+    #[test]
+    fn a_point_inserted_next_to_an_attached_end_keeps_the_route_at_right_angles_when_the_shape_moves()
+     {
+        let mut e = ab(
+            "elbow",
+            json!({"waypoints": [[300.0, 150.0], [330.0, 150.0], [330.0, 350.0]]}),
+        );
+        free_moves(&mut e);
+        drag(&mut e, (180.0, 130.0), (180.0, 160.0));
+        assert_eq!(pos(&e, "A"), (100.0, 130.0));
+        let route = route_of(&e, "c");
+        assert!(
+            route
+                .windows(2)
+                .all(|w| w[0].0 == w[1].0 || w[0].1 == w[1].1),
+            "every segment is horizontal or vertical: {route:?}"
+        );
+        assert_eq!(
+            route,
+            [
+                (260.0, 180.0),
+                (300.0, 180.0),
+                (330.0, 180.0),
+                (330.0, 350.0),
+                (400.0, 350.0)
+            ]
+        );
+        assert_eq!(attachments(&e).0, Some("A:Right".to_owned()));
+    }
+
     /// An edited right-angle route keeps its attachments as its shapes move › An end moved to
     /// another anchor keeps leaving along its direction.
     #[test]
