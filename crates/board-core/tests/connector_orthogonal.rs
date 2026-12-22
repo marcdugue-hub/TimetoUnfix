@@ -879,3 +879,181 @@ mod an_edited_right_angle_route_keeps_its_attachments_as_its_shapes_move {
         assert_eq!(route_of(&e, "c"), before);
     }
 }
+
+/// The ids the document holds now and not in `before`, in paint order.
+fn added(e: &Editor, before: &[String]) -> Vec<String> {
+    ids(e)
+        .into_iter()
+        .filter(|id| !before.contains(id))
+        .collect()
+}
+
+/// The connector among `ids`.
+fn connector_among(e: &Editor, ids: &[String]) -> String {
+    ids.iter()
+        .find(|id| get(e, id).connector.is_some())
+        .cloned()
+        .expect("a connector")
+}
+
+/// The shape an end of the connector `id` is attached to, for each end.
+fn targets(e: &Editor, id: &str) -> (Option<String>, Option<String>) {
+    let c = connector_of(e, id);
+    let t = |end: &board_core::End| end.shape.as_ref().map(|s| s.0.clone());
+    (t(&c.from), t(&c.to))
+}
+
+/// The route between A and B with the inserted point (330, 220).
+const INSERTED_AB: [(f64, f64); 5] = [
+    (260.0, 150.0),
+    (330.0, 150.0),
+    (330.0, 220.0),
+    (330.0, 350.0),
+    (400.0, 350.0),
+];
+
+/// A, B and the edited right-angle connector `c` holding the inserted point (330, 220).
+fn inserted_ab() -> Editor {
+    let e = ab(
+        "elbow",
+        json!({"waypoints": [[330.0, 150.0], [330.0, 220.0], [330.0, 350.0]]}),
+    );
+    assert_eq!(route_of(&e, "c"), INSERTED_AB);
+    e
+}
+
+/// `inserted_ab` with all three selected, the magnet and guides off.
+fn all_three_selected() -> Editor {
+    let mut e = inserted_ab();
+    free_moves(&mut e);
+    key(&mut e, "a", accel());
+    assert_eq!(sel(&e), ["A", "B", "c"]);
+    e
+}
+
+mod a_copied_connector_keeps_its_edited_right_angle_route {
+    use super::*;
+
+    /// A copied connector keeps its edited right-angle route › A duplicate keeps the edited
+    /// right-angle route.
+    #[test]
+    fn a_duplicate_keeps_the_edited_right_angle_route() {
+        let mut e = opened(vec![free_u()]);
+        click(&mut e, 300.0, 270.0);
+        assert_eq!(sel(&e), ["c"]);
+        let original = get(&e, "c").clone();
+        let before = ids(&e);
+        key(&mut e, "d", accel());
+        let new = added(&e, &before);
+        assert_eq!(new.len(), 1);
+        assert_eq!(route_of(&e, &new[0]), shifted(&FREE_U, 24.0, 24.0));
+        assert!(connector_of(&e, &new[0]).waypoints.is_some());
+        assert_eq!(get(&e, "c"), &original);
+    }
+
+    /// A copied connector keeps its edited right-angle route › Copy and paste keep the edited
+    /// right-angle route.
+    #[test]
+    fn copy_and_paste_keep_the_edited_right_angle_route() {
+        let mut e = all_three_selected();
+        let fragment = e.copy_fragment().expect("a copy");
+        let text = serde_json::to_string(&fragment).expect("the copy writes");
+        assert!(text.contains("\"waypoints\""), "{text}");
+        let before = ids(&e);
+        e.handle(board_core::Input::Paste {
+            fragment,
+            x: 1000.0,
+            y: 1000.0,
+            t: 0.0,
+        });
+        let new = added(&e, &before);
+        assert_eq!(new.len(), 3);
+        let k = connector_among(&e, &new);
+        let (from, to) = targets(&e, &k);
+        assert!(
+            from.as_ref().is_some_and(|f| new.contains(f))
+                && to.as_ref().is_some_and(|t| new.contains(t)),
+            "{from:?} {to:?}"
+        );
+        let a = get(&e, from.as_deref().unwrap_or_default());
+        let (dx, dy) = (a.x - 100.0, a.y - 100.0);
+        assert!(dx != 0.0 || dy != 0.0, "the paste moved the copies");
+        let w = connector_of(&e, &k).waypoints.expect("waypoints");
+        assert!(w.contains(&[330.0 + dx, 220.0 + dy]), "{w:?}");
+        assert_eq!(route_of(&e, &k), shifted(&INSERTED_AB, dx, dy));
+    }
+
+    /// A copied connector keeps its edited right-angle route › An Alt drag on another shape keeps
+    /// the edited right-angle route.
+    #[test]
+    fn an_alt_drag_on_another_shape_keeps_the_edited_right_angle_route() {
+        let mut e = all_three_selected();
+        let original = get(&e, "c").clone();
+        let before = ids(&e);
+        let alt = board_core::Mods {
+            alt: true,
+            ..board_core::Mods::default()
+        };
+        e.handle(board_core::Input::PointerDown {
+            x: 180.0,
+            y: 130.0,
+            button: 0,
+            mods: alt,
+            t: 0.0,
+        });
+        for i in 1..=20 {
+            e.handle(board_core::Input::PointerMove {
+                x: 180.0 + 10.0 * f64::from(i),
+                y: 130.0,
+                mods: alt,
+                t: 0.0,
+            });
+        }
+        e.handle(board_core::Input::PointerUp {
+            x: 380.0,
+            y: 130.0,
+            button: 0,
+            mods: alt,
+            t: 0.0,
+        });
+        let new = added(&e, &before);
+        assert_eq!(new.len(), 3);
+        let k = connector_among(&e, &new);
+        let (from, to) = targets(&e, &k);
+        assert!(
+            from.as_ref().is_some_and(|f| new.contains(f))
+                && to.as_ref().is_some_and(|t| new.contains(t)),
+            "{from:?} {to:?}"
+        );
+        assert_eq!(route_of(&e, &k), shifted(&INSERTED_AB, 200.0, 0.0));
+        assert_eq!(get(&e, "c"), &original);
+    }
+}
+
+mod an_edited_right_angle_route_travels_with_its_connector {
+    use super::*;
+
+    /// An edited right-angle route travels with its connector › A duplicated page keeps the edited
+    /// right-angle route.
+    #[test]
+    fn a_duplicated_page_keeps_the_edited_right_angle_route() {
+        let mut e = inserted_ab();
+        let first = current(&e);
+        duplicate_page(&mut e, &first, None);
+        assert_ne!(current(&e), first, "the copy is the current page");
+        let copy = ids(&e);
+        assert_eq!(copy.len(), 3);
+        assert!(
+            copy.iter()
+                .all(|id| !["A", "B", "c"].contains(&id.as_str()))
+        );
+        let k = connector_among(&e, &copy);
+        let (from, to) = targets(&e, &k);
+        assert_eq!(
+            (from.as_deref(), to.as_deref()),
+            (Some(copy[0].as_str()), Some(copy[1].as_str()))
+        );
+        assert_eq!(route_of(&e, &k), INSERTED_AB);
+        assert!(connector_of(&e, &k).waypoints.is_some());
+    }
+}
