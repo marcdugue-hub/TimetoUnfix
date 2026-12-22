@@ -2191,6 +2191,24 @@ test.describe('A selected right-angle connector shows its points and segment han
 })
 
 test.describe('Dragging an end of a selected connector detaches and attaches it', () => {
+	test('A press on an end handle over an element drags the end of a right-angle connector', async ({
+		page,
+	}) => {
+		const opened = await openElbowAB(page)
+		await click(opened, ON_MIDDLE)
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await expect(opened.locator('[data-part="path-segment"]')).toHaveCount(3)
+		await drawFrom(opened, { x: 400, y: 350 }, { x: 400, y: 450 }, { release: false })
+		const to = (await endsOf(opened, 'k')).to
+		expect(to.x).toBeCloseTo(400, 0)
+		expect(to.y).toBeCloseTo(450, 0)
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await release(opened)
+		expect(await selectedIds(opened)).toEqual(['k'])
+		const b = await readShape(opened, 'B')
+		expect([b.x, b.y]).toEqual([400, 300])
+	})
+
 	test('A press on an end handle over an element drags the end of a curve', async ({ page }) => {
 		const opened = await openCurveAB(page, SPEC_PATH)
 		await click(opened, { x: 289.77, y: 156.88 })
