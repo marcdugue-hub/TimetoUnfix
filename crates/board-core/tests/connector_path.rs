@@ -553,16 +553,30 @@ fn drawn(e: &Editor, id: &str) -> Vec<(f64, f64)> {
         .collect()
 }
 
-/// Every point of `line` lies within a hundredth of a document unit of the line `former`.
-fn assert_on(line: &[(f64, f64)], former: &[(f64, f64)]) {
-    let former: Vec<[f64; 2]> = former.iter().map(|p| [p.0, p.1]).collect();
-    // The former line is a fine flattening: its points are within the tolerance of the curve,
-    // so a point of the new line is compared with the polyline of the former one.
+/// The route of the connector `id`, its points as pairs.
+fn route_points(e: &Editor, id: &str) -> Vec<[f64; 2]> {
+    connector_of(e, id).points
+}
+
+/// Every point of `line` lies within a hundredth of a document unit of the curve of the route
+/// `former` (a chain of cubic segments), read through a flattening fine enough that its own error
+/// is far below the tolerance: 4096 steps per segment.
+fn assert_on(line: &[(f64, f64)], former: &[[f64; 2]]) {
+    let mut fine = vec![former[0]];
+    for s in former.windows(4).step_by(3) {
+        for k in 1..=4096 {
+            let t = f64::from(k) / 4096.0;
+            let u = 1.0 - t;
+            let (a, b, c, d) = (u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t);
+            fine.push([
+                a * s[0][0] + b * s[1][0] + c * s[2][0] + d * s[3][0],
+                a * s[0][1] + b * s[1][1] + c * s[2][1] + d * s[3][1],
+            ]);
+        }
+    }
     for p in line {
-        let d = board_core::connectors::distance_to_polyline(
-            board_core::Pt { x: p.0, y: p.1 },
-            &former,
-        );
+        let d =
+            board_core::connectors::distance_to_polyline(board_core::Pt { x: p.0, y: p.1 }, &fine);
         assert!(d <= 0.01, "{p:?} is {d} away from the former curve");
     }
 }
@@ -576,7 +590,7 @@ mod an_alt_click_on_the_line_of_the_curve_inserts_a_knot {
     fn an_alt_click_inserts_a_knot_without_changing_the_curve() {
         let mut e = automatic_ab();
         click(&mut e, MIDDLE.0, MIDDLE.1);
-        let former = drawn(&e, "c");
+        let former = route_points(&e, "c");
         alt_click(&mut e, 320.0, 230.0, false);
         assert_near(&route_of(&e, "c"), &SPEC_ROUTE);
         assert_eq!(points_of(&path_handles(&mut e), "knots"), [(320.0, 230.0)]);
@@ -589,7 +603,7 @@ mod an_alt_click_on_the_line_of_the_curve_inserts_a_knot {
     #[test]
     fn a_knot_is_inserted_on_the_segment_that_was_clicked() {
         let mut e = selected_edited();
-        let former = drawn(&e, "c");
+        let former = route_points(&e, "c");
         alt_click(&mut e, 333.13, 285.0, false);
         let knots = points_of(&path_handles(&mut e), "knots");
         assert_near(&knots, &[(320.0, 230.0), (333.13, 285.0)]);
