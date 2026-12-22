@@ -19,6 +19,7 @@ import {
 	exportAs,
 	freeText,
 	type HeadWord,
+	isMac,
 	openEditor,
 	openFile,
 	paged,
@@ -2341,5 +2342,66 @@ test.describe('An edited curve keeps its attachments as its shapes move', () => 
 		const b = await readShape(opened, 'B')
 		expect([b.x, b.y]).toEqual([200, 100])
 		await expectRouteNear(opened, 'k', shiftedBy(before, 100, 0))
+	})
+})
+
+const pathHint = (page: Page) => page.getByTestId('path-hint')
+
+/** The reminder is shown at the bottom of the board, centred, and takes no pointer events. */
+async function expectHintAtBottom(page: Page): Promise<void> {
+	await expect(pathHint(page)).toBeVisible()
+	const hint = await pathHint(page).boundingBox()
+	const board = await page.getByTestId('board').boundingBox()
+	if (!hint || !board) throw new Error('no reminder or no board')
+	expect(hint.y).toBeGreaterThan(board.y + board.height / 2)
+	expect(hint.y + hint.height).toBeLessThanOrEqual(board.y + board.height)
+	expect(Math.abs(hint.x + hint.width / 2 - (board.x + board.width / 2))).toBeLessThanOrEqual(1)
+	expect(await pathHint(page).evaluate((n) => getComputedStyle(n).pointerEvents)).toBe('none')
+}
+
+test.describe('A reminder of the path shortcuts is shown while a path is edited', () => {
+	test('The reminder appears with the path handles', async ({ page }) => {
+		const opened = await openCurveAB(page)
+		test.skip(await isMac(opened), 'macOS names Option: see "The reminder names Option on macOS"')
+		await expect(pathHint(opened)).toHaveCount(0)
+		await click(opened, { x: 320, y: 230 })
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await expectHintAtBottom(opened)
+		await expect(pathHint(opened)).toHaveText(
+			'Alt-click the line: add a point · Alt-Shift-click a point: remove it',
+		)
+	})
+
+	test('The reminder names Option on macOS', async ({ page }) => {
+		const opened = await openCurveAB(page)
+		test.skip(
+			!(await isMac(opened)),
+			'another system names Alt: see "The reminder appears with the path handles"',
+		)
+		await expect(pathHint(opened)).toHaveCount(0)
+		await click(opened, { x: 320, y: 230 })
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await expectHintAtBottom(opened)
+		await expect(pathHint(opened)).toHaveText(
+			'Option-click the line: add a point · Option-Shift-click a point: remove it',
+		)
+	})
+
+	test('The reminder goes with the path handles', async ({ page }) => {
+		const opened = await openShapes(page, [
+			...rectsAB(),
+			curveAB('k'),
+			connector('s', { x: 300, y: 700 }, { x: 500, y: 700 }, 'straight'),
+		])
+		await click(opened, { x: 320, y: 230 })
+		await expect(pathHint(opened)).toBeVisible()
+		await click(opened, { x: 900, y: 500 })
+		expect(await selectedIds(opened)).toEqual([])
+		await expect(pathHint(opened)).toHaveCount(0)
+		await click(opened, { x: 320, y: 230 })
+		await expect(pathHint(opened)).toBeVisible()
+		await click(opened, { x: 400, y: 700 })
+		expect(await selectedIds(opened)).toEqual(['s'])
+		await expect(pathHint(opened)).toHaveCount(0)
 	})
 })
