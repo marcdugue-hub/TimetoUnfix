@@ -260,3 +260,83 @@ fn nothing_happens_during_a_gesture() {
     assert_eq!(e.undo_count(), steps + 1, "the drag only");
     assert_eq!(get(&e, "a").stroke, None);
 }
+
+/// Rectangles A at (100, 100) and B at (380, 260) joined by the curve `k` from the right anchor of
+/// A to the left anchor of B holding the manual path of the specs (the knot (320, 230)), with the
+/// label "Yes" at `label_at` when given; opened as a file opens it, `k` selected.
+fn edited_curve(label_at: Option<f64>) -> Editor {
+    let mut connector = serde_json::json!({
+        "from": {"x": 260.0, "y": 150.0, "shape": "A", "anchor": "right"},
+        "to": {"x": 380.0, "y": 310.0, "shape": "B", "anchor": "left"},
+        "route": "curve",
+        "points": [],
+        "path": {
+            "start": [50.0, 0.0],
+            "end": [-50.0, 0.0],
+            "knots": [{"x": 320.0, "y": 230.0, "in": [-5.0, -40.0], "out": [5.0, 40.0]}]
+        }
+    });
+    let mut k = serde_json::json!({"id": "k", "kind": "connector", "x": 0.0, "y": 0.0,
+                                   "w": 0.0, "h": 0.0});
+    if let Some(at) = label_at {
+        connector["labelAt"] = serde_json::json!(at);
+        k["text"] = serde_json::json!("::center:: Yes");
+    }
+    k["connector"] = connector;
+    let doc: Document = serde_json::from_value(serde_json::json!({
+        "shapes": [
+            {"id": "A", "kind": "shapeRect", "x": 100.0, "y": 100.0, "w": 160.0, "h": 100.0},
+            {"id": "B", "kind": "shapeRect", "x": 380.0, "y": 260.0, "w": 160.0, "h": 100.0},
+            k
+        ],
+        "settings": {"nonOverlap": false}
+    }))
+    .expect("the document reads");
+    let mut e = Editor::new();
+    e.open(doc, std::collections::BTreeMap::new());
+    // A point of the first segment of the edited curve, away from its knot and its handles.
+    click(&mut e, 289.77, 156.88);
+    assert_eq!(sel(&e), ["k"]);
+    e
+}
+
+/// The automatic curve from the right anchor of A to the left anchor of B.
+const AUTOMATIC: [(f64, f64); 4] = [
+    (260.0, 150.0),
+    (360.0, 150.0),
+    (280.0, 310.0),
+    (380.0, 310.0),
+];
+
+mod choosing_a_path_drops_the_manual_path {
+    use super::*;
+
+    /// Choosing a path drops the manual path › The label keeps its fraction when the path is
+    /// dropped.
+    #[test]
+    fn the_label_keeps_its_fraction_when_the_path_is_dropped() {
+        let mut e = edited_curve(Some(0.25));
+        style(&mut e, ConnectorStyleChange::Route(Route::Straight));
+        let c = connector_of(&e, "k");
+        assert_eq!(c.label_at, Some(0.25));
+        let centre = board_core::connectors::point_at(c.route, &c.points, c.label_at());
+        assert!(
+            (centre.x - 290.0).abs() <= 0.5 && (centre.y - 190.0).abs() <= 0.5,
+            "{centre:?}"
+        );
+    }
+
+    /// Choosing a path drops the manual path › Choosing curve for an edited curve changes nothing.
+    #[test]
+    fn choosing_curve_for_an_edited_curve_changes_nothing() {
+        let mut e = edited_curve(None);
+        let route = route_of(&e, "k");
+        let path = connector_of(&e, "k").path;
+        assert!(path.is_some());
+        let steps = e.undo_count();
+        style(&mut e, ConnectorStyleChange::Route(Route::Curve));
+        assert_eq!(route_of(&e, "k"), route);
+        assert_eq!(connector_of(&e, "k").path, path);
+        assert_eq!(e.undo_count(), steps);
+    }
+}
