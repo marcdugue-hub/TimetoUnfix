@@ -331,3 +331,156 @@ mod a_selected_curve_connector_shows_its_knots_and_control_handles {
         assert!(path_handles(&mut e).is_null());
     }
 }
+
+/// The route of the spec path.
+const SPEC_ROUTE: [(f64, f64); 7] = [
+    (260.0, 150.0),
+    (310.0, 150.0),
+    (315.0, 190.0),
+    (320.0, 230.0),
+    (325.0, 270.0),
+    (330.0, 310.0),
+    (380.0, 310.0),
+];
+
+/// A point of the first segment of the edited curve, away from its knot and its handles.
+const ON_FIRST: (f64, f64) = (289.77, 156.88);
+
+/// The edited curve from A to B, selected, with the magnet on.
+fn selected_edited() -> Editor {
+    let mut e = edited_ab();
+    e.handle(board_core::Input::SetSnap {
+        enabled: true,
+        t: 0.0,
+    });
+    click(&mut e, ON_FIRST.0, ON_FIRST.1);
+    assert_eq!(sel(&e), ["c"]);
+    e
+}
+
+/// Press at `from`, move to `to` in 20 steps, no release.
+fn drag_without_release(e: &mut Editor, from: (f64, f64), to: (f64, f64)) {
+    down(e, from.0, from.1);
+    for i in 1..=20 {
+        let t = f64::from(i) / 20.0;
+        mv(
+            e,
+            from.0 + (to.0 - from.0) * t,
+            from.1 + (to.1 - from.1) * t,
+        );
+    }
+}
+
+/// Each point of `got` lies within a hundredth of the point of `want` at its place.
+fn assert_near(got: &[(f64, f64)], want: &[(f64, f64)]) {
+    assert_eq!(got.len(), want.len(), "{got:?}");
+    for (g, w) in got.iter().zip(want) {
+        assert!(
+            (g.0 - w.0).abs() <= 0.01 && (g.1 - w.1).abs() <= 0.01,
+            "{got:?} != {want:?}"
+        );
+    }
+}
+
+mod dragging_a_knot_or_a_control_handle_reshapes_the_curve {
+    use super::*;
+
+    /// Dragging a knot or a control handle reshapes the curve › Dragging a knot moves it with its
+    /// handles.
+    #[test]
+    fn dragging_a_knot_moves_it_with_its_handles() {
+        let mut e = selected_edited();
+        drag(&mut e, (320.0, 230.0), (420.0, 230.0));
+        assert_eq!(
+            route_of(&e, "c"),
+            [
+                (260.0, 150.0),
+                (310.0, 150.0),
+                (415.0, 190.0),
+                (420.0, 230.0),
+                (425.0, 270.0),
+                (330.0, 310.0),
+                (380.0, 310.0)
+            ]
+        );
+        let c = connector_of(&e, "c");
+        assert_eq!(c.from.shape.as_ref().map(|s| s.0.as_str()), Some("A"));
+        assert_eq!(c.to.shape.as_ref().map(|s| s.0.as_str()), Some("B"));
+    }
+
+    /// Dragging a knot or a control handle reshapes the curve › Dragging the control handle of an
+    /// automatic curve edits it.
+    #[test]
+    fn dragging_the_control_handle_of_an_automatic_curve_edits_it() {
+        let mut e = automatic_ab();
+        click(&mut e, MIDDLE.0, MIDDLE.1);
+        assert_eq!(sel(&e), ["c"]);
+        drag(&mut e, (360.0, 150.0), (360.0, 210.0));
+        assert_eq!(
+            route_of(&e, "c"),
+            [
+                (260.0, 150.0),
+                (360.0, 210.0),
+                (280.0, 310.0),
+                (380.0, 310.0)
+            ]
+        );
+        assert!(connector_of(&e, "c").path.is_some(), "a manual path");
+    }
+
+    /// Dragging a knot or a control handle reshapes the curve › The route follows a knot during
+    /// the drag.
+    #[test]
+    fn the_route_follows_a_knot_during_the_drag() {
+        let mut e = selected_edited();
+        drag_without_release(&mut e, (320.0, 230.0), (420.0, 230.0));
+        assert_eq!(route_of(&e, "c")[3], (420.0, 230.0));
+    }
+
+    /// Dragging a knot or a control handle reshapes the curve › Escape gives the curve back during
+    /// a knot drag (the knot first follows the pointer).
+    #[test]
+    fn escape_gives_the_curve_back_during_a_knot_drag() {
+        let mut e = selected_edited();
+        let steps = e.undo_count();
+        drag_without_release(&mut e, (320.0, 230.0), (420.0, 230.0));
+        assert_eq!(route_of(&e, "c")[3], (420.0, 230.0), "during the drag");
+        key(&mut e, "Escape", mods());
+        up(&mut e, 420.0, 230.0);
+        assert_eq!(route_of(&e, "c"), SPEC_ROUTE);
+        assert_eq!(e.undo_count(), steps);
+    }
+}
+
+mod an_interior_knot_is_a_smooth_join {
+    use super::*;
+
+    /// An interior knot is a smooth join › Dragging a handle turns the opposite handle.
+    #[test]
+    fn dragging_a_handle_turns_the_opposite_handle() {
+        let mut e = selected_edited();
+        drag(&mut e, (325.0, 270.0), (365.0, 230.0));
+        assert_near(
+            &route_of(&e, "c"),
+            &[
+                (260.0, 150.0),
+                (310.0, 150.0),
+                (279.69, 230.0),
+                (320.0, 230.0),
+                (365.0, 230.0),
+                (330.0, 310.0),
+                (380.0, 310.0),
+            ],
+        );
+    }
+
+    /// An interior knot is a smooth join › The end control handles turn nothing.
+    #[test]
+    fn the_end_control_handles_turn_nothing() {
+        let mut e = selected_edited();
+        drag(&mut e, (310.0, 150.0), (310.0, 100.0));
+        let mut want = SPEC_ROUTE;
+        want[1] = (310.0, 100.0);
+        assert_eq!(route_of(&e, "c"), want);
+    }
+}
