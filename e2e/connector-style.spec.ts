@@ -882,13 +882,21 @@ test.describe('The line color of a connector can be a document color', () => {
 const ON_FIRST = { x: 289.77, y: 156.88 }
 
 /** The window of an opened file holding A, B and the edited curve `k` of `SPEC_PATH`, selected. */
-async function selectedEditedCurve(page: Page, label?: { at: number }): Promise<Page> {
+async function selectedEditedCurve(
+	page: Page,
+	label?: { at: number },
+	language?: 'fr',
+): Promise<Page> {
 	const k = curveAB('k', SPEC_PATH)
 	if (label) {
 		k.connector.labelAt = label.at
 		k.text = '::center:: Yes'
 	}
-	const opened = await openFile(page, fileOf([rect('A', 100, 100), rect('B', 380, 260), k]))
+	const doc = free([rect('A', 100, 100), rect('B', 380, 260), k])
+	const opened = await openFile(
+		page,
+		buildTtufx({ document: { ...doc, ...(language && { language }) } }),
+	)
 	await click(opened, ON_FIRST)
 	expect(await selectedIds(opened)).toEqual(['k'])
 	expect(await routeOf(opened, 'k')).toHaveLength(7)
@@ -927,10 +935,9 @@ test.describe('Reset path gives the automatic curve back', () => {
 	})
 
 	test.describe('in French', () => {
-		test.use({ locale: 'fr-FR' })
-
 		test('Reset path is named in French', async ({ page }) => {
-			const opened = await selectedEditedCurve(page)
+			// The language is the document's (a French locale starts in English).
+			const opened = await selectedEditedCurve(page, undefined, 'fr')
 			const button = opened.getByTestId('connector-reset-path')
 			await expect(button).toHaveAttribute('aria-label', 'Réinitialiser le tracé')
 			expect((await button.innerText()).trim()).toBe('')
