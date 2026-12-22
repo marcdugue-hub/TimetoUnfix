@@ -596,3 +596,34 @@ test.describe('The touch input is named in both languages', () => {
 		await page.context().close()
 	})
 })
+
+test.describe('A reminder of the path shortcuts is shown while a path is edited', () => {
+	test('A tablet shows no reminder', { tag: '@tap-only' }, async ({ browser }) => {
+		const page = await tabletPage(browser)
+		await seed(page, {
+			shapes: [
+				{ id: 'A', kind: 'shapeRect', x: 100, y: 100, w: 160, h: 100 },
+				{ id: 'B', kind: 'shapeRect', x: 380, y: 260, w: 160, h: 100 },
+				{
+					id: 'k',
+					kind: 'connector',
+					x: 0,
+					y: 0,
+					w: 0,
+					h: 0,
+					connector: {
+						from: { x: 260, y: 150, shape: 'A', anchor: 'right' },
+						to: { x: 380, y: 310, shape: 'B', anchor: 'left' },
+						route: 'curve',
+						points: [],
+					},
+				},
+			],
+			settings: { nonOverlap: false, guides: false },
+		} as unknown as Parameters<typeof seed>[1])
+		await tap(page, await toScreen(page, { x: 320, y: 230 }))
+		expect(await selectedIds(page)).toEqual(['k'])
+		await expect(page.getByTestId('path-hint')).toHaveCount(0)
+		await page.context().close()
+	})
+})
