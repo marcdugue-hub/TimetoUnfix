@@ -175,3 +175,159 @@ mod path_editing_keeps_the_automatic_curve_and_the_other_routes {
         assert_eq!(e.undo_count(), 0);
     }
 }
+
+/// The path handles the delta of a no-op input lists, as JSON (`null` when none).
+fn path_handles(e: &mut Editor) -> Value {
+    let delta = e.handle(board_core::Input::KeyUp {
+        key: "Shift".to_owned(),
+        mods: mods(),
+        t: 0.0,
+    });
+    serde_json::to_value(&delta).expect("the delta writes")["pathHandles"].clone()
+}
+
+/// The points of the `part` (`knots` or `controls`) of path handles, rounded to a hundredth.
+fn points_of(handles: &Value, part: &str) -> Vec<(f64, f64)> {
+    let r = |v: &Value| (v.as_f64().unwrap_or(f64::NAN) * 100.0).round() / 100.0;
+    handles[part]
+        .as_array()
+        .map(|list| list.iter().map(|h| (r(&h["x"]), r(&h["y"]))).collect())
+        .unwrap_or_default()
+}
+
+/// The spec path on the curve from A to B: the knot (320, 230) with the handles (315, 190) and
+/// (325, 270), the end handles (310, 150) and (330, 310).
+fn spec_path() -> Value {
+    json!({"path": {
+        "start": [50.0, 0.0],
+        "end": [-50.0, 0.0],
+        "knots": [{"x": 320.0, "y": 230.0, "in": [-5.0, -40.0], "out": [5.0, 40.0]}]
+    }})
+}
+
+/// A and B joined by the automatic curve `c`.
+fn automatic_ab() -> Editor {
+    let mut shapes = rects();
+    shapes.push(joined("curve", json!({})));
+    opened(shapes)
+}
+
+/// A and B joined by the edited curve `c` of the spec path.
+fn edited_ab() -> Editor {
+    let mut shapes = rects();
+    shapes.push(joined("curve", spec_path()));
+    opened(shapes)
+}
+
+/// A point of the automatic curve from A to B, the parameter one half, and of the edited one, its
+/// knot.
+const MIDDLE: (f64, f64) = (320.0, 230.0);
+
+mod a_selected_curve_connector_shows_its_knots_and_control_handles {
+    use super::*;
+
+    /// A selected curve connector shows its knots and control handles › An automatic curve shows
+    /// its two control handles.
+    #[test]
+    fn an_automatic_curve_shows_its_two_control_handles() {
+        let mut e = automatic_ab();
+        click(&mut e, MIDDLE.0, MIDDLE.1);
+        assert_eq!(sel(&e), ["c"]);
+        let h = path_handles(&mut e);
+        assert_eq!(h["id"], "c", "{h}");
+        assert_eq!(points_of(&h, "controls"), [(360.0, 150.0), (280.0, 310.0)]);
+        assert_eq!(points_of(&h, "knots"), []);
+    }
+
+    /// A selected curve connector shows its knots and control handles › An edited curve shows its
+    /// knots and all its control handles.
+    #[test]
+    fn an_edited_curve_shows_its_knots_and_all_its_control_handles() {
+        let mut e = edited_ab();
+        click(&mut e, MIDDLE.0, MIDDLE.1);
+        assert_eq!(sel(&e), ["c"]);
+        let h = path_handles(&mut e);
+        assert_eq!(points_of(&h, "knots"), [(320.0, 230.0)], "{h}");
+        assert_eq!(
+            points_of(&h, "controls"),
+            [
+                (310.0, 150.0),
+                (315.0, 190.0),
+                (325.0, 270.0),
+                (330.0, 310.0)
+            ]
+        );
+    }
+
+    /// A selected curve connector shows its knots and control handles › An elbow or a straight
+    /// connector shows no path handle (after a curve that showed them).
+    #[test]
+    fn an_elbow_or_a_straight_connector_shows_no_path_handle() {
+        let mut shapes = rects();
+        shapes.push(joined("curve", json!({})));
+        let mut elbow = joined("elbow", json!({}));
+        elbow["id"] = json!("e");
+        elbow["connector"]["to"] = json!({"x": 700.0, "y": 600.0});
+        elbow["connector"]["from"] = json!({"x": 600.0, "y": 500.0});
+        shapes.push(elbow);
+        let mut straight = joined("straight", json!({}));
+        straight["id"] = json!("s");
+        straight["connector"]["from"] = json!({"x": 600.0, "y": 700.0});
+        straight["connector"]["to"] = json!({"x": 800.0, "y": 700.0});
+        shapes.push(straight);
+        let mut e = opened(shapes);
+        click(&mut e, MIDDLE.0, MIDDLE.1);
+        assert!(!path_handles(&mut e).is_null(), "the curve shows them");
+        click(&mut e, 700.0, 550.0);
+        assert_eq!(sel(&e), ["e"]);
+        assert!(path_handles(&mut e).is_null(), "the elbow");
+        click(&mut e, 700.0, 700.0);
+        assert_eq!(sel(&e), ["s"]);
+        assert!(path_handles(&mut e).is_null(), "the straight connector");
+    }
+
+    /// A selected curve connector shows its knots and control handles › A connector selected with
+    /// another shape shows no path handle.
+    #[test]
+    fn a_connector_selected_with_another_shape_shows_no_path_handle() {
+        let mut e = automatic_ab();
+        click(&mut e, MIDDLE.0, MIDDLE.1);
+        assert!(!path_handles(&mut e).is_null(), "alone it shows them");
+        shift_click(&mut e, 180.0, 130.0);
+        assert_eq!(sel(&e), ["c", "A"]);
+        assert!(path_handles(&mut e).is_null());
+    }
+
+    /// A selected curve connector shows its knots and control handles › A locked curve shows no
+    /// path handle.
+    #[test]
+    fn a_locked_curve_shows_no_path_handle() {
+        let mut e = automatic_ab();
+        click(&mut e, MIDDLE.0, MIDDLE.1);
+        assert!(!path_handles(&mut e).is_null(), "unlocked it shows them");
+        e.handle(board_core::Input::SetLocked {
+            locked: Some(true),
+            t: 0.0,
+        });
+        assert!(get(&e, "c").locked);
+        assert_eq!(sel(&e), ["c"]);
+        assert!(path_handles(&mut e).is_null());
+    }
+
+    /// A selected curve connector shows its knots and control handles › The path handles hide
+    /// while the label is open.
+    #[test]
+    fn the_path_handles_hide_while_the_label_is_open() {
+        let mut e = automatic_ab();
+        click(&mut e, MIDDLE.0, MIDDLE.1);
+        assert!(!path_handles(&mut e).is_null(), "selected it shows them");
+        click(&mut e, MIDDLE.0, MIDDLE.1);
+        let delta = e.handle(board_core::Input::KeyUp {
+            key: "Shift".to_owned(),
+            mods: mods(),
+            t: 0.0,
+        });
+        assert_eq!(delta.editing.map(|id| id.0).as_deref(), Some("c"));
+        assert!(path_handles(&mut e).is_null());
+    }
+}
