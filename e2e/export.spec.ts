@@ -16,6 +16,7 @@ import {
 	decodePng,
 	deletePage,
 	editingId,
+	elbowAB,
 	exportAs,
 	exportButton,
 	exportCancel,
@@ -1737,5 +1738,43 @@ test.describe('An edited curve is exported as drawn', () => {
 		]
 		expect(vy).toBeLessThanOrEqual(200 - 1)
 		expect(vy + vh).toBeGreaterThanOrEqual(300 + 1)
+	})
+})
+
+test.describe('An edited right-angle route is exported as drawn', () => {
+	const viewBox = (svg: string) =>
+		(/viewBox="([^"]+)"/.exec(svg)?.[1] ?? '').trim().split(/\s+/).map(Number)
+	/** The `d` of a line placed at `origin`, written in the coordinates of the document. */
+	const inDocument = (d: string, origin: { x: number; y: number }) => {
+		let i = 0
+		return d.replace(/-?[\d.]+/g, (n) => {
+			const v = Number(n) + (i++ % 2 === 0 ? origin.x : origin.y)
+			return String(Math.round(v * 100) / 100)
+		})
+	}
+	const editedAB = () => ({
+		shapes: [
+			box160('A', 100, 100),
+			box160('B', 400, 300),
+			elbowAB('k', [
+				[370, 150],
+				[370, 350],
+			]),
+		],
+		settings: { ...NO_SHADOWS, nonOverlap: false },
+	})
+
+	test('A selected edited right-angle route is exported without its handles', async ({ page }) => {
+		await seed(page, editedAB())
+		// A point of the first segment, away from its middle and its ends.
+		await click(page, { x: 280, y: 150 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		const svg = svgText(await exportAs(page, { format: 'svg' }))
+		const lines = await svgQuery(page, svg, '[data-shape-id="k"] [data-part="line"]')
+		expect(lines).toHaveLength(1)
+		for (const part of ['path-knot', 'path-segment', 'path-control', 'end-handle']) {
+			expect(await svgQuery(page, svg, `[data-part="${part}"]`), part).toHaveLength(0)
+		}
+		expect(svg).not.toContain('path-hint')
 	})
 })
