@@ -106,6 +106,7 @@ import {
 	rotateTo,
 	readRoute as routeOf,
 	SPEC_PATH,
+	SPEC_ROUTE,
 	saveFile,
 	saveFile as saveOf,
 	scaleOption,
@@ -4595,6 +4596,29 @@ test.describe('The edited path of a connector travels in the file', () => {
 		const saved = savedConnector((await saveFile(opened)).bytes, 'k')
 		expect(saved?.route).toBe('straight')
 		expect(saved).not.toHaveProperty('path')
+	})
+
+	test('An edited curve survives a save and an open', async ({ page }) => {
+		await fresh(page)
+		const first = await openFile(
+			page,
+			buildTtufx({
+				document: { shapes: [...twoRects(), curveAB('k', SPEC_PATH)] } as unknown as Document,
+			}),
+		)
+		const saved = await saveFile(first)
+		const opened = await openFile(first, saved.bytes, saved.name)
+		expect(await routeOf(opened, 'k')).toEqual(SPEC_ROUTE)
+		const k = (await shapeOf(opened, 'k')) as unknown as {
+			connector: { from: { shape?: string }; to: { shape?: string } }
+		}
+		expect([k.connector.from.shape, k.connector.to.shape]).toEqual(['A', 'B'])
+		await click(opened, { x: 289.77, y: 156.88 })
+		expect(await selectedIds(opened)).toEqual(['k'])
+		const knot = opened.locator('[data-part="path-knot"]')
+		await expect(knot).toHaveCount(1)
+		await expect(knot).toHaveAttribute('data-x', '320')
+		await expect(knot).toHaveAttribute('data-y', '230')
 	})
 
 	test('A curve with no path writes no path', async ({ page }) => {
