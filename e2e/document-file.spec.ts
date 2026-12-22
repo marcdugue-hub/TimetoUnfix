@@ -4598,6 +4598,42 @@ test.describe('The edited path of a connector travels in the file', () => {
 		expect(saved).not.toHaveProperty('path')
 	})
 
+	test('An edited curve is written with its path', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [...twoRects(), curveAB('k')],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 320, y: 230 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await page.keyboard.down('Alt')
+		await click(page, { x: 320, y: 230 })
+		await page.keyboard.up('Alt')
+		const saved = savedConnector((await saveFile(page)).bytes, 'k') as
+			| { route: string; path?: unknown; points?: [number, number][] }
+			| undefined
+		expect(saved?.route).toBe('curve')
+		const path = saved?.path as
+			| {
+					start: number[]
+					end: number[]
+					knots: { x: number; y: number; in: number[]; out: number[] }[]
+			  }
+			| undefined
+		const r = (v: number) => Math.round(v * 100) / 100
+		const rs = (v: number[] | undefined) => (v ?? []).map(r)
+		expect(rs(path?.start)).toEqual([50, 0])
+		expect(rs(path?.end)).toEqual([-50, 0])
+		expect(path?.knots).toHaveLength(1)
+		const knot = path?.knots[0]
+		expect([r(knot?.x ?? 0), r(knot?.y ?? 0)]).toEqual([320, 230])
+		expect(rs(knot?.in)).toEqual([-5, -40])
+		expect(rs(knot?.out)).toEqual([5, 40])
+		expect((saved?.points ?? []).map(([x, y]) => [r(x), r(y)])).toEqual(
+			SPEC_ROUTE.map((p) => [p.x, p.y]),
+		)
+	})
+
 	test('An edited curve survives a save and an open', async ({ page }) => {
 		await fresh(page)
 		const first = await openFile(
