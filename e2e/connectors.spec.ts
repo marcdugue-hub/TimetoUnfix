@@ -2296,4 +2296,50 @@ test.describe('An edited curve keeps its attachments as its shapes move', () => 
 		await expectRouteNear(opened, 'k', want)
 		expect((await endsOf(opened, 'k')).to.shape).toBe('B')
 	})
+
+	test('A moved edited curve carries its knots', async ({ page }) => {
+		const opened = await openShapes(page, [freeEdited()], { snap: false })
+		await click(opened, { x: 359.38, y: 250 })
+		expect(await selectedIds(opened)).toEqual(['c'])
+		await opened.keyboard.press('Shift+ArrowRight')
+		await expectRouteNear(opened, 'c', shiftedBy(FREE, 10, 0))
+	})
+
+	test('The knots of a curve between members follow their Base', async ({ page }) => {
+		const curve = connector(
+			'k',
+			{ shape: 'C1', anchor: 'right' },
+			{ shape: 'C2', anchor: 'left' },
+			'curve',
+		)
+		curve.connector.path = {
+			start: [50, 0],
+			end: [-50, 0],
+			knots: [{ x: 375, y: 200, in: [-25, 0], out: [25, 0] }],
+		}
+		const opened = await openShapes(
+			page,
+			[
+				base('B', 100, 100, 600, 400),
+				bar('C1', 'B', 200, 250, 100, 44),
+				bar('C2', 'B', 450, 250, 100, 44),
+				curve,
+			],
+			{ snap: false },
+		)
+		const before: P[] = [
+			[300, 272],
+			[350, 272],
+			[350, 200],
+			[375, 200],
+			[400, 200],
+			[400, 272],
+			[450, 272],
+		]
+		await expectRoute(opened, 'k', before)
+		await drawFrom(opened, { x: 400, y: 450 }, { x: 500, y: 450 })
+		const b = await readShape(opened, 'B')
+		expect([b.x, b.y]).toEqual([200, 100])
+		await expectRouteNear(opened, 'k', shiftedBy(before, 100, 0))
+	})
 })
