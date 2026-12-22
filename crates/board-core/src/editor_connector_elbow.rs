@@ -189,6 +189,50 @@ pub(super) fn ends_kept(route: &[Pt], start: Option<Dir>, end: Option<Dir>) -> V
     out
 }
 
+/// The follow rule (design D5): `route` as it was last drawn, its ends moved to `start` and `end`.
+/// The point next to each end takes the end's coordinate across the axis of the segment that
+/// joined them, the other points stay, and an attached end whose direction no longer lies along
+/// that axis gets a stub (`ends_kept`). When the stored end was not in line with its point (a
+/// file that holds stale ends), a point already in line with the new end stays, and otherwise the
+/// axis is the one across the next segment, else the direction of the end.
+pub(super) fn followed(
+    route: &[Pt],
+    start: Pt,
+    end: Pt,
+    start_dir: Option<Dir>,
+    end_dir: Option<Dir>,
+) -> Vec<Pt> {
+    let mut out = route.to_vec();
+    let last = out.len() - 1;
+    let slide = |old: Pt, new: Pt, p: &mut Pt, next: Option<Pt>, dir: Option<Dir>| {
+        let horizontal = if (old.y - p.y).abs() <= SAME {
+            true
+        } else if (old.x - p.x).abs() <= SAME {
+            false
+        } else if (new.x - p.x).abs() <= SAME || (new.y - p.y).abs() <= SAME {
+            return;
+        } else if let Some(n) = next.filter(|n| !same(*n, *p)) {
+            !is_horizontal(*p, n)
+        } else if let Some(d) = dir {
+            matches!(d, Dir::Left | Dir::Right)
+        } else {
+            is_horizontal(new, *p)
+        };
+        if horizontal {
+            p.y = new.y;
+        } else {
+            p.x = new.x;
+        }
+    };
+    let next = (last > 2).then(|| route[2]);
+    slide(route[0], start, &mut out[1], next, start_dir);
+    let previous = (last > 2).then(|| out[last - 2]);
+    slide(route[last], end, &mut out[last - 1], previous, end_dir);
+    out[0] = start;
+    out[last] = end;
+    ends_kept(&out, start_dir, end_dir)
+}
+
 /// The route `after` without the points left on their neighbour, in the middle of a straight run
 /// or where the route turns back on itself, except the two ends, `keep` (the dragged point) and
 /// the points that lay in the middle of a straight run in `before` (points the user inserted).

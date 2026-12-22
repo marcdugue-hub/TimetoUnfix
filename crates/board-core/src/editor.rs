@@ -2411,7 +2411,7 @@ mod tests;
 /// (edit-bezier-connectors, design D6): a move carries its knots.
 fn knots_carried(s: &Shape, moving: &BTreeSet<ShapeId>) -> bool {
     s.connector.as_ref().is_some_and(|c| {
-        c.path.is_some()
+        (c.path.is_some() || c.waypoints.is_some())
             && c.ends()
                 .into_iter()
                 .all(|e| e.attachment().is_some_and(|(id, _)| moving.contains(id)))

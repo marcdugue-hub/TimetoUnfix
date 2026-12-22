@@ -10,6 +10,7 @@ use board_model::{
 };
 
 use super::Editor;
+use super::connector_elbow::followed;
 use crate::connectors::{
     EndGeom, anchor_direction, anchor_point, outward, route_bounds, route_with_path,
 };
@@ -66,13 +67,8 @@ pub(crate) fn settled(shapes: &[Shape], s: &Shape) -> Option<Shape> {
     let c = s.connector.as_ref()?;
     let start = end_geom(shapes, &c.from);
     let end = end_geom(shapes, &c.to);
-    let points = route_with_path(
-        &start,
-        &end,
-        c.route,
-        c.path.as_ref(),
-        c.waypoints.as_deref(),
-    );
+    let waypoints = followed_waypoints(c, &start, &end);
+    let points = route_with_path(&start, &end, c.route, c.path.as_ref(), waypoints.as_deref());
     let b = route_bounds(c.route, &points);
     let at = |e: &End, g: &EndGeom| End {
         x: g.point.x,
@@ -88,10 +84,29 @@ pub(crate) fn settled(shapes: &[Shape], s: &Shape) -> Option<Shape> {
             from: at(&c.from, &start),
             to: at(&c.to, &end),
             points: points.iter().map(|p| [p.x, p.y]).collect(),
+            waypoints,
             ..c.clone()
         }),
         ..s.clone()
     })
+}
+
+/// The waypoints of the right-angle connector `c` kept in line with its ends at `start` and `end`
+/// by the follow rule (edit-orthogonal-connectors, design D5), from the route as it was last
+/// drawn (its ends as stored when it holds none).
+fn followed_waypoints(c: &Connector, start: &EndGeom, end: &EndGeom) -> Option<Vec<[f64; 2]>> {
+    let w = c.waypoints.as_ref().filter(|_| c.route == Route::Elbow)?;
+    let at = |p: &[f64; 2]| pt(p[0], p[1]);
+    let mut route = vec![c.points.first().map_or(pt(c.from.x, c.from.y), at)];
+    route.extend(w.iter().map(at));
+    route.push(c.points.last().map_or(pt(c.to.x, c.to.y), at));
+    let route = followed(&route, start.point, end.point, start.dir, end.dir);
+    Some(
+        route[1..route.len() - 1]
+            .iter()
+            .map(|p| [p.x, p.y])
+            .collect(),
+    )
 }
 
 /// Settles the connectors of the current page that `affected` names (design D6) and returns the
@@ -237,6 +252,13 @@ pub(crate) fn moved(c: &Connector, offset: Pt) -> Connector {
                 })
                 .collect(),
             ..path.clone()
+        }),
+        // The points of a manual right-angle route move with it (edit-orthogonal-connectors,
+        // design D5).
+        waypoints: c.waypoints.as_ref().map(|w| {
+            w.iter()
+                .map(|p| [p[0] + offset.x, p[1] + offset.y])
+                .collect()
         }),
         ..c.clone()
     }
