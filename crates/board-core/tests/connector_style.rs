@@ -456,3 +456,27 @@ const AUTOMATIC_ELBOW: [(f64, f64); 4] = [
     (330.0, 350.0),
     (400.0, 350.0),
 ];
+
+mod reset_path_gives_the_automatic_curve_back {
+    use super::*;
+
+    /// Reset path gives the automatic curve back › Reset path gives the automatic right-angle
+    /// route back.
+    #[test]
+    fn reset_path_gives_the_automatic_right_angle_route_back() {
+        let mut e = edited_elbow();
+        assert_eq!(route_of(&e, "k"), EDITED_ELBOW);
+        let steps = e.undo_count();
+        e.handle(Input::ResetPath { t: 0.0 });
+        assert_eq!(route_of(&e, "k"), AUTOMATIC_ELBOW);
+        let k = get(&e, "k");
+        let c = connector_of(&e, "k");
+        assert!(c.waypoints.is_none());
+        assert_eq!(c.route, Route::Elbow);
+        assert_eq!(c.label_at, Some(0.25));
+        assert_eq!(k.stroke.as_deref(), Some("#bf3a39"));
+        assert_eq!(k.dash, Some(Dash::Dashed));
+        assert_eq!(sel(&e), ["k"]);
+        assert_eq!(e.undo_count(), steps + 1);
+    }
+}
