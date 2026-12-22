@@ -65,6 +65,8 @@ The gateway turns the read into the `PasteData` of `planPaste` (pictures as `Fil
 
 Paste disabled (desktop only): when the menu opens and `host.peeksClipboard`, the page reads the clipboard once and, when `planPaste` of the read gives `none`, re-renders Paste disabled. The menu opens at once with Paste enabled; the answer comes within a frame (an IPC round trip), and a choice in between reads again and does nothing on an empty clipboard, which is the browser's behavior. No read on opening in a browser: it would prompt.
 
+**Size cap of the desktop read:** the read handler of the shell passes on at most `MAX_FILE_BYTES` (the cap of the write, `parseClipboardText`, and of every file the shell reads). It looks at the size of each item before reading its bytes: an item that would bring the read over the cap is dropped, not read, and the others are passed on, as `readImages` drops an image over its limit and goes on with the others. The read is never refused as a whole: what remains (often the text) can still be pasted, and a read that keeps nothing is an empty clipboard, on which Paste does nothing.
+
 **Shell, HostAdapter:** the clipboard read and write are the only shell-dependent parts and go through the `HostAdapter` (decision 0012: the page only moves bytes through it). The copy, cut and paste shortcuts keep their event path unchanged.
 
 ### D6. Write refusals are silent

@@ -30,6 +30,10 @@ The host adapter SHALL give the page, in the desktop app, one function that read
 - **WHEN** in the desktop app the clipboard of the system is empty and the user right clicks an empty place of the board
 - **THEN** the item Paste of the board menu is disabled, and pressing it leaves the menu open
 
+#### Scenario: The shell passes on no item of the clipboard over the file limit
+- **WHEN** in the desktop app the clipboard of the system holds a picture larger than the largest file the shell reads (`MAX_FILE_BYTES`) and a text, and the page reads the clipboard
+- **THEN** the read holds the text and no picture, and the shell never reads the bytes of the picture
+
 #### Scenario: The preload exposes the clipboard functions
 - **WHEN** the page lists what the preload exposed in a window of the desktop app
 - **THEN** it finds the functions that read and write the clipboard among the functions of the host adapter, and nothing else beyond them, and the object is frozen
