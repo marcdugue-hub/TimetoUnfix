@@ -58,4 +58,25 @@ export const SCREENS: readonly Screen[] = [
 			'The zoom menu open above the number on a board with a few shapes: four levels, a separator and Fit to content',
 	},
 	{ name: 'zoom-menu-fit-fr', online: true, title: 'The screen of zoom-menu-fit in French' },
+	{
+		name: 'context-menu-selection',
+		online: true,
+		title:
+			'The context menu open over a selected Post-it on a board with a few shapes: three sections set apart by separators',
+	},
+	{
+		name: 'context-menu-selection-fr',
+		online: true,
+		title: 'The screen of context-menu-selection in French',
+	},
+	{
+		name: 'context-menu-board',
+		online: true,
+		title: 'The board menu open on an empty place of a board with a few shapes',
+	},
+	{
+		name: 'context-menu-board-fr',
+		online: true,
+		title: 'The screen of context-menu-board in French',
+	},
 ]
