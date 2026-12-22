@@ -1886,6 +1886,75 @@ test.describe('Path editing keeps the automatic curve and the other routes', () 
 	})
 })
 
+/**
+ * The right-angle connector `id` with free ends at (300, 300) and (500, 300) holding the manual
+ * route (300, 300), (300, 200), (500, 200), (500, 300).
+ */
+function freeU(id = 'c', text?: string): Document['shapes'][number] {
+	const c = connector(id, { x: 300, y: 300 }, { x: 500, y: 300 })
+	c.connector.waypoints = [
+		[300, 200],
+		[500, 200],
+	]
+	return text === undefined ? c : { ...c, text }
+}
+
+/** The route of `freeU`. */
+const FREE_U: P[] = [
+	[300, 300],
+	[300, 200],
+	[500, 200],
+	[500, 300],
+]
+
+test.describe('An edited right-angle route is the line of the connector everywhere', () => {
+	test('An edited right-angle route is hit along its length and not along its chord', async ({
+		page,
+	}) => {
+		const opened = await openShapes(page, [freeU()])
+		await expectRoute(opened, 'c', FREE_U)
+		await click(opened, { x: 400, y: 201 })
+		expect(await selectedIds(opened)).toEqual(['c'])
+		await click(opened, { x: 700, y: 500 })
+		expect(await selectedIds(opened)).toEqual([])
+		await click(opened, { x: 400, y: 299 })
+		expect(await selectedIds(opened)).toEqual([])
+	})
+
+	test('The box of an edited right-angle route holds the route', async ({ page }) => {
+		const opened = await openShapes(page, [freeU()])
+		await expectRoute(opened, 'c', FREE_U)
+		const s = await readShape(opened, 'c')
+		expect([round(s.x), round(s.y), round(s.x + s.w), round(s.y + s.h)]).toEqual([
+			300, 200, 500, 300,
+		])
+	})
+
+	test('The label sits at its fraction of the edited right-angle route', async ({ page }) => {
+		const opened = await openShapes(page, [freeU('c', '::center:: Yes')])
+		await expectRoute(opened, 'c', FREE_U)
+		const label = opened.locator('[data-shape-id="c"] [data-part="label"]')
+		await expect(label).toHaveCount(1)
+		const box = await label.boundingBox()
+		if (!box) throw new Error('no label drawn')
+		const field = await inDocument(opened, box)
+		expect(Math.abs(field.x + field.w / 2 - 400)).toBeLessThanOrEqual(0.5)
+		expect(Math.abs(field.y + field.h / 2 - 200)).toBeLessThanOrEqual(0.5)
+	})
+
+	test('The end arrowhead follows the last segment of the edited route', async ({ page }) => {
+		const opened = await openShapes(page, [freeU()])
+		await expectRoute(opened, 'c', FREE_U)
+		const head = await readHead(opened, 'c', 'end')
+		expect(head?.kind).toBe('arrow')
+		expect(pointSet(head?.points ?? [])).toEqual([
+			[495, 290],
+			[500, 300],
+			[505, 290],
+		])
+	})
+})
+
 /** The path handles of `part` (`path-knot` or `path-control`) as their document points, rounded. */
 async function pathPoints(page: Page, part: 'path-knot' | 'path-control'): Promise<P[]> {
 	return page
