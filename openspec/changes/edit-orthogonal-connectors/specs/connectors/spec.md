@@ -2,7 +2,7 @@
 
 ### Requirement: A selected right-angle connector shows its points and segment handles
 
-The system SHALL draw, on a right-angle (`elbow`) connector that is the only selected shape, unlocked and editable by the participant, besides its two end handles: each of its interior points (its elbows and the points the user inserted) as a point handle `[data-part=path-knot]`, drawn as the knots of a curve are, and a segment handle `[data-part=path-segment]` at the middle of each of its segments, a short bar along the segment, all in screen pixels. A right-angle connector with no manual route SHALL show the points and segments of its automatic route. A locked connector, a selection of several shapes and a read-only board SHALL show none; they SHALL hide while the label is open and while the connector or an end is dragged, and SHALL NOT be exported. A press within 7 screen pixels of an end handle SHALL drag the end, else within 7 screen pixels of a point handle SHALL drag the point, else within 7 screen pixels of the middle of a segment SHALL drag the segment; each wins over the line, the label and the shapes under it. A press elsewhere on the line SHALL select and move the connector as before. The reminder of "A reminder of the path shortcuts is shown while a path is edited" SHALL be shown with these handles.
+The system SHALL draw, on a right-angle (`elbow`) connector that is the only selected shape, unlocked and editable by the participant, besides its two end handles: each of its interior points (its elbows and the points the user inserted) as a point handle `[data-part=path-knot]`, drawn as the knots of a curve are, and a segment handle `[data-part=path-segment]` at the middle of each of its segments, a short bar along the segment, all in screen pixels. A right-angle connector with no manual route SHALL show the points and segments of its automatic route. A locked connector, a selection of several shapes and a read-only board SHALL show none; they SHALL hide while the label is open and while the connector or an end is dragged, and SHALL NOT be exported. A press within 7 screen pixels of an end handle SHALL drag the end, else within 7 screen pixels of a point handle SHALL drag the point, else a press on the field of the label SHALL be a press on the label (see "A click on the label of a connector selects the connector"), else within 7 screen pixels of a segment handle SHALL drag the segment; each wins over the line and the shapes under it. A segment handle SHALL be drawn at the middle of its segment, except when the cut of the label (see "The line of a connector is cut behind its label") covers that middle: it SHALL then be drawn at the middle of the longer part of the segment left outside the cut (the part nearer the start on a tie), and SHALL NOT be drawn when neither part is 12 screen pixels long. A press elsewhere on the line SHALL select and move the connector as before, and a double click on the line, on a point handle or on a segment handle SHALL open the label as a double click on the line does (see "A double click on a connector opens its label"). The reminder of "A reminder of the path shortcuts is shown while a path is edited" SHALL be shown with these handles.
 
 #### Scenario: An automatic right-angle route shows its elbows and segment handles
 - **WHEN** rectangles A at (100, 100) and B at (400, 300), both 160 by 100, are joined by a right-angle connector from the right anchor of A to the left anchor of B, route (260, 150), (330, 150), (330, 350), (400, 350), and the user clicks its line
@@ -19,6 +19,18 @@ The system SHALL draw, on a right-angle (`elbow`) connector that is the only sel
 #### Scenario: A locked right-angle connector shows no path handle
 - **WHEN** the right-angle connector is locked and the user clicks its line
 - **THEN** no point handle and no segment handle is drawn
+
+#### Scenario: A press on the line away from the handles moves the selected right-angle connector
+- **WHEN** a right-angle connector has a free start at (300, 300) and a free end at (500, 400), route (300, 300), (500, 300), (500, 400), is the only selected shape, the magnet is off, and the user presses its line at (340, 300), away from its handles, and drags 100 pixels to the right at 100 % zoom
+- **THEN** its ends are at (400, 300) and (600, 400), its route has the same shape moved 100 document units to the right, and it holds no manual route
+
+#### Scenario: The label wins over the segment handle it covers
+- **WHEN** the right-angle connector from A to B with the automatic route (260, 150), (330, 150), (330, 350), (400, 350) carries the label "Yes" at the default fraction, is selected, and the user drags the label 60 pixels down at 100 % zoom
+- **THEN** the segment handle of the middle segment is drawn on that segment outside the cut of the label, the label has slid down along the line, and the route has not changed
+
+#### Scenario: A double click on a segment handle opens the label
+- **WHEN** the right-angle connector from A to B carries no label, is selected, and the user double clicks its segment handle at (330, 250)
+- **THEN** its label is open for editing, the route has not changed, and no point and no segment handle is drawn
 
 #### Scenario: The segment handles keep their size at every zoom
 - **WHEN** the right-angle connector is selected at 50 % and then at 200 % zoom
@@ -158,7 +170,7 @@ The system SHALL keep each end of a right-angle connector that holds a manual ro
 
 ### Requirement: An edited right-angle route travels with its connector
 
-The system SHALL keep the manual route of a right-angle connector through a save and an open, a copy, a duplicate, the duplication of its page and the patches of an online board, so that each copy and each participant draws the same route. The server of an online board SHALL read the `waypoints` of a connector put by a patch leniently (unreadable waypoints are dropped, the rest of the patch applies), SHALL refuse a patch whose waypoints are not orthogonal (see "The server validates every patch" in `sync-server`), and SHALL store the waypoints with the document and send them to every participant, including one who joins later. Waypoints held by a connector whose route is not `elbow`, from a file or from a patch, SHALL be ignored by the drawing.
+The system SHALL keep the manual route of a right-angle connector through a save and an open, a copy, a duplicate, the duplication of its page and the patches of an online board, so that each copy and each participant draws the same route. The server of an online board SHALL read the `waypoints` of a connector put by a patch with the lenient reading of the file (see "The edited right-angle route of a connector travels in the file" in `document-file`): waypoints that cannot be read, an empty list and a list two consecutive points of which lie on neither one horizontal nor one vertical line are dropped and the rest of the patch applies, as the curve's `path` is, and it SHALL store the waypoints with the document and send them to every participant, including one who joins later. Waypoints held by a connector whose route is not `elbow`, from a file or from a patch, SHALL be ignored by the drawing.
 
 #### Scenario: A duplicated page keeps the edited right-angle route
 - **WHEN** a page holds two rectangles joined by a right-angle connector that holds a manual route with one inserted point, and the user duplicates the page
@@ -174,6 +186,10 @@ The system SHALL keep the manual route of a right-angle connector through a save
 
 #### Scenario: The server drops waypoints that cannot be read
 - **WHEN** a participant's patch puts a right-angle connector holding the `waypoints` `"left"`
+- **THEN** the patch is accepted, and the connector stored and sent to the participants holds no `waypoints`
+
+#### Scenario: The server drops waypoints that are not orthogonal
+- **WHEN** a participant's patch puts a right-angle connector holding the `waypoints` `[[330, 150], [360, 350]]`
 - **THEN** the patch is accepted, and the connector stored and sent to the participants holds no `waypoints`
 
 #### Scenario: A reader sees no point and no segment handle
@@ -196,7 +212,7 @@ The system SHALL draw, on a curve connector that is the only selected shape, unl
 
 #### Scenario: An elbow or a straight connector shows no path handle
 - **WHEN** the user selects an elbow connector, then a straight connector
-- **THEN** neither shows a control handle `[data-part=path-control]` or an arm, the straight connector shows no point handle `[data-part=path-knot]` and no segment handle `[data-part=path-segment]`, and each shows its two end handles
+- **THEN** neither shows a path handle of a curve, a control handle `[data-part=path-control]` or an arm; the straight connector shows no point handle `[data-part=path-knot]` and no segment handle `[data-part=path-segment]` either; the elbow shows only the point and segment handles of "A selected right-angle connector shows its points and segment handles"; and each shows its two end handles
 
 #### Scenario: A connector selected with another shape shows no path handle
 - **WHEN** the curve connector and rectangle A are selected together

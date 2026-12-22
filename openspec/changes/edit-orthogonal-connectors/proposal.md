@@ -11,7 +11,7 @@ A right-angle (elbow) connector today is a pure function of its two ends: the us
 - A right-angle connector that has been reshaped holds a **manual route**, saved in the file (`waypoints` of the `connector` field, the interior points of the route; format version unchanged), carried by copy, paste, duplicate, Alt-drag of other shapes, page duplication and online patches. Files without it open with the automatic elbow route as before.
 - The manual route is used for the drawing, the hit test, the arrowheads, the label, the box and the exports. Its ends keep following the shapes they are attached to: the point next to a moved end slides to stay in line with it; the interior points move with the connector when the connector itself is moved or carried by a Base.
 - The **Reset path** button, the **path palette** rule (another route drops the manual data; the same route changes nothing), the **shortcut reminder** at the bottom of the board, the Alt rules of `board-interaction` (an Alt drag on a connector never duplicates it) and the **undo** rules (one step per completed insertion, removal, drag or reset; Escape cancels a drag) of `edit-bezier-connectors` apply to the right-angle route unchanged.
-- The online server keeps the `waypoints` of a connector, drops an unreadable one, and **refuses** with the new error `bad-route` a patch whose waypoints are not orthogonal.
+- The online server keeps the `waypoints` of a connector and, as for the curve's `path`, drops unreadable, empty or non-orthogonal waypoints with the lenient reading of the file and applies the rest of the patch (no new error code).
 - The straight route stays one segment; the automatic elbow route of a connector with no manual route is unchanged.
 
 ## Capabilities
@@ -28,13 +28,12 @@ None.
 - `clipboard`: a copied right-angle connector keeps its manual route.
 - `undo-redo`: each right-angle path gesture is one undo step; a canceled drag leaves no step.
 - `export`: an edited right-angle connector is exported as drawn.
-- `sync-server`: the patch validation refuses non-orthogonal waypoints with `bad-route`.
 
 ## Impact
 
-- `crates/board-model`: a new optional `waypoints` field of `Connector` (Tsify types regenerated), its lenient reading, an orthogonality check shared with the server.
+- `crates/board-model`: a new optional `waypoints` field of `Connector` (Tsify types regenerated), its lenient reading, an orthogonality check inside that reading, so the file and the server drop the same lists.
 - `crates/board-core`: `connectors::route_with_path` reads the waypoints of an elbow; a new `editor_connector_elbow.rs` (point drag, segment drag, detour, insertion, removal, simplification, end stubs); the follow rule of attached ends; `pathHandles` gains segment handles; Reset path, route switch, moves, copy and page duplication extended.
 - `crates/board-file`, `crates/board-io`: round trip through the codec (no format version change, tests only).
-- `crates/board-server`: `validate.rs` gains the `bad-route` refusal; relay tests for keeping and dropping.
-- Page: `src/app/board/scene.ts` (segment handles, `data-part="path-segment"`), `ConnectorStyleToolbar.tsx` (Reset path shown for a manual elbow route), the reminder reused as is; no new words in `src/i18n/`.
+- `crates/board-server`: no code (the patches are parsed into `board_model` types, so the lenient reading applies); relay tests for keeping and dropping.
+- Page: `src/app/board/scene.ts` (segment handles, `data-part="path-segment"`), `ConnectorStyleToolbar.tsx` (Reset path shown for a manual elbow route), the reminder reused as is; no new words in `src/i18n/`. The segment handle under the label moves beside the label's cut, and the label wins a press over it.
 - Agent CLI and skill: the `connector` schema gains the optional field (generated); no new command.
