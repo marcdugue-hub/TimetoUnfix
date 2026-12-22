@@ -64,6 +64,18 @@ const AUTO_AB: [(f64, f64); 4] = [(260.0, 150.0), (330.0, 150.0), (330.0, 350.0)
 mod the_edited_right_angle_route_of_a_connector_travels_in_the_file {
     use super::*;
 
+    /// The edited right-angle route of a connector travels in the file › Waypoints on a curve
+    /// connector are dropped.
+    #[test]
+    fn waypoints_on_a_curve_connector_are_dropped() {
+        let e = ab("curve", json!({"waypoints": [[330.0, 150.0], [330.0, 350.0]]}));
+        let c = written(&e, "c");
+        assert_eq!(c["route"], "curve", "{c}");
+        assert!(c.get("waypoints").is_none(), "{c}");
+        assert!(!e.modified(), "the open marks nothing modified");
+        assert_eq!(e.undo_count(), 0);
+    }
+
     /// The edited right-angle route of a connector travels in the file › Waypoints that are not
     /// orthogonal are dropped on opening.
     #[test]
