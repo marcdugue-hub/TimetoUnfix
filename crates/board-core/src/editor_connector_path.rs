@@ -6,7 +6,7 @@ use board_model::{Knot, ManualPath, Route, Shape, ShapeId};
 
 use super::{Editor, Gesture};
 use crate::connectors::CONNECT_HANDLE_HIT;
-use crate::delta::{PathControl, PathHandles, PathKnot};
+use crate::delta::{PathControl, PathHandles, PathKnot, PathSegment};
 use crate::geometry::Pt;
 use crate::history::Entry;
 use crate::input::Mods;
@@ -65,6 +65,35 @@ fn opposite(moved: [f64; 2], length: f64, fallback: [f64; 2]) -> [f64; 2] {
     [-moved[0] / l * length, -moved[1] / l * length]
 }
 
+/// The path handles of a right-angle route (edit-orthogonal-connectors, design D4): each interior
+/// point, and a segment handle at the middle of each segment.
+fn elbow_handles(id: &ShapeId, p: &[[f64; 2]]) -> PathHandles {
+    let last = p.len().saturating_sub(1);
+    let knots = (1..last)
+        .map(|index| PathKnot {
+            index,
+            x: p[index][0],
+            y: p[index][1],
+        })
+        .collect();
+    let segments = p
+        .windows(2)
+        .enumerate()
+        .map(|(index, w)| PathSegment {
+            index,
+            x: (w[0][0] + w[1][0]) / 2.0,
+            y: (w[0][1] + w[1][1]) / 2.0,
+            horizontal: (w[1][1] - w[0][1]).abs() <= (w[1][0] - w[0][0]).abs(),
+        })
+        .collect();
+    PathHandles {
+        id: id.clone(),
+        knots,
+        controls: Vec::new(),
+        segments,
+    }
+}
+
 /// True when the points are a chain of cubic segments of a curve.
 fn is_chain(len: usize) -> bool {
     len >= 4 && (len - 1).is_multiple_of(3)
@@ -89,9 +118,12 @@ impl Editor {
             .doc
             .find(id)
             .filter(|s| !s.locked && !self.is_held(id))?;
-        let c = s.connector.as_ref().filter(|c| c.route == Route::Curve)?;
+        let c = s.connector.as_ref()?;
         let p = &c.points;
-        if !is_chain(p.len()) {
+        if c.route == Route::Elbow {
+            return Some(elbow_handles(&s.id, p));
+        }
+        if c.route != Route::Curve || !is_chain(p.len()) {
             return None;
         }
         let last = p.len() - 1;
@@ -120,6 +152,7 @@ impl Editor {
             id: s.id.clone(),
             knots,
             controls,
+            segments: Vec::new(),
         })
     }
 
@@ -130,6 +163,10 @@ impl Editor {
             return None;
         }
         let handles = self.path_handles()?;
+        // The handles of a right-angle connector take no press yet.
+        if !handles.segments.is_empty() {
+            return None;
+        }
         let press = self.screen_to_doc(screen);
         let zoom = self.camera.zoom;
         let distance = |x: f64, y: f64| libm::hypot(x - press.x, y - press.y) * zoom;
@@ -282,7 +319,12 @@ impl Editor {
         let Some(before) = self.doc.find(id).cloned() else {
             return;
         };
-        let Some(points) = before.connector.as_ref().map(|c| c.points.clone()) else {
+        let Some(points) = before
+            .connector
+            .as_ref()
+            .filter(|c| c.route == Route::Curve)
+            .map(|c| c.points.clone())
+        else {
             return;
         };
         if !is_chain(points.len()) {
