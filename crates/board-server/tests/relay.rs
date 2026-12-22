@@ -876,3 +876,71 @@ fn servers_started_in_the_same_clock_tick_get_two_data_directories() {
         std::panic::resume_unwind(panic);
     }
 }
+
+// ------------------------------------------------------------------ edit-bezier-connectors (D9)
+
+/// A `patch` message that puts a curve connector of the first page whose `connector` field holds
+/// the raw `path` given, built as JSON so that the field travels whatever the model reads.
+fn curve_patch_with_path(path: Value) -> Value {
+    let shape: Shape = serde_json::from_value(json!({
+        "id": "c1", "kind": "connector", "x": 260.0, "y": 150.0, "w": 120.0, "h": 160.0,
+        "connector": {
+            "from": {"x": 260.0, "y": 150.0},
+            "to": {"x": 380.0, "y": 310.0},
+            "route": "curve",
+            "points": [[260.0, 150.0], [310.0, 150.0], [315.0, 190.0], [320.0, 230.0],
+                       [325.0, 270.0], [330.0, 310.0], [380.0, 310.0]]
+        }
+    }))
+    .expect("a connector");
+    let mut message = patch_message(vec![put_shape(shape)]);
+    message["patch"]["ops"][0]["shape"]["connector"]["path"] = path;
+    message
+}
+
+/// The raw `connector` field of the shape `id` in the document of a welcome, current page first.
+fn raw_connector(welcome: &Value, id: &str) -> Value {
+    let document = &welcome["document"];
+    let pages = document["pages"].as_array().cloned().unwrap_or_default();
+    std::iter::once(document["shapes"].clone())
+        .chain(pages.iter().map(|p| p["shapes"].clone()))
+        .filter_map(|shapes| shapes.as_array().cloned())
+        .flatten()
+        .find(|s| s["id"] == id)
+        .map(|s| s["connector"].clone())
+        .unwrap_or(Value::Null)
+}
+
+/// The connector `c1` a participant who joins `board` later receives.
+async fn late_connector(addr: SocketAddr, board: &str) -> Value {
+    let mut late = join(addr, board).await;
+    let welcome = recv(&mut late).await;
+    assert_eq!(welcome["t"], "welcome", "{welcome}");
+    raw_connector(&welcome, "c1")
+}
+
+mod an_edited_path_travels_with_its_connector {
+    use super::*;
+
+    /// An edited path travels with its connector › The server drops a path that cannot be read
+    #[tokio::test]
+    async fn the_server_drops_a_path_that_cannot_be_read() {
+        let addr = start(config()).await;
+        let mut first = joined(addr, "a").await;
+        send(
+            &mut first,
+            curve_patch_with_path(json!({"start": [50, 0], "end": "left", "knots": 7})),
+        )
+        .await;
+        let echo = recv_patch(&mut first).await;
+        assert!(
+            echo["patch"]["ops"][0]["shape"]["connector"]
+                .get("path")
+                .is_none(),
+            "{echo}"
+        );
+        let connector = late_connector(addr, "a").await;
+        assert_eq!(connector["route"], "curve", "{connector}");
+        assert!(connector.get("path").is_none(), "{connector}");
+    }
+}
