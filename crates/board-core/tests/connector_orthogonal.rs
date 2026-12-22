@@ -317,3 +317,30 @@ mod a_selected_right_angle_connector_shows_its_points_and_segment_handles {
         assert!(path_handles(&mut e).is_null());
     }
 }
+
+/// The editor `e` with the magnet on and the connector `c` selected by a click at `at`.
+fn selected(mut e: Editor, at: (f64, f64)) -> Editor {
+    e.handle(board_core::Input::SetSnap {
+        enabled: true,
+        t: 0.0,
+    });
+    click(&mut e, at.0, at.1);
+    assert_eq!(sel(&e), ["c"]);
+    e
+}
+
+mod dragging_a_segment_of_a_right_angle_connector_moves_it_perpendicular_to_itself {
+    use super::*;
+
+    /// Dragging a segment of a right-angle connector moves it perpendicular to itself › A press
+    /// on a segment handle without moving changes nothing.
+    #[test]
+    fn a_press_on_a_segment_handle_without_moving_changes_nothing() {
+        let mut e = selected(ab("elbow", json!({})), ON_MIDDLE);
+        let steps = e.undo_count();
+        click(&mut e, 330.0, 250.0);
+        assert_eq!(route_of(&e, "c"), AUTO_AB);
+        assert_eq!(sel(&e), ["c"]);
+        assert_eq!(e.undo_count(), steps);
+    }
+}
