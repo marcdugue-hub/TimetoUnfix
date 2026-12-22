@@ -32,6 +32,19 @@ fn written_connector(json: Value) -> Value {
 mod the_edited_path_of_a_connector_travels_in_the_file {
     use super::*;
 
+    /// The edited path of a connector travels in the file › An edited curve is written with its
+    /// path: a `connector` read with a `path` writes the same `path` back.
+    #[test]
+    fn an_edited_curve_is_written_with_its_path() {
+        let path = json!({
+            "start": [50.0, 0.0],
+            "end": [-50.0, 0.0],
+            "knots": [{"x": 320.0, "y": 230.0, "in": [-5.0, -40.0], "out": [5.0, 40.0]}]
+        });
+        let written = written_connector(curve_with(json!({ "path": path })));
+        assert_eq!(written["path"], path, "{written}");
+    }
+
     /// The edited path of a connector travels in the file › A curve with no path writes no path.
     #[test]
     fn a_curve_with_no_path_writes_no_path() {
