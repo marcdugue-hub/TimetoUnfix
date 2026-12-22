@@ -294,6 +294,9 @@ export const fr: Record<Key, string> = {
 	'connectorStyle.route.elbow': 'Angle droit',
 	'connectorStyle.route.straight': 'Ligne droite',
 	'connectorStyle.route.curve': 'Courbe',
+	'connectorStyle.resetPath': 'Réinitialiser le tracé',
+	'connectorPath.hint':
+		'{alt}-clic sur la ligne : ajouter un point · {alt}-Maj-clic sur un point : le retirer',
 	'compose.sameWidth': 'Même largeur',
 	'compose.sameHeight': 'Même hauteur',
 	'compose.alignLeft': 'Aligner à gauche',

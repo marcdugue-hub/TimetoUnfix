@@ -120,6 +120,7 @@ redistributed in this repository.
 | `ui-compose-group.svg` | Composition palette, group | `combine` | Lucide 1.55.0 | ISC |
 | `ui-compose-ungroup.svg` | Composition palette, ungroup | `ungroup` | Lucide 1.55.0 | ISC |
 | `ui-text-box-reset.svg` | Reset text position button | `move` | Lucide 1.55.0 | ISC |
+| `ui-reset-path.svg` | Reset path button of the connector style bar (change `edit-bezier-connectors`) | `rotate-ccw` | Lucide 1.55.0 | ISC |
 | `ui-marker-reduce.svg` | Base toolbar, reduce a Base to a marker | `minimize-2` | Lucide 1.55.0 | ISC |
 | `ui-marker-enlarge.svg` | Base toolbar, enlarge a marker back into a Base | `maximize-2` | Lucide 1.55.0 | ISC |
 

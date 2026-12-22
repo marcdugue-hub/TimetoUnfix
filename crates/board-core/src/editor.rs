@@ -85,6 +85,9 @@ struct Pointing {
     inside_text_box: bool,
     /// A release under the drag distance selects the text box of the pressed shape.
     selects_text_box: bool,
+    /// An Alt press (without Shift) on the line of the curve that shows its path handles: a
+    /// release under the drag distance inserts a knot there (edit-bezier-connectors, design D3).
+    insert_knot: bool,
 }
 
 /// The unit a Shift press toggles when it is released as a click (`groups`, design D2).
@@ -161,6 +164,10 @@ struct Translating {
     /// do not move, but their parent is recomputed when the move ends and the change belongs to
     /// its undo step (crews-stay-on-move, design D3).
     stay: Vec<Shape>,
+    /// The edited curves outside the moved set whose two ends are attached to moved shapes, as
+    /// they were at the press: their knots move by the same offset (edit-bezier-connectors, design
+    /// D6), and they belong to the step of the move.
+    carried: Vec<Shape>,
     /// Built on the first move that needs the non-overlap rule.
     clamp: Option<TranslateClamp>,
     /// Offset currently applied to the moving shapes.
@@ -219,6 +226,9 @@ enum Gesture {
     /// A press on the label of a connector, which slides it along its line past the threshold
     /// (see `editor_connector_label.rs`).
     SlideLabel(connector_label::SlideLabel),
+    /// A press on a knot or a control handle of the selected curve (see
+    /// `editor_connector_path.rs`).
+    PathDrag(connector_path::PathDrag),
     /// Escape was pressed: ignore everything until the pointer is released.
     Canceled,
 }
@@ -894,6 +904,7 @@ impl Editor {
             Input::SetConnectorStyle { change, slot, .. } => {
                 self.set_connector_style(change, slot);
             }
+            Input::ResetPath { .. } => self.reset_path(),
             Input::Paste { fragment, x, y, .. } => {
                 if matches!(self.gesture, Gesture::Idle) {
                     self.paste_fragment(&fragment, pt(x, y));
@@ -1249,6 +1260,7 @@ impl Editor {
             fit: self.take_fit(),
             patch,
             lock_state: self.lock_state(),
+            path_handles: self.path_handles(),
         }
     }
 
@@ -1326,6 +1338,7 @@ impl Editor {
             && self.rotate_handle_at(screen).is_none()
             && self.resize_handle_at(screen).is_none()
             && self.end_handle_at(screen).is_none()
+            && self.path_handle_at(screen).is_none()
             && self.connection_handle_at(screen).is_none()
             && self.hit(press_doc).is_none()
     }
@@ -1368,6 +1381,7 @@ impl Editor {
                 before: self.selection.clone(),
                 inside_text_box: true,
                 selects_text_box: true,
+                insert_knot: false,
             });
             return;
         }
@@ -1383,6 +1397,11 @@ impl Editor {
         // An end handle of a selected connector, then a connection handle, win over the shape
         // under them, whatever modifier is held (connectors-draw, design D3).
         if self.press_on_end_handle(screen) {
+            return;
+        }
+        // A knot, then a control handle of the selected curve, win over its line, its label and
+        // the shapes under them (edit-bezier-connectors, design D4).
+        if self.press_on_path_handle(screen, mods) {
             return;
         }
         if self.press_on_connection_handle(screen) {
@@ -1414,6 +1433,7 @@ impl Editor {
                 before,
                 inside_text_box: false,
                 selects_text_box: false,
+                insert_knot: false,
             });
             return;
         }
@@ -1424,7 +1444,15 @@ impl Editor {
         {
             return;
         }
-        if let (true, Some(id)) = (mods.alt, &target) {
+        // Alt on a connector never duplicates it (edit-bezier-connectors, design D5): the press is
+        // the press without a modifier, and an Alt click on the line of the curve that shows its
+        // path handles inserts a knot at the release.
+        let on_connector = target
+            .as_ref()
+            .and_then(|id| self.doc.find(id))
+            .is_some_and(connectors_edit::is_line);
+        let alt_on_connector = mods.alt && on_connector;
+        if let (true, false, Some(id)) = (mods.alt, on_connector, &target) {
             // Alt on a shape duplicates: the selection when the pressed shape belongs to it, the
             // pressed shape alone otherwise. Shift changes nothing to it, and nothing is selected
             // before the release.
@@ -1446,10 +1474,11 @@ impl Editor {
                 before,
                 inside_text_box: false,
                 selects_text_box: false,
+                insert_knot: false,
             });
             return;
         }
-        if mods.shift {
+        if mods.shift && !alt_on_connector {
             // Shift starts an additive rectangle wherever the press lands. A release under the
             // threshold toggles the unit of the pressed shape instead, so nothing changes yet.
             let toggle = target.as_ref().map(|id| {
@@ -1470,11 +1499,17 @@ impl Editor {
                 before,
                 inside_text_box: false,
                 selects_text_box: false,
+                insert_knot: false,
             });
             return;
         }
         // A plain press (Alt on the background included) keeps today's behaviour: a click selects,
         // a drag on a shape moves, a drag on the background draws a replacing rectangle.
+        let insert_knot = alt_on_connector
+            && !mods.shift
+            && self
+                .path_handles()
+                .is_some_and(|h| Some(&h.id) == target.as_ref());
         let selects_text_box = target
             .as_ref()
             .is_some_and(|id| self.text_box_click(id, press_doc));
@@ -1499,6 +1534,7 @@ impl Editor {
             before,
             inside_text_box: false,
             selects_text_box,
+            insert_knot,
         });
     }
 
@@ -1578,6 +1614,10 @@ impl Editor {
                 self.slide_move(&mut g, screen);
                 self.gesture = Gesture::SlideLabel(g);
             }
+            Gesture::PathDrag(mut g) => {
+                self.path_drag_move(&mut g, screen);
+                self.gesture = Gesture::PathDrag(g);
+            }
             Gesture::Creating(c) => {
                 let (dx, dy) = (screen.x - c.press_screen.x, screen.y - c.press_screen.y);
                 // A press that becomes a drag draws a kind drawn by a drag; for any other kind it
@@ -1624,6 +1664,7 @@ impl Editor {
             Gesture::Rotating(r) => self.finish_rotating(r),
             Gesture::Connecting(c) => self.finish_connecting(c),
             Gesture::SlideLabel(g) => self.finish_slide(g),
+            Gesture::PathDrag(g) => self.finish_path_drag(g),
             Gesture::Pointing(p) => self.finish_pointing(p),
             Gesture::Brushing(_) | Gesture::Canceled | Gesture::Idle => {}
         }
@@ -1639,6 +1680,11 @@ impl Editor {
             }
             return;
         };
+        if p.insert_knot {
+            // An Alt click on the line of the curve showing its path handles (design D3).
+            self.insert_knot(&id, p.press_doc);
+            return;
+        }
         if p.duplicate.is_some() {
             // An Alt press released on the spot is a click without a copy: it selects the pressed
             // shape as a click does, going down one level when it is part of the selection.
@@ -1771,11 +1817,19 @@ impl Editor {
             .filter(|s| left.contains(&s.id))
             .cloned()
             .collect();
+        let carried = self
+            .doc
+            .shapes
+            .iter()
+            .filter(|s| !moving.contains(&s.id) && knots_carried(s, &moving))
+            .cloned()
+            .collect();
         Translating {
             press_doc,
             snapshot,
             moving,
             stay,
+            carried,
             clamp: None,
             accepted: pt(0.0, 0.0),
             guides: Vec::new(),
@@ -2001,7 +2055,13 @@ impl Editor {
     /// The history entry of a move: the moved shapes and the ones it left in place, so that the
     /// new parents are part of the same step.
     fn move_entry(&self, t: &Translating) -> Entry {
-        let before: Vec<Shape> = t.snapshot.iter().chain(&t.stay).cloned().collect();
+        let before: Vec<Shape> = t
+            .snapshot
+            .iter()
+            .chain(&t.stay)
+            .chain(&t.carried)
+            .cloned()
+            .collect();
         Entry::between(&before, &self.doc)
     }
 
@@ -2015,6 +2075,13 @@ impl Editor {
                 if let Some(c) = &s.connector {
                     d.connector = Some(connectors_edit::moved(c, t.accepted));
                 }
+                self.dirty.insert(s.id.clone());
+            }
+        }
+        // An edited curve whose two ends move by the same offset carries its knots (design D6).
+        for s in &t.carried {
+            if let (Some(d), Some(c)) = (self.doc.find_mut(&s.id), &s.connector) {
+                d.connector = Some(connectors_edit::moved(c, t.accepted));
                 self.dirty.insert(s.id.clone());
             }
         }
@@ -2061,7 +2128,7 @@ impl Editor {
     fn cancel_gesture(&mut self) -> bool {
         match std::mem::take(&mut self.gesture) {
             Gesture::Translating(t) => {
-                for s in &t.snapshot {
+                for s in t.snapshot.iter().chain(&t.carried) {
                     if let Some(d) = self.doc.find_mut(&s.id) {
                         *d = s.clone();
                         self.dirty.insert(s.id.clone());
@@ -2091,6 +2158,10 @@ impl Editor {
             }
             Gesture::SlideLabel(g) => {
                 self.cancel_slide(&g);
+                self.gesture = Gesture::Canceled;
+            }
+            Gesture::PathDrag(g) => {
+                self.cancel_path_drag(g);
                 self.gesture = Gesture::Canceled;
             }
             Gesture::Brushing(b) => self.cancel_brushing(b),
@@ -2311,6 +2382,9 @@ mod connector_style;
 #[path = "editor_connector_label.rs"]
 mod connector_label;
 
+#[path = "editor_connector_path.rs"]
+mod connector_path;
+
 #[path = "editor_connectors.rs"]
 pub(crate) mod connectors_edit;
 
@@ -2329,3 +2403,14 @@ mod document_style_edit;
 #[cfg(test)]
 #[path = "editor_tests.rs"]
 mod tests;
+
+/// True when `s` is an edited curve whose two ends are attached to shapes of `moving`
+/// (edit-bezier-connectors, design D6): a move carries its knots.
+fn knots_carried(s: &Shape, moving: &BTreeSet<ShapeId>) -> bool {
+    s.connector.as_ref().is_some_and(|c| {
+        c.path.is_some()
+            && c.ends()
+                .into_iter()
+                .all(|e| e.attachment().is_some_and(|(id, _)| moving.contains(id)))
+    })
+}

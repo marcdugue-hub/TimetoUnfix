@@ -440,6 +440,11 @@ export interface UiState {
 	 * running and no text open (spec `connectors`, connector-style design D7).
 	 */
 	connectorStyle: ConnectorStyleSession | null
+	/**
+	 * A curve connector shows its path handles (change `edit-bezier-connectors`, design D8): the
+	 * page shows the reminder of the path shortcuts on the desktop device class.
+	 */
+	pathHandles: boolean
 	/** The text being edited, while a shape is open for editing. */
 	editing: EditSession | null
 	/**
@@ -2584,6 +2589,14 @@ export class BoardGateway {
 		this.send({ type: 'setConnectorStyle', change, slot, t: performance.now() })
 	}
 
+	/**
+	 * Reset path of the connector style bar (change `edit-bezier-connectors`, design D7): every
+	 * selected connector drops its manual path, one history entry.
+	 */
+	resetPath(): void {
+		this.send({ type: 'resetPath', t: performance.now() })
+	}
+
 	/** The Group command: Cmd+G / Ctrl+G and the Group button. One input, one history entry. */
 	groupSelection(): void {
 		this.send({ type: 'groupUnits', t: performance.now() })
@@ -3644,6 +3657,7 @@ export class BoardGateway {
 			composition: this.compositionSession(delta),
 			shapeStyle: this.shapeStyleSession(delta),
 			connectorStyle: this.connectorStyleSession(delta),
+			pathHandles: delta.pathHandles !== undefined,
 			editing: this.session(delta),
 			lockState: delta.lockState,
 			lockBar: this.lockBarSession(delta),

@@ -5,10 +5,14 @@
 
 use std::collections::BTreeSet;
 
-use board_model::{Connector, Document, End, HitArea, Route, Shape, ShapeId, definition};
+use board_model::{
+    Connector, Document, End, HitArea, Knot, ManualPath, Route, Shape, ShapeId, definition,
+};
 
 use super::Editor;
-use crate::connectors::{EndGeom, anchor_direction, anchor_point, outward, route, route_bounds};
+use crate::connectors::{
+    EndGeom, anchor_direction, anchor_point, outward, route_bounds, route_with_path,
+};
 use crate::geometry::{BoxSpec, Pt, pt, rect_polygon};
 use crate::rotation;
 
@@ -62,7 +66,7 @@ pub(crate) fn settled(shapes: &[Shape], s: &Shape) -> Option<Shape> {
     let c = s.connector.as_ref()?;
     let start = end_geom(shapes, &c.from);
     let end = end_geom(shapes, &c.to);
-    let points = route(&start, &end, c.route);
+    let points = route_with_path(&start, &end, c.route, c.path.as_ref());
     let b = route_bounds(c.route, &points);
     let at = |e: &End, g: &EndGeom| End {
         x: g.point.x,
@@ -117,7 +121,8 @@ pub(crate) fn settle_document(doc: &mut Document) {
 /// The normalisation of the ends of an opened page (design D11): an attached end whose shape is
 /// not on the page or is not connectable, or whose anchor is missing, becomes a free end at its
 /// point; a shape of a line kind that holds no readable connector gets two free ends at the
-/// corners of its box, top left to bottom right. In memory only, never a step.
+/// corners of its box, top left to bottom right; a manual path on a route that is not a curve is
+/// dropped. In memory only, never a step.
 pub(crate) fn normalise_ends(doc: &mut Document) {
     let held: BTreeSet<ShapeId> = doc
         .shapes
@@ -134,7 +139,12 @@ pub(crate) fn normalise_ends(doc: &mut Document) {
             start_head: None,
             end_head: None,
             label_at: None,
+            path: None,
         });
+        // A manual path belongs to a curve only (edit-bezier-connectors, design D1).
+        if c.route != Route::Curve {
+            c.path = None;
+        }
         for end in [&mut c.from, &mut c.to] {
             let kept = end.attachment().is_some_and(|(id, _)| held.contains(id));
             if !kept {
@@ -203,6 +213,20 @@ pub(crate) fn moved(c: &Connector, offset: Pt) -> Connector {
             .iter()
             .map(|p| [p[0] + offset.x, p[1] + offset.y])
             .collect(),
+        // The knots of a manual path move with it; their handles are relative (edit-bezier-
+        // connectors, design D6).
+        path: c.path.as_ref().map(|path| ManualPath {
+            knots: path
+                .knots
+                .iter()
+                .map(|k| Knot {
+                    x: k.x + offset.x,
+                    y: k.y + offset.y,
+                    ..k.clone()
+                })
+                .collect(),
+            ..path.clone()
+        }),
         ..c.clone()
     }
 }

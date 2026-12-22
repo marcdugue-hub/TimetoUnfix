@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import type { Document } from '../src/core-pkg/board'
 import {
+	AUTO_ROUTE,
 	applyProperties,
 	armTool,
 	avatar,
@@ -23,6 +24,7 @@ import {
 	createPage,
 	createShape,
 	currentPage,
+	curveAB,
 	drag,
 	drag as dragOf,
 	dragShapeBy,
@@ -103,6 +105,8 @@ import {
 	reorderPage,
 	rotateTo,
 	readRoute as routeOf,
+	SPEC_PATH,
+	SPEC_ROUTE,
 	saveFile,
 	saveFile as saveOf,
 	scaleOption,
@@ -4547,5 +4551,120 @@ test.describe('The text sizes of the document travel in the file', () => {
 		const second = await saveFile(page)
 		expect(readTtufx(second.bytes).document).toEqual(readTtufx(first.bytes).document)
 		expect(second.bytes).toEqual(first.bytes)
+	})
+})
+
+test.describe('The edited path of a connector travels in the file', () => {
+	type Saved = { id: string; connector?: { route: string; path?: unknown } }
+	const savedConnector = (bytes: Uint8Array, id: string) =>
+		(
+			(readTtufx(bytes).document as unknown as { pages: { shapes: Saved[] }[] }).pages[0]?.shapes ??
+			[]
+		).find((s) => s.id === id)?.connector
+	const twoRects = () => [box160('A', 100, 100), box160('B', 380, 260)]
+
+	test('A path that cannot be read opens as the automatic curve', async ({ page }) => {
+		await fresh(page)
+		const k = curveAB('k')
+		;(k.connector as unknown as { path: unknown }).path = { start: [50, 0], end: 'left', knots: 7 }
+		const opened = await openFile(
+			page,
+			buildTtufx({ document: { shapes: [...twoRects(), k] } as unknown as Document }),
+		)
+		expect(await routeOf(opened, 'k')).toEqual(AUTO_ROUTE)
+		expect(await readHistory(opened)).toMatchObject({ undo: 0, redo: 0 })
+		expect(await opened.title()).toBe('TimeToUnfix')
+	})
+
+	test('A path on a straight connector is dropped', async ({ page }) => {
+		await fresh(page)
+		const k = joint(
+			'k',
+			{ shape: 'A', anchor: 'right' },
+			{ shape: 'B', anchor: 'left' },
+			'straight',
+		)
+		k.connector.path = SPEC_PATH
+		const opened = await openFile(
+			page,
+			buildTtufx({ document: { shapes: [...twoRects(), k] } as unknown as Document }),
+		)
+		expect(await routeOf(opened, 'k')).toEqual([
+			{ x: 260, y: 150 },
+			{ x: 380, y: 310 },
+		])
+		const saved = savedConnector((await saveFile(opened)).bytes, 'k')
+		expect(saved?.route).toBe('straight')
+		expect(saved).not.toHaveProperty('path')
+	})
+
+	test('An edited curve is written with its path', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [...twoRects(), curveAB('k')],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 320, y: 230 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await page.keyboard.down('Alt')
+		await click(page, { x: 320, y: 230 })
+		await page.keyboard.up('Alt')
+		const saved = savedConnector((await saveFile(page)).bytes, 'k') as
+			| { route: string; path?: unknown; points?: [number, number][] }
+			| undefined
+		expect(saved?.route).toBe('curve')
+		const path = saved?.path as
+			| {
+					start: number[]
+					end: number[]
+					knots: { x: number; y: number; in: number[]; out: number[] }[]
+			  }
+			| undefined
+		const r = (v: number) => Math.round(v * 100) / 100
+		const rs = (v: number[] | undefined) => (v ?? []).map(r)
+		expect(rs(path?.start)).toEqual([50, 0])
+		expect(rs(path?.end)).toEqual([-50, 0])
+		expect(path?.knots).toHaveLength(1)
+		const knot = path?.knots[0]
+		expect([r(knot?.x ?? 0), r(knot?.y ?? 0)]).toEqual([320, 230])
+		expect(rs(knot?.in)).toEqual([-5, -40])
+		expect(rs(knot?.out)).toEqual([5, 40])
+		expect((saved?.points ?? []).map(([x, y]) => [r(x), r(y)])).toEqual(
+			SPEC_ROUTE.map((p) => [p.x, p.y]),
+		)
+	})
+
+	test('An edited curve survives a save and an open', async ({ page }) => {
+		await fresh(page)
+		const first = await openFile(
+			page,
+			buildTtufx({
+				document: { shapes: [...twoRects(), curveAB('k', SPEC_PATH)] } as unknown as Document,
+			}),
+		)
+		const saved = await saveFile(first)
+		const opened = await openFile(first, saved.bytes, saved.name)
+		expect(await routeOf(opened, 'k')).toEqual(SPEC_ROUTE)
+		const k = (await shapeOf(opened, 'k')) as unknown as {
+			connector: { from: { shape?: string }; to: { shape?: string } }
+		}
+		expect([k.connector.from.shape, k.connector.to.shape]).toEqual(['A', 'B'])
+		await click(opened, { x: 289.77, y: 156.88 })
+		expect(await selectedIds(opened)).toEqual(['k'])
+		const knot = opened.locator('[data-part="path-knot"]')
+		await expect(knot).toHaveCount(1)
+		await expect(knot).toHaveAttribute('data-x', '320')
+		await expect(knot).toHaveAttribute('data-y', '230')
+	})
+
+	test('A curve with no path writes no path', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [...twoRects(), curveAB('k')] } as Document)
+		const first = await saveFile(page)
+		const second = await saveFile(page)
+		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
+		const saved = savedConnector(first.bytes, 'k')
+		expect(saved?.route).toBe('curve')
+		expect(saved).not.toHaveProperty('path')
 	})
 })

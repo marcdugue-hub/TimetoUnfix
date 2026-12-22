@@ -73,6 +73,7 @@ export const UI_ICON_KEYS = [
 	'ui-ellipsis',
 	'ui-lock',
 	'ui-unlock',
+	'ui-reset-path',
 ] as const
 
 export type UiIconKey = (typeof UI_ICON_KEYS)[number]

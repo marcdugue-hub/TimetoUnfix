@@ -30,6 +30,7 @@ import {
 	openEditor,
 	outlineDistance,
 	outlineOf,
+	type Pt,
 	pasteShortcut,
 	postIt,
 	presentShortcut,
@@ -1136,6 +1137,71 @@ test.describe('Alt and a drag duplicate a shape', () => {
 		const copy = back.find((s) => s.kind === 'crewBar')
 		expect(copy?.x).toBeCloseTo(500, 3)
 		expect(copy?.y).toBeCloseTo(300, 3)
+	})
+
+	test('An Alt drag on a connector moves it and adds no copy', async ({ page }) => {
+		await seed(page, {
+			shapes: [connector('k', { x: 300, y: 300 }, { x: 500, y: 400 })],
+			settings: { nonOverlap: false, guides: false, snap: false },
+		} as Document)
+		const before = await readShapes(page)
+		const history = await readHistory(page)
+		await dragRect(page, { x: 400, y: 300 }, { x: 500, y: 300 }, { hold: ['Alt'] })
+		expect(await addedSince(page, before)).toHaveLength(0)
+		expect(await selectedIds(page)).toEqual(['k'])
+		const ends = (s: Shape) => {
+			const c = (s as { connector?: { from: Pt; to: Pt } }).connector
+			return [c?.from.x, c?.from.y, c?.to.x, c?.to.y]
+		}
+		expect(ends(await readShape(page, 'k'))).toEqual([400, 300, 600, 400])
+		expect((await readHistory(page)).undo).toBe(history.undo + 1)
+		await undo(page)
+		expect(ends(await readShape(page, 'k'))).toEqual([300, 300, 500, 400])
+	})
+
+	test('An Alt drag on a selected connector moves the selection', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				connector('k', { x: 300, y: 300 }, { x: 500, y: 400 }),
+				bar('C', undefined, 300, 600, 200, 44),
+			],
+			settings: { nonOverlap: false, guides: false, snap: false },
+		} as Document)
+		await click(page, { x: 400, y: 300 })
+		await click(page, { x: 400, y: 620 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['k', 'C'])
+		const before = await readShapes(page)
+		await dragRect(page, { x: 400, y: 300 }, { x: 500, y: 300 }, { hold: ['Alt'] })
+		expect(await addedSince(page, before)).toHaveLength(0)
+		const k = (await readShape(page, 'k')) as { connector?: { from: Pt; to: Pt } }
+		expect([k.connector?.from.x, k.connector?.to.x]).toEqual([400, 600])
+		expect((await readShape(page, 'C')).x).toBe(400)
+	})
+
+	test('An Alt drag on another shape still duplicates the selected connector', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				rect('A', 100, 100),
+				rect('B', 400, 300),
+				connector('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }),
+			],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 180, y: 150 })
+		await click(page, { x: 480, y: 350 }, { shift: true })
+		await click(page, { x: 330, y: 250 }, { shift: true })
+		expect((await selectedIds(page)).sort()).toEqual(['A', 'B', 'k'])
+		const before = await readShapes(page)
+		await dragRect(page, { x: 180, y: 150 }, { x: 380, y: 150 }, { hold: ['Alt'] })
+		const added = await addedSince(page, before)
+		expect(added).toHaveLength(3)
+		const rects = added.filter((s) => s.kind === 'shapeRect').map((s) => s.id)
+		const copy = added.find((s) => s.kind === 'connector') as
+			| (Shape & { connector?: { from: { shape?: string }; to: { shape?: string } } })
+			| undefined
+		expect(rects).toHaveLength(2)
+		expect([copy?.connector?.from.shape, copy?.connector?.to.shape].sort()).toEqual(rects.sort())
+		expect((await selectedIds(page)).sort()).toEqual(added.map((s) => s.id).sort())
 	})
 })
 

@@ -32,6 +32,66 @@ export interface ConnectorData {
 	/** The arrowheads (change `connector-style`), absent for the default of each end. */
 	startHead?: HeadWord
 	endHead?: HeadWord
+	/** The manual path of an edited curve (change `edit-bezier-connectors`), absent for none. */
+	path?: PathData
+}
+
+/** A knot of a manual path: its point and the offsets of its two control handles. */
+export interface KnotData {
+	x: number
+	y: number
+	in: [number, number]
+	out: [number, number]
+}
+
+/**
+ * The manual path of an edited curve as `document.json` holds it (change `edit-bezier-connectors`,
+ * design D1): the offsets of the end control handles from their ends and the interior knots.
+ */
+export interface PathData {
+	start: [number, number]
+	end: [number, number]
+	knots: KnotData[]
+}
+
+/**
+ * The path of the specs on the curve from the right anchor of A at (100, 100) to the left anchor
+ * of B at (380, 260): the knot (320, 230) with the handles (315, 190) and (325, 270), the end
+ * handles (310, 150) and (330, 310).
+ */
+export const SPEC_PATH: PathData = {
+	start: [50, 0],
+	end: [-50, 0],
+	knots: [{ x: 320, y: 230, in: [-5, -40], out: [5, 40] }],
+}
+
+/** The route of the curve of `SPEC_PATH`. */
+export const SPEC_ROUTE = [
+	{ x: 260, y: 150 },
+	{ x: 310, y: 150 },
+	{ x: 315, y: 190 },
+	{ x: 320, y: 230 },
+	{ x: 325, y: 270 },
+	{ x: 330, y: 310 },
+	{ x: 380, y: 310 },
+]
+
+/** The automatic curve from the right anchor of A at (100, 100) to the left anchor of B at (380, 260). */
+export const AUTO_ROUTE = [
+	{ x: 260, y: 150 },
+	{ x: 360, y: 150 },
+	{ x: 280, y: 310 },
+	{ x: 380, y: 310 },
+]
+
+/**
+ * A curve connector `id` from the right anchor of `A` to the left anchor of `B`, holding the manual
+ * path given (none for the automatic curve).
+ */
+export function curveAB(id: string, path?: PathData): Shape & { connector: ConnectorData } {
+	const c = connector(id, { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }, 'curve')
+	if (path) c.connector.path = path
+	return c
 }
 
 /** An arrowhead word of a connector (spec `connectors`, change `connector-style`). */

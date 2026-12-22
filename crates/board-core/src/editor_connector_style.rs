@@ -57,6 +57,39 @@ impl Editor {
             self.record_step(Entry { ops });
         }
     }
+
+    /// Reset path (edit-bezier-connectors, design D7): every selected connector that holds a manual
+    /// path drops it and takes its automatic route again, as one history entry; nothing when none
+    /// holds one or a gesture runs. The selection is kept.
+    pub(super) fn reset_path(&mut self) {
+        if !matches!(self.gesture, Gesture::Idle) {
+            return;
+        }
+        let mut ops = Vec::new();
+        for id in self.selection.clone() {
+            let Some(before) = self
+                .doc
+                .find(&id)
+                .filter(|s| is_line(s) && s.connector.as_ref().is_some_and(|c| c.path.is_some()))
+                .cloned()
+            else {
+                continue;
+            };
+            let mut after = before.clone();
+            with(&mut after, |c| c.path = None);
+            if let Some(next) = settled(&self.doc.shapes, &after) {
+                after = next;
+            }
+            if let Some(slot) = self.doc.find_mut(&id) {
+                *slot = after.clone();
+            }
+            self.dirty.insert(id);
+            ops.push(Op::Modify { before, after });
+        }
+        if !ops.is_empty() {
+            self.record_step(Entry { ops });
+        }
+    }
 }
 
 /// `value`, or none when it is the default.
@@ -112,7 +145,14 @@ fn apply(shape: &mut Shape, change: &ConnectorStyleChange, slot: Option<u8>) {
         ConnectorStyleChange::EndHead(head) => {
             with(shape, |c| c.end_head = unless_default(*head, Head::Arrow));
         }
-        ConnectorStyleChange::Route(route) => with(shape, |c| c.route = *route),
+        // Another route drops the manual path, which belongs to the route it was drawn on
+        // (edit-bezier-connectors, design D7); the same route keeps it.
+        ConnectorStyleChange::Route(route) => with(shape, |c| {
+            if c.route != *route {
+                c.path = None;
+            }
+            c.route = *route;
+        }),
     }
 }
 

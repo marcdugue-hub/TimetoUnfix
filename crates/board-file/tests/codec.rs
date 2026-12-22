@@ -427,6 +427,9 @@ fn with_connector() -> Document {
         start_head: None,
         end_head: None,
         label_at: None,
+        // Every field a later change adds takes its default (`path` of edit-bezier-connectors).
+        ..serde_json::from_str::<Connector>(r#"{"from":{"x":0,"y":0},"to":{"x":0,"y":0}}"#)
+            .expect("a connector")
     });
     doc.shapes.push(c);
     doc.next_id = 3;

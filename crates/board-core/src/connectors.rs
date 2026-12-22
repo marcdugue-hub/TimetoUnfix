@@ -2,7 +2,7 @@
 //! of a shape and their outward directions, and the route of a connector from its two ends. Pure:
 //! no document, no clock, no random source; the editor is the only caller.
 
-use board_model::{Anchor, Primitive, Route, ShapeId};
+use board_model::{Anchor, ManualPath, Primitive, Route, ShapeId};
 
 use crate::geometry::{Bounds, BoxSpec, Poly, Pt, polygon_bounds, pt};
 
@@ -204,6 +204,36 @@ pub fn route(start: &EndGeom, end: &EndGeom, kind: Route) -> Vec<Pt> {
     }
 }
 
+/// The route of a connector from `start` to `end` with its manual path (edit-bezier-connectors,
+/// design D1 and D2): for a curve holding a path, the chain of cubic segments `start, start +
+/// path.start, k1 + in, k1, k1 + out, ..., end + path.end, end`; otherwise `route`. A path held by
+/// a route that is not a curve is ignored.
+pub fn route_with_path(
+    start: &EndGeom,
+    end: &EndGeom,
+    kind: Route,
+    path: Option<&ManualPath>,
+) -> Vec<Pt> {
+    let Some(path) = path.filter(|_| kind == Route::Curve) else {
+        return route(start, end, kind);
+    };
+    let (s, e) = (start.point, end.point);
+    let mut points = vec![s, pt(s.x + path.start[0], s.y + path.start[1])];
+    for k in &path.knots {
+        points.push(pt(k.x + k.handle_in[0], k.y + k.handle_in[1]));
+        points.push(pt(k.x, k.y));
+        points.push(pt(k.x + k.handle_out[0], k.y + k.handle_out[1]));
+    }
+    points.push(pt(e.x + path.end[0], e.y + path.end[1]));
+    points.push(e);
+    points
+}
+
+/// True when `points` is a chain of cubic segments: 3n + 1 points, n at least one.
+fn is_chain(points_len: usize) -> bool {
+    points_len >= 4 && (points_len - 1).is_multiple_of(3)
+}
+
 /// The pull of a curve, the distance of each control point from its end, is half of the distance
 /// between the two ends clamped between these two, in document units (connector-style, design D3).
 pub const CURVE_PULL_MIN: f64 = 20.0;
@@ -272,15 +302,19 @@ pub fn curve_point(points: &[[f64; 2]], t: f64) -> Pt {
 /// and for a curve its flattening at `CURVE_SEGMENTS` equal steps of the parameter. What the hit
 /// test reads.
 pub fn line_points(kind: Route, points: &[[f64; 2]]) -> Vec<[f64; 2]> {
-    if kind != Route::Curve || points.len() != 4 {
+    if kind != Route::Curve || !is_chain(points.len()) {
         return points.to_vec();
     }
-    (0..=CURVE_SEGMENTS)
-        .map(|i| {
-            let p = curve_point(points, f64::from(i) / f64::from(CURVE_SEGMENTS));
+    // Each segment of an edited curve, a group of four overlapping the next by one point, is
+    // flattened at the same steps (edit-bezier-connectors, design D2).
+    let mut line = vec![points[0]];
+    for segment in points.windows(4).step_by(3) {
+        line.extend((1..=CURVE_SEGMENTS).map(|i| {
+            let p = curve_point(segment, f64::from(i) / f64::from(CURVE_SEGMENTS));
             [p.x, p.y]
-        })
-        .collect()
+        }));
+    }
+    line
 }
 
 /// The lengths of the segments of a polyline.
@@ -353,16 +387,20 @@ pub fn fraction_of(kind: Route, points: &[[f64; 2]], p: Pt) -> f64 {
 /// box of the curve, from its ends and the extremes of each coordinate inside the curve, not the
 /// box of its control points.
 pub fn route_bounds(kind: Route, points: &[Pt]) -> Bounds {
-    let [p0, p1, p2, p3] = match (kind, points) {
-        (Route::Curve, [a, b, c, d]) => [*a, *b, *c, *d],
-        _ => return polygon_bounds(points),
-    };
-    let mut extremes = vec![p0, p3];
-    let c = [[p0.x, p1.x, p2.x, p3.x], [p0.y, p1.y, p2.y, p3.y]];
-    for v in c {
-        for t in extreme_parameters(v) {
-            let control = [[p0.x, p0.y], [p1.x, p1.y], [p2.x, p2.y], [p3.x, p3.y]];
-            extremes.push(curve_point(&control, t));
+    if kind != Route::Curve || !is_chain(points.len()) {
+        return polygon_bounds(points);
+    }
+    // The union of the exact box of each segment (edit-bezier-connectors, design D2).
+    let mut extremes = Vec::new();
+    for segment in points.windows(4).step_by(3) {
+        let [p0, p1, p2, p3] = [segment[0], segment[1], segment[2], segment[3]];
+        extremes.extend([p0, p3]);
+        let c = [[p0.x, p1.x, p2.x, p3.x], [p0.y, p1.y, p2.y, p3.y]];
+        for v in c {
+            for t in extreme_parameters(v) {
+                let control = [[p0.x, p0.y], [p1.x, p1.y], [p2.x, p2.y], [p3.x, p3.y]];
+                extremes.push(curve_point(&control, t));
+            }
         }
     }
     polygon_bounds(&extremes)

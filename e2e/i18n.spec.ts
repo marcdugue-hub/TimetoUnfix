@@ -3312,3 +3312,41 @@ test.describe('The notice of a refused clipboard is translated', () => {
 		)
 	})
 })
+
+test.describe('A reminder of the path shortcuts is shown while a path is edited', () => {
+	/** A French editor holding A and B joined by the curve `k`, the curve selected. */
+	async function frenchSelectedCurve(page: Page): Promise<void> {
+		await openEditorInFrench(page)
+		await seed(page, {
+			shapes: [
+				{ id: 'A', kind: 'shapeRect', x: 100, y: 100, w: 160, h: 100 },
+				{ id: 'B', kind: 'shapeRect', x: 380, y: 260, w: 160, h: 100 },
+				connector('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }, 'curve'),
+			],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 320, y: 230 })
+		expect(await selectedIds(page)).toEqual(['k'])
+	}
+
+	test('The reminder is translated', async ({ page }) => {
+		await openEditor(page)
+		test.skip(
+			await isMac(page),
+			'macOS names Option: see "The reminder names Option and Maj in French on macOS"',
+		)
+		await frenchSelectedCurve(page)
+		await expect(page.getByTestId('path-hint')).toHaveText(
+			'Alt-clic sur la ligne : ajouter un point · Alt-Maj-clic sur un point : le retirer',
+		)
+	})
+
+	test('The reminder names Option and Maj in French on macOS', async ({ page }) => {
+		await openEditor(page)
+		test.skip(!(await isMac(page)), 'another system names Alt: see "The reminder is translated"')
+		await frenchSelectedCurve(page)
+		await expect(page.getByTestId('path-hint')).toHaveText(
+			'Option-clic sur la ligne : ajouter un point · Option-Maj-clic sur un point : le retirer',
+		)
+	})
+})

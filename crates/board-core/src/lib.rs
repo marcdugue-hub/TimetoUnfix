@@ -37,12 +37,12 @@ pub mod textbox;
 pub use board_model::{
     Anchor, AssetRef, Avatar, ColorRefs, Connector, Definitions, Document, DocumentColor,
     DocumentProperties, End, ExportFormat, ExportSettings, Fragment, FrameRatio, Group, GroupId,
-    Head, HitArea, KindId, Patch, PatchOp, Primitive, Role, Route, Settings, Shape, ShapeDef,
-    ShapeId, TextBox, definition,
+    Head, HitArea, KindId, Knot, ManualPath, Patch, PatchOp, Primitive, Role, Route, Settings,
+    Shape, ShapeDef, ShapeId, TextBox, definition,
 };
 pub use delta::{
     Brush, Camera, Composition, ConnectionHandle, Delta, GroupOutline, MenuTarget, Outline,
-    PageInfo, SlideInfo,
+    PageInfo, PathControl, PathHandles, PathKnot, SlideInfo,
 };
 pub use editor::Editor;
 pub use editor::lock::LockState;

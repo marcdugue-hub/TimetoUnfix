@@ -88,6 +88,41 @@ pub struct ConnectionHandle {
     pub y: f64,
 }
 
+/// The path handles of the only selected curve connector (edit-bezier-connectors, design D4): its
+/// interior knots and the control handles of its curve, each with its index in the route and its
+/// point in document units. Session view data: never in the document.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct PathHandles {
+    pub id: ShapeId,
+    pub knots: Vec<PathKnot>,
+    pub controls: Vec<PathControl>,
+}
+
+/// An interior knot of a curve: its index in the route and its point.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct PathKnot {
+    pub index: usize,
+    pub x: f64,
+    pub y: f64,
+}
+
+/// A control handle of a curve: its index in the route, its point, and the point of the knot or
+/// the end it belongs to, where its arm ends.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct PathControl {
+    pub index: usize,
+    pub x: f64,
+    pub y: f64,
+    pub knot_x: f64,
+    pub knot_y: f64,
+}
+
 /// The box of a selected group, in document coordinates: the union of the boxes of its shapes,
 /// drawn as one dashed outline above the per-shape outlines (design D7).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -360,4 +395,9 @@ pub struct Delta {
     /// What the selection holds for the lock command (change `shape-lock`, design D3): the page
     /// names the command and hides the style toolbars of a locked selection.
     pub lock_state: crate::editor::lock::LockState,
+    /// The path handles to draw (edit-bezier-connectors, design D4): those of the only selected,
+    /// unlocked curve connector, absent otherwise and while the label is open or a gesture runs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub path_handles: Option<PathHandles>,
 }

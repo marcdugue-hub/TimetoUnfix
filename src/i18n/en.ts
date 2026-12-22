@@ -290,6 +290,8 @@ export const en = {
 	'connectorStyle.route.elbow': 'Right angle',
 	'connectorStyle.route.straight': 'Straight',
 	'connectorStyle.route.curve': 'Curve',
+	'connectorStyle.resetPath': 'Reset path',
+	'connectorPath.hint': '{alt}-click the line: add a point · {alt}-Shift-click a point: remove it',
 	'compose.sameWidth': 'Same width',
 	'compose.sameHeight': 'Same height',
 	'compose.alignLeft': 'Align left',

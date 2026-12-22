@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import { SYSTEM_STACK } from '../src/app/text/fonts'
 import type { Document, Group, Shape } from '../src/core-pkg/board'
 import {
+	AUTO_ROUTE,
 	armTool,
 	avatar,
 	BASES_ONLY,
@@ -19,11 +20,13 @@ import {
 	createPage,
 	createShape,
 	currentPage,
+	curveAB,
 	cutShortcut,
 	deletePage,
 	drag,
 	dragRect,
 	dragShapeBy,
+	drawFrom,
 	drawLasso,
 	drawnOrder,
 	duplicatePage,
@@ -73,6 +76,7 @@ import {
 	readGuides,
 	readHistory,
 	readPresentation,
+	readRoute,
 	readSequence,
 	readShape,
 	readShapes,
@@ -84,6 +88,8 @@ import {
 	reorderPage,
 	rotateTo,
 	rotationHandle,
+	SPEC_PATH,
+	SPEC_ROUTE,
 	saveFile,
 	seed,
 	selectAllShortcut,
@@ -4147,5 +4153,134 @@ test.describe('Flowchart symbol gestures use the edit history', () => {
 		expect(await readShapes(page)).toEqual([])
 		states.push([])
 		await replay(page, states)
+	})
+})
+
+test.describe('Editing the path of a connector is one undo step per gesture', () => {
+	/** The manual path of the connector `id`, as the document holds it. */
+	const pathOf = async (page: Page, id: string) =>
+		((await readShape(page, id)) as { connector?: { path?: unknown } }).connector?.path
+	const twoRects = (): Shape[] => [
+		{ id: 'A', kind: 'shapeRect', x: 100, y: 100, w: 160, h: 100 },
+		{ id: 'B', kind: 'shapeRect', x: 380, y: 260, w: 160, h: 100 },
+	]
+
+	test('Dragging a knot is one undo step', async ({ page }) => {
+		await seed(page, {
+			shapes: [...twoRects(), curveAB('k', SPEC_PATH)],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 289.77, y: 156.88 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		const before = await readHistory(page)
+		await drawFrom(page, { x: 320, y: 230 }, { x: 420, y: 230 })
+		expect((await readRoute(page, 'k'))[3]).toEqual({ x: 420, y: 230 })
+		expect((await readHistory(page)).undo).toBe(before.undo + 1)
+		await undo(page)
+		expect(await readRoute(page, 'k')).toEqual(SPEC_ROUTE)
+		expect(await pathOf(page, 'k')).toEqual(SPEC_PATH)
+	})
+
+	test('Dragging a control handle is one undo step', async ({ page }) => {
+		await seed(page, {
+			shapes: [...twoRects(), curveAB('k')],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 320, y: 230 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await drawFrom(page, { x: 360, y: 150 }, { x: 360, y: 210 })
+		expect((await readRoute(page, 'k'))[1]).toEqual({ x: 360, y: 210 })
+		await undo(page)
+		expect(await readRoute(page, 'k')).toEqual(AUTO_ROUTE)
+		expect(await pathOf(page, 'k')).toBeUndefined()
+	})
+
+	/** A click at a document point with Alt held, and Shift when `shift` is true. */
+	const altClick = async (page: Page, at: { x: number; y: number }, shift = false) => {
+		await page.keyboard.down('Alt')
+		if (shift) await page.keyboard.down('Shift')
+		await click(page, at)
+		if (shift) await page.keyboard.up('Shift')
+		await page.keyboard.up('Alt')
+	}
+
+	test('Inserting a knot is one undo step', async ({ page }) => {
+		await seed(page, {
+			shapes: [...twoRects(), curveAB('k')],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 320, y: 230 })
+		await altClick(page, { x: 320, y: 230 })
+		const after = await readRoute(page, 'k')
+		expect(after).toHaveLength(7)
+		await undo(page)
+		expect(await readRoute(page, 'k')).toEqual(AUTO_ROUTE)
+		expect(await pathOf(page, 'k')).toBeUndefined()
+		await redo(page)
+		expect(await readRoute(page, 'k')).toEqual(after)
+		expect(await pathOf(page, 'k')).toBeTruthy()
+	})
+
+	test('Removing a knot is one undo step', async ({ page }) => {
+		await seed(page, {
+			shapes: [...twoRects(), curveAB('k', SPEC_PATH)],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 289.77, y: 156.88 })
+		await altClick(page, { x: 320, y: 230 }, true)
+		expect(await readRoute(page, 'k')).toHaveLength(4)
+		await undo(page)
+		expect(await readRoute(page, 'k')).toEqual(SPEC_ROUTE)
+		expect(await pathOf(page, 'k')).toEqual(SPEC_PATH)
+	})
+
+	test('A canceled knot drag records no step', async ({ page }) => {
+		await seed(page, {
+			shapes: [...twoRects(), curveAB('k')],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 320, y: 230 })
+		await altClick(page, { x: 320, y: 230 })
+		expect(await readRoute(page, 'k')).toHaveLength(7)
+		await drawFrom(page, { x: 320, y: 230 }, { x: 420, y: 230 }, { release: false })
+		await page.keyboard.press('Escape')
+		await page.mouse.up()
+		await undo(page)
+		expect(await readRoute(page, 'k')).toEqual(AUTO_ROUTE)
+		expect(await pathOf(page, 'k')).toBeUndefined()
+	})
+
+	test('Reset path is one undo step', async ({ page }) => {
+		await seed(page, {
+			shapes: [...twoRects(), curveAB('k', SPEC_PATH)],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 289.77, y: 156.88 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await page.getByTestId('connector-reset-path').click()
+		expect(await readRoute(page, 'k')).toEqual(AUTO_ROUTE)
+		await undo(page)
+		expect(await readRoute(page, 'k')).toEqual(SPEC_ROUTE)
+		expect(await pathOf(page, 'k')).toEqual(SPEC_PATH)
+		await expect(page.locator('[data-part="path-knot"]')).toHaveCount(1)
+	})
+
+	test('Undoing a path choice gives the manual path back', async ({ page }) => {
+		await seed(page, {
+			shapes: [...twoRects(), curveAB('k', SPEC_PATH)],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 289.77, y: 156.88 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await page.getByTestId('connector-route').click()
+		await page.getByTestId('route-straight').click()
+		expect(await readRoute(page, 'k')).toHaveLength(2)
+		// The choice dropped the path: the undo must give it back.
+		expect(await pathOf(page, 'k')).toBeUndefined()
+		await undo(page)
+		const c = ((await readShape(page, 'k')) as { connector?: { route?: string } }).connector
+		expect(c?.route).toBe('curve')
+		expect(await pathOf(page, 'k')).toEqual(SPEC_PATH)
+		expect(await readRoute(page, 'k')).toEqual(SPEC_ROUTE)
 	})
 })

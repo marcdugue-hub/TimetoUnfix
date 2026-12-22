@@ -478,6 +478,9 @@ pub enum Input {
         heights: Vec<TextHeight>,
         t: f64,
     },
+    /// Reset path of the connector style bar (edit-bezier-connectors, design D7): every selected
+    /// connector drops its manual path, one step.
+    ResetPath { t: f64 },
     /// One choice of the connector style bar (connector-style, design D4).
     #[serde(rename_all = "camelCase")]
     SetConnectorStyle {

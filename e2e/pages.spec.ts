@@ -15,6 +15,7 @@ import {
 	createPage,
 	createShape,
 	currentPage,
+	curveAB,
 	deletePage,
 	drag,
 	drawnOrder,
@@ -53,6 +54,7 @@ import {
 	release,
 	renamePage,
 	reorderPage,
+	SPEC_PATH,
 	saveFile,
 	seed,
 	selectAllShortcut,
@@ -988,5 +990,25 @@ test.describe('Each page has a background color', () => {
 		await seed(page, pagedWithBackgrounds([note], [], ['#000000']))
 		await expect.poll(() => boardBackground(page)).toBe('#000000')
 		expect(await textColorOf(page, 'P')).toBe(before)
+	})
+})
+
+test.describe('An edited path travels with its connector', () => {
+	test('A duplicated page keeps the edited curve', async ({ page }) => {
+		await seed(page, paged([rect('A', 100, 100), rect('B', 380, 260), curveAB('k', SPEC_PATH)], []))
+		type Line = {
+			connector: { points: [number, number][]; from: { shape?: string }; to: { shape?: string } }
+		}
+		const original = (await pageShapes(page, 'page-0')).find((s) => s.id === 'k') as unknown as Line
+		expect(original.connector.points).toHaveLength(7)
+		await duplicatePage(page, 'page-0')
+		const copy = await readShapes(page)
+		expect(copy).toHaveLength(3)
+		for (const s of copy) expect(['A', 'B', 'k']).not.toContain(s.id)
+		const [a, b, k] = copy
+		if (!a || !b || !k) throw new Error('three shapes')
+		const c = (k as unknown as Line).connector
+		expect([c.from.shape, c.to.shape]).toEqual([a.id, b.id])
+		expect(c.points).toEqual(original.connector.points)
 	})
 })

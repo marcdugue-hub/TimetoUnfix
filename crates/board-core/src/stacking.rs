@@ -270,6 +270,7 @@ mod tests {
             start_head: None,
             end_head: None,
             label_at: None,
+            path: None,
         });
         s
     }

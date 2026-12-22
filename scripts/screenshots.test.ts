@@ -122,7 +122,8 @@ describe('The navigation screens are declared', () => {
 		// The whole declared list, exactly and in declared order: the six themed screens, these four,
 		// the three of the Hand tool (change `hand-tool`), the two of the zoom menu (change
 		// `zoom-shortcuts-fit`), the four of the context menus (change `board-context-menu`), then the
-		// local flowchart review screen (change `flowchart-symbols`, one picture, no themed look).
+		// local flowchart review screen (change `flowchart-symbols`, one picture, no themed look) and
+		// the local screen of an edited curve (change `edit-bezier-connectors`, the same).
 		const declared = [
 			'sign-in',
 			'owner-screen',
@@ -141,11 +142,14 @@ describe('The navigation screens are declared', () => {
 			'context-menu-board',
 			'context-menu-board-fr',
 			'flowchart-symbols',
+			'connector-path',
 		]
 		expect(SCREENS.map((s) => s.name)).toEqual(declared)
 		expect(expectedShots(selectScreens(SCREENS, []))).toEqual(
 			declared.flatMap((n) =>
-				n === 'flowchart-symbols' ? [`${n}.png`] : [`${n}.png`, `${n}--themed.png`],
+				n === 'flowchart-symbols' || n === 'connector-path'
+					? [`${n}.png`]
+					: [`${n}.png`, `${n}--themed.png`],
 			),
 		)
 	})
