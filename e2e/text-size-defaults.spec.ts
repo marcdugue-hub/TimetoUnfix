@@ -127,6 +127,29 @@ test.describe('The document gives a text size to each family of elements', () =>
 		}
 	})
 
+	test('Default flowchart labels draw at the Free shapes default size', async ({ page }) => {
+		const drawn: Record<string, number | null> = {}
+		const kinds = [
+			['shapeStart', { x: 350, y: 300 }],
+			['shapeSubprocess', { x: 650, y: 300 }],
+			['shapeRect', { x: 950, y: 300 }],
+		] as const
+		for (const [kind, at] of kinds) {
+			const id = await make(page, kind, at)
+			await page.keyboard.press('Enter')
+			await expect.poll(() => editingId(page)).toBe(id)
+			await page.keyboard.type('Go')
+			await page.keyboard.press('Escape')
+			drawn[kind] = await fontSizeOf(page, id)
+			expect((await readShape(page, id)).fontSize).toBeUndefined()
+			if (kind === 'shapeStart') {
+				const shape = await readShape(page, id)
+				expect((await labelFrame(page, id)).y).toBeGreaterThan(shape.y + shape.h)
+			}
+		}
+		expect(drawn).toEqual({ shapeStart: 16, shapeSubprocess: 16, shapeRect: 16 })
+	})
+
 	test('Individual flowchart label sizes override the family', async ({ page }) => {
 		const ids: string[] = []
 		for (const [kind, at, label] of flowchartSymbols) {
