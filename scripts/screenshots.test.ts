@@ -114,8 +114,8 @@ describe('The navigation screens are declared', () => {
 			names.flatMap((n) => [`${n}.png`, `${n}--themed.png`]).sort(),
 		)
 		// The whole declared list, exactly and in declared order: the six themed screens, these four,
-		// the three of the Hand tool (change `hand-tool`), then the two of the zoom menu (change
-		// `zoom-shortcuts-fit`).
+		// the three of the Hand tool (change `hand-tool`), the two of the zoom menu (change
+		// `zoom-shortcuts-fit`), then the four of the context menus (change `board-context-menu`).
 		const declared = [
 			'sign-in',
 			'owner-screen',
@@ -129,6 +129,10 @@ describe('The navigation screens are declared', () => {
 			'hand-tool-drag',
 			'zoom-menu-fit',
 			'zoom-menu-fit-fr',
+			'context-menu-selection',
+			'context-menu-selection-fr',
+			'context-menu-board',
+			'context-menu-board-fr',
 		]
 		expect(SCREENS.map((s) => s.name)).toEqual(declared)
 		expect(expectedShots(selectScreens(SCREENS, []))).toEqual(
@@ -189,5 +193,21 @@ describe('The screenshots stay out of git and out of CI', () => {
 			expect(readFileSync(repo(`.github/workflows/${workflow}`), 'utf8')).not.toContain(
 				'screenshots',
 			)
+	})
+})
+
+describe('The context menu screens are declared', () => {
+	it('The context menu screens are declared', () => {
+		const names = [
+			'context-menu-selection',
+			'context-menu-selection-fr',
+			'context-menu-board',
+			'context-menu-board-fr',
+		]
+		const chosen = selectScreens(SCREENS, names)
+		expect(chosen.every((s) => s.online)).toBe(true)
+		expect(expectedShots(chosen).sort()).toEqual(
+			names.flatMap((n) => [`${n}.png`, `${n}--themed.png`]).sort(),
+		)
 	})
 })
