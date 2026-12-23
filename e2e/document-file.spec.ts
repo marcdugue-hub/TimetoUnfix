@@ -4432,7 +4432,7 @@ test.describe('The tool set of a page travels in the file', () => {
 		expect(await currentPage(page)).toBe('p1')
 		const saved = await saveFile(page)
 		const opened = await openFile(page, saved.bytes, saved.name)
-		await expect(opened.getByTestId('palette-crew')).toBeVisible()
+		await expect(opened.getByTestId('palette-group-crew')).toBeVisible()
 		await expect(opened.getByTestId('palette-group-shapes')).toHaveCount(0)
 		await openToolsDialog(opened, 'Page 1')
 		expect(await switchStates(opened)).toEqual(statesWithOff(['diagram', 'owner']))
