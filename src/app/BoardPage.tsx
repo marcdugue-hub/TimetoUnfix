@@ -913,6 +913,8 @@ export function BoardPage({
 					])
 					if (cancelled) return
 					if ('refused' in read) return setTemplateMissing(true)
+					// No frame in a template (design D9): a paste leaves the frames out.
+					c.setFramesAllowed(false)
 					c.openInitial({ name: `${template}.ttufx`, bytes: read.bytes })
 					// Every change of the document is saved to the template, Save at once.
 					const saves = new TemplateAutosave(

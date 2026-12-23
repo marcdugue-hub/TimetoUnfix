@@ -1110,6 +1110,12 @@ export class BoardGateway {
 		this.publish()
 	}
 
+	/** Allows or refuses frames in this session: the template editor refuses them, so that a paste
+	 * leaves them out (change `personal-page-templates`, design D9). */
+	setFramesAllowed(on: boolean): void {
+		this.board.set_frames_allowed(on)
+	}
+
 	/** What Save and its shortcut do in place of a file, when set (the template editor). */
 	private saveHandler: (() => Promise<void>) | null = null
 
