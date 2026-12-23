@@ -353,6 +353,21 @@ describe('The template routes of the page', () => {
 })
 
 /**
+ * The catalogue of page templates (change `insert-page-template`, design D5): only
+ * `src/app/collab/catalogue.ts` names the `/catalogue` routes of the server.
+ */
+describe('The catalogue routes of the page', () => {
+	const files = sourceFiles(SRC)
+	const rel = (f: string) => relative(SRC, f).split('\\').join('/')
+	const route = /['"`]\/catalogue\b/
+
+	it('names /catalogue in src/app/collab/catalogue.ts only', () => {
+		const named = files.filter((f) => route.test(readFileSync(f, 'utf8'))).map(rel)
+		expect(named).toEqual(['app/collab/catalogue.ts'])
+	})
+})
+
+/**
  * The views of the presence (change `presence`, design D7): `src/app/presence/` draws what the
  * page gives it; it neither fetches nor opens a socket, and takes only types from `src/app/collab/`.
  */
