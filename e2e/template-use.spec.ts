@@ -1,6 +1,8 @@
+import { randomBytes } from 'node:crypto'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { deflateSync } from 'node:zlib'
 import { type Browser, expect, type Page, test } from '@playwright/test'
 import {
 	boardPage,
@@ -17,7 +19,7 @@ import { readShapes } from './helpers/editor'
 import { buildTtufxV2, manifestOf, sha256 } from './helpers/files'
 import { base, postIt } from './helpers/fixtures'
 import { redo, undo } from './helpers/gestures'
-import { pictureState, pngOf } from './helpers/images'
+import { pictureState, pngChunk, pngOf } from './helpers/images'
 import { joinAs, linkAddress, makeLink, openLink } from './helpers/links'
 import type { TestOwner } from './helpers/owners'
 import { currentPage, pageAt, pageNames, pageShapes, switchPage } from './helpers/pages'
@@ -380,5 +382,68 @@ test.describe('Inserting a template page is one undo step', () => {
 		await undo(page)
 		await expect.poll(() => pageNames(page)).toEqual(['Today'])
 		await page.context().close()
+	})
+})
+
+/** A PNG of 26 by 26 pixels of noise: about 2 000 bytes, which deflate cannot shrink. */
+function noisyPng(): Uint8Array {
+	const w = 26
+	const header = Buffer.alloc(13)
+	header.writeUInt32BE(w, 0)
+	header.writeUInt32BE(w, 4)
+	header.set([8, 2, 0, 0, 0], 8)
+	const rows = Array.from({ length: w }, () => Buffer.concat([Buffer.alloc(1), randomBytes(w * 3)]))
+	return new Uint8Array(
+		Buffer.concat([
+			Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+			pngChunk('IHDR', header),
+			pngChunk('IDAT', deflateSync(Buffer.concat(rows))),
+			pngChunk('IEND', Buffer.alloc(0)),
+		]),
+	)
+}
+
+test.describe('A refused insertion changes nothing and is explained', () => {
+	test('A template beyond the image quota is not inserted', async ({ browser }) => {
+		const picture = noisyPng()
+		expect(picture.length).toBeGreaterThan(1000)
+		const asset = sha256(picture)
+		const pictured = buildTtufxV2(
+			[
+				{
+					id: 'page-pictured',
+					name: 'Pictured',
+					shapes: [{ id: 'image-1', kind: 'image', x: 100, y: 100, w: 200, h: 200, asset }],
+				},
+			],
+			{ nextId: 10, assets: [{ id: asset, mime: 'image/png', size: picture.length }] },
+			{
+				manifest: manifestOf({ formatVersion: 2, title: 'Pictured' }),
+				assets: { [`${asset}.png`]: picture },
+			},
+		)
+		// A is the first owner of the whitelist, so the admin, whose quota is `admin_quota_bytes`.
+		const small = await startSignedIn(
+			fake,
+			[owner(32).email],
+			[
+				`templates_dir = ${JSON.stringify(catalogue({ 'pictured.ttufx': pictured }))}`,
+				'admin_quota_bytes = 1000',
+			],
+		)
+		try {
+			const { page } = await onToday(browser, owner(32), small)
+			await chooseTemplate(page, 'Pictured')
+			await expect(page.getByTestId('file-alert')).toHaveText(
+				'The template could not be inserted: your storage quota is full.',
+			)
+			expect(await pageNames(page)).toEqual(['Today'])
+			await undo(page)
+			expect(await pageNames(page)).toEqual(['Today'])
+			expect(await placed(page, 'page-today')).toEqual([['postIt', 100, 400]])
+			await page.context().close()
+		} finally {
+			await small.stop()
+		}
 	})
 })
