@@ -1,5 +1,13 @@
 import { spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+	chmodSync,
+	existsSync,
+	lstatSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -499,5 +507,83 @@ describe('The README explains the deployment', () => {
 		}
 		expect(section).toMatch(/^### Upgrade$/m)
 		expect(section).toMatch(/^### Rollback$/m)
+	})
+})
+
+/** The lines of the final stage of the image definition (after its last `FROM`). */
+function finalStage(): string[] {
+	const lines = read('crates/board-server/Dockerfile').split('\n')
+	const last = lines.map((line) => /^FROM\s/i.test(line)).lastIndexOf(true)
+	return lines.slice(last).filter((line) => line.trim() !== '' && !line.trim().startsWith('#'))
+}
+
+/** The uncommented value of `field = "<value>"` in a TOML text, if any. */
+function tomlString(text: string, field: string): string | undefined {
+	const line = text.split('\n').find((l) => l.startsWith(`${field} =`))
+	return line ? /=\s*"([^"]*)"/.exec(line)?.[1] : undefined
+}
+
+describe('The image carries the versioned catalogue', () => {
+	it('The image definition copies the catalogue', () => {
+		const stage = finalStage()
+		expect(stage).toContain('COPY templates /srv/templates')
+		for (const line of stage.filter((l) => /^COPY\b.*\btemplates\b/.test(l))) {
+			const target = line.trim().split(/\s+/).at(-1) ?? ''
+			expect(target, line).toBe('/srv/templates')
+		}
+		const configuration = read('crates/board-server/board-server.docker.toml')
+		expect(tomlString(configuration, 'templates_dir')).toBe('/srv/templates')
+	})
+
+	it('The catalogue folder holds only templates and its README', () => {
+		const dir = join(ROOT, 'templates')
+		expect(existsSync(dir), 'templates/').toBe(true)
+		const names = readdirSync(dir)
+		expect(names).toContain('README.md')
+		const wrong = names.filter((name) => {
+			if (!lstatSync(join(dir, name)).isFile()) return true
+			return name !== 'README.md' && !/^[a-z0-9][a-z0-9-]{0,63}\.ttufx$/.test(name)
+		})
+		expect(wrong).toEqual([])
+	})
+})
+
+describe('The deployment examples name the catalogue', () => {
+	it("The compose example keeps the image's catalogue", () => {
+		const { service } = compose()
+		const volumes = items(service, 'volumes')
+		expect(volumes.length).toBeGreaterThan(0)
+		const over = volumes.filter((volume) => {
+			const target = volume.split(':')[1] ?? volume
+			return target === '/srv/templates' || target.startsWith('/srv/templates/')
+		})
+		expect(over).toEqual([])
+	})
+})
+
+describe('The README explains how the catalogue ships', () => {
+	it('The README covers the catalogue', () => {
+		const readme = read('README.md')
+		const start = readme.indexOf('\n## Deploying the online server\n')
+		expect(start).toBeGreaterThanOrEqual(0)
+		const rest = readme.slice(start + 1)
+		const next = rest.indexOf('\n## ')
+		const section = next === -1 ? rest : rest.slice(0, next)
+		const begin = section.indexOf('\n### Page templates\n')
+		expect(begin, '### Page templates').toBeGreaterThanOrEqual(0)
+		const after = section.slice(begin + 1)
+		const end = after.indexOf('\n### ')
+		const sub = end === -1 ? after : after.slice(0, end)
+		for (const needed of [
+			'templates/',
+			'/srv/templates',
+			'templates_dir',
+			'template-refused',
+			'one page',
+			'image version',
+		]) {
+			expect(sub, needed).toContain(needed)
+		}
+		expect(sub).toMatch(/roll(s|ed)? back/i)
 	})
 })

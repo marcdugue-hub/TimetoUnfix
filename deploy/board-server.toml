@@ -111,6 +111,18 @@ max_theme_file_bytes = 1048576
 # The largest theme served, the sum of its files, in bytes (5 MiB); beyond, no theme is served.
 max_theme_bytes = 5242880
 
+# The catalogue of page templates (change server-template-catalogue): the catalogue of the image,
+# templates/ of the repository copied to /srv/templates, read and checked once at start and offered
+# read-only to the signed-in owners; it changes only with a new image version. Left out, an empty
+# catalogue. It may not be, hold or lie inside the data directory or the web root.
+templates_dir = "/srv/templates"
+# The largest template file, in bytes (5 MiB); a larger one is left out (template-refused).
+# max_template_bytes = 5242880
+# The most templates of the catalogue; beyond, the catalogue is empty (catalogue-refused).
+# max_templates = 100
+# The largest catalogue, the sum of its template files, in bytes (50 MiB); beyond, it is empty.
+# max_catalogue_bytes = 52428800
+
 # The sign-in of the owners (change owner-auth). The address of the server as the browsers reach
 # it: the redirect addresses given to the providers are <public_url>/auth/<provider>/callback, and
 # the sign out, the display name and the owner joins must come from its origin. Required with a
