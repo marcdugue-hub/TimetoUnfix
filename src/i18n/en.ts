@@ -662,6 +662,8 @@ export const en = {
 	'templates.empty': 'No templates yet.',
 	'templates.new': 'New template',
 	'templates.createRefused': 'The template could not be created: {reason}.',
+	'templates.label': 'Template',
+	'templates.cannotOpen': 'This template cannot be opened.',
 	'templates.exported': '“{page}” was exported to your templates.',
 	'templates.exportRefused': 'The page could not be exported as a template: {reason}.',
 	'templates.reasonTooMany': 'you have reached the number of templates this server allows',

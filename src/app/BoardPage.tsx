@@ -87,7 +87,7 @@ import { addOwner, readOwners, removeOwner } from './collab/owners'
 import { displayName, heldByOthers, initials, ordered, visible } from './collab/presence'
 import type { Role } from './collab/protocol'
 import { ReconnectBanner } from './collab/ReconnectBanner'
-import { importTemplate } from './collab/templates'
+import { importTemplate, readTemplate, readTemplates } from './collab/templates'
 import type { ServerLogo } from './collab/theme'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
 import { ExportDialog, type ExportInfo } from './export/ExportDialog'
@@ -124,6 +124,7 @@ import { STARTER_KIND, starterDocument } from './starter'
 import { TeamToolbar } from './TeamToolbar'
 import { Toolbar } from './Toolbar'
 import { templateReason } from './templates/reasons'
+import { TemplateScreen } from './templates/TemplateScreen'
 import type { TextCodec } from './text/layout'
 import { TextToolbar } from './text/TextToolbar'
 import { TouchToolbar } from './touch/TouchToolbar'
@@ -155,6 +156,15 @@ const PATH_HINT = {
 	pointerEvents: 'none',
 } as const
 
+/** The commands of the File group the template editor leaves out (change `personal-page-templates`,
+ * design D10). */
+const TEMPLATE_HIDDEN_COMMANDS: ReadonlySet<string> = new Set([
+	'new-button',
+	'open-button',
+	'save-as-button',
+	'properties-button',
+])
+
 /** The id of the Presentation panel, which the Presentation button controls (`aria-controls`). */
 const PRESENTATION_PANEL_ID = 'presentation-panel'
 
@@ -167,10 +177,14 @@ export function BoardPage({
 	host,
 	shell = false,
 	logo,
+	template = null,
 }: {
 	host: HostAdapter
 	shell?: boolean
 	logo?: Promise<ServerLogo | null>
+	/** The id of the personal template the page edits (`/?template=<id>`, change
+	 * `personal-page-templates`, design D10), or `null` for a board. */
+	template?: string | null
 }) {
 	// The class of the device (change `mobile-touch`, design D1, D7): a phone and a tablet show
 	// another set of bars; the desktop shell is always a desktop.
@@ -419,6 +433,10 @@ export function BoardPage({
 	const [exportable, setExportable] = useState(false)
 	// The state of the link of an online page (change `online-client`); `null` for a local page.
 	const [online, setOnline] = useState<OnlineState | null>(null)
+	// The template editor (change `personal-page-templates`, design D10): the title of the template
+	// once read, and whether its id is not a template of the owner.
+	const [templateTitle, setTemplateTitle] = useState<string | null>(null)
+	const [templateMissing, setTemplateMissing] = useState(false)
 	// The presence of the participants of an online board (change `presence`, design D6).
 	const [presence, setPresence] = useState<Presence | null>(null)
 	// The facilitation of an online board (change `facilitation`, design D6), and whether the page
@@ -874,7 +892,29 @@ export function BoardPage({
 			const online = file ? null : onlineAddress(window.location.search)
 			const transport = host.boardTransport
 			if (file) c.openInitial(file)
-			else if (online && transport) {
+			else if (template !== null) {
+				// The template editor (design D10): a local session seeded from the template's file,
+				// once the session of the owner is known; the hook is ready once it is open.
+				const fetcher = (input: string, init?: RequestInit) => fetch(input, init)
+				void readSession(fetcher).then(async (info) => {
+					if (cancelled) return
+					setAccount(info)
+					if (!info.signedIn) return setOnline('sign-in-required')
+					const csrf = info.csrf ?? ''
+					const [read, listed] = await Promise.all([
+						readTemplate(fetcher, csrf, template),
+						readTemplates(fetcher, csrf),
+					])
+					if (cancelled) return
+					if ('refused' in read) return setTemplateMissing(true)
+					c.openInitial({ name: `${template}.ttufx`, bytes: read.bytes })
+					const entry =
+						'refused' in listed ? undefined : listed.templates.find((e) => e.id === template)
+					setTemplateTitle(entry?.title ?? '')
+					exposeE2E(c, readLaser, readPresentation, () => renderCount.current)
+				})
+				return
+			} else if (online && transport) {
 				setOnlineMode(true)
 				const start = (address: string) => {
 					const joining = new OnlineClient(c, address, transport)
@@ -931,7 +971,7 @@ export function BoardPage({
 			unsubscribe?.()
 			client?.close()
 		}
-	}, [host, readLaser, readPresentation, openExport, openContextMenu, present])
+	}, [host, readLaser, readPresentation, openExport, openContextMenu, present, template])
 
 	// The requests of the agents for this window (change `agent-mcp`, design D7): answered through
 	// the gateway, like any input. The web host never delivers one.
@@ -1037,6 +1077,18 @@ export function BoardPage({
 		[csrf],
 	)
 	const canShare = online === 'joined' && ownerJoined && csrf !== undefined
+	// The title of the template editor in the top bar, with the word "Template" (design D10).
+	const templateHeading =
+		template !== null && templateTitle !== null ? (
+			<span className="template-heading">
+				<span className="template-name" data-testid="template-name">
+					{templateTitle || t('templates.untitled')}
+				</span>
+				<span className="template-label" data-testid="template-label">
+					{t('templates.label')}
+				</span>
+			</span>
+		) : null
 	// The notice of the board (change `personal-page-templates`, design D13): a polite live region,
 	// cleared after a few seconds; never in the document or the history.
 	const [notice, setNotice] = useState<string | null>(null)
@@ -1290,15 +1342,16 @@ export function BoardPage({
 					onHelp={openHelp}
 					helpButtonRef={helpButtonRef}
 					presentationOpen={presentationOpen}
-					presentation={tools.includes('presentation')}
+					presentation={tools.includes('presentation') && template === null}
 					onPresentation={togglePresentation}
 					presentationPanelId={PRESENTATION_PANEL_ID}
 					presentationButtonRef={presentationButtonRef}
 					onAgentSkill={host.installSkill ? openSkill : undefined}
 					agentSkillButtonRef={agentSkillButtonRef}
 					lead={leadButton}
-					status={followStatus}
-					participants={presenceList}
+					status={template === null ? followStatus : templateHeading}
+					participants={template === null ? presenceList : accountMenu(t)}
+					hiddenCommands={template === null ? undefined : TEMPLATE_HIDDEN_COMMANDS}
 					agentBadge={
 						agentLive && host.installSkill ? (
 							<AgentBadge
@@ -1327,25 +1380,27 @@ export function BoardPage({
 			>
 				{/* The page control comes first in the area, so that the keyboard path goes from the
 				    Display group to it (change `pages-ui`, design D1). */}
-				<PageControl
-					t={t}
-					pages={pages}
-					currentPage={currentPage}
-					onSwitch={(id) => gateway.current?.switchPage(id)}
-					onCreate={() => gateway.current?.createPage()}
-					onRename={(id, name) => gateway.current?.renamePage(id, name)}
-					onDuplicate={(id, name) => gateway.current?.duplicatePage(id, name)}
-					onDelete={(id) => gateway.current?.deletePage(id)}
-					holdsShapes={(id) => gateway.current?.pageHoldsShapes(id) ?? false}
-					onReorder={(id, index) => gateway.current?.reorderPage(id, index)}
-					documentColors={paletteColors}
-					onBackground={(id, choice) => gateway.current?.setPageBackground(id, choice)}
-					onPageTools={(id, column, family, shown) =>
-						gateway.current?.setPageTools(id, column, family, shown)
-					}
-					pageOps={pageOps}
-					onExportTemplate={canShare ? (id) => void exportTemplate(id) : undefined}
-				/>
+				{template === null && (
+					<PageControl
+						t={t}
+						pages={pages}
+						currentPage={currentPage}
+						onSwitch={(id) => gateway.current?.switchPage(id)}
+						onCreate={() => gateway.current?.createPage()}
+						onRename={(id, name) => gateway.current?.renamePage(id, name)}
+						onDuplicate={(id, name) => gateway.current?.duplicatePage(id, name)}
+						onDelete={(id) => gateway.current?.deletePage(id)}
+						holdsShapes={(id) => gateway.current?.pageHoldsShapes(id) ?? false}
+						onReorder={(id, index) => gateway.current?.reorderPage(id, index)}
+						documentColors={paletteColors}
+						onBackground={(id, choice) => gateway.current?.setPageBackground(id, choice)}
+						onPageTools={(id, column, family, shown) =>
+							gateway.current?.setPageTools(id, column, family, shown)
+						}
+						pageOps={pageOps}
+						onExportTemplate={canShare ? (id) => void exportTemplate(id) : undefined}
+					/>
+				)}
 				<svg
 					ref={svgRef}
 					data-testid="board"
@@ -1362,6 +1417,7 @@ export function BoardPage({
 							online === 'not-owner' ||
 							online === 'in-trash' ||
 							(online !== null && isLinkRefusal(online)) ||
+							templateMissing ||
 							nameRequest
 								? 'hidden'
 								: undefined,
@@ -1628,7 +1684,7 @@ export function BoardPage({
 					definitions={definitions}
 					stages={stages}
 					tool={tool}
-					offered={tools}
+					offered={template === null ? tools : tools.filter((family) => family !== 'presentation')}
 					reader={onlineRole === 'reader'}
 					onTool={(kind) => gateway.current?.setTool(kind)}
 					onLegend={() => gateway.current?.showLegend()}
@@ -1768,6 +1824,7 @@ export function BoardPage({
 				/>
 			)}
 			{online === 'in-trash' && <TrashScreen t={screenT} logo={logo} />}
+			{templateMissing && <TemplateScreen t={screenT} documentsAddress={documentsAddress()} />}
 			{online === 'not-owner' && (
 				<OwnerScreen t={screenT} logo={logo}>
 					<div className="owner-screen-account">{accountMenu(screenT)}</div>

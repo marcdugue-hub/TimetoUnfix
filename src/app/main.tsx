@@ -47,11 +47,16 @@ const returned = {
 }
 // The privacy page of the online server (change `account-deletion-privacy`, design D9).
 const privacy = !window.ttufx && isPrivacyAddress(window.location)
+// The template editor of the online server (change `personal-page-templates`, design D10).
+const template = window.ttufx ? null : new URLSearchParams(window.location.search).get('template')
 // The theme of the online server (change `server-theme`, design D7): read once in the online mode
 // only, never by the desktop app; its stylesheet goes after the page's own.
 const online =
 	!window.ttufx &&
-	(privacy || documents || new URLSearchParams(window.location.search).has('board'))
+	(privacy ||
+		documents ||
+		template !== null ||
+		new URLSearchParams(window.location.search).has('board'))
 const theme = online ? readTheme(fetcher) : null
 void theme?.then(({ stylesheet }) => {
 	if (stylesheet === null) return
@@ -127,7 +132,7 @@ createRoot(root).render(
 				logo={logo}
 			/>
 		) : (
-			<BoardPage host={host} shell={!!window.ttufx} logo={logo} />
+			<BoardPage host={host} shell={!!window.ttufx} logo={logo} template={template} />
 		)}
 	</StrictMode>,
 )
