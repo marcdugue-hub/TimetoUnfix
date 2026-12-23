@@ -96,6 +96,7 @@ const GROUPS: readonly Omit<PaletteGroup, 'tiles'>[] = [
 export function paletteGroups(
 	definitions: readonly ShapeDef[],
 	_offered?: readonly ToolFamily[],
+	_options?: { reader?: boolean },
 ): PaletteGroup[] {
 	const visible = definitions.filter((definition) => definition.inPalette && !definition.legacy)
 	return GROUPS.map((group) => ({
