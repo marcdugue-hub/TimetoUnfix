@@ -191,7 +191,9 @@ pub(super) fn ends_kept(route: &[Pt], start: Option<Dir>, end: Option<Dir>) -> V
 
 /// The follow rule (design D5): `route` as it was last drawn, its ends moved to `start` and `end`.
 /// The point next to each end takes the end's coordinate across the axis of the segment that
-/// joined them, the other points stay, and an attached end whose direction no longer lies along
+/// joined them, with the points that lay on one straight line with it along that axis (a point
+/// inserted on the first or last segment and the elbow after it), the other points stay, and an
+/// attached end whose direction no longer lies along
 /// that axis gets a stub (`ends_kept`). When the stored end was not in line with its point (a
 /// file that holds stale ends), a point already in line with the new end stays, and otherwise the
 /// axis is the one across the next segment, else the direction of the end.
@@ -210,7 +212,7 @@ pub(super) fn followed(
         } else if (old.x - p.x).abs() <= SAME {
             false
         } else if (new.x - p.x).abs() <= SAME || (new.y - p.y).abs() <= SAME {
-            return;
+            return None;
         } else if let Some(n) = next.filter(|n| !same(*n, *p)) {
             !is_horizontal(*p, n)
         } else if let Some(d) = dir {
@@ -223,11 +225,30 @@ pub(super) fn followed(
         } else {
             p.x = new.x;
         }
+        Some(horizontal)
     };
+    // The points after `i` (in the order of `chain`) that lay on its line along the slide move
+    // with it, so that no segment of the run turns diagonal.
+    let carry =
+        |out: &mut [Pt], i: usize, horizontal: bool, chain: &mut dyn Iterator<Item = usize>| {
+            for k in chain {
+                if horizontal && (route[k].y - route[i].y).abs() <= SAME {
+                    out[k].y = out[i].y;
+                } else if !horizontal && (route[k].x - route[i].x).abs() <= SAME {
+                    out[k].x = out[i].x;
+                } else {
+                    break;
+                }
+            }
+        };
     let next = (last > 2).then(|| route[2]);
-    slide(route[0], start, &mut out[1], next, start_dir);
+    if let Some(h) = slide(route[0], start, &mut out[1], next, start_dir) {
+        carry(&mut out, 1, h, &mut (2..last));
+    }
     let previous = (last > 2).then(|| out[last - 2]);
-    slide(route[last], end, &mut out[last - 1], previous, end_dir);
+    if let Some(h) = slide(route[last], end, &mut out[last - 1], previous, end_dir) {
+        carry(&mut out, last - 1, h, &mut (1..last - 1).rev());
+    }
     out[0] = start;
     out[last] = end;
     ends_kept(&out, start_dir, end_dir)
