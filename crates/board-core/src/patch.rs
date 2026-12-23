@@ -34,6 +34,7 @@ fn key(op: &PatchOp) -> (u8, String, String) {
         PatchOp::PageRename { id, .. } => (4, String::new(), id.0.clone()),
         PatchOp::PageMove { id, .. } => (5, String::new(), id.0.clone()),
         PatchOp::PageBackground { id, .. } => (6, String::new(), id.0.clone()),
+        PatchOp::PageTools { id, .. } => (11, String::new(), id.0.clone()),
         PatchOp::Slides { .. } => (7, String::new(), String::new()),
         PatchOp::DocumentColors { .. } => (8, String::new(), String::new()),
         PatchOp::Settings { .. } => (9, String::new(), String::new()),
@@ -168,6 +169,8 @@ pub fn apply_op(doc: &mut Document, op: &PatchOp) -> Effect {
                 page.background_ref = *slot;
             }
         }
+        // The remote tool set is applied by section 3 of change `page-tool-sets`.
+        PatchOp::PageTools { .. } => {}
         PatchOp::Slides { ids } => doc.presentation.clone_from(ids),
         PatchOp::DocumentColors { colors } => doc.document_colors.clone_from(colors),
         PatchOp::Settings { settings } => doc.settings = settings.clone(),
