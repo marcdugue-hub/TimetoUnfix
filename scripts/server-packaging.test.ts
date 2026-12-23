@@ -560,3 +560,30 @@ describe('The deployment examples name the catalogue', () => {
 		expect(over).toEqual([])
 	})
 })
+
+describe('The README explains how the catalogue ships', () => {
+	it('The README covers the catalogue', () => {
+		const readme = read('README.md')
+		const start = readme.indexOf('\n## Deploying the online server\n')
+		expect(start).toBeGreaterThanOrEqual(0)
+		const rest = readme.slice(start + 1)
+		const next = rest.indexOf('\n## ')
+		const section = next === -1 ? rest : rest.slice(0, next)
+		const begin = section.indexOf('\n### Page templates\n')
+		expect(begin, '### Page templates').toBeGreaterThanOrEqual(0)
+		const after = section.slice(begin + 1)
+		const end = after.indexOf('\n### ')
+		const sub = end === -1 ? after : after.slice(0, end)
+		for (const needed of [
+			'templates/',
+			'/srv/templates',
+			'templates_dir',
+			'template-refused',
+			'one page',
+			'image version',
+		]) {
+			expect(sub, needed).toContain(needed)
+		}
+		expect(sub).toMatch(/roll(s|ed)? back/i)
+	})
+})
