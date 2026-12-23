@@ -13,6 +13,18 @@ export interface RowMenuGroup {
 	items: RowMenuItem[]
 }
 
+/** The items of the menu in their groups (design D6): the folder change adds `move` to the first. */
 export function rowMenuGroups(): RowMenuGroup[] {
-	return []
+	return [
+		{
+			items: [
+				{ id: 'rename', label: 'documents.rename' },
+				{ id: 'duplicate', label: 'documents.duplicate' },
+				{ id: 'share', label: 'documents.share' },
+				{ id: 'versions', label: 'versions.button' },
+				{ id: 'download', label: 'documents.download' },
+			],
+		},
+		{ items: [{ id: 'delete', label: 'documents.delete', danger: true }] },
+	]
 }
