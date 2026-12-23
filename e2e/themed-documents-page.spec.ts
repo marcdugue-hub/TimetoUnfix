@@ -143,10 +143,17 @@ test.describe('The documents page sets its primary and destructive actions apart
 		expect(await computed(importing, 'border-top-style')).toBe('solid')
 		expect(await computed(importing, 'border-top-color')).toBe('rgb(138, 138, 138)')
 		expect(await computed(importing, 'color')).toBe('rgb(26, 26, 26)')
-		const heading = section(page, 'My boards').getByRole('heading', { name: 'My boards' })
-		const top = (await box(heading)).y
-		expect((await box(create)).y).toBeLessThan(top)
-		expect((await box(importing)).y).toBeLessThan(top)
+		// Both inside the card My boards, below its heading and above the row of Plan.
+		const mine = section(page, 'My boards')
+		await expect(button(mine, 'New board')).toBeVisible()
+		await expect(button(mine, 'Import a board')).toBeVisible()
+		const heading = await box(mine.getByRole('heading', { name: 'My boards' }))
+		const plan = await box(row(page, 'My boards', 'Plan'))
+		for (const control of [create, importing]) {
+			const at = await box(control)
+			expect(at.y).toBeGreaterThanOrEqual(heading.y + heading.height)
+			expect(at.y + at.height).toBeLessThanOrEqual(plan.y)
+		}
 		await page.context().close()
 	})
 
