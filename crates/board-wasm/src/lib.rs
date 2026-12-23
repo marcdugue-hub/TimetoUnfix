@@ -404,6 +404,19 @@ impl Board {
         Ok(self.editor.document().clone().into_ts()?)
     }
 
+    /// The one-page document of the page `page_id` as a personal template (change
+    /// `personal-page-templates`, design D8): the page builds its file as a Save does.
+    pub fn page_template(&self, page_id: &str) -> Result<Ts<Document>, JsError> {
+        let page = board_model::PageId::new(page_id);
+        Ok(board_core::template::page_template(self.editor.document(), &page).into_ts()?)
+    }
+
+    /// Allows or refuses frames in this session: the template editor refuses them, so that a
+    /// paste leaves them out (change `personal-page-templates`, design D9).
+    pub fn set_frames_allowed(&mut self, on: bool) {
+        self.editor.set_frames_allowed(on);
+    }
+
     /// The language the document records (`i18n`, `document-file`), or nothing when it records
     /// none: the page then follows the locale of the host. No new state and no copy kept: the page
     /// reads it after a seed, after an open and after a change with the language control.

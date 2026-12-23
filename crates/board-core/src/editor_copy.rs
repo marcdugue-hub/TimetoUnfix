@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use board_model::{Document, Fragment, Group, GroupId, Shape, ShapeId, definition};
+use board_model::{Document, Family, Fragment, Group, GroupId, Shape, ShapeId, definition};
 
 use super::connectors_edit::{moved, remap_ends};
 use super::{Editor, shape_polygon};
@@ -147,8 +147,25 @@ impl Editor {
             _ => 0,
         };
         let offset = PASTE_CASCADE * f64::from(times);
-        let center = pt(at.x + offset, at.y + offset);
-        if !self.insert_copies(fragment, &Anchor::Center(center)) {
+        let mut center = pt(at.x + offset, at.y + offset);
+        let mut pasted = fragment.clone();
+        if self.frames_refused {
+            // The template editor (change `personal-page-templates`, design D9): the frames are
+            // left out and the rest lands where it would have landed with them.
+            let kept: Vec<Shape> = fragment
+                .shapes
+                .iter()
+                .filter(|s| !definition(&s.kind).is_some_and(|d| d.family == Family::Frame))
+                .cloned()
+                .collect();
+            if kept.len() < fragment.shapes.len() && !kept.is_empty() {
+                let all = center_of(&fragment.shapes.iter().map(shape_polygon).collect::<Vec<_>>());
+                let rest = center_of(&kept.iter().map(shape_polygon).collect::<Vec<_>>());
+                center = pt(center.x + rest.x - all.x, center.y + rest.y - all.y);
+            }
+            pasted.shapes = kept;
+        }
+        if !self.insert_copies(&pasted, &Anchor::Center(center)) {
             return;
         }
         self.paste_repeat = Some(PasteRepeat {

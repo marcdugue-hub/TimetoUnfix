@@ -302,6 +302,9 @@ pub struct Editor {
     /// The last paste, for the cascade of a content pasted again at the same centre (`clipboard`,
     /// "Pasting the same copy again cascades"). Session state: never a record.
     paste_repeat: Option<copying::PasteRepeat>,
+    /// True in the template editor (change `personal-page-templates`, design D9): a paste leaves
+    /// out the frames of the clipboard. Session state, never a record.
+    frames_refused: bool,
     /// The document as the last Save or Open left it, for the parts the history does not hold
     /// (spec `undo-redo`, design D1). Session state, never written and never an undo step.
     saved: Saved,
@@ -618,8 +621,11 @@ impl Editor {
     }
 
     /// The kind of the armed creation tool, if any.
-    /// Allows or refuses frames in this session (change `personal-page-templates`, design D9).
-    pub fn set_frames_allowed(&mut self, _on: bool) {}
+    /// Allows or refuses frames in this session (change `personal-page-templates`, design D9):
+    /// refused, a paste leaves out the frames of the clipboard. Session state, kept across opens.
+    pub fn set_frames_allowed(&mut self, on: bool) {
+        self.frames_refused = !on;
+    }
 
     pub fn tool(&self) -> Option<&str> {
         self.tool.as_ref().map(KindId::as_str)
