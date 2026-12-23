@@ -171,4 +171,14 @@ export const SCREENS: readonly Screen[] = [
 		title:
 			'The documents page with the dialog New board from template open: Server templates with "Team start" and Copy to my templates, My templates with "Crews", Close',
 	},
+	{
+		name: 'templates-menu-fr',
+		online: true,
+		title: 'The screen of templates-menu in French',
+	},
+	{
+		name: 'new-board-from-template-fr',
+		online: true,
+		title: 'The screen of new-board-from-template in French',
+	},
 ]

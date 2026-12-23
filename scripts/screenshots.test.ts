@@ -162,9 +162,11 @@ describe('The navigation screens are declared', () => {
 			'template-editor-fr',
 			'template-export-menu',
 			'template-export-menu-fr',
-			// The two of the use of page templates (change `insert-page-template`, online).
+			// The four of the use of page templates (change `insert-page-template`, online).
 			'templates-menu',
 			'new-board-from-template',
+			'templates-menu-fr',
+			'new-board-from-template-fr',
 		]
 		expect(SCREENS.map((s) => s.name)).toEqual(declared)
 		expect(expectedShots(selectScreens(SCREENS, []))).toEqual(
