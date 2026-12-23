@@ -11,6 +11,7 @@ import { ShareDialog, type ShareDialogProps } from '../share/ShareDialog'
 import { ServerLogo } from '../theme/ServerLogo'
 import { DocumentsAbout } from './DocumentsAbout'
 import { MoreMenu } from './MoreMenu'
+import { NewFromTemplateDialog } from './NewFromTemplateDialog'
 import { matches } from './search'
 import { type TemplatesCalls, TemplatesCard } from './TemplatesCard'
 import { type VersionsCalls, VersionsDialog } from './VersionsDialog'
@@ -123,6 +124,9 @@ export function DocumentsPage({
 	const [list, setList] = useState<DocumentsList | null>(null)
 	/** The board whose title is being edited, and the title typed. */
 	const [query, setQuery] = useState('')
+	/** The dialog New board from template is open (change `insert-page-template`, design D7). */
+	const [fromTemplate, setFromTemplate] = useState(false)
+	const closeFromTemplate = useCallback(() => setFromTemplate(false), [])
 	/** The board whose Share dialog is open, with its pages and calls. */
 	const [sharing, setSharing] = useState<{
 		name: string
@@ -472,6 +476,15 @@ export function DocumentsPage({
 								>
 									{t('documents.import')}
 								</button>
+								{/* New board from template (change `insert-page-template`, design D7). */}
+								<button
+									type="button"
+									className="documents-button"
+									aria-haspopup="dialog"
+									onClick={() => setFromTemplate(true)}
+								>
+									{t('documents.fromTemplate')}
+								</button>
 							</div>,
 						)}
 						{boards('documents.shared', list.shared)}
@@ -500,6 +513,7 @@ export function DocumentsPage({
 						{t('account.delete')}
 					</button>
 				</section>
+				{fromTemplate && <NewFromTemplateDialog t={t} onClose={closeFromTemplate} />}
 				{deleting && (
 					<DeleteAccountDialog
 						t={t}

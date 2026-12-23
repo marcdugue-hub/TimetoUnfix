@@ -689,6 +689,8 @@ export const en = {
 	'templates.reasonFailed': 'the server did not accept it',
 	'alert.templateInsert': 'The template could not be inserted: {reason}.',
 	'templates.reasonQuota': 'your storage quota is full',
+	'documents.fromTemplate': 'New board from template',
+	'documents.close': 'Close',
 } as const
 
 export type Key = keyof typeof en

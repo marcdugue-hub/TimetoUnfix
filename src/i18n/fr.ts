@@ -707,4 +707,6 @@ export const fr: Record<Key, string> = {
 	'templates.reasonFailed': "le serveur ne l'a pas accepté",
 	'alert.templateInsert': "Le modèle n'a pas pu être inséré : {reason}.",
 	'templates.reasonQuota': 'votre quota de stockage est plein',
+	'documents.fromTemplate': 'Nouveau tableau depuis un modèle',
+	'documents.close': 'Fermer',
 }
