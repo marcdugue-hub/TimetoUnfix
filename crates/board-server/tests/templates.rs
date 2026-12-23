@@ -688,3 +688,38 @@ mod only_signed_in_owners_read_the_catalogue {
         assert_eq!(ids(&server.catalogue().await), ["team-start"]);
     }
 }
+
+mod nothing_publishes_to_the_catalogue {
+    use super::*;
+
+    /// Nothing publishes to the catalogue › A write to the catalogue is not allowed
+    #[tokio::test]
+    async fn a_write_to_the_catalogue_is_not_allowed() {
+        let dir = folder();
+        put(&dir, "team-start.ttufx", &valid("Team start"));
+        let server = Server::start(&dir, "").await;
+        let before = server.catalogue().await;
+        let owner = &server.owner;
+        let headers = [
+            ("Cookie", owner.cookie.as_str()),
+            ("X-CSRF-Token", owner.csrf.as_str()),
+            ("Origin", owner.origin.as_str()),
+            ("Content-Type", "application/zip"),
+        ];
+        let body = valid("Published");
+        for (method, path) in [
+            ("POST", "/catalogue"),
+            ("PUT", "/catalogue/team-start"),
+            ("DELETE", "/catalogue/team-start"),
+        ] {
+            let answer = http(server.process.addr, method, path, &headers, &body).await;
+            assert_eq!(
+                answer.status,
+                405,
+                "{method} {path}: {}",
+                String::from_utf8_lossy(&answer.body)
+            );
+        }
+        assert_eq!(server.catalogue().await, before);
+    }
+}
