@@ -14,10 +14,18 @@ import {
 	startSignedIn,
 	welcomeRoles,
 } from './helpers/auth'
-import { boardTitled, callServer, onDocuments, section, titles } from './helpers/documents'
-import { readShapes } from './helpers/editor'
+import {
+	boardTitled,
+	callServer,
+	documentsPage,
+	onDocuments,
+	section,
+	titles,
+} from './helpers/documents'
+import { readDocument, readShapes } from './helpers/editor'
 import { buildTtufxV2, manifestOf, sha256 } from './helpers/files'
 import { base, postIt } from './helpers/fixtures'
+import { frame } from './helpers/frames'
 import { redo, undo } from './helpers/gestures'
 import { pictureState, pngChunk, pngOf } from './helpers/images'
 import { joinAs, linkAddress, makeLink, openLink } from './helpers/links'
@@ -477,5 +485,114 @@ test.describe('New board from template creates a board from a template', () => {
 		await expect(fromTemplateButton(page)).toBeFocused()
 		await expect(titles(page, 'My boards')).toHaveText(['Plan'])
 		await page.context().close()
+	})
+})
+
+/** The catalogue template `team-start` with a frame "Intro" around its Post-it, the Base outside. */
+const TEAM_START_FRAMED = templateFile(
+	'Team start',
+	[
+		frame({ id: 'frame-1', x: 600, y: 0, w: 640, h: 360, name: 'Intro' }),
+		{ ...postIt('postIt-2', 700, 100), parent: 'frame-1' },
+		base('base-3', 100, 100),
+	],
+	'Teams',
+)
+
+/** A signed-in server of its own whose catalogue holds the framed `team-start`. */
+async function framedServer(who: TestOwner): Promise<SignedInServer> {
+	return startSignedIn(
+		fake,
+		[who.email],
+		[`templates_dir = ${JSON.stringify(catalogue({ 'team-start.ttufx': TEAM_START_FRAMED }))}`],
+	)
+}
+
+/** Chooses the entry `name` of the dialog New board from template and waits for the new board. */
+async function newBoardFrom(page: Page, name: string): Promise<void> {
+	await fromTemplateButton(page).click()
+	const dialog = page.getByRole('dialog', { name: 'New board from template' })
+	await dialog.getByRole('button', { name, exact: true }).click()
+	await page.waitForURL(/[?&]board=/)
+	await page.waitForFunction(() => window.__e2e?.ready === true)
+	// Joined as a signed-in owner: the Templates button is offered.
+	await expect(templatesButton(page)).toHaveCount(1)
+}
+
+test.describe('New board from template creates a board from a template', () => {
+	test('A server template makes a new board', async ({ browser }) => {
+		const who = owner(11)
+		const framed = await framedServer(who)
+		try {
+			const page = await onDocuments(browser, framed, who)
+			const before = await catalogueVersion(page)
+			await expect(titles(page, 'My boards')).toHaveCount(0)
+
+			await newBoardFrom(page, 'Team start')
+
+			expect(await pageNames(page)).toEqual(['Teams'])
+			const shapes = await readShapes(page)
+			expect(shapes.map((s) => [s.kind, s.x, s.y])).toEqual([
+				['postIt', 700, 100],
+				['base', 100, 100],
+			])
+			expect((await readDocument(page)).presentation ?? []).toEqual([])
+			await page.goto(documentsPage(framed))
+			await expect(titles(page, 'My boards')).toHaveText(['Untitled board'])
+			expect(await catalogueVersion(page)).toBe(before)
+			await page.context().close()
+		} finally {
+			await framed.stop()
+		}
+	})
+
+	test('A personal template makes a new board', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(12))
+		const picture = new Uint8Array(pngOf(20, 10))
+		const asset = sha256(picture)
+		const crews = buildTtufxV2(
+			[
+				{
+					id: 'page-crews',
+					name: 'Crews',
+					shapes: [
+						postIt('postIt-1', 100, 100),
+						{ id: 'image-2', kind: 'image', x: 400, y: 100, w: 200, h: 100, asset },
+					],
+				},
+			],
+			{ nextId: 10, assets: [{ id: asset, mime: 'image/png', size: picture.length }] },
+			{
+				manifest: manifestOf({ formatVersion: 2, title: 'Crews' }),
+				assets: { [`${asset}.png`]: picture },
+			},
+		)
+		const id = await templateFromFile(page, crews)
+		const bytes = sha256(await templateBytes(page, id))
+		await page.reload()
+
+		await newBoardFrom(page, 'Crews')
+
+		expect(await pageNames(page)).toEqual(['Crews'])
+		const shapes = await readShapes(page)
+		expect(shapes.map((s) => s.kind)).toEqual(['postIt', 'image'])
+		await expect.poll(() => pictureState(page, shapes[1]?.id ?? '')).toBe('loaded')
+		expect(sha256(await templateBytes(page, id))).toBe(bytes)
+		await page.context().close()
+	})
+
+	test('A board made from a template starts with an empty history', async ({ browser }) => {
+		const who = owner(13)
+		const framed = await framedServer(who)
+		try {
+			const page = await onDocuments(browser, framed, who)
+			await newBoardFrom(page, 'Team start')
+			await undo(page)
+			const shapes = await readShapes(page)
+			expect(shapes.map((s) => s.kind)).toEqual(['postIt', 'base'])
+			await page.context().close()
+		} finally {
+			await framed.stop()
+		}
 	})
 })
