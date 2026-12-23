@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { type Key, translate } from '../../i18n'
 import { DeleteAccountDialog } from '../account/DeleteAccountDialog'
 import { screenLanguage } from '../account/language'
@@ -313,9 +313,10 @@ export function DocumentsPage({
 		)
 	}
 	const date = new Intl.DateTimeFormat(navigator.language, { dateStyle: 'medium' })
-	const boards = (name: Key, entries: BoardEntry[]) => (
+	const boards = (name: Key, entries: BoardEntry[], actions?: ReactNode) => (
 		<section className="documents-section" aria-label={t(name)}>
 			<h2>{t(name)}</h2>
+			{actions}
 			<ul>
 				{entries
 					.filter((entry) => matches(shown(entry), query))
@@ -423,16 +424,6 @@ export function DocumentsPage({
 			</div>
 			<main>
 				<div className="documents-toolbar">
-					<button type="button" className="documents-button-primary" onClick={() => void create()}>
-						{t('documents.new')}
-					</button>
-					<button
-						type="button"
-						className="documents-button"
-						onClick={() => chooser.current?.click()}
-					>
-						{t('documents.import')}
-					</button>
 					<input
 						ref={chooser}
 						type="file"
@@ -461,7 +452,28 @@ export function DocumentsPage({
 				)}
 				{list && (
 					<div className="documents-list" data-testid="documents-list">
-						{boards('documents.mine', list.mine)}
+						{boards(
+							'documents.mine',
+							list.mine,
+							// New board and Import a board lead the card My boards (change
+							// `personal-page-templates`, design D12).
+							<div className="documents-card-actions">
+								<button
+									type="button"
+									className="documents-button-primary"
+									onClick={() => void create()}
+								>
+									{t('documents.new')}
+								</button>
+								<button
+									type="button"
+									className="documents-button"
+									onClick={() => chooser.current?.click()}
+								>
+									{t('documents.import')}
+								</button>
+							</div>,
+						)}
 						{boards('documents.shared', list.shared)}
 						{templateCalls !== null && (
 							<TemplatesCard
