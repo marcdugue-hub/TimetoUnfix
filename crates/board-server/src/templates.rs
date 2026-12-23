@@ -197,7 +197,15 @@ pub(crate) async fn list(State(hub): State<Arc<Hub>>, headers: HeaderMap) -> Res
 
 /// `GET /catalogue/{id}` (design D6): the bytes of the template `id` as a `.ttufx` download; an
 /// empty 404 for any id the catalogue does not hold.
-pub(crate) async fn download(Path(id): Path<String>, State(hub): State<Arc<Hub>>) -> Response {
+pub(crate) async fn download(
+    Path(id): Path<String>,
+    State(hub): State<Arc<Hub>>,
+    headers: HeaderMap,
+) -> Response {
+    // The owner first, so that a caller without a session learns no id (design D6).
+    if caller(&hub, &headers, false).await.is_none() {
+        return forbidden();
+    }
     let Some(entry) = hub.catalogue.entries.iter().find(|e| e.id == id) else {
         return not_found();
     };
@@ -214,7 +222,7 @@ pub(crate) async fn download(Path(id): Path<String>, State(hub): State<Arc<Hub>>
     )
 }
 
-/// `GET /catalogue/` (design D6): an empty 404, never the page.
+/// `GET /catalogue/` (design D6): an empty 404, never the page; it names no id.
 pub(crate) async fn listing() -> Response {
     not_found()
 }
