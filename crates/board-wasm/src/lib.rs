@@ -272,6 +272,15 @@ pub fn encode_document(
         .map_err(|e| JsError::new(&format!("cannot save: {e:?}")))
 }
 
+/// The `.ttufx` bytes of a new board made from the page template `bytes` (change
+/// `insert-page-template`, design D4): its one page alone, no frame, no slide sequence, an empty
+/// title. A refusal is an error whose message is its code (`too-large-unpacked`, `not-one-page`,
+/// `too-new`, `invalid-file`).
+#[wasm_bindgen]
+pub fn template_file(bytes: &[u8], now: &str, app_version: &str) -> Result<Vec<u8>, JsError> {
+    file::template_file(bytes, now, app_version).map_err(|e| JsError::new(&template_code(e)))
+}
+
 /// One board: a document, its history and the session state.
 #[wasm_bindgen]
 pub struct Board {

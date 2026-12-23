@@ -53,6 +53,7 @@ import init, {
 	pasted_rich,
 	read_clipboard,
 	read_text,
+	template_file,
 	write_text,
 } from '../../core-pkg/board'
 import type {
@@ -608,6 +609,23 @@ export async function buildFile(
 		new Date().toISOString(),
 		__APP_VERSION__,
 	)
+}
+
+/**
+ * The `.ttufx` bytes of a new board made from the page template `bytes` (change
+ * `insert-page-template`, design D4), without a session, or the code of the refusal: the New board
+ * from template of the documents page, which gets it as a prop.
+ */
+export async function boardFromTemplate(
+	bytes: Uint8Array,
+): Promise<{ bytes: Uint8Array } | { refused: string }> {
+	coreReady ??= init()
+	await coreReady
+	try {
+		return { bytes: template_file(bytes, new Date().toISOString(), __APP_VERSION__) }
+	} catch (error) {
+		return { refused: error instanceof Error ? error.message : 'invalid-file' }
+	}
 }
 
 /**

@@ -31,6 +31,18 @@ export interface DocumentsCalls {
 	download: (board: string, name: string) => Promise<{ done: true } | Refused>
 }
 
+/** The calls of New board from template (change `insert-page-template`, design D7), bound to the
+ * session's CSRF token by the wiring. */
+export interface FromTemplateCalls {
+	readCatalogue: () => Promise<
+		{ templates: { id: string; title: string | null; page: string }[] } | Refused
+	>
+	readCatalogueFile: (id: string) => Promise<{ bytes: Uint8Array } | Refused>
+	readTemplate: (id: string) => Promise<{ bytes: Uint8Array } | Refused>
+	/** The `.ttufx` bytes of a new board made from the template `bytes`, built in the browser. */
+	boardFromTemplate: (bytes: Uint8Array) => Promise<{ bytes: Uint8Array } | Refused>
+}
+
 /** The calls of the Share dialog of one board, bound to the session and the board. */
 export type BoardShare = Omit<
 	ShareDialogProps,
@@ -57,6 +69,8 @@ interface Props {
 	templates: (csrf: string) => TemplatesCalls
 	/** The address of the template editor of the template `id`. */
 	templateAddress: (id: string) => string
+	/** The calls of New board from template with the CSRF token `csrf`. */
+	fromTemplate: (csrf: string) => FromTemplateCalls
 	/** Opens the address `address` in place of the page. */
 	open: (address: string) => void
 	/** The verdict of the codec on a `.ttufx` file: `null` when it opens, else its code. */
@@ -112,6 +126,7 @@ export function DocumentsPage({
 	versions,
 	templates,
 	templateAddress,
+	fromTemplate: fromTemplateCalls,
 	open,
 	checkFile,
 	deleteAccount,
@@ -126,7 +141,11 @@ export function DocumentsPage({
 	const [query, setQuery] = useState('')
 	/** The dialog New board from template is open (change `insert-page-template`, design D7). */
 	const [fromTemplate, setFromTemplate] = useState(false)
-	const closeFromTemplate = useCallback(() => setFromTemplate(false), [])
+	const [fromTemplateRefusal, setFromTemplateRefusal] = useState<string | null>(null)
+	const closeFromTemplate = useCallback(() => {
+		setFromTemplate(false)
+		setFromTemplateRefusal(null)
+	}, [])
 	/** The board whose Share dialog is open, with its pages and calls. */
 	const [sharing, setSharing] = useState<{
 		name: string
@@ -185,6 +204,45 @@ export function DocumentsPage({
 		if (csrf === null) return
 		const answer = await calls(csrf).create()
 		if (!('refused' in answer)) open(boardAddress(answer.name))
+	}
+
+	/** The two sections of the dialog New board from template (design D7): the catalogue in its
+	 * order, the personal templates the last changed first. */
+	// biome-ignore lint/correctness/useExhaustiveDependencies: the calls are rebuilt each render; the lists depend on the session.
+	const loadTemplates = useCallback(async () => {
+		if (csrf === null) return { server: [], mine: [] }
+		const [server, mine] = await Promise.all([
+			fromTemplateCalls(csrf).readCatalogue(),
+			templates(csrf).read(),
+		])
+		return {
+			server:
+				'refused' in server
+					? []
+					: server.templates.map((e) => ({ id: e.id, name: e.title || e.page })),
+			mine:
+				'refused' in mine
+					? []
+					: mine.templates.map((e) => ({ id: e.id, name: e.title || t('templates.untitled') })),
+		}
+	}, [csrf])
+
+	/** Choosing an entry of New board from template (design D7): the template's file made a board
+	 * file in the browser, imported as a new board of the owner and opened as New board does. */
+	const createFromTemplate = async (source: 'server' | 'mine', id: string) => {
+		if (csrf === null) return
+		const own = fromTemplateCalls(csrf)
+		const refused = (code: string) =>
+			setFromTemplateRefusal(
+				t('documents.fromTemplateRefused').replace('{reason}', t(importReason(code))),
+			)
+		const read = source === 'server' ? await own.readCatalogueFile(id) : await own.readTemplate(id)
+		if ('refused' in read) return refused(read.refused)
+		const made = await own.boardFromTemplate(read.bytes)
+		if ('refused' in made) return refused(made.refused)
+		const answer = await calls(csrf).importBoard(made.bytes)
+		if ('refused' in answer) return refused(answer.refused)
+		open(boardAddress(answer.name))
 	}
 
 	const rename = async () => {
@@ -513,7 +571,15 @@ export function DocumentsPage({
 						{t('account.delete')}
 					</button>
 				</section>
-				{fromTemplate && <NewFromTemplateDialog t={t} onClose={closeFromTemplate} />}
+				{fromTemplate && (
+					<NewFromTemplateDialog
+						t={t}
+						load={loadTemplates}
+						onChoose={(source, id) => void createFromTemplate(source, id)}
+						refusal={fromTemplateRefusal}
+						onClose={closeFromTemplate}
+					/>
+				)}
 				{deleting && (
 					<DeleteAccountDialog
 						t={t}

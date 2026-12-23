@@ -709,4 +709,5 @@ export const fr: Record<Key, string> = {
 	'templates.reasonQuota': 'votre quota de stockage est plein',
 	'documents.fromTemplate': 'Nouveau tableau depuis un modèle',
 	'documents.close': 'Fermer',
+	'documents.fromTemplateRefused': "Le tableau n'a pas pu être créé depuis le modèle : {reason}",
 }

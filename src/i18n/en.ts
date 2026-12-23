@@ -691,6 +691,7 @@ export const en = {
 	'templates.reasonQuota': 'your storage quota is full',
 	'documents.fromTemplate': 'New board from template',
 	'documents.close': 'Close',
+	'documents.fromTemplateRefused': 'The board could not be created from the template: {reason}',
 } as const
 
 export type Key = keyof typeof en
