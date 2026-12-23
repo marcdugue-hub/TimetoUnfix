@@ -82,5 +82,5 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 10. Final checks
 
-- [ ] 10.1 Run `npm run lint:rust`, `npm run test:core`, `npm run test:unit`, `npm run typecheck`, `npm run lint`, `$PORTS npm run test:e2e` (in the background, polled) and `npm run build`; all green. Then `npm run build && npm run test:desktop` (the desktop smoke drives the palette and starts a presentation from the View menu, both touched here; the Electron binary is downloaded at its first launch); all green.
-- [ ] 10.2 `openspec validate page-tool-sets` and tick every task (`docs:` commit).
+- [x] 10.1 Run `npm run lint:rust`, `npm run test:core`, `npm run test:unit`, `npm run typecheck`, `npm run lint`, `$PORTS npm run test:e2e` (in the background, polled) and `npm run build`; all green. Then `npm run build && npm run test:desktop` (the desktop smoke drives the palette and starts a presentation from the View menu, both touched here; the Electron binary is downloaded at its first launch); all green.
+- [x] 10.2 `openspec validate page-tool-sets` and tick every task (`docs:` commit).
