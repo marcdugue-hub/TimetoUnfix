@@ -97,6 +97,16 @@ test.describe('An owner deletes its account from the documents page', () => {
 		await page.context().close()
 	})
 
+	test('The dialog names the templates', async ({ browser }) => {
+		const a = await onDocuments(browser, server, owner(20))
+		await section(a, 'Account').getByRole('button', { name: 'Delete my account' }).click()
+		const dialog = a.getByRole('dialog', { name: 'Delete your account?' })
+		await expect(dialog).toContainText(
+			'Your account, your templates and every board you own alone, with its versions and images, will be deleted for good.',
+		)
+		await a.context().close()
+	})
+
 	test('Confirming deletes the account', async ({ browser }) => {
 		const b = await onDocuments(browser, server, owner(2))
 		const a = await onDocuments(browser, server, owner(1))
