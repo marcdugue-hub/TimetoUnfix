@@ -17,8 +17,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 # 2. The words (`documents-page`; design D2)
 
-- [ ] 2.1 Red (`src/app/documents/rowMenuWords.test.ts`, new): `describe('The More menu is written in the language of the browser')`, `The menu speaks French in a French browser` (dictionary level: `documents.more` is "Plus" in French and "More" in English; `documents.moreFor` with `{title}` replaced reads "Plus d'actions pour Plan" and "More actions for Plan"; the six action keys keep "Renommer", "Dupliquer", "Partager", "Versions", "Télécharger", "Supprimer"). Run `npx vitest run src/app/documents/rowMenuWords.test.ts`, expected failure: the assertions on the two new keys (the value read is not "Plus", "More", ...), the six action words already hold.
-- [ ] 2.2 Green: `documents.more` and `documents.moreFor` in `src/i18n/en.ts` and `src/i18n/fr.ts`. Run the command of 2.1 and `npx vitest run src/i18n`.
+- [x] 2.1 Red (`src/app/documents/rowMenuWords.test.ts`, new): `describe('The More menu is written in the language of the browser')`, `The menu speaks French in a French browser` (dictionary level: `documents.more` is "Plus" in French and "More" in English; `documents.moreFor` with `{title}` replaced reads "Plus d'actions pour Plan" and "More actions for Plan"; the six action keys keep "Renommer", "Dupliquer", "Partager", "Versions", "Télécharger", "Supprimer"). Run `npx vitest run src/app/documents/rowMenuWords.test.ts`, expected failure: the assertions on the two new keys (the value read is not "Plus", "More", ...), the six action words already hold.
+- [x] 2.2 Green: `documents.more` and `documents.moreFor` in `src/i18n/en.ts` and `src/i18n/fr.ts`. Run the command of 2.1 and `npx vitest run src/i18n`.
 
 # 3. The More menu in the row (`documents-page`, `document-versions`; design D1, D3, D5, D7, D8, D9)
 

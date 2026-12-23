@@ -572,6 +572,8 @@ export const fr: Record<Key, string> = {
 	'documents.download': 'Télécharger',
 	'documents.copyOf': 'Copie de {title}',
 	'documents.delete': 'Supprimer',
+	'documents.more': 'Plus',
+	'documents.moreFor': "Plus d'actions pour {title}",
 	'documents.deleteConfirm': 'Mettre ce tableau à la corbeille ?',
 	'documents.trash': 'Corbeille',
 	'documents.inTrash': 'Ce tableau est dans la corbeille. Restaurez-le depuis Mes tableaux.',
