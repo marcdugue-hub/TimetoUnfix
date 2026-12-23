@@ -107,3 +107,11 @@ None: a page change shipped with the next release of the server image. Rollback 
 ## Open Questions
 
 None blocking. Decisions left to the folder change (`documents-folders`): the place of "Move to" in the first group, and whether the Trash rows get a menu.
+
+## Apply notes
+
+- The component is `src/app/documents/MoreMenu.tsx` (not `RowMenu.tsx`): `RowMenu.tsx` and `rowMenu.ts` collide on a case-insensitive file system (TS1261). The data module keeps `rowMenu.ts`.
+- The separator is a `div role="separator"` whose colour is its background (`--ttufx-color-divider`), tested as such.
+- A test of the scenario "Down Arrow on More opens the menu" was added (the requirement states it; the task listed no scenario for it).
+- The existing test of the documents words (`src/i18n/i18n.test.ts`) and the list of declared screens (`scripts/screenshots.test.ts`) were updated for the new keys and screens, each in its own test commit; the four screens are appended at the end of the list.
+- Checked by hand (task 8.3, scratch run of 13 boards in a window 600 pixels high): Tab closes the open menu and the focus goes to the next control (the title link of the next row); the menu of the last row of a long list opens below the button and its last item stays reachable, the page scrolling; a title of 160 characters wraps and More stays at the right end of the row with the menu under it. No choice changed.
