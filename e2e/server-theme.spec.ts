@@ -264,7 +264,7 @@ test.describe('The online screens wear the theme of their server', () => {
 		// Loaded on the sign-in screen, then again on the documents page after the provider.
 		expect(fonts.length).toBeGreaterThan(0)
 		expect(fonts.every((status) => status === 200)).toBe(true)
-		await page.getByRole('button', { name: 'New board' }).click()
+		await page.getByRole('button', { name: 'New board', exact: true }).click()
 		await expect(page.getByTestId('board')).toBeVisible()
 		await expect(page.getByTestId('file-group')).toBeVisible()
 		expect(await computed(page.getByTestId('file-group'), 'font-family')).toBe(
@@ -294,7 +294,7 @@ test.describe('The online screens wear the theme of their server', () => {
 		await signInOnDocuments(page, server)
 		await expect(page.locator('.server-logo')).toHaveCount(0)
 		await expect(page.getByTestId('documents-logo-placeholder')).toBeVisible()
-		await page.getByRole('button', { name: 'New board' }).click()
+		await page.getByRole('button', { name: 'New board', exact: true }).click()
 		await expect(page).toHaveURL(/\?board=[A-Za-z0-9_-]{22}$/)
 		await expect(page.getByTestId('board')).toBeVisible()
 		expect(faults.errors).toEqual([])
