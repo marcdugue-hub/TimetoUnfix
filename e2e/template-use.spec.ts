@@ -26,7 +26,7 @@ import { readDocument, readShapes } from './helpers/editor'
 import { buildTtufxV2, manifestOf, sha256 } from './helpers/files'
 import { base, postIt } from './helpers/fixtures'
 import { frame } from './helpers/frames'
-import { redo, undo } from './helpers/gestures'
+import { make, redo, undo } from './helpers/gestures'
 import { pictureState, pngChunk, pngOf } from './helpers/images'
 import { joinAs, linkAddress, makeLink, openLink } from './helpers/links'
 import type { TestOwner } from './helpers/owners'
@@ -443,6 +443,10 @@ test.describe('A refused insertion changes nothing and is explained', () => {
 		)
 		try {
 			const { page } = await onToday(browser, owner(32), small)
+			// One undoable change before the refusal: a single undo must revert it, which it can only
+			// do when the refused insertion recorded no step of its own.
+			await make(page, 'postIt', { x: 600, y: 300 })
+			expect(await placed(page, 'page-today')).toHaveLength(2)
 			await chooseTemplate(page, 'Pictured')
 			await expect(page.getByTestId('file-alert')).toHaveText(
 				'The template could not be inserted: your storage quota is full.',
