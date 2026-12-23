@@ -505,3 +505,19 @@ fn ids_are_unique(document: &Document) -> bool {
             .all_groups()
             .all(|g| groups.insert(g.id.0.as_str()))
 }
+
+/// Why a file is refused as a page template (change `server-template-catalogue`, design D3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TemplateError {
+    /// The archive lists more entries, or unpacks to more bytes, than the limits.
+    TooLarge,
+    /// The file is a valid document whose number of pages is not one.
+    NotOnePage,
+    /// The file is refused as `decode` refuses it.
+    Open(OpenError),
+}
+
+/// Reads a page template (design D3): a document file within `limits` that holds one page.
+pub fn decode_template(_bytes: &[u8], _limits: Bounds) -> Result<Opened, TemplateError> {
+    todo!()
+}
