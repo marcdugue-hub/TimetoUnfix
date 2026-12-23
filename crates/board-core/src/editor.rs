@@ -620,13 +620,13 @@ impl Editor {
             .get_or_insert_with(|| now.to_owned());
     }
 
-    /// The kind of the armed creation tool, if any.
     /// Allows or refuses frames in this session (change `personal-page-templates`, design D9):
     /// refused, a paste leaves out the frames of the clipboard. Session state, kept across opens.
     pub fn set_frames_allowed(&mut self, on: bool) {
         self.frames_refused = !on;
     }
 
+    /// The kind of the armed creation tool, if any.
     pub fn tool(&self) -> Option<&str> {
         self.tool.as_ref().map(KindId::as_str)
     }
