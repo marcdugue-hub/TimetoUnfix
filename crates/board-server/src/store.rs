@@ -1949,7 +1949,7 @@ impl Store {
     }
 
     /// Forgets the account `owner` in one transaction (design D3, step 3): its rows of the owner
-    /// lists, its identities, its sessions left and its owner row.
+    /// lists, its personal templates, its identities, its sessions left and its owner row.
     pub(crate) fn forget_owner(&self, owner: i64) -> std::io::Result<()> {
         let mut conn = self.conn.lock().map_err(failed)?;
         let tx = conn.transaction().map_err(failed)?;
@@ -1999,6 +1999,8 @@ impl Store {
             .map_err(failed)?;
         }
         for statement in [
+            // Its personal templates (change `personal-page-templates`, design D7).
+            "DELETE FROM personal_templates WHERE owner_id = ?1",
             "DELETE FROM identities WHERE owner_id = ?1",
             "DELETE FROM sessions WHERE owner_id = ?1",
             "DELETE FROM owners WHERE id = ?1",
