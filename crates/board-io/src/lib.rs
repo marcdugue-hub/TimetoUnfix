@@ -1237,3 +1237,14 @@ mod tests {
         })
     }
 }
+
+/// The bytes of a board file made from the page template `bytes` (change `insert-page-template`,
+/// design D4): its one page alone, with no frame and no slide sequence, and an empty title.
+pub fn template_file(
+    bytes: &[u8],
+    now: &str,
+    app_version: &str,
+) -> Result<Vec<u8>, board_file::TemplateError> {
+    let _ = (bytes, now, app_version);
+    todo!()
+}
