@@ -1,25 +1,36 @@
 import { expect, test } from '@playwright/test'
 import {
 	ALL_GROUPS,
+	base,
+	closeToolsAndList,
 	closeToolsDialog,
 	currentPage,
+	frame,
 	openEditor,
 	openPageList,
 	openToolsDialog,
+	PALETTE_COMMANDS,
+	pageAction,
 	pageActionItem,
 	pageActions,
 	pageActionsMenu,
 	pageControl,
+	pageCreateRow,
 	pageListMenu,
+	pageNames,
 	pageRow,
 	pagesNamed,
 	paletteGroupIds,
 	postIt,
 	readHistory,
+	readShapes,
+	rect,
 	seed,
 	selectedIds,
+	setTools,
 	statesWithOff,
 	switchStates,
+	TOOL_FAMILIES,
 	toolSwitch,
 	toolsDialog,
 	toScreen,
@@ -155,5 +166,129 @@ test.describe('Setting the tool set of a page from its menu', () => {
 		expect(await selectedIds(page)).toEqual([])
 		await expect(toolsDialog(page)).toBeVisible()
 		expect(await paletteGroupIds(page)).toEqual(ALL_GROUPS)
+	})
+})
+
+test.describe('Each page has a tool set of four families in two columns', () => {
+	test('A new document offers every family', async ({ page }) => {
+		await openToolsDialog(page, 'Page 1')
+		expect(await switchStates(page)).toEqual(statesWithOff())
+		await closeToolsAndList(page)
+		expect(await paletteGroupIds(page)).toEqual(ALL_GROUPS)
+	})
+
+	test('Hiding a family in the Owner column changes the palette of a local document', async ({
+		page,
+	}) => {
+		await setTools(page, 'Page 1', [['unfix', 'owner']], false)
+		expect(await paletteGroupIds(page)).toEqual([
+			'palette-group-facilitation',
+			'palette-group-shapes',
+		])
+		await expect(page.getByTestId('palette-legend')).toHaveCount(0)
+		await expect(page.getByTestId('palette-cards')).toHaveCount(0)
+		for (const id of ['palette-postIt', 'palette-text', 'palette-frame', 'palette-import-image'])
+			await expect(page.getByTestId(id), id).toBeVisible()
+		await expect(page.getByTestId('palette-group-shapes')).toBeVisible()
+	})
+
+	test('The Participants column does not change a local document', async ({ page }) => {
+		await setTools(
+			page,
+			'Page 1',
+			TOOL_FAMILIES.map((family) => [family, 'participants']),
+			false,
+		)
+		expect(await paletteGroupIds(page)).toEqual(ALL_GROUPS)
+		for (const id of PALETTE_COMMANDS) await expect(page.getByTestId(id), id).toBeVisible()
+	})
+
+	test('All four families can be hidden', async ({ page }) => {
+		await setTools(
+			page,
+			'Page 1',
+			TOOL_FAMILIES.map((family) => [family, 'owner']),
+			false,
+		)
+		await expect(page.getByTestId('palette')).toHaveCount(0)
+		await expect(page.getByTestId('presentation-button')).toHaveCount(0)
+		await expect(page.getByTestId('laser-tile')).toBeVisible()
+		await expect(page.getByTestId('hand-tool')).toBeVisible()
+	})
+
+	test('The tool set belongs to its page', async ({ page }) => {
+		await setTools(page, 'Page 1', [['diagram', 'owner']], false)
+		await openPageList(page)
+		await pageCreateRow(page).click()
+		await expect.poll(() => pageNames(page)).toEqual(['Page 1', 'Page 2'])
+		await setTools(page, 'Page 2', [['diagram', 'owner']], true)
+		await expect(page.getByTestId('palette-group-shapes')).toBeVisible()
+		await openPageList(page)
+		await pageRow(page, 'Page 1').click()
+		await expect(pageControl(page)).toHaveText('Page 1')
+		await expect(page.getByTestId('palette-group-shapes')).toHaveCount(0)
+		await pageRow(page, 'Page 2').click()
+		await expect(pageControl(page)).toHaveText('Page 2')
+		await expect(page.getByTestId('palette-group-shapes')).toBeVisible()
+	})
+
+	test('A created page takes the tool set of the current page', async ({ page }) => {
+		await seed(
+			page,
+			withHiddenTools(pagesNamed(['Page 1']), 0, {
+				owner: ['diagram'],
+				participants: ['common'],
+			}),
+		)
+		await openPageList(page)
+		await pageCreateRow(page).click()
+		await expect.poll(() => pageNames(page)).toEqual(['Page 1', 'Page 2'])
+		await expect(pageControl(page)).toHaveText('Page 2')
+		await expect(page.getByTestId('palette-group-shapes')).toHaveCount(0)
+		await openToolsDialog(page, 'Page 2')
+		expect(await switchStates(page)).toEqual(
+			statesWithOff(['diagram', 'owner'], ['common', 'participants']),
+		)
+	})
+
+	test('A duplicated page keeps the tool set of its original', async ({ page }) => {
+		await seed(
+			page,
+			withHiddenTools(pagesNamed(['Today', 'Target']), 1, {
+				owner: ['presentation'],
+				participants: ['unfix'],
+			}),
+		)
+		await pageAction(page, 'Target', 'duplicate')
+		await expect.poll(() => pageNames(page)).toEqual(['Today', 'Target', 'Target copy'])
+		await expect(pageControl(page)).toHaveText('Target copy')
+		await expect(page.getByTestId('palette-frame')).toHaveCount(0)
+		await openToolsDialog(page, 'Target copy')
+		expect(await switchStates(page)).toEqual(
+			statesWithOff(['presentation', 'owner'], ['unfix', 'participants']),
+		)
+		await closeToolsDialog(page)
+		await openToolsDialog(page, 'Today')
+		expect(await switchStates(page)).toEqual(statesWithOff())
+	})
+
+	test('Hiding a family changes no element', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('B', 100, 100, 400, 300),
+				postIt('N', 600, 100),
+				rect('R', 600, 400),
+				frame({ id: 'F', x: 100, y: 800, name: 'A' }),
+			],
+		})
+		const before = await readShapes(page)
+		await setTools(
+			page,
+			'Page 1',
+			TOOL_FAMILIES.map((family) => [family, 'owner']),
+			false,
+		)
+		await expect(page.getByTestId('palette')).toHaveCount(0)
+		expect(await readShapes(page)).toEqual(before)
 	})
 })
