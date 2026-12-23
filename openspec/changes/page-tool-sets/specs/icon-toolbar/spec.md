@@ -88,12 +88,17 @@ The system SHALL show the "Post-it" button of the touch toolbar of a tablet (see
 
 ### Requirement: A reader is offered no creation tool
 
-A page joined to an online board as a reader, and a page in a view-only mode (the phone class), SHALL be offered no family whatever the tool set: no palette (its tiles and its Legend, Cards and Import image buttons), no Presentation button, no connection handle and no touch toolbar. A reader today already has no Presentation button and no touch toolbar, and a phone no palette; what a desktop reader loses is a palette whose tiles create nothing for it, the Legend button, which for a reader only selected and centered an existing legend, and the Cards button, which only let it browse the cards (an owner flag of design.md). The lost-connection read-only state of `online-client` is not a view-only mode for this rule: the session keeps its column while it reconnects. A reader SHALL still switch among its pages, zoom and pan as before, and the zoom cluster SHALL keep what it shows a reader today.
+A page joined to an online board as a reader, and a page in a view-only mode (the phone class), SHALL be offered no family whatever the tool set: no tile, no Import image button, no Presentation button, no connection handle and no touch toolbar. A reader today already has no Presentation button and no touch toolbar, and a phone no palette. A desktop reader SHALL keep the two buttons of the palette that create nothing for it, whatever the tool set of the current page and behaving as today: the Legend button, which for a reader selects and centers an existing legend and inserts none, and the Cards button, which opens the cards dialog to browse the cards and adds none (see `legend` and `unfix-cards`); its palette SHALL then hold the Facilitation tools group alone, with these two buttons and no tile. A phone SHALL keep showing no palette. The lost-connection read-only state of `online-client` is not a view-only mode for this rule: the session keeps its column while it reconnects. A reader SHALL still switch among its pages, zoom and pan as before, and the zoom cluster SHALL keep what it shows a reader today.
 
-#### Scenario: A reader sees no palette
+#### Scenario: A reader sees no creation tool
 - **GIVEN** a signed-in owner on its board of one page offering every family, and a reader who joined with the reader link
 - **WHEN** the reader's page shows the board and the reader clicks a rectangle of the page
-- **THEN** the reader's page shows no palette and draws no connection handle
+- **THEN** the reader's palette shows no tile and no Import image button, and the reader's page draws no connection handle
+
+#### Scenario: A reader keeps the Legend and Cards buttons
+- **GIVEN** a signed-in owner on its board of one page whose tool set hides the unFIX family in both columns, and a reader who joined with the reader link
+- **WHEN** the reader's page shows the board
+- **THEN** the reader's palette holds the Facilitation tools group alone with the Legend and Cards buttons, and a click on the Cards button opens the cards dialog
 
 ### Requirement: The laser pointer and the Hand tool do not follow the tool set
 

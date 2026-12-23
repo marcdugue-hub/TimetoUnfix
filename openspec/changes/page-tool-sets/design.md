@@ -45,7 +45,7 @@ Alternative rejected: computing the offered families in TypeScript. The disarm, 
 
 ### D4. The page filters by the delta
 
-`paletteGroups(definitions, offered)` (pure, Vitest) keeps the tiles whose `ToolFamily` is offered and the commands of offered families (`legend`, `cards` → unFIX; `importImage` → Common), and drops groups left empty; `Palette.tsx` draws nothing when no group remains. `Toolbar.tsx` shows the Presentation button only with `presentation` offered (in addition to the online owner rule). `TouchToolbar.tsx` takes a `postIt` visibility prop. `BoardPage.tsx` closes the cards dialog when unFIX stops being offered and the Presentation panel when Presentation stops being offered (an effect on the offered families). The presentation itself (`present`, the shortcut, the View menu through the shell) is not gated by the tool set.
+`paletteGroups(definitions, offered)` (pure, Vitest) keeps the tiles whose `ToolFamily` is offered and the commands of offered families (`legend`, `cards` → unFIX; `importImage` → Common), and drops groups left empty; `Palette.tsx` draws nothing when no group remains. A confirmed reader (coordinator decision of 2026-12-23) passes `{ reader: true }`: `paletteGroups` then gives the Facilitation tools group alone with the `legend` and `cards` commands and no tile, whatever the tool set, so that the Legend button still finds the legend and the Cards button still opens the cards dialog to browse, as today; a phone still draws no palette. `Toolbar.tsx` shows the Presentation button only with `presentation` offered (in addition to the online owner rule). `TouchToolbar.tsx` takes a `postIt` visibility prop. `BoardPage.tsx` closes the cards dialog when unFIX stops being offered and the Presentation panel when Presentation stops being offered (an effect on the offered families). The presentation itself (`present`, the shortcut, the View menu through the shell) is not gated by the tool set.
 
 ### D5. The Tools dialog
 
@@ -69,7 +69,7 @@ Nothing goes through the HostAdapter: the dialog is in the page, the file member
 - [The palette is empty for a moment while an online join awaits its role] → Acceptable and intended: no tool is offered before the role is confirmed (brief: "Derive page management visibility from confirmed capabilities").
 - [Changing `ACTIONS` shifts the keyboard path of the menu of actions] → Every e2e test that walks the menu by arrow keys to Delete, Move up or Move down is rerun (`e2e/pages-ui.spec.ts`), and the existing Vitest of `navigation.ts` is updated in its own Red commit.
 - [A guest drawing a connector when the owner hides Diagram] → The gesture ends normally (D3); only the next one is without handles. Recorded as a choice.
-- [Readers lose a palette that did nothing for them] → Intended by the brief ("Readers … are offered no creation tools"). A desktop reader also loses two read-only uses of the palette today: the Legend button selected and centered an existing legend (`show_legend` runs on the read-only copy, the camera and the selection survive), and the Cards button let it browse the cards (adding is refused). Owner flag 3.
+- [Readers lose a palette that did nothing for them] → Intended by the brief ("Readers … are offered no creation tools"), except two read-only uses kept by the coordinator's decision of 2026-12-23: the Legend button selects and centres an existing legend (`show_legend` runs on the read-only copy, the camera and the selection survive), and the Cards button lets it browse the cards (adding is refused). Owner flag 3.
 
 ## Migration Plan
 
@@ -81,7 +81,7 @@ Choices made beyond the brief, to confirm or overturn at review:
 
 1. **Stored as the hidden set** (`hiddenTools`), so that a family added later is shown on every existing page (D1).
 2. **No agent command**: `ttufx` and the MCP server neither read nor set a tool set in this change (a later change may add one).
-3. **Readers lose the Legend "find" and the Cards browsing** (Risks): the whole palette goes for a reader, as the brief's "no creation tools" reads; keeping those two read-only buttons for readers would need a reader-only palette.
+3. **Readers keep the Legend and Cards buttons** (coordinator decision of 2026-12-23, D4): a reader gets no tile and no Import image button, but its palette keeps the Facilitation tools group with the Legend button (finds an existing legend) and the Cards button (browses the cards), whatever the tool set, since neither creates anything for a reader; a phone still shows no palette.
 4. **Not a permission**: paste, duplicate, Alt-drag duplicate, drop and paste of images still create elements of a hidden family (brief: "keep the existing permissions"); the Common family hides the Import image button only, not drop or paste of images.
 5. **Family of each tool**: Legend, Cards, teaming options, stars and lifecycle badges in unFIX; Text and the tablet's Post-it button in Common; the Frame tile in Presentation (the frames themselves, the sequence and playback by shortcut and View menu are untouched).
 6. **Side effects of hiding**: the cards dialog closes with unFIX, the Presentation panel closes with Presentation, connection handles go with Diagram (end handles of a connector stay); a running gesture is never cut.
