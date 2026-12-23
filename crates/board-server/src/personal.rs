@@ -242,12 +242,13 @@ pub(crate) async fn download(
     State(hub): State<Arc<Hub>>,
     headers: HeaderMap,
 ) -> Response {
-    if caller(&hub, &headers, false).await.is_none() {
+    let Some(owner) = caller(&hub, &headers, false).await else {
         return with_headers(forbidden());
-    }
+    };
     let store = Arc::clone(&hub.store);
     let key = id.clone();
-    let bytes = match tokio::task::spawn_blocking(move || store.personal_template_bytes(&key)).await
+    let bytes = match tokio::task::spawn_blocking(move || store.personal_template_bytes(owner, &key))
+        .await
     {
         Ok(Ok(Some(bytes))) => bytes,
         Ok(Ok(None)) => return not_found(),
@@ -274,15 +275,15 @@ pub(crate) async fn save(
     headers: HeaderMap,
     body: axum::body::Body,
 ) -> Response {
-    if caller(&hub, &headers, true).await.is_none() {
+    let Some(owner) = caller(&hub, &headers, true).await else {
         return with_headers(forbidden());
-    }
+    };
     let (file, _) = match checked(&hub, body).await {
         Ok(checked) => checked,
         Err(refusal) => return refusal,
     };
     let store = Arc::clone(&hub.store);
-    match tokio::task::spawn_blocking(move || store.replace_personal_template(&id, &file)).await {
+    match tokio::task::spawn_blocking(move || store.replace_personal_template(owner, &id, &file)).await {
         Ok(Ok(true)) => empty(StatusCode::NO_CONTENT),
         Ok(Ok(false)) => not_found(),
         _ => with_headers(unavailable()),
@@ -304,14 +305,16 @@ pub(crate) async fn rename(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    if caller(&hub, &headers, true).await.is_none() {
+    let Some(owner) = caller(&hub, &headers, true).await else {
         return with_headers(forbidden());
-    }
+    };
     let Some(title) = title_of(&hub, &body) else {
         return refused(StatusCode::BAD_REQUEST, "bad-title");
     };
     let store = Arc::clone(&hub.store);
-    match tokio::task::spawn_blocking(move || store.rename_personal_template(&id, &title)).await {
+    match tokio::task::spawn_blocking(move || store.rename_personal_template(owner, &id, &title))
+        .await
+    {
         Ok(Ok(true)) => empty(StatusCode::NO_CONTENT),
         Ok(Ok(false)) => not_found(),
         _ => with_headers(unavailable()),
@@ -356,11 +359,11 @@ pub(crate) async fn delete(
     State(hub): State<Arc<Hub>>,
     headers: HeaderMap,
 ) -> Response {
-    if caller(&hub, &headers, true).await.is_none() {
+    let Some(owner) = caller(&hub, &headers, true).await else {
         return with_headers(forbidden());
-    }
+    };
     let store = Arc::clone(&hub.store);
-    match tokio::task::spawn_blocking(move || store.delete_personal_template(&id)).await {
+    match tokio::task::spawn_blocking(move || store.delete_personal_template(owner, &id)).await {
         Ok(Ok(true)) => empty(StatusCode::NO_CONTENT),
         Ok(Ok(false)) => not_found(),
         _ => with_headers(unavailable()),

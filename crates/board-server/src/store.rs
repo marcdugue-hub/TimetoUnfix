@@ -2090,22 +2090,27 @@ impl Store {
 }
 
 impl Store {
-    /// The bytes of the personal template `id`, if any (design D3).
-    pub(crate) fn personal_template_bytes(&self, id: &str) -> std::io::Result<Option<Vec<u8>>> {
+    /// The bytes of the personal template `id` of `owner`, if any (design D3, D5).
+    pub(crate) fn personal_template_bytes(
+        &self,
+        owner: i64,
+        id: &str,
+    ) -> std::io::Result<Option<Vec<u8>>> {
         let conn = self.conn.lock().map_err(failed)?;
         conn.query_row(
-            "SELECT bytes FROM personal_templates WHERE id = ?1",
-            params![id],
+            "SELECT bytes FROM personal_templates WHERE id = ?1 AND owner_id = ?2",
+            params![id, owner],
             |row| row.get(0),
         )
         .optional()
         .map_err(failed)
     }
 
-    /// Replaces the file of the personal template `id` by `file`, its title kept and its time
-    /// set (design D3); false when there is no such template.
+    /// Replaces the file of the personal template `id` of `owner` by `file`, its title kept and
+    /// its time set (design D3); false when `owner` has no such template (design D5).
     pub(crate) fn replace_personal_template(
         &self,
+        owner: i64,
         id: &str,
         file: &TemplateFile,
     ) -> std::io::Result<bool> {
@@ -2114,7 +2119,7 @@ impl Store {
             .execute(
                 "UPDATE personal_templates SET page = ?2, elements = ?3, images = ?4,
                    sha256 = ?5, bytes = ?6, updated = ?7
-                 WHERE id = ?1",
+                 WHERE id = ?1 AND owner_id = ?8",
                 params![
                     id,
                     file.page,
@@ -2122,27 +2127,35 @@ impl Store {
                     file.images as i64,
                     file.sha256,
                     file.bytes,
-                    now_millis()
+                    now_millis(),
+                    owner
                 ],
             )
             .map_err(failed)?;
         Ok(changed == 1)
     }
 
-    /// Sets the title of the personal template `id` (design D3); false when there is none.
-    pub(crate) fn rename_personal_template(&self, id: &str, title: &str) -> std::io::Result<bool> {
+    /// Sets the title of the personal template `id` of `owner` (design D3); false when `owner`
+    /// has none (design D5).
+    pub(crate) fn rename_personal_template(
+        &self,
+        owner: i64,
+        id: &str,
+        title: &str,
+    ) -> std::io::Result<bool> {
         let conn = self.conn.lock().map_err(failed)?;
         let changed = conn
             .execute(
-                "UPDATE personal_templates SET title = ?2 WHERE id = ?1",
-                params![id, title],
+                "UPDATE personal_templates SET title = ?2 WHERE id = ?1 AND owner_id = ?3",
+                params![id, title, owner],
             )
             .map_err(failed)?;
         Ok(changed == 1)
     }
 
-    /// Stores a copy of the personal template `id` as the new template `copy` of `owner` titled
-    /// `title` (design D3): `None` when there is no template `id`, false when `copy` exists.
+    /// Stores a copy of the personal template `id` of `owner` as its new template `copy` titled
+    /// `title` (design D3): `None` when `owner` has no template `id` (design D5), false when
+    /// `copy` exists.
     pub(crate) fn duplicate_personal_template(
         &self,
         id: &str,
@@ -2153,8 +2166,8 @@ impl Store {
         let conn = self.conn.lock().map_err(failed)?;
         let found: bool = conn
             .query_row(
-                "SELECT EXISTS (SELECT 1 FROM personal_templates WHERE id = ?1)",
-                params![id],
+                "SELECT EXISTS (SELECT 1 FROM personal_templates WHERE id = ?1 AND owner_id = ?2)",
+                params![id, owner],
                 |row| row.get(0),
             )
             .map_err(failed)?;
@@ -2166,18 +2179,22 @@ impl Store {
                 "INSERT OR IGNORE INTO personal_templates
                    (id, owner_id, title, page, elements, images, sha256, bytes, updated)
                  SELECT ?2, ?3, ?4, page, elements, images, sha256, bytes, ?5
-                 FROM personal_templates WHERE id = ?1",
+                 FROM personal_templates WHERE id = ?1 AND owner_id = ?3",
                 params![id, copy, owner, title, now_millis()],
             )
             .map_err(failed)?;
         Ok(Some(added == 1))
     }
 
-    /// Removes the personal template `id` for good (design D3); false when there is none.
-    pub(crate) fn delete_personal_template(&self, id: &str) -> std::io::Result<bool> {
+    /// Removes the personal template `id` of `owner` for good (design D3); false when `owner`
+    /// has none (design D5).
+    pub(crate) fn delete_personal_template(&self, owner: i64, id: &str) -> std::io::Result<bool> {
         let conn = self.conn.lock().map_err(failed)?;
         let removed = conn
-            .execute("DELETE FROM personal_templates WHERE id = ?1", params![id])
+            .execute(
+                "DELETE FROM personal_templates WHERE id = ?1 AND owner_id = ?2",
+                params![id, owner],
+            )
             .map_err(failed)?;
         Ok(removed == 1)
     }

@@ -35,8 +35,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 5. Authorization (`personal-templates`; design D5)
 
-- [ ] 5.1 Red (`mod only_the_owning_account_reaches_a_personal_template`): `The template routes need the session, its token and the server's origin`, `Another owner's template is not found`. Run `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294 bash scripts/cargo.sh test -p board-server --test personal_templates only_the_owning_account_reaches_a_personal_template`, expected failure: C reads A's template with 200 (queries not yet filtered by owner) (the first scenario may pass after 2.2: commit it as a guard, scratch edit: `caller` called without the origin check on `PUT`).
-- [ ] 5.2 Green: every query filtered by `owner_id`, 404 `not-found` for another account's id. Run the command of 5.1.
+- [x] 5.1 Red (`mod only_the_owning_account_reaches_a_personal_template`): `The template routes need the session, its token and the server's origin`, `Another owner's template is not found`. Run `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294 bash scripts/cargo.sh test -p board-server --test personal_templates only_the_owning_account_reaches_a_personal_template`, expected failure: C reads A's template with 200 (queries not yet filtered by owner) (the first scenario may pass after 2.2: commit it as a guard, scratch edit: `caller` called without the origin check on `PUT`).
+- [x] 5.2 Green: every query filtered by `owner_id`, 404 `not-found` for another account's id. Run the command of 5.1.
 
 ## 6. Caps, slot, disk, logs, erasure, independence, catalogue apart (`personal-templates`; design D4, D6, D7)
 
