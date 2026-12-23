@@ -72,7 +72,7 @@ import {
 	startAddress,
 	storeName,
 } from './collab/auth'
-import { readCatalogue } from './collab/catalogue'
+import { readCatalogue, readCatalogueFile } from './collab/catalogue'
 import {
 	type Facilitation,
 	isLinkRefusal,
@@ -1180,6 +1180,18 @@ export function BoardPage({
 		}
 	}, [csrf, language])
 	const closeTemplates = useCallback(() => setTemplatesOpen(false), [])
+	// Choosing a template (design D3): its file read from the catalogue or the owner's templates,
+	// then inserted as a new page by the gateway.
+	const insertTemplate = async (source: 'server' | 'mine', id: string) => {
+		const c = gateway.current
+		if (!c || csrf === undefined) return
+		const read =
+			source === 'server'
+				? await readCatalogueFile(fetcher, csrf, id)
+				: await readTemplate(fetcher, csrf, id)
+		if ('refused' in read) return
+		await c.insertTemplate(read.bytes)
+	}
 	const openShare = useCallback(() => {
 		setCardsOpen(false)
 		setShareOpen(true)
@@ -1809,7 +1821,7 @@ export function BoardPage({
 					anchor={templatesButtonRef.current}
 					load={loadTemplates}
 					onClose={closeTemplates}
-					onChoose={() => {}}
+					onChoose={(source, id) => void insertTemplate(source, id)}
 				/>
 			)}
 			{canShare && (
