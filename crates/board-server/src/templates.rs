@@ -49,7 +49,12 @@ pub(crate) fn load(config: &Config) -> Catalogue {
         return Catalogue::default();
     };
     let dir = std::path::Path::new(dir);
+    // A folder not there, or not readable, leaves the catalogue empty: the server runs (design D2).
     let Ok(listing) = std::fs::read_dir(dir) else {
+        log::warn(
+            "templates-missing",
+            json!({ "templatesDir": dir.display().to_string() }),
+        );
         return Catalogue::default();
     };
     let mut names: Vec<String> = listing
