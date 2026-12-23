@@ -637,6 +637,12 @@ pub enum Input {
         name: Option<String>,
         t: f64,
     },
+    /// Appends the pending template page (`Editor::take_template_page`) at the end of the list,
+    /// under new ids, and makes it current (spec `pages`, "Inserting a template page", change
+    /// `insert-page-template`, design D2). One undo step. Ignored during a gesture, with a text
+    /// open, or without a pending template.
+    #[serde(rename_all = "camelCase")]
+    InsertTemplatePage { t: f64 },
     /// Sets the background color of the page `page` (spec `pages`, "Setting the background color
     /// of a page from its menu", change `page-background`, design D2): the hex of the document
     /// color `slot`, with a reference to it, when a slot is given; otherwise `color`, a hex, or

@@ -978,6 +978,7 @@ impl Editor {
             Input::ReorderPage { id, index, .. } => self.reorder_page(&id, index),
             Input::DeletePage { id, .. } => self.delete_page(&id),
             Input::DuplicatePage { id, name, .. } => self.duplicate_page(&id, name.as_deref()),
+            Input::InsertTemplatePage { .. } => {}
             Input::SetPageBackground {
                 page, color, slot, ..
             } => self.set_page_background(&page, color.as_deref(), slot),

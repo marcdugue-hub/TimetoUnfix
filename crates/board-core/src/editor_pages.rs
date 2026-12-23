@@ -217,6 +217,12 @@ impl Editor {
         );
     }
 
+    /// Takes the one-page template `doc` in as the pending template page (change
+    /// `insert-page-template`, design D1): nothing yet.
+    pub fn take_template_page(&mut self, doc: board_model::Document) {
+        let _ = doc;
+    }
+
     /// Records one operation on the pages as one undo step (spec `undo-redo`, design D5).
     fn record_page_step(&mut self, op: Op) {
         self.history.record(Entry { ops: vec![op] });
