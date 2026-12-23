@@ -14,7 +14,7 @@ import {
 	startSignedIn,
 	welcomeRoles,
 } from './helpers/auth'
-import { callServer, onDocuments } from './helpers/documents'
+import { boardTitled, callServer, onDocuments, section, titles } from './helpers/documents'
 import { readShapes } from './helpers/editor'
 import { buildTtufxV2, manifestOf, sha256 } from './helpers/files'
 import { base, postIt } from './helpers/fixtures'
@@ -445,5 +445,37 @@ test.describe('A refused insertion changes nothing and is explained', () => {
 		} finally {
 			await small.stop()
 		}
+	})
+})
+
+/** The button New board from template of the documents page. */
+function fromTemplateButton(page: Page) {
+	return section(page, 'My boards').getByRole('button', {
+		name: 'New board from template',
+		exact: true,
+	})
+}
+
+test.describe('New board from template creates a board from a template', () => {
+	test('Close leaves the documents page as it was', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(10))
+		await boardTitled(page, 'Plan')
+		await page.reload()
+		await expect(titles(page, 'My boards')).toHaveText(['Plan'])
+		const dialog = page.getByRole('dialog', { name: 'New board from template' })
+
+		await fromTemplateButton(page).click()
+		await expect(dialog).toBeVisible()
+		await page.keyboard.press('Escape')
+		await expect(dialog).toHaveCount(0)
+		await expect(fromTemplateButton(page)).toBeFocused()
+
+		await fromTemplateButton(page).click()
+		await expect(dialog).toBeVisible()
+		await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+		await expect(dialog).toHaveCount(0)
+		await expect(fromTemplateButton(page)).toBeFocused()
+		await expect(titles(page, 'My boards')).toHaveText(['Plan'])
+		await page.context().close()
 	})
 })
