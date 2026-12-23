@@ -414,3 +414,58 @@ mod the_server_refuses_an_unsafe_catalogue_configuration {
         assert_eq!(warned[0]["level"], "warn", "{}", warned[0]);
     }
 }
+
+mod the_whole_catalogue_stays_within_its_caps {
+    use super::*;
+
+    /// The `catalogue-refused` lines, as their reasons.
+    async fn catalogue_refusals(server: &Server) -> Vec<String> {
+        server
+            .process
+            .wait_events("catalogue-refused")
+            .await
+            .iter()
+            .map(|e| e["reason"].as_str().unwrap_or_default().to_owned())
+            .collect()
+    }
+
+    /// The whole catalogue stays within its caps › Too many templates empty the catalogue
+    #[tokio::test]
+    async fn too_many_templates_empty_the_catalogue() {
+        let dir = folder();
+        for id in ["a", "b", "c"] {
+            put(&dir, &format!("{id}.ttufx"), &valid(id));
+        }
+        let server = Server::start(&dir, "max_templates = 2").await;
+        assert_eq!(ids(&server.catalogue().await), Vec::<String>::new());
+        assert_eq!(catalogue_refusals(&server).await, ["too-many"]);
+    }
+
+    /// The whole catalogue stays within its caps › A catalogue over its size cap is empty
+    #[tokio::test]
+    async fn a_catalogue_over_its_size_cap_is_empty() {
+        let dir = folder();
+        let a = valid("A");
+        let b = valid("B");
+        put(&dir, "a.ttufx", &a);
+        put(&dir, "b.ttufx", &b);
+        let cap = a.len().max(b.len()) + 1;
+        assert!(cap < a.len() + b.len());
+        let server = Server::start(&dir, &format!("max_catalogue_bytes = {cap}")).await;
+        assert_eq!(ids(&server.catalogue().await), Vec::<String>::new());
+        assert_eq!(catalogue_refusals(&server).await, ["too-large"]);
+    }
+
+    /// The whole catalogue stays within its caps › The loading logs what it serves
+    #[tokio::test]
+    async fn the_loading_logs_what_it_serves() {
+        let dir = folder();
+        put(&dir, "a.ttufx", &valid("A"));
+        put(&dir, "b.ttufx", &valid("B"));
+        let server = Server::start(&dir, "").await;
+        let loaded = server.process.wait_events("catalogue-loaded").await;
+        assert_eq!(loaded.len(), 1, "{:?}", server.process.lines());
+        assert_eq!(loaded[0]["templates"], 2, "{}", loaded[0]);
+        assert!(server.process.events("catalogue-refused").is_empty());
+    }
+}
