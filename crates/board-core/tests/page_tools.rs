@@ -92,6 +92,15 @@ fn hiding(shapes: Vec<board_core::Shape>, owner: &[ToolFamily]) -> Editor {
     e
 }
 
+/// Sets the column of the session (`owner`, `participants`, or none for no family).
+fn set_column(e: &mut Editor, column: Option<&str>) -> Delta {
+    let input: Input = serde_json::from_value(json!({
+        "type": "setToolColumn", "column": column, "t": 0.0
+    }))
+    .expect("a setToolColumn input");
+    e.handle(input)
+}
+
 use ToolFamily::{Common, Diagram, Presentation, Unfix};
 
 mod changing_the_tool_set_of_a_page_is_one_undo_step {
@@ -421,5 +430,26 @@ mod hiding_a_family_disarms_its_armed_tool {
         assert_eq!(tool(&mut e), None);
         arm(&mut e, "postIt");
         assert_eq!(tool(&mut e).as_deref(), Some("postIt"));
+    }
+}
+
+mod a_reader_is_offered_no_creation_tool {
+    use super::*;
+
+    /// A reader is offered no creation tool › A reader sees no creation tool
+    #[test]
+    fn a_reader_sees_no_creation_tool() {
+        let mut e = hiding(vec![rect("A", 100.0, 100.0)], &[]);
+        let d = set_column(&mut e, None);
+        assert_eq!(tools(&d), json!([]));
+        click(&mut e, 180.0, 150.0);
+        let d = now(&mut e);
+        assert_eq!(sel(&e), ["A"]);
+        assert_eq!(tools(&d), json!([]));
+        assert!(
+            d.connection_handles.is_empty(),
+            "{:?}",
+            d.connection_handles
+        );
     }
 }

@@ -969,6 +969,7 @@ impl Editor {
             Input::SetAuthorSeed { seed, .. } => self.set_author_seed(seed),
             Input::RemotePatch { patch, seq, .. } => self.remote_patch(&patch, seq),
             Input::SetReadOnly { .. } => {}
+            Input::SetToolColumn { .. } => todo!(),
             Input::SetHeld { .. } => {}
             Input::ClearSelection { .. } => self.selection.clear(),
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
