@@ -159,12 +159,16 @@ struct Server {
 
 impl Server {
     async fn start(dir: &Path, extra: &str) -> Server {
+        Server::start_with(Some(dir), extra).await
+    }
+
+    /// A server on the templates folder `dir`, or with no `templates_dir` when `None`.
+    async fn start_with(dir: Option<&Path>, extra: &str) -> Server {
         let fake = board_oidc_fake::start().await.expect("the fake provider");
-        let text = signed_in_text(
-            &fake,
-            &[A],
-            &format!("templates_dir = {:?}\n{extra}", dir.display().to_string()),
-        );
+        let templates = dir.map_or(String::new(), |dir| {
+            format!("templates_dir = {:?}\n", dir.display().to_string())
+        });
+        let text = signed_in_text(&fake, &[A], &format!("{templates}{extra}"));
         let config = Config::parse(&text).expect("a configuration");
         let process = Process::start(&text);
         let owner = Owner::sign_in(process.addr, &fake, &config, A).await;
@@ -378,5 +382,18 @@ mod each_catalogue_entry_is_checked_at_start {
                 refusal("link.ttufx", "not-a-file"),
             ]
         );
+    }
+}
+
+mod the_catalogue_comes_from_the_configuration {
+    use super::*;
+
+    /// The catalogue comes from the configuration › Without a templates directory the catalogue
+    /// is empty
+    #[tokio::test]
+    async fn without_a_templates_directory_the_catalogue_is_empty() {
+        let server = Server::start_with(None, "").await;
+        let listing = server.catalogue().await;
+        assert_eq!(listing["templates"], json!([]), "{listing}");
     }
 }
