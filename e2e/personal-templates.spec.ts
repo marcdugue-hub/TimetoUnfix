@@ -1,3 +1,5 @@
+import { randomBytes } from 'node:crypto'
+import { deflateSync } from 'node:zlib'
 import { expect, type Page, test } from '@playwright/test'
 import {
 	type Fake,
@@ -6,11 +8,12 @@ import {
 	startFake,
 	startSignedIn,
 } from './helpers/auth'
+import { saveShortcut } from './helpers/clipboard'
 import { documentsPage, onDocuments, section } from './helpers/documents'
 import { buildTtufxV2, readTtufx, sha256, type TtufxPage } from './helpers/files'
 import { base, connector, postIt } from './helpers/fixtures'
 import { make, redo, undo } from './helpers/gestures'
-import { pngOf } from './helpers/images'
+import { importImages, pngChunk, pngOf } from './helpers/images'
 import type { TestOwner } from './helpers/owners'
 import {
 	currentPage,
@@ -23,11 +26,13 @@ import {
 	boardFromFile,
 	listTemplates,
 	openOwnBoard,
+	openTemplate,
 	templateBytes,
 	templateFromFile,
 	templateLabel,
 	templateName,
 	templatePage,
+	templateStatus,
 	templateTitled,
 	templateTitles,
 } from './helpers/templates'
@@ -285,6 +290,114 @@ test.describe('A personal template is a copy independent of its source', () => {
 		await expect(templateTitles(page)).toHaveText(['Crews'])
 		await section(page, 'Templates').getByRole('link', { name: 'Crews' }).click()
 		await expect(templateName(page)).toHaveText('Crews')
+		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(1)
+		await page.context().close()
+	})
+})
+
+/** A PNG of `side` by `side` random pixels: it does not compress, about `3 × side²` bytes. */
+function noisyPng(side: number): Buffer {
+	const header = Buffer.alloc(13)
+	header.writeUInt32BE(side, 0)
+	header.writeUInt32BE(side, 4)
+	header.set([8, 2, 0, 0, 0], 8)
+	const rows = Array.from({ length: side }, () =>
+		Buffer.concat([Buffer.from([0]), randomBytes(side * 3)]),
+	)
+	return Buffer.concat([
+		Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+		pngChunk('IHDR', header),
+		pngChunk('IDAT', deflateSync(Buffer.concat(rows))),
+		pngChunk('IEND', Buffer.alloc(0)),
+	])
+}
+
+/** Waits until the template editor saved a change: "Saving…", then "Saved". */
+async function savedAfterChange(page: Page): Promise<void> {
+	await expect(templateStatus(page)).toHaveText('Saving…')
+	await expect(templateStatus(page)).toHaveText('Saved')
+}
+
+/** Reloads the template editor and waits for its hook. */
+async function reopen(page: Page): Promise<void> {
+	await page.reload()
+	await page.waitForFunction(() => window.__e2e?.ready === true)
+}
+
+test.describe('The template editor saves each change', () => {
+	test('A change is saved to the template', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(10))
+		const id = await templateTitled(page, '')
+		const [before] = await listTemplates(page)
+		await openTemplate(page, server, id)
+		await make(page, 'postIt', { x: 400, y: 300 })
+		await savedAfterChange(page)
+		await reopen(page)
+		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(1)
+		const [after] = await listTemplates(page)
+		expect(after?.updated).toBeGreaterThan(before?.updated ?? Number.POSITIVE_INFINITY)
+		await page.context().close()
+	})
+
+	test('A refused save is shown', async ({ browser }) => {
+		const capped = await startSignedIn(
+			fake,
+			[owner(11).email],
+			['max_personal_template_bytes = 20000'],
+		)
+		try {
+			const page = await onDocuments(browser, capped, owner(11))
+			const id = await templateTitled(page, '')
+			await openTemplate(page, capped, id)
+			const picture = noisyPng(120)
+			expect(picture.length).toBeGreaterThan(40_000)
+			await importImages(page, [{ name: 'noise.png', mimeType: 'image/png', buffer: picture }])
+			await expect(templateStatus(page)).toHaveText('Not saved')
+			await expect(
+				page.getByText(
+					'The template could not be saved: the template is larger than this server allows.',
+				),
+			).toBeVisible()
+			await page.context().close()
+		} finally {
+			await capped.stop()
+		}
+	})
+
+	test('Undo in the template editor is saved', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(12))
+		const id = await templateTitled(page, '')
+		await openTemplate(page, server, id)
+		await make(page, 'postIt', { x: 400, y: 300 })
+		await savedAfterChange(page)
+		await undo(page)
+		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(0)
+		await savedAfterChange(page)
+		// The redo would put it back as one step; undone again before the reload.
+		await redo(page)
+		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(1)
+		await undo(page)
+		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(0)
+		await savedAfterChange(page)
+		await reopen(page)
+		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(0)
+		await page.context().close()
+	})
+
+	test('The Save shortcut saves the template at once', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(13))
+		const id = await templateTitled(page, '')
+		await openTemplate(page, server, id)
+		let downloads = 0
+		page.on('download', () => {
+			downloads += 1
+		})
+		await make(page, 'postIt', { x: 400, y: 300 })
+		await saveShortcut(page)
+		// At once: well before the second of the autosave.
+		await expect(templateStatus(page)).toHaveText('Saved', { timeout: 700 })
+		expect(downloads).toBe(0)
+		await reopen(page)
 		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(1)
 		await page.context().close()
 	})
