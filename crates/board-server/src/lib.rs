@@ -180,10 +180,7 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
             "/board/{name}/versions/{id}/restore",
             axum::routing::post(versions::restore),
         )
-        .route(
-            "/templates",
-            get(personal::list).post(personal::create),
-        )
+        .route("/templates", get(personal::list).post(personal::create))
         .route(
             "/templates/import",
             axum::routing::post(personal::import).layer(axum::extract::DefaultBodyLimit::max(

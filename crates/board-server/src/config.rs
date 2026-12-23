@@ -363,7 +363,10 @@ impl Config {
         // Change `personal-page-templates`.
         for (field, cap) in [
             ("max_personal_templates", self.max_personal_templates),
-            ("max_personal_template_bytes", self.max_personal_template_bytes),
+            (
+                "max_personal_template_bytes",
+                self.max_personal_template_bytes,
+            ),
         ] {
             if cap == 0 {
                 return Err(format!(

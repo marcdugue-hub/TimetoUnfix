@@ -159,7 +159,13 @@ impl Editor {
                 .cloned()
                 .collect();
             if kept.len() < fragment.shapes.len() && !kept.is_empty() {
-                let all = center_of(&fragment.shapes.iter().map(shape_polygon).collect::<Vec<_>>());
+                let all = center_of(
+                    &fragment
+                        .shapes
+                        .iter()
+                        .map(shape_polygon)
+                        .collect::<Vec<_>>(),
+                );
                 let rest = center_of(&kept.iter().map(shape_polygon).collect::<Vec<_>>());
                 center = pt(center.x + rest.x - all.x, center.y + rest.y - all.y);
             }

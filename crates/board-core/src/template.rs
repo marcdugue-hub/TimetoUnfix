@@ -123,7 +123,10 @@ pub fn page_template(doc: &Document, page: &PageId) -> Document {
 fn kept_groups(shapes: &mut [Shape], mut groups: Vec<Group>) -> Vec<Group> {
     loop {
         let members = |id: &GroupId, shapes: &[Shape], groups: &[Group]| {
-            shapes.iter().filter(|s| s.group.as_ref() == Some(id)).count()
+            shapes
+                .iter()
+                .filter(|s| s.group.as_ref() == Some(id))
+                .count()
                 + groups
                     .iter()
                     .filter(|g| g.parent.as_ref() == Some(id))

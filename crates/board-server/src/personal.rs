@@ -139,7 +139,11 @@ async fn create_unlogged(State(hub): State<Arc<Hub>>, headers: HeaderMap) -> Res
         return with_headers(unavailable());
     };
     let file = TemplateFile {
-        page: doc.pages.first().map(|p| p.name.clone()).unwrap_or_default(),
+        page: doc
+            .pages
+            .first()
+            .map(|p| p.name.clone())
+            .unwrap_or_default(),
         elements: 0,
         images: 0,
         sha256: board_file::asset_id(&bytes),
@@ -199,9 +203,7 @@ async fn checked(hub: &Hub, body: axum::body::Body) -> Result<(TemplateFile, Str
         let opened = board_file::decode_template(&bytes, limits).map_err(|e| match e {
             board_file::TemplateError::TooLarge => "too-large-unpacked",
             board_file::TemplateError::NotOnePage => "not-one-page",
-            board_file::TemplateError::Open(board_file::OpenError::FileFormatTooNew) => {
-                "too-new"
-            }
+            board_file::TemplateError::Open(board_file::OpenError::FileFormatTooNew) => "too-new",
             board_file::TemplateError::Open(board_file::OpenError::InvalidFile) => "invalid-file",
         })?;
         let doc = board_model::patch::fold(opened.document);
@@ -241,8 +243,7 @@ async fn checked(hub: &Hub, body: axum::body::Body) -> Result<(TemplateFile, Str
 fn holds_frames(doc: &board_model::Document) -> bool {
     !doc.presentation.is_empty()
         || doc.all_shapes().any(|s| {
-            board_model::definition(&s.kind)
-                .is_some_and(|d| d.family == board_model::Family::Frame)
+            board_model::definition(&s.kind).is_some_and(|d| d.family == board_model::Family::Frame)
         })
 }
 
@@ -286,7 +287,6 @@ async fn stored(
     }
 }
 
-
 /// The answer to an id that is not a template of the caller (design D5).
 fn not_found() -> Response {
     refused(StatusCode::NOT_FOUND, "not-found")
@@ -313,13 +313,13 @@ pub(crate) async fn download(
     };
     let store = Arc::clone(&hub.store);
     let key = id.clone();
-    let bytes = match tokio::task::spawn_blocking(move || store.personal_template_bytes(owner, &key))
-        .await
-    {
-        Ok(Ok(Some(bytes))) => bytes,
-        Ok(Ok(None)) => return not_found(),
-        _ => return with_headers(unavailable()),
-    };
+    let bytes =
+        match tokio::task::spawn_blocking(move || store.personal_template_bytes(owner, &key)).await
+        {
+            Ok(Ok(Some(bytes))) => bytes,
+            Ok(Ok(None)) => return not_found(),
+            _ => return with_headers(unavailable()),
+        };
     let disposition = format!("attachment; filename=\"{id}.ttufx\"");
     with_headers(
         (
@@ -505,7 +505,10 @@ pub(crate) async fn duplicate(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    logged("duplicate", duplicate_unlogged(id, state, headers, body).await)
+    logged(
+        "duplicate",
+        duplicate_unlogged(id, state, headers, body).await,
+    )
 }
 
 /// `DELETE /templates/{id}`, its refusals logged (design D6).
