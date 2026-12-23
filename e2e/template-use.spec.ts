@@ -661,3 +661,43 @@ test.describe("A server template is copied to the owner's templates", () => {
 		}
 	})
 })
+
+test.describe('The New board from template dialog speaks the language of the browser and wears the theme', () => {
+	test('The dialog speaks French', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(16), 'fr-FR')
+		await page
+			.getByRole('button', { name: 'Nouveau tableau depuis un modèle', exact: true })
+			.click()
+		const dialog = page.getByRole('dialog', { name: 'Nouveau tableau depuis un modèle' })
+		await expect(dialog.getByRole('heading', { level: 2 })).toHaveText(
+			'Nouveau tableau depuis un modèle',
+		)
+		await expect(dialog.getByRole('heading', { level: 3 })).toHaveText([
+			'Modèles du serveur',
+			'Mes modèles',
+		])
+		await expect(dialog.getByRole('region', { name: 'Mes modèles' })).toContainText('Aucun modèle')
+		await expect(
+			dialog
+				.getByRole('region', { name: 'Modèles du serveur' })
+				.getByRole('button', { name: 'Copier dans mes modèles', exact: true }),
+		).toHaveCount(1)
+		await expect(dialog.getByRole('button', { name: 'Fermer', exact: true })).toHaveCount(1)
+		await page.context().close()
+	})
+
+	test('The dialog wears the theme of its server', async ({ browser }) => {
+		const themed = await themedServer()
+		try {
+			const page = await onDocuments(browser, themed, owner(31))
+			await fromTemplateButton(page).click()
+			const dialog = page.getByRole('dialog', { name: 'New board from template' })
+			await expect
+				.poll(() => dialog.evaluate((element) => getComputedStyle(element).backgroundColor))
+				.toBe('rgb(16, 32, 48)')
+			await page.context().close()
+		} finally {
+			await themed.stop()
+		}
+	})
+})
