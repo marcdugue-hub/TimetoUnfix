@@ -87,7 +87,7 @@ test.describe('An owner deletes its account from the documents page', () => {
 		const dialog = deleteDialog(page)
 		await expect(dialog).toBeVisible()
 		await expect(dialog).toContainText(
-			'Your account and every board you own alone, with its versions and images, will be deleted for good. Boards you share with other owners stay with them. This cannot be undone.',
+			'Your account, your templates and every board you own alone, with its versions and images, will be deleted for good. Boards you share with other owners stay with them. This cannot be undone.',
 		)
 		await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
 		await dialog.getByRole('button', { name: 'Cancel' }).click()
