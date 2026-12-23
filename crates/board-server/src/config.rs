@@ -109,6 +109,12 @@ pub struct Config {
     pub max_templates: usize,
     /// The largest catalogue, the sum of its template files, in bytes (design D5).
     pub max_catalogue_bytes: u64,
+    /// The most personal templates one owner keeps (change `personal-page-templates`).
+    #[serde(skip)]
+    pub max_personal_templates: usize,
+    /// The largest personal template file, in bytes (change `personal-page-templates`).
+    #[serde(skip)]
+    pub max_personal_template_bytes: usize,
 }
 
 fn default_cursor_interval_ms() -> u64 {
@@ -168,6 +174,8 @@ impl Default for Config {
             max_template_bytes: 5_242_880,
             max_templates: 100,
             max_catalogue_bytes: 52_428_800,
+            max_personal_templates: 0,
+            max_personal_template_bytes: 0,
         }
     }
 }

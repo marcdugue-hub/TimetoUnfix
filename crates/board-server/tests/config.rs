@@ -565,3 +565,39 @@ mod the_server_refuses_an_unsafe_catalogue_configuration {
         }
     }
 }
+
+mod personal_templates_take_their_caps_from_the_configuration {
+    use super::*;
+
+    /// Personal templates take their caps from the configuration › The personal template fields
+    /// take their defaults
+    #[test]
+    fn the_personal_template_fields_take_their_defaults() {
+        let config = Config::parse("").expect("an empty file");
+        assert_eq!(config.max_personal_templates, 100);
+        assert_eq!(config.max_personal_template_bytes, 5_242_880);
+    }
+
+    /// Personal templates take their caps from the configuration › The personal template fields
+    /// are read
+    #[test]
+    fn the_personal_template_fields_are_read() {
+        let parsed =
+            Config::parse("max_personal_templates = 3\nmax_personal_template_bytes = 20000\n");
+        assert!(parsed.is_ok(), "{parsed:?}");
+        let config = parsed.unwrap();
+        assert_eq!(config.max_personal_templates, 3);
+        assert_eq!(config.max_personal_template_bytes, 20_000);
+    }
+
+    /// Personal templates take their caps from the configuration › A personal template cap of
+    /// zero stops the server
+    #[test]
+    fn a_personal_template_cap_of_zero_stops_the_server() {
+        for field in ["max_personal_templates", "max_personal_template_bytes"] {
+            let said = refused_by_the_binary(&format!("{field} = 0"));
+            // Refused for its value, not as an unknown field.
+            assert!(said.contains(&format!("{field}: at least 1")), "{field}: {said}");
+        }
+    }
+}
