@@ -138,3 +138,11 @@ Part A (sections 1 to 5), choices made while applying:
 - **`/catalogue/`** answers an empty 404 to any caller, without the owner check of design D6: no test demands that check and the answer names no id. `/catalogue/{id}` checks the owner before the lookup (4.4).
 - **Shared checks (3.7).** `documents::checked_document` runs the validation and the image pipeline for the import and for the catalogue; in the import both now run on one blocking task. A declared asset absent from the decoded assets is skipped as the import did (the codec never returns one).
 - **Title.** The listing gives the document's title as stored in the manifest, neither trimmed nor cut to `max_title_chars` (that cut applies when a board is made from a file).
+
+Part B (sections 6 to 9), choices made while applying:
+
+- **Image configuration.** `board-server.docker.toml` sets `templates_dir = "/srv/templates"` only; the three caps keep their defaults there (the file lists only what differs from the defaults) and are documented, commented out, in `deploy/board-server.toml`.
+- **Versioned catalogue test.** `deploy.rs` starts the binary on `templates/` with a signed-in owner and checks the log (no `template-refused`, `catalogue-refused` or `templates-missing`, one `catalogue-loaded` with the number of `.ttufx` files) and the listing (one id per file, in order).
+- **Folder test.** `templates/` may hold `README.md` and top-level regular files named `<id>.ttufx` only; any other name, a sub-folder or a symbolic link fails `scripts/server-packaging.test.ts`.
+- **Guest and reader links in the e2e test.** Made by the owner's page through the link route (the `makeLink` helper of `e2e/helpers/links.ts`, the call the Share dialog makes), not by clicking through the dialog: the scenario is about the catalogue, and the dialog has its own tests.
+- **No publishing action.** The guard reads every button, menu item and link of the documents list, the File group, the menu of a page and the board context menu (text, `aria-label`, `title`) and refuses `/publish|publier|publication|catalog/i`; the board is put in French through its properties (the board speaks its document's language, never the browser's).
