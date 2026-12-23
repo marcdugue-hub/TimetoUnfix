@@ -1,0 +1,144 @@
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { type Browser, expect, type Page, test } from '@playwright/test'
+import {
+	boardPage,
+	confirmAtProvider,
+	type Fake,
+	type SignedInServer,
+	signInWith,
+	startFake,
+	startSignedIn,
+	welcomeRoles,
+} from './helpers/auth'
+import { base, postIt } from './helpers/fixtures'
+import { joinAs, linkAddress, makeLink, openLink } from './helpers/links'
+import type { TestOwner } from './helpers/owners'
+import { uniqueBoard } from './helpers/participants'
+import { openTemplate, templateFile, templateTitled } from './helpers/templates'
+
+/**
+ * `insert-page-template`: using the page templates of an online server (spec `page-template-use`,
+ * and the scenarios of `documents-page` and `undo-redo` it adds). The fake provider and a signed-in
+ * server of their own for each worker, whose `templates_dir` is a temporary folder holding the
+ * catalogue template `team-start`; every owner in a browser of its own, so that each test sees only
+ * its own personal templates.
+ */
+
+/** Whitelisted owners, one per test. */
+const OWNERS: readonly string[] = Array.from(
+	{ length: 40 },
+	(_, i) => `use-owner-${i + 1}@example.test`,
+)
+
+/** The owner `i` of the whitelist, named `Owner <i>`. */
+function owner(i: number): TestOwner {
+	return { email: OWNERS[i] ?? '', name: `Owner ${i}` }
+}
+
+/** The catalogue template `team-start`: "Team start", one page "Teams" holding a Base and a Post-it. */
+const TEAM_START = templateFile(
+	'Team start',
+	[base('base-1', 100, 100), postIt('postIt-2', 700, 100)],
+	'Teams',
+)
+
+let fake: Fake
+let server: SignedInServer
+
+/** A folder of catalogue templates holding `files`. */
+function catalogue(files: Record<string, Uint8Array>): string {
+	const dir = mkdtempSync(join(tmpdir(), 'ttufx-e2e-template-use-'))
+	for (const [name, bytes] of Object.entries(files)) writeFileSync(join(dir, name), bytes)
+	return dir
+}
+
+test.beforeAll(async () => {
+	fake = await startFake()
+	server = await startSignedIn(
+		fake,
+		[...OWNERS],
+		[`templates_dir = ${JSON.stringify(catalogue({ 'team-start.ttufx': TEAM_START }))}`],
+	)
+})
+
+test.afterAll(async () => {
+	await server?.stop()
+	await fake?.stop()
+})
+
+/** Signs `who` in from the sign-in screen of `page`, in the language of `locale`. */
+async function signInAs(page: Page, who: TestOwner, locale: string): Promise<void> {
+	const link = locale.startsWith('fr')
+		? page.getByRole('link', { name: 'Se connecter avec Google' })
+		: signInWith(page, 'Google')
+	await link.click()
+	await confirmAtProvider(page, who.email, { name: who.name })
+	await page.waitForFunction(() => window.__e2e?.ready === true)
+}
+
+/** The owner `who` signed in on a new board of `on`, in a browser of its own: the page and board. */
+async function ownerBoard(
+	browser: Browser,
+	who: TestOwner,
+	title: string,
+	{ on = server, locale = 'en-US' }: { on?: SignedInServer; locale?: string } = {},
+): Promise<{ page: Page; board: string }> {
+	const context = await browser.newContext({ locale, viewport: { width: 1280, height: 800 } })
+	const page = await context.newPage()
+	const roles = welcomeRoles(page)
+	const board = uniqueBoard(title)
+	await page.goto(boardPage(on, board))
+	await signInAs(page, who, locale)
+	await expect.poll(() => roles).toEqual(['owner'])
+	return { page, board }
+}
+
+const fileGroup = (page: Page) => page.getByTestId('file-group')
+
+/** The Templates button of the File group of `page`. */
+function templatesButton(page: Page) {
+	return fileGroup(page).getByRole('button', { name: 'Templates', exact: true })
+}
+
+test.describe('Only a signed-in owner of an online board is offered the Templates menu', () => {
+	test('A guest and a reader have no Templates button', async ({ browser }) => {
+		const { page: owned, board } = await ownerBoard(browser, owner(0), 'templates visitors')
+		await expect(templatesButton(owned)).toHaveCount(1)
+		const guestToken = await makeLink(owned, board, 'guest')
+		const readerToken = await makeLink(owned, board, 'reader')
+		const guest = await openLink(browser, linkAddress(server, board, 'guest', guestToken))
+		await joinAs(guest.page, 'Bob')
+		await expect.poll(() => guest.roles).toEqual(['guest'])
+		const reader = await openLink(browser, linkAddress(server, board, 'reader', readerToken))
+		await expect.poll(() => reader.roles).toEqual(['reader'])
+		for (const visitor of [guest.page, reader.page]) {
+			await expect(visitor.getByRole('button', { name: 'Templates', exact: true })).toHaveCount(0)
+		}
+		await guest.page.context().close()
+		await reader.page.context().close()
+		await owned.context().close()
+	})
+
+	test('A local document has no Templates button', async ({ page }) => {
+		await page.goto('/?e2e=1')
+		await page.waitForFunction(() => window.__e2e?.ready === true)
+		await expect(fileGroup(page).getByRole('button', { name: 'Export', exact: true })).toHaveCount(
+			1,
+		)
+		await expect(
+			fileGroup(page).getByRole('button', { name: 'Templates', exact: true }),
+		).toHaveCount(0)
+	})
+
+	test('The template editor has no Templates button', async ({ browser }) => {
+		const { page } = await ownerBoard(browser, owner(1), 'templates editor')
+		await expect(templatesButton(page)).toHaveCount(1)
+		const id = await templateTitled(page, 'Crews', [postIt('postIt-1', 100, 100)])
+		await openTemplate(page, server, id)
+		await expect(fileGroup(page)).toBeVisible()
+		await expect(page.getByRole('button', { name: 'Templates', exact: true })).toHaveCount(0)
+		await page.context().close()
+	})
+})
