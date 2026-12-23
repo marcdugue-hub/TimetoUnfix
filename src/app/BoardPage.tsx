@@ -1113,14 +1113,14 @@ export function BoardPage({
 		template !== null && templateTitle !== null ? (
 			<span className="template-heading">
 				<span className="template-name" data-testid="template-name">
-					{templateTitle || t('templates.untitled')}
+					{templateTitle || screenT('templates.untitled')}
 				</span>
 				<span className="template-label" data-testid="template-label">
-					{t('templates.label')}
+					{screenT('templates.label')}
 				</span>
 				{templateSave && (
 					<span className="template-status" data-testid="template-status" role="status">
-						{t(
+						{screenT(
 							templateSave === 'saving'
 								? 'templates.saving'
 								: templateSave === 'saved'
@@ -1346,7 +1346,10 @@ export function BoardPage({
 					shareButtonRef={shareButtonRef}
 					alert={
 						templateRefusal !== null
-							? t('templates.saveRefused').replace('{reason}', t(templateReason(templateRefusal)))
+							? screenT('templates.saveRefused').replace(
+									'{reason}',
+									screenT(templateReason(templateRefusal)),
+								)
 							: imageRefusals.length > 0
 								? imageRefusals.map((r) => refusalLine(r.name, t(refusalKey(r.reason)))).join('\n')
 								: alertCode === 'exportFailed' && alertName !== null
@@ -1868,7 +1871,9 @@ export function BoardPage({
 				/>
 			)}
 			{online === 'in-trash' && <TrashScreen t={screenT} logo={logo} />}
-			{templateMissing && <TemplateScreen t={screenT} documentsAddress={documentsAddress()} />}
+			{templateMissing && (
+				<TemplateScreen t={screenT} documentsAddress={documentsAddress()} logo={logo} />
+			)}
 			{online === 'not-owner' && (
 				<OwnerScreen t={screenT} logo={logo}>
 					<div className="owner-screen-account">{accountMenu(screenT)}</div>

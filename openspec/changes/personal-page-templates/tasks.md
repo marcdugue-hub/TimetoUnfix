@@ -92,8 +92,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 - [x] 11.4 Green: the autosave of D10 (`page_template` of the current document, `buildFile`, `saveTemplate`), the status and alert, Save and its shortcut saving at once without a download. Run the command of 11.3.
 - [x] 11.5 Red (`describe('The template editor keeps one page and no frame')`): `A pasted frame is left out in the template editor`. Run `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294 npx playwright test e2e/personal-templates.spec.ts --project=chromium -g "keeps one page"`, expected failure: the pasted frame is drawn.
 - [x] 11.6 Green: `setFramesAllowed(false)` in the template mode. Run the command of 11.5.
-- [ ] 11.7 Red (`describe('The template editor speaks the browser\'s language and wears the server theme')`): `The template editor speaks French in a French browser`, `The template screens wear the theme of their server`. Run `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294 npx playwright test e2e/personal-templates.spec.ts --project=chromium -g "speaks the browser"`, expected failure: English words in a French browser, or no logo on the screen.
-- [ ] 11.8 Green: the French words of the editor, the logo on its screen. Run the command of 11.7.
+- [x] 11.7 Red (`describe('The template editor speaks the browser\'s language and wears the server theme')`): `The template editor speaks French in a French browser`, `The template screens wear the theme of their server`. Run `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294 npx playwright test e2e/personal-templates.spec.ts --project=chromium -g "speaks the browser"`, expected failure: English words in a French browser, or no logo on the screen.
+- [x] 11.8 Green: the French words of the editor, the logo on its screen. Run the command of 11.7.
 
 ## 12. Privacy page (`privacy`)
 
