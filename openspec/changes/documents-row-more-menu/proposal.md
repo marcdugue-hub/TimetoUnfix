@@ -14,8 +14,8 @@ Each board row of the documents page shows six buttons (Rename, Duplicate, Share
 - **Room for the folder change**: the items are built from data in groups, so that "Move to" (change `documents-folders`) is one more item of the first group.
 - **Reading rule**: "presses Rename on a board" in the existing scenarios of the documents page, the Share dialog and the versions means choosing the item in the More menu of its row (the existing tests keep their names and go through one helper).
 - **Words**: "More" and its accessible name "More actions for <title>" in English and French.
-- **Docs**: decision 0146 (the number is the next free one at apply time).
-- **Review**: two screens for `npm run screenshots`, My boards and Shared with me with the menu open.
+- **Docs**: decision 0146 (`docs/decisions/` ends at 0145; this change runs alone).
+- **Review**: four screens for `npm run screenshots`, My boards and Shared with me with the menu open, each in English and in French (`-fr`), online so each also has a themed picture.
 
 ## Capabilities
 
@@ -32,5 +32,5 @@ Each board row of the documents page shows six buttons (Rename, Duplicate, Share
 ## Impact
 
 - Page: `src/app/documents/DocumentsPage.tsx` (the row, the menu state), a new `src/app/documents/rowMenu.ts` (the items as data) and `src/app/documents/RowMenu.tsx` (the menu), `src/app/theme/screens.css` (rules of the menu on the tokens, no new token: `--ttufx-shadow-menu` exists), `src/i18n/en.ts` and `fr.ts` (two keys).
-- Tests: a new `src/app/documents/rowMenu.test.ts` (Vitest), a new `e2e/documents-row-more-menu.spec.ts`, the helper `rowAction` in `e2e/helpers/documents.ts` and the existing e2e files that press a row action (`documents-page`, `document-versions`, `themed-documents-page`, `online-import-export`, `template-catalogue`); two screens in `e2e/screens/`.
+- Tests: a new `src/app/documents/rowMenu.test.ts` (Vitest), a new `e2e/documents-row-more-menu.spec.ts`, the helper `rowAction` in `e2e/helpers/documents.ts` and the existing e2e files that press a row action (`documents-page`, `document-versions`, `themed-documents-page`, `online-import-export`, `template-catalogue`); four screens in `e2e/screens/`.
 - No change to the server, the core, the document, the history, the HostAdapter, the desktop app (it has no documents page). No board gesture is added: no undo/redo impact (spec `documents-page`, "Managing documents is not an undo step", still holds).

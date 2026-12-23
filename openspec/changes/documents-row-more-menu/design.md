@@ -21,13 +21,15 @@ See proposal.md (Why). What exists, read from the code:
 **Non-Goals:**
 
 - Icons, keyboard shortcuts, a context menu (right click) on the row, a menu on the Trash rows, a change of the server, the Account section, the other screens.
-- A menu component shared with the board's `ContextMenu` or `ZoomControls`: their markup, classes and behaviour belong to the board chrome (`ui.css`), whose tests must not move.
+- A menu component shared with the board's `ContextMenu` or `ZoomControls` (reasons in D1 and owner flag 1): the pattern is reused, the component is not.
 
 ## Decisions
 
 ### D1. The More button is a disclosure button with a `role="menu"` popup
 
 `<button aria-haspopup="menu" aria-expanded>` and a popup `<div role="menu">` of `<button role="menuitem">` and one `<div role="separator">`, the pattern of `ZoomControls`. The popup is absolutely positioned below the button, aligned to its right edge, in a `position: relative` wrapper; the row has no `overflow: hidden`, so it is not clipped. The last rows of a long list open below and the page scrolls: no flipping logic. Alternatives: the native Popover API with `popover` (a top-layer popup that cannot be clipped, but its light dismiss closes on Escape without returning the focus and varies across the browsers of the smoke), a `<details>` disclosure (no menu semantics: a screen reader would not announce a menu). `role="menu"` was chosen: the owner asked for an "accessible menu" and the project already has this pattern.
+
+Why not the generic `ContextMenu` of `src/app/menu/` (decision 0144, #367), the one existing component: it is placed at a client point (`position: fixed`, clamped in the window), with no anchor to a button or right alignment; its press outside is swallowed (`preventDefault` and `stopPropagation` on the document in the capture phase), so pressing More of another row would only close the open menu and the scenario "Only one menu is open" could not hold; it has no danger item; its rules in `ui.css` hold raw colours (`#d0d0d0`, `#ffffff`), which a page of the themed screens must not (decision 0132, `screens.test.ts`: no raw colour in `screens.css`, so a server theme could not restyle it). Making it fit means four new props and a restyle on tokens in a component whose board tests must not move. What is reused is its keyboard model (focus on the first item, arrows with wrap, Home, End, Escape), its data shape (items and separators as data, D6) and its markup (`role="menu"`, `menuitem`, `separator`). Owner flag 1 asks the owner to confirm.
 
 ### D2. Names
 
@@ -61,16 +63,34 @@ The requirements "Each board of the documents page has a Share button" and "An o
 
 - Vitest: `rowMenu.test.ts` (D6), `rowMenuWords.test.ts` (the two keys in both languages).
 - Playwright: a new `e2e/documents-row-more-menu.spec.ts` for the new requirements (it has its own fake provider and server, with `startFake`, `startSignedIn` and `onDocuments`, owners of its own); the existing files that press a row action go through `rowAction` (they change in their Red commit: a test rewritten because the spec changed, not weakened; each keeps its name and its assertions); `themed-documents-page.spec.ts` is rewritten for the modified row and destructive scenarios.
-- Screens (decision 0141): `documents-more-menu` (My boards, the menu of a board open) and `documents-more-menu-shared` (Shared with me, the menu open), declared in `e2e/screens/screens.ts` and captured in `online.screen.ts`; not a test of behaviour. The coordinator links the pictures in the pull request.
+- Screens (decision 0141): `documents-more-menu` (My boards, the menu of a board open) and `documents-more-menu-shared` (Shared with me, the menu open), each also in French (`documents-more-menu-fr`, `documents-more-menu-shared-fr`, the page opened by `onDocuments(..., 'fr-FR')`), declared in `e2e/screens/screens.ts` as online screens (so each is captured with the default look and with the theme of `deploy/theme/`: eight pictures) and captured in `online.screen.ts`; not a test of behaviour. The coordinator links the pictures in the pull request.
 - The scenario "The menu speaks French in a French browser" and the single-menu and outside-press scenarios may pass at their Red if an earlier Green already makes them true: they are then guards, named in tasks.md with the scratch edit that shows each fail.
 
 ### D10. HostAdapter
 
 Nothing goes through the HostAdapter: the documents page exists only on the online server; the desktop app is unchanged. Download uses the page's existing call, as before.
 
-### D11. Specs left alone
+### D11. Layering
+
+`RowMenu.tsx` and `rowMenu.ts` sit in `src/app/documents/` and make no network call and import no value from `src/core-pkg`; every call stays in `src/app/collab/documents.ts` (`src/layering.test.ts`, "The documents routes of the page"). `src/app/account/` is not touched (it makes no network call, and still makes none); the Share dialog keeps its place in `src/app/share/`, only its `onClose` callback is given by the page.
+
+### D12. Specs left alone
 
 `screen-theme` ("The default theme keeps the current look") already excepts the documents page and its dialogs; the menu is part of the page, so it needs no change. The server specs and `owner-auth` are untouched: no route, no right changes.
+
+## Owner flags (choices the brief left open, taken as hypotheses; flag them in the pull request)
+
+1. The menu is a component of its own, `RowMenu`, on the pattern of the zoom menu and the board context menu, not the generic `ContextMenu` of `src/app/menu/` (D1: anchored below the button, a press outside that does not swallow the click, a danger item, token colours). The alternative is four props on `ContextMenu` and a restyle on tokens.
+2. A board of "Shared with me" offers the same six actions as under "My boards" (every owner has the same rights, as today): "role constraints" of the brief read as unchanged.
+3. The button reads "More" and is named "More actions for <title>"; French "Plus" and "Plus d'actions pour <title>".
+4. Down Arrow on More opens the menu, as Enter and Space do (a common menu-button habit, beyond the brief's "keyboard reachable").
+5. Tab closes the menu and moves on to the next control; it is not a scenario.
+6. When the Share or Versions dialog closes, or a confirmation of Delete is cancelled, the focus goes back to More of the row (new, since the menu item that held it is gone; the brief names only Escape).
+7. Delete is set apart by a separator and the danger colour as text, with no border and no icon; its confirmation stays the native `window.confirm`.
+8. The menu opens below the button and does not flip near the bottom of the window; the page scrolls.
+9. The Trash rows keep their Restore and Delete forever buttons (the brief: "leave trash rows").
+10. Existing scenarios keep their names and their "presses Rename on a board" wording; one requirement states that this means choosing the item in the More menu (D8).
+11. Four review screens (My boards and Shared with me, English and French), online and so also themed.
 
 ## Risks / Trade-offs
 
