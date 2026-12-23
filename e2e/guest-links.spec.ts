@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test'
-import { createShape, dragShapeBy, make, pressEscape, redo, undo } from './helpers'
+import {
+	click,
+	dragShapeBy,
+	make,
+	pasteText,
+	pressEscape,
+	redo,
+	undo,
+} from './helpers'
 import { type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
 import { exportButton, exportDialog, exportShortcut } from './helpers/export'
 import {
@@ -150,7 +158,11 @@ test.describe("A reader's board is read-only", () => {
 		await expect.poll(() => shownIds(page), { timeout: 15_000 }).toEqual([id])
 		const before = await placesOf(page)
 		const seen = frames.length
-		await createShape(page, 'postIt', { x: 700, y: 300 })
+		// A reader is offered no creation tool (change `page-tool-sets`): no Post-it tile, so the
+		// reader tries a click and a paste of a text on the board instead.
+		await expect(page.getByTestId('palette-postIt')).toHaveCount(0)
+		await click(page, { x: 700, y: 300 })
+		await pasteText(page, 'Idea')
 		await pressEscape(page)
 		await dragShapeBy(page, id, { x: 200, y: 0 })
 		await page.waitForTimeout(500)
