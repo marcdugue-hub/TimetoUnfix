@@ -305,6 +305,9 @@ pub struct Editor {
     /// True in the template editor (change `personal-page-templates`, design D9): a paste leaves
     /// out the frames of the clipboard. Session state, never a record.
     frames_refused: bool,
+    /// The template page taken in and not yet inserted (change `insert-page-template`, design
+    /// D1): session state, never a record.
+    pending_template: Option<board_model::Page>,
     /// The document as the last Save or Open left it, for the parts the history does not hold
     /// (spec `undo-redo`, design D1). Session state, never written and never an undo step.
     saved: Saved,
@@ -763,6 +766,7 @@ impl Editor {
                     | Input::ReorderPage { .. }
                     | Input::DeletePage { .. }
                     | Input::DuplicatePage { .. }
+                    | Input::InsertTemplatePage { .. }
                     | Input::SetPageBackground { .. }
                     | Input::SetPageTools { .. }
             )
@@ -978,7 +982,7 @@ impl Editor {
             Input::ReorderPage { id, index, .. } => self.reorder_page(&id, index),
             Input::DeletePage { id, .. } => self.delete_page(&id),
             Input::DuplicatePage { id, name, .. } => self.duplicate_page(&id, name.as_deref()),
-            Input::InsertTemplatePage { .. } => {}
+            Input::InsertTemplatePage { .. } => self.insert_template_page(),
             Input::SetPageBackground {
                 page, color, slot, ..
             } => self.set_page_background(&page, color.as_deref(), slot),
