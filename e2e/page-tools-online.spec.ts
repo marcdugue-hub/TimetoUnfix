@@ -2,13 +2,19 @@ import { type Browser, expect, type Page, test } from '@playwright/test'
 import {
 	ALL_GROUPS,
 	armTool,
+	cardsButton,
+	cardsDialog,
 	click,
 	closeToolsAndList,
 	createPage,
+	createShape,
+	groupButtons,
 	openToolsDialog,
 	pageAt,
 	pageNames,
 	paletteGroupIds,
+	paletteTiles,
+	pressEscape,
 	pressedTools,
 	renamePage,
 	type ToolColumnName,
@@ -116,6 +122,43 @@ test.describe('A guest is offered the Participants column of its page', () => {
 		expect(await placesOf(guest)).toEqual([])
 		expect(await placesOf(owner)).toEqual([])
 		await guest.context().close()
+		await owner.context().close()
+	})
+})
+
+test.describe('A reader is offered no creation tool', () => {
+	test('A reader sees no creation tool', async ({ browser }) => {
+		const { owner, board } = await boardOfPages(browser, 'reader no tool', ['Today'])
+		await createShape(owner, 'shapeRect', { x: 400, y: 300 })
+		await pressEscape(owner)
+		await expect.poll(async () => (await placesOf(owner)).length).toBe(1)
+		const reader = await visitorOf(browser, owner, board, 'reader')
+		await expect.poll(async () => (await placesOf(reader)).length).toBe(1)
+		const [rectangle] = await placesOf(reader)
+		if (!rectangle) throw new Error('no rectangle')
+		await click(reader, { x: rectangle.x + rectangle.w / 2, y: rectangle.y + rectangle.h / 2 })
+		await expect(paletteTiles(reader)).toHaveCount(0)
+		await expect(reader.getByTestId('palette-import-image')).toHaveCount(0)
+		await expect(reader.locator('[data-part="connection-handle"]')).toHaveCount(0)
+		await reader.context().close()
+		await owner.context().close()
+	})
+
+	test('A reader keeps the Legend and Cards buttons', async ({ browser }) => {
+		const { owner, board } = await boardOfPages(browser, 'reader legend cards', ['Today'])
+		await hide(owner, 'Today', [
+			['unfix', 'owner'],
+			['unfix', 'participants'],
+		])
+		const reader = await visitorOf(browser, owner, board, 'reader')
+		await expect.poll(() => paletteGroupIds(reader)).toEqual(['palette-group-facilitation'])
+		expect(await groupButtons(reader, 'palette-group-facilitation')).toEqual([
+			'palette-legend',
+			'palette-cards',
+		])
+		await cardsButton(reader).click()
+		await expect(cardsDialog(reader)).toBeVisible()
+		await reader.context().close()
 		await owner.context().close()
 	})
 })
