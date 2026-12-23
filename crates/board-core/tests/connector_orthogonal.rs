@@ -654,6 +654,28 @@ mod an_alt_click_on_a_segment_of_a_right_angle_connector_inserts_a_point {
         assert_eq!(sel(&e), ["c"]);
     }
 
+    /// An Alt click on a segment of a right-angle connector inserts a point › An Alt click on a
+    /// segment handle inserts a point.
+    #[test]
+    fn an_alt_click_on_a_segment_handle_inserts_a_point() {
+        let mut e = selected(ab("elbow", json!({})), ON_MIDDLE);
+        let h = path_handles(&mut e);
+        assert!(points_of(&h, "segments").contains(&(330.0, 250.0)), "{h}");
+        alt_click(&mut e, 330.0, 250.0, false);
+        assert_eq!(
+            route_of(&e, "c"),
+            [
+                (260.0, 150.0),
+                (330.0, 150.0),
+                (330.0, 250.0),
+                (330.0, 350.0),
+                (400.0, 350.0)
+            ]
+        );
+        let h = path_handles(&mut e);
+        assert!(points_of(&h, "knots").contains(&(330.0, 250.0)), "{h}");
+    }
+
     /// An Alt click on a segment of a right-angle connector inserts a point › An Alt click on an
     /// unselected right-angle connector only selects it.
     #[test]
