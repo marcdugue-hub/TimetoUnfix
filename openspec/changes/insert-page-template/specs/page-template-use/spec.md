@@ -68,7 +68,7 @@ When the template cannot be read, its file is refused, or an image of it cannot 
 
 ### Requirement: The Templates menu speaks the language of the browser and wears the server theme
 
-The Templates button, the menu and its messages SHALL follow the language of the interface: in French "Modèles", "Modèles du serveur", "Mes modèles", "Modèle sans titre", "Aucun modèle" and "Le modèle n'a pas pu être inséré : <raison>.". The menu SHALL wear the surface, border, radius and shadow tokens of the More menu of the documents page, so that it follows the theme of the server (spec `server-theme`).
+The Templates button, the menu and its messages SHALL follow the language of the interface: in French "Modèles", "Modèles du serveur", "Mes modèles", "Modèle sans titre", "Aucun modèle" and "Le modèle n'a pas pu être inséré : <raison>.". The menu SHALL wear the surface, border, radius and shadow tokens of the More menu of the documents page, so that it follows the theme of the server (spec `server-theme`). The language of the interface of a board is the language of its document (Properties), which a new document takes from the browser: the requirement title keeps the words "language of the browser" because its tests carry that name, but a board of a French document shows the French menu whatever the language of the browser, and an English document the English one.
 
 #### Scenario: The Templates menu speaks French
 - **GIVEN** a signed-in owner A in a browser in French, without a personal template, on a server whose catalogue holds `team-start`
