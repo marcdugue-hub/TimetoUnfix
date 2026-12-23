@@ -155,7 +155,7 @@ test.describe('An owner creates a board from the documents page', () => {
 		const page = await onDocuments(browser, server, owner(5))
 		await expect(titles(page, 'My boards')).toHaveCount(0)
 		const roles = welcomeRoles(page)
-		await page.getByRole('button', { name: 'New board' }).click()
+		await page.getByRole('button', { name: 'New board', exact: true }).click()
 		await expect(page).toHaveURL(/\?board=[A-Za-z0-9_-]{22}$/)
 		await expect(page.getByTestId('board')).toBeVisible()
 		await expect.poll(() => roles).toEqual(['owner'])
@@ -372,7 +372,7 @@ test.describe('The documents page is named in both languages', () => {
 			await expect(section(page, name ?? '')).toBeVisible()
 		}
 		await expect(page.getByRole('searchbox', { name: w.search })).toBeVisible()
-		await expect(page.getByRole('button', { name: w.new })).toBeVisible()
+		await expect(page.getByRole('button', { name: w.new, exact: true })).toBeVisible()
 		const plan = row(page, w.mine ?? '', 'Plan')
 		// The actions are the items of the More menu of the row.
 		await expect(await rowAction(page, plan, w.rename ?? '')).toBeVisible()
@@ -446,7 +446,10 @@ test.describe('The documents page is named in both languages', () => {
 		] as const) {
 			const page = await onDocuments(browser, server, owner(i), locale)
 			await page
-				.getByRole('button', { name: locale === 'en-US' ? 'New board' : 'Nouveau tableau' })
+				.getByRole('button', {
+					name: locale === 'en-US' ? 'New board' : 'Nouveau tableau',
+					exact: true,
+				})
 				.click()
 			await expect(page.getByTestId('board')).toBeVisible()
 			await page.goto(documentsPage(server))

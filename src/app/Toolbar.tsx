@@ -40,6 +40,14 @@ export interface ToolbarProps {
 	documentSettings?: boolean
 	/** The Share button, which the page focuses again when the dialog closes. */
 	shareButtonRef?: React.Ref<HTMLButtonElement>
+	/**
+	 * Opens the Templates menu (change `insert-page-template`, design D6), or nothing: the button is
+	 * then not shown (a local document, a guest, a reader, an owner without a session, the template
+	 * editor).
+	 */
+	onTemplates?: () => void
+	/** The Templates button, which the menu focuses again when it closes. */
+	templatesButtonRef?: React.Ref<HTMLButtonElement>
 	/** The message of a refused file or of a blocked window, if one is to be shown. */
 	alert: string | null
 	/** A link inside the alert (the blocked window), if it has one. */
@@ -152,6 +160,8 @@ export function Toolbar({
 	propertiesButtonRef,
 	onShare,
 	shareButtonRef,
+	onTemplates,
+	templatesButtonRef,
 	documentSettings = true,
 	alert,
 	alertLink,
@@ -193,6 +203,7 @@ export function Toolbar({
 		'save-as-button': onSaveAs,
 		'properties-button': onProperties,
 		'export-button': onExport,
+		'templates-button': onTemplates ?? (() => {}),
 		'help-button': onHelp,
 	}
 	// The state and the setter of every switch of the settings panel, by its test id.
@@ -218,6 +229,7 @@ export function Toolbar({
 					{FILE_COMMANDS.filter(
 						(command) =>
 							(documentSettings || command.id !== 'properties-button') &&
+							(onTemplates !== undefined || command.id !== 'templates-button') &&
 							!hiddenCommands?.has(command.id),
 					).map((command) => (
 						<IconButton
@@ -227,9 +239,11 @@ export function Toolbar({
 									? propertiesButtonRef
 									: command.id === 'export-button'
 										? exportButtonRef
-										: command.id === 'help-button'
-											? helpButtonRef
-											: undefined
+										: command.id === 'templates-button'
+											? templatesButtonRef
+											: command.id === 'help-button'
+												? helpButtonRef
+												: undefined
 							}
 							label={t(command.label)}
 							// An empty document has nothing to export: the button stays in its place and in

@@ -34,6 +34,7 @@ import type {
 	StackCommands,
 	Stage,
 	StyleChange,
+	TemplateTaken,
 	TextSizes,
 	ToolColumn,
 	ToolFamily,
@@ -52,6 +53,7 @@ import init, {
 	pasted_rich,
 	read_clipboard,
 	read_text,
+	template_file,
 	write_text,
 } from '../../core-pkg/board'
 import type {
@@ -607,6 +609,23 @@ export async function buildFile(
 		new Date().toISOString(),
 		__APP_VERSION__,
 	)
+}
+
+/**
+ * The `.ttufx` bytes of a new board made from the page template `bytes` (change
+ * `insert-page-template`, design D4), without a session, or the code of the refusal: the New board
+ * from template of the documents page, which gets it as a prop.
+ */
+export async function boardFromTemplate(
+	bytes: Uint8Array,
+): Promise<{ bytes: Uint8Array } | { refused: string }> {
+	coreReady ??= init()
+	await coreReady
+	try {
+		return { bytes: template_file(bytes, new Date().toISOString(), __APP_VERSION__) }
+	} catch (error) {
+		return { refused: error instanceof Error ? error.message : 'invalid-file' }
+	}
 }
 
 /**
@@ -2726,6 +2745,28 @@ export class BoardGateway {
 	deletePage(id: string): void {
 		this.endEdit()
 		this.send({ type: 'deletePage', id, t: performance.now() })
+	}
+
+	/**
+	 * Inserts the page template `bytes` as a new page at the end of the list (change
+	 * `insert-page-template`, design D3): the core takes it in, each image it shows is sent to the
+	 * board as an image import does, then the page is appended as one undo step. `null` when it is
+	 * inserted, otherwise the code of the refusal.
+	 */
+	async insertTemplate(bytes: Uint8Array): Promise<string | null> {
+		this.endEdit()
+		const taken: TemplateTaken = this.board.take_template(bytes)
+		if ('error' in taken) return taken.error
+		const { assets, fresh } = taken.ok
+		for (const id of assets) {
+			const refused = await this.share(id)
+			if (refused !== null) {
+				this.board.discard_taken_template(fresh)
+				return refused
+			}
+		}
+		this.send({ type: 'insertTemplatePage', t: performance.now() })
+		return null
 	}
 
 	duplicatePage(id: string, name?: string): void {

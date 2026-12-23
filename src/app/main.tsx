@@ -11,7 +11,7 @@ import { webHost } from '../host/web'
 import { screenLanguage } from './account/language'
 import { PrivacyPage } from './account/PrivacyPage'
 import { BoardPage } from './BoardPage'
-import { buildFile, checkFile } from './board/gateway'
+import { boardFromTemplate, buildFile, checkFile } from './board/gateway'
 import {
 	deleteAccount,
 	readAccountMarker,
@@ -20,6 +20,7 @@ import {
 	reauthAddress,
 	startAddress,
 } from './collab/auth'
+import { readCatalogue, readCatalogueFile } from './collab/catalogue'
 import * as boards from './collab/documents'
 import { newLink, readLinks, setLink } from './collab/links'
 import { addOwner, readOwners, removeOwner } from './collab/owners'
@@ -28,6 +29,8 @@ import {
 	createTemplate,
 	deleteTemplate,
 	duplicateTemplate,
+	importTemplate,
+	readTemplate,
 	readTemplates,
 	renameTemplate,
 } from './collab/templates'
@@ -133,6 +136,13 @@ createRoot(root).render(
 				})}
 				templates={templateCalls}
 				templateAddress={(id) => `/?template=${encodeURIComponent(id)}`}
+				fromTemplate={(csrf) => ({
+					readCatalogue: () => readCatalogue(fetcher, csrf),
+					readCatalogueFile: (id) => readCatalogueFile(fetcher, csrf, id),
+					readTemplate: (id) => readTemplate(fetcher, csrf, id),
+					boardFromTemplate,
+					importTemplate: (bytes) => importTemplate(fetcher, csrf, bytes),
+				})}
 				open={(address) => window.location.assign(address)}
 				checkFile={checkFile}
 				deleteAccount={(csrf) => deleteAccount(fetcher, csrf)}

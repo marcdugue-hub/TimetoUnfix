@@ -87,6 +87,31 @@ pub enum ImageResult {
     Error(ImageCode),
 }
 
+/// A page template taken into the session (change `insert-page-template`, design D1): the assets to
+/// send to the board, those new to the session, and the name of its page; or the code of the
+/// refusal (`too-large-unpacked`, `not-one-page`, `too-new`, `invalid-file`, `bad-image`).
+#[derive(Debug, Clone, PartialEq, Serialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub enum TemplateTaken {
+    Ok {
+        assets: Vec<String>,
+        fresh: Vec<String>,
+        page: String,
+    },
+    Error(String),
+}
+
+/// The code of a refused template (design D3).
+fn template_code(e: board_file::TemplateError) -> String {
+    match e {
+        board_file::TemplateError::TooLarge => "too-large-unpacked",
+        board_file::TemplateError::NotOnePage => "not-one-page",
+        board_file::TemplateError::Open(board_file::OpenError::FileFormatTooNew) => "too-new",
+        board_file::TemplateError::Open(board_file::OpenError::InvalidFile) => "invalid-file",
+    }
+    .to_owned()
+}
+
 /// The largest image file taken in, in bytes. The page and the desktop shell hold a copy of this
 /// number to refuse a file before they read it, and a test pins the three to the same literal.
 #[wasm_bindgen]
@@ -247,6 +272,15 @@ pub fn encode_document(
         .map_err(|e| JsError::new(&format!("cannot save: {e:?}")))
 }
 
+/// The `.ttufx` bytes of a new board made from the page template `bytes` (change
+/// `insert-page-template`, design D4): its one page alone, no frame, no slide sequence, an empty
+/// title. A refusal is an error whose message is its code (`too-large-unpacked`, `not-one-page`,
+/// `too-new`, `invalid-file`).
+#[wasm_bindgen]
+pub fn template_file(bytes: &[u8], now: &str, app_version: &str) -> Result<Vec<u8>, JsError> {
+    file::template_file(bytes, now, app_version).map_err(|e| JsError::new(&template_code(e)))
+}
+
 /// One board: a document, its history and the session state.
 #[wasm_bindgen]
 pub struct Board {
@@ -360,6 +394,26 @@ impl Board {
             Err(e) => ImageResult::Error(e.into()),
         };
         Ok(result.into_ts()?)
+    }
+
+    /// Takes the page template `bytes` into the session as the pending template (change
+    /// `insert-page-template`, design D1): see `file::take_template`. Not an undo step.
+    pub fn take_template(&mut self, bytes: &[u8]) -> Result<Ts<TemplateTaken>, JsError> {
+        let result = match file::take_template(&mut self.editor, bytes) {
+            Ok(t) => TemplateTaken::Ok {
+                assets: t.assets,
+                fresh: t.fresh,
+                page: t.page,
+            },
+            Err(file::TakeError::Template(e)) => TemplateTaken::Error(template_code(e)),
+            Err(file::TakeError::BadImage) => TemplateTaken::Error("bad-image".to_owned()),
+        };
+        Ok(result.into_ts()?)
+    }
+
+    /// Drops the pending template and the assets `fresh` it added that no shape uses (design D1).
+    pub fn discard_taken_template(&mut self, fresh: Vec<String>) {
+        file::discard_taken_template(&mut self.editor, &fresh);
     }
 
     /// Takes in the image bytes of a command before it is sent (change `agent-commands-board`,

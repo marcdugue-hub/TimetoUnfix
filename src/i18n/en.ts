@@ -13,6 +13,7 @@ export const en = {
 	'toolbar.importImage': 'Import image',
 	'toolbar.cards': 'Cards',
 	'toolbar.export': 'Export',
+	'toolbar.templates': 'Templates',
 	'toolbar.exportEmpty': 'Nothing to export',
 	'toolbar.laser': 'Laser pointer',
 	'toolbar.fileGroup': 'File',
@@ -659,6 +660,9 @@ export const en = {
 	'pages.exportTemplate': 'Export as template',
 	'templates.card': 'Templates',
 	'templates.untitled': 'Untitled template',
+	'templates.server': 'Server templates',
+	'templates.mine': 'My templates',
+	'templates.none': 'No templates',
 	'templates.empty': 'No templates yet.',
 	'templates.new': 'New template',
 	'templates.createRefused': 'The template could not be created: {reason}.',
@@ -683,6 +687,14 @@ export const en = {
 	'templates.reasonDisk': 'the server is out of disk space',
 	'templates.reasonImages': 'some images are still loading',
 	'templates.reasonFailed': 'the server did not accept it',
+	'alert.templateInsert': 'The template could not be inserted: {reason}.',
+	'templates.reasonQuota': 'your storage quota is full',
+	'documents.fromTemplate': 'New board from template',
+	'documents.close': 'Close',
+	'documents.copyTemplate': 'Copy to my templates',
+	'documents.copied': '“{title}” was copied to your templates.',
+	'documents.copyRefused': 'The template could not be copied: {reason}.',
+	'documents.fromTemplateRefused': 'The board could not be created from the template: {reason}',
 } as const
 
 export type Key = keyof typeof en

@@ -72,6 +72,7 @@ import {
 	startAddress,
 	storeName,
 } from './collab/auth'
+import { readCatalogue, readCatalogueFile } from './collab/catalogue'
 import {
 	type Facilitation,
 	isLinkRefusal,
@@ -126,6 +127,7 @@ import { Toolbar } from './Toolbar'
 import { type SaveStatus, TemplateAutosave } from './templates/autosave'
 import { templateReason } from './templates/reasons'
 import { TemplateScreen } from './templates/TemplateScreen'
+import { type TemplateSections, TemplatesMenu } from './templates/TemplatesMenu'
 import type { TextCodec } from './text/layout'
 import { TextToolbar } from './text/TextToolbar'
 import { TouchToolbar } from './touch/TouchToolbar'
@@ -220,6 +222,9 @@ export function BoardPage({
 	const [tools, setTools] = useState<readonly ToolFamily[]>([])
 	const [alertCode, setAlertCode] = useState<Alert | null>(null)
 	const [imageRefusals, setImageRefusals] = useState<readonly ImageRefusal[]>([])
+	// The code of a refused template insertion (change `insert-page-template`, design D3), shown in
+	// the board's alert until the Templates menu opens again.
+	const [insertRefusal, setInsertRefusal] = useState<string | null>(null)
 	const [blockedWindow, setBlockedWindow] = useState<'document' | 'blank' | null>(null)
 	const [session, setSession] = useState<EditSession | null>(null)
 	const [frameName, setFrameName] = useState<FrameNameSession | null>(null)
@@ -486,6 +491,9 @@ export function BoardPage({
 	// the document or the history. `ownerJoined` is true once a welcome gave the owner role with an
 	// account.
 	const [shareOpen, setShareOpen] = useState(false)
+	// The Templates menu (change `insert-page-template`, design D6) and its button.
+	const [templatesOpen, setTemplatesOpen] = useState(false)
+	const templatesButtonRef = useRef<HTMLButtonElement>(null)
 	const [ownerJoined, setOwnerJoined] = useState(false)
 	const shareButtonRef = useRef<HTMLButtonElement>(null)
 	// The client of an online page, for the account actions (change `owner-auth`).
@@ -1154,6 +1162,39 @@ export function BoardPage({
 		if ('refused' in answer) return refused(answer.refused)
 		setNotice(t('templates.exported').replace('{page}', name))
 	}
+	// The Templates menu reads both lists each time it opens (design D6): the catalogue in its
+	// order, the personal templates the last changed first.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: `fetcher` and `t` are rebuilt each render; the lists depend on the session and the language.
+	const loadTemplates = useCallback(async (): Promise<TemplateSections> => {
+		if (csrf === undefined) return { server: [], mine: [] }
+		const [catalogue, mine] = await Promise.all([
+			readCatalogue(fetcher, csrf),
+			readTemplates(fetcher, csrf),
+		])
+		return {
+			server:
+				'refused' in catalogue
+					? []
+					: catalogue.templates.map((e) => ({ id: e.id, name: e.title || e.page })),
+			mine:
+				'refused' in mine
+					? []
+					: mine.templates.map((e) => ({ id: e.id, name: e.title || t('templates.untitled') })),
+		}
+	}, [csrf, language])
+	const closeTemplates = useCallback(() => setTemplatesOpen(false), [])
+	// Choosing a template (design D3): its file read from the catalogue or the owner's templates,
+	// then inserted as a new page by the gateway.
+	const insertTemplate = async (source: 'server' | 'mine', id: string) => {
+		const c = gateway.current
+		if (!c || csrf === undefined) return
+		const read =
+			source === 'server'
+				? await readCatalogueFile(fetcher, csrf, id)
+				: await readTemplate(fetcher, csrf, id)
+		if ('refused' in read) return setInsertRefusal(read.refused)
+		setInsertRefusal(await c.insertTemplate(read.bytes))
+	}
 	const openShare = useCallback(() => {
 		setCardsOpen(false)
 		setShareOpen(true)
@@ -1343,6 +1384,15 @@ export function BoardPage({
 					exportButtonRef={exportButtonRef}
 					propertiesButtonRef={propertiesButtonRef}
 					onShare={canShare ? openShare : undefined}
+					onTemplates={
+						canShare && template === null
+							? () => {
+									setInsertRefusal(null)
+									setTemplatesOpen((open) => !open)
+								}
+							: undefined
+					}
+					templatesButtonRef={templatesButtonRef}
 					documentSettings={!exportRefused}
 					shareButtonRef={shareButtonRef}
 					alert={
@@ -1351,15 +1401,19 @@ export function BoardPage({
 									'{reason}',
 									screenT(templateReason(templateRefusal)),
 								)
-							: imageRefusals.length > 0
-								? imageRefusals.map((r) => refusalLine(r.name, t(refusalKey(r.reason)))).join('\n')
-								: alertCode === 'exportFailed' && alertName !== null
-									? refusalLine(alertName, t('error.exportFailed'))
-									: alertCode === 'clipboardRefused'
-										? t('error.clipboardRefused').replace('{keys}', pasteKeys(platformNow()))
-										: alertCode
-											? t(`error.${alertCode}`)
-											: null
+							: insertRefusal !== null
+								? t('alert.templateInsert').replace('{reason}', t(templateReason(insertRefusal)))
+								: imageRefusals.length > 0
+									? imageRefusals
+											.map((r) => refusalLine(r.name, t(refusalKey(r.reason))))
+											.join('\n')
+									: alertCode === 'exportFailed' && alertName !== null
+										? refusalLine(alertName, t('error.exportFailed'))
+										: alertCode === 'clipboardRefused'
+											? t('error.clipboardRefused').replace('{keys}', pasteKeys(platformNow()))
+											: alertCode
+												? t(`error.${alertCode}`)
+												: null
 					}
 					alertLink={
 						alertCode === 'windowBlocked'
@@ -1771,6 +1825,15 @@ export function BoardPage({
 					onClose={closeSkill}
 					live={liveSection}
 					liveFirst={skillFromBadge.current}
+				/>
+			)}
+			{canShare && templatesOpen && (
+				<TemplatesMenu
+					t={t}
+					anchor={templatesButtonRef.current}
+					load={loadTemplates}
+					onClose={closeTemplates}
+					onChoose={(source, id) => void insertTemplate(source, id)}
 				/>
 			)}
 			{canShare && (

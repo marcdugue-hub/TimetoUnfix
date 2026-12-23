@@ -217,6 +217,43 @@ impl Editor {
         );
     }
 
+    /// Takes the one-page template `doc` in as the pending template page (change
+    /// `insert-page-template`, design D1): its first page as `page_template` writes it out (frames
+    /// dropped, colours and text sizes written out). No shape and no step is added.
+    pub fn take_template_page(&mut self, doc: board_model::Document) {
+        let Some(id) = doc.pages.first().map(|p| p.id.clone()) else {
+            return;
+        };
+        let snapshot = crate::template::page_template(&doc, &id);
+        self.pending_template = snapshot.pages_view().into_iter().next();
+    }
+
+    /// Drops the pending template page, if any (design D1).
+    pub fn discard_template_page(&mut self) {
+        self.pending_template = None;
+    }
+
+    /// `insertTemplatePage` (spec `pages`, "Inserting a template page", design D2): a copy of the
+    /// pending template page under new ids, appended at the end of the list and made current, one
+    /// create-page step. Ignored during a gesture or without a pending template, which is cleared
+    /// after use.
+    pub(super) fn insert_template_page(&mut self) {
+        if !matches!(self.gesture, Gesture::Idle) {
+            return;
+        }
+        let Some(template) = self.pending_template.take() else {
+            return;
+        };
+        let page = self.copy_of(&template);
+        let index = self.doc.pages.len();
+        let op = Op::PageCreate {
+            page: page.clone(),
+            index,
+        };
+        self.insert_page(index, page);
+        self.record_page_step(op);
+    }
+
     /// Records one operation on the pages as one undo step (spec `undo-redo`, design D5).
     fn record_page_step(&mut self, op: Op) {
         self.history.record(Entry { ops: vec![op] });

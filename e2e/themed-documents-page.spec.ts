@@ -144,13 +144,25 @@ test.describe('The documents page sets its primary and destructive actions apart
 		expect(await computed(importing, 'border-top-style')).toBe('solid')
 		expect(await computed(importing, 'border-top-color')).toBe('rgb(138, 138, 138)')
 		expect(await computed(importing, 'color')).toBe('rgb(26, 26, 26)')
-		// Both inside the card My boards, below its heading and above the row of Plan.
+		const fromTemplate = button(page, 'New board from template')
+		expect(await computed(fromTemplate, 'background-color')).toBe('rgb(255, 255, 255)')
+		expect(await computed(fromTemplate, 'border-top-width')).toBe('1px')
+		expect(await computed(fromTemplate, 'border-top-style')).toBe('solid')
+		expect(await computed(fromTemplate, 'border-top-color')).toBe('rgb(138, 138, 138)')
+		expect(await computed(fromTemplate, 'color')).toBe('rgb(26, 26, 26)')
+		// New board from template comes right after Import a board.
+		const order = await section(page, 'My boards')
+			.getByRole('button')
+			.evaluateAll((nodes) => nodes.map((n) => n.textContent?.trim() ?? ''))
+		expect(order[order.indexOf('Import a board') + 1]).toBe('New board from template')
+		// The three inside the card My boards, below its heading and above the row of Plan.
 		const mine = section(page, 'My boards')
 		await expect(button(mine, 'New board')).toBeVisible()
 		await expect(button(mine, 'Import a board')).toBeVisible()
+		await expect(button(mine, 'New board from template')).toBeVisible()
 		const heading = await box(mine.getByRole('heading', { name: 'My boards' }))
 		const plan = await box(row(page, 'My boards', 'Plan'))
-		for (const control of [create, importing]) {
+		for (const control of [create, importing, fromTemplate]) {
 			const at = await box(control)
 			expect(at.y).toBeGreaterThanOrEqual(heading.y + heading.height)
 			expect(at.y + at.height).toBeLessThanOrEqual(plan.y)

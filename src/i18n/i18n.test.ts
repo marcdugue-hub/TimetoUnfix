@@ -1359,6 +1359,22 @@ describe('The documents page is named in both languages', () => {
 			'an import is already running; wait for it to finish.',
 			"un import est déjà en cours ; attendez qu'il se termine.",
 		],
+		// New board from template and Copy to my templates (change `insert-page-template`).
+		'documents.fromTemplate': ['New board from template', 'Nouveau tableau depuis un modèle'],
+		'documents.close': ['Close', 'Fermer'],
+		'documents.fromTemplateRefused': [
+			'The board could not be created from the template: {reason}',
+			"Le tableau n'a pas pu être créé depuis le modèle : {reason}",
+		],
+		'documents.copyTemplate': ['Copy to my templates', 'Copier dans mes modèles'],
+		'documents.copied': [
+			'“{title}” was copied to your templates.',
+			'« {title} » a été copié dans vos modèles.',
+		],
+		'documents.copyRefused': [
+			'The template could not be copied: {reason}.',
+			"Le modèle n'a pas pu être copié : {reason}.",
+		],
 	}
 
 	it('The documents words are in both dictionaries', () => {

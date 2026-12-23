@@ -159,4 +159,26 @@ export const SCREENS: readonly Screen[] = [
 		online: true,
 		title: 'The screen of template-export-menu in French',
 	},
+	{
+		name: 'templates-menu',
+		online: true,
+		title:
+			'A signed-in owner on its board, the Templates menu of the File group open: Server templates with "Team start", My templates with "Crews"',
+	},
+	{
+		name: 'new-board-from-template',
+		online: true,
+		title:
+			'The documents page with the dialog New board from template open: Server templates with "Team start" and Copy to my templates, My templates with "Crews", Close',
+	},
+	{
+		name: 'templates-menu-fr',
+		online: true,
+		title: 'The screen of templates-menu in French',
+	},
+	{
+		name: 'new-board-from-template-fr',
+		online: true,
+		title: 'The screen of new-board-from-template in French',
+	},
 ]
