@@ -453,3 +453,30 @@ mod a_reader_is_offered_no_creation_tool {
         );
     }
 }
+
+mod a_guest_is_offered_the_participants_column_of_its_page {
+    use super::*;
+
+    /// A guest is offered the Participants column of its page › The armed tool of a guest is
+    /// disarmed by the owner
+    #[test]
+    fn the_armed_tool_of_a_guest_is_disarmed_by_the_owner() {
+        let mut e = hiding(Vec::new(), &[]);
+        seed(&mut e, "gu");
+        set_column(&mut e, Some("participants"));
+        arm(&mut e, "shapeRect");
+        assert_eq!(tool(&mut e).as_deref(), Some("shapeRect"));
+        let d = remote(
+            &mut e,
+            vec![PatchOp::PageTools {
+                id: PageId::new("page-0"),
+                hidden: hides(&[], &[Diagram]),
+            }],
+            1,
+        );
+        assert_eq!(d.tool, None);
+        assert_eq!(tools(&d), json!(["unfix", "common", "presentation"]));
+        click(&mut e, 600.0, 400.0);
+        assert!(ids(&e).is_empty(), "{:?}", ids(&e));
+    }
+}
