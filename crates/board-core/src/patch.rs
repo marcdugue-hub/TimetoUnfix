@@ -169,8 +169,11 @@ pub fn apply_op(doc: &mut Document, op: &PatchOp) -> Effect {
                 page.background_ref = *slot;
             }
         }
-        // The remote tool set is applied by section 3 of change `page-tool-sets`.
-        PatchOp::PageTools { .. } => {}
+        PatchOp::PageTools { id, hidden } => {
+            if let Some(page) = doc.pages.iter_mut().find(|p| &p.id == id) {
+                page.hidden_tools.clone_from(hidden);
+            }
+        }
         PatchOp::Slides { ids } => doc.presentation.clone_from(ids),
         PatchOp::DocumentColors { colors } => doc.document_colors.clone_from(colors),
         PatchOp::Settings { settings } => doc.settings = settings.clone(),
@@ -320,6 +323,14 @@ fn build_one(doc: &Document, a: &Applied, ops: &mut Vec<PatchOp>) {
                     id: id.clone(),
                     color: now.color,
                     slot: now.slot,
+                });
+            }
+        }
+        Op::PageTools { id, .. } => {
+            if let Some(page) = doc.pages.iter().find(|p| &p.id == id) {
+                ops.push(PatchOp::PageTools {
+                    id: id.clone(),
+                    hidden: page.hidden_tools.clone(),
                 });
             }
         }

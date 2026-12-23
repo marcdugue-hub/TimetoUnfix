@@ -266,6 +266,11 @@ pub struct PageInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub background_slot: Option<u8>,
+    /// The tool set of the page: the families it hides, per column (change `page-tool-sets`,
+    /// design D5). Written only when it hides something.
+    #[serde(default, skip_serializing_if = "board_model::HiddenTools::is_empty")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub hidden_tools: board_model::HiddenTools,
 }
 
 /// A slide of the presentation as the panel lists it (spec `presentation`, design D6): the id and

@@ -737,6 +737,7 @@ impl Editor {
                     | Input::DeletePage { .. }
                     | Input::DuplicatePage { .. }
                     | Input::SetPageBackground { .. }
+                    | Input::SetPageTools { .. }
             )
         {
             return self.take_delta();
@@ -953,7 +954,13 @@ impl Editor {
             Input::SetPageBackground {
                 page, color, slot, ..
             } => self.set_page_background(&page, color.as_deref(), slot),
-            Input::SetPageTools { .. } => todo!(),
+            Input::SetPageTools {
+                page,
+                column,
+                family,
+                shown,
+                ..
+            } => self.set_page_tools(&page, column, family, shown),
             Input::Arrange { command, .. } => self.arrange(command),
             Input::ContextPress { x, y, .. } => self.context_press(pt(x, y)),
             Input::Command { command, .. } => self.run_command(*command),
