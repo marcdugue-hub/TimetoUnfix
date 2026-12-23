@@ -145,3 +145,14 @@ mod the_image_carries_the_versioned_catalogue {
         assert_eq!(ids, expected, "{listing}");
     }
 }
+
+mod the_deployment_examples_name_the_catalogue {
+    use super::*;
+
+    /// The deployment examples name the catalogue › The example configuration points at the image's catalogue
+    #[test]
+    fn the_example_configuration_points_at_the_images_catalogue() {
+        let config = Config::parse(CONFIGURATION).expect("the server accepts the example");
+        assert_eq!(config.templates_dir.as_deref(), Some("/srv/templates"));
+    }
+}
