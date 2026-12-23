@@ -720,3 +720,78 @@ mod an_owner_keeps_a_bounded_number_of_personal_templates {
         assert!(list(&a).await.is_empty(), "A has no template");
     }
 }
+
+/// True when `value` holds, at any depth, the number `id` or the string of it.
+fn names_id(value: &Value, id: i64) -> bool {
+    match value {
+        Value::Number(n) => n.as_i64() == Some(id),
+        Value::String(s) => s == &id.to_string(),
+        Value::Array(items) => items.iter().any(|v| names_id(v, id)),
+        Value::Object(fields) => fields.values().any(|v| names_id(v, id)),
+        _ => false,
+    }
+}
+
+mod the_logs_of_personal_templates_hold_no_content {
+    use super::*;
+
+    /// The logs of personal templates hold no content › A refused template write is logged
+    /// without its content
+    #[tokio::test]
+    async fn a_refused_template_write_is_logged_without_its_content() {
+        let fake = board_oidc_fake::start().await.expect("the fake provider");
+        // Four accounts made before A, so that A's id is not a small count in the lines.
+        let others = ["o1@example.test", "o2@example.test", "o3@example.test", B];
+        let mut whitelist = others.to_vec();
+        whitelist.push(A);
+        let text = common::auth::signed_in_text(&fake, &whitelist, "");
+        let config = board_server::Config::parse(&text).expect("a configuration");
+        let server = common::process::Process::start(&text);
+        let addr = server.addr;
+        for email in others {
+            common::auth::sign_in(addr, &fake, email, "google").await;
+        }
+        let identity = board_oidc_fake::Identity {
+            name: "Ada Example".to_owned(),
+            ..board_oidc_fake::Identity::of(A)
+        };
+        let signed = common::auth::sign_in_identity(addr, &fake, "google", &identity).await;
+        let a = Owner {
+            addr,
+            cookie: signed.cookie,
+            csrf: signed.csrf,
+            origin: common::auth::origin(&config),
+        };
+        let id = count(&config, "SELECT MAX(id) FROM owners");
+        assert!(id > 4, "A's id {id}");
+        let before = server.lines().len();
+        let mut secret = one_page("Secret plan", "Hidden page", vec![post_it("postIt-1", 0.0)]);
+        secret
+            .pages
+            .push(named_page("page-2", "Other", vec![base("base-9")]));
+        secret.next_id = 10;
+        assert_refused(&import(&a, &ttufx(&secret, &[])).await, 400, "not-one-page");
+        let made = imported(
+            &a,
+            &ttufx(
+                &one_page("Secret plan", "Hidden page", vec![post_it("postIt-1", 0.0)]),
+                &[],
+            ),
+        )
+        .await;
+        let refused = server.wait_events("personal-template-refused").await;
+        assert_eq!(refused.len(), 1, "{:?}", server.lines());
+        assert_eq!(refused[0]["reason"], "not-one-page", "{}", refused[0]);
+        let created = server.wait_events("personal-template-created").await;
+        assert_eq!(created.len(), 1, "{:?}", server.lines());
+        assert_eq!(created[0]["id"], made.as_str(), "{}", created[0]);
+        for line in &server.lines()[before..] {
+            let lower = line.to_lowercase();
+            for secret in ["secret plan", "hidden page", "ada example", A] {
+                assert!(!lower.contains(secret), "{secret} in {line}");
+            }
+            let value: Value = serde_json::from_str(line).expect("a JSON line");
+            assert!(!names_id(&value, id), "A's id {id} in {line}");
+        }
+    }
+}
