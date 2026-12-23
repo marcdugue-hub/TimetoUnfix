@@ -885,3 +885,31 @@ mod personal_templates_stay_apart_from_the_catalogue {
         );
     }
 }
+
+mod a_personal_template_is_a_copy_independent_of_its_source {
+    use super::*;
+
+    /// A personal template is a copy independent of its source › Deleting the source board keeps
+    /// the template
+    #[tokio::test]
+    async fn deleting_the_source_board_keeps_the_template() {
+        let (_fake, _config, a) = signed_in(&[A]).await;
+        let (asset, bytes) = prepared_png(3);
+        let mut plan = one_page(
+            "Plan",
+            "Crews",
+            vec![common::image("image-1", 0.0, &asset.id)],
+        );
+        plan.assets = vec![asset.clone()];
+        let file = ttufx(&plan, &[(&asset.id, &bytes)]);
+        let board = by(&a, "POST", "/documents/import", &file).await;
+        assert_status(&board, 200);
+        let board = board.json()["name"].as_str().expect("a board").to_owned();
+        let id = imported(&a, &file).await;
+        assert_status(&by(&a, "DELETE", &format!("/board/{board}"), b"").await, 204);
+        let forever = by(&a, "DELETE", &format!("/board/{board}/forever"), b"").await;
+        assert_status(&forever, 204);
+        assert_eq!(list(&a).await.len(), 1, "the template is still listed");
+        assert_eq!(download(&a, &id).await, file, "the bytes it gave before");
+    }
+}
