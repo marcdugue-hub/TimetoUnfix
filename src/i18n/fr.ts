@@ -679,6 +679,11 @@ export const fr: Record<Key, string> = {
 	'templates.createRefused': "Le modèle n'a pas pu être créé : {reason}.",
 	'templates.label': 'Modèle',
 	'templates.cannotOpen': 'Ce modèle ne peut pas être ouvert.',
+	'templates.deleteTitle': 'Supprimer ce modèle ?',
+	'templates.deleteText':
+		'« {title} » sera supprimé définitivement. Cette action est irréversible.',
+	'templates.deleteCancel': 'Annuler',
+	'templates.deleteConfirm': 'Supprimer',
 	'templates.exported': '« {page} » a été exporté dans vos modèles.',
 	'templates.exportRefused': "La page n'a pas pu être exportée comme modèle : {reason}.",
 	'templates.reasonTooMany': 'vous avez atteint le nombre de modèles que ce serveur permet',

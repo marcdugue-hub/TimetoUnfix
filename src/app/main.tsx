@@ -24,7 +24,13 @@ import * as boards from './collab/documents'
 import { newLink, readLinks, setLink } from './collab/links'
 import { addOwner, readOwners, removeOwner } from './collab/owners'
 import { isPrivacyAddress, readPrivacyFacts } from './collab/privacy'
-import { createTemplate, readTemplates } from './collab/templates'
+import {
+	createTemplate,
+	deleteTemplate,
+	duplicateTemplate,
+	readTemplates,
+	renameTemplate,
+} from './collab/templates'
 import { readTheme } from './collab/theme'
 import { createVersion, readVersions, restoreVersion } from './collab/versions'
 import { DocumentsPage } from './documents/DocumentsPage'
@@ -70,6 +76,9 @@ const logo = theme?.then((read) => read.logo)
 const templateCalls = (csrf: string) => ({
 	read: () => readTemplates(fetcher, csrf),
 	create: () => createTemplate(fetcher, csrf),
+	rename: (id: string, title: string) => renameTemplate(fetcher, csrf, id, title),
+	duplicate: (id: string, title: string) => duplicateTemplate(fetcher, csrf, id, title),
+	remove: (id: string) => deleteTemplate(fetcher, csrf, id),
 })
 createRoot(root).render(
 	<StrictMode>
