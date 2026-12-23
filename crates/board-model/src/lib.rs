@@ -1421,17 +1421,103 @@ pub struct Page {
     )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub background_ref: Option<u8>,
-    /// The tool set of the page (change `page-tool-sets`, design D1).
-    #[serde(skip)]
+    /// The tool set of the page (change `page-tool-sets`, design D1): the families it hides, per
+    /// column. Written only when a column hides a family; read leniently.
+    #[serde(default, skip_serializing_if = "HiddenTools::is_empty")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
     pub hidden_tools: HiddenTools,
 }
 
-/// The families a page hides from the palette, per column (change `page-tool-sets`, design D1).
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+/// The families a page hides from the palette, per column (change `page-tool-sets`, design D1):
+/// each list in the order of `ToolFamily`, each family at most once (see `HiddenTools::new`). A
+/// column is written only when it hides a family. Reading is lenient: anything but an object, and
+/// a column that is not a list, read as hiding nothing; a name that is not one of the four, or not
+/// a string, is skipped; a name given twice counts once.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]
 pub struct HiddenTools {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
     pub owner: Vec<ToolFamily>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
     pub participants: Vec<ToolFamily>,
+}
+
+impl HiddenTools {
+    /// The tool set hiding `owner` and `participants`, each sorted in the order of the families
+    /// with no duplicate.
+    pub fn new(
+        owner: impl IntoIterator<Item = ToolFamily>,
+        participants: impl IntoIterator<Item = ToolFamily>,
+    ) -> HiddenTools {
+        fn normal(families: impl IntoIterator<Item = ToolFamily>) -> Vec<ToolFamily> {
+            let mut list: Vec<ToolFamily> = families.into_iter().collect();
+            list.sort();
+            list.dedup();
+            list
+        }
+        HiddenTools {
+            owner: normal(owner),
+            participants: normal(participants),
+        }
+    }
+
+    /// True when the tool set hides nothing in either column.
+    pub fn is_empty(&self) -> bool {
+        self.owner.is_empty() && self.participants.is_empty()
+    }
+}
+
+impl<'de> Deserialize<'de> for HiddenTools {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Name {
+            Text(String),
+            Other(serde::de::IgnoredAny),
+        }
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Column {
+            List(Vec<Name>),
+            Other(serde::de::IgnoredAny),
+        }
+        #[derive(Deserialize)]
+        struct Columns {
+            #[serde(default)]
+            owner: Option<Column>,
+            #[serde(default)]
+            participants: Option<Column>,
+        }
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Lenient {
+            Object(Columns),
+            Other(serde::de::IgnoredAny),
+        }
+        fn families(column: Option<Column>) -> Vec<ToolFamily> {
+            match column {
+                Some(Column::List(names)) => names
+                    .into_iter()
+                    .filter_map(|name| match name {
+                        Name::Text(text) => ToolFamily::from_name(&text),
+                        Name::Other(_) => None,
+                    })
+                    .collect(),
+                _ => Vec::new(),
+            }
+        }
+        Ok(match Lenient::deserialize(deserializer)? {
+            Lenient::Object(columns) => {
+                HiddenTools::new(families(columns.owner), families(columns.participants))
+            }
+            Lenient::Other(_) => HiddenTools::default(),
+        })
+    }
 }
 
 /// The background of a page that holds none: the board grey (V1, `unfix/02-lire-le-schema.md`).

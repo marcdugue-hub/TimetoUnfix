@@ -162,9 +162,41 @@ pub enum ToolFamily {
 }
 
 impl ToolFamily {
-    /// The tool family of the definition family `family`.
-    pub fn of(_family: Family) -> ToolFamily {
-        todo!()
+    /// The four families, in their order.
+    pub const ALL: [ToolFamily; 4] = [
+        ToolFamily::Unfix,
+        ToolFamily::Common,
+        ToolFamily::Diagram,
+        ToolFamily::Presentation,
+    ];
+
+    /// The tool family of the definition family `family` (design D1): the unFIX symbols, avatars
+    /// and annotations in unFIX, the Post-it and the Text in Common, the free shapes and the
+    /// connector (drawn from the connection handles) in Diagram, the Frame in Presentation.
+    pub fn of(family: Family) -> ToolFamily {
+        match family {
+            Family::Base
+            | Family::Turf
+            | Family::Crew
+            | Family::Forum
+            | Family::Person
+            | Family::Annotation
+            | Family::Teaming => ToolFamily::Unfix,
+            Family::Note => ToolFamily::Common,
+            Family::Shape | Family::Connector => ToolFamily::Diagram,
+            Family::Frame => ToolFamily::Presentation,
+        }
+    }
+
+    /// The family of the written name `name`, or none for a name that is not one of the four.
+    pub fn from_name(name: &str) -> Option<ToolFamily> {
+        match name {
+            "unfix" => Some(ToolFamily::Unfix),
+            "common" => Some(ToolFamily::Common),
+            "diagram" => Some(ToolFamily::Diagram),
+            "presentation" => Some(ToolFamily::Presentation),
+            _ => None,
+        }
     }
 }
 
