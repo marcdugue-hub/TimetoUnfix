@@ -431,9 +431,17 @@ async fn duplicate_unlogged(
         let copy = crate::documents::drawn_name();
         let store = Arc::clone(&hub.store);
         let (source, key, title) = (id.clone(), copy.clone(), title.clone());
-        let max = hub.config.max_personal_templates;
+        let shared = Arc::clone(&hub);
         match tokio::task::spawn_blocking(move || {
-            store.duplicate_personal_template(&source, &key, owner, &title, max)
+            let config = &shared.config;
+            store.duplicate_personal_template(
+                &source,
+                &key,
+                owner,
+                &title,
+                config.max_personal_templates,
+                |size| crate::media::room_for(config, size),
+            )
         })
         .await
         {

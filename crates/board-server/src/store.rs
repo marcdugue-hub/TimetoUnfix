@@ -2193,8 +2193,9 @@ impl Store {
     }
 
     /// Stores a copy of the personal template `id` of `owner` as its new template `copy` titled
-    /// `title` (design D3), within `max` templates of `owner` (`too-many-templates`, design D4):
-    /// `None` when `owner` has no template `id` (design D5), false when `copy` exists.
+    /// `title` (design D3), within `max` templates of `owner` (`too-many-templates`, design D4)
+    /// and when `room_for` the size of the file (`disk-full`): `None` when `owner` has no
+    /// template `id` (design D5), false when `copy` exists.
     pub(crate) fn duplicate_personal_template(
         &self,
         id: &str,
@@ -2202,21 +2203,26 @@ impl Store {
         owner: i64,
         title: &str,
         max: usize,
+        room_for: impl Fn(u64) -> bool,
     ) -> std::io::Result<Result<Option<bool>, &'static str>> {
         let mut conn = self.conn.lock().map_err(failed)?;
         let tx = conn.transaction().map_err(failed)?;
-        let found: bool = tx
+        let size: Option<i64> = tx
             .query_row(
-                "SELECT EXISTS (SELECT 1 FROM personal_templates WHERE id = ?1 AND owner_id = ?2)",
+                "SELECT length(bytes) FROM personal_templates WHERE id = ?1 AND owner_id = ?2",
                 params![id, owner],
                 |row| row.get(0),
             )
+            .optional()
             .map_err(failed)?;
-        if !found {
+        let Some(size) = size else {
             return Ok(Ok(None));
-        }
+        };
         if let Err(code) = personal_room(&tx, owner, max)? {
             return Ok(Err(code));
+        }
+        if !room_for(size.max(0) as u64) {
+            return Ok(Err("disk-full"));
         }
         let added = tx
             .execute(
