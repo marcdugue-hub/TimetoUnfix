@@ -169,9 +169,8 @@ async fn signed_in_with(
     extra: &str,
 ) -> (board_oidc_fake::FakeProvider, board_server::Config, Owner) {
     let fake = board_oidc_fake::start().await.expect("the fake provider");
-    let config =
-        board_server::Config::parse(&common::auth::signed_in_text(&fake, owners, extra))
-            .expect("a signed-in configuration");
+    let config = board_server::Config::parse(&common::auth::signed_in_text(&fake, owners, extra))
+        .expect("a signed-in configuration");
     let addr = common::start(config.clone()).await;
     let owner = Owner::sign_in(addr, &fake, &config, owners[0]).await;
     (fake, config, owner)
@@ -209,7 +208,11 @@ mod an_owner_lists_its_personal_templates {
         tokio::time::sleep(std::time::Duration::from_millis(5)).await;
         imported(&a, &posts("Flow", 1)).await;
         imported(&b, &posts("Other", 1)).await;
-        assert_eq!(titles(&a).await, ["Flow", "Teams"], "the last changed first");
+        assert_eq!(
+            titles(&a).await,
+            ["Flow", "Teams"],
+            "the last changed first"
+        );
         let answer = by(&a, "GET", "/templates", b"").await;
         assert_eq!(answer.header("cache-control"), Some("private, no-cache"));
         assert_eq!(answer.header("x-content-type-options"), Some("nosniff"));
@@ -241,7 +244,10 @@ mod an_owner_lists_its_personal_templates {
         // The stored bytes are the bytes sent (`/templates/<id>` gives them back: the read
         // requirement).
         assert_eq!(listed["sha256"], board_file::asset_id(&file));
-        assert!(listed["updated"].as_i64().is_some_and(|t| t > 0), "{listed}");
+        assert!(
+            listed["updated"].as_i64().is_some_and(|t| t > 0),
+            "{listed}"
+        );
     }
 }
 
@@ -284,7 +290,6 @@ fn two_pages() -> Vec<u8> {
 
 mod a_personal_template_file_is_checked_like_an_import {
     use super::*;
-
 
     /// A personal template file is checked like an import › A file holding a frame is not a
     /// personal template
@@ -400,7 +405,13 @@ mod an_owner_makes_a_personal_template_from_a_file {
 /// `PUT /templates/<id>/title` of `title` by `owner`.
 async fn rename(owner: &Owner, id: &str, title: &str) -> Answer {
     let body = json!({ "title": title }).to_string();
-    by(owner, "PUT", &format!("/templates/{id}/title"), body.as_bytes()).await
+    by(
+        owner,
+        "PUT",
+        &format!("/templates/{id}/title"),
+        body.as_bytes(),
+    )
+    .await
 }
 
 /// `POST /templates/<id>/duplicate` titled `title` by `owner`.
@@ -528,12 +539,18 @@ mod an_owner_renames_duplicates_and_deletes_its_personal_templates {
     #[tokio::test]
     async fn the_server_deletes_a_template_for_good() {
         let web = common::fresh_dir("web");
-        std::fs::write(web.join("index.html"), "<!doctype html><title>TimeToUnfix</title>")
-            .expect("the page");
+        std::fs::write(
+            web.join("index.html"),
+            "<!doctype html><title>TimeToUnfix</title>",
+        )
+        .expect("the page");
         let (_fake, config, a) =
             signed_in_with(&[A], &format!("web_root = {:?}", web.display().to_string())).await;
         let id = imported(&a, &posts("Teams", 1)).await;
-        assert_status(&by(&a, "DELETE", &format!("/templates/{id}"), b"").await, 204);
+        assert_status(
+            &by(&a, "DELETE", &format!("/templates/{id}"), b"").await,
+            204,
+        );
         assert!(list(&a).await.is_empty(), "the list no longer holds it");
         assert_refused(
             &by(&a, "GET", &format!("/templates/{id}"), b"").await,
@@ -551,7 +568,11 @@ mod an_owner_renames_duplicates_and_deletes_its_personal_templates {
         // The bare route names no template and is never the page (design D3).
         let bare = by(&a, "GET", "/templates/", b"").await;
         assert_eq!(bare.status, 404, "{}", String::from_utf8_lossy(&bare.body));
-        assert!(bare.body.is_empty(), "{}", String::from_utf8_lossy(&bare.body));
+        assert!(
+            bare.body.is_empty(),
+            "{}",
+            String::from_utf8_lossy(&bare.body)
+        );
     }
 }
 
@@ -657,7 +678,9 @@ async fn hold_import(owner: &Owner, bytes: &[u8]) -> Held {
         }
     }
     head.push_str("\r\n");
-    tcp.write_all(head.as_bytes()).await.expect("the head is sent");
+    tcp.write_all(head.as_bytes())
+        .await
+        .expect("the head is sent");
     tcp.write_all(&bytes[..bytes.len() / 2])
         .await
         .expect("the bytes are sent");
@@ -840,7 +863,10 @@ mod deleting_an_account_erases_its_personal_templates {
         );
         assert_eq!(titles(&b).await, ["Other"]);
         let again = Owner::sign_in(a.addr, &fake, &config, A).await;
-        assert!(list(&again).await.is_empty(), "A's new account has no template");
+        assert!(
+            list(&again).await.is_empty(),
+            "A's new account has no template"
+        );
     }
 }
 
@@ -906,7 +932,10 @@ mod a_personal_template_is_a_copy_independent_of_its_source {
         assert_status(&board, 200);
         let board = board.json()["name"].as_str().expect("a board").to_owned();
         let id = imported(&a, &file).await;
-        assert_status(&by(&a, "DELETE", &format!("/board/{board}"), b"").await, 204);
+        assert_status(
+            &by(&a, "DELETE", &format!("/board/{board}"), b"").await,
+            204,
+        );
         let forever = by(&a, "DELETE", &format!("/board/{board}/forever"), b"").await;
         assert_status(&forever, 204);
         assert_eq!(list(&a).await.len(), 1, "the template is still listed");

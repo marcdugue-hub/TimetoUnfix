@@ -99,7 +99,12 @@ mod a_page_exported_as_a_template_is_a_self_contained_one_page_file {
             "page-crews",
             "Crews",
             vec![
-                shape("base-1", "baseStronglyAligned", None, (0.0, 0.0, 416.0, 400.0)),
+                shape(
+                    "base-1",
+                    "baseStronglyAligned",
+                    None,
+                    (0.0, 0.0, 416.0, 400.0),
+                ),
                 a,
                 b,
                 wire,
@@ -129,12 +134,18 @@ mod a_page_exported_as_a_template_is_a_self_contained_one_page_file {
         );
         for source in &crews.shapes {
             let kept = find(&page, &source.id.0);
-            assert_eq!((kept.x, kept.y, kept.w, kept.h), (source.x, source.y, source.w, source.h));
+            assert_eq!(
+                (kept.x, kept.y, kept.w, kept.h),
+                (source.x, source.y, source.w, source.h)
+            );
         }
         assert_eq!(find(&page, "postIt-2").group, Some(group.clone()));
         assert_eq!(find(&page, "postIt-3").group, Some(group.clone()));
         assert_eq!(page.groups.len(), 1, "{:?}", page.groups);
-        let c = find(&page, "connector-4").connector.clone().expect("a connector");
+        let c = find(&page, "connector-4")
+            .connector
+            .clone()
+            .expect("a connector");
         assert_eq!(c.from.shape, Some(ShapeId::new("postIt-2")));
         assert_eq!(c.to.shape, Some(ShapeId::new("postIt-3")));
         assert_eq!(template.assets, vec![asset("first")]);
@@ -146,7 +157,12 @@ mod a_page_exported_as_a_template_is_a_self_contained_one_page_file {
     #[test]
     fn frames_are_left_out_and_the_rest_keeps_its_place() {
         let inside = post_it("postIt-2", 40.0, 40.0);
-        let base = shape("base-3", "baseStronglyAligned", None, (900.0, 0.0, 416.0, 400.0));
+        let base = shape(
+            "base-3",
+            "baseStronglyAligned",
+            None,
+            (900.0, 0.0, 416.0, 400.0),
+        );
         let mut wire = connector(
             "connector-4",
             on("frame-1", board_core::Anchor::Right),
@@ -172,9 +188,18 @@ mod a_page_exported_as_a_template_is_a_self_contained_one_page_file {
         let template = page_template(&doc, &PageId::new("page-crews"));
         let page = only_page(&template);
         assert_eq!(shape_ids(&page), ["postIt-2", "base-3", "connector-4"]);
-        assert_eq!((find(&page, "postIt-2").x, find(&page, "postIt-2").y), (40.0, 40.0));
-        assert_eq!((find(&page, "base-3").x, find(&page, "base-3").y), (900.0, 0.0));
-        let c = find(&page, "connector-4").connector.clone().expect("a connector");
+        assert_eq!(
+            (find(&page, "postIt-2").x, find(&page, "postIt-2").y),
+            (40.0, 40.0)
+        );
+        assert_eq!(
+            (find(&page, "base-3").x, find(&page, "base-3").y),
+            (900.0, 0.0)
+        );
+        let c = find(&page, "connector-4")
+            .connector
+            .clone()
+            .expect("a connector");
         assert_eq!(
             (c.from.shape.clone(), c.from.anchor, c.from.x, c.from.y),
             (None, None, 640.0, 180.0),
@@ -258,7 +283,10 @@ mod a_page_exported_as_a_template_is_a_self_contained_one_page_file {
         let note = get(&e, "postIt-1");
         assert_eq!(note.fill.as_deref(), Some("#123456"));
         assert_eq!(note.font_size, Some(24));
-        assert_eq!(e.document().settings.text_sizes.get(TextFamily::PostIt), Some(12));
+        assert_eq!(
+            e.document().settings.text_sizes.get(TextFamily::PostIt),
+            Some(12)
+        );
     }
 }
 
@@ -302,7 +330,14 @@ mod the_template_editor_keeps_one_page_and_no_frame {
         assert_eq!(e.undo_count(), 1, "one step");
         key(&mut e, "z", accel());
         assert!(kinds(&e).is_empty(), "one undo removes the paste");
-        key(&mut e, "z", board_core::Mods { shift: true, ..accel() });
+        key(
+            &mut e,
+            "z",
+            board_core::Mods {
+                shift: true,
+                ..accel()
+            },
+        );
         assert_eq!(kinds(&e), ["postIt"], "the redo puts it back");
     }
 }

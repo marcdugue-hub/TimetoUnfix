@@ -597,7 +597,10 @@ mod personal_templates_take_their_caps_from_the_configuration {
         for field in ["max_personal_templates", "max_personal_template_bytes"] {
             let said = refused_by_the_binary(&format!("{field} = 0"));
             // Refused for its value, not as an unknown field.
-            assert!(said.contains(&format!("{field}: at least 1")), "{field}: {said}");
+            assert!(
+                said.contains(&format!("{field}: at least 1")),
+                "{field}: {said}"
+            );
         }
     }
 }
