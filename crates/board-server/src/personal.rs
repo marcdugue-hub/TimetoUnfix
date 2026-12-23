@@ -159,6 +159,9 @@ async fn checked(hub: &Hub, body: axum::body::Body) -> Result<(TemplateFile, Str
             board_file::TemplateError::Open(board_file::OpenError::InvalidFile) => "invalid-file",
         })?;
         let doc = board_model::patch::fold(opened.document);
+        if holds_frames(&doc) {
+            return Err("has-frames");
+        }
         crate::documents::checked_document(&doc, &opened.assets, config.max_shapes_per_document)?;
         let page = doc.pages.first().ok_or("not-one-page")?;
         let title: String = doc
@@ -185,6 +188,16 @@ async fn checked(hub: &Hub, body: axum::body::Body) -> Result<(TemplateFile, Str
         Ok(Err(code)) => Err(refused(StatusCode::BAD_REQUEST, code)),
         Err(_) => Err(with_headers(unavailable())),
     }
+}
+
+/// True when `doc` holds a frame (a shape whose definition is of the Frame family, read from the
+/// table of shape definitions, never from the key) or a slide sequence (design D4).
+fn holds_frames(doc: &board_model::Document) -> bool {
+    !doc.presentation.is_empty()
+        || doc.all_shapes().any(|s| {
+            board_model::definition(&s.kind)
+                .is_some_and(|d| d.family == board_model::Family::Frame)
+        })
 }
 
 /// Stores `file` as a new template of `owner` titled `title` under a new id, and answers it.

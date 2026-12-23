@@ -26,7 +26,7 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 ## 3. Checks of a template file (`personal-templates`; design D4)
 
 - [ ] 3.1 Red (`personal_templates.rs`, `mod an_owner_makes_a_personal_template_from_a_file` and `mod a_personal_template_file_is_checked_like_an_import`): `A one-page file becomes a personal template`, `A file of two pages is not a personal template`, `A file holding a frame is not a personal template`, `A template file the codec refuses is refused`, `A template file beyond its limits is refused`. Run `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294 bash scripts/cargo.sh test -p board-server --test personal_templates an_owner_makes_a_personal_template_from_a_file`, then `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294 bash scripts/cargo.sh test -p board-server --test personal_templates a_personal_template_file_is_checked_like_an_import`, expected failure: the frame file answered 200 instead of 400 `has-frames` (the others may pass after 2.2: commit each passing scenario as a guard, scratch edit: `decode_bounded` in place of `decode_template`, `checked_document` skipped, the `to_bytes` cap removed).
-- [ ] 3.2 Green: the `has-frames` refusal (a shape of `Family::Frame` by its definition, or a non-empty `presentation`). Run the commands of 3.1.
+- [x] 3.2 Green: the `has-frames` refusal (a shape of `Family::Frame` by its definition, or a non-empty `presentation`). Run the commands of 3.1.
 
 ## 4. Read, save, rename, duplicate, delete (`personal-templates`; design D3)
 
