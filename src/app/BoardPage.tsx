@@ -310,6 +310,16 @@ export function BoardPage({
 	const [transition, setTransition] = useState<Transition>('animated')
 	// The document colours for the row of every colour picker, published by the gateway.
 	const [paletteColors, setPaletteColors] = useState<readonly DocumentColor[]>([])
+	// The cards dialog closes when the unFIX family stops being offered, and the Presentation panel
+	// when the Presentation family does (change `page-tool-sets`, design D4).
+	const offersUnfix = tools.includes('unfix')
+	const offersPresentation = tools.includes('presentation')
+	useEffect(() => {
+		if (!offersUnfix) setCardsOpen(false)
+	}, [offersUnfix])
+	useEffect(() => {
+		if (!offersPresentation) setPresentationOpen(false)
+	}, [offersPresentation])
 	// The panel and the cards dialog are docked on the same edge: opening one closes the other.
 	const togglePresentation = useCallback(() => {
 		if (modalDialogOpen()) return
@@ -1231,6 +1241,7 @@ export function BoardPage({
 					onHelp={openHelp}
 					helpButtonRef={helpButtonRef}
 					presentationOpen={presentationOpen}
+					presentation={tools.includes('presentation')}
 					onPresentation={togglePresentation}
 					presentationPanelId={PRESENTATION_PANEL_ID}
 					presentationButtonRef={presentationButtonRef}
@@ -1554,6 +1565,7 @@ export function BoardPage({
 						onUndo={() => gateway.current?.undo()}
 						onRedo={() => gateway.current?.redo()}
 						postIt={tool === 'postIt'}
+						postItShown={tools.includes('common')}
 						onPostIt={() => gateway.current?.setTool(tool === 'postIt' ? null : 'postIt')}
 						canEditText={textSelected}
 						onEditText={() => gateway.current?.editSelection()}
