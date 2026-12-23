@@ -1,4 +1,7 @@
 import { randomBytes } from 'node:crypto'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { expect, type Page, test } from '@playwright/test'
 import {
@@ -447,5 +450,57 @@ test.describe('The template editor keeps one page and no frame', () => {
 		expect((await readShapes(page)).map((shape) => shape.kind)).toEqual(['postIt'])
 		await expect(page.locator('[data-part="frame"]')).toHaveCount(0)
 		await page.context().close()
+	})
+})
+
+test.describe("The template editor speaks the browser's language and wears the server theme", () => {
+	test('The template editor speaks French in a French browser', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(15), 'fr-FR')
+		const id = await templateTitled(page, '')
+		await openTemplate(page, server, id)
+		await expect(templateName(page)).toHaveText('Modèle sans titre')
+		await expect(templateLabel(page)).toHaveText('Modèle')
+		await make(page, 'postIt', { x: 400, y: 300 })
+		await expect(templateStatus(page)).toHaveText('Enregistré')
+		await page.context().close()
+	})
+
+	test('The template screens wear the theme of their server', async ({ browser }) => {
+		const theme = mkdtempSync(join(tmpdir(), 'ttufx-e2e-template-theme-'))
+		writeFileSync(join(theme, 'theme.css'), ':root { --ttufx-color-surface: #102030; }')
+		writeFileSync(
+			join(theme, 'logo.svg'),
+			'<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20" viewBox="0 0 40 20"><rect width="40" height="20" fill="#336699"/></svg>',
+		)
+		writeFileSync(
+			join(theme, 'theme.json'),
+			JSON.stringify({ logo: 'logo.svg', logoAlt: 'Example organisation' }),
+		)
+		const themed = await startSignedIn(
+			fake,
+			[owner(16).email, owner(17).email],
+			[`theme_dir = ${JSON.stringify(theme)}`],
+		)
+		try {
+			const a = await onDocuments(browser, themed, owner(16))
+			const id = await templateTitled(a, 'Crews')
+			const c = await onDocuments(browser, themed, owner(17))
+			await c.goto(templatePage(themed, id))
+			const screen = c.getByTestId('template-screen')
+			await expect(screen.getByText('This template cannot be opened.')).toBeVisible()
+			const card = screen.locator('.account-screen-card')
+			await expect
+				.poll(() => card.evaluate((element) => getComputedStyle(element).backgroundColor))
+				.toBe('rgb(16, 32, 48)')
+			const image = screen.getByRole('img', { name: 'Example organisation' })
+			await expect(image).toHaveAttribute('src', '/theme/logo.svg')
+			const title = screen.getByRole('heading', { level: 1 })
+			const [logoBox, titleBox] = await Promise.all([image.boundingBox(), title.boundingBox()])
+			expect(logoBox && titleBox && logoBox.y + logoBox.height <= titleBox.y).toBe(true)
+			await a.context().close()
+			await c.context().close()
+		} finally {
+			await themed.stop()
+		}
 	})
 })
