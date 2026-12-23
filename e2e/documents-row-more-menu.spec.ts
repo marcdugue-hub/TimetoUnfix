@@ -178,3 +178,19 @@ test.describe('The actions of a board row are named as before', () => {
 		await page.context().close()
 	})
 })
+
+test.describe('The More menu is operated from the keyboard', () => {
+	test('Only one menu is open', async ({ browser }) => {
+		const page = await openPage(browser, owner(7), async (p) => {
+			await boardTitled(p, 'Plan')
+			await boardTitled(p, 'Target')
+		})
+		await more(page, 'My boards', 'Plan').click()
+		await expect(menuOf(page, 'Plan')).toBeVisible()
+		await more(page, 'My boards', 'Target').click()
+		await expect(menuOf(page, 'Target')).toBeVisible()
+		await expect(menuOf(page, 'Plan')).toHaveCount(0)
+		await expect(page.getByRole('menu')).toHaveCount(1)
+		await page.context().close()
+	})
+})
