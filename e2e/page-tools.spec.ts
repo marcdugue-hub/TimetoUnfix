@@ -1,9 +1,11 @@
 import { expect, test } from '@playwright/test'
 import {
 	ALL_GROUPS,
+	armTool,
 	base,
 	cardsButton,
 	cardsDialog,
+	click,
 	closeToolsAndList,
 	closeToolsDialog,
 	currentPage,
@@ -27,6 +29,7 @@ import {
 	paletteGroupIds,
 	paletteTiles,
 	postIt,
+	pressedTools,
 	readHistory,
 	readShapes,
 	rect,
@@ -365,5 +368,43 @@ test.describe('The palette offers the families of the tool set of the current pa
 		await expect(page.getByTestId('palette-group-shapes')).toHaveCount(0)
 		await undo(page)
 		await expect(page.getByTestId('palette-group-shapes')).toBeVisible()
+	})
+})
+
+test.describe('Hiding a family disarms its armed tool', () => {
+	test('Hiding the family of the armed tool disarms it', async ({ page }) => {
+		const before = await readHistory(page)
+		await armTool(page, 'shapeRect')
+		expect(await pressedTools(page)).toEqual(['shapeRect'])
+		await setTools(page, 'Page 1', [['diagram', 'owner']], false)
+		await click(page, { x: 600, y: 400 })
+		expect(await pressedTools(page)).toEqual([])
+		expect(await readShapes(page)).toEqual([])
+		expect((await readHistory(page)).undo).toBe(before.undo + 1)
+	})
+
+	test('Hiding another family keeps the tool armed', async ({ page }) => {
+		await armTool(page, 'postIt')
+		await setTools(page, 'Page 1', [['diagram', 'owner']], false)
+		expect(await pressedTools(page)).toEqual(['postIt'])
+		await click(page, { x: 600, y: 400 })
+		const shapes = await readShapes(page)
+		expect(shapes.map((s) => s.kind)).toEqual(['postIt'])
+	})
+
+	test('An undo that hides the family of the armed tool disarms it', async ({ page }) => {
+		await openToolsDialog(page, 'Page 1')
+		const diagram = toolSwitch(page, 'diagram', 'owner')
+		await diagram.click()
+		await expect(diagram).toHaveAttribute('aria-checked', 'false')
+		await diagram.click()
+		await expect(diagram).toHaveAttribute('aria-checked', 'true')
+		await closeToolsAndList(page)
+		await armTool(page, 'shapeRect')
+		await undo(page)
+		await expect(page.getByTestId('palette-group-shapes')).toHaveCount(0)
+		expect(await pressedTools(page)).toEqual([])
+		await click(page, { x: 600, y: 400 })
+		expect(await readShapes(page)).toEqual([])
 	})
 })
