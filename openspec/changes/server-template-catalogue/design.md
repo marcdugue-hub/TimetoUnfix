@@ -127,3 +127,14 @@ Choices made beyond the brief, to confirm or overturn at review:
 ## Open Questions
 
 None blocking. Localised titles and a preview image per template are left to the consumption change or later.
+
+## Apply notes
+
+Part A (sections 1 to 5), choices made while applying:
+
+- **The deployment example in Part A.** Adding the four fields to `Config` made the existing Vitest guard "Every field of the configuration is documented" fail on `deploy/board-server.toml`. The fields are documented there, all four commented out, in the commit that adds them (2.2); Part B (6.3) sets `templates_dir = "/srv/templates"` there.
+- **Log order.** `templates::load` runs on a blocking task in `run`, before the hub is built and before the `start` line: the `template-refused`, `templates-missing`, `catalogue-refused` and `catalogue-loaded` lines come before `start`. `templates-missing` carries `templatesDir` (as `theme-missing` carries `themeDir`). Without `templates_dir` nothing is logged; with a missing folder, `templates-missing` and no `catalogue-loaded`.
+- **File names.** A name that is not valid UTF-8 is read lossily: if it ends in `.ttufx` it is refused with the reason `name` (and logged with the replacement characters), never ignored silently.
+- **`/catalogue/`** answers an empty 404 to any caller, without the owner check of design D6: no test demands that check and the answer names no id. `/catalogue/{id}` checks the owner before the lookup (4.4).
+- **Shared checks (3.7).** `documents::checked_document` runs the validation and the image pipeline for the import and for the catalogue; in the import both now run on one blocking task. A declared asset absent from the decoded assets is skipped as the import did (the codec never returns one).
+- **Title.** The listing gives the document's title as stored in the manifest, neither trimmed nor cut to `max_title_chars` (that cut applies when a board is made from a file).

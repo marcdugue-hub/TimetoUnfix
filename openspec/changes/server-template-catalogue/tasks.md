@@ -43,7 +43,7 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 5. Verification of Part A
 
-- [ ] 5.1 Run `npm run test:core` and `npm run lint:rust`; all green. Note in design.md (Apply notes) any choice made while applying.
+- [x] 5.1 Run `npm run test:core` and `npm run lint:rust`; all green. Note in design.md (Apply notes) any choice made while applying.
 
 **Stop point (end of Part A).** The server part may be reviewed and merged here: the catalogue works, empty without `templates_dir`; nothing is packaged yet.
 
