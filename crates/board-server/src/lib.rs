@@ -190,6 +190,24 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
                 hub.config.max_personal_template_bytes,
             )),
         )
+        .route("/templates/", get(personal::listing))
+        .route(
+            "/templates/{id}",
+            get(personal::download)
+                .put(personal::save)
+                .delete(personal::delete)
+                .layer(axum::extract::DefaultBodyLimit::max(
+                    hub.config.max_personal_template_bytes,
+                )),
+        )
+        .route(
+            "/templates/{id}/title",
+            axum::routing::put(personal::rename),
+        )
+        .route(
+            "/templates/{id}/duplicate",
+            axum::routing::post(personal::duplicate),
+        )
         .route("/privacy/facts", get(privacy::facts))
         .route("/catalogue", get(templates::list))
         .route("/catalogue/", get(templates::listing))

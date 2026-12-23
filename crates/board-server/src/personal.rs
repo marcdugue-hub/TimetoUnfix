@@ -5,9 +5,10 @@
 
 use std::sync::Arc;
 
-use axum::extract::State;
+use axum::body::Bytes;
+use axum::extract::{Path, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
-use axum::response::Response;
+use axum::response::{IntoResponse, Response};
 use serde_json::json;
 
 use crate::Hub;
@@ -219,3 +220,149 @@ async fn stored(hub: &Arc<Hub>, owner: i64, title: String, file: TemplateFile) -
     }
 }
 
+
+/// The answer to an id that is not a template of the caller (design D5).
+fn not_found() -> Response {
+    refused(StatusCode::NOT_FOUND, "not-found")
+}
+
+/// An empty answer `status` with the headers of the routes.
+fn empty(status: StatusCode) -> Response {
+    with_headers(status.into_response())
+}
+
+/// `GET /templates/` (design D3): an empty 404, never the page; it names no template.
+pub(crate) async fn listing() -> Response {
+    empty(StatusCode::NOT_FOUND)
+}
+
+/// `GET /templates/{id}` (design D3): the stored bytes of the template as a `.ttufx` download.
+pub(crate) async fn download(
+    Path(id): Path<String>,
+    State(hub): State<Arc<Hub>>,
+    headers: HeaderMap,
+) -> Response {
+    if caller(&hub, &headers, false).await.is_none() {
+        return with_headers(forbidden());
+    }
+    let store = Arc::clone(&hub.store);
+    let key = id.clone();
+    let bytes = match tokio::task::spawn_blocking(move || store.personal_template_bytes(&key)).await
+    {
+        Ok(Ok(Some(bytes))) => bytes,
+        Ok(Ok(None)) => return not_found(),
+        _ => return with_headers(unavailable()),
+    };
+    let disposition = format!("attachment; filename=\"{id}.ttufx\"");
+    with_headers(
+        (
+            [
+                (header::CONTENT_TYPE, "application/zip".to_owned()),
+                (header::CONTENT_DISPOSITION, disposition),
+            ],
+            bytes,
+        )
+            .into_response(),
+    )
+}
+
+/// `PUT /templates/{id}` (design D3, D4): replaces the file of the template after the checks of a
+/// new one; its title is kept.
+pub(crate) async fn save(
+    Path(id): Path<String>,
+    State(hub): State<Arc<Hub>>,
+    headers: HeaderMap,
+    body: axum::body::Body,
+) -> Response {
+    if caller(&hub, &headers, true).await.is_none() {
+        return with_headers(forbidden());
+    }
+    let (file, _) = match checked(&hub, body).await {
+        Ok(checked) => checked,
+        Err(refusal) => return refusal,
+    };
+    let store = Arc::clone(&hub.store);
+    match tokio::task::spawn_blocking(move || store.replace_personal_template(&id, &file)).await {
+        Ok(Ok(true)) => empty(StatusCode::NO_CONTENT),
+        Ok(Ok(false)) => not_found(),
+        _ => with_headers(unavailable()),
+    }
+}
+
+/// The title of a request body: trimmed, of 1 to `max_title_chars` characters.
+fn title_of(hub: &Hub, body: &[u8]) -> Option<String> {
+    serde_json::from_slice::<serde_json::Value>(body)
+        .ok()
+        .and_then(|v| v["title"].as_str().map(|t| t.trim().to_owned()))
+        .filter(|t| (1..=hub.config.max_title_chars).contains(&t.chars().count()))
+}
+
+/// `PUT /templates/{id}/title` (design D3): sets the title of the template.
+pub(crate) async fn rename(
+    Path(id): Path<String>,
+    State(hub): State<Arc<Hub>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    if caller(&hub, &headers, true).await.is_none() {
+        return with_headers(forbidden());
+    }
+    let Some(title) = title_of(&hub, &body) else {
+        return refused(StatusCode::BAD_REQUEST, "bad-title");
+    };
+    let store = Arc::clone(&hub.store);
+    match tokio::task::spawn_blocking(move || store.rename_personal_template(&id, &title)).await {
+        Ok(Ok(true)) => empty(StatusCode::NO_CONTENT),
+        Ok(Ok(false)) => not_found(),
+        _ => with_headers(unavailable()),
+    }
+}
+
+/// `POST /templates/{id}/duplicate` (design D3): a new template of the caller holding a copy of
+/// the file, titled as the page sends it.
+pub(crate) async fn duplicate(
+    Path(id): Path<String>,
+    State(hub): State<Arc<Hub>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    let Some(owner) = caller(&hub, &headers, true).await else {
+        return with_headers(forbidden());
+    };
+    let Some(title) = title_of(&hub, &body) else {
+        return refused(StatusCode::BAD_REQUEST, "bad-title");
+    };
+    loop {
+        let copy = crate::documents::drawn_name();
+        let store = Arc::clone(&hub.store);
+        let (source, key, title) = (id.clone(), copy.clone(), title.clone());
+        match tokio::task::spawn_blocking(move || {
+            store.duplicate_personal_template(&source, &key, owner, &title)
+        })
+        .await
+        {
+            Ok(Ok(Some(true))) => return answered(StatusCode::OK, json!({ "id": copy })),
+            // A clash, practically impossible, draws again.
+            Ok(Ok(Some(false))) => {}
+            Ok(Ok(None)) => return not_found(),
+            _ => return with_headers(unavailable()),
+        }
+    }
+}
+
+/// `DELETE /templates/{id}` (design D3): removes the template for good.
+pub(crate) async fn delete(
+    Path(id): Path<String>,
+    State(hub): State<Arc<Hub>>,
+    headers: HeaderMap,
+) -> Response {
+    if caller(&hub, &headers, true).await.is_none() {
+        return with_headers(forbidden());
+    }
+    let store = Arc::clone(&hub.store);
+    match tokio::task::spawn_blocking(move || store.delete_personal_template(&id)).await {
+        Ok(Ok(true)) => empty(StatusCode::NO_CONTENT),
+        Ok(Ok(false)) => not_found(),
+        _ => with_headers(unavailable()),
+    }
+}

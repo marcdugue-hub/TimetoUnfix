@@ -2088,3 +2088,97 @@ impl Store {
         Ok(added == 1)
     }
 }
+
+impl Store {
+    /// The bytes of the personal template `id`, if any (design D3).
+    pub(crate) fn personal_template_bytes(&self, id: &str) -> std::io::Result<Option<Vec<u8>>> {
+        let conn = self.conn.lock().map_err(failed)?;
+        conn.query_row(
+            "SELECT bytes FROM personal_templates WHERE id = ?1",
+            params![id],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(failed)
+    }
+
+    /// Replaces the file of the personal template `id` by `file`, its title kept and its time
+    /// set (design D3); false when there is no such template.
+    pub(crate) fn replace_personal_template(
+        &self,
+        id: &str,
+        file: &TemplateFile,
+    ) -> std::io::Result<bool> {
+        let conn = self.conn.lock().map_err(failed)?;
+        let changed = conn
+            .execute(
+                "UPDATE personal_templates SET page = ?2, elements = ?3, images = ?4,
+                   sha256 = ?5, bytes = ?6, updated = ?7
+                 WHERE id = ?1",
+                params![
+                    id,
+                    file.page,
+                    file.elements as i64,
+                    file.images as i64,
+                    file.sha256,
+                    file.bytes,
+                    now_millis()
+                ],
+            )
+            .map_err(failed)?;
+        Ok(changed == 1)
+    }
+
+    /// Sets the title of the personal template `id` (design D3); false when there is none.
+    pub(crate) fn rename_personal_template(&self, id: &str, title: &str) -> std::io::Result<bool> {
+        let conn = self.conn.lock().map_err(failed)?;
+        let changed = conn
+            .execute(
+                "UPDATE personal_templates SET title = ?2 WHERE id = ?1",
+                params![id, title],
+            )
+            .map_err(failed)?;
+        Ok(changed == 1)
+    }
+
+    /// Stores a copy of the personal template `id` as the new template `copy` of `owner` titled
+    /// `title` (design D3): `None` when there is no template `id`, false when `copy` exists.
+    pub(crate) fn duplicate_personal_template(
+        &self,
+        id: &str,
+        copy: &str,
+        owner: i64,
+        title: &str,
+    ) -> std::io::Result<Option<bool>> {
+        let conn = self.conn.lock().map_err(failed)?;
+        let found: bool = conn
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM personal_templates WHERE id = ?1)",
+                params![id],
+                |row| row.get(0),
+            )
+            .map_err(failed)?;
+        if !found {
+            return Ok(None);
+        }
+        let added = conn
+            .execute(
+                "INSERT OR IGNORE INTO personal_templates
+                   (id, owner_id, title, page, elements, images, sha256, bytes, updated)
+                 SELECT ?2, ?3, ?4, page, elements, images, sha256, bytes, ?5
+                 FROM personal_templates WHERE id = ?1",
+                params![id, copy, owner, title, now_millis()],
+            )
+            .map_err(failed)?;
+        Ok(Some(added == 1))
+    }
+
+    /// Removes the personal template `id` for good (design D3); false when there is none.
+    pub(crate) fn delete_personal_template(&self, id: &str) -> std::io::Result<bool> {
+        let conn = self.conn.lock().map_err(failed)?;
+        let removed = conn
+            .execute("DELETE FROM personal_templates WHERE id = ?1", params![id])
+            .map_err(failed)?;
+        Ok(removed == 1)
+    }
+}
