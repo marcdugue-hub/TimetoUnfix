@@ -657,7 +657,7 @@ export const fr: Record<Key, string> = {
 	'account.delete': 'Supprimer mon compte',
 	'account.deleteTitle': 'Supprimer votre compte ?',
 	'account.deleteText':
-		"Votre compte et chaque tableau dont vous êtes le seul propriétaire, avec ses versions et ses images, seront supprimés définitivement. Les tableaux que vous partagez avec d'autres propriétaires leur restent. Cette action est irréversible.",
+		"Votre compte, vos modèles et chaque tableau dont vous êtes le seul propriétaire, avec ses versions et ses images, seront supprimés définitivement. Les tableaux que vous partagez avec d'autres propriétaires leur restent. Cette action est irréversible.",
 	'account.deleteCancel': 'Annuler',
 	'account.deleteConfirm': 'Supprimer mon compte',
 	'account.deleteFailed': "Votre compte n'a pas pu être supprimé. Réessayez.",
