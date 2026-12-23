@@ -843,3 +843,45 @@ mod deleting_an_account_erases_its_personal_templates {
         assert!(list(&again).await.is_empty(), "A's new account has no template");
     }
 }
+
+mod personal_templates_stay_apart_from_the_catalogue {
+    use super::*;
+
+    /// Personal templates stay apart from the catalogue › An exported template does not reach
+    /// the catalogue
+    #[tokio::test]
+    async fn an_exported_template_does_not_reach_the_catalogue() {
+        let dir = common::fresh_dir("templates");
+        std::fs::write(
+            dir.join("team-start.ttufx"),
+            ttufx(
+                &one_page("Team start", "Teams", vec![post_it("postIt-1", 0.0)]),
+                &[],
+            ),
+        )
+        .expect("the catalogue template");
+        let (_fake, _config, a) = signed_in_with(
+            &[A],
+            &format!("templates_dir = {:?}", dir.display().to_string()),
+        )
+        .await;
+        let before = by(&a, "GET", "/catalogue", b"").await.json();
+        let id = imported(&a, &posts("Crews", 1)).await;
+        let catalogue = by(&a, "GET", "/catalogue", b"").await.json();
+        let ids: Vec<&str> = catalogue["templates"]
+            .as_array()
+            .expect("the catalogue")
+            .iter()
+            .map(|t| t["id"].as_str().expect("an id"))
+            .collect();
+        assert_eq!(ids, ["team-start"]);
+        assert_eq!(catalogue["version"], before["version"]);
+        let mine = by(&a, "GET", &format!("/catalogue/{id}"), b"").await;
+        assert_eq!(mine.status, 404, "{}", String::from_utf8_lossy(&mine.body));
+        assert_refused(
+            &by(&a, "GET", "/templates/team-start", b"").await,
+            404,
+            "not-found",
+        );
+    }
+}
