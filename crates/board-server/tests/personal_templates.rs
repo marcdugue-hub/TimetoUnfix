@@ -244,3 +244,63 @@ mod an_owner_lists_its_personal_templates {
         assert!(listed["updated"].as_i64().is_some_and(|t| t > 0), "{listed}");
     }
 }
+
+/// The entries of the archive `file`, by name, in their order.
+fn entries(file: &[u8]) -> Vec<(String, Vec<u8>)> {
+    use std::io::Read;
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(file)).expect("an archive");
+    (0..archive.len())
+        .map(|i| {
+            let mut entry = archive.by_index(i).expect("an entry");
+            let mut bytes = Vec::new();
+            entry.read_to_end(&mut bytes).expect("the entry's bytes");
+            (entry.name().expect("a name").to_string(), bytes)
+        })
+        .collect()
+}
+
+/// `file` with the entry `name` changed by `change`, deflated again.
+fn with_entry(file: &[u8], name: &str, change: impl Fn(Vec<u8>) -> Vec<u8>) -> Vec<u8> {
+    use std::io::Write;
+    let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for (entry, bytes) in entries(file) {
+        let bytes = if entry == name { change(bytes) } else { bytes };
+        writer
+            .start_file(entry.as_str(), zip::write::SimpleFileOptions::default())
+            .expect("an entry");
+        writer.write_all(&bytes).expect("the entry's bytes");
+    }
+    writer.finish().expect("an archive").into_inner()
+}
+
+/// A valid file of two pages.
+fn two_pages() -> Vec<u8> {
+    let mut doc = one_page("Two", "First", vec![post_it("postIt-1", 0.0)]);
+    doc.pages
+        .push(named_page("page-2", "Second", vec![base("base-9")]));
+    doc.next_id = 10;
+    ttufx(&doc, &[])
+}
+
+mod a_personal_template_file_is_checked_like_an_import {
+    use super::*;
+
+
+    /// A personal template file is checked like an import › A file holding a frame is not a
+    /// personal template
+    #[tokio::test]
+    async fn a_file_holding_a_frame_is_not_a_personal_template() {
+        let (_fake, _config, a) = signed_in(&[A]).await;
+        let mut doc = one_page(
+            "Framed",
+            "Crews",
+            vec![
+                common::links::frame_at("frame-1", 0.0),
+                post_it("postIt-2", 40.0),
+            ],
+        );
+        doc.presentation = vec![board_model::ShapeId::new("frame-1")];
+        assert_refused(&import(&a, &ttufx(&doc, &[])).await, 400, "has-frames");
+        assert!(list(&a).await.is_empty(), "A has no template");
+    }
+}
