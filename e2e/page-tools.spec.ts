@@ -14,6 +14,7 @@ import {
 	currentPage,
 	drag,
 	editingId,
+	expectShown,
 	frame,
 	groupButtons,
 	modifier,
@@ -35,6 +36,7 @@ import {
 	paletteGroupIds,
 	paletteTiles,
 	postIt,
+	presentShortcut,
 	pressedTools,
 	readHistory,
 	readShape,
@@ -44,6 +46,7 @@ import {
 	saveFile,
 	seed,
 	selectedIds,
+	setCamera,
 	setTools,
 	statesWithOff,
 	switchStates,
@@ -621,5 +624,34 @@ test.describe('The laser pointer and the Hand tool do not follow the tool set', 
 		await expect
 			.poll(() => page.evaluate(() => window.__e2e?.laser().trailPoints ?? 0))
 			.toBeGreaterThan(0)
+	})
+})
+
+test.describe('The Presentation button follows the Presentation family', () => {
+	test('An existing presentation still plays with Presentation hidden', async ({ page }) => {
+		await seed(page, {
+			nextId: 100,
+			settings: { nonOverlap: true, guides: false, transition: 'cut' },
+			shapes: [
+				frame({ id: 'A', x: 0, y: 0, name: 'A' }),
+				frame({ id: 'B', x: 2000, y: 0, name: 'B' }),
+			],
+		} as Document)
+		await setTools(page, 'Page 1', [['presentation', 'owner']], false)
+		await expect(page.getByTestId('palette-frame')).toHaveCount(0)
+		await page.getByTestId('board').focus()
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		await page.keyboard.press('ArrowRight')
+		await expectShown(page, 'B')
+	})
+
+	test('A frame stays selectable with Presentation hidden', async ({ page }) => {
+		await seed(page, { shapes: [frame({ id: 'A', x: 0, y: 0, name: 'A' })] })
+		await setTools(page, 'Page 1', [['presentation', 'owner']], false)
+		await expect(page.getByTestId('palette-frame')).toHaveCount(0)
+		await setCamera(page, { x: -200, y: -50, zoom: 1 })
+		await click(page, { x: 3, y: 300 })
+		expect(await selectedIds(page)).toEqual(['A'])
 	})
 })
