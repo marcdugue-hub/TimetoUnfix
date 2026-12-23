@@ -552,3 +552,87 @@ mod the_catalogue_changes_only_with_a_restart {
         ttufx(&doc, &[])
     }
 }
+
+/// The headers both catalogue routes carry (design D6).
+fn assert_catalogue_headers(answer: &Answer, path: &str) {
+    assert_eq!(
+        answer.header("cache-control"),
+        Some("private, no-cache"),
+        "{path}"
+    );
+    assert_eq!(
+        answer.header("x-content-type-options"),
+        Some("nosniff"),
+        "{path}"
+    );
+    assert_eq!(
+        answer.header("referrer-policy"),
+        Some("no-referrer"),
+        "{path}"
+    );
+}
+
+mod signed_in_owners_read_the_catalogue {
+    use super::*;
+
+    /// Signed-in owners read the catalogue › An owner downloads a template
+    #[tokio::test]
+    async fn an_owner_downloads_a_template() {
+        let dir = folder();
+        let file = ttufx(&one_page("Team start", "Teams"), &[]);
+        put(&dir, "team-start.ttufx", &file);
+        let server = Server::start(&dir, "").await;
+        let listing = server.get("/catalogue").await;
+        assert_eq!(listing.status, 200);
+        assert_catalogue_headers(&listing, "/catalogue");
+        let answer = server.get("/catalogue/team-start").await;
+        assert_eq!(
+            answer.status,
+            200,
+            "{}",
+            String::from_utf8_lossy(&answer.body)
+        );
+        assert_eq!(answer.body, file);
+        assert_eq!(answer.header("content-type"), Some("application/zip"));
+        let disposition = answer.header("content-disposition").unwrap_or_default();
+        assert!(disposition.contains("team-start.ttufx"), "{disposition}");
+        assert_catalogue_headers(&answer, "/catalogue/team-start");
+        let opened = board_file::decode(&answer.body).expect("a document");
+        assert_eq!(opened.document.pages.len(), 1);
+    }
+
+    /// Signed-in owners read the catalogue › An unknown template is not found
+    #[tokio::test]
+    async fn an_unknown_template_is_not_found() {
+        let dir = folder();
+        put(&dir, "team-start.ttufx", &valid("Team start"));
+        let web = common::fresh_dir("web");
+        std::fs::write(
+            web.join("index.html"),
+            "<!doctype html><title>TimeToUnfix</title>",
+        )
+        .expect("the page");
+        let server =
+            Server::start(&dir, &format!("web_root = {:?}", web.display().to_string())).await;
+        for path in [
+            "/catalogue/other",
+            "/catalogue/Team-Start",
+            "/catalogue/..%2Fboard-server.toml",
+            "/catalogue/team-start.ttufx",
+            "/catalogue/",
+        ] {
+            let answer = server.get(path).await;
+            assert_eq!(
+                answer.status,
+                404,
+                "{path}: {}",
+                String::from_utf8_lossy(&answer.body)
+            );
+            assert!(
+                answer.body.is_empty(),
+                "{path}: {}",
+                String::from_utf8_lossy(&answer.body)
+            );
+        }
+    }
+}
