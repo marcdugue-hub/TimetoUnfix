@@ -515,3 +515,26 @@ test.describe("The documents page lists the owner's personal templates", () => {
 		await page.context().close()
 	})
 })
+
+test.describe('New template creates and opens a personal template', () => {
+	test('A template beyond the cap is explained', async ({ browser }) => {
+		const capped = await startSignedIn(fake, [owner(32).email], ['max_personal_templates = 1'])
+		try {
+			const page = await onDocuments(browser, capped, owner(32))
+			await templateTitled(page, 'Crews')
+			await page.reload()
+			await expect(templateTitles(page)).toHaveText(['Crews'])
+			await section(page, 'Templates').getByRole('button', { name: 'New template' }).click()
+			await expect(
+				section(page, 'Templates').getByText(
+					'The template could not be created: you have reached the number of templates this server allows.',
+				),
+			).toBeVisible()
+			await expect(page).toHaveURL(/\/documents$/)
+			await expect(templateTitles(page)).toHaveText(['Crews'])
+			await page.context().close()
+		} finally {
+			await capped.stop()
+		}
+	})
+})
