@@ -24,6 +24,7 @@ import * as boards from './collab/documents'
 import { newLink, readLinks, setLink } from './collab/links'
 import { addOwner, readOwners, removeOwner } from './collab/owners'
 import { isPrivacyAddress, readPrivacyFacts } from './collab/privacy'
+import { readTemplates } from './collab/templates'
 import { readTheme } from './collab/theme'
 import { createVersion, readVersions, restoreVersion } from './collab/versions'
 import { DocumentsPage } from './documents/DocumentsPage'
@@ -60,6 +61,10 @@ void theme?.then(({ stylesheet }) => {
 	document.head.append(link)
 })
 const logo = theme?.then((read) => read.logo)
+// The calls of the card Templates of the documents page (change `personal-page-templates`).
+const templateCalls = (csrf: string) => ({
+	read: () => readTemplates(fetcher, csrf),
+})
 createRoot(root).render(
 	<StrictMode>
 		{privacy ? (
@@ -111,6 +116,8 @@ createRoot(root).render(
 					restore: (id) => restoreVersion(fetcher, csrf, board, id),
 					create: () => createVersion(fetcher, csrf, board),
 				})}
+				templates={templateCalls}
+				templateAddress={(id) => `/?template=${encodeURIComponent(id)}`}
 				open={(address) => window.location.assign(address)}
 				checkFile={checkFile}
 				deleteAccount={(csrf) => deleteAccount(fetcher, csrf)}

@@ -586,6 +586,13 @@ button.account-screen-provider:disabled {
 	color: var(--ttufx-color-text-muted);
 }
 
+/* The text of a card without a row (change `personal-page-templates`). */
+.documents-empty {
+	margin: 0;
+	padding: var(--ttufx-space-3) var(--ttufx-space-5);
+	color: var(--ttufx-color-text-muted);
+}
+
 .documents-toolbar {
 	display: flex;
 	flex-wrap: wrap;

@@ -73,8 +73,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 10. The Documents page (`documents-page`; design D12)
 
-- [ ] 10.1 Red (`e2e/documents-page.spec.ts`, `describe('The documents page lists the owner\'s personal templates')`): its three scenarios. Run `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294 npx playwright test e2e/documents-page.spec.ts --project=chromium -g "personal templates"`, expected failure: no card "Templates".
-- [ ] 10.2 Green: `TemplatesCard` in `src/app/documents/`, its words, the props from `main.tsx`. Leave out New template and the menu. Run the command of 10.1.
+- [x] 10.1 Red (`e2e/documents-page.spec.ts`, `describe('The documents page lists the owner\'s personal templates')`): its three scenarios. Run `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294 npx playwright test e2e/documents-page.spec.ts --project=chromium -g "personal templates"`, expected failure: no card "Templates".
+- [x] 10.2 Green: `TemplatesCard` in `src/app/documents/`, its words, the props from `main.tsx`. Leave out New template and the menu. Run the command of 10.1.
 - [ ] 10.3 Red (`describe('New template creates and opens a personal template')`): `New template opens an empty template and lists it`, `A template beyond the cap is explained`. Run `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294 npx playwright test e2e/documents-page.spec.ts --project=chromium -g "New template creates"`, expected failure: no button New template.
 - [ ] 10.4 Green: New template (create, then open `/?template=<id>`; the editor of section 11 may show only its empty board until 11.2). Run the command of 10.3.
 - [ ] 10.5 Red (`describe('Each template row groups its actions in a More menu')`, `describe('Deleting a template asks for confirmation and is final')`, `describe('The Templates card speaks the language of the browser')`): their scenarios. Run `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294 npx playwright test e2e/documents-page.spec.ts --project=chromium -g "template row|Deleting a template|Templates card speaks"`, expected failure: no More button on a template row.
