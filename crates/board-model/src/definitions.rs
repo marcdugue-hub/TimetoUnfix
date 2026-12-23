@@ -149,6 +149,25 @@ pub enum Family {
     Frame,
 }
 
+/// A tool family of the tool set of a page (change `page-tool-sets`, design D1): the families a
+/// page may hide from the palette, in this order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub enum ToolFamily {
+    Unfix,
+    Common,
+    Diagram,
+    Presentation,
+}
+
+impl ToolFamily {
+    /// The tool family of the definition family `family`.
+    pub fn of(_family: Family) -> ToolFamily {
+        todo!()
+    }
+}
+
 /// The text size family of a text (spec `text-style`, "The document gives a text size to each
 /// family of elements"; change `text-size-defaults`, design D1): the document may give each family
 /// one size. Data of the kind, read through the definition and the mode, never through the key.

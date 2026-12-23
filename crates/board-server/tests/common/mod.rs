@@ -233,6 +233,7 @@ pub fn page(id: &str) -> Page {
         groups: Vec::new(),
         background: None,
         background_ref: None,
+        hidden_tools: Default::default(),
     }
 }
 

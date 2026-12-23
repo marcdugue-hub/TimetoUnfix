@@ -15,8 +15,8 @@ pub mod stages;
 pub use definitions::{
     AvatarSpec, Definitions, DrawSpec, Family, FillSource, GridSpec, HitArea, IconAnchor, IconSpec,
     ImageSpec, Insets, LegendHeading, LegendLayout, MarkerSpec, Primitive, ResizeSpec, Role,
-    ShapeDef, Size, Style, TextAlign, TextFamily, TextPlacement, TextSpec, VerticalAlign,
-    definition,
+    ShapeDef, Size, Style, TextAlign, TextFamily, TextPlacement, TextSpec, ToolFamily,
+    VerticalAlign, definition,
 };
 pub use patch::{DocumentState, PATCH_VERSION, Patch, PatchOp};
 pub use stages::{NEUTRAL, STAGES, Stage, stage};
@@ -1421,6 +1421,17 @@ pub struct Page {
     )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub background_ref: Option<u8>,
+    /// The tool set of the page (change `page-tool-sets`, design D1).
+    #[serde(skip)]
+    pub hidden_tools: HiddenTools,
+}
+
+/// The families a page hides from the palette, per column (change `page-tool-sets`, design D1).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+pub struct HiddenTools {
+    pub owner: Vec<ToolFamily>,
+    pub participants: Vec<ToolFamily>,
 }
 
 /// The background of a page that holds none: the board grey (V1, `unfix/02-lire-le-schema.md`).
@@ -1466,6 +1477,7 @@ pub fn default_pages() -> Vec<Page> {
         groups: Vec::new(),
         background: None,
         background_ref: None,
+        hidden_tools: Default::default(),
     }]
 }
 

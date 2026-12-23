@@ -66,6 +66,7 @@ fn every_variant() -> Patch {
                     groups: Vec::new(),
                     background: None,
                     background_ref: None,
+                    hidden_tools: Default::default(),
                 },
                 index: 1,
             },
@@ -755,6 +756,7 @@ fn page_operations_a_remote_created_page_does_not_become_current() {
         groups: Vec::new(),
         background: None,
         background_ref: None,
+        hidden_tools: Default::default(),
     };
     remote(
         &mut e,

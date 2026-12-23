@@ -93,6 +93,7 @@ impl Editor {
             // The new page takes the background of the page it is created from (design D4).
             background: self.doc.pages[self.doc.current_page].background.clone(),
             background_ref: self.doc.pages[self.doc.current_page].background_ref,
+            hidden_tools: Default::default(),
         };
         let op = Op::PageCreate {
             page: page.clone(),
@@ -397,6 +398,7 @@ impl Editor {
                 .collect(),
             background: original.background.clone(),
             background_ref: original.background_ref,
+            hidden_tools: Default::default(),
         }
     }
 
