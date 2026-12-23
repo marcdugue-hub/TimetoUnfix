@@ -795,3 +795,51 @@ mod the_logs_of_personal_templates_hold_no_content {
         }
     }
 }
+
+mod deleting_an_account_erases_its_personal_templates {
+    use super::*;
+
+    /// Deleting an account erases its personal templates › The templates of a deleted account are
+    /// erased
+    #[tokio::test]
+    async fn the_templates_of_a_deleted_account_are_erased() {
+        let (fake, config, a) = signed_in(&[A, B]).await;
+        let b = Owner::sign_in(a.addr, &fake, &config, B).await;
+        imported(&a, &posts("Teams", 1)).await;
+        imported(&a, &posts("Flow", 1)).await;
+        imported(&b, &posts("Other", 1)).await;
+        let id = count(&config, "SELECT MIN(id) FROM owners");
+        assert_eq!(
+            count(
+                &config,
+                &format!("SELECT COUNT(*) FROM personal_templates WHERE owner_id = {id}")
+            ),
+            2,
+            "A's two templates are stored"
+        );
+        let deleted = http(
+            a.addr,
+            "DELETE",
+            "/auth/account",
+            &[
+                ("Cookie", a.cookie.as_str()),
+                ("X-CSRF-Token", a.csrf.as_str()),
+                ("Origin", a.origin.as_str()),
+            ],
+            b"",
+        )
+        .await;
+        assert_status(&deleted, 204);
+        assert_eq!(
+            count(
+                &config,
+                &format!("SELECT COUNT(*) FROM personal_templates WHERE owner_id = {id}")
+            ),
+            0,
+            "no template row of A"
+        );
+        assert_eq!(titles(&b).await, ["Other"]);
+        let again = Owner::sign_in(a.addr, &fake, &config, A).await;
+        assert!(list(&again).await.is_empty(), "A's new account has no template");
+    }
+}
