@@ -593,3 +593,29 @@ test.describe('Existing elements stay editable whatever the tool set', () => {
 			.toBe(2)
 	})
 })
+
+test.describe('The laser pointer and the Hand tool do not follow the tool set', () => {
+	test('The laser pointer stays with every family hidden', async ({ page }) => {
+		await setTools(
+			page,
+			'Page 1',
+			TOOL_FAMILIES.map((family) => [family, 'owner']),
+			false,
+		)
+		await expect(page.getByTestId('palette')).toHaveCount(0)
+		const laserTile = page.getByTestId('laser-tile')
+		await laserTile.click()
+		await expect(laserTile).toHaveAttribute('aria-pressed', 'true')
+		for (const p of [
+			{ x: 300, y: 300 },
+			{ x: 400, y: 320 },
+			{ x: 500, y: 340 },
+		]) {
+			const s = await toScreen(page, p)
+			await page.mouse.move(s.x, s.y)
+		}
+		await expect
+			.poll(() => page.evaluate(() => window.__e2e?.laser().trailPoints ?? 0))
+			.toBeGreaterThan(0)
+	})
+})
