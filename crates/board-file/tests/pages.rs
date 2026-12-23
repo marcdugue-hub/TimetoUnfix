@@ -67,6 +67,7 @@ fn page(id: &str, name: &str, shapes: Vec<Shape>) -> Page {
         groups: Vec::new(),
         background: None,
         background_ref: None,
+        hidden_tools: Default::default(),
     }
 }
 
@@ -553,4 +554,118 @@ fn the_checks_of_the_shapes_cover_every_page() {
 fn a_file_from_a_newer_format_is_refused() {
     let file = file_of(3, &json!({ "pages": [] }));
     assert_eq!(decode(&file), Err(OpenError::FileFormatTooNew));
+}
+
+// ------------------------------------------------ The tool set of a page travels in the file
+
+/// Spec `document-file`, requirement "The tool set of a page travels in the file" (change
+/// `page-tool-sets`, design D1): an optional member `hiddenTools` of a page, written only when a
+/// column hides a family, read leniently.
+mod the_tool_set_of_a_page_travels_in_the_file {
+    use super::*;
+
+    /// The `document.json` written after opening `document` and saving it again.
+    fn resaved(document: &Value) -> Value {
+        let opened = decode(&file_of(2, document)).expect("the file opens");
+        let file = encode(&opened.document, &opened.assets, T1, APP).expect("encodes");
+        json(&file, "document.json")
+    }
+
+    fn page_json(id: &str, hidden_tools: Option<Value>) -> Value {
+        let mut page = json!({ "id": id, "name": id, "shapes": [shape_json(&format!("{id}-a"))] });
+        if let Some(hidden) = hidden_tools {
+            page["hiddenTools"] = hidden;
+        }
+        page
+    }
+
+    /// The tool set of a page travels in the file › The tool set is written in the page.
+    #[test]
+    fn the_tool_set_is_written_in_the_page() {
+        let written = resaved(&json!({ "pages": [
+            page_json("p-a", Some(json!({ "owner": ["presentation", "diagram"], "participants": ["common"] }))),
+            page_json("p-b", None),
+        ], "nextId": 0 }));
+        assert_eq!(
+            written["pages"][0]["hiddenTools"],
+            json!({ "owner": ["diagram", "presentation"], "participants": ["common"] })
+        );
+        assert!(written["pages"][1].get("hiddenTools").is_none());
+        assert!(written.get("hiddenTools").is_none());
+    }
+
+    /// The tool set of a page travels in the file › A page that offers every family writes nothing.
+    #[test]
+    fn a_page_that_offers_every_family_writes_nothing() {
+        let written = resaved(&json!({ "pages": [
+            page_json("p-a", Some(json!({ "owner": [], "participants": [] }))),
+            page_json("p-b", Some(json!({ "owner": ["diagram"], "participants": [] }))),
+        ], "nextId": 0 }));
+        assert!(written["pages"][0].get("hiddenTools").is_none());
+        assert_eq!(
+            written["pages"][1]["hiddenTools"],
+            json!({ "owner": ["diagram"] })
+        );
+    }
+
+    /// The tool set of a page travels in the file › An unreadable tool set reads leniently.
+    #[test]
+    fn an_unreadable_tool_set_reads_leniently() {
+        let written = resaved(&json!({ "pages": [
+            page_json("p-a", Some(json!("all"))),
+            page_json("p-b", Some(json!({ "owner": ["diagram", "laser", 3, "diagram"], "participants": "unfix" }))),
+        ], "nextId": 0 }));
+        assert!(written["pages"][0].get("hiddenTools").is_none());
+        assert_eq!(
+            written["pages"][1]["hiddenTools"],
+            json!({ "owner": ["diagram"] })
+        );
+    }
+
+    /// The tool set of a page travels in the file › Saving tool sets is repeatable.
+    #[test]
+    fn saving_tool_sets_is_repeatable() {
+        let opened = decode(&file_of(
+            2,
+            &json!({ "pages": [
+                page_json("p-a", Some(json!({ "owner": ["unfix"] }))),
+                page_json("p-b", Some(json!({ "participants": ["common", "diagram"] }))),
+            ], "nextId": 0 }),
+        ))
+        .expect("the file opens");
+        let first = encode(&opened.document, &opened.assets, T1, APP).unwrap();
+        let second = encode(&opened.document, &opened.assets, T1, APP).unwrap();
+        assert_eq!(first, second);
+        let written = json(&first, "document.json");
+        assert_eq!(
+            written["pages"][0]["hiddenTools"],
+            json!({ "owner": ["unfix"] })
+        );
+        assert_eq!(
+            written["pages"][1]["hiddenTools"],
+            json!({ "participants": ["common", "diagram"] })
+        );
+    }
+
+    /// The tool set of a page travels in the file › An older file opens with every family.
+    #[test]
+    fn an_older_file_opens_with_every_family() {
+        let document =
+            json!({ "pages": [page_json("p-a", None), page_json("p-b", None)], "nextId": 0 });
+        let written = resaved(&document);
+        for page in written["pages"].as_array().unwrap() {
+            assert!(page.get("hiddenTools").is_none(), "{page}");
+        }
+        assert!(written.get("hiddenTools").is_none());
+        // The pages are written with the members they had, and nothing more.
+        for page in written["pages"].as_array().unwrap() {
+            let keys: Vec<&str> = page
+                .as_object()
+                .unwrap()
+                .keys()
+                .map(String::as_str)
+                .collect();
+            assert_eq!(keys, ["id", "name", "shapes"]);
+        }
+    }
 }

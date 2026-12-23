@@ -1,4 +1,4 @@
-import type { ShapeDef } from '../core-pkg/board'
+import type { ShapeDef, ToolFamily } from '../core-pkg/board'
 
 /**
  * The groups of the palette, in their order: Bases and Turfs, Crews, Forums, Avatars, Annotations,
@@ -88,17 +88,63 @@ const GROUPS: readonly Omit<PaletteGroup, 'tiles'>[] = [
 	},
 ]
 
+/** The four tool families, in their order (change `page-tool-sets`, design D1). */
+const ALL_FAMILIES: readonly ToolFamily[] = ['unfix', 'common', 'diagram', 'presentation']
+
+/**
+ * The tool family of a definition family, as `ToolFamily::of` of the model (design D1): the unFIX
+ * symbols, avatars and annotations in unFIX, the Post-it and the Text in Common, the free shapes
+ * (and the connector) in Diagram, the Frame in Presentation.
+ */
+const TOOL_FAMILY: Record<ShapeDef['family'], ToolFamily> = {
+	base: 'unfix',
+	turf: 'unfix',
+	crew: 'unfix',
+	forum: 'unfix',
+	person: 'unfix',
+	annotation: 'unfix',
+	teaming: 'unfix',
+	note: 'common',
+	shape: 'diagram',
+	connector: 'diagram',
+	frame: 'presentation',
+}
+
+/** The tool family of each command of the palette (design D4). */
+const COMMAND_FAMILY: Record<PaletteCommandId, ToolFamily> = {
+	legend: 'unfix',
+	cards: 'unfix',
+	importImage: 'common',
+}
+
+/** The commands a reader keeps, whatever the tool set: they create nothing for it. */
+const READER_COMMANDS: readonly PaletteCommandId[] = ['legend', 'cards']
+
 /**
  * The groups of the palette and the kinds each one draws: every kind the palette shows
- * (`inPalette`) that is not a legacy kind (a kind kept only for the files written before it). A
- * pure function, so that a unit test checks the composition without a browser.
+ * (`inPalette`) that is not a legacy kind (a kind kept only for the files written before it), of a
+ * tool family `offered` holds, and the commands of an offered family (change `page-tool-sets`,
+ * design D4); a group left with no tile and no command is dropped. A reader gets the Legend and
+ * Cards buttons alone, whatever is offered. A pure function, so that a unit test checks the
+ * composition without a browser.
  */
-export function paletteGroups(definitions: readonly ShapeDef[]): PaletteGroup[] {
-	const visible = definitions.filter((definition) => definition.inPalette && !definition.legacy)
+export function paletteGroups(
+	definitions: readonly ShapeDef[],
+	offered: readonly ToolFamily[] = ALL_FAMILIES,
+	options: { reader?: boolean } = {},
+): PaletteGroup[] {
+	const shown = (family: ToolFamily) => !options.reader && offered.includes(family)
+	const visible = definitions.filter(
+		(definition) =>
+			definition.inPalette && !definition.legacy && shown(TOOL_FAMILY[definition.family]),
+	)
 	return GROUPS.map((group) => ({
 		...group,
+		commands: group.commands.filter((command) =>
+			options.reader ? READER_COMMANDS.includes(command) : shown(COMMAND_FAMILY[command]),
+		),
 		tiles: group.families.flatMap((family) =>
 			visible.filter((definition) => definition.family === family),
 		),
-	}))
+	})).filter((group) => group.tiles.length > 0 || group.commands.length > 0)
 }

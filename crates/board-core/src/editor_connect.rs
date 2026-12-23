@@ -2,7 +2,9 @@
 //! only selected connectable shape (design D2 and D6), and the gesture `Connecting` that draws a
 //! connector from one of them (design D3 and D4).
 
-use board_model::{Anchor, Connector, End, KindId, Primitive, Route, Shape, ShapeId, definition};
+use board_model::{
+    Anchor, Connector, End, KindId, Primitive, Route, Shape, ShapeId, ToolFamily, definition,
+};
 
 use super::{DRAG_DISTANCE, Editor, Gesture};
 use crate::connectors::{ANCHORS, CONNECT_HANDLE_HIT, SNAP_DISTANCE, handle_point, snap};
@@ -77,6 +79,10 @@ impl Editor {
     /// is attachable, no gesture runs, no creation tool is armed and no text is open.
     pub(super) fn connection_source(&self) -> Option<&Shape> {
         if !matches!(self.gesture, Gesture::Idle) || self.tool.is_some() || self.editing.is_some() {
+            return None;
+        }
+        // No connector is drawn without the Diagram family (change `page-tool-sets`, design D3).
+        if !self.offers(ToolFamily::Diagram) {
             return None;
         }
         let [id] = self.selection.as_slice() else {

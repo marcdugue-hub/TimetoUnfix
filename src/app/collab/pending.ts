@@ -21,6 +21,7 @@ export function keyOf(op: PatchOp): string {
 		case 'pageRename':
 		case 'pageMove':
 		case 'pageBackground':
+		case 'pageTools':
 			return `page:${op.id}`
 		case 'slides':
 			return 'slides'

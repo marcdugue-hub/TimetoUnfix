@@ -382,3 +382,76 @@ async fn a_guest_changes_the_slides_of_its_own_frames_only_a_guest_cannot_reuse_
         .expect("the page Today");
     assert_eq!(today.shapes, [frame_at("frame-today", 0.0)]);
 }
+
+/// Spec `sharing`, requirement "Only an owner changes the tool set of a page" (change
+/// `page-tool-sets`, design D7). The patches are sent as JSON text frames, so that they are read
+/// whatever the model knows.
+mod only_an_owner_changes_the_tool_set_of_a_page {
+    use super::*;
+    use serde_json::{Value, json};
+
+    /// The message of a patch that sets the tool set of the first page to `hidden`.
+    fn page_tools(hidden: Value) -> Value {
+        json!({ "t": "patch", "patch": {
+            "v": board_model::PATCH_VERSION, "base": 0,
+            "ops": [{ "op": "pageTools", "id": "page-0", "hidden": hidden }]
+        } })
+    }
+
+    /// The written tool set of the first page of `doc`, `Null` when it hides nothing.
+    fn first_hidden(doc: &board_model::Document) -> Value {
+        serde_json::to_value(&doc.pages[0]).unwrap()["hiddenTools"].clone()
+    }
+
+    /// Only an owner changes the tool set of a page › The server refuses a change of the tool set
+    /// from a guest
+    #[tokio::test]
+    async fn the_server_refuses_a_change_of_the_tool_set_from_a_guest() {
+        let addr = start(config()).await;
+        let mut owner = joined_with(addr, "a", "").await;
+        let mut guest = joined_with(addr, "a", "role=guest&pages=page-0").await;
+        send(&mut guest, page_tools(json!({ "owner": ["diagram"] }))).await;
+        let board = refused_with(&mut guest, "forbidden").await;
+        assert_eq!(first_hidden(&board), Value::Null);
+        assert_eq!(first_hidden(&board_of(addr, "a").await), Value::Null);
+        assert!(silent(&mut owner).await, "the guest's patch was relayed");
+    }
+
+    /// Only an owner changes the tool set of a page › The server refuses a change of the tool set
+    /// from a reader
+    #[tokio::test]
+    async fn the_server_refuses_a_change_of_the_tool_set_from_a_reader() {
+        let addr = start(config()).await;
+        let mut owner = joined_with(addr, "a", "").await;
+        let mut reader = joined_with(addr, "a", "role=reader").await;
+        send(
+            &mut reader,
+            page_tools(json!({ "participants": ["unfix"] })),
+        )
+        .await;
+        let board = refused_with(&mut reader, "forbidden").await;
+        assert_eq!(first_hidden(&board), Value::Null);
+        assert_eq!(first_hidden(&board_of(addr, "a").await), Value::Null);
+        assert!(silent(&mut owner).await, "the reader's patch was relayed");
+    }
+
+    /// Only an owner changes the tool set of a page › A co-owner changes the tool set
+    #[tokio::test]
+    async fn a_co_owner_changes_the_tool_set() {
+        let addr = start(config()).await;
+        let mut ada = joined_with(addr, "a", "").await;
+        let mut cy = joined_with(addr, "a", "").await;
+        send(&mut cy, page_tools(json!({ "owner": ["common"] }))).await;
+        assert_eq!(recv_patch(&mut cy).await["seq"], 1);
+        let relayed = recv_patch(&mut ada).await;
+        assert_eq!(
+            relayed["patch"]["ops"][0],
+            json!({ "op": "pageTools", "id": "page-0", "hidden": { "owner": ["common"] } }),
+            "{relayed}"
+        );
+        assert_eq!(
+            first_hidden(&board_of(addr, "a").await),
+            json!({ "owner": ["common"] })
+        );
+    }
+}

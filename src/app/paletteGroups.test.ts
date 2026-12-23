@@ -130,3 +130,59 @@ describe('The palette is a side panel of tiles in family groups', () => {
 		expect(groups.at(-2)?.key).toBe('facilitation')
 	})
 })
+
+describe('The palette offers the families of the tool set of the current page', () => {
+	const tiles = (groups: ReturnType<typeof paletteGroups>) => groups.flatMap((g) => g.tiles)
+	const facilitation = (groups: ReturnType<typeof paletteGroups>) =>
+		groups.find((g) => g.key === 'facilitation')
+
+	it('Hiding unFIX leaves the Common, Diagram and Presentation tools', () => {
+		const groups = paletteGroups(kinds, ['common', 'diagram', 'presentation'])
+		expect(groups.map((g) => g.key)).toEqual(['facilitation', 'shapes'])
+		expect(groups[0]?.tiles.map((t) => t.key)).toEqual(['postIt', 'text', 'frame'])
+		expect(groups[0]?.commands).toEqual(['importImage'])
+		expect(tiles(groups)).toHaveLength(9)
+	})
+
+	it('Hiding Common leaves the Legend and Cards buttons after the Frame tile', () => {
+		const groups = paletteGroups(kinds, ['unfix', 'diagram', 'presentation'])
+		expect(tiles(groups)).toHaveLength(33)
+		expect(facilitation(groups)?.tiles.map((t) => t.key)).toEqual(['frame'])
+		expect(facilitation(groups)?.commands).toEqual(['legend', 'cards'])
+	})
+
+	it('Hiding Diagram removes the Shapes group', () => {
+		const groups = paletteGroups(kinds, ['unfix', 'common', 'presentation'])
+		expect(groups.map((g) => g.key)).toEqual([
+			'baseTurf',
+			'crew',
+			'forum',
+			'person',
+			'annotation',
+			'facilitation',
+		])
+		expect(tiles(groups)).toHaveLength(29)
+	})
+
+	it('Hiding Presentation removes the Frame tile', () => {
+		const groups = paletteGroups(kinds, ['unfix', 'common', 'diagram'])
+		expect(tiles(groups)).toHaveLength(34)
+		expect(facilitation(groups)?.tiles.map((t) => t.key)).toEqual(['postIt', 'text'])
+		expect(facilitation(groups)?.commands).toEqual(['legend', 'cards', 'importImage'])
+	})
+
+	it('All four families can be hidden', () => {
+		expect(paletteGroups(kinds, [])).toEqual([])
+	})
+})
+
+describe('A reader is offered no creation tool', () => {
+	it('A reader keeps the Legend and Cards buttons', () => {
+		for (const offered of [[], ['unfix', 'common', 'diagram', 'presentation']] as const) {
+			const groups = paletteGroups(kinds, offered, { reader: true })
+			expect(groups.map((g) => g.key)).toEqual(['facilitation'])
+			expect(groups[0]?.tiles).toEqual([])
+			expect(groups[0]?.commands).toEqual(['legend', 'cards'])
+		}
+	})
+})

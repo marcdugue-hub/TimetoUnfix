@@ -494,6 +494,17 @@ export const fr: Record<Key, string> = {
 	'pages.backgroundCustom': 'Couleur personnalisée',
 	'pages.backgroundHex': 'Code hexadécimal',
 	'pages.backgroundClose': 'Fermer',
+	// The Tools dialog of a page (change `page-tool-sets`).
+	'pages.tools': 'Outils…',
+	'pages.toolsDialog': 'Outils de la page « {name} »',
+	'pages.toolsFamily.unfix': 'unFIX',
+	'pages.toolsFamily.common': 'Commun',
+	'pages.toolsFamily.diagram': 'Diagramme',
+	'pages.toolsFamily.presentation': 'Présentation',
+	'pages.toolsColumn.owner': 'Propriétaire',
+	'pages.toolsColumn.participants': 'Participants',
+	'pages.toolsSwitch': '{family} pour {column}',
+	'pages.toolsClose': 'Fermer',
 	'online.reconnecting': 'Reconnexion…',
 	// The sign-in of the owners (change owner-auth); the provider names are not translated.
 	'auth.signInTitle': 'Connectez-vous pour ouvrir ce tableau',

@@ -22,6 +22,8 @@ import type {
 	Stage,
 	TextFamily,
 	TextSizes,
+	ToolColumn,
+	ToolFamily,
 } from '../core-pkg/board'
 import type { AgentLiveState, HostAdapter } from '../host'
 import { DEFAULT_LANGUAGE, type Key, type Language, translate } from '../i18n'
@@ -83,6 +85,7 @@ import { rememberedName, rememberName } from './collab/guestName'
 import { type LinkKind, newLink, readLinks, setLink } from './collab/links'
 import { addOwner, readOwners, removeOwner } from './collab/owners'
 import { displayName, heldByOthers, initials, ordered, visible } from './collab/presence'
+import type { Role } from './collab/protocol'
 import { ReconnectBanner } from './collab/ReconnectBanner'
 import type { ServerLogo } from './collab/theme'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
@@ -196,6 +199,8 @@ export function BoardPage({
 	const [guides, setGuides] = useState(true)
 	const [definitions, setDefinitions] = useState<readonly ShapeDef[]>([])
 	const [tool, setTool] = useState<string | null>(null)
+	// The tool families the current page offers to the session (change `page-tool-sets`).
+	const [tools, setTools] = useState<readonly ToolFamily[]>([])
 	const [alertCode, setAlertCode] = useState<Alert | null>(null)
 	const [imageRefusals, setImageRefusals] = useState<readonly ImageRefusal[]>([])
 	const [blockedWindow, setBlockedWindow] = useState<'document' | 'blank' | null>(null)
@@ -307,6 +312,16 @@ export function BoardPage({
 	const [transition, setTransition] = useState<Transition>('animated')
 	// The document colours for the row of every colour picker, published by the gateway.
 	const [paletteColors, setPaletteColors] = useState<readonly DocumentColor[]>([])
+	// The cards dialog closes when the unFIX family stops being offered, and the Presentation panel
+	// when the Presentation family does (change `page-tool-sets`, design D4).
+	const offersUnfix = tools.includes('unfix')
+	const offersPresentation = tools.includes('presentation')
+	useEffect(() => {
+		if (!offersUnfix) setCardsOpen(false)
+	}, [offersUnfix])
+	useEffect(() => {
+		if (!offersPresentation) setPresentationOpen(false)
+	}, [offersPresentation])
 	// The panel and the cards dialog are docked on the same edge: opening one closes the other.
 	const togglePresentation = useCallback(() => {
 		if (modalDialogOpen()) return
@@ -410,6 +425,29 @@ export function BoardPage({
 	const [onlineOwner, setOnlineOwner] = useState(false)
 	// A reader of an online board: its tablet shows no touch toolbar (change `mobile-touch`, D7).
 	const [reader, setReader] = useState(false)
+	// The page opens an online board, and the role its server confirmed: `null` while the join
+	// awaits its role (change `page-tool-sets`, design D3 and D6).
+	const [onlineMode, setOnlineMode] = useState(false)
+	const [onlineRole, setOnlineRole] = useState<Role | null>(null)
+	// The column of the tool set this session follows (design D3): Owner for a local document and
+	// an online owner, Participants for a guest, none for a reader, a join awaiting its role and a
+	// phone (view only).
+	const toolColumn: ToolColumn | null =
+		device === 'phone'
+			? null
+			: !onlineMode || onlineRole === 'owner'
+				? 'owner'
+				: onlineRole === 'guest'
+					? 'participants'
+					: null
+	const toolColumnRef = useRef(toolColumn)
+	toolColumnRef.current = toolColumn
+	useEffect(() => {
+		gateway.current?.setToolColumn(toolColumn)
+	}, [toolColumn])
+	// Page management is offered for a confirmed capability only (design D6): a local document
+	// that is not view only, and an online board whose server confirmed the owner role.
+	const pageOps = device !== 'phone' && (!onlineMode || onlineRole === 'owner')
 	// A guest or a reader of an online board cannot export (change `online-client`, design D7).
 	const [exportRefused, setExportRefused] = useState(false)
 	// The session of an online page on its server (change `owner-auth`, design D8).
@@ -739,6 +777,7 @@ export function BoardPage({
 			gateway.current = c
 			c.setDeviceClass(deviceRef.current)
 			c.setDeviceViewOnly(deviceRef.current === 'phone')
+			c.setToolColumn(toolColumnRef.current)
 			c.setNavigation(navigationRef.current)
 			setDefinitions(c.definitions)
 			setStages(c.stages)
@@ -752,6 +791,7 @@ export function BoardPage({
 				setSnap(s.snap)
 				setGuides(s.guides)
 				setTool(s.tool)
+				setTools(s.tools)
 				setAlertCode(s.alert)
 				setAlertName(s.alertName)
 				setExportable(s.exportable)
@@ -833,6 +873,7 @@ export function BoardPage({
 			const transport = host.boardTransport
 			if (file) c.openInitial(file)
 			else if (online && transport) {
+				setOnlineMode(true)
 				const start = (address: string) => {
 					const joining = new OnlineClient(c, address, transport)
 					client = joining
@@ -843,6 +884,7 @@ export function BoardPage({
 						setOwnerJoined(role === 'owner' && joining.account() !== null)
 						setOnlineOwner(role === 'owner')
 						setReader(role === 'reader')
+						setOnlineRole(role)
 						exportRefusedRef.current = role === 'guest' || role === 'reader'
 						setExportRefused(exportRefusedRef.current)
 						c.setSaveRefused(exportRefusedRef.current)
@@ -1224,6 +1266,7 @@ export function BoardPage({
 					onHelp={openHelp}
 					helpButtonRef={helpButtonRef}
 					presentationOpen={presentationOpen}
+					presentation={tools.includes('presentation')}
 					onPresentation={togglePresentation}
 					presentationPanelId={PRESENTATION_PANEL_ID}
 					presentationButtonRef={presentationButtonRef}
@@ -1273,7 +1316,10 @@ export function BoardPage({
 					onReorder={(id, index) => gateway.current?.reorderPage(id, index)}
 					documentColors={paletteColors}
 					onBackground={(id, choice) => gateway.current?.setPageBackground(id, choice)}
-					pageOps={!exportRefused}
+					onPageTools={(id, column, family, shown) =>
+						gateway.current?.setPageTools(id, column, family, shown)
+					}
+					pageOps={pageOps}
 				/>
 				<svg
 					ref={svgRef}
@@ -1544,6 +1590,7 @@ export function BoardPage({
 						onUndo={() => gateway.current?.undo()}
 						onRedo={() => gateway.current?.redo()}
 						postIt={tool === 'postIt'}
+						postItShown={tools.includes('common')}
 						onPostIt={() => gateway.current?.setTool(tool === 'postIt' ? null : 'postIt')}
 						canEditText={textSelected}
 						onEditText={() => gateway.current?.editSelection()}
@@ -1556,6 +1603,8 @@ export function BoardPage({
 					definitions={definitions}
 					stages={stages}
 					tool={tool}
+					offered={tools}
+					reader={onlineRole === 'reader'}
 					onTool={(kind) => gateway.current?.setTool(kind)}
 					onLegend={() => gateway.current?.showLegend()}
 					onCards={toggleCards}

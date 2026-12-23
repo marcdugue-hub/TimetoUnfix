@@ -35,6 +35,8 @@ import type {
 	Stage,
 	StyleChange,
 	TextSizes,
+	ToolColumn,
+	ToolFamily,
 	VerticalAlign,
 } from '../../core-pkg/board'
 import init, {
@@ -483,6 +485,12 @@ export interface UiState {
 	language: Language
 	/** The kind of the armed creation tool, if any. */
 	tool: string | null
+	/**
+	 * The tool families the current page offers to the session (change `page-tool-sets`, design
+	 * D3), in order: the palette, the Display group and the touch toolbar follow it. The same array
+	 * while it does not change.
+	 */
+	tools: readonly ToolFamily[]
 	/** The zoom of the camera, for the number of the zoom controls. */
 	zoom: number
 	/**
@@ -2696,6 +2704,24 @@ export class BoardGateway {
 		})
 	}
 
+	/**
+	 * Shows or hides the family `family` in the column `column` of the tool set of the page `id`,
+	 * from its Tools dialog (change `page-tool-sets`, design D2): one input, one undo step in the
+	 * core that belongs to that page; none when it changes nothing.
+	 */
+	setPageTools(id: string, column: ToolColumn, family: ToolFamily, shown: boolean): void {
+		this.endEdit()
+		this.send({ type: 'setPageTools', page: id, column, family, shown, t: performance.now() })
+	}
+
+	/**
+	 * The column of the tool set this session follows (design D3): Owner, Participants, or none for
+	 * a session offered no family. Session state, sent unrecorded like `setReadOnly`.
+	 */
+	setToolColumn(column: ToolColumn | null): void {
+		this.send({ type: 'setToolColumn', column: column ?? undefined, t: 0 }, false)
+	}
+
 	switchPage(id: string): void {
 		this.endEdit()
 		this.send({ type: 'switchPage', id, t: performance.now() })
@@ -3673,6 +3699,7 @@ export class BoardGateway {
 			language: this.language,
 			modified: this.modified,
 			tool: delta.tool ?? null,
+			tools: this.stable('tools', delta.tools),
 			zoom: delta.camera.zoom,
 			alert: this.alert,
 			alertName: this.alert === 'exportFailed' ? this.failedExport : null,

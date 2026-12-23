@@ -13,6 +13,7 @@ fn page(id: &str, background: Option<&str>, background_ref: Option<u8>) -> Page 
         groups: Vec::new(),
         background: background.map(str::to_owned),
         background_ref,
+        hidden_tools: Default::default(),
     }
 }
 

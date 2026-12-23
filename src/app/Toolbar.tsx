@@ -64,6 +64,11 @@ export interface ToolbarProps {
 	helpButtonRef?: React.Ref<HTMLButtonElement>
 	/** The Presentation panel is open (change `presentation-sequence`, design D9). */
 	presentationOpen: boolean
+	/**
+	 * The current page offers the Presentation family (change `page-tool-sets`, design D4): the
+	 * Presentation button is shown only then.
+	 */
+	presentation: boolean
 	/** Opens the Presentation panel when it is closed, closes it when it is open. */
 	onPresentation: () => void
 	/** The id of the Presentation panel, which the button controls. */
@@ -164,6 +169,7 @@ export function Toolbar({
 	onHelp,
 	helpButtonRef,
 	presentationOpen,
+	presentation,
 	onPresentation,
 	presentationPanelId,
 	presentationButtonRef,
@@ -286,7 +292,7 @@ export function Toolbar({
 						<UiIcon name={AGENT_SKILL_BUTTON.icon} />
 					</IconButton>
 					{/* A toggle that is never shown as pressed: `aria-expanded` tells the state. */}
-					{documentSettings && (
+					{documentSettings && presentation && (
 						<IconButton
 							ref={presentationButtonRef}
 							label={t(PRESENTATION_BUTTON.label)}

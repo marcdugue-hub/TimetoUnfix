@@ -177,6 +177,7 @@ export type PageActionName =
 	| 'rename'
 	| 'duplicate'
 	| 'background'
+	| 'tools'
 	| 'delete'
 	| 'moveUp'
 	| 'moveDown'

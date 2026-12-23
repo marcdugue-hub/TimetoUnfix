@@ -7,6 +7,7 @@ import {
 	editorText,
 	make,
 	openEditor,
+	pagesNamed,
 	postIt,
 	pressEscape,
 	readCamera,
@@ -16,6 +17,7 @@ import {
 	selectedIds,
 	toScreen,
 	undo,
+	withHiddenTools,
 } from './helpers'
 import { linkOf } from './helpers/link'
 import { joinBoard, leave, placesOf, uniqueBoard } from './helpers/participants'
@@ -624,6 +626,20 @@ test.describe('A reminder of the path shortcuts is shown while a path is edited'
 		await tap(page, await toScreen(page, { x: 320, y: 230 }))
 		expect(await selectedIds(page)).toEqual(['k'])
 		await expect(page.getByTestId('path-hint')).toHaveCount(0)
+		await page.context().close()
+	})
+})
+
+test.describe("A tablet's Post-it button follows the Common family", () => {
+	test('The Post-it button goes with the Common family', async ({ browser }) => {
+		const page = await tabletPage(browser)
+		await seed(page, { shapes: [] })
+		await expect(postItButton(page)).toBeVisible()
+		await seed(page, withHiddenTools(pagesNamed(['Page 1']), 0, { owner: ['common'] }))
+		await expect(editTextButton(page)).toBeVisible()
+		await expect(touchTools(page).getByRole('button', { name: 'Undo', exact: true })).toBeVisible()
+		await expect(touchTools(page).getByRole('button', { name: 'Redo', exact: true })).toBeVisible()
+		await expect(postItButton(page)).toHaveCount(0)
 		await page.context().close()
 	})
 })

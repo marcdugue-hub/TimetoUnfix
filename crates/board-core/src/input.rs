@@ -654,6 +654,23 @@ pub enum Input {
         slot: Option<u8>,
         t: f64,
     },
+    /// Shows or hides the family `family` in the column `column` of the tool set of the page
+    /// `page` (change `page-tool-sets`, design D2).
+    #[serde(rename_all = "camelCase")]
+    SetPageTools {
+        page: String,
+        column: board_model::ToolColumn,
+        family: board_model::ToolFamily,
+        shown: bool,
+        t: f64,
+    },
+    /// The column of the tool set this session follows (change `page-tool-sets`, design D3):
+    /// `owner`, `participants`, or none for a session offered no family. Session state.
+    #[serde(rename_all = "camelCase")]
+    SetToolColumn {
+        column: Option<board_model::ToolColumn>,
+        t: f64,
+    },
     /// A command of the command language (change `agent-commands`, design D2): applied as one undo
     /// step, or refused with no change. It travels in the log so that a replay reproduces it.
     #[serde(rename_all = "camelCase")]

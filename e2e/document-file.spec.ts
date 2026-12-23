@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import type { Document, Shape } from '../src/core-pkg/board'
 import {
+	ALL_GROUPS,
 	AUTO_ROUTE,
 	applyProperties,
 	armTool,
@@ -21,6 +22,7 @@ import {
 	chooseLanguage,
 	choosePostItColor,
 	click,
+	closeToolsDialog,
 	createPage,
 	createShape,
 	currentPage,
@@ -69,7 +71,9 @@ import {
 	openPanel,
 	openPostItColorPalette,
 	openProperties,
+	openToolsDialog,
 	outlineOf,
+	PALETTE_COMMANDS,
 	pageBackgrounds,
 	pageCreateRow,
 	paged,
@@ -80,6 +84,7 @@ import {
 	pageNames,
 	pageShapes,
 	pagesNamed,
+	paletteGroupIds,
 	part,
 	postIt,
 	press,
@@ -121,6 +126,7 @@ import {
 	setCamera,
 	setProperties,
 	setTextSizes,
+	setTools,
 	settingsWithSizes,
 	sha256,
 	readShape as shapeOf,
@@ -128,7 +134,9 @@ import {
 	slideButton,
 	slideNames,
 	star,
+	statesWithOff,
 	switchPage,
+	switchStates,
 	team,
 	teamFigure,
 	textBox,
@@ -144,6 +152,7 @@ import {
 	undo,
 	watchClipboard,
 	wheel,
+	withHiddenTools,
 	words,
 } from './helpers'
 import { expectSlots, setDocumentColors } from './helpers/document-colors'
@@ -4400,6 +4409,133 @@ test.describe('The background color of a page travels in the file', () => {
 		const second = await saveFile(page)
 		expect(Buffer.from(first.bytes).equals(Buffer.from(second.bytes))).toBe(true)
 		expect(readTtufx(first.bytes).document.pages?.[1]?.backgroundRef).toBe(2)
+	})
+})
+
+test.describe('The tool set of a page travels in the file', () => {
+	test.beforeEach(async ({ page }) => {
+		await fresh(page)
+	})
+
+	test('Save and open keep the tool sets of the pages', async ({ page }) => {
+		await seed(page, pagesNamed(['Page 1', 'Page 2']))
+		await setTools(page, 'Page 1', [['diagram', 'owner']], false)
+		await setTools(
+			page,
+			'Page 2',
+			[
+				['unfix', 'participants'],
+				['common', 'participants'],
+			],
+			false,
+		)
+		expect(await currentPage(page)).toBe('p1')
+		const saved = await saveFile(page)
+		const opened = await openFile(page, saved.bytes, saved.name)
+		await expect(opened.getByTestId('palette-group-crew')).toBeVisible()
+		await expect(opened.getByTestId('palette-group-shapes')).toHaveCount(0)
+		await openToolsDialog(opened, 'Page 1')
+		expect(await switchStates(opened)).toEqual(statesWithOff(['diagram', 'owner']))
+		await closeToolsDialog(opened)
+		await openToolsDialog(opened, 'Page 2')
+		expect(await switchStates(opened)).toEqual(
+			statesWithOff(['unfix', 'participants'], ['common', 'participants']),
+		)
+	})
+
+	test('The tool set is written in the page', async ({ page }) => {
+		await setTools(
+			page,
+			'Page 1',
+			[
+				['presentation', 'owner'],
+				['diagram', 'owner'],
+				['common', 'participants'],
+			],
+			false,
+		)
+		const json = readTtufx((await saveFile(page)).bytes).document as unknown as {
+			pages: Record<string, unknown>[]
+		} & Record<string, unknown>
+		expect(json.pages[0]?.hiddenTools).toEqual({
+			owner: ['diagram', 'presentation'],
+			participants: ['common'],
+		})
+		expect(JSON.stringify(json.pages[0]?.hiddenTools)).toBe(
+			'{"owner":["diagram","presentation"],"participants":["common"]}',
+		)
+		expect(json).not.toHaveProperty('hiddenTools')
+	})
+
+	test('A page that offers every family writes nothing', async ({ page }) => {
+		await setTools(page, 'Page 1', [['diagram', 'owner']], false)
+		await setTools(page, 'Page 1', [['diagram', 'owner']], true)
+		const text = JSON.stringify(readTtufx((await saveFile(page)).bytes).document)
+		expect(text).not.toContain('hiddenTools')
+	})
+
+	test('An unreadable tool set reads leniently', async ({ page }) => {
+		const opened = await openFile(
+			page,
+			buildTtufxV2([
+				{ id: 'p1', name: 'Page 1', shapes: [], hiddenTools: 'all' },
+				{
+					id: 'p2',
+					name: 'Page 2',
+					shapes: [],
+					hiddenTools: { owner: ['diagram', 'laser', 3, 'diagram'], participants: 'unfix' },
+				},
+			]),
+		)
+		await expect(alert(opened)).toHaveCount(0)
+		await openToolsDialog(opened, 'Page 1')
+		expect(await switchStates(opened)).toEqual(statesWithOff())
+		await closeToolsDialog(opened)
+		await openToolsDialog(opened, 'Page 2')
+		expect(await switchStates(opened)).toEqual(statesWithOff(['diagram', 'owner']))
+		expect(await opened.title()).toBe('TimeToUnfix')
+	})
+
+	test('An older file opens with every family', async ({ page }) => {
+		const opened = await openFile(
+			page,
+			buildTtufxV2([
+				{ id: 'p1', name: 'Page 1', shapes: [base('A', 100, 100)] },
+				{ id: 'p2', name: 'Page 2', shapes: [] },
+			]),
+		)
+		for (const id of ['p1', 'p2']) {
+			await switchPage(opened, id)
+			await expect.poll(() => currentPage(opened)).toBe(id)
+			await expect.poll(() => paletteGroupIds(opened)).toEqual(ALL_GROUPS)
+			for (const command of PALETTE_COMMANDS)
+				await expect(opened.getByTestId(command), command).toBeVisible()
+		}
+		expect(await opened.title()).toBe('TimeToUnfix')
+		const text = JSON.stringify(readTtufx((await saveFile(opened)).bytes).document)
+		expect(text).not.toContain('hiddenTools')
+	})
+
+	test('Saving tool sets is repeatable', async ({ page }) => {
+		await seed(
+			page,
+			withHiddenTools(
+				withHiddenTools(pagesNamed(['Page 1', 'Page 2']), 0, {
+					owner: ['diagram'],
+					participants: ['unfix', 'common'],
+				}),
+				1,
+				{ owner: ['presentation'] },
+			),
+		)
+		const first = await saveFile(page)
+		const second = await saveFile(page)
+		expect(Buffer.from(first.bytes).equals(Buffer.from(second.bytes))).toBe(true)
+		const pages = readTtufx(first.bytes).document.pages as unknown as Record<string, unknown>[]
+		expect(pages.map((p) => p.hiddenTools)).toEqual([
+			{ owner: ['diagram'], participants: ['unfix', 'common'] },
+			{ owner: ['presentation'] },
+		])
 	})
 })
 

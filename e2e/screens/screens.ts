@@ -92,4 +92,22 @@ export const SCREENS: readonly Screen[] = [
 		title:
 			'An edited right-angle connector selected: its point handles (an inserted point included), its segment handles, the Reset path button and the reminder of the path shortcuts',
 	},
+	{
+		name: 'page-tools-dialog',
+		online: true,
+		title:
+			'A signed-in owner on its board, the Tools dialog of the current page open over the page list, the Diagram switch of the Owner column and the Common switch of the Participants column off, the palette without the Shapes group',
+	},
+	{
+		name: 'page-tools-dialog-fr',
+		online: true,
+		title: 'The screen of page-tools-dialog in French',
+	},
+	{
+		name: 'page-tools-guest',
+		online: true,
+		title:
+			'A guest whose page hides the unFIX family in its Participants column, its page list open with no "..." button and no row "Create a new page"',
+	},
+	{ name: 'page-tools-guest-fr', online: true, title: 'The screen of page-tools-guest in French' },
 ]

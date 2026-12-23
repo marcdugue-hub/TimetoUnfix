@@ -9,7 +9,7 @@
 use std::collections::BTreeSet;
 
 use board_model::{
-    Document, DocumentColor, Group, GroupId, Page, PageId, Shape, ShapeId, TextSizes,
+    Document, DocumentColor, Group, GroupId, HiddenTools, Page, PageId, Shape, ShapeId, TextSizes,
 };
 
 /// What a remote operation changed, named by key (change `author-undo`, design D1): an own step
@@ -25,6 +25,8 @@ pub(crate) enum Key {
     PageName(PageId),
     PagePlace(PageId),
     PageBackground(PageId),
+    /// The tool set of the page changed (change `page-tool-sets`, design D2).
+    PageTools(PageId),
     /// The order of the slides changed value.
     Slides,
     /// The document colours, the text sizes, the other settings and the properties of the
@@ -113,6 +115,13 @@ pub enum Op {
         before: PageBackground,
         after: PageBackground,
     },
+    /// The tool set of the page `id` changed from `before` to `after` (change `page-tool-sets`,
+    /// design D2): applied to that page whether it is current or parked.
+    PageTools {
+        id: PageId,
+        before: HiddenTools,
+        after: HiddenTools,
+    },
 }
 
 /// The background of a page as an operation holds it: its color, none for the default, and the
@@ -146,6 +155,7 @@ impl Op {
             | Op::DocumentSettings { .. }
             | Op::PageShape { .. }
             | Op::PageBackground { .. }
+            | Op::PageTools { .. }
             | Op::PageCreate { .. }
             | Op::PageDelete { .. }
             | Op::PageRename { .. }
@@ -231,6 +241,12 @@ impl Op {
                 if let Some(page) = doc.pages.iter_mut().find(|p| &p.id == id) {
                     page.background.clone_from(&state.color);
                     page.background_ref = state.slot;
+                }
+            }
+            (Op::PageTools { id, before, after }, forward) => {
+                let state = if forward { after } else { before };
+                if let Some(page) = doc.pages.iter_mut().find(|p| &p.id == id) {
+                    page.hidden_tools.clone_from(state);
                 }
             }
             // The operations on the pages need the session (the current page, the views): the
@@ -364,6 +380,7 @@ impl Entry {
                     || has(Key::PageName(id.clone()))
                     || has(Key::PagePlace(id.clone()))
                     || has(Key::PageBackground(id.clone()))
+                    || has(Key::PageTools(id.clone()))
                     || gone(Some(id))
             }
             Op::DocumentColors { .. } => has(Key::DocumentColors),
@@ -372,6 +389,7 @@ impl Entry {
             Op::PageRename { id, .. } => has(Key::PageName(id.clone())) || gone(Some(id)),
             Op::PageMove { id, .. } => has(Key::PagePlace(id.clone())) || gone(Some(id)),
             Op::PageBackground { id, .. } => has(Key::PageBackground(id.clone())) || gone(Some(id)),
+            Op::PageTools { id, .. } => has(Key::PageTools(id.clone())) || gone(Some(id)),
             _ => false,
         })
     }

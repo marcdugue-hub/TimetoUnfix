@@ -86,7 +86,8 @@ pub(crate) fn view_patch(patch: &Patch, shared: Option<&[String]>, doc_after: &D
             | PatchOp::Ungroup { page, .. } => seen(shared, page).then(|| op.clone()),
             PatchOp::PageDelete { id }
             | PatchOp::PageRename { id, .. }
-            | PatchOp::PageBackground { id, .. } => seen(shared, id).then(|| op.clone()),
+            | PatchOp::PageBackground { id, .. }
+            | PatchOp::PageTools { id, .. } => seen(shared, id).then(|| op.clone()),
             PatchOp::PageCreate { page, .. } => {
                 seen(shared, &page.id).then(|| PatchOp::PageCreate {
                     page: page.clone(),
@@ -139,7 +140,9 @@ pub(crate) fn view_lent_patch(
                 | PatchOp::Order { page, .. }
                 | PatchOp::Group { page, .. }
                 | PatchOp::Ungroup { page, .. } => on(page),
-                PatchOp::PageRename { id, .. } | PatchOp::PageBackground { id, .. } => on(id),
+                PatchOp::PageRename { id, .. }
+                | PatchOp::PageBackground { id, .. }
+                | PatchOp::PageTools { id, .. } => on(id),
                 _ => false,
             };
             touched |= lent_op;
@@ -284,6 +287,12 @@ pub(crate) fn diff(old: &Page, new: &Page) -> Vec<PatchOp> {
             slot: new.background_ref,
         });
     }
+    if old.hidden_tools != new.hidden_tools {
+        ops.push(PatchOp::PageTools {
+            id: page.clone(),
+            hidden: new.hidden_tools.clone(),
+        });
+    }
     ops
 }
 
@@ -402,6 +411,7 @@ mod tests {
             groups: Vec::new(),
             background: None,
             background_ref: None,
+            hidden_tools: Default::default(),
         }
     }
 

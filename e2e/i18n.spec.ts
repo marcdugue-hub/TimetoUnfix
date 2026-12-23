@@ -19,6 +19,7 @@ import {
 	chooseLanguage,
 	click,
 	closeCards,
+	closeToolsAndList,
 	connector,
 	createShape,
 	deckButton,
@@ -54,6 +55,7 @@ import {
 	openPageList,
 	openPanel,
 	openProperties,
+	openToolsDialog,
 	outlineOf,
 	pageAction,
 	pageActions,
@@ -90,6 +92,7 @@ import {
 	setProperties,
 	slideButton,
 	thumb,
+	toolSwitch,
 	toScreen,
 	valignButton,
 	valignGroup,
@@ -2441,6 +2444,7 @@ test.describe('The page control and its menus are named in both languages', () =
 			'Renommer',
 			'Dupliquer',
 			'Couleur de fond…',
+			'Outils…',
 			'Supprimer',
 			'Monter',
 			'Descendre',
@@ -2455,6 +2459,7 @@ test.describe('The page control and its menus are named in both languages', () =
 			'Rename',
 			'Duplicate',
 			'Background color…',
+			'Tools…',
 			'Delete',
 			'Move up',
 			'Move down',
@@ -3348,5 +3353,54 @@ test.describe('A reminder of the path shortcuts is shown while a path is edited'
 		await expect(page.getByTestId('path-hint')).toHaveText(
 			'Option-clic sur la ligne : ajouter un point · Option-Maj-clic sur un point : le retirer',
 		)
+	})
+})
+
+test.describe('The Tools dialog of a page is named in both languages', () => {
+	test('The Tools dialog follows the language', async ({ page }) => {
+		await openEditorInFrench(page)
+		await seed(page, pagesNamed(['Cible']))
+		let dialog = await openToolsDialog(page, 'Cible')
+		await expect(page.getByRole('dialog', { name: 'Outils de la page « Cible »' })).toBeVisible()
+		expect(await dialog.getByRole('rowheader').allTextContents()).toEqual([
+			'unFIX',
+			'Commun',
+			'Diagramme',
+			'Présentation',
+		])
+		expect(await dialog.getByRole('columnheader').allTextContents()).toEqual([
+			'Propriétaire',
+			'Participants',
+		])
+		await expect(toolSwitch(page, 'diagram', 'participants')).toHaveAccessibleName(
+			'Diagramme pour Participants',
+		)
+		await expect(dialog.getByRole('button', { name: 'Fermer' })).toBeVisible()
+		await closeToolsAndList(page)
+		await chooseLanguage(page, 'en')
+		dialog = await openToolsDialog(page, 'Cible')
+		await expect(page.getByRole('dialog', { name: 'Tools of the page “Cible”' })).toBeVisible()
+		expect(await dialog.getByRole('rowheader').allTextContents()).toEqual([
+			'unFIX',
+			'Common',
+			'Diagram',
+			'Presentation',
+		])
+		expect(await dialog.getByRole('columnheader').allTextContents()).toEqual([
+			'Owner',
+			'Participants',
+		])
+		await expect(toolSwitch(page, 'diagram', 'participants')).toHaveAccessibleName(
+			'Diagram for Participants',
+		)
+		await expect(dialog.getByRole('button', { name: 'Close' })).toBeVisible()
+	})
+
+	test('The Tools action is named in French', async ({ page }) => {
+		await openEditorInFrench(page)
+		await openPageList(page)
+		await pageActions(page, 'Page 1').click()
+		const actions = pageActionsMenu(page).getByRole('menuitem')
+		await expect(actions.nth(3)).toHaveText('Outils…')
 	})
 })

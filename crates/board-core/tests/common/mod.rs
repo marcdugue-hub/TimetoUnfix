@@ -235,6 +235,7 @@ pub fn page(id: &str, name: &str, shapes: Vec<Shape>) -> board_model::Page {
         groups: Vec::new(),
         background: None,
         background_ref: None,
+        hidden_tools: Default::default(),
     }
 }
 

@@ -149,6 +149,57 @@ pub enum Family {
     Frame,
 }
 
+/// A tool family of the tool set of a page (change `page-tool-sets`, design D1): the families a
+/// page may hide from the palette, in this order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub enum ToolFamily {
+    Unfix,
+    Common,
+    Diagram,
+    Presentation,
+}
+
+impl ToolFamily {
+    /// The four families, in their order.
+    pub const ALL: [ToolFamily; 4] = [
+        ToolFamily::Unfix,
+        ToolFamily::Common,
+        ToolFamily::Diagram,
+        ToolFamily::Presentation,
+    ];
+
+    /// The tool family of the definition family `family` (design D1): the unFIX symbols, avatars
+    /// and annotations in unFIX, the Post-it and the Text in Common, the free shapes and the
+    /// connector (drawn from the connection handles) in Diagram, the Frame in Presentation.
+    pub fn of(family: Family) -> ToolFamily {
+        match family {
+            Family::Base
+            | Family::Turf
+            | Family::Crew
+            | Family::Forum
+            | Family::Person
+            | Family::Annotation
+            | Family::Teaming => ToolFamily::Unfix,
+            Family::Note => ToolFamily::Common,
+            Family::Shape | Family::Connector => ToolFamily::Diagram,
+            Family::Frame => ToolFamily::Presentation,
+        }
+    }
+
+    /// The family of the written name `name`, or none for a name that is not one of the four.
+    pub fn from_name(name: &str) -> Option<ToolFamily> {
+        match name {
+            "unfix" => Some(ToolFamily::Unfix),
+            "common" => Some(ToolFamily::Common),
+            "diagram" => Some(ToolFamily::Diagram),
+            "presentation" => Some(ToolFamily::Presentation),
+            _ => None,
+        }
+    }
+}
+
 /// The text size family of a text (spec `text-style`, "The document gives a text size to each
 /// family of elements"; change `text-size-defaults`, design D1): the document may give each family
 /// one size. Data of the kind, read through the definition and the mode, never through the key.

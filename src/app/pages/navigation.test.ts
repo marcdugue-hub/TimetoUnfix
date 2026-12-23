@@ -71,15 +71,26 @@ describe('The keyboard of the page list', () => {
 		// A current page the list does not hold (nothing published yet) opens on the first row.
 		expect(openFocus('Enter', pages, 'zz')).toEqual(row(0))
 	})
+})
 
-	it('moves among the six actions, wrapping', () => {
-		expect(ACTIONS).toEqual(['rename', 'duplicate', 'background', 'delete', 'moveUp', 'moveDown'])
+describe('Each page row has a menu of seven actions', () => {
+	it('The menu of actions lists seven actions', () => {
+		expect(ACTIONS).toEqual([
+			'rename',
+			'duplicate',
+			'background',
+			'tools',
+			'delete',
+			'moveUp',
+			'moveDown',
+		])
+		// The arrows, Home and End move among the seven actions, wrapping.
 		expect(actionKey(0, 'ArrowDown')).toBe(1)
-		expect(actionKey(5, 'ArrowDown')).toBe(0)
-		expect(actionKey(0, 'ArrowUp')).toBe(5)
+		expect(actionKey(6, 'ArrowDown')).toBe(0)
+		expect(actionKey(0, 'ArrowUp')).toBe(6)
 		expect(actionKey(3, 'ArrowUp')).toBe(2)
 		expect(actionKey(3, 'Home')).toBe(0)
-		expect(actionKey(1, 'End')).toBe(5)
+		expect(actionKey(1, 'End')).toBe(6)
 		expect(actionKey(2, 'x')).toBeNull()
 	})
 })

@@ -488,6 +488,17 @@ export const en = {
 	'pages.backgroundCustom': 'Custom color',
 	'pages.backgroundHex': 'Hex code',
 	'pages.backgroundClose': 'Close',
+	// The Tools dialog of a page (change `page-tool-sets`).
+	'pages.tools': 'Tools…',
+	'pages.toolsDialog': 'Tools of the page “{name}”',
+	'pages.toolsFamily.unfix': 'unFIX',
+	'pages.toolsFamily.common': 'Common',
+	'pages.toolsFamily.diagram': 'Diagram',
+	'pages.toolsFamily.presentation': 'Presentation',
+	'pages.toolsColumn.owner': 'Owner',
+	'pages.toolsColumn.participants': 'Participants',
+	'pages.toolsSwitch': '{family} for {column}',
+	'pages.toolsClose': 'Close',
 	'online.reconnecting': 'Reconnecting…',
 	// The sign-in of the owners (change owner-auth).
 	'auth.signInTitle': 'Sign in to open this board',

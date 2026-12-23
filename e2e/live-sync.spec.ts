@@ -251,7 +251,11 @@ test("A refused patch gives its sender the board back › A reader's post-it dis
 				}),
 			),
 	})
-	await createShape(reader, 'postIt', { x: 400, y: 300 })
+	// A reader is offered no creation tool (change `page-tool-sets`): no Post-it tile, so the reader
+	// tries a click and a paste of a text on the board instead.
+	await expect(reader.getByTestId('palette-postIt')).toHaveCount(0)
+	await click(reader, { x: 400, y: 300 })
+	await pasteText(reader, 'Idea')
 	await pressEscape(reader)
 	await reader.waitForTimeout(500)
 	expect(await placesOf(reader)).toEqual([])

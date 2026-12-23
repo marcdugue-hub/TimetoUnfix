@@ -266,6 +266,11 @@ pub struct PageInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub background_slot: Option<u8>,
+    /// The tool set of the page: the families it hides, per column (change `page-tool-sets`,
+    /// design D5). Written only when it hides something.
+    #[serde(default, skip_serializing_if = "board_model::HiddenTools::is_empty")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub hidden_tools: board_model::HiddenTools,
 }
 
 /// A slide of the presentation as the panel lists it (spec `presentation`, design D6): the id and
@@ -317,6 +322,9 @@ pub struct Delta {
     pub snap: bool,
     /// The kind of the armed creation tool, if any, so that the page marks the pressed button.
     pub tool: Option<String>,
+    /// The tool families the current page offers to the session, in order (change
+    /// `page-tool-sets`, design D3): on every delta, an empty list offering none.
+    pub tools: Vec<board_model::ToolFamily>,
     /// The page draws the eight resize handles around the selected shape: it is the only selected
     /// shape, its kind can be resized, and nothing is being dragged.
     pub handles: bool,

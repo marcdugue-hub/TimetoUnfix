@@ -8,7 +8,8 @@ use crate::history::{Entry, Op, PageBackground};
 use crate::ids::{issue_group_id_in, issue_id_in, issue_page_id_in};
 use crate::pages::clean_page_name;
 use board_model::{
-    DEFAULT_PAGE_BACKGROUND, Group, GroupId, Page, PageId, Shape, ShapeId, normalized_hex,
+    DEFAULT_PAGE_BACKGROUND, Group, GroupId, HiddenTools, Page, PageId, Shape, ShapeId, ToolColumn,
+    ToolFamily, normalized_hex,
 };
 use std::collections::BTreeMap;
 
@@ -36,6 +37,7 @@ impl Editor {
                 name: p.name.clone(),
                 background: p.background.clone(),
                 background_slot: p.background_ref,
+                hidden_tools: p.hidden_tools.clone(),
             })
             .collect()
     }
@@ -93,6 +95,8 @@ impl Editor {
             // The new page takes the background of the page it is created from (design D4).
             background: self.doc.pages[self.doc.current_page].background.clone(),
             background_ref: self.doc.pages[self.doc.current_page].background_ref,
+            // And its tool set (change `page-tool-sets`, design D2).
+            hidden_tools: self.doc.pages[self.doc.current_page].hidden_tools.clone(),
         };
         let op = Op::PageCreate {
             page: page.clone(),
@@ -164,6 +168,53 @@ impl Editor {
             before,
             after,
         })
+    }
+
+    /// `setPageTools` (spec `pages`, "Setting the tool set of a page from its menu", change
+    /// `page-tool-sets`, design D2): shows or hides `family` in `column` of the tool set of the
+    /// page `page`. One step that belongs to the page it changes; nothing for an unknown page or a
+    /// press that changes nothing. Ignored during a gesture.
+    pub(super) fn set_page_tools(
+        &mut self,
+        page: &str,
+        column: ToolColumn,
+        family: ToolFamily,
+        shown: bool,
+    ) {
+        if !matches!(self.gesture, Gesture::Idle) {
+            return;
+        }
+        let Some(index) = self.page_index(page) else {
+            return;
+        };
+        let target = &mut self.doc.pages[index];
+        let before = target.hidden_tools.clone();
+        let mut owner = before.owner.clone();
+        let mut participants = before.participants.clone();
+        let list = match column {
+            ToolColumn::Owner => &mut owner,
+            ToolColumn::Participants => &mut participants,
+        };
+        list.retain(|f| *f != family);
+        if !shown {
+            list.push(family);
+        }
+        let after = HiddenTools::new(owner, participants);
+        if after == before {
+            return;
+        }
+        target.hidden_tools.clone_from(&after);
+        let id = target.id.clone();
+        self.history.record_on(
+            Entry {
+                ops: vec![Op::PageTools {
+                    id: id.clone(),
+                    before,
+                    after,
+                }],
+            },
+            id,
+        );
     }
 
     /// Records one operation on the pages as one undo step (spec `undo-redo`, design D5).
@@ -397,6 +448,7 @@ impl Editor {
                 .collect(),
             background: original.background.clone(),
             background_ref: original.background_ref,
+            hidden_tools: original.hidden_tools.clone(),
         }
     }
 
