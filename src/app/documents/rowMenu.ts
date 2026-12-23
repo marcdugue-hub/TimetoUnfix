@@ -28,3 +28,16 @@ export function rowMenuGroups(): RowMenuGroup[] {
 		{ items: [{ id: 'delete', label: 'documents.delete', danger: true }] },
 	]
 }
+
+/** The items of the More menu of a template row (change `personal-page-templates`, design D12). */
+export function templateMenuGroups(): RowMenuGroup[] {
+	return [
+		{
+			items: [
+				{ id: 'rename', label: 'documents.rename' },
+				{ id: 'duplicate', label: 'documents.duplicate' },
+			],
+		},
+		{ items: [{ id: 'delete', label: 'documents.delete', danger: true }] },
+	]
+}

@@ -31,6 +31,7 @@ pub mod resize;
 pub mod richtext;
 pub mod rotation;
 pub mod stacking;
+pub mod template;
 pub mod text_family;
 pub mod textbox;
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { type Key, translate } from '../../i18n'
 import { DeleteAccountDialog } from '../account/DeleteAccountDialog'
 import { screenLanguage } from '../account/language'
@@ -12,6 +12,7 @@ import { ServerLogo } from '../theme/ServerLogo'
 import { DocumentsAbout } from './DocumentsAbout'
 import { MoreMenu } from './MoreMenu'
 import { matches } from './search'
+import { type TemplatesCalls, TemplatesCard } from './TemplatesCard'
 import { type VersionsCalls, VersionsDialog } from './VersionsDialog'
 
 /** The calls of the documents page, bound to the session's CSRF token by the wiring. */
@@ -50,6 +51,11 @@ interface Props {
 	share: (csrf: string, board: string) => BoardShare
 	/** The calls of the Versions dialog of `board` with the CSRF token `csrf`. */
 	versions: (csrf: string, board: string) => VersionsCalls
+	/** The calls of the card Templates with the CSRF token `csrf` (change
+	 * `personal-page-templates`). */
+	templates: (csrf: string) => TemplatesCalls
+	/** The address of the template editor of the template `id`. */
+	templateAddress: (id: string) => string
 	/** Opens the address `address` in place of the page. */
 	open: (address: string) => void
 	/** The verdict of the codec on a `.ttufx` file: `null` when it opens, else its code. */
@@ -103,6 +109,8 @@ export function DocumentsPage({
 	boardAddress,
 	share,
 	versions,
+	templates,
+	templateAddress,
 	open,
 	checkFile,
 	deleteAccount,
@@ -157,6 +165,8 @@ export function DocumentsPage({
 	}, [readSession])
 
 	const csrf = session?.signedIn ? (session.csrf ?? '') : null
+	/** The calls of the card Templates, made once per session so that the card reads its list once. */
+	const templateCalls = useMemo(() => (csrf === null ? null : templates(csrf)), [csrf, templates])
 	const reload = useCallback(async () => {
 		if (csrf === null) return
 		const answer = await calls(csrf).read()
@@ -303,9 +313,10 @@ export function DocumentsPage({
 		)
 	}
 	const date = new Intl.DateTimeFormat(navigator.language, { dateStyle: 'medium' })
-	const boards = (name: Key, entries: BoardEntry[]) => (
+	const boards = (name: Key, entries: BoardEntry[], actions?: ReactNode) => (
 		<section className="documents-section" aria-label={t(name)}>
 			<h2>{t(name)}</h2>
+			{actions}
 			<ul>
 				{entries
 					.filter((entry) => matches(shown(entry), query))
@@ -413,16 +424,6 @@ export function DocumentsPage({
 			</div>
 			<main>
 				<div className="documents-toolbar">
-					<button type="button" className="documents-button-primary" onClick={() => void create()}>
-						{t('documents.new')}
-					</button>
-					<button
-						type="button"
-						className="documents-button"
-						onClick={() => chooser.current?.click()}
-					>
-						{t('documents.import')}
-					</button>
 					<input
 						ref={chooser}
 						type="file"
@@ -451,8 +452,38 @@ export function DocumentsPage({
 				)}
 				{list && (
 					<div className="documents-list" data-testid="documents-list">
-						{boards('documents.mine', list.mine)}
+						{boards(
+							'documents.mine',
+							list.mine,
+							// New board and Import a board lead the card My boards (change
+							// `personal-page-templates`, design D12).
+							<div className="documents-card-actions">
+								<button
+									type="button"
+									className="documents-button-primary"
+									onClick={() => void create()}
+								>
+									{t('documents.new')}
+								</button>
+								<button
+									type="button"
+									className="documents-button"
+									onClick={() => chooser.current?.click()}
+								>
+									{t('documents.import')}
+								</button>
+							</div>,
+						)}
 						{boards('documents.shared', list.shared)}
+						{templateCalls !== null && (
+							<TemplatesCard
+								t={t}
+								calls={templateCalls}
+								templateAddress={templateAddress}
+								date={date}
+								open={open}
+							/>
+						)}
 						{trash(list.trash)}
 					</div>
 				)}

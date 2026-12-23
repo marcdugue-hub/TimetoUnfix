@@ -201,6 +201,8 @@ The server reads `templates_dir` once at start (`templates_dir = "/srv/templates
 
 A catalogue change ships with a new image version: merge the change to `templates/`, publish the image and upgrade (below); it rolls back with the previous image version, with no database migration and no change to the volume. A volume made before the catalogue keeps its old `/data/board-server.toml` without `templates_dir`, and its catalogue stays empty: add `templates_dir = "/srv/templates"` to that file once, then restart the container.
 
+Each signed-in owner also keeps personal templates (decision 0147): the card Templates of the documents page, Export as template in the menu of a page, and the template editor at `/?template=<id>`. They are stored in the database, one checked one-page `.ttufx` file each with its images, outside the image quota of the boards. Two limits of `/data/board-server.toml` bound them: `max_personal_templates` (100 per owner) and `max_personal_template_bytes` (5 MiB per template), so an owner holds at most 500 MiB of templates with the defaults; every write of a file also takes the owner's import slot and respects `min_free_disk_gb`. Templates are deleted with their owner's account.
+
 ### Publishing the image
 
 The workflow `Server image` (`.github/workflows/server-image.yml`) builds `crates/board-server/Dockerfile` for `linux/amd64` and pushes `ghcr.io/<account>/ttufx-board-server:<version>`, one exact version tag, never `latest`, and refuses a version that already exists. Start it by pushing a tag `server-v1.2.3` or by hand with the version `1.2.3`. Without GitHub, when the owner asks for it, the same image is built on the Mac and loaded on the server over SSH:

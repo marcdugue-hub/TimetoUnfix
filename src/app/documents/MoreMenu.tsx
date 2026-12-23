@@ -1,6 +1,6 @@
 import { Fragment, type KeyboardEvent, useEffect, useRef } from 'react'
 import type { Key } from '../../i18n'
-import { rowMenuGroups } from './rowMenu'
+import { type RowMenuGroup, rowMenuGroups } from './rowMenu'
 
 interface Props {
 	t: (key: Key) => string
@@ -13,6 +13,9 @@ interface Props {
 	onChoose: (id: string) => void
 	/** Gives the More button to the page, which focuses it (design D5). */
 	buttonRef: (element: HTMLButtonElement | null) => void
+	/** The items of the menu: those of a board row unless given (a template row's, change
+	 * `personal-page-templates`). */
+	groups?: RowMenuGroup[]
 }
 
 /**
@@ -20,7 +23,15 @@ interface Props {
  * `documents-row-more-menu`, design D1): a disclosure button and a `role="menu"` popup of
  * `menuitem` buttons, a separator between two groups of `rowMenuGroups()`.
  */
-export function MoreMenu({ t, title, open, onOpenChange, onChoose, buttonRef }: Props) {
+export function MoreMenu({
+	t,
+	title,
+	open,
+	onOpenChange,
+	onChoose,
+	buttonRef,
+	groups = rowMenuGroups(),
+}: Props) {
 	const name = t('documents.moreFor').replace('{title}', title)
 	const root = useRef<HTMLDivElement>(null)
 	const button = useRef<HTMLButtonElement | null>(null)
@@ -101,7 +112,7 @@ export function MoreMenu({ t, title, open, onOpenChange, onChoose, buttonRef }: 
 			</button>
 			{open && (
 				<div role="menu" aria-label={name} className="documents-menu-list">
-					{rowMenuGroups().map((group, at) => (
+					{groups.map((group, at) => (
 						<Fragment key={group.items[0]?.id}>
 							{at > 0 && (
 								// biome-ignore lint/a11y/useSemanticElements: an explicit role, as the items carry theirs, read alike by tests and assistive tools.

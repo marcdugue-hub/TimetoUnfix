@@ -269,7 +269,7 @@ pub(crate) async fn import(
 
 /// A running import of an owner (change `import-one-at-a-time`, design D3): taken before the
 /// body is read, freed when the last holder drops it, whatever the outcome.
-struct ImportSlot {
+pub(crate) struct ImportSlot {
     hub: Arc<Hub>,
     owner: i64,
 }
@@ -277,7 +277,7 @@ struct ImportSlot {
 impl ImportSlot {
     /// The slot of a new import of `owner`, unless it already runs as many as the configuration
     /// allows.
-    fn take(hub: &Arc<Hub>, owner: i64) -> Option<ImportSlot> {
+    pub(crate) fn take(hub: &Arc<Hub>, owner: i64) -> Option<ImportSlot> {
         let mut running = hub
             .running_imports
             .lock()

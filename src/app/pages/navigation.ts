@@ -20,6 +20,7 @@ export type PageAction =
 	| 'duplicate'
 	| 'background'
 	| 'tools'
+	| 'exportTemplate'
 	| 'delete'
 	| 'moveUp'
 	| 'moveDown'
@@ -32,6 +33,16 @@ export const ACTIONS: readonly PageAction[] = [
 	'moveUp',
 	'moveDown',
 ]
+
+/**
+ * The actions of a menu: the seven, and Export as template after Tools… when the page offers it
+ * (change `personal-page-templates`, design D13).
+ */
+export function actionsOf(exportTemplate: boolean): readonly PageAction[] {
+	if (!exportTemplate) return ACTIONS
+	const at = ACTIONS.indexOf('tools') + 1
+	return [...ACTIONS.slice(0, at), 'exportTemplate', ...ACTIONS.slice(at)]
+}
 
 /**
  * The focus after a key in the list, or `null` when the key moves nothing. The up and down arrows
@@ -80,8 +91,7 @@ export function openFocus(
 }
 
 /** The focused action after a key in the menu of actions, wrapping; `null` for another key. */
-export function actionKey(index: number, key: string): number | null {
-	const count = ACTIONS.length
+export function actionKey(index: number, key: string, count = ACTIONS.length): number | null {
 	switch (key) {
 		case 'ArrowDown':
 			return (index + 1) % count

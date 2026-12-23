@@ -1,3 +1,6 @@
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { make, redo, undo } from './helpers'
 import {
@@ -29,10 +32,17 @@ import {
 	propertiesCancel,
 	propertiesTitle,
 } from './helpers/properties'
+import {
+	templateFile,
+	templateName,
+	templateRow,
+	templateTitled,
+	templateTitles,
+} from './helpers/templates'
 
 /** Whitelisted owners, one or two per test, so that each test sees only its own boards. */
 const OWNERS: readonly string[] = Array.from(
-	{ length: 40 },
+	{ length: 50 },
 	(_, i) => `doc-owner-${i + 1}@example.test`,
 )
 
@@ -55,7 +65,15 @@ let server: SignedInServer
 
 test.beforeAll(async () => {
 	fake = await startFake()
-	server = await startSignedIn(fake, [ADA.email, ...OWNERS])
+	// The catalogue holds `team-start` (change `personal-page-templates`): the Templates card never
+	// lists it.
+	const catalogue = mkdtempSync(join(tmpdir(), 'ttufx-e2e-documents-catalogue-'))
+	writeFileSync(join(catalogue, 'team-start.ttufx'), templateFile('', [], 'Teams'))
+	server = await startSignedIn(
+		fake,
+		[ADA.email, ...OWNERS],
+		[`templates_dir = ${JSON.stringify(catalogue)}`],
+	)
 })
 
 test.afterAll(async () => {
@@ -463,6 +481,218 @@ test.describe('The documents page is named in both languages', () => {
 		await chooseLanguage(page, 'fr')
 		await page.getByRole('button', { name: `Compte : ${a.name}` }).click()
 		await expect(page.getByRole('link', { name: 'Mes tableaux' })).toBeVisible()
+		await page.context().close()
+	})
+})
+
+test.describe("The documents page lists the owner's personal templates", () => {
+	test('The Templates card lists the personal templates', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(30))
+		await templateTitled(page, 'Crews')
+		await page.waitForTimeout(20)
+		await templateTitled(page, 'Flow')
+		await page.waitForTimeout(20)
+		expect((await callServer(page, 'POST', '/templates')).status).toBe(200)
+		await page.reload()
+		const regions = page.getByTestId('documents-list').getByRole('region')
+		await expect(regions).toHaveCount(4)
+		expect(
+			await regions.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label'))),
+		).toEqual(['My boards', 'Shared with me', 'Templates', 'Trash'])
+		await expect(templateTitles(page)).toHaveText(['Untitled template', 'Flow', 'Crews'])
+		const rows = section(page, 'Templates').getByRole('listitem')
+		await expect(rows).toHaveCount(3)
+		for (const title of ['Untitled template', 'Flow', 'Crews']) {
+			const line = rows.filter({ has: page.getByText(title, { exact: true }) })
+			await expect(line).toContainText(today())
+			await expect(line.getByRole('button', { name: `More actions for ${title}` })).toBeVisible()
+		}
+		await page.context().close()
+	})
+
+	test('Pressing a template opens it in the template editor', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(33))
+		const id = await templateTitled(page, 'Crews', [
+			{ id: 'n', kind: 'postIt', x: 300, y: 200, w: 200, h: 200 },
+		])
+		await page.reload()
+		await section(page, 'Templates').getByRole('link', { name: 'Crews' }).click()
+		await expect(page).toHaveURL(new RegExp(`\\?template=${id}$`))
+		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(1)
+		await expect(templateName(page)).toHaveText('Crews')
+		await page.context().close()
+	})
+
+	test('The Templates card holds no catalogue template', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(31))
+		expect((await callServer(page, 'GET', '/catalogue')).status).toBe(200)
+		const card = section(page, 'Templates')
+		await expect(card).toContainText('No templates yet.')
+		await expect(templateTitles(page)).toHaveCount(0)
+		await expect(card).not.toContainText('Teams')
+		await expect(card).not.toContainText('team-start')
+		await page.context().close()
+	})
+})
+
+test.describe('New template creates and opens a personal template', () => {
+	test('New template opens an empty template and lists it', async ({ browser }) => {
+		const who = owner(34)
+		const page = await onDocuments(browser, server, who)
+		await section(page, 'Templates').getByRole('button', { name: 'New template' }).click()
+		await expect(page).toHaveURL(/\?template=[A-Za-z0-9_-]{22}$/)
+		await expect(templateName(page)).toHaveText('Untitled template')
+		await expect(page.getByTestId('board')).toBeVisible()
+		await expect(page.locator('[data-shape-id]')).toHaveCount(0)
+		await page.getByRole('button', { name: `Account: ${who.name}` }).click()
+		await page.getByRole('link', { name: 'My boards' }).click()
+		await expect(page).toHaveURL(/\/documents$/)
+		await expect(templateTitles(page)).toHaveText(['Untitled template'])
+		await page.context().close()
+	})
+
+	test('A template beyond the cap is explained', async ({ browser }) => {
+		const capped = await startSignedIn(fake, [owner(32).email], ['max_personal_templates = 1'])
+		try {
+			const page = await onDocuments(browser, capped, owner(32))
+			await templateTitled(page, 'Crews')
+			await page.reload()
+			await expect(templateTitles(page)).toHaveText(['Crews'])
+			await section(page, 'Templates').getByRole('button', { name: 'New template' }).click()
+			await expect(
+				section(page, 'Templates').getByText(
+					'The template could not be created: you have reached the number of templates this server allows.',
+				),
+			).toBeVisible()
+			await expect(page).toHaveURL(/\/documents$/)
+			await expect(templateTitles(page)).toHaveText(['Crews'])
+			await page.context().close()
+		} finally {
+			await capped.stop()
+		}
+	})
+})
+
+/** The More button of the template row titled `title`. */
+function templateMore(page: import('@playwright/test').Page, title: string) {
+	return templateRow(page, title).getByRole('button', { name: `More actions for ${title}` })
+}
+
+/** The dialog that confirms the deletion of a template. */
+function templateDeletion(page: import('@playwright/test').Page, name = 'Delete this template?') {
+	return page.getByRole('dialog', { name })
+}
+
+test.describe('Each template row groups its actions in a More menu', () => {
+	test('The More menu of a template lists its actions', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(40))
+		await templateTitled(page, 'Crews')
+		await page.reload()
+		await templateMore(page, 'Crews').click()
+		const menu = page.getByRole('menu', { name: 'More actions for Crews' })
+		await expect(menu).toBeVisible()
+		const items = await menu
+			.locator('[role="menuitem"], [role="separator"]')
+			.evaluateAll((nodes) =>
+				nodes.map((n) => (n.getAttribute('role') === 'separator' ? '—' : (n.textContent ?? ''))),
+			)
+		expect(items).toEqual(['Rename', 'Duplicate', '—', 'Delete'])
+		await page.context().close()
+	})
+
+	test('The template More menu works from the keyboard', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(41))
+		await templateTitled(page, 'Crews')
+		await page.reload()
+		const more = templateMore(page, 'Crews')
+		await more.focus()
+		await page.keyboard.press('Enter')
+		await expect(page.getByRole('menuitem', { name: 'Rename' })).toBeFocused()
+		await page.keyboard.press('End')
+		await expect(page.getByRole('menuitem', { name: 'Delete' })).toBeFocused()
+		await page.keyboard.press('Escape')
+		await expect(page.getByRole('menu')).toHaveCount(0)
+		await expect(more).toBeFocused()
+		await page.context().close()
+	})
+
+	test('The owner renames a template', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(35))
+		await templateTitled(page, 'Crews')
+		await page.reload()
+		await (await rowAction(page, templateRow(page, 'Crews'), 'Rename')).click()
+		const field = section(page, 'Templates').getByRole('textbox')
+		await field.fill('Teams')
+		await field.press('Enter')
+		await expect(templateTitles(page)).toHaveText(['Teams'])
+		await section(page, 'Templates').getByRole('link', { name: 'Teams' }).click()
+		await expect(templateName(page)).toHaveText('Teams')
+		await page.context().close()
+	})
+
+	test('The owner duplicates a template', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(36))
+		await templateTitled(page, 'Crews', [
+			{ id: 'n', kind: 'postIt', x: 300, y: 200, w: 200, h: 200 },
+		])
+		await page.reload()
+		await (await rowAction(page, templateRow(page, 'Crews'), 'Duplicate')).click()
+		await expect(templateTitles(page)).toHaveText(['Copy of Crews', 'Crews'])
+		await section(page, 'Templates').getByRole('link', { name: 'Copy of Crews' }).click()
+		await expect(templateName(page)).toHaveText('Copy of Crews')
+		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(1)
+		await page.context().close()
+	})
+})
+
+test.describe('Deleting a template asks for confirmation and is final', () => {
+	test('Cancel keeps the template', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(37))
+		await templateTitled(page, 'Crews')
+		await page.reload()
+		await (await rowAction(page, templateRow(page, 'Crews'), 'Delete')).click()
+		const dialog = templateDeletion(page)
+		await expect(dialog).toBeVisible()
+		await expect(dialog).toContainText('“Crews” will be deleted for good. This cannot be undone.')
+		await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
+		await dialog.getByRole('button', { name: 'Cancel' }).click()
+		await expect(dialog).toHaveCount(0)
+		await expect(templateTitles(page)).toHaveText(['Crews'])
+		await expect(templateMore(page, 'Crews')).toBeFocused()
+		await page.context().close()
+	})
+
+	test('Confirming deletes the template for good', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(38))
+		await templateTitled(page, 'Crews')
+		await page.reload()
+		await (await rowAction(page, templateRow(page, 'Crews'), 'Delete')).click()
+		await templateDeletion(page).getByRole('button', { name: 'Delete', exact: true }).click()
+		await expect(templateTitles(page)).toHaveCount(0)
+		await page.reload()
+		await expect(templateTitles(page)).toHaveCount(0)
+		await expect(section(page, 'Templates')).toContainText('No templates yet.')
+		await expect(titles(page, 'Trash')).toHaveCount(0)
+		await page.context().close()
+	})
+})
+
+test.describe('The Templates card speaks the language of the browser', () => {
+	test('The Templates card speaks French', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(39), 'fr-FR')
+		await templateTitled(page, 'Crews')
+		await page.reload()
+		const card = section(page, 'Modèles')
+		await expect(card.getByRole('heading', { name: 'Modèles' })).toBeVisible()
+		await expect(card.getByRole('button', { name: 'Nouveau modèle' })).toBeVisible()
+		await card.getByRole('button', { name: "Plus d'actions pour Crews" }).click()
+		await expect(page.getByRole('menuitem')).toHaveText(['Renommer', 'Dupliquer', 'Supprimer'])
+		await page.getByRole('menuitem', { name: 'Supprimer' }).click()
+		const dialog = templateDeletion(page, 'Supprimer ce modèle ?')
+		await expect(dialog.getByRole('heading')).toHaveText('Supprimer ce modèle ?')
+		await expect(dialog).toContainText(
+			'« Crews » sera supprimé définitivement. Cette action est irréversible.',
+		)
 		await page.context().close()
 	})
 })

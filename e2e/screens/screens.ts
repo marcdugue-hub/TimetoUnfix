@@ -130,4 +130,33 @@ export const SCREENS: readonly Screen[] = [
 		online: true,
 		title: 'The screen of documents-more-menu-shared in French',
 	},
+	{
+		name: 'documents-templates',
+		online: true,
+		title:
+			'The documents page of an owner with two boards and three personal templates: New board and Import a board in My boards, the card Templates with New template',
+	},
+	{
+		name: 'documents-templates-fr',
+		online: true,
+		title: 'The screen of documents-templates in French',
+	},
+	{
+		name: 'template-editor',
+		online: true,
+		title:
+			'The template editor of a template "Crews" holding a Base and two Post-its: its title, "Template" and "Saved" in the top bar, no page control, Share or Presentation',
+	},
+	{ name: 'template-editor-fr', online: true, title: 'The screen of template-editor in French' },
+	{
+		name: 'template-export-menu',
+		online: true,
+		title:
+			'A signed-in owner on its board, the page list open and the menu of the page "Crews" holding Export as template after Tools…',
+	},
+	{
+		name: 'template-export-menu-fr',
+		online: true,
+		title: 'The screen of template-export-menu in French',
+	},
 ]

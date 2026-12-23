@@ -100,7 +100,22 @@ test.describe('The privacy page tells what the server keeps', () => {
 			'until it is revoked or its board is removed',
 		)
 		await expect(item('log lines')).toContainText('14 days')
-		await expect(items).toHaveCount(7)
+		// The MODIFIED requirement adds the item of a personal template (`personal-page-templates`).
+		await expect(items).toHaveCount(8)
+		await page.context().close()
+	})
+
+	test('The privacy page names the personal templates', async ({ browser }) => {
+		const { page } = await openLink(browser, privacyPage(server), 'en-US')
+		await expect(privacySection(page, 'What is stored')).toContainText('personal templates')
+		await expect(
+			privacySection(page, 'How long')
+				.getByRole('listitem')
+				.filter({ hasText: 'personal template' }),
+		).toContainText('until its owner deletes it or its account')
+		await expect(privacySection(page, 'Deleting your data')).toContainText(
+			'deletes a personal template with Delete in its More menu',
+		)
 		await page.context().close()
 	})
 

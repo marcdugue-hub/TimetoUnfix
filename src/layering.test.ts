@@ -261,11 +261,14 @@ describe('The documents routes of the page', () => {
 		const offenders = files
 			// `app/collab/versions.ts` names `/board/<name>/versions/<id>/restore`, the restore of a
 			// version (change `document-versions`), not the restore of a board from the trash; the
-			// version routes have their own rule below.
+			// version routes have their own rule below. `app/collab/templates.ts` names
+			// `/templates/<id>/title` and `/duplicate` (change `personal-page-templates`), which have
+			// their own rule too.
 			.filter(
 				(f) =>
 					rel(f) !== 'app/collab/documents.ts' &&
 					rel(f) !== 'app/collab/versions.ts' &&
+					rel(f) !== 'app/collab/templates.ts' &&
 					!rel(f).endsWith('.test.ts'),
 			)
 			.filter((f) =>
@@ -330,6 +333,22 @@ describe('The version routes of the page', () => {
 			)
 			.map(rel)
 		expect(offenders).toEqual([])
+	})
+})
+
+/**
+ * The personal templates (change `personal-page-templates`, design D11): only
+ * `src/app/collab/templates.ts` names the `/templates` routes of the server.
+ */
+describe('The template routes of the page', () => {
+	const files = sourceFiles(SRC)
+	const rel = (f: string) => relative(SRC, f).split('\\').join('/')
+	// A route is `/templates` or `/templates/<id>`, never an import path such as './templates'.
+	const route = /['"`]\/templates\b/
+
+	it('names /templates in src/app/collab/templates.ts only', () => {
+		const named = files.filter((f) => route.test(readFileSync(f, 'utf8'))).map(rel)
+		expect(named).toEqual(['app/collab/templates.ts'])
 	})
 })
 

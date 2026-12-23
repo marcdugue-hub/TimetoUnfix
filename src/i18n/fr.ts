@@ -648,7 +648,7 @@ export const fr: Record<Key, string> = {
 		'Aucun cookie de suivi ni de publicité. Un propriétaire connecté reçoit un cookie de session, et une connexion en cours un cookie de courte durée, tous deux nécessaires pour se connecter.',
 	'privacy.deleting': 'Supprimer vos données',
 	'privacy.deletingOwner':
-		'Un propriétaire supprime son compte et les tableaux dont il est le seul propriétaire avec Supprimer mon compte, sur la page des documents.',
+		'Un propriétaire supprime son compte, ses modèles et les tableaux dont il est le seul propriétaire avec Supprimer mon compte, sur la page des documents.',
 	'privacy.deletingGuest':
 		'Un invité efface son nom en effaçant les données du site dans son navigateur.',
 	'privacy.contact': 'Contact',
@@ -657,7 +657,7 @@ export const fr: Record<Key, string> = {
 	'account.delete': 'Supprimer mon compte',
 	'account.deleteTitle': 'Supprimer votre compte ?',
 	'account.deleteText':
-		"Votre compte et chaque tableau dont vous êtes le seul propriétaire, avec ses versions et ses images, seront supprimés définitivement. Les tableaux que vous partagez avec d'autres propriétaires leur restent. Cette action est irréversible.",
+		"Votre compte, vos modèles et chaque tableau dont vous êtes le seul propriétaire, avec ses versions et ses images, seront supprimés définitivement. Les tableaux que vous partagez avec d'autres propriétaires leur restent. Cette action est irréversible.",
 	'account.deleteCancel': 'Annuler',
 	'account.deleteConfirm': 'Supprimer mon compte',
 	'account.deleteFailed': "Votre compte n'a pas pu être supprimé. Réessayez.",
@@ -671,4 +671,34 @@ export const fr: Record<Key, string> = {
 	'touch.undo': 'Annuler',
 	'touch.redo': 'Rétablir',
 	'touch.viewOnly': 'Lecture seule sur un téléphone',
+	'pages.exportTemplate': 'Exporter comme modèle',
+	'templates.card': 'Modèles',
+	'templates.untitled': 'Modèle sans titre',
+	'templates.empty': "Aucun modèle pour l'instant.",
+	'templates.new': 'Nouveau modèle',
+	'templates.createRefused': "Le modèle n'a pas pu être créé : {reason}.",
+	'templates.label': 'Modèle',
+	'templates.cannotOpen': 'Ce modèle ne peut pas être ouvert.',
+	'templates.deleteTitle': 'Supprimer ce modèle ?',
+	'templates.deleteText':
+		'« {title} » sera supprimé définitivement. Cette action est irréversible.',
+	'templates.deleteCancel': 'Annuler',
+	'templates.deleteConfirm': 'Supprimer',
+	'templates.saving': 'Enregistrement…',
+	'templates.saved': 'Enregistré',
+	'templates.notSaved': 'Non enregistré',
+	'templates.saveRefused': "Le modèle n'a pas pu être enregistré : {reason}.",
+	'privacy.storedTemplates': 'Les modèles personnels des propriétaires, avec leurs images.',
+	'privacy.keepTemplate':
+		"Un modèle personnel : jusqu'à ce que son propriétaire le supprime ou supprime son compte.",
+	'privacy.deletingTemplate':
+		'Un propriétaire supprime un modèle personnel avec Supprimer, dans son menu Plus.',
+	'templates.exported': '« {page} » a été exporté dans vos modèles.',
+	'templates.exportRefused': "La page n'a pas pu être exportée comme modèle : {reason}.",
+	'templates.reasonTooMany': 'vous avez atteint le nombre de modèles que ce serveur permet',
+	'templates.reasonTooLarge': 'le modèle dépasse la taille que ce serveur permet',
+	'templates.reasonBusy': 'un import est en cours, réessayez dans un instant',
+	'templates.reasonDisk': "le serveur n'a plus d'espace disque",
+	'templates.reasonImages': 'des images sont encore en cours de chargement',
+	'templates.reasonFailed': "le serveur ne l'a pas accepté",
 }

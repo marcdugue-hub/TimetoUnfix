@@ -211,6 +211,29 @@ impl Store {
             )
             .map_err(failed)?;
         }
+        // Schema version 9 (change `personal-page-templates`, design D1): the personal templates
+        // of the owners, each the checked `.ttufx` file as received with the fields of its listing.
+        if version < 9 {
+            conn.execute_batch(
+                "BEGIN;
+                 CREATE TABLE IF NOT EXISTS personal_templates (
+                   id TEXT PRIMARY KEY,
+                   owner_id INTEGER NOT NULL,
+                   title TEXT NOT NULL,
+                   page TEXT NOT NULL,
+                   elements INTEGER NOT NULL,
+                   images INTEGER NOT NULL,
+                   sha256 TEXT NOT NULL,
+                   bytes BLOB NOT NULL,
+                   updated INTEGER NOT NULL
+                 );
+                 CREATE INDEX IF NOT EXISTS personal_templates_owner
+                   ON personal_templates (owner_id);
+                 PRAGMA user_version=9;
+                 COMMIT;",
+            )
+            .map_err(failed)?;
+        }
         let salt: Vec<u8> = conn
             .query_row(
                 "SELECT value FROM meta WHERE key = 'email_salt'",
@@ -1926,7 +1949,7 @@ impl Store {
     }
 
     /// Forgets the account `owner` in one transaction (design D3, step 3): its rows of the owner
-    /// lists, its identities, its sessions left and its owner row.
+    /// lists, its personal templates, its identities, its sessions left and its owner row.
     pub(crate) fn forget_owner(&self, owner: i64) -> std::io::Result<()> {
         let mut conn = self.conn.lock().map_err(failed)?;
         let tx = conn.transaction().map_err(failed)?;
@@ -1976,6 +1999,8 @@ impl Store {
             .map_err(failed)?;
         }
         for statement in [
+            // Its personal templates (change `personal-page-templates`, design D7).
+            "DELETE FROM personal_templates WHERE owner_id = ?1",
             "DELETE FROM identities WHERE owner_id = ?1",
             "DELETE FROM sessions WHERE owner_id = ?1",
             "DELETE FROM owners WHERE id = ?1",
@@ -1983,5 +2008,245 @@ impl Store {
             tx.execute(statement, params![owner]).map_err(failed)?;
         }
         tx.commit().map_err(failed)
+    }
+}
+
+/// A personal template as its listing gives it (change `personal-page-templates`, design D3).
+pub(crate) struct PersonalTemplate {
+    pub(crate) id: String,
+    pub(crate) title: String,
+    pub(crate) page: String,
+    pub(crate) elements: i64,
+    pub(crate) images: i64,
+    pub(crate) sha256: String,
+    pub(crate) updated: i64,
+}
+
+/// A checked template file and the fields of its listing (design D1, D4).
+#[derive(Clone)]
+pub(crate) struct TemplateFile {
+    pub(crate) page: String,
+    pub(crate) elements: usize,
+    pub(crate) images: usize,
+    pub(crate) sha256: String,
+    pub(crate) bytes: Vec<u8>,
+}
+
+impl Store {
+    /// The personal templates of `owner`, the most recently changed first (design D3).
+    pub(crate) fn personal_templates(&self, owner: i64) -> std::io::Result<Vec<PersonalTemplate>> {
+        let conn = self.conn.lock().map_err(failed)?;
+        let mut statement = conn
+            .prepare(
+                "SELECT id, title, page, elements, images, sha256, updated FROM personal_templates
+                 WHERE owner_id = ?1 ORDER BY updated DESC, rowid DESC",
+            )
+            .map_err(failed)?;
+        statement
+            .query_map(params![owner], |row| {
+                Ok(PersonalTemplate {
+                    id: row.get(0)?,
+                    title: row.get(1)?,
+                    page: row.get(2)?,
+                    elements: row.get(3)?,
+                    images: row.get(4)?,
+                    sha256: row.get(5)?,
+                    updated: row.get(6)?,
+                })
+            })
+            .map_err(failed)?
+            .collect::<Result<_, _>>()
+            .map_err(failed)
+    }
+
+    /// Stores the new personal template `id` of `owner` titled `title` holding `file` (design
+    /// D1), within `max` templates of `owner` (`too-many-templates`) and when `room_for` the size
+    /// of the file (`disk-full`), checked in the write transaction (design D4); false, storing
+    /// nothing, when a template of that id exists.
+    pub(crate) fn add_personal_template(
+        &self,
+        id: &str,
+        owner: i64,
+        title: &str,
+        file: &TemplateFile,
+        max: usize,
+        room_for: impl Fn(u64) -> bool,
+    ) -> std::io::Result<Result<bool, &'static str>> {
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        if let Err(code) = personal_room(&tx, owner, max)? {
+            return Ok(Err(code));
+        }
+        if !room_for(file.bytes.len() as u64) {
+            return Ok(Err("disk-full"));
+        }
+        let added = tx
+            .execute(
+                "INSERT OR IGNORE INTO personal_templates
+                   (id, owner_id, title, page, elements, images, sha256, bytes, updated)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                params![
+                    id,
+                    owner,
+                    title,
+                    file.page,
+                    file.elements as i64,
+                    file.images as i64,
+                    file.sha256,
+                    file.bytes,
+                    now_millis()
+                ],
+            )
+            .map_err(failed)?;
+        tx.commit().map_err(failed)?;
+        Ok(Ok(added == 1))
+    }
+}
+
+/// `Err("too-many-templates")` when `owner` already holds `max` personal templates (design D4).
+fn personal_room(
+    conn: &rusqlite::Connection,
+    owner: i64,
+    max: usize,
+) -> std::io::Result<Result<(), &'static str>> {
+    let held: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM personal_templates WHERE owner_id = ?1",
+            params![owner],
+            |row| row.get(0),
+        )
+        .map_err(failed)?;
+    Ok(if held as u64 >= max as u64 {
+        Err("too-many-templates")
+    } else {
+        Ok(())
+    })
+}
+
+impl Store {
+    /// The bytes of the personal template `id` of `owner`, if any (design D3, D5).
+    pub(crate) fn personal_template_bytes(
+        &self,
+        owner: i64,
+        id: &str,
+    ) -> std::io::Result<Option<Vec<u8>>> {
+        let conn = self.conn.lock().map_err(failed)?;
+        conn.query_row(
+            "SELECT bytes FROM personal_templates WHERE id = ?1 AND owner_id = ?2",
+            params![id, owner],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(failed)
+    }
+
+    /// Replaces the file of the personal template `id` of `owner` by `file`, its title kept and
+    /// its time set (design D3), when `room_for` the size of the file (`disk-full`, design D4);
+    /// false when `owner` has no such template (design D5).
+    pub(crate) fn replace_personal_template(
+        &self,
+        owner: i64,
+        id: &str,
+        file: &TemplateFile,
+        room_for: impl Fn(u64) -> bool,
+    ) -> std::io::Result<Result<bool, &'static str>> {
+        let conn = self.conn.lock().map_err(failed)?;
+        if !room_for(file.bytes.len() as u64) {
+            return Ok(Err("disk-full"));
+        }
+        let changed = conn
+            .execute(
+                "UPDATE personal_templates SET page = ?2, elements = ?3, images = ?4,
+                   sha256 = ?5, bytes = ?6, updated = ?7
+                 WHERE id = ?1 AND owner_id = ?8",
+                params![
+                    id,
+                    file.page,
+                    file.elements as i64,
+                    file.images as i64,
+                    file.sha256,
+                    file.bytes,
+                    now_millis(),
+                    owner
+                ],
+            )
+            .map_err(failed)?;
+        Ok(Ok(changed == 1))
+    }
+
+    /// Sets the title of the personal template `id` of `owner` (design D3); false when `owner`
+    /// has none (design D5).
+    pub(crate) fn rename_personal_template(
+        &self,
+        owner: i64,
+        id: &str,
+        title: &str,
+    ) -> std::io::Result<bool> {
+        let conn = self.conn.lock().map_err(failed)?;
+        let changed = conn
+            .execute(
+                "UPDATE personal_templates SET title = ?2 WHERE id = ?1 AND owner_id = ?3",
+                params![id, title, owner],
+            )
+            .map_err(failed)?;
+        Ok(changed == 1)
+    }
+
+    /// Stores a copy of the personal template `id` of `owner` as its new template `copy` titled
+    /// `title` (design D3), within `max` templates of `owner` (`too-many-templates`, design D4)
+    /// and when `room_for` the size of the file (`disk-full`): `None` when `owner` has no
+    /// template `id` (design D5), false when `copy` exists.
+    pub(crate) fn duplicate_personal_template(
+        &self,
+        id: &str,
+        copy: &str,
+        owner: i64,
+        title: &str,
+        max: usize,
+        room_for: impl Fn(u64) -> bool,
+    ) -> std::io::Result<Result<Option<bool>, &'static str>> {
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        let size: Option<i64> = tx
+            .query_row(
+                "SELECT length(bytes) FROM personal_templates WHERE id = ?1 AND owner_id = ?2",
+                params![id, owner],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(failed)?;
+        let Some(size) = size else {
+            return Ok(Ok(None));
+        };
+        if let Err(code) = personal_room(&tx, owner, max)? {
+            return Ok(Err(code));
+        }
+        if !room_for(size.max(0) as u64) {
+            return Ok(Err("disk-full"));
+        }
+        let added = tx
+            .execute(
+                "INSERT OR IGNORE INTO personal_templates
+                   (id, owner_id, title, page, elements, images, sha256, bytes, updated)
+                 SELECT ?2, ?3, ?4, page, elements, images, sha256, bytes, ?5
+                 FROM personal_templates WHERE id = ?1 AND owner_id = ?3",
+                params![id, copy, owner, title, now_millis()],
+            )
+            .map_err(failed)?;
+        tx.commit().map_err(failed)?;
+        Ok(Ok(Some(added == 1)))
+    }
+
+    /// Removes the personal template `id` of `owner` for good (design D3); false when `owner`
+    /// has none (design D5).
+    pub(crate) fn delete_personal_template(&self, owner: i64, id: &str) -> std::io::Result<bool> {
+        let conn = self.conn.lock().map_err(failed)?;
+        let removed = conn
+            .execute(
+                "DELETE FROM personal_templates WHERE id = ?1 AND owner_id = ?2",
+                params![id, owner],
+            )
+            .map_err(failed)?;
+        Ok(removed == 1)
     }
 }

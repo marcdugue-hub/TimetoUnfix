@@ -112,6 +112,14 @@ max_templates = 100
 # The largest catalogue, the sum of its template files, in bytes (50 MiB); beyond, it is empty.
 max_catalogue_bytes = 52428800
 
+# The personal templates of the owners (change `personal-page-templates`), kept under their
+# account at /templates, images inside each file. An owner holds at most
+# max_personal_templates x max_personal_template_bytes of them on disk (500 MiB by default).
+# The most personal templates one owner keeps; one more is refused (`too-many-templates`).
+max_personal_templates = 100
+# The largest personal template file, in bytes (5 MiB); a larger one is refused (`too-large`).
+max_personal_template_bytes = 5242880
+
 # The sign-in of the owners (change owner-auth). The address of the server as the browsers reach
 # it: the redirect addresses given to the providers are <public_url>/auth/<provider>/callback, and
 # the sign out, the display name and the owner joins must come from its origin. Required with a

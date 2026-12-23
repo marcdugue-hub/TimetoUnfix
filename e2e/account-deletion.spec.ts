@@ -13,6 +13,7 @@ import {
 import { boardTitled, callServer, onDocuments, section, titles } from './helpers/documents'
 import type { TestOwner } from './helpers/owners'
 import { placesOf } from './helpers/participants'
+import { templateTitled, templateTitles } from './helpers/templates'
 
 /** Whitelisted owners, a few per test, so that each test sees only its own boards. */
 const OWNERS: readonly string[] = Array.from(
@@ -86,7 +87,7 @@ test.describe('An owner deletes its account from the documents page', () => {
 		const dialog = deleteDialog(page)
 		await expect(dialog).toBeVisible()
 		await expect(dialog).toContainText(
-			'Your account and every board you own alone, with its versions and images, will be deleted for good. Boards you share with other owners stay with them. This cannot be undone.',
+			'Your account, your templates and every board you own alone, with its versions and images, will be deleted for good. Boards you share with other owners stay with them. This cannot be undone.',
 		)
 		await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
 		await dialog.getByRole('button', { name: 'Cancel' }).click()
@@ -97,12 +98,24 @@ test.describe('An owner deletes its account from the documents page', () => {
 		await page.context().close()
 	})
 
+	test('The dialog names the templates', async ({ browser }) => {
+		const a = await onDocuments(browser, server, owner(20))
+		await section(a, 'Account').getByRole('button', { name: 'Delete my account' }).click()
+		const dialog = a.getByRole('dialog', { name: 'Delete your account?' })
+		await expect(dialog).toContainText(
+			'Your account, your templates and every board you own alone, with its versions and images, will be deleted for good.',
+		)
+		await a.context().close()
+	})
+
 	test('Confirming deletes the account', async ({ browser }) => {
 		const b = await onDocuments(browser, server, owner(2))
 		const a = await onDocuments(browser, server, owner(1))
 		await planAndShared(a, owner(2))
+		await templateTitled(a, 'Crews')
 		await a.reload()
 		await expect(titles(a, 'My boards')).toHaveText(['Shared', 'Plan'])
+		await expect(templateTitles(a)).toHaveText(['Crews'])
 		await deleteMyAccount(a)
 		await expect(a.getByTestId('sign-in-screen')).toBeVisible()
 		await expect(a.getByRole('alert')).toHaveText('Your account has been deleted.')
@@ -113,6 +126,8 @@ test.describe('An owner deletes its account from the documents page', () => {
 		await expect(a.getByTestId('documents-list')).toBeVisible()
 		await expect(titles(a, 'My boards')).toHaveCount(0)
 		await expect(titles(a, 'Shared with me')).toHaveCount(0)
+		await expect(section(a, 'Templates')).toContainText('No templates yet.')
+		await expect(templateTitles(a)).toHaveCount(0)
 		await a.context().close()
 		await b.context().close()
 	})
