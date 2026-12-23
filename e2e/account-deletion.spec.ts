@@ -13,6 +13,7 @@ import {
 import { boardTitled, callServer, onDocuments, section, titles } from './helpers/documents'
 import type { TestOwner } from './helpers/owners'
 import { placesOf } from './helpers/participants'
+import { templateTitled, templateTitles } from './helpers/templates'
 
 /** Whitelisted owners, a few per test, so that each test sees only its own boards. */
 const OWNERS: readonly string[] = Array.from(
@@ -111,8 +112,10 @@ test.describe('An owner deletes its account from the documents page', () => {
 		const b = await onDocuments(browser, server, owner(2))
 		const a = await onDocuments(browser, server, owner(1))
 		await planAndShared(a, owner(2))
+		await templateTitled(a, 'Crews')
 		await a.reload()
 		await expect(titles(a, 'My boards')).toHaveText(['Shared', 'Plan'])
+		await expect(templateTitles(a)).toHaveText(['Crews'])
 		await deleteMyAccount(a)
 		await expect(a.getByTestId('sign-in-screen')).toBeVisible()
 		await expect(a.getByRole('alert')).toHaveText('Your account has been deleted.')
@@ -123,6 +126,8 @@ test.describe('An owner deletes its account from the documents page', () => {
 		await expect(a.getByTestId('documents-list')).toBeVisible()
 		await expect(titles(a, 'My boards')).toHaveCount(0)
 		await expect(titles(a, 'Shared with me')).toHaveCount(0)
+		await expect(section(a, 'Templates')).toContainText('No templates yet.')
+		await expect(templateTitles(a)).toHaveCount(0)
 		await a.context().close()
 		await b.context().close()
 	})
