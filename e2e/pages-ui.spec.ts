@@ -443,7 +443,7 @@ test.describe('Each page row has a menu of seven actions', () => {
 	test("The menu of a signed-in owner's online page holds Export as template", async ({
 		browser,
 	}) => {
-		const page = await onlineBoard(browser, 0, ['Today', 'Target'])
+		const page = await onlineBoard(browser, 0, ['Today', 'Target', 'Detail'])
 		const before = await currentPage(page)
 		await openPageList(page)
 		await pageActions(page, 'Target').click()
