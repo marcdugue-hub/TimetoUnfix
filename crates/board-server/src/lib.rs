@@ -18,6 +18,7 @@ mod room;
 mod session;
 mod signin;
 mod store;
+mod templates;
 mod theme;
 mod validate;
 mod versions;
@@ -91,6 +92,12 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
     let listener = tokio::net::TcpListener::bind(&config.listen).await?;
     let address = listener.local_addr()?;
     let whitelist = whitelist::Whitelist::new(&config, store.salt());
+    // The catalogue of page templates, read and checked once (change `server-template-catalogue`,
+    // design D4).
+    let read = config.clone();
+    let catalogue = tokio::task::spawn_blocking(move || templates::load(&read))
+        .await
+        .unwrap_or_default();
     let hub = Arc::new(Hub {
         whitelist,
         config,
@@ -99,6 +106,7 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
         sign_ins: signin::SignIns::new(),
         version_requests: std::sync::Mutex::new(HashMap::new()),
         running_imports: std::sync::Mutex::new(HashMap::new()),
+        catalogue,
     });
     log::info(
         "start",
@@ -172,6 +180,7 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
             axum::routing::post(versions::restore),
         )
         .route("/privacy/facts", get(privacy::facts))
+        .route("/catalogue", get(templates::list))
         .route("/theme", get(theme::describe))
         .route("/theme/", get(theme::listing))
         .route("/theme/{*name}", get(theme::serve))
@@ -319,6 +328,8 @@ pub(crate) struct Hub {
     /// The imports running for each owner account (change `import-one-at-a-time`, design D3); an
     /// owner is listed only while one runs.
     pub(crate) running_imports: std::sync::Mutex<HashMap<i64, usize>>,
+    /// The catalogue of page templates, read once at start (change `server-template-catalogue`).
+    pub(crate) catalogue: templates::Catalogue,
 }
 
 async fn upgrade(
