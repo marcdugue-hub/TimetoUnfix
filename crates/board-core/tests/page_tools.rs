@@ -584,3 +584,38 @@ mod hiding_the_diagram_family_hides_the_connection_handles {
         assert_eq!(tools(&d), json!(["unfix", "common", "presentation"]));
     }
 }
+
+mod existing_elements_stay_editable_whatever_the_tool_set {
+    use super::*;
+
+    /// Existing elements stay editable whatever the tool set › A Crew bar stays editable with unFIX
+    /// hidden
+    #[test]
+    fn a_crew_bar_stays_editable_with_unfix_hidden() {
+        let mut e = hiding(
+            vec![shape("C", "crewBar", None, (100.0, 100.0, 300.0, 44.0))],
+            &[Unfix],
+        );
+        click(&mut e, 250.0, 122.0);
+        assert_eq!(sel(&e), ["C"]);
+        key(&mut e, "Enter", mods());
+        assert_eq!(now(&mut e).editing.map(|id| id.0), Some("C".to_owned()));
+        e.handle(Input::CommitText {
+            text: "Payments".to_owned(),
+            min_height: 0.0,
+            t: 0.0,
+        });
+        assert_eq!(get(&e, "C").text.as_deref(), Some("Payments"));
+    }
+
+    /// Existing elements stay editable whatever the tool set › A rectangle of a hidden family is
+    /// duplicated
+    #[test]
+    fn a_rectangle_of_a_hidden_family_is_duplicated() {
+        let mut e = hiding(vec![rect("A", 100.0, 100.0)], &[Diagram]);
+        click(&mut e, 180.0, 150.0);
+        assert_eq!(sel(&e), ["A"]);
+        key(&mut e, "d", accel());
+        assert_eq!(kinds(&e), ["shapeRect", "shapeRect"]);
+    }
+}
