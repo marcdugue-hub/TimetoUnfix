@@ -1,3 +1,6 @@
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { make, redo, undo } from './helpers'
 import {
@@ -29,6 +32,7 @@ import {
 	propertiesCancel,
 	propertiesTitle,
 } from './helpers/properties'
+import { templateFile, templateTitled, templateTitles } from './helpers/templates'
 
 /** Whitelisted owners, one or two per test, so that each test sees only its own boards. */
 const OWNERS: readonly string[] = Array.from(
@@ -55,7 +59,15 @@ let server: SignedInServer
 
 test.beforeAll(async () => {
 	fake = await startFake()
-	server = await startSignedIn(fake, [ADA.email, ...OWNERS])
+	// The catalogue holds `team-start` (change `personal-page-templates`): the Templates card never
+	// lists it.
+	const catalogue = mkdtempSync(join(tmpdir(), 'ttufx-e2e-documents-catalogue-'))
+	writeFileSync(join(catalogue, 'team-start.ttufx'), templateFile('', [], 'Teams'))
+	server = await startSignedIn(
+		fake,
+		[ADA.email, ...OWNERS],
+		[`templates_dir = ${JSON.stringify(catalogue)}`],
+	)
 })
 
 test.afterAll(async () => {
@@ -463,6 +475,43 @@ test.describe('The documents page is named in both languages', () => {
 		await chooseLanguage(page, 'fr')
 		await page.getByRole('button', { name: `Compte : ${a.name}` }).click()
 		await expect(page.getByRole('link', { name: 'Mes tableaux' })).toBeVisible()
+		await page.context().close()
+	})
+})
+
+test.describe("The documents page lists the owner's personal templates", () => {
+	test('The Templates card lists the personal templates', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(30))
+		await templateTitled(page, 'Crews')
+		await page.waitForTimeout(20)
+		await templateTitled(page, 'Flow')
+		await page.waitForTimeout(20)
+		expect((await callServer(page, 'POST', '/templates')).status).toBe(200)
+		await page.reload()
+		const regions = page.getByTestId('documents-list').getByRole('region')
+		await expect(regions).toHaveCount(4)
+		expect(
+			await regions.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label'))),
+		).toEqual(['My boards', 'Shared with me', 'Templates', 'Trash'])
+		await expect(templateTitles(page)).toHaveText(['Untitled template', 'Flow', 'Crews'])
+		const rows = section(page, 'Templates').getByRole('listitem')
+		await expect(rows).toHaveCount(3)
+		for (const title of ['Untitled template', 'Flow', 'Crews']) {
+			const line = rows.filter({ has: page.getByText(title, { exact: true }) })
+			await expect(line).toContainText(today())
+			await expect(line.getByRole('button', { name: `More actions for ${title}` })).toBeVisible()
+		}
+		await page.context().close()
+	})
+
+	test('The Templates card holds no catalogue template', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(31))
+		expect((await callServer(page, 'GET', '/catalogue')).status).toBe(200)
+		const card = section(page, 'Templates')
+		await expect(card).toContainText('No templates yet.')
+		await expect(templateTitles(page)).toHaveCount(0)
+		await expect(card).not.toContainText('Teams')
+		await expect(card).not.toContainText('team-start')
 		await page.context().close()
 	})
 })

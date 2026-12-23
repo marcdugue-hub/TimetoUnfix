@@ -1,6 +1,8 @@
 import { expect, type Page } from '@playwright/test'
+import type { Shape } from '../../src/core-pkg/board'
 import { boardPage, type SignedInServer, welcomeRoles } from './auth'
 import { callServer } from './documents'
+import { buildTtufxV2, manifestOf } from './files'
 
 /**
  * The personal templates of an owner (change `personal-page-templates`): its boards made from a
@@ -93,4 +95,37 @@ export async function templateFromFile(page: Page, bytes: Uint8Array): Promise<s
 /** The address of the template editor of the template `id` on `server`, with the test hook. */
 export function templatePage(server: SignedInServer, id: string): string {
 	return `${server.origin}/?e2e=1&template=${encodeURIComponent(id)}`
+}
+
+/** A one-page file titled `title` whose page `page` holds `shapes`. */
+export function templateFile(title: string, shapes: Shape[] = [], page = 'Page 1'): Uint8Array {
+	return buildTtufxV2(
+		[{ id: 'page-1', name: page, shapes }],
+		{ nextId: 100 },
+		{
+			manifest: manifestOf({ formatVersion: 2, title }),
+		},
+	)
+}
+
+/** Makes a template of the owner of `page` titled `title` holding `shapes`: its id. */
+export async function templateTitled(
+	page: Page,
+	title: string,
+	shapes: Shape[] = [],
+): Promise<string> {
+	return templateFromFile(page, templateFile(title, shapes))
+}
+
+/** The titles of the rows of the card Templates of the documents page, in order. */
+export function templateTitles(page: Page) {
+	return page.getByRole('region', { name: 'Templates' }).getByTestId('template-title')
+}
+
+/** The row of the template titled `title` in the card Templates. */
+export function templateRow(page: Page, title: string) {
+	return page
+		.getByRole('region', { name: 'Templates' })
+		.getByRole('listitem')
+		.filter({ has: page.getByTestId('template-title').getByText(title, { exact: true }) })
 }
