@@ -193,4 +193,80 @@ test.describe('The More menu is operated from the keyboard', () => {
 		await expect(page.getByRole('menu')).toHaveCount(1)
 		await page.context().close()
 	})
+
+	test('The menu opens from the keyboard and the arrows move in it', async ({ browser }) => {
+		const page = await openPage(browser, owner(8), async (p) => {
+			await boardTitled(p, 'Plan')
+		})
+		const menu = menuOf(page, 'Plan')
+		const item = (name: string) => menu.getByRole('menuitem', { name, exact: true })
+		await more(page, 'My boards', 'Plan').focus()
+		await page.keyboard.press('Enter')
+		await expect(item('Rename')).toBeFocused()
+		await page.keyboard.press('ArrowDown')
+		await page.keyboard.press('ArrowDown')
+		await expect(item('Share')).toBeFocused()
+		await page.keyboard.press('End')
+		await expect(item('Delete')).toBeFocused()
+		await page.keyboard.press('ArrowDown')
+		await expect(item('Rename')).toBeFocused()
+		await page.keyboard.press('ArrowUp')
+		await expect(item('Delete')).toBeFocused()
+		await page.keyboard.press('Home')
+		await expect(item('Rename')).toBeFocused()
+		await page.context().close()
+	})
+
+	test('Down Arrow on More opens the menu', async ({ browser }) => {
+		const page = await openPage(browser, owner(9), async (p) => {
+			await boardTitled(p, 'Plan')
+		})
+		await more(page, 'My boards', 'Plan').focus()
+		await page.keyboard.press('ArrowDown')
+		await expect(menuOf(page, 'Plan').getByRole('menuitem', { name: 'Rename' })).toBeFocused()
+		await page.context().close()
+	})
+
+	test('Escape closes the menu and gives the focus back', async ({ browser }) => {
+		const page = await openPage(browser, owner(10), async (p) => {
+			await boardTitled(p, 'Plan')
+		})
+		await more(page, 'My boards', 'Plan').click()
+		await expect(menuOf(page, 'Plan')).toBeVisible()
+		await page.keyboard.press('Escape')
+		await expect(page.getByRole('menu')).toHaveCount(0)
+		await expect(more(page, 'My boards', 'Plan')).toBeFocused()
+		await expect(page.getByRole('dialog')).toHaveCount(0)
+		await expect(titles(page, 'My boards')).toHaveText(['Plan'])
+		await page.context().close()
+	})
+
+	test('A press outside closes the menu', async ({ browser }) => {
+		const page = await openPage(browser, owner(11), async (p) => {
+			await boardTitled(p, 'Plan')
+			await boardTitled(p, 'Target')
+		})
+		await more(page, 'My boards', 'Plan').click()
+		await expect(menuOf(page, 'Plan')).toBeVisible()
+		await page.getByRole('searchbox').click()
+		await expect(page.getByRole('menu')).toHaveCount(0)
+		await expect(page.getByRole('dialog')).toHaveCount(0)
+		await expect(titles(page, 'My boards')).toHaveCount(2)
+		await page.context().close()
+	})
+
+	test('Enter chooses the focused item', async ({ browser }) => {
+		const page = await openPage(browser, owner(12), async (p) => {
+			await boardTitled(p, 'Plan')
+		})
+		await more(page, 'My boards', 'Plan').focus()
+		await page.keyboard.press('Enter')
+		for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown')
+		await expect(menuOf(page, 'Plan').getByRole('menuitem', { name: 'Download' })).toBeFocused()
+		const downloaded = page.waitForEvent('download')
+		await page.keyboard.press('Enter')
+		expect((await downloaded).suggestedFilename()).toBe('Plan.ttufx')
+		await expect(page.getByRole('menu')).toHaveCount(0)
+		await page.context().close()
+	})
 })

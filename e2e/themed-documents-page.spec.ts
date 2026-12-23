@@ -310,4 +310,23 @@ test.describe('The documents page and its dialogs wear the tokens', () => {
 		)
 		await page.context().close()
 	})
+
+	test('An item of the More menu focused from the keyboard shows the focus ring', async ({
+		browser,
+	}) => {
+		const page = await openPage(browser, owner(8), async (p) => {
+			await boardTitled(p, 'Plan')
+		})
+		await button(row(page, 'My boards', 'Plan'), 'More actions for Plan').focus()
+		await page.keyboard.press('Enter')
+		await page.keyboard.press('ArrowDown')
+		const item = page
+			.getByRole('menu', { name: 'More actions for Plan' })
+			.getByRole('menuitem', { name: 'Duplicate' })
+		await expect(item).toBeFocused()
+		expect(await computed(item, 'outline-style')).toBe('solid')
+		expect(await computed(item, 'outline-width')).toBe('2px')
+		expect(await computed(item, 'outline-color')).toBe('rgb(11, 87, 208)')
+		await page.context().close()
+	})
 })
