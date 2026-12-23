@@ -675,6 +675,8 @@ export const fr: Record<Key, string> = {
 	'templates.card': 'Modèles',
 	'templates.untitled': 'Modèle sans titre',
 	'templates.empty': "Aucun modèle pour l'instant.",
+	'templates.new': 'Nouveau modèle',
+	'templates.createRefused': "Le modèle n'a pas pu être créé : {reason}.",
 	'templates.exported': '« {page} » a été exporté dans vos modèles.',
 	'templates.exportRefused': "La page n'a pas pu être exportée comme modèle : {reason}.",
 	'templates.reasonTooMany': 'vous avez atteint le nombre de modèles que ce serveur permet',

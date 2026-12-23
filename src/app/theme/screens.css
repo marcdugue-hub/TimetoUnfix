@@ -586,6 +586,14 @@ button.account-screen-provider:disabled {
 	color: var(--ttufx-color-text-muted);
 }
 
+/* The buttons that lead a card, under its heading (change `personal-page-templates`). */
+.documents-card-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--ttufx-space-3);
+	margin-bottom: var(--ttufx-space-3);
+}
+
 /* The text of a card without a row (change `personal-page-templates`). */
 .documents-empty {
 	margin: 0;

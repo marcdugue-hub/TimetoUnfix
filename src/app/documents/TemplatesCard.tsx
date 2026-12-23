@@ -2,12 +2,14 @@ import { useCallback, useEffect, useState } from 'react'
 import type { Key } from '../../i18n'
 import type { Refused } from '../collab/documents'
 import type { PersonalTemplate } from '../collab/templates'
+import { templateReason } from '../templates/reasons'
 import { MoreMenu } from './MoreMenu'
 import { templateMenuGroups } from './rowMenu'
 
 /** The calls of the card Templates, bound to the session's CSRF token by the wiring. */
 export interface TemplatesCalls {
 	read: () => Promise<{ templates: PersonalTemplate[] } | Refused>
+	create: () => Promise<{ id: string } | Refused>
 }
 
 interface Props {
@@ -17,6 +19,8 @@ interface Props {
 	templateAddress: (id: string) => string
 	/** The dates of the rows, in the browser's language. */
 	date: Intl.DateTimeFormat
+	/** Opens the address `address` in place of the page. */
+	open: (address: string) => void
 }
 
 /**
@@ -24,10 +28,12 @@ interface Props {
  * personal templates of the owner, the most recently changed first, each a link to the template
  * editor with its date and its More menu. Its calls are props: it makes no network call.
  */
-export function TemplatesCard({ t, calls, templateAddress, date }: Props) {
+export function TemplatesCard({ t, calls, templateAddress, date, open }: Props) {
 	const [templates, setTemplates] = useState<PersonalTemplate[] | null>(null)
 	/** The template whose More menu is open: at most one. */
 	const [openMenu, setOpenMenu] = useState<string | null>(null)
+	/** The message of the last refused action of the card, if any. */
+	const [refusal, setRefusal] = useState<string | null>(null)
 
 	const reload = useCallback(async () => {
 		const answer = await calls.read()
@@ -38,12 +44,33 @@ export function TemplatesCard({ t, calls, templateAddress, date }: Props) {
 		void reload()
 	}, [reload])
 
+	/** New template: an empty template of the owner, opened in the template editor. */
+	const create = async () => {
+		setRefusal(null)
+		const answer = await calls.create()
+		if ('refused' in answer)
+			return setRefusal(
+				t('templates.createRefused').replace('{reason}', t(templateReason(answer.refused))),
+			)
+		open(templateAddress(answer.id))
+	}
+
 	/** The title shown for `entry`: its own, or "Untitled template". */
 	const shown = (entry: PersonalTemplate) => entry.title || t('templates.untitled')
 
 	return (
 		<section className="documents-section" aria-label={t('templates.card')}>
 			<h2>{t('templates.card')}</h2>
+			<div className="documents-card-actions">
+				<button type="button" className="documents-button-primary" onClick={() => void create()}>
+					{t('templates.new')}
+				</button>
+			</div>
+			{refusal && (
+				<p className="documents-refusal" role="alert">
+					{refusal}
+				</p>
+			)}
 			{templates !== null && templates.length === 0 && (
 				<p className="documents-empty">{t('templates.empty')}</p>
 			)}

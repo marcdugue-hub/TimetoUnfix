@@ -469,6 +469,7 @@ export function DocumentsPage({
 								calls={templateCalls}
 								templateAddress={templateAddress}
 								date={date}
+								open={open}
 							/>
 						)}
 						{trash(list.trash)}

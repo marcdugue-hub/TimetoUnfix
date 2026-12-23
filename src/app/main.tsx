@@ -24,7 +24,7 @@ import * as boards from './collab/documents'
 import { newLink, readLinks, setLink } from './collab/links'
 import { addOwner, readOwners, removeOwner } from './collab/owners'
 import { isPrivacyAddress, readPrivacyFacts } from './collab/privacy'
-import { readTemplates } from './collab/templates'
+import { createTemplate, readTemplates } from './collab/templates'
 import { readTheme } from './collab/theme'
 import { createVersion, readVersions, restoreVersion } from './collab/versions'
 import { DocumentsPage } from './documents/DocumentsPage'
@@ -64,6 +64,7 @@ const logo = theme?.then((read) => read.logo)
 // The calls of the card Templates of the documents page (change `personal-page-templates`).
 const templateCalls = (csrf: string) => ({
 	read: () => readTemplates(fetcher, csrf),
+	create: () => createTemplate(fetcher, csrf),
 })
 createRoot(root).render(
 	<StrictMode>
