@@ -1,4 +1,4 @@
-import type { ShapeDef } from '../core-pkg/board'
+import type { ShapeDef, ToolFamily } from '../core-pkg/board'
 
 /**
  * The groups of the palette, in their order: Bases and Turfs, Crews, Forums, Avatars, Annotations,
@@ -93,7 +93,10 @@ const GROUPS: readonly Omit<PaletteGroup, 'tiles'>[] = [
  * (`inPalette`) that is not a legacy kind (a kind kept only for the files written before it). A
  * pure function, so that a unit test checks the composition without a browser.
  */
-export function paletteGroups(definitions: readonly ShapeDef[]): PaletteGroup[] {
+export function paletteGroups(
+	definitions: readonly ShapeDef[],
+	_offered?: readonly ToolFamily[],
+): PaletteGroup[] {
 	const visible = definitions.filter((definition) => definition.inPalette && !definition.legacy)
 	return GROUPS.map((group) => ({
 		...group,
