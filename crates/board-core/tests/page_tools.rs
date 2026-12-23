@@ -1,0 +1,191 @@
+//! Change `page-tool-sets` (design D2 and D3), the core: the tool set of a page as one undo step
+//! that belongs to its page, inherited by a created page and copied by a duplicate, carried by
+//! patches; the column of the session, the offered families, the disarm of the armed tool and the
+//! connection handles. Inputs written after these tests are built from JSON and results are read
+//! through `serde_json::to_value`, so that the tests compile before their implementation.
+
+mod common;
+
+use board_core::{Delta, Editor, Input, PatchOp};
+use board_model::{HiddenTools, PageId, ToolFamily};
+use common::patches::*;
+use common::*;
+use serde_json::{Value, json};
+
+/// Presses the switch of `family` in `column` of the Tools dialog of `page`: `shown` on or off.
+fn set_tools(e: &mut Editor, page: &str, column: &str, family: &str, shown: bool) -> Delta {
+    let input: Input = serde_json::from_value(json!({
+        "type": "setPageTools", "page": page, "column": column, "family": family,
+        "shown": shown, "t": 0.0
+    }))
+    .expect("a setPageTools input");
+    e.handle(input)
+}
+
+/// The written tool set of the page `id` of the document, `Null` when it hides nothing.
+fn hidden(e: &Editor, id: &str) -> Value {
+    let page = e
+        .document()
+        .pages
+        .iter()
+        .find(|p| p.id.0 == id)
+        .unwrap_or_else(|| panic!("no page {id}"));
+    serde_json::to_value(page).expect("a page is written")["hiddenTools"].clone()
+}
+
+/// The tool set the delta lists for the page `id`, `Null` when it hides nothing.
+fn listed(d: &Delta, id: &str) -> Value {
+    let value = serde_json::to_value(d).expect("a delta is written");
+    value["pages"]
+        .as_array()
+        .and_then(|pages| pages.iter().find(|p| p["id"] == id))
+        .unwrap_or_else(|| panic!("no page {id} in the delta"))["hiddenTools"]
+        .clone()
+}
+
+/// The two pages of `two_pages`, `page-0` holding `first` and `page-5` holding `second`.
+fn two_pages_with(first: HiddenTools, second: HiddenTools) -> Editor {
+    let mut other = page(
+        "page-5",
+        "Page 2",
+        vec![shape("C", "crewBar", None, (600.0, 600.0, 300.0, 44.0))],
+    );
+    other.hidden_tools = second;
+    let mut e = paged_editor(
+        vec![shape("A", "base", None, (100.0, 100.0, 300.0, 300.0))],
+        vec![other],
+        6,
+    );
+    let mut doc = e.document().clone();
+    doc.pages[0].hidden_tools = first;
+    e.seed(doc);
+    e
+}
+
+fn hides(owner: &[ToolFamily], participants: &[ToolFamily]) -> HiddenTools {
+    HiddenTools::new(owner.iter().copied(), participants.iter().copied())
+}
+
+use ToolFamily::{Common, Diagram};
+
+mod changing_the_tool_set_of_a_page_is_one_undo_step {
+    use super::*;
+
+    /// Changing the tool set of a page is one undo step › Undo and redo of a switch of the Tools
+    /// dialog
+    #[test]
+    fn undo_and_redo_of_a_switch_of_the_tools_dialog() {
+        let mut e = two_pages();
+        let d = set_tools(&mut e, "page-0", "owner", "diagram", false);
+        assert_eq!(hidden(&e, "page-0"), json!({ "owner": ["diagram"] }));
+        assert_eq!(listed(&d, "page-0"), json!({ "owner": ["diagram"] }));
+        assert_eq!(e.undo_count(), 1);
+        let d = undo(&mut e);
+        assert_eq!(hidden(&e, "page-0"), Value::Null);
+        assert_eq!(listed(&d, "page-0"), Value::Null);
+        let d = redo(&mut e);
+        assert_eq!(hidden(&e, "page-0"), json!({ "owner": ["diagram"] }));
+        assert_eq!(listed(&d, "page-0"), json!({ "owner": ["diagram"] }));
+    }
+
+    /// Changing the tool set of a page is one undo step › Two presses are two steps
+    #[test]
+    fn two_presses_are_two_steps() {
+        let mut e = two_pages();
+        set_tools(&mut e, "page-0", "owner", "diagram", false);
+        set_tools(&mut e, "page-0", "owner", "unfix", false);
+        assert_eq!(
+            hidden(&e, "page-0"),
+            json!({ "owner": ["unfix", "diagram"] })
+        );
+        assert_eq!(e.undo_count(), 2);
+        undo(&mut e);
+        assert_eq!(hidden(&e, "page-0"), json!({ "owner": ["diagram"] }));
+    }
+
+    /// Changing the tool set of a page is one undo step › Undo of a tool set of another page makes
+    /// that page current
+    #[test]
+    fn undo_of_a_tool_set_of_another_page_makes_that_page_current() {
+        let mut e = two_pages();
+        set_tools(&mut e, "page-5", "owner", "diagram", false);
+        assert_eq!(current(&e), "page-0");
+        let d = undo(&mut e);
+        assert_eq!(current(&e), "page-5");
+        assert_eq!(d.page, "page-5");
+        assert_eq!(hidden(&e, "page-5"), Value::Null);
+        let d = redo(&mut e);
+        assert_eq!(current(&e), "page-5");
+        assert_eq!(listed(&d, "page-5"), json!({ "owner": ["diagram"] }));
+        // A redo from the first page switches to the page of the step too.
+        undo(&mut e);
+        switch(&mut e, "page-0");
+        redo(&mut e);
+        assert_eq!(current(&e), "page-5");
+        assert_eq!(e.document().page_invariants(), Ok(()));
+    }
+
+    /// Changing the tool set of a page is one undo step › Undo of a created page removes its
+    /// inherited tool set
+    #[test]
+    fn undo_of_a_created_page_removes_its_inherited_tool_set() {
+        let mut e = two_pages_with(hides(&[Diagram], &[]), HiddenTools::default());
+        create_page(&mut e, None);
+        let created = current(&e);
+        let steps = e.undo_count();
+        undo(&mut e);
+        assert_eq!(page_list(&e), ["page-0", "page-5"]);
+        assert_eq!(e.undo_count(), steps - 1);
+        assert_eq!(hidden(&e, "page-0"), json!({ "owner": ["diagram"] }));
+        redo(&mut e);
+        assert_eq!(current(&e), created);
+        assert_eq!(hidden(&e, &created), json!({ "owner": ["diagram"] }));
+    }
+
+    /// Changing the tool set of a page is one undo step › A change that changes nothing adds no
+    /// step
+    #[test]
+    fn a_change_that_changes_nothing_adds_no_step() {
+        let mut e = two_pages_with(HiddenTools::default(), hides(&[], &[Common]));
+        e.mark_saved();
+        rename_page(&mut e, "page-0", "Today");
+        undo(&mut e);
+        assert_eq!(e.redo_count(), 1);
+        assert!(!e.modified());
+        set_tools(&mut e, "page-0", "owner", "diagram", true);
+        set_tools(&mut e, "page-5", "participants", "common", false);
+        assert_eq!(e.undo_count(), 0);
+        assert_eq!(e.redo_count(), 1, "the redo stack is kept");
+        assert!(!e.modified());
+        // An unknown page changes nothing either.
+        set_tools(&mut e, "page-77", "owner", "diagram", false);
+        assert_eq!(e.undo_count(), 0);
+        // And a change records its step.
+        set_tools(&mut e, "page-0", "owner", "diagram", false);
+        assert_eq!(e.undo_count(), 1);
+    }
+
+    /// Changing the tool set of a page is one undo step › Undo skips a tool set another owner
+    /// changed since
+    #[test]
+    fn undo_skips_a_tool_set_another_owner_changed_since() {
+        let mut e = two_pages();
+        seed(&mut e, "ab");
+        set_tools(&mut e, "page-0", "owner", "diagram", false);
+        remote(
+            &mut e,
+            vec![PatchOp::PageTools {
+                id: PageId::new("page-0"),
+                hidden: hides(&[Diagram], &[Common]),
+            }],
+            1,
+        );
+        let undone = undo(&mut e);
+        assert!(undone.patch.is_none(), "{:?}", undone.patch);
+        assert_eq!(
+            hidden(&e, "page-0"),
+            json!({ "owner": ["diagram"], "participants": ["common"] })
+        );
+        assert!(!e.can_undo());
+    }
+}

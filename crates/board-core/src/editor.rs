@@ -953,6 +953,7 @@ impl Editor {
             Input::SetPageBackground {
                 page, color, slot, ..
             } => self.set_page_background(&page, color.as_deref(), slot),
+            Input::SetPageTools { .. } => todo!(),
             Input::Arrange { command, .. } => self.arrange(command),
             Input::ContextPress { x, y, .. } => self.context_press(pt(x, y)),
             Input::Command { command, .. } => self.run_command(*command),

@@ -1444,6 +1444,16 @@ pub struct HiddenTools {
     pub participants: Vec<ToolFamily>,
 }
 
+/// A column of the tool set of a page (change `page-tool-sets`, design D2): Owner for a local
+/// document and an online owner, Participants for a guest.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub enum ToolColumn {
+    Owner,
+    Participants,
+}
+
 impl HiddenTools {
     /// The tool set hiding `owner` and `participants`, each sorted in the order of the families
     /// with no duplicate.
