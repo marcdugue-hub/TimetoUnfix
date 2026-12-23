@@ -554,3 +554,47 @@ mod an_owner_renames_duplicates_and_deletes_its_personal_templates {
         assert!(bare.body.is_empty(), "{}", String::from_utf8_lossy(&bare.body));
     }
 }
+
+const C: &str = "c@example.test";
+const EVIL: &str = "http://evil.example";
+
+/// Every call of the template routes on the template `id`: its method, path and body, and
+/// whether it writes.
+fn template_calls(id: &str) -> Vec<(&'static str, String, Vec<u8>, bool)> {
+    let title = json!({ "title": "Changed" }).to_string().into_bytes();
+    vec![
+        ("GET", "/templates".to_owned(), Vec::new(), false),
+        ("GET", format!("/templates/{id}"), Vec::new(), false),
+        ("PUT", format!("/templates/{id}"), posts("Saved", 3), true),
+        ("PUT", format!("/templates/{id}/title"), title.clone(), true),
+        ("POST", format!("/templates/{id}/duplicate"), title, true),
+        ("DELETE", format!("/templates/{id}"), Vec::new(), true),
+        ("POST", "/templates".to_owned(), Vec::new(), true),
+    ]
+}
+
+mod only_the_owning_account_reaches_a_personal_template {
+    use super::*;
+
+    /// Only the owning account reaches a personal template › Another owner's template is not
+    /// found
+    #[tokio::test]
+    async fn another_owners_template_is_not_found() {
+        let (fake, config, a) = signed_in(&[A, C]).await;
+        let c = Owner::sign_in(a.addr, &fake, &config, C).await;
+        let file = posts("Teams", 1);
+        let id = imported(&a, &file).await;
+        for target in [id.as_str(), "AAAAAAAAAAAAAAAAAAAAAA"] {
+            for (method, path, body, _) in template_calls(target) {
+                if !path.contains(target) {
+                    continue;
+                }
+                let answer = by(&c, method, &path, &body).await;
+                assert_refused(&answer, 404, "not-found");
+            }
+        }
+        assert_eq!(download(&a, &id).await, file, "Teams is unchanged");
+        assert_eq!(titles(&a).await, ["Teams"], "Teams keeps its title");
+        assert!(list(&c).await.is_empty(), "C has no template");
+    }
+}
