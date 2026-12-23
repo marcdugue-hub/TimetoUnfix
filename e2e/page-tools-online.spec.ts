@@ -11,15 +11,22 @@ import {
 	currentPage,
 	dragShapeBy,
 	groupButtons,
+	openPageList,
 	openToolsDialog,
 	pageAt,
+	pageControl,
+	pageCreateRow,
+	pageListMenu,
 	pageNames,
+	pageRow,
+	pagesNamed,
 	paletteGroupIds,
 	paletteTiles,
 	pressEscape,
 	pressedTools,
 	readDocument,
 	renamePage,
+	seed,
 	type ToolColumnName,
 	type ToolFamilyName,
 	toolSwitch,
@@ -27,7 +34,8 @@ import {
 import { type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
 import { joinAs, linkAddress, makeLink, OWNER, openLink, ownerOn } from './helpers/links'
 import { addOwner, openShare, signedInOn } from './helpers/owners'
-import { placesOf, uniqueBoard } from './helpers/participants'
+import { boardAddress, placesOf, uniqueBoard } from './helpers/participants'
+import { phonePage } from './helpers/touch'
 
 /**
  * Change `page-tool-sets` online (specs `sharing`, `pages`, `icon-toolbar`): the column of the
@@ -225,5 +233,43 @@ test.describe('Only an owner changes the tool set of a page', () => {
 		await later.context().close()
 		await cy.context().close()
 		await ada.context().close()
+	})
+})
+
+test.describe('Page management is offered only for a confirmed capability', () => {
+	test('A page awaiting its role offers no page management', async ({ page }) => {
+		// The server's messages are held back until the list is checked: no welcome, no role.
+		let release: () => void = () => {}
+		const released = new Promise<void>((resolve) => {
+			release = resolve
+		})
+		await page.routeWebSocket(/\/board\//, (socket) => {
+			const toServer = socket.connectToServer()
+			socket.onMessage((message) => toServer.send(message))
+			toServer.onMessage((message) => {
+				void released.then(() => socket.send(message))
+			})
+		})
+		const board = uniqueBoard('awaiting role')
+		await page.goto(`/?e2e=1&board=${encodeURIComponent(boardAddress(board))}`)
+		await page.waitForFunction(() => window.__e2e?.ready === true)
+		await openPageList(page)
+		await expect(pageListMenu(page).getByTestId('page-actions')).toHaveCount(0)
+		await expect(pageCreateRow(page)).toHaveCount(0)
+		release()
+		await expect(pageListMenu(page).getByTestId('page-actions')).toHaveCount(1)
+		await expect(pageCreateRow(page)).toBeVisible()
+	})
+
+	test('A phone offers no page management', async ({ browser }) => {
+		const phone = await phonePage(browser)
+		await seed(phone, pagesNamed(['Today', 'Target']))
+		await openPageList(phone)
+		await expect(pageListMenu(phone).getByRole('menuitemradio')).toHaveCount(2)
+		await expect(pageListMenu(phone).getByTestId('page-actions')).toHaveCount(0)
+		await expect(pageCreateRow(phone)).toHaveCount(0)
+		await pageRow(phone, 'Target').click()
+		await expect(pageControl(phone)).toHaveText('Target')
+		await phone.context().close()
 	})
 })
