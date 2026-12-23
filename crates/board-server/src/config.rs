@@ -100,6 +100,19 @@ pub struct Config {
     pub max_theme_file_bytes: u64,
     /// The largest theme served, the sum of its files, in bytes (design D3).
     pub max_theme_bytes: u64,
+    /// The directory of the catalogue of page templates (change `server-template-catalogue`,
+    /// design D2); left out, an empty catalogue.
+    #[serde(skip)]
+    pub templates_dir: Option<String>,
+    /// The largest template file, in bytes (design D2).
+    #[serde(skip)]
+    pub max_template_bytes: u64,
+    /// The most templates the catalogue holds (design D5).
+    #[serde(skip)]
+    pub max_templates: usize,
+    /// The largest catalogue, the sum of its template files, in bytes (design D5).
+    #[serde(skip)]
+    pub max_catalogue_bytes: u64,
 }
 
 fn default_cursor_interval_ms() -> u64 {
@@ -155,6 +168,10 @@ impl Default for Config {
             theme_dir: None,
             max_theme_file_bytes: 1_048_576,
             max_theme_bytes: 5_242_880,
+            templates_dir: None,
+            max_template_bytes: 0,
+            max_templates: 0,
+            max_catalogue_bytes: 0,
         }
     }
 }

@@ -488,3 +488,32 @@ fn the_theme_comes_from_the_configuration_a_theme_cap_of_zero_stops_the_server()
         assert!(said.contains(field), "{field}: {said}");
     }
 }
+
+mod the_catalogue_comes_from_the_configuration {
+    use super::*;
+
+    /// The catalogue comes from the configuration › The catalogue fields take their defaults
+    #[test]
+    fn the_catalogue_fields_take_their_defaults() {
+        let config = Config::parse("").expect("an empty file");
+        assert_eq!(config.templates_dir, None);
+        assert_eq!(config.max_template_bytes, 5_242_880);
+        assert_eq!(config.max_templates, 100);
+        assert_eq!(config.max_catalogue_bytes, 52_428_800);
+    }
+
+    /// The catalogue comes from the configuration › The catalogue fields are read
+    #[test]
+    fn the_catalogue_fields_are_read() {
+        let parsed = Config::parse(
+            "templates_dir = \"/srv/templates\"\nmax_template_bytes = 2000\n\
+             max_templates = 3\nmax_catalogue_bytes = 9000\n",
+        );
+        assert!(parsed.is_ok(), "{parsed:?}");
+        let config = parsed.unwrap();
+        assert_eq!(config.templates_dir.as_deref(), Some("/srv/templates"));
+        assert_eq!(config.max_template_bytes, 2000);
+        assert_eq!(config.max_templates, 3);
+        assert_eq!(config.max_catalogue_bytes, 9000);
+    }
+}
