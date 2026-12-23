@@ -8,9 +8,11 @@ import {
 } from '@playwright/test'
 import {
 	boardPage,
+	confirmAtProvider,
 	type Fake,
 	type SignedInServer,
 	signIn,
+	signInWith,
 	startFake,
 	startSignedIn,
 	welcomeRoles,
@@ -137,10 +139,48 @@ test.describe('The top bar is split into a File group and a Display group', () =
 			'Save As',
 			'Properties',
 			'Export',
+			'Templates',
 			'Help',
 		])
 		await ada.context().close()
 		await bob.context().close()
+	})
+
+	test('The File group of a signed-in owner holds Templates before Help', async ({ browser }) => {
+		for (const [locale, name, help] of [
+			['en-US', 'Templates', 'Help'],
+			['fr-FR', 'Modèles', 'Aide'],
+		] as const) {
+			const context = await browser.newContext({ locale, viewport: { width: 1280, height: 720 } })
+			const page = await context.newPage()
+			const roles = welcomeRoles(page)
+			await page.goto(boardPage(server, uniqueBoard(`templates before help ${locale}`)))
+			const link = locale.startsWith('fr')
+				? page.getByRole('link', { name: 'Se connecter avec Google' })
+				: signInWith(page, 'Google')
+			await link.click()
+			await confirmAtProvider(page, ADA.email, { name: ADA.name })
+			await page.waitForFunction(() => window.__e2e?.ready === true)
+			await expect.poll(() => roles).toEqual(['owner'])
+			await expect(fileGroup(page).getByRole('button', { name, exact: true })).toHaveCount(1)
+			const names = await buttonNames(fileGroup(page))
+			expect(names[names.indexOf(help) - 1]).toBe(name)
+			const templates = fileGroup(page).getByRole('button', { name, exact: true })
+			await expect(templates).toHaveText('')
+			await templates.hover()
+			await expect(page.getByRole('tooltip')).toHaveText(name)
+			const exportName = names[names.indexOf(name) - 1] ?? ''
+			await fileGroup(page).getByRole('button', { name: exportName, exact: true }).focus()
+			const reached: string[] = []
+			for (let i = 0; i < 2; i++) {
+				await page.keyboard.press('Tab')
+				reached.push(
+					await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? ''),
+				)
+			}
+			expect(reached).toEqual([name, help])
+			await context.close()
+		}
 	})
 })
 
