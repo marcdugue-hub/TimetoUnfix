@@ -394,6 +394,25 @@ test.describe('Each page row has a menu of seven actions', () => {
 		await expect(pageListMenu(page)).toBeVisible()
 	})
 
+	test('A local document offers no Export as template', async ({ page }) => {
+		await seed(page, pagesNamed(['Today', 'Target']))
+		await openPageList(page)
+		await pageActions(page, 'Today').click()
+		await expect(pageActionsMenu(page)).toBeVisible()
+		await expect(pageActionsMenu(page).getByRole('menuitem')).toHaveText([
+			'Rename',
+			'Duplicate',
+			'Background color…',
+			'Tools…',
+			'Delete',
+			'Move up',
+			'Move down',
+		])
+		await expect(
+			pageActionsMenu(page).getByRole('menuitem', { name: 'Export as template' }),
+		).toHaveCount(0)
+	})
+
 	test('Escape closes the menu of actions only', async ({ page }) => {
 		await seed(page, pagesNamed(['Today', 'Target', 'Detail']))
 		await openPageList(page)
