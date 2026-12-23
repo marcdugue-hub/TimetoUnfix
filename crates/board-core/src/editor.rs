@@ -618,6 +618,9 @@ impl Editor {
     }
 
     /// The kind of the armed creation tool, if any.
+    /// Allows or refuses frames in this session (change `personal-page-templates`, design D9).
+    pub fn set_frames_allowed(&mut self, _on: bool) {}
+
     pub fn tool(&self) -> Option<&str> {
         self.tool.as_ref().map(KindId::as_str)
     }

@@ -261,3 +261,48 @@ mod a_page_exported_as_a_template_is_a_self_contained_one_page_file {
         assert_eq!(e.document().settings.text_sizes.get(TextFamily::PostIt), Some(12));
     }
 }
+
+mod the_template_editor_keeps_one_page_and_no_frame {
+    use super::*;
+
+    /// A clipboard holding a frame and a Post-it inside it, as a copy writes it.
+    fn frame_and_post_it() -> board_model::Fragment {
+        board_model::Fragment {
+            shapes: vec![frame("c0", "Intro", 0.0, 0.0), post_it("c1", 40.0, 40.0)],
+            groups: Vec::new(),
+        }
+    }
+
+    /// Pastes `fragment` at the screen point `(400, 300)`.
+    fn paste(e: &mut board_core::Editor, fragment: &board_model::Fragment) {
+        e.handle(Input::Paste {
+            fragment: fragment.clone(),
+            x: 400.0,
+            y: 300.0,
+            t: 0.0,
+        });
+    }
+
+    /// The template editor keeps one page and no frame › A pasted frame is left out in the
+    /// template editor
+    #[test]
+    fn a_pasted_frame_is_left_out_in_the_template_editor() {
+        // Where an ordinary session puts the Post-it of the same paste.
+        let mut board = editor(Vec::new());
+        paste(&mut board, &frame_and_post_it());
+        assert_eq!(kinds(&board), ["frame", "postIt"]);
+        let placed = board.document().shapes[1].clone();
+        let mut e = editor(Vec::new());
+        e.set_frames_allowed(false);
+        paste(&mut e, &frame_and_post_it());
+        assert_eq!(kinds(&e), ["postIt"], "the Post-it and no frame");
+        let note = &e.document().shapes[0];
+        assert_eq!((note.x, note.y), (placed.x, placed.y), "at its place");
+        assert!(e.document().presentation.is_empty(), "no slide");
+        assert_eq!(e.undo_count(), 1, "one step");
+        key(&mut e, "z", accel());
+        assert!(kinds(&e).is_empty(), "one undo removes the paste");
+        key(&mut e, "z", board_core::Mods { shift: true, ..accel() });
+        assert_eq!(kinds(&e), ["postIt"], "the redo puts it back");
+    }
+}
