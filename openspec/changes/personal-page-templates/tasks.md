@@ -97,8 +97,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 12. Privacy page (`privacy`)
 
-- [ ] 12.1 Red (`e2e/privacy.spec.ts`): `The privacy page tells what the server keeps › The privacy page names the personal templates`. Run `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294 npx playwright test e2e/privacy.spec.ts --project=chromium -g "names the personal templates"`, expected failure: no "personal templates".
-- [ ] 12.2 Green: the texts of `src/app/account/PrivacyPage.tsx` in both languages. Run the command of 12.1 and `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294 npx playwright test e2e/privacy.spec.ts --project=chromium`.
+- [x] 12.1 Red (`e2e/privacy.spec.ts`): `The privacy page tells what the server keeps › The privacy page names the personal templates`. Run `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294 npx playwright test e2e/privacy.spec.ts --project=chromium -g "names the personal templates"`, expected failure: no "personal templates".
+- [x] 12.2 Green: the texts of `src/app/account/PrivacyPage.tsx` in both languages. Run the command of 12.1 and `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294 npx playwright test e2e/privacy.spec.ts --project=chromium`.
 
 ## 13. Review screens, docs and verification
 

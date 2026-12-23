@@ -648,7 +648,7 @@ export const fr: Record<Key, string> = {
 		'Aucun cookie de suivi ni de publicité. Un propriétaire connecté reçoit un cookie de session, et une connexion en cours un cookie de courte durée, tous deux nécessaires pour se connecter.',
 	'privacy.deleting': 'Supprimer vos données',
 	'privacy.deletingOwner':
-		'Un propriétaire supprime son compte et les tableaux dont il est le seul propriétaire avec Supprimer mon compte, sur la page des documents.',
+		'Un propriétaire supprime son compte, ses modèles et les tableaux dont il est le seul propriétaire avec Supprimer mon compte, sur la page des documents.',
 	'privacy.deletingGuest':
 		'Un invité efface son nom en effaçant les données du site dans son navigateur.',
 	'privacy.contact': 'Contact',
@@ -688,6 +688,11 @@ export const fr: Record<Key, string> = {
 	'templates.saved': 'Enregistré',
 	'templates.notSaved': 'Non enregistré',
 	'templates.saveRefused': "Le modèle n'a pas pu être enregistré : {reason}.",
+	'privacy.storedTemplates': 'Les modèles personnels des propriétaires, avec leurs images.',
+	'privacy.keepTemplate':
+		"Un modèle personnel : jusqu'à ce que son propriétaire le supprime ou supprime son compte.",
+	'privacy.deletingTemplate':
+		'Un propriétaire supprime un modèle personnel avec Supprimer, dans son menu Plus.',
 	'templates.exported': '« {page} » a été exporté dans vos modèles.',
 	'templates.exportRefused': "La page n'a pas pu être exportée comme modèle : {reason}.",
 	'templates.reasonTooMany': 'vous avez atteint le nombre de modèles que ce serveur permet',

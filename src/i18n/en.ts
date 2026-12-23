@@ -635,7 +635,7 @@ export const en = {
 		'No tracking or advertising cookie. A signed-in owner gets one session cookie, and a sign-in in progress one short cookie, both needed to sign in.',
 	'privacy.deleting': 'Deleting your data',
 	'privacy.deletingOwner':
-		'An owner deletes its account and the boards it owns alone with Delete my account on the documents page.',
+		'An owner deletes its account, its templates and the boards it owns alone with Delete my account on the documents page.',
 	'privacy.deletingGuest': 'A guest clears its name by clearing the site data of its browser.',
 	'privacy.contact': 'Contact',
 	'privacy.noContact': 'This server states no contact.',
@@ -672,6 +672,9 @@ export const en = {
 	'templates.saved': 'Saved',
 	'templates.notSaved': 'Not saved',
 	'templates.saveRefused': 'The template could not be saved: {reason}.',
+	'privacy.storedTemplates': 'The personal templates of the owners, with their images.',
+	'privacy.keepTemplate': 'A personal template: until its owner deletes it or its account.',
+	'privacy.deletingTemplate': 'An owner deletes a personal template with Delete in its More menu.',
 	'templates.exported': '“{page}” was exported to your templates.',
 	'templates.exportRefused': 'The page could not be exported as a template: {reason}.',
 	'templates.reasonTooMany': 'you have reached the number of templates this server allows',
