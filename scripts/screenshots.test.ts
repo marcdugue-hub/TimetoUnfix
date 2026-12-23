@@ -155,6 +155,13 @@ describe('The navigation screens are declared', () => {
 			'documents-more-menu-shared',
 			'documents-more-menu-fr',
 			'documents-more-menu-shared-fr',
+			// The six of the personal templates (change `personal-page-templates`, online).
+			'documents-templates',
+			'documents-templates-fr',
+			'template-editor',
+			'template-editor-fr',
+			'template-export-menu',
+			'template-export-menu-fr',
 		]
 		expect(SCREENS.map((s) => s.name)).toEqual(declared)
 		expect(expectedShots(selectScreens(SCREENS, []))).toEqual(
