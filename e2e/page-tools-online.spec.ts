@@ -1,0 +1,121 @@
+import { type Browser, expect, type Page, test } from '@playwright/test'
+import {
+	ALL_GROUPS,
+	armTool,
+	click,
+	closeToolsAndList,
+	createPage,
+	openToolsDialog,
+	pageAt,
+	pageNames,
+	paletteGroupIds,
+	pressedTools,
+	renamePage,
+	type ToolColumnName,
+	type ToolFamilyName,
+	toolSwitch,
+} from './helpers'
+import { type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
+import { joinAs, linkAddress, makeLink, OWNER, openLink, ownerOn } from './helpers/links'
+import { placesOf, uniqueBoard } from './helpers/participants'
+
+/**
+ * Change `page-tool-sets` online (specs `sharing`, `pages`, `icon-toolbar`): the column of the
+ * role of each page, the tool set relayed between the owners and to the participants of a link,
+ * and page management offered only for a confirmed capability. The fake provider and a signed-in
+ * server of their own for each worker, the page served by it; every participant in a fresh
+ * browser.
+ */
+let fake: Fake
+let server: SignedInServer
+
+/** The second owner of the board of a test, a co-owner. */
+const CY = { email: 'cy@example.test', name: 'Cy' }
+
+test.beforeAll(async () => {
+	fake = await startFake()
+	server = await startSignedIn(fake, [OWNER, CY.email])
+})
+
+test.afterAll(async () => {
+	await server?.stop()
+	await fake?.stop()
+})
+
+/** A signed-in owner on a new board of the pages named `names` (the first one renamed). */
+async function boardOfPages(browser: Browser, title: string, names: string[]) {
+	const board = uniqueBoard(title)
+	const { page } = await ownerOn(browser, server, board)
+	await renamePage(page, await pageAt(page, 0), names[0] as string)
+	for (const name of names.slice(1)) await createPage(page, name)
+	await expect.poll(() => pageNames(page)).toEqual(names)
+	return { owner: page, board }
+}
+
+/** A visitor of the link `kind` of `board`, sharing every page (a guest joins as Bo). */
+async function visitorOf(browser: Browser, owner: Page, board: string, kind: 'guest' | 'reader') {
+	const token = await makeLink(owner, board, kind)
+	const { page, roles } = await openLink(browser, linkAddress(server, board, kind, token))
+	if (kind === 'guest') await joinAs(page, 'Bo')
+	await expect.poll(() => roles).toEqual([kind])
+	await page.waitForFunction(() => window.__e2e?.ready === true)
+	return page
+}
+
+/** Turns the switches `switches` of the Tools dialog of `name` off on the owner's page. */
+async function hide(
+	owner: Page,
+	name: string,
+	switches: [ToolFamilyName, ToolColumnName][],
+): Promise<void> {
+	await openToolsDialog(owner, name)
+	for (const [family, column] of switches) {
+		await toolSwitch(owner, family, column).click()
+		await expect(toolSwitch(owner, family, column)).toHaveAttribute('aria-checked', 'false')
+	}
+	await closeToolsAndList(owner)
+}
+
+test.describe('A guest is offered the Participants column of its page', () => {
+	test("A guest's palette follows the Participants column", async ({ browser }) => {
+		const { owner, board } = await boardOfPages(browser, 'guest palette follows', ['Today'])
+		const guest = await visitorOf(browser, owner, board, 'guest')
+		await expect.poll(() => paletteGroupIds(guest)).toEqual(ALL_GROUPS)
+		await hide(owner, 'Today', [
+			['diagram', 'participants'],
+			['unfix', 'participants'],
+		])
+		await expect.poll(() => paletteGroupIds(guest)).toEqual(['palette-group-facilitation'])
+		expect(await paletteGroupIds(owner)).toEqual(ALL_GROUPS)
+		await guest.context().close()
+		await owner.context().close()
+	})
+
+	test('A guest joins with the Participants column of its page', async ({ browser }) => {
+		const { owner, board } = await boardOfPages(browser, 'guest joins with column', ['Today'])
+		await hide(owner, 'Today', [['common', 'participants']])
+		const guest = await visitorOf(browser, owner, board, 'guest')
+		await expect(guest.getByTestId('palette-group-shapes')).toBeVisible()
+		await expect(guest.getByTestId('palette-postIt')).toHaveCount(0)
+		await expect(guest.getByTestId('palette-text')).toHaveCount(0)
+		await expect(guest.getByTestId('palette-import-image')).toHaveCount(0)
+		await guest.context().close()
+		await owner.context().close()
+	})
+
+	test('The armed tool of a guest is disarmed by the owner', async ({ browser }) => {
+		const { owner, board } = await boardOfPages(browser, 'guest disarmed', ['Today'])
+		const guest = await visitorOf(browser, owner, board, 'guest')
+		await armTool(guest, 'shapeRect')
+		expect(await pressedTools(guest)).toEqual(['shapeRect'])
+		await hide(owner, 'Today', [['diagram', 'participants']])
+		await expect.poll(() => guest.getByTestId('palette-group-shapes').count()).toBe(0)
+		expect(await pressedTools(guest)).toEqual([])
+		await click(guest, { x: 600, y: 400 })
+		await guest.waitForTimeout(500)
+		expect(await placesOf(guest)).toEqual([])
+		expect(await placesOf(owner)).toEqual([])
+		await guest.context().close()
+		await owner.context().close()
+	})
+})
