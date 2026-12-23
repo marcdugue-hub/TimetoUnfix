@@ -662,4 +662,29 @@ mod only_signed_in_owners_read_the_catalogue {
             assert_eq!(answer.status, 403, "{path}: {} bytes", answer.body.len());
         }
     }
+
+    /// Only signed-in owners read the catalogue › A session without its CSRF token is refused
+    #[tokio::test]
+    async fn a_session_without_its_csrf_token_is_refused() {
+        let dir = folder();
+        put(&dir, "team-start.ttufx", &valid("Team start"));
+        let server = Server::start(&dir, "").await;
+        let owner = &server.owner;
+        let without = [("Cookie", owner.cookie.as_str())];
+        let wrong = [
+            ("Cookie", owner.cookie.as_str()),
+            ("X-CSRF-Token", "not-the-token"),
+        ];
+        for headers in [&without[..], &wrong[..]] {
+            let answer = http(server.process.addr, "GET", "/catalogue", headers, b"").await;
+            assert_eq!(
+                answer.status,
+                403,
+                "{headers:?}: {}",
+                String::from_utf8_lossy(&answer.body)
+            );
+        }
+        // The same session with its token reads the catalogue.
+        assert_eq!(ids(&server.catalogue().await), ["team-start"]);
+    }
 }
