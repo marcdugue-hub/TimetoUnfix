@@ -722,6 +722,26 @@ button.account-screen-provider:disabled {
 	background: var(--ttufx-color-divider);
 }
 
+/* The Templates menu of the File group of a board (change insert-page-template, design D6): the
+   popup of the More menu, under its button, with two headed sections. */
+.templates-menu {
+	min-width: 220px;
+	font-size: 14px;
+}
+
+.templates-menu-heading {
+	margin: 0;
+	padding: var(--ttufx-space-2) var(--ttufx-space-5) var(--ttufx-space-1);
+	color: var(--ttufx-color-text-muted);
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.templates-menu-none {
+	padding: var(--ttufx-space-2) var(--ttufx-space-5);
+	color: var(--ttufx-color-text-muted);
+}
+
 /* The search field of the toolbar, on the field tokens, at the right end. */
 .documents-search {
 	margin-left: auto;

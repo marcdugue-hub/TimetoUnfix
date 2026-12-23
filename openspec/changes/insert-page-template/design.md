@@ -84,6 +84,8 @@ None: no stored format, no configuration, no schema changes.
 ## Choices made at apply
 
 - A1. `template_file` takes `now` and `app_version` besides the bytes (`template_file(bytes, now, app_version)`): the codec writes them in the manifest and the core reads no clock, as `save_bytes` and `encode_document` do. The page reads within `board_io::TEMPLATE_BOUNDS`, the server's default import bounds (10 000 entries, 256 MiB unpacked).
+- A2. `BoardPage.tsx` imports `readCatalogue` and `readCatalogueFile` itself, as it already imports the calls of `templates.ts` for Export as template and the template editor, rather than taking them as props from `main.tsx`; the menu itself (`TemplatesMenu.tsx`) makes no network call and gets a `load` function and an `onChoose` callback.
+- A3. The menu sits in a fixed popup under the Templates button, with the classes of the documents More menu (`documents-menu-list`, `documents-menu-item`, separator) plus a heading per section (`h2`) and the muted "No templates" line; the focus moves to its first item once the lists are read.
 
 ## Open Questions
 

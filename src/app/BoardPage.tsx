@@ -72,6 +72,7 @@ import {
 	startAddress,
 	storeName,
 } from './collab/auth'
+import { readCatalogue } from './collab/catalogue'
 import {
 	type Facilitation,
 	isLinkRefusal,
@@ -126,6 +127,7 @@ import { Toolbar } from './Toolbar'
 import { type SaveStatus, TemplateAutosave } from './templates/autosave'
 import { templateReason } from './templates/reasons'
 import { TemplateScreen } from './templates/TemplateScreen'
+import { type TemplateSections, TemplatesMenu } from './templates/TemplatesMenu'
 import type { TextCodec } from './text/layout'
 import { TextToolbar } from './text/TextToolbar'
 import { TouchToolbar } from './touch/TouchToolbar'
@@ -486,6 +488,9 @@ export function BoardPage({
 	// the document or the history. `ownerJoined` is true once a welcome gave the owner role with an
 	// account.
 	const [shareOpen, setShareOpen] = useState(false)
+	// The Templates menu (change `insert-page-template`, design D6) and its button.
+	const [templatesOpen, setTemplatesOpen] = useState(false)
+	const templatesButtonRef = useRef<HTMLButtonElement>(null)
 	const [ownerJoined, setOwnerJoined] = useState(false)
 	const shareButtonRef = useRef<HTMLButtonElement>(null)
 	// The client of an online page, for the account actions (change `owner-auth`).
@@ -1154,6 +1159,27 @@ export function BoardPage({
 		if ('refused' in answer) return refused(answer.refused)
 		setNotice(t('templates.exported').replace('{page}', name))
 	}
+	// The Templates menu reads both lists each time it opens (design D6): the catalogue in its
+	// order, the personal templates the last changed first.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: `fetcher` and `t` are rebuilt each render; the lists depend on the session and the language.
+	const loadTemplates = useCallback(async (): Promise<TemplateSections> => {
+		if (csrf === undefined) return { server: [], mine: [] }
+		const [catalogue, mine] = await Promise.all([
+			readCatalogue(fetcher, csrf),
+			readTemplates(fetcher, csrf),
+		])
+		return {
+			server:
+				'refused' in catalogue
+					? []
+					: catalogue.templates.map((e) => ({ id: e.id, name: e.title || e.page })),
+			mine:
+				'refused' in mine
+					? []
+					: mine.templates.map((e) => ({ id: e.id, name: e.title || t('templates.untitled') })),
+		}
+	}, [csrf, language])
+	const closeTemplates = useCallback(() => setTemplatesOpen(false), [])
 	const openShare = useCallback(() => {
 		setCardsOpen(false)
 		setShareOpen(true)
@@ -1343,7 +1369,10 @@ export function BoardPage({
 					exportButtonRef={exportButtonRef}
 					propertiesButtonRef={propertiesButtonRef}
 					onShare={canShare ? openShare : undefined}
-					onTemplates={canShare && template === null ? () => {} : undefined}
+					onTemplates={
+						canShare && template === null ? () => setTemplatesOpen((open) => !open) : undefined
+					}
+					templatesButtonRef={templatesButtonRef}
 					documentSettings={!exportRefused}
 					shareButtonRef={shareButtonRef}
 					alert={
@@ -1772,6 +1801,15 @@ export function BoardPage({
 					onClose={closeSkill}
 					live={liveSection}
 					liveFirst={skillFromBadge.current}
+				/>
+			)}
+			{canShare && templatesOpen && (
+				<TemplatesMenu
+					t={t}
+					anchor={templatesButtonRef.current}
+					load={loadTemplates}
+					onClose={closeTemplates}
+					onChoose={() => {}}
 				/>
 			)}
 			{canShare && (
