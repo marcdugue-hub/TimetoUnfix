@@ -342,6 +342,37 @@ impl Config {
                     .to_owned(),
             );
         }
+        // Change `server-template-catalogue`, design D2.
+        for (field, cap) in [
+            ("max_template_bytes", self.max_template_bytes),
+            ("max_templates", self.max_templates as u64),
+            ("max_catalogue_bytes", self.max_catalogue_bytes),
+        ] {
+            if cap == 0 {
+                return Err(format!(
+                    "{field}: at least 1 (0 would refuse every template)"
+                ));
+            }
+        }
+        if let Some(templates) = &self.templates_dir {
+            let templates = std::path::Path::new(templates);
+            let data = std::path::Path::new(&self.data_dir);
+            if holds(templates, data) || holds(data, templates) {
+                return Err(
+                    "templates_dir: the templates directory may not be the data \
+                     directory, hold it or lie inside it"
+                        .to_owned(),
+                );
+            }
+            if let Some(web) = &self.web_root {
+                let web = std::path::Path::new(web);
+                if holds(templates, web) || holds(web, templates) {
+                    return Err("templates_dir: the templates directory may not be the web \
+                         root, hold it or lie inside it"
+                        .to_owned());
+                }
+            }
+        }
         if self.owners.iter().filter(|o| o.admin).count() > 1 {
             return Err("owners: two admin entries (one `admin = true` at most)".to_owned());
         }
