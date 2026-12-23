@@ -224,6 +224,11 @@ The address `/?template=<id>` SHALL open the template of the signed-in owner in 
 - **WHEN** A opens it from the Templates card
 - **THEN** the editor shows the Post-it, and holds no page control, no Share button, no Presentation button, no Frame tile, no Lead button and no New, Open, Save As or Properties button, while the Post-it, Text and Shapes tiles are shown
 
+#### Scenario: The New and Open shortcuts do nothing in the template editor
+- **GIVEN** a signed-in owner A in the template editor of a template "Crews"
+- **WHEN** A presses Cmd/Ctrl+O, then Cmd/Ctrl+N, on the board
+- **THEN** no file chooser opens, no window or board opens, and the editor still shows "Crews"
+
 #### Scenario: A template of another owner does not open
 - **GIVEN** signed-in owners A and C, A with a template
 - **WHEN** C opens `/?template=<id of A's template>`

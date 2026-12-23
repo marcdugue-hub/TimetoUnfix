@@ -257,6 +257,31 @@ test.describe('The template editor opens a personal template on its one page', (
 		await page.context().close()
 	})
 
+	test('The New and Open shortcuts do nothing in the template editor', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(18))
+		const id = await templateTitled(page, 'Crews')
+		await openTemplate(page, server, id)
+		await expect(templateName(page)).toHaveText('Crews')
+		let choosers = 0
+		let windows = 0
+		page.on('filechooser', () => {
+			choosers += 1
+		})
+		page.context().on('page', () => {
+			windows += 1
+		})
+		await page.getByTestId('board').click({ position: { x: 400, y: 300 } })
+		await page.keyboard.press('ControlOrMeta+o')
+		await page.keyboard.press('ControlOrMeta+n')
+		await page.waitForTimeout(1000)
+		expect(choosers, 'no file chooser').toBe(0)
+		expect(windows, 'no new window').toBe(0)
+		await expect(page.getByText('blocked', { exact: false }), 'no blocked window').toHaveCount(0)
+		await expect(templateName(page)).toHaveText('Crews')
+		await expect(page).toHaveURL(new RegExp(`template=${id}`))
+		await page.context().close()
+	})
+
 	test('A template of another owner does not open', async ({ browser }) => {
 		const a = await onDocuments(browser, server, owner(6))
 		const id = await templateTitled(a, 'Crews', [postIt('n', 300, 200)])
