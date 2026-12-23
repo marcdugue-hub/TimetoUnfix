@@ -640,6 +640,7 @@ button.account-screen-provider:disabled {
 
 /* The focus ring of the buttons of the documents page and its dialogs (design D5). */
 .documents-button:focus-visible,
+.documents-menu-item:focus-visible,
 .documents-button-primary:focus-visible,
 .documents-button-danger:focus-visible,
 .account-delete-confirm:focus-visible {
@@ -693,6 +694,10 @@ button.account-screen-provider:disabled {
 
 .documents-menu-item-danger:hover {
 	background: var(--ttufx-color-danger-soft);
+}
+
+.documents-menu-item:focus-visible {
+	outline-offset: -2px;
 }
 
 .documents-menu-separator {
