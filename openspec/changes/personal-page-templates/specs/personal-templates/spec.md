@@ -126,6 +126,11 @@ Every `/templates` route SHALL answer 403 `forbidden` to a request without an ow
 - **WHEN** a client lists, reads, saves, renames, duplicates and deletes "Teams", and creates a template, each once without a session, once with only the guest token, once with A's session and no token, and, for the writes, once with A's session, its token and `Origin: http://evil.example`
 - **THEN** every answer is 403 `forbidden`, "Teams" is unchanged and A has one template
 
+#### Scenario: A template route refuses before reading a body
+- **GIVEN** a signed-in owner A with a template "Teams"
+- **WHEN** a client without a session renames, duplicates, saves "Teams" and makes a template from a file, each with a body announced but never sent in full
+- **THEN** every answer is 403 `forbidden` without waiting for the body, and A has one template
+
 #### Scenario: Another owner's template is not found
 - **GIVEN** signed-in owners A and C, A with a template "Teams"
 - **WHEN** C, with its session, token and the server's origin, reads, saves, renames, duplicates and deletes the id of "Teams", then an id that does not exist

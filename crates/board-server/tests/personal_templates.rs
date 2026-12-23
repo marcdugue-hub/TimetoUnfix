@@ -631,6 +631,46 @@ mod only_the_owning_account_reaches_a_personal_template {
         assert_eq!(titles(&a).await, ["Teams"], "A has one template");
     }
 
+    /// Only the owning account reaches a personal template › A template route refuses before
+    /// reading a body
+    #[tokio::test]
+    async fn a_template_route_refuses_before_reading_a_body() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let (_fake, _config, a) = signed_in(&[A]).await;
+        let id = imported(&a, &posts("Teams", 1)).await;
+        for (method, path) in [
+            ("PUT", format!("/templates/{id}/title")),
+            ("POST", format!("/templates/{id}/duplicate")),
+            ("PUT", format!("/templates/{id}")),
+            ("POST", "/templates/import".to_owned()),
+        ] {
+            let mut tcp = tokio::net::TcpStream::connect(a.addr)
+                .await
+                .expect("a connection");
+            // A body announced but only begun: a route that waits for it never answers.
+            let head = format!(
+                "{method} {path} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\nContent-Length: 1000\r\nOrigin: {}\r\n\r\n{{\"title\":",
+                a.addr, a.origin
+            );
+            tcp.write_all(head.as_bytes())
+                .await
+                .expect("the head is sent");
+            tcp.flush().await.expect("the head is flushed");
+            let mut answer = [0u8; 12];
+            let read = tokio::time::timeout(
+                std::time::Duration::from_secs(3),
+                tcp.read_exact(&mut answer),
+            )
+            .await;
+            assert!(
+                read.is_ok(),
+                "{method} {path} answers without waiting for its body"
+            );
+            assert_eq!(&answer, b"HTTP/1.1 403", "{method} {path} is refused 403");
+        }
+        assert_eq!(titles(&a).await, ["Teams"], "A has one template");
+    }
+
     /// Only the owning account reaches a personal template › Another owner's template is not
     /// found
     #[tokio::test]
