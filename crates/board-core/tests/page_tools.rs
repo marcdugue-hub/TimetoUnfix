@@ -66,6 +66,20 @@ fn hides(owner: &[ToolFamily], participants: &[ToolFamily]) -> HiddenTools {
     HiddenTools::new(owner.iter().copied(), participants.iter().copied())
 }
 
+/// The families the delta offers, as written.
+fn tools(d: &Delta) -> Value {
+    serde_json::to_value(d).expect("a delta is written")["tools"].clone()
+}
+
+/// A delta of a no-op input, to read the session state.
+fn now(e: &mut Editor) -> Delta {
+    e.handle(Input::KeyUp {
+        key: "Shift".to_owned(),
+        mods: mods(),
+        t: 0.0,
+    })
+}
+
 use ToolFamily::{Common, Diagram, Presentation, Unfix};
 
 mod changing_the_tool_set_of_a_page_is_one_undo_step {
@@ -241,6 +255,51 @@ mod each_page_has_a_tool_set_of_four_families_in_two_columns {
         assert_eq!(e.document().shapes, before.shapes);
         assert_eq!(e.document().groups, before.groups);
         assert_eq!(e.document().presentation, before.presentation);
+    }
+
+    /// Each page has a tool set of four families in two columns › Hiding a family in the Owner
+    /// column changes the palette of a local document
+    #[test]
+    fn hiding_a_family_in_the_owner_column_changes_the_palette_of_a_local_document() {
+        let mut e = two_pages();
+        assert_eq!(
+            tools(&now(&mut e)),
+            json!(["unfix", "common", "diagram", "presentation"])
+        );
+        let d = set_tools(&mut e, "page-0", "owner", "unfix", false);
+        assert_eq!(tools(&d), json!(["common", "diagram", "presentation"]));
+    }
+
+    /// Each page has a tool set of four families in two columns › The Participants column does not
+    /// change a local document
+    #[test]
+    fn the_participants_column_does_not_change_a_local_document() {
+        let mut e = two_pages();
+        let mut d = now(&mut e);
+        for family in ["unfix", "common", "diagram", "presentation"] {
+            d = set_tools(&mut e, "page-0", "participants", family, false);
+        }
+        assert_eq!(
+            tools(&d),
+            json!(["unfix", "common", "diagram", "presentation"])
+        );
+    }
+
+    /// Each page has a tool set of four families in two columns › All four families can be hidden
+    #[test]
+    fn all_four_families_can_be_hidden() {
+        let mut e = two_pages();
+        let mut d = now(&mut e);
+        for family in ["unfix", "common", "diagram", "presentation"] {
+            d = set_tools(&mut e, "page-0", "owner", family, false);
+        }
+        assert_eq!(tools(&d), json!([]));
+        // The other page still offers every family.
+        let d = switch(&mut e, "page-5");
+        assert_eq!(
+            tools(&d),
+            json!(["unfix", "common", "diagram", "presentation"])
+        );
     }
 }
 
