@@ -63,6 +63,12 @@ interface Props {
 	 * false for a guest or a reader of an online board (change `guest-links`, design D7).
 	 */
 	pageOps?: boolean
+	/**
+	 * Makes a personal template of a page (change `personal-page-templates`, design D13): given only
+	 * on a page joined to an online board by a signed-in owner; its menu then offers Export as
+	 * template.
+	 */
+	onExportTemplate?: (id: string) => void
 }
 
 /** The distance a pressed row must move vertically before it is dragged, in pixels. */
@@ -125,6 +131,7 @@ export function PageControl({
 	onBackground,
 	onPageTools,
 	pageOps = true,
+	onExportTemplate,
 }: Props) {
 	const name = pages.find((p) => p.id === currentPage)?.name ?? ''
 	const { handlers, tooltip } = useTooltip(name)
@@ -328,6 +335,7 @@ export function PageControl({
 		if (action === 'rename') setRenaming(id)
 		else if (action === 'background') setBackground(id)
 		else if (action === 'tools') setTools(id)
+		else if (action === 'exportTemplate') onExportTemplate?.(id)
 		else if (action === 'duplicate')
 			onDuplicate(id, t('pages.copyName').replace('{name}', page.name))
 		else if (action === 'moveUp' && canMoveUp(pages, id)) {
@@ -581,6 +589,7 @@ export function PageControl({
 								page={actionsPage}
 								anchor={actionButtons.current.get(actionsPage.id) ?? null}
 								onAction={(action) => act(action, actionsPage.id)}
+								exportTemplate={onExportTemplate !== undefined}
 							/>
 						</div>
 					)}

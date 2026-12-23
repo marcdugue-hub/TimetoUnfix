@@ -1109,6 +1109,25 @@ export class BoardGateway {
 	}
 
 	/**
+	 * The `.ttufx` bytes of a personal template made of the page `pageId` (change
+	 * `personal-page-templates`, design D8): the core's snapshot of the page, titled with its name,
+	 * with the bytes of the images it shows, waiting for the pictures still on their way as the
+	 * online Save does. `imagesLoading` while one of them is still missing.
+	 */
+	async pageTemplateFile(pageId: string): Promise<Uint8Array | 'imagesLoading'> {
+		this.endEdit()
+		await this.sharing?.settled(SAVE_WAIT_MS)
+		const document = this.board.page_template(pageId)
+		const assets: { id: string; bytes: Uint8Array }[] = []
+		for (const { id } of document.assets ?? []) {
+			const bytes = this.board.asset(id)
+			if (!bytes) return 'imagesLoading'
+			assets.push({ id, bytes })
+		}
+		return buildFile(document, document.pages?.[0]?.name ?? '', assets)
+	}
+
+	/**
 	 * Tells the host the modified state of the document when it changed, or always when `force`
 	 * is set (the end of a save attempt). The page keeps the last value it reported, so a redraw
 	 * that changes nothing tells the shell nothing.

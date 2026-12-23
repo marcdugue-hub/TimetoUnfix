@@ -656,6 +656,15 @@ export const en = {
 	'touch.undo': 'Undo',
 	'touch.redo': 'Redo',
 	'touch.viewOnly': 'View only on a phone',
+	'pages.exportTemplate': 'Export as template',
+	'templates.exported': '“{page}” was exported to your templates.',
+	'templates.exportRefused': 'The page could not be exported as a template: {reason}.',
+	'templates.reasonTooMany': 'you have reached the number of templates this server allows',
+	'templates.reasonTooLarge': 'the template is larger than this server allows',
+	'templates.reasonBusy': 'another import is running, try again in a moment',
+	'templates.reasonDisk': 'the server is out of disk space',
+	'templates.reasonImages': 'some images are still loading',
+	'templates.reasonFailed': 'the server did not accept it',
 } as const
 
 export type Key = keyof typeof en

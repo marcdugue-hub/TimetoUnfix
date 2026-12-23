@@ -2116,3 +2116,25 @@ svg[data-board].hand-closed:not([data-presenting] *) * {
 	/* biome-ignore lint/complexity/noImportantStyles: the handles set their cursor inline. */
 	cursor: grabbing !important;
 }
+
+/* The notice of the board (change `personal-page-templates`, design D13): the outcome of Export as
+   template, a polite live region at the bottom of the board, empty and hidden otherwise. */
+.board-notice {
+	position: absolute;
+	bottom: 24px;
+	left: 50%;
+	transform: translateX(-50%);
+	z-index: 20;
+	margin: 0;
+	padding: 8px 16px;
+	background: var(--ttufx-color-surface, #ffffff);
+	color: var(--ttufx-color-text, #1a1a1a);
+	border: 1px solid var(--ttufx-color-border, #d0d0d0);
+	border-radius: 6px;
+	font-size: 13px;
+	pointer-events: none;
+}
+
+.board-notice:empty {
+	display: none;
+}

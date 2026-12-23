@@ -671,4 +671,13 @@ export const fr: Record<Key, string> = {
 	'touch.undo': 'Annuler',
 	'touch.redo': 'Rétablir',
 	'touch.viewOnly': 'Lecture seule sur un téléphone',
+	'pages.exportTemplate': 'Exporter comme modèle',
+	'templates.exported': '« {page} » a été exporté dans vos modèles.',
+	'templates.exportRefused': "La page n'a pas pu être exportée comme modèle : {reason}.",
+	'templates.reasonTooMany': 'vous avez atteint le nombre de modèles que ce serveur permet',
+	'templates.reasonTooLarge': 'le modèle dépasse la taille que ce serveur permet',
+	'templates.reasonBusy': 'un import est en cours, réessayez dans un instant',
+	'templates.reasonDisk': "le serveur n'a plus d'espace disque",
+	'templates.reasonImages': 'des images sont encore en cours de chargement',
+	'templates.reasonFailed': "le serveur ne l'a pas accepté",
 }

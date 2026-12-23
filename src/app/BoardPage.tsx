@@ -87,6 +87,7 @@ import { addOwner, readOwners, removeOwner } from './collab/owners'
 import { displayName, heldByOthers, initials, ordered, visible } from './collab/presence'
 import type { Role } from './collab/protocol'
 import { ReconnectBanner } from './collab/ReconnectBanner'
+import { importTemplate } from './collab/templates'
 import type { ServerLogo } from './collab/theme'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
 import { ExportDialog, type ExportInfo } from './export/ExportDialog'
@@ -122,6 +123,7 @@ import { AgentSkillDialog } from './skill/AgentSkillDialog'
 import { STARTER_KIND, starterDocument } from './starter'
 import { TeamToolbar } from './TeamToolbar'
 import { Toolbar } from './Toolbar'
+import { templateReason } from './templates/reasons'
 import type { TextCodec } from './text/layout'
 import { TextToolbar } from './text/TextToolbar'
 import { TouchToolbar } from './touch/TouchToolbar'
@@ -1035,6 +1037,28 @@ export function BoardPage({
 		[csrf],
 	)
 	const canShare = online === 'joined' && ownerJoined && csrf !== undefined
+	// The notice of the board (change `personal-page-templates`, design D13): a polite live region,
+	// cleared after a few seconds; never in the document or the history.
+	const [notice, setNotice] = useState<string | null>(null)
+	useEffect(() => {
+		if (notice === null) return
+		const timer = setTimeout(() => setNotice(null), 8000)
+		return () => clearTimeout(timer)
+	}, [notice])
+	// Export as template (design D13): a snapshot of the page sent as a new personal template of the
+	// signed-in owner; offered where the owner may share, nothing enters the history.
+	const exportTemplate = async (id: string) => {
+		const c = gateway.current
+		if (!c || csrf === undefined) return
+		const name = pages.find((p) => p.id === id)?.name ?? ''
+		const refused = (code: string) =>
+			setNotice(t('templates.exportRefused').replace('{reason}', t(templateReason(code))))
+		const bytes = await c.pageTemplateFile(id)
+		if (bytes === 'imagesLoading') return refused(bytes)
+		const answer = await importTemplate(fetcher, csrf, bytes)
+		if ('refused' in answer) return refused(answer.refused)
+		setNotice(t('templates.exported').replace('{page}', name))
+	}
 	const openShare = useCallback(() => {
 		setCardsOpen(false)
 		setShareOpen(true)
@@ -1320,6 +1344,7 @@ export function BoardPage({
 						gateway.current?.setPageTools(id, column, family, shown)
 					}
 					pageOps={pageOps}
+					onExportTemplate={canShare ? (id) => void exportTemplate(id) : undefined}
 				/>
 				<svg
 					ref={svgRef}
@@ -1714,6 +1739,9 @@ export function BoardPage({
 					onClose={closeContextMenu}
 				/>
 			)}
+			<p className="board-notice" role="status" aria-live="polite" data-testid="board-notice">
+				{notice}
+			</p>
 			{online === 'reconnecting' && <ReconnectBanner t={t} />}
 			{online === 'sign-in-required' && (
 				<SignInScreen
