@@ -331,4 +331,42 @@ mod a_personal_template_file_is_checked_like_an_import {
         assert_refused(&import(&a, &newer).await, 400, "too-new");
         assert!(list(&a).await.is_empty(), "A has no template");
     }
+
+    /// A personal template file is checked like an import › A template file beyond its limits is
+    /// refused
+    #[tokio::test]
+    async fn a_template_file_beyond_its_limits_is_refused() {
+        let (_fake, _config, a) = signed_in_with(
+            &[A],
+            "max_personal_template_bytes = 20000\nmax_shapes_per_document = 3\n\
+             max_import_unpacked_bytes = 1000000",
+        )
+        .await;
+        assert_refused(&import(&a, &vec![7u8; 30_000]).await, 413, "too-large");
+        assert_refused(&import(&a, &posts("Four", 4)).await, 400, "too-many-shapes");
+        let padded = with_entry(&posts("Padded", 1), "document.json", |mut bytes| {
+            bytes.resize(2_000_000, b' ');
+            bytes
+        });
+        assert!(padded.len() < 20_000, "a small archive that unpacks large");
+        assert_refused(&import(&a, &padded).await, 400, "too-large-unpacked");
+        let raw = common::png_with(&[5, 6, 7, 8], &[(b"tEXt", b"Comment\0kept by no pipeline")]);
+        let asset = AssetRef {
+            id: board_file::asset_id(&raw),
+            mime: "image/png".to_owned(),
+            size: raw.len() as u64,
+        };
+        let mut doc = one_page(
+            "Pictured",
+            "Teams",
+            vec![common::image("image-1", 0.0, &asset.id)],
+        );
+        doc.assets = vec![asset.clone()];
+        assert_refused(
+            &import(&a, &ttufx(&doc, &[(&asset.id, &raw)])).await,
+            400,
+            "bad-image",
+        );
+        assert!(list(&a).await.is_empty(), "A has no template");
+    }
 }
