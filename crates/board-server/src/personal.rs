@@ -34,9 +34,37 @@ fn with_headers(mut response: Response) -> Response {
     response
 }
 
+/// The code of a refused answer, kept on the response for its log line (design D6).
+#[derive(Clone)]
+struct Refusal(String);
+
 /// A refusal of a template route: `status` and its `code`, with the headers of the routes.
 fn refused(status: StatusCode, code: &str) -> Response {
-    with_headers(answer(status, json!({ "code": code })))
+    let mut response = with_headers(answer(status, json!({ "code": code })));
+    response.extensions_mut().insert(Refusal(code.to_owned()));
+    response
+}
+
+/// `response` of the write route `route`, a refusal logged as `personal-template-refused` with
+/// its route and reason only (design D6).
+fn logged(route: &str, response: Response) -> Response {
+    if let Some(Refusal(reason)) = response.extensions().get::<Refusal>() {
+        crate::log::info(
+            "personal-template-refused",
+            json!({ "route": route, "reason": reason }),
+        );
+    }
+    response
+}
+
+/// Logs the event `personal-template-<action>` of the template `id`, with the size of its file
+/// when one was written (design D6): never a title, a page name, a text or an owner.
+fn log_event(action: &str, id: &str, bytes: Option<usize>) {
+    let mut fields = json!({ "id": id });
+    if let Some(bytes) = bytes {
+        fields["bytes"] = json!(bytes);
+    }
+    crate::log::info(&format!("personal-template-{action}"), fields);
 }
 
 /// An answer of a template route: `status` and the JSON `body`, with the headers of the routes.
@@ -97,7 +125,7 @@ fn now_iso() -> String {
 }
 
 /// `POST /templates` (design D3): a new empty template of the caller, one page "Page 1".
-pub(crate) async fn create(State(hub): State<Arc<Hub>>, headers: HeaderMap) -> Response {
+async fn create_unlogged(State(hub): State<Arc<Hub>>, headers: HeaderMap) -> Response {
     let Some(owner) = caller(&hub, &headers, true).await else {
         return with_headers(forbidden());
     };
@@ -122,7 +150,7 @@ pub(crate) async fn create(State(hub): State<Arc<Hub>>, headers: HeaderMap) -> R
 
 /// `POST /templates/import` (design D3, D4): a `.ttufx` body becomes a new template of the
 /// caller, titled with the file's title.
-pub(crate) async fn import(
+async fn import_unlogged(
     State(hub): State<Arc<Hub>>,
     headers: HeaderMap,
     body: axum::body::Body,
@@ -227,6 +255,7 @@ async fn stored(
     file: TemplateFile,
     uploaded: bool,
 ) -> Response {
+    let size = file.bytes.len();
     loop {
         let id = crate::documents::drawn_name();
         let store = Arc::clone(&hub.store);
@@ -245,7 +274,10 @@ async fn stored(
         })
         .await
         {
-            Ok(Ok(Ok(true))) => return answered(StatusCode::OK, json!({ "id": id })),
+            Ok(Ok(Ok(true))) => {
+                log_event("created", &id, Some(size));
+                return answered(StatusCode::OK, json!({ "id": id }));
+            }
             // A clash, practically impossible, draws again.
             Ok(Ok(Ok(false))) => {}
             Ok(Ok(Err(code))) => return refused_write(code),
@@ -303,7 +335,7 @@ pub(crate) async fn download(
 
 /// `PUT /templates/{id}` (design D3, D4): replaces the file of the template after the checks of a
 /// new one; its title is kept.
-pub(crate) async fn save(
+async fn save_unlogged(
     Path(id): Path<String>,
     State(hub): State<Arc<Hub>>,
     headers: HeaderMap,
@@ -321,14 +353,18 @@ pub(crate) async fn save(
     };
     let store = Arc::clone(&hub.store);
     let shared = Arc::clone(&hub);
+    let (key, size) = (id.clone(), file.bytes.len());
     match tokio::task::spawn_blocking(move || {
-        store.replace_personal_template(owner, &id, &file, |size| {
+        store.replace_personal_template(owner, &key, &file, |size| {
             crate::media::room_for(&shared.config, size)
         })
     })
     .await
     {
-        Ok(Ok(Ok(true))) => empty(StatusCode::NO_CONTENT),
+        Ok(Ok(Ok(true))) => {
+            log_event("saved", &id, Some(size));
+            empty(StatusCode::NO_CONTENT)
+        }
         Ok(Ok(Ok(false))) => not_found(),
         Ok(Ok(Err(code))) => refused_write(code),
         _ => with_headers(unavailable()),
@@ -344,7 +380,7 @@ fn title_of(hub: &Hub, body: &[u8]) -> Option<String> {
 }
 
 /// `PUT /templates/{id}/title` (design D3): sets the title of the template.
-pub(crate) async fn rename(
+async fn rename_unlogged(
     Path(id): Path<String>,
     State(hub): State<Arc<Hub>>,
     headers: HeaderMap,
@@ -357,10 +393,14 @@ pub(crate) async fn rename(
         return refused(StatusCode::BAD_REQUEST, "bad-title");
     };
     let store = Arc::clone(&hub.store);
-    match tokio::task::spawn_blocking(move || store.rename_personal_template(owner, &id, &title))
+    let key = id.clone();
+    match tokio::task::spawn_blocking(move || store.rename_personal_template(owner, &key, &title))
         .await
     {
-        Ok(Ok(true)) => empty(StatusCode::NO_CONTENT),
+        Ok(Ok(true)) => {
+            log_event("renamed", &id, None);
+            empty(StatusCode::NO_CONTENT)
+        }
         Ok(Ok(false)) => not_found(),
         _ => with_headers(unavailable()),
     }
@@ -368,7 +408,7 @@ pub(crate) async fn rename(
 
 /// `POST /templates/{id}/duplicate` (design D3): a new template of the caller holding a copy of
 /// the file, titled as the page sends it.
-pub(crate) async fn duplicate(
+async fn duplicate_unlogged(
     Path(id): Path<String>,
     State(hub): State<Arc<Hub>>,
     headers: HeaderMap,
@@ -390,7 +430,10 @@ pub(crate) async fn duplicate(
         })
         .await
         {
-            Ok(Ok(Ok(Some(true)))) => return answered(StatusCode::OK, json!({ "id": copy })),
+            Ok(Ok(Ok(Some(true)))) => {
+                log_event("duplicated", &copy, None);
+                return answered(StatusCode::OK, json!({ "id": copy }));
+            }
             // A clash, practically impossible, draws again.
             Ok(Ok(Ok(Some(false)))) => {}
             Ok(Ok(Ok(None))) => return not_found(),
@@ -401,7 +444,7 @@ pub(crate) async fn duplicate(
 }
 
 /// `DELETE /templates/{id}` (design D3): removes the template for good.
-pub(crate) async fn delete(
+async fn delete_unlogged(
     Path(id): Path<String>,
     State(hub): State<Arc<Hub>>,
     headers: HeaderMap,
@@ -410,9 +453,66 @@ pub(crate) async fn delete(
         return with_headers(forbidden());
     };
     let store = Arc::clone(&hub.store);
-    match tokio::task::spawn_blocking(move || store.delete_personal_template(owner, &id)).await {
-        Ok(Ok(true)) => empty(StatusCode::NO_CONTENT),
+    let key = id.clone();
+    match tokio::task::spawn_blocking(move || store.delete_personal_template(owner, &key)).await {
+        Ok(Ok(true)) => {
+            log_event("deleted", &id, None);
+            empty(StatusCode::NO_CONTENT)
+        }
         Ok(Ok(false)) => not_found(),
         _ => with_headers(unavailable()),
     }
+}
+
+/// `POST /templates`, its refusals logged (design D6).
+pub(crate) async fn create(state: State<Arc<Hub>>, headers: HeaderMap) -> Response {
+    logged("create", create_unlogged(state, headers).await)
+}
+
+/// `POST /templates/import`, its refusals logged (design D6).
+pub(crate) async fn import(
+    state: State<Arc<Hub>>,
+    headers: HeaderMap,
+    body: axum::body::Body,
+) -> Response {
+    logged("import", import_unlogged(state, headers, body).await)
+}
+
+/// `PUT /templates/{id}`, its refusals logged (design D6).
+pub(crate) async fn save(
+    id: Path<String>,
+    state: State<Arc<Hub>>,
+    headers: HeaderMap,
+    body: axum::body::Body,
+) -> Response {
+    logged("save", save_unlogged(id, state, headers, body).await)
+}
+
+/// `PUT /templates/{id}/title`, its refusals logged (design D6).
+pub(crate) async fn rename(
+    id: Path<String>,
+    state: State<Arc<Hub>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    logged("rename", rename_unlogged(id, state, headers, body).await)
+}
+
+/// `POST /templates/{id}/duplicate`, its refusals logged (design D6).
+pub(crate) async fn duplicate(
+    id: Path<String>,
+    state: State<Arc<Hub>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    logged("duplicate", duplicate_unlogged(id, state, headers, body).await)
+}
+
+/// `DELETE /templates/{id}`, its refusals logged (design D6).
+pub(crate) async fn delete(
+    id: Path<String>,
+    state: State<Arc<Hub>>,
+    headers: HeaderMap,
+) -> Response {
+    logged("delete", delete_unlogged(id, state, headers).await)
 }
