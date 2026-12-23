@@ -243,3 +243,49 @@ mod each_page_has_a_tool_set_of_four_families_in_two_columns {
         assert_eq!(e.document().presentation, before.presentation);
     }
 }
+
+mod page_operations_travel_as_patch_operations {
+    use super::*;
+
+    /// Page operations travel as patch operations › A change of the tool set is one operation
+    /// naming the page
+    #[test]
+    fn a_change_of_the_tool_set_is_one_operation_naming_the_page() {
+        let mut e = two_pages();
+        seed(&mut e, "ab");
+        settle(&mut e);
+        let d = set_tools(&mut e, "page-5", "participants", "diagram", false);
+        let patch = patch_of(&d, "the switch");
+        assert_eq!(
+            serde_json::to_value(&patch.ops).unwrap(),
+            json!([{ "op": "pageTools", "id": "page-5", "hidden": { "participants": ["diagram"] } }])
+        );
+        assert_eq!(current(&e), "page-0");
+        let undone = patch_of(&undo(&mut e), "the undo");
+        assert_eq!(
+            serde_json::to_value(&undone.ops).unwrap(),
+            json!([{ "op": "pageTools", "id": "page-5", "hidden": {} }])
+        );
+    }
+
+    /// Page operations travel as patch operations › A remote change of the tool set of the current
+    /// page applies at once
+    #[test]
+    fn a_remote_change_of_the_tool_set_of_the_current_page_applies_at_once() {
+        let mut e = two_pages();
+        seed(&mut e, "ab");
+        let d = remote(
+            &mut e,
+            vec![PatchOp::PageTools {
+                id: PageId::new("page-0"),
+                hidden: hides(&[Diagram], &[]),
+            }],
+            1,
+        );
+        assert_eq!(listed(&d, "page-0"), json!({ "owner": ["diagram"] }));
+        assert_eq!(hidden(&e, "page-0"), json!({ "owner": ["diagram"] }));
+        assert_eq!(current(&e), "page-0");
+        assert!(d.patch.is_none());
+        assert_eq!(e.undo_count(), 0);
+    }
+}
