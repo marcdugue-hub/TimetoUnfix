@@ -62,7 +62,7 @@ Choosing an entry of the Templates menu SHALL close the menu and insert the page
 When the template cannot be read, its file is refused, or an image of it cannot be sent to the board, the board SHALL NOT change, its history SHALL hold no new step, and the page SHALL show "The template could not be inserted: <reason>." in the board's alert.
 
 #### Scenario: A template beyond the image quota is not inserted
-- **GIVEN** a signed-in owner A whose image quota is 1 000 bytes, with a personal template "Pictured" holding an image of 2 000 bytes, on its online board of one page "Today"
+- **GIVEN** a server whose catalogue holds `pictured` titled "Pictured", one page holding an image of 2 000 bytes, and a signed-in owner A whose storage quota is 1 000 bytes, on its online board of one page "Today"
 - **WHEN** A chooses "Pictured" in the Templates menu
 - **THEN** the page shows "The template could not be inserted: your storage quota is full.", the page list holds "Today" alone, and Cmd/Ctrl+Z leaves the board as it is
 

@@ -57,7 +57,7 @@ New board from template SHALL open a dialog "New board from template" listing "S
 
 ### Requirement: A server template is copied to the owner's templates
 
-Each entry of "Server templates" in the dialog New board from template SHALL have a button "Copy to my templates" that stores, through the import of a personal template, a board file made of that template (spec `document-file`) titled with its title (or its page name), then shows "“<title>” was copied to your templates." and lists it in the card "Templates". The catalogue SHALL NOT change. A refusal SHALL show "The template could not be copied: <reason>." and store nothing.
+Each entry of "Server templates" in the dialog New board from template SHALL have a button "Copy to my templates" that stores the catalogue file of that template, unchanged, through the import of a personal template (so every check of that import applies and the copy takes the title of the file), then shows "“<title>” was copied to your templates." and lists it in the card "Templates". The catalogue SHALL NOT change. A refusal SHALL show "The template could not be copied: <reason>." and store nothing.
 
 #### Scenario: A server template is copied to my templates
 - **GIVEN** a server whose catalogue holds `team-start` titled "Team start", one page holding a Base and a Post-it, and a signed-in owner A without a personal template
