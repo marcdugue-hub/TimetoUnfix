@@ -18,6 +18,7 @@ import { joinAs, linkAddress, makeLink, openLink } from './helpers/links'
 import type { TestOwner } from './helpers/owners'
 import { pageNames } from './helpers/pages'
 import { uniqueBoard } from './helpers/participants'
+import { chooseLanguage } from './helpers/properties'
 import { openTemplate, templateFile, templateTitled } from './helpers/templates'
 
 /**
@@ -188,5 +189,48 @@ test.describe('The Templates menu lists the server and personal templates', () =
 		expect(await pageNames(page)).toHaveLength(1)
 		expect(await readShapes(page)).toEqual([])
 		await page.context().close()
+	})
+})
+
+/** A signed-in server of its own whose catalogue holds `team-start` and whose theme sets the surface. */
+async function themedServer(): Promise<SignedInServer> {
+	const theme = mkdtempSync(join(tmpdir(), 'ttufx-e2e-template-use-theme-'))
+	writeFileSync(join(theme, 'theme.css'), ':root { --ttufx-color-surface: #102030; }')
+	return startSignedIn(
+		fake,
+		[owner(30).email, owner(31).email],
+		[
+			`templates_dir = ${JSON.stringify(catalogue({ 'team-start.ttufx': TEAM_START }))}`,
+			`theme_dir = ${JSON.stringify(theme)}`,
+		],
+	)
+}
+
+test.describe('The Templates menu speaks the language of the browser and wears the server theme', () => {
+	test('The Templates menu speaks French', async ({ browser }) => {
+		const { page } = await ownerBoard(browser, owner(5), 'templates french', { locale: 'fr-FR' })
+		// The board speaks the language of its document, chosen in Properties (spec `i18n`).
+		await chooseLanguage(page, 'fr')
+		const menu = await openTemplatesMenu(page, 'Modèles')
+		expect(await menu.getByRole('heading').allTextContents()).toEqual([
+			'Modèles du serveur',
+			'Mes modèles',
+		])
+		await expect(menu.getByRole('group', { name: 'Mes modèles' })).toContainText('Aucun modèle')
+		await page.context().close()
+	})
+
+	test('The Templates menu wears the theme of its server', async ({ browser }) => {
+		const themed = await themedServer()
+		try {
+			const { page } = await ownerBoard(browser, owner(30), 'templates theme', { on: themed })
+			const menu = await openTemplatesMenu(page)
+			await expect
+				.poll(() => menu.evaluate((element) => getComputedStyle(element).backgroundColor))
+				.toBe('rgb(16, 32, 48)')
+			await page.context().close()
+		} finally {
+			await themed.stop()
+		}
 	})
 })
