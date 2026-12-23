@@ -645,4 +645,26 @@ mod the_tool_set_of_a_page_travels_in_the_file {
             json!({ "participants": ["common", "diagram"] })
         );
     }
+
+    /// The tool set of a page travels in the file › An older file opens with every family.
+    #[test]
+    fn an_older_file_opens_with_every_family() {
+        let document =
+            json!({ "pages": [page_json("p-a", None), page_json("p-b", None)], "nextId": 0 });
+        let written = resaved(&document);
+        for page in written["pages"].as_array().unwrap() {
+            assert!(page.get("hiddenTools").is_none(), "{page}");
+        }
+        assert!(written.get("hiddenTools").is_none());
+        // The pages are written with the members they had, and nothing more.
+        for page in written["pages"].as_array().unwrap() {
+            let keys: Vec<&str> = page
+                .as_object()
+                .unwrap()
+                .keys()
+                .map(String::as_str)
+                .collect();
+            assert_eq!(keys, ["id", "name", "shapes"]);
+        }
+    }
 }
