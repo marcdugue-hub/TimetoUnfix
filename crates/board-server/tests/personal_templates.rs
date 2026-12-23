@@ -1,0 +1,246 @@
+//! The personal templates of the signed-in owners (change `personal-page-templates`, design D1 to
+//! D7): their routes under `/templates`, the checks of their files, their authorization, caps,
+//! logs and erasure. Each test names its requirement and scenario in its doc line. The files are
+//! built here with the codec (`board_file::encode`); the server tests never use `board-io` or
+//! `board-core` (layering).
+
+mod common;
+
+use std::collections::BTreeMap;
+
+use board_model::{AssetRef, Document, Shape};
+use common::auth::count;
+use common::links::{Owner, named_page, signed_in};
+use common::{Answer, http};
+use serde_json::{Value, json};
+
+const A: &str = "a@example.test";
+const B: &str = "b@example.test";
+const NOW: &str = "2026-12-23T10:00:00Z";
+
+/// The code of a refused answer.
+fn code_of(answer: &Answer) -> Value {
+    serde_json::from_slice::<Value>(&answer.body).map_or(Value::Null, |v| v["code"].clone())
+}
+
+/// Asserts that `answer` has the status `status` and the code `code`.
+fn assert_refused(answer: &Answer, status: u16, code: &str) {
+    assert_eq!(
+        (answer.status, code_of(answer)),
+        (status, Value::from(code)),
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
+}
+
+/// Asserts that `answer` has the status `status`, its body shown otherwise.
+fn assert_status(answer: &Answer, status: u16) {
+    assert_eq!(
+        answer.status,
+        status,
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
+}
+
+fn shape(value: Value) -> Shape {
+    serde_json::from_value(value).expect("a shape")
+}
+
+fn base(id: &str) -> Shape {
+    shape(json!({ "id": id, "kind": "baseStronglyAligned", "x": 0, "y": 0, "w": 416, "h": 400 }))
+}
+
+fn post_it(id: &str, x: f64) -> Shape {
+    common::post_it(id, x)
+}
+
+/// A one-page document titled `title` whose page `page` holds `shapes`.
+fn one_page(title: &str, page: &str, shapes: Vec<Shape>) -> Document {
+    let mut doc = Document {
+        next_id: shapes.len() as u64 + 1,
+        shapes,
+        pages: vec![named_page("page-1", page, Vec::new())],
+        ..Document::default()
+    };
+    doc.meta.title = Some(title.to_owned());
+    doc
+}
+
+/// The `.ttufx` bytes of `doc` with `assets`, encoded by the codec.
+fn ttufx(doc: &Document, assets: &[(&str, &[u8])]) -> Vec<u8> {
+    let assets: BTreeMap<String, Vec<u8>> = assets
+        .iter()
+        .map(|(id, bytes)| ((*id).to_owned(), bytes.to_vec()))
+        .collect();
+    board_file::encode(doc, &assets, NOW, "0.0.0-test").expect("an encoded file")
+}
+
+/// A valid one-page file titled `title` whose page "Teams" holds `posts` Post-its.
+fn posts(title: &str, posts: usize) -> Vec<u8> {
+    let shapes = (0..posts)
+        .map(|i| post_it(&format!("postIt-{i}"), i as f64 * 200.0))
+        .collect();
+    ttufx(&one_page(title, "Teams", shapes), &[])
+}
+
+/// A prepared PNG (the bytes the pipeline gives, so that it keeps them unchanged).
+fn prepared_png(seed: u8) -> (AssetRef, Vec<u8>) {
+    let prepared = board_file::image::prepare(&common::png(&[seed, 2, 3, 4])).expect("a PNG");
+    let asset = AssetRef {
+        id: board_file::asset_id(&prepared.bytes),
+        mime: prepared.mime.to_owned(),
+        size: prepared.bytes.len() as u64,
+    };
+    (asset, prepared.bytes)
+}
+
+/// `method` on `path` by `owner` with `headers` and `body`.
+async fn call_with(
+    owner: &Owner,
+    method: &str,
+    path: &str,
+    headers: &[(String, String)],
+    body: &[u8],
+) -> Answer {
+    let headers: Vec<(&str, &str)> = headers
+        .iter()
+        .map(|(n, v)| (n.as_str(), v.as_str()))
+        .collect();
+    http(owner.addr, method, path, &headers, body).await
+}
+
+/// `method` on `path` by `owner` with its session, its token and the server's origin.
+async fn by(owner: &Owner, method: &str, path: &str, body: &[u8]) -> Answer {
+    call_with(
+        owner,
+        method,
+        path,
+        &owner.headers_with(true, &owner.origin),
+        body,
+    )
+    .await
+}
+
+/// `POST /templates/import` of `bytes` by `owner`.
+async fn import(owner: &Owner, bytes: &[u8]) -> Answer {
+    by(owner, "POST", "/templates/import", bytes).await
+}
+
+/// The id of a template of `owner` made from `bytes`, answered 200.
+async fn imported(owner: &Owner, bytes: &[u8]) -> String {
+    let answer = import(owner, bytes).await;
+    assert_status(&answer, 200);
+    answer.json()["id"].as_str().expect("an id").to_owned()
+}
+
+/// The templates of `owner` as `GET /templates` lists them, answered 200.
+async fn list(owner: &Owner) -> Vec<Value> {
+    let answer = by(owner, "GET", "/templates", b"").await;
+    assert_status(&answer, 200);
+    answer.json()["templates"]
+        .as_array()
+        .expect("a list of templates")
+        .clone()
+}
+
+/// The titles of the templates of `owner`, in the order of the list.
+async fn titles(owner: &Owner) -> Vec<String> {
+    list(owner)
+        .await
+        .iter()
+        .map(|t| t["title"].as_str().expect("a title").to_owned())
+        .collect()
+}
+
+/// The entry of the template `id` in the list of `owner`.
+async fn entry(owner: &Owner, id: &str) -> Value {
+    list(owner)
+        .await
+        .into_iter()
+        .find(|t| t["id"] == id)
+        .unwrap_or_else(|| panic!("the template {id} is listed"))
+}
+
+/// A server of the configuration lines `extra` with the whitelist `owners` (the first the admin),
+/// and the first owner signed in.
+async fn signed_in_with(
+    owners: &[&str],
+    extra: &str,
+) -> (board_oidc_fake::FakeProvider, board_server::Config, Owner) {
+    let fake = board_oidc_fake::start().await.expect("the fake provider");
+    let config =
+        board_server::Config::parse(&common::auth::signed_in_text(&fake, owners, extra))
+            .expect("a signed-in configuration");
+    let addr = common::start(config.clone()).await;
+    let owner = Owner::sign_in(addr, &fake, &config, owners[0]).await;
+    (fake, config, owner)
+}
+
+mod an_owner_creates_an_empty_personal_template {
+    use super::*;
+
+    /// An owner creates an empty personal template › The server creates an empty template of the
+    /// caller
+    #[tokio::test]
+    async fn the_server_creates_an_empty_template_of_the_caller() {
+        let (_fake, _config, a) = signed_in(&[A]).await;
+        let answer = by(&a, "POST", "/templates", b"").await;
+        assert_status(&answer, 200);
+        let id = answer.json()["id"].as_str().expect("an id").to_owned();
+        assert_eq!(id.chars().count(), 22, "{id}");
+        let listed = entry(&a, &id).await;
+        assert_eq!(listed["title"], "");
+        assert_eq!(listed["page"], "Page 1");
+        assert_eq!(listed["elements"], 0);
+    }
+}
+
+mod an_owner_lists_its_personal_templates {
+    use super::*;
+
+    /// An owner lists its personal templates › The list holds the caller's templates only
+    #[tokio::test]
+    async fn the_list_holds_the_callers_templates_only() {
+        let (fake, config, a) = signed_in(&[A, B]).await;
+        let b = Owner::sign_in(a.addr, &fake, &config, B).await;
+        imported(&a, &posts("Teams", 1)).await;
+        // `updated` is in milliseconds: the second template is changed later.
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        imported(&a, &posts("Flow", 1)).await;
+        imported(&b, &posts("Other", 1)).await;
+        assert_eq!(titles(&a).await, ["Flow", "Teams"], "the last changed first");
+        let answer = by(&a, "GET", "/templates", b"").await;
+        assert_eq!(answer.header("cache-control"), Some("private, no-cache"));
+        assert_eq!(answer.header("x-content-type-options"), Some("nosniff"));
+    }
+
+    /// An owner lists its personal templates › The list gives the fields of each template
+    #[tokio::test]
+    async fn the_list_gives_the_fields_of_each_template() {
+        let (_fake, _config, a) = signed_in(&[A]).await;
+        let (asset, bytes) = prepared_png(1);
+        let mut doc = one_page(
+            "Teams",
+            "Crews",
+            vec![
+                base("base-1"),
+                post_it("postIt-2", 500.0),
+                common::image("image-3", 700.0, &asset.id),
+            ],
+        );
+        doc.assets = vec![asset.clone()];
+        let file = ttufx(&doc, &[(&asset.id, &bytes)]);
+        let id = imported(&a, &file).await;
+        let listed = entry(&a, &id).await;
+        assert_eq!(id.chars().count(), 22, "{id}");
+        assert_eq!(listed["title"], "Teams");
+        assert_eq!(listed["page"], "Crews");
+        assert_eq!(listed["elements"], 3);
+        assert_eq!(listed["images"], 1);
+        // The stored bytes are the bytes sent (`/templates/<id>` gives them back: the read
+        // requirement).
+        assert_eq!(listed["sha256"], board_file::asset_id(&file));
+        assert!(listed["updated"].as_i64().is_some_and(|t| t > 0), "{listed}");
+    }
+}
