@@ -12,7 +12,7 @@ import { saveShortcut } from './helpers/clipboard'
 import { documentsPage, onDocuments, section } from './helpers/documents'
 import { buildTtufxV2, readTtufx, sha256, type TtufxPage } from './helpers/files'
 import { base, connector, postIt } from './helpers/fixtures'
-import { make, redo, undo } from './helpers/gestures'
+import { make, pressEscape, redo, undo } from './helpers/gestures'
 import { importImages, pngChunk, pngOf } from './helpers/images'
 import type { TestOwner } from './helpers/owners'
 import {
@@ -370,6 +370,8 @@ test.describe('The template editor saves each change', () => {
 		await openTemplate(page, server, id)
 		await make(page, 'postIt', { x: 400, y: 300 })
 		await savedAfterChange(page)
+		// The new Post-it opens its text: Escape closes it, so that the shortcut reaches the board.
+		await pressEscape(page)
 		await undo(page)
 		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(0)
 		await savedAfterChange(page)
