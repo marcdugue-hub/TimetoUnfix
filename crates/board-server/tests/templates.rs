@@ -1,0 +1,382 @@
+//! The catalogue of page templates of a server (change `server-template-catalogue`): the folder
+//! `templates_dir` read and checked once at start (design D4, D5) and its entries read by the
+//! signed-in owners at `/catalogue` (design D6). Every template is built here, with the codec for
+//! the valid ones and by hand for the broken ones, in a fresh folder per test; the server runs as
+//! a process so that its log lines can be read.
+
+mod common;
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use board_model::{AssetRef, Document, Shape};
+use board_oidc_fake::FakeProvider;
+use board_server::Config;
+use common::auth::signed_in_text;
+use common::links::{Owner, named_page};
+use common::process::Process;
+use common::{Answer, http};
+use serde_json::{Value, json};
+
+const A: &str = "a@example.test";
+const NOW: &str = "2026-12-23T10:00:00Z";
+
+/// A fresh templates folder.
+fn folder() -> PathBuf {
+    let dir = common::fresh_dir("templates");
+    std::fs::create_dir_all(&dir).expect("the templates folder");
+    dir
+}
+
+/// Writes `bytes` as the file `name` of `dir`, its folders made.
+fn put(dir: &Path, name: &str, bytes: &[u8]) {
+    let file = dir.join(name);
+    std::fs::create_dir_all(file.parent().expect("a folder")).expect("the folder is made");
+    std::fs::write(file, bytes).expect("the template is written");
+}
+
+fn shape(value: Value) -> Shape {
+    serde_json::from_value(value).expect("a shape")
+}
+
+fn base(id: &str) -> Shape {
+    shape(json!({ "id": id, "kind": "baseStronglyAligned", "x": 0, "y": 0, "w": 416, "h": 400 }))
+}
+
+fn post_it(id: &str, text: Option<&str>) -> Shape {
+    let mut value = json!({ "id": id, "kind": "postIt", "x": 10, "y": 10, "w": 120, "h": 120 });
+    if let Some(text) = text {
+        value["text"] = json!(text);
+    }
+    shape(value)
+}
+
+/// A one-page document titled `title` whose page `page` holds a Base and a Post-it.
+fn one_page(title: &str, page: &str) -> Document {
+    let mut doc = Document {
+        shapes: vec![base("base-1"), post_it("postIt-2", None)],
+        pages: vec![named_page("page-1", page, Vec::new())],
+        next_id: 3,
+        ..Document::default()
+    };
+    doc.meta.title = Some(title.to_owned());
+    doc
+}
+
+/// The `.ttufx` bytes of `doc` with `assets`, encoded by the codec.
+fn ttufx(doc: &Document, assets: &[(&str, &[u8])]) -> Vec<u8> {
+    let assets: BTreeMap<String, Vec<u8>> = assets
+        .iter()
+        .map(|(id, bytes)| ((*id).to_owned(), bytes.to_vec()))
+        .collect();
+    board_file::encode(doc, &assets, NOW, "0.0.0-test").expect("an encoded file")
+}
+
+/// A valid one-page template titled `title`.
+fn valid(title: &str) -> Vec<u8> {
+    ttufx(&one_page(title, "Teams"), &[])
+}
+
+/// A valid template of two pages titled `title`.
+fn two_pages(title: &str) -> Vec<u8> {
+    let mut doc = one_page(title, "First");
+    doc.pages
+        .push(named_page("page-2", "Second", vec![base("base-9")]));
+    ttufx(&doc, &[])
+}
+
+/// The entries of the archive `file`, by name, in their order.
+fn entries(file: &[u8]) -> Vec<(String, Vec<u8>)> {
+    use std::io::Read;
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(file)).expect("an archive");
+    (0..archive.len())
+        .map(|i| {
+            let mut entry = archive.by_index(i).expect("an entry");
+            let mut bytes = Vec::new();
+            entry.read_to_end(&mut bytes).expect("the entry's bytes");
+            (entry.name().expect("a name").to_string(), bytes)
+        })
+        .collect()
+}
+
+/// An archive of the entries `entries`, deflated.
+fn archive(entries: &[(String, Vec<u8>)]) -> Vec<u8> {
+    use std::io::Write;
+    let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for (name, bytes) in entries {
+        writer
+            .start_file(name.as_str(), zip::write::SimpleFileOptions::default())
+            .expect("an entry");
+        writer.write_all(bytes).expect("the entry's bytes");
+    }
+    writer.finish().expect("an archive").into_inner()
+}
+
+/// `file` with the JSON entry `name` changed by `change`.
+fn with_json(file: &[u8], name: &str, change: impl Fn(&mut Value)) -> Vec<u8> {
+    let changed: Vec<(String, Vec<u8>)> = entries(file)
+        .into_iter()
+        .map(|(entry, bytes)| {
+            if entry == name {
+                let mut value: Value = serde_json::from_slice(&bytes).expect("JSON");
+                change(&mut value);
+                (entry, serde_json::to_vec(&value).expect("JSON"))
+            } else {
+                (entry, bytes)
+            }
+        })
+        .collect();
+    archive(&changed)
+}
+
+/// A prepared PNG (the bytes the pipeline gives, so that it keeps them unchanged).
+fn prepared_png(seed: u8) -> (AssetRef, Vec<u8>) {
+    let prepared = board_file::image::prepare(&common::png(&[seed, 2, 3, 4])).expect("a PNG");
+    let asset = AssetRef {
+        id: board_file::asset_id(&prepared.bytes),
+        mime: prepared.mime.to_owned(),
+        size: prepared.bytes.len() as u64,
+    };
+    (asset, prepared.bytes)
+}
+
+/// A one-page template holding an image of `asset` with the bytes `bytes`.
+fn pictured(asset: &AssetRef, bytes: &[u8]) -> Vec<u8> {
+    let mut doc = one_page("Pictured", "Teams");
+    doc.shapes.push(common::image("image-3", 200.0, &asset.id));
+    doc.assets = vec![asset.clone()];
+    doc.next_id = 4;
+    ttufx(&doc, &[(&asset.id, bytes)])
+}
+
+/// A server process on the templates folder `dir`, with the `extra` lines of configuration, and
+/// its first owner signed in.
+struct Server {
+    _fake: FakeProvider,
+    process: Process,
+    owner: Owner,
+}
+
+impl Server {
+    async fn start(dir: &Path, extra: &str) -> Server {
+        let fake = board_oidc_fake::start().await.expect("the fake provider");
+        let text = signed_in_text(
+            &fake,
+            &[A],
+            &format!("templates_dir = {:?}\n{extra}", dir.display().to_string()),
+        );
+        let config = Config::parse(&text).expect("a configuration");
+        let process = Process::start(&text);
+        let owner = Owner::sign_in(process.addr, &fake, &config, A).await;
+        Server {
+            _fake: fake,
+            process,
+            owner,
+        }
+    }
+
+    /// `GET path` by the signed-in owner, with its session, its token and the server's origin.
+    async fn get(&self, path: &str) -> Answer {
+        let headers = self.owner.headers_with(true, &self.owner.origin);
+        let headers: Vec<(&str, &str)> = headers
+            .iter()
+            .map(|(n, v)| (n.as_str(), v.as_str()))
+            .collect();
+        http(self.process.addr, "GET", path, &headers, b"").await
+    }
+
+    /// The listing of the catalogue, answered 200.
+    async fn catalogue(&self) -> Value {
+        let answer = self.get("/catalogue").await;
+        assert_eq!(
+            answer.status,
+            200,
+            "{}",
+            String::from_utf8_lossy(&answer.body)
+        );
+        answer.json()
+    }
+
+    /// The `template-refused` lines, as (file, reason).
+    async fn refusals(&self) -> Vec<(String, String)> {
+        let mut found: Vec<(String, String)> = self
+            .process
+            .wait_events("template-refused")
+            .await
+            .iter()
+            .map(|e| {
+                (
+                    e["file"].as_str().unwrap_or_default().to_owned(),
+                    e["reason"].as_str().unwrap_or_default().to_owned(),
+                )
+            })
+            .collect();
+        found.sort();
+        found
+    }
+}
+
+/// The ids of a listing, in its order.
+fn ids(listing: &Value) -> Vec<String> {
+    listing["templates"]
+        .as_array()
+        .unwrap_or_else(|| panic!("a list of templates in {listing}"))
+        .iter()
+        .map(|t| t["id"].as_str().expect("an id").to_owned())
+        .collect()
+}
+
+fn refusal(file: &str, reason: &str) -> (String, String) {
+    (file.to_owned(), reason.to_owned())
+}
+
+mod each_catalogue_entry_is_checked_at_start {
+    use super::*;
+
+    /// Each catalogue entry is checked at start › A valid one-page template is listed
+    #[tokio::test]
+    async fn a_valid_one_page_template_is_listed() {
+        let dir = folder();
+        let file = ttufx(&one_page("Team start", "Teams"), &[]);
+        put(&dir, "team-start.ttufx", &file);
+        let server = Server::start(&dir, "").await;
+        let listing = server.catalogue().await;
+        assert_eq!(
+            listing["templates"],
+            json!([{
+                "id": "team-start",
+                "title": "Team start",
+                "page": "Teams",
+                "elements": 2,
+                "images": 0,
+                "sha256": board_file::asset_id(&file),
+            }]),
+            "{listing}"
+        );
+    }
+
+    /// Each catalogue entry is checked at start › A template of two pages is left out
+    #[tokio::test]
+    async fn a_template_of_two_pages_is_left_out() {
+        let dir = folder();
+        put(&dir, "one.ttufx", &valid("One"));
+        put(&dir, "two.ttufx", &two_pages("Hidden title"));
+        let server = Server::start(&dir, "").await;
+        assert_eq!(ids(&server.catalogue().await), ["one"]);
+        assert_eq!(
+            server.refusals().await,
+            [refusal("two.ttufx", "not-one-page")]
+        );
+        for line in server.process.lines() {
+            assert!(!line.contains("Hidden title"), "{line}");
+        }
+    }
+
+    /// Each catalogue entry is checked at start › A file that is not a valid document is left out
+    #[tokio::test]
+    async fn a_file_that_is_not_a_valid_document_is_left_out() {
+        let dir = folder();
+        put(&dir, "broken.ttufx", b"not an archive");
+        let newer = with_json(&valid("Newer"), "manifest.json", |m| {
+            m["formatVersion"] = json!(board_file::FORMAT_VERSION + 1);
+        });
+        put(&dir, "newer.ttufx", &newer);
+        let unknown = with_json(&valid("Unknown"), "document.json", |d| {
+            d["pages"][0]["shapes"][1]["kind"] = json!("noSuchKind");
+        });
+        put(&dir, "unknown.ttufx", &unknown);
+        let server = Server::start(&dir, "").await;
+        assert_eq!(ids(&server.catalogue().await), Vec::<String>::new());
+        assert_eq!(
+            server.refusals().await,
+            [
+                refusal("broken.ttufx", "invalid-file"),
+                refusal("newer.ttufx", "too-new"),
+                refusal("unknown.ttufx", "invalid-file"),
+            ]
+        );
+    }
+
+    /// Each catalogue entry is checked at start › A template over its caps is left out
+    #[tokio::test]
+    async fn a_template_over_its_caps_is_left_out() {
+        let dir = folder();
+        let small = valid("Small");
+        // A Post-it text that deflates poorly, so that `big` is much larger than `small`.
+        let mut seed = 7u64;
+        let noise: String = (0..20_000)
+            .map(|_| {
+                seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+                char::from(b'a' + ((seed >> 33) % 26) as u8)
+            })
+            .collect();
+        let mut doc = one_page("Big", "Teams");
+        doc.shapes[1] = post_it("postIt-2", Some(&noise));
+        let big = ttufx(&doc, &[]);
+        assert!(
+            big.len() > small.len() + 1000,
+            "{} {}",
+            big.len(),
+            small.len()
+        );
+        put(&dir, "small.ttufx", &small);
+        put(&dir, "big.ttufx", &big);
+        let cap = small.len() + (big.len() - small.len()) / 2;
+        let server = Server::start(&dir, &format!("max_template_bytes = {cap}")).await;
+        assert_eq!(ids(&server.catalogue().await), ["small"]);
+        assert_eq!(
+            server.refusals().await,
+            [refusal("big.ttufx", "file-too-large")]
+        );
+    }
+
+    /// Each catalogue entry is checked at start › A template whose image does not pass the checks
+    /// is left out
+    #[tokio::test]
+    async fn a_template_whose_image_does_not_pass_the_checks_is_left_out() {
+        let dir = folder();
+        let (asset, bytes) = prepared_png(1);
+        put(&dir, "pictured.ttufx", &pictured(&asset, &bytes));
+        let fake_png = b"\x89PNG\r\n\x1a\nnot really an image".to_vec();
+        let fake_asset = AssetRef {
+            id: board_file::asset_id(&fake_png),
+            mime: "image/png".to_owned(),
+            size: fake_png.len() as u64,
+        };
+        put(&dir, "tampered.ttufx", &pictured(&fake_asset, &fake_png));
+        let server = Server::start(&dir, "").await;
+        let listing = server.catalogue().await;
+        assert_eq!(ids(&listing), ["pictured"]);
+        assert_eq!(listing["templates"][0]["images"], 1, "{listing}");
+        assert_eq!(
+            server.refusals().await,
+            [refusal("tampered.ttufx", "bad-image")]
+        );
+    }
+
+    /// Each catalogue entry is checked at start › Only top-level template files of a valid name
+    /// are read
+    #[tokio::test]
+    async fn only_top_level_template_files_of_a_valid_name_are_read() {
+        let dir = folder();
+        put(&dir, "ok.ttufx", &valid("Ok"));
+        put(&dir, "README.md", b"# Templates\n");
+        put(&dir, "Bad Name.ttufx", &valid("Bad name"));
+        put(&dir, ".hidden.ttufx", &valid("Hidden"));
+        put(&dir, "sub/inner.ttufx", &valid("Inner"));
+        let elsewhere = folder();
+        put(&elsewhere, "target.ttufx", &valid("Target"));
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(elsewhere.join("target.ttufx"), dir.join("link.ttufx"))
+            .expect("a symbolic link");
+        let server = Server::start(&dir, "").await;
+        assert_eq!(ids(&server.catalogue().await), ["ok"]);
+        assert_eq!(
+            server.refusals().await,
+            [
+                refusal("Bad Name.ttufx", "name"),
+                refusal("link.ttufx", "not-a-file"),
+            ]
+        );
+    }
+}
