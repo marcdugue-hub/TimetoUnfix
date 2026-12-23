@@ -151,7 +151,6 @@ mod a_page_template_is_a_one_page_document_file {
             1,
             &json!({
                 "shapes": [{ "id": "postIt-1", "kind": "postIt", "x": 0, "y": 0, "w": 120, "h": 120 }],
-                "settings": {},
                 "nextId": 2,
                 "assets": [],
             }),
