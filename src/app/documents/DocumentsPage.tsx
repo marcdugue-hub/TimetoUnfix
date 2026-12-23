@@ -116,9 +116,17 @@ export function DocumentsPage({
 	/** The board whose title is being edited, and the title typed. */
 	const [query, setQuery] = useState('')
 	/** The board whose Share dialog is open, with its pages and calls. */
-	const [sharing, setSharing] = useState<{ pages: BoardPage[]; calls: BoardShare } | null>(null)
+	const [sharing, setSharing] = useState<{
+		name: string
+		pages: BoardPage[]
+		calls: BoardShare
+	} | null>(null)
 	/** The board whose Versions dialog is open, with its title shown and its calls. */
-	const [versioning, setVersioning] = useState<{ title: string; calls: VersionsCalls } | null>(null)
+	const [versioning, setVersioning] = useState<{
+		name: string
+		title: string
+		calls: VersionsCalls
+	} | null>(null)
 	const [editing, setEditing] = useState<{ name: string; title: string } | null>(null)
 	/** The board whose More menu is open: at most one (design D3). */
 	const [openMenu, setOpenMenu] = useState<string | null>(null)
@@ -233,7 +241,8 @@ export function DocumentsPage({
 		if (csrf === null) return
 		const boardCalls = share(csrf, entry.name)
 		const answer = await boardCalls.readPages()
-		if (!('refused' in answer)) setSharing({ pages: answer.pages, calls: boardCalls })
+		if (!('refused' in answer))
+			setSharing({ name: entry.name, pages: answer.pages, calls: boardCalls })
 	}
 
 	/** Runs the action `id` of the More menu of `entry` (design D6). */
@@ -246,7 +255,12 @@ export function DocumentsPage({
 			case 'share':
 				return void openShare(entry)
 			case 'versions':
-				if (csrf !== null) setVersioning({ title: shown(entry), calls: versions(csrf, entry.name) })
+				if (csrf !== null)
+					setVersioning({
+						name: entry.name,
+						title: shown(entry),
+						calls: versions(csrf, entry.name),
+					})
 				return
 			case 'download':
 				return void download(entry)
@@ -471,7 +485,10 @@ export function DocumentsPage({
 						t={t}
 						pages={sharing.pages}
 						currentPage={sharing.pages[0]?.id ?? ''}
-						onClose={() => setSharing(null)}
+						onClose={() => {
+							setSharing(null)
+							moreButtons.current.get(sharing.name)?.focus()
+						}}
 					/>
 				)}
 				{versioning && (
@@ -479,7 +496,10 @@ export function DocumentsPage({
 						{...versioning.calls}
 						title={versioning.title}
 						t={t}
-						onClose={() => setVersioning(null)}
+						onClose={() => {
+							setVersioning(null)
+							moreButtons.current.get(versioning.name)?.focus()
+						}}
 					/>
 				)}
 			</main>

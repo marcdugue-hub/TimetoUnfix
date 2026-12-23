@@ -35,8 +35,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 # 5. The focus after a dialog (`documents-page`, `sharing`; design D5)
 
-- [ ] 5.1 Red (`e2e/documents-row-more-menu.spec.ts`): `describe('A Versions dialog returns the focus to its More button')`, `The focus returns to More when the Versions dialog closes`; `describe('The Share dialog of a board row returns the focus to its More button')`, `The focus returns to More when the Share dialog closes`. Run `$PORTS npx playwright test e2e/documents-row-more-menu.spec.ts --project=chromium -g "returns the focus to its More button"`, expected failure: More of "Plan" is not focused (the focus is on `body`).
-- [ ] 5.2 Green: the `onClose` of the Share and Versions dialogs of the page focuses the More button of their board. Run the command of 5.1.
+- [x] 5.1 Red (`e2e/documents-row-more-menu.spec.ts`): `describe('A Versions dialog returns the focus to its More button')`, `The focus returns to More when the Versions dialog closes`; `describe('The Share dialog of a board row returns the focus to its More button')`, `The focus returns to More when the Share dialog closes`. Run `$PORTS npx playwright test e2e/documents-row-more-menu.spec.ts --project=chromium -g "returns the focus to its More button"`, expected failure: More of "Plan" is not focused (the focus is on `body`).
+- [x] 5.2 Green: the `onClose` of the Share and Versions dialogs of the page focuses the More button of their board. Run the command of 5.1.
 
 # 6. The words in the page (`documents-page`)
 
