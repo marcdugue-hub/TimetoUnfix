@@ -457,3 +457,23 @@ test.describe('Hiding the Diagram family hides the connection handles', () => {
 		expect(moved.connector?.to.y).toBeCloseTo(150, 6)
 	})
 })
+
+test.describe('Switching the current page', () => {
+	test('Switching to a page that hides the family of the armed tool disarms it', async ({
+		page,
+	}) => {
+		await seed(page, pagesNamed(['Page 1', 'Page 2']))
+		await setTools(page, 'Page 2', [['unfix', 'owner']], false)
+		expect(await currentPage(page)).toBe('p1')
+		await armTool(page, 'crewBar')
+		expect(await pressedTools(page)).toEqual(['crewBar'])
+		await openPageList(page)
+		await pageRow(page, 'Page 2').click()
+		await expect.poll(() => currentPage(page)).toBe('p2')
+		await page.keyboard.press('Escape')
+		await expect(pageListMenu(page)).toBeHidden()
+		expect(await pressedTools(page)).toEqual([])
+		await click(page, { x: 600, y: 400 })
+		expect(await readShapes(page)).toEqual([])
+	})
+})
