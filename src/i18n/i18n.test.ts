@@ -850,6 +850,31 @@ describe('The background dialog of a page is named in both languages', () => {
 	})
 })
 
+describe('The Tools dialog of a page is named in both languages', () => {
+	/** The words of the Tools action and dialog (change `page-tool-sets`), English then French. */
+	const WORDS: Record<string, [string, string]> = {
+		'pages.tools': ['Tools…', 'Outils…'],
+		'pages.toolsDialog': ['Tools of the page “{name}”', 'Outils de la page « {name} »'],
+		'pages.toolsFamily.unfix': ['unFIX', 'unFIX'],
+		'pages.toolsFamily.common': ['Common', 'Commun'],
+		'pages.toolsFamily.diagram': ['Diagram', 'Diagramme'],
+		'pages.toolsFamily.presentation': ['Presentation', 'Présentation'],
+		'pages.toolsColumn.owner': ['Owner', 'Propriétaire'],
+		'pages.toolsColumn.participants': ['Participants', 'Participants'],
+		'pages.toolsSwitch': ['{family} for {column}', '{family} pour {column}'],
+		'pages.toolsClose': ['Close', 'Fermer'],
+	}
+
+	it('The Tools dialog words are in both dictionaries', () => {
+		const en = dictionaries.en as Record<string, string>
+		const fr = dictionaries.fr as Record<string, string>
+		for (const [key, [english, french]] of Object.entries(WORDS)) {
+			expect(en[key], key).toBe(english)
+			expect(fr[key], key).toBe(french)
+		}
+	})
+})
+
 describe('The shape toolbar and the palette colors are named in both languages', () => {
 	const names: Record<Language, { picker: string[]; light: string[] }> = {
 		en: {
