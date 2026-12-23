@@ -647,3 +647,19 @@ mod signed_in_owners_read_the_catalogue {
         }
     }
 }
+
+mod only_signed_in_owners_read_the_catalogue {
+    use super::*;
+
+    /// Only signed-in owners read the catalogue › A request without a session is refused
+    #[tokio::test]
+    async fn a_request_without_a_session_is_refused() {
+        let dir = folder();
+        put(&dir, "team-start.ttufx", &valid("Team start"));
+        let server = Server::start(&dir, "").await;
+        for path in ["/catalogue", "/catalogue/team-start", "/catalogue/other"] {
+            let answer = http(server.process.addr, "GET", path, &[], b"").await;
+            assert_eq!(answer.status, 403, "{path}: {} bytes", answer.body.len());
+        }
+    }
+}
