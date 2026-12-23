@@ -469,3 +469,22 @@ mod the_whole_catalogue_stays_within_its_caps {
         assert!(server.process.events("catalogue-refused").is_empty());
     }
 }
+
+mod the_catalogue_changes_only_with_a_restart {
+    use super::*;
+
+    /// The catalogue changes only with a restart › A template added while the server runs is not
+    /// listed
+    #[tokio::test]
+    async fn a_template_added_while_the_server_runs_is_not_listed() {
+        let dir = folder();
+        put(&dir, "first.ttufx", &valid("First"));
+        let server = Server::start(&dir, "").await;
+        assert_eq!(ids(&server.catalogue().await), ["first"]);
+        put(&dir, "second.ttufx", &valid("Second"));
+        assert_eq!(ids(&server.catalogue().await), ["first"]);
+        drop(server);
+        let restarted = Server::start(&dir, "").await;
+        assert_eq!(ids(&restarted.catalogue().await), ["first", "second"]);
+    }
+}
