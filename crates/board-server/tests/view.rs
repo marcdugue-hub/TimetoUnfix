@@ -313,4 +313,47 @@ mod a_guest_is_offered_the_participants_column_of_its_page {
             "{welcome}"
         );
     }
+
+    /// The message of a patch that sets the tool set of the page `id` to `hidden`.
+    fn page_tools(id: &str, hidden: Value) -> Value {
+        json!({ "t": "patch", "patch": {
+            "v": board_model::PATCH_VERSION, "base": 0,
+            "ops": [{ "op": "pageTools", "id": id, "hidden": hidden }]
+        } })
+    }
+
+    /// A guest is offered the Participants column of its page › A change of the tool set of an
+    /// unshared page is not relayed
+    #[tokio::test]
+    async fn a_change_of_the_tool_set_of_an_unshared_page_is_not_relayed() {
+        let (_fake, _config, owner, mut socket) = board_of_pages(&["Today", "Target"]).await;
+        let (mut guest, welcome) = guest_of(&owner, &["today"]).await;
+        let seq = welcome["seq"].as_u64().expect("a sequence number");
+        send(
+            &mut socket,
+            page_tools("target", json!({ "participants": ["diagram"] })),
+        )
+        .await;
+        let message = recv_patch(&mut guest).await;
+        assert_eq!(message["seq"], seq + 1, "{message}");
+        assert_eq!(message["patch"]["ops"], json!([]), "{message}");
+    }
+
+    /// A guest is offered the Participants column of its page › A guest's palette follows the
+    /// Participants column (the server side: the change of a shared page reaches the guest)
+    #[tokio::test]
+    async fn a_guests_palette_follows_the_participants_column() {
+        let (_fake, _config, owner, mut socket) = board_of_pages(&["Today"]).await;
+        let (mut guest, welcome) = guest_of(&owner, &["today"]).await;
+        let seq = welcome["seq"].as_u64().expect("a sequence number");
+        let hidden = json!({ "participants": ["unfix", "diagram"] });
+        send(&mut socket, page_tools("today", hidden.clone())).await;
+        let message = recv_patch(&mut guest).await;
+        assert_eq!(message["seq"], seq + 1, "{message}");
+        assert_eq!(
+            message["patch"]["ops"],
+            json!([{ "op": "pageTools", "id": "today", "hidden": hidden }]),
+            "{message}"
+        );
+    }
 }
