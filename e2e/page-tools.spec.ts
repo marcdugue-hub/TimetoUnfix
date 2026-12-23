@@ -2,10 +2,14 @@ import { expect, test } from '@playwright/test'
 import {
 	ALL_GROUPS,
 	base,
+	cardsButton,
+	cardsDialog,
 	closeToolsAndList,
 	closeToolsDialog,
 	currentPage,
 	frame,
+	groupButtons,
+	openCards,
 	openEditor,
 	openPageList,
 	openToolsDialog,
@@ -21,6 +25,7 @@ import {
 	pageRow,
 	pagesNamed,
 	paletteGroupIds,
+	paletteTiles,
 	postIt,
 	readHistory,
 	readShapes,
@@ -31,9 +36,11 @@ import {
 	statesWithOff,
 	switchStates,
 	TOOL_FAMILIES,
+	type ToolFamilyName,
 	toolSwitch,
 	toolsDialog,
 	toScreen,
+	undo,
 	withHiddenTools,
 } from './helpers'
 
@@ -290,5 +297,73 @@ test.describe('Each page has a tool set of four families in two columns', () => 
 		)
 		await expect(page.getByTestId('palette')).toHaveCount(0)
 		expect(await readShapes(page)).toEqual(before)
+	})
+})
+
+test.describe('The palette offers the families of the tool set of the current page', () => {
+	/** A local document of one page hiding `owner` in its Owner column. */
+	const hiding = (...owner: ToolFamilyName[]) =>
+		withHiddenTools(pagesNamed(['Page 1']), 0, { owner })
+
+	test('Hiding unFIX leaves the Common, Diagram and Presentation tools', async ({ page }) => {
+		await seed(page, hiding('unfix'))
+		await expect
+			.poll(() => paletteGroupIds(page))
+			.toEqual(['palette-group-facilitation', 'palette-group-shapes'])
+		expect(await groupButtons(page, 'palette-group-facilitation')).toEqual([
+			'palette-postIt',
+			'palette-text',
+			'palette-frame',
+			'palette-import-image',
+		])
+		await expect(paletteTiles(page)).toHaveCount(9)
+	})
+
+	test('Hiding Common leaves the Legend and Cards buttons after the Frame tile', async ({
+		page,
+	}) => {
+		await seed(page, hiding('common'))
+		await expect(paletteTiles(page)).toHaveCount(33)
+		expect(await groupButtons(page, 'palette-group-facilitation')).toEqual([
+			'palette-frame',
+			'palette-legend',
+			'palette-cards',
+		])
+		await expect(page.getByTestId('palette-import-image')).toHaveCount(0)
+	})
+
+	test('Hiding Diagram removes the Shapes group', async ({ page }) => {
+		await seed(page, hiding('diagram'))
+		await expect.poll(() => paletteGroupIds(page)).toEqual(ALL_GROUPS.slice(0, 6))
+		await expect(paletteTiles(page)).toHaveCount(29)
+	})
+
+	test('Hiding Presentation removes the Frame tile', async ({ page }) => {
+		await seed(page, hiding('presentation'))
+		await expect(paletteTiles(page)).toHaveCount(34)
+		expect(await groupButtons(page, 'palette-group-facilitation')).toEqual([
+			'palette-postIt',
+			'palette-text',
+			'palette-legend',
+			'palette-cards',
+			'palette-import-image',
+		])
+	})
+
+	test('Hiding unFIX closes the cards dialog', async ({ page }) => {
+		await openCards(page)
+		await openToolsDialog(page, 'Page 1')
+		await toolSwitch(page, 'unfix', 'owner').click()
+		await expect(toolSwitch(page, 'unfix', 'owner')).toHaveAttribute('aria-checked', 'false')
+		await closeToolsDialog(page)
+		await expect(cardsDialog(page)).toBeHidden()
+		await expect(cardsButton(page)).toHaveCount(0)
+	})
+
+	test('The palette follows an undo of the tool set', async ({ page }) => {
+		await setTools(page, 'Page 1', [['diagram', 'owner']], false)
+		await expect(page.getByTestId('palette-group-shapes')).toHaveCount(0)
+		await undo(page)
+		await expect(page.getByTestId('palette-group-shapes')).toBeVisible()
 	})
 })
