@@ -370,3 +370,187 @@ mod a_personal_template_file_is_checked_like_an_import {
         assert!(list(&a).await.is_empty(), "A has no template");
     }
 }
+mod an_owner_makes_a_personal_template_from_a_file {
+    use super::*;
+
+    /// An owner makes a personal template from a file › A one-page file becomes a personal
+    /// template
+    #[tokio::test]
+    async fn a_one_page_file_becomes_a_personal_template() {
+        let (_fake, _config, a) = signed_in(&[A]).await;
+        let file = ttufx(
+            &one_page(
+                "  Teams  ",
+                "Crews",
+                vec![base("base-1"), post_it("postIt-2", 500.0)],
+            ),
+            &[],
+        );
+        let id = imported(&a, &file).await;
+        let listed = entry(&a, &id).await;
+        assert_eq!(listed["title"], "Teams");
+        assert_eq!(listed["page"], "Crews");
+        assert_eq!(listed["elements"], 2);
+        let download = by(&a, "GET", &format!("/templates/{id}"), b"").await;
+        assert_status(&download, 200);
+        assert_eq!(download.body, file, "the bytes that were sent");
+    }
+}
+
+/// `PUT /templates/<id>/title` of `title` by `owner`.
+async fn rename(owner: &Owner, id: &str, title: &str) -> Answer {
+    let body = json!({ "title": title }).to_string();
+    by(owner, "PUT", &format!("/templates/{id}/title"), body.as_bytes()).await
+}
+
+/// `POST /templates/<id>/duplicate` titled `title` by `owner`.
+async fn duplicate(owner: &Owner, id: &str, title: &str) -> Answer {
+    let body = json!({ "title": title }).to_string();
+    by(
+        owner,
+        "POST",
+        &format!("/templates/{id}/duplicate"),
+        body.as_bytes(),
+    )
+    .await
+}
+
+/// `PUT /templates/<id>` of `bytes` by `owner`.
+async fn save(owner: &Owner, id: &str, bytes: &[u8]) -> Answer {
+    by(owner, "PUT", &format!("/templates/{id}"), bytes).await
+}
+
+/// The bytes `GET /templates/<id>` gives `owner`, answered 200.
+async fn download(owner: &Owner, id: &str) -> Vec<u8> {
+    let answer = by(owner, "GET", &format!("/templates/{id}"), b"").await;
+    assert_status(&answer, 200);
+    answer.body
+}
+
+/// The bounds of a test decode of a template file.
+fn bounds() -> board_file::Bounds {
+    board_file::Bounds {
+        entries: 10_000,
+        unpacked: 268_435_456,
+    }
+}
+
+mod an_owner_reads_and_saves_its_personal_template {
+    use super::*;
+
+    /// An owner reads and saves its personal template › An owner downloads its template
+    #[tokio::test]
+    async fn an_owner_downloads_its_template() {
+        let (_fake, _config, a) = signed_in(&[A]).await;
+        let file = posts("Teams", 1);
+        let id = imported(&a, &file).await;
+        let answer = by(&a, "GET", &format!("/templates/{id}"), b"").await;
+        assert_status(&answer, 200);
+        assert_eq!(answer.body, file);
+        assert_eq!(answer.header("content-type"), Some("application/zip"));
+        assert_eq!(
+            answer.header("content-disposition"),
+            Some(format!("attachment; filename=\"{id}.ttufx\"").as_str())
+        );
+        assert_eq!(answer.header("cache-control"), Some("private, no-cache"));
+        assert_eq!(answer.header("x-content-type-options"), Some("nosniff"));
+        let opened = board_file::decode_template(&answer.body, bounds()).expect("one page");
+        assert_eq!(opened.document.pages.len(), 1);
+    }
+
+    /// An owner reads and saves its personal template › An owner saves its template
+    #[tokio::test]
+    async fn an_owner_saves_its_template() {
+        let (_fake, _config, a) = signed_in(&[A]).await;
+        let id = imported(&a, &posts("Teams", 1)).await;
+        let before = entry(&a, &id).await["updated"].as_i64().expect("a time");
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        let file = posts("Other", 2);
+        assert_status(&save(&a, &id, &file).await, 204);
+        assert_eq!(download(&a, &id).await, file);
+        let listed = entry(&a, &id).await;
+        assert_eq!(listed["title"], "Teams", "the title is kept");
+        assert_eq!(listed["elements"], 2);
+        assert!(
+            listed["updated"].as_i64().expect("a time") > before,
+            "a later update: {listed}"
+        );
+    }
+
+    /// An owner reads and saves its personal template › A refused save keeps the template
+    #[tokio::test]
+    async fn a_refused_save_keeps_the_template() {
+        let (_fake, _config, a) = signed_in(&[A]).await;
+        let file = posts("Teams", 1);
+        let id = imported(&a, &file).await;
+        assert_refused(&save(&a, &id, &two_pages()).await, 400, "not-one-page");
+        assert_eq!(download(&a, &id).await, file);
+    }
+}
+
+mod an_owner_renames_duplicates_and_deletes_its_personal_templates {
+    use super::*;
+
+    /// An owner renames, duplicates and deletes its personal templates › The server renames a
+    /// template
+    #[tokio::test]
+    async fn the_server_renames_a_template() {
+        let (_fake, _config, a) = signed_in(&[A]).await;
+        let id = imported(&a, &posts("Teams", 1)).await;
+        assert_status(&rename(&a, &id, "  Crews  ").await, 204);
+        assert_eq!(titles(&a).await, ["Crews"]);
+        assert_refused(&rename(&a, &id, "   ").await, 400, "bad-title");
+        assert_eq!(titles(&a).await, ["Crews"]);
+    }
+
+    /// An owner renames, duplicates and deletes its personal templates › A duplicate is an
+    /// independent template
+    #[tokio::test]
+    async fn a_duplicate_is_an_independent_template() {
+        let (_fake, _config, a) = signed_in(&[A]).await;
+        let id = imported(&a, &posts("Teams", 1)).await;
+        let answer = duplicate(&a, &id, "Copy of Teams").await;
+        assert_status(&answer, 200);
+        let copy = answer.json()["id"].as_str().expect("an id").to_owned();
+        assert_ne!(copy, id);
+        assert_eq!(copy.chars().count(), 22, "{copy}");
+        assert_status(&save(&a, &copy, &posts("Two", 2)).await, 204);
+        let copied = entry(&a, &copy).await;
+        assert_eq!(copied["title"], "Copy of Teams");
+        assert_eq!(copied["elements"], 2);
+        let first = entry(&a, &id).await;
+        assert_eq!(first["title"], "Teams");
+        assert_eq!(first["elements"], 1);
+    }
+
+    /// An owner renames, duplicates and deletes its personal templates › The server deletes a
+    /// template for good
+    #[tokio::test]
+    async fn the_server_deletes_a_template_for_good() {
+        let web = common::fresh_dir("web");
+        std::fs::write(web.join("index.html"), "<!doctype html><title>TimeToUnfix</title>")
+            .expect("the page");
+        let (_fake, config, a) =
+            signed_in_with(&[A], &format!("web_root = {:?}", web.display().to_string())).await;
+        let id = imported(&a, &posts("Teams", 1)).await;
+        assert_status(&by(&a, "DELETE", &format!("/templates/{id}"), b"").await, 204);
+        assert!(list(&a).await.is_empty(), "the list no longer holds it");
+        assert_refused(
+            &by(&a, "GET", &format!("/templates/{id}"), b"").await,
+            404,
+            "not-found",
+        );
+        assert_eq!(
+            count(
+                &config,
+                &format!("SELECT COUNT(*) FROM personal_templates WHERE id = '{id}'")
+            ),
+            0,
+            "no row of it"
+        );
+        // The bare route names no template and is never the page (design D3).
+        let bare = by(&a, "GET", "/templates/", b"").await;
+        assert_eq!(bare.status, 404, "{}", String::from_utf8_lossy(&bare.body));
+        assert!(bare.body.is_empty(), "{}", String::from_utf8_lossy(&bare.body));
+    }
+}
