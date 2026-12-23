@@ -3,6 +3,7 @@ import type { Document } from '../src/core-pkg/board'
 import {
 	ALL_GROUPS,
 	armTool,
+	bar,
 	base,
 	cardsButton,
 	cardsDialog,
@@ -12,8 +13,10 @@ import {
 	connector,
 	currentPage,
 	drag,
+	editingId,
 	frame,
 	groupButtons,
+	modifier,
 	openCards,
 	openEditor,
 	openPageList,
@@ -560,5 +563,33 @@ test.describe('Changing the tool set of a page is one undo step', () => {
 		await expect.poll(() => pageNames(page)).toEqual(['Page 1', 'Page 2'])
 		await expect(pageControl(page)).toHaveText('Page 2')
 		await expect(page.getByTestId('palette-group-shapes')).toHaveCount(0)
+	})
+})
+
+test.describe('Existing elements stay editable whatever the tool set', () => {
+	test('A Crew bar stays editable with unFIX hidden', async ({ page }) => {
+		await seed(page, { shapes: [bar('C', undefined, 300, 300, 200, 44)] })
+		await setTools(page, 'Page 1', [['unfix', 'owner']], false)
+		await expect(page.getByTestId('palette-group-crew')).toHaveCount(0)
+		const at = await toScreen(page, { x: 400, y: 322 })
+		await page.mouse.dblclick(at.x, at.y)
+		await expect.poll(() => editingId(page)).toBe('C')
+		await page.keyboard.type('Payments')
+		await click(page, { x: 900, y: 700 })
+		await expect.poll(async () => (await readShape(page, 'C')).text ?? '').toContain('Payments')
+	})
+
+	test('A rectangle of a hidden family is duplicated', async ({ page }) => {
+		await seed(page, {
+			shapes: [rect('R', 300, 300)],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await setTools(page, 'Page 1', [['diagram', 'owner']], false)
+		await click(page, { x: 380, y: 350 })
+		expect(await selectedIds(page)).toEqual(['R'])
+		await page.keyboard.press(`${await modifier(page)}+d`)
+		await expect
+			.poll(async () => (await readShapes(page)).filter((s) => s.kind === 'shapeRect').length)
+			.toBe(2)
 	})
 })
