@@ -77,8 +77,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 9. Review screenshots (`review-screenshots`)
 
-- [ ] 9.1 Red (`e2e/screens/screens.ts` and a new `e2e/screens/page-tools.screen.ts`): declare `page-tools-dialog`, `page-tools-dialog-fr`, `page-tools-guest` and `page-tools-guest-fr` (all `online: true`, so each is also captured themed) with a test per screen that fails when the picture is missing. Run `$PORTS npm run screenshots -- page-tools-dialog page-tools-dialog-fr page-tools-guest page-tools-guest-fr`, expected failure: non-zero exit, the screens are not declared or not captured.
-- [ ] 9.2 Green: the capture code of the three screens. Run the command of 9.1: status 0 and the eight files (four screens, each plain and `--themed`) in `screenshots/page-tool-sets/`; link them in the pull request for review.
+- [x] 9.1 Red (`e2e/screens/screens.ts` and a new `e2e/screens/page-tools.screen.ts`): declare `page-tools-dialog`, `page-tools-dialog-fr`, `page-tools-guest` and `page-tools-guest-fr` (all `online: true`, so each is also captured themed) with a test per screen that fails when the picture is missing. Run `$PORTS npm run screenshots -- page-tools-dialog page-tools-dialog-fr page-tools-guest page-tools-guest-fr`, expected failure: non-zero exit, the screens are not declared or not captured.
+- [x] 9.2 Green: the capture code of the three screens. Run the command of 9.1: status 0 and the eight files (four screens, each plain and `--themed`) in `screenshots/page-tool-sets/`; link them in the pull request for review.
 
 ## 10. Final checks
 
