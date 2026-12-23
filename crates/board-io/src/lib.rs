@@ -1245,6 +1245,22 @@ pub fn template_file(
     now: &str,
     app_version: &str,
 ) -> Result<Vec<u8>, board_file::TemplateError> {
-    let _ = (bytes, now, app_version);
-    todo!()
+    let opened = board_file::decode_template(bytes, TEMPLATE_BOUNDS)?;
+    let doc = board_core::template::page_template(&opened.document, &opened.document.pages[0].id);
+    let doc = board_model::Document {
+        meta: board_model::Meta {
+            title: None,
+            ..doc.meta
+        },
+        ..doc
+    };
+    encode(&doc, &opened.assets, now, app_version)
+        .map_err(|_| board_file::TemplateError::Open(OpenError::InvalidFile))
 }
+
+/// The bounds a page template is read within on the page: the default import bounds of the server
+/// (`max_import_entries`, `max_import_unpacked_bytes`).
+pub const TEMPLATE_BOUNDS: board_file::Bounds = board_file::Bounds {
+    entries: 10_000,
+    unpacked: 268_435_456,
+};

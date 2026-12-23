@@ -81,6 +81,10 @@ None: no stored format, no configuration, no schema changes.
 13. Review cuts to fit the apply in one part (about 2 h 30): no Vitest file for `catalogue.ts` (covered by e2e and the layering rule), no refactor task shared with `duplicate_page_body`, the French and theme scenarios written as guards with the Green that adds the words (the dictionaries must hold both languages at once), the press outside the menu specified but not tested on its own.
 14. The refused insertion is tested with a catalogue template holding an image under a small `admin_quota_bytes` (A is the first owner, the admin of `startSignedIn`), so that the template itself is not stopped by the quota before the test.
 
+## Choices made at apply
+
+- A1. `template_file` takes `now` and `app_version` besides the bytes (`template_file(bytes, now, app_version)`): the codec writes them in the manifest and the core reads no clock, as `save_bytes` and `encode_document` do. The page reads within `board_io::TEMPLATE_BOUNDS`, the server's default import bounds (10 000 entries, 256 MiB unpacked).
+
 ## Open Questions
 
 None blocking.
