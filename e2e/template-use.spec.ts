@@ -12,9 +12,11 @@ import {
 	startSignedIn,
 	welcomeRoles,
 } from './helpers/auth'
+import { readShapes } from './helpers/editor'
 import { base, postIt } from './helpers/fixtures'
 import { joinAs, linkAddress, makeLink, openLink } from './helpers/links'
 import type { TestOwner } from './helpers/owners'
+import { pageNames } from './helpers/pages'
 import { uniqueBoard } from './helpers/participants'
 import { openTemplate, templateFile, templateTitled } from './helpers/templates'
 
@@ -139,6 +141,52 @@ test.describe('Only a signed-in owner of an online board is offered the Template
 		await openTemplate(page, server, id)
 		await expect(fileGroup(page)).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Templates', exact: true })).toHaveCount(0)
+		await page.context().close()
+	})
+})
+
+/** Opens the Templates menu of `page`: the menu. */
+async function openTemplatesMenu(page: Page, name = 'Templates') {
+	await fileGroup(page).getByRole('button', { name, exact: true }).click()
+	const menu = page.getByRole('menu')
+	await expect(menu).toBeVisible()
+	return menu
+}
+
+test.describe('The Templates menu lists the server and personal templates', () => {
+	test('The Templates menu lists both sections', async ({ browser }) => {
+		const { page } = await ownerBoard(browser, owner(2), 'templates both sections')
+		await templateTitled(page, 'Crews', [postIt('postIt-1', 100, 100)])
+		const menu = await openTemplatesMenu(page)
+		const server = menu.getByRole('group', { name: 'Server templates' })
+		const mine = menu.getByRole('group', { name: 'My templates' })
+		await expect(server.getByRole('menuitem')).toHaveText(['Team start'])
+		await expect(mine.getByRole('menuitem')).toHaveText(['Crews'])
+		const headings = await menu.getByRole('heading').allTextContents()
+		expect(headings).toEqual(['Server templates', 'My templates'])
+		await page.context().close()
+	})
+
+	test('An empty section says so', async ({ browser }) => {
+		const { page } = await ownerBoard(browser, owner(3), 'templates empty section')
+		const menu = await openTemplatesMenu(page)
+		await expect(
+			menu.getByRole('group', { name: 'Server templates' }).getByRole('menuitem'),
+		).toHaveText(['Team start'])
+		const mine = menu.getByRole('group', { name: 'My templates' })
+		await expect(mine).toContainText('No templates')
+		await expect(mine.getByRole('menuitem')).toHaveCount(0)
+		await page.context().close()
+	})
+
+	test('Escape closes the Templates menu', async ({ browser }) => {
+		const { page } = await ownerBoard(browser, owner(4), 'templates escape')
+		await openTemplatesMenu(page)
+		await page.keyboard.press('Escape')
+		await expect(page.getByRole('menu')).toHaveCount(0)
+		await expect(templatesButton(page)).toBeFocused()
+		expect(await pageNames(page)).toHaveLength(1)
+		expect(await readShapes(page)).toEqual([])
 		await page.context().close()
 	})
 })
