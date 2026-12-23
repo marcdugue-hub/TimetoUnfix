@@ -584,6 +584,38 @@ function templateDeletion(page: import('@playwright/test').Page, name = 'Delete 
 }
 
 test.describe('Each template row groups its actions in a More menu', () => {
+	test('The More menu of a template lists its actions', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(40))
+		await templateTitled(page, 'Crews')
+		await page.reload()
+		await templateMore(page, 'Crews').click()
+		const menu = page.getByRole('menu', { name: 'More actions for Crews' })
+		await expect(menu).toBeVisible()
+		const items = await menu
+			.locator('[role="menuitem"], [role="separator"]')
+			.evaluateAll((nodes) =>
+				nodes.map((n) => (n.getAttribute('role') === 'separator' ? '—' : (n.textContent ?? ''))),
+			)
+		expect(items).toEqual(['Rename', 'Duplicate', '—', 'Delete'])
+		await page.context().close()
+	})
+
+	test('The template More menu works from the keyboard', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(41))
+		await templateTitled(page, 'Crews')
+		await page.reload()
+		const more = templateMore(page, 'Crews')
+		await more.focus()
+		await page.keyboard.press('Enter')
+		await expect(page.getByRole('menuitem', { name: 'Rename' })).toBeFocused()
+		await page.keyboard.press('End')
+		await expect(page.getByRole('menuitem', { name: 'Delete' })).toBeFocused()
+		await page.keyboard.press('Escape')
+		await expect(page.getByRole('menu')).toHaveCount(0)
+		await expect(more).toBeFocused()
+		await page.context().close()
+	})
+
 	test('The owner renames a template', async ({ browser }) => {
 		const page = await onDocuments(browser, server, owner(35))
 		await templateTitled(page, 'Crews')
