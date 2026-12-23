@@ -89,4 +89,11 @@ Choices made beyond the brief, to confirm or overturn at review:
 8. **Confirmed capability**: the palette and page management are empty while an online join awaits its role; the lost-connection read-only state is not a view-only mode (the list keeps its commands, which change nothing while it reconnects).
 9. **Undo**: a press that changes nothing records nothing; an online undo of a tool-set step is skipped when another owner changed either column of that page since.
 10. **Screens**: the four Tools screens are captured online, so each also has a themed picture.
+11. **Choices of the apply, Part A** (2026-12-23):
+    - `ToolFamily::of` maps the `Connector` definition family to Diagram (the connector is drawn from the connection handles); no tile has that family, so the palette is unchanged by it.
+    - The connection handles go with Diagram as the handles of the connection source (and their press); while the end of an existing connector is dragged, the handles of the elements it may attach to still light up, so that editing an existing connector stays as it is.
+    - `HiddenTools` lives in `board-model` with `ToolColumn`; `Page.hidden_tools` was first added as a `#[serde(skip)]` stub in the Red commit of 1.2 so that the Green of 1.3 touched no test file holding a `Page` literal.
+    - The session column is a core field defaulting to Owner (`SetToolColumn` is handled before the read-only copy, like `SetReadOnly`), so every existing test and replay keeps the four families.
+    - The page-side key of a `pageTools` operation in flight (`src/app/collab/pending.ts`) is `page:<id>`, the key of a rename and a background: an own change of a page in flight holds back a remote one of the same page, as for a background.
+    - A reader's palette keeps the Legend and Cards buttons whatever the tool set (`paletteGroups(definitions, offered, { reader: true })`), the coordinator's decision of 2026-12-23.
 
