@@ -576,6 +576,40 @@ fn template_calls(id: &str) -> Vec<(&'static str, String, Vec<u8>, bool)> {
 mod only_the_owning_account_reaches_a_personal_template {
     use super::*;
 
+    /// Only the owning account reaches a personal template › The template routes need the
+    /// session, its token and the server's origin
+    #[tokio::test]
+    async fn the_template_routes_need_the_session_its_token_and_the_servers_origin() {
+        let (_fake, _config, a) = signed_in(&[A]).await;
+        let file = posts("Teams", 1);
+        let id = imported(&a, &file).await;
+        let board = by(&a, "POST", "/documents", b"").await.json()["name"]
+            .as_str()
+            .expect("a board")
+            .to_owned();
+        let guest = a
+            .token(&board, "guest", &[board_model::DEFAULT_PAGE_ID])
+            .await;
+        for (method, path, body, writes) in template_calls(&id) {
+            let anonymous = call_with(&a, method, &path, &[], &body).await;
+            assert_refused(&anonymous, 403, "forbidden");
+            let separator = if path.contains('?') { '&' } else { '?' };
+            let linked = format!("{path}{separator}link={guest}");
+            let by_link = call_with(&a, method, &linked, &[], &body).await;
+            assert_refused(&by_link, 403, "forbidden");
+            let tokenless = a.headers_with(false, &a.origin);
+            let answer = call_with(&a, method, &path, &tokenless, &body).await;
+            assert_refused(&answer, 403, "forbidden");
+            if writes {
+                let foreign = a.headers_with(true, EVIL);
+                let answer = call_with(&a, method, &path, &foreign, &body).await;
+                assert_refused(&answer, 403, "forbidden");
+            }
+        }
+        assert_eq!(download(&a, &id).await, file, "Teams is unchanged");
+        assert_eq!(titles(&a).await, ["Teams"], "A has one template");
+    }
+
     /// Only the owning account reaches a personal template › Another owner's template is not
     /// found
     #[tokio::test]
