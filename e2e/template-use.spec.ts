@@ -513,7 +513,10 @@ async function newBoardFrom(page: Page, name: string): Promise<void> {
 	await fromTemplateButton(page).click()
 	const dialog = page.getByRole('dialog', { name: 'New board from template' })
 	await dialog.getByRole('button', { name, exact: true }).click()
-	await page.waitForURL(/[?&]board=/)
+	await expect(page).toHaveURL(/\?board=[A-Za-z0-9_-]{22}$/)
+	await expect(page.getByTestId('board')).toBeVisible()
+	// The documents page opens the board without the test hook: open it again with the hook.
+	await page.goto(`${page.url()}&e2e=1`)
 	await page.waitForFunction(() => window.__e2e?.ready === true)
 	// Joined as a signed-in owner: the Templates button is offered.
 	await expect(templatesButton(page)).toHaveCount(1)
