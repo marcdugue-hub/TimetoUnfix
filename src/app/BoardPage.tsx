@@ -931,6 +931,7 @@ export function BoardPage({
 						},
 					)
 					c.setSaveHandler(() => saves.now())
+					c.setHiddenCommands(TEMPLATE_HIDDEN_COMMANDS)
 					const stopChanges = c.onDelta((delta) => {
 						if (delta.patch) saves.changed()
 					})

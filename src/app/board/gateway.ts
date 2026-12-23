@@ -1116,6 +1116,15 @@ export class BoardGateway {
 		this.board.set_frames_allowed(on)
 	}
 
+	/** The commands of the File group the toolbar leaves out, by the test id of their button: New
+	 * and Open do nothing from the keyboard either (the template editor, change
+	 * `personal-page-templates`, design D10). */
+	private hiddenCommands: ReadonlySet<string> = new Set()
+
+	setHiddenCommands(ids: ReadonlySet<string>): void {
+		this.hiddenCommands = ids
+	}
+
 	/** What Save and its shortcut do in place of a file, when set (the template editor). */
 	private saveHandler: (() => Promise<void>) | null = null
 
@@ -4394,6 +4403,8 @@ export class BoardGateway {
 				if (!e.repeat) {
 					if (command === 'save' || command === 'saveAs') {
 						if (!this.saveRefused) void this.save(command === 'saveAs' ? 'saveAs' : 'save')
+					} else if (this.hiddenCommands.has(`${command}-button`)) {
+						// A command the toolbar leaves out does nothing from the keyboard either.
 					} else if (command === 'open') void this.open()
 					else void this.newDocument()
 				}
