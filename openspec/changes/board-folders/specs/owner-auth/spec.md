@@ -2,7 +2,7 @@
 
 ### Requirement: The server keeps the least personal data
 
-The database SHALL hold, per owner, a hash of its e-mail address salted with a secret of the server drawn at the first start, its display name, and its folders with their names, the default folder named from the provider's given name when the sign-in gives one (spec `documents-page`, "Each owner has a default folder that cannot be deleted"); per identity, the provider and the provider's subject id. The given name SHALL be kept only as that folder's name, and no log line SHALL hold it nor a folder name. It SHALL hold no e-mail address in clear, and no log line SHALL hold an e-mail address.
+The database SHALL hold, per owner, a hash of its e-mail address salted with a secret of the server drawn at the first start, its display name, and its folders with their names, the default folder named from the provider's `given_name` claim (read within the `profile` scope already asked, no new scope) when the sign-in gives one (spec `documents-page`, "Each owner has a default folder that cannot be deleted"); per identity, the provider and the provider's subject id. The given name SHALL be kept only as that folder's name, and no log line SHALL hold it nor a folder name. It SHALL hold no e-mail address in clear, and no log line SHALL hold an e-mail address.
 
 #### Scenario: The database holds no e-mail address
 - **GIVEN** an owner who signed in with Google

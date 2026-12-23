@@ -2,7 +2,7 @@
 
 ### Requirement: A board belongs to one folder of its creator
 
-Each owner SHALL have folders one level deep, each with an id of 22 characters drawn by the server and a name; folders with the same name SHALL stay distinct. Each board SHALL belong to exactly one folder of its creator: the first owner of its list (the admin for a board stored before owner accounts; the account its images count against when its first owner left the list). `GET /documents` SHALL give the caller's folders and, for each listed board outside the trash, its folder.
+Each owner SHALL have folders one level deep, each with an id of 22 characters drawn by the server and a name; folders with the same name SHALL stay distinct. Each board SHALL belong to exactly one folder of its creator: the first owner of its list (the admin for a board stored before owner accounts). The list of a board SHALL always have a first owner: when it leaves the list, by its removal (spec `sharing`, "An owner removes an owner") or its account's deletion, the remaining owner placed first SHALL take its place and the board SHALL go to that owner's default folder. `GET /documents` SHALL give the caller's folders and, for each listed board outside the trash, its folder.
 
 #### Scenario: The listing gives the folders and the folder of each board
 - **GIVEN** owners A and B signed in, A's default folder, a folder "Clients" of A holding A's board "a", A's board "b" in A's default folder, and a board "c" of A in "Clients" with B added as co-owner
@@ -16,7 +16,7 @@ Each owner SHALL have folders one level deep, each with an id of 22 characters d
 
 ### Requirement: Each owner has a default folder that cannot be deleted
 
-Each owner SHALL have exactly one default folder. While it has no name, a sign-in SHALL name it with the provider's `given_name` claim, trimmed and cut to `max_title_chars` characters, when the claim is given; a default folder without a name SHALL be shown with the label "Default folder". The owner MAY rename it; the server SHALL refuse its deletion with 400 `default-folder`.
+Each owner SHALL have exactly one default folder. A sign-in whose provider gives the `given_name` claim SHALL name it with that claim, trimmed and cut to `max_title_chars` characters (a blank claim is no claim); a default folder never named SHALL be shown with the label "Default folder". The server SHALL refuse its rename and its deletion with 400 `default-folder`, and the page SHALL offer neither.
 
 #### Scenario: The default folder takes the given name of the sign-in
 - **GIVEN** a whitelisted address that never signed in
@@ -30,18 +30,13 @@ Each owner SHALL have exactly one default folder. While it has no name, a sign-i
 
 #### Scenario: A later sign-in names a default folder still without a name
 - **GIVEN** an owner A who signed in once without a given name, and signed out
-- **WHEN** A signs in again with the given name "Ada"
-- **THEN** `GET /documents` gives its default folder named "Ada"
+- **WHEN** A signs in again with the given name "Ada", signs out, then signs in without a given name
+- **THEN** `GET /documents` gives its default folder named "Ada" after each of the two sign-ins
 
-#### Scenario: A renamed default folder keeps its name at a later sign-in
-- **GIVEN** an owner A whose default folder "Ada" was renamed "Workshops", and who signed out
-- **WHEN** A signs in again with the given name "Ada"
-- **THEN** `GET /documents` gives its default folder named "Workshops"
-
-#### Scenario: The default folder is not deleted
-- **GIVEN** a signed-in owner A with a board "a" in its default folder
-- **WHEN** A deletes its default folder through the server with its session, token and the server's origin
-- **THEN** the answer is 400 `default-folder`, the folder is still listed and "a" is still in it
+#### Scenario: The default folder is neither renamed nor deleted
+- **GIVEN** a signed-in owner A with a board "a" in its default folder "Ada"
+- **WHEN** A renames its default folder "Workshops", then deletes it, through the server with its session, token and the server's origin
+- **THEN** both answers are 400 `default-folder`, the folder is still listed as "Ada" and "a" is still in it
 
 ### Requirement: New, imported and duplicated boards start in the caller's default folder
 
@@ -59,16 +54,16 @@ A board created by New board, by joining an unknown board, by an import (New boa
 
 ### Requirement: Existing boards are in their creator's default folder after the migration
 
-A server started on a database of a schema before folders SHALL keep every board and place each in the default folder of its creator, with its owners, links, title, date and contents unchanged.
+A server started on a database of a schema before folders SHALL give every existing owner a default folder without a name and keep every board, placing each in the default folder of its creator, with its links, title, date and contents unchanged. A board whose list has no first owner (its creator removed before this change) SHALL get as first owner the remaining owner placed first, in the same migration.
 
 #### Scenario: The boards of an older database land in the default folders
-- **GIVEN** a data directory whose database is at schema version 9, holding a board "a" of A, a board "s" created by A with B as co-owner, a board "t" of A in the trash, and a board "old" stored before owner accounts, with A the admin entry of the whitelist
+- **GIVEN** a data directory whose database is at schema version 9, holding a board "a" of A, a board "s" created by A with B as co-owner, a board "r" created by A with B then C as co-owners from whose list A was removed, a board "t" of A in the trash, and a board "old" stored before owner accounts, with A the admin entry of the whitelist
 - **WHEN** the server starts on it and A, then B, asks `GET /documents`
-- **THEN** A's answer gives "a", "s" and "old" under `mine` with the id of A's default folder and "t" in the trash, B's answer gives "s" under `shared` in A's default folder, and the titles, dates and owner lists are those of the older database
+- **THEN** A's answer gives "a", "s" and "old" under `mine` with the id of A's default folder and "t" in the trash, B's answer gives "s" under `shared` in A's default folder and "r" under `mine` in B's default folder, and the titles, dates and the order of the owner lists are those of the older database
 
 ### Requirement: An owner creates, renames and deletes its folders
 
-The server SHALL create a folder of the caller with a name of 1 to `max_title_chars` characters once trimmed (else 400 `bad-folder-name`) and answer its id; rename a folder of the caller with the same check; and delete a custom folder of the caller. Folder names SHALL NOT be unique.
+The server SHALL create a folder of the caller with a name of 1 to `max_title_chars` characters once trimmed (else 400 `bad-folder-name`, a body that is not the expected JSON included) and answer its id; rename a custom folder of the caller with the same check; and delete a custom folder of the caller. Folder names SHALL NOT be unique.
 
 #### Scenario: The server creates, renames and deletes a folder of the caller
 - **GIVEN** a signed-in owner A
@@ -99,17 +94,17 @@ The configuration file SHALL hold `max_folders_per_owner` (default 100), countin
 
 ### Requirement: Only the creator manages its folders and moves its boards
 
-Every folder route and the move of a board SHALL answer 403 `forbidden` to a request without a valid session and its `X-CSRF-Token`, or whose `Origin` is not the server's public address. A folder of another owner SHALL be answered as an unknown folder, 403 `forbidden`. Only the creator of a board SHALL move it, and only into one of its own folders; a board in the trash SHALL be answered 400 `in-trash`.
+Every folder route and the move of a board SHALL answer 403 `forbidden` to a request without a valid session and its `X-CSRF-Token`, or whose `Origin` is not the server's public address, before reading its body or looking anything up. A folder of another owner SHALL be answered exactly as an unknown folder, 404 `not-found` (as a personal template of another owner, `/templates`). Only the creator of a board SHALL move it (else 403 `forbidden`, as the other board routes), and only into one of its own folders; a board in the trash SHALL be answered 400 `in-trash`.
 
 #### Scenario: The folder routes need the session, its token and the server's origin
 - **GIVEN** a signed-in owner A with a folder "Clients" and a board "a" in its default folder, and the guest token of a link of "a"
-- **WHEN** a client creates a folder, renames "Clients", deletes "Clients" and moves "a" into "Clients", each once without a session, once with only the guest token, once with A's session and without its `X-CSRF-Token` and once with the header `Origin: http://evil.example`
+- **WHEN** a client creates a folder, renames "Clients", deletes "Clients" and moves "a" into "Clients", each once without a session, once without a session and with a body that is not JSON, once with only the guest token, once with A's session and without its `X-CSRF-Token` and once with the header `Origin: http://evil.example`
 - **THEN** every answer is 403 `forbidden`, A has its two folders with their names, and "a" is in the default folder
 
 #### Scenario: Another owner's folder is not reached
 - **GIVEN** owners A and C signed in, a folder "Clients" of A holding A's board "a", and a board "c" of C
-- **WHEN** C renames "Clients", deletes "Clients", moves "c" into "Clients", and moves "c" into a folder id that does not exist
-- **THEN** every answer is 403 `forbidden`, "Clients" keeps its name and still holds "a", and "c" is in C's default folder
+- **WHEN** C renames "Clients", deletes "Clients", moves "c" into "Clients", then renames, deletes and moves "c" into a folder id that does not exist
+- **THEN** every answer is 404 `not-found`, the answers for "Clients" and for the unknown id are the same, "Clients" keeps its name and still holds "a", and "c" is in C's default folder
 
 #### Scenario: A co-owner does not move the creator's board
 - **GIVEN** owners A and B signed in, a board "s" created by A in A's default folder with B added as co-owner, and a folder "Mine" of B
@@ -175,27 +170,22 @@ The card "My boards" SHALL hold a secondary button "New folder" after New board 
 
 ### Requirement: Each folder has a More menu
 
-Each folder of "My boards" SHALL have a More button named "More actions for folder <name>", operated as the More menu of a board row (requirement "The More menu is operated from the keyboard"). The menu of a custom folder SHALL hold Rename, a separator and Delete; the menu of the default folder SHALL hold Rename alone. Rename SHALL open a name field on the folder heading: Enter confirms, Escape cancels, and a blank name is refused, keeping the name.
+Each custom folder of "My boards" SHALL have a More button named "More actions for folder <name>", operated as the More menu of a board row (requirement "The More menu is operated from the keyboard"), holding Rename, a separator and Delete; the default folder SHALL have no More button. Rename SHALL open the dialog of New folder titled "Rename folder", its field "Folder name" holding the name and focused, with the buttons Cancel and Rename: Rename or Enter renames, Cancel or Escape changes nothing, Rename is disabled while the field is blank, and the focus goes back to the More button of the folder.
 
 #### Scenario: The menus of the folders list their actions
 - **GIVEN** a signed-in owner A with a default folder "Ada" and a folder "Clients"
-- **WHEN** A presses More of the folder "Clients", presses Escape, then presses More of the folder "Ada"
-- **THEN** the first menu, named "More actions for folder Clients", holds Rename, a separator and Delete in this order; the second holds Rename alone
+- **WHEN** A presses More of the folder "Clients"
+- **THEN** the menu, named "More actions for folder Clients", holds Rename, a separator and Delete in this order, and the folder "Ada" has no More button
 
 #### Scenario: The owner renames a folder
 - **GIVEN** a signed-in owner A with a folder "Clients" holding "Plan"
-- **WHEN** A chooses Rename in the menu of "Clients", types "Customers" and presses Enter
-- **THEN** "My boards" shows the folder "Customers" holding "Plan", also after a reload
-
-#### Scenario: The owner renames its default folder
-- **GIVEN** a signed-in owner A whose default folder is shown "Default folder"
-- **WHEN** A chooses Rename in the menu of "Default folder", types "Workshops" and presses Enter
-- **THEN** "My boards" shows the folder "Workshops" first
+- **WHEN** A chooses Rename in the menu of "Clients", sees the dialog "Rename folder" with "Clients" in its field, types "Customers" in place of it and presses Enter
+- **THEN** the dialog is closed, the focus is on the More button of "Customers", and "My boards" shows the folder "Customers" holding "Plan", also after a reload
 
 #### Scenario: Escape cancels a folder rename
 - **GIVEN** a signed-in owner A with a folder "Clients"
 - **WHEN** A chooses Rename in the menu of "Clients", types "Customers" and presses Escape
-- **THEN** "My boards" shows the folder "Clients"
+- **THEN** the dialog is closed and "My boards" shows the folder "Clients"
 
 ### Requirement: Deleting a folder returns its boards to the default folder
 
@@ -218,36 +208,31 @@ Delete of a folder SHALL open a dialog "Delete this folder?" reading "“<name>�
 
 ### Requirement: Move to moves a board to another folder
 
-The More menu of a board under "My boards" SHALL hold the item "Move to" after Download, opening a submenu named "Move <title> to" that lists the creator's folders in the order of "My boards" as menu items with a checked state, the board's folder checked. Choosing another folder SHALL move the board there, close both menus and put the focus on the More button of the moved row; choosing the checked folder SHALL close both menus and change nothing.
+The More menu of a board under "My boards" SHALL hold the item "Move to" after Download. It SHALL open a dialog titled "Move <title> to" listing the creator's folders in the order of "My boards" as radio buttons, the board's folder checked and focused, with the buttons Cancel and Move. Move, or Enter in the list, SHALL move the board into the checked folder, close the dialog and put the focus on the More button of the moved row; Move with the board's own folder checked, Cancel and Escape SHALL close the dialog, change nothing and put the focus on the More button of the row.
 
 #### Scenario: Move to lists the folders of the creator
 - **GIVEN** a signed-in owner A with a default folder "Ada" holding "Plan" and a folder "Clients"
 - **WHEN** A opens the More menu of "Plan" and chooses Move to
-- **THEN** a submenu named "Move Plan to" lists "Ada", checked, then "Clients", unchecked
+- **THEN** a dialog titled "Move Plan to" lists "Ada", checked and focused, then "Clients", unchecked
 
 #### Scenario: Choosing a folder moves the board
 - **GIVEN** a signed-in owner A with a default folder "Ada" holding "Plan" and a folder "Clients"
-- **WHEN** A opens the More menu of "Plan", chooses Move to, then "Clients"
-- **THEN** the menus are closed, "Clients" holds "Plan", "Ada" reads "No boards in this folder.", the focus is on More of "Plan", and after a reload "Clients" still holds "Plan"
+- **WHEN** A opens the More menu of "Plan", chooses Move to, checks "Clients" and presses Move
+- **THEN** the dialog is closed, "Clients" holds "Plan", "Ada" reads "No boards in this folder.", the focus is on More of "Plan", and after a reload "Clients" still holds "Plan"
 
-#### Scenario: Choosing the current folder changes nothing
+#### Scenario: Cancel and the current folder change nothing
 - **GIVEN** a signed-in owner A with a default folder "Ada" holding "Plan" and a folder "Clients"
-- **WHEN** A opens the More menu of "Plan", chooses Move to, then "Ada"
-- **THEN** the menus are closed and "Ada" still holds "Plan"
+- **WHEN** A opens Move to of "Plan", checks "Clients" and presses Escape, then opens Move to again and presses Move with "Ada" checked
+- **THEN** the dialog is closed each time with the focus on More of "Plan", and "Ada" still holds "Plan"
 
-### Requirement: The Move to submenu is operated from the keyboard
+### Requirement: The Move to dialog is operated from the keyboard
 
-On the item Move to, Enter, Space or Right Arrow SHALL open its submenu with the focus on the checked folder. In the submenu, Down Arrow and Up Arrow SHALL move the focus to the next or previous folder, wrapping at the ends, Home and End to the first and last, Enter or Space SHALL choose the focused folder, and Left Arrow or Escape SHALL close the submenu and give the focus back to Move to. A press outside SHALL close both menus without moving the board.
+The folders of the Move to dialog SHALL be one radio group: Down Arrow and Up Arrow SHALL check the next or previous folder, wrapping at the ends, and Enter SHALL move the board.
 
-#### Scenario: The submenu opens and moves from the keyboard
+#### Scenario: The dialog opens and moves from the keyboard
 - **GIVEN** a signed-in owner A with a default folder "Ada" holding "Plan" and the folders "Clients" and "Zebra"
-- **WHEN** A focuses More of "Plan", presses Enter, presses End then Up Arrow to reach Move to, presses Right Arrow, then Down Arrow twice, then Enter
-- **THEN** the focus was on "Ada" when the submenu opened and "Plan" is then in "Zebra"
-
-#### Scenario: Left Arrow and Escape close the submenu
-- **GIVEN** a signed-in owner A with a board "Plan" and a folder "Clients", the submenu of Move to of "Plan" open
-- **WHEN** A presses Left Arrow, then Right Arrow, then Escape
-- **THEN** after each closing the submenu is closed with the focus on Move to, the More menu of "Plan" stays open, and "Plan" did not move
+- **WHEN** A focuses More of "Plan", presses Enter, presses Up Arrow until Move to has the focus, presses Enter, then Down Arrow twice, then Enter
+- **THEN** the focus was on "Ada" when the dialog opened and "Plan" is then in "Zebra"
 
 ### Requirement: Shared with me groups the boards by their creator's folder
 
@@ -289,12 +274,12 @@ The Trash SHALL list the deleted boards of the owner as one flat list, without f
 
 ### Requirement: The folders speak the language of the browser and wear the theme
 
-The texts of the folders, their menus and dialogs and Move to SHALL follow the language of the browser: in French "Nouveau dossier", "Nom du dossier", "Créer", "Annuler", "Dossier par défaut", "Aucun tableau dans ce dossier.", "Plus d'actions pour le dossier <name>", "Déplacer vers", "Déplacer <title> vers", "Supprimer ce dossier ?" reading "« <name> » sera supprimé. Ses tableaux iront dans « <default folder name> ».", and "Le dossier n'a pas pu être créé : <raison>.". The folder headings SHALL use the heading token colour, and the menus and dialogs the tokens of the More menu and dialogs of the page (spec `server-theme`).
+The texts of the folders, their menus and dialogs and Move to SHALL follow the language of the browser: in French "Nouveau dossier", "Renommer le dossier", "Nom du dossier", "Créer", "Annuler", "Dossier par défaut", "Aucun tableau dans ce dossier.", "Plus d'actions pour le dossier <name>", "Déplacer vers", "Déplacer <title> vers", "Déplacer", "Supprimer ce dossier ?" reading "« <name> » sera supprimé. Ses tableaux iront dans « <default folder name> ».", and "Le dossier n'a pas pu être créé : <raison>.". The folder headings SHALL use the heading token colour, and the menus and dialogs the tokens of the More menu and dialogs of the page (spec `server-theme`).
 
 #### Scenario: The folders speak French
 - **GIVEN** a signed-in owner A in a browser in French, without a given name, with a folder "Clients" holding "Plan"
-- **WHEN** A opens the documents page, opens the More menu of "Plan" and chooses "Déplacer vers", presses Escape twice, then chooses Supprimer in the menu of "Clients"
-- **THEN** the page shows the folder "Dossier par défaut" reading "Aucun tableau dans ce dossier." and the button "Nouveau dossier", the submenu was named "Déplacer Plan vers", and the dialog is titled "Supprimer ce dossier ?" and reads "« Clients » sera supprimé. Ses tableaux iront dans « Dossier par défaut »."
+- **WHEN** A opens the documents page, opens the More menu of "Plan" and chooses "Déplacer vers", presses Escape, then chooses Supprimer in the menu of "Clients"
+- **THEN** the page shows the folder "Dossier par défaut" reading "Aucun tableau dans ce dossier." and the button "Nouveau dossier", the dialog of Déplacer vers was titled "Déplacer Plan vers" with the button "Déplacer", and the dialog is titled "Supprimer ce dossier ?" and reads "« Clients » sera supprimé. Ses tableaux iront dans « Dossier par défaut »."
 
 #### Scenario: The folder dialog and menu wear the theme of their server
 - **GIVEN** a server whose theme `theme.css` sets `--ttufx-color-surface: #102030`, and a signed-in owner A with a folder "Clients"
@@ -401,7 +386,7 @@ When the account that created a board is deleted, the remaining owner of the boa
 
 ### Requirement: The documents page sets its primary and destructive actions apart
 
-New board SHALL be a primary button (the `--ttufx-button-primary-*` tokens), and Import a board, then New board from template, then New folder secondary buttons (the `--ttufx-button-*` tokens), all four inside the card "My boards", after its heading and before its first folder; no button SHALL stand between the header of the page and that card. New template SHALL be a primary button inside the card "Templates", after its heading. The More button of a board row, of a folder and the Restore button of a Trash row SHALL be secondary buttons. Delete SHALL be the last item of the More menu, set apart from the items before it by a separator, and wear the danger colour (`--ttufx-color-danger`) as its text. Delete SHALL also be the last item of the More menu of a template row and of a custom folder, set apart by a separator and in the danger colour. Delete forever, Delete my account, the button Delete my account of its confirmation dialog, the button Delete of the confirmation of a template's deletion and the button Delete of the confirmation of a folder's deletion SHALL wear the danger colour, and no other control of the page SHALL.
+New board SHALL be a primary button (the `--ttufx-button-primary-*` tokens), and Import a board, then New board from template, then New folder secondary buttons (the `--ttufx-button-*` tokens), all four inside the card "My boards", after its heading and before its first folder; no button SHALL stand between the header of the page and that card. New template SHALL be a primary button inside the card "Templates", after its heading. The More button of a board row, of a custom folder and the Restore button of a Trash row SHALL be secondary buttons. Delete SHALL be the last item of the More menu, set apart from the items before it by a separator, and wear the danger colour (`--ttufx-color-danger`) as its text. Delete SHALL also be the last item of the More menu of a template row and of a custom folder, set apart by a separator and in the danger colour. Delete forever, Delete my account, the button Delete my account of its confirmation dialog, the button Delete of the confirmation of a template's deletion and the button Delete of the confirmation of a folder's deletion SHALL wear the danger colour, and no other control of the page SHALL.
 
 #### Scenario: New board and Import a board lead the page
 - **GIVEN** a signed-in owner A with a board titled "Plan"
@@ -435,7 +420,7 @@ New board SHALL be a primary button (the `--ttufx-button-primary-*` tokens), and
 
 ### Requirement: Each board row groups its secondary actions in a More menu
 
-Each board of "My boards" and "Shared with me" SHALL have one More button, named "More actions for <title>" ("Untitled board" for a board without a title), with `aria-haspopup="menu"` and `aria-expanded` telling whether its menu is open. Pressing it SHALL open a menu below it, right-aligned to it, holding in this order the items Rename, Duplicate, Share, Versions and Download, for a board of "My boards" then Move to, a separator and Delete. Choosing an item SHALL close the menu and run its action as before: Rename opens the title field, Duplicate makes the copy, Share and Versions open their dialogs, Download saves the file, Delete asks for confirmation; Move to opens its submenu (requirement "Move to moves a board to another folder"). A board of "Shared with me" SHALL hold the same items but Move to (every owner has the same rights on the board, spec `sharing`, and only its creator classifies it); the Trash rows SHALL keep their buttons Restore and Delete forever and have no More button. The title SHALL stay the link that opens the board.
+Each board of "My boards" and "Shared with me" SHALL have one More button, named "More actions for <title>" ("Untitled board" for a board without a title), with `aria-haspopup="menu"` and `aria-expanded` telling whether its menu is open. Pressing it SHALL open a menu below it, right-aligned to it, holding in this order the items Rename, Duplicate, Share, Versions and Download, for a board of "My boards" then Move to, a separator and Delete. Choosing an item SHALL close the menu and run its action as before: Rename opens the title field, Duplicate makes the copy, Share and Versions open their dialogs, Download saves the file, Delete asks for confirmation; Move to opens its dialog (requirement "Move to moves a board to another folder"). A board of "Shared with me" SHALL hold the same items but Move to (every owner has the same rights on the board, spec `sharing`, and only its creator classifies it); the Trash rows SHALL keep their buttons Restore and Delete forever and have no More button. The title SHALL stay the link that opens the board.
 
 #### Scenario: The More menu lists the actions of the row in two groups
 - **GIVEN** a signed-in owner A with a board titled "Plan"
