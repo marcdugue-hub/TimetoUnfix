@@ -547,3 +547,16 @@ describe('The image carries the versioned catalogue', () => {
 		expect(wrong).toEqual([])
 	})
 })
+
+describe('The deployment examples name the catalogue', () => {
+	it("The compose example keeps the image's catalogue", () => {
+		const { service } = compose()
+		const volumes = items(service, 'volumes')
+		expect(volumes.length).toBeGreaterThan(0)
+		const over = volumes.filter((volume) => {
+			const target = volume.split(':')[1] ?? volume
+			return target === '/srv/templates' || target.startsWith('/srv/templates/')
+		})
+		expect(over).toEqual([])
+	})
+})
