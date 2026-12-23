@@ -10,7 +10,7 @@ import {
 	startFake,
 	startSignedIn,
 } from '../helpers/auth'
-import { onDocuments } from '../helpers/documents'
+import { boardTitled, callServer, onDocuments, row, rowAction } from '../helpers/documents'
 import { ADA, openShare, signedInOn } from '../helpers/owners'
 import { uniqueBoard } from '../helpers/participants'
 import { chooseLanguage } from '../helpers/properties'
@@ -25,13 +25,23 @@ import { capture, type Look } from './capture'
 /** The second owner, for the board of another owner. */
 const GRACE = { email: 'grace@example.test', name: 'Grace' }
 
+/**
+ * The owners of the screens of the More menu (change `documents-row-more-menu`): two for each of
+ * the four screens (the second one makes the board that the first one is added to), so that no
+ * screen shows the boards of another.
+ */
+const MENU_OWNERS = Array.from({ length: 6 }, (_, i) => ({
+	email: `screen-menu-${i + 1}@example.test`,
+	name: `Menu ${i + 1}`,
+}))
+
 let fake: Fake
 let plain: SignedInServer
 let themed: SignedInServer
 
 test.beforeAll(async () => {
 	fake = await startFake()
-	const owners = [ADA.email, GRACE.email]
+	const owners = [ADA.email, GRACE.email, ...MENU_OWNERS.map((owner) => owner.email)]
 	plain = await startSignedIn(fake, owners)
 	themed = await startSignedIn(fake, owners, [
 		`theme_dir = ${JSON.stringify(resolve('deploy/theme'))}`,
@@ -295,6 +305,58 @@ for (const look of ['default', 'themed'] as const) {
 			await shapesForZoomMenu(page)
 			await rightClickAt(page, { x: 300, y: 560 })
 			await expect(page.getByTestId('context-menu-zoomReset')).toBeVisible()
+			await capture(page, name, look)
+			await page.context().close()
+		})
+	}
+
+	// The More menu of a board row, under My boards and under Shared with me, in both languages
+	// (change `documents-row-more-menu`, design D9).
+	for (const [name, shared, locale, first] of [
+		['documents-more-menu', false, 'en-US', 0],
+		['documents-more-menu-fr', false, 'fr-FR', 1],
+		['documents-more-menu-shared', true, 'en-US', 2],
+		['documents-more-menu-shared-fr', true, 'fr-FR', 4],
+	] as const) {
+		test(`${name} [${look}]`, async ({ browser }) => {
+			const server = serverOf(look)
+			const mine = MENU_OWNERS[first] as (typeof MENU_OWNERS)[number]
+			const page = await onDocuments(browser, server, mine, locale)
+			const section = shared
+				? locale === 'fr-FR'
+					? 'Partagés avec moi'
+					: 'Shared with me'
+				: locale === 'fr-FR'
+					? 'Mes tableaux'
+					: 'My boards'
+			if (shared) {
+				// A board of the second owner, with the first added as co-owner.
+				const other = await onDocuments(
+					browser,
+					server,
+					MENU_OWNERS[first + 1] as (typeof MENU_OWNERS)[number],
+					locale,
+				)
+				const target = await boardTitled(other, 'Quarterly plan')
+				await boardTitled(other, 'Workshop notes')
+				expect(
+					(await callServer(other, 'POST', `/board/${target}/owners`, { email: mine.email }))
+						.status,
+				).toBe(200)
+				await other.context().close()
+			} else {
+				await boardTitled(page, 'Quarterly plan')
+				await boardTitled(page, 'Workshop notes')
+				await boardTitled(page, 'Team map')
+			}
+			await page.reload()
+			await expect(row(page, section, 'Quarterly plan')).toBeVisible()
+			const rename = await rowAction(
+				page,
+				row(page, section, 'Quarterly plan'),
+				locale === 'fr-FR' ? 'Renommer' : 'Rename',
+			)
+			await expect(rename).toBeFocused()
 			await capture(page, name, look)
 			await page.context().close()
 		})
