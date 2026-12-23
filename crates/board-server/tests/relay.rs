@@ -1028,3 +1028,46 @@ mod an_edited_right_angle_route_travels_with_its_connector {
         waypoints_dropped(json!([[330.0, 150.0], [360.0, 350.0]])).await;
     }
 }
+
+// ------------------------------------------------------------------------ page-tool-sets (D7)
+
+/// Spec `sharing`, requirement "Only an owner changes the tool set of a page" (change
+/// `page-tool-sets`, design D7): the server reads, stores and relays the tool set of a page. The
+/// patches are built as JSON, so that the members travel whatever the model reads.
+mod only_an_owner_changes_the_tool_set_of_a_page {
+    use super::*;
+
+    /// The page `id` of a welcome's document.
+    fn page_of<'a>(welcome: &'a Value, id: &str) -> &'a Value {
+        welcome["document"]["pages"]
+            .as_array()
+            .and_then(|pages| pages.iter().find(|p| p["id"] == id))
+            .unwrap_or_else(|| panic!("the page {id} in {welcome}"))
+    }
+
+    /// Only an owner changes the tool set of a page › The server keeps the tool set of a created
+    /// page for a later participant
+    #[tokio::test]
+    async fn the_server_keeps_the_tool_set_of_a_created_page_for_a_later_participant() {
+        let addr = start(config()).await;
+        let mut owner = joined(addr, "a").await;
+        send(
+            &mut owner,
+            json!({ "t": "patch", "patch": {
+                "v": PATCH_VERSION, "base": 0,
+                "ops": [{ "op": "pageCreate", "index": 1, "page": {
+                    "id": "target", "name": "Target", "shapes": [],
+                    "hiddenTools": { "participants": ["unfix"] }
+                } }]
+            } }),
+        )
+        .await;
+        recv_patch(&mut owner).await;
+        let (_guest, welcome) = common::welcomed(addr, "a", "role=guest").await;
+        assert_eq!(
+            page_of(&welcome, "target")["hiddenTools"],
+            json!({ "participants": ["unfix"] }),
+            "{welcome}"
+        );
+    }
+}
