@@ -279,3 +279,38 @@ async fn a_participant_of_a_link_receives_only_its_pages_a_link_left_without_a_p
     );
     assert!(closed(&mut late).await, "the late join stays open");
 }
+
+/// Spec `sharing`, requirement "A guest is offered the Participants column of its page" (change
+/// `page-tool-sets`, design D7), the server side: the tool set of a shared page travels to its
+/// guest in the welcome and in the relayed patches, and that of a page not shared does not.
+mod a_guest_is_offered_the_participants_column_of_its_page {
+    use super::*;
+    use board_model::{HiddenTools, ToolFamily};
+    use serde_json::json;
+
+    /// The page `id` of a welcome's document, as written.
+    fn page_of(welcome: &Value, id: &str) -> Value {
+        welcome["document"]["pages"]
+            .as_array()
+            .and_then(|pages| pages.iter().find(|p| p["id"] == id))
+            .cloned()
+            .unwrap_or_else(|| panic!("the page {id} in {welcome}"))
+    }
+
+    /// A guest is offered the Participants column of its page › A guest joins with the
+    /// Participants column of its page
+    #[tokio::test]
+    async fn a_guest_joins_with_the_participants_column_of_its_page() {
+        let (_fake, _config, owner) = signed_in(&["a@example.test"]).await;
+        let (mut socket, _) = owner.join("a").await;
+        let mut today = named_page("today", "Today", vec![post_it("note-today", 0.0)]);
+        today.hidden_tools = HiddenTools::new([ToolFamily::Diagram], [ToolFamily::Common]);
+        with_pages(&mut socket, vec![today]).await;
+        let (_guest, welcome) = guest_of(&owner, &["today"]).await;
+        assert_eq!(
+            page_of(&welcome, "today")["hiddenTools"],
+            json!({ "owner": ["diagram"], "participants": ["common"] }),
+            "{welcome}"
+        );
+    }
+}
