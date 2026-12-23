@@ -358,8 +358,8 @@ test.describe('The page control shows the current page', () => {
 	})
 })
 
-test.describe('Each page row has a menu of six actions', () => {
-	test('The menu of actions lists six actions', async ({ page }) => {
+test.describe('Each page row has a menu of seven actions', () => {
+	test('The menu of actions lists seven actions', async ({ page }) => {
 		await seed(page, pagesNamed(['Today', 'Target', 'Detail']))
 		await openPageList(page)
 		await pageActions(page, 'Target').click()
@@ -376,6 +376,7 @@ test.describe('Each page row has a menu of six actions', () => {
 			['Rename', 'false'],
 			['Duplicate', 'false'],
 			['Background color…', 'false'],
+			['Tools…', 'false'],
 			['Delete', 'false'],
 			['Move up', 'false'],
 			['Move down', 'false'],
