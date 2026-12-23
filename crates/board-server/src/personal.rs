@@ -5,7 +5,6 @@
 
 use std::sync::Arc;
 
-use axum::body::Bytes;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
@@ -371,9 +370,17 @@ async fn save_unlogged(
     }
 }
 
-/// The title of a request body: trimmed, of 1 to `max_title_chars` characters.
-fn title_of(hub: &Hub, body: &[u8]) -> Option<String> {
-    serde_json::from_slice::<serde_json::Value>(body)
+/// The title of a request body, read once the caller is known, up to a small cap (design D4):
+/// trimmed, of 1 to `max_title_chars` characters.
+async fn title_of(hub: &Hub, body: axum::body::Body) -> Option<String> {
+    // A JSON escape spends at most six bytes on a character.
+    let cap = hub
+        .config
+        .max_title_chars
+        .saturating_mul(6)
+        .saturating_add(64);
+    let body = axum::body::to_bytes(body, cap).await.ok()?;
+    serde_json::from_slice::<serde_json::Value>(&body)
         .ok()
         .and_then(|v| v["title"].as_str().map(|t| t.trim().to_owned()))
         .filter(|t| (1..=hub.config.max_title_chars).contains(&t.chars().count()))
@@ -384,12 +391,12 @@ async fn rename_unlogged(
     Path(id): Path<String>,
     State(hub): State<Arc<Hub>>,
     headers: HeaderMap,
-    body: Bytes,
+    body: axum::body::Body,
 ) -> Response {
     let Some(owner) = caller(&hub, &headers, true).await else {
         return with_headers(forbidden());
     };
-    let Some(title) = title_of(&hub, &body) else {
+    let Some(title) = title_of(&hub, body).await else {
         return refused(StatusCode::BAD_REQUEST, "bad-title");
     };
     let store = Arc::clone(&hub.store);
@@ -412,12 +419,12 @@ async fn duplicate_unlogged(
     Path(id): Path<String>,
     State(hub): State<Arc<Hub>>,
     headers: HeaderMap,
-    body: Bytes,
+    body: axum::body::Body,
 ) -> Response {
     let Some(owner) = caller(&hub, &headers, true).await else {
         return with_headers(forbidden());
     };
-    let Some(title) = title_of(&hub, &body) else {
+    let Some(title) = title_of(&hub, body).await else {
         return refused(StatusCode::BAD_REQUEST, "bad-title");
     };
     loop {
@@ -493,7 +500,7 @@ pub(crate) async fn rename(
     id: Path<String>,
     state: State<Arc<Hub>>,
     headers: HeaderMap,
-    body: Bytes,
+    body: axum::body::Body,
 ) -> Response {
     logged("rename", rename_unlogged(id, state, headers, body).await)
 }
@@ -503,7 +510,7 @@ pub(crate) async fn duplicate(
     id: Path<String>,
     state: State<Arc<Hub>>,
     headers: HeaderMap,
-    body: Bytes,
+    body: axum::body::Body,
 ) -> Response {
     logged(
         "duplicate",
