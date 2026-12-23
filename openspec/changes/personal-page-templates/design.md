@@ -136,3 +136,18 @@ Cuts made at review (scope the brief does not ask for, to confirm or overturn):
 ## Open Questions
 
 None blocking. Whether guests may later use personal templates is left to #356.
+
+## Apply notes
+
+Choices made while applying Part A, which the design did not settle:
+
+- **Binding names.** `board-wasm` exposes `page_template(page_id)` and `set_frames_allowed(on)` in snake case, as every other method of the binding (`full_delta`, `mark_saved`), not `pageTemplate` / `setFramesAllowed`.
+- **Task 7.5 folded into the Green of 7.4.** The binding has no test of its own; a separate `feat` commit after the `feat` of 7.4 would break the rule that two implementation commits never follow each other without a test commit.
+- **"A one-page file becomes a personal template" was committed with the Red of 4.1**, not 3.1: its download of `/templates/<id>` needs the read route of 4.2. "The list gives the fields of each template" (2.1) compares `sha256` with the bytes sent, which the read requirement then shows are the bytes `/templates/<id>` gives.
+- **Writes that carry a file** (`POST /templates/import`, `PUT /templates/<id>`) take the import slot and check the free disk; `POST /templates` (empty) and `/duplicate` (a copy of a stored file) check only the count cap, as the spec reads ("a write that carries a file").
+- **The refusal log** (`personal-template-refused`) covers every refusal after the caller check (file checks, caps, slot, disk, `bad-title`, `not-found`), with `route` one of `create`, `import`, `save`, `rename`, `duplicate`, `delete`; a 403 before the caller check is not logged (no owner is known then).
+- **`/templates/` answers an empty 404** even with a web root (tested in "The server deletes a template for good").
+- **Text sizes in the snapshot.** A text that follows a size of the document gets it as its own `fontSize`; a text at the kind's automatic size (no document size, no own size) stays automatic, so that a fitted text keeps fitting.
+- **Groups in the snapshot.** A group left with fewer than two members is dropped and its remaining member moves to the group's parent; a shape whose parent was a frame loses that parent.
+- **Paste in the template editor.** Without the frames, the rest of a clipboard lands where it would have landed with them (the centre of the paste is shifted by the difference of the two boxes), and the session keeps `frames_allowed` across opens.
+- **Empty template file.** `POST /templates` encodes `Document::default()` with the save time of the server (ISO 8601, computed without a date crate) and the server's package version as the app version.
