@@ -397,3 +397,20 @@ mod the_catalogue_comes_from_the_configuration {
         assert_eq!(listing["templates"], json!([]), "{listing}");
     }
 }
+
+mod the_server_refuses_an_unsafe_catalogue_configuration {
+    use super::*;
+
+    /// The server refuses an unsafe catalogue configuration › A missing templates directory
+    /// leaves an empty catalogue
+    #[tokio::test]
+    async fn a_missing_templates_directory_leaves_an_empty_catalogue() {
+        let missing = folder().join("not-there");
+        let server = Server::start(&missing, "").await;
+        let listing = server.catalogue().await;
+        assert_eq!(listing["templates"], json!([]), "{listing}");
+        let warned = server.process.wait_events("templates-missing").await;
+        assert_eq!(warned.len(), 1, "{:?}", server.process.lines());
+        assert_eq!(warned[0]["level"], "warn", "{}", warned[0]);
+    }
+}
