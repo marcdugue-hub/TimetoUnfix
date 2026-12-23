@@ -14,6 +14,7 @@
 .documents-button,
 .documents-button-primary,
 .documents-button-danger,
+.documents-menu-item,
 .share-button,
 .privacy-link,
 .share-dialog .help-close,
@@ -34,6 +35,7 @@
 	.documents-button,
 	.documents-button-primary,
 	.documents-button-danger,
+	.documents-menu-item,
 	.share-button,
 	.privacy-link,
 	.share-dialog .help-close,
@@ -643,6 +645,60 @@ button.account-screen-provider:disabled {
 .account-delete-confirm:focus-visible {
 	outline: var(--ttufx-focus-ring-width) solid var(--ttufx-focus-ring-color);
 	outline-offset: 2px;
+}
+
+/* The More menu of a board row (change documents-row-more-menu, design D1, D7): a popup below
+   its button, right-aligned, on the tokens; Delete is set apart by a separator and the danger
+   colour as text. */
+.documents-menu {
+	position: relative;
+	margin-left: auto;
+}
+
+.documents-menu-list {
+	position: absolute;
+	top: 100%;
+	right: 0;
+	z-index: 10;
+	box-sizing: border-box;
+	min-width: 160px;
+	margin-top: var(--ttufx-space-1);
+	padding: var(--ttufx-space-1) 0;
+	background: var(--ttufx-color-surface);
+	border: 1px solid var(--ttufx-color-border);
+	border-radius: var(--ttufx-radius-control);
+	box-shadow: var(--ttufx-shadow-menu);
+}
+
+.documents-menu-item {
+	display: block;
+	box-sizing: border-box;
+	width: 100%;
+	padding: var(--ttufx-space-2) var(--ttufx-space-5);
+	background: transparent;
+	color: var(--ttufx-color-text);
+	border: 0;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.documents-menu-item:hover {
+	background: var(--ttufx-color-hover);
+}
+
+.documents-menu-item-danger {
+	color: var(--ttufx-color-danger);
+}
+
+.documents-menu-item-danger:hover {
+	background: var(--ttufx-color-danger-soft);
+}
+
+.documents-menu-separator {
+	height: 1px;
+	margin: var(--ttufx-space-1) 0;
+	background: var(--ttufx-color-divider);
 }
 
 /* The search field of the toolbar, on the field tokens, at the right end. */
