@@ -480,3 +480,22 @@ mod a_guest_is_offered_the_participants_column_of_its_page {
         assert!(ids(&e).is_empty(), "{:?}", ids(&e));
     }
 }
+
+mod switching_the_current_page {
+    use super::*;
+
+    /// Switching the current page › Switching to a page that hides the family of the armed tool
+    /// disarms it
+    #[test]
+    fn switching_to_a_page_that_hides_the_family_of_the_armed_tool_disarms_it() {
+        let mut e = two_pages_with(HiddenTools::default(), hides(&[Unfix], &[]));
+        arm(&mut e, "crewBar");
+        assert_eq!(tool(&mut e).as_deref(), Some("crewBar"));
+        let d = switch(&mut e, "page-5");
+        assert_eq!(current(&e), "page-5");
+        assert_eq!(d.tool, None);
+        let before = ids(&e);
+        click(&mut e, 1500.0, 1200.0);
+        assert_eq!(ids(&e), before);
+    }
+}
