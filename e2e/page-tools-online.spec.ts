@@ -8,6 +8,8 @@ import {
 	closeToolsAndList,
 	createPage,
 	createShape,
+	currentPage,
+	dragShapeBy,
 	groupButtons,
 	openToolsDialog,
 	pageAt,
@@ -16,6 +18,7 @@ import {
 	paletteTiles,
 	pressEscape,
 	pressedTools,
+	readDocument,
 	renamePage,
 	type ToolColumnName,
 	type ToolFamilyName,
@@ -23,6 +26,7 @@ import {
 } from './helpers'
 import { type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
 import { joinAs, linkAddress, makeLink, OWNER, openLink, ownerOn } from './helpers/links'
+import { addOwner, openShare, signedInOn } from './helpers/owners'
 import { placesOf, uniqueBoard } from './helpers/participants'
 
 /**
@@ -160,5 +164,66 @@ test.describe('A reader is offered no creation tool', () => {
 		await expect(cardsDialog(reader)).toBeVisible()
 		await reader.context().close()
 		await owner.context().close()
+	})
+})
+
+test.describe('A guest is offered the Participants column of its page', () => {
+	test('A guest still edits an element of a hidden family', async ({ browser }) => {
+		const { owner, board } = await boardOfPages(browser, 'guest edits hidden', ['Today'])
+		await createShape(owner, 'shapeRect', { x: 400, y: 300 })
+		await pressEscape(owner)
+		await hide(owner, 'Today', [['diagram', 'participants']])
+		const guest = await visitorOf(browser, owner, board, 'guest')
+		await expect.poll(async () => (await placesOf(guest)).length).toBe(1)
+		const [before] = await placesOf(guest)
+		if (!before) throw new Error('no rectangle')
+		await dragShapeBy(guest, before.id, { x: 100, y: 0 })
+		await expect.poll(async () => (await placesOf(guest))[0]?.x).toBeCloseTo(before.x + 100, 0)
+		await expect.poll(async () => (await placesOf(owner))[0]?.x).toBeCloseTo(before.x + 100, 0)
+		await guest.context().close()
+		await owner.context().close()
+	})
+})
+
+/** Ada on a new board of one page "Today", and Cy, added as a co-owner, signed in on it. */
+async function twoOwners(browser: Browser, title: string) {
+	const { owner: ada, board } = await boardOfPages(browser, title, ['Today'])
+	await openShare(ada)
+	await addOwner(ada, CY.email)
+	await ada.keyboard.press('Escape')
+	const { page: cy } = await signedInOn(browser, server, board, CY)
+	await expect.poll(() => pageNames(cy)).toEqual(['Today'])
+	return { ada, cy, board }
+}
+
+test.describe('Page operations travel as patch operations', () => {
+	test('A remote change of the tool set of the current page applies at once', async ({
+		browser,
+	}) => {
+		const { ada, cy } = await twoOwners(browser, 'remote tool set')
+		await expect(cy.getByTestId('palette-group-shapes')).toBeVisible()
+		const current = await currentPage(cy)
+		await hide(ada, 'Today', [['diagram', 'owner']])
+		await expect(cy.getByTestId('palette-group-shapes')).toHaveCount(0)
+		expect(await currentPage(cy)).toBe(current)
+		await cy.context().close()
+		await ada.context().close()
+	})
+})
+
+test.describe('Only an owner changes the tool set of a page', () => {
+	test('A co-owner changes the tool set', async ({ browser }) => {
+		const { ada, cy, board } = await twoOwners(browser, 'co-owner tool set')
+		await expect(ada.getByTestId('palette-postIt')).toBeVisible()
+		await hide(cy, 'Today', [['common', 'owner']])
+		await expect(ada.getByTestId('palette-postIt')).toHaveCount(0)
+		// The stored document: a page that joins afterwards receives the tool set in its welcome.
+		const { page: later } = await signedInOn(browser, server, board, CY)
+		await expect
+			.poll(async () => (await readDocument(later)).pages?.map((p) => p.hiddenTools))
+			.toEqual([{ owner: ['common'] }])
+		await later.context().close()
+		await cy.context().close()
+		await ada.context().close()
 	})
 })
