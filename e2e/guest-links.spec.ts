@@ -1,13 +1,5 @@
 import { expect, test } from '@playwright/test'
-import {
-	click,
-	dragShapeBy,
-	make,
-	pasteText,
-	pressEscape,
-	redo,
-	undo,
-} from './helpers'
+import { click, dragShapeBy, make, pasteText, pressEscape, redo, undo } from './helpers'
 import { type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
 import { exportButton, exportDialog, exportShortcut } from './helpers/export'
 import {
