@@ -2,10 +2,14 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, type Page, test } from '@playwright/test'
-import { type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
+import { toScreen } from './helpers'
+import { boardPage, type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
+import { boardTitled, onDocuments } from './helpers/documents'
 import { buildTtufxV2, sha256 } from './helpers/files'
 import { joinAs, linkAddress, makeLink, OWNER, openLink, ownerOn } from './helpers/links'
+import { openPageList, pageActionsMenu, pageListMenu } from './helpers/pages'
 import { uniqueBoard } from './helpers/participants'
+import { chooseLanguage } from './helpers/properties'
 
 /**
  * The catalogue of page templates of a server (change `server-template-catalogue`, spec
@@ -105,5 +109,84 @@ test.describe('Only signed-in owners read the catalogue', () => {
 		await guest.page.context().close()
 		await reader.page.context().close()
 		await owner.context().close()
+	})
+})
+
+/** A label that would name a publishing action, in English or in French. */
+const PUBLISHING = /publish|publier|publication|catalog/i
+
+/** The names of the actions inside `scope`: each button or menu item's text, label and title. */
+async function actionNames(scope: import('@playwright/test').Locator): Promise<string[]> {
+	return scope
+		.locator('button, [role="menuitem"], [role="menuitemradio"], a')
+		.evaluateAll((els) =>
+			els.map((el) =>
+				[el.textContent, el.getAttribute('aria-label'), el.getAttribute('title')]
+					.filter((part) => part && part.trim().length > 0)
+					.join(' / '),
+			),
+		)
+}
+
+/** Every action of the owner's interface in `locale`, by place, with a word each place must hold. */
+async function ownerActions(
+	browser: import('@playwright/test').Browser,
+	locale: string,
+	words: { rowAction: string; pageAction: string; boardMenu: string },
+): Promise<Record<string, string[]>> {
+	const page = await onDocuments(browser, server, { email: OWNER, name: 'Ada' }, locale)
+	const name = await boardTitled(page, 'Plan')
+	await page.reload()
+	const rows = page.getByTestId('documents-list')
+	await expect(rows.getByRole('button', { name: words.rowAction }).first()).toBeVisible()
+	const found: Record<string, string[]> = { documents: await actionNames(rows) }
+
+	await page.goto(boardPage(server, name))
+	await page.waitForFunction(() => window.__e2e?.ready === true)
+	// The board speaks the language of its document, chosen in its properties, never the browser's.
+	if (locale.startsWith('fr')) await chooseLanguage(page, 'fr')
+	const fileGroup = page.getByTestId('file-group')
+	await expect(fileGroup).toBeVisible()
+	found.fileGroup = await actionNames(fileGroup)
+
+	await openPageList(page)
+	await pageListMenu(page).getByTestId('page-actions').first().click()
+	await expect(pageActionsMenu(page).getByText(words.pageAction, { exact: true })).toBeVisible()
+	found.pageMenu = await actionNames(pageActionsMenu(page))
+	await page.keyboard.press('Escape')
+	await page.keyboard.press('Escape')
+
+	const empty = await toScreen(page, { x: 900, y: 600 })
+	await page.mouse.click(empty.x, empty.y, { button: 'right' })
+	const menu = page.getByTestId('context-menu')
+	await expect(menu.getByText(words.boardMenu, { exact: true })).toBeVisible()
+	found.boardMenu = await actionNames(menu)
+	await page.context().close()
+	return found
+}
+
+/** The actions of `found` whose name reads as publishing. */
+function publishing(found: Record<string, string[]>): string[] {
+	return Object.entries(found).flatMap(([place, names]) =>
+		names.filter((n) => PUBLISHING.test(n)).map((n) => `${place}: ${n}`),
+	)
+}
+
+test.describe('Nothing publishes to the catalogue', () => {
+	test('The owner interface has no publishing action', async ({ browser }) => {
+		const english = await ownerActions(browser, 'en-US', {
+			rowAction: 'Rename',
+			pageAction: 'Rename',
+			boardMenu: 'Select all',
+		})
+		for (const names of Object.values(english)) expect(names.length).toBeGreaterThan(0)
+		expect(publishing(english)).toEqual([])
+		const french = await ownerActions(browser, 'fr-FR', {
+			rowAction: 'Renommer',
+			pageAction: 'Renommer',
+			boardMenu: 'Tout sélectionner',
+		})
+		for (const names of Object.values(french)) expect(names.length).toBeGreaterThan(0)
+		expect(publishing(french)).toEqual([])
 	})
 })
