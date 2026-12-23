@@ -15,6 +15,7 @@ import {
 	documentsPage,
 	onDocuments,
 	row,
+	rowAction,
 	section,
 	titles,
 } from './helpers/documents'
@@ -152,7 +153,7 @@ test.describe('An owner renames a board from the documents page', () => {
 		const page = await onDocuments(browser, server, owner(6))
 		const name = await boardTitled(page, 'Plan')
 		await page.reload()
-		await row(page, 'My boards', 'Plan').getByRole('button', { name: 'Rename' }).click()
+		await (await rowAction(page, row(page, 'My boards', 'Plan'), 'Rename')).click()
 		const field = section(page, 'My boards').getByRole('textbox')
 		await field.fill('Target')
 		await field.press('Enter')
@@ -180,7 +181,7 @@ test.describe('An owner duplicates a board', () => {
 			(await callServer(b, 'PUT', `/board/${target}/links/guest`, { pages: ['page-0'] })).status,
 		).toBe(200)
 		const page = await onDocuments(browser, server, a)
-		await row(page, 'Shared with me', 'Target').getByRole('button', { name: 'Duplicate' }).click()
+		await (await rowAction(page, row(page, 'Shared with me', 'Target'), 'Duplicate')).click()
 		await expect(titles(page, 'My boards')).toHaveText(['Copy of Target'])
 		await section(page, 'My boards').getByRole('link', { name: 'Copy of Target' }).click()
 		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(1)
@@ -195,7 +196,7 @@ test.describe('Deleting a board puts it in the trash', () => {
 		await boardTitled(page, 'Plan')
 		await page.reload()
 		page.once('dialog', (dialog) => void dialog.accept())
-		await row(page, 'My boards', 'Plan').getByRole('button', { name: 'Delete' }).click()
+		await (await rowAction(page, row(page, 'My boards', 'Plan'), 'Delete')).click()
 		await expect(titles(page, 'My boards')).toHaveCount(0)
 		await expect(titles(page, 'Trash')).toHaveText(['Plan'])
 		await page.context().close()
@@ -277,7 +278,7 @@ test.describe('Each board of the documents page has a Share button', () => {
 		await createPage(page, 'Target')
 		await expect.poll(() => pageNames(page)).toEqual(['Today', 'Target'])
 		await page.goto(documentsPage(server))
-		await row(page, 'My boards', 'Plan').getByRole('button', { name: 'Share' }).click()
+		await (await rowAction(page, row(page, 'My boards', 'Plan'), 'Share')).click()
 		const dialog = shareDialog(page)
 		await expect(dialog).toBeVisible()
 		await expect(dialog.getByRole('checkbox', { name: 'Today' })).toBeChecked()
@@ -314,7 +315,7 @@ test.describe('Managing documents is not an undo step', () => {
 		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(1)
 		const list = await page.context().newPage()
 		await list.goto(documentsPage(server))
-		await row(list, 'My boards', 'Plan').getByRole('button', { name: 'Rename' }).click()
+		await (await rowAction(list, row(list, 'My boards', 'Plan'), 'Rename')).click()
 		const field = section(list, 'My boards').getByRole('textbox')
 		await field.fill('Target')
 		await field.press('Enter')
@@ -355,15 +356,17 @@ test.describe('The documents page is named in both languages', () => {
 		await expect(page.getByRole('searchbox', { name: w.search })).toBeVisible()
 		await expect(page.getByRole('button', { name: w.new })).toBeVisible()
 		const plan = row(page, w.mine ?? '', 'Plan')
-		for (const button of [w.rename, w.duplicate, w.share, w.delete]) {
-			await expect(plan.getByRole('button', { name: button, exact: true })).toBeVisible()
+		// The actions are the items of the More menu of the row.
+		await expect(await rowAction(page, plan, w.rename ?? '')).toBeVisible()
+		for (const item of [w.duplicate, w.share, w.delete]) {
+			await expect(plan.getByRole('menuitem', { name: item, exact: true })).toBeVisible()
 		}
 		const asked: string[] = []
 		page.on('dialog', (dialog) => {
 			asked.push(dialog.message())
 			void dialog.accept()
 		})
-		await plan.getByRole('button', { name: w.delete, exact: true }).click()
+		await plan.getByRole('menuitem', { name: w.delete, exact: true }).click()
 		const trashed = row(page, w.trash ?? '', 'Plan')
 		await expect(trashed.getByRole('button', { name: w.restore })).toBeVisible()
 		await trashed.getByRole('button', { name: w.forever }).click()
@@ -429,7 +432,7 @@ test.describe('The documents page is named in both languages', () => {
 				.click()
 			await expect(page.getByTestId('board')).toBeVisible()
 			await page.goto(documentsPage(server))
-			await row(page, mine, untitled).getByRole('button', { name: duplicate }).click()
+			await (await rowAction(page, row(page, mine, untitled), duplicate)).click()
 			await expect
 				.poll(async () => (await titles(page, mine).allTextContents()).sort())
 				.toEqual([copy, untitled].sort())

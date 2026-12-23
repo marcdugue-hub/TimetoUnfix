@@ -125,7 +125,8 @@ describe('The navigation screens are declared', () => {
 		// local flowchart review screen (change `flowchart-symbols`, one picture, no themed look) and
 		// the local screen of an edited curve (change `edit-bezier-connectors`, the same) and the
 		// local screen of an edited right-angle connector (change `edit-orthogonal-connectors`, the
-		// same), and the four of the Tools dialog of a page (change `page-tool-sets`, online).
+		// same), the four of the Tools dialog of a page (change `page-tool-sets`, online) and the four
+		// of the More menu of a board row (change `documents-row-more-menu`, online).
 		const declared = [
 			'sign-in',
 			'owner-screen',
@@ -150,6 +151,10 @@ describe('The navigation screens are declared', () => {
 			'page-tools-dialog-fr',
 			'page-tools-guest',
 			'page-tools-guest-fr',
+			'documents-more-menu',
+			'documents-more-menu-shared',
+			'documents-more-menu-fr',
+			'documents-more-menu-shared-fr',
 		]
 		expect(SCREENS.map((s) => s.name)).toEqual(declared)
 		expect(expectedShots(selectScreens(SCREENS, []))).toEqual(

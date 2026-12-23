@@ -1,4 +1,4 @@
-import { type Browser, expect, type Page } from '@playwright/test'
+import { type Browser, expect, type Locator, type Page } from '@playwright/test'
 import { confirmAtProvider, type SignedInServer, signInWith } from './auth'
 import type { TestOwner } from './owners'
 
@@ -48,6 +48,15 @@ export function row(page: Page, name: string, title: string) {
 	return section(page, name)
 		.getByRole('listitem')
 		.filter({ has: page.getByTestId('board-title').getByText(title, { exact: true }) })
+}
+
+/**
+ * Opens the More menu of the board row `line` (change `documents-row-more-menu`) and returns the
+ * menu item named `name`: "presses X on a board" is `(await rowAction(page, line, 'X')).click()`.
+ */
+export async function rowAction(page: Page, line: Locator, name: string): Promise<Locator> {
+	await line.getByRole('button', { name: /^(More actions for|Plus d'actions pour) / }).click()
+	return page.getByRole('menuitem', { name, exact: true })
 }
 
 /** A call of the server from `page` with the owner's session and CSRF token. */

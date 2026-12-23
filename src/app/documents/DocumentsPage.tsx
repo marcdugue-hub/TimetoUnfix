@@ -10,6 +10,7 @@ import type { ServerLogo as Logo } from '../collab/theme'
 import { ShareDialog, type ShareDialogProps } from '../share/ShareDialog'
 import { ServerLogo } from '../theme/ServerLogo'
 import { DocumentsAbout } from './DocumentsAbout'
+import { MoreMenu } from './MoreMenu'
 import { matches } from './search'
 import { type VersionsCalls, VersionsDialog } from './VersionsDialog'
 
@@ -115,10 +116,22 @@ export function DocumentsPage({
 	/** The board whose title is being edited, and the title typed. */
 	const [query, setQuery] = useState('')
 	/** The board whose Share dialog is open, with its pages and calls. */
-	const [sharing, setSharing] = useState<{ pages: BoardPage[]; calls: BoardShare } | null>(null)
+	const [sharing, setSharing] = useState<{
+		name: string
+		pages: BoardPage[]
+		calls: BoardShare
+	} | null>(null)
 	/** The board whose Versions dialog is open, with its title shown and its calls. */
-	const [versioning, setVersioning] = useState<{ title: string; calls: VersionsCalls } | null>(null)
+	const [versioning, setVersioning] = useState<{
+		name: string
+		title: string
+		calls: VersionsCalls
+	} | null>(null)
 	const [editing, setEditing] = useState<{ name: string; title: string } | null>(null)
+	/** The board whose More menu is open: at most one (design D3). */
+	const [openMenu, setOpenMenu] = useState<string | null>(null)
+	/** The More button of each board row, by board name, to give the focus back (design D5). */
+	const moreButtons = useRef(new Map<string, HTMLButtonElement>())
 	/** The hidden file field of Import a board. */
 	const chooser = useRef<HTMLInputElement>(null)
 	/** The message of the last refused import, if any. */
@@ -198,7 +211,11 @@ export function DocumentsPage({
 	}
 
 	const remove = async (entry: BoardEntry) => {
-		if (csrf === null || !window.confirm(t('documents.deleteConfirm'))) return
+		if (csrf === null) return
+		if (!window.confirm(t('documents.deleteConfirm'))) {
+			moreButtons.current.get(entry.name)?.focus()
+			return
+		}
 		await calls(csrf).remove(entry.name)
 		await reload()
 	}
@@ -224,7 +241,32 @@ export function DocumentsPage({
 		if (csrf === null) return
 		const boardCalls = share(csrf, entry.name)
 		const answer = await boardCalls.readPages()
-		if (!('refused' in answer)) setSharing({ pages: answer.pages, calls: boardCalls })
+		if (!('refused' in answer))
+			setSharing({ name: entry.name, pages: answer.pages, calls: boardCalls })
+	}
+
+	/** Runs the action `id` of the More menu of `entry` (design D6). */
+	const choose = (entry: BoardEntry, id: string) => {
+		switch (id) {
+			case 'rename':
+				return setEditing({ name: entry.name, title: entry.title })
+			case 'duplicate':
+				return void duplicate(entry)
+			case 'share':
+				return void openShare(entry)
+			case 'versions':
+				if (csrf !== null)
+					setVersioning({
+						name: entry.name,
+						title: shown(entry),
+						calls: versions(csrf, entry.name),
+					})
+				return
+			case 'download':
+				return void download(entry)
+			case 'delete':
+				return void remove(entry)
+		}
 	}
 
 	/** Delete my account, confirmed (design D8): the sign-in screen once the server deleted it. */
@@ -295,53 +337,17 @@ export function DocumentsPage({
 								</a>
 							)}
 							<span className="documents-date">{date.format(new Date(entry.updated))}</span>
-							<div className="documents-actions">
-								<button
-									type="button"
-									className="documents-button"
-									onClick={() => setEditing({ name: entry.name, title: entry.title })}
-								>
-									{t('documents.rename')}
-								</button>
-								<button
-									type="button"
-									className="documents-button"
-									onClick={() => void duplicate(entry)}
-								>
-									{t('documents.duplicate')}
-								</button>
-								<button
-									type="button"
-									className="documents-button"
-									onClick={() => void openShare(entry)}
-								>
-									{t('documents.share')}
-								</button>
-								<button
-									type="button"
-									className="documents-button"
-									onClick={() =>
-										csrf !== null &&
-										setVersioning({ title: shown(entry), calls: versions(csrf, entry.name) })
-									}
-								>
-									{t('versions.button')}
-								</button>
-								<button
-									type="button"
-									className="documents-button"
-									onClick={() => void download(entry)}
-								>
-									{t('documents.download')}
-								</button>
-								<button
-									type="button"
-									className="documents-button documents-button-danger"
-									onClick={() => void remove(entry)}
-								>
-									{t('documents.delete')}
-								</button>
-							</div>
+							<MoreMenu
+								t={t}
+								title={shown(entry)}
+								open={openMenu === entry.name}
+								onOpenChange={(open) => setOpenMenu(open ? entry.name : null)}
+								onChoose={(id) => choose(entry, id)}
+								buttonRef={(element) => {
+									if (element) moreButtons.current.set(entry.name, element)
+									else moreButtons.current.delete(entry.name)
+								}}
+							/>
 						</li>
 					))}
 			</ul>
@@ -479,7 +485,10 @@ export function DocumentsPage({
 						t={t}
 						pages={sharing.pages}
 						currentPage={sharing.pages[0]?.id ?? ''}
-						onClose={() => setSharing(null)}
+						onClose={() => {
+							setSharing(null)
+							moreButtons.current.get(sharing.name)?.focus()
+						}}
 					/>
 				)}
 				{versioning && (
@@ -487,7 +496,10 @@ export function DocumentsPage({
 						{...versioning.calls}
 						title={versioning.title}
 						t={t}
-						onClose={() => setVersioning(null)}
+						onClose={() => {
+							setVersioning(null)
+							moreButtons.current.get(versioning.name)?.focus()
+						}}
 					/>
 				)}
 			</main>

@@ -1311,6 +1311,8 @@ describe('The documents page is named in both languages', () => {
 		'documents.duplicate': ['Duplicate', 'Dupliquer'],
 		'documents.share': ['Share', 'Partager'],
 		'documents.delete': ['Delete', 'Supprimer'],
+		'documents.more': ['More', 'Plus'],
+		'documents.moreFor': ['More actions for {title}', "Plus d'actions pour {title}"],
 		'documents.deleteConfirm': [
 			'Move this board to the trash?',
 			'Mettre ce tableau à la corbeille ?',

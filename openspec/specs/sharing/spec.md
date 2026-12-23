@@ -511,3 +511,12 @@ The server SHALL refuse with `forbidden`, as it refuses every page operation of 
 - **GIVEN** an owner A on its board "a" shared with a guest link that shares every page
 - **WHEN** A sends a patch that creates the page "Target" hiding the unFIX family in its Participants column, and a guest joins afterwards
 - **THEN** the welcome of the guest holds "Target" with the unFIX family hidden in its Participants column
+
+### Requirement: The Share dialog of a board row returns the focus to its More button
+
+When the Share dialog opened from the More menu of a board row of the documents page closes, by its close button or by Escape, the focus SHALL return to the More button of that row (the menu item that opened it no longer exists once the menu is closed).
+
+#### Scenario: The focus returns to More when the Share dialog closes
+- **GIVEN** a signed-in owner A with a board titled "Plan" on the documents page, the Share dialog of "Plan" opened from its More menu
+- **WHEN** A presses Escape
+- **THEN** the dialog "Share" is closed and the focus is on More of "Plan"

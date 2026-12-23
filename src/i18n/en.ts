@@ -564,6 +564,8 @@ export const en = {
 	'documents.download': 'Download',
 	'documents.copyOf': 'Copy of {title}',
 	'documents.delete': 'Delete',
+	'documents.more': 'More',
+	'documents.moreFor': 'More actions for {title}',
 	'documents.deleteConfirm': 'Move this board to the trash?',
 	'documents.trash': 'Trash',
 	'documents.inTrash': 'This board is in the trash. Restore it from My boards.',

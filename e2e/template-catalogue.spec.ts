@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, type Page, test } from '@playwright/test'
 import { toScreen } from './helpers'
 import { boardPage, type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
-import { boardTitled, onDocuments } from './helpers/documents'
+import { boardTitled, onDocuments, rowAction } from './helpers/documents'
 import { buildTtufxV2, sha256 } from './helpers/files'
 import { joinAs, linkAddress, makeLink, OWNER, openLink, ownerOn } from './helpers/links'
 import { openPageList, pageActionsMenu, pageListMenu } from './helpers/pages'
@@ -138,7 +138,10 @@ async function ownerActions(
 	const name = await boardTitled(page, 'Plan')
 	await page.reload()
 	const rows = page.getByTestId('documents-list')
-	await expect(rows.getByRole('button', { name: words.rowAction }).first()).toBeVisible()
+	// The actions of a board row are the items of its More menu: open it before reading the names.
+	await expect(
+		await rowAction(page, rows.getByRole('listitem').first(), words.rowAction),
+	).toBeVisible()
 	const found: Record<string, string[]> = { documents: await actionNames(rows) }
 
 	await page.goto(boardPage(server, name))

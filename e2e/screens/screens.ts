@@ -110,4 +110,24 @@ export const SCREENS: readonly Screen[] = [
 			'A guest whose page hides the unFIX family in its Participants column, its page list open with no "..." button and no row "Create a new page"',
 	},
 	{ name: 'page-tools-guest-fr', online: true, title: 'The screen of page-tools-guest in French' },
+	{
+		name: 'documents-more-menu',
+		online: true,
+		title: 'The More menu of a board of My boards open: five items, a separator and Delete in red',
+	},
+	{
+		name: 'documents-more-menu-shared',
+		online: true,
+		title: 'The More menu of a board of Shared with me open, the same items as under My boards',
+	},
+	{
+		name: 'documents-more-menu-fr',
+		online: true,
+		title: 'The screen of documents-more-menu in French',
+	},
+	{
+		name: 'documents-more-menu-shared-fr',
+		online: true,
+		title: 'The screen of documents-more-menu-shared in French',
+	},
 ]

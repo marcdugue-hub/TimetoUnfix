@@ -143,7 +143,7 @@ The server SHALL answer `POST /board/<name>/versions/<id>/restore` only to an ow
 
 ### Requirement: The documents page shows the versions of a board
 
-Each board under "My boards" and "Shared with me" SHALL have a Versions button that opens a dialog listing the board's versions, newest first, each with its date and time in the language of the browser, a version made by a restore marked "Before restore", and "No version yet." when there is none. Each version SHALL have a Restore button that asks for confirmation, restores it, says "Version restored." and lists the versions again.
+Each board under "My boards" and "Shared with me" SHALL have a Versions item in its More menu (spec `documents-page`, "Each board row groups its secondary actions in a More menu") that opens a dialog listing the board's versions, newest first, each with its date and time in the language of the browser, a version made by a restore marked "Before restore", and "No version yet." when there is none. Each version SHALL have a Restore button that asks for confirmation, restores it, says "Version restored." and lists the versions again.
 
 #### Scenario: The dialog lists the versions of a board
 - **GIVEN** a signed-in owner A on the documents page, and a board "Plan" of A holding one daily version
