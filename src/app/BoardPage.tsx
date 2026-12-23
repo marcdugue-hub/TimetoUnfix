@@ -22,6 +22,7 @@ import type {
 	Stage,
 	TextFamily,
 	TextSizes,
+	ToolFamily,
 } from '../core-pkg/board'
 import type { AgentLiveState, HostAdapter } from '../host'
 import { DEFAULT_LANGUAGE, type Key, type Language, translate } from '../i18n'
@@ -196,6 +197,8 @@ export function BoardPage({
 	const [guides, setGuides] = useState(true)
 	const [definitions, setDefinitions] = useState<readonly ShapeDef[]>([])
 	const [tool, setTool] = useState<string | null>(null)
+	// The tool families the current page offers to the session (change `page-tool-sets`).
+	const [tools, setTools] = useState<readonly ToolFamily[]>([])
 	const [alertCode, setAlertCode] = useState<Alert | null>(null)
 	const [imageRefusals, setImageRefusals] = useState<readonly ImageRefusal[]>([])
 	const [blockedWindow, setBlockedWindow] = useState<'document' | 'blank' | null>(null)
@@ -739,6 +742,9 @@ export function BoardPage({
 			gateway.current = c
 			c.setDeviceClass(deviceRef.current)
 			c.setDeviceViewOnly(deviceRef.current === 'phone')
+			// The Owner column of the tool set of a page, for a local document and, for now, for every
+			// role of an online board (change `page-tool-sets`, design D3).
+			c.setToolColumn('owner')
 			c.setNavigation(navigationRef.current)
 			setDefinitions(c.definitions)
 			setStages(c.stages)
@@ -752,6 +758,7 @@ export function BoardPage({
 				setSnap(s.snap)
 				setGuides(s.guides)
 				setTool(s.tool)
+				setTools(s.tools)
 				setAlertCode(s.alert)
 				setAlertName(s.alertName)
 				setExportable(s.exportable)
@@ -1273,6 +1280,9 @@ export function BoardPage({
 					onReorder={(id, index) => gateway.current?.reorderPage(id, index)}
 					documentColors={paletteColors}
 					onBackground={(id, choice) => gateway.current?.setPageBackground(id, choice)}
+					onPageTools={(id, column, family, shown) =>
+						gateway.current?.setPageTools(id, column, family, shown)
+					}
 					pageOps={!exportRefused}
 				/>
 				<svg
@@ -1556,6 +1566,7 @@ export function BoardPage({
 					definitions={definitions}
 					stages={stages}
 					tool={tool}
+					offered={tools}
 					onTool={(kind) => gateway.current?.setTool(kind)}
 					onLegend={() => gateway.current?.showLegend()}
 					onCards={toggleCards}

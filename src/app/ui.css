@@ -1805,6 +1805,111 @@ textarea {
 	cursor: pointer;
 }
 
+/* The Tools dialog of a page (change `page-tool-sets`, design D5): the frame of the background
+   dialog, a table of four families by two columns of switches. The off switch has a dark border
+   and knob and the on switch a blue fill, both at least 3:1 against white (WCAG 2.1 AA). */
+.page-tools-dialog {
+	width: min(320px, calc(100vw - 48px));
+	box-sizing: border-box;
+	padding: 16px;
+	border: 1px solid #d0d0d0;
+	border-radius: 8px;
+	background: var(--page-background);
+	color: var(--page-text);
+	font:
+		14px / 1.4 system-ui,
+		-apple-system,
+		"Segoe UI",
+		Roboto,
+		sans-serif;
+}
+
+.page-tools-dialog::backdrop {
+	background: rgb(0 0 0 / 0.2);
+}
+
+.page-tools-title {
+	margin: 0 0 8px;
+	font-size: 15px;
+	overflow-wrap: anywhere;
+}
+
+.page-tools-table {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+.page-tools-table th {
+	padding: 6px 4px;
+	font-weight: 600;
+	text-align: left;
+}
+
+.page-tools-table thead th,
+.page-tools-table td {
+	text-align: center;
+}
+
+.page-tools-table td {
+	padding: 6px 4px;
+}
+
+.page-tools-switch {
+	position: relative;
+	width: 36px;
+	height: 20px;
+	padding: 0;
+	border: 1px solid #6b6b6b;
+	border-radius: 10px;
+	background: #ffffff;
+	cursor: pointer;
+	vertical-align: middle;
+}
+
+.page-tools-switch::after {
+	content: "";
+	position: absolute;
+	top: 2px;
+	left: 2px;
+	width: 14px;
+	height: 14px;
+	border-radius: 50%;
+	background: #6b6b6b;
+}
+
+.page-tools-switch[aria-checked="true"] {
+	border-color: #2f6fd6;
+	background: #2f6fd6;
+}
+
+.page-tools-switch[aria-checked="true"]::after {
+	left: 18px;
+	background: #ffffff;
+}
+
+.page-tools-switch:focus-visible,
+.page-tools-buttons button:focus-visible {
+	outline: 2px solid var(--page-focus);
+	outline-offset: 2px;
+}
+
+.page-tools-buttons {
+	display: flex;
+	justify-content: flex-end;
+	margin-top: 12px;
+}
+
+.page-tools-buttons button {
+	height: 32px;
+	padding: 0 14px;
+	border: 1px solid #d0d0d0;
+	border-radius: 6px;
+	background: var(--page-background);
+	color: var(--page-text);
+	font: inherit;
+	cursor: pointer;
+}
+
 /* A row of the Text sizes section of the Properties dialog (change `text-size-defaults`): the name of
    the family, then the text size control of the toolbars. */
 .properties-size-row {

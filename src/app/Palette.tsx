@@ -1,5 +1,5 @@
 import type { ComponentProps, Ref } from 'react'
-import type { ShapeDef, Stage } from '../core-pkg/board'
+import type { ShapeDef, Stage, ToolFamily } from '../core-pkg/board'
 import type { Key } from '../i18n'
 import { IconButton, UiIcon } from './IconButton'
 import { type PaletteCommandId, paletteGroups } from './paletteGroups'
@@ -13,6 +13,11 @@ interface Props {
 	stages: readonly Stage[]
 	/** The armed tool, if any. */
 	tool: string | null
+	/**
+	 * The tool families the current page offers (change `page-tool-sets`, design D4): the palette
+	 * draws only their tiles and buttons, and nothing when no group remains.
+	 */
+	offered: readonly ToolFamily[]
 	onTool: (kind: string) => void
 	/** The Legend button: inserts the legend or finds it. A command, never a pressed tile. */
 	onLegend: () => void
@@ -45,6 +50,7 @@ export function Palette({
 	definitions,
 	stages,
 	tool,
+	offered,
 	onTool,
 	onLegend,
 	onCards,
@@ -75,10 +81,13 @@ export function Palette({
 			onClick: onImportImage,
 		},
 	}
+	const groups = paletteGroups(definitions, offered)
+	// A palette left with no group is not drawn at all (spec `icon-toolbar`).
+	if (groups.length === 0) return null
 	return (
 		<section className="palette" data-testid="palette" aria-label={t('toolbar.palette')}>
-			{paletteGroups(definitions).map((group) =>
-				group.tiles.length === 0 ? null : (
+			{groups.map((group) =>
+				group.tiles.length === 0 && group.commands.length === 0 ? null : (
 					<fieldset
 						key={group.key}
 						className="palette-group"

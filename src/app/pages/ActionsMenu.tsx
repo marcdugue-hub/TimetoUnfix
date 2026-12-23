@@ -16,6 +16,7 @@ const LABELS: Record<PageAction, Key> = {
 	rename: 'pages.rename',
 	duplicate: 'pages.duplicate',
 	background: 'pages.background',
+	tools: 'pages.tools',
 	delete: 'pages.delete',
 	moveUp: 'pages.moveUp',
 	moveDown: 'pages.moveDown',
@@ -41,8 +42,8 @@ interface Props {
 
 /**
  * The menu of the actions of one page (change `pages-ui`, spec `pages`, "Each page row has a menu
- * of six actions", design D4): Rename, Duplicate, Background color…, Delete, Move up and Move
- * down, next to the "..." button of the row. An action that cannot apply is disabled (`aria-disabled`), does nothing, and
+ * of seven actions", design D4): Rename, Duplicate, Background color…, Tools… (change
+ * `page-tool-sets`), Delete, Move up and Move down, next to the "..." button of the row. An action that cannot apply is disabled (`aria-disabled`), does nothing, and
  * says why in its tooltip.
  */
 export function ActionsMenu({ t, pages, page, anchor, onAction }: Props) {
