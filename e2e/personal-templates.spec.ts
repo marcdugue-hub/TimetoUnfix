@@ -8,11 +8,19 @@ import {
 	startFake,
 	startSignedIn,
 } from './helpers/auth'
-import { saveShortcut } from './helpers/clipboard'
+import {
+	copiedText,
+	copyShortcut,
+	pasteText,
+	saveShortcut,
+	watchClipboard,
+} from './helpers/clipboard'
 import { documentsPage, onDocuments, section } from './helpers/documents'
+import { readShapes } from './helpers/editor'
 import { buildTtufxV2, readTtufx, sha256, type TtufxPage } from './helpers/files'
 import { base, connector, postIt } from './helpers/fixtures'
-import { make, pressEscape, redo, undo } from './helpers/gestures'
+import { frame } from './helpers/frames'
+import { make, pressEscape, redo, selectAllShortcut, undo } from './helpers/gestures'
 import { importImages, pngChunk, pngOf } from './helpers/images'
 import type { TestOwner } from './helpers/owners'
 import {
@@ -401,6 +409,43 @@ test.describe('The template editor saves each change', () => {
 		expect(downloads).toBe(0)
 		await reopen(page)
 		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(1)
+		await page.context().close()
+	})
+})
+
+test.describe('The template editor keeps one page and no frame', () => {
+	test('A pasted frame is left out in the template editor', async ({ browser }) => {
+		const page = await onOwnBoard(browser, owner(14), [
+			{
+				id: 'p1',
+				name: 'Crews',
+				shapes: [
+					frame({ id: 'f', x: 0, y: 0, w: 400, h: 300, name: 'Intro' }),
+					postIt('n', 500, 50),
+				],
+			},
+		])
+		await watchClipboard(page)
+		await page.getByTestId('board').click({ position: { x: 900, y: 600 } })
+		await selectAllShortcut(page)
+		await copyShortcut(page)
+		const copied = await copiedText(page)
+		expect(copied).toContain('"frame"')
+		const id = await templateTitled(page, '')
+		await openTemplate(page, server, id)
+		await pasteText(page, copied ?? '')
+		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(1)
+		expect((await readShapes(page)).map((shape) => shape.kind)).toEqual(['postIt'])
+		await expect(page.locator('[data-part="frame"]')).toHaveCount(0)
+		await undo(page)
+		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(0)
+		await redo(page)
+		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(1)
+		await expect(templateStatus(page)).toHaveText('Saved')
+		await reopen(page)
+		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(1)
+		expect((await readShapes(page)).map((shape) => shape.kind)).toEqual(['postIt'])
+		await expect(page.locator('[data-part="frame"]')).toHaveCount(0)
 		await page.context().close()
 	})
 })
