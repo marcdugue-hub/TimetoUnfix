@@ -22,6 +22,7 @@ import type {
 	Stage,
 	TextFamily,
 	TextSizes,
+	ToolColumn,
 	ToolFamily,
 } from '../core-pkg/board'
 import type { AgentLiveState, HostAdapter } from '../host'
@@ -84,6 +85,7 @@ import { rememberedName, rememberName } from './collab/guestName'
 import { type LinkKind, newLink, readLinks, setLink } from './collab/links'
 import { addOwner, readOwners, removeOwner } from './collab/owners'
 import { displayName, heldByOthers, initials, ordered, visible } from './collab/presence'
+import type { Role } from './collab/protocol'
 import { ReconnectBanner } from './collab/ReconnectBanner'
 import type { ServerLogo } from './collab/theme'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
@@ -423,6 +425,29 @@ export function BoardPage({
 	const [onlineOwner, setOnlineOwner] = useState(false)
 	// A reader of an online board: its tablet shows no touch toolbar (change `mobile-touch`, D7).
 	const [reader, setReader] = useState(false)
+	// The page opens an online board, and the role its server confirmed: `null` while the join
+	// awaits its role (change `page-tool-sets`, design D3 and D6).
+	const [onlineMode, setOnlineMode] = useState(false)
+	const [onlineRole, setOnlineRole] = useState<Role | null>(null)
+	// The column of the tool set this session follows (design D3): Owner for a local document and
+	// an online owner, Participants for a guest, none for a reader, a join awaiting its role and a
+	// phone (view only).
+	const toolColumn: ToolColumn | null =
+		device === 'phone'
+			? null
+			: !onlineMode || onlineRole === 'owner'
+				? 'owner'
+				: onlineRole === 'guest'
+					? 'participants'
+					: null
+	const toolColumnRef = useRef(toolColumn)
+	toolColumnRef.current = toolColumn
+	useEffect(() => {
+		gateway.current?.setToolColumn(toolColumn)
+	}, [toolColumn])
+	// Page management is offered for a confirmed capability only (design D6): a local document
+	// that is not view only, and an online board whose server confirmed the owner role.
+	const pageOps = device !== 'phone' && (!onlineMode || onlineRole === 'owner')
 	// A guest or a reader of an online board cannot export (change `online-client`, design D7).
 	const [exportRefused, setExportRefused] = useState(false)
 	// The session of an online page on its server (change `owner-auth`, design D8).
@@ -752,9 +777,7 @@ export function BoardPage({
 			gateway.current = c
 			c.setDeviceClass(deviceRef.current)
 			c.setDeviceViewOnly(deviceRef.current === 'phone')
-			// The Owner column of the tool set of a page, for a local document and, for now, for every
-			// role of an online board (change `page-tool-sets`, design D3).
-			c.setToolColumn('owner')
+			c.setToolColumn(toolColumnRef.current)
 			c.setNavigation(navigationRef.current)
 			setDefinitions(c.definitions)
 			setStages(c.stages)
@@ -850,6 +873,7 @@ export function BoardPage({
 			const transport = host.boardTransport
 			if (file) c.openInitial(file)
 			else if (online && transport) {
+				setOnlineMode(true)
 				const start = (address: string) => {
 					const joining = new OnlineClient(c, address, transport)
 					client = joining
@@ -860,6 +884,7 @@ export function BoardPage({
 						setOwnerJoined(role === 'owner' && joining.account() !== null)
 						setOnlineOwner(role === 'owner')
 						setReader(role === 'reader')
+						setOnlineRole(role)
 						exportRefusedRef.current = role === 'guest' || role === 'reader'
 						setExportRefused(exportRefusedRef.current)
 						c.setSaveRefused(exportRefusedRef.current)
@@ -1294,7 +1319,7 @@ export function BoardPage({
 					onPageTools={(id, column, family, shown) =>
 						gateway.current?.setPageTools(id, column, family, shown)
 					}
-					pageOps={!exportRefused}
+					pageOps={pageOps}
 				/>
 				<svg
 					ref={svgRef}
@@ -1579,6 +1604,7 @@ export function BoardPage({
 					stages={stages}
 					tool={tool}
 					offered={tools}
+					reader={onlineRole === 'reader'}
 					onTool={(kind) => gateway.current?.setTool(kind)}
 					onLegend={() => gateway.current?.showLegend()}
 					onCards={toggleCards}

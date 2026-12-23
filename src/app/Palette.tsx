@@ -18,6 +18,11 @@ interface Props {
 	 * draws only their tiles and buttons, and nothing when no group remains.
 	 */
 	offered: readonly ToolFamily[]
+	/**
+	 * A confirmed reader of an online board: the Legend and Cards buttons alone, whatever is
+	 * offered (design D4).
+	 */
+	reader?: boolean
 	onTool: (kind: string) => void
 	/** The Legend button: inserts the legend or finds it. A command, never a pressed tile. */
 	onLegend: () => void
@@ -51,6 +56,7 @@ export function Palette({
 	stages,
 	tool,
 	offered,
+	reader = false,
 	onTool,
 	onLegend,
 	onCards,
@@ -81,7 +87,7 @@ export function Palette({
 			onClick: onImportImage,
 		},
 	}
-	const groups = paletteGroups(definitions, offered)
+	const groups = paletteGroups(definitions, offered, { reader })
 	// A palette left with no group is not drawn at all (spec `icon-toolbar`).
 	if (groups.length === 0) return null
 	return (
