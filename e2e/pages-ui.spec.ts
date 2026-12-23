@@ -901,7 +901,7 @@ test.describe('The page list works with the keyboard', () => {
 			await page.keyboard.press('ArrowRight')
 			await page.keyboard.press('Enter')
 			await expect(pageActionItem(page, 'rename')).toBeFocused()
-			await down(page, 4)
+			await down(page, 5)
 			await expect(pageActionItem(page, 'moveUp')).toBeFocused()
 			await page.keyboard.press('Enter')
 			await expect.poll(() => pageNames(page)).toEqual(order)
