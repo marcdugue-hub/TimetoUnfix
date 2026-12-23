@@ -35,12 +35,14 @@ import { uniqueBoard } from './helpers/participants'
 import { chooseLanguage } from './helpers/properties'
 import {
 	boardFromFile,
+	listTemplates,
 	openOwnBoard,
 	openTemplate,
 	templateBytes,
 	templateFile,
 	templateFromFile,
 	templateTitled,
+	templateTitles,
 } from './helpers/templates'
 
 /**
@@ -596,6 +598,66 @@ test.describe('New board from template creates a board from a template', () => {
 			await page.context().close()
 		} finally {
 			await framed.stop()
+		}
+	})
+})
+
+/** Presses Copy to my templates on the row `name` of the dialog New board from template. */
+async function copyToMine(page: Page, name: string) {
+	await fromTemplateButton(page).click()
+	const dialog = page.getByRole('dialog', { name: 'New board from template' })
+	await dialog
+		.getByRole('listitem')
+		.filter({ has: page.getByRole('button', { name, exact: true }) })
+		.getByRole('button', { name: 'Copy to my templates', exact: true })
+		.click()
+	return dialog
+}
+
+test.describe("A server template is copied to the owner's templates", () => {
+	test('A server template is copied to my templates', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(14))
+		const before = await catalogueVersion(page)
+		await expect(templateTitles(page)).toHaveCount(0)
+
+		const dialog = await copyToMine(page, 'Team start')
+		await expect(dialog).toContainText('“Team start” was copied to your templates.')
+		await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+
+		await expect(templateTitles(page)).toHaveText(['Team start'])
+		const [copied] = await listTemplates(page)
+		await openTemplate(page, server, copied?.id ?? '')
+		expect((await readShapes(page)).map((s) => s.kind)).toEqual(['base', 'postIt'])
+		expect(await catalogueVersion(page)).toBe(before)
+		await page.context().close()
+	})
+
+	test('A copy beyond the template cap is explained', async ({ browser }) => {
+		const who = owner(15)
+		const capped = await startSignedIn(
+			fake,
+			[who.email],
+			[
+				`templates_dir = ${JSON.stringify(catalogue({ 'team-start.ttufx': TEAM_START }))}`,
+				'max_personal_templates = 1',
+			],
+		)
+		try {
+			const page = await onDocuments(browser, capped, who)
+			await templateTitled(page, 'Crews')
+			await page.reload()
+			await expect(templateTitles(page)).toHaveText(['Crews'])
+
+			const dialog = await copyToMine(page, 'Team start')
+
+			await expect(dialog).toContainText(
+				'The template could not be copied: you have reached the number of templates this server allows.',
+			)
+			await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+			await expect(templateTitles(page)).toHaveText(['Crews'])
+			await page.context().close()
+		} finally {
+			await capped.stop()
 		}
 	})
 })
