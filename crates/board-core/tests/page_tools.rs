@@ -80,6 +80,18 @@ fn now(e: &mut Editor) -> Delta {
     })
 }
 
+/// An editor on one page holding `shapes`, its tool set hiding `owner` in the Owner column, the
+/// rules and the guides off.
+fn hiding(shapes: Vec<board_core::Shape>, owner: &[ToolFamily]) -> Editor {
+    let mut e = editor_free(shapes);
+    guides_off(&mut e);
+    let mut doc = e.document().clone();
+    doc.pages[0].hidden_tools = hides(owner, &[]);
+    e.seed(doc);
+    guides_off(&mut e);
+    e
+}
+
 use ToolFamily::{Common, Diagram, Presentation, Unfix};
 
 mod changing_the_tool_set_of_a_page_is_one_undo_step {
@@ -346,5 +358,68 @@ mod page_operations_travel_as_patch_operations {
         assert_eq!(current(&e), "page-0");
         assert!(d.patch.is_none());
         assert_eq!(e.undo_count(), 0);
+    }
+}
+
+mod hiding_a_family_disarms_its_armed_tool {
+    use super::*;
+
+    /// Hiding a family disarms its armed tool › Hiding the family of the armed tool disarms it
+    #[test]
+    fn hiding_the_family_of_the_armed_tool_disarms_it() {
+        let mut e = hiding(Vec::new(), &[]);
+        arm(&mut e, "shapeRect");
+        assert_eq!(tool(&mut e).as_deref(), Some("shapeRect"));
+        let d = set_tools(&mut e, "page-0", "owner", "diagram", false);
+        assert_eq!(d.tool, None);
+        click(&mut e, 600.0, 400.0);
+        assert!(ids(&e).is_empty(), "{:?}", ids(&e));
+        assert_eq!(e.undo_count(), 1);
+    }
+
+    /// Hiding a family disarms its armed tool › Hiding another family keeps the tool armed
+    #[test]
+    fn hiding_another_family_keeps_the_tool_armed() {
+        let mut e = hiding(Vec::new(), &[]);
+        arm(&mut e, "postIt");
+        let d = set_tools(&mut e, "page-0", "owner", "diagram", false);
+        assert_eq!(d.tool.as_deref(), Some("postIt"));
+        assert_eq!(tools(&d), json!(["unfix", "common", "presentation"]));
+        click(&mut e, 600.0, 400.0);
+        assert_eq!(kinds(&e), ["postIt"]);
+    }
+
+    /// Hiding a family disarms its armed tool › An undo that hides the family of the armed tool
+    /// disarms it (and its redo twin)
+    #[test]
+    fn an_undo_that_hides_the_family_of_the_armed_tool_disarms_it() {
+        let mut e = hiding(Vec::new(), &[]);
+        set_tools(&mut e, "page-0", "owner", "diagram", false);
+        set_tools(&mut e, "page-0", "owner", "diagram", true);
+        arm(&mut e, "shapeRect");
+        assert_eq!(tool(&mut e).as_deref(), Some("shapeRect"));
+        let d = undo(&mut e);
+        assert_eq!(d.tool, None);
+        assert_eq!(tools(&d), json!(["unfix", "common", "presentation"]));
+        click(&mut e, 600.0, 400.0);
+        assert!(ids(&e).is_empty(), "{:?}", ids(&e));
+        // The redo twin: a redo that hides the family disarms the tool too.
+        let mut e = hiding(Vec::new(), &[]);
+        set_tools(&mut e, "page-0", "owner", "diagram", false);
+        undo(&mut e);
+        arm(&mut e, "shapeRect");
+        assert_eq!(tool(&mut e).as_deref(), Some("shapeRect"));
+        let d = redo(&mut e);
+        assert_eq!(d.tool, None);
+    }
+
+    /// Hiding a family disarms its armed tool › A tool of a hidden family cannot be armed
+    #[test]
+    fn a_tool_of_a_hidden_family_cannot_be_armed() {
+        let mut e = hiding(Vec::new(), &[Diagram]);
+        arm(&mut e, "shapeRect");
+        assert_eq!(tool(&mut e), None);
+        arm(&mut e, "postIt");
+        assert_eq!(tool(&mut e).as_deref(), Some("postIt"));
     }
 }
