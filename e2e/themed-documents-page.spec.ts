@@ -2,6 +2,7 @@ import { type Browser, expect, type Locator, type Page, test } from '@playwright
 import { type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
 import { boardTitled, callServer, onDocuments, row, rowAction, section } from './helpers/documents'
 import type { TestOwner } from './helpers/owners'
+import { templateRow, templateTitled } from './helpers/templates'
 
 /**
  * The documents page restyled on the tokens (change `themed-documents-page`, decision 0138): the
@@ -157,6 +158,49 @@ test.describe('The documents page sets its primary and destructive actions apart
 		await page.context().close()
 	})
 
+	test('New template leads the Templates card', async ({ browser }) => {
+		const page = await openPage(browser, owner(8), async (p) => {
+			await templateTitled(p, 'Crews')
+		})
+		const card = section(page, 'Templates')
+		const create = button(card, 'New template')
+		expect(await computed(create, 'background-color')).toBe('rgb(11, 87, 208)')
+		expect(await computed(create, 'color')).toBe('rgb(255, 255, 255)')
+		const heading = await box(card.getByRole('heading', { name: 'Templates' }))
+		const crews = await box(templateRow(page, 'Crews'))
+		const at = await box(create)
+		expect(at.y).toBeGreaterThanOrEqual(heading.y + heading.height)
+		expect(at.y + at.height).toBeLessThanOrEqual(crews.y)
+		await page.context().close()
+	})
+
+	test('The deletion of a template wears the danger colour', async ({ browser }) => {
+		const page = await openPage(browser, owner(9), async (p) => {
+			await templateTitled(p, 'Crews')
+		})
+		const danger = 'rgb(179, 38, 30)'
+		await button(templateRow(page, 'Crews'), 'More actions for Crews').click()
+		const menu = page.getByRole('menu', { name: 'More actions for Crews' })
+		const kinds = await menu.evaluate((element) =>
+			Array.from(element.children).map((child) =>
+				child.getAttribute('role') === 'separator' ? '-' : (child.textContent ?? '').trim(),
+			),
+		)
+		expect(kinds.slice(-2)).toEqual(['-', 'Delete'])
+		const del = menu.getByRole('menuitem', { name: 'Delete' })
+		expect(await computed(del, 'color')).toBe(danger)
+		await del.click()
+		const dialog = page.getByRole('dialog', { name: 'Delete this template?' })
+		await expect(dialog).toBeVisible()
+		const confirm = button(dialog, 'Delete')
+		expect([
+			await computed(confirm, 'color'),
+			await computed(confirm, 'background-color'),
+		]).toContain(danger)
+		expect(await computed(button(dialog, 'Cancel'), 'color')).toBe('rgb(26, 26, 26)')
+		await page.context().close()
+	})
+
 	test('Delete is set apart at the end of a board row', async ({ browser }) => {
 		const page = await openPage(browser, owner(2), async (p) => {
 			await boardTitled(p, 'Plan')
@@ -234,7 +278,7 @@ test.describe('The documents page and its dialogs wear the tokens', () => {
 		expect(await computed(page.getByTestId('documents-page'), 'background-color')).toBe(
 			'rgb(244, 244, 244)',
 		)
-		for (const name of ['My boards', 'Account']) {
+		for (const name of ['My boards', 'Templates', 'Account']) {
 			const card = section(page, name)
 			expect(await computed(card, 'background-color')).toBe('rgb(255, 255, 255)')
 			await border(card, 'rgb(208, 208, 208)')
