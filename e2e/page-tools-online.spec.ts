@@ -11,12 +11,15 @@ import {
 	currentPage,
 	dragShapeBy,
 	groupButtons,
+	openEditor,
 	openPageList,
 	openToolsDialog,
+	pageActions,
 	pageAt,
 	pageControl,
 	pageCreateRow,
 	pageListMenu,
+	pageNameField,
 	pageNames,
 	pageRow,
 	pagesNamed,
@@ -271,5 +274,45 @@ test.describe('Page management is offered only for a confirmed capability', () =
 		await pageRow(phone, 'Target').click()
 		await expect(pageControl(phone)).toHaveText('Target')
 		await phone.context().close()
+	})
+})
+
+test.describe('Page management is offered only for a confirmed capability', () => {
+	test('The page list of a local document offers page management', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, pagesNamed(['Today', 'Target']))
+		await openPageList(page)
+		await expect(pageActions(page, 'Today')).toBeVisible()
+		await expect(pageActions(page, 'Target')).toBeVisible()
+		const last = pageListMenu(page).locator('[data-row]:not([data-part])').last()
+		await expect(last).toHaveAttribute('data-testid', 'page-create')
+		await expect(last).toHaveText('Create a new page')
+	})
+
+	test('A reader switches pages without managing them', async ({ browser }) => {
+		const { owner, board } = await boardOfPages(browser, 'reader switches', ['Today', 'Target'])
+		const reader = await visitorOf(browser, owner, board, 'reader')
+		await expect.poll(() => pageNames(reader)).toEqual(['Today', 'Target'])
+		await openPageList(reader)
+		await pageRow(reader, 'Target').click()
+		await expect(pageListMenu(reader).getByRole('menuitemradio')).toHaveCount(2)
+		await expect(pageListMenu(reader).getByTestId('page-actions')).toHaveCount(0)
+		await expect(pageCreateRow(reader)).toHaveCount(0)
+		await expect(pageControl(reader)).toHaveText('Target')
+		await reader.context().close()
+		await owner.context().close()
+	})
+
+	test('A guest cannot rename a page by a double click', async ({ browser }) => {
+		const { owner, board } = await boardOfPages(browser, 'guest no rename', ['Today', 'Detail'])
+		const guest = await visitorOf(browser, owner, board, 'guest')
+		await expect.poll(() => pageNames(guest)).toEqual(['Today', 'Detail'])
+		await openPageList(guest)
+		await pageRow(guest, 'Detail').dblclick()
+		await expect(pageNameField(guest)).toHaveCount(0)
+		await guest.waitForTimeout(300)
+		expect(await pageNames(owner)).toEqual(['Today', 'Detail'])
+		await guest.context().close()
+		await owner.context().close()
 	})
 })
