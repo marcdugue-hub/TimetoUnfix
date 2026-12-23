@@ -14,8 +14,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 1. The one-page rule in the codec (`document-file`; design D3)
 
-- [ ] 1.1 Red (`crates/board-file/tests/template.rs`, new, `mod a_page_template_is_a_one_page_document_file`): `A one-page file reads as a template`, `A file of two pages is not a template`, `A version 1 file reads as a one-page template`, `A template is refused like a document`, `A template over the limits is refused`. Stub (`Stub:` line): `pub enum TemplateError { TooLarge, NotOnePage, Open(OpenError) }` and `pub fn decode_template(bytes: &[u8], limits: Bounds) -> Result<Opened, TemplateError>` as `todo!()` in `crates/board-file/src/lib.rs`. Run `bash scripts/cargo.sh test -p board-file --test template a_page_template_is_a_one_page_document_file`, expected failure: panic `not yet implemented` in each test.
-- [ ] 1.2 Green: `decode_template` checks `archive_bounds` against `limits` (`TooLarge`), reads with `decode_bounded(bytes, limits.unpacked)`, and refuses `pages.len() != 1` (`NotOnePage`). Run the command of 1.1, `npm run test:core`, `npm run lint:rust`.
+- [x] 1.1 Red (`crates/board-file/tests/template.rs`, new, `mod a_page_template_is_a_one_page_document_file`): `A one-page file reads as a template`, `A file of two pages is not a template`, `A version 1 file reads as a one-page template`, `A template is refused like a document`, `A template over the limits is refused`. Stub (`Stub:` line): `pub enum TemplateError { TooLarge, NotOnePage, Open(OpenError) }` and `pub fn decode_template(bytes: &[u8], limits: Bounds) -> Result<Opened, TemplateError>` as `todo!()` in `crates/board-file/src/lib.rs`. Run `bash scripts/cargo.sh test -p board-file --test template a_page_template_is_a_one_page_document_file`, expected failure: panic `not yet implemented` in each test.
+- [x] 1.2 Green: `decode_template` checks `archive_bounds` against `limits` (`TooLarge`), reads with `decode_bounded(bytes, limits.unpacked)`, and refuses `pages.len() != 1` (`NotOnePage`). Run the command of 1.1, `npm run test:core`, `npm run lint:rust`.
 
 ## 2. The configuration (`page-templates`; design D2)
 

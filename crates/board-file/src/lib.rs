@@ -517,7 +517,20 @@ pub enum TemplateError {
     Open(OpenError),
 }
 
-/// Reads a page template (design D3): a document file within `limits` that holds one page.
-pub fn decode_template(_bytes: &[u8], _limits: Bounds) -> Result<Opened, TemplateError> {
-    todo!()
+/// Reads a page template (design D3): a document file within `limits` that holds one page. The
+/// bounds of the archive are checked before anything is unpacked, then the file is read as
+/// `decode_bounded` reads it; a version 1 file is migrated to one page and accepted.
+pub fn decode_template(bytes: &[u8], limits: Bounds) -> Result<Opened, TemplateError> {
+    let bounds = archive_bounds(bytes).map_err(TemplateError::Open)?;
+    if bounds.entries > limits.entries || bounds.unpacked > limits.unpacked {
+        return Err(TemplateError::TooLarge);
+    }
+    let opened = decode_bounded(bytes, limits.unpacked).map_err(|e| match e {
+        UnpackError::TooLarge => TemplateError::TooLarge,
+        UnpackError::Open(e) => TemplateError::Open(e),
+    })?;
+    if opened.document.pages.len() != 1 {
+        return Err(TemplateError::NotOnePage);
+    }
+    Ok(opened)
 }
