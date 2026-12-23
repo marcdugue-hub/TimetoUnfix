@@ -632,3 +632,91 @@ mod only_the_owning_account_reaches_a_personal_template {
         assert!(list(&c).await.is_empty(), "C has no template");
     }
 }
+
+/// An import of a board held open: its head and the first half of its body are sent, the rest
+/// never is; the connection is kept until it is dropped.
+struct Held {
+    _tcp: tokio::net::TcpStream,
+}
+
+/// Starts `POST /documents/import` of `bytes` by `owner` and sends only the first half of its
+/// body, then waits a moment so that the server has taken the request.
+async fn hold_import(owner: &Owner, bytes: &[u8]) -> Held {
+    use tokio::io::AsyncWriteExt;
+    let mut tcp = tokio::net::TcpStream::connect(owner.addr)
+        .await
+        .expect("a connection");
+    let mut head = format!(
+        "POST /documents/import HTTP/1.1\r\nHost: {}\r\nConnection: close\r\nContent-Length: {}\r\nContent-Type: application/octet-stream\r\n",
+        owner.addr,
+        bytes.len()
+    );
+    for (name, value) in owner.headers_with(true, &owner.origin) {
+        if name != "Content-Type" {
+            head.push_str(&format!("{name}: {value}\r\n"));
+        }
+    }
+    head.push_str("\r\n");
+    tcp.write_all(head.as_bytes()).await.expect("the head is sent");
+    tcp.write_all(&bytes[..bytes.len() / 2])
+        .await
+        .expect("the bytes are sent");
+    tcp.flush().await.expect("the bytes are flushed");
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    Held { _tcp: tcp }
+}
+
+mod an_owner_keeps_a_bounded_number_of_personal_templates {
+    use super::*;
+
+    /// An owner keeps a bounded number of personal templates › A template beyond the count cap
+    /// is refused
+    #[tokio::test]
+    async fn a_template_beyond_the_count_cap_is_refused() {
+        let (_fake, _config, a) = signed_in_with(&[A], "max_personal_templates = 2").await;
+        let first = imported(&a, &posts("Teams", 1)).await;
+        imported(&a, &posts("Flow", 1)).await;
+        assert_refused(
+            &by(&a, "POST", "/templates", b"").await,
+            400,
+            "too-many-templates",
+        );
+        assert_refused(
+            &import(&a, &posts("Third", 1)).await,
+            400,
+            "too-many-templates",
+        );
+        assert_refused(
+            &duplicate(&a, &first, "Copy of Teams").await,
+            400,
+            "too-many-templates",
+        );
+        assert_eq!(list(&a).await.len(), 2, "A still has two templates");
+    }
+
+    /// An owner keeps a bounded number of personal templates › A template write while an import
+    /// runs is refused
+    #[tokio::test]
+    async fn a_template_write_while_an_import_runs_is_refused() {
+        let (_fake, _config, a) = signed_in(&[A]).await;
+        let file = posts("Teams", 1);
+        let id = imported(&a, &file).await;
+        let _held = hold_import(&a, &posts("Board", 40)).await;
+        assert_refused(
+            &save(&a, &id, &posts("Saved", 2)).await,
+            429,
+            "import-running",
+        );
+        drop(_held);
+        assert_eq!(download(&a, &id).await, file, "the template is unchanged");
+    }
+
+    /// An owner keeps a bounded number of personal templates › A template write below the
+    /// free-disk floor is refused
+    #[tokio::test]
+    async fn a_template_write_below_the_free_disk_floor_is_refused() {
+        let (_fake, _config, a) = signed_in_with(&[A], "min_free_disk_gb = 1000000000").await;
+        assert_refused(&import(&a, &posts("Teams", 1)).await, 507, "disk-full");
+        assert!(list(&a).await.is_empty(), "A has no template");
+    }
+}
