@@ -2058,16 +2058,27 @@ impl Store {
     }
 
     /// Stores the new personal template `id` of `owner` titled `title` holding `file` (design
-    /// D1); false, storing nothing, when a template of that id exists.
+    /// D1), within `max` templates of `owner` (`too-many-templates`) and when `room_for` the size
+    /// of the file (`disk-full`), checked in the write transaction (design D4); false, storing
+    /// nothing, when a template of that id exists.
     pub(crate) fn add_personal_template(
         &self,
         id: &str,
         owner: i64,
         title: &str,
         file: &TemplateFile,
-    ) -> std::io::Result<bool> {
-        let conn = self.conn.lock().map_err(failed)?;
-        let added = conn
+        max: usize,
+        room_for: impl Fn(u64) -> bool,
+    ) -> std::io::Result<Result<bool, &'static str>> {
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        if let Err(code) = personal_room(&tx, owner, max)? {
+            return Ok(Err(code));
+        }
+        if !room_for(file.bytes.len() as u64) {
+            return Ok(Err("disk-full"));
+        }
+        let added = tx
             .execute(
                 "INSERT OR IGNORE INTO personal_templates
                    (id, owner_id, title, page, elements, images, sha256, bytes, updated)
@@ -2085,8 +2096,29 @@ impl Store {
                 ],
             )
             .map_err(failed)?;
-        Ok(added == 1)
+        tx.commit().map_err(failed)?;
+        Ok(Ok(added == 1))
     }
+}
+
+/// `Err("too-many-templates")` when `owner` already holds `max` personal templates (design D4).
+fn personal_room(
+    conn: &rusqlite::Connection,
+    owner: i64,
+    max: usize,
+) -> std::io::Result<Result<(), &'static str>> {
+    let held: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM personal_templates WHERE owner_id = ?1",
+            params![owner],
+            |row| row.get(0),
+        )
+        .map_err(failed)?;
+    Ok(if held as u64 >= max as u64 {
+        Err("too-many-templates")
+    } else {
+        Ok(())
+    })
 }
 
 impl Store {
@@ -2107,14 +2139,19 @@ impl Store {
     }
 
     /// Replaces the file of the personal template `id` of `owner` by `file`, its title kept and
-    /// its time set (design D3); false when `owner` has no such template (design D5).
+    /// its time set (design D3), when `room_for` the size of the file (`disk-full`, design D4);
+    /// false when `owner` has no such template (design D5).
     pub(crate) fn replace_personal_template(
         &self,
         owner: i64,
         id: &str,
         file: &TemplateFile,
-    ) -> std::io::Result<bool> {
+        room_for: impl Fn(u64) -> bool,
+    ) -> std::io::Result<Result<bool, &'static str>> {
         let conn = self.conn.lock().map_err(failed)?;
+        if !room_for(file.bytes.len() as u64) {
+            return Ok(Err("disk-full"));
+        }
         let changed = conn
             .execute(
                 "UPDATE personal_templates SET page = ?2, elements = ?3, images = ?4,
@@ -2132,7 +2169,7 @@ impl Store {
                 ],
             )
             .map_err(failed)?;
-        Ok(changed == 1)
+        Ok(Ok(changed == 1))
     }
 
     /// Sets the title of the personal template `id` of `owner` (design D3); false when `owner`
@@ -2154,17 +2191,19 @@ impl Store {
     }
 
     /// Stores a copy of the personal template `id` of `owner` as its new template `copy` titled
-    /// `title` (design D3): `None` when `owner` has no template `id` (design D5), false when
-    /// `copy` exists.
+    /// `title` (design D3), within `max` templates of `owner` (`too-many-templates`, design D4):
+    /// `None` when `owner` has no template `id` (design D5), false when `copy` exists.
     pub(crate) fn duplicate_personal_template(
         &self,
         id: &str,
         copy: &str,
         owner: i64,
         title: &str,
-    ) -> std::io::Result<Option<bool>> {
-        let conn = self.conn.lock().map_err(failed)?;
-        let found: bool = conn
+        max: usize,
+    ) -> std::io::Result<Result<Option<bool>, &'static str>> {
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        let found: bool = tx
             .query_row(
                 "SELECT EXISTS (SELECT 1 FROM personal_templates WHERE id = ?1 AND owner_id = ?2)",
                 params![id, owner],
@@ -2172,9 +2211,12 @@ impl Store {
             )
             .map_err(failed)?;
         if !found {
-            return Ok(None);
+            return Ok(Ok(None));
         }
-        let added = conn
+        if let Err(code) = personal_room(&tx, owner, max)? {
+            return Ok(Err(code));
+        }
+        let added = tx
             .execute(
                 "INSERT OR IGNORE INTO personal_templates
                    (id, owner_id, title, page, elements, images, sha256, bytes, updated)
@@ -2183,7 +2225,8 @@ impl Store {
                 params![id, copy, owner, title, now_millis()],
             )
             .map_err(failed)?;
-        Ok(Some(added == 1))
+        tx.commit().map_err(failed)?;
+        Ok(Ok(Some(added == 1)))
     }
 
     /// Removes the personal template `id` of `owner` for good (design D3); false when `owner`

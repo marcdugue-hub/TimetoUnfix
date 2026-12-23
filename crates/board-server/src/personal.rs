@@ -12,7 +12,7 @@ use axum::response::{IntoResponse, Response};
 use serde_json::json;
 
 use crate::Hub;
-use crate::documents::{caller, forbidden, unavailable};
+use crate::documents::{ImportSlot, caller, forbidden, unavailable};
 use crate::session::answer;
 use crate::store::TemplateFile;
 
@@ -117,7 +117,7 @@ pub(crate) async fn create(State(hub): State<Arc<Hub>>, headers: HeaderMap) -> R
         sha256: board_file::asset_id(&bytes),
         bytes,
     };
-    stored(&hub, owner, String::new(), file).await
+    stored(&hub, owner, String::new(), file, false).await
 }
 
 /// `POST /templates/import` (design D3, D4): a `.ttufx` body becomes a new template of the
@@ -130,11 +130,28 @@ pub(crate) async fn import(
     let Some(owner) = caller(&hub, &headers, true).await else {
         return with_headers(forbidden());
     };
+    let Some(_slot) = ImportSlot::take(&hub, owner) else {
+        return import_running();
+    };
     let (file, title) = match checked(&hub, body).await {
         Ok(checked) => checked,
         Err(refusal) => return refusal,
     };
-    stored(&hub, owner, title, file).await
+    stored(&hub, owner, title, file, true).await
+}
+
+/// The refusal of a file write while an import of the same owner runs (design D4).
+fn import_running() -> Response {
+    refused(StatusCode::TOO_MANY_REQUESTS, "import-running")
+}
+
+/// The refusal of a write with the code `code` of the store: 507 for `disk-full`, else 400.
+fn refused_write(code: &str) -> Response {
+    if code == "disk-full" {
+        refused(StatusCode::INSUFFICIENT_STORAGE, code)
+    } else {
+        refused(StatusCode::BAD_REQUEST, code)
+    }
 }
 
 /// The checks of a template file (design D4), shared by every route that stores one: the body
@@ -201,20 +218,37 @@ fn holds_frames(doc: &board_model::Document) -> bool {
         })
 }
 
-/// Stores `file` as a new template of `owner` titled `title` under a new id, and answers it.
-async fn stored(hub: &Arc<Hub>, owner: i64, title: String, file: TemplateFile) -> Response {
+/// Stores `file` as a new template of `owner` titled `title` under a new id, and answers it;
+/// the free disk is checked when `uploaded` (a file the owner sent, design D4).
+async fn stored(
+    hub: &Arc<Hub>,
+    owner: i64,
+    title: String,
+    file: TemplateFile,
+    uploaded: bool,
+) -> Response {
     loop {
         let id = crate::documents::drawn_name();
         let store = Arc::clone(&hub.store);
+        let shared = Arc::clone(hub);
         let (key, title, file) = (id.clone(), title.clone(), file.clone());
         match tokio::task::spawn_blocking(move || {
-            store.add_personal_template(&key, owner, &title, &file)
+            let config = &shared.config;
+            store.add_personal_template(
+                &key,
+                owner,
+                &title,
+                &file,
+                config.max_personal_templates,
+                |size| !uploaded || crate::media::room_for(config, size),
+            )
         })
         .await
         {
-            Ok(Ok(true)) => return answered(StatusCode::OK, json!({ "id": id })),
+            Ok(Ok(Ok(true))) => return answered(StatusCode::OK, json!({ "id": id })),
             // A clash, practically impossible, draws again.
-            Ok(Ok(false)) => {}
+            Ok(Ok(Ok(false))) => {}
+            Ok(Ok(Err(code))) => return refused_write(code),
             _ => return with_headers(unavailable()),
         }
     }
@@ -278,14 +312,25 @@ pub(crate) async fn save(
     let Some(owner) = caller(&hub, &headers, true).await else {
         return with_headers(forbidden());
     };
+    let Some(_slot) = ImportSlot::take(&hub, owner) else {
+        return import_running();
+    };
     let (file, _) = match checked(&hub, body).await {
         Ok(checked) => checked,
         Err(refusal) => return refusal,
     };
     let store = Arc::clone(&hub.store);
-    match tokio::task::spawn_blocking(move || store.replace_personal_template(owner, &id, &file)).await {
-        Ok(Ok(true)) => empty(StatusCode::NO_CONTENT),
-        Ok(Ok(false)) => not_found(),
+    let shared = Arc::clone(&hub);
+    match tokio::task::spawn_blocking(move || {
+        store.replace_personal_template(owner, &id, &file, |size| {
+            crate::media::room_for(&shared.config, size)
+        })
+    })
+    .await
+    {
+        Ok(Ok(Ok(true))) => empty(StatusCode::NO_CONTENT),
+        Ok(Ok(Ok(false))) => not_found(),
+        Ok(Ok(Err(code))) => refused_write(code),
         _ => with_headers(unavailable()),
     }
 }
@@ -339,15 +384,17 @@ pub(crate) async fn duplicate(
         let copy = crate::documents::drawn_name();
         let store = Arc::clone(&hub.store);
         let (source, key, title) = (id.clone(), copy.clone(), title.clone());
+        let max = hub.config.max_personal_templates;
         match tokio::task::spawn_blocking(move || {
-            store.duplicate_personal_template(&source, &key, owner, &title)
+            store.duplicate_personal_template(&source, &key, owner, &title, max)
         })
         .await
         {
-            Ok(Ok(Some(true))) => return answered(StatusCode::OK, json!({ "id": copy })),
+            Ok(Ok(Ok(Some(true)))) => return answered(StatusCode::OK, json!({ "id": copy })),
             // A clash, practically impossible, draws again.
-            Ok(Ok(Some(false))) => {}
-            Ok(Ok(None)) => return not_found(),
+            Ok(Ok(Ok(Some(false)))) => {}
+            Ok(Ok(Ok(None))) => return not_found(),
+            Ok(Ok(Err(code))) => return refused_write(code),
             _ => return with_headers(unavailable()),
         }
     }
