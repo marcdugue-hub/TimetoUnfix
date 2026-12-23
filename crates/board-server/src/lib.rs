@@ -181,6 +181,8 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
         )
         .route("/privacy/facts", get(privacy::facts))
         .route("/catalogue", get(templates::list))
+        .route("/catalogue/", get(templates::listing))
+        .route("/catalogue/{id}", get(templates::download))
         .route("/theme", get(theme::describe))
         .route("/theme/", get(theme::listing))
         .route("/theme/{*name}", get(theme::serve))

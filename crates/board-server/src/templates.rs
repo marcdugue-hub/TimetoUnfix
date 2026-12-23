@@ -4,13 +4,12 @@
 
 use std::sync::Arc;
 
-use axum::extract::State;
-use axum::http::{HeaderMap, StatusCode};
-use axum::response::Response;
+use axum::extract::{Path, State};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+use axum::response::{IntoResponse, Response};
 use serde_json::json;
 
 use crate::documents::{caller, forbidden};
-use crate::session::answer;
 use crate::{Config, Hub, log};
 
 /// One checked template: its id, the fields of the listing and the bytes of its file.
@@ -192,8 +191,53 @@ pub(crate) async fn list(State(hub): State<Arc<Hub>>, headers: HeaderMap) -> Res
             })
         })
         .collect();
-    answer(
-        StatusCode::OK,
-        json!({ "version": hub.catalogue.version, "templates": templates }),
+    let body = json!({ "version": hub.catalogue.version, "templates": templates }).to_string();
+    with_headers(([(header::CONTENT_TYPE, "application/json")], body).into_response())
+}
+
+/// `GET /catalogue/{id}` (design D6): the bytes of the template `id` as a `.ttufx` download; an
+/// empty 404 for any id the catalogue does not hold.
+pub(crate) async fn download(Path(id): Path<String>, State(hub): State<Arc<Hub>>) -> Response {
+    let Some(entry) = hub.catalogue.entries.iter().find(|e| e.id == id) else {
+        return not_found();
+    };
+    let disposition = format!("attachment; filename=\"{}.ttufx\"", entry.id);
+    with_headers(
+        (
+            [
+                (header::CONTENT_TYPE, "application/zip".to_owned()),
+                (header::CONTENT_DISPOSITION, disposition),
+            ],
+            entry.bytes.clone(),
+        )
+            .into_response(),
     )
+}
+
+/// `GET /catalogue/` (design D6): an empty 404, never the page.
+pub(crate) async fn listing() -> Response {
+    not_found()
+}
+
+/// An empty 404 (design D6).
+fn not_found() -> Response {
+    StatusCode::NOT_FOUND.into_response()
+}
+
+/// `response` with the headers of both catalogue routes (design D6).
+fn with_headers(mut response: Response) -> Response {
+    let headers = response.headers_mut();
+    headers.insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("private, no-cache"),
+    );
+    headers.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+    headers.insert(
+        header::REFERRER_POLICY,
+        HeaderValue::from_static("no-referrer"),
+    );
+    response
 }
