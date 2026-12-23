@@ -566,7 +566,8 @@ button.account-screen-provider:disabled {
 	background: var(--ttufx-color-hover);
 }
 
-/* The actions of a board row, grouped at its right end (change themed-documents-page, D1). */
+/* The buttons of a Trash row, grouped at its right end (change themed-documents-page, D1); the
+   boards of the other sections have a More menu instead (change documents-row-more-menu). */
 .documents-actions {
 	display: flex;
 	flex-wrap: wrap;
@@ -633,7 +634,7 @@ button.account-screen-provider:disabled {
 	background: var(--ttufx-color-danger-soft);
 }
 
-/* A destructive action, the last of a row, set apart from the others (design D3). */
+/* Delete forever, the last button of a Trash row, set apart from Restore (design D3). */
 .documents-actions > .documents-button-danger {
 	margin-left: var(--ttufx-space-7);
 }
