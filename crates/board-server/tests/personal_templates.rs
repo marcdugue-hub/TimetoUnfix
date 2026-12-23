@@ -312,4 +312,23 @@ mod a_personal_template_file_is_checked_like_an_import {
         assert_refused(&import(&a, &two_pages()).await, 400, "not-one-page");
         assert!(list(&a).await.is_empty(), "A has no template");
     }
+
+    /// A personal template file is checked like an import › A template file the codec refuses is
+    /// refused
+    #[tokio::test]
+    async fn a_template_file_the_codec_refuses_is_refused() {
+        let (_fake, _config, a) = signed_in(&[A]).await;
+        assert_refused(
+            &import(&a, b"not an archive at all").await,
+            400,
+            "invalid-file",
+        );
+        let newer = with_entry(&posts("Newer", 1), "manifest.json", |bytes| {
+            let mut manifest: Value = serde_json::from_slice(&bytes).expect("JSON");
+            manifest["formatVersion"] = json!(board_file::FORMAT_VERSION + 1);
+            serde_json::to_vec(&manifest).expect("JSON")
+        });
+        assert_refused(&import(&a, &newer).await, 400, "too-new");
+        assert!(list(&a).await.is_empty(), "A has no template");
+    }
 }
