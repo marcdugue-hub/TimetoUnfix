@@ -211,6 +211,29 @@ impl Store {
             )
             .map_err(failed)?;
         }
+        // Schema version 9 (change `personal-page-templates`, design D1): the personal templates
+        // of the owners, each the checked `.ttufx` file as received with the fields of its listing.
+        if version < 9 {
+            conn.execute_batch(
+                "BEGIN;
+                 CREATE TABLE IF NOT EXISTS personal_templates (
+                   id TEXT PRIMARY KEY,
+                   owner_id INTEGER NOT NULL,
+                   title TEXT NOT NULL,
+                   page TEXT NOT NULL,
+                   elements INTEGER NOT NULL,
+                   images INTEGER NOT NULL,
+                   sha256 TEXT NOT NULL,
+                   bytes BLOB NOT NULL,
+                   updated INTEGER NOT NULL
+                 );
+                 CREATE INDEX IF NOT EXISTS personal_templates_owner
+                   ON personal_templates (owner_id);
+                 PRAGMA user_version=9;
+                 COMMIT;",
+            )
+            .map_err(failed)?;
+        }
         let salt: Vec<u8> = conn
             .query_row(
                 "SELECT value FROM meta WHERE key = 'email_salt'",
@@ -1983,5 +2006,85 @@ impl Store {
             tx.execute(statement, params![owner]).map_err(failed)?;
         }
         tx.commit().map_err(failed)
+    }
+}
+
+/// A personal template as its listing gives it (change `personal-page-templates`, design D3).
+pub(crate) struct PersonalTemplate {
+    pub(crate) id: String,
+    pub(crate) title: String,
+    pub(crate) page: String,
+    pub(crate) elements: i64,
+    pub(crate) images: i64,
+    pub(crate) sha256: String,
+    pub(crate) updated: i64,
+}
+
+/// A checked template file and the fields of its listing (design D1, D4).
+#[derive(Clone)]
+pub(crate) struct TemplateFile {
+    pub(crate) page: String,
+    pub(crate) elements: usize,
+    pub(crate) images: usize,
+    pub(crate) sha256: String,
+    pub(crate) bytes: Vec<u8>,
+}
+
+impl Store {
+    /// The personal templates of `owner`, the most recently changed first (design D3).
+    pub(crate) fn personal_templates(&self, owner: i64) -> std::io::Result<Vec<PersonalTemplate>> {
+        let conn = self.conn.lock().map_err(failed)?;
+        let mut statement = conn
+            .prepare(
+                "SELECT id, title, page, elements, images, sha256, updated FROM personal_templates
+                 WHERE owner_id = ?1 ORDER BY updated DESC, rowid DESC",
+            )
+            .map_err(failed)?;
+        statement
+            .query_map(params![owner], |row| {
+                Ok(PersonalTemplate {
+                    id: row.get(0)?,
+                    title: row.get(1)?,
+                    page: row.get(2)?,
+                    elements: row.get(3)?,
+                    images: row.get(4)?,
+                    sha256: row.get(5)?,
+                    updated: row.get(6)?,
+                })
+            })
+            .map_err(failed)?
+            .collect::<Result<_, _>>()
+            .map_err(failed)
+    }
+
+    /// Stores the new personal template `id` of `owner` titled `title` holding `file` (design
+    /// D1); false, storing nothing, when a template of that id exists.
+    pub(crate) fn add_personal_template(
+        &self,
+        id: &str,
+        owner: i64,
+        title: &str,
+        file: &TemplateFile,
+    ) -> std::io::Result<bool> {
+        let conn = self.conn.lock().map_err(failed)?;
+        let added = conn
+            .execute(
+                "INSERT OR IGNORE INTO personal_templates
+                   (id, owner_id, title, page, elements, images, sha256, bytes, updated)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                params![
+                    id,
+                    owner,
+                    title,
+                    file.page,
+                    file.elements as i64,
+                    file.images as i64,
+                    file.sha256,
+                    file.bytes,
+                    now_millis()
+                ],
+            )
+            .map_err(failed)?;
+        Ok(added == 1)
     }
 }

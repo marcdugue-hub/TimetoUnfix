@@ -10,6 +10,7 @@ mod links;
 mod log;
 mod media;
 mod owners;
+mod personal;
 mod presence;
 mod privacy;
 mod protocol;
@@ -178,6 +179,16 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
         .route(
             "/board/{name}/versions/{id}/restore",
             axum::routing::post(versions::restore),
+        )
+        .route(
+            "/templates",
+            get(personal::list).post(personal::create),
+        )
+        .route(
+            "/templates/import",
+            axum::routing::post(personal::import).layer(axum::extract::DefaultBodyLimit::max(
+                hub.config.max_personal_template_bytes,
+            )),
         )
         .route("/privacy/facts", get(privacy::facts))
         .route("/catalogue", get(templates::list))
