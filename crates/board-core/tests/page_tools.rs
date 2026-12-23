@@ -66,7 +66,7 @@ fn hides(owner: &[ToolFamily], participants: &[ToolFamily]) -> HiddenTools {
     HiddenTools::new(owner.iter().copied(), participants.iter().copied())
 }
 
-use ToolFamily::{Common, Diagram};
+use ToolFamily::{Common, Diagram, Presentation, Unfix};
 
 mod changing_the_tool_set_of_a_page_is_one_undo_step {
     use super::*;
@@ -187,5 +187,59 @@ mod changing_the_tool_set_of_a_page_is_one_undo_step {
             json!({ "owner": ["diagram"], "participants": ["common"] })
         );
         assert!(!e.can_undo());
+    }
+}
+
+mod each_page_has_a_tool_set_of_four_families_in_two_columns {
+    use super::*;
+
+    /// Each page has a tool set of four families in two columns › A created page takes the tool
+    /// set of the current page
+    #[test]
+    fn a_created_page_takes_the_tool_set_of_the_current_page() {
+        let mut e = two_pages_with(hides(&[Diagram], &[Common]), hides(&[Unfix], &[]));
+        let d = create_page(&mut e, None);
+        let created = current(&e);
+        assert_ne!(created, "page-0");
+        let both = json!({ "owner": ["diagram"], "participants": ["common"] });
+        assert_eq!(hidden(&e, &created), both);
+        assert_eq!(listed(&d, &created), both);
+        assert_eq!(hidden(&e, "page-0"), both);
+    }
+
+    /// Each page has a tool set of four families in two columns › A duplicated page keeps the tool
+    /// set of its original
+    #[test]
+    fn a_duplicated_page_keeps_the_tool_set_of_its_original() {
+        let mut e = two_pages_with(HiddenTools::default(), hides(&[Presentation], &[Unfix]));
+        let d = duplicate_page(&mut e, "page-5", Some("Page 2 copy"));
+        let copy = current(&e);
+        assert_ne!(copy, "page-5");
+        let both = json!({ "owner": ["presentation"], "participants": ["unfix"] });
+        assert_eq!(hidden(&e, &copy), both);
+        assert_eq!(listed(&d, &copy), both);
+        assert_eq!(hidden(&e, "page-0"), Value::Null);
+    }
+
+    /// Each page has a tool set of four families in two columns › Hiding a family changes no element
+    #[test]
+    fn hiding_a_family_changes_no_element() {
+        let mut e = editor(vec![
+            shape("B", "base", None, (100.0, 100.0, 400.0, 300.0)),
+            shape("P", "postIt", None, (700.0, 100.0, 120.0, 120.0)),
+            shape("R", "rectangle", None, (900.0, 100.0, 160.0, 100.0)),
+            shape("F", "frame", None, (100.0, 600.0, 320.0, 180.0)),
+        ]);
+        let before = e.document().clone();
+        for family in ["unfix", "common", "diagram", "presentation"] {
+            set_tools(&mut e, "page-0", "owner", family, false);
+        }
+        assert_eq!(
+            hidden(&e, "page-0"),
+            json!({ "owner": ["unfix", "common", "diagram", "presentation"] })
+        );
+        assert_eq!(e.document().shapes, before.shapes);
+        assert_eq!(e.document().groups, before.groups);
+        assert_eq!(e.document().presentation, before.presentation);
     }
 }
