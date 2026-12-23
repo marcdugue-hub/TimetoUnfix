@@ -1070,4 +1070,33 @@ mod only_an_owner_changes_the_tool_set_of_a_page {
             "{welcome}"
         );
     }
+
+    /// Only an owner changes the tool set of a page › The server reads an unreadable tool set
+    /// leniently
+    #[tokio::test]
+    async fn the_server_reads_an_unreadable_tool_set_leniently() {
+        let addr = start(config()).await;
+        let mut owner = joined(addr, "a").await;
+        send(
+            &mut owner,
+            json!({ "t": "patch", "patch": {
+                "v": PATCH_VERSION, "base": 0,
+                "ops": [{ "op": "pageTools", "id": DEFAULT_PAGE_ID,
+                          "hidden": { "owner": ["diagram", "laser", 3], "participants": "unfix" } }]
+            } }),
+        )
+        .await;
+        let echo = recv_patch(&mut owner).await;
+        assert_eq!(
+            echo["patch"]["ops"][0]["hidden"],
+            json!({ "owner": ["diagram"] }),
+            "{echo}"
+        );
+        let (_late, welcome) = common::welcomed(addr, "a", "").await;
+        assert_eq!(
+            page_of(&welcome, DEFAULT_PAGE_ID)["hiddenTools"],
+            json!({ "owner": ["diagram"] }),
+            "{welcome}"
+        );
+    }
 }
