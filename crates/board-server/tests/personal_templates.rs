@@ -303,4 +303,13 @@ mod a_personal_template_file_is_checked_like_an_import {
         assert_refused(&import(&a, &ttufx(&doc, &[])).await, 400, "has-frames");
         assert!(list(&a).await.is_empty(), "A has no template");
     }
+
+    /// A personal template file is checked like an import › A file of two pages is not a
+    /// personal template
+    #[tokio::test]
+    async fn a_file_of_two_pages_is_not_a_personal_template() {
+        let (_fake, _config, a) = signed_in(&[A]).await;
+        assert_refused(&import(&a, &two_pages()).await, 400, "not-one-page");
+        assert!(list(&a).await.is_empty(), "A has no template");
+    }
 }
