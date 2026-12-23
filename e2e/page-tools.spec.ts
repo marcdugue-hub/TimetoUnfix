@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
+import type { Document } from '../src/core-pkg/board'
 import {
 	ALL_GROUPS,
 	armTool,
@@ -8,7 +9,9 @@ import {
 	click,
 	closeToolsAndList,
 	closeToolsDialog,
+	connector,
 	currentPage,
+	drag,
 	frame,
 	groupButtons,
 	openCards,
@@ -31,6 +34,7 @@ import {
 	postIt,
 	pressedTools,
 	readHistory,
+	readShape,
 	readShapes,
 	rect,
 	seed,
@@ -406,5 +410,50 @@ test.describe('Hiding a family disarms its armed tool', () => {
 		expect(await pressedTools(page)).toEqual([])
 		await click(page, { x: 600, y: 400 })
 		expect(await readShapes(page)).toEqual([])
+	})
+})
+
+test.describe('Hiding the Diagram family hides the connection handles', () => {
+	/** Rectangles with the guides and the non-overlap rule off. */
+	const free = (shapes: Document['shapes']): Document =>
+		({ shapes, settings: { nonOverlap: false, guides: false } }) as Document
+	const connectionHandles = (page: Page) => page.locator('[data-part="connection-handle"]')
+
+	test('No connection handle without the Diagram family', async ({ page }) => {
+		await seed(page, free([rect('A', 100, 100)]))
+		await setTools(page, 'Page 1', [['diagram', 'owner']], false)
+		await click(page, { x: 180, y: 150 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await expect(page.locator('[data-testid^="handle-"]')).toHaveCount(8)
+		await expect(connectionHandles(page)).toHaveCount(0)
+	})
+
+	test('A drag from the place of a handle draws no connector', async ({ page }) => {
+		await seed(page, free([rect('A', 100, 100)]))
+		await setTools(page, 'Page 1', [['diagram', 'owner']], false)
+		await click(page, { x: 180, y: 150 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await drag(page, { x: 274, y: 150 }, { x: 500, y: 400 })
+		expect((await readShapes(page)).filter((s) => s.kind === 'connector')).toEqual([])
+	})
+
+	test('An existing connector stays editable without the Diagram family', async ({ page }) => {
+		// A connector from the right anchor of A to a free end at (400, 150); B is far from the end.
+		await seed(
+			page,
+			free([
+				rect('A', 100, 100),
+				rect('B', 700, 500),
+				connector('K', { shape: 'A', anchor: 'right' }, { x: 400, y: 150 }, 'straight'),
+			]),
+		)
+		await setTools(page, 'Page 1', [['diagram', 'owner']], false)
+		await click(page, { x: 330, y: 150 })
+		expect(await selectedIds(page)).toEqual(['K'])
+		await expect(page.locator('[data-part="end-handle"]')).toHaveCount(2)
+		await drag(page, { x: 400, y: 150 }, { x: 500, y: 150 })
+		const moved = (await readShape(page, 'K')) as { connector?: { to: { x: number; y: number } } }
+		expect(moved.connector?.to.x).toBeCloseTo(500, 6)
+		expect(moved.connector?.to.y).toBeCloseTo(150, 6)
 	})
 })
