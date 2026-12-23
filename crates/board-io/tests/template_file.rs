@@ -137,7 +137,11 @@ mod a_board_file_made_from_a_template_holds_the_templates_page_alone {
         assert!(doc.presentation.is_empty(), "no slide sequence");
         assert_eq!(doc.meta.title, None, "an empty title");
         assert!(opened.assets.contains_key(&id));
-        assert!(entry_names(&made).iter().any(|n| n.starts_with(&format!("assets/{id}"))));
+        assert!(
+            entry_names(&made)
+                .iter()
+                .any(|n| n.starts_with(&format!("assets/{id}")))
+        );
     }
 
     /// A board file made from a template holds the template's page alone › A file of two pages
@@ -146,7 +150,11 @@ mod a_board_file_made_from_a_template_holds_the_templates_page_alone {
     fn a_file_of_two_pages_makes_no_board_file() {
         let two = file(
             vec![
-                page("page-a", "A", vec![shape("postIt-1", "postIt", (0.0, 0.0, 120.0, 120.0))]),
+                page(
+                    "page-a",
+                    "A",
+                    vec![shape("postIt-1", "postIt", (0.0, 0.0, 120.0, 120.0))],
+                ),
                 page("page-b", "B", Vec::new()),
             ],
             "Two",
@@ -154,6 +162,9 @@ mod a_board_file_made_from_a_template_holds_the_templates_page_alone {
             &[],
         );
 
-        assert_eq!(template_file(&two, NOW, APP), Err(TemplateError::NotOnePage));
+        assert_eq!(
+            template_file(&two, NOW, APP),
+            Err(TemplateError::NotOnePage)
+        );
     }
 }

@@ -41,7 +41,11 @@ fn insert(e: &mut Editor, doc: Document) -> Delta {
 
 /// The page at `index` with its content.
 fn page_at(e: &Editor, index: usize) -> Page {
-    e.document().pages_view().into_iter().nth(index).expect("a page")
+    e.document()
+        .pages_view()
+        .into_iter()
+        .nth(index)
+        .expect("a page")
 }
 
 mod inserting_a_template_page {
@@ -64,7 +68,12 @@ mod inserting_a_template_page {
             "Teams",
             vec![
                 shape("base-1", "base", None, (0.0, 0.0, 416.0, 400.0)),
-                shape("crew-2", "crewBar", Some("base-1"), (20.0, 100.0, 300.0, 44.0)),
+                shape(
+                    "crew-2",
+                    "crewBar",
+                    Some("base-1"),
+                    (20.0, 100.0, 300.0, 44.0),
+                ),
                 a,
                 b,
                 wire,
@@ -82,7 +91,14 @@ mod inserting_a_template_page {
         assert_eq!(page_names(&e), ["Today", "Teams", "Teams"]);
         assert_eq!(e.document().current_page, 2);
         assert!(e.selection().is_empty(), "nothing selected");
-        let template_ids = ["base-1", "crew-2", "postIt-4", "postIt-5", "connector-6", "group-3"];
+        let template_ids = [
+            "base-1",
+            "crew-2",
+            "postIt-4",
+            "postIt-5",
+            "connector-6",
+            "group-3",
+        ];
         let mut seen: Vec<String> = Vec::new();
         for index in [1, 2] {
             let p = page_at(&e, index);
@@ -132,7 +148,12 @@ mod inserting_a_template_page {
             "Teams",
             vec![
                 intro,
-                shape("postIt-2", "postIt", Some("frame-1"), (40.0, 40.0, 120.0, 120.0)),
+                shape(
+                    "postIt-2",
+                    "postIt",
+                    Some("frame-1"),
+                    (40.0, 40.0, 120.0, 120.0),
+                ),
                 shape("base-3", "base", None, (800.0, 0.0, 416.0, 400.0)),
             ],
             Vec::new(),
@@ -142,8 +163,11 @@ mod inserting_a_template_page {
         insert(&mut e, doc);
 
         let p = page_at(&e, 1);
-        let placed: Vec<(&str, f64, f64)> =
-            p.shapes.iter().map(|s| (s.kind.0.as_str(), s.x, s.y)).collect();
+        let placed: Vec<(&str, f64, f64)> = p
+            .shapes
+            .iter()
+            .map(|s| (s.kind.0.as_str(), s.x, s.y))
+            .collect();
         assert_eq!(placed, [("postIt", 40.0, 40.0), ("base", 800.0, 0.0)]);
         assert_eq!(
             e.document().presentation,
