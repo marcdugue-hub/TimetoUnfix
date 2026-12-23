@@ -57,8 +57,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 7. README and decision (`server-packaging`; design Deployment notes)
 
-- [ ] 7.1 Red (`scripts/server-packaging.test.ts`, `describe('The README explains how the catalogue ships')`): `The README covers the catalogue`. Run `npx vitest run scripts/server-packaging.test.ts`, expected failure: no "Page templates" subsection in `README.md`.
-- [ ] 7.2 Green: README, "Deploying the online server", a "Page templates" subsection (design D1, D4, D6 and the deployment notes: the upgrade step that adds `templates_dir` to an existing `/data/board-server.toml`, the `catalogue-loaded`, `template-refused` and `catalogue-refused` lines, the image version as the way a change ships and rolls back). Run the command of 7.1.
+- [x] 7.1 Red (`scripts/server-packaging.test.ts`, `describe('The README explains how the catalogue ships')`): `The README covers the catalogue`. Run `npx vitest run scripts/server-packaging.test.ts`, expected failure: no "Page templates" subsection in `README.md`.
+- [x] 7.2 Green: README, "Deploying the online server", a "Page templates" subsection (design D1, D4, D6 and the deployment notes: the upgrade step that adds `templates_dir` to an existing `/data/board-server.toml`, the `catalogue-loaded`, `template-refused` and `catalogue-refused` lines, the image version as the way a change ships and rolls back). Run the command of 7.1.
 - [ ] 7.3 Docs: decision `docs/decisions/0145-server-template-catalogue.md` (design D1 to D8 and the security section, as applied) and its line in `docs/decisions/README.md`; `AGENTS.md`, `board-server` line of the Layers section: the catalogue read once at start from `templates_dir`. Commit `docs:`.
 
 ## 8. The page (`page-templates`; design D7, D8)
