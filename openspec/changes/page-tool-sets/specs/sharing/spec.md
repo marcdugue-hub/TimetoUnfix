@@ -31,7 +31,7 @@ The server SHALL send a guest and a reader the tool set of each page they receiv
 
 ### Requirement: Only an owner changes the tool set of a page
 
-The server SHALL refuse with `forbidden`, as it refuses every page operation of a guest or a reader (see "Page operations travel as patch operations" in `pages`), a patch from a guest or a reader that changes the tool set of a page, shared or not, and SHALL apply and relay it from an owner, a co-owner included. A refused patch SHALL change nothing on the server or on any page, and the page that sent it SHALL be given back the board as it is.
+The server SHALL refuse with `forbidden`, as it refuses every page operation of a guest or a reader (see "Page operations travel as patch operations" in `pages`), a patch from a guest or a reader that changes the tool set of a page, shared or not, and SHALL apply and relay it from an owner, a co-owner included. A refused patch SHALL change nothing on the server or on any page, and the page that sent it SHALL be given back the board as it is. The server SHALL read the tool set that a patch carries — the `hidden` member of a change of the tool set and the `hiddenTools` member of a created or duplicated page — with the lenient reading of the file (see `document-file`, "The tool set of a page travels in the file"), as it reads the `path` and the `waypoints` of a connector: a member that is not an object and a column that is not a list read as hiding nothing, a name that is not one of the four families is dropped, and the rest of the patch applies; it SHALL store the tool set with the document and send it to every participant of the page, including one who joins later.
 
 #### Scenario: The server refuses a change of the tool set from a guest
 - **GIVEN** an owner A on its board "a" of one page "Today", and a guest joined with the guest link sharing "Today"
@@ -47,3 +47,13 @@ The server SHALL refuse with `forbidden`, as it refuses every page operation of 
 - **GIVEN** two signed-in owners Ada and Cy of the board "a" of one page "Today"
 - **WHEN** Cy turns the Common switch of the Owner column off in the Tools dialog of "Today"
 - **THEN** the palette of Ada shows no Post-it tile, and the stored document hides the Common family in the Owner column of "Today"
+
+#### Scenario: The server reads an unreadable tool set leniently
+- **GIVEN** an owner A on its board "a" of one page "Today"
+- **WHEN** A sends a patch that changes the tool set of "Today" with `"hidden": {"owner": ["diagram", "laser", 3], "participants": "unfix"}`
+- **THEN** the patch is accepted, and the tool set relayed and stored for "Today" hides the Diagram family in its Owner column and nothing in its Participants column
+
+#### Scenario: The server keeps the tool set of a created page for a later participant
+- **GIVEN** an owner A on its board "a" shared with a guest link that shares every page
+- **WHEN** A sends a patch that creates the page "Target" hiding the unFIX family in its Participants column, and a guest joins afterwards
+- **THEN** the welcome of the guest holds "Target" with the unFIX family hidden in its Participants column

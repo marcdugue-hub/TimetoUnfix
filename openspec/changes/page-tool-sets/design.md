@@ -39,7 +39,7 @@ Input `SetPageTools { page, column, family, shown, t }` (recorded, so a replay r
 
 ### D3. The session column and the offered families live in the core
 
-Input `SetToolColumn { column: Option<ToolColumn>, t }` (`Owner`, `Participants`, or none for no family) is session state like `SetReadOnly`: not a step, not in the document. The gateway sends it from `BoardPage.tsx`: a local document not on a phone → `Owner`; online, `role() === 'owner'` → `Owner`, `'guest'` → `Participants`, `'reader'`, `null` (awaiting) or a phone → none. The core computes `offered(&self) -> Vec<ToolFamily>` for the current page and the column, and after every input (in `take_delta`, before the delta is built) disarms `self.tool` when the family of the armed kind is not offered — so a switch, an undo, a redo, a remote patch, a switch of page and a change of column all disarm through one rule. `set_tool` refuses a kind whose family is not offered. A running gesture is not cut: the check only touches the armed tool. Connection handles are computed only when `Diagram` is offered, and a press on the place of a handle falls through to the ordinary hit test. The delta carries `tools: Vec<ToolFamily>` (the offered families, in order); the palette, the Display group and the touch toolbar read it from the gateway.
+Input `SetToolColumn { column: Option<ToolColumn>, t }` (`Owner`, `Participants`, or none for no family) is session state like `SetReadOnly`: not a step, not in the document. The gateway sends it from `BoardPage.tsx`: a local document not on a phone → `Owner`; online, `role() === 'owner'` → `Owner`, `'guest'` → `Participants`, `'reader'`, `null` (awaiting) or a phone → none. The core computes `offered(&self) -> Vec<ToolFamily>` for the current page and the column, and after every input (in `take_delta`, before the delta is built) disarms `self.tool` when the family of the armed kind is not offered — so a switch, an undo, a redo, a remote patch, a switch of page and a change of column all disarm through one rule. `set_tool` refuses a kind whose family is not offered. A running gesture is not cut: the check only touches the armed tool. Connection handles are computed only when `Diagram` is offered, and a press on the place of a handle falls through to the ordinary hit test. The delta carries `tools: Vec<ToolFamily>` (the offered families, in order) on every delta, like `pages` and `tool` (the delta is full session state, not a diff: an empty list means no family, never "unchanged"); the palette, the Display group and the touch toolbar read it from the gateway.
 
 Alternative rejected: computing the offered families in TypeScript. The disarm, the connection handles and the replay would then need the page to mirror core state, and a remote patch would disarm one frame late.
 
@@ -57,7 +57,7 @@ Alternative rejected: computing the offered families in TypeScript. The disarm, 
 
 ### D7. Patch and server
 
-`PatchOp::PageTools { id, hidden: HiddenTools }` holds the state after (last writer wins, idempotent) and is applied by `patch::apply` on the page of that id; the core emits it from `Op::PageTools` and applies a remote one like a remote background (no switch of page, then the disarm of D3). `replacing` pushes one `PageTools` per page of the target, so a version restore brings the tool sets back. In the server, `rights.rs` adds `PatchOp::PageTools` to the arm that answers `false` for a guest (a reader never writes); `view.rs` relays it when the page is seen, like `PageBackground`, and the welcome view keeps `hidden_tools` of every shared page (it clones the page today; a test pins it). `validate.rs` needs nothing: the op names a page and holds only enum values, which serde already validates.
+`PatchOp::PageTools { id, hidden: HiddenTools }` holds the state after (last writer wins, idempotent) and is applied by `patch::apply` on the page of that id; the core emits it from `Op::PageTools` and applies a remote one like a remote background (no switch of page, then the disarm of D3). `replacing` pushes one `PageTools` per page of the target, so a version restore brings the tool sets back. In the server, `rights.rs` adds `PatchOp::PageTools` to the arm that answers `false` for a guest (a reader never writes); `view.rs` relays it when the page is seen, like `PageBackground`, and the welcome view keeps `hidden_tools` of every shared page (it clones the page today; a test pins it). `validate.rs` needs nothing more: `HiddenTools` has the lenient deserializer of D1 everywhere it is read (the file, a `pageTools` op, the page of a `pageCreate`), so an unreadable `hidden` or `hiddenTools` reads as hiding nothing, an unknown name is dropped and the patch applies — the rule the server follows for the `path` and `waypoints` of a connector (spec `sharing`, tests in `crates/board-server/tests/relay.rs` next to `waypoints_dropped`). A `pageTools` naming an unknown page changes nothing, like a `pageBackground` today.
 
 ### D8. HostAdapter and shells
 
@@ -65,12 +65,28 @@ Nothing goes through the HostAdapter: the dialog is in the page, the file member
 
 ## Risks / Trade-offs
 
-- [The delta gains a field and the session a new input] → Parity fixtures are replayed, not re-recorded: `tools` is in the delta only for the page, and `SetToolColumn`/`SetPageTools` never appear in old fixtures. If a fixture comparison reads the whole delta, `tools` is skipped when it holds the four families (all offered), which is the state of every fixture.
+- [The delta gains a field and the session a new input] → Parity fixtures are replayed, not re-recorded: `crates/board-core/tests/replay.rs` compares the document, the history, the selection and the camera, never the delta; the document of every fixture holds no `hiddenTools` (written only when not empty) and `SetToolColumn`/`SetPageTools` never appear in old fixtures, and the core defaults to the Owner column, so every fixture keeps every family.
 - [The palette is empty for a moment while an online join awaits its role] → Acceptable and intended: no tool is offered before the role is confirmed (brief: "Derive page management visibility from confirmed capabilities").
 - [Changing `ACTIONS` shifts the keyboard path of the menu of actions] → Every e2e test that walks the menu by arrow keys to Delete, Move up or Move down is rerun (`e2e/pages-ui.spec.ts`), and the existing Vitest of `navigation.ts` is updated in its own Red commit.
 - [A guest drawing a connector when the owner hides Diagram] → The gesture ends normally (D3); only the next one is without handles. Recorded as a choice.
-- [Readers lose a palette that did nothing for them] → Intended by the brief ("Readers … are offered no creation tools").
+- [Readers lose a palette that did nothing for them] → Intended by the brief ("Readers … are offered no creation tools"). A desktop reader also loses two read-only uses of the palette today: the Legend button selected and centered an existing legend (`show_legend` runs on the read-only copy, the camera and the selection survive), and the Cards button let it browse the cards (adding is refused). Owner flag 3.
 
 ## Migration Plan
 
-None: the member is optional and additive; an older build ignores `hiddenTools` and shows every family. Rollback is a revert.
+None: the member is optional and additive. An older build opening a newer file ignores `hiddenTools`, shows every family, and **drops the tool sets at its next save** (serde ignores the unknown member and the page is written without it): a documented loss of a preference, never of an element, written in the `document-file` requirement. Rollback is a revert.
+
+## Owner flags
+
+Choices made beyond the brief, to confirm or overturn at review:
+
+1. **Stored as the hidden set** (`hiddenTools`), so that a family added later is shown on every existing page (D1).
+2. **No agent command**: `ttufx` and the MCP server neither read nor set a tool set in this change (a later change may add one).
+3. **Readers lose the Legend "find" and the Cards browsing** (Risks): the whole palette goes for a reader, as the brief's "no creation tools" reads; keeping those two read-only buttons for readers would need a reader-only palette.
+4. **Not a permission**: paste, duplicate, Alt-drag duplicate, drop and paste of images still create elements of a hidden family (brief: "keep the existing permissions"); the Common family hides the Import image button only, not drop or paste of images.
+5. **Family of each tool**: Legend, Cards, teaming options, stars and lifecycle badges in unFIX; Text and the tablet's Post-it button in Common; the Frame tile in Presentation (the frames themselves, the sequence and playback by shortcut and View menu are untouched).
+6. **Side effects of hiding**: the cards dialog closes with unFIX, the Presentation panel closes with Presentation, connection handles go with Diagram (end handles of a connector stay); a running gesture is never cut.
+7. **Columns by role**: co-owners use the Owner column; a guest led by the facilitator to a page gets that page's Participants column; a reader and a phone get no family.
+8. **Confirmed capability**: the palette and page management are empty while an online join awaits its role; the lost-connection read-only state is not a view-only mode (the list keeps its commands, which change nothing while it reconnects).
+9. **Undo**: a press that changes nothing records nothing; an online undo of a tool-set step is skipped when another owner changed either column of that page since.
+10. **Screens**: the four Tools screens are captured online, so each also has a themed picture.
+

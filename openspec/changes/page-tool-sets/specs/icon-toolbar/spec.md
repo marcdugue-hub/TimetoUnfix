@@ -40,6 +40,15 @@ The system SHALL disarm the armed creation tool when the tool set of the current
 - **WHEN** the user arms the Post-it tool, turns the Diagram switch of the Owner column off in the Tools dialog of the current page, closes the dialog and the page list, and clicks the empty board
 - **THEN** a Post-it is created at the click
 
+#### Scenario: An undo that hides the family of the armed tool disarms it
+- **WHEN** the user turns the Diagram switch of the Owner column off and on again in the Tools dialog of the current page, closes the dialog and the page list, arms the rectangle tool and presses undo once
+- **THEN** no tile is pressed, the palette shows no Shapes group, and a click on the empty board creates nothing
+
+#### Scenario: A tool of a hidden family cannot be armed
+- **GIVEN** the current page hides the Diagram family in the column of the session
+- **WHEN** the core is asked to arm the rectangle tool
+- **THEN** no tool is armed
+
 ### Requirement: Hiding the Diagram family hides the connection handles
 
 The system SHALL draw no connection handle (see `connectors`, "A selected element shows four connection handles") while the tool set of the current page does not offer the Diagram family to the session, and a press where a connection handle would be SHALL then act as a press on that place of the board without a handle. The end handles of a selected connector, the editing of the path and of the label of an existing connector, and the moving of a connector SHALL stay as they are.
@@ -79,7 +88,7 @@ The system SHALL show the "Post-it" button of the touch toolbar of a tablet (see
 
 ### Requirement: A reader is offered no creation tool
 
-A page joined to an online board as a reader, and a page in a view-only mode (the phone class), SHALL be offered no family whatever the tool set: no palette, no Presentation button, no connection handle and no touch toolbar. A reader SHALL still switch among its pages, zoom and pan as before, and the zoom cluster SHALL keep what it shows a reader today.
+A page joined to an online board as a reader, and a page in a view-only mode (the phone class), SHALL be offered no family whatever the tool set: no palette (its tiles and its Legend, Cards and Import image buttons), no Presentation button, no connection handle and no touch toolbar. A reader today already has no Presentation button and no touch toolbar, and a phone no palette; what a desktop reader loses is a palette whose tiles create nothing for it, the Legend button, which for a reader only selected and centered an existing legend, and the Cards button, which only let it browse the cards (an owner flag of design.md). The lost-connection read-only state of `online-client` is not a view-only mode for this rule: the session keeps its column while it reconnects. A reader SHALL still switch among its pages, zoom and pan as before, and the zoom cluster SHALL keep what it shows a reader today.
 
 #### Scenario: A reader sees no palette
 - **GIVEN** a signed-in owner on its board of one page offering every family, and a reader who joined with the reader link
