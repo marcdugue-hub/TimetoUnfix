@@ -8,17 +8,16 @@ import {
 } from '@playwright/test'
 import {
 	boardPage,
-	confirmAtProvider,
 	type Fake,
 	type SignedInServer,
 	signIn,
-	signInWith,
 	startFake,
 	startSignedIn,
 	welcomeRoles,
 } from './helpers/auth'
 import { joinAs, linkAddress, makeLink, openLink } from './helpers/links'
 import { uniqueBoard } from './helpers/participants'
+import { chooseLanguage } from './helpers/properties'
 import { PHONE } from './helpers/touch'
 
 /**
@@ -147,25 +146,17 @@ test.describe('The top bar is split into a File group and a Display group', () =
 	})
 
 	test('The File group of a signed-in owner holds Templates before Help', async ({ browser }) => {
-		for (const [locale, name, help] of [
-			['en-US', 'Templates', 'Help'],
-			['fr-FR', 'Modèles', 'Aide'],
+		const page = await adaOn(browser, uniqueBoard('templates before help'))
+		// The interface follows the language of the document, chosen in Properties (spec `i18n`).
+		for (const [language, name, help] of [
+			['en', 'Templates', 'Help'],
+			['fr', 'Modèles', 'Aide'],
 		] as const) {
-			const context = await browser.newContext({ locale, viewport: { width: 1280, height: 720 } })
-			const page = await context.newPage()
-			const roles = welcomeRoles(page)
-			await page.goto(boardPage(server, uniqueBoard(`templates before help ${locale}`)))
-			const link = locale.startsWith('fr')
-				? page.getByRole('link', { name: 'Se connecter avec Google' })
-				: signInWith(page, 'Google')
-			await link.click()
-			await confirmAtProvider(page, ADA.email, { name: ADA.name })
-			await page.waitForFunction(() => window.__e2e?.ready === true)
-			await expect.poll(() => roles).toEqual(['owner'])
-			await expect(fileGroup(page).getByRole('button', { name, exact: true })).toHaveCount(1)
+			if (language === 'fr') await chooseLanguage(page, 'fr')
+			const templates = fileGroup(page).getByRole('button', { name, exact: true })
+			await expect(templates).toHaveCount(1)
 			const names = await buttonNames(fileGroup(page))
 			expect(names[names.indexOf(help) - 1]).toBe(name)
-			const templates = fileGroup(page).getByRole('button', { name, exact: true })
 			await expect(templates).toHaveText('')
 			await templates.hover()
 			await expect(page.getByRole('tooltip')).toHaveText(name)
@@ -179,8 +170,8 @@ test.describe('The top bar is split into a File group and a Display group', () =
 				)
 			}
 			expect(reached).toEqual([name, help])
-			await context.close()
 		}
+		await page.context().close()
 	})
 })
 
