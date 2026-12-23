@@ -138,7 +138,7 @@ Every `/templates` route SHALL answer 403 `forbidden` to a request without an ow
 
 ### Requirement: An owner keeps a bounded number of personal templates
 
-Creating, making from a file or duplicating a template SHALL be refused with 400 `too-many-templates` when the caller already has `max_personal_templates`. A write that carries a file SHALL take the caller's import slot (`max_running_imports_per_owner`, 429 `import-running`) and SHALL be refused 507 `disk-full` below the free-disk floor, as an import; a refused write stores nothing.
+Creating, making from a file or duplicating a template SHALL be refused with 400 `too-many-templates` when the caller already has `max_personal_templates`. A write that carries a file SHALL take the caller's import slot (`max_running_imports_per_owner`, 429 `import-running`) and SHALL be refused 507 `disk-full` below the free-disk floor, as an import; a duplicate SHALL be refused 507 `disk-full` below the floor too; a refused write stores nothing.
 
 #### Scenario: A template beyond the count cap is refused
 - **GIVEN** a server configured with `max_personal_templates = 2`, and a signed-in owner A with two templates
@@ -154,6 +154,11 @@ Creating, making from a file or duplicating a template SHALL be refused with 400
 - **GIVEN** a server configured with `min_free_disk_gb = 1000000000`, and a signed-in owner A
 - **WHEN** A makes a template from a valid one-page file
 - **THEN** the answer is 507 `disk-full` and A has no template
+
+#### Scenario: A duplicate below the free-disk floor is refused
+- **GIVEN** a server configured with `min_free_disk_gb = 1000000000`, and a signed-in owner A with an empty template
+- **WHEN** A duplicates it
+- **THEN** the answer is 507 `disk-full` and A has one template
 
 ### Requirement: The logs of personal templates hold no content
 

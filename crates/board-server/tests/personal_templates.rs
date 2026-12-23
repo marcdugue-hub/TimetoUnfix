@@ -782,6 +782,19 @@ mod an_owner_keeps_a_bounded_number_of_personal_templates {
         assert_refused(&import(&a, &posts("Teams", 1)).await, 507, "disk-full");
         assert!(list(&a).await.is_empty(), "A has no template");
     }
+
+    /// An owner keeps a bounded number of personal templates › A duplicate below the free-disk
+    /// floor is refused
+    #[tokio::test]
+    async fn a_duplicate_below_the_free_disk_floor_is_refused() {
+        let (_fake, _config, a) = signed_in_with(&[A], "min_free_disk_gb = 1000000000").await;
+        // An empty template carries no file of the owner: it is made below the floor.
+        let made = by(&a, "POST", "/templates", b"").await;
+        assert_status(&made, 200);
+        let id = made.json()["id"].as_str().expect("an id").to_owned();
+        assert_refused(&duplicate(&a, &id, "Copy").await, 507, "disk-full");
+        assert_eq!(list(&a).await.len(), 1, "A has one template");
+    }
 }
 
 /// True when `value` holds, at any depth, the number `id` or the string of it.
