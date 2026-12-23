@@ -37,6 +37,8 @@ import {
 	readShape,
 	readShapes,
 	rect,
+	redo,
+	saveFile,
 	seed,
 	selectedIds,
 	setTools,
@@ -475,5 +477,88 @@ test.describe('Switching the current page', () => {
 		expect(await pressedTools(page)).toEqual([])
 		await click(page, { x: 600, y: 400 })
 		expect(await readShapes(page)).toEqual([])
+	})
+})
+
+test.describe('Changing the tool set of a page is one undo step', () => {
+	/** The title of the web build, where the modified state shows (spec `undo-redo`). */
+	const PAGE_MODIFIED = '• TimeToUnfix'
+	const PAGE_CLEAR = 'TimeToUnfix'
+
+	test('Undo and redo of a switch of the Tools dialog', async ({ page }) => {
+		await setTools(page, 'Page 1', [['diagram', 'owner']], false)
+		await expect(page.getByTestId('palette-group-shapes')).toHaveCount(0)
+		await undo(page)
+		await expect(page.getByTestId('palette-group-shapes')).toBeVisible()
+		await redo(page)
+		await expect(page.getByTestId('palette-group-shapes')).toHaveCount(0)
+	})
+
+	test('Two presses are two steps', async ({ page }) => {
+		await setTools(
+			page,
+			'Page 1',
+			[
+				['diagram', 'owner'],
+				['unfix', 'owner'],
+			],
+			false,
+		)
+		await expect(page.getByTestId('palette-group-crew')).toHaveCount(0)
+		await undo(page)
+		await expect(page.getByTestId('palette-group-crew')).toBeVisible()
+		await expect(page.getByTestId('palette-group-shapes')).toHaveCount(0)
+	})
+
+	test('Undo of a tool set of another page makes that page current', async ({ page }) => {
+		await seed(page, pagesNamed(['Page 1', 'Page 2']))
+		await setTools(page, 'Page 2', [['diagram', 'owner']], false)
+		expect(await currentPage(page)).toBe('p1')
+		await expect(page.getByTestId('palette-group-shapes')).toBeVisible()
+		await undo(page)
+		await expect.poll(() => currentPage(page)).toBe('p2')
+		await expect(pageControl(page)).toHaveText('Page 2')
+		await expect(page.getByTestId('palette-group-shapes')).toBeVisible()
+		await redo(page)
+		await expect(page.getByTestId('palette-group-shapes')).toHaveCount(0)
+		expect(await currentPage(page)).toBe('p2')
+	})
+
+	test('The Tools dialog adds no step', async ({ page }) => {
+		await armTool(page, 'shapeRect')
+		await click(page, { x: 600, y: 400 })
+		expect((await readShapes(page)).map((s) => s.kind)).toEqual(['shapeRect'])
+		await openToolsDialog(page, 'Page 1')
+		await page.keyboard.press('Escape')
+		await expect(toolsDialog(page)).toBeHidden()
+		await openToolsDialog(page, 'Page 1')
+		await closeToolsAndList(page)
+		await undo(page)
+		await expect.poll(() => readShapes(page)).toEqual([])
+	})
+
+	test('Changing a tool set marks the document', async ({ page }) => {
+		await saveFile(page)
+		expect(await page.title()).toBe(PAGE_CLEAR)
+		await setTools(page, 'Page 1', [['common', 'participants']], false)
+		await expect.poll(() => page.title()).toBe(PAGE_MODIFIED)
+		await undo(page)
+		await expect.poll(() => page.title()).toBe(PAGE_CLEAR)
+	})
+
+	test('Undo of a created page removes its inherited tool set', async ({ page }) => {
+		await setTools(page, 'Page 1', [['diagram', 'owner']], false)
+		await openPageList(page)
+		await pageCreateRow(page).click()
+		await expect.poll(() => pageNames(page)).toEqual(['Page 1', 'Page 2'])
+		await page.keyboard.press('Escape')
+		await expect(pageListMenu(page)).toBeHidden()
+		await undo(page)
+		await expect.poll(() => pageNames(page)).toEqual(['Page 1'])
+		await expect(page.getByTestId('palette-group-shapes')).toHaveCount(0)
+		await redo(page)
+		await expect.poll(() => pageNames(page)).toEqual(['Page 1', 'Page 2'])
+		await expect(pageControl(page)).toHaveText('Page 2')
+		await expect(page.getByTestId('palette-group-shapes')).toHaveCount(0)
 	})
 })
