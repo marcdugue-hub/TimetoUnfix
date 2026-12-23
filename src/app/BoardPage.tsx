@@ -87,7 +87,7 @@ import { addOwner, readOwners, removeOwner } from './collab/owners'
 import { displayName, heldByOthers, initials, ordered, visible } from './collab/presence'
 import type { Role } from './collab/protocol'
 import { ReconnectBanner } from './collab/ReconnectBanner'
-import { importTemplate, readTemplate, readTemplates } from './collab/templates'
+import { importTemplate, readTemplate, readTemplates, saveTemplate } from './collab/templates'
 import type { ServerLogo } from './collab/theme'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
 import { ExportDialog, type ExportInfo } from './export/ExportDialog'
@@ -123,6 +123,7 @@ import { AgentSkillDialog } from './skill/AgentSkillDialog'
 import { STARTER_KIND, starterDocument } from './starter'
 import { TeamToolbar } from './TeamToolbar'
 import { Toolbar } from './Toolbar'
+import { type SaveStatus, TemplateAutosave } from './templates/autosave'
 import { templateReason } from './templates/reasons'
 import { TemplateScreen } from './templates/TemplateScreen'
 import type { TextCodec } from './text/layout'
@@ -437,6 +438,10 @@ export function BoardPage({
 	// once read, and whether its id is not a template of the owner.
 	const [templateTitle, setTemplateTitle] = useState<string | null>(null)
 	const [templateMissing, setTemplateMissing] = useState(false)
+	// The saves of the template editor (design D10): the status of the top bar and the refusal of
+	// the last save, if any.
+	const [templateSave, setTemplateSave] = useState<SaveStatus | null>(null)
+	const [templateRefusal, setTemplateRefusal] = useState<string | null>(null)
 	// The presence of the participants of an online board (change `presence`, design D6).
 	const [presence, setPresence] = useState<Presence | null>(null)
 	// The facilitation of an online board (change `facilitation`, design D6), and whether the page
@@ -788,6 +793,7 @@ export function BoardPage({
 		let unsubscribe: (() => void) | undefined
 		let client: OnlineClient | undefined
 		let cancelled = false
+		let stopTemplate: (() => void) | undefined
 		const created = BoardGateway.create(root, host)
 		const initial = host.initialFile()
 		// The job of a render window (change `agent-render`): `null` in every other window.
@@ -908,6 +914,28 @@ export function BoardPage({
 					if (cancelled) return
 					if ('refused' in read) return setTemplateMissing(true)
 					c.openInitial({ name: `${template}.ttufx`, bytes: read.bytes })
+					// Every change of the document is saved to the template, Save at once.
+					const saves = new TemplateAutosave(
+						async () => {
+							const bytes = await c.pageTemplateFile(c.currentPage(), { endEdit: false })
+							if (bytes === 'imagesLoading') return bytes
+							const answer = await saveTemplate(fetcher, csrf, template, bytes)
+							return 'refused' in answer ? answer.refused : null
+						},
+						(status, refusal) => {
+							if (cancelled) return
+							setTemplateSave(status)
+							setTemplateRefusal(refusal)
+						},
+					)
+					c.setSaveHandler(() => saves.now())
+					const stopChanges = c.onDelta((delta) => {
+						if (delta.patch) saves.changed()
+					})
+					stopTemplate = () => {
+						stopChanges()
+						saves.stop()
+					}
 					const entry =
 						'refused' in listed ? undefined : listed.templates.find((e) => e.id === template)
 					setTemplateTitle(entry?.title ?? '')
@@ -970,6 +998,7 @@ export function BoardPage({
 			detach?.()
 			unsubscribe?.()
 			client?.close()
+			stopTemplate?.()
 		}
 	}, [host, readLaser, readPresentation, openExport, openContextMenu, present, template])
 
@@ -1087,6 +1116,17 @@ export function BoardPage({
 				<span className="template-label" data-testid="template-label">
 					{t('templates.label')}
 				</span>
+				{templateSave && (
+					<span className="template-status" data-testid="template-status" role="status">
+						{t(
+							templateSave === 'saving'
+								? 'templates.saving'
+								: templateSave === 'saved'
+									? 'templates.saved'
+									: 'templates.notSaved',
+						)}
+					</span>
+				)}
 			</span>
 		) : null
 	// The notice of the board (change `personal-page-templates`, design D13): a polite live region,
@@ -1303,15 +1343,17 @@ export function BoardPage({
 					documentSettings={!exportRefused}
 					shareButtonRef={shareButtonRef}
 					alert={
-						imageRefusals.length > 0
-							? imageRefusals.map((r) => refusalLine(r.name, t(refusalKey(r.reason)))).join('\n')
-							: alertCode === 'exportFailed' && alertName !== null
-								? refusalLine(alertName, t('error.exportFailed'))
-								: alertCode === 'clipboardRefused'
-									? t('error.clipboardRefused').replace('{keys}', pasteKeys(platformNow()))
-									: alertCode
-										? t(`error.${alertCode}`)
-										: null
+						templateRefusal !== null
+							? t('templates.saveRefused').replace('{reason}', t(templateReason(templateRefusal)))
+							: imageRefusals.length > 0
+								? imageRefusals.map((r) => refusalLine(r.name, t(refusalKey(r.reason)))).join('\n')
+								: alertCode === 'exportFailed' && alertName !== null
+									? refusalLine(alertName, t('error.exportFailed'))
+									: alertCode === 'clipboardRefused'
+										? t('error.clipboardRefused').replace('{keys}', pasteKeys(platformNow()))
+										: alertCode
+											? t(`error.${alertCode}`)
+											: null
 					}
 					alertLink={
 						alertCode === 'windowBlocked'

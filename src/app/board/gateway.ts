@@ -1067,6 +1067,8 @@ export class BoardGateway {
 	async save(mode: SaveMode = 'save'): Promise<void> {
 		// A text still being typed is part of the document: the edit ends as a click outside would.
 		this.endEdit()
+		// The template editor saves to its server instead (change `personal-page-templates`, D10).
+		if (this.saveHandler) return this.saveHandler()
 		// An online board waits for the pictures still on their way, at most 10 s (change
 		// `online-import-export`, design D4).
 		await this.sharing?.settled(SAVE_WAIT_MS)
@@ -1108,14 +1110,27 @@ export class BoardGateway {
 		this.publish()
 	}
 
+	/** What Save and its shortcut do in place of a file, when set (the template editor). */
+	private saveHandler: (() => Promise<void>) | null = null
+
+	/** Makes Save and its shortcut call `handler` instead of writing a file (change
+	 * `personal-page-templates`, design D10), or a file again with `null`. */
+	setSaveHandler(handler: (() => Promise<void>) | null): void {
+		this.saveHandler = handler
+	}
+
 	/**
 	 * The `.ttufx` bytes of a personal template made of the page `pageId` (change
 	 * `personal-page-templates`, design D8): the core's snapshot of the page, titled with its name,
 	 * with the bytes of the images it shows, waiting for the pictures still on their way as the
 	 * online Save does. `imagesLoading` while one of them is still missing.
 	 */
-	async pageTemplateFile(pageId: string): Promise<Uint8Array | 'imagesLoading'> {
-		this.endEdit()
+	async pageTemplateFile(
+		pageId: string,
+		{ endEdit = true }: { endEdit?: boolean } = {},
+	): Promise<Uint8Array | 'imagesLoading'> {
+		// The autosave of the template editor leaves a text being typed open.
+		if (endEdit) this.endEdit()
 		await this.sharing?.settled(SAVE_WAIT_MS)
 		const document = this.board.page_template(pageId)
 		const assets: { id: string; bytes: Uint8Array }[] = []
