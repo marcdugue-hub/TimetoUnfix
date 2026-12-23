@@ -1343,6 +1343,7 @@ export function BoardPage({
 					exportButtonRef={exportButtonRef}
 					propertiesButtonRef={propertiesButtonRef}
 					onShare={canShare ? openShare : undefined}
+					onTemplates={canShare && template === null ? () => {} : undefined}
 					documentSettings={!exportRefused}
 					shareButtonRef={shareButtonRef}
 					alert={

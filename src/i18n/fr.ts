@@ -15,6 +15,7 @@ export const fr: Record<Key, string> = {
 	'toolbar.importImage': 'Importer une image',
 	'toolbar.cards': 'Cartes',
 	'toolbar.export': 'Exporter',
+	'toolbar.templates': 'Modèles',
 	'toolbar.exportEmpty': 'Rien à exporter',
 	'toolbar.laser': 'Pointeur laser',
 	'toolbar.fileGroup': 'Fichier',

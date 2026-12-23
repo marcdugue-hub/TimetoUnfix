@@ -13,6 +13,7 @@ export const en = {
 	'toolbar.importImage': 'Import image',
 	'toolbar.cards': 'Cards',
 	'toolbar.export': 'Export',
+	'toolbar.templates': 'Templates',
 	'toolbar.exportEmpty': 'Nothing to export',
 	'toolbar.laser': 'Laser pointer',
 	'toolbar.fileGroup': 'File',
