@@ -303,3 +303,33 @@ test.describe('The Share dialog of a board row returns the focus to its More but
 		await page.context().close()
 	})
 })
+
+test.describe('The More menu is written in the language of the browser', () => {
+	test('The menu speaks French in a French browser', async ({ browser }) => {
+		const page = await openPage(
+			browser,
+			owner(15),
+			async (p) => {
+				await boardTitled(p, 'Plan')
+			},
+			'fr-FR',
+		)
+		const button = row(page, 'Mes tableaux', 'Plan').getByRole('button', {
+			name: "Plus d'actions pour Plan",
+		})
+		await expect(button).toHaveText('Plus')
+		await button.click()
+		const menu = page.getByRole('menu', { name: "Plus d'actions pour Plan" })
+		await expect(menu).toBeVisible()
+		expect(await drawn(menu)).toEqual([
+			'Renommer',
+			'Dupliquer',
+			'Partager',
+			'Versions',
+			'Télécharger',
+			'-',
+			'Supprimer',
+		])
+		await page.context().close()
+	})
+})

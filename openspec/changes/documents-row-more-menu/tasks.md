@@ -40,7 +40,7 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 # 6. The words in the page (`documents-page`)
 
-- [ ] 6.1 Guard (`e2e/documents-row-more-menu.spec.ts`, `describe('The More menu is written in the language of the browser')`): `The menu speaks French in a French browser` (locale `fr-FR`: the button "Plus" named "Plus d'actions pour Plan", the menu Renommer, Dupliquer, Partager, Versions, Télécharger, a separator, Supprimer). `Red: n/a (guard: French words in the page; scratch edit: the key documents.moreFor left out of the French dictionary)`. Run `$PORTS npx playwright test e2e/documents-row-more-menu.spec.ts --project=chromium -g "speaks French"`.
+- [x] 6.1 Guard (`e2e/documents-row-more-menu.spec.ts`, `describe('The More menu is written in the language of the browser')`): `The menu speaks French in a French browser` (locale `fr-FR`: the button "Plus" named "Plus d'actions pour Plan", the menu Renommer, Dupliquer, Partager, Versions, Télécharger, a separator, Supprimer). `Red: n/a (guard: French words in the page; scratch edit: the key documents.moreFor left out of the French dictionary)`. Run `$PORTS npx playwright test e2e/documents-row-more-menu.spec.ts --project=chromium -g "speaks French"`.
 
 # 7. Refactor, review pictures and decision
 
