@@ -62,7 +62,7 @@ fn file(
     let mut doc = board_model::patch::unfold(Document {
         pages,
         next_id: 50,
-        presentation: slides.iter().map(|s| ShapeId::new(*s)).collect(),
+        presentation: slides.iter().copied().map(ShapeId::new).collect(),
         assets: assets
             .iter()
             .map(|(id, bytes)| AssetRef {
