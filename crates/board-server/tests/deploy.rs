@@ -73,3 +73,75 @@ async fn the_deployment_example_holds_a_placeholder_theme_the_example_theme_is_s
         assert!(!answer.body.is_empty(), "{path}");
     }
 }
+
+mod the_image_carries_the_versioned_catalogue {
+    use super::*;
+    use common::auth::signed_in_text;
+    use common::http;
+    use common::links::Owner;
+    use common::process::Process;
+
+    const OWNER: &str = "a@example.test";
+
+    /// The image carries the versioned catalogue › The versioned catalogue passes the server's checks
+    #[tokio::test]
+    async fn the_versioned_catalogue_passes_the_servers_checks() {
+        // Read at run time, so that a missing folder fails an assertion.
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../templates");
+        assert!(dir.is_dir(), "the versioned catalogue {}", dir.display());
+        let mut expected: Vec<String> = std::fs::read_dir(&dir)
+            .expect("the catalogue folder is read")
+            .map(|entry| {
+                entry
+                    .expect("an entry")
+                    .file_name()
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .filter_map(|name| name.strip_suffix(".ttufx").map(str::to_owned))
+            .collect();
+        expected.sort();
+
+        let fake = board_oidc_fake::start().await.expect("the fake provider");
+        let text = signed_in_text(
+            &fake,
+            &[OWNER],
+            &format!("templates_dir = {:?}\n", dir.display().to_string()),
+        );
+        let config = Config::parse(&text).expect("a configuration");
+        let process = Process::start(&text);
+        let owner = Owner::sign_in(process.addr, &fake, &config, OWNER).await;
+
+        assert_eq!(
+            process.events("template-refused"),
+            Vec::<serde_json::Value>::new()
+        );
+        assert_eq!(
+            process.events("catalogue-refused"),
+            Vec::<serde_json::Value>::new()
+        );
+        assert_eq!(
+            process.events("templates-missing"),
+            Vec::<serde_json::Value>::new()
+        );
+        let loaded = process.events("catalogue-loaded");
+        assert_eq!(loaded.len(), 1, "{:?}", process.lines());
+        assert_eq!(loaded[0]["templates"], expected.len(), "{:?}", loaded);
+
+        let headers = owner.headers_with(true, &owner.origin);
+        let headers: Vec<(&str, &str)> = headers
+            .iter()
+            .map(|(n, v)| (n.as_str(), v.as_str()))
+            .collect();
+        let answer = http(process.addr, "GET", "/catalogue", &headers, b"").await;
+        assert_eq!(answer.status, 200);
+        let listing = answer.json();
+        let ids: Vec<String> = listing["templates"]
+            .as_array()
+            .expect("a list of templates")
+            .iter()
+            .map(|t| t["id"].as_str().expect("an id").to_owned())
+            .collect();
+        assert_eq!(ids, expected, "{listing}");
+    }
+}
