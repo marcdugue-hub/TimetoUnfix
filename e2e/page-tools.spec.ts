@@ -36,6 +36,8 @@ import {
 	paletteGroupIds,
 	paletteTiles,
 	postIt,
+	presentationButton,
+	presentationPanel,
 	presentShortcut,
 	pressedTools,
 	readHistory,
@@ -653,5 +655,25 @@ test.describe('The Presentation button follows the Presentation family', () => {
 		await setCamera(page, { x: -200, y: -50, zoom: 1 })
 		await click(page, { x: 3, y: 300 })
 		expect(await selectedIds(page)).toEqual(['A'])
+	})
+})
+
+test.describe('The Presentation button follows the Presentation family', () => {
+	test('Hiding Presentation hides the Presentation button', async ({ page }) => {
+		await expect(presentationButton(page)).toBeVisible()
+		await seed(page, withHiddenTools(pagesNamed(['Page 1']), 0, { owner: ['presentation'] }))
+		await expect(page.getByTestId('palette-frame')).toHaveCount(0)
+		await expect(presentationButton(page)).toHaveCount(0)
+	})
+
+	test('Hiding Presentation closes the open panel', async ({ page }) => {
+		await presentationButton(page).click()
+		await expect(presentationPanel(page)).toBeVisible()
+		await openToolsDialog(page, 'Page 1')
+		await toolSwitch(page, 'presentation', 'owner').click()
+		await expect(toolSwitch(page, 'presentation', 'owner')).toHaveAttribute('aria-checked', 'false')
+		await closeToolsDialog(page)
+		await expect(presentationPanel(page)).toBeHidden()
+		await expect(presentationButton(page)).toHaveCount(0)
 	})
 })
