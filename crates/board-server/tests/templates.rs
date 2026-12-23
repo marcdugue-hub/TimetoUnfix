@@ -487,4 +487,68 @@ mod the_catalogue_changes_only_with_a_restart {
         let restarted = Server::start(&dir, "").await;
         assert_eq!(ids(&restarted.catalogue().await), ["first", "second"]);
     }
+
+    /// The `sha256` of the entry `id` of a listing.
+    fn sha_of(listing: &Value, id: &str) -> String {
+        listing["templates"]
+            .as_array()
+            .expect("a list")
+            .iter()
+            .find(|t| t["id"] == id)
+            .and_then(|t| t["sha256"].as_str())
+            .unwrap_or_else(|| panic!("{id} in {listing}"))
+            .to_owned()
+    }
+
+    /// The `version` of a listing.
+    fn version_of(listing: &Value) -> Option<String> {
+        listing["version"].as_str().map(str::to_owned)
+    }
+
+    /// The catalogue changes only with a restart › The catalogue version follows its files
+    #[tokio::test]
+    async fn the_catalogue_version_follows_its_files() {
+        let dir = folder();
+        let a = valid("A");
+        let b = valid("B");
+        put(&dir, "a.ttufx", &a);
+        put(&dir, "b.ttufx", &b);
+        let expected = board_file::asset_id(
+            format!(
+                "a {}\nb {}\n",
+                board_file::asset_id(&a),
+                board_file::asset_id(&b)
+            )
+            .as_bytes(),
+        );
+        let first = Server::start(&dir, "").await.catalogue().await;
+        assert_eq!(version_of(&first), Some(expected.clone()), "{first}");
+        let second = Server::start(&dir, "").await.catalogue().await;
+        assert_eq!(version_of(&second), version_of(&first), "{second}");
+        put(&dir, "b.ttufx", &two_free_shapes("B again"));
+        let third = Server::start(&dir, "").await.catalogue().await;
+        assert_ne!(version_of(&third), version_of(&first), "{third}");
+        assert_eq!(sha_of(&third, "a"), sha_of(&first, "a"));
+        assert_ne!(sha_of(&third, "b"), sha_of(&first, "b"));
+        assert_eq!(
+            sha_of(&third, "b"),
+            board_file::asset_id(&std::fs::read(dir.join("b.ttufx")).expect("b"))
+        );
+        let empty = Server::start(&folder(), "").await.catalogue().await;
+        assert_eq!(
+            version_of(&empty),
+            Some(board_file::asset_id(b"")),
+            "{empty}"
+        );
+    }
+
+    /// Another valid one-page template: two Post-its on a page `Other`.
+    fn two_free_shapes(title: &str) -> Vec<u8> {
+        let mut doc = one_page(title, "Other");
+        doc.shapes = vec![
+            post_it("postIt-1", Some("one")),
+            post_it("postIt-2", Some("two")),
+        ];
+        ttufx(&doc, &[])
+    }
 }
