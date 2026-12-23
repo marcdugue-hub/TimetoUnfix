@@ -21,14 +21,34 @@ pub(crate) struct Entry {
     elements: usize,
     images: usize,
     sha256: String,
-    #[allow(dead_code)]
-    pub(crate) bytes: Vec<u8>,
+    bytes: Vec<u8>,
 }
 
 /// The catalogue held from the start (design D4): its entries in id order, never changed.
-#[derive(Default)]
 pub(crate) struct Catalogue {
     entries: Vec<Entry>,
+    /// The SHA-256 of the lines `<id> <sha256>\n` of the entries in id order (design D9).
+    version: String,
+}
+
+impl Catalogue {
+    /// The catalogue of `entries` (in id order) and its version (design D9).
+    fn of(entries: Vec<Entry>) -> Catalogue {
+        let lines: String = entries
+            .iter()
+            .map(|e| format!("{} {}\n", e.id, e.sha256))
+            .collect();
+        Catalogue {
+            entries,
+            version: board_file::asset_id(lines.as_bytes()),
+        }
+    }
+}
+
+impl Default for Catalogue {
+    fn default() -> Self {
+        Catalogue::of(Vec::new())
+    }
 }
 
 /// True when `id` is 1 to 64 lowercase letters, digits and hyphens that starts with a letter or
@@ -74,7 +94,24 @@ pub(crate) fn load(config: &Config) -> Catalogue {
         }
     }
     entries.sort_by(|a, b| a.id.cmp(&b.id));
-    Catalogue { entries }
+    // The whole-catalogue caps empty it rather than serve a part (design D5).
+    let total = entries
+        .iter()
+        .map(|e| e.bytes.len() as u64)
+        .fold(0u64, u64::saturating_add);
+    let refused = if entries.len() > config.max_templates {
+        Some("too-many")
+    } else if total > config.max_catalogue_bytes {
+        Some("too-large")
+    } else {
+        None
+    };
+    if let Some(reason) = refused {
+        log::warn("catalogue-refused", json!({ "reason": reason }));
+        entries.clear();
+    }
+    log::info("catalogue-loaded", json!({ "templates": entries.len() }));
+    Catalogue::of(entries)
 }
 
 /// The checked entry of the file `name` of `dir`, or the reason it is refused (design D4).
@@ -170,5 +207,8 @@ pub(crate) async fn list(State(hub): State<Arc<Hub>>, headers: HeaderMap) -> Res
             })
         })
         .collect();
-    answer(StatusCode::OK, json!({ "templates": templates }))
+    answer(
+        StatusCode::OK,
+        json!({ "version": hub.catalogue.version, "templates": templates }),
+    )
 }
