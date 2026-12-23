@@ -28,7 +28,7 @@ A top-level `templates/` folder holds `<id>.ttufx` files and a `README.md` (how 
 
 ### D2. Configuration: `templates_dir` and three caps
 
-`templates_dir: Option<String>` (default absent: empty catalogue, no log), `max_template_bytes: u64` (default 5 242 880, one file), `max_templates: usize` (default 100), `max_catalogue_bytes: u64` (default 52 428 800, the sum of the kept files, which bounds the memory held). `Config::check` refuses a cap of 0, and a `templates_dir` that is, holds or lies inside `data_dir` or `web_root` (the `holds` helper both ways). The decode of an entry reuses `max_import_entries` and `max_import_unpacked_bytes`, and its validation `max_shapes_per_document`: a template is never larger than what an owner may import, and the operator has no second set of decode limits to keep in step. A missing directory logs `templates-missing` once and leaves the catalogue empty (a dev server pointed at a folder not yet created keeps running).
+`templates_dir: Option<String>` (default absent: empty catalogue, no log), `max_template_bytes: u64` (default 5 242 880, one file), `max_templates: usize` (default 100), `max_catalogue_bytes: u64` (default 52 428 800, the sum of the kept files, which bounds the memory held). `Config::check` refuses a cap of 0, and a `templates_dir` that is, holds or lies inside `data_dir` or `web_root` (the `holds` helper both ways). The decode of an entry reuses `max_import_entries` and `max_import_unpacked_bytes`, and its validation `max_shapes_per_document`: a template is never larger than what an owner may import, and the operator has no second set of decode limits to keep in step. A missing or unreadable directory logs `templates-missing` once and leaves the catalogue empty (a dev server pointed at a folder not yet created keeps running).
 
 ### D3. The one-page rule lives in the codec
 
@@ -40,7 +40,7 @@ A top-level `templates/` folder holds `<id>.ttufx` files and a `README.md` (how 
 
 1. A name that does not end in `.ttufx` is ignored silently (the README, editor files). A hidden name (leading dot) is ignored silently. A `.ttufx` name whose stem does not match `^[a-z0-9][a-z0-9-]{0,63}$` is refused, reason `name`.
 2. `symlink_metadata` must say a regular file: a symbolic link, a directory or anything else is refused, reason `not-a-file`. Sub-directories are never entered.
-3. Size above `max_template_bytes`: refused, reason `file-too-large`, before the file is read. The file is read at most one byte over the cap and the open file must have the device and inode seen in step 2 (the theme's guard against a swap between check and read, decision 0135).
+3. Size above `max_template_bytes`: refused, reason `file-too-large`, before the file is read. A file that cannot be opened or read (permissions, I/O error, inode changed): refused, reason `unreadable`. The file is read at most one byte over the cap and the open file must have the device and inode seen in step 2 (the theme's guard against a swap between check and read, decision 0135).
 4. `decode_template` with the import bounds: reasons `too-large-unpacked`, `too-new`, `invalid-file`, `not-one-page`.
 5. `validate::validate` of the folded document, as an import: its code as the reason.
 6. Each declared image through `board_file::image::prepare`; a refused or changed image: reason `bad-image`.
@@ -55,10 +55,10 @@ More than `max_templates` kept entries, or a sum of their files above `max_catal
 
 ### D6. Routes: read-only, owner-only
 
-- `GET /templates`: `{ "templates": [ { "id", "title", "page", "elements", "images" } ] }` in id order; `title` is the document's title or null, `page` the name of the one page, `elements` the number of shapes of the page, `images` the number of declared assets.
-- `GET /templates/{id}`: the stored bytes, `Content-Type: application/zip`, `Content-Disposition: attachment; filename="<id>.ttufx"`. The page decodes it with the codec it already has (the consumption change), so the images travel with the document and the server keeps no second representation.
+- `GET /catalogue`: `{ "version", "templates": [ { "id", "title", "page", "elements", "images", "sha256" } ] }` in id order; `title` is the document's title or null, `page` the name of the one page, `elements` the number of shapes of the page, `images` the number of declared assets, `sha256` the `board_file::asset_id` of the file's bytes. `version` is the SHA-256 (lowercase hexadecimal) of the lines `<id> <sha256>\n` of the served entries in id order (the empty text for an empty catalogue), computed once at load.
+- `GET /catalogue/{id}`: the stored bytes, `Content-Type: application/zip`, `Content-Disposition: attachment; filename="<id>.ttufx"`. The page decodes it with the codec it already has (the consumption change), so the images travel with the document and the server keeps no second representation.
 - Both: `Cache-Control: private, no-cache`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`; `HEAD` answered by axum's `get`. The caller is checked with `documents::caller(&hub, &headers, false)` before anything else (403 `{ "code": "forbidden" }`), so an unauthenticated client learns neither the list nor whether an id exists.
-- `/templates/` and any id not in the catalogue (malformed, other case, with an extension, percent-decoded separators) answer an empty 404 after the owner check, never the `index.html` fallback.
+- `/catalogue/` and any id not in the catalogue (malformed, other case, with an extension, percent-decoded separators) answer an empty 404 after the owner check, never the `index.html` fallback.
 - Only `get` is routed: every other method answers axum's 405. No handler writes anything.
 
 The owner check is the session's: any whitelisted signed-in owner reads the whole catalogue (the brief does not restrict templates per owner). `trust_address_roles` gives no catalogue access, since address roles join boards and never create a session (batch decision: authenticated online boards only).
@@ -73,6 +73,12 @@ Nothing is added to the page in this change. The e2e scenario "The owner interfa
 - Server: `crates/board-server/tests/templates.rs` writes each fixture into a fresh temporary templates directory (`common::fresh_dir`), using `board_file::encode` for valid ones and the `zip` dev-dependency for broken ones, starts the server through `tests/common/process.rs` when log lines are asserted, and signs an owner in with `tests/common/auth.rs`. No binary fixture is committed.
 - Versioned catalogue: `crates/board-server/tests/deploy.rs` starts a server on the repository's `templates/` and asserts no refusal (passes with the README alone); `scripts/server-packaging.test.ts` reads the Dockerfile, the image configuration, `deploy/`, the README and the listing of `templates/` as text.
 - E2E: `e2e/template-catalogue.spec.ts` starts its own signed-in server (`startSignedIn` of `e2e/helpers/auth.ts` with `templates_dir` on a temporary folder whose one-page template the test writes with `e2e/helpers/files.ts`), signs in through the fake provider and reads the catalogue from the page; it opens the guest and reader links of a board in a context that never signed in.
+
+### D9. What "versioned" means, and the shape the next changes consume
+
+The catalogue is versioned with TimeToUnfix: its files live in the repository, so each image version carries one exact catalogue, and a change of the catalogue is a merge plus a new image version (deployment notes). The server has no version number of its own at run time (its crate is `0.0.0`; the image tag is outside the binary), so the catalogue's version is a digest of its content: `version` in the listing (D6), equal across restarts on the same files. What a client sees when the catalogue changes: nothing while the server runs (D4, read once); after the deployment and restart, its next `GET /catalogue` gives a new `version`, the new list and new `sha256` values, and a `GET /catalogue/<id>` of a removed id answers 404. No push to open pages: the list is read when a picker opens (the consumption change), and `Cache-Control: private, no-cache` keeps a browser from serving a stale list.
+
+The routes are under `/catalogue`, not `/templates`, so that the personal templates of #349 can take their own routes (for example `/templates`, `/templates/<id>`) without sharing an id space with the owner-supplied catalogue, and the insertion change (#356) reads both lists and tells them apart by route. An entry's id is stable across versions; `sha256` tells a client whether the bytes it holds are still current.
 
 ### HostAdapter
 
@@ -103,6 +109,20 @@ Nothing goes through the HostAdapter: the catalogue is a feature of the online s
 ## Migration Plan
 
 None for data. Without `templates_dir` the server behaves as before. Rollback: the previous image version.
+
+## Owner flags
+
+Choices made beyond the brief, to confirm or overturn at review:
+
+1. **Owners only, no guests** (brief: "exposes catalogue entries to signed-in owners"; batch: "authenticated online boards"): a guest or a reader cannot read the catalogue, even a guest who may edit a page. If #356 wants guests to insert a template, it extends the access then.
+2. **Routes under `/catalogue`** (D9), leaving `/templates` to the personal templates of #349.
+3. **Version as a content digest** (D9): `version` and a `sha256` per entry, no version number taken from the image tag.
+4. **A bad entry is left out, the server still starts** (D4); the CI check of the versioned folder (D8) catches it before a release.
+5. **A whole-catalogue cap empties the catalogue** rather than serving a prefix (D5).
+6. **Decode limits reused from imports** (`max_import_entries`, `max_import_unpacked_bytes`, `max_shapes_per_document`); only three new caps, with the defaults of D2 (5 MiB per file, 100 entries, 50 MiB in all).
+7. **Read once at start**: a catalogue change needs a restart, no reload at run time, no reload signal.
+8. **A new top-level folder `templates/`** in the repository, shipped with its README only; an existing volume's configuration needs `templates_dir` added by hand once (README upgrade note).
+9. **Listing fields**: id, title, page name, number of elements and images, `sha256`; no preview image, no localised title (left to the consumption change).
 
 ## Open Questions
 
