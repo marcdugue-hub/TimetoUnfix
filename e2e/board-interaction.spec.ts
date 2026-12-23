@@ -1159,6 +1159,41 @@ test.describe('Alt and a drag duplicate a shape', () => {
 		expect(ends(await readShape(page, 'k'))).toEqual([300, 300, 500, 400])
 	})
 
+	test('An Alt drag on a selected right-angle connector moves it and adds no copy', async ({
+		page,
+	}) => {
+		await seed(page, {
+			shapes: [connector('k', { x: 300, y: 300 }, { x: 500, y: 400 })],
+			settings: { nonOverlap: false, guides: false, snap: false },
+		} as Document)
+		await click(page, { x: 340, y: 300 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await expect(page.locator('[data-part="path-segment"]')).toHaveCount(2)
+		const before = await readShapes(page)
+		const history = await readHistory(page)
+		await dragRect(page, { x: 340, y: 300 }, { x: 440, y: 300 }, { hold: ['Alt'] })
+		expect(await addedSince(page, before)).toHaveLength(0)
+		const k = (await readShape(page, 'k')) as {
+			connector?: { from: Pt; to: Pt; waypoints?: unknown }
+		}
+		expect(k.connector).not.toHaveProperty('waypoints')
+		expect([
+			k.connector?.from.x,
+			k.connector?.from.y,
+			k.connector?.to.x,
+			k.connector?.to.y,
+		]).toEqual([400, 300, 600, 400])
+		expect((await readHistory(page)).undo).toBe(history.undo + 1)
+		await undo(page)
+		const back = (await readShape(page, 'k')) as { connector?: { from: Pt; to: Pt } }
+		expect([
+			back.connector?.from.x,
+			back.connector?.from.y,
+			back.connector?.to.x,
+			back.connector?.to.y,
+		]).toEqual([300, 300, 500, 400])
+	})
+
 	test('An Alt drag on a selected connector moves the selection', async ({ page }) => {
 		await seed(page, {
 			shapes: [
@@ -1830,7 +1865,8 @@ test.describe('A connector is selected by its line or by both of its ends', () =
 	test('The band does not follow the zoom', async ({ page }) => {
 		await seed(page, { shapes: [flat()] })
 		await setCamera(page, { x: 200, y: 200, zoom: 2 })
-		const on = await toScreen(page, { x: 400, y: 300 })
+		// Away from the middle of the line, where the selected connector shows a segment handle.
+		const on = await toScreen(page, { x: 350, y: 300 })
 		await page.mouse.click(on.x, on.y + 3)
 		expect(await selectedIds(page)).toEqual(['k'])
 		await page.mouse.click(on.x, on.y + 7)

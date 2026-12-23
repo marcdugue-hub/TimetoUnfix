@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import type { Document } from '../src/core-pkg/board'
+import type { Document, Shape } from '../src/core-pkg/board'
 import {
 	AUTO_ROUTE,
 	applyProperties,
@@ -29,8 +29,10 @@ import {
 	drag as dragOf,
 	dragShapeBy,
 	duplicateShortcut,
+	ELBOW_AB,
 	type ExportChoices,
 	editingId,
+	elbowAB,
 	expectRows,
 	exportAs,
 	fontFamilyOf,
@@ -4666,5 +4668,128 @@ test.describe('The edited path of a connector travels in the file', () => {
 		const saved = savedConnector(first.bytes, 'k')
 		expect(saved?.route).toBe('curve')
 		expect(saved).not.toHaveProperty('path')
+	})
+})
+
+test.describe('The edited right-angle route of a connector travels in the file', () => {
+	type Saved = { id: string; connector?: { route: string; waypoints?: unknown } }
+	const savedConnector = (bytes: Uint8Array, id: string) =>
+		(
+			(readTtufx(bytes).document as unknown as { pages: { shapes: Saved[] }[] }).pages[0]?.shapes ??
+			[]
+		).find((s) => s.id === id)?.connector
+	const twoRects = () => [box160('A', 100, 100), box160('B', 400, 300)]
+	const openWith = (page: Page, k: Shape) =>
+		openFile(page, buildTtufx({ document: { shapes: [...twoRects(), k] } as unknown as Document }))
+
+	test('An edited right-angle route is written with its waypoints', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [...twoRects(), elbowAB('k')],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 330, y: 200 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await page.keyboard.down('Alt')
+		await click(page, { x: 330, y: 250 })
+		await page.keyboard.up('Alt')
+		const saved = savedConnector((await saveFile(page)).bytes, 'k') as
+			| { route: string; waypoints?: [number, number][]; points?: [number, number][] }
+			| undefined
+		expect(saved?.route).toBe('elbow')
+		expect(saved?.waypoints).toEqual([
+			[330, 150],
+			[330, 250],
+			[330, 350],
+		])
+		expect(saved?.points).toEqual([
+			[260, 150],
+			[330, 150],
+			[330, 250],
+			[330, 350],
+			[400, 350],
+		])
+	})
+
+	test('An edited right-angle route survives a save and an open', async ({ page }) => {
+		await fresh(page)
+		const first = await openWith(
+			page,
+			elbowAB('k', [
+				[330, 150],
+				[330, 250],
+				[330, 350],
+			]),
+		)
+		const saved = await saveFile(first)
+		const opened = await openFile(first, saved.bytes, saved.name)
+		expect(await routeOf(opened, 'k')).toEqual([
+			{ x: 260, y: 150 },
+			{ x: 330, y: 150 },
+			{ x: 330, y: 250 },
+			{ x: 330, y: 350 },
+			{ x: 400, y: 350 },
+		])
+		const k = (await shapeOf(opened, 'k')) as unknown as {
+			connector: { from: { shape?: string }; to: { shape?: string } }
+		}
+		expect([k.connector.from.shape, k.connector.to.shape]).toEqual(['A', 'B'])
+		await click(opened, { x: 275, y: 150 })
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await expect(opened.locator('[data-part="path-knot"][data-x="330"][data-y="250"]')).toHaveCount(
+			1,
+		)
+	})
+
+	test('Waypoints on a curve connector are dropped', async ({ page }) => {
+		await fresh(page)
+		const k = curveAB('k')
+		k.connector.waypoints = [
+			[330, 150],
+			[330, 350],
+		]
+		const opened = await openWith(page, k)
+		const route = await routeOf(opened, 'k')
+		expect(route).toHaveLength(4)
+		expect(route[0]).toEqual({ x: 260, y: 150 })
+		expect(route[3]).toEqual({ x: 400, y: 350 })
+		const saved = savedConnector((await saveFile(opened)).bytes, 'k')
+		expect(saved?.route).toBe('curve')
+		expect(saved).not.toHaveProperty('waypoints')
+	})
+
+	test('Waypoints that cannot be read open as the automatic route', async ({ page }) => {
+		await fresh(page)
+		const k = elbowAB('k')
+		;(k.connector as unknown as { waypoints: unknown }).waypoints = 'left'
+		const opened = await openWith(page, k)
+		expect(await routeOf(opened, 'k')).toEqual(ELBOW_AB)
+		expect(await readHistory(opened)).toMatchObject({ undo: 0, redo: 0 })
+		expect(await opened.title()).toBe('TimeToUnfix')
+	})
+
+	test('Waypoints that are not orthogonal are dropped on opening', async ({ page }) => {
+		await fresh(page)
+		const opened = await openWith(
+			page,
+			elbowAB('k', [
+				[330, 150],
+				[360, 350],
+			]),
+		)
+		expect(await routeOf(opened, 'k')).toEqual(ELBOW_AB)
+		expect(await readHistory(opened)).toMatchObject({ undo: 0, redo: 0 })
+		expect(await opened.title()).toBe('TimeToUnfix')
+	})
+
+	test('A right-angle connector with no manual route writes no waypoints', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [...twoRects(), elbowAB('k')] } as Document)
+		const first = await saveFile(page)
+		const second = await saveFile(page)
+		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
+		const saved = savedConnector(first.bytes, 'k')
+		expect(saved?.route).toBe('elbow')
+		expect(saved).not.toHaveProperty('waypoints')
 	})
 })

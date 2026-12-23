@@ -86,4 +86,10 @@ export const SCREENS: readonly Screen[] = [
 		title:
 			'An edited curve selected: its knot, its control handles, the Reset path button and the reminder of the path shortcuts',
 	},
+	{
+		name: 'connector-orthogonal',
+		online: false,
+		title:
+			'An edited right-angle connector selected: its point handles (an inserted point included), its segment handles, the Reset path button and the reminder of the path shortcuts',
+	},
 ]

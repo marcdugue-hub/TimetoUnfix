@@ -4,10 +4,15 @@
 
 use board_model::{Knot, ManualPath, Route, Shape, ShapeId};
 
+use super::connector_elbow::{
+    detour, ends_kept, is_horizontal, is_inserted, move_elbow, remove_point, shift_segment,
+    simplified,
+};
+use super::connectors_edit::end_geom;
 use super::{Editor, Gesture};
-use crate::connectors::CONNECT_HANDLE_HIT;
-use crate::delta::{PathControl, PathHandles, PathKnot};
-use crate::geometry::Pt;
+use crate::connectors::{CONNECT_HANDLE_HIT, Dir};
+use crate::delta::{PathControl, PathHandles, PathKnot, PathSegment};
+use crate::geometry::{Pt, pt};
 use crate::history::Entry;
 use crate::input::Mods;
 
@@ -16,6 +21,10 @@ use crate::input::Mods;
 pub(super) enum PathTarget {
     Knot(usize),
     Control(usize),
+    /// An interior point of a right-angle route (edit-orthogonal-connectors, design D4).
+    Point(usize),
+    /// A segment of a right-angle route, from the point of that index to the next.
+    Segment(usize),
 }
 
 /// The drag of a knot or a control handle of a curve (design D4). Nothing changes until the
@@ -29,10 +38,19 @@ pub(super) struct PathDrag {
     started: bool,
     /// Alt and Shift were held at the press: a release on the spot removes the knot (design D3).
     remove: bool,
+    /// Alt without Shift was held at the press: a release on the spot of a segment handle inserts
+    /// a point there (edit-orthogonal-connectors, design D6).
+    insert: bool,
     /// The connector at the press, which Escape gives back and the step starts from.
     before: Shape,
     /// The manual path at the press, or the one of its automatic curve.
     path: ManualPath,
+    /// The route of a right-angle connector at the press, ends included, and the directions its
+    /// attached ends are left along (edit-orthogonal-connectors, design D3).
+    route: Vec<Pt>,
+    ends: (Option<Dir>, Option<Dir>),
+    /// The time of the press, for the double click of a press without a move.
+    press_t: f64,
 }
 
 /// The manual path of a route of 3n + 1 points (design D1): the offsets of its end control
@@ -65,6 +83,13 @@ fn opposite(moved: [f64; 2], length: f64, fallback: [f64; 2]) -> [f64; 2] {
     [-moved[0] / l * length, -moved[1] / l * length]
 }
 
+/// How far the cut of a label reaches beyond its field, in document units (design D4).
+const LABEL_CUT: f64 = 4.0;
+
+/// The shortest part of a segment left outside the cut of a label that holds its handle, in screen
+/// pixels (design D4).
+const SEGMENT_MIN: f64 = 12.0;
+
 /// True when the points are a chain of cubic segments of a curve.
 fn is_chain(len: usize) -> bool {
     len >= 4 && (len - 1).is_multiple_of(3)
@@ -89,9 +114,12 @@ impl Editor {
             .doc
             .find(id)
             .filter(|s| !s.locked && !self.is_held(id))?;
-        let c = s.connector.as_ref().filter(|c| c.route == Route::Curve)?;
+        let c = s.connector.as_ref()?;
         let p = &c.points;
-        if !is_chain(p.len()) {
+        if c.route == Route::Elbow {
+            return Some(self.elbow_handles(s, p));
+        }
+        if c.route != Route::Curve || !is_chain(p.len()) {
             return None;
         }
         let last = p.len() - 1;
@@ -120,7 +148,88 @@ impl Editor {
             id: s.id.clone(),
             knots,
             controls,
+            segments: Vec::new(),
         })
+    }
+
+    /// The path handles of a right-angle route (edit-orthogonal-connectors, design D4): each
+    /// interior point, and a segment handle at the middle of each segment, or, when the cut of the
+    /// label (its field grown by 4) covers that middle, at the middle of the longer part of the
+    /// segment left outside the cut (the part nearer the start on a tie), and none when neither
+    /// part is `SEGMENT_MIN` screen pixels long.
+    fn elbow_handles(&self, s: &Shape, p: &[[f64; 2]]) -> PathHandles {
+        let last = p.len().saturating_sub(1);
+        let knots = (1..last)
+            .map(|index| PathKnot {
+                index,
+                x: p[index][0],
+                y: p[index][1],
+            })
+            .collect();
+        let cut = self.label_field(s).map(|f| {
+            let (w, h) = (f.w / 2.0 + LABEL_CUT, f.h / 2.0 + LABEL_CUT);
+            (
+                f.centre.x - w,
+                f.centre.y - h,
+                f.centre.x + w,
+                f.centre.y + h,
+            )
+        });
+        let min = SEGMENT_MIN / self.camera.zoom;
+        let segments = p
+            .windows(2)
+            .enumerate()
+            .filter_map(|(index, w)| {
+                let (a, b) = (pt(w[0][0], w[0][1]), pt(w[1][0], w[1][1]));
+                let horizontal = is_horizontal(a, b);
+                let middle = pt((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
+                let covered = cut.filter(|c| {
+                    middle.x >= c.0 && middle.x <= c.2 && middle.y >= c.1 && middle.y <= c.3
+                });
+                let Some(c) = covered else {
+                    return Some(PathSegment {
+                        index,
+                        x: middle.x,
+                        y: middle.y,
+                        horizontal,
+                    });
+                };
+                // The coordinate along the segment, from its start, and the cut on that axis.
+                let (from, to, lo, hi) = if horizontal {
+                    (a.x, b.x, c.0, c.2)
+                } else {
+                    (a.y, b.y, c.1, c.3)
+                };
+                let sign = if to >= from { 1.0 } else { -1.0 };
+                let (near, far) = if sign > 0.0 { (lo, hi) } else { (hi, lo) };
+                let first = ((near - from) * sign).max(0.0);
+                let second = ((to - far) * sign).max(0.0);
+                let (length, centre) = if first >= second {
+                    (first, from + sign * first / 2.0)
+                } else {
+                    (second, to - sign * second / 2.0)
+                };
+                (length >= min).then(|| {
+                    let (x, y) = if horizontal {
+                        (centre, a.y)
+                    } else {
+                        (a.x, centre)
+                    };
+                    PathSegment {
+                        index,
+                        x,
+                        y,
+                        horizontal,
+                    }
+                })
+            })
+            .collect();
+        PathHandles {
+            id: s.id.clone(),
+            knots,
+            controls: Vec::new(),
+            segments,
+        }
     }
 
     /// The path handle under a screen point (design D4): a knot within `CONNECT_HANDLE_HIT` screen
@@ -139,6 +248,35 @@ impl Editor {
                 .min_by(|a, b| a.0.total_cmp(&b.0))
                 .map(|(_, t)| t)
         };
+        if !handles.segments.is_empty() {
+            // A right-angle connector (edit-orthogonal-connectors, design D4): a point, then the
+            // label, then a segment handle.
+            let point = nearest(
+                handles
+                    .knots
+                    .iter()
+                    .map(|k| (distance(k.x, k.y), PathTarget::Point(k.index)))
+                    .collect(),
+            );
+            if let Some(target) = point {
+                return Some((handles.id, target));
+            }
+            if self
+                .doc
+                .find(&handles.id)
+                .is_some_and(|s| self.label_hit(s, press))
+            {
+                return None;
+            }
+            let segment = nearest(
+                handles
+                    .segments
+                    .iter()
+                    .map(|g| (distance(g.x, g.y), PathTarget::Segment(g.index)))
+                    .collect(),
+            )?;
+            return Some((handles.id, segment));
+        }
         let knot = nearest(
             handles
                 .knots
@@ -160,7 +298,7 @@ impl Editor {
 
     /// Starts the drag of a knot or a control handle when a press hits one (design D4); with Alt
     /// and Shift held, a release on the spot removes the knot (design D3).
-    pub(super) fn press_on_path_handle(&mut self, screen: Pt, mods: Mods) -> bool {
+    pub(super) fn press_on_path_handle(&mut self, screen: Pt, mods: Mods, t: f64) -> bool {
         let Some((id, target)) = self.path_handle_at(screen) else {
             return false;
         };
@@ -173,6 +311,11 @@ impl Editor {
         // The first drag of a control handle of an automatic curve creates its path from its four
         // points (design D4).
         let path = c.path.clone().unwrap_or_else(|| path_of_route(&c.points));
+        let route = c.points.iter().map(|p| pt(p[0], p[1])).collect();
+        let ends = (
+            end_geom(&self.doc.shapes, &c.from).dir,
+            end_geom(&self.doc.shapes, &c.to).dir,
+        );
         self.gesture = Gesture::PathDrag(PathDrag {
             id,
             target,
@@ -180,8 +323,12 @@ impl Editor {
             press_doc: self.screen_to_doc(screen),
             started: false,
             remove: mods.alt && mods.shift,
+            insert: mods.alt && !mods.shift,
             before,
             path,
+            route,
+            ends,
+            press_t: t,
         });
         true
     }
@@ -197,6 +344,10 @@ impl Editor {
         }
         let at = self.screen_to_doc(screen);
         let (dx, dy) = (at.x - g.press_doc.x, at.y - g.press_doc.y);
+        if let PathTarget::Point(i) | PathTarget::Segment(i) = g.target {
+            self.elbow_drag_move(g, i, dx, dy);
+            return;
+        }
         let shift = |v: [f64; 2]| [v[0] + dx, v[1] + dy];
         let mut path = g.path.clone();
         let count = 3 * (path.knots.len() + 1) + 1;
@@ -207,6 +358,7 @@ impl Editor {
                     k.y += dy;
                 }
             }
+            PathTarget::Point(_) | PathTarget::Segment(_) => {}
             PathTarget::Control(1) => path.start = shift(path.start),
             PathTarget::Control(i) if i == count - 2 => path.end = shift(path.end),
             PathTarget::Control(i) => {
@@ -236,11 +388,58 @@ impl Editor {
         self.dirty.insert(g.id.clone());
     }
 
+    /// A move of the drag of a point or a segment of a right-angle route (edit-orthogonal-
+    /// connectors, design D3), recomputed from the route at the press: an elbow carries its two
+    /// segments, an inserted point makes a detour, a segment moves across its axis; the route is
+    /// then simplified and its interior points become the waypoints of the connector.
+    fn elbow_drag_move(&mut self, g: &PathDrag, i: usize, dx: f64, dy: f64) {
+        let route = &g.route;
+        let (start, end) = g.ends;
+        let after = match g.target {
+            PathTarget::Point(i) => {
+                let p = pt(route[i].x + dx, route[i].y + dy);
+                let moved = if is_inserted(route, i) {
+                    detour(route, i, p)
+                } else {
+                    move_elbow(route, i, p, start, end)
+                };
+                simplified(route, &moved, Some(p))
+            }
+            _ => {
+                let d = if is_horizontal(route[i], route[i + 1]) {
+                    dy
+                } else {
+                    dx
+                };
+                simplified(route, &shift_segment(route, i, d, start, end).0, None)
+            }
+        };
+        let interior: Vec<[f64; 2]> = after[1..after.len() - 1]
+            .iter()
+            .map(|p| [p.x, p.y])
+            .collect();
+        if let Some(c) = self.doc.find_mut(&g.id).and_then(|s| s.connector.as_mut()) {
+            c.waypoints = (!interior.is_empty()).then_some(interior);
+        }
+        self.dirty.insert(g.id.clone());
+    }
+
     /// The release of a path drag: one step from the press, none for a press without a move.
     pub(super) fn finish_path_drag(&mut self, g: PathDrag) {
         if !g.started {
-            if let (true, PathTarget::Knot(i)) = (g.remove, g.target) {
-                self.remove_knot(g, i);
+            match (g.remove, g.target) {
+                (true, PathTarget::Knot(i)) => self.remove_knot(g, i),
+                (true, PathTarget::Point(i)) => self.remove_point(g, i),
+                (false, PathTarget::Segment(_)) if g.insert => {
+                    let id = g.id.clone();
+                    self.insert_knot(&id, g.press_doc);
+                }
+                // A press on a handle of a right-angle route without a move is a click on the
+                // connector, the first or the second of a double click.
+                (_, PathTarget::Point(_) | PathTarget::Segment(_)) => {
+                    self.register_click(g.id, g.press_screen, g.press_t);
+                }
+                _ => {}
             }
             return;
         }
@@ -255,6 +454,74 @@ impl Editor {
             *s = g.before;
         }
         self.dirty.insert(g.id);
+    }
+
+    /// The waypoints of the connector `id` set to the interior points of `route`, none when it has
+    /// none left; the route is settled and the change is one step from `before`.
+    fn set_route(&mut self, id: &ShapeId, before: &Shape, route: &[Pt]) {
+        let interior: Vec<[f64; 2]> = route[1..route.len() - 1]
+            .iter()
+            .map(|p| [p.x, p.y])
+            .collect();
+        if let Some(c) = self.doc.find_mut(id).and_then(|s| s.connector.as_mut()) {
+            c.waypoints = (!interior.is_empty()).then_some(interior);
+        }
+        self.dirty.insert(id.clone());
+        self.settle_connectors();
+        let entry = Entry::between(std::slice::from_ref(before), &self.doc);
+        self.record_step(entry);
+    }
+
+    /// An Alt Shift click on an interior point of a right-angle route (edit-orthogonal-connectors,
+    /// design D6): its neighbours are joined, each attached end is still left along its direction,
+    /// and the route is simplified; one step.
+    fn remove_point(&mut self, g: PathDrag, index: usize) {
+        if index == 0 || index + 1 >= g.route.len() {
+            return;
+        }
+        let (start, end) = g.ends;
+        let after = ends_kept(&remove_point(&g.route, index), start, end);
+        let after = simplified(&g.route, &after, None);
+        self.set_route(&g.id, &g.before, &after);
+    }
+
+    /// An Alt click on the line of a right-angle route (edit-orthogonal-connectors, design D6):
+    /// a point at the projection of the press on the nearest segment, so that the drawn route does
+    /// not change; nothing when it would land on a point of the route; one step.
+    fn insert_point(&mut self, before: Shape, at: Pt) {
+        let Some(c) = before.connector.as_ref() else {
+            return;
+        };
+        let route: Vec<Pt> = c.points.iter().map(|p| pt(p[0], p[1])).collect();
+        let nearest = route
+            .windows(2)
+            .enumerate()
+            .map(|(i, w)| {
+                let (a, b) = (w[0], w[1]);
+                let (dx, dy) = (b.x - a.x, b.y - a.y);
+                let length = dx * dx + dy * dy;
+                let t = if length > 0.0 {
+                    (((at.x - a.x) * dx + (at.y - a.y) * dy) / length).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                let p = pt(a.x + t * dx, a.y + t * dy);
+                (libm::hypot(p.x - at.x, p.y - at.y), i, p)
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0));
+        let Some((_, i, p)) = nearest else {
+            return;
+        };
+        if route
+            .iter()
+            .any(|q| (q.x - p.x).abs() <= 1e-6 && (q.y - p.y).abs() <= 1e-6)
+        {
+            return;
+        }
+        let mut after = route.clone();
+        after.insert(i + 1, p);
+        let id = before.id.clone();
+        self.set_route(&id, &before, &after);
     }
 
     /// An Alt Shift click on an interior knot (design D3): the two segments that meet there become
@@ -282,7 +549,20 @@ impl Editor {
         let Some(before) = self.doc.find(id).cloned() else {
             return;
         };
-        let Some(points) = before.connector.as_ref().map(|c| c.points.clone()) else {
+        if before
+            .connector
+            .as_ref()
+            .is_some_and(|c| c.route == Route::Elbow)
+        {
+            self.insert_point(before, at);
+            return;
+        }
+        let Some(points) = before
+            .connector
+            .as_ref()
+            .filter(|c| c.route == Route::Curve)
+            .map(|c| c.points.clone())
+        else {
             return;
         };
         if !is_chain(points.len()) {

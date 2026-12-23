@@ -186,6 +186,9 @@ const END_HANDLE_RADIUS = 5
 /** The radius of a control handle of a curve and the side of a knot, in screen pixels. */
 const PATH_CONTROL_RADIUS = 4
 const PATH_KNOT_SIZE = 9
+/** The bar of a segment handle of a right-angle connector, in screen pixels (edit-orthogonal-connectors, design D4). */
+const PATH_SEGMENT_LENGTH = 12
+const PATH_SEGMENT_THICKNESS = 4
 /** A connection handle (connectors-draw, design D7): a disc 10 screen pixels wide, ringed white. */
 const CONNECT_HANDLE_RADIUS = 5
 const CONNECT_HANDLE_RING = 1.5
@@ -1379,7 +1382,7 @@ export class Scene {
 		}
 		const path = delta.pathHandles
 		const pathSignature = path
-			? `${path.knots.map((k) => `${k.x},${k.y}`).join(';')}/${path.controls.map((h) => `${h.x},${h.y},${h.knotX},${h.knotY}`).join(';')}`
+			? `${path.knots.map((k) => `${k.x},${k.y}`).join(';')}/${path.controls.map((h) => `${h.x},${h.y},${h.knotX},${h.knotY}`).join(';')}/${path.segments.map((g) => `${g.x},${g.y},${g.horizontal}`).join(';')}`
 			: ''
 		const signature = `${ends.map((e) => `${e.id},${e.end},${e.x},${e.y}`).join('|')}#${pathSignature}#${c.x},${c.y},${c.zoom}`
 		if (signature === this.endHandlesSignature) return
@@ -1469,7 +1472,28 @@ export class Scene {
 				k.y,
 			),
 		)
-		return [...arms, ...controls, ...knots]
+		// A bar along each segment of a right-angle connector, blue with a white outline.
+		const segments = path.segments.map((g) => {
+			const [w, h] = g.horizontal
+				? [PATH_SEGMENT_LENGTH, PATH_SEGMENT_THICKNESS]
+				: [PATH_SEGMENT_THICKNESS, PATH_SEGMENT_LENGTH]
+			return tag(
+				svg('rect', {
+					x: sx(g.x) - w / 2,
+					y: sy(g.y) - h / 2,
+					width: w,
+					height: h,
+					fill: HANDLE_COLOR,
+					stroke: '#fff',
+					'stroke-width': 1,
+				}),
+				'path-segment',
+				g.index,
+				g.x,
+				g.y,
+			)
+		})
+		return [...arms, ...controls, ...segments, ...knots]
 	}
 
 	/**

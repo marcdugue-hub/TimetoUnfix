@@ -123,7 +123,9 @@ describe('The navigation screens are declared', () => {
 		// the three of the Hand tool (change `hand-tool`), the two of the zoom menu (change
 		// `zoom-shortcuts-fit`), the four of the context menus (change `board-context-menu`), then the
 		// local flowchart review screen (change `flowchart-symbols`, one picture, no themed look) and
-		// the local screen of an edited curve (change `edit-bezier-connectors`, the same).
+		// the local screen of an edited curve (change `edit-bezier-connectors`, the same) and the
+		// local screen of an edited right-angle connector (change `edit-orthogonal-connectors`, the
+		// same).
 		const declared = [
 			'sign-in',
 			'owner-screen',
@@ -143,11 +145,12 @@ describe('The navigation screens are declared', () => {
 			'context-menu-board-fr',
 			'flowchart-symbols',
 			'connector-path',
+			'connector-orthogonal',
 		]
 		expect(SCREENS.map((s) => s.name)).toEqual(declared)
 		expect(expectedShots(selectScreens(SCREENS, []))).toEqual(
 			declared.flatMap((n) =>
-				n === 'flowchart-symbols' || n === 'connector-path'
+				n === 'flowchart-symbols' || n === 'connector-path' || n === 'connector-orthogonal'
 					? [`${n}.png`]
 					: [`${n}.png`, `${n}--themed.png`],
 			),

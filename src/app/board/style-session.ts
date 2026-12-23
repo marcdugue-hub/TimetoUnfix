@@ -124,6 +124,8 @@ export function connectorStyleValues(
 		route: shared<Route>(resolved.map((r) => r.route)),
 		strokeShown: resolved[0]?.stroke ?? '#000000',
 		lineSlot: commonSlot(shapes, 'stroke'),
-		...(shapes.some((s) => s.connector?.path !== undefined) && { hasPath: true }),
+		...(shapes.some(
+			(s) => s.connector?.path !== undefined || s.connector?.waypoints !== undefined,
+		) && { hasPath: true }),
 	}
 }

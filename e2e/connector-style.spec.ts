@@ -11,6 +11,7 @@ import {
 	curveAB,
 	drawFrom,
 	duplicateShortcut,
+	elbowAB,
 	type HeadWord,
 	moveTo,
 	openEditor,
@@ -992,6 +993,116 @@ test.describe('Choosing a path drops the manual path', () => {
 		await choose(opened, 'connector-route', 'route-curve')
 		expect(await routeOf(opened, 'k')).toEqual(EDITED)
 		expect((await connectorField(opened, 'k')).path).toEqual(path)
+		expect(await readHistory(opened)).toEqual(before)
+	})
+})
+
+// ------------------------------------------------------------- change `edit-orthogonal-connectors`
+
+/**
+ * The window of an opened file holding A at (100, 100), B at (400, 300) and the right-angle
+ * connector `k` between them, holding the manual route (260, 150), (370, 150), (370, 350),
+ * (400, 350) unless `automatic`, drawn red and dashed with the label "Yes" at 0.25 when `styled`;
+ * `k` selected by a click on its middle segment, away from its handle.
+ */
+async function selectedElbow(
+	page: Page,
+	{ automatic = false, styled = false }: { automatic?: boolean; styled?: boolean } = {},
+): Promise<Page> {
+	const k = elbowAB(
+		'k',
+		automatic
+			? undefined
+			: [
+					[370, 150],
+					[370, 350],
+				],
+	)
+	if (styled) {
+		k.connector.labelAt = 0.25
+		k.text = '::center:: Yes'
+		k.stroke = '#bf3a39'
+		k.dash = 'dashed'
+	}
+	const opened = await openFile(
+		page,
+		buildTtufx({ document: free([rect('A', 100, 100), rect('B', 400, 300), k]) }),
+	)
+	await click(opened, automatic ? { x: 330, y: 320 } : { x: 370, y: 320 })
+	expect(await selectedIds(opened)).toEqual(['k'])
+	return opened
+}
+
+/** The manual right-angle route of `selectedElbow`. */
+const EDITED_ELBOW: P[] = [
+	[260, 150],
+	[370, 150],
+	[370, 350],
+	[400, 350],
+]
+
+/** The automatic right-angle route from A to B at (400, 300). */
+const AUTOMATIC_ELBOW: P[] = [
+	[260, 150],
+	[330, 150],
+	[330, 350],
+	[400, 350],
+]
+
+test.describe('Reset path gives the automatic curve back', () => {
+	test('Reset path gives the automatic right-angle route back', async ({ page }) => {
+		const opened = await selectedElbow(page, { styled: true })
+		expect(await routeOf(opened, 'k')).toEqual(EDITED_ELBOW)
+		await opened.getByTestId('connector-reset-path').click()
+		expect(await routeOf(opened, 'k')).toEqual(AUTOMATIC_ELBOW)
+		const c = await connectorField(opened, 'k')
+		expect(c).not.toHaveProperty('waypoints')
+		expect(c.route).toBe('elbow')
+		expect(c.labelAt).toBe(0.25)
+		const k = await readShape(opened, 'k')
+		expect(k.stroke).toBe('#bf3a39')
+		expect(k.dash).toBe('dashed')
+		await expect(lineOf(opened, 'k')).toHaveAttribute('stroke', '#bf3a39')
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await expect(opened.getByTestId('connector-reset-path')).toHaveCount(0)
+	})
+
+	test('Reset path is not shown for an automatic right-angle route', async ({ page }) => {
+		const opened = await selectedElbow(page, { automatic: true })
+		await expect(styleBar(opened)).toBeVisible()
+		await expect(opened.getByTestId('connector-reset-path')).toHaveCount(0)
+	})
+})
+
+test.describe('Choosing a path drops the manual path', () => {
+	test('Choosing straight drops the manual right-angle route', async ({ page }) => {
+		const opened = await selectedElbow(page)
+		await choose(opened, 'connector-route', 'route-straight')
+		expect(await routeOf(opened, 'k')).toEqual([
+			[260, 150],
+			[400, 350],
+		])
+		const c = await connectorField(opened, 'k')
+		expect(c.route).toBe('straight')
+		expect(c).not.toHaveProperty('waypoints')
+	})
+
+	test('Back to right angle gives the automatic right-angle route', async ({ page }) => {
+		const opened = await selectedElbow(page)
+		await choose(opened, 'connector-route', 'route-straight')
+		await choose(opened, 'connector-route', 'route-elbow')
+		expect(await routeOf(opened, 'k')).toEqual(AUTOMATIC_ELBOW)
+		expect(await connectorField(opened, 'k')).not.toHaveProperty('waypoints')
+	})
+
+	test('Choosing right angle for an edited right-angle route changes nothing', async ({ page }) => {
+		const opened = await selectedElbow(page)
+		const before = await readHistory(opened)
+		const waypoints = (await connectorField(opened, 'k')).waypoints
+		expect(waypoints).toBeDefined()
+		await choose(opened, 'connector-route', 'route-elbow')
+		expect(await routeOf(opened, 'k')).toEqual(EDITED_ELBOW)
+		expect((await connectorField(opened, 'k')).waypoints).toEqual(waypoints)
 		expect(await readHistory(opened)).toEqual(before)
 	})
 })

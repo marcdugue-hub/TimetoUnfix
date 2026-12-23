@@ -260,7 +260,9 @@ mod a_selected_curve_connector_shows_its_knots_and_control_handles {
     }
 
     /// A selected curve connector shows its knots and control handles › An elbow or a straight
-    /// connector shows no path handle (after a curve that showed them).
+    /// connector shows no path handle (after a curve that showed them): no control handle of a
+    /// curve on either, no handle at all on the straight connector; the elbow shows only its point
+    /// and segment handles (edit-orthogonal-connectors).
     #[test]
     fn an_elbow_or_a_straight_connector_shows_no_path_handle() {
         let mut shapes = rects();
@@ -280,7 +282,11 @@ mod a_selected_curve_connector_shows_its_knots_and_control_handles {
         assert!(!path_handles(&mut e).is_null(), "the curve shows them");
         click(&mut e, 700.0, 550.0);
         assert_eq!(sel(&e), ["e"]);
-        assert!(path_handles(&mut e).is_null(), "the elbow");
+        let elbow = path_handles(&mut e);
+        assert!(
+            elbow.is_null() || points_of(&elbow, "controls").is_empty(),
+            "the elbow shows no control handle: {elbow}"
+        );
         click(&mut e, 700.0, 700.0);
         assert_eq!(sel(&e), ["s"]);
         assert!(path_handles(&mut e).is_null(), "the straight connector");

@@ -1401,7 +1401,7 @@ impl Editor {
         }
         // A knot, then a control handle of the selected curve, win over its line, its label and
         // the shapes under them (edit-bezier-connectors, design D4).
-        if self.press_on_path_handle(screen, mods) {
+        if self.press_on_path_handle(screen, mods, t) {
             return;
         }
         if self.press_on_connection_handle(screen) {
@@ -2385,6 +2385,9 @@ mod connector_label;
 #[path = "editor_connector_path.rs"]
 mod connector_path;
 
+#[path = "editor_connector_elbow.rs"]
+mod connector_elbow;
+
 #[path = "editor_connectors.rs"]
 pub(crate) mod connectors_edit;
 
@@ -2408,7 +2411,7 @@ mod tests;
 /// (edit-bezier-connectors, design D6): a move carries its knots.
 fn knots_carried(s: &Shape, moving: &BTreeSet<ShapeId>) -> bool {
     s.connector.as_ref().is_some_and(|c| {
-        c.path.is_some()
+        (c.path.is_some() || c.waypoints.is_some())
             && c.ends()
                 .into_iter()
                 .all(|e| e.attachment().is_some_and(|(id, _)| moving.contains(id)))

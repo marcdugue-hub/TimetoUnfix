@@ -385,3 +385,80 @@ test('An edited path travels with its connector › A reader sees no path handle
 	await expect(reader.getByTestId('path-hint')).toHaveCount(0)
 	await leave([owner, reader])
 })
+
+/**
+ * `page` pastes rectangles A and B joined by an automatic right-angle connector under the pointer
+ * at (400, 300) and waits until the server holds them; the id of the pasted connector.
+ */
+async function pasteElbow(page: Page): Promise<string> {
+	await hover(page, { x: 400, y: 300 })
+	await pasteText(
+		page,
+		copyTextOf([
+			rect('A', 100, 100),
+			rect('B', 400, 300),
+			connector('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }),
+		]),
+	)
+	const ids = Object.keys(await routesOf(page))
+	expect(ids).toHaveLength(1)
+	const id = ids[0] ?? ''
+	await expect.poll(() => echoed(page, id)).toBe(true)
+	return id
+}
+
+/** The middle of the middle segment of an automatic right-angle route of four points. */
+function middleSegmentOf(route: [number, number][]): { x: number; y: number } {
+	const [, b, c] = route
+	if (route.length !== 4 || !b || !c) throw new Error('not an automatic right-angle route')
+	return { x: (b[0] + c[0]) / 2, y: (b[1] + c[1]) / 2 }
+}
+
+test('An edited right-angle route travels with its connector › Another participant sees the reshaped right-angle route', async ({
+	browser,
+}, info) => {
+	const [first, second] = await openPair(browser, uniqueBoard(info.title))
+	const k = await pasteElbow(first)
+	await expect.poll(async () => Object.keys(await routesOf(second))).toEqual([k])
+	const route = (await routesOf(first))[k] ?? []
+	const [, b, c] = route
+	if (!b || !c) throw new Error('no route')
+	// A point of the middle segment away from its handle selects the connector.
+	await click(first, { x: b[0], y: b[1] + (c[1] - b[1]) / 4 })
+	expect(await selectedIds(first)).toEqual([k])
+	await expect(first.locator('[data-part="path-segment"]').first()).toBeVisible()
+	const middle = middleSegmentOf(route)
+	const zoom = (await readCamera(first)).zoom
+	await drawFrom(first, middle, { x: middle.x + 40 / zoom, y: middle.y })
+	const reshaped = (await routesOf(first))[k] ?? []
+	expect(reshaped).toHaveLength(4)
+	expect(reshaped[1]?.[0]).toBeCloseTo(b[0] + 40 / zoom, 6)
+	await expect.poll(async () => (await routesOf(second))[k]).toEqual(reshaped)
+	const waypoints = async (page: Page) =>
+		(
+			(await shapesOf(page)).find((s) => s.id === k) as {
+				connector?: { waypoints?: [number, number][] }
+			}
+		)?.connector?.waypoints
+	await expect.poll(() => waypoints(second)).toEqual(reshaped.slice(1, -1))
+	await leave([first, second])
+})
+
+test('An edited right-angle route travels with its connector › A reader sees no point and no segment handle', async ({
+	browser,
+}, info) => {
+	const board = uniqueBoard(info.title)
+	const owner = await joinBoard(browser, board)
+	const k = await pasteElbow(owner)
+	const reader = await joinBoard(browser, board, { role: 'reader' })
+	await expect.poll(async () => Object.keys(await routesOf(reader))).toEqual([k])
+	const [, b, c] = (await routesOf(reader))[k] ?? []
+	if (!b || !c) throw new Error('no route')
+	await click(reader, { x: b[0], y: b[1] + (c[1] - b[1]) / 4 })
+	// The time of a redraw that would show them.
+	await reader.waitForTimeout(300)
+	await expect(reader.locator('[data-part="path-knot"]')).toHaveCount(0)
+	await expect(reader.locator('[data-part="path-segment"]')).toHaveCount(0)
+	await expect(reader.getByTestId('path-hint')).toHaveCount(0)
+	await leave([owner, reader])
+})

@@ -98,6 +98,21 @@ pub struct PathHandles {
     pub id: ShapeId,
     pub knots: Vec<PathKnot>,
     pub controls: Vec<PathControl>,
+    /// The segment handles of a right-angle connector (edit-orthogonal-connectors, design D4),
+    /// empty for a curve.
+    pub segments: Vec<PathSegment>,
+}
+
+/// A segment handle of a right-angle connector: the index of the segment in the route (from the
+/// point of that index to the next), the point where its handle is drawn, and its axis.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct PathSegment {
+    pub index: usize,
+    pub x: f64,
+    pub y: f64,
+    pub horizontal: bool,
 }
 
 /// An interior knot of a curve: its index in the route and its point.

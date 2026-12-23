@@ -31,9 +31,11 @@ import {
 	drawnOrder,
 	duplicatePage,
 	duplicateShortcut,
+	ELBOW_AB,
 	editingId,
 	editorSelection,
 	editorText,
+	elbowAB,
 	fontFamilyOf,
 	fontSizeOf,
 	frame,
@@ -4282,5 +4284,143 @@ test.describe('Editing the path of a connector is one undo step per gesture', ()
 		expect(c?.route).toBe('curve')
 		expect(await pathOf(page, 'k')).toEqual(SPEC_PATH)
 		expect(await readRoute(page, 'k')).toEqual(SPEC_ROUTE)
+	})
+})
+
+test.describe('Editing a right-angle route is one undo step per gesture', () => {
+	/** The waypoints of the connector `id`, as the document holds them. */
+	const waypointsOf = async (page: Page, id: string) =>
+		((await readShape(page, id)) as { connector?: { waypoints?: unknown } }).connector?.waypoints
+	const twoRects = (): Shape[] => [
+		{ id: 'A', kind: 'shapeRect', x: 100, y: 100, w: 160, h: 100 },
+		{ id: 'B', kind: 'shapeRect', x: 400, y: 300, w: 160, h: 100 },
+	]
+	/** A and B joined by the right-angle connector `k` holding `waypoints`, selected by a click at `at`. */
+	const selectedElbow = async (
+		page: Page,
+		waypoints?: [number, number][],
+		at = { x: 330, y: 200 },
+	) => {
+		await seed(page, {
+			shapes: [...twoRects(), elbowAB('k', waypoints)],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, at)
+		expect(await selectedIds(page)).toEqual(['k'])
+		await expect(page.locator('[data-part="path-segment"]').first()).toBeVisible()
+	}
+
+	test('Dragging a segment is one undo step', async ({ page }) => {
+		await selectedElbow(page)
+		const before = await readHistory(page)
+		await drawFrom(page, { x: 330, y: 250 }, { x: 370, y: 250 })
+		expect(await readRoute(page, 'k')).toEqual([
+			{ x: 260, y: 150 },
+			{ x: 370, y: 150 },
+			{ x: 370, y: 350 },
+			{ x: 400, y: 350 },
+		])
+		expect((await readHistory(page)).undo).toBe(before.undo + 1)
+		await undo(page)
+		expect(await readRoute(page, 'k')).toEqual(ELBOW_AB)
+		expect(await waypointsOf(page, 'k')).toBeUndefined()
+	})
+
+	/** A click at a document point with Alt held, and Shift when `shift` is true. */
+	const altClick = async (page: Page, at: { x: number; y: number }, shift = false) => {
+		await page.keyboard.down('Alt')
+		if (shift) await page.keyboard.down('Shift')
+		await click(page, at)
+		if (shift) await page.keyboard.up('Shift')
+		await page.keyboard.up('Alt')
+	}
+
+	test('Inserting a point on a right-angle route is one undo step', async ({ page }) => {
+		await selectedElbow(page)
+		await altClick(page, { x: 332, y: 220 })
+		const after = await readRoute(page, 'k')
+		expect(after).toHaveLength(5)
+		await undo(page)
+		expect(await readRoute(page, 'k')).toEqual(ELBOW_AB)
+		expect(await waypointsOf(page, 'k')).toBeUndefined()
+		await redo(page)
+		expect(await readRoute(page, 'k')).toEqual(after)
+		expect(await waypointsOf(page, 'k')).toBeTruthy()
+	})
+
+	test('Removing a point of a right-angle route is one undo step', async ({ page }) => {
+		const inserted: [number, number][] = [
+			[330, 150],
+			[330, 220],
+			[330, 350],
+		]
+		await selectedElbow(page, inserted)
+		await altClick(page, { x: 330, y: 220 }, true)
+		expect(await readRoute(page, 'k')).toHaveLength(4)
+		await undo(page)
+		expect(await readRoute(page, 'k')).toContainEqual({ x: 330, y: 220 })
+		expect(await waypointsOf(page, 'k')).toEqual(inserted)
+	})
+
+	test('A canceled segment drag records no step', async ({ page }) => {
+		await selectedElbow(page)
+		await altClick(page, { x: 332, y: 220 })
+		expect(await readRoute(page, 'k')).toHaveLength(5)
+		await drawFrom(page, { x: 295, y: 150 }, { x: 295, y: 180 }, { release: false })
+		await page.keyboard.press('Escape')
+		await page.mouse.up()
+		await undo(page)
+		expect(await readRoute(page, 'k')).toEqual(ELBOW_AB)
+		expect(await waypointsOf(page, 'k')).toBeUndefined()
+	})
+
+	test('Dragging an elbow is one undo step', async ({ page }) => {
+		await selectedElbow(page)
+		await drawFrom(page, { x: 330, y: 350 }, { x: 330, y: 380 })
+		const after = await readRoute(page, 'k')
+		expect(after).not.toEqual(ELBOW_AB)
+		expect(after).toContainEqual({ x: 330, y: 380 })
+		await undo(page)
+		expect(await readRoute(page, 'k')).toEqual(ELBOW_AB)
+		await redo(page)
+		expect(await readRoute(page, 'k')).toEqual(after)
+	})
+	/** The manual route (370, 150), (370, 350) between A and B. */
+	const manual: [number, number][] = [
+		[370, 150],
+		[370, 350],
+	]
+	const MANUAL_ROUTE = [
+		{ x: 260, y: 150 },
+		{ x: 370, y: 150 },
+		{ x: 370, y: 350 },
+		{ x: 400, y: 350 },
+	]
+
+	test('Reset path of a right-angle route is one undo step', async ({ page }) => {
+		await selectedElbow(page, manual, { x: 370, y: 320 })
+		expect(await readRoute(page, 'k')).toEqual(MANUAL_ROUTE)
+		const before = await readHistory(page)
+		await page.getByTestId('connector-reset-path').click()
+		expect(await readRoute(page, 'k')).toEqual(ELBOW_AB)
+		expect((await readHistory(page)).undo).toBe(before.undo + 1)
+		await undo(page)
+		expect(await readRoute(page, 'k')).toEqual(MANUAL_ROUTE)
+		expect(await waypointsOf(page, 'k')).toEqual(manual)
+		await expect(page.locator('[data-part="path-knot"]')).toHaveCount(2)
+	})
+
+	test('Undoing a path choice gives the right-angle route back', async ({ page }) => {
+		await selectedElbow(page, manual, { x: 370, y: 320 })
+		await page.getByTestId('connector-route').click()
+		await page.getByTestId('route-curve').click()
+		expect(await readRoute(page, 'k')).toHaveLength(4)
+		// The choice dropped the waypoints: the undo must give them back.
+		expect(await waypointsOf(page, 'k')).toBeUndefined()
+		await undo(page)
+		const c = ((await readShape(page, 'k')) as { connector?: { route?: string } }).connector
+		expect(c?.route).toBe('elbow')
+		expect(await waypointsOf(page, 'k')).toEqual(manual)
+		expect(await readRoute(page, 'k')).toEqual(MANUAL_ROUTE)
 	})
 })

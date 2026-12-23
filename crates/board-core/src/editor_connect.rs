@@ -222,7 +222,14 @@ impl Editor {
         );
         c.targets = candidates.into_iter().map(|(t, _, _)| t).collect();
         let (shape, anchor) = target.map_or((None, None), |(t, a)| (Some(t), Some(a)));
+        // A manual right-angle route follows the end from the route at the press, never from the
+        // last move (edit-orthogonal-connectors, design D5).
+        let pressed = c.snapshot.as_ref().and_then(|s| s.connector.clone());
         if let Some(conn) = self.doc.find_mut(&id).and_then(|s| s.connector.as_mut()) {
+            if let Some(p) = pressed.filter(|p| p.waypoints.is_some()) {
+                conn.waypoints = p.waypoints;
+                conn.points = p.points;
+            }
             let end = End {
                 x: pointer.x,
                 y: pointer.y,
@@ -308,6 +315,7 @@ impl Editor {
             end_head: None,
             label_at: None,
             path: None,
+            waypoints: None,
         });
         let index = self.paint_index(def.layer);
         self.doc.shapes.insert(index, shape);

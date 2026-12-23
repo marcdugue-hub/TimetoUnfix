@@ -779,6 +779,48 @@ pub struct Connector {
     )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub path: Option<ManualPath>,
+    /// The manual route of an edited right-angle connector (edit-orthogonal-connectors, design
+    /// D1): its interior points in document coordinates, start and end excluded, written only when
+    /// the connector holds one; a list that cannot be read, is empty or is not orthogonal drops
+    /// whole (`waypoints`).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "waypoints"
+    )]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub waypoints: Option<Vec<[f64; 2]>>,
+}
+
+/// How far apart two coordinates may be and still lie on one horizontal or vertical line, for the
+/// waypoints of a right-angle route (edit-orthogonal-connectors, design D1).
+pub const WAYPOINT_ALIGNED: f64 = 1e-6;
+
+/// Whether each pair of consecutive points lies on one horizontal or one vertical line.
+pub fn orthogonal(points: &[[f64; 2]]) -> bool {
+    points.windows(2).all(|w| {
+        (w[0][0] - w[1][0]).abs() <= WAYPOINT_ALIGNED
+            || (w[0][1] - w[1][1]).abs() <= WAYPOINT_ALIGNED
+    })
+}
+
+/// The waypoints of a right-angle route, or `None` when they cannot be read, are empty or are not
+/// orthogonal (edit-orthogonal-connectors, design D1): the connector opens as its automatic route
+/// and the file is not refused for it.
+fn waypoints<'de, D>(deserializer: D) -> Result<Option<Vec<[f64; 2]>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Lenient {
+        Known(Vec<[f64; 2]>),
+        Other(serde::de::IgnoredAny),
+    }
+    Ok(match Option::<Lenient>::deserialize(deserializer)? {
+        Some(Lenient::Known(points)) if !points.is_empty() && orthogonal(&points) => Some(points),
+        _ => None,
+    })
 }
 
 /// The manual path of an edited curve (edit-bezier-connectors, design D1): the offsets of the two
@@ -926,11 +968,11 @@ where
     #[derive(Deserialize)]
     #[serde(untagged)]
     enum Lenient {
-        Known(Connector),
+        Known(Box<Connector>),
         Other(serde::de::IgnoredAny),
     }
     Ok(match Option::<Lenient>::deserialize(deserializer)? {
-        Some(Lenient::Known(value)) => Some(value),
+        Some(Lenient::Known(value)) => Some(*value),
         _ => None,
     })
 }
@@ -1870,6 +1912,7 @@ mod tests {
             end_head: None,
             label_at: None,
             path: None,
+            waypoints: None,
         });
         s
     }

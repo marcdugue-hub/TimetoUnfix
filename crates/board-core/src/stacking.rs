@@ -271,6 +271,7 @@ mod tests {
             end_head: None,
             label_at: None,
             path: None,
+            waypoints: None,
         });
         s
     }
