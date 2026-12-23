@@ -429,7 +429,10 @@ test.describe('Hiding the Diagram family hides the connection handles', () => {
 		await setTools(page, 'Page 1', [['diagram', 'owner']], false)
 		await click(page, { x: 180, y: 150 })
 		expect(await selectedIds(page)).toEqual(['A'])
-		await expect(page.locator('[data-testid^="handle-"]')).toHaveCount(8)
+		// The eight resize handles (their hit areas, `handle-hit-*`, are not counted).
+		await expect(
+			page.locator('[data-testid^="handle-"]:not([data-testid^="handle-hit-"])'),
+		).toHaveCount(8)
 		await expect(connectionHandles(page)).toHaveCount(0)
 	})
 
@@ -573,9 +576,10 @@ test.describe('Existing elements stay editable whatever the tool set', () => {
 		await expect(page.getByTestId('palette-group-crew')).toHaveCount(0)
 		const at = await toScreen(page, { x: 400, y: 322 })
 		await page.mouse.dblclick(at.x, at.y)
+		await expect(page.getByTestId('text-editor-input')).toHaveCount(1)
 		await expect.poll(() => editingId(page)).toBe('C')
 		await page.keyboard.type('Payments')
-		await click(page, { x: 900, y: 700 })
+		await click(page, { x: 700, y: 150 })
 		await expect.poll(async () => (await readShape(page, 'C')).text ?? '').toContain('Payments')
 	})
 
