@@ -601,6 +601,17 @@ mod signed_in_owners_read_the_catalogue {
         assert_eq!(opened.document.pages.len(), 1);
     }
 
+    /// Signed-in owners read the catalogue › The list is ordered by id
+    #[tokio::test]
+    async fn the_list_is_ordered_by_id() {
+        let dir = folder();
+        for id in ["zeta", "alpha", "mid"] {
+            put(&dir, &format!("{id}.ttufx"), &valid(id));
+        }
+        let server = Server::start(&dir, "").await;
+        assert_eq!(ids(&server.catalogue().await), ["alpha", "mid", "zeta"]);
+    }
+
     /// Signed-in owners read the catalogue › An unknown template is not found
     #[tokio::test]
     async fn an_unknown_template_is_not_found() {
