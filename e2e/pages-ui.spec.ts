@@ -1256,7 +1256,7 @@ test.describe('The page control and its list are accessible', () => {
 		await actions.click()
 		await expect(actions).toHaveAttribute('aria-expanded', 'true')
 		const menu = page.getByRole('menu', { name: 'Actions for Target' })
-		await expect(menu.getByRole('menuitem')).toHaveCount(6)
+		await expect(menu.getByRole('menuitem')).toHaveCount(7)
 		await menu.getByRole('menuitem', { name: 'Rename' }).click()
 		await expect(page.getByRole('textbox', { name: 'Page name' })).toBeFocused()
 	})
@@ -1317,7 +1317,7 @@ test.describe('The page control and its list are accessible', () => {
 					getComputedStyle(el.parentElement as Element).backgroundColor,
 				]),
 			)
-		expect(actions).toHaveLength(6)
+		expect(actions).toHaveLength(7)
 		const lum = (c: string) => {
 			const [r = 0, g = 0, b = 0] = (c.match(/[\d.]+/g) ?? []).slice(0, 3).map((v) => {
 				const s = Number(v) / 255
