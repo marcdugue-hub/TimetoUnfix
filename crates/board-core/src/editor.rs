@@ -29,7 +29,7 @@ use crate::resize::Handle;
 use crate::rotation;
 use board_model::{
     AssetRef, Document, DocumentProperties, ExportSettings, Group, HitArea, KindId, Primitive,
-    Settings, Shape, ShapeId, definition,
+    Settings, Shape, ShapeId, ToolColumn, ToolFamily, definition,
 };
 
 /// Screen pixels the pointer must travel before a press becomes a drag
@@ -243,6 +243,17 @@ struct Saved {
     language: Option<String>,
 }
 
+/// The column of the tool set a session follows (change `page-tool-sets`, design D3): the Owner
+/// column until the host says otherwise, none for a session offered no family.
+#[derive(Debug, Clone, Copy)]
+struct SessionColumn(Option<ToolColumn>);
+
+impl Default for SessionColumn {
+    fn default() -> Self {
+        SessionColumn(Some(ToolColumn::Owner))
+    }
+}
+
 /// Session state lives here, outside the document records, so it can never become an undo step.
 #[derive(Debug, Default)]
 pub struct Editor {
@@ -321,6 +332,9 @@ pub struct Editor {
     /// The board is read-only while an online page has lost its connection (change
     /// `online-client`, design D4). Session state, never a record.
     read_only: bool,
+    /// The column of the tool set this session follows (change `page-tool-sets`, design D3).
+    /// Session state, never a record.
+    tool_column: SessionColumn,
     /// The elements another participant of an online board holds (change `presence`, design
     /// D5). Session state, never a record.
     held_by_others: BTreeSet<ShapeId>,
@@ -612,6 +626,10 @@ impl Editor {
     pub fn handle(&mut self, input: Input) -> Delta {
         if let Input::SetReadOnly { on, .. } = input {
             self.read_only = on;
+            return self.take_delta();
+        }
+        if let Input::SetToolColumn { column, .. } = input {
+            self.tool_column = SessionColumn(column);
             return self.take_delta();
         }
         if let Input::SetHeld { ids, .. } = input {
@@ -969,7 +987,7 @@ impl Editor {
             Input::SetAuthorSeed { seed, .. } => self.set_author_seed(seed),
             Input::RemotePatch { patch, seq, .. } => self.remote_patch(&patch, seq),
             Input::SetReadOnly { .. } => {}
-            Input::SetToolColumn { .. } => todo!(),
+            Input::SetToolColumn { .. } => {}
             Input::SetHeld { .. } => {}
             Input::ClearSelection { .. } => self.selection.clear(),
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
@@ -1113,7 +1131,11 @@ impl Editor {
 
     /// Arms the tool for a defined kind, or disarms it. An unknown key leaves the tool disarmed.
     fn set_tool(&mut self, kind: Option<String>) {
-        let wanted = kind.map(KindId).filter(|k| definition(k).is_some());
+        // A kind whose tool family the current page does not offer is refused (change
+        // `page-tool-sets`, design D3).
+        let wanted = kind
+            .map(KindId)
+            .filter(|k| definition(k).is_some_and(|d| self.offers(ToolFamily::of(d.family))));
         // Choosing the kind that is already armed disarms the tool, exactly as Escape does
         // (spec `shape-lifecycle`, palette-reorg design D8).
         self.tool = match (wanted, &self.tool) {
@@ -1122,7 +1144,41 @@ impl Editor {
         };
     }
 
+    /// The tool families the current page offers to the session (change `page-tool-sets`, design
+    /// D3): those its tool set does not hide in the column of the session, in their order; none
+    /// for a session that follows no column.
+    pub(crate) fn offered(&self) -> Vec<ToolFamily> {
+        let Some(column) = self.tool_column.0 else {
+            return Vec::new();
+        };
+        let hidden = &self.doc.pages[self.doc.current_page].hidden_tools;
+        let hidden = match column {
+            ToolColumn::Owner => &hidden.owner,
+            ToolColumn::Participants => &hidden.participants,
+        };
+        ToolFamily::ALL
+            .into_iter()
+            .filter(|f| !hidden.contains(f))
+            .collect()
+    }
+
+    /// True when the current page offers the tool family `family` to the session.
+    pub(crate) fn offers(&self, family: ToolFamily) -> bool {
+        self.offered().contains(&family)
+    }
+
     fn take_delta(&mut self) -> Delta {
+        // The armed tool of a family the current page no longer offers is disarmed, whatever
+        // changed the offer: a switch, an undo, a remote patch, a switch of page or of column
+        // (change `page-tool-sets`, design D3). A running gesture keeps its own kind.
+        if self
+            .tool
+            .as_ref()
+            .and_then(definition)
+            .is_some_and(|d| !self.offers(ToolFamily::of(d.family)))
+        {
+            self.tool = None;
+        }
         // The connectors are settled after every call that may have changed the shapes, before the
         // legend, which does not list them (connectors-model, design D6).
         self.settle_connectors();
@@ -1223,6 +1279,7 @@ impl Editor {
             grid: self.doc.settings.grid,
             snap: self.doc.settings.snap,
             tool: self.tool.as_ref().map(|k| k.0.clone()),
+            tools: self.offered(),
             handles: self.handles_visible(),
             editing: self.editing.clone(),
             text_box: self.text_box_view(),
