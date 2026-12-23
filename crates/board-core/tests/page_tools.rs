@@ -499,3 +499,88 @@ mod switching_the_current_page {
         assert_eq!(ids(&e), before);
     }
 }
+
+mod hiding_the_diagram_family_hides_the_connection_handles {
+    use super::*;
+    use board_core::{Anchor, Mods};
+
+    /// Presses at `from`, moves to `to` in ten steps and releases.
+    fn drag_steps(e: &mut Editor, from: (f64, f64), to: (f64, f64)) {
+        let m: Mods = mods();
+        e.handle(Input::PointerDown {
+            x: from.0,
+            y: from.1,
+            button: 0,
+            mods: m,
+            t: 0.0,
+        });
+        for i in 1..=10 {
+            let t = f64::from(i) / 10.0;
+            e.handle(Input::PointerMove {
+                x: from.0 + (to.0 - from.0) * t,
+                y: from.1 + (to.1 - from.1) * t,
+                mods: m,
+                t: 0.0,
+            });
+        }
+        e.handle(Input::PointerUp {
+            x: to.0,
+            y: to.1,
+            button: 0,
+            mods: m,
+            t: 0.0,
+        });
+    }
+
+    /// Hiding the Diagram family hides the connection handles › No connection handle without the
+    /// Diagram family
+    #[test]
+    fn no_connection_handle_without_the_diagram_family() {
+        let mut e = hiding(vec![rect("A", 100.0, 100.0)], &[Diagram]);
+        click(&mut e, 180.0, 150.0);
+        let d = now(&mut e);
+        assert_eq!(sel(&e), ["A"]);
+        assert!(
+            d.connection_handles.is_empty(),
+            "{:?}",
+            d.connection_handles
+        );
+        assert!(d.handles, "the resize handles are drawn");
+    }
+
+    /// Hiding the Diagram family hides the connection handles › A drag from the place of a handle
+    /// draws no connector
+    #[test]
+    fn a_drag_from_the_place_of_a_handle_draws_no_connector() {
+        let mut e = hiding(vec![rect("A", 100.0, 100.0)], &[Diagram]);
+        click(&mut e, 180.0, 150.0);
+        assert_eq!(sel(&e), ["A"]);
+        drag_steps(&mut e, (274.0, 150.0), (500.0, 400.0));
+        assert_eq!(kinds(&e), ["shapeRect"]);
+    }
+
+    /// Hiding the Diagram family hides the connection handles › An existing connector stays
+    /// editable without the Diagram family
+    #[test]
+    fn an_existing_connector_stays_editable_without_the_diagram_family() {
+        let mut e = hiding(
+            vec![
+                rect("A", 100.0, 100.0),
+                rect("B", 400.0, 100.0),
+                elbow("k", on("A", Anchor::Right), at(500.0, 400.0)),
+            ],
+            &[Diagram],
+        );
+        click(&mut e, 500.0, 300.0);
+        assert_eq!(sel(&e), ["k"]);
+        drag_steps(&mut e, (500.0, 400.0), (600.0, 400.0));
+        let c = connector_of(&e, "k");
+        assert_eq!(point_of(&c.to), (600.0, 400.0));
+        assert_eq!(
+            c.from.attachment().map(|(id, _)| id.0.clone()),
+            Some("A".to_owned())
+        );
+        let d = now(&mut e);
+        assert_eq!(tools(&d), json!(["unfix", "common", "presentation"]));
+    }
+}
