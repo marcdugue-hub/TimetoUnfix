@@ -14,6 +14,8 @@ export function NewFromTemplateDialog({
 	load,
 	onChoose,
 	refusal,
+	onCopy,
+	notice,
 	onClose,
 }: {
 	t: (key: Key) => string
@@ -23,6 +25,10 @@ export function NewFromTemplateDialog({
 	onChoose: (source: 'server' | 'mine', id: string) => void
 	/** The message of a refused creation, if one is to be shown. */
 	refusal: string | null
+	/** Copies the server template `id` to the owner's templates (design D7). */
+	onCopy: (id: string) => void
+	/** The message of the last copy, in a polite live region. */
+	notice: string | null
 	/** The dialog closed (Close or Escape). */
 	onClose: () => void
 }) {
@@ -67,6 +73,11 @@ export function NewFromTemplateDialog({
 							>
 								{entry.name}
 							</button>
+							{source === 'server' && (
+								<button type="button" className="documents-button" onClick={() => onCopy(entry.id)}>
+									{t('documents.copyTemplate')}
+								</button>
+							)}
 						</li>
 					))}
 				</ul>
@@ -88,6 +99,9 @@ export function NewFromTemplateDialog({
 						{section('mine', 'templates.mine', sections.mine)}
 					</>
 				)}
+				<p className="from-template-notice" role="status" aria-live="polite">
+					{notice}
+				</p>
 				{refusal && (
 					<p className="documents-refusal" role="alert">
 						{refusal}

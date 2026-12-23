@@ -691,6 +691,9 @@ export const en = {
 	'templates.reasonQuota': 'your storage quota is full',
 	'documents.fromTemplate': 'New board from template',
 	'documents.close': 'Close',
+	'documents.copyTemplate': 'Copy to my templates',
+	'documents.copied': '“{title}” was copied to your templates.',
+	'documents.copyRefused': 'The template could not be copied: {reason}.',
 	'documents.fromTemplateRefused': 'The board could not be created from the template: {reason}',
 } as const
 

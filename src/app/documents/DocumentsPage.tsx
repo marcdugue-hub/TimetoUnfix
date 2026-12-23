@@ -8,6 +8,7 @@ import type { Deletion, SessionInfo } from '../collab/auth'
 import type { BoardEntry, BoardPage, DocumentsList, Refused, TrashEntry } from '../collab/documents'
 import type { ServerLogo as Logo } from '../collab/theme'
 import { ShareDialog, type ShareDialogProps } from '../share/ShareDialog'
+import { templateReason } from '../templates/reasons'
 import { ServerLogo } from '../theme/ServerLogo'
 import { DocumentsAbout } from './DocumentsAbout'
 import { MoreMenu } from './MoreMenu'
@@ -41,6 +42,8 @@ export interface FromTemplateCalls {
 	readTemplate: (id: string) => Promise<{ bytes: Uint8Array } | Refused>
 	/** The `.ttufx` bytes of a new board made from the template `bytes`, built in the browser. */
 	boardFromTemplate: (bytes: Uint8Array) => Promise<{ bytes: Uint8Array } | Refused>
+	/** Stores the `.ttufx` bytes `bytes` as a new personal template of the owner. */
+	importTemplate: (bytes: Uint8Array) => Promise<{ id: string } | Refused>
 }
 
 /** The calls of the Share dialog of one board, bound to the session and the board. */
@@ -142,9 +145,13 @@ export function DocumentsPage({
 	/** The dialog New board from template is open (change `insert-page-template`, design D7). */
 	const [fromTemplate, setFromTemplate] = useState(false)
 	const [fromTemplateRefusal, setFromTemplateRefusal] = useState<string | null>(null)
+	/** The notice of the last Copy to my templates, and a count that makes the card read again. */
+	const [copyNotice, setCopyNotice] = useState<string | null>(null)
+	const [templatesRead, setTemplatesRead] = useState(0)
 	const closeFromTemplate = useCallback(() => {
 		setFromTemplate(false)
 		setFromTemplateRefusal(null)
+		setCopyNotice(null)
 	}, [])
 	/** The board whose Share dialog is open, with its pages and calls. */
 	const [sharing, setSharing] = useState<{
@@ -243,6 +250,23 @@ export function DocumentsPage({
 		const answer = await calls(csrf).importBoard(made.bytes)
 		if ('refused' in answer) return refused(answer.refused)
 		open(boardAddress(answer.name))
+	}
+
+	/** Copy to my templates (design D7): the catalogue file sent unchanged as a new personal
+	 * template, then the card Templates reads its list again. */
+	const copyTemplate = async (id: string) => {
+		if (csrf === null) return
+		const own = fromTemplateCalls(csrf)
+		const refused = (code: string) =>
+			setCopyNotice(t('documents.copyRefused').replace('{reason}', t(templateReason(code))))
+		const read = await own.readCatalogueFile(id)
+		if ('refused' in read) return refused(read.refused)
+		const answer = await own.importTemplate(read.bytes)
+		if ('refused' in answer) return refused(answer.refused)
+		const listed = await own.readCatalogue()
+		const entry = 'refused' in listed ? undefined : listed.templates.find((e) => e.id === id)
+		setCopyNotice(t('documents.copied').replace('{title}', entry?.title || entry?.page || id))
+		setTemplatesRead((n) => n + 1)
 	}
 
 	const rename = async () => {
@@ -548,6 +572,7 @@ export function DocumentsPage({
 						{boards('documents.shared', list.shared)}
 						{templateCalls !== null && (
 							<TemplatesCard
+								key={templatesRead}
 								t={t}
 								calls={templateCalls}
 								templateAddress={templateAddress}
@@ -577,6 +602,8 @@ export function DocumentsPage({
 						load={loadTemplates}
 						onChoose={(source, id) => void createFromTemplate(source, id)}
 						refusal={fromTemplateRefusal}
+						onCopy={(id) => void copyTemplate(id)}
+						notice={copyNotice}
 						onClose={closeFromTemplate}
 					/>
 				)}

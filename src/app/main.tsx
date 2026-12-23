@@ -29,6 +29,7 @@ import {
 	createTemplate,
 	deleteTemplate,
 	duplicateTemplate,
+	importTemplate,
 	readTemplate,
 	readTemplates,
 	renameTemplate,
@@ -140,6 +141,7 @@ createRoot(root).render(
 					readCatalogueFile: (id) => readCatalogueFile(fetcher, csrf, id),
 					readTemplate: (id) => readTemplate(fetcher, csrf, id),
 					boardFromTemplate,
+					importTemplate: (bytes) => importTemplate(fetcher, csrf, bytes),
 				})}
 				open={(address) => window.location.assign(address)}
 				checkFile={checkFile}

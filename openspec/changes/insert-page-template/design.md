@@ -88,6 +88,7 @@ None: no stored format, no configuration, no schema changes.
 - A3. The menu sits in a fixed popup under the Templates button, with the classes of the documents More menu (`documents-menu-list`, `documents-menu-item`, separator) plus a heading per section (`h2`) and the muted "No templates" line; the focus moves to its first item once the lists are read.
 - A4. The documents page gets New board from template's calls as one prop `fromTemplate(csrf)` (`readCatalogue`, `readCatalogueFile`, `readTemplate`, `boardFromTemplate`) wired in `main.tsx`; the personal list comes from the existing `templates(csrf).read`. A refused creation shows "The board could not be created from the template: <reason>" in the dialog, the reason worded as a refused import (`importReason`).
 - A5. The binding `template_file(bytes, now, app_version)` is a free function, like `encode_document`; a refusal is a `JsError` whose message is the code, which `boardFromTemplate` turns into `{ refused }`.
+- A6. After a copy the documents page remounts the card Templates (a `key` counter) so that it reads its list again; the notice names the catalogue entry by its title, else its page name, read again from `/catalogue` (the import answers only an id). The notice and a refused copy share the polite live region of the dialog.
 
 ## Open Questions
 
