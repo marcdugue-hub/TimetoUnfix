@@ -7,6 +7,7 @@ import {
 	welcomeRoles,
 } from './helpers/auth'
 import { boardTitled, callServer, onDocuments, row, section, titles } from './helpers/documents'
+import { shareDialog } from './helpers/links'
 import type { TestOwner } from './helpers/owners'
 
 /**
@@ -267,6 +268,38 @@ test.describe('The More menu is operated from the keyboard', () => {
 		await page.keyboard.press('Enter')
 		expect((await downloaded).suggestedFilename()).toBe('Plan.ttufx')
 		await expect(page.getByRole('menu')).toHaveCount(0)
+		await page.context().close()
+	})
+})
+
+test.describe('A Versions dialog returns the focus to its More button', () => {
+	test('The focus returns to More when the Versions dialog closes', async ({ browser }) => {
+		const page = await openPage(browser, owner(13), async (p) => {
+			await boardTitled(p, 'Plan')
+		})
+		await more(page, 'My boards', 'Plan').click()
+		await menuOf(page, 'Plan').getByRole('menuitem', { name: 'Versions', exact: true }).click()
+		const dialog = page.getByTestId('versions-dialog')
+		await expect(dialog).toBeVisible()
+		await page.keyboard.press('Escape')
+		await expect(dialog).toBeHidden()
+		await expect(more(page, 'My boards', 'Plan')).toBeFocused()
+		await page.context().close()
+	})
+})
+
+test.describe('The Share dialog of a board row returns the focus to its More button', () => {
+	test('The focus returns to More when the Share dialog closes', async ({ browser }) => {
+		const page = await openPage(browser, owner(14), async (p) => {
+			await boardTitled(p, 'Plan')
+		})
+		await more(page, 'My boards', 'Plan').click()
+		await menuOf(page, 'Plan').getByRole('menuitem', { name: 'Share', exact: true }).click()
+		const dialog = shareDialog(page)
+		await expect(dialog).toBeVisible()
+		await page.keyboard.press('Escape')
+		await expect(dialog).toBeHidden()
+		await expect(more(page, 'My boards', 'Plan')).toBeFocused()
 		await page.context().close()
 	})
 })
