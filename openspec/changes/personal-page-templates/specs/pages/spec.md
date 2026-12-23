@@ -22,6 +22,6 @@ The system SHALL give every page row of the page list a "..." button, always vis
 - **THEN** the menu of actions holds the seven actions and no Export as template
 
 #### Scenario: Export as template speaks French
-- **GIVEN** a signed-in owner A on its online board in French
-- **WHEN** A opens the menu of actions of a page row
-- **THEN** it holds "Exporter comme modèle" between "Outils…" and "Supprimer"
+- **GIVEN** a signed-in owner A on its online board in French, with the page "Crews"
+- **WHEN** A opens the menu of actions of the page row "Crews" and chooses "Exporter comme modèle"
+- **THEN** the menu held "Exporter comme modèle" between "Outils…" and "Supprimer", and the page shows "« Crews » a été exporté dans vos modèles."

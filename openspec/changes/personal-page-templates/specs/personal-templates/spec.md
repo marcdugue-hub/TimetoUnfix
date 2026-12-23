@@ -57,7 +57,7 @@ The configuration file SHALL accept `max_personal_templates` (templates per owne
 
 ### Requirement: A personal template file is checked like an import
 
-Every file the template routes store SHALL be within `max_personal_template_bytes` (413 `too-large`, checked before the body is held whole), within the import bounds (400 `too-large-unpacked`), read by the codec (400 `invalid-file`, `too-new`), of one page (400 `not-one-page`), valid as an imported document (its code, `too-many-shapes` included), with images the image pipeline keeps unchanged (400 `bad-image`), and with no frame nor slide sequence (400 `has-frames`).
+Every file the template routes store SHALL be within `max_personal_template_bytes` (413 `too-large`, checked before the body is held whole), within the import bounds (400 `too-large-unpacked`), read by the codec (400 `invalid-file`, `too-new`), of one page (400 `not-one-page`), valid as an imported document (its code, `too-many-shapes` included), with images the image pipeline keeps unchanged (400 `bad-image`), and with no frame (a shape whose definition is of the Frame family, read from the table of shape definitions) nor slide sequence (400 `has-frames`). The caller is checked before the body is read, and the body is read up to the cap, never further.
 
 #### Scenario: A file of two pages is not a personal template
 - **GIVEN** a signed-in owner A and a valid `.ttufx` of two pages
@@ -145,6 +145,11 @@ Creating, making from a file or duplicating a template SHALL be refused with 400
 - **WHEN** A saves its template with a valid file
 - **THEN** the answer is 429 `import-running` and the template is unchanged
 
+#### Scenario: A template write below the free-disk floor is refused
+- **GIVEN** a server configured with `min_free_disk_gb = 1000000000`, and a signed-in owner A
+- **WHEN** A makes a template from a valid one-page file
+- **THEN** the answer is 507 `disk-full` and A has no template
+
 ### Requirement: The logs of personal templates hold no content
 
 The server SHALL log each stored, saved, renamed, duplicated or deleted template with an event (`personal-template-<action>`), its id and its size, and each refused write with `personal-template-refused` and its reason. No log line SHALL hold a title, a page name, a text of the template, an owner's address, name or id.
@@ -174,12 +179,12 @@ Personal templates SHALL live in their own routes and ids: an id of a personal t
 
 ### Requirement: Export as template makes a personal template of a page
 
-Choosing Export as template in the menu of a page row (spec `pages`) SHALL make a new personal template of the signed-in owner from a snapshot of that page (spec `document-file`, "A page exported as a template is a self-contained one-page file"), titled with the page name, and SHALL show "“<page>” was exported to your templates.". A refusal SHALL show "The page could not be exported as a template: <reason>." The board SHALL NOT change.
+Choosing Export as template in the menu of a page row (spec `pages`) SHALL make a new personal template of the signed-in owner from a snapshot of that page (spec `document-file`, "A page exported as a template is a self-contained one-page file"), titled with the page name, and SHALL show "“<page>” was exported to your templates." (in French "« <page> » a été exporté dans vos modèles."). A refusal SHALL show "The page could not be exported as a template: <reason>." (in French "La page n'a pas pu être exportée comme modèle : <raison>."). The board SHALL NOT change and its history SHALL hold no new step.
 
 #### Scenario: Export as template adds the page to the templates
 - **GIVEN** a signed-in owner A on its online board whose page "Crews" holds a Base and a Post-it
 - **WHEN** A opens the menu of "Crews" in the page list and chooses Export as template
-- **THEN** the page shows "“Crews” was exported to your templates.", the board still holds the Base and the Post-it, and the Templates card of the documents page lists "Crews"
+- **THEN** the page shows "“Crews” was exported to your templates.", the board still holds the Base and the Post-it, and the list of A's templates (`/templates`) holds "Crews"
 
 #### Scenario: A refused export is explained
 - **GIVEN** a server configured with `max_personal_templates = 1`, and a signed-in owner A with one template, on its online board of the page "Crews"
@@ -201,13 +206,13 @@ A template made by Export as template SHALL NOT follow its source: a later chang
 - **THEN** the template editor shows one Post-it, and the Templates card lists the template as "Crews"
 
 #### Scenario: Deleting the source board keeps the template
-- **GIVEN** a signed-in owner A who exported a page of its board "Plan" as the template "Crews"
-- **WHEN** A deletes "Plan" from the documents page, then deletes it forever from the Trash
-- **THEN** the Templates card still lists "Crews", which opens with the content of the exported page
+- **GIVEN** a signed-in owner A with a board "Plan" holding an image, and a template made from a one-page file of a page of "Plan" holding that image
+- **WHEN** A deletes "Plan", then deletes it forever
+- **THEN** `/templates` still lists the template and `/templates/<id>` gives the bytes it gave before
 
 ### Requirement: The template editor opens a personal template on its one page
 
-The address `/?template=<id>` SHALL open the template of the signed-in owner in the template editor: its one page, its title (or "Untitled template") in the top bar with the word "Template", no page control, no Share button, no Presentation button, no Frame tile, no facilitation and no list of participants. A visitor without a session SHALL see the sign-in screen; an id that is not a template of the owner SHALL show "This template cannot be opened." with a link to the documents page.
+The address `/?template=<id>` SHALL open the template of the signed-in owner in the template editor: its one page, its title (or "Untitled template") in the top bar with the word "Template", no page control, no Share button, no Presentation button, no Frame tile, no facilitation, no list of participants, and no New, Open, Save As or Properties command. A visitor without a session SHALL see the sign-in screen; an id that is not a template of the owner SHALL show "This template cannot be opened." with a link to the documents page.
 
 #### Scenario: New template opens an empty single-page editor
 - **GIVEN** a signed-in owner A on the documents page
@@ -217,7 +222,7 @@ The address `/?template=<id>` SHALL open the template of the signed-in owner in 
 #### Scenario: The template editor offers no pages, sharing or presentation
 - **GIVEN** a signed-in owner A with a template holding a Post-it
 - **WHEN** A opens it from the Templates card
-- **THEN** the editor shows the Post-it, and holds no page control, no Share button, no Presentation button, no Frame tile and no Lead button, while the Post-it, Text and Shapes tiles are shown
+- **THEN** the editor shows the Post-it, and holds no page control, no Share button, no Presentation button, no Frame tile, no Lead button and no New, Open, Save As or Properties button, while the Post-it, Text and Shapes tiles are shown
 
 #### Scenario: A template of another owner does not open
 - **GIVEN** signed-in owners A and C, A with a template
@@ -231,21 +236,16 @@ The address `/?template=<id>` SHALL open the template of the signed-in owner in 
 
 ### Requirement: The template editor keeps one page and no frame
 
-In the template editor no ordinary gesture SHALL add a page or a frame: Page Up and Page Down SHALL change nothing, a paste SHALL leave out the frames of the clipboard and paste the rest at its place, and the New and Open commands of the File group SHALL be absent.
+In the template editor no ordinary gesture SHALL add a page or a frame: there is no page control (requirement "The template editor opens a personal template on its one page"), no Frame tile, and a paste SHALL leave out the frames of the clipboard and paste the rest at its place, as one undo step.
 
 #### Scenario: A pasted frame is left out in the template editor
 - **GIVEN** a signed-in owner A who copied a frame and a Post-it on its online board
 - **WHEN** A opens one of its templates and pastes
-- **THEN** the template holds the Post-it and no frame, and after a reload the editor shows the Post-it and no frame
-
-#### Scenario: The page keys change nothing in the template editor
-- **GIVEN** a signed-in owner A in the template editor of a template holding a Post-it
-- **WHEN** A presses Page Down, then Page Up
-- **THEN** the editor shows the same page with the Post-it, and the history holds no new step
+- **THEN** the template holds the Post-it and no frame, one Cmd/Ctrl+Z removes the pasted Post-it and Cmd/Ctrl+Shift+Z puts it back, and after a reload the editor shows the Post-it and no frame
 
 ### Requirement: The template editor saves each change
 
-The template editor SHALL save its document to the server one second after the last change, one save at a time, and show "Saving…" then "Saved" in the top bar. A refused save SHALL show "Not saved" and the alert "The template could not be saved: <reason>."; a save refused with `import-running` or not reaching the server SHALL be tried again 5 seconds later. The Save shortcut SHALL save at once and open no browser dialog.
+The template editor SHALL save its document to the server one second after the last change, one save at a time, and show "Saving…" then "Saved" in the top bar. A refused save, or one that does not reach the server, SHALL show "Not saved" and the alert "The template could not be saved: <reason>."; the next change or the Save shortcut tries again (no timed retry). The Save shortcut and the Save command SHALL save at once, download no file and open no browser dialog.
 
 #### Scenario: A change is saved to the template
 - **GIVEN** a signed-in owner A in the template editor of an empty template
@@ -262,9 +262,14 @@ The template editor SHALL save its document to the server one second after the l
 - **WHEN** A presses Cmd/Ctrl+Z, waits for "Saved", and reloads the page
 - **THEN** the editor shows no Post-it, and Cmd/Ctrl+Shift+Z before the reload would have put it back as one step
 
+#### Scenario: The Save shortcut saves the template at once
+- **GIVEN** a signed-in owner A in the template editor of an empty template
+- **WHEN** A places a Post-it and at once presses Cmd/Ctrl+S
+- **THEN** the top bar shows "Saved", no file is downloaded, and after a reload the editor shows the Post-it
+
 ### Requirement: The template editor speaks the browser's language and wears the server theme
 
-The texts of the template editor (Template, Untitled template, Saving…, Saved, Not saved, its messages and its screen of a template that cannot be opened) SHALL follow the language of the browser, as the other online screens, and the editor SHALL wear the theme of its server as an online board does (spec `server-theme`): the screen of a template that cannot be opened shows the logo of the theme above its title, and the board keeps its look (spec `screen-theme`).
+The texts of the template editor (Template, Untitled template, Saving…, Saved, Not saved, its messages and its screen of a template that cannot be opened; in French "Modèle", "Modèle sans titre", "Enregistrement…", "Enregistré", "Non enregistré", "Ce modèle ne peut pas être ouvert.") SHALL follow the language of the browser, as the other online screens, and the editor SHALL wear the theme of its server as an online board does (spec `server-theme`): the screen of a template that cannot be opened shows the logo of the theme above its title, and the board keeps its look (spec `screen-theme`).
 
 #### Scenario: The template editor speaks French in a French browser
 - **GIVEN** a signed-in owner A in a browser in French, with an empty template

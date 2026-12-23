@@ -71,15 +71,6 @@ Delete of a template row SHALL open a dialog "Delete this template?" reading "�
 - **WHEN** A chooses Delete in the More menu of "Crews", presses Delete in the dialog, and reloads the page
 - **THEN** "Crews" is listed neither in "Templates" nor in "Trash"
 
-### Requirement: Managing templates is not an undo step
-
-Creating, renaming, duplicating and deleting a template from the documents page SHALL NOT be undo steps of any board or template.
-
-#### Scenario: Undo in a board after renaming a template
-- **GIVEN** a signed-in owner A on its board "a" in one tab, who placed a Post-it, and the documents page in another tab
-- **WHEN** A renames a template in the second tab, then presses Cmd/Ctrl+Z on the board, then Cmd/Ctrl+Shift+Z
-- **THEN** the undo removes the Post-it and the redo puts it back, and the template keeps its new title
-
 ### Requirement: The Templates card speaks the language of the browser
 
 The texts of the card "Templates", its menu and its dialog SHALL follow the language of the browser: in French "Modèles", "Nouveau modèle", "Modèle sans titre", "Aucun modèle pour l'instant.", "Renommer", "Dupliquer", "Supprimer", "Copie de <title>", and the dialog "Supprimer ce modèle ?" reading "« <title> » sera supprimé définitivement. Cette action est irréversible."
