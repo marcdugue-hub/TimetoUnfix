@@ -1,0 +1,159 @@
+import { expect, test } from '@playwright/test'
+import {
+	ALL_GROUPS,
+	closeToolsDialog,
+	currentPage,
+	openEditor,
+	openPageList,
+	openToolsDialog,
+	pageActionItem,
+	pageActions,
+	pageActionsMenu,
+	pageControl,
+	pageListMenu,
+	pageRow,
+	pagesNamed,
+	paletteGroupIds,
+	postIt,
+	readHistory,
+	seed,
+	selectedIds,
+	statesWithOff,
+	switchStates,
+	toolSwitch,
+	toolsDialog,
+	toScreen,
+	withHiddenTools,
+} from './helpers'
+
+/**
+ * Change `page-tool-sets`: the tool set of a page, set from the Tools dialog of its menu of actions
+ * (spec `pages`), and the palette, the armed tool, the connection handles and the Display group
+ * that follow it (specs `icon-toolbar`, `presentation`, `undo-redo`). Every switch is a real
+ * press; documents of several pages and their tool sets are seeded as fixtures.
+ */
+
+test.beforeEach(async ({ page }) => {
+	await openEditor(page)
+})
+
+test.describe('Setting the tool set of a page from its menu', () => {
+	test('The Tools dialog opens from the menu of actions', async ({ page }) => {
+		const dialog = await openToolsDialog(page, 'Page 1')
+		await expect(page.getByRole('dialog', { name: 'Tools of the page “Page 1”' })).toBeVisible()
+		expect(await dialog.getByRole('rowheader').allTextContents()).toEqual([
+			'unFIX',
+			'Common',
+			'Diagram',
+			'Presentation',
+		])
+		expect(await dialog.getByRole('columnheader').allTextContents()).toEqual([
+			'Owner',
+			'Participants',
+		])
+		await expect(dialog.getByRole('switch')).toHaveCount(8)
+		expect(await switchStates(page)).toEqual(statesWithOff())
+		await expect(dialog.getByRole('button', { name: 'Close' })).toBeVisible()
+		await expect(toolSwitch(page, 'unfix', 'owner')).toBeFocused()
+		await expect(pageActionsMenu(page)).toBeHidden()
+	})
+
+	test('A switch applies at once and leaves the dialog open', async ({ page }) => {
+		const before = await readHistory(page)
+		await openToolsDialog(page, 'Page 1')
+		const diagram = toolSwitch(page, 'diagram', 'owner')
+		await diagram.click()
+		await expect(diagram).toHaveAttribute('aria-checked', 'false')
+		await expect(toolsDialog(page)).toBeVisible()
+		await expect(diagram).toBeFocused()
+		await expect(page.getByTestId('palette-group-shapes')).toHaveCount(0)
+		expect((await readHistory(page)).undo).toBe(before.undo + 1)
+	})
+
+	test('A switch turned on again shows the family again', async ({ page }) => {
+		await seed(page, withHiddenTools(pagesNamed(['Page 1']), 0, { owner: ['diagram'] }))
+		await openToolsDialog(page, 'Page 1')
+		const diagram = toolSwitch(page, 'diagram', 'owner')
+		await expect(diagram).toHaveAttribute('aria-checked', 'false')
+		await diagram.click()
+		await expect(diagram).toHaveAttribute('aria-checked', 'true')
+		await expect(page.getByTestId('palette-group-shapes')).toBeVisible()
+	})
+
+	test('The tool set of another page is set without switching', async ({ page }) => {
+		await seed(page, pagesNamed(['Page 1', 'Page 2']))
+		await openToolsDialog(page, 'Page 2')
+		await toolSwitch(page, 'unfix', 'owner').click()
+		await expect(toolSwitch(page, 'unfix', 'owner')).toHaveAttribute('aria-checked', 'false')
+		await closeToolsDialog(page)
+		expect(await currentPage(page)).toBe('p1')
+		await expect(page.getByTestId('palette-group-crew')).toBeVisible()
+		await pageRow(page, 'Page 2').click()
+		await expect.poll(() => currentPage(page)).toBe('p2')
+		await expect(page.getByTestId('palette-group-crew')).toHaveCount(0)
+	})
+
+	test('Escape and Close close the Tools dialog without a change', async ({ page }) => {
+		const before = await readHistory(page)
+		await openToolsDialog(page, 'Page 1')
+		await page.keyboard.press('Escape')
+		await expect(toolsDialog(page)).toBeHidden()
+		await expect(pageListMenu(page)).toBeVisible()
+		await expect(pageRow(page, 'Page 1')).toBeFocused()
+		await openToolsDialog(page, 'Page 1')
+		await toolsDialog(page).getByRole('button', { name: 'Close' }).click()
+		await expect(toolsDialog(page)).toBeHidden()
+		await expect(pageListMenu(page)).toBeVisible()
+		await expect(pageRow(page, 'Page 1')).toBeFocused()
+		expect(await readHistory(page)).toEqual(before)
+	})
+
+	test('The Tools dialog works with the keyboard', async ({ page }) => {
+		await pageControl(page).focus()
+		await page.keyboard.press('Enter')
+		await expect(pageRow(page, 'Page 1')).toBeFocused()
+		await page.keyboard.press('ArrowRight')
+		await expect(pageActions(page, 'Page 1')).toBeFocused()
+		await page.keyboard.press('Enter')
+		await expect(pageActionItem(page, 'rename')).toBeFocused()
+		for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown')
+		await expect(pageActionItem(page, 'tools')).toBeFocused()
+		await page.keyboard.press('Enter')
+		await expect(toolSwitch(page, 'unfix', 'owner')).toBeFocused()
+		// Row by row: unFIX for Owner, unFIX for Participants, then Common for Owner.
+		await page.keyboard.press('Tab')
+		await expect(toolSwitch(page, 'unfix', 'participants')).toBeFocused()
+		await page.keyboard.press('Tab')
+		const common = toolSwitch(page, 'common', 'owner')
+		await expect(common).toBeFocused()
+		await page.keyboard.press('Space')
+		await expect(common).toHaveAttribute('aria-checked', 'false')
+		await expect(page.getByTestId('palette-postIt')).toHaveCount(0)
+		await expect(page.getByTestId('palette-text')).toHaveCount(0)
+		await expect(page.getByTestId('palette-import-image')).toHaveCount(0)
+		await page.keyboard.press('Escape')
+		await expect(toolsDialog(page)).toBeHidden()
+		await expect(pageRow(page, 'Page 1')).toBeFocused()
+		// Tab and Shift+Tab stay in the dialog: from Close, Tab comes back to the first switch.
+		await page.keyboard.press('ArrowRight')
+		await page.keyboard.press('Enter')
+		for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown')
+		await page.keyboard.press('Enter')
+		await expect(toolSwitch(page, 'unfix', 'owner')).toBeFocused()
+		await page.keyboard.press('Shift+Tab')
+		await expect(toolsDialog(page).getByRole('button', { name: 'Close' })).toBeFocused()
+		await page.keyboard.press('Tab')
+		await expect(toolSwitch(page, 'unfix', 'owner')).toBeFocused()
+	})
+
+	test('The Tools dialog is modal', async ({ page }) => {
+		await seed(page, { shapes: [postIt('N', 400, 300)] })
+		await openPageList(page)
+		await openToolsDialog(page, 'Page 1')
+		const at = await toScreen(page, { x: 500, y: 400 })
+		await page.mouse.click(at.x, at.y)
+		expect(await selectedIds(page)).toEqual([])
+		await expect(toolsDialog(page)).toBeVisible()
+		expect(await paletteGroupIds(page)).toEqual(ALL_GROUPS)
+	})
+})
