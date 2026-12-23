@@ -517,3 +517,51 @@ mod the_catalogue_comes_from_the_configuration {
         assert_eq!(config.max_catalogue_bytes, 9000);
     }
 }
+
+mod the_server_refuses_an_unsafe_catalogue_configuration {
+    use super::*;
+
+    /// The server refuses an unsafe catalogue configuration › A catalogue cap of zero stops the
+    /// server
+    #[test]
+    fn a_catalogue_cap_of_zero_stops_the_server() {
+        for field in ["max_template_bytes", "max_templates", "max_catalogue_bytes"] {
+            let said = refused_by_the_binary(&format!("{field} = 0"));
+            assert!(said.contains(field), "{field}: {said}");
+        }
+    }
+
+    /// The server refuses an unsafe catalogue configuration › A templates directory in the data
+    /// directory stops the server
+    #[test]
+    fn a_templates_directory_in_the_data_directory_stops_the_server() {
+        // `refused_by_the_binary_in` puts the data directory at `<fresh>/data`: the templates
+        // directory is that directory, then its parent, then a folder inside it.
+        for templates in ["data", ".", "data/templates"] {
+            let dir = common::fresh_dir("config");
+            std::fs::create_dir_all(dir.join("data/templates")).expect("the folders");
+            let templates_dir = dir.join(templates).display().to_string();
+            let said =
+                refused_by_the_binary_in(&dir, &format!("templates_dir = {templates_dir:?}"));
+            assert!(said.contains("templates_dir"), "{templates}: {said}");
+        }
+    }
+
+    /// The server refuses an unsafe catalogue configuration › A templates directory in the web
+    /// root stops the server
+    #[test]
+    fn a_templates_directory_in_the_web_root_stops_the_server() {
+        for templates in ["web", "web/templates"] {
+            let dir = common::fresh_dir("config");
+            std::fs::create_dir_all(dir.join("web/templates")).expect("the folders");
+            std::fs::write(dir.join("web/index.html"), "<!doctype html>").expect("the page");
+            let web_root = dir.join("web").display().to_string();
+            let templates_dir = dir.join(templates).display().to_string();
+            let said = refused_by_the_binary_in(
+                &dir,
+                &format!("web_root = {web_root:?}\ntemplates_dir = {templates_dir:?}"),
+            );
+            assert!(said.contains("templates_dir"), "{templates}: {said}");
+        }
+    }
+}
