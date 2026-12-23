@@ -12,14 +12,26 @@ import {
 	startSignedIn,
 	welcomeRoles,
 } from './helpers/auth'
+import { callServer, onDocuments } from './helpers/documents'
 import { readShapes } from './helpers/editor'
+import { buildTtufxV2, manifestOf, sha256 } from './helpers/files'
 import { base, postIt } from './helpers/fixtures'
+import { redo, undo } from './helpers/gestures'
+import { pictureState, pngOf } from './helpers/images'
 import { joinAs, linkAddress, makeLink, openLink } from './helpers/links'
 import type { TestOwner } from './helpers/owners'
-import { pageNames } from './helpers/pages'
+import { currentPage, pageAt, pageNames, pageShapes, switchPage } from './helpers/pages'
 import { uniqueBoard } from './helpers/participants'
 import { chooseLanguage } from './helpers/properties'
-import { openTemplate, templateFile, templateTitled } from './helpers/templates'
+import {
+	boardFromFile,
+	openOwnBoard,
+	openTemplate,
+	templateBytes,
+	templateFile,
+	templateFromFile,
+	templateTitled,
+} from './helpers/templates'
 
 /**
  * `insert-page-template`: using the page templates of an online server (spec `page-template-use`,
@@ -232,5 +244,141 @@ test.describe('The Templates menu speaks the language of the browser and wears t
 		} finally {
 			await themed.stop()
 		}
+	})
+})
+
+/** The file of a board of one page "Today" holding a Post-it. */
+const TODAY = buildTtufxV2(
+	[{ id: 'page-today', name: 'Today', shapes: [postIt('note', 100, 400)] }],
+	{
+		nextId: 10,
+	},
+)
+
+/** `who` signed in on a new board of its own made of `TODAY`: the page and the board. */
+async function onToday(
+	browser: Browser,
+	who: TestOwner,
+	on: SignedInServer = server,
+): Promise<{ page: Page; board: string }> {
+	const page = await onDocuments(browser, on, who)
+	const board = await boardFromFile(page, TODAY)
+	await openOwnBoard(page, on, board)
+	return { page, board }
+}
+
+/** Chooses the entry `name` of the Templates menu of `page`. */
+async function chooseTemplate(page: Page, name: string): Promise<void> {
+	const menu = await openTemplatesMenu(page)
+	await menu.getByRole('menuitem', { name, exact: true }).click()
+	await expect(page.getByRole('menu')).toHaveCount(0)
+}
+
+/** The version the catalogue of `page`'s server gives. */
+async function catalogueVersion(page: Page): Promise<string> {
+	const answer = await callServer(page, 'GET', '/catalogue')
+	expect(answer.status).toBe(200)
+	return (answer.json as { version: string }).version
+}
+
+/** The kinds and places of the shapes of the page `id` of `page`, in paint order. */
+async function placed(page: Page, id: string): Promise<[string, number, number][]> {
+	return (await pageShapes(page, id)).map((s) => [s.kind, s.x, s.y])
+}
+
+test.describe('Choosing a template appends it as a new page', () => {
+	test('A server template is appended as the current page', async ({ browser }) => {
+		const { page: a, board } = await onToday(browser, owner(6))
+		const b = owner(7)
+		expect((await callServer(a, 'POST', `/board/${board}/owners`, { email: b.email })).status).toBe(
+			200,
+		)
+		const other = await onDocuments(browser, server, b)
+		await openOwnBoard(other, server, board)
+		const before = await catalogueVersion(a)
+
+		await chooseTemplate(a, 'Team start')
+
+		await expect.poll(() => pageNames(a)).toEqual(['Today', 'Teams'])
+		const teams = await pageAt(a, 1)
+		expect(await currentPage(a)).toBe(teams)
+		expect(await placed(a, teams)).toEqual([
+			['base', 100, 100],
+			['postIt', 700, 100],
+		])
+		expect(await placed(a, 'page-today')).toEqual([['postIt', 100, 400]])
+		await expect(a.locator('[data-shape-id]')).toHaveCount(2)
+		await expect.poll(() => pageNames(other)).toEqual(['Today', 'Teams'])
+		expect(await currentPage(other)).toBe('page-today')
+		expect(await catalogueVersion(a)).toBe(before)
+		await a.context().close()
+		await other.context().close()
+	})
+
+	test('A personal template is appended with its image', async ({ browser }) => {
+		const { page } = await onToday(browser, owner(8))
+		const picture = new Uint8Array(pngOf(20, 10))
+		const asset = sha256(picture)
+		const crews = buildTtufxV2(
+			[
+				{
+					id: 'page-crews',
+					name: 'Crews',
+					shapes: [
+						postIt('postIt-1', 100, 100),
+						{ id: 'image-2', kind: 'image', x: 400, y: 100, w: 200, h: 100, asset },
+					],
+				},
+			],
+			{ nextId: 10, assets: [{ id: asset, mime: 'image/png', size: picture.length }] },
+			{
+				manifest: manifestOf({ formatVersion: 2, title: 'Crews' }),
+				assets: { [`${asset}.png`]: picture },
+			},
+		)
+		const id = await templateFromFile(page, crews)
+		const bytes = sha256(await templateBytes(page, id))
+
+		await chooseTemplate(page, 'Crews')
+		await expect.poll(() => pageNames(page)).toEqual(['Today', 'Crews'])
+		await page.reload()
+		await page.waitForFunction(() => window.__e2e?.ready === true)
+
+		await expect.poll(() => pageNames(page)).toEqual(['Today', 'Crews'])
+		const second = await pageAt(page, 1)
+		const shapes = await pageShapes(page, second)
+		expect(shapes.map((s) => s.kind)).toEqual(['postIt', 'image'])
+		expect(shapes[1]?.asset).toBe(asset)
+		await switchPage(page, second)
+		await expect.poll(() => pictureState(page, shapes[1]?.id ?? '')).toBe('loaded')
+		expect(sha256(await templateBytes(page, id))).toBe(bytes)
+		await page.context().close()
+	})
+})
+
+test.describe('Inserting a template page is one undo step', () => {
+	test('Undo removes the inserted page and redo brings it back', async ({ browser }) => {
+		const { page } = await onToday(browser, owner(9))
+		await chooseTemplate(page, 'Team start')
+		await expect.poll(() => pageNames(page)).toEqual(['Today', 'Teams'])
+		const teams = await pageAt(page, 1)
+		const ids = (await pageShapes(page, teams)).map((s) => s.id)
+
+		await undo(page)
+		await expect.poll(() => pageNames(page)).toEqual(['Today'])
+		expect(await currentPage(page)).toBe('page-today')
+
+		await redo(page)
+		await expect.poll(() => pageNames(page)).toEqual(['Today', 'Teams'])
+		expect(await currentPage(page)).toBe(teams)
+		expect((await pageShapes(page, teams)).map((s) => s.id)).toEqual(ids)
+		expect(await placed(page, teams)).toEqual([
+			['base', 100, 100],
+			['postIt', 700, 100],
+		])
+
+		await undo(page)
+		await expect.poll(() => pageNames(page)).toEqual(['Today'])
+		await page.context().close()
 	})
 })
