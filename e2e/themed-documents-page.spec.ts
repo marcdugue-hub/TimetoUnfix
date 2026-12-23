@@ -1,6 +1,6 @@
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test'
 import { type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
-import { boardTitled, callServer, onDocuments, row, section } from './helpers/documents'
+import { boardTitled, callServer, onDocuments, row, rowAction, section } from './helpers/documents'
 import type { TestOwner } from './helpers/owners'
 
 /**
@@ -110,21 +110,20 @@ test.describe('The documents page shows each board as a row', () => {
 	test('A board row holds its title, its date and its actions on one line', async ({ browser }) => {
 		const page = await openPage(browser, owner(1), planAndOld)
 		const plan = row(page, 'My boards', 'Plan')
-		const planActions = ['Rename', 'Duplicate', 'Share', 'Versions', 'Download', 'Delete'].map(
-			(name) => button(plan, name),
-		)
+		const more = button(plan, 'More actions for Plan')
 		const planDate = plan.locator('.documents-date')
 		expect(await computed(planDate, 'color')).toBe('rgb(107, 107, 112)')
-		await oneLine([plan.getByTestId('board-title'), planDate, ...planActions])
-		await atRightEnd(plan, button(plan, 'Delete'))
+		await oneLine([plan.getByTestId('board-title'), planDate, more])
+		await atRightEnd(plan, more)
+		await expect(plan.getByRole('button')).toHaveCount(1)
 		const old = row(page, 'Trash', 'Old')
 		const oldActions = [button(old, 'Restore'), button(old, 'Delete forever')]
 		await oneLine([old.getByTestId('board-title'), old.locator('.documents-date'), ...oldActions])
 		await atRightEnd(old, button(old, 'Delete forever'))
-		for (const action of [...planActions, ...oldActions]) {
+		for (const action of [more, ...oldActions]) {
 			expect(await computed(action, 'background-color')).toBe('rgb(255, 255, 255)')
 		}
-		await border(button(plan, 'Rename'), 'rgb(138, 138, 138)')
+		await border(more, 'rgb(138, 138, 138)')
 		await border(button(old, 'Restore'), 'rgb(138, 138, 138)')
 		await page.context().close()
 	})
@@ -156,16 +155,29 @@ test.describe('The documents page sets its primary and destructive actions apart
 			await boardTitled(p, 'Plan')
 		})
 		const plan = row(page, 'My boards', 'Plan')
-		const actions = plan.getByRole('button')
-		await expect(actions.last()).toHaveText('Delete')
-		/** The space between the right edge of `before` and the left edge of `after`. */
-		const space = async (before: string, after: string) => {
-			const left = await box(button(plan, before))
-			return (await box(button(plan, after))).x - (left.x + left.width)
-		}
-		const usual = await space('Rename', 'Duplicate')
-		expect(usual).toBeGreaterThan(0)
-		expect(await space('Download', 'Delete')).toBeGreaterThanOrEqual(2 * usual)
+		await button(plan, 'More actions for Plan').click()
+		const menu = page.getByRole('menu', { name: 'More actions for Plan' })
+		const items = menu.getByRole('menuitem')
+		await expect(items).toHaveText([
+			'Rename',
+			'Duplicate',
+			'Share',
+			'Versions',
+			'Download',
+			'Delete',
+		])
+		// One separator, between Download and Delete: the other items follow one another.
+		const kinds = await menu.evaluate((element) =>
+			Array.from(element.children).map((child) =>
+				child.getAttribute('role') === 'separator' ? '-' : (child.textContent ?? '').trim(),
+			),
+		)
+		expect(kinds).toEqual(['Rename', 'Duplicate', 'Share', 'Versions', 'Download', '-', 'Delete'])
+		const separator = await box(menu.getByRole('separator'))
+		const download = await box(items.nth(4))
+		const del = await box(items.nth(5))
+		expect(separator.y).toBeGreaterThanOrEqual(download.y + download.height - 1)
+		expect(separator.y + separator.height).toBeLessThanOrEqual(del.y + 1)
 		await page.context().close()
 	})
 
@@ -184,11 +196,17 @@ test.describe('The documents page sets its primary and destructive actions apart
 		}
 		const plan = row(page, 'My boards', 'Plan')
 		const old = row(page, 'Trash', 'Old')
-		await wearsDanger(button(plan, 'Delete'))
+		const more = button(plan, 'More actions for Plan')
+		const menu = page.getByRole('menu', { name: 'More actions for Plan' })
+		await more.click()
+		expect(await computed(menu.getByRole('menuitem', { name: 'Delete' }), 'color')).toBe(danger)
+		expect(await computed(menu.getByRole('menuitem', { name: 'Rename' }), 'color')).toBe(text)
+		await more.click()
+		await expect(menu).toHaveCount(0)
 		await wearsDanger(button(old, 'Delete forever'))
 		const account = section(page, 'Account')
 		await wearsDanger(button(account, 'Delete my account'))
-		expect(await computed(button(plan, 'Rename'), 'color')).toBe(text)
+		expect(await computed(more, 'color')).toBe(text)
 		expect(await computed(button(old, 'Restore'), 'color')).toBe(text)
 		await button(account, 'Delete my account').click()
 		const dialog = page.getByRole('dialog', { name: 'Delete your account?' })
@@ -222,7 +240,7 @@ test.describe('The documents page and its dialogs wear the tokens', () => {
 		const page = await openPage(browser, owner(5), async (p) => {
 			await boardTitled(p, 'Plan')
 		})
-		await button(row(page, 'My boards', 'Plan'), 'Versions').click()
+		await (await rowAction(page, row(page, 'My boards', 'Plan'), 'Versions')).click()
 		const versions = page.getByTestId('versions-dialog')
 		const create = button(versions, 'Create a version')
 		await create.click()
@@ -264,13 +282,32 @@ test.describe('The documents page and its dialogs wear the tokens', () => {
 		}
 		for (const target of [
 			button(page, 'New board'),
-			button(row(page, 'My boards', 'Plan'), 'Rename'),
+			button(row(page, 'My boards', 'Plan'), 'More actions for Plan'),
 		]) {
 			await tabTo(target)
 			expect(await computed(target, 'outline-style')).toBe('solid')
 			expect(await computed(target, 'outline-width')).toBe('2px')
 			expect(await computed(target, 'outline-color')).toBe('rgb(11, 87, 208)')
 		}
+		await page.context().close()
+	})
+
+	test('The More menu wears the tokens', async ({ browser }) => {
+		const page = await openPage(browser, owner(7), async (p) => {
+			await boardTitled(p, 'Plan')
+		})
+		await button(row(page, 'My boards', 'Plan'), 'More actions for Plan').click()
+		const menu = page.getByRole('menu', { name: 'More actions for Plan' })
+		await expect(menu).toBeVisible()
+		expect(await computed(menu, 'background-color')).toBe('rgb(255, 255, 255)')
+		await border(menu, 'rgb(208, 208, 208)')
+		expect(await computed(menu, 'border-top-left-radius')).toBe('6px')
+		expect(await computed(menu.getByRole('separator'), 'background-color')).toBe(
+			'rgb(224, 224, 224)',
+		)
+		expect(await computed(menu.getByRole('menuitem', { name: 'Rename' }), 'color')).toBe(
+			'rgb(26, 26, 26)',
+		)
 		await page.context().close()
 	})
 })
