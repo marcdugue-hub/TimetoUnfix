@@ -32,7 +32,7 @@ import {
 	propertiesCancel,
 	propertiesTitle,
 } from './helpers/properties'
-import { templateFile, templateTitled, templateTitles } from './helpers/templates'
+import { templateFile, templateName, templateTitled, templateTitles } from './helpers/templates'
 
 /** Whitelisted owners, one or two per test, so that each test sees only its own boards. */
 const OWNERS: readonly string[] = Array.from(
@@ -504,6 +504,19 @@ test.describe("The documents page lists the owner's personal templates", () => {
 		await page.context().close()
 	})
 
+	test('Pressing a template opens it in the template editor', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(33))
+		const id = await templateTitled(page, 'Crews', [
+			{ id: 'n', kind: 'postIt', x: 300, y: 200, w: 200, h: 200 },
+		])
+		await page.reload()
+		await section(page, 'Templates').getByRole('link', { name: 'Crews' }).click()
+		await expect(page).toHaveURL(new RegExp(`\\?template=${id}$`))
+		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(1)
+		await expect(templateName(page)).toHaveText('Crews')
+		await page.context().close()
+	})
+
 	test('The Templates card holds no catalogue template', async ({ browser }) => {
 		const page = await onDocuments(browser, server, owner(31))
 		expect((await callServer(page, 'GET', '/catalogue')).status).toBe(200)
@@ -517,6 +530,21 @@ test.describe("The documents page lists the owner's personal templates", () => {
 })
 
 test.describe('New template creates and opens a personal template', () => {
+	test('New template opens an empty template and lists it', async ({ browser }) => {
+		const who = owner(34)
+		const page = await onDocuments(browser, server, who)
+		await section(page, 'Templates').getByRole('button', { name: 'New template' }).click()
+		await expect(page).toHaveURL(/\?template=[A-Za-z0-9_-]{22}$/)
+		await expect(templateName(page)).toHaveText('Untitled template')
+		await expect(page.getByTestId('board')).toBeVisible()
+		await expect(page.locator('[data-shape-id]')).toHaveCount(0)
+		await page.getByRole('button', { name: `Account: ${who.name}` }).click()
+		await page.getByRole('link', { name: 'My boards' }).click()
+		await expect(page).toHaveURL(/\/documents$/)
+		await expect(templateTitles(page)).toHaveText(['Untitled template'])
+		await page.context().close()
+	})
+
 	test('A template beyond the cap is explained', async ({ browser }) => {
 		const capped = await startSignedIn(fake, [owner(32).email], ['max_personal_templates = 1'])
 		try {

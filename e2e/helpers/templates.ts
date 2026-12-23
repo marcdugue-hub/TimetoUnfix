@@ -129,3 +129,24 @@ export function templateRow(page: Page, title: string) {
 		.getByRole('listitem')
 		.filter({ has: page.getByTestId('template-title').getByText(title, { exact: true }) })
 }
+
+/** Opens the template editor of the template `id` of `server` in `page`, ready for gestures. */
+export async function openTemplate(page: Page, server: SignedInServer, id: string): Promise<void> {
+	await page.goto(templatePage(server, id))
+	await page.waitForFunction(() => window.__e2e?.ready === true)
+}
+
+/** The title of the template in the top bar of the template editor. */
+export function templateName(page: Page) {
+	return page.getByTestId('template-name')
+}
+
+/** The word "Template" in the top bar of the template editor. */
+export function templateLabel(page: Page) {
+	return page.getByTestId('template-label')
+}
+
+/** The save status in the top bar of the template editor. */
+export function templateStatus(page: Page) {
+	return page.getByTestId('template-status')
+}

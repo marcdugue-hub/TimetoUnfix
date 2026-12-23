@@ -1,18 +1,35 @@
 import { expect, type Page, test } from '@playwright/test'
-import { type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
-import { onDocuments } from './helpers/documents'
+import {
+	type Fake,
+	type SignedInServer,
+	signInWith,
+	startFake,
+	startSignedIn,
+} from './helpers/auth'
+import { documentsPage, onDocuments, section } from './helpers/documents'
 import { buildTtufxV2, readTtufx, sha256, type TtufxPage } from './helpers/files'
 import { base, connector, postIt } from './helpers/fixtures'
 import { make, redo, undo } from './helpers/gestures'
 import { pngOf } from './helpers/images'
 import type { TestOwner } from './helpers/owners'
-import { openPageList, pageActions, pageActionsMenu } from './helpers/pages'
+import {
+	currentPage,
+	openPageList,
+	pageActions,
+	pageActionsMenu,
+	renamePage,
+} from './helpers/pages'
 import {
 	boardFromFile,
 	listTemplates,
 	openOwnBoard,
 	templateBytes,
 	templateFromFile,
+	templateLabel,
+	templateName,
+	templatePage,
+	templateTitled,
+	templateTitles,
 } from './helpers/templates'
 
 /**
@@ -183,6 +200,92 @@ test.describe('A page exported as a template is a self-contained one-page file',
 		expect(pages[0]?.groups?.map((g) => g.id)).toEqual(['g'])
 		expect([at('k')?.connector?.from.shape, at('k')?.connector?.to.shape]).toEqual(['m', 'n'])
 		expect(Object.keys(file.assets)).toEqual([`${one}.png`])
+		await page.context().close()
+	})
+})
+
+test.describe('The template editor opens a personal template on its one page', () => {
+	test('New template opens an empty single-page editor', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(4))
+		await section(page, 'Templates').getByRole('button', { name: 'New template' }).click()
+		await expect(page).toHaveURL(/\?template=[A-Za-z0-9_-]{22}$/)
+		await expect(templateName(page)).toHaveText('Untitled template')
+		await expect(templateLabel(page)).toHaveText('Template')
+		await expect(page.getByTestId('board')).toBeVisible()
+		await expect(page.locator('[data-shape-id]')).toHaveCount(0)
+		await expect(page.getByTestId('page-control')).toHaveCount(0)
+		await page.context().close()
+	})
+
+	test('The template editor offers no pages, sharing or presentation', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(5))
+		await templateTitled(page, 'Crews', [postIt('n', 300, 200)])
+		await page.reload()
+		await section(page, 'Templates').getByRole('link', { name: 'Crews' }).click()
+		await expect(templateName(page)).toHaveText('Crews')
+		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(1)
+		for (const id of [
+			'page-control',
+			'share-button',
+			'presentation-button',
+			'palette-frame',
+			'lead-button',
+			'new-button',
+			'open-button',
+			'save-as-button',
+			'properties-button',
+		])
+			await expect(page.getByTestId(id), id).toHaveCount(0)
+		for (const id of ['palette-postIt', 'palette-text', 'palette-group-shapes'])
+			await expect(page.getByTestId(id), id).toBeVisible()
+		await page.context().close()
+	})
+
+	test('A template of another owner does not open', async ({ browser }) => {
+		const a = await onDocuments(browser, server, owner(6))
+		const id = await templateTitled(a, 'Crews', [postIt('n', 300, 200)])
+		const c = await onDocuments(browser, server, owner(7))
+		await c.goto(templatePage(server, id))
+		await expect(c.getByText('This template cannot be opened.')).toBeVisible()
+		await expect(c.getByRole('link', { name: 'My boards' })).toBeVisible()
+		await expect(c.getByTestId('board')).not.toBeVisible()
+		await expect(c.locator('[data-kind="postIt"]')).toHaveCount(0)
+		await a.context().close()
+		await c.context().close()
+	})
+
+	test('A visitor without a session is asked to sign in to open a template', async ({
+		browser,
+	}) => {
+		const a = await onDocuments(browser, server, owner(8))
+		const id = await templateTitled(a, 'Crews', [postIt('n', 300, 200)])
+		const context = await browser.newContext({ locale: 'en-US' })
+		const page = await context.newPage()
+		await page.goto(templatePage(server, id))
+		await expect(signInWith(page, 'Google')).toBeVisible()
+		await expect(page.getByTestId('board')).not.toBeVisible()
+		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(0)
+		await context.close()
+		await a.context().close()
+	})
+})
+
+test.describe('A personal template is a copy independent of its source', () => {
+	test('Changing the board after an export leaves the template unchanged', async ({ browser }) => {
+		const page = await onOwnBoard(browser, owner(9), [
+			{ id: 'p1', name: 'Crews', shapes: [postIt('n', 300, 200)] },
+		])
+		await exportAsTemplate(page, 'Crews')
+		await expect(page.getByText('“Crews” was exported to your templates.')).toBeVisible()
+		await page.keyboard.press('Escape')
+		await make(page, 'postIt', { x: 700, y: 300 })
+		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(2)
+		await renamePage(page, await currentPage(page), 'Teams')
+		await page.goto(documentsPage(server))
+		await expect(templateTitles(page)).toHaveText(['Crews'])
+		await section(page, 'Templates').getByRole('link', { name: 'Crews' }).click()
+		await expect(templateName(page)).toHaveText('Crews')
+		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(1)
 		await page.context().close()
 	})
 })
