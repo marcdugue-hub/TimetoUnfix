@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test'
+import type { Browser, Locator, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import {
 	applyProperties,
@@ -54,6 +54,10 @@ import {
 	undo,
 	wheel,
 } from './helpers'
+import { type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
+import { onDocuments } from './helpers/documents'
+import { buildTtufxV2 } from './helpers/files'
+import { boardFromFile, openOwnBoard } from './helpers/templates'
 
 /**
  * Spec `pages`, the controls of the pages (change `pages-ui`): the page control at the top left of
@@ -400,6 +404,81 @@ test.describe('Each page row has a menu of seven actions', () => {
 		await expect(pageListMenu(page)).toBeVisible()
 		await expect(pageActions(page, 'Target')).toBeFocused()
 		await expect(pageActions(page, 'Target')).toHaveAttribute('aria-expanded', 'false')
+	})
+})
+
+test.describe('Each page row has a menu of seven actions', () => {
+	// A signed-in owner's online board (change `personal-page-templates`): a server of its own.
+	const OWNERS = ['pages-tpl-1@example.test', 'pages-tpl-2@example.test']
+	let fake: Fake
+	let server: SignedInServer
+
+	test.beforeAll(async () => {
+		fake = await startFake()
+		server = await startSignedIn(fake, OWNERS)
+	})
+
+	test.afterAll(async () => {
+		await server?.stop()
+		await fake?.stop()
+	})
+
+	/** Owner `i` on its online board of the pages `names`, in `language` when given. */
+	async function onlineBoard(
+		browser: Browser,
+		i: number,
+		names: string[],
+		language?: string,
+	): Promise<Page> {
+		const owner = { email: OWNERS[i] ?? '', name: `Owner ${i}` }
+		const page = await onDocuments(browser, server, owner)
+		const file = buildTtufxV2(
+			names.map((name, at) => ({ id: `p${at + 1}`, name, shapes: [] })),
+			language ? { language } : {},
+		)
+		await openOwnBoard(page, server, await boardFromFile(page, file))
+		return page
+	}
+
+	test("The menu of a signed-in owner's online page holds Export as template", async ({
+		browser,
+	}) => {
+		const page = await onlineBoard(browser, 0, ['Today', 'Target'])
+		const before = await currentPage(page)
+		await openPageList(page)
+		await pageActions(page, 'Target').click()
+		const items = await pageActionsMenu(page)
+			.getByRole('menuitem')
+			.evaluateAll((nodes) =>
+				nodes.map((n) => [n.textContent?.trim() ?? '', n.getAttribute('aria-disabled') ?? 'false']),
+			)
+		expect(items).toEqual([
+			['Rename', 'false'],
+			['Duplicate', 'false'],
+			['Background color…', 'false'],
+			['Tools…', 'false'],
+			['Export as template', 'false'],
+			['Delete', 'false'],
+			['Move up', 'false'],
+			['Move down', 'false'],
+		])
+		expect(await currentPage(page)).toBe(before)
+		await page.context().close()
+	})
+
+	test('Export as template speaks French', async ({ browser }) => {
+		const page = await onlineBoard(browser, 1, ['Crews'], 'fr')
+		await openPageList(page)
+		await pageActions(page, 'Crews').click()
+		const items = await pageActionsMenu(page)
+			.getByRole('menuitem')
+			.evaluateAll((nodes) => nodes.map((n) => n.textContent?.trim() ?? ''))
+		expect(items.slice(3, 6)).toEqual(['Outils…', 'Exporter comme modèle', 'Supprimer'])
+		await pageActionsMenu(page)
+			.getByRole('menuitem', { name: 'Exporter comme modèle', exact: true })
+			.click()
+		await expect(page.getByText('« Crews » a été exporté dans vos modèles.')).toBeVisible()
+		await page.context().close()
 	})
 })
 

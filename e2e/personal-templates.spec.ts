@@ -1,0 +1,188 @@
+import { expect, type Page, test } from '@playwright/test'
+import { type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
+import { onDocuments } from './helpers/documents'
+import { buildTtufxV2, readTtufx, sha256, type TtufxPage } from './helpers/files'
+import { base, connector, postIt } from './helpers/fixtures'
+import { make, redo, undo } from './helpers/gestures'
+import { pngOf } from './helpers/images'
+import type { TestOwner } from './helpers/owners'
+import { openPageList, pageActions, pageActionsMenu } from './helpers/pages'
+import {
+	boardFromFile,
+	listTemplates,
+	openOwnBoard,
+	templateBytes,
+	templateFromFile,
+} from './helpers/templates'
+
+/**
+ * `personal-page-templates`: the personal templates of a signed-in owner (specs
+ * `personal-templates`, `document-file`). The fake provider and a server of their own for each
+ * worker, the page served by it; every owner in a browser of its own.
+ */
+
+/** Whitelisted owners, one or two per test, so that each test sees only its own templates. */
+const OWNERS: readonly string[] = Array.from(
+	{ length: 40 },
+	(_, i) => `tpl-owner-${i + 1}@example.test`,
+)
+
+/** The owner `i` of the whitelist, named `Owner <i>`. */
+function owner(i: number): TestOwner {
+	return { email: OWNERS[i] ?? '', name: `Owner ${i}` }
+}
+
+let fake: Fake
+let server: SignedInServer
+
+test.beforeAll(async () => {
+	fake = await startFake()
+	server = await startSignedIn(fake, [...OWNERS])
+})
+
+test.afterAll(async () => {
+	await server?.stop()
+	await fake?.stop()
+})
+
+/** A one-page file of a page named `name` holding `shapes`, in `language` when given. */
+function fileOf(pages: TtufxPage[], rest: Record<string, unknown> = {}, assets = {}): Uint8Array {
+	return buildTtufxV2(pages, { nextId: 100, ...rest }, { assets })
+}
+
+/** `who` signed in, on its own online board made of `pages`. */
+async function onOwnBoard(
+	browser: import('@playwright/test').Browser,
+	who: TestOwner,
+	pages: TtufxPage[],
+	rest: Record<string, unknown> = {},
+	assets: Record<string, Uint8Array> = {},
+	on: SignedInServer = server,
+	locale = 'en-US',
+): Promise<Page> {
+	const page = await onDocuments(browser, on, who, locale)
+	const name = await boardFromFile(page, fileOf(pages, rest, assets))
+	await openOwnBoard(page, on, name)
+	return page
+}
+
+/** Chooses Export as template in the menu of actions of the page row `name`. */
+async function exportAsTemplate(page: Page, name: string, label = 'Export as template') {
+	await openPageList(page)
+	await pageActions(page, name).click()
+	await expect(pageActionsMenu(page)).toBeVisible()
+	await pageActionsMenu(page).getByRole('menuitem', { name: label, exact: true }).click()
+}
+
+test.describe('Export as template makes a personal template of a page', () => {
+	test('Export as template adds the page to the templates', async ({ browser }) => {
+		const page = await onOwnBoard(browser, owner(0), [
+			{ id: 'p1', name: 'Crews', shapes: [base('b', 100, 100), postIt('n', 400, 100)] },
+		])
+		await exportAsTemplate(page, 'Crews')
+		await expect(page.getByText('“Crews” was exported to your templates.')).toBeVisible()
+		await expect(page.locator('[data-kind="base"]')).toHaveCount(1)
+		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(1)
+		expect((await listTemplates(page)).map((t) => t.title)).toEqual(['Crews'])
+		await page.context().close()
+	})
+
+	test('A refused export is explained', async ({ browser }) => {
+		const capped = await startSignedIn(fake, [owner(1).email], ['max_personal_templates = 1'])
+		try {
+			const page = await onOwnBoard(
+				browser,
+				owner(1),
+				[{ id: 'p1', name: 'Crews', shapes: [postIt('n', 100, 100)] }],
+				{},
+				{},
+				capped,
+			)
+			await templateFromFile(page, fileOf([{ id: 'p1', name: 'Other', shapes: [] }], {}, {}))
+			await exportAsTemplate(page, 'Crews')
+			await expect(
+				page.getByText(
+					'The page could not be exported as a template: you have reached the number of templates this server allows.',
+				),
+			).toBeVisible()
+			expect(await listTemplates(page)).toHaveLength(1)
+			await page.context().close()
+		} finally {
+			await capped.stop()
+		}
+	})
+
+	test('Export as template is not an undo step', async ({ browser }) => {
+		const page = await onOwnBoard(browser, owner(2), [{ id: 'p1', name: 'Crews', shapes: [] }])
+		await make(page, 'postIt', { x: 400, y: 300 })
+		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(1)
+		await exportAsTemplate(page, 'Crews')
+		await expect(page.getByText('“Crews” was exported to your templates.')).toBeVisible()
+		await page.keyboard.press('Escape')
+		await page.getByTestId('board').click({ position: { x: 20, y: 400 } })
+		await undo(page)
+		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(0)
+		await redo(page)
+		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(1)
+		const [made] = await listTemplates(page)
+		const file = readTtufx(await templateBytes(page, made?.id ?? ''))
+		expect(file.document.pages?.[0]?.shapes?.map((s) => s.kind)).toEqual(['postIt'])
+		await page.context().close()
+	})
+})
+
+test.describe('A page exported as a template is a self-contained one-page file', () => {
+	test('The exported file holds the page and the images it shows', async ({ browser }) => {
+		const first = new Uint8Array(pngOf(20, 10))
+		const second = new Uint8Array(pngOf(30, 10, [], [30, 30, 200]))
+		const one = sha256(first)
+		const two = sha256(second)
+		const crews: TtufxPage = {
+			id: 'p1',
+			name: 'Crews',
+			shapes: [
+				base('b', 100, 100, 300, 300),
+				{ ...postIt('m', 500, 100), group: 'g' },
+				{ ...postIt('n', 800, 100), group: 'g' },
+				connector('k', { shape: 'm', anchor: 'right' }, { shape: 'n', anchor: 'left' }),
+				{ id: 'i', kind: 'image', x: 100, y: 500, w: 200, h: 100, asset: one },
+			],
+			groups: [{ id: 'g' }],
+		}
+		const other: TtufxPage = {
+			id: 'p2',
+			name: 'Other',
+			shapes: [{ id: 'j', kind: 'image', x: 0, y: 0, w: 300, h: 100, asset: two }],
+		}
+		const page = await onOwnBoard(
+			browser,
+			owner(3),
+			[crews, other],
+			{
+				assets: [
+					{ id: one, mime: 'image/png', size: first.length },
+					{ id: two, mime: 'image/png', size: second.length },
+				],
+			},
+			{ [`${one}.png`]: first, [`${two}.png`]: second },
+		)
+		await exportAsTemplate(page, 'Crews')
+		await expect(page.getByText('“Crews” was exported to your templates.')).toBeVisible()
+		const [made] = await listTemplates(page)
+		const file = readTtufx(await templateBytes(page, made?.id ?? ''))
+		const pages = file.document.pages ?? []
+		expect(pages.map((p) => p.name)).toEqual(['Crews'])
+		const shapes = pages[0]?.shapes ?? []
+		const at = (id: string) => shapes.find((s) => s.id === id)
+		expect(shapes.map((s) => s.id).sort()).toEqual(['b', 'i', 'k', 'm', 'n'])
+		for (const id of ['b', 'm', 'n', 'i']) {
+			const source = crews.shapes.find((s) => s.id === id)
+			expect([at(id)?.x, at(id)?.y]).toEqual([source?.x, source?.y])
+		}
+		expect([at('m')?.group, at('n')?.group]).toEqual(['g', 'g'])
+		expect(pages[0]?.groups?.map((g) => g.id)).toEqual(['g'])
+		expect([at('k')?.connector?.from.shape, at('k')?.connector?.to.shape]).toEqual(['m', 'n'])
+		expect(Object.keys(file.assets)).toEqual([`${one}.png`])
+		await page.context().close()
+	})
+})
