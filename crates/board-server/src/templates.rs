@@ -132,23 +132,8 @@ fn entry(config: &Config, dir: &std::path::Path, name: &str) -> Result<Entry, &'
         board_file::TemplateError::Open(board_file::OpenError::InvalidFile) => "invalid-file",
     })?;
     let doc = board_model::patch::fold(opened.document);
-    let whole = board_model::Patch {
-        v: board_model::PATCH_VERSION,
-        author: None,
-        base: 0,
-        ops: Vec::new(),
-    };
-    crate::validate::validate(&doc, &whole, config.max_shapes_per_document)?;
-    for asset in &doc.assets {
-        let unchanged = opened.assets.get(&asset.id).is_some_and(|image| {
-            board_file::image::prepare(image).is_ok_and(|prepared| {
-                board_file::asset_id(&prepared.bytes) == asset.id && prepared.mime == asset.mime
-            })
-        });
-        if !unchanged {
-            return Err("bad-image");
-        }
-    }
+    // The checks of an import (design D4): a template and an import never drift.
+    crate::documents::checked_document(&doc, &opened.assets, config.max_shapes_per_document)?;
     let page = doc.pages.first().ok_or("not-one-page")?;
     Ok(Entry {
         id: id.to_owned(),

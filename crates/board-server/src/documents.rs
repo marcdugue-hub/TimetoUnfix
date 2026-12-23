@@ -207,48 +207,17 @@ pub(crate) async fn import(
         .take(hub.config.max_title_chars)
         .collect();
     doc.meta.title = (!title.is_empty()).then_some(title);
-    let whole = board_model::Patch {
-        v: board_model::PATCH_VERSION,
-        author: None,
-        base: 0,
-        ops: Vec::new(),
-    };
-    if let Err(code) = crate::validate::validate(&doc, &whole, hub.config.max_shapes_per_document) {
-        return bad_request(code);
-    }
-    // Each image goes through the pipeline of the online images: one it refuses or changes is
-    // refused, before any write (design D3).
-    let declared: Vec<(String, String, Vec<u8>)> = doc
-        .assets
-        .iter()
-        .filter_map(|a| {
-            opened
-                .assets
-                .get(&a.id)
-                .map(|bytes| (a.id.clone(), a.mime.clone(), bytes.clone()))
-        })
-        .collect();
+    let (assets, max_shapes) = (opened.assets, hub.config.max_shapes_per_document);
     let held = Arc::clone(&slot);
     let checked = tokio::task::spawn_blocking(move || {
         let _held = held;
-        declared
-            .into_iter()
-            .map(|(id, mime, bytes)| {
-                let prepared = board_file::image::prepare(&bytes).ok()?;
-                (board_file::asset_id(&prepared.bytes) == id && prepared.mime == mime).then_some(
-                    crate::store::Imported {
-                        id,
-                        mime,
-                        bytes: prepared.bytes,
-                    },
-                )
-            })
-            .collect::<Option<Vec<_>>>()
+        let media = checked_document(&doc, &assets, max_shapes);
+        (doc, media)
     })
     .await;
-    let media = match checked {
-        Ok(Some(media)) => media,
-        Ok(None) => return bad_request("bad-image"),
+    let (doc, media) = match checked {
+        Ok((doc, Ok(media))) => (doc, media),
+        Ok((_, Err(code))) => return bad_request(code),
         Err(_) => return unavailable(),
     };
     let assets = media.len();
@@ -342,6 +311,40 @@ impl Drop for ImportSlot {
             }
         }
     }
+}
+
+/// The checks of a decoded and folded document shared by an import and a catalogue template
+/// (change `server-template-catalogue`, design D4): the validation of a whole document, then each
+/// declared image through the pipeline of the online images, which must keep it unchanged (change
+/// `online-import-export`, design D3). The images as they are stored, or the code of the refusal.
+pub(crate) fn checked_document(
+    doc: &board_model::Document,
+    assets: &std::collections::BTreeMap<String, Vec<u8>>,
+    max_shapes: usize,
+) -> Result<Vec<crate::store::Imported>, &'static str> {
+    let whole = board_model::Patch {
+        v: board_model::PATCH_VERSION,
+        author: None,
+        base: 0,
+        ops: Vec::new(),
+    };
+    crate::validate::validate(doc, &whole, max_shapes)?;
+    doc.assets
+        .iter()
+        .filter_map(|a| assets.get(&a.id).map(|bytes| (a, bytes)))
+        .map(|(asset, bytes)| {
+            let prepared = board_file::image::prepare(bytes).map_err(|_| "bad-image")?;
+            if board_file::asset_id(&prepared.bytes) == asset.id && prepared.mime == asset.mime {
+                Ok(crate::store::Imported {
+                    id: asset.id.clone(),
+                    mime: asset.mime.clone(),
+                    bytes: prepared.bytes,
+                })
+            } else {
+                Err("bad-image")
+            }
+        })
+        .collect()
 }
 
 fn bad_request(code: &str) -> Response {
