@@ -222,6 +222,9 @@ export function BoardPage({
 	const [tools, setTools] = useState<readonly ToolFamily[]>([])
 	const [alertCode, setAlertCode] = useState<Alert | null>(null)
 	const [imageRefusals, setImageRefusals] = useState<readonly ImageRefusal[]>([])
+	// The code of a refused template insertion (change `insert-page-template`, design D3), shown in
+	// the board's alert until the Templates menu opens again.
+	const [insertRefusal, setInsertRefusal] = useState<string | null>(null)
 	const [blockedWindow, setBlockedWindow] = useState<'document' | 'blank' | null>(null)
 	const [session, setSession] = useState<EditSession | null>(null)
 	const [frameName, setFrameName] = useState<FrameNameSession | null>(null)
@@ -1189,8 +1192,8 @@ export function BoardPage({
 			source === 'server'
 				? await readCatalogueFile(fetcher, csrf, id)
 				: await readTemplate(fetcher, csrf, id)
-		if ('refused' in read) return
-		await c.insertTemplate(read.bytes)
+		if ('refused' in read) return setInsertRefusal(read.refused)
+		setInsertRefusal(await c.insertTemplate(read.bytes))
 	}
 	const openShare = useCallback(() => {
 		setCardsOpen(false)
@@ -1382,7 +1385,12 @@ export function BoardPage({
 					propertiesButtonRef={propertiesButtonRef}
 					onShare={canShare ? openShare : undefined}
 					onTemplates={
-						canShare && template === null ? () => setTemplatesOpen((open) => !open) : undefined
+						canShare && template === null
+							? () => {
+									setInsertRefusal(null)
+									setTemplatesOpen((open) => !open)
+								}
+							: undefined
 					}
 					templatesButtonRef={templatesButtonRef}
 					documentSettings={!exportRefused}
@@ -1393,15 +1401,19 @@ export function BoardPage({
 									'{reason}',
 									screenT(templateReason(templateRefusal)),
 								)
-							: imageRefusals.length > 0
-								? imageRefusals.map((r) => refusalLine(r.name, t(refusalKey(r.reason)))).join('\n')
-								: alertCode === 'exportFailed' && alertName !== null
-									? refusalLine(alertName, t('error.exportFailed'))
-									: alertCode === 'clipboardRefused'
-										? t('error.clipboardRefused').replace('{keys}', pasteKeys(platformNow()))
-										: alertCode
-											? t(`error.${alertCode}`)
-											: null
+							: insertRefusal !== null
+								? t('alert.templateInsert').replace('{reason}', t(templateReason(insertRefusal)))
+								: imageRefusals.length > 0
+									? imageRefusals
+											.map((r) => refusalLine(r.name, t(refusalKey(r.reason))))
+											.join('\n')
+									: alertCode === 'exportFailed' && alertName !== null
+										? refusalLine(alertName, t('error.exportFailed'))
+										: alertCode === 'clipboardRefused'
+											? t('error.clipboardRefused').replace('{keys}', pasteKeys(platformNow()))
+											: alertCode
+												? t(`error.${alertCode}`)
+												: null
 					}
 					alertLink={
 						alertCode === 'windowBlocked'

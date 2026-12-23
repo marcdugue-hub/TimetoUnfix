@@ -705,4 +705,6 @@ export const fr: Record<Key, string> = {
 	'templates.reasonDisk': "le serveur n'a plus d'espace disque",
 	'templates.reasonImages': 'des images sont encore en cours de chargement',
 	'templates.reasonFailed': "le serveur ne l'a pas accepté",
+	'alert.templateInsert': "Le modèle n'a pas pu être inséré : {reason}.",
+	'templates.reasonQuota': 'votre quota de stockage est plein',
 }

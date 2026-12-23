@@ -687,6 +687,8 @@ export const en = {
 	'templates.reasonDisk': 'the server is out of disk space',
 	'templates.reasonImages': 'some images are still loading',
 	'templates.reasonFailed': 'the server did not accept it',
+	'alert.templateInsert': 'The template could not be inserted: {reason}.',
+	'templates.reasonQuota': 'your storage quota is full',
 } as const
 
 export type Key = keyof typeof en

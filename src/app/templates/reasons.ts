@@ -7,6 +7,8 @@ import type { Key } from '../../i18n'
  */
 export function templateReason(code: string): Key {
 	switch (code) {
+		case 'quota':
+			return 'templates.reasonQuota'
 		case 'too-many-templates':
 			return 'templates.reasonTooMany'
 		case 'too-large':
