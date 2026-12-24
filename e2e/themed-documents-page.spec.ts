@@ -114,10 +114,21 @@ test.describe('The documents page shows each board as a row', () => {
 		const more = button(plan, 'More actions for Plan')
 		const planDate = plan.locator('.documents-date')
 		expect(await computed(planDate, 'color')).toBe('rgb(107, 107, 112)')
-		await oneLine([plan.getByTestId('board-title'), planDate, more])
+		// The preview first (change `board-thumbnails`): the placeholder of a board never opened.
+		const preview = plan.getByTestId('board-preview-empty')
+		const shown = await box(preview)
+		expect([Math.round(shown.width), Math.round(shown.height)]).toEqual([64, 40])
+		await oneLine([
+			plan.getByTestId('board-preview'),
+			plan.getByTestId('board-title'),
+			planDate,
+			more,
+		])
 		await atRightEnd(plan, more)
+		expect((await box(plan)).height).toBeLessThanOrEqual(56)
 		await expect(plan.getByRole('button')).toHaveCount(1)
 		const old = row(page, 'Trash', 'Old')
+		await expect(old.getByTestId('board-preview')).toHaveCount(0)
 		const oldActions = [button(old, 'Restore'), button(old, 'Delete forever')]
 		await oneLine([old.getByTestId('board-title'), old.locator('.documents-date'), ...oldActions])
 		await atRightEnd(old, button(old, 'Delete forever'))
