@@ -183,6 +183,24 @@ test.describe("Shared with me groups the boards by their creator's folder", () =
 		for (const page of [a, b, c]) await page.context().close()
 	})
 
+	test('A shared board has no Move to', async ({ browser }) => {
+		const a = await onDocuments(browser, server, owner(18))
+		const page = await onDocuments(browser, server, owner(19))
+		await share(a, await boardTitled(a, 'Target'), owner(19))
+		await page.reload()
+		const line = section(page, 'Shared with me').getByRole('listitem').filter({ hasText: 'Target' })
+		await line.getByRole('button', { name: 'More actions for Target', exact: true }).click()
+		const menu = page.getByRole('menu', { name: 'More actions for Target' })
+		const drawn = await menu
+			.locator('[role="menuitem"], [role="separator"]')
+			.evaluateAll((all) =>
+				all.map((e) => (e.getAttribute('role') === 'separator' ? '—' : (e.textContent ?? ''))),
+			)
+		expect(drawn).toEqual(['Rename', 'Duplicate', 'Share', 'Versions', 'Download', '—', 'Delete'])
+		await expect(menu.getByRole('menuitem', { name: 'Move to' })).toHaveCount(0)
+		for (const p of [a, page]) await p.context().close()
+	})
+
 	test('Folders of two creators with the same name stay apart', async ({ browser }) => {
 		const a = await onDocuments(browser, server, owner(15, 'Ada'))
 		const c = await onDocuments(browser, server, owner(16, 'Cleo'))
