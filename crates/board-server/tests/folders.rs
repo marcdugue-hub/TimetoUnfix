@@ -536,4 +536,23 @@ mod only_the_creator_manages_its_folders_and_moves_its_boards {
             default_folder(&list)["id"]
         );
     }
+
+    /// Only the creator manages its folders and moves its boards › A co-owner does not move the creator's board
+    #[tokio::test]
+    async fn a_co_owner_does_not_move_the_creators_board() {
+        let (fake, config, addr) = server_with(&[A, B], "").await;
+        let a = owner_named(addr, &fake, &config, A, "Ada Lovelace", "Ada").await;
+        let b = owner_named(addr, &fake, &config, B, "Bea Example", "Bea").await;
+        let _ = a.join("s").await;
+        assert_eq!(a.add_owner("s", B).await.status, 200);
+        let mine = create_folder(&b, "Mine").await;
+        let a_default = default_folder(&documents(&a).await)["id"]
+            .as_str()
+            .expect("an id")
+            .to_owned();
+        assert_refused(&move_to(&b, "s", &mine).await, 403, "forbidden");
+        assert_refused(&move_to(&b, "s", &a_default).await, 403, "forbidden");
+        let list = documents(&a).await;
+        assert_eq!(entry(&list, "mine", "s")["folder"], a_default.as_str());
+    }
 }
