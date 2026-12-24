@@ -6,9 +6,10 @@ import {
 	startSignedIn,
 	welcomeRoles,
 } from './helpers/auth'
-import { documentsPage, onDocuments, row } from './helpers/documents'
+import { callServer, documentsPage, onDocuments, row } from './helpers/documents'
 import { postIt } from './helpers/fixtures'
-import { pressEscape } from './helpers/gestures'
+import { make, pressEscape } from './helpers/gestures'
+import { joinAs, linkAddress, makeLink, openLink } from './helpers/links'
 import type { TestOwner } from './helpers/owners'
 import { chooseBackground, pageAction } from './helpers/pages'
 import { openOwnBoard } from './helpers/templates'
@@ -242,6 +243,34 @@ test.describe("An owner's editor sends the preview of the first page", () => {
 		const line = row(page, 'My boards', 'Plan')
 		await expect(previewOf(line).getByTestId('board-preview-empty')).toBeVisible()
 		await expect(previewOf(line).locator('img')).toHaveCount(0)
+		await page.context().close()
+	})
+})
+
+test.describe("An owner's editor sends the preview of the first page (guests)", () => {
+	test('A guest sends no preview', async ({ browser }) => {
+		const page = await signedIn(browser, owner(7))
+		const board = await boardOfPages(page, 'Plan', [
+			{ id: 'p-one', name: 'One', shapes: [postIt('A', 100, 100)] },
+		])
+		const token = await makeLink(page, board, 'guest', ['p-one'])
+		const guest = await openLink(browser, linkAddress(server, board, 'guest', token))
+		const asked: string[] = []
+		guest.page.on('request', (request) => {
+			if (new URL(request.url()).pathname.endsWith('/thumbnail')) asked.push(request.url())
+		})
+		await joinAs(guest.page, 'Gus')
+		await expect.poll(() => guest.roles).toEqual(['guest'])
+		await guest.page.waitForFunction(() => window.__e2e?.ready === true)
+		await make(guest.page, 'postIt', { x: 500, y: 300 })
+		await guest.page.waitForTimeout(3000)
+		expect(asked).toEqual([])
+		const listed = await callServer(page, 'GET', '/documents')
+		const entry = (listed.json as { mine: { name: string; thumbnail: number | null }[] }).mine.find(
+			(b) => b.name === board,
+		)
+		expect(entry?.thumbnail ?? null).toBeNull()
+		await guest.page.context().close()
 		await page.context().close()
 	})
 })
