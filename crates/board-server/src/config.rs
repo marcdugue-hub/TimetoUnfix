@@ -115,6 +115,9 @@ pub struct Config {
     pub max_personal_template_bytes: usize,
     /// The most folders one owner keeps, its default folder included (change `board-folders`).
     pub max_folders_per_owner: usize,
+    /// The longest body of a board preview, in bytes (change `board-thumbnails`).
+    #[serde(skip)]
+    pub max_thumbnail_bytes: usize,
 }
 
 fn default_cursor_interval_ms() -> u64 {
@@ -177,6 +180,7 @@ impl Default for Config {
             max_personal_templates: 100,
             max_personal_template_bytes: 5_242_880,
             max_folders_per_owner: 100,
+            max_thumbnail_bytes: 0,
         }
     }
 }

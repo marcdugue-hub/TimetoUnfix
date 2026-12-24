@@ -623,3 +623,22 @@ mod the_folders_of_an_owner_are_capped_by_the_configuration {
         assert!(said.contains("max_folders_per_owner: at least 1"), "{said}");
     }
 }
+
+mod the_size_of_a_preview_is_capped_by_the_configuration {
+    use super::*;
+
+    /// The size of a preview is capped by the configuration › The preview cap takes its default
+    #[test]
+    fn the_preview_cap_takes_its_default() {
+        let config = Config::parse("").expect("an empty file");
+        assert_eq!(config.max_thumbnail_bytes, 262_144);
+    }
+
+    /// The size of a preview is capped by the configuration › A preview cap of zero is refused
+    #[test]
+    fn a_preview_cap_of_zero_is_refused() {
+        let said = refused_by_the_binary("max_thumbnail_bytes = 0");
+        // Refused for its value, not as an unknown field.
+        assert!(said.contains("max_thumbnail_bytes: at least 1"), "{said}");
+    }
+}
