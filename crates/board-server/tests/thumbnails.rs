@@ -343,3 +343,39 @@ mod the_server_keeps_one_preview_per_board_by_revision {
         assert_eq!(count(&config, "PRAGMA user_version"), 11);
     }
 }
+
+mod only_an_owner_of_a_board_reads_and_writes_its_preview {
+    use super::*;
+
+    /// Only an owner of a board reads and writes its preview › The preview routes need the session, its token and the server's origin
+    #[tokio::test]
+    async fn the_preview_routes_need_the_session_its_token_and_the_servers_origin() {
+        let (_fake, _config, a) = signed_in(&[A]).await;
+        let _socket = board_at(&a, "a", 0).await;
+        let png = test_png(0x5a, 40);
+        assert_stored(&put_thumbnail(&a, "a", "0", &png).await);
+        let guest = a.token("a", "guest", &["page-0"]).await;
+        let path = "/board/a/thumbnail?rev=0";
+        assert_refused(&http(a.addr, "GET", path, &[], b"").await, 403, "forbidden");
+        let no_token = a.headers_with(false, &a.origin);
+        assert_refused(
+            &call(&a, "GET", path, &no_token, b"").await,
+            403,
+            "forbidden",
+        );
+        assert_refused(
+            &http(a.addr, "GET", &format!("{path}&guest={guest}"), &[], b"").await,
+            403,
+            "forbidden",
+        );
+        let evil = a.headers_with(true, "http://evil.example");
+        assert_refused(
+            &call(&a, "PUT", path, &evil, &test_png(0x11, 40)).await,
+            403,
+            "forbidden",
+        );
+        let got = get_thumbnail(&a, "a", "0").await;
+        assert_eq!(got.status, 200);
+        assert_eq!(got.body, png, "the stored preview is unchanged");
+    }
+}
