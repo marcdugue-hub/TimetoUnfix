@@ -311,6 +311,21 @@ impl Store {
             conn.execute_batch("PRAGMA user_version=10; COMMIT;")
                 .map_err(failed)?;
         }
+        // Schema version 11 (change `board-thumbnails`, design D3): one preview per board, with
+        // the board revision it was computed for; a NULL `png` is a blank first page.
+        if version < 11 {
+            conn.execute_batch(
+                "BEGIN;
+                 CREATE TABLE IF NOT EXISTS thumbnails (
+                   document TEXT PRIMARY KEY,
+                   seq INTEGER NOT NULL,
+                   png BLOB
+                 );
+                 PRAGMA user_version=11;
+                 COMMIT;",
+            )
+            .map_err(failed)?;
+        }
         let salt: Vec<u8> = conn
             .query_row(
                 "SELECT value FROM meta WHERE key = 'email_salt'",
@@ -1142,6 +1157,8 @@ pub(crate) struct Listed {
     pub(crate) folder: Option<Folder>,
     /// The display name of its creator (design D4).
     pub(crate) creator: String,
+    /// The revision of its stored PNG preview (change `board-thumbnails`, design D3).
+    pub(crate) thumbnail: Option<u64>,
 }
 
 /// The boards of an owner (design D2): its own, the ones shared with it, and its trash, each the
@@ -1171,6 +1188,7 @@ impl Store {
                     deleted: row.get(3)?,
                     folder: None,
                     creator: String::new(),
+                    thumbnail: None,
                 },
                 row.get(4)?,
             ))
@@ -1243,6 +1261,15 @@ impl Store {
                     creator_of(&conn, &listed.name)?
                 };
                 listed.folder = folder_of(&conn, &listed.name, creator)?;
+                listed.thumbnail = conn
+                    .query_row(
+                        "SELECT seq FROM thumbnails WHERE document = ?1 AND png IS NOT NULL",
+                        params![listed.name],
+                        |row| row.get::<_, i64>(0),
+                    )
+                    .optional()
+                    .map_err(failed)?
+                    .map(|seq| u64::try_from(seq).unwrap_or_default());
                 if let Some(creator) = creator {
                     listed.creator = conn
                         .query_row(
@@ -1275,6 +1302,38 @@ impl Store {
             .trash
             .sort_by(|a, b| b.deleted.cmp(&a.deleted).then(a.name.cmp(&b.name)));
         Ok(boards)
+    }
+}
+
+impl Store {
+    /// Stores the preview of `document` computed for revision `seq` (change `board-thumbnails`,
+    /// design D3): `png`, or `None` for a blank first page.
+    pub(crate) fn put_thumbnail(
+        &self,
+        document: &str,
+        seq: u64,
+        png: Option<&[u8]>,
+    ) -> std::io::Result<()> {
+        let conn = self.conn.lock().map_err(failed)?;
+        conn.execute(
+            "INSERT INTO thumbnails (document, seq, png) VALUES (?1, ?2, ?3)
+             ON CONFLICT(document) DO UPDATE SET seq = excluded.seq, png = excluded.png",
+            params![document, seq as i64, png],
+        )
+        .map_err(failed)?;
+        Ok(())
+    }
+
+    /// The stored PNG preview of `document` when it was computed for revision `seq`.
+    pub(crate) fn thumbnail(&self, document: &str, seq: u64) -> std::io::Result<Option<Vec<u8>>> {
+        let conn = self.conn.lock().map_err(failed)?;
+        conn.query_row(
+            "SELECT png FROM thumbnails WHERE document = ?1 AND seq = ?2 AND png IS NOT NULL",
+            params![document, seq as i64],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(failed)
     }
 }
 

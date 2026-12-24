@@ -105,6 +105,7 @@ fn mine(boards: &[Listed]) -> Value {
                 "title": b.title,
                 "updated": b.updated,
                 "folder": b.folder.as_ref().map(|f| f.id.clone()),
+                "thumbnail": b.thumbnail,
             })
         })
         .collect()
@@ -123,6 +124,7 @@ fn shared(boards: &[Listed]) -> Value {
                     json!({ "id": f.id, "name": f.name, "default": f.default })
                 }),
                 "creator": b.creator,
+                "thumbnail": b.thumbnail,
             })
         })
         .collect()
