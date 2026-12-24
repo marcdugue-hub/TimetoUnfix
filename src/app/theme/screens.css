@@ -558,7 +558,8 @@ button.account-screen-provider:disabled {
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--ttufx-space-3);
-	padding: var(--ttufx-space-3) var(--ttufx-space-5);
+	/* Compact enough for a 40-pixel preview within 56 pixels (change board-thumbnails, D5). */
+	padding: var(--ttufx-space-2) var(--ttufx-space-5);
 	border-bottom: 1px solid var(--ttufx-color-divider);
 }
 
