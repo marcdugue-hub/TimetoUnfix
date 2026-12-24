@@ -205,7 +205,7 @@ Each signed-in owner also keeps personal templates (decision 0147): the card Tem
 
 Each signed-in owner also classifies its boards in folders one level deep (decision 0149): a default folder named after the given name of its sign-in (or shown "Default folder"), which cannot be renamed or deleted, and folders of its own made from New folder on the documents page; a board belongs to one folder of its creator and moves with Move to in its More menu, co-owners see it under Shared with me grouped by the creator's folder. One limit of `/data/board-server.toml` bounds them: `max_folders_per_owner` (100 per owner, the default folder included; 0 is refused at start). Folders are deleted with their owner's account.
 
-Each board row of the documents page shows a preview of the board's first page (decision 0150), drawn by the editor of a signed-in owner when the board is opened or its first page changes, and kept by the server with the board's revision; a board not opened since shows a neutral placeholder. One limit of `/data/board-server.toml` bounds it: `max_thumbnail_bytes` (262144 bytes per preview; 0 is refused at start). Previews are deleted with their board.
+Each board row of the documents page shows a preview of the board's first page (decision 0151), drawn by the editor of a signed-in owner when the board is opened or its first page changes, and kept by the server with the board's revision; a board not opened since shows a neutral placeholder. One limit of `/data/board-server.toml` bounds it: `max_thumbnail_bytes` (262144 bytes per preview; 0 is refused at start). Previews are deleted with their board.
 
 ### Publishing the image
 

@@ -1,4 +1,4 @@
-# 0150 - Previews of the boards on the documents page
+# 0151 - Previews of the boards on the documents page
 
 **Status**: Proposed (decisions of issue #350, 2026-12-24; change `board-thumbnails`).
 

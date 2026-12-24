@@ -106,4 +106,4 @@ Nothing goes through the HostAdapter: previews exist only on the online Document
 - The guard of task 3.1 "The preview routes need the session, its token and the server's origin" was shown failing with the `PUT` check replaced by `with_csrf` alone: the planned scratch edit `owner_request(…, false)` still refuses a sent foreign `Origin`.
 - The guards of task 6.1 hold after task 5.2 (6.2 needed nothing); the test of "Emptying the first page" waits for the send of the join before deleting, so that only a send after the change passes it. 6.4 and 6.6 needed nothing either.
 - A drawing that throws is tried again at the next change (found while checking the guest guard; its own Red and Green).
-- No limiter of four reads at a time on the documents page; a missing `rev` answers 400 on `PUT` and 404 on `GET`; the `space-2` padding applies to every row, the Trash included (decision 0150, "Choices made at apply").
+- No limiter of four reads at a time on the documents page; a missing `rev` answers 400 on `PUT` and 404 on `GET`; the `space-2` padding applies to every row, the Trash included (decision 0151, "Choices made at apply").
