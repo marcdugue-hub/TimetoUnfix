@@ -196,4 +196,30 @@ test.describe("An owner's editor sends the preview of the first page", () => {
 		expect(pixels.corners).toEqual([BLUE, BLUE, BLUE, BLUE])
 		await page.context().close()
 	})
+
+	test('An edit of the first page replaces a stale preview', async ({ browser }) => {
+		const page = await signedIn(browser, owner(5))
+		const board = await plan(page)
+		await openUntilSent(page, board)
+		const sent = previewSent(page, board)
+		await chooseBackground(page, 'One', 'Light blue')
+		await pressEscape(page)
+		expect((await sent).status()).toBe(204)
+		await backToDocuments(page)
+		expect((await previewPixels(row(page, 'My boards', 'Plan'))).corners).toEqual([
+			BLUE,
+			BLUE,
+			BLUE,
+			BLUE,
+		])
+		await page.reload()
+		await expect(page.getByTestId('documents-list')).toBeVisible()
+		expect((await previewPixels(row(page, 'My boards', 'Plan'))).corners).toEqual([
+			BLUE,
+			BLUE,
+			BLUE,
+			BLUE,
+		])
+		await page.context().close()
+	})
 })
