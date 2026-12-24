@@ -16,8 +16,9 @@ import { FolderGroup } from './FolderGroup'
 import { FolderNameDialog } from './FolderNameDialog'
 import { type FolderLabels, folderLabel, myFolders, sharedGroups } from './folders'
 import { MoreMenu } from './MoreMenu'
+import { MoveToDialog } from './MoveToDialog'
 import { NewFromTemplateDialog } from './NewFromTemplateDialog'
-import { folderMenuGroups } from './rowMenu'
+import { folderMenuGroups, rowMenuGroups } from './rowMenu'
 import { matches } from './search'
 import { type TemplatesCalls, TemplatesCard } from './TemplatesCard'
 import { type VersionsCalls, VersionsDialog } from './VersionsDialog'
@@ -37,6 +38,8 @@ export interface DocumentsCalls {
 	renameFolder: (id: string, name: string) => Promise<{ done: true } | Refused>
 	/** Deletes the folder `id` of the owner; its boards go to the default folder. */
 	deleteFolder: (id: string) => Promise<{ done: true } | Refused>
+	/** Moves `board` of the owner into its folder `folder`. */
+	moveBoard: (board: string, folder: string) => Promise<{ done: true } | Refused>
 	/** Sends the `.ttufx` bytes `bytes` to become a new board (change `online-import-export`). */
 	importBoard: (bytes: Uint8Array) => Promise<{ name: string } | Refused>
 	/** Saves `board` as the `.ttufx` file `name`, built in the browser (design D4). */
@@ -208,6 +211,15 @@ export function DocumentsPage({
 		name: string
 		refusal: string | null
 	} | null>(null)
+	/** The board whose dialog Move to is open, with its folder (change `board-folders`). */
+	const [moving, setMoving] = useState<{ name: string; title: string; folder: string } | null>(null)
+	/** The board whose More button takes the focus once the listing is drawn again. */
+	const focusRow = useRef<string | null>(null)
+	useEffect(() => {
+		if (list === null || focusRow.current === null) return
+		moreButtons.current.get(focusRow.current)?.focus()
+		focusRow.current = null
+	}, [list])
 	/** The folder whose deletion is being confirmed. */
 	const [deletingFolder, setDeletingFolder] = useState<{ id: string; name: string } | null>(null)
 	/** The More button of each custom folder, by folder id, to give the focus back. */
@@ -426,6 +438,20 @@ export function DocumentsPage({
 			setSharing({ name: entry.name, pages: answer.pages, calls: boardCalls })
 	}
 
+	/** Move to, confirmed: the board moved into `folder` unless it is already there, then the
+	 * listing read again and the focus on the More button of its row (change `board-folders`). */
+	const moveTo = async (board: string, from: string, folder: string) => {
+		setMoving(null)
+		if (csrf === null || folder === from) {
+			moreButtons.current.get(board)?.focus()
+			return
+		}
+		await calls(csrf).moveBoard(board, folder)
+		// The row is drawn again in its new folder: its More button takes the focus once drawn.
+		focusRow.current = board
+		await reload()
+	}
+
 	/** Runs the action `id` of the More menu of `entry` (design D6). */
 	const choose = (entry: BoardEntry, id: string) => {
 		switch (id) {
@@ -484,8 +510,9 @@ export function DocumentsPage({
 		)
 	}
 	const date = new Intl.DateTimeFormat(navigator.language, { dateStyle: 'medium' })
-	/** The row of the board `entry`: its title (or the title field), its date and its More menu. */
-	const boardRow = (entry: BoardEntry) => (
+	/** The row of the board `entry`: its title (or the title field), its date and its More menu;
+	 * with Move to when `folder`, the board's folder under "My boards", is given. */
+	const boardRow = (entry: BoardEntry, folder?: string) => (
 		<li key={entry.name} className="documents-row">
 			{editing?.name === entry.name ? (
 				<form
@@ -518,7 +545,12 @@ export function DocumentsPage({
 				title={shown(entry)}
 				open={openMenu === entry.name}
 				onOpenChange={(open) => setOpenMenu(open ? entry.name : null)}
-				onChoose={(id) => choose(entry, id)}
+				onChoose={(id) =>
+					id === 'move' && folder !== undefined
+						? setMoving({ name: entry.name, title: shown(entry), folder })
+						: choose(entry, id)
+				}
+				groups={rowMenuGroups({ move: folder !== undefined })}
 				buttonRef={(element) => {
 					if (element) moreButtons.current.set(entry.name, element)
 					else moreButtons.current.delete(entry.name)
@@ -543,7 +575,7 @@ export function DocumentsPage({
 					creator={creator}
 					empty={t('folders.empty')}
 				>
-					{boards.map(boardRow)}
+					{boards.map((entry) => boardRow(entry))}
 				</FolderGroup>
 			))}
 		</section>
@@ -576,7 +608,7 @@ export function DocumentsPage({
 						)
 					}
 				>
-					{boards.map(boardRow)}
+					{boards.map((entry) => boardRow(entry, entry.folder))}
 				</FolderGroup>
 			))}
 		</section>
@@ -768,6 +800,22 @@ export function DocumentsPage({
 						onClose={() => {
 							setRenamingFolder(null)
 							folderButtons.current.get(renamingFolder.id)?.focus()
+						}}
+					/>
+				)}
+				{moving && list && (
+					<MoveToDialog
+						t={t}
+						title={moving.title}
+						folders={myFolders(list, '', labels).map(({ folder }) => ({
+							id: folder.id,
+							label: folderLabel(folder, labels.defaultFolder),
+						}))}
+						current={moving.folder}
+						onMove={(folder) => void moveTo(moving.name, moving.folder, folder)}
+						onClose={() => {
+							setMoving(null)
+							moreButtons.current.get(moving.name)?.focus()
 						}}
 					/>
 				)}
