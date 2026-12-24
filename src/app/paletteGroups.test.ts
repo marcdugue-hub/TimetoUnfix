@@ -186,3 +186,13 @@ describe('A reader is offered no creation tool', () => {
 		}
 	})
 })
+
+describe('A reader keeps what it reads and moves with', () => {
+	it('A guest keeps the Legend and Cards buttons its tool set offers', () => {
+		const commandsOf = (offered: Parameters<typeof paletteGroups>[1]) =>
+			paletteGroups(kinds, offered).find((g) => g.key === 'facilitation')?.commands ?? []
+		expect(commandsOf(['unfix'])).toEqual(expect.arrayContaining(['legend', 'cards']))
+		expect(commandsOf(['common'])).not.toContain('legend')
+		expect(commandsOf(['common'])).not.toContain('cards')
+	})
+})
