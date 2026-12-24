@@ -84,6 +84,20 @@ describe("An owner's editor sends the preview of the first page", () => {
 		expect(send).toHaveBeenCalledTimes(1)
 	})
 
+	it('An edit of the first page replaces a stale preview — a send that throws is tried again at the next change', async () => {
+		const send = vi.fn(async (_rev: number): Promise<ThumbnailResult> => {
+			throw new Error('the picture could not be drawn')
+		})
+		const schedule = new ThumbnailSchedule(send)
+		schedule.seen(1)
+		schedule.changed('k')
+		await vi.advanceTimersByTimeAsync(2000)
+		await settle()
+		schedule.changed('k')
+		await vi.advanceTimersByTimeAsync(2000)
+		expect(send).toHaveBeenCalledTimes(2)
+	})
+
 	it('Emptying the first page brings back the placeholder — a blank is sent as an empty body', async () => {
 		const fetcher = fakeFetch(204)
 		expect(await putThumbnail(fetcher, 'csrf-1', 'my board', 7, null)).toBe('sent')
