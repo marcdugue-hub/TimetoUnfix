@@ -801,3 +801,34 @@ mod deleting_a_folder_returns_its_boards_to_the_default_folder {
         );
     }
 }
+
+mod sharing_a_board_neither_copies_nor_moves_it {
+    use super::*;
+
+    /// Sharing a board neither copies nor moves it › Adding a co-owner keeps the board in the creator's folder
+    #[tokio::test]
+    async fn adding_a_co_owner_keeps_the_board_in_the_creators_folder() {
+        let (fake, config, addr) = server_with(&[A, B], "").await;
+        let a = owner_named(addr, &fake, &config, A, "Ada Lovelace", "Ada").await;
+        let b = owner_named(addr, &fake, &config, B, "Bea Example", "Bea").await;
+        let clients = create_folder(&a, "Clients").await;
+        let _ = a.join("s").await;
+        moved(&a, "s", &clients).await;
+        assert_eq!(a.add_owner("s", B).await.status, 200);
+        assert_eq!(
+            common::auth::count(
+                &config,
+                "SELECT COUNT(DISTINCT document) FROM document_owners"
+            ),
+            1,
+            "one board"
+        );
+        let list = documents(&a).await;
+        assert_eq!(entry(&list, "mine", "s")["folder"], clients.as_str());
+        let list = documents(&b).await;
+        let shared = entry(&list, "shared", "s");
+        assert_eq!(shared["folder"]["id"], clients.as_str(), "{list}");
+        assert_eq!(shared["folder"]["name"], "Clients", "{list}");
+        assert_eq!(list["mine"], serde_json::json!([]), "{list}");
+    }
+}
