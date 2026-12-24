@@ -74,6 +74,18 @@ function drawn(menu: Locator): Promise<string[]> {
 
 const ACTIONS = ['Rename', 'Duplicate', 'Share', 'Versions', 'Download', '-', 'Delete']
 
+/** The items of the menu of a row of "My boards": Move to after Download (change `board-folders`). */
+const MINE_ACTIONS = [
+	'Rename',
+	'Duplicate',
+	'Share',
+	'Versions',
+	'Download',
+	'Move to',
+	'-',
+	'Delete',
+]
+
 test.describe('Each board row groups its secondary actions in a More menu', () => {
 	test('The More menu lists the actions of the row in two groups', async ({ browser }) => {
 		const page = await openPage(browser, owner(0), async (p) => {
@@ -85,7 +97,7 @@ test.describe('Each board row groups its secondary actions in a More menu', () =
 		await expect(button).toHaveAttribute('aria-expanded', 'true')
 		await expect(button).toHaveAttribute('aria-haspopup', 'menu')
 		await expect(menuOf(page, 'Plan')).toBeVisible()
-		expect(await drawn(menuOf(page, 'Plan'))).toEqual(ACTIONS)
+		expect(await drawn(menuOf(page, 'Plan'))).toEqual(MINE_ACTIONS)
 		await page.context().close()
 	})
 
@@ -170,7 +182,7 @@ test.describe('The actions of a board row are named as before', () => {
 		})
 		const plan = row(page, 'My boards', 'Plan')
 		await more(page, 'My boards', 'Plan').click()
-		const names = ['Rename', 'Duplicate', 'Share', 'Versions', 'Download', 'Delete']
+		const names = ['Rename', 'Duplicate', 'Share', 'Versions', 'Download', 'Move to', 'Delete']
 		await expect(plan.getByRole('menuitem')).toHaveText(names)
 		for (const name of names) {
 			await expect(plan.getByRole('menuitem', { name, exact: true })).toHaveCount(1)
@@ -327,6 +339,7 @@ test.describe('The More menu is written in the language of the browser', () => {
 			'Partager',
 			'Versions',
 			'Télécharger',
+			'Déplacer vers',
 			'-',
 			'Supprimer',
 		])
