@@ -27,5 +27,5 @@ Command ports for every e2e command below: `TTUFX_PORT=5293 TTUFX_SERVER_PORT=72
 
 ## 3. Closing
 
-- [ ] 3.1 Run `npm run test:unit`, `npm run lint`, `npm run typecheck`, `npm run test:core`, `npm run lint:rust` and, with `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294`, `npx playwright test e2e/page-tools-online.spec.ts e2e/page-tools.spec.ts e2e/legend.spec.ts e2e/unfix-cards.spec.ts --project=chromium`; check `openspec validate reader-palette-empty`.
-- [ ] 3.2 The decision of the owner is recorded in the pull request (the coordinator decision of 2026-12-23 reversed); no `docs/decisions/` file is added, design D1 and D2 are the record.
+- [x] 3.1 Run `npm run test:unit`, `npm run lint`, `npm run typecheck`, `npm run test:core`, `npm run lint:rust` and, with `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294`, `npx playwright test e2e/page-tools-online.spec.ts e2e/page-tools.spec.ts e2e/legend.spec.ts e2e/unfix-cards.spec.ts --project=chromium`; check `openspec validate reader-palette-empty`.
+- [x] 3.2 The decision of the owner is recorded in the pull request (the coordinator decision of 2026-12-23 reversed); no `docs/decisions/` file is added, design D1 and D2 are the record.
