@@ -427,6 +427,24 @@ mod existing_boards_are_in_their_creators_default_folder_after_the_migration {
     }
 }
 
+mod the_folders_of_an_owner_are_capped_by_the_configuration {
+    use super::*;
+
+    /// The folders of an owner are capped by the configuration › A folder beyond the cap is refused
+    #[tokio::test]
+    async fn a_folder_beyond_the_cap_is_refused() {
+        let (fake, config, addr) = server_with(&[A], "max_folders_per_owner = 2").await;
+        let a = owner_named(addr, &fake, &config, A, "Ada Lovelace", "Ada").await;
+        let _clients = create_folder(&a, "Clients").await;
+        assert_refused(
+            &create_folder_answer(&a, "More").await,
+            400,
+            "too-many-folders",
+        );
+        assert_eq!(folders(&documents(&a).await).len(), 2);
+    }
+}
+
 mod only_the_creator_manages_its_folders_and_moves_its_boards {
     use super::*;
 
@@ -554,5 +572,23 @@ mod only_the_creator_manages_its_folders_and_moves_its_boards {
         assert_refused(&move_to(&b, "s", &a_default).await, 403, "forbidden");
         let list = documents(&a).await;
         assert_eq!(entry(&list, "mine", "s")["folder"], a_default.as_str());
+    }
+
+    /// Only the creator manages its folders and moves its boards › A board in the trash is not moved
+    #[tokio::test]
+    async fn a_board_in_the_trash_is_not_moved() {
+        let (fake, config, addr) = server_with(&[A], "").await;
+        let a = owner_named(addr, &fake, &config, A, "Ada Lovelace", "Ada").await;
+        let clients = create_folder(&a, "Clients").await;
+        let (socket, _) = a.join("t").await;
+        drop(socket);
+        assert_eq!(by(&a, "DELETE", "/board/t", "").await.status, 204);
+        assert_refused(&move_to(&a, "t", &clients).await, 400, "in-trash");
+        assert_eq!(by(&a, "POST", "/board/t/restore", "").await.status, 204);
+        let list = documents(&a).await;
+        assert_eq!(
+            entry(&list, "mine", "t")["folder"],
+            default_folder(&list)["id"]
+        );
     }
 }
