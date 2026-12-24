@@ -269,6 +269,44 @@ export async function readBoardFile(
 	return { ...answer, assets }
 }
 
+/** Creates a folder of the signed-in owner named `name`: its id (change `board-folders`). */
+export async function createFolder(
+	_fetcher: Fetcher,
+	_csrf: string,
+	_name: string,
+): Promise<{ id: string } | Refused> {
+	throw new Error('not implemented')
+}
+
+/** Renames the folder `id` of the signed-in owner. */
+export async function renameFolder(
+	_fetcher: Fetcher,
+	_csrf: string,
+	_id: string,
+	_name: string,
+): Promise<{ done: true } | Refused> {
+	throw new Error('not implemented')
+}
+
+/** Deletes the folder `id` of the signed-in owner. */
+export async function deleteFolder(
+	_fetcher: Fetcher,
+	_csrf: string,
+	_id: string,
+): Promise<{ done: true } | Refused> {
+	throw new Error('not implemented')
+}
+
+/** Moves `board` into the folder `folder` of the signed-in owner. */
+export async function moveBoard(
+	_fetcher: Fetcher,
+	_csrf: string,
+	_board: string,
+	_folder: string,
+): Promise<{ done: true } | Refused> {
+	throw new Error('not implemented')
+}
+
 /** The address of the documents page. */
 export function documentsAddress(): string {
 	return DOCUMENTS

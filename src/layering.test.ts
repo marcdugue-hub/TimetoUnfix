@@ -315,6 +315,26 @@ describe('The documents routes of the page', () => {
 })
 
 /**
+ * The folders of the documents page (change `board-folders`, design D6): only
+ * `src/app/collab/documents.ts` names `/folders` and `/board/<name>/folder`.
+ */
+describe('The folder routes of the page', () => {
+	const files = sourceFiles(SRC)
+	const rel = (f: string) => relative(SRC, f).split('\\').join('/')
+	// A route is `/folders`, `/folders/<id>` or `/board/<name>/folder`, never an import path such
+	// as './folders'.
+	const route = /['"`]\/folders?\b|\}\/folders?\b|\/board\/[^'"`\s]*\/folder\b/
+
+	it('names /folders and /board/<name>/folder in src/app/collab/documents.ts only', () => {
+		const named = files
+			.filter((f) => !rel(f).endsWith('.test.ts'))
+			.filter((f) => route.test(readFileSync(f, 'utf8')))
+			.map(rel)
+		expect(named).toEqual(['app/collab/documents.ts'])
+	})
+})
+
+/**
  * The versions of a board (change `document-versions`, design D11): only
  * `src/app/collab/versions.ts` names the `/versions` routes of the server.
  */

@@ -1,16 +1,20 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
 	createBoard,
+	createFolder,
 	deleteBoard,
+	deleteFolder,
 	deleteForever,
 	documentsAddress,
 	duplicateBoard,
 	importBoard,
 	isDocumentsAddress,
+	moveBoard,
 	readDocument,
 	readDocuments,
 	readPages,
 	renameBoard,
+	renameFolder,
 	restoreBoard,
 } from './documents'
 
@@ -37,8 +41,20 @@ function onlyCall(fetcher: ReturnType<typeof fakeFetch>) {
 }
 
 const LIST = {
-	mine: [{ name: 'a', title: 'Plan', updated: 2 }],
-	shared: [{ name: 'b', title: '', updated: 1 }],
+	folders: [
+		{ id: 'f-default', name: 'Ada', default: true },
+		{ id: 'f-clients', name: 'Clients', default: false },
+	],
+	mine: [{ name: 'a', title: 'Plan', updated: 2, folder: 'f-clients' }],
+	shared: [
+		{
+			name: 'b',
+			title: '',
+			updated: 1,
+			folder: { id: 'f-bea', name: null, default: true },
+			creator: 'Bea Example',
+		},
+	],
 	trash: [{ name: 't', title: 'Old', deleted: 3 }],
 }
 
@@ -165,5 +181,113 @@ describe('The import and the document of a board (change online-import-export, d
 	it('gives the code of a refused document', async () => {
 		const fetcher = fakeFetch(400, { code: 'in-trash' })
 		expect(await readDocument(fetcher, 'csrf-1', 't')).toEqual({ refused: 'in-trash' })
+	})
+})
+
+describe('A board belongs to one folder of its creator', () => {
+	it('reads the folders, the folder of each board and the creator of a shared board', async () => {
+		const fetcher = fakeFetch(200, LIST)
+		const list = await readDocuments(fetcher, 'csrf-1')
+		expect(list).toEqual(LIST)
+		if ('refused' in list) throw new Error('refused')
+		expect(list.folders[0]).toEqual({ id: 'f-default', name: 'Ada', default: true })
+		expect(list.mine[0]?.folder).toBe('f-clients')
+		expect(list.shared[0]?.folder).toEqual({ id: 'f-bea', name: null, default: true })
+		expect(list.shared[0]?.creator).toBe('Bea Example')
+	})
+
+	it('refuses a listing without folders or without the folder of a board', async () => {
+		const { folders: _folders, ...withoutFolders } = LIST
+		expect(await readDocuments(fakeFetch(200, withoutFolders), 'csrf-1')).toEqual({
+			refused: 'unavailable',
+		})
+		const unplaced = { ...LIST, mine: [{ name: 'a', title: 'Plan', updated: 2 }] }
+		expect(await readDocuments(fakeFetch(200, unplaced), 'csrf-1')).toEqual({
+			refused: 'unavailable',
+		})
+		const noCreator = {
+			...LIST,
+			shared: [{ name: 'b', title: '', updated: 1, folder: LIST.folders[0] }],
+		}
+		expect(await readDocuments(fakeFetch(200, noCreator), 'csrf-1')).toEqual({
+			refused: 'unavailable',
+		})
+	})
+})
+
+describe('An owner creates, renames and deletes its folders', () => {
+	it('creates a folder with a POST of its name: its id', async () => {
+		const fetcher = fakeFetch(200, { id: 'f1' })
+		expect(await createFolder(fetcher, 'csrf-1', 'Clients')).toEqual({ id: 'f1' })
+		const { address, init } = onlyCall(fetcher)
+		expect(address).toBe('/folders')
+		expect(init?.method).toBe('POST')
+		expect(header(init, 'Content-Type')).toBe('application/json')
+		expect(JSON.parse(String(init?.body))).toEqual({ name: 'Clients' })
+	})
+
+	it('renames a folder with a PUT of its name', async () => {
+		const fetcher = fakeFetch(204)
+		expect(await renameFolder(fetcher, 'csrf-1', 'f 1', 'Customers')).toEqual({ done: true })
+		const { address, init } = onlyCall(fetcher)
+		expect(address).toBe('/folders/f%201/name')
+		expect(init?.method).toBe('PUT')
+		expect(JSON.parse(String(init?.body))).toEqual({ name: 'Customers' })
+	})
+
+	it('deletes a folder with a DELETE', async () => {
+		const fetcher = fakeFetch(204)
+		expect(await deleteFolder(fetcher, 'csrf-1', 'f1')).toEqual({ done: true })
+		const { address, init } = onlyCall(fetcher)
+		expect(address).toBe('/folders/f1')
+		expect(init?.method).toBe('DELETE')
+	})
+
+	it('gives the code of a refused folder', async () => {
+		const cases = [
+			[400, 'bad-folder-name'],
+			[400, 'too-many-folders'],
+			[400, 'default-folder'],
+			[404, 'not-found'],
+			[403, 'forbidden'],
+		] as const
+		for (const [status, code] of cases) {
+			expect(await createFolder(fakeFetch(status, { code }), 'csrf-1', 'C')).toEqual({
+				refused: code,
+			})
+			expect(await renameFolder(fakeFetch(status, { code }), 'csrf-1', 'f1', 'C')).toEqual({
+				refused: code,
+			})
+			expect(await deleteFolder(fakeFetch(status, { code }), 'csrf-1', 'f1')).toEqual({
+				refused: code,
+			})
+		}
+		expect(await createFolder(fakeFetch(200, {}), 'csrf-1', 'C')).toEqual({
+			refused: 'unavailable',
+		})
+	})
+})
+
+describe('Move to moves a board to another folder', () => {
+	it('moves a board with a PUT of the folder id', async () => {
+		const fetcher = fakeFetch(204)
+		expect(await moveBoard(fetcher, 'csrf-1', 'my board', 'f1')).toEqual({ done: true })
+		const { address, init } = onlyCall(fetcher)
+		expect(address).toBe('/board/my%20board/folder')
+		expect(init?.method).toBe('PUT')
+		expect(JSON.parse(String(init?.body))).toEqual({ folder: 'f1' })
+	})
+
+	it('gives the code of a refused move', async () => {
+		const cases = [
+			[400, 'in-trash'],
+			[404, 'not-found'],
+			[403, 'forbidden'],
+		] as const
+		for (const [status, code] of cases) {
+			expect(await moveBoard(fakeFetch(status, { code }), 'csrf-1', 'a', 'f1')).toEqual({
+				refused: code,
+			})
+		}
 	})
 })
