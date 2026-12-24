@@ -76,7 +76,8 @@ export class ThumbnailSchedule {
 		this.due = false
 		const key = this.key
 		this.sentKey = key
-		void this.send(this.seq).then((result) => {
+		const sent = this.send(this.seq).catch((): ThumbnailResult => 'failed')
+		void sent.then((result) => {
 			if (result === 'failed' && this.sentKey === key) this.sentKey = undefined
 			if (result === 'busy' && this.sentKey === key) {
 				this.sentKey = undefined
