@@ -222,3 +222,67 @@ test.describe("New, imported and duplicated boards start in the caller's default
 		await page.context().close()
 	})
 })
+
+/** The button New folder of "My boards". */
+function newFolder(page: Page) {
+	return section(page, 'My boards').getByRole('button', { name: 'New folder', exact: true })
+}
+
+test.describe('New folder creates a folder from the documents page', () => {
+	test('New folder adds a folder', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(21), 'en-US', 'Ada')
+		await newFolder(page).click()
+		const dialog = page.getByRole('dialog', { name: 'New folder' })
+		const field = dialog.getByRole('textbox', { name: 'Folder name' })
+		await expect(field).toBeFocused()
+		const create = dialog.getByRole('button', { name: 'Create', exact: true })
+		await expect(create).toBeDisabled()
+		await field.fill('Clients')
+		await create.click()
+		await expect(dialog).toHaveCount(0)
+		const mine = section(page, 'My boards')
+		await expect(mine.getByRole('group')).toHaveCount(2)
+		await expect(mine.getByRole('group').nth(0)).toHaveAccessibleName('Ada')
+		await expect(mine.getByRole('group').nth(1)).toHaveAccessibleName('Clients')
+		await expect(folder(page, 'My boards', 'Clients')).toContainText('No boards in this folder.')
+		await page.reload()
+		await expect(mine.getByRole('group').nth(1)).toHaveAccessibleName('Clients')
+		await page.context().close()
+	})
+
+	test('Cancel creates no folder', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(22), 'en-US', 'Ada')
+		await newFolder(page).click()
+		const dialog = page.getByRole('dialog', { name: 'New folder' })
+		await dialog.getByRole('textbox', { name: 'Folder name' }).fill('Clients')
+		await page.keyboard.press('Escape')
+		await expect(dialog).toHaveCount(0)
+		await expect(newFolder(page)).toBeFocused()
+		await newFolder(page).click()
+		await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+		await expect(dialog).toHaveCount(0)
+		await expect(newFolder(page)).toBeFocused()
+		await expect(section(page, 'My boards').getByRole('group')).toHaveCount(1)
+		await page.reload()
+		await expect(section(page, 'My boards').getByRole('group')).toHaveCount(1)
+		await page.context().close()
+	})
+
+	test('A folder beyond the cap is explained', async ({ browser }) => {
+		const capped = await startSignedIn(fake, [OWNERS[23] ?? ''], ['max_folders_per_owner = 1'])
+		try {
+			const page = await onDocuments(browser, capped, owner(23), 'en-US', 'Ada')
+			await newFolder(page).click()
+			const dialog = page.getByRole('dialog', { name: 'New folder' })
+			await dialog.getByRole('textbox', { name: 'Folder name' }).fill('Clients')
+			await dialog.getByRole('button', { name: 'Create', exact: true }).click()
+			await expect(dialog).toContainText(
+				'The folder could not be created: you have reached the number of folders this server allows.',
+			)
+			await expect(section(page, 'My boards').getByRole('group')).toHaveCount(1)
+			await page.context().close()
+		} finally {
+			await capped.stop()
+		}
+	})
+})
