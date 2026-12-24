@@ -1786,7 +1786,7 @@ impl Store {
     }
 
     /// Removes `document` for good (design D7): its rows of `documents`, `document_owners`,
-    /// `links` and `document_media`, in one transaction; nothing when it is no longer in the trash
+    /// `links`, `document_media`, `versions` and `board_folders`, in one transaction; nothing when it is no longer in the trash
     /// (a Restore landed after the check of the caller).
     pub(crate) fn remove_board(&self, document: &str) -> std::io::Result<()> {
         let mut conn = self.conn.lock().map_err(failed)?;
@@ -1811,6 +1811,8 @@ impl Store {
             "DELETE FROM document_media WHERE document = ?1",
             // Its versions go with it (change `document-versions`, design D2).
             "DELETE FROM versions WHERE document = ?1",
+            // And its placement in a folder (change `board-folders`, design D2).
+            "DELETE FROM board_folders WHERE document = ?1",
         ] {
             tx.execute(table, params![document]).map_err(failed)?;
         }
