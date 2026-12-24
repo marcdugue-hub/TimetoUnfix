@@ -1111,6 +1111,10 @@ pub(crate) struct Listed {
     pub(crate) updated: i64,
     /// The time it was put in the trash, in ms since the epoch.
     pub(crate) deleted: Option<i64>,
+    /// The folder of its creator it belongs to (change `board-folders`, design D4).
+    pub(crate) folder: Option<Folder>,
+    /// The display name of its creator (design D4).
+    pub(crate) creator: String,
 }
 
 /// The boards of an owner (design D2): its own, the ones shared with it, and its trash, each the
@@ -1138,6 +1142,8 @@ impl Store {
                     title: row.get(1)?,
                     updated: row.get::<_, Option<i64>>(2)?.unwrap_or(now),
                     deleted: row.get(3)?,
+                    folder: None,
+                    creator: String::new(),
                 },
                 row.get(4)?,
             ))
@@ -1202,6 +1208,27 @@ impl Store {
                 .collect::<Result<_, _>>()
                 .map_err(failed)?;
         }
+        for (listed, rank) in &mut rows {
+            if listed.deleted.is_none() {
+                let creator = if *rank == 0 {
+                    Some(caller)
+                } else {
+                    creator_of(&conn, &listed.name)?
+                };
+                listed.folder = folder_of(&conn, &listed.name, creator)?;
+                if let Some(creator) = creator {
+                    listed.creator = conn
+                        .query_row(
+                            "SELECT name FROM owners WHERE id = ?1",
+                            params![creator],
+                            |row| row.get(0),
+                        )
+                        .optional()
+                        .map_err(failed)?
+                        .unwrap_or_default();
+                }
+            }
+        }
         for (listed, rank) in rows {
             if listed.deleted.is_some() {
                 boards.trash.push(listed);
@@ -1221,6 +1248,143 @@ impl Store {
             .trash
             .sort_by(|a, b| b.deleted.cmp(&a.deleted).then(a.name.cmp(&b.name)));
         Ok(boards)
+    }
+}
+
+/// The creator of `document` (change `board-folders`, design D1): the owner at rank 0 of its list.
+fn creator_of(conn: &Connection, document: &str) -> std::io::Result<Option<i64>> {
+    conn.query_row(
+        "SELECT owner_id FROM document_owners WHERE document = ?1 AND rank = 0",
+        params![document],
+        |row| row.get(0),
+    )
+    .optional()
+    .map_err(failed)
+}
+
+/// The folder `document` belongs to (design D2): its placement row, else the default folder of
+/// its creator `creator`.
+fn folder_of(
+    conn: &Connection,
+    document: &str,
+    creator: Option<i64>,
+) -> std::io::Result<Option<Folder>> {
+    let folder = |row: &rusqlite::Row| -> rusqlite::Result<Folder> {
+        Ok(Folder {
+            id: row.get(0)?,
+            name: row.get(1)?,
+            default: row.get(2)?,
+        })
+    };
+    let placed = conn
+        .query_row(
+            "SELECT f.id, f.name, f.is_default FROM board_folders b
+             JOIN folders f ON f.id = b.folder WHERE b.document = ?1",
+            params![document],
+            folder,
+        )
+        .optional()
+        .map_err(failed)?;
+    if placed.is_some() {
+        return Ok(placed);
+    }
+    let Some(creator) = creator else {
+        return Ok(None);
+    };
+    conn.query_row(
+        "SELECT id, name, is_default FROM folders WHERE owner_id = ?1 AND is_default = 1",
+        params![creator],
+        folder,
+    )
+    .optional()
+    .map_err(failed)
+}
+
+impl Store {
+    /// Stores the new folder `id` of `owner` named `name` (change `board-folders`, design D4);
+    /// false, storing nothing, when a folder of that id exists.
+    pub(crate) fn create_folder(&self, owner: i64, id: &str, name: &str) -> std::io::Result<bool> {
+        let conn = self.conn.lock().map_err(failed)?;
+        let added = conn
+            .execute(
+                "INSERT OR IGNORE INTO folders (id, owner_id, name, is_default, created)
+                 VALUES (?1, ?2, ?3, 0, ?4)",
+                params![id, owner, name, now_millis()],
+            )
+            .map_err(failed)?;
+        Ok(added == 1)
+    }
+
+    /// The creator of `document` (design D1): the owner at rank 0 of its list; for a board
+    /// stored before owner accounts, the admin entry's account (`admin`, its address hash).
+    pub(crate) fn creator(
+        &self,
+        document: &str,
+        admin: Option<&[u8]>,
+    ) -> std::io::Result<Option<i64>> {
+        let conn = self.conn.lock().map_err(failed)?;
+        if let Some(creator) = creator_of(&conn, document)? {
+            return Ok(Some(creator));
+        }
+        let old: bool = conn
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM documents d WHERE d.name = ?1 AND d.owner = ''
+                 AND NOT EXISTS (SELECT 1 FROM document_owners o WHERE o.document = d.name))",
+                params![document],
+                |row| row.get(0),
+            )
+            .map_err(failed)?;
+        match (old, admin) {
+            (true, Some(hash)) => conn
+                .query_row(
+                    "SELECT id FROM owners WHERE email_hash = ?1",
+                    params![hash],
+                    |row| row.get(0),
+                )
+                .optional()
+                .map_err(failed),
+            _ => Ok(None),
+        }
+    }
+
+    /// Puts `document` in the folder `folder` of `owner` (design D2): a custom folder writes its
+    /// placement row, the default folder deletes it. False, changing nothing, when `owner` has no
+    /// folder `folder`.
+    pub(crate) fn move_board(
+        &self,
+        document: &str,
+        owner: i64,
+        folder: &str,
+    ) -> std::io::Result<bool> {
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        let default: Option<bool> = tx
+            .query_row(
+                "SELECT is_default FROM folders WHERE id = ?1 AND owner_id = ?2",
+                params![folder, owner],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(failed)?;
+        match default {
+            None => return Ok(false),
+            Some(true) => {
+                tx.execute(
+                    "DELETE FROM board_folders WHERE document = ?1",
+                    params![document],
+                )
+                .map_err(failed)?;
+            }
+            Some(false) => {
+                tx.execute(
+                    "INSERT OR REPLACE INTO board_folders (document, folder) VALUES (?1, ?2)",
+                    params![document, folder],
+                )
+                .map_err(failed)?;
+            }
+        }
+        tx.commit().map_err(failed)?;
+        Ok(true)
     }
 }
 

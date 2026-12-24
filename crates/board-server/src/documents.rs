@@ -95,6 +95,39 @@ fn listed(boards: &[Listed], date: &str) -> Value {
         .collect()
 }
 
+/// The boards of "My boards" with the id of their folder (change `board-folders`, design D4).
+fn mine(boards: &[Listed]) -> Value {
+    boards
+        .iter()
+        .map(|b| {
+            json!({
+                "name": b.name,
+                "title": b.title,
+                "updated": b.updated,
+                "folder": b.folder.as_ref().map(|f| f.id.clone()),
+            })
+        })
+        .collect()
+}
+
+/// The boards shared with the caller with their creator's folder and display name (design D4).
+fn shared(boards: &[Listed]) -> Value {
+    boards
+        .iter()
+        .map(|b| {
+            json!({
+                "name": b.name,
+                "title": b.title,
+                "updated": b.updated,
+                "folder": b.folder.as_ref().map(|f| {
+                    json!({ "id": f.id, "name": f.name, "default": f.default })
+                }),
+                "creator": b.creator,
+            })
+        })
+        .collect()
+}
+
 /// `GET /documents` (design D2): the boards of the caller; a browser opening the address gets
 /// the page.
 pub(crate) async fn list(State(hub): State<Arc<Hub>>, headers: HeaderMap) -> Response {
@@ -119,8 +152,8 @@ pub(crate) async fn list(State(hub): State<Arc<Hub>>, headers: HeaderMap) -> Res
                 .iter()
                 .map(|f| json!({ "id": f.id, "name": f.name, "default": f.default }))
                 .collect::<Vec<_>>(),
-            "mine": listed(&boards.mine, "updated"),
-            "shared": listed(&boards.shared, "updated"),
+            "mine": mine(&boards.mine),
+            "shared": shared(&boards.shared),
             "trash": listed(&boards.trash, "deleted"),
         }),
     )
