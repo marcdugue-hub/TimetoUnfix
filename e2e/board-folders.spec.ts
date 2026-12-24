@@ -125,3 +125,81 @@ test.describe('Each owner has a default folder that cannot be deleted', () => {
 		await page.context().close()
 	})
 })
+
+/** Adds the owner `to` as co-owner of the board `board` of the owner of `page`. */
+async function share(page: Page, board: string, to: TestOwner): Promise<void> {
+	expect(
+		(await callServer(page, 'POST', `/board/${board}/owners`, { email: to.email })).status,
+	).toBe(200)
+}
+
+/** The groups of "Shared with me" headed `name` whose creator reads `creator`. */
+function sharedGroup(page: Page, name: string, creator: string) {
+	return folder(page, 'Shared with me', name).filter({
+		has: page.locator('.documents-folder-creator').getByText(creator, { exact: true }),
+	})
+}
+
+test.describe("Shared with me groups the boards by their creator's folder", () => {
+	test("A co-owner sees a board under its creator's folder", async ({ browser }) => {
+		const a = await onDocuments(browser, server, owner(10, 'Ada Lovelace'), 'en-US', 'Ada')
+		const b = owner(11)
+		const clients = await folderNamed(a, 'Clients')
+		const target = await boardTitled(a, 'Target')
+		await moveInto(a, target, clients)
+		const page = await onDocuments(browser, server, b)
+		await share(a, target, b)
+		await page.reload()
+		const group = sharedGroup(page, 'Clients', 'Ada Lovelace')
+		await expect(group).toHaveCount(1)
+		await expect(group.getByTestId('board-title')).toHaveText(['Target'])
+		await expect(group.getByRole('button', { name: /^More actions for folder/ })).toHaveCount(0)
+		await expect(folder(page, 'My boards', 'Clients')).toHaveCount(0)
+		await a.context().close()
+		await page.context().close()
+	})
+
+	test("Several co-owners see the creator's folder", async ({ browser }) => {
+		const a = await onDocuments(browser, server, owner(12, 'Ada Lovelace'), 'en-US', 'Ada')
+		const b = await onDocuments(browser, server, owner(13))
+		const c = await onDocuments(browser, server, owner(14))
+		const clients = await folderNamed(a, 'Clients')
+		const target = await boardTitled(a, 'Target')
+		await moveInto(a, target, clients)
+		await share(a, target, owner(13))
+		await share(a, target, owner(14))
+		const listed = await callServer(a, 'GET', '/documents')
+		const ada = (listed.json as { folders: { id: string; default: boolean }[] }).folders.find(
+			(f) => f.default,
+		)
+		await moveInto(a, target, ada?.id ?? '')
+		for (const page of [b, c]) {
+			await page.reload()
+			await expect(sharedGroup(page, 'Ada', 'Ada Lovelace').getByTestId('board-title')).toHaveText([
+				'Target',
+			])
+			await expect(folder(page, 'Shared with me', 'Clients')).toHaveCount(0)
+		}
+		for (const page of [a, b, c]) await page.context().close()
+	})
+
+	test('Folders of two creators with the same name stay apart', async ({ browser }) => {
+		const a = await onDocuments(browser, server, owner(15, 'Ada'))
+		const c = await onDocuments(browser, server, owner(16, 'Cleo'))
+		const b = await onDocuments(browser, server, owner(17))
+		for (const [page, title] of [
+			[a, 'Alpha'],
+			[c, 'Gamma'],
+		] as const) {
+			const clients = await folderNamed(page, 'Clients')
+			const board = await boardTitled(page, title)
+			await moveInto(page, board, clients)
+			await share(page, board, owner(17))
+		}
+		await b.reload()
+		await expect(folder(b, 'Shared with me', 'Clients')).toHaveCount(2)
+		await expect(sharedGroup(b, 'Clients', 'Ada').getByTestId('board-title')).toHaveText(['Alpha'])
+		await expect(sharedGroup(b, 'Clients', 'Cleo').getByTestId('board-title')).toHaveText(['Gamma'])
+		for (const page of [a, b, c]) await page.context().close()
+	})
+})
