@@ -1,4 +1,7 @@
-import { type Browser, expect, type Page, test } from '@playwright/test'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { type Browser, expect, type Locator, type Page, test } from '@playwright/test'
 import { type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
 import { boardTitled, callServer, onDocuments, rowAction, section } from './helpers/documents'
 import type { TestOwner } from './helpers/owners'
@@ -558,5 +561,33 @@ test.describe('The folders speak the language of the browser and wear the theme'
 			'« Clients » sera supprimé. Ses tableaux iront dans « Dossier par défaut ».',
 		)
 		await page.context().close()
+	})
+
+	test('The folder dialog and menu wear the theme of their server', async ({ browser }) => {
+		const theme = mkdtempSync(join(tmpdir(), 'ttufx-e2e-folders-theme-'))
+		writeFileSync(join(theme, 'theme.css'), ':root { --ttufx-color-surface: #102030; }')
+		const themed = await startSignedIn(
+			fake,
+			[OWNERS[55] ?? ''],
+			[`theme_dir = ${JSON.stringify(theme)}`],
+		)
+		try {
+			const page = await onDocuments(browser, themed, owner(55))
+			await folderNamed(page, 'Clients')
+			await page.reload()
+			const background = (locator: Locator) =>
+				locator.evaluate((element) => getComputedStyle(element).backgroundColor)
+			await newFolder(page).click()
+			const dialog = page.getByRole('dialog', { name: 'New folder' })
+			await expect.poll(() => background(dialog)).toBe('rgb(16, 32, 48)')
+			await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+			await expect(dialog).toHaveCount(0)
+			await folderMore(page, 'Clients').click()
+			const menu = page.getByRole('menu', { name: 'More actions for folder Clients' })
+			await expect.poll(() => background(menu)).toBe('rgb(16, 32, 48)')
+			await page.context().close()
+		} finally {
+			await themed.stop()
+		}
 	})
 })
