@@ -161,6 +161,8 @@ describe('The navigation screens are declared', () => {
 			// The six of the folders (change `board-folders`, online).
 			'documents-folders',
 			'documents-folders-fr',
+			// The preview of each board row (change `board-thumbnails`, online).
+			'documents-thumbnails',
 			'documents-move-to',
 			'documents-move-to-fr',
 			'documents-delete-folder',
