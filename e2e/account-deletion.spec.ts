@@ -113,9 +113,11 @@ test.describe('An owner deletes its account from the documents page', () => {
 		const a = await onDocuments(browser, server, owner(1))
 		await planAndShared(a, owner(2))
 		await templateTitled(a, 'Crews')
+		expect((await callServer(a, 'POST', '/folders', { name: 'Clients' })).status).toBe(200)
 		await a.reload()
 		await expect(titles(a, 'My boards')).toHaveText(['Shared', 'Plan'])
 		await expect(templateTitles(a)).toHaveText(['Crews'])
+		await expect(section(a, 'My boards').getByRole('group')).toHaveCount(2)
 		await deleteMyAccount(a)
 		await expect(a.getByTestId('sign-in-screen')).toBeVisible()
 		await expect(a.getByRole('alert')).toHaveText('Your account has been deleted.')
@@ -126,6 +128,11 @@ test.describe('An owner deletes its account from the documents page', () => {
 		await expect(a.getByTestId('documents-list')).toBeVisible()
 		await expect(titles(a, 'My boards')).toHaveCount(0)
 		await expect(titles(a, 'Shared with me')).toHaveCount(0)
+		// No folder but the default folder.
+		await expect(section(a, 'My boards').getByRole('group')).toHaveCount(1)
+		await expect(
+			section(a, 'My boards').getByRole('group', { name: 'Clients', exact: true }),
+		).toHaveCount(0)
 		await expect(section(a, 'Templates')).toContainText('No templates yet.')
 		await expect(templateTitles(a)).toHaveCount(0)
 		await a.context().close()
