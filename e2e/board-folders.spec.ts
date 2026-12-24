@@ -203,3 +203,22 @@ test.describe("Shared with me groups the boards by their creator's folder", () =
 		for (const page of [a, b, c]) await page.context().close()
 	})
 })
+
+test.describe("New, imported and duplicated boards start in the caller's default folder", () => {
+	test('New board lists the board in the default folder', async ({ browser }) => {
+		const a = owner(20)
+		const page = await onDocuments(browser, server, a, 'en-US', 'Ada')
+		await folderNamed(page, 'Clients')
+		await page.reload()
+		await page.getByRole('button', { name: 'New board', exact: true }).click()
+		await expect(page).toHaveURL(/\?board=[A-Za-z0-9_-]{22}$/)
+		await expect(page.getByTestId('board')).toBeVisible()
+		await page.getByRole('button', { name: `Account: ${a.name}` }).click()
+		await page.getByRole('link', { name: 'My boards' }).click()
+		await expect(page).toHaveURL(/\/documents$/)
+		await expect(folderTitles(page, 'Ada')).toHaveText(['Untitled board'])
+		await expect(folder(page, 'My boards', 'Clients')).toContainText('No boards in this folder.')
+		await expect(folderTitles(page, 'Clients')).toHaveCount(0)
+		await page.context().close()
+	})
+})
