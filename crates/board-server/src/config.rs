@@ -114,7 +114,6 @@ pub struct Config {
     /// The largest personal template file, in bytes (change `personal-page-templates`).
     pub max_personal_template_bytes: usize,
     /// The most folders one owner keeps, its default folder included (change `board-folders`).
-    #[serde(skip)]
     pub max_folders_per_owner: usize,
 }
 
@@ -177,7 +176,7 @@ impl Default for Config {
             max_catalogue_bytes: 52_428_800,
             max_personal_templates: 100,
             max_personal_template_bytes: 5_242_880,
-            max_folders_per_owner: 0,
+            max_folders_per_owner: 100,
         }
     }
 }
@@ -377,6 +376,13 @@ impl Config {
                     "{field}: at least 1 (0 would refuse every personal template)"
                 ));
             }
+        }
+        // Change `board-folders`.
+        if self.max_folders_per_owner == 0 {
+            return Err(
+                "max_folders_per_owner: at least 1 (0 would leave no room for the default folder)"
+                    .to_owned(),
+            );
         }
         if let Some(templates) = &self.templates_dir {
             let templates = std::path::Path::new(templates);
