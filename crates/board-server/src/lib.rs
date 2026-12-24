@@ -6,6 +6,7 @@ mod account;
 mod config;
 mod documents;
 mod facilitation;
+mod folders;
 mod links;
 mod log;
 mod media;
@@ -179,6 +180,13 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
         .route(
             "/board/{name}/versions/{id}/restore",
             axum::routing::post(versions::restore),
+        )
+        .route("/folders", axum::routing::post(folders::create))
+        .route("/folders/{id}", axum::routing::delete(folders::delete))
+        .route("/folders/{id}/name", axum::routing::put(folders::rename))
+        .route(
+            "/board/{name}/folder",
+            axum::routing::put(folders::move_board),
         )
         .route("/templates", get(personal::list).post(personal::create))
         .route(
