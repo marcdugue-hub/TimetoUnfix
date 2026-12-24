@@ -221,6 +221,36 @@ test.describe('The documents page sets its primary and destructive actions apart
 		await page.context().close()
 	})
 
+	test('The deletion of a folder wears the danger colour', async ({ browser }) => {
+		const page = await openPage(browser, owner(10), async (p) => {
+			expect((await callServer(p, 'POST', '/folders', { name: 'Clients' })).status).toBe(200)
+		})
+		const danger = 'rgb(179, 38, 30)'
+		await button(section(page, 'My boards'), 'More actions for folder Clients').click()
+		const menu = page.getByRole('menu', { name: 'More actions for folder Clients' })
+		const kinds = await menu.evaluate((element) =>
+			Array.from(element.children).map((child) =>
+				child.getAttribute('role') === 'separator' ? '-' : (child.textContent ?? '').trim(),
+			),
+		)
+		expect(kinds).toEqual(['Rename', '-', 'Delete'])
+		expect(await computed(menu.getByRole('menuitem', { name: 'Rename' }), 'color')).toBe(
+			'rgb(26, 26, 26)',
+		)
+		const del = menu.getByRole('menuitem', { name: 'Delete' })
+		expect(await computed(del, 'color')).toBe(danger)
+		await del.click()
+		const dialog = page.getByRole('dialog', { name: 'Delete this folder?' })
+		await expect(dialog).toBeVisible()
+		const confirm = button(dialog, 'Delete')
+		expect([
+			await computed(confirm, 'color'),
+			await computed(confirm, 'background-color'),
+		]).toContain(danger)
+		expect(await computed(button(dialog, 'Cancel'), 'color')).toBe('rgb(26, 26, 26)')
+		await page.context().close()
+	})
+
 	test('Delete is set apart at the end of a board row', async ({ browser }) => {
 		const page = await openPage(browser, owner(2), async (p) => {
 			await boardTitled(p, 'Plan')
