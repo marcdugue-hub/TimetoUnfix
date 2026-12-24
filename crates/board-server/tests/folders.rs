@@ -426,3 +426,81 @@ mod existing_boards_are_in_their_creators_default_folder_after_the_migration {
         assert_eq!(owner_ids(&b, "r").await, vec![2, 3]);
     }
 }
+
+mod only_the_creator_manages_its_folders_and_moves_its_boards {
+    use super::*;
+
+    const EVIL: &str = "http://evil.example";
+
+    /// Each folder route once with the headers `headers` and the address suffix `query`, the body
+    /// `body` for the routes that take one: the four answers.
+    async fn every_route(
+        addr: std::net::SocketAddr,
+        folder: &str,
+        board: &str,
+        query: &str,
+        headers: &[(String, String)],
+        body: &str,
+    ) -> Vec<Answer> {
+        let headers: Vec<(&str, &str)> = headers
+            .iter()
+            .map(|(n, v)| (n.as_str(), v.as_str()))
+            .collect();
+        let mut answers = Vec::new();
+        for (method, path) in [
+            ("POST", "/folders".to_owned()),
+            ("PUT", format!("/folders/{folder}/name")),
+            ("DELETE", format!("/folders/{folder}")),
+            ("PUT", format!("/board/{board}/folder")),
+        ] {
+            let sent = if method == "DELETE" { "" } else { body };
+            answers.push(
+                http(
+                    addr,
+                    method,
+                    &format!("{path}{query}"),
+                    &headers,
+                    sent.as_bytes(),
+                )
+                .await,
+            );
+        }
+        answers
+    }
+
+    /// Only the creator manages its folders and moves its boards › The folder routes need the session, its token and the server's origin
+    #[tokio::test]
+    async fn the_folder_routes_need_the_session_its_token_and_the_servers_origin() {
+        let (fake, config, addr) = server_with(&[A], "").await;
+        let a = owner_named(addr, &fake, &config, A, "Ada Lovelace", "Ada").await;
+        let clients = create_folder(&a, "Clients").await;
+        let _ = a.join("a").await;
+        let token = a.token("a", "guest", &["page-0"]).await;
+        let json = serde_json::json!({ "name": "Taken", "folder": clients }).to_string();
+        let plain = vec![("Content-Type".to_owned(), "application/json".to_owned())];
+        let variants: Vec<(String, Vec<(String, String)>, String)> = vec![
+            (String::new(), plain.clone(), json.clone()),
+            (String::new(), plain.clone(), "not json".to_owned()),
+            (format!("?link={token}"), plain, json.clone()),
+            (
+                String::new(),
+                a.headers_with(false, &a.origin),
+                json.clone(),
+            ),
+            (String::new(), a.headers_with(true, EVIL), json.clone()),
+        ];
+        for (query, headers, body) in variants {
+            for answer in every_route(addr, &clients, "a", &query, &headers, &body).await {
+                assert_refused(&answer, 403, "forbidden");
+            }
+        }
+        let list = documents(&a).await;
+        assert_eq!(folders(&list).len(), 2, "{list}");
+        assert_eq!(folder_named(&list, "Clients")["id"], clients.as_str());
+        assert_eq!(default_folder(&list)["name"], "Ada", "{list}");
+        assert_eq!(
+            entry(&list, "mine", "a")["folder"],
+            default_folder(&list)["id"]
+        );
+    }
+}
