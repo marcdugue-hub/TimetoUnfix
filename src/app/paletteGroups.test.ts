@@ -176,13 +176,20 @@ describe('The palette offers the families of the tool set of the current page', 
 	})
 })
 
-describe('A reader is offered no creation tool', () => {
-	it('A reader keeps the Legend and Cards buttons', () => {
+describe('A reader is offered no palette', () => {
+	it("A reader's palette is not drawn", () => {
 		for (const offered of [[], ['unfix', 'common', 'diagram', 'presentation']] as const) {
-			const groups = paletteGroups(kinds, offered, { reader: true })
-			expect(groups.map((g) => g.key)).toEqual(['facilitation'])
-			expect(groups[0]?.tiles).toEqual([])
-			expect(groups[0]?.commands).toEqual(['legend', 'cards'])
+			expect(paletteGroups(kinds, offered, { reader: true })).toEqual([])
 		}
+	})
+})
+
+describe('A reader keeps what it reads and moves with', () => {
+	it('A guest keeps the Legend and Cards buttons its tool set offers', () => {
+		const commandsOf = (offered: Parameters<typeof paletteGroups>[1]) =>
+			paletteGroups(kinds, offered).find((g) => g.key === 'facilitation')?.commands ?? []
+		expect(commandsOf(['unfix'])).toEqual(expect.arrayContaining(['legend', 'cards']))
+		expect(commandsOf(['common'])).not.toContain('legend')
+		expect(commandsOf(['common'])).not.toContain('cards')
 	})
 })

@@ -221,4 +221,11 @@ export const SCREENS: readonly Screen[] = [
 		online: true,
 		title: 'The screen of new-board-from-template in French',
 	},
+	{
+		name: 'reader-board',
+		online: true,
+		title:
+			'A reader who joined with the reader link, on a board holding a few shapes, a legend and a card: its page list closed, the zoom cluster with the Hand tool button, and no palette drawn',
+	},
+	{ name: 'reader-board-fr', online: true, title: 'The screen of reader-board in French' },
 ]

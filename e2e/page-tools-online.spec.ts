@@ -5,12 +5,16 @@ import {
 	cardsButton,
 	cardsDialog,
 	click,
+	closeCards,
 	closeToolsAndList,
 	createPage,
 	createShape,
 	currentPage,
 	dragShapeBy,
 	groupButtons,
+	legendButton,
+	legends,
+	openCards,
 	openEditor,
 	openPageList,
 	openToolsDialog,
@@ -25,16 +29,26 @@ import {
 	pagesNamed,
 	paletteGroupIds,
 	paletteTiles,
+	pressCard,
 	pressEscape,
 	pressedTools,
+	pressLegend,
 	readDocument,
+	readShapes,
 	renamePage,
 	seed,
 	type ToolColumnName,
 	type ToolFamilyName,
 	toolSwitch,
 } from './helpers'
-import { type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
+import {
+	type Fake,
+	type SignedInServer,
+	startFake,
+	startSignedIn,
+	welcomeRoles,
+} from './helpers/auth'
+import { installLink, linkOf } from './helpers/link'
 import { joinAs, linkAddress, makeLink, OWNER, openLink, ownerOn } from './helpers/links'
 import { addOwner, openShare, signedInOn } from './helpers/owners'
 import { boardAddress, placesOf, uniqueBoard } from './helpers/participants'
@@ -141,7 +155,7 @@ test.describe('A guest is offered the Participants column of its page', () => {
 	})
 })
 
-test.describe('A reader is offered no creation tool', () => {
+test.describe('A reader is offered no palette', () => {
 	test('A reader sees no creation tool', async ({ browser }) => {
 		const { owner, board } = await boardOfPages(browser, 'reader no tool', ['Today'])
 		await createShape(owner, 'shapeRect', { x: 400, y: 300 })
@@ -159,21 +173,106 @@ test.describe('A reader is offered no creation tool', () => {
 		await owner.context().close()
 	})
 
-	test('A reader keeps the Legend and Cards buttons', async ({ browser }) => {
-		const { owner, board } = await boardOfPages(browser, 'reader legend cards', ['Today'])
+	test("A reader's palette is not drawn", async ({ browser }) => {
+		const { owner, board } = await boardOfPages(browser, 'reader no palette', ['Today'])
+		const reader = await visitorOf(browser, owner, board, 'reader')
+		await expect(reader.getByTestId('palette')).toHaveCount(0)
+		await expect(reader.getByTestId('palette-group-facilitation')).toHaveCount(0)
+		await expect(legendButton(reader)).toHaveCount(0)
+		await expect(cardsButton(reader)).toHaveCount(0)
+		await expect(cardsDialog(reader)).toBeHidden()
+		await reader.context().close()
+		await owner.context().close()
+	})
+
+	test("A reader's palette is not drawn when the unFIX family is hidden", async ({ browser }) => {
+		const { owner, board } = await boardOfPages(browser, 'reader no palette hidden', ['Today'])
 		await hide(owner, 'Today', [
 			['unfix', 'owner'],
 			['unfix', 'participants'],
 		])
 		const reader = await visitorOf(browser, owner, board, 'reader')
-		await expect.poll(() => paletteGroupIds(reader)).toEqual(['palette-group-facilitation'])
-		expect(await groupButtons(reader, 'palette-group-facilitation')).toEqual([
-			'palette-legend',
-			'palette-cards',
-		])
-		await cardsButton(reader).click()
-		await expect(cardsDialog(reader)).toBeVisible()
+		await expect(reader.getByTestId('palette')).toHaveCount(0)
+		await expect(legendButton(reader)).toHaveCount(0)
+		await expect(cardsButton(reader)).toHaveCount(0)
+		await expect(cardsDialog(reader)).toBeHidden()
 		await reader.context().close()
+		await owner.context().close()
+	})
+})
+
+test.describe('A reader keeps what it reads and moves with', () => {
+	test('A reader still sees the legend and the cards of the board', async ({ browser }) => {
+		const { owner, board } = await boardOfPages(browser, 'reader sees legend cards', ['Today'])
+		await pressLegend(owner)
+		await expect.poll(async () => (await legends(owner)).length).toBe(1)
+		await openCards(owner)
+		await pressCard(owner, 'crew-types', 1)
+		await closeCards(owner)
+		const reader = await visitorOf(browser, owner, board, 'reader')
+		const kindsOf = async () => (await readShapes(reader)).map((s) => s.kind)
+		await expect.poll(kindsOf).toContain('legend')
+		await expect.poll(kindsOf).toContain('card')
+		await expect(cardsDialog(reader)).toBeHidden()
+		await expect(reader.getByTestId('palette')).toHaveCount(0)
+		expect(await paletteGroupIds(owner)).toEqual(ALL_GROUPS)
+		await reader.context().close()
+		await owner.context().close()
+	})
+
+	test('A reader keeps its page list and its zoom cluster', async ({ browser }) => {
+		const { owner, board } = await boardOfPages(browser, 'reader keeps list zoom', [
+			'Today',
+			'Target',
+		])
+		const reader = await visitorOf(browser, owner, board, 'reader')
+		await expect.poll(() => pageNames(reader)).toEqual(['Today', 'Target'])
+		await openPageList(reader)
+		await pageRow(reader, 'Target').click()
+		await expect(pageControl(reader)).toHaveText('Target')
+		await expect(reader.getByTestId('zoom-controls')).toBeVisible()
+		await expect(reader.getByTestId('hand-tool')).toBeVisible()
+		await expect(reader.getByTestId('palette')).toHaveCount(0)
+		await reader.context().close()
+		await owner.context().close()
+	})
+
+	test('A guest keeps the Legend and Cards buttons its tool set offers', async ({ browser }) => {
+		const { owner, board } = await boardOfPages(browser, 'guest keeps legend cards', ['Today'])
+		const guest = await visitorOf(browser, owner, board, 'guest')
+		await expect(guest.getByTestId('palette-group-facilitation')).toBeVisible()
+		expect(await groupButtons(guest, 'palette-group-facilitation')).toEqual(
+			expect.arrayContaining(['palette-legend', 'palette-cards']),
+		)
+		await hide(owner, 'Today', [['unfix', 'participants']])
+		await expect(legendButton(guest)).toHaveCount(0)
+		await expect(cardsButton(guest)).toHaveCount(0)
+		await guest.context().close()
+		await owner.context().close()
+	})
+})
+
+test.describe('The lost connection is not a view-only mode', () => {
+	test('A guest keeps its palette while it reconnects', async ({ browser }) => {
+		const { owner, board } = await boardOfPages(browser, 'guest keeps palette offline', ['Today'])
+		const token = await makeLink(owner, board, 'guest')
+		const context = await browser.newContext({ locale: 'en-US' })
+		const guest = await context.newPage()
+		const link = await installLink(guest)
+		const roles = welcomeRoles(guest)
+		await guest.goto(linkAddress(server, board, 'guest', token))
+		await joinAs(guest, 'Bo')
+		await expect.poll(() => roles).toEqual(['guest'])
+		await guest.waitForFunction(() => window.__e2e?.ready === true)
+		await expect.poll(() => paletteGroupIds(guest)).toEqual(ALL_GROUPS)
+		link.refuse(1_000)
+		await linkOf(guest).cut()
+		await expect(guest.getByTestId('reconnect-banner')).toBeVisible()
+		expect(await paletteGroupIds(guest)).toEqual(ALL_GROUPS)
+		link.refuse(0)
+		await expect(guest.getByTestId('reconnect-banner')).toHaveCount(0, { timeout: 15_000 })
+		expect(await paletteGroupIds(guest)).toEqual(ALL_GROUPS)
+		await context.close()
 		await owner.context().close()
 	})
 })

@@ -19,8 +19,8 @@ interface Props {
 	 */
 	offered: readonly ToolFamily[]
 	/**
-	 * A confirmed reader of an online board: the Legend and Cards buttons alone, whatever is
-	 * offered (design D4).
+	 * A confirmed reader of an online board: no group, so no palette, whatever is offered (change
+	 * `reader-palette-empty`).
 	 */
 	reader?: boolean
 	onTool: (kind: string) => void

@@ -30,6 +30,16 @@ describe('The zoom menu screens are declared', () => {
 	})
 })
 
+describe('The reader board screens are declared', () => {
+	it('The reader board screens are declared', () => {
+		const names = ['reader-board', 'reader-board-fr']
+		for (const name of names) expect(SCREENS.find((s) => s.name === name)?.online, name).toBe(true)
+		expect(expectedShots(selectScreens(SCREENS, names)).sort()).toEqual(
+			names.flatMap((n) => [`${n}.png`, `${n}--themed.png`]).sort(),
+		)
+	})
+})
+
 describe('The Hand tool screens are declared', () => {
 	it('The Hand tool screens are declared', () => {
 		const names = ['hand-tool-off', 'hand-tool-on', 'hand-tool-drag']
@@ -176,6 +186,9 @@ describe('The navigation screens are declared', () => {
 			'new-board-from-template',
 			'templates-menu-fr',
 			'new-board-from-template-fr',
+			// The two of the reader's board (change `reader-palette-empty`, online).
+			'reader-board',
+			'reader-board-fr',
 		]
 		expect(SCREENS.map((s) => s.name)).toEqual(declared)
 		expect(expectedShots(selectScreens(SCREENS, []))).toEqual(
