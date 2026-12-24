@@ -129,6 +129,17 @@ async fn board_at(owner: &Owner, board: &str, patches: u64) -> Socket {
     socket
 }
 
+/// A server signed in through a new fake provider with the whitelist `owners` and the `extra`
+/// lines of configuration, and the first owner signed in.
+async fn signed_in_with(owners: &[&str], extra: &str) -> (board_oidc_fake::FakeProvider, Owner) {
+    let fake = board_oidc_fake::start().await.expect("the fake provider");
+    let config = board_server::Config::parse(&common::auth::signed_in_text(&fake, owners, extra))
+        .expect("a signed-in configuration");
+    let addr = start(config.clone()).await;
+    let owner = Owner::sign_in(addr, &fake, &config, owners[0]).await;
+    (fake, owner)
+}
+
 mod the_server_keeps_one_preview_per_board_by_revision {
     use super::*;
 
@@ -185,5 +196,63 @@ mod the_server_keeps_one_preview_per_board_by_revision {
             "{list}"
         );
         assert_refused(&get_thumbnail(&a, "a", "1").await, 404, "not-found");
+    }
+
+    /// The server keeps one preview per board, by revision › An older or a future revision is refused
+    #[tokio::test]
+    async fn an_older_or_a_future_revision_is_refused() {
+        let (_fake, _config, a) = signed_in(&[A]).await;
+        let _sa = board_at(&a, "a", 3).await;
+        assert_stored(&put_thumbnail(&a, "a", "3", &test_png(1, 32)).await);
+        assert_refused(
+            &put_thumbnail(&a, "a", "2", &test_png(2, 32)).await,
+            409,
+            "stale",
+        );
+        assert_refused(
+            &put_thumbnail(&a, "a", "9", &test_png(9, 32)).await,
+            409,
+            "stale",
+        );
+        let third = test_png(3, 32);
+        assert_stored(&put_thumbnail(&a, "a", "3", &third).await);
+        // Storing did not move the board's revision: revision 4 is still in the future.
+        assert_refused(
+            &put_thumbnail(&a, "a", "4", &test_png(4, 32)).await,
+            409,
+            "stale",
+        );
+        let got = get_thumbnail(&a, "a", "3").await;
+        assert_eq!(got.status, 200);
+        assert_eq!(got.body, third);
+    }
+
+    /// The server keeps one preview per board, by revision › A preview that is not a small PNG is refused
+    #[tokio::test]
+    async fn a_preview_that_is_not_a_small_png_is_refused() {
+        let (_fake, a) = signed_in_with(&[A], "max_thumbnail_bytes = 1024").await;
+        let _sa = board_at(&a, "a", 0).await;
+        let mut jpeg = vec![
+            0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, b'J', b'F', b'I', b'F', 0x00,
+        ];
+        jpeg.extend(std::iter::repeat_n(7u8, 64));
+        assert_refused(
+            &put_thumbnail(&a, "a", "0", &jpeg).await,
+            400,
+            "bad-thumbnail",
+        );
+        let big = test_png(5, 2048 - SIGNATURE.len());
+        assert_eq!(big.len(), 2048);
+        assert_refused(
+            &put_thumbnail(&a, "a", "0", &big).await,
+            400,
+            "bad-thumbnail",
+        );
+        let list = documents(&a).await;
+        assert_eq!(
+            entry(&list, "mine", "a")["thumbnail"],
+            Value::Null,
+            "{list}"
+        );
     }
 }
