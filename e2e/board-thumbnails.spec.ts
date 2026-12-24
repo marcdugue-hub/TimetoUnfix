@@ -305,3 +305,51 @@ test.describe("An owner's editor sends the preview of the first page (others' ed
 		await page.context().close()
 	})
 })
+
+test.describe("An owner's editor sends the preview of the first page (facilitation)", () => {
+	test('A preview drawn in the background shows nothing to the participants', async ({
+		browser,
+	}) => {
+		const page = await signedIn(browser, owner(9))
+		// A's sent frames, from its first socket on.
+		const frames: string[] = []
+		let recording = false
+		page.on('websocket', (socket) =>
+			socket.on('framesent', (frame) => {
+				if (recording) frames.push(String(frame.payload))
+			}),
+		)
+		const board = await boardOfPages(page, 'Plan', [
+			{ id: 'p-one', name: 'One', shapes: [postIt('A', 100, 100)] },
+			{ id: 'p-two', name: 'Two', shapes: [postIt('B', 100, 100)] },
+			{ id: 'p-three', name: 'Three', shapes: [postIt('C', 100, 100)] },
+		])
+		await openUntilSent(page, board)
+		await switchPage(page, 'p-three')
+		await click(page, await centerOf(page, 'C'))
+		await expect.poll(() => selectedIds(page)).toEqual(['C'])
+		const token = await makeLink(page, board, 'guest', ['p-one', 'p-two', 'p-three'])
+		const guest = await openLink(browser, linkAddress(server, board, 'guest', token))
+		await joinAs(guest.page, 'Gus')
+		await expect.poll(() => guest.roles).toEqual(['guest'])
+		await guest.page.waitForFunction(() => window.__e2e?.ready === true)
+		await page.getByRole('button', { name: 'Lead the workshop' }).click()
+		await expect(guest.page.getByRole('status').filter({ hasText: /^Following / })).toBeVisible()
+		await expect.poll(() => currentPage(guest.page)).toBe('p-three')
+		const badge = guest.page.getByRole('img', { name: 'Selected by Owner 9' })
+		await expect(badge).toBeVisible()
+		const sent = previewSent(page, board)
+		recording = true
+		await pageAction(page, 'Two', 'moveUp')
+		expect((await sent).status()).toBe(204)
+		recording = false
+		const messages = frames.map((f) => JSON.parse(f) as { t: string; page?: string })
+		expect(messages.filter((m) => m.t === 'select' || m.t === 'goto')).toEqual([])
+		expect(await currentPage(guest.page)).toBe('p-three')
+		await expect(badge).toBeVisible()
+		expect(await currentPage(page)).toBe('p-three')
+		expect(await selectedIds(page)).toEqual(['C'])
+		await guest.page.context().close()
+		await page.context().close()
+	})
+})
