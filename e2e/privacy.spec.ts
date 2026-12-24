@@ -119,6 +119,19 @@ test.describe('The privacy page tells what the server keeps', () => {
 		await page.context().close()
 	})
 
+	test('The privacy page names the folders', async ({ browser }) => {
+		const { page } = await openLink(browser, privacyPage(server), 'en-US')
+		await expect(privacySection(page, 'What is stored')).toContainText('folders')
+		await expect(privacySection(page, 'What is stored')).toContainText('given name')
+		await expect(
+			privacySection(page, 'How long').getByRole('listitem').filter({ hasText: 'folder' }),
+		).toContainText('until its owner deletes it or its account')
+		await expect(privacySection(page, 'Deleting your data')).toContainText(
+			'a folder with Delete in the More menu of the folder',
+		)
+		await page.context().close()
+	})
+
 	test('A server that states no log retention leaves it to the host', async ({ browser }) => {
 		const { page } = await openLink(browser, privacyPage(bare), 'en-US')
 		await expect(

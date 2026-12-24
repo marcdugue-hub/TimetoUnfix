@@ -103,7 +103,7 @@ test.describe('An owner deletes its account from the documents page', () => {
 		await section(a, 'Account').getByRole('button', { name: 'Delete my account' }).click()
 		const dialog = a.getByRole('dialog', { name: 'Delete your account?' })
 		await expect(dialog).toContainText(
-			'Your account, your templates and every board you own alone, with its versions and images, will be deleted for good.',
+			'Your account, your folders, your templates and every board you own alone, with its versions and images, will be deleted for good.',
 		)
 		await a.context().close()
 	})
