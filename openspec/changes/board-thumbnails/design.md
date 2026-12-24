@@ -100,3 +100,10 @@ Nothing goes through the HostAdapter: previews exist only on the online Document
 - **Cost in the editor.** `firstPageKey` serialises the first page after each delta; with the cap of 10,000 shapes this is a few milliseconds and is done once per delta, not per frame. The PNG is built at most once per 2 seconds of calm.
 - **Several owners connected** each send a preview; the server keeps the highest revision, so at most a few redundant requests per change.
 - **Stale preview when only guests edit** (Non-Goals): accepted by the overnight decision of progressive filling.
+
+## Apply notes
+
+- The guard of task 3.1 "The preview routes need the session, its token and the server's origin" was shown failing with the `PUT` check replaced by `with_csrf` alone: the planned scratch edit `owner_request(…, false)` still refuses a sent foreign `Origin`.
+- The guards of task 6.1 hold after task 5.2 (6.2 needed nothing); the test of "Emptying the first page" waits for the send of the join before deleting, so that only a send after the change passes it. 6.4 and 6.6 needed nothing either.
+- A drawing that throws is tried again at the next change (found while checking the guest guard; its own Red and Green).
+- No limiter of four reads at a time on the documents page; a missing `rev` answers 400 on `PUT` and 404 on `GET`; the `space-2` padding applies to every row, the Trash included (decision 0150, "Choices made at apply").
