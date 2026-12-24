@@ -7,11 +7,12 @@ import {
 	welcomeRoles,
 } from './helpers/auth'
 import { callServer, documentsPage, onDocuments, row } from './helpers/documents'
+import { centerOf, readCamera, readDocument, selectedIds } from './helpers/editor'
 import { postIt } from './helpers/fixtures'
-import { make, pressEscape } from './helpers/gestures'
+import { click, dragShapeBy, make, pressEscape, undo } from './helpers/gestures'
 import { joinAs, linkAddress, makeLink, openLink } from './helpers/links'
 import type { TestOwner } from './helpers/owners'
-import { chooseBackground, pageAction } from './helpers/pages'
+import { chooseBackground, currentPage, pageAction, switchPage } from './helpers/pages'
 import { openOwnBoard } from './helpers/templates'
 import {
 	boardOfPages,
@@ -270,6 +271,36 @@ test.describe("An owner's editor sends the preview of the first page (guests)", 
 			(b) => b.name === board,
 		)
 		expect(entry?.thumbnail ?? null).toBeNull()
+		await guest.page.context().close()
+		await page.context().close()
+	})
+})
+
+test.describe("An owner's editor sends the preview of the first page (others' edits)", () => {
+	test('Making a preview changes nothing on the board', async ({ browser }) => {
+		const page = await signedIn(browser, owner(8))
+		const board = await plan(page, 'Plan', true)
+		await openUntilSent(page, board)
+		await switchPage(page, 'p-two')
+		await click(page, await centerOf(page, 'B'))
+		await expect.poll(() => selectedIds(page)).toEqual(['B'])
+		const token = await makeLink(page, board, 'guest', ['p-one', 'p-two'])
+		const guest = await openLink(browser, linkAddress(server, board, 'guest', token))
+		await joinAs(guest.page, 'Gus')
+		await expect.poll(() => guest.roles).toEqual(['guest'])
+		await guest.page.waitForFunction(() => window.__e2e?.ready === true)
+		const camera = await readCamera(page)
+		const sent = previewSent(page, board)
+		await dragShapeBy(guest.page, 'A', { x: 150, y: 40 })
+		expect((await sent).status()).toBe(204)
+		expect(await currentPage(page)).toBe('p-two')
+		expect(await readCamera(page)).toEqual(camera)
+		expect(await selectedIds(page)).toEqual(['B'])
+		const before = await readDocument(page)
+		await undo(page)
+		await page.waitForTimeout(300)
+		expect(await readDocument(page)).toEqual(before)
+		expect(await currentPage(page)).toBe('p-two')
 		await guest.page.context().close()
 		await page.context().close()
 	})
