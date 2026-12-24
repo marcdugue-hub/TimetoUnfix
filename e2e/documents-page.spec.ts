@@ -354,6 +354,58 @@ test.describe('Managing documents is not an undo step', () => {
 		expect(await title()).toBe('Target')
 		await page.context().close()
 	})
+	test('Undo after a move undoes the gesture before', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(19))
+		const name = await boardTitled(page, 'Plan')
+		await page.goto(boardPage(server, name))
+		await page.waitForFunction(() => window.__e2e?.ready === true)
+		await make(page, 'postIt', { x: 300, y: 300 })
+		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(1)
+		const list = await page.context().newPage()
+		await list.goto(documentsPage(server))
+		// New folder "Clients", Plan moved into it, then "Clients" renamed "Customers".
+		await section(list, 'My boards')
+			.getByRole('button', { name: 'New folder', exact: true })
+			.click()
+		const naming = list.getByRole('dialog', { name: 'New folder' })
+		await naming.getByRole('textbox', { name: 'Folder name' }).fill('Clients')
+		await naming.getByRole('button', { name: 'Create', exact: true }).click()
+		await (await rowAction(list, row(list, 'My boards', 'Plan'), 'Move to')).click()
+		const moving = list.getByRole('dialog', { name: 'Move Plan to' })
+		await moving.getByRole('radio', { name: 'Clients', exact: true }).check()
+		await moving.getByRole('button', { name: 'Move', exact: true }).click()
+		const clients = section(list, 'My boards').getByRole('group', { name: 'Clients', exact: true })
+		await expect(clients.getByTestId('board-title')).toHaveText(['Plan'])
+		await section(list, 'My boards')
+			.getByRole('button', { name: 'More actions for folder Clients', exact: true })
+			.click()
+		await list.getByRole('menuitem', { name: 'Rename', exact: true }).click()
+		const renaming = list.getByRole('dialog', { name: 'Rename folder' })
+		await renaming.getByRole('textbox', { name: 'Folder name' }).fill('Customers')
+		await renaming.getByRole('textbox', { name: 'Folder name' }).press('Enter')
+		const customers = section(list, 'My boards').getByRole('group', {
+			name: 'Customers',
+			exact: true,
+		})
+		await expect(customers.getByTestId('board-title')).toHaveText(['Plan'])
+		const title = async () => {
+			await propertiesButton(page).click()
+			const value = await propertiesTitle(page).inputValue()
+			await propertiesCancel(page).click()
+			return value
+		}
+		await page.bringToFront()
+		expect(await title()).toBe('Plan')
+		await undo(page)
+		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(0)
+		expect(await title()).toBe('Plan')
+		await redo(page)
+		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(1)
+		expect(await title()).toBe('Plan')
+		await list.reload()
+		await expect(customers.getByTestId('board-title')).toHaveText(['Plan'])
+		await page.context().close()
+	})
 })
 
 test.describe('The documents page is named in both languages', () => {
