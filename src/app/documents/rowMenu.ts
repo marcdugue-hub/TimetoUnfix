@@ -14,7 +14,7 @@ export interface RowMenuGroup {
 }
 
 /** The items of the menu in their groups (design D6): the folder change adds `move` to the first. */
-export function rowMenuGroups(): RowMenuGroup[] {
+export function rowMenuGroups(_options: { move: boolean } = { move: false }): RowMenuGroup[] {
 	return [
 		{
 			items: [
@@ -40,4 +40,9 @@ export function templateMenuGroups(): RowMenuGroup[] {
 		},
 		{ items: [{ id: 'delete', label: 'documents.delete', danger: true }] },
 	]
+}
+
+/** The items of the More menu of a custom folder (change `board-folders`, design D6). */
+export function folderMenuGroups(): RowMenuGroup[] {
+	return []
 }
