@@ -150,19 +150,27 @@ test.describe('The documents page sets its primary and destructive actions apart
 		expect(await computed(fromTemplate, 'border-top-style')).toBe('solid')
 		expect(await computed(fromTemplate, 'border-top-color')).toBe('rgb(138, 138, 138)')
 		expect(await computed(fromTemplate, 'color')).toBe('rgb(26, 26, 26)')
-		// New board from template comes right after Import a board.
+		const newFolder = button(page, 'New folder')
+		expect(await computed(newFolder, 'background-color')).toBe('rgb(255, 255, 255)')
+		expect(await computed(newFolder, 'border-top-width')).toBe('1px')
+		expect(await computed(newFolder, 'border-top-style')).toBe('solid')
+		expect(await computed(newFolder, 'border-top-color')).toBe('rgb(138, 138, 138)')
+		expect(await computed(newFolder, 'color')).toBe('rgb(26, 26, 26)')
+		// New board from template comes right after Import a board, New folder right after it.
 		const order = await section(page, 'My boards')
 			.getByRole('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.textContent?.trim() ?? ''))
 		expect(order[order.indexOf('Import a board') + 1]).toBe('New board from template')
-		// The three inside the card My boards, below its heading and above the row of Plan.
+		expect(order[order.indexOf('New board from template') + 1]).toBe('New folder')
+		// The four inside the card My boards, below its heading and above the row of Plan.
 		const mine = section(page, 'My boards')
 		await expect(button(mine, 'New board')).toBeVisible()
 		await expect(button(mine, 'Import a board')).toBeVisible()
 		await expect(button(mine, 'New board from template')).toBeVisible()
+		await expect(button(mine, 'New folder')).toBeVisible()
 		const heading = await box(mine.getByRole('heading', { name: 'My boards' }))
 		const plan = await box(row(page, 'My boards', 'Plan'))
-		for (const control of [create, importing, fromTemplate]) {
+		for (const control of [create, importing, fromTemplate, newFolder]) {
 			const at = await box(control)
 			expect(at.y).toBeGreaterThanOrEqual(heading.y + heading.height)
 			expect(at.y + at.height).toBeLessThanOrEqual(plan.y)
