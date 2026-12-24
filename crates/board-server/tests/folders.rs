@@ -143,6 +143,95 @@ fn folder_named(list: &Value, name: &str) -> Value {
     found[0].clone()
 }
 
+/// `PUT /folders/<id>/name` of `owner` with the name `name`.
+async fn rename_folder(owner: &Owner, id: &str, name: &str) -> Answer {
+    let body = serde_json::json!({ "name": name }).to_string();
+    by(owner, "PUT", &format!("/folders/{id}/name"), &body).await
+}
+
+/// `DELETE /folders/<id>` of `owner`.
+async fn delete_folder(owner: &Owner, id: &str) -> Answer {
+    by(owner, "DELETE", &format!("/folders/{id}"), "").await
+}
+
+/// The code of a refused answer.
+fn code_of(answer: &Answer) -> Value {
+    serde_json::from_slice::<Value>(&answer.body).map_or(Value::Null, |v| v["code"].clone())
+}
+
+/// Asserts that `answer` has the status `status` and the code `code`.
+fn assert_refused(answer: &Answer, status: u16, code: &str) {
+    assert_eq!(
+        (answer.status, code_of(answer)),
+        (status, Value::from(code)),
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
+}
+
+/// A server signed in through a new fake provider with the whitelist `owners` and the `extra`
+/// lines of configuration: the fake, the configuration and the address.
+async fn server_with(owners: &[&str], extra: &str) -> (FakeProvider, Config, std::net::SocketAddr) {
+    let fake = board_oidc_fake::start().await.expect("the fake provider");
+    let config = Config::parse(&common::auth::signed_in_text(&fake, owners, extra))
+        .expect("a signed-in configuration");
+    let addr = start(config.clone()).await;
+    (fake, config, addr)
+}
+
+mod an_owner_creates_renames_and_deletes_its_folders {
+    use super::*;
+
+    /// An owner creates, renames and deletes its folders › The server creates, renames and deletes a folder of the caller
+    #[tokio::test]
+    async fn the_server_creates_renames_and_deletes_a_folder_of_the_caller() {
+        let (fake, config, addr) = server_with(&[A], "").await;
+        let a = owner_named(addr, &fake, &config, A, "Ada Lovelace", "Ada").await;
+        let created = create_folder_answer(&a, "  Clients  ").await;
+        assert_eq!(created.status, 200);
+        let id = created.json()["id"].as_str().expect("an id").to_owned();
+        assert_eq!(id.len(), 22, "{id}");
+        let list = documents(&a).await;
+        assert_eq!(folder_named(&list, "Clients")["id"], id.as_str());
+        assert_eq!(rename_folder(&a, &id, "Customers").await.status, 204);
+        let list = documents(&a).await;
+        assert_eq!(folder_named(&list, "Customers")["id"], id.as_str());
+        assert_eq!(delete_folder(&a, &id).await.status, 204);
+        let list = documents(&a).await;
+        assert!(
+            folders(&list).iter().all(|f| f["id"] != id.as_str()),
+            "{list}"
+        );
+        assert_eq!(folders(&list).len(), 1, "{list}");
+    }
+
+    /// An owner creates, renames and deletes its folders › A blank or too long folder name is refused
+    #[tokio::test]
+    async fn a_blank_or_too_long_folder_name_is_refused() {
+        let (fake, config, addr) = server_with(&[A], "max_title_chars = 10").await;
+        let a = owner_named(addr, &fake, &config, A, "Ada Lovelace", "Ada").await;
+        let clients = create_folder(&a, "Clients").await;
+        assert_refused(
+            &create_folder_answer(&a, "   ").await,
+            400,
+            "bad-folder-name",
+        );
+        assert_refused(
+            &create_folder_answer(&a, "Workshops 2027").await,
+            400,
+            "bad-folder-name",
+        );
+        assert_refused(
+            &rename_folder(&a, &clients, "").await,
+            400,
+            "bad-folder-name",
+        );
+        let list = documents(&a).await;
+        assert_eq!(folders(&list).len(), 2, "{list}");
+        assert_eq!(folder_named(&list, "Clients")["id"], clients.as_str());
+    }
+}
+
 mod a_board_belongs_to_one_folder_of_its_creator {
     use super::*;
 
@@ -249,5 +338,28 @@ mod each_owner_has_a_default_folder_that_cannot_be_deleted {
         let list = documents(&third).await;
         assert_eq!(default_folder(&list)["name"], "Ada", "{list}");
         assert_eq!(folders(&list).len(), 1, "{list}");
+    }
+
+    /// Each owner has a default folder that cannot be deleted › The default folder is neither renamed nor deleted
+    #[tokio::test]
+    async fn the_default_folder_is_neither_renamed_nor_deleted() {
+        let (fake, config, addr) = server_with(&[A], "").await;
+        let a = owner_named(addr, &fake, &config, A, "Ada Lovelace", "Ada").await;
+        let _ = a.join("a").await;
+        let default = default_folder(&documents(&a).await)["id"]
+            .as_str()
+            .expect("an id")
+            .to_owned();
+        assert_refused(
+            &rename_folder(&a, &default, "Workshops").await,
+            400,
+            "default-folder",
+        );
+        assert_refused(&delete_folder(&a, &default).await, 400, "default-folder");
+        let list = documents(&a).await;
+        let folder = default_folder(&list);
+        assert_eq!(folder["name"], "Ada", "{list}");
+        assert_eq!(folder["id"], default.as_str(), "{list}");
+        assert_eq!(entry(&list, "mine", "a")["folder"], default.as_str());
     }
 }
