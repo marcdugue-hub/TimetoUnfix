@@ -567,6 +567,7 @@ export const en = {
 	'documents.delete': 'Delete',
 	'documents.more': 'More',
 	'documents.moreFor': 'More actions for {title}',
+	'folders.moveTo': 'Move to',
 	'documents.deleteConfirm': 'Move this board to the trash?',
 	'documents.trash': 'Trash',
 	'documents.inTrash': 'This board is in the trash. Restore it from My boards.',
