@@ -667,7 +667,7 @@ export const fr: Record<Key, string> = {
 		'Aucun cookie de suivi ni de publicité. Un propriétaire connecté reçoit un cookie de session, et une connexion en cours un cookie de courte durée, tous deux nécessaires pour se connecter.',
 	'privacy.deleting': 'Supprimer vos données',
 	'privacy.deletingOwner':
-		'Un propriétaire supprime son compte, ses modèles et les tableaux dont il est le seul propriétaire avec Supprimer mon compte, sur la page des documents.',
+		'Un propriétaire supprime son compte, ses dossiers, ses modèles et les tableaux dont il est le seul propriétaire avec Supprimer mon compte, sur la page des documents.',
 	'privacy.deletingGuest':
 		'Un invité efface son nom en effaçant les données du site dans son navigateur.',
 	'privacy.contact': 'Contact',
@@ -676,7 +676,7 @@ export const fr: Record<Key, string> = {
 	'account.delete': 'Supprimer mon compte',
 	'account.deleteTitle': 'Supprimer votre compte ?',
 	'account.deleteText':
-		"Votre compte, vos modèles et chaque tableau dont vous êtes le seul propriétaire, avec ses versions et ses images, seront supprimés définitivement. Les tableaux que vous partagez avec d'autres propriétaires leur restent. Cette action est irréversible.",
+		"Votre compte, vos dossiers, vos modèles et chaque tableau dont vous êtes le seul propriétaire, avec ses versions et ses images, seront supprimés définitivement. Les tableaux que vous partagez avec d'autres propriétaires leur restent. Cette action est irréversible.",
 	'account.deleteCancel': 'Annuler',
 	'account.deleteConfirm': 'Supprimer mon compte',
 	'account.deleteFailed': "Votre compte n'a pas pu être supprimé. Réessayez.",
@@ -715,6 +715,12 @@ export const fr: Record<Key, string> = {
 		"Un modèle personnel : jusqu'à ce que son propriétaire le supprime ou supprime son compte.",
 	'privacy.deletingTemplate':
 		'Un propriétaire supprime un modèle personnel avec Supprimer, dans son menu Plus.',
+	'privacy.storedFolders':
+		'Les dossiers des propriétaires avec leurs noms ; le dossier par défaut porte le prénom que le fournisseur donne à la connexion.',
+	'privacy.keepFolder':
+		"Un dossier : jusqu'à ce que son propriétaire le supprime ou supprime son compte.",
+	'privacy.deletingFolder':
+		'Un propriétaire supprime un dossier avec Supprimer, dans le menu Plus du dossier.',
 	'templates.exported': '« {page} » a été exporté dans vos modèles.',
 	'templates.exportRefused': "La page n'a pas pu être exportée comme modèle : {reason}.",
 	'templates.reasonTooMany': 'vous avez atteint le nombre de modèles que ce serveur permet',

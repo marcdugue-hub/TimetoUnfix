@@ -654,7 +654,7 @@ export const en = {
 		'No tracking or advertising cookie. A signed-in owner gets one session cookie, and a sign-in in progress one short cookie, both needed to sign in.',
 	'privacy.deleting': 'Deleting your data',
 	'privacy.deletingOwner':
-		'An owner deletes its account, its templates and the boards it owns alone with Delete my account on the documents page.',
+		'An owner deletes its account, its folders, its templates and the boards it owns alone with Delete my account on the documents page.',
 	'privacy.deletingGuest': 'A guest clears its name by clearing the site data of its browser.',
 	'privacy.contact': 'Contact',
 	'privacy.noContact': 'This server states no contact.',
@@ -662,7 +662,7 @@ export const en = {
 	'account.delete': 'Delete my account',
 	'account.deleteTitle': 'Delete your account?',
 	'account.deleteText':
-		'Your account, your templates and every board you own alone, with its versions and images, will be deleted for good. Boards you share with other owners stay with them. This cannot be undone.',
+		'Your account, your folders, your templates and every board you own alone, with its versions and images, will be deleted for good. Boards you share with other owners stay with them. This cannot be undone.',
 	'account.deleteCancel': 'Cancel',
 	'account.deleteConfirm': 'Delete my account',
 	'account.deleteFailed': 'Your account could not be deleted. Try again.',
@@ -697,6 +697,10 @@ export const en = {
 	'privacy.storedTemplates': 'The personal templates of the owners, with their images.',
 	'privacy.keepTemplate': 'A personal template: until its owner deletes it or its account.',
 	'privacy.deletingTemplate': 'An owner deletes a personal template with Delete in its More menu.',
+	'privacy.storedFolders':
+		'The folders of the owners with their names; the default folder is named from the given name the provider gives at sign-in.',
+	'privacy.keepFolder': 'A folder: until its owner deletes it or its account.',
+	'privacy.deletingFolder': 'An owner deletes a folder with Delete in the More menu of the folder.',
 	'templates.exported': '“{page}” was exported to your templates.',
 	'templates.exportRefused': 'The page could not be exported as a template: {reason}.',
 	'templates.reasonTooMany': 'you have reached the number of templates this server allows',

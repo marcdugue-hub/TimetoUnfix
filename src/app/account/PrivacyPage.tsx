@@ -70,6 +70,7 @@ export function PrivacyPage({
 						<p>{t('privacy.storedOwner')}</p>
 						<p>{t('privacy.storedBoards')}</p>
 						<p>{t('privacy.storedTemplates')}</p>
+						<p>{t('privacy.storedFolders')}</p>
 						<p>{t('privacy.storedGuest')}</p>
 						<p>{t('privacy.storedSession')}</p>
 						<p>{t('privacy.storedLogs')}</p>
@@ -101,6 +102,7 @@ export function PrivacyPage({
 							<li>{t('privacy.keepImage').replace('{days}', days(t, read.imageDays))}</li>
 							<li>{t('privacy.keepLink')}</li>
 							<li>{t('privacy.keepTemplate')}</li>
+							<li>{t('privacy.keepFolder')}</li>
 							<li>
 								{read.logDays === null
 									? t('privacy.keepLogsHost')
@@ -115,6 +117,7 @@ export function PrivacyPage({
 					'privacy.deleting',
 					<>
 						<p>{t('privacy.deletingTemplate')}</p>
+						<p>{t('privacy.deletingFolder')}</p>
 						<p>{t('privacy.deletingOwner')}</p>
 						<p>{t('privacy.deletingGuest')}</p>
 					</>,
