@@ -436,7 +436,7 @@ mod hiding_a_family_disarms_its_armed_tool {
 mod a_reader_is_offered_no_creation_tool {
     use super::*;
 
-    /// A reader is offered no creation tool › A reader sees no creation tool
+    /// A reader is offered no palette › A reader sees no creation tool
     #[test]
     fn a_reader_sees_no_creation_tool() {
         let mut e = hiding(vec![rect("A", 100.0, 100.0)], &[]);

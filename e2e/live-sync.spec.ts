@@ -251,7 +251,7 @@ test("A refused patch gives its sender the board back › A reader's post-it dis
 				}),
 			),
 	})
-	// A reader is offered no creation tool (change `page-tool-sets`): no Post-it tile, so the reader
+	// A reader is offered no palette (change `page-tool-sets`): no Post-it tile, so the reader
 	// tries a click and a paste of a text on the board instead.
 	await expect(reader.getByTestId('palette-postIt')).toHaveCount(0)
 	await click(reader, { x: 400, y: 300 })

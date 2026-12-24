@@ -150,7 +150,7 @@ test.describe("A reader's board is read-only", () => {
 		await expect.poll(() => shownIds(page), { timeout: 15_000 }).toEqual([id])
 		const before = await placesOf(page)
 		const seen = frames.length
-		// A reader is offered no creation tool (change `page-tool-sets`): no Post-it tile, so the
+		// A reader is offered no palette (change `page-tool-sets`): no Post-it tile, so the
 		// reader tries a click and a paste of a text on the board instead.
 		await expect(page.getByTestId('palette-postIt')).toHaveCount(0)
 		await click(page, { x: 700, y: 300 })
