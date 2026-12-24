@@ -1334,18 +1334,37 @@ fn custom_folder(
 }
 
 impl Store {
-    /// Stores the new folder `id` of `owner` named `name` (change `board-folders`, design D4);
-    /// false, storing nothing, when a folder of that id exists.
-    pub(crate) fn create_folder(&self, owner: i64, id: &str, name: &str) -> std::io::Result<bool> {
-        let conn = self.conn.lock().map_err(failed)?;
-        let added = conn
+    /// Stores the new folder `id` of `owner` named `name` (change `board-folders`, design D4),
+    /// within `max` folders of `owner`, its default folder included (`too-many-folders`), counted
+    /// in the write transaction; false, storing nothing, when a folder of that id exists.
+    pub(crate) fn create_folder(
+        &self,
+        owner: i64,
+        id: &str,
+        name: &str,
+        max: usize,
+    ) -> std::io::Result<Result<bool, &'static str>> {
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        let held: i64 = tx
+            .query_row(
+                "SELECT COUNT(*) FROM folders WHERE owner_id = ?1",
+                params![owner],
+                |row| row.get(0),
+            )
+            .map_err(failed)?;
+        if held as u64 >= max as u64 {
+            return Ok(Err("too-many-folders"));
+        }
+        let added = tx
             .execute(
                 "INSERT OR IGNORE INTO folders (id, owner_id, name, is_default, created)
                  VALUES (?1, ?2, ?3, 0, ?4)",
                 params![id, owner, name, now_millis()],
             )
             .map_err(failed)?;
-        Ok(added == 1)
+        tx.commit().map_err(failed)?;
+        Ok(Ok(added == 1))
     }
 
     /// Renames the custom folder `id` of `owner` (design D4): `not-found` when `owner` has no

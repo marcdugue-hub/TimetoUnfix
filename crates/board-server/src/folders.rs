@@ -10,7 +10,7 @@ use axum::response::{IntoResponse, Response};
 use serde_json::{Value, json};
 
 use crate::Hub;
-use crate::documents::{caller, drawn_name, forbidden, unavailable};
+use crate::documents::{caller, drawn_name, forbidden, refused_in_trash, unavailable};
 use crate::session::{answer, owner_request};
 
 /// The JSON body of a folder route, read up to the cap of a title (a JSON escape spends at most
@@ -58,10 +58,14 @@ pub(crate) async fn create(
         let id = drawn_name();
         let store = Arc::clone(&hub.store);
         let (key, name) = (id.clone(), name.clone());
-        match tokio::task::spawn_blocking(move || store.create_folder(owner, &key, &name)).await {
-            Ok(Ok(true)) => return answer(StatusCode::OK, json!({ "id": id })),
+        let max = hub.config.max_folders_per_owner;
+        match tokio::task::spawn_blocking(move || store.create_folder(owner, &key, &name, max))
+            .await
+        {
+            Ok(Ok(Ok(true))) => return answer(StatusCode::OK, json!({ "id": id })),
             // A clash, practically impossible, draws again.
-            Ok(Ok(false)) => {}
+            Ok(Ok(Ok(false))) => {}
+            Ok(Ok(Err(code))) => return refused(StatusCode::BAD_REQUEST, code),
             _ => return unavailable(),
         }
     }
@@ -135,6 +139,9 @@ pub(crate) async fn move_board(
         Ok(Ok(Some(creator))) if creator == owner => {}
         Ok(Ok(_)) => return forbidden(),
         _ => return unavailable(),
+    }
+    if let Some(refused) = refused_in_trash(&hub, &name).await {
+        return refused;
     }
     let Some(folder) = json_of(&hub, body)
         .await
