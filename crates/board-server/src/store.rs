@@ -732,6 +732,22 @@ impl Store {
             params![document, id],
         )
         .map_err(failed)?;
+        if creator {
+            // The remaining owner placed first becomes the first owner, and the board goes to its
+            // default folder (change `board-folders`, design D1).
+            tx.execute(
+                "UPDATE document_owners SET rank = 0 WHERE document = ?1 AND owner_id = (
+                   SELECT owner_id FROM document_owners WHERE document = ?1
+                   ORDER BY rank LIMIT 1)",
+                params![document],
+            )
+            .map_err(failed)?;
+            tx.execute(
+                "DELETE FROM board_folders WHERE document = ?1",
+                params![document],
+            )
+            .map_err(failed)?;
+        }
         tx.commit().map_err(failed)?;
         Ok(Ok(()))
     }
@@ -1648,13 +1664,14 @@ impl Store {
     }
 }
 
-/// The images linked to a document whose account is `?1` (its creator, first of its owner list,
-/// else its stored owner; `''` is the admin's).
+/// The images linked to a document whose account is `?1` (its stored owner, which a removed
+/// creator keeps (change `board-folders`, design D1), else its creator, first of its owner list;
+/// `''` is the admin's).
 const OWNED: &str = "SELECT dm.media FROM document_media dm
      WHERE COALESCE(
+       NULLIF((SELECT d.owner FROM documents d WHERE d.name = dm.document), ''),
        (SELECT CAST(o.owner_id AS TEXT) FROM document_owners o
-        WHERE o.document = dm.document AND o.rank = 0),
-       (SELECT d.owner FROM documents d WHERE d.name = dm.document), '') = ?1";
+        WHERE o.document = dm.document AND o.rank = 0), '') = ?1";
 
 /// `quota-exceeded` when the images of `source` not yet counted against `caller` would take its
 /// usage beyond its quota (`quota_of` its address hash), read in `tx` (design D5).
@@ -1890,14 +1907,15 @@ impl Store {
         if removed(&tx, document)? {
             return Ok(Err("removed"));
         }
-        // The account of a document is its creator, first of its owner list (change `owner-auth`,
-        // design D5), else its stored owner; `''` is the admin's.
+        // The account of a document is its stored owner, which a removed creator keeps (change
+        // `board-folders`, design D1), else its creator, first of its owner list (change
+        // `owner-auth`, design D5); `''` is the admin's.
         let owner: String = tx
             .query_row(
                 "SELECT COALESCE(
+                   NULLIF((SELECT owner FROM documents WHERE name = ?1), ''),
                    (SELECT CAST(owner_id AS TEXT) FROM document_owners
-                    WHERE document = ?1 AND rank = 0),
-                   (SELECT owner FROM documents WHERE name = ?1), '')",
+                    WHERE document = ?1 AND rank = 0), '')",
                 params![document],
                 |row| row.get(0),
             )
@@ -1905,9 +1923,9 @@ impl Store {
         // The images linked to a document of `owner`; a document without a row is the admin's.
         const OWNED: &str = "SELECT dm.media FROM document_media dm
              WHERE COALESCE(
+               NULLIF((SELECT d.owner FROM documents d WHERE d.name = dm.document), ''),
                (SELECT CAST(o.owner_id AS TEXT) FROM document_owners o
-                WHERE o.document = dm.document AND o.rank = 0),
-               (SELECT d.owner FROM documents d WHERE d.name = dm.document), '') = ?1";
+                WHERE o.document = dm.document AND o.rank = 0), '') = ?1";
         let counted: bool = tx
             .query_row(
                 &format!("SELECT EXISTS (SELECT 1 FROM ({OWNED}) WHERE media = ?2)"),
