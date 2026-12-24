@@ -124,3 +124,10 @@ Choices made beyond the brief, to confirm or overturn at review:
 None blocking.
 
 ## Apply notes
+
+- Images: the account that carries a board's images is now the stored owner (`documents.owner`) first, then the rank-0 owner, so that the promotion of D1 keeps the images of a removed creator on its account (the existing test `every_owner_has_the_same_rights_a_removed_creator_still_carries_the_boards_images` failed otherwise; fixed in the Green commit of 5.6).
+- `MoreMenu.tsx` gained one optional prop, its accessible name, for the folder menus ("More actions for folder <name>"); no submenu level, as D6 says.
+- Task 10.3 needed no code: every scenario of 10.2 already passed after sections 7 to 9 and was committed as a guard.
+- The MODIFIED scenario "Delete is set apart at the end of a board row" (`e2e/themed-documents-page.spec.ts`) is listed in 10.2, not in 9.3: its former text failed from the Green commit of 9.4 to its guard commit in 10.2.
+- Two more tests of the files of 10.5 read the MODIFIED texts ("Cancel keeps the account", the count of the How long items of the privacy page); they got a test commit of their own before the Green commit of 10.5, as did the words of `src/i18n/i18n.test.ts`.
+
