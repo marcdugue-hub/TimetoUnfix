@@ -849,7 +849,8 @@ export class BoardGateway {
 		this.scene.apply(delta)
 		this.syncEditor(delta)
 		this.emit(delta)
-		for (const listener of this.deltaListeners) listener(delta)
+		// A background read of another page is local (change `board-thumbnails`, design D1b).
+		if (!this.quiet) for (const listener of this.deltaListeners) listener(delta)
 		// A patch of another participant may change the language of the document (change
 		// `online-images`: a refusal shown to a reader follows the owner's language).
 		if (input.type === 'remotePatch' && this.languageChanged()) {
@@ -2149,15 +2150,26 @@ export class BoardGateway {
 	 */
 	private readPages<T>(pageIds: readonly string[], read: (index: number) => T): T[] {
 		const original = this.currentPage()
-		const results = pageIds.map((id, index) => {
-			if (id !== this.currentPage()) this.send({ type: 'switchPage', id, t: performance.now() })
-			return read(index)
-		})
-		if (this.currentPage() !== original) {
-			this.send({ type: 'switchPage', id: original, t: performance.now() })
+		// The page switches of the read reach no `onDelta` listener (change `board-thumbnails`,
+		// design D1b): an online page sends no selection and no followed page for them, and the page
+		// and selection at the end are those of the start.
+		this.quiet = true
+		try {
+			const results = pageIds.map((id, index) => {
+				if (id !== this.currentPage()) this.send({ type: 'switchPage', id, t: performance.now() })
+				return read(index)
+			})
+			if (this.currentPage() !== original) {
+				this.send({ type: 'switchPage', id: original, t: performance.now() })
+			}
+			return results
+		} finally {
+			this.quiet = false
 		}
-		return results
 	}
+
+	/** True while `readPages` reads another page: its deltas reach no listener (design D1b). */
+	private quiet = false
 
 	/**
 	 * A signature of the first page in saved order (change `board-thumbnails`, design D1): its id,
