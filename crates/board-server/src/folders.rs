@@ -67,29 +67,54 @@ pub(crate) async fn create(
     }
 }
 
-/// `PUT /folders/{id}/name` (design D4).
-pub(crate) async fn rename(
-    State(hub): State<Arc<Hub>>,
-    Path(_id): Path<String>,
-    headers: HeaderMap,
-    _body: axum::body::Body,
-) -> Response {
-    if caller(&hub, &headers, true).await.is_none() {
-        return forbidden();
+/// The refusal of the store's code `code` for a folder route (design D4).
+fn refused_folder(code: &str) -> Response {
+    if code == "not-found" {
+        not_found()
+    } else {
+        refused(StatusCode::BAD_REQUEST, code)
     }
-    StatusCode::NOT_IMPLEMENTED.into_response()
 }
 
-/// `DELETE /folders/{id}` (design D4).
+/// `PUT /folders/{id}/name` (design D4): renames a custom folder of the caller.
+pub(crate) async fn rename(
+    State(hub): State<Arc<Hub>>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    body: axum::body::Body,
+) -> Response {
+    let Some(owner) = caller(&hub, &headers, true).await else {
+        return forbidden();
+    };
+    let Some(name) = name_of(&hub, body).await else {
+        return refused(StatusCode::BAD_REQUEST, "bad-folder-name");
+    };
+    let store = Arc::clone(&hub.store);
+    let key = id.clone();
+    match tokio::task::spawn_blocking(move || store.rename_folder(owner, &key, &name)).await {
+        Ok(Ok(Ok(()))) => StatusCode::NO_CONTENT.into_response(),
+        Ok(Ok(Err(code))) => refused_folder(code),
+        _ => unavailable(),
+    }
+}
+
+/// `DELETE /folders/{id}` (design D4): deletes a custom folder of the caller, its boards back in
+/// the default folder.
 pub(crate) async fn delete(
     State(hub): State<Arc<Hub>>,
-    Path(_id): Path<String>,
+    Path(id): Path<String>,
     headers: HeaderMap,
 ) -> Response {
-    if caller(&hub, &headers, true).await.is_none() {
+    let Some(owner) = caller(&hub, &headers, true).await else {
         return forbidden();
+    };
+    let store = Arc::clone(&hub.store);
+    let key = id.clone();
+    match tokio::task::spawn_blocking(move || store.delete_folder(owner, &key)).await {
+        Ok(Ok(Ok(_))) => StatusCode::NO_CONTENT.into_response(),
+        Ok(Ok(Err(code))) => refused_folder(code),
+        _ => unavailable(),
     }
-    StatusCode::NOT_IMPLEMENTED.into_response()
 }
 
 /// `PUT /board/{name}/folder` (design D4): moves a board of the caller, its creator, into one of

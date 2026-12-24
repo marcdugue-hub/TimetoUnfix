@@ -1300,6 +1300,28 @@ fn folder_of(
     .map_err(failed)
 }
 
+/// `Ok` when `id` is a custom folder of `owner` (design D4): `not-found` when `owner` has no such
+/// folder (another owner's answers the same), `default-folder` for its default folder.
+fn custom_folder(
+    conn: &Connection,
+    owner: i64,
+    id: &str,
+) -> std::io::Result<Result<(), &'static str>> {
+    let default: Option<bool> = conn
+        .query_row(
+            "SELECT is_default FROM folders WHERE id = ?1 AND owner_id = ?2",
+            params![id, owner],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(failed)?;
+    Ok(match default {
+        None => Err("not-found"),
+        Some(true) => Err("default-folder"),
+        Some(false) => Ok(()),
+    })
+}
+
 impl Store {
     /// Stores the new folder `id` of `owner` named `name` (change `board-folders`, design D4);
     /// false, storing nothing, when a folder of that id exists.
@@ -1313,6 +1335,50 @@ impl Store {
             )
             .map_err(failed)?;
         Ok(added == 1)
+    }
+
+    /// Renames the custom folder `id` of `owner` (design D4): `not-found` when `owner` has no
+    /// such folder, `default-folder` for its default folder.
+    pub(crate) fn rename_folder(
+        &self,
+        owner: i64,
+        id: &str,
+        name: &str,
+    ) -> std::io::Result<Result<(), &'static str>> {
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        if let Err(code) = custom_folder(&tx, owner, id)? {
+            return Ok(Err(code));
+        }
+        tx.execute(
+            "UPDATE folders SET name = ?2 WHERE id = ?1",
+            params![id, name],
+        )
+        .map_err(failed)?;
+        tx.commit().map_err(failed)?;
+        Ok(Ok(()))
+    }
+
+    /// Deletes the custom folder `id` of `owner` and the placement rows of its boards, in the
+    /// trash or not, in one transaction (design D2): its boards go back to the default folder. The
+    /// number of boards returned, `not-found` or `default-folder` as `rename_folder`.
+    pub(crate) fn delete_folder(
+        &self,
+        owner: i64,
+        id: &str,
+    ) -> std::io::Result<Result<usize, &'static str>> {
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        if let Err(code) = custom_folder(&tx, owner, id)? {
+            return Ok(Err(code));
+        }
+        let returned = tx
+            .execute("DELETE FROM board_folders WHERE folder = ?1", params![id])
+            .map_err(failed)?;
+        tx.execute("DELETE FROM folders WHERE id = ?1", params![id])
+            .map_err(failed)?;
+        tx.commit().map_err(failed)?;
+        Ok(Ok(returned))
     }
 
     /// The creator of `document` (design D1): the owner at rank 0 of its list; for a board
