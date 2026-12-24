@@ -265,19 +265,29 @@ test.describe('The documents page sets its primary and destructive actions apart
 			'Share',
 			'Versions',
 			'Download',
+			'Move to',
 			'Delete',
 		])
-		// One separator, between Download and Delete: the other items follow one another.
+		// One separator, between Move to and Delete: the other items follow one another.
 		const kinds = await menu.evaluate((element) =>
 			Array.from(element.children).map((child) =>
 				child.getAttribute('role') === 'separator' ? '-' : (child.textContent ?? '').trim(),
 			),
 		)
-		expect(kinds).toEqual(['Rename', 'Duplicate', 'Share', 'Versions', 'Download', '-', 'Delete'])
+		expect(kinds).toEqual([
+			'Rename',
+			'Duplicate',
+			'Share',
+			'Versions',
+			'Download',
+			'Move to',
+			'-',
+			'Delete',
+		])
 		const separator = await box(menu.getByRole('separator'))
-		const download = await box(items.nth(4))
-		const del = await box(items.nth(5))
-		expect(separator.y).toBeGreaterThanOrEqual(download.y + download.height - 1)
+		const moveTo = await box(items.nth(5))
+		const del = await box(items.nth(6))
+		expect(separator.y).toBeGreaterThanOrEqual(moveTo.y + moveTo.height - 1)
 		expect(separator.y + separator.height).toBeLessThanOrEqual(del.y + 1)
 		await page.context().close()
 	})
