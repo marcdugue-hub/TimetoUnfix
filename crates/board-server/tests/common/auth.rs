@@ -428,7 +428,14 @@ pub const VERSION_9_SALT: [u8; 8] = [1, 2, 3, 4, 5, 6, 7, 8];
 
 /// A board of `version_9_database`: its name, title, last change (ms), trash time, stored owner
 /// (`''` before owner accounts) and its owner list as `(owner index, rank)`.
-type OldBoard<'a> = (&'a str, &'a str, i64, Option<i64>, String, Vec<(usize, i64)>);
+type OldBoard<'a> = (
+    &'a str,
+    &'a str,
+    i64,
+    Option<i64>,
+    String,
+    Vec<(usize, i64)>,
+);
 
 /// A database of schema version 9 (change `personal-page-templates`, the last before
 /// `board-folders`) in `data_dir`, as that server wrote it: the owners `owners` (A, B, C, ids 1 to
@@ -514,9 +521,30 @@ pub fn version_9_database(data_dir: &str, owners: &[&str; 3]) {
     let content = zstd::encode_all(json.as_slice(), 3).expect("compressed");
     let boards: Vec<OldBoard> = vec![
         ("a", "Alpha", 1_000_000, None, "1".to_owned(), vec![(0, 0)]),
-        ("s", "Shared", 2_000_000, None, "1".to_owned(), vec![(0, 0), (1, 1)]),
-        ("r", "Rest", 3_000_000, None, "1".to_owned(), vec![(1, 1), (2, 2)]),
-        ("t", "Trashed", 4_000_000, Some(5_000_000), "1".to_owned(), vec![(0, 0)]),
+        (
+            "s",
+            "Shared",
+            2_000_000,
+            None,
+            "1".to_owned(),
+            vec![(0, 0), (1, 1)],
+        ),
+        (
+            "r",
+            "Rest",
+            3_000_000,
+            None,
+            "1".to_owned(),
+            vec![(1, 1), (2, 2)],
+        ),
+        (
+            "t",
+            "Trashed",
+            4_000_000,
+            Some(5_000_000),
+            "1".to_owned(),
+            vec![(0, 0)],
+        ),
         ("old", "Old", 6_000_000, None, String::new(), vec![]),
     ];
     for (name, title, updated, deleted, owner, list) in boards {

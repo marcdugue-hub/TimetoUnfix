@@ -604,3 +604,22 @@ mod personal_templates_take_their_caps_from_the_configuration {
         }
     }
 }
+
+mod the_folders_of_an_owner_are_capped_by_the_configuration {
+    use super::*;
+
+    /// The folders of an owner are capped by the configuration › The folder cap takes its default
+    #[test]
+    fn the_folder_cap_takes_its_default() {
+        let config = Config::parse("").expect("an empty file");
+        assert_eq!(config.max_folders_per_owner, 100);
+    }
+
+    /// The folders of an owner are capped by the configuration › A folder cap of zero is refused
+    #[test]
+    fn a_folder_cap_of_zero_is_refused() {
+        let said = refused_by_the_binary("max_folders_per_owner = 0");
+        // Refused for its value, not as an unknown field.
+        assert!(said.contains("max_folders_per_owner: at least 1"), "{said}");
+    }
+}

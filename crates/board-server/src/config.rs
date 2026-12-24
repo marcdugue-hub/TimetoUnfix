@@ -113,6 +113,9 @@ pub struct Config {
     pub max_personal_templates: usize,
     /// The largest personal template file, in bytes (change `personal-page-templates`).
     pub max_personal_template_bytes: usize,
+    /// The most folders one owner keeps, its default folder included (change `board-folders`).
+    #[serde(skip)]
+    pub max_folders_per_owner: usize,
 }
 
 fn default_cursor_interval_ms() -> u64 {
@@ -174,6 +177,7 @@ impl Default for Config {
             max_catalogue_bytes: 52_428_800,
             max_personal_templates: 100,
             max_personal_template_bytes: 5_242_880,
+            max_folders_per_owner: 0,
         }
     }
 }
