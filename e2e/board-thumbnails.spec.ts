@@ -222,4 +222,26 @@ test.describe("An owner's editor sends the preview of the first page", () => {
 		])
 		await page.context().close()
 	})
+
+	test('Emptying the first page brings back the placeholder', async ({ browser }) => {
+		const page = await signedIn(browser, owner(6))
+		const board = await boardOfPages(page, 'Plan', [
+			{ id: 'p-one', name: 'One', shapes: [postIt('A', 100, 100)] },
+		])
+		await openUntilSent(page, board)
+		await backToDocuments(page)
+		await expect(previewOf(row(page, 'My boards', 'Plan')).locator('img')).toBeVisible()
+		// Opened again: its preview of the join is sent before the edit.
+		await openUntilSent(page, board)
+		const sent = previewSent(page, board)
+		await page.locator('[data-kind="postIt"]').first().click()
+		await page.keyboard.press('Delete')
+		await expect(page.locator('[data-kind="postIt"]')).toHaveCount(0)
+		expect((await sent).status()).toBe(204)
+		await backToDocuments(page)
+		const line = row(page, 'My boards', 'Plan')
+		await expect(previewOf(line).getByTestId('board-preview-empty')).toBeVisible()
+		await expect(previewOf(line).locator('img')).toHaveCount(0)
+		await page.context().close()
+	})
 })
