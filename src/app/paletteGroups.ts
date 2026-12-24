@@ -117,32 +117,28 @@ const COMMAND_FAMILY: Record<PaletteCommandId, ToolFamily> = {
 	importImage: 'common',
 }
 
-/** The commands a reader keeps, whatever the tool set: they create nothing for it. */
-const READER_COMMANDS: readonly PaletteCommandId[] = ['legend', 'cards']
-
 /**
  * The groups of the palette and the kinds each one draws: every kind the palette shows
  * (`inPalette`) that is not a legacy kind (a kind kept only for the files written before it), of a
  * tool family `offered` holds, and the commands of an offered family (change `page-tool-sets`,
- * design D4); a group left with no tile and no command is dropped. A reader gets the Legend and
- * Cards buttons alone, whatever is offered. A pure function, so that a unit test checks the
- * composition without a browser.
+ * design D4); a group left with no tile and no command is dropped. A reader gets no group at all,
+ * whatever is offered (change `reader-palette-empty`). A pure function, so that a unit test checks
+ * the composition without a browser.
  */
 export function paletteGroups(
 	definitions: readonly ShapeDef[],
 	offered: readonly ToolFamily[] = ALL_FAMILIES,
 	options: { reader?: boolean } = {},
 ): PaletteGroup[] {
-	const shown = (family: ToolFamily) => !options.reader && offered.includes(family)
+	if (options.reader) return []
+	const shown = (family: ToolFamily) => offered.includes(family)
 	const visible = definitions.filter(
 		(definition) =>
 			definition.inPalette && !definition.legacy && shown(TOOL_FAMILY[definition.family]),
 	)
 	return GROUPS.map((group) => ({
 		...group,
-		commands: group.commands.filter((command) =>
-			options.reader ? READER_COMMANDS.includes(command) : shown(COMMAND_FAMILY[command]),
-		),
+		commands: group.commands.filter((command) => shown(COMMAND_FAMILY[command])),
 		tiles: group.families.flatMap((family) =>
 			visible.filter((definition) => definition.family === family),
 		),
