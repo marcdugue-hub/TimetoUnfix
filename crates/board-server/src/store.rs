@@ -2338,7 +2338,8 @@ impl Store {
     }
 
     /// Forgets the account `owner` in one transaction (design D3, step 3): its rows of the owner
-    /// lists, its personal templates, its identities, its sessions left and its owner row.
+    /// lists, its folders and the placements in them, its personal templates, its identities, its
+    /// sessions left and its owner row.
     pub(crate) fn forget_owner(&self, owner: i64) -> std::io::Result<()> {
         let mut conn = self.conn.lock().map_err(failed)?;
         let tx = conn.transaction().map_err(failed)?;
@@ -2388,6 +2389,10 @@ impl Store {
             .map_err(failed)?;
         }
         for statement in [
+            // The boards it leaves to others go to the default folder of their new first owner,
+            // and its folders go (change `board-folders`, design D5).
+            "DELETE FROM board_folders WHERE folder IN (SELECT id FROM folders WHERE owner_id = ?1)",
+            "DELETE FROM folders WHERE owner_id = ?1",
             // Its personal templates (change `personal-page-templates`, design D7).
             "DELETE FROM personal_templates WHERE owner_id = ?1",
             "DELETE FROM identities WHERE owner_id = ?1",
