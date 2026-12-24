@@ -407,4 +407,36 @@ mod only_an_owner_of_a_board_reads_and_writes_its_preview {
         assert_eq!(a.remove_owner("a", b_id).await.status, 200);
         assert_refused(&get_thumbnail(&b, "a", "0").await, 403, "forbidden");
     }
+
+    /// Only an owner of a board reads and writes its preview › An owner outside the list neither reads nor writes a preview
+    #[tokio::test]
+    async fn an_owner_outside_the_list_neither_reads_nor_writes_a_preview() {
+        const C: &str = "c@example.test";
+        let fake = board_oidc_fake::start().await.expect("the fake provider");
+        let text = common::auth::signed_in_text(&fake, &[A, C], "");
+        let config = board_server::Config::parse(&text).expect("a configuration");
+        let mut server = common::process::Process::start(&text);
+        let a = Owner::sign_in(server.addr, &fake, &config, A).await;
+        let c = Owner::sign_in(server.addr, &fake, &config, C).await;
+        let _socket = board_at(&a, "a", 0).await;
+        // A filler that no log line holds by chance.
+        let png = test_png(b'Q', 40);
+        assert_stored(&put_thumbnail(&a, "a", "0", &png).await);
+        assert_refused(&get_thumbnail(&c, "a", "0").await, 403, "forbidden");
+        let other = test_png(b'Z', 40);
+        assert_refused(&put_thumbnail(&c, "a", "0", &other).await, 403, "forbidden");
+        let got = get_thumbnail(&a, "a", "0").await;
+        assert_eq!(got.status, 200);
+        assert_eq!(got.body, png, "the stored preview is unchanged");
+        let _ = server.wait_events("thumbnail-stored").await;
+        server.stop();
+        let lines = server.lines();
+        assert!(!lines.is_empty(), "the server logged");
+        for line in lines {
+            assert!(
+                !line.contains(&"Q".repeat(16)) && !line.contains(&"Z".repeat(16)),
+                "a log line holds the bytes of a preview: {line}"
+            );
+        }
+    }
 }
