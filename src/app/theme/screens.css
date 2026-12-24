@@ -904,6 +904,23 @@ button.account-screen-provider:disabled {
 	font-size: var(--ttufx-font-size-dialog-heading);
 }
 
+/* The field of the folder dialog (change board-folders): its label above it, on the tokens. */
+.folder-name-field {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ttufx-space-2);
+	margin-bottom: var(--ttufx-space-5);
+}
+
+.folder-name-field input {
+	font: inherit;
+	padding: var(--ttufx-field-padding);
+	color: var(--ttufx-field-text);
+	background: var(--ttufx-field-background);
+	border: 1px solid var(--ttufx-field-border);
+	border-radius: var(--ttufx-field-radius);
+}
+
 .account-delete-buttons {
 	display: flex;
 	justify-content: flex-end;

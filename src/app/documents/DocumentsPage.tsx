@@ -12,6 +12,7 @@ import { templateReason } from '../templates/reasons'
 import { ServerLogo } from '../theme/ServerLogo'
 import { DocumentsAbout } from './DocumentsAbout'
 import { FolderGroup } from './FolderGroup'
+import { FolderNameDialog } from './FolderNameDialog'
 import { type FolderLabels, folderLabel, myFolders, sharedGroups } from './folders'
 import { MoreMenu } from './MoreMenu'
 import { NewFromTemplateDialog } from './NewFromTemplateDialog'
@@ -28,6 +29,8 @@ export interface DocumentsCalls {
 	remove: (board: string) => Promise<{ done: true } | Refused>
 	restore: (board: string) => Promise<{ done: true } | Refused>
 	forever: (board: string) => Promise<{ done: true } | Refused>
+	/** Creates a folder of the owner named `name` (change `board-folders`). */
+	createFolder: (name: string) => Promise<{ id: string } | Refused>
 	/** Sends the `.ttufx` bytes `bytes` to become a new board (change `online-import-export`). */
 	importBoard: (bytes: Uint8Array) => Promise<{ name: string } | Refused>
 	/** Saves `board` as the `.ttufx` file `name`, built in the browser (design D4). */
@@ -185,6 +188,14 @@ export function DocumentsPage({
 	/** Whether the last deletion of the account was refused, and whether it was done. */
 	const [deleteFailed, setDeleteFailed] = useState(false)
 	const [deleted, setDeleted] = useState(false)
+	/** The dialog New folder is open, with the text of its last refusal (change `board-folders`). */
+	const [naming, setNaming] = useState<{ refusal: string | null } | null>(null)
+	/** The button New folder, to give the focus back when its dialog closes. */
+	const newFolderButton = useRef<HTMLButtonElement>(null)
+	const closeNaming = useCallback(() => {
+		setNaming(null)
+		newFolderButton.current?.focus()
+	}, [])
 
 	useEffect(() => {
 		let cancelled = false
@@ -297,6 +308,29 @@ export function DocumentsPage({
 		const answer = await calls(csrf).importBoard(bytes)
 		if ('refused' in answer) return refused(answer.refused)
 		await reload()
+	}
+
+	/** The reason shown for the refusal `code` of a folder name (change `board-folders`). */
+	const folderReason = (code: string): Key =>
+		code === 'too-many-folders'
+			? 'folders.tooMany'
+			: code === 'bad-folder-name'
+				? 'folders.badName'
+				: 'folders.failed'
+
+	/** New folder, confirmed: the folder created, then the listing read again (design D6). */
+	const createFolder = async (name: string) => {
+		if (csrf === null) return
+		const answer = await calls(csrf).createFolder(name)
+		if ('refused' in answer) {
+			setNaming({
+				refusal: t('folders.createRefused').replace('{reason}', t(folderReason(answer.refused))),
+			})
+			return
+		}
+		setNaming(null)
+		await reload()
+		newFolderButton.current?.focus()
 	}
 
 	/** The title shown for `entry`: its own, or "Untitled board". */
@@ -597,6 +631,16 @@ export function DocumentsPage({
 								>
 									{t('documents.fromTemplate')}
 								</button>
+								{/* New folder (change `board-folders`, design D6). */}
+								<button
+									ref={newFolderButton}
+									type="button"
+									className="documents-button"
+									aria-haspopup="dialog"
+									onClick={() => setNaming({ refusal: null })}
+								>
+									{t('folders.new')}
+								</button>
 							</div>,
 						)}
 						{shared(list)}
@@ -635,6 +679,16 @@ export function DocumentsPage({
 						onCopy={(id) => void copyTemplate(id)}
 						notice={copyNotice}
 						onClose={closeFromTemplate}
+					/>
+				)}
+				{naming && (
+					<FolderNameDialog
+						t={t}
+						title={t('folders.new')}
+						submit={t('folders.create')}
+						refusal={naming.refusal}
+						onSubmit={(name) => void createFolder(name)}
+						onClose={closeNaming}
 					/>
 				)}
 				{deleting && (
