@@ -14,6 +14,7 @@ import type {
 	ServerMessage,
 	Slide,
 } from './protocol'
+import { ThumbnailSchedule } from './thumbnails'
 
 /** What the views of the presence read (change `presence`, design D6). */
 export interface Presence {
@@ -21,6 +22,17 @@ export interface Presence {
 	color: number | null
 	peers: Peer[]
 	cursors: Map<string, { page: string; x: number; y: number }>
+}
+
+/**
+ * What the client of an owner needs to send the preview of the first page (change
+ * `board-thumbnails`, design D2): its key after a change, its PNG (`null` blank, `undefined` try
+ * later; the snapshot is taken at the call) and the upload for a revision.
+ */
+export interface ThumbnailSource {
+	key(): string
+	draw(): Promise<Uint8Array | null | undefined>
+	upload(rev: number, png: Uint8Array | null): Promise<'sent' | 'stale' | 'failed'>
 }
 
 /** What the views of the facilitation read (change `facilitation`, design D4). */
@@ -202,6 +214,10 @@ export class OnlineClient {
 	private presenting = false
 	private slide: Slide | null = null
 	private readonly facilitationListeners = new Set<(facilitation: Facilitation) => void>()
+	/** The last sequence number the server sent (change `board-thumbnails`). */
+	private seq = 0
+	private thumbnailSource: ThumbnailSource | null = null
+	private thumbnails: ThumbnailSchedule | null = null
 
 	constructor(
 		private readonly gateway: OnlineGateway,
@@ -316,6 +332,36 @@ export class OnlineClient {
 		this.sendFacilitation({ t: 'goto', page: delta.page })
 	}
 
+	/**
+	 * Sends the preview of the first page while the page is joined as owner (change
+	 * `board-thumbnails`, design D2): given by the page of a signed-in owner with its CSRF token;
+	 * a guest or a reader never sends one.
+	 */
+	sendThumbnails(source: ThumbnailSource): void {
+		this.thumbnailSource = source
+		this.startThumbnails()
+	}
+
+	/** Starts the schedule of the previews once joined as owner with a source. */
+	private startThumbnails(): void {
+		const source = this.thumbnailSource
+		if (this.thumbnails || !source || this.participant === null || this.currentRole !== 'owner')
+			return
+		this.thumbnails = new ThumbnailSchedule(async (rev) => {
+			const png = await source.draw()
+			return png === undefined ? 'busy' : source.upload(rev, png)
+		})
+		this.thumbnailsChanged()
+	}
+
+	/** Gives the schedule the revision, the own patches in flight and the key of the first page. */
+	private thumbnailsChanged(): void {
+		if (!this.thumbnails || !this.thumbnailSource) return
+		this.thumbnails.seen(this.seq)
+		this.thumbnails.pending(this.pending.size())
+		this.thumbnails.changed(this.thumbnailSource.key())
+	}
+
 	/** The account of a signed-in owner, given by its welcome (change `owner-auth`, design D8). */
 	account(): { name: string } | null {
 		return this.currentAccount
@@ -332,6 +378,7 @@ export class OnlineClient {
 		if (this.retry !== null) clearTimeout(this.retry)
 		this.retry = null
 		this.stopDeltas()
+		this.thumbnails?.stop()
 		this.gateway.setSharing(null)
 		this.link?.close()
 	}
@@ -516,6 +563,7 @@ export class OnlineClient {
 		if (this.participant !== null && patch && this.link) {
 			const message: PatchMessage = { t: 'patch', patch }
 			if (this.link.send(JSON.stringify(message))) this.pending.sent(patch)
+			this.thumbnailsChanged()
 		}
 		// After the patch, so that the server holds an element the step made (design D6).
 		this.sendSelection(delta)
@@ -535,8 +583,13 @@ export class OnlineClient {
 		} else if (message.t === 'welcome') {
 			this.joined(message)
 		} else if (message.t === 'patch' && this.participant !== null) {
+			this.seq = Math.max(this.seq, message.seq)
 			const patch = this.pending.incoming(message.from, this.participant, message.patch)
-			if (patch === null) return
+			if (patch === null) {
+				// An own patch back: the server numbered it.
+				this.thumbnailsChanged()
+				return
+			}
 			this.applying = true
 			try {
 				this.gateway.send({ type: 'remotePatch', patch, seq: message.seq, t: 0 }, false)
@@ -544,6 +597,7 @@ export class OnlineClient {
 				this.applying = false
 			}
 			this.want(patchAssets(patch))
+			this.thumbnailsChanged()
 		} else if (message.t === 'peers') {
 			this.peersArrived(message.peers)
 		} else if (message.t === 'cursor') {
@@ -605,6 +659,7 @@ export class OnlineClient {
 			this.applying = false
 		}
 		this.pending.clear()
+		this.seq = message.seq
 		this.participant = message.participant
 		this.currentRole = message.role
 		this.key = message.upload ?? null
@@ -625,5 +680,7 @@ export class OnlineClient {
 		this.slide = slideOf(message)
 		this.facilitationChanged()
 		this.want(namedAssets(message.document))
+		this.startThumbnails()
+		this.thumbnailsChanged()
 	}
 }

@@ -101,6 +101,7 @@ import type { ExportAnswer } from '../export/ExportDialog'
 import { exportFileName, exportFileNames, PRESENTATION_PART } from '../export/name'
 import { boxPageSize, framePageSize } from '../export/pdf'
 import { checkSize, pixelSize } from '../export/size'
+import { buildThumbnail, thumbnailBox } from '../export/thumbnail'
 import { stepTarget } from '../pages/navigation'
 import { type Box, slideCamera } from '../presentation/fit'
 import { starterFrame } from '../starter'
@@ -848,7 +849,8 @@ export class BoardGateway {
 		this.scene.apply(delta)
 		this.syncEditor(delta)
 		this.emit(delta)
-		for (const listener of this.deltaListeners) listener(delta)
+		// A background read of another page is local (change `board-thumbnails`, design D1b).
+		if (!this.quiet) for (const listener of this.deltaListeners) listener(delta)
 		// A patch of another participant may change the language of the document (change
 		// `online-images`: a refusal shown to a reader follows the owner's language).
 		if (input.type === 'remotePatch' && this.languageChanged()) {
@@ -2148,14 +2150,58 @@ export class BoardGateway {
 	 */
 	private readPages<T>(pageIds: readonly string[], read: (index: number) => T): T[] {
 		const original = this.currentPage()
-		const results = pageIds.map((id, index) => {
-			if (id !== this.currentPage()) this.send({ type: 'switchPage', id, t: performance.now() })
-			return read(index)
-		})
-		if (this.currentPage() !== original) {
-			this.send({ type: 'switchPage', id: original, t: performance.now() })
+		// The page switches of the read reach no `onDelta` listener (change `board-thumbnails`,
+		// design D1b): an online page sends no selection and no followed page for them, and the page
+		// and selection at the end are those of the start.
+		this.quiet = true
+		try {
+			const results = pageIds.map((id, index) => {
+				if (id !== this.currentPage()) this.send({ type: 'switchPage', id, t: performance.now() })
+				return read(index)
+			})
+			if (this.currentPage() !== original) {
+				this.send({ type: 'switchPage', id: original, t: performance.now() })
+			}
+			return results
+		} finally {
+			this.quiet = false
 		}
-		return results
+	}
+
+	/** True while `readPages` reads another page: its deltas reach no listener (design D1b). */
+	private quiet = false
+
+	/**
+	 * A signature of the first page in saved order (change `board-thumbnails`, design D1): its id,
+	 * its background and its shapes as the document holds them, so that a reorder, a background
+	 * or an edit of the first page changes it, and a change of another page leaves it as it was.
+	 */
+	firstPageKey(): string {
+		const first = this.pages()[0]
+		if (!first) return ''
+		const doc = this.board.document()
+		const shapes =
+			first.id === this.currentPage()
+				? doc.shapes
+				: (doc.pages?.find((p) => p.id === first.id)?.shapes ?? [])
+		return JSON.stringify([first.id, first.background ?? null, shapes])
+	}
+
+	/**
+	 * The PNG of the preview of the first page (design D1), `null` for a first page with no shape,
+	 * `undefined` (try later) while a gesture runs or a text is open. The snapshot is taken at once
+	 * through `readPages`, which enters the first page and comes back in the same task.
+	 */
+	firstPageThumbnail(): Promise<Uint8Array | null | undefined> {
+		if (this.pressed || this.editing() !== null) return Promise.resolve(undefined)
+		const first = this.pages()[0]
+		if (!first) return Promise.resolve(null)
+		const [snapshot] = this.readPages([first.id], () => {
+			const source = this.exportSource()
+			const box = thumbnailBox(boxOfParts(source.parts))
+			return box ? snapshotExport({ ...source, box }, 'png') : null
+		})
+		return snapshot ? buildThumbnail(snapshot) : Promise.resolve(null)
 	}
 
 	/** An export that could not be written: the alert names the file (spec `export`). */

@@ -373,6 +373,25 @@ describe('The template routes of the page', () => {
 })
 
 /**
+ * The previews of the boards (change `board-thumbnails`, design D2): only
+ * `src/app/collab/thumbnails.ts` names the `/board/<name>/thumbnail` route of the server.
+ */
+describe('The thumbnail route of the page', () => {
+	const files = sourceFiles(SRC)
+	const rel = (f: string) => relative(SRC, f).split('\\').join('/')
+	// A route is `/board/<name>/thumbnail`, never an import path such as '../export/thumbnail'.
+	const route = /\}\/thumbnail\b|\/board\/[^'"`\s]*\/thumbnail\b/
+
+	it('names /thumbnail in src/app/collab/thumbnails.ts only', () => {
+		const named = files
+			.filter((f) => !rel(f).endsWith('.test.ts'))
+			.filter((f) => route.test(readFileSync(f, 'utf8')))
+			.map(rel)
+		expect(named).toEqual(['app/collab/thumbnails.ts'])
+	})
+})
+
+/**
  * The catalogue of page templates (change `insert-page-template`, design D5): only
  * `src/app/collab/catalogue.ts` names the `/catalogue` routes of the server.
  */

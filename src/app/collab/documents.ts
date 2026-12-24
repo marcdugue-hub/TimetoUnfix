@@ -14,6 +14,8 @@ export interface BoardEntry {
 	name: string
 	title: string
 	updated: number
+	/** The revision of its stored preview, or null for none (change `board-thumbnails`). */
+	thumbnail?: number | null
 }
 
 /** A folder of an owner (change `board-folders`): `name` null for a default folder never named. */
@@ -125,7 +127,15 @@ function isEntry(value: unknown, date: 'updated' | 'deleted'): boolean {
 		entry !== null &&
 		typeof entry.name === 'string' &&
 		typeof entry.title === 'string' &&
-		typeof entry[date] === 'number'
+		typeof entry[date] === 'number' &&
+		isThumbnail(entry.thumbnail)
+	)
+}
+
+/** The revision of a preview: absent, null or a revision number (change `board-thumbnails`). */
+function isThumbnail(value: unknown): boolean {
+	return (
+		value === undefined || value === null || (Number.isInteger(value) && (value as number) >= 0)
 	)
 }
 

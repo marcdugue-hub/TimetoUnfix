@@ -10,6 +10,7 @@ import type { ServerLogo as Logo } from '../collab/theme'
 import { ShareDialog, type ShareDialogProps } from '../share/ShareDialog'
 import { templateReason } from '../templates/reasons'
 import { ServerLogo } from '../theme/ServerLogo'
+import { BoardPreview } from './BoardPreview'
 import { DeleteFolderDialog } from './DeleteFolderDialog'
 import { DocumentsAbout } from './DocumentsAbout'
 import { FolderGroup } from './FolderGroup'
@@ -44,6 +45,8 @@ export interface DocumentsCalls {
 	importBoard: (bytes: Uint8Array) => Promise<{ name: string } | Refused>
 	/** Saves `board` as the `.ttufx` file `name`, built in the browser (design D4). */
 	download: (board: string, name: string) => Promise<{ done: true } | Refused>
+	/** The stored preview of `board` for revision `rev`, or `null` (change `board-thumbnails`). */
+	thumbnail: (board: string, rev: number) => Promise<Blob | null>
 }
 
 /** The calls of New board from template (change `insert-page-template`, design D7), bound to the
@@ -514,6 +517,13 @@ export function DocumentsPage({
 	 * with Move to when `folder`, the board's folder under "My boards", is given. */
 	const boardRow = (entry: BoardEntry, folder?: string) => (
 		<li key={entry.name} className="documents-row">
+			<BoardPreview
+				href={boardAddress(entry.name)}
+				rev={entry.thumbnail ?? null}
+				read={(rev) =>
+					csrf === null ? Promise.resolve(null) : calls(csrf).thumbnail(entry.name, rev)
+				}
+			/>
 			{editing?.name === entry.name ? (
 				<form
 					className="documents-rename"

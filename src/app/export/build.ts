@@ -198,6 +198,19 @@ export async function buildFromSnapshot(
 	}
 	const size = pixelSize(box, choices.scale)
 	if (checkSize(size) === 'tooLarge') throw new TooLargeError()
+	return rasterize(await pngLayers(snapshot, choices), box, size)
+}
+
+/**
+ * The layers of the PNG of a snapshot, in paint order (design D4 of `export`): each run as the SVG
+ * file it would be, the background and the grid the choices ask for in the first one only, and the
+ * pictures between them. The preview of a board draws the same layers (change `board-thumbnails`).
+ */
+export async function pngLayers(
+	snapshot: ExportSnapshot,
+	choices: Pick<Choices, 'background' | 'grid'>,
+): Promise<Layer[]> {
+	const { box, shadowFilter } = snapshot
 	const layers: Layer[] = []
 	for (const layer of snapshot.layers) {
 		if (layer.type === 'picture') {
@@ -213,5 +226,5 @@ export async function buildFromSnapshot(
 				(await svgOfRun(layer, box, shadowFilter, drawn, snapshot.clip, snapshot.backgroundColor)),
 		})
 	}
-	return rasterize(layers, box, size)
+	return layers
 }

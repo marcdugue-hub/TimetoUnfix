@@ -51,6 +51,11 @@ export class Pending {
 		this.inFlight.push(new Set(patch.ops.map(keyOf)))
 	}
 
+	/** The number of own patches in flight (change `board-thumbnails`). */
+	size(): number {
+		return this.inFlight.length
+	}
+
 	/** Forgets every patch in flight: the board was given back. */
 	clear(): void {
 		this.inFlight.length = 0
