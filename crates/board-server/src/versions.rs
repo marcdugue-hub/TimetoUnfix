@@ -196,7 +196,9 @@ pub(crate) async fn restore(
             store.add_version(&key, "before-restore", &stored.doc, stored.seq)?;
             stored.doc = restored(&stored.doc, version);
             stored.seq += 1;
-            store.save(&key, &stored)
+            store.save(&key, &stored)?;
+            // Its preview shows the state before the restore (change `board-thumbnails`, D3).
+            store.remove_thumbnail(&key)
         })
         .await;
         drop(boards);

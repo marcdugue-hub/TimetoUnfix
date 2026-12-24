@@ -1331,6 +1331,17 @@ impl Store {
         Ok(changed == 1)
     }
 
+    /// Removes the preview of `document`, if any (change `board-thumbnails`, design D3).
+    pub(crate) fn remove_thumbnail(&self, document: &str) -> std::io::Result<()> {
+        let conn = self.conn.lock().map_err(failed)?;
+        conn.execute(
+            "DELETE FROM thumbnails WHERE document = ?1",
+            params![document],
+        )
+        .map_err(failed)?;
+        Ok(())
+    }
+
     /// The stored revision of `document`: 0 for a board never written.
     pub(crate) fn stored_seq(&self, document: &str) -> std::io::Result<u64> {
         let conn = self.conn.lock().map_err(failed)?;
@@ -1883,7 +1894,7 @@ impl Store {
     }
 
     /// Removes `document` for good (design D7): its rows of `documents`, `document_owners`,
-    /// `links`, `document_media`, `versions` and `board_folders`, in one transaction; nothing when it is no longer in the trash
+    /// `links`, `document_media`, `versions`, `board_folders` and `thumbnails`, in one transaction; nothing when it is no longer in the trash
     /// (a Restore landed after the check of the caller).
     pub(crate) fn remove_board(&self, document: &str) -> std::io::Result<()> {
         let mut conn = self.conn.lock().map_err(failed)?;
@@ -1910,6 +1921,8 @@ impl Store {
             "DELETE FROM versions WHERE document = ?1",
             // And its placement in a folder (change `board-folders`, design D2).
             "DELETE FROM board_folders WHERE document = ?1",
+            // And its preview (change `board-thumbnails`, design D3).
+            "DELETE FROM thumbnails WHERE document = ?1",
         ] {
             tx.execute(table, params![document]).map_err(failed)?;
         }
