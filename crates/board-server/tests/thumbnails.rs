@@ -319,4 +319,27 @@ mod the_server_keeps_one_preview_per_board_by_revision {
             "no preview naming b or c"
         );
     }
+
+    /// The server keeps one preview per board, by revision › A server restarted keeps its previews
+    #[tokio::test]
+    async fn a_server_restarted_keeps_its_previews() {
+        let (fake, config, a) = signed_in_with(&[A], "").await;
+        let socket = board_at(&a, "a", 0).await;
+        let png = test_png(7, 48);
+        assert_stored(&put_thumbnail(&a, "a", "0", &png).await);
+        drop(socket);
+        // The server started again on the same data directory.
+        let port = common::auth::free_port();
+        let again = board_server::Config {
+            listen: format!("127.0.0.1:{port}"),
+            public_url: Some(format!("http://127.0.0.1:{port}")),
+            ..config.clone()
+        };
+        let addr = start(again.clone()).await;
+        let a = Owner::sign_in(addr, &fake, &again, A).await;
+        let got = get_thumbnail(&a, "a", "0").await;
+        assert_eq!(got.status, 200, "{}", String::from_utf8_lossy(&got.body));
+        assert_eq!(got.body, png);
+        assert_eq!(count(&config, "PRAGMA user_version"), 11);
+    }
 }
