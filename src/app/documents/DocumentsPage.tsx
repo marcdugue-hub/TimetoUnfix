@@ -34,7 +34,7 @@ export interface DocumentsCalls {
 	forever: (board: string) => Promise<{ done: true } | Refused>
 	/** Creates a folder of the owner named `name` (change `board-folders`). */
 	createFolder: (name: string) => Promise<{ id: string } | Refused>
-	/** Renames the folder `id` of the owner `name`. */
+	/** Renames the folder `id` of the owner to `name`. */
 	renameFolder: (id: string, name: string) => Promise<{ done: true } | Refused>
 	/** Deletes the folder `id` of the owner; its boards go to the default folder. */
 	deleteFolder: (id: string) => Promise<{ done: true } | Refused>
