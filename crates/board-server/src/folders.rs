@@ -62,7 +62,11 @@ pub(crate) async fn create(
         match tokio::task::spawn_blocking(move || store.create_folder(owner, &key, &name, max))
             .await
         {
-            Ok(Ok(Ok(true))) => return answer(StatusCode::OK, json!({ "id": id })),
+            Ok(Ok(Ok(true))) => {
+                // Ids only: never a folder name, an owner name nor an owner id (Security).
+                crate::log::info("folder-created", json!({ "folder": id }));
+                return answer(StatusCode::OK, json!({ "id": id }));
+            }
             // A clash, practically impossible, draws again.
             Ok(Ok(Ok(false))) => {}
             Ok(Ok(Err(code))) => return refused(StatusCode::BAD_REQUEST, code),
@@ -96,7 +100,10 @@ pub(crate) async fn rename(
     let store = Arc::clone(&hub.store);
     let key = id.clone();
     match tokio::task::spawn_blocking(move || store.rename_folder(owner, &key, &name)).await {
-        Ok(Ok(Ok(()))) => StatusCode::NO_CONTENT.into_response(),
+        Ok(Ok(Ok(()))) => {
+            crate::log::info("folder-renamed", json!({ "folder": id }));
+            StatusCode::NO_CONTENT.into_response()
+        }
         Ok(Ok(Err(code))) => refused_folder(code),
         _ => unavailable(),
     }
@@ -115,7 +122,13 @@ pub(crate) async fn delete(
     let store = Arc::clone(&hub.store);
     let key = id.clone();
     match tokio::task::spawn_blocking(move || store.delete_folder(owner, &key)).await {
-        Ok(Ok(Ok(_))) => StatusCode::NO_CONTENT.into_response(),
+        Ok(Ok(Ok(returned))) => {
+            crate::log::info(
+                "folder-deleted",
+                json!({ "folder": id, "boards": returned }),
+            );
+            StatusCode::NO_CONTENT.into_response()
+        }
         Ok(Ok(Err(code))) => refused_folder(code),
         _ => unavailable(),
     }
@@ -150,9 +163,12 @@ pub(crate) async fn move_board(
         return not_found();
     };
     let store = Arc::clone(&hub.store);
-    let key = name.clone();
-    match tokio::task::spawn_blocking(move || store.move_board(&key, owner, &folder)).await {
-        Ok(Ok(true)) => StatusCode::NO_CONTENT.into_response(),
+    let (key, into) = (name.clone(), folder.clone());
+    match tokio::task::spawn_blocking(move || store.move_board(&key, owner, &into)).await {
+        Ok(Ok(true)) => {
+            crate::log::info("board-moved", json!({ "board": name, "folder": folder }));
+            StatusCode::NO_CONTENT.into_response()
+        }
         Ok(Ok(false)) => not_found(),
         _ => unavailable(),
     }
