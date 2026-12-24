@@ -12,6 +12,7 @@ use serde_json::Value;
 
 const A: &str = "a@example.test";
 const B: &str = "b@example.test";
+const C: &str = "c@example.test";
 
 /// Signs `email` in with Google, the `name` and `given_name` claims given when not empty.
 async fn owner_named(
@@ -361,5 +362,67 @@ mod each_owner_has_a_default_folder_that_cannot_be_deleted {
         assert_eq!(folder["name"], "Ada", "{list}");
         assert_eq!(folder["id"], default.as_str(), "{list}");
         assert_eq!(entry(&list, "mine", "a")["folder"], default.as_str());
+    }
+}
+
+mod existing_boards_are_in_their_creators_default_folder_after_the_migration {
+    use super::*;
+
+    /// The ids of the owners of `board` in the order of its list, read by `owner`.
+    async fn owner_ids(owner: &Owner, board: &str) -> Vec<i64> {
+        let answer = owner.read_owners(board).await;
+        assert_eq!(
+            answer.status,
+            200,
+            "{}",
+            String::from_utf8_lossy(&answer.body)
+        );
+        answer.json()["owners"]
+            .as_array()
+            .expect("owners")
+            .iter()
+            .map(|o| o["id"].as_i64().expect("an id"))
+            .collect()
+    }
+
+    /// Existing boards are in their creator's default folder after the migration › The boards of an older database land in the default folders
+    #[tokio::test]
+    async fn the_boards_of_an_older_database_land_in_the_default_folders() {
+        let fake = board_oidc_fake::start().await.expect("the fake provider");
+        let config = common::auth::config_signed_in(&fake, &[A, B, C]);
+        common::auth::version_9_database(&config.data_dir, &[A, B, C]);
+        let addr = start(config.clone()).await;
+        let a = owner_named(addr, &fake, &config, A, "Ada Lovelace", "").await;
+        let b = owner_named(addr, &fake, &config, B, "Bea Example", "").await;
+        let list = documents(&a).await;
+        let a_default = default_folder(&list)["id"]
+            .as_str()
+            .expect("an id")
+            .to_owned();
+        for board in ["a", "s", "old"] {
+            assert_eq!(
+                entry(&list, "mine", board)["folder"],
+                a_default.as_str(),
+                "{board}: {list}"
+            );
+        }
+        assert_eq!(entry(&list, "trash", "t")["title"], "Trashed", "{list}");
+        assert_eq!(entry(&list, "mine", "a")["title"], "Alpha", "{list}");
+        assert_eq!(entry(&list, "mine", "a")["updated"], 1_000_000, "{list}");
+        assert_eq!(entry(&list, "mine", "old")["title"], "Old", "{list}");
+        let list = documents(&b).await;
+        let b_default = default_folder(&list)["id"]
+            .as_str()
+            .expect("an id")
+            .to_owned();
+        let shared = entry(&list, "shared", "s");
+        assert_eq!(shared["folder"]["id"], a_default.as_str(), "{list}");
+        assert_eq!(shared["updated"], 2_000_000, "{list}");
+        let rest = entry(&list, "mine", "r");
+        assert_eq!(rest["folder"], b_default.as_str(), "{list}");
+        assert_eq!(rest["title"], "Rest", "{list}");
+        assert_eq!(rest["updated"], 3_000_000, "{list}");
+        assert_eq!(owner_ids(&a, "s").await, vec![1, 2]);
+        assert_eq!(owner_ids(&b, "r").await, vec![2, 3]);
     }
 }
