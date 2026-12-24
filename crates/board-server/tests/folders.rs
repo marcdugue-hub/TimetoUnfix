@@ -180,6 +180,17 @@ async fn server_with(owners: &[&str], extra: &str) -> (FakeProvider, Config, std
     (fake, config, addr)
 }
 
+/// True when `value` holds, at any depth, the number `id` or the string of it.
+fn names_id(value: &Value, id: i64) -> bool {
+    match value {
+        Value::Number(n) => n.as_i64() == Some(id),
+        Value::String(s) => s == &id.to_string(),
+        Value::Array(items) => items.iter().any(|v| names_id(v, id)),
+        Value::Object(fields) => fields.values().any(|v| names_id(v, id)),
+        _ => false,
+    }
+}
+
 mod an_owner_creates_renames_and_deletes_its_folders {
     use super::*;
 
@@ -590,6 +601,50 @@ mod only_the_creator_manages_its_folders_and_moves_its_boards {
             entry(&list, "mine", "t")["folder"],
             default_folder(&list)["id"]
         );
+    }
+    /// Only the creator manages its folders and moves its boards › The logs of folders hold no folder name
+    #[tokio::test]
+    async fn the_logs_of_folders_hold_no_folder_name() {
+        let fake = board_oidc_fake::start().await.expect("the fake provider");
+        // Four accounts made before A, so that A's id is not a small count of the lines.
+        let mut whitelist = vec!["o1@example.test", "o2@example.test", "o3@example.test", B];
+        whitelist.push(A);
+        let text = common::auth::signed_in_text(&fake, &whitelist, "");
+        let config = Config::parse(&text).expect("a configuration");
+        let server = common::process::Process::start(&text);
+        for email in &whitelist[..4] {
+            common::auth::sign_in(server.addr, &fake, email, "google").await;
+        }
+        let a = owner_named(server.addr, &fake, &config, A, "Ada Lovelace", "Augusta").await;
+        let id = common::auth::count(&config, "SELECT MAX(id) FROM owners");
+        assert!(id > 4, "A's id {id}");
+        let _ = a.join("a").await;
+        let folder = create_folder(&a, "Secret clients").await;
+        assert_eq!(
+            rename_folder(&a, &folder, "Hidden clients").await.status,
+            204
+        );
+        moved(&a, "a", &folder).await;
+        assert_eq!(delete_folder(&a, &folder).await.status, 204);
+        for event in [
+            "folder-created",
+            "folder-renamed",
+            "board-moved",
+            "folder-deleted",
+        ] {
+            assert!(
+                !server.wait_events(event).await.is_empty(),
+                "no {event} in {:?}",
+                server.lines()
+            );
+        }
+        for line in server.lines() {
+            for word in ["Secret clients", "Hidden clients", "Lovelace", "Augusta"] {
+                assert!(!line.contains(word), "{word} in {line}");
+            }
+            let value: Value = serde_json::from_str(&line).expect("a JSON line");
+            assert!(!names_id(&value, id), "A's id {id} in {line}");
+        }
     }
 }
 
