@@ -832,3 +832,47 @@ mod sharing_a_board_neither_copies_nor_moves_it {
         assert_eq!(list["mine"], serde_json::json!([]), "{list}");
     }
 }
+
+mod the_trash_keeps_the_folder_of_a_board {
+    use super::*;
+
+    /// The trash keeps the folder of a board › The server forgets the folder of a board deleted for good
+    #[tokio::test]
+    async fn the_server_forgets_the_folder_of_a_board_deleted_for_good() {
+        let (fake, config, addr) =
+            server_with(&[A], "trash_seconds = 1\nmedia_gc_seconds = 1").await;
+        let a = owner_named(addr, &fake, &config, A, "Ada Lovelace", "Ada").await;
+        let clients = create_folder(&a, "Clients").await;
+        for board in ["a", "b"] {
+            let (socket, _) = a.join(board).await;
+            drop(socket);
+            moved(&a, board, &clients).await;
+            assert_eq!(
+                by(&a, "DELETE", &format!("/board/{board}"), "")
+                    .await
+                    .status,
+                204
+            );
+        }
+        assert_eq!(by(&a, "DELETE", "/board/a/forever", "").await.status, 204);
+        tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+        assert_eq!(
+            common::auth::count(
+                &config,
+                "SELECT COUNT(*) FROM documents WHERE name IN ('a', 'b')"
+            ),
+            0,
+            "both boards are removed"
+        );
+        assert_eq!(
+            common::auth::count(
+                &config,
+                "SELECT COUNT(*) FROM board_folders WHERE document IN ('a', 'b')"
+            ),
+            0,
+            "no placement names a nor b"
+        );
+        let list = documents(&a).await;
+        assert_eq!(folder_named(&list, "Clients")["id"], clients.as_str());
+    }
+}
