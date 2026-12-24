@@ -10,9 +10,15 @@ import type { ServerLogo as Logo } from '../collab/theme'
 import { ShareDialog, type ShareDialogProps } from '../share/ShareDialog'
 import { templateReason } from '../templates/reasons'
 import { ServerLogo } from '../theme/ServerLogo'
+import { DeleteFolderDialog } from './DeleteFolderDialog'
 import { DocumentsAbout } from './DocumentsAbout'
+import { FolderGroup } from './FolderGroup'
+import { FolderNameDialog } from './FolderNameDialog'
+import { type FolderLabels, folderLabel, myFolders, sharedGroups } from './folders'
 import { MoreMenu } from './MoreMenu'
+import { MoveToDialog } from './MoveToDialog'
 import { NewFromTemplateDialog } from './NewFromTemplateDialog'
+import { folderMenuGroups, rowMenuGroups } from './rowMenu'
 import { matches } from './search'
 import { type TemplatesCalls, TemplatesCard } from './TemplatesCard'
 import { type VersionsCalls, VersionsDialog } from './VersionsDialog'
@@ -26,6 +32,14 @@ export interface DocumentsCalls {
 	remove: (board: string) => Promise<{ done: true } | Refused>
 	restore: (board: string) => Promise<{ done: true } | Refused>
 	forever: (board: string) => Promise<{ done: true } | Refused>
+	/** Creates a folder of the owner named `name` (change `board-folders`). */
+	createFolder: (name: string) => Promise<{ id: string } | Refused>
+	/** Renames the folder `id` of the owner to `name`. */
+	renameFolder: (id: string, name: string) => Promise<{ done: true } | Refused>
+	/** Deletes the folder `id` of the owner; its boards go to the default folder. */
+	deleteFolder: (id: string) => Promise<{ done: true } | Refused>
+	/** Moves `board` of the owner into its folder `folder`. */
+	moveBoard: (board: string, folder: string) => Promise<{ done: true } | Refused>
 	/** Sends the `.ttufx` bytes `bytes` to become a new board (change `online-import-export`). */
 	importBoard: (bytes: Uint8Array) => Promise<{ name: string } | Refused>
 	/** Saves `board` as the `.ttufx` file `name`, built in the browser (design D4). */
@@ -183,6 +197,33 @@ export function DocumentsPage({
 	/** Whether the last deletion of the account was refused, and whether it was done. */
 	const [deleteFailed, setDeleteFailed] = useState(false)
 	const [deleted, setDeleted] = useState(false)
+	/** The dialog New folder is open, with the text of its last refusal (change `board-folders`). */
+	const [naming, setNaming] = useState<{ refusal: string | null } | null>(null)
+	/** The button New folder, to give the focus back when its dialog closes. */
+	const newFolderButton = useRef<HTMLButtonElement>(null)
+	const closeNaming = useCallback(() => {
+		setNaming(null)
+		newFolderButton.current?.focus()
+	}, [])
+	/** The folder being renamed, with the text of the last refusal. */
+	const [renamingFolder, setRenamingFolder] = useState<{
+		id: string
+		name: string
+		refusal: string | null
+	} | null>(null)
+	/** The board whose dialog Move to is open, with its folder (change `board-folders`). */
+	const [moving, setMoving] = useState<{ name: string; title: string; folder: string } | null>(null)
+	/** The board whose More button takes the focus once the listing is drawn again. */
+	const focusRow = useRef<string | null>(null)
+	useEffect(() => {
+		if (list === null || focusRow.current === null) return
+		moreButtons.current.get(focusRow.current)?.focus()
+		focusRow.current = null
+	}, [list])
+	/** The folder whose deletion is being confirmed. */
+	const [deletingFolder, setDeletingFolder] = useState<{ id: string; name: string } | null>(null)
+	/** The More button of each custom folder, by folder id, to give the focus back. */
+	const folderButtons = useRef(new Map<string, HTMLButtonElement>())
 
 	useEffect(() => {
 		let cancelled = false
@@ -297,6 +338,62 @@ export function DocumentsPage({
 		await reload()
 	}
 
+	/** The reason shown for the refusal `code` of a folder name (change `board-folders`). */
+	const folderReason = (code: string): Key =>
+		code === 'too-many-folders'
+			? 'folders.tooMany'
+			: code === 'bad-folder-name'
+				? 'folders.badName'
+				: 'folders.failed'
+
+	/** New folder, confirmed: the folder created, then the listing read again (design D6). */
+	const createFolder = async (name: string) => {
+		if (csrf === null) return
+		const answer = await calls(csrf).createFolder(name)
+		if ('refused' in answer) {
+			setNaming({
+				refusal: t('folders.createRefused').replace('{reason}', t(folderReason(answer.refused))),
+			})
+			return
+		}
+		setNaming(null)
+		await reload()
+		newFolderButton.current?.focus()
+	}
+
+	/** Rename folder, confirmed: the folder renamed, then the listing read again and the focus on
+	 * its More button (design D6). */
+	const renameFolder = async (id: string, name: string) => {
+		if (csrf === null) return
+		const answer = await calls(csrf).renameFolder(id, name)
+		if ('refused' in answer) {
+			setRenamingFolder({
+				id,
+				name,
+				refusal: t('folders.renameRefused').replace('{reason}', t(folderReason(answer.refused))),
+			})
+			return
+		}
+		setRenamingFolder(null)
+		await reload()
+		folderButtons.current.get(id)?.focus()
+	}
+
+	/** Runs the action `action` of the More menu of the folder `folder` (design D6). */
+	const chooseForFolder = (folder: { id: string; name: string }, action: string) => {
+		if (action === 'rename') setRenamingFolder({ ...folder, refusal: null })
+		if (action === 'delete') setDeletingFolder(folder)
+	}
+
+	/** Delete of a folder, confirmed: the server returns its boards to the default folder, then the
+	 * listing is read again (design D6). */
+	const deleteFolder = async (id: string) => {
+		setDeletingFolder(null)
+		if (csrf === null) return
+		await calls(csrf).deleteFolder(id)
+		await reload()
+	}
+
 	/** The title shown for `entry`: its own, or "Untitled board". */
 	const shown = (entry: { title: string }) => entry.title || t('documents.untitled')
 
@@ -339,6 +436,20 @@ export function DocumentsPage({
 		const answer = await boardCalls.readPages()
 		if (!('refused' in answer))
 			setSharing({ name: entry.name, pages: answer.pages, calls: boardCalls })
+	}
+
+	/** Move to, confirmed: the board moved into `folder` unless it is already there, then the
+	 * listing read again and the focus on the More button of its row (change `board-folders`). */
+	const moveTo = async (board: string, from: string, folder: string) => {
+		setMoving(null)
+		if (csrf === null || folder === from) {
+			moreButtons.current.get(board)?.focus()
+			return
+		}
+		await calls(csrf).moveBoard(board, folder)
+		// The row is drawn again in its new folder: its More button takes the focus once drawn.
+		focusRow.current = board
+		await reload()
 	}
 
 	/** Runs the action `id` of the More menu of `entry` (design D6). */
@@ -399,55 +510,107 @@ export function DocumentsPage({
 		)
 	}
 	const date = new Intl.DateTimeFormat(navigator.language, { dateStyle: 'medium' })
-	const boards = (name: Key, entries: BoardEntry[], actions?: ReactNode) => (
-		<section className="documents-section" aria-label={t(name)}>
-			<h2>{t(name)}</h2>
+	/** The row of the board `entry`: its title (or the title field), its date and its More menu;
+	 * with Move to when `folder`, the board's folder under "My boards", is given. */
+	const boardRow = (entry: BoardEntry, folder?: string) => (
+		<li key={entry.name} className="documents-row">
+			{editing?.name === entry.name ? (
+				<form
+					className="documents-rename"
+					onSubmit={(event) => {
+						event.preventDefault()
+						void rename()
+					}}
+				>
+					<input
+						aria-label={t('documents.titleField')}
+						value={editing.title}
+						// biome-ignore lint/a11y/noAutofocus: the field opens on the user's own press
+						autoFocus
+						onChange={(event) => setEditing({ ...editing, title: event.target.value })}
+						onKeyDown={(event) => {
+							if (event.key === 'Escape') setEditing(null)
+						}}
+					/>
+					<button type="submit">{t('documents.ok')}</button>
+				</form>
+			) : (
+				<a data-testid="board-title" href={boardAddress(entry.name)}>
+					{shown(entry)}
+				</a>
+			)}
+			<span className="documents-date">{date.format(new Date(entry.updated))}</span>
+			<MoreMenu
+				t={t}
+				title={shown(entry)}
+				open={openMenu === entry.name}
+				onOpenChange={(open) => setOpenMenu(open ? entry.name : null)}
+				onChoose={(id) =>
+					id === 'move' && folder !== undefined
+						? setMoving({ name: entry.name, title: shown(entry), folder })
+						: choose(entry, id)
+				}
+				groups={rowMenuGroups({ move: folder !== undefined })}
+				buttonRef={(element) => {
+					if (element) moreButtons.current.set(entry.name, element)
+					else moreButtons.current.delete(entry.name)
+				}}
+			/>
+		</li>
+	)
+	/** The words the grouping of the folders needs (change `board-folders`, design D6). */
+	const labels: FolderLabels = {
+		untitled: t('documents.untitled'),
+		defaultFolder: t('folders.defaultFolder'),
+	}
+	/** The card "Shared with me": the folders of the creators, each followed by its creator's
+	 * name, without any folder action (design D6). */
+	const shared = (listing: DocumentsList) => (
+		<section className="documents-section" aria-label={t('documents.shared')}>
+			<h2>{t('documents.shared')}</h2>
+			{sharedGroups(listing, query, labels).map(({ folder, creator, boards }) => (
+				<FolderGroup
+					key={folder.id}
+					label={folderLabel(folder, labels.defaultFolder)}
+					creator={creator}
+					empty={t('folders.empty')}
+				>
+					{boards.map((entry) => boardRow(entry))}
+				</FolderGroup>
+			))}
+		</section>
+	)
+	/** The card "My boards": its actions, then its folders in order (design D6). */
+	const mine = (listing: DocumentsList, actions: ReactNode) => (
+		<section className="documents-section" aria-label={t('documents.mine')}>
+			<h2>{t('documents.mine')}</h2>
 			{actions}
-			<ul>
-				{entries
-					.filter((entry) => matches(shown(entry), query))
-					.map((entry) => (
-						<li key={entry.name} className="documents-row">
-							{editing?.name === entry.name ? (
-								<form
-									className="documents-rename"
-									onSubmit={(event) => {
-										event.preventDefault()
-										void rename()
-									}}
-								>
-									<input
-										aria-label={t('documents.titleField')}
-										value={editing.title}
-										// biome-ignore lint/a11y/noAutofocus: the field opens on the user's own press
-										autoFocus
-										onChange={(event) => setEditing({ ...editing, title: event.target.value })}
-										onKeyDown={(event) => {
-											if (event.key === 'Escape') setEditing(null)
-										}}
-									/>
-									<button type="submit">{t('documents.ok')}</button>
-								</form>
-							) : (
-								<a data-testid="board-title" href={boardAddress(entry.name)}>
-									{shown(entry)}
-								</a>
-							)}
-							<span className="documents-date">{date.format(new Date(entry.updated))}</span>
+			{myFolders(listing, query, labels).map(({ folder, boards }) => (
+				<FolderGroup
+					key={folder.id}
+					label={folderLabel(folder, labels.defaultFolder)}
+					empty={t('folders.empty')}
+					actions={
+						folder.default ? undefined : (
 							<MoreMenu
 								t={t}
-								title={shown(entry)}
-								open={openMenu === entry.name}
-								onOpenChange={(open) => setOpenMenu(open ? entry.name : null)}
-								onChoose={(id) => choose(entry, id)}
+								title={folderLabel(folder, labels.defaultFolder)}
+								name={t('folders.moreFor').replace('{name}', folder.name ?? '')}
+								groups={folderMenuGroups()}
+								open={openMenu === `folder:${folder.id}`}
+								onOpenChange={(open) => setOpenMenu(open ? `folder:${folder.id}` : null)}
+								onChoose={(id) => chooseForFolder({ id: folder.id, name: folder.name ?? '' }, id)}
 								buttonRef={(element) => {
-									if (element) moreButtons.current.set(entry.name, element)
-									else moreButtons.current.delete(entry.name)
+									if (element) folderButtons.current.set(folder.id, element)
+									else folderButtons.current.delete(folder.id)
 								}}
 							/>
-						</li>
-					))}
-			</ul>
+						)
+					}
+				>
+					{boards.map((entry) => boardRow(entry, entry.folder))}
+				</FolderGroup>
+			))}
 		</section>
 	)
 	const trash = (entries: TrashEntry[]) => (
@@ -538,9 +701,8 @@ export function DocumentsPage({
 				)}
 				{list && (
 					<div className="documents-list" data-testid="documents-list">
-						{boards(
-							'documents.mine',
-							list.mine,
+						{mine(
+							list,
 							// New board and Import a board lead the card My boards (change
 							// `personal-page-templates`, design D12).
 							<div className="documents-card-actions">
@@ -567,9 +729,19 @@ export function DocumentsPage({
 								>
 									{t('documents.fromTemplate')}
 								</button>
+								{/* New folder (change `board-folders`, design D6). */}
+								<button
+									ref={newFolderButton}
+									type="button"
+									className="documents-button"
+									aria-haspopup="dialog"
+									onClick={() => setNaming({ refusal: null })}
+								>
+									{t('folders.new')}
+								</button>
 							</div>,
 						)}
-						{boards('documents.shared', list.shared)}
+						{shared(list)}
 						{templateCalls !== null && (
 							<TemplatesCard
 								key={templatesRead}
@@ -605,6 +777,65 @@ export function DocumentsPage({
 						onCopy={(id) => void copyTemplate(id)}
 						notice={copyNotice}
 						onClose={closeFromTemplate}
+					/>
+				)}
+				{naming && (
+					<FolderNameDialog
+						t={t}
+						title={t('folders.new')}
+						submit={t('folders.create')}
+						refusal={naming.refusal}
+						onSubmit={(name) => void createFolder(name)}
+						onClose={closeNaming}
+					/>
+				)}
+				{renamingFolder && (
+					<FolderNameDialog
+						t={t}
+						title={t('folders.renameTitle')}
+						submit={t('documents.rename')}
+						initial={renamingFolder.name}
+						refusal={renamingFolder.refusal}
+						onSubmit={(name) => void renameFolder(renamingFolder.id, name)}
+						onClose={() => {
+							setRenamingFolder(null)
+							folderButtons.current.get(renamingFolder.id)?.focus()
+						}}
+					/>
+				)}
+				{moving && list && (
+					<MoveToDialog
+						t={t}
+						title={moving.title}
+						folders={myFolders(list, '', labels).map(({ folder }) => ({
+							id: folder.id,
+							label: folderLabel(folder, labels.defaultFolder),
+						}))}
+						current={moving.folder}
+						onMove={(folder) => void moveTo(moving.name, moving.folder, folder)}
+						onClose={() => {
+							setMoving(null)
+							moreButtons.current.get(moving.name)?.focus()
+						}}
+					/>
+				)}
+				{deletingFolder && list && (
+					<DeleteFolderDialog
+						t={t}
+						name={deletingFolder.name}
+						defaultName={folderLabel(
+							list.folders.find((folder) => folder.default) ?? {
+								id: '',
+								name: null,
+								default: true,
+							},
+							labels.defaultFolder,
+						)}
+						onConfirm={() => void deleteFolder(deletingFolder.id)}
+						onClose={() => {
+							setDeletingFolder(null)
+							folderButtons.current.get(deletingFolder.id)?.focus()
+						}}
 					/>
 				)}
 				{deleting && (

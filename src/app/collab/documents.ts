@@ -1,6 +1,7 @@
 /**
  * The documents page on the page (change `documents-page`, design D8): the only module of the page
- * that names `/documents` and the board routes of design D2, on the page's own origin, with the
+ * that names `/documents`, the board routes of design D2 and the folder routes (change
+ * `board-folders`, design D6), on the page's own origin, with the
  * CSRF token of the owner's session. It takes `fetch` as a parameter, so that tests drive it
  * without a server.
  */
@@ -15,6 +16,24 @@ export interface BoardEntry {
 	updated: number
 }
 
+/** A folder of an owner (change `board-folders`): `name` null for a default folder never named. */
+export interface Folder {
+	id: string
+	name: string | null
+	default: boolean
+}
+
+/** A board of "My boards" with the id of its folder. */
+export interface MineEntry extends BoardEntry {
+	folder: string
+}
+
+/** A board of "Shared with me" with its creator's folder and display name. */
+export interface SharedEntry extends BoardEntry {
+	folder: Folder
+	creator: string
+}
+
 /** A board of the trash: its name, title and the time it was deleted (ms). */
 export interface TrashEntry {
 	name: string
@@ -24,8 +43,9 @@ export interface TrashEntry {
 
 /** The boards of the signed-in owner. */
 export interface DocumentsList {
-	mine: BoardEntry[]
-	shared: BoardEntry[]
+	folders: Folder[]
+	mine: MineEntry[]
+	shared: SharedEntry[]
 	trash: TrashEntry[]
 }
 
@@ -109,20 +129,36 @@ function isEntry(value: unknown, date: 'updated' | 'deleted'): boolean {
 	)
 }
 
-/** The boards of the signed-in owner. */
+function isFolder(value: unknown): boolean {
+	const folder = value as Record<string, unknown> | null
+	return (
+		typeof folder === 'object' &&
+		folder !== null &&
+		typeof folder.id === 'string' &&
+		(typeof folder.name === 'string' || folder.name === null) &&
+		typeof folder.default === 'boolean'
+	)
+}
+
+/** The boards and folders of the signed-in owner. */
 export async function readDocuments(
 	fetcher: Fetcher,
 	csrf: string,
 ): Promise<DocumentsList | Refused> {
 	const answer = await call(fetcher, DOCUMENTS, csrf, 'GET')
 	if (isRefused(answer)) return answer
-	const { mine, shared, trash } = answer
-	const all = (list: unknown, date: 'updated' | 'deleted') =>
-		Array.isArray(list) && list.every((entry) => isEntry(entry, date))
-	if (!all(mine, 'updated') || !all(shared, 'updated') || !all(trash, 'deleted')) {
-		return UNAVAILABLE
-	}
-	return answer as unknown as DocumentsList
+	const { folders, mine, shared, trash } = answer
+	const all = (list: unknown, valid: (entry: Record<string, unknown>) => boolean) =>
+		Array.isArray(list) && list.every((entry) => valid(entry as Record<string, unknown>))
+	const valid =
+		all(folders, isFolder) &&
+		all(mine, (e) => isEntry(e, 'updated') && typeof e.folder === 'string') &&
+		all(
+			shared,
+			(e) => isEntry(e, 'updated') && isFolder(e.folder) && typeof e.creator === 'string',
+		) &&
+		all(trash, (e) => isEntry(e, 'deleted'))
+	return valid ? (answer as unknown as DocumentsList) : UNAVAILABLE
 }
 
 /** A name answered by the server, or the refusal. */
@@ -267,6 +303,51 @@ export async function readBoardFile(
 		assets.push({ id, bytes })
 	}
 	return { ...answer, assets }
+}
+
+/** The address of the folders, or of the folder `id` and its route `rest`. */
+function folderAddress(id?: string, rest = ''): string {
+	return id === undefined ? '/folders' : `/folders/${encodeURIComponent(id)}${rest}`
+}
+
+/** Creates a folder of the signed-in owner named `name`: its id (change `board-folders`). */
+export async function createFolder(
+	fetcher: Fetcher,
+	csrf: string,
+	name: string,
+): Promise<{ id: string } | Refused> {
+	const answer = await call(fetcher, folderAddress(), csrf, 'POST', { name })
+	if (isRefused(answer)) return answer
+	return typeof answer.id === 'string' ? { id: answer.id } : UNAVAILABLE
+}
+
+/** Renames the folder `id` of the signed-in owner. */
+export async function renameFolder(
+	fetcher: Fetcher,
+	csrf: string,
+	id: string,
+	name: string,
+): Promise<{ done: true } | Refused> {
+	return done(await call(fetcher, folderAddress(id, '/name'), csrf, 'PUT', { name }))
+}
+
+/** Deletes the folder `id` of the signed-in owner; its boards go back to the default folder. */
+export async function deleteFolder(
+	fetcher: Fetcher,
+	csrf: string,
+	id: string,
+): Promise<{ done: true } | Refused> {
+	return done(await call(fetcher, folderAddress(id), csrf, 'DELETE'))
+}
+
+/** Moves `board` into the folder `folder` of the signed-in owner. */
+export async function moveBoard(
+	fetcher: Fetcher,
+	csrf: string,
+	board: string,
+	folder: string,
+): Promise<{ done: true } | Refused> {
+	return done(await call(fetcher, boardAddress(board, '/folder'), csrf, 'PUT', { folder }))
 }
 
 /** The address of the documents page. */

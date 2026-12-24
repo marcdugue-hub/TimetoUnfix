@@ -19,6 +19,7 @@ export async function onDocuments(
 	server: SignedInServer,
 	owner: TestOwner,
 	locale = 'en-US',
+	givenName?: string,
 ): Promise<Page> {
 	const context = await browser.newContext({ locale })
 	const page = await context.newPage()
@@ -28,7 +29,8 @@ export async function onDocuments(
 		? page.getByRole('link', { name: 'Se connecter avec Google' })
 		: signInWith(page, 'Google')
 	await link.click()
-	await confirmAtProvider(page, owner.email, { name: owner.name })
+	// The given name names the default folder (change `board-folders`); left out, no claim.
+	await confirmAtProvider(page, owner.email, { name: owner.name, givenName })
 	await expect(page.getByTestId('documents-list')).toBeVisible()
 	return page
 }

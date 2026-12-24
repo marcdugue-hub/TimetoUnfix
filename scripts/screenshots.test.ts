@@ -158,6 +158,13 @@ describe('The navigation screens are declared', () => {
 			// The six of the personal templates (change `personal-page-templates`, online).
 			'documents-templates',
 			'documents-templates-fr',
+			// The six of the folders (change `board-folders`, online).
+			'documents-folders',
+			'documents-folders-fr',
+			'documents-move-to',
+			'documents-move-to-fr',
+			'documents-delete-folder',
+			'documents-delete-folder-fr',
 			'template-editor',
 			'template-editor-fr',
 			'template-export-menu',

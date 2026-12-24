@@ -150,19 +150,27 @@ test.describe('The documents page sets its primary and destructive actions apart
 		expect(await computed(fromTemplate, 'border-top-style')).toBe('solid')
 		expect(await computed(fromTemplate, 'border-top-color')).toBe('rgb(138, 138, 138)')
 		expect(await computed(fromTemplate, 'color')).toBe('rgb(26, 26, 26)')
-		// New board from template comes right after Import a board.
+		const newFolder = button(page, 'New folder')
+		expect(await computed(newFolder, 'background-color')).toBe('rgb(255, 255, 255)')
+		expect(await computed(newFolder, 'border-top-width')).toBe('1px')
+		expect(await computed(newFolder, 'border-top-style')).toBe('solid')
+		expect(await computed(newFolder, 'border-top-color')).toBe('rgb(138, 138, 138)')
+		expect(await computed(newFolder, 'color')).toBe('rgb(26, 26, 26)')
+		// New board from template comes right after Import a board, New folder right after it.
 		const order = await section(page, 'My boards')
 			.getByRole('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.textContent?.trim() ?? ''))
 		expect(order[order.indexOf('Import a board') + 1]).toBe('New board from template')
-		// The three inside the card My boards, below its heading and above the row of Plan.
+		expect(order[order.indexOf('New board from template') + 1]).toBe('New folder')
+		// The four inside the card My boards, below its heading and above the row of Plan.
 		const mine = section(page, 'My boards')
 		await expect(button(mine, 'New board')).toBeVisible()
 		await expect(button(mine, 'Import a board')).toBeVisible()
 		await expect(button(mine, 'New board from template')).toBeVisible()
+		await expect(button(mine, 'New folder')).toBeVisible()
 		const heading = await box(mine.getByRole('heading', { name: 'My boards' }))
 		const plan = await box(row(page, 'My boards', 'Plan'))
-		for (const control of [create, importing, fromTemplate]) {
+		for (const control of [create, importing, fromTemplate, newFolder]) {
 			const at = await box(control)
 			expect(at.y).toBeGreaterThanOrEqual(heading.y + heading.height)
 			expect(at.y + at.height).toBeLessThanOrEqual(plan.y)
@@ -213,6 +221,36 @@ test.describe('The documents page sets its primary and destructive actions apart
 		await page.context().close()
 	})
 
+	test('The deletion of a folder wears the danger colour', async ({ browser }) => {
+		const page = await openPage(browser, owner(10), async (p) => {
+			expect((await callServer(p, 'POST', '/folders', { name: 'Clients' })).status).toBe(200)
+		})
+		const danger = 'rgb(179, 38, 30)'
+		await button(section(page, 'My boards'), 'More actions for folder Clients').click()
+		const menu = page.getByRole('menu', { name: 'More actions for folder Clients' })
+		const kinds = await menu.evaluate((element) =>
+			Array.from(element.children).map((child) =>
+				child.getAttribute('role') === 'separator' ? '-' : (child.textContent ?? '').trim(),
+			),
+		)
+		expect(kinds).toEqual(['Rename', '-', 'Delete'])
+		expect(await computed(menu.getByRole('menuitem', { name: 'Rename' }), 'color')).toBe(
+			'rgb(26, 26, 26)',
+		)
+		const del = menu.getByRole('menuitem', { name: 'Delete' })
+		expect(await computed(del, 'color')).toBe(danger)
+		await del.click()
+		const dialog = page.getByRole('dialog', { name: 'Delete this folder?' })
+		await expect(dialog).toBeVisible()
+		const confirm = button(dialog, 'Delete')
+		expect([
+			await computed(confirm, 'color'),
+			await computed(confirm, 'background-color'),
+		]).toContain(danger)
+		expect(await computed(button(dialog, 'Cancel'), 'color')).toBe('rgb(26, 26, 26)')
+		await page.context().close()
+	})
+
 	test('Delete is set apart at the end of a board row', async ({ browser }) => {
 		const page = await openPage(browser, owner(2), async (p) => {
 			await boardTitled(p, 'Plan')
@@ -227,19 +265,29 @@ test.describe('The documents page sets its primary and destructive actions apart
 			'Share',
 			'Versions',
 			'Download',
+			'Move to',
 			'Delete',
 		])
-		// One separator, between Download and Delete: the other items follow one another.
+		// One separator, between Move to and Delete: the other items follow one another.
 		const kinds = await menu.evaluate((element) =>
 			Array.from(element.children).map((child) =>
 				child.getAttribute('role') === 'separator' ? '-' : (child.textContent ?? '').trim(),
 			),
 		)
-		expect(kinds).toEqual(['Rename', 'Duplicate', 'Share', 'Versions', 'Download', '-', 'Delete'])
+		expect(kinds).toEqual([
+			'Rename',
+			'Duplicate',
+			'Share',
+			'Versions',
+			'Download',
+			'Move to',
+			'-',
+			'Delete',
+		])
 		const separator = await box(menu.getByRole('separator'))
-		const download = await box(items.nth(4))
-		const del = await box(items.nth(5))
-		expect(separator.y).toBeGreaterThanOrEqual(download.y + download.height - 1)
+		const moveTo = await box(items.nth(5))
+		const del = await box(items.nth(6))
+		expect(separator.y).toBeGreaterThanOrEqual(moveTo.y + moveTo.height - 1)
 		expect(separator.y + separator.height).toBeLessThanOrEqual(del.y + 1)
 		await page.context().close()
 	})

@@ -1547,6 +1547,10 @@ describe('The privacy page is written in both languages', () => {
 		'privacy.keepImage',
 		'privacy.keepLink',
 		'privacy.keepTemplate',
+		// Change `board-folders`.
+		'privacy.storedFolders',
+		'privacy.keepFolder',
+		'privacy.deletingFolder',
 		'privacy.keepLogs',
 		'privacy.keepLogsHost',
 		'privacy.day',
@@ -1609,8 +1613,8 @@ describe('The account deletion is written in both languages', () => {
 		'account.delete': ['Delete my account', 'Supprimer mon compte'],
 		'account.deleteTitle': ['Delete your account?', 'Supprimer votre compte ?'],
 		'account.deleteText': [
-			'Your account, your templates and every board you own alone, with its versions and images, will be deleted for good. Boards you share with other owners stay with them. This cannot be undone.',
-			"Votre compte, vos modèles et chaque tableau dont vous êtes le seul propriétaire, avec ses versions et ses images, seront supprimés définitivement. Les tableaux que vous partagez avec d'autres propriétaires leur restent. Cette action est irréversible.",
+			'Your account, your folders, your templates and every board you own alone, with its versions and images, will be deleted for good. Boards you share with other owners stay with them. This cannot be undone.',
+			"Votre compte, vos dossiers, vos modèles et chaque tableau dont vous êtes le seul propriétaire, avec ses versions et ses images, seront supprimés définitivement. Les tableaux que vous partagez avec d'autres propriétaires leur restent. Cette action est irréversible.",
 		],
 		'account.deleteCancel': ['Cancel', 'Annuler'],
 		'account.deleteConfirm': ['Delete my account', 'Supprimer mon compte'],

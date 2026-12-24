@@ -113,7 +113,8 @@ export const SCREENS: readonly Screen[] = [
 	{
 		name: 'documents-more-menu',
 		online: true,
-		title: 'The More menu of a board of My boards open: five items, a separator and Delete in red',
+		title:
+			'The More menu of a board of My boards open: Rename, Duplicate, Share, Versions, Download, Move to, a separator and Delete in red',
 	},
 	{
 		name: 'documents-more-menu-shared',
@@ -140,6 +141,39 @@ export const SCREENS: readonly Screen[] = [
 		name: 'documents-templates-fr',
 		online: true,
 		title: 'The screen of documents-templates in French',
+	},
+	{
+		name: 'documents-folders',
+		online: true,
+		title:
+			'The documents page grouped by folder: My boards with the default folder "Ada", a folder "Clients" holding two boards and an empty folder "Archive"; Shared with me with two groups, each followed by its creator',
+	},
+	{
+		name: 'documents-folders-fr',
+		online: true,
+		title: 'The screen of documents-folders in French',
+	},
+	{
+		name: 'documents-move-to',
+		online: true,
+		title:
+			'The dialog Move to of a board of My boards: the folders of its creator as radio buttons, its folder checked, Cancel and Move',
+	},
+	{
+		name: 'documents-move-to-fr',
+		online: true,
+		title: 'The screen of documents-move-to in French',
+	},
+	{
+		name: 'documents-delete-folder',
+		online: true,
+		title:
+			'The confirmation of the deletion of the folder "Clients": its boards go to the default folder, Cancel and Delete in red',
+	},
+	{
+		name: 'documents-delete-folder-fr',
+		online: true,
+		title: 'The screen of documents-delete-folder in French',
 	},
 	{
 		name: 'template-editor',

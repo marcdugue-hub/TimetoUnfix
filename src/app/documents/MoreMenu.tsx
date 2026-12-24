@@ -16,6 +16,9 @@ interface Props {
 	/** The items of the menu: those of a board row unless given (a template row's, change
 	 * `personal-page-templates`). */
 	groups?: RowMenuGroup[]
+	/** The accessible name of the button and its menu, "More actions for <title>" unless given (a
+	 * folder's, change `board-folders`). */
+	name?: string
 }
 
 /**
@@ -31,8 +34,8 @@ export function MoreMenu({
 	onChoose,
 	buttonRef,
 	groups = rowMenuGroups(),
+	name = t('documents.moreFor').replace('{title}', title),
 }: Props) {
-	const name = t('documents.moreFor').replace('{title}', title)
 	const root = useRef<HTMLDivElement>(null)
 	const button = useRef<HTMLButtonElement | null>(null)
 
