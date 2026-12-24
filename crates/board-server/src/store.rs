@@ -297,6 +297,17 @@ impl Store {
             for owner in owners {
                 with_default_folder(&conn, owner)?;
             }
+            // A list whose creator was removed gets as first owner its remaining owner placed
+            // first (design D1); the account its images count against stays as it was.
+            conn.execute(
+                "UPDATE document_owners SET rank = 0
+                 WHERE rank = (SELECT MIN(o.rank) FROM document_owners o
+                               WHERE o.document = document_owners.document)
+                 AND NOT EXISTS (SELECT 1 FROM document_owners o
+                                 WHERE o.document = document_owners.document AND o.rank = 0)",
+                [],
+            )
+            .map_err(failed)?;
             conn.execute_batch("PRAGMA user_version=10; COMMIT;")
                 .map_err(failed)?;
         }
