@@ -16,6 +16,7 @@ import { FolderNameDialog } from './FolderNameDialog'
 import { type FolderLabels, folderLabel, myFolders, sharedGroups } from './folders'
 import { MoreMenu } from './MoreMenu'
 import { NewFromTemplateDialog } from './NewFromTemplateDialog'
+import { folderMenuGroups } from './rowMenu'
 import { matches } from './search'
 import { type TemplatesCalls, TemplatesCard } from './TemplatesCard'
 import { type VersionsCalls, VersionsDialog } from './VersionsDialog'
@@ -31,6 +32,8 @@ export interface DocumentsCalls {
 	forever: (board: string) => Promise<{ done: true } | Refused>
 	/** Creates a folder of the owner named `name` (change `board-folders`). */
 	createFolder: (name: string) => Promise<{ id: string } | Refused>
+	/** Renames the folder `id` of the owner `name`. */
+	renameFolder: (id: string, name: string) => Promise<{ done: true } | Refused>
 	/** Sends the `.ttufx` bytes `bytes` to become a new board (change `online-import-export`). */
 	importBoard: (bytes: Uint8Array) => Promise<{ name: string } | Refused>
 	/** Saves `board` as the `.ttufx` file `name`, built in the browser (design D4). */
@@ -196,6 +199,14 @@ export function DocumentsPage({
 		setNaming(null)
 		newFolderButton.current?.focus()
 	}, [])
+	/** The folder being renamed, with the text of the last refusal. */
+	const [renamingFolder, setRenamingFolder] = useState<{
+		id: string
+		name: string
+		refusal: string | null
+	} | null>(null)
+	/** The More button of each custom folder, by folder id, to give the focus back. */
+	const folderButtons = useRef(new Map<string, HTMLButtonElement>())
 
 	useEffect(() => {
 		let cancelled = false
@@ -331,6 +342,29 @@ export function DocumentsPage({
 		setNaming(null)
 		await reload()
 		newFolderButton.current?.focus()
+	}
+
+	/** Rename folder, confirmed: the folder renamed, then the listing read again and the focus on
+	 * its More button (design D6). */
+	const renameFolder = async (id: string, name: string) => {
+		if (csrf === null) return
+		const answer = await calls(csrf).renameFolder(id, name)
+		if ('refused' in answer) {
+			setRenamingFolder({
+				id,
+				name,
+				refusal: t('folders.renameRefused').replace('{reason}', t(folderReason(answer.refused))),
+			})
+			return
+		}
+		setRenamingFolder(null)
+		await reload()
+		folderButtons.current.get(id)?.focus()
+	}
+
+	/** Runs the action `action` of the More menu of the folder `folder` (design D6). */
+	const chooseForFolder = (folder: { id: string; name: string }, action: string) => {
+		if (action === 'rename') setRenamingFolder({ ...folder, refusal: null })
 	}
 
 	/** The title shown for `entry`: its own, or "Untitled board". */
@@ -509,6 +543,23 @@ export function DocumentsPage({
 					key={folder.id}
 					label={folderLabel(folder, labels.defaultFolder)}
 					empty={t('folders.empty')}
+					actions={
+						folder.default ? undefined : (
+							<MoreMenu
+								t={t}
+								title={folderLabel(folder, labels.defaultFolder)}
+								name={t('folders.moreFor').replace('{name}', folder.name ?? '')}
+								groups={folderMenuGroups()}
+								open={openMenu === `folder:${folder.id}`}
+								onOpenChange={(open) => setOpenMenu(open ? `folder:${folder.id}` : null)}
+								onChoose={(id) => chooseForFolder({ id: folder.id, name: folder.name ?? '' }, id)}
+								buttonRef={(element) => {
+									if (element) folderButtons.current.set(folder.id, element)
+									else folderButtons.current.delete(folder.id)
+								}}
+							/>
+						)
+					}
 				>
 					{boards.map(boardRow)}
 				</FolderGroup>
@@ -689,6 +740,20 @@ export function DocumentsPage({
 						refusal={naming.refusal}
 						onSubmit={(name) => void createFolder(name)}
 						onClose={closeNaming}
+					/>
+				)}
+				{renamingFolder && (
+					<FolderNameDialog
+						t={t}
+						title={t('folders.renameTitle')}
+						submit={t('documents.rename')}
+						initial={renamingFolder.name}
+						refusal={renamingFolder.refusal}
+						onSubmit={(name) => void renameFolder(renamingFolder.id, name)}
+						onClose={() => {
+							setRenamingFolder(null)
+							folderButtons.current.get(renamingFolder.id)?.focus()
+						}}
 					/>
 				)}
 				{deleting && (
