@@ -10,6 +10,7 @@ import type { ServerLogo as Logo } from '../collab/theme'
 import { ShareDialog, type ShareDialogProps } from '../share/ShareDialog'
 import { templateReason } from '../templates/reasons'
 import { ServerLogo } from '../theme/ServerLogo'
+import { DeleteFolderDialog } from './DeleteFolderDialog'
 import { DocumentsAbout } from './DocumentsAbout'
 import { FolderGroup } from './FolderGroup'
 import { FolderNameDialog } from './FolderNameDialog'
@@ -34,6 +35,8 @@ export interface DocumentsCalls {
 	createFolder: (name: string) => Promise<{ id: string } | Refused>
 	/** Renames the folder `id` of the owner `name`. */
 	renameFolder: (id: string, name: string) => Promise<{ done: true } | Refused>
+	/** Deletes the folder `id` of the owner; its boards go to the default folder. */
+	deleteFolder: (id: string) => Promise<{ done: true } | Refused>
 	/** Sends the `.ttufx` bytes `bytes` to become a new board (change `online-import-export`). */
 	importBoard: (bytes: Uint8Array) => Promise<{ name: string } | Refused>
 	/** Saves `board` as the `.ttufx` file `name`, built in the browser (design D4). */
@@ -205,6 +208,8 @@ export function DocumentsPage({
 		name: string
 		refusal: string | null
 	} | null>(null)
+	/** The folder whose deletion is being confirmed. */
+	const [deletingFolder, setDeletingFolder] = useState<{ id: string; name: string } | null>(null)
 	/** The More button of each custom folder, by folder id, to give the focus back. */
 	const folderButtons = useRef(new Map<string, HTMLButtonElement>())
 
@@ -365,6 +370,16 @@ export function DocumentsPage({
 	/** Runs the action `action` of the More menu of the folder `folder` (design D6). */
 	const chooseForFolder = (folder: { id: string; name: string }, action: string) => {
 		if (action === 'rename') setRenamingFolder({ ...folder, refusal: null })
+		if (action === 'delete') setDeletingFolder(folder)
+	}
+
+	/** Delete of a folder, confirmed: the server returns its boards to the default folder, then the
+	 * listing is read again (design D6). */
+	const deleteFolder = async (id: string) => {
+		setDeletingFolder(null)
+		if (csrf === null) return
+		await calls(csrf).deleteFolder(id)
+		await reload()
 	}
 
 	/** The title shown for `entry`: its own, or "Untitled board". */
@@ -753,6 +768,25 @@ export function DocumentsPage({
 						onClose={() => {
 							setRenamingFolder(null)
 							folderButtons.current.get(renamingFolder.id)?.focus()
+						}}
+					/>
+				)}
+				{deletingFolder && list && (
+					<DeleteFolderDialog
+						t={t}
+						name={deletingFolder.name}
+						defaultName={folderLabel(
+							list.folders.find((folder) => folder.default) ?? {
+								id: '',
+								name: null,
+								default: true,
+							},
+							labels.defaultFolder,
+						)}
+						onConfirm={() => void deleteFolder(deletingFolder.id)}
+						onClose={() => {
+							setDeletingFolder(null)
+							folderButtons.current.get(deletingFolder.id)?.focus()
 						}}
 					/>
 				)}

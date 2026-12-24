@@ -589,6 +589,8 @@ export const fr: Record<Key, string> = {
 	'folders.moreFor': "Plus d'actions pour le dossier {name}",
 	'folders.renameTitle': 'Renommer le dossier',
 	'folders.renameRefused': "Le dossier n'a pas pu être renommé : {reason}.",
+	'folders.deleteTitle': 'Supprimer ce dossier ?',
+	'folders.deleteText': '« {name} » sera supprimé. Ses tableaux iront dans « {default} ».',
 	'documents.deleteConfirm': 'Mettre ce tableau à la corbeille ?',
 	'documents.trash': 'Corbeille',
 	'documents.inTrash': 'Ce tableau est dans la corbeille. Restaurez-le depuis Mes tableaux.',

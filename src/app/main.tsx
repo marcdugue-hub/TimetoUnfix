@@ -105,6 +105,7 @@ createRoot(root).render(
 					forever: (board) => boards.deleteForever(fetcher, csrf, board),
 					createFolder: (name) => boards.createFolder(fetcher, csrf, name),
 					renameFolder: (id, name) => boards.renameFolder(fetcher, csrf, id, name),
+					deleteFolder: (id) => boards.deleteFolder(fetcher, csrf, id),
 					importBoard: (bytes) => boards.importBoard(fetcher, csrf, bytes),
 					download: async (board, name) => {
 						const read = await boards.readBoardFile(fetcher, csrf, board)

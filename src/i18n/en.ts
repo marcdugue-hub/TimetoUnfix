@@ -581,6 +581,8 @@ export const en = {
 	'folders.moreFor': 'More actions for folder {name}',
 	'folders.renameTitle': 'Rename folder',
 	'folders.renameRefused': 'The folder could not be renamed: {reason}.',
+	'folders.deleteTitle': 'Delete this folder?',
+	'folders.deleteText': '“{name}” will be deleted. Its boards move to “{default}”.',
 	'documents.deleteConfirm': 'Move this board to the trash?',
 	'documents.trash': 'Trash',
 	'documents.inTrash': 'This board is in the trash. Restore it from My boards.',
