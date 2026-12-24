@@ -378,4 +378,33 @@ mod only_an_owner_of_a_board_reads_and_writes_its_preview {
         assert_eq!(got.status, 200);
         assert_eq!(got.body, png, "the stored preview is unchanged");
     }
+
+    /// The owner entries of an answer of the owner routes.
+    fn owners_of(answer: &Answer) -> Vec<Value> {
+        answer.json()["owners"]
+            .as_array()
+            .expect("a list of owners")
+            .clone()
+    }
+
+    /// Only an owner of a board reads and writes its preview › A co-owner reads the preview
+    #[tokio::test]
+    async fn a_co_owner_reads_the_preview() {
+        let (fake, config, a) = signed_in_with(&[A, B], "").await;
+        let b = Owner::sign_in(a.addr, &fake, &config, B).await;
+        let _socket = board_at(&a, "a", 0).await;
+        let png = test_png(0x42, 40);
+        assert_stored(&put_thumbnail(&a, "a", "0", &png).await);
+        assert_eq!(a.add_owner("a", B).await.status, 200);
+        let got = get_thumbnail(&b, "a", "0").await;
+        assert_eq!(got.status, 200);
+        assert_eq!(got.body, png);
+        let b_id = owners_of(&a.read_owners("a").await)
+            .iter()
+            .find(|o| o["you"] != true)
+            .and_then(|o| o["id"].as_i64())
+            .expect("B in the list");
+        assert_eq!(a.remove_owner("a", b_id).await.status, 200);
+        assert_refused(&get_thumbnail(&b, "a", "0").await, 403, "forbidden");
+    }
 }
