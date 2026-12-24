@@ -12,7 +12,7 @@ import { templateReason } from '../templates/reasons'
 import { ServerLogo } from '../theme/ServerLogo'
 import { DocumentsAbout } from './DocumentsAbout'
 import { FolderGroup } from './FolderGroup'
-import { type FolderLabels, folderLabel, myFolders } from './folders'
+import { type FolderLabels, folderLabel, myFolders, sharedGroups } from './folders'
 import { MoreMenu } from './MoreMenu'
 import { NewFromTemplateDialog } from './NewFromTemplateDialog'
 import { matches } from './search'
@@ -443,18 +443,28 @@ export function DocumentsPage({
 			/>
 		</li>
 	)
-	const boards = (name: Key, entries: BoardEntry[], actions?: ReactNode) => (
-		<section className="documents-section" aria-label={t(name)}>
-			<h2>{t(name)}</h2>
-			{actions}
-			<ul>{entries.filter((entry) => matches(shown(entry), query)).map(boardRow)}</ul>
-		</section>
-	)
 	/** The words the grouping of the folders needs (change `board-folders`, design D6). */
 	const labels: FolderLabels = {
 		untitled: t('documents.untitled'),
 		defaultFolder: t('folders.defaultFolder'),
 	}
+	/** The card "Shared with me": the folders of the creators, each followed by its creator's
+	 * name, without any folder action (design D6). */
+	const shared = (listing: DocumentsList) => (
+		<section className="documents-section" aria-label={t('documents.shared')}>
+			<h2>{t('documents.shared')}</h2>
+			{sharedGroups(listing, query, labels).map(({ folder, creator, boards }) => (
+				<FolderGroup
+					key={folder.id}
+					label={folderLabel(folder, labels.defaultFolder)}
+					creator={creator}
+					empty={t('folders.empty')}
+				>
+					{boards.map(boardRow)}
+				</FolderGroup>
+			))}
+		</section>
+	)
 	/** The card "My boards": its actions, then its folders in order (design D6). */
 	const mine = (listing: DocumentsList, actions: ReactNode) => (
 		<section className="documents-section" aria-label={t('documents.mine')}>
@@ -589,7 +599,7 @@ export function DocumentsPage({
 								</button>
 							</div>,
 						)}
-						{boards('documents.shared', list.shared)}
+						{shared(list)}
 						{templateCalls !== null && (
 							<TemplatesCard
 								key={templatesRead}
