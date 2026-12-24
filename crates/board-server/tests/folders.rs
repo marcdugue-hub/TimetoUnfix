@@ -592,3 +592,43 @@ mod only_the_creator_manages_its_folders_and_moves_its_boards {
         );
     }
 }
+
+mod moving_a_board_changes_only_its_folder {
+    use super::*;
+
+    /// Moving a board changes only its folder › The server moves a board of the caller
+    #[tokio::test]
+    async fn the_server_moves_a_board_of_the_caller() {
+        let (fake, config, addr) = server_with(&[A, B], "").await;
+        let a = owner_named(addr, &fake, &config, A, "Ada Lovelace", "Ada").await;
+        let b = owner_named(addr, &fake, &config, B, "Bea Example", "Bea").await;
+        let clients = create_folder(&a, "Clients").await;
+        let (mut socket_a, _) = a.join("s").await;
+        apply(&mut socket_a, vec![put("p1", 10.0)]).await;
+        assert_eq!(a.add_owner("s", B).await.status, 200);
+        let titled = by(&a, "PUT", "/board/s/title", r#"{"title":"Plan"}"#).await;
+        assert_eq!(titled.status, 200);
+        let _token = a.token("s", "guest", &["page-0"]).await;
+        assert_eq!(by(&a, "POST", "/board/s/versions", "").await.status, 201);
+        let (mut socket_b, _) = b.join("s").await;
+        let _ = frames_of_any(&mut socket_b).await;
+        let owners = a.read_owners("s").await.json();
+        let links = a.read_links("s").await.json();
+        let versions = by(&a, "GET", "/board/s/versions", "").await.json();
+        let before = entry(&documents(&a).await, "mine", "s");
+        assert_eq!(move_to(&a, "s", &clients).await.status, 204);
+        let after = entry(&documents(&a).await, "mine", "s");
+        assert_eq!(after["folder"], clients.as_str());
+        assert_eq!(after["title"], "Plan");
+        assert_eq!(after["updated"], before["updated"]);
+        assert!(silent(&mut socket_b).await, "B receives no change");
+        assert_eq!(a.read_owners("s").await.json(), owners);
+        assert_eq!(a.read_links("s").await.json(), links);
+        assert_eq!(
+            by(&a, "GET", "/board/s/versions", "").await.json(),
+            versions
+        );
+        let welcome = b.join("s").await.1;
+        assert_eq!(document_of(&welcome).shapes.len(), 1, "the Post-it is kept");
+    }
+}
