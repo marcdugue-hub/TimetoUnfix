@@ -178,6 +178,26 @@ pub async fn sign_in(addr: SocketAddr, fake: &FakeProvider, email: &str, provide
         .cookie()
 }
 
+/// A successful sign-in of `email` with `provider`, the `name` and `given_name` claims given when
+/// not empty (change `board-folders`, design D3): its session cookie (`name=value`).
+pub async fn sign_in_with(
+    addr: SocketAddr,
+    fake: &FakeProvider,
+    email: &str,
+    provider: &str,
+    name: &str,
+    given_name: &str,
+) -> String {
+    let identity = Identity {
+        name: name.to_owned(),
+        given_name: given_name.to_owned(),
+        ..Identity::of(email)
+    };
+    sign_in_as(addr, fake, provider, "/", &identity)
+        .await
+        .cookie()
+}
+
 /// Joins `board` with `query`, sending the `cookie` and the `origin` headers when given.
 pub async fn join_as(
     addr: SocketAddr,
@@ -401,4 +421,117 @@ pub async fn delete_account(
     let code = serde_json::from_slice::<serde_json::Value>(&answer.body)
         .map_or(serde_json::Value::Null, |v| v["code"].clone());
     (answer.status, code)
+}
+
+/// The salt of the address hashes of `version_9_database`.
+pub const VERSION_9_SALT: [u8; 8] = [1, 2, 3, 4, 5, 6, 7, 8];
+
+/// A board of `version_9_database`: its name, title, last change (ms), trash time, stored owner
+/// (`''` before owner accounts) and its owner list as `(owner index, rank)`.
+type OldBoard<'a> = (&'a str, &'a str, i64, Option<i64>, String, Vec<(usize, i64)>);
+
+/// A database of schema version 9 (change `personal-page-templates`, the last before
+/// `board-folders`) in `data_dir`, as that server wrote it: the owners `owners` (A, B, C, ids 1 to
+/// 3, their addresses hashed with `VERSION_9_SALT`), and the boards of the migration scenario of
+/// `board-folders`: "a" of A, "s" created by A with B as co-owner, "r" created by A with B then C
+/// as co-owners from whose list A was removed (no rank 0 left), "t" of A in the trash, and "old"
+/// stored before owner accounts. Each board holds one Post-it and a title.
+pub fn version_9_database(data_dir: &str, owners: &[&str; 3]) {
+    use hmac::{Hmac, Mac};
+    std::fs::create_dir_all(data_dir).expect("the data directory");
+    let path = std::path::Path::new(data_dir).join("board-server.sqlite");
+    let conn = rusqlite::Connection::open(path).expect("the database");
+    conn.execute_batch(
+        "CREATE TABLE documents (
+           name TEXT PRIMARY KEY, seq INTEGER NOT NULL, seeds TEXT NOT NULL,
+           content BLOB NOT NULL, updated INTEGER NOT NULL, owner TEXT NOT NULL DEFAULT '',
+           title TEXT NOT NULL DEFAULT '', deleted INTEGER
+         );
+         CREATE TABLE media (
+           id TEXT PRIMARY KEY, mime TEXT NOT NULL, size INTEGER NOT NULL,
+           bytes BLOB NOT NULL, created INTEGER NOT NULL, unused_since INTEGER
+         );
+         CREATE TABLE document_media (
+           document TEXT NOT NULL, media TEXT NOT NULL, PRIMARY KEY (document, media)
+         );
+         CREATE TABLE meta (key TEXT PRIMARY KEY, value BLOB NOT NULL);
+         CREATE TABLE owners (
+           id INTEGER PRIMARY KEY, email_hash BLOB NOT NULL UNIQUE,
+           name TEXT NOT NULL, created INTEGER NOT NULL
+         );
+         CREATE TABLE identities (
+           provider TEXT NOT NULL, subject TEXT NOT NULL, owner_id INTEGER NOT NULL,
+           PRIMARY KEY (provider, subject)
+         );
+         CREATE TABLE sessions (
+           token_hash BLOB PRIMARY KEY, owner_id INTEGER NOT NULL,
+           csrf TEXT NOT NULL, expires INTEGER NOT NULL, provider TEXT, authenticated_at INTEGER
+         );
+         CREATE TABLE document_owners (
+           document TEXT NOT NULL, owner_id INTEGER NOT NULL, rank INTEGER NOT NULL,
+           PRIMARY KEY (document, owner_id)
+         );
+         CREATE TABLE links (
+           document TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('guest', 'reader')),
+           token TEXT NOT NULL UNIQUE, pages TEXT NOT NULL, PRIMARY KEY (document, kind)
+         );
+         CREATE TABLE versions (
+           id INTEGER PRIMARY KEY, document TEXT NOT NULL, kind TEXT NOT NULL,
+           time INTEGER NOT NULL, taken INTEGER NOT NULL, seq INTEGER NOT NULL,
+           content BLOB NOT NULL
+         );
+         CREATE INDEX versions_document ON versions (document, taken);
+         CREATE INDEX versions_taken ON versions (taken);
+         CREATE TABLE removed_boards (name TEXT PRIMARY KEY);
+         CREATE TABLE personal_templates (
+           id TEXT PRIMARY KEY, owner_id INTEGER NOT NULL, title TEXT NOT NULL,
+           page TEXT NOT NULL, elements INTEGER NOT NULL, images INTEGER NOT NULL,
+           sha256 TEXT NOT NULL, bytes BLOB NOT NULL, updated INTEGER NOT NULL
+         );
+         CREATE INDEX personal_templates_owner ON personal_templates (owner_id);
+         PRAGMA user_version=9;",
+    )
+    .expect("the schema of version 9");
+    conn.execute(
+        "INSERT INTO meta (key, value) VALUES ('email_salt', ?1)",
+        rusqlite::params![VERSION_9_SALT.to_vec()],
+    )
+    .expect("the salt");
+    for (i, (email, name)) in owners.iter().zip(["Ada", "Bea", "Cleo"]).enumerate() {
+        let mut mac = Hmac::<sha2::Sha256>::new_from_slice(&VERSION_9_SALT).expect("a key");
+        mac.update(email.trim().to_lowercase().as_bytes());
+        let hash = mac.finalize().into_bytes().to_vec();
+        conn.execute(
+            "INSERT INTO owners (id, email_hash, name, created) VALUES (?1, ?2, ?3, 0)",
+            rusqlite::params![i as i64 + 1, hash, name],
+        )
+        .expect("an owner");
+    }
+    let mut doc = board_model::Document::default();
+    doc.shapes.push(super::post_it("old-1", 10.0));
+    let folded = board_model::patch::fold(doc);
+    let json = serde_json::to_vec(&folded).expect("JSON");
+    let content = zstd::encode_all(json.as_slice(), 3).expect("compressed");
+    let boards: Vec<OldBoard> = vec![
+        ("a", "Alpha", 1_000_000, None, "1".to_owned(), vec![(0, 0)]),
+        ("s", "Shared", 2_000_000, None, "1".to_owned(), vec![(0, 0), (1, 1)]),
+        ("r", "Rest", 3_000_000, None, "1".to_owned(), vec![(1, 1), (2, 2)]),
+        ("t", "Trashed", 4_000_000, Some(5_000_000), "1".to_owned(), vec![(0, 0)]),
+        ("old", "Old", 6_000_000, None, String::new(), vec![]),
+    ];
+    for (name, title, updated, deleted, owner, list) in boards {
+        conn.execute(
+            "INSERT INTO documents (name, seq, seeds, content, updated, owner, title, deleted)
+             VALUES (?1, 1, '[]', ?2, ?3, ?4, ?5, ?6)",
+            rusqlite::params![name, content, updated, owner, title, deleted],
+        )
+        .expect("an old board");
+        for (index, rank) in list {
+            conn.execute(
+                "INSERT INTO document_owners (document, owner_id, rank) VALUES (?1, ?2, ?3)",
+                rusqlite::params![name, index as i64 + 1, rank],
+            )
+            .expect("an owner of the list");
+        }
+    }
 }
