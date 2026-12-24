@@ -25,6 +25,24 @@ fn revision(query: Option<&str>) -> Option<u64> {
         .and_then(|n| n.parse().ok())
 }
 
+/// The 8-byte signature that starts every PNG.
+const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
+
+/// The current revision of board `name` (design D3): the open room's, else the stored one.
+async fn current_seq(hub: &Hub, name: &str) -> std::io::Result<u64> {
+    let boards = hub.boards.lock().await;
+    if let Some(shared) = boards.get(name).map(Arc::clone) {
+        let room = shared.lock().await;
+        return Ok(room.seq);
+    }
+    drop(boards);
+    let store = Arc::clone(&hub.store);
+    let key = name.to_owned();
+    tokio::task::spawn_blocking(move || store.stored_seq(&key))
+        .await
+        .map_err(std::io::Error::other)?
+}
+
 /// `GET /board/{name}/thumbnail?rev=<n>` (design D4): the stored PNG of revision `n`.
 pub(crate) async fn read(
     State(hub): State<Arc<Hub>>,
@@ -80,14 +98,25 @@ pub(crate) async fn store(
         return refused(StatusCode::BAD_REQUEST, "bad-thumbnail");
     };
     let Ok(bytes) = axum::body::to_bytes(body, hub.config.max_thumbnail_bytes).await else {
-        return refused(StatusCode::PAYLOAD_TOO_LARGE, "too-large");
+        return refused(StatusCode::BAD_REQUEST, "bad-thumbnail");
+    };
+    if !bytes.is_empty() && !bytes.starts_with(&PNG_SIGNATURE) {
+        return refused(StatusCode::BAD_REQUEST, "bad-thumbnail");
+    }
+    // Storing a preview reaches no room: the room is only read for its revision.
+    let Ok(current) = current_seq(&hub, &name).await else {
+        return unavailable();
     };
     let store = Arc::clone(&hub.store);
     let key = name.clone();
     let png = (!bytes.is_empty()).then(|| bytes.to_vec());
-    match tokio::task::spawn_blocking(move || store.put_thumbnail(&key, rev, png.as_deref())).await
+    match tokio::task::spawn_blocking(move || {
+        store.put_thumbnail(&key, rev, png.as_deref(), current)
+    })
+    .await
     {
-        Ok(Ok(())) => {
+        Ok(Ok(false)) => refused(StatusCode::CONFLICT, "stale"),
+        Ok(Ok(true)) => {
             crate::log::info("thumbnail-stored", json!({ "board": name, "rev": rev }));
             StatusCode::NO_CONTENT.into_response()
         }

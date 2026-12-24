@@ -1307,21 +1307,42 @@ impl Store {
 
 impl Store {
     /// Stores the preview of `document` computed for revision `seq` (change `board-thumbnails`,
-    /// design D3): `png`, or `None` for a blank first page.
+    /// design D3): `png`, or `None` for a blank first page. False (`stale`) when `seq` is beyond
+    /// the board's revision `current` or below the stored preview's; nothing is changed then.
     pub(crate) fn put_thumbnail(
         &self,
         document: &str,
         seq: u64,
         png: Option<&[u8]>,
-    ) -> std::io::Result<()> {
+        current: u64,
+    ) -> std::io::Result<bool> {
+        if seq > current {
+            return Ok(false);
+        }
         let conn = self.conn.lock().map_err(failed)?;
-        conn.execute(
-            "INSERT INTO thumbnails (document, seq, png) VALUES (?1, ?2, ?3)
-             ON CONFLICT(document) DO UPDATE SET seq = excluded.seq, png = excluded.png",
-            params![document, seq as i64, png],
-        )
-        .map_err(failed)?;
-        Ok(())
+        let changed = conn
+            .execute(
+                "INSERT INTO thumbnails (document, seq, png) VALUES (?1, ?2, ?3)
+                 ON CONFLICT(document) DO UPDATE SET seq = excluded.seq, png = excluded.png
+                 WHERE excluded.seq >= thumbnails.seq",
+                params![document, seq as i64, png],
+            )
+            .map_err(failed)?;
+        Ok(changed == 1)
+    }
+
+    /// The stored revision of `document`: 0 for a board never written.
+    pub(crate) fn stored_seq(&self, document: &str) -> std::io::Result<u64> {
+        let conn = self.conn.lock().map_err(failed)?;
+        let seq: Option<i64> = conn
+            .query_row(
+                "SELECT seq FROM documents WHERE name = ?1",
+                params![document],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(failed)?;
+        Ok(seq.map_or(0, |seq| u64::try_from(seq).unwrap_or_default()))
     }
 
     /// The stored PNG preview of `document` when it was computed for revision `seq`.
