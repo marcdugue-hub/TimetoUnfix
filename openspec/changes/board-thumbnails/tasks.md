@@ -31,7 +31,7 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 ## 3. Rights (`documents-page`; design Security)
 
 - [x] 3.1 Guards (`thumbnails.rs`, `mod only_an_owner_of_a_board_reads_and_writes_its_preview`, one commit each): `The preview routes need the session, its token and the server's origin` (scratch edit: `owner_request(…, false)` on `PUT`), `A co-owner reads the preview` (scratch edit: `GET` checking the board's creator instead of `owner_request`), `An owner outside the list neither reads nor writes a preview` (scratch edit: the `owner_request` check removed; the test also scans the server's log lines for the PNG filler bytes). If one fails when written, it is Red and gets its own Green. Run `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294 bash scripts/cargo.sh test -p board-server --test thumbnails only_an_owner_of_a_board_reads_and_writes_its_preview`.
-- [ ] 3.2 Run `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294 npm run test:core` and `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294 npm run lint:rust`; all green.
+- [x] 3.2 Run `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294 npm run test:core` and `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294 npm run lint:rust`; all green.
 
 **Stop point A.** Gate: 3.2 green, `tdd-check.sh` and `red-check.sh` on the commits of Part A. Review the order of checks (403 before any body read), the revision rule and the headers of `GET`. Nothing on the page uses the routes yet; Part A may be merged alone.
 
