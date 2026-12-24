@@ -687,3 +687,76 @@ mod moving_a_board_changes_only_its_folder {
         assert_eq!(document_of(&welcome).shapes.len(), 1, "the Post-it is kept");
     }
 }
+
+mod new_imported_and_duplicated_boards_start_in_the_callers_default_folder {
+    use super::*;
+
+    /// The name of the board an answer gives.
+    fn name_of(answer: &Answer) -> String {
+        assert_eq!(
+            answer.status,
+            200,
+            "{}",
+            String::from_utf8_lossy(&answer.body)
+        );
+        answer.json()["name"].as_str().expect("a name").to_owned()
+    }
+
+    /// New, imported and duplicated boards start in the caller's default folder › Every new board of the caller starts in its default folder
+    #[tokio::test]
+    async fn every_new_board_of_the_caller_starts_in_its_default_folder() {
+        let (fake, config, addr) = server_with(&[A, B], "").await;
+        let a = owner_named(addr, &fake, &config, A, "Ada Lovelace", "Ada").await;
+        let b = owner_named(addr, &fake, &config, B, "Bea Example", "Bea").await;
+        let clients = create_folder(&a, "Clients").await;
+        let _ = a.join("a").await;
+        moved(&a, "a", &clients).await;
+        let kept = create_folder(&b, "Kept").await;
+        let _ = b.join("b").await;
+        moved(&b, "b", &kept).await;
+        assert_eq!(b.add_owner("b", A).await.status, 200);
+        let created = name_of(&by(&a, "POST", "/documents", "").await);
+        let _ = a.join("fresh").await;
+        let mut doc = board_model::Document::default();
+        doc.meta.title = Some("Imported".to_owned());
+        let file = board_file::encode(
+            &doc,
+            &Default::default(),
+            "2026-01-01T00:00:00Z",
+            "0.0.0-test",
+        )
+        .expect("an encoded file");
+        let headers: Vec<(String, String)> = a
+            .headers_with(true, &a.origin)
+            .into_iter()
+            .filter(|(n, _)| n != "Content-Type")
+            .chain([(
+                "Content-Type".to_owned(),
+                "application/octet-stream".to_owned(),
+            )])
+            .collect();
+        let headers: Vec<(&str, &str)> = headers
+            .iter()
+            .map(|(n, v)| (n.as_str(), v.as_str()))
+            .collect();
+        let imported = name_of(&http(addr, "POST", "/documents/import", &headers, &file).await);
+        let copy_a = name_of(&by(&a, "POST", "/board/a/duplicate", r#"{"title":"Copy a"}"#).await);
+        let copy_b = name_of(&by(&a, "POST", "/board/b/duplicate", r#"{"title":"Copy b"}"#).await);
+        let list = documents(&a).await;
+        let default = default_folder(&list)["id"].clone();
+        for board in [
+            created.as_str(),
+            "fresh",
+            imported.as_str(),
+            copy_a.as_str(),
+            copy_b.as_str(),
+        ] {
+            assert_eq!(
+                entry(&list, "mine", board)["folder"],
+                default,
+                "{board}: {list}"
+            );
+        }
+        assert_eq!(entry(&list, "mine", "a")["folder"], clients.as_str());
+    }
+}
