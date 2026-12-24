@@ -8,7 +8,9 @@ import {
 } from './helpers/auth'
 import { documentsPage, onDocuments, row } from './helpers/documents'
 import { postIt } from './helpers/fixtures'
+import { pressEscape } from './helpers/gestures'
 import type { TestOwner } from './helpers/owners'
+import { chooseBackground, pageAction } from './helpers/pages'
 import { openOwnBoard } from './helpers/templates'
 import {
 	boardOfPages,
@@ -176,6 +178,22 @@ test.describe('Each board row shows a preview of its first page', () => {
 		await expect(page.getByTestId('board')).toBeVisible()
 		expect(new URL(page.url()).searchParams.get('board')).toBe(board)
 		await expect.poll(() => roles).toEqual(['owner'])
+		await page.context().close()
+	})
+})
+
+test.describe("An owner's editor sends the preview of the first page", () => {
+	test('Reordering the pages replaces the preview', async ({ browser }) => {
+		const page = await signedIn(browser, owner(4))
+		const board = await plan(page, 'Plan', true)
+		await openUntilSent(page, board)
+		const sent = previewSent(page, board)
+		await pageAction(page, 'Two', 'moveUp')
+		await pressEscape(page)
+		expect((await sent).status()).toBe(204)
+		await backToDocuments(page)
+		const pixels = await previewPixels(row(page, 'My boards', 'Plan'))
+		expect(pixels.corners).toEqual([BLUE, BLUE, BLUE, BLUE])
 		await page.context().close()
 	})
 })
