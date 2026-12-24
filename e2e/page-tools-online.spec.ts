@@ -155,7 +155,7 @@ test.describe('A guest is offered the Participants column of its page', () => {
 	})
 })
 
-test.describe('A reader is offered no creation tool', () => {
+test.describe('A reader is offered no palette', () => {
 	test('A reader sees no creation tool', async ({ browser }) => {
 		const { owner, board } = await boardOfPages(browser, 'reader no tool', ['Today'])
 		await createShape(owner, 'shapeRect', { x: 400, y: 300 })
@@ -173,20 +173,29 @@ test.describe('A reader is offered no creation tool', () => {
 		await owner.context().close()
 	})
 
-	test('A reader keeps the Legend and Cards buttons', async ({ browser }) => {
-		const { owner, board } = await boardOfPages(browser, 'reader legend cards', ['Today'])
+	test("A reader's palette is not drawn", async ({ browser }) => {
+		const { owner, board } = await boardOfPages(browser, 'reader no palette', ['Today'])
+		const reader = await visitorOf(browser, owner, board, 'reader')
+		await expect(reader.getByTestId('palette')).toHaveCount(0)
+		await expect(reader.getByTestId('palette-group-facilitation')).toHaveCount(0)
+		await expect(legendButton(reader)).toHaveCount(0)
+		await expect(cardsButton(reader)).toHaveCount(0)
+		await expect(cardsDialog(reader)).toBeHidden()
+		await reader.context().close()
+		await owner.context().close()
+	})
+
+	test("A reader's palette is not drawn when the unFIX family is hidden", async ({ browser }) => {
+		const { owner, board } = await boardOfPages(browser, 'reader no palette hidden', ['Today'])
 		await hide(owner, 'Today', [
 			['unfix', 'owner'],
 			['unfix', 'participants'],
 		])
 		const reader = await visitorOf(browser, owner, board, 'reader')
-		await expect.poll(() => paletteGroupIds(reader)).toEqual(['palette-group-facilitation'])
-		expect(await groupButtons(reader, 'palette-group-facilitation')).toEqual([
-			'palette-legend',
-			'palette-cards',
-		])
-		await cardsButton(reader).click()
-		await expect(cardsDialog(reader)).toBeVisible()
+		await expect(reader.getByTestId('palette')).toHaveCount(0)
+		await expect(legendButton(reader)).toHaveCount(0)
+		await expect(cardsButton(reader)).toHaveCount(0)
+		await expect(cardsDialog(reader)).toBeHidden()
 		await reader.context().close()
 		await owner.context().close()
 	})
@@ -205,6 +214,7 @@ test.describe('A reader keeps what it reads and moves with', () => {
 		await expect.poll(kindsOf).toContain('legend')
 		await expect.poll(kindsOf).toContain('card')
 		await expect(cardsDialog(reader)).toBeHidden()
+		await expect(reader.getByTestId('palette')).toHaveCount(0)
 		expect(await paletteGroupIds(owner)).toEqual(ALL_GROUPS)
 		await reader.context().close()
 		await owner.context().close()
@@ -222,6 +232,7 @@ test.describe('A reader keeps what it reads and moves with', () => {
 		await expect(pageControl(reader)).toHaveText('Target')
 		await expect(reader.getByTestId('zoom-controls')).toBeVisible()
 		await expect(reader.getByTestId('hand-tool')).toBeVisible()
+		await expect(reader.getByTestId('palette')).toHaveCount(0)
 		await reader.context().close()
 		await owner.context().close()
 	})
