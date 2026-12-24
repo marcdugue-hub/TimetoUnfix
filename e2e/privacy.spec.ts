@@ -100,8 +100,9 @@ test.describe('The privacy page tells what the server keeps', () => {
 			'until it is revoked or its board is removed',
 		)
 		await expect(item('log lines')).toContainText('14 days')
-		// The MODIFIED requirement adds the item of a personal template (`personal-page-templates`).
-		await expect(items).toHaveCount(8)
+		// The MODIFIED requirement adds the item of a personal template (`personal-page-templates`)
+		// and of a folder (`board-folders`).
+		await expect(items).toHaveCount(9)
 		await page.context().close()
 	})
 
