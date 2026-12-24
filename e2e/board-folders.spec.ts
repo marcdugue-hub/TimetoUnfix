@@ -286,3 +286,69 @@ test.describe('New folder creates a folder from the documents page', () => {
 		}
 	})
 })
+
+/** The More button of the folder `name` of "My boards". */
+function folderMore(page: Page, name: string) {
+	return section(page, 'My boards').getByRole('button', {
+		name: `More actions for folder ${name}`,
+		exact: true,
+	})
+}
+
+test.describe('Each folder has a More menu', () => {
+	test('The menus of the folders list their actions', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(30), 'en-US', 'Ada')
+		await folderNamed(page, 'Clients')
+		await page.reload()
+		await folderMore(page, 'Clients').click()
+		const menu = page.getByRole('menu', { name: 'More actions for folder Clients' })
+		await expect(menu).toBeVisible()
+		const drawn = await menu
+			.locator('[role="menuitem"], [role="separator"]')
+			.evaluateAll((all) =>
+				all.map((e) => (e.getAttribute('role') === 'separator' ? '—' : (e.textContent ?? ''))),
+			)
+		expect(drawn).toEqual(['Rename', '—', 'Delete'])
+		await expect(
+			folder(page, 'My boards', 'Ada').getByRole('button', { name: /^More actions for folder/ }),
+		).toHaveCount(0)
+		await page.context().close()
+	})
+
+	test('The owner renames a folder', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(31), 'en-US', 'Ada')
+		const clients = await folderNamed(page, 'Clients')
+		await moveInto(page, await boardTitled(page, 'Plan'), clients)
+		await page.reload()
+		await folderMore(page, 'Clients').click()
+		await page.getByRole('menuitem', { name: 'Rename', exact: true }).click()
+		const dialog = page.getByRole('dialog', { name: 'Rename folder' })
+		const field = dialog.getByRole('textbox', { name: 'Folder name' })
+		await expect(field).toHaveValue('Clients')
+		await expect(field).toBeFocused()
+		await expect(dialog.getByRole('button', { name: 'Rename', exact: true })).toBeVisible()
+		await field.fill('Customers')
+		await field.press('Enter')
+		await expect(dialog).toHaveCount(0)
+		await expect(folderMore(page, 'Customers')).toBeFocused()
+		await expect(folderTitles(page, 'Customers')).toHaveText(['Plan'])
+		await page.reload()
+		await expect(folderTitles(page, 'Customers')).toHaveText(['Plan'])
+		await page.context().close()
+	})
+
+	test('Escape cancels a folder rename', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(32), 'en-US', 'Ada')
+		await folderNamed(page, 'Clients')
+		await page.reload()
+		await folderMore(page, 'Clients').click()
+		await page.getByRole('menuitem', { name: 'Rename', exact: true }).click()
+		const dialog = page.getByRole('dialog', { name: 'Rename folder' })
+		await dialog.getByRole('textbox', { name: 'Folder name' }).fill('Customers')
+		await page.keyboard.press('Escape')
+		await expect(dialog).toHaveCount(0)
+		await expect(folder(page, 'My boards', 'Clients')).toHaveCount(1)
+		await expect(folder(page, 'My boards', 'Customers')).toHaveCount(0)
+		await page.context().close()
+	})
+})
