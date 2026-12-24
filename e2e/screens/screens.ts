@@ -154,6 +154,12 @@ export const SCREENS: readonly Screen[] = [
 		title: 'The screen of documents-folders in French',
 	},
 	{
+		name: 'documents-thumbnails',
+		online: true,
+		title:
+			'My boards with the preview of each board before its title: "Quarterly plan" shows a picture of its first page, "Workshop notes", never opened, the neutral placeholder',
+	},
+	{
 		name: 'documents-move-to',
 		online: true,
 		title:
