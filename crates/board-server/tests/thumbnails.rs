@@ -1,0 +1,189 @@
+//! The previews of the boards on the documents page (change `board-thumbnails`, design D3, D4).
+//! Each test names its requirement and scenario in its doc line.
+
+mod common;
+
+use common::links::{Owner, signed_in};
+use common::*;
+use serde_json::Value;
+
+const A: &str = "a@example.test";
+
+/// The 8-byte signature of a PNG.
+const SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
+
+/// A test PNG: the signature followed by `len` filler bytes `fill` (the server does not decode it).
+fn test_png(fill: u8, len: usize) -> Vec<u8> {
+    let mut bytes = SIGNATURE.to_vec();
+    bytes.extend(std::iter::repeat_n(fill, len));
+    bytes
+}
+
+/// The headers of `owner` with its session, its token and the server's origin.
+fn headers_of(owner: &Owner) -> Vec<(String, String)> {
+    owner.headers_with(true, &owner.origin)
+}
+
+/// `method` on `path` with `headers` and the body `body`.
+async fn call(
+    owner: &Owner,
+    method: &str,
+    path: &str,
+    headers: &[(String, String)],
+    body: &[u8],
+) -> Answer {
+    let headers: Vec<(&str, &str)> = headers
+        .iter()
+        .map(|(n, v)| (n.as_str(), v.as_str()))
+        .collect();
+    http(owner.addr, method, path, &headers, body).await
+}
+
+/// `PUT /board/<board>/thumbnail?rev=<rev>` of `owner` with the body `body`.
+async fn put_thumbnail(owner: &Owner, board: &str, rev: &str, body: &[u8]) -> Answer {
+    let mut headers = headers_of(owner);
+    headers.retain(|(n, _)| !n.eq_ignore_ascii_case("content-type"));
+    headers.push(("Content-Type".to_owned(), "image/png".to_owned()));
+    call(
+        owner,
+        "PUT",
+        &format!("/board/{board}/thumbnail?rev={rev}"),
+        &headers,
+        body,
+    )
+    .await
+}
+
+/// `GET /board/<board>/thumbnail?rev=<rev>` of `owner`.
+async fn get_thumbnail(owner: &Owner, board: &str, rev: &str) -> Answer {
+    call(
+        owner,
+        "GET",
+        &format!("/board/{board}/thumbnail?rev={rev}"),
+        &headers_of(owner),
+        b"",
+    )
+    .await
+}
+
+/// `GET /documents` of `owner`.
+async fn documents(owner: &Owner) -> Value {
+    let answer = call(owner, "GET", "/documents", &headers_of(owner), b"").await;
+    assert_eq!(
+        answer.status,
+        200,
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
+    answer.json()
+}
+
+/// The entry of board `name` in section `section` of a listing.
+fn entry(list: &Value, section: &str, name: &str) -> Value {
+    list[section]
+        .as_array()
+        .and_then(|boards| boards.iter().find(|b| b["name"] == name))
+        .unwrap_or_else(|| panic!("{name} under {section} in {list}"))
+        .clone()
+}
+
+/// The code of a refused answer.
+fn code_of(answer: &Answer) -> Value {
+    serde_json::from_slice::<Value>(&answer.body).map_or(Value::Null, |v| v["code"].clone())
+}
+
+/// Asserts that `answer` has the status `status` and the code `code`.
+fn assert_refused(answer: &Answer, status: u16, code: &str) {
+    assert_eq!(
+        (answer.status, code_of(answer)),
+        (status, Value::from(code)),
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
+}
+
+/// Asserts that `answer` is 204.
+fn assert_stored(answer: &Answer) {
+    assert_eq!(
+        answer.status,
+        204,
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
+}
+
+/// Joins `board` as `owner` and applies `patches` one-shape patches: the open socket, so that the
+/// board is at revision `patches`.
+async fn board_at(owner: &Owner, board: &str, patches: u64) -> Socket {
+    let (mut socket, welcome) = owner.join(board).await;
+    assert_eq!(welcome["t"], "welcome", "{welcome}");
+    let mut seq = 0;
+    for n in 0..patches {
+        seq = apply(
+            &mut socket,
+            vec![put(&format!("{board}-{n}"), n as f64 * 10.0)],
+        )
+        .await;
+    }
+    assert_eq!(seq, patches, "the board {board} at revision {patches}");
+    socket
+}
+
+mod the_server_keeps_one_preview_per_board_by_revision {
+    use super::*;
+
+    /// The server keeps one preview per board, by revision › The listing gives the revision of a preview and no board contents
+    #[tokio::test]
+    async fn the_listing_gives_the_revision_of_a_preview_and_no_board_contents() {
+        let (_fake, _config, a) = signed_in(&[A]).await;
+        let _sa = board_at(&a, "a", 2).await;
+        let _sb = board_at(&a, "b", 0).await;
+        let png = test_png(0xab, 64);
+        assert_stored(&put_thumbnail(&a, "a", "2", &png).await);
+        let list = documents(&a).await;
+        assert_eq!(entry(&list, "mine", "a")["thumbnail"], 2, "{list}");
+        assert_eq!(
+            entry(&list, "mine", "b")["thumbnail"],
+            Value::Null,
+            "{list}"
+        );
+        let text = list.to_string();
+        for word in ["shapes", "pages", "a-0", "a-1", "png"] {
+            assert!(!text.contains(word), "{word} in {text}");
+        }
+    }
+
+    /// The server keeps one preview per board, by revision › A preview is served for its revision only
+    #[tokio::test]
+    async fn a_preview_is_served_for_its_revision_only() {
+        let (_fake, _config, a) = signed_in(&[A]).await;
+        let _sa = board_at(&a, "a", 3).await;
+        assert_stored(&put_thumbnail(&a, "a", "1", &test_png(1, 32)).await);
+        let third = test_png(3, 32);
+        assert_stored(&put_thumbnail(&a, "a", "3", &third).await);
+        assert_refused(&get_thumbnail(&a, "a", "1").await, 404, "not-found");
+        let got = get_thumbnail(&a, "a", "3").await;
+        assert_eq!(got.status, 200);
+        assert_eq!(got.body, third);
+        assert_eq!(got.header("content-type"), Some("image/png"));
+        assert_eq!(got.header("x-content-type-options"), Some("nosniff"));
+        let cache = got.header("cache-control").unwrap_or_default();
+        assert!(cache.contains("private"), "{cache}");
+    }
+
+    /// The server keeps one preview per board, by revision › A blank preview takes the place of a picture
+    #[tokio::test]
+    async fn a_blank_preview_takes_the_place_of_a_picture() {
+        let (_fake, _config, a) = signed_in(&[A]).await;
+        let _sa = board_at(&a, "a", 2).await;
+        assert_stored(&put_thumbnail(&a, "a", "1", &test_png(1, 32)).await);
+        assert_stored(&put_thumbnail(&a, "a", "2", b"").await);
+        let list = documents(&a).await;
+        assert_eq!(
+            entry(&list, "mine", "a")["thumbnail"],
+            Value::Null,
+            "{list}"
+        );
+        assert_refused(&get_thumbnail(&a, "a", "1").await, 404, "not-found");
+    }
+}

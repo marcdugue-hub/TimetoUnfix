@@ -22,6 +22,7 @@ mod signin;
 mod store;
 mod templates;
 mod theme;
+mod thumbnails;
 mod validate;
 mod versions;
 mod view;
@@ -187,6 +188,10 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
         .route(
             "/board/{name}/folder",
             axum::routing::put(folders::move_board),
+        )
+        .route(
+            "/board/{name}/thumbnail",
+            get(thumbnails::read).put(thumbnails::store),
         )
         .route("/templates", get(personal::list).post(personal::create))
         .route(
