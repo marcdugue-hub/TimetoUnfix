@@ -11,6 +11,8 @@ import { ShareDialog, type ShareDialogProps } from '../share/ShareDialog'
 import { templateReason } from '../templates/reasons'
 import { ServerLogo } from '../theme/ServerLogo'
 import { DocumentsAbout } from './DocumentsAbout'
+import { FolderGroup } from './FolderGroup'
+import { type FolderLabels, folderLabel, myFolders } from './folders'
 import { MoreMenu } from './MoreMenu'
 import { NewFromTemplateDialog } from './NewFromTemplateDialog'
 import { matches } from './search'
@@ -399,55 +401,74 @@ export function DocumentsPage({
 		)
 	}
 	const date = new Intl.DateTimeFormat(navigator.language, { dateStyle: 'medium' })
+	/** The row of the board `entry`: its title (or the title field), its date and its More menu. */
+	const boardRow = (entry: BoardEntry) => (
+		<li key={entry.name} className="documents-row">
+			{editing?.name === entry.name ? (
+				<form
+					className="documents-rename"
+					onSubmit={(event) => {
+						event.preventDefault()
+						void rename()
+					}}
+				>
+					<input
+						aria-label={t('documents.titleField')}
+						value={editing.title}
+						// biome-ignore lint/a11y/noAutofocus: the field opens on the user's own press
+						autoFocus
+						onChange={(event) => setEditing({ ...editing, title: event.target.value })}
+						onKeyDown={(event) => {
+							if (event.key === 'Escape') setEditing(null)
+						}}
+					/>
+					<button type="submit">{t('documents.ok')}</button>
+				</form>
+			) : (
+				<a data-testid="board-title" href={boardAddress(entry.name)}>
+					{shown(entry)}
+				</a>
+			)}
+			<span className="documents-date">{date.format(new Date(entry.updated))}</span>
+			<MoreMenu
+				t={t}
+				title={shown(entry)}
+				open={openMenu === entry.name}
+				onOpenChange={(open) => setOpenMenu(open ? entry.name : null)}
+				onChoose={(id) => choose(entry, id)}
+				buttonRef={(element) => {
+					if (element) moreButtons.current.set(entry.name, element)
+					else moreButtons.current.delete(entry.name)
+				}}
+			/>
+		</li>
+	)
 	const boards = (name: Key, entries: BoardEntry[], actions?: ReactNode) => (
 		<section className="documents-section" aria-label={t(name)}>
 			<h2>{t(name)}</h2>
 			{actions}
-			<ul>
-				{entries
-					.filter((entry) => matches(shown(entry), query))
-					.map((entry) => (
-						<li key={entry.name} className="documents-row">
-							{editing?.name === entry.name ? (
-								<form
-									className="documents-rename"
-									onSubmit={(event) => {
-										event.preventDefault()
-										void rename()
-									}}
-								>
-									<input
-										aria-label={t('documents.titleField')}
-										value={editing.title}
-										// biome-ignore lint/a11y/noAutofocus: the field opens on the user's own press
-										autoFocus
-										onChange={(event) => setEditing({ ...editing, title: event.target.value })}
-										onKeyDown={(event) => {
-											if (event.key === 'Escape') setEditing(null)
-										}}
-									/>
-									<button type="submit">{t('documents.ok')}</button>
-								</form>
-							) : (
-								<a data-testid="board-title" href={boardAddress(entry.name)}>
-									{shown(entry)}
-								</a>
-							)}
-							<span className="documents-date">{date.format(new Date(entry.updated))}</span>
-							<MoreMenu
-								t={t}
-								title={shown(entry)}
-								open={openMenu === entry.name}
-								onOpenChange={(open) => setOpenMenu(open ? entry.name : null)}
-								onChoose={(id) => choose(entry, id)}
-								buttonRef={(element) => {
-									if (element) moreButtons.current.set(entry.name, element)
-									else moreButtons.current.delete(entry.name)
-								}}
-							/>
-						</li>
-					))}
-			</ul>
+			<ul>{entries.filter((entry) => matches(shown(entry), query)).map(boardRow)}</ul>
+		</section>
+	)
+	/** The words the grouping of the folders needs (change `board-folders`, design D6). */
+	const labels: FolderLabels = {
+		untitled: t('documents.untitled'),
+		defaultFolder: t('folders.defaultFolder'),
+	}
+	/** The card "My boards": its actions, then its folders in order (design D6). */
+	const mine = (listing: DocumentsList, actions: ReactNode) => (
+		<section className="documents-section" aria-label={t('documents.mine')}>
+			<h2>{t('documents.mine')}</h2>
+			{actions}
+			{myFolders(listing, query, labels).map(({ folder, boards }) => (
+				<FolderGroup
+					key={folder.id}
+					label={folderLabel(folder, labels.defaultFolder)}
+					empty={t('folders.empty')}
+				>
+					{boards.map(boardRow)}
+				</FolderGroup>
+			))}
 		</section>
 	)
 	const trash = (entries: TrashEntry[]) => (
@@ -538,9 +559,8 @@ export function DocumentsPage({
 				)}
 				{list && (
 					<div className="documents-list" data-testid="documents-list">
-						{boards(
-							'documents.mine',
-							list.mine,
+						{mine(
+							list,
 							// New board and Import a board lead the card My boards (change
 							// `personal-page-templates`, design D12).
 							<div className="documents-card-actions">

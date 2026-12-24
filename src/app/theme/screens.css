@@ -601,6 +601,31 @@ button.account-screen-provider:disabled {
 	color: var(--ttufx-color-text-muted);
 }
 
+/* A folder of a card (change board-folders, design D6): its heading in the heading font and the
+   text colour, the creator's name muted under "Shared with me", then its rows. */
+.documents-folder {
+	margin-top: var(--ttufx-space-5);
+}
+
+.documents-folder-head {
+	display: flex;
+	align-items: center;
+	gap: var(--ttufx-space-3);
+	padding-bottom: var(--ttufx-space-2);
+	border-bottom: 1px solid var(--ttufx-color-divider);
+}
+
+.documents-folder-head h3 {
+	margin: 0;
+	font-family: var(--ttufx-font-heading);
+	font-size: var(--ttufx-font-size-section);
+	color: var(--ttufx-color-text);
+}
+
+.documents-folder-creator {
+	color: var(--ttufx-color-text-muted);
+}
+
 .documents-toolbar {
 	display: flex;
 	flex-wrap: wrap;

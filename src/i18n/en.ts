@@ -568,6 +568,8 @@ export const en = {
 	'documents.more': 'More',
 	'documents.moreFor': 'More actions for {title}',
 	'folders.moveTo': 'Move to',
+	'folders.defaultFolder': 'Default folder',
+	'folders.empty': 'No boards in this folder.',
 	'documents.deleteConfirm': 'Move this board to the trash?',
 	'documents.trash': 'Trash',
 	'documents.inTrash': 'This board is in the trash. Restore it from My boards.',
