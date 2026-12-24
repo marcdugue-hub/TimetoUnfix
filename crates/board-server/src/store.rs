@@ -67,6 +67,36 @@ fn failed(e: impl std::fmt::Display) -> std::io::Error {
     std::io::Error::other(e.to_string())
 }
 
+/// Creates the default folder of `owner` when it has none (change `board-folders`, design D2):
+/// an id drawn like a board name, no name.
+fn with_default_folder(conn: &Connection, owner: i64) -> std::io::Result<()> {
+    let held: bool = conn
+        .query_row(
+            "SELECT EXISTS (SELECT 1 FROM folders WHERE owner_id = ?1 AND is_default = 1)",
+            params![owner],
+            |row| row.get(0),
+        )
+        .map_err(failed)?;
+    if !held {
+        conn.execute(
+            "INSERT INTO folders (id, owner_id, name, is_default, created)
+             VALUES (?1, ?2, NULL, 1, ?3)",
+            params![crate::documents::drawn_name(), owner, now_millis()],
+        )
+        .map_err(failed)?;
+    }
+    Ok(())
+}
+
+/// A folder of an owner (change `board-folders`, design D2).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Folder {
+    pub(crate) id: String,
+    /// `None` for a default folder never named.
+    pub(crate) name: Option<String>,
+    pub(crate) default: bool,
+}
+
 impl Store {
     /// Opens (or creates) the database of `data_dir`, which is created if needed. Temporary
     /// tables live in memory, so that nothing is written outside the data directory.
@@ -234,6 +264,42 @@ impl Store {
             )
             .map_err(failed)?;
         }
+        // Schema version 10 (change `board-folders`, design D2): the folders of the owners and the
+        // boards placed in a custom folder; a board without a row is in its creator's default
+        // folder. Every existing owner gets its default folder, without a name.
+        if version < 10 {
+            conn.execute_batch(
+                "BEGIN;
+                 CREATE TABLE IF NOT EXISTS folders (
+                   id TEXT PRIMARY KEY,
+                   owner_id INTEGER NOT NULL,
+                   name TEXT,
+                   is_default INTEGER NOT NULL,
+                   created INTEGER NOT NULL
+                 );
+                 CREATE UNIQUE INDEX IF NOT EXISTS folders_default
+                   ON folders (owner_id) WHERE is_default = 1;
+                 CREATE INDEX IF NOT EXISTS folders_owner ON folders (owner_id);
+                 CREATE TABLE IF NOT EXISTS board_folders (
+                   document TEXT PRIMARY KEY, folder TEXT NOT NULL
+                 );
+                 CREATE INDEX IF NOT EXISTS board_folders_folder ON board_folders (folder);",
+            )
+            .map_err(failed)?;
+            let owners: Vec<i64> = {
+                let mut statement = conn.prepare("SELECT id FROM owners").map_err(failed)?;
+                statement
+                    .query_map([], |row| row.get(0))
+                    .map_err(failed)?
+                    .collect::<Result<_, _>>()
+                    .map_err(failed)?
+            };
+            for owner in owners {
+                with_default_folder(&conn, owner)?;
+            }
+            conn.execute_batch("PRAGMA user_version=10; COMMIT;")
+                .map_err(failed)?;
+        }
         let salt: Vec<u8> = conn
             .query_row(
                 "SELECT value FROM meta WHERE key = 'email_salt'",
@@ -262,6 +328,7 @@ impl Store {
         subject: &str,
         email_hash: &[u8],
         name: &str,
+        given_name: Option<&str>,
     ) -> std::io::Result<i64> {
         let mut conn = self.conn.lock().map_err(failed)?;
         let tx = conn.transaction().map_err(failed)?;
@@ -299,6 +366,16 @@ impl Store {
             params![provider, subject, owner],
         )
         .map_err(failed)?;
+        // Its default folder, named by the given name of the latest sign-in that gives one
+        // (change `board-folders`, design D2, D3).
+        with_default_folder(&tx, owner)?;
+        if let Some(given) = given_name {
+            tx.execute(
+                "UPDATE folders SET name = ?2 WHERE owner_id = ?1 AND is_default = 1",
+                params![owner, given],
+            )
+            .map_err(failed)?;
+        }
         tx.commit().map_err(failed)?;
         Ok(owner)
     }
@@ -535,14 +612,15 @@ impl Store {
                         params![hash, now_millis()],
                     )
                     .map_err(failed)?;
-                    Some(
-                        tx.query_row(
+                    let admin: i64 = tx
+                        .query_row(
                             "SELECT id FROM owners WHERE email_hash = ?1",
                             params![hash],
                             |row| row.get(0),
                         )
-                        .map_err(failed)?,
-                    )
+                        .map_err(failed)?;
+                    with_default_folder(&tx, admin)?;
+                    Some(admin)
                 }
                 (Some(creator), _) => creator.parse().ok(),
                 (None, _) => None,
@@ -563,6 +641,16 @@ impl Store {
             params![email_hash, now_millis()],
         )
         .map_err(failed)?;
+        // An account created by its address gets its default folder now (change
+        // `board-folders`, design D2).
+        let added: i64 = tx
+            .query_row(
+                "SELECT id FROM owners WHERE email_hash = ?1",
+                params![email_hash],
+                |row| row.get(0),
+            )
+            .map_err(failed)?;
+        with_default_folder(&tx, added)?;
         tx.execute(
             "INSERT OR IGNORE INTO document_owners (document, owner_id, rank)
              SELECT ?1, o.id, (SELECT COALESCE(MAX(rank), -1) + 1 FROM document_owners
@@ -1029,6 +1117,8 @@ pub(crate) struct Listed {
 /// most recent first.
 #[derive(Debug, Default)]
 pub(crate) struct Boards {
+    /// The folders of the owner, by creation time (change `board-folders`, design D4).
+    pub(crate) folders: Vec<Folder>,
     pub(crate) mine: Vec<Listed>,
     pub(crate) shared: Vec<Listed>,
     pub(crate) trash: Vec<Listed>,
@@ -1093,6 +1183,25 @@ impl Store {
             rows.extend(old);
         }
         let mut boards = Boards::default();
+        {
+            let mut statement = conn
+                .prepare(
+                    "SELECT id, name, is_default FROM folders WHERE owner_id = ?1
+                     ORDER BY created, rowid",
+                )
+                .map_err(failed)?;
+            boards.folders = statement
+                .query_map(params![caller], |row| {
+                    Ok(Folder {
+                        id: row.get(0)?,
+                        name: row.get(1)?,
+                        default: row.get(2)?,
+                    })
+                })
+                .map_err(failed)?
+                .collect::<Result<_, _>>()
+                .map_err(failed)?;
+        }
         for (listed, rank) in rows {
             if listed.deleted.is_some() {
                 boards.trash.push(listed);

@@ -114,6 +114,11 @@ pub(crate) async fn list(State(hub): State<Arc<Hub>>, headers: HeaderMap) -> Res
     answer(
         StatusCode::OK,
         json!({
+            "folders": boards
+                .folders
+                .iter()
+                .map(|f| json!({ "id": f.id, "name": f.name, "default": f.default }))
+                .collect::<Vec<_>>(),
             "mine": listed(&boards.mine, "updated"),
             "shared": listed(&boards.shared, "updated"),
             "trash": listed(&boards.trash, "deleted"),
