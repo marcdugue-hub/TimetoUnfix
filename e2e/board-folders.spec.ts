@@ -531,3 +531,32 @@ test.describe('The Move to dialog is operated from the keyboard', () => {
 		await page.context().close()
 	})
 })
+
+test.describe('The folders speak the language of the browser and wear the theme', () => {
+	test('The folders speak French', async ({ browser }) => {
+		const page = await onDocuments(browser, server, owner(54), 'fr-FR')
+		const clients = await folderNamed(page, 'Clients')
+		await moveInto(page, await boardTitled(page, 'Plan'), clients)
+		await page.reload()
+		const mine = section(page, 'Mes tableaux')
+		const fallback = folder(page, 'Mes tableaux', 'Dossier par défaut')
+		await expect(fallback).toContainText('Aucun tableau dans ce dossier.')
+		await expect(mine.getByRole('button', { name: 'Nouveau dossier', exact: true })).toBeVisible()
+		await mine.getByRole('button', { name: "Plus d'actions pour Plan", exact: true }).click()
+		await page.getByRole('menuitem', { name: 'Déplacer vers', exact: true }).click()
+		const moving = page.getByRole('dialog', { name: 'Déplacer Plan vers' })
+		await expect(moving).toBeVisible()
+		await expect(moving.getByRole('button', { name: 'Déplacer', exact: true })).toBeVisible()
+		await page.keyboard.press('Escape')
+		await expect(moving).toHaveCount(0)
+		await mine
+			.getByRole('button', { name: "Plus d'actions pour le dossier Clients", exact: true })
+			.click()
+		await page.getByRole('menuitem', { name: 'Supprimer', exact: true }).click()
+		const deleting = page.getByRole('dialog', { name: 'Supprimer ce dossier ?' })
+		await expect(deleting).toContainText(
+			'« Clients » sera supprimé. Ses tableaux iront dans « Dossier par défaut ».',
+		)
+		await page.context().close()
+	})
+})
