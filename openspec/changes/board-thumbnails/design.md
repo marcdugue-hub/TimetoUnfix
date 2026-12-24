@@ -10,7 +10,7 @@ The Documents page (spec `documents-page`) lists the boards of a signed-in owner
 - A preview of the first page in saved order in each board row, faithful to the export, with a placeholder for a blank or missing preview.
 - The listing stays as light as today: a revision number per board, never contents.
 - Previews filled progressively by owners' editors, keyed by board revision, never overwritten by an older computation, readable only by an owner of the board.
-- About 4 hours of work.
+- About 4 hours of work (Part A server about 1 h 30, Part B page about 2 h 30; see the scope cuts below).
 
 **Non-Goals (scope cuts, recorded for later):**
 - No rendering on the server and no backfill job: an existing board shows the placeholder until an owner opens or edits it (overnight decision).
@@ -21,6 +21,9 @@ The Documents page (spec `documents-page`) lists the boards of a signed-in owner
 - No preview in `.ttufx` files: the archive format is unchanged (spec `document-file` untouched).
 - No lazy loading by viewport: the page fetches the previews of the listed rows, four at a time.
 - No live refresh of an open Documents page when a preview changes (it shows it at its next load, as the other actions of the page).
+- No in-memory cache of previews on the Documents page (cut at review, for the 4-hour budget): the URL holds the revision and the answer is `immutable`, so the browser's HTTP cache already serves a revision fetched before; the page revokes its blob URLs when it leaves.
+- No off-screen renderer: the export reads the drawn scene (`scene.exportParts()`), so drawing another page without entering it would need a second `Scene`; the background read stays `readPages`, made local (D1b).
+- No e2e test of the co-owner's row: the co-owner's right to read is a server scenario (`A co-owner reads the preview`), the row drawing is the same for both sections.
 
 ## Decisions
 
@@ -34,6 +37,10 @@ The server cannot draw (no `board-core`, no SVG renderer, and a second renderer 
 - `buildThumbnail(snapshot)`: the PNG layers of the snapshot rasterized at that size, with the page's background and without the grid. `buildFromSnapshot` takes `choices.scale` from the export's fixed scales; the refactor extracts its loop over the layers into `pngLayers(snapshot, choices)` that both call, so the preview draws exactly what a PNG export draws (shadows, pictures, fonts, page background).
 
 `BoardGateway` gains `firstPageKey(): string` (a cheap signature: the id of the first page, its background, and the JSON of its shapes as `board.document()` gives them; the order of the pages is covered by the id) and `firstPageThumbnail(): Promise<Uint8Array | null>`: `readPages([firstId], …)` takes the PNG snapshot with `box: thumbnailBox(contentBox)`, then builds it; `null` for a page with no shape. It returns `undefined` (try later) while a gesture is in progress or a text is being edited, so it never ends an edit nor switches page under a gesture; when the first page is on display no `switchPage` is sent at all.
+
+### D1b. A background read is local
+
+`readPages` sends `switchPage` through `send`, and `send` calls every `onDelta` listener. In an online board `CollabClient.local` is one of them: on the page switch it sends a `select` for the other page (the server releases the holds of the selection, then takes them again on the way back, and another participant may win them in between) and, while the page leads (decision 0117), a `goto` that moves every follower to the first page and back. The core's `switchPage` records no patch, so nothing else reaches the room, but these two messages must not leave. `BoardGateway` gains a private flag `quiet`, set by `readPages` around its loop (in a `try`/`finally`): while it is set, `send` draws and keeps its log as today but calls no `onDelta` listener. The page and selection at the end of the read are those of the start, so no listener misses a change (the camera subscription and the template save of `BoardPage.tsx` see nothing either, which is right). The export of all pages and of slides share `readPages` and become local too: an export run while leading no longer moves the followers (a fix, recorded in the decision). Scenario: `A preview drawn in the background shows nothing to the participants`.
 
 ### D2. When the editor sends: `src/app/collab/thumbnails.ts`
 
@@ -53,7 +60,9 @@ CREATE TABLE thumbnails (
 );
 ```
 
-`Store::put_thumbnail(name, seq, png, current_seq)` in one statement: `INSERT … ON CONFLICT(document) DO UPDATE … WHERE excluded.seq >= thumbnails.seq`, after checking `seq <= current_seq`; zero rows changed means `stale`. `current_seq` is the open room's `seq` when a room is open (read under the rooms lock as `documents::rename` does), else `documents.seq` (0 for a board never written). `remove_board` deletes the row in its transaction (Delete forever, the trash purge, the account deletion); the closed-room branch of `versions::restore` deletes it. The listing joins `thumbnails` and gives `thumbnail: seq` when `png IS NOT NULL`, else `null`, selecting only `seq` and `png IS NOT NULL`, never the bytes. Alternative rejected: a column on `documents` (a board may have no `documents` row yet, and the listing would load the blob with the row).
+Migration: a block `if version < 11` after the block of version 10, in one transaction like it, with `CREATE TABLE IF NOT EXISTS thumbnails` and `PRAGMA user_version=11`; a store opened again at version 11 runs nothing (scenario `A server restarted keeps its previews`).
+
+`Store::put_thumbnail(name, seq, png, current_seq)` in one statement: `INSERT … ON CONFLICT(document) DO UPDATE … WHERE excluded.seq >= thumbnails.seq`, after checking `seq <= current_seq`; zero rows changed means `stale`. `current_seq` is the open room's `seq` when a room is open (read under the rooms lock as `documents::rename` does), else `documents.seq` (0 for a board never written). `remove_board` deletes the row in its transaction (Delete forever, the trash purge, the account deletion); the closed-room branch of `versions::restore` deletes it. The listing joins `thumbnails` and gives `thumbnail: seq` when `png IS NOT NULL`, else `null`, selecting only `seq` and `png IS NOT NULL`, never the bytes. Storing a preview touches neither `documents.seq` nor a room: the handler sends nothing to the room, numbers no patch and does not mark the room dirty, so the board revision after a `PUT` is the one before it. Alternative rejected: a column on `documents` (a board may have no `documents` row yet, and the listing would load the blob with the row).
 
 ### D4. Routes (`crates/board-server/src/thumbnails.rs`)
 
@@ -62,9 +71,9 @@ CREATE TABLE thumbnails (
 | `PUT /board/{name}/thumbnail?rev=<n>` | PNG bytes, or empty for blank | 204; 400 `bad-thumbnail`; 409 `stale`; 403 `forbidden` |
 | `GET /board/{name}/thumbnail?rev=<n>` | none | 200 `image/png`; 404 `not-found`; 403 `forbidden` |
 
-Each handler first runs `documents::caller(&hub, &headers, origin_required)` (`true` for `PUT`, `false` for `GET`, which still needs the session and its `X-CSRF-Token`, as `GET /documents`), then `owner_request` (the caller is in the board's owner list, else 403), and only then reads the body with `axum::body::to_bytes` capped at `max_thumbnail_bytes` (over: 400 `bad-thumbnail`). A non-empty body must start with the 8-byte PNG signature (else 400 `bad-thumbnail`); the server does not decode it. A missing or non-numeric `rev` is 400 `bad-thumbnail`. `GET` answers with `Content-Type: image/png`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, max-age=31536000, immutable` (the URL holds the revision, so a cached answer is never stale) and `Content-Security-Policy: default-src 'none'`; 404 when `rev` is not the stored PNG's. Log lines: `thumbnail-stored` with the board name and the revision only (never bytes), as the other routes log.
+Each handler first runs `session::owner_request(&hub, &headers, &name, origin_required)` (`true` for `PUT`, `false` for `GET`, which still needs the session and its `X-CSRF-Token`, as `GET /documents`): the session, its token, the origin, then the caller in the board's owner list (`Store::is_owner`, the same list that puts a board in My boards or Shared with me), else 403 `forbidden`. Another owner's board answers 403 like every board route of the Documents page (`PUT /board/{name}/folder`, versions, links); the folders routes answer 404 only for another owner's folder id, which has no counterpart here. Then and only then reads the body with `axum::body::to_bytes` capped at `max_thumbnail_bytes` (over: 400 `bad-thumbnail`). A non-empty body must start with the 8-byte PNG signature (else 400 `bad-thumbnail`); the server does not decode it. A missing or non-numeric `rev` is 400 `bad-thumbnail`. `GET` answers with `Content-Type: image/png`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, max-age=31536000, immutable` (the URL holds the revision, so a cached answer is never stale) and `Content-Security-Policy: default-src 'none'`; 404 when `rev` is not the stored PNG's. Log lines: `thumbnail-stored` with the board name and the revision only (never bytes), as the other routes log.
 
-The page reads a preview with `fetch` and the CSRF header (an `<img src>` cannot send it), then shows it from a blob URL. `src/app/documents/` keeps an in-memory map `name → {rev, url}`: a row whose listed revision equals the cached one reuses the blob URL; another revision fetches again and revokes the old URL. The browser's HTTP cache also serves a revision already fetched.
+The page reads a preview with `fetch` and the CSRF header (an `<img src>` cannot send it), then shows it from a blob URL, revoked when the row or the page goes away. A revision already fetched comes from the browser's HTTP cache (the URL holds the revision, the answer is `immutable`); no in-memory cache (scope cut).
 
 ### D5. The row (spec MODIFIED "The documents page shows each board as a row")
 
@@ -87,7 +96,7 @@ Nothing goes through the HostAdapter: previews exist only on the online Document
 
 ## Risks / Trade-offs
 
-- **`switchPage` in the background.** When the user is on another page and the first page changes (a remote edit or a reorder), the preview enters the first page and comes back in one task, as the export of all pages does. Its side effects (camera and selection kept per page, no paint) are covered by the scenario "Making a preview changes nothing on the board". Mitigation: skipped while a gesture or a text edit is in progress, retried at the next change or the next idle 2 seconds.
+- **`switchPage` in the background.** When the user is on another page and the first page changes (a remote edit or a reorder), the preview enters the first page and comes back in one task, as the export of all pages does. Its local side effects (camera and selection kept per page, no paint) are covered by the scenario "Making a preview changes nothing on the board"; its online side effects (a `select` and a `goto` sent to the room) are removed by D1b and covered by "A preview drawn in the background shows nothing to the participants". Mitigation: skipped while a gesture or a text edit is in progress, retried at the next change or the next idle 2 seconds.
 - **Cost in the editor.** `firstPageKey` serialises the first page after each delta; with the cap of 10,000 shapes this is a few milliseconds and is done once per delta, not per frame. The PNG is built at most once per 2 seconds of calm.
 - **Several owners connected** each send a preview; the server keeps the highest revision, so at most a few redundant requests per change.
 - **Stale preview when only guests edit** (Non-Goals): accepted by the overnight decision of progressive filling.
