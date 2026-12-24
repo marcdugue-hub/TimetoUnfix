@@ -461,6 +461,9 @@ mod only_the_creator_manages_its_folders_and_moves_its_boards {
 
     const EVIL: &str = "http://evil.example";
 
+    /// A refused variant of a request: the address suffix, the headers and the body.
+    type Variant = (String, Vec<(String, String)>, String);
+
     /// Each folder route once with the headers `headers` and the address suffix `query`, the body
     /// `body` for the routes that take one: the four answers.
     async fn every_route(
@@ -507,7 +510,7 @@ mod only_the_creator_manages_its_folders_and_moves_its_boards {
         let token = a.token("a", "guest", &["page-0"]).await;
         let json = serde_json::json!({ "name": "Taken", "folder": clients }).to_string();
         let plain = vec![("Content-Type".to_owned(), "application/json".to_owned())];
-        let variants: Vec<(String, Vec<(String, String)>, String)> = vec![
+        let variants: Vec<Variant> = vec![
             (String::new(), plain.clone(), json.clone()),
             (String::new(), plain.clone(), "not json".to_owned()),
             (format!("?link={token}"), plain, json.clone()),
