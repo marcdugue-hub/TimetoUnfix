@@ -124,6 +124,10 @@ max_personal_template_bytes = 5242880
 # folders one owner keeps, its default folder included; one more is refused (`too-many-folders`).
 max_folders_per_owner = 100
 
+# The previews of the boards on the documents page (change `board-thumbnails`): the longest PNG an
+# owner's editor may send for one board, in bytes; a longer one is refused (`bad-thumbnail`).
+max_thumbnail_bytes = 262144
+
 # The sign-in of the owners (change owner-auth). The address of the server as the browsers reach
 # it: the redirect addresses given to the providers are <public_url>/auth/<provider>/callback, and
 # the sign out, the display name and the owner joins must come from its origin. Required with a

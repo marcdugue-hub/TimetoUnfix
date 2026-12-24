@@ -15,8 +15,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 1. Configuration (`documents-page`; design Security)
 
-- [ ] 1.1 Red (`crates/board-server/tests/config.rs`, `mod the_size_of_a_preview_is_capped_by_the_configuration`): `The preview cap takes its default`, `A preview cap of zero is refused` (through `refused_by_the_binary`). Stub: the field `max_thumbnail_bytes` on `Config` with `#[serde(skip)]` and default 0. Run `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294 bash scripts/cargo.sh test -p board-server --test config the_size_of_a_preview_is_capped_by_the_configuration`, expected failure: `left: 0, right: 262144` and the binary starting with a cap of 0.
-- [ ] 1.2 Green: `max_thumbnail_bytes` (262144) read with its default, `Config::check` refusing 0 naming the field, documented in `crates/board-server/board-server.example.toml` and, commented out, in `deploy/board-server.toml`. Run the command of 1.1 and `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294 npx vitest run scripts/server-packaging.test.ts`.
+- [x] 1.1 Red (`crates/board-server/tests/config.rs`, `mod the_size_of_a_preview_is_capped_by_the_configuration`): `The preview cap takes its default`, `A preview cap of zero is refused` (through `refused_by_the_binary`). Stub: the field `max_thumbnail_bytes` on `Config` with `#[serde(skip)]` and default 0. Run `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294 bash scripts/cargo.sh test -p board-server --test config the_size_of_a_preview_is_capped_by_the_configuration`, expected failure: `left: 0, right: 262144` and the binary starting with a cap of 0.
+- [x] 1.2 Green: `max_thumbnail_bytes` (262144) read with its default, `Config::check` refusing 0 naming the field, documented in `crates/board-server/board-server.example.toml` and, commented out, in `deploy/board-server.toml`. Run the command of 1.1 and `TTUFX_PORT=5293 TTUFX_SERVER_PORT=7293 TTUFX_SERVED_PORT=7294 npx vitest run scripts/server-packaging.test.ts`.
 
 ## 2. Storage, routes and the listing (`documents-page`; design D3, D4)
 
