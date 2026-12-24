@@ -760,3 +760,44 @@ mod new_imported_and_duplicated_boards_start_in_the_callers_default_folder {
         assert_eq!(entry(&list, "mine", "a")["folder"], clients.as_str());
     }
 }
+
+mod deleting_a_folder_returns_its_boards_to_the_default_folder {
+    use super::*;
+
+    /// Deleting a folder returns its boards to the default folder › The server returns the boards of a deleted folder to the default folder
+    #[tokio::test]
+    async fn the_server_returns_the_boards_of_a_deleted_folder_to_the_default_folder() {
+        let (fake, config, addr) = server_with(&[A, B], "").await;
+        let a = owner_named(addr, &fake, &config, A, "Ada Lovelace", "Ada").await;
+        let b = owner_named(addr, &fake, &config, B, "Bea Example", "Bea").await;
+        let clients = create_folder(&a, "Clients").await;
+        for board in ["a", "s", "t"] {
+            let (socket, _) = a.join(board).await;
+            drop(socket);
+            moved(&a, board, &clients).await;
+        }
+        assert_eq!(a.add_owner("s", B).await.status, 200);
+        assert_eq!(by(&a, "DELETE", "/board/t", "").await.status, 204);
+        assert_eq!(delete_folder(&a, &clients).await.status, 204);
+        assert_eq!(by(&a, "POST", "/board/t/restore", "").await.status, 204);
+        let list = documents(&a).await;
+        let default = default_folder(&list)["id"].clone();
+        for board in ["a", "s", "t"] {
+            assert_eq!(
+                entry(&list, "mine", board)["folder"],
+                default,
+                "{board}: {list}"
+            );
+        }
+        let list = documents(&b).await;
+        assert_eq!(entry(&list, "shared", "s")["folder"]["id"], default);
+        assert_eq!(
+            common::auth::count(
+                &config,
+                &format!("SELECT COUNT(*) FROM board_folders WHERE folder = '{clients}'")
+            ),
+            0,
+            "no placement names the deleted folder, the trashed board's included"
+        );
+    }
+}
