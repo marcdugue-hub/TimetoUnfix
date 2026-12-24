@@ -3,11 +3,13 @@
 
 mod common;
 
+use common::auth::count;
 use common::links::{Owner, signed_in};
 use common::*;
 use serde_json::Value;
 
 const A: &str = "a@example.test";
+const B: &str = "b@example.test";
 
 /// The 8-byte signature of a PNG.
 const SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
@@ -131,13 +133,26 @@ async fn board_at(owner: &Owner, board: &str, patches: u64) -> Socket {
 
 /// A server signed in through a new fake provider with the whitelist `owners` and the `extra`
 /// lines of configuration, and the first owner signed in.
-async fn signed_in_with(owners: &[&str], extra: &str) -> (board_oidc_fake::FakeProvider, Owner) {
+async fn signed_in_with(
+    owners: &[&str],
+    extra: &str,
+) -> (board_oidc_fake::FakeProvider, board_server::Config, Owner) {
     let fake = board_oidc_fake::start().await.expect("the fake provider");
     let config = board_server::Config::parse(&common::auth::signed_in_text(&fake, owners, extra))
         .expect("a signed-in configuration");
     let addr = start(config.clone()).await;
     let owner = Owner::sign_in(addr, &fake, &config, owners[0]).await;
-    (fake, owner)
+    (fake, config, owner)
+}
+
+/// `method` on `path` by `owner` with its session, its token and the server's origin, no body.
+async fn by(owner: &Owner, method: &str, path: &str) -> Answer {
+    call(owner, method, path, &headers_of(owner), b"").await
+}
+
+/// Waits `ms` milliseconds.
+async fn wait_ms(ms: u64) {
+    tokio::time::sleep(std::time::Duration::from_millis(ms)).await;
 }
 
 mod the_server_keeps_one_preview_per_board_by_revision {
@@ -230,7 +245,7 @@ mod the_server_keeps_one_preview_per_board_by_revision {
     /// The server keeps one preview per board, by revision › A preview that is not a small PNG is refused
     #[tokio::test]
     async fn a_preview_that_is_not_a_small_png_is_refused() {
-        let (_fake, a) = signed_in_with(&[A], "max_thumbnail_bytes = 1024").await;
+        let (_fake, _config, a) = signed_in_with(&[A], "max_thumbnail_bytes = 1024").await;
         let _sa = board_at(&a, "a", 0).await;
         let mut jpeg = vec![
             0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, b'J', b'F', b'I', b'F', 0x00,
@@ -253,6 +268,55 @@ mod the_server_keeps_one_preview_per_board_by_revision {
             entry(&list, "mine", "a")["thumbnail"],
             Value::Null,
             "{list}"
+        );
+    }
+
+    /// The server keeps one preview per board, by revision › A restore and Delete forever remove the preview
+    #[tokio::test]
+    async fn a_restore_and_delete_forever_remove_the_preview() {
+        let (fake, config, a) = signed_in_with(
+            &[A, B],
+            "version_interval_seconds = 1\nsnapshot_seconds = 1\nidle_unload_seconds = 1",
+        )
+        .await;
+        let b = Owner::sign_in(a.addr, &fake, &config, B).await;
+        // "a" gets one version: a Post-it, a write, then a second Post-it written a second later.
+        let (mut socket_a, _) = a.join("a").await;
+        apply(&mut socket_a, vec![put("A", 0.0)]).await;
+        wait_ms(1500).await;
+        apply(&mut socket_a, vec![put("B", 150.0)]).await;
+        wait_ms(1500).await;
+        let socket_b = board_at(&a, "b", 0).await;
+        let socket_c = board_at(&b, "c", 0).await;
+        assert_stored(&put_thumbnail(&a, "a", "2", &test_png(1, 32)).await);
+        assert_stored(&put_thumbnail(&a, "b", "0", &test_png(2, 32)).await);
+        assert_stored(&put_thumbnail(&b, "c", "0", &test_png(3, 32)).await);
+        drop((socket_a, socket_b, socket_c));
+        wait_ms(2500).await;
+        let version = count(&config, "SELECT MAX(id) FROM versions WHERE document = 'a'");
+        let restored = by(&a, "POST", &format!("/board/a/versions/{version}/restore")).await;
+        assert_eq!(
+            restored.status,
+            200,
+            "{}",
+            String::from_utf8_lossy(&restored.body)
+        );
+        assert_eq!(by(&a, "DELETE", "/board/b").await.status, 204);
+        assert_eq!(by(&a, "DELETE", "/board/b/forever").await.status, 204);
+        assert_eq!(by(&b, "DELETE", "/auth/account").await.status, 204);
+        let list = documents(&a).await;
+        assert_eq!(
+            entry(&list, "mine", "a")["thumbnail"],
+            Value::Null,
+            "{list}"
+        );
+        assert_eq!(
+            count(
+                &config,
+                "SELECT COUNT(*) FROM thumbnails WHERE document IN ('b', 'c')"
+            ),
+            0,
+            "no preview naming b or c"
         );
     }
 }
