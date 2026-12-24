@@ -503,4 +503,37 @@ mod only_the_creator_manages_its_folders_and_moves_its_boards {
             default_folder(&list)["id"]
         );
     }
+
+    /// Only the creator manages its folders and moves its boards › Another owner's folder is not reached
+    #[tokio::test]
+    async fn another_owners_folder_is_not_reached() {
+        let (fake, config, addr) = server_with(&[A, C], "").await;
+        let a = owner_named(addr, &fake, &config, A, "Ada Lovelace", "Ada").await;
+        let c = owner_named(addr, &fake, &config, C, "Cleo Example", "Cleo").await;
+        let clients = create_folder(&a, "Clients").await;
+        let _ = a.join("a").await;
+        moved(&a, "a", &clients).await;
+        let _ = c.join("c").await;
+        let unknown = "AAAAAAAAAAAAAAAAAAAAAA";
+        let mut bodies = Vec::new();
+        for folder in [clients.as_str(), unknown] {
+            for answer in [
+                rename_folder(&c, folder, "Mine").await,
+                delete_folder(&c, folder).await,
+                move_to(&c, "c", folder).await,
+            ] {
+                assert_refused(&answer, 404, "not-found");
+                bodies.push(answer.body.clone());
+            }
+        }
+        assert_eq!(bodies[0..3], bodies[3..6], "the same answers");
+        let list = documents(&a).await;
+        assert_eq!(folder_named(&list, "Clients")["id"], clients.as_str());
+        assert_eq!(entry(&list, "mine", "a")["folder"], clients.as_str());
+        let list = documents(&c).await;
+        assert_eq!(
+            entry(&list, "mine", "c")["folder"],
+            default_folder(&list)["id"]
+        );
+    }
 }
