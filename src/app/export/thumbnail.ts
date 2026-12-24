@@ -1,4 +1,6 @@
 import type { Rect } from './box'
+import { type ExportSnapshot, pngLayers } from './build'
+import { rasterize } from './png'
 
 /**
  * The preview of the first page of a board on the documents page (change `board-thumbnails`,
@@ -28,4 +30,13 @@ export function thumbnailBox(content: Rect | null): Rect | null {
 	const cx = content.x + content.w / 2
 	const cy = content.y + content.h / 2
 	return { x: cx - w / 2, y: cy - h / 2, w, h }
+}
+
+/**
+ * The PNG of the preview from a snapshot of the first page taken on its preview box (design D1):
+ * the layers of a PNG export, with the page's background and without the grid, at 320 by 200.
+ */
+export async function buildThumbnail(snapshot: ExportSnapshot): Promise<Uint8Array> {
+	const layers = await pngLayers(snapshot, { background: true, grid: false })
+	return rasterize(layers, snapshot.box, THUMBNAIL_SIZE)
 }

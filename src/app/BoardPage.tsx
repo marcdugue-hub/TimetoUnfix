@@ -90,6 +90,7 @@ import type { Role } from './collab/protocol'
 import { ReconnectBanner } from './collab/ReconnectBanner'
 import { importTemplate, readTemplate, readTemplates, saveTemplate } from './collab/templates'
 import type { ServerLogo } from './collab/theme'
+import { putThumbnail } from './collab/thumbnails'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
 import { ExportDialog, type ExportInfo } from './export/ExportDialog'
 import { FollowStatus } from './facilitation/FollowStatus'
@@ -989,8 +990,20 @@ export function BoardPage({
 						window.history.replaceState(window.history.state, '', address),
 					)
 					if (marker) setSignInMarker(marker)
-					void readSession((input, init) => fetch(input, init)).then((info) => {
-						if (!cancelled) setAccount(info)
+					const fetcher = (input: string, init?: RequestInit) => fetch(input, init)
+					void readSession(fetcher).then((info) => {
+						if (cancelled) return
+						setAccount(info)
+						// The editor of a signed-in owner sends the preview of the first page (change
+						// `board-thumbnails`, design D2); the client starts it once joined as owner.
+						const csrf = info.signedIn ? info.csrf : undefined
+						if (!csrf) return
+						const board = boardName(window.location.search)
+						onlineClient.current?.sendThumbnails({
+							key: () => c.firstPageKey(),
+							draw: () => c.firstPageThumbnail(),
+							upload: (rev, png) => putThumbnail(fetcher, csrf, board, rev, png),
+						})
 					})
 				}
 			} else if (isE2E() && !isStarterRequested()) c.seed({ shapes: [] })

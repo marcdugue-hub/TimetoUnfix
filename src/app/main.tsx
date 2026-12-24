@@ -35,6 +35,7 @@ import {
 	renameTemplate,
 } from './collab/templates'
 import { readTheme } from './collab/theme'
+import { getThumbnail } from './collab/thumbnails'
 import { createVersion, readVersions, restoreVersion } from './collab/versions'
 import { DocumentsPage } from './documents/DocumentsPage'
 
@@ -115,6 +116,7 @@ createRoot(root).render(
 						await host.saveFile({ name, bytes }, 'save')
 						return { done: true }
 					},
+					thumbnail: (board, rev) => getThumbnail(fetcher, csrf, board, rev),
 				})}
 				boardAddress={(name) => `/?board=${encodeURIComponent(name)}`}
 				share={(csrf, board) => ({

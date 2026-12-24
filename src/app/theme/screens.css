@@ -990,3 +990,32 @@ button.account-screen-provider:disabled {
 .documents-top > .server-logo-link > .server-logo {
 	max-width: 100%;
 }
+
+/* The preview of the first page of a board, before its title (change board-thumbnails, design
+   D5): 64 by 40 pixels, a picture or a neutral placeholder, on the tokens so that a server theme
+   applies. */
+.documents-row > .documents-preview {
+	display: block;
+	flex: none;
+	width: 64px;
+	height: 40px;
+	overflow: hidden;
+	border: 1px solid var(--ttufx-color-divider);
+	border-radius: var(--ttufx-radius-control);
+	box-sizing: content-box;
+}
+
+.documents-preview img,
+.documents-preview-empty {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
+.documents-preview img {
+	object-fit: cover;
+}
+
+.documents-preview-empty {
+	background: var(--ttufx-color-background-alt);
+}
