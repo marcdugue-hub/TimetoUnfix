@@ -21,7 +21,7 @@ COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
 RUN cargo build --release -p board-server --locked
 
-# The runtime base is pinned by digest (change server-base-debian13, decision 0142): every build of a
+# The runtime base is pinned by digest (change server-base-debian13, decision 0150): every build of a
 # version takes the same base. Debian 13, like the build stage. Bump the digest on purpose, in a
 # change of its own, when a scan reports the base stale.
 FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd
