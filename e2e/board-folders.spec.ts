@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test'
+import { type Browser, expect, type Page, test } from '@playwright/test'
 import { type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
 import { boardTitled, callServer, onDocuments, rowAction, section } from './helpers/documents'
 import type { TestOwner } from './helpers/owners'
@@ -413,6 +413,103 @@ test.describe('Deleting a folder returns its boards to the default folder', () =
 		await expect(dialog).toHaveCount(0)
 		await expect(folderTitles(page, 'Clients')).toHaveText(['Target'])
 		await expect(folderMore(page, 'Clients')).toBeFocused()
+		await page.context().close()
+	})
+})
+
+/** The More button of the board row `title` of "My boards". */
+function rowMore(page: Page, title: string) {
+	return section(page, 'My boards').getByRole('button', {
+		name: `More actions for ${title}`,
+		exact: true,
+	})
+}
+
+/** Opens Move to of the board `title` of "My boards": its dialog. */
+async function openMoveTo(page: Page, title: string) {
+	await rowMore(page, title).click()
+	await page.getByRole('menuitem', { name: 'Move to', exact: true }).click()
+	return page.getByRole('dialog', { name: `Move ${title} to` })
+}
+
+/** An owner with a default folder "Ada" holding "Plan" and the folders `others`, reloaded. */
+async function withPlan(browser: Browser, i: number, others: string[]) {
+	const page = await onDocuments(browser, server, owner(i), 'en-US', 'Ada')
+	for (const name of others) await folderNamed(page, name)
+	await boardTitled(page, 'Plan')
+	await page.reload()
+	return page
+}
+
+test.describe('Move to moves a board to another folder', () => {
+	test('Move to lists the folders of the creator', async ({ browser }) => {
+		const page = await withPlan(browser, 50, ['Clients'])
+		const dialog = await openMoveTo(page, 'Plan')
+		await expect(dialog).toBeVisible()
+		await expect(dialog.getByRole('radio')).toHaveCount(2)
+		const ada = dialog.getByRole('radio', { name: 'Ada', exact: true })
+		await expect(dialog.getByRole('radio').nth(0)).toHaveAccessibleName('Ada')
+		await expect(dialog.getByRole('radio').nth(1)).toHaveAccessibleName('Clients')
+		await expect(ada).toBeChecked()
+		await expect(ada).toBeFocused()
+		await expect(dialog.getByRole('radio', { name: 'Clients', exact: true })).not.toBeChecked()
+		await page.context().close()
+	})
+
+	test('Choosing a folder moves the board', async ({ browser }) => {
+		const page = await withPlan(browser, 51, ['Clients'])
+		const dialog = await openMoveTo(page, 'Plan')
+		await dialog.getByRole('radio', { name: 'Clients', exact: true }).check()
+		await dialog.getByRole('button', { name: 'Move', exact: true }).click()
+		await expect(dialog).toHaveCount(0)
+		await expect(folderTitles(page, 'Clients')).toHaveText(['Plan'])
+		await expect(folder(page, 'My boards', 'Ada')).toContainText('No boards in this folder.')
+		await expect(rowMore(page, 'Plan')).toBeFocused()
+		await page.reload()
+		await expect(folderTitles(page, 'Clients')).toHaveText(['Plan'])
+		await page.context().close()
+	})
+
+	test('Cancel and the current folder change nothing', async ({ browser }) => {
+		const page = await withPlan(browser, 52, ['Clients'])
+		let dialog = await openMoveTo(page, 'Plan')
+		await dialog.getByRole('radio', { name: 'Clients', exact: true }).check()
+		await page.keyboard.press('Escape')
+		await expect(dialog).toHaveCount(0)
+		await expect(rowMore(page, 'Plan')).toBeFocused()
+		dialog = await openMoveTo(page, 'Plan')
+		await expect(dialog.getByRole('radio', { name: 'Ada', exact: true })).toBeChecked()
+		await dialog.getByRole('button', { name: 'Move', exact: true }).click()
+		await expect(dialog).toHaveCount(0)
+		await expect(rowMore(page, 'Plan')).toBeFocused()
+		await expect(folderTitles(page, 'Ada')).toHaveText(['Plan'])
+		await page.reload()
+		await expect(folderTitles(page, 'Ada')).toHaveText(['Plan'])
+		await page.context().close()
+	})
+})
+
+test.describe('The Move to dialog is operated from the keyboard', () => {
+	test('The dialog opens and moves from the keyboard', async ({ browser }) => {
+		const page = await withPlan(browser, 53, ['Clients', 'Zebra'])
+		await rowMore(page, 'Plan').focus()
+		await page.keyboard.press('Enter')
+		const moveTo = page.getByRole('menuitem', { name: 'Move to', exact: true })
+		await expect(page.getByRole('menuitem').first()).toBeFocused()
+		for (let i = 0; i < 8; i++) {
+			if (await moveTo.evaluate((e) => e === document.activeElement)) break
+			await page.keyboard.press('ArrowUp')
+		}
+		await expect(moveTo).toBeFocused()
+		await page.keyboard.press('Enter')
+		const dialog = page.getByRole('dialog', { name: 'Move Plan to' })
+		await expect(dialog.getByRole('radio', { name: 'Ada', exact: true })).toBeFocused()
+		await page.keyboard.press('ArrowDown')
+		await page.keyboard.press('ArrowDown')
+		await expect(dialog.getByRole('radio', { name: 'Zebra', exact: true })).toBeChecked()
+		await page.keyboard.press('Enter')
+		await expect(dialog).toHaveCount(0)
+		await expect(folderTitles(page, 'Zebra')).toHaveText(['Plan'])
 		await page.context().close()
 	})
 })
