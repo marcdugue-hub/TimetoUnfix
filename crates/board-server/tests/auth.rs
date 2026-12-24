@@ -623,6 +623,84 @@ async fn the_server_keeps_the_least_personal_data_the_logs_hold_no_e_mail_addres
     }
 }
 
+/// The server keeps the least personal data › The given name is kept only as the default folder's name
+#[tokio::test]
+async fn the_server_keeps_the_least_personal_data_the_given_name_is_kept_only_as_the_default_folders_name()
+ {
+    let fake = fake_provider().await.expect("the fake provider");
+    let text = signed_in_text(&fake, &["ada@example.test"], "");
+    let config = board_server::Config::parse(&text).expect("a configuration");
+    let mut server = common::process::Process::start(&text);
+    let cookie = sign_in_with(
+        server.addr,
+        &fake,
+        "ada@example.test",
+        "google",
+        "Ada Lovelace",
+        "Augusta",
+    )
+    .await;
+    assert!(!cookie.is_empty());
+    server.stop();
+    let path = std::path::Path::new(&config.data_dir).join("board-server.sqlite");
+    let conn = rusqlite::Connection::open(path).expect("the database");
+    let tables: Vec<String> = {
+        let mut statement = conn
+            .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+            .expect("a query");
+        statement
+            .query_map([], |row| row.get(0))
+            .expect("the tables")
+            .collect::<Result<_, _>>()
+            .expect("the tables")
+    };
+    let mut found = Vec::new();
+    for table in tables {
+        let columns: Vec<String> = {
+            let mut statement = conn
+                .prepare(&format!("SELECT name FROM pragma_table_info('{table}')"))
+                .expect("a query");
+            statement
+                .query_map([], |row| row.get(0))
+                .expect("the columns")
+                .collect::<Result<_, _>>()
+                .expect("the columns")
+        };
+        for column in columns {
+            let held: i64 = conn
+                .query_row(
+                    &format!(
+                        "SELECT COUNT(*) FROM \"{table}\" WHERE CAST(\"{column}\" AS TEXT) LIKE '%Augusta%'"
+                    ),
+                    [],
+                    |row| row.get(0),
+                )
+                .expect("a count");
+            if held > 0 {
+                found.push((table.clone(), column, held));
+            }
+        }
+    }
+    assert_eq!(
+        found,
+        vec![("folders".to_owned(), "name".to_owned(), 1)],
+        "the given name only as a folder name"
+    );
+    let default: String = conn
+        .query_row("SELECT name FROM folders WHERE is_default = 1", [], |row| {
+            row.get(0)
+        })
+        .expect("a default folder");
+    assert_eq!(default, "Augusta");
+    let name: String = conn
+        .query_row("SELECT name FROM owners", [], |row| row.get(0))
+        .expect("an owner");
+    assert_eq!(name, "Ada Lovelace");
+    for line in server.lines() {
+        assert!(!line.contains("Augusta"), "{line}");
+    }
+}
+
 /// A session knows when its owner signed in at the provider › The session names its provider
 #[tokio::test]
 async fn a_session_knows_when_its_owner_signed_in_at_the_provider_the_session_names_its_provider() {
