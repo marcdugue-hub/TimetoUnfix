@@ -2,8 +2,23 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test'
-import { type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
-import { boardTitled, callServer, onDocuments, rowAction, section } from './helpers/documents'
+import {
+	boardPage,
+	type Fake,
+	type SignedInServer,
+	startFake,
+	startSignedIn,
+	welcomeRoles,
+} from './helpers/auth'
+import {
+	boardTitled,
+	callServer,
+	documentsPage,
+	onDocuments,
+	rowAction,
+	section,
+} from './helpers/documents'
+import { joinAs, linkAddress } from './helpers/links'
 import type { TestOwner } from './helpers/owners'
 
 /**
@@ -589,5 +604,35 @@ test.describe('The folders speak the language of the browser and wear the theme'
 		} finally {
 			await themed.stop()
 		}
+	})
+})
+
+test.describe('Sharing a board neither copies nor moves it', () => {
+	test('A link does not list the board for a signed-in owner', async ({ browser }) => {
+		const a = await onDocuments(browser, server, owner(56))
+		const plan = await boardTitled(a, 'Plan')
+		await a.goto(boardPage(server, plan))
+		await a.waitForFunction(() => window.__e2e?.ready === true)
+		const token = async (kind: 'guest' | 'reader') => {
+			const made = await callServer(a, 'PUT', `/board/${plan}/links/${kind}`, {
+				pages: ['page-0'],
+			})
+			expect(made.status).toBe(200)
+			return (made.json as { token: string }).token
+		}
+		const guest = await token('guest')
+		const reader = await token('reader')
+		const b = await onDocuments(browser, server, owner(57))
+		const roles = welcomeRoles(b)
+		await b.goto(linkAddress(server, plan, 'guest', guest))
+		await joinAs(b, 'Bea')
+		await expect.poll(() => roles).toContain('guest')
+		await b.goto(linkAddress(server, plan, 'reader', reader))
+		await expect.poll(() => roles).toContain('reader')
+		await b.goto(documentsPage(server))
+		await expect(b.getByTestId('documents-list')).toBeVisible()
+		await expect(section(b, 'My boards').getByTestId('board-title')).toHaveCount(0)
+		await expect(section(b, 'Shared with me').getByTestId('board-title')).toHaveCount(0)
+		for (const page of [a, b]) await page.context().close()
 	})
 })
