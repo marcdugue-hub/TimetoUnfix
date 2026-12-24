@@ -291,3 +291,21 @@ describe('Move to moves a board to another folder', () => {
 		}
 	})
 })
+
+describe('The server keeps one preview per board, by revision', () => {
+	it('The listing gives the revision of a preview and no board contents — the page reads it', async () => {
+		const listed = {
+			...LIST,
+			mine: [{ ...LIST.mine[0], thumbnail: 4 }],
+			shared: [{ ...LIST.shared[0], thumbnail: null }],
+		}
+		const list = await readDocuments(fakeFetch(200, listed), 'csrf-1')
+		if ('refused' in list) throw new Error('refused')
+		expect(list.mine[0]?.thumbnail).toBe(4)
+		expect(list.shared[0]?.thumbnail).toBeNull()
+		const broken = { ...LIST, mine: [{ ...LIST.mine[0], thumbnail: 'png bytes' }] }
+		expect(await readDocuments(fakeFetch(200, broken), 'csrf-1')).toEqual({
+			refused: 'unavailable',
+		})
+	})
+})
