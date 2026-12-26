@@ -91,3 +91,13 @@ Nothing of this change depends on the shell: no file, no dialog, no menu, no cli
 - A drop opens the text of a kind that opens on creation (Post-it, Text), as a click placement does.
 - No edge scrolling, no ghost for the other participants (Non-Goals).
 - The touch and pen scenarios are unit tests of the drag controller (D6).
+
+## Apply notes (2026-12-26)
+
+- The controller has three callbacks (`onMove`, `onDrop`, `onCancel`): leaving the board is decided by the gateway at each move (`PaletteDragEnd` once when the point is no longer over the board), so no `onLeave` is needed.
+- The tile handlers live in a hook, `src/app/useTileDrag.ts` (task 5.4), outside `src/app/palette/`, which stays pure logic with no React.
+- `IconButton` now composes a caller's `onPointerDown` with the one that hides its tooltip (before, a caller's handler replaced it).
+- The click is also swallowed after a cancel (Escape, lost capture), since the captured release still fires a click on the tile; a release that fires no click clears the flag in the next task, so a later keyboard activation is never swallowed.
+- A kind whose figure paints nothing has a dashed outline of its box for a ghost.
+- The e2e helper brings the tile into view first: the palette scrolls when it is taller than the window.
+- The screens' declarations and capture (task 7.1b) live under `e2e/`, which the history check counts as tests: that commit is a `test` commit carrying the green of 7.1.
