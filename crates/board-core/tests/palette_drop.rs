@@ -6,6 +6,7 @@
 mod common;
 
 use board_core::{Delta, Editor, Input};
+use board_model::{HiddenTools, ToolFamily};
 use common::*;
 
 /// The pointer of a tile of `kind` dragged over the board at the screen point `(x, y)`.
@@ -80,5 +81,18 @@ mod a_palette_tile_can_be_dragged_onto_the_board {
         assert_eq!(e.document().shapes.len(), 1);
         assert_eq!(kinds(&e), ["crewBar"]);
         assert_eq!(tool(&mut e).as_deref(), Some("crewBar"));
+    }
+
+    /// A palette tile can be dragged onto the board › A tile dropped on the board creates its
+    /// element — a kind the page does not offer is refused
+    #[test]
+    fn a_tile_dropped_on_the_board_creates_its_element_a_kind_the_page_does_not_offer_is_refused() {
+        let mut e = editor(vec![]);
+        let mut doc = e.document().clone();
+        doc.pages[0].hidden_tools = HiddenTools::new([ToolFamily::Unfix], []);
+        e.seed(doc);
+        palette_drop(&mut e, "crewBar", 700.0, 600.0);
+        assert_eq!(e.document().shapes.len(), 0);
+        assert_eq!(e.undo_count(), 0);
     }
 }
