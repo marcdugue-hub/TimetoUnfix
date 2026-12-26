@@ -369,4 +369,27 @@ test.describe('The privacy page shows its sections as cards', () => {
 		}
 		await context.close()
 	})
+
+	test('The privacy cards fit a phone screen', async ({ browser }) => {
+		const context = await browser.newContext({
+			locale: 'en-US',
+			viewport: { width: 390, height: 844 },
+		})
+		const page = await context.newPage()
+		await page.goto(privacyPage(server))
+		await expect(page.getByRole('heading', { level: 1, name: 'Privacy' })).toBeVisible()
+		for (const name of SECTIONS) {
+			const card = privacySection(page, name)
+			expect(await computed(card, 'background-color'), name).toBe('rgb(255, 255, 255)')
+			const found = await card.boundingBox()
+			if (found === null) throw new Error(`no box for ${name}`)
+			expect(found.x, name).toBeGreaterThanOrEqual(0)
+			expect(found.x + found.width, name).toBeLessThanOrEqual(390)
+		}
+		const scrolls = (locator: Locator) =>
+			locator.evaluate((element) => element.scrollWidth <= element.clientWidth)
+		expect(await scrolls(page.getByTestId('privacy-page'))).toBe(true)
+		expect(await scrolls(page.locator('html'))).toBe(true)
+		await context.close()
+	})
 })
