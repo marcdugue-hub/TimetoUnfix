@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 import {
 	armTool,
+	bar,
 	click,
 	defaultSizeOf,
 	drag,
@@ -152,5 +153,14 @@ test.describe('A dropped element is placed like a click placement', () => {
 		await dropAt(page, 'crewBar', { x: 700, y: 300 })
 		const created = await createdShape(page, [])
 		expect({ x: created.x, y: created.y }).toEqual({ x: 480, y: 280 })
+	})
+
+	test('A dropped Crew snaps to an alignment guide', async ({ page }) => {
+		await seed(page, { shapes: [bar('C', undefined, 100, 100, 452, 44)] })
+		await setCamera(page, { x: 0, y: 0, zoom: 1 })
+		// The default box centred on (329, 300) starts at x = 103: 3 screen pixels from the bar.
+		await dropAt(page, 'crewBar', { x: 329, y: 300 })
+		const created = await createdShape(page, ['C'])
+		expect(created.x).toBe(100)
 	})
 })
