@@ -2,9 +2,12 @@ import { expect, type Page, test } from '@playwright/test'
 import {
 	armTool,
 	defaultSizeOf,
+	dragButton,
 	dragTile,
 	editingId,
+	ghostBox,
 	openEditor,
+	PALETTE_COMMANDS,
 	paletteTiles,
 	pressedTools,
 	readShapes,
@@ -76,6 +79,17 @@ test.describe('A palette tile can be dragged onto the board', () => {
 		expect(await pressedTools(page)).toEqual(['postIt'])
 		await expect(tile).toHaveAttribute('aria-pressed', 'true')
 		expect(await readShapes(page)).toEqual([])
+	})
+
+	test('A command button cannot be dragged', async ({ page }) => {
+		for (const testId of PALETTE_COMMANDS) {
+			await dragButton(page, testId, DROP, { hold: true })
+			expect(await ghostBox(page), testId).toBeNull()
+			await page.mouse.up()
+		}
+		expect(await readShapes(page)).toEqual([])
+		await expect(page.getByRole('dialog')).toHaveCount(0)
+		expect(await page.evaluate(() => window.__e2e?.importCount())).toBe(0)
 	})
 
 	test('Every placement tile can be dragged', async ({ page }) => {
