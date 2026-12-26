@@ -62,6 +62,22 @@ test.describe('A palette tile can be dragged onto the board', () => {
 		expect(await pressedTools(page)).toEqual(['crewBar'])
 	})
 
+	test('A short press on a tile still arms its tool', async ({ page }) => {
+		const tile = page.getByTestId('palette-postIt')
+		await tile.scrollIntoViewIfNeeded()
+		const box = await tile.boundingBox()
+		if (!box) throw new Error('no Post-it tile')
+		const x = box.x + box.width / 2
+		const y = box.y + box.height / 2
+		await page.mouse.move(x, y)
+		await page.mouse.down()
+		await page.mouse.move(x + 2, y, { steps: 2 })
+		await page.mouse.up()
+		expect(await pressedTools(page)).toEqual(['postIt'])
+		await expect(tile).toHaveAttribute('aria-pressed', 'true')
+		expect(await readShapes(page)).toEqual([])
+	})
+
 	test('Every placement tile can be dragged', async ({ page }) => {
 		const kinds = await paletteTiles(page).evaluateAll((nodes) =>
 			nodes.map((n) => n.getAttribute('data-testid')?.replace('palette-', '') ?? ''),
