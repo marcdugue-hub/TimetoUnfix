@@ -1,3 +1,4 @@
+import { resolve } from 'node:path'
 import { expect, type Locator, type Page, test } from '@playwright/test'
 import { boardPage, type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
 import { onDocuments } from './helpers/documents'
@@ -18,6 +19,8 @@ let bare: SignedInServer
 let german: SignedInServer
 /** A server stating how long its host keeps the log lines (change `privacy-reauth-retention`). */
 let retained: SignedInServer
+/** A server wearing the example theme of `deploy/theme/` (change `privacy-cards`). */
+let themed: SignedInServer
 
 test.beforeAll(async () => {
 	fake = await startFake()
@@ -29,6 +32,11 @@ test.beforeAll(async () => {
 	bare = await startSignedIn(fake, [OWNER])
 	german = await startSignedIn(fake, [OWNER], ['privacy_country = "DE"'])
 	retained = await startSignedIn(fake, [OWNER], ['log_retention_days = 14'])
+	themed = await startSignedIn(
+		fake,
+		[OWNER],
+		[`theme_dir = ${JSON.stringify(resolve('deploy/theme'))}`],
+	)
 })
 
 test.afterAll(async () => {
@@ -36,6 +44,7 @@ test.afterAll(async () => {
 	await bare?.stop()
 	await german?.stop()
 	await retained?.stop()
+	await themed?.stop()
 	await fake?.stop()
 })
 
@@ -296,6 +305,20 @@ function sectionOrder(page: Page): Promise<string[]> {
 		.evaluateAll((sections) => sections.map((s) => s.getAttribute('aria-label') ?? ''))
 }
 
+/** The WCAG 2.1 contrast ratio of two opaque `rgb()` colours. */
+function contrast(a: string, b: string): number {
+	const luminance = (colour: string): number => {
+		const channels = (colour.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number)
+		const [r = 0, g = 0, bl = 0] = channels.map((c) => {
+			const v = c / 255
+			return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+		})
+		return 0.2126 * r + 0.7152 * g + 0.0722 * bl
+	}
+	const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+	return ((high ?? 0) + 0.05) / ((low ?? 0) + 0.05)
+}
+
 test.describe('The privacy page shows its sections as cards', () => {
 	test('The privacy sections are cards on the page background', async ({ browser }) => {
 		const context = await browser.newContext({
@@ -319,6 +342,31 @@ test.describe('The privacy page shows its sections as cards', () => {
 		}
 		const title = page.getByRole('heading', { level: 1, name: 'Privacy' })
 		expect(await title.evaluate((h) => h.closest('section') === null)).toBe(true)
+		await context.close()
+	})
+
+	test('The privacy cards stay readable under the example theme', async ({ browser }) => {
+		const context = await browser.newContext({ locale: 'en-US' })
+		const page = await context.newPage()
+		await page.goto(privacyPage(themed))
+		await expect(page.getByRole('heading', { level: 1, name: 'Privacy' })).toBeVisible()
+		// The example theme is served: its background token reaches the page.
+		await expect
+			.poll(async () => (await computed(page.locator('html'), '--ttufx-color-background')).trim())
+			.toBe('#f4f6f8')
+		for (const name of SECTIONS) {
+			const card = privacySection(page, name)
+			const background = await computed(card, 'background-color')
+			expect(background, name).toBe('rgb(255, 255, 255)')
+			expect(await computed(card, 'border-top-width'), name).toBe('1px')
+			expect(await computed(card, 'border-top-style'), name).toBe('solid')
+			expect(await computed(card, 'border-top-color'), name).toBe('rgb(208, 208, 208)')
+			const texts = card.locator('h2, p, li')
+			for (const text of await texts.all()) {
+				const colour = await computed(text, 'color')
+				expect(contrast(colour, background), `${name}: ${colour}`).toBeGreaterThanOrEqual(4.5)
+			}
+		}
 		await context.close()
 	})
 })
