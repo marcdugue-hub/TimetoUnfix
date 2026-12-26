@@ -43,6 +43,34 @@ test.describe('The package carries the license notices', () => {
 		}
 	})
 
+	// The font families the package ships, declared once: each needs its SIL OFL notice.
+	const BUNDLED_FONTS = ['Inter', 'Lora', 'Caveat', 'JetBrains Mono', 'Roboto', 'Selawik']
+
+	test('The font notices are in the package', async () => {
+		const { app, page } = await launchPackaged()
+		try {
+			await editorReady(page)
+			// Every @font-face of the loaded stylesheets, loaded yet or not.
+			const declared = await page.evaluate(() => {
+				const families = new Set<string>()
+				for (const face of document.fonts) families.add(face.family.replace(/^["']|["']$/g, ''))
+				return [...families].sort()
+			})
+			expect(declared).toEqual([...BUNDLED_FONTS].sort())
+			const text = await page.evaluate(async () => {
+				const r = await fetch('/THIRD_PARTY_NOTICES')
+				return r.text()
+			})
+			for (const family of BUNDLED_FONTS) {
+				expect(text).toContain(family)
+			}
+			// One SIL Open Font License notice per bundled font.
+			expect(text.match(/SIL OPEN FONT LICENSE Version 1\.1/g)).toHaveLength(BUNDLED_FONTS.length)
+		} finally {
+			await app.close()
+		}
+	})
+
 	test('The cards notice is in the package', async () => {
 		const { app, page } = await launchPackaged()
 		try {
