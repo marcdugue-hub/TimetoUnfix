@@ -352,3 +352,32 @@ test.describe('A drag that does not end on the board creates nothing', () => {
 		expect(await ghostBox(page)).toBeNull()
 	})
 })
+
+/**
+ * The renders of the board page so far (change `online-pan-fluidity`, design D5), read through a
+ * cast so that a hook without the reader fails the assertion, not the compiler.
+ */
+function renders(page: Page): Promise<number | undefined> {
+	return page.evaluate(() =>
+		(window.__e2e as unknown as { renders?: () => number } | undefined)?.renders?.(),
+	)
+}
+
+test.describe('Dragging a tile keeps the board fluid', () => {
+	test('Dragging a tile does not render the board page', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, { shapes: [] })
+		const back = await overPalette(page)
+		/** The renders of one drag of `steps` moves over the board, released over the palette. */
+		const rendersOfDrag = async (steps: number) => {
+			const before = await renders(page)
+			expect(typeof before).toBe('number')
+			await dragTile(page, 'crewBar', back, { via: [DROP], steps })
+			return ((await renders(page)) ?? 0) - (before ?? 0)
+		}
+		const few = await rendersOfDrag(4)
+		const many = await rendersOfDrag(40)
+		expect(many).toBeLessThanOrEqual(few)
+		expect(await readShapes(page)).toEqual([])
+	})
+})
