@@ -340,4 +340,15 @@ test.describe('A drag that does not end on the board creates nothing', () => {
 		expect(await readHistory(page)).toEqual(before)
 		expect(await ghostBox(page)).toBeNull()
 	})
+
+	test('A release outside the window creates nothing', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		const before = await readHistory(page)
+		const size = page.viewportSize()
+		if (!size) throw new Error('no viewport')
+		await dragTile(page, 'crewBar', { x: size.width + 40, y: DROP.y }, { via: [DROP] })
+		expect(await readShapes(page)).toEqual([])
+		expect(await readHistory(page)).toEqual(before)
+		expect(await ghostBox(page)).toBeNull()
+	})
 })
