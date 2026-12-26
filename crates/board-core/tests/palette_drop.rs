@@ -185,4 +185,26 @@ mod a_dropped_element_is_placed_like_a_click_placement {
             "drawn in front of the bar"
         );
     }
+
+    /// A dropped element is placed like a click placement › A dropped Base keeps clear of another
+    /// Base
+    #[test]
+    fn a_dropped_base_keeps_clear_of_another_base() {
+        let mut dropped = one_base();
+        palette_drop(&mut dropped, "base", 300.0, 250.0);
+        let base = created(&dropped, &["A"]);
+        let mut clicked = one_base();
+        arm(&mut clicked, "base");
+        click(&mut clicked, 300.0, 250.0);
+        let reference = created(&clicked, &["A"]);
+        assert_eq!(
+            (base.x, base.y, base.w, base.h),
+            (reference.x, reference.y, reference.w, reference.h)
+        );
+        assert_ne!(
+            center(&dropped, &base.id.0),
+            (300.0, 250.0),
+            "the placement moved the new Base off the first one"
+        );
+    }
 }
