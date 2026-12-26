@@ -7,7 +7,7 @@
 
 ## 2. Documentation
 
-- [ ] 2.1 In `assets/README.md`, make the overview row of `fonts/` say what the folder holds: the licences of the four bundled text fonts and the Selawik font of the Microsoft sign-in button (Roboto's licence comes from `@fontsource/roboto`), all SIL OFL 1.1, the six notices shipped in `THIRD_PARTY_NOTICES`. Verify: the row names six fonts and `npm run test:unit` passes (old-name guard). Commit as `docs(assets): ...`.
+- [x] 2.1 In `assets/README.md`, make the overview row of `fonts/` say what the folder holds: the licences of the four bundled text fonts and the Selawik font of the Microsoft sign-in button (Roboto's licence comes from `@fontsource/roboto`), all SIL OFL 1.1, the six notices shipped in `THIRD_PARTY_NOTICES`. Verify: the row names six fonts and `npm run test:unit` passes (old-name guard). Commit as `docs(assets): ...`.
 
 ## 3. Gate
 
