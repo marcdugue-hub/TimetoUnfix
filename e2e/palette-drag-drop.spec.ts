@@ -219,4 +219,17 @@ test.describe('A dropped element is placed like a click placement', () => {
 		const clicked = await createdShape(page, ['A'])
 		expect(boxOf(dropped)).toEqual(boxOf(clicked))
 	})
+
+	test('A Post-it dropped on a container has no parent', async ({ page }) => {
+		await seed(page, {
+			shapes: [base('A', 100, 100, 300, 300)],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await setCamera(page, { x: 0, y: 0, zoom: 1 })
+		await dropAt(page, 'postIt', { x: 250, y: 250 })
+		const created = await createdShape(page, ['A'])
+		expect(created.kind).toBe('postIt')
+		expect(created.parent).toBeUndefined()
+		expect(await editingId(page)).toBe(created.id)
+	})
 })
