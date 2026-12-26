@@ -29,6 +29,16 @@ function drag40(drag: PaletteDragController, pointerType: string): void {
 }
 
 describe('Only a mouse or a pen drags a tile', () => {
+	it('A finger moved from a tile creates nothing', () => {
+		const { drag, onMove, onDrop } = controller()
+		drag40(drag, 'touch')
+		drag.release(at(40, 0, 'touch'))
+		expect(onMove).not.toHaveBeenCalled()
+		expect(onDrop).not.toHaveBeenCalled()
+		// The tap's click still reaches the tile and arms its tool.
+		expect(drag.swallowClick()).toBe(false)
+	})
+
 	it('A pen drags a tile like a mouse', () => {
 		const { drag, onMove, onDrop } = controller()
 		drag.press('crewBar', at(0, 0, 'pen'))
