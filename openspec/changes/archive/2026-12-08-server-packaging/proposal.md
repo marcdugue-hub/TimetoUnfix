@@ -1,6 +1,6 @@
 ## Why
 
-The online mode (decisions 0101, 0102, 0107, 0111) runs on a server the owner will deploy later, by hand, on a small VPS behind Caddy. Everything that deployment needs must be ready in the (public) repository beforehand: a published image at an exact version, a way to ship the image without GitHub, hardened examples of the container and the proxy, an example configuration documenting every guard, and an operator guide. Today there is only the development `Dockerfile` and a defaults-only example configuration.
+The online mode (decisions 0101, 0102, 0107, 0111) runs on a server the owner will deploy later, by hand, on a small server behind Caddy. Everything that deployment needs must be ready in the (public) repository beforehand: a published image at an exact version, a way to ship the image without GitHub, hardened examples of the container and the proxy, an example configuration documenting every guard, and an operator guide. Today there is only the development `Dockerfile` and a defaults-only example configuration.
 
 ## What Changes
 

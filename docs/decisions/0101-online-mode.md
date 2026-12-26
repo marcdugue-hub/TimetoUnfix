@@ -16,7 +16,7 @@ Until now TimeToUnfix is a local-first desktop application: one person edits a `
 - **Authentication**: for owners only, OpenID Connect with **Google and Microsoft**. Owner accounts are on a **whitelist** in the server's configuration file. No Apple sign-in, no e-mail and password.
 - **Undo** in an online document touches only the author's own gestures.
 - **Browsers and devices**: Chromium is the main test target; a small smoke suite also runs on Firefox and WebKit (Safari). The web build stops being only a test bench: it is the online product. Phones can join and follow a board; tablets can also do basic editing by touch.
-- **Hosting**: the owner's VPS, Docker Compose behind Caddy, on the subdomain `timetounfix.lesensdelia.fr`, with `ttufx.lesensdelia.fr` redirecting to it. The server container is capped at 2 vCPU and 2 GB of RAM.
+- **Hosting**: a single small server (the reference instance, operated outside this repository, decision 0142), Docker Compose behind Caddy, on a full host name with a short name redirecting to it. The server container is capped at 2 vCPU and 2 GB of RAM.
 - **Server frugality**: anything compute-heavy (rendering, thumbnails, exports, text layout) runs in the participants' browsers; the server orders, validates, relays and stores. Every limit lives in the server's configuration file, never hard-coded.
 - **Out of scope of this batch**: the MCP live mode on online documents (it stays in the desktop app, 0098), agents on the server, Apple sign-in, backups and monitoring of the server (handled by the owner in a separate repository), and the deployment (done by hand with the owner when the batch ends).
 

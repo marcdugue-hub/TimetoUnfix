@@ -85,7 +85,7 @@ export async function openPair(
 
 /**
  * Delays every frame between `page` and the board server by `delayMs` each way, in order: the
- * network of a participant far from the server (about 50 ms each way between France and Canada).
+ * network of a participant far from the server (about 50 ms each way, another continent).
  */
 async function delayBoard(page: Page, delayMs: number): Promise<void> {
 	await page.routeWebSocket(/\/board\//, (socket) => {
