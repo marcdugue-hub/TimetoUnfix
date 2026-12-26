@@ -256,7 +256,7 @@ The batch `Batch 2026-12-02 (online)` (epic #227, issue #231) settles the follow
 - **Authentication**: owners only, OpenID Connect with Google and Microsoft, a whitelist in the server's configuration file; no Apple sign-in, no e-mail and password (0101).
 - **Browsers and Safari**: Chromium main target, a smoke suite on Firefox and WebKit (Safari); the web build becomes a deliverable (0101, amending 0017).
 - **Devices**: phones join and follow; tablets also do basic editing by touch (0101).
-- **Hosting**: the owner's VPS, Docker Compose behind Caddy, `timetounfix.lesensdelia.fr` with `ttufx.lesensdelia.fr` redirecting to it, the server container capped at 2 vCPU and 2 GB; compute in the browsers, every limit in the server's configuration file (0101).
+- **Hosting**: one small server, Docker Compose behind Caddy, a full host name with a short name redirecting to it, the server container capped at 2 vCPU and 2 GB; compute in the browsers, every limit in the server's configuration file (0101).
 
 ## Opened by the online batch
 
@@ -270,7 +270,7 @@ To be answered by the later changes of the batch or by the owner.
 
 ## Raised by the collaboration spike (decision 0102)
 
-- Bandwidth, not CPU, is what grows with the participants: the fan-out is quadratic (20 participants dragging without pause make the server send 2.6 MB/s). Measure it on the VPS from France before the deployment; patches or `permessage-deflate` only if it matters.
+- Bandwidth, not CPU, is what grows with the participants: the fan-out is quadratic (20 participants dragging without pause make the server send 2.6 MB/s). Measure it on the production server, from where its users are (a request to its operator, decision 0142); patches or `permessage-deflate` only if it matters.
 - Persistence rhythm: a snapshot of the board a few seconds after the last change and when the last participant leaves (proposed 5 s, a configuration value). To confirm with the persistence change.
 - Two participants dragging two Bases at once can leave them overlapping (remote records skip the rules). Does the selection lock cover drags, or only texts being edited?
 - Groups and pages are not synchronised by the spike; their ids need the participant prefix too.

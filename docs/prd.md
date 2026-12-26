@@ -62,7 +62,7 @@ Out of v1:
 - Own board engine, no tldraw (decisions 0010 and 0011): a headless core in Rust compiled to WASM, a TypeScript page drawing SVG; desktop shell chosen later. See `docs/decisions/`.
 - Code under the permissive dual license `MIT OR Apache-2.0` (decision 0004); unFIX-derived content stays CC BY-NC-SA.
 - Pictograms are open-license placeholders until replaced by in-house drawings.
-- Online product (decision 0101): server frugality, the server orders, validates, relays and stores while rendering, thumbnails, exports and text layout run in the participants' browsers; every limit lives in the server's configuration file. Hosting on the owner's VPS, the server container capped at 2 vCPU and 2 GB of RAM. Chromium is the main test target, Firefox and WebKit (Safari) get a smoke suite.
+- Online product (decision 0101): server frugality, the server orders, validates, relays and stores while rendering, thumbnails, exports and text layout run in the participants' browsers; every limit lives in the server's configuration file. Hosting on one small server, the server container capped at 2 vCPU and 2 GB of RAM. Chromium is the main test target, Firefox and WebKit (Safari) get a smoke suite.
 
 ## 7. Success criteria
 
