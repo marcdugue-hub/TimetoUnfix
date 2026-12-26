@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test'
 import {
 	armTool,
 	bar,
+	base,
 	click,
 	defaultSizeOf,
 	drag,
@@ -13,6 +14,7 @@ import {
 	PALETTE_COMMANDS,
 	paletteTiles,
 	pressedTools,
+	readShape,
 	readShapes,
 	seed,
 	selectedIds,
@@ -162,5 +164,19 @@ test.describe('A dropped element is placed like a click placement', () => {
 		await dropAt(page, 'crewBar', { x: 329, y: 300 })
 		const created = await createdShape(page, ['C'])
 		expect(created.x).toBe(100)
+	})
+
+	test('A Crew dropped on a Base becomes its member', async ({ page }) => {
+		await seed(page, {
+			shapes: [base('A', 100, 100, 300, 300)],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await setCamera(page, { x: 0, y: 0, zoom: 1 })
+		await dropAt(page, 'crewBar', { x: 250, y: 250 })
+		const created = await createdShape(page, ['A'])
+		expect(created.parent).toBe('A')
+		// The bar moves with its Base.
+		await drag(page, { x: 250, y: 140 }, { x: 350, y: 140 })
+		await expect.poll(async () => (await readShape(page, created.id)).x).toBe(created.x + 100)
 	})
 })
