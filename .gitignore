@@ -38,3 +38,6 @@ _Marc/
 
 # The pictures of `npm run screenshots` (decision 0141), for review only
 screenshots/
+
+# Local agent notes about private infrastructure (never pushed, decision 0152)
+AGENTS.local.md
