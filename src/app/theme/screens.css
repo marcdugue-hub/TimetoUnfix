@@ -860,7 +860,7 @@ button.account-screen-provider:disabled {
 .privacy-page {
 	height: 100vh;
 	overflow-y: auto;
-	background: var(--ttufx-color-background);
+	background: var(--ttufx-color-background-alt);
 	color: var(--ttufx-color-text);
 	font: var(--ttufx-font-size-reading) / var(--ttufx-line-height-reading) var(--ttufx-font-body);
 }
@@ -877,14 +877,30 @@ button.account-screen-provider:disabled {
 	margin: 0 0 var(--ttufx-space-3);
 }
 
+/* Each section is a card on the page background, like .documents-section (change privacy-cards,
+   design D3). */
+.privacy-section {
+	box-sizing: border-box;
+	margin-top: var(--ttufx-space-7);
+	padding: var(--ttufx-space-5) var(--ttufx-space-7);
+	background: var(--ttufx-color-surface);
+	border: 1px solid var(--ttufx-color-border);
+	border-radius: var(--ttufx-radius-card);
+	box-shadow: var(--ttufx-shadow-card);
+}
+
 .privacy-section h2 {
 	font-family: var(--ttufx-font-heading);
 	font-size: var(--ttufx-font-size-section);
-	margin: var(--ttufx-space-9) 0 var(--ttufx-space-2);
+	margin: 0 0 var(--ttufx-space-3);
 }
 
 .privacy-section p {
 	margin: 0 0 var(--ttufx-space-3);
+}
+
+.privacy-section > :last-child {
+	margin-bottom: 0;
 }
 
 /* The Account section of the documents page and the confirmation of Delete my account (change
