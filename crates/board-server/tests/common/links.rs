@@ -182,6 +182,7 @@ pub fn named_page(id: &str, name: &str, shapes: Vec<Shape>) -> Page {
         groups: Vec::new(),
         background: None,
         background_ref: None,
+        hidden_tools: Default::default(),
     }
 }
 

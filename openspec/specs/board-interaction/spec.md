@@ -180,7 +180,7 @@ The system SHALL restore the state from before a drag when the user presses Esca
 
 ### Requirement: Camera
 
-The system SHALL pan the camera with the mouse wheel or trackpad scroll, and SHALL zoom with Ctrl plus the wheel or a pinch, around the pointer position so that the point under the pointer stays where it is. Zoom SHALL stay between 5 % and 800 %. The system SHALL also be able to zoom to a level that the user chooses, about the centre of the visible board area (the controls are in `zoom-controls`): the document point under that centre SHALL stay under it, and the level SHALL be kept within the same bounds. A change of the camera SHALL NOT change the document. Shapes keep their document coordinates whatever the camera does.
+The system SHALL move the camera with the wheel and the trackpad by the navigation mode that the user chose with the Trackpad and Mouse buttons of the zoom cluster (see "The cluster opens with the navigation choice" in `zoom-controls`), Trackpad being the mode of a profile that never chose one. In Trackpad mode, a wheel or trackpad scroll SHALL pan the camera by both of its reported axes, and Ctrl with the wheel, or a pinch, SHALL zoom around the pointer position so that the point under the pointer stays where it is. In Mouse mode, every wheel input that reports a vertical delta SHALL zoom around the pointer position, with or without Shift, Ctrl, Alt or Cmd held, by exactly the zoom that Ctrl with the same wheel input gives in Trackpad mode, and its horizontal delta SHALL be ignored; a wheel input that reports a horizontal delta only SHALL leave the camera as it is. The mode alone SHALL decide the rule: the system SHALL NOT guess the device from the events, their sizes or their rhythm. Zoom SHALL stay between 5 % and 800 %. The system SHALL also be able to zoom to a level that the user chooses, about the centre of the visible board area (the controls are in `zoom-controls`): the document point under that centre SHALL stay under it, and the level SHALL be kept within the same bounds. A change of the camera SHALL NOT change the document. Shapes keep their document coordinates whatever the camera does. A recorded session and a file SHALL replay a wheel input exactly as it was recorded, whatever navigation mode the profile that replays it has chosen, so that the sessions recorded before the navigation choice existed replay unchanged.
 
 #### Scenario: Wheel pans the canvas
 - **WHEN** the user scrolls the wheel down by 100 pixels over the canvas
@@ -193,6 +193,40 @@ The system SHALL pan the camera with the mouse wheel or trackpad scroll, and SHA
 #### Scenario: Zoom is bounded
 - **WHEN** the user zooms out repeatedly with Ctrl and the wheel
 - **THEN** the zoom stops at 5 %, and likewise stops at 800 % when zooming in
+
+#### Scenario: Trackpad mode pans on both axes
+- **WHEN** the Trackpad button is pressed and the user scrolls 60 pixels to the right and 100 pixels down at once over the canvas
+- **THEN** every shape appears 60 screen pixels further left and 100 screen pixels higher, and the zoom is unchanged
+
+#### Scenario: Mouse mode zooms around the pointer
+- **WHEN** the user presses the Mouse button and turns the wheel up by 100 pixels, with no key held, while the pointer is over a given point of a Base
+- **THEN** the Base appears larger, that point of the Base is still under the pointer, and the zoom is the one that Ctrl and a wheel turn of 100 pixels up give in Trackpad mode
+
+#### Scenario: Mouse mode zooms out on a wheel turn down
+- **WHEN** the Mouse button is pressed and the user turns the wheel down by 100 pixels over the canvas
+- **THEN** the zoom is below 100 % and the document point under the pointer is still under it
+
+#### Scenario: Mouse mode zooms with a modifier held
+- **WHEN** the Mouse button is pressed and the user turns the wheel up by 100 pixels three times, once with Shift held, once with Ctrl held and once with Alt held
+- **THEN** each turn zooms in by the same factor around the pointer, and no shape is selected, moved or copied
+
+#### Scenario: Mouse mode ignores a horizontal scroll
+- **WHEN** the Mouse button is pressed and the user scrolls 100 pixels to the right with no vertical delta
+- **THEN** the camera has neither panned nor zoomed
+
+#### Scenario: Mouse mode zoom is bounded
+- **WHEN** the Mouse button is pressed and the user turns the wheel down many times, then up many times
+- **THEN** the zoom stops at 5 %, then stops at 800 %
+
+#### Scenario: A recorded wheel pan replays as a pan in Mouse mode
+- **GIVEN** a session recorded in Trackpad mode in which the wheel panned the camera
+- **WHEN** the session is replayed in a page whose profile chose Mouse
+- **THEN** the replayed camera is exactly the recorded one, panned and not zoomed
+
+#### Scenario: A Mouse mode zoom replays in Trackpad mode
+- **GIVEN** a session recorded in Mouse mode in which the wheel zoomed the camera
+- **WHEN** the session is replayed in a page whose profile chose Trackpad
+- **THEN** the replayed camera is exactly the recorded one, zoomed and not panned
 
 ### Requirement: Selecting with a rectangle
 
@@ -344,7 +378,7 @@ The system SHALL start a lasso selection when the user presses the primary butto
 
 ### Requirement: Alt and a drag duplicate a shape
 
-The system SHALL duplicate shapes when the user presses the primary button on a shape with Alt held (Option on macOS) and moves the pointer 4 screen pixels or more. The duplicated shapes SHALL be the selection when the pressed shape is selected at the press, and the pressed shape alone otherwise, whether or not it belongs to a group; each of them SHALL be duplicated with everything it contains, at every depth, as "Duplicating the selection" in `clipboard` states. The originals SHALL stay where they are and change nothing. The copies SHALL be inserted the way a duplicate of `clipboard` inserts them, with new ids and with the same groups, parents and placement of a Base by the non-overlap rule, and SHALL then be selected and moved with the pointer from the press point, by the same rules as a drag of the selection: the magnet, the guides and the clamps of `base-non-overlap` apply, and a copied Base is treated by the rule as a created Base. The press SHALL NOT select, move, resize or open the pressed shape, and Alt SHALL be read at the press only: releasing it during the gesture changes nothing. The gesture SHALL be one undo step, from the insertion to the drop, and the release SHALL end it. Escape during it SHALL remove the copies and leave the document and the selection as they were before the press. A press with Alt released before the threshold SHALL be a click without a copy, selecting the pressed shape as a click does. A press with Alt on the background SHALL behave as a press without Alt (see "Selecting with a rectangle"), a press on a resize handle SHALL still resize, and a press with a creation tool armed SHALL still create the armed shape. Alt SHALL win over Shift on a shape: with both held the press duplicates, and no rectangle is drawn.
+The system SHALL duplicate shapes when the user presses the primary button on a shape with Alt held (Option on macOS) and moves the pointer 4 screen pixels or more. The duplicated shapes SHALL be the selection when the pressed shape is selected at the press, and the pressed shape alone otherwise, whether or not it belongs to a group; each of them SHALL be duplicated with everything it contains, at every depth, as "Duplicating the selection" in `clipboard` states. The originals SHALL stay where they are and change nothing. The copies SHALL be inserted the way a duplicate of `clipboard` inserts them, with new ids and with the same groups, parents and placement of a Base by the non-overlap rule, and SHALL then be selected and moved with the pointer from the press point, by the same rules as a drag of the selection: the magnet, the guides and the clamps of `base-non-overlap` apply, and a copied Base is treated by the rule as a created Base. The press SHALL NOT select, move, resize or open the pressed shape, and Alt SHALL be read at the press only: releasing it during the gesture changes nothing. The gesture SHALL be one undo step, from the insertion to the drop, and the release SHALL end it. Escape during it SHALL remove the copies and leave the document and the selection as they were before the press. A press with Alt released before the threshold SHALL be a click without a copy, selecting the pressed shape as a click does. A press with Alt on the background SHALL behave as a press without Alt (see "Selecting with a rectangle"), a press on a resize handle SHALL still resize, and a press with a creation tool armed SHALL still create the armed shape. Alt SHALL win over Shift on a shape: with both held the press duplicates, and no rectangle is drawn. A press with Alt on a **connector** SHALL NOT duplicate it: a drag that starts there SHALL move the connector, or the selection that holds it, exactly as the same drag without Alt does, and a click there SHALL select it as a click does, except the Alt click and the Alt Shift click of path editing on a selected curve or right-angle connector (see "An Alt click on the line of the curve inserts a knot", "An Alt Shift click on an interior knot removes it", "An Alt click on a segment of a right-angle connector inserts a point" and "An Alt Shift click on a point of a right-angle connector removes it" in `connectors`). An Alt drag that starts on another shape SHALL still duplicate the selection, the connectors it holds included (see "A copied connector keeps the attachments it can" in `clipboard`); the duplicate shortcut and copy and paste SHALL still copy connectors.
 
 #### Scenario: An Alt drag on a shape duplicates it
 - **WHEN** the user holds Alt, presses on a Crew bar that holds two avatars and drags the pointer 200 pixels to the right
@@ -389,6 +423,22 @@ The system SHALL duplicate shapes when the user presses the primary button on a 
 #### Scenario: A modifier changes nothing with a creation tool armed
 - **WHEN** the user presses the Governance Crew tile and then holds Alt and clicks the empty canvas
 - **THEN** one Governance Crew is created and no rectangle is drawn
+
+#### Scenario: An Alt drag on a connector moves it and adds no copy
+- **WHEN** a connector has a free start at (300, 300) and a free end at (500, 400), the magnet is off, and the user holds Alt, presses its line and drags 100 pixels to the right at 100 % zoom
+- **THEN** no shape was added, the connector is the only selected shape, its ends are at (400, 300) and (600, 400), and one undo gives back its former ends
+
+#### Scenario: An Alt drag on a selected connector moves the selection
+- **WHEN** the same connector and a free Crew bar are selected, and the user holds Alt, presses the line of the connector and drags 100 pixels to the right
+- **THEN** no shape was added and the connector and the Crew bar have both moved 100 document units to the right
+
+#### Scenario: An Alt drag on another shape still duplicates the selected connector
+- **WHEN** two rectangles and the connector that joins them are selected, and the user holds Alt, presses one of the rectangles and drags 200 pixels to the right
+- **THEN** two new rectangles and a new connector joining them exist, and only the three copies are selected
+
+#### Scenario: An Alt drag on a selected right-angle connector moves it and adds no copy
+- **WHEN** a right-angle connector has a free start at (300, 300) and a free end at (500, 400), is the only selected shape, the magnet is off, and the user holds Alt, presses its line at (340, 300), away from its handles, and drags 100 pixels to the right at 100 % zoom
+- **THEN** no shape was added, no point was inserted, its ends are at (400, 300) and (600, 400), and one undo gives back its former ends
 
 ### Requirement: An additive region shows a plus next to the pointer
 
@@ -642,7 +692,7 @@ The system SHALL treat a press within 7 screen pixels of the centre of a connect
 
 ### Requirement: The board is read-only during a presentation
 
-The system SHALL make the board read-only while a presentation runs (see `presentation`): no press, drag, double press, right press or Alt, Shift or Control press on the screen SHALL select, deselect, create, move, resize, turn, connect, duplicate or open a shape, or draw a rectangle, a lasso or a "+" marker; no key and no clipboard event SHALL reach the board, the selection or the history; the wheel and the zoom gesture SHALL move neither the view of the slide nor the camera of the editor; no hover cursor of a shape and no tooltip SHALL be shown. The presses, the keys and the wheel of the presentation SHALL do only what `presentation` and `laser-pointer` give them. When the presentation ends, the board SHALL react again exactly as before it started.
+The system SHALL make the board read-only while a presentation runs (see `presentation`), for the presenter and for a participant who follows it (see "The presentation of an owner is followed by every participant" in `facilitation`): no press, drag, double press, right press, middle press or Alt, Shift or Control press on the screen SHALL select, deselect, create, move, resize, turn, connect, duplicate or open a shape, or draw a rectangle, a lasso or a "+" marker; no key and no clipboard event SHALL reach the board, the selection or the history; the wheel and the zoom gesture SHALL move neither the view of the slide nor the camera of the editor, in either navigation mode; Space SHALL NOT turn on the temporary Hand (see "Space and a drag pan the board with a temporary Hand"), a middle-button drag SHALL NOT pan (see "A middle-button drag pans the board"), and a primary drag SHALL NOT pan with the Hand tool on (see "The Hand tool pans the board with a primary drag"), whose state SHALL be kept for the end of the presentation; no hover cursor of a shape, no hand cursor and no tooltip SHALL be shown. The presses, the keys and the wheel of the presentation SHALL do only what `presentation` and `laser-pointer` give them. When the presentation ends, the board SHALL react again exactly as before it started.
 
 #### Scenario: A drag on a shape moves nothing during a presentation
 - **WHEN** the presentation shows a slide that holds a Crew bar, the highlighter is off, and the user drags the Crew bar by 100 pixels
@@ -663,6 +713,28 @@ The system SHALL make the board read-only while a presentation runs (see `presen
 #### Scenario: The wheel does nothing during a presentation
 - **WHEN** the presentation shows a slide and the user turns the wheel by 300 pixels, then holds Control and turns it
 - **THEN** the slide is still fitted to the screen, and after Escape the camera of the editor is the one before the presentation
+
+#### Scenario: The Mouse mode wheel does nothing during a presentation
+- **WHEN** the Mouse button was pressed before the presentation, the presentation shows a slide and the user turns the wheel up by 300 pixels
+- **THEN** the slide is still fitted to the screen, and after Escape the camera of the editor is the one before the presentation
+
+#### Scenario: Space and a middle drag pan nothing during a presentation
+- **WHEN** the presentation shows a slide, the user holds Space and drags by 100 pixels, releases Space, then drags by 100 pixels with the middle button
+- **THEN** the slide is still fitted to the screen, no hand cursor was shown, and after Escape the camera of the editor is the one before the presentation
+
+#### Scenario: The wheel does nothing on a followed slide
+- **GIVEN** Ada presents an online board and Bob follows the presentation, Bob's profile having chosen Mouse
+- **WHEN** Bob turns the wheel up by 300 pixels and drags by 100 pixels with the middle button
+- **THEN** Bob's slide is still fitted to the screen and shows the slide Ada shows
+
+#### Scenario: The Hand pans nothing during a presentation
+- **WHEN** the Hand tool is on, the presentation shows a slide and the user drags by 100 pixels
+- **THEN** the slide is still fitted to the screen, the cursor over the board is not a hand, and after Escape the camera of the editor is the one before the presentation
+
+#### Scenario: The Hand pans nothing on a followed slide
+- **GIVEN** Ada presents an online board and Bob, who turned the Hand tool on with its toggle before, follows the presentation
+- **WHEN** Bob drags by 100 pixels over his slide
+- **THEN** Bob's slide is still fitted to the screen and shows the slide Ada shows, and the cursor over Bob's board is not a hand
 
 #### Scenario: The board reacts again after a presentation
 - **WHEN** the user starts the presentation, presses Escape, and clicks a Crew bar
@@ -710,7 +782,7 @@ The system SHALL let the user select a locked element (see `shape-lock`) by a cl
 
 ### Requirement: Escape clears the selection
 
-Pressing Escape on the board SHALL clear the selection, as a click on the empty board does, in the local mode and on an online board: it is one gesture and SHALL record no undo step. Escape SHALL keep first every meaning it already has, and then SHALL NOT clear the selection: canceling a running gesture (see "Canceling a gesture"), closing a dialog, a menu, a list or a field of the page, closing the text editor of an open shape, leaving the presentation or the laser pointer, disarming an armed tool, and clearing a selected text box (see `text-box`). A press of Escape with nothing selected changes nothing.
+Pressing Escape on the board SHALL clear the selection, as a click on the empty board does, in the local mode and on an online board: it is one gesture and SHALL record no undo step. Escape SHALL keep first every meaning it already has, and then SHALL NOT clear the selection: canceling a running gesture (see "Canceling a gesture"), closing a dialog, a menu, a list or a field of the page, closing the text editor of an open shape, leaving the presentation or the laser pointer, leaving the Hand tool (see "The Hand tool is left for the selection tool or a creation tool"), disarming an armed tool, and clearing a selected text box (see `text-box`). A press of Escape with nothing selected changes nothing.
 
 #### Scenario: Escape clears the selection
 - **WHEN** a Post-it is selected and the user presses Escape
@@ -736,9 +808,14 @@ Pressing Escape on the board SHALL clear the selection, as a click on the empty 
 - **WHEN** the user presses Escape
 - **THEN** the text editor is closed and the Post-it is the only selected shape
 
+#### Scenario: Escape leaves the Hand before it clears the selection
+- **GIVEN** a Post-it is selected and the user has turned the Hand tool on with its toggle
+- **WHEN** the user presses Escape, then Escape again
+- **THEN** after the first Escape the Hand toggle is not pressed and the Post-it is still selected, and after the second no shape is selected
+
 ### Requirement: The mouse and pen gestures stay the same on every device
 
-The gestures of this spec SHALL be those of a mouse and of a pen, and SHALL stay unchanged on every device class of `touch-input`, a tablet and a phone included: a mouse or pen press on the background draws a rectangle, on a shape selects and drags it, and the wheel pans and zooms the camera, as the other requirements of this spec state. A touch pointer SHALL follow `touch-input` instead, and the phone class, which is view only, SHALL also refuse every change a mouse gesture would make (see "A phone is view only" in `touch-input`).
+The gestures of this spec SHALL be those of a mouse and of a pen, and SHALL stay unchanged on every device class of `touch-input`, a tablet and a phone included: a mouse or pen press on the background draws a rectangle, on a shape selects and drags it, the wheel moves the camera by the navigation mode of the profile (see "Camera"), Space and a drag pan with the temporary Hand, a middle-button drag pans, and a primary drag pans with the Hand tool on, as the other requirements of this spec state. A touch pointer SHALL follow `touch-input` instead, unchanged by the navigation mode, and the phone class, which is view only, SHALL also refuse every change a mouse gesture would make (see "A phone is view only" in `touch-input`); the camera gestures of the mouse (the wheel in both modes, Space and a drag, a middle-button drag, a primary drag with the Hand tool turned on by H, since a phone shows no zoom cluster) SHALL still move the camera of a phone, as they move the camera of a view-only board and of an online reader (see "A reader's board is read-only" in `online-client`).
 
 #### Scenario: A mouse drag on the background of a tablet page draws a rectangle
 - **GIVEN** a browser emulating a tablet, on a board page holding a Post-it
@@ -749,3 +826,542 @@ The gestures of this spec SHALL be those of a mouse and of a pen, and SHALL stay
 - **GIVEN** a browser emulating a tablet, on a board page holding a Post-it
 - **WHEN** the user drags the Post-it 40 pixels to the right with the mouse
 - **THEN** the Post-it has moved right by 40 screen pixels and Cmd/Ctrl+Z puts it back
+
+#### Scenario: A Mouse mode wheel zooms on a tablet page
+- **GIVEN** a browser emulating a tablet, on a board page whose profile chose Mouse
+- **WHEN** the user turns the mouse wheel up by 100 pixels over the board
+- **THEN** the zoom is above 100 % and the document point under the pointer is still under it
+
+#### Scenario: A mouse wheel zooms and a middle drag pans on a phone page
+- **GIVEN** a browser emulating a phone, on a board page whose profile chose Mouse
+- **WHEN** the user turns the mouse wheel up by 100 pixels, then drags the board by 80 pixels with the middle button
+- **THEN** the camera zoomed in and then panned by 80 screen pixels, and the document is unchanged
+
+#### Scenario: A reader zooms with the wheel and pans with the Hand
+- **GIVEN** an online board opened by a reader whose profile chose Mouse
+- **WHEN** the reader turns the wheel up by 100 pixels, then holds Space and drags the board by 80 pixels
+- **THEN** the reader's camera zoomed in and then panned by 80 screen pixels, and the board of the owner is unchanged
+
+#### Scenario: A finger pan is the same in both navigation modes
+- **GIVEN** a browser emulating a tablet, on a board page whose profile chose Mouse
+- **WHEN** the user drags the background of the board by 80 pixels with one finger
+- **THEN** the camera panned by 80 screen pixels and its zoom is unchanged
+
+#### Scenario: A mouse drag pans with the Hand tool on a phone page
+- **GIVEN** a browser emulating a phone, on a board page holding a Post-it
+- **WHEN** the user presses H, then drags the Post-it 80 pixels to the right with the mouse
+- **THEN** the camera panned by 80 screen pixels and the document is unchanged
+
+### Requirement: Space and a drag pan the board with a temporary Hand
+
+The system SHALL turn on a temporary Hand while the user holds Space with the focus on the board, that is anywhere but in an open text, a text field, a dialog, a menu or a focused control of the page; there Space SHALL keep its normal behavior (it types a space, presses the button, chooses the menu entry). While the Hand is on, the cursor over the board SHALL be an open hand, and a primary press of the mouse or of a pen anywhere on the board — on the background, on a shape, inside a Base, on a resize, rotation, connection or text box handle — SHALL start a pan instead of anything that press would otherwise do: the cursor SHALL be a closed hand while the button is held, and the camera SHALL move so that the document point under the pointer at the press stays under the pointer, at every zoom. While the Hand is on, the board SHALL receive no click, double press, right press, selection, creation, move, resize, rotation, connection, rectangle, lasso, duplicate or laser press, so that a press released without moving SHALL leave the selection as it was; the controls of the page (top bar, palette, toolbars, zoom cluster, panels) SHALL keep working, and a press on one of them SHALL do what it does without Space. Space SHALL NOT scroll the page nor reach the board as a key. When Space is released with no button held, the Hand SHALL turn off at once and the tool and the cursor of before SHALL come back, an armed tool still armed. When Space is released during a pan, the pan SHALL go on until the button is released, and the Hand SHALL then turn off. While Space stays held after the release of the button, the Hand SHALL stay on for another drag. Space pressed while another gesture of the board runs (a drag, a rectangle, a lasso, a resize, a connector, a finger) SHALL leave that gesture in control, and SHALL NOT turn the Hand on before Space is released and pressed again. The repeats of a held Space SHALL change nothing. When the window loses the focus or the browser cancels the pointer, the system SHALL end a running pan where it is and turn the Hand off, so that it never stays on with Space up. A touch pointer SHALL follow `touch-input` whether Space is held or not.
+
+#### Scenario: Holding Space shows an open hand
+- **WHEN** the pointer is over the board and the user holds Space
+- **THEN** the cursor over the board is an open hand, and it is the cursor of before once Space is released
+
+#### Scenario: A Space drag on the background pans the board
+- **WHEN** the user holds Space, presses on the background, drags 120 pixels to the right and 40 pixels down and releases
+- **THEN** every shape appears 120 screen pixels further right and 40 lower, the cursor was a closed hand during the drag, and no rectangle was drawn
+
+#### Scenario: A Space drag on a shape pans and moves nothing
+- **WHEN** a Base is selected and the user holds Space, presses on a Crew bar and drags it 100 pixels to the right
+- **THEN** the view moved by 100 screen pixels, the Crew bar has not moved in the document, and the Base is still the only selected shape
+
+#### Scenario: A Space drag from a handle resizes nothing
+- **WHEN** a Base is selected and the user holds Space, presses its bottom right resize handle and drags 80 pixels
+- **THEN** the view moved by 80 screen pixels and the Base keeps its size and its place in the document
+
+#### Scenario: The Space pan follows the pointer at any zoom
+- **WHEN** the camera is at 200 % and the user holds Space, presses over a given point of a Base and drags 100 pixels
+- **THEN** that point of the Base is under the pointer at the end of the drag
+
+#### Scenario: A Space press without a drag keeps the selection
+- **WHEN** a Base is selected and the user holds Space, clicks the empty background, then clicks a Crew bar
+- **THEN** the Base is still the only selected shape
+
+#### Scenario: A Space double press and right press do nothing on the board
+- **WHEN** the user holds Space, double-presses a Post-it, then right-presses it
+- **THEN** no shape is open for editing and no context menu is shown
+
+#### Scenario: Releasing Space restores the armed tool
+- **WHEN** the user arms the Crew tile, holds Space, clicks the board, drags the board by 60 pixels, releases Space, and clicks the empty board
+- **THEN** no Crew was created by the click or the drag with Space, the view moved by 60 screen pixels, and the click after Space created one Crew
+
+#### Scenario: Releasing Space during a pan finishes the pan
+- **WHEN** the user holds Space, presses on the background, drags 50 pixels, releases Space, drags 50 more pixels and releases the button
+- **THEN** the view moved by 100 screen pixels, the cursor is no longer a hand, and a following drag on the background draws a rectangle
+
+#### Scenario: The Hand stays while Space is held
+- **WHEN** the user holds Space, drags the board by 50 pixels, releases the button, and drags by 50 pixels again without releasing Space
+- **THEN** the view moved by 100 screen pixels and the cursor is an open hand
+
+#### Scenario: Space during a drag leaves the drag in control
+- **WHEN** the user presses on a Crew bar, drags it 40 pixels, presses Space, drags 40 more pixels and releases the button and then Space
+- **THEN** the Crew bar moved by 80 screen pixels, the view did not move, and no hand cursor was shown
+
+#### Scenario: A repeated Space keeps the Hand
+- **WHEN** the user holds Space long enough for the key to repeat, then drags the board by 60 pixels
+- **THEN** the view moved by 60 screen pixels and the cursor is an open hand until Space is released
+
+#### Scenario: Focus loss turns the Hand off
+- **WHEN** the user holds Space, presses on the background and drags 50 pixels, then the window loses the focus and Space is released elsewhere
+- **THEN** the pan ended where it was, the cursor is no longer a hand when the window comes back, and a drag on the background draws a rectangle
+
+#### Scenario: A canceled pointer ends the Hand pan
+- **WHEN** the user holds Space, presses on the background, drags 50 pixels and the browser cancels the pointer
+- **THEN** the view kept the 50 screen pixels of the pan, and a following move of the pointer does not pan
+
+#### Scenario: Space in an open text types a space
+- **WHEN** a Post-it is open for editing with "Plan" and the user presses Space and types "B"
+- **THEN** the Post-it holds "Plan B" and no hand cursor was shown
+
+#### Scenario: Space on a focused button presses it
+- **WHEN** the plus button of the zoom cluster has the focus at 100 % and the user presses Space
+- **THEN** the zoom is 110 % and no hand cursor was shown
+
+#### Scenario: Space in a text field types a space
+- **WHEN** the rename field of a page has the focus and the user types "My page"
+- **THEN** the field holds "My page" and no hand cursor was shown
+
+#### Scenario: A control still works while Space is held
+- **WHEN** the camera is at 100 % and the user holds Space and clicks the plus button of the zoom cluster
+- **THEN** the zoom is 110 % and the view did not pan
+
+### Requirement: A middle-button drag pans the board
+
+The system SHALL pan the camera when the user presses the middle mouse button over the board and drags, in both navigation modes and without Space: the cursor SHALL be a closed hand while the button is held, and the camera SHALL move exactly as a pan of the temporary Hand does (see "Space and a drag pan the board with a temporary Hand"). A middle press, a middle drag and a middle release over the board SHALL NOT select, deselect, move, resize, open or create a shape, SHALL NOT end an open text nor change its content, and SHALL leave the armed tool armed. The page SHALL cancel the browser's own handling of a middle press it takes over the board, so that neither the browser's autoscroll nor the middle-click paste of Linux happens. A middle press over a control of the page, outside the board, SHALL keep the behavior it has without this change. A middle press during another gesture of the board SHALL leave that gesture in control.
+
+#### Scenario: A middle drag pans the board in Trackpad mode
+- **WHEN** the Trackpad button is pressed and the user drags the background by 120 pixels to the right with the middle button
+- **THEN** every shape appears 120 screen pixels further right and no rectangle was drawn
+
+#### Scenario: A middle drag pans the board in Mouse mode
+- **WHEN** the Mouse button is pressed and the user drags the background by 120 pixels to the right with the middle button
+- **THEN** every shape appears 120 screen pixels further right and no rectangle was drawn
+
+#### Scenario: A middle drag on a shape moves nothing
+- **WHEN** a Base is selected and the user presses a Crew bar with the middle button and drags it 100 pixels
+- **THEN** the view moved by 100 screen pixels, the Crew bar has not moved in the document, and the Base is still the only selected shape
+
+#### Scenario: A middle drag shows a closed hand
+- **WHEN** the user presses the middle button over the board and drags without releasing
+- **THEN** the cursor over the board is a closed hand, and it is the cursor of before after the release
+
+#### Scenario: The middle drag follows the pointer at any zoom
+- **WHEN** the camera is at 50 % and the user presses the middle button over a given point of a Base and drags 100 pixels
+- **THEN** that point of the Base is under the pointer at the end of the drag
+
+#### Scenario: A middle click on a shape changes nothing
+- **WHEN** a Base is selected and the user clicks a Post-it with the middle button
+- **THEN** the Base is still the only selected shape, no shape is open for editing, and the history holds no new step
+
+#### Scenario: The browser does not act on a middle press over the board
+- **WHEN** the user presses and releases the middle button over the board
+- **THEN** the page canceled the default action of the press and of the middle click, so that no autoscroll starts and no text is pasted
+
+#### Scenario: A middle drag keeps an open text open
+- **WHEN** a Post-it is open for editing with "Plan" and the user drags the board by 80 pixels with the middle button
+- **THEN** the view moved by 80 screen pixels and the Post-it is still open for editing with "Plan"
+
+#### Scenario: A middle press on a control keeps its behavior
+- **WHEN** the user presses the middle button over the plus button of the zoom cluster and drags 80 pixels
+- **THEN** the view did not pan and the zoom is unchanged
+
+#### Scenario: A middle drag keeps the armed tool
+- **WHEN** the user arms the Crew tile, drags the board by 60 pixels with the middle button, then clicks the empty board
+- **THEN** the view moved by 60 screen pixels and the click created one Crew
+
+### Requirement: Navigating is camera state and never an undo step
+
+The system SHALL treat every pan and zoom made with the wheel, the trackpad, the temporary Hand, the Hand tool and the middle button as a change of the camera of the page alone: it SHALL NOT change the document or the selection, SHALL NOT add an undo step, SHALL NOT clear the redo stack, and undo or redo SHALL NOT change the camera. Turning the Hand tool on or off SHALL NOT change the document or the selection, SHALL NOT add an undo step and SHALL NOT clear the redo stack either. On an online board it SHALL send no document patch, so that the other participants' boards and the document of the server are unchanged. A participant led by a facilitator (see "Every participant follows the facilitator's page" in `facilitation`) SHALL move its own camera with these gestures outside a presentation, without leaving the facilitator's lead and without moving any other participant's camera.
+
+#### Scenario: Navigating adds no undo step
+- **WHEN** the user drags a Base, zooms with the wheel in Mouse mode, pans with Space and a drag, pans with the middle button, and presses the undo shortcut
+- **THEN** the Base is back at its position from before the drag and the camera is the one the last pan left
+
+#### Scenario: Navigating keeps the redo stack
+- **WHEN** the user drags a Base, presses the undo shortcut, pans with the wheel, with Space and a drag and with the middle button, and presses the redo shortcut
+- **THEN** the Base is at its dragged position again and the camera is the one the last pan left
+
+#### Scenario: Navigating sends no patch
+- **GIVEN** an online board opened by Ada and Bob
+- **WHEN** Bob zooms with the wheel in Mouse mode, pans with Space and a drag and pans with the middle button
+- **THEN** Bob's camera zoomed and then panned by both drags, Bob's page sent no document patch, and Ada's camera and document are unchanged
+
+#### Scenario: A led participant navigates its own camera
+- **GIVEN** Ada leads an online board of the pages "Today" and "Target", both shared with the guest link, and Bob, a guest whose profile chose Mouse, follows her on "Today"
+- **WHEN** Bob turns the wheel up by 100 pixels and drags the board by 80 pixels with the middle button, then Ada switches to "Target"
+- **THEN** Bob's camera zoomed and panned while Ada's did not move, and within one second Bob's page control shows "Target"
+
+#### Scenario: The Hand tool adds no undo step
+- **WHEN** the user drags a Base, presses H, drags the board by 80 pixels, presses V and presses the undo shortcut
+- **THEN** the Base is back at its position from before the drag, the camera is the one the Hand drag left, and the redo shortcut puts the Base at its dragged position again
+
+#### Scenario: A Hand tool pan sends no patch
+- **GIVEN** an online board opened by Ada and Bob
+- **WHEN** Bob turns the Hand tool on with its toggle and drags the board by 80 pixels
+- **THEN** Bob's camera panned by 80 screen pixels, Bob's page sent no document patch, and Ada's camera and document are unchanged
+
+### Requirement: The Hand tool pans the board with a primary drag
+
+The system SHALL offer a Hand tool, turned on by the Hand toggle of the zoom cluster (see "The cluster holds the Hand toggle" in `zoom-controls`) or by the H key with no modifier and the focus on the board. While it is on, the cursor over the board SHALL be an open hand, and a primary mouse or pen press anywhere on the board SHALL pan exactly as the temporary Hand does (see "Space and a drag pan the board with a temporary Hand"), with the same cursors, and SHALL NOT select, deselect, open, create, resize, turn, connect or move anything. The controls of the page SHALL keep working. H and V SHALL leave the Hand state unchanged when focus is inside a menu. A touch pointer SHALL follow `touch-input`. While a presentation runs, presented or followed, the Hand tool SHALL NOT pan, SHALL show no hand cursor and H SHALL keep the role the presentation gives it (see "The board is read-only during a presentation"); the Hand tool SHALL keep its state through the presentation, so that it is on again when the presentation ends if it was on when it started.
+
+#### Scenario: H turns the Hand on
+- **WHEN** the pointer is over the board and the user presses H
+- **THEN** the Hand toggle is marked `aria-pressed="true"` and the cursor over the board is an open hand
+
+#### Scenario: A Hand drag on the background pans the board
+- **WHEN** the Hand tool is on and the user presses on the background, drags 120 pixels to the right and 40 pixels down and releases
+- **THEN** every shape appears 120 screen pixels further right and 40 lower, the cursor was a closed hand during the drag, and no rectangle was drawn
+
+#### Scenario: A Hand drag on a shape pans and moves nothing
+- **WHEN** a Base is selected, the Hand tool is on and the user presses on a Crew bar and drags it 100 pixels to the right
+- **THEN** the view moved by 100 screen pixels, the Crew bar has not moved in the document, and the Base is still the only selected shape
+
+#### Scenario: A Hand drag from a handle resizes nothing
+- **WHEN** a Base is selected, the Hand tool is on and the user presses its bottom right resize handle and drags 80 pixels
+- **THEN** the view moved by 80 screen pixels and the Base keeps its size and its place in the document
+
+#### Scenario: The Hand pan follows the pointer at any zoom
+- **WHEN** the camera is at 200 %, the Hand tool is on and the user presses over a given point of a Base and drags 100 pixels
+- **THEN** that point of the Base is under the pointer at the end of the drag
+
+#### Scenario: A Hand click keeps the selection
+- **WHEN** a Base is selected, the Hand tool is on and the user clicks the empty background, then clicks a Crew bar
+- **THEN** the Base is still the only selected shape
+
+#### Scenario: A Hand double press and right press do nothing on the board
+- **WHEN** the Hand tool is on and the user double-presses a Post-it, then right-presses it
+- **THEN** no shape is open for editing and no context menu is shown
+
+#### Scenario: The Hand stays on after a pan
+- **WHEN** the Hand tool is on and the user drags the board by 50 pixels, releases the button and drags by 50 pixels again
+- **THEN** the view moved by 100 screen pixels, the cursor over the board is an open hand and the Hand toggle is still pressed
+
+#### Scenario: Releasing Space keeps the Hand tool
+- **WHEN** the Hand tool is on and the user holds Space, releases it, and drags the board by 60 pixels
+- **THEN** the view moved by 60 screen pixels, no rectangle was drawn and the Hand toggle is still pressed
+
+#### Scenario: A middle drag keeps the Hand tool
+- **WHEN** the Hand tool is on and the user drags the board by 60 pixels with the middle button, then by 60 pixels with the primary button
+- **THEN** the view moved by 120 screen pixels and the Hand toggle is still pressed
+
+#### Scenario: A control still works with the Hand on
+- **WHEN** the camera is at 100 %, the Hand tool is on and the user clicks the plus button of the zoom cluster
+- **THEN** the zoom is 110 %, the view did not pan and the Hand toggle is still pressed
+
+#### Scenario: The Hand toggle keeps an open text open
+- **WHEN** a Post-it is open for editing with "Plan", the user presses the Hand toggle and drags the board by 80 pixels
+- **THEN** the view moved by 80 screen pixels and the Post-it is still open for editing with "Plan"
+
+#### Scenario: H in an open text types a letter
+- **WHEN** a Post-it is open for editing with "Plan" and the user types " H"
+- **THEN** the Post-it holds "Plan H" and the Hand toggle is not pressed
+
+#### Scenario: H and V in a text field type letters
+- **WHEN** the rename field of a page has the focus and the user types "HV"
+- **THEN** the field holds "HV" and the Hand toggle is not pressed
+
+#### Scenario: H and V leave the Hand unchanged in the zoom menu
+- **WHEN** a zoom menu item has focus and the user presses H with the Hand off, then presses V in the zoom menu with the Hand on
+- **THEN** the Hand stays off after H and on after V, and the zoom menu stays open and keeps focus after each key
+
+#### Scenario: H with the accelerator does not turn the Hand on
+- **WHEN** the user presses the accelerator key with H over the board
+- **THEN** the Hand toggle is not pressed
+
+#### Scenario: The paste shortcut keeps its role with the Hand on
+- **WHEN** a Post-it was copied, the Hand tool is on and the user presses the paste shortcut
+- **THEN** the board holds one more Post-it and the Hand toggle is still pressed
+
+#### Scenario: A reader pans with the Hand tool
+- **GIVEN** an online board opened by a reader
+- **WHEN** the reader presses the Hand toggle and drags the board by 80 pixels
+- **THEN** the reader's camera panned by 80 screen pixels and the board of the owner is unchanged
+
+#### Scenario: A mouse drag pans with the Hand on a tablet page
+- **GIVEN** a browser emulating a tablet, on a board page holding a Post-it
+- **WHEN** the user presses the Hand toggle and drags the Post-it 40 pixels to the right with the mouse
+- **THEN** the view moved by 40 screen pixels and the Post-it has not moved in the document
+
+#### Scenario: A finger drag on a shape keeps its touch behavior with the Hand on
+- **GIVEN** a browser emulating a tablet, on a board page holding a selected Post-it
+- **WHEN** the user taps the Hand toggle and drags the Post-it 40 pixels to the right with one finger
+- **THEN** the Post-it moved as `touch-input` moves it without the Hand, and the Hand toggle is still pressed
+
+#### Scenario: A finger pan on a phone is the same after H
+- **GIVEN** a browser emulating a phone, on a board page
+- **WHEN** the user presses H, then drags the background by 80 pixels with one finger
+- **THEN** the camera panned by 80 screen pixels and the document is unchanged
+
+#### Scenario: The Hand is still on after a presentation
+- **WHEN** the Hand tool is on, the user starts the presentation, presses Escape, and drags the background by 60 pixels
+- **THEN** the Hand toggle is pressed and the view moved by 60 screen pixels
+
+#### Scenario: A reload starts with the selection tool
+- **WHEN** the user turns the Hand tool on and reloads the page
+- **THEN** the Hand toggle is not pressed and a drag on the background draws a rectangle
+
+### Requirement: The Hand tool is left for the selection tool or a creation tool
+
+The system SHALL turn the Hand tool off and return to the selection tool when the user presses V with no modifier and the focus on the board, presses Escape on the board, or presses the Hand toggle again; the selection SHALL stay as it is. Choosing a creation tool (a tile of the palette, the Post-it button of the tablet toolbar) SHALL turn the Hand off and arm that tool, and turning the Hand on SHALL disarm an armed creation tool. The Hand and the laser pointer SHALL exclude each other: turning the laser on SHALL turn the Hand off.
+
+#### Scenario: V returns to the selection tool
+- **WHEN** the Hand tool is on and the user presses V, then drags on the background over a Post-it
+- **THEN** the Hand toggle is not pressed, a rectangle is drawn during the drag, and the Post-it is selected
+
+#### Scenario: V with the Hand off keeps the armed tool
+- **WHEN** the user arms the Crew tile, presses V and clicks the empty board
+- **THEN** one Crew was created and the Hand toggle is not pressed
+
+#### Scenario: A second press on the toggle leaves the Hand
+- **WHEN** a Post-it is selected and the user presses the Hand toggle twice
+- **THEN** the Hand toggle is not pressed, the cursor over the background is the cursor of before, and the Post-it is still selected
+
+#### Scenario: A creation tile leaves the Hand and arms its tool
+- **WHEN** the Hand tool is on and the user presses the Crew tile of the palette, then clicks the empty board
+- **THEN** the Hand toggle is not pressed, the Crew tile was pressed, and the click created one Crew
+
+#### Scenario: Turning the Hand on disarms the armed tool
+- **WHEN** the user arms the Crew tile, presses H, drags the board by 60 pixels, presses V and clicks the empty board
+- **THEN** no Crew was created, the Crew tile is not pressed, and the view moved by 60 screen pixels
+
+#### Scenario: The laser toggle turns the Hand off
+- **WHEN** the Hand tool is on and the user presses the laser toggle
+- **THEN** the laser toggle is pressed and the Hand toggle is not pressed
+
+#### Scenario: H during a presentation is the highlighter
+- **WHEN** the presentation shows a slide, the user presses H, then ends the presentation
+- **THEN** the highlighter was turned on by H and, after the presentation, the Hand toggle is not pressed
+
+### Requirement: Shift and 1 fits the content of the page
+
+The system SHALL fit the content of the current page in the visible board area (the board area to the right of the palette column, the rectangle about whose centre the zoom controls zoom, see `zoom-controls`; the top bar and the zoom cluster float over it and are not deducted) when the user presses Shift and 1: the camera SHALL show the union of the boxes of every shape and connector of the page at the largest zoom at which that union fits the area with 48 screen pixels on each side, within 5 % to 800 %, centred in the area. A page with no shape SHALL be fitted to exactly 100 % with the document origin at the centre of the area. The same fit SHALL be available from the zoom menu (see `zoom-controls`).
+
+#### Scenario: Shift and 1 fits the content of the page
+- **WHEN** a page holds two Bases far apart, the camera is at 100 % far from both, and the user presses Shift and 1
+- **THEN** both Bases are fully inside the board area and the number reads the zoom of the new camera
+
+#### Scenario: The fit keeps 48 pixels around the content
+- **WHEN** a page holds two Bases far apart and the user presses Shift and 1
+- **THEN** the content lies at least 48 screen pixels from every edge of the board area, and touches that margin, within one pixel, on the axis that limits the zoom
+
+#### Scenario: The fit centres the content
+- **WHEN** a page holds two Bases far apart and the user presses Shift and 1
+- **THEN** the centre of the box of the content is at the centre of the board area, within one pixel
+
+#### Scenario: A small content fits at most 800 %
+- **WHEN** a page holds one Base of 10 by 10 document units and the user presses Shift and 1
+- **THEN** the camera is at 800 % and the Base is at the centre of the board area
+
+#### Scenario: A large content fits at least 5 %
+- **WHEN** a page holds two Bases 100 000 document units apart and the user presses Shift and 1
+- **THEN** the camera is at 5 %
+
+#### Scenario: A connector with a free end is part of the content
+- **WHEN** a page holds a Base and a connector whose free end lies far from the Base, and the user presses Shift and 1
+- **THEN** the Base and the free end of the connector are both inside the board area, 48 pixels from its edges at the least
+
+#### Scenario: An empty page fits to 100 %
+- **WHEN** the current page holds no shape, the camera is at 250 % elsewhere, and the user presses Shift and 1
+- **THEN** the camera is at 100 % and the document origin is at the centre of the board area
+
+#### Scenario: The fit reads the current page only
+- **WHEN** a document has two pages, the first holding two Bases far apart and the second one small Base, and the user switches to the second page and presses Shift and 1
+- **THEN** the camera is fitted to the small Base alone
+
+### Requirement: Shift and 2 fits the selection
+
+The system SHALL fit the selection in the visible board area when the user presses Shift and 2, with the same rule, margin and bounds as the fit of the content of the page, the content being the union of the boxes of the selected shapes and connectors. With an empty selection the key SHALL do nothing: no change of the camera, of the selection or of the document.
+
+#### Scenario: Shift and 2 fits the selection
+- **WHEN** a page holds three Bases far apart, two of them are selected, and the user presses Shift and 2
+- **THEN** the two selected Bases are fully inside the board area, 48 screen pixels from its edges at the least, centred, and the third Base is outside it
+
+#### Scenario: Shift and 2 with an empty selection does nothing
+- **WHEN** a page holds Bases, nothing is selected, the camera is at 130 %, and the user presses Shift and 2
+- **THEN** the camera is still at 130 % at the same position
+
+#### Scenario: Shift and 2 fits a selected group
+- **WHEN** a group is selected and the user presses Shift and 2
+- **THEN** the camera shows the whole group, as it shows the union of its members
+
+### Requirement: The fit keys are the physical keys and act on the board
+
+The system SHALL read the fit keys as the physical keys `Digit1` and `Digit2` with Shift and no other modifier, so that they work on every keyboard layout, an AZERTY keyboard included. They SHALL act on the board and on the buttons of the page, never in an open text, a text field or a dialog, which keep the keys, and never during a presentation (see "The board is read-only during a presentation"). A fit SHALL be camera state: it SHALL NOT change the document or the selection, SHALL NOT add an undo step, SHALL NOT clear the redo stack, and on an online board SHALL send no document patch.
+
+#### Scenario: The fit keys work on an AZERTY keyboard
+- **WHEN** a page holds two Bases far apart and the user presses the physical key `Digit1` with Shift on a keyboard that types `&` there
+- **THEN** the content is fitted as with Shift and 1 on a US keyboard
+
+#### Scenario: A fit key types in an open text
+- **WHEN** a post-it is open for editing and the user types Shift and 1, then Shift and 2
+- **THEN** the camera is unchanged and the text holds the characters typed
+
+#### Scenario: A fit key types in a text field
+- **WHEN** the focus is in the name field of the page control and the user types Shift and 1
+- **THEN** the camera is unchanged and the field holds the character typed
+
+#### Scenario: Another modifier is not a fit key
+- **WHEN** the user presses the accelerator with Shift and 1, then Alt with Shift and 1
+- **THEN** the camera is unchanged
+
+#### Scenario: A fit key works with a button of the page focused
+- **WHEN** the plus button has the focus and the user presses Shift and 1
+- **THEN** the content is fitted and the focus is still on the plus button
+
+#### Scenario: A fit adds no undo step
+- **WHEN** the user drags a Base, presses Shift and 1 and presses the undo shortcut
+- **THEN** the Base is back at its position from before the drag and the camera is the fitted one
+
+#### Scenario: A fit keeps the redo stack and the selection
+- **WHEN** the user drags a Base, presses the undo shortcut, presses Shift and 1 and presses the redo shortcut
+- **THEN** the Base is at its dragged position again, and the selection is the one before the fit
+
+#### Scenario: A fit sends no patch
+- **GIVEN** an online board opened by Ada and Bob
+- **WHEN** Bob presses Shift and 1 and Shift and 2
+- **THEN** Bob's camera changed, Bob's page sent no document patch, and Ada's camera and document are unchanged
+
+#### Scenario: A reader fits the content
+- **GIVEN** an online board opened by a reader
+- **WHEN** the reader presses Shift and 1
+- **THEN** the reader's camera fits the content of the page
+
+#### Scenario: The fit keys do nothing during a presentation
+- **WHEN** the presentation shows a slide and the user presses Shift and 1 and Shift and 2
+- **THEN** the slide is still fitted to the screen, and after Escape the camera of the editor is the one before the presentation
+
+### Requirement: Dragging near the edge of the board area scrolls the board
+
+While a mouse or pen gesture of the board runs past its drag threshold, the system SHALL scroll the board by itself when the pointer is within 32 screen pixels of an edge of the visible board area — the area to the right of the palette column, the rectangle of "Shift and 1 fits the content of the page", and not the window. The gestures that scroll SHALL be: moving shapes, a Base with its members included (see "Moving a Base with its members"), the Alt drag duplicate (see "Alt and a drag duplicate a shape"), the rectangle and the lasso selection, drawing a connector from a connection handle and moving an end of a selected connector (see "A press on a connection handle draws a connector"), and resizing a shape by one of its eight handles (see `shape-resize`). On each axis the board SHALL scroll towards the edge the pointer is near: the camera moves so that the part of the document beyond that edge comes into view. The speed on an axis SHALL grow linearly with the depth of the pointer into the band, from nothing at its inner border to 20 screen pixels per displayed frame at the edge, and SHALL stay at that cap while the pointer is beyond the edge of the area; near a corner both axes scroll at once. The scroll SHALL go on while the pointer rests in the band, without a pointer move, and SHALL stop when the pointer leaves the band towards the inside of the area, when the button is released, when Escape cancels the gesture (see "Canceling a gesture"), when the browser cancels the pointer, when the window loses the focus or the page is hidden, and when the board is closed. A press that has not moved past the drag threshold, rotating a shape, panning with the temporary Hand, the middle button or the Hand tool, a free shape drawn by a drag of its tool, a drag of the text box of a shape or of one of its handles, and sliding the label of a connector SHALL NOT scroll the board. A touch pointer SHALL NOT scroll the board this way and SHALL follow `touch-input`, and the read-only board of a presentation SHALL NOT scroll (see "The board is read-only during a presentation"). The zoom SHALL NOT change while the board scrolls.
+
+#### Scenario: A shape dragged near the right edge scrolls the board
+- **WHEN** at 100 % zoom the user drags a Crew bar until the pointer rests 10 screen pixels from the right edge of the board area, and waits half a second without moving the pointer or releasing
+- **THEN** the camera has moved to the right, so that every other shape appears further left than before, and the zoom is unchanged
+
+#### Scenario: The scroll is faster deeper in the band
+- **WHEN** the user drags a Crew bar and rests the pointer 24 screen pixels from the right edge of the board area for half a second, then 4 screen pixels from it for half a second
+- **THEN** the camera moved more per frame during the second half second than during the first
+
+#### Scenario: The scroll is capped at 20 pixels per frame
+- **WHEN** the user drags a Crew bar and moves the pointer 100 screen pixels beyond the right edge of the board area, still holding the button
+- **THEN** the camera moves by at most 20 screen pixels between two displayed frames, and it moves on every frame while the pointer stays there
+
+#### Scenario: Each edge scrolls its own way
+- **WHEN** the user drags a Crew bar into the bottom left corner of the board area, the pointer 10 screen pixels from the left edge and 10 screen pixels from the bottom edge, and waits half a second
+- **THEN** the camera has moved to the left and down at once
+
+#### Scenario: The band is measured from the board area and not the window
+- **WHEN** the user drags a Crew bar and rests the pointer 40 screen pixels to the right of the left edge of the board area, on the desktop layout where the palette column lies to its left, then 10 screen pixels to the right of that edge
+- **THEN** the camera did not move while the pointer was 40 pixels from the edge, and moved to the left once it was 10 pixels from it
+
+#### Scenario: The scroll stops when the pointer leaves the band
+- **WHEN** the user drags a Crew bar near the right edge until the board scrolls, then moves the pointer back to the middle of the board area without releasing and waits half a second
+- **THEN** the camera does not move during that half second
+
+#### Scenario: The scroll stops at the release
+- **WHEN** the user drags a Crew bar near the right edge until the board scrolls and releases the button there
+- **THEN** the camera does not move after the release
+
+#### Scenario: The scroll stops when the window loses focus
+- **WHEN** the user drags a Crew bar near the right edge until the board scrolls, then the window loses the focus while the button is still down, and the user waits half a second
+- **THEN** the camera does not move during that half second
+
+#### Scenario: The scroll stops when the page is hidden
+- **WHEN** the user drags a Crew bar near the right edge until the board scrolls, then the page is hidden while the button is still down, and the user waits half a second
+- **THEN** the camera does not move during that half second
+
+#### Scenario: Escape stops the scroll and gives back the shapes
+- **WHEN** the user drags a Crew bar near the right edge until the board scrolls, presses Escape while the button is still down, waits half a second and releases
+- **THEN** the camera stopped moving at Escape, it keeps the scroll made before Escape, and the Crew bar is at its document position from before the press
+
+#### Scenario: A press near the edge without a drag does not scroll
+- **WHEN** a Crew bar lies 10 screen pixels from the right edge of the board area and the user presses on it, moves the pointer 3 pixels and holds the button for half a second
+- **THEN** the camera has not moved
+
+#### Scenario: A rotation near the edge does not scroll
+- **WHEN** a Post-it is selected and the user drags its rotation handle until the pointer rests 10 screen pixels from the right edge of the board area, and waits half a second
+- **THEN** the camera has not moved
+
+#### Scenario: A Hand pan near the edge does not scroll
+- **WHEN** the Hand tool is on and the user drags the board until the pointer rests 10 screen pixels from the right edge of the board area, and waits half a second
+- **THEN** the camera moved by the pan of the drag only, and not after the pointer came to rest
+
+#### Scenario: A finger drag near the edge does not scroll
+- **GIVEN** a browser emulating a tablet, on a board page holding a selected Post-it
+- **WHEN** the user drags the Post-it with one finger until the finger rests 10 screen pixels from the right edge of the board area, and waits half a second
+- **THEN** the camera has not moved
+
+#### Scenario: A drag during a presentation does not scroll
+- **WHEN** the presentation shows a slide that holds a Crew bar and the user drags the Crew bar to 10 screen pixels from the right edge of the screen and waits half a second
+- **THEN** the slide is still fitted to the screen, and after Escape the camera of the editor is the one before the presentation
+
+### Requirement: The gesture follows the pointer while the board scrolls
+
+While the board scrolls by itself (see "Dragging near the edge of the board area scrolls the board"), the system SHALL carry on the running gesture as if the pointer moved in the document by the scroll: the point of the document under the pointer changes with the camera, and the gesture SHALL follow that point by the rules it follows for a pointer move. The moved shapes and the copies of an Alt drag SHALL stay under the pointer, a Base SHALL carry its members, the rectangle and the lasso SHALL grow from their press point in the document and select live the shapes they reach, a connector being drawn or an end being moved SHALL follow the pointer and attach to the connection handle it reaches, and a resized shape SHALL follow the handle under the pointer. The magnet, the guides, the clamps of the non-overlap rule and the modifiers held at the last pointer event SHALL apply to each scrolled step as to a pointer move.
+
+#### Scenario: A dragged shape stays under the pointer while the board scrolls
+- **WHEN** the user drags a Crew bar near the right edge, holds the pointer still for half a second while the board scrolls, then releases
+- **THEN** the Crew bar is still under the pointer at the release, and it moved in the document by the drag plus the scroll
+
+#### Scenario: A Base carries its members while the board scrolls
+- **WHEN** the user drags a Base that has two members near the bottom edge and holds the pointer still while the board scrolls, then releases
+- **THEN** the Base and both members have moved by the same offset, which includes the scroll
+
+#### Scenario: The copies of an Alt drag follow the scroll
+- **WHEN** the user holds Alt, presses on a Crew bar, drags near the right edge, holds the pointer still while the board scrolls, then releases
+- **THEN** the copy is under the pointer, it lies further right in the document than the pointer reached before the scroll, and the original has not moved
+
+#### Scenario: A rectangle grows while the board scrolls
+- **WHEN** a Crew bar lies outside the view to the right and the user presses on the background, drags a rectangle near the right edge and holds the pointer still until the board scrolled past the Crew bar, then releases
+- **THEN** the Crew bar is selected, and the rectangle ran from the document point of the press
+
+#### Scenario: A lasso grows while the board scrolls
+- **WHEN** a Crew bar lies outside the view to the right and the user holds Control, draws a lasso towards the right edge, holds the pointer still until the board scrolled past the Crew bar, then comes back to the press point and releases
+- **THEN** the Crew bar is selected
+
+#### Scenario: A connector drawn from a handle follows the scroll
+- **WHEN** a rectangle A is selected, a rectangle B lies outside the view to the right, and the user drags from the right connection handle of A to the right edge, holds the pointer still until B comes into view, then moves onto the left connection handle of B and releases
+- **THEN** the connector is attached to the right anchor of A and to the left anchor of B
+
+#### Scenario: A connector end follows the scroll
+- **WHEN** a selected connector has a free end and the user drags that end near the bottom edge and holds the pointer still while the board scrolls, then releases
+- **THEN** the end of the connector is under the pointer at the release, further down in the document than the bottom edge was before the scroll
+
+#### Scenario: A resize follows the scroll
+- **WHEN** a Base is selected and the user drags its bottom right handle near the bottom right corner of the board area, holds the pointer still while the board scrolls, then releases
+- **THEN** the bottom right corner of the Base is under the pointer and the Base is wider and taller than the view could hold before the scroll
+
+#### Scenario: The magnet still snaps a shape moved by the scroll
+- **WHEN** the magnet is on and the user drags a Crew bar near the right edge, holds the pointer still while the board scrolls, then releases
+- **THEN** the top-left corner of the Crew bar is at a multiple of 20 on both axes
+
+### Requirement: An edge scroll is camera state inside the one undo step of its gesture
+
+The scroll of the board during a gesture SHALL be a change of the camera of the page alone, as "Navigating is camera state and never an undo step" states: the gesture SHALL stay one undo step from its press to its release, its scroll included, undo and redo SHALL NOT move the camera, and on an online board the scroll SHALL send no document patch. A recorded session SHALL replay a gesture that scrolled the board exactly, without a browser and without a clock: each scrolled step is recorded as a camera input followed by a pointer move at the same screen point.
+
+#### Scenario: A move that scrolled the board is one undo step
+- **WHEN** the user drags a Crew bar near the right edge, holds the pointer still while the board scrolls, releases, and presses the undo shortcut once
+- **THEN** the Crew bar is back at its document position from before the press, and the redo shortcut puts it at its dropped position again
+
+#### Scenario: Undo after a scrolled gesture leaves the camera
+- **WHEN** the user drags a Crew bar near the right edge until the board scrolls, releases, and presses the undo shortcut and then the redo shortcut
+- **THEN** the camera is the one the scroll left, after the undo and after the redo
+
+#### Scenario: A resize that scrolled the board is one undo step
+- **WHEN** the user resizes a Base by its bottom right handle near the bottom right corner until the board scrolls, releases, and presses the undo shortcut once
+- **THEN** the Base has its size and place from before the press
+
+#### Scenario: A rectangle selection that scrolled the board adds no undo step
+- **WHEN** a Post-it was created, a Crew bar lies outside the view to the right, and the user draws a rectangle from the background to the right edge until the board scrolled past the Crew bar, releases, and presses the undo shortcut once
+- **THEN** the Crew bar was selected by the rectangle, the undo removed the Post-it (the selection made no step), and the camera is the one the scroll left
+
+#### Scenario: A connector drawn while the board scrolled is one undo step
+- **WHEN** a rectangle A is selected, a rectangle B lies outside the view to the right, the user draws a connector from the right connection handle of A to the right edge until B comes into view, drops it on the left connection handle of B, and presses the undo shortcut once
+- **THEN** the connector is gone, A and B are unchanged, the camera is the one the scroll left, and the redo shortcut gives back the connector attached to both anchors
+
+#### Scenario: A gesture that scrolled the board replays from its log
+- **WHEN** the user drags a Crew bar near the right edge until the board scrolls and releases, and the recorded log of the session is replayed on the starting document in a fresh board
+- **THEN** the replayed document, history, selection and camera are exactly those of the session

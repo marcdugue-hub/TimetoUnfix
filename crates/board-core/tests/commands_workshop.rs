@@ -139,7 +139,14 @@ fn every_free_shape_can_be_created() {
         shape("A", "base", None, (0.0, 0.0, 416.0, 400.0)),
         "Acme",
     )]);
-    for kind in ["shapeOval", "shapeRect", "shapeDiamond", "shapeTriangle"] {
+    for kind in [
+        "shapeOval",
+        "shapeRect",
+        "shapeDiamond",
+        "shapeTriangle",
+        "shapeStart",
+        "shapeSubprocess",
+    ] {
         let o = apply(&mut e, &format!(r#"{{"op":"create","kind":"{kind}"}}"#));
         assert!(o.ok, "{kind}: {o:?}");
         let created = id(&o, 0);

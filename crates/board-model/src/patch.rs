@@ -7,7 +7,9 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "ts")]
 use tsify::Tsify;
 
-use crate::{Document, DocumentColor, Group, GroupId, Page, PageId, Settings, Shape, ShapeId};
+use crate::{
+    Document, DocumentColor, Group, GroupId, HiddenTools, Page, PageId, Settings, Shape, ShapeId,
+};
 
 /// The version of the wire format this crate writes and reads (design D2).
 pub const PATCH_VERSION: u32 = 1;
@@ -92,6 +94,10 @@ pub enum PatchOp {
         color: Option<String>,
         slot: Option<u8>,
     },
+    /// The tool set of a page as it is after the change (change `page-tool-sets`, design D7): the
+    /// families it hides, per column, read leniently.
+    #[serde(rename_all = "camelCase")]
+    PageTools { id: PageId, hidden: HiddenTools },
     /// The sequence of the slides.
     #[serde(rename_all = "camelCase")]
     Slides { ids: Vec<ShapeId> },
@@ -212,6 +218,11 @@ fn apply_op(doc: &mut Document, op: &PatchOp) {
             if let Some(page) = page_mut(doc, id) {
                 page.background.clone_from(color);
                 page.background_ref = *slot;
+            }
+        }
+        PatchOp::PageTools { id, hidden } => {
+            if let Some(page) = page_mut(doc, id) {
+                page.hidden_tools.clone_from(hidden);
             }
         }
         PatchOp::Slides { ids } => doc.presentation.clone_from(ids),
@@ -336,5 +347,9 @@ fn replacing_page(now: &Page, then: &Page, ops: &mut Vec<PatchOp>) {
         id: page.clone(),
         color: then.background.clone(),
         slot: then.background_ref,
+    });
+    ops.push(PatchOp::PageTools {
+        id: page.clone(),
+        hidden: then.hidden_tools.clone(),
     });
 }

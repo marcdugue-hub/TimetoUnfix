@@ -7,6 +7,7 @@ import {
 	editorText,
 	make,
 	openEditor,
+	pagesNamed,
 	postIt,
 	pressEscape,
 	readCamera,
@@ -16,6 +17,7 @@ import {
 	selectedIds,
 	toScreen,
 	undo,
+	withHiddenTools,
 } from './helpers'
 import { linkOf } from './helpers/link'
 import { joinBoard, leave, placesOf, uniqueBoard } from './helpers/participants'
@@ -593,6 +595,51 @@ test.describe('The touch input is named in both languages', () => {
 		const page = await phonePage(browser, { locale: 'fr-FR' })
 		await seed(page, { shapes: [], language: 'fr' })
 		await expect(page.getByText('Lecture seule sur un téléphone')).toBeVisible()
+		await page.context().close()
+	})
+})
+
+test.describe('A reminder of the path shortcuts is shown while a path is edited', () => {
+	test('A tablet shows no reminder', { tag: '@tap-only' }, async ({ browser }) => {
+		const page = await tabletPage(browser)
+		await seed(page, {
+			shapes: [
+				{ id: 'A', kind: 'shapeRect', x: 100, y: 100, w: 160, h: 100 },
+				{ id: 'B', kind: 'shapeRect', x: 380, y: 260, w: 160, h: 100 },
+				{
+					id: 'k',
+					kind: 'connector',
+					x: 0,
+					y: 0,
+					w: 0,
+					h: 0,
+					connector: {
+						from: { x: 260, y: 150, shape: 'A', anchor: 'right' },
+						to: { x: 380, y: 310, shape: 'B', anchor: 'left' },
+						route: 'curve',
+						points: [],
+					},
+				},
+			],
+			settings: { nonOverlap: false, guides: false },
+		} as unknown as Parameters<typeof seed>[1])
+		await tap(page, await toScreen(page, { x: 320, y: 230 }))
+		expect(await selectedIds(page)).toEqual(['k'])
+		await expect(page.getByTestId('path-hint')).toHaveCount(0)
+		await page.context().close()
+	})
+})
+
+test.describe("A tablet's Post-it button follows the Common family", () => {
+	test('The Post-it button goes with the Common family', async ({ browser }) => {
+		const page = await tabletPage(browser)
+		await seed(page, { shapes: [] })
+		await expect(postItButton(page)).toBeVisible()
+		await seed(page, withHiddenTools(pagesNamed(['Page 1']), 0, { owner: ['common'] }))
+		await expect(editTextButton(page)).toBeVisible()
+		await expect(touchTools(page).getByRole('button', { name: 'Undo', exact: true })).toBeVisible()
+		await expect(touchTools(page).getByRole('button', { name: 'Redo', exact: true })).toBeVisible()
+		await expect(postItButton(page)).toHaveCount(0)
 		await page.context().close()
 	})
 })

@@ -1186,7 +1186,7 @@ test.describe('The face is chosen in a grid with a People tab and an AI tab', ()
 	test('A face is chosen with the keyboard', async ({ page }) => {
 		const id = await makeAvatar(page)
 		await page.getByTestId('avatar-face').click()
-		for (let i = 0; i < 140; i++) {
+		for (let i = 0; i < 160; i++) {
 			const focused = await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))
 			if (focused === 'avatar-face-alien') break
 			await page.keyboard.press('Tab')
@@ -1201,7 +1201,7 @@ test.describe('The face is chosen in a grid with a People tab and an AI tab', ()
 		const id = await makeAvatar(page)
 		await page.getByTestId('avatar-face').click()
 		const tabUntil = async (testId: string) => {
-			for (let i = 0; i < 140; i++) {
+			for (let i = 0; i < 160; i++) {
 				const focused = await page.evaluate(() =>
 					document.activeElement?.getAttribute('data-testid'),
 				)

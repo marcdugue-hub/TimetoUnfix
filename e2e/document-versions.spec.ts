@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 import { make, pressEscape, redo, undo } from './helpers'
 import { boardPage, type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
-import { callServer, documentsPage, onDocuments, row } from './helpers/documents'
+import { callServer, documentsPage, onDocuments, row, rowAction } from './helpers/documents'
 import { joinAs, linkAddress, makeLink, openLink } from './helpers/links'
 import type { TestOwner } from './helpers/owners'
 
@@ -101,7 +101,7 @@ test.describe('The documents page shows the versions of a board', () => {
 		const page = await onDocuments(browser, server, owner(0))
 		await newBoardTitled(page, 'Plan')
 		await page.reload()
-		await row(page, 'My boards', 'Plan').getByRole('button', { name: 'Versions' }).click()
+		await (await rowAction(page, row(page, 'My boards', 'Plan'), 'Versions')).click()
 		await expect(versionsDialog(page)).toContainText('Versions of Plan')
 		await expect(versionsDialog(page)).toContainText('No version yet.')
 		await page.context().close()
@@ -111,7 +111,7 @@ test.describe('The documents page shows the versions of a board', () => {
 		const page = await onDocuments(browser, server, owner(1))
 		const board = await newBoardTitled(page, 'Plan')
 		await placePostIt(page, board, 300, 1)
-		await row(page, 'My boards', 'Plan').getByRole('button', { name: 'Versions' }).click()
+		await (await rowAction(page, row(page, 'My boards', 'Plan'), 'Versions')).click()
 		const items = versionsDialog(page).getByRole('listitem')
 		await expect(items).toHaveCount(1)
 		await expect(items.first()).toContainText(today())
@@ -133,7 +133,7 @@ test.describe('The documents page shows the versions of a board', () => {
 		await joinAs(guest.page, 'Grace')
 		await expect(guest.page.locator('[data-kind="postIt"]')).toHaveCount(2)
 		await page.goto(documentsPage(server))
-		await row(page, 'My boards', 'Plan').getByRole('button', { name: 'Versions' }).click()
+		await (await rowAction(page, row(page, 'My boards', 'Plan'), 'Versions')).click()
 		const items = versionsDialog(page).getByRole('listitem')
 		await expect(items).toHaveCount(2)
 		page.once('dialog', (dialog) => void dialog.accept())
@@ -194,7 +194,7 @@ test.describe('A restore is not an undo step', () => {
 		// The write of "C" keeps the state holding "A" only as the newest version.
 		await expect.poll(() => versionCount(documents, name), { timeout: 10_000 }).toBe(2)
 		await documents.reload()
-		await row(documents, 'My boards', 'Plan').getByRole('button', { name: 'Versions' }).click()
+		await (await rowAction(documents, row(documents, 'My boards', 'Plan'), 'Versions')).click()
 		const items = versionsDialog(documents).getByRole('listitem')
 		await expect(items).toHaveCount(2)
 		documents.once('dialog', (dialog) => void dialog.accept())
@@ -239,7 +239,7 @@ test.describe('Versions are named in both languages', () => {
 			const board = await newBoardTitled(page, 'Plan')
 			await placePostIt(page, board, 300, 1)
 			const plan = page.getByRole('listitem').filter({ hasText: 'Plan' })
-			await plan.getByRole('button', { name: 'Versions' }).click()
+			await (await rowAction(page, plan, 'Versions')).click()
 			const dialog = versionsDialog(page)
 			await expect(dialog).toContainText(words.title)
 			const items = dialog.getByRole('listitem')
@@ -275,7 +275,7 @@ test.describe('The documents page creates a version by hand', () => {
 		const page = await onDocuments(browser, server, owner(7))
 		const board = await newBoardTitled(page, 'Plan')
 		await placePostIt(page, board, 300, 1)
-		await row(page, 'My boards', 'Plan').getByRole('button', { name: 'Versions' }).click()
+		await (await rowAction(page, row(page, 'My boards', 'Plan'), 'Versions')).click()
 		const dialog = versionsDialog(page)
 		const items = dialog.getByRole('listitem')
 		await expect(items).toHaveCount(1)
@@ -301,7 +301,7 @@ test.describe('The documents page creates a version by hand', () => {
 			const page = await onDocuments(browser, limited, owner(12))
 			await newBoardTitled(page, 'Plan')
 			await page.reload()
-			await row(page, 'My boards', 'Plan').getByRole('button', { name: 'Versions' }).click()
+			await (await rowAction(page, row(page, 'My boards', 'Plan'), 'Versions')).click()
 			const dialog = versionsDialog(page)
 			// The list was the one request of the minute.
 			await expect(dialog).toContainText('No version yet.')
@@ -326,7 +326,7 @@ test.describe('The documents page creates a version by hand', () => {
 		await expect(board.locator('[data-kind="postIt"]')).toHaveCount(1)
 		await documents.bringToFront()
 		await documents.reload()
-		await row(documents, 'My boards', 'Plan').getByRole('button', { name: 'Versions' }).click()
+		await (await rowAction(documents, row(documents, 'My boards', 'Plan'), 'Versions')).click()
 		const dialog = versionsDialog(documents)
 		await dialog.getByRole('button', { name: 'Create a version' }).click()
 		await expect(dialog).toContainText('Version created.')
@@ -358,7 +358,7 @@ test.describe('Creating a version is not an undo step', () => {
 		await expect.poll(() => shownIds(board)).toEqual([c])
 		await documents.bringToFront()
 		await documents.reload()
-		await row(documents, 'My boards', 'Plan').getByRole('button', { name: 'Versions' }).click()
+		await (await rowAction(documents, row(documents, 'My boards', 'Plan'), 'Versions')).click()
 		const dialog = versionsDialog(documents)
 		await dialog.getByRole('button', { name: 'Create a version' }).click()
 		await expect(dialog).toContainText('Version created.')
@@ -369,7 +369,7 @@ test.describe('Creating a version is not an undo step', () => {
 		await expect.poll(() => shownIds(board)).toEqual([c])
 		await documents.bringToFront()
 		await documents.reload()
-		await row(documents, 'My boards', 'Plan').getByRole('button', { name: 'Versions' }).click()
+		await (await rowAction(documents, row(documents, 'My boards', 'Plan'), 'Versions')).click()
 		await expect(
 			versionsDialog(documents).getByRole('listitem').filter({ hasText: 'Created by hand' }),
 		).toHaveCount(1)
@@ -400,7 +400,7 @@ test.describe('Creating a version is named in both languages', () => {
 			await newBoardTitled(page, 'Plan')
 			await page.reload()
 			const plan = page.getByRole('listitem').filter({ hasText: 'Plan' })
-			await plan.getByRole('button', { name: 'Versions' }).click()
+			await (await rowAction(page, plan, 'Versions')).click()
 			const dialog = versionsDialog(page)
 			await dialog.getByRole('button', { name: words.create }).click()
 			await expect(dialog).toContainText(words.created)

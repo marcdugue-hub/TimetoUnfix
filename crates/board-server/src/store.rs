@@ -67,6 +67,36 @@ fn failed(e: impl std::fmt::Display) -> std::io::Error {
     std::io::Error::other(e.to_string())
 }
 
+/// Creates the default folder of `owner` when it has none (change `board-folders`, design D2):
+/// an id drawn like a board name, no name.
+fn with_default_folder(conn: &Connection, owner: i64) -> std::io::Result<()> {
+    let held: bool = conn
+        .query_row(
+            "SELECT EXISTS (SELECT 1 FROM folders WHERE owner_id = ?1 AND is_default = 1)",
+            params![owner],
+            |row| row.get(0),
+        )
+        .map_err(failed)?;
+    if !held {
+        conn.execute(
+            "INSERT INTO folders (id, owner_id, name, is_default, created)
+             VALUES (?1, ?2, NULL, 1, ?3)",
+            params![crate::documents::drawn_name(), owner, now_millis()],
+        )
+        .map_err(failed)?;
+    }
+    Ok(())
+}
+
+/// A folder of an owner (change `board-folders`, design D2).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Folder {
+    pub(crate) id: String,
+    /// `None` for a default folder never named.
+    pub(crate) name: Option<String>,
+    pub(crate) default: bool,
+}
+
 impl Store {
     /// Opens (or creates) the database of `data_dir`, which is created if needed. Temporary
     /// tables live in memory, so that nothing is written outside the data directory.
@@ -211,6 +241,91 @@ impl Store {
             )
             .map_err(failed)?;
         }
+        // Schema version 9 (change `personal-page-templates`, design D1): the personal templates
+        // of the owners, each the checked `.ttufx` file as received with the fields of its listing.
+        if version < 9 {
+            conn.execute_batch(
+                "BEGIN;
+                 CREATE TABLE IF NOT EXISTS personal_templates (
+                   id TEXT PRIMARY KEY,
+                   owner_id INTEGER NOT NULL,
+                   title TEXT NOT NULL,
+                   page TEXT NOT NULL,
+                   elements INTEGER NOT NULL,
+                   images INTEGER NOT NULL,
+                   sha256 TEXT NOT NULL,
+                   bytes BLOB NOT NULL,
+                   updated INTEGER NOT NULL
+                 );
+                 CREATE INDEX IF NOT EXISTS personal_templates_owner
+                   ON personal_templates (owner_id);
+                 PRAGMA user_version=9;
+                 COMMIT;",
+            )
+            .map_err(failed)?;
+        }
+        // Schema version 10 (change `board-folders`, design D2): the folders of the owners and the
+        // boards placed in a custom folder; a board without a row is in its creator's default
+        // folder. Every existing owner gets its default folder, without a name.
+        if version < 10 {
+            conn.execute_batch(
+                "BEGIN;
+                 CREATE TABLE IF NOT EXISTS folders (
+                   id TEXT PRIMARY KEY,
+                   owner_id INTEGER NOT NULL,
+                   name TEXT,
+                   is_default INTEGER NOT NULL,
+                   created INTEGER NOT NULL
+                 );
+                 CREATE UNIQUE INDEX IF NOT EXISTS folders_default
+                   ON folders (owner_id) WHERE is_default = 1;
+                 CREATE INDEX IF NOT EXISTS folders_owner ON folders (owner_id);
+                 CREATE TABLE IF NOT EXISTS board_folders (
+                   document TEXT PRIMARY KEY, folder TEXT NOT NULL
+                 );
+                 CREATE INDEX IF NOT EXISTS board_folders_folder ON board_folders (folder);",
+            )
+            .map_err(failed)?;
+            let owners: Vec<i64> = {
+                let mut statement = conn.prepare("SELECT id FROM owners").map_err(failed)?;
+                statement
+                    .query_map([], |row| row.get(0))
+                    .map_err(failed)?
+                    .collect::<Result<_, _>>()
+                    .map_err(failed)?
+            };
+            for owner in owners {
+                with_default_folder(&conn, owner)?;
+            }
+            // A list whose creator was removed gets as first owner its remaining owner placed
+            // first (design D1); the account its images count against stays as it was.
+            conn.execute(
+                "UPDATE document_owners SET rank = 0
+                 WHERE rank = (SELECT MIN(o.rank) FROM document_owners o
+                               WHERE o.document = document_owners.document)
+                 AND NOT EXISTS (SELECT 1 FROM document_owners o
+                                 WHERE o.document = document_owners.document AND o.rank = 0)",
+                [],
+            )
+            .map_err(failed)?;
+            conn.execute_batch("PRAGMA user_version=10; COMMIT;")
+                .map_err(failed)?;
+        }
+        // Schema version 11 (change `board-thumbnails`, design D3): one preview per board, with
+        // the board revision it was computed for; a NULL `png` is a blank first page.
+        if version < 11 {
+            conn.execute_batch(
+                "BEGIN;
+                 CREATE TABLE IF NOT EXISTS thumbnails (
+                   document TEXT PRIMARY KEY,
+                   seq INTEGER NOT NULL,
+                   png BLOB
+                 );
+                 PRAGMA user_version=11;
+                 COMMIT;",
+            )
+            .map_err(failed)?;
+        }
         let salt: Vec<u8> = conn
             .query_row(
                 "SELECT value FROM meta WHERE key = 'email_salt'",
@@ -239,6 +354,7 @@ impl Store {
         subject: &str,
         email_hash: &[u8],
         name: &str,
+        given_name: Option<&str>,
     ) -> std::io::Result<i64> {
         let mut conn = self.conn.lock().map_err(failed)?;
         let tx = conn.transaction().map_err(failed)?;
@@ -276,6 +392,16 @@ impl Store {
             params![provider, subject, owner],
         )
         .map_err(failed)?;
+        // Its default folder, named by the given name of the latest sign-in that gives one
+        // (change `board-folders`, design D2, D3).
+        with_default_folder(&tx, owner)?;
+        if let Some(given) = given_name {
+            tx.execute(
+                "UPDATE folders SET name = ?2 WHERE owner_id = ?1 AND is_default = 1",
+                params![owner, given],
+            )
+            .map_err(failed)?;
+        }
         tx.commit().map_err(failed)?;
         Ok(owner)
     }
@@ -512,14 +638,15 @@ impl Store {
                         params![hash, now_millis()],
                     )
                     .map_err(failed)?;
-                    Some(
-                        tx.query_row(
+                    let admin: i64 = tx
+                        .query_row(
                             "SELECT id FROM owners WHERE email_hash = ?1",
                             params![hash],
                             |row| row.get(0),
                         )
-                        .map_err(failed)?,
-                    )
+                        .map_err(failed)?;
+                    with_default_folder(&tx, admin)?;
+                    Some(admin)
                 }
                 (Some(creator), _) => creator.parse().ok(),
                 (None, _) => None,
@@ -540,6 +667,16 @@ impl Store {
             params![email_hash, now_millis()],
         )
         .map_err(failed)?;
+        // An account created by its address gets its default folder now (change
+        // `board-folders`, design D2).
+        let added: i64 = tx
+            .query_row(
+                "SELECT id FROM owners WHERE email_hash = ?1",
+                params![email_hash],
+                |row| row.get(0),
+            )
+            .map_err(failed)?;
+        with_default_folder(&tx, added)?;
         tx.execute(
             "INSERT OR IGNORE INTO document_owners (document, owner_id, rank)
              SELECT ?1, o.id, (SELECT COALESCE(MAX(rank), -1) + 1 FROM document_owners
@@ -610,6 +747,22 @@ impl Store {
             params![document, id],
         )
         .map_err(failed)?;
+        if creator {
+            // The remaining owner placed first becomes the first owner, and the board goes to its
+            // default folder (change `board-folders`, design D1).
+            tx.execute(
+                "UPDATE document_owners SET rank = 0 WHERE document = ?1 AND owner_id = (
+                   SELECT owner_id FROM document_owners WHERE document = ?1
+                   ORDER BY rank LIMIT 1)",
+                params![document],
+            )
+            .map_err(failed)?;
+            tx.execute(
+                "DELETE FROM board_folders WHERE document = ?1",
+                params![document],
+            )
+            .map_err(failed)?;
+        }
         tx.commit().map_err(failed)?;
         Ok(Ok(()))
     }
@@ -1000,12 +1153,20 @@ pub(crate) struct Listed {
     pub(crate) updated: i64,
     /// The time it was put in the trash, in ms since the epoch.
     pub(crate) deleted: Option<i64>,
+    /// The folder of its creator it belongs to (change `board-folders`, design D4).
+    pub(crate) folder: Option<Folder>,
+    /// The display name of its creator (design D4).
+    pub(crate) creator: String,
+    /// The revision of its stored PNG preview (change `board-thumbnails`, design D3).
+    pub(crate) thumbnail: Option<u64>,
 }
 
 /// The boards of an owner (design D2): its own, the ones shared with it, and its trash, each the
 /// most recent first.
 #[derive(Debug, Default)]
 pub(crate) struct Boards {
+    /// The folders of the owner, by creation time (change `board-folders`, design D4).
+    pub(crate) folders: Vec<Folder>,
     pub(crate) mine: Vec<Listed>,
     pub(crate) shared: Vec<Listed>,
     pub(crate) trash: Vec<Listed>,
@@ -1025,6 +1186,9 @@ impl Store {
                     title: row.get(1)?,
                     updated: row.get::<_, Option<i64>>(2)?.unwrap_or(now),
                     deleted: row.get(3)?,
+                    folder: None,
+                    creator: String::new(),
+                    thumbnail: None,
                 },
                 row.get(4)?,
             ))
@@ -1070,6 +1234,55 @@ impl Store {
             rows.extend(old);
         }
         let mut boards = Boards::default();
+        {
+            let mut statement = conn
+                .prepare(
+                    "SELECT id, name, is_default FROM folders WHERE owner_id = ?1
+                     ORDER BY created, rowid",
+                )
+                .map_err(failed)?;
+            boards.folders = statement
+                .query_map(params![caller], |row| {
+                    Ok(Folder {
+                        id: row.get(0)?,
+                        name: row.get(1)?,
+                        default: row.get(2)?,
+                    })
+                })
+                .map_err(failed)?
+                .collect::<Result<_, _>>()
+                .map_err(failed)?;
+        }
+        for (listed, rank) in &mut rows {
+            if listed.deleted.is_none() {
+                let creator = if *rank == 0 {
+                    Some(caller)
+                } else {
+                    creator_of(&conn, &listed.name)?
+                };
+                listed.folder = folder_of(&conn, &listed.name, creator)?;
+                listed.thumbnail = conn
+                    .query_row(
+                        "SELECT seq FROM thumbnails WHERE document = ?1 AND png IS NOT NULL",
+                        params![listed.name],
+                        |row| row.get::<_, i64>(0),
+                    )
+                    .optional()
+                    .map_err(failed)?
+                    .map(|seq| u64::try_from(seq).unwrap_or_default());
+                if let Some(creator) = creator {
+                    listed.creator = conn
+                        .query_row(
+                            "SELECT name FROM owners WHERE id = ?1",
+                            params![creator],
+                            |row| row.get(0),
+                        )
+                        .optional()
+                        .map_err(failed)?
+                        .unwrap_or_default();
+                }
+            }
+        }
         for (listed, rank) in rows {
             if listed.deleted.is_some() {
                 boards.trash.push(listed);
@@ -1089,6 +1302,292 @@ impl Store {
             .trash
             .sort_by(|a, b| b.deleted.cmp(&a.deleted).then(a.name.cmp(&b.name)));
         Ok(boards)
+    }
+}
+
+impl Store {
+    /// Stores the preview of `document` computed for revision `seq` (change `board-thumbnails`,
+    /// design D3): `png`, or `None` for a blank first page. False (`stale`) when `seq` is beyond
+    /// the board's revision `current` or below the stored preview's; nothing is changed then.
+    pub(crate) fn put_thumbnail(
+        &self,
+        document: &str,
+        seq: u64,
+        png: Option<&[u8]>,
+        current: u64,
+    ) -> std::io::Result<bool> {
+        if seq > current {
+            return Ok(false);
+        }
+        let conn = self.conn.lock().map_err(failed)?;
+        let changed = conn
+            .execute(
+                "INSERT INTO thumbnails (document, seq, png) VALUES (?1, ?2, ?3)
+                 ON CONFLICT(document) DO UPDATE SET seq = excluded.seq, png = excluded.png
+                 WHERE excluded.seq >= thumbnails.seq",
+                params![document, seq as i64, png],
+            )
+            .map_err(failed)?;
+        Ok(changed == 1)
+    }
+
+    /// Removes the preview of `document`, if any (change `board-thumbnails`, design D3).
+    pub(crate) fn remove_thumbnail(&self, document: &str) -> std::io::Result<()> {
+        let conn = self.conn.lock().map_err(failed)?;
+        conn.execute(
+            "DELETE FROM thumbnails WHERE document = ?1",
+            params![document],
+        )
+        .map_err(failed)?;
+        Ok(())
+    }
+
+    /// The stored revision of `document`: 0 for a board never written.
+    pub(crate) fn stored_seq(&self, document: &str) -> std::io::Result<u64> {
+        let conn = self.conn.lock().map_err(failed)?;
+        let seq: Option<i64> = conn
+            .query_row(
+                "SELECT seq FROM documents WHERE name = ?1",
+                params![document],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(failed)?;
+        Ok(seq.map_or(0, |seq| u64::try_from(seq).unwrap_or_default()))
+    }
+
+    /// The stored PNG preview of `document` when it was computed for revision `seq`.
+    pub(crate) fn thumbnail(&self, document: &str, seq: u64) -> std::io::Result<Option<Vec<u8>>> {
+        let conn = self.conn.lock().map_err(failed)?;
+        conn.query_row(
+            "SELECT png FROM thumbnails WHERE document = ?1 AND seq = ?2 AND png IS NOT NULL",
+            params![document, seq as i64],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(failed)
+    }
+}
+
+/// The creator of `document` (change `board-folders`, design D1): the owner at rank 0 of its list.
+fn creator_of(conn: &Connection, document: &str) -> std::io::Result<Option<i64>> {
+    conn.query_row(
+        "SELECT owner_id FROM document_owners WHERE document = ?1 AND rank = 0",
+        params![document],
+        |row| row.get(0),
+    )
+    .optional()
+    .map_err(failed)
+}
+
+/// The folder `document` belongs to (design D2): its placement row, else the default folder of
+/// its creator `creator`.
+fn folder_of(
+    conn: &Connection,
+    document: &str,
+    creator: Option<i64>,
+) -> std::io::Result<Option<Folder>> {
+    let folder = |row: &rusqlite::Row| -> rusqlite::Result<Folder> {
+        Ok(Folder {
+            id: row.get(0)?,
+            name: row.get(1)?,
+            default: row.get(2)?,
+        })
+    };
+    let placed = conn
+        .query_row(
+            "SELECT f.id, f.name, f.is_default FROM board_folders b
+             JOIN folders f ON f.id = b.folder WHERE b.document = ?1",
+            params![document],
+            folder,
+        )
+        .optional()
+        .map_err(failed)?;
+    if placed.is_some() {
+        return Ok(placed);
+    }
+    let Some(creator) = creator else {
+        return Ok(None);
+    };
+    conn.query_row(
+        "SELECT id, name, is_default FROM folders WHERE owner_id = ?1 AND is_default = 1",
+        params![creator],
+        folder,
+    )
+    .optional()
+    .map_err(failed)
+}
+
+/// `Ok` when `id` is a custom folder of `owner` (design D4): `not-found` when `owner` has no such
+/// folder (another owner's answers the same), `default-folder` for its default folder.
+fn custom_folder(
+    conn: &Connection,
+    owner: i64,
+    id: &str,
+) -> std::io::Result<Result<(), &'static str>> {
+    let default: Option<bool> = conn
+        .query_row(
+            "SELECT is_default FROM folders WHERE id = ?1 AND owner_id = ?2",
+            params![id, owner],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(failed)?;
+    Ok(match default {
+        None => Err("not-found"),
+        Some(true) => Err("default-folder"),
+        Some(false) => Ok(()),
+    })
+}
+
+impl Store {
+    /// Stores the new folder `id` of `owner` named `name` (change `board-folders`, design D4),
+    /// within `max` folders of `owner`, its default folder included (`too-many-folders`), counted
+    /// in the write transaction; false, storing nothing, when a folder of that id exists.
+    pub(crate) fn create_folder(
+        &self,
+        owner: i64,
+        id: &str,
+        name: &str,
+        max: usize,
+    ) -> std::io::Result<Result<bool, &'static str>> {
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        let held: i64 = tx
+            .query_row(
+                "SELECT COUNT(*) FROM folders WHERE owner_id = ?1",
+                params![owner],
+                |row| row.get(0),
+            )
+            .map_err(failed)?;
+        if held as u64 >= max as u64 {
+            return Ok(Err("too-many-folders"));
+        }
+        let added = tx
+            .execute(
+                "INSERT OR IGNORE INTO folders (id, owner_id, name, is_default, created)
+                 VALUES (?1, ?2, ?3, 0, ?4)",
+                params![id, owner, name, now_millis()],
+            )
+            .map_err(failed)?;
+        tx.commit().map_err(failed)?;
+        Ok(Ok(added == 1))
+    }
+
+    /// Renames the custom folder `id` of `owner` (design D4): `not-found` when `owner` has no
+    /// such folder, `default-folder` for its default folder.
+    pub(crate) fn rename_folder(
+        &self,
+        owner: i64,
+        id: &str,
+        name: &str,
+    ) -> std::io::Result<Result<(), &'static str>> {
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        if let Err(code) = custom_folder(&tx, owner, id)? {
+            return Ok(Err(code));
+        }
+        tx.execute(
+            "UPDATE folders SET name = ?2 WHERE id = ?1",
+            params![id, name],
+        )
+        .map_err(failed)?;
+        tx.commit().map_err(failed)?;
+        Ok(Ok(()))
+    }
+
+    /// Deletes the custom folder `id` of `owner` and the placement rows of its boards, in the
+    /// trash or not, in one transaction (design D2): its boards go back to the default folder. The
+    /// number of boards returned, `not-found` or `default-folder` as `rename_folder`.
+    pub(crate) fn delete_folder(
+        &self,
+        owner: i64,
+        id: &str,
+    ) -> std::io::Result<Result<usize, &'static str>> {
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        if let Err(code) = custom_folder(&tx, owner, id)? {
+            return Ok(Err(code));
+        }
+        let returned = tx
+            .execute("DELETE FROM board_folders WHERE folder = ?1", params![id])
+            .map_err(failed)?;
+        tx.execute("DELETE FROM folders WHERE id = ?1", params![id])
+            .map_err(failed)?;
+        tx.commit().map_err(failed)?;
+        Ok(Ok(returned))
+    }
+
+    /// The creator of `document` (design D1): the owner at rank 0 of its list; for a board
+    /// stored before owner accounts, the admin entry's account (`admin`, its address hash).
+    pub(crate) fn creator(
+        &self,
+        document: &str,
+        admin: Option<&[u8]>,
+    ) -> std::io::Result<Option<i64>> {
+        let conn = self.conn.lock().map_err(failed)?;
+        if let Some(creator) = creator_of(&conn, document)? {
+            return Ok(Some(creator));
+        }
+        let old: bool = conn
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM documents d WHERE d.name = ?1 AND d.owner = ''
+                 AND NOT EXISTS (SELECT 1 FROM document_owners o WHERE o.document = d.name))",
+                params![document],
+                |row| row.get(0),
+            )
+            .map_err(failed)?;
+        match (old, admin) {
+            (true, Some(hash)) => conn
+                .query_row(
+                    "SELECT id FROM owners WHERE email_hash = ?1",
+                    params![hash],
+                    |row| row.get(0),
+                )
+                .optional()
+                .map_err(failed),
+            _ => Ok(None),
+        }
+    }
+
+    /// Puts `document` in the folder `folder` of `owner` (design D2): a custom folder writes its
+    /// placement row, the default folder deletes it. False, changing nothing, when `owner` has no
+    /// folder `folder`.
+    pub(crate) fn move_board(
+        &self,
+        document: &str,
+        owner: i64,
+        folder: &str,
+    ) -> std::io::Result<bool> {
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        let default: Option<bool> = tx
+            .query_row(
+                "SELECT is_default FROM folders WHERE id = ?1 AND owner_id = ?2",
+                params![folder, owner],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(failed)?;
+        match default {
+            None => return Ok(false),
+            Some(true) => {
+                tx.execute(
+                    "DELETE FROM board_folders WHERE document = ?1",
+                    params![document],
+                )
+                .map_err(failed)?;
+            }
+            Some(false) => {
+                tx.execute(
+                    "INSERT OR REPLACE INTO board_folders (document, folder) VALUES (?1, ?2)",
+                    params![document, folder],
+                )
+                .map_err(failed)?;
+            }
+        }
+        tx.commit().map_err(failed)?;
+        Ok(true)
     }
 }
 
@@ -1256,13 +1755,14 @@ impl Store {
     }
 }
 
-/// The images linked to a document whose account is `?1` (its creator, first of its owner list,
-/// else its stored owner; `''` is the admin's).
+/// The images linked to a document whose account is `?1` (its stored owner, which a removed
+/// creator keeps (change `board-folders`, design D1), else its creator, first of its owner list;
+/// `''` is the admin's).
 const OWNED: &str = "SELECT dm.media FROM document_media dm
      WHERE COALESCE(
+       NULLIF((SELECT d.owner FROM documents d WHERE d.name = dm.document), ''),
        (SELECT CAST(o.owner_id AS TEXT) FROM document_owners o
-        WHERE o.document = dm.document AND o.rank = 0),
-       (SELECT d.owner FROM documents d WHERE d.name = dm.document), '') = ?1";
+        WHERE o.document = dm.document AND o.rank = 0), '') = ?1";
 
 /// `quota-exceeded` when the images of `source` not yet counted against `caller` would take its
 /// usage beyond its quota (`quota_of` its address hash), read in `tx` (design D5).
@@ -1394,7 +1894,7 @@ impl Store {
     }
 
     /// Removes `document` for good (design D7): its rows of `documents`, `document_owners`,
-    /// `links` and `document_media`, in one transaction; nothing when it is no longer in the trash
+    /// `links`, `document_media`, `versions`, `board_folders` and `thumbnails`, in one transaction; nothing when it is no longer in the trash
     /// (a Restore landed after the check of the caller).
     pub(crate) fn remove_board(&self, document: &str) -> std::io::Result<()> {
         let mut conn = self.conn.lock().map_err(failed)?;
@@ -1419,6 +1919,10 @@ impl Store {
             "DELETE FROM document_media WHERE document = ?1",
             // Its versions go with it (change `document-versions`, design D2).
             "DELETE FROM versions WHERE document = ?1",
+            // And its placement in a folder (change `board-folders`, design D2).
+            "DELETE FROM board_folders WHERE document = ?1",
+            // And its preview (change `board-thumbnails`, design D3).
+            "DELETE FROM thumbnails WHERE document = ?1",
         ] {
             tx.execute(table, params![document]).map_err(failed)?;
         }
@@ -1496,14 +2000,15 @@ impl Store {
         if removed(&tx, document)? {
             return Ok(Err("removed"));
         }
-        // The account of a document is its creator, first of its owner list (change `owner-auth`,
-        // design D5), else its stored owner; `''` is the admin's.
+        // The account of a document is its stored owner, which a removed creator keeps (change
+        // `board-folders`, design D1), else its creator, first of its owner list (change
+        // `owner-auth`, design D5); `''` is the admin's.
         let owner: String = tx
             .query_row(
                 "SELECT COALESCE(
+                   NULLIF((SELECT owner FROM documents WHERE name = ?1), ''),
                    (SELECT CAST(owner_id AS TEXT) FROM document_owners
-                    WHERE document = ?1 AND rank = 0),
-                   (SELECT owner FROM documents WHERE name = ?1), '')",
+                    WHERE document = ?1 AND rank = 0), '')",
                 params![document],
                 |row| row.get(0),
             )
@@ -1511,9 +2016,9 @@ impl Store {
         // The images linked to a document of `owner`; a document without a row is the admin's.
         const OWNED: &str = "SELECT dm.media FROM document_media dm
              WHERE COALESCE(
+               NULLIF((SELECT d.owner FROM documents d WHERE d.name = dm.document), ''),
                (SELECT CAST(o.owner_id AS TEXT) FROM document_owners o
-                WHERE o.document = dm.document AND o.rank = 0),
-               (SELECT d.owner FROM documents d WHERE d.name = dm.document), '') = ?1";
+                WHERE o.document = dm.document AND o.rank = 0), '') = ?1";
         let counted: bool = tx
             .query_row(
                 &format!("SELECT EXISTS (SELECT 1 FROM ({OWNED}) WHERE media = ?2)"),
@@ -1926,7 +2431,8 @@ impl Store {
     }
 
     /// Forgets the account `owner` in one transaction (design D3, step 3): its rows of the owner
-    /// lists, its identities, its sessions left and its owner row.
+    /// lists, its folders and the placements in them, its personal templates, its identities, its
+    /// sessions left and its owner row.
     pub(crate) fn forget_owner(&self, owner: i64) -> std::io::Result<()> {
         let mut conn = self.conn.lock().map_err(failed)?;
         let tx = conn.transaction().map_err(failed)?;
@@ -1976,6 +2482,12 @@ impl Store {
             .map_err(failed)?;
         }
         for statement in [
+            // The boards it leaves to others go to the default folder of their new first owner,
+            // and its folders go (change `board-folders`, design D5).
+            "DELETE FROM board_folders WHERE folder IN (SELECT id FROM folders WHERE owner_id = ?1)",
+            "DELETE FROM folders WHERE owner_id = ?1",
+            // Its personal templates (change `personal-page-templates`, design D7).
+            "DELETE FROM personal_templates WHERE owner_id = ?1",
             "DELETE FROM identities WHERE owner_id = ?1",
             "DELETE FROM sessions WHERE owner_id = ?1",
             "DELETE FROM owners WHERE id = ?1",
@@ -1983,5 +2495,245 @@ impl Store {
             tx.execute(statement, params![owner]).map_err(failed)?;
         }
         tx.commit().map_err(failed)
+    }
+}
+
+/// A personal template as its listing gives it (change `personal-page-templates`, design D3).
+pub(crate) struct PersonalTemplate {
+    pub(crate) id: String,
+    pub(crate) title: String,
+    pub(crate) page: String,
+    pub(crate) elements: i64,
+    pub(crate) images: i64,
+    pub(crate) sha256: String,
+    pub(crate) updated: i64,
+}
+
+/// A checked template file and the fields of its listing (design D1, D4).
+#[derive(Clone)]
+pub(crate) struct TemplateFile {
+    pub(crate) page: String,
+    pub(crate) elements: usize,
+    pub(crate) images: usize,
+    pub(crate) sha256: String,
+    pub(crate) bytes: Vec<u8>,
+}
+
+impl Store {
+    /// The personal templates of `owner`, the most recently changed first (design D3).
+    pub(crate) fn personal_templates(&self, owner: i64) -> std::io::Result<Vec<PersonalTemplate>> {
+        let conn = self.conn.lock().map_err(failed)?;
+        let mut statement = conn
+            .prepare(
+                "SELECT id, title, page, elements, images, sha256, updated FROM personal_templates
+                 WHERE owner_id = ?1 ORDER BY updated DESC, rowid DESC",
+            )
+            .map_err(failed)?;
+        statement
+            .query_map(params![owner], |row| {
+                Ok(PersonalTemplate {
+                    id: row.get(0)?,
+                    title: row.get(1)?,
+                    page: row.get(2)?,
+                    elements: row.get(3)?,
+                    images: row.get(4)?,
+                    sha256: row.get(5)?,
+                    updated: row.get(6)?,
+                })
+            })
+            .map_err(failed)?
+            .collect::<Result<_, _>>()
+            .map_err(failed)
+    }
+
+    /// Stores the new personal template `id` of `owner` titled `title` holding `file` (design
+    /// D1), within `max` templates of `owner` (`too-many-templates`) and when `room_for` the size
+    /// of the file (`disk-full`), checked in the write transaction (design D4); false, storing
+    /// nothing, when a template of that id exists.
+    pub(crate) fn add_personal_template(
+        &self,
+        id: &str,
+        owner: i64,
+        title: &str,
+        file: &TemplateFile,
+        max: usize,
+        room_for: impl Fn(u64) -> bool,
+    ) -> std::io::Result<Result<bool, &'static str>> {
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        if let Err(code) = personal_room(&tx, owner, max)? {
+            return Ok(Err(code));
+        }
+        if !room_for(file.bytes.len() as u64) {
+            return Ok(Err("disk-full"));
+        }
+        let added = tx
+            .execute(
+                "INSERT OR IGNORE INTO personal_templates
+                   (id, owner_id, title, page, elements, images, sha256, bytes, updated)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                params![
+                    id,
+                    owner,
+                    title,
+                    file.page,
+                    file.elements as i64,
+                    file.images as i64,
+                    file.sha256,
+                    file.bytes,
+                    now_millis()
+                ],
+            )
+            .map_err(failed)?;
+        tx.commit().map_err(failed)?;
+        Ok(Ok(added == 1))
+    }
+}
+
+/// `Err("too-many-templates")` when `owner` already holds `max` personal templates (design D4).
+fn personal_room(
+    conn: &rusqlite::Connection,
+    owner: i64,
+    max: usize,
+) -> std::io::Result<Result<(), &'static str>> {
+    let held: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM personal_templates WHERE owner_id = ?1",
+            params![owner],
+            |row| row.get(0),
+        )
+        .map_err(failed)?;
+    Ok(if held as u64 >= max as u64 {
+        Err("too-many-templates")
+    } else {
+        Ok(())
+    })
+}
+
+impl Store {
+    /// The bytes of the personal template `id` of `owner`, if any (design D3, D5).
+    pub(crate) fn personal_template_bytes(
+        &self,
+        owner: i64,
+        id: &str,
+    ) -> std::io::Result<Option<Vec<u8>>> {
+        let conn = self.conn.lock().map_err(failed)?;
+        conn.query_row(
+            "SELECT bytes FROM personal_templates WHERE id = ?1 AND owner_id = ?2",
+            params![id, owner],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(failed)
+    }
+
+    /// Replaces the file of the personal template `id` of `owner` by `file`, its title kept and
+    /// its time set (design D3), when `room_for` the size of the file (`disk-full`, design D4);
+    /// false when `owner` has no such template (design D5).
+    pub(crate) fn replace_personal_template(
+        &self,
+        owner: i64,
+        id: &str,
+        file: &TemplateFile,
+        room_for: impl Fn(u64) -> bool,
+    ) -> std::io::Result<Result<bool, &'static str>> {
+        let conn = self.conn.lock().map_err(failed)?;
+        if !room_for(file.bytes.len() as u64) {
+            return Ok(Err("disk-full"));
+        }
+        let changed = conn
+            .execute(
+                "UPDATE personal_templates SET page = ?2, elements = ?3, images = ?4,
+                   sha256 = ?5, bytes = ?6, updated = ?7
+                 WHERE id = ?1 AND owner_id = ?8",
+                params![
+                    id,
+                    file.page,
+                    file.elements as i64,
+                    file.images as i64,
+                    file.sha256,
+                    file.bytes,
+                    now_millis(),
+                    owner
+                ],
+            )
+            .map_err(failed)?;
+        Ok(Ok(changed == 1))
+    }
+
+    /// Sets the title of the personal template `id` of `owner` (design D3); false when `owner`
+    /// has none (design D5).
+    pub(crate) fn rename_personal_template(
+        &self,
+        owner: i64,
+        id: &str,
+        title: &str,
+    ) -> std::io::Result<bool> {
+        let conn = self.conn.lock().map_err(failed)?;
+        let changed = conn
+            .execute(
+                "UPDATE personal_templates SET title = ?2 WHERE id = ?1 AND owner_id = ?3",
+                params![id, title, owner],
+            )
+            .map_err(failed)?;
+        Ok(changed == 1)
+    }
+
+    /// Stores a copy of the personal template `id` of `owner` as its new template `copy` titled
+    /// `title` (design D3), within `max` templates of `owner` (`too-many-templates`, design D4)
+    /// and when `room_for` the size of the file (`disk-full`): `None` when `owner` has no
+    /// template `id` (design D5), false when `copy` exists.
+    pub(crate) fn duplicate_personal_template(
+        &self,
+        id: &str,
+        copy: &str,
+        owner: i64,
+        title: &str,
+        max: usize,
+        room_for: impl Fn(u64) -> bool,
+    ) -> std::io::Result<Result<Option<bool>, &'static str>> {
+        let mut conn = self.conn.lock().map_err(failed)?;
+        let tx = conn.transaction().map_err(failed)?;
+        let size: Option<i64> = tx
+            .query_row(
+                "SELECT length(bytes) FROM personal_templates WHERE id = ?1 AND owner_id = ?2",
+                params![id, owner],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(failed)?;
+        let Some(size) = size else {
+            return Ok(Ok(None));
+        };
+        if let Err(code) = personal_room(&tx, owner, max)? {
+            return Ok(Err(code));
+        }
+        if !room_for(size.max(0) as u64) {
+            return Ok(Err("disk-full"));
+        }
+        let added = tx
+            .execute(
+                "INSERT OR IGNORE INTO personal_templates
+                   (id, owner_id, title, page, elements, images, sha256, bytes, updated)
+                 SELECT ?2, ?3, ?4, page, elements, images, sha256, bytes, ?5
+                 FROM personal_templates WHERE id = ?1 AND owner_id = ?3",
+                params![id, copy, owner, title, now_millis()],
+            )
+            .map_err(failed)?;
+        tx.commit().map_err(failed)?;
+        Ok(Ok(Some(added == 1)))
+    }
+
+    /// Removes the personal template `id` of `owner` for good (design D3); false when `owner`
+    /// has none (design D5).
+    pub(crate) fn delete_personal_template(&self, owner: i64, id: &str) -> std::io::Result<bool> {
+        let conn = self.conn.lock().map_err(failed)?;
+        let removed = conn
+            .execute(
+                "DELETE FROM personal_templates WHERE id = ?1 AND owner_id = ?2",
+                params![id, owner],
+            )
+            .map_err(failed)?;
+        Ok(removed == 1)
     }
 }

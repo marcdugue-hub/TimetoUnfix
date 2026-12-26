@@ -478,6 +478,9 @@ pub enum Input {
         heights: Vec<TextHeight>,
         t: f64,
     },
+    /// Reset path of the connector style bar (edit-bezier-connectors, design D7): every selected
+    /// connector drops its manual path, one step.
+    ResetPath { t: f64 },
     /// One choice of the connector style bar (connector-style, design D4).
     #[serde(rename_all = "camelCase")]
     SetConnectorStyle {
@@ -634,6 +637,12 @@ pub enum Input {
         name: Option<String>,
         t: f64,
     },
+    /// Appends the pending template page (`Editor::take_template_page`) at the end of the list,
+    /// under new ids, and makes it current (spec `pages`, "Inserting a template page", change
+    /// `insert-page-template`, design D2). One undo step. Ignored during a gesture, with a text
+    /// open, or without a pending template.
+    #[serde(rename_all = "camelCase")]
+    InsertTemplatePage { t: f64 },
     /// Sets the background color of the page `page` (spec `pages`, "Setting the background color
     /// of a page from its menu", change `page-background`, design D2): the hex of the document
     /// color `slot`, with a reference to it, when a slot is given; otherwise `color`, a hex, or
@@ -649,6 +658,23 @@ pub enum Input {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[cfg_attr(feature = "ts", tsify(optional))]
         slot: Option<u8>,
+        t: f64,
+    },
+    /// Shows or hides the family `family` in the column `column` of the tool set of the page
+    /// `page` (change `page-tool-sets`, design D2).
+    #[serde(rename_all = "camelCase")]
+    SetPageTools {
+        page: String,
+        column: board_model::ToolColumn,
+        family: board_model::ToolFamily,
+        shown: bool,
+        t: f64,
+    },
+    /// The column of the tool set this session follows (change `page-tool-sets`, design D3):
+    /// `owner`, `participants`, or none for a session offered no family. Session state.
+    #[serde(rename_all = "camelCase")]
+    SetToolColumn {
+        column: Option<board_model::ToolColumn>,
         t: f64,
     },
     /// A command of the command language (change `agent-commands`, design D2): applied as one undo
@@ -697,6 +723,30 @@ pub enum Input {
     /// never a record; an empty list releases them all.
     #[serde(rename_all = "camelCase")]
     SetHeld { ids: Vec<ShapeId>, t: f64 },
+    /// The pointer of a palette tile dragged over the board (change `palette-drag-drop`, design
+    /// D3), in board screen pixels: the ghost of `kind` follows it. Session state, never a record.
+    #[serde(rename_all = "camelCase")]
+    PaletteDrag {
+        kind: String,
+        x: f64,
+        y: f64,
+        mods: Mods,
+        t: f64,
+    },
+    /// The release of a palette tile over the board (change `palette-drag-drop`, design D3): one
+    /// element of `kind` is created there as a click placement creates it, plus the guides.
+    #[serde(rename_all = "camelCase")]
+    PaletteDrop {
+        kind: String,
+        x: f64,
+        y: f64,
+        mods: Mods,
+        t: f64,
+    },
+    /// A palette drag left the board, was cancelled or released elsewhere (change
+    /// `palette-drag-drop`, design D3): the ghost goes, nothing is recorded.
+    #[serde(rename_all = "camelCase")]
+    PaletteDragEnd { t: f64 },
     /// Drops the selection, with no step (change `presence`, design D10): the page of an online
     /// board whose hold the server ended. Session state, never a record.
     #[serde(rename_all = "camelCase")]

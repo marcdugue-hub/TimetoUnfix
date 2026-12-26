@@ -1,7 +1,9 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import type { Document } from '../src/core-pkg/board'
+import type { Document, Shape } from '../src/core-pkg/board'
 import {
+	ALL_GROUPS,
+	AUTO_ROUTE,
 	applyProperties,
 	armTool,
 	avatar,
@@ -20,14 +22,19 @@ import {
 	chooseLanguage,
 	choosePostItColor,
 	click,
+	closeToolsDialog,
 	createPage,
 	createShape,
 	currentPage,
+	curveAB,
 	drag,
 	drag as dragOf,
+	dragShapeBy,
 	duplicateShortcut,
+	ELBOW_AB,
 	type ExportChoices,
 	editingId,
+	elbowAB,
 	expectRows,
 	exportAs,
 	fontFamilyOf,
@@ -43,6 +50,7 @@ import {
 	keyCanceled,
 	labelGaps,
 	lettersOf,
+	make,
 	makeBadge,
 	makeStar,
 	makeTeam,
@@ -63,7 +71,9 @@ import {
 	openPanel,
 	openPostItColorPalette,
 	openProperties,
+	openToolsDialog,
 	outlineOf,
+	PALETTE_COMMANDS,
 	pageBackgrounds,
 	pageCreateRow,
 	paged,
@@ -74,6 +84,7 @@ import {
 	pageNames,
 	pageShapes,
 	pagesNamed,
+	paletteGroupIds,
 	part,
 	postIt,
 	press,
@@ -101,6 +112,8 @@ import {
 	reorderPage,
 	rotateTo,
 	readRoute as routeOf,
+	SPEC_PATH,
+	SPEC_ROUTE,
 	saveFile,
 	saveFile as saveOf,
 	scaleOption,
@@ -113,6 +126,7 @@ import {
 	setCamera,
 	setProperties,
 	setTextSizes,
+	setTools,
 	settingsWithSizes,
 	sha256,
 	readShape as shapeOf,
@@ -120,7 +134,9 @@ import {
 	slideButton,
 	slideNames,
 	star,
+	statesWithOff,
 	switchPage,
+	switchStates,
 	team,
 	teamFigure,
 	textBox,
@@ -136,6 +152,7 @@ import {
 	undo,
 	watchClipboard,
 	wheel,
+	withHiddenTools,
 	words,
 } from './helpers'
 import { expectSlots, setDocumentColors } from './helpers/document-colors'
@@ -3258,6 +3275,73 @@ test.describe('Files that are refused (pages)', () => {
 test.describe('The style of a free shape travels in the file', () => {
 	const STYLE_KEYS = ['stroke', 'strokeWidth', 'dash', 'radius', 'fill', 'noFill']
 
+	test('Flowchart kinds and styles survive a save and reopen', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [] })
+		const ids: string[] = []
+		for (const [kind, label, x, y, width, height] of [
+			['shapeStart', 'Begin', 340, 250, 64, 64],
+			['shapeStart', 'Again', 340, 460, 64, 64],
+			['shapeSubprocess', 'Work', 650, 310, 160, 100],
+		] as const) {
+			await expect(page.getByTestId(`palette-${kind}`)).toBeVisible()
+			const id = await make(page, kind, { x, y })
+			ids.push(id)
+			await dragShapeBy(page, id, { x: 30, y: 20 })
+			const edge = { x: x + 30 + width / 2, y: y + 20 }
+			await drag(page, edge, { x: edge.x + 40, y: edge.y })
+			await page.keyboard.press('Enter')
+			await expect.poll(() => editingId(page)).toBe(id)
+			await page.keyboard.type(label)
+			await page.keyboard.press('Escape')
+			expect((await readShapes(page)).find((shape) => shape.id === id)).toMatchObject({
+				kind,
+				w: width + 40,
+				h: kind === 'shapeStart' ? height + 40 : height,
+				x: x + 30 - width / 2,
+				text: `::center:: ${label}`,
+			})
+		}
+		const [start, styledStart, subprocess] = ids as [string, string, string]
+		await page.getByTestId('shape-stroke').click()
+		await page.getByTestId('color-bf3a39').click()
+		await page.getByTestId('shape-radius').fill('20')
+		await click(page, { x: 390, y: 480 })
+		await page.getByTestId('shape-fill').click()
+		await page.getByTestId('color-d6edfe').click()
+		await page.getByTestId('shape-no-fill').click()
+
+		const before = await readShapes(page)
+		for (const key of STYLE_KEYS) {
+			expect(before.find((shape) => shape.id === start)).not.toHaveProperty(key)
+		}
+		expect(before.find((shape) => shape.id === styledStart)).toMatchObject({
+			fill: '#d6edfe',
+			noFill: true,
+		})
+		expect(before.find((shape) => shape.id === subprocess)).toMatchObject({
+			stroke: '#bf3a39',
+			radius: 20,
+		})
+		const file = await saveFile(page)
+		const saved = readTtufx(file.bytes)
+		expect(saved.manifest.formatVersion).toBe(2)
+		expect(saved.document.shapes).toEqual(
+			before.map((shape) => ({ ...shape, parent: shape.parent ?? null })),
+		)
+		const opened = await openFile(page, file.bytes, file.name)
+		expect(await readShapes(opened)).toEqual(before)
+		await expect(part(opened, start, 'flowchart-disc')).toHaveAttribute('fill', '#000000')
+		await expect(part(opened, start, 'body')).toHaveAttribute('fill', 'none')
+		await expect(part(opened, styledStart, 'flowchart-disc')).toHaveAttribute('fill', 'none')
+		await expect(part(opened, subprocess, 'subprocess-inset')).toHaveCount(2)
+		await expect(part(opened, subprocess, 'body')).toHaveAttribute('rx', '20')
+		await click(opened, { x: 442, y: 480 })
+		await expect.poll(() => selectedIds(opened)).toEqual([styledStart])
+		await opened.getByTestId('shape-no-fill').click()
+		await expect(part(opened, styledStart, 'flowchart-disc')).toHaveAttribute('fill', '#d6edfe')
+	})
+
 	test('A free shape with no style writes no style field', async ({ page }) => {
 		await fresh(page)
 		await seed(page, { shapes: [] })
@@ -4328,6 +4412,133 @@ test.describe('The background color of a page travels in the file', () => {
 	})
 })
 
+test.describe('The tool set of a page travels in the file', () => {
+	test.beforeEach(async ({ page }) => {
+		await fresh(page)
+	})
+
+	test('Save and open keep the tool sets of the pages', async ({ page }) => {
+		await seed(page, pagesNamed(['Page 1', 'Page 2']))
+		await setTools(page, 'Page 1', [['diagram', 'owner']], false)
+		await setTools(
+			page,
+			'Page 2',
+			[
+				['unfix', 'participants'],
+				['common', 'participants'],
+			],
+			false,
+		)
+		expect(await currentPage(page)).toBe('p1')
+		const saved = await saveFile(page)
+		const opened = await openFile(page, saved.bytes, saved.name)
+		await expect(opened.getByTestId('palette-group-crew')).toBeVisible()
+		await expect(opened.getByTestId('palette-group-shapes')).toHaveCount(0)
+		await openToolsDialog(opened, 'Page 1')
+		expect(await switchStates(opened)).toEqual(statesWithOff(['diagram', 'owner']))
+		await closeToolsDialog(opened)
+		await openToolsDialog(opened, 'Page 2')
+		expect(await switchStates(opened)).toEqual(
+			statesWithOff(['unfix', 'participants'], ['common', 'participants']),
+		)
+	})
+
+	test('The tool set is written in the page', async ({ page }) => {
+		await setTools(
+			page,
+			'Page 1',
+			[
+				['presentation', 'owner'],
+				['diagram', 'owner'],
+				['common', 'participants'],
+			],
+			false,
+		)
+		const json = readTtufx((await saveFile(page)).bytes).document as unknown as {
+			pages: Record<string, unknown>[]
+		} & Record<string, unknown>
+		expect(json.pages[0]?.hiddenTools).toEqual({
+			owner: ['diagram', 'presentation'],
+			participants: ['common'],
+		})
+		expect(JSON.stringify(json.pages[0]?.hiddenTools)).toBe(
+			'{"owner":["diagram","presentation"],"participants":["common"]}',
+		)
+		expect(json).not.toHaveProperty('hiddenTools')
+	})
+
+	test('A page that offers every family writes nothing', async ({ page }) => {
+		await setTools(page, 'Page 1', [['diagram', 'owner']], false)
+		await setTools(page, 'Page 1', [['diagram', 'owner']], true)
+		const text = JSON.stringify(readTtufx((await saveFile(page)).bytes).document)
+		expect(text).not.toContain('hiddenTools')
+	})
+
+	test('An unreadable tool set reads leniently', async ({ page }) => {
+		const opened = await openFile(
+			page,
+			buildTtufxV2([
+				{ id: 'p1', name: 'Page 1', shapes: [], hiddenTools: 'all' },
+				{
+					id: 'p2',
+					name: 'Page 2',
+					shapes: [],
+					hiddenTools: { owner: ['diagram', 'laser', 3, 'diagram'], participants: 'unfix' },
+				},
+			]),
+		)
+		await expect(alert(opened)).toHaveCount(0)
+		await openToolsDialog(opened, 'Page 1')
+		expect(await switchStates(opened)).toEqual(statesWithOff())
+		await closeToolsDialog(opened)
+		await openToolsDialog(opened, 'Page 2')
+		expect(await switchStates(opened)).toEqual(statesWithOff(['diagram', 'owner']))
+		expect(await opened.title()).toBe('TimeToUnfix')
+	})
+
+	test('An older file opens with every family', async ({ page }) => {
+		const opened = await openFile(
+			page,
+			buildTtufxV2([
+				{ id: 'p1', name: 'Page 1', shapes: [base('A', 100, 100)] },
+				{ id: 'p2', name: 'Page 2', shapes: [] },
+			]),
+		)
+		for (const id of ['p1', 'p2']) {
+			await switchPage(opened, id)
+			await expect.poll(() => currentPage(opened)).toBe(id)
+			await expect.poll(() => paletteGroupIds(opened)).toEqual(ALL_GROUPS)
+			for (const command of PALETTE_COMMANDS)
+				await expect(opened.getByTestId(command), command).toBeVisible()
+		}
+		expect(await opened.title()).toBe('TimeToUnfix')
+		const text = JSON.stringify(readTtufx((await saveFile(opened)).bytes).document)
+		expect(text).not.toContain('hiddenTools')
+	})
+
+	test('Saving tool sets is repeatable', async ({ page }) => {
+		await seed(
+			page,
+			withHiddenTools(
+				withHiddenTools(pagesNamed(['Page 1', 'Page 2']), 0, {
+					owner: ['diagram'],
+					participants: ['unfix', 'common'],
+				}),
+				1,
+				{ owner: ['presentation'] },
+			),
+		)
+		const first = await saveFile(page)
+		const second = await saveFile(page)
+		expect(Buffer.from(first.bytes).equals(Buffer.from(second.bytes))).toBe(true)
+		const pages = readTtufx(first.bytes).document.pages as unknown as Record<string, unknown>[]
+		expect(pages.map((p) => p.hiddenTools)).toEqual([
+			{ owner: ['diagram'], participants: ['unfix', 'common'] },
+			{ owner: ['presentation'] },
+		])
+	})
+})
+
 test.describe('The text size of an element travels in the file', () => {
 	test.beforeEach(async ({ page }) => {
 		await fresh(page)
@@ -4478,5 +4689,243 @@ test.describe('The text sizes of the document travel in the file', () => {
 		const second = await saveFile(page)
 		expect(readTtufx(second.bytes).document).toEqual(readTtufx(first.bytes).document)
 		expect(second.bytes).toEqual(first.bytes)
+	})
+})
+
+test.describe('The edited path of a connector travels in the file', () => {
+	type Saved = { id: string; connector?: { route: string; path?: unknown } }
+	const savedConnector = (bytes: Uint8Array, id: string) =>
+		(
+			(readTtufx(bytes).document as unknown as { pages: { shapes: Saved[] }[] }).pages[0]?.shapes ??
+			[]
+		).find((s) => s.id === id)?.connector
+	const twoRects = () => [box160('A', 100, 100), box160('B', 380, 260)]
+
+	test('A path that cannot be read opens as the automatic curve', async ({ page }) => {
+		await fresh(page)
+		const k = curveAB('k')
+		;(k.connector as unknown as { path: unknown }).path = { start: [50, 0], end: 'left', knots: 7 }
+		const opened = await openFile(
+			page,
+			buildTtufx({ document: { shapes: [...twoRects(), k] } as unknown as Document }),
+		)
+		expect(await routeOf(opened, 'k')).toEqual(AUTO_ROUTE)
+		expect(await readHistory(opened)).toMatchObject({ undo: 0, redo: 0 })
+		expect(await opened.title()).toBe('TimeToUnfix')
+	})
+
+	test('A path on a straight connector is dropped', async ({ page }) => {
+		await fresh(page)
+		const k = joint(
+			'k',
+			{ shape: 'A', anchor: 'right' },
+			{ shape: 'B', anchor: 'left' },
+			'straight',
+		)
+		k.connector.path = SPEC_PATH
+		const opened = await openFile(
+			page,
+			buildTtufx({ document: { shapes: [...twoRects(), k] } as unknown as Document }),
+		)
+		expect(await routeOf(opened, 'k')).toEqual([
+			{ x: 260, y: 150 },
+			{ x: 380, y: 310 },
+		])
+		const saved = savedConnector((await saveFile(opened)).bytes, 'k')
+		expect(saved?.route).toBe('straight')
+		expect(saved).not.toHaveProperty('path')
+	})
+
+	test('An edited curve is written with its path', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [...twoRects(), curveAB('k')],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 320, y: 230 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await page.keyboard.down('Alt')
+		await click(page, { x: 320, y: 230 })
+		await page.keyboard.up('Alt')
+		const saved = savedConnector((await saveFile(page)).bytes, 'k') as
+			| { route: string; path?: unknown; points?: [number, number][] }
+			| undefined
+		expect(saved?.route).toBe('curve')
+		const path = saved?.path as
+			| {
+					start: number[]
+					end: number[]
+					knots: { x: number; y: number; in: number[]; out: number[] }[]
+			  }
+			| undefined
+		const r = (v: number) => Math.round(v * 100) / 100
+		const rs = (v: number[] | undefined) => (v ?? []).map(r)
+		expect(rs(path?.start)).toEqual([50, 0])
+		expect(rs(path?.end)).toEqual([-50, 0])
+		expect(path?.knots).toHaveLength(1)
+		const knot = path?.knots[0]
+		expect([r(knot?.x ?? 0), r(knot?.y ?? 0)]).toEqual([320, 230])
+		expect(rs(knot?.in)).toEqual([-5, -40])
+		expect(rs(knot?.out)).toEqual([5, 40])
+		expect((saved?.points ?? []).map(([x, y]) => [r(x), r(y)])).toEqual(
+			SPEC_ROUTE.map((p) => [p.x, p.y]),
+		)
+	})
+
+	test('An edited curve survives a save and an open', async ({ page }) => {
+		await fresh(page)
+		const first = await openFile(
+			page,
+			buildTtufx({
+				document: { shapes: [...twoRects(), curveAB('k', SPEC_PATH)] } as unknown as Document,
+			}),
+		)
+		const saved = await saveFile(first)
+		const opened = await openFile(first, saved.bytes, saved.name)
+		expect(await routeOf(opened, 'k')).toEqual(SPEC_ROUTE)
+		const k = (await shapeOf(opened, 'k')) as unknown as {
+			connector: { from: { shape?: string }; to: { shape?: string } }
+		}
+		expect([k.connector.from.shape, k.connector.to.shape]).toEqual(['A', 'B'])
+		await click(opened, { x: 289.77, y: 156.88 })
+		expect(await selectedIds(opened)).toEqual(['k'])
+		const knot = opened.locator('[data-part="path-knot"]')
+		await expect(knot).toHaveCount(1)
+		await expect(knot).toHaveAttribute('data-x', '320')
+		await expect(knot).toHaveAttribute('data-y', '230')
+	})
+
+	test('A curve with no path writes no path', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [...twoRects(), curveAB('k')] } as Document)
+		const first = await saveFile(page)
+		const second = await saveFile(page)
+		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
+		const saved = savedConnector(first.bytes, 'k')
+		expect(saved?.route).toBe('curve')
+		expect(saved).not.toHaveProperty('path')
+	})
+})
+
+test.describe('The edited right-angle route of a connector travels in the file', () => {
+	type Saved = { id: string; connector?: { route: string; waypoints?: unknown } }
+	const savedConnector = (bytes: Uint8Array, id: string) =>
+		(
+			(readTtufx(bytes).document as unknown as { pages: { shapes: Saved[] }[] }).pages[0]?.shapes ??
+			[]
+		).find((s) => s.id === id)?.connector
+	const twoRects = () => [box160('A', 100, 100), box160('B', 400, 300)]
+	const openWith = (page: Page, k: Shape) =>
+		openFile(page, buildTtufx({ document: { shapes: [...twoRects(), k] } as unknown as Document }))
+
+	test('An edited right-angle route is written with its waypoints', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [...twoRects(), elbowAB('k')],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 330, y: 200 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await page.keyboard.down('Alt')
+		await click(page, { x: 330, y: 250 })
+		await page.keyboard.up('Alt')
+		const saved = savedConnector((await saveFile(page)).bytes, 'k') as
+			| { route: string; waypoints?: [number, number][]; points?: [number, number][] }
+			| undefined
+		expect(saved?.route).toBe('elbow')
+		expect(saved?.waypoints).toEqual([
+			[330, 150],
+			[330, 250],
+			[330, 350],
+		])
+		expect(saved?.points).toEqual([
+			[260, 150],
+			[330, 150],
+			[330, 250],
+			[330, 350],
+			[400, 350],
+		])
+	})
+
+	test('An edited right-angle route survives a save and an open', async ({ page }) => {
+		await fresh(page)
+		const first = await openWith(
+			page,
+			elbowAB('k', [
+				[330, 150],
+				[330, 250],
+				[330, 350],
+			]),
+		)
+		const saved = await saveFile(first)
+		const opened = await openFile(first, saved.bytes, saved.name)
+		expect(await routeOf(opened, 'k')).toEqual([
+			{ x: 260, y: 150 },
+			{ x: 330, y: 150 },
+			{ x: 330, y: 250 },
+			{ x: 330, y: 350 },
+			{ x: 400, y: 350 },
+		])
+		const k = (await shapeOf(opened, 'k')) as unknown as {
+			connector: { from: { shape?: string }; to: { shape?: string } }
+		}
+		expect([k.connector.from.shape, k.connector.to.shape]).toEqual(['A', 'B'])
+		await click(opened, { x: 275, y: 150 })
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await expect(opened.locator('[data-part="path-knot"][data-x="330"][data-y="250"]')).toHaveCount(
+			1,
+		)
+	})
+
+	test('Waypoints on a curve connector are dropped', async ({ page }) => {
+		await fresh(page)
+		const k = curveAB('k')
+		k.connector.waypoints = [
+			[330, 150],
+			[330, 350],
+		]
+		const opened = await openWith(page, k)
+		const route = await routeOf(opened, 'k')
+		expect(route).toHaveLength(4)
+		expect(route[0]).toEqual({ x: 260, y: 150 })
+		expect(route[3]).toEqual({ x: 400, y: 350 })
+		const saved = savedConnector((await saveFile(opened)).bytes, 'k')
+		expect(saved?.route).toBe('curve')
+		expect(saved).not.toHaveProperty('waypoints')
+	})
+
+	test('Waypoints that cannot be read open as the automatic route', async ({ page }) => {
+		await fresh(page)
+		const k = elbowAB('k')
+		;(k.connector as unknown as { waypoints: unknown }).waypoints = 'left'
+		const opened = await openWith(page, k)
+		expect(await routeOf(opened, 'k')).toEqual(ELBOW_AB)
+		expect(await readHistory(opened)).toMatchObject({ undo: 0, redo: 0 })
+		expect(await opened.title()).toBe('TimeToUnfix')
+	})
+
+	test('Waypoints that are not orthogonal are dropped on opening', async ({ page }) => {
+		await fresh(page)
+		const opened = await openWith(
+			page,
+			elbowAB('k', [
+				[330, 150],
+				[360, 350],
+			]),
+		)
+		expect(await routeOf(opened, 'k')).toEqual(ELBOW_AB)
+		expect(await readHistory(opened)).toMatchObject({ undo: 0, redo: 0 })
+		expect(await opened.title()).toBe('TimeToUnfix')
+	})
+
+	test('A right-angle connector with no manual route writes no waypoints', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [...twoRects(), elbowAB('k')] } as Document)
+		const first = await saveFile(page)
+		const second = await saveFile(page)
+		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
+		const saved = savedConnector(first.bytes, 'k')
+		expect(saved?.route).toBe('elbow')
+		expect(saved).not.toHaveProperty('waypoints')
 	})
 })

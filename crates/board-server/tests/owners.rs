@@ -275,6 +275,71 @@ async fn an_owner_removes_an_owner_a_co_owner_removes_the_creator() {
     assert!(closed(&mut again).await, "the connection stays open");
 }
 
+/// `method` on `path` by `owner` with its session, its token and the server's origin.
+async fn by(owner: &Owner, method: &str, path: &str, body: &str) -> Answer {
+    let headers = owner.headers_with(true, &owner.origin);
+    let headers: Vec<(&str, &str)> = headers
+        .iter()
+        .map(|(n, v)| (n.as_str(), v.as_str()))
+        .collect();
+    http(owner.addr, method, path, &headers, body.as_bytes()).await
+}
+
+/// The entry of board `name` in section `section` of a listing of `GET /documents`.
+fn listed_in<'a>(list: &'a Value, section: &str, name: &str) -> &'a Value {
+    list[section]
+        .as_array()
+        .and_then(|boards| boards.iter().find(|b| b["name"] == name))
+        .unwrap_or_else(|| panic!("{name} under {section} in {list}"))
+}
+
+/// The id of the default folder of a listing of `GET /documents`.
+fn default_folder_id(list: &Value) -> Value {
+    list["folders"]
+        .as_array()
+        .and_then(|folders| folders.iter().find(|f| f["default"] == true))
+        .unwrap_or_else(|| panic!("a default folder in {list}"))["id"]
+        .clone()
+}
+
+/// An owner removes an owner › Removing the creator gives the board to the next owner
+#[tokio::test]
+async fn an_owner_removes_an_owner_removing_the_creator_gives_the_board_to_the_next_owner() {
+    let (fake, config, a) = signed_in(&[A, B, C]).await;
+    let b = Owner::sign_in(a.addr, &fake, &config, B).await;
+    let c = Owner::sign_in(a.addr, &fake, &config, C).await;
+    let (socket, _) = a.join("a").await;
+    drop(socket);
+    let created = by(&a, "POST", "/folders", r#"{"name":"Clients"}"#).await;
+    assert_eq!(created.status, 200);
+    let clients = created.json()["id"].as_str().expect("an id").to_owned();
+    let into = serde_json::json!({ "folder": clients }).to_string();
+    assert_eq!(by(&a, "PUT", "/board/a/folder", &into).await.status, 204);
+    assert_eq!(a.add_owner("a", B).await.status, 200);
+    assert_eq!(a.add_owner("a", C).await.status, 200);
+    let a_id = own_id(&a.read_owners("a").await);
+    assert_eq!(b.remove_owner("a", a_id).await.status, 200);
+    let owners = owners_of(&b.read_owners("a").await);
+    let ids: Vec<i64> = owners.iter().filter_map(|o| o["id"].as_i64()).collect();
+    assert_eq!(
+        ids,
+        vec![
+            own_id(&b.read_owners("a").await),
+            own_id(&c.read_owners("a").await)
+        ],
+        "B then C: {owners:?}"
+    );
+    let list = by(&b, "GET", "/documents", "").await.json();
+    let b_default = default_folder_id(&list);
+    assert_eq!(listed_in(&list, "mine", "a")["folder"], b_default, "{list}");
+    let list = by(&c, "GET", "/documents", "").await.json();
+    assert_eq!(
+        listed_in(&list, "shared", "a")["folder"]["id"],
+        b_default,
+        "{list}"
+    );
+}
+
 /// An owner removes an owner › The last owner cannot be removed
 #[tokio::test]
 async fn an_owner_removes_an_owner_the_last_owner_cannot_be_removed() {

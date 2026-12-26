@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import {
 	avatar,
+	base,
 	chooseLanguage,
 	click,
 	drag,
@@ -25,6 +26,27 @@ import {
 
 const A_OUTLINE = { x: 100, y: 200 }
 
+/** Two Bases far apart: a fit has to move and zoom the camera (change `zoom-shortcuts-fit`). */
+const FAR = {
+	shapes: [base('A', 100, 100, 200, 200), base('B', 3000, 1800, 200, 200)],
+	settings: { nonOverlap: true, guides: false },
+}
+
+/** True when a box of the document lies inside the board area of the page. */
+async function insideArea(page: Page, box: Box): Promise<boolean> {
+	const area = await boardArea(page).boundingBox()
+	if (!area) throw new Error('the board area is not drawn')
+	const camera = await readCamera(page)
+	const left = (box.x - camera.x) * camera.zoom
+	const top = (box.y - camera.y) * camera.zoom
+	return (
+		left >= 0 &&
+		top >= 0 &&
+		left + box.width * camera.zoom <= area.width &&
+		top + box.height * camera.zoom <= area.height
+	)
+}
+
 const cluster = (page: Page) => page.getByTestId('zoom-controls')
 const boardArea = (page: Page) => page.getByTestId('board-area')
 const level = (page: Page) => page.getByTestId('zoom-level')
@@ -33,6 +55,8 @@ const plus = (page: Page) => page.getByTestId('zoom-in')
 const menu = (page: Page) => page.getByTestId('zoom-menu')
 const option = (page: Page, percent: number) => page.getByTestId(`zoom-option-${percent}`)
 const laserToggle = (page: Page) => page.getByTestId('laser-tile')
+const fitEntry = (page: Page) => page.getByTestId('zoom-fit')
+const entries = (page: Page) => menu(page).locator('[role="menuitemradio"], [role="menuitem"]')
 const separator = (page: Page) => page.getByTestId('zoom-laser-separator')
 const tooltip = (page: Page) => page.getByRole('tooltip')
 
@@ -143,16 +167,35 @@ test.describe('The cluster holds the laser toggle', () => {
 		const ids = await cluster(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids).toEqual(['zoom-out', 'zoom-level', 'zoom-in', 'laser-tile'])
-		// A visible vertical separator stands between the plus button and the toggle.
+		// The navigation buttons open the cluster (`mouse-wheel-zoom`): the zoom commands, the Hand
+		// toggle and the laser toggle are its last five buttons (`hand-tool`), nothing follows the laser.
+		expect(ids.slice(-5)).toEqual(['zoom-out', 'zoom-level', 'zoom-in', 'hand-tool', 'laser-tile'])
+		expect(ids.indexOf('laser-tile')).toBe(ids.length - 1)
+		// A visible vertical separator stands between the plus button and the Hand toggle, none
+		// between the Hand toggle and the laser toggle.
 		await expect(separator(page)).toBeVisible()
+		const hand = page.getByTestId('hand-tool')
 		const plusBox = await plus(page).boundingBox()
+		const handBox = await hand.boundingBox()
 		const button = await laserToggle(page).boundingBox()
 		const bar = await separator(page).boundingBox()
-		if (!plusBox || !button || !bar) throw new Error('the cluster is not drawn')
+		if (!plusBox || !handBox || !button || !bar) throw new Error('the cluster is not drawn')
 		expect(bar.x).toBeGreaterThanOrEqual(plusBox.x + plusBox.width)
-		expect(bar.x + bar.width).toBeLessThanOrEqual(button.x)
+		expect(bar.x + bar.width).toBeLessThanOrEqual(handBox.x)
 		expect(bar.height).toBeGreaterThan(bar.width)
+		const between = await page
+			.locator(
+				'[data-testid="zoom-controls"] [aria-hidden="true"], [data-testid="zoom-controls"] [role="separator"]',
+			)
+			.evaluateAll(
+				(nodes, { left, right }) =>
+					nodes.filter((n) => {
+						const r = n.getBoundingClientRect()
+						return r.width > 0 && r.height > 0 && r.left >= left && r.right <= right
+					}).length,
+				{ left: handBox.x + handBox.width, right: button.x },
+			)
+		expect(between).toBe(0)
 		// It is a line, not a command: no button, no text, no pointer.
 		expect(await separator(page).evaluate((n) => n.tagName.toLowerCase())).not.toBe('button')
 		expect(((await separator(page).textContent()) ?? '').trim()).toBe('')
@@ -289,10 +332,47 @@ test.describe('The number opens a menu of four levels', () => {
 		await level(page).click()
 		await expect(menu(page)).toBeVisible()
 		await expect(menu(page).locator('[role="menuitemradio"]')).toHaveCount(4)
+		await expect(entries(page)).toHaveCount(5)
 		const texts = await menu(page)
 			.locator('[role="menuitemradio"]')
 			.evaluateAll((nodes) => nodes.map((n) => n.textContent?.trim()))
 		expect(texts).toEqual(['25 %', '50 %', '100 %', '150 %'])
+		// The four levels, then the fit entry, in that order and no other.
+		const roles = await entries(page).evaluateAll((nodes) =>
+			nodes.map((n) => n.getAttribute('data-testid')),
+		)
+		expect(roles).toEqual([
+			'zoom-option-25',
+			'zoom-option-50',
+			'zoom-option-100',
+			'zoom-option-150',
+			'zoom-fit',
+		])
+		await expect(fitEntry(page)).toContainText('Fit to content')
+	})
+
+	test('The fit entry is set apart from the levels', async ({ page }) => {
+		await level(page).click()
+		const roles = await menu(page)
+			.locator('> *')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('role')))
+		expect(roles).toEqual([
+			'menuitemradio',
+			'menuitemradio',
+			'menuitemradio',
+			'menuitemradio',
+			'separator',
+			'menuitem',
+		])
+		await expect(fitEntry(page)).toHaveAttribute('aria-keyshortcuts', 'Shift+1')
+		const hint = fitEntry(page).getByText('Shift+1')
+		await expect(hint).toBeVisible()
+		const entry = await fitEntry(page).boundingBox()
+		const key = await hint.boundingBox()
+		const label = await fitEntry(page).getByText('Fit to content').boundingBox()
+		if (!entry || !key || !label) throw new Error('the fit entry is not drawn')
+		expect(key.x).toBeGreaterThan(label.x + label.width - 1)
+		expect(key.x + key.width).toBeLessThanOrEqual(entry.x + entry.width + 1)
 	})
 
 	test('A level sets the zoom exactly', async ({ page }) => {
@@ -314,11 +394,33 @@ test.describe('The number opens a menu of four levels', () => {
 		expect(after.y).toBeCloseTo(before.y, 6)
 	})
 
+	test('The fit entry fits the content', async ({ page }) => {
+		await seed(page, FAR)
+		await setCamera(page, { x: -6000, y: -5000, zoom: 1 })
+		await level(page).click()
+		await fitEntry(page).click()
+		await expect(menu(page)).toHaveCount(0)
+		expect(await insideArea(page, { x: 100, y: 100, width: 200, height: 200 })).toBe(true)
+		expect(await insideArea(page, { x: 3000, y: 1800, width: 200, height: 200 })).toBe(true)
+		const fitted = await readCamera(page)
+		// The camera Shift and 1 gives from the same place.
+		await setCamera(page, { x: -6000, y: -5000, zoom: 1 })
+		await page.keyboard.press('Shift+1')
+		expect(await readCamera(page)).toEqual(fitted)
+	})
+
+	test('The fit entry is never checked', async ({ page }) => {
+		await level(page).click()
+		await expect(option(page, 100)).toHaveAttribute('aria-checked', 'true')
+		await expect(fitEntry(page)).not.toHaveAttribute('aria-checked', /.*/)
+		await expect(menu(page).locator('[aria-checked="true"]')).toHaveCount(1)
+	})
+
 	test('The number is shown when it is not a level', async ({ page }) => {
 		await setCamera(page, { x: 0, y: 0, zoom: 0.87 })
 		await expect(level(page)).toHaveText('87 %')
 		await level(page).click()
-		await expect(menu(page).locator('[role="menuitemradio"]')).toHaveCount(4)
+		await expect(entries(page)).toHaveCount(5)
 		await expect(menu(page).locator('[aria-checked="true"]')).toHaveCount(0)
 		await expect(level(page)).toHaveText('87 %')
 	})
@@ -362,6 +464,22 @@ test.describe('The number opens a menu of four levels', () => {
 		await page.keyboard.press('Enter')
 		expect((await readCamera(page)).zoom).toBe(1.5)
 		await expect(menu(page)).toHaveCount(0)
+	})
+
+	test('The arrows reach the fit entry', async ({ page }) => {
+		await seed(page, FAR)
+		await setCamera(page, { x: -6000, y: -5000, zoom: 1.5 })
+		await level(page).focus()
+		await page.keyboard.press('Enter')
+		await expect(menu(page)).toBeVisible()
+		await expect(option(page, 150)).toBeFocused()
+		await page.keyboard.press('ArrowDown')
+		await expect(fitEntry(page)).toBeFocused()
+		await page.keyboard.press('Enter')
+		await expect(menu(page)).toHaveCount(0)
+		expect(await insideArea(page, { x: 100, y: 100, width: 200, height: 200 })).toBe(true)
+		expect(await insideArea(page, { x: 3000, y: 1800, width: 200, height: 200 })).toBe(true)
+		await expect(level(page)).toBeFocused()
 	})
 })
 
@@ -420,10 +538,9 @@ test.describe('Zooming is camera state and never an undo step', () => {
 		await click(page, A_OUTLINE)
 		const document = await readDocument(page)
 		const history = await readHistory(page)
-		const key = await modifier(page)
-		await page.keyboard.down(key)
+		// No accelerator key held: only the accelerator with these keys zooms (change
+		// `zoom-shortcuts-fit`).
 		for (const pressed of ['+', '-', '0']) await page.keyboard.press(pressed)
-		await page.keyboard.up(key)
 		expect((await readCamera(page)).zoom).toBe(1)
 		expect(await readDocument(page)).toEqual(document)
 		expect(await readHistory(page)).toEqual(history)
@@ -441,6 +558,24 @@ test.describe('Zooming is camera state and never an undo step', () => {
 		expect(await editingId(page)).toBe('P')
 		expect(await editorText(page)).toBe('Plan')
 		expect((await readCamera(page)).zoom).toBeCloseTo(1.1, 10)
+		await pressEscape(page)
+		expect(await editingId(page)).toBeNull()
+		expect((await readHistory(page)).undo).toBe(1)
+	})
+
+	test('A fit from the menu keeps an open text open', async ({ page }) => {
+		await seed(page, {
+			shapes: [postIt('P', 400, 300), base('B', 3000, 1800, 200, 200)],
+			settings: { nonOverlap: true },
+		})
+		await click(page, { x: 500, y: 400 })
+		await page.keyboard.press('Enter')
+		await page.keyboard.type('Plan')
+		await level(page).click()
+		await fitEntry(page).click()
+		expect(await editingId(page)).toBe('P')
+		expect(await editorText(page)).toBe('Plan')
+		expect((await readCamera(page)).zoom).toBeLessThan(0.5)
 		await pressEscape(page)
 		expect(await editingId(page)).toBeNull()
 		expect((await readHistory(page)).undo).toBe(1)

@@ -14,6 +14,7 @@
 .documents-button,
 .documents-button-primary,
 .documents-button-danger,
+.documents-menu-item,
 .share-button,
 .privacy-link,
 .share-dialog .help-close,
@@ -34,6 +35,7 @@
 	.documents-button,
 	.documents-button-primary,
 	.documents-button-danger,
+	.documents-menu-item,
 	.share-button,
 	.privacy-link,
 	.share-dialog .help-close,
@@ -556,7 +558,8 @@ button.account-screen-provider:disabled {
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--ttufx-space-3);
-	padding: var(--ttufx-space-3) var(--ttufx-space-5);
+	/* Compact enough for a 40-pixel preview within 56 pixels (change board-thumbnails, D5). */
+	padding: var(--ttufx-space-2) var(--ttufx-space-5);
 	border-bottom: 1px solid var(--ttufx-color-divider);
 }
 
@@ -564,7 +567,8 @@ button.account-screen-provider:disabled {
 	background: var(--ttufx-color-hover);
 }
 
-/* The actions of a board row, grouped at its right end (change themed-documents-page, D1). */
+/* The buttons of a Trash row, grouped at its right end (change themed-documents-page, D1); the
+   boards of the other sections have a More menu instead (change documents-row-more-menu). */
 .documents-actions {
 	display: flex;
 	flex-wrap: wrap;
@@ -580,6 +584,46 @@ button.account-screen-provider:disabled {
 }
 
 .documents-date {
+	color: var(--ttufx-color-text-muted);
+}
+
+/* The buttons that lead a card, under its heading (change `personal-page-templates`). */
+.documents-card-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--ttufx-space-3);
+	margin-bottom: var(--ttufx-space-3);
+}
+
+/* The text of a card without a row (change `personal-page-templates`). */
+.documents-empty {
+	margin: 0;
+	padding: var(--ttufx-space-3) var(--ttufx-space-5);
+	color: var(--ttufx-color-text-muted);
+}
+
+/* A folder of a card (change board-folders, design D6): its heading in the heading font and the
+   text colour, the creator's name muted under "Shared with me", then its rows. */
+.documents-folder {
+	margin-top: var(--ttufx-space-5);
+}
+
+.documents-folder-head {
+	display: flex;
+	align-items: center;
+	gap: var(--ttufx-space-3);
+	padding-bottom: var(--ttufx-space-2);
+	border-bottom: 1px solid var(--ttufx-color-divider);
+}
+
+.documents-folder-head h3 {
+	margin: 0;
+	font-family: var(--ttufx-font-heading);
+	font-size: var(--ttufx-font-size-section);
+	color: var(--ttufx-color-text);
+}
+
+.documents-folder-creator {
 	color: var(--ttufx-color-text-muted);
 }
 
@@ -631,18 +675,135 @@ button.account-screen-provider:disabled {
 	background: var(--ttufx-color-danger-soft);
 }
 
-/* A destructive action, the last of a row, set apart from the others (design D3). */
+/* Delete forever, the last button of a Trash row, set apart from Restore (design D3). */
 .documents-actions > .documents-button-danger {
 	margin-left: var(--ttufx-space-7);
 }
 
 /* The focus ring of the buttons of the documents page and its dialogs (design D5). */
 .documents-button:focus-visible,
+.documents-menu-item:focus-visible,
 .documents-button-primary:focus-visible,
 .documents-button-danger:focus-visible,
 .account-delete-confirm:focus-visible {
 	outline: var(--ttufx-focus-ring-width) solid var(--ttufx-focus-ring-color);
 	outline-offset: 2px;
+}
+
+/* The More menu of a board row (change documents-row-more-menu, design D1, D7): a popup below
+   its button, right-aligned, on the tokens; Delete is set apart by a separator and the danger
+   colour as text. */
+.documents-menu {
+	position: relative;
+	margin-left: auto;
+}
+
+.documents-menu-list {
+	position: absolute;
+	top: 100%;
+	right: 0;
+	z-index: 10;
+	box-sizing: border-box;
+	min-width: 160px;
+	margin-top: var(--ttufx-space-1);
+	padding: var(--ttufx-space-1) 0;
+	background: var(--ttufx-color-surface);
+	border: 1px solid var(--ttufx-color-border);
+	border-radius: var(--ttufx-radius-control);
+	box-shadow: var(--ttufx-shadow-menu);
+}
+
+.documents-menu-item {
+	display: block;
+	box-sizing: border-box;
+	width: 100%;
+	padding: var(--ttufx-space-2) var(--ttufx-space-5);
+	background: transparent;
+	color: var(--ttufx-color-text);
+	border: 0;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.documents-menu-item:hover {
+	background: var(--ttufx-color-hover);
+}
+
+.documents-menu-item-danger {
+	color: var(--ttufx-color-danger);
+}
+
+.documents-menu-item-danger:hover {
+	background: var(--ttufx-color-danger-soft);
+}
+
+.documents-menu-item:focus-visible {
+	outline-offset: -2px;
+}
+
+.documents-menu-separator {
+	height: 1px;
+	margin: var(--ttufx-space-1) 0;
+	background: var(--ttufx-color-divider);
+}
+
+/* The Templates menu of the File group of a board (change insert-page-template, design D6): the
+   popup of the More menu, under its button, with two headed sections. */
+.templates-menu {
+	min-width: 220px;
+	font-size: 14px;
+}
+
+.templates-menu-heading {
+	margin: 0;
+	padding: var(--ttufx-space-2) var(--ttufx-space-5) var(--ttufx-space-1);
+	color: var(--ttufx-color-text-muted);
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.templates-menu-none {
+	padding: var(--ttufx-space-2) var(--ttufx-space-5);
+	color: var(--ttufx-color-text-muted);
+}
+
+/* The dialog New board from template (change insert-page-template, design D7): two headed
+   sections of rows, the template on the left and Copy to my templates at the right end. */
+.from-template-dialog {
+	min-width: 440px;
+}
+
+.from-template-section h3 {
+	margin: var(--ttufx-space-4) 0 var(--ttufx-space-2);
+	font-size: 14px;
+}
+
+.from-template-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.from-template-row {
+	display: flex;
+	align-items: center;
+	gap: var(--ttufx-space-2);
+	padding: var(--ttufx-space-1) 0;
+}
+
+.from-template-row > button:first-child {
+	flex: 1;
+	text-align: left;
+}
+
+.from-template-none {
+	margin: 0;
+	color: var(--ttufx-color-text-muted);
+}
+
+.from-template-notice:empty {
+	display: none;
 }
 
 /* The search field of the toolbar, on the field tokens, at the right end. */
@@ -699,7 +860,7 @@ button.account-screen-provider:disabled {
 .privacy-page {
 	height: 100vh;
 	overflow-y: auto;
-	background: var(--ttufx-color-background);
+	background: var(--ttufx-color-background-alt);
 	color: var(--ttufx-color-text);
 	font: var(--ttufx-font-size-reading) / var(--ttufx-line-height-reading) var(--ttufx-font-body);
 }
@@ -716,14 +877,31 @@ button.account-screen-provider:disabled {
 	margin: 0 0 var(--ttufx-space-3);
 }
 
+/* Each section is a card on the page background, like .documents-section (change privacy-cards,
+   design D3). */
+.privacy-section {
+	box-sizing: border-box;
+	margin-top: var(--ttufx-space-7);
+	padding: var(--ttufx-space-5) var(--ttufx-space-7);
+	background: var(--ttufx-color-surface);
+	border: 1px solid var(--ttufx-color-border);
+	border-radius: var(--ttufx-radius-card);
+	box-shadow: var(--ttufx-shadow-card);
+}
+
 .privacy-section h2 {
 	font-family: var(--ttufx-font-heading);
 	font-size: var(--ttufx-font-size-section);
-	margin: var(--ttufx-space-9) 0 var(--ttufx-space-2);
+	margin: 0 0 var(--ttufx-space-3);
 }
 
-.privacy-section p {
+.privacy-section p,
+.privacy-section ul {
 	margin: 0 0 var(--ttufx-space-3);
+}
+
+.privacy-section > :last-child {
+	margin-bottom: 0;
 }
 
 /* The Account section of the documents page and the confirmation of Delete my account (change
@@ -742,6 +920,37 @@ button.account-screen-provider:disabled {
 	margin: 0 0 var(--ttufx-space-5);
 	font-family: var(--ttufx-font-heading);
 	font-size: var(--ttufx-font-size-dialog-heading);
+}
+
+/* The field of the folder dialog (change board-folders): its label above it, on the tokens. */
+.folder-name-field {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ttufx-space-2);
+	margin-bottom: var(--ttufx-space-5);
+}
+
+.folder-name-field input {
+	font: inherit;
+	padding: var(--ttufx-field-padding);
+	color: var(--ttufx-field-text);
+	background: var(--ttufx-field-background);
+	border: 1px solid var(--ttufx-field-border);
+	border-radius: var(--ttufx-field-radius);
+}
+
+/* The folders of Move to (change board-folders): one radio group, a folder per line. */
+.move-to-folders {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ttufx-space-2);
+	margin-bottom: var(--ttufx-space-5);
+}
+
+.move-to-folder {
+	display: flex;
+	align-items: center;
+	gap: var(--ttufx-space-2);
 }
 
 .account-delete-buttons {
@@ -798,4 +1007,33 @@ button.account-screen-provider:disabled {
 
 .documents-top > .server-logo-link > .server-logo {
 	max-width: 100%;
+}
+
+/* The preview of the first page of a board, before its title (change board-thumbnails, design
+   D5): 64 by 40 pixels, a picture or a neutral placeholder, on the tokens so that a server theme
+   applies. */
+.documents-row > .documents-preview {
+	display: block;
+	flex: none;
+	width: 64px;
+	height: 40px;
+	overflow: hidden;
+	border: 1px solid var(--ttufx-color-divider);
+	border-radius: var(--ttufx-radius-control);
+	box-sizing: content-box;
+}
+
+.documents-preview img,
+.documents-preview-empty {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
+.documents-preview img {
+	object-fit: cover;
+}
+
+.documents-preview-empty {
+	background: var(--ttufx-color-background-alt);
 }

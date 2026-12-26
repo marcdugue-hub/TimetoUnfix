@@ -6,10 +6,12 @@ mod account;
 mod config;
 mod documents;
 mod facilitation;
+mod folders;
 mod links;
 mod log;
 mod media;
 mod owners;
+mod personal;
 mod presence;
 mod privacy;
 mod protocol;
@@ -18,7 +20,9 @@ mod room;
 mod session;
 mod signin;
 mod store;
+mod templates;
 mod theme;
+mod thumbnails;
 mod validate;
 mod versions;
 mod view;
@@ -91,6 +95,12 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
     let listener = tokio::net::TcpListener::bind(&config.listen).await?;
     let address = listener.local_addr()?;
     let whitelist = whitelist::Whitelist::new(&config, store.salt());
+    // The catalogue of page templates, read and checked once (change `server-template-catalogue`,
+    // design D4).
+    let read = config.clone();
+    let catalogue = tokio::task::spawn_blocking(move || templates::load(&read))
+        .await
+        .unwrap_or_default();
     let hub = Arc::new(Hub {
         whitelist,
         config,
@@ -99,6 +109,7 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
         sign_ins: signin::SignIns::new(),
         version_requests: std::sync::Mutex::new(HashMap::new()),
         running_imports: std::sync::Mutex::new(HashMap::new()),
+        catalogue,
     });
     log::info(
         "start",
@@ -171,7 +182,46 @@ pub async fn run(config: Config) -> std::io::Result<Running> {
             "/board/{name}/versions/{id}/restore",
             axum::routing::post(versions::restore),
         )
+        .route("/folders", axum::routing::post(folders::create))
+        .route("/folders/{id}", axum::routing::delete(folders::delete))
+        .route("/folders/{id}/name", axum::routing::put(folders::rename))
+        .route(
+            "/board/{name}/folder",
+            axum::routing::put(folders::move_board),
+        )
+        .route(
+            "/board/{name}/thumbnail",
+            get(thumbnails::read).put(thumbnails::store),
+        )
+        .route("/templates", get(personal::list).post(personal::create))
+        .route(
+            "/templates/import",
+            axum::routing::post(personal::import).layer(axum::extract::DefaultBodyLimit::max(
+                hub.config.max_personal_template_bytes,
+            )),
+        )
+        .route("/templates/", get(personal::listing))
+        .route(
+            "/templates/{id}",
+            get(personal::download)
+                .put(personal::save)
+                .delete(personal::delete)
+                .layer(axum::extract::DefaultBodyLimit::max(
+                    hub.config.max_personal_template_bytes,
+                )),
+        )
+        .route(
+            "/templates/{id}/title",
+            axum::routing::put(personal::rename),
+        )
+        .route(
+            "/templates/{id}/duplicate",
+            axum::routing::post(personal::duplicate),
+        )
         .route("/privacy/facts", get(privacy::facts))
+        .route("/catalogue", get(templates::list))
+        .route("/catalogue/", get(templates::listing))
+        .route("/catalogue/{id}", get(templates::download))
         .route("/theme", get(theme::describe))
         .route("/theme/", get(theme::listing))
         .route("/theme/{*name}", get(theme::serve))
@@ -319,6 +369,8 @@ pub(crate) struct Hub {
     /// The imports running for each owner account (change `import-one-at-a-time`, design D3); an
     /// owner is listed only while one runs.
     pub(crate) running_imports: std::sync::Mutex<HashMap<i64, usize>>,
+    /// The catalogue of page templates, read once at start (change `server-template-catalogue`).
+    pub(crate) catalogue: templates::Catalogue,
 }
 
 async fn upgrade(

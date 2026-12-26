@@ -15,7 +15,8 @@ import { dashArray } from './strokes'
 /**
  * The `d` of the path of the line through `points` (document units), relative to `origin`, the
  * corner of the box of the route, where the group of the shape is placed. A curve route is one
- * cubic curve from its start to its end through its two control points.
+ * cubic curve from its start to its end through its two control points, and an edited curve one
+ * cubic curve per pair of consecutive knots.
  */
 export function connectorPath(
 	points: readonly (readonly [number, number])[],
@@ -23,9 +24,15 @@ export function connectorPath(
 	route?: Route,
 ): string {
 	const at = ([x, y]: readonly [number, number]) => `${x - origin.x} ${y - origin.y}`
-	const [p0, c1, c2, p3] = points
-	if (route === 'curve' && points.length === 4 && p0 && c1 && c2 && p3) {
-		return `M ${at(p0)} C ${at(c1)} ${at(c2)} ${at(p3)}`
+	const [p0] = points
+	if (route === 'curve' && p0 && points.length >= 4 && (points.length - 1) % 3 === 0) {
+		// One cubic segment per pair of knots (change `edit-bezier-connectors`, design D2).
+		const segments: string[] = []
+		for (let i = 1; i + 2 < points.length; i += 3) {
+			const [c1, c2, p] = [points[i], points[i + 1], points[i + 2]]
+			if (c1 && c2 && p) segments.push(`C ${at(c1)} ${at(c2)} ${at(p)}`)
+		}
+		return `M ${at(p0)} ${segments.join(' ')}`
 	}
 	return points
 		.map(([x, y], i) => `${i === 0 ? 'M' : 'L'} ${x - origin.x} ${y - origin.y}`)

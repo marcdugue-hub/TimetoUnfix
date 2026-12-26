@@ -3,8 +3,8 @@ import type { PageInfo } from '../../core-pkg/board'
 import type { Key } from '../../i18n'
 import { useTooltip } from '../Tooltip'
 import {
-	ACTIONS,
 	actionKey,
+	actionsOf,
 	canDelete,
 	canMoveDown,
 	canMoveUp,
@@ -16,6 +16,8 @@ const LABELS: Record<PageAction, Key> = {
 	rename: 'pages.rename',
 	duplicate: 'pages.duplicate',
 	background: 'pages.background',
+	tools: 'pages.tools',
+	exportTemplate: 'pages.exportTemplate',
 	delete: 'pages.delete',
 	moveUp: 'pages.moveUp',
 	moveDown: 'pages.moveDown',
@@ -37,15 +39,18 @@ interface Props {
 	anchor: HTMLElement | null
 	/** An enabled action was pressed; the owner applies it and closes the menu. */
 	onAction: (action: PageAction) => void
+	/** The menu offers Export as template (change `personal-page-templates`, design D13). */
+	exportTemplate?: boolean
 }
 
 /**
  * The menu of the actions of one page (change `pages-ui`, spec `pages`, "Each page row has a menu
- * of six actions", design D4): Rename, Duplicate, Background color…, Delete, Move up and Move
- * down, next to the "..." button of the row. An action that cannot apply is disabled (`aria-disabled`), does nothing, and
+ * of seven actions", design D4): Rename, Duplicate, Background color…, Tools… (change
+ * `page-tool-sets`), Delete, Move up and Move down, next to the "..." button of the row. An action that cannot apply is disabled (`aria-disabled`), does nothing, and
  * says why in its tooltip.
  */
-export function ActionsMenu({ t, pages, page, anchor, onAction }: Props) {
+export function ActionsMenu({ t, pages, page, anchor, onAction, exportTemplate = false }: Props) {
+	const actions = actionsOf(exportTemplate)
 	const menu = useRef<HTMLDivElement>(null)
 	const [place, setPlace] = useState<{ left: number; top: number } | null>(null)
 	const items = useRef<(HTMLButtonElement | null)[]>([])
@@ -83,14 +88,14 @@ export function ActionsMenu({ t, pages, page, anchor, onAction }: Props) {
 			onKeyDown={(e) => {
 				const from = items.current.indexOf(document.activeElement as HTMLButtonElement)
 				if (from < 0) return
-				const to = actionKey(from, e.key)
+				const to = actionKey(from, e.key, actions.length)
 				if (to === null) return
 				e.preventDefault()
 				e.stopPropagation()
 				items.current[to]?.focus()
 			}}
 		>
-			{ACTIONS.map((action, index) => (
+			{actions.map((action, index) => (
 				<ActionItem
 					key={action}
 					buttonRef={(el) => {

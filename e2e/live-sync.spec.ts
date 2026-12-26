@@ -3,15 +3,22 @@ import {
 	BASE_TILE_KIND,
 	centerOf,
 	click,
+	connector,
+	copyTextOf,
 	createShape,
 	dragShapeBy,
+	drawFrom,
 	make,
 	openEditor,
+	pasteText,
 	pressEscape,
+	readCamera,
 	readShape,
 	readShapes,
+	rect,
 	redo,
 	selectedIds,
+	toScreen,
 	undo,
 } from './helpers'
 import { createPage, currentPage, pageNames, renamePage, switchPage } from './helpers/pages'
@@ -22,6 +29,7 @@ import {
 	openPair,
 	placesOf,
 	refused,
+	shapesOf,
 	uniqueBoard,
 	welcomeSeed,
 } from './helpers/participants'
@@ -243,7 +251,11 @@ test("A refused patch gives its sender the board back › A reader's post-it dis
 				}),
 			),
 	})
-	await createShape(reader, 'postIt', { x: 400, y: 300 })
+	// A reader is offered no palette (change `page-tool-sets`): no Post-it tile, so the reader
+	// tries a click and a paste of a text on the board instead.
+	await expect(reader.getByTestId('palette-postIt')).toHaveCount(0)
+	await click(reader, { x: 400, y: 300 })
+	await pasteText(reader, 'Idea')
 	await pressEscape(reader)
 	await reader.waitForTimeout(500)
 	expect(await placesOf(reader)).toEqual([])
@@ -290,4 +302,167 @@ test('Undo online leaves the changes of the others › Undo skips a shape anothe
 		expect({ x: seen.x, y: seen.y }).toEqual({ x: moved.x, y: moved.y })
 	}
 	await leave([first, second])
+})
+
+/** Moves the pointer over the board without pressing, as the user does before a paste. */
+async function hover(page: Page, at: { x: number; y: number }): Promise<void> {
+	const s = await toScreen(page, at)
+	await page.mouse.move(s.x, s.y)
+}
+
+/** The route of each connector a page holds, by id. */
+async function routesOf(page: Page): Promise<Record<string, [number, number][]>> {
+	const routes: Record<string, [number, number][]> = {}
+	for (const s of await shapesOf(page)) {
+		const c = (s as { connector?: { points: [number, number][] } }).connector
+		if (c) routes[s.id] = c.points
+	}
+	return routes
+}
+
+/**
+ * `page` pastes rectangles A and B joined by an automatic curve under the pointer at (400, 300)
+ * and waits until the server holds them; the id of the pasted curve.
+ */
+async function pasteCurve(page: Page): Promise<string> {
+	await hover(page, { x: 400, y: 300 })
+	await pasteText(
+		page,
+		copyTextOf([
+			rect('A', 100, 100),
+			rect('B', 380, 260),
+			connector('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }, 'curve'),
+		]),
+	)
+	const ids = Object.keys(await routesOf(page))
+	expect(ids).toHaveLength(1)
+	const id = ids[0] ?? ''
+	await expect.poll(() => echoed(page, id)).toBe(true)
+	return id
+}
+
+/** The middle of an automatic curve of four points, the point at the parameter one half. */
+function middleOf(route: [number, number][]): { x: number; y: number } {
+	const [a, b, c, d] = route
+	if (!a || !b || !c || !d) throw new Error('not an automatic curve')
+	return {
+		x: (a[0] + 3 * b[0] + 3 * c[0] + d[0]) / 8,
+		y: (a[1] + 3 * b[1] + 3 * c[1] + d[1]) / 8,
+	}
+}
+
+test('An edited path travels with its connector › Another participant sees the reshaped curve', async ({
+	browser,
+}, info) => {
+	const [first, second] = await openPair(browser, uniqueBoard(info.title))
+	const k = await pasteCurve(first)
+	await expect.poll(async () => Object.keys(await routesOf(second))).toEqual([k])
+	const middle = middleOf((await routesOf(first))[k] ?? [])
+	await click(first, middle)
+	expect(await selectedIds(first)).toEqual([k])
+	await first.keyboard.down('Alt')
+	await click(first, middle)
+	await first.keyboard.up('Alt')
+	await expect(first.locator('[data-part="path-knot"]')).toHaveCount(1)
+	const zoom = (await readCamera(first)).zoom
+	await drawFrom(first, middle, { x: middle.x + 100 / zoom, y: middle.y })
+	const reshaped = (await routesOf(first))[k] ?? []
+	expect(reshaped).toHaveLength(7)
+	expect(reshaped[3]?.[0]).toBeCloseTo(middle.x + 100 / zoom, 6)
+	await expect.poll(async () => (await routesOf(second))[k]).toEqual(reshaped)
+	await leave([first, second])
+})
+
+test('An edited path travels with its connector › A reader sees no path handle', async ({
+	browser,
+}, info) => {
+	const board = uniqueBoard(info.title)
+	const owner = await joinBoard(browser, board)
+	const k = await pasteCurve(owner)
+	const reader = await joinBoard(browser, board, { role: 'reader' })
+	await expect.poll(async () => Object.keys(await routesOf(reader))).toEqual([k])
+	await click(reader, middleOf((await routesOf(reader))[k] ?? []))
+	// The time of a redraw that would show them.
+	await reader.waitForTimeout(300)
+	await expect(reader.locator('[data-part="path-knot"]')).toHaveCount(0)
+	await expect(reader.locator('[data-part="path-control"]')).toHaveCount(0)
+	await expect(reader.getByTestId('path-hint')).toHaveCount(0)
+	await leave([owner, reader])
+})
+
+/**
+ * `page` pastes rectangles A and B joined by an automatic right-angle connector under the pointer
+ * at (400, 300) and waits until the server holds them; the id of the pasted connector.
+ */
+async function pasteElbow(page: Page): Promise<string> {
+	await hover(page, { x: 400, y: 300 })
+	await pasteText(
+		page,
+		copyTextOf([
+			rect('A', 100, 100),
+			rect('B', 400, 300),
+			connector('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }),
+		]),
+	)
+	const ids = Object.keys(await routesOf(page))
+	expect(ids).toHaveLength(1)
+	const id = ids[0] ?? ''
+	await expect.poll(() => echoed(page, id)).toBe(true)
+	return id
+}
+
+/** The middle of the middle segment of an automatic right-angle route of four points. */
+function middleSegmentOf(route: [number, number][]): { x: number; y: number } {
+	const [, b, c] = route
+	if (route.length !== 4 || !b || !c) throw new Error('not an automatic right-angle route')
+	return { x: (b[0] + c[0]) / 2, y: (b[1] + c[1]) / 2 }
+}
+
+test('An edited right-angle route travels with its connector › Another participant sees the reshaped right-angle route', async ({
+	browser,
+}, info) => {
+	const [first, second] = await openPair(browser, uniqueBoard(info.title))
+	const k = await pasteElbow(first)
+	await expect.poll(async () => Object.keys(await routesOf(second))).toEqual([k])
+	const route = (await routesOf(first))[k] ?? []
+	const [, b, c] = route
+	if (!b || !c) throw new Error('no route')
+	// A point of the middle segment away from its handle selects the connector.
+	await click(first, { x: b[0], y: b[1] + (c[1] - b[1]) / 4 })
+	expect(await selectedIds(first)).toEqual([k])
+	await expect(first.locator('[data-part="path-segment"]').first()).toBeVisible()
+	const middle = middleSegmentOf(route)
+	const zoom = (await readCamera(first)).zoom
+	await drawFrom(first, middle, { x: middle.x + 40 / zoom, y: middle.y })
+	const reshaped = (await routesOf(first))[k] ?? []
+	expect(reshaped).toHaveLength(4)
+	expect(reshaped[1]?.[0]).toBeCloseTo(b[0] + 40 / zoom, 6)
+	await expect.poll(async () => (await routesOf(second))[k]).toEqual(reshaped)
+	const waypoints = async (page: Page) =>
+		(
+			(await shapesOf(page)).find((s) => s.id === k) as {
+				connector?: { waypoints?: [number, number][] }
+			}
+		)?.connector?.waypoints
+	await expect.poll(() => waypoints(second)).toEqual(reshaped.slice(1, -1))
+	await leave([first, second])
+})
+
+test('An edited right-angle route travels with its connector › A reader sees no point and no segment handle', async ({
+	browser,
+}, info) => {
+	const board = uniqueBoard(info.title)
+	const owner = await joinBoard(browser, board)
+	const k = await pasteElbow(owner)
+	const reader = await joinBoard(browser, board, { role: 'reader' })
+	await expect.poll(async () => Object.keys(await routesOf(reader))).toEqual([k])
+	const [, b, c] = (await routesOf(reader))[k] ?? []
+	if (!b || !c) throw new Error('no route')
+	await click(reader, { x: b[0], y: b[1] + (c[1] - b[1]) / 4 })
+	// The time of a redraw that would show them.
+	await reader.waitForTimeout(300)
+	await expect(reader.locator('[data-part="path-knot"]')).toHaveCount(0)
+	await expect(reader.locator('[data-part="path-segment"]')).toHaveCount(0)
+	await expect(reader.getByTestId('path-hint')).toHaveCount(0)
+	await leave([owner, reader])
 })

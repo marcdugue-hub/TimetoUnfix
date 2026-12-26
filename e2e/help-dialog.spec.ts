@@ -263,7 +263,7 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 			'Text',
 			'Files',
 		])
-		expect(groups.map((group) => group.rows)).toEqual([11, 2, 2, 8, 2, 4, 2, 5, 12, 5])
+		expect(groups.map((group) => group.rows)).toEqual([11, 13, 2, 8, 2, 4, 2, 5, 12, 5])
 	})
 
 	test('The Files group has a row for export', async ({ page }) => {
@@ -280,6 +280,63 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 			`Shift+${accelerator}+X`,
 		)
 		await expect(page.getByTestId('help-shortcut-export').locator('dt')).toHaveText('Export')
+	})
+
+	test('The Camera group lists the navigation gestures', async ({ page }) => {
+		await openHelp(page)
+		const accelerator = (await isMac(page)) ? 'Cmd' : 'Ctrl'
+		const rows = await page
+			.getByTestId('help-group-camera')
+			.locator('[data-testid^="help-shortcut-"]')
+			.evaluateAll((nodes) =>
+				nodes.map((node) => ({
+					id: (node.getAttribute('data-testid') ?? '').replace('help-shortcut-', ''),
+					label: node.querySelector('dt')?.textContent?.trim() ?? '',
+					keys: node.querySelector('dd')?.textContent?.trim() ?? '',
+				})),
+			)
+		expect(rows).toEqual([
+			{ id: 'pan', label: 'Pan (trackpad)', keys: 'Wheel' },
+			{ id: 'zoom', label: 'Zoom (trackpad)', keys: 'Control+Wheel' },
+			{ id: 'zoom-mouse', label: 'Zoom (mouse)', keys: 'Wheel' },
+			{
+				id: 'navigation',
+				label: 'Choose trackpad or mouse navigation (buttons at the bottom right)',
+				keys: 'Click',
+			},
+			{ id: 'hand-pan', label: 'Pan with the hand', keys: 'Space+Drag' },
+			{ id: 'middle-pan', label: 'Pan with the middle button', keys: 'Middle drag' },
+			{ id: 'zoom-in', label: 'Zoom in', keys: `${accelerator}+=` },
+			{ id: 'zoom-out', label: 'Zoom out', keys: `${accelerator}+-` },
+			{ id: 'zoom-reset', label: 'Zoom to 100 %', keys: `${accelerator}+0` },
+			{ id: 'fit-content', label: 'Fit to content', keys: 'Shift+1' },
+			{ id: 'fit-selection', label: 'Fit to the selection', keys: 'Shift+2' },
+			{ id: 'hand-tool', label: 'Hand tool', keys: 'H' },
+			{ id: 'select-tool', label: 'Back to the selection tool', keys: 'V' },
+		])
+	})
+
+	test('The Camera group lists the zoom and fit shortcuts', async ({ page }) => {
+		await openHelp(page)
+		const accelerator = (await isMac(page)) ? 'Cmd' : 'Ctrl'
+		const rows = await page
+			.getByTestId('help-group-camera')
+			.locator('[data-testid^="help-shortcut-"]')
+			.evaluateAll((nodes) =>
+				nodes.map((node) => ({
+					id: (node.getAttribute('data-testid') ?? '').replace('help-shortcut-', ''),
+					keys: node.querySelector('dd')?.textContent?.trim() ?? '',
+				})),
+			)
+		const from = rows.findIndex((row) => row.id === 'middle-pan')
+		expect(rows.slice(from + 1, from + 7)).toEqual([
+			{ id: 'zoom-in', keys: `${accelerator}+=` },
+			{ id: 'zoom-out', keys: `${accelerator}+-` },
+			{ id: 'zoom-reset', keys: `${accelerator}+0` },
+			{ id: 'fit-content', keys: 'Shift+1' },
+			{ id: 'fit-selection', keys: 'Shift+2' },
+			{ id: 'hand-tool', keys: 'H' },
+		])
 	})
 
 	test('The Pages group lists the page shortcuts', async ({ page }) => {
@@ -393,7 +450,21 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 				'delete',
 				'cancel-drag',
 			],
-			'help-group-camera': ['pan', 'zoom'],
+			'help-group-camera': [
+				'pan',
+				'zoom',
+				'zoom-mouse',
+				'navigation',
+				'hand-pan',
+				'middle-pan',
+				'zoom-in',
+				'zoom-out',
+				'zoom-reset',
+				'fit-content',
+				'fit-selection',
+				'hand-tool',
+				'select-tool',
+			],
 			'help-group-pages': ['previous-page', 'next-page'],
 			'help-group-presentation': [
 				'present',
@@ -442,7 +513,7 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 				)
 			expect(ids, group).toEqual(rows)
 		}
-		expect(await shortcutsPanel(page).locator('[data-testid^="help-shortcut-"]').count()).toBe(53)
+		expect(await shortcutsPanel(page).locator('[data-testid^="help-shortcut-"]').count()).toBe(64)
 	})
 
 	test('Every row shows a label and its keys', async ({ page }) => {

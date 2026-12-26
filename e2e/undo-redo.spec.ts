@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import { SYSTEM_STACK } from '../src/app/text/fonts'
 import type { Document, Group, Shape } from '../src/core-pkg/board'
 import {
+	AUTO_ROUTE,
 	armTool,
 	avatar,
 	BASES_ONLY,
@@ -19,18 +20,22 @@ import {
 	createPage,
 	createShape,
 	currentPage,
+	curveAB,
 	cutShortcut,
 	deletePage,
 	drag,
 	dragRect,
 	dragShapeBy,
+	drawFrom,
 	drawLasso,
 	drawnOrder,
 	duplicatePage,
 	duplicateShortcut,
+	ELBOW_AB,
 	editingId,
 	editorSelection,
 	editorText,
+	elbowAB,
 	fontFamilyOf,
 	fontSizeOf,
 	frame,
@@ -73,6 +78,7 @@ import {
 	readGuides,
 	readHistory,
 	readPresentation,
+	readRoute,
 	readSequence,
 	readShape,
 	readShapes,
@@ -84,6 +90,8 @@ import {
 	reorderPage,
 	rotateTo,
 	rotationHandle,
+	SPEC_PATH,
+	SPEC_ROUTE,
 	saveFile,
 	seed,
 	selectAllShortcut,
@@ -4067,5 +4075,352 @@ test.describe('Changing the text sizes of the document is one undo step', () => 
 		expect(await readTextSizes(page)).toEqual({})
 		await undo(page)
 		expect(await readShapes(page)).toEqual([])
+	})
+})
+
+test.describe('Flowchart symbol gestures use the edit history', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+		await seed(page, { shapes: [], settings: { nonOverlap: true, guides: false, snap: false } })
+		await expect(page.getByTestId('palette-shapeStart')).toBeVisible()
+	})
+
+	async function replay(page: Page, states: Shape[][]) {
+		for (const state of states.slice(0, -1).reverse()) {
+			await undo(page)
+			expect(await readShapes(page)).toEqual(state)
+		}
+		for (const state of states.slice(1)) {
+			await redo(page)
+			expect(await readShapes(page)).toEqual(state)
+		}
+	}
+
+	test('Undo and redo each flowchart placement and geometry gesture', async ({ page }) => {
+		const states: Shape[][] = [await readShapes(page)]
+		const start = await make(page, 'shapeStart', { x: 400, y: 300 })
+		states.push(await readShapes(page))
+		await armTool(page, 'shapeSubprocess')
+		await drag(page, { x: 620, y: 250 }, { x: 780, y: 360 })
+		const [sub] = await selectedIds(page)
+		if (!sub) throw new Error('Subprocess was not selected')
+		states.push(await readShapes(page))
+		for (const [id, delta] of [
+			[start, { x: 40, y: 38 }],
+			[sub, { x: -30, y: 30 }],
+		] as const) {
+			const before = await readShape(page, id)
+			await dragShapeBy(page, id, delta)
+			expect(await readShape(page, id)).toMatchObject({
+				x: before.x + delta.x,
+				y: before.y + delta.y,
+			})
+			states.push(await readShapes(page))
+		}
+		for (const id of [start, sub]) {
+			const shape = await readShape(page, id)
+			const y = shape.y + shape.h / 2
+			await click(page, { x: shape.x + shape.w / 2, y })
+			await drag(page, { x: shape.x + shape.w, y }, { x: shape.x + shape.w + 40, y })
+			expect((await readShape(page, id)).w).toBeGreaterThan(shape.w)
+			states.push(await readShapes(page))
+		}
+		await replay(page, states)
+	})
+
+	test('Undo and redo each flowchart label style and deletion gesture', async ({ page }) => {
+		const start = await make(page, 'shapeStart', { x: 400, y: 300 })
+		const sub = await make(page, 'shapeSubprocess', { x: 650, y: 300 })
+		const states = [await readShapes(page)]
+		for (const [id, x, label] of [
+			[start, 400, 'Begin'],
+			[sub, 650, 'Work'],
+		] as const) {
+			await click(page, { x, y: 300 })
+			await page.keyboard.press('Enter')
+			await expect.poll(() => editingId(page)).toBe(id)
+			await page.keyboard.type(label)
+			await page.keyboard.press('Escape')
+			await expect(page.getByTestId(`text-${id}`)).toHaveText(label)
+			expect((await readShape(page, id)).text).toBe(`::center:: ${label}`)
+			states.push(await readShapes(page))
+		}
+		await selectAllShortcut(page)
+		await page.getByTestId('shape-fill').click()
+		await page.getByTestId('color-d6edfe').click()
+		const filled = await readShapes(page)
+		expect(filled.map((shape) => shape.fill)).toEqual(['#d6edfe', '#d6edfe'])
+		states.push(filled)
+		await page.keyboard.press('Delete')
+		expect(await readShapes(page)).toEqual([])
+		states.push([])
+		await replay(page, states)
+	})
+})
+
+test.describe('Editing the path of a connector is one undo step per gesture', () => {
+	/** The manual path of the connector `id`, as the document holds it. */
+	const pathOf = async (page: Page, id: string) =>
+		((await readShape(page, id)) as { connector?: { path?: unknown } }).connector?.path
+	const twoRects = (): Shape[] => [
+		{ id: 'A', kind: 'shapeRect', x: 100, y: 100, w: 160, h: 100 },
+		{ id: 'B', kind: 'shapeRect', x: 380, y: 260, w: 160, h: 100 },
+	]
+
+	test('Dragging a knot is one undo step', async ({ page }) => {
+		await seed(page, {
+			shapes: [...twoRects(), curveAB('k', SPEC_PATH)],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 289.77, y: 156.88 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		const before = await readHistory(page)
+		await drawFrom(page, { x: 320, y: 230 }, { x: 420, y: 230 })
+		expect((await readRoute(page, 'k'))[3]).toEqual({ x: 420, y: 230 })
+		expect((await readHistory(page)).undo).toBe(before.undo + 1)
+		await undo(page)
+		expect(await readRoute(page, 'k')).toEqual(SPEC_ROUTE)
+		expect(await pathOf(page, 'k')).toEqual(SPEC_PATH)
+	})
+
+	test('Dragging a control handle is one undo step', async ({ page }) => {
+		await seed(page, {
+			shapes: [...twoRects(), curveAB('k')],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 320, y: 230 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await drawFrom(page, { x: 360, y: 150 }, { x: 360, y: 210 })
+		expect((await readRoute(page, 'k'))[1]).toEqual({ x: 360, y: 210 })
+		await undo(page)
+		expect(await readRoute(page, 'k')).toEqual(AUTO_ROUTE)
+		expect(await pathOf(page, 'k')).toBeUndefined()
+	})
+
+	/** A click at a document point with Alt held, and Shift when `shift` is true. */
+	const altClick = async (page: Page, at: { x: number; y: number }, shift = false) => {
+		await page.keyboard.down('Alt')
+		if (shift) await page.keyboard.down('Shift')
+		await click(page, at)
+		if (shift) await page.keyboard.up('Shift')
+		await page.keyboard.up('Alt')
+	}
+
+	test('Inserting a knot is one undo step', async ({ page }) => {
+		await seed(page, {
+			shapes: [...twoRects(), curveAB('k')],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 320, y: 230 })
+		await altClick(page, { x: 320, y: 230 })
+		const after = await readRoute(page, 'k')
+		expect(after).toHaveLength(7)
+		await undo(page)
+		expect(await readRoute(page, 'k')).toEqual(AUTO_ROUTE)
+		expect(await pathOf(page, 'k')).toBeUndefined()
+		await redo(page)
+		expect(await readRoute(page, 'k')).toEqual(after)
+		expect(await pathOf(page, 'k')).toBeTruthy()
+	})
+
+	test('Removing a knot is one undo step', async ({ page }) => {
+		await seed(page, {
+			shapes: [...twoRects(), curveAB('k', SPEC_PATH)],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 289.77, y: 156.88 })
+		await altClick(page, { x: 320, y: 230 }, true)
+		expect(await readRoute(page, 'k')).toHaveLength(4)
+		await undo(page)
+		expect(await readRoute(page, 'k')).toEqual(SPEC_ROUTE)
+		expect(await pathOf(page, 'k')).toEqual(SPEC_PATH)
+	})
+
+	test('A canceled knot drag records no step', async ({ page }) => {
+		await seed(page, {
+			shapes: [...twoRects(), curveAB('k')],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 320, y: 230 })
+		await altClick(page, { x: 320, y: 230 })
+		expect(await readRoute(page, 'k')).toHaveLength(7)
+		await drawFrom(page, { x: 320, y: 230 }, { x: 420, y: 230 }, { release: false })
+		await page.keyboard.press('Escape')
+		await page.mouse.up()
+		await undo(page)
+		expect(await readRoute(page, 'k')).toEqual(AUTO_ROUTE)
+		expect(await pathOf(page, 'k')).toBeUndefined()
+	})
+
+	test('Reset path is one undo step', async ({ page }) => {
+		await seed(page, {
+			shapes: [...twoRects(), curveAB('k', SPEC_PATH)],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 289.77, y: 156.88 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await page.getByTestId('connector-reset-path').click()
+		expect(await readRoute(page, 'k')).toEqual(AUTO_ROUTE)
+		await undo(page)
+		expect(await readRoute(page, 'k')).toEqual(SPEC_ROUTE)
+		expect(await pathOf(page, 'k')).toEqual(SPEC_PATH)
+		await expect(page.locator('[data-part="path-knot"]')).toHaveCount(1)
+	})
+
+	test('Undoing a path choice gives the manual path back', async ({ page }) => {
+		await seed(page, {
+			shapes: [...twoRects(), curveAB('k', SPEC_PATH)],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 289.77, y: 156.88 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await page.getByTestId('connector-route').click()
+		await page.getByTestId('route-straight').click()
+		expect(await readRoute(page, 'k')).toHaveLength(2)
+		// The choice dropped the path: the undo must give it back.
+		expect(await pathOf(page, 'k')).toBeUndefined()
+		await undo(page)
+		const c = ((await readShape(page, 'k')) as { connector?: { route?: string } }).connector
+		expect(c?.route).toBe('curve')
+		expect(await pathOf(page, 'k')).toEqual(SPEC_PATH)
+		expect(await readRoute(page, 'k')).toEqual(SPEC_ROUTE)
+	})
+})
+
+test.describe('Editing a right-angle route is one undo step per gesture', () => {
+	/** The waypoints of the connector `id`, as the document holds them. */
+	const waypointsOf = async (page: Page, id: string) =>
+		((await readShape(page, id)) as { connector?: { waypoints?: unknown } }).connector?.waypoints
+	const twoRects = (): Shape[] => [
+		{ id: 'A', kind: 'shapeRect', x: 100, y: 100, w: 160, h: 100 },
+		{ id: 'B', kind: 'shapeRect', x: 400, y: 300, w: 160, h: 100 },
+	]
+	/** A and B joined by the right-angle connector `k` holding `waypoints`, selected by a click at `at`. */
+	const selectedElbow = async (
+		page: Page,
+		waypoints?: [number, number][],
+		at = { x: 330, y: 200 },
+	) => {
+		await seed(page, {
+			shapes: [...twoRects(), elbowAB('k', waypoints)],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, at)
+		expect(await selectedIds(page)).toEqual(['k'])
+		await expect(page.locator('[data-part="path-segment"]').first()).toBeVisible()
+	}
+
+	test('Dragging a segment is one undo step', async ({ page }) => {
+		await selectedElbow(page)
+		const before = await readHistory(page)
+		await drawFrom(page, { x: 330, y: 250 }, { x: 370, y: 250 })
+		expect(await readRoute(page, 'k')).toEqual([
+			{ x: 260, y: 150 },
+			{ x: 370, y: 150 },
+			{ x: 370, y: 350 },
+			{ x: 400, y: 350 },
+		])
+		expect((await readHistory(page)).undo).toBe(before.undo + 1)
+		await undo(page)
+		expect(await readRoute(page, 'k')).toEqual(ELBOW_AB)
+		expect(await waypointsOf(page, 'k')).toBeUndefined()
+	})
+
+	/** A click at a document point with Alt held, and Shift when `shift` is true. */
+	const altClick = async (page: Page, at: { x: number; y: number }, shift = false) => {
+		await page.keyboard.down('Alt')
+		if (shift) await page.keyboard.down('Shift')
+		await click(page, at)
+		if (shift) await page.keyboard.up('Shift')
+		await page.keyboard.up('Alt')
+	}
+
+	test('Inserting a point on a right-angle route is one undo step', async ({ page }) => {
+		await selectedElbow(page)
+		await altClick(page, { x: 332, y: 220 })
+		const after = await readRoute(page, 'k')
+		expect(after).toHaveLength(5)
+		await undo(page)
+		expect(await readRoute(page, 'k')).toEqual(ELBOW_AB)
+		expect(await waypointsOf(page, 'k')).toBeUndefined()
+		await redo(page)
+		expect(await readRoute(page, 'k')).toEqual(after)
+		expect(await waypointsOf(page, 'k')).toBeTruthy()
+	})
+
+	test('Removing a point of a right-angle route is one undo step', async ({ page }) => {
+		const inserted: [number, number][] = [
+			[330, 150],
+			[330, 220],
+			[330, 350],
+		]
+		await selectedElbow(page, inserted)
+		await altClick(page, { x: 330, y: 220 }, true)
+		expect(await readRoute(page, 'k')).toHaveLength(4)
+		await undo(page)
+		expect(await readRoute(page, 'k')).toContainEqual({ x: 330, y: 220 })
+		expect(await waypointsOf(page, 'k')).toEqual(inserted)
+	})
+
+	test('A canceled segment drag records no step', async ({ page }) => {
+		await selectedElbow(page)
+		await altClick(page, { x: 332, y: 220 })
+		expect(await readRoute(page, 'k')).toHaveLength(5)
+		await drawFrom(page, { x: 295, y: 150 }, { x: 295, y: 180 }, { release: false })
+		await page.keyboard.press('Escape')
+		await page.mouse.up()
+		await undo(page)
+		expect(await readRoute(page, 'k')).toEqual(ELBOW_AB)
+		expect(await waypointsOf(page, 'k')).toBeUndefined()
+	})
+
+	test('Dragging an elbow is one undo step', async ({ page }) => {
+		await selectedElbow(page)
+		await drawFrom(page, { x: 330, y: 350 }, { x: 330, y: 380 })
+		const after = await readRoute(page, 'k')
+		expect(after).not.toEqual(ELBOW_AB)
+		expect(after).toContainEqual({ x: 330, y: 380 })
+		await undo(page)
+		expect(await readRoute(page, 'k')).toEqual(ELBOW_AB)
+		await redo(page)
+		expect(await readRoute(page, 'k')).toEqual(after)
+	})
+	/** The manual route (370, 150), (370, 350) between A and B. */
+	const manual: [number, number][] = [
+		[370, 150],
+		[370, 350],
+	]
+	const MANUAL_ROUTE = [
+		{ x: 260, y: 150 },
+		{ x: 370, y: 150 },
+		{ x: 370, y: 350 },
+		{ x: 400, y: 350 },
+	]
+
+	test('Reset path of a right-angle route is one undo step', async ({ page }) => {
+		await selectedElbow(page, manual, { x: 370, y: 320 })
+		expect(await readRoute(page, 'k')).toEqual(MANUAL_ROUTE)
+		const before = await readHistory(page)
+		await page.getByTestId('connector-reset-path').click()
+		expect(await readRoute(page, 'k')).toEqual(ELBOW_AB)
+		expect((await readHistory(page)).undo).toBe(before.undo + 1)
+		await undo(page)
+		expect(await readRoute(page, 'k')).toEqual(MANUAL_ROUTE)
+		expect(await waypointsOf(page, 'k')).toEqual(manual)
+		await expect(page.locator('[data-part="path-knot"]')).toHaveCount(2)
+	})
+
+	test('Undoing a path choice gives the right-angle route back', async ({ page }) => {
+		await selectedElbow(page, manual, { x: 370, y: 320 })
+		await page.getByTestId('connector-route').click()
+		await page.getByTestId('route-curve').click()
+		expect(await readRoute(page, 'k')).toHaveLength(4)
+		// The choice dropped the waypoints: the undo must give them back.
+		expect(await waypointsOf(page, 'k')).toBeUndefined()
+		await undo(page)
+		const c = ((await readShape(page, 'k')) as { connector?: { route?: string } }).connector
+		expect(c?.route).toBe('elbow')
+		expect(await waypointsOf(page, 'k')).toEqual(manual)
+		expect(await readRoute(page, 'k')).toEqual(MANUAL_ROUTE)
 	})
 })

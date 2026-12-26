@@ -876,3 +876,227 @@ fn servers_started_in_the_same_clock_tick_get_two_data_directories() {
         std::panic::resume_unwind(panic);
     }
 }
+
+// ------------------------------------------------------------------ edit-bezier-connectors (D9)
+
+/// A `patch` message that puts a curve connector of the first page whose `connector` field holds
+/// the raw `path` given, built as JSON so that the field travels whatever the model reads.
+fn curve_patch_with_path(path: Value) -> Value {
+    let shape: Shape = serde_json::from_value(json!({
+        "id": "c1", "kind": "connector", "x": 260.0, "y": 150.0, "w": 120.0, "h": 160.0,
+        "connector": {
+            "from": {"x": 260.0, "y": 150.0},
+            "to": {"x": 380.0, "y": 310.0},
+            "route": "curve",
+            "points": [[260.0, 150.0], [310.0, 150.0], [315.0, 190.0], [320.0, 230.0],
+                       [325.0, 270.0], [330.0, 310.0], [380.0, 310.0]]
+        }
+    }))
+    .expect("a connector");
+    let mut message = patch_message(vec![put_shape(shape)]);
+    message["patch"]["ops"][0]["shape"]["connector"]["path"] = path;
+    message
+}
+
+/// The raw `connector` field of the shape `id` in the document of a welcome, current page first.
+fn raw_connector(welcome: &Value, id: &str) -> Value {
+    let document = &welcome["document"];
+    let pages = document["pages"].as_array().cloned().unwrap_or_default();
+    std::iter::once(document["shapes"].clone())
+        .chain(pages.iter().map(|p| p["shapes"].clone()))
+        .filter_map(|shapes| shapes.as_array().cloned())
+        .flatten()
+        .find(|s| s["id"] == id)
+        .map(|s| s["connector"].clone())
+        .unwrap_or(Value::Null)
+}
+
+/// The connector `c1` a participant who joins `board` later receives.
+async fn late_connector(addr: SocketAddr, board: &str) -> Value {
+    let mut late = join(addr, board).await;
+    let welcome = recv(&mut late).await;
+    assert_eq!(welcome["t"], "welcome", "{welcome}");
+    raw_connector(&welcome, "c1")
+}
+
+mod an_edited_path_travels_with_its_connector {
+    use super::*;
+
+    /// An edited path travels with its connector › The server keeps the edited path for a later
+    /// participant
+    #[tokio::test]
+    async fn the_server_keeps_the_edited_path_for_a_later_participant() {
+        let addr = start(config()).await;
+        let mut first = joined(addr, "a").await;
+        let path = json!({
+            "start": [50.0, 0.0],
+            "end": [-50.0, 0.0],
+            "knots": [{"x": 320.0, "y": 230.0, "in": [-5.0, -40.0], "out": [5.0, 40.0]}]
+        });
+        send(&mut first, curve_patch_with_path(path.clone())).await;
+        recv_patch(&mut first).await;
+        let connector = late_connector(addr, "a").await;
+        assert_eq!(connector["path"], path, "{connector}");
+    }
+
+    /// An edited path travels with its connector › The server drops a path that cannot be read
+    #[tokio::test]
+    async fn the_server_drops_a_path_that_cannot_be_read() {
+        let addr = start(config()).await;
+        let mut first = joined(addr, "a").await;
+        send(
+            &mut first,
+            curve_patch_with_path(json!({"start": [50, 0], "end": "left", "knots": 7})),
+        )
+        .await;
+        let echo = recv_patch(&mut first).await;
+        assert!(
+            echo["patch"]["ops"][0]["shape"]["connector"]
+                .get("path")
+                .is_none(),
+            "{echo}"
+        );
+        let connector = late_connector(addr, "a").await;
+        assert_eq!(connector["route"], "curve", "{connector}");
+        assert!(connector.get("path").is_none(), "{connector}");
+    }
+}
+
+// ------------------------------------------------------------- edit-orthogonal-connectors (D9)
+
+/// A `patch` message that puts a right-angle connector of the first page whose `connector` field
+/// holds the raw `waypoints` given, built as JSON so that the field travels whatever the model
+/// reads.
+fn elbow_patch_with_waypoints(waypoints: Value) -> Value {
+    let shape: Shape = serde_json::from_value(json!({
+        "id": "c1", "kind": "connector", "x": 260.0, "y": 150.0, "w": 140.0, "h": 200.0,
+        "connector": {
+            "from": {"x": 260.0, "y": 150.0},
+            "to": {"x": 400.0, "y": 350.0},
+            "route": "elbow",
+            "points": [[260.0, 150.0], [370.0, 150.0], [370.0, 350.0], [400.0, 350.0]]
+        }
+    }))
+    .expect("a connector");
+    let mut message = patch_message(vec![put_shape(shape)]);
+    message["patch"]["ops"][0]["shape"]["connector"]["waypoints"] = waypoints;
+    message
+}
+
+/// Sends a right-angle connector holding the raw `waypoints`, and checks that the patch is
+/// accepted, relayed with no `waypoints`, and stored with none for a later participant.
+async fn waypoints_dropped(waypoints: Value) {
+    let addr = start(config()).await;
+    let mut first = joined(addr, "a").await;
+    send(&mut first, elbow_patch_with_waypoints(waypoints)).await;
+    let echo = recv_patch(&mut first).await;
+    let relayed = &echo["patch"]["ops"][0]["shape"]["connector"];
+    assert_eq!(relayed["route"], "elbow", "{echo}");
+    assert!(relayed.get("waypoints").is_none(), "{echo}");
+    let connector = late_connector(addr, "a").await;
+    assert_eq!(connector["route"], "elbow", "{connector}");
+    assert!(connector.get("waypoints").is_none(), "{connector}");
+}
+
+mod an_edited_right_angle_route_travels_with_its_connector {
+    use super::*;
+
+    /// An edited right-angle route travels with its connector › The server keeps the waypoints
+    /// for a later participant
+    #[tokio::test]
+    async fn the_server_keeps_the_waypoints_for_a_later_participant() {
+        let addr = start(config()).await;
+        let mut first = joined(addr, "a").await;
+        let waypoints = json!([[370.0, 150.0], [370.0, 350.0]]);
+        send(&mut first, elbow_patch_with_waypoints(waypoints.clone())).await;
+        recv_patch(&mut first).await;
+        let connector = late_connector(addr, "a").await;
+        assert_eq!(connector["waypoints"], waypoints, "{connector}");
+    }
+
+    /// An edited right-angle route travels with its connector › The server drops waypoints that
+    /// cannot be read
+    #[tokio::test]
+    async fn the_server_drops_waypoints_that_cannot_be_read() {
+        waypoints_dropped(json!("left")).await;
+    }
+
+    /// An edited right-angle route travels with its connector › The server drops waypoints that
+    /// are not orthogonal
+    #[tokio::test]
+    async fn the_server_drops_waypoints_that_are_not_orthogonal() {
+        waypoints_dropped(json!([[330.0, 150.0], [360.0, 350.0]])).await;
+    }
+}
+
+// ------------------------------------------------------------------------ page-tool-sets (D7)
+
+/// Spec `sharing`, requirement "Only an owner changes the tool set of a page" (change
+/// `page-tool-sets`, design D7): the server reads, stores and relays the tool set of a page. The
+/// patches are built as JSON, so that the members travel whatever the model reads.
+mod only_an_owner_changes_the_tool_set_of_a_page {
+    use super::*;
+
+    /// The page `id` of a welcome's document.
+    fn page_of<'a>(welcome: &'a Value, id: &str) -> &'a Value {
+        welcome["document"]["pages"]
+            .as_array()
+            .and_then(|pages| pages.iter().find(|p| p["id"] == id))
+            .unwrap_or_else(|| panic!("the page {id} in {welcome}"))
+    }
+
+    /// Only an owner changes the tool set of a page › The server keeps the tool set of a created
+    /// page for a later participant
+    #[tokio::test]
+    async fn the_server_keeps_the_tool_set_of_a_created_page_for_a_later_participant() {
+        let addr = start(config()).await;
+        let mut owner = joined(addr, "a").await;
+        send(
+            &mut owner,
+            json!({ "t": "patch", "patch": {
+                "v": PATCH_VERSION, "base": 0,
+                "ops": [{ "op": "pageCreate", "index": 1, "page": {
+                    "id": "target", "name": "Target", "shapes": [],
+                    "hiddenTools": { "participants": ["unfix"] }
+                } }]
+            } }),
+        )
+        .await;
+        recv_patch(&mut owner).await;
+        let (_guest, welcome) = common::welcomed(addr, "a", "role=guest").await;
+        assert_eq!(
+            page_of(&welcome, "target")["hiddenTools"],
+            json!({ "participants": ["unfix"] }),
+            "{welcome}"
+        );
+    }
+
+    /// Only an owner changes the tool set of a page › The server reads an unreadable tool set
+    /// leniently
+    #[tokio::test]
+    async fn the_server_reads_an_unreadable_tool_set_leniently() {
+        let addr = start(config()).await;
+        let mut owner = joined(addr, "a").await;
+        send(
+            &mut owner,
+            json!({ "t": "patch", "patch": {
+                "v": PATCH_VERSION, "base": 0,
+                "ops": [{ "op": "pageTools", "id": DEFAULT_PAGE_ID,
+                          "hidden": { "owner": ["diagram", "laser", 3], "participants": "unfix" } }]
+            } }),
+        )
+        .await;
+        let echo = recv_patch(&mut owner).await;
+        assert_eq!(
+            echo["patch"]["ops"][0]["hidden"],
+            json!({ "owner": ["diagram"] }),
+            "{echo}"
+        );
+        let (_late, welcome) = common::welcomed(addr, "a", "").await;
+        assert_eq!(
+            page_of(&welcome, DEFAULT_PAGE_ID)["hiddenTools"],
+            json!({ "owner": ["diagram"] }),
+            "{welcome}"
+        );
+    }
+}

@@ -122,11 +122,13 @@ export function welcomeRoles(page: Page): string[] {
 export async function confirmAtProvider(
 	page: Page,
 	email: string,
-	fields: { name?: string; authAge?: string } = {},
+	fields: { name?: string; givenName?: string; authAge?: string } = {},
 ): Promise<void> {
 	await expect(page.getByRole('heading', { name: 'Fake provider' })).toBeVisible()
 	await page.getByLabel('E-mail').fill(email)
-	if (fields.name !== undefined) await page.getByLabel('Name').fill(fields.name)
+	if (fields.name !== undefined) await page.getByLabel('Name', { exact: true }).fill(fields.name)
+	// The `given_name` claim (change `board-folders`, design D3); left empty, no claim.
+	if (fields.givenName !== undefined) await page.getByLabel('Given name').fill(fields.givenName)
 	if (fields.authAge !== undefined) await page.getByLabel('Auth age').fill(fields.authAge)
 	await page.getByRole('button', { name: 'Continue' }).click()
 }
@@ -141,7 +143,7 @@ export async function signIn(
 	page: Page,
 	provider: 'Google' | 'Microsoft',
 	email: string,
-	fields: { name?: string } = {},
+	fields: { name?: string; givenName?: string } = {},
 ): Promise<void> {
 	await signInWith(page, provider).click()
 	await confirmAtProvider(page, email, fields)

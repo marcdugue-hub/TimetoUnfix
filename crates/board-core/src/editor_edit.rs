@@ -61,11 +61,14 @@ pub(super) fn one_line(shape: &board_model::Shape, sizes: &board_model::TextSize
     }
 }
 
-/// True when the text of the kind sits on the line of a connector (connector-label, design D2).
-fn on_line(kind: &KindId) -> bool {
-    definition(kind)
-        .and_then(|d| d.text)
-        .is_some_and(|t| matches!(t.placement, TextPlacement::OnLine { .. }))
+/// Labels on a line and rich labels below a figure should leave no empty text box.
+fn discard_empty_label(kind: &KindId) -> bool {
+    definition(kind).and_then(|d| d.text).is_some_and(|t| {
+        matches!(
+            (t.placement, t.plain),
+            (TextPlacement::OnLine { .. }, _) | (TextPlacement::Below { .. }, false)
+        )
+    })
 }
 
 /// True when a text holds at least one character that is not a space.
@@ -152,9 +155,8 @@ impl Editor {
             return;
         };
         let mut canonical = richtext::canonical(text);
-        // A label on a line with no letter, only empty paragraphs (an emptied centred paragraph
-        // reads `::center::`), is an empty label: it is removed (connector-label, design D6).
-        if on_line(&before.kind) && !has_letter(&canonical) {
+        // The text codec can preserve alignment on an empty paragraph as `::center::`.
+        if discard_empty_label(&before.kind) && !has_letter(&canonical) {
             canonical.clear();
         }
         let mut after = before.clone();

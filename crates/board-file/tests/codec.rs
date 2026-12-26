@@ -427,6 +427,9 @@ fn with_connector() -> Document {
         start_head: None,
         end_head: None,
         label_at: None,
+        // Every field a later change adds takes its default (`path` of edit-bezier-connectors).
+        ..serde_json::from_str::<Connector>(r#"{"from":{"x":0,"y":0},"to":{"x":0,"y":0}}"#)
+            .expect("a connector")
     });
     doc.shapes.push(c);
     doc.next_id = 3;
@@ -1785,6 +1788,7 @@ fn with_slides() -> Document {
                 groups: Vec::new(),
                 background: None,
                 background_ref: None,
+                hidden_tools: Default::default(),
             },
             board_model::Page {
                 id: board_model::PageId::new("page-5"),
@@ -1793,6 +1797,7 @@ fn with_slides() -> Document {
                 groups: Vec::new(),
                 background: None,
                 background_ref: None,
+                hidden_tools: Default::default(),
             },
         ],
         next_id: 6,
@@ -1983,6 +1988,7 @@ fn with_backgrounds() -> Document {
             groups: Vec::new(),
             background: background.map(str::to_owned),
             background_ref,
+            hidden_tools: Default::default(),
         }
     };
     Document {

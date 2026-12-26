@@ -10,10 +10,11 @@ use self::avatars::Extent;
 use self::resizing::Resizing;
 use self::text_edit::Click;
 use crate::brush::Path;
-use crate::delta::{Camera, Composition, Delta, GroupOutline, Guide, Outline};
+use crate::delta::{Camera, Composition, Delta, DropGhost, GroupOutline, Guide, Outline};
 use crate::geometry::{
-    Bounds, BoxSpec, Part, Poly, Pt, TranslateClamp, diamond_polygon, distance_to_outline,
-    ellipse_polygon, point_in_convex, polygon_bounds, pt, rect_polygon, triangle_polygon,
+    Bounds, BoxSpec, Part, Poly, Pt, TranslateClamp, circle_polygon, diamond_polygon,
+    distance_to_outline, ellipse_polygon, point_in_convex, polygon_bounds, pt, rect_polygon,
+    triangle_polygon,
 };
 use crate::grid;
 use crate::groups;
@@ -28,12 +29,13 @@ use crate::resize::Handle;
 use crate::rotation;
 use board_model::{
     AssetRef, Document, DocumentProperties, ExportSettings, Group, HitArea, KindId, Primitive,
-    Settings, Shape, ShapeId, definition,
+    Settings, Shape, ShapeId, ToolColumn, ToolFamily, definition,
 };
 
 /// Screen pixels the pointer must travel before a press becomes a drag
-/// (`board-interaction`, Pointing before dragging).
-const DRAG_DISTANCE: f64 = 4.0;
+/// (`board-interaction`, Pointing before dragging). The page reads it for a palette drag through
+/// the binding (change `palette-drag-drop`, design D4).
+pub const DRAG_DISTANCE: f64 = 4.0;
 /// Screen pixels around a Base outline, or a member, that still count as a hit
 /// (`board-interaction`, Selecting shapes).
 const HIT_MARGIN: f64 = 3.0;
@@ -84,6 +86,9 @@ struct Pointing {
     inside_text_box: bool,
     /// A release under the drag distance selects the text box of the pressed shape.
     selects_text_box: bool,
+    /// An Alt press (without Shift) on the line of the curve that shows its path handles: a
+    /// release under the drag distance inserts a knot there (edit-bezier-connectors, design D3).
+    insert_knot: bool,
 }
 
 /// The unit a Shift press toggles when it is released as a click (`groups`, design D2).
@@ -160,6 +165,10 @@ struct Translating {
     /// do not move, but their parent is recomputed when the move ends and the change belongs to
     /// its undo step (crews-stay-on-move, design D3).
     stay: Vec<Shape>,
+    /// The edited curves outside the moved set whose two ends are attached to moved shapes, as
+    /// they were at the press: their knots move by the same offset (edit-bezier-connectors, design
+    /// D6), and they belong to the step of the move.
+    carried: Vec<Shape>,
     /// Built on the first move that needs the non-overlap rule.
     clamp: Option<TranslateClamp>,
     /// Offset currently applied to the moving shapes.
@@ -190,6 +199,14 @@ struct Drawing {
     counter: u64,
 }
 
+/// A palette tile dragged over the board (change `palette-drag-drop`, design D3): the ghost of the
+/// drop and the guides it snaps to, session view data that is never recorded.
+#[derive(Debug)]
+struct Dropping {
+    ghost: DropGhost,
+    guides: Vec<Guide>,
+}
+
 /// The gesture in progress. A box around a variant would add an allocation on the first move of
 /// every drag for no gain: the enum lives in the editor and is moved as a whole.
 #[allow(clippy::large_enum_variant)]
@@ -218,6 +235,11 @@ enum Gesture {
     /// A press on the label of a connector, which slides it along its line past the threshold
     /// (see `editor_connector_label.rs`).
     SlideLabel(connector_label::SlideLabel),
+    /// A press on a knot or a control handle of the selected curve (see
+    /// `editor_connector_path.rs`).
+    PathDrag(connector_path::PathDrag),
+    /// A palette tile dragged over the board (change `palette-drag-drop`, design D3).
+    Dropping(Dropping),
     /// Escape was pressed: ignore everything until the pointer is released.
     Canceled,
 }
@@ -230,6 +252,17 @@ struct Saved {
     settings: Settings,
     properties: DocumentProperties,
     language: Option<String>,
+}
+
+/// The column of the tool set a session follows (change `page-tool-sets`, design D3): the Owner
+/// column until the host says otherwise, none for a session offered no family.
+#[derive(Debug, Clone, Copy)]
+struct SessionColumn(Option<ToolColumn>);
+
+impl Default for SessionColumn {
+    fn default() -> Self {
+        SessionColumn(Some(ToolColumn::Owner))
+    }
 }
 
 /// Session state lives here, outside the document records, so it can never become an undo step.
@@ -280,15 +313,21 @@ pub struct Editor {
     /// The last paste, for the cascade of a content pasted again at the same centre (`clipboard`,
     /// "Pasting the same copy again cascades"). Session state: never a record.
     paste_repeat: Option<copying::PasteRepeat>,
+    /// True in the template editor (change `personal-page-templates`, design D9): a paste leaves
+    /// out the frames of the clipboard. Session state, never a record.
+    frames_refused: bool,
+    /// The template page taken in and not yet inserted (change `insert-page-template`, design
+    /// D1): session state, never a record.
+    pending_template: Option<board_model::Page>,
     /// The document as the last Save or Open left it, for the parts the history does not hold
     /// (spec `undo-redo`, design D1). Session state, never written and never an undo step.
     saved: Saved,
     /// The camera and the selection each page had when it was left, by page (spec `pages`, design
     /// D4). Session state: never in the document, never saved, dropped at a seed and an open.
     views: BTreeMap<board_model::PageId, pages_edit::PageView>,
-    /// A right click hit a shape since the last delta (`stacking-order`, design D5): the page
-    /// opens the context menu. Session view, never a record.
-    context_menu: bool,
+    /// The menu a right click asked for since the last delta (`stacking-order`, design D5;
+    /// `board-context-menu`, design D1). Session view, never a record.
+    context_menu: Option<crate::delta::MenuTarget>,
     /// The free shapes as they were before the first preview of the corner radius slider, while a
     /// drag of it runs (shape-style, design D3). Session state: the commit records one entry from
     /// them, and any other input finalises them first.
@@ -310,22 +349,31 @@ pub struct Editor {
     /// The board is read-only while an online page has lost its connection (change
     /// `online-client`, design D4). Session state, never a record.
     read_only: bool,
+    /// The column of the tool set this session follows (change `page-tool-sets`, design D3).
+    /// Session state, never a record.
+    tool_column: SessionColumn,
     /// The elements another participant of an online board holds (change `presence`, design
     /// D5). Session state, never a record.
     held_by_others: BTreeSet<ShapeId>,
 }
 
+fn shape_box(s: &Shape) -> BoxSpec {
+    BoxSpec {
+        x: s.x,
+        y: s.y,
+        w: s.w,
+        h: s.h,
+        rotation: rotation::shape_radians(s),
+    }
+}
+
 pub(crate) fn shape_polygon(s: &Shape) -> Poly {
-    kind_polygon(
-        &s.kind,
-        &BoxSpec {
-            x: s.x,
-            y: s.y,
-            w: s.w,
-            h: s.h,
-            rotation: rotation::shape_radians(s),
-        },
-    )
+    kind_polygon(&s.kind, &shape_box(s))
+}
+
+/// The inner disc is the only filled surface of a ring, and No fill hides it.
+fn painted_disc(s: &Shape, inner_ratio: f64) -> Option<Poly> {
+    (s.no_fill != Some(true)).then(|| circle_polygon(&shape_box(s), inner_ratio))
 }
 
 /// The axis-aligned box of the turned outline of a shape: what a guide, a magnet, a group box and
@@ -414,6 +462,7 @@ fn normalize_page(doc: &mut Document, legacy: bool) {
 pub(super) fn kind_polygon(kind: &KindId, b: &BoxSpec) -> Poly {
     match definition(kind).map(|d| d.primitive) {
         Some(Primitive::Ellipse) => ellipse_polygon(b),
+        Some(Primitive::RingWithDisc { .. }) => circle_polygon(b, 1.0),
         // The two polygons of the free shapes (shapes-core, design D2): convex, as the hit test
         // and the brush need.
         Some(Primitive::Diamond) => diamond_polygon(b),
@@ -424,6 +473,7 @@ pub(super) fn kind_polygon(kind: &KindId, b: &BoxSpec) -> Poly {
         Some(
             Primitive::RoundedRect { .. }
             | Primitive::Rect
+            | Primitive::InsetRect { .. }
             | Primitive::Star8
             | Primitive::Badge
             | Primitive::Team { .. }
@@ -584,6 +634,12 @@ impl Editor {
             .get_or_insert_with(|| now.to_owned());
     }
 
+    /// Allows or refuses frames in this session (change `personal-page-templates`, design D9):
+    /// refused, a paste leaves out the frames of the clipboard. Session state, kept across opens.
+    pub fn set_frames_allowed(&mut self, on: bool) {
+        self.frames_refused = !on;
+    }
+
     /// The kind of the armed creation tool, if any.
     pub fn tool(&self) -> Option<&str> {
         self.tool.as_ref().map(KindId::as_str)
@@ -593,6 +649,10 @@ impl Editor {
     pub fn handle(&mut self, input: Input) -> Delta {
         if let Input::SetReadOnly { on, .. } = input {
             self.read_only = on;
+            return self.take_delta();
+        }
+        if let Input::SetToolColumn { column, .. } = input {
+            self.tool_column = SessionColumn(column);
             return self.take_delta();
         }
         if let Input::SetHeld { ids, .. } = input {
@@ -717,7 +777,9 @@ impl Editor {
                     | Input::ReorderPage { .. }
                     | Input::DeletePage { .. }
                     | Input::DuplicatePage { .. }
+                    | Input::InsertTemplatePage { .. }
                     | Input::SetPageBackground { .. }
+                    | Input::SetPageTools { .. }
             )
         {
             return self.take_delta();
@@ -885,6 +947,7 @@ impl Editor {
             Input::SetConnectorStyle { change, slot, .. } => {
                 self.set_connector_style(change, slot);
             }
+            Input::ResetPath { .. } => self.reset_path(),
             Input::Paste { fragment, x, y, .. } => {
                 if matches!(self.gesture, Gesture::Idle) {
                     self.paste_fragment(&fragment, pt(x, y));
@@ -930,9 +993,17 @@ impl Editor {
             Input::ReorderPage { id, index, .. } => self.reorder_page(&id, index),
             Input::DeletePage { id, .. } => self.delete_page(&id),
             Input::DuplicatePage { id, name, .. } => self.duplicate_page(&id, name.as_deref()),
+            Input::InsertTemplatePage { .. } => self.insert_template_page(),
             Input::SetPageBackground {
                 page, color, slot, ..
             } => self.set_page_background(&page, color.as_deref(), slot),
+            Input::SetPageTools {
+                page,
+                column,
+                family,
+                shown,
+                ..
+            } => self.set_page_tools(&page, column, family, shown),
             Input::Arrange { command, .. } => self.arrange(command),
             Input::ContextPress { x, y, .. } => self.context_press(pt(x, y)),
             Input::Command { command, .. } => self.run_command(*command),
@@ -941,8 +1012,16 @@ impl Editor {
             Input::SetAuthorSeed { seed, .. } => self.set_author_seed(seed),
             Input::RemotePatch { patch, seq, .. } => self.remote_patch(&patch, seq),
             Input::SetReadOnly { .. } => {}
+            Input::SetToolColumn { .. } => {}
             Input::SetHeld { .. } => {}
             Input::ClearSelection { .. } => self.selection.clear(),
+            Input::PaletteDrag { kind, x, y, .. } => self.palette_drag(&kind, pt(x, y)),
+            Input::PaletteDrop { kind, x, y, .. } => self.palette_drop(&kind, pt(x, y)),
+            Input::PaletteDragEnd { .. } => {
+                if matches!(self.gesture, Gesture::Dropping(_)) {
+                    self.gesture = Gesture::Idle;
+                }
+            }
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
         self.drop_held();
@@ -1084,7 +1163,11 @@ impl Editor {
 
     /// Arms the tool for a defined kind, or disarms it. An unknown key leaves the tool disarmed.
     fn set_tool(&mut self, kind: Option<String>) {
-        let wanted = kind.map(KindId).filter(|k| definition(k).is_some());
+        // A kind whose tool family the current page does not offer is refused (change
+        // `page-tool-sets`, design D3).
+        let wanted = kind
+            .map(KindId)
+            .filter(|k| definition(k).is_some_and(|d| self.offers(ToolFamily::of(d.family))));
         // Choosing the kind that is already armed disarms the tool, exactly as Escape does
         // (spec `shape-lifecycle`, palette-reorg design D8).
         self.tool = match (wanted, &self.tool) {
@@ -1093,7 +1176,71 @@ impl Editor {
         };
     }
 
+    /// The release of a palette tile over the board at the screen point `screen` (change
+    /// `palette-drag-drop`, design D3): a kind the current page does not offer is refused, as
+    /// `set_tool` refuses it.
+    fn palette_drop(&mut self, kind: &str, screen: Pt) {
+        if !matches!(self.gesture, Gesture::Idle | Gesture::Dropping(_)) {
+            return;
+        }
+        self.gesture = Gesture::Idle;
+        let kind = KindId::new(kind);
+        if definition(&kind).is_some_and(|d| self.offers(ToolFamily::of(d.family))) {
+            let center = self.screen_to_doc(screen);
+            self.drop_shape(&kind, center);
+        }
+    }
+
+    /// The pointer of a palette tile over the board at the screen point `screen` (change
+    /// `palette-drag-drop`, design D3): the ghost takes the place the drop would give, with its
+    /// guides. Ignored while another gesture runs; a kind the page does not offer has no ghost.
+    fn palette_drag(&mut self, kind: &str, screen: Pt) {
+        if !matches!(self.gesture, Gesture::Idle | Gesture::Dropping(_)) {
+            return;
+        }
+        let kind = KindId::new(kind);
+        let center = self.screen_to_doc(screen);
+        self.gesture = match self.drop_preview(&kind, center) {
+            Some((ghost, guides)) => Gesture::Dropping(Dropping { ghost, guides }),
+            None => Gesture::Idle,
+        };
+    }
+
+    /// The tool families the current page offers to the session (change `page-tool-sets`, design
+    /// D3): those its tool set does not hide in the column of the session, in their order; none
+    /// for a session that follows no column.
+    pub(crate) fn offered(&self) -> Vec<ToolFamily> {
+        let Some(column) = self.tool_column.0 else {
+            return Vec::new();
+        };
+        let hidden = &self.doc.pages[self.doc.current_page].hidden_tools;
+        let hidden = match column {
+            ToolColumn::Owner => &hidden.owner,
+            ToolColumn::Participants => &hidden.participants,
+        };
+        ToolFamily::ALL
+            .into_iter()
+            .filter(|f| !hidden.contains(f))
+            .collect()
+    }
+
+    /// True when the current page offers the tool family `family` to the session.
+    pub(crate) fn offers(&self, family: ToolFamily) -> bool {
+        self.offered().contains(&family)
+    }
+
     fn take_delta(&mut self) -> Delta {
+        // The armed tool of a family the current page no longer offers is disarmed, whatever
+        // changed the offer: a switch, an undo, a remote patch, a switch of page or of column
+        // (change `page-tool-sets`, design D3). A running gesture keeps its own kind.
+        if self
+            .tool
+            .as_ref()
+            .and_then(definition)
+            .is_some_and(|d| !self.offers(ToolFamily::of(d.family)))
+        {
+            self.tool = None;
+        }
         // The connectors are settled after every call that may have changed the shapes, before the
         // legend, which does not list them (connectors-model, design D6).
         self.settle_connectors();
@@ -1164,6 +1311,7 @@ impl Editor {
         let slides = self.slides_to_send(reset);
         let (guides, size_guides) = match &self.gesture {
             Gesture::Translating(t) => (t.guides.clone(), Vec::new()),
+            Gesture::Dropping(d) => (d.guides.clone(), Vec::new()),
             Gesture::Resizing(r) => (r.guides.clone(), r.size_guides.clone()),
             _ => (Vec::new(), Vec::new()),
         };
@@ -1194,6 +1342,7 @@ impl Editor {
             grid: self.doc.settings.grid,
             snap: self.doc.settings.snap,
             tool: self.tool.as_ref().map(|k| k.0.clone()),
+            tools: self.offered(),
             handles: self.handles_visible(),
             editing: self.editing.clone(),
             text_box: self.text_box_view(),
@@ -1208,6 +1357,13 @@ impl Editor {
                     | Gesture::Rotating(_)
             ) || self.sliding_label(),
             connecting: matches!(self.gesture, Gesture::Connecting(_)),
+            // The gestures the owner listed, past their threshold (change `drag-edge-scroll`,
+            // design D1).
+            edge_scroll: matches!(
+                self.gesture,
+                Gesture::Translating(_) | Gesture::Duplicating(_) | Gesture::Brushing(_)
+            ) || self.resizing_shape().is_some()
+                || self.connecting_started(),
             brush: self.brush_view(),
             measure,
             composition,
@@ -1233,6 +1389,11 @@ impl Editor {
             fit: self.take_fit(),
             patch,
             lock_state: self.lock_state(),
+            path_handles: self.path_handles(),
+            drop_ghost: match &self.gesture {
+                Gesture::Dropping(d) => Some(d.ghost.clone()),
+                _ => None,
+            },
         }
     }
 
@@ -1246,6 +1407,16 @@ impl Editor {
         let margin = HIT_MARGIN / self.camera.zoom;
         self.doc.shapes.iter().rev().find_map(|s| {
             let poly = shape_polygon(s);
+            if let Some(def) = definition(&s.kind)
+                && let Primitive::RingWithDisc { inner_ratio } = def.primitive
+            {
+                let width = s.stroke_width.unwrap_or(def.style.stroke_width);
+                let band = (TRANSPARENT_BAND / self.camera.zoom).max(width / 2.0);
+                let hit = distance_to_outline(p, &poly) <= band
+                    || painted_disc(s, inner_ratio).is_some_and(|disc| point_in_convex(p, &disc))
+                    || self.name_hit(s, p, margin);
+                return hit.then(|| s.id.clone());
+            }
             // A free shape with no fill is hit by its outline only, in a band of 4 screen pixels
             // or half of its drawn stroke (shape-style, design D5): a click inside goes on to the
             // shapes behind it.
@@ -1300,6 +1471,7 @@ impl Editor {
             && self.rotate_handle_at(screen).is_none()
             && self.resize_handle_at(screen).is_none()
             && self.end_handle_at(screen).is_none()
+            && self.path_handle_at(screen).is_none()
             && self.connection_handle_at(screen).is_none()
             && self.hit(press_doc).is_none()
     }
@@ -1342,6 +1514,7 @@ impl Editor {
                 before: self.selection.clone(),
                 inside_text_box: true,
                 selects_text_box: true,
+                insert_knot: false,
             });
             return;
         }
@@ -1357,6 +1530,11 @@ impl Editor {
         // An end handle of a selected connector, then a connection handle, win over the shape
         // under them, whatever modifier is held (connectors-draw, design D3).
         if self.press_on_end_handle(screen) {
+            return;
+        }
+        // A knot, then a control handle of the selected curve, win over its line, its label and
+        // the shapes under them (edit-bezier-connectors, design D4).
+        if self.press_on_path_handle(screen, mods, t) {
             return;
         }
         if self.press_on_connection_handle(screen) {
@@ -1388,6 +1566,7 @@ impl Editor {
                 before,
                 inside_text_box: false,
                 selects_text_box: false,
+                insert_knot: false,
             });
             return;
         }
@@ -1398,7 +1577,15 @@ impl Editor {
         {
             return;
         }
-        if let (true, Some(id)) = (mods.alt, &target) {
+        // Alt on a connector never duplicates it (edit-bezier-connectors, design D5): the press is
+        // the press without a modifier, and an Alt click on the line of the curve that shows its
+        // path handles inserts a knot at the release.
+        let on_connector = target
+            .as_ref()
+            .and_then(|id| self.doc.find(id))
+            .is_some_and(connectors_edit::is_line);
+        let alt_on_connector = mods.alt && on_connector;
+        if let (true, false, Some(id)) = (mods.alt, on_connector, &target) {
             // Alt on a shape duplicates: the selection when the pressed shape belongs to it, the
             // pressed shape alone otherwise. Shift changes nothing to it, and nothing is selected
             // before the release.
@@ -1420,10 +1607,11 @@ impl Editor {
                 before,
                 inside_text_box: false,
                 selects_text_box: false,
+                insert_knot: false,
             });
             return;
         }
-        if mods.shift {
+        if mods.shift && !alt_on_connector {
             // Shift starts an additive rectangle wherever the press lands. A release under the
             // threshold toggles the unit of the pressed shape instead, so nothing changes yet.
             let toggle = target.as_ref().map(|id| {
@@ -1444,11 +1632,17 @@ impl Editor {
                 before,
                 inside_text_box: false,
                 selects_text_box: false,
+                insert_knot: false,
             });
             return;
         }
         // A plain press (Alt on the background included) keeps today's behaviour: a click selects,
         // a drag on a shape moves, a drag on the background draws a replacing rectangle.
+        let insert_knot = alt_on_connector
+            && !mods.shift
+            && self
+                .path_handles()
+                .is_some_and(|h| Some(&h.id) == target.as_ref());
         let selects_text_box = target
             .as_ref()
             .is_some_and(|id| self.text_box_click(id, press_doc));
@@ -1473,6 +1667,7 @@ impl Editor {
             before,
             inside_text_box: false,
             selects_text_box,
+            insert_knot,
         });
     }
 
@@ -1552,6 +1747,10 @@ impl Editor {
                 self.slide_move(&mut g, screen);
                 self.gesture = Gesture::SlideLabel(g);
             }
+            Gesture::PathDrag(mut g) => {
+                self.path_drag_move(&mut g, screen);
+                self.gesture = Gesture::PathDrag(g);
+            }
             Gesture::Creating(c) => {
                 let (dx, dy) = (screen.x - c.press_screen.x, screen.y - c.press_screen.y);
                 // A press that becomes a drag draws a kind drawn by a drag; for any other kind it
@@ -1598,8 +1797,9 @@ impl Editor {
             Gesture::Rotating(r) => self.finish_rotating(r),
             Gesture::Connecting(c) => self.finish_connecting(c),
             Gesture::SlideLabel(g) => self.finish_slide(g),
+            Gesture::PathDrag(g) => self.finish_path_drag(g),
             Gesture::Pointing(p) => self.finish_pointing(p),
-            Gesture::Brushing(_) | Gesture::Canceled | Gesture::Idle => {}
+            Gesture::Brushing(_) | Gesture::Canceled | Gesture::Idle | Gesture::Dropping(_) => {}
         }
     }
 
@@ -1613,6 +1813,11 @@ impl Editor {
             }
             return;
         };
+        if p.insert_knot {
+            // An Alt click on the line of the curve showing its path handles (design D3).
+            self.insert_knot(&id, p.press_doc);
+            return;
+        }
         if p.duplicate.is_some() {
             // An Alt press released on the spot is a click without a copy: it selects the pressed
             // shape as a click does, going down one level when it is part of the selection.
@@ -1745,11 +1950,19 @@ impl Editor {
             .filter(|s| left.contains(&s.id))
             .cloned()
             .collect();
+        let carried = self
+            .doc
+            .shapes
+            .iter()
+            .filter(|s| !moving.contains(&s.id) && knots_carried(s, &moving))
+            .cloned()
+            .collect();
         Translating {
             press_doc,
             snapshot,
             moving,
             stay,
+            carried,
             clamp: None,
             accepted: pt(0.0, 0.0),
             guides: Vec::new(),
@@ -1975,7 +2188,13 @@ impl Editor {
     /// The history entry of a move: the moved shapes and the ones it left in place, so that the
     /// new parents are part of the same step.
     fn move_entry(&self, t: &Translating) -> Entry {
-        let before: Vec<Shape> = t.snapshot.iter().chain(&t.stay).cloned().collect();
+        let before: Vec<Shape> = t
+            .snapshot
+            .iter()
+            .chain(&t.stay)
+            .chain(&t.carried)
+            .cloned()
+            .collect();
         Entry::between(&before, &self.doc)
     }
 
@@ -1989,6 +2208,13 @@ impl Editor {
                 if let Some(c) = &s.connector {
                     d.connector = Some(connectors_edit::moved(c, t.accepted));
                 }
+                self.dirty.insert(s.id.clone());
+            }
+        }
+        // An edited curve whose two ends move by the same offset carries its knots (design D6).
+        for s in &t.carried {
+            if let (Some(d), Some(c)) = (self.doc.find_mut(&s.id), &s.connector) {
+                d.connector = Some(connectors_edit::moved(c, t.accepted));
                 self.dirty.insert(s.id.clone());
             }
         }
@@ -2035,7 +2261,7 @@ impl Editor {
     fn cancel_gesture(&mut self) -> bool {
         match std::mem::take(&mut self.gesture) {
             Gesture::Translating(t) => {
-                for s in &t.snapshot {
+                for s in t.snapshot.iter().chain(&t.carried) {
                     if let Some(d) = self.doc.find_mut(&s.id) {
                         *d = s.clone();
                         self.dirty.insert(s.id.clone());
@@ -2067,6 +2293,10 @@ impl Editor {
                 self.cancel_slide(&g);
                 self.gesture = Gesture::Canceled;
             }
+            Gesture::PathDrag(g) => {
+                self.cancel_path_drag(g);
+                self.gesture = Gesture::Canceled;
+            }
             Gesture::Brushing(b) => self.cancel_brushing(b),
             Gesture::Duplicating(d) => {
                 self.cancel_duplicating(d);
@@ -2077,6 +2307,10 @@ impl Editor {
                 self.cancel_drawing(d);
                 self.gesture = Gesture::Canceled;
             }
+            // A palette drag ends with nothing recorded, the tool and the selection kept (change
+            // `palette-drag-drop`, design D3): the release of the tile is not a release of the
+            // board, so nothing waits for it.
+            Gesture::Dropping(_) => self.gesture = Gesture::Idle,
             // The press already started is canceled, so its release creates nothing.
             Gesture::Creating(_) => {
                 self.tool = None;
@@ -2285,6 +2519,12 @@ mod connector_style;
 #[path = "editor_connector_label.rs"]
 mod connector_label;
 
+#[path = "editor_connector_path.rs"]
+mod connector_path;
+
+#[path = "editor_connector_elbow.rs"]
+mod connector_elbow;
+
 #[path = "editor_connectors.rs"]
 pub(crate) mod connectors_edit;
 
@@ -2303,3 +2543,14 @@ mod document_style_edit;
 #[cfg(test)]
 #[path = "editor_tests.rs"]
 mod tests;
+
+/// True when `s` is an edited curve whose two ends are attached to shapes of `moving`
+/// (edit-bezier-connectors, design D6): a move carries its knots.
+fn knots_carried(s: &Shape, moving: &BTreeSet<ShapeId>) -> bool {
+    s.connector.as_ref().is_some_and(|c| {
+        (c.path.is_some() || c.waypoints.is_some())
+            && c.ends()
+                .into_iter()
+                .all(|e| e.attachment().is_some_and(|(id, _)| moving.contains(id)))
+    })
+}

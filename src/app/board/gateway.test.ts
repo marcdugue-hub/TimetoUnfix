@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, expectTypeOf, it } from 'vitest'
-import init, { Board } from '../../core-pkg/board'
+import init, { Board, drag_distance } from '../../core-pkg/board'
 import { dictionaries, type Key } from '../../i18n'
 import type { UiState } from './gateway'
 
@@ -40,5 +40,15 @@ describe('The frames and the export scope are named in both languages', () => {
 			expect(word, language).toBeTruthy()
 			expect(frame?.name, language).toBe(`${word} 1`)
 		}
+	})
+})
+
+/**
+ * The palette starts a drag at the drag distance of the board (change `palette-drag-drop`, design
+ * D4), read from the core so that the page never repeats the number.
+ */
+describe('A palette tile can be dragged onto the board', () => {
+	it('A short press on a tile still arms its tool — the page reads the drag distance of the core', () => {
+		expect(drag_distance()).toBe(4)
 	})
 })

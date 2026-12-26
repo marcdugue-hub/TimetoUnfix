@@ -5,10 +5,15 @@
 
 use std::collections::BTreeSet;
 
-use board_model::{Connector, Document, End, HitArea, Route, Shape, ShapeId, definition};
+use board_model::{
+    Connector, Document, End, HitArea, Knot, ManualPath, Route, Shape, ShapeId, definition,
+};
 
 use super::Editor;
-use crate::connectors::{EndGeom, anchor_direction, anchor_point, outward, route, route_bounds};
+use super::connector_elbow::followed;
+use crate::connectors::{
+    EndGeom, anchor_direction, anchor_point, outward, route_bounds, route_with_path,
+};
 use crate::geometry::{BoxSpec, Pt, pt, rect_polygon};
 use crate::rotation;
 
@@ -25,7 +30,7 @@ fn connectable(s: &Shape) -> bool {
 
 /// The geometry of an end on the shapes of a page: on its anchor when it is attached to a shape
 /// of the page, at its point otherwise.
-fn end_geom(shapes: &[Shape], end: &End) -> EndGeom {
+pub(crate) fn end_geom(shapes: &[Shape], end: &End) -> EndGeom {
     let target = end
         .attachment()
         .and_then(|(id, anchor)| Some((shapes.iter().find(|s| &s.id == id)?, anchor)));
@@ -62,7 +67,8 @@ pub(crate) fn settled(shapes: &[Shape], s: &Shape) -> Option<Shape> {
     let c = s.connector.as_ref()?;
     let start = end_geom(shapes, &c.from);
     let end = end_geom(shapes, &c.to);
-    let points = route(&start, &end, c.route);
+    let waypoints = followed_waypoints(c, &start, &end);
+    let points = route_with_path(&start, &end, c.route, c.path.as_ref(), waypoints.as_deref());
     let b = route_bounds(c.route, &points);
     let at = |e: &End, g: &EndGeom| End {
         x: g.point.x,
@@ -78,10 +84,29 @@ pub(crate) fn settled(shapes: &[Shape], s: &Shape) -> Option<Shape> {
             from: at(&c.from, &start),
             to: at(&c.to, &end),
             points: points.iter().map(|p| [p.x, p.y]).collect(),
+            waypoints,
             ..c.clone()
         }),
         ..s.clone()
     })
+}
+
+/// The waypoints of the right-angle connector `c` kept in line with its ends at `start` and `end`
+/// by the follow rule (edit-orthogonal-connectors, design D5), from the route as it was last
+/// drawn (its ends as stored when it holds none).
+fn followed_waypoints(c: &Connector, start: &EndGeom, end: &EndGeom) -> Option<Vec<[f64; 2]>> {
+    let w = c.waypoints.as_ref().filter(|_| c.route == Route::Elbow)?;
+    let at = |p: &[f64; 2]| pt(p[0], p[1]);
+    let mut route = vec![c.points.first().map_or(pt(c.from.x, c.from.y), at)];
+    route.extend(w.iter().map(at));
+    route.push(c.points.last().map_or(pt(c.to.x, c.to.y), at));
+    let route = followed(&route, start.point, end.point, start.dir, end.dir);
+    Some(
+        route[1..route.len() - 1]
+            .iter()
+            .map(|p| [p.x, p.y])
+            .collect(),
+    )
 }
 
 /// Settles the connectors of the current page that `affected` names (design D6) and returns the
@@ -117,7 +142,8 @@ pub(crate) fn settle_document(doc: &mut Document) {
 /// The normalisation of the ends of an opened page (design D11): an attached end whose shape is
 /// not on the page or is not connectable, or whose anchor is missing, becomes a free end at its
 /// point; a shape of a line kind that holds no readable connector gets two free ends at the
-/// corners of its box, top left to bottom right. In memory only, never a step.
+/// corners of its box, top left to bottom right; a manual path on a route that is not a curve and
+/// waypoints on a route that is not a right angle are dropped. In memory only, never a step.
 pub(crate) fn normalise_ends(doc: &mut Document) {
     let held: BTreeSet<ShapeId> = doc
         .shapes
@@ -134,7 +160,17 @@ pub(crate) fn normalise_ends(doc: &mut Document) {
             start_head: None,
             end_head: None,
             label_at: None,
+            path: None,
+            waypoints: None,
         });
+        // A manual path belongs to a curve only (edit-bezier-connectors, design D1).
+        if c.route != Route::Curve {
+            c.path = None;
+        }
+        // Waypoints belong to a right-angle route only (edit-orthogonal-connectors, design D1).
+        if c.route != Route::Elbow {
+            c.waypoints = None;
+        }
         for end in [&mut c.from, &mut c.to] {
             let kept = end.attachment().is_some_and(|(id, _)| held.contains(id));
             if !kept {
@@ -203,6 +239,27 @@ pub(crate) fn moved(c: &Connector, offset: Pt) -> Connector {
             .iter()
             .map(|p| [p[0] + offset.x, p[1] + offset.y])
             .collect(),
+        // The knots of a manual path move with it; their handles are relative (edit-bezier-
+        // connectors, design D6).
+        path: c.path.as_ref().map(|path| ManualPath {
+            knots: path
+                .knots
+                .iter()
+                .map(|k| Knot {
+                    x: k.x + offset.x,
+                    y: k.y + offset.y,
+                    ..k.clone()
+                })
+                .collect(),
+            ..path.clone()
+        }),
+        // The points of a manual right-angle route move with it (edit-orthogonal-connectors,
+        // design D5).
+        waypoints: c.waypoints.as_ref().map(|w| {
+            w.iter()
+                .map(|p| [p[0] + offset.x, p[1] + offset.y])
+                .collect()
+        }),
         ..c.clone()
     }
 }

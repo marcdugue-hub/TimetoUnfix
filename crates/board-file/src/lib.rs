@@ -505,3 +505,32 @@ fn ids_are_unique(document: &Document) -> bool {
             .all_groups()
             .all(|g| groups.insert(g.id.0.as_str()))
 }
+
+/// Why a file is refused as a page template (change `server-template-catalogue`, design D3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TemplateError {
+    /// The archive lists more entries, or unpacks to more bytes, than the limits.
+    TooLarge,
+    /// The file is a valid document whose number of pages is not one.
+    NotOnePage,
+    /// The file is refused as `decode` refuses it.
+    Open(OpenError),
+}
+
+/// Reads a page template (design D3): a document file within `limits` that holds one page. The
+/// bounds of the archive are checked before anything is unpacked, then the file is read as
+/// `decode_bounded` reads it; a version 1 file is migrated to one page and accepted.
+pub fn decode_template(bytes: &[u8], limits: Bounds) -> Result<Opened, TemplateError> {
+    let bounds = archive_bounds(bytes).map_err(TemplateError::Open)?;
+    if bounds.entries > limits.entries || bounds.unpacked > limits.unpacked {
+        return Err(TemplateError::TooLarge);
+    }
+    let opened = decode_bounded(bytes, limits.unpacked).map_err(|e| match e {
+        UnpackError::TooLarge => TemplateError::TooLarge,
+        UnpackError::Open(e) => TemplateError::Open(e),
+    })?;
+    if opened.document.pages.len() != 1 {
+        return Err(TemplateError::NotOnePage);
+    }
+    Ok(opened)
+}

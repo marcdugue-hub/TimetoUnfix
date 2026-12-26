@@ -5,7 +5,7 @@ import { type HeadKind, headAt } from './board/arrowheads'
 import type { ConnectorStyleSession } from './board/gateway'
 import type { StrokeStyle } from './board/strokes'
 import { ColorPalette, type DocumentSwatch, NO_DOCUMENT_COLORS } from './ColorPalette'
-import { IconButton } from './IconButton'
+import { IconButton, UiIcon } from './IconButton'
 import { LockButton } from './LockButton'
 import { BAR, DASHES, DIVIDER, ENTRIES, LineSample, ListPalette } from './ShapeStyleToolbar'
 import { placeStyleBar } from './styleBarPlacement'
@@ -21,6 +21,8 @@ interface Props {
 	onDash: (dash: StrokeStyle) => void
 	onHead: (end: 'start' | 'end', head: HeadKind) => void
 	onRoute: (route: Route) => void
+	/** Reset path: the selected connectors drop their manual path (change `edit-bezier-connectors`). */
+	onResetPath: () => void
 	/** The lock button that ends the bar (change `lock-button-placement`). */
 	onLock: () => void
 }
@@ -111,6 +113,7 @@ export function ConnectorStyleToolbar({
 	onDash,
 	onHead,
 	onRoute,
+	onResetPath,
 	onLock,
 }: Props) {
 	const { anchor, values } = session
@@ -280,6 +283,16 @@ export function ConnectorStyleToolbar({
 					))}
 				</div>
 			</ListPalette>
+			{values.hasPath && (
+				<IconButton
+					label={t('connectorStyle.resetPath')}
+					testId="connector-reset-path"
+					onMouseDown={(e) => e.preventDefault()}
+					onClick={onResetPath}
+				>
+					<UiIcon name="ui-reset-path" />
+				</IconButton>
+			)}
 			<LockButton locked={false} onLock={onLock} t={t} />
 		</div>
 	)

@@ -43,6 +43,16 @@ pub struct Outline {
     pub angle: f64,
 }
 
+/// The menu a right click asks the page to open (change `board-context-menu`, design D1): the
+/// menu of the selection on a shape, the board menu on an empty place.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub enum MenuTarget {
+    Selection,
+    Board,
+}
+
 /// The command the marker button of the Base toolbar offers for the only selected shape (spec
 /// `base-marker`, design D6): the core counts the descendants, the page only renders the slot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -76,6 +86,56 @@ pub struct ConnectionHandle {
     pub anchor: Anchor,
     pub x: f64,
     pub y: f64,
+}
+
+/// The path handles of the only selected curve connector (edit-bezier-connectors, design D4): its
+/// interior knots and the control handles of its curve, each with its index in the route and its
+/// point in document units. Session view data: never in the document.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct PathHandles {
+    pub id: ShapeId,
+    pub knots: Vec<PathKnot>,
+    pub controls: Vec<PathControl>,
+    /// The segment handles of a right-angle connector (edit-orthogonal-connectors, design D4),
+    /// empty for a curve.
+    pub segments: Vec<PathSegment>,
+}
+
+/// A segment handle of a right-angle connector: the index of the segment in the route (from the
+/// point of that index to the next), the point where its handle is drawn, and its axis.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct PathSegment {
+    pub index: usize,
+    pub x: f64,
+    pub y: f64,
+    pub horizontal: bool,
+}
+
+/// An interior knot of a curve: its index in the route and its point.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct PathKnot {
+    pub index: usize,
+    pub x: f64,
+    pub y: f64,
+}
+
+/// A control handle of a curve: its index in the route, its point, and the point of the knot or
+/// the end it belongs to, where its arm ends.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct PathControl {
+    pub index: usize,
+    pub x: f64,
+    pub y: f64,
+    pub knot_x: f64,
+    pub knot_y: f64,
 }
 
 /// The box of a selected group, in document coordinates: the union of the boxes of its shapes,
@@ -153,6 +213,19 @@ pub struct Guide {
     pub to: f64,
 }
 
+/// The ghost of a palette tile dragged over the board (change `palette-drag-drop`, design D3): the
+/// kind and the box the drop would give, in document units. Session view data, never stored.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct DropGhost {
+    pub kind: String,
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
 /// The box of a shape a size marker is drawn on, in document coordinates.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]
@@ -206,6 +279,11 @@ pub struct PageInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub background_slot: Option<u8>,
+    /// The tool set of the page: the families it hides, per column (change `page-tool-sets`,
+    /// design D5). Written only when it hides something.
+    #[serde(default, skip_serializing_if = "board_model::HiddenTools::is_empty")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub hidden_tools: board_model::HiddenTools,
 }
 
 /// A slide of the presentation as the panel lists it (spec `presentation`, design D6): the id and
@@ -257,6 +335,9 @@ pub struct Delta {
     pub snap: bool,
     /// The kind of the armed creation tool, if any, so that the page marks the pressed button.
     pub tool: Option<String>,
+    /// The tool families the current page offers to the session, in order (change
+    /// `page-tool-sets`, design D3): on every delta, an empty list offering none.
+    pub tools: Vec<board_model::ToolFamily>,
     /// The page draws the eight resize handles around the selected shape: it is the only selected
     /// shape, its kind can be resized, and nothing is being dragged.
     pub handles: bool,
@@ -275,6 +356,9 @@ pub struct Delta {
     /// (connector-style, design D7), so that the page hides the connector style bar until the
     /// gesture ends.
     pub connecting: bool,
+    /// The running gesture may scroll the board near the edge of the board area (change
+    /// `drag-edge-scroll`, design D1). Session view data, like `dragging`.
+    pub edge_scroll: bool,
     /// The rectangle or lasso being drawn, while a selection by region runs.
     pub brush: Option<Brush>,
     /// The shapes whose drawn text the page must measure and report (`Input::TextExtent`): a kind
@@ -306,9 +390,12 @@ pub struct Delta {
     pub pages: Vec<PageInfo>,
     /// The id of the current page, the one `changed` and `order` describe.
     pub page: String,
-    /// A right click hit a shape: the page opens the context menu (`stacking-order`, design D5).
-    /// Transient session view, true only in the delta of that input.
-    pub context_menu: bool,
+    /// A right click asks for a menu (`stacking-order`, design D5; `board-context-menu`, design
+    /// D1): the menu of the selection on a shape, the board menu on an empty place. Transient
+    /// session view, only in the delta of that input.
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub context_menu: Option<MenuTarget>,
     /// The connection handles to draw (connectors-draw, design D6): the four of the only selected
     /// connectable shape when idle, those of the lit elements while a connector end is dragged.
     pub connection_handles: Vec<ConnectionHandle>,
@@ -344,4 +431,14 @@ pub struct Delta {
     /// What the selection holds for the lock command (change `shape-lock`, design D3): the page
     /// names the command and hides the style toolbars of a locked selection.
     pub lock_state: crate::editor::lock::LockState,
+    /// The path handles to draw (edit-bezier-connectors, design D4): those of the only selected,
+    /// unlocked curve connector, absent otherwise and while the label is open or a gesture runs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub path_handles: Option<PathHandles>,
+    /// The ghost of a palette tile dragged over the board (change `palette-drag-drop`, design D3),
+    /// absent otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub drop_ghost: Option<DropGhost>,
 }

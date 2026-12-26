@@ -259,7 +259,7 @@ test.describe('The four Turf types are four grey bands', () => {
 		const turfBefore = await readShape(page, turfId)
 		const crewBefore = await readShape(page, crewId)
 		// The top band of the Turf, above the label area of the crew.
-		await click(page, { x: 900, y: 700 })
+		await click(page, { x: 900, y: 560 })
 		await drag(
 			page,
 			{ x: turfBefore.x + turfBefore.w / 2, y: turfBefore.y + 6 },
@@ -649,8 +649,7 @@ test.describe('Each kind takes the layer rank of the norm', () => {
 
 	test('The five free kinds share one rank above every unFIX rank', async ({ page }) => {
 		const defs = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-		// The name is historic: the four free shapes of `shapes-core` share the rank too (spec
-		// `stacking-order` changed: they are free elements).
+		// The Shapes tools and the connector also belong to the free stack.
 		const free = [
 			'postIt',
 			'text',
@@ -661,6 +660,8 @@ test.describe('Each kind takes the layer rank of the norm', () => {
 			'shapeRect',
 			'shapeDiamond',
 			'shapeTriangle',
+			'shapeStart',
+			'shapeSubprocess',
 			// The connector of `connectors-model` is a free element too (spec `stacking-order`).
 			'connector',
 		]

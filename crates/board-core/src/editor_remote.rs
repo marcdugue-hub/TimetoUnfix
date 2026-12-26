@@ -26,6 +26,7 @@ fn keys_of(op: &PatchOp, doc: &Document) -> Touched {
         PatchOp::PageRename { id, .. } => vec![Key::PageName(id.clone())],
         PatchOp::PageMove { id, .. } => vec![Key::PagePlace(id.clone())],
         PatchOp::PageBackground { id, .. } => vec![Key::PageBackground(id.clone())],
+        PatchOp::PageTools { id, .. } => vec![Key::PageTools(id.clone())],
         PatchOp::Slides { ids } if *ids != doc.presentation => vec![Key::Slides],
         PatchOp::DocumentColors { colors } if *colors != doc.document_colors => {
             vec![Key::DocumentColors]

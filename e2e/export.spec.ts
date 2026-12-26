@@ -12,9 +12,11 @@ import {
 	createPage,
 	createShape,
 	currentPage,
+	curveAB,
 	decodePng,
 	deletePage,
 	editingId,
+	elbowAB,
 	exportAs,
 	exportButton,
 	exportCancel,
@@ -46,6 +48,7 @@ import {
 	readHistory,
 	readShapes,
 	redo,
+	SPEC_PATH,
 	scaleGroup,
 	scaleOption,
 	scopeOption,
@@ -1673,5 +1676,131 @@ test.describe('The effective text size of an element follows one rule', () => {
 			}
 		}, svg)
 		expect(size).toBe(24)
+	})
+})
+
+test.describe('An edited curve is exported as drawn', () => {
+	const viewBox = (svg: string) =>
+		(/viewBox="([^"]+)"/.exec(svg)?.[1] ?? '').trim().split(/\s+/).map(Number)
+	/** The `d` of a line placed at `origin`, written in the coordinates of the document. */
+	const inDocument = (d: string, origin: { x: number; y: number }) => {
+		let i = 0
+		return d.replace(/-?[\d.]+/g, (n) => {
+			const v = Number(n) + (i++ % 2 === 0 ? origin.x : origin.y)
+			return String(Math.round(v * 100) / 100)
+		})
+	}
+	const editedAB = () => ({
+		shapes: [box160('A', 100, 100), box160('B', 380, 260), curveAB('k', SPEC_PATH)],
+		settings: { ...NO_SHADOWS, nonOverlap: false },
+	})
+	const SEGMENTS = 'M 260 150 C 310 150 315 190 320 230 C 325 270 330 310 380 310'
+
+	test('The SVG draws the segments of an edited curve', async ({ page }) => {
+		await seed(page, editedAB())
+		const svg = svgText(await exportAs(page, { format: 'svg' }))
+		const [line] = await svgQuery(page, svg, '[data-shape-id="k"] [data-part="line"]')
+		const k = (await readShapes(page)).find((s) => s.id === 'k')
+		if (!k) throw new Error('no connector k')
+		expect(inDocument(line?.attrs.d ?? '', k)).toBe(SEGMENTS)
+	})
+
+	test('A selected edited curve is exported without its handles', async ({ page }) => {
+		await seed(page, editedAB())
+		// The point of the parameter one quarter of its first segment, away from the knot and the handles.
+		await click(page, { x: 289.77, y: 156.88 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		const svg = svgText(await exportAs(page, { format: 'svg' }))
+		const lines = await svgQuery(page, svg, '[data-shape-id="k"] [data-part="line"]')
+		expect(lines).toHaveLength(1)
+		const k = (await readShapes(page)).find((s) => s.id === 'k')
+		if (!k) throw new Error('no connector k')
+		expect(inDocument(lines[0]?.attrs.d ?? '', k)).toBe(SEGMENTS)
+		for (const part of ['path-knot', 'path-control', 'path-arm', 'end-handle']) {
+			expect(await svgQuery(page, svg, `[data-part="${part}"]`), part).toHaveLength(0)
+		}
+		expect(svg).not.toContain('path-hint')
+	})
+
+	test('The view box holds an edited curve', async ({ page }) => {
+		const c = joint('k', { x: 300, y: 300 }, { x: 500, y: 300 }, 'curve')
+		c.connector.path = {
+			start: [50, 0],
+			end: [-50, 0],
+			knots: [{ x: 400, y: 200, in: [-25, 0], out: [25, 0] }],
+		}
+		await seed(page, { shapes: [c], settings: NO_SHADOWS })
+		const [, vy, , vh] = viewBox(svgText(await exportAs(page, { format: 'svg' }))) as [
+			number,
+			number,
+			number,
+			number,
+		]
+		expect(vy).toBeLessThanOrEqual(200 - 1)
+		expect(vy + vh).toBeGreaterThanOrEqual(300 + 1)
+	})
+})
+
+test.describe('An edited right-angle route is exported as drawn', () => {
+	const viewBox = (svg: string) =>
+		(/viewBox="([^"]+)"/.exec(svg)?.[1] ?? '').trim().split(/\s+/).map(Number)
+	/** The `d` of a line placed at `origin`, written in the coordinates of the document. */
+	const inDocument = (d: string, origin: { x: number; y: number }) => {
+		let i = 0
+		return d.replace(/-?[\d.]+/g, (n) => {
+			const v = Number(n) + (i++ % 2 === 0 ? origin.x : origin.y)
+			return String(Math.round(v * 100) / 100)
+		})
+	}
+	const editedAB = () => ({
+		shapes: [
+			box160('A', 100, 100),
+			box160('B', 400, 300),
+			elbowAB('k', [
+				[370, 150],
+				[370, 350],
+			]),
+		],
+		settings: { ...NO_SHADOWS, nonOverlap: false },
+	})
+
+	test('The SVG draws the points of an edited right-angle route', async ({ page }) => {
+		await seed(page, editedAB())
+		const svg = svgText(await exportAs(page, { format: 'svg' }))
+		const [line] = await svgQuery(page, svg, '[data-shape-id="k"] [data-part="line"]')
+		const k = (await readShapes(page)).find((s) => s.id === 'k')
+		if (!k) throw new Error('no connector k')
+		expect(inDocument(line?.attrs.d ?? '', k)).toBe('M 260 150 L 370 150 L 370 350 L 400 350')
+	})
+
+	test('The view box holds an edited right-angle route', async ({ page }) => {
+		const c = joint('k', { x: 300, y: 300 }, { x: 500, y: 300 })
+		c.connector.waypoints = [
+			[300, 200],
+			[500, 200],
+		]
+		await seed(page, { shapes: [c], settings: NO_SHADOWS })
+		const [, vy, , vh] = viewBox(svgText(await exportAs(page, { format: 'svg' }))) as [
+			number,
+			number,
+			number,
+			number,
+		]
+		expect(vy).toBeLessThanOrEqual(200 - 1)
+		expect(vy + vh).toBeGreaterThanOrEqual(300 + 1)
+	})
+
+	test('A selected edited right-angle route is exported without its handles', async ({ page }) => {
+		await seed(page, editedAB())
+		// A point of the first segment, away from its middle and its ends.
+		await click(page, { x: 280, y: 150 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		const svg = svgText(await exportAs(page, { format: 'svg' }))
+		const lines = await svgQuery(page, svg, '[data-shape-id="k"] [data-part="line"]')
+		expect(lines).toHaveLength(1)
+		for (const part of ['path-knot', 'path-segment', 'path-control', 'end-handle']) {
+			expect(await svgQuery(page, svg, `[data-part="${part}"]`), part).toHaveLength(0)
+		}
+		expect(svg).not.toContain('path-hint')
 	})
 })

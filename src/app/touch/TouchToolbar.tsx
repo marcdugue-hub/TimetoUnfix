@@ -10,6 +10,11 @@ interface Props {
 	onRedo: () => void
 	/** The Post-it creation tool is armed; the button arms or disarms it. */
 	postIt: boolean
+	/**
+	 * The current page offers the Common family (change `page-tool-sets`, design D4): the Post-it
+	 * button is shown only then.
+	 */
+	postItShown: boolean
 	onPostIt: () => void
 	/** One shape with a text is selected; the button opens its text. */
 	canEditText: boolean
@@ -27,6 +32,7 @@ export function TouchToolbar({
 	onUndo,
 	onRedo,
 	postIt,
+	postItShown,
 	onPostIt,
 	canEditText,
 	onEditText,
@@ -56,7 +62,8 @@ export function TouchToolbar({
 	)
 	return (
 		<div className="touch-toolbar" role="toolbar" aria-label={t('touch.toolbar')}>
-			{button('touch.postIt', 'note', 'touch-post-it', { pressed: postIt, onClick: onPostIt })}
+			{postItShown &&
+				button('touch.postIt', 'note', 'touch-post-it', { pressed: postIt, onClick: onPostIt })}
 			{button('touch.editText', 'ui-pencil', 'touch-edit-text', {
 				disabled: !canEditText,
 				onClick: onEditText,

@@ -34,6 +34,7 @@ fn key(op: &PatchOp) -> (u8, String, String) {
         PatchOp::PageRename { id, .. } => (4, String::new(), id.0.clone()),
         PatchOp::PageMove { id, .. } => (5, String::new(), id.0.clone()),
         PatchOp::PageBackground { id, .. } => (6, String::new(), id.0.clone()),
+        PatchOp::PageTools { id, .. } => (11, String::new(), id.0.clone()),
         PatchOp::Slides { .. } => (7, String::new(), String::new()),
         PatchOp::DocumentColors { .. } => (8, String::new(), String::new()),
         PatchOp::Settings { .. } => (9, String::new(), String::new()),
@@ -166,6 +167,11 @@ pub fn apply_op(doc: &mut Document, op: &PatchOp) -> Effect {
             if let Some(page) = doc.pages.iter_mut().find(|p| &p.id == id) {
                 page.background.clone_from(color);
                 page.background_ref = *slot;
+            }
+        }
+        PatchOp::PageTools { id, hidden } => {
+            if let Some(page) = doc.pages.iter_mut().find(|p| &p.id == id) {
+                page.hidden_tools.clone_from(hidden);
             }
         }
         PatchOp::Slides { ids } => doc.presentation.clone_from(ids),
@@ -317,6 +323,14 @@ fn build_one(doc: &Document, a: &Applied, ops: &mut Vec<PatchOp>) {
                     id: id.clone(),
                     color: now.color,
                     slot: now.slot,
+                });
+            }
+        }
+        Op::PageTools { id, .. } => {
+            if let Some(page) = doc.pages.iter().find(|p| &p.id == id) {
+                ops.push(PatchOp::PageTools {
+                    id: id.clone(),
+                    hidden: page.hidden_tools.clone(),
                 });
             }
         }

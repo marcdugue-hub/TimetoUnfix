@@ -13,6 +13,7 @@ import type {
 	DocumentProperties,
 	FrameRatio,
 	LockState,
+	MenuTarget,
 	PageInfo,
 	ShapeDef,
 	SlideInfo,
@@ -21,6 +22,8 @@ import type {
 	Stage,
 	TextFamily,
 	TextSizes,
+	ToolColumn,
+	ToolFamily,
 } from '../core-pkg/board'
 import type { AgentLiveState, HostAdapter } from '../host'
 import { DEFAULT_LANGUAGE, type Key, type Language, translate } from '../i18n'
@@ -54,7 +57,9 @@ import {
 import { type ImageRefusal, refusalKey, refusalLine } from './board/image'
 import { platformNow } from './board/key-bindings'
 import { modalDialogOpen } from './board/modal-dialog'
-import { lockMenuItem, stackMenuItems } from './board/stack-menu'
+import { type NavigationMode, readNavigation, writeNavigation } from './board/navigation'
+import { pathHint } from './board/path-hint'
+import { boardMenu, pasteKeys, STACK_ITEMS, selectionMenu } from './board/stack-menu'
 import { CompositionPalette } from './CompositionPalette'
 import { ConnectorStyleToolbar } from './ConnectorStyleToolbar'
 import { CardsDialog } from './cards/CardsDialog'
@@ -67,6 +72,7 @@ import {
 	startAddress,
 	storeName,
 } from './collab/auth'
+import { readCatalogue, readCatalogueFile } from './collab/catalogue'
 import {
 	type Facilitation,
 	isLinkRefusal,
@@ -80,8 +86,11 @@ import { rememberedName, rememberName } from './collab/guestName'
 import { type LinkKind, newLink, readLinks, setLink } from './collab/links'
 import { addOwner, readOwners, removeOwner } from './collab/owners'
 import { displayName, heldByOthers, initials, ordered, visible } from './collab/presence'
+import type { Role } from './collab/protocol'
 import { ReconnectBanner } from './collab/ReconnectBanner'
+import { importTemplate, readTemplate, readTemplates, saveTemplate } from './collab/templates'
 import type { ServerLogo } from './collab/theme'
+import { putThumbnail } from './collab/thumbnails'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
 import { ExportDialog, type ExportInfo } from './export/ExportDialog'
 import { FollowStatus } from './facilitation/FollowStatus'
@@ -91,9 +100,9 @@ import { type FrameSession, FrameToolbar } from './frames/FrameToolbar'
 import { HelpDialog } from './help/HelpDialog'
 import { LockBar } from './LockBar'
 import { LaserLayer } from './laser/LaserLayer'
-import type { LaserPointer } from './laser/LaserPointer'
+import type { LaserHand, LaserPointer } from './laser/LaserPointer'
 import { ContextMenu } from './menu/ContextMenu'
-import { Palette } from './Palette'
+import { Palette, type TileDrag } from './Palette'
 import { PostItToolbar } from './PostItToolbar'
 import { PageControl } from './pages/PageControl'
 import { CursorLayer } from './presence/CursorLayer'
@@ -116,6 +125,10 @@ import { AgentSkillDialog } from './skill/AgentSkillDialog'
 import { STARTER_KIND, starterDocument } from './starter'
 import { TeamToolbar } from './TeamToolbar'
 import { Toolbar } from './Toolbar'
+import { type SaveStatus, TemplateAutosave } from './templates/autosave'
+import { templateReason } from './templates/reasons'
+import { TemplateScreen } from './templates/TemplateScreen'
+import { type TemplateSections, TemplatesMenu } from './templates/TemplatesMenu'
 import type { TextCodec } from './text/layout'
 import { TextToolbar } from './text/TextToolbar'
 import { TouchToolbar } from './touch/TouchToolbar'
@@ -127,6 +140,34 @@ import { ZoomControls } from './ZoomControls'
  * takes. */
 const DEFAULT_BACKGROUND = '#f2f2f2'
 const PALETTE_COLUMN = 128
+
+/**
+ * The reminder of the path shortcuts (change `edit-bezier-connectors`, design D8): centred at the
+ * bottom of the board area, taking no pointer events.
+ */
+const PATH_HINT = {
+	position: 'absolute',
+	bottom: 16,
+	left: '50%',
+	transform: 'translateX(-50%)',
+	padding: '4px 10px',
+	borderRadius: 6,
+	background: 'rgba(255, 255, 255, 0.92)',
+	border: '1px solid #d0d5dd',
+	color: '#333',
+	fontSize: 12,
+	whiteSpace: 'nowrap',
+	pointerEvents: 'none',
+} as const
+
+/** The commands of the File group the template editor leaves out (change `personal-page-templates`,
+ * design D10). */
+const TEMPLATE_HIDDEN_COMMANDS: ReadonlySet<string> = new Set([
+	'new-button',
+	'open-button',
+	'save-as-button',
+	'properties-button',
+])
 
 /** The id of the Presentation panel, which the Presentation button controls (`aria-controls`). */
 const PRESENTATION_PANEL_ID = 'presentation-panel'
@@ -140,10 +181,14 @@ export function BoardPage({
 	host,
 	shell = false,
 	logo,
+	template = null,
 }: {
 	host: HostAdapter
 	shell?: boolean
 	logo?: Promise<ServerLogo | null>
+	/** The id of the personal template the page edits (`/?template=<id>`, change
+	 * `personal-page-templates`, design D10), or `null` for a board. */
+	template?: string | null
 }) {
 	// The class of the device (change `mobile-touch`, design D1, D7): a phone and a tablet show
 	// another set of bars; the desktop shell is always a desktop.
@@ -174,8 +219,13 @@ export function BoardPage({
 	const [guides, setGuides] = useState(true)
 	const [definitions, setDefinitions] = useState<readonly ShapeDef[]>([])
 	const [tool, setTool] = useState<string | null>(null)
+	// The tool families the current page offers to the session (change `page-tool-sets`).
+	const [tools, setTools] = useState<readonly ToolFamily[]>([])
 	const [alertCode, setAlertCode] = useState<Alert | null>(null)
 	const [imageRefusals, setImageRefusals] = useState<readonly ImageRefusal[]>([])
+	// The code of a refused template insertion (change `insert-page-template`, design D3), shown in
+	// the board's alert until the Templates menu opens again.
+	const [insertRefusal, setInsertRefusal] = useState<string | null>(null)
 	const [blockedWindow, setBlockedWindow] = useState<'document' | 'blank' | null>(null)
 	const [session, setSession] = useState<EditSession | null>(null)
 	const [frameName, setFrameName] = useState<FrameNameSession | null>(null)
@@ -194,6 +244,8 @@ export function BoardPage({
 	const [composition, setComposition] = useState<CompositionSession | null>(null)
 	const [shapeStyle, setShapeStyle] = useState<ShapeStyleSession | null>(null)
 	const [connectorStyle, setConnectorStyle] = useState<ConnectorStyleSession | null>(null)
+	/** A curve shows its path handles: the reminder of the path shortcuts (edit-bezier-connectors). */
+	const [pathHandles, setPathHandles] = useState(false)
 	// A selection of locked elements shows the lock bar instead of its formatting bars (changes
 	// `shape-lock` and `lock-button-placement`, design D2).
 	const [lockState, setLockState] = useState<LockState>('none')
@@ -283,6 +335,16 @@ export function BoardPage({
 	const [transition, setTransition] = useState<Transition>('animated')
 	// The document colours for the row of every colour picker, published by the gateway.
 	const [paletteColors, setPaletteColors] = useState<readonly DocumentColor[]>([])
+	// The cards dialog closes when the unFIX family stops being offered, and the Presentation panel
+	// when the Presentation family does (change `page-tool-sets`, design D4).
+	const offersUnfix = tools.includes('unfix')
+	const offersPresentation = tools.includes('presentation')
+	useEffect(() => {
+		if (!offersUnfix) setCardsOpen(false)
+	}, [offersUnfix])
+	useEffect(() => {
+		if (!offersPresentation) setPresentationOpen(false)
+	}, [offersPresentation])
 	// The panel and the cards dialog are docked on the same edge: opening one closes the other.
 	const togglePresentation = useCallback(() => {
 		if (modalDialogOpen()) return
@@ -378,6 +440,14 @@ export function BoardPage({
 	const [exportable, setExportable] = useState(false)
 	// The state of the link of an online page (change `online-client`); `null` for a local page.
 	const [online, setOnline] = useState<OnlineState | null>(null)
+	// The template editor (change `personal-page-templates`, design D10): the title of the template
+	// once read, and whether its id is not a template of the owner.
+	const [templateTitle, setTemplateTitle] = useState<string | null>(null)
+	const [templateMissing, setTemplateMissing] = useState(false)
+	// The saves of the template editor (design D10): the status of the top bar and the refusal of
+	// the last save, if any.
+	const [templateSave, setTemplateSave] = useState<SaveStatus | null>(null)
+	const [templateRefusal, setTemplateRefusal] = useState<string | null>(null)
 	// The presence of the participants of an online board (change `presence`, design D6).
 	const [presence, setPresence] = useState<Presence | null>(null)
 	// The facilitation of an online board (change `facilitation`, design D6), and whether the page
@@ -386,6 +456,29 @@ export function BoardPage({
 	const [onlineOwner, setOnlineOwner] = useState(false)
 	// A reader of an online board: its tablet shows no touch toolbar (change `mobile-touch`, D7).
 	const [reader, setReader] = useState(false)
+	// The page opens an online board, and the role its server confirmed: `null` while the join
+	// awaits its role (change `page-tool-sets`, design D3 and D6).
+	const [onlineMode, setOnlineMode] = useState(false)
+	const [onlineRole, setOnlineRole] = useState<Role | null>(null)
+	// The column of the tool set this session follows (design D3): Owner for a local document and
+	// an online owner, Participants for a guest, none for a reader, a join awaiting its role and a
+	// phone (view only).
+	const toolColumn: ToolColumn | null =
+		device === 'phone'
+			? null
+			: !onlineMode || onlineRole === 'owner'
+				? 'owner'
+				: onlineRole === 'guest'
+					? 'participants'
+					: null
+	const toolColumnRef = useRef(toolColumn)
+	toolColumnRef.current = toolColumn
+	useEffect(() => {
+		gateway.current?.setToolColumn(toolColumn)
+	}, [toolColumn])
+	// Page management is offered for a confirmed capability only (design D6): a local document
+	// that is not view only, and an online board whose server confirmed the owner role.
+	const pageOps = device !== 'phone' && (!onlineMode || onlineRole === 'owner')
 	// A guest or a reader of an online board cannot export (change `online-client`, design D7).
 	const [exportRefused, setExportRefused] = useState(false)
 	// The session of an online page on its server (change `owner-auth`, design D8).
@@ -399,6 +492,9 @@ export function BoardPage({
 	// the document or the history. `ownerJoined` is true once a welcome gave the owner role with an
 	// account.
 	const [shareOpen, setShareOpen] = useState(false)
+	// The Templates menu (change `insert-page-template`, design D6) and its button.
+	const [templatesOpen, setTemplatesOpen] = useState(false)
+	const templatesButtonRef = useRef<HTMLButtonElement>(null)
 	const [ownerJoined, setOwnerJoined] = useState(false)
 	const shareButtonRef = useRef<HTMLButtonElement>(null)
 	// The client of an online page, for the account actions (change `owner-auth`).
@@ -410,14 +506,34 @@ export function BoardPage({
 	const [contextMenu, setContextMenu] = useState<{
 		at: { x: number; y: number }
 		commands: StackCommands
+		/** The menu of the selection or the board menu (change `board-context-menu`, design D1). */
+		target: MenuTarget
+		/** The board is read-only: the menus show only what changes nothing (design D7). */
+		readOnly: boolean
+		/** The clipboard holds nothing the board can paste, as the desktop app knows (D5). */
+		pasteKnownEmpty: boolean
 	} | null>(null)
+	// The menus opened so far: a late answer of the clipboard updates only the menu that asked.
+	const menuCount = useRef(0)
 	const contextMenuOpen = useRef(false)
-	const openContextMenu = useCallback((at: { x: number; y: number }) => {
-		const commands = gateway.current?.stackCommands()
-		if (!commands || modalDialogOpen()) return
-		contextMenuOpen.current = true
-		setContextMenu({ at, commands })
-	}, [])
+	const openContextMenu = useCallback(
+		(at: { x: number; y: number }, target: MenuTarget) => {
+			const g = gateway.current
+			const commands = g?.stackCommands()
+			if (!g || !commands || modalDialogOpen()) return
+			contextMenuOpen.current = true
+			const opened = ++menuCount.current
+			setContextMenu({ at, commands, target, readOnly: g.readOnly(), pasteKnownEmpty: false })
+			// Where the clipboard is read without asking (the desktop app), Paste turns disabled once
+			// the shell answers that it holds nothing to paste; a browser would prompt, so it never asks.
+			if (host.peeksClipboard)
+				void host.readClipboard().then((read) => {
+					if (read === 'refused' || g.pastes(read) || menuCount.current !== opened) return
+					setContextMenu((menu) => menu && { ...menu, pasteKnownEmpty: true })
+				})
+		},
+		[host],
+	)
 	const closeContextMenu = useCallback(() => {
 		contextMenuOpen.current = false
 		setContextMenu(null)
@@ -425,21 +541,72 @@ export function BoardPage({
 	const chooseStackCommand = useCallback(
 		(command: string) => {
 			closeContextMenu()
-			// The fifth item is the lock command (change `shape-lock`, design D4).
-			if (command === 'lock') gateway.current?.setLocked()
-			else gateway.current?.arrange(command as StackCommand)
+			const g = gateway.current
+			if (!g) return
+			// The lock command (change `shape-lock`, design D4) and Delete (`board-context-menu`, D4).
+			if (command === 'lock') g.setLocked()
+			else if (command === 'delete') g.deleteSelection()
+			// The clipboard commands (change `board-context-menu`, design D4): what their shortcuts do,
+			// the clipboard written through the host. Cut deletes only once the write succeeded.
+			else if (command === 'copy') {
+				const text = g.copyText()
+				if (text !== undefined) void host.writeClipboardText(text)
+			} else if (command === 'cut') {
+				const text = g.copyText()
+				if (text !== undefined)
+					void host.writeClipboardText(text).then((written) => {
+						if (written) g.deleteSelection()
+					})
+			} else if (command === 'duplicate') g.duplicate()
+			// Paste reads the clipboard through the host and lands where the menu was opened (D5).
+			else if (command === 'paste') {
+				const at = g.menuPoint() ?? undefined
+				void host.readClipboard().then((read) => g.pasteFromHost(read, at))
+			}
+			// The view commands of the board menu, as their keys run them.
+			else if (command === 'selectAll') g.selectAll()
+			else if (command === 'fitContent') g.fitContent()
+			else if (command === 'zoomReset') g.zoomTo(1)
+			else if (STACK_ITEMS.some((item) => item.id === command)) g.arrange(command as StackCommand)
 		},
-		[closeContextMenu],
+		[closeContextMenu, host],
 	)
 
 	// The laser pointer is session state of the page too (`laser-pointer`, design D6): its state
 	// lives in a ref as well, so that the test hook reads the value of the click that just ran.
 	const [laser, setLaser] = useState(false)
+	// The permanent Hand tool (change `hand-tool`, design D3): session state, never stored.
+	const [handTool, setHandTool] = useState(false)
+	// The navigation mode of the wheel (change `mouse-wheel-zoom`, design D2).
+	// Read once from the local profile; the state still holds for the page when the storage is
+	// blocked (design D2).
+	const [navigation, setNavigation] = useState<NavigationMode>(() =>
+		readNavigation(browserStorage()),
+	)
+	// The laser asks the temporary Hand before it takes a press or Space (`mouse-wheel-zoom`).
+	const laserHand = useMemo<LaserHand>(
+		() => ({
+			active: () => gateway.current?.handActive() ?? false,
+			takesSpace: (target) => gateway.current?.handTakesSpace(target) ?? false,
+		}),
+		[],
+	)
+	const navigationRef = useRef(navigation)
+	useEffect(() => {
+		navigationRef.current = navigation
+		gateway.current?.setNavigation(navigation)
+	}, [navigation])
+	const chooseNavigation = (mode: NavigationMode) => {
+		setNavigation(mode)
+		writeNavigation(browserStorage(), mode)
+	}
 	const laserOn = useRef(false)
 	const laserPointer = useRef<LaserPointer | null>(null)
 	const setLaserMode = (on: boolean) => {
 		// Entering the mode closes an open text exactly as Escape does, and keeps its undo step.
 		if (on) gateway.current?.endEdit()
+		// The laser and the Hand tool exclude each other (change `hand-tool`, design D3).
+		if (on) gateway.current?.setHandTool(false)
 		laserOn.current = on
 		setLaser(on)
 	}
@@ -502,6 +669,21 @@ export function BoardPage({
 		setHelpOpen(false)
 		requestAnimationFrame(() => helpButtonRef.current?.focus())
 	}, [])
+
+	// The drag of a palette tile onto the board (change `palette-drag-drop`, design D4): the palette
+	// reports the pointer, the gateway decides where it is and the core places; no state is set
+	// here, so that no pointer move renders the page.
+	const tileDrag = useMemo<TileDrag>(
+		() => ({
+			get distance() {
+				return gateway.current?.dragDistance() ?? Number.POSITIVE_INFINITY
+			},
+			onMove: (kind, pointer) => gateway.current?.paletteDrag(kind, pointer),
+			onDrop: (kind, pointer) => gateway.current?.paletteDrop(kind, pointer),
+			onCancel: () => gateway.current?.paletteDragEnd(),
+		}),
+		[],
+	)
 
 	// The Cards command is a toggle (spec `unfix-cards`): it opens the dialog when it is closed and
 	// closes it when it is open. A text still being typed ends as it does for any other press on
@@ -635,6 +817,7 @@ export function BoardPage({
 		let unsubscribe: (() => void) | undefined
 		let client: OnlineClient | undefined
 		let cancelled = false
+		let stopTemplate: (() => void) | undefined
 		const created = BoardGateway.create(root, host)
 		const initial = host.initialFile()
 		// The job of a render window (change `agent-render`): `null` in every other window.
@@ -644,6 +827,8 @@ export function BoardPage({
 			gateway.current = c
 			c.setDeviceClass(deviceRef.current)
 			c.setDeviceViewOnly(deviceRef.current === 'phone')
+			c.setToolColumn(toolColumnRef.current)
+			c.setNavigation(navigationRef.current)
 			setDefinitions(c.definitions)
 			setStages(c.stages)
 			setTextCodec(c.textCodec())
@@ -656,6 +841,7 @@ export function BoardPage({
 				setSnap(s.snap)
 				setGuides(s.guides)
 				setTool(s.tool)
+				setTools(s.tools)
 				setAlertCode(s.alert)
 				setAlertName(s.alertName)
 				setExportable(s.exportable)
@@ -674,6 +860,7 @@ export function BoardPage({
 				setComposition(s.composition)
 				setShapeStyle(s.shapeStyle)
 				setConnectorStyle(s.connectorStyle)
+				setPathHandles(s.pathHandles)
 				setLockState(s.lockState)
 				setLockBar(s.lockBar)
 				setZoom(s.zoom)
@@ -722,6 +909,7 @@ export function BoardPage({
 				},
 			})
 			c.setPresentOpener(present)
+			c.setHandToolListener(setHandTool)
 			c.setContextMenu({ open: openContextMenu, isOpen: () => contextMenuOpen.current })
 			// A window opened for a document starts on it; a window without a file starts on the
 			// starting board (one Base, framed once), except the test hook alone, which stays empty.
@@ -734,7 +922,55 @@ export function BoardPage({
 			const online = file ? null : onlineAddress(window.location.search)
 			const transport = host.boardTransport
 			if (file) c.openInitial(file)
-			else if (online && transport) {
+			else if (template !== null) {
+				// The template editor (design D10): a local session seeded from the template's file,
+				// once the session of the owner is known; the hook is ready once it is open.
+				const fetcher = (input: string, init?: RequestInit) => fetch(input, init)
+				void readSession(fetcher).then(async (info) => {
+					if (cancelled) return
+					setAccount(info)
+					if (!info.signedIn) return setOnline('sign-in-required')
+					const csrf = info.csrf ?? ''
+					const [read, listed] = await Promise.all([
+						readTemplate(fetcher, csrf, template),
+						readTemplates(fetcher, csrf),
+					])
+					if (cancelled) return
+					if ('refused' in read) return setTemplateMissing(true)
+					// No frame in a template (design D9): a paste leaves the frames out.
+					c.setFramesAllowed(false)
+					c.openInitial({ name: `${template}.ttufx`, bytes: read.bytes })
+					// Every change of the document is saved to the template, Save at once.
+					const saves = new TemplateAutosave(
+						async () => {
+							const bytes = await c.pageTemplateFile(c.currentPage(), { endEdit: false })
+							if (bytes === 'imagesLoading') return bytes
+							const answer = await saveTemplate(fetcher, csrf, template, bytes)
+							return 'refused' in answer ? answer.refused : null
+						},
+						(status, refusal) => {
+							if (cancelled) return
+							setTemplateSave(status)
+							setTemplateRefusal(refusal)
+						},
+					)
+					c.setSaveHandler(() => saves.now())
+					c.setHiddenCommands(TEMPLATE_HIDDEN_COMMANDS)
+					const stopChanges = c.onDelta((delta) => {
+						if (delta.patch) saves.changed()
+					})
+					stopTemplate = () => {
+						stopChanges()
+						saves.stop()
+					}
+					const entry =
+						'refused' in listed ? undefined : listed.templates.find((e) => e.id === template)
+					setTemplateTitle(entry?.title ?? '')
+					exposeE2E(c, readLaser, readPresentation, () => renderCount.current)
+				})
+				return
+			} else if (online && transport) {
+				setOnlineMode(true)
 				const start = (address: string) => {
 					const joining = new OnlineClient(c, address, transport)
 					client = joining
@@ -745,6 +981,7 @@ export function BoardPage({
 						setOwnerJoined(role === 'owner' && joining.account() !== null)
 						setOnlineOwner(role === 'owner')
 						setReader(role === 'reader')
+						setOnlineRole(role)
 						exportRefusedRef.current = role === 'guest' || role === 'reader'
 						setExportRefused(exportRefusedRef.current)
 						c.setSaveRefused(exportRefusedRef.current)
@@ -768,8 +1005,20 @@ export function BoardPage({
 						window.history.replaceState(window.history.state, '', address),
 					)
 					if (marker) setSignInMarker(marker)
-					void readSession((input, init) => fetch(input, init)).then((info) => {
-						if (!cancelled) setAccount(info)
+					const fetcher = (input: string, init?: RequestInit) => fetch(input, init)
+					void readSession(fetcher).then((info) => {
+						if (cancelled) return
+						setAccount(info)
+						// The editor of a signed-in owner sends the preview of the first page (change
+						// `board-thumbnails`, design D2); the client starts it once joined as owner.
+						const csrf = info.signedIn ? info.csrf : undefined
+						if (!csrf) return
+						const board = boardName(window.location.search)
+						onlineClient.current?.sendThumbnails({
+							key: () => c.firstPageKey(),
+							draw: () => c.firstPageThumbnail(),
+							upload: (rev, png) => putThumbnail(fetcher, csrf, board, rev, png),
+						})
 					})
 				}
 			} else if (isE2E() && !isStarterRequested()) c.seed({ shapes: [] })
@@ -788,8 +1037,9 @@ export function BoardPage({
 			detach?.()
 			unsubscribe?.()
 			client?.close()
+			stopTemplate?.()
 		}
-	}, [host, readLaser, readPresentation, openExport, openContextMenu, present])
+	}, [host, readLaser, readPresentation, openExport, openContextMenu, present, template])
 
 	// The requests of the agents for this window (change `agent-mcp`, design D7): answered through
 	// the gateway, like any input. The web host never delivers one.
@@ -895,6 +1145,84 @@ export function BoardPage({
 		[csrf],
 	)
 	const canShare = online === 'joined' && ownerJoined && csrf !== undefined
+	// The title of the template editor in the top bar, with the word "Template" (design D10).
+	const templateHeading =
+		template !== null && templateTitle !== null ? (
+			<span className="template-heading">
+				<span className="template-name" data-testid="template-name">
+					{templateTitle || screenT('templates.untitled')}
+				</span>
+				<span className="template-label" data-testid="template-label">
+					{screenT('templates.label')}
+				</span>
+				{templateSave && (
+					<span className="template-status" data-testid="template-status" role="status">
+						{screenT(
+							templateSave === 'saving'
+								? 'templates.saving'
+								: templateSave === 'saved'
+									? 'templates.saved'
+									: 'templates.notSaved',
+						)}
+					</span>
+				)}
+			</span>
+		) : null
+	// The notice of the board (change `personal-page-templates`, design D13): a polite live region,
+	// cleared after a few seconds; never in the document or the history.
+	const [notice, setNotice] = useState<string | null>(null)
+	useEffect(() => {
+		if (notice === null) return
+		const timer = setTimeout(() => setNotice(null), 8000)
+		return () => clearTimeout(timer)
+	}, [notice])
+	// Export as template (design D13): a snapshot of the page sent as a new personal template of the
+	// signed-in owner; offered where the owner may share, nothing enters the history.
+	const exportTemplate = async (id: string) => {
+		const c = gateway.current
+		if (!c || csrf === undefined) return
+		const name = pages.find((p) => p.id === id)?.name ?? ''
+		const refused = (code: string) =>
+			setNotice(t('templates.exportRefused').replace('{reason}', t(templateReason(code))))
+		const bytes = await c.pageTemplateFile(id)
+		if (bytes === 'imagesLoading') return refused(bytes)
+		const answer = await importTemplate(fetcher, csrf, bytes)
+		if ('refused' in answer) return refused(answer.refused)
+		setNotice(t('templates.exported').replace('{page}', name))
+	}
+	// The Templates menu reads both lists each time it opens (design D6): the catalogue in its
+	// order, the personal templates the last changed first.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: `fetcher` and `t` are rebuilt each render; the lists depend on the session and the language.
+	const loadTemplates = useCallback(async (): Promise<TemplateSections> => {
+		if (csrf === undefined) return { server: [], mine: [] }
+		const [catalogue, mine] = await Promise.all([
+			readCatalogue(fetcher, csrf),
+			readTemplates(fetcher, csrf),
+		])
+		return {
+			server:
+				'refused' in catalogue
+					? []
+					: catalogue.templates.map((e) => ({ id: e.id, name: e.title || e.page })),
+			mine:
+				'refused' in mine
+					? []
+					: mine.templates.map((e) => ({ id: e.id, name: e.title || t('templates.untitled') })),
+		}
+	}, [csrf, language])
+	const closeTemplates = useCallback(() => setTemplatesOpen(false), [])
+	// Choosing a template (design D3): its file read from the catalogue or the owner's templates,
+	// then inserted as a new page by the gateway.
+	const insertTemplate = async (source: 'server' | 'mine', id: string) => {
+		const c = gateway.current
+		if (!c || csrf === undefined) return
+		const read =
+			source === 'server'
+				? await readCatalogueFile(fetcher, csrf, id)
+				: await readTemplate(fetcher, csrf, id)
+		if ('refused' in read) return setInsertRefusal(read.refused)
+		setInsertRefusal(await c.insertTemplate(read.bytes))
+	}
 	const openShare = useCallback(() => {
 		setCardsOpen(false)
 		setShareOpen(true)
@@ -1084,16 +1412,36 @@ export function BoardPage({
 					exportButtonRef={exportButtonRef}
 					propertiesButtonRef={propertiesButtonRef}
 					onShare={canShare ? openShare : undefined}
+					onTemplates={
+						canShare && template === null
+							? () => {
+									setInsertRefusal(null)
+									setTemplatesOpen((open) => !open)
+								}
+							: undefined
+					}
+					templatesButtonRef={templatesButtonRef}
 					documentSettings={!exportRefused}
 					shareButtonRef={shareButtonRef}
 					alert={
-						imageRefusals.length > 0
-							? imageRefusals.map((r) => refusalLine(r.name, t(refusalKey(r.reason)))).join('\n')
-							: alertCode === 'exportFailed' && alertName !== null
-								? refusalLine(alertName, t('error.exportFailed'))
-								: alertCode
-									? t(`error.${alertCode}`)
-									: null
+						templateRefusal !== null
+							? screenT('templates.saveRefused').replace(
+									'{reason}',
+									screenT(templateReason(templateRefusal)),
+								)
+							: insertRefusal !== null
+								? t('alert.templateInsert').replace('{reason}', t(templateReason(insertRefusal)))
+								: imageRefusals.length > 0
+									? imageRefusals
+											.map((r) => refusalLine(r.name, t(refusalKey(r.reason))))
+											.join('\n')
+									: alertCode === 'exportFailed' && alertName !== null
+										? refusalLine(alertName, t('error.exportFailed'))
+										: alertCode === 'clipboardRefused'
+											? t('error.clipboardRefused').replace('{keys}', pasteKeys(platformNow()))
+											: alertCode
+												? t(`error.${alertCode}`)
+												: null
 					}
 					alertLink={
 						alertCode === 'windowBlocked'
@@ -1124,14 +1472,16 @@ export function BoardPage({
 					onHelp={openHelp}
 					helpButtonRef={helpButtonRef}
 					presentationOpen={presentationOpen}
+					presentation={tools.includes('presentation') && template === null}
 					onPresentation={togglePresentation}
 					presentationPanelId={PRESENTATION_PANEL_ID}
 					presentationButtonRef={presentationButtonRef}
 					onAgentSkill={host.installSkill ? openSkill : undefined}
 					agentSkillButtonRef={agentSkillButtonRef}
 					lead={leadButton}
-					status={followStatus}
-					participants={presenceList}
+					status={template === null ? followStatus : templateHeading}
+					participants={template === null ? presenceList : accountMenu(t)}
+					hiddenCommands={template === null ? undefined : TEMPLATE_HIDDEN_COMMANDS}
 					agentBadge={
 						agentLive && host.installSkill ? (
 							<AgentBadge
@@ -1160,21 +1510,27 @@ export function BoardPage({
 			>
 				{/* The page control comes first in the area, so that the keyboard path goes from the
 				    Display group to it (change `pages-ui`, design D1). */}
-				<PageControl
-					t={t}
-					pages={pages}
-					currentPage={currentPage}
-					onSwitch={(id) => gateway.current?.switchPage(id)}
-					onCreate={() => gateway.current?.createPage()}
-					onRename={(id, name) => gateway.current?.renamePage(id, name)}
-					onDuplicate={(id, name) => gateway.current?.duplicatePage(id, name)}
-					onDelete={(id) => gateway.current?.deletePage(id)}
-					holdsShapes={(id) => gateway.current?.pageHoldsShapes(id) ?? false}
-					onReorder={(id, index) => gateway.current?.reorderPage(id, index)}
-					documentColors={paletteColors}
-					onBackground={(id, choice) => gateway.current?.setPageBackground(id, choice)}
-					pageOps={!exportRefused}
-				/>
+				{template === null && (
+					<PageControl
+						t={t}
+						pages={pages}
+						currentPage={currentPage}
+						onSwitch={(id) => gateway.current?.switchPage(id)}
+						onCreate={() => gateway.current?.createPage()}
+						onRename={(id, name) => gateway.current?.renamePage(id, name)}
+						onDuplicate={(id, name) => gateway.current?.duplicatePage(id, name)}
+						onDelete={(id) => gateway.current?.deletePage(id)}
+						holdsShapes={(id) => gateway.current?.pageHoldsShapes(id) ?? false}
+						onReorder={(id, index) => gateway.current?.reorderPage(id, index)}
+						documentColors={paletteColors}
+						onBackground={(id, choice) => gateway.current?.setPageBackground(id, choice)}
+						onPageTools={(id, column, family, shown) =>
+							gateway.current?.setPageTools(id, column, family, shown)
+						}
+						pageOps={pageOps}
+						onExportTemplate={canShare ? (id) => void exportTemplate(id) : undefined}
+					/>
+				)}
 				<svg
 					ref={svgRef}
 					data-testid="board"
@@ -1191,6 +1547,7 @@ export function BoardPage({
 							online === 'not-owner' ||
 							online === 'in-trash' ||
 							(online !== null && isLinkRefusal(online)) ||
+							templateMissing ||
 							nameRequest
 								? 'hidden'
 								: undefined,
@@ -1202,6 +1559,13 @@ export function BoardPage({
 					onPointerMove={sendPointer}
 					onPointerLeave={leavePointer}
 				/>
+				{pathHandles && desktop && (
+					// The reminder of the path shortcuts (change `edit-bezier-connectors`, design D8):
+					// outside the scene, so never exported, and never in the way of the pointer.
+					<div data-testid="path-hint" style={PATH_HINT}>
+						{pathHint(t, platformNow())}
+					</div>
+				)}
 				{presence && (
 					<CursorLayer
 						owners={pointerOwners}
@@ -1221,7 +1585,13 @@ export function BoardPage({
 					/>
 				)}
 				{laser && (
-					<LaserLayer t={t} area={areaRef} onLeave={leaveLaser} onPointer={registerLaserPointer} />
+					<LaserLayer
+						t={t}
+						area={areaRef}
+						onLeave={leaveLaser}
+						onPointer={registerLaserPointer}
+						hand={laserHand}
+					/>
 				)}
 				{desktop && (
 					<>
@@ -1294,6 +1664,7 @@ export function BoardPage({
 									})
 								}
 								onRoute={(value) => gateway.current?.setConnectorStyle({ field: 'route', value })}
+								onResetPath={() => gateway.current?.resetPath()}
 								onLock={() => gateway.current?.setLocked(true)}
 							/>
 						)}
@@ -1412,8 +1783,14 @@ export function BoardPage({
 						zoom={zoom}
 						t={t}
 						onZoomTo={(level) => gateway.current?.zoomTo(level)}
+						onStep={(direction) => gateway.current?.zoomStep(direction)}
+						onFit={() => gateway.current?.fitContent()}
 						laser={laser}
 						onLaser={setLaserMode}
+						handTool={handTool}
+						onHandTool={(on) => gateway.current?.setHandTool(on)}
+						navigation={navigation}
+						onNavigation={chooseNavigation}
 					/>
 				)}
 				{device === 'tablet' && !reader && (
@@ -1424,6 +1801,7 @@ export function BoardPage({
 						onUndo={() => gateway.current?.undo()}
 						onRedo={() => gateway.current?.redo()}
 						postIt={tool === 'postIt'}
+						postItShown={tools.includes('common')}
 						onPostIt={() => gateway.current?.setTool(tool === 'postIt' ? null : 'postIt')}
 						canEditText={textSelected}
 						onEditText={() => gateway.current?.editSelection()}
@@ -1436,11 +1814,14 @@ export function BoardPage({
 					definitions={definitions}
 					stages={stages}
 					tool={tool}
+					offered={template === null ? tools : tools.filter((family) => family !== 'presentation')}
+					reader={onlineRole === 'reader'}
 					onTool={(kind) => gateway.current?.setTool(kind)}
 					onLegend={() => gateway.current?.showLegend()}
 					onCards={toggleCards}
 					onImportImage={() => void gateway.current?.importImages()}
 					cardsButtonRef={cardsButtonRef}
+					drag={tileDrag}
 				/>
 			)}
 			<PresentationPanel
@@ -1473,6 +1854,15 @@ export function BoardPage({
 					onClose={closeSkill}
 					live={liveSection}
 					liveFirst={skillFromBadge.current}
+				/>
+			)}
+			{canShare && templatesOpen && (
+				<TemplatesMenu
+					t={t}
+					anchor={templatesButtonRef.current}
+					load={loadTemplates}
+					onClose={closeTemplates}
+					onChoose={(source, id) => void insertTemplate(source, id)}
 				/>
 			)}
 			{canShare && (
@@ -1525,15 +1915,29 @@ export function BoardPage({
 			)}
 			{contextMenu && (
 				<ContextMenu
-					items={[
-						...stackMenuItems(t, contextMenu.commands),
-						lockMenuItem(t, lockState, platformNow()),
-					]}
+					entries={
+						contextMenu.target === 'board'
+							? boardMenu(t, {
+									platform: platformNow(),
+									readOnly: contextMenu.readOnly,
+									pasteKnownEmpty: contextMenu.pasteKnownEmpty,
+								})
+							: selectionMenu(t, {
+									commands: contextMenu.commands,
+									lockState,
+									platform: platformNow(),
+									readOnly: contextMenu.readOnly,
+									pasteKnownEmpty: contextMenu.pasteKnownEmpty,
+								})
+					}
 					at={contextMenu.at}
 					onChoose={chooseStackCommand}
 					onClose={closeContextMenu}
 				/>
 			)}
+			<p className="board-notice" role="status" aria-live="polite" data-testid="board-notice">
+				{notice}
+			</p>
 			{online === 'reconnecting' && <ReconnectBanner t={t} />}
 			{online === 'sign-in-required' && (
 				<SignInScreen
@@ -1560,6 +1964,9 @@ export function BoardPage({
 				/>
 			)}
 			{online === 'in-trash' && <TrashScreen t={screenT} logo={logo} />}
+			{templateMissing && (
+				<TemplateScreen t={screenT} documentsAddress={documentsAddress()} logo={logo} />
+			)}
 			{online === 'not-owner' && (
 				<OwnerScreen t={screenT} logo={logo}>
 					<div className="owner-screen-account">{accountMenu(screenT)}</div>

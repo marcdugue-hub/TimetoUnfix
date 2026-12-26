@@ -15,8 +15,8 @@ pub mod stages;
 pub use definitions::{
     AvatarSpec, Definitions, DrawSpec, Family, FillSource, GridSpec, HitArea, IconAnchor, IconSpec,
     ImageSpec, Insets, LegendHeading, LegendLayout, MarkerSpec, Primitive, ResizeSpec, Role,
-    ShapeDef, Size, Style, TextAlign, TextFamily, TextPlacement, TextSpec, VerticalAlign,
-    definition,
+    ShapeDef, Size, Style, TextAlign, TextFamily, TextPlacement, TextSpec, ToolFamily,
+    VerticalAlign, definition,
 };
 pub use patch::{DocumentState, PATCH_VERSION, Patch, PatchOp};
 pub use stages::{NEUTRAL, STAGES, Stage, stage};
@@ -770,6 +770,101 @@ pub struct Connector {
     )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub label_at: Option<f64>,
+    /// The manual path of an edited curve (edit-bezier-connectors, design D1), written only when
+    /// the connector holds one; a path that cannot be read drops whole (`manual_path`).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "manual_path"
+    )]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub path: Option<ManualPath>,
+    /// The manual route of an edited right-angle connector (edit-orthogonal-connectors, design
+    /// D1): its interior points in document coordinates, start and end excluded, written only when
+    /// the connector holds one; a list that cannot be read, is empty or is not orthogonal drops
+    /// whole (`waypoints`).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "waypoints"
+    )]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub waypoints: Option<Vec<[f64; 2]>>,
+}
+
+/// How far apart two coordinates may be and still lie on one horizontal or vertical line, for the
+/// waypoints of a right-angle route (edit-orthogonal-connectors, design D1).
+pub const WAYPOINT_ALIGNED: f64 = 1e-6;
+
+/// Whether each pair of consecutive points lies on one horizontal or one vertical line.
+pub fn orthogonal(points: &[[f64; 2]]) -> bool {
+    points.windows(2).all(|w| {
+        (w[0][0] - w[1][0]).abs() <= WAYPOINT_ALIGNED
+            || (w[0][1] - w[1][1]).abs() <= WAYPOINT_ALIGNED
+    })
+}
+
+/// The waypoints of a right-angle route, or `None` when they cannot be read, are empty or are not
+/// orthogonal (edit-orthogonal-connectors, design D1): the connector opens as its automatic route
+/// and the file is not refused for it.
+fn waypoints<'de, D>(deserializer: D) -> Result<Option<Vec<[f64; 2]>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Lenient {
+        Known(Vec<[f64; 2]>),
+        Other(serde::de::IgnoredAny),
+    }
+    Ok(match Option::<Lenient>::deserialize(deserializer)? {
+        Some(Lenient::Known(points)) if !points.is_empty() && orthogonal(&points) => Some(points),
+        _ => None,
+    })
+}
+
+/// The manual path of an edited curve (edit-bezier-connectors, design D1): the offsets of the two
+/// end control handles from their ends and the interior knots, in document axes. The route is then
+/// `start, start + start offset, k1 + in, k1, k1 + out, ..., end + end offset, end`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct ManualPath {
+    pub start: [f64; 2],
+    pub end: [f64; 2],
+    #[serde(default)]
+    pub knots: Vec<Knot>,
+}
+
+/// An interior knot of a manual path: its point and the offsets of its two control handles.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct Knot {
+    pub x: f64,
+    pub y: f64,
+    #[serde(rename = "in")]
+    pub handle_in: [f64; 2],
+    #[serde(rename = "out")]
+    pub handle_out: [f64; 2],
+}
+
+/// A manual path, or `None` when any part of it cannot be read (edit-bezier-connectors, design
+/// D1): the connector opens as its automatic curve and the file is not refused for it.
+fn manual_path<'de, D>(deserializer: D) -> Result<Option<ManualPath>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Lenient {
+        Known(ManualPath),
+        Other(serde::de::IgnoredAny),
+    }
+    Ok(match Option::<Lenient>::deserialize(deserializer)? {
+        Some(Lenient::Known(value)) => Some(value),
+        _ => None,
+    })
 }
 
 impl Connector {
@@ -873,11 +968,11 @@ where
     #[derive(Deserialize)]
     #[serde(untagged)]
     enum Lenient {
-        Known(Connector),
+        Known(Box<Connector>),
         Other(serde::de::IgnoredAny),
     }
     Ok(match Option::<Lenient>::deserialize(deserializer)? {
-        Some(Lenient::Known(value)) => Some(value),
+        Some(Lenient::Known(value)) => Some(*value),
         _ => None,
     })
 }
@@ -1326,6 +1421,113 @@ pub struct Page {
     )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub background_ref: Option<u8>,
+    /// The tool set of the page (change `page-tool-sets`, design D1): the families it hides, per
+    /// column. Written only when a column hides a family; read leniently.
+    #[serde(default, skip_serializing_if = "HiddenTools::is_empty")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub hidden_tools: HiddenTools,
+}
+
+/// The families a page hides from the palette, per column (change `page-tool-sets`, design D1):
+/// each list in the order of `ToolFamily`, each family at most once (see `HiddenTools::new`). A
+/// column is written only when it hides a family. Reading is lenient: anything but an object, and
+/// a column that is not a list, read as hiding nothing; a name that is not one of the four, or not
+/// a string, is skipped; a name given twice counts once.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+pub struct HiddenTools {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub owner: Vec<ToolFamily>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub participants: Vec<ToolFamily>,
+}
+
+/// A column of the tool set of a page (change `page-tool-sets`, design D2): Owner for a local
+/// document and an online owner, Participants for a guest.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub enum ToolColumn {
+    Owner,
+    Participants,
+}
+
+impl HiddenTools {
+    /// The tool set hiding `owner` and `participants`, each sorted in the order of the families
+    /// with no duplicate.
+    pub fn new(
+        owner: impl IntoIterator<Item = ToolFamily>,
+        participants: impl IntoIterator<Item = ToolFamily>,
+    ) -> HiddenTools {
+        fn normal(families: impl IntoIterator<Item = ToolFamily>) -> Vec<ToolFamily> {
+            let mut list: Vec<ToolFamily> = families.into_iter().collect();
+            list.sort();
+            list.dedup();
+            list
+        }
+        HiddenTools {
+            owner: normal(owner),
+            participants: normal(participants),
+        }
+    }
+
+    /// True when the tool set hides nothing in either column.
+    pub fn is_empty(&self) -> bool {
+        self.owner.is_empty() && self.participants.is_empty()
+    }
+}
+
+impl<'de> Deserialize<'de> for HiddenTools {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Name {
+            Text(String),
+            Other(serde::de::IgnoredAny),
+        }
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Column {
+            List(Vec<Name>),
+            Other(serde::de::IgnoredAny),
+        }
+        #[derive(Deserialize)]
+        struct Columns {
+            #[serde(default)]
+            owner: Option<Column>,
+            #[serde(default)]
+            participants: Option<Column>,
+        }
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Lenient {
+            Object(Columns),
+            Other(serde::de::IgnoredAny),
+        }
+        fn families(column: Option<Column>) -> Vec<ToolFamily> {
+            match column {
+                Some(Column::List(names)) => names
+                    .into_iter()
+                    .filter_map(|name| match name {
+                        Name::Text(text) => ToolFamily::from_name(&text),
+                        Name::Other(_) => None,
+                    })
+                    .collect(),
+                _ => Vec::new(),
+            }
+        }
+        Ok(match Lenient::deserialize(deserializer)? {
+            Lenient::Object(columns) => {
+                HiddenTools::new(families(columns.owner), families(columns.participants))
+            }
+            Lenient::Other(_) => HiddenTools::default(),
+        })
+    }
 }
 
 /// The background of a page that holds none: the board grey (V1, `unfix/02-lire-le-schema.md`).
@@ -1371,6 +1573,7 @@ pub fn default_pages() -> Vec<Page> {
         groups: Vec::new(),
         background: None,
         background_ref: None,
+        hidden_tools: Default::default(),
     }]
 }
 
@@ -1816,6 +2019,8 @@ mod tests {
             start_head: None,
             end_head: None,
             label_at: None,
+            path: None,
+            waypoints: None,
         });
         s
     }

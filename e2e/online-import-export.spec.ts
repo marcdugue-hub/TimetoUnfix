@@ -10,7 +10,15 @@ import {
 	startSignedIn,
 	welcomeRoles,
 } from './helpers/auth'
-import { boardTitled, documentsPage, onDocuments, row, section, titles } from './helpers/documents'
+import {
+	boardTitled,
+	documentsPage,
+	onDocuments,
+	row,
+	rowAction,
+	section,
+	titles,
+} from './helpers/documents'
 import { seed } from './helpers/editor'
 import { exportDialog, exportShortcut } from './helpers/export'
 import {
@@ -165,7 +173,7 @@ async function imported(page: Page, file: SavedFile, title: string): Promise<voi
 /** Presses Download on the board titled `title` of "My boards" and captures the file. */
 async function download(page: Page, title: string): Promise<SavedFile> {
 	const downloaded = page.waitForEvent('download')
-	await row(page, 'My boards', title).getByRole('button', { name: 'Download' }).click()
+	await (await rowAction(page, row(page, 'My boards', title), 'Download')).click()
 	const d = await downloaded
 	return { name: d.suggestedFilename(), bytes: new Uint8Array(await readFile(await d.path())) }
 }
@@ -512,7 +520,7 @@ test.describe('Import and download are named in both languages', () => {
 			await page.reload()
 			await expect(page.getByRole('button', { name: words.import })).toBeVisible()
 			await expect(
-				row(page, words.mine, 'Plan').getByRole('button', { name: words.download }),
+				await rowAction(page, row(page, words.mine, 'Plan'), words.download),
 			).toBeVisible()
 			await importAs(page, words.import, new TextEncoder().encode('notes'), 'notes.ttufx')
 			await expect(page.getByText(words.refused('notes.ttufx', words.invalid))).toBeVisible()

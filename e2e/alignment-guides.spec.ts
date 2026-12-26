@@ -432,8 +432,11 @@ test.describe('The guides are drawn while the gesture runs', () => {
 	})
 
 	test('A guide is one screen pixel wide at every zoom', async ({ page }) => {
+		// The drag ends inside the board area and out of the band of its edge, where the board
+		// would scroll by itself (spec `board-interaction`).
+		await page.setViewportSize({ width: 1700, height: 720 })
 		await seed(page, TWO_BARS())
-		await setCamera(page, { x: 0, y: 0, zoom: 4 })
+		await setCamera(page, { x: 130, y: 0, zoom: 4 })
 		// One document unit is 4 screen pixels at 400 %: still within the threshold.
 		await press(page, { x: 150, y: 120 })
 		await moveTo(page, { x: 501, y: 120 })

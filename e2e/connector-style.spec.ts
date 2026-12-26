@@ -8,14 +8,17 @@ import {
 	connector,
 	connectorIds,
 	copyShortcut,
+	curveAB,
 	drawFrom,
 	duplicateShortcut,
+	elbowAB,
 	type HeadWord,
 	moveTo,
 	openEditor,
 	openFile,
 	pasteShortcut,
 	press,
+	readCamera,
 	readHead,
 	readHistory,
 	readShape,
@@ -24,6 +27,7 @@ import {
 	rect,
 	redo,
 	release,
+	SPEC_PATH,
 	saveFile,
 	screenBox,
 	seed,
@@ -870,5 +874,235 @@ test.describe('The line color of a connector can be a document color', () => {
 		await setDocumentColors(page, [{ slot: 2, hex: '#aa3300' }])
 		await expect(lineOf(page, 'k')).toHaveAttribute('stroke', '#227901')
 		expect(await readShape(page, 'k')).not.toHaveProperty('colorRefs')
+	})
+})
+
+// ------------------------------------------------------------- change `edit-bezier-connectors`
+
+/** A point of the first segment of the edited curve of `SPEC_PATH`, away from its handles. */
+const ON_FIRST = { x: 289.77, y: 156.88 }
+
+/** The window of an opened file holding A, B and the edited curve `k` of `SPEC_PATH`, selected. */
+async function selectedEditedCurve(
+	page: Page,
+	label?: { at: number },
+	language?: 'fr',
+): Promise<Page> {
+	const k = curveAB('k', SPEC_PATH)
+	if (label) {
+		k.connector.labelAt = label.at
+		k.text = '::center:: Yes'
+	}
+	const doc = free([rect('A', 100, 100), rect('B', 380, 260), k])
+	const opened = await openFile(
+		page,
+		buildTtufx({ document: { ...doc, ...(language && { language }) } }),
+	)
+	await click(opened, ON_FIRST)
+	expect(await selectedIds(opened)).toEqual(['k'])
+	expect(await routeOf(opened, 'k')).toHaveLength(7)
+	return opened
+}
+
+/** The route of the edited curve of `SPEC_PATH`. */
+const EDITED: P[] = [
+	[260, 150],
+	[310, 150],
+	[315, 190],
+	[320, 230],
+	[325, 270],
+	[330, 310],
+	[380, 310],
+]
+
+test.describe('Reset path gives the automatic curve back', () => {
+	test('Reset path gives the automatic curve back', async ({ page }) => {
+		const opened = await selectedEditedCurve(page)
+		expect(await controls(opened)).toEqual([...CONTROLS, 'connector-reset-path', 'lock-button'])
+		await opened.getByTestId('connector-reset-path').click()
+		expect(await routeOf(opened, 'k')).toEqual(CURVE)
+		await expect(opened.locator('[data-part="path-knot"]')).toHaveCount(0)
+		expect(await connectorField(opened, 'k')).not.toHaveProperty('path')
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await expect(opened.getByTestId('connector-reset-path')).toHaveCount(0)
+	})
+
+	test('Reset path is not shown for an automatic curve', async ({ page }) => {
+		await seed(page, joined([380, 260], 'curve'))
+		await click(page, { x: 320, y: 230 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await expect(styleBar(page)).toBeVisible()
+		await expect(page.getByTestId('connector-reset-path')).toHaveCount(0)
+	})
+
+	test.describe('in French', () => {
+		test('Reset path is named in French', async ({ page }) => {
+			// The language is the document's (a French locale starts in English).
+			const opened = await selectedEditedCurve(page, undefined, 'fr')
+			const button = opened.getByTestId('connector-reset-path')
+			await expect(button).toHaveAttribute('aria-label', 'Réinitialiser le tracé')
+			expect((await button.innerText()).trim()).toBe('')
+			await button.hover()
+			await expect(opened.getByRole('tooltip')).toHaveText('Réinitialiser le tracé')
+		})
+	})
+})
+
+test.describe('Choosing a path drops the manual path', () => {
+	test('Choosing straight drops the manual path', async ({ page }) => {
+		const opened = await selectedEditedCurve(page)
+		await choose(opened, 'connector-route', 'route-straight')
+		expect(await routeOf(opened, 'k')).toEqual([
+			[260, 150],
+			[380, 310],
+		])
+		const c = await connectorField(opened, 'k')
+		expect(c.route).toBe('straight')
+		expect(c).not.toHaveProperty('path')
+	})
+
+	test('Back to curve gives the automatic curve', async ({ page }) => {
+		const opened = await selectedEditedCurve(page)
+		await choose(opened, 'connector-route', 'route-straight')
+		await choose(opened, 'connector-route', 'route-curve')
+		expect(await routeOf(opened, 'k')).toEqual(CURVE)
+		expect(await connectorField(opened, 'k')).not.toHaveProperty('path')
+	})
+
+	test('The label keeps its fraction when the path is dropped', async ({ page }) => {
+		const opened = await selectedEditedCurve(page, { at: 0.25 })
+		await choose(opened, 'connector-route', 'route-straight')
+		expect((await connectorField(opened, 'k')).labelAt).toBe(0.25)
+		const label = opened.locator('[data-shape-id="k"] [data-part="label"]')
+		await expect(label).toHaveCount(1)
+		const box = await label.boundingBox()
+		if (!box) throw new Error('no label drawn')
+		const camera = await readCamera(opened)
+		const board = await opened.getByTestId('board').boundingBox()
+		if (!board) throw new Error('no board')
+		const cx = (box.x + box.width / 2 - board.x) / camera.zoom + camera.x
+		const cy = (box.y + box.height / 2 - board.y) / camera.zoom + camera.y
+		expect(Math.abs(cx - 290)).toBeLessThanOrEqual(0.5)
+		expect(Math.abs(cy - 190)).toBeLessThanOrEqual(0.5)
+	})
+
+	test('Choosing curve for an edited curve changes nothing', async ({ page }) => {
+		const opened = await selectedEditedCurve(page)
+		const before = await readHistory(opened)
+		const path = (await connectorField(opened, 'k')).path
+		await choose(opened, 'connector-route', 'route-curve')
+		expect(await routeOf(opened, 'k')).toEqual(EDITED)
+		expect((await connectorField(opened, 'k')).path).toEqual(path)
+		expect(await readHistory(opened)).toEqual(before)
+	})
+})
+
+// ------------------------------------------------------------- change `edit-orthogonal-connectors`
+
+/**
+ * The window of an opened file holding A at (100, 100), B at (400, 300) and the right-angle
+ * connector `k` between them, holding the manual route (260, 150), (370, 150), (370, 350),
+ * (400, 350) unless `automatic`, drawn red and dashed with the label "Yes" at 0.25 when `styled`;
+ * `k` selected by a click on its middle segment, away from its handle.
+ */
+async function selectedElbow(
+	page: Page,
+	{ automatic = false, styled = false }: { automatic?: boolean; styled?: boolean } = {},
+): Promise<Page> {
+	const k = elbowAB(
+		'k',
+		automatic
+			? undefined
+			: [
+					[370, 150],
+					[370, 350],
+				],
+	)
+	if (styled) {
+		k.connector.labelAt = 0.25
+		k.text = '::center:: Yes'
+		k.stroke = '#bf3a39'
+		k.dash = 'dashed'
+	}
+	const opened = await openFile(
+		page,
+		buildTtufx({ document: free([rect('A', 100, 100), rect('B', 400, 300), k]) }),
+	)
+	await click(opened, automatic ? { x: 330, y: 320 } : { x: 370, y: 320 })
+	expect(await selectedIds(opened)).toEqual(['k'])
+	return opened
+}
+
+/** The manual right-angle route of `selectedElbow`. */
+const EDITED_ELBOW: P[] = [
+	[260, 150],
+	[370, 150],
+	[370, 350],
+	[400, 350],
+]
+
+/** The automatic right-angle route from A to B at (400, 300). */
+const AUTOMATIC_ELBOW: P[] = [
+	[260, 150],
+	[330, 150],
+	[330, 350],
+	[400, 350],
+]
+
+test.describe('Reset path gives the automatic curve back', () => {
+	test('Reset path gives the automatic right-angle route back', async ({ page }) => {
+		const opened = await selectedElbow(page, { styled: true })
+		expect(await routeOf(opened, 'k')).toEqual(EDITED_ELBOW)
+		await opened.getByTestId('connector-reset-path').click()
+		expect(await routeOf(opened, 'k')).toEqual(AUTOMATIC_ELBOW)
+		const c = await connectorField(opened, 'k')
+		expect(c).not.toHaveProperty('waypoints')
+		expect(c.route).toBe('elbow')
+		expect(c.labelAt).toBe(0.25)
+		const k = await readShape(opened, 'k')
+		expect(k.stroke).toBe('#bf3a39')
+		expect(k.dash).toBe('dashed')
+		await expect(lineOf(opened, 'k')).toHaveAttribute('stroke', '#bf3a39')
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await expect(opened.getByTestId('connector-reset-path')).toHaveCount(0)
+	})
+
+	test('Reset path is not shown for an automatic right-angle route', async ({ page }) => {
+		const opened = await selectedElbow(page, { automatic: true })
+		await expect(styleBar(opened)).toBeVisible()
+		await expect(opened.getByTestId('connector-reset-path')).toHaveCount(0)
+	})
+})
+
+test.describe('Choosing a path drops the manual path', () => {
+	test('Choosing straight drops the manual right-angle route', async ({ page }) => {
+		const opened = await selectedElbow(page)
+		await choose(opened, 'connector-route', 'route-straight')
+		expect(await routeOf(opened, 'k')).toEqual([
+			[260, 150],
+			[400, 350],
+		])
+		const c = await connectorField(opened, 'k')
+		expect(c.route).toBe('straight')
+		expect(c).not.toHaveProperty('waypoints')
+	})
+
+	test('Back to right angle gives the automatic right-angle route', async ({ page }) => {
+		const opened = await selectedElbow(page)
+		await choose(opened, 'connector-route', 'route-straight')
+		await choose(opened, 'connector-route', 'route-elbow')
+		expect(await routeOf(opened, 'k')).toEqual(AUTOMATIC_ELBOW)
+		expect(await connectorField(opened, 'k')).not.toHaveProperty('waypoints')
+	})
+
+	test('Choosing right angle for an edited right-angle route changes nothing', async ({ page }) => {
+		const opened = await selectedElbow(page)
+		const before = await readHistory(opened)
+		const waypoints = (await connectorField(opened, 'k')).waypoints
+		expect(waypoints).toBeDefined()
+		await choose(opened, 'connector-route', 'route-elbow')
+		expect(await routeOf(opened, 'k')).toEqual(EDITED_ELBOW)
+		expect((await connectorField(opened, 'k')).waypoints).toEqual(waypoints)
+		expect(await readHistory(opened)).toEqual(before)
 	})
 })

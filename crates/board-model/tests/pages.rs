@@ -51,6 +51,7 @@ fn page(id: &str, name: &str, shapes: Vec<Shape>) -> Page {
         groups: Vec::new(),
         background: None,
         background_ref: None,
+        hidden_tools: Default::default(),
     }
 }
 
@@ -169,6 +170,9 @@ fn connector(id: &str, to: &str) -> Shape {
         start_head: None,
         end_head: None,
         label_at: None,
+        // Every field a later change adds takes its default (`path` of edit-bezier-connectors).
+        ..serde_json::from_str::<Connector>(r#"{"from":{"x":0,"y":0},"to":{"x":0,"y":0}}"#)
+            .expect("a connector")
     });
     s
 }

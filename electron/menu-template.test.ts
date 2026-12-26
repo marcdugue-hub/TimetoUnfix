@@ -604,3 +604,45 @@ describe('The View menu starts the presentation', () => {
 		}
 	})
 })
+
+describe('The zoom shortcuts step and reset the zoom', () => {
+	it('The desktop menu holds none of the zoom keys', () => {
+		// Electron applies the page-zoom keys only through the zoom roles or through an accelerator, so
+		// the keys reach the page only while no entry holds one (change `zoom-shortcuts-fit`, D2).
+		const zoomRoles = new Set(['zoomin', 'zoomout', 'resetzoom'])
+		const zoomKeys = /(^|\+)(=|plus|-|minus|0)$/i
+		const walk = (items: readonly MenuItem[], out: MenuItem[] = []): MenuItem[] => {
+			for (const item of items) {
+				out.push(item)
+				if (Array.isArray(item.submenu)) walk(item.submenu, out)
+			}
+			return out
+		}
+		for (const platform of ['darwin', 'linux', 'win32'] as const) {
+			for (const packaged of [false, true]) {
+				const items = walk(
+					menuTemplate({
+						labels: LABELS.en,
+						platform,
+						packaged,
+						appName: APP_TITLE,
+						send: () => {},
+						recent: [],
+						openRecent: () => {},
+						clearRecent: () => {},
+						language: 'en',
+						chooseLanguage: () => {},
+						stepPage: () => {},
+						hasWindow: true,
+					}),
+				)
+				expect(items.length, platform).toBeGreaterThan(10)
+				for (const item of items) {
+					const where = `${platform} ${item.label ?? item.role ?? item.id}`
+					expect(zoomRoles.has((item.role ?? '').toLowerCase()), where).toBe(false)
+					expect(zoomKeys.test(String(item.accelerator ?? '')), where).toBe(false)
+				}
+			}
+		}
+	})
+})

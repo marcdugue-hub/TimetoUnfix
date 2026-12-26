@@ -1480,3 +1480,150 @@ An online page that joins its board again after a lost connection SHALL start wi
 - **GIVEN** two participants on the same online board, the first has created a post-it, lost its connection and joined again
 - **WHEN** the first presses Cmd/Ctrl+Z
 - **THEN** both pages still show the post-it
+
+### Requirement: A command chosen in a menu is the undo step of its shortcut
+
+A command chosen in the context menu or in the board menu (see `stacking-order`) SHALL be recorded exactly as its shortcut is: Cut, Paste, Duplicate and Delete as one undo step each, which one Cmd/Ctrl+Z undoes and one Cmd/Ctrl+Shift+Z redoes; Copy, Select all, Fit to content and Zoom to 100 % as no step, keeping the redo stack. Opening and closing a menu SHALL add no step.
+
+#### Scenario: Cut from the menu is undone in one step
+- **WHEN** the user selects a Post-it, right clicks it, chooses Cut and presses Cmd/Ctrl+Z
+- **THEN** the Post-it is back at its place, and Cmd/Ctrl+Shift+Z removes it again
+
+#### Scenario: Paste from the menu is undone in one step
+- **WHEN** the user copies a Post-it, right clicks an empty place, chooses Paste and presses Cmd/Ctrl+Z
+- **THEN** the board holds the original Post-it alone, and Cmd/Ctrl+Shift+Z gives the pasted copy back
+
+#### Scenario: Duplicate from the menu is undone in one step
+- **WHEN** the user selects a Crew bar, right clicks it, chooses Duplicate and presses Cmd/Ctrl+Z
+- **THEN** the board holds the original Crew bar alone, and Cmd/Ctrl+Shift+Z gives the copy back
+
+#### Scenario: Delete from the menu is undone in one step
+- **WHEN** the user selects two Post-its, right clicks one of them, chooses Delete and presses Cmd/Ctrl+Z
+- **THEN** both Post-its are back at their places, and Cmd/Ctrl+Shift+Z removes them again
+
+#### Scenario: The view commands of the board menu add no step
+- **WHEN** the user creates a Post-it, presses Cmd/Ctrl+Z, then right clicks an empty place and chooses in turn Select all, Fit to content and Zoom to 100 %, each from a new right click
+- **THEN** the history holds no new step and Cmd/Ctrl+Shift+Z gives the Post-it back
+
+### Requirement: Flowchart symbol gestures use the edit history
+
+The system SHALL treat each placement, drawing, move, resize, label edit, style change and removal of Start and Subprocess as one undoable gesture under the rules for free shapes. Redo SHALL restore the same result and identity.
+
+#### Scenario: Undo and redo each flowchart placement and geometry gesture
+- **WHEN** the user places Start with a click, draws Subprocess with a drag, moves each shape and resizes each shape, then undoes the six gestures and redoes them
+- **THEN** each undo reverses exactly the preceding gesture, the two placements are removed in reverse order, and each redo restores its corresponding box and original shape id
+
+#### Scenario: Undo and redo each flowchart label style and deletion gesture
+- **WHEN** the user finishes editing both labels, applies one fill choice to the mixed selection and deletes both selected shapes, then undoes the four gestures and redoes them
+- **THEN** the first undo restores both shapes, the next undo restores the individual pre-change fills, the next two undo one label each, and the redos restore the edits and finally remove both shapes
+
+### Requirement: Editing the path of a connector is one undo step per gesture
+
+The system SHALL record one undo step for each completed insertion of a knot, removal of a knot, drag of a knot or of a control handle, and Reset path, and SHALL give back the former route and manual path on undo. A drag canceled with Escape and a press without a move SHALL record no step. Choosing another path SHALL be one step whose undo gives back the former route and manual path.
+
+#### Scenario: Inserting a knot is one undo step
+- **WHEN** the user Alt-clicks the line of a selected automatic curve connector, presses undo, then redo
+- **THEN** the undo gives back the automatic curve with no knot, and the redo gives back the knot and the same route as after the click
+
+#### Scenario: Removing a knot is one undo step
+- **WHEN** the user Alt Shift clicks the knot of a selected edited curve and presses undo
+- **THEN** the knot and its two control handles are back where they were
+
+#### Scenario: Dragging a knot is one undo step
+- **WHEN** the user drags the knot of a selected edited curve 100 pixels to the right, releases and presses undo
+- **THEN** the knot and the route are back where they were before the press, after one undo
+
+#### Scenario: Dragging a control handle is one undo step
+- **WHEN** the user drags a control handle of a selected automatic curve 60 pixels down, releases and presses undo
+- **THEN** the connector is the automatic curve again and holds no manual path
+
+#### Scenario: Reset path is one undo step
+- **WHEN** the user presses Reset path on a selected edited curve and presses undo
+- **THEN** the manual path and its knot are back
+
+#### Scenario: Undoing a path choice gives the manual path back
+- **WHEN** the user chooses the straight entry of the path palette for a selected edited curve and presses undo
+- **THEN** the connector holds the route `curve` and its former manual path, knot included
+
+#### Scenario: A canceled knot drag records no step
+- **WHEN** the user drags the knot of a selected edited curve, presses Escape before releasing, releases and presses undo
+- **THEN** the undo gives back the state before the knot was inserted, not a state of the canceled drag
+
+### Requirement: Editing a right-angle route is one undo step per gesture
+
+The system SHALL record one undo step for each completed insertion of a point, removal of a point, drag of a point, drag of a segment and Reset path on a right-angle connector, and SHALL give back the former route and `waypoints` on undo (none when the connector had its automatic route). A drag canceled with Escape and a press without a move SHALL record no step. Choosing another path SHALL be one step whose undo gives back the route `elbow` and the former `waypoints`.
+
+#### Scenario: Inserting a point on a right-angle route is one undo step
+- **WHEN** the user Alt-clicks the line of a selected right-angle connector that holds its automatic route, presses undo, then redo
+- **THEN** the undo gives back the automatic route with no `waypoints`, and the redo gives back the inserted point and the same route as after the click
+
+#### Scenario: Removing a point of a right-angle route is one undo step
+- **WHEN** the user Alt Shift clicks an inserted point of a selected right-angle connector and presses undo
+- **THEN** the point is back where it was and the route is the same as before the click
+
+#### Scenario: Dragging a segment is one undo step
+- **WHEN** the user drags the middle segment handle of a selected right-angle connector that holds its automatic route 40 pixels to the right, releases and presses undo
+- **THEN** the connector holds its automatic route again and no `waypoints`, after one undo
+
+#### Scenario: Dragging an elbow is one undo step
+- **WHEN** the user drags an elbow of a selected right-angle connector 30 pixels down, releases, presses undo and then redo
+- **THEN** the undo gives back the route before the press and the redo the route after the release
+
+#### Scenario: Reset path of a right-angle route is one undo step
+- **WHEN** the user presses Reset path on a selected right-angle connector that holds a manual route and presses undo
+- **THEN** the manual route and its points are back
+
+#### Scenario: Undoing a path choice gives the right-angle route back
+- **WHEN** the user chooses the curve entry of the path palette for a selected right-angle connector that holds a manual route and presses undo
+- **THEN** the connector holds the route `elbow` and its former `waypoints`
+
+#### Scenario: A canceled segment drag records no step
+- **WHEN** the user inserts a point on a selected right-angle connector, drags a segment handle, presses Escape before releasing, releases and presses undo
+- **THEN** the undo gives back the state before the point was inserted, not a state of the canceled drag
+
+### Requirement: Changing the tool set of a page is one undo step
+
+The system SHALL record one undo step for each press of a switch of the Tools dialog (see "Setting the tool set of a page from its menu" in `pages`), by the pointer or by the keyboard, in the one history of the document: undo SHALL give the page both columns of the tool set it had before the press, and redo those after it, and the tools the page offers SHALL follow at once (see `icon-toolbar`, "The palette offers the families of the tool set of the current page"), an armed tool of a family that becomes hidden being disarmed. The step SHALL belong to the page whose tool set it changes, whether or not that page was current when it was made: an undo or a redo of it while another page is current SHALL make that page current first, with the selection and the camera it remembered, as for a background (see "Changing the background color of a page is one undo step"). Opening the menu of actions, opening and closing the Tools dialog, Escape and the Close button SHALL NOT be undo steps. The step SHALL mark the document modified by the history marker, as any step does, and an undo back to the saved state SHALL leave it unmodified (see "The document knows whether it has changed since it was saved"). Creating and duplicating a page keep their one step, which holds the tool set the new page takes. Online, the step is the page's own: undo SHALL skip it when another participant changed the tool set of that page (either column) or deleted that page since, as it skips any step another participant changed since (see "Undo skips a step another participant changed since").
+
+#### Scenario: Undo and redo of a switch of the Tools dialog
+- **WHEN** the user turns the Diagram switch of the Owner column off in the Tools dialog of the current page, closes the dialog and the page list, presses undo once and then redo once
+- **THEN** the undo shows the Shapes group in the palette again and the redo hides it again
+
+#### Scenario: Two presses are two steps
+- **WHEN** the user turns the Diagram switch and then the unFIX switch of the Owner column off in the Tools dialog of the current page, closes the dialog and the page list, and presses undo once
+- **THEN** the palette shows the Crews group and no Shapes group
+
+#### Scenario: Undo of a tool set of another page makes that page current
+- **WHEN** "Page 1" is current, the user turns the Diagram switch of the Owner column off in the Tools dialog of "Page 2", closes the dialog and the page list, and presses undo once
+- **THEN** "Page 2" is current and its palette shows the Shapes group, and a redo hides the Shapes group again without switching page
+
+#### Scenario: The Tools dialog adds no step
+- **WHEN** the user draws a rectangle, opens the Tools dialog of the current page, presses Escape, opens it again and presses Close, closes the page list, and presses undo once
+- **THEN** the rectangle is gone, the dialog having added no step
+
+#### Scenario: Changing a tool set marks the document
+- **WHEN** the user saves a document, turns the Common switch of the Participants column off in the Tools dialog of the current page, and then presses undo once after closing the dialog and the page list
+- **THEN** the document is modified after the change and no longer modified after the undo
+
+#### Scenario: Undo of a created page removes its inherited tool set
+- **WHEN** the current page hides the Diagram family in its Owner column, the user creates a page from the page list, closes the list, presses undo once and then redo once
+- **THEN** the undo leaves one page, whose palette shows no Shapes group, and the redo gives back the second page, current, whose palette shows no Shapes group
+
+#### Scenario: A change that changes nothing adds no step
+- **GIVEN** a page that offers the Diagram family in its Owner column and a redo stack of one step
+- **WHEN** the core is asked to show the Diagram family in the Owner column of that page
+- **THEN** no step is recorded, the redo stack still holds its step, and the document is not modified
+
+#### Scenario: Undo skips a tool set another owner changed since
+- **GIVEN** a session on a board of the page "Today" whose last own step turned the Diagram family off in the Owner column of "Today"
+- **WHEN** a remote patch of another owner then hides the Common family in the Participants column of "Today", and the session undoes once
+- **THEN** the undo skips the step of the tool set, gives no patch, and "Today" still hides the Diagram family in its Owner column and the Common family in its Participants column
+
+### Requirement: Inserting a template page is one undo step
+
+Choosing a template in the Templates menu (spec `page-template-use`) SHALL record one undo step, however many shapes and images the template holds. Undo SHALL remove the inserted page with all its content and make current the page that was current before; redo SHALL bring the page back at the end of the list, current, with the same page, shape and group ids. A refused insertion SHALL record no step and SHALL NOT clear the redo stack.
+
+#### Scenario: Undo removes the inserted page and redo brings it back
+- **GIVEN** a signed-in owner A on its online board of one page "Today", and a server whose catalogue holds `team-start`, one page "Teams" holding a Base and a Post-it
+- **WHEN** A chooses "Team start" in the Templates menu, presses Cmd/Ctrl+Z, then Cmd/Ctrl+Shift+Z
+- **THEN** after the undo the page list holds "Today" alone and "Today" is current; after the redo it holds "Today" then "Teams", "Teams" is current with its Base and Post-it under the same ids as after the insertion, and one more Cmd/Ctrl+Z removes "Teams" again

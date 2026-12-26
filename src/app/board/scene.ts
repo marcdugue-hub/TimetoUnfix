@@ -3,10 +3,12 @@ import type {
 	Camera,
 	Connector,
 	Delta,
+	DropGhost,
 	GroupOutline,
 	Guide,
 	LegendRow,
 	Outline,
+	PathHandles,
 	Shape,
 	ShapeDef,
 	SizeGuide,
@@ -182,6 +184,12 @@ const FRAME_FONT =
 	'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
 /** The radius of the disc on each end of a selected connector, in screen pixels (design D12). */
 const END_HANDLE_RADIUS = 5
+/** The radius of a control handle of a curve and the side of a knot, in screen pixels. */
+const PATH_CONTROL_RADIUS = 4
+const PATH_KNOT_SIZE = 9
+/** The bar of a segment handle of a right-angle connector, in screen pixels (edit-orthogonal-connectors, design D4). */
+const PATH_SEGMENT_LENGTH = 12
+const PATH_SEGMENT_THICKNESS = 4
 /** A connection handle (connectors-draw, design D7): a disc 10 screen pixels wide, ringed white. */
 const CONNECT_HANDLE_RADIUS = 5
 const CONNECT_HANDLE_RING = 1.5
@@ -253,6 +261,12 @@ export class Scene {
 	/** The guides of a running gesture: in camera space, above the shapes and below the overlay. */
 	private readonly guidesLayer: SVGGElement
 	private guidesSignature = ''
+	/**
+	 * The ghost of a palette tile dragged over the board (change `palette-drag-drop`, design D4):
+	 * in camera space, above the shapes and below the guides, half transparent, taking no press.
+	 */
+	private readonly ghostLayer: SVGGElement
+	private ghostSignature = ''
 	private readonly overlay: SVGGElement
 	/** The resize handles: in screen pixels, outside the camera group, so they keep their size. */
 	private readonly handles: SVGGElement
@@ -391,8 +405,10 @@ export class Scene {
 		this.shapes = svg('g')
 		this.guidesLayer = svg('g', { 'pointer-events': 'none' })
 		this.guidesLayer.setAttribute('data-testid', 'guides')
+		this.ghostLayer = svg('g', { 'pointer-events': 'none', opacity: 0.5 })
+		this.ghostLayer.setAttribute('data-testid', 'drop-ghost')
 		this.overlay = svg('g', { 'pointer-events': 'none' })
-		this.camera.append(this.shapes, this.guidesLayer, this.overlay)
+		this.camera.append(this.shapes, this.ghostLayer, this.guidesLayer, this.overlay)
 		this.groupOutlines = svg('g', { 'pointer-events': 'none' })
 		this.brush = svg('g', { 'pointer-events': 'none' })
 		this.handles = svg('g')
@@ -526,6 +542,7 @@ export class Scene {
 		this.lastCamera = delta.camera
 		this.drawCamera(this.viewOverride ?? delta.camera)
 		this.drawFrames(delta.camera)
+		this.drawGhost(delta.dropGhost)
 		this.drawGuides(delta.guides, delta.sizeGuides)
 		this.drawBrush(delta.brush, delta.camera)
 		this.drawHandles(delta)
@@ -1373,10 +1390,15 @@ export class Scene {
 			ends.push({ id: o.id, end: 'from', x: first[0], y: first[1] })
 			ends.push({ id: o.id, end: 'to', x: last[0], y: last[1] })
 		}
-		const signature = `${ends.map((e) => `${e.id},${e.end},${e.x},${e.y}`).join('|')}#${c.x},${c.y},${c.zoom}`
+		const path = delta.pathHandles
+		const pathSignature = path
+			? `${path.knots.map((k) => `${k.x},${k.y}`).join(';')}/${path.controls.map((h) => `${h.x},${h.y},${h.knotX},${h.knotY}`).join(';')}/${path.segments.map((g) => `${g.x},${g.y},${g.horizontal}`).join(';')}`
+			: ''
+		const signature = `${ends.map((e) => `${e.id},${e.end},${e.x},${e.y}`).join('|')}#${pathSignature}#${c.x},${c.y},${c.zoom}`
 		if (signature === this.endHandlesSignature) return
 		this.endHandlesSignature = signature
 		this.endHandles.replaceChildren(
+			...(path ? this.pathHandleNodes(path, c) : []),
 			...ends.map((e) => {
 				const node = svg('circle', {
 					cx: (e.x - c.x) * c.zoom,
@@ -1392,6 +1414,96 @@ export class Scene {
 				return node
 			}),
 		)
+	}
+
+	/**
+	 * The path handles of the only selected curve connector (change `edit-bezier-connectors`,
+	 * design D4), in screen pixels under the end handles: a thin arm from each control handle to
+	 * its knot or end, a blue disc per control handle and a white square with a blue outline per
+	 * interior knot. Each carries its index in the route and its document point as data; the press
+	 * on them goes to the core, which decides.
+	 */
+	private pathHandleNodes(path: PathHandles, c: Camera): SVGElement[] {
+		const sx = (x: number) => (x - c.x) * c.zoom
+		const sy = (y: number) => (y - c.y) * c.zoom
+		const tag = (node: SVGElement, part: string, index: number, x: number, y: number) => {
+			node.setAttribute('data-part', part)
+			node.setAttribute('data-index', String(index))
+			node.setAttribute('data-x', String(x))
+			node.setAttribute('data-y', String(y))
+			return node
+		}
+		const arms = path.controls.map((h) =>
+			tag(
+				svg('line', {
+					x1: sx(h.x),
+					y1: sy(h.y),
+					x2: sx(h.knotX),
+					y2: sy(h.knotY),
+					stroke: HANDLE_COLOR,
+					'stroke-width': 1,
+				}),
+				'path-arm',
+				h.index,
+				h.x,
+				h.y,
+			),
+		)
+		const controls = path.controls.map((h) =>
+			tag(
+				svg('circle', {
+					cx: sx(h.x),
+					cy: sy(h.y),
+					r: PATH_CONTROL_RADIUS,
+					fill: HANDLE_COLOR,
+					stroke: '#fff',
+					'stroke-width': 1,
+				}),
+				'path-control',
+				h.index,
+				h.x,
+				h.y,
+			),
+		)
+		const knots = path.knots.map((k) =>
+			tag(
+				svg('rect', {
+					x: sx(k.x) - PATH_KNOT_SIZE / 2,
+					y: sy(k.y) - PATH_KNOT_SIZE / 2,
+					width: PATH_KNOT_SIZE,
+					height: PATH_KNOT_SIZE,
+					fill: '#fff',
+					stroke: HANDLE_COLOR,
+					'stroke-width': 1.5,
+				}),
+				'path-knot',
+				k.index,
+				k.x,
+				k.y,
+			),
+		)
+		// A bar along each segment of a right-angle connector, blue with a white outline.
+		const segments = path.segments.map((g) => {
+			const [w, h] = g.horizontal
+				? [PATH_SEGMENT_LENGTH, PATH_SEGMENT_THICKNESS]
+				: [PATH_SEGMENT_THICKNESS, PATH_SEGMENT_LENGTH]
+			return tag(
+				svg('rect', {
+					x: sx(g.x) - w / 2,
+					y: sy(g.y) - h / 2,
+					width: w,
+					height: h,
+					fill: HANDLE_COLOR,
+					stroke: '#fff',
+					'stroke-width': 1,
+				}),
+				'path-segment',
+				g.index,
+				g.x,
+				g.y,
+			)
+		})
+		return [...arms, ...controls, ...segments, ...knots]
 	}
 
 	/**
@@ -1603,6 +1715,57 @@ export class Scene {
 			nodes.push(plusAt((brush.tip.x - c.x) * c.zoom, (brush.tip.y - c.y) * c.zoom))
 		}
 		this.brush.replaceChildren(...nodes)
+	}
+
+	/**
+	 * The ghost of a dragged palette tile (change `palette-drag-drop`, design D4): the figure of its
+	 * kind at the box the drop would give, drawn by the functions that draw its shape (the figure,
+	 * the avatar, the disc and its pictogram), so that it cannot disagree with the shape. A kind
+	 * whose figure paints nothing shows the dashed outline of its box.
+	 */
+	private drawGhost(ghost: DropGhost | undefined): void {
+		const signature = ghost ? `${ghost.kind},${ghost.x},${ghost.y},${ghost.w},${ghost.h}` : ''
+		if (signature === this.ghostSignature) return
+		this.ghostSignature = signature
+		if (!ghost) {
+			this.ghostLayer.replaceChildren()
+			return
+		}
+		const def = this.definitions.get(ghost.kind)
+		const { w, h } = ghost
+		const group = svg('g', { transform: `translate(${ghost.x} ${ghost.y})` })
+		group.setAttribute('data-kind', ghost.kind)
+		const marker = isMarker(def, w, h)
+		const iconFill = def?.icon ? DISC_FILL : undefined
+		const drawing = def?.avatar
+			? avatarLayer(def.avatar, undefined, w, h)
+			: [
+					...figure(
+						def,
+						w,
+						h,
+						false,
+						1,
+						undefined,
+						def?.numbered ? { number: badgeNumber(undefined), stages: this.stages } : undefined,
+					),
+					...(marker ? markerLayer(def, w, h, iconFill) : iconLayer(def, w, h, iconFill)),
+				]
+		if (drawing.length === 0) {
+			const outline = svg('rect', {
+				width: w,
+				height: h,
+				fill: 'none',
+				stroke: SELECTION_COLOR,
+				'stroke-width': 1,
+				'stroke-dasharray': '4 3',
+				'vector-effect': 'non-scaling-stroke',
+			})
+			outline.setAttribute('data-part', 'body')
+			drawing.push(outline)
+		}
+		group.append(...drawing)
+		this.ghostLayer.replaceChildren(group)
 	}
 
 	/**
