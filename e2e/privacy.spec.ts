@@ -1,4 +1,5 @@
-import { expect, type Page, test } from '@playwright/test'
+import { resolve } from 'node:path'
+import { expect, type Locator, type Page, test } from '@playwright/test'
 import { boardPage, type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
 import { onDocuments } from './helpers/documents'
 import { linkAddress, makeLink, nameField, OWNER, openLink, ownerOn } from './helpers/links'
@@ -18,6 +19,8 @@ let bare: SignedInServer
 let german: SignedInServer
 /** A server stating how long its host keeps the log lines (change `privacy-reauth-retention`). */
 let retained: SignedInServer
+/** A server wearing the example theme of `deploy/theme/` (change `privacy-cards`). */
+let themed: SignedInServer
 
 test.beforeAll(async () => {
 	fake = await startFake()
@@ -29,6 +32,11 @@ test.beforeAll(async () => {
 	bare = await startSignedIn(fake, [OWNER])
 	german = await startSignedIn(fake, [OWNER], ['privacy_country = "DE"'])
 	retained = await startSignedIn(fake, [OWNER], ['log_retention_days = 14'])
+	themed = await startSignedIn(
+		fake,
+		[OWNER],
+		[`theme_dir = ${JSON.stringify(resolve('deploy/theme'))}`],
+	)
 })
 
 test.afterAll(async () => {
@@ -36,6 +44,7 @@ test.afterAll(async () => {
 	await bare?.stop()
 	await german?.stop()
 	await retained?.stop()
+	await themed?.stop()
 	await fake?.stop()
 })
 
@@ -278,5 +287,131 @@ test.describe('The privacy page is written in both languages', () => {
 		await expect(page.getByTestId('sign-in-screen')).toBeVisible()
 		await expect(page.getByRole('link', { name: 'Confidentialité', exact: true })).toBeVisible()
 		await page.context().close()
+	})
+})
+
+/** The computed value of the CSS property `property` of `locator`. */
+function computed(locator: Locator, property: string): Promise<string> {
+	return locator.evaluate(
+		(element, name) => getComputedStyle(element).getPropertyValue(name),
+		property,
+	)
+}
+
+/** The labels of the sections of the privacy page, in document order. */
+function sectionOrder(page: Page): Promise<string[]> {
+	return page
+		.locator('section[aria-label]')
+		.evaluateAll((sections) => sections.map((s) => s.getAttribute('aria-label') ?? ''))
+}
+
+/** The WCAG 2.1 contrast ratio of two opaque `rgb()` colours. */
+function contrast(a: string, b: string): number {
+	const luminance = (colour: string): number => {
+		const channels = (colour.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number)
+		const [r = 0, g = 0, bl = 0] = channels.map((c) => {
+			const v = c / 255
+			return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+		})
+		return 0.2126 * r + 0.7152 * g + 0.0722 * bl
+	}
+	const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+	return ((high ?? 0) + 0.05) / ((low ?? 0) + 0.05)
+}
+
+test.describe('The privacy page shows its sections as cards', () => {
+	test('The privacy sections are cards on the page background', async ({ browser }) => {
+		const context = await browser.newContext({
+			locale: 'en-US',
+			viewport: { width: 1280, height: 800 },
+		})
+		const page = await context.newPage()
+		await page.goto(privacyPage(server))
+		await expect(page.getByRole('heading', { level: 1, name: 'Privacy' })).toBeVisible()
+		expect(await computed(page.getByTestId('privacy-page'), 'background-color')).toBe(
+			'rgb(244, 244, 244)',
+		)
+		expect(await sectionOrder(page)).toEqual([...SECTIONS])
+		for (const name of SECTIONS) {
+			const card = privacySection(page, name)
+			expect(await computed(card, 'background-color'), name).toBe('rgb(255, 255, 255)')
+			expect(await computed(card, 'border-top-width'), name).toBe('1px')
+			expect(await computed(card, 'border-top-style'), name).toBe('solid')
+			expect(await computed(card, 'border-top-color'), name).toBe('rgb(208, 208, 208)')
+			expect(await computed(card, 'border-top-left-radius'), name).toBe('8px')
+		}
+		const title = page.getByRole('heading', { level: 1, name: 'Privacy' })
+		expect(await title.evaluate((h) => h.closest('section') === null)).toBe(true)
+		await context.close()
+	})
+
+	test('The privacy cards stay readable under the example theme', async ({ browser }) => {
+		const context = await browser.newContext({ locale: 'en-US' })
+		const page = await context.newPage()
+		await page.goto(privacyPage(themed))
+		await expect(page.getByRole('heading', { level: 1, name: 'Privacy' })).toBeVisible()
+		// The example theme is served: its background token reaches the page.
+		await expect
+			.poll(async () => (await computed(page.locator('html'), '--ttufx-color-background')).trim())
+			.toBe('#f4f6f8')
+		for (const name of SECTIONS) {
+			const card = privacySection(page, name)
+			const background = await computed(card, 'background-color')
+			expect(background, name).toBe('rgb(255, 255, 255)')
+			expect(await computed(card, 'border-top-width'), name).toBe('1px')
+			expect(await computed(card, 'border-top-style'), name).toBe('solid')
+			expect(await computed(card, 'border-top-color'), name).toBe('rgb(208, 208, 208)')
+			const texts = card.locator('h2, p, li')
+			for (const text of await texts.all()) {
+				const colour = await computed(text, 'color')
+				expect(contrast(colour, background), `${name}: ${colour}`).toBeGreaterThanOrEqual(4.5)
+			}
+		}
+		await context.close()
+	})
+
+	test('The privacy cards fit a phone screen', async ({ browser }) => {
+		const context = await browser.newContext({
+			locale: 'en-US',
+			viewport: { width: 390, height: 844 },
+		})
+		const page = await context.newPage()
+		await page.goto(privacyPage(server))
+		await expect(page.getByRole('heading', { level: 1, name: 'Privacy' })).toBeVisible()
+		for (const name of SECTIONS) {
+			const card = privacySection(page, name)
+			expect(await computed(card, 'background-color'), name).toBe('rgb(255, 255, 255)')
+			const found = await card.boundingBox()
+			if (found === null) throw new Error(`no box for ${name}`)
+			expect(found.x, name).toBeGreaterThanOrEqual(0)
+			expect(found.x + found.width, name).toBeLessThanOrEqual(390)
+		}
+		const scrolls = (locator: Locator) =>
+			locator.evaluate((element) => element.scrollWidth <= element.clientWidth)
+		expect(await scrolls(page.getByTestId('privacy-page'))).toBe(true)
+		expect(await scrolls(page.locator('html'))).toBe(true)
+		await context.close()
+	})
+
+	test('The first list of a privacy card sits as close to its heading as a first paragraph', async ({
+		browser,
+	}) => {
+		const context = await browser.newContext({
+			locale: 'en-US',
+			viewport: { width: 1280, height: 800 },
+		})
+		const page = await context.newPage()
+		await page.goto(privacyPage(server))
+		await expect(page.getByRole('heading', { level: 1, name: 'Privacy' })).toBeVisible()
+		/** The space between the heading of the section `name` and the first block after it. */
+		const gap = (name: string) =>
+			privacySection(page, name).evaluate((section) => {
+				const heading = section.querySelector('h2')
+				const next = heading?.nextElementSibling
+				if (!heading || !next) throw new Error('no heading or block')
+				return next.getBoundingClientRect().top - heading.getBoundingClientRect().bottom
+			})
+		expect(await gap('How long')).toBe(await gap('What is stored'))
+		await context.close()
 	})
 })
