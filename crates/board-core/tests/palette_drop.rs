@@ -223,4 +223,21 @@ mod a_dropped_element_is_placed_like_a_click_placement {
         });
         assert_eq!(now.editing, Some(note.id.clone()), "its text opens");
     }
+
+    /// A dropped element is placed like a click placement › A dropped Crew snaps to an alignment
+    /// guide
+    #[test]
+    fn a_dropped_crew_snaps_to_an_alignment_guide() {
+        // The guides on (the default), the magnet off.
+        let mut e = editor(vec![shape(
+            "C",
+            "crewBar",
+            None,
+            (100.0, 100.0, 452.0, 44.0),
+        )]);
+        // The default box centred on (329, 300) starts at x = 103: 3 screen pixels from the bar.
+        palette_drop(&mut e, "crewBar", 329.0, 300.0);
+        let bar = created(&e, &["C"]);
+        assert_eq!(bar.x, 100.0);
+    }
 }
