@@ -1,7 +1,9 @@
 import { expect, type Page, test } from '@playwright/test'
 import {
 	armTool,
+	click,
 	defaultSizeOf,
+	drag,
 	dragButton,
 	dragTile,
 	editingId,
@@ -13,6 +15,7 @@ import {
 	readShapes,
 	seed,
 	selectedIds,
+	setCamera,
 	toScreen,
 	undo,
 } from './helpers'
@@ -109,5 +112,36 @@ test.describe('A palette tile can be dragged onto the board', () => {
 			await undo(page)
 			await expect.poll(() => readShapes(page), kind).toEqual([])
 		}
+	})
+})
+
+/** Drops the tile of `kind` at a document point, through its client point. */
+async function dropAt(page: Page, kind: string, at: { x: number; y: number }): Promise<void> {
+	await dragTile(page, kind, await toScreen(page, at))
+}
+
+/** The one shape of the document that is not among `seeded`. */
+async function createdShape(page: Page, seeded: string[]) {
+	const fresh = (await readShapes(page)).filter((s) => !seeded.includes(s.id))
+	expect(fresh).toHaveLength(1)
+	const [shape] = fresh
+	if (!shape) throw new Error('no shape created')
+	return shape
+}
+
+test.describe('A dropped element is placed like a click placement', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('A drop is exact when the camera is moved and zoomed', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await setCamera(page, { x: -317, y: 143, zoom: 1.5 })
+		await dragTile(page, 'crewBar', DROP)
+		const created = await createdShape(page, [])
+		const center = await screenCenterOf(page, created.id)
+		expect(Math.abs(center.x - DROP.x)).toBeLessThanOrEqual(1)
+		expect(Math.abs(center.y - DROP.y)).toBeLessThanOrEqual(1)
+		expect({ w: created.w, h: created.h }).toEqual(await defaultSizeOf(page, 'crewBar'))
 	})
 })
