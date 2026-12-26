@@ -354,3 +354,26 @@ mod a_drag_that_does_not_end_on_the_board_creates_nothing {
         })
     }
 }
+
+mod one_drop_is_one_undo_step {
+    use super::*;
+
+    /// One drop is one undo step › Undo removes the dropped element and redo brings it back
+    #[test]
+    fn undo_removes_the_dropped_element_and_redo_brings_it_back() {
+        let mut e = editor(vec![shape("A", "base", None, (100.0, 100.0, 300.0, 300.0))]);
+        guides_off(&mut e);
+        let seeded = e.document().shapes.clone();
+        let steps = e.undo_count();
+        palette_drop(&mut e, "crewBar", 250.0, 250.0);
+        assert_eq!(e.undo_count(), steps + 1);
+        let bar = e.document().shapes[1].clone();
+        assert_eq!(bar.parent.as_ref().map(|p| p.0.as_str()), Some("A"));
+        e.handle(Input::Undo { t: 0.0 });
+        assert_eq!(e.document().shapes, seeded);
+        e.handle(Input::Redo { t: 0.0 });
+        assert_eq!(e.document().shapes.len(), 2);
+        let back = e.document().find(&bar.id).expect("the bar is back").clone();
+        assert_eq!(back, bar, "same id, place and parent");
+    }
+}
