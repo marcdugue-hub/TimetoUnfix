@@ -57,8 +57,11 @@ export async function dragButton(
 
 /** The client box of the ghost of a dragged tile, or null when no ghost is drawn. */
 export async function ghostBox(page: Page): Promise<Rect | null> {
-	const ghost = page.locator('[data-testid="drop-ghost"] > *').first()
-	if ((await ghost.count()) === 0) return null
+	const layer = page.locator('[data-testid="drop-ghost"]')
+	if ((await layer.locator('*').count()) === 0) return null
+	// The figure of the ghost, as for a shape: a pictogram may sit astride its outline.
+	const body = layer.locator('[data-part="body"]').first()
+	const ghost = (await body.count()) > 0 ? body : layer.locator('> *').first()
 	const box = await ghost.boundingBox()
 	return box ? { x: box.x, y: box.y, w: box.width, h: box.height } : null
 }

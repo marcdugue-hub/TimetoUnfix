@@ -15,6 +15,8 @@ import {
 	PALETTE_COMMANDS,
 	paletteTiles,
 	pressedTools,
+	readGuides,
+	readHistory,
 	readShape,
 	readShapes,
 	seed,
@@ -231,5 +233,89 @@ test.describe('A dropped element is placed like a click placement', () => {
 		expect(created.kind).toBe('postIt')
 		expect(created.parent).toBeUndefined()
 		expect(await editingId(page)).toBe(created.id)
+	})
+})
+
+/** The client centre of the palette, where a dragged tile is released to cancel. */
+async function overPalette(page: Page) {
+	const box = await page.getByTestId('palette').boundingBox()
+	if (!box) throw new Error('no palette')
+	return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+}
+
+test.describe('A ghost previews the drop', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('A ghost follows the pointer over the board', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await setCamera(page, { x: 0, y: 0, zoom: 2 })
+		const before = await readHistory(page)
+		await dragTile(page, 'crewBar', DROP, { hold: true })
+		const ghost = await ghostBox(page)
+		if (!ghost) throw new Error('no ghost drawn')
+		const size = await defaultSizeOf(page, 'crewBar')
+		// The box Chromium reports includes the 2 px stroke.
+		expect(Math.abs(ghost.w - size.w * 2)).toBeLessThanOrEqual(3)
+		expect(Math.abs(ghost.h - size.h * 2)).toBeLessThanOrEqual(3)
+		expect(Math.abs(ghost.x + ghost.w / 2 - DROP.x)).toBeLessThanOrEqual(1.5)
+		expect(Math.abs(ghost.y + ghost.h / 2 - DROP.y)).toBeLessThanOrEqual(1.5)
+		expect(await readShapes(page)).toEqual([])
+		expect(await readHistory(page)).toEqual(before)
+		const back = await overPalette(page)
+		await page.mouse.move(back.x, back.y, { steps: 5 })
+		await page.mouse.up()
+	})
+
+	test('The ghost shows the guide of the drop', async ({ page }) => {
+		await seed(page, { shapes: [bar('C', undefined, 100, 100, 452, 44)] })
+		await setCamera(page, { x: 0, y: 0, zoom: 1 })
+		// The default box centred on (329, 300) starts at x = 103: 3 screen pixels from the bar.
+		await dragTile(page, 'crewBar', await toScreen(page, { x: 329, y: 300 }), { hold: true })
+		const ghost = await ghostBox(page)
+		if (!ghost) throw new Error('no ghost drawn')
+		const edge = await toScreen(page, { x: 100, y: 100 })
+		expect(Math.abs(ghost.x - edge.x)).toBeLessThanOrEqual(1.5)
+		const lines = (await readGuides(page)).lines
+		expect(lines.some((l) => l.axis === 'vertical' && l.at === 100)).toBe(true)
+		const back = await overPalette(page)
+		await page.mouse.move(back.x, back.y, { steps: 5 })
+		await page.mouse.up()
+	})
+
+	test('No ghost over the palette', async ({ page }) => {
+		await seed(page, { shapes: [bar('C', undefined, 100, 100, 452, 44)] })
+		await setCamera(page, { x: 0, y: 0, zoom: 1 })
+		await dragTile(page, 'crewBar', await toScreen(page, { x: 329, y: 300 }), { hold: true })
+		expect(await ghostBox(page)).not.toBeNull()
+		expect((await readGuides(page)).lines).not.toEqual([])
+		const back = await overPalette(page)
+		await page.mouse.move(back.x, back.y, { steps: 5 })
+		expect(await ghostBox(page)).toBeNull()
+		expect((await readGuides(page)).lines).toEqual([])
+		await page.mouse.up()
+	})
+})
+
+test.describe('A drag that does not end on the board creates nothing', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('Escape cancels the drag', async ({ page }) => {
+		await seed(page, { shapes: [bar('C', undefined, 100, 100, 452, 44)] })
+		await setCamera(page, { x: 0, y: 0, zoom: 1 })
+		await click(page, { x: 300, y: 122 })
+		await armTool(page, 'postIt')
+		const selected = await selectedIds(page)
+		expect(selected).toEqual(['C'])
+		const before = await readHistory(page)
+		await dragTile(page, 'crewBar', DROP, { escape: true })
+		expect((await readShapes(page)).map((s) => s.id)).toEqual(['C'])
+		expect(await ghostBox(page)).toBeNull()
+		expect(await readHistory(page)).toEqual(before)
+		expect(await selectedIds(page)).toEqual(selected)
+		expect(await pressedTools(page)).toEqual(['postIt'])
 	})
 })
