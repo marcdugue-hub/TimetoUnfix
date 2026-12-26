@@ -164,4 +164,25 @@ mod a_dropped_element_is_placed_like_a_click_placement {
         let bar = created(&e, &["A"]);
         assert_eq!(bar.parent.as_ref().map(|p| p.0.as_str()), Some("A"));
     }
+
+    /// A dropped element is placed like a click placement › An avatar dropped on a Crew takes it
+    /// for parent
+    #[test]
+    fn an_avatar_dropped_on_a_crew_takes_it_for_parent() {
+        let mut e = editor(vec![shape(
+            "C",
+            "crewBar",
+            None,
+            (100.0, 100.0, 452.0, 44.0),
+        )]);
+        guides_off(&mut e);
+        palette_drop(&mut e, "avatar", 300.0, 122.0);
+        let avatar = created(&e, &["C"]);
+        assert_eq!(avatar.parent.as_ref().map(|p| p.0.as_str()), Some("C"));
+        assert_eq!(
+            ids(&e),
+            ["C".to_owned(), avatar.id.0.clone()],
+            "drawn in front of the bar"
+        );
+    }
 }
