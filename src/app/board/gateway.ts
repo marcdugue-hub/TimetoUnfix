@@ -44,6 +44,7 @@ import init, {
 	Board,
 	command_schema,
 	connector_label_point,
+	drag_distance,
 	encode_document,
 	is_marked_copy,
 	kinds,
@@ -959,6 +960,14 @@ export class BoardGateway {
 	 */
 	setDeviceClass(cls: DeviceClass): void {
 		this.deviceClass = cls
+	}
+
+	/**
+	 * The drag distance of the board in screen pixels, read from the core (change
+	 * `palette-drag-drop`, design D4): a press on a palette tile that moves this far is a drag.
+	 */
+	dragDistance(): number {
+		return drag_distance()
 	}
 
 	/**

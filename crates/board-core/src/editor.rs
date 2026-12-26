@@ -33,8 +33,9 @@ use board_model::{
 };
 
 /// Screen pixels the pointer must travel before a press becomes a drag
-/// (`board-interaction`, Pointing before dragging).
-const DRAG_DISTANCE: f64 = 4.0;
+/// (`board-interaction`, Pointing before dragging). The page reads it for a palette drag through
+/// the binding (change `palette-drag-drop`, design D4).
+pub const DRAG_DISTANCE: f64 = 4.0;
 /// Screen pixels around a Base outline, or a member, that still count as a hit
 /// (`board-interaction`, Selecting shapes).
 const HIT_MARGIN: f64 = 3.0;

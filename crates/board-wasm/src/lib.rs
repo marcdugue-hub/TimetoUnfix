@@ -123,7 +123,7 @@ pub fn max_image_bytes() -> u32 {
 /// page starts a palette drag at the same distance as a drag on the board, without repeating it.
 #[wasm_bindgen]
 pub fn drag_distance() -> f64 {
-    0.0
+    board_core::editor::DRAG_DISTANCE
 }
 
 /// The rows of the legend (spec `legend`, design D3): a key and numbers each, never a text. The page
