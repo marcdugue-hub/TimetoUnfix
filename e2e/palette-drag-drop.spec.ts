@@ -3,6 +3,7 @@ import {
 	armTool,
 	bar,
 	base,
+	boxOf,
 	click,
 	defaultSizeOf,
 	drag,
@@ -191,5 +192,31 @@ test.describe('A dropped element is placed like a click placement', () => {
 		expect(created.kind).toBe('avatar')
 		expect(created.parent).toBe('C')
 		expect((await readShapes(page)).map((s) => s.id)).toEqual(['C', created.id])
+	})
+
+	test('A dropped Base keeps clear of another Base', async ({ page }) => {
+		await seed(page, {
+			shapes: [base('A', 100, 100, 300, 300)],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await setCamera(page, { x: 0, y: 0, zoom: 1 })
+		const at = { x: 380, y: 250 }
+		await dropAt(page, 'baseStronglyAligned', at)
+		const dropped = await createdShape(page, ['A'])
+		// It touches no other Base.
+		const overlaps =
+			dropped.x < 400 &&
+			dropped.x + dropped.w > 100 &&
+			dropped.y < 400 &&
+			dropped.y + dropped.h > 100
+		expect(overlaps).toBe(false)
+		// The same place as a click placement at that point.
+		if ((await editingId(page)) !== null) await page.keyboard.press('Escape')
+		await undo(page)
+		await expect.poll(() => readShapes(page)).toHaveLength(1)
+		await armTool(page, 'baseStronglyAligned')
+		await click(page, at)
+		const clicked = await createdShape(page, ['A'])
+		expect(boxOf(dropped)).toEqual(boxOf(clicked))
 	})
 })
