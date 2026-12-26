@@ -2,7 +2,8 @@
 # the AppImage). On main, so that packaging cannot rot unseen, with the same deny-list as e2e.yml
 # plus the workflows that cannot change what is packaged. On a pull request it runs only when a
 # file that can break packaging is touched (an allow-list on purpose: the point is to catch a
-# packaging break before the merge, not to run on every change).
+# packaging break before the merge, not to run on every change). It can also be started by hand
+# (workflow_dispatch).
 name: Package smoke
 
 on:
@@ -42,6 +43,7 @@ on:
       - ".github/workflows/package-smoke.yml"
       - ".github/workflows/package-linux.yml"
       - ".github/workflows/package.yml"
+  workflow_dispatch:
 
 concurrency:
   group: package-smoke-${{ github.ref }}
