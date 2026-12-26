@@ -179,4 +179,17 @@ test.describe('A dropped element is placed like a click placement', () => {
 		await drag(page, { x: 250, y: 140 }, { x: 350, y: 140 })
 		await expect.poll(async () => (await readShape(page, created.id)).x).toBe(created.x + 100)
 	})
+
+	test('An avatar dropped on a Crew takes it for parent', async ({ page }) => {
+		await seed(page, {
+			shapes: [bar('C', undefined, 100, 100, 452, 44)],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await setCamera(page, { x: 0, y: 0, zoom: 1 })
+		await dropAt(page, 'avatar', { x: 300, y: 122 })
+		const created = await createdShape(page, ['C'])
+		expect(created.kind).toBe('avatar')
+		expect(created.parent).toBe('C')
+		expect((await readShapes(page)).map((s) => s.id)).toEqual(['C', created.id])
+	})
 })
