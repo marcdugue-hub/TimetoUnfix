@@ -328,4 +328,16 @@ test.describe('A drag that does not end on the board creates nothing', () => {
 		expect(await pressedTools(page)).toEqual([])
 		expect(await ghostBox(page)).toBeNull()
 	})
+
+	test('A release over a toolbar creates nothing', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		const before = await readHistory(page)
+		const zoom = await page.getByTestId('zoom-controls').boundingBox()
+		if (!zoom) throw new Error('no zoom controls')
+		const over = { x: zoom.x + zoom.width / 2, y: zoom.y + zoom.height / 2 }
+		await dragTile(page, 'crewBar', over, { via: [DROP] })
+		expect(await readShapes(page)).toEqual([])
+		expect(await readHistory(page)).toEqual(before)
+		expect(await ghostBox(page)).toBeNull()
+	})
 })
