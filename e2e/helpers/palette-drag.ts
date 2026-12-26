@@ -14,7 +14,9 @@ export interface DragTileOptions {
 
 /** The client centre of the palette tile of `kind`. */
 export async function tileCenter(page: Page, kind: string): Promise<Pt> {
-	const box = await page.getByTestId(`palette-${kind}`).boundingBox()
+	const tile = page.getByTestId(`palette-${kind}`)
+	await tile.scrollIntoViewIfNeeded()
+	const box = await tile.boundingBox()
 	if (!box) throw new Error(`no palette tile for ${kind}`)
 	return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
 }
@@ -39,7 +41,10 @@ export async function dragButton(
 	to: Pt,
 	options: DragTileOptions = {},
 ): Promise<void> {
-	const box = await page.getByTestId(testId).boundingBox()
+	// The palette scrolls when it is taller than the window: the button is brought into view first.
+	const button = page.getByTestId(testId)
+	await button.scrollIntoViewIfNeeded()
+	const box = await button.boundingBox()
 	if (!box) throw new Error(`no button ${testId}`)
 	const steps = options.steps ?? 10
 	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
