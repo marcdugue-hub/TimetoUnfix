@@ -147,4 +147,21 @@ mod a_dropped_element_is_placed_like_a_click_placement {
         let bar = created(&e, &[]);
         assert_eq!((bar.x, bar.y), (480.0, 580.0));
     }
+
+    /// A Base at (100, 100), 300 by 300, the guides off.
+    fn one_base() -> Editor {
+        let mut e = editor(vec![shape("A", "base", None, (100.0, 100.0, 300.0, 300.0))]);
+        guides_off(&mut e);
+        e
+    }
+
+    /// A dropped element is placed like a click placement › A Crew dropped on a Base becomes its
+    /// member
+    #[test]
+    fn a_crew_dropped_on_a_base_becomes_its_member() {
+        let mut e = one_base();
+        palette_drop(&mut e, "crewBar", 250.0, 250.0);
+        let bar = created(&e, &["A"]);
+        assert_eq!(bar.parent.as_ref().map(|p| p.0.as_str()), Some("A"));
+    }
 }
