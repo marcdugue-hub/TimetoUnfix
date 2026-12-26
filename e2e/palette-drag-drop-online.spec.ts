@@ -23,4 +23,16 @@ test.describe('A drop on an online board is an ordinary creation', () => {
 		await expect.poll(() => placesOf(owner)).toEqual([])
 		await leave([owner, guest])
 	})
+
+	test("A guest's drop on a page not shared disappears", async ({ browser }, info) => {
+		const board = uniqueBoard(info.title)
+		const owner = await joinBoard(browser, board)
+		const guest = await joinBoard(browser, board, { role: 'guest', pages: 'elsewhere' })
+		await dragTile(guest, 'crewBar', DROP)
+		await expect.poll(() => refused(guest)).toBe(true)
+		await expect.poll(() => placesOf(guest)).toEqual([])
+		await owner.waitForTimeout(300)
+		expect(await placesOf(owner)).toEqual([])
+		await leave([owner, guest])
+	})
 })
