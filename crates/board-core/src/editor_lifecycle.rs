@@ -7,11 +7,12 @@ use std::collections::BTreeSet;
 use board_model::Shape;
 use board_model::{Avatar, KindId, ShapeDef, ShapeId, definition};
 
-use super::{Drawing, Editor, shape_polygon};
+use super::{Drawing, Editor, shape_polygon, turned_bounds};
 use crate::drawing::drawn_box;
 use crate::geometry::{Pt, pt};
 use crate::grid;
 use crate::groups::normalize;
+use crate::guides;
 use crate::history::{Entry, Op};
 use crate::ids::issue_id_in;
 use crate::input::Mods;
@@ -23,7 +24,7 @@ impl Editor {
     /// it as one undo step, disarms the tool and selects the new shape.
     pub(super) fn create_shape(&mut self, kind: &KindId, center: Pt) {
         let Some(def) = definition(kind) else { return };
-        let placed = self.creation_box(kind, def, center);
+        let placed = self.creation_box(kind, def, center, false);
         self.insert_created(kind, def, placed);
     }
 
@@ -32,14 +33,22 @@ impl Editor {
     pub(super) fn drop_shape(&mut self, kind: &KindId, center: Pt) {
         let Some(def) = definition(kind) else { return };
         let tool = self.tool.clone();
-        let placed = self.creation_box(kind, def, center);
+        let placed = self.creation_box(kind, def, center, true);
         self.insert_created(kind, def, placed);
         self.tool = tool;
     }
 
     /// Where a new shape of `kind` centred on `center` goes, at the default size of its kind: its
-    /// top-left corner and its final centre (change `palette-drag-drop`, design D2).
-    fn creation_box(&self, kind: &KindId, def: &ShapeDef, center: Pt) -> CreationBox {
+    /// top-left corner and its final centre (change `palette-drag-drop`, design D2). With
+    /// `with_guides` (a drop) and the guides on, the box first snaps to the alignment guides as a
+    /// move does, and the magnet only moves the axes a guide left free.
+    fn creation_box(
+        &self,
+        kind: &KindId,
+        def: &ShapeDef,
+        center: Pt,
+        with_guides: bool,
+    ) -> CreationBox {
         // The magnet puts the top-left corner of the new shape on the nearest dots, at the default
         // size; the center used for the parent and the Base placement is the one of that box, so
         // the placement wins over the magnet when it moves the Base (design D3).
@@ -47,9 +56,23 @@ impl Editor {
         let (w, h) = self.default_size_of(def);
         let mut x = center.x - w / 2.0;
         let mut y = center.y - h / 2.0;
+        let (mut guide_x, mut guide_y) = (false, false);
+        if with_guides && self.doc.settings.guides {
+            let start = turned_bounds(&self.new_shape(kind, def, ShapeId::new(""), x, y));
+            let refs = self.reference_boxes(&BTreeSet::new());
+            let threshold = guides::GUIDE_THRESHOLD / self.camera.zoom;
+            let (shift_x, shift_y) = guides::shift_axes(&start, &refs, threshold);
+            x += shift_x.unwrap_or(0.0);
+            y += shift_y.unwrap_or(0.0);
+            (guide_x, guide_y) = (shift_x.is_some(), shift_y.is_some());
+        }
         if self.doc.settings.snap {
-            x = grid::snap(x);
-            y = grid::snap(y);
+            if !guide_x {
+                x = grid::snap(x);
+            }
+            if !guide_y {
+                y = grid::snap(y);
+            }
         }
         let mut center = pt(x + w / 2.0, y + h / 2.0);
         let probe = self.new_shape(kind, def, ShapeId::new(""), x, y);
