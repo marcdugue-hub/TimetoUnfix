@@ -1,0 +1,83 @@
+import { expect, type Page, test } from '@playwright/test'
+import {
+	armTool,
+	defaultSizeOf,
+	dragTile,
+	editingId,
+	openEditor,
+	paletteTiles,
+	pressedTools,
+	readShapes,
+	seed,
+	selectedIds,
+	toScreen,
+	undo,
+} from './helpers'
+
+/** A client point well inside the board, clear of the palette and the toolbars. */
+const DROP = { x: 640, y: 380 }
+
+/** The client centre of a shape as the camera draws it. */
+async function screenCenterOf(page: Page, id: string) {
+	const s = (await readShapes(page)).find((shape) => shape.id === id)
+	if (!s) throw new Error(`no shape ${id}`)
+	return toScreen(page, { x: s.x + s.w / 2, y: s.y + s.h / 2 })
+}
+
+test.describe('A palette tile can be dragged onto the board', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+		await seed(page, { shapes: [] })
+	})
+
+	test('A tile dropped on the board creates its element', async ({ page }) => {
+		await dragTile(page, 'crewBar', DROP)
+		const shapes = await readShapes(page)
+		expect(shapes).toHaveLength(1)
+		const [created] = shapes
+		if (!created) throw new Error('no shape')
+		expect(created.kind).toBe('crewBar')
+		const size = await defaultSizeOf(page, 'crewBar')
+		expect({ w: created.w, h: created.h }).toEqual(size)
+		const center = await screenCenterOf(page, created.id)
+		expect(Math.abs(center.x - DROP.x)).toBeLessThanOrEqual(1)
+		expect(Math.abs(center.y - DROP.y)).toBeLessThanOrEqual(1)
+		expect(await selectedIds(page)).toEqual([created.id])
+		expect(await pressedTools(page)).toEqual([])
+	})
+
+	test('A drag keeps the armed tool', async ({ page }) => {
+		await armTool(page, 'postIt')
+		await dragTile(page, 'crewBar', DROP)
+		const shapes = await readShapes(page)
+		expect(shapes.map((s) => s.kind)).toEqual(['crewBar'])
+		expect(await pressedTools(page)).toEqual(['postIt'])
+		await expect(page.getByTestId('palette-postIt')).toHaveAttribute('aria-pressed', 'true')
+	})
+
+	test('A drag from the armed tile keeps it armed', async ({ page }) => {
+		await armTool(page, 'crewBar')
+		await dragTile(page, 'crewBar', DROP)
+		expect((await readShapes(page)).map((s) => s.kind)).toEqual(['crewBar'])
+		expect(await pressedTools(page)).toEqual(['crewBar'])
+	})
+
+	test('Every placement tile can be dragged', async ({ page }) => {
+		const kinds = await paletteTiles(page).evaluateAll((nodes) =>
+			nodes.map((n) => n.getAttribute('data-testid')?.replace('palette-', '') ?? ''),
+		)
+		expect(kinds.length).toBeGreaterThan(20)
+		for (const kind of kinds) {
+			await dragTile(page, kind, DROP)
+			const shapes = await readShapes(page)
+			expect(
+				shapes.map((s) => s.kind),
+				kind,
+			).toEqual([kind])
+			// A kind whose text opens on creation is closed first, so that the undo reaches the drop.
+			if ((await editingId(page)) !== null) await page.keyboard.press('Escape')
+			await undo(page)
+			await expect.poll(() => readShapes(page), kind).toEqual([])
+		}
+	})
+})
