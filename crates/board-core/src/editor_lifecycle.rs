@@ -23,7 +23,23 @@ impl Editor {
     /// it as one undo step, disarms the tool and selects the new shape.
     pub(super) fn create_shape(&mut self, kind: &KindId, center: Pt) {
         let Some(def) = definition(kind) else { return };
-        let id = issue_id_in(&mut self.doc, self.author_seed.as_deref(), kind);
+        let placed = self.creation_box(kind, def, center);
+        self.insert_created(kind, def, placed);
+    }
+
+    /// The drop of a palette tile (change `palette-drag-drop`, design D2): the creation of a click
+    /// placement at `center`, the armed tool kept as it was.
+    pub(super) fn drop_shape(&mut self, kind: &KindId, center: Pt) {
+        let Some(def) = definition(kind) else { return };
+        let tool = self.tool.clone();
+        let placed = self.creation_box(kind, def, center);
+        self.insert_created(kind, def, placed);
+        self.tool = tool;
+    }
+
+    /// Where a new shape of `kind` centred on `center` goes, at the default size of its kind: its
+    /// top-left corner and its final centre (change `palette-drag-drop`, design D2).
+    fn creation_box(&self, kind: &KindId, def: &ShapeDef, center: Pt) -> CreationBox {
         // The magnet puts the top-left corner of the new shape on the nearest dots, at the default
         // size; the center used for the parent and the Base placement is the one of that box, so
         // the placement wins over the magnet when it moves the Base (design D3).
@@ -36,25 +52,33 @@ impl Editor {
             y = grid::snap(y);
         }
         let mut center = pt(x + w / 2.0, y + h / 2.0);
-        let mut shape = self.new_shape(kind, def, id.clone(), x, y);
-        if is_base(&shape) && self.doc.settings.non_overlap {
+        let probe = self.new_shape(kind, def, ShapeId::new(""), x, y);
+        if is_base(&probe) && self.doc.settings.non_overlap {
             // Only a Base is subject to the rule. The place found is the place recorded, so redo
             // does not run the search again.
             let at = place(
                 center,
-                |c| vec![centered_polygon(&shape, c)],
+                |c| vec![centered_polygon(&probe, c)],
                 &self.footprints(),
             );
-            shape.x = at.x - shape.w / 2.0;
-            shape.y = at.y - shape.h / 2.0;
+            x = at.x - w / 2.0;
+            y = at.y - h / 2.0;
             center = at;
         }
+        CreationBox { x, y, center }
+    }
+
+    /// Inserts a new shape of `kind` at the place `placed`, in its rank of the paint order and in
+    /// its parent, and records it as one undo step.
+    fn insert_created(&mut self, kind: &KindId, def: &ShapeDef, placed: CreationBox) {
+        let id = issue_id_in(&mut self.doc, self.author_seed.as_deref(), kind);
+        let mut shape = self.new_shape(kind, def, id, placed.x, placed.y);
         let index = self.paint_index(def.layer);
         // The parent is the topmost container drawn below the shape, at its final place: after the
         // magnet and after the Base placement (design D3.1). A kind that cannot be contained (the
         // Post-it) has none.
         shape.parent = if def.role.contained {
-            parent_for(&self.doc, index, center)
+            parent_for(&self.doc, index, placed.center)
         } else {
             None
         };
@@ -65,7 +89,7 @@ impl Editor {
     /// A new shape of `kind` at `(x, y)`, at the default size of its kind, with no parent: the
     /// fields every creation starts from (a click and a drawing).
     pub(super) fn new_shape(
-        &mut self,
+        &self,
         kind: &KindId,
         def: &ShapeDef,
         id: ShapeId,
@@ -331,6 +355,15 @@ impl Editor {
             .rposition(|s| effective_layer(s) <= layer)
             .map_or(0, |i| i + 1)
     }
+}
+
+/// The place of a new shape: its top-left corner and its centre, after the magnet and the Base
+/// placement.
+#[derive(Debug, Clone, Copy)]
+struct CreationBox {
+    x: f64,
+    y: f64,
+    center: Pt,
 }
 
 /// The polygon of `shape` moved so that its center is `center`.

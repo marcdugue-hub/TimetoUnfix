@@ -1004,9 +1004,8 @@ impl Editor {
             Input::SetToolColumn { .. } => {}
             Input::SetHeld { .. } => {}
             Input::ClearSelection { .. } => self.selection.clear(),
-            Input::PaletteDrag { .. }
-            | Input::PaletteDrop { .. }
-            | Input::PaletteDragEnd { .. } => {}
+            Input::PaletteDrop { kind, x, y, .. } => self.palette_drop(&kind, pt(x, y)),
+            Input::PaletteDrag { .. } | Input::PaletteDragEnd { .. } => {}
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
         self.drop_held();
@@ -1159,6 +1158,20 @@ impl Editor {
             (Some(wanted), Some(armed)) if wanted == *armed => None,
             (wanted, _) => wanted,
         };
+    }
+
+    /// The release of a palette tile over the board at the screen point `screen` (change
+    /// `palette-drag-drop`, design D3): a kind the current page does not offer is refused, as
+    /// `set_tool` refuses it.
+    fn palette_drop(&mut self, kind: &str, screen: Pt) {
+        if !matches!(self.gesture, Gesture::Idle) {
+            return;
+        }
+        let kind = KindId::new(kind);
+        if definition(&kind).is_some_and(|d| self.offers(ToolFamily::of(d.family))) {
+            let center = self.screen_to_doc(screen);
+            self.drop_shape(&kind, center);
+        }
     }
 
     /// The tool families the current page offers to the session (change `page-tool-sets`, design
