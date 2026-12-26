@@ -207,4 +207,20 @@ mod a_dropped_element_is_placed_like_a_click_placement {
             "the placement moved the new Base off the first one"
         );
     }
+
+    /// A dropped element is placed like a click placement › A Post-it dropped on a container has
+    /// no parent
+    #[test]
+    fn a_post_it_dropped_on_a_container_has_no_parent() {
+        let mut e = one_base();
+        palette_drop(&mut e, "postIt", 250.0, 250.0);
+        let note = created(&e, &["A"]);
+        assert_eq!(note.parent, None);
+        let now = e.handle(Input::KeyUp {
+            key: "Shift".to_owned(),
+            mods: mods(),
+            t: 0.0,
+        });
+        assert_eq!(now.editing, Some(note.id.clone()), "its text opens");
+    }
 }
