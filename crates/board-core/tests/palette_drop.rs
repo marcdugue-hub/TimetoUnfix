@@ -5,7 +5,7 @@
 
 mod common;
 
-use board_core::{Delta, Editor, Input};
+use board_core::{Camera, Delta, Editor, Input};
 use board_model::{HiddenTools, ToolFamily};
 use common::*;
 
@@ -94,5 +94,41 @@ mod a_palette_tile_can_be_dragged_onto_the_board {
         palette_drop(&mut e, "crewBar", 700.0, 600.0);
         assert_eq!(e.document().shapes.len(), 0);
         assert_eq!(e.undo_count(), 0);
+    }
+}
+
+mod a_dropped_element_is_placed_like_a_click_placement {
+    use super::*;
+
+    /// The shape the last drop created: the one shape of the document that is not seeded.
+    fn created(e: &Editor, seeded: &[&str]) -> board_core::Shape {
+        let mut new = e
+            .document()
+            .shapes
+            .iter()
+            .filter(|s| !seeded.contains(&s.id.0.as_str()));
+        let shape = new.next().expect("a created shape").clone();
+        assert!(new.next().is_none(), "one shape created");
+        shape
+    }
+
+    /// A dropped element is placed like a click placement › A drop is exact when the camera is
+    /// moved and zoomed
+    #[test]
+    fn a_drop_is_exact_when_the_camera_is_moved_and_zoomed() {
+        let mut e = editor(vec![]);
+        e.set_camera(Camera {
+            x: 30.0,
+            y: 50.0,
+            zoom: 1.5,
+        });
+        palette_drop(&mut e, "crewBar", 210.0, 330.0);
+        let bar = created(&e, &[]);
+        assert_eq!((bar.w, bar.h), (452.0, 44.0));
+        let (cx, cy) = center(&e, &bar.id.0);
+        assert!(
+            (cx - 170.0).abs() < 1e-9 && (cy - 270.0).abs() < 1e-9,
+            "{cx} {cy}"
+        );
     }
 }
