@@ -780,7 +780,8 @@ test.describe('The color sub-menu shows the current color and opens the fifteen 
 		await seed(page, {
 			shapes: [{ id: 'C', kind: 'crewBar', x: 700, y: 650, w: 300, h: 44 }],
 		})
-		await select(page, 'C')
+		// Select the visible part of the Crew, left of the navigation cluster.
+		await select(page, 'C', { x: 830, y: 672 })
 		await openPalette(page)
 		const box = await palette(page).boundingBox()
 		if (!board || !box) throw new Error('the board or the palette is not drawn')

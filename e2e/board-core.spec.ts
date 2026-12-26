@@ -24,6 +24,7 @@ import {
 	release,
 	screenBox,
 	seed,
+	setCamera,
 	switchPage,
 	textBox,
 	toScreen,
@@ -213,6 +214,9 @@ test.describe('The page draws the current page only', () => {
 
 	test('The drawing and the document stay equal across a switch', async ({ page }) => {
 		await seed(page, SPLIT)
+		// The press stays out of the band of the top edge, where the board would scroll by itself
+		// (spec `board-interaction`).
+		await setCamera(page, { x: 0, y: -60, zoom: 1 })
 		await drag(page, { x: 150, y: 22 }, { x: 250, y: 60 })
 		await expectDrawnAsDocument(page)
 		await switchPage(page, 'p2')

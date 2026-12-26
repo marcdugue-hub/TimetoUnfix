@@ -1237,3 +1237,102 @@ mod tests {
         })
     }
 }
+
+/// The bytes of a board file made from the page template `bytes` (change `insert-page-template`,
+/// design D4): its one page alone, with no frame and no slide sequence, and an empty title.
+pub fn template_file(
+    bytes: &[u8],
+    now: &str,
+    app_version: &str,
+) -> Result<Vec<u8>, board_file::TemplateError> {
+    let opened = board_file::decode_template(bytes, TEMPLATE_BOUNDS)?;
+    let doc = board_core::template::page_template(&opened.document, &opened.document.pages[0].id);
+    let doc = board_model::Document {
+        meta: board_model::Meta {
+            title: None,
+            ..doc.meta
+        },
+        ..doc
+    };
+    encode(&doc, &opened.assets, now, app_version)
+        .map_err(|_| board_file::TemplateError::Open(OpenError::InvalidFile))
+}
+
+/// The bounds a page template is read within on the page: the default import bounds of the server
+/// (`max_import_entries`, `max_import_unpacked_bytes`).
+pub const TEMPLATE_BOUNDS: board_file::Bounds = board_file::Bounds {
+    entries: 10_000,
+    unpacked: 268_435_456,
+};
+
+/// A template taken into the session (change `insert-page-template`, design D1): the assets its
+/// page shows, those of them the session did not hold before, and the name of its page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TakenTemplate {
+    pub assets: Vec<String>,
+    pub fresh: Vec<String>,
+    pub page: String,
+}
+
+/// Why a template is not taken in (design D1, D3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TakeError {
+    /// The file is refused as a template.
+    Template(board_file::TemplateError),
+    /// An image of the template is not taken in by the image pipeline unchanged.
+    BadImage,
+}
+
+/// Takes the page template `bytes` into the session (design D1): read within `TEMPLATE_BOUNDS`,
+/// its one page written out by `page_template`, each image it shows taken in by `prepare_image`
+/// (an image whose identity changes refuses the template), and the page kept as the pending
+/// template of the editor. No shape and no step is added. A refusal adds nothing.
+pub fn take_template(editor: &mut Editor, bytes: &[u8]) -> Result<TakenTemplate, TakeError> {
+    let opened =
+        board_file::decode_template(bytes, TEMPLATE_BOUNDS).map_err(TakeError::Template)?;
+    let page_id = opened.document.pages[0].id.clone();
+    let snapshot = board_core::template::page_template(&opened.document, &page_id);
+    let mut assets = Vec::new();
+    let mut fresh = Vec::new();
+    for asset in &snapshot.assets {
+        let taken = opened
+            .assets
+            .get(&asset.id)
+            .ok_or(TakeError::BadImage)
+            .and_then(|b| prepare_image(editor, b).map_err(|_| TakeError::BadImage));
+        match taken {
+            Ok(p) if p.asset_id == asset.id => {
+                if p.fresh {
+                    fresh.push(p.asset_id.clone());
+                }
+                assets.push(p.asset_id);
+            }
+            other => {
+                if let Ok(p) = other
+                    && p.fresh
+                {
+                    editor.discard_asset(&p.asset_id);
+                }
+                for id in &fresh {
+                    editor.discard_asset(id);
+                }
+                return Err(TakeError::BadImage);
+            }
+        }
+    }
+    let page = snapshot.pages[0].name.clone();
+    editor.take_template_page(opened.document);
+    Ok(TakenTemplate {
+        assets,
+        fresh,
+        page,
+    })
+}
+
+/// Drops the pending template and the assets `fresh` it added that no shape uses (design D1).
+pub fn discard_taken_template(editor: &mut Editor, fresh: &[String]) {
+    editor.discard_template_page();
+    for id in fresh {
+        editor.discard_asset(id);
+    }
+}

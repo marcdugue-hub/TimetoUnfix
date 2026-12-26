@@ -323,12 +323,31 @@ fn context_press(e: &mut Editor, at: (f64, f64)) -> board_core::Delta {
     })
 }
 
+/// The menu the delta asks for, read through the serialized delta (change `board-context-menu`,
+/// design D1): `"selection"`, `"board"`, or nothing; a bare `true` reads `"true"`.
+fn menu(delta: &board_core::Delta) -> Option<String> {
+    match &serde_json::to_value(delta).expect("a delta serializes")["contextMenu"] {
+        serde_json::Value::String(s) => Some(s.clone()),
+        serde_json::Value::Bool(true) => Some("true".to_owned()),
+        _ => None,
+    }
+}
+
+fn asks(delta: &board_core::Delta) -> Option<&'static str> {
+    match menu(delta).as_deref() {
+        Some("selection") => Some("selection"),
+        Some("board") => Some("board"),
+        Some(_) => Some("something else"),
+        None => None,
+    }
+}
+
 #[test]
 fn a_context_press_on_the_selection_keeps_it_and_asks_for_the_menu() {
     let mut e = three();
     click(&mut e, ON_P.0, ON_P.1);
     let delta = context_press(&mut e, ON_P);
-    assert!(delta.context_menu);
+    assert_eq!(asks(&delta), Some("selection"));
     assert_eq!(sel(&e), ["P"]);
 }
 
@@ -337,7 +356,7 @@ fn a_context_press_on_an_unselected_shape_selects_it_like_a_click() {
     let mut e = three();
     click(&mut e, ON_P.0, ON_P.1);
     let delta = context_press(&mut e, ON_T);
-    assert!(delta.context_menu);
+    assert_eq!(asks(&delta), Some("selection"));
     assert_eq!(sel(&e), ["T"]);
 }
 
@@ -347,7 +366,7 @@ fn a_context_press_inside_a_multi_selection_keeps_it() {
     click(&mut e, ON_P.0, ON_P.1);
     shift_click(&mut e, ON_I.0, ON_I.1);
     let delta = context_press(&mut e, ON_P);
-    assert!(delta.context_menu);
+    assert_eq!(asks(&delta), Some("selection"));
     assert_eq!(sel(&e), ["P", "I"]);
 }
 
@@ -368,24 +387,76 @@ fn a_context_press_on_a_member_of_a_group_keeps_the_selected_group() {
     click(&mut e, 50.0, 100.0);
     assert_eq!(sel(&e), ["K", "P"]);
     let delta = context_press(&mut e, (50.0, 100.0));
-    assert!(delta.context_menu);
+    assert_eq!(asks(&delta), Some("selection"));
     assert_eq!(sel(&e), ["K", "P"]);
     // From nothing selected, the press selects the whole group, as a click does.
     click(&mut e, 900.0, 900.0);
     assert!(sel(&e).is_empty());
     let delta = context_press(&mut e, (50.0, 100.0));
-    assert!(delta.context_menu);
+    assert_eq!(asks(&delta), Some("selection"));
     assert_eq!(sel(&e), ["K", "P"]);
 }
 
+/// The owner lifted the rule of an empty place (change `board-context-menu`, design D1): "the
+/// selection is cleared first, as a click there does", then the board menu is asked for.
 #[test]
-fn a_context_press_on_an_empty_place_changes_nothing_and_asks_for_no_menu() {
+fn a_context_press_on_an_empty_place_clears_the_selection_and_asks_for_the_board_menu() {
     let mut e = three();
     click(&mut e, ON_P.0, ON_P.1);
     let delta = context_press(&mut e, (900.0, 900.0));
-    assert!(!delta.context_menu);
+    assert_eq!(asks(&delta), Some("board"));
+    assert!(sel(&e).is_empty());
+    assert_eq!(asks(&context_press(&mut e, ON_P)), Some("selection"));
+}
+
+#[test]
+fn a_context_press_on_a_shape_asks_for_the_selection_menu() {
+    let mut e = three();
+    let delta = context_press(&mut e, ON_I);
+    assert_eq!(asks(&delta), Some("selection"));
+    assert_eq!(sel(&e), ["I"]);
+}
+
+#[test]
+fn a_context_press_on_an_empty_place_while_a_text_is_open_asks_for_nothing() {
+    let mut e = three();
+    click(&mut e, ON_P.0, ON_P.1);
+    e.handle(Input::EditSelection { t: 0.0 });
+    let delta = context_press(&mut e, (900.0, 900.0));
+    assert_eq!(asks(&delta), None);
     assert_eq!(sel(&e), ["P"]);
-    assert!(context_press(&mut e, ON_P).context_menu);
+    assert!(
+        e.handle(Input::CommitText {
+            text: "Plan".to_owned(),
+            min_height: 0.0,
+            t: 0.0
+        })
+        .editing
+        .is_none()
+    );
+}
+
+#[test]
+fn a_context_press_on_an_empty_place_of_a_read_only_board_asks_for_the_board_menu() {
+    let mut e = three();
+    e.handle(Input::SetReadOnly { on: true, t: 0.0 });
+    click(&mut e, ON_P.0, ON_P.1);
+    assert_eq!(sel(&e), ["P"]);
+    let delta = context_press(&mut e, (900.0, 900.0));
+    assert_eq!(asks(&delta), Some("board"));
+    assert!(sel(&e).is_empty());
+    assert!(!e.modified());
+}
+
+#[test]
+fn a_context_press_on_an_empty_place_adds_no_history_entry() {
+    let mut e = three();
+    click(&mut e, ON_P.0, ON_P.1);
+    let steps = e.undo_count();
+    let delta = context_press(&mut e, (900.0, 900.0));
+    assert_eq!(asks(&delta), Some("board"));
+    assert_eq!(e.undo_count(), steps);
+    assert!(!e.modified());
 }
 
 #[test]
@@ -394,14 +465,14 @@ fn a_context_press_while_a_text_is_open_asks_for_no_menu() {
     click(&mut e, ON_P.0, ON_P.1);
     e.handle(Input::EditSelection { t: 0.0 });
     let delta = context_press(&mut e, ON_I);
-    assert!(!delta.context_menu);
+    assert_eq!(asks(&delta), None);
     assert_eq!(sel(&e), ["P"]);
     commit(&mut e);
     let delta = context_press(&mut e, ON_I);
-    assert!(delta.context_menu);
+    assert_eq!(asks(&delta), Some("selection"));
     assert_eq!(sel(&e), ["I"]);
     // The flag lives in the delta of the press only.
-    assert!(!arrange(&mut e, StackCommand::BringToFront).context_menu);
+    assert_eq!(asks(&arrange(&mut e, StackCommand::BringToFront)), None);
 }
 
 #[test]
@@ -409,7 +480,7 @@ fn a_context_press_adds_no_history_entry() {
     let mut e = three();
     let steps = e.undo_count();
     let delta = context_press(&mut e, ON_T);
-    assert!(delta.context_menu);
+    assert_eq!(asks(&delta), Some("selection"));
     assert_eq!(sel(&e), ["T"]);
     assert_eq!(e.undo_count(), steps);
     assert!(!e.modified());

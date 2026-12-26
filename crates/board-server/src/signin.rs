@@ -492,6 +492,19 @@ async fn signed_in(
         .and_then(|n| n.get(None))
         .map(|n| n.as_str().to_owned())
         .unwrap_or_else(|| "Owner".to_owned());
+    // The given name names the default folder (change `board-folders`, design D3): trimmed, cut
+    // to `max_title_chars`, a blank one as none. Kept nowhere else, never logged.
+    let given_name: Option<String> = claims
+        .given_name()
+        .and_then(|n| n.get(None))
+        .map(|n| {
+            n.as_str()
+                .trim()
+                .chars()
+                .take(hub.config.max_title_chars)
+                .collect::<String>()
+        })
+        .filter(|n| !n.is_empty());
     let hash = whitelist::email_hash(hub.store.salt(), &email);
     if !hub.whitelist.holds(&hash) {
         return Err(Outcome::Refused("not-on-whitelist"));
@@ -508,7 +521,8 @@ async fn signed_in(
     let stored_hash = token_hash(&token);
     let provider = kind.key();
     tokio::task::spawn_blocking(move || {
-        let owner = store.owner_signed_in(provider, &subject, &hash, &name)?;
+        let owner =
+            store.owner_signed_in(provider, &subject, &hash, &name, given_name.as_deref())?;
         store.create_session(&stored_hash, owner, &csrf, expires, provider, auth_time)
     })
     .await

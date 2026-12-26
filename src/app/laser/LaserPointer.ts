@@ -42,6 +42,17 @@ export interface LaserReadout extends Partial<LaserDrawn> {
 	rings: number
 }
 
+/**
+ * The temporary Hand of the board (change `mouse-wheel-zoom`, design D4), which the laser leaves
+ * its presses and Space to: a pan draws no ring and leaves the mode on.
+ */
+export interface LaserHand {
+	/** The Hand is armed (Space held) or pans. */
+	active(): boolean
+	/** Space with the focus on `target` would turn the Hand on. */
+	takesSpace(target: EventTarget | null): boolean
+}
+
 export interface LaserPointerOptions {
 	/** The board area the overlay covers, in CSS pixels. */
 	area: HTMLElement
@@ -56,6 +67,8 @@ export interface LaserPointerOptions {
 	 * presentation feeds the pointer with `pointAt` and `pressAt`. True by default.
 	 */
 	inputs?: boolean
+	/** The temporary Hand of the board, which takes Space and its presses before the laser. */
+	hand?: LaserHand
 }
 
 /** A point of the trail or a ring of a press, with the time it was recorded. */
@@ -315,7 +328,13 @@ export class LaserPointer {
 		return { x: e.clientX - rect.left, y: e.clientY - rect.top }
 	}
 
+	/** True when the Hand of the board takes this press: Space holds it, or the middle button. */
+	private handTakes(e: PointerEvent): boolean {
+		return e.button === 1 || this.o.hand?.active() === true
+	}
+
 	private readonly down = (e: PointerEvent): void => {
+		if (this.onBoard(e.target) && this.handTakes(e)) return
 		if (this.onBoard(e.target)) {
 			e.preventDefault()
 			e.stopPropagation()
@@ -331,7 +350,7 @@ export class LaserPointer {
 
 	private readonly move = (e: PointerEvent): void => {
 		// Over a control the dot goes away and neither the trail nor a ring grows there.
-		if (!this.onBoard(e.target)) {
+		if (!this.onBoard(e.target) || this.o.hand?.active()) {
 			this.dot = null
 			return
 		}
@@ -342,7 +361,7 @@ export class LaserPointer {
 	}
 
 	private readonly up = (e: PointerEvent): void => {
-		if (!this.onBoard(e.target)) return
+		if (!this.onBoard(e.target) || this.o.hand?.active()) return
 		e.preventDefault()
 		e.stopPropagation()
 	}
@@ -363,6 +382,8 @@ export class LaserPointer {
 		}
 		// Tab is a focus move, not an editing key: the controls stay reachable with the keyboard.
 		if (e.key === 'Tab') return
+		// Space on the board is the temporary Hand's (change `mouse-wheel-zoom`).
+		if (e.key === ' ' && this.o.hand?.takesSpace(e.target)) return
 		// The activation of the laser toggle is left to it, as a press on it is: Enter or Space
 		// there is the only thing a key does, so the mode can be left from the keyboard too. Any
 		// other key on it is an editing key of the board and is consumed like the rest.

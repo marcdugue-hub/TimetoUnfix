@@ -351,6 +351,131 @@ async fn a_board_of_a_deleted_co_owner_stays_in_the_documents_page_of_the_others
     assert_eq!(listed(&c, "shared").await, vec!["shared".to_owned()]);
 }
 
+/// `method` on `path` by `owner` with its session, its token and the server's origin.
+async fn by(owner: &Owner, method: &str, path: &str, body: &str) -> Answer {
+    let headers = owner.headers_with(true, &owner.origin);
+    let headers: Vec<(&str, &str)> = headers
+        .iter()
+        .map(|(n, v)| (n.as_str(), v.as_str()))
+        .collect();
+    http(owner.addr, method, path, &headers, body.as_bytes()).await
+}
+
+/// The id of a new folder `name` of `owner` (change `board-folders`).
+async fn new_folder(owner: &Owner, name: &str) -> String {
+    let body = serde_json::json!({ "name": name }).to_string();
+    let answer = by(owner, "POST", "/folders", &body).await;
+    assert_eq!(
+        answer.status,
+        200,
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
+    answer.json()["id"].as_str().expect("an id").to_owned()
+}
+
+/// Moves `board` of `owner` into the folder `folder`.
+async fn move_into(owner: &Owner, board: &str, folder: &str) {
+    let body = serde_json::json!({ "folder": folder }).to_string();
+    let answer = by(owner, "PUT", &format!("/board/{board}/folder"), &body).await;
+    assert_eq!(
+        answer.status,
+        204,
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
+}
+
+/// `GET /documents` of `owner`.
+async fn listing(owner: &Owner) -> Value {
+    let answer = by(owner, "GET", "/documents", "").await;
+    assert_eq!(
+        answer.status,
+        200,
+        "{}",
+        String::from_utf8_lossy(&answer.body)
+    );
+    answer.json()
+}
+
+/// The entry of board `name` under `section` of a listing.
+fn entry_of(list: &Value, section: &str, name: &str) -> Value {
+    list[section]
+        .as_array()
+        .and_then(|boards| boards.iter().find(|b| b["name"] == name))
+        .unwrap_or_else(|| panic!("{name} under {section} in {list}"))
+        .clone()
+}
+
+/// The id of the default folder of a listing.
+fn default_of(list: &Value) -> Value {
+    list["folders"]
+        .as_array()
+        .and_then(|folders| folders.iter().find(|f| f["default"] == true))
+        .unwrap_or_else(|| panic!("a default folder in {list}"))["id"]
+        .clone()
+}
+
+/// An owner deletes its account › The folders of a deleted account are erased
+#[tokio::test]
+async fn an_owner_deletes_its_account_the_folders_of_a_deleted_account_are_erased() {
+    let (fake, config, addr) = server(&[A, B], "").await;
+    let a = Owner::sign_in(addr, &fake, &config, A).await;
+    let b = Owner::sign_in(addr, &fake, &config, B).await;
+    let id_a = account_id(&config, 0);
+    let clients = new_folder(&a, "Clients").await;
+    for board in ["a", "s"] {
+        let (socket, _) = a.join(board).await;
+        drop(socket);
+        move_into(&a, board, &clients).await;
+    }
+    assert_eq!(a.add_owner("s", B).await.status, 200);
+    assert_eq!(delete_account(&a).await.status, 204);
+    assert_eq!(rows(&config, "folders", "owner_id", &id_a.to_string()), 0);
+    assert_eq!(rows(&config, "board_folders", "folder", &clients), 0);
+    assert_eq!(rows(&config, "document_owners", "document", "a"), 0);
+    let list = listing(&b).await;
+    assert_eq!(entry_of(&list, "mine", "s")["folder"], default_of(&list));
+}
+
+/// A board of a deleted co-owner stays in the documents page of the others › The board goes to the default folder of the next owner
+#[tokio::test]
+async fn a_board_of_a_deleted_co_owner_stays_in_the_documents_page_of_the_others_the_board_goes_to_the_default_folder_of_the_next_owner()
+ {
+    let (fake, config, addr) = server(&[A, B, C], "snapshot_seconds = 1").await;
+    let a = Owner::sign_in(addr, &fake, &config, A).await;
+    let b = Owner::sign_in(addr, &fake, &config, B).await;
+    let c = Owner::sign_in(addr, &fake, &config, C).await;
+    let (id_b, id_c) = (account_id(&config, 1), account_id(&config, 2));
+    let clients = new_folder(&a, "Clients").await;
+    let (mut socket, _) = a.join("s").await;
+    apply(&mut socket, vec![put("P", 0.0)]).await;
+    move_into(&a, "s", &clients).await;
+    assert_eq!(a.add_owner("s", B).await.status, 200);
+    assert_eq!(a.add_owner("s", C).await.status, 200);
+    let token = a.token("s", "guest", &["page-0"]).await;
+    let _mine = new_folder(&b, "Mine").await;
+    wait_ms(2000).await;
+    drop(socket);
+    assert_eq!(delete_account(&a).await.status, 204);
+    let list = listing(&b).await;
+    let b_default = default_of(&list);
+    assert_eq!(entry_of(&list, "mine", "s")["folder"], b_default, "{list}");
+    let list = listing(&c).await;
+    assert_eq!(
+        entry_of(&list, "shared", "s")["folder"]["id"],
+        b_default,
+        "{list}"
+    );
+    assert_eq!(ranks(&config, "s"), vec![(id_b, 0), (id_c, 2)]);
+    let mut guest =
+        common::auth::join_as(addr, "s", &format!("link={token}&name=Gus"), None, None).await;
+    let welcome = recv(&mut guest).await;
+    assert_eq!(welcome["t"], "welcome", "{welcome}");
+    let (_b, welcome) = b.join("s").await;
+    assert_eq!(shape_ids(&document_of(&welcome)), vec!["P".to_owned()]);
+}
+
 /// An owner deletes its account › A board the account created and left names it no more
 #[tokio::test]
 async fn an_owner_deletes_its_account_a_board_the_account_created_and_left_names_it_no_more() {

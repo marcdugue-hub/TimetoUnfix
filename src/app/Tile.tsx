@@ -82,8 +82,7 @@ export function Tile({ def, stages = [] }: { def: ShapeDef; stages?: readonly St
 			root.replaceChildren(wrap)
 			return
 		}
-		// A free shape tile is its outline pictogram alone, in the colour of the interface text: no
-		// figure, no fill, no disc, no text (shapes-core, design D8).
+		// A free shape tile shows only its pictogram, in the colour of the interface text.
 		if (def.tileIcon) {
 			const icon = pictogram(def.tileIcon, { x: 0, y: 0 }, inner, 'currentColor')
 			if (icon) {

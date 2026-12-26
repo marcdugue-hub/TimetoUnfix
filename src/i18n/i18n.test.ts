@@ -98,8 +98,8 @@ describe('Dictionaries', () => {
 	)
 
 	it('holds the name of every defined kind in both languages', () => {
-		// 51 kinds since `frames` (spec `shape-definitions` changed).
-		expect(kinds).toHaveLength(51)
+		// Includes Start and Subprocess.
+		expect(kinds).toHaveLength(53)
 		for (const def of kinds) {
 			expect(dictionaries.en, def.nameKey).toHaveProperty([def.nameKey])
 			expect(dictionaries.fr, def.nameKey).toHaveProperty([def.nameKey])
@@ -112,9 +112,9 @@ describe('Dictionaries', () => {
 		expect(names.filter((k) => !defined.has(k))).toEqual([])
 	})
 
-	it.each(['en', 'fr'] as const)('gives the 51 kinds 51 different names in %s', (language) => {
+	it.each(['en', 'fr'] as const)('gives the 53 kinds 53 different names in %s', (language) => {
 		const names = kinds.map((d) => nameOf(language, d))
-		expect(new Set(names).size).toBe(51)
+		expect(new Set(names).size).toBe(53)
 		expect(names.filter((n) => !n)).toEqual([])
 	})
 
@@ -850,6 +850,31 @@ describe('The background dialog of a page is named in both languages', () => {
 	})
 })
 
+describe('The Tools dialog of a page is named in both languages', () => {
+	/** The words of the Tools action and dialog (change `page-tool-sets`), English then French. */
+	const WORDS: Record<string, [string, string]> = {
+		'pages.tools': ['Tools…', 'Outils…'],
+		'pages.toolsDialog': ['Tools of the page “{name}”', 'Outils de la page « {name} »'],
+		'pages.toolsFamily.unfix': ['unFIX', 'unFIX'],
+		'pages.toolsFamily.common': ['Common', 'Commun'],
+		'pages.toolsFamily.diagram': ['Diagram', 'Diagramme'],
+		'pages.toolsFamily.presentation': ['Presentation', 'Présentation'],
+		'pages.toolsColumn.owner': ['Owner', 'Propriétaire'],
+		'pages.toolsColumn.participants': ['Participants', 'Participants'],
+		'pages.toolsSwitch': ['{family} for {column}', '{family} pour {column}'],
+		'pages.toolsClose': ['Close', 'Fermer'],
+	}
+
+	it('The Tools dialog words are in both dictionaries', () => {
+		const en = dictionaries.en as Record<string, string>
+		const fr = dictionaries.fr as Record<string, string>
+		for (const [key, [english, french]] of Object.entries(WORDS)) {
+			expect(en[key], key).toBe(english)
+			expect(fr[key], key).toBe(french)
+		}
+	})
+})
+
 describe('The shape toolbar and the palette colors are named in both languages', () => {
 	const names: Record<Language, { picker: string[]; light: string[] }> = {
 		en: {
@@ -945,10 +970,12 @@ describe('The free shapes and the Shapes group are named in both languages', () 
 		'kind.shapeRect': ['Rectangle', 'Rectangle'],
 		'kind.shapeDiamond': ['Diamond', 'Losange'],
 		'kind.shapeTriangle': ['Triangle', 'Triangle'],
+		'kind.shapeStart': ['Start', 'Début'],
+		'kind.shapeSubprocess': ['Subprocess', 'Sous-processus'],
 		'palette.family.shapes': ['Shapes', 'Formes'],
 	} as const
 
-	it('names the four free shapes and the Shapes group in English and in French', () => {
+	it('names the six free shapes and the Shapes group in English and in French', () => {
 		for (const [key, [en, fr]] of Object.entries(NAMES)) {
 			expect(dictionaries.en[key as Key], key).toBe(en)
 			expect(dictionaries.fr[key as Key], key).toBe(fr)
@@ -962,6 +989,8 @@ describe('The free shapes and the Shapes group are named in both languages', () 
 			'kind.shapeRect',
 			'kind.shapeDiamond',
 			'kind.shapeTriangle',
+			'kind.shapeStart',
+			'kind.shapeSubprocess',
 		])
 	})
 })
@@ -1020,6 +1049,8 @@ describe('The connector style bar is named in both languages', () => {
 		'connectorStyle.route.elbow': ['Right angle', 'Angle droit'],
 		'connectorStyle.route.straight': ['Straight', 'Ligne droite'],
 		'connectorStyle.route.curve': ['Curve', 'Courbe'],
+		// Change `edit-bezier-connectors`: the Reset path button.
+		'connectorStyle.resetPath': ['Reset path', 'Réinitialiser le tracé'],
 	}
 
 	it('The connector style bar words are in both dictionaries', () => {
@@ -1280,6 +1311,8 @@ describe('The documents page is named in both languages', () => {
 		'documents.duplicate': ['Duplicate', 'Dupliquer'],
 		'documents.share': ['Share', 'Partager'],
 		'documents.delete': ['Delete', 'Supprimer'],
+		'documents.more': ['More', 'Plus'],
+		'documents.moreFor': ['More actions for {title}', "Plus d'actions pour {title}"],
 		'documents.deleteConfirm': [
 			'Move this board to the trash?',
 			'Mettre ce tableau à la corbeille ?',
@@ -1325,6 +1358,22 @@ describe('The documents page is named in both languages', () => {
 		'documents.importRunning': [
 			'an import is already running; wait for it to finish.',
 			"un import est déjà en cours ; attendez qu'il se termine.",
+		],
+		// New board from template and Copy to my templates (change `insert-page-template`).
+		'documents.fromTemplate': ['New board from template', 'Nouveau tableau depuis un modèle'],
+		'documents.close': ['Close', 'Fermer'],
+		'documents.fromTemplateRefused': [
+			'The board could not be created from the template: {reason}',
+			"Le tableau n'a pas pu être créé depuis le modèle : {reason}",
+		],
+		'documents.copyTemplate': ['Copy to my templates', 'Copier dans mes modèles'],
+		'documents.copied': [
+			'“{title}” was copied to your templates.',
+			'« {title} » a été copié dans vos modèles.',
+		],
+		'documents.copyRefused': [
+			'The template could not be copied: {reason}.',
+			"Le modèle n'a pas pu être copié : {reason}.",
 		],
 	}
 
@@ -1480,6 +1529,7 @@ describe('The privacy page is written in both languages', () => {
 		'privacy.stored',
 		'privacy.storedOwner',
 		'privacy.storedBoards',
+		'privacy.storedTemplates',
 		'privacy.storedGuest',
 		'privacy.storedLogs',
 		'privacy.storedSession',
@@ -1496,6 +1546,11 @@ describe('The privacy page is written in both languages', () => {
 		'privacy.keepVersion',
 		'privacy.keepImage',
 		'privacy.keepLink',
+		'privacy.keepTemplate',
+		// Change `board-folders`.
+		'privacy.storedFolders',
+		'privacy.keepFolder',
+		'privacy.deletingFolder',
 		'privacy.keepLogs',
 		'privacy.keepLogsHost',
 		'privacy.day',
@@ -1505,6 +1560,7 @@ describe('The privacy page is written in both languages', () => {
 		'privacy.cookies',
 		'privacy.cookiesText',
 		'privacy.deleting',
+		'privacy.deletingTemplate',
 		'privacy.deletingOwner',
 		'privacy.deletingGuest',
 		'privacy.contact',
@@ -1557,8 +1613,8 @@ describe('The account deletion is written in both languages', () => {
 		'account.delete': ['Delete my account', 'Supprimer mon compte'],
 		'account.deleteTitle': ['Delete your account?', 'Supprimer votre compte ?'],
 		'account.deleteText': [
-			'Your account and every board you own alone, with its versions and images, will be deleted for good. Boards you share with other owners stay with them. This cannot be undone.',
-			"Votre compte et chaque tableau dont vous êtes le seul propriétaire, avec ses versions et ses images, seront supprimés définitivement. Les tableaux que vous partagez avec d'autres propriétaires leur restent. Cette action est irréversible.",
+			'Your account, your folders, your templates and every board you own alone, with its versions and images, will be deleted for good. Boards you share with other owners stay with them. This cannot be undone.',
+			"Votre compte, vos dossiers, vos modèles et chaque tableau dont vous êtes le seul propriétaire, avec ses versions et ses images, seront supprimés définitivement. Les tableaux que vous partagez avec d'autres propriétaires leur restent. Cette action est irréversible.",
 		],
 		'account.deleteCancel': ['Cancel', 'Annuler'],
 		'account.deleteConfirm': ['Delete my account', 'Supprimer mon compte'],
@@ -1632,5 +1688,104 @@ describe('The touch input is named in both languages', () => {
 			expect(en[key], key).toBe(english)
 			expect(fr[key], key).toBe(french)
 		}
+	})
+})
+
+describe('The navigation choice is named in both languages', () => {
+	it('The words of the navigation are in both dictionaries', () => {
+		const words: Record<string, [string, string]> = {
+			'zoom.navigation': ['Navigation', 'Navigation'],
+			'zoom.navigation.trackpad': ['Trackpad navigation', 'Navigation au pavé tactile'],
+			'zoom.navigation.mouse': ['Mouse navigation', 'Navigation à la souris'],
+			'zoom.navigation.toTrackpad': [
+				'Switch to trackpad navigation',
+				'Passer à la navigation au pavé tactile',
+			],
+			'zoom.navigation.toMouse': [
+				'Switch to mouse navigation',
+				'Passer à la navigation à la souris',
+			],
+			'help.shortcut.pan': ['Pan (trackpad)', 'Déplacer la vue (pavé tactile)'],
+			'help.shortcut.zoom': ['Zoom (trackpad)', 'Zoom (pavé tactile)'],
+			'help.shortcut.zoomMouse': ['Zoom (mouse)', 'Zoom (souris)'],
+			'help.shortcut.navigation': [
+				'Choose trackpad or mouse navigation (buttons at the bottom right)',
+				'Choisir la navigation au pavé tactile ou à la souris (boutons en bas à droite)',
+			],
+			'help.shortcut.handPan': ['Pan with the hand', 'Déplacer la vue avec la main'],
+			'help.shortcut.middlePan': [
+				'Pan with the middle button',
+				'Déplacer la vue avec le bouton du milieu',
+			],
+		}
+		for (const [key, [en, fr]] of Object.entries(words)) {
+			expect(dictionaries.en[key as Key], key).toBe(en)
+			expect(dictionaries.fr[key as Key], key).toBe(fr)
+		}
+	})
+})
+
+describe('The Hand tool is named in both languages', () => {
+	it('The words of the Hand tool are in both dictionaries', () => {
+		const words: Record<string, [string, string]> = {
+			'zoom.hand': ['Hand (H)', 'Main (H)'],
+			'help.shortcut.handTool': ['Hand tool', 'Outil main'],
+			'help.shortcut.selectTool': ['Back to the selection tool', "Revenir à l'outil de sélection"],
+		}
+		for (const [key, [en, fr]] of Object.entries(words)) {
+			expect(dictionaries.en[key as Key], key).toBe(en)
+			expect(dictionaries.fr[key as Key], key).toBe(fr)
+		}
+	})
+})
+
+describe('The fit and the zoom shortcuts are named in both languages', () => {
+	it('The words of the fit are in both dictionaries', () => {
+		for (const key of [
+			'zoom.fit',
+			'help.shortcut.zoomIn',
+			'help.shortcut.zoomOut',
+			'help.shortcut.zoomReset',
+			'help.shortcut.fitContent',
+			'help.shortcut.fitSelection',
+		]) {
+			for (const language of ['en', 'fr'] as const) {
+				const value = dictionaries[language][key as Key]
+				expect(value, `${language} ${key}`).toBeTruthy()
+				expect(value.trim(), `${language} ${key}`).not.toBe('')
+			}
+		}
+	})
+
+	it('names the fit entry in both languages', () => {
+		expect(dictionaries.en['zoom.fit' as Key]).toBe('Fit to content')
+		expect(dictionaries.fr['zoom.fit' as Key]).toBe('Ajuster au contenu')
+	})
+
+	it('names the five Help rows in both languages', () => {
+		const words: Record<string, [string, string]> = {
+			'help.shortcut.zoomIn': ['Zoom in', 'Zoom avant'],
+			'help.shortcut.zoomOut': ['Zoom out', 'Zoom arrière'],
+			'help.shortcut.zoomReset': ['Zoom to 100 %', 'Zoom à 100 %'],
+			'help.shortcut.fitContent': ['Fit to content', 'Ajuster au contenu'],
+			'help.shortcut.fitSelection': ['Fit to the selection', 'Ajuster à la sélection'],
+		}
+		for (const [key, [en, fr]] of Object.entries(words)) {
+			expect(dictionaries.en[key as Key], key).toBe(en)
+			expect(dictionaries.fr[key as Key], key).toBe(fr)
+		}
+	})
+})
+
+describe('The notice of a refused clipboard is translated', () => {
+	it('names the notice in both languages', () => {
+		const en = dictionaries.en as Record<string, string>
+		const fr = dictionaries.fr as Record<string, string>
+		expect(en['error.clipboardRefused']).toBe(
+			'The browser does not let the page read the clipboard: paste with {keys}.',
+		)
+		expect(fr['error.clipboardRefused']).toBe(
+			'Le navigateur ne laisse pas la page lire le presse-papiers : collez avec {keys}.',
+		)
 	})
 })

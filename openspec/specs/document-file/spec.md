@@ -1269,7 +1269,7 @@ The system SHALL keep the rule that a reader refuses a file written with a forma
 
 ### Requirement: The style of a free shape travels in the file
 
-The system SHALL write the style of a free shape of `shapes` in `document.json` in six optional fields of the shape, each written only when the shape holds a value: the fill color in the `fill` field that already holds the fill of a Base and of a Post-it, the stroke color in a `stroke` field, the stroke width in a `strokeWidth` field, a number in document units (1.5, 3 and 5 are the three thicknesses of the shape style bar, 3 the default), the dash style in a `dash` field that holds `solid`, `dashed` or `dotted`, the corner radius in document units in a `radius` field, and the absence of a fill in a `noFill` field that holds `true`. A choice of the shape style bar that gives a field the default of its kind SHALL remove the field (see "The style bar applies to every free shape of the selection" in `shapes`), and `noFill` SHALL be written only when it is true, so that a shape drawn with the defaults holds none of the six fields. A free shape that holds none of them SHALL be written with none of them and SHALL be read with the defaults of its kind (see "A free shape is drawn black on white by default" in `shapes`): black, white, 3, solid, the radius 4 for a rectangle, filled. A file whose free shapes hold no style is therefore read unchanged in its fields, and the format version SHALL NOT change, the fields being additive and optional. Each field SHALL be read back as it was written: a color character for character, a number number for number. A `dash` word that is not one of the three, a `strokeWidth` or a `radius` that is not a number of 0 or more, and a `noFill` that is not `true` or `false` SHALL be ignored on reading, the shape keeping the default of its kind, as for the other optional fields. A field read for a shape of a kind that does not take it (a `stroke` on a Crew, a `radius` on an oval) SHALL be kept as written and SHALL NOT be drawn. A shape with no fill SHALL keep the `fill` it holds, so that turning the fill back on gives that color back. The fields SHALL NOT change the kind, the position, the size, the angle, the text, the parent or the place in the paint order of the shape. Saving SHALL stay repeatable: two saves of the same document at the same time SHALL give the same bytes, with or without a style.
+The system SHALL write the style of a free shape of `shapes` in `document.json` in six optional fields of the shape, each written only when the shape holds a value: the fill color in the `fill` field that already holds the fill of a Base and of a Post-it, the stroke color in a `stroke` field, the stroke width in a `strokeWidth` field, a number in document units (1.5, 3 and 5 are the three thicknesses of the shape style bar, 3 the default), the dash style in a `dash` field that holds `solid`, `dashed` or `dotted`, the corner radius in document units in a `radius` field, and the absence of a fill in a `noFill` field that holds `true`. A choice of the shape style bar that gives a field the default of its kind SHALL remove the field (see "The style bar applies to every free shape of the selection" in `shapes`), and `noFill` SHALL be written only when it is true, so that a shape drawn with the defaults holds none of the six fields. A free shape that holds none of them SHALL be written with none of them and SHALL be read with the defaults of its kind (see "A free shape is drawn black on white by default" in `shapes`): black stroke, white fill or black inner fill for Start, stroke width 3, solid dash, radius 4 for a rectangle or Subprocess, and fill on. A file whose free shapes hold no style is therefore read unchanged in its fields, and the format version SHALL NOT change, the fields being additive and optional. Each field SHALL be read back as it was written: a color character for character, a number number for number. A `dash` word that is not one of the three, a `strokeWidth` or a `radius` that is not a number of 0 or more, and a `noFill` that is not `true` or `false` SHALL be ignored on reading, the shape keeping the default of its kind, as for the other optional fields. A field read for a shape of a kind that does not take it (a `stroke` on a Crew, a `radius` on an oval) SHALL be kept as written and SHALL NOT be drawn. A shape with no fill SHALL keep the `fill` it holds, so that turning the fill back on gives that color back. The fields SHALL NOT change the kind, the position, the size, the angle, the text, the parent or the place in the paint order of the shape. Saving SHALL stay repeatable: two saves of the same document at the same time SHALL give the same bytes, with or without a style.
 
 #### Scenario: A free shape with no style writes no style field
 - **WHEN** the user draws an oval, a rectangle, a diamond and a triangle, saves, and reads `document.json` of the file
@@ -1290,6 +1290,10 @@ The system SHALL write the style of a free shape of `shapes` in `document.json` 
 #### Scenario: A rectangle with no radius field takes the default radius
 - **WHEN** a `.ttufx` file whose rectangle holds no `radius` field is opened
 - **THEN** the rectangle is drawn with corners of radius 4, and the saved `document.json` still holds no `radius` for it
+
+#### Scenario: Flowchart kinds and styles survive a save and reopen
+- **WHEN** the user places both flowchart symbols, moves and resizes them, labels them, gives one Start a custom disc color and No fill and another Start its default style, changes the outline and corner radius of Subprocess, saves as `.ttufx` and opens it in a new window
+- **THEN** the file has the same format version and stores the stable kinds with their boxes and text, stores the explicit style fields only, and the reopened shapes draw with the original geometry, labels and styles, including the default black disc and the custom disc color when No fill is turned off
 
 ### Requirement: A connector travels in the file
 
@@ -1631,3 +1635,155 @@ On a page joined to an online board as an owner, Save (button and shortcut) SHAL
 - **GIVEN** a signed-in owner on its board holding a Post-it, and a visitor who opened its reader link
 - **WHEN** the reader page shows the Post-it and its user presses the Save shortcut
 - **THEN** the Save and Save As buttons of the reader page are disabled and no file is downloaded
+
+### Requirement: The edited path of a connector travels in the file
+
+The system SHALL write the manual path of a curve connector (see "An edited curve is the line of the connector everywhere" in `connectors`) as an optional `path` in its `connector` field, and `points` as its whole route. A connector with no manual path SHALL write no `path`, and the format version SHALL NOT change. A `path` that cannot be read, or on a connector that is not a curve, SHALL be dropped on opening, silently and with no step.
+
+#### Scenario: An edited curve is written with its path
+- **WHEN** the user inserts a knot at (320, 230) in the curve from the right anchor of a rectangle at (100, 100) to the left anchor of a rectangle at (380, 260), both 160 by 100, saves and reads `document.json`
+- **THEN** the `connector` field holds `"route": "curve"`, a `path` whose `start` is `[50, 0]`, whose `end` is `[-50, 0]` and whose `knots` hold one knot `{"x": 320, "y": 230, "in": [-5, -40], "out": [5, 40]}`, and the seven `points` of its route
+
+#### Scenario: An edited curve survives a save and an open
+- **WHEN** the user saves that document and opens it in a new window
+- **THEN** the new window draws the connector through the route (260, 150), (310, 150), (315, 190), (320, 230), (325, 270), (330, 310), (380, 310), still attached to the two rectangles, and selecting it shows the knot at (320, 230)
+
+#### Scenario: A curve with no path writes no path
+- **WHEN** the user draws a curve connector, saves twice at the same time and reads `document.json`
+- **THEN** its `connector` field holds no `path`, and the two files are byte for byte identical
+
+#### Scenario: A path that cannot be read opens as the automatic curve
+- **WHEN** a `.ttufx` file is opened whose curve connector from the right anchor of a rectangle at (100, 100) to the left anchor of a rectangle at (380, 260) holds the `path` `{"start": [50, 0], "end": "left", "knots": 7}`
+- **THEN** the file opens with no error, the route is (260, 150), (360, 150), (280, 310), (380, 310), the history holds no step, and the document is not marked as modified
+
+#### Scenario: A path on a straight connector is dropped
+- **WHEN** a `.ttufx` file is opened whose straight connector holds a `path`, and the user saves it
+- **THEN** the connector is drawn as one segment and the saved `connector` field holds no `path`
+
+### Requirement: The edited right-angle route of a connector travels in the file
+
+The system SHALL write the manual route of a right-angle connector (see "An edited right-angle route is the line of the connector everywhere" in `connectors`) as an optional `waypoints` in its `connector` field, the list of its interior points as `[x, y]` pairs in document coordinates, and `points` as its whole route. A connector with no manual route SHALL write no `waypoints`, and the format version SHALL NOT change. The reading of a connector SHALL drop `waypoints` that cannot be read, that are empty, or two consecutive of which lie on neither one horizontal nor one vertical line (within one millionth of a document unit), and the server of an online board SHALL read the patches with that same reading; on opening, `waypoints` held by a connector whose route is not `elbow` SHALL be dropped too. Each drop SHALL be silent and add no step; the point next to each end SHALL slide to stay in line with it, as when its shape moves.
+
+#### Scenario: An edited right-angle route is written with its waypoints
+- **WHEN** the user Alt-clicks (330, 250) on the selected right-angle connector from the right anchor of a rectangle at (100, 100) to the left anchor of a rectangle at (400, 300), both 160 by 100, saves and reads `document.json`
+- **THEN** the `connector` field holds `"route": "elbow"`, the `waypoints` `[[330, 150], [330, 250], [330, 350]]`, and the five `points` of its route
+
+#### Scenario: An edited right-angle route survives a save and an open
+- **WHEN** the user saves that document and opens it in a new window
+- **THEN** the new window draws the connector through the route (260, 150), (330, 150), (330, 250), (330, 350), (400, 350), still attached to the two rectangles, and selecting it shows a point handle at (330, 250)
+
+#### Scenario: A right-angle connector with no manual route writes no waypoints
+- **WHEN** the user draws a right-angle connector, saves twice at the same time and reads `document.json`
+- **THEN** its `connector` field holds no `waypoints`, and the two files are byte for byte identical
+
+#### Scenario: Waypoints that cannot be read open as the automatic route
+- **WHEN** a `.ttufx` file is opened whose right-angle connector from the right anchor of a rectangle at (100, 100) to the left anchor of a rectangle at (400, 300) holds the `waypoints` `"left"`
+- **THEN** the file opens with no error, the route is (260, 150), (330, 150), (330, 350), (400, 350), the history holds no step, and the document is not marked as modified
+
+#### Scenario: Waypoints that are not orthogonal are dropped on opening
+- **WHEN** a `.ttufx` file is opened whose same right-angle connector holds the `waypoints` `[[330, 150], [360, 350]]`
+- **THEN** the route is (260, 150), (330, 150), (330, 350), (400, 350), the history holds no step, and the document is not marked as modified
+
+#### Scenario: Waypoints on a curve connector are dropped
+- **WHEN** a `.ttufx` file is opened whose curve connector holds `waypoints`, and the user saves it
+- **THEN** the connector is drawn as its curve and the saved `connector` field holds no `waypoints`
+
+### Requirement: The tool set of a page travels in the file
+
+The system SHALL write the tool set of a page (see "Each page has a tool set of four families in two columns" in `pages`) in `document.json` as an optional member `hiddenTools` of that page, an object with an optional member `owner` and an optional member `participants`, each a list of the names of the families hidden in that column — `unfix`, `common`, `diagram`, `presentation` — in that order, each name at most once. A column that hides no family SHALL NOT be written, and a page that hides no family in either column SHALL write no `hiddenTools` member, so that a document whose pages offer every family is written exactly as before this change. The member SHALL be written in the page and never at the top level of `document.json`. The format version SHALL NOT change, the member being additive and optional (see "Content of the file"). Opening the file SHALL give every page back both columns of its tool set. Reading SHALL be lenient, with no alert and without refusing the file: a `hiddenTools` that is not an object, and a column that is not a list, SHALL read as hiding nothing; a name that is not one of the four, or not a string, SHALL be ignored; a name given twice SHALL count once. A page that holds no `hiddenTools` SHALL offer every family in both columns. Opening SHALL add no undo step and SHALL NOT mark the document modified. Saving SHALL stay repeatable: two saves of the same document at the same time SHALL give the same bytes. A build from before this change, which does not know the member, opens such a file with every family shown on every page and drops the tool sets at its next save: a documented loss of a visibility preference, never of an element, accepted with no format version change as for the other optional members.
+
+#### Scenario: Save and open keep the tool sets of the pages
+- **WHEN** the user hides the Diagram family in the Owner column of the first page and the unFIX and Common families in the Participants column of a second page, saves, and a fresh window opens the file
+- **THEN** the new window shows the first page with no Shapes group in the palette, its Tools dialog showing the Diagram switch of the Owner column off and the seven others on, and the Tools dialog of the second page shows the unFIX and Common switches of the Participants column off and the six others on
+
+#### Scenario: The tool set is written in the page
+- **WHEN** the user hides the Presentation and Diagram families in the Owner column of the first page and the Common family in its Participants column, saves, and reads `document.json`
+- **THEN** the first page holds `"hiddenTools": {"owner": ["diagram", "presentation"], "participants": ["common"]}`, and the top level holds no `hiddenTools`
+
+#### Scenario: A page that offers every family writes nothing
+- **WHEN** the user hides the Diagram family in the Owner column of a page, shows it again, saves, and reads `document.json`
+- **THEN** no page holds a `hiddenTools` member
+
+#### Scenario: An older file opens with every family
+- **WHEN** a `.ttufx` file whose pages hold no `hiddenTools` is opened
+- **THEN** the palette of the new window shows its seven groups and three buttons on every page, the document is not modified, and saving again writes no `hiddenTools`
+
+#### Scenario: An unreadable tool set reads leniently
+- **WHEN** a file whose first page holds `"hiddenTools": "all"`, whose second page holds `"hiddenTools": {"owner": ["diagram", "laser", 3, "diagram"], "participants": "unfix"}`, is opened
+- **THEN** the file opens with no alert, the first page offers every family in both columns, the second page hides the Diagram family only in its Owner column and nothing in its Participants column, and the document is not modified
+
+#### Scenario: Saving tool sets is repeatable
+- **WHEN** the clock is fixed and a document of two pages with two different tool sets is saved twice
+- **THEN** the two files are byte for byte identical
+
+### Requirement: A page template is a one-page document file
+
+A page template SHALL be a `.ttufx` file of this format, read with the rules of "Files that are refused" within given limits on its entries and its unpacked bytes, whose document holds exactly one page. Reading a template SHALL refuse a file of more than one page with a reason of its own, distinct from an invalid or too new file. A template adds no field: the format version does not change, and a template opens as any document.
+
+#### Scenario: A one-page file reads as a template
+- **GIVEN** a `.ttufx` file saved from a document of one page holding a Base and an image
+- **WHEN** it is read as a template
+- **THEN** it is accepted, with its one page, its two shapes and its image asset, equal to what reading it as a document gives
+
+#### Scenario: A file of two pages is not a template
+- **GIVEN** a valid `.ttufx` file of two pages
+- **WHEN** it is read as a template
+- **THEN** it is refused as not one page, and the same file still opens as a document of two pages
+
+#### Scenario: A version 1 file reads as a one-page template
+- **GIVEN** a valid `.ttufx` file of format version 1 holding a Post-it
+- **WHEN** it is read as a template
+- **THEN** it is accepted as one page named `Page 1` holding the Post-it
+
+#### Scenario: A template is refused like a document
+- **GIVEN** a file that is not a ZIP archive, then a file whose manifest has a format version above the one known, then a one-page file whose declared image is missing from the archive
+- **WHEN** each is read as a template
+- **THEN** they are refused as invalid, too new and invalid, exactly as when they are opened as documents
+
+#### Scenario: A template over the limits is refused
+- **GIVEN** a valid one-page file whose entries unpack to more bytes than the limit given to the reading, then one with more entries than the limit
+- **WHEN** each is read as a template with those limits
+- **THEN** each is refused as too large, before its document is read
+
+### Requirement: A page exported as a template is a self-contained one-page file
+
+A page exported as a template SHALL be a page template file (requirement "A page template is a one-page document file") holding one page: the name, background, tool set, shapes, groups and connectors of the source page at their places, and only the images they show. Frames, the slide sequence, document colours and text-size settings SHALL be left out; colours and text sizes that followed the document SHALL be written out as drawn, so the file looks the same in any document.
+
+#### Scenario: The exported file holds the page and the images it shows
+- **GIVEN** a signed-in owner's online board whose page "Crews" holds a Base, a group of two Post-its, a connector between them and an image, and whose other page "Other" holds a second image
+- **WHEN** the owner exports "Crews" as a template and the template's file is read
+- **THEN** its `document.json` holds one page named "Crews" with the Base, the two Post-its in their group, the connector attached to both and the image, each at the place it had, and its archive holds the first image and not the second
+
+#### Scenario: Frames are left out and the rest keeps its place
+- **GIVEN** a page "Crews" holding a frame "Intro" around a Post-it, and a Base outside the frame, with the sequence of slides "Intro"
+- **WHEN** the owner exports "Crews" as a template and the template's file is read
+- **THEN** the page holds the Post-it and the Base at the places they had, no frame, and the document holds no slide sequence
+
+#### Scenario: Document colours and text sizes are written out
+- **GIVEN** a document whose colour slot 2 is `#123456` and whose Post-it text size is 24, and a page "Crews" holding a Post-it whose fill follows slot 2 and whose text follows the document size, and a page background following slot 2
+- **WHEN** the owner exports "Crews" as a template and the template's file is read
+- **THEN** the Post-it has the fill `#123456` and the text size 24 with no reference to a slot, the page has the background `#123456` with no reference, and the document holds no document colours and no text sizes
+
+#### Scenario: The tool set travels with the page
+- **GIVEN** a page "Crews" that hides the Diagram family in its Owner column
+- **WHEN** the owner exports "Crews" as a template and the template's file is read
+- **THEN** its page hides the Diagram family in its Owner column and nothing else
+
+#### Scenario: An exported template keeps its look in another document
+- **GIVEN** a template exported from a page holding a Post-it whose fill followed slot 2 `#123456` and whose text followed the document size 24
+- **WHEN** the template's file is opened as a document of the application whose colour slot 2 is then set to `#ff0000` and Post-it text size to 12 in Properties
+- **THEN** the Post-it keeps the fill `#123456` and the text size 24
+
+### Requirement: A board file made from a template holds the template's page alone
+
+A board file made from a page template (for New board from template, spec `documents-page`) SHALL be a page template file (requirement "A page exported as a template is a self-contained one-page file") of the template's one page, with no frame and no slide sequence, the look written out as drawn, only the images its shapes show, and an empty title. Reading a file that is not a page template SHALL be refused as when it is read as a template.
+
+#### Scenario: A template with a frame gives a board file without it
+- **GIVEN** a page template file titled "Team start" whose page "Teams" holds a frame "Intro" around a Post-it, a Base outside it and an image, with the sequence of slides "Intro"
+- **WHEN** a board file is made from it
+- **THEN** the file reads as a document of one page "Teams" holding the Post-it, the Base and the image at their places, no frame, no slide sequence, the image asset in its archive, and an empty title
+
+#### Scenario: A file of two pages makes no board file
+- **GIVEN** a valid `.ttufx` file of two pages
+- **WHEN** a board file is made from it
+- **THEN** it is refused as not one page

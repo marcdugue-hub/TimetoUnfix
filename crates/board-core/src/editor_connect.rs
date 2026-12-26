@@ -2,7 +2,9 @@
 //! only selected connectable shape (design D2 and D6), and the gesture `Connecting` that draws a
 //! connector from one of them (design D3 and D4).
 
-use board_model::{Anchor, Connector, End, KindId, Primitive, Route, Shape, ShapeId, definition};
+use board_model::{
+    Anchor, Connector, End, KindId, Primitive, Route, Shape, ShapeId, ToolFamily, definition,
+};
 
 use super::{DRAG_DISTANCE, Editor, Gesture};
 use crate::connectors::{ANCHORS, CONNECT_HANDLE_HIT, SNAP_DISTANCE, handle_point, snap};
@@ -67,10 +69,20 @@ pub(super) fn attachable(s: &Shape) -> bool {
 }
 
 impl Editor {
+    /// A connector is drawn or one of its ends is dragged past the threshold (change
+    /// `drag-edge-scroll`, design D1).
+    pub(super) fn connecting_started(&self) -> bool {
+        matches!(&self.gesture, Gesture::Connecting(c) if c.started)
+    }
+
     /// The shape whose connection handles are shown (design D2): the only selected shape, when it
     /// is attachable, no gesture runs, no creation tool is armed and no text is open.
     pub(super) fn connection_source(&self) -> Option<&Shape> {
         if !matches!(self.gesture, Gesture::Idle) || self.tool.is_some() || self.editing.is_some() {
+            return None;
+        }
+        // No connector is drawn without the Diagram family (change `page-tool-sets`, design D3).
+        if !self.offers(ToolFamily::Diagram) {
             return None;
         }
         let [id] = self.selection.as_slice() else {
@@ -216,7 +228,14 @@ impl Editor {
         );
         c.targets = candidates.into_iter().map(|(t, _, _)| t).collect();
         let (shape, anchor) = target.map_or((None, None), |(t, a)| (Some(t), Some(a)));
+        // A manual right-angle route follows the end from the route at the press, never from the
+        // last move (edit-orthogonal-connectors, design D5).
+        let pressed = c.snapshot.as_ref().and_then(|s| s.connector.clone());
         if let Some(conn) = self.doc.find_mut(&id).and_then(|s| s.connector.as_mut()) {
+            if let Some(p) = pressed.filter(|p| p.waypoints.is_some()) {
+                conn.waypoints = p.waypoints;
+                conn.points = p.points;
+            }
             let end = End {
                 x: pointer.x,
                 y: pointer.y,
@@ -301,6 +320,8 @@ impl Editor {
             start_head: None,
             end_head: None,
             label_at: None,
+            path: None,
+            waypoints: None,
         });
         let index = self.paint_index(def.layer);
         self.doc.shapes.insert(index, shape);

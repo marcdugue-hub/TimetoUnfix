@@ -4,6 +4,7 @@
 use board_model::ShapeId;
 
 use super::{Editor, Gesture};
+use crate::delta::MenuTarget;
 use crate::geometry::Pt;
 use crate::history::{Entry, Op};
 use crate::input::StackCommand;
@@ -45,19 +46,24 @@ impl Editor {
 
     /// A right click at a screen point (design D5): the shape a click there would hit, and the
     /// unit a click would select unless the selection already holds that shape; the delta then
-    /// asks for the context menu. An empty place changes nothing. Ignored during a gesture.
+    /// asks for the menu of the selection. An empty place clears the selection, as a click there
+    /// does, and asks for the board menu (change `board-context-menu`, design D1). Ignored during
+    /// a gesture and while a text is open.
     pub(super) fn context_press(&mut self, screen: Pt) {
         if !matches!(self.gesture, Gesture::Idle) || self.editing.is_some() {
             return;
         }
         let Some(id) = self.hit(self.screen_to_doc(screen)) else {
+            self.text_box = None;
+            self.selection.clear();
+            self.context_menu = Some(MenuTarget::Board);
             return;
         };
         if !self.selection.contains(&id) {
             self.text_box = None;
             self.selection = self.unit_selection(&id);
         }
-        self.context_menu = true;
+        self.context_menu = Some(MenuTarget::Selection);
     }
 
     /// Moves the shapes of `order` one at a time so that they follow one another from `start`,

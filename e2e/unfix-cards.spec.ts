@@ -115,8 +115,8 @@ test.describe('The Cards button opens the cards dialog', () => {
 		const shapeTiles = palette(page).locator(
 			'button[data-testid^="palette-"]:not([data-testid="palette-legend"]):not([data-testid="palette-cards"]):not([data-testid="palette-import-image"])',
 		)
-		// 33 shape tiles since `frames` (spec `icon-toolbar` changed: the Frame tile).
-		await expect(shapeTiles).toHaveCount(33)
+		// 35 shape tiles, including Start and Subprocess (spec `icon-toolbar`).
+		await expect(shapeTiles).toHaveCount(35)
 	})
 
 	test('The button opens the dialog', async ({ page }) => {

@@ -10,11 +10,13 @@ export const ZOOM_MAX = 8
 
 /**
  * The footprint of the cluster, in screen pixels, used by both its style and the clearance. The
- * cluster measures 176.875 wide with today's buttons — the zoom group (121.875, the number's text
- * being wider than its 52-pixel minimum), the separator with its margins (9), the 32-pixel laser
- * toggle, the gaps and the padding — so 177 covers all of it.
+ * cluster measured 255.875 wide before the Hand toggle — the navigation group (two 32-pixel buttons
+ * and their gap, 66) and its separator with its margins (9), the zoom group (121.875, the number's
+ * text being wider than its 52-pixel minimum), the separator of the laser (9), the 32-pixel laser
+ * toggle, the gaps and the padding; the 32-pixel Hand toggle and its 2-pixel gap (change
+ * `hand-tool`, design D4) add 34, so 290 covers all of it.
  */
-export const CLUSTER_WIDTH = 177
+export const CLUSTER_WIDTH = 290
 export const CLUSTER_HEIGHT = 42
 export const CLUSTER_MARGIN = 12
 
@@ -83,4 +85,51 @@ export function clearOfZoomCluster(rect: ZoomRect, room: ZoomRoom): ZoomRect {
 	const above = room.height - CLUSTER_MARGIN - CLUSTER_HEIGHT - GAP - rect.h
 	if (above >= BOARD_MARGIN) return { ...rect, y: above }
 	return { ...rect, x: room.width - CLUSTER_MARGIN - CLUSTER_WIDTH - GAP - rect.w }
+}
+
+/** The camera of a fit: the document point at the centre of the board area, and the zoom. */
+export interface FitCamera {
+	centerX: number
+	centerY: number
+	zoom: number
+}
+
+/** The margin of a fit, in screen pixels on each side of the content. */
+export const FIT_MARGIN = 48
+
+/**
+ * The camera that fits a box in the board area (change `zoom-shortcuts-fit`, design D4): the box
+ * centred, at the largest zoom at which it fits with `margin` screen pixels on each side, within
+ * the bounds of the zoom and not rounded. `box` is in document units, `area` in screen pixels. A
+ * box with a zero side fits by the other side, and with two zero sides the upper bound; no box (an
+ * empty page) gives 100 % about the origin.
+ */
+export function fitCamera(
+	box: ZoomRect | null,
+	area: { w: number; h: number },
+	margin: number = FIT_MARGIN,
+): FitCamera {
+	if (box === null) return { centerX: 0, centerY: 0, zoom: 1 }
+	const fit = Math.min((area.w - 2 * margin) / box.w, (area.h - 2 * margin) / box.h)
+	return {
+		centerX: box.x + box.w / 2,
+		centerY: box.y + box.h / 2,
+		zoom: Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, fit)),
+	}
+}
+
+/** The smallest box that holds every box, or `null` for none. */
+export function unionBox(boxes: readonly ZoomRect[]): ZoomRect | null {
+	if (boxes.length === 0) return null
+	let left = Number.POSITIVE_INFINITY
+	let top = Number.POSITIVE_INFINITY
+	let right = Number.NEGATIVE_INFINITY
+	let bottom = Number.NEGATIVE_INFINITY
+	for (const b of boxes) {
+		left = Math.min(left, b.x)
+		top = Math.min(top, b.y)
+		right = Math.max(right, b.x + b.w)
+		bottom = Math.max(bottom, b.y + b.h)
+	}
+	return { x: left, y: top, w: right - left, h: bottom - top }
 }

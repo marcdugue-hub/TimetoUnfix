@@ -68,6 +68,8 @@ export interface TtufxPage {
 	/** The background of the page, any value a file may hold (change `page-background`). */
 	background?: unknown
 	backgroundRef?: unknown
+	/** The tool set of the page, any value a file may hold (change `page-tool-sets`). */
+	hiddenTools?: unknown
 }
 
 /**

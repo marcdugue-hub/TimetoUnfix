@@ -64,7 +64,9 @@ test.describe('Bases do not overlap by default', () => {
 		const gaps: number[] = []
 		for (const zoom of [0.5, 4]) {
 			await seed(page, world)
-			await setCamera(page, { x: 80, y: 60, zoom })
+			// At 50 % the press stays out of the band of the left edge, where the board would
+			// scroll by itself (spec `board-interaction`).
+			await setCamera(page, { x: 0, y: 60, zoom })
 			await drag(page, { x: 100, y: 200 }, { x: 200, y: 200 })
 			gaps.push(await gap(page, 'A', 'B'))
 		}
@@ -166,6 +168,9 @@ test.describe('Bases do not overlap by default', () => {
 
 	test('Overlapping pair can be separated', async ({ page }) => {
 		await seed(page, { shapes: [base('A', 100, 100), base('B', 250, 100)] })
+		// The drop point stays out of the band of the left edge, where the board would scroll by
+		// itself (spec `board-interaction`).
+		await setCamera(page, { x: -100, y: 0, zoom: 1 })
 		await drag(page, A_OUTLINE, { x: 0, y: 200 })
 		expect((await readShape(page, 'A')).x).toBeCloseTo(0, 6)
 	})

@@ -2,9 +2,11 @@
 //! design D1). One gesture and one region test serve both; the selection is recomputed at each
 //! move and nothing in the document ever changes, so no step is recorded.
 
-use board_model::{HitArea, ShapeId};
+use board_model::{HitArea, Primitive, ShapeId, definition};
 
-use super::{BrushKind, Brushing, DRAG_DISTANCE, Editor, Gesture, Pointing, shape_polygon};
+use super::{
+    BrushKind, Brushing, DRAG_DISTANCE, Editor, Gesture, Pointing, painted_disc, shape_polygon,
+};
 use crate::brush::{Path, Region};
 use crate::delta::Brush;
 use crate::geometry::{Pt, pt};
@@ -83,6 +85,13 @@ impl Editor {
             .iter()
             .filter(|s| {
                 let poly = shape_polygon(s);
+                if let Some(def) = definition(&s.kind)
+                    && let Primitive::RingWithDisc { inner_ratio } = def.primitive
+                {
+                    return region.touches_outline(&poly)
+                        || painted_disc(s, inner_ratio)
+                            .is_some_and(|disc| region.touches_surface(&disc));
+                }
                 // A free shape with no fill is touched by its outline, as a Base (design D5).
                 if super::shape_style::transparent_width(s).is_some() {
                     return region.touches_outline(&poly);

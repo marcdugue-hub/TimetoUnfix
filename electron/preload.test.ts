@@ -56,6 +56,7 @@ describe('A menu command with no key reaches the page through a typed command ch
 			'openFile',
 			'openImages',
 			'openInNewWindow',
+			'readClipboard',
 			'regenerateAgentToken',
 			'renderJob',
 			'saveExport',
@@ -66,6 +67,7 @@ describe('A menu command with no key reaches the page through a typed command ch
 			'setDocumentModified',
 			'setDocumentTitle',
 			'setFullScreen',
+			'writeClipboardText',
 		])
 	})
 
@@ -274,5 +276,23 @@ describe('The host adapter carries the live mode', () => {
 		const count = fake.on.length
 		expect(() => onAgentRequest('no')()).not.toThrow()
 		expect(fake.on.length).toBe(count)
+	})
+})
+
+describe('The menus use the clipboard of the system in the desktop app', () => {
+	beforeAll(async () => {
+		await import('./preload')
+	})
+
+	it('The preload exposes the clipboard functions', async () => {
+		expect(Object.isFrozen(fake.exposed)).toBe(true)
+		const call = (name: string) => fake.exposed[name] as (...args: unknown[]) => Promise<unknown>
+		expect(typeof fake.exposed.readClipboard).toBe('function')
+		expect(typeof fake.exposed.writeClipboardText).toBe('function')
+		// The calls go as they come: the shell checks the sender and the arguments.
+		await call('readClipboard')()
+		expect(ipcRenderer.invoke).toHaveBeenLastCalledWith('ttufx:read-clipboard')
+		await call('writeClipboardText')('copy')
+		expect(ipcRenderer.invoke).toHaveBeenLastCalledWith('ttufx:write-clipboard-text', 'copy')
 	})
 })

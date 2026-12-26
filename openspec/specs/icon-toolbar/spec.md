@@ -316,19 +316,27 @@ The panel SHALL unfold in three ways, and each one alone is enough: when the poi
 
 ### Requirement: The Shapes tiles show the outline of their shape
 
-The system SHALL draw each tile of the Shapes group as a simple outline pictogram of the shape it creates — an oval, a rectangle, a diamond standing on a corner and a triangle pointing up — drawn in the color of the interface text with no fill, no disc and no visible word, so that the four tiles are told apart by their outline alone. The four pictograms SHALL be original drawings of the project, kept as files of `assets/pictos/` and recorded in the table of `assets/pictos/README.md` with their source ("original drawing") and their license, like the other pictograms of the interface, and SHALL NOT be taken from a Microsoft Office icon set. Each tile SHALL have an accessible name and a tooltip in the language of the interface, which name the shape it creates (see `i18n`), SHALL carry the test id of its kind as every tile does, and SHALL be reachable and operable with the keyboard (Tab, then Enter or Space).
+The system SHALL draw each tile of the Shapes group as a simple pictogram of the shape it creates, drawn in the color of the interface text with no visible word. The oval, rectangle, diamond and triangle SHALL be outlines. Start SHALL show its outer circle and filled disc, and Subprocess SHALL show its rectangle and the two upright lines. The pictograms SHALL be original drawings of the project, kept as files of `assets/pictos/` and recorded in the table of `assets/pictos/README.md` with their source ("original drawing") and their license, like the other pictograms of the interface, and SHALL NOT be taken from a Microsoft Office icon set. Each tile SHALL have an accessible name and a tooltip in the language of the interface, which name the shape it creates (see `i18n`), SHALL carry the test id of its kind as every tile does, and SHALL be reachable and operable with the keyboard (Tab, then Enter or Space).
 
 #### Scenario: The four Shapes tiles are four outlines
 - **WHEN** the board is opened
-- **THEN** the four tiles of the Shapes group show an oval, a rectangle, a diamond and a triangle drawn as outlines with no fill and no disc, no visible text, and four different drawings
+- **THEN** the first four tiles of the Shapes group show an oval, a rectangle, a diamond and a triangle drawn as outlines with no fill and no disc, no visible text, and four different drawings
 
 #### Scenario: The Shapes tiles are named
 - **WHEN** the board is opened in English
-- **THEN** the four tiles of the Shapes group are named "Oval", "Rectangle", "Diamond" and "Triangle", each with a tooltip of the same name
+- **THEN** the first four tiles of the Shapes group are named "Oval", "Rectangle", "Diamond" and "Triangle", each with a tooltip of the same name
 
 #### Scenario: A Shapes tile works with the keyboard
 - **WHEN** the focus is on the triangle tile and the user presses Enter, then clicks the empty canvas
 - **THEN** one triangle is created at its default size and no tile is pressed
+
+#### Scenario: The flowchart tiles show their defining marks
+- **WHEN** the user opens the board in English and scrolls the Shapes group into view
+- **THEN** Start has a circle and a centred solid disc, Subprocess has a rectangle and two inset lines, both have no visible text and each accessible name and tooltip is its English name
+
+#### Scenario: The flowchart tiles work with the keyboard
+- **WHEN** the user focuses Start and presses Enter and places it on the canvas, then focuses Subprocess and presses Space and places it on the canvas
+- **THEN** each action creates one shape of the corresponding kind and disarms the tool
 
 ### Requirement: The Frame tile shows a dashed rectangle
 
@@ -344,11 +352,11 @@ The system SHALL draw the Frame tile as a small frame: a rectangle of the ratio 
 
 ### Requirement: The palette is a side panel of tiles in family groups
 
-The system SHALL show the palette as a panel along the left edge of the board, below the top bar, with one tile per kind that the palette shows (33 shape tiles) and, as the norm says for the kit, no text on it, and with three buttons after them in the Facilitation tools group, one that inserts the legend, one that opens the cards dialog and one that opens the image chooser. The shape tiles SHALL be grouped in this order, with a visible separation between the groups: **Base and Turf** (one Base tile, which creates a Strongly Aligned Base, then one Turf tile, which creates a Team of Teams Turf), **Crews** (seven), **Forums** (ten), **Avatars** (four), **Annotations** (three: the Maintenance star, see `investment-stars`, then the lifecycle badge, see `lifecycle-badges`, then the Steady Team, see `teaming-options`, and nothing else) **Facilitation tools** (three tiles, the Post-it, the Text and the Frame, see `frames`, and then the Legend button, the Cards button and the Import image button, in that order, which are commands and not tiles, see `legend`, `unfix-cards` and `image-import`) and **Shapes** (four tiles: the oval, the rectangle, the diamond and the triangle, in that order, and no button, see `shapes`). The palette SHALL hold these seven groups and no other control than the Legend button, the Cards button and the Import image button of the Facilitation tools group: the laser pointer is a page mode and has no tile (see "The cluster holds the laser toggle" in `zoom-controls`). The order of the groups, the families each one draws and the buttons it holds SHALL come from one ordered list of groups, so that a group added by a later change joins the list as one entry. Within a group the tiles SHALL follow the order of the families the group draws, then the order of the table: the Frame tile, whose family comes after the family of the Post-it and the Text, follows the Text tile although its layer rank is the lowest of the table. The tiles of the Shapes group SHALL arm their tool like every tile; a click on the canvas then creates the shape at its default size and a drag draws it (see `shapes`). The shape tiles SHALL be laid out on two columns, and the Legend button SHALL sit in the same grid, right after the Frame tile, the Cards button right after the Legend button and the Import image button right after the Cards button, each with the same size as a tile. The panel SHALL start below the whole top bar — below the wrapped Display group too — SHALL scroll vertically when the window is too short to show it all, and SHALL NOT cover the formatting toolbar of a text. Pressing a shape tile SHALL arm the creation tool of its kind and mark the tile as pressed, with the same rules as before (one tool at a time, a click creates, Escape disarms, a pressed tile disarms: see `shape-lifecycle`). The three other Base types, the three other Turf types and the old `turf` kind SHALL NOT have a tile: they are reached from the toolbar of their shape (see `base-toolbar` and `shape-toolbar`).
+The system SHALL show the palette as a panel along the left edge of the board, below the top bar, with one tile per kind that the palette shows (35 shape tiles) and, as the norm says for the kit, no text on it, and with three buttons after them in the Facilitation tools group, one that inserts the legend, one that opens the cards dialog and one that opens the image chooser. The shape tiles SHALL be grouped in this order, with a visible separation between the groups: **Base and Turf** (one Base tile, which creates a Strongly Aligned Base, then one Turf tile, which creates a Team of Teams Turf), **Crews** (seven), **Forums** (ten), **Avatars** (four), **Annotations** (three: the Maintenance star, see `investment-stars`, then the lifecycle badge, see `lifecycle-badges`, then the Steady Team, see `teaming-options`, and nothing else) **Facilitation tools** (three tiles, the Post-it, the Text and the Frame, see `frames`, and then the Legend button, the Cards button and the Import image button, in that order, which are commands and not tiles, see `legend`, `unfix-cards` and `image-import`) and **Shapes** (six tiles: the oval, the rectangle, the diamond, the triangle, Start and Subprocess, in that order, and no button, see `shapes`). The palette SHALL hold these seven groups and no other control than the Legend button, the Cards button and the Import image button of the Facilitation tools group: the laser pointer is a page mode and has no tile (see "The cluster holds the laser toggle" in `zoom-controls`). The order of the groups, the families each one draws and the buttons it holds SHALL come from one ordered list of groups, so that a group added by a later change joins the list as one entry. Within a group the tiles SHALL follow the order of the families the group draws, then the order of the table: the Frame tile, whose family comes after the family of the Post-it and the Text, follows the Text tile although its layer rank is the lowest of the table. The tiles of the Shapes group SHALL arm their tool like every tile; a click on the canvas then creates the shape at its default size and a drag draws it (see `shapes`). The shape tiles SHALL be laid out on two columns, and the Legend button SHALL sit in the same grid, right after the Frame tile, the Cards button right after the Legend button and the Import image button right after the Cards button, each with the same size as a tile. The panel SHALL start below the whole top bar — below the wrapped Display group too — SHALL scroll vertically when the window is too short to show it all, and SHALL NOT cover the formatting toolbar of a text. Pressing a shape tile SHALL arm the creation tool of its kind and mark the tile as pressed, with the same rules as before (one tool at a time, a click creates, Escape disarms, a pressed tile disarms: see `shape-lifecycle`). The three other Base types, the three other Turf types and the old `turf` kind SHALL NOT have a tile: they are reached from the toolbar of their shape (see `base-toolbar` and `shape-toolbar`).
 
 #### Scenario: The palette lists every kind in groups
 - **WHEN** the board is opened
-- **THEN** the palette shows 33 shape tiles, in the order Base and Turf (one Base then one Turf), Crew (7), Forum (10), Avatar (4), Annotation (3: the Maintenance star, then the lifecycle badge, then the Steady Team), Facilitation tools (3: the Post-it, the Text and the Frame) and Shapes (4: the oval, the rectangle, the diamond and the triangle), and no other tile, the Legend button right after the Frame tile, the Cards button right after the Legend button and the Import image button right after the Cards button
+- **THEN** the palette shows 35 shape tiles, in the order Base and Turf (one Base then one Turf), Crew (7), Forum (10), Avatar (4), Annotation (3: the Maintenance star, then the lifecycle badge, then the Steady Team), Facilitation tools (3: the Post-it, the Text and the Frame) and Shapes (6: the oval, the rectangle, the diamond, the triangle, Start and Subprocess), and no other tile, the Legend button right after the Frame tile, the Cards button right after the Legend button and the Import image button right after the Cards button
 
 #### Scenario: The palette names its groups in order
 - **WHEN** the board is opened
@@ -356,7 +364,7 @@ The system SHALL show the palette as a panel along the left edge of the board, b
 
 #### Scenario: The palette holds no laser pointer tile
 - **WHEN** the board is opened
-- **THEN** the palette holds the 33 shape tiles, the Legend button, the Cards button and the Import image button and nothing else, and no control of the palette turns the laser pointer mode on
+- **THEN** the palette holds the 35 shape tiles, the Legend button, the Cards button and the Import image button and nothing else, and no control of the palette turns the laser pointer mode on
 
 #### Scenario: The Base tile creates a Strongly Aligned Base
 - **WHEN** the user presses the Base tile and clicks the empty canvas
@@ -436,7 +444,7 @@ The system SHALL show the palette as a panel along the left edge of the board, b
 
 #### Scenario: The Shapes group closes the palette
 - **WHEN** the board is opened
-- **THEN** the last group of the palette is named Shapes, comes right after the Facilitation tools group, and holds exactly four tiles and no button: the oval, the rectangle, the diamond and the triangle, in that order
+- **THEN** the last group of the palette is named Shapes, comes right after the Facilitation tools group, and holds exactly six tiles and no button: the oval, the rectangle, the diamond, the triangle, Start and Subprocess, in that order
 
 #### Scenario: A Shapes tile arms its tool
 - **WHEN** the user presses the diamond tile
@@ -450,11 +458,11 @@ The system SHALL show the palette as a panel along the left edge of the board, b
 
 The system SHALL split the top bar into two groups that keep the look of the bar they come from — icon-only buttons, an accessible name and a tooltip in the language of the interface, the same `data-testid` on every button, and the keyboard path — and SHALL keep every command they hold unchanged in behaviour.
 
-A **File group** SHALL sit at the top left of the page, 12 screen pixels from its left and top edges, and SHALL hold the commands that act on the document and the Help command: exactly New, Open, Save, Save As, Properties, Export and Help, in that order, from left to right, with Help at the far right of the group and no other command today (see `document-file`, "Saving under another name", for the Save As command, `document-properties` for the Properties command, `export` for the Export command and `help-dialog` for the Help command). The Import image command is not in this group: it is a button of the Facilitation tools group of the palette (see "The palette is a side panel of tiles in family groups" and `image-import`). The group SHALL be built from one ordered list of commands rather than a fixed row, so that the commands of later changes join it between Export and Help without changing the group.
+A **File group** SHALL sit at the top left of the page, 12 screen pixels from its left and top edges, and SHALL hold the commands that act on the document and the Help command: exactly New, Open, Save, Save As, Properties, Export and Help, in that order, from left to right, with Help at the far right of the group, and, on a page joined to an online board as a signed-in owner (a co-owner included), the Templates command between Export and Help (see `page-template-use`), and no other command today (see `document-file`, "Saving under another name", for the Save As command, `document-properties` for the Properties command, `export` for the Export command and `help-dialog` for the Help command). The Import image command is not in this group: it is a button of the Facilitation tools group of the palette (see "The palette is a side panel of tiles in family groups" and `image-import`). The group SHALL be built from one ordered list of commands rather than a fixed row, so that the commands of later changes join it between Export and Help without changing the group.
 
 A **Display group** SHALL sit at the top right of the page, 12 screen pixels from its top edge and, when no list of participants is shown, from its right edge, and SHALL hold, from left to right: the Agent skill button, which opens the Agent skill dialog in the desktop app and is disabled in the web build (see `agent-skill`), the Presentation button, which opens and closes the Presentation panel (see "The Presentation button opens the Presentation panel" in `presentation`), on an online board of a signed-in owner only the Share button, which opens the Share dialog (see `sharing`), and the Lead the workshop toggle (see `facilitation`), and the settings button, which unfolds a panel holding the seven document switches (see "The Display group is one button that unfolds a panel of the behavior settings"), the settings button staying at the far right of the group: three buttons on a local document, five for a signed-in owner online, and the Agent skill button alone for a guest or a reader, who has no document settings (see `sharing`, "A guest or a reader has no access to the document settings"). The group SHALL hold no Help command, no account button, no switch outside that panel and no language control: the language of the document is chosen in the View menu of the desktop app and in the Properties dialog, and nowhere else (see `i18n`).
 
-On an online board, the list of the participants (see `presence`) SHALL end the row at the right edge, 12 screen pixels from the right edge of the page, with the Display group directly left of it (no other control and at most 8 screen pixels between them), and the status "Following <name>" (see `facilitation`), when shown, directly left of the Display group: the Display group SHALL never sit away from the right end of the bar. The two groups SHALL NOT overlap each other, SHALL NOT be moved by a pan or a zoom of the board, and SHALL NOT sit over the palette. Each group SHALL be a toolbar with an accessible name in the language of the interface: "File" and "Display" in English, "Fichier" and "Affichage" in French. A window SHALL show both groups whole at every width: when one row cannot hold them side by side, the Display group SHALL wrap under the File group and the palette SHALL start below the bar, so that no button of either group is cut, hidden, scrolled out of reach or drawn over a tile of the palette. The keyboard path SHALL cross the two groups in the reading order of the page: Tab SHALL go through the seven buttons of the File group in their order, the Help button last, then to the Agent skill button, to the Presentation button, to the Share button and the Lead the workshop button when they are shown, and then to the settings button, then to the participants' list when it is shown, and the alert of a refused file, when it is shown, SHALL come between the File group and the Display group in that path.
+On an online board, the list of the participants (see `presence`) SHALL end the row at the right edge, 12 screen pixels from the right edge of the page, with the Display group directly left of it (no other control and at most 8 screen pixels between them), and the status "Following <name>" (see `facilitation`), when shown, directly left of the Display group: the Display group SHALL never sit away from the right end of the bar. The two groups SHALL NOT overlap each other, SHALL NOT be moved by a pan or a zoom of the board, and SHALL NOT sit over the palette. Each group SHALL be a toolbar with an accessible name in the language of the interface: "File" and "Display" in English, "Fichier" and "Affichage" in French. A window SHALL show both groups whole at every width: when one row cannot hold them side by side, the Display group SHALL wrap under the File group and the palette SHALL start below the bar, so that no button of either group is cut, hidden, scrolled out of reach or drawn over a tile of the palette. The keyboard path SHALL cross the two groups in the reading order of the page: Tab SHALL go through the buttons of the File group in their order, the Help button last, then to the Agent skill button, to the Presentation button, to the Share button and the Lead the workshop button when they are shown, and then to the settings button, then to the participants' list when it is shown, and the alert of a refused file, when it is shown, SHALL come between the File group and the Display group in that path.
 
 #### Scenario: The File group holds its seven commands in order
 - **WHEN** the board is opened
@@ -503,7 +511,7 @@ On an online board, the list of the participants (see `presence`) SHALL end the 
 #### Scenario: The Display group of an online owner holds Share and Lead after Presentation
 - **GIVEN** a signed-in owner on its online board in English
 - **WHEN** the board has joined
-- **THEN** the Display group holds exactly five buttons, from left to right "Agent skill", "Presentation", "Share", "Lead the workshop" and "Behavior settings", and the File group holds exactly its seven commands, with no Share button
+- **THEN** the Display group holds exactly five buttons, from left to right "Agent skill", "Presentation", "Share", "Lead the workshop" and "Behavior settings", and the File group holds exactly New, Open, Save, Save As, Properties, Export, Templates and Help, in that order, with no Share button
 
 #### Scenario: A guest's Display group holds neither Share nor Lead
 - **GIVEN** a signed-in owner and a guest on the same online board
@@ -519,6 +527,11 @@ On an online board, the list of the participants (see `presence`) SHALL end the 
 - **GIVEN** a signed-in owner on its online board
 - **WHEN** the focus is on the Presentation button and the user presses Tab three times
 - **THEN** the focus reaches the Share button, then the Lead the workshop button, then the settings button, with no other control between them
+
+#### Scenario: The File group of a signed-in owner holds Templates before Help
+- **GIVEN** a signed-in owner on its online board in English, then in French
+- **WHEN** the board has joined
+- **THEN** the button immediately left of Help in the File group is named "Templates", then "Modèles", it shows no visible text, its tooltip is its name, and the focus moves from the Export button to it and then to the Help button with Tab
 
 ### Requirement: The grid and the magnet each have a switch in the settings panel
 
@@ -556,3 +569,144 @@ The page SHALL set one base font, the system stack `system-ui, sans-serif`, on i
 #### Scenario: A local board has the base font
 - **WHEN** a local board is opened
 - **THEN** the computed `font-family` of the body starts with `system-ui`
+
+### Requirement: The palette offers the families of the tool set of the current page
+
+The system SHALL draw in the palette only the tiles and the buttons of the families that the tool set of the current page offers in the column of the session (see "Each page has a tool set of four families in two columns" in `pages`): the Owner column on a local document and for an online owner, the Participants column for a guest. A hidden **unFIX** family SHALL remove the tiles of the Base and Turf, Crews, Forums, Avatars and Annotations groups and the Legend and Cards buttons; a hidden **Common** family the Post-it tile, the Text tile and the Import image button; a hidden **Diagram** family the tiles of the Shapes group; a hidden **Presentation** family the Frame tile. The tiles and buttons that remain SHALL keep their groups, their order and their layout of "The palette is a side panel of tiles in family groups", a button following the last tile its group still shows. A group left with no tile and no button SHALL NOT be drawn, neither its name nor its separation; a palette left with no group SHALL NOT be drawn at all. The palette SHALL follow the tool set at once: a switch of the Tools dialog, an undo or a redo of it, a remote change of it, a switch of page and the join of an online board SHALL redraw it with no reload. When the unFIX family becomes hidden while the cards dialog is open, the cards dialog SHALL close.
+
+#### Scenario: Hiding unFIX leaves the Common, Diagram and Presentation tools
+- **WHEN** the current page of a local document hides the unFIX family in its Owner column
+- **THEN** the palette holds two groups, Facilitation tools then Shapes, the first holding the Post-it, the Text and the Frame tiles and then the Import image button, and the palette shows 9 tiles in all
+
+#### Scenario: Hiding Common leaves the Legend and Cards buttons after the Frame tile
+- **WHEN** the current page of a local document hides the Common family in its Owner column
+- **THEN** the palette shows 33 tiles, the Facilitation tools group holds the Frame tile and then the Legend and Cards buttons, and no Import image button is shown
+
+#### Scenario: Hiding Diagram removes the Shapes group
+- **WHEN** the current page of a local document hides the Diagram family in its Owner column
+- **THEN** the palette shows six groups, from Base and Turf to Facilitation tools, and 29 tiles
+
+#### Scenario: Hiding Presentation removes the Frame tile
+- **WHEN** the current page of a local document hides the Presentation family in its Owner column
+- **THEN** the palette shows 34 tiles, and the Legend button follows the Text tile
+
+#### Scenario: Hiding unFIX closes the cards dialog
+- **WHEN** the cards dialog is open and the user turns the unFIX switch of the Owner column off in the Tools dialog of the current page and closes the Tools dialog
+- **THEN** the cards dialog is closed and no Cards button is shown
+
+#### Scenario: The palette follows an undo of the tool set
+- **WHEN** the user turns the Diagram switch of the Owner column off in the Tools dialog of the current page, closes the dialog and the page list, and presses undo once
+- **THEN** the palette shows the Shapes group again
+
+### Requirement: Hiding a family disarms its armed tool
+
+The system SHALL disarm the armed creation tool when the tool set of the current page stops offering its family to the session — by a switch of the Tools dialog, an undo or a redo, a remote change or a switch of page (see "Switching the current page" in `pages`) — and SHALL then mark no tile as pressed. The family of a tool SHALL be the family of its tile: unFIX for a Base, a Turf, a Crew, a Forum, an avatar, a star, a lifecycle badge and a teaming option; Common for the Post-it and the Text; Diagram for the free shapes; Presentation for the Frame. Disarming SHALL change nothing in the document, the selection or the history. A tool of a family that stays offered SHALL stay armed. A gesture that is running SHALL NOT be cut by a remote change of the tool set: it ends as it would have.
+
+#### Scenario: Hiding the family of the armed tool disarms it
+- **WHEN** the user arms the rectangle tool, opens the Tools dialog of the current page, turns the Diagram switch of the Owner column off, closes the dialog and the page list, and clicks the empty board
+- **THEN** no tile is pressed, no rectangle is created, and the history holds the one step of the switch
+
+#### Scenario: Hiding another family keeps the tool armed
+- **WHEN** the user arms the Post-it tool, turns the Diagram switch of the Owner column off in the Tools dialog of the current page, closes the dialog and the page list, and clicks the empty board
+- **THEN** a Post-it is created at the click
+
+#### Scenario: An undo that hides the family of the armed tool disarms it
+- **WHEN** the user turns the Diagram switch of the Owner column off and on again in the Tools dialog of the current page, closes the dialog and the page list, arms the rectangle tool and presses undo once
+- **THEN** no tile is pressed, the palette shows no Shapes group, and a click on the empty board creates nothing
+
+#### Scenario: A tool of a hidden family cannot be armed
+- **GIVEN** the current page hides the Diagram family in the column of the session
+- **WHEN** the core is asked to arm the rectangle tool
+- **THEN** no tool is armed
+
+### Requirement: Hiding the Diagram family hides the connection handles
+
+The system SHALL draw no connection handle (see `connectors`, "A selected element shows four connection handles") while the tool set of the current page does not offer the Diagram family to the session, and a press where a connection handle would be SHALL then act as a press on that place of the board without a handle. The end handles of a selected connector, the editing of the path and of the label of an existing connector, and the moving of a connector SHALL stay as they are.
+
+#### Scenario: No connection handle without the Diagram family
+- **WHEN** the current page of a local document hides the Diagram family in its Owner column and the user selects a rectangle alone
+- **THEN** no connection handle is drawn, and the resize handles of the rectangle are drawn
+
+#### Scenario: A drag from the place of a handle draws no connector
+- **WHEN** the current page hides the Diagram family in its Owner column, a rectangle of 160 by 100 at (100, 100) is the only selected shape at 100 % zoom, and the user drags from (274, 150) to (500, 400)
+- **THEN** the page holds no connector
+
+#### Scenario: An existing connector stays editable without the Diagram family
+- **WHEN** the current page holds a connector between two rectangles and hides the Diagram family in its Owner column, and the user selects the connector and drags its free end 100 pixels to the right
+- **THEN** the two end handles of the connector were drawn and its end moved by 100 units
+
+### Requirement: Existing elements stay editable whatever the tool set
+
+The system SHALL keep every element of a page selectable and editable within the rights of the role whatever the tool set of the page: selecting, moving, resizing, turning, editing the text, the style toolbars and toolbars of a kind (`base-toolbar`, `shape-toolbar`), the context menu, copy, cut, paste, duplicate and delete SHALL act on an element of a hidden family as they do with the family offered, and a paste or a duplicate of an element of a hidden family SHALL create it. The tool set SHALL hide creation tools and SHALL NOT be enforced as a permission.
+
+#### Scenario: A Crew bar stays editable with unFIX hidden
+- **WHEN** the current page holds a Crew bar, hides the unFIX family in its Owner column, and the user double clicks the Crew bar, types "Payments" and clicks the empty board
+- **THEN** the Crew bar holds "Payments"
+
+#### Scenario: A rectangle of a hidden family is duplicated
+- **WHEN** the current page holds a rectangle and hides the Diagram family in its Owner column, and the user selects the rectangle and presses Cmd+D on macOS or Ctrl+D elsewhere
+- **THEN** the page holds two rectangles
+
+### Requirement: A tablet's Post-it button follows the Common family
+
+The system SHALL show the "Post-it" button of the touch toolbar of a tablet (see `touch-input`, "A tablet has a minimal touch toolbar") only while the tool set of the current page offers the Common family to the session; the "Edit text", "Undo" and "Redo" buttons SHALL stay whatever the tool set.
+
+#### Scenario: The Post-it button goes with the Common family
+- **GIVEN** a tablet page of a local document whose current page hides the Common family in its Owner column
+- **WHEN** the board is shown
+- **THEN** the touch toolbar holds the Edit text, Undo and Redo buttons and no Post-it button
+
+### Requirement: The laser pointer and the Hand tool do not follow the tool set
+
+The system SHALL keep the laser pointer toggle and the Hand tool button of the zoom cluster (see `zoom-controls`) whatever the tool set of the current page, for every role that has them today.
+
+#### Scenario: The laser pointer stays with every family hidden
+- **WHEN** the current page of a local document hides the four families in its Owner column and the user presses the laser pointer toggle and moves the pointer over the board
+- **THEN** the laser pointer mode is on and its trail is drawn
+
+### Requirement: A reader is offered no palette
+
+A page joined to an online board as a reader, and a page in a view-only mode (the phone class), SHALL be offered no family whatever the tool set: no tile, no Legend button, no Cards button, no Import image button, no Presentation button, no connection handle and no touch toolbar. The palette SHALL not be drawn at all for a reader: no Facilitation tools group left alone, no empty panel. A phone SHALL keep showing no palette.
+
+#### Scenario: A reader sees no creation tool
+- **GIVEN** a signed-in owner on its board of one page offering every family, and a reader who joined with the reader link
+- **WHEN** the reader's page shows the board and the reader clicks a rectangle of the page
+- **THEN** the reader's palette shows no tile and no Import image button, and the reader's page draws no connection handle
+
+#### Scenario: A reader's palette is not drawn
+- **GIVEN** a signed-in owner on its board of one page offering every family, and a reader who joined with the reader link
+- **WHEN** the reader's page shows the board
+- **THEN** the reader's page draws no palette, no Facilitation tools group, no Legend button and no Cards button, and the cards dialog is not open
+
+#### Scenario: A reader's palette is not drawn when the unFIX family is hidden
+- **GIVEN** a signed-in owner on its board of one page whose tool set hides the unFIX family in both columns, and a reader who joined with the reader link
+- **WHEN** the reader's page shows the board
+- **THEN** the reader's page draws no palette, no Legend button and no Cards button
+
+### Requirement: A reader keeps what it reads and moves with
+
+A reader SHALL still see the legend and the cards already placed on the board, which are shapes like the others: only the buttons that insert or find them are gone. It SHALL still switch among its pages, zoom and pan, select existing elements as before, and the zoom cluster SHALL keep what it shows a reader today. A guest and an owner SHALL be unchanged: the tool set of the page still decides which of the Legend and Cards buttons they are offered (see `pages`).
+
+#### Scenario: A reader still sees the legend and the cards of the board
+- **GIVEN** a signed-in owner on its board of one page who pressed the Legend button and added one card from the cards dialog, and a reader who joined with the reader link
+- **WHEN** the reader's page shows the board
+- **THEN** the reader's page draws the legend and the card, and draws no palette
+
+#### Scenario: A reader keeps its page list and its zoom cluster
+- **GIVEN** a signed-in owner on its board of the pages "Today" and "Target", and a reader who joined with the reader link
+- **WHEN** the reader's page shows the board, and the reader chooses "Target" in the page list
+- **THEN** the reader's page shows "Target", the zoom cluster is drawn with the Hand tool button, and the page draws no palette
+
+#### Scenario: A guest keeps the Legend and Cards buttons its tool set offers
+- **GIVEN** a signed-in owner on its board of one page offering every family, and a guest who joined with the guest link
+- **WHEN** the guest's page shows the board, and the owner then turns the unFIX switch of the Participants column off in the Tools dialog of the page
+- **THEN** the guest's palette first holds the Legend and the Cards buttons in its Facilitation tools group, and after the owner's change holds neither
+
+### Requirement: The lost connection is not a view-only mode
+
+The lost-connection read-only state of `online-client` is not a view-only mode for the rules of the palette: the session SHALL keep its column, and so its palette, while it reconnects.
+
+#### Scenario: A guest keeps its palette while it reconnects
+- **GIVEN** a signed-in owner on its board of one page offering every family, and a guest who joined with the guest link
+- **WHEN** the guest's connection to the server is lost and the page shows its read-only state
+- **THEN** the guest's palette is still drawn with the groups its tool set offers until the connection is back

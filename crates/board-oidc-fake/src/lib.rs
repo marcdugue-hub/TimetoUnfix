@@ -71,6 +71,8 @@ pub struct Identity {
     pub subject: String,
     /// The `name` claim; empty, no claim.
     pub name: String,
+    /// The `given_name` claim; empty, no claim (change `board-folders`, design D3).
+    pub given_name: String,
     /// Google: `email_verified`; Microsoft: `xms_edov` (left out when false).
     pub verified: bool,
     /// The Microsoft tenant (`tid`).
@@ -89,6 +91,7 @@ impl Identity {
             email: email.to_owned(),
             subject: String::new(),
             name: String::new(),
+            given_name: String::new(),
             verified: true,
             tenant: WORK_TENANT.to_owned(),
             fault: "none".to_owned(),
@@ -106,6 +109,9 @@ impl Identity {
             encode(&self.tenant),
             encode(&self.fault)
         );
+        if !self.given_name.is_empty() {
+            out.push_str(&format!("&given_name={}", encode(&self.given_name)));
+        }
         if self.verified {
             out.push_str("&verified=on");
         }
@@ -258,6 +264,9 @@ impl Fake {
         if !field("name").is_empty() {
             claims["name"] = json!(field("name"));
         }
+        if !field("given_name").is_empty() {
+            claims["given_name"] = json!(field("given_name"));
+        }
         // `auth_age`: empty, now; `none`, no claim; a whole number, that many seconds ago.
         match field("auth_age").trim() {
             "" => claims["auth_time"] = json!(now),
@@ -323,7 +332,7 @@ async fn discovery(State(fake): State<Arc<Fake>>, kind: Kind) -> Json<Value> {
         "id_token_signing_alg_values_supported": ["RS256"],
         "scopes_supported": ["openid", "email", "profile"],
         "token_endpoint_auth_methods_supported": ["client_secret_post", "client_secret_basic"],
-        "claims_supported": ["sub", "iss", "aud", "exp", "iat", "nonce", "email", "name", "auth_time"],
+        "claims_supported": ["sub", "iss", "aud", "exp", "iat", "nonce", "email", "name", "given_name", "auth_time"],
         "code_challenge_methods_supported": ["S256"],
     }))
 }
@@ -359,6 +368,7 @@ async fn form(Query(request): Query<HashMap<String, String>>) -> Html<String> {
          <p><label>E-mail <input name=\"email\" type=\"text\"></label></p>\
          <p><label>Subject <input name=\"subject\" type=\"text\"></label></p>\
          <p><label>Name <input name=\"name\" type=\"text\"></label></p>\
+         <p><label>Given name <input name=\"given_name\" type=\"text\"></label></p>\
          <p><label><input name=\"verified\" type=\"checkbox\" checked> Verified</label></p>\
          <p><label>Tenant <input name=\"tenant\" type=\"text\" value=\"{WORK_TENANT}\"></label></p>\
          <p><label>Auth age <input name=\"auth_age\" type=\"text\"></label></p>\

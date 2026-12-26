@@ -8,7 +8,7 @@ import {
 	useRef,
 	useState,
 } from 'react'
-import type { DocumentColor, PageInfo } from '../../core-pkg/board'
+import type { DocumentColor, PageInfo, ToolColumn, ToolFamily } from '../../core-pkg/board'
 import type { Key } from '../../i18n'
 import { UiIcon } from '../IconButton'
 import { useTooltip } from '../Tooltip'
@@ -28,6 +28,7 @@ import {
 	type PageAction,
 } from './navigation'
 import { RenameField } from './RenameField'
+import { ToolsDialog } from './ToolsDialog'
 import { controlMaxWidth, listMaxWidth } from './width'
 
 interface Props {
@@ -53,10 +54,21 @@ interface Props {
 	/** Sets the background of a page (one undo step, none when it already has it). */
 	onBackground: (id: string, choice: BackgroundChoice) => void
 	/**
+	 * Shows or hides a family in a column of the tool set of a page (change `page-tool-sets`): one
+	 * undo step, none when it changes nothing.
+	 */
+	onPageTools: (id: string, column: ToolColumn, family: ToolFamily, shown: boolean) => void
+	/**
 	 * The page operations are offered (create, rename, duplicate, background, delete, reorder):
 	 * false for a guest or a reader of an online board (change `guest-links`, design D7).
 	 */
 	pageOps?: boolean
+	/**
+	 * Makes a personal template of a page (change `personal-page-templates`, design D13): given only
+	 * on a page joined to an online board by a signed-in owner; its menu then offers Export as
+	 * template.
+	 */
+	onExportTemplate?: (id: string) => void
 }
 
 /** The distance a pressed row must move vertically before it is dragged, in pixels. */
@@ -117,7 +129,9 @@ export function PageControl({
 	onReorder,
 	documentColors,
 	onBackground,
+	onPageTools,
 	pageOps = true,
+	onExportTemplate,
 }: Props) {
 	const name = pages.find((p) => p.id === currentPage)?.name ?? ''
 	const { handlers, tooltip } = useTooltip(name)
@@ -175,6 +189,8 @@ export function PageControl({
 	const [confirming, setConfirming] = useState<string | null>(null)
 	// The page whose background dialog is open (change `page-background`).
 	const [background, setBackground] = useState<string | null>(null)
+	// The page whose Tools dialog is open (change `page-tool-sets`).
+	const [tools, setTools] = useState<string | null>(null)
 
 	// The focus the list takes once it is rendered: the row of the current page, or the create row.
 	const openingFocus = useRef<ListFocus | null>(null)
@@ -318,6 +334,8 @@ export function PageControl({
 		if (!page) return
 		if (action === 'rename') setRenaming(id)
 		else if (action === 'background') setBackground(id)
+		else if (action === 'tools') setTools(id)
+		else if (action === 'exportTemplate') onExportTemplate?.(id)
 		else if (action === 'duplicate')
 			onDuplicate(id, t('pages.copyName').replace('{name}', page.name))
 		else if (action === 'moveUp' && canMoveUp(pages, id)) {
@@ -341,6 +359,13 @@ export function PageControl({
 		focusAfter.current = background
 		setBackground(null)
 	}, [background])
+
+	const toolsPage = tools ? (pages.find((p) => p.id === tools) ?? null) : null
+	const endTools = useCallback(() => {
+		// After the dialog the focus is on the row of its page, the list still open.
+		focusAfter.current = tools
+		setTools(null)
+	}, [tools])
 
 	const confirmingName = confirming ? (pages.find((p) => p.id === confirming)?.name ?? null) : null
 	const endConfirm = useCallback(() => {
@@ -564,6 +589,7 @@ export function PageControl({
 								page={actionsPage}
 								anchor={actionButtons.current.get(actionsPage.id) ?? null}
 								onAction={(action) => act(action, actionsPage.id)}
+								exportTemplate={onExportTemplate !== undefined}
 							/>
 						</div>
 					)}
@@ -577,6 +603,14 @@ export function PageControl({
 					if (background) onBackground(background, choice)
 				}}
 				onClose={endBackground}
+			/>
+			<ToolsDialog
+				t={t}
+				page={toolsPage}
+				onSet={(column, family, shown) => {
+					if (tools) onPageTools(tools, column, family, shown)
+				}}
+				onClose={endTools}
 			/>
 			<DeletePageDialog
 				t={t}

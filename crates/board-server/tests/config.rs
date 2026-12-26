@@ -488,3 +488,157 @@ fn the_theme_comes_from_the_configuration_a_theme_cap_of_zero_stops_the_server()
         assert!(said.contains(field), "{field}: {said}");
     }
 }
+
+mod the_catalogue_comes_from_the_configuration {
+    use super::*;
+
+    /// The catalogue comes from the configuration › The catalogue fields take their defaults
+    #[test]
+    fn the_catalogue_fields_take_their_defaults() {
+        let config = Config::parse("").expect("an empty file");
+        assert_eq!(config.templates_dir, None);
+        assert_eq!(config.max_template_bytes, 5_242_880);
+        assert_eq!(config.max_templates, 100);
+        assert_eq!(config.max_catalogue_bytes, 52_428_800);
+    }
+
+    /// The catalogue comes from the configuration › The catalogue fields are read
+    #[test]
+    fn the_catalogue_fields_are_read() {
+        let parsed = Config::parse(
+            "templates_dir = \"/srv/templates\"\nmax_template_bytes = 2000\n\
+             max_templates = 3\nmax_catalogue_bytes = 9000\n",
+        );
+        assert!(parsed.is_ok(), "{parsed:?}");
+        let config = parsed.unwrap();
+        assert_eq!(config.templates_dir.as_deref(), Some("/srv/templates"));
+        assert_eq!(config.max_template_bytes, 2000);
+        assert_eq!(config.max_templates, 3);
+        assert_eq!(config.max_catalogue_bytes, 9000);
+    }
+}
+
+mod the_server_refuses_an_unsafe_catalogue_configuration {
+    use super::*;
+
+    /// The server refuses an unsafe catalogue configuration › A catalogue cap of zero stops the
+    /// server
+    #[test]
+    fn a_catalogue_cap_of_zero_stops_the_server() {
+        for field in ["max_template_bytes", "max_templates", "max_catalogue_bytes"] {
+            let said = refused_by_the_binary(&format!("{field} = 0"));
+            assert!(said.contains(field), "{field}: {said}");
+        }
+    }
+
+    /// The server refuses an unsafe catalogue configuration › A templates directory in the data
+    /// directory stops the server
+    #[test]
+    fn a_templates_directory_in_the_data_directory_stops_the_server() {
+        // `refused_by_the_binary_in` puts the data directory at `<fresh>/data`: the templates
+        // directory is that directory, then its parent, then a folder inside it.
+        for templates in ["data", ".", "data/templates"] {
+            let dir = common::fresh_dir("config");
+            std::fs::create_dir_all(dir.join("data/templates")).expect("the folders");
+            let templates_dir = dir.join(templates).display().to_string();
+            let said =
+                refused_by_the_binary_in(&dir, &format!("templates_dir = {templates_dir:?}"));
+            assert!(said.contains("templates_dir"), "{templates}: {said}");
+        }
+    }
+
+    /// The server refuses an unsafe catalogue configuration › A templates directory in the web
+    /// root stops the server
+    #[test]
+    fn a_templates_directory_in_the_web_root_stops_the_server() {
+        for templates in ["web", "web/templates"] {
+            let dir = common::fresh_dir("config");
+            std::fs::create_dir_all(dir.join("web/templates")).expect("the folders");
+            std::fs::write(dir.join("web/index.html"), "<!doctype html>").expect("the page");
+            let web_root = dir.join("web").display().to_string();
+            let templates_dir = dir.join(templates).display().to_string();
+            let said = refused_by_the_binary_in(
+                &dir,
+                &format!("web_root = {web_root:?}\ntemplates_dir = {templates_dir:?}"),
+            );
+            assert!(said.contains("templates_dir"), "{templates}: {said}");
+        }
+    }
+}
+
+mod personal_templates_take_their_caps_from_the_configuration {
+    use super::*;
+
+    /// Personal templates take their caps from the configuration › The personal template fields
+    /// take their defaults
+    #[test]
+    fn the_personal_template_fields_take_their_defaults() {
+        let config = Config::parse("").expect("an empty file");
+        assert_eq!(config.max_personal_templates, 100);
+        assert_eq!(config.max_personal_template_bytes, 5_242_880);
+    }
+
+    /// Personal templates take their caps from the configuration › The personal template fields
+    /// are read
+    #[test]
+    fn the_personal_template_fields_are_read() {
+        let parsed =
+            Config::parse("max_personal_templates = 3\nmax_personal_template_bytes = 20000\n");
+        assert!(parsed.is_ok(), "{parsed:?}");
+        let config = parsed.unwrap();
+        assert_eq!(config.max_personal_templates, 3);
+        assert_eq!(config.max_personal_template_bytes, 20_000);
+    }
+
+    /// Personal templates take their caps from the configuration › A personal template cap of
+    /// zero stops the server
+    #[test]
+    fn a_personal_template_cap_of_zero_stops_the_server() {
+        for field in ["max_personal_templates", "max_personal_template_bytes"] {
+            let said = refused_by_the_binary(&format!("{field} = 0"));
+            // Refused for its value, not as an unknown field.
+            assert!(
+                said.contains(&format!("{field}: at least 1")),
+                "{field}: {said}"
+            );
+        }
+    }
+}
+
+mod the_folders_of_an_owner_are_capped_by_the_configuration {
+    use super::*;
+
+    /// The folders of an owner are capped by the configuration › The folder cap takes its default
+    #[test]
+    fn the_folder_cap_takes_its_default() {
+        let config = Config::parse("").expect("an empty file");
+        assert_eq!(config.max_folders_per_owner, 100);
+    }
+
+    /// The folders of an owner are capped by the configuration › A folder cap of zero is refused
+    #[test]
+    fn a_folder_cap_of_zero_is_refused() {
+        let said = refused_by_the_binary("max_folders_per_owner = 0");
+        // Refused for its value, not as an unknown field.
+        assert!(said.contains("max_folders_per_owner: at least 1"), "{said}");
+    }
+}
+
+mod the_size_of_a_preview_is_capped_by_the_configuration {
+    use super::*;
+
+    /// The size of a preview is capped by the configuration › The preview cap takes its default
+    #[test]
+    fn the_preview_cap_takes_its_default() {
+        let config = Config::parse("").expect("an empty file");
+        assert_eq!(config.max_thumbnail_bytes, 262_144);
+    }
+
+    /// The size of a preview is capped by the configuration › A preview cap of zero is refused
+    #[test]
+    fn a_preview_cap_of_zero_is_refused() {
+        let said = refused_by_the_binary("max_thumbnail_bytes = 0");
+        // Refused for its value, not as an unknown field.
+        assert!(said.contains("max_thumbnail_bytes: at least 1"), "{said}");
+    }
+}

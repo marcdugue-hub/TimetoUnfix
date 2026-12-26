@@ -51,7 +51,7 @@ describe('The palette groups', () => {
 			'lifecycleBadge',
 			'teamSteady',
 		])
-		expect(groups.flatMap((g) => g.tiles)).toHaveLength(33)
+		expect(groups.flatMap((g) => g.tiles)).toHaveLength(35)
 	})
 
 	it('the_annotations_group_holds_the_star_the_badge_and_the_steady_team', () => {
@@ -62,7 +62,7 @@ describe('The palette groups', () => {
 			'lifecycleBadge',
 			'teamSteady',
 		])
-		expect(groups.flatMap((g) => g.tiles)).toHaveLength(33)
+		expect(groups.flatMap((g) => g.tiles)).toHaveLength(35)
 	})
 
 	it('the_facilitation_group_holds_its_tiles_and_commands_in_order', () => {
@@ -85,10 +85,17 @@ describe('The palette groups', () => {
 		expect(keys('facilitation')).toEqual(['postIt', 'text', 'frame'])
 		expect(keys('person')).toEqual(['avatar', 'avatarSlightlySmiling', 'avatarRobot', 'avatarLead'])
 		expect(keys('annotation')).toEqual(['starMaintenance', 'lifecycleBadge', 'teamSteady'])
-		expect(keys('shapes')).toEqual(['shapeOval', 'shapeRect', 'shapeDiamond', 'shapeTriangle'])
-		// 33 shape tiles in all since `frames` (the Frame tile), and no hidden or legacy kind among them.
+		expect(keys('shapes')).toEqual([
+			'shapeOval',
+			'shapeRect',
+			'shapeDiamond',
+			'shapeTriangle',
+			'shapeStart',
+			'shapeSubprocess',
+		])
+		// 35 shape tiles, including both flowchart symbols, and no hidden or legacy kind among them.
 		const tiles = groups.flatMap((g) => g.tiles)
-		expect(tiles).toHaveLength(33)
+		expect(tiles).toHaveLength(35)
 		expect(tiles.map((t) => t.key)).not.toContain('starExtension')
 		expect(tiles.map((t) => t.key)).not.toContain('teamDynamic')
 		expect(tiles.map((t) => t.key)).not.toContain('base')
@@ -117,7 +124,72 @@ describe('The palette is a side panel of tiles in family groups', () => {
 			'shapeRect',
 			'shapeDiamond',
 			'shapeTriangle',
+			'shapeStart',
+			'shapeSubprocess',
 		])
 		expect(groups.at(-2)?.key).toBe('facilitation')
+	})
+})
+
+describe('The palette offers the families of the tool set of the current page', () => {
+	const tiles = (groups: ReturnType<typeof paletteGroups>) => groups.flatMap((g) => g.tiles)
+	const facilitation = (groups: ReturnType<typeof paletteGroups>) =>
+		groups.find((g) => g.key === 'facilitation')
+
+	it('Hiding unFIX leaves the Common, Diagram and Presentation tools', () => {
+		const groups = paletteGroups(kinds, ['common', 'diagram', 'presentation'])
+		expect(groups.map((g) => g.key)).toEqual(['facilitation', 'shapes'])
+		expect(groups[0]?.tiles.map((t) => t.key)).toEqual(['postIt', 'text', 'frame'])
+		expect(groups[0]?.commands).toEqual(['importImage'])
+		expect(tiles(groups)).toHaveLength(9)
+	})
+
+	it('Hiding Common leaves the Legend and Cards buttons after the Frame tile', () => {
+		const groups = paletteGroups(kinds, ['unfix', 'diagram', 'presentation'])
+		expect(tiles(groups)).toHaveLength(33)
+		expect(facilitation(groups)?.tiles.map((t) => t.key)).toEqual(['frame'])
+		expect(facilitation(groups)?.commands).toEqual(['legend', 'cards'])
+	})
+
+	it('Hiding Diagram removes the Shapes group', () => {
+		const groups = paletteGroups(kinds, ['unfix', 'common', 'presentation'])
+		expect(groups.map((g) => g.key)).toEqual([
+			'baseTurf',
+			'crew',
+			'forum',
+			'person',
+			'annotation',
+			'facilitation',
+		])
+		expect(tiles(groups)).toHaveLength(29)
+	})
+
+	it('Hiding Presentation removes the Frame tile', () => {
+		const groups = paletteGroups(kinds, ['unfix', 'common', 'diagram'])
+		expect(tiles(groups)).toHaveLength(34)
+		expect(facilitation(groups)?.tiles.map((t) => t.key)).toEqual(['postIt', 'text'])
+		expect(facilitation(groups)?.commands).toEqual(['legend', 'cards', 'importImage'])
+	})
+
+	it('All four families can be hidden', () => {
+		expect(paletteGroups(kinds, [])).toEqual([])
+	})
+})
+
+describe('A reader is offered no palette', () => {
+	it("A reader's palette is not drawn", () => {
+		for (const offered of [[], ['unfix', 'common', 'diagram', 'presentation']] as const) {
+			expect(paletteGroups(kinds, offered, { reader: true })).toEqual([])
+		}
+	})
+})
+
+describe('A reader keeps what it reads and moves with', () => {
+	it('A guest keeps the Legend and Cards buttons its tool set offers', () => {
+		const commandsOf = (offered: Parameters<typeof paletteGroups>[1]) =>
+			paletteGroups(kinds, offered).find((g) => g.key === 'facilitation')?.commands ?? []
+		expect(commandsOf(['unfix'])).toEqual(expect.arrayContaining(['legend', 'cards']))
+		expect(commandsOf(['common'])).not.toContain('legend')
+		expect(commandsOf(['common'])).not.toContain('cards')
 	})
 })

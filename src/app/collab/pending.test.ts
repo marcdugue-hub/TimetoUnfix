@@ -58,6 +58,19 @@ describe('A change in flight is not overwritten by an older one', () => {
 		)
 	})
 
+	it('drops a remote change of the tool set of a page in flight only (change page-tool-sets)', () => {
+		const tools = (id: string): PatchOp => ({
+			op: 'pageTools',
+			id,
+			hidden: { participants: ['diagram'] },
+		})
+		const pending = new Pending()
+		pending.sent(patch(tools('page-0')))
+		expect(pending.incoming('p2', 'p1', patch(tools('page-0'), tools('page-1')))).toEqual(
+			patch(tools('page-1')),
+		)
+	})
+
 	it('forgets every patch in flight when the board is given back', () => {
 		const pending = new Pending()
 		pending.sent(patch(put('s1', 10)))

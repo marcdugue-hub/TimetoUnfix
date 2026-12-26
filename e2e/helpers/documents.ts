@@ -1,4 +1,4 @@
-import { type Browser, expect, type Page } from '@playwright/test'
+import { type Browser, expect, type Locator, type Page } from '@playwright/test'
 import { confirmAtProvider, type SignedInServer, signInWith } from './auth'
 import type { TestOwner } from './owners'
 
@@ -19,6 +19,7 @@ export async function onDocuments(
 	server: SignedInServer,
 	owner: TestOwner,
 	locale = 'en-US',
+	givenName?: string,
 ): Promise<Page> {
 	const context = await browser.newContext({ locale })
 	const page = await context.newPage()
@@ -28,7 +29,8 @@ export async function onDocuments(
 		? page.getByRole('link', { name: 'Se connecter avec Google' })
 		: signInWith(page, 'Google')
 	await link.click()
-	await confirmAtProvider(page, owner.email, { name: owner.name })
+	// The given name names the default folder (change `board-folders`); left out, no claim.
+	await confirmAtProvider(page, owner.email, { name: owner.name, givenName })
 	await expect(page.getByTestId('documents-list')).toBeVisible()
 	return page
 }
@@ -48,6 +50,15 @@ export function row(page: Page, name: string, title: string) {
 	return section(page, name)
 		.getByRole('listitem')
 		.filter({ has: page.getByTestId('board-title').getByText(title, { exact: true }) })
+}
+
+/**
+ * Opens the More menu of the board row `line` (change `documents-row-more-menu`) and returns the
+ * menu item named `name`: "presses X on a board" is `(await rowAction(page, line, 'X')).click()`.
+ */
+export async function rowAction(page: Page, line: Locator, name: string): Promise<Locator> {
+	await line.getByRole('button', { name: /^(More actions for|Plus d'actions pour) / }).click()
+	return page.getByRole('menuitem', { name, exact: true })
 }
 
 /** A call of the server from `page` with the owner's session and CSRF token. */

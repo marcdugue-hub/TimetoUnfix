@@ -19,6 +19,7 @@ import type {
 	Input,
 	KindInfo,
 	LockState,
+	MenuTarget,
 	Mods,
 	OpenCode,
 	OpenResult,
@@ -33,13 +34,17 @@ import type {
 	StackCommands,
 	Stage,
 	StyleChange,
+	TemplateTaken,
 	TextSizes,
+	ToolColumn,
+	ToolFamily,
 	VerticalAlign,
 } from '../../core-pkg/board'
 import init, {
 	Board,
 	command_schema,
 	connector_label_point,
+	drag_distance,
 	encode_document,
 	is_marked_copy,
 	kinds,
@@ -49,9 +54,11 @@ import init, {
 	pasted_rich,
 	read_clipboard,
 	read_text,
+	template_file,
 	write_text,
 } from '../../core-pkg/board'
 import type {
+	ClipboardRead,
 	HostAdapter,
 	HostCommand,
 	HostFile,
@@ -95,6 +102,7 @@ import type { ExportAnswer } from '../export/ExportDialog'
 import { exportFileName, exportFileNames, PRESENTATION_PART } from '../export/name'
 import { boxPageSize, framePageSize } from '../export/pdf'
 import { checkSize, pixelSize } from '../export/size'
+import { buildThumbnail, thumbnailBox } from '../export/thumbnail'
 import { stepTarget } from '../pages/navigation'
 import { type Box, slideCamera } from '../presentation/fit'
 import { starterFrame } from '../starter'
@@ -111,15 +119,31 @@ import {
 } from '../text/size'
 import { textSpecFor } from '../text/spec'
 import { effectiveVerticalAlign } from '../text/valign'
+import { atZoomMax, atZoomMin, fitCamera, stepZoom, unionBox, type ZoomRect } from '../zoom'
 import { sessionSeed } from './authorSeed'
 import { badgeNumber } from './badge'
 import { boardOwnsClipboardEvent } from './clipboard-events'
+import { edgeScrollStep } from './edgeScroll'
+import {
+	HAND_OFF,
+	type Hand,
+	blur as handBlur,
+	cancel as handCancel,
+	handCursor,
+	press as handPress,
+	release as handRelease,
+	spaceDown,
+	spaceUp,
+	toolOff,
+	toolOn,
+} from './hand'
 import { type ImageReason, type ImageRefusal, ImageUrls, sniffMime } from './image'
 import { commandFor, type KeyCommand, platformNow } from './key-bindings'
 import { boardOwnsKeyEvent, isBoardKey, pageKeyOwner } from './keyboard-events'
 import { isMarker } from './marker'
 import { modalDialogOpen } from './modal-dialog'
-import { type PasteFile, planPaste } from './paste-plan'
+import { type NavigationMode, wheelInput } from './navigation'
+import { type PasteFile, type PastePlan, pasteDataOfRead, planPaste } from './paste-plan'
 import { boundsOf } from './rotation'
 import { Scene } from './scene'
 import {
@@ -145,8 +169,11 @@ const STACK_KEYS: Partial<Record<KeyCommand, StackCommand>> = {
 
 /** What the page gives the gateway for its context menu (change `stacking-order`, design D8). */
 export interface ContextMenuHost {
-	/** Opens the menu with its top left corner at a client point. */
-	open(at: { x: number; y: number }): void
+	/**
+	 * Opens the menu with its top left corner at a client point: the menu of the selection or the
+	 * board menu (change `board-context-menu`, design D1).
+	 */
+	open(at: { x: number; y: number }, target: MenuTarget): void
 	/** The menu is open: the browser's own context menu event opens no second one. */
 	isOpen(): boolean
 }
@@ -380,6 +407,7 @@ export type Alert =
 	| 'saveFailed'
 	| 'readFailed'
 	| 'textCut'
+	| 'clipboardRefused'
 	| 'exportFailed'
 	| 'imagesLoading'
 
@@ -418,6 +446,11 @@ export interface UiState {
 	 * running and no text open (spec `connectors`, connector-style design D7).
 	 */
 	connectorStyle: ConnectorStyleSession | null
+	/**
+	 * A curve connector shows its path handles (change `edit-bezier-connectors`, design D8): the
+	 * page shows the reminder of the path shortcuts on the desktop device class.
+	 */
+	pathHandles: boolean
 	/** The text being edited, while a shape is open for editing. */
 	editing: EditSession | null
 	/**
@@ -456,6 +489,12 @@ export interface UiState {
 	language: Language
 	/** The kind of the armed creation tool, if any. */
 	tool: string | null
+	/**
+	 * The tool families the current page offers to the session (change `page-tool-sets`, design
+	 * D3), in order: the palette, the Display group and the touch toolbar follow it. The same array
+	 * while it does not change.
+	 */
+	tools: readonly ToolFamily[]
 	/** The zoom of the camera, for the number of the zoom controls. */
 	zoom: number
 	/**
@@ -525,6 +564,16 @@ function reasonOf(code: ImageCode): ImageReason {
 	return code
 }
 
+/** What the gateway reads of the pointer of a palette drag (change `palette-drag-drop`). */
+export interface PalettePointer {
+	clientX: number
+	clientY: number
+	shiftKey: boolean
+	altKey: boolean
+	ctrlKey: boolean
+	metaKey: boolean
+}
+
 function modsOf(e: {
 	shiftKey: boolean
 	altKey: boolean
@@ -575,6 +624,23 @@ export async function buildFile(
 }
 
 /**
+ * The `.ttufx` bytes of a new board made from the page template `bytes` (change
+ * `insert-page-template`, design D4), without a session, or the code of the refusal: the New board
+ * from template of the documents page, which gets it as a prop.
+ */
+export async function boardFromTemplate(
+	bytes: Uint8Array,
+): Promise<{ bytes: Uint8Array } | { refused: string }> {
+	coreReady ??= init()
+	await coreReady
+	try {
+		return { bytes: template_file(bytes, new Date().toISOString(), __APP_VERSION__) }
+	} catch (error) {
+		return { refused: error instanceof Error ? error.message : 'invalid-file' }
+	}
+}
+
+/**
  * The verdict of the desktop Open on the `.ttufx` bytes `bytes`, without a session (change
  * `online-import-export`, design D9): `null` when the file opens, else the code of the refusal.
  * The documents page gets it as a prop, so that it imports no value of the core.
@@ -606,6 +672,34 @@ export class BoardGateway {
 	/** The listeners of every delta an input gave (the online client, collab-spike design D6). */
 	private readonly deltaListeners = new Set<(delta: Delta) => void>()
 	private pressed = false
+	/**
+	 * The edge scroll of a mouse or pen drag (change `drag-edge-scroll`, design D2): the pointer
+	 * type of the press, the last board point and modifiers of the pointer while the button is
+	 * down, the pending frame, and whether a presentation runs.
+	 */
+	private pressType = 'mouse'
+	private edgeAt: { x: number; y: number } | null = null
+	private edgeMods: Mods = { shift: false, alt: false, ctrl: false, meta: false, accel: false }
+	private edgeFrame = 0
+	private presenting = false
+	/** The navigation mode of the wheel, a preference of the page (change `mouse-wheel-zoom`). */
+	private navigation: NavigationMode = 'trackpad'
+	/** The temporary Hand and the middle pan (change `mouse-wheel-zoom`, design D4). */
+	private hand: Hand = HAND_OFF
+	/** The board point of the pointer at the last step of a running Hand pan. */
+	private panAt: { x: number; y: number } | null = null
+	/**
+	 * A middle press began over the board and its release has not finished: the paste of the
+	 * primary selection that Chromium on Linux makes on that release is dropped (design D4). The
+	 * prevented pointerdown suppresses the compatibility mousedown, so preventing it cannot stop
+	 * that paste.
+	 */
+	private middleHeld = false
+	/**
+	 * The control that last took the focus from a press of the pointer, not from the keyboard: it
+	 * leaves Space to the board (a key pressed later would make it `:focus-visible`).
+	 */
+	private pointerFocus: Element | null = null
 	private perfOn = false
 	private perfMoves: number[] = []
 	private perfHandles: number[] = []
@@ -628,6 +722,8 @@ export class BoardGateway {
 	private presentOpener: ((from: 'first' | 'here') => void) | null = null
 	/** The context menu of the page: opens it at a client point, and says whether it is open. */
 	private contextMenu: ContextMenuHost | null = null
+	/** The board point where the last menu was opened, where a paste from it goes. */
+	private menuAt: { x: number; y: number } | null = null
 	/** The files the last import refused, shown as the lines of the alert. */
 	private refusals: ImageRefusal[] = []
 	/** The blob URL of each asset an image shows, revoked when the document is replaced. */
@@ -644,6 +740,8 @@ export class BoardGateway {
 	private deviceViewOnly = false
 	/** What `setReadOnly` last asked (the connection, the role). */
 	private readOnlyAsked = false
+	/** A palette drag is previewed on the board (change `palette-drag-drop`, design D4). */
+	private dropPreviewed = false
 	/** The fingers on the board (change `mobile-touch`, design D3). */
 	private readonly touch = new TouchTracker({
 		deviceClass: () => this.deviceClass,
@@ -764,7 +862,8 @@ export class BoardGateway {
 		this.scene.apply(delta)
 		this.syncEditor(delta)
 		this.emit(delta)
-		for (const listener of this.deltaListeners) listener(delta)
+		// A background read of another page is local (change `board-thumbnails`, design D1b).
+		if (!this.quiet) for (const listener of this.deltaListeners) listener(delta)
 		// A patch of another participant may change the language of the document (change
 		// `online-images`: a refusal shown to a reader follows the owner's language).
 		if (input.type === 'remotePatch' && this.languageChanged()) {
@@ -876,12 +975,87 @@ export class BoardGateway {
 	}
 
 	/**
+	 * The drag distance of the board in screen pixels, read from the core (change
+	 * `palette-drag-drop`, design D4): a press on a palette tile that moves this far is a drag.
+	 */
+	dragDistance(): number {
+		return drag_distance()
+	}
+
+	/**
+	 * A palette tile dragged to a client point (change `palette-drag-drop`, design D4): over the
+	 * board the core previews the drop; elsewhere the preview ends, once.
+	 */
+	paletteDrag(kind: string, pointer: PalettePointer): void {
+		if (this.overBoard(pointer)) {
+			this.dropPreviewed = true
+			this.send({
+				type: 'paletteDrag',
+				kind,
+				...this.local(pointer),
+				mods: modsOf(pointer),
+				t: performance.now(),
+			})
+		} else if (this.dropPreviewed) this.paletteDragEnd()
+	}
+
+	/**
+	 * A palette tile released at a client point (design D4): over an editable board, one element of
+	 * its kind is created there as a click placement creates it; elsewhere nothing.
+	 */
+	paletteDrop(kind: string, pointer: PalettePointer): void {
+		if (!this.overBoard(pointer) || this.readOnly()) {
+			this.paletteDragEnd()
+			return
+		}
+		this.dropPreviewed = false
+		this.send({
+			type: 'paletteDrop',
+			kind,
+			...this.local(pointer),
+			mods: modsOf(pointer),
+			t: performance.now(),
+		})
+	}
+
+	/** A palette drag ends with nothing dropped (design D4): the preview goes, nothing recorded. */
+	paletteDragEnd(): void {
+		this.dropPreviewed = false
+		this.send({ type: 'paletteDragEnd', t: performance.now() })
+	}
+
+	/**
+	 * The client point is over the board (design D4): the topmost element there is the board or
+	 * inside it, not a toolbar, a panel, a dialog or the palette drawn over it.
+	 */
+	private overBoard(pointer: { clientX: number; clientY: number }): boolean {
+		const hit = document.elementFromPoint(pointer.clientX, pointer.clientY)
+		return hit !== null && this.root.contains(hit)
+	}
+
+	/**
+	 * The board is read-only here (change `board-context-menu`, design D7): asked for a reader or a
+	 * lost connection, or a phone that only views.
+	 */
+	readOnly(): boolean {
+		return this.readOnlyAsked || this.deviceViewOnly
+	}
+
+	/**
 	 * Turns the board read-only while an online page has lost its connection, or editable again
 	 * (change `online-client`, design D4). Session state, sent unrecorded.
 	 */
 	setReadOnly(on: boolean): void {
 		this.readOnlyAsked = on
 		this.send({ type: 'setReadOnly', on: on || this.deviceViewOnly, t: 0 }, false)
+	}
+
+	/**
+	 * The navigation mode that decides what the wheel does (change `mouse-wheel-zoom`, design D1).
+	 * A preference of the page, not an input: it is neither recorded nor replayed.
+	 */
+	setNavigation(mode: NavigationMode): void {
+		this.navigation = mode
 	}
 
 	/**
@@ -986,6 +1160,8 @@ export class BoardGateway {
 	async save(mode: SaveMode = 'save'): Promise<void> {
 		// A text still being typed is part of the document: the edit ends as a click outside would.
 		this.endEdit()
+		// The template editor saves to its server instead (change `personal-page-templates`, D10).
+		if (this.saveHandler) return this.saveHandler()
 		// An online board waits for the pictures still on their way, at most 10 s (change
 		// `online-import-export`, design D4).
 		await this.sharing?.settled(SAVE_WAIT_MS)
@@ -1025,6 +1201,53 @@ export class BoardGateway {
 		// attempt, a canceled one included (design D7).
 		this.reportModified(true)
 		this.publish()
+	}
+
+	/** Allows or refuses frames in this session: the template editor refuses them, so that a paste
+	 * leaves them out (change `personal-page-templates`, design D9). */
+	setFramesAllowed(on: boolean): void {
+		this.board.set_frames_allowed(on)
+	}
+
+	/** The commands of the File group the toolbar leaves out, by the test id of their button: New
+	 * and Open do nothing from the keyboard either (the template editor, change
+	 * `personal-page-templates`, design D10). */
+	private hiddenCommands: ReadonlySet<string> = new Set()
+
+	setHiddenCommands(ids: ReadonlySet<string>): void {
+		this.hiddenCommands = ids
+	}
+
+	/** What Save and its shortcut do in place of a file, when set (the template editor). */
+	private saveHandler: (() => Promise<void>) | null = null
+
+	/** Makes Save and its shortcut call `handler` instead of writing a file (change
+	 * `personal-page-templates`, design D10), or a file again with `null`. */
+	setSaveHandler(handler: (() => Promise<void>) | null): void {
+		this.saveHandler = handler
+	}
+
+	/**
+	 * The `.ttufx` bytes of a personal template made of the page `pageId` (change
+	 * `personal-page-templates`, design D8): the core's snapshot of the page, titled with its name,
+	 * with the bytes of the images it shows, waiting for the pictures still on their way as the
+	 * online Save does. `imagesLoading` while one of them is still missing.
+	 */
+	async pageTemplateFile(
+		pageId: string,
+		{ endEdit = true }: { endEdit?: boolean } = {},
+	): Promise<Uint8Array | 'imagesLoading'> {
+		// The autosave of the template editor leaves a text being typed open.
+		if (endEdit) this.endEdit()
+		await this.sharing?.settled(SAVE_WAIT_MS)
+		const document = this.board.page_template(pageId)
+		const assets: { id: string; bytes: Uint8Array }[] = []
+		for (const { id } of document.assets ?? []) {
+			const bytes = this.board.asset(id)
+			if (!bytes) return 'imagesLoading'
+			assets.push({ id, bytes })
+		}
+		return buildFile(document, document.pages?.[0]?.name ?? '', assets)
 	}
 
 	/**
@@ -1359,16 +1582,62 @@ export class BoardGateway {
 	 * Pastes the copy that a clipboard text holds where the pointer last was over the board, or at
 	 * the center of the board. A text that is not a copy of this application is ignored.
 	 */
-	pasteText(text: string): void {
+	pasteText(text: string, at?: { x: number; y: number }): void {
 		const fragment = read_clipboard(text)
 		if (!fragment) return
-		this.send({ type: 'paste', fragment, ...this.pasteAt(), t: performance.now() })
+		this.send({ type: 'paste', fragment, ...this.pasteAt(at), t: performance.now() })
 	}
 
-	/** Where a paste goes: the last point of the board the pointer was over, or the center. */
-	private pasteAt(): { x: number; y: number } {
+	/**
+	 * Where a paste goes: the point given (where a menu was opened, change `board-context-menu`,
+	 * design D5), else the last point of the board the pointer was over, or the center.
+	 */
+	private pasteAt(at?: { x: number; y: number }): { x: number; y: number } {
 		const r = this.root.getBoundingClientRect()
-		return this.pointer ?? { x: r.width / 2, y: r.height / 2 }
+		return at ?? this.pointer ?? { x: r.width / 2, y: r.height / 2 }
+	}
+
+	/** The board point where the last menu was opened. */
+	menuPoint(): { x: number; y: number } | null {
+		return this.menuAt
+	}
+
+	/**
+	 * Pastes what a menu read from the clipboard through the host (change `board-context-menu`,
+	 * design D5): the branch the paste event runs, centered on the point of the menu. A refused
+	 * read says so in the alert and changes nothing else.
+	 */
+	pasteFromHost(read: ClipboardRead | 'refused', at?: { x: number; y: number }): void {
+		if (read === 'refused') {
+			this.refusals = []
+			this.blocked = null
+			this.alert = 'clipboardRefused'
+			this.publish()
+			return
+		}
+		this.pastePlan(planPaste<File & PasteFile>(pasteDataOfRead(read), is_marked_copy), at)
+	}
+
+	/** A read of the clipboard holds something the board can paste (the disabled Paste, D5). */
+	pastes(read: ClipboardRead): boolean {
+		return planPaste<File & PasteFile>(pasteDataOfRead(read), is_marked_copy).kind !== 'none'
+	}
+
+	/** Runs what a paste holds, at a point or where `pasteAt` puts it. */
+	private pastePlan(plan: PastePlan<File & PasteFile>, at?: { x: number; y: number }): void {
+		switch (plan.kind) {
+			case 'copy':
+				this.pasteText(plan.text, at)
+				break
+			case 'pictures':
+				void this.pastePictures(plan.files, at)
+				break
+			case 'text':
+				this.pasteForeignText(plan.text, plan.html, at)
+				break
+			case 'none':
+				break
+		}
 	}
 
 	/**
@@ -1380,7 +1649,7 @@ export class BoardGateway {
 	 * kind. A blank text pastes nothing. A text that was cut says so in the alert, which any other
 	 * successful paste or import takes away.
 	 */
-	pasteForeignText(text: string, html: string): void {
+	pasteForeignText(text: string, html: string, at?: { x: number; y: number }): void {
 		const structure = pastedStructure(text, html, { pastedPlain: pasted_plain_structure })
 		if (!structure) return
 		const pasted = structure.html ? pasted_rich(structure.text) : pasted_plain(text)
@@ -1393,7 +1662,7 @@ export class BoardGateway {
 			type: 'pasteText',
 			text: pasted.text,
 			minHeight,
-			...this.pasteAt(),
+			...this.pasteAt(at),
 			t: performance.now(),
 		})
 		this.publish()
@@ -1405,13 +1674,13 @@ export class BoardGateway {
 	 * the first one centered under the pointer, or on the center of the view when the pointer was
 	 * never over the board. A picture with no name is called `image` in the alert.
 	 */
-	async pastePictures(files: readonly File[]): Promise<void> {
+	async pastePictures(files: readonly File[], at?: { x: number; y: number }): Promise<void> {
 		try {
 			const images = (await readImageFiles(files)).map((f) => ({
 				...f,
 				name: f.name === '' ? 'image' : f.name,
 			}))
-			await this.importImageFiles(images, this.pointer ?? undefined)
+			await this.importImageFiles(images, at ?? this.pointer ?? undefined)
 		} finally {
 			this.imports++
 		}
@@ -1615,7 +1884,9 @@ export class BoardGateway {
 		const top = Math.min(...boxes.map((b) => b.y))
 		const right = Math.max(...boxes.map((b) => b.x + b.w))
 		const bottom = Math.max(...boxes.map((b) => b.y + b.h))
-		this.contextMenu?.open(this.toClient({ x: (left + right) / 2, y: (top + bottom) / 2 }))
+		const at = { x: (left + right) / 2, y: (top + bottom) / 2 }
+		this.menuAt = at
+		this.contextMenu?.open(this.toClient(at), 'selection')
 	}
 
 	/** A guest or a reader of an online board never gets the board as a file (change
@@ -1654,6 +1925,7 @@ export class BoardGateway {
 	 * (change `presentation-mode`, design D1): no input, nothing recorded.
 	 */
 	setViewOverride(view: Camera | null): void {
+		this.presenting = view !== null
 		this.scene.setViewOverride(view)
 	}
 
@@ -1950,14 +2222,58 @@ export class BoardGateway {
 	 */
 	private readPages<T>(pageIds: readonly string[], read: (index: number) => T): T[] {
 		const original = this.currentPage()
-		const results = pageIds.map((id, index) => {
-			if (id !== this.currentPage()) this.send({ type: 'switchPage', id, t: performance.now() })
-			return read(index)
-		})
-		if (this.currentPage() !== original) {
-			this.send({ type: 'switchPage', id: original, t: performance.now() })
+		// The page switches of the read reach no `onDelta` listener (change `board-thumbnails`,
+		// design D1b): an online page sends no selection and no followed page for them, and the page
+		// and selection at the end are those of the start.
+		this.quiet = true
+		try {
+			const results = pageIds.map((id, index) => {
+				if (id !== this.currentPage()) this.send({ type: 'switchPage', id, t: performance.now() })
+				return read(index)
+			})
+			if (this.currentPage() !== original) {
+				this.send({ type: 'switchPage', id: original, t: performance.now() })
+			}
+			return results
+		} finally {
+			this.quiet = false
 		}
-		return results
+	}
+
+	/** True while `readPages` reads another page: its deltas reach no listener (design D1b). */
+	private quiet = false
+
+	/**
+	 * A signature of the first page in saved order (change `board-thumbnails`, design D1): its id,
+	 * its background and its shapes as the document holds them, so that a reorder, a background
+	 * or an edit of the first page changes it, and a change of another page leaves it as it was.
+	 */
+	firstPageKey(): string {
+		const first = this.pages()[0]
+		if (!first) return ''
+		const doc = this.board.document()
+		const shapes =
+			first.id === this.currentPage()
+				? doc.shapes
+				: (doc.pages?.find((p) => p.id === first.id)?.shapes ?? [])
+		return JSON.stringify([first.id, first.background ?? null, shapes])
+	}
+
+	/**
+	 * The PNG of the preview of the first page (design D1), `null` for a first page with no shape,
+	 * `undefined` (try later) while a gesture runs or a text is open. The snapshot is taken at once
+	 * through `readPages`, which enters the first page and comes back in the same task.
+	 */
+	firstPageThumbnail(): Promise<Uint8Array | null | undefined> {
+		if (this.pressed || this.editing() !== null) return Promise.resolve(undefined)
+		const first = this.pages()[0]
+		if (!first) return Promise.resolve(null)
+		const [snapshot] = this.readPages([first.id], () => {
+			const source = this.exportSource()
+			const box = thumbnailBox(boxOfParts(source.parts))
+			return box ? snapshotExport({ ...source, box }, 'png') : null
+		})
+		return snapshot ? buildThumbnail(snapshot) : Promise.resolve(null)
 	}
 
 	/** An export that could not be written: the alert names the file (spec `export`). */
@@ -2419,6 +2735,25 @@ export class BoardGateway {
 		this.send({ type: 'editSelection', t: performance.now() })
 	}
 
+	/**
+	 * Select all as the shortcut runs it (change `board-context-menu`, design D4): the recorded key
+	 * input of the accelerator with A, so that a replay and the history are those of the key.
+	 */
+	selectAll(): void {
+		this.sendAccelerator('a')
+	}
+
+	/** Duplicate as the shortcut runs it: the recorded key input of the accelerator with D. */
+	duplicate(): void {
+		this.sendAccelerator('d')
+	}
+
+	/** The key input the accelerator with a letter sends, pressed on the board. */
+	private sendAccelerator(key: string): void {
+		const mods = { shift: false, alt: false, ctrl: !IS_MAC, meta: IS_MAC, accel: true }
+		this.send({ type: 'keyDown', key, mods, t: performance.now() })
+	}
+
 	/** What the Delete key does. */
 	deleteSelection(): void {
 		this.send({ type: 'deleteSelection', t: performance.now() })
@@ -2446,6 +2781,14 @@ export class BoardGateway {
 	 */
 	setConnectorStyle(change: ConnectorStyleChange, slot?: number): void {
 		this.send({ type: 'setConnectorStyle', change, slot, t: performance.now() })
+	}
+
+	/**
+	 * Reset path of the connector style bar (change `edit-bezier-connectors`, design D7): every
+	 * selected connector drops its manual path, one history entry.
+	 */
+	resetPath(): void {
+		this.send({ type: 'resetPath', t: performance.now() })
 	}
 
 	/** The Group command: Cmd+G / Ctrl+G and the Group button. One input, one history entry. */
@@ -2522,6 +2865,28 @@ export class BoardGateway {
 		this.send({ type: 'deletePage', id, t: performance.now() })
 	}
 
+	/**
+	 * Inserts the page template `bytes` as a new page at the end of the list (change
+	 * `insert-page-template`, design D3): the core takes it in, each image it shows is sent to the
+	 * board as an image import does, then the page is appended as one undo step. `null` when it is
+	 * inserted, otherwise the code of the refusal.
+	 */
+	async insertTemplate(bytes: Uint8Array): Promise<string | null> {
+		this.endEdit()
+		const taken: TemplateTaken = this.board.take_template(bytes)
+		if ('error' in taken) return taken.error
+		const { assets, fresh } = taken.ok
+		for (const id of assets) {
+			const refused = await this.share(id)
+			if (refused !== null) {
+				this.board.discard_taken_template(fresh)
+				return refused
+			}
+		}
+		this.send({ type: 'insertTemplatePage', t: performance.now() })
+		return null
+	}
+
 	duplicatePage(id: string, name?: string): void {
 		this.endEdit()
 		this.send({ type: 'duplicatePage', id, name, t: performance.now() })
@@ -2545,6 +2910,24 @@ export class BoardGateway {
 			...(choice === 'default' ? {} : choice),
 			t: performance.now(),
 		})
+	}
+
+	/**
+	 * Shows or hides the family `family` in the column `column` of the tool set of the page `id`,
+	 * from its Tools dialog (change `page-tool-sets`, design D2): one input, one undo step in the
+	 * core that belongs to that page; none when it changes nothing.
+	 */
+	setPageTools(id: string, column: ToolColumn, family: ToolFamily, shown: boolean): void {
+		this.endEdit()
+		this.send({ type: 'setPageTools', page: id, column, family, shown, t: performance.now() })
+	}
+
+	/**
+	 * The column of the tool set this session follows (design D3): Owner, Participants, or none for
+	 * a session offered no family. Session state, sent unrecorded like `setReadOnly`.
+	 */
+	setToolColumn(column: ToolColumn | null): void {
+		this.send({ type: 'setToolColumn', column: column ?? undefined, t: 0 }, false)
 	}
 
 	switchPage(id: string): void {
@@ -2615,6 +2998,8 @@ export class BoardGateway {
 
 	/** Arms the creation tool for a kind, or disarms it. The core owns the tool; this relays. */
 	setTool(kind: string | null): void {
+		// Choosing a creation tool leaves the Hand tool (change `hand-tool`, design D3).
+		if (kind !== null) this.setHandTool(false)
 		this.send({ type: 'setTool', kind: kind ?? undefined, t: performance.now() })
 	}
 
@@ -2625,6 +3010,64 @@ export class BoardGateway {
 	zoomTo(level: number): void {
 		const r = this.root.getBoundingClientRect()
 		this.send({ type: 'zoomTo', level, x: r.width / 2, y: r.height / 2, t: performance.now() })
+	}
+
+	/**
+	 * One ten-point step of the zoom, as the plus and minus buttons and the zoom keys take it
+	 * (change `zoom-shortcuts-fit`, design D3): about the centre of the visible board area, and
+	 * nothing at a bound.
+	 */
+	zoomStep(direction: 1 | -1): void {
+		const zoom = this.board.camera().zoom
+		if (direction === 1 ? atZoomMax(zoom) : atZoomMin(zoom)) return
+		this.zoomTo(stepZoom(zoom, direction))
+	}
+
+	/**
+	 * Fits the content of the current page in the visible board area (change `zoom-shortcuts-fit`,
+	 * design D4): every shape and connector of the page, an empty page giving 100 % about the
+	 * origin. One recorded `setCamera` input: camera state, no undo step and no patch.
+	 */
+	fitContent(): void {
+		const boxes = this.board.document().shapes.flatMap((s) => this.contentBoxes(s))
+		this.fitTo(unionBox(boxes))
+	}
+
+	/**
+	 * Fits the selection in the visible board area, as `fitContent` does the page; an empty
+	 * selection does nothing, before any input.
+	 */
+	fitSelection(): void {
+		const selection = this.lastDelta?.selection ?? []
+		if (selection.length === 0) return
+		const boxes = selection.flatMap((o) => {
+			const data = this.scene.dataOf(o.id)
+			return data ? this.contentBoxes(data) : [boundsOf(o)]
+		})
+		this.fitTo(unionBox(boxes))
+	}
+
+	/** The boxes a shape adds to a fit: its turned box, and the points of the route of a connector. */
+	private contentBoxes(s: Shape): ZoomRect[] {
+		const rotates = this.definitions.find((d) => d.key === s.kind)?.rotatable === true
+		const boxes: ZoomRect[] = [boundsOf(rotates ? s : { x: s.x, y: s.y, w: s.w, h: s.h })]
+		for (const [x, y] of s.connector?.points ?? []) boxes.push({ x, y, w: 0, h: 0 })
+		return boxes
+	}
+
+	/** Places the camera on a fit of a box of the document (`null`: an empty page). */
+	private fitTo(box: ZoomRect | null): void {
+		const r = this.root.getBoundingClientRect()
+		const { centerX, centerY, zoom } = fitCamera(box, { w: r.width, h: r.height })
+		this.send({
+			type: 'setCamera',
+			centerX,
+			centerY,
+			zoom,
+			width: r.width,
+			height: r.height,
+			t: performance.now(),
+		})
 	}
 
 	subscribe(listener: (state: UiState) => void): () => void {
@@ -3448,6 +3891,7 @@ export class BoardGateway {
 			composition: this.compositionSession(delta),
 			shapeStyle: this.shapeStyleSession(delta),
 			connectorStyle: this.connectorStyleSession(delta),
+			pathHandles: delta.pathHandles !== undefined,
 			editing: this.session(delta),
 			lockState: delta.lockState,
 			lockBar: this.lockBarSession(delta),
@@ -3463,6 +3907,7 @@ export class BoardGateway {
 			language: this.language,
 			modified: this.modified,
 			tool: delta.tool ?? null,
+			tools: this.stable('tools', delta.tools),
 			zoom: delta.camera.zoom,
 			alert: this.alert,
 			alertName: this.alert === 'exportFailed' ? this.failedExport : null,
@@ -3683,18 +4128,21 @@ export class BoardGateway {
 		if (href && link_address(href) === href) this.host.openExternal(href)
 	}
 
-	/** The wheel and the zoom gesture move the camera, over the board and over an open shape. */
+	/**
+	 * The wheel and the zoom gesture move the camera, over the board and over an open shape, by the
+	 * rule of the navigation mode (change `mouse-wheel-zoom`, design D1).
+	 */
 	private forwardWheel(e: WheelEvent): void {
 		e.preventDefault()
-		const lines = e.deltaMode === 1 ? 16 : 1
-		this.send({
-			type: 'wheel',
+		const input = wheelInput(this.navigation, {
 			...this.local(e),
-			dx: e.deltaX * lines,
-			dy: e.deltaY * lines,
+			deltaX: e.deltaX,
+			deltaY: e.deltaY,
+			deltaMode: e.deltaMode,
 			mods: modsOf(e),
 			t: e.timeStamp,
 		})
+		if (input) this.send(input)
 	}
 
 	/**
@@ -3740,6 +4188,49 @@ export class BoardGateway {
 		}
 	}
 
+	/**
+	 * The step of the next edge scroll frame (design D2, D3, D4), or null when the board must not
+	 * scroll: no mouse or pen button down, a gesture that does not scroll, a presentation, or the
+	 * pointer away from the band.
+	 */
+	private edgeStep(): { dx: number; dy: number } | null {
+		if (!this.pressed || this.pressType === 'touch' || this.presenting) return null
+		if (!this.lastDelta?.edgeScroll || !this.edgeAt) return null
+		const r = this.root.getBoundingClientRect()
+		const step = edgeScrollStep(this.edgeAt, { width: r.width, height: r.height })
+		return step.dx === 0 && step.dy === 0 ? null : step
+	}
+
+	/** Starts the frames of the edge scroll after a pointer event, when the board must scroll. */
+	private edgeScroll(e: PointerEvent): void {
+		this.edgeAt = this.local(e)
+		this.edgeMods = modsOf(e)
+		if (this.edgeFrame === 0 && this.edgeStep())
+			this.edgeFrame = requestAnimationFrame(this.edgeTick)
+	}
+
+	/**
+	 * One frame of the edge scroll: one recorded `setCamera` that moves the camera by the step at
+	 * the same zoom, then one recorded `pointerMove` at the same screen point, so that the gesture
+	 * follows the document under the pointer. It stops at the first frame where the board must not
+	 * scroll.
+	 */
+	private readonly edgeTick = (): void => {
+		this.edgeFrame = 0
+		const step = this.edgeStep()
+		if (!step || !this.edgeAt) return
+		const c = this.board.camera()
+		this.placeCamera({ x: c.x + step.dx / c.zoom, y: c.y + step.dy / c.zoom, zoom: c.zoom })
+		this.send({ type: 'pointerMove', ...this.edgeAt, mods: this.edgeMods, t: performance.now() })
+		this.edgeFrame = requestAnimationFrame(this.edgeTick)
+	}
+
+	/** Cancels the pending frame of the edge scroll at once (a release, a canceled pointer). */
+	private stopEdgeScroll(): void {
+		if (this.edgeFrame !== 0) cancelAnimationFrame(this.edgeFrame)
+		this.edgeFrame = 0
+	}
+
 	/** Puts the top left corner of the board at a document point, as one recorded `setCamera` input. */
 	private placeCamera({ x, y, zoom }: { x: number; y: number; zoom: number }): void {
 		const r = this.root.getBoundingClientRect()
@@ -3754,8 +4245,125 @@ export class BoardGateway {
 		})
 	}
 
+	/**
+	 * True when Space may turn the Hand on: the focus is on the board, not in a text, a field, a
+	 * dialog, a menu, a control reached with the keyboard, an open shape or under a modal dialog
+	 * (design D4). A button that only holds the focus of a mouse click gives Space to the board.
+	 */
+	private handEligible(target: Element | null): boolean {
+		if (modalDialogOpen() || this.editing() !== null) return false
+		if (!pageKeyOwner(target)) return false
+		if (!target) return true
+		if (target.closest('[role="dialog"], [role="menu"]')) return false
+		const control = target.closest('button, [role="menuitemradio"]')
+		if (control) return control === this.pointerFocus
+		return !target.closest('[data-text-ui]')
+	}
+
+	/** The Hand is armed or pans: the laser leaves the presses to it (design D4). */
+	handActive(): boolean {
+		return this.hand.mode !== 'off'
+	}
+
+	/** Space with the focus on `target` turns the Hand on: the laser leaves the key to it. */
+	handTakesSpace(target: EventTarget | null): boolean {
+		return this.handEligible(target instanceof Element ? target : null)
+	}
+
+	/** Tells the page when the Hand tool turns on or off (change `hand-tool`, design D3). */
+	private handToolListener: ((on: boolean) => void) | null = null
+
+	setHandToolListener(listener: ((on: boolean) => void) | null): void {
+		this.handToolListener = listener
+	}
+
+	/** The permanent Hand tool is on. */
+	handToolOn(): boolean {
+		return this.hand.tool
+	}
+
+	/**
+	 * Turns the permanent Hand tool on or off (change `hand-tool`, design D3): the same machine as
+	 * the temporary Hand, so its presses, its pan and its cursors are the temporary Hand's. Local
+	 * state of the page: no input of the core, no patch, no undo step.
+	 */
+	setHandTool(on: boolean): void {
+		if (on === this.hand.tool) return
+		// Turning the Hand on disarms an armed creation tool.
+		if (on && this.lastDelta?.tool) this.setTool(null)
+		this.setHand(on ? toolOn(this.hand) : toolOff(this.hand))
+		this.handToolListener?.(on)
+	}
+
+	/** Moves the Hand to a new state and shows its cursor over the board. */
+	private setHand(hand: Hand): void {
+		this.hand = hand
+		const cursor = handCursor(hand)
+		this.root.classList.toggle('hand-open', cursor === 'grab')
+		this.root.classList.toggle('hand-closed', cursor === 'grabbing')
+		if (hand.mode !== 'panning') this.panAt = null
+	}
+
 	attach(): () => void {
 		const root = this.root
+		// The Hand takes its presses before the board (capture phase): a press it takes reaches no
+		// pointer input, no link and no click of the board (design D4).
+		const handDown = (e: PointerEvent) => {
+			if (e.pointerType === 'touch') return
+			this.middleHeld = e.button === 1
+			// The primary button pans while Space holds the Hand; the middle one pans in any mode.
+			if (e.button !== 0 && e.button !== 1) {
+				if (this.hand.mode !== 'off') {
+					e.preventDefault()
+					e.stopImmediatePropagation()
+				}
+				return
+			}
+			const { hand, taken } = handPress(this.hand, e.button, { gestureRunning: this.pressed })
+			if (!taken) return
+			e.preventDefault()
+			e.stopImmediatePropagation()
+			const starts = hand.mode === 'panning' && this.hand.mode !== 'panning'
+			this.setHand(hand)
+			if (starts) {
+				root.setPointerCapture(e.pointerId)
+				this.panAt = this.local(e)
+			}
+		}
+		// A pan moves the camera so that the board point under the pointer stays under it.
+		const handMove = (e: PointerEvent) => {
+			if (this.hand.mode !== 'panning' || !this.panAt || e.pointerType === 'touch') return
+			e.stopImmediatePropagation()
+			const at = this.local(e)
+			const c = this.board.camera()
+			this.placeCamera({
+				x: c.x - (at.x - this.panAt.x) / c.zoom,
+				y: c.y - (at.y - this.panAt.y) / c.zoom,
+				zoom: c.zoom,
+			})
+			this.panAt = at
+		}
+		// The paste of the primary selection comes in the same task as the release: the flag stays
+		// on until that task is over.
+		const middleUp = (e: PointerEvent) => {
+			if (e.button === 1 && this.middleHeld)
+				setTimeout(() => {
+					this.middleHeld = false
+				}, 0)
+		}
+		// Taken before any other listener, the open text's included (capture phase on the window).
+		const middlePaste = (e: ClipboardEvent) => {
+			if (!this.middleHeld) return
+			e.preventDefault()
+			e.stopImmediatePropagation()
+		}
+		const handUp = (e: PointerEvent) => {
+			if (this.hand.mode !== 'panning' || e.pointerType === 'touch') return
+			e.stopImmediatePropagation()
+			this.setHand(handRelease(this.hand, e.button))
+			if (this.hand.mode !== 'panning' && root.hasPointerCapture(e.pointerId))
+				root.releasePointerCapture(e.pointerId)
+		}
 		const touchDown = (e: PointerEvent) => {
 			e.preventDefault()
 			this.touchInput(e, 'down', mouseDown)
@@ -3778,6 +4386,7 @@ export class BoardGateway {
 			)
 				active.blur()
 			this.pressed = true
+			this.pressType = e.pointerType
 			root.setPointerCapture(e.pointerId)
 			this.send({
 				type: 'pointerDown',
@@ -3786,6 +4395,7 @@ export class BoardGateway {
 				mods: modsOf(e),
 				t: e.timeStamp,
 			})
+			this.edgeScroll(e)
 		}
 		const move = (e: PointerEvent) => {
 			if (e.pointerType === 'touch') return this.touchInput(e, 'move', mouseMove)
@@ -3797,6 +4407,7 @@ export class BoardGateway {
 			const start = this.perfOn ? performance.now() : 0
 			this.send({ type: 'pointerMove', ...this.local(e), mods: modsOf(e), t: e.timeStamp })
 			if (this.perfOn) this.perfMoves.push(performance.now() - start)
+			this.edgeScroll(e)
 		}
 		const up = (e: PointerEvent) => {
 			if (e.pointerType === 'touch') return this.touchInput(e, 'up', mouseUp)
@@ -3805,6 +4416,7 @@ export class BoardGateway {
 		const mouseUp = (e: PointerEvent) => {
 			if (e.button !== 0 || !this.pressed) return
 			this.pressed = false
+			this.stopEdgeScroll()
 			if (root.hasPointerCapture(e.pointerId)) root.releasePointerCapture(e.pointerId)
 			this.send({
 				type: 'pointerUp',
@@ -3823,6 +4435,7 @@ export class BoardGateway {
 		const mouseCancel = (e: PointerEvent) => {
 			if (!this.pressed) return
 			this.pressed = false
+			this.stopEdgeScroll()
 			if (root.hasPointerCapture(e.pointerId)) root.releasePointerCapture(e.pointerId)
 			this.send({
 				type: 'pointerUp',
@@ -3837,15 +4450,25 @@ export class BoardGateway {
 		// right click, but a Control press is the lasso: it opens no menu.
 		const menu = (e: MouseEvent) => {
 			e.preventDefault()
+			if (this.hand.mode !== 'off') return
 			if (IS_MAC && e.ctrlKey) return
 			if (this.contextMenu?.isOpen() || modalDialogOpen() || this.pressed) return
-			const delta = this.send({ type: 'contextPress', ...this.local(e), t: e.timeStamp })
-			if (delta.contextMenu) this.contextMenu?.open({ x: e.clientX, y: e.clientY })
+			const at = this.local(e)
+			const delta = this.send({ type: 'contextPress', ...at, t: e.timeStamp })
+			if (delta.contextMenu) {
+				this.menuAt = at
+				this.contextMenu?.open({ x: e.clientX, y: e.clientY }, delta.contextMenu)
+			}
 		}
 		const wheel = (e: WheelEvent) => this.forwardWheel(e)
 		// A press outside the text ends the edit session first, then acts as it would have.
 		const outside = (e: PointerEvent) => {
 			if (this.editing() === null) return
+			// A middle press over the board pans and leaves the text open (design D4), and so does a
+			// primary mouse or pen press the Hand tool takes (change `hand-tool`, design D3).
+			const handTakes =
+				e.button === 1 || (e.button === 0 && this.hand.tool && e.pointerType !== 'touch')
+			if (handTakes && e.target instanceof Node && root.contains(e.target)) return
 			if (e.target instanceof Element && e.target.closest('[data-text-ui]')) return
 			this.endEdit()
 		}
@@ -3891,19 +4514,7 @@ export class BoardGateway {
 				},
 				is_marked_copy,
 			)
-			switch (plan.kind) {
-				case 'copy':
-					this.pasteText(plan.text)
-					break
-				case 'pictures':
-					void this.pastePictures(plan.files)
-					break
-				case 'text':
-					this.pasteForeignText(plan.text, plan.html)
-					break
-				case 'none':
-					break
-			}
+			this.pastePlan(plan)
 		}
 		const keydown = (e: KeyboardEvent) => {
 			// A modal dialog of the page owns the keyboard while it is open: the board is silent
@@ -3951,6 +4562,8 @@ export class BoardGateway {
 				if (!e.repeat) {
 					if (command === 'save' || command === 'saveAs') {
 						if (!this.saveRefused) void this.save(command === 'saveAs' ? 'saveAs' : 'save')
+					} else if (this.hiddenCommands.has(`${command}-button`)) {
+						// A command the toolbar leaves out does nothing from the keyboard either.
 					} else if (command === 'open') void this.open()
 					else void this.newDocument()
 				}
@@ -3959,6 +4572,21 @@ export class BoardGateway {
 			// The keys of the number field of the badge toolbar are the field's: Delete and Backspace
 			// edit the number, the arrows move the caret, and the board does not see them.
 			if (e.target instanceof Element && e.target.closest('[data-badge-field]')) return
+			// Space on the board turns the temporary Hand on (change `mouse-wheel-zoom`, design D4):
+			// the page never scrolls and the core never sees the key. Elsewhere Space keeps its role.
+			if (k === ' ') {
+				const target = e.target instanceof Element ? e.target : null
+				const eligible = this.handEligible(target)
+				this.setHand(
+					spaceDown(this.hand, { repeat: e.repeat, eligible, gestureRunning: this.pressed }),
+				)
+				if (eligible) {
+					e.preventDefault()
+					const control = target?.closest('button, [role="menuitemradio"]')
+					if (control instanceof HTMLElement) control.blur()
+					return
+				}
+			}
 			// Enter and Space on a button or a menu entry press it: the board does not take them.
 			if (
 				(k === 'enter' || k === ' ') &&
@@ -3974,6 +4602,50 @@ export class BoardGateway {
 					e.preventDefault()
 					this.endEdit()
 				}
+				return
+			}
+			// H turns the Hand tool on, V goes back to the selection tool (change `hand-tool`, design
+			// D2), on the board and the buttons of the page; a text field and a menu keep the letters.
+			// The core never sees them.
+			if (command === 'handTool' || command === 'selectTool') {
+				const target = e.target instanceof Element ? e.target : null
+				if (target?.closest('[role="menu"]') || !pageKeyOwner(target)) return
+				e.preventDefault()
+				if (!e.repeat) this.setHandTool(command === 'handTool')
+				return
+			}
+			// The zoom keys (change `zoom-shortcuts-fit`, design D2 and D3): on the board and the buttons
+			// of the page, with the default prevented so that the browser does not zoom the page; a
+			// text field, an editable element and a dialog keep them, and the core never sees them. A
+			// held key repeats the steps, the reset does not.
+			if (command === 'zoomIn' || command === 'zoomOut' || command === 'zoomReset') {
+				if (!pageKeyOwner(e.target instanceof Element ? e.target : null)) return
+				e.preventDefault()
+				if (command === 'zoomReset') {
+					if (!e.repeat) this.zoomTo(1)
+				} else this.zoomStep(command === 'zoomIn' ? 1 : -1)
+				return
+			}
+			// The fit keys (design D2 and D4): the same rule as the zoom keys, no repeat.
+			if (command === 'fitContent' || command === 'fitSelection') {
+				if (!pageKeyOwner(e.target instanceof Element ? e.target : null)) return
+				e.preventDefault()
+				if (!e.repeat) {
+					if (command === 'fitContent') this.fitContent()
+					else this.fitSelection()
+				}
+				return
+			}
+			// Escape with the Hand tool on leaves it and keeps the selection (design D2): the meanings
+			// Escape had before (a dialog, a menu, an open text, the laser, the presentation) come first.
+			if (
+				k === 'escape' &&
+				this.hand.tool &&
+				!this.contextMenu?.isOpen() &&
+				pageKeyOwner(e.target instanceof Element ? e.target : null)
+			) {
+				e.preventDefault()
+				this.setHandTool(false)
 				return
 			}
 			// Page Up and Page Down change the page (change `pages-ui`, design D6), with no modifier,
@@ -4026,7 +4698,32 @@ export class BoardGateway {
 			// Enter opened a shape: the key must not reach the text that now has the focus.
 			if (k === 'enter' && this.editing() !== null) e.preventDefault()
 		}
+		// A middle press over the board is the Hand's: no autoscroll, no paste of the primary
+		// selection of Linux (design D4). Over a control, outside the board, it is left alone.
+		const middleDefault = (e: MouseEvent) => {
+			if (e.button === 1) e.preventDefault()
+		}
+		// A lost focus or a canceled pointer never leaves the Hand on: the pan ends where it is. A
+		// lost focus or a hidden page also stops the edge scroll.
+		const handOff = () => {
+			this.stopEdgeScroll()
+			if (this.hand !== HAND_OFF) this.setHand(handBlur(this.hand))
+		}
+		const hidden = () => {
+			if (document.visibilityState === 'hidden') handOff()
+		}
+		const handCanceled = (e: PointerEvent) => {
+			if (this.hand.mode !== 'panning' || e.pointerType === 'touch') return
+			e.stopImmediatePropagation()
+			this.setHand(handCancel(this.hand))
+			if (root.hasPointerCapture(e.pointerId)) root.releasePointerCapture(e.pointerId)
+		}
+		const focusin = (e: FocusEvent) => {
+			const target = e.target instanceof Element ? e.target : null
+			this.pointerFocus = target && !target.matches(':focus-visible') ? target : null
+		}
 		const keyup = (e: KeyboardEvent) => {
+			if (e.key === ' ') this.setHand(spaceUp(this.hand))
 			if (this.editing() !== null) return
 			if (e.target instanceof Element && e.target.closest('[data-badge-field]')) return
 			this.send({ type: 'keyUp', key: e.key, mods: modsOf(e), t: e.timeStamp })
@@ -4057,6 +4754,16 @@ export class BoardGateway {
 				}
 			})()
 		}
+		root.addEventListener('pointerdown', handDown, true)
+		window.addEventListener('pointerup', middleUp, true)
+		window.addEventListener('paste', middlePaste, true)
+		root.addEventListener('pointermove', handMove, true)
+		root.addEventListener('pointerup', handUp, true)
+		root.addEventListener('pointercancel', handCanceled, true)
+		root.addEventListener('mousedown', middleDefault)
+		root.addEventListener('auxclick', middleDefault)
+		window.addEventListener('blur', handOff)
+		document.addEventListener('visibilitychange', hidden)
 		root.addEventListener('pointerdown', down)
 		root.addEventListener('pointermove', move)
 		root.addEventListener('pointerup', up)
@@ -4071,7 +4778,19 @@ export class BoardGateway {
 		document.addEventListener('paste', paste)
 		window.addEventListener('keydown', keydown)
 		window.addEventListener('keyup', keyup)
+		window.addEventListener('focusin', focusin, true)
 		return () => {
+			this.stopEdgeScroll()
+			root.removeEventListener('pointerdown', handDown, true)
+			window.removeEventListener('pointerup', middleUp, true)
+			window.removeEventListener('paste', middlePaste, true)
+			root.removeEventListener('pointermove', handMove, true)
+			root.removeEventListener('pointerup', handUp, true)
+			root.removeEventListener('pointercancel', handCanceled, true)
+			root.removeEventListener('mousedown', middleDefault)
+			root.removeEventListener('auxclick', middleDefault)
+			window.removeEventListener('blur', handOff)
+			document.removeEventListener('visibilitychange', hidden)
 			root.removeEventListener('pointerdown', down)
 			root.removeEventListener('pointermove', move)
 			root.removeEventListener('pointerup', up)
@@ -4086,6 +4805,7 @@ export class BoardGateway {
 			document.removeEventListener('paste', paste)
 			window.removeEventListener('keydown', keydown)
 			window.removeEventListener('keyup', keyup)
+			window.removeEventListener('focusin', focusin, true)
 		}
 	}
 }

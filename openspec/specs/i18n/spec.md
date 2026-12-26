@@ -812,11 +812,11 @@ The system SHALL write every word of the page control, of the page list, of the 
 
 ### Requirement: The free shapes and the Shapes group are named in both languages
 
-The system SHALL name the four free shapes of `shapes`, in the accessible name and the tooltip of their tiles and as the accessible name and the tooltip of the shape on the board, in the language of the interface: "Oval", "Rectangle", "Diamond" and "Triangle" in English, and "Ovale", "Rectangle", "Losange" and "Triangle" in French, each from a key of its own, so that no two kinds share a key and no name falls back to a key. It SHALL name the palette group that holds their tiles "Shapes" in English and "Formes" in French. The free shapes are not unFIX symbols, so their names carry no unFIX term. Switching the language SHALL rename the tiles, the group and the shapes at once and SHALL change nothing in the document: the kind of a free shape is stored as its key, whatever the language. The names are interface text: the document and the file SHALL hold none of them (see "The document holds no interface text").
+The system SHALL name the free shapes of `shapes`, in the accessible name and the tooltip of their tiles and as the accessible name and the tooltip of the shape on the board, in the language of the interface: "Oval", "Rectangle", "Diamond", "Triangle", "Start" and "Subprocess" in English, and "Ovale", "Rectangle", "Losange", "Triangle", "Début" and "Sous-processus" in French, each from a key of its own, so that no two kinds share a key and no name falls back to a key. It SHALL name the palette group that holds their tiles "Shapes" in English and "Formes" in French. The free shapes are not unFIX symbols, so their names carry no unFIX term. Switching the language SHALL rename the tiles, the group and the shapes at once and SHALL change nothing in the document: the kind of a free shape is stored as its key, whatever the language. The names are interface text: the document and the file SHALL hold none of them (see "The document holds no interface text").
 
 #### Scenario: The Shapes tiles are named in both languages
 - **WHEN** the board is opened in English and then in French
-- **THEN** the four tiles of the Shapes group are named "Oval", "Rectangle", "Diamond" and "Triangle", then "Ovale", "Rectangle", "Losange" and "Triangle", each with a tooltip of the same name
+- **THEN** the six tiles of the Shapes group are named "Oval", "Rectangle", "Diamond", "Triangle", "Start" and "Subprocess", then "Ovale", "Rectangle", "Losange", "Triangle", "Début" and "Sous-processus", each with a tooltip of the same name
 
 #### Scenario: The Shapes group is named in both languages
 - **WHEN** the board is opened in English and then in French
@@ -1020,7 +1020,7 @@ The system SHALL name the lock in the language of the interface: the button of t
 
 #### Scenario: The lock is named in French
 - **WHEN** the interface is in French, a Post-it is locked, and the user right clicks it
-- **THEN** the fifth item of the menu reads "Déverrouiller" and the padlock of the Post-it is named "Verrouillé"
+- **THEN** the ninth item of the menu, the one after Mettre à l'arrière-plan, reads "Déverrouiller" and the padlock of the Post-it is named "Verrouillé"
 
 #### Scenario: The lock is named in English
 - **WHEN** the interface is in English and the user selects a Platform Crew
@@ -1364,3 +1364,91 @@ The buttons of the touch toolbar, the name of that toolbar and the notice of a p
 #### Scenario: The words of the touch input are in both dictionaries
 - **WHEN** the English and French dictionaries are compared
 - **THEN** "Touch tools", "Post-it", "Edit text", "Undo", "Redo" and "View only on a phone" are in both, the French ones reading "Outils tactiles", "Post-it", "Modifier le texte", "Annuler", "Rétablir" and "Lecture seule sur un téléphone"
+
+### Requirement: The navigation choice is named in both languages
+
+The system SHALL write the names of the navigation choice of the zoom cluster (see "The cluster opens with the navigation choice" in `zoom-controls`) in the language of the interface, with the same rules as the rest of the interface (no visible word on the buttons, no name that falls back to a key, no empty label): the group SHALL be named "Navigation" in both languages; the Trackpad button SHALL be named "Trackpad navigation" in English and "Navigation au pavé tactile" in French, and the Mouse button "Mouse navigation" and "Navigation à la souris"; the tooltip of the pressed button SHALL be its name, and the tooltip of the button that is not pressed SHALL be "Switch to trackpad navigation" or "Switch to mouse navigation" in English and "Passer à la navigation au pavé tactile" or "Passer à la navigation à la souris" in French. The rows of the Camera group of the Help dialog (see "The Shortcuts tab lists the commands in groups" in `help-dialog`) SHALL be labelled "Pan (trackpad)", "Zoom (trackpad)", "Zoom (mouse)", "Choose trackpad or mouse navigation (buttons at the bottom right)", "Pan with the hand" and "Pan with the middle button" in English, and "Déplacer la vue (pavé tactile)", "Zoom (pavé tactile)", "Zoom (souris)", "Choisir la navigation au pavé tactile ou à la souris (boutons en bas à droite)", "Déplacer la vue avec la main" and "Déplacer la vue avec le bouton du milieu" in French; the names of their keys and gestures are not translated, as for the other rows. The names SHALL follow a change of language at once, without a reload, and the two dictionaries SHALL hold the same keys.
+
+#### Scenario: The navigation buttons are named in both languages
+- **WHEN** the interface is in French with Trackpad as the mode and the user switches to English
+- **THEN** the Trackpad button is named "Navigation au pavé tactile" then "Trackpad navigation", the Mouse button "Navigation à la souris" then "Mouse navigation", and their group "Navigation" both times
+
+#### Scenario: The navigation tooltips are written in both languages
+- **WHEN** the interface is in French with Trackpad as the mode, the pointer rests on the Mouse button and then on the Trackpad button, and the same is done in English
+- **THEN** the tooltips read "Passer à la navigation à la souris" and "Navigation au pavé tactile" in French, then "Switch to mouse navigation" and "Trackpad navigation" in English
+
+#### Scenario: The Camera rows of the Help dialog follow the language
+- **WHEN** the Help dialog is open on the Shortcuts tab in French and then in English
+- **THEN** the six rows of the Camera group are labelled "Déplacer la vue (pavé tactile)", "Zoom (pavé tactile)", "Zoom (souris)", "Choisir la navigation au pavé tactile ou à la souris (boutons en bas à droite)", "Déplacer la vue avec la main" and "Déplacer la vue avec le bouton du milieu", then "Pan (trackpad)", "Zoom (trackpad)", "Zoom (mouse)", "Choose trackpad or mouse navigation (buttons at the bottom right)", "Pan with the hand" and "Pan with the middle button"
+
+#### Scenario: The words of the navigation are in both dictionaries
+- **WHEN** the English and French dictionaries are compared
+- **THEN** both hold the keys of the navigation group, of its two buttons, of their two switch tooltips and of the six Camera rows, with no empty value
+
+### Requirement: The Hand tool is named in both languages
+
+The system SHALL name the Hand toggle of the zoom cluster (see "The cluster holds the Hand toggle" in `zoom-controls`) "Hand (H)" in English and "Main (H)" in French, as its accessible name and its tooltip, and SHALL label the two rows it adds to the Camera group of the Help dialog "Hand tool" and "Back to the selection tool" in English, "Outil main" and "Revenir à l'outil de sélection" in French; the names of their keys are not translated. The names SHALL follow a change of language at once, and both dictionaries SHALL hold the same keys, with no empty value.
+
+#### Scenario: The Hand toggle is named in both languages
+- **WHEN** the interface is in French, the pointer rests on the Hand toggle, and the user switches to English and rests the pointer on it again
+- **THEN** the toggle is named "Main (H)" with the tooltip "Main (H)" in French, then "Hand (H)" with the tooltip "Hand (H)" in English
+
+#### Scenario: The Hand rows of the Help dialog follow the language
+- **WHEN** the Help dialog is open on the Shortcuts tab in French and then in English
+- **THEN** the last two rows of the Camera group are labelled "Outil main" and "Revenir à l'outil de sélection", then "Hand tool" and "Back to the selection tool"
+
+#### Scenario: The words of the Hand tool are in both dictionaries
+- **WHEN** the English and French dictionaries are compared
+- **THEN** both hold the keys of the Hand toggle and of the two Help rows, with no empty value
+
+### Requirement: The fit and the zoom shortcuts are named in both languages
+
+The system SHALL name the fit entry of the zoom menu (see "The number opens a menu of four levels" in `zoom-controls`) "Fit to content" in English and "Ajuster au contenu" in French, as its accessible name and its visible text, and SHALL write its key "Shift+1" the same way in both languages, with no translation of the key. The five rows that the Camera group of the Help dialog gains (see "The Shortcuts tab lists the commands in groups" in `help-dialog`) SHALL be labelled "Zoom in", "Zoom out", "Zoom to 100 %", "Fit to content" and "Fit to the selection" in English, and "Zoom avant", "Zoom arrière", "Zoom à 100 %", "Ajuster au contenu" and "Ajuster à la sélection" in French; the names of their keys are not translated. The names SHALL follow a change of language at once, without a reload, and the two dictionaries SHALL hold the same keys, with no empty value.
+
+#### Scenario: The fit entry is named in both languages
+- **WHEN** the interface is in French, the user opens the zoom menu, closes it, switches to English and opens it again
+- **THEN** the last entry of the menu is "Ajuster au contenu" and then "Fit to content", and it shows "Shift+1" both times
+
+#### Scenario: The zoom and fit rows of the Help dialog follow the language
+- **WHEN** the Help dialog is open on the Shortcuts tab in French and then in English
+- **THEN** the five rows between the middle-button row and the Hand row are labelled "Zoom avant", "Zoom arrière", "Zoom à 100 %", "Ajuster au contenu" and "Ajuster à la sélection", then "Zoom in", "Zoom out", "Zoom to 100 %", "Fit to content" and "Fit to the selection", and their keys are the same both times
+
+#### Scenario: The words of the fit are in both dictionaries
+- **WHEN** the English and French dictionaries are compared
+- **THEN** both hold the keys of the fit entry and of the five Help rows, with no empty value
+
+### Requirement: The items of the context menus are named in both languages
+
+The system SHALL write the items the menus of `stacking-order` gain in the language of the document, as the rest of the menu: Cut, Copy, Paste, Duplicate, Delete, Select all, Fit to content and Zoom to 100 % in English; Couper, Copier, Coller, Dupliquer, Supprimer, Tout sélectionner, Ajuster au contenu and Zoom à 100 % in French, the words of the Help table and of the zoom menu. The shortcuts SHALL be written the same in both languages.
+
+#### Scenario: The menu of the selection is labelled in French
+- **WHEN** the language of the document is French and the user right clicks a selected Post-it
+- **THEN** the menu reads Couper, Copier, Coller, Dupliquer, then the four stacking items, Verrouiller and Supprimer, in that order
+
+#### Scenario: The board menu is labelled in French
+- **WHEN** the language of the document is French and the user right clicks an empty place of the board
+- **THEN** the menu reads Coller, Tout sélectionner, Ajuster au contenu and Zoom à 100 %, in that order
+
+#### Scenario: The board menu is labelled in English
+- **WHEN** the language of the document is English and the user right clicks an empty place of the board
+- **THEN** the menu reads Paste, Select all, Fit to content and Zoom to 100 %, in that order
+
+### Requirement: The notice of a refused clipboard is translated
+
+The system SHALL write the notice of a refused read of the clipboard (see `clipboard`, "A refused read of the clipboard shows a notice") in the language of the interface: "The browser does not let the page read the clipboard: paste with Ctrl+V." in English and "Le navigateur ne laisse pas la page lire le presse-papiers : collez avec Ctrl+V." in French, with Cmd+V in place of Ctrl+V on macOS.
+
+#### Scenario: The notice of a refused clipboard is in French
+- **WHEN** the language of the interface is French, the browser refuses the page the reading of the clipboard on a system other than macOS, and the user chooses Paste in the board menu
+- **THEN** the alert reads "Le navigateur ne laisse pas la page lire le presse-papiers : collez avec Ctrl+V."
+
+### Requirement: The Tools dialog of a page is named in both languages
+
+The system SHALL write the Tools… action of the menu of actions of a page row and every word of the Tools dialog of a page (see "Setting the tool set of a page from its menu" in `pages`) in the language of the interface, each from a key of its own in the dictionaries of both languages, which SHALL hold the same keys, with no name that falls back to a key and no empty label. The words SHALL be, in English and then in French: the action "Tools…" and "Outils…"; the name of the dialog "Tools of the page “<name>”" and "Outils de la page « <name> »"; the families "unFIX" and "unFIX", "Common" and "Commun", "Diagram" and "Diagramme", "Presentation" and "Présentation"; the columns "Owner" and "Propriétaire", "Participants" and "Participants"; the accessible name of a switch "<family> for <column>" and "<family> pour <column>" (for example "Diagram for Participants" and "Diagramme pour Participants"); the Close button "Close" and "Fermer". The name of a page is content: it SHALL NOT be translated. The dialog being modal, it SHALL open in the language that the window has. No word of the interface SHALL be written into the document by the dialog: the tool set of a page holds the names of the families of the file format only (see `document-file`, "The tool set of a page travels in the file").
+
+#### Scenario: The Tools dialog follows the language
+- **WHEN** the interface is in French, the user opens the Tools dialog of the page "Cible", closes it, switches to English and opens it again
+- **THEN** the first time the dialog is named "Outils de la page « Cible »", its rows read unFIX, Commun, Diagramme and Présentation, its columns Propriétaire and Participants, and its button Fermer; the second time it is named "Tools of the page “Cible”", its rows read unFIX, Common, Diagram and Presentation, its columns Owner and Participants, and its button Close
+
+#### Scenario: The Tools action is named in French
+- **WHEN** the interface is in French and the user opens the menu of actions of a page row
+- **THEN** the fourth action reads "Outils…"

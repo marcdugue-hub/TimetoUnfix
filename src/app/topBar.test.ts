@@ -20,6 +20,8 @@ describe('The two command lists of the top bar', () => {
 			'save-as-button',
 			'properties-button',
 			'export-button',
+			// Templates, shown only for a signed-in owner online (change `insert-page-template`).
+			'templates-button',
 			// Help closes the File group (change `top-bar-tidy`, design D2).
 			'help-button',
 		])

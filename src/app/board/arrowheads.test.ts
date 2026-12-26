@@ -131,3 +131,31 @@ describe('An arrowhead follows the line and its width', () => {
 		expect(DEFAULT_HEADS).toEqual({ start: 'none', end: 'arrow' })
 	})
 })
+
+/** Spec `connectors` (change `edit-bezier-connectors`, design D2): the heads of an edited curve. */
+describe('An edited curve is the line of the connector everywhere', () => {
+	it('The end arrowhead follows the last control handle', () => {
+		const route: P[] = [
+			[300, 300],
+			[350, 300],
+			[375, 200],
+			[400, 200],
+			[425, 200],
+			[450, 250],
+			[500, 300],
+		]
+		const directions = headDirections('curve', route)
+		expect(directions?.end).toEqual([pt(500, 300), pt(450, 250)])
+		expect(directions?.start).toEqual([pt(300, 300), pt(350, 300)])
+		const [tip, from] = directions?.end ?? [pt(0, 0), pt(0, 0)]
+		const head = headAt('arrow', tip, from, 2)
+		expect(sorted(head?.points ?? [])).toEqual([
+			[489.39, 296.46],
+			[496.46, 289.39],
+			[500, 300],
+		])
+		// A last control handle on its end: the tangent comes from the previous distinct point.
+		const flat: P[] = [...route.slice(0, 5), [500, 300], [500, 300]]
+		expect(headDirections('curve', flat)?.end).toEqual([pt(500, 300), pt(425, 200)])
+	})
+})

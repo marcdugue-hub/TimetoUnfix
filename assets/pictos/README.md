@@ -35,6 +35,8 @@ redistributed in this repository.
 | `shape-rect.svg` | Rectangle tile of the Shapes group (a free shape, not an unFIX symbol) | `original drawing` (a rectangle outline) | TimeToUnfix | MIT |
 | `shape-diamond.svg` | Diamond tile of the Shapes group (a free shape, not an unFIX symbol) | `original drawing` (a square standing on a corner) | TimeToUnfix | MIT |
 | `shape-triangle.svg` | Triangle tile of the Shapes group (a free shape, not an unFIX symbol) | `original drawing` (a triangle pointing up) | TimeToUnfix | MIT |
+| `shape-start.svg` | Start tile of the Shapes group | `original drawing` (an outlined circle with a filled disc) | TimeToUnfix | MIT |
+| `shape-subprocess.svg` | Subprocess tile of the Shapes group | `original drawing` (a rectangle with two inset lines) | TimeToUnfix | MIT |
 | `star.svg` | Annotations tile and star toolbar buttons (Investment Horizon stars, tinted with the colour of the kind) | `original drawing` (a filled 8-point star; Lucide and Tabler hold only 5-point stars) | TimeToUnfix | MIT |
 | `badge-initiation.svg` | Lifecycle badge, stage 1 Initiation (a light bulb) | `lightbulb` | Lucide 0.517.0 | ISC |
 | `badge-expedition.svg` | Lifecycle badge, stage 2 Expedition (a magnifier) | `search` | Lucide 0.517.0 | ISC |
@@ -76,6 +78,7 @@ redistributed in this repository.
 | `ui-behavior-settings.svg` | Settings button of the Display group, which unfolds the behavior switches | `magnet` + `wrench` | TimeToUnfix, after Lucide 1.55.0 | MIT |
 | `ui-legend.svg` | Legend button of the Notes group | `list` | Lucide 1.55.0 | ISC |
 | `ui-cards.svg` | Cards button of the Notes group | `layout-grid` | Lucide 1.55.0 | ISC |
+| `ui-templates.svg` | Templates command of the File group of a signed-in owner's online board | `layout-template` | Lucide 1.55.0 | ISC |
 | `ui-agent-skill.svg` | Agent skill button of the Display group, which opens the Agent skill dialog | `bot` | Lucide 1.55.0 | ISC |
 | `ui-presentation.svg` | Presentation button of the Display group, which opens the Presentation panel | `presentation` | Lucide 1.55.0 | ISC |
 | `ui-lead.svg` | Lead the workshop button of the Display group | `megaphone` | Lucide 1.55.0 | ISC |
@@ -102,6 +105,9 @@ redistributed in this repository.
 | `ui-text-size-auto.svg` | Auto button of the text size control | `a-large-small` | Lucide 1.55.0 | ISC |
 | `ui-zoom-out.svg` | Zoom out button of the zoom controls | `zoom-out` | Lucide 1.55.0 | ISC |
 | `ui-zoom-in.svg` | Zoom in button of the zoom controls | `zoom-in` | Lucide 1.55.0 | ISC |
+| `ui-navigation-trackpad.svg` | Trackpad navigation button of the zoom controls (change `mouse-wheel-zoom`) | `touchpad` | Lucide 1.55.0 | ISC |
+| `ui-navigation-mouse.svg` | Mouse navigation button of the zoom controls (change `mouse-wheel-zoom`) | `mouse` | Lucide 1.55.0 | ISC |
+| `ui-hand.svg` | Hand toggle of the zoom controls (change `hand-tool`) | `hand` | Lucide 1.55.0 | ISC |
 | `ui-undo.svg` | Undo button of the touch toolbar of a tablet (change `mobile-touch`) | `undo-2` | Lucide 1.55.0 | ISC |
 | `ui-redo.svg` | Redo button of the touch toolbar of a tablet (change `mobile-touch`) | `redo-2` | Lucide 1.55.0 | ISC |
 | `ui-compose-same-width.svg` | Composition palette, same width | `stretch-horizontal` | Lucide 1.55.0 | ISC |
@@ -115,6 +121,7 @@ redistributed in this repository.
 | `ui-compose-group.svg` | Composition palette, group | `combine` | Lucide 1.55.0 | ISC |
 | `ui-compose-ungroup.svg` | Composition palette, ungroup | `ungroup` | Lucide 1.55.0 | ISC |
 | `ui-text-box-reset.svg` | Reset text position button | `move` | Lucide 1.55.0 | ISC |
+| `ui-reset-path.svg` | Reset path button of the connector style bar (change `edit-bezier-connectors`) | `rotate-ccw` | Lucide 1.55.0 | ISC |
 | `ui-marker-reduce.svg` | Base toolbar, reduce a Base to a marker | `minimize-2` | Lucide 1.55.0 | ISC |
 | `ui-marker-enlarge.svg` | Base toolbar, enlarge a marker back into a Base | `maximize-2` | Lucide 1.55.0 | ISC |
 

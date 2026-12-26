@@ -100,6 +100,23 @@ pub struct Config {
     pub max_theme_file_bytes: u64,
     /// The largest theme served, the sum of its files, in bytes (design D3).
     pub max_theme_bytes: u64,
+    /// The directory of the catalogue of page templates (change `server-template-catalogue`,
+    /// design D2); left out, an empty catalogue.
+    pub templates_dir: Option<String>,
+    /// The largest template file, in bytes (design D2).
+    pub max_template_bytes: u64,
+    /// The most templates the catalogue holds (design D5).
+    pub max_templates: usize,
+    /// The largest catalogue, the sum of its template files, in bytes (design D5).
+    pub max_catalogue_bytes: u64,
+    /// The most personal templates one owner keeps (change `personal-page-templates`).
+    pub max_personal_templates: usize,
+    /// The largest personal template file, in bytes (change `personal-page-templates`).
+    pub max_personal_template_bytes: usize,
+    /// The most folders one owner keeps, its default folder included (change `board-folders`).
+    pub max_folders_per_owner: usize,
+    /// The longest body of a board preview, in bytes (change `board-thumbnails`).
+    pub max_thumbnail_bytes: usize,
 }
 
 fn default_cursor_interval_ms() -> u64 {
@@ -155,6 +172,14 @@ impl Default for Config {
             theme_dir: None,
             max_theme_file_bytes: 1_048_576,
             max_theme_bytes: 5_242_880,
+            templates_dir: None,
+            max_template_bytes: 5_242_880,
+            max_templates: 100,
+            max_catalogue_bytes: 52_428_800,
+            max_personal_templates: 100,
+            max_personal_template_bytes: 5_242_880,
+            max_folders_per_owner: 100,
+            max_thumbnail_bytes: 262_144,
         }
     }
 }
@@ -328,6 +353,64 @@ impl Config {
                 "theme_dir: the theme directory may not be the data directory nor hold it"
                     .to_owned(),
             );
+        }
+        // Change `server-template-catalogue`, design D2.
+        for (field, cap) in [
+            ("max_template_bytes", self.max_template_bytes),
+            ("max_templates", self.max_templates as u64),
+            ("max_catalogue_bytes", self.max_catalogue_bytes),
+        ] {
+            if cap == 0 {
+                return Err(format!(
+                    "{field}: at least 1 (0 would refuse every template)"
+                ));
+            }
+        }
+        // Change `personal-page-templates`.
+        for (field, cap) in [
+            ("max_personal_templates", self.max_personal_templates),
+            (
+                "max_personal_template_bytes",
+                self.max_personal_template_bytes,
+            ),
+        ] {
+            if cap == 0 {
+                return Err(format!(
+                    "{field}: at least 1 (0 would refuse every personal template)"
+                ));
+            }
+        }
+        // Change `board-folders`.
+        if self.max_folders_per_owner == 0 {
+            return Err(
+                "max_folders_per_owner: at least 1 (0 would leave no room for the default folder)"
+                    .to_owned(),
+            );
+        }
+        // Change `board-thumbnails`.
+        if self.max_thumbnail_bytes == 0 {
+            return Err(
+                "max_thumbnail_bytes: at least 1 (0 would refuse every preview)".to_owned(),
+            );
+        }
+        if let Some(templates) = &self.templates_dir {
+            let templates = std::path::Path::new(templates);
+            let data = std::path::Path::new(&self.data_dir);
+            if holds(templates, data) || holds(data, templates) {
+                return Err(
+                    "templates_dir: the templates directory may not be the data \
+                     directory, hold it or lie inside it"
+                        .to_owned(),
+                );
+            }
+            if let Some(web) = &self.web_root {
+                let web = std::path::Path::new(web);
+                if holds(templates, web) || holds(web, templates) {
+                    return Err("templates_dir: the templates directory may not be the web \
+                         root, hold it or lie inside it"
+                        .to_owned());
+                }
+            }
         }
         if self.owners.iter().filter(|o| o.admin).count() > 1 {
             return Err("owners: two admin entries (one `admin = true` at most)".to_owned());

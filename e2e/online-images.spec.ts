@@ -248,7 +248,9 @@ test.describe('An image the server refuses is not placed', () => {
 		const board = uniqueBoard('refuses reader')
 		const owner = await joinBoard(browser, board)
 		const reader = await joinBoard(browser, board, { role: 'reader' })
-		await importImages(reader, [pngNamed('a.png', 20, 20, [9, 8, 7])])
+		// A reader is offered no Import image button (change `page-tool-sets`): it drops the file.
+		await expect(reader.getByTestId('palette-import-image')).toHaveCount(0)
+		await dropFiles(reader, [pngNamed('a.png', 20, 20, [9, 8, 7])], { x: 500, y: 400 })
 		expect(await images(reader)).toEqual([])
 		expect(await fileAlert(reader)).toBe('a.png: You cannot add images to this board.')
 		await owner.waitForTimeout(300)
@@ -326,10 +328,14 @@ test.describe('The online image refusals are named in both languages', () => {
 		const owner = await joinBoard(browser, board)
 		const reader = await joinBoard(browser, board, { role: 'reader' })
 		const file = () => pngNamed('a.png', 20, 20, [9, 8, 7])
-		const alerts = await bothAlerts(reader, file, async () => {
-			await chooseLanguage(owner, 'fr')
-			await expect.poll(() => reader.evaluate(() => document.documentElement.lang)).toBe('fr')
-		})
+		// A reader is offered no Import image button (change `page-tool-sets`): it drops the file.
+		await expect(reader.getByTestId('palette-import-image')).toHaveCount(0)
+		await dropFiles(reader, [file()], { x: 500, y: 400 })
+		const en = await fileAlert(reader)
+		await chooseLanguage(owner, 'fr')
+		await expect.poll(() => reader.evaluate(() => document.documentElement.lang)).toBe('fr')
+		await dropFiles(reader, [file()], { x: 500, y: 400 })
+		const alerts = [en, await fileAlert(reader)]
 		expect(alerts).toEqual([
 			'a.png: You cannot add images to this board.',
 			"a.png: Vous ne pouvez pas ajouter d'images à ce tableau.",

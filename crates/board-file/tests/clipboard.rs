@@ -390,6 +390,9 @@ fn a_copied_connector_names_its_ends_by_local_ids() {
         start_head: None,
         end_head: None,
         label_at: None,
+        // Every field a later change adds takes its default (`path` of edit-bezier-connectors).
+        ..serde_json::from_str::<Connector>(r#"{"from":{"x":0,"y":0},"to":{"x":0,"y":0}}"#)
+            .expect("a connector")
     });
     let fragment = Fragment {
         shapes: vec![shape("c0", "shapeRect", None, 100.0, 100.0), k],

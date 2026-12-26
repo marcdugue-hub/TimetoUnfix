@@ -33,6 +33,7 @@ export const UI_ICON_KEYS = [
 	'ui-presentation',
 	'ui-lead',
 	'ui-agent-skill',
+	'ui-templates',
 	'ui-arrow-up',
 	'ui-arrow-down',
 	'ui-pencil',
@@ -53,6 +54,9 @@ export const UI_ICON_KEYS = [
 	'ui-text-strike',
 	'ui-zoom-out',
 	'ui-zoom-in',
+	'ui-navigation-trackpad',
+	'ui-navigation-mouse',
+	'ui-hand',
 	'ui-compose-same-width',
 	'ui-compose-same-height',
 	'ui-compose-align-left',
@@ -70,6 +74,7 @@ export const UI_ICON_KEYS = [
 	'ui-ellipsis',
 	'ui-lock',
 	'ui-unlock',
+	'ui-reset-path',
 ] as const
 
 export type UiIconKey = (typeof UI_ICON_KEYS)[number]

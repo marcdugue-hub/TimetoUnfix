@@ -190,6 +190,7 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 ## Deferred (owner, 2026-10-25)
 
 - The lasso does not feel right yet and will be reworked in a later change. Until then its performance test is disabled: `Lasso at baseline size` in `e2e/fluidity.spec.ts` is a `test.fixme` (the 8 ms budget of a pointer move, measured in `docs/decisions/0016-selection-and-clipboard.md`, is not enforced). It failed in the `groups` pull request (p95 8.2 ms, median 3.4 ms, against 2.4-4.8 ms and 1.3-1.7 ms on `main`) because the group data computed at every delta of a region gesture doubled the cost. The lasso rework should win that time back, then turn the test on again. The other fluidity tests (free drag, obstacle, zoom, resizes) stay enforced.
+- The packaged test `The font notices are in the package` (`e2e-packaged/notices.spec.ts`) is removed (owner, 2026-12-19): it expected 4 SIL OFL notices and the package carries 6 since more fonts were bundled. Restore it once the shipped font notices are recounted: #369.
 
 ## Answered by the batch plan (owner, 2026-10-26)
 

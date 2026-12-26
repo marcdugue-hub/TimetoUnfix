@@ -87,11 +87,43 @@ pub enum ImageResult {
     Error(ImageCode),
 }
 
+/// A page template taken into the session (change `insert-page-template`, design D1): the assets to
+/// send to the board, those new to the session, and the name of its page; or the code of the
+/// refusal (`too-large-unpacked`, `not-one-page`, `too-new`, `invalid-file`, `bad-image`).
+#[derive(Debug, Clone, PartialEq, Serialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub enum TemplateTaken {
+    Ok {
+        assets: Vec<String>,
+        fresh: Vec<String>,
+        page: String,
+    },
+    Error(String),
+}
+
+/// The code of a refused template (design D3).
+fn template_code(e: board_file::TemplateError) -> String {
+    match e {
+        board_file::TemplateError::TooLarge => "too-large-unpacked",
+        board_file::TemplateError::NotOnePage => "not-one-page",
+        board_file::TemplateError::Open(board_file::OpenError::FileFormatTooNew) => "too-new",
+        board_file::TemplateError::Open(board_file::OpenError::InvalidFile) => "invalid-file",
+    }
+    .to_owned()
+}
+
 /// The largest image file taken in, in bytes. The page and the desktop shell hold a copy of this
 /// number to refuse a file before they read it, and a test pins the three to the same literal.
 #[wasm_bindgen]
 pub fn max_image_bytes() -> u32 {
     image::MAX_BYTES as u32
+}
+
+/// The drag distance of the board, in screen pixels (change `palette-drag-drop`, design D4): the
+/// page starts a palette drag at the same distance as a drag on the board, without repeating it.
+#[wasm_bindgen]
+pub fn drag_distance() -> f64 {
+    board_core::editor::DRAG_DISTANCE
 }
 
 /// The rows of the legend (spec `legend`, design D3): a key and numbers each, never a text. The page
@@ -247,6 +279,15 @@ pub fn encode_document(
         .map_err(|e| JsError::new(&format!("cannot save: {e:?}")))
 }
 
+/// The `.ttufx` bytes of a new board made from the page template `bytes` (change
+/// `insert-page-template`, design D4): its one page alone, no frame, no slide sequence, an empty
+/// title. A refusal is an error whose message is its code (`too-large-unpacked`, `not-one-page`,
+/// `too-new`, `invalid-file`).
+#[wasm_bindgen]
+pub fn template_file(bytes: &[u8], now: &str, app_version: &str) -> Result<Vec<u8>, JsError> {
+    file::template_file(bytes, now, app_version).map_err(|e| JsError::new(&template_code(e)))
+}
+
 /// One board: a document, its history and the session state.
 #[wasm_bindgen]
 pub struct Board {
@@ -362,6 +403,26 @@ impl Board {
         Ok(result.into_ts()?)
     }
 
+    /// Takes the page template `bytes` into the session as the pending template (change
+    /// `insert-page-template`, design D1): see `file::take_template`. Not an undo step.
+    pub fn take_template(&mut self, bytes: &[u8]) -> Result<Ts<TemplateTaken>, JsError> {
+        let result = match file::take_template(&mut self.editor, bytes) {
+            Ok(t) => TemplateTaken::Ok {
+                assets: t.assets,
+                fresh: t.fresh,
+                page: t.page,
+            },
+            Err(file::TakeError::Template(e)) => TemplateTaken::Error(template_code(e)),
+            Err(file::TakeError::BadImage) => TemplateTaken::Error("bad-image".to_owned()),
+        };
+        Ok(result.into_ts()?)
+    }
+
+    /// Drops the pending template and the assets `fresh` it added that no shape uses (design D1).
+    pub fn discard_taken_template(&mut self, fresh: Vec<String>) {
+        file::discard_taken_template(&mut self.editor, &fresh);
+    }
+
     /// Takes in the image bytes of a command before it is sent (change `agent-commands-board`,
     /// design D9): see `file::prepare_command_images`.
     pub fn prepare_command(
@@ -402,6 +463,19 @@ impl Board {
 
     pub fn document(&self) -> Result<Ts<Document>, JsError> {
         Ok(self.editor.document().clone().into_ts()?)
+    }
+
+    /// The one-page document of the page `page_id` as a personal template (change
+    /// `personal-page-templates`, design D8): the page builds its file as a Save does.
+    pub fn page_template(&self, page_id: &str) -> Result<Ts<Document>, JsError> {
+        let page = board_model::PageId::new(page_id);
+        Ok(board_core::template::page_template(self.editor.document(), &page).into_ts()?)
+    }
+
+    /// Allows or refuses frames in this session: the template editor refuses them, so that a
+    /// paste leaves them out (change `personal-page-templates`, design D9).
+    pub fn set_frames_allowed(&mut self, on: bool) {
+        self.editor.set_frames_allowed(on);
     }
 
     /// The language the document records (`i18n`, `document-file`), or nothing when it records

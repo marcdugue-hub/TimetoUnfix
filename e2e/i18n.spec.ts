@@ -19,6 +19,7 @@ import {
 	chooseLanguage,
 	click,
 	closeCards,
+	closeToolsAndList,
 	connector,
 	createShape,
 	deckButton,
@@ -54,6 +55,7 @@ import {
 	openPageList,
 	openPanel,
 	openProperties,
+	openToolsDialog,
 	outlineOf,
 	pageAction,
 	pageActions,
@@ -90,6 +92,8 @@ import {
 	setProperties,
 	slideButton,
 	thumb,
+	toolSwitch,
+	toScreen,
 	valignButton,
 	valignGroup,
 	withoutLanguage,
@@ -353,15 +357,15 @@ test.describe('unFIX terms are not translated', () => {
 						'button[data-testid^="palette-"]:not([data-testid="palette-legend"]):not([data-testid="palette-cards"]):not([data-testid="palette-import-image"])',
 					)
 					.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
-				expect(names).toHaveLength(33)
-				expect(new Set(names).size).toBe(33)
-				// The 51 kinds (since `frames`): the 33 tiles and the eighteen kinds the toolbars, the files, the Legend button, the Import image button, the cards dialog and the clipboard reach.
+				expect(names).toHaveLength(35)
+				expect(new Set(names).size).toBe(35)
+				// The 53 kinds: the 35 tiles and the eighteen kinds the toolbars, the files, the Legend button, the Import image button, the cards dialog and the clipboard reach.
 				const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-				expect(kinds).toHaveLength(51)
+				expect(kinds).toHaveLength(53)
 				const language = (await page.locator('html').getAttribute('lang')) === 'fr' ? 'fr' : 'en'
 				const all = kinds.map((d) => dictionaries[language][d.nameKey as Key])
 				for (const name of all) expect((name ?? '').trim()).not.toBe('')
-				expect(new Set(all).size).toBe(51)
+				expect(new Set(all).size).toBe(53)
 			})
 		})
 	}
@@ -2440,6 +2444,7 @@ test.describe('The page control and its menus are named in both languages', () =
 			'Renommer',
 			'Dupliquer',
 			'Couleur de fond…',
+			'Outils…',
 			'Supprimer',
 			'Monter',
 			'Descendre',
@@ -2454,6 +2459,7 @@ test.describe('The page control and its menus are named in both languages', () =
 			'Rename',
 			'Duplicate',
 			'Background color…',
+			'Tools…',
 			'Delete',
 			'Move up',
 			'Move down',
@@ -2497,9 +2503,16 @@ test.describe('The page control and its menus are named in both languages', () =
 
 // ------------------------------------ the free shapes (shapes-core)
 
-const SHAPE_KINDS = ['shapeOval', 'shapeRect', 'shapeDiamond', 'shapeTriangle']
-const SHAPE_NAMES_EN = ['Oval', 'Rectangle', 'Diamond', 'Triangle']
-const SHAPE_NAMES_FR = ['Ovale', 'Rectangle', 'Losange', 'Triangle']
+const SHAPE_KINDS = [
+	'shapeOval',
+	'shapeRect',
+	'shapeDiamond',
+	'shapeTriangle',
+	'shapeStart',
+	'shapeSubprocess',
+]
+const SHAPE_NAMES_EN = ['Oval', 'Rectangle', 'Diamond', 'Triangle', 'Start', 'Subprocess']
+const SHAPE_NAMES_FR = ['Ovale', 'Rectangle', 'Losange', 'Triangle', 'Début', 'Sous-processus']
 
 test.describe('The free shapes and the Shapes group are named in both languages', () => {
 	test('The Shapes tiles are named in both languages', async ({ page }) => {
@@ -3065,5 +3078,329 @@ test.describe('The Text sizes section is named in both languages', () => {
 			'Frame names (on screen)',
 			'Legend',
 		])
+	})
+})
+
+test.describe('The navigation choice is named in both languages', () => {
+	test('The navigation buttons are named in both languages', async ({ page }) => {
+		await openEditorInFrench(page)
+		const trackpad = page.getByTestId('navigation-trackpad')
+		const mouse = page.getByTestId('navigation-mouse')
+		const group = page.getByTestId('zoom-controls').locator('fieldset').first()
+		await expect(trackpad).toHaveAttribute('aria-label', 'Navigation au pavé tactile')
+		await expect(mouse).toHaveAttribute('aria-label', 'Navigation à la souris')
+		await expect(group).toHaveAttribute('aria-label', 'Navigation')
+		await chooseLanguage(page, 'en')
+		await expect(trackpad).toHaveAttribute('aria-label', 'Trackpad navigation')
+		await expect(mouse).toHaveAttribute('aria-label', 'Mouse navigation')
+		await expect(group).toHaveAttribute('aria-label', 'Navigation')
+	})
+
+	test('The navigation tooltips are written in both languages', async ({ page }) => {
+		await openEditorInFrench(page)
+		const trackpad = page.getByTestId('navigation-trackpad')
+		const mouse = page.getByTestId('navigation-mouse')
+		const tip = page.getByRole('tooltip')
+		await mouse.hover()
+		await expect(tip).toHaveText('Passer à la navigation à la souris')
+		await trackpad.hover()
+		await expect(tip).toHaveText('Navigation au pavé tactile')
+		await chooseLanguage(page, 'en')
+		await mouse.hover()
+		await expect(tip).toHaveText('Switch to mouse navigation')
+		await trackpad.hover()
+		await expect(tip).toHaveText('Trackpad navigation')
+	})
+
+	test('The Camera rows of the Help dialog follow the language', async ({ page }) => {
+		await openEditorInFrench(page)
+		const dialog = page.getByTestId('help-dialog')
+		const open = async () => {
+			await page.getByTestId('file-group').getByTestId('help-button').click()
+			await expect(dialog).toBeVisible()
+		}
+		const rows = page.getByTestId('help-group-camera').locator('[data-testid^="help-shortcut-"]')
+		await open()
+		await expect(rows.locator('dt')).toHaveText([
+			'Déplacer la vue (pavé tactile)',
+			'Zoom (pavé tactile)',
+			'Zoom (souris)',
+			'Choisir la navigation au pavé tactile ou à la souris (boutons en bas à droite)',
+			'Déplacer la vue avec la main',
+			'Déplacer la vue avec le bouton du milieu',
+			'Zoom avant',
+			'Zoom arrière',
+			'Zoom à 100 %',
+			'Ajuster au contenu',
+			'Ajuster à la sélection',
+			'Outil main',
+			"Revenir à l'outil de sélection",
+		])
+		await page.keyboard.press('Escape')
+		await expect(dialog).toBeHidden()
+		await chooseLanguage(page, 'en')
+		await open()
+		await expect(rows.locator('dt')).toHaveText([
+			'Pan (trackpad)',
+			'Zoom (trackpad)',
+			'Zoom (mouse)',
+			'Choose trackpad or mouse navigation (buttons at the bottom right)',
+			'Pan with the hand',
+			'Pan with the middle button',
+			'Zoom in',
+			'Zoom out',
+			'Zoom to 100 %',
+			'Fit to content',
+			'Fit to the selection',
+			'Hand tool',
+			'Back to the selection tool',
+		])
+	})
+})
+
+test.describe('The Hand tool is named in both languages', () => {
+	test('The Hand toggle is named in both languages', async ({ page }) => {
+		await openEditorInFrench(page)
+		const hand = page.getByTestId('hand-tool')
+		const tip = page.getByRole('tooltip')
+		await expect(hand).toHaveAttribute('aria-label', 'Main (H)')
+		await hand.hover()
+		await expect(tip).toHaveText('Main (H)')
+		await chooseLanguage(page, 'en')
+		await expect(hand).toHaveAttribute('aria-label', 'Hand (H)')
+		await page.mouse.move(0, 0)
+		await hand.hover()
+		await expect(tip).toHaveText('Hand (H)')
+	})
+})
+
+test.describe('The Hand tool is named in both languages', () => {
+	test('The Hand rows of the Help dialog follow the language', async ({ page }) => {
+		await openEditorInFrench(page)
+		const dialog = page.getByTestId('help-dialog')
+		const open = async () => {
+			await page.getByTestId('file-group').getByTestId('help-button').click()
+			await expect(dialog).toBeVisible()
+		}
+		const labels = page
+			.getByTestId('help-group-camera')
+			.locator('[data-testid^="help-shortcut-"] dt')
+		const lastTwo = async () => (await labels.allTextContents()).slice(-2)
+		await open()
+		await expect.poll(lastTwo).toEqual(['Outil main', "Revenir à l'outil de sélection"])
+		await page.keyboard.press('Escape')
+		await expect(dialog).toBeHidden()
+		await chooseLanguage(page, 'en')
+		await open()
+		await expect.poll(lastTwo).toEqual(['Hand tool', 'Back to the selection tool'])
+	})
+})
+
+test.describe('The fit and the zoom shortcuts are named in both languages', () => {
+	test('The zoom and fit rows of the Help dialog follow the language', async ({ page }) => {
+		await openEditorInFrench(page)
+		const dialog = page.getByTestId('help-dialog')
+		const open = async () => {
+			await page.getByTestId('file-group').getByTestId('help-button').click()
+			await expect(dialog).toBeVisible()
+		}
+		const ids = ['zoom-in', 'zoom-out', 'zoom-reset', 'fit-content', 'fit-selection']
+		const rows = ids.map((id) => page.getByTestId(`help-shortcut-${id}`))
+		const labels = async () => Promise.all(rows.map((row) => row.locator('dt').textContent()))
+		const keys = async () => Promise.all(rows.map((row) => row.locator('dd').textContent()))
+		await open()
+		await expect
+			.poll(labels)
+			.toEqual([
+				'Zoom avant',
+				'Zoom arrière',
+				'Zoom à 100 %',
+				'Ajuster au contenu',
+				'Ajuster à la sélection',
+			])
+		const keysInFrench = await keys()
+		await page.keyboard.press('Escape')
+		await expect(dialog).toBeHidden()
+		await chooseLanguage(page, 'en')
+		await open()
+		await expect
+			.poll(labels)
+			.toEqual(['Zoom in', 'Zoom out', 'Zoom to 100 %', 'Fit to content', 'Fit to the selection'])
+		expect(await keys()).toEqual(keysInFrench)
+	})
+
+	test('The fit entry is named in both languages', async ({ page }) => {
+		await openEditorInFrench(page)
+		const level = page.getByTestId('zoom-level')
+		const menu = page.getByTestId('zoom-menu')
+		const entry = menu.locator('[role="menuitem"]')
+		await level.click()
+		await expect(menu).toBeVisible()
+		await expect(page.getByTestId('zoom-fit')).toHaveText(/^Ajuster au contenu\s*Shift\+1$/)
+		await expect(entry.last()).toHaveAccessibleName('Ajuster au contenu')
+		await page.keyboard.press('Escape')
+		await expect(menu).toHaveCount(0)
+		await chooseLanguage(page, 'en')
+		await level.click()
+		await expect(page.getByTestId('zoom-fit')).toHaveText(/^Fit to content\s*Shift\+1$/)
+		await expect(entry.last()).toHaveAccessibleName('Fit to content')
+	})
+})
+
+test.describe('The items of the context menus are named in both languages', () => {
+	/** The labels of the open context menu, in order. */
+	const labels = (page: Page) =>
+		page
+			.getByTestId('context-menu')
+			.locator('[role="menuitem"] [data-part="label"]')
+			.allTextContents()
+
+	/** A right click at a document point. */
+	async function rightClick(page: Page, at: { x: number; y: number }): Promise<void> {
+		const s = await toScreen(page, at)
+		await page.mouse.click(s.x, s.y, { button: 'right' })
+	}
+
+	test('The board menu is labelled in French', async ({ page }) => {
+		await openEditorInFrench(page)
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await rightClick(page, { x: 800, y: 450 })
+		await expect(page.getByTestId('context-menu')).toBeVisible()
+		expect(await labels(page)).toEqual([
+			'Coller',
+			'Tout sélectionner',
+			'Ajuster au contenu',
+			'Zoom à 100 %',
+		])
+	})
+
+	test('The board menu is labelled in English', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await rightClick(page, { x: 800, y: 450 })
+		await expect(page.getByTestId('context-menu')).toBeVisible()
+		expect(await labels(page)).toEqual(['Paste', 'Select all', 'Fit to content', 'Zoom to 100 %'])
+	})
+
+	test('The menu of the selection is labelled in French', async ({ page }) => {
+		await openEditorInFrench(page)
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await click(page, { x: 200, y: 200 })
+		await rightClick(page, { x: 200, y: 200 })
+		await expect(page.getByTestId('context-menu')).toBeVisible()
+		expect(await labels(page)).toEqual([
+			'Couper',
+			'Copier',
+			'Coller',
+			'Dupliquer',
+			'Mettre au premier plan',
+			'Avancer',
+			'Reculer',
+			"Mettre à l'arrière-plan",
+			'Verrouiller',
+			'Supprimer',
+		])
+	})
+})
+
+test.describe('The notice of a refused clipboard is translated', () => {
+	test('The notice of a refused clipboard is in French', async ({ page }) => {
+		// No grant of the clipboard: headless Chromium refuses the page the read.
+		await openEditorInFrench(page)
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		const s = await toScreen(page, { x: 800, y: 450 })
+		await page.mouse.click(s.x, s.y, { button: 'right' })
+		await page.getByTestId('context-menu-paste').click()
+		const keys = (await isMac(page)) ? 'Cmd+V' : 'Ctrl+V'
+		await expect(page.getByTestId('file-alert')).toHaveText(
+			`Le navigateur ne laisse pas la page lire le presse-papiers : collez avec ${keys}.`,
+		)
+	})
+})
+
+test.describe('A reminder of the path shortcuts is shown while a path is edited', () => {
+	/** A French editor holding A and B joined by the curve `k`, the curve selected. */
+	async function frenchSelectedCurve(page: Page): Promise<void> {
+		await openEditorInFrench(page)
+		await seed(page, {
+			shapes: [
+				{ id: 'A', kind: 'shapeRect', x: 100, y: 100, w: 160, h: 100 },
+				{ id: 'B', kind: 'shapeRect', x: 380, y: 260, w: 160, h: 100 },
+				connector('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }, 'curve'),
+			],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 320, y: 230 })
+		expect(await selectedIds(page)).toEqual(['k'])
+	}
+
+	test('The reminder is translated', async ({ page }) => {
+		await openEditor(page)
+		test.skip(
+			await isMac(page),
+			'macOS names Option: see "The reminder names Option and Maj in French on macOS"',
+		)
+		await frenchSelectedCurve(page)
+		await expect(page.getByTestId('path-hint')).toHaveText(
+			'Alt-clic sur la ligne : ajouter un point · Alt-Maj-clic sur un point : le retirer',
+		)
+	})
+
+	test('The reminder names Option and Maj in French on macOS', async ({ page }) => {
+		await openEditor(page)
+		test.skip(!(await isMac(page)), 'another system names Alt: see "The reminder is translated"')
+		await frenchSelectedCurve(page)
+		await expect(page.getByTestId('path-hint')).toHaveText(
+			'Option-clic sur la ligne : ajouter un point · Option-Maj-clic sur un point : le retirer',
+		)
+	})
+})
+
+test.describe('The Tools dialog of a page is named in both languages', () => {
+	test('The Tools dialog follows the language', async ({ page }) => {
+		await openEditorInFrench(page)
+		await seed(page, pagesNamed(['Cible']))
+		let dialog = await openToolsDialog(page, 'Cible')
+		await expect(page.getByRole('dialog', { name: 'Outils de la page « Cible »' })).toBeVisible()
+		expect(await dialog.getByRole('rowheader').allTextContents()).toEqual([
+			'unFIX',
+			'Commun',
+			'Diagramme',
+			'Présentation',
+		])
+		expect(await dialog.getByRole('columnheader').allTextContents()).toEqual([
+			'Propriétaire',
+			'Participants',
+		])
+		await expect(toolSwitch(page, 'diagram', 'participants')).toHaveAccessibleName(
+			'Diagramme pour Participants',
+		)
+		await expect(dialog.getByRole('button', { name: 'Fermer' })).toBeVisible()
+		await closeToolsAndList(page)
+		await chooseLanguage(page, 'en')
+		dialog = await openToolsDialog(page, 'Cible')
+		await expect(page.getByRole('dialog', { name: 'Tools of the page “Cible”' })).toBeVisible()
+		expect(await dialog.getByRole('rowheader').allTextContents()).toEqual([
+			'unFIX',
+			'Common',
+			'Diagram',
+			'Presentation',
+		])
+		expect(await dialog.getByRole('columnheader').allTextContents()).toEqual([
+			'Owner',
+			'Participants',
+		])
+		await expect(toolSwitch(page, 'diagram', 'participants')).toHaveAccessibleName(
+			'Diagram for Participants',
+		)
+		await expect(dialog.getByRole('button', { name: 'Close' })).toBeVisible()
+	})
+
+	test('The Tools action is named in French', async ({ page }) => {
+		await openEditorInFrench(page)
+		await openPageList(page)
+		await pageActions(page, 'Page 1').click()
+		const actions = pageActionsMenu(page).getByRole('menuitem')
+		await expect(actions.nth(3)).toHaveText('Outils…')
 	})
 })

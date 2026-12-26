@@ -1,9 +1,11 @@
 import type { ComponentProps, Ref } from 'react'
-import type { ShapeDef, Stage } from '../core-pkg/board'
+import type { ShapeDef, Stage, ToolFamily } from '../core-pkg/board'
 import type { Key } from '../i18n'
 import { IconButton, UiIcon } from './IconButton'
+import type { DragPointer } from './palette/drag'
 import { type PaletteCommandId, paletteGroups } from './paletteGroups'
 import { Tile } from './Tile'
+import { useTileDrag } from './useTileDrag'
 
 interface Props {
 	t: (key: Key) => string
@@ -13,6 +15,16 @@ interface Props {
 	stages: readonly Stage[]
 	/** The armed tool, if any. */
 	tool: string | null
+	/**
+	 * The tool families the current page offers (change `page-tool-sets`, design D4): the palette
+	 * draws only their tiles and buttons, and nothing when no group remains.
+	 */
+	offered: readonly ToolFamily[]
+	/**
+	 * A confirmed reader of an online board: no group, so no palette, whatever is offered (change
+	 * `reader-palette-empty`).
+	 */
+	reader?: boolean
 	onTool: (kind: string) => void
 	/** The Legend button: inserts the legend or finds it. A command, never a pressed tile. */
 	onLegend: () => void
@@ -21,6 +33,20 @@ interface Props {
 	/** The Import image button: asks the host for image files. A command too, never a pressed tile. */
 	onImportImage: () => void
 	cardsButtonRef?: Ref<HTMLButtonElement>
+	/**
+	 * The drag of a tile onto the board (change `palette-drag-drop`, design D4): the drag distance
+	 * of the core, and the moves, the release and the cancel of a drag. Absent, a tile only arms.
+	 */
+	drag?: TileDrag
+}
+
+/** What the palette reports of a tile dragged onto the board. */
+export interface TileDrag {
+	/** The drag distance, in screen pixels (the core's). */
+	distance: number
+	onMove: (kind: string, pointer: DragPointer) => void
+	onDrop: (kind: string, pointer: DragPointer) => void
+	onCancel: () => void
 }
 
 /** What the palette needs to draw one command button. */
@@ -45,12 +71,16 @@ export function Palette({
 	definitions,
 	stages,
 	tool,
+	offered,
+	reader = false,
 	onTool,
 	onLegend,
 	onCards,
 	onImportImage,
 	cardsButtonRef,
+	drag,
 }: Props) {
+	const tileHandlers = useTileDrag(drag)
 	// The commands of the groups: the Legend button inserts the legend or finds it (its name is the
 	// name of the legend kind, spec `legend` design D6); the Cards button opens the cards dialog
 	// (spec `unfix-cards`); the Import image button opens the chooser of the host (spec `image-import`).
@@ -75,10 +105,13 @@ export function Palette({
 			onClick: onImportImage,
 		},
 	}
+	const groups = paletteGroups(definitions, offered, { reader })
+	// A palette left with no group is not drawn at all (spec `icon-toolbar`).
+	if (groups.length === 0) return null
 	return (
 		<section className="palette" data-testid="palette" aria-label={t('toolbar.palette')}>
-			{paletteGroups(definitions).map((group) =>
-				group.tiles.length === 0 ? null : (
+			{groups.map((group) =>
+				group.tiles.length === 0 && group.commands.length === 0 ? null : (
 					<fieldset
 						key={group.key}
 						className="palette-group"
@@ -94,6 +127,7 @@ export function Palette({
 								pressed={tool === def.key}
 								placement="right"
 								onClick={() => onTool(def.key)}
+								{...tileHandlers(def.key)}
 							>
 								<Tile def={def} stages={stages} />
 							</IconButton>

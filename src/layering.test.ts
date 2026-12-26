@@ -261,11 +261,14 @@ describe('The documents routes of the page', () => {
 		const offenders = files
 			// `app/collab/versions.ts` names `/board/<name>/versions/<id>/restore`, the restore of a
 			// version (change `document-versions`), not the restore of a board from the trash; the
-			// version routes have their own rule below.
+			// version routes have their own rule below. `app/collab/templates.ts` names
+			// `/templates/<id>/title` and `/duplicate` (change `personal-page-templates`), which have
+			// their own rule too.
 			.filter(
 				(f) =>
 					rel(f) !== 'app/collab/documents.ts' &&
 					rel(f) !== 'app/collab/versions.ts' &&
+					rel(f) !== 'app/collab/templates.ts' &&
 					!rel(f).endsWith('.test.ts'),
 			)
 			.filter((f) =>
@@ -312,6 +315,26 @@ describe('The documents routes of the page', () => {
 })
 
 /**
+ * The folders of the documents page (change `board-folders`, design D6): only
+ * `src/app/collab/documents.ts` names `/folders` and `/board/<name>/folder`.
+ */
+describe('The folder routes of the page', () => {
+	const files = sourceFiles(SRC)
+	const rel = (f: string) => relative(SRC, f).split('\\').join('/')
+	// A route is `/folders`, `/folders/<id>` or `/board/<name>/folder`, never an import path such
+	// as './folders'.
+	const route = /['"`]\/folders?\b|\}\/folders?\b|\/board\/[^'"`\s]*\/folder\b/
+
+	it('names /folders and /board/<name>/folder in src/app/collab/documents.ts only', () => {
+		const named = files
+			.filter((f) => !rel(f).endsWith('.test.ts'))
+			.filter((f) => route.test(readFileSync(f, 'utf8')))
+			.map(rel)
+		expect(named).toEqual(['app/collab/documents.ts'])
+	})
+})
+
+/**
  * The versions of a board (change `document-versions`, design D11): only
  * `src/app/collab/versions.ts` names the `/versions` routes of the server.
  */
@@ -330,6 +353,56 @@ describe('The version routes of the page', () => {
 			)
 			.map(rel)
 		expect(offenders).toEqual([])
+	})
+})
+
+/**
+ * The personal templates (change `personal-page-templates`, design D11): only
+ * `src/app/collab/templates.ts` names the `/templates` routes of the server.
+ */
+describe('The template routes of the page', () => {
+	const files = sourceFiles(SRC)
+	const rel = (f: string) => relative(SRC, f).split('\\').join('/')
+	// A route is `/templates` or `/templates/<id>`, never an import path such as './templates'.
+	const route = /['"`]\/templates\b/
+
+	it('names /templates in src/app/collab/templates.ts only', () => {
+		const named = files.filter((f) => route.test(readFileSync(f, 'utf8'))).map(rel)
+		expect(named).toEqual(['app/collab/templates.ts'])
+	})
+})
+
+/**
+ * The previews of the boards (change `board-thumbnails`, design D2): only
+ * `src/app/collab/thumbnails.ts` names the `/board/<name>/thumbnail` route of the server.
+ */
+describe('The thumbnail route of the page', () => {
+	const files = sourceFiles(SRC)
+	const rel = (f: string) => relative(SRC, f).split('\\').join('/')
+	// A route is `/board/<name>/thumbnail`, never an import path such as '../export/thumbnail'.
+	const route = /\}\/thumbnail\b|\/board\/[^'"`\s]*\/thumbnail\b/
+
+	it('names /thumbnail in src/app/collab/thumbnails.ts only', () => {
+		const named = files
+			.filter((f) => !rel(f).endsWith('.test.ts'))
+			.filter((f) => route.test(readFileSync(f, 'utf8')))
+			.map(rel)
+		expect(named).toEqual(['app/collab/thumbnails.ts'])
+	})
+})
+
+/**
+ * The catalogue of page templates (change `insert-page-template`, design D5): only
+ * `src/app/collab/catalogue.ts` names the `/catalogue` routes of the server.
+ */
+describe('The catalogue routes of the page', () => {
+	const files = sourceFiles(SRC)
+	const rel = (f: string) => relative(SRC, f).split('\\').join('/')
+	const route = /['"`]\/catalogue\b/
+
+	it('names /catalogue in src/app/collab/catalogue.ts only', () => {
+		const named = files.filter((f) => route.test(readFileSync(f, 'utf8'))).map(rel)
+		expect(named).toEqual(['app/collab/catalogue.ts'])
 	})
 })
 
@@ -451,6 +524,31 @@ describe('The theme of the page', () => {
 				return (
 					/\bfetch\s*\(|\bnew\s+WebSocket\b|\bXMLHttpRequest\b/.test(text) ||
 					imports(text).some((i) => /(^|\/)collab\//.test(i.from) && !i.typeOnly)
+				)
+			})
+			.map(rel)
+		expect(offenders).toEqual([])
+	})
+})
+
+/**
+ * The drag of a palette tile (change `palette-drag-drop`, design D4): `src/app/palette/` holds pure
+ * logic; it neither fetches nor opens a socket, and takes no value from the core or from
+ * `src/app/collab/` (every rule of a drop stays in the core, reached through the gateway).
+ */
+describe('The palette drag controller of the page', () => {
+	const files = sourceFiles(SRC)
+	const rel = (f: string) => relative(SRC, f).split('\\').join('/')
+
+	it('keeps the palette drag controller from the network and the core', () => {
+		const views = files.filter((f) => rel(f).startsWith('app/palette/'))
+		expect(views.length).toBeGreaterThan(0)
+		const offenders = views
+			.filter((f) => {
+				const text = readFileSync(f, 'utf8')
+				return (
+					/\bfetch\s*\(|\bnew\s+WebSocket\b|\bXMLHttpRequest\b/.test(text) ||
+					imports(text).some((i) => /(^|\/)(collab|core-pkg)\//.test(i.from) && !i.typeOnly)
 				)
 			})
 			.map(rel)

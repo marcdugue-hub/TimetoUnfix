@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test'
 import type { Document } from '../src/core-pkg/board'
 import {
 	type Anchor,
+	AUTO_ROUTE,
 	armTool,
 	attachmentOf,
 	bar,
@@ -11,17 +12,22 @@ import {
 	connectionHandlePoints,
 	connector,
 	connectorIds,
+	curveAB,
 	drag,
 	drawFrom,
+	ELBOW_AB,
 	editingId,
+	elbowAB,
 	exportAs,
 	freeText,
 	type HeadWord,
+	isMac,
 	openEditor,
 	openFile,
 	paged,
 	pointSet,
 	postIt,
+	readCamera,
 	readConnectionHandles,
 	readGuides,
 	readHead,
@@ -34,6 +40,7 @@ import {
 	redo,
 	release,
 	rotateTo,
+	SPEC_PATH,
 	saveFile,
 	seed,
 	selectAllShortcut,
@@ -166,7 +173,8 @@ test.describe('The connector is a free element of the table', () => {
 		)) {
 			expect(d.connectable, d.key).toBe(true)
 		}
-		for (const key of ['image', 'postIt', 'text', 'card']) expect(connectable(key), key).toBe(true)
+		for (const key of ['image', 'postIt', 'text', 'card', 'shapeStart', 'shapeSubprocess'])
+			expect(connectable(key), key).toBe(true)
 		for (const d of kinds.filter((x) => ['person', 'annotation', 'teaming'].includes(x.family))) {
 			expect(d.connectable, d.key).toBe(false)
 		}
@@ -1746,5 +1754,1336 @@ test.describe('The curve route leaves each anchor perpendicular to its side', ()
 		expect([round(s.x), round(s.y), round(s.x + s.w), round(s.y + s.h)]).toEqual([
 			260, 150, 335, 350,
 		])
+	})
+})
+
+// ------------------------------------------------------------- change `edit-bezier-connectors`
+
+/** Rectangles A at (100, 100) and B at (380, 260), both 160 by 100. */
+const rectsAB = () => [rect('A', 100, 100), rect('B', 380, 260)]
+
+/**
+ * The curve `id` with free ends at (300, 300) and (500, 300) holding the knot (400, 200) with the
+ * handles (375, 200) and (425, 200), the start handle (350, 300) and the end handle at `end` from
+ * its end ((450, 300) by default).
+ */
+function freeEdited(id = 'c', end: P = [-50, 0], text?: string): Document['shapes'][number] {
+	const c = connector(id, { x: 300, y: 300 }, { x: 500, y: 300 }, 'curve')
+	c.connector.path = {
+		start: [50, 0],
+		end,
+		knots: [{ x: 400, y: 200, in: [-25, 0], out: [25, 0] }],
+	}
+	return text === undefined ? c : { ...c, text }
+}
+
+/** Opens a file holding `shapes` (guides and non-overlap off) and returns the window it opens in. */
+async function openShapes(
+	page: Page,
+	shapes: Document['shapes'],
+	settings: Record<string, boolean> = {},
+): Promise<Page> {
+	await openEditor(page)
+	const doc = free(shapes)
+	return openFile(
+		page,
+		buildTtufx({ document: { ...doc, settings: { ...doc.settings, ...settings } } as Document }),
+	)
+}
+
+/** A client rectangle of the board in document units. */
+async function inDocument(
+	page: Page,
+	box: { x: number; y: number; width: number; height: number },
+): Promise<{ x: number; y: number; w: number; h: number }> {
+	const camera = await readCamera(page)
+	const board = await page.getByTestId('board').boundingBox()
+	if (!board) throw new Error('no board')
+	return {
+		x: (box.x - board.x) / camera.zoom + camera.x,
+		y: (box.y - board.y) / camera.zoom + camera.y,
+		w: box.width / camera.zoom,
+		h: box.height / camera.zoom,
+	}
+}
+
+test.describe('An edited curve is the line of the connector everywhere', () => {
+	test('An edited curve is hit along its length and not along its chord', async ({ page }) => {
+		const opened = await openShapes(page, [freeEdited()])
+		await click(opened, { x: 359.38, y: 250 })
+		expect(await selectedIds(opened)).toEqual(['c'])
+		await click(opened, { x: 700, y: 500 })
+		expect(await selectedIds(opened)).toEqual([])
+		await click(opened, { x: 400, y: 299 })
+		expect(await selectedIds(opened)).toEqual([])
+	})
+
+	test('The box of an edited curve holds the curve', async ({ page }) => {
+		const opened = await openShapes(page, [freeEdited()])
+		await expectRoute(opened, 'c', [
+			[300, 300],
+			[350, 300],
+			[375, 200],
+			[400, 200],
+			[425, 200],
+			[450, 300],
+			[500, 300],
+		])
+		const s = await readShape(opened, 'c')
+		expect([round(s.x), round(s.y), round(s.x + s.w), round(s.y + s.h)]).toEqual([
+			300, 200, 500, 300,
+		])
+		// The board draws the two segments relative to the corner of the box.
+		await expect(line(opened, 'c')).toHaveAttribute(
+			'd',
+			'M 0 100 C 50 100 75 0 100 0 C 125 0 150 100 200 100',
+		)
+	})
+
+	test('The label sits at its fraction of the edited curve', async ({ page }) => {
+		const opened = await openShapes(page, [freeEdited('c', [-50, 0], '::center:: Yes')])
+		const label = opened.locator('[data-shape-id="c"] [data-part="label"]')
+		await expect(label).toHaveCount(1)
+		const box = await label.boundingBox()
+		if (!box) throw new Error('no label drawn')
+		const field = await inDocument(opened, box)
+		expect(Math.abs(field.x + field.w / 2 - 400)).toBeLessThanOrEqual(0.5)
+		expect(Math.abs(field.y + field.h / 2 - 200)).toBeLessThanOrEqual(0.5)
+	})
+
+	test('The end arrowhead follows the last control handle', async ({ page }) => {
+		const opened = await openShapes(page, [freeEdited('c', [-50, -50])])
+		const head = await readHead(opened, 'c', 'end')
+		expect(head?.kind).toBe('arrow')
+		expect(pointSet(head?.points ?? [])).toEqual([
+			[489.39, 296.46],
+			[496.46, 289.39],
+			[500, 300],
+		])
+	})
+})
+
+test.describe('Path editing keeps the automatic curve and the other routes', () => {
+	test('A curve saved without a path opens as the automatic curve', async ({ page }) => {
+		const opened = await openShapes(page, [...rectsAB(), curveAB('k')])
+		expect(await readRoute(opened, 'k')).toEqual(AUTO_ROUTE)
+		expect(await readHistory(opened)).toMatchObject({ undo: 0, redo: 0 })
+		expect(await opened.title()).toBe('TimeToUnfix')
+	})
+})
+
+/** Rectangles A at (100, 100) and B at (400, 300), both 160 by 100 (edit-orthogonal-connectors). */
+const rectsAB2 = () => [rect('A', 100, 100), rect('B', 400, 300)]
+
+test.describe('Path editing keeps the automatic curve and the other routes', () => {
+	test('A right-angle connector saved without waypoints opens as the automatic route', async ({
+		page,
+	}) => {
+		const opened = await openShapes(page, [...rectsAB2(), elbowAB('k')])
+		expect(await readRoute(opened, 'k')).toEqual(ELBOW_AB)
+		expect(await readHistory(opened)).toMatchObject({ undo: 0, redo: 0 })
+		expect(await opened.title()).toBe('TimeToUnfix')
+	})
+})
+
+/**
+ * The right-angle connector `id` with free ends at (300, 300) and (500, 300) holding the manual
+ * route (300, 300), (300, 200), (500, 200), (500, 300).
+ */
+function freeU(id = 'c', text?: string): Document['shapes'][number] {
+	const c = connector(id, { x: 300, y: 300 }, { x: 500, y: 300 })
+	c.connector.waypoints = [
+		[300, 200],
+		[500, 200],
+	]
+	return text === undefined ? c : { ...c, text }
+}
+
+/** The route of `freeU`. */
+const FREE_U: P[] = [
+	[300, 300],
+	[300, 200],
+	[500, 200],
+	[500, 300],
+]
+
+test.describe('An edited right-angle route is the line of the connector everywhere', () => {
+	test('An edited right-angle route is hit along its length and not along its chord', async ({
+		page,
+	}) => {
+		const opened = await openShapes(page, [freeU()])
+		await expectRoute(opened, 'c', FREE_U)
+		await click(opened, { x: 400, y: 201 })
+		expect(await selectedIds(opened)).toEqual(['c'])
+		await click(opened, { x: 700, y: 500 })
+		expect(await selectedIds(opened)).toEqual([])
+		await click(opened, { x: 400, y: 299 })
+		expect(await selectedIds(opened)).toEqual([])
+	})
+
+	test('The box of an edited right-angle route holds the route', async ({ page }) => {
+		const opened = await openShapes(page, [freeU()])
+		await expectRoute(opened, 'c', FREE_U)
+		const s = await readShape(opened, 'c')
+		expect([round(s.x), round(s.y), round(s.x + s.w), round(s.y + s.h)]).toEqual([
+			300, 200, 500, 300,
+		])
+	})
+
+	test('The label sits at its fraction of the edited right-angle route', async ({ page }) => {
+		const opened = await openShapes(page, [freeU('c', '::center:: Yes')])
+		await expectRoute(opened, 'c', FREE_U)
+		const label = opened.locator('[data-shape-id="c"] [data-part="label"]')
+		await expect(label).toHaveCount(1)
+		const box = await label.boundingBox()
+		if (!box) throw new Error('no label drawn')
+		const field = await inDocument(opened, box)
+		expect(Math.abs(field.x + field.w / 2 - 400)).toBeLessThanOrEqual(0.5)
+		expect(Math.abs(field.y + field.h / 2 - 200)).toBeLessThanOrEqual(0.5)
+	})
+
+	test('The end arrowhead follows the last segment of the edited route', async ({ page }) => {
+		const opened = await openShapes(page, [freeU()])
+		await expectRoute(opened, 'c', FREE_U)
+		const head = await readHead(opened, 'c', 'end')
+		expect(head?.kind).toBe('arrow')
+		expect(pointSet(head?.points ?? [])).toEqual([
+			[495, 290],
+			[500, 300],
+			[505, 290],
+		])
+	})
+})
+
+/** The path handles of `part` (`path-knot` or `path-control`) as their document points, rounded. */
+async function pathPoints(
+	page: Page,
+	part: 'path-knot' | 'path-control' | 'path-segment',
+): Promise<P[]> {
+	return page
+		.locator(`[data-part="${part}"]`)
+		.evaluateAll((nodes) =>
+			nodes.map((n) => [Number(n.getAttribute('data-x')), Number(n.getAttribute('data-y'))]),
+		)
+		.then((list) => list.map(([x, y]): P => [round(x ?? 0), round(y ?? 0)]))
+}
+
+/** The window of an opened file holding A and B joined by the curve `k` with `path`. */
+async function openCurveAB(page: Page, path?: typeof SPEC_PATH): Promise<Page> {
+	return openShapes(page, [...rectsAB(), curveAB('k', path)])
+}
+
+test.describe('A selected curve connector shows its knots and control handles', () => {
+	test('An automatic curve shows its two control handles', async ({ page }) => {
+		const opened = await openCurveAB(page)
+		await click(opened, { x: 320, y: 230 })
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await expect(opened.locator('[data-part="path-control"]')).toHaveCount(2)
+		expect(await pathPoints(opened, 'path-control')).toEqual([
+			[360, 150],
+			[280, 310],
+		])
+		await expect(opened.locator('[data-part="path-arm"]')).toHaveCount(2)
+		await expect(opened.locator('[data-part="path-knot"]')).toHaveCount(0)
+		await expect(opened.locator('[data-part="end-handle"]')).toHaveCount(2)
+	})
+
+	test('An edited curve shows its knots and all its control handles', async ({ page }) => {
+		const opened = await openCurveAB(page, SPEC_PATH)
+		await click(opened, { x: 289.77, y: 156.88 })
+		expect(await selectedIds(opened)).toEqual(['k'])
+		const knot = opened.locator('[data-part="path-knot"]')
+		await expect(knot).toHaveCount(1)
+		expect(await pathPoints(opened, 'path-knot')).toEqual([[320, 230]])
+		expect(await knot.evaluate((n) => n.tagName.toLowerCase())).toBe('rect')
+		await expect(knot).toHaveAttribute('fill', '#fff')
+		await expect(knot).toHaveAttribute('stroke', '#2f80ed')
+		expect(await pathPoints(opened, 'path-control')).toEqual([
+			[310, 150],
+			[315, 190],
+			[325, 270],
+			[330, 310],
+		])
+	})
+
+	test('An elbow or a straight connector shows no path handle', async ({ page }) => {
+		const opened = await openShapes(page, [
+			...rectsAB(),
+			curveAB('k'),
+			connector('e', { x: 300, y: 500 }, { x: 500, y: 600 }),
+			connector('s', { x: 300, y: 700 }, { x: 500, y: 700 }, 'straight'),
+		])
+		// The curve shows them, then neither the elbow nor the straight connector shows a control
+		// handle or an arm; the straight connector shows no point and no segment handle either (the
+		// elbow shows its own, change `edit-orthogonal-connectors`).
+		await click(opened, { x: 320, y: 230 })
+		await expect(opened.locator('[data-part="path-control"]')).toHaveCount(2)
+		for (const [id, at] of [
+			['e', { x: 400, y: 500 }],
+			['s', { x: 400, y: 700 }],
+		] as const) {
+			await click(opened, at)
+			expect(await selectedIds(opened)).toEqual([id])
+			await expect(opened.locator('[data-part="end-handle"]'), id).toHaveCount(2)
+			await expect(opened.locator('[data-part="path-control"]'), id).toHaveCount(0)
+			await expect(opened.locator('[data-part="path-arm"]'), id).toHaveCount(0)
+		}
+		await expect(opened.locator('[data-part="path-knot"]'), 's').toHaveCount(0)
+		await expect(opened.locator('[data-part="path-segment"]'), 's').toHaveCount(0)
+	})
+
+	test('A connector selected with another shape shows no path handle', async ({ page }) => {
+		const opened = await openCurveAB(page)
+		await click(opened, { x: 320, y: 230 })
+		await expect(opened.locator('[data-part="path-control"]')).toHaveCount(2)
+		await opened.keyboard.down('Shift')
+		await click(opened, { x: 180, y: 130 })
+		await opened.keyboard.up('Shift')
+		expect(await selectedIds(opened)).toEqual(['k', 'A'])
+		await expect(opened.locator('[data-part="path-control"]')).toHaveCount(0)
+		await expect(opened.locator('[data-part="path-knot"]')).toHaveCount(0)
+	})
+
+	test('A locked curve shows no path handle', async ({ page }) => {
+		const locked = {
+			...connector('l', { x: 300, y: 500 }, { x: 500, y: 600 }, 'curve'),
+			locked: true,
+		}
+		const opened = await openShapes(page, [...rectsAB(), curveAB('k'), locked])
+		// The unlocked curve shows them, then the locked one does not.
+		await click(opened, { x: 320, y: 230 })
+		await expect(opened.locator('[data-part="path-control"]')).toHaveCount(2)
+		await click(opened, { x: 400, y: 550 })
+		expect(await selectedIds(opened)).toEqual(['l'])
+		await expect(opened.locator('[data-part="end-handle"]')).toHaveCount(2)
+		await expect(opened.locator('[data-part="path-control"]')).toHaveCount(0)
+		await expect(opened.locator('[data-part="path-knot"]')).toHaveCount(0)
+	})
+
+	test('The path handles hide while the label is open', async ({ page }) => {
+		const opened = await openCurveAB(page)
+		await click(opened, { x: 320, y: 230 })
+		await expect(opened.locator('[data-part="path-control"]')).toHaveCount(2)
+		const at = await toScreen(opened, { x: 320, y: 230 })
+		await opened.mouse.dblclick(at.x, at.y)
+		expect(await editingId(opened)).toBe('k')
+		await expect(opened.locator('[data-part="path-control"]')).toHaveCount(0)
+		await expect(opened.locator('[data-part="path-knot"]')).toHaveCount(0)
+	})
+
+	test('The path handles keep their size at every zoom', async ({ page }) => {
+		const opened = await openCurveAB(page)
+		const sizes: number[] = []
+		for (const zoom of [0.5, 2]) {
+			await setCamera(opened, { x: 0, y: 0, zoom })
+			await click(opened, { x: 320, y: 230 })
+			expect(await selectedIds(opened)).toEqual(['k'])
+			const control = opened.locator('[data-part="path-control"]').first()
+			await expect(control).toHaveCount(1)
+			const box = await control.boundingBox()
+			sizes.push(box?.width ?? 0)
+			await click(opened, { x: 900, y: 100 })
+		}
+		expect(sizes[0]).toBeGreaterThan(0)
+		expect(sizes[1]).toBeCloseTo(sizes[0] ?? 0, 1)
+	})
+})
+
+/** The window of an opened file holding A and B joined by the right-angle connector `k`. */
+async function openElbowAB(page: Page, waypoints?: P[]): Promise<Page> {
+	return openShapes(page, [...rectsAB2(), elbowAB('k', waypoints)])
+}
+
+/** A point of the middle segment of the route from A to B, away from its middle and its ends. */
+const ON_MIDDLE = { x: 330, y: 200 }
+
+test.describe('A selected right-angle connector shows its points and segment handles', () => {
+	test('An automatic right-angle route shows its elbows and segment handles', async ({ page }) => {
+		const opened = await openElbowAB(page)
+		await click(opened, ON_MIDDLE)
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await expect(opened.locator('[data-part="path-segment"]')).toHaveCount(3)
+		expect(await pathPoints(opened, 'path-segment')).toEqual([
+			[295, 150],
+			[330, 250],
+			[365, 350],
+		])
+		expect(await pathPoints(opened, 'path-knot')).toEqual([
+			[330, 150],
+			[330, 350],
+		])
+		await expect(opened.locator('[data-part="path-control"]')).toHaveCount(0)
+		await expect(opened.locator('[data-part="end-handle"]')).toHaveCount(2)
+	})
+
+	test('An edited right-angle route shows its inserted points', async ({ page }) => {
+		const opened = await openElbowAB(page, [
+			[330, 150],
+			[330, 250],
+			[330, 350],
+		])
+		await click(opened, ON_MIDDLE)
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await expect(opened.locator('[data-part="path-segment"]')).toHaveCount(4)
+		expect(await pathPoints(opened, 'path-knot')).toEqual([
+			[330, 150],
+			[330, 250],
+			[330, 350],
+		])
+		expect(await pathPoints(opened, 'path-segment')).toEqual([
+			[295, 150],
+			[330, 200],
+			[330, 300],
+			[365, 350],
+		])
+	})
+
+	test('The segment handles keep their size at every zoom', async ({ page }) => {
+		const opened = await openElbowAB(page)
+		const sizes: { w: number; h: number }[] = []
+		for (const zoom of [0.5, 2]) {
+			await setCamera(opened, { x: 0, y: 0, zoom })
+			await click(opened, ON_MIDDLE)
+			expect(await selectedIds(opened)).toEqual(['k'])
+			const segment = opened.locator('[data-part="path-segment"]').first()
+			await expect(segment).toHaveCount(1)
+			const box = await segment.boundingBox()
+			sizes.push({ w: box?.width ?? 0, h: box?.height ?? 0 })
+			await click(opened, { x: 900, y: 100 })
+		}
+		expect(sizes[0]?.w).toBeGreaterThan(0)
+		expect(sizes[1]?.w).toBeCloseTo(sizes[0]?.w ?? 0, 1)
+		expect(sizes[1]?.h).toBeCloseTo(sizes[0]?.h ?? 0, 1)
+	})
+
+	test('The reminder appears with the handles of a right-angle connector', async ({ page }) => {
+		const opened = await openElbowAB(page)
+		const alt = (await isMac(opened)) ? 'Option' : 'Alt'
+		await expect(opened.getByTestId('path-hint')).toHaveCount(0)
+		await click(opened, ON_MIDDLE)
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await expectHintAtBottom(opened)
+		await expect(opened.getByTestId('path-hint')).toHaveText(
+			`${alt}-click the line: add a point · ${alt}-Shift-click a point: remove it`,
+		)
+	})
+
+	test('A press on the line away from the handles moves the selected right-angle connector', async ({
+		page,
+	}) => {
+		const opened = await openShapes(page, [connector('k', { x: 300, y: 300 }, { x: 500, y: 400 })])
+		await expectRoute(opened, 'k', [
+			[300, 300],
+			[500, 300],
+			[500, 400],
+		])
+		await click(opened, { x: 340, y: 300 })
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await expect(opened.locator('[data-part="path-segment"]')).toHaveCount(2)
+		await drawFrom(opened, { x: 340, y: 300 }, { x: 440, y: 300 })
+		const ends = await endsOf(opened, 'k')
+		expect([round(ends.from.x), round(ends.from.y)]).toEqual([400, 300])
+		expect([round(ends.to.x), round(ends.to.y)]).toEqual([600, 400])
+		await expectRoute(opened, 'k', [
+			[400, 300],
+			[600, 300],
+			[600, 400],
+		])
+		const k = (await readShape(opened, 'k')) as { connector?: { waypoints?: unknown } }
+		expect(k.connector).not.toHaveProperty('waypoints')
+	})
+
+	test('A double click on a segment handle opens the label', async ({ page }) => {
+		const opened = await openElbowAB(page)
+		await click(opened, ON_MIDDLE)
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await expect(opened.locator('[data-part="path-segment"]')).toHaveCount(3)
+		const at = await toScreen(opened, { x: 330, y: 250 })
+		await opened.mouse.dblclick(at.x, at.y)
+		expect(await editingId(opened)).toBe('k')
+		await expectRoute(opened, 'k', Z)
+		await expect(opened.locator('[data-part="path-knot"]')).toHaveCount(0)
+		await expect(opened.locator('[data-part="path-segment"]')).toHaveCount(0)
+	})
+
+	test('The label wins over the segment handle it covers', async ({ page }) => {
+		const opened = await openShapes(page, [
+			...rectsAB2(),
+			{ ...elbowAB('k'), text: '::center:: Yes' },
+		])
+		const label = opened.locator('[data-shape-id="k"] [data-part="label"]')
+		await expect(label).toHaveCount(1)
+		await click(opened, ON_MIDDLE)
+		expect(await selectedIds(opened)).toEqual(['k'])
+		/** The handle of the middle segment lies on it and outside the cut of the label. */
+		const expectOutsideTheCut = async () => {
+			const box = await label.boundingBox()
+			if (!box) throw new Error('no label drawn')
+			const field = await inDocument(opened, box)
+			const middle = opened.locator('[data-part="path-segment"][data-index="1"]')
+			await expect(middle).toHaveCount(1)
+			const x = Number(await middle.getAttribute('data-x'))
+			const y = Number(await middle.getAttribute('data-y'))
+			expect(x).toBeCloseTo(330, 2)
+			expect(y).toBeGreaterThanOrEqual(150)
+			expect(y).toBeLessThanOrEqual(350)
+			const inCut = y >= field.y - 4 && y <= field.y + field.h + 4
+			expect(inCut, `handle at ${y}, label from ${field.y} to ${field.y + field.h}`).toBe(false)
+		}
+		await expectOutsideTheCut()
+		await drawFrom(opened, { x: 330, y: 250 }, { x: 330, y: 310 })
+		await expectRoute(opened, 'k', Z)
+		const k = (await readShape(opened, 'k')) as { connector?: { labelAt?: number } }
+		expect(k.connector?.labelAt ?? 0.5).toBeGreaterThan(0.5)
+		await expectOutsideTheCut()
+	})
+
+	test('A right-angle connector selected with another shape shows no path handle', async ({
+		page,
+	}) => {
+		const opened = await openElbowAB(page)
+		await click(opened, ON_MIDDLE)
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await click(opened, { x: 180, y: 130 }, { shift: true })
+		expect(await selectedIds(opened)).toEqual(['k', 'A'])
+		await expect(opened.locator('[data-part="path-knot"]')).toHaveCount(0)
+		await expect(opened.locator('[data-part="path-segment"]')).toHaveCount(0)
+	})
+
+	test('A locked right-angle connector shows no path handle', async ({ page }) => {
+		const opened = await openShapes(page, [...rectsAB2(), { ...elbowAB('k'), locked: true }])
+		await click(opened, ON_MIDDLE)
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await expect(opened.locator('[data-part="end-handle"]')).toHaveCount(2)
+		await expect(opened.locator('[data-part="path-knot"]')).toHaveCount(0)
+		await expect(opened.locator('[data-part="path-segment"]')).toHaveCount(0)
+	})
+})
+
+test.describe('Dragging an end of a selected connector detaches and attaches it', () => {
+	test('A press on an end handle over an element drags the end of a right-angle connector', async ({
+		page,
+	}) => {
+		const opened = await openElbowAB(page)
+		await click(opened, ON_MIDDLE)
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await expect(opened.locator('[data-part="path-segment"]')).toHaveCount(3)
+		await drawFrom(opened, { x: 400, y: 350 }, { x: 400, y: 450 }, { release: false })
+		const to = (await endsOf(opened, 'k')).to
+		expect(to.x).toBeCloseTo(400, 0)
+		expect(to.y).toBeCloseTo(450, 0)
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await release(opened)
+		expect(await selectedIds(opened)).toEqual(['k'])
+		const b = await readShape(opened, 'B')
+		expect([b.x, b.y]).toEqual([400, 300])
+	})
+
+	test('A press on an end handle over an element drags the end of a curve', async ({ page }) => {
+		const opened = await openCurveAB(page, SPEC_PATH)
+		await click(opened, { x: 289.77, y: 156.88 })
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await drawFrom(opened, { x: 380, y: 310 }, { x: 380, y: 410 }, { release: false })
+		const to = (await endsOf(opened, 'k')).to
+		expect(to.x).toBeCloseTo(380, 0)
+		expect(to.y).toBeCloseTo(410, 0)
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await release(opened)
+		expect(await selectedIds(opened)).toEqual(['k'])
+		const b = await readShape(opened, 'B')
+		expect([b.x, b.y]).toEqual([380, 260])
+	})
+})
+
+/** The route of the spec path, as pairs. */
+const SPEC: P[] = [
+	[260, 150],
+	[310, 150],
+	[315, 190],
+	[320, 230],
+	[325, 270],
+	[330, 310],
+	[380, 310],
+]
+
+/** A point of the first segment of the edited curve, away from its knot and its handles. */
+const ON_FIRST = { x: 289.77, y: 156.88 }
+
+/** The window of an opened file holding the edited curve from A to B, selected, magnet on. */
+async function selectedEdited(page: Page): Promise<Page> {
+	const opened = await openShapes(page, [...rectsAB(), curveAB('k', SPEC_PATH)], { snap: true })
+	await click(opened, ON_FIRST)
+	expect(await selectedIds(opened)).toEqual(['k'])
+	await expect(opened.locator('[data-part="path-knot"]')).toHaveCount(1)
+	return opened
+}
+
+/** The route of `id` equals `expected`, each point within a hundredth. */
+async function expectRouteNear(page: Page, id: string, expected: P[]): Promise<void> {
+	const route = await readRoute(page, id)
+	expect(route).toHaveLength(expected.length)
+	for (const [i, [x, y]] of expected.entries()) {
+		expect(Math.abs((route[i]?.x ?? 0) - x), `x of ${i}`).toBeLessThanOrEqual(0.01)
+		expect(Math.abs((route[i]?.y ?? 0) - y), `y of ${i}`).toBeLessThanOrEqual(0.01)
+	}
+}
+
+test.describe('Dragging a knot or a control handle reshapes the curve', () => {
+	test('Dragging a knot moves it with its handles', async ({ page }) => {
+		const opened = await selectedEdited(page)
+		await drawFrom(opened, { x: 320, y: 230 }, { x: 420, y: 230 })
+		await expectRoute(opened, 'k', [
+			[260, 150],
+			[310, 150],
+			[415, 190],
+			[420, 230],
+			[425, 270],
+			[330, 310],
+			[380, 310],
+		])
+		expect(await attachmentOf(opened, 'k', 'from')).toBe('A:right')
+		expect(await attachmentOf(opened, 'k', 'to')).toBe('B:left')
+	})
+
+	test('Dragging the control handle of an automatic curve edits it', async ({ page }) => {
+		const opened = await openCurveAB(page)
+		await click(opened, { x: 320, y: 230 })
+		await expect(opened.locator('[data-part="path-control"]')).toHaveCount(2)
+		await drawFrom(opened, { x: 360, y: 150 }, { x: 360, y: 210 })
+		await expectRoute(opened, 'k', [
+			[260, 150],
+			[360, 210],
+			[280, 310],
+			[380, 310],
+		])
+		const s = await readShape(opened, 'k')
+		await expect(line(opened, 'k')).toHaveAttribute(
+			'd',
+			`M ${260 - s.x} ${150 - s.y} C ${360 - s.x} ${210 - s.y} ${280 - s.x} ${310 - s.y} ${380 - s.x} ${310 - s.y}`,
+		)
+		expect((s as { connector?: { path?: unknown } }).connector?.path).toBeTruthy()
+	})
+
+	test('The route follows a knot during the drag', async ({ page }) => {
+		const opened = await selectedEdited(page)
+		await drawFrom(opened, { x: 320, y: 230 }, { x: 420, y: 230 }, { release: false })
+		const route = await readRoute(opened, 'k')
+		expect(route[3]).toEqual({ x: 420, y: 230 })
+		const s = await readShape(opened, 'k')
+		await expect(line(opened, 'k')).toHaveAttribute(
+			'd',
+			new RegExp(` ${420 - s.x} ${230 - s.y} C `),
+		)
+		await release(opened)
+	})
+
+	test('An end handle wins over a control handle on it', async ({ page }) => {
+		const opened = await openCurveAB(page, { start: [3, 0], end: [-50, 0], knots: [] })
+		// The point of the parameter one half of its one segment.
+		await click(opened, { x: 302.38, y: 230 })
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await drawFrom(opened, { x: 260, y: 150 }, { x: 600, y: 500 })
+		expect(await attachmentOf(opened, 'k', 'from')).toBe('free')
+		const route = await readRoute(opened, 'k')
+		expect(route[0]).toEqual({ x: 600, y: 500 })
+		expect(route[1]).toEqual({ x: 603, y: 500 })
+	})
+
+	test('A press on a knot without moving changes nothing', async ({ page }) => {
+		const opened = await selectedEdited(page)
+		const before = await readHistory(opened)
+		await click(opened, { x: 320, y: 230 })
+		await expectRoute(opened, 'k', SPEC)
+		expect(await selectedIds(opened)).toEqual(['k'])
+		expect(await readHistory(opened)).toEqual(before)
+	})
+
+	test('Escape gives the curve back during a knot drag', async ({ page }) => {
+		const opened = await selectedEdited(page)
+		const before = await readHistory(opened)
+		await drawFrom(opened, { x: 320, y: 230 }, { x: 420, y: 230 }, { release: false })
+		expect((await readRoute(opened, 'k'))[3]).toEqual({ x: 420, y: 230 })
+		await opened.keyboard.press('Escape')
+		await release(opened)
+		await expectRoute(opened, 'k', SPEC)
+		expect(await readHistory(opened)).toEqual(before)
+	})
+})
+
+test.describe('An interior knot is a smooth join', () => {
+	test('Dragging a handle turns the opposite handle', async ({ page }) => {
+		const opened = await selectedEdited(page)
+		await drawFrom(opened, { x: 325, y: 270 }, { x: 365, y: 230 })
+		await expectRouteNear(opened, 'k', [
+			[260, 150],
+			[310, 150],
+			[279.69, 230],
+			[320, 230],
+			[365, 230],
+			[330, 310],
+			[380, 310],
+		])
+	})
+
+	test('The end control handles turn nothing', async ({ page }) => {
+		const opened = await selectedEdited(page)
+		await drawFrom(opened, { x: 310, y: 150 }, { x: 310, y: 100 })
+		await expectRoute(
+			opened,
+			'k',
+			SPEC.map((p, i): P => (i === 1 ? [310, 100] : p)),
+		)
+	})
+})
+
+/** A click at a document point with Alt held, and Shift when `shift` is true. */
+async function altClick(page: Page, at: { x: number; y: number }, shift = false): Promise<void> {
+	await page.keyboard.down('Alt')
+	if (shift) await page.keyboard.down('Shift')
+	await click(page, at)
+	if (shift) await page.keyboard.up('Shift')
+	await page.keyboard.up('Alt')
+}
+
+test.describe('An Alt click on the line of the curve inserts a knot', () => {
+	test('An Alt click inserts a knot without changing the curve', async ({ page }) => {
+		const opened = await openCurveAB(page)
+		await click(opened, { x: 320, y: 230 })
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await altClick(opened, { x: 320, y: 230 })
+		await expectRouteNear(opened, 'k', SPEC)
+		expect(await pathPoints(opened, 'path-knot')).toEqual([[320, 230]])
+		expect(await selectedIds(opened)).toEqual(['k'])
+	})
+
+	test('A knot is inserted on the segment that was clicked', async ({ page }) => {
+		const opened = await selectedEdited(page)
+		await altClick(opened, { x: 333.13, y: 285 })
+		await expect(opened.locator('[data-part="path-knot"]')).toHaveCount(2)
+		const knots = await pathPoints(opened, 'path-knot')
+		expect(knots[0]).toEqual([320, 230])
+		expect(Math.abs((knots[1]?.[0] ?? 0) - 333.13)).toBeLessThanOrEqual(0.01)
+		expect(Math.abs((knots[1]?.[1] ?? 0) - 285)).toBeLessThanOrEqual(0.01)
+	})
+	test('An Alt click on an unselected connector only selects it', async ({ page }) => {
+		const opened = await openCurveAB(page)
+		await altClick(opened, { x: 320, y: 230 })
+		expect(await selectedIds(opened)).toEqual(['k'])
+		expect(await readRoute(opened, 'k')).toEqual(AUTO_ROUTE)
+		expect(await readShapes(opened)).toHaveLength(3)
+	})
+
+	test('An Alt click on a straight connector inserts nothing', async ({ page }) => {
+		const opened = await openShapes(page, [
+			...rectsAB(),
+			connector('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }, 'straight'),
+		])
+		await click(opened, { x: 320, y: 230 })
+		expect(await selectedIds(opened)).toEqual(['k'])
+		const before = await readHistory(opened)
+		await altClick(opened, { x: 320, y: 230 })
+		await expectRoute(opened, 'k', [
+			[260, 150],
+			[380, 310],
+		])
+		expect(await readHistory(opened)).toEqual(before)
+	})
+
+	test('An Alt click on a curve selected with another shape inserts nothing', async ({ page }) => {
+		const opened = await openCurveAB(page)
+		await click(opened, { x: 320, y: 230 })
+		await click(opened, { x: 180, y: 130 }, { shift: true })
+		expect(await selectedIds(opened)).toEqual(['k', 'A'])
+		await altClick(opened, { x: 320, y: 230 })
+		expect(await readRoute(opened, 'k')).toEqual(AUTO_ROUTE)
+		expect(await selectedIds(opened)).toEqual(['k'])
+	})
+})
+
+test.describe('An Alt Shift click on an interior knot removes it', () => {
+	test('An Alt Shift click removes a knot', async ({ page }) => {
+		const opened = await selectedEdited(page)
+		await altClick(opened, { x: 320, y: 230 }, true)
+		await expectRoute(opened, 'k', [
+			[260, 150],
+			[310, 150],
+			[330, 310],
+			[380, 310],
+		])
+		await expect(opened.locator('[data-part="path-knot"]')).toHaveCount(0)
+		const k = (await readShape(opened, 'k')) as { connector?: { path?: unknown } }
+		expect(k.connector?.path).toBeTruthy()
+	})
+
+	test('An Alt Shift click on the line removes nothing', async ({ page }) => {
+		const opened = await selectedEdited(page)
+		const before = await readHistory(opened)
+		await altClick(opened, ON_FIRST, true)
+		await expectRoute(opened, 'k', SPEC)
+		expect(await readShapes(opened)).toHaveLength(3)
+		expect(await readHistory(opened)).toEqual(before)
+	})
+})
+
+test.describe('Path editing keeps the automatic curve and the other routes', () => {
+	test('A straight connector stays one segment', async ({ page }) => {
+		const opened = await openShapes(page, [
+			rect('A', 100, 100),
+			rect('B', 400, 300),
+			connector('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }, 'straight'),
+		])
+		await click(opened, { x: 330, y: 250 })
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await altClick(opened, { x: 330, y: 250 })
+		await expectRoute(opened, 'k', [
+			[260, 150],
+			[400, 350],
+		])
+	})
+})
+
+/** Each point of `route` moved by (`dx`, `dy`). */
+const shiftedBy = (route: P[], dx: number, dy: number): P[] =>
+	route.map(([x, y]): P => [x + dx, y + dy])
+
+/** The route of the free edited curve of `freeEdited`. */
+const FREE: P[] = [
+	[300, 300],
+	[350, 300],
+	[375, 200],
+	[400, 200],
+	[425, 200],
+	[450, 300],
+	[500, 300],
+]
+
+test.describe('An edited curve keeps its attachments as its shapes move', () => {
+	test('An attached shape carries its end and its end handle only', async ({ page }) => {
+		const opened = await openShapes(page, [...rectsAB(), curveAB('k', SPEC_PATH)], { snap: false })
+		await expectRoute(opened, 'k', SPEC)
+		const want: P[] = [
+			[260, 150],
+			[310, 150],
+			[315, 190],
+			[320, 230],
+			[325, 270],
+			[330, 410],
+			[380, 410],
+		]
+		await drawFrom(opened, { x: 500, y: 330 }, { x: 500, y: 430 }, { release: false })
+		await expectRouteNear(opened, 'k', want)
+		await release(opened)
+		const b = await readShape(opened, 'B')
+		expect([b.x, b.y]).toEqual([380, 360])
+		await expectRouteNear(opened, 'k', want)
+		expect((await endsOf(opened, 'k')).to.shape).toBe('B')
+	})
+
+	test('A moved edited curve carries its knots', async ({ page }) => {
+		const opened = await openShapes(page, [freeEdited()], { snap: false })
+		await click(opened, { x: 359.38, y: 250 })
+		expect(await selectedIds(opened)).toEqual(['c'])
+		await opened.keyboard.press('Shift+ArrowRight')
+		await expectRouteNear(opened, 'c', shiftedBy(FREE, 10, 0))
+	})
+
+	test('The knots of a curve between members follow their Base', async ({ page }) => {
+		const curve = connector(
+			'k',
+			{ shape: 'C1', anchor: 'right' },
+			{ shape: 'C2', anchor: 'left' },
+			'curve',
+		)
+		curve.connector.path = {
+			start: [50, 0],
+			end: [-50, 0],
+			knots: [{ x: 375, y: 200, in: [-25, 0], out: [25, 0] }],
+		}
+		const opened = await openShapes(
+			page,
+			[
+				base('B', 100, 100, 600, 400),
+				bar('C1', 'B', 200, 250, 100, 44),
+				bar('C2', 'B', 450, 250, 100, 44),
+				curve,
+			],
+			{ snap: false },
+		)
+		const before: P[] = [
+			[300, 272],
+			[350, 272],
+			[350, 200],
+			[375, 200],
+			[400, 200],
+			[400, 272],
+			[450, 272],
+		]
+		await expectRoute(opened, 'k', before)
+		await drawFrom(opened, { x: 400, y: 450 }, { x: 500, y: 450 })
+		const b = await readShape(opened, 'B')
+		expect([b.x, b.y]).toEqual([200, 100])
+		await expectRouteNear(opened, 'k', shiftedBy(before, 100, 0))
+	})
+})
+
+const pathHint = (page: Page) => page.getByTestId('path-hint')
+
+/** The reminder is shown at the bottom of the board, centred, and takes no pointer events. */
+async function expectHintAtBottom(page: Page): Promise<void> {
+	await expect(pathHint(page)).toBeVisible()
+	const hint = await pathHint(page).boundingBox()
+	const board = await page.getByTestId('board').boundingBox()
+	if (!hint || !board) throw new Error('no reminder or no board')
+	expect(hint.y).toBeGreaterThan(board.y + board.height / 2)
+	expect(hint.y + hint.height).toBeLessThanOrEqual(board.y + board.height)
+	expect(Math.abs(hint.x + hint.width / 2 - (board.x + board.width / 2))).toBeLessThanOrEqual(1)
+	expect(await pathHint(page).evaluate((n) => getComputedStyle(n).pointerEvents)).toBe('none')
+}
+
+test.describe('A reminder of the path shortcuts is shown while a path is edited', () => {
+	test('The reminder appears with the path handles', async ({ page }) => {
+		const opened = await openCurveAB(page)
+		test.skip(await isMac(opened), 'macOS names Option: see "The reminder names Option on macOS"')
+		await expect(pathHint(opened)).toHaveCount(0)
+		await click(opened, { x: 320, y: 230 })
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await expectHintAtBottom(opened)
+		await expect(pathHint(opened)).toHaveText(
+			'Alt-click the line: add a point · Alt-Shift-click a point: remove it',
+		)
+	})
+
+	test('The reminder names Option on macOS', async ({ page }) => {
+		const opened = await openCurveAB(page)
+		test.skip(
+			!(await isMac(opened)),
+			'another system names Alt: see "The reminder appears with the path handles"',
+		)
+		await expect(pathHint(opened)).toHaveCount(0)
+		await click(opened, { x: 320, y: 230 })
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await expectHintAtBottom(opened)
+		await expect(pathHint(opened)).toHaveText(
+			'Option-click the line: add a point · Option-Shift-click a point: remove it',
+		)
+	})
+
+	test('The reminder goes with the path handles', async ({ page }) => {
+		const opened = await openShapes(page, [
+			...rectsAB(),
+			curveAB('k'),
+			connector('s', { x: 300, y: 700 }, { x: 500, y: 700 }, 'straight'),
+		])
+		await click(opened, { x: 320, y: 230 })
+		await expect(pathHint(opened)).toBeVisible()
+		await click(opened, { x: 900, y: 500 })
+		expect(await selectedIds(opened)).toEqual([])
+		await expect(pathHint(opened)).toHaveCount(0)
+		// Another point of the curve: a second click on the same point would open its label.
+		await click(opened, { x: 306.88, y: 175 })
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await expect(pathHint(opened)).toBeVisible()
+		await click(opened, { x: 400, y: 700 })
+		expect(await selectedIds(opened)).toEqual(['s'])
+		await expect(pathHint(opened)).toHaveCount(0)
+	})
+})
+
+/** The window of an opened file holding A and B joined by the elbow `k`, selected, magnet on. */
+async function selectedElbowAB(page: Page, waypoints?: P[], at = ON_MIDDLE): Promise<Page> {
+	const opened = await openShapes(page, [...rectsAB2(), elbowAB('k', waypoints)], { snap: true })
+	await click(opened, at)
+	expect(await selectedIds(opened)).toEqual(['k'])
+	await expect(opened.locator('[data-part="path-segment"]').first()).toBeVisible()
+	return opened
+}
+
+test.describe('Dragging a segment of a right-angle connector moves it perpendicular to itself', () => {
+	test('Dragging the middle segment moves it sideways', async ({ page }) => {
+		const opened = await selectedElbowAB(page)
+		await drawFrom(opened, { x: 330, y: 250 }, { x: 370, y: 280 })
+		await expectRoute(opened, 'k', [
+			[260, 150],
+			[370, 150],
+			[370, 350],
+			[400, 350],
+		])
+		expect(await attachmentOf(opened, 'k', 'from')).toBe('A:right')
+		expect(await attachmentOf(opened, 'k', 'to')).toBe('B:left')
+	})
+
+	test('A segment that meets an attached end gets a stub and a corner', async ({ page }) => {
+		const opened = await selectedElbowAB(page)
+		await drawFrom(opened, { x: 365, y: 350 }, { x: 365, y: 380 })
+		await expectRoute(opened, 'k', [
+			[260, 150],
+			[330, 150],
+			[330, 380],
+			[380, 380],
+			[380, 350],
+			[400, 350],
+		])
+		expect(await attachmentOf(opened, 'k', 'to')).toBe('B:left')
+	})
+
+	test('Dragging the one segment of an aligned connector makes a detour', async ({ page }) => {
+		const opened = await openShapes(page, [
+			rect('A', 100, 100),
+			rect('B', 400, 100),
+			connector('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }),
+		])
+		await click(opened, { x: 300, y: 150 })
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await expect(opened.locator('[data-part="path-segment"]')).toHaveCount(1)
+		await drawFrom(opened, { x: 330, y: 150 }, { x: 330, y: 200 })
+		await expectRoute(opened, 'k', [
+			[260, 150],
+			[280, 150],
+			[280, 200],
+			[380, 200],
+			[380, 150],
+			[400, 150],
+		])
+	})
+
+	test('A free end turns where it is', async ({ page }) => {
+		const opened = await openShapes(page, [connector('k', { x: 300, y: 300 }, { x: 500, y: 400 })])
+		await click(opened, { x: 340, y: 300 })
+		expect(await selectedIds(opened)).toEqual(['k'])
+		await expect(opened.locator('[data-part="path-segment"]')).toHaveCount(2)
+		await drawFrom(opened, { x: 400, y: 300 }, { x: 400, y: 350 })
+		await expectRoute(opened, 'k', [
+			[300, 300],
+			[300, 350],
+			[500, 350],
+			[500, 400],
+		])
+		expect(await startOf(opened, 'k')).toEqual({ x: 300, y: 300 })
+	})
+
+	test('The route follows a segment during the drag', async ({ page }) => {
+		const opened = await selectedElbowAB(page)
+		await drawFrom(opened, { x: 330, y: 250 }, { x: 370, y: 250 }, { release: false })
+		const route = await readRoute(opened, 'k')
+		expect(route).toContainEqual({ x: 370, y: 150 })
+		expect(route).toContainEqual({ x: 370, y: 350 })
+		const s = await readShape(opened, 'k')
+		await expect(line(opened, 'k')).toHaveAttribute(
+			'd',
+			new RegExp(` L ${370 - s.x} ${150 - s.y} L ${370 - s.x} ${350 - s.y} `),
+		)
+		await release(opened)
+	})
+
+	test('Escape gives the route back during a segment drag', async ({ page }) => {
+		const opened = await selectedElbowAB(page)
+		const before = await readHistory(opened)
+		await drawFrom(opened, { x: 330, y: 250 }, { x: 370, y: 250 }, { release: false })
+		expect(await readRoute(opened, 'k')).toContainEqual({ x: 370, y: 150 })
+		await opened.keyboard.press('Escape')
+		await release(opened)
+		await expectRoute(opened, 'k', Z)
+		expect(await readHistory(opened)).toEqual(before)
+	})
+
+	test('A press on a segment handle without moving changes nothing', async ({ page }) => {
+		const opened = await selectedElbowAB(page)
+		const before = await readHistory(opened)
+		await click(opened, { x: 330, y: 250 })
+		await expectRoute(opened, 'k', Z)
+		expect(await selectedIds(opened)).toEqual(['k'])
+		expect(await readHistory(opened)).toEqual(before)
+	})
+})
+
+test.describe('Dragging a point of a right-angle connector keeps the route orthogonal', () => {
+	test('Dragging an elbow moves its two segments', async ({ page }) => {
+		const opened = await selectedElbowAB(page)
+		await drawFrom(opened, { x: 330, y: 350 }, { x: 360, y: 380 })
+		await expectRoute(opened, 'k', [
+			[260, 150],
+			[360, 150],
+			[360, 380],
+			[380, 380],
+			[380, 350],
+			[400, 350],
+		])
+		expect(await attachmentOf(opened, 'k', 'from')).toBe('A:right')
+		expect(await attachmentOf(opened, 'k', 'to')).toBe('B:left')
+	})
+
+	test('Moving an inserted point makes an orthogonal detour', async ({ page }) => {
+		const opened = await selectedElbowAB(
+			page,
+			[
+				[330, 150],
+				[330, 250],
+				[330, 350],
+			],
+			{ x: 330, y: 180 },
+		)
+		await drawFrom(opened, { x: 330, y: 250 }, { x: 300, y: 280 })
+		await expectRoute(opened, 'k', [
+			[260, 150],
+			[330, 150],
+			[330, 280],
+			[300, 280],
+			[300, 350],
+			[400, 350],
+		])
+		await expect(opened.locator('[data-part="path-knot"][data-x="300"][data-y="280"]')).toHaveCount(
+			1,
+		)
+	})
+
+	test('Escape gives the route back during a point drag', async ({ page }) => {
+		const opened = await selectedElbowAB(page)
+		const before = await readHistory(opened)
+		await drawFrom(opened, { x: 330, y: 350 }, { x: 330, y: 380 }, { release: false })
+		expect(await readRoute(opened, 'k')).toContainEqual({ x: 330, y: 380 })
+		await opened.keyboard.press('Escape')
+		await release(opened)
+		await expectRoute(opened, 'k', Z)
+		expect(await readHistory(opened)).toEqual(before)
+	})
+})
+
+test.describe('An Alt click on a segment of a right-angle connector inserts a point', () => {
+	test('An Alt click inserts a point without changing the route', async ({ page }) => {
+		const opened = await selectedElbowAB(page)
+		await altClick(opened, { x: 332, y: 220 })
+		await expectRoute(opened, 'k', [
+			[260, 150],
+			[330, 150],
+			[330, 220],
+			[330, 350],
+			[400, 350],
+		])
+		await expect(opened.locator('[data-part="path-knot"][data-x="330"][data-y="220"]')).toHaveCount(
+			1,
+		)
+		const s = await readShape(opened, 'k')
+		await expect(line(opened, 'k')).toHaveAttribute(
+			'd',
+			`M ${260 - s.x} ${150 - s.y} L ${330 - s.x} ${150 - s.y} L ${330 - s.x} ${220 - s.y} L ${330 - s.x} ${350 - s.y} L ${400 - s.x} ${350 - s.y}`,
+		)
+		expect(await selectedIds(opened)).toEqual(['k'])
+	})
+
+	test('An Alt click on an unselected right-angle connector only selects it', async ({ page }) => {
+		const opened = await openElbowAB(page)
+		await altClick(opened, ON_MIDDLE)
+		expect(await selectedIds(opened)).toEqual(['k'])
+		expect(await readRoute(opened, 'k')).toEqual(ELBOW_AB)
+		expect(await readShapes(opened)).toHaveLength(3)
+	})
+
+	test('An Alt click on a right-angle connector selected with another shape inserts nothing', async ({
+		page,
+	}) => {
+		const opened = await openElbowAB(page)
+		await click(opened, ON_MIDDLE)
+		await click(opened, { x: 180, y: 130 }, { shift: true })
+		expect(await selectedIds(opened)).toEqual(['k', 'A'])
+		await altClick(opened, ON_MIDDLE)
+		expect(await readRoute(opened, 'k')).toEqual(ELBOW_AB)
+		expect(await selectedIds(opened)).toEqual(['k'])
+	})
+})
+
+test.describe('An Alt Shift click on a point of a right-angle connector removes it', () => {
+	test('Removing an inserted point gives the former route back', async ({ page }) => {
+		const opened = await selectedElbowAB(
+			page,
+			[
+				[330, 150],
+				[330, 220],
+				[330, 350],
+			],
+			{ x: 330, y: 180 },
+		)
+		await altClick(opened, { x: 330, y: 220 }, true)
+		await expectRoute(opened, 'k', Z)
+	})
+
+	test('Removing a moved point joins its neighbours orthogonally', async ({ page }) => {
+		const opened = await selectedElbowAB(
+			page,
+			[
+				[330, 150],
+				[330, 280],
+				[300, 280],
+				[300, 350],
+			],
+			{ x: 330, y: 180 },
+		)
+		await altClick(opened, { x: 300, y: 280 }, true)
+		await expectRoute(opened, 'k', Z)
+	})
+
+	test('Removing a point keeps the points the user inserted', async ({ page }) => {
+		const opened = await selectedElbowAB(
+			page,
+			[
+				[330, 150],
+				[330, 200],
+				[330, 300],
+				[330, 350],
+			],
+			{ x: 330, y: 180 },
+		)
+		await altClick(opened, { x: 330, y: 200 }, true)
+		await expectRoute(opened, 'k', [
+			[260, 150],
+			[330, 150],
+			[330, 300],
+			[330, 350],
+			[400, 350],
+		])
+		await expect(opened.locator('[data-part="path-knot"][data-x="330"][data-y="300"]')).toHaveCount(
+			1,
+		)
+	})
+
+	test('Removing an elbow next to an attached end keeps its direction', async ({ page }) => {
+		const opened = await selectedElbowAB(page)
+		await altClick(opened, { x: 330, y: 150 }, true)
+		await expectRoute(opened, 'k', [
+			[260, 150],
+			[280, 150],
+			[280, 350],
+			[400, 350],
+		])
+		expect(await attachmentOf(opened, 'k', 'from')).toBe('A:right')
+	})
+
+	test('An Alt Shift click on the line of a right-angle connector removes nothing', async ({
+		page,
+	}) => {
+		const opened = await selectedElbowAB(page)
+		const before = await readHistory(opened)
+		await altClick(opened, ON_MIDDLE, true)
+		await expectRoute(opened, 'k', Z)
+		expect(await readShapes(opened)).toHaveLength(3)
+		expect(await readHistory(opened)).toEqual(before)
+	})
+})
+
+/** The manual route of the scenarios of the attachments, between A and B. */
+const EDITED_AB: P[] = [
+	[260, 150],
+	[370, 150],
+	[370, 350],
+	[400, 350],
+]
+
+test.describe('An edited right-angle route keeps its attachments as its shapes move', () => {
+	test('An attached shape carries its end and the point next to it', async ({ page }) => {
+		const opened = await openShapes(
+			page,
+			[
+				...rectsAB2(),
+				elbowAB('k', [
+					[370, 150],
+					[370, 350],
+				]),
+			],
+			{ snap: false },
+		)
+		await expectRoute(opened, 'k', EDITED_AB)
+		const want: P[] = [
+			[260, 150],
+			[370, 150],
+			[370, 450],
+			[400, 450],
+		]
+		await drawFrom(opened, { x: 500, y: 380 }, { x: 500, y: 480 }, { release: false })
+		await expectRoute(opened, 'k', want)
+		await release(opened)
+		const b = await readShape(opened, 'B')
+		expect([b.x, b.y]).toEqual([400, 400])
+		await expectRoute(opened, 'k', want)
+		expect(await attachmentOf(opened, 'k', 'to')).toBe('B:left')
+	})
+
+	test('A point inserted next to an attached end keeps the route at right angles when the shape moves', async ({
+		page,
+	}) => {
+		const opened = await openShapes(
+			page,
+			[
+				...rectsAB2(),
+				elbowAB('k', [
+					[300, 150],
+					[330, 150],
+					[330, 350],
+				]),
+			],
+			{ snap: false },
+		)
+		await drawFrom(opened, { x: 180, y: 130 }, { x: 180, y: 160 })
+		const a = await readShape(opened, 'A')
+		expect([a.x, a.y]).toEqual([100, 130])
+		await expectRoute(opened, 'k', [
+			[260, 180],
+			[300, 180],
+			[330, 180],
+			[330, 350],
+			[400, 350],
+		])
+		expect(await attachmentOf(opened, 'k', 'from')).toBe('A:right')
+	})
+
+	test('An end moved to another anchor keeps leaving along its direction', async ({ page }) => {
+		const opened = await selectedElbowAB(
+			page,
+			[
+				[370, 150],
+				[370, 350],
+			],
+			{ x: 300, y: 150 },
+		)
+		await drawFrom(opened, { x: 400, y: 350 }, { x: 480, y: 300 })
+		await expectRoute(opened, 'k', [
+			[260, 150],
+			[370, 150],
+			[370, 280],
+			[480, 280],
+			[480, 300],
+		])
+		expect(await attachmentOf(opened, 'k', 'to')).toBe('B:top')
+	})
+
+	test('A moved edited right-angle route carries its points', async ({ page }) => {
+		const opened = await openShapes(page, [freeU()], { snap: false })
+		await click(opened, { x: 300, y: 270 })
+		expect(await selectedIds(opened)).toEqual(['c'])
+		await opened.keyboard.press('Shift+ArrowRight')
+		await expectRoute(opened, 'c', shiftedBy(FREE_U, 10, 0))
+	})
+
+	test('The points of a right-angle route between members follow their Base', async ({ page }) => {
+		const elbow = connector('k', { shape: 'C1', anchor: 'right' }, { shape: 'C2', anchor: 'left' })
+		elbow.connector.waypoints = [[375, 272]]
+		const opened = await openShapes(
+			page,
+			[
+				base('B', 100, 100, 600, 400),
+				bar('C1', 'B', 200, 250, 100, 44),
+				bar('C2', 'B', 450, 250, 100, 44),
+				elbow,
+			],
+			{ snap: false },
+		)
+		const before: P[] = [
+			[300, 272],
+			[375, 272],
+			[450, 272],
+		]
+		await expectRoute(opened, 'k', before)
+		await drawFrom(opened, { x: 400, y: 450 }, { x: 500, y: 450 })
+		const b = await readShape(opened, 'B')
+		expect([b.x, b.y]).toEqual([200, 100])
+		await expectRoute(opened, 'k', shiftedBy(before, 100, 0))
 	})
 })

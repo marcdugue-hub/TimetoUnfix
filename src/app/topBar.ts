@@ -50,6 +50,9 @@ export const FILE_COMMANDS: readonly FileCommand[] = [
 	// The Export command (change `export`, design D11); the later commands join after it. The Import
 	// image command is no longer here: it is a button of the palette (change `palette-order`).
 	{ id: 'export-button', label: 'toolbar.export', icon: 'ui-export' },
+	// The Templates command (change `insert-page-template`, design D6): shown only on an online
+	// board joined by a signed-in owner, never in the template editor.
+	{ id: 'templates-button', label: 'toolbar.templates', icon: 'ui-templates' },
 	// The Help command closes the group (change `top-bar-tidy`, design D2).
 	{ id: 'help-button', label: 'toolbar.help', icon: 'ui-help' },
 ]

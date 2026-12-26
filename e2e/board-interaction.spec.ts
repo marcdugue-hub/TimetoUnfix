@@ -30,6 +30,7 @@ import {
 	openEditor,
 	outlineDistance,
 	outlineOf,
+	type Pt,
 	pasteShortcut,
 	postIt,
 	presentShortcut,
@@ -1137,6 +1138,106 @@ test.describe('Alt and a drag duplicate a shape', () => {
 		expect(copy?.x).toBeCloseTo(500, 3)
 		expect(copy?.y).toBeCloseTo(300, 3)
 	})
+
+	test('An Alt drag on a connector moves it and adds no copy', async ({ page }) => {
+		await seed(page, {
+			shapes: [connector('k', { x: 300, y: 300 }, { x: 500, y: 400 })],
+			settings: { nonOverlap: false, guides: false, snap: false },
+		} as Document)
+		const before = await readShapes(page)
+		const history = await readHistory(page)
+		await dragRect(page, { x: 400, y: 300 }, { x: 500, y: 300 }, { hold: ['Alt'] })
+		expect(await addedSince(page, before)).toHaveLength(0)
+		expect(await selectedIds(page)).toEqual(['k'])
+		const ends = (s: Shape) => {
+			const c = (s as { connector?: { from: Pt; to: Pt } }).connector
+			return [c?.from.x, c?.from.y, c?.to.x, c?.to.y]
+		}
+		expect(ends(await readShape(page, 'k'))).toEqual([400, 300, 600, 400])
+		expect((await readHistory(page)).undo).toBe(history.undo + 1)
+		await undo(page)
+		expect(ends(await readShape(page, 'k'))).toEqual([300, 300, 500, 400])
+	})
+
+	test('An Alt drag on a selected right-angle connector moves it and adds no copy', async ({
+		page,
+	}) => {
+		await seed(page, {
+			shapes: [connector('k', { x: 300, y: 300 }, { x: 500, y: 400 })],
+			settings: { nonOverlap: false, guides: false, snap: false },
+		} as Document)
+		await click(page, { x: 340, y: 300 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await expect(page.locator('[data-part="path-segment"]')).toHaveCount(2)
+		const before = await readShapes(page)
+		const history = await readHistory(page)
+		await dragRect(page, { x: 340, y: 300 }, { x: 440, y: 300 }, { hold: ['Alt'] })
+		expect(await addedSince(page, before)).toHaveLength(0)
+		const k = (await readShape(page, 'k')) as {
+			connector?: { from: Pt; to: Pt; waypoints?: unknown }
+		}
+		expect(k.connector).not.toHaveProperty('waypoints')
+		expect([
+			k.connector?.from.x,
+			k.connector?.from.y,
+			k.connector?.to.x,
+			k.connector?.to.y,
+		]).toEqual([400, 300, 600, 400])
+		expect((await readHistory(page)).undo).toBe(history.undo + 1)
+		await undo(page)
+		const back = (await readShape(page, 'k')) as { connector?: { from: Pt; to: Pt } }
+		expect([
+			back.connector?.from.x,
+			back.connector?.from.y,
+			back.connector?.to.x,
+			back.connector?.to.y,
+		]).toEqual([300, 300, 500, 400])
+	})
+
+	test('An Alt drag on a selected connector moves the selection', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				connector('k', { x: 300, y: 300 }, { x: 500, y: 400 }),
+				bar('C', undefined, 300, 600, 200, 44),
+			],
+			settings: { nonOverlap: false, guides: false, snap: false },
+		} as Document)
+		await click(page, { x: 400, y: 300 })
+		await click(page, { x: 400, y: 620 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['k', 'C'])
+		const before = await readShapes(page)
+		await dragRect(page, { x: 400, y: 300 }, { x: 500, y: 300 }, { hold: ['Alt'] })
+		expect(await addedSince(page, before)).toHaveLength(0)
+		const k = (await readShape(page, 'k')) as { connector?: { from: Pt; to: Pt } }
+		expect([k.connector?.from.x, k.connector?.to.x]).toEqual([400, 600])
+		expect((await readShape(page, 'C')).x).toBe(400)
+	})
+
+	test('An Alt drag on another shape still duplicates the selected connector', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				rect('A', 100, 100),
+				rect('B', 400, 300),
+				connector('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }),
+			],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 180, y: 150 })
+		await click(page, { x: 480, y: 350 }, { shift: true })
+		await click(page, { x: 330, y: 250 }, { shift: true })
+		expect((await selectedIds(page)).sort()).toEqual(['A', 'B', 'k'])
+		const before = await readShapes(page)
+		await dragRect(page, { x: 180, y: 150 }, { x: 380, y: 150 }, { hold: ['Alt'] })
+		const added = await addedSince(page, before)
+		expect(added).toHaveLength(3)
+		const rects = added.filter((s) => s.kind === 'shapeRect').map((s) => s.id)
+		const copy = added.find((s) => s.kind === 'connector') as
+			| (Shape & { connector?: { from: { shape?: string }; to: { shape?: string } } })
+			| undefined
+		expect(rects).toHaveLength(2)
+		expect([copy?.connector?.from.shape, copy?.connector?.to.shape].sort()).toEqual(rects.sort())
+		expect((await selectedIds(page)).sort()).toEqual(added.map((s) => s.id).sort())
+	})
 })
 
 test.describe('An additive region shows a plus next to the pointer', () => {
@@ -1764,7 +1865,8 @@ test.describe('A connector is selected by its line or by both of its ends', () =
 	test('The band does not follow the zoom', async ({ page }) => {
 		await seed(page, { shapes: [flat()] })
 		await setCamera(page, { x: 200, y: 200, zoom: 2 })
-		const on = await toScreen(page, { x: 400, y: 300 })
+		// Away from the middle of the line, where the selected connector shows a segment handle.
+		const on = await toScreen(page, { x: 350, y: 300 })
 		await page.mouse.click(on.x, on.y + 3)
 		expect(await selectedIds(page)).toEqual(['k'])
 		await page.mouse.click(on.x, on.y + 7)
@@ -2055,6 +2157,51 @@ test.describe('The board is read-only during a presentation', () => {
 		expect(await readCamera(page)).toEqual(camera)
 	})
 
+	test('The Mouse mode wheel does nothing during a presentation', async ({ page }) => {
+		await seed(page, slideWith([bar('K', undefined, 100, 100, 300, 44)]))
+		await setCamera(page, { x: 10, y: 20, zoom: 0.5 })
+		await page.getByTestId('navigation-mouse').click()
+		await expect(page.getByTestId('navigation-mouse')).toHaveAttribute('aria-pressed', 'true')
+		const camera = await readCamera(page)
+		await presentA(page)
+		const view = (await readPresentation(page)).view
+		await page.mouse.move(640, 360)
+		await page.mouse.wheel(0, -300)
+		expect((await readPresentation(page)).view).toEqual(view)
+		await page.keyboard.press('Escape')
+		expect(await readCamera(page)).toEqual(camera)
+	})
+
+	test('Space and a middle drag pan nothing during a presentation', async ({ page }) => {
+		await seed(page, slideWith([bar('K', undefined, 100, 100, 300, 44)]))
+		await setCamera(page, { x: 10, y: 20, zoom: 0.5 })
+		const camera = await readCamera(page)
+		await presentA(page)
+		const view = (await readPresentation(page)).view
+		const cursor = () =>
+			page.evaluate(() => {
+				const element = document.elementFromPoint(640, 360)
+				return element ? getComputedStyle(element).cursor : ''
+			})
+		await page.mouse.move(640, 360)
+		await page.keyboard.down('Space')
+		expect(['grab', 'grabbing']).not.toContain(await cursor())
+		await page.mouse.down()
+		await page.mouse.move(740, 360, { steps: 5 })
+		expect(['grab', 'grabbing']).not.toContain(await cursor())
+		await page.mouse.up()
+		await page.keyboard.up('Space')
+		await page.mouse.move(640, 360)
+		await page.mouse.down({ button: 'middle' })
+		await page.mouse.move(740, 360, { steps: 5 })
+		expect(['grab', 'grabbing']).not.toContain(await cursor())
+		await page.mouse.up({ button: 'middle' })
+		expect((await readPresentation(page)).slideId).toBe('A')
+		expect((await readPresentation(page)).view).toEqual(view)
+		await page.keyboard.press('Escape')
+		expect(await readCamera(page)).toEqual(camera)
+	})
+
 	test('The board reacts again after a presentation', async ({ page }) => {
 		await seed(page, slideWith([bar('K', undefined, 100, 300, 300, 44)]))
 		await setCamera(page, { x: 0, y: 0, zoom: 1 })
@@ -2100,6 +2247,20 @@ test.describe('Escape clears the selection', () => {
 		expect(await selectedIds(page)).toEqual(['P'])
 		await pressEscape(page)
 		await expect.poll(() => pressedTools(page)).toEqual([])
+		expect(await selectedIds(page)).toEqual(['P'])
+		await pressEscape(page)
+		await expect.poll(() => selectedIds(page)).toEqual([])
+	})
+
+	test('Escape leaves the Hand before it clears the selection', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200)] })
+		await click(page, { x: 200, y: 200 })
+		const hand = page.getByTestId('hand-tool')
+		await hand.click()
+		await expect(hand).toHaveAttribute('aria-pressed', 'true')
+		expect(await selectedIds(page)).toEqual(['P'])
+		await pressEscape(page)
+		await expect(hand).toHaveAttribute('aria-pressed', 'false')
 		expect(await selectedIds(page)).toEqual(['P'])
 		await pressEscape(page)
 		await expect.poll(() => selectedIds(page)).toEqual([])

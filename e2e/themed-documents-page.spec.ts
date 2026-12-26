@@ -1,7 +1,8 @@
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test'
 import { type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
-import { boardTitled, callServer, onDocuments, row, section } from './helpers/documents'
+import { boardTitled, callServer, onDocuments, row, rowAction, section } from './helpers/documents'
 import type { TestOwner } from './helpers/owners'
+import { templateRow, templateTitled } from './helpers/templates'
 
 /**
  * The documents page restyled on the tokens (change `themed-documents-page`, decision 0138): the
@@ -110,21 +111,31 @@ test.describe('The documents page shows each board as a row', () => {
 	test('A board row holds its title, its date and its actions on one line', async ({ browser }) => {
 		const page = await openPage(browser, owner(1), planAndOld)
 		const plan = row(page, 'My boards', 'Plan')
-		const planActions = ['Rename', 'Duplicate', 'Share', 'Versions', 'Download', 'Delete'].map(
-			(name) => button(plan, name),
-		)
+		const more = button(plan, 'More actions for Plan')
 		const planDate = plan.locator('.documents-date')
 		expect(await computed(planDate, 'color')).toBe('rgb(107, 107, 112)')
-		await oneLine([plan.getByTestId('board-title'), planDate, ...planActions])
-		await atRightEnd(plan, button(plan, 'Delete'))
+		// The preview first (change `board-thumbnails`): the placeholder of a board never opened.
+		const preview = plan.getByTestId('board-preview-empty')
+		const shown = await box(preview)
+		expect([Math.round(shown.width), Math.round(shown.height)]).toEqual([64, 40])
+		await oneLine([
+			plan.getByTestId('board-preview'),
+			plan.getByTestId('board-title'),
+			planDate,
+			more,
+		])
+		await atRightEnd(plan, more)
+		expect((await box(plan)).height).toBeLessThanOrEqual(56)
+		await expect(plan.getByRole('button')).toHaveCount(1)
 		const old = row(page, 'Trash', 'Old')
+		await expect(old.getByTestId('board-preview')).toHaveCount(0)
 		const oldActions = [button(old, 'Restore'), button(old, 'Delete forever')]
 		await oneLine([old.getByTestId('board-title'), old.locator('.documents-date'), ...oldActions])
 		await atRightEnd(old, button(old, 'Delete forever'))
-		for (const action of [...planActions, ...oldActions]) {
+		for (const action of [more, ...oldActions]) {
 			expect(await computed(action, 'background-color')).toBe('rgb(255, 255, 255)')
 		}
-		await border(button(plan, 'Rename'), 'rgb(138, 138, 138)')
+		await border(more, 'rgb(138, 138, 138)')
 		await border(button(old, 'Restore'), 'rgb(138, 138, 138)')
 		await page.context().close()
 	})
@@ -144,10 +155,110 @@ test.describe('The documents page sets its primary and destructive actions apart
 		expect(await computed(importing, 'border-top-style')).toBe('solid')
 		expect(await computed(importing, 'border-top-color')).toBe('rgb(138, 138, 138)')
 		expect(await computed(importing, 'color')).toBe('rgb(26, 26, 26)')
-		const heading = section(page, 'My boards').getByRole('heading', { name: 'My boards' })
-		const top = (await box(heading)).y
-		expect((await box(create)).y).toBeLessThan(top)
-		expect((await box(importing)).y).toBeLessThan(top)
+		const fromTemplate = button(page, 'New board from template')
+		expect(await computed(fromTemplate, 'background-color')).toBe('rgb(255, 255, 255)')
+		expect(await computed(fromTemplate, 'border-top-width')).toBe('1px')
+		expect(await computed(fromTemplate, 'border-top-style')).toBe('solid')
+		expect(await computed(fromTemplate, 'border-top-color')).toBe('rgb(138, 138, 138)')
+		expect(await computed(fromTemplate, 'color')).toBe('rgb(26, 26, 26)')
+		const newFolder = button(page, 'New folder')
+		expect(await computed(newFolder, 'background-color')).toBe('rgb(255, 255, 255)')
+		expect(await computed(newFolder, 'border-top-width')).toBe('1px')
+		expect(await computed(newFolder, 'border-top-style')).toBe('solid')
+		expect(await computed(newFolder, 'border-top-color')).toBe('rgb(138, 138, 138)')
+		expect(await computed(newFolder, 'color')).toBe('rgb(26, 26, 26)')
+		// New board from template comes right after Import a board, New folder right after it.
+		const order = await section(page, 'My boards')
+			.getByRole('button')
+			.evaluateAll((nodes) => nodes.map((n) => n.textContent?.trim() ?? ''))
+		expect(order[order.indexOf('Import a board') + 1]).toBe('New board from template')
+		expect(order[order.indexOf('New board from template') + 1]).toBe('New folder')
+		// The four inside the card My boards, below its heading and above the row of Plan.
+		const mine = section(page, 'My boards')
+		await expect(button(mine, 'New board')).toBeVisible()
+		await expect(button(mine, 'Import a board')).toBeVisible()
+		await expect(button(mine, 'New board from template')).toBeVisible()
+		await expect(button(mine, 'New folder')).toBeVisible()
+		const heading = await box(mine.getByRole('heading', { name: 'My boards' }))
+		const plan = await box(row(page, 'My boards', 'Plan'))
+		for (const control of [create, importing, fromTemplate, newFolder]) {
+			const at = await box(control)
+			expect(at.y).toBeGreaterThanOrEqual(heading.y + heading.height)
+			expect(at.y + at.height).toBeLessThanOrEqual(plan.y)
+		}
+		await page.context().close()
+	})
+
+	test('New template leads the Templates card', async ({ browser }) => {
+		const page = await openPage(browser, owner(8), async (p) => {
+			await templateTitled(p, 'Crews')
+		})
+		const card = section(page, 'Templates')
+		const create = button(card, 'New template')
+		expect(await computed(create, 'background-color')).toBe('rgb(11, 87, 208)')
+		expect(await computed(create, 'color')).toBe('rgb(255, 255, 255)')
+		const heading = await box(card.getByRole('heading', { name: 'Templates' }))
+		const crews = await box(templateRow(page, 'Crews'))
+		const at = await box(create)
+		expect(at.y).toBeGreaterThanOrEqual(heading.y + heading.height)
+		expect(at.y + at.height).toBeLessThanOrEqual(crews.y)
+		await page.context().close()
+	})
+
+	test('The deletion of a template wears the danger colour', async ({ browser }) => {
+		const page = await openPage(browser, owner(9), async (p) => {
+			await templateTitled(p, 'Crews')
+		})
+		const danger = 'rgb(179, 38, 30)'
+		await button(templateRow(page, 'Crews'), 'More actions for Crews').click()
+		const menu = page.getByRole('menu', { name: 'More actions for Crews' })
+		const kinds = await menu.evaluate((element) =>
+			Array.from(element.children).map((child) =>
+				child.getAttribute('role') === 'separator' ? '-' : (child.textContent ?? '').trim(),
+			),
+		)
+		expect(kinds.slice(-2)).toEqual(['-', 'Delete'])
+		const del = menu.getByRole('menuitem', { name: 'Delete' })
+		expect(await computed(del, 'color')).toBe(danger)
+		await del.click()
+		const dialog = page.getByRole('dialog', { name: 'Delete this template?' })
+		await expect(dialog).toBeVisible()
+		const confirm = button(dialog, 'Delete')
+		expect([
+			await computed(confirm, 'color'),
+			await computed(confirm, 'background-color'),
+		]).toContain(danger)
+		expect(await computed(button(dialog, 'Cancel'), 'color')).toBe('rgb(26, 26, 26)')
+		await page.context().close()
+	})
+
+	test('The deletion of a folder wears the danger colour', async ({ browser }) => {
+		const page = await openPage(browser, owner(10), async (p) => {
+			expect((await callServer(p, 'POST', '/folders', { name: 'Clients' })).status).toBe(200)
+		})
+		const danger = 'rgb(179, 38, 30)'
+		await button(section(page, 'My boards'), 'More actions for folder Clients').click()
+		const menu = page.getByRole('menu', { name: 'More actions for folder Clients' })
+		const kinds = await menu.evaluate((element) =>
+			Array.from(element.children).map((child) =>
+				child.getAttribute('role') === 'separator' ? '-' : (child.textContent ?? '').trim(),
+			),
+		)
+		expect(kinds).toEqual(['Rename', '-', 'Delete'])
+		expect(await computed(menu.getByRole('menuitem', { name: 'Rename' }), 'color')).toBe(
+			'rgb(26, 26, 26)',
+		)
+		const del = menu.getByRole('menuitem', { name: 'Delete' })
+		expect(await computed(del, 'color')).toBe(danger)
+		await del.click()
+		const dialog = page.getByRole('dialog', { name: 'Delete this folder?' })
+		await expect(dialog).toBeVisible()
+		const confirm = button(dialog, 'Delete')
+		expect([
+			await computed(confirm, 'color'),
+			await computed(confirm, 'background-color'),
+		]).toContain(danger)
+		expect(await computed(button(dialog, 'Cancel'), 'color')).toBe('rgb(26, 26, 26)')
 		await page.context().close()
 	})
 
@@ -156,16 +267,39 @@ test.describe('The documents page sets its primary and destructive actions apart
 			await boardTitled(p, 'Plan')
 		})
 		const plan = row(page, 'My boards', 'Plan')
-		const actions = plan.getByRole('button')
-		await expect(actions.last()).toHaveText('Delete')
-		/** The space between the right edge of `before` and the left edge of `after`. */
-		const space = async (before: string, after: string) => {
-			const left = await box(button(plan, before))
-			return (await box(button(plan, after))).x - (left.x + left.width)
-		}
-		const usual = await space('Rename', 'Duplicate')
-		expect(usual).toBeGreaterThan(0)
-		expect(await space('Download', 'Delete')).toBeGreaterThanOrEqual(2 * usual)
+		await button(plan, 'More actions for Plan').click()
+		const menu = page.getByRole('menu', { name: 'More actions for Plan' })
+		const items = menu.getByRole('menuitem')
+		await expect(items).toHaveText([
+			'Rename',
+			'Duplicate',
+			'Share',
+			'Versions',
+			'Download',
+			'Move to',
+			'Delete',
+		])
+		// One separator, between Move to and Delete: the other items follow one another.
+		const kinds = await menu.evaluate((element) =>
+			Array.from(element.children).map((child) =>
+				child.getAttribute('role') === 'separator' ? '-' : (child.textContent ?? '').trim(),
+			),
+		)
+		expect(kinds).toEqual([
+			'Rename',
+			'Duplicate',
+			'Share',
+			'Versions',
+			'Download',
+			'Move to',
+			'-',
+			'Delete',
+		])
+		const separator = await box(menu.getByRole('separator'))
+		const moveTo = await box(items.nth(5))
+		const del = await box(items.nth(6))
+		expect(separator.y).toBeGreaterThanOrEqual(moveTo.y + moveTo.height - 1)
+		expect(separator.y + separator.height).toBeLessThanOrEqual(del.y + 1)
 		await page.context().close()
 	})
 
@@ -184,11 +318,17 @@ test.describe('The documents page sets its primary and destructive actions apart
 		}
 		const plan = row(page, 'My boards', 'Plan')
 		const old = row(page, 'Trash', 'Old')
-		await wearsDanger(button(plan, 'Delete'))
+		const more = button(plan, 'More actions for Plan')
+		const menu = page.getByRole('menu', { name: 'More actions for Plan' })
+		await more.click()
+		expect(await computed(menu.getByRole('menuitem', { name: 'Delete' }), 'color')).toBe(danger)
+		expect(await computed(menu.getByRole('menuitem', { name: 'Rename' }), 'color')).toBe(text)
+		await more.click()
+		await expect(menu).toHaveCount(0)
 		await wearsDanger(button(old, 'Delete forever'))
 		const account = section(page, 'Account')
 		await wearsDanger(button(account, 'Delete my account'))
-		expect(await computed(button(plan, 'Rename'), 'color')).toBe(text)
+		expect(await computed(more, 'color')).toBe(text)
 		expect(await computed(button(old, 'Restore'), 'color')).toBe(text)
 		await button(account, 'Delete my account').click()
 		const dialog = page.getByRole('dialog', { name: 'Delete your account?' })
@@ -209,7 +349,7 @@ test.describe('The documents page and its dialogs wear the tokens', () => {
 		expect(await computed(page.getByTestId('documents-page'), 'background-color')).toBe(
 			'rgb(244, 244, 244)',
 		)
-		for (const name of ['My boards', 'Account']) {
+		for (const name of ['My boards', 'Templates', 'Account']) {
 			const card = section(page, name)
 			expect(await computed(card, 'background-color')).toBe('rgb(255, 255, 255)')
 			await border(card, 'rgb(208, 208, 208)')
@@ -222,7 +362,7 @@ test.describe('The documents page and its dialogs wear the tokens', () => {
 		const page = await openPage(browser, owner(5), async (p) => {
 			await boardTitled(p, 'Plan')
 		})
-		await button(row(page, 'My boards', 'Plan'), 'Versions').click()
+		await (await rowAction(page, row(page, 'My boards', 'Plan'), 'Versions')).click()
 		const versions = page.getByTestId('versions-dialog')
 		const create = button(versions, 'Create a version')
 		await create.click()
@@ -264,13 +404,51 @@ test.describe('The documents page and its dialogs wear the tokens', () => {
 		}
 		for (const target of [
 			button(page, 'New board'),
-			button(row(page, 'My boards', 'Plan'), 'Rename'),
+			button(row(page, 'My boards', 'Plan'), 'More actions for Plan'),
 		]) {
 			await tabTo(target)
 			expect(await computed(target, 'outline-style')).toBe('solid')
 			expect(await computed(target, 'outline-width')).toBe('2px')
 			expect(await computed(target, 'outline-color')).toBe('rgb(11, 87, 208)')
 		}
+		await page.context().close()
+	})
+
+	test('The More menu wears the tokens', async ({ browser }) => {
+		const page = await openPage(browser, owner(7), async (p) => {
+			await boardTitled(p, 'Plan')
+		})
+		await button(row(page, 'My boards', 'Plan'), 'More actions for Plan').click()
+		const menu = page.getByRole('menu', { name: 'More actions for Plan' })
+		await expect(menu).toBeVisible()
+		expect(await computed(menu, 'background-color')).toBe('rgb(255, 255, 255)')
+		await border(menu, 'rgb(208, 208, 208)')
+		expect(await computed(menu, 'border-top-left-radius')).toBe('6px')
+		expect(await computed(menu.getByRole('separator'), 'background-color')).toBe(
+			'rgb(224, 224, 224)',
+		)
+		expect(await computed(menu.getByRole('menuitem', { name: 'Rename' }), 'color')).toBe(
+			'rgb(26, 26, 26)',
+		)
+		await page.context().close()
+	})
+
+	test('An item of the More menu focused from the keyboard shows the focus ring', async ({
+		browser,
+	}) => {
+		const page = await openPage(browser, owner(8), async (p) => {
+			await boardTitled(p, 'Plan')
+		})
+		await button(row(page, 'My boards', 'Plan'), 'More actions for Plan').focus()
+		await page.keyboard.press('Enter')
+		await page.keyboard.press('ArrowDown')
+		const item = page
+			.getByRole('menu', { name: 'More actions for Plan' })
+			.getByRole('menuitem', { name: 'Duplicate' })
+		await expect(item).toBeFocused()
+		expect(await computed(item, 'outline-style')).toBe('solid')
+		expect(await computed(item, 'outline-width')).toBe('2px')
+		expect(await computed(item, 'outline-color')).toBe('rgb(11, 87, 208)')
 		await page.context().close()
 	})
 })

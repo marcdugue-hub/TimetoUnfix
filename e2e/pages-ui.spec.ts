@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test'
+import type { Browser, Locator, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import {
 	applyProperties,
@@ -54,6 +54,10 @@ import {
 	undo,
 	wheel,
 } from './helpers'
+import { type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
+import { onDocuments } from './helpers/documents'
+import { buildTtufxV2 } from './helpers/files'
+import { boardFromFile, openOwnBoard } from './helpers/templates'
 
 /**
  * Spec `pages`, the controls of the pages (change `pages-ui`): the page control at the top left of
@@ -358,8 +362,8 @@ test.describe('The page control shows the current page', () => {
 	})
 })
 
-test.describe('Each page row has a menu of six actions', () => {
-	test('The menu of actions lists six actions', async ({ page }) => {
+test.describe('Each page row has a menu of seven actions', () => {
+	test('The menu of actions lists seven actions', async ({ page }) => {
 		await seed(page, pagesNamed(['Today', 'Target', 'Detail']))
 		await openPageList(page)
 		await pageActions(page, 'Target').click()
@@ -376,6 +380,7 @@ test.describe('Each page row has a menu of six actions', () => {
 			['Rename', 'false'],
 			['Duplicate', 'false'],
 			['Background color…', 'false'],
+			['Tools…', 'false'],
 			['Delete', 'false'],
 			['Move up', 'false'],
 			['Move down', 'false'],
@@ -389,6 +394,25 @@ test.describe('Each page row has a menu of six actions', () => {
 		await expect(pageListMenu(page)).toBeVisible()
 	})
 
+	test('A local document offers no Export as template', async ({ page }) => {
+		await seed(page, pagesNamed(['Today', 'Target']))
+		await openPageList(page)
+		await pageActions(page, 'Today').click()
+		await expect(pageActionsMenu(page)).toBeVisible()
+		await expect(pageActionsMenu(page).getByRole('menuitem')).toHaveText([
+			'Rename',
+			'Duplicate',
+			'Background color…',
+			'Tools…',
+			'Delete',
+			'Move up',
+			'Move down',
+		])
+		await expect(
+			pageActionsMenu(page).getByRole('menuitem', { name: 'Export as template' }),
+		).toHaveCount(0)
+	})
+
 	test('Escape closes the menu of actions only', async ({ page }) => {
 		await seed(page, pagesNamed(['Today', 'Target', 'Detail']))
 		await openPageList(page)
@@ -399,6 +423,81 @@ test.describe('Each page row has a menu of six actions', () => {
 		await expect(pageListMenu(page)).toBeVisible()
 		await expect(pageActions(page, 'Target')).toBeFocused()
 		await expect(pageActions(page, 'Target')).toHaveAttribute('aria-expanded', 'false')
+	})
+})
+
+test.describe('Each page row has a menu of seven actions', () => {
+	// A signed-in owner's online board (change `personal-page-templates`): a server of its own.
+	const OWNERS = ['pages-tpl-1@example.test', 'pages-tpl-2@example.test']
+	let fake: Fake
+	let server: SignedInServer
+
+	test.beforeAll(async () => {
+		fake = await startFake()
+		server = await startSignedIn(fake, OWNERS)
+	})
+
+	test.afterAll(async () => {
+		await server?.stop()
+		await fake?.stop()
+	})
+
+	/** Owner `i` on its online board of the pages `names`, in `language` when given. */
+	async function onlineBoard(
+		browser: Browser,
+		i: number,
+		names: string[],
+		language?: string,
+	): Promise<Page> {
+		const owner = { email: OWNERS[i] ?? '', name: `Owner ${i}` }
+		const page = await onDocuments(browser, server, owner)
+		const file = buildTtufxV2(
+			names.map((name, at) => ({ id: `p${at + 1}`, name, shapes: [] })),
+			language ? { language } : {},
+		)
+		await openOwnBoard(page, server, await boardFromFile(page, file))
+		return page
+	}
+
+	test("The menu of a signed-in owner's online page holds Export as template", async ({
+		browser,
+	}) => {
+		const page = await onlineBoard(browser, 0, ['Today', 'Target', 'Detail'])
+		const before = await currentPage(page)
+		await openPageList(page)
+		await pageActions(page, 'Target').click()
+		const items = await pageActionsMenu(page)
+			.getByRole('menuitem')
+			.evaluateAll((nodes) =>
+				nodes.map((n) => [n.textContent?.trim() ?? '', n.getAttribute('aria-disabled') ?? 'false']),
+			)
+		expect(items).toEqual([
+			['Rename', 'false'],
+			['Duplicate', 'false'],
+			['Background color…', 'false'],
+			['Tools…', 'false'],
+			['Export as template', 'false'],
+			['Delete', 'false'],
+			['Move up', 'false'],
+			['Move down', 'false'],
+		])
+		expect(await currentPage(page)).toBe(before)
+		await page.context().close()
+	})
+
+	test('Export as template speaks French', async ({ browser }) => {
+		const page = await onlineBoard(browser, 1, ['Crews'], 'fr')
+		await openPageList(page)
+		await pageActions(page, 'Crews').click()
+		const items = await pageActionsMenu(page)
+			.getByRole('menuitem')
+			.evaluateAll((nodes) => nodes.map((n) => n.textContent?.trim() ?? ''))
+		expect(items.slice(3, 6)).toEqual(['Outils…', 'Exporter comme modèle', 'Supprimer'])
+		await pageActionsMenu(page)
+			.getByRole('menuitem', { name: 'Exporter comme modèle', exact: true })
+			.click()
+		await expect(page.getByText('« Crews » a été exporté dans vos modèles.')).toBeVisible()
+		await page.context().close()
 	})
 })
 
@@ -900,7 +999,7 @@ test.describe('The page list works with the keyboard', () => {
 			await page.keyboard.press('ArrowRight')
 			await page.keyboard.press('Enter')
 			await expect(pageActionItem(page, 'rename')).toBeFocused()
-			await down(page, 4)
+			await down(page, 5)
 			await expect(pageActionItem(page, 'moveUp')).toBeFocused()
 			await page.keyboard.press('Enter')
 			await expect.poll(() => pageNames(page)).toEqual(order)
@@ -1255,7 +1354,7 @@ test.describe('The page control and its list are accessible', () => {
 		await actions.click()
 		await expect(actions).toHaveAttribute('aria-expanded', 'true')
 		const menu = page.getByRole('menu', { name: 'Actions for Target' })
-		await expect(menu.getByRole('menuitem')).toHaveCount(6)
+		await expect(menu.getByRole('menuitem')).toHaveCount(7)
 		await menu.getByRole('menuitem', { name: 'Rename' }).click()
 		await expect(page.getByRole('textbox', { name: 'Page name' })).toBeFocused()
 	})
@@ -1316,7 +1415,7 @@ test.describe('The page control and its list are accessible', () => {
 					getComputedStyle(el.parentElement as Element).backgroundColor,
 				]),
 			)
-		expect(actions).toHaveLength(6)
+		expect(actions).toHaveLength(7)
 		const lum = (c: string) => {
 			const [r = 0, g = 0, b = 0] = (c.match(/[\d.]+/g) ?? []).slice(0, 3).map((v) => {
 				const s = Number(v) / 255

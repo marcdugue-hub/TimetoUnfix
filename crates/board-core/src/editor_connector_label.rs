@@ -110,6 +110,7 @@ impl Editor {
                 before,
                 inside_text_box: false,
                 selects_text_box: false,
+                insert_knot: false,
             },
         });
         true

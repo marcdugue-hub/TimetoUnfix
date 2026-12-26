@@ -40,6 +40,14 @@ export interface ToolbarProps {
 	documentSettings?: boolean
 	/** The Share button, which the page focuses again when the dialog closes. */
 	shareButtonRef?: React.Ref<HTMLButtonElement>
+	/**
+	 * Opens the Templates menu (change `insert-page-template`, design D6), or nothing: the button is
+	 * then not shown (a local document, a guest, a reader, an owner without a session, the template
+	 * editor).
+	 */
+	onTemplates?: () => void
+	/** The Templates button, which the menu focuses again when it closes. */
+	templatesButtonRef?: React.Ref<HTMLButtonElement>
 	/** The message of a refused file or of a blocked window, if one is to be shown. */
 	alert: string | null
 	/** A link inside the alert (the blocked window), if it has one. */
@@ -64,6 +72,11 @@ export interface ToolbarProps {
 	helpButtonRef?: React.Ref<HTMLButtonElement>
 	/** The Presentation panel is open (change `presentation-sequence`, design D9). */
 	presentationOpen: boolean
+	/**
+	 * The current page offers the Presentation family (change `page-tool-sets`, design D4): the
+	 * Presentation button is shown only then.
+	 */
+	presentation: boolean
 	/** Opens the Presentation panel when it is closed, closes it when it is open. */
 	onPresentation: () => void
 	/** The id of the Presentation panel, which the button controls. */
@@ -88,6 +101,9 @@ export interface ToolbarProps {
 	 * D2), in the Display group after Share.
 	 */
 	lead?: React.ReactNode
+	/** The commands of the File group left out (the template editor's, change
+	 * `personal-page-templates`, design D10). */
+	hiddenCommands?: ReadonlySet<string>
 	/** The container of the two groups, measured by the page to place the palette under it. */
 	ref?: React.Ref<HTMLDivElement>
 }
@@ -144,6 +160,8 @@ export function Toolbar({
 	propertiesButtonRef,
 	onShare,
 	shareButtonRef,
+	onTemplates,
+	templatesButtonRef,
 	documentSettings = true,
 	alert,
 	alertLink,
@@ -164,6 +182,7 @@ export function Toolbar({
 	onHelp,
 	helpButtonRef,
 	presentationOpen,
+	presentation,
 	onPresentation,
 	presentationPanelId,
 	presentationButtonRef,
@@ -173,6 +192,7 @@ export function Toolbar({
 	lead,
 	status,
 	participants,
+	hiddenCommands,
 	ref,
 }: ToolbarProps) {
 	// What a command of the File group does, by its test id: a later command adds its entry here.
@@ -183,6 +203,7 @@ export function Toolbar({
 		'save-as-button': onSaveAs,
 		'properties-button': onProperties,
 		'export-button': onExport,
+		'templates-button': onTemplates ?? (() => {}),
 		'help-button': onHelp,
 	}
 	// The state and the setter of every switch of the settings panel, by its test id.
@@ -206,7 +227,10 @@ export function Toolbar({
 					style={BAR}
 				>
 					{FILE_COMMANDS.filter(
-						(command) => documentSettings || command.id !== 'properties-button',
+						(command) =>
+							(documentSettings || command.id !== 'properties-button') &&
+							(onTemplates !== undefined || command.id !== 'templates-button') &&
+							!hiddenCommands?.has(command.id),
 					).map((command) => (
 						<IconButton
 							key={command.id}
@@ -215,9 +239,11 @@ export function Toolbar({
 									? propertiesButtonRef
 									: command.id === 'export-button'
 										? exportButtonRef
-										: command.id === 'help-button'
-											? helpButtonRef
-											: undefined
+										: command.id === 'templates-button'
+											? templatesButtonRef
+											: command.id === 'help-button'
+												? helpButtonRef
+												: undefined
 							}
 							label={t(command.label)}
 							// An empty document has nothing to export: the button stays in its place and in
@@ -286,7 +312,7 @@ export function Toolbar({
 						<UiIcon name={AGENT_SKILL_BUTTON.icon} />
 					</IconButton>
 					{/* A toggle that is never shown as pressed: `aria-expanded` tells the state. */}
-					{documentSettings && (
+					{documentSettings && presentation && (
 						<IconButton
 							ref={presentationButtonRef}
 							label={t(PRESENTATION_BUTTON.label)}

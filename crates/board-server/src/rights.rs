@@ -91,6 +91,7 @@ pub(crate) fn allowed(role: &Role, doc: &Document, patch: &Patch) -> bool {
         | PatchOp::PageRename { .. }
         | PatchOp::PageMove { .. }
         | PatchOp::PageBackground { .. }
+        | PatchOp::PageTools { .. }
         | PatchOp::DocumentColors { .. }
         | PatchOp::Settings { .. }
         | PatchOp::Properties { .. } => false,
@@ -242,6 +243,7 @@ mod tests {
             groups: Vec::new(),
             background: None,
             background_ref: None,
+            hidden_tools: Default::default(),
         }
     }
 

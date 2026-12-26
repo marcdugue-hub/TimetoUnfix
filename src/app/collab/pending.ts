@@ -21,6 +21,7 @@ export function keyOf(op: PatchOp): string {
 		case 'pageRename':
 		case 'pageMove':
 		case 'pageBackground':
+		case 'pageTools':
 			return `page:${op.id}`
 		case 'slides':
 			return 'slides'
@@ -48,6 +49,11 @@ export class Pending {
 	/** Records the keys of an own patch sent to the server. */
 	sent(patch: Patch): void {
 		this.inFlight.push(new Set(patch.ops.map(keyOf)))
+	}
+
+	/** The number of own patches in flight (change `board-thumbnails`). */
+	size(): number {
+		return this.inFlight.length
 	}
 
 	/** Forgets every patch in flight: the board was given back. */

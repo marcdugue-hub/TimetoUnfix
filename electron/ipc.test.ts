@@ -12,6 +12,7 @@ import {
 	parseAgentCopy,
 	parseAgentLiveSwitch,
 	parseAgentReply,
+	parseClipboardText,
 	parseExport,
 	parseExports,
 	parseFile,
@@ -714,5 +715,23 @@ describe('The host adapter carries the live mode', () => {
 		]) {
 			expect(parseAgentReply(args), JSON.stringify(args)).toBeNull()
 		}
+	})
+})
+
+describe('The menus use the clipboard of the system in the desktop app', () => {
+	it('has a channel to read and a channel to write the clipboard', () => {
+		const channels = CHANNELS as Record<string, string>
+		expect(channels.readClipboard).toBe('ttufx:read-clipboard')
+		expect(channels.writeClipboardText).toBe('ttufx:write-clipboard-text')
+	})
+
+	it('a write takes exactly one text', () => {
+		expect(parseClipboardText(['copy'])).toBe('copy')
+		expect(parseClipboardText([''])).toBe('')
+		expect(parseClipboardText([3])).toBeNull()
+		expect(parseClipboardText([null])).toBeNull()
+		expect(parseClipboardText([{ text: 'copy' }])).toBeNull()
+		expect(parseClipboardText([])).toBeNull()
+		expect(parseClipboardText(['a', 'b'])).toBeNull()
 	})
 })
