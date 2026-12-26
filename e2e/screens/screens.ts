@@ -228,4 +228,16 @@ export const SCREENS: readonly Screen[] = [
 			'A reader who joined with the reader link, on a board holding a few shapes, a legend and a card: its page list closed, the zoom cluster with the Hand tool button, and no palette drawn',
 	},
 	{ name: 'reader-board-fr', online: true, title: 'The screen of reader-board in French' },
+	{
+		name: 'palette-drag',
+		online: false,
+		title:
+			'The Crew tile dragged over a Base holding a Crew bar: the ghost of the new bar at half opacity and the guide of its left edge',
+	},
+	{
+		name: 'palette-drop',
+		online: false,
+		title:
+			'The same board after the drop: the new Crew bar selected in the Base, no ghost, no guide',
+	},
 ]

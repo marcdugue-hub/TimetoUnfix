@@ -10,7 +10,7 @@ use self::avatars::Extent;
 use self::resizing::Resizing;
 use self::text_edit::Click;
 use crate::brush::Path;
-use crate::delta::{Camera, Composition, Delta, GroupOutline, Guide, Outline};
+use crate::delta::{Camera, Composition, Delta, DropGhost, GroupOutline, Guide, Outline};
 use crate::geometry::{
     Bounds, BoxSpec, Part, Poly, Pt, TranslateClamp, circle_polygon, diamond_polygon,
     distance_to_outline, ellipse_polygon, point_in_convex, polygon_bounds, pt, rect_polygon,
@@ -33,8 +33,9 @@ use board_model::{
 };
 
 /// Screen pixels the pointer must travel before a press becomes a drag
-/// (`board-interaction`, Pointing before dragging).
-const DRAG_DISTANCE: f64 = 4.0;
+/// (`board-interaction`, Pointing before dragging). The page reads it for a palette drag through
+/// the binding (change `palette-drag-drop`, design D4).
+pub const DRAG_DISTANCE: f64 = 4.0;
 /// Screen pixels around a Base outline, or a member, that still count as a hit
 /// (`board-interaction`, Selecting shapes).
 const HIT_MARGIN: f64 = 3.0;
@@ -198,6 +199,14 @@ struct Drawing {
     counter: u64,
 }
 
+/// A palette tile dragged over the board (change `palette-drag-drop`, design D3): the ghost of the
+/// drop and the guides it snaps to, session view data that is never recorded.
+#[derive(Debug)]
+struct Dropping {
+    ghost: DropGhost,
+    guides: Vec<Guide>,
+}
+
 /// The gesture in progress. A box around a variant would add an allocation on the first move of
 /// every drag for no gain: the enum lives in the editor and is moved as a whole.
 #[allow(clippy::large_enum_variant)]
@@ -229,6 +238,8 @@ enum Gesture {
     /// A press on a knot or a control handle of the selected curve (see
     /// `editor_connector_path.rs`).
     PathDrag(connector_path::PathDrag),
+    /// A palette tile dragged over the board (change `palette-drag-drop`, design D3).
+    Dropping(Dropping),
     /// Escape was pressed: ignore everything until the pointer is released.
     Canceled,
 }
@@ -1004,6 +1015,13 @@ impl Editor {
             Input::SetToolColumn { .. } => {}
             Input::SetHeld { .. } => {}
             Input::ClearSelection { .. } => self.selection.clear(),
+            Input::PaletteDrag { kind, x, y, .. } => self.palette_drag(&kind, pt(x, y)),
+            Input::PaletteDrop { kind, x, y, .. } => self.palette_drop(&kind, pt(x, y)),
+            Input::PaletteDragEnd { .. } => {
+                if matches!(self.gesture, Gesture::Dropping(_)) {
+                    self.gesture = Gesture::Idle;
+                }
+            }
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
         self.drop_held();
@@ -1158,6 +1176,36 @@ impl Editor {
         };
     }
 
+    /// The release of a palette tile over the board at the screen point `screen` (change
+    /// `palette-drag-drop`, design D3): a kind the current page does not offer is refused, as
+    /// `set_tool` refuses it.
+    fn palette_drop(&mut self, kind: &str, screen: Pt) {
+        if !matches!(self.gesture, Gesture::Idle | Gesture::Dropping(_)) {
+            return;
+        }
+        self.gesture = Gesture::Idle;
+        let kind = KindId::new(kind);
+        if definition(&kind).is_some_and(|d| self.offers(ToolFamily::of(d.family))) {
+            let center = self.screen_to_doc(screen);
+            self.drop_shape(&kind, center);
+        }
+    }
+
+    /// The pointer of a palette tile over the board at the screen point `screen` (change
+    /// `palette-drag-drop`, design D3): the ghost takes the place the drop would give, with its
+    /// guides. Ignored while another gesture runs; a kind the page does not offer has no ghost.
+    fn palette_drag(&mut self, kind: &str, screen: Pt) {
+        if !matches!(self.gesture, Gesture::Idle | Gesture::Dropping(_)) {
+            return;
+        }
+        let kind = KindId::new(kind);
+        let center = self.screen_to_doc(screen);
+        self.gesture = match self.drop_preview(&kind, center) {
+            Some((ghost, guides)) => Gesture::Dropping(Dropping { ghost, guides }),
+            None => Gesture::Idle,
+        };
+    }
+
     /// The tool families the current page offers to the session (change `page-tool-sets`, design
     /// D3): those its tool set does not hide in the column of the session, in their order; none
     /// for a session that follows no column.
@@ -1263,6 +1311,7 @@ impl Editor {
         let slides = self.slides_to_send(reset);
         let (guides, size_guides) = match &self.gesture {
             Gesture::Translating(t) => (t.guides.clone(), Vec::new()),
+            Gesture::Dropping(d) => (d.guides.clone(), Vec::new()),
             Gesture::Resizing(r) => (r.guides.clone(), r.size_guides.clone()),
             _ => (Vec::new(), Vec::new()),
         };
@@ -1341,6 +1390,10 @@ impl Editor {
             patch,
             lock_state: self.lock_state(),
             path_handles: self.path_handles(),
+            drop_ghost: match &self.gesture {
+                Gesture::Dropping(d) => Some(d.ghost.clone()),
+                _ => None,
+            },
         }
     }
 
@@ -1746,7 +1799,7 @@ impl Editor {
             Gesture::SlideLabel(g) => self.finish_slide(g),
             Gesture::PathDrag(g) => self.finish_path_drag(g),
             Gesture::Pointing(p) => self.finish_pointing(p),
-            Gesture::Brushing(_) | Gesture::Canceled | Gesture::Idle => {}
+            Gesture::Brushing(_) | Gesture::Canceled | Gesture::Idle | Gesture::Dropping(_) => {}
         }
     }
 
@@ -2254,6 +2307,10 @@ impl Editor {
                 self.cancel_drawing(d);
                 self.gesture = Gesture::Canceled;
             }
+            // A palette drag ends with nothing recorded, the tool and the selection kept (change
+            // `palette-drag-drop`, design D3): the release of the tile is not a release of the
+            // board, so nothing waits for it.
+            Gesture::Dropping(_) => self.gesture = Gesture::Idle,
             // The press already started is canceled, so its release creates nothing.
             Gesture::Creating(_) => {
                 self.tool = None;

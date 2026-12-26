@@ -530,3 +530,28 @@ describe('The theme of the page', () => {
 		expect(offenders).toEqual([])
 	})
 })
+
+/**
+ * The drag of a palette tile (change `palette-drag-drop`, design D4): `src/app/palette/` holds pure
+ * logic; it neither fetches nor opens a socket, and takes no value from the core or from
+ * `src/app/collab/` (every rule of a drop stays in the core, reached through the gateway).
+ */
+describe('The palette drag controller of the page', () => {
+	const files = sourceFiles(SRC)
+	const rel = (f: string) => relative(SRC, f).split('\\').join('/')
+
+	it('keeps the palette drag controller from the network and the core', () => {
+		const views = files.filter((f) => rel(f).startsWith('app/palette/'))
+		expect(views.length).toBeGreaterThan(0)
+		const offenders = views
+			.filter((f) => {
+				const text = readFileSync(f, 'utf8')
+				return (
+					/\bfetch\s*\(|\bnew\s+WebSocket\b|\bXMLHttpRequest\b/.test(text) ||
+					imports(text).some((i) => /(^|\/)(collab|core-pkg)\//.test(i.from) && !i.typeOnly)
+				)
+			})
+			.map(rel)
+		expect(offenders).toEqual([])
+	})
+})

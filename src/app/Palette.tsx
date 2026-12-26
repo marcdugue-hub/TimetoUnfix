@@ -2,8 +2,10 @@ import type { ComponentProps, Ref } from 'react'
 import type { ShapeDef, Stage, ToolFamily } from '../core-pkg/board'
 import type { Key } from '../i18n'
 import { IconButton, UiIcon } from './IconButton'
+import type { DragPointer } from './palette/drag'
 import { type PaletteCommandId, paletteGroups } from './paletteGroups'
 import { Tile } from './Tile'
+import { useTileDrag } from './useTileDrag'
 
 interface Props {
 	t: (key: Key) => string
@@ -31,6 +33,20 @@ interface Props {
 	/** The Import image button: asks the host for image files. A command too, never a pressed tile. */
 	onImportImage: () => void
 	cardsButtonRef?: Ref<HTMLButtonElement>
+	/**
+	 * The drag of a tile onto the board (change `palette-drag-drop`, design D4): the drag distance
+	 * of the core, and the moves, the release and the cancel of a drag. Absent, a tile only arms.
+	 */
+	drag?: TileDrag
+}
+
+/** What the palette reports of a tile dragged onto the board. */
+export interface TileDrag {
+	/** The drag distance, in screen pixels (the core's). */
+	distance: number
+	onMove: (kind: string, pointer: DragPointer) => void
+	onDrop: (kind: string, pointer: DragPointer) => void
+	onCancel: () => void
 }
 
 /** What the palette needs to draw one command button. */
@@ -62,7 +78,9 @@ export function Palette({
 	onCards,
 	onImportImage,
 	cardsButtonRef,
+	drag,
 }: Props) {
+	const tileHandlers = useTileDrag(drag)
 	// The commands of the groups: the Legend button inserts the legend or finds it (its name is the
 	// name of the legend kind, spec `legend` design D6); the Cards button opens the cards dialog
 	// (spec `unfix-cards`); the Import image button opens the chooser of the host (spec `image-import`).
@@ -109,6 +127,7 @@ export function Palette({
 								pressed={tool === def.key}
 								placement="right"
 								onClick={() => onTool(def.key)}
+								{...tileHandlers(def.key)}
 							>
 								<Tile def={def} stages={stages} />
 							</IconButton>

@@ -213,6 +213,19 @@ pub struct Guide {
     pub to: f64,
 }
 
+/// The ghost of a palette tile dragged over the board (change `palette-drag-drop`, design D3): the
+/// kind and the box the drop would give, in document units. Session view data, never stored.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct DropGhost {
+    pub kind: String,
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
 /// The box of a shape a size marker is drawn on, in document coordinates.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]
@@ -423,4 +436,9 @@ pub struct Delta {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub path_handles: Option<PathHandles>,
+    /// The ghost of a palette tile dragged over the board (change `palette-drag-drop`, design D3),
+    /// absent otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub drop_ghost: Option<DropGhost>,
 }

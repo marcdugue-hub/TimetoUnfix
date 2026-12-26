@@ -5,13 +5,15 @@
 use std::collections::BTreeSet;
 
 use board_model::Shape;
-use board_model::{Avatar, KindId, ShapeDef, ShapeId, definition};
+use board_model::{Avatar, KindId, ShapeDef, ShapeId, ToolFamily, definition};
 
-use super::{Drawing, Editor, shape_polygon};
+use super::{Drawing, Editor, shape_polygon, turned_bounds};
+use crate::delta::{DropGhost, Guide};
 use crate::drawing::drawn_box;
 use crate::geometry::{Pt, pt};
 use crate::grid;
 use crate::groups::normalize;
+use crate::guides;
 use crate::history::{Entry, Op};
 use crate::ids::issue_id_in;
 use crate::input::Mods;
@@ -23,7 +25,31 @@ impl Editor {
     /// it as one undo step, disarms the tool and selects the new shape.
     pub(super) fn create_shape(&mut self, kind: &KindId, center: Pt) {
         let Some(def) = definition(kind) else { return };
-        let id = issue_id_in(&mut self.doc, self.author_seed.as_deref(), kind);
+        let placed = self.creation_box(kind, def, center, false);
+        self.insert_created(kind, def, placed);
+    }
+
+    /// The drop of a palette tile (change `palette-drag-drop`, design D2): the creation of a click
+    /// placement at `center`, the armed tool kept as it was.
+    pub(super) fn drop_shape(&mut self, kind: &KindId, center: Pt) {
+        let Some(def) = definition(kind) else { return };
+        let tool = self.tool.clone();
+        let placed = self.creation_box(kind, def, center, true);
+        self.insert_created(kind, def, placed);
+        self.tool = tool;
+    }
+
+    /// Where a new shape of `kind` centred on `center` goes, at the default size of its kind: its
+    /// top-left corner and its final centre (change `palette-drag-drop`, design D2). With
+    /// `with_guides` (a drop) and the guides on, the box first snaps to the alignment guides as a
+    /// move does, and the magnet only moves the axes a guide left free.
+    fn creation_box(
+        &self,
+        kind: &KindId,
+        def: &ShapeDef,
+        center: Pt,
+        with_guides: bool,
+    ) -> CreationBox {
         // The magnet puts the top-left corner of the new shape on the nearest dots, at the default
         // size; the center used for the parent and the Base placement is the one of that box, so
         // the placement wins over the magnet when it moves the Base (design D3).
@@ -31,30 +57,90 @@ impl Editor {
         let (w, h) = self.default_size_of(def);
         let mut x = center.x - w / 2.0;
         let mut y = center.y - h / 2.0;
+        let (mut guide_x, mut guide_y) = (false, false);
+        if with_guides && self.doc.settings.guides {
+            let start = turned_bounds(&self.new_shape(kind, def, ShapeId::new(""), x, y));
+            let refs = self.reference_boxes(&BTreeSet::new());
+            let threshold = guides::GUIDE_THRESHOLD / self.camera.zoom;
+            let (shift_x, shift_y) = guides::shift_axes(&start, &refs, threshold);
+            x += shift_x.unwrap_or(0.0);
+            y += shift_y.unwrap_or(0.0);
+            (guide_x, guide_y) = (shift_x.is_some(), shift_y.is_some());
+        }
         if self.doc.settings.snap {
-            x = grid::snap(x);
-            y = grid::snap(y);
+            if !guide_x {
+                x = grid::snap(x);
+            }
+            if !guide_y {
+                y = grid::snap(y);
+            }
         }
         let mut center = pt(x + w / 2.0, y + h / 2.0);
-        let mut shape = self.new_shape(kind, def, id.clone(), x, y);
-        if is_base(&shape) && self.doc.settings.non_overlap {
+        let probe = self.new_shape(kind, def, ShapeId::new(""), x, y);
+        let mut placed = false;
+        if is_base(&probe) && self.doc.settings.non_overlap {
             // Only a Base is subject to the rule. The place found is the place recorded, so redo
             // does not run the search again.
             let at = place(
                 center,
-                |c| vec![centered_polygon(&shape, c)],
+                |c| vec![centered_polygon(&probe, c)],
                 &self.footprints(),
             );
-            shape.x = at.x - shape.w / 2.0;
-            shape.y = at.y - shape.h / 2.0;
+            x = at.x - w / 2.0;
+            y = at.y - h / 2.0;
+            placed = at != center;
             center = at;
         }
+        // The guides are those of the final place, none when the Base placement moved it (as a
+        // move drops the guides of a clamped position).
+        let guides = if with_guides && self.doc.settings.guides && !placed {
+            let refs = self.reference_boxes(&BTreeSet::new());
+            let margin = guides::GUIDE_MARGIN / self.camera.zoom;
+            let at = Shape { x, y, ..probe };
+            guides::alignments(&turned_bounds(&at), &refs, margin)
+        } else {
+            Vec::new()
+        };
+        CreationBox {
+            x,
+            y,
+            w,
+            h,
+            center,
+            guides,
+        }
+    }
+
+    /// The ghost of a drop of `kind` centred on `center` and its guides (change
+    /// `palette-drag-drop`, design D3), or `None` for a kind the current page does not offer.
+    pub(super) fn drop_preview(
+        &self,
+        kind: &KindId,
+        center: Pt,
+    ) -> Option<(DropGhost, Vec<Guide>)> {
+        let def = definition(kind).filter(|d| self.offers(ToolFamily::of(d.family)))?;
+        let b = self.creation_box(kind, def, center, true);
+        let ghost = DropGhost {
+            kind: kind.0.clone(),
+            x: b.x,
+            y: b.y,
+            w: b.w,
+            h: b.h,
+        };
+        Some((ghost, b.guides))
+    }
+
+    /// Inserts a new shape of `kind` at the place `placed`, in its rank of the paint order and in
+    /// its parent, and records it as one undo step.
+    fn insert_created(&mut self, kind: &KindId, def: &ShapeDef, placed: CreationBox) {
+        let id = issue_id_in(&mut self.doc, self.author_seed.as_deref(), kind);
+        let mut shape = self.new_shape(kind, def, id, placed.x, placed.y);
         let index = self.paint_index(def.layer);
         // The parent is the topmost container drawn below the shape, at its final place: after the
         // magnet and after the Base placement (design D3.1). A kind that cannot be contained (the
         // Post-it) has none.
         shape.parent = if def.role.contained {
-            parent_for(&self.doc, index, center)
+            parent_for(&self.doc, index, placed.center)
         } else {
             None
         };
@@ -65,7 +151,7 @@ impl Editor {
     /// A new shape of `kind` at `(x, y)`, at the default size of its kind, with no parent: the
     /// fields every creation starts from (a click and a drawing).
     pub(super) fn new_shape(
-        &mut self,
+        &self,
         kind: &KindId,
         def: &ShapeDef,
         id: ShapeId,
@@ -331,6 +417,19 @@ impl Editor {
             .rposition(|s| effective_layer(s) <= layer)
             .map_or(0, |i| i + 1)
     }
+}
+
+/// The place of a new shape: its top-left corner and its centre, after the magnet and the Base
+/// placement.
+#[derive(Debug, Clone)]
+struct CreationBox {
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+    center: Pt,
+    /// The alignment guides of the place, for the ghost of a drop.
+    guides: Vec<Guide>,
 }
 
 /// The polygon of `shape` moved so that its center is `center`.

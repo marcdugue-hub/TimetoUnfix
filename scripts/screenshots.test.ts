@@ -40,6 +40,16 @@ describe('The reader board screens are declared', () => {
 	})
 })
 
+describe('The palette drag screens are declared', () => {
+	it('The palette drag screens are declared', () => {
+		const names = ['palette-drag', 'palette-drop']
+		for (const name of names) expect(SCREENS.find((s) => s.name === name)?.online, name).toBe(false)
+		expect(expectedShots(selectScreens(SCREENS, names)).sort()).toEqual(
+			names.map((n) => `${n}.png`).sort(),
+		)
+	})
+})
+
 describe('The Hand tool screens are declared', () => {
 	it('The Hand tool screens are declared', () => {
 		const names = ['hand-tool-off', 'hand-tool-on', 'hand-tool-drag']
@@ -189,11 +199,18 @@ describe('The navigation screens are declared', () => {
 			// The two of the reader's board (change `reader-palette-empty`, online).
 			'reader-board',
 			'reader-board-fr',
+			// The two of the drag of a palette tile (change `palette-drag-drop`, local).
+			'palette-drag',
+			'palette-drop',
 		]
 		expect(SCREENS.map((s) => s.name)).toEqual(declared)
 		expect(expectedShots(selectScreens(SCREENS, []))).toEqual(
 			declared.flatMap((n) =>
-				n === 'flowchart-symbols' || n === 'connector-path' || n === 'connector-orthogonal'
+				n === 'flowchart-symbols' ||
+				n === 'connector-path' ||
+				n === 'connector-orthogonal' ||
+				n === 'palette-drag' ||
+				n === 'palette-drop'
 					? [`${n}.png`]
 					: [`${n}.png`, `${n}--themed.png`],
 			),

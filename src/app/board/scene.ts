@@ -3,6 +3,7 @@ import type {
 	Camera,
 	Connector,
 	Delta,
+	DropGhost,
 	GroupOutline,
 	Guide,
 	LegendRow,
@@ -260,6 +261,12 @@ export class Scene {
 	/** The guides of a running gesture: in camera space, above the shapes and below the overlay. */
 	private readonly guidesLayer: SVGGElement
 	private guidesSignature = ''
+	/**
+	 * The ghost of a palette tile dragged over the board (change `palette-drag-drop`, design D4):
+	 * in camera space, above the shapes and below the guides, half transparent, taking no press.
+	 */
+	private readonly ghostLayer: SVGGElement
+	private ghostSignature = ''
 	private readonly overlay: SVGGElement
 	/** The resize handles: in screen pixels, outside the camera group, so they keep their size. */
 	private readonly handles: SVGGElement
@@ -398,8 +405,10 @@ export class Scene {
 		this.shapes = svg('g')
 		this.guidesLayer = svg('g', { 'pointer-events': 'none' })
 		this.guidesLayer.setAttribute('data-testid', 'guides')
+		this.ghostLayer = svg('g', { 'pointer-events': 'none', opacity: 0.5 })
+		this.ghostLayer.setAttribute('data-testid', 'drop-ghost')
 		this.overlay = svg('g', { 'pointer-events': 'none' })
-		this.camera.append(this.shapes, this.guidesLayer, this.overlay)
+		this.camera.append(this.shapes, this.ghostLayer, this.guidesLayer, this.overlay)
 		this.groupOutlines = svg('g', { 'pointer-events': 'none' })
 		this.brush = svg('g', { 'pointer-events': 'none' })
 		this.handles = svg('g')
@@ -533,6 +542,7 @@ export class Scene {
 		this.lastCamera = delta.camera
 		this.drawCamera(this.viewOverride ?? delta.camera)
 		this.drawFrames(delta.camera)
+		this.drawGhost(delta.dropGhost)
 		this.drawGuides(delta.guides, delta.sizeGuides)
 		this.drawBrush(delta.brush, delta.camera)
 		this.drawHandles(delta)
@@ -1705,6 +1715,57 @@ export class Scene {
 			nodes.push(plusAt((brush.tip.x - c.x) * c.zoom, (brush.tip.y - c.y) * c.zoom))
 		}
 		this.brush.replaceChildren(...nodes)
+	}
+
+	/**
+	 * The ghost of a dragged palette tile (change `palette-drag-drop`, design D4): the figure of its
+	 * kind at the box the drop would give, drawn by the functions that draw its shape (the figure,
+	 * the avatar, the disc and its pictogram), so that it cannot disagree with the shape. A kind
+	 * whose figure paints nothing shows the dashed outline of its box.
+	 */
+	private drawGhost(ghost: DropGhost | undefined): void {
+		const signature = ghost ? `${ghost.kind},${ghost.x},${ghost.y},${ghost.w},${ghost.h}` : ''
+		if (signature === this.ghostSignature) return
+		this.ghostSignature = signature
+		if (!ghost) {
+			this.ghostLayer.replaceChildren()
+			return
+		}
+		const def = this.definitions.get(ghost.kind)
+		const { w, h } = ghost
+		const group = svg('g', { transform: `translate(${ghost.x} ${ghost.y})` })
+		group.setAttribute('data-kind', ghost.kind)
+		const marker = isMarker(def, w, h)
+		const iconFill = def?.icon ? DISC_FILL : undefined
+		const drawing = def?.avatar
+			? avatarLayer(def.avatar, undefined, w, h)
+			: [
+					...figure(
+						def,
+						w,
+						h,
+						false,
+						1,
+						undefined,
+						def?.numbered ? { number: badgeNumber(undefined), stages: this.stages } : undefined,
+					),
+					...(marker ? markerLayer(def, w, h, iconFill) : iconLayer(def, w, h, iconFill)),
+				]
+		if (drawing.length === 0) {
+			const outline = svg('rect', {
+				width: w,
+				height: h,
+				fill: 'none',
+				stroke: SELECTION_COLOR,
+				'stroke-width': 1,
+				'stroke-dasharray': '4 3',
+				'vector-effect': 'non-scaling-stroke',
+			})
+			outline.setAttribute('data-part', 'body')
+			drawing.push(outline)
+		}
+		group.append(...drawing)
+		this.ghostLayer.replaceChildren(group)
 	}
 
 	/**

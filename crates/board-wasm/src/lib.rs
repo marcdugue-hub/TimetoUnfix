@@ -119,6 +119,13 @@ pub fn max_image_bytes() -> u32 {
     image::MAX_BYTES as u32
 }
 
+/// The drag distance of the board, in screen pixels (change `palette-drag-drop`, design D4): the
+/// page starts a palette drag at the same distance as a drag on the board, without repeating it.
+#[wasm_bindgen]
+pub fn drag_distance() -> f64 {
+    board_core::editor::DRAG_DISTANCE
+}
+
 /// The rows of the legend (spec `legend`, design D3): a key and numbers each, never a text. The page
 /// names them in the language of the document.
 #[derive(Debug, Clone, PartialEq, Serialize, Tsify)]
