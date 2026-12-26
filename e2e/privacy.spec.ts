@@ -392,4 +392,26 @@ test.describe('The privacy page shows its sections as cards', () => {
 		expect(await scrolls(page.locator('html'))).toBe(true)
 		await context.close()
 	})
+
+	test('The first list of a privacy card sits as close to its heading as a first paragraph', async ({
+		browser,
+	}) => {
+		const context = await browser.newContext({
+			locale: 'en-US',
+			viewport: { width: 1280, height: 800 },
+		})
+		const page = await context.newPage()
+		await page.goto(privacyPage(server))
+		await expect(page.getByRole('heading', { level: 1, name: 'Privacy' })).toBeVisible()
+		/** The space between the heading of the section `name` and the first block after it. */
+		const gap = (name: string) =>
+			privacySection(page, name).evaluate((section) => {
+				const heading = section.querySelector('h2')
+				const next = heading?.nextElementSibling
+				if (!heading || !next) throw new Error('no heading or block')
+				return next.getBoundingClientRect().top - heading.getBoundingClientRect().bottom
+			})
+		expect(await gap('How long')).toBe(await gap('What is stored'))
+		await context.close()
+	})
 })
