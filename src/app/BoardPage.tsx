@@ -102,7 +102,7 @@ import { LockBar } from './LockBar'
 import { LaserLayer } from './laser/LaserLayer'
 import type { LaserHand, LaserPointer } from './laser/LaserPointer'
 import { ContextMenu } from './menu/ContextMenu'
-import { Palette } from './Palette'
+import { Palette, type TileDrag } from './Palette'
 import { PostItToolbar } from './PostItToolbar'
 import { PageControl } from './pages/PageControl'
 import { CursorLayer } from './presence/CursorLayer'
@@ -669,6 +669,21 @@ export function BoardPage({
 		setHelpOpen(false)
 		requestAnimationFrame(() => helpButtonRef.current?.focus())
 	}, [])
+
+	// The drag of a palette tile onto the board (change `palette-drag-drop`, design D4): the palette
+	// reports the pointer, the gateway decides where it is and the core places; no state is set
+	// here, so that no pointer move renders the page.
+	const tileDrag = useMemo<TileDrag>(
+		() => ({
+			get distance() {
+				return gateway.current?.dragDistance() ?? Number.POSITIVE_INFINITY
+			},
+			onMove: (kind, pointer) => gateway.current?.paletteDrag(kind, pointer),
+			onDrop: (kind, pointer) => gateway.current?.paletteDrop(kind, pointer),
+			onCancel: () => gateway.current?.paletteDragEnd(),
+		}),
+		[],
+	)
 
 	// The Cards command is a toggle (spec `unfix-cards`): it opens the dialog when it is closed and
 	// closes it when it is open. A text still being typed ends as it does for any other press on
@@ -1806,6 +1821,7 @@ export function BoardPage({
 					onCards={toggleCards}
 					onImportImage={() => void gateway.current?.importImages()}
 					cardsButtonRef={cardsButtonRef}
+					drag={tileDrag}
 				/>
 			)}
 			<PresentationPanel

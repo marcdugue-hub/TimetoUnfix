@@ -46,6 +46,7 @@ export function IconButton({
 	placement = 'below',
 	className = '',
 	children,
+	onPointerDown,
 	...rest
 }: Props) {
 	const { handlers, tooltip } = useTooltip(hint ?? label, placement)
@@ -68,6 +69,12 @@ export function IconButton({
 				{...state}
 				{...handlers}
 				{...rest}
+				// A press hides the tooltip, and still reaches a handler of the caller (a palette tile
+				// that starts a drag, change `palette-drag-drop`).
+				onPointerDown={(e) => {
+					handlers.onPointerDown()
+					onPointerDown?.(e)
+				}}
 			>
 				{children}
 			</button>

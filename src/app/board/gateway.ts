@@ -564,6 +564,16 @@ function reasonOf(code: ImageCode): ImageReason {
 	return code
 }
 
+/** What the gateway reads of the pointer of a palette drag (change `palette-drag-drop`). */
+export interface PalettePointer {
+	clientX: number
+	clientY: number
+	shiftKey: boolean
+	altKey: boolean
+	ctrlKey: boolean
+	metaKey: boolean
+}
+
 function modsOf(e: {
 	shiftKey: boolean
 	altKey: boolean
@@ -730,6 +740,8 @@ export class BoardGateway {
 	private deviceViewOnly = false
 	/** What `setReadOnly` last asked (the connection, the role). */
 	private readOnlyAsked = false
+	/** A palette drag is previewed on the board (change `palette-drag-drop`, design D4). */
+	private dropPreviewed = false
 	/** The fingers on the board (change `mobile-touch`, design D3). */
 	private readonly touch = new TouchTracker({
 		deviceClass: () => this.deviceClass,
@@ -968,6 +980,57 @@ export class BoardGateway {
 	 */
 	dragDistance(): number {
 		return drag_distance()
+	}
+
+	/**
+	 * A palette tile dragged to a client point (change `palette-drag-drop`, design D4): over the
+	 * board the core previews the drop; elsewhere the preview ends, once.
+	 */
+	paletteDrag(kind: string, pointer: PalettePointer): void {
+		if (this.overBoard(pointer)) {
+			this.dropPreviewed = true
+			this.send({
+				type: 'paletteDrag',
+				kind,
+				...this.local(pointer),
+				mods: modsOf(pointer),
+				t: performance.now(),
+			})
+		} else if (this.dropPreviewed) this.paletteDragEnd()
+	}
+
+	/**
+	 * A palette tile released at a client point (design D4): over an editable board, one element of
+	 * its kind is created there as a click placement creates it; elsewhere nothing.
+	 */
+	paletteDrop(kind: string, pointer: PalettePointer): void {
+		if (!this.overBoard(pointer) || this.readOnly()) {
+			this.paletteDragEnd()
+			return
+		}
+		this.dropPreviewed = false
+		this.send({
+			type: 'paletteDrop',
+			kind,
+			...this.local(pointer),
+			mods: modsOf(pointer),
+			t: performance.now(),
+		})
+	}
+
+	/** A palette drag ends with nothing dropped (design D4): the preview goes, nothing recorded. */
+	paletteDragEnd(): void {
+		this.dropPreviewed = false
+		this.send({ type: 'paletteDragEnd', t: performance.now() })
+	}
+
+	/**
+	 * The client point is over the board (design D4): the topmost element there is the board or
+	 * inside it, not a toolbar, a panel, a dialog or the palette drawn over it.
+	 */
+	private overBoard(pointer: { clientX: number; clientY: number }): boolean {
+		const hit = document.elementFromPoint(pointer.clientX, pointer.clientY)
+		return hit !== null && this.root.contains(hit)
 	}
 
 	/**
