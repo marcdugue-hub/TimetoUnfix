@@ -28,35 +28,73 @@ export interface PaletteDragCallbacks {
 
 export class PaletteDragController {
 	readonly callbacks: PaletteDragCallbacks
+	/** The tile pressed and where, while the pointer is followed. */
+	private pressed: { kind: string; x: number; y: number } | null = null
+	private running = false
+	private swallow = false
 
 	constructor(callbacks: PaletteDragCallbacks) {
 		this.callbacks = callbacks
 	}
 
 	/** A press on the tile of `kind`; true when the controller follows the pointer. */
-	press(_kind: string, _pointer: DragPointer): boolean {
-		return false
+	press(kind: string, pointer: DragPointer): boolean {
+		this.pressed = { kind, x: pointer.clientX, y: pointer.clientY }
+		this.running = false
+		this.swallow = false
+		return true
 	}
 
-	move(_pointer: DragPointer): void {}
+	move(pointer: DragPointer): void {
+		const pressed = this.pressed
+		if (!pressed) return
+		if (!this.running) {
+			const far = Math.hypot(pointer.clientX - pressed.x, pointer.clientY - pressed.y)
+			if (far < this.callbacks.distance) return
+			this.running = true
+		}
+		this.callbacks.onMove(pressed.kind, pointer)
+	}
 
-	release(_pointer: DragPointer): void {}
+	release(pointer: DragPointer): void {
+		const pressed = this.pressed
+		this.pressed = null
+		if (!pressed || !this.running) return
+		this.running = false
+		this.swallow = true
+		this.callbacks.onDrop(pressed.kind, pointer)
+	}
 
 	/** Escape: true when a drag was cancelled. */
 	escape(): boolean {
-		return false
+		if (!this.running) return false
+		this.cancel()
+		return true
 	}
 
 	/** The capture of the pointer was lost: the drag ends with nothing dropped. */
-	lost(): void {}
+	lost(): void {
+		if (this.running) this.cancel()
+		this.pressed = null
+	}
 
 	/** A drag is running. */
 	dragging(): boolean {
-		return false
+		return this.running
 	}
 
 	/** True once after a drag: the click the release fires on the tile must not arm its tool. */
 	swallowClick(): boolean {
-		return false
+		const swallow = this.swallow
+		this.swallow = false
+		return swallow
+	}
+
+	/** Ends a running drag with nothing dropped; the click the release fires is swallowed. */
+	private cancel(): void {
+		this.running = false
+		this.pressed = null
+		this.swallow = true
+		this.callbacks.onCancel()
 	}
 }
