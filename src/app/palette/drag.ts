@@ -39,6 +39,8 @@ export class PaletteDragController {
 
 	/** A press on the tile of `kind`; true when the controller follows the pointer. */
 	press(kind: string, pointer: DragPointer): boolean {
+		// A finger never drags a tile: its tap stays the click that arms the tool (design D6).
+		if (pointer.pointerType === 'touch') return false
 		this.pressed = { kind, x: pointer.clientX, y: pointer.clientY }
 		this.running = false
 		this.swallow = false
