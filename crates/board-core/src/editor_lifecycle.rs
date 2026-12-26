@@ -5,9 +5,10 @@
 use std::collections::BTreeSet;
 
 use board_model::Shape;
-use board_model::{Avatar, KindId, ShapeDef, ShapeId, definition};
+use board_model::{Avatar, KindId, ShapeDef, ShapeId, ToolFamily, definition};
 
 use super::{Drawing, Editor, shape_polygon, turned_bounds};
+use crate::delta::{DropGhost, Guide};
 use crate::drawing::drawn_box;
 use crate::geometry::{Pt, pt};
 use crate::grid;
@@ -76,6 +77,7 @@ impl Editor {
         }
         let mut center = pt(x + w / 2.0, y + h / 2.0);
         let probe = self.new_shape(kind, def, ShapeId::new(""), x, y);
+        let mut placed = false;
         if is_base(&probe) && self.doc.settings.non_overlap {
             // Only a Base is subject to the rule. The place found is the place recorded, so redo
             // does not run the search again.
@@ -86,9 +88,46 @@ impl Editor {
             );
             x = at.x - w / 2.0;
             y = at.y - h / 2.0;
+            placed = at != center;
             center = at;
         }
-        CreationBox { x, y, center }
+        // The guides are those of the final place, none when the Base placement moved it (as a
+        // move drops the guides of a clamped position).
+        let guides = if with_guides && self.doc.settings.guides && !placed {
+            let refs = self.reference_boxes(&BTreeSet::new());
+            let margin = guides::GUIDE_MARGIN / self.camera.zoom;
+            let at = Shape { x, y, ..probe };
+            guides::alignments(&turned_bounds(&at), &refs, margin)
+        } else {
+            Vec::new()
+        };
+        CreationBox {
+            x,
+            y,
+            w,
+            h,
+            center,
+            guides,
+        }
+    }
+
+    /// The ghost of a drop of `kind` centred on `center` and its guides (change
+    /// `palette-drag-drop`, design D3), or `None` for a kind the current page does not offer.
+    pub(super) fn drop_preview(
+        &self,
+        kind: &KindId,
+        center: Pt,
+    ) -> Option<(DropGhost, Vec<Guide>)> {
+        let def = definition(kind).filter(|d| self.offers(ToolFamily::of(d.family)))?;
+        let b = self.creation_box(kind, def, center, true);
+        let ghost = DropGhost {
+            kind: kind.0.clone(),
+            x: b.x,
+            y: b.y,
+            w: b.w,
+            h: b.h,
+        };
+        Some((ghost, b.guides))
     }
 
     /// Inserts a new shape of `kind` at the place `placed`, in its rank of the paint order and in
@@ -382,11 +421,15 @@ impl Editor {
 
 /// The place of a new shape: its top-left corner and its centre, after the magnet and the Base
 /// placement.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 struct CreationBox {
     x: f64,
     y: f64,
+    w: f64,
+    h: f64,
     center: Pt,
+    /// The alignment guides of the place, for the ghost of a drop.
+    guides: Vec<Guide>,
 }
 
 /// The polygon of `shape` moved so that its center is `center`.
