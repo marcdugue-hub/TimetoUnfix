@@ -60,7 +60,7 @@ mod a_palette_tile_can_be_dragged_onto_the_board {
         assert_eq!(created.kind.as_str(), "crewBar");
         assert_eq!((created.w, created.h), (452.0, 44.0));
         assert_eq!(center(&e, &created.id.0), e.to_doc(700.0, 600.0));
-        assert_eq!(sel(&e), [created.id.0.clone()]);
+        assert_eq!(sel(&e), std::slice::from_ref(&created.id.0));
         assert_eq!(tool(&mut e), None);
     }
 
