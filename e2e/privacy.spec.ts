@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test'
+import { expect, type Locator, type Page, test } from '@playwright/test'
 import { boardPage, type Fake, type SignedInServer, startFake, startSignedIn } from './helpers/auth'
 import { onDocuments } from './helpers/documents'
 import { linkAddress, makeLink, nameField, OWNER, openLink, ownerOn } from './helpers/links'
@@ -278,5 +278,47 @@ test.describe('The privacy page is written in both languages', () => {
 		await expect(page.getByTestId('sign-in-screen')).toBeVisible()
 		await expect(page.getByRole('link', { name: 'Confidentialité', exact: true })).toBeVisible()
 		await page.context().close()
+	})
+})
+
+/** The computed value of the CSS property `property` of `locator`. */
+function computed(locator: Locator, property: string): Promise<string> {
+	return locator.evaluate(
+		(element, name) => getComputedStyle(element).getPropertyValue(name),
+		property,
+	)
+}
+
+/** The labels of the sections of the privacy page, in document order. */
+function sectionOrder(page: Page): Promise<string[]> {
+	return page
+		.locator('section[aria-label]')
+		.evaluateAll((sections) => sections.map((s) => s.getAttribute('aria-label') ?? ''))
+}
+
+test.describe('The privacy page shows its sections as cards', () => {
+	test('The privacy sections are cards on the page background', async ({ browser }) => {
+		const context = await browser.newContext({
+			locale: 'en-US',
+			viewport: { width: 1280, height: 800 },
+		})
+		const page = await context.newPage()
+		await page.goto(privacyPage(server))
+		await expect(page.getByRole('heading', { level: 1, name: 'Privacy' })).toBeVisible()
+		expect(await computed(page.getByTestId('privacy-page'), 'background-color')).toBe(
+			'rgb(244, 244, 244)',
+		)
+		expect(await sectionOrder(page)).toEqual([...SECTIONS])
+		for (const name of SECTIONS) {
+			const card = privacySection(page, name)
+			expect(await computed(card, 'background-color'), name).toBe('rgb(255, 255, 255)')
+			expect(await computed(card, 'border-top-width'), name).toBe('1px')
+			expect(await computed(card, 'border-top-style'), name).toBe('solid')
+			expect(await computed(card, 'border-top-color'), name).toBe('rgb(208, 208, 208)')
+			expect(await computed(card, 'border-top-left-radius'), name).toBe('8px')
+		}
+		const title = page.getByRole('heading', { level: 1, name: 'Privacy' })
+		expect(await title.evaluate((h) => h.closest('section') === null)).toBe(true)
+		await context.close()
 	})
 })
