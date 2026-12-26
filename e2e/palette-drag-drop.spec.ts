@@ -15,10 +15,12 @@ import {
 	PALETTE_COMMANDS,
 	paletteTiles,
 	pressedTools,
+	readDocument,
 	readGuides,
 	readHistory,
 	readShape,
 	readShapes,
+	redo,
 	seed,
 	selectedIds,
 	setCamera,
@@ -379,5 +381,33 @@ test.describe('Dragging a tile keeps the board fluid', () => {
 		const many = await rendersOfDrag(40)
 		expect(many).toBeLessThanOrEqual(few)
 		expect(await readShapes(page)).toEqual([])
+	})
+})
+
+test.describe('One drop is one undo step', () => {
+	test('Undo removes the dropped element and redo brings it back', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, {
+			shapes: [base('A', 100, 100, 300, 300)],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await setCamera(page, { x: 0, y: 0, zoom: 1 })
+		const before = await readDocument(page)
+		const history = await readHistory(page)
+		await dropAt(page, 'crewBar', { x: 250, y: 250 })
+		const dropped = await createdShape(page, ['A'])
+		expect(dropped.parent).toBe('A')
+		expect((await readHistory(page)).undo).toBe(history.undo + 1)
+		await undo(page)
+		// The document as before the drop; the id counter is never given back, so no id is reused.
+		await expect.poll(() => readShapes(page)).toEqual(before.shapes)
+		expect((await readHistory(page)).undo).toBe(history.undo)
+		await redo(page)
+		await expect.poll(() => readShapes(page).then((s) => s.length)).toBe(2)
+		const back = await readShape(page, dropped.id)
+		expect({ ...boxOf(back), parent: back.parent }).toEqual({
+			...boxOf(dropped),
+			parent: 'A',
+		})
 	})
 })
