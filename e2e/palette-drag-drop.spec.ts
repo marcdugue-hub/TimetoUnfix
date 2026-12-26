@@ -318,4 +318,14 @@ test.describe('A drag that does not end on the board creates nothing', () => {
 		expect(await selectedIds(page)).toEqual(selected)
 		expect(await pressedTools(page)).toEqual(['postIt'])
 	})
+
+	test('A release over the palette creates nothing', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		const before = await readHistory(page)
+		await dragTile(page, 'crewBar', await overPalette(page), { via: [DROP] })
+		expect(await readShapes(page)).toEqual([])
+		expect(await readHistory(page)).toEqual(before)
+		expect(await pressedTools(page)).toEqual([])
+		expect(await ghostBox(page)).toBeNull()
+	})
 })
