@@ -106,9 +106,9 @@ No other limit exists in code. TOML (`toml` crate) because the operator edits th
 
 ### D9. Load test and measures
 
-`board-load --url ws://host:port/board/load --clients 20 --rate 20 --duration 180 [--delay-ms 50]`: each simulated participant joins, creates one post-it record, then sends a `put` of it with a new position `rate` times a second (the 50 ms rhythm of D6), embedding its send time; since all participants run in one process with one clock, the tool measures the fan-out latency (send to receipt by every other participant) exactly. `--delay-ms` delays every send and every receipt to simulate the one-way network delay (about 50 ms each way for the 100 ms round trip between France and Canada). It prints messages sent and received per second, bytes per second, latency p50 / p95 / max, and disconnects.
+`board-load --url ws://host:port/board/load --clients 20 --rate 20 --duration 180 [--delay-ms 50]`: each simulated participant joins, creates one post-it record, then sends a `put` of it with a new position `rate` times a second (the 50 ms rhythm of D6), embedding its send time; since all participants run in one process with one clock, the tool measures the fan-out latency (send to receipt by every other participant) exactly. `--delay-ms` delays every send and every receipt to simulate the one-way network delay (about 50 ms each way for the 100 ms round trip between two continents). It prints messages sent and received per second, bytes per second, latency p50 / p95 / max, and disconnects.
 
-`scripts/collab-measure.ts` builds the image, runs it with `--cpus 2 --memory 2g --read-only`, samples `docker stats` once a second, and runs three phases: idle (30 s), one board with one participant (30 s), 20 participants (180 s, `board-load`). It prints mean and peak CPU and RAM per phase. The Docker Desktop VM on the Mac is not the VPS: 0102 states the machine and treats the numbers as orders of magnitude.
+`scripts/collab-measure.ts` builds the image, runs it with `--cpus 2 --memory 2g --read-only`, samples `docker stats` once a second, and runs three phases: idle (30 s), one board with one participant (30 s), 20 participants (180 s, `board-load`). It prints mean and peak CPU and RAM per phase. The Docker Desktop VM on the Mac is not the production server: 0102 states the machine and treats the numbers as orders of magnitude.
 
 Go thresholds (proposed, judged in 0102): with 20 participants at 20 Hz, mean CPU under 1 vCPU (half the cap), peak RAM under 200 MB, local fan-out latency p95 under 20 ms, no disconnect. With the 100 ms round trip, a participant sees another's change after about one round trip plus up to one send interval (about 100 to 150 ms); own changes are shown at once (optimistic).
 
@@ -132,7 +132,7 @@ and checks that neither `board-core` nor `board-wasm` depends on them. `src/app/
 - [Opaque shapes let a client write anything] → Accepted for the spike; validation is a later change of the batch, and 0102 says it.
 - [Full records per move are larger than needed] → Measured (bytes per second in the load test); 0102 decides on patches.
 - [Remote applies skip the rules (non-overlap, membership)] → The sender applied them; two concurrent drags may leave two Bases overlapping. Acceptable for a spike; 0102 lists it for the selection-lock change.
-- [Docker Desktop on Apple silicon is a VM, not the VPS] → Numbers are orders of magnitude; thresholds keep a 2x margin.
+- [Docker Desktop on Apple silicon is a VM, not the production server] → Numbers are orders of magnitude; thresholds keep a 2x margin.
 - [A cargo build in the Playwright `webServer` slows the first e2e run] → Built once and reused locally; the timeout of that entry is raised.
 - [`board-server` added to the workspace makes `npm run test:core` compile `tokio` and `axum`] → A one-time cost, cached.
 

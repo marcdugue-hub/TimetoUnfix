@@ -41,3 +41,6 @@ screenshots/
 
 # Batch state of the opencode-batch skill (env files, briefs, logs), never committed.
 /.cache/
+
+# Local agent notes about private infrastructure (never pushed, decision 0152)
+AGENTS.local.md

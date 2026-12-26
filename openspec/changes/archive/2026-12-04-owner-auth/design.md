@@ -53,7 +53,7 @@ The whitelist is matched against the `email` claim only when the provider states
 
 ### D4. Session and CSRF
 
-- Cookie `__Host-ttufx_session=<token>`, 32 random bytes (`getrandom`) in base64url, `HttpOnly; Secure; SameSite=Lax; Path=/`, `Max-Age` = `session_seconds`. The `__Host-` prefix forbids `Domain`, so the cookie is bound to the host that set it (`timetounfix.lesensdelia.fr` in production); `ttufx.lesensdelia.fr` only redirects and never sees it.
+- Cookie `__Host-ttufx_session=<token>`, 32 random bytes (`getrandom`) in base64url, `HttpOnly; Secure; SameSite=Lax; Path=/`, `Max-Age` = `session_seconds`. The `__Host-` prefix forbids `Domain`, so the cookie is bound to the host that set it (the full host name of the server); a short name that only redirects never sees it.
 - Stored: `sessions (token_hash BLOB PRIMARY KEY, owner_id, csrf, expires)`, `token_hash` = SHA-256 of the token. The session does not slide; expired rows are removed by the existing collection task.
 - CSRF: the token of the session (random, 32 bytes) is given by `GET /auth/session`; the page sends it as `X-CSRF-Token` on `POST /auth/name` and `/auth/sign-out` (a custom header also forces a CORS preflight that the server never grants). The server also requires `Origin` equal to the origin of `public_url`. `SameSite=Lax` is the third layer. The image upload keeps its `Authorization: Bearer` key (not a cookie, so not exposed to CSRF).
 - WebSocket: an owner join reads the session cookie from the upgrade request and requires `Origin` equal to the origin of `public_url` (cross-site WebSocket hijacking).
@@ -78,7 +78,7 @@ The admin entry's owner row is created at its first sign-in; until then document
 ### D7. Configuration
 
 ```toml
-public_url = "https://timetounfix.lesensdelia.fr"
+public_url = "https://timetounfix.example.org"
 session_seconds = 2592000
 max_pending_sign_ins = 1000
 trust_address_roles = false

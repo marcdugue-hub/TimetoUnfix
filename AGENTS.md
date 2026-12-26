@@ -9,6 +9,14 @@ Project context for all coding agents. Keep it short: domain knowledge lives in 
 - Document file: `.ttufx`, a ZIP archive (manifest, `document.json`, README, assets), written and read by the Rust codec; the page only moves bytes through a `HostAdapter` (decision 0012).
 - v1 scope: Base level only. Product intent: `docs/prd.md`. Open product questions: `docs/open-questions.md`.
 
+## Production server
+
+- The reference production instance of the online server is operated outside this repository by its operator (decision 0152). Every operation on production goes through that operator.
+- Agents working here never touch that server: no SSH, no deployment (`scripts/ship-server-image.ts` included), no edit of its configuration, theme or data, no container restart, no reading of its data or logs.
+- Who the operator is and how to reach it is written in `AGENTS.local.md` at the root of the owner's checkout, a git-ignored file: read it before any production need (deploy a `server-vX.Y.Z` tag, a configuration change, logs, diagnostics, a measure). If it is missing, ask the owner. Never copy its content into a tracked file, an issue, a pull request or a commit message.
+- To ship: cut a `server-vX.Y.Z` tag on `main` (the `Server image` workflow publishes the exact image) with a GitHub Release whose "Operator notes" list configuration changes, migrations, rollback safety, proxy or network changes and new endpoints, then ask the operator to deploy it.
+- This repository is public and holds nothing of that server or its operator: no address, IP, provider, location, host name, path, SSH alias, account, e-mail, private repository, deployed version, operator name or operator tooling. `deploy/` and the README's deployment guide stay generic, for any self-hoster.
+
 ## Collaboration
 
 - Challenge technical requests. When a request looks suboptimal, say so and propose a better-suited alternative, with its trade-offs, before implementing.
