@@ -103,6 +103,15 @@ While a tile is dragged and the pointer is over the board, the board SHALL draw 
 - **WHEN** the user moves the pointer back over the palette
 - **THEN** no ghost and no guide is drawn on the board
 
+### Requirement: Dragging a tile keeps the board fluid
+
+Moving a dragged tile over the board SHALL NOT render the board page again at each pointer move: the ghost and its guides are redrawn from the core's answer, as the guides of a move are.
+
+#### Scenario: Dragging a tile does not render the board page
+- **GIVEN** an empty board
+- **WHEN** the user drags the Value Stream Crew tile over the board once with 4 pointer moves and once with 40, releasing over the palette each time
+- **THEN** the board page is rendered no more often during the drag of 40 moves than during the drag of 4 moves
+
 ### Requirement: A drag that does not end on the board creates nothing
 
 Escape pressed during a drag, or a release anywhere but over the board (over the palette, a toolbar, a dialog or outside the window), SHALL end the drag, create nothing, record no undo step, and leave the armed tool and the selection as they were.
@@ -138,7 +147,7 @@ A drop SHALL record exactly one undo step, whatever the magnet, the guides, the 
 
 ### Requirement: A drop on an online board is an ordinary creation
 
-On an online board a drop SHALL be sent as the creation patch of a click placement, so the other participants see the element and its undo stays local (spec `live-sync`). A guest's drop SHALL be accepted only where a guest's placement is accepted today: on a page not shared with the guest the server refuses it and the guest's page gives the element back.
+On an online board a drop SHALL be sent as the creation patch of a click placement, through the existing patch path, so the other participants see the element and its undo stays local (spec `live-sync`). A guest's drop SHALL be accepted only where a guest's placement is accepted today: on a page not shared with the guest the server refuses it and the guest's page gives the element back.
 
 #### Scenario: A guest's drop on a shared page appears for the owner
 - **GIVEN** an owner page and a guest page on the same online board, the first page shared with the guest
@@ -157,7 +166,7 @@ A drag from a palette tile SHALL start only for a mouse or a pen pointer. A fing
 #### Scenario: A finger moved from a tile creates nothing
 - **GIVEN** the drag controller of the palette
 - **WHEN** a touch pointer presses a tile, moves 40 pixels and is released over the board
-- **THEN** no drag starts, nothing is dropped, and the release does not arm the tool unless it is the tap of the tile
+- **THEN** no drag starts, nothing is dropped, and the click that follows is not swallowed, so a tap on the tile still arms its tool
 
 #### Scenario: A pen drags a tile like a mouse
 - **GIVEN** the drag controller of the palette
