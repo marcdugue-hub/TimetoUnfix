@@ -1004,6 +1004,9 @@ impl Editor {
             Input::SetToolColumn { .. } => {}
             Input::SetHeld { .. } => {}
             Input::ClearSelection { .. } => self.selection.clear(),
+            Input::PaletteDrag { .. }
+            | Input::PaletteDrop { .. }
+            | Input::PaletteDragEnd { .. } => {}
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
         self.drop_held();
@@ -1341,6 +1344,7 @@ impl Editor {
             patch,
             lock_state: self.lock_state(),
             path_handles: self.path_handles(),
+            drop_ghost: None,
         }
     }
 

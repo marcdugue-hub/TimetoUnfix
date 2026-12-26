@@ -723,6 +723,30 @@ pub enum Input {
     /// never a record; an empty list releases them all.
     #[serde(rename_all = "camelCase")]
     SetHeld { ids: Vec<ShapeId>, t: f64 },
+    /// The pointer of a palette tile dragged over the board (change `palette-drag-drop`, design
+    /// D3), in board screen pixels: the ghost of `kind` follows it. Session state, never a record.
+    #[serde(rename_all = "camelCase")]
+    PaletteDrag {
+        kind: String,
+        x: f64,
+        y: f64,
+        mods: Mods,
+        t: f64,
+    },
+    /// The release of a palette tile over the board (change `palette-drag-drop`, design D3): one
+    /// element of `kind` is created there as a click placement creates it, plus the guides.
+    #[serde(rename_all = "camelCase")]
+    PaletteDrop {
+        kind: String,
+        x: f64,
+        y: f64,
+        mods: Mods,
+        t: f64,
+    },
+    /// A palette drag left the board, was cancelled or released elsewhere (change
+    /// `palette-drag-drop`, design D3): the ghost goes, nothing is recorded.
+    #[serde(rename_all = "camelCase")]
+    PaletteDragEnd { t: f64 },
     /// Drops the selection, with no step (change `presence`, design D10): the page of an online
     /// board whose hold the server ended. Session state, never a record.
     #[serde(rename_all = "camelCase")]
