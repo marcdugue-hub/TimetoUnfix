@@ -895,7 +895,8 @@ button.account-screen-provider:disabled {
 	margin: 0 0 var(--ttufx-space-3);
 }
 
-.privacy-section p {
+.privacy-section p,
+.privacy-section ul {
 	margin: 0 0 var(--ttufx-space-3);
 }
 
