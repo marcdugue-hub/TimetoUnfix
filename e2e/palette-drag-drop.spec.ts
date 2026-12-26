@@ -144,4 +144,13 @@ test.describe('A dropped element is placed like a click placement', () => {
 		expect(Math.abs(center.y - DROP.y)).toBeLessThanOrEqual(1)
 		expect({ w: created.w, h: created.h }).toEqual(await defaultSizeOf(page, 'crewBar'))
 	})
+
+	test('A dropped Crew lands on the grid with the magnet on', async ({ page }) => {
+		await seed(page, { shapes: [], settings: { nonOverlap: true, snap: true, guides: false } })
+		await setCamera(page, { x: 0, y: 0, zoom: 1 })
+		// The default box (452 by 44) centred on (700, 300) starts at (474, 278), between two dots.
+		await dropAt(page, 'crewBar', { x: 700, y: 300 })
+		const created = await createdShape(page, [])
+		expect({ x: created.x, y: created.y }).toEqual({ x: 480, y: 280 })
+	})
 })
