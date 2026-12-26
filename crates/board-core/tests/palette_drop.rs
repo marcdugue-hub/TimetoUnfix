@@ -131,4 +131,20 @@ mod a_dropped_element_is_placed_like_a_click_placement {
             "{cx} {cy}"
         );
     }
+
+    /// A dropped element is placed like a click placement › A dropped Crew lands on the grid with
+    /// the magnet on
+    #[test]
+    fn a_dropped_crew_lands_on_the_grid_with_the_magnet_on() {
+        let mut e = editor(vec![]);
+        guides_off(&mut e);
+        e.handle(Input::SetSnap {
+            enabled: true,
+            t: 0.0,
+        });
+        // The default box centred on (700, 600) starts at (474, 578), between two dots.
+        palette_drop(&mut e, "crewBar", 700.0, 600.0);
+        let bar = created(&e, &[]);
+        assert_eq!((bar.x, bar.y), (480.0, 580.0));
+    }
 }
