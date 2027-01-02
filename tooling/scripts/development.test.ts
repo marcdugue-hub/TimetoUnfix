@@ -44,3 +44,10 @@ test('Targeted checks › CI records the selection alongside full regression', (
 	expect(ci).toContain('npm run test:core')
 	expect(readFileSync('.github/workflows/e2e.yml', 'utf8')).toContain('--shard=')
 })
+
+test('Shared web build › Signed-in servers use the same prebuilt page as the served board', () => {
+	const helper = readFileSync('tests/e2e/helpers/auth.ts', 'utf8')
+	expect(helper).toContain("process.env.TTUFX_PREBUILT_WEB === '1'")
+	expect(helper).toContain("join(process.cwd(), 'dist')")
+	expect(helper).toContain('ttufx-e2e-web-')
+})
