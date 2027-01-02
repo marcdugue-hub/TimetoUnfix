@@ -4,7 +4,7 @@
 
 ## Context
 
-Decision 0002 adopted tldraw without comparison and named four risks to verify before building on it: containment and layers, post-it, undo, rendering on WebKit. The spike (`openspec/changes/tldraw-spike`) answered them with 50 end-to-end scenarios, 4 harness tests and 20 unit tests, run on Playwright `chromium` and `webkit`. The spike shapes are throw-away; the harness stays.
+Decision 0002 adopted tldraw without comparison and named four risks to verify before building on it: containment and layers, post-it, undo, rendering on WebKit. The original tldraw spike answered them with 50 end-to-end scenarios, 4 harness tests and 20 unit tests, run on Playwright `chromium` and `webkit`. The spike shapes are throw-away; the harness stays.
 
 Engine and tools, pinned: tldraw 5.5.2, React 19.3.0, Vite 8.3.4, TypeScript 7.0.2, Vitest 5.0.3, Playwright 1.64.0 (WebKit 27.2), Biome 2.5.15.
 

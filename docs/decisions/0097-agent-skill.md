@@ -59,10 +59,16 @@ the top bar with the paths of that app.
 
 ## Choices made during apply
 
-See "Choices made during apply" in `openspec/changes/agent-skill/design.md`: the measured width, the
-tooltip of the disabled button, the parent by centre and its effect on the Base recipes and their
-scenarios, the labels changed from the table of D3, the presentation without a Partnership Crew, and
-the workshop titles as fitted text boxes.
+The agent button fitted on one row from 412 pixels in the original Chromium measurement.
+The web tooltip gives the reason the action is unavailable. Development installs use
+the checkout as the application location.
+
+Recipes set coordinates and sizes because the frontmost container under the centre
+determines parentage. Adding a container later can adopt existing elements. Keep
+badges centred on their intended bar and avoid placements that would attach an avatar
+to a different symbol. Short labels and omitting a left-hand Crew from the progressive
+presentation keep the stream labels legible. Workshop titles are fitted text boxes
+with distinct question labels so an `in` reference resolves to the frame unambiguously.
 
 ## Consequences
 

@@ -9,12 +9,8 @@ on:
   pull_request:
     paths-ignore:
       - "docs/**"
-      - "openspec/**"
-      - "docs/business_needs/unfix/**"
-      - "ops/**"
       - ".claude/**"
       - ".agents/**"
-      - ".opencode/**"
       - "*.md"
       - "biome.json"
       - ".gitignore"
@@ -28,12 +24,8 @@ on:
     branches: [main]
     paths-ignore:
       - "docs/**"
-      - "openspec/**"
-      - "docs/business_needs/unfix/**"
-      - "ops/**"
       - ".claude/**"
       - ".agents/**"
-      - ".opencode/**"
       - "*.md"
       - "biome.json"
       - ".gitignore"

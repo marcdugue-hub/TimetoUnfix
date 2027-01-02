@@ -4,7 +4,7 @@
 
 ## Context
 
-The project follows SDD (OpenSpec) and TDD, with systematic end-to-end tests. Undo/redo must be reliable and is a headline requirement.
+The project follows TDD, with systematic end-to-end tests. Undo/redo must be reliable and is a headline requirement.
 
 ## Decision
 

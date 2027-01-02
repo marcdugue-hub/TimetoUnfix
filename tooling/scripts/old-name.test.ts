@@ -17,7 +17,7 @@ describe('The old product name does not come back', () => {
 		expect(matches.map((m) => `${m.file}:${m.line}`)).toEqual([])
 	})
 
-	it('reads the places the spec lists', () => {
+	it('reads maintained source and documentation', () => {
 		const files = repositoryFiles(ROOT)
 		for (const path of [
 			'README.md',
@@ -32,17 +32,18 @@ describe('The old product name does not come back', () => {
 			'.agents/skills/unfix-model/SKILL.md',
 			'assets/pictos/README.md',
 			'docs/prd.md',
+			'docs/product/editor.md',
+			'docs/architecture/overview.md',
 			'tooling/scripts/old-name.ts',
 		]) {
 			expect(files, path).toContain(path)
 		}
 	})
 
-	it('does not read the history: archived changes, decision records, builds', () => {
+	it('does not read the history: numbered decision records, builds and caches', () => {
 		const files = repositoryFiles(ROOT)
 		const bad = files.filter(
 			(f) =>
-				f.startsWith('openspec/') ||
 				f.startsWith('docs/decisions/') ||
 				f.startsWith('node_modules/') ||
 				f.startsWith('dist/') ||
@@ -72,7 +73,7 @@ describe('The test reads what it should', () => {
 
 	it('reads a folder with the old name only in a place it leaves out', () => {
 		const dir = mkdtempSync(join(tmpdir(), 'ttufx-old-name-'))
-		for (const left of ['openspec/changes/archive/x', 'docs/decisions', 'node_modules/p']) {
+		for (const left of ['.cache/output', 'docs/decisions', 'node_modules/p']) {
 			mkdirSync(join(dir, left), { recursive: true })
 			writeFileSync(join(dir, left, 'note.md'), `${OLD_NAME}\n`)
 		}

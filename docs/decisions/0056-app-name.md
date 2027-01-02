@@ -12,7 +12,7 @@ The product was called "unFIX board" in the window titles, the menus, the instal
 a name that also borrows a third party's mark, and on macOS the process that stays in the Dock and
 the menu bar was called "Electron" in the development launch. The owner decided on 2026-11-04 that
 the product is **TimeToUnfix** (one word, that capitalisation) everywhere. The old records of
-`docs/decisions/` and the archived OpenSpec changes keep saying "unFIX board": they are history.
+`docs/decisions/` and the original change descriptions kept saying "unFIX board": they are history.
 
 ## Decisions
 
@@ -47,9 +47,7 @@ the product is **TimeToUnfix** (one word, that capitalisation) everywhere. The o
    (`scripts/packaging.test.ts`).
 5. **Kept**: the npm package name `timetounfix`, the app id `io.github.marcdugue-hub.timetounfix`,
    the `.ttufx` extension, the `app://` protocol, the document format (version 1).
-6. **What "stays as it is" means.** `openspec/` (archive, current changes, main specs: the main
-   specs change when this change is archived) and `docs/decisions/` are not read by the guard and
-   not edited. The word "unFIX" stays where it names the organization model. The accessible name of
+6. **What "stays as it is" means.** The guard excludes the numbered records in `docs/decisions/` to preserve historical names. The word "unFIX" stays where it names the organization model. The accessible name of
    the board was the only dictionary entry holding the old name: English reads `unFIX diagram`,
    French stays `Tableau unFIX`. The product name is not a dictionary key (same in both languages).
 7. **User data moves.** `app.setName` and the new `productName` move the user data folder from
