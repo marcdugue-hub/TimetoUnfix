@@ -1,6 +1,6 @@
 //! `board-core` / Deterministic gesture replay / Replay runs without a browser.
 //!
-//! Each fixture was recorded from a real session in the browser by `e2e/replay-fixtures.spec.ts`:
+//! Each fixture was recorded from a real session in the browser by `tests/e2e/replay-fixtures.spec.ts`:
 //! the starting document, the raw input events, and the document, history and selection the page
 //! ended with. Replaying the events here, with no browser and no page, must give exactly the same
 //! state: the same `f64` bits, not a tolerance. The Playwright side replays the same files in
@@ -60,7 +60,7 @@ fn replay_covers_creation_and_deletion() {
     let f = fixtures()
         .into_iter()
         .find(|f| f.name == "creation-and-deletion")
-        .expect("the creation-and-deletion fixture, recorded by e2e/replay-fixtures.spec.ts");
+        .expect("the creation-and-deletion fixture, recorded by tests/e2e/replay-fixtures.spec.ts");
     let tools = f
         .log
         .iter()
@@ -89,7 +89,7 @@ fn replay_with_text_needs_no_browser() {
     let f = fixtures()
         .into_iter()
         .find(|f| f.name == "post-it-text")
-        .expect("the post-it-text fixture, recorded by e2e/replay-fixtures.spec.ts");
+        .expect("the post-it-text fixture, recorded by tests/e2e/replay-fixtures.spec.ts");
     // The measures the page made are data in the log, so no layout engine is needed here.
     assert!(
         f.log.iter().any(|i| matches!(i, Input::CommitText { .. })),
@@ -118,7 +118,7 @@ fn replay_of_the_avatars_needs_no_browser() {
     let f = fixtures()
         .into_iter()
         .find(|f| f.name == "avatars")
-        .expect("the avatars fixture, recorded by e2e/replay-fixtures.spec.ts");
+        .expect("the avatars fixture, recorded by tests/e2e/replay-fixtures.spec.ts");
     // The size of the name is data in the log, so no layout engine is needed here, and the click
     // on the name is hit-tested from it.
     assert!(
@@ -170,7 +170,7 @@ fn replay_reproduces_a_session_that_reorders_the_free_stack() {
     let f = fixtures()
         .into_iter()
         .find(|f| f.name == "stacking")
-        .expect("the stacking fixture, recorded by e2e/replay-fixtures.spec.ts");
+        .expect("the stacking fixture, recorded by tests/e2e/replay-fixtures.spec.ts");
     assert!(
         f.log
             .iter()
@@ -193,7 +193,7 @@ fn replay_reproduces_the_connectors_session() {
     let f = fixtures()
         .into_iter()
         .find(|f| f.name == "connectors")
-        .expect("the connectors fixture, recorded by e2e/replay-fixtures.spec.ts");
+        .expect("the connectors fixture, recorded by tests/e2e/replay-fixtures.spec.ts");
     let routes = f
         .expected
         .document
@@ -214,7 +214,7 @@ fn replay_of_a_drawing_session_needs_no_browser() {
     let f = fixtures()
         .into_iter()
         .find(|f| f.name == "connectors-draw")
-        .expect("the connectors-draw fixture, recorded by e2e/replay-fixtures.spec.ts");
+        .expect("the connectors-draw fixture, recorded by tests/e2e/replay-fixtures.spec.ts");
     let routes = f
         .expected
         .document
@@ -235,7 +235,7 @@ fn replay_of_a_frames_session_needs_no_browser() {
     let f = fixtures()
         .into_iter()
         .find(|f| f.name == "frames")
-        .expect("the frames fixture, recorded by e2e/replay-fixtures.spec.ts");
+        .expect("the frames fixture, recorded by tests/e2e/replay-fixtures.spec.ts");
     let frames = f
         .expected
         .document
@@ -255,7 +255,7 @@ fn replay_reproduces_a_session_with_slides() {
     let f = fixtures()
         .into_iter()
         .find(|f| f.name == "presentation")
-        .expect("the presentation fixture, recorded by e2e/replay-fixtures.spec.ts");
+        .expect("the presentation fixture, recorded by tests/e2e/replay-fixtures.spec.ts");
     assert!(
         f.expected.document.presentation.len() >= 3,
         "the session ends with slides"
@@ -275,7 +275,7 @@ fn replay_of_a_slides_session_needs_no_browser() {
     let f = fixtures()
         .into_iter()
         .find(|f| f.name == "presentation")
-        .expect("the presentation fixture, recorded by e2e/replay-fixtures.spec.ts");
+        .expect("the presentation fixture, recorded by tests/e2e/replay-fixtures.spec.ts");
     let has = |pred: fn(&Input) -> bool| f.log.iter().any(pred);
     assert!(
         has(|i| matches!(i, Input::ReorderSlide { .. })),
@@ -300,7 +300,7 @@ fn replay_with_commands_needs_no_browser() {
     let f = fixtures()
         .into_iter()
         .find(|f| f.name == "commands")
-        .expect("the commands fixture, recorded by e2e/replay-fixtures.spec.ts");
+        .expect("the commands fixture, recorded by tests/e2e/replay-fixtures.spec.ts");
     let commands = f
         .log
         .iter()

@@ -68,7 +68,7 @@ fn outside_parent(doc: &Document) -> Vec<Warning> {
                         "{} sticks out of {}, the bar it belongs to: move it inside or make the bar larger.",
                         s.id.0, parent.id.0
                     ),
-                    "P3, A2 (unfix/02-lire-le-schema.md)",
+                    "P3, A2 (docs/business_needs/unfix/02-lire-le-schema.md)",
                 )
             })
         })
@@ -100,7 +100,7 @@ fn orphans(doc: &Document) -> Vec<Warning> {
                             s.id.0
                         )
                     },
-                    "unfix/03-crews.md, unfix/04-forums.md, unfix/05-base-turf-gouvernance.md",
+                    "docs/business_needs/unfix/03-crews.md, docs/business_needs/unfix/04-forums.md, docs/business_needs/unfix/05-base-turf-gouvernance.md",
                 )
             })
         })
@@ -140,7 +140,7 @@ fn bases_overlap(doc: &Document) -> Vec<Warning> {
                         "The Bases {} and {} overlap or touch; it may be on purpose, to show a problem of the organization, otherwise move them apart.",
                         a.id.0, b.id.0
                     ),
-                    "B1, B2, B3 (unfix/17-regles-implicites.md)",
+                    "B1, B2, B3 (docs/business_needs/unfix/17-regles-implicites.md)",
                 ));
             }
         }
@@ -168,7 +168,7 @@ fn orientation(doc: &Document) -> Vec<Warning> {
                         s.kind.0,
                         if horizontal { "upright" } else { "lying" }
                     ),
-                    "V6 (unfix/02-lire-le-schema.md)",
+                    "V6 (docs/business_needs/unfix/02-lire-le-schema.md)",
                 )
             })
         })

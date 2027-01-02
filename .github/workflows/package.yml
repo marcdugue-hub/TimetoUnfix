@@ -23,7 +23,7 @@ permissions:
   contents: read
 
 jobs:
-  # The tag and the version of package.json must agree (scripts/release-tag.ts).
+  # The tag and the version of package.json must agree (tooling/scripts/release-tag.ts).
   check-tag:
     name: Check the tag
     runs-on: ubuntu-latest
@@ -40,7 +40,7 @@ jobs:
       - name: The tag matches package.json
         id: check
         if: github.ref_type == 'tag'
-        run: node scripts/release-tag.ts "$GITHUB_REF_NAME"
+        run: node tooling/scripts/release-tag.ts "$GITHUB_REF_NAME"
 
   linux:
     name: Linux

@@ -173,7 +173,7 @@ fn cli_json(dir: &TempDir, args: &[&str]) -> Value {
 }
 
 /// The file tools behave as the subcommands of the same name › New, apply and describe build a
-/// Base through the file tools (a Base holding a Platform Crew, `unfix/03-crews.md`)
+/// Base through the file tools (a Base holding a Platform Crew, `docs/business_needs/unfix/03-crews.md`)
 #[test]
 fn new_apply_and_describe_build_a_base_through_the_file_tools() {
     let dir = TempDir::new("mcp-file-tools");

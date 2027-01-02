@@ -32,7 +32,7 @@ and [presence](decisions/presence-and-facilitation.md).
 | Change | First check | Complement |
 |---|---|---|
 | Rust dependency | [Crate rules](../../crates/board-core/tests/layering.rs) | Workspace tests and WASM build |
-| Browser or Electron import | [Page rules](../../src/layering.test.ts) | Typecheck and desktop smoke |
+| Browser or Electron import | [Page rules](../../apps/editor/src/layering.test.ts) | Typecheck and desktop smoke |
 | Command or file | [Compatibility examples](../../crates/board-file/tests/fixtures/) | CLI, native and browser replay |
 | Server visibility | [Server tests](../../crates/board-server/tests/) | Multiple browser contexts with disjoint permissions |
 | Shipped resources | [Build configuration](../../electron-builder.yml) | Inspect packaged application and server image |

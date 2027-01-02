@@ -4,7 +4,7 @@ The marks of the sign-in providers, drawn on their sign-in buttons only (change
 `themed-sign-in-screens`, decision 0137). Since change `provider-assets-and-screenshots`
 (decision 0140) both files are the providers' official files, **byte for byte as downloaded**
 (copied with `cp`, never opened in an editor or a formatter), and the page draws these files as
-images (`src/app/account/ProviderMark.tsx`). `src/app/account/brands.test.ts` checks the SHA-256
+images (`apps/editor/src/app/account/ProviderMark.tsx`). `apps/editor/src/app/account/brands.test.ts` checks the SHA-256
 below.
 
 | File | Mark | Source | Read on | SHA-256 |

@@ -25,10 +25,10 @@ playwright-report/
 
 # Rust and generated WASM package
 /target/
-src/core-pkg/
+apps/editor/src/core-pkg/
 
 # Compiled desktop shell
-electron/dist/
+apps/desktop/dist/
 
 # Packages built by electron-builder
 release/

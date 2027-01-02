@@ -87,7 +87,7 @@ mod the_image_carries_the_versioned_catalogue {
     #[tokio::test]
     async fn the_versioned_catalogue_passes_the_servers_checks() {
         // Read at run time, so that a missing folder fails an assertion.
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../templates");
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/templates");
         assert!(dir.is_dir(), "the versioned catalogue {}", dir.display());
         let mut expected: Vec<String> = std::fs::read_dir(&dir)
             .expect("the catalogue folder is read")

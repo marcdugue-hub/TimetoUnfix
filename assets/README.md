@@ -5,14 +5,14 @@ Images used or considered by the editor, with the license of each set. Read this
 | Folder | Content | License |
 |---|---|---|
 | [`pictos/`](pictos/README.md) | Placeholder pictograms for Base, Turf, Crews and Forums, and the glyphs of the toolbar (among them the three vertical alignments of a label, Lucide `align-vertical-justify-start`, `-center` and `-end`, ISC, the strikethrough button, Lucide `strikethrough`, ISC, the padlock of a locked element, Lucide `lock` and `lock-open`, ISC, and the Share command, Lucide `share-2`, ISC) and the Post-it tile | ISC (Lucide), MIT (Tabler) |
-| [`cards/`](#official-unfix-cards) | The official unFIX cards, English (82) and French (79), eight decks, 740 by 740 PNG, copied unchanged from `unfix/cartes/`. **Bundled in the application** (loaded on demand; the build ships their notice in `THIRD_PARTY_NOTICES`) | CC BY-NC-SA (unFIX / M3K) |
+| [`cards/`](#official-unfix-cards) | The official unFIX cards, English (82) and French (79), eight decks, 740 by 740 PNG, copied unchanged from `docs/business_needs/unfix/cartes/`. **Bundled in the application** (loaded on demand; the build ships their notice in `THIRD_PARTY_NOTICES`) | CC BY-NC-SA (unFIX / M3K) |
 | `avatars/smyley/` | Fluent Emoji faces, `flat/` and `color/` styles, 125 faces. **Bundled in the application** (`flat/` only; the build ships the notice as `THIRD_PARTY_NOTICES`) | MIT |
 | `avatars/twemoji/` | Twemoji faces, same 125 faces | CC BY 4.0 (attribution required) |
 | `avatars/openmoji/` | OpenMoji faces, same 125 faces | **CC BY-SA 4.0** (attribution and share-alike) |
 | `avatars/noto-emoji/` | Noto Emoji faces, same 125 faces | Apache-2.0 |
 | `avatars/dicebear/` | Drawn people avatars, 4 styles x 24 samples | CC0 1.0 (no obligation) |
 | `avatars/robots/` | Twelve robot faces drawn for the project, `robot-01` to `robot-12`. **Bundled in the application** (the AI tab of the face grid) | MIT OR Apache-2.0 (the license of the project code) |
-| `build/icon.svg` | The icon of the application, "the bars over the Base": an original drawing of the project (no unFIX logo, no pictogram of `pictos/`, no Microsoft Office icon), in the Crew colors of the visual norm. **Bundled in the application** (the icon files generated from it, see below) | MIT OR Apache-2.0 (the license of the project code) |
+| `tooling/build/icon.svg` | The icon of the application, "the bars over the Base": an original drawing of the project (no unFIX logo, no pictogram of `pictos/`, no Microsoft Office icon), in the Crew colors of the visual norm. **Bundled in the application** (the icon files generated from it, see below) | MIT OR Apache-2.0 (the license of the project code) |
 | [`brands/`](brands/README.md) | The marks of the sign-in providers: the Google "G" and the four-square Microsoft logo, the providers' official files unmodified, for their sign-in buttons only (decisions 0137, 0140). **Bundled in the application** (as image files of the page) | Trademarks of Google and Microsoft, used as their sign-in button guidelines allow; not an open license |
 | [`fonts/`](#fonts) | Licenses of the four bundled text fonts: Inter, Lora, Caveat, JetBrains Mono, and, in `selawik/`, the Selawik font of the Microsoft sign-in button. **Bundled in the application** (`@fontsource/*`, latin woff2 only). With Roboto, the font of the Google sign-in button (its license comes from `@fontsource/roboto`), the build ships the six notices in `THIRD_PARTY_NOTICES` | SIL OFL 1.1 |
 | [`fonts/selawik/`](fonts/selawik/README.md) | Selawik Semibold (`selawksb.woff2`), Microsoft's open stand-in of Segoe UI, for the label of the "Sign in with Microsoft" button (decision 0140), with its `LICENSE.txt`. **Bundled in the application** (self-hosted, no npm package exists) | SIL OFL 1.1 |
@@ -53,9 +53,9 @@ Needed in the About or Legal screen of the app (and in any release notes) as soo
 
 ### Why these sets
 
-The unFIX visual kit draws a person as a yellow smiley on a white disc (rule P1 in `unfix/02-lire-le-schema.md`). The faces of the kit (`unfix/images/kit/kit-avatars-p1.png`) have the same shapes and the same yellow, `#ffb02e`, as the **Fluent Emoji "Flat"** style. That match is observed, not confirmed by unFIX: it is the reason `smyley/flat/` is the default set, since it reproduces the kit without any visual translation.
+The unFIX visual kit draws a person as a yellow smiley on a white disc (rule P1 in `docs/business_needs/unfix/02-lire-le-schema.md`). The faces of the kit (`docs/business_needs/unfix/images/kit/kit-avatars-p1.png`) have the same shapes and the same yellow, `#ffb02e`, as the **Fluent Emoji "Flat"** style. That match is observed, not confirmed by unFIX: it is the reason `smyley/flat/` is the default set, since it reproduces the kit without any visual translation.
 
-The avatar content is free in practice (smileys, photos, illustrations): see rule H1 in `unfix/17-regles-implicites.md`.
+The avatar content is free in practice (smileys, photos, illustrations): see rule H1 in `docs/business_needs/unfix/17-regles-implicites.md`.
 
 ### Emoji sets (`smyley/`, `twemoji/`, `openmoji/`, `noto-emoji/`)
 
@@ -111,7 +111,7 @@ No photo is provided. A photo of a person is personal data: when the editor lets
 
 The text of a shape takes the system font of the interface or one of four fonts bundled with the
 application (`text-style`). They come from the `@fontsource/*` packages (5.3.0) as latin woff2
-files only, declared in `src/app/text/fonts.css` and emitted by Vite into the page: nothing is
+files only, declared in `apps/editor/src/app/text/fonts.css` and emitted by Vite into the page: nothing is
 loaded from the network.
 
 | Folder | Content | License |
@@ -130,7 +130,7 @@ Total shipped: 14 faces, about 375 KiB of woff2 plus a small stylesheet (sizes i
 design, D3).
 
 The two sign-in buttons of the online mode have a font of their own (decision 0140), declared in
-`src/app/theme/providers.css` and fetched only when a sign-in button is drawn: **Roboto** Medium
+`apps/editor/src/app/theme/providers.css` and fetched only when a sign-in button is drawn: **Roboto** Medium
 (500) for Google, from `@fontsource/roboto` (5.3.1, OFL-1.1, latin woff2), and **Selawik**
 Semibold (600) for Microsoft, Microsoft's open, metric-compatible stand-in of Segoe UI (which
 cannot be redistributed), self-hosted in `fonts/selawik/` from release 1.01 of
@@ -139,12 +139,12 @@ from Google's servers.
 
 ## Application icon
 
-`build/icon.svg` is the source of truth and original work of the project (chosen by the owner on 2026-11-04, decision 0064), under the license of the code. `npm run build:icon` (`scripts/build-icon.ts`, Chromium from `@playwright/test`, no other dependency) generates from it, and only from it, `build/icon.png` (1024 by 1024), `build/icons/<n>x<n>.png` (16 to 1024, the set Linux reads), `build/icon.ico` (16 to 256, Windows) and `build/icon.icns` (macOS). The generated files are committed; running the script twice changes nothing.
+`tooling/build/icon.svg` is the source of truth and original work of the project (chosen by the owner on 2026-11-04, decision 0064), under the license of the code. `npm run build:icon` (`tooling/scripts/build-icon.ts`, Chromium from `@playwright/test`, no other dependency) generates from it, and only from it, `tooling/build/icon.png` (1024 by 1024), `tooling/build/icons/<n>x<n>.png` (16 to 1024, the set Linux reads), `tooling/build/icon.ico` (16 to 256, Windows) and `tooling/build/icon.icns` (macOS). The generated files are committed; running the script twice changes nothing.
 
 ## Official unFIX cards
 
-- **What**: `cards/en/<deck>/` (82 PNG) and `cards/fr/<deck>/` (79 PNG), eight decks (Crew Types, Forum Types, Base Types, Dependency Breakers, Role Attributes, Participation Levels, Teaming Options, Time Commitments), 740 by 740 pixels, the file names of `unfix/cartes/`. The Dutch Base Types (`nl/`) and the card backs (`dos/`) are **not** bundled. The three blank Role Attributes cards have no French file.
-- **Origin**: the unFIX training material (Miro export) and the French pattern library (unFIX x BeTomorrow), as described in `unfix/cartes/README.md`. Author and copyright holder: unFIX / M3K. License: **CC BY-NC-SA** (attribution, non-commercial, share-alike); the terms apply to the cards, not to the application code (decision 0004, 0027).
+- **What**: `cards/en/<deck>/` (82 PNG) and `cards/fr/<deck>/` (79 PNG), eight decks (Crew Types, Forum Types, Base Types, Dependency Breakers, Role Attributes, Participation Levels, Teaming Options, Time Commitments), 740 by 740 pixels, the file names of `docs/business_needs/unfix/cartes/`. The Dutch Base Types (`nl/`) and the card backs (`dos/`) are **not** bundled. The three blank Role Attributes cards have no French file.
+- **Origin**: the unFIX training material (Miro export) and the French pattern library (unFIX x BeTomorrow), as described in `docs/business_needs/unfix/cartes/README.md`. Author and copyright holder: unFIX / M3K. License: **CC BY-NC-SA** (attribution, non-commercial, share-alike); the terms apply to the cards, not to the application code (decision 0004, 0027).
 - **Bundled** (owner's decision 0027, which amends 0004): copied byte for byte with `cp -p` (no optimizer was installed: `oxipng`, `optipng` and `zopflipng` were not found; a lossy pass is never allowed). 161 files, 40,649,539 bytes (38.8 MiB), the largest 659 KB. They are loaded on demand, never with the page, and travel in `dist/` and so in every package (the unpacked macOS app grows from 266,284 KB to 306,800 KB, +15 %: decision 0055).
 - **Attribution text, ready to paste**: "Official unFIX cards, (c) M3K, CC BY-NC-SA (https://unfix.com/)". The application prints "Official unFIX card · © M3K · CC BY-NC-SA" ("Carte officielle unFIX · © M3K · CC BY-NC-SA") on a banner under every card on the board and in the exports; it cannot be hidden. The Help dialog credits the cards, and `THIRD_PARTY_NOTICES` carries their notice.
 - **Warning**: the pictograms printed on the cards appear to come from the Microsoft Office icon library. The cards are shipped as images only and the application never reuses those pictograms (decision 0004, 0027). The owner reviewed this on 2026-12-02 and made the repository public with the cards (decision 0099).

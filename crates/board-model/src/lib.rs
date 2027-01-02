@@ -1015,7 +1015,7 @@ pub struct Fragment {
 #[cfg_attr(feature = "ts", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
-    /// The Base non-overlap rule (B1 in `unfix/17-regles-implicites.md`), on by default.
+    /// The Base non-overlap rule (B1 in `docs/business_needs/unfix/17-regles-implicites.md`), on by default.
     pub non_overlap: bool,
     /// The member resize rule: a resized Crew or Forum stops at contact with another Base (B2).
     /// On by default, and independent of `non_overlap`.
@@ -1530,7 +1530,7 @@ impl<'de> Deserialize<'de> for HiddenTools {
     }
 }
 
-/// The background of a page that holds none: the board grey (V1, `unfix/02-lire-le-schema.md`).
+/// The background of a page that holds none: the board grey (V1, `docs/business_needs/unfix/02-lire-le-schema.md`).
 pub const DEFAULT_PAGE_BACKGROUND: &str = "#f2f2f2";
 
 /// A colour read leniently: a string `#rrggbb` in any case reads in lower case, anything else

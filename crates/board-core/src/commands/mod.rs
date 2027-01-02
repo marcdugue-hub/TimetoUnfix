@@ -593,7 +593,7 @@ pub struct Size {
     pub h: f64,
 }
 
-/// An official unFIX card, by its deck and its file (`unfix/cartes/README.md`). The page resolves
+/// An official unFIX card, by its deck and its file (`docs/business_needs/unfix/cartes/README.md`). The page resolves
 /// it into a `picture`; the core ignores it (design D12).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]

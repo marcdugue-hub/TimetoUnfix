@@ -24,5 +24,5 @@ orders changes and stores shared work.
 
 The chapters describe delivered behavior. See the [glossary](product/glossary.md),
 [capability map](product/capabilities.md) and [open questions](open-questions.md).
-A useful acceptance exercise is to recreate the [reference diagram](../unfix/images/modele-complet-base.png),
+A useful acceptance exercise is to recreate the [reference diagram](./business_needs/unfix/images/modele-complet-base.png),
 reopen it and present it. A time target and representative diagram size remain open.

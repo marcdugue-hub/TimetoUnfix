@@ -14,30 +14,30 @@
 	"scripts": {
 		"dev": "vite",
 		"build": "tsc --noEmit && vite build",
-		"typecheck": "tsc --noEmit && tsc -p electron/tsconfig.json --noEmit",
+		"typecheck": "tsc --noEmit && tsc -p apps/desktop/tsconfig.json --noEmit",
 		"lint": "biome check .",
 		"lint:fix": "biome check --write .",
 		"test:unit": "vitest run",
-		"screenshots": "node scripts/screenshots.ts",
+		"screenshots": "node tooling/scripts/screenshots.ts",
 		"test:e2e": "playwright test",
-		"test:e2e:linux": "bash scripts/e2e-linux.sh",
-		"test:smoke": "node scripts/test-smoke.ts",
-		"build:core": "bash scripts/build-core.sh",
-		"test:core": "bash scripts/cargo.sh test --workspace",
-		"lint:rust": "bash scripts/cargo.sh fmt --check && bash scripts/cargo.sh clippy --workspace --all-targets -- -D warnings",
+		"test:e2e:linux": "bash tooling/scripts/e2e-linux.sh",
+		"test:smoke": "node tooling/scripts/test-smoke.ts",
+		"build:core": "bash tooling/scripts/build-core.sh",
+		"test:core": "bash tooling/scripts/cargo.sh test --workspace",
+		"lint:rust": "bash tooling/scripts/cargo.sh fmt --check && bash tooling/scripts/cargo.sh clippy --workspace --all-targets -- -D warnings",
 		"predev": "npm run build:core",
 		"prebuild": "npm run build:core",
 		"pretypecheck": "npm run build:core",
-		"build:electron": "tsc -p electron/tsconfig.json",
-		"build:cli": "node scripts/build-cli.ts",
-		"name:electron": "node scripts/name-electron.ts",
-		"build:icon": "node scripts/build-icon.ts",
-		"dev:online": "node scripts/dev-online.ts",
-		"dev:desktop": "npm run build && npm run build:electron && npm run name:electron && node scripts/start-desktop.ts",
-		"test:desktop": "npm run build:electron && npm run name:electron && playwright test -c playwright.desktop.config.ts",
+		"build:electron": "tsc -p apps/desktop/tsconfig.json",
+		"build:cli": "node tooling/scripts/build-cli.ts",
+		"name:electron": "node tooling/scripts/name-electron.ts",
+		"build:icon": "node tooling/scripts/build-icon.ts",
+		"dev:online": "node tooling/scripts/dev-online.ts",
+		"dev:desktop": "npm run build && npm run build:electron && npm run name:electron && node tooling/scripts/start-desktop.ts",
+		"test:desktop": "npm run build:electron && npm run name:electron && playwright test -c tooling/playwright/playwright.desktop.config.ts",
 		"prepackage": "node node_modules/electron/install.js",
 		"package": "electron-builder --publish never",
-		"test:packaged": "playwright test -c playwright.packaged.config.ts"
+		"test:packaged": "playwright test -c tooling/playwright/playwright.packaged.config.ts"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.5.15",
@@ -76,5 +76,5 @@
 		"vite": "8.3.4",
 		"vitest": "5.0.3"
 	},
-	"main": "electron/dist/main.js"
+	"main": "apps/desktop/dist/main.js"
 }

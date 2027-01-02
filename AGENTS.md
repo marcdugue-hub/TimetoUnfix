@@ -53,7 +53,7 @@ or cross-layer moves. Resolve findings and verify the combined result before int
   through HostAdapter and accesses the engine through BoardGateway.
 - Keep the server independent of the editor. Network access belongs in the collaboration layer.
 - One user gesture is one undoable step. Cover undo and redo in E2E for every gesture.
-- Use the unfix-model skill and cite the read-only unfix/ reference. Never duplicate its content.
+- Use the unfix-model skill and cite the read-only docs/business_needs/unfix/ reference. Never duplicate its content.
 - Consult decisions in the checkout. Never retrieve older decisions through Git history
   without Marc's explicit approval. Report missing rationale and ask first.
 

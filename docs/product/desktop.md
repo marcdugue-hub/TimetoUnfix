@@ -12,4 +12,4 @@ Validate the resulting file and render it for inspection.
 
 MCP exposes file commands over standard streams. Live commands require a running app,
 explicitly enabled live mode and its token. Keep the token private. Installing the
-[agent skill](../../agent/skill/timetounfix/SKILL.md) does not authorize live edits.
+[agent skill](../../assets/agent/skill/timetounfix/SKILL.md) does not authorize live edits.

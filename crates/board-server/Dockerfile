@@ -10,7 +10,7 @@
 # Owners sign in with Google or Microsoft (change owner-auth): before exposing the server, set
 # public_url, the [providers] entries and the [[owners]] whitelist in that file. It keeps
 # trust_address_roles = false: the server refuses to trust roles from the join address on a
-# non-loopback listen address. The catalogue of page templates is templates/ of the repository,
+# non-loopback listen address. The catalogue of page templates is assets/templates/ of the repository,
 # copied to /srv/templates.
 
 FROM rust:1.98-slim AS build
@@ -30,7 +30,7 @@ COPY --chown=nonroot:nonroot crates/board-server/board-server.docker.toml /data/
 COPY dist /srv/web
 # The versioned catalogue of page templates (change server-template-catalogue), read once at start;
 # owned by root and read-only like the page.
-COPY templates /srv/templates
+COPY assets/templates /srv/templates
 VOLUME /data
 USER nonroot
 EXPOSE 7171
