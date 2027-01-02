@@ -36,6 +36,11 @@ const LEFT_OUT = [
 	'docs/decisions',
 	'export_miro',
 	'_Marc',
+	'.cache',
+	'.env',
+	'.online-data',
+	'AGENTS.local.md',
+	'screenshots',
 ]
 
 /** True for a file with a NUL byte near its start: images, archives, fonts. */
