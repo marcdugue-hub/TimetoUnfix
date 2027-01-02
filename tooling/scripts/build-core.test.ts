@@ -47,3 +47,10 @@ for f in board.js board_bg.wasm board.d.ts board_bg.wasm.d.ts; do echo output > 
 		rmSync(root, { recursive: true, force: true })
 	}
 })
+
+test('WASM generation › A checkout-local CLI can override an incompatible system install', () => {
+	const shell = readFileSync('tooling/scripts/build-core.sh', 'utf8')
+	expect(shell).toContain('.cache/wasm-bindgen/bin')
+	expect(shell).toContain('install-wasm-bindgen.sh')
+	expect(shell).toContain('CARGO_INSTALL_ROOT')
+})
