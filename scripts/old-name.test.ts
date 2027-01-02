@@ -29,7 +29,7 @@ describe('The old product name does not come back', () => {
 			'src/host/web.ts',
 			'crates/board-file/src/lib.rs',
 			'.github/workflows/package.yml',
-			'.agents/skills/opencode-batch/scripts/gate.sh',
+			'.agents/skills/unfix-model/SKILL.md',
 			'assets/pictos/README.md',
 			'docs/prd.md',
 			'scripts/old-name.ts',
