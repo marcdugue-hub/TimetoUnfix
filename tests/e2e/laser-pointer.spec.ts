@@ -182,6 +182,25 @@ test.describe('The laser pointer is a page mode', () => {
 	})
 })
 
+test.describe('The laser tile names itself inside the window', () => {
+	for (const lang of ['en', 'fr'] as const) {
+		test(`The tooltip of the laser tile is wholly visible (${lang})`, async ({ page }) => {
+			if (lang === 'fr') await chooseLanguage(page, 'fr')
+			await laserTile(page).hover()
+			await page.clock.runFor(500)
+			const tooltip = page.getByRole('tooltip')
+			await expect(tooltip).toHaveText(lang === 'fr' ? 'Pointeur laser' : 'Laser pointer')
+			const box = await tooltip.boundingBox()
+			const view = page.viewportSize()
+			if (!box || !view) throw new Error('no tooltip box or viewport')
+			expect(box.x).toBeGreaterThanOrEqual(0)
+			expect(box.y).toBeGreaterThanOrEqual(0)
+			expect(box.x + box.width).toBeLessThanOrEqual(view.width)
+			expect(box.y + box.height).toBeLessThanOrEqual(view.height)
+		})
+	}
+})
+
 test.describe('The pointer is a red dot over the drawing area', () => {
 	test('The cursor is hidden over the board', async ({ page }) => {
 		await turnOn(page)
