@@ -41,6 +41,12 @@ export const SCREENS: readonly Screen[] = [
 		title: 'A board with the Hand off, the pointer on the Hand toggle and its tooltip',
 	},
 	{
+		name: 'laser-tooltip',
+		online: true,
+		title: 'The pointer on the laser toggle, its tooltip wholly inside the window',
+	},
+	{ name: 'laser-tooltip-fr', online: true, title: 'The screen of laser-tooltip in French' },
+	{
 		name: 'hand-tool-on',
 		online: true,
 		title:
