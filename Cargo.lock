@@ -197,6 +197,7 @@ dependencies = [
  "libm",
  "serde",
  "serde_json",
+ "toml",
  "tsify",
  "wasm-bindgen",
 ]
