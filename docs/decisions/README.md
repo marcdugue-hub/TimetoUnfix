@@ -9,7 +9,7 @@ Short architecture decision records. Not loaded by default: read the one you nee
 | [0003](0003-testing-strategy.md) | Test levels, Playwright, TDD rules | Accepted |
 | [0004](0004-licensing-and-assets.md) | Licenses and visual assets | Accepted |
 | [0005](0005-context-architecture.md) | How agent context is organized | Accepted |
-| [0006](0006-telemetry.md) | Development telemetry with OpenObserve | Accepted |
+| [0006](0006-telemetry.md) | Development telemetry | Retired |
 | [0007](0007-git-workflow.md) | Git workflow | Accepted |
 | [0008](0008-tldraw-spike-findings.md) | tldraw spike: verdict per risk, workarounds, measures | Superseded by 0010 |
 | [0009](0009-ci-github-actions.md) | CI on GitHub Actions: Linux on pull requests, workflows with path filters, no branch protection, packaging workflows on tags and by hand | Accepted, amended 2026-10-22 |
