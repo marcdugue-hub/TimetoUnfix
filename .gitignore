@@ -44,3 +44,7 @@ screenshots/
 
 # Local agent notes about private infrastructure (never pushed, decision 0152)
 AGENTS.local.md
+
+# Local Playwright merge inputs and reports
+/blob-report/
+/reports/

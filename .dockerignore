@@ -16,3 +16,6 @@ AGENTS.local.md
 .env
 .env.*
 screenshots/
+
+blob-report/
+reports/
