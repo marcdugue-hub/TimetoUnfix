@@ -11,11 +11,10 @@ on:
       - "openspec/**"
       - "docs/business_needs/unfix/**"
       - "ops/**"
-      - "assets/**"
       - ".claude/**"
       - ".agents/**"
       - ".opencode/**"
-      - "**/*.md"
+      - "*.md"
   push:
     branches: [main]
     paths-ignore:
@@ -23,11 +22,10 @@ on:
       - "openspec/**"
       - "docs/business_needs/unfix/**"
       - "ops/**"
-      - "assets/**"
       - ".claude/**"
       - ".agents/**"
       - ".opencode/**"
-      - "**/*.md"
+      - "*.md"
   # A full run by hand, for example on main before a production release.
   workflow_dispatch:
 
