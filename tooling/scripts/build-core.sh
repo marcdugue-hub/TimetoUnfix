@@ -11,5 +11,4 @@ if command -v brew >/dev/null 2>&1; then
 fi
 
 cargo build -p board-wasm --release --target wasm32-unknown-unknown
-wasm-bindgen --target web --out-dir apps/editor/src/core-pkg --out-name board \
-	target/wasm32-unknown-unknown/release/board_wasm.wasm
+node tooling/scripts/bindings.ts
