@@ -14,6 +14,7 @@ import {
 	systemName,
 } from '../desktop/helpers/os'
 import { readPdf } from '../desktop/helpers/pdf'
+import { titleOf } from '../desktop/helpers/session'
 import { readTtufx } from '../e2e/helpers/files'
 import { editorReady, launchPackaged, packagedExecutable } from './helpers/app'
 
@@ -79,6 +80,9 @@ test.describe('The packaged app is the editor', () => {
 			const saved = readTtufx(new Uint8Array(await readFile(path)))
 			expect(saved.manifest.format).toBe('ttufx')
 			expect(saved.names).toContain('document.json')
+			// The file can be readable before the shell clears the modified flag.
+			// Quitting in that interval opens an unanswered save prompt.
+			await expect.poll(() => titleOf(app, page)).toBe('plan.ttufx - TimeToUnfix')
 		} finally {
 			await app.close()
 			await dialogs.dispose()
