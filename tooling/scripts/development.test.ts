@@ -66,11 +66,11 @@ test('Build outputs › The four root outputs live under temp/', () => {
 	expect(process.env.PLAYWRIGHT_BLOB_OUTPUT_DIR).toBe(resolve('temp/blob-report'))
 	expect(read('.github/workflows/e2e.yml')).toContain('path: temp/blob-report/*.zip')
 	expect(read('.gitignore')).toMatch(/^\/temp\/$/m)
-	for (const left of ['dist/', 'test-results/', '/target/', '/blob-report/']) {
-		expect(read('.gitignore').split('\n')).not.toContain(left)
-	}
-	expect(read('.dockerignore').split('\n')).toEqual(
-		expect.arrayContaining(['temp/target/', 'temp/test-results/', 'temp/blob-report/']),
-	)
+	// The root outputs of a checkout built before temp/ stay ignored and out of the image.
+	const legacy = ['/blob-report/', '/dist/', '/target/', '/test-results/']
+	expect(read('.gitignore').split('\n')).toEqual(expect.arrayContaining(legacy))
+	const docker = read('.dockerignore').split('\n')
+	expect(docker).toEqual(expect.arrayContaining(['temp/*', '!temp/dist/', ...legacy]))
+	expect(docker.indexOf('!temp/dist/')).toBeGreaterThan(docker.indexOf('temp/*'))
 	expect(read('crates/board-server/Dockerfile')).toContain('COPY temp/dist /srv/web')
 })
