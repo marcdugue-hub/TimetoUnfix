@@ -2,7 +2,7 @@
 
 Purpose: keep the feel of tldraw in our own board (decision [0010](../decisions/0010-drop-tldraw-own-board.md)).
 
-**Method (clean-room).** This file lists observable behaviors and numeric constants, and nothing else: no code, no internal structure. Each entry becomes an OpenSpec scenario in a later change, verified by an end-to-end test. Observed engine: tldraw 5.5.2.
+**Method (clean-room).** This file lists observable behaviors and numeric constants, and nothing else: no code, no internal structure. Verify adopted behaviors with end-to-end tests. Observed engine: tldraw 5.5.2.
 
 **Tags.**
 - `[const]` a default value read from the engine's public options.

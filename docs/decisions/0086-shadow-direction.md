@@ -12,7 +12,7 @@
 `image-shadow-rotation` gave every element one fixed shadow with the Post-it's values: black at
 15 %, blur 5, offset (0, 3) in document units, so the light came from straight above, while its
 brief said "the light stays at the top left". Decision 0071 left the point to the owner. Several
-scenario names kept by the OpenSpec validator also said the opposite of their text ("A star casts
+scenario names kept by the former validator also said the opposite of their text ("A star casts
 no shadow and does not rotate" for a star that casts the shadow).
 
 ## Decisions
@@ -48,7 +48,7 @@ no shadow and does not rotate" for a star that casts the shadow).
 
 ## The name audit
 
-A script (design D6 of the change) compared every scenario title of `openspec/specs/` with its
+A script (design D6 of the change) compared every scenario title of the former specification with its
 THEN and AND lines: the note "(the scenario keeps its name ...)", titles that claim an absence or a
 position their THEN contradicts, and, as a second pass, a count in the title that the THEN
 contradicts. It flagged 24 scenarios plus one from the count pass. 17 were renamed, plus the 2 of

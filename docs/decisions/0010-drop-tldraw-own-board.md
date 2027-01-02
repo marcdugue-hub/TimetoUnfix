@@ -19,7 +19,7 @@ The owner still finds tldraw's ergonomics excellent and wants to keep that feel.
 ## Decision
 
 - **tldraw is dropped.** The project builds its own board (canvas, shapes, interaction, history, export), inspired by tldraw's ergonomics but with its own code and its own license situation (MIT or Apache-2.0, see 0004).
-- **Clean-room rule.** The source of tldraw is source-available, not open source. We document **observable behaviors and constants** (thresholds, gestures, states, shortcuts) in `docs/research/tldraw-ergonomics.md`, and turn them into OpenSpec scenarios. No tldraw code and no tldraw internal structure is copied. Libraries under permissive licenses (for example TipTap/ProseMirror for rich text, rbush for spatial indexing) can be used on their own terms. This is a working rule, not legal advice.
+- **Clean-room rule.** The source of tldraw is source-available, not open source. We document **observable behaviors and constants** (thresholds, gestures, states, shortcuts) in `docs/research/tldraw-ergonomics.md`, and turn them into behavioral tests. No tldraw code and no tldraw internal structure is copied. Libraries under permissive licenses (for example TipTap/ProseMirror for rich text, rbush for spatial indexing) can be used on their own terms. This is a working rule, not legal advice.
 - **Rust returns as a possibility** (amends 0001, where it was "a means, not an objective"): the owner wants a core that is testable without a browser, good performance, and the pleasure of building it in Rust.
 
 ## Architecture direction (to validate by a second spike)
@@ -51,7 +51,6 @@ Why this shape: the core is headless, so gestures can be replayed in `cargo test
 - Reusable from the spike (our own code, commit `f4af3ae`): the pure footprint, overlap and contact clamp (`geometry.ts`, `world.ts`), and the numbers of 0008 (auto-fit bounds, contact behavior) as requirements.
 - To rebuild that tldraw gave for free: connectors bound to shapes, image import and assets, SVG/PNG export, clipboard, snapping, trackpad and pinch input, IME and keyboard text input, accessibility. Order of magnitude (estimate, not a measure): tldraw is about 134 000 lines without tests; our v1 needs a small subset, in the range of 10 000 to 20 000 lines.
 - The e2e harness is coupled to `window.__e2e.editor` (`pageToScreen`, `createShapes`, `run`). `seed`, `readShapes` and `toScreen` in `e2e/helpers` must move to a small contract of our own. `gestures.ts` is pure Playwright and stays.
-- To update later, in their own changes: PRD §6 and §9, `AGENTS.md`, `openspec/config.yaml` (context mentions tldraw), `package.json`, `src/app/`.
 - Sequencing: spike 2 (above) replaces the scaffold step until it gives a verdict.
 
 ## Open questions

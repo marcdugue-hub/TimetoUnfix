@@ -55,7 +55,7 @@ the shell to the page.
    `toolbar.language` key, the `ui-language` pictogram (file, key, README row) are removed;
    `properties.language` ("Language" / "Langue") is added. In `icon-toolbar` two requirements are
    removed and added again under new names ("The top bar holds a File group and a Display group of
-   switches", "The remaining toolbar commands keep their behavior") because OpenSpec refuses a
+   switches", "The remaining toolbar commands keep their behavior") because the former validator refused a
    MODIFIED requirement that drops a scenario; the e2e describe blocks follow.
 7. **Width of the bar, measured at apply (D4).** With the button and its separator gone, the File
    group is 226 px and the Display group 298 px wide: one row needs 12 + 226 + 8 + 298 + 12 = 556

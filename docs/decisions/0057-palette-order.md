@@ -45,7 +45,7 @@ history.
    groups stay visible in a narrow window" moves from 660 to 620 pixels; the wrap scenario stays at
    500. The Tab path loses one stop (Save, then eleven presses).
 6. **Scenario names kept (D7).** Scenarios whose subject moved keep their name and get a new body
-   (OpenSpec refuses a MODIFIED requirement that drops one); the tests keep the name of their
+   (the former validator refused a MODIFIED requirement that drops one); the tests keep the name of their
    scenario.
 
 ## Consequences
