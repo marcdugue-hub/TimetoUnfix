@@ -156,6 +156,8 @@ describe('The navigation screens are declared', () => {
 			'privacy',
 			...names,
 			'hand-tool-off',
+			'laser-tooltip',
+			'laser-tooltip-fr',
 			'hand-tool-on',
 			'hand-tool-drag',
 			'zoom-menu-fit',
