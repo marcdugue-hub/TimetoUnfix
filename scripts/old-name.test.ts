@@ -98,6 +98,7 @@ describe('The name guard respects local data', () => {
 		}
 		writeFileSync(join(dir, 'AGENTS.local.md'), OLD_NAME)
 		writeFileSync(join(dir, '.env'), OLD_NAME)
+		writeFileSync(join(dir, '.env.local'), OLD_NAME)
 		writeFileSync(join(dir, 'README.md'), 'TimeToUnfix')
 		expect(repositoryFiles(dir)).toEqual(['README.md'])
 	})
