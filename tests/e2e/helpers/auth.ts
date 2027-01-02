@@ -53,7 +53,10 @@ export async function startFake(): Promise<Fake> {
 
 /** The built page the Playwright config serves (tests/e2e/online-client/start-served.sh). */
 function webRoot(): string {
-	const root = join(tmpdir(), `ttufx-e2e-web-${process.env.TTUFX_SERVED_PORT ?? '7172'}`)
+	const root =
+		process.env.TTUFX_PREBUILT_WEB === '1'
+			? join(process.cwd(), 'dist')
+			: join(tmpdir(), `ttufx-e2e-web-${process.env.TTUFX_SERVED_PORT ?? '7172'}`)
 	if (!existsSync(join(root, 'index.html'))) throw new Error(`no built page in ${root}`)
 	return root
 }
