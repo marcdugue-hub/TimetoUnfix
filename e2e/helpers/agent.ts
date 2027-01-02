@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import type { CommandOutcome, Description } from '../../src/core-pkg/board'
+import type { CommandOutcome, Description } from '../../apps/editor/src/core-pkg/board'
 
 /**
  * Applies a command of the command language through the test hook, as an agent channel does

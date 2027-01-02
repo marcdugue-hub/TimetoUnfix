@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { scanSvg } from '../src/app/export/svg'
+import { scanSvg } from '../apps/editor/src/app/export/svg'
 import {
 	allPagesCheckbox,
 	backgroundToggle,

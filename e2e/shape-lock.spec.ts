@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import type { Shape } from '../src/core-pkg/board'
+import type { Shape } from '../apps/editor/src/core-pkg/board'
 import {
 	applyPatch,
 	avatar,

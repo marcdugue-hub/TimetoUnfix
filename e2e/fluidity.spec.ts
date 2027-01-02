@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import type { PerfStats } from '../src/app/board/gateway'
-import type { Document, Shape, ShapeDef } from '../src/core-pkg/board'
+import type { PerfStats } from '../apps/editor/src/app/board/gateway'
+import type { Document, Shape, ShapeDef } from '../apps/editor/src/core-pkg/board'
 import {
 	baselineDocument,
 	click,

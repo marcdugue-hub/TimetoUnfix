@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import type { Document } from '../../src/core-pkg/board'
+import type { Document } from '../../apps/editor/src/core-pkg/board'
 import { click, curveAB, openEditor, rect, SPEC_PATH, seed, selectedIds } from '../helpers'
 import { capture } from './capture'
 

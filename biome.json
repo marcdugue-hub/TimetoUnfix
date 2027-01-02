@@ -19,9 +19,9 @@
 			"!package-lock.json",
 			"!target",
 			"!crates",
-			"!src/core-pkg",
-			"!src/app/text/paste-samples",
-			"!electron/dist",
+			"!apps/editor/src/core-pkg",
+			"!apps/editor/src/app/text/paste-samples",
+			"!apps/desktop/dist",
 			"!release"
 		]
 	},

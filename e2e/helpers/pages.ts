@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
-import type { Document, Group, Shape } from '../../src/core-pkg/board'
+import type { Document, Group, Shape } from '../../apps/editor/src/core-pkg/board'
 import { readDocument } from './editor'
 
 /**

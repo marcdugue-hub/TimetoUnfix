@@ -25,8 +25,8 @@ describe('The old product name does not come back', () => {
 			'package.json',
 			'electron-builder.yml',
 			'index.html',
-			'electron/window.ts',
-			'src/host/web.ts',
+			'apps/desktop/window.ts',
+			'apps/editor/src/host/web.ts',
 			'crates/board-file/src/lib.rs',
 			'.github/workflows/package.yml',
 			'.agents/skills/unfix-model/SKILL.md',
@@ -46,10 +46,10 @@ describe('The old product name does not come back', () => {
 				f.startsWith('docs/decisions/') ||
 				f.startsWith('node_modules/') ||
 				f.startsWith('dist/') ||
-				f.startsWith('electron/dist/') ||
+				f.startsWith('apps/desktop/dist/') ||
 				f.startsWith('release/') ||
 				f.startsWith('target/') ||
-				f.startsWith('src/core-pkg/') ||
+				f.startsWith('apps/editor/src/core-pkg/') ||
 				f.startsWith('.git/'),
 		)
 		expect(bad).toEqual([])

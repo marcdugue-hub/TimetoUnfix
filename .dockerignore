@@ -4,8 +4,8 @@ target/
 node_modules/
 export_miro/
 release/
-electron/dist/
-src/core-pkg/
+apps/desktop/dist/
+apps/editor/src/core-pkg/
 test-results/
 playwright-report/
 .git/

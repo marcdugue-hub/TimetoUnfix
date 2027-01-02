@@ -14,7 +14,7 @@ export interface ShellRun {
 }
 
 /**
- * Starts the built shell (`electron/dist/main.js`, through the Electron of the desktop suite)
+ * Starts the built shell (`apps/desktop/dist/main.js`, through the Electron of the desktop suite)
  * with `args` in `cwd`, with a user data folder of its own, and waits at most `limit`
  * milliseconds for it to end; past that it is stopped and its status is null.
  */

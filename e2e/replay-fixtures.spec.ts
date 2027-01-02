@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { fileURLToPath } from 'node:url'
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import type { Camera, Document, Input, Shape } from '../src/core-pkg/board'
+import type { Camera, Document, Input, Shape } from '../apps/editor/src/core-pkg/board'
 import {
 	applyPatch,
 	armTool,

@@ -26,13 +26,13 @@ fileAssociations:
     description: TimeToUnfix document
     role: Editor
     mimeType: application/x-ttufx
-# Only the built shell and the built page. `electron/package.json` makes the compiled shell
+# Only the built shell and the built page. `apps/desktop/package.json` makes the compiled shell
 # CommonJS (the root package is a module). The libraries the page bundles are devDependencies, so
 # no node_modules travels.
 files:
   - package.json
-  - electron/package.json
-  - electron/dist/**
+  - apps/desktop/package.json
+  - apps/desktop/dist/**
   - dist/**
 extraResources:
   - from: LICENSE-MIT

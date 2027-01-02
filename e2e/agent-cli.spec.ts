@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import type { Description, Element } from '../src/core-pkg/board'
+import type { Description, Element } from '../apps/editor/src/core-pkg/board'
 import { expectDrawnAsDocument, openEditor, openFile, readHistory, readShapes } from './helpers'
 import { buildCli, readBytes, tempDir, ttufxOk } from './helpers/cli'
 

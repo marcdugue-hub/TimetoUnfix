@@ -14,7 +14,7 @@
 	"scripts": {
 		"dev": "vite",
 		"build": "tsc --noEmit && vite build",
-		"typecheck": "tsc --noEmit && tsc -p electron/tsconfig.json --noEmit",
+		"typecheck": "tsc --noEmit && tsc -p apps/desktop/tsconfig.json --noEmit",
 		"lint": "biome check .",
 		"lint:fix": "biome check --write .",
 		"test:unit": "vitest run",
@@ -28,7 +28,7 @@
 		"predev": "npm run build:core",
 		"prebuild": "npm run build:core",
 		"pretypecheck": "npm run build:core",
-		"build:electron": "tsc -p electron/tsconfig.json",
+		"build:electron": "tsc -p apps/desktop/tsconfig.json",
 		"build:cli": "node scripts/build-cli.ts",
 		"name:electron": "node scripts/name-electron.ts",
 		"build:icon": "node scripts/build-icon.ts",
@@ -76,5 +76,5 @@
 		"vite": "8.3.4",
 		"vitest": "5.0.3"
 	},
-	"main": "electron/dist/main.js"
+	"main": "apps/desktop/dist/main.js"
 }

@@ -1,0 +1,117 @@
+/*
+ * The sign-in buttons of the providers (change `themed-sign-in-screens`, decision 0137): white
+ * buttons with the provider's mark and label, in the colours, border and font that Google's and
+ * Microsoft's sign-in button guidelines ask. These values are fixed on purpose: a theme must not
+ * restyle a provider's button, so they are raw values, outside the token contract of decision 0132
+ * (which `screens.test.ts` checks on `screens.css` only). Imported after `screens.css`, whose
+ * `.account-screen-provider` rules they override.
+ */
+
+/*
+ * The fonts of the provider buttons, self-hosted (decision 0140): Roboto from `@fontsource`, and
+ * Selawik standing in for Segoe UI, which cannot be shipped. Never loaded from Google's servers:
+ * the policy of the page keeps `font-src 'self' data:`. No `local()`, so every visitor gets the
+ * same file. `swap`: a sign-in label has no measure to protect.
+ */
+@font-face {
+	font-family: "Roboto";
+	font-style: normal;
+	font-weight: 500;
+	font-display: swap;
+	src: url("../../../../../node_modules/@fontsource/roboto/files/roboto-latin-500-normal.woff2")
+		format("woff2");
+}
+
+@font-face {
+	font-family: "Selawik";
+	font-style: normal;
+	font-weight: 600;
+	font-display: swap;
+	src: url("../../../../../assets/fonts/selawik/selawksb.woff2") format("woff2");
+}
+
+.account-screen-provider.sign-in-provider {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 12px;
+	padding: 0 12px;
+	background: #ffffff;
+	text-decoration: none;
+}
+
+.sign-in-provider-mark {
+	flex: none;
+	display: block;
+}
+
+.sign-in-provider-mark img {
+	display: block;
+}
+
+/*
+ * Google's official file is the whole 40×40 icon button (decision 0140): a 20×20 window shows the
+ * "G" at its centre, the file itself unmodified. `multiply` lets the white of the window take the
+ * grey of the hovered button instead of showing as a white square.
+ */
+.sign-in-provider-mark-google {
+	width: 20px;
+	height: 20px;
+	overflow: hidden;
+	mix-blend-mode: multiply;
+}
+
+.sign-in-provider-mark-google img {
+	width: 40px;
+	height: 40px;
+	margin: -10px 0 0 -10px;
+}
+
+.sign-in-provider-mark-microsoft,
+.sign-in-provider-mark-microsoft img {
+	width: 21px;
+	height: 21px;
+}
+
+/* Google: light theme of the "Sign in with Google" branding guidelines. */
+.account-screen-provider.sign-in-provider-google {
+	height: 40px;
+	box-sizing: border-box;
+	color: #1f1f1f;
+	font:
+		500 14px / 20px Roboto,
+		Arial,
+		sans-serif;
+	border: 1px solid #747775;
+	border-radius: 4px;
+}
+
+.account-screen-provider.sign-in-provider-google:hover {
+	background: #f2f2f2;
+	border-color: #747775;
+}
+
+/* Microsoft: light theme of the Microsoft identity platform sign-in branding guidelines. */
+.account-screen-provider.sign-in-provider-microsoft {
+	height: 41px;
+	box-sizing: border-box;
+	color: #5e5e5e;
+	font:
+		600 15px Selawik,
+		"Segoe UI",
+		system-ui,
+		sans-serif;
+	border: 1px solid #8c8c8c;
+	border-radius: 0;
+}
+
+.account-screen-provider.sign-in-provider-microsoft:hover {
+	background: #f3f3f3;
+	border-color: #8c8c8c;
+}
+
+/* The focus ring of the tokens: keyboard focus follows the theme like every other control. */
+.account-screen-provider.sign-in-provider:focus-visible {
+	outline: var(--ttufx-focus-ring-width) solid var(--ttufx-focus-ring-color);
+	outline-offset: 2px;
+}

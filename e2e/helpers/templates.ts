@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import type { Shape } from '../../src/core-pkg/board'
+import type { Shape } from '../../apps/editor/src/core-pkg/board'
 import { boardPage, type SignedInServer, welcomeRoles } from './auth'
 import { callServer } from './documents'
 import { buildTtufxV2, manifestOf } from './files'

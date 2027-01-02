@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import type { Settings, Shape, TextSizes } from '../src/core-pkg/board'
+import type { Settings, Shape, TextSizes } from '../apps/editor/src/core-pkg/board'
 import {
 	applyProperties,
 	avatar,

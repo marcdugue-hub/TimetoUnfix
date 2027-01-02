@@ -111,7 +111,7 @@ No photo is provided. A photo of a person is personal data: when the editor lets
 
 The text of a shape takes the system font of the interface or one of four fonts bundled with the
 application (`text-style`). They come from the `@fontsource/*` packages (5.3.0) as latin woff2
-files only, declared in `src/app/text/fonts.css` and emitted by Vite into the page: nothing is
+files only, declared in `apps/editor/src/app/text/fonts.css` and emitted by Vite into the page: nothing is
 loaded from the network.
 
 | Folder | Content | License |
@@ -130,7 +130,7 @@ Total shipped: 14 faces, about 375 KiB of woff2 plus a small stylesheet (sizes i
 design, D3).
 
 The two sign-in buttons of the online mode have a font of their own (decision 0140), declared in
-`src/app/theme/providers.css` and fetched only when a sign-in button is drawn: **Roboto** Medium
+`apps/editor/src/app/theme/providers.css` and fetched only when a sign-in button is drawn: **Roboto** Medium
 (500) for Google, from `@fontsource/roboto` (5.3.1, OFL-1.1, latin woff2), and **Selawik**
 Semibold (600) for Microsoft, Microsoft's open, metric-compatible stand-in of Segoe UI (which
 cannot be redistributed), self-hosted in `fonts/selawik/` from release 1.01 of

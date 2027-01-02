@@ -24,7 +24,7 @@ done
 # Only expose the inputs used by Playwright. Keep reports on the host.
 mkdir -p test-results
 mounts=()
-for input in package.json playwright.config.ts tsconfig.json node_modules scripts e2e assets src crates; do
+for input in package.json playwright.config.ts tsconfig.json node_modules scripts e2e assets apps/editor/src crates; do
 	mounts+=(-v "$PWD/$input:/work/$input:ro")
 done
 docker run --rm --ipc=host -e TTUFX_PORT="$port" "${mounts[@]}" -v "$PWD/test-results:/work/test-results" -w /work "$image" \

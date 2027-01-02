@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
-import { SYSTEM_STACK } from '../src/app/text/fonts'
-import type { Document, Group, Input, Shape } from '../src/core-pkg/board'
+import { SYSTEM_STACK } from '../apps/editor/src/app/text/fonts'
+import type { Document, Group, Input, Shape } from '../apps/editor/src/core-pkg/board'
 import {
 	armTool,
 	avatar,

@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { Page } from '@playwright/test'
-import { DECKS } from '../../src/app/cards/catalog'
-import type { Shape } from '../../src/core-pkg/board'
+import { DECKS } from '../../apps/editor/src/app/cards/catalog'
+import type { Shape } from '../../apps/editor/src/core-pkg/board'
 import { readShapes } from './editor'
 
 /**

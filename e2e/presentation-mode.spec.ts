@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import type { Document, Shape } from '../src/core-pkg/board'
+import type { Document, Shape } from '../apps/editor/src/core-pkg/board'
 import {
 	armTool,
 	BOARD,

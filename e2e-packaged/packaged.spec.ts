@@ -353,7 +353,7 @@ test.describe('The icon is shown where the application shows one', () => {
 		const { app, page } = await launchPackaged()
 		try {
 			await editorReady(page)
-			// The shell names `<resources>/icon.png` for the windows of a package (electron/icon.ts):
+			// The shell names `<resources>/icon.png` for the windows of a package (apps/desktop/icon.ts):
 			// that file is in the package and loads as a non-empty image, the one every window is given.
 			const given = await app.evaluate(({ app: a, nativeImage }) => {
 				const separator = process.platform === 'win32' ? '\\' : '/'

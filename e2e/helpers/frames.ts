@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import type { Shape } from '../../src/core-pkg/board'
+import type { Shape } from '../../apps/editor/src/core-pkg/board'
 import { readCamera } from './editor'
 
 /** A frame of the document (spec `frames`), 1280 by 720 unless said, named `name` when given. */

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import type { Settings, Shape } from '../src/core-pkg/board'
+import type { Settings, Shape } from '../apps/editor/src/core-pkg/board'
 import {
 	addCard,
 	allPagesCheckbox,

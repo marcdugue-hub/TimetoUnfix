@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, type Response } from '@playwright/test'
-import type { Shape } from '../../src/core-pkg/board'
+import type { Shape } from '../../apps/editor/src/core-pkg/board'
 import { callServer } from './documents'
 import { buildTtufxV2, type TtufxPage } from './files'
 import { boardFromFile } from './templates'

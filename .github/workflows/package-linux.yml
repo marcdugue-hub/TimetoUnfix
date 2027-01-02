@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 jobs:
-  # Built once, here. dist/ (page, CSS, WASM core) and electron/dist/ (compiled shell) hold no
+  # Built once, here. dist/ (page, CSS, WASM core) and apps/desktop/dist/ (compiled shell) hold no
   # code that depends on the operating system.
   build:
     name: Build the page, the core and the shell
@@ -41,7 +41,7 @@ jobs:
           name: app-build
           path: |
             dist
-            electron/dist
+            apps/desktop/dist
           if-no-files-found: error
           retention-days: 7
 

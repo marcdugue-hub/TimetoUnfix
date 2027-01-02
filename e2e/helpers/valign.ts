@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import type { Shape } from '../../src/core-pkg/board'
+import type { Shape } from '../../apps/editor/src/core-pkg/board'
 import { lettersOf, part, type Rect, readShape, seed } from './editor'
 
 /** The three choices of the vertical alignment of a label (spec `text-style`). */

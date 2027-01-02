@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { type ElectronApplication, _electron as electron, type Page } from '@playwright/test'
 import { devExecutable } from '../../scripts/name-electron'
 
-export const MAIN = fileURLToPath(new URL('../../electron/dist/main.js', import.meta.url))
+export const MAIN = fileURLToPath(new URL('../../apps/desktop/dist/main.js', import.meta.url))
 
 /**
  * The Electron binary the smoke starts, the first launch and a second one alike: on macOS the one

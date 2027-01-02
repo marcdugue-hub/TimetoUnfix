@@ -60,7 +60,7 @@ fn command_for(value: &Path, files: &dyn Files) -> Option<AppCommand> {
     if !files.is_dir(value) {
         return None;
     }
-    let shell = value.join("electron/dist/main.js");
+    let shell = value.join("apps/desktop/dist/main.js");
     if files.is_file(&shell) {
         let relative = files.read(&value.join("node_modules/electron/path.txt"))?;
         let relative = relative.trim();
@@ -173,7 +173,7 @@ mod tests {
     fn a_checkout_starts_its_electron_on_its_shell() {
         let files = Fake::default()
             .dir("/repo")
-            .file("/repo/electron/dist/main.js", "")
+            .file("/repo/apps/desktop/dist/main.js", "")
             .file(
                 "/repo/node_modules/electron/path.txt",
                 "Electron.app/Contents/MacOS/Electron",
@@ -184,7 +184,7 @@ mod tests {
                 program: PathBuf::from(
                     "/repo/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron"
                 ),
-                args: vec![OsString::from("/repo/electron/dist/main.js")],
+                args: vec![OsString::from("/repo/apps/desktop/dist/main.js")],
             })
         );
         // A folder that is not a checkout, and a checkout with no Electron, are not apps.
@@ -195,7 +195,7 @@ mod tests {
         );
         let no_electron = Fake::default()
             .dir("/repo")
-            .file("/repo/electron/dist/main.js", "");
+            .file("/repo/apps/desktop/dist/main.js", "");
         assert_eq!(
             app_command(Some(Path::new("/repo")), None, None, &no_electron),
             None

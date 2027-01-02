@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { SYSTEM_STACK } from '../src/app/text/fonts'
-import type { Shape } from '../src/core-pkg/board'
+import { SYSTEM_STACK } from '../apps/editor/src/app/text/fonts'
+import type { Shape } from '../apps/editor/src/core-pkg/board'
 import {
 	avatar,
 	base,

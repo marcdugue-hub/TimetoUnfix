@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import type { Document, Patch } from '../../src/core-pkg/board'
+import type { Document, Patch } from '../../apps/editor/src/core-pkg/board'
 
 /** The patches the page's session produced since its last seed (change `shape-patches`, D8). */
 export async function patches(page: Page): Promise<Patch[]> {

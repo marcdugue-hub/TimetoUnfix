@@ -3,7 +3,7 @@
 # online-client, design D9): `vite build` into a folder of the temporary folder named by the port,
 # then the board-server with that folder as `web_root`, a fresh data directory, on
 # TTUFX_SERVED_PORT (7172 by default). Started after the dev server, whose `predev` has built
-# src/core-pkg.
+# apps/editor/src/core-pkg.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 port="${TTUFX_SERVED_PORT:-7172}"

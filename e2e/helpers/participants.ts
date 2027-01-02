@@ -1,5 +1,5 @@
 import type { Browser, BrowserContextOptions, Page } from '@playwright/test'
-import type { Shape } from '../../src/core-pkg/board'
+import type { Shape } from '../../apps/editor/src/core-pkg/board'
 import { installLink } from './link'
 
 /** The port of the board-server the Playwright config starts (collab-spike, design D8). */

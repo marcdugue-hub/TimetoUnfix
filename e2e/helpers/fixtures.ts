@@ -1,4 +1,4 @@
-import type { Document, Shape } from '../../src/core-pkg/board'
+import type { Document, Shape } from '../../apps/editor/src/core-pkg/board'
 
 /** A rectangle of the placeholder Crew bar kind, member of `parent`. */
 export function bar(

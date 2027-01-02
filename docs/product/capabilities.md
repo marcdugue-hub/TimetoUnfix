@@ -132,6 +132,6 @@ Read [Workshops](workshops.md).
 - [Held elements](../../crates/board-core/tests/held.rs) includes a document-wide color change.
   Check the whole operation when even one selected element is held.
 - [Default sizes](../../e2e/shape-lifecycle.spec.ts) are parameterized by kind.
-  [Pictograms](../../src/app/icons/icons.test.ts) checks files and license declarations.
+  [Pictograms](../../apps/editor/src/app/icons/icons.test.ts) checks files and license declarations.
 - [Packaging](../../scripts/packaging.test.ts) checks configuration. Only the built packages
   and their smoke tests can establish the installed paths and notices.

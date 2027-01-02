@@ -384,7 +384,7 @@ desktop.describe('The live mode is named in both languages', () => {
 
 /** The address of the socket of a user data folder, by the rule of the built shell. */
 function socketOf(userData: string): string {
-	const agent = createRequire(import.meta.url)('../electron/dist/agent.js') as {
+	const agent = createRequire(import.meta.url)('../apps/desktop/dist/agent.js') as {
 		agentSocketPath: (userData: string, platform: NodeJS.Platform, tmp: string) => string
 	}
 	return agent.agentSocketPath(userData, process.platform, tmpdir())

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { base, readHistory, seed, selectedIds } from '../e2e/helpers'
-import type { Document } from '../src/core-pkg/board'
+import type { Document } from '../apps/editor/src/core-pkg/board'
 import { launch } from './helpers/app'
 import { chooseMenuItem, chooseMenuLanguage, focusWindow, menuItems } from './helpers/menu'
 

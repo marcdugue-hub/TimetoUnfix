@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { type Download, expect, type Page } from '@playwright/test'
-import type { ExportFormat, Settings } from '../../src/core-pkg/board'
+import type { ExportFormat, Settings } from '../../apps/editor/src/core-pkg/board'
 import { isMac } from './editor'
 import type { SavedFile } from './files'
 

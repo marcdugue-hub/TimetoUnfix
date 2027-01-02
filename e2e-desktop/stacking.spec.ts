@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { click, postIt, readShapes, seed, selectedIds, toScreen, undo } from '../e2e/helpers'
-import type { Document } from '../src/core-pkg/board'
+import type { Document } from '../apps/editor/src/core-pkg/board'
 import { launch } from './helpers/app'
 
 /** A Post-it P under an image I that overlaps it; (110, 110) hits P alone. */

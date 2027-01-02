@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
 import { strFromU8, strToU8, unzipSync, type ZipOptions, type Zippable, zipSync } from 'fflate'
-import type { Document } from '../../src/core-pkg/board'
+import type { Document } from '../../apps/editor/src/core-pkg/board'
 import { isMac } from './editor'
 
 /** A fixed date, so that the archives the tests build are repeatable. */

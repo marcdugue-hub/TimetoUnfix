@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { SYSTEM_STACK } from '../src/app/text/fonts'
-import type { Document, Group, Shape } from '../src/core-pkg/board'
+import { SYSTEM_STACK } from '../apps/editor/src/app/text/fonts'
+import type { Document, Group, Shape } from '../apps/editor/src/core-pkg/board'
 import {
 	AUTO_ROUTE,
 	armTool,
@@ -1019,7 +1019,7 @@ test.describe('Escape cancels a resize', () => {
 })
 
 test.describe('Crews, Forums, labels and the member setting', () => {
-	const WORLD_WITH_MEMBERS: import('../src/core-pkg/board').Document = {
+	const WORLD_WITH_MEMBERS: import('../apps/editor/src/core-pkg/board').Document = {
 		shapes: [
 			base('A', 100, 100),
 			base('B', 500, 100),

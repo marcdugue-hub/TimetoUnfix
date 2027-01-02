@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { build, type PreviewServer, preview } from 'vite'
-import { DECKS } from '../src/app/cards/catalog'
+import { DECKS } from '../apps/editor/src/app/cards/catalog'
 import {
 	cardPicture,
 	cards,

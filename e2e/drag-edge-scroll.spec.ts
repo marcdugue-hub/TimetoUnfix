@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import type { Camera, Document, Shape } from '../src/core-pkg/board'
+import type { Camera, Document, Shape } from '../apps/editor/src/core-pkg/board'
 import {
 	attachmentOf,
 	bar,

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds board-wasm and generates the JavaScript package in src/core-pkg (git-ignored).
+# Builds board-wasm and generates the JavaScript package in apps/editor/src/core-pkg (git-ignored).
 # The wasm-bindgen CLI version must equal the wasm-bindgen crate version (crates/board-wasm).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -11,5 +11,5 @@ if command -v brew >/dev/null 2>&1; then
 fi
 
 cargo build -p board-wasm --release --target wasm32-unknown-unknown
-wasm-bindgen --target web --out-dir src/core-pkg --out-name board \
+wasm-bindgen --target web --out-dir apps/editor/src/core-pkg --out-name board \
 	target/wasm32-unknown-unknown/release/board_wasm.wasm

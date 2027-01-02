@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
-import type { Settings, TextFamily, TextSizes } from '../../src/core-pkg/board'
+import type { Settings, TextFamily, TextSizes } from '../../apps/editor/src/core-pkg/board'
 import { readDocument } from './editor'
 
 /**

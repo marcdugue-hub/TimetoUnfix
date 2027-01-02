@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
-import type { Document } from '../../src/core-pkg/board'
+import type { Document } from '../../apps/editor/src/core-pkg/board'
 import { escapePageListAfterDialog, pageAction, pageListMenu } from './pages'
 
 /**

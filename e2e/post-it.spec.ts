@@ -805,7 +805,7 @@ function channels(hex: string): number[] {
 	return [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16))
 }
 
-/** The border the page draws for a fill: each channel at 0.8, rounded (`src/app/colors.ts`). */
+/** The border the page draws for a fill: each channel at 0.8, rounded (`apps/editor/src/app/colors.ts`). */
 function darkerTone(hex: string): string {
 	const tone = channels(hex).map((c) =>
 		Math.round(c * 0.8)

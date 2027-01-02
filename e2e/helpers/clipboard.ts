@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import type { Fragment } from '../../src/core-pkg/board'
+import type { Fragment } from '../../apps/editor/src/core-pkg/board'
 import { modifier } from './gestures'
 import { importDone, importsSoFar, type PickedFile } from './images'
 

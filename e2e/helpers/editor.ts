@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import type { Camera, Document, HistoryCounts, Input, Shape } from '../../src/core-pkg/board'
+import type { Camera, Document, HistoryCounts, Input, Shape } from '../../apps/editor/src/core-pkg/board'
 
 export interface Pt {
 	x: number
@@ -732,7 +732,7 @@ export interface TurnedBox {
 
 const DEGREES = 180 / Math.PI
 
-/** The world point of a local point of a turned box, in document units (`src/app/board/rotation.ts`). */
+/** The world point of a local point of a turned box, in document units (`apps/editor/src/app/board/rotation.ts`). */
 export function turnedPoint(b: TurnedBox, local: Pt): Pt {
 	const t = (b.angle ?? 0) / DEGREES
 	const cos = Math.cos(t)

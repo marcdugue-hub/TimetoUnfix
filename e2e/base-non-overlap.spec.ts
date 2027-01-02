@@ -447,7 +447,7 @@ void toScreen
  * Base A with the Platform Crew M and the Market Forum F, Base B to its right (its outline is at
  * x = 500 at mid height) and Base C above it, a Turf T between A and B.
  */
-const MEMBERS: import('../src/core-pkg/board').Document = {
+const MEMBERS: import('../apps/editor/src/core-pkg/board').Document = {
 	shapes: [
 		base('A', 100, 100),
 		base('B', 500, 100),

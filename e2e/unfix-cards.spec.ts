@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { DECKS } from '../src/app/cards/catalog'
-import type { Document, Shape } from '../src/core-pkg/board'
+import { DECKS } from '../apps/editor/src/app/cards/catalog'
+import type { Document, Shape } from '../apps/editor/src/core-pkg/board'
 import {
 	addCard,
 	addDeck,

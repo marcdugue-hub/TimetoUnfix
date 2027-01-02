@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import type { CommandOutcome } from '../src/core-pkg/board'
+import type { CommandOutcome } from '../apps/editor/src/core-pkg/board'
 import { openEditor, readShapes, redo, undo } from './helpers'
 
 /**

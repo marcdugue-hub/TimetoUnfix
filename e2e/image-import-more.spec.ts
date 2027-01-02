@@ -1,8 +1,8 @@
 import { deflateSync } from 'node:zlib'
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import type { Shape } from '../src/core-pkg/board'
-import { dictionaries, type Key } from '../src/i18n'
+import type { Shape } from '../apps/editor/src/core-pkg/board'
+import { dictionaries, type Key } from '../apps/editor/src/i18n'
 import {
 	addCard,
 	addDeck,
