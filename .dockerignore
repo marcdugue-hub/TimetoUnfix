@@ -9,3 +9,10 @@ src/core-pkg/
 test-results/
 playwright-report/
 .git/
+_Marc/
+AGENTS.local.md
+.cache/
+.online-data/
+.env
+.env.*
+screenshots/

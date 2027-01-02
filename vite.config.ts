@@ -70,7 +70,26 @@ function thirdPartyNotices(): Plugin {
 export default defineConfig({
 	plugins: [react(), thirdPartyNotices()],
 	define: { __APP_VERSION__: JSON.stringify(version) },
-	server: { port: 5173, strictPort: true },
+	server: {
+		port: 5173,
+		strictPort: true,
+		watch: { ignored: ['**/_Marc/**'] },
+		fs: {
+			// Setting deny replaces Vite's defaults. Preserve them alongside local exclusions.
+			deny: [
+				'.env',
+				'.env.*',
+				'*.{crt,pem,key,p12,pfx,cer,der}',
+				'.npmrc',
+				'.yarnrc.yml',
+				'**/.git/**',
+				'**/_Marc/**',
+				'**/AGENTS.local.md',
+				'**/.online-data/**',
+				'**/.cache/**',
+			],
+		},
+	},
 	test: {
 		include: ['src/**/*.test.ts', 'electron/**/*.test.ts', 'scripts/**/*.test.ts'],
 		environment: 'node',
