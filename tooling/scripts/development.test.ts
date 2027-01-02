@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import config from '../playwright/playwright.config'
 
@@ -6,8 +7,6 @@ test('Cold builds › The web server has the same startup budget as the Rust tes
 	if (!Array.isArray(servers)) throw new Error('Expected the three test servers')
 	expect(servers.map((server) => server.timeout)).toEqual([300_000, 300_000, 300_000])
 })
-
-import { readFileSync } from 'node:fs'
 
 test('Distributed files › Asset changes run integration and packaging checks', () => {
 	for (const job of ['ci', 'e2e', 'package-smoke']) {
@@ -20,4 +19,20 @@ test('Distributed files › Asset changes run integration and packaging checks',
 		}
 		expect(workflow).not.toContain('"**/*.md"')
 	}
+})
+
+test('Browser CI › Share the web build and merge all four shard reports', () => {
+	const workflow = readFileSync('.github/workflows/e2e.yml', 'utf8')
+	expect(workflow.match(/needs: web$/gm) ?? []).toHaveLength(3)
+	expect(workflow.match(/run: npm run build$/gm) ?? []).toHaveLength(1)
+	expect(workflow).toContain('apps/editor/src/core-pkg')
+	expect(workflow).toContain('playwright merge-reports')
+	expect(workflow).toContain('shard-${{ matrix.shard }}')
+	expect(workflow).not.toContain('strategy.job-index')
+	expect(readFileSync('tests/e2e/online-client/start-served.sh', 'utf8')).toContain(
+		'TTUFX_PREBUILT_WEB',
+	)
+	expect(readFileSync('tooling/playwright/playwright.config.ts', 'utf8')).toContain(
+		'TTUFX_PREBUILT_WEB',
+	)
 })
