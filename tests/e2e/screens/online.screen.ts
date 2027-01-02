@@ -233,6 +233,17 @@ for (const look of ['default', 'themed'] as const) {
 		await page.context().close()
 	})
 
+	for (const language of ['en', 'fr'] as const) {
+		const name = language === 'fr' ? 'laser-tooltip-fr' : 'laser-tooltip'
+		test(`${name} [${look}]`, async ({ browser }) => {
+			const { page } = await signedInOn(browser, serverOf(look), uniqueBoard(`screen ${name}`), ADA)
+			if (language === 'fr') await chooseLanguage(page, 'fr')
+			await restOn(page, 'laser-tile', language === 'fr' ? 'Pointeur laser' : 'Laser pointer')
+			await capture(page, name, look)
+			await page.context().close()
+		})
+	}
+
 	test(`hand-tool-on [${look}]`, async ({ browser }) => {
 		const { page } = await signedInOn(browser, serverOf(look), uniqueBoard('screen hand on'), ADA)
 		await page.getByTestId('hand-tool').click()

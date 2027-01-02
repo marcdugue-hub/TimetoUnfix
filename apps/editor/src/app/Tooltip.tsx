@@ -12,7 +12,11 @@ import {
 /** How long the pointer rests on a control before its tooltip shows, in milliseconds. */
 const REST_MS = 400
 
-type Placement = 'below' | 'above' | 'right'
+/**
+ * Where the tooltip sits against its control. `above-end` lines its right edge up with the
+ * control's: for a control at the right edge of the window, where a centred tooltip would be cut.
+ */
+export type Placement = 'below' | 'above' | 'above-end' | 'right'
 
 /**
  * The props to spread on a control so that it shows a tooltip: after the pointer rests on it, and
@@ -52,7 +56,9 @@ export function useTooltip(text: string, placement: Placement = 'below') {
 			? { left: at.right + 8, top: at.top + at.height / 2, transform: 'translateY(-50%)' }
 			: placement === 'above'
 				? { left: at.left + at.width / 2, top: at.top - 6, transform: 'translate(-50%, -100%)' }
-				: { left: at.left + at.width / 2, top: at.bottom + 6, transform: 'translateX(-50%)' }
+				: placement === 'above-end'
+					? { left: at.right, top: at.top - 6, transform: 'translate(-100%, -100%)' }
+					: { left: at.left + at.width / 2, top: at.bottom + 6, transform: 'translateX(-50%)' }
 		: null
 	const tooltip: ReactNode = style ? (
 		<span role="tooltip" id={id} className="tooltip" style={{ ...style, position: 'fixed' }}>
