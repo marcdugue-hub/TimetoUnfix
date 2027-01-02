@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { expect, test } from 'vitest'
 import config from '../playwright/playwright.config'
 
@@ -48,6 +49,28 @@ test('Targeted checks › CI records the selection alongside full regression', (
 test('Shared web build › Signed-in servers use the same prebuilt page as the served board', () => {
 	const helper = readFileSync('tests/e2e/helpers/auth.ts', 'utf8')
 	expect(helper).toContain("process.env.TTUFX_PREBUILT_WEB === '1'")
-	expect(helper).toContain("join(process.cwd(), 'dist')")
+	expect(helper).toContain("join(process.cwd(), 'temp', 'dist')")
 	expect(helper).toContain('ttufx-e2e-web-')
+})
+
+test('Build outputs › The four root outputs live under temp/', () => {
+	const read = (path: string) => readFileSync(path, 'utf8')
+	expect(read('.cargo/config.toml')).toMatch(/^target-dir = "temp\/target"$/m)
+	expect(read('vite.config.ts')).toContain("outDir: 'temp/dist'")
+	expect(config.outputDir).toBe(resolve('temp/test-results'))
+	for (const other of ['desktop', 'packaged', 'screens']) {
+		expect(read(`tooling/playwright/playwright.${other}.config.ts`)).toContain(
+			"outputDir: '../../temp/test-results'",
+		)
+	}
+	expect(process.env.PLAYWRIGHT_BLOB_OUTPUT_DIR).toBe(resolve('temp/blob-report'))
+	expect(read('.github/workflows/e2e.yml')).toContain('path: temp/blob-report/*.zip')
+	expect(read('.gitignore')).toMatch(/^\/temp\/$/m)
+	for (const left of ['dist/', 'test-results/', '/target/', '/blob-report/']) {
+		expect(read('.gitignore').split('\n')).not.toContain(left)
+	}
+	expect(read('.dockerignore').split('\n')).toEqual(
+		expect.arrayContaining(['temp/target/', 'temp/test-results/', 'temp/blob-report/']),
+	)
+	expect(read('crates/board-server/Dockerfile')).toContain('COPY temp/dist /srv/web')
 })
