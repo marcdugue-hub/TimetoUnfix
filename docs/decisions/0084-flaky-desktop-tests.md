@@ -53,7 +53,7 @@ launch TimeToUnfix", failed every time in the agent shell.
    not touched (change `dock-name`, #168).
 5. **Commits.** All the fixes are test-only `test(e2e-desktop):` commits. As the owner decided, a
    fix to a flaky test needs no real `Red:` line: each carries `Red: n/a (…)` with the failure seen
-   before the fix and its command, which `tdd-check.sh` lists for review.
+   before the fix and its command, recorded together for review.
 
 ## Consequences
 

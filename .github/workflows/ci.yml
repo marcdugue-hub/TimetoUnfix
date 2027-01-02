@@ -8,23 +8,15 @@ on:
   pull_request:
     paths-ignore:
       - "docs/**"
-      - "openspec/**"
-      - "docs/business_needs/unfix/**"
-      - "ops/**"
       - ".claude/**"
       - ".agents/**"
-      - ".opencode/**"
       - "*.md"
   push:
     branches: [main]
     paths-ignore:
       - "docs/**"
-      - "openspec/**"
-      - "docs/business_needs/unfix/**"
-      - "ops/**"
       - ".claude/**"
       - ".agents/**"
-      - ".opencode/**"
       - "*.md"
   # A full run by hand, for example on main before a production release.
   workflow_dispatch:

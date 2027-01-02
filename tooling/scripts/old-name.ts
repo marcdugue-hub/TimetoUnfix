@@ -17,8 +17,8 @@ export interface Match {
 const OLD_NAME = new RegExp(`${['un', 'fix'].join('')}\\s+${['bo', 'ard'].join('')}`, 'i')
 
 /**
- * What the guard does not read, as paths relative to the root: the history (archived and current
- * changes of OpenSpec, the records of the decisions, the git history), the builds and what
+ * What the guard does not read, as paths relative to the root: numbered records and Git history,
+ * the builds and what
  * the tools write, and the personal folders of the owner.
  */
 const LEFT_OUT = [
@@ -32,7 +32,6 @@ const LEFT_OUT = [
 	'target',
 	'test-results',
 	'playwright-report',
-	'openspec',
 	'docs/decisions',
 	'export_miro',
 	'_Marc',
