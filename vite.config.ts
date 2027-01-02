@@ -70,6 +70,8 @@ function thirdPartyNotices(): Plugin {
 export default defineConfig({
 	plugins: [react(), thirdPartyNotices()],
 	define: { __APP_VERSION__: JSON.stringify(version) },
+	/** Every build output lives under the git-ignored temp/ folder. */
+	build: { outDir: 'temp/dist', emptyOutDir: true },
 	server: {
 		port: 5173,
 		strictPort: true,

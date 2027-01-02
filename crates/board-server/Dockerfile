@@ -27,7 +27,7 @@ RUN cargo build --release -p board-server --locked
 FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd
 COPY --from=build /src/target/release/board-server /usr/local/bin/board-server
 COPY --chown=nonroot:nonroot crates/board-server/board-server.docker.toml /data/board-server.toml
-COPY dist /srv/web
+COPY temp/dist /srv/web
 # The versioned catalogue of page templates (change server-template-catalogue), read once at start;
 # owned by root and read-only like the page.
 COPY assets/templates /srv/templates

@@ -10,6 +10,7 @@ const ROOT = fileURLToPath(new URL('../../../', import.meta.url))
 /** The binary `ttufx` of the debug build (change `agent-cli`, design D12). */
 export const TTUFX = join(
 	ROOT,
+	'temp',
 	'target',
 	'debug',
 	process.platform === 'win32' ? 'ttufx.exe' : 'ttufx',

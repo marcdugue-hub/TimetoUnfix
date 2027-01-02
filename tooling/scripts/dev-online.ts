@@ -15,7 +15,7 @@ const built = spawnSync('bash', ['tooling/scripts/cargo.sh', 'build', '-q', '-p'
 if (built.status !== 0) process.exit(built.status ?? 1)
 
 const children: ChildProcess[] = [
-	spawn('target/debug/board-server', ['--config', 'tooling/scripts/dev-online.toml'], {
+	spawn('temp/target/debug/board-server', ['--config', 'tooling/scripts/dev-online.toml'], {
 		cwd: root,
 		stdio: 'inherit',
 	}),

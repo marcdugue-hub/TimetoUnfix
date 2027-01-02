@@ -31,6 +31,7 @@ const LEFT_OUT = [
 	'apps/editor/src/core-pkg',
 	'target',
 	'test-results',
+	'temp',
 	'playwright-report',
 	'docs/decisions',
 	'export_miro',

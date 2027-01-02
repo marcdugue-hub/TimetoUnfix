@@ -3,7 +3,7 @@ import type { Card, CardLanguage } from './catalog'
 /**
  * The addresses of the official card pictures (change `unfix-cards`, design D6). One eager glob
  * of `assets/cards/**\/*.png` with `?url`: it maps a path to the address Vite emits (the hashed
- * file in `dist/assets/` for the build, the file itself in dev). The module holds strings only and
+ * file in `temp/dist/assets/` for the build, the file itself in dev). The module holds strings only and
  * is imported with `import()` the first time the cards dialog opens, so the main chunk holds
  * neither this table nor a picture, and the page requests no card before then.
  */

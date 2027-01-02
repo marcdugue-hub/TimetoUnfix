@@ -15,4 +15,4 @@ data="$(mktemp -d "${TMPDIR:-/tmp}/board-server-e2e-data-$port.XXXXXX")"
 } >"$config"
 # The fake OpenID Connect provider of tests/e2e/owner-auth.spec.ts is built with it (change owner-auth).
 bash tooling/scripts/cargo.sh build -q -p board-server -p board-oidc-fake
-exec target/debug/board-server --config "$config"
+exec temp/target/debug/board-server --config "$config"

@@ -50,6 +50,7 @@ describe('The old product name does not come back', () => {
 				f.startsWith('apps/desktop/dist/') ||
 				f.startsWith('release/') ||
 				f.startsWith('target/') ||
+				f.startsWith('temp/') ||
 				f.startsWith('apps/editor/src/core-pkg/') ||
 				f.startsWith('.git/'),
 		)

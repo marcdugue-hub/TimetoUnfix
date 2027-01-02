@@ -21,7 +21,7 @@ export interface Fake {
 export async function startFake(): Promise<Fake> {
 	const port = await freePort()
 	const child = track(
-		spawn('target/debug/board-oidc-fake', ['--port', String(port)], {
+		spawn('temp/target/debug/board-oidc-fake', ['--port', String(port)], {
 			stdio: 'ignore',
 		}),
 	)
@@ -55,7 +55,7 @@ export async function startFake(): Promise<Fake> {
 function webRoot(): string {
 	const root =
 		process.env.TTUFX_PREBUILT_WEB === '1'
-			? join(process.cwd(), 'dist')
+			? join(process.cwd(), 'temp', 'dist')
 			: join(tmpdir(), `ttufx-e2e-web-${process.env.TTUFX_SERVED_PORT ?? '7172'}`)
 	if (!existsSync(join(root, 'index.html'))) throw new Error(`no built page in ${root}`)
 	return root

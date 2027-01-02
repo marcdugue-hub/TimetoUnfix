@@ -34,8 +34,8 @@ export function cliBuild(platform: NodeJS.Platform, machine: string, arch = mach
 		triple = platform === 'darwin' ? MAC_TRIPLES[arch] : undefined
 		if (!triple) throw new Error(`cannot build ttufx for ${arch} on ${platform} ${machine}`)
 	}
-	const from = join('target', ...(triple ? [triple] : []), 'release', file)
-	return { triple, from, to: join('target', 'cli', `${os}-${arch}`, file) }
+	const from = join('temp', 'target', ...(triple ? [triple] : []), 'release', file)
+	return { triple, from, to: join('temp', 'target', 'cli', `${os}-${arch}`, file) }
 }
 
 function main(args: string[]): void {

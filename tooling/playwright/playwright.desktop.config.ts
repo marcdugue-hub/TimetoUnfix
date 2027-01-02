@@ -4,7 +4,7 @@ import { defineConfig } from '@playwright/test'
 // worker at a time (each test starts its own app). The main suite (tooling/playwright/playwright.config.ts) never
 // picks these files up.
 export default defineConfig({
-	outputDir: '../../test-results',
+	outputDir: '../../temp/test-results',
 	testDir: '../../tests/desktop',
 	testMatch: '**/*.spec.ts',
 	fullyParallel: false,

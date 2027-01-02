@@ -78,7 +78,7 @@ export async function startServer(
 		`listen = "127.0.0.1:${port}"\ndata_dir = ${JSON.stringify(join(dir, 'data'))}\nmax_messages_per_second = 1000\ntrust_address_roles = ${trustAddressRoles}\n${lines}\n`,
 	)
 	const child = track(
-		spawn('target/debug/board-server', ['--config', config], {
+		spawn('temp/target/debug/board-server', ['--config', config], {
 			stdio: 'ignore',
 		}),
 	)

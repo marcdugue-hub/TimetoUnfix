@@ -16,7 +16,7 @@ runs:
           ~/.cargo/registry
           ~/.cargo/git
           ~/.cargo/bin/wasm-bindgen
-          target
+          temp/target
         key: rust-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
         restore-keys: rust-${{ runner.os }}-
 

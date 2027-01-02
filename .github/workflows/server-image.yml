@@ -43,7 +43,7 @@ jobs:
 
       - run: npm ci
       - uses: ./.github/actions/setup-rust
-      - name: Build the page (the image copies dist/)
+      - name: Build the page (the image copies temp/dist/)
         run: npm run build
 
       - name: Take the exact version and the lowercase owner

@@ -26,8 +26,8 @@ import { runRender } from './render-main'
 import { skillPaths } from './skill'
 import { APP_TITLE, bringToFront, cascade, relayFullScreenLeft, titleFor } from './window'
 
-/** The build of the page (`npm run build`), next to the compiled shell: apps/desktop/dist/../../../dist. */
-const PAGE_ROOT = join(__dirname, '..', '..', '..', 'dist')
+/** The build of the page (`npm run build`), next to the compiled shell: apps/desktop/dist/../../../temp/dist. */
+const PAGE_ROOT = join(__dirname, '..', '..', '..', 'temp', 'dist')
 
 const windows = new Windows()
 const tokens = new Tokens()

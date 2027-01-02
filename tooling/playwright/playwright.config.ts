@@ -18,6 +18,8 @@ const SERVER_PORT = process.env.TTUFX_SERVER_PORT ?? '7171'
  * (change `online-client`, design D9). 7172 by default; `TTUFX_SERVED_PORT` moves it.
  */
 const SERVED_PORT = process.env.TTUFX_SERVED_PORT ?? '7172'
+/** The blob reporter of the CI shards writes under temp/ with the other outputs. */
+process.env.PLAYWRIGHT_BLOB_OUTPUT_DIR ??= resolve('temp/blob-report')
 /**
  * The cross-browser smoke (change `cross-browser-smoke`, design D1): Firefox and WebKit run the
  * smoke suite, WebKit with the iPhone and iPad profiles runs the tap-only touch tests. The three
@@ -45,7 +47,7 @@ const crossBrowserProjects = [
 ]
 
 export default defineConfig({
-	outputDir: resolve('test-results'),
+	outputDir: resolve('temp/test-results'),
 	testDir: resolve('tests/e2e'),
 	testMatch: '**/*.spec.ts',
 	fullyParallel: true,

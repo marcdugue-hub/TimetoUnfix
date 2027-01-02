@@ -1,0 +1,3 @@
+# Every build output of the repository lives under the git-ignored temp/ folder.
+[build]
+target-dir = "temp/target"
