@@ -555,3 +555,32 @@ describe('The palette drag controller of the page', () => {
 		expect(offenders).toEqual([])
 	})
 })
+
+describe('Dependency checks', () => {
+	it('Sees runtime edges without treating comments or type exports as values', () => {
+		const sample = `
+			// import Hidden from 'comment'
+			import 'side'
+			export * from 'star'
+			export { Board } from 'named'
+			export type { Document } from 'types'
+			export { type Delta } from 'more-types'
+			const lazy = () => import('dynamic')
+			const other = require('common')
+		`
+		expect(
+			imports(sample)
+				.filter((i) => !i.typeOnly)
+				.map((i) => i.from),
+		).toEqual(['side', 'star', 'named', 'dynamic', 'common'])
+		expect(specifiers(sample)).toEqual([
+			'side',
+			'star',
+			'named',
+			'types',
+			'more-types',
+			'dynamic',
+			'common',
+		])
+	})
+})
