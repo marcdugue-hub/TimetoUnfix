@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { imports, specifiers } from '../scripts/module-edges'
 
 /**
  * The view only draws deltas and forwards input (foundations, design D1). The Rust compiler
@@ -20,29 +21,6 @@ function sourceFiles(dir: string): string[] {
 		else if (/\.(ts|tsx)$/.test(name) && !/\.test\.ts$/.test(name)) out.push(path)
 	}
 	return out
-}
-
-/** Every module address a file names: static and side-effect imports, re-exports, dynamic imports. */
-function specifiers(source: string): string[] {
-	const found: string[] = []
-	const pattern =
-		/(?:\bimport|\bexport)\s+(?:type\s+)?(?:[^'";]*?\s*from\s*)?['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]\s*\)|\brequire\(\s*['"]([^'"]+)['"]\s*\)/g
-	for (const m of source.matchAll(pattern)) found.push(m[1] ?? m[2] ?? m[3] ?? '')
-	return found
-}
-
-/** The import statements of a file: what is imported and from where. */
-function imports(source: string): { from: string; typeOnly: boolean }[] {
-	const found: { from: string; typeOnly: boolean }[] = []
-	const pattern = /import\s+(type\s+)?([^'";]*?)\s*from\s*['"]([^'"]+)['"]/g
-	for (const m of source.matchAll(pattern)) {
-		const [, typeKeyword, clause = '', from = ''] = m
-		const names = clause.replace(/[{}]/g, ' ').split(',')
-		const allNamesAreTypes =
-			clause.includes('{') && names.every((n) => n.trim() === '' || /^type\s/.test(n.trim()))
-		found.push({ from, typeOnly: Boolean(typeKeyword) || allNamesAreTypes })
-	}
-	return found
 }
 
 function valueImportsOfCore(file: string): string[] {
@@ -553,5 +531,34 @@ describe('The palette drag controller of the page', () => {
 			})
 			.map(rel)
 		expect(offenders).toEqual([])
+	})
+})
+
+describe('Dependency checks', () => {
+	it('Sees runtime edges without treating comments or type exports as values', () => {
+		const sample = `
+			// import Hidden from 'comment'
+			import 'side'
+			export * from 'star'
+			export { Board } from 'named'
+			export type { Document } from 'types'
+			export { type Delta } from 'more-types'
+			const lazy = () => import('dynamic')
+			const other = require('common')
+		`
+		expect(
+			imports(sample)
+				.filter((i) => !i.typeOnly)
+				.map((i) => i.from),
+		).toEqual(['side', 'star', 'named', 'dynamic', 'common'])
+		expect(specifiers(sample)).toEqual([
+			'side',
+			'star',
+			'named',
+			'types',
+			'more-types',
+			'dynamic',
+			'common',
+		])
 	})
 })

@@ -128,22 +128,26 @@ const REQUIRED: &[(&str, &[&str])] = &[
 
 /// The names in the `[dependencies]` table of a manifest (dev-dependencies are tools of tests).
 fn dependencies(manifest: &str) -> Vec<String> {
-    let mut in_table = false;
-    let mut names = Vec::new();
-    for line in manifest.lines() {
-        let line = line.trim();
-        if line.starts_with('[') {
-            in_table = line == "[dependencies]";
-            continue;
-        }
-        if in_table
-            && !line.starts_with('#')
-            && let Some((name, _)) = line.split_once('=')
-        {
-            names.push(name.trim().to_owned());
-        }
-    }
-    names
+    let root = manifest
+        .parse::<toml::Table>()
+        .expect("valid Cargo manifest");
+    let targets = root.get("target").and_then(toml::Value::as_table);
+    std::iter::once(&root)
+        .chain(
+            targets
+                .into_iter()
+                .flat_map(|t| t.values())
+                .filter_map(toml::Value::as_table),
+        )
+        .filter_map(|t| t.get("dependencies")?.as_table())
+        .flat_map(|deps| deps.iter())
+        .map(|(name, spec)| {
+            spec.get("package")
+                .and_then(toml::Value::as_str)
+                .unwrap_or(name)
+                .to_owned()
+        })
+        .collect()
 }
 
 fn read(path: &Path) -> String {
@@ -320,4 +324,19 @@ fn the_fake_provider_is_a_tool_of_the_tests_only() {
             "{name} depends on `board-oidc-fake`"
         );
     }
+}
+
+/// Dependency checks › Resolve target-specific packages and aliases
+#[test]
+fn resolve_target_specific_packages_and_aliases() {
+    let manifest = r#"
+[dependencies]
+serde = { package = "board-file", version = "1" }
+[target.'cfg(unix)'.dependencies.hidden]
+package = "board-server"
+version = "1"
+[dev-dependencies]
+jsonschema = "1"
+"#;
+    assert_eq!(dependencies(manifest), ["board-file", "board-server"]);
 }
