@@ -75,7 +75,10 @@ export default defineConfig({
 	webServer: [
 		{
 			cwd: process.cwd(),
-			command: `npm run dev -- --port ${PORT}`,
+			command:
+				process.env.TTUFX_PREBUILT_WEB === '1'
+					? `npx vite --port ${PORT}`
+					: `npm run dev -- --port ${PORT}`,
 			url: BASE_URL,
 			timeout: 300_000,
 			reuseExistingServer: !process.env.CI,

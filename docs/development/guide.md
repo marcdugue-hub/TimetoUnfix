@@ -42,3 +42,63 @@ Load only the section relevant to the task. Run commands from the repository roo
   - First run on a machine: `npx playwright install chromium` (and `npx playwright install firefox webkit` for the smoke). Rust: `brew install rustup wasm-bindgen binaryen`, then `rustup toolchain install 1.98.0 -t wasm32-unknown-unknown`. Homebrew's rustup is keg-only: the scripts in `tooling/scripts/` put it first in `PATH`; for a bare `cargo`, run `export PATH="$(brew --prefix rustup)/bin:$PATH"`.
   - Parity fixtures (recorded real sessions, replayed natively by `cargo test` and in Chromium): regenerate only on purpose, with `UPDATE_FIXTURES=1 npx playwright test tests/e2e/replay-fixtures.spec.ts --project=chromium` (add `-g "<scenario>"` to record one), then commit `crates/board-core/tests/fixtures/`.
   - File tests: `tests/e2e/helpers/files.ts` builds and reads `.ttufx` archives (`fflate`), drives Open and Save through the real chooser and download (or the Cmd/Ctrl shortcut), and the hook seeds and reads assets. `openFile` returns the page of the new window that Open opens (read the opened document from it, not from the page that asked); `openFileRefused` is for a file that must open no window. Clipboard tests use `tests/e2e/helpers/clipboard.ts` (`watchClipboard`, `pasteText` for a text the test chooses). Fix the time with `page.clock.setFixedTime`; use Playwright's `locale` option for language tests.
+
+## Local checks and reports
+
+Run npm ci first. Use Node 24, the Rust toolchain pinned in rust-toolchain.toml and its
+wasm32-unknown-unknown target. The build reuses a matching wasm-bindgen or installs the
+locked CLI under .cache/wasm-bindgen. Cargo checks freshness on every build. The binding
+generator runs again if the binary, CLI version or any generated file changes.
+
+Run npm run build before testing in a fresh checkout. Preview focused tests with
+`npm run test:focus -- --plan`. Without explicit paths the command considers the branch
+against origin/main, tracked edits and untracked non-ignored files. To supply just the
+paths of interest use the following examples.
+
+```sh
+npm run test:focus -- --plan crates/board-server/src/lib.rs
+npm run test:focus -- apps/editor/src/app/text/overlay.ts
+npm run test:unit -- layering.test.ts
+bash tooling/scripts/cargo.sh test -p board-core --test layering
+npx playwright test --project=chromium tests/e2e/replay-fixtures.spec.ts
+```
+
+The selection covers file exchange, collaboration, text, desktop and individual browser
+suites. Unknown or shared inputs select the full local regression. CI records the selection
+and runs the complete checks independently. Compare the first failing scenario with the plan
+before relying on a narrower set. A rerun establishes reproducibility, never erases a failure.
+Avoid editing watched files during a browser run. For an isolated Linux browser reproduction,
+use the Docker helper only for scenarios that need neither native CLI builds nor online servers.
+
+The E2E workflow uploads the page and bindings once per run. Its jobs use those exact
+files. Keep TTUFX_PREBUILT_WEB unset for ordinary local work. Download the combined
+playwright-report for the four browser shards. Inspect failed trace artifacts separately.
+
+## Coverage baseline
+
+Use the LLVM tools component from the pinned Rust toolchain and cargo-llvm-cov.
+Run the following separately from other heavy builds. Keep outputs local.
+
+```sh
+mkdir -p .cache/coverage
+bash tooling/scripts/cargo.sh llvm-cov --workspace --summary-only --ignore-filename-regex '(/tests/|_tests.rs)' > .cache/coverage/rust.txt
+npm run test:unit -- --maxWorkers=3 --testTimeout=30000 --coverage --coverage.include='apps/editor/src/**/*.{ts,tsx}' --coverage.include='apps/desktop/**/*.ts' --coverage.exclude='**/*.test.ts' --coverage.exclude='**/core-pkg/**' --coverage.reportsDirectory=.cache/coverage/v8 --coverage.reporter=json-summary
+```
+
+| Scope | Observed baseline | Interpretation |
+|---|---|---|
+| Rust native workspace after relocation | 32,180 of 35,362 lines (91.00%) | Excludes separate tests and *_tests.rs. Inline test code may remain. The WASM binding alone reached 11.67% natively. |
+| Editor and desktop unit tests before relocation | 2,899 of 11,511 lines (25.18%), 2,440 of 8,544 branches (28.55%) | V8 excludes generated bindings and test modules. The paths above reflect the move. |
+
+Neither report measures browser or packaged interactions. Compare like scopes over time.
+Keep the original counts with their context. There is no percentage gate.
+
+For the concurrent relay startup check, run the following with default test concurrency.
+Check each exit status and look for duplicate-column errors. The baseline completed 20
+runs of 37 tests including the workspace pass.
+
+```sh
+for i in {1..20}; do
+  bash tooling/scripts/cargo.sh test -p board-server --test relay || break
+done
+```

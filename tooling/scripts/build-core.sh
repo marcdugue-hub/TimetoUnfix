@@ -10,6 +10,8 @@ if command -v brew >/dev/null 2>&1; then
 	[ -d "$rustup_bin" ] && PATH="$rustup_bin:$PATH"
 fi
 
+# Keep any missing or mismatched CLI installation private to this checkout.
+export PATH="$PWD/.cache/wasm-bindgen/bin:$PATH"
+CARGO_INSTALL_ROOT="$PWD/.cache/wasm-bindgen" bash tooling/scripts/install-wasm-bindgen.sh
 cargo build -p board-wasm --release --target wasm32-unknown-unknown
-wasm-bindgen --target web --out-dir apps/editor/src/core-pkg --out-name board \
-	target/wasm32-unknown-unknown/release/board_wasm.wasm
+node tooling/scripts/bindings.ts
