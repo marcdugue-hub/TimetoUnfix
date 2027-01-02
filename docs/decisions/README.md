@@ -1,6 +1,6 @@
 # Decisions
 
-Short architecture decision records. Not loaded by default: read the one you need.
+Start with the [architecture overview](../architecture/overview.md) and [thematic index](../architecture/decision-index.md). Numbered records below describe their original context. Current cooperation rules live in [AGENTS.md](../../AGENTS.md).
 
 | # | Decision | Status |
 |---|---|---|
