@@ -229,6 +229,7 @@ export function ZoomControls({
 			<IconButton
 				label={t('toolbar.laser')}
 				testId="laser-tile"
+				placement="above-end"
 				pressed={laser}
 				data-laser-tile=""
 				onClick={() => onLaser(!laser)}

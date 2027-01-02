@@ -1,6 +1,6 @@
 import { type ButtonHTMLAttributes, type ReactNode, type Ref, useLayoutEffect, useRef } from 'react'
 import { iconNode } from './icons'
-import { useTooltip } from './Tooltip'
+import { type Placement, useTooltip } from './Tooltip'
 
 /** A pictogram of the interface, drawn at `size` pixels in the color of the text around it. */
 export function UiIcon({ name, size = 20 }: { name: string; size?: number }) {
@@ -27,7 +27,7 @@ interface Props
 	pressed?: boolean
 	/** Set on a switch: the button then has the role `switch`. */
 	checked?: boolean
-	placement?: 'below' | 'above' | 'right'
+	placement?: Placement
 	className?: string
 	ref?: Ref<HTMLButtonElement>
 	children: ReactNode
