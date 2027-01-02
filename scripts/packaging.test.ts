@@ -61,11 +61,10 @@ describe('The package carries the product name', () => {
 		expect(packageWorkflow).toContain('sha256sum -- TimeToUnfix-* > SHA256SUMS.txt')
 	})
 
-	it('points the helpers of the packaged smoke and of the gate at the new path', () => {
+	it('uses the same macOS executable in the packaged smoke and release workflow', () => {
 		const path = 'TimeToUnfix.app/Contents/MacOS/TimeToUnfix'
 		expect(read('e2e-packaged/helpers/app.ts')).toContain(path)
-		expect(read('.agents/skills/opencode-batch/scripts/gate.sh')).toContain(path)
-		expect(read('.agents/skills/opencode-batch/SKILL.md')).toContain(path)
+		expect(packageWorkflow).toContain(`TTUFX_APP: release/mac-arm64/${path}`)
 	})
 })
 

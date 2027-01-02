@@ -3,9 +3,12 @@ import { expect, test } from '@playwright/test'
 import {
 	armTool,
 	bar,
+	base,
 	brokenWords,
 	click,
 	drag,
+	dragShapeBy,
+	drawnOrder,
 	editingId,
 	editorFontSize,
 	editorSelection,
@@ -1158,5 +1161,49 @@ test.describe('A post-it never gets smaller than its text at the smallest size',
 		expect((text?.y ?? 0) + (text?.h ?? 0)).toBeLessThanOrEqual(box.y + box.h + 1)
 		const at8 = await fitFor(page, words(20), 200, stopped.h)
 		expect(at8).toBeGreaterThan(8)
+	})
+})
+
+test.describe('A post-it is a free shape', () => {
+	test.beforeEach(async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('B', 100, 100, 500, 400),
+				{ ...turf('T', 190, 210, 300, 160), parent: 'B' },
+				bar('C', 'T', 220, 260, 240, 44),
+				postIt('P', 260, 230, 100, 100),
+			],
+			settings: { nonOverlap: true, guides: false },
+		})
+	})
+
+	test('A post-it moves alone over a Base', async ({ page }) => {
+		const before = await readShapes(page)
+		await dragShapeBy(page, 'P', { x: 70, y: 30 })
+		const after = before.map((s) => (s.id === 'P' ? { ...s, x: 330, y: 260 } : s))
+		expect(await readShapes(page)).toEqual(after)
+		await undo(page)
+		expect(await readShapes(page)).toEqual(before)
+		await redo(page)
+		expect(await readShapes(page)).toEqual(after)
+	})
+
+	test('A post-it stays in front', async ({ page }) => {
+		expect((await drawnOrder(page)).at(-1)).toBe('P')
+		await click(page, { x: 310, y: 280 })
+		expect(await selectedIds(page)).toEqual(['P'])
+	})
+
+	test('Delete removes a selected post-it', async ({ page }) => {
+		const before = await readShapes(page)
+		await click(page, { x: 310, y: 280 })
+		await page.keyboard.press('Delete')
+		const remaining = before.filter((s) => s.id !== 'P')
+		expect(await readShapes(page)).toEqual(remaining)
+		expect(await drawnOrder(page)).not.toContain('P')
+		await undo(page)
+		expect(await readShapes(page)).toEqual(before)
+		await redo(page)
+		expect(await readShapes(page)).toEqual(remaining)
 	})
 })

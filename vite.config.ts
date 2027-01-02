@@ -73,7 +73,7 @@ export default defineConfig({
 	server: {
 		port: 5173,
 		strictPort: true,
-		watch: { ignored: ['**/_Marc/**'] },
+		watch: { ignored: ['**/_Marc/**', '**/screenshots/**', '**/export_miro/**'] },
 		fs: {
 			// Setting deny replaces Vite's defaults. Preserve them alongside local exclusions.
 			deny: [
@@ -84,6 +84,8 @@ export default defineConfig({
 				'.yarnrc.yml',
 				'**/.git/**',
 				'**/_Marc/**',
+				'**/screenshots/**',
+				'**/export_miro/**',
 				'**/AGENTS.local.md',
 				'**/.online-data/**',
 				'**/.cache/**',

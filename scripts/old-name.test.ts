@@ -29,7 +29,7 @@ describe('The old product name does not come back', () => {
 			'src/host/web.ts',
 			'crates/board-file/src/lib.rs',
 			'.github/workflows/package.yml',
-			'.agents/skills/opencode-batch/scripts/gate.sh',
+			'.agents/skills/unfix-model/SKILL.md',
 			'assets/pictos/README.md',
 			'docs/prd.md',
 			'scripts/old-name.ts',
@@ -86,5 +86,20 @@ describe('The test reads what it should', () => {
 			Buffer.concat([Buffer.from([0, 1, 2]), Buffer.from(OLD_NAME)]),
 		)
 		expect(findOldName(dir, repositoryFiles(dir))).toEqual([])
+	})
+})
+
+describe('The name guard respects local data', () => {
+	it('Private notes, local databases, agent caches and review output stay outside analysis', () => {
+		const dir = mkdtempSync(join(tmpdir(), 'ttufx-local-'))
+		for (const local of ['_Marc', '.online-data', '.cache', 'screenshots']) {
+			mkdirSync(join(dir, local))
+			writeFileSync(join(dir, local, 'note.md'), OLD_NAME)
+		}
+		writeFileSync(join(dir, 'AGENTS.local.md'), OLD_NAME)
+		writeFileSync(join(dir, '.env'), OLD_NAME)
+		writeFileSync(join(dir, '.env.local'), OLD_NAME)
+		writeFileSync(join(dir, 'README.md'), 'TimeToUnfix')
+		expect(repositoryFiles(dir)).toEqual(['README.md'])
 	})
 })
