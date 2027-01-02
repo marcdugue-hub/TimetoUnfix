@@ -10,7 +10,12 @@ port="${TTUFX_SERVED_PORT:-7172}"
 web="${TMPDIR:-/tmp}/ttufx-e2e-web-$port"
 config="${TMPDIR:-/tmp}/board-server-served-$port.toml"
 data="$(mktemp -d "${TMPDIR:-/tmp}/board-server-served-data-$port.XXXXXX")"
-npx vite build --logLevel warn --outDir "$web" --emptyOutDir
+if [ "${TTUFX_PREBUILT_WEB:-}" = 1 ]; then
+	web="$PWD/dist"
+	test -s "$web/index.html"
+else
+	npx vite build --logLevel warn --outDir "$web" --emptyOutDir
+fi
 {
 	printf 'listen = "127.0.0.1:%s"\n' "$port"
 	printf 'data_dir = "%s"\n' "$data"
