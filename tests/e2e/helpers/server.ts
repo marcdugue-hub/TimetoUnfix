@@ -6,7 +6,7 @@ import { join } from 'node:path'
 
 /**
  * A board-server of its own for one test (change `online-images`, design D10): the built
- * `target/debug/board-server` (the shared server of the Playwright config builds it) with a
+ * `temp/target/debug/board-server` (the shared server of the Playwright config builds it) with a
  * temporary configuration and data directory, on a free port, stopped by its own PID.
  */
 export interface OwnServer {

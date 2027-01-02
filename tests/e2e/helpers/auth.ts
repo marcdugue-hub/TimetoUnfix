@@ -7,7 +7,7 @@ import { freePort, type OwnServer, startServer, track } from './server'
 
 /**
  * The sign-in of the owners in the browser (change `owner-auth`, design D10): the fake OpenID
- * Connect provider (`target/debug/board-oidc-fake`, built with the shared server), and a
+ * Connect provider (`temp/target/debug/board-oidc-fake`, built with the shared server), and a
  * board-server of its own that serves the built page and signs its owners in through the fake,
  * the join address not trusted. The page is opened on `http://localhost:<port>`, where Chromium
  * keeps the `Secure` cookies of a loopback address.
