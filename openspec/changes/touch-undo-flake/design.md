@@ -19,6 +19,16 @@ So the inferred cause of the first proposal (a tap on a button still disabled) i
 
 (b) and (c) are product defects (a finger's Undo lost on a real tablet); (a) is a defect of the test's input path.
 
+### Reproduction on the Mac (task 2, 2027-01-02): not reproduced
+
+With the check of D1 in place (commit `test(touch): ...`), on an Apple-silicon Mac, free ports (`TTUFX_PORT=5191 TTUFX_SERVER_PORT=7181 TTUFX_SERVED_PORT=7183`), `--retries=0`:
+
+- `e2e/touch.spec.ts --repeat-each=10 --workers=4`: 340 passed, the test 10 times out of 10.
+- `--shard=4/4 --workers=4 --repeat-each=2` (2677 tests, 23 min): the test passed; 5 other tests failed, none related: four (`legend.spec.ts:918`, `:926`, `:937`, `navigation.spec.ts:1001`) during the first minutes, when the throttled runs below ran at the same time and their web server rebuilt `src/core-pkg/`, which made the dev server of this run reload its pages ("Execution context was destroyed", "hook not ready"), all four pass alone; and `text-style.spec.ts:734` ("A font that fails to load leaves the board usable"), which fails every time on this Mac, whose `~/Library/Fonts` holds Caveat, so `document.fonts.check('16px "Caveat"')` is true whatever the route does (an environment fact of this machine, not of the change).
+- A throw-away copy of the test (never committed) with Bob's page under `Emulation.setCPUThrottlingRate` 4, then 6, `--repeat-each=20 --workers=4`: 20 passed each time. It also printed Bob's input log after the tap: always exactly `["undo"]`, so the tap on the toolbar sends no pointer input to the core (the gesture cannot be left non-idle by the tap itself: the Undo meets an `Idle` gesture unless the finger drag left one).
+
+So the failure is not reproduced, and no mechanism, (a), (b) or (c), is shown. Per D2, the check of D1 ships alone (no fix of D3): a recurrence in CI now fails on the poll of the `undo` input, for (a), or on Y's position with one `undo` input logged, for (b) or (c), and the trace of that run names the layer.
+
 ## Goals / Non-Goals
 
 **Goals:**
