@@ -27,7 +27,7 @@ test('Browser CI › Share the web build and merge all four shard reports', () =
 	expect(workflow.match(/run: npm run build$/gm) ?? []).toHaveLength(1)
 	expect(workflow).toContain('apps/editor/src/core-pkg')
 	expect(workflow).toContain('playwright merge-reports')
-	expect(workflow).toContain('shard-${{ matrix.shard }}')
+	expect(workflow).toMatch(/shard-\$\{\{ matrix\.shard \}\}/)
 	expect(workflow).not.toContain('strategy.job-index')
 	expect(readFileSync('tests/e2e/online-client/start-served.sh', 'utf8')).toContain(
 		'TTUFX_PREBUILT_WEB',
