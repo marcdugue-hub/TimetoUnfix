@@ -120,3 +120,9 @@ describe('The application has its own icon', () => {
 		expect(offending).toEqual([])
 	})
 })
+
+it('The icon is shown where the application shows one › The source favicon resolves to the shipped artwork', () => {
+	const href = read('index.html').match(/<link rel="icon"[^>]+href="([^"]+)"/)?.[1]
+	expect(href).toBe('/tooling/build/icon.svg')
+	expect(read(href?.slice(1) ?? '')).toContain('<title>TimeToUnfix</title>')
+})
