@@ -98,7 +98,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: playwright-test-results-packaged-mac
-          path: test-results/
+          path: temp/test-results/
           retention-days: 7
 
   package-windows:
@@ -149,7 +149,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: playwright-test-results-packaged-windows
-          path: test-results/
+          path: temp/test-results/
           retention-days: 7
 
   # Every run, tags and manual runs alike: the files with their checksums, as one artifact.

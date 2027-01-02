@@ -193,8 +193,8 @@ function parsedConfig(config: string): {
 function checkoutTtufx(): string {
 	const os = process.platform === 'darwin' ? 'mac' : process.platform === 'win32' ? 'win' : 'linux'
 	const binary = process.platform === 'win32' ? 'ttufx.exe' : 'ttufx'
-	const built = join(ROOT, 'target', 'cli', `${os}-${process.arch}`, binary)
-	const release = join(ROOT, 'target', 'release', binary)
+	const built = join(ROOT, 'temp', 'target', 'cli', `${os}-${process.arch}`, binary)
+	const release = join(ROOT, 'temp', 'target', 'release', binary)
 	return [built, release].find((p) => existsSync(p)) ?? built
 }
 

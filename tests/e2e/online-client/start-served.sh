@@ -11,7 +11,7 @@ web="${TMPDIR:-/tmp}/ttufx-e2e-web-$port"
 config="${TMPDIR:-/tmp}/board-server-served-$port.toml"
 data="$(mktemp -d "${TMPDIR:-/tmp}/board-server-served-data-$port.XXXXXX")"
 if [ "${TTUFX_PREBUILT_WEB:-}" = 1 ]; then
-	web="$PWD/dist"
+	web="$PWD/temp/dist"
 	test -s "$web/index.html"
 else
 	npx vite build --logLevel warn --outDir "$web" --emptyOutDir
@@ -23,4 +23,4 @@ fi
 	cat tests/e2e/live-sync/board-server.toml
 } >"$config"
 bash tooling/scripts/cargo.sh build -q -p board-server
-exec target/debug/board-server --config "$config"
+exec temp/target/debug/board-server --config "$config"

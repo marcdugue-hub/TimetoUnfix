@@ -2,9 +2,9 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 
-const input = 'target/wasm32-unknown-unknown/release/board_wasm.wasm'
+const input = 'temp/target/wasm32-unknown-unknown/release/board_wasm.wasm'
 const dir = 'apps/editor/src/core-pkg'
-const stamp = 'target/board-bindings.sha256'
+const stamp = 'temp/target/board-bindings.sha256'
 const files = ['board.js', 'board.d.ts', 'board_bg.wasm', 'board_bg.wasm.d.ts'].map(
 	(name) => `${dir}/${name}`,
 )

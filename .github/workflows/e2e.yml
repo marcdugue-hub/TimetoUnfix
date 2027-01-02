@@ -63,7 +63,7 @@ jobs:
         with:
           name: web-build
           path: |
-            dist
+            temp/dist
             apps/editor/src/core-pkg
           if-no-files-found: error
           retention-days: 1
@@ -110,7 +110,7 @@ jobs:
         if: always() && !cancelled()
         with:
           name: blob-shard-${{ matrix.shard }}
-          path: blob-report/*.zip
+          path: temp/blob-report/*.zip
           if-no-files-found: error
           retention-days: 1
 
@@ -119,7 +119,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: playwright-test-results-shard-${{ matrix.shard }}
-          path: test-results/
+          path: temp/test-results/
           retention-days: 7
 
   # Measures run alone on their own runner, so that parallel workers do not take part in the frame
@@ -162,7 +162,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: playwright-test-results-fluidity
-          path: test-results/
+          path: temp/test-results/
           retention-days: 7
 
   # The desktop smoke (decision 0017): the unpackaged Electron app, driven through Playwright's
@@ -212,7 +212,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: playwright-test-results-desktop
-          path: test-results/
+          path: temp/test-results/
           retention-days: 7
 
   report:

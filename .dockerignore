@@ -1,12 +1,17 @@
 # The build context of crates/board-server/Dockerfile (collab-spike, design D10): the Rust
-# workspace, and the web page built beforehand in dist/ (change sync-server, design D12).
-target/
+# workspace, and the web page built beforehand in temp/dist/ (change sync-server, design D12).
+# Of temp/, only the page goes into the image; the outputs of a checkout built before temp/ stay out.
+temp/*
+!temp/dist/
+/blob-report/
+/dist/
+/target/
+/test-results/
 node_modules/
 export_miro/
 release/
 apps/desktop/dist/
 apps/editor/src/core-pkg/
-test-results/
 playwright-report/
 .git/
 _Marc/
@@ -17,5 +22,4 @@ AGENTS.local.md
 .env.*
 screenshots/
 
-blob-report/
 reports/

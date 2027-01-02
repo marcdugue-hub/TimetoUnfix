@@ -2,7 +2,7 @@
  * The four fonts bundled with the application (spec `text-style`, design D3). Each face is the
  * Latin subset of its `@fontsource` package, as woff2 only: the application runs on Chromium alone,
  * so the woff fallback would ship about 450 KiB that no engine reads. Vite resolves the files and
- * emits them under `dist/assets/`; nothing is loaded from the network (the shell serves the page
+ * emits them under `temp/dist/assets/`; nothing is loaded from the network (the shell serves the page
  * from `app://` and its policy allows `font-src 'self'` only).
  *
  * `font-display: block` keeps the browser from drawing a text in a fallback face before the font

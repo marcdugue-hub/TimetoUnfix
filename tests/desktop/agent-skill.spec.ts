@@ -288,8 +288,8 @@ async function install(s: Session, which: 'claude' | 'folder'): Promise<void> {
 function checkoutTtufx(): string {
 	const os = process.platform === 'darwin' ? 'mac' : process.platform === 'win32' ? 'win' : 'linux'
 	const binary = process.platform === 'win32' ? 'ttufx.exe' : 'ttufx'
-	const built = join(resolve(ROOT), 'target', 'cli', `${os}-${process.arch}`, binary)
-	const release = join(resolve(ROOT), 'target', 'release', binary)
+	const built = join(resolve(ROOT), 'temp', 'target', 'cli', `${os}-${process.arch}`, binary)
+	const release = join(resolve(ROOT), 'temp', 'target', 'release', binary)
 	return [built, release].find((path) => existsSync(path)) ?? built
 }
 

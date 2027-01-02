@@ -28,7 +28,7 @@ export interface SkillPlace {
 	exists: (path: string) => boolean
 }
 
-/** The name of a system in the folders of `npm run build:cli` (`target/cli/<os>-<arch>`). */
+/** The name of a system in the folders of `npm run build:cli` (`temp/target/cli/<os>-<arch>`). */
 function cliOs(platform: NodeJS.Platform): string {
 	if (platform === 'darwin') return 'mac'
 	if (platform === 'win32') return 'win'
@@ -38,7 +38,7 @@ function cliOs(platform: NodeJS.Platform): string {
 /**
  * The folder of the skill, the `ttufx` and the app of this app (design D6): the resources of a
  * package, or the files of the checkout, where the `ttufx` is the first that exists of the output
- * of `npm run build:cli` and `target/release/ttufx`, else the output of `npm run build:cli`.
+ * of `npm run build:cli` and `temp/target/release/ttufx`, else the output of `npm run build:cli`.
  */
 export function skillPaths(place: SkillPlace): SkillPaths {
 	const path = place.platform === 'win32' ? win32 : posix
@@ -52,12 +52,13 @@ export function skillPaths(place: SkillPlace): SkillPaths {
 	}
 	const built = path.join(
 		place.checkout,
+		'temp',
 		'target',
 		'cli',
 		`${cliOs(place.platform)}-${place.arch}`,
 		binary,
 	)
-	const release = path.join(place.checkout, 'target', 'release', binary)
+	const release = path.join(place.checkout, 'temp', 'target', 'release', binary)
 	const ttufx = [built, release].find((candidate) => place.exists(candidate)) ?? built
 	return {
 		source: path.join(place.checkout, 'assets', 'agent', 'skill', 'timetounfix'),

@@ -6,7 +6,7 @@ import { join } from 'node:path'
 
 /**
  * A board-server of its own for one test (change `online-images`, design D10): the built
- * `target/debug/board-server` (the shared server of the Playwright config builds it) with a
+ * `temp/target/debug/board-server` (the shared server of the Playwright config builds it) with a
  * temporary configuration and data directory, on a free port, stopped by its own PID.
  */
 export interface OwnServer {
@@ -78,7 +78,7 @@ export async function startServer(
 		`listen = "127.0.0.1:${port}"\ndata_dir = ${JSON.stringify(join(dir, 'data'))}\nmax_messages_per_second = 1000\ntrust_address_roles = ${trustAddressRoles}\n${lines}\n`,
 	)
 	const child = track(
-		spawn('target/debug/board-server', ['--config', config], {
+		spawn('temp/target/debug/board-server', ['--config', config], {
 			stdio: 'ignore',
 		}),
 	)

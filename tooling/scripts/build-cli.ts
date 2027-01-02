@@ -1,6 +1,6 @@
 // Builds the command line `ttufx` (crates/board-cli) in release for the local machine, or on
 // macOS for the other architecture, and copies it where electron-builder takes it as an extra
-// resource: target/cli/<os>-<arch>/ttufx (ttufx.exe on Windows), <os> and <arch> as
+// resource: temp/target/cli/<os>-<arch>/ttufx (ttufx.exe on Windows), <os> and <arch> as
 // electron-builder names them (change `agent-cli`, design D11). `npm run package` expects it.
 //   node tooling/scripts/build-cli.ts [--arch x64|arm64]
 import { execFileSync } from 'node:child_process'
@@ -34,8 +34,8 @@ export function cliBuild(platform: NodeJS.Platform, machine: string, arch = mach
 		triple = platform === 'darwin' ? MAC_TRIPLES[arch] : undefined
 		if (!triple) throw new Error(`cannot build ttufx for ${arch} on ${platform} ${machine}`)
 	}
-	const from = join('target', ...(triple ? [triple] : []), 'release', file)
-	return { triple, from, to: join('target', 'cli', `${os}-${arch}`, file) }
+	const from = join('temp', 'target', ...(triple ? [triple] : []), 'release', file)
+	return { triple, from, to: join('temp', 'target', 'cli', `${os}-${arch}`, file) }
 }
 
 function main(args: string[]): void {

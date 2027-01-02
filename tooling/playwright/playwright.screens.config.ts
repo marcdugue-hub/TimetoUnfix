@@ -9,7 +9,7 @@ import base from './playwright.config'
  */
 export default defineConfig({
 	...base,
-	outputDir: '../../test-results',
+	outputDir: '../../temp/test-results',
 	testDir: '../../tests/e2e/screens',
 	testMatch: '**/*.screen.ts',
 	retries: 0,

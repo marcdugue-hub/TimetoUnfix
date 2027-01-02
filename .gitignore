@@ -11,20 +11,24 @@ TELEMETRY-REPORT.md
 
 # Build artifacts
 node_modules/
-dist/
+
+# Build and test outputs: the page, the Rust target, test results and blob reports
+/temp/
+# The same outputs of a checkout built before temp/, kept out until removed by hand
+/blob-report/
+/dist/
+/target/
+/test-results/
 
 .DS_Store
 
 # Test output
-test-results/
-test-results */
 playwright-report/
 
 # The data of `npm run dev:online` (board-server's database)
 .online-data/
 
-# Rust and generated WASM package
-/target/
+# Generated WASM package
 apps/editor/src/core-pkg/
 
 # Compiled desktop shell
@@ -46,5 +50,4 @@ screenshots/
 AGENTS.local.md
 
 # Local Playwright merge inputs and reports
-/blob-report/
 /reports/

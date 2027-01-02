@@ -22,7 +22,7 @@ mkdir -p "$4"
 for f in board.js board_bg.wasm board.d.ts board_bg.wasm.d.ts; do echo output > "$4/$f"; done`,
 		)
 		cpSync('tooling/scripts', join(root, 'tooling/scripts'), { recursive: true })
-		const wasm = join(root, 'target/wasm32-unknown-unknown/release')
+		const wasm = join(root, 'temp/target/wasm32-unknown-unknown/release')
 		mkdirSync(wasm, { recursive: true })
 		const input = join(wasm, 'board_wasm.wasm')
 		writeFileSync(input, 'first')

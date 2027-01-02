@@ -55,8 +55,8 @@ describe('The installed skill names the tools of this app', () => {
 	})
 
 	it('The paths of a checkout', () => {
-		const built = posix.join('/work/TimetoUnfix', 'target', 'cli', 'mac-arm64', 'ttufx')
-		const release = posix.join('/work/TimetoUnfix', 'target', 'release', 'ttufx')
+		const built = posix.join('/work/TimetoUnfix', 'temp', 'target', 'cli', 'mac-arm64', 'ttufx')
+		const release = posix.join('/work/TimetoUnfix', 'temp', 'target', 'release', 'ttufx')
 		const source = '/work/TimetoUnfix/assets/agent/skill/timetounfix'
 		// A ttufx built by `npm run build:cli`, and also a release build: the first wins.
 		expect(skillPaths(place({}, [built, release]))).toEqual({
@@ -64,27 +64,27 @@ describe('The installed skill names the tools of this app', () => {
 			ttufx: built,
 			app: '/work/TimetoUnfix',
 		})
-		// Only target/release/ttufx.
+		// Only temp/target/release/ttufx.
 		expect(skillPaths(place({}, [release])).ttufx).toBe(release)
 		// None: the output of `npm run build:cli`, which the README says to build.
 		expect(skillPaths(place({}, [])).ttufx).toBe(built)
 		// The name of the system in the folder of build:cli, and the .exe on Windows.
 		const linux = skillPaths(place({ platform: 'linux', arch: 'x64' }, []))
-		expect(linux.ttufx).toBe('/work/TimetoUnfix/target/cli/linux-x64/ttufx')
+		expect(linux.ttufx).toBe('/work/TimetoUnfix/temp/target/cli/linux-x64/ttufx')
 		const windows = skillPaths(
 			place({ platform: 'win32', arch: 'x64', checkout: 'C:\\work\\TimetoUnfix' }, [
-				win32.join('C:\\work\\TimetoUnfix', 'target', 'release', 'ttufx.exe'),
+				win32.join('C:\\work\\TimetoUnfix', 'temp', 'target', 'release', 'ttufx.exe'),
 			]),
 		)
 		expect(windows).toEqual({
 			source: 'C:\\work\\TimetoUnfix\\assets\\agent\\skill\\timetounfix',
-			ttufx: 'C:\\work\\TimetoUnfix\\target\\release\\ttufx.exe',
+			ttufx: 'C:\\work\\TimetoUnfix\\temp\\target\\release\\ttufx.exe',
 			app: 'C:\\work\\TimetoUnfix',
 		})
 		expect(
 			skillPaths(place({ platform: 'win32', arch: 'x64', checkout: 'C:\\work\\TimetoUnfix' }, []))
 				.ttufx,
-		).toBe('C:\\work\\TimetoUnfix\\target\\cli\\win-x64\\ttufx.exe')
+		).toBe('C:\\work\\TimetoUnfix\\temp\\target\\cli\\win-x64\\ttufx.exe')
 	})
 
 	it('A path is written literally', () => {
