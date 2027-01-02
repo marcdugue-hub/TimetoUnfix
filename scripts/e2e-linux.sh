@@ -21,6 +21,12 @@ until curl -sf "http://localhost:$port" >/dev/null; do
 	sleep 1
 done
 
-docker run --rm --ipc=host -e TTUFX_PORT="$port" -v "$PWD":/work -w /work "$image" \
+# Only expose the inputs used by Playwright. Keep reports on the host.
+mkdir -p test-results
+mounts=()
+for input in package.json playwright.config.ts tsconfig.json node_modules scripts e2e assets src crates; do
+	mounts+=(-v "$PWD/$input:/work/$input:ro")
+done
+docker run --rm --ipc=host -e TTUFX_PORT="$port" "${mounts[@]}" -v "$PWD/test-results:/work/test-results" -w /work "$image" \
 	bash -c 'node scripts/e2e-linux/proxy.mjs & sleep 1; npx playwright test --project=chromium "$@"' \
 	_ "$@"
