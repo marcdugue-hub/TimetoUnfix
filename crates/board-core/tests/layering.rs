@@ -321,3 +321,18 @@ fn the_fake_provider_is_a_tool_of_the_tests_only() {
         );
     }
 }
+
+/// Dependency checks › Resolve target-specific packages and aliases
+#[test]
+fn resolve_target_specific_packages_and_aliases() {
+    let manifest = r#"
+[dependencies]
+serde = { package = "board-file", version = "1" }
+[target.'cfg(unix)'.dependencies.hidden]
+package = "board-server"
+version = "1"
+[dev-dependencies]
+jsonschema = "1"
+"#;
+    assert_eq!(dependencies(manifest), ["board-file", "board-server"]);
+}
