@@ -1,6 +1,6 @@
 //! Apply applies the commands in order and writes the file; Apply is all or nothing for one run;
-//! a missing file is a file error (spec `agent-cli`). The Crews of a Base: `unfix/03-crews.md`,
-//! `unfix/05-base-turf-gouvernance.md`.
+//! a missing file is a file error (spec `agent-cli`). The Crews of a Base: `docs/business_needs/unfix/03-crews.md`,
+//! `docs/business_needs/unfix/05-base-turf-gouvernance.md`.
 
 mod common;
 

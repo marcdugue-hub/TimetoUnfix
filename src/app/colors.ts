@@ -24,7 +24,7 @@ export interface PostItColor {
  * yellow, pink, green, blue, orange and grey. Every one leaves the text of the note, `#1f1f1f`,
  * at a contrast of at least 11.6:1, well above the 7:1 the requirement asks for. They stay much
  * lighter and less saturated than the solid fills of the six Crew types, so that a note is never
- * mistaken for a Crew type, which is how a type is read (V2, `unfix/02-lire-le-schema.md`).
+ * mistaken for a Crew type, which is how a type is read (V2, `docs/business_needs/unfix/02-lire-le-schema.md`).
  */
 export const POST_IT_COLORS: readonly PostItColor[] = [
 	{ key: 'yellow', nameKey: 'postIt.yellow' },
@@ -82,7 +82,7 @@ export const NEUTRALS: readonly ColorSwatch[] = [
  * order of the table (colors-palette design D1 and D2). Every strong tone reads at 5.4:1 or more on
  * white and 4.8:1 or more on the board (Indigo and Violet at 7:1), and lies at an OKLab distance of
  * at least 0.12 from each Crew fill, so that a coloured text, stroke or disc is never read as a
- * Crew type (V2, `unfix/02-lire-le-schema.md`). `colors.test.ts` guards the three properties.
+ * Crew type (V2, `docs/business_needs/unfix/02-lire-le-schema.md`). `colors.test.ts` guards the three properties.
  */
 export const HUES: readonly Hue[] = [
 	{

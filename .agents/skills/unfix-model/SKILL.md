@@ -5,35 +5,35 @@ description: unFIX organization-design knowledge for this project - Base (4 type
 
 # unFIX model (router + visual rules)
 
-The knowledge lives in `unfix/` (French, read-only). This skill routes to it and carries a **compact copy of the visual rules** so a shape or layout task does not need the whole file. Read only the file you need. **Cite rule IDs and file paths** (e.g. "V6, `unfix/02-lire-le-schema.md`"); do not paste long passages into specs.
+The knowledge lives in `docs/business_needs/unfix/` (French, read-only). This skill routes to it and carries a **compact copy of the visual rules** so a shape or layout task does not need the whole file. Read only the file you need. **Cite rule IDs and file paths** (e.g. "V6, `docs/business_needs/unfix/02-lire-le-schema.md`"); do not paste long passages into specs.
 
 ## Which file for which question
 
 | Question | Read |
 |---|---|
-| What is unFIX, its principles, what it is not | `unfix/01-vue-d-ensemble.md` |
-| **Visual norm**: numbered rules, palette, proportions, layering, people, annotations, fractal, what is NOT established | `unfix/02-lire-le-schema.md` |
-| Crew types, Captain, which Crew for which need | `unfix/03-crews.md` |
-| Forum types, Chair, Forum vs Capability Crew | `unfix/04-forums.md` |
-| Base and its 4 types, Turf and its 4 types, Governance Crew, Chiefs | `unfix/05-base-turf-gouvernance.md` |
-| Scaling: Cluster, League, Crowd, Domain, Realm (out of v1) | `unfix/06-mise-a-l-echelle.md` |
-| Investment Horizons, Lifecycle Stages, Teaming Options | `unfix/07-annotations-du-schema.md` |
-| Role Attributes, Participation Levels, Time Commitments, Role Assignment | `unfix/08-roles-et-participation.md` |
-| Other pattern sets (decision, goals, process, growth, Dependency Breakers) | `unfix/09-autres-bibliotheques-de-patterns.md` |
-| Sources, EN to FR glossary, observed vs interpreted, rights | `unfix/10-sources-et-limites.md` |
-| FR pattern library details, known typos in that PDF | `unfix/11-complements-librairie-patterns-fr.md` |
-| What the training cards confirm or correct, card numbering, EN/FR vocabulary gaps | `unfix/12-ce-que-les-cartes-precisent.md` |
-| Team Identity Starter Kit (21 fields, 7 application levels) | `unfix/13-team-identity-starter-kit.md` |
-| How unFIX is presented in a client workshop (13-step build-up) | `unfix/14-presentation-atelier-client.md` |
-| The visual kit (shapes, sizes, avatars) and the 4 example diagrams | `unfix/15-kit-visuel-et-exemples.md` |
-| Implicit practice rules (Bases do not overlap, Base footprint, Base inside a Base, free avatar image) | `unfix/17-regles-implicites.md` |
-| The 82 cards, EN and FR images and transcribed texts | `unfix/cartes/README.md` |
+| What is unFIX, its principles, what it is not | `docs/business_needs/unfix/01-vue-d-ensemble.md` |
+| **Visual norm**: numbered rules, palette, proportions, layering, people, annotations, fractal, what is NOT established | `docs/business_needs/unfix/02-lire-le-schema.md` |
+| Crew types, Captain, which Crew for which need | `docs/business_needs/unfix/03-crews.md` |
+| Forum types, Chair, Forum vs Capability Crew | `docs/business_needs/unfix/04-forums.md` |
+| Base and its 4 types, Turf and its 4 types, Governance Crew, Chiefs | `docs/business_needs/unfix/05-base-turf-gouvernance.md` |
+| Scaling: Cluster, League, Crowd, Domain, Realm (out of v1) | `docs/business_needs/unfix/06-mise-a-l-echelle.md` |
+| Investment Horizons, Lifecycle Stages, Teaming Options | `docs/business_needs/unfix/07-annotations-du-schema.md` |
+| Role Attributes, Participation Levels, Time Commitments, Role Assignment | `docs/business_needs/unfix/08-roles-et-participation.md` |
+| Other pattern sets (decision, goals, process, growth, Dependency Breakers) | `docs/business_needs/unfix/09-autres-bibliotheques-de-patterns.md` |
+| Sources, EN to FR glossary, observed vs interpreted, rights | `docs/business_needs/unfix/10-sources-et-limites.md` |
+| FR pattern library details, known typos in that PDF | `docs/business_needs/unfix/11-complements-librairie-patterns-fr.md` |
+| What the training cards confirm or correct, card numbering, EN/FR vocabulary gaps | `docs/business_needs/unfix/12-ce-que-les-cartes-precisent.md` |
+| Team Identity Starter Kit (21 fields, 7 application levels) | `docs/business_needs/unfix/13-team-identity-starter-kit.md` |
+| How unFIX is presented in a client workshop (13-step build-up) | `docs/business_needs/unfix/14-presentation-atelier-client.md` |
+| The visual kit (shapes, sizes, avatars) and the 4 example diagrams | `docs/business_needs/unfix/15-kit-visuel-et-exemples.md` |
+| Implicit practice rules (Bases do not overlap, Base footprint, Base inside a Base, free avatar image) | `docs/business_needs/unfix/17-regles-implicites.md` |
+| The 82 cards, EN and FR images and transcribed texts | `docs/business_needs/unfix/cartes/README.md` |
 
-Reference images: `unfix/images/` (`modele-complet-base.png` = Base-level diagram; `cartes-*.png` = card sheets) and `unfix/images/kit/` (`kit-formes.png` = every shape of the kit; `exemple-1..4-*.png` = the four example diagrams, one per Base type).
+Reference images: `docs/business_needs/unfix/images/` (`modele-complet-base.png` = Base-level diagram; `cartes-*.png` = card sheets) and `docs/business_needs/unfix/images/kit/` (`kit-formes.png` = every shape of the kit; `exemple-1..4-*.png` = the four example diagrams, one per Base type).
 
 ## Visual norm - quick reference
 
-Full table, evidence levels and exclusions: `unfix/02-lire-le-schema.md`. Evidence codes: **K** kit shapes, **E** kit examples, **A** workshop deck, **C** official cards, **O** official model diagram, **I** interpretation (never promote to a requirement), **P** implicit practice convention stated by the project owner (`unfix/17-regles-implicites.md`; not written by unFIX, never present it as an unFIX fact; not to be confused with the people rules P1 to P6).
+Full table, evidence levels and exclusions: `docs/business_needs/unfix/02-lire-le-schema.md`. Evidence codes: **K** kit shapes, **E** kit examples, **A** workshop deck, **C** official cards, **O** official model diagram, **I** interpretation (never promote to a requirement), **P** implicit practice convention stated by the project owner (`docs/business_needs/unfix/17-regles-implicites.md`; not written by unFIX, never present it as an unFIX fact; not to be confused with the people rules P1 to P6).
 
 ### General (V)
 
@@ -71,7 +71,7 @@ Full table, evidence levels and exclusions: `unfix/02-lire-le-schema.md`. Eviden
 | Avatar | white disc + yellow emoji `#ffb02e` (the kit's faces match the Fluent Emoji Flat style; the image is free, see H1) | - |
 | Lead avatar | light grey disc (about `#d8d8d8`) with double ring | - |
 
-Crew outline and text: black `#000000`. The six other Forum types have no shape in the kit (card colors in `unfix/04-forums.md`).
+Crew outline and text: black `#000000`. The six other Forum types have no shape in the kit (card colors in `docs/business_needs/unfix/04-forums.md`).
 
 ### Proportions (kit, points; ratios matter, absolute size does not)
 
@@ -125,7 +125,7 @@ Fully Integrated = **solid**; Strongly Aligned = **long dashes**; Loosely Aligne
 
 ### Implicit practice (B and H, evidence P)
 
-Source: `unfix/17-regles-implicites.md`. Conventions of practice, not written by unFIX.
+Source: `docs/business_needs/unfix/17-regles-implicites.md`. Conventions of practice, not written by unFIX.
 
 | ID | Rule |
 |---|---|

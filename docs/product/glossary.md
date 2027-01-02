@@ -7,7 +7,7 @@
 | Page | A canvas inside a document, with a remembered view and page-specific tools. |
 | Shape | An element with an identity, kind and geometry. Its role determines applicable behavior. |
 | Member | An element carried by a container. A group is a separate editing convenience. |
-| Footprint | The area considered when stopping a move. See [B2](../../unfix/17-regles-implicites.md). |
+| Footprint | The area considered when stopping a move. See [B2](../business_needs/unfix/17-regles-implicites.md). |
 | Gesture | One completed user edit, possibly changing many elements. |
 | Patch | A set of changes exchanged with the server, distinct from a saved version. |
 | Frame and slide | A frame defines a view. Its position in the presentation determines slide order. |
@@ -16,4 +16,4 @@
 | Lead | A facilitation control when following a view. The avatar role is independent. |
 | Version | A retained snapshot that an owner can restore independently of local undo. |
 
-Use the [business glossary](../../unfix/10-sources-et-limites.md) for unFIX vocabulary.
+Use the [business glossary](../business_needs/unfix/10-sources-et-limites.md) for unFIX vocabulary.

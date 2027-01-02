@@ -13,7 +13,7 @@ use board_model::{Document, Family, HitArea, Role, Shape, ShapeId, TextSpec, def
 use crate::editor::shape_polygon;
 use crate::geometry::{Pt, point_in_convex};
 
-/// The layer rank of the avatars (`unfix/02-lire-le-schema.md`, L8): where a marker is drawn, in
+/// The layer rank of the avatars (`docs/business_needs/unfix/02-lire-le-schema.md`, L8): where a marker is drawn, in
 /// front of the Bases, because it plays the role of a member (spec `base-marker`).
 const AVATAR_LAYER: u8 = 80;
 

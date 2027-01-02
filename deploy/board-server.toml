@@ -112,7 +112,7 @@ max_theme_file_bytes = 1048576
 max_theme_bytes = 5242880
 
 # The catalogue of page templates (change server-template-catalogue): the catalogue of the image,
-# templates/ of the repository copied to /srv/templates, read and checked once at start and offered
+# assets/templates/ of the repository copied to /srv/templates, read and checked once at start and offered
 # read-only to the signed-in owners; it changes only with a new image version. Left out, an empty
 # catalogue. It may not be, hold or lie inside the data directory or the web root.
 templates_dir = "/srv/templates"

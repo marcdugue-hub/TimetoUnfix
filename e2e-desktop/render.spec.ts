@@ -42,7 +42,7 @@ function jsonOf(run: { stdout: string }): Record<string, unknown> {
 
 /**
  * The document of the identity scenarios (spec `export`): a Base, its Governance Crew at the top
- * (L1 and the palette of `unfix/02-lire-le-schema.md`) and a Post-it holding "Alpha" in Lora. The
+ * (L1 and the palette of `docs/business_needs/unfix/02-lire-le-schema.md`) and a Post-it holding "Alpha" in Lora. The
  * command language sets no font, so this file is written with the test helpers of `.ttufx`.
  */
 const IDENTITY = {

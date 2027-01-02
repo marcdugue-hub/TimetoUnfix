@@ -1,7 +1,7 @@
 //! The unFIX vocabulary that `create` accepts (change `agent-commands`, spec `agent-commands`, "The
-//! unFIX vocabulary can be created"). The meaning of the kinds is in `unfix/02-lire-le-schema.md`,
-//! `unfix/03-crews.md`, `unfix/04-forums.md`, `unfix/05-base-turf-gouvernance.md` and
-//! `unfix/07-annotations-du-schema.md`; the Base marker is B4 of `unfix/17-regles-implicites.md`.
+//! unFIX vocabulary can be created"). The meaning of the kinds is in `docs/business_needs/unfix/02-lire-le-schema.md`,
+//! `docs/business_needs/unfix/03-crews.md`, `docs/business_needs/unfix/04-forums.md`, `docs/business_needs/unfix/05-base-turf-gouvernance.md` and
+//! `docs/business_needs/unfix/07-annotations-du-schema.md`; the Base marker is B4 of `docs/business_needs/unfix/17-regles-implicites.md`.
 
 mod common;
 
@@ -32,7 +32,7 @@ fn parent(e: &Editor, id: &str) -> Option<String> {
 
 /// The unFIX vocabulary can be created › Every Crew type can be created
 ///
-/// The seven Crew types of `unfix/03-crews.md`.
+/// The seven Crew types of `docs/business_needs/unfix/03-crews.md`.
 #[test]
 fn every_crew_type_can_be_created() {
     for kind in [
@@ -66,7 +66,7 @@ fn every_crew_type_can_be_created() {
 
 /// The unFIX vocabulary can be created › Every Forum type can be created
 ///
-/// The ten Forum types of `unfix/04-forums.md`.
+/// The ten Forum types of `docs/business_needs/unfix/04-forums.md`.
 #[test]
 fn every_forum_type_can_be_created() {
     let mut e = editor(vec![labelled(
@@ -96,7 +96,7 @@ fn every_forum_type_can_be_created() {
 
 /// The unFIX vocabulary can be created › A Turf type can be created in a Base
 ///
-/// The four Turf types of `unfix/05-base-turf-gouvernance.md`.
+/// The four Turf types of `docs/business_needs/unfix/05-base-turf-gouvernance.md`.
 #[test]
 fn a_turf_type_can_be_created_in_a_base() {
     let mut e = editor(vec![labelled(
@@ -113,7 +113,7 @@ fn a_turf_type_can_be_created_in_a_base() {
 
 /// The unFIX vocabulary can be created › An avatar takes a face
 ///
-/// The image of an avatar is free (H1, `unfix/17-regles-implicites.md`).
+/// The image of an avatar is free (H1, `docs/business_needs/unfix/17-regles-implicites.md`).
 #[test]
 fn an_avatar_takes_a_face() {
     let mut e = acme_with_payments();
@@ -129,7 +129,7 @@ fn an_avatar_takes_a_face() {
 
 /// The unFIX vocabulary can be created › A star is created in a Crew
 ///
-/// A1 and A2, `unfix/02-lire-le-schema.md`.
+/// A1 and A2, `docs/business_needs/unfix/02-lire-le-schema.md`.
 #[test]
 fn a_star_is_created_in_a_crew() {
     let mut e = acme_with_payments();
@@ -143,7 +143,7 @@ fn a_star_is_created_in_a_crew() {
 
 /// The unFIX vocabulary can be created › A lifecycle badge takes its number
 ///
-/// A3, `unfix/02-lire-le-schema.md`; the stages in `unfix/07-annotations-du-schema.md`.
+/// A3, `docs/business_needs/unfix/02-lire-le-schema.md`; the stages in `docs/business_needs/unfix/07-annotations-du-schema.md`.
 #[test]
 fn a_lifecycle_badge_takes_its_number() {
     let mut e = acme_with_payments();
@@ -174,7 +174,7 @@ fn a_badge_number_of_zero_is_refused() {
 
 /// The unFIX vocabulary can be created › A Teaming Option is created
 ///
-/// The Teaming Options, `unfix/07-annotations-du-schema.md`.
+/// The Teaming Options, `docs/business_needs/unfix/07-annotations-du-schema.md`.
 #[test]
 fn a_teaming_option_is_created() {
     let mut e = acme_with_payments();
@@ -188,7 +188,7 @@ fn a_teaming_option_is_created() {
 
 /// The unFIX vocabulary can be created › A Base marker is created at the top level
 ///
-/// B4, `unfix/17-regles-implicites.md`.
+/// B4, `docs/business_needs/unfix/17-regles-implicites.md`.
 #[test]
 fn a_base_marker_is_created_at_the_top_level() {
     let mut e = editor(Vec::new());

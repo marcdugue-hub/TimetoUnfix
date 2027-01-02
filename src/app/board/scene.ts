@@ -159,7 +159,7 @@ interface Drawn {
 const GRID_SIZE = 20
 const GRID_PATTERN_ID = 'grid-pattern'
 const GRID_DOT_RADIUS = 1.2
-/** The background of a page that holds none (V1 in `unfix/02-lire-le-schema.md`). */
+/** The background of a page that holds none (V1 in `docs/business_needs/unfix/02-lire-le-schema.md`). */
 const DEFAULT_BACKGROUND = '#f2f2f2'
 const GRID_MIN_SPACING = 8
 
@@ -197,7 +197,7 @@ const CONNECT_HANDLE_RING = 1.5
 const CONNECT_HANDLE_HIT = 7
 /**
  * The rotation handle (spec `rotation`, design D4): a disc of `ROTATE_RADIUS` screen pixels in the
- * light green of the Platform Crew of the unFIX palette (V2, `unfix/02-lire-le-schema.md`), a
+ * light green of the Platform Crew of the unFIX palette (V2, `docs/business_needs/unfix/02-lire-le-schema.md`), a
  * white ring of `ROTATE_RING` and a circular arrow of the dark grey of a Post-it text. It is drawn
  * in screen pixels, so its size does not follow the zoom.
  */

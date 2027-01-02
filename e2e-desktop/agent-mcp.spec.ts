@@ -516,7 +516,7 @@ desktop.describe('List windows names the open documents', () => {
 	})
 })
 
-/** The Base "Acme" holding a Platform Crew (`unfix/03-crews.md`). */
+/** The Base "Acme" holding a Platform Crew (`docs/business_needs/unfix/03-crews.md`). */
 const ACME_WITH_CREW = {
 	op: 'create',
 	kind: 'base',

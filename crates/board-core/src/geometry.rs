@@ -1,4 +1,4 @@
-//! Pure geometry for the Base non-overlap rule (B1 and B2 in `unfix/17-regles-implicites.md`).
+//! Pure geometry for the Base non-overlap rule (B1 and B2 in `docs/business_needs/unfix/17-regles-implicites.md`).
 //!
 //! Shapes are reduced to convex polygons; an ellipse is a polygon fine enough that the error is
 //! far below a pixel. Ported from the first spike (commit `f4af3ae`, `src/spike/geometry.ts`).

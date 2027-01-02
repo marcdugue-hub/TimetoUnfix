@@ -305,7 +305,7 @@ export interface BadgeInput {
 }
 
 /**
- * A lifecycle badge in a box of `w` by `h` (A3 to A5, `unfix/02-lire-le-schema.md`; spec
+ * A lifecycle badge in a box of `w` by `h` (A3 to A5, `docs/business_needs/unfix/02-lire-le-schema.md`; spec
  * `lifecycle-badges`, design D4): a dark disc, the number in white centred on it and, for the
  * numbers of the stage table, a small round icon touching its edge at the bottom left. Above the
  * last stage the disc is neutral and no icon is drawn. Each part carries a `data-part` and the icon
@@ -527,7 +527,7 @@ export function discDiameter(icon: Pick<IconSpec, 'size'>, scale = 1): number {
  * pictogram, filled with `color`, with no stroke and no pointer event, so that a press on it acts
  * on the shape under it. Its diameter is the one of `discDiameter` unless the caller gives one (a
  * palette tile, in the proportion of its shape). The pictogram keeps its size and its anchor (V5 in
- * `unfix/02-lire-le-schema.md`); only the disc is added around it.
+ * `docs/business_needs/unfix/02-lire-le-schema.md`); only the disc is added around it.
  */
 export function discNode(
 	at: { x: number; y: number },

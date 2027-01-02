@@ -1,7 +1,7 @@
 import type { Stage } from '../../core-pkg/board'
 
 /**
- * The lifecycle badge (A3 to A5, `unfix/02-lire-le-schema.md`; spec `lifecycle-badges`, design D4):
+ * The lifecycle badge (A3 to A5, `docs/business_needs/unfix/02-lire-le-schema.md`; spec `lifecycle-badges`, design D4):
  * a dark disc with its number in white and, for the first ten stages, a small round icon touching
  * its edge. The proportions are drawing choices where the norm is silent; this module is pure, so
  * that a unit test checks the geometry without a browser. The colours and icons are the stage

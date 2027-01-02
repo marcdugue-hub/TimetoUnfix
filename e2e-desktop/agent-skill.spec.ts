@@ -24,7 +24,7 @@ import { ROOT, render } from './helpers/render'
 import { test as desktop, type Session, titleOf } from './helpers/session'
 
 /** The folder of the skill in the repository. */
-const SKILL = join(ROOT, 'agent', 'skill', 'timetounfix')
+const SKILL = join(ROOT, 'assets', 'agent', 'skill', 'timetounfix')
 
 /** A temporary folder of a test (its canonical path), and a function that removes it. */
 async function folder(name: string): Promise<{ dir: string; remove: () => Promise<void> }> {

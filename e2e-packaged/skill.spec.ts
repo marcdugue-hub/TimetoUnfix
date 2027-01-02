@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test'
 import { editorReady, launchPackaged } from './helpers/app'
 
 /** The folder of the skill in the repository (change `agent-skill`, design D5). */
-const SKILL = fileURLToPath(new URL('../agent/skill/timetounfix/', import.meta.url))
+const SKILL = fileURLToPath(new URL('../assets/agent/skill/timetounfix/', import.meta.url))
 
 /** Every file of a folder, at any depth, as paths relative to it, sorted. */
 function filesOf(folder: string, root: string = folder): string[] {

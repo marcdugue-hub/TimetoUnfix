@@ -2,7 +2,7 @@
 //!
 //! The behavior reads the `role` and the `primitive` of a definition, never its key, so that a
 //! new kind is a new row and no change to the rules of interaction. The visual values come from
-//! the norm in `unfix/02-lire-le-schema.md`; those it does not give (icon sizes, label font range,
+//! the norm in `docs/business_needs/unfix/02-lire-le-schema.md`; those it does not give (icon sizes, label font range,
 //! dash patterns, the rim of the six Forums the kit does not draw) are placeholders of the editor,
 //! one line each (unfix-shapes-icon-toolbar, design D1).
 
@@ -42,7 +42,7 @@ pub struct Role {
     /// when it is moved (crews-stay-on-move, design D1). Data of the table, never written in a
     /// document.
     pub peer: bool,
-    /// The shape adds its box to the footprint of the Base it belongs to (B2, `unfix/17-regles-
+    /// The shape adds its box to the footprint of the Base it belongs to (B2, `docs/business_needs/unfix/17-regles-
     /// implicites.md`). True on every kind but the Investment Horizon stars (investment-stars,
     /// design D4); a marker, which is a mode and not a kind, leaves it out by `effective_role`.
     pub footprint: bool,
@@ -76,7 +76,7 @@ const CONTAINED: Role = Role {
     footprint: true,
 };
 
-/// The role of a Base: a container hit by its closed outline (V8, `unfix/02-lire-le-schema.md`).
+/// The role of a Base: a container hit by its closed outline (V8, `docs/business_needs/unfix/02-lire-le-schema.md`).
 const BASE: Role = Role {
     contains: true,
     contained: true,
@@ -230,15 +230,15 @@ pub enum Primitive {
         radius: f64,
     },
     Rect,
-    /// An 8-point star inscribed in the box (A1, `unfix/02-lire-le-schema.md`). The page draws the
+    /// An 8-point star inscribed in the box (A1, `docs/business_needs/unfix/02-lire-le-schema.md`). The page draws the
     /// polygon; the core hits it on its whole box (investment-stars, design D2).
     Star8,
     /// A disc with a number and, for the first ten stages, a small round icon (A3,
-    /// `unfix/02-lire-le-schema.md`). The page draws it from the number and the stage table; the
+    /// `docs/business_needs/unfix/02-lire-le-schema.md`). The page draws it from the number and the stage table; the
     /// core hits it on its whole box (lifecycle-badges, design D4).
     Badge,
     /// A Teaming Option: a circle, plain or dashed, with dots inside and an arrow on each side,
-    /// long or short (cards 111 to 114, `unfix/07-annotations-du-schema.md`). The page draws it
+    /// long or short (cards 111 to 114, `docs/business_needs/unfix/07-annotations-du-schema.md`). The page draws it
     /// from the two axes; the core hits it on its whole box (teaming-options, design D1 and D2).
     Team {
         /// The circle outline is dashed: the members change frequently.
@@ -525,7 +525,7 @@ pub struct AvatarSpec {
 }
 
 /// A kind with this part is drawn and behaves as a **marker** while its box is under the threshold
-/// (spec `base-marker`, design D1): a Base that belongs to another Base (`unfix/17-regles-
+/// (spec `base-marker`, design D1): a Base that belongs to another Base (`docs/business_needs/unfix/17-regles-
 /// implicites.md`, B4). The mode is read from the box and never stored; the threshold is data of
 /// the kind, so a future kind that shrinks into a token is a new row and no rule change.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -635,7 +635,7 @@ pub struct ShapeDef {
     pub legacy: bool,
     pub role: Role,
     pub primitive: Primitive,
-    /// Rank in the layering of `unfix/02-lire-le-schema.md` (L): the higher, the closer to the front.
+    /// Rank in the layering of `docs/business_needs/unfix/02-lire-le-schema.md` (L): the higher, the closer to the front.
     pub layer: u8,
     /// The rank the kind had before the free stack of `stacking-order`, read only to normalise a
     /// document written before it (design D2).
@@ -658,7 +658,7 @@ pub struct ShapeDef {
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub marker: Option<MarkerSpec>,
     /// Whether the kind can be turned (`rotation`, design D1): only the Post-it and the free text.
-    /// Orientation carries the role in the norm of `unfix/02-lire-le-schema.md` (V6), so a Base, a
+    /// Orientation carries the role in the norm of `docs/business_needs/unfix/02-lire-le-schema.md` (V6), so a Base, a
     /// Turf, a Crew, a Forum and an avatar never rotate.
     pub rotatable: bool,
     /// The letter drawn on the kind, white and centred: M, I, E or D on a star. Data of the kind,
@@ -782,7 +782,7 @@ const fn outline(
 
 /// A Base: an ellipse outline whose pattern is its type (V8). The label is a band at the top,
 /// inside the outline; the house sits astride the bottom of the outline. It is resizable like the
-/// other kinds: the pictogram keeps its size and its anchor (V5, `unfix/02-lire-le-schema.md`),
+/// other kinds: the pictogram keeps its size and its anchor (V5, `docs/business_needs/unfix/02-lire-le-schema.md`),
 /// and the ellipse is inscribed in whatever box it takes, so there is no circle lock.
 const fn base(
     key: &'static str,
@@ -1023,8 +1023,8 @@ const fn vertical(
 }
 
 /// A Turf: a grey band with square corners, the label at the top and the pictogram at the bottom
-/// center (V5, L8 in `unfix/02-lire-le-schema.md`). The four types of
-/// `unfix/05-base-turf-gouvernance.md` differ only by their pictogram (palette-reorg, design D4);
+/// center (V5, L8 in `docs/business_needs/unfix/02-lire-le-schema.md`). The four types of
+/// `docs/business_needs/unfix/05-base-turf-gouvernance.md` differ only by their pictogram (palette-reorg, design D4);
 /// the old `turf` kind keeps its fence so that a file written before them still opens.
 const fn turf(
     key: &'static str,
@@ -1078,7 +1078,7 @@ const fn turf(
 }
 
 /// A person: a smiley on a disc, a member of a Base like a Crew, in front of the Crews. The size
-/// and the ring are editor choices (`unfix/` only says "double contour", P2); there is no
+/// and the ring are editor choices (`docs/business_needs/unfix/` only says "double contour", P2); there is no
 /// `resize` part, so the size is for good. 20 by 20, the name at font 8 (smaller-avatars, issue
 /// #32); the name is plain text on one line under the disc (avatar-smileys, design D1 and D4).
 /// The four kinds differ only by the face and the role they start from (palette-reorg, design D7).
@@ -1174,7 +1174,7 @@ const fn legacy_avatar(
 }
 
 /// An Investment Horizon star: an 8-point star filled with the colour of its horizon, outlined in
-/// black, with its letter in white (A1, `unfix/02-lire-le-schema.md`). The size, the minimum and
+/// black, with its letter in white (A1, `docs/business_needs/unfix/02-lire-le-schema.md`). The size, the minimum and
 /// the rank are editor choices where the norm is silent (investment-stars, design D1 and D8). The
 /// four kinds differ by the name, the letter and the fill alone; only the first has a tile.
 const fn star(
@@ -1297,7 +1297,7 @@ const fn team(
 }
 
 /// The lifecycle badge: a dark disc with a number and, for the first ten stages, a small round
-/// icon (A3 to A5, `unfix/02-lire-le-schema.md`). Contained, contains nothing, hit on its box, left
+/// icon (A3 to A5, `docs/business_needs/unfix/02-lire-le-schema.md`). Contained, contains nothing, hit on its box, left
 /// out of the footprint, square like a star, with no text and no rotation (it casts the shadow). The colour
 /// and the icon come from the stage table and the number of the shape, so the row has no fill.
 /// The size and the minimum are the star's (lifecycle-badges, design D1 and D9).
@@ -1351,7 +1351,7 @@ const LIFECYCLE_BADGE: ShapeDef = ShapeDef {
 pub const FREE_LAYER: u8 = 100;
 
 /// A free shape of the Shapes group (shapes-core, design D1 to D4 and D7). Not an unFIX symbol:
-/// `unfix/` defines none of them, so the look, the sizes and the minimum are editor choices. Black
+/// `docs/business_needs/unfix/` defines none of them, so the look, the sizes and the minimum are editor choices. Black
 /// outline 3 wide (document units) on white, solid, the shadow of every element, turned like a Post-it, contained
 /// like an image (`ANNOTATION`: contained, contains nothing, no footprint), in the free stack.
 /// The label is centred and black, 8 to 16, middle by default, in the rectangle inscribed in the
@@ -1597,7 +1597,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
     // the four types still opens. It is legacy: no tile and no type button, and choosing a type
     // converts it (palette-reorg, design D4 and D10).
     turf("turf", "kind.turf", "turf", false, true, "#595959"),
-    // The four Turf types of `unfix/05-base-turf-gouvernance.md` ("Les 4 types de Turf", cards 209
+    // The four Turf types of `docs/business_needs/unfix/05-base-turf-gouvernance.md` ("Les 4 types de Turf", cards 209
     // to 212), in the order of the Turf toolbar. Only the first, the Team of Teams, has a tile.
     turf(
         "turfTeamOfTeams",
@@ -1890,7 +1890,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             }),
         }),
     },
-    // Not an unFIX symbol: `unfix/` defines no post-it, so the colors are a placeholder of the
+    // Not an unFIX symbol: `docs/business_needs/unfix/` defines no post-it, so the colors are a placeholder of the
     // editor (rich-post-it, design D1). It is a free element, in front of every unFIX shape, and
     // the rank 90 stays free for a layer that the norm would put in front of the avatars (L8).
     ShapeDef {
@@ -2179,7 +2179,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
     // The connector (connectors-model, design D1): a line between two ends, each free or attached
     // at an anchor of a connectable shape. Not an unFIX symbol: the norm draws no arrows and no
     // connectors, relations being read from position and overlap (V9,
-    // `unfix/02-lire-le-schema.md`); connectors are a free annotation layer outside the norm,
+    // `docs/business_needs/unfix/02-lire-le-schema.md`); connectors are a free annotation layer outside the norm,
     // chosen by the owner (issue #143), with no warning. A free element of the free stack, never
     // contained, hit on its line, with no shadow, no turn, no resize and no legend heading;
     // hidden from the palette (a later change adds the gesture that draws one). Its box is the box
@@ -2343,7 +2343,7 @@ mod tests {
         "shapeSubprocess",
     ];
 
-    /// The four Turf types, in the order of the Turf toolbar (`unfix/05-base-turf-gouvernance.md`).
+    /// The four Turf types, in the order of the Turf toolbar (`docs/business_needs/unfix/05-base-turf-gouvernance.md`).
     const TURF_TYPES: [&str; 4] = [
         "turfTeamOfTeams",
         "turfHouse",
@@ -2438,7 +2438,7 @@ mod tests {
 
     #[test]
     fn the_four_stars_are_rows_of_one_family() {
-        // Fill, letter and rank of the four horizons (A1, `unfix/02-lire-le-schema.md`).
+        // Fill, letter and rank of the four horizons (A1, `docs/business_needs/unfix/02-lire-le-schema.md`).
         for (key, letter, fill) in [
             ("starMaintenance", "M", "#c20606"),
             ("starImprovement", "I", "#c29506"),
@@ -2699,7 +2699,7 @@ mod tests {
     /// image and the card rotate too).
     #[test]
     fn only_the_post_it_the_free_text_the_image_the_card_and_the_free_shapes_rotate() {
-        // The norm carries meaning in orientation (V6, `unfix/02-lire-le-schema.md`): a Base, a
+        // The norm carries meaning in orientation (V6, `docs/business_needs/unfix/02-lire-le-schema.md`): a Base, a
         // Turf, a Crew, a Forum and an avatar never turn. The two note kinds of the editor, the
         // image and the card do.
         for d in DEFINITIONS {

@@ -5,8 +5,8 @@ place a symbol or drag it to the board. A page's tool settings determine the fam
 offered to owners and participants. Changing the available tools does not delete content.
 
 The editor supplies Base-level symbols, avatars, annotations, a legend and reference cards.
-Use the [visual reference](../../unfix/02-lire-le-schema.md) for appearance and
-[practice notes](../../unfix/17-regles-implicites.md) for placement conventions B1–B4.
+Use the [visual reference](../business_needs/unfix/02-lire-le-schema.md) for appearance and
+[practice notes](../business_needs/unfix/17-regles-implicites.md) for placement conventions B1–B4.
 The library supplies defaults. Users can illustrate a problem deliberately.
 
 With overlap prevention enabled, motion stops at first contact using the footprint,

@@ -526,7 +526,7 @@ function tomlString(text: string, field: string): string | undefined {
 describe('The image carries the versioned catalogue', () => {
 	it('The image definition copies the catalogue', () => {
 		const stage = finalStage()
-		expect(stage).toContain('COPY templates /srv/templates')
+		expect(stage).toContain('COPY assets/templates /srv/templates')
 		for (const line of stage.filter((l) => /^COPY\b.*\btemplates\b/.test(l))) {
 			const target = line.trim().split(/\s+/).at(-1) ?? ''
 			expect(target, line).toBe('/srv/templates')
@@ -536,8 +536,8 @@ describe('The image carries the versioned catalogue', () => {
 	})
 
 	it('The catalogue folder holds only templates and its README', () => {
-		const dir = join(ROOT, 'templates')
-		expect(existsSync(dir), 'templates/').toBe(true)
+		const dir = join(ROOT, 'assets/templates')
+		expect(existsSync(dir), 'assets/templates/').toBe(true)
 		const names = readdirSync(dir)
 		expect(names).toContain('README.md')
 		const wrong = names.filter((name) => {
@@ -575,7 +575,7 @@ describe('The README explains how the catalogue ships', () => {
 		const end = after.indexOf('\n### ')
 		const sub = end === -1 ? after : after.slice(0, end)
 		for (const needed of [
-			'templates/',
+			'assets/templates/',
 			'/srv/templates',
 			'templates_dir',
 			'template-refused',

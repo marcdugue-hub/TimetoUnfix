@@ -57,7 +57,7 @@ describe('The installed skill names the tools of this app', () => {
 	it('The paths of a checkout', () => {
 		const built = posix.join('/work/TimetoUnfix', 'target', 'cli', 'mac-arm64', 'ttufx')
 		const release = posix.join('/work/TimetoUnfix', 'target', 'release', 'ttufx')
-		const source = '/work/TimetoUnfix/agent/skill/timetounfix'
+		const source = '/work/TimetoUnfix/assets/agent/skill/timetounfix'
 		// A ttufx built by `npm run build:cli`, and also a release build: the first wins.
 		expect(skillPaths(place({}, [built, release]))).toEqual({
 			source,
@@ -77,7 +77,7 @@ describe('The installed skill names the tools of this app', () => {
 			]),
 		)
 		expect(windows).toEqual({
-			source: 'C:\\work\\TimetoUnfix\\agent\\skill\\timetounfix',
+			source: 'C:\\work\\TimetoUnfix\\assets\\agent\\skill\\timetounfix',
 			ttufx: 'C:\\work\\TimetoUnfix\\target\\release\\ttufx.exe',
 			app: 'C:\\work\\TimetoUnfix',
 		})

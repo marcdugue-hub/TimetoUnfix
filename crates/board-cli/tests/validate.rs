@@ -1,5 +1,5 @@
 //! Validate reports what is wrong with a file (spec `agent-cli`). A Crew belongs to a Base:
-//! `unfix/03-crews.md`.
+//! `docs/business_needs/unfix/03-crews.md`.
 
 mod common;
 

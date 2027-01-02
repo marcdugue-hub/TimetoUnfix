@@ -1,5 +1,5 @@
 //! The skill carries a short unFIX modelling guide; The skill names only commands that exist
-//! (spec `agent-skill`, design D4): the files of `agent/skill/timetounfix/` are read as an agent
+//! (spec `agent-skill`, design D4): the files of `assets/agent/skill/timetounfix/` are read as an agent
 //! reads them and compared with what the real `ttufx` lists, so that the skill never teaches a
 //! stale subcommand or kind.
 
@@ -12,7 +12,7 @@ use serde_json::Value;
 
 /// The folder of the skill in the repository.
 fn skill() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../agent/skill/timetounfix")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/agent/skill/timetounfix")
 }
 
 fn read(path: &Path) -> String {

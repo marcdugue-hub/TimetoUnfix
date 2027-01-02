@@ -1,7 +1,7 @@
 /**
- * The Teaming Option stamp (cards 111 to 114, section 3 of `unfix/07-annotations-du-schema.md`;
+ * The Teaming Option stamp (cards 111 to 114, section 3 of `docs/business_needs/unfix/07-annotations-du-schema.md`;
  * spec `teaming-options`, design D2): a circle, plain or dashed, four dots inside it and an arrow
- * on each side, long or short. The proportions are editor choices where `unfix/` is silent. This
+ * on each side, long or short. The proportions are editor choices where `docs/business_needs/unfix/` is silent. This
  * module is pure, so that a unit test checks the geometry without a browser; which kind has which
  * axis comes from the table (`Primitive.team`), never from here.
  */

@@ -5,7 +5,7 @@ Images used or considered by the editor, with the license of each set. Read this
 | Folder | Content | License |
 |---|---|---|
 | [`pictos/`](pictos/README.md) | Placeholder pictograms for Base, Turf, Crews and Forums, and the glyphs of the toolbar (among them the three vertical alignments of a label, Lucide `align-vertical-justify-start`, `-center` and `-end`, ISC, the strikethrough button, Lucide `strikethrough`, ISC, the padlock of a locked element, Lucide `lock` and `lock-open`, ISC, and the Share command, Lucide `share-2`, ISC) and the Post-it tile | ISC (Lucide), MIT (Tabler) |
-| [`cards/`](#official-unfix-cards) | The official unFIX cards, English (82) and French (79), eight decks, 740 by 740 PNG, copied unchanged from `unfix/cartes/`. **Bundled in the application** (loaded on demand; the build ships their notice in `THIRD_PARTY_NOTICES`) | CC BY-NC-SA (unFIX / M3K) |
+| [`cards/`](#official-unfix-cards) | The official unFIX cards, English (82) and French (79), eight decks, 740 by 740 PNG, copied unchanged from `docs/business_needs/unfix/cartes/`. **Bundled in the application** (loaded on demand; the build ships their notice in `THIRD_PARTY_NOTICES`) | CC BY-NC-SA (unFIX / M3K) |
 | `avatars/smyley/` | Fluent Emoji faces, `flat/` and `color/` styles, 125 faces. **Bundled in the application** (`flat/` only; the build ships the notice as `THIRD_PARTY_NOTICES`) | MIT |
 | `avatars/twemoji/` | Twemoji faces, same 125 faces | CC BY 4.0 (attribution required) |
 | `avatars/openmoji/` | OpenMoji faces, same 125 faces | **CC BY-SA 4.0** (attribution and share-alike) |
@@ -53,9 +53,9 @@ Needed in the About or Legal screen of the app (and in any release notes) as soo
 
 ### Why these sets
 
-The unFIX visual kit draws a person as a yellow smiley on a white disc (rule P1 in `unfix/02-lire-le-schema.md`). The faces of the kit (`unfix/images/kit/kit-avatars-p1.png`) have the same shapes and the same yellow, `#ffb02e`, as the **Fluent Emoji "Flat"** style. That match is observed, not confirmed by unFIX: it is the reason `smyley/flat/` is the default set, since it reproduces the kit without any visual translation.
+The unFIX visual kit draws a person as a yellow smiley on a white disc (rule P1 in `docs/business_needs/unfix/02-lire-le-schema.md`). The faces of the kit (`docs/business_needs/unfix/images/kit/kit-avatars-p1.png`) have the same shapes and the same yellow, `#ffb02e`, as the **Fluent Emoji "Flat"** style. That match is observed, not confirmed by unFIX: it is the reason `smyley/flat/` is the default set, since it reproduces the kit without any visual translation.
 
-The avatar content is free in practice (smileys, photos, illustrations): see rule H1 in `unfix/17-regles-implicites.md`.
+The avatar content is free in practice (smileys, photos, illustrations): see rule H1 in `docs/business_needs/unfix/17-regles-implicites.md`.
 
 ### Emoji sets (`smyley/`, `twemoji/`, `openmoji/`, `noto-emoji/`)
 
@@ -143,8 +143,8 @@ from Google's servers.
 
 ## Official unFIX cards
 
-- **What**: `cards/en/<deck>/` (82 PNG) and `cards/fr/<deck>/` (79 PNG), eight decks (Crew Types, Forum Types, Base Types, Dependency Breakers, Role Attributes, Participation Levels, Teaming Options, Time Commitments), 740 by 740 pixels, the file names of `unfix/cartes/`. The Dutch Base Types (`nl/`) and the card backs (`dos/`) are **not** bundled. The three blank Role Attributes cards have no French file.
-- **Origin**: the unFIX training material (Miro export) and the French pattern library (unFIX x BeTomorrow), as described in `unfix/cartes/README.md`. Author and copyright holder: unFIX / M3K. License: **CC BY-NC-SA** (attribution, non-commercial, share-alike); the terms apply to the cards, not to the application code (decision 0004, 0027).
+- **What**: `cards/en/<deck>/` (82 PNG) and `cards/fr/<deck>/` (79 PNG), eight decks (Crew Types, Forum Types, Base Types, Dependency Breakers, Role Attributes, Participation Levels, Teaming Options, Time Commitments), 740 by 740 pixels, the file names of `docs/business_needs/unfix/cartes/`. The Dutch Base Types (`nl/`) and the card backs (`dos/`) are **not** bundled. The three blank Role Attributes cards have no French file.
+- **Origin**: the unFIX training material (Miro export) and the French pattern library (unFIX x BeTomorrow), as described in `docs/business_needs/unfix/cartes/README.md`. Author and copyright holder: unFIX / M3K. License: **CC BY-NC-SA** (attribution, non-commercial, share-alike); the terms apply to the cards, not to the application code (decision 0004, 0027).
 - **Bundled** (owner's decision 0027, which amends 0004): copied byte for byte with `cp -p` (no optimizer was installed: `oxipng`, `optipng` and `zopflipng` were not found; a lossy pass is never allowed). 161 files, 40,649,539 bytes (38.8 MiB), the largest 659 KB. They are loaded on demand, never with the page, and travel in `dist/` and so in every package (the unpacked macOS app grows from 266,284 KB to 306,800 KB, +15 %: decision 0055).
 - **Attribution text, ready to paste**: "Official unFIX cards, (c) M3K, CC BY-NC-SA (https://unfix.com/)". The application prints "Official unFIX card · © M3K · CC BY-NC-SA" ("Carte officielle unFIX · © M3K · CC BY-NC-SA") on a banner under every card on the board and in the exports; it cannot be hidden. The Help dialog credits the cards, and `THIRD_PARTY_NOTICES` carries their notice.
 - **Warning**: the pictograms printed on the cards appear to come from the Microsoft Office icon library. The cards are shipped as images only and the application never reuses those pictograms (decision 0004, 0027). The owner reviewed this on 2026-12-02 and made the repository public with the cards (decision 0099).

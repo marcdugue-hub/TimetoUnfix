@@ -1,8 +1,8 @@
 //! The ten lifecycle stages of the badges (spec `lifecycle-badges`, design D1 and D7): number,
 //! name key, icon and disc colour, as data. The page draws a badge from this table and from the
 //! number of the shape, so the colours and the icons are written once. The colours of 1, 2, 3, 4,
-//! 7 and 8 are observed on the kit (A4, `unfix/02-lire-le-schema.md`); those of 5, 6, 9 and 10 are
-//! editor choices of the same family, where `unfix/` is silent.
+//! 7 and 8 are observed on the kit (A4, `docs/business_needs/unfix/02-lire-le-schema.md`); those of 5, 6, 9 and 10 are
+//! editor choices of the same family, where `docs/business_needs/unfix/` is silent.
 
 use serde::Serialize;
 #[cfg(feature = "ts")]

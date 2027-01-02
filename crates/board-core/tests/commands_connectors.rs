@@ -1,5 +1,5 @@
 //! Connectors made by commands (change `agent-commands-board`, spec `agent-commands`, "A connector
-//! joins two elements"). Connectors are outside the unFIX norm (V9 of `unfix/02-lire-le-schema.md`:
+//! joins two elements"). Connectors are outside the unFIX norm (V9 of `docs/business_needs/unfix/02-lire-le-schema.md`:
 //! no arrows nor connectors between the elements, the relation is given by position and nesting):
 //! they belong to the workshop vocabulary, and the Crews here are only things to join.
 

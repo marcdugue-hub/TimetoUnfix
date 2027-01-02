@@ -949,7 +949,7 @@ test.describe('Kinds are drawn from their definition', () => {
 			],
 		})
 		// A ring with long dashes, a house inside it and the name below: not a filled ellipse with
-		// a label at the top (spec `base-marker`, B4 of `unfix/17-regles-implicites.md`).
+		// a label at the top (spec `base-marker`, B4 of `docs/business_needs/unfix/17-regles-implicites.md`).
 		expect(await markerOf(page, 'A')).toBe(true)
 		await expect(part(page, 'A', 'body')).toHaveAttribute('stroke-dasharray', '14 8')
 		await expect(part(page, 'A', 'body')).toHaveAttribute('fill', 'none')

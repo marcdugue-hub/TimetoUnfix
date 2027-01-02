@@ -1,5 +1,5 @@
 /**
- * The 8-point star of the Investment Horizon annotations (A1, `unfix/02-lire-le-schema.md`; spec
+ * The 8-point star of the Investment Horizon annotations (A1, `docs/business_needs/unfix/02-lire-le-schema.md`; spec
  * `investment-stars`, design D2). The figure is a drawing choice where the norm is silent: eight
  * points, the notches between them at `INNER_RATIO` of the outer radius, one point straight up.
  * The letter is not drawn here: it is data of the kind (`ShapeDef.letter`).

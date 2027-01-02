@@ -37,14 +37,14 @@ const HUE_TABLE: [string, string, string][] = [
 const capitalised = (key: string) => `${key[0]?.toUpperCase()}${key.slice(1)}`
 
 /**
- * The seven Crew fills of the visual norm (V2 and the palette of `unfix/02-lire-le-schema.md`):
+ * The seven Crew fills of the visual norm (V2 and the palette of `docs/business_needs/unfix/02-lire-le-schema.md`):
  * Value Stream, Governance, Platform, Facilitation, Experience, Partnership and Capability. Written
  * here because the page may not import the Rust table of definitions outside the gateway; the
  * Rust tests of that table guard the same fills on their side.
  */
 const CREW_FILLS = ['#fad45a', '#5abdfa', '#5afa84', '#715afa', '#fa5ad0', '#e7fa5a', '#fa5a5a']
 
-/** The white of a page and the board colour (V1, `unfix/02-lire-le-schema.md`). */
+/** The white of a page and the board colour (V1, `docs/business_needs/unfix/02-lire-le-schema.md`). */
 const PAGE = '#ffffff'
 const BOARD = '#f2f2f2'
 

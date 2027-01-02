@@ -327,7 +327,7 @@ test.describe('unFIX terms are not translated', () => {
 			.locator('button[data-testid^="turf-kind-"]')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label') ?? ''))
 		expect(names.map((n) => n.includes('Turf'))).toEqual([true, true, true, true])
-		// The type words of `unfix/05-base-turf-gouvernance.md` stay in English.
+		// The type words of `docs/business_needs/unfix/05-base-turf-gouvernance.md` stay in English.
 		for (const word of ['Team of Teams', 'House', 'Product Area', 'Business Unit']) {
 			expect(names.some((n) => n.includes(word))).toBe(true)
 		}

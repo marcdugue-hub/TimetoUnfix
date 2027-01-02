@@ -10,7 +10,7 @@ on:
     paths-ignore:
       - "docs/**"
       - "openspec/**"
-      - "unfix/**"
+      - "docs/business_needs/unfix/**"
       - "ops/**"
       - "assets/**"
       - ".claude/**"
@@ -30,7 +30,7 @@ on:
     paths-ignore:
       - "docs/**"
       - "openspec/**"
-      - "unfix/**"
+      - "docs/business_needs/unfix/**"
       - "ops/**"
       - "assets/**"
       - ".claude/**"

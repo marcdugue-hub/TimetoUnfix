@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const SKILL = join(ROOT, 'agent/skill/timetounfix')
+const SKILL = join(ROOT, 'assets/agent/skill/timetounfix')
 const SCHEMA = join(ROOT, 'crates/board-core/schema/commands.schema.json')
 
 function read(path: string): string {

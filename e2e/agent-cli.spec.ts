@@ -10,7 +10,7 @@ const TEN_LINES = Array.from(
 		`Line ${i + 1} of a note written by the command line, long enough to wrap several times in the box of a Post-it`,
 ).join('\n')
 
-/** The Base "Acme" with two Crews (`unfix/03-crews.md`), and a Post-it of ten lines. */
+/** The Base "Acme" with two Crews (`docs/business_needs/unfix/03-crews.md`), and a Post-it of ten lines. */
 const COMMANDS = [
 	{
 		op: 'create',

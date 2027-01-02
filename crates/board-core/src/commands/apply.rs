@@ -1460,7 +1460,7 @@ impl Editor {
             h = w / self.frame_ratio();
         }
         // A Base made inside a container, or asked as one, is a Base marker (B4,
-        // `unfix/17-regles-implicites.md`).
+        // `docs/business_needs/unfix/17-regles-implicites.md`).
         if let Some(marker) = def.marker
             && (container.is_some() || spec.marker == Some(true))
         {

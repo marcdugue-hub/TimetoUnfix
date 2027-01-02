@@ -12,7 +12,7 @@ on:
     paths-ignore:
       - "docs/**"
       - "openspec/**"
-      - "unfix/**"
+      - "docs/business_needs/unfix/**"
       - "ops/**"
       - "assets/**"
       - ".claude/**"
@@ -28,7 +28,7 @@ on:
       - ".github/workflows/package.yml"
   pull_request:
     paths:
-      - "agent/skill/**"
+      - "assets/agent/skill/**"
       - "electron-builder.yml"
       - "package.json"
       - "package-lock.json"

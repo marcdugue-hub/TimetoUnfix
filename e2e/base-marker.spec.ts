@@ -39,7 +39,7 @@ import {
 /**
  * The marker (spec `base-marker`): a Base whose box is under 96 document units on either side is
  * drawn as a ring with a house inside and its name below (B4 of
- * `unfix/17-regles-implicites.md`), and behaves like a member, not like a Base.
+ * `docs/business_needs/unfix/17-regles-implicites.md`), and behaves like a member, not like a Base.
  */
 
 /** A Base of `id` at `x`, `y` of `w` by `h`, with a name, a kind and a fill when the test gives one. */

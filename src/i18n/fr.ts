@@ -3,7 +3,7 @@ import type { Key } from './en'
 /**
  * French dictionary. The unFIX terms (Base, Crew, Turf, Forum, Post-it) stay in English; the word
  * that qualifies a type is translated only where the French cards give a title for it
- * (`unfix/05-base-turf-gouvernance.md`, `unfix/11-complements-librairie-patterns-fr.md`).
+ * (`docs/business_needs/unfix/05-base-turf-gouvernance.md`, `docs/business_needs/unfix/11-complements-librairie-patterns-fr.md`).
  */
 export const fr: Record<Key, string> = {
 	'board.label': 'Tableau unFIX',

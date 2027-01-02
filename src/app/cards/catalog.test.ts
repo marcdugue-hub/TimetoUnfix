@@ -10,7 +10,7 @@ import { DECKS } from './catalog'
 
 const ROOT = join(__dirname, '../../..')
 const CARDS = join(ROOT, 'assets/cards')
-const SOURCE = join(ROOT, 'unfix/cartes')
+const SOURCE = join(ROOT, 'docs/business_needs/unfix/cartes')
 
 /** Every PNG under a directory, as paths relative to it, in a stable order. */
 function pngs(dir: string): string[] {

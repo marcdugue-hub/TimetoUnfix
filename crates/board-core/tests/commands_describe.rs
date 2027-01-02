@@ -118,7 +118,7 @@ fn warned(e: &Editor, code: &str) -> Vec<Vec<String>> {
 
 /// Describe warns about what breaks the unFIX norm › An avatar outside its Crew is warned about
 ///
-/// P3 and A2, `unfix/02-lire-le-schema.md`: the avatars and the stars sit in their bar.
+/// P3 and A2, `docs/business_needs/unfix/02-lire-le-schema.md`: the avatars and the stars sit in their bar.
 #[test]
 fn an_avatar_outside_its_crew_is_warned_about() {
     let e = editor(vec![
@@ -145,7 +145,7 @@ fn an_avatar_outside_its_crew_is_warned_about() {
 
 /// Describe warns about what breaks the unFIX norm › A Crew outside any Base is warned about
 ///
-/// `unfix/03-crews.md` and `unfix/05-base-turf-gouvernance.md`: a Crew lives in a Base.
+/// `docs/business_needs/unfix/03-crews.md` and `docs/business_needs/unfix/05-base-turf-gouvernance.md`: a Crew lives in a Base.
 #[test]
 fn a_crew_outside_any_base_is_warned_about() {
     let e = editor(vec![labelled(
@@ -157,7 +157,7 @@ fn a_crew_outside_any_base_is_warned_about() {
 
 /// Describe warns about what breaks the unFIX norm › Two overlapping Bases are warned about
 ///
-/// B1 and B2, `unfix/17-regles-implicites.md` (B3: the overlap may be on purpose).
+/// B1 and B2, `docs/business_needs/unfix/17-regles-implicites.md` (B3: the overlap may be on purpose).
 #[test]
 fn two_overlapping_bases_are_warned_about() {
     let e = editor_free(vec![
@@ -172,7 +172,7 @@ fn two_overlapping_bases_are_warned_about() {
 
 /// Describe warns about what breaks the unFIX norm › A Value Stream Crew drawn upright is warned about
 ///
-/// V6, `unfix/02-lire-le-schema.md`: the orientation of a Crew carries its role.
+/// V6, `docs/business_needs/unfix/02-lire-le-schema.md`: the orientation of a Crew carries its role.
 #[test]
 fn a_value_stream_crew_drawn_upright_is_warned_about() {
     let e = editor(vec![

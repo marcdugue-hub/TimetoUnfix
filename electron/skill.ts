@@ -60,7 +60,7 @@ export function skillPaths(place: SkillPlace): SkillPaths {
 	const release = path.join(place.checkout, 'target', 'release', binary)
 	const ttufx = [built, release].find((candidate) => place.exists(candidate)) ?? built
 	return {
-		source: path.join(place.checkout, 'agent', 'skill', 'timetounfix'),
+		source: path.join(place.checkout, 'assets', 'agent', 'skill', 'timetounfix'),
 		ttufx,
 		app: place.checkout,
 	}

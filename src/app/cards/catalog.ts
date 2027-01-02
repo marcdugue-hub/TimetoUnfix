@@ -1,6 +1,6 @@
 /**
  * The catalog of the official unFIX cards (change `unfix-cards`, design D7): the one source of the
- * dialog, the gateway and the tests. Derived from `unfix/cartes/README.md` (which owns the card
+ * dialog, the gateway and the tests. Derived from `docs/business_needs/unfix/cartes/README.md` (which owns the card
  * texts; only the names the cards print are copied here). The files live under
  * `assets/cards/<language>/<deck>/` with the same file name in both languages; `catalog.test.ts`
  * keeps the two in step. The Dutch cards and the card backs are not bundled.

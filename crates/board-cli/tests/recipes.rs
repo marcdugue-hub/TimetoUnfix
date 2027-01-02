@@ -1,7 +1,7 @@
 //! Every recipe builds without error and without warning, and the scenarios of each recipe (spec
-//! `agent-skill`, design D3 and D4): each recipe of `agent/skill/timetounfix/recipes/` is applied
+//! `agent-skill`, design D3 and D4): each recipe of `assets/agent/skill/timetounfix/recipes/` is applied
 //! by the real `ttufx` to a file written by `ttufx new`, then read back by `ttufx describe --json`.
-//! The Base recipes follow the examples of `unfix/15-kit-visuel-et-exemples.md` §3.
+//! The Base recipes follow the examples of `docs/business_needs/unfix/15-kit-visuel-et-exemples.md` §3.
 
 mod common;
 
@@ -22,7 +22,7 @@ const RECIPES: [&str; 6] = [
 
 /// The folder of the recipes in the repository.
 fn recipes() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../agent/skill/timetounfix/recipes")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/agent/skill/timetounfix/recipes")
 }
 
 /// The names of the files of the folder of the recipes, sorted.

@@ -8,7 +8,7 @@ import type { Rect } from './box'
  * are rewritten by `shapes.ts`, which does.
  */
 
-/** The color of the board (V1 in `unfix/02-lire-le-schema.md`). */
+/** The color of the board (V1 in `docs/business_needs/unfix/02-lire-le-schema.md`). */
 export const BOARD_COLOR = '#f2f2f2'
 /** The grid of the board: a dot every 20 document units, a disc of 1.2 units (spec `grid-snap`). */
 export const GRID_DOT_SPACING = 20
