@@ -54,7 +54,7 @@ export function repositoryFiles(root: string): string[] {
 	const walk = (relative: string) => {
 		for (const entry of readdirSync(join(root, relative)).sort()) {
 			const path = relative === '' ? entry : `${relative}/${entry}`
-			if (LEFT_OUT.includes(path)) continue
+			if (LEFT_OUT.includes(path) || entry.startsWith('.env.')) continue
 			const stat = lstatSync(join(root, path))
 			// A link would show a file twice, or one outside the repository.
 			if (stat.isSymbolicLink()) continue
