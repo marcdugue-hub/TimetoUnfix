@@ -5,6 +5,7 @@ import {
 	drawnBrush,
 	editingId,
 	editorText,
+	eventLog,
 	make,
 	openEditor,
 	pagesNamed,
@@ -508,7 +509,11 @@ test.describe('A tablet has a minimal touch toolbar', () => {
 		const from = await toScreen(bob, await centerOf(bob, y))
 		await swipe(bob, from, { x: from.x + 150, y: from.y })
 		await expect.poll(() => place(ada, y)).toEqual({ x: y0.x + 150, y: y0.y })
+		await bob.evaluate(() => window.__e2e?.clearLog())
 		await tap(bob, await buttonCentre(undoButton(bob)))
+		await expect
+			.poll(async () => (await eventLog(bob)).filter((i) => i.type === 'undo').length)
+			.toBe(1)
 		await expect.poll(() => place(bob, y)).toEqual(y0)
 		await expect.poll(() => place(ada, y)).toEqual(y0)
 		expect(await place(bob, x)).toEqual(x1)
