@@ -342,7 +342,8 @@ desktop.describe('Turning the live mode on gives a token and a configuration', (
 			const first = await shown(s.page)
 			const socket = parsedConfig(first.config).env.TTUFX_SOCKET ?? ''
 			await setLive(s.page, false)
-			if (process.platform !== 'win32') expect(existsSync(socket)).toBe(false)
+			// The switch follows the click at once; the shell removes the socket once its server closed.
+			if (process.platform !== 'win32') await expect.poll(() => existsSync(socket)).toBe(false)
 			await setLive(s.page, true)
 			const second = await shown(s.page)
 			expect(second.token).toMatch(/^[0-9a-f]{64}$/)
