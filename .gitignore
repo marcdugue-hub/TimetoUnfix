@@ -14,6 +14,11 @@ node_modules/
 
 # Build and test outputs: the page, the Rust target, test results and blob reports
 /temp/
+# The same outputs of a checkout built before temp/, kept out until removed by hand
+/blob-report/
+/dist/
+/target/
+/test-results/
 
 .DS_Store
 
