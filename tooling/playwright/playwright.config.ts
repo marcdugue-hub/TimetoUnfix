@@ -77,6 +77,7 @@ export default defineConfig({
 			cwd: process.cwd(),
 			command: `npm run dev -- --port ${PORT}`,
 			url: BASE_URL,
+			timeout: 300_000,
 			reuseExistingServer: !process.env.CI,
 		},
 		{
