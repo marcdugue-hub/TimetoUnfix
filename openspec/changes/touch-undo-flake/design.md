@@ -4,46 +4,44 @@
 
 The test (`e2e/touch.spec.ts`, "Undo on a tablet takes back only its own gesture") joins Ada (owner, desktop) and Bob (guest, tablet) to one online board. Ada makes the Post-its X and Y, Bob waits until he holds two shapes, Ada drags X 100 pixels down with the mouse, Bob waits until X is there, Bob drags Y 150 pixels right with a finger (`swipe`), Ada waits until Y is there, then Bob's finger taps the Undo button of the touch toolbar and the test expects Y back on both pages, X unchanged, and Bob's Undo disabled.
 
-The CI log of the failure was not available to the proposal step (no access to GitHub from the batch agent); the issue names only the test's line (488, its first line), not the failing assertion.
+### What the CI run shows (run 51987862741, attempt 1, job "End-to-end (shard 4/4)", trace of the artifact `playwright-test-results-shard-3`, read on 2027-01-02, its last day of retention)
 
-### Reproduction attempts (2027-01-02, on the Mac, Chromium, dev server and board-server of the e2e config on ports 5183, 7181, 7182)
+- The failing step is the first check after the tap: `await expect.poll(() => place(bob, y)).toEqual(y0)` (`touch.spec.ts:512`), Y still at `{ x: 650, y: 200 }` on Bob's page after 5 s. Bob's page had applied his own drag (Y at 650 in the snapshot taken during the wait of `swipe`).
+- Bob's Undo button was **enabled** before the tap: the DOM snapshot taken 30 ms after the finger lifted (during the 350 ms wait of `swipe`) shows `touch-undo` and `touch-edit-text` switching from disabled to enabled, and the locator of the tap's `buttonCentre` resolved to `<button aria-label="Undo" class="icon-button touch-button">` with no `disabled`, 16 ms before the tap. The tap landed on the button's centre (447, 1040 of an 810×1080 viewport); the last screencast frame shows no element over the toolbar.
+- The tap changed nothing on Bob's page: the snapshot after the tap is identical to the one before, no screencast frame was painted from 30 ms before the tap to the end of the test (5 s), and Undo stayed enabled until the end. An Undo that ran would have disabled it (one step on the stack) or, overtaken, emptied the stack: neither happened. Bob's console has no message.
+- Trace times (monotonic): finger lifted at 746435 ms, tap at 746917 ms (482 ms later, past Chromium's 300 ms double-tap delay that `swipe` waits out).
 
-1. The test alone, `--repeat-each=30`: 30 passed.
-2. The whole file `e2e/touch.spec.ts`, `--repeat-each=8 --workers=12` (more workers than the runner's four, so that the processors are shared): 272 passed.
-3. A throw-away copy of the test (deleted, never committed) with Bob's page under `Emulation.setCPUThrottlingRate` 6 and a count of the `click` events Bob's page receives, `--repeat-each=10 --workers=5`: 10 passed; each time Bob's Y was at (650, 200) after the swipe, the Undo button enabled, exactly one `click`, and Y back at (500, 200).
+So the inferred cause of the first proposal (a tap on a button still disabled) is refuted, and a wait for Bob's own drag would not have changed the run either: both states held. The tap reached an enabled Undo and no undo happened. Three mechanisms fit these facts, and the trace cannot tell them apart:
 
-The failure could not be reproduced. The Linux container of `npm run test:e2e:linux` does not run the online tests (AGENTS.md), so the runner's Chromium could not be tried on this test.
+- **(a) No `click`.** Chromium made no `click` from the synthetic tap (`page.touchscreen.tap`, a DevTools session of its own, while `swipe` sends its touches through another session opened by `e2e/helpers/touch.ts`). The page would then never call `onUndo`.
+- **(b) The core ignored the Undo.** `Input::Undo` runs only when the gesture is `Idle` (`crates/board-core/src/editor.rs`, `undo_redo` guard): if Bob's core still took the finger drag as running (its `pointerUp` late or lost while the history step was already recorded), the Undo is dropped silently and the button stays enabled.
+- **(c) The Undo ran on a copy and was given back** (`handle_on_copy` when `held_by_others` is not empty, change `presence` D5): it would have to find a held element in the step that moves Y, which the logic should not; listed for completeness.
 
-### Reading of each step
-
-- Remote reads before the drag: `placesOf(bob)` length 2 and X at its dragged place on Bob are `expect.poll` waits. The server sends the patches and the lists of participants (with their holds) through one ordered queue per participant (`crates/board-server/src/presence.rs` `send_peers`, `room.rs`), so when Bob sees X moved he has also seen Ada release Y (Ada pressed Escape on Y before she dragged X): Bob's finger is not refused by a stale hold of Y.
-- Bob's drag reaching Ada is an `expect.poll` wait.
-- The tap on Undo is the one step that acts on a state it never checked: it taps the centre of the button 350 ms after the finger lifted (`swipe`, `AFTER_LIFT_MS`) without waiting for the button to be enabled. `TouchToolbar.tsx` renders `disabled={!canUndo}` from a React render that follows the drag's delta; a disabled button receives no `click`, the Undo never happens, and the two polls that follow (Y back on Bob, then on Ada) time out. On an idle Mac the render takes far less than 350 ms; on a loaded runner nothing in the test guarantees it.
-- The double-tap delay of Chromium on Linux (change `ci-online`, design D3) is the other way a tap right after a swipe makes no `click`. It is already waited out by `swipe` (350 ms against Chromium's 300 ms); it is not a state of the page and has no observable to wait for.
-- After the Undo, Y back on Bob and on Ada are `expect.poll` waits; X on both pages was already observed at its place before the Undo and Bob's Undo patch names Y only; the disabled Undo is a web-first assertion.
-
-No shell-dependent part is involved: nothing goes through the `HostAdapter`.
+(b) and (c) are product defects (a finger's Undo lost on a real tablet); (a) is a defect of the test's input path.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- The test waits for every state it acts on, with a web-first assertion or `expect.poll`, so that a slow render or a slow network makes it slower, never red.
+- Tell (a) from (b) and (c) on a run, then fix at the cause: a product defect under its existing scenario, failing test first; a defect of the test's input path in the helper.
+- A recurrence that cannot be reproduced now fails on the step that broke ("the tap made no Undo input" or "the core had the Undo and did nothing"), not on a position five seconds later.
 
 **Non-Goals:**
 
-- No product change: nothing found points to a defect of the page, the core or the server (a defect would be fixed under its existing scenario, failing test first).
-- No change of the `swipe` helper or of its 350 ms (change `ci-online`, D3): the other tests that use it pass, and changing it is not needed by this cause.
-- No retry, no `test.slow()`, no longer timeout, no fixed delay.
+- No retry, no `test.slow()`, no longer timeout, no fixed delay, no weakened assertion; the scenario keeps its name and text (no delta spec, `skip_specs: true`).
+- No wait that the CI trace shows already held (the button enabled, Bob's drag on Bob's page): they would not have changed the failing run.
+- No change of `AFTER_LIFT_MS` (change `ci-online`, D3): the failing tap came 482 ms after the lift.
 
 ## Decisions
 
-- **D1. Bob's Undo button is enabled before the finger taps it.** Right before the tap, `await expect(undoButton(bob)).toBeEnabled()`: the tap then lands on a button that acts on `click`. This is the state the tap depends on, observed the way the user sees it. Alternative: a longer wait after the swipe (a fixed delay, refused by the brief).
-- **D2. Bob's own page shows his drag before the Undo.** Right after the swipe, `await expect.poll(() => place(bob, y)).toEqual({ x: y0.x + 150, y: y0.y })`: the gesture the Undo takes back is the one the scenario describes, on the page that undoes it (the given of the scenario, "Bob drags Y 150 pixels to the right"). Today only Ada's page is checked. Alternative: rely on Ada's poll alone (it shows that the patch left Bob, not that Bob's page is in the state the tap acts on).
-- **D3. The assertions stay as they are.** The checks after the Undo (Y back on both pages through `expect.poll`, X unchanged on both, Undo disabled) are kept word for word; the two new waits only come before the tap. The scenario's name and text do not change, so no delta spec (`skip_specs: true`).
-- **D4. Commit as a test fix with `Red: n/a`.** The change is a test commit only (`test(touch): ...`); since the failure could not be reproduced, the body says `Red: n/a (hardening of a test that passes; the failure of #395 was not reproduced: 30/30 alone, 272/272 with its file, 10/10 throttled)` and gives the passing command. There is no `Green:` commit: no implementation changes.
+- **D1. The test checks that the tap reached the core.** Right after the tap, `expect.poll` on Bob's recorded inputs (`eventLog(bob)` of `e2e/helpers/editor.ts`, the core's input log of the e2e hook, cleared with `clearLog` right before the tap) until one `undo` input is there; then the checks of Y, X and the disabled Undo stay word for word. It is an added assertion on a behavior that holds, so a recurrence names the layer: no `undo` input is (a), an `undo` input with Y unchanged is (b) or (c). Alternative: count `click` events on the button (ci-online D2): it tells (a) from the rest too, but not that the input reached the core through the gateway.
+- **D2. Reproduce with the discriminator before any fix.** With D1 in place, the test is run under the runner's conditions as far as the Mac allows: its file and the whole of shard 4 (`--shard=4/4`, four workers, `--repeat-each`), and Bob's page under `Emulation.setCPUThrottlingRate` 4 to 6 in a throw-away copy. A reproduction decides the fix (D3); without one, D1 alone is committed and the issue keeps the facts above.
+- **D3. The fix follows the mechanism found.**
+  - (b) or (c): a product defect. A failing test first at the lowest layer that shows it (a `board-core` test of the Undo after a finger drag, named `A tablet has a minimal touch toolbar › Undo on a tablet takes back only its own gesture`), committed with its `Red:` line, then the minimum fix in `crates/board-core` with its `Green:` line; the e2e test stays as in D1.
+  - (a): a defect of the test's input path. `tap` in `e2e/helpers/touch.ts` sends `touchStart` and `touchEnd` through the same DevTools session as `swipe` and `pinch` (`touch()`), so that every finger of a page goes through one ordered channel; the commit shows the reproduction before and after.
+- **D4. Commits.** D1 is a `test(touch): ...` commit alone with `Red: n/a (regression check of a behavior that holds: the tap reaches the core; #395 cause per design)` as the protocol allows for a behavior that already holds. A fix of D3 follows the Red/Green pairs of the TDD protocol.
 
 ## Risks / Trade-offs
 
-- [The real cause was something else] → the CI traces are kept 7 days (`e2e.yml` uploads `test-results/` with `trace: 'retain-on-failure'`); if the test fails again, the trace names the failing step, and the issue is reopened with it.
-- [The double-tap delay of Linux Chromium under load] → already covered by `swipe` (D3 of `ci-online`); if a trace shows no `click` with an enabled button, that helper is the next place to look.
+- [No reproduction on the Mac] → D1 ships alone and the next CI failure names the layer; the trace retention is 7 days (`e2e.yml`), so the issue is updated the same week.
+- [The input log of the e2e hook is read in an online session] → it is the log of Bob's own inputs, not of remote patches; `clearLog` before the tap keeps only the tap's inputs.
