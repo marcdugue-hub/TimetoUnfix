@@ -16,14 +16,14 @@
 	},
 	"include": [
 		"apps/editor/src",
-		"e2e",
-		"e2e-desktop",
-		"e2e-packaged",
-		"scripts",
+		"tests/e2e",
+		"tests/desktop",
+		"tests/packaged",
+		"tooling/scripts",
 		"vite.config.ts",
-		"playwright.config.ts",
-		"playwright.desktop.config.ts",
-		"playwright.packaged.config.ts",
-		"playwright.screens.config.ts"
+		"tooling/playwright/playwright.config.ts",
+		"tooling/playwright/playwright.desktop.config.ts",
+		"tooling/playwright/playwright.packaged.config.ts",
+		"tooling/playwright/playwright.screens.config.ts"
 	]
 }

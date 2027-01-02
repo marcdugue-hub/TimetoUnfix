@@ -93,7 +93,11 @@ export default defineConfig({
 		},
 	},
 	test: {
-		include: ['apps/editor/src/**/*.test.ts', 'apps/desktop/**/*.test.ts', 'scripts/**/*.test.ts'],
+		include: [
+			'apps/editor/src/**/*.test.ts',
+			'apps/desktop/**/*.test.ts',
+			'tooling/scripts/**/*.test.ts',
+		],
 		environment: 'node',
 		// No unit test until the first change that owns pure logic.
 		passWithNoTests: true,

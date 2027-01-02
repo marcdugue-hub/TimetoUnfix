@@ -6,13 +6,13 @@ copyright: Copyright (c) 2026 Marc Dugué, Le sens de l'IA
 artifactName: ${productName}-${version}-${os}-${arch}.${ext}
 directories:
   output: release
-  buildResources: build
+  buildResources: tooling/build
 # No native module: nothing to rebuild.
 npmRebuild: false
 asar: true
 # Fails the packaging when the command-line tool is missing from the packed app (change
 # `agent-cli`): a missing extra resource is only a warning in electron-builder.
-afterPack: scripts/after-pack.cjs
+afterPack: tooling/scripts/after-pack.cjs
 # The document type of the application (spec `desktop-packaging`, "The package declares the
 # document type of its files"; decision 0043). One declaration for the three systems: electron-builder
 # writes the document types into the bundle's Info.plist on macOS, the association entries of the
@@ -42,7 +42,7 @@ extraResources:
   # The image the shell gives to its windows on Linux and Windows (and to the Dock in development),
   # a real file outside the asar so that nativeImage and the window server can read it (change
   # `app-icon`, decision 0064). The same 1024 by 1024 image on every system.
-  - from: build/icon.png
+  - from: tooling/build/icon.png
     to: icon.png
   # The agent skill (change `agent-skill`, design D5), copied by its install button with the paths
   # of this app.
@@ -55,7 +55,7 @@ mac:
     - target: dmg
       arch: [x64, arm64]
   category: public.app-category.productivity
-  icon: build/icon.icns
+  icon: tooling/build/icon.icns
   identity: "-"
   hardenedRuntime: false
   notarize: false
@@ -77,7 +77,7 @@ dmg:
   writeUpdateInfo: false
 win:
   executableName: TimeToUnfix
-  icon: build/icon.ico
+  icon: tooling/build/icon.ico
   # The command-line tool (change `agent-cli`), built by `npm run build:cli`.
   extraResources:
     - from: target/cli/win-${arch}/ttufx.exe
@@ -96,7 +96,7 @@ linux:
     - from: target/cli/linux-${arch}/ttufx
       to: bin/ttufx
   # A folder of <n>x<n>.png (16 to 1024), the form electron-builder documents for Linux.
-  icon: build/icons
+  icon: tooling/build/icons
   target:
     - target: AppImage
       arch: [x64]

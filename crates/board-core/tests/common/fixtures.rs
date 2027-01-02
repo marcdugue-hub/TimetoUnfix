@@ -1,5 +1,5 @@
 //! The parity fixtures (`tests/fixtures`), recorded from real sessions by
-//! `e2e/replay-fixtures.spec.ts`: the starting document, the raw input events, and the state the
+//! `tests/e2e/replay-fixtures.spec.ts`: the starting document, the raw input events, and the state the
 //! page ended with. Shared by the replay test and the round trip of the patches (change
 //! `shape-patches`, design D8).
 

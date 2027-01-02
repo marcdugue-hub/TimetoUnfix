@@ -83,7 +83,7 @@ ttufx render plan.ttufx --presentation --out slides                 # one image 
 
 - The format is PNG unless `--format svg` or `--format pdf` says otherwise. The scale and the Background start from the choices the document records (the last export of the dialog), else x2 and on; `--scale 1|2|3|4` (PNG only) and `--no-background` replace them; the Grid follows the dialog. An existing output is replaced; the document is never written.
 - The file and the target are checked before the app starts: a missing file, an unknown page, frame or element is reported at once, with the pages and frames the document holds.
-- The app is found from `--app <path>`, else the environment variable `TTUFX_APP`, else the app this `ttufx` ships in. A path may be the executable of the app, a `.app` bundle on macOS, or a checkout of this repository: in development run `npm run build && npm run build:electron`, then `TTUFX_APP=<repository root> ttufx render ...` (or `--app .`), with the `ttufx` of `bash scripts/cargo.sh build -p board-cli` (`target/debug/ttufx`).
+- The app is found from `--app <path>`, else the environment variable `TTUFX_APP`, else the app this `ttufx` ships in. A path may be the executable of the app, a `.app` bundle on macOS, or a checkout of this repository: in development run `npm run build && npm run build:electron`, then `TTUFX_APP=<repository root> ttufx render ...` (or `--app .`), with the `ttufx` of `bash tooling/scripts/cargo.sh build -p board-cli` (`target/debug/ttufx`).
 - A render starts its own short-lived, hidden instance of the app (no window, no Dock icon, no taskbar entry, a temporary profile removed afterwards): it works while the app is open, even on the same file, and never touches the open windows or the recent files. A render reads the file on disk, not the unsaved state of a window.
 - On Linux with no display (neither `DISPLAY` nor `WAYLAND_DISPLAY`), `ttufx` starts the app with Chromium's headless platform; `xvfb-run -a ttufx render ...` works too.
 
@@ -106,7 +106,7 @@ The app ships a skill that teaches an AI agent (Claude Code, opencode or any oth
 
 - In the app, the **Agent skill** button (top right, first of the Display group) opens a dialog with two installs: **Install for Claude Code** copies the skill to `~/.claude/skills/timetounfix/`; **Copy to a folder…** asks for a folder and copies it to `<folder>/timetounfix/` (for opencode or another agent). An existing `timetounfix` folder is replaced only after a question. The installed `SKILL.md` names the absolute paths of the `ttufx` and of the app of this installation: install again after an update or a move of the app.
 - The web build (the dev bench) shows the button disabled: the install needs the desktop app.
-- The skill lives in `assets/agent/skill/timetounfix/` of the repository (`SKILL.md`, `references/`, `recipes/`) and in `skill/timetounfix/` of the resources of every package. Its recipes are applied by `cargo test` (`crates/board-cli/tests/recipes.rs`: no error, no warning), and its text is checked against the commands, subcommands and kinds of `ttufx` (`scripts/agent-skill.test.ts`, `crates/board-cli/tests/skill.rs`).
+- The skill lives in `assets/agent/skill/timetounfix/` of the repository (`SKILL.md`, `references/`, `recipes/`) and in `skill/timetounfix/` of the resources of every package. Its recipes are applied by `cargo test` (`crates/board-cli/tests/recipes.rs`: no error, no warning), and its text is checked against the commands, subcommands and kinds of `ttufx` (`tooling/scripts/agent-skill.test.ts`, `crates/board-cli/tests/skill.rs`).
 - In development (`npm run dev:desktop`), the installed skill names the `ttufx` of the checkout, the output of `npm run build:cli` (`target/cli/<os>-<arch>/ttufx`), else `target/release/ttufx`: run `npm run build:cli` first. It names the checkout as the app, which `ttufx render --app <checkout>` takes once `npm run build && npm run build:electron` have run.
 - An AppImage runs from a temporary mount: the paths written by its install hold only while it runs. On Linux, install the deb for agents.
 
@@ -214,8 +214,8 @@ Each board row of the documents page shows a preview of the board's first page (
 The workflow `Server image` (`.github/workflows/server-image.yml`) builds `crates/board-server/Dockerfile` for `linux/amd64` and pushes `ghcr.io/<account>/ttufx-board-server:<version>`, one exact version tag, never `latest`, and refuses a version that already exists. Start it by pushing a tag `server-v1.2.3` or by hand with the version `1.2.3`. Without GitHub, when the owner asks for it, the same image is built on the Mac and loaded on the server over SSH:
 
 ```sh
-node scripts/ship-server-image.ts --host <ssh host> --image ghcr.io/<account>/ttufx-board-server --version 1.2.3 --dry-run   # prints the steps
-node scripts/ship-server-image.ts --host <ssh host> --image ghcr.io/<account>/ttufx-board-server --version 1.2.3
+node tooling/scripts/ship-server-image.ts --host <ssh host> --image ghcr.io/<account>/ttufx-board-server --version 1.2.3 --dry-run   # prints the steps
+node tooling/scripts/ship-server-image.ts --host <ssh host> --image ghcr.io/<account>/ttufx-board-server --version 1.2.3
 ```
 
 ### Upgrade

@@ -12,7 +12,7 @@ Images used or considered by the editor, with the license of each set. Read this
 | `avatars/noto-emoji/` | Noto Emoji faces, same 125 faces | Apache-2.0 |
 | `avatars/dicebear/` | Drawn people avatars, 4 styles x 24 samples | CC0 1.0 (no obligation) |
 | `avatars/robots/` | Twelve robot faces drawn for the project, `robot-01` to `robot-12`. **Bundled in the application** (the AI tab of the face grid) | MIT OR Apache-2.0 (the license of the project code) |
-| `build/icon.svg` | The icon of the application, "the bars over the Base": an original drawing of the project (no unFIX logo, no pictogram of `pictos/`, no Microsoft Office icon), in the Crew colors of the visual norm. **Bundled in the application** (the icon files generated from it, see below) | MIT OR Apache-2.0 (the license of the project code) |
+| `tooling/build/icon.svg` | The icon of the application, "the bars over the Base": an original drawing of the project (no unFIX logo, no pictogram of `pictos/`, no Microsoft Office icon), in the Crew colors of the visual norm. **Bundled in the application** (the icon files generated from it, see below) | MIT OR Apache-2.0 (the license of the project code) |
 | [`brands/`](brands/README.md) | The marks of the sign-in providers: the Google "G" and the four-square Microsoft logo, the providers' official files unmodified, for their sign-in buttons only (decisions 0137, 0140). **Bundled in the application** (as image files of the page) | Trademarks of Google and Microsoft, used as their sign-in button guidelines allow; not an open license |
 | [`fonts/`](#fonts) | Licenses of the four bundled text fonts: Inter, Lora, Caveat, JetBrains Mono, and, in `selawik/`, the Selawik font of the Microsoft sign-in button. **Bundled in the application** (`@fontsource/*`, latin woff2 only). With Roboto, the font of the Google sign-in button (its license comes from `@fontsource/roboto`), the build ships the six notices in `THIRD_PARTY_NOTICES` | SIL OFL 1.1 |
 | [`fonts/selawik/`](fonts/selawik/README.md) | Selawik Semibold (`selawksb.woff2`), Microsoft's open stand-in of Segoe UI, for the label of the "Sign in with Microsoft" button (decision 0140), with its `LICENSE.txt`. **Bundled in the application** (self-hosted, no npm package exists) | SIL OFL 1.1 |
@@ -139,7 +139,7 @@ from Google's servers.
 
 ## Application icon
 
-`build/icon.svg` is the source of truth and original work of the project (chosen by the owner on 2026-11-04, decision 0064), under the license of the code. `npm run build:icon` (`scripts/build-icon.ts`, Chromium from `@playwright/test`, no other dependency) generates from it, and only from it, `build/icon.png` (1024 by 1024), `build/icons/<n>x<n>.png` (16 to 1024, the set Linux reads), `build/icon.ico` (16 to 256, Windows) and `build/icon.icns` (macOS). The generated files are committed; running the script twice changes nothing.
+`tooling/build/icon.svg` is the source of truth and original work of the project (chosen by the owner on 2026-11-04, decision 0064), under the license of the code. `npm run build:icon` (`tooling/scripts/build-icon.ts`, Chromium from `@playwright/test`, no other dependency) generates from it, and only from it, `tooling/build/icon.png` (1024 by 1024), `tooling/build/icons/<n>x<n>.png` (16 to 1024, the set Linux reads), `tooling/build/icon.ico` (16 to 256, Windows) and `tooling/build/icon.icns` (macOS). The generated files are committed; running the script twice changes nothing.
 
 ## Official unFIX cards
 

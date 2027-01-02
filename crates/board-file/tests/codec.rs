@@ -263,7 +263,7 @@ fn the_readme_names_the_application() {
     let file = save(&sample());
     let readme = String::from_utf8(entry(&file, "README.md")).unwrap();
     assert_eq!(readme.lines().next(), Some("# TimeToUnfix document"));
-    // The old product name, in two pieces so that no file holds it (scripts/old-name.test.ts).
+    // The old product name, in two pieces so that no file holds it (tooling/scripts/old-name.test.ts).
     let old_name = ["unfix", "board"].join(" ");
     assert!(
         !readme.to_lowercase().contains(&old_name),

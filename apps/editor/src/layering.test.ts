@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { imports, specifiers } from '../../../scripts/module-edges'
+import { imports, specifiers } from '../../../tooling/scripts/module-edges'
 
 /**
  * The view only draws deltas and forwards input (foundations, design D1). The Rust compiler
@@ -102,7 +102,9 @@ describe('Layers between the page and the shell', () => {
 				.filter((a) => {
 					const to = landing(f, a)
 					return (
-						a === 'electron' || a.startsWith('electron/') || to?.startsWith('apps/desktop/') === true
+						a === 'electron' ||
+						a.startsWith('electron/') ||
+						to?.startsWith('apps/desktop/') === true
 					)
 				})
 				.map((a) => `${relative(SRC, f)} imports ${a}`),
@@ -143,8 +145,12 @@ describe('Layers between the page and the shell', () => {
 	})
 
 	it('resolves a relative address to a path of the repository', () => {
-		expect(landing(join(SHELL, 'main.ts'), '../editor/src/host/index')).toBe('apps/editor/src/host/index')
-		expect(landing(join(SRC, 'app/main.tsx'), '../../../desktop/preload')).toBe('apps/desktop/preload')
+		expect(landing(join(SHELL, 'main.ts'), '../editor/src/host/index')).toBe(
+			'apps/editor/src/host/index',
+		)
+		expect(landing(join(SRC, 'app/main.tsx'), '../../../desktop/preload')).toBe(
+			'apps/desktop/preload',
+		)
 		expect(landing(join(SRC, 'app/main.tsx'), './BoardPage')).toBe('apps/editor/src/app/BoardPage')
 		expect(landing(join(SHELL, 'main.ts'), 'electron')).toBeNull()
 	})

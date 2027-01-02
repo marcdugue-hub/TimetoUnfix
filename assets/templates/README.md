@@ -14,8 +14,8 @@ start (`templates_dir`).
 3. Put it at the top level of this folder (no sub-folder, no symbolic link; nothing else than this
    README and `.ttufx` files).
 4. Run the catalogue test, which starts a server on this folder and fails on any refused file:
-   `bash scripts/cargo.sh test -p board-server --test deploy the_image_carries_the_versioned_catalogue`
-   and `npx vitest run scripts/server-packaging.test.ts`.
+   `bash tooling/scripts/cargo.sh test -p board-server --test deploy the_image_carries_the_versioned_catalogue`
+   and `npx vitest run tooling/scripts/server-packaging.test.ts`.
 
 The title shown in the catalogue is the document's title. Each file is checked at start like an
 imported board (the one-page rule, the codec's rules, the document validation, the image pipeline,

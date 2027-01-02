@@ -22,4 +22,4 @@ runs:
 
     - name: Install the wasm-bindgen CLI matching Cargo.lock
       shell: bash
-      run: scripts/install-wasm-bindgen.sh
+      run: tooling/scripts/install-wasm-bindgen.sh

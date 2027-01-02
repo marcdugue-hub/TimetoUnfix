@@ -9,13 +9,13 @@ import { join } from 'node:path'
  * above it.
  */
 
-/** `build/icon.png` of the repository, for an application that is not packaged. */
+/** `tooling/build/icon.png` of the repository, for an application that is not packaged. */
 function sourceIcon(appDir: string): string {
-	return join(appDir, '..', '..', '..', 'build', 'icon.png')
+	return join(appDir, '..', '..', '..', 'tooling/build', 'icon.png')
 }
 
 /**
- * The image a window is given: the resource of the package (`extraResources`) or `build/icon.png`
+ * The image a window is given: the resource of the package (`extraResources`) or `tooling/build/icon.png`
  * unpackaged, on Linux and Windows. A macOS window has no icon, the Dock shows the application's.
  */
 export function windowIcon(
@@ -29,7 +29,7 @@ export function windowIcon(
 }
 
 /**
- * The Dock icon to set: `build/icon.png` on macOS when the application is not packaged. A package
+ * The Dock icon to set: `tooling/build/icon.png` on macOS when the application is not packaged. A package
  * gets its icon from its bundle, and setting it would replace the system's own rendering.
  */
 export function dockIconPath(

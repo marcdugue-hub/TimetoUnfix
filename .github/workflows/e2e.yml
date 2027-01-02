@@ -59,7 +59,7 @@ jobs:
   e2e:
     name: End-to-end (shard ${{ matrix.shard }})
     runs-on: ubuntu-latest
-    # Each shard also compiles and starts the online server (playwright.config.ts, webServer).
+    # Each shard also compiles and starts the online server (tooling/playwright/playwright.config.ts, webServer).
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -97,7 +97,7 @@ jobs:
           retention-days: 7
 
   # Measures run alone on their own runner, so that parallel workers do not take part in the frame
-  # intervals (playwright.config.ts). --no-deps: the scenarios run in the shards above.
+  # intervals (tooling/playwright/playwright.config.ts). --no-deps: the scenarios run in the shards above.
   fluidity:
     name: Fluidity measures
     runs-on: ubuntu-latest

@@ -18,7 +18,7 @@ function byId(items: readonly MenuItem[]): Map<string, MenuItem> {
 
 const topLabels = (items: readonly MenuItem[]) => items.map((i) => i.label ?? i.role)
 
-// The old product name, in two pieces so that no file holds it (scripts/old-name.test.ts).
+// The old product name, in two pieces so that no file holds it (tooling/scripts/old-name.test.ts).
 const OLD_NAME = ['unFIX', 'board'].join(' ').toLowerCase()
 
 describe('The application menu', () => {

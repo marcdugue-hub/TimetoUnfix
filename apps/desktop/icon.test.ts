@@ -21,9 +21,9 @@ describe('The icon is shown where the application shows one', () => {
 			expect(windowIcon(platform, true, RESOURCES, APP_DIR), platform).toBe(
 				join(RESOURCES, 'icon.png'),
 			)
-			// Unpackaged: build/icon.png of the repository, which exists.
+			// Unpackaged: tooling/build/icon.png of the repository, which exists.
 			const unpackaged = windowIcon(platform, false, RESOURCES, APP_DIR)
-			expect(unpackaged, platform).toBe(join(ROOT, 'build', 'icon.png'))
+			expect(unpackaged, platform).toBe(join(ROOT, 'tooling/build', 'icon.png'))
 			expect(existsSync(unpackaged ?? ''), platform).toBe(true)
 		}
 		// A macOS window has no icon: the Dock shows the one of the application.
@@ -33,7 +33,7 @@ describe('The icon is shown where the application shows one', () => {
 
 	it('The Dock shows the icon in development on macOS', () => {
 		const path = dockIconPath('darwin', false, APP_DIR)
-		expect(path).toBe(join(ROOT, 'build', 'icon.png'))
+		expect(path).toBe(join(ROOT, 'tooling/build', 'icon.png'))
 		expect(existsSync(path ?? '')).toBe(true)
 		// A package gets its icon from its bundle, and no other system has a Dock.
 		expect(dockIconPath('darwin', true, APP_DIR)).toBeUndefined()
@@ -44,7 +44,7 @@ describe('The icon is shown where the application shows one', () => {
 		const calls: string[] = []
 		const dock = { setIcon: (file: string) => void calls.push(file) }
 		applyDockIcon(dock, 'darwin', false, APP_DIR)
-		expect(calls).toEqual([join(ROOT, 'build', 'icon.png')])
+		expect(calls).toEqual([join(ROOT, 'tooling/build', 'icon.png')])
 		applyDockIcon(dock, 'darwin', true, APP_DIR)
 		applyDockIcon(dock, 'linux', false, APP_DIR)
 		expect(calls).toHaveLength(1)
