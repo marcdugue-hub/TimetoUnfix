@@ -36,3 +36,11 @@ test('Browser CI › Share the web build and merge all four shard reports', () =
 		'TTUFX_PREBUILT_WEB',
 	)
 })
+
+test('Targeted checks › CI records the selection alongside full regression', () => {
+	const ci = readFileSync('.github/workflows/ci.yml', 'utf8')
+	expect(ci).toContain('tooling/scripts/focus.ts --plan')
+	expect(ci).toContain('npm run test:unit')
+	expect(ci).toContain('npm run test:core')
+	expect(readFileSync('.github/workflows/e2e.yml', 'utf8')).toContain('--shard=')
+})
